@@ -28,6 +28,7 @@ import {
   ReplaceDialog,
   RestorableUntil,
   RestoreDialog,
+  useProviderName,
 } from './connection-dialogs.tsx';
 import { ConnectionStatus, useLastCheck } from './connection-status.tsx';
 import { ConnectionInUse } from './connections-list.tsx';
@@ -92,6 +93,7 @@ export function ConnectionPanel({
   }, [changes]);
   const words = `service.${connection.service}`;
   const name = t(`${words}.name`);
+  const provider = useProviderName()(connection.service);
 
   /** Reads the service again, with its history; says so when the page still shows the old state. */
   async function reload(): Promise<boolean> {
@@ -175,7 +177,7 @@ export function ConnectionPanel({
             : 'in-use-help',
           { keys },
         )
-      : has || reason === 'starting'
+      : connection.inUse === 'always' || has || reason === 'starting'
         ? undefined
         : t(`${words}.on-without-key`);
   const blocked =
@@ -216,7 +218,7 @@ export function ConnectionPanel({
     connection.lastAction === 'leaked' ? (
       <Banner key="leaked" tone="attention" title={t('leaked.title', { keys })}>
         <div className="flex flex-col items-start gap-2">
-          <p>{t('leaked.body', { keys, service: name })}</p>
+          <p>{t('leaked.body', { keys, service: provider })}</p>
           <ProviderLink service={connection.service} to="cancel-key" />
         </div>
       </Banner>
@@ -228,7 +230,7 @@ export function ConnectionPanel({
     webhook && set && source === 'panel' ? (
       <>
         {firstEventAt === null
-          ? t('webhook.waiting', { service: name })
+          ? t('webhook.waiting', { service: provider })
           : t('webhook.first-event', { at: instant(firstEventAt) })}
         {overlapUntil === null ? null : ` ${t('webhook.overlap', { at: instant(overlapUntil) })}`}
       </>

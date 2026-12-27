@@ -180,6 +180,9 @@ export class StripeConnectGateway implements ConnectGateway, PayoutAccountFinger
         signal: timeout.signal,
       });
       if (response.status >= 500 || response.status === 429) return err(UNAVAILABLE_ANSWERED);
+      // The key was cancelled at Stripe and not replaced here yet: nothing about the account. A 403 can
+      // be about the account itself (it left the platform), so that one stays a refusal.
+      if (response.status === 401) return err(UNAVAILABLE);
       if (response.status >= 400) return err(REJECTED);
       return ok(await response.json());
     } catch {

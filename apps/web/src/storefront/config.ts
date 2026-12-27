@@ -156,8 +156,9 @@ export function cardSetupOf(
     | { readonly kind: 'failed' },
   environment: CardSetup,
 ): CardSetup {
-  // No answer says nothing about the keys, and with the API there is no sample order to place.
-  if (read.kind === 'failed') return environment.kind === 'sample' ? { kind: 'off' } : environment;
+  // Without the API's word this site's own key may be one that an admin took away, and nothing could be
+  // paid without the API anyway.
+  if (read.kind === 'failed') return { kind: 'off' };
   if (read.kind === 'off') return environment;
   const { state, publishableKey, paymentMethodConfiguration } = (read.body ?? {}) as Readonly<
     Record<string, unknown>

@@ -9,6 +9,7 @@ import {
 } from './connection-check';
 import type { ConnectionService } from './connection-service';
 import { ABN_LOOKUP_CONNECTION } from './services/abn-lookup';
+import { STRIPE_CONNECTION } from './services/stripe';
 
 // The test of a connection against written answers (Connections PR 2). Nothing here reaches a network.
 
@@ -25,6 +26,22 @@ describe('ConnectionTester', () => {
     }
   });
   afterEach(() => jest.restoreAllMocks());
+
+  it("gives a service the account this deployment is set to, and refuses another account's key", async () => {
+    const test = (stripeAccountId: string) =>
+      new ConnectionTester(
+        jest.fn(() => Promise.resolve(Response.json({ object: 'account', id: 'acct_test_other' }))),
+        { get: () => ({}) as MarketConfig },
+        new FixedClock(Temporal.Instant.from('2026-12-27T01:00:00Z')),
+        { stripeAccountId },
+        200,
+      ).test(STRIPE_CONNECTION, marketId, {
+        'secret-key': 'sk_test_standInStandIn',
+        'publishable-key': 'pk_test_standInStandIn',
+        'payment-method-configuration': 'pmc_standin1',
+      });
+    expect(await test('acct_test_ours')).toBe('refused');
+  });
 
   const testWith = (fetchImpl: ConnectionFetch, service = ABN_LOOKUP_CONNECTION, timeoutMs = 200) =>
     new ConnectionTester(

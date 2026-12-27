@@ -106,8 +106,9 @@ the whole stack (FE-20261227-connections-stack-permission).
    `settings` and `platform/connections` may (boundary rules, `CONNECTION_TABLES`).
 
 ### 9. Stripe
-1. **Test mode only.** No pattern of the page takes a live or a restricted key, and the server refuses a live one at start
-   as before, so no stack holds both. That is why these sets are not high risk and a pilot may keep them. Live keys are a
+1. **Test mode only.** No pattern of the page takes a live or a restricted API key, and the server refuses a live one at start
+   as before, so no stack holds both. A webhook secret (`whsec_`) looks the same in both modes: there the control is that
+   the receiver refuses every event with `livemode: true`. That is why these sets are not high risk and a pilot may keep them. Live keys are a
    change of their own (FE-20261227-connections-stripe-live-keys): a second admin, 72 hours and KMS.
 2. **Two services.** `stripe`, for the whole site: the secret key, the publishable key and the payment method
    configuration, which must be of one account and so are one set. `stripe-webhooks`, one per Market: the secret of the
@@ -116,13 +117,25 @@ the whole stack (FE-20261227-connections-stack-permission).
 3. **Only our own account.** The test asks Stripe whose the secret key is and compares it with `STRIPE_ACCOUNT_ID` of the
    server's environment, which no admin can change; another account is refused. For Stripe that test cannot be
    skipped (`mustAnswer`): without an answer nothing is saved or restored. Production without `STRIPE_ACCOUNT_ID` keeps no
-   set (`canSave`); a development or test stack may, because no real money moves with a test key. The
+   set (`canSave`), nor does a stack whose environment nobody named; a named development or test stack may, unpinned, because no
+   real money moves with a test key. The
    publishable key cannot be compared: Stripe documents no way to ask (FE-20261227-connections-stripe-publishable-key-check).
 4. Everything that calls Stripe reads the key at each call (`platform/stripe/stripe-keys.ts`): checkout, refunds, disputes,
-   sellers' accounts, transfers. Without a key they answer "unavailable" and no money moves, as before.
+   sellers' accounts, transfers. Without a key, or with one that Stripe no longer takes (401;
+   for a payment or refund also 403), they answer "unavailable", never "refused": a refund waits and is sent again with the same
+   idempotency key when there is a key. That lasts 23 hours (Stripe forgets idempotency keys after 24); then a person must act.
+   Only the adapters that call Stripe may import the module (boundary rule `stripe-keys-only-in-the-stripe-adapters`).
 5. **The buyer site asks the API** (`GET /checkout/card-form`, anonymous) for the two public values, so both sides use one
-   account at all times. Its own environment counts only while the API knows none (`unknown`). After an admin took the keys
-   away the answer is `off`: no card fields, and Pay is blocked. A live key in an answer is refused there too.
+   account at all times. Its own environment counts only while the API says that it knows none (`unknown`). After an admin took the keys
+   away the answer is `off`, and no answer from the API counts as `off` too: no card fields, and Pay is blocked. A live key in an answer is refused there too.
+
+What a service may declare about saving, in the order the page asks:
+
+| Declaration | Question | Used by |
+| --- | --- | --- |
+| `highRisk` | May this vault keep it? | couriers |
+| `canSave(config)` | Does this server know enough to judge the values? | `stripe`: `STRIPE_ACCOUNT_ID` |
+| `mustAnswer` | Must the test have an answer? (needs a `probe`) | `stripe` |
 
 ## Consequences
 - The owner can add, replace or take away a key without a server or a release.

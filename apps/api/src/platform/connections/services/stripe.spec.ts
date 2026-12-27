@@ -19,6 +19,10 @@ const OURS = 'acct_canaryOurs01';
 const [PLATFORM, CONNECT, NEXT] = ['a', 'b', 'c'].map((one) => `whsec_canary_${one.repeat(24)}`);
 const HOOKS = { 'platform-secret': PLATFORM!, 'connect-secret': CONNECT! };
 
+interface ProbeCase {
+  readonly values: Readonly<Record<string, string>>;
+  readonly stripeAccountId: string | null;
+}
 type Answer = { readonly status: number; readonly text: string } | null;
 const answer = (status: number, body: object = {}): Answer => ({
   status,
@@ -33,11 +37,11 @@ describe.each(TEST_MARKET_IDS)('Stripe in market %s', (code) => {
   let asked: ConnectionRequest[];
   const probe = (
     answers: Answer[],
-    { values = SET as Record<string, string>, stripeAccountId = OURS as string | null } = {},
+    { values, stripeAccountId = OURS }: Partial<ProbeCase> = {},
   ) => {
     asked = [];
     return STRIPE_CONNECTION.probe!(
-      values,
+      values ?? SET,
       (request) => {
         asked.push(request);
         return Promise.resolve(answers.shift() ?? null);
@@ -121,11 +125,14 @@ describe.each(TEST_MARKET_IDS)('Stripe in market %s', (code) => {
   });
 
   it('must have its own yes, and a production server must know its account', () => {
-    const production = { ...testAppConfig(), nodeEnv: 'production' as const };
+    const config = testAppConfig();
+    const production = { ...config, nodeEnv: 'production' as const };
     expect(STRIPE_CONNECTION.mustAnswer).toBe(true);
     expect(STRIPE_CONNECTION.canSave!(production)).toBe(false);
     expect(STRIPE_CONNECTION.canSave!({ ...production, stripeAccountId: OURS })).toBe(true);
-    expect(STRIPE_CONNECTION.canSave!(testAppConfig())).toBe(true);
+    // An environment nobody named may be production.
+    expect(STRIPE_CONNECTION.canSave!({ ...config, nodeEnvExplicit: false })).toBe(false);
+    expect(STRIPE_CONNECTION.canSave!(config)).toBe(true);
   });
 
   it("gives the server's own values, without those it lacks", async () => {

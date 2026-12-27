@@ -102,6 +102,8 @@ export class ConnectionCatalogue {
         !SERVICE_CODE.test(service.code) ||
         map.has(service.code) ||
         fields.length === 0 ||
+        // Without a test nobody could say yes.
+        (service.mustAnswer === true && service.probe === undefined) ||
         new Set(fields).size !== fields.length ||
         !fields.every((code) => FIELD_CODE.test(code)) ||
         !service.fields.every(

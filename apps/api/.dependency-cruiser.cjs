@@ -451,6 +451,19 @@ module.exports = {
       },
     },
     {
+      name: 'stripe-keys-only-in-the-stripe-adapters',
+      comment:
+        'The Stripe keys (platform/stripe) are read by the adapters that call Stripe and by the one ' +
+        'that keeps payout runs closed for a live key (ADR-0080 decision 9), nowhere else.',
+      severity: 'error',
+      from: {
+        path: '^src/',
+        pathNot:
+          '^src/(?:platform/stripe|modules/(?:ordering|payments|commission-payouts)/infrastructure)/',
+      },
+      to: { path: '^src/platform/stripe/' },
+    },
+    {
       name: 'model-entry-only-from-the-allow-list',
       comment:
         'A model is called only through platform/ai (ADR-0019 R7), and only the files on ' +

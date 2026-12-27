@@ -86,6 +86,9 @@ function refundAnswer(
  * The secret key, the client secret and Stripe's answer bodies never reach a log or an error: a
  * failure is a code only.
  */
+/** Stripe does not take the key (cancelled there, not replaced here yet): it judged nothing else. */
+const isKeyRefused = (status: number): boolean => status === 401 || status === 403;
+
 /** A Stripe payment method configuration id; the same shape app-config accepts. */
 const PAYMENT_METHOD_CONFIGURATION = /^pmc_[A-Za-z0-9]{8,64}$/;
 
@@ -100,6 +103,16 @@ export class StripeCheckoutGateway implements CheckoutGateway {
   /** The key that counts now; a saved one can be replaced or taken away at any time. */
   private get secretKey(): string | null {
     return stripeKeyNow(this.keySource);
+  }
+
+  /**
+   * Why no money call is made with the key of now, or null. No key is a pause, not an answer: an
+   * admin can take it away and bring one back, and a refund must wait for that. Any key that is not a
+   * test-mode key is refused for good.
+   */
+  private withoutKey(): GatewayFailure | null {
+    if (this.secretKey === null) return UNAVAILABLE;
+    return this.secretKey.startsWith('sk_test_') ? null : REJECTED;
   }
 
   async capture(paymentIntentId: string, idempotencyKey: string) {
@@ -132,7 +145,8 @@ export class StripeCheckoutGateway implements CheckoutGateway {
    * in writing and the owner decides to go live (tax step 3).
    */
   async refund(request: RefundCallRequest) {
-    if (this.secretKey === null || !this.secretKey.startsWith('sk_test_')) return err(REJECTED);
+    const refused = this.withoutKey();
+    if (refused !== null) return err(refused);
     if (!/^pi_[A-Za-z0-9_]{1,200}$/.test(request.paymentIntentId) || request.amount <= 0n) {
       return err(REJECTED);
     }
@@ -166,7 +180,8 @@ export class StripeCheckoutGateway implements CheckoutGateway {
   async readConfirmationToken(
     confirmationToken: string,
   ): Promise<Result<ConfirmationTokenFacts, GatewayFailure>> {
-    if (this.secretKey === null || !this.secretKey.startsWith('sk_test_')) return err(REJECTED);
+    const refused = this.withoutKey();
+    if (refused !== null) return err(refused);
     if (!CONFIRMATION_TOKEN.test(confirmationToken)) return err(REJECTED);
     const read = await this.post(`/v1/confirmation_tokens/${confirmationToken}`, null, null);
     if (!read.ok) return read;
@@ -202,7 +217,8 @@ export class StripeCheckoutGateway implements CheckoutGateway {
   async payByCard(
     request: PayByCardRequest,
   ): Promise<Result<CardPaymentAnswer, CardPaymentFailure>> {
-    if (this.secretKey === null || !this.secretKey.startsWith('sk_test_')) return err(REJECTED);
+    const refused = this.withoutKey();
+    if (refused !== null) return err(refused);
     const configuration = stripeKeyNow(this.configurationSource);
     if (configuration === null || !PAYMENT_METHOD_CONFIGURATION.test(configuration)) {
       return err(UNAVAILABLE);
@@ -231,6 +247,7 @@ export class StripeCheckoutGateway implements CheckoutGateway {
       const id = typeof intent?.id === 'string' && INTENT_ID.test(intent.id) ? intent.id : null;
       return err({ code: 'payment.card-declined', paymentIntentId: id });
     }
+    if (isKeyRefused(status)) return err(UNAVAILABLE);
     if (status >= 400) return err(REJECTED);
     if (
       body === null ||
@@ -281,8 +298,8 @@ export class StripeCheckoutGateway implements CheckoutGateway {
   }
 
   /**
-   * One POST, or a GET without a form. 5xx, a timeout and a network error are `unavailable`; a
-   * 4xx is `rejected`.
+   * One POST, or a GET without a form. 5xx, a timeout, a network error and a refused key are
+   * `unavailable`; any other 4xx is `rejected`.
    */
   private async post(
     path: string,
@@ -291,6 +308,7 @@ export class StripeCheckoutGateway implements CheckoutGateway {
   ): Promise<Result<Record<string, unknown>, GatewayFailure>> {
     const sent = await this.send(path, form, idempotencyKey);
     if (!sent.ok) return sent;
+    if (isKeyRefused(sent.value.status)) return err(UNAVAILABLE);
     if (sent.value.status >= 400) return err(REJECTED);
     return sent.value.body === null ? err(UNAVAILABLE) : ok(sent.value.body);
   }

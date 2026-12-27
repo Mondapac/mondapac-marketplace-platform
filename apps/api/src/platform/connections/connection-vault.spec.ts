@@ -274,6 +274,8 @@ describe('the declared services', () => {
       [{ ...PAY, code: 'Pay' }],
       [{ ...PAY, fields: [] }],
       [{ ...PAY, fields: [PAY.fields[0]!, PAY.fields[0]!] }],
+      // It must answer, and there is nothing to ask it.
+      [{ ...PAY, probe: undefined, mustAnswer: true as const }],
     ]) {
       expect(() => new ConnectionCatalogue(services)).toThrow('not declared well');
     }

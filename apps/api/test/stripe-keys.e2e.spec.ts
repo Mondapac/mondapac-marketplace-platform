@@ -26,8 +26,8 @@ import { SharedTestApps } from './support/shared-test-app';
 import { TEST_MARKETS } from './support/test-config';
 
 // The Stripe keys in the running application (ADR-0080): every part asks the Connections page's port at
-// each call, so a key that was replaced or taken away counts at once, and the environment never comes
-// back. Every key here is invented and nothing reaches a network.
+// each call, so a key that was replaced or taken away counts at once and no adapter reads the environment
+// itself. That a saved row beats the environment is proved in live-connections.spec. Every key here is invented and nothing reaches a network.
 
 const NOW = Temporal.Instant.from('2026-12-27T01:00:00Z');
 const KEY = 'sk_test_canary0123456789';

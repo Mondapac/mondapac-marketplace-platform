@@ -6,22 +6,24 @@ import type { Connections } from '../connections/connections';
  */
 export interface StripeKeys {
   /** Null: no call to Stripe is made. */
-  secretKey(): string | null;
+  readonly secretKey: () => string | null;
   /** Null: no card payment is started. */
-  paymentMethodConfiguration(): string | null;
+  readonly paymentMethodConfiguration: () => string | null;
   /**
    * What the browser's card fields need. `unknown`: this server holds no key, or not the browser's
    * half, so whoever shows the fields may know them from its own environment. `off`: an admin took the
    * keys away, or they cannot be read now; no other value may take their place.
    */
-  browserKeys():
-    | {
-        readonly state: 'ready';
-        readonly publishableKey: string;
-        readonly paymentMethodConfiguration: string;
-      }
-    | { readonly state: 'unknown' | 'off' };
+  readonly browserKeys: () => StripeBrowserKeys;
 }
+
+export type StripeBrowserKeys =
+  | {
+      readonly state: 'ready';
+      readonly publishableKey: string;
+      readonly paymentMethodConfiguration: string;
+    }
+  | { readonly state: 'unknown' | 'off' };
 
 /** A key, or how to get the one that counts now. */
 export type StripeKeySource = string | null | (() => string | null);

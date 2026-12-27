@@ -73,3 +73,6 @@ The gateways of payments and ordering take a function, not a key, and ask it at 
 panel first, else the server's environment (ADR-0080 decision 9, `platform/stripe/stripe-keys.ts`). The webhook signature goes
 through `CONNECTIONS.signedWith`, so for 24 hours after a change the secret before it counts too. A Market without a secret, or
 whose keys are not read yet after a start, answers 503 and Stripe sends the event again. Only test-mode keys exist on both paths.
+
+Adding a key back continues waiting refunds by itself, for 23 hours after each was asked (`RETRY_WINDOW`). After that the refund
+needs a person. A 403 on a seller's account stays a refusal: it can mean that the account left the platform.

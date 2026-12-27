@@ -52,7 +52,8 @@ export const STRIPE_CONNECTION: ConnectionService = {
             ? {}
             : { 'payment-method-configuration': stripePaymentMethodConfiguration }),
         },
-  canSave: ({ nodeEnv, stripeAccountId }) => stripeAccountId !== null || nodeEnv !== 'production',
+  canSave: ({ nodeEnv, nodeEnvExplicit, stripeAccountId }) =>
+    stripeAccountId !== null || (nodeEnvExplicit && nodeEnv !== 'production'),
   mustAnswer: true,
   probe,
 };

@@ -19,14 +19,16 @@ export interface ConnectionProblem {
 
 /** Words a failed call of one service; a signed-out admin goes to the sign-in page. */
 export function useConnectionProblem(
-  connection: Pick<Connection, 'service' | 'fields'>,
+  connection: Pick<Connection, 'service' | 'fields' | 'mustAnswer'>,
 ): (failure: ApiFailure) => ConnectionProblem {
   const t = useTranslations('connections');
   const keys = connection.fields.length;
   return (failure) => {
     if (failure.status === 401) window.location.assign('/session-ended');
     const code = connectionProblemOf(failure);
-    const text = t(`error.${code}`, {
+    // Where the service must answer there is no way on without it, only waiting.
+    const words = code === 'no-answer' && connection.mustAnswer ? 'no-answer-wait' : code;
+    const text = t(`error.${words}`, {
       keys,
       service: t(`service.${connection.service}.name`),
       minutes: waitMinutes(failure),

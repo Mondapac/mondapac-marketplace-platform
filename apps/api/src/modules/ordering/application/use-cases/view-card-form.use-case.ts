@@ -1,5 +1,5 @@
 import { ok } from '@mondapac/shared-kernel';
-import type { CallContext, Result } from '@mondapac/shared-kernel';
+import type { Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { CardForm, CardFormKeys } from '../ports/card-form-keys';
 
@@ -21,7 +21,7 @@ export class ViewCardForm extends UseCase<Record<string, never>, CardForm, never
     super(gate);
   }
 
-  protected handle(_context: CallContext): Promise<Result<CardForm, never>> {
+  protected handle(): Promise<Result<CardForm, never>> {
     return Promise.resolve(ok(this.keys.now()));
   }
 }

@@ -226,7 +226,7 @@ const envSchema = z.object({
     z
       .string()
       .regex(
-        /^pk_test_[A-Za-z0-9_]{8,200}$/,
+        /^pk_test_[A-Za-z0-9]{8,200}$/,
         'must be a Stripe test-mode publishable key (pk_test_)',
       )
       .optional(),

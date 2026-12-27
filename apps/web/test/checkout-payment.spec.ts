@@ -140,10 +140,10 @@ describe('card setup (STRIPE_TEST_PUBLISHABLE_KEY, STRIPE_PAYMENT_METHOD_CONFIGU
       expect(cardSetupOf(ok(body), own)).toEqual({ kind: 'off' });
   });
 
-  it("keeps this site's own keys while the API does not answer, and never the sample", () => {
+  it('shows no card fields while the API does not say which keys count', () => {
     const own = parseCardSetup('pk_test_51Own000', PMC);
     const sample = parseCardSetup(undefined, undefined);
-    expect(cardSetupOf({ kind: 'failed' }, own)).toBe(own);
+    expect(cardSetupOf({ kind: 'failed' }, own)).toEqual({ kind: 'off' });
     expect(cardSetupOf({ kind: 'failed' }, sample)).toEqual({ kind: 'off' });
     expect(cardSetupOf({ kind: 'off' }, sample)).toBe(sample);
   });

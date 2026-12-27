@@ -26,7 +26,7 @@ Some features ask an outside service for information. The service gives us a key
 | --- | --- | --- |
 | **ABN Lookup** | Checks a seller's ABN and business name in the Australian Business Register | Register with ABN Lookup. The **Authentication GUID** comes by email |
 | **Stripe** | Takes card payments, refunds them and pays sellers. Test mode only | Stripe, **Developers**, **API keys**: secret key and publishable key. Stripe, **Settings**, **Payment methods**: the payment method configuration |
-| **Stripe webhooks** | Prove that a message about a payment or a seller's account comes from Stripe | Stripe, **Webhooks**: the signing secret of each of the two endpoints |
+| **Stripe webhooks** | Checks that a message about a payment or a seller's account really comes from Stripe | Stripe, **Webhooks**: the signing secret of each of the two endpoints |
 | **Mondapac Drive** | Books drivers of Mondapac Drive and follows their deliveries | The API key of our merchant account and the webhook secret, both in Mondapac Drive |
 | **Uber Direct** | Books Uber couriers and follows their deliveries | Uber Direct, **Management**, **Developer**: customer ID, client ID and client secret. The webhook signing key is shown when you add a webhook there |
 | **Zoom2u** | Books Zoom2u couriers and follows their deliveries | Zoom2u gives an API key with a business account |
@@ -47,10 +47,10 @@ The keys of couriers can book real deliveries. You can't save them from this pag
 
 1. Select the service.
 2. Paste the key.
-3. Select **Test and save**. We ask the service one question with the key.
+3. Select **Test and save**. We ask the service one question with the key. For Stripe webhooks the button is **Save**, because these secrets cannot be tested.
 4. Enter your two-step code. The key is saved, and used from then on.
 
-A key that the service refuses is not saved. If the service does not answer, nothing is saved either, and you can choose **Save without a test**.
+A key that the service refuses is not saved. If the service does not answer, nothing is saved either, and you can choose **Save without a test** (not for Stripe).
 
 **Nobody can see a saved key again**, you included. The page shows only its last four characters.
 
@@ -66,7 +66,7 @@ The three values of Stripe belong together: the secret key, the publishable key 
 
 If Stripe does not answer, nothing is saved. There is no **Save without a test** for Stripe.
 
-A new key is used from the next payment on, also on the checkout page of the buyer site. If you remove the keys, buyers cannot pay by card: the checkout page says so and keeps their cart. Refunds and payouts wait until there is a key again.
+A new key is used from the next payment on, also on the checkout page of the buyer site. If you remove the keys, buyers cannot pay by card: the checkout page says so and keeps their cart. Refunds and payouts wait until there is a key again. A refund waits 23 hours at most: after that a developer has to look at it, so do not leave Stripe without a key for a day.
 
 **Stripe webhooks** has two signing secrets, because Stripe sends us messages from two places. Make both endpoints in Stripe with the same address:
 
@@ -75,7 +75,9 @@ A new key is used from the next payment on, also on the checkout page of the buy
 | Your own account | A payment was approved, failed or is disputed | `/payments/stripe/webhook/AU` |
 | Connected accounts | A seller's payout account is ready or needs something | `/payments/stripe/webhook/AU` |
 
-Each endpoint has a different secret. If you paste the same one twice, the page says so. Stripe can keep the old secret of an endpoint for some time when you replace it: choose 24 hours there, the same as here.
+Each endpoint has a different secret. If you paste the same one twice, the page says so. Stripe can keep the old secret of an endpoint for some time when you replace it: choose 24 hours there, the same as here. If the secret leaked, do not choose 24 hours: stop the old secret in Stripe at once.
+
+On a trial installation on one computer, save nothing under **Stripe webhooks**. The installation makes its own secrets, and a secret saved here takes their place.
 
 ## Saving a key does not switch anything on
 
@@ -88,7 +90,7 @@ The other way round works too: a service can be on without a key. Then nothing i
 | Status | Meaning |
 | --- | --- |
 | **Not set** | There is no key |
-| **Working** | The last test went well |
+| **Working** | The last test went well. For Stripe webhooks: a signed message came for both secrets |
 | **Key refused** | The service refused the key in the last test |
 | **Not checked** | The key was never tested, or the service did not answer. **Last check** says which. It also shows for a moment after the server starts |
 | **Waiting for first message** | No signed message has come yet, so we don't know if the webhook secret is right. See the next part |
@@ -130,6 +132,8 @@ Select **Replace key**, paste the new one and select **Test and save**. The key 
 
 You removed a key and learn later that it leaked? Select **Delete now** beside the previous key. A key that a developer set on the server cannot be deleted here: the panel stops using it, and a developer deletes it.
 
+Without the keys of Stripe webhooks, payments are not confirmed.
+
 Without a key nothing is checked, also when the switch is on. For ABN Lookup this means that reviewers check each ABN by hand. For a courier it means that no order goes to it, and that deliveries on their way are no longer updated. For Stripe it means that nobody can pay by card.
 
 If a key leaked, also cancel it at the service. Deleting it here does not stop somebody else from using it.
@@ -148,11 +152,13 @@ On Monday you register with ABN Lookup and get a GUID that ends in **89cd**. You
 | --- | --- | --- |
 | "Key refused. Nothing was saved." | The service does not know this key | Compare it with the email of the service and paste it again |
 | "ABN Lookup did not answer, so we could not test the key" | The service is down, or our server cannot reach it | Try again later, or select **Save without a test** |
-| "Check that all three are from Mondapac's own Stripe account" | The key is of another Stripe account or is not a test key, or the payment method configuration is not in use | Sign in to the right account in Stripe, switch to test mode and copy the three values again |
+| "This doesn't look like a valid Secret key" | Only test keys are accepted | Switch Stripe to test mode and copy the keys that start with `sk_test_` and `pk_test_` |
+| "Stripe did not answer, so we could not test the keys" | Stripe is down, or our server cannot reach it | Try again in a few minutes. Stripe has no **Save without a test** |
+| "All three must be from Mondapac's own Stripe account" | The key is of another Stripe account, or the payment method configuration is not turned on in Stripe | Sign in to the right account in Stripe, switch to test mode and copy the three values again |
 | "The server does not know which Stripe account is ours" | The account ID is missing on the server | Ask a developer to set it |
 | "Someone changed this first" | Another admin saved a change while your page was open | Look at what is saved now, then try again |
 | "Too many tests" | There is a limit for tests in one hour | Wait for the time the message names |
 | "You can't save the Uber Direct keys from this page" | It is a trial installation, and these keys can book real deliveries | Ask a developer to set them on the server |
-| "This value is, or was just before, another key of this service" | The new webhook secret equals another key of this courier, or the reverse | Make a new secret at the courier |
-| The page keeps saying **Waiting for first message** | No delivery moved yet, or the courier has another secret or address | Compare the secret and the address at the courier, or send a test message there |
+| "This value is, or was just before, another key of this service" | The new webhook secret equals another key of this service, or the reverse | Make a new secret at the service. For Stripe, copy the secret of the other endpoint |
+| The page keeps saying **Waiting for first message** | Nothing happened yet, or the service has another secret or address | Compare the secret and the address at the service, or send a test message there |
 | "This server isn't set up to keep keys yet" | The encryption key of the server is missing | Ask a developer to set it |

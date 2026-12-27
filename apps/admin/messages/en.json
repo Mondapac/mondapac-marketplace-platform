@@ -43577,7 +43577,8 @@
       "never": "Never",
       "working": "{at}. {service} answered.",
       "refused": "{at}. {service} refused the {keys, plural, one {key} other {keys}}.",
-      "no-answer": "{at}. {service} did not answer."
+      "no-answer": "{at}. {service} did not answer.",
+      "not-testable": "We can't test these. The first message shows that they work."
     },
     "section": {
       "key": "Key",
@@ -43609,6 +43610,7 @@
     "test-and-save": "Test and save",
     "save": "Save",
     "saving": "Saving…",
+    "restoring": "Restoring…",
     "save-unchecked": "Save without a test",
     "code-next": "Next, we ask for your two-step code.",
     "cancel": "Cancel",
@@ -43633,7 +43635,7 @@
       "body": "The {keys, plural, one {key in use works until the new one is saved} other {keys in use work until the new ones are saved}}.",
       "server": "The server's {keys, plural, one {key is used until the new one is saved. After that, only the key saved here counts.} other {keys are used until the new ones are saved. After that, only the keys saved here count.}}",
       "blank": "Leave blank to keep the saved one.",
-      "webhook": "If you change the {field}, the old one still works for 24 hours. Change it at {service} in that time. If the old one leaked, do not replace it: remove the keys, choose “A key leaked”, then add new ones."
+      "webhook": "If you change {field}, the old one still works for 24 hours. Change it at {service} in that time. If the old one leaked, do not replace it: remove the keys, choose “A key leaked”, then add new ones."
     },
     "restore": {
       "open": "Restore",
@@ -43645,7 +43647,7 @@
       "confirm": "Restore {keys, plural, one {key} other {keys}}",
       "unchecked": "Restore without a test",
       "done": "{keys, plural, one {Key} other {Keys}} restored.",
-      "webhook": "The {field} in use now still works for 24 hours after this. If it leaked, do not restore: remove the keys, choose “A key leaked”, then add new ones."
+      "webhook": "For 24 hours after this, {field} in use now still {count, plural, one {works} other {work}}. If {count, plural, one {it} other {one of them}} leaked, do not restore: remove the keys, choose “A key leaked”, then add new ones."
     },
     "remove": {
       "open": "Remove {keys, plural, one {key} other {keys}}",
@@ -43695,6 +43697,7 @@
       "conflict": "Someone changed this first. Check what is saved now, then try again.",
       "refused": "{service} refused {keys, plural, one {the key} other {the keys}}. Nothing was changed.",
       "no-answer": "{service} did not answer, so we could not test {keys, plural, one {the key} other {the keys}}. Nothing was changed.",
+      "no-answer-wait": "{service} did not answer, so we could not test {keys, plural, one {the key} other {the keys}}. Nothing was changed. Try again in a few minutes.",
       "tests-used-up": "Too many tests. Try again in {minutes, plural, one {# minute} other {# minutes}}.",
       "nothing-to-restore": "The previous {keys, plural, one {key was} other {keys were}} already deleted.",
       "too-late": "The {keys, plural, one {key you entered was} other {keys you entered were}} not saved in time. Press the button again.",
@@ -43732,10 +43735,9 @@
         "name": "Stripe",
         "about": "Takes card payments, refunds them and pays sellers. Test mode only: no real money moves.",
         "without": "Without its keys, buyers can't pay by card, and refunds and payouts wait.",
-        "on-without-key": "Always on, but no card is taken until you add its keys.",
         "get-key": "Get the keys from Stripe",
         "cancel-key": "Cancel the keys at Stripe",
-        "refused-why": "Check that all three are from Mondapac's own Stripe account, in test mode.",
+        "refused-why": "All three must be from Mondapac's own Stripe account, in test mode. The payment method configuration must also be turned on in Stripe.",
         "field": {
           "secret-key": {
             "label": "Secret key",
@@ -43746,7 +43748,7 @@
           "publishable-key": {
             "label": "Publishable key",
             "new": "New publishable key",
-            "help": "On the same page. It starts with pk_test_. The checkout page shows it to every buyer’s browser. We can’t test it, so check it with a test payment.",
+            "help": "On the same page. It starts with pk_test_. It is not a secret: every buyer's browser gets it. We can't test it, so make one test payment after you save.",
             "placeholder": "Paste the publishable key"
           },
           "payment-method-configuration": {
@@ -43759,25 +43761,25 @@
       },
       "stripe-webhooks": {
         "name": "Stripe webhooks",
-        "about": "Prove that a message about a payment or a seller’s account really comes from Stripe.",
-        "without": "Without its secrets, messages from Stripe are refused, and payments are not confirmed. Stripe sends them again for up to three days.",
-        "on-without-key": "Always on, but every message is refused until you add its secrets.",
+        "provider": "Stripe",
+        "about": "Checks that messages about payments and sellers' accounts really come from Stripe.",
+        "without": "Without its keys, we refuse every message from Stripe, so payments are not confirmed. Stripe sends each message again only for a limited time, so add the keys soon.",
         "get-key": "Get the secrets from Stripe",
-        "cancel-key": "Replace the secrets at Stripe",
+        "cancel-key": "Cancel the secrets at Stripe",
         "field": {
           "platform-secret": {
             "label": "Payments signing secret",
             "new": "New payments signing secret",
-            "help": "In Stripe, open Webhooks, then the endpoint for your own account. It starts with whsec_.",
+            "help": "In Stripe, open Developers, then Webhooks, then the endpoint for your own account. The secret starts with whsec_. No endpoint yet? Help has the address for it.",
             "placeholder": "Paste the signing secret",
-            "inline": "payments signing secret"
+            "inline": "the payments signing secret"
           },
           "connect-secret": {
             "label": "Seller accounts signing secret",
             "new": "New seller accounts signing secret",
-            "help": "On the same page, open the endpoint for connected accounts. Its secret is a different one.",
+            "help": "On the same page, open the endpoint for connected accounts. It has a different secret, which also starts with whsec_.",
             "placeholder": "Paste the signing secret",
-            "inline": "seller accounts signing secret"
+            "inline": "the seller accounts signing secret"
           }
         }
       },
@@ -43800,7 +43802,7 @@
             "new": "New webhook secret",
             "help": "Mondapac Drive signs its delivery updates with it.",
             "placeholder": "Paste the webhook secret",
-            "inline": "webhook secret"
+            "inline": "the webhook secret"
           }
         },
         "switch-help": "Saving the keys does not turn this on. A developer turns a courier on."
@@ -43838,7 +43840,7 @@
             "new": "New webhook signing key",
             "help": "Uber shows it when you add a webhook. Uber signs its delivery updates with it.",
             "placeholder": "Paste the signing key",
-            "inline": "webhook signing key"
+            "inline": "the webhook signing key"
           }
         },
         "switch-help": "Saving the keys does not turn this on. A developer turns a courier on."

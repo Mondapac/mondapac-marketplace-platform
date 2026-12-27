@@ -63,6 +63,17 @@ export function ConnectionProblemBanner({
   );
 }
 
+/** Who the service belongs to, for sentences about the provider's own site ("Stripe webhooks" is Stripe). */
+export function useProviderName(): (service: string) => string {
+  const t = useTranslations('connections');
+  return (service) =>
+    t(
+      t.has(`service.${service}.provider`)
+        ? `service.${service}.provider`
+        : `service.${service}.name`,
+    );
+}
+
 /** That a changed webhook secret goes on for a day, and what to do instead when it leaked. */
 function WebhookNote({
   connection,
@@ -73,16 +84,18 @@ function WebhookNote({
 }) {
   const t = useTranslations('connections');
   const locale = useLocale();
+  const provider = useProviderName();
   const words = `service.${connection.service}`;
   const secrets = connection.fields.filter(({ webhook, set }) => webhook && set);
   if (secrets.length === 0) return null;
   return (
     <p className="m-0">
       {t(text, {
-        field: new Intl.ListFormat(locale, { type: 'disjunction' }).format(
-          secrets.map(({ code }) => t(`${words}.field.${code}.inline`)),
-        ),
-        service: t(`${words}.name`),
+        field: new Intl.ListFormat(locale, {
+          type: text === 'replace.webhook' ? 'disjunction' : 'conjunction',
+        }).format(secrets.map(({ code }) => t(`${words}.field.${code}.inline`))),
+        service: provider(connection.service),
+        count: secrets.length,
       })}
     </p>
   );
@@ -162,11 +175,12 @@ export function ReplaceDialog({
               help={
                 connection.source !== 'panel'
                   ? field.optional
-                    ? t('optional')
-                    : undefined
-                  : several
-                    ? t('replace.blank')
-                    : undefined
+                    ? sentences(t(`${words}.field.${field.code}.help`), t('optional'))
+                    : t(`${words}.field.${field.code}.help`)
+                  : sentences(
+                      t(`${words}.field.${field.code}.help`),
+                      several ? t('replace.blank') : null,
+                    )
               }
               value={form.values[field.code] ?? ''}
               readOnly={form.pending}
@@ -310,7 +324,7 @@ export function RestoreDialog({
           </Button>
           <Button
             loading={pending}
-            loadingLabel={t(connection.tested ? 'testing' : 'saving')}
+            loadingLabel={t(connection.tested ? 'testing' : 'restoring')}
             onClick={() => void send('restore')}
           >
             {t('restore.confirm', { keys })}
@@ -356,6 +370,7 @@ export function RemoveDialog({
   const fromServer = connection.source === 'server';
   const [how, setHow] = useState<'remove' | 'leaked'>(onlyPrevious ? 'leaked' : 'remove');
   const name = t(`service.${connection.service}.name`);
+  const provider = useProviderName()(connection.service);
   const { send, pending, problem } = useConnectionCommand(
     connection,
     csrfToken,
@@ -379,7 +394,7 @@ export function RemoveDialog({
         <div className="flex flex-col gap-3">
           <p className="m-0">
             {onlyPrevious
-              ? t('remove.previous-body', { keys, service: name })
+              ? t('remove.previous-body', { keys, service: provider })
               : t(`service.${connection.service}.without`)}
           </p>
           {onlyPrevious ? null : (
@@ -400,7 +415,7 @@ export function RemoveDialog({
                   label: t('remove.leaked', { keys }),
                   help: t(fromServer ? 'remove.leaked-server' : 'remove.leaked-help', {
                     keys,
-                    service: name,
+                    service: provider,
                   }),
                 },
               ]}

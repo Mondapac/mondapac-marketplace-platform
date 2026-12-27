@@ -541,7 +541,9 @@ describe('a service with a key', () => {
         within(dialog).getByText('The previous keys are used again. We test them first.'),
       ).toBeTruthy();
       expect(
-        within(dialog).getByText(/^The webhook secret in use now still works for 24 hours/),
+        within(dialog).getByText(
+          /^For 24 hours after this, the webhook secret in use now still works\./,
+        ),
       ).toBeTruthy();
     });
 
@@ -665,9 +667,32 @@ describe('a service with a key', () => {
       expect(within(dialog).getByRole('button', { name: 'Save' })).toBeTruthy();
       expect(
         within(dialog).getByText(
-          /If you change the payments signing secret or seller accounts signing secret, the old one/,
+          /If you change the payments signing secret or the seller accounts signing secret, the old one .* Change it at Stripe in/,
         ),
       ).toBeTruthy();
+      // What each secret is, also when it is replaced.
+      expect(within(dialog).getByText(/open the endpoint for connected accounts/)).toBeTruthy();
+    });
+
+    it('takes the first messages as the only sign that the webhook secrets work', () => {
+      const show = (change: Partial<Connection>) => {
+        cleanup();
+        mount({ ...HOOKS, ...change });
+      };
+      const heard = HOOKS.fields.map((field) => ({
+        ...field,
+        firstEventAt: '2026-12-27T00:00:00Z',
+      }));
+      show({ fields: [heard[0]!, { ...HOOKS.fields[1]!, firstEventAt: null }] });
+      expect(screen.getByText('Waiting for first message')).toBeTruthy();
+      expect(screen.queryByText('Not checked')).toBeNull();
+      expect(screen.getByText(/The first message shows that they work/)).toBeTruthy();
+      show({ fields: heard });
+      expect(screen.getByText('Working')).toBeTruthy();
+      show({ source: 'server' });
+      expect(screen.getByText('From server')).toBeTruthy();
+      expect(screen.queryByText('Not checked')).toBeNull();
+      expect(screen.queryByText('Working')).toBeNull();
     });
   });
 });
