@@ -430,41 +430,43 @@ function ConnectionHistory({
       ) : changes.length === 0 ? (
         <p className="m-0 px-5 py-4 text-sm text-fg-muted">{t('history.empty')}</p>
       ) : (
-        <table className={CARD_TABLE.table}>
-          <caption className="sr-only">{t('history.title')}</caption>
-          <thead className={CARD_TABLE.head}>
-            <tr>
-              {(['when', 'who', 'what'] as const).map((column) => (
-                <th key={column} scope="col" className={head}>
-                  {t(`history.${column}`)}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody className={CARD_TABLE.body}>
-            {changes.map(({ version, action, hints, changedAt, changedBy }) => {
-              const hint = hintOf(fields, hints);
-              return (
-                <tr key={version} className={`${CARD_TABLE.row} max-lg:px-5`}>
-                  <td className={`${CARD_TABLE.cell} lg:px-5`}>
-                    <time dateTime={changedAt}>{instant(changedAt)}</time>
-                  </td>
-                  <td className={`${CARD_TABLE.labelled} lg:px-5`} data-label={t('history.who')}>
-                    <bdi>{changedBy ?? t('someone')}</bdi>
-                  </td>
-                  <td className={`${CARD_TABLE.labelled} lg:px-5`} data-label={t('history.what')}>
-                    <span className="inline-flex flex-wrap items-center gap-2">
-                      {t(`history.action.${action}`)}
-                      {hint === null ? null : (
-                        <Badge tone="neutral">{t('ends-in', { hint })}</Badge>
-                      )}
-                    </span>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+        <div className="relative overflow-x-auto">
+          <table className={CARD_TABLE.table}>
+            <caption className="sr-only">{t('history.title')}</caption>
+            <thead className={CARD_TABLE.head}>
+              <tr>
+                {(['when', 'who', 'what'] as const).map((column) => (
+                  <th key={column} scope="col" className={head}>
+                    {t(`history.${column}`)}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className={CARD_TABLE.body}>
+              {changes.map(({ version, action, hints, changedAt, changedBy }) => {
+                const hint = hintOf(fields, hints);
+                return (
+                  <tr key={version} className={`${CARD_TABLE.row} max-lg:px-5`}>
+                    <td className={`${CARD_TABLE.cell} lg:px-5`}>
+                      <time dateTime={changedAt}>{instant(changedAt)}</time>
+                    </td>
+                    <td className={`${CARD_TABLE.labelled} lg:px-5`} data-label={t('history.who')}>
+                      <bdi>{changedBy ?? t('someone')}</bdi>
+                    </td>
+                    <td className={`${CARD_TABLE.labelled} lg:px-5`} data-label={t('history.what')}>
+                      <span className="inline-flex flex-wrap items-center gap-2">
+                        {t(`history.action.${action}`)}
+                        {hint === null ? null : (
+                          <Badge tone="neutral">{t('ends-in', { hint })}</Badge>
+                        )}
+                      </span>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       )}
     </SettingsSection>
   );
