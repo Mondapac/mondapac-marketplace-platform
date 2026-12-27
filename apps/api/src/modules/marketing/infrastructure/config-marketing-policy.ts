@@ -30,7 +30,7 @@ export class ConfigMarketingPolicy implements MarketingPolicy {
       campaignEmails: this.#emails(config.marketing.campaignEmails),
       sellerReferral: config.marketing.sellerReferral?.enabled === true,
       rewardsAllowed: config.promotions?.gstRulingConfirmed === true,
-      commissionRateBps: config.commissionPayouts?.defaultRateBps ?? null,
+      takesCommission: config.commissionPayouts !== undefined,
       orderMargin:
         margin === undefined
           ? null
