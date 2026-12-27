@@ -266,7 +266,8 @@ bounds them.
 
 - `shown_name_hash` (`bytea`, null; sign-up 2.2): HMAC-SHA-256 under the seller's subject key (purpose
   `sellers.register-check.shown-name`) of a registered name that was shown and is not confirmed yet. CHECK of 32
-  bytes. Replaced by the next answer, forgotten by the confirmation and by `review.remove-register-name`. Never the name.
+  bytes. Replaced by the next answer, forgotten by the confirmation, by `review.remove-register-name` when that finds a stored
+  name, and by the purge. Never the name: a seller with only a hash holds nothing the register could withdraw.
 
 ### 3.5 `sellers.shop_slugs` (slice 2)
 
@@ -1025,6 +1026,9 @@ served by the partial index of A4. The Market configuration `sellers.application
 The use case then asks `identity`, `catalog` and `pricing`, outside any unit (D 8.4): for the page, and again
 for the one seller just before its unit. A run reads at most 100 pages, purges at most 50 sellers and stops
 after 200 faults, which are counted apart: neither kept nor broken files hide the ones behind them.
+
+`review.remove-register-name` also moves `last_changed_at`: an abandoned file whose registered name an admin deletes is
+kept for one more period. Accepted, because the seller has to be able to enter a name again.
 
 ### 10.2 What one purge deletes (one unit per seller, re-validated under the root version)
 
@@ -1960,9 +1964,12 @@ are plain values read through catalog's `culturesByIds` / `activeCultures`.
 
 ## The registered name: migration `20261225189400_sellers_register_name_confirmed` (2026-12-27; sign-up 2.2)
 
-- Three columns (3.1, 3.2, 3.4), three CHECKs (added `NOT VALID`, then validated), the trigger of 3.2 and `UPDATE` on
+- Three columns (3.1, 3.2, 3.4), three CHECKs, the trigger of 3.2 and `UPDATE` on
   three columns of `business_file_revisions` for `mondapac_app`. The defaults are constant, so no table is rewritten.
 - No index: a name is looked for by seller only, through the unique `(market_id, seller_id, revision_no)`.
-- Order: migrate, then API and worker. The Market switch goes on only when no older node is left.
+- One transaction (`BEGIN` to `COMMIT`, also `down.sql`), so a lock timeout leaves nothing behind.
+- Order: migrate, then API and worker. The Market switch goes on only when no older node is left. Once it was on, do
+  not go back to an older release: older code cannot clear a marked name (the CHECK refuses), leaves the mark beside
+  a typed one and submits without it. Switch the Market value off and fix forward.
 - `down.sql` drops all of it. Names stay; which of them came from the register is lost, so on a stack where the switch
   was on, delete those names first (`review.remove-register-name`) if the register's agreement still asks for it.

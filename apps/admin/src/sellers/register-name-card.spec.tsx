@@ -15,10 +15,11 @@ import { expectToast } from '../../test/toast-spy.ts';
 const call = vi.mocked(callApi);
 const SELLER = '0190a000-0000-7000-8000-0000000000a1';
 const DELETE = 'Delete the registered name';
-const mount = (waiting = false) =>
+const NAME = 'RAHIMI FOODS PTY LTD';
+const mount = (waiting = false, name: string | null = null) =>
   render(
     <NextIntlClientProvider locale="en-AU" messages={messages}>
-      <RegisterNameCard sellerId={SELLER} csrfToken="csrf" waiting={waiting} />
+      <RegisterNameCard sellerId={SELLER} csrfToken="csrf" waiting={waiting} name={name} />
     </NextIntlClientProvider>,
   );
 const ask = () => {
@@ -52,6 +53,21 @@ describe('deleting the name that came from the register', () => {
       ['POST', `sellers/admin/${SELLER}/register-name/remove`, {}, 'csrf'],
     ]);
     await expectToast(/the application went back to the seller/);
+  });
+
+  it('names the name and has it typed, when the page knows it', async () => {
+    call.mockResolvedValue({ ok: true, status: 200, body: { submissionWithdrawn: false } });
+    mount(false, NAME);
+    const dialog = ask();
+    expect(
+      dialog.getByRole('heading', { name: `Delete the registered name “${NAME}”?` }),
+    ).toBeTruthy();
+    expect(dialog.getByRole<HTMLButtonElement>('button', { name: DELETE }).disabled).toBe(true);
+    fireEvent.change(dialog.getByLabelText('Type the name to confirm'), {
+      target: { value: NAME },
+    });
+    fireEvent.click(dialog.getByRole('button', { name: DELETE }));
+    await waitFor(() => expect(call).toHaveBeenCalledOnce());
   });
 
   it('does nothing on Cancel, and says nothing of an application when none waits', () => {

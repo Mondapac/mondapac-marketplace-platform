@@ -4,6 +4,8 @@
 SET lock_timeout = '5s';
 SET statement_timeout = '60s';
 
+BEGIN;
+
 REVOKE UPDATE ("content_ciphertext", "content_hash", "business_name_from_register")
   ON "sellers"."business_file_revisions" FROM "mondapac_app";
 DROP TRIGGER "business_file_revisions_content_immutable" ON "sellers"."business_file_revisions";
@@ -18,3 +20,5 @@ ALTER TABLE "sellers"."business_file_revisions"
 ALTER TABLE "sellers"."seller_files"
   DROP CONSTRAINT "seller_files_register_name_check",
   DROP COLUMN "business_name_from_register";
+
+COMMIT;

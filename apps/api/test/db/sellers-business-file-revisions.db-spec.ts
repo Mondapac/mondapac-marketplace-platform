@@ -781,7 +781,7 @@ describe.each(TEST_MARKETS)('sellers business file revisions in market %s', (cod
         });
         expect((await add(old)).ok).toBe(true);
         const found = await inUnit(code, () => revisions.findWithRegisterName(market, sellerId));
-        expect(found).toEqual([{ id: old.id, sealed: envelope(80) }]);
+        expect(found).toEqual([{ id: old.id, sealed: envelope(80), contentHash: old.contentHash }]);
         expect(
           await inUnit(other, () => revisions.findWithRegisterName(marketOf(other), sellerId)),
         ).toEqual([]);

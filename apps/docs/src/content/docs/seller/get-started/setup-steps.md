@@ -50,9 +50,10 @@ You can do the steps in more than one sitting. **Save and continue** keeps your 
 When you leave the **ABN** field, we look up the number and show the business it is **Registered to**. We save the ABN at the same moment.
 
 - Select **Yes, this is my business** and we fill in the business name for you. You then see "Filled from the official register".
-- Select **No** if something is not right. Then choose **Change ABN** to type another number, or **The ABN is right, the name is different** to type the name yourself. A reviewer compares the name with the register.
+- Select **No** if something is not right. Then choose **Change ABN** to type another number, or **The ABN is right, the name is different** to type the name yourself. A reviewer compares the name with the register. **Back to the question** returns to the first question.
 - If you are a sole trader, the register shows a person's name. That is normal.
 - If you change the ABN later, the name that belonged to it goes away. Answer the question again, or type the name.
+- If you leave the page before you answer, the question does not come back. Type the business name yourself.
 - If the register can't answer, type the name yourself and go on. We check it by hand.
 
 A yes does not approve your store. We still read every application.

@@ -1,4 +1,4 @@
-import type { Id, MarketContext, Result } from '@mondapac/shared-kernel';
+import type { ContentHash, Id, MarketContext, Result } from '@mondapac/shared-kernel';
 import type { BusinessFileRevision } from '../../domain/business-file-revision';
 import type { SealedRevisionContent } from '../../domain/sealed';
 import type { SealedRevision } from './revision-content-sealer';
@@ -108,7 +108,11 @@ export interface BusinessFileRevisionRepository {
     market: MarketContext,
     sellerId: Id<'Seller'>,
   ): Promise<
-    readonly { readonly id: Id<'BusinessFileRevision'>; readonly sealed: SealedRevisionContent }[]
+    readonly {
+      readonly id: Id<'BusinessFileRevision'>;
+      readonly sealed: SealedRevisionContent;
+      readonly contentHash: ContentHash;
+    }[]
   >;
 
   /**

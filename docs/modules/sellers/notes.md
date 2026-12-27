@@ -299,7 +299,7 @@ Owner decision of 2026-12-24: after payment the buyer of a pickup order sees the
 - **Where the name came from** is a flag on the draft and on the submitted revision. It ends when the seller types
   another name, and the name itself goes when the number changes or is cleared. The reviewer reads "Filled from the
   register"; it is no proof of control, and no automatic approval may use it (domain design 7.3).
-- **Deleting it.** `POST /sellers/admin/:sellerId/register-name/remove` (`sellers.seller-file.review`) is for a notice
+- **Deleting it.** `POST /sellers/admin/:sellerId/register-name/remove` (`sellers.seller-file.review` and `identity.seller-access.approve`) is for a notice
   of the register that it withdraws the data: the name goes from the draft and every revision, approved ones too; a
   waiting submission that holds it is withdrawn. A trigger lets only this change of a revision's content through.
   Audited as `sellers.register.name-removed`, without the name. An approved seller then has a blank business name

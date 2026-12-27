@@ -171,7 +171,7 @@ export class ReviewRegisterCheckController {
       'came from the register from the draft and from every submission of this seller, approved or ' +
       'not. A waiting application that holds it is withdrawn, and the seller enters a name again. A ' +
       'name the seller typed is not touched. Audited, without the name. The body is empty. Needs ' +
-      'sellers.seller-file.review.',
+      'sellers.seller-file.review and identity.seller-access.approve.',
   })
   @ApiParam({ name: 'sellerId', description: 'The seller id (UUID).' })
   @ApiHeader({ name: CSRF_HEADER, required: true, description: 'The CSRF token of the session' })

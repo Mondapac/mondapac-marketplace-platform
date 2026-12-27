@@ -115,7 +115,10 @@ describe('the registered name', () => {
     ]);
     expect(screen.queryByRole('group', { name: /Registered to/ })).toBeNull();
     expect(screen.getByText('Filled from the official register')).toBeTruthy();
-    expect(document.activeElement).toBe(name());
+    // A line, not the field, so that a phone does not open its keyboard.
+    await waitFor(() =>
+      expect(document.activeElement?.textContent).toBe(`Business name filled in: ${NAME}`),
+    );
 
     call.mockResolvedValue(ok(4));
     type(screen.getByLabelText('Phone'), '0400 000 000');
@@ -174,8 +177,15 @@ describe('the registered name', () => {
     leaveNumber();
     await box();
     press('No');
+    press('Back to the question');
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Yes, this is my business' }),
+    );
+    press('No');
     press('Change ABN');
     expect(document.activeElement).toBe(number());
+    // The question stays for whoever leaves the number as it is.
+    expect(screen.getByRole('button', { name: 'Yes, this is my business' })).toBeTruthy();
   });
 
   it('shows another name the register has by now, and asks again', async () => {
@@ -188,6 +198,7 @@ describe('the registered name', () => {
     press('Yes, this is my business');
     expect(await screen.findByText('NEW NAME PTY LTD')).toBeTruthy();
     expect(screen.getByText(/shows another name now/)).toBeTruthy();
+    expect(document.activeElement).toBe(await box());
     expect(name().value).toBe('');
     expect(call).toHaveBeenCalledTimes(2);
   });
@@ -226,7 +237,8 @@ describe('the registered name', () => {
     leaveNumber();
     await box();
     press('Yes, this is my business');
-    expect(await screen.findByText(/We couldn't save this right now/)).toBeTruthy();
+    const reason = await screen.findByText(/We couldn't save this right now/);
+    expect(document.activeElement?.contains(reason)).toBe(true);
     expect(screen.getByRole('button', { name: 'Yes, this is my business' })).toBeTruthy();
   });
 
@@ -252,6 +264,8 @@ describe('the registered name', () => {
     await waitFor(() => expect(call).toHaveBeenCalledTimes(2));
     expect(sent()[1]![1]).toBe('sellers/my-file/general');
     expect(router.push).not.toHaveBeenCalled();
+    const question = await box();
+    await waitFor(() => expect(document.activeElement).toBe(question));
     // Read by now: a typed name goes on, and the reviewer sees the difference.
     await waitFor(() => save());
     await waitFor(() => expect(router.push).toHaveBeenCalled());
@@ -282,7 +296,7 @@ describe('the registered name', () => {
     type(name(), 'My own name');
     expect(screen.queryByText('Filled from the official register')).toBeNull();
     leaveNumber('11 111 111 111');
-    await screen.findByText('Matched with the official register');
+    await screen.findByText('Found in the official register');
     expect(name().value).toBe('My own name');
   });
 });

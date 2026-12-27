@@ -10,6 +10,7 @@ import {
 } from '../../../../platform/authz';
 import type { OutboxWriter } from '../../../../platform/events/outbox-writer';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
+import { SELLER_ACCESS_APPROVE } from '../../../identity';
 import { SELLERS_SELLER_FILE_REVIEW } from '../../contracts/permissions';
 import { RegisterNameRemoved } from '../../domain/audit';
 import { withdrawn } from '../../domain/business-file-revision';
@@ -20,7 +21,7 @@ import type { RegisterCheckRepository } from '../ports/register-check.repository
 import type { RevisionContentSealer, SealedRevision } from '../ports/revision-content-sealer';
 import type { SellerFileRepository } from '../ports/seller-file.repository';
 import type { SellerMarketPolicy } from '../ports/seller-market-policy';
-import { lockedFile } from '../register/register-relookup';
+import { lockedFile } from '../register/register-lookup';
 
 /** The seller whose registered name is deleted: from the path of the admin route. */
 export interface ReviewRemoveRegisterNameInput {
@@ -56,8 +57,9 @@ export interface ReviewRemoveRegisterNameDependencies {
 /**
  * `review.remove-register-name` (ADR-0071 decision 3; the register's agreement: on notice, delete all
  * copies of what it withdraws): an admin deletes the name that came from the register from everything
- * of one seller that holds it, approved or not. Rule `permissions [sellers.seller-file.review]`; an
- * unknown, malformed or foreign id is `file.not-found` (AC 1).
+ * of one seller that holds it, approved or not. Rule `permissions [sellers.seller-file.review,
+ * identity.seller-access.approve]`: it takes back an application and changes an approved one, so it
+ * needs what a decision needs. An unknown, malformed or foreign id is `file.not-found` (AC 1).
  *
  * The contents are opened and sealed again without the name outside any unit. Then one unit, under the
  * file's lock: the draft loses the name; a waiting submission is withdrawn, because it was built on it;
@@ -72,7 +74,10 @@ export class ReviewRemoveRegisterName extends UseCase<
 > {
   static override readonly access: AccessDeclaration = {
     name: 'sellers.review-remove-register-name',
-    rule: { kind: 'permissions', allOf: [SELLERS_SELLER_FILE_REVIEW.key] },
+    rule: {
+      kind: 'permissions',
+      allOf: [SELLERS_SELLER_FILE_REVIEW.key, SELLER_ACCESS_APPROVE.key],
+    },
   };
 
   readonly #logger = new Logger('ReviewRemoveRegisterName');
@@ -139,9 +144,20 @@ export class ReviewRemoveRegisterName extends UseCase<
     }
 
     const without = new Map<Id<'BusinessFileRevision'>, SealedRevision>();
-    for (const { id, sealed } of marked) {
+    for (const { id, sealed, contentHash } of marked) {
       const content = await sealer.open(market, sellerId, sealed);
       if (!content.ok) return err({ code: 'sellers.unavailable' });
+      // A content that is not the submitted one never gets a new, valid hash.
+      const hashed = await sealer.hash(market, sellerId, content.value);
+      if (!hashed.ok || hashed.value !== contentHash) {
+        this.#logger.error({
+          msg: 'sellers.review-remove-register-name.content-hash-mismatch',
+          revisionId: id,
+          marketId: market.marketId,
+          correlationId: context.correlationId,
+        });
+        return err({ code: 'sellers.unavailable' });
+      }
       const again = await sealer.seal(market, sellerId, { ...content.value, businessName: '' });
       if (!again.ok) return err({ code: 'sellers.unavailable' });
       without.set(id, again.value);

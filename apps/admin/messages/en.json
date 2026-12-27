@@ -4323,8 +4323,10 @@
       "done-withdrawn": "The registered name was deleted, and the application went back to the seller.",
       "confirm": {
         "title": "Delete the registered name?",
-        "body": "The name is deleted from the seller's details and from every application that holds it. A name the seller typed stays. You can't undo this.",
-        "waiting": "The application that waits for a decision goes back to the seller, who enters a name and sends it again.",
+        "title-named": "Delete the registered name “{name}”?",
+        "type": "Type the name to confirm",
+        "body": "The name is deleted from the seller's details and from every application that holds it. A name the seller typed stays. You can't undo this. An approved seller is left with no business name and can't add one yet: ask them for the name first and keep it with the case.",
+        "waiting": "The application that waits for a decision goes back to the seller, who enters a name and sends it again. Mondapac doesn't email them about this, so tell them what to do.",
         "cancel": "Cancel"
       },
       "error": {

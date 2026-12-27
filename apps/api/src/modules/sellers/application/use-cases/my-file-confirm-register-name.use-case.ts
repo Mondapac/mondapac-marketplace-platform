@@ -14,7 +14,7 @@ import {
   type NormalisedIdentifier,
 } from '../../domain/business-identifier';
 import { SAVE_LIMITS } from '../../domain/rate-limits';
-import { replacesOnRelookup } from '../../domain/register-check';
+import { replacesOnRelookup, type RegisterCheck } from '../../domain/register-check';
 import type { DraftFrozen, DraftPart, SellerFile } from '../../domain/seller-file';
 import {
   draftRequirementsOf,
@@ -43,6 +43,7 @@ import {
   lookupPlanOf,
   recordResult,
   reserveLookupQuota,
+  storedAnswerStays,
   writeResult,
   type ComparedAnswer,
   type LookupLimitReached,
@@ -116,7 +117,7 @@ type Confirmed = Result<RegisterNameConfirmed, MyFileConfirmRegisterNameFailure>
  * with a confirmed email), never in an acting-as session. In order:
  *
  * 1. the saves limit; then every refusal that needs no call: a Market that shows no name, no file,
- *    another version than the page shows, a frozen draft, no number;
+ *    another version than the page shows, a frozen draft, no number, a number the register refused;
  * 2. the lookup quotas of a save (a name that was shown is not stored, so the register is asked again);
  * 3. outside any unit, the register's answer. Its name counts as confirmed only when the stored
  *    answer is of this number and this file version and its keyed hash is of the same name. Otherwise
@@ -210,6 +211,10 @@ export class MyFileConfirmRegisterName extends UseCase<
     if (saved === null || saved.scheme !== scheme.scheme) {
       return err({ code: 'file.incomplete', missing: ['identifier'] });
     }
+    const unchanged = (result: RegisterNameResult, registerName: RegisterName | null = null) =>
+      ok({ ...draftSaved(current, requirements), result, registerName });
+    // A definite negative is sticky, as in every save (design 3.4): a yes never asks it away.
+    if (existing !== null && existing.definiteNegativeAt !== null) return unchanged('not-matched');
     let snapshotAt = clock.now();
     if (Temporal.Instant.compare(snapshotAt, current.state.lastChangedAt) < 0) {
       snapshotAt = current.state.lastChangedAt;
@@ -222,8 +227,6 @@ export class MyFileConfirmRegisterName extends UseCase<
       plan.settings,
     );
     if (!quota.ok) return quota;
-    const unchanged = (result: RegisterNameResult, registerName: RegisterName | null = null) =>
-      ok({ ...draftSaved(current, requirements), result, registerName });
     if (quota.value === 'budget-exhausted') return unchanged('could-not-be-checked');
 
     let identifier: NormalisedIdentifier;
@@ -249,19 +252,19 @@ export class MyFileConfirmRegisterName extends UseCase<
     const answer = await askAndCompare(this.deps, context, plan, run);
     if (answer.outcome === 'unavailable') {
       if (replacesOnRelookup(existing, answer.outcome)) {
-        await recordResult(this.deps, context, run, answer);
+        await this.store(context, run, answer);
       } else {
         await this.logOnly(context, run, answer);
       }
       return unchanged('could-not-be-checked');
     }
     if (answer.outcome !== 'active') {
-      await recordResult(this.deps, context, run, answer);
+      await this.store(context, run, answer);
       return unchanged('not-matched');
     }
     const offer = await registerNameOffer(this.deps, context, owner.sellerId, answer);
     if (offer === null) {
-      await recordResult(this.deps, context, run, answer);
+      await this.store(context, run, answer);
       return unchanged('no-name');
     }
     const isTheShownOne =
@@ -269,11 +272,21 @@ export class MyFileConfirmRegisterName extends UseCase<
       existing.comparedFileVersion === current.state.version &&
       sameNameHash(existing.shownNameHash, offer.hash);
     if (!isTheShownOne) {
-      const check = await recordResult(this.deps, context, run, answer, offer.hash);
+      const check = await this.store(context, run, answer, offer.hash);
       // Without the stored hash the name could never be confirmed.
       return check === null ? unchanged('could-not-be-checked') : unchanged('shown', offer.shown);
     }
     return this.write(context, run, answer, offer.shown, requirements);
+  }
+
+  /** Keeps the answer, unless a reviewer or another save stored a newer one meanwhile. */
+  private store(
+    context: CallContext,
+    run: LookupRun,
+    answer: ComparedAnswer,
+    shownNameHash: Uint8Array | null = null,
+  ): Promise<RegisterCheck | null> {
+    return recordResult(this.deps, context, run, answer, shownNameHash, true);
   }
 
   private async write(
@@ -305,6 +318,9 @@ export class MyFileConfirmRegisterName extends UseCase<
         const applied = file.confirmRegisterName(name, now, requirements);
         if (!applied.ok) return applied;
         if (!(await files.saveDraft(market, file))) return err({ code: 'conflict.stale' });
+        // The save holds the file's row. A reviewer's answer that came while the register was asked,
+        // for example that the number is cancelled, is never replaced by this older one.
+        if (await storedAnswerStays(this.deps, market, run)) return err({ code: 'conflict.stale' });
         const edit = await withdrawPendingOnEdit(this.deps, context, file);
         if (edit === 'lost') return err({ code: 'conflict.stale' });
         // The comparison read this very draft but for the name, which now is the register's own.

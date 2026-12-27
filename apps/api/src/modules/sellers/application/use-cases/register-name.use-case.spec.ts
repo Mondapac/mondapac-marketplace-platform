@@ -468,6 +468,46 @@ describe.each(['AU', 'ZZ'] as const)('the registered name in %s', (code) => {
       }
     });
 
+    it('never asks a refusal of the register away: only a reviewer or another number does', async () => {
+      const t = setUp(code);
+      t.answers.set(t.number, { outcome: 'cancelled' });
+      await t.saveNumber(t.number);
+      t.answers.set(t.number, active(NAME));
+      const asked = t.registerChecks.answers.length;
+      expect(await t.confirm()).toMatchObject({ ok: true, value: { result: 'not-matched' } });
+      expect(t.registerChecks.answers).toHaveLength(asked);
+      const [row] = [...t.registerChecks.rows.values()];
+      expect(row).toMatchObject({ outcome: 'cancelled' });
+      expect(row!.definiteNegativeAt).not.toBeNull();
+    });
+
+    it.each([
+      ['the shown name', NAME, 'conflict.stale'],
+      ['another name', 'NEW NAME', 'could-not-be-checked'],
+    ])('keeps what a reviewer was told meanwhile, with %s', async (_, answered, outcome) => {
+      const t = setUp(code);
+      await shownThen(t);
+      t.answers.set(t.number, active(answered));
+      const [key] = [...t.registerChecks.rows.keys()];
+      t.clock.advance(Temporal.Duration.from({ minutes: 1 }));
+      const ask = t.fake.lookup.bind(t.fake);
+      jest.spyOn(t.fake, 'lookup').mockImplementationOnce(async (request) => {
+        const answer = await ask(request);
+        const at = t.clock.now().add({ seconds: 1 });
+        t.registerChecks.rows.set(key!, {
+          ...t.registerChecks.rows.get(key!)!,
+          outcome: 'cancelled',
+          definiteNegativeAt: at,
+          checkedAt: at,
+        });
+        return answer;
+      });
+      const result = await t.confirm();
+      expect(result.ok ? result.value.result : result.error.code).toBe(outcome);
+      expect(t.registerChecks.rows.get(key!)).toMatchObject({ outcome: 'cancelled' });
+      expect(t.state().draft.businessName).toBeNull();
+    });
+
     it('lets the seller go on when the register is down; its earlier answer stays', async () => {
       const t = setUp(code);
       await shownThen(t);
@@ -582,6 +622,21 @@ describe.each(['AU', 'ZZ'] as const)('the registered name in %s', (code) => {
       });
       expect((await t.contentOf(approved)).businessName).toBe('');
       expect(t.state().draft.businessName).toBeNull();
+    });
+
+    it('gives a content that is not the submitted one no new hash', async () => {
+      const t = setUp(code);
+      await confirmed(t);
+      const swapped = await t.submitted('withdrawn', true);
+      const key = `${code}|${t.sellerId}|${swapped}`;
+      const row = t.revisions.rows.get(key)!;
+      const revision = { ...row.revision, contentHash: `hmac-sha256:${'0'.repeat(64)}` as never };
+      t.revisions.rows.set(key, { ...row, revision });
+      expect(await t.remove.execute(t.contextOf('admin'), { sellerId: t.sellerId })).toEqual({
+        ok: false,
+        error: { code: 'sellers.unavailable' },
+      });
+      expect(await t.storedName()).toBe(NAME);
     });
 
     it('forgets the hash of a name that was only shown', async () => {

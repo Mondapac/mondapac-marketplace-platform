@@ -521,11 +521,17 @@ export default async function SellerReviewPage({
               zone={localZone(gate.session.timezone, gate.session.marketTimezone)}
             />
           )}
-          {registerCheck?.registerNameStored === true ? (
+          {registerCheck?.registerNameStored === true &&
+          permissionKeys.includes(DECIDE_PERMISSION) ? (
             <RegisterNameCard
               sellerId={sellerId}
               csrfToken={csrfToken}
               waiting={result.body.current.status === 'pending'}
+              name={
+                result.body.current.businessNameFromRegister === true
+                  ? result.body.current.content.businessName
+                  : null
+              }
             />
           ) : null}
           {showTax ? (
@@ -838,11 +844,13 @@ export default async function SellerReviewPage({
                 zone={zone}
               />
             )}
-            {registerCheck?.registerNameStored === true ? (
+            {registerCheck?.registerNameStored === true &&
+            gate.session.permissionKeys.includes(DECIDE_PERMISSION) ? (
               <RegisterNameCard
                 sellerId={sellerId}
                 csrfToken={gate.session.csrfToken}
                 waiting={false}
+                name={null}
               />
             ) : null}
           </div>,
