@@ -26,7 +26,10 @@ import { loadMarketConfigs } from '../../src/platform/market-config/market-confi
 import { MarketRegistry } from '../../src/platform/market-config/market-registry';
 import type { PayoutDependencies } from '../../src/modules/commission-payouts/application/payout-dependencies';
 import { approvePayout } from '../../src/modules/commission-payouts/application/payout-admin-flow';
-import { reconcileInstructions } from '../../src/modules/commission-payouts/application/payout-reconcile-flow';
+import {
+  applyTransferChange,
+  reconcileInstructions,
+} from '../../src/modules/commission-payouts/application/payout-reconcile-flow';
 import { runPayouts } from '../../src/modules/commission-payouts/application/payout-run-flow';
 import { PayoutTermsResolver } from '../../src/modules/commission-payouts/application/payout-terms-resolver';
 import type { LedgerEntry } from '../../src/modules/commission-payouts/domain/ledger';
@@ -49,6 +52,7 @@ import { PrismaPayoutHoldRepository } from '../../src/modules/commission-payouts
 import { PrismaPayoutTermsRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-payout-terms.repository';
 import type { VoidedPart } from '../../src/modules/commission-payouts/application/ports/payout.repository';
 import { PrismaPayoutRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-payout.repository';
+import { issueDelivery } from '../../src/platform/persistence/outbox/delivery-ledger';
 import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from '../support/test-config';
 import { insertCommissionTaxRows } from './commission-tax-rows';
@@ -341,6 +345,301 @@ describe.each(TEST_MARKETS)('payouts in market %s (database)', (code) => {
       await owner.query('ROLLBACK');
       expect(await value(market, () => payouts.find(market, parts[0]!.id))).not.toBeNull();
       await end(parts[0]!.sellerId);
+    });
+  });
+
+  // --- the journal of payout money --------------------------------------------------------------
+
+  describe('the journal of payout money', () => {
+    interface Posting {
+      readonly kind: string;
+      readonly seq: number;
+      readonly transfer: string | null;
+      /** payable, in transit, receivable, cash. */
+      readonly legs: readonly number[];
+      readonly at: Date;
+    }
+    const journal = async (payoutId: string): Promise<readonly Posting[]> => {
+      const { rows } = await sql.query<Record<string, string> & { at: Date; seq: number }>(
+        `SELECT kind, seq, transfer_execution_id AS transfer, posted_at AS at, payable_minor AS a,
+                in_transit_minor AS b, receivable_minor AS c, cash_minor AS d
+           FROM commission_payouts.payout_postings
+          WHERE market_id = $1 AND payout_id = $2 ORDER BY posted_at, kind, seq`,
+        [market.marketId, payoutId],
+      );
+      return rows.map((row) => ({
+        kind: row.kind!,
+        seq: row.seq,
+        transfer: row.transfer ?? null,
+        legs: [row.a, row.b, row.c, row.d].map(Number),
+        at: row.at,
+      }));
+    };
+    const at = (minutes: number) => T0.add({ minutes });
+    const date = (minutes: number) => new Date(at(minutes).epochMilliseconds);
+    const change = (from: Payout, to: Payout) =>
+      value(market, () => payouts.change(market, from, to));
+    /** An AUTO payout of 20,000 with 2,000 netted, sent to payments. */
+    const sent = async (sellerId = ids.next<'Seller'>()) => {
+      const items = [item(20000n)];
+      const payout = newPayout(sellerId, items, { netted: 2000n });
+      await store(payout, items);
+      return payout;
+    };
+    const lost = async (sellerId?: Id<'Seller'>) => {
+      const payout = await sent(sellerId);
+      const ended = moveTo(payout, 'not-sent', at(5), { outcomeCode: 'payout-unwound' });
+      await change(payout, ended);
+      return ended;
+    };
+    const post = (payout: Payout, over: Record<string, unknown> = {}, client: Client = sql) => {
+      const row: Record<string, unknown> = {
+        market_id: market.marketId,
+        payout_id: payout.id,
+        kind: 'transfer-after-abandon',
+        seq: 1,
+        tenant_id: market.tenantId,
+        seller_id: payout.sellerId,
+        currency,
+        payable_minor: 0,
+        in_transit_minor: 0,
+        receivable_minor: 18000,
+        cash_minor: -18000,
+        transfer_execution_id: randomUUID(),
+        posted_at: new Date(),
+        ...over,
+      };
+      const names = Object.keys(row);
+      return codeOf(
+        client.query(
+          `INSERT INTO commission_payouts.payout_postings (${names.join(', ')})
+           VALUES (${names.map((_n, i) => `$${i + 1}`).join(', ')})`,
+          Object.values(row),
+        ),
+      );
+    };
+
+    it('writes a balanced row when a payout is sent, paid, given up or failed, and none for its fence', async () => {
+      const paid = await sent();
+      expect(await journal(paid.id)).toEqual([
+        {
+          kind: 'payout-instructed',
+          seq: 1,
+          transfer: null,
+          legs: [20000, -18000, -2000, 0],
+          at: date(0),
+        },
+      ]);
+      // The fence rewrites the row in the same state.
+      const fenced = { ...paid, abandonedAt: at(1), version: paid.version + 1 };
+      await change(paid, fenced);
+      expect(await journal(paid.id)).toHaveLength(1);
+
+      const transferExecutionId = randomUUID();
+      const instructed = moveTo(fenced, 'instructed', at(2), { transferExecutionId });
+      await change(fenced, instructed);
+      expect(await journal(paid.id)).toHaveLength(1);
+      await change(instructed, moveTo(instructed, 'paid', at(3)));
+      expect((await journal(paid.id))[1]).toEqual({
+        kind: 'transfer-settled',
+        seq: 1,
+        transfer: transferExecutionId,
+        legs: [0, 18000, 0, -18000],
+        at: date(3),
+      });
+
+      const failed = await sent();
+      const other = moveTo(failed, 'instructed', at(1), { transferExecutionId: randomUUID() });
+      await change(failed, other);
+      await change(other, moveTo(other, 'failed', at(2), { outcomeCode: 'transfer-failed' }));
+      const unwound = {
+        kind: 'payout-unwound',
+        seq: 1,
+        transfer: null,
+        legs: [-20000, 18000, 2000, 0],
+      };
+      expect((await journal(failed.id))[1]).toEqual({ ...unwound, at: date(2) });
+      expect((await journal((await lost()).id))[1]).toEqual({ ...unwound, at: date(5) });
+    });
+
+    it('posts netting at once, and nothing for a payout that waits or is voided', async () => {
+      const sellerId = ids.next<'Seller'>();
+      const items = [item(4000n)];
+      const netted = newPayout(sellerId, items, { netted: 4000n });
+      await store(netted, items);
+      expect(await journal(netted.id)).toMatchObject([
+        { kind: 'payout-netting', legs: [4000, 0, -4000, 0] },
+      ]);
+
+      const more = [item(20000n)];
+      const waiting = newPayout(sellerId, more, { mode: 'MANUAL' });
+      await store(waiting, more);
+      const approval = approve(waiting, waiting.transfer, ids.next<'Account'>(), at(1));
+      if (!approval.ok) throw new Error(approval.error.code);
+      const approved = approval.value;
+      await change(waiting, approved);
+      expect(await journal(waiting.id)).toEqual([]);
+      const sending = moveTo(approved, 'instructing', at(2), { instructingAt: at(2) });
+      await change(approved, sending);
+      expect(await journal(waiting.id)).toMatchObject([{ kind: 'payout-instructed', at: date(2) }]);
+      await change(sending, moveTo(sending, 'not-sent', at(3), { outcomeCode: 'x' }));
+
+      const third = newPayout(sellerId, more, { mode: 'MANUAL' });
+      await store(third, more);
+      await change(third, moveTo(third, 'voided', at(4), { outcomeCode: 'plan-changed' }));
+      expect(await journal(third.id)).toEqual([]);
+    });
+
+    it('keeps a late transfer and its returns, and adds them to what the seller owes', async () => {
+      const payout = await lost();
+      const { sellerId } = payout;
+      const transfer = randomUUID();
+      const owed = async () =>
+        (await value(market, () => payouts.position(market, sellerId))).lateTransfers;
+      const read = () => value(market, () => payouts.findLateTransfer(market, payout.id));
+      expect(await owed()).toEqual(new Map());
+      expect(await read()).toBeNull();
+
+      await value(market, () => payouts.postLateTransfer(market, payout, transfer, at(10)));
+      expect(await owed()).toEqual(new Map([[currency, 18000n]]));
+      for (const [amount, minutes] of [
+        [5000n, 11],
+        [13000n, 12],
+      ] as const) {
+        const late = (await read())!;
+        await value(market, () =>
+          payouts.postLateReturn(market, payout, late, amount, at(minutes)),
+        );
+      }
+      expect(await read()).toEqual({
+        transferExecutionId: transfer,
+        amount: 18000n,
+        returned: 18000n,
+        returns: 2,
+        postedAt: at(10),
+      });
+      expect(await owed()).toEqual(new Map([[currency, 0n]]));
+      expect((await value(other, () => payouts.position(other, sellerId))).lateTransfers.size).toBe(
+        0,
+      );
+      // Nothing is left to return.
+      expect(
+        await post(payout, {
+          kind: 'late-transfer-returned',
+          seq: 3,
+          receivable_minor: -1,
+          cash_minor: 1,
+          transfer_execution_id: transfer,
+        }),
+      ).toBe(RESTRICT);
+    });
+
+    it('takes a late transfer only as the payout says, once, and for a payout that was not sent', async () => {
+      const payout = await lost();
+      const transfer = randomUUID();
+      // Another amount, seller, Market, tenant or currency; out of balance; other accounts.
+      expect(await post(payout, { receivable_minor: 17999, cash_minor: -17999 })).toBe(RESTRICT);
+      expect(await post(payout, { receivable_minor: 17999 })).not.toBe('allowed');
+      expect(await post(payout, { seller_id: randomUUID() })).toBe('23503');
+      expect(await post(payout, { currency: 'XXX' })).toBe('23503');
+      expect(await post(payout, { market_id: other.marketId })).toBe(RESTRICT);
+      expect(await post(payout, { tenant_id: 'another' })).toBe(RESTRICT);
+      expect(await post(payout, { payable_minor: 18000, receivable_minor: 0 })).not.toBe('allowed');
+      expect(await post(payout, { transfer_execution_id: null })).toBe(CHECK);
+      expect(await post(payout, { seq: 2 })).toBe(CHECK);
+      expect(await post(payout, { kind: 'gift' })).toBe(RESTRICT);
+      // The trigger's kinds cannot be written for a state the payout is not in.
+      expect(
+        await post(payout, {
+          kind: 'transfer-settled',
+          in_transit_minor: 18000,
+          receivable_minor: 0,
+        }),
+      ).toBe(RESTRICT);
+      // A return without a late transfer.
+      const back = {
+        kind: 'late-transfer-returned',
+        receivable_minor: -1,
+        cash_minor: 1,
+        transfer_execution_id: transfer,
+      };
+      expect(await post(payout, back)).toBe(RESTRICT);
+
+      expect(await post(payout, { transfer_execution_id: transfer })).toBe('allowed');
+      expect(await post(payout)).toBe(UNIQUE);
+      expect(await post(await lost(), { transfer_execution_id: transfer })).toBe(UNIQUE);
+      // A return of another transfer, out of turn, or of nothing.
+      expect(await post(payout, { ...back, transfer_execution_id: randomUUID() })).toBe(RESTRICT);
+      expect(await post(payout, { ...back, seq: 2 })).toBe(RESTRICT);
+      expect(await post(payout, { ...back, receivable_minor: 0, cash_minor: 0 })).toBe(CHECK);
+      expect(await post(payout, back)).toBe('allowed');
+
+      // A payout on its way, and a transfer another payout holds.
+      const live = await sent();
+      expect(await post(live)).toBe(RESTRICT);
+      const holds = moveTo(live, 'instructed', at(1), { transferExecutionId: randomUUID() });
+      await change(live, holds);
+      expect(await post(await lost(), { transfer_execution_id: holds.transferExecutionId })).toBe(
+        RESTRICT,
+      );
+    });
+
+    it('counts a transfer once, late or settled, in either order', async () => {
+      const transfer = randomUUID();
+      expect(await post(await lost(), { transfer_execution_id: transfer })).toBe('allowed');
+      const second = await sent();
+      const holds = moveTo(second, 'instructed', at(1), { transferExecutionId: transfer });
+      await change(second, holds);
+      await expect(change(holds, moveTo(holds, 'paid', at(2)))).rejects.toThrow();
+      expect(await journal(second.id)).toHaveLength(1);
+    });
+
+    it('makes a second return wait for the first, and counts it', async () => {
+      const payout = await lost();
+      const transfer = randomUUID();
+      await post(payout, { transfer_execution_id: transfer });
+      const back = (seq: number, amount: number) => ({
+        kind: 'late-transfer-returned',
+        seq,
+        receivable_minor: -amount,
+        cash_minor: amount,
+        transfer_execution_id: transfer,
+      });
+      const second = new Client({ connectionString: payoutRunTestDatabaseUrl() });
+      await second.connect();
+      try {
+        const pid = (await second.query<{ pid: number }>('SELECT pg_backend_pid() AS pid')).rows[0]!
+          .pid;
+        await sql.query('BEGIN');
+        expect(await post(payout, back(1, 10000))).toBe('allowed');
+        const waiting = post(payout, back(2, 8000), second);
+        const blocked = async () =>
+          (
+            await owner.query<{ blocked: boolean }>(
+              'SELECT cardinality(pg_blocking_pids($1)) > 0 AS blocked',
+              [pid],
+            )
+          ).rows[0]!.blocked;
+        while (!(await blocked())) await new Promise((resolve) => setTimeout(resolve, 10));
+        await sql.query('COMMIT');
+        // Without the wait it would not see the first one and be refused as out of turn.
+        expect(await waiting).toBe('allowed');
+        expect(await post(payout, back(3, 1))).toBe(RESTRICT);
+      } finally {
+        await second.end();
+      }
+    });
+
+    it('is only added to and read, by the application role and the owner', async () => {
+      const payout = await lost();
+      for (const statement of [
+        `UPDATE commission_payouts.payout_postings SET cash_minor = 1 WHERE payout_id = '${payout.id}'`,
+        `DELETE FROM commission_payouts.payout_postings WHERE payout_id = '${payout.id}'`,
+        'TRUNCATE commission_payouts.payout_postings',
+      ]) {
+        expect(await codeOf(sql.query(statement))).toBe(NO_PRIVILEGE);
+        expect(await codeOf(owner.query(statement))).toBe(RESTRICT);
+      }
     });
   });
 
@@ -1569,6 +1868,62 @@ describe.each(TEST_MARKETS)('payouts in market %s (database)', (code) => {
       expect(await runPayouts(deps, system)).toMatchObject({ ok: true, value: { failed: 0 } });
       expect(await liveOf(broken.sellerId)).toHaveLength(1);
       expect(await liveOf(healthy.sellerId)).toHaveLength(1);
+    });
+
+    it('posts a transfer that arrives late once, however often it is told, and keeps it back', async () => {
+      const { sellerId } = await seller(20000n);
+      // An earlier payout of 12,000 whose send was given up.
+      const items = [item(12000n)];
+      const sentPayout = newPayout(sellerId, items);
+      await store(sentPayout, items);
+      await value(market, () =>
+        payouts.change(
+          market,
+          sentPayout,
+          moveTo(sentPayout, 'not-sent', T0.add({ minutes: 20 }), {
+            outcomeCode: 'payout-unwound',
+          }),
+        ),
+      );
+      const transferExecutionId = ids.next<'TransferExecution'>();
+      const holdsAt = (reversedMinor: bigint) =>
+        payments.stored.set(transferExecutionId, {
+          instructionKey: sentPayout.id,
+          state: 'executed',
+          sellerId,
+          amountMinor: 12000n,
+          currency,
+          reversedMinor,
+        });
+      const deliver = () =>
+        applyTransferChange(deps, system, {
+          delivery: issueDelivery(
+            {
+              eventId: ids.next<'event'>(),
+              subscriber: 'commission-payouts.apply-transfer-change',
+              attempt: 1,
+            },
+            market,
+            () => clock.now(),
+          ),
+          transferExecutionId,
+          sellerId,
+        });
+      holdsAt(0n);
+      const answers = await Promise.all([deliver(), deliver(), deliver()]);
+      expect(answers.map((a) => (a.ok ? a.value : a.error.code)).sort()).toEqual([
+        'late-posted',
+        'unchanged',
+        'unchanged',
+      ]);
+      expect((await runPayouts(deps, system)).ok).toBe(true);
+      const [next] = await liveOf(sellerId);
+      expect(next).toMatchObject({ gross: 20000n, netted: 12000n, transfer: 8000n });
+
+      holdsAt(12000n);
+      expect(await deliver()).toEqual(ok('late-posted'));
+      const position = await value(market, () => payouts.position(market, sellerId));
+      expect(position.lateTransfers).toEqual(new Map([[currency, 0n]]));
     });
 
     it('makes one payout when two runs race for the same seller', async () => {

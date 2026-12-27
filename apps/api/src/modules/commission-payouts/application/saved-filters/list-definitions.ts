@@ -10,6 +10,7 @@ import {
 import {
   COMMISSION_PAYOUTS_DISPUTE_VIEW,
   COMMISSION_PAYOUTS_EARNINGS_VIEW,
+  COMMISSION_PAYOUTS_MONEY_CHECK_VIEW,
   COMMISSION_PAYOUTS_OWN_SAVED_FILTER_SHARE,
   COMMISSION_PAYOUTS_PAYOUT_VIEW,
   COMMISSION_PAYOUTS_SAVED_FILTER_SHARE,
@@ -32,6 +33,11 @@ import {
   PAYOUT_SORT_KEYS,
   PAYOUT_VIEW_STATES,
 } from '../../domain/admin-payout-list';
+import {
+  MONEY_DIFFERENCE_SORT_KEYS,
+  MONEY_DIFFERENCE_VIEWS,
+} from '../../domain/admin-money-check-list';
+import { MONEY_CHECKS } from '../../domain/money-check';
 import { DISPUTE_STATUSES } from '../../domain/dispute';
 import { PAYOUT_STATES } from '../../domain/payout';
 import { APPROVAL_MODES } from '../../domain/payout-terms';
@@ -39,8 +45,8 @@ import { OWN_PAYOUT_SORT_KEYS } from '../../domain/own-payout-list';
 import { parseOwnPayoutSelector } from '../own-payout-list-flow';
 
 // The lists commission-payouts registers with `lists` (super list phase 4, PR10) so they have
-// saved filters through the generic routes: the admin Payouts list (21) and the admin Disputes
-// list (23); and, on the seller routes, the seller Earnings › Payouts list (33). The keys are the
+// saved filters through the generic routes: the admin Payouts list (21), the admin Disputes
+// list (23) and the differences of the admin page Money checks; and, on the seller routes, the seller Earnings › Payouts list (33). The keys are the
 // ones that guard each list. The admin lists save the words of their filter panel: a date is a
 // relative preset and an amount a whole-unit step, so a shared "last 7 days" stays the last 7 days.
 // Search text and the seller of a link are never saved. The seller list still goes through its own
@@ -109,6 +115,22 @@ const DISPUTES: ListDefinition = {
       ['opened', { kind: 'word', values: SAVED_DATE_PRESETS }],
     ],
     sorts: DISPUTE_SORT_KEYS,
+  }),
+};
+
+const MONEY_DIFFERENCES: ListDefinition = {
+  listKey: 'admin.commission-payouts.money-differences',
+  population: 'admin',
+  viewKey: COMMISSION_PAYOUTS_MONEY_CHECK_VIEW.key,
+  shareKey: COMMISSION_PAYOUTS_SAVED_FILTER_SHARE.key,
+  parsePayload: closedListPayloadParser({
+    views: MONEY_DIFFERENCE_VIEWS,
+    defaultView: 'open',
+    filters: [
+      ['check', { kind: 'word', values: MONEY_CHECKS }],
+      ['found', { kind: 'word', values: SAVED_DATE_PRESETS }],
+    ],
+    sorts: MONEY_DIFFERENCE_SORT_KEYS,
   }),
 };
 
@@ -198,6 +220,7 @@ const SELLER_HOLDS: ListDefinition = {
 export const COMMISSION_PAYOUTS_LISTS: readonly ListDefinition[] = [
   PAYOUTS,
   DISPUTES,
+  MONEY_DIFFERENCES,
   OWN_PAYOUTS,
   SELLER_LEDGER,
   MARKET_LEDGER,

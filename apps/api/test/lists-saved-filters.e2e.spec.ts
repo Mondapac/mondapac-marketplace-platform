@@ -157,6 +157,18 @@ const PHASE4_LISTS = [
     },
   },
   {
+    listKey: 'admin.commission-payouts.money-differences',
+    viewKey: 'commission-payouts.money-check.view',
+    shareKey: 'commission-payouts.saved-filter.share',
+    payload: {
+      v: 1,
+      view: 'closed',
+      filters: { check: 'store-credit' },
+      sort: 'last-found',
+      direction: 'asc',
+    },
+  },
+  {
     listKey: 'admin.commission-payouts.seller-ledger',
     viewKey: 'commission-payouts.settlement.view',
     shareKey: 'commission-payouts.saved-filter.share',

@@ -31,6 +31,7 @@ export const LISTS_AUDIT_LIST_KEYS = [
   'seller.reviews.list',
   'admin.commission-payouts.payouts',
   'admin.commission-payouts.disputes',
+  'admin.commission-payouts.money-differences',
   'admin.commission-payouts.seller-ledger',
   'admin.commission-payouts.ledger',
   'admin.commission-payouts.seller-holds',

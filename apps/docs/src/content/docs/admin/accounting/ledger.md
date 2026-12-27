@@ -46,7 +46,7 @@ The ledger is long, so some things need a date filter, one seller or one order f
 | Newest rows first, with **Previous** and **Next** | Every sort. Page numbers and a total too, if your Market uses page numbers |
 | Filter by credit or debit | Every filter, and the search by store name |
 
-To keep a filter as a tab, see [Save a filter in the accounting lists](/admin/accounting/saved-filters/). The seller and the search text are not saved.
+To keep a filter as a tab, see [Save a filter in the accounting lists](/admin/accounting/saved-filters/). The seller and the search text are not saved, so a filter by kind or amount can be saved only together with dates.
 
 ## Get a file
 

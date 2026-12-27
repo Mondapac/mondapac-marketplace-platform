@@ -21,8 +21,23 @@ export interface SellerPayoutPosition {
   readonly takenAmounts: ReadonlyMap<Id<'SellerOrder'>, bigint>;
   /** The sum of `netted` over the payouts that count as paid out: receivable the platform took back. */
   readonly nettedTotal: bigint;
+  /**
+   * By currency, what late transfers left the seller owing: transfers that arrived after their payout
+   * ended as not sent, less what Stripe took back of them. No order or payout above knows it.
+   */
+  readonly lateTransfers: ReadonlyMap<string, bigint>;
   /** Whether the seller has ever been paid (a PAID payout): the first payout waits for an admin. */
   readonly hasPaid: boolean;
+}
+
+/** The transfer that arrived after its payout ended as not sent, as the journal holds it. */
+export interface LateTransfer {
+  readonly transferExecutionId: string;
+  readonly amount: bigint;
+  /** What Stripe took back of it so far, and in how many steps. */
+  readonly returned: bigint;
+  readonly returns: number;
+  readonly postedAt: Temporal.Instant;
 }
 
 /** A part of a split that was voided, and the place in {@link PayoutRepository.listVoidedParts}. */
@@ -86,6 +101,48 @@ export interface PayoutRepository {
   change(market: MarketContext, before: Payout, after: Payout): Promise<boolean>;
 
   position(market: MarketContext, sellerId: Id<'Seller'>): Promise<SellerPayoutPosition>;
+
+  /** The late transfer posted to this payout; null when there is none. */
+  findLateTransfer(market: MarketContext, payoutId: Id<'Payout'>): Promise<LateTransfer | null>;
+
+  /** The late transfers of these payouts, by payout. */
+  lateTransfersOf(
+    market: MarketContext,
+    payoutIds: readonly Id<'Payout'>[],
+  ): Promise<ReadonlyMap<Id<'Payout'>, LateTransfer>>;
+
+  /** These payouts, those that exist, in no order. */
+  findMany(market: MarketContext, ids: readonly Id<'Payout'>[]): Promise<readonly Payout[]>;
+
+  /** The payouts with a posting in `[from, to)`: their money moved then. */
+  idsPostedIn(
+    market: MarketContext,
+    from: Temporal.Instant,
+    to: Temporal.Instant,
+  ): Promise<readonly Id<'Payout'>[]>;
+
+  /** The payouts that ended as not sent since `since`. */
+  idsNotSentSince(market: MarketContext, since: Temporal.Instant): Promise<readonly Id<'Payout'>[]>;
+
+  /**
+   * Posts the whole transfer of a payout that ended as not sent, as money the seller now owes. The
+   * journal takes it once per payout and once per transfer. Under the seller's cursor lock.
+   */
+  postLateTransfer(
+    market: MarketContext,
+    payout: Payout,
+    transferExecutionId: string,
+    at: Temporal.Instant,
+  ): Promise<void>;
+
+  /** Posts `amount` more of `late` as taken back by Stripe. Under the seller's cursor lock. */
+  postLateReturn(
+    market: MarketContext,
+    payout: Payout,
+    late: LateTransfer,
+    amount: bigint,
+    at: Temporal.Instant,
+  ): Promise<void>;
 
   /** Payouts in these states, oldest change first. */
   listByState(

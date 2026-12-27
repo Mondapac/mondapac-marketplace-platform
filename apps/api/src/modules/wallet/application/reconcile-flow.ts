@@ -1,4 +1,4 @@
-import { ok } from '@mondapac/shared-kernel';
+import { ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import { WalletBooksMismatched } from '../domain/events';
 import type { JournalCheckPage, ReconcileMismatch } from './ports/wallet.repository';
@@ -23,14 +23,14 @@ export interface ReconcileReport {
 }
 
 /**
- * Checks the Market's wallet books against themselves (marketing 3.1a2): the balances of every
- * account in one snapshot, then every journal, page by page. It changes no money and repairs nothing.
- * When something disagrees it publishes one event, which becomes an admin notice. It runs in every
- * wallet state: money that was given stays owed when the switch is off.
+ * Compares the Market's wallet books with themselves (marketing 3.1a2): the balances of every
+ * account in one snapshot, then every journal, page by page, until `deadline` when there is one. It
+ * reads only, in every wallet state: money that was given stays owed when the switch is off.
  */
-export async function reconcile(
+export async function compareBooks(
   deps: WalletDependencies,
   context: CallContext,
+  deadline: Temporal.Instant | null,
 ): Promise<Result<ReconcileReport, never>> {
   const { market } = context;
   const most = MAX_REPORTED_MISMATCHES + 1;
@@ -46,6 +46,7 @@ export async function reconcile(
   let complete = false;
   let readError: string | null = null;
   for (let page = 0; page < MAX_JOURNAL_PAGES && found.length < most; page += 1) {
+    if (deadline !== null && Temporal.Instant.compare(deps.clock.now(), deadline) >= 0) break;
     const from: Id<'WalletJournal'> | null = after;
     let checked: Result<JournalCheckPage, never>;
     try {
@@ -70,6 +71,22 @@ export async function reconcile(
     }
   }
   const mismatches = found.slice(0, MAX_REPORTED_MISMATCHES);
+  const all = complete && mismatches.length === found.length;
+  return ok({ mismatches, journalsRead, complete: all, readError });
+}
+
+/**
+ * The daily check of the wallet's own job. It changes no money and repairs nothing: when something
+ * disagrees it publishes one event, which becomes an admin notice.
+ */
+export async function reconcile(
+  deps: WalletDependencies,
+  context: CallContext,
+): Promise<Result<ReconcileReport, never>> {
+  const { market } = context;
+  const report = await compareBooks(deps, context, null);
+  if (!report.ok) return report;
+  const { mismatches } = report.value;
   if (mismatches.length > 0) {
     const published = await deps.unitOfWork.run<void, never>(market, async () => {
       await deps.outbox.append(context, [
@@ -84,5 +101,5 @@ export async function reconcile(
     });
     if (!published.ok) return published;
   }
-  return ok({ mismatches, journalsRead, complete, readError });
+  return report;
 }

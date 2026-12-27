@@ -1,6 +1,6 @@
 ---
 title: See what waits in accounting
-description: The numbers beside Payouts, Disputes and Store credit in the menu, and the links that open the right list.
+description: The numbers beside Payouts, Disputes, Money checks and Store credit in the menu, and the links that open the right list.
 reviewed: 2026-12-27
 sources:
   - apps/admin/messages/en.json#inbox-badges
@@ -20,6 +20,7 @@ You do not have to open each accounting page to know whether there is work. The 
 | --- | --- | --- |
 | **Payouts** | Payouts that wait for approval | One has waited longer than the limit of the work queue |
 | **Disputes** | Disputes with a reply due within 24 hours, and those past their deadline | A deadline has passed |
+| **Money checks** | Differences that nobody has closed yet, see [Check that the money agrees](/admin/accounting/money-checks/) | One has waited longer than the limit of the work queue |
 | **Store credit** | Credit requests that wait for a second admin | One has waited longer than the limit of the work queue |
 
 **Seller accounts** has no number: a restricted account waits for the seller, not for you.

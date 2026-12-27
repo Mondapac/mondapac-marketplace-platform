@@ -267,6 +267,7 @@
     "settings.leave"
   ],
   "(shell)/price-holds": ["pricing"],
+  "(shell)/money-checks": ["money-checks", "orders.reference"],
   "(shell)/catalog/tags": ["bulk-decide", "confirm-remove", "tags"],
   "(shell)/certificates": [
     "certificates.file-download",

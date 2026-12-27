@@ -87,6 +87,7 @@ describe.each(TEST_MARKETS)('dashboard admin queue counts in market %s (database
       'payments.failedWebhooks': (stale) => payments.failedWebhooks(market, NOW, stale),
       'payments.restrictedAccounts': (stale) => payments.restrictedAccounts(market, NOW, stale),
       'commissionPayouts.failedPayouts': (stale) => payouts.failedPayouts(market, NOW, stale),
+      'commissionPayouts.moneyDifferences': (stale) => payouts.moneyDifferences(market, stale),
       'commissionPayouts.payoutHolds': (stale) => payouts.payoutHolds(market, NOW, stale),
     };
   });
@@ -128,6 +129,7 @@ describe.each(TEST_MARKETS)('dashboard admin queue counts in market %s (database
     'payments.failedWebhooks',
     'payments.restrictedAccounts',
     'commissionPayouts.failedPayouts',
+    'commissionPayouts.moneyDifferences',
     'commissionPayouts.payoutHolds',
   ])('%s answers a count that holds together', async (name) => {
     const early = await read(() => readers[name]!(BEFORE_ANY));

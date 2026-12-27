@@ -78,6 +78,17 @@ export interface PayoutLimits {
   readonly transferAboveLimit: boolean;
 }
 
+export interface LateTransfer {
+  readonly amount: PayoutMoney;
+  readonly postedAt: string;
+  /** What Stripe took back of it. */
+  readonly returned: PayoutMoney;
+  /** What the platform owes this seller in total because payouts kept back too much. */
+  readonly sellerCredit: PayoutMoney;
+  /** The payout account changed after the transfer was sent for, and the hold for that is active. */
+  readonly accountUnderReview: boolean;
+}
+
 export interface PayoutDetail extends PayoutRow {
   readonly approval: {
     readonly approvedBy: string;
@@ -98,6 +109,8 @@ export interface PayoutDetail extends PayoutRow {
   readonly bankChangeKnown: boolean;
   /** Every part, in the order they are sent; empty for a payout of one transfer. */
   readonly parts: readonly PayoutPart[];
+  /** The transfer that reached the seller after this payout was given up as not sent. */
+  readonly lateTransfer: LateTransfer | null;
   readonly limits: PayoutLimits | null;
 }
 

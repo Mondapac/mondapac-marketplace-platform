@@ -213,6 +213,7 @@
     "store-credit": "Store credit",
     "ledger": "Ledger",
     "disputes": "Disputes",
+    "money-checks": "Money checks",
     "products": "Products",
     "payouts": "Payouts",
     "attributes": "Attributes",
@@ -2092,7 +2093,8 @@
         "disputes-due": "Disputes with a reply due within 24 hours",
         "failed-payouts": "Failed payouts (last 7 days)",
         "payout-holds": "Active payout holds",
-        "payouts-to-approve": "Payouts waiting for approval"
+        "payouts-to-approve": "Payouts waiting for approval",
+        "money-differences": "Open differences from the money checks"
       },
       "ordering": {
         "late-deliveries": "Orders past their delivery promise",
@@ -18235,6 +18237,9 @@
         "market-commission": {
           "schedule": "schedule this commission change",
           "cancel": "cancel this commission change"
+        },
+        "money-check": {
+          "close": "close a money difference"
         }
       },
       "tax": {
@@ -19194,6 +19199,351 @@
       "last-30-days": "Show the last 30 days"
     }
   },
+  "money-checks": {
+    "title": "Money checks",
+    "checks": "Checks",
+    "differences": "Differences",
+    "no-access-title": "No access",
+    "no-access": "You do not have access to the money checks.",
+    "not-found-title": "Difference not found",
+    "not-found": "This difference does not exist, or it belongs to another market.",
+    "back-home": "Back to the dashboard",
+    "you": "You",
+    "another-admin": "Another admin ({id})",
+    "unnamed": "Seller {id}",
+    "no-seller": "No seller",
+    "no-stripe-object": "None",
+    "not-closed": "Not closed",
+    "no-amount": "No single amount",
+    "never-run": "Never",
+    "today": "Today, {time}",
+    "error": {
+      "checks": "The checks could not be loaded. Try again.",
+      "checks-stale": "The checks could not be refreshed. They may be out of date.",
+      "unavailable": "This difference could not be loaded. Try again."
+    },
+    "col": {
+      "check": "Check",
+      "compares": "Compares",
+      "last-run": "Last run",
+      "result": "Result"
+    },
+    "check": {
+      "buyer-payments": {
+        "name": "Buyer payments",
+        "compares": "Paid orders with the money Stripe charged"
+      },
+      "refunds": {
+        "name": "Refunds",
+        "compares": "Our refunds with Stripe refunds"
+      },
+      "seller-transfers": {
+        "name": "Seller transfers",
+        "compares": "Payouts with Stripe transfers"
+      },
+      "stripe-fees": {
+        "name": "Stripe fees",
+        "compares": "Stored fees with Stripe fees"
+      },
+      "seller-ledger": {
+        "name": "Seller ledger",
+        "compares": "Seller balances and payouts with our main books"
+      },
+      "store-credit": {
+        "name": "Store credit",
+        "compares": "Wallet balances with the credit history"
+      },
+      "commission-rewards": {
+        "name": "Commission rewards",
+        "compares": "Rewards given with their records"
+      },
+      "unknown": {
+        "name": "Unknown check",
+        "compares": "-"
+      }
+    },
+    "result": {
+      "match": "Match",
+      "not-run": "Not run",
+      "differences": "{count, plural, one {# difference} other {# differences}}",
+      "differences-amount": "{count, plural, one {# difference} other {# differences}}, {amount}",
+      "days-missing": "{count, plural, one {# day not checked} other {# days not checked}}",
+      "truncated": "There were more differences than the list holds.",
+      "missing-note": "Older days are still waiting. We try them again every hour.",
+      "lost-note": "{count, plural, one {# of them is} other {# of them are}} too old for this check. Compare by hand in the Stripe Dashboard.",
+      "show": "Show {check}: {result}"
+    },
+    "not-run": {
+      "no-key": "No Stripe key is set. Tell support.",
+      "live-mode": "The checks read Stripe in test mode only.",
+      "provider-unavailable": "Stripe did not answer. We try again every hour.",
+      "books-unavailable": "Our own records could not be read. We try again every hour.",
+      "too-many": "There was too much to compare in one night. Tell support.",
+      "out-of-time": "The night was too short. We go on in the next hour.",
+      "not-started": "Last night's check has not run.",
+      "unknown": "The reason is not known. Tell support."
+    },
+    "state": {
+      "none": "None",
+      "pending": "Pending",
+      "reserved": "Reserved",
+      "authorised": "Authorised",
+      "captured": "Paid",
+      "succeeded": "Succeeded",
+      "failed": "Failed",
+      "voided": "Voided",
+      "canceled": "Cancelled",
+      "sending": "Being sent",
+      "executed": "Sent",
+      "refused": "Refused",
+      "abandoned": "Given up",
+      "awaiting-approval": "Waiting for approval",
+      "queued": "Queued",
+      "approved": "Approved",
+      "instructing": "Being sent",
+      "instructed": "Sent to Stripe",
+      "paid": "Paid",
+      "not-sent": "Not sent",
+      "settled-by-netting": "Settled without a transfer",
+      "unknown": "Unknown"
+    },
+    "status": {
+      "open": "Open",
+      "cleared": "Cleared",
+      "closed": "Closed",
+      "unknown": "Unknown"
+    },
+    "kind": {
+      "only-at-stripe": "Only at Stripe",
+      "only-here": "Missing at Stripe",
+      "amount": "Different amounts",
+      "currency": "Different currencies",
+      "state": "Different states",
+      "account": "Sent to another account",
+      "reversed": "Taken back at Stripe",
+      "market": "Belongs to another market",
+      "reference": "Different reference",
+      "unreadable": "Stripe record not readable",
+      "payout-state": "Payout and transfer differ",
+      "payout-amount": "Payout and transfer amounts differ",
+      "payout-reversed": "Transfer taken back",
+      "order-paid": "Order paid out differs from the ledger",
+      "journal-payable": "Payout differs from the journal",
+      "journal-transit": "Money in transit differs",
+      "journal-cash": "Cash paid out differs",
+      "credit-postings": "Balance differs from the credit book",
+      "credit-lots": "Balance differs from its credits",
+      "credit-held": "Held credit differs",
+      "credit-holds-account": "Total held credit differs",
+      "credit-journal": "Credit entry does not add up",
+      "reward-entries": "Reward differs from its entries",
+      "unknown": "Difference"
+    },
+    "subject": {
+      "order": "Order {id}",
+      "refund": "Refund {id}",
+      "payout": "Payout {id}",
+      "fee": "Fee {id}",
+      "stripe-object": "Stripe {id}",
+      "seller-order": "Seller order {id}",
+      "wallet-account": "Wallet {id}",
+      "wallet-journal": "Credit entry {id}",
+      "commission-reward": "Commission reward {id}",
+      "unknown": "Record {id}"
+    },
+    "side": {
+      "stripe": {
+        "ours": "Our record",
+        "other": "Stripe"
+      },
+      "payout": {
+        "ours": "Payout",
+        "other": "Transfer at Stripe"
+      },
+      "journal": {
+        "ours": "Payout",
+        "other": "Main journal"
+      },
+      "order-paid": {
+        "ours": "Seller ledger",
+        "other": "Paid out"
+      },
+      "credit-postings": {
+        "ours": "Balance",
+        "other": "Credit book"
+      },
+      "credit-lots": {
+        "ours": "Balance",
+        "other": "Credits left"
+      },
+      "credit-held": {
+        "ours": "Held balance",
+        "other": "Open holds"
+      },
+      "credit-holds-account": {
+        "ours": "Open holds",
+        "other": "Credit book"
+      },
+      "credit-journal": {
+        "ours": "Should add up to",
+        "other": "Adds up to"
+      },
+      "reward-entries": {
+        "ours": "Reward given",
+        "other": "Its entries"
+      },
+      "unknown": {
+        "ours": "First record",
+        "other": "Second record"
+      }
+    },
+    "detail": {
+      "page-title": "Difference",
+      "records": "The two records",
+      "not-there": "Not there",
+      "state": "State: {state}",
+      "amount": "Difference",
+      "summary": "Summary",
+      "check": "Check",
+      "about": "About",
+      "order": "Order",
+      "stripe-object": "Stripe ID",
+      "seller": "Seller",
+      "found": "Found",
+      "last-found": "Last seen",
+      "cleared": "Cleared",
+      "close": "Close difference",
+      "holds": "Payouts on hold",
+      "holds-note": "These payout holds came from this difference. Closing it does not release a hold. Release it on the seller's page.",
+      "held": "On hold",
+      "released": "Released {when}",
+      "closed": "Closed",
+      "reason": "Reason",
+      "closed-by": "Closed by",
+      "closed-at": "Closed on"
+    },
+    "close": {
+      "title": "Close this difference?",
+      "reason-label": "Reason",
+      "placeholder": "Choose a reason",
+      "help": "Choose a reason.",
+      "cancel": "Cancel",
+      "done-button": "Done",
+      "submit": "Close difference",
+      "effect": "Closing says that you know the cause. It changes no amount and releases no payout hold. We will not report the same two figures again.",
+      "final": "You cannot open it again. If the figures change, you get a new difference.",
+      "reason": {
+        "books-corrected": "Our records were corrected",
+        "stripe-corrected": "It was corrected at Stripe",
+        "money-recovered": "The money was recovered",
+        "expected": "Expected, nothing is wrong",
+        "test-data": "Test data",
+        "unknown": "Other"
+      },
+      "done": "Difference closed.",
+      "done-stale": "Difference closed. The page could not refresh; reload it to see the latest.",
+      "error": {
+        "not-open": "This difference is no longer open. The page shows the latest.",
+        "not-found": "This difference no longer exists.",
+        "unknown": "The difference could not be closed. Try again."
+      }
+    },
+    "list": {
+      "views": "Filter by status",
+      "loading": "Loading differences",
+      "view": {
+        "open": "Open",
+        "closed": "Closed",
+        "cleared": "Cleared",
+        "all": "All"
+      },
+      "col": {
+        "what": "Difference",
+        "status": "Status",
+        "check": "Check",
+        "amount": "Amount",
+        "found": "Found",
+        "seller": "Seller",
+        "stripe-object": "Stripe ID",
+        "last-found": "Last seen",
+        "close-reason": "Closed because",
+        "actions": "Actions"
+      },
+      "row-name": "{kind}, {subject}",
+      "search": {
+        "label": "Search",
+        "placeholder": "Store name or ID",
+        "help": "A store name (2 characters or more), or a full ID: of an order, a payout or a refund, or one from Stripe such as tr_1Abc.",
+        "too-short": "Type at least {min} characters, or a full ID."
+      },
+      "chip-id": "ID is {text}",
+      "chip-store": "Store contains \"{text}\"",
+      "chip-seller": "Seller is {name}",
+      "search-capped": "The search matched too many stores, so not every difference of them is listed. Type more of the store name.",
+      "filter": {
+        "title": "Filter differences",
+        "name": {
+          "check": "Check",
+          "found": "Found"
+        }
+      },
+      "sort": {
+        "by": "Sort by",
+        "order": "Order",
+        "field": {
+          "found": "Found",
+          "last-found": "Last seen"
+        },
+        "found": {
+          "first": "Newest first",
+          "second": "Oldest first"
+        },
+        "last-found": {
+          "first": "Most recent first",
+          "second": "Least recent first"
+        }
+      },
+      "sorted": "Sorted by {field}: {order}",
+      "match": "{count, plural, one {# difference matches} other {# differences match}}",
+      "range": "{from}–{to} of {total} differences",
+      "error": {
+        "unavailable": "The differences could not be loaded.",
+        "refused": "This search can't be run. Change the text or the filters, or clear them."
+      },
+      "empty": {
+        "open": "No open differences",
+        "closed": "No closed differences",
+        "cleared": "No cleared differences",
+        "all": "No differences yet",
+        "open-help": "A check that did not run is not covered. See Result above.",
+        "no-match": "No differences match",
+        "no-match-help": "Try other filters or clear them."
+      },
+      "select": {
+        "page": "Select all differences on this page",
+        "page-short": "Select all on this page",
+        "row": "Select {name}"
+      },
+      "selection": {
+        "selected": "{count, plural, one {# difference selected} other {# differences selected}}",
+        "all": "{count, plural, one {The # matching difference is selected} other {All # matching differences are selected}}",
+        "all-open": "All matching differences are selected",
+        "select-all": "Select all {count, number} matching",
+        "select-all-open": "Select all matching",
+        "clear": "Clear selection"
+      },
+      "bulk": {
+        "button": "Bulk action",
+        "selected": "{count, plural, one {# difference selected} other {# differences selected}}",
+        "all-open": "All matching differences selected"
+      },
+      "actions": {
+        "for": "Actions for {name}",
+        "open": "Open difference",
+        "close": "Close…"
+      }
+    }
+  },
   "payouts": {
     "title": "Payouts",
     "no-access-title": "No access",
@@ -19786,6 +20136,17 @@
     "tab": {},
     "empty": {},
     "col": {},
+    "late": {
+      "title": "The transfer arrived after this payout was stopped",
+      "arrived": "{amount} was sent after all. We found out on {when}.",
+      "kept-back": "We get this money back by taking it off the seller's payouts. Do not reverse the transfer in Stripe.",
+      "account-changed": "The seller's payout account changed after we asked for this transfer, so all payouts to this seller are on hold. Find out who got the money before you release the hold. After the release, the money is taken off the seller's payouts.",
+      "account-changed-returned": "The seller's payout account changed after we asked for this transfer, so all payouts to this seller are still on hold. Check the account change before you release the hold.",
+      "returned": "Stripe took back {amount} of it. We do not take that part off the seller's payouts.",
+      "returned-all": "Stripe took all of it back, so the seller owes nothing for it.",
+      "owed": "We owe this seller {amount} in total, not only for this payout, because payouts kept back too much. Do not pay it by hand: it is set against anything the seller owes later.",
+      "outcome": "Stopped as not sent, but the transfer went out after all."
+    },
     "parts": {
       "title": "Parts of this payout",
       "note": "The seller is owed more than one transfer may carry, so the payout goes in parts, one after the other, oldest orders first. One approval covers all parts.",
@@ -33060,6 +33421,46 @@
           {
             "label": "Refunds",
             "href": "/refunds"
+          }
+        ]
+      },
+      "money-checks": {
+        "title": "Money checks",
+        "about": "Every night we compare our records with Stripe and our own books with each other. The first table says what each check found last. Below it is every difference.",
+        "good": [
+          "Match means that last night's check ran and found nothing. A check that did not run never says Match.",
+          "Nothing is corrected by itself. Find the cause, then close the difference with a reason.",
+          "A difference in a seller transfer stops the payouts of that seller until you release the hold on the seller's page.",
+          "Cleared means that both records agree again.",
+          "Dates and times are in your time zone ({zone}). Change it in My profile."
+        ],
+        "related": [
+          {
+            "label": "Payouts",
+            "href": "/payouts"
+          },
+          {
+            "label": "Refunds",
+            "href": "/refunds"
+          },
+          {
+            "label": "Disputes",
+            "href": "/disputes"
+          }
+        ]
+      },
+      "money-checks-differenceId": {
+        "title": "Difference",
+        "about": "The two records that do not agree, what they are about, and the payout holds this difference placed.",
+        "good": [
+          "Closing changes no amount and releases no hold. We will not report the same two figures again.",
+          "If the figures change, you get a new difference.",
+          "You need your two-step code to close a difference."
+        ],
+        "related": [
+          {
+            "label": "Money checks",
+            "href": "/money-checks"
           }
         ]
       },

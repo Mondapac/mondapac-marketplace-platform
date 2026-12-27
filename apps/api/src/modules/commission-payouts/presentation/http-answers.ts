@@ -32,6 +32,8 @@ export const COMMISSION_PAYOUTS_STATUS: Readonly<Record<string, number>> = Objec
   'commission-payouts.market-commission-not-found': 404,
   'commission-payouts.market-commission-pending': 409,
   'commission-payouts.market-commission-started': 409,
+  'commission-payouts.money-difference-not-found': 404,
+  'commission-payouts.money-difference.not-open': 409,
   'commission-payouts.search-unavailable': 503,
   'batch.too-large': 413,
   'second-factor.required': 403,

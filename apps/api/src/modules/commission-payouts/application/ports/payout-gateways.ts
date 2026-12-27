@@ -60,6 +60,21 @@ export interface TransferLookup {
   /** What payments holds under the key; null when it holds no transfer (none, a tombstone). */
   readonly amountMinor: bigint | null;
   readonly currency: string | null;
+  /** What Stripe has reported as taken back of it so far. */
+  readonly reversedMinor: bigint;
+}
+
+/** A transfer payments stores, found by its own id. */
+export interface StoredTransfer {
+  /** What it was asked for under: the id of a payout. */
+  readonly instructionKey: string;
+  readonly state: TransferStateName;
+  /** Null for a tombstone, as are the amount and the currency. */
+  readonly sellerId: string | null;
+  readonly amountMinor: bigint | null;
+  readonly currency: string | null;
+  /** What Stripe has reported as taken back of it so far. */
+  readonly reversedMinor: bigint;
 }
 
 export type AbandonAnswer =
@@ -107,6 +122,12 @@ export interface PaymentsPayouts {
     context: CallContext,
     instructionKeys: readonly string[],
   ): Promise<readonly TransferLookup[] | 'unavailable'>;
+
+  /** The stored transfer with this id; null when payments has none in this Market. */
+  transferOf(
+    context: CallContext,
+    transferExecutionId: string,
+  ): Promise<StoredTransfer | null | 'unavailable'>;
 
   abandon(context: CallContext, instructionKey: string): Promise<AbandonAnswer | 'unavailable'>;
 
