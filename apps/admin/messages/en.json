@@ -4130,7 +4130,7 @@
       "unavailable": "The state of the Seller terms could not be loaded.",
       "retry": "Try again",
       "state": {
-        "none": "Nothing to accept",
+        "none": "Nothing asked",
         "asked": "Waiting for the seller",
         "stopped": "Sales stopped"
       },
@@ -4138,7 +4138,9 @@
       "reminder": "The last day is {date}. Nothing stops after it.",
       "stops": "The last day is {date}. After it, buyers can't buy from this seller until the store owner accepts.",
       "stopped": "Buyers can't buy from this seller. The last day to accept was {date}. Selling starts again as soon as the store owner accepts.",
-      "accepted": "Accepted version {version} on {date}."
+      "accepted": "Accepted version {version} on {date}.",
+      "late": "The last day was {date}. The seller has not accepted yet. Its sales go on.",
+      "not-told": "The email to the store owner has not gone out yet. Until it has, sales do not stop. If this stays, check that the store has an owner."
     },
     "tax": {
       "title": "GST",
@@ -10103,10 +10105,10 @@
           "price-body": "This number will not change when the plan changes. Prices, rates and benefits already come from the program, so it is safer to take it out of the text."
         },
         "seller-terms": {
-          "title": "Sellers can't apply if you publish these terms",
-          "body": "The seller panel shows only text and questions. Remove the parts below before you publish. In \"Image and text\" you can remove just the picture.",
+          "title": "Sellers can't apply or accept if you publish these terms",
+          "body": "The seller panel shows only text and questions. Remove the parts below before you publish. In \"Image and text\" you can remove just the picture. If the rule \"Sellers accept new Seller terms\" stops sales, stores that cannot accept lose their sales too.",
           "new-version": "Every version you publish is a new version for sellers",
-          "new-version-body": "Also after a small correction. Whether sellers are asked to accept it, and what happens if they don't, is set under Settings > Tax > Rules."
+          "new-version-body": "Also after a small correction. Whether sellers are asked to accept it, and what happens if they don't, is set under Settings > Law & tax > Rules."
         }
       },
       "settings": {
@@ -27398,7 +27400,9 @@
       "seller-terms-acceptance": {
         "name": "Sellers accept new Seller terms",
         "about": "What happens when you publish a new version of the Seller terms. The starting value asks nobody.",
-        "effect": "Within about 15 minutes of the start, sellers who have not accepted the published version are asked by email and in the seller panel. A milder choice ends a stop of sales at once.",
+        "effect-not-asked": "Sellers are no longer asked. Stores stopped by this rule can sell again at once.",
+        "effect-remind-only": "Within about 15 minutes of the start, the first sellers who have not accepted the published version are asked by email and in the seller panel. Stores stopped by this rule can sell again at once.",
+        "effect-stop-sales": "Within about 15 minutes of the start, the first sellers who have not accepted the published version are asked by email and in the seller panel. If a seller does not accept in time, buyers can't buy from it.",
         "too-early": "A stronger choice or fewer days needs {days, plural, one {# day} other {# days}} of notice, so that a mistake can be cancelled before sellers are told. The earliest it can start is {day}."
       }
     },
@@ -27474,7 +27478,7 @@
       "whenNew": {
         "name": "When a new version is published",
         "label": "When a new version is published",
-        "help": "Every version you publish counts as new, also a small correction. Only the store owner can accept.",
+        "help": "This also counts for the version that is published now. Every version you publish counts as new, also a small correction. Only the store owner can accept.",
         "option": {
           "not-asked": "Ask nobody",
           "remind-only": "Ask and remind sellers",

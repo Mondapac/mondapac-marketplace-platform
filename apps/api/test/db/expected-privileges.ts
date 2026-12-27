@@ -590,6 +590,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'reminded_at',
         'stopped_notice_at',
         'stops',
+        'told_at',
         'version',
       ],
     },

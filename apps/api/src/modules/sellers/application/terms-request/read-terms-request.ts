@@ -32,6 +32,8 @@ export interface TermsRequestView {
     readonly timeZone: string;
     /** Sales stop at `dueAt`; false: it is only a reminder. */
     readonly stops: boolean;
+    /** The mail that asks went out; until then nothing stops. */
+    readonly told: boolean;
   } | null;
 }
 
@@ -69,6 +71,6 @@ export async function termsRequestViewOf(
   const { versionNo, askedAt, dueAt, timeZone } = latest;
   return {
     state: stops && stopsSales(latest, deps.clock.now()) ? 'stopped' : 'asked',
-    request: { versionNo, askedAt, dueAt, timeZone, stops },
+    request: { versionNo, askedAt, dueAt, timeZone, stops, told: latest.toldAt !== null },
   };
 }

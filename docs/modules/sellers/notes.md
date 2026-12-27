@@ -617,10 +617,16 @@ the first time and was first approved. Only for reporting's sign-up funnel: ids 
 - **The stop is read live.** `sellingEligibility` compares `due_at` with the clock and the rule (reason `terms-not-accepted`), so a milder
   rule or an acceptance opens the seller at once, without the job. It does not depend on the switch of the GST gate. `approved` stays
   true, so payouts and orders go on. The sweep of the buying gate tells `search`.
+- **Only a seller that was told is stopped.** The mail that asks stamps `told_at` in the unit that marks its delivery; without it nothing
+  reminds or stops, and after two days the seller is asked again with all its days. The admin's card says so. An approved seller without
+  an owner to mail is never stopped, and leaves one closed row every two days.
 - **A newer version** replaces an open request with fresh days, but a request that already stopped the seller hands its past `due_at` on.
 - **Faults.** The rule cannot be read: a request of a buyer does not stop anybody (logged), the system twin gets `sellers.unavailable`, and
   the job fails and changes nothing. No published page: open requests are closed.
 - **Who accepts:** the Seller Owner only (`legal.seller-terms.accept`), at Settings > Seller terms. Every member sees the notice on Home.
+- **Terms the panel cannot draw** (a picture) let nobody accept, while the days run: the page editor warns, but nothing refuses to publish them
+  (`FE-20261227-seller-terms-refuse-unreadable`). Settle it before `stop-sales`.
+- **Watch the log** `sellers.buying-gate.terms-rule-failed`: while it lasts, stopped sellers sell to buyers again.
 - **Before the rule asks anybody:** john approves the mails (`sellers.seller-terms.*`). Before `stop-sales`: publish the Seller terms without
   "The stop of sales is not in use yet." (section 12 of the seed), and let sellers accept that version.
 - **Release.** Migration, API and worker on every node, then both panels.

@@ -3,11 +3,11 @@
 import { Banner, Button, Card, CheckboxRow, SettingsPage } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { callApi } from '../api/client.ts';
 import { SellerTermsBody } from '../setup/seller-terms-text.tsx';
 import type { SellerTermsText } from '../setup/seller-terms.ts';
-import { TermsNoticeBanner } from './terms-notice-banner.tsx';
+import { ACCEPT_ID, TermsNoticeBanner } from './terms-notice-banner.tsx';
 import { TERMS_ACCEPT_PATH, type TermsAsked } from './types.ts';
 
 /** The refusals with words of their own; any other failure asks to try again. */
@@ -41,13 +41,25 @@ export function SellerTermsPage({
   const [tried, setTried] = useState(false);
   const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const [accepted, setAccepted] = useState<number | null>(null);
+  /** The version accepted here, and whether it opened the store again. */
+  const [accepted, setAccepted] = useState<{
+    readonly versionNo: number;
+    readonly wasStopped: boolean;
+  } | null>(null);
+  const result = useRef<HTMLDivElement>(null);
   const busy = useRef(false);
   const form = useRef<HTMLFormElement>(null);
   const hintId = useId();
   const isTicked = ticked === terms.versionNo;
   const missing = tried && !isTicked;
-  const done = accepted === terms.versionNo;
+  const done = accepted?.versionNo === terms.versionNo;
+
+  // The form is gone and stood far below: the answer is at the top of the page.
+  useEffect(() => {
+    if (!done) return;
+    result.current?.focus({ preventScroll: true });
+    result.current?.scrollIntoView({ block: 'center' });
+  }, [done]);
 
   async function accept(event: FormEvent) {
     event.preventDefault();
@@ -61,15 +73,15 @@ export function SellerTermsPage({
     setPending(true);
     setProblem(null);
     const { versionNo } = terms;
-    const result = await callApi('POST', TERMS_ACCEPT_PATH, { versionNo }, csrfToken);
+    const answer = await callApi('POST', TERMS_ACCEPT_PATH, { versionNo }, csrfToken);
     busy.current = false;
     setPending(false);
-    if (result.ok) {
-      setAccepted(versionNo);
+    if (answer.ok) {
+      setAccepted({ versionNo, wasStopped: asked?.state === 'stopped' });
       router.refresh();
       return;
     }
-    const { failure } = result;
+    const { failure } = answer;
     if (failure.status === 401) {
       window.location.assign('/session-ended');
       return;
@@ -86,9 +98,11 @@ export function SellerTermsPage({
     <SettingsPage title={t('title')}>
       <div className="flex flex-col gap-6">
         {done ? (
-          <Banner tone="success" title={t('accepted', { version: terms.versionNo })}>
-            {null}
-          </Banner>
+          <div ref={result} tabIndex={-1} className="outline-none">
+            <Banner tone="success" title={t('accepted', { version: terms.versionNo })}>
+              <p className="m-0">{t(accepted.wasStopped ? 'accepted-open' : 'accepted-body')}</p>
+            </Banner>
+          </div>
         ) : asked === null ? (
           <p className="m-0 text-fg-muted">{t('nothing')}</p>
         ) : (
@@ -103,27 +117,35 @@ export function SellerTermsPage({
           </div>
         </Card>
         {asked === null || done ? null : (
-          <form ref={form} noValidate onSubmit={(event) => void accept(event)}>
+          <form
+            ref={form}
+            id={ACCEPT_ID}
+            className="scroll-mt-4"
+            noValidate
+            onSubmit={(event) => void accept(event)}
+          >
             <Card title={t('accept.title')}>
               <div className="flex flex-col gap-4">
                 {problem === null ? null : <Banner tone="critical">{t(problem)}</Banner>}
-                <CheckboxRow
-                  touch
-                  name="sellerTerms"
-                  label={t('accept.tick', { version: terms.versionNo })}
-                  checked={isTicked}
-                  aria-required
-                  aria-invalid={missing ? true : undefined}
-                  describedBy={missing ? hintId : undefined}
-                  onChange={(event) => setTicked(event.target.checked ? terms.versionNo : null)}
-                />
-                <div className="flex flex-col items-start gap-2">
+                <div className="flex flex-col gap-1">
+                  <CheckboxRow
+                    touch
+                    name="sellerTerms"
+                    label={t('accept.tick', { version: terms.versionNo })}
+                    checked={isTicked}
+                    aria-required
+                    aria-invalid={missing ? true : undefined}
+                    describedBy={missing ? hintId : undefined}
+                    onChange={(event) => setTicked(event.target.checked ? terms.versionNo : null)}
+                  />
+                  <p id={hintId} role="status" className="m-0 ms-7 text-sm text-critical-fg">
+                    {missing ? t('accept.missing') : null}
+                  </p>
+                </div>
+                <div>
                   <Button type="submit" loading={pending}>
                     {t('accept.action')}
                   </Button>
-                  <p id={hintId} role="status" className="m-0 text-sm text-critical-fg">
-                    {missing ? t('accept.missing') : null}
-                  </p>
                 </div>
               </div>
             </Card>

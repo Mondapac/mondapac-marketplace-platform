@@ -64,7 +64,15 @@ export class AcceptedTermsBody {
   @ApiProperty(INSTANT) at!: string;
 }
 
-export class SellerTermsBody extends OwnTermsRequestBody {
+export class SellerTermsRequestBody extends TermsRequestDetailsBody {
+  @ApiProperty({ description: 'The owner was emailed. Sales never stop before that.' })
+  told!: boolean;
+}
+
+export class SellerTermsBody {
+  @ApiProperty({ enum: ['none', 'asked', 'stopped'] }) state!: string;
+  @ApiProperty({ type: SellerTermsRequestBody, nullable: true, description: 'Null when `none`.' })
+  request!: SellerTermsRequestBody | null;
   @ApiProperty({
     type: AcceptedTermsBody,
     nullable: true,
@@ -83,12 +91,16 @@ export class TermsAcceptedBody {
   acceptedAt!: string;
 }
 
-const bodyOf = ({ state, request }: TermsRequestView): OwnTermsRequestBody => ({
-  state,
-  request:
-    request === null
-      ? null
-      : { ...request, askedAt: request.askedAt.toString(), dueAt: request.dueAt.toString() },
+const detailsOf = ({
+  versionNo,
+  askedAt,
+  dueAt,
+  timeZone,
+  stops,
+}: NonNullable<TermsRequestView['request']>): TermsRequestDetailsBody => ({
+  ...{ versionNo, timeZone, stops },
+  askedAt: askedAt.toString(),
+  dueAt: dueAt.toString(),
 });
 
 /** A new version of the Seller terms, for the acting seller (lawyer's answer 10). `no-store`. */
@@ -122,7 +134,8 @@ export class OwnTermsRequestController {
     response.setHeader('Cache-Control', 'no-store');
     const result = await this.read.execute(context, {});
     if (!result.ok) throw errorOf(result.error, response);
-    return bodyOf(result.value);
+    const { state, request } = result.value;
+    return { state, request: request === null ? null : detailsOf(request) };
   }
 
   @Post('accept')
@@ -204,9 +217,10 @@ export class SellerTermsController {
     response.setHeader('Cache-Control', 'no-store');
     const result = await this.read.execute(context, { sellerId });
     if (!result.ok) throw errorOf(result.error, response);
-    const { accepted } = result.value;
+    const { state, request, accepted } = result.value;
     return {
-      ...bodyOf(result.value),
+      state,
+      request: request === null ? null : { ...detailsOf(request), told: request.told },
       accepted:
         accepted === null ? null : { versionNo: accepted.versionNo, at: accepted.at.toString() },
     };

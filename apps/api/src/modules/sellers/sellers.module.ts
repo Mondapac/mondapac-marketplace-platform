@@ -1486,6 +1486,7 @@ const REVIEW_DECISION_PORTS = {
     }),
     useCaseProvider(SendTermsMail, {
       ...TERMS_REQUEST_PORTS,
+      termsRecords: true,
       contacts: true,
       transport: true,
       mailTexts: true,

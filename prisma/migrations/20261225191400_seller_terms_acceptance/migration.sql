@@ -20,6 +20,7 @@ CREATE TABLE "sellers"."terms_requests" (
     "due_at" TIMESTAMPTZ(6) NOT NULL,
     "time_zone" TEXT NOT NULL,
     "stops" BOOLEAN NOT NULL,
+    "told_at" TIMESTAMPTZ(6),
     "reminded_at" TIMESTAMPTZ(6),
     "stopped_notice_at" TIMESTAMPTZ(6),
     "accepted_at" TIMESTAMPTZ(6),
@@ -47,6 +48,9 @@ ALTER TABLE "sellers"."terms_requests"
   ADD CONSTRAINT "terms_requests_reminded_at_check" CHECK ("reminded_at" >= "asked_at"),
   ADD CONSTRAINT "terms_requests_stopped_notice_at_check" CHECK (
     "stopped_notice_at" >= "asked_at" AND "stopped_notice_at" >= "due_at"),
+  -- told_at, accepted_at and closed_at have no lower bound: other nodes stamp them by their own clocks.
+  ADD CONSTRAINT "terms_requests_stop_was_told_check" CHECK (
+    "stopped_notice_at" IS NULL OR "told_at" IS NOT NULL),
   ADD CONSTRAINT "terms_requests_end_check" CHECK ("accepted_at" IS NULL OR "closed_at" IS NULL),
   ADD CONSTRAINT "terms_requests_version_check" CHECK ("version" >= 1);
 
@@ -56,7 +60,7 @@ CREATE UNIQUE INDEX "terms_requests_market_id_seller_id_open_key"
   WHERE "accepted_at" IS NULL AND "closed_at" IS NULL;
 
 GRANT SELECT, INSERT ON TABLE "sellers"."terms_requests" TO "mondapac_app";
-GRANT UPDATE ("stops", "reminded_at", "stopped_notice_at", "accepted_at", "closed_at", "version")
+GRANT UPDATE ("stops", "told_at", "reminded_at", "stopped_notice_at", "accepted_at", "closed_at", "version")
   ON TABLE "sellers"."terms_requests" TO "mondapac_app";
 
 ALTER TABLE "sellers"."buying_gate_states"

@@ -14,7 +14,10 @@ const TONE = { none: 'neutral', asked: 'attention', stopped: 'critical' } as con
  */
 export function SellerTermsCard({
   view,
+  now,
 }: {
+  /** Milliseconds since the epoch, read by the server. */
+  readonly now: number;
   /** Null: not read. */ readonly view: SellerTermsState | null;
 }) {
   const t = useTranslations('sellers.seller-terms');
@@ -25,6 +28,11 @@ export function SellerTermsCard({
     request === null
       ? ''
       : dayInZone(new Date(Date.parse(request.dueAt) - 1).toISOString(), locale, request.timeZone);
+  const after = (asked: NonNullable<SellerTermsState['request']>): string => {
+    if (view?.state === 'stopped') return t('stopped', { date: lastDay });
+    if (asked.stops) return t('stops', { date: lastDay });
+    return t(Date.parse(asked.dueAt) <= now ? 'late' : 'reminder', { date: lastDay });
+  };
   return (
     <Card title={t('title')}>
       {view === null ? (
@@ -39,11 +47,8 @@ export function SellerTermsCard({
               <p className="m-0">
                 {t('asked', { version: request.versionNo, date: instant(request.askedAt) })}
               </p>
-              <p className="m-0">
-                {t(view.state === 'stopped' ? 'stopped' : request.stops ? 'stops' : 'reminder', {
-                  date: lastDay,
-                })}
-              </p>
+              <p className="m-0">{after(request)}</p>
+              {request.told ? null : <p className="m-0">{t('not-told')}</p>}
             </>
           )}
           {view.accepted === null ? null : (

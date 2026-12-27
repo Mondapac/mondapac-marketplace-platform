@@ -97,6 +97,15 @@ export class InMemoryTermsRequests implements TermsRequestRepository {
     return Promise.resolve();
   }
 
+  told(
+    market: MarketContext,
+    request: Pick<TermsRequest, 'id'>,
+    at: Temporal.Instant,
+  ): Promise<void> {
+    this.#write(market, (row) => row.id === request.id && row.toldAt === null, { toldAt: at });
+    return Promise.resolve();
+  }
+
   closeOpen(market: MarketContext, _limit: number, at: Temporal.Instant): Promise<number> {
     return Promise.resolve(this.#write(market, () => true, { closedAt: at }));
   }

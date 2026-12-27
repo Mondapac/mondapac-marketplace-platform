@@ -33,7 +33,7 @@ Every seller accepts the Seller terms when it applies. When you publish a new ve
 
 ## What happens after you publish
 
-1. You publish the page **Seller terms**. Every version counts as new, also when you only corrected a word. The page editor reminds you of this.
+1. You publish the page **Seller terms**. Every version counts as new, also when you only corrected a word. The page editor reminds you of this. Use only text and questions on this page: sellers cannot accept terms with a picture.
 2. Within about 15 minutes the first sellers are asked. At most 500 emails go out in each quarter of an hour, so with many sellers it takes longer. The days of each seller start when that seller is asked.
 3. The owner of the store reads the terms in the seller panel and accepts them. The request ends at once.
 4. If nobody accepts and the rule stops sales, buying from that store closes at the end of the last day. It opens again as soon as the owner accepts.
@@ -53,9 +53,11 @@ Buyers never see the reason.
 
 | **New Seller terms** says | What it means |
 | --- | --- |
-| **Nothing to accept** | Nothing is asked now |
+| **Nothing asked** | Nothing is asked now. The seller accepted the newest version, or the rule asks nobody |
 | **Waiting for the seller** | The seller was asked. You see the version, the last day and whether sales stop after it |
 | **Sales stopped** | The days are over. Only the owner of the store can open it again, by accepting |
+
+**The email to the store owner has not gone out yet** means that nobody was told, for example because the store has no owner. Such a store is not stopped. After two days it is asked again, with all its days.
 
 You cannot accept for a seller, also not when you are signed in as that seller.
 

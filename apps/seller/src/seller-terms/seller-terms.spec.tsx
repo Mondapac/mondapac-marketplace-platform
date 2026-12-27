@@ -40,7 +40,10 @@ const pageOf = (versionNo: number, request: TermsAsked | null = asked) => (
 const box = () => screen.getByRole<HTMLInputElement>('checkbox');
 const press = () => fireEvent.click(screen.getByRole('button', { name: copy.accept.action }));
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  Element.prototype.scrollIntoView = vi.fn();
+});
 afterEach(cleanup);
 
 describe('the notice of new Seller terms', () => {
@@ -48,14 +51,14 @@ describe('the notice of new Seller terms', () => {
     const { rerender } = render(wrap(<TermsNoticeBanner asked={asked} isOwner now={NOW} />));
     const notice = () => screen.getByRole('status').textContent;
     expect(notice()).toContain('Accept the new Seller terms by 31 Jan 2027');
-    expect(notice()).toContain(copy.notice['asked-body-stops']);
+    expect(notice()).toContain(copy.notice.owner['asked-body-stops']);
     expect(notice()).toContain(copy.notice.still);
     expect(screen.getByRole('link', { name: copy.notice.open }).getAttribute('href')).toBe(
       '/settings/seller-terms',
     );
     const reminder = { ...asked, stops: false };
     rerender(wrap(<TermsNoticeBanner asked={reminder} isOwner now={NOW} />));
-    expect(notice()).toContain(copy.notice['asked-body']);
+    expect(notice()).toContain(copy.notice.owner['asked-body']);
     expect(notice()).not.toContain('buy');
     // Nothing stops, so a day that has passed is not named.
     const late = Date.parse(asked.dueAt);
@@ -115,7 +118,17 @@ describe('Settings › Seller terms', () => {
       't',
     );
     expect(screen.getByText('You accepted version 4')).toBeTruthy();
+    expect(screen.getByText(copy['accepted-body'])).toBeTruthy();
+    expect(document.activeElement?.textContent).toContain('You accepted version 4');
     expect(screen.queryByRole('checkbox')).toBeNull();
+  });
+
+  it('says that the store sells again when it was stopped', async () => {
+    call.mockResolvedValue({ ok: true, body: {} } as never);
+    render(wrap(pageOf(4, { ...asked, state: 'stopped' })));
+    fireEvent.click(box());
+    press();
+    expect(await screen.findByText(copy['accepted-open'])).toBeTruthy();
   });
 
   it('asks for a new tick when a newer version came meanwhile', async () => {

@@ -10,10 +10,10 @@ import { SellerTermsCard } from './seller-terms-card.tsx';
 import type { SellerTermsState } from './seller-terms-types.ts';
 
 afterEach(cleanup);
-const show = (view: SellerTermsState | null) =>
+const show = (view: SellerTermsState | null, now = Date.parse('2027-01-10T00:00:00Z')) =>
   render(
     <NextIntlClientProvider locale="en-AU" timeZone="UTC" messages={messages}>
-      <SellerTermsCard view={view} />
+      <SellerTermsCard view={view} now={now} />
     </NextIntlClientProvider>,
   );
 const request = {
@@ -22,6 +22,7 @@ const request = {
   dueAt: '2027-01-31T14:00:00Z',
   timeZone: 'Australia/Brisbane',
   stops: true,
+  told: true,
 };
 
 describe('the new Seller terms of a seller', () => {
@@ -33,6 +34,14 @@ describe('the new Seller terms of a seller', () => {
     cleanup();
     show({ state: 'asked', request: { ...request, stops: false }, accepted: null });
     expect(screen.getByText(/31 Jan 2027.*Nothing stops/)).toBeTruthy();
+    cleanup();
+    const late = Date.parse(request.dueAt);
+    show({ state: 'asked', request: { ...request, stops: false }, accepted: null }, late);
+    expect(screen.getByText(/^The last day was 31 Jan 2027.*Its sales go on/)).toBeTruthy();
+    expect(screen.queryByText(/has not gone out/)).toBeNull();
+    cleanup();
+    show({ state: 'asked', request: { ...request, told: false }, accepted: null });
+    expect(screen.getByText(/has not gone out yet.*sales do not stop/)).toBeTruthy();
   });
 
   it('says that sales have stopped, and what the seller accepted before', () => {
@@ -48,7 +57,7 @@ describe('the new Seller terms of a seller', () => {
 
   it('says that nothing is asked, or that it could not be read', () => {
     show({ state: 'none', request: null, accepted: null });
-    expect(screen.getByText('Nothing to accept')).toBeTruthy();
+    expect(screen.getByText('Nothing asked')).toBeTruthy();
     cleanup();
     show(null);
     expect(screen.getByRole('alert')).toBeTruthy();

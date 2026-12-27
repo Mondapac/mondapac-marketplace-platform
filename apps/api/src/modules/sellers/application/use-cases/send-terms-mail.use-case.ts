@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { err, ok, parseId } from '@mondapac/shared-kernel';
-import type { CallContext, Clock, Result } from '@mondapac/shared-kernel';
+import type { CallContext, Clock, Id, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { EventDelivery } from '../../../../platform/events/event-delivery';
 import type { MailTransport } from '../../../../platform/mail/mail-transport';
@@ -8,12 +8,17 @@ import type { MailTextsReader } from '../../../../platform/mail/texts/mail-texts
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { isOverdue, type TermsNotice } from '../../domain/terms-request';
 import type { SellerMailPolicy, SellerOwnerContact } from '../ports/ai-access-notice.ports';
-import type { TermsAcceptancePolicy, TermsRequestRepository } from '../ports/terms-requests';
+import type {
+  SellerTermsRecords,
+  TermsAcceptancePolicy,
+  TermsRequestRepository,
+} from '../ports/terms-requests';
 import { sellerTermsMail, type SellerTermsMailState } from '../seller-mails';
 
 export interface SendTermsMailDependencies {
   readonly unitOfWork: UnitOfWork;
-  readonly termsRequests: Pick<TermsRequestRepository, 'openOf'>;
+  readonly termsRequests: Pick<TermsRequestRepository, 'openOf' | 'told'>;
+  readonly termsRecords: Pick<SellerTermsRecords, 'sellerTermsAcceptedBy'>;
   readonly termsPolicy: TermsAcceptancePolicy;
   readonly contacts: SellerOwnerContact;
   readonly mailTexts: MailTextsReader;
@@ -44,7 +49,8 @@ const logger = new Logger('SendTermsMail');
  * terms waits, that the days are nearly over, or that the sales have stopped. What it says is worked
  * out from the request and the rule as they are now, never from the event: nobody reads that its sales
  * stop when they do not. As every seller mail it is sent before the delivery is marked, so a
- * failure is retried and, rarely, a mail goes out twice.
+ * failure is retried and, rarely, a mail goes out twice. The mail that asks is stamped on the request:
+ * without that stamp its sales never stop.
  */
 export class SendTermsMail extends UseCase<
   SendTermsMailInput,
@@ -72,9 +78,16 @@ export class SendTermsMail extends UseCase<
 
     const skipped = await this.#send(context, input);
 
-    const marked = await this.deps.unitOfWork.runOnce(market, input.delivery, () =>
-      Promise.resolve(ok(undefined)),
-    );
+    const marked = await this.deps.unitOfWork.runOnce(market, input.delivery, async () => {
+      if (skipped === null && input.notice === 'asked') {
+        const request = {
+          id: input.requestId as Id<'SellerTermsRequest'>,
+          sellerId: input.sellerId as Id<'Seller'>,
+        };
+        await this.deps.termsRequests.told(market, request, this.deps.clock.now());
+      }
+      return ok(undefined);
+    });
     if (!marked.ok) throw new Error('terms-mail: the inbox unit failed');
     const output: SendTermsMailOutput = !marked.value.handled
       ? { code: 'terms-mail.already-handled' }
@@ -112,9 +125,16 @@ export class SendTermsMail extends UseCase<
     const request = read.value.get(sellerId.value);
     if (request?.id !== input.requestId) return 'request.not-open';
 
+    // Accepted a moment ago: the job ends the request at its next run.
+    const terms = await deps.termsRecords.sellerTermsAcceptedBy(context, [sellerId.value]);
+    if (!terms.ok) throw new Error(`terms-mail: the terms cannot be read: ${terms.error.code}`);
+    if (terms.value?.accepted.has(sellerId.value) === true) return 'request.not-open';
+
     const stops = request.stops && whenNew === 'stop-sales';
     const state = stateOf(input.notice, stops, isOverdue(request, deps.clock.now()));
-    if (state === null) return 'notice.out-of-date';
+    // Asked so late that its days are over: the job asks again.
+    const tooLate = state === 'asked-while-stopped' && request.toldAt === null;
+    if (state === null || tooLate) return 'notice.out-of-date';
 
     const to = await deps.contacts.emailOf(context, sellerId.value);
     if (to === null) return 'recipient.none';

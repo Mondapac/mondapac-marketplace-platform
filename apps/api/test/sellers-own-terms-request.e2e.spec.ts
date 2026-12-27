@@ -176,6 +176,7 @@ describe('new Seller terms to accept, over HTTP (integration)', () => {
         dueAt: DUE,
         timeZone: zone,
         stops: true,
+        toldAt: START,
         remindedAt: null,
         stoppedNoticeAt: null,
         version: 1,

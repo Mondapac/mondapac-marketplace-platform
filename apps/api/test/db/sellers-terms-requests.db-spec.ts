@@ -75,6 +75,7 @@ describe.each(TEST_MARKETS)('requests to accept the Seller terms in %s (database
     dueAt: DUE,
     timeZone: zone,
     stops: true,
+    toldAt: NOW,
     remindedAt: null,
     stoppedNoticeAt: null,
     version: 1,
@@ -134,6 +135,37 @@ describe.each(TEST_MARKETS)('requests to accept the Seller terms in %s (database
     });
   });
 
+  it('finds the request the job put in place while the acceptance waited for it', async () => {
+    const sellerId = await newSeller();
+    const old = requestOf(sellerId);
+    await inUnit(() => requests.add(market, old));
+    let replaced!: () => void;
+    const inPlace = new Promise<void>((done) => (replaced = done));
+    const next = requestOf(sellerId, { versionNo: 5 });
+    const job = inUnit(async () => {
+      await requests.end(market, old, 'closed', NOW);
+      await requests.add(market, next);
+      replaced();
+      // Held open until the acceptance waits for the old row.
+      for (let tries = 0; tries < 200; tries += 1) {
+        const { rows } = await owner.query<{ waits: boolean }>(
+          `SELECT EXISTS (SELECT 1 FROM pg_locks WHERE NOT granted AND locktype = 'transactionid') AS waits`,
+        );
+        if (rows[0]!.waits) return;
+        await new Promise((done) => setTimeout(done, 25));
+      }
+      throw new Error('the acceptance did not wait');
+    });
+    await inPlace;
+    await inUnit(() => requests.acceptedUpTo(market, sellerId, 5, NOW));
+    await job;
+    expect(await openOf(sellerId)).toBeNull();
+    expect(await inUnit(() => requests.latestOf(market, sellerId))).toMatchObject({
+      versionNo: 5,
+      acceptedAt: NOW,
+    });
+  });
+
   it('closes the open requests of this Market in steps', async () => {
     // Both Markets start empty: an earlier test left open requests behind.
     await inUnit(() => requests.closeOpen(market, 100, DUE));
@@ -172,7 +204,8 @@ describe.each(TEST_MARKETS)('requests to accept the Seller terms in %s (database
       );
       return sellerId;
     };
-    const [stops, reminds, ended, never] = [
+    const [stops, reminds, ended, never, untold] = [
+      await approved(),
       await approved(),
       await approved(),
       await approved(),
@@ -181,12 +214,20 @@ describe.each(TEST_MARKETS)('requests to accept the Seller terms in %s (database
     await inUnit(() => requests.add(market, requestOf(stops)));
     await inUnit(() => requests.add(market, requestOf(reminds, { stops: false })));
     await inUnit(() => requests.add(market, requestOf(ended)));
+    const waiting = requestOf(untold, { toldAt: null });
+    await inUnit(() => requests.add(market, waiting));
     await inUnit(() => requests.acceptedUpTo(market, ended, 4, NOW));
     const read = await inUnit(() =>
-      facts.approvedSellingFacts(market, [stops, reminds, ended, never]),
+      facts.approvedSellingFacts(market, [stops, reminds, ended, never, untold]),
     );
     const due = (sellerId: Id<'Seller'>) => read.get(sellerId)?.termsDueAt;
-    expect([stops, reminds, ended, never].map(due)).toEqual([DUE, null, null, null]);
+    expect([stops, reminds, ended, never, untold].map(due)).toEqual([DUE, null, null, null, null]);
+    // Told: the first stamp counts, and the version stays for the job.
+    await inUnit(() => requests.told(market, waiting, NOW));
+    await inUnit(() => requests.told(market, waiting, DUE));
+    expect(await openOf(untold)).toEqual({ ...waiting, toldAt: NOW });
+    const after = await inUnit(() => facts.approvedSellingFacts(market, [untold]));
+    expect(after.get(untold)?.termsDueAt).toEqual(DUE);
   });
 
   it('lets no role of the application change what a seller was told, or delete it', async () => {
@@ -212,6 +253,7 @@ describe.each(TEST_MARKETS)('requests to accept the Seller terms in %s (database
     [`version_no = 0`, 'terms_requests_version_no_check'],
     [`stopped_notice_at = due_at - interval '1 hour'`, 'terms_requests_stopped_notice_at_check'],
     [`reminded_at = asked_at - interval '1 hour'`, 'terms_requests_reminded_at_check'],
+    [`stopped_notice_at = due_at, told_at = NULL`, 'terms_requests_stop_was_told_check'],
     [`accepted_at = due_at, closed_at = due_at`, 'terms_requests_end_check'],
   ])('refuses %s', async (set, constraint) => {
     const sellerId = await newSeller();

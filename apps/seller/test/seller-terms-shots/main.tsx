@@ -36,6 +36,7 @@ createRoot(document.getElementById('root')!).render(
         <TermsNoticeBanner asked={asked} isOwner now={now} />
         <TermsNoticeBanner asked={{ ...asked, stops: false }} isOwner now={now} />
         <TermsNoticeBanner asked={{ ...asked, state: 'stopped' }} isOwner={false} now={now} />
+        <TermsNoticeBanner asked={{ ...asked, state: 'stopped' }} isOwner now={now} />
         <SellerTermsPage terms={terms} asked={asked} now={now} csrfToken="" />
       </div>
     </NextIntlClientProvider>

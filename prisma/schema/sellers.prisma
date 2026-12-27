@@ -1328,6 +1328,8 @@ model SellersTermsRequest {
   timeZone        String            @map("time_zone")
   /// The seller was told that its sales stop at `due_at`; only ever taken back.
   stops           Boolean
+  /// When the mail that asks went out. Null: nobody was told, so sales never stop.
+  toldAt          DateTime?         @map("told_at") @db.Timestamptz(6)
   remindedAt      DateTime?         @map("reminded_at") @db.Timestamptz(6)
   /// When the seller was told that its sales have stopped.
   stoppedNoticeAt DateTime?         @map("stopped_notice_at") @db.Timestamptz(6)

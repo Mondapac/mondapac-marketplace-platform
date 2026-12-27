@@ -64,6 +64,7 @@ export class PrismaSellingFactsRepository implements SellingFactsRepository {
         marketId: market.marketId,
         sellerId: { in: withPointer },
         stops: true,
+        toldAt: { not: null },
         acceptedAt: null,
         closedAt: null,
       },

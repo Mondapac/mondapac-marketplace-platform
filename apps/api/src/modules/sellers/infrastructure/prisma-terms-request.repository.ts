@@ -18,6 +18,7 @@ interface Row {
   readonly dueAt: Date;
   readonly timeZone: string;
   readonly stops: boolean;
+  readonly toldAt: Date | null;
   readonly remindedAt: Date | null;
   readonly stoppedNoticeAt: Date | null;
   readonly acceptedAt: Date | null;
@@ -38,6 +39,7 @@ const toRequest = (row: Row): TermsRequest => ({
   dueAt: toInstant(row.dueAt),
   timeZone: row.timeZone,
   stops: row.stops,
+  toldAt: orNull(row.toldAt, toInstant),
   remindedAt: orNull(row.remindedAt, toInstant),
   stoppedNoticeAt: orNull(row.stoppedNoticeAt, toInstant),
   version: row.version,
@@ -83,6 +85,7 @@ export class PrismaTermsRequestRepository implements TermsRequestRepository {
           tenantId: market.tenantId,
           askedAt: toDate(request.askedAt),
           dueAt: toDate(request.dueAt),
+          toldAt: orNull(request.toldAt, toDate),
           remindedAt: orNull(request.remindedAt, toDate),
           stoppedNoticeAt: orNull(request.stoppedNoticeAt, toDate),
         },
@@ -134,9 +137,27 @@ export class PrismaTermsRequestRepository implements TermsRequestRepository {
     versionNo: number,
     at: Temporal.Instant,
   ): Promise<void> {
+    const accept = async () => {
+      const { count } = await this.#table(market).updateMany({
+        where: { marketId: market.marketId, sellerId, versionNo: { lte: versionNo }, ...OPEN },
+        data: { acceptedAt: toDate(at), version: { increment: 1 } },
+      });
+      return count;
+    };
+    // The job may be replacing the request in a unit of its own: this statement then waited for it and
+    // found the old one closed. Only a second statement sees the new one.
+    if ((await accept()) === 0) await accept();
+  }
+
+  async told(
+    market: MarketContext,
+    { id, sellerId }: Pick<TermsRequest, 'id' | 'sellerId'>,
+    at: Temporal.Instant,
+  ): Promise<void> {
+    // No new version: the job may change the request meanwhile, and this stamp takes nothing from it.
     await this.#table(market).updateMany({
-      where: { marketId: market.marketId, sellerId, versionNo: { lte: versionNo }, ...OPEN },
-      data: { acceptedAt: toDate(at), version: { increment: 1 } },
+      where: { marketId: market.marketId, sellerId, id, toldAt: null, ...OPEN },
+      data: { toldAt: toDate(at) },
     });
   }
 

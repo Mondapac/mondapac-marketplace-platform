@@ -31,7 +31,7 @@ function mount(key: string, body: readonly Placement[], layout: unknown = null) 
     </NextIntlClientProvider>,
   );
 }
-const TITLE = "Sellers can't apply if you publish these terms";
+const TITLE = "Sellers can't apply or accept if you publish these terms";
 
 describe('the warning of the Seller terms page', () => {
   it('names a picture and every part the seller panel cannot draw', () => {

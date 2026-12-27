@@ -46,7 +46,6 @@ export function SellerTermsWarning({
   if (blocking.length === 0) return note;
   return (
     <>
-      {note}
       <Banner tone="critical" title={t('title')}>
         <p>{t('body')}</p>
         <ul className="mt-1 list-disc ps-5">
@@ -55,6 +54,7 @@ export function SellerTermsWarning({
           ))}
         </ul>
       </Banner>
+      {note}
     </>
   );
 }

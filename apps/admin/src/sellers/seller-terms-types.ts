@@ -15,6 +15,8 @@ export interface SellerTermsState {
     readonly dueAt: string;
     readonly timeZone: string;
     readonly stops: boolean;
+    /** The owner was emailed; sales never stop before that. */
+    readonly told: boolean;
   } | null;
   readonly accepted: { readonly versionNo: number; readonly at: string } | null;
 }

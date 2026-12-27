@@ -157,6 +157,7 @@ describe.each([
     });
     mail = new SendTermsMail(allowed, {
       ...shared,
+      termsRecords,
       contacts: { emailOf: () => Promise.resolve(address) },
       mailTexts: { inForce: () => Promise.resolve(NO_EDITED_TEXTS) },
       transport: {
@@ -287,9 +288,38 @@ describe.each([
     expect(await deliver()).toEqual([]);
   });
 
+  it('never stops a seller that was not told, and asks it again with all its days', async () => {
+    const sellerId = approve();
+    const member = memberOf(sellerId);
+    address = null;
+    await run();
+    expect(await deliver()).toEqual([]);
+    expect(await admin.execute(memberOf(sellerId, 'admin'), { sellerId })).toMatchObject(
+      ok({ request: { told: false } }),
+    );
+    const [first] = requests.rows;
+    clock.set(first!.dueAt);
+    expect(await own.execute(member, {})).toMatchObject(ok({ state: 'asked' }));
+    address = OWNER;
+    expect(await run()).toEqual({ ...NOTHING, asked: 1 });
+    expect(requests.rows[1]!.dueAt.epochMilliseconds).toBeGreaterThan(
+      first!.dueAt.epochMilliseconds,
+    );
+    expect(await deliver()).toHaveLength(1);
+    expect(requests.rows[1]!.toldAt).toEqual(clock.now());
+  });
+
+  it('sends nothing to a seller that accepted between the run and the mail', async () => {
+    const sellerId = approve();
+    await run();
+    accepted.add(sellerId);
+    expect(await deliver()).toEqual([]);
+  });
+
   it('tells a stopped seller about a newer version, and keeps it stopped', async () => {
     const sellerId = approve();
     await run();
+    await deliver();
     clock.set(requests.rows[0]!.dueAt);
     await run();
     await deliver();
@@ -307,8 +337,8 @@ describe.each([
     policy.value = { ...STOP, whenNew: 'remind-only' };
     const sellerId = approve();
     await run();
-    clock.set(requests.rows[0]!.dueAt.subtract({ hours: 7 * 24 }));
     const asked = await deliver();
+    clock.set(requests.rows[0]!.dueAt.subtract({ hours: 7 * 24 }));
     await run();
     const mails = [...asked, ...(await deliver())];
     expect(mails).toHaveLength(2);

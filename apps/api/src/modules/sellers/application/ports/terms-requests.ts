@@ -41,6 +41,12 @@ export interface TermsRequestRepository {
     versionNo: number,
     at: Temporal.Instant,
   ): Promise<void>;
+  /** The mail that asks went out; the first time counts. Nothing when the request has ended. */
+  told(
+    market: MarketContext,
+    request: Pick<TermsRequest, 'id' | 'sellerId'>,
+    at: Temporal.Instant,
+  ): Promise<void>;
   /** Closes at most `limit` open requests of the Market; answers how many. */
   closeOpen(market: MarketContext, limit: number, at: Temporal.Instant): Promise<number>;
 }

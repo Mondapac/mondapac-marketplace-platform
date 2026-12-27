@@ -22,6 +22,8 @@ export interface TermsRequest {
   readonly timeZone: string;
   /** The seller was told that its sales stop at `dueAt`. */
   readonly stops: boolean;
+  /** When the mail that asks went out; null: nobody was told yet, so nothing can stop. */
+  readonly toldAt: Temporal.Instant | null;
   readonly remindedAt: Temporal.Instant | null;
   readonly stoppedNoticeAt: Temporal.Instant | null;
   /** 1 when asked; each change adds one. */
@@ -39,11 +41,14 @@ const reached = (at: Temporal.Instant, now: Temporal.Instant): boolean =>
 export const isOverdue = (request: Pick<TermsRequest, 'dueAt'>, now: Temporal.Instant): boolean =>
   reached(request.dueAt, now);
 
-/** Sales are stopped by this request where the rule in force stops them. */
+/** A seller that could not be told within this time is asked again, with all its days. */
+export const TOLD_WITHIN = { hours: 48 } as const;
+
+/** Sales are stopped by this request where the rule in force stops them: never for a seller not told. */
 export const stopsSales = (
-  request: Pick<TermsRequest, 'dueAt' | 'stops'>,
+  request: Pick<TermsRequest, 'dueAt' | 'stops' | 'toldAt'>,
   now: Temporal.Instant,
-): boolean => request.stops && isOverdue(request, now);
+): boolean => request.stops && request.toldAt !== null && isOverdue(request, now);
 
 /** `days` full days after today, to the end of the last one, in the seller's own zone. */
 export const dueAfter = (now: Temporal.Instant, days: number, timeZone: string): Temporal.Instant =>
@@ -99,7 +104,9 @@ export function termsStepOf(situation: TermsSituation): TermsStep {
   if (accepted) return { kind: 'none' };
   const stops = rule.whenNew === 'stop-sales';
   // Sales stop only for a seller that was told so with all its days: a new request, not a change.
-  if (open === null || open.versionNo !== publishedNo || (stops && !open.stops)) {
+  const untold =
+    open !== null && open.toldAt === null && reached(open.askedAt.add(TOLD_WITHIN), now);
+  if (open === null || open.versionNo !== publishedNo || (stops && !open.stops) || untold) {
     const stopped = open !== null && stops && stopsSales(open, now);
     return {
       kind: 'ask',
@@ -110,6 +117,7 @@ export function termsStepOf(situation: TermsSituation): TermsStep {
         dueAt: stopped ? open.dueAt : dueAfter(now, rule.acceptDays, timeZone),
         timeZone: stopped ? open.timeZone : timeZone,
         stops,
+        toldAt: stopped ? open.toldAt : null,
         remindedAt: null,
         // The request itself says that the sales are stopped.
         stoppedNoticeAt: stopped ? now : null,
@@ -122,6 +130,7 @@ export function termsStepOf(situation: TermsSituation): TermsStep {
   if (open.stops && !stops) {
     return { kind: 'change', request: open, next: { ...next, stops: false }, notice: null };
   }
+  if (open.toldAt === null) return { kind: 'none' };
   if (isOverdue(open, now)) {
     return open.stops && open.stoppedNoticeAt === null
       ? {

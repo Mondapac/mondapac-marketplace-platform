@@ -547,7 +547,7 @@ export default async function SellerReviewPage({
               csrfToken={csrfToken}
             />
           ) : null}
-          {showTerms ? <SellerTermsCard view={terms} /> : null}
+          {showTerms ? <SellerTermsCard view={terms} now={Date.now()} /> : null}
           {showCultures ? (
             <CulturesCard
               sellerId={sellerId}

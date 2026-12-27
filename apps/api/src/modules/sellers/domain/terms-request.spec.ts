@@ -37,6 +37,7 @@ describe.each(['Australia/Brisbane', 'Pacific/Auckland'])('the step for a seller
     dueAt: dueAfter(ASKED, 30, zone),
     timeZone: zone,
     stops: true,
+    toldAt: ASKED,
     remindedAt: null,
     stoppedNoticeAt: null,
     version: 1,
@@ -56,6 +57,19 @@ describe.each(['Australia/Brisbane', 'Pacific/Auckland'])('the step for a seller
   const DUE = open().dueAt;
   const LATER = DUE.add({ hours: 5 });
 
+  it('never stops or reminds a seller that was not told, and asks it again after two days', () => {
+    const untold = open({ toldAt: null });
+    expect(stopsSales(untold, LATER)).toBe(false);
+    expect(step({ open: untold, now: ASKED.add({ hours: 47 }) })).toEqual({ kind: 'none' });
+    for (const now of [ASKED.add({ hours: 48 }), LATER]) {
+      expect(step({ open: untold, now })).toMatchObject({
+        kind: 'ask',
+        replaces: untold,
+        next: { dueAt: dueAfter(now, 30, zone), toldAt: null, stoppedNoticeAt: null },
+      });
+    }
+  });
+
   it('asks a seller that did not accept, with all its days', () => {
     expect(step({})).toEqual({
       kind: 'ask',
@@ -66,6 +80,7 @@ describe.each(['Australia/Brisbane', 'Pacific/Auckland'])('the step for a seller
         dueAt: DUE,
         timeZone: zone,
         stops: true,
+        toldAt: null,
         remindedAt: null,
         stoppedNoticeAt: null,
         version: 1,
