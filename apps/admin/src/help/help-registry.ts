@@ -46,6 +46,7 @@ export const HELP_REGISTRY: HelpRegistry = {
     { route: '/refunds', slug: 'refunds' },
     { route: '/disputes', slug: 'disputes' },
     { route: '/disputes/[disputeId]', slug: 'disputes-disputeId' },
+    { route: '/disputes/[disputeId]/evidence', slug: 'disputes-disputeId-evidence' },
     { route: '/memberships/programs', slug: 'memberships-programs' },
     { route: '/memberships/programs/[programId]', slug: 'memberships-programs-programId' },
     {

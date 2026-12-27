@@ -33139,7 +33139,7 @@
       },
       "disputes-disputeId": {
         "title": "Dispute",
-        "about": "One dispute: the order, the evidence, the Stripe status and who bears the loss.",
+        "about": "One dispute: the order, the evidence, the owner and notes, the Stripe status and who bears the loss.",
         "good": [
           "An open dispute holds the seller's money for that order until the case closes.",
           "Dates and times are in your time zone ({zone}). Change it in My profile."
@@ -33152,6 +33152,20 @@
           {
             "label": "Refunds",
             "href": "/refunds"
+          }
+        ]
+      },
+      "disputes-disputeId-evidence": {
+        "title": "Evidence pack",
+        "about": "What Mondapac holds about the disputed order, on one page to print or save as a PDF.",
+        "good": [
+          "Nothing here is sent to the bank. Save the pack, then submit it in the Stripe Dashboard.",
+          "Each opening is recorded and counts in your hourly limit for personal data."
+        ],
+        "related": [
+          {
+            "label": "Disputes",
+            "href": "/disputes"
           }
         ]
       },
