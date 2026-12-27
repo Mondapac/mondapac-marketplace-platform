@@ -370,8 +370,9 @@ describe.each(['AU', 'ZZ'] as const)('purge of abandoned applications in market 
       answer = 'done';
       expect(await erase()).toEqual({ ok: true, value: { code: 'erased' } });
       expect(files.erased).toEqual([seller(1)]);
-      // The lists first: afterwards nothing knows the accounts.
-      expect(asked.slice(-2)).toEqual([`lists of ${seller(1)}-owner`, seller(1)]);
+      // The lists first, since afterwards nothing knows the accounts, and again once no session lives.
+      const lists = `lists of ${seller(1)}-owner`;
+      expect(asked.slice(-3)).toEqual([lists, seller(1), lists]);
     });
 
     it('erase the acceptances only of a seller with the mark, and throw on a refusal', async () => {

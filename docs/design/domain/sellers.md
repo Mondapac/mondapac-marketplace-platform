@@ -765,7 +765,7 @@ file for a marked seller, so neither the backfill nor a late `seller-registered`
 
 | Subscriber | What it deletes |
 |---|---|
-| `sellers.erase-purged-access` | First the saved filters and column choices of the seller's people in `lists` (some name only the account). Then R-9: accounts, memberships, invitations and both keys in `identity`; then `access_erased_at` in the mark |
+| `sellers.erase-purged-access` | First the saved filters and column choices of the seller's people in `lists` (some name only the account), and once more after the sessions ended; a save still under way at that moment, or a crash just before, can leave a row. R-9: accounts, memberships, invitations and both keys in `identity`; then `access_erased_at` in the mark |
 | `sellers.erase-purged-acceptances` | The accepted Seller terms and statements in `legal` |
 | `catalog.purge-seller-drafts` | Draft content, photos and their files, the Offer's SKUs; what an earlier discard left; the texts of the deleted Offers and their history |
 | `pricing.purge-seller-prices` | Price series, regular price records and first-price checks |

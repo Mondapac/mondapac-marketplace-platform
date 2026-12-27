@@ -81,11 +81,15 @@ export class ErasePurgedSellerAccess extends UseCase<
     const { deps } = this;
     if (!(await isPurged(deps, context, sellerId))) return 'not-purged';
     const accountIds = await deps.accessEraser.accountsOf(context, sellerId);
-    await deps.unitOfWork.run<number, never>(context.market, async () =>
-      ok(await deps.listEraser.eraseSeller(context.market, sellerId, accountIds)),
-    );
-    const answer = await deps.accessEraser.erase(context, sellerId);
-    return answer === 'done' ? 'erased' : 'not-erasable';
+    const eraseLists = () =>
+      deps.unitOfWork.run<number, never>(context.market, async () =>
+        ok(await deps.listEraser.eraseSeller(context.market, sellerId, accountIds)),
+      );
+    await eraseLists();
+    if ((await deps.accessEraser.erase(context, sellerId)) !== 'done') return 'not-erasable';
+    // Again, for a filter that was saved before the sessions ended.
+    await eraseLists();
+    return 'erased';
   }
 }
 
