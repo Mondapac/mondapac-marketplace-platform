@@ -23,10 +23,12 @@ import { loadMarketConfigs } from '../../../../platform/market-config/market-con
 import { MarketRegistry } from '../../../../platform/market-config/market-registry';
 import { PLATFORM_TENANT_ID } from '../../../../platform/market-context/tenant';
 import type { AccountState } from '../../domain/account';
+import { OneTimeLink } from '../../domain/one-time-link';
 import type { PageLanguage } from '../../domain/page-language';
 import { RandomLinkTokens } from '../../infrastructure/links/random-link-tokens';
 import { CatalogueMailComposer } from '../../infrastructure/mail/mail-catalogue';
 import { MarketConfigIdentityPolicy } from '../../infrastructure/market-config-identity-policy';
+import { identityMailSubscriptions } from '../../presentation/subscribers/mail.subscriptions';
 import type { ThrottleKeys } from '../ports/session-secrets';
 import { RegisterCustomer } from './register-customer.use-case';
 import { RequestCustomerVerification } from './request-customer-verification.use-case';
@@ -49,6 +51,7 @@ const PASSWORD = 'correct horse battery staple';
 const EMAIL = 'Customer@Example.com';
 const ORIGIN = '203.0.113.7';
 const CUSTOMER = '0199cccc-0000-7000-8000-000000000001' as Id<'Account'>;
+const LINK_ID = '0199cccc-0000-7000-8000-000000000002' as Id<'OneTimeLink'>;
 const LINK = 'identity.one-time-link-requested';
 const NOTICE = 'identity.sign-up-repeated';
 const CODE = 'identity.email-sign-in-code-requested';
@@ -176,9 +179,9 @@ describe.each(TEST_MARKETS)('the language of the account mails in market %s', (c
           ...fakes.emailChangeStore,
           noticeOf: () =>
             Promise.resolve({
-              previousEmailTyped: EMAIL,
-              newEmailTyped: 'new@example.com',
-            } as never),
+              previousEmail: EMAIL,
+              newEmail: 'new@example.com',
+            }),
         },
       }),
       sendCredit: new SendCreditConfirmationMail(gate, {
@@ -202,21 +205,27 @@ describe.each(TEST_MARKETS)('the language of the account mails in market %s', (c
     };
   }
 
-  /** Runs the mail handler of an event, as its subscription does. */
+  /** Hands an event to the one subscription that takes it, as the dispatcher does. */
   async function deliver(event: PendingEvent): Promise<void> {
     const u = useCases();
-    const payload = event.payload as Record<string, never> & { language?: PageLanguage };
-    const input = { delivery: delivery(), ...payload };
-    if (event.type.startsWith(LINK)) {
-      await u.sendLink.execute(system, {
-        ...input,
-        aggregateVersion: event.aggregateVersion,
-      } as never);
-    } else if (event.type.startsWith(NOTICE)) {
-      await u.sendNotice.execute(system, { ...input, occurredAt: event.occurredAt } as never);
-    } else {
-      await u.sendCode.execute(system, input as never);
-    }
+    const unused = {} as never;
+    const takers = identityMailSubscriptions(
+      u.sendLink,
+      u.sendNotice,
+      unused,
+      u.sendPasswordChanged,
+      unused,
+      unused,
+      unused,
+      unused,
+      u.sendChangeRequested,
+      u.sendChanged,
+      u.sendCode,
+      u.sendCredit,
+      unused,
+    ).filter((taker) => taker.event.type === event.type);
+    expect(takers).toHaveLength(1);
+    await takers[0]!.handle(event as never, delivery(), system as never);
   }
 
   const ask = {
@@ -339,6 +348,24 @@ describe.each(TEST_MARKETS)('the language of the account mails in market %s', (c
       pendingEmailRequestedAt: START,
     };
 
+    it('is in the language the account keeps: confirm the new email', async () => {
+      seed(PENDING);
+      const link = OneTimeLink.request({
+        id: LINK_ID,
+        marketId: market.marketId,
+        accountId: CUSTOMER,
+        purpose: 'confirm-email-change',
+        now: START,
+        notify: true,
+      });
+      await fakes.linkRepository.add(market, link);
+      const event = link.pendingEvents[0]!;
+      expect(event.type).toBe(`${LINK}.v1`);
+      await deliver(event);
+      expect(fakes.mails).toMatchObject([{ to: 'new@example.com', language: 'ar' }]);
+      expect(fakes.mails[0]!.subject).toMatch(/^\[ar\]/);
+    });
+
     it.each(Object.keys(senders) as (keyof typeof senders)[])(
       'is in the language the account keeps: %s',
       async (what) => {
@@ -348,7 +375,7 @@ describe.each(TEST_MARKETS)('the language of the account mails in market %s', (c
         expect((await senders[what]()).ok).toBe(true);
 
         const [theirs, plain] = fakes.mails;
-        expect(theirs).toMatchObject({ language: 'ar' });
+        expect(theirs).toMatchObject({ to: EMAIL, language: 'ar' });
         expect(theirs!.subject).toMatch(/^\[ar\]/);
         expect(plain).not.toHaveProperty('language');
         expect(plain!.subject).not.toMatch(/^\[/);

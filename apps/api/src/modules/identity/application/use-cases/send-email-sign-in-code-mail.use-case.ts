@@ -12,7 +12,7 @@ import type { EmailSignInCodeRepository } from '../ports/email-sign-in-code.repo
 import type { IdentityMailComposer } from '../ports/identity-mails';
 import type { IdentityMarketPolicy } from '../ports/identity-market-policy';
 
-/** One delivery of `identity.email-sign-in-code-requested.v1`. */
+/** One delivery of `identity.email-sign-in-code-requested.v1` or `v2`. */
 export interface SendEmailSignInCodeMailInput {
   readonly delivery: EventDelivery;
   readonly codeId: Id;

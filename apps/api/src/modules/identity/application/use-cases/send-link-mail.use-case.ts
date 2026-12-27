@@ -14,7 +14,7 @@ import type { IdentityMarketPolicy } from '../ports/identity-market-policy';
 import type { LinkPage, LinkTargets, LinkTokens } from '../ports/link-secrets';
 import type { OneTimeLinkRepository } from '../ports/one-time-link.repository';
 
-/** One delivery of `identity.one-time-link-requested.v1` (identity design 3.7, 9). */
+/** One delivery of `identity.one-time-link-requested.v1` or `v2` (identity design 3.7, 9). */
 export interface SendLinkMailInput {
   readonly delivery: EventDelivery;
   readonly linkId: Id;

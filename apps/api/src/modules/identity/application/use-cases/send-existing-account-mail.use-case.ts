@@ -11,7 +11,7 @@ import type { IdentityMailComposer } from '../ports/identity-mails';
 import type { IdentityMarketPolicy } from '../ports/identity-market-policy';
 import type { LinkTargets } from '../ports/link-secrets';
 
-/** One delivery of `identity.sign-up-repeated.v1` (identity design 6.7, 8.2). */
+/** One delivery of `identity.sign-up-repeated.v1` or `v2` (identity design 6.7, 8.2). */
 export interface SendExistingAccountMailInput {
   readonly delivery: EventDelivery;
   readonly accountId: Id;

@@ -465,8 +465,10 @@ history are the next section.
 - **One language per mail.** Dates, times and durations are written in the language the words are in, and `ComposedMail.language` names it
   when it is not the Market's.
 - Mails to sellers, agents and admins are as before.
-- **Release:** the API and the workers first, then the buyer site. An older API refuses `language`, so a page in another language
-  could not ask for a code; an older worker does not know the `v2` events.
+- **Release:** all workers first, then the API, then the buyer site. An older worker does not know the `v2` events and loses the
+  mail without an alert, and a new API records them as soon as support sends a reset to a customer who has a language. An older API
+  refuses `language`, so a page in another language could not ask for a code. **Rollback:** the site, then the API; wait until the
+  outbox and the open `...-in-language` deliveries are empty; then the workers.
 
 ## For the next PRs of the plan
 
