@@ -4,15 +4,12 @@ import type { CallContext, Clock, Id, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { SECOND_ADMIN_WAIT_HOURS } from '../../contracts/identity.facade';
-import type { AccountRepository } from '../ports/account.repository';
-import type { RoleAssignmentRepository, RoleRepository } from '../ports/seller-team.repository';
+import type { RoleAssignmentRepository } from '../ports/seller-team.repository';
 import type { SettledPlatformAdminsFailure } from './settled-platform-admins.use-case';
 
 export interface AdminAccountSettledDependencies {
   readonly unitOfWork: UnitOfWork;
-  readonly accounts: Pick<AccountRepository, 'findById'>;
-  readonly roles: Pick<RoleRepository, 'findById'>;
-  readonly assignments: Pick<RoleAssignmentRepository, 'findByAccount'>;
+  readonly assignments: Pick<RoleAssignmentRepository, 'activePlatformHolderSince'>;
   readonly clock: Clock;
 }
 
@@ -54,21 +51,14 @@ export class AdminAccountSettled extends UseCase<
     if (actor.kind !== 'authenticated' || actor.population !== 'admin') {
       return err({ code: 'access.denied' });
     }
-    const { unitOfWork, accounts, roles, assignments, clock } = this.deps;
+    const { unitOfWork, assignments, clock } = this.deps;
     const latest = clock.now().subtract({ hours: SECOND_ADMIN_WAIT_HOURS });
-    const isSettled = (since: Temporal.Instant) => Temporal.Instant.compare(since, latest) <= 0;
     try {
       const read = await unitOfWork.run(
         market,
         async () => {
-          const account = await accounts.findById(market, accountId);
-          if (account?.state.population !== 'admin') return ok(false);
-          if (account.state.status !== 'active' || !account.isEmailVerified) return ok(false);
-          if (account.enabledAt !== null && !isSettled(account.enabledAt)) return ok(false);
-          const held = await assignments.findByAccount(market, accountId);
-          if (held === null || !isSettled(held.state.assignedAt)) return ok(false);
-          const role = await roles.findById(market, held.state.roleId);
-          return ok(role?.state.scope === 'platform');
+          const since = await assignments.activePlatformHolderSince(market, accountId);
+          return ok(since !== null && Temporal.Instant.compare(since, latest) <= 0);
         },
         { readOnly: true },
       );

@@ -1603,8 +1603,6 @@ function useCaseProvider<D, U>(
     useCaseProvider(SeoIndexingAlertRecipients, { keyHolders: true }),
     useCaseProvider(AdminAccountSettled, {
       unitOfWork: true,
-      accounts: true,
-      roles: true,
       assignments: true,
       clock: true,
     }),

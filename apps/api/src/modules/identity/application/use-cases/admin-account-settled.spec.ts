@@ -34,38 +34,18 @@ const [CALLER, ASKED] = [id<'Account'>(1), id<'Account'>(2)];
 describe.each(TEST_MARKETS)('an admin account that counts as a requester in market %s', (code) => {
   const market = testMarketContext(code, 'default');
   const EDGE = NOW.subtract({ hours: 72 });
-  const LATE = EDGE.add({ seconds: 1 });
-  const base = {
-    population: 'admin',
-    status: 'active',
-    isEmailVerified: true,
-    enabledAt: null as Temporal.Instant | null,
-    assignedAt: EDGE as Temporal.Instant | null,
-    scope: 'platform',
-  };
-  const read = (change: Partial<typeof base> | null, population: 'admin' | 'seller' = 'admin') => {
-    const row = { ...base, ...change };
+  const read = (
+    since: Temporal.Instant | null | 'down',
+    population: 'admin' | 'seller' = 'admin',
+  ) => {
     const deps = {
       unitOfWork: new FakeUnitOfWork(),
-      accounts: {
-        findById: (_market: unknown, accountId: string) => {
-          if (change === null) return Promise.reject(new Error('store down'));
-          const { status, isEmailVerified, enabledAt } = row;
-          const state = { population: row.population, status };
-          return Promise.resolve(
-            accountId === ASKED ? { state, isEmailVerified, enabledAt } : null,
-          );
-        },
-      },
       assignments: {
-        findByAccount: () =>
-          Promise.resolve(
-            row.assignedAt === null
-              ? null
-              : { state: { assignedAt: row.assignedAt, roleId: id<'Role'>(0xc0) } },
-          ),
+        activePlatformHolderSince: (_market: unknown, accountId: string) =>
+          since === 'down'
+            ? Promise.reject(new Error('store down'))
+            : Promise.resolve(accountId === ASKED ? since : null),
       },
-      roles: { findById: () => Promise.resolve({ state: { scope: row.scope } }) },
       clock: new FixedClock(NOW),
     } as unknown as AdminAccountSettledDependencies;
     const gate = createUseCaseGate(markets, { check: () => Promise.resolve({ allowed: true }) });
@@ -84,25 +64,15 @@ describe.each(TEST_MARKETS)('an admin account that counts as a requester in mark
     );
   };
 
-  it('has held any platform role for 72 hours since it was last enabled', async () => {
-    expect(await read({})).toEqual(ok(true));
-    expect(await read({ enabledAt: EDGE })).toEqual(ok(true));
-    expect(await read({ enabledAt: LATE })).toEqual(ok(false));
-    expect(await read({ assignedAt: LATE })).toEqual(ok(false));
-  });
-
-  it.each([
-    { status: 'disabled' },
-    { isEmailVerified: false },
-    { population: 'seller' },
-    { assignedAt: null },
-    { scope: 'seller' },
-  ])('is none with %j', async (change) => {
-    expect(await read(change)).toEqual(ok(false));
+  // The account and the role are read by the store: test/db/admin-roles.db-spec.ts.
+  it('has been one for 72 hours', async () => {
+    expect(await read(EDGE)).toEqual(ok(true));
+    expect(await read(EDGE.add({ seconds: 1 }))).toEqual(ok(false));
+    expect(await read(null)).toEqual(ok(false));
   });
 
   it('is unknown when the store fails, and told to an admin only', async () => {
-    expect(await read(null)).toEqual(err({ code: 'access.unavailable' }));
-    expect(await read({}, 'seller')).toEqual(err({ code: 'access.denied' }));
+    expect(await read('down')).toEqual(err({ code: 'access.unavailable' }));
+    expect(await read(EDGE, 'seller')).toEqual(err({ code: 'access.denied' }));
   });
 });
