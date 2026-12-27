@@ -115,9 +115,11 @@ export class ModelGateway {
     return this.#killed;
   }
 
-  /** Whether the Market has a key for Anthropic's own API (the admin screen shows set or not). */
+  /** Whether the Market has a key of any route (the admin screens show set or not). */
   keyConfigured(marketId: MarketId): boolean {
-    return this.#keyOf(marketId, 'anthropic-api') !== null;
+    return (Object.keys(ROUTE_CONNECTIONS) as RouteKind[]).some((route) =>
+      this.routeKeyConfigured(marketId, route),
+    );
   }
 
   /** Whether a call on the route can be sent now: no kill switch, and the Market holds its key. */

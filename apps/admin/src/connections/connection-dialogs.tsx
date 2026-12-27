@@ -118,9 +118,17 @@ export function ReplaceDialog({
         }}
       >
         <p className="m-0">
-          {t(connection.source === 'panel' ? 'replace.body' : 'replace.server')}
+          {t(
+            waitsForAccount(connection)
+              ? 'replace.waiting'
+              : connection.source === 'panel'
+                ? 'replace.body'
+                : 'replace.server',
+          )}
         </p>
-        {connection.needsAccount ? <p className="m-0">{t('replace.account')}</p> : null}
+        {connection.needsAccount && !waitsForAccount(connection) ? (
+          <p className="m-0">{t('replace.account')}</p>
+        ) : null}
         <ConnectionProblemBanner
           problem={form.problem}
           goOnLabel={t('save-unchecked')}
@@ -152,7 +160,9 @@ export function ReplaceDialog({
           );
         })}
         <p className="m-0 text-sm text-fg-muted">
-          {t(connection.needsAccount ? 'account.next' : 'code-next')}
+          {t(connection.needsAccount ? 'account.next' : 'code-next', {
+            own: ownService(connection.service),
+          })}
         </p>
       </form>
     </Dialog>

@@ -85,6 +85,18 @@ describe('ModelGateway (ADR-0019 R7, R8; ADR-0052)', () => {
     expect(warnings).toEqual([]);
   });
 
+  it('says that a key is set for a key of any route', () => {
+    for (const route of ['apiKeys', 'bedrockApiKeys', 'inHouseApiKeys']) {
+      const keys = { apiKeys: {}, bedrockApiKeys: {}, inHouseApiKeys: {}, [route]: { AU: KEY } };
+      const gateway = gatewayOf(
+        new ScriptedProvider(() => Promise.resolve(TURN)),
+        configOf({ ...keys, removedVariables: [] }),
+      );
+      expect(gateway.keyConfigured(AU)).toBe(true);
+      expect(gateway.keyConfigured(ZZ)).toBe(false);
+    }
+  });
+
   it('boots with a removed tier variable still set: one ai.config.removed warning, names only (G4d1, R8)', () => {
     const gateway = gatewayOf(
       new ScriptedProvider(() => Promise.resolve(TURN)),

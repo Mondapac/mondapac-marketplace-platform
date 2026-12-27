@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import messages from '../../messages/en.json';
 
 const guarded = vi.hoisted(() => vi.fn());
+const push = vi.hoisted(() => vi.fn());
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
 vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
 vi.mock('../step-up/step-up.tsx', () => ({
   useGuardedCall: () => guarded,
@@ -514,6 +516,38 @@ describe('a service whose account an admin confirms', () => {
     expect(screen.queryByText(/They can use this key/)).toBeNull();
   });
 
+  it('leaves the page when the last key of a service not used here is gone', async () => {
+    call.mockResolvedValue({ ok: true, status: 200, body: { services: [EMPTY] } } as never);
+    guarded.mockResolvedValueOnce({ ok: true, status: 200, body: {} });
+    mount({
+      ...{ ...AI, source: 'none', reason: 'not-offered', testable: false, check: null },
+      ...{ blockedBy: 'settings.connection-not-offered', restorableUntil: null },
+    });
+    press('Remove key');
+    const dialog = screen.getByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('radio', { name: 'It leaked' }));
+    press('Remove key', dialog);
+    await expectToast('Key deleted. Cancel it at the service too.');
+    expect(push).toHaveBeenCalledWith('/settings/connections');
+    expect(screen.queryByText(/This page may be out of date/)).toBeNull();
+  });
+
+  it('does not call a service unused when the server only cannot read its key', () => {
+    mount({
+      ...{ ...SAVED, source: 'none', reason: 'unreadable', check: null, testable: false },
+      ...{ blockedBy: 'settings.connections-no-key-store', restorableUntil: null },
+    });
+    expect(screen.getByText(/isn't set up to keep keys yet/)).toBeTruthy();
+    expect(screen.queryByText(/doesn't use ABN Lookup/)).toBeNull();
+  });
+
+  it('does not call a waiting key in use before it is replaced', () => {
+    mount(AI);
+    press('Replace key');
+    expect(screen.getByText(/^The new key replaces the saved one/)).toBeTruthy();
+    expect(screen.queryByText(/The key in use works until/)).toBeNull();
+  });
+
   it('says after a restore that the account comes next', async () => {
     answers({ ...AI, version: 4, lastAction: 'restored' });
     guarded.mockResolvedValueOnce({ ok: true, status: 200, body: {} });
@@ -567,7 +601,9 @@ describe('a service whose account an admin confirms', () => {
     mount({ ...OWN, fields: [{ code: 'api-key', kind: 'secret', hint: null }] });
     expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Test and save' })).toBeNull();
-    expect(screen.getByText(/After that, confirm that the key belongs/)).toBeTruthy();
+    expect(
+      screen.getByText(/After that, confirm that the key is for Mondapac's own model server/),
+    ).toBeTruthy();
     expect(screen.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
       '/settings/ai-gateway',
     ]);

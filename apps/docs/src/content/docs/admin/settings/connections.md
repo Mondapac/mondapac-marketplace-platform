@@ -89,7 +89,7 @@ You removed a key and learn later that it leaked? Select **Delete now** beside t
 
 Without a key nothing is checked, also when the switch is on. For ABN Lookup this means that reviewers check each ABN by hand.
 
-If a key leaked, also cancel it at the service. Deleting it here does not stop somebody else from using it.
+If a key leaked, also cancel it at the service. For **Mondapac Intelligence**, ask the team that runs the model to cancel it. Deleting it here does not stop somebody else from using it.
 
 ## Example
 

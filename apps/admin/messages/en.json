@@ -43617,28 +43617,29 @@
     "unreadable": "This server can't read the saved key, so {service} is not used. Enter the key again. If it happens again, ask a developer.",
     "account": {
       "title": "This key is not used yet",
-      "body": "First, confirm that it belongs to Mondapac's own account.",
+      "body": "First, confirm that it {own, select, yes {is for Mondapac's own model server} other {belongs to Mondapac's own account}}.",
       "body-view": "An admin who can change connections must confirm its account first.",
       "open": "Confirm account",
       "dialog": "Confirm the account of this key?",
       "unsure": "Not sure? Cancel, then remove the key.",
-      "waits": "On, but this key is not used until you confirm its account.",
+      "waits": "On, but this key is not used until its account is confirmed.",
       "which": "This is about the key that ends in {hint}.",
       "which-plain": "This is about the saved key.",
       "starts": "AI features are on. They can use this key as soon as you confirm.",
       "confirm": "Confirm account",
       "required": "Check where the key was made, then tick the box.",
       "done": "Account confirmed.",
-      "next": "Next, we ask for your two-step code. After that, confirm that the key belongs to Mondapac's own account."
+      "next": "Next, we ask for your two-step code. After that, confirm that the key {own, select, yes {is for Mondapac's own model server} other {belongs to Mondapac's own account}}."
     },
     "leaked": {
       "title": "This key was marked as leaked",
-      "body": "It is no longer used here. {own, select, yes {Ask the team that runs the model to cancel it.} other {Cancel it at {service} too.}} Then add a new one."
+      "body": "It is no longer used here. {own, select, yes {Ask the team that runs the model to cancel it.} other {Cancel it where it was made too.}} Then add a new one."
     },
     "replace": {
       "open": "Replace key",
       "title": "Replace the {service} key",
       "body": "The key in use works until the new one is saved.",
+      "waiting": "The new key replaces the saved one. This service can't be used until you confirm the account of the new key.",
       "server": "The server's key is used until the new one is saved. After that, only the key saved here counts.",
       "account": "After that, this service can't be used until you confirm the account of the new key.",
       "blank": "Leave blank to keep the saved one."
@@ -43665,10 +43666,10 @@
       "plain-unused": "The key is deleted after 24 hours. It can't be restored on this server.",
       "plain-server": "The server's key stays ignored until you save a key here.",
       "leaked": "It leaked",
-      "leaked-help": "Deletes this key and the previous one now. {own, select, yes {Ask the team that runs the model to cancel it.} other {Then cancel the key at {service} too.}}",
-      "leaked-server": "The panel stops using this key now. {own, select, yes {Ask the team that runs the model to cancel it, and a developer to delete it from the server.} other {Cancel it at {service}, and ask a developer to delete it from the server.}}",
+      "leaked-help": "Deletes this key and the previous one now. {own, select, yes {Ask the team that runs the model to cancel it.} other {Then cancel the key where it was made too.}}",
+      "leaked-server": "The panel stops using this key now. {own, select, yes {Ask the team that runs the model to cancel it, and a developer to delete it from the server.} other {Cancel it where it was made, and ask a developer to delete it from the server.}}",
       "previous-title": "Delete the previous {service} key?",
-      "previous-body": "Do this if the key leaked. It can't be restored after this. {own, select, yes {Ask the team that runs the model to cancel it.} other {Then cancel the key at {service} too.}}",
+      "previous-body": "Do this if the key leaked. It can't be restored after this. {own, select, yes {Ask the team that runs the model to cancel it.} other {Then cancel the key where it was made too.}}",
       "previous-confirm": "Delete now",
       "confirm": "Remove key",
       "done-remove": "Key removed.",
@@ -43712,6 +43713,7 @@
       "shared-by-markets": "Several markets share this key, so it can only be set on the server.",
       "not-offered": "This server doesn't use {service}, so no key can be saved for it.",
       "not-offered-key": "This server doesn't use {service}. There is still a key for it. Remove it.",
+      "not-offered-view": "This server doesn't use {service}. There is still a key for it. An admin who can change connections must remove it.",
       "denied": "You don't have permission to change connections.",
       "acting-as": "You can't change connections while acting as someone else.",
       "csrf": "Your session expired. Reload the page.",

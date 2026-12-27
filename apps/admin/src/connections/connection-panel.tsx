@@ -12,6 +12,7 @@ import {
   SettingsViewOnlyBanner,
   toast,
 } from '@mondapac/ui';
+import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
@@ -36,6 +37,7 @@ import { ownService } from './services.ts';
 import {
   connectionChangesOf,
   connectionPath,
+  CONNECTIONS_HREF,
   CONNECTIONS_PATH,
   connectionsOf,
   type CheckOutcome,
@@ -71,6 +73,7 @@ export function ConnectionPanel({
 }) {
   const t = useTranslations('connections');
   const chrome = useSettingsChrome();
+  const router = useRouter();
   const instant = useInstant();
   const lastCheck = useLastCheck();
   const problemOf = useConnectionProblem(initial.service);
@@ -99,9 +102,13 @@ export function ConnectionPanel({
       callApi<unknown>('GET', CONNECTIONS_PATH),
       callApi<unknown>('GET', connectionPath(connection.service, 'history')),
     ]);
-    const now = fresh.ok
-      ? connectionsOf(fresh.body)?.find(({ service }) => service === connection.service)
-      : undefined;
+    const services = fresh.ok ? connectionsOf(fresh.body) : null;
+    const now = services?.find(({ service }) => service === connection.service);
+    // A service this server does not use leaves the list with its last key, and this page with it.
+    if (services !== null && now === undefined) {
+      router.push(CONNECTIONS_HREF);
+      return null;
+    }
     if (now !== undefined) setConnection(now);
     setHistory(history.ok ? connectionChangesOf(history.body) : null);
     setNotice(now === undefined ? { tone: 'attention', text: t('reload-failed') } : null);
@@ -164,6 +171,10 @@ export function ConnectionPanel({
   const has = source !== 'none';
   const { reason } = connection;
   const waits = waitsForAccount(connection);
+  const own = ownService(connection.service);
+  // The key of a service that this server does not use.
+  const leftover = reason === 'not-offered' && holdsUnusedKey(connection);
+  const notOffered = connection.blockedBy === 'settings.connection-not-offered';
   const canEnter = canManage && connection.blockedBy === null && reason !== 'starting';
   // A key that cannot be read, or that this server does not use, can still be taken away.
   const canRemove = canManage && (has || holdsUnusedKey(connection));
@@ -194,15 +205,22 @@ export function ConnectionPanel({
     ),
     blocked === null ? null : (
       <Banner key="blocked" tone="attention">
-        {t(holdsUnusedKey(connection) ? 'error.not-offered-key' : `error.${blocked}`, {
-          service: name,
-        })}
+        {t(
+          leftover
+            ? canManage
+              ? 'error.not-offered-key'
+              : 'error.not-offered-view'
+            : `error.${blocked}`,
+          {
+            service: name,
+          },
+        )}
       </Banner>
     ),
     waits && blocked === null ? (
       <Banner key="account" tone="attention" title={t('account.title')}>
         <div className="flex flex-col items-start gap-3">
-          <p>{t(canManage ? 'account.body' : 'account.body-view')}</p>
+          <p>{t(canManage ? 'account.body' : 'account.body-view', { own })}</p>
           {canManage ? (
             <Button size="sm" variant="secondary" onClick={() => setOpen('confirm')}>
               {t('account.open')}
@@ -224,7 +242,7 @@ export function ConnectionPanel({
     connection.lastAction === 'leaked' ? (
       <Banner key="leaked" tone="attention" title={t('leaked.title')}>
         <div className="flex flex-col items-start gap-2">
-          <p>{t('leaked.body', { service: name, own: ownService(connection.service) })}</p>
+          <p>{t('leaked.body', { service: name, own })}</p>
           <ProviderLink service={connection.service} to="cancel-key" />
         </div>
       </Banner>
@@ -286,7 +304,7 @@ export function ConnectionPanel({
         headingRef={heading}
         title={t(connection.fields.length > 1 ? 'section.keys' : 'section.key')}
         description={
-          reason === 'not-offered'
+          notOffered
             ? undefined
             : has || reason === 'starting'
               ? t(`${words}.about`)
@@ -387,7 +405,7 @@ export function ConnectionPanel({
                 {t(connection.tested ? 'test-and-save' : 'save')}
               </Button>
               <p className="m-0 text-sm text-fg-muted">
-                {t(connection.needsAccount ? 'account.next' : 'code-next')}
+                {t(connection.needsAccount ? 'account.next' : 'code-next', { own })}
               </p>
             </div>
           </form>
@@ -412,7 +430,7 @@ export function ConnectionPanel({
             </div>
           </SettingRow>
         )}
-        {connection.inUse === 'always' || reason === 'not-offered' ? null : (
+        {connection.inUse === 'always' || notOffered ? null : (
           <SettingRow plain label={t(`${words}.switch`)} help={inUseHelp}>
             <div className={VALUE}>
               <ConnectionInUse connection={connection} />
