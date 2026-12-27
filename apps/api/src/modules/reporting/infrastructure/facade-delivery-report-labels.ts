@@ -90,11 +90,26 @@ export class FacadeDeliveryReportLabels implements DeliveryListLabels {
     return found.ok ? found.value : null;
   }
 
-  async approvedStoreNames(context: CallContext) {
-    const found = await this.ask(context, 'approved-store-names', () =>
+  async everyStoreName(context: CallContext, sellerIds: readonly Id<'Seller'>[]) {
+    const approved = await this.ask(context, 'approved-store-names', () =>
       this.sellers.approvedStoreNames(context),
     );
-    return found.ok ? found.value : null;
+    if (!approved.ok) return null;
+    const names = new Map(approved.value);
+    const others = sellerIds.filter((id) => !names.has(id));
+    if (others.length === 0) return names;
+    // Not approved yet: shown, so also found, by the name on the seller's file.
+    try {
+      const found = await readAdminStoreNames(this.sellers, context, others);
+      if (found !== 'unavailable') {
+        for (const [id, name] of found) if (name !== null) names.set(id, name);
+        return names;
+      }
+      this.missed(context, 'every-store-name', found);
+    } catch (error) {
+      this.missed(context, 'every-store-name', nameOf(error));
+    }
+    return null;
   }
 
   async overCostCap(context: CallContext): Promise<readonly Id<'SellerOrder'>[] | null> {

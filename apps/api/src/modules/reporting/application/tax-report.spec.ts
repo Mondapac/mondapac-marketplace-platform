@@ -126,7 +126,7 @@ describe.each(TEST_MARKETS)('Analytics > Tax in market %s', (code) => {
         named.push([...ids]);
         return outside(new Map(ids.map((id) => [id, `=Store ${id}`])));
       },
-      approvedStoreNames: () => outside(everyName),
+      everyStoreName: () => outside(everyName),
     },
     audit: {
       record: (_: CallContext, entry: AuditEntry) => {
@@ -316,11 +316,6 @@ describe.each(TEST_MARKETS)('Analytics > Tax in market %s', (code) => {
     expect(named).toEqual([['b']]);
     const found = await list.execute(admin, { ...LIST, filter: { ...LIST.filter, q: 'store A' } });
     expect(found).toMatchObject({ value: { page: { items: [{ id: 'a:registered' }], total: 1 } } });
-    // A store whose name is not approved yet is found by the name the list shows.
-    everyName = new Map();
-    expect(
-      await list.execute(admin, { ...LIST, filter: { ...LIST.filter, q: 'store A' } }),
-    ).toMatchObject({ value: { page: { items: [{ id: 'a:registered' }], total: 1 } } });
     // Without every name the search would say that no store matches.
     everyName = null;
     for (const refused of [

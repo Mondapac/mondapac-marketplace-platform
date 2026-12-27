@@ -1635,7 +1635,8 @@ The keys are protected, so only the Platform Administrator holds them. `highligh
   statement needs that; nothing is written but the audit entry of an export. The page and the file wait 20 s for it, the
   highlight the default 5 s, and it stops between two statements when the dashboard no longer waits (`signal`). The days of a
   registration are read apart only when a sale has no status.
-- **Searching or sorting the sellers by name** needs `approvedStoreNames`. When `sellers` does not answer, the list is
+- **Searching or sorting the sellers by name** needs every name (`everyStoreName`: the approved ones, and
+  the name on the file of a store not approved yet). When `sellers` does not answer either, the list is
   `access.unavailable`: with a part of the names it would hide stores.
 - **`ordersWithUnknownFees` reads the Market's whole `order_net_revenue`**: 0.16 s with a million orders (synthetic, 500
   unknown). Past some millions it needs a partial index on `(market_id, paid_day)` whose predicate is written as the query
