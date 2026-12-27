@@ -2,7 +2,7 @@
 
 import { Card, FieldStatus, RadioGroup, TextField } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { useFocusFirstInvalid } from '../auth/use-focus-first-invalid.ts';
 import {
   InviteCodeCard,
@@ -122,11 +122,14 @@ export function BusinessForm({
   const [justFilled, setJustFilled] = useState(false);
   const questionRef = useRef<HTMLDivElement>(null);
   const filledRef = useRef<HTMLParagraphElement>(null);
-  /** What the seller has to read next takes the focus, once it is on the page. */
+  /**
+   * What the seller has to read next takes the focus, in the same step that puts it on the page: the
+   * button they pressed goes away with it, and a later effect would leave them without focus till then.
+   */
   const [attend, setAttend] = useState<{
     to: 'question' | 'question-or-name' | 'filled' | 'problem';
   } | null>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (attend === null) return;
     const find = (selector: string) => formRef.current?.querySelector<HTMLElement>(selector);
     const target = {

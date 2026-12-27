@@ -203,6 +203,30 @@ describe('the registered name', () => {
     expect(call).toHaveBeenCalledTimes(2);
   });
 
+  it('has the focus on the new question as soon as it is on the page', async () => {
+    call
+      .mockResolvedValueOnce(matched(2))
+      .mockResolvedValueOnce(answered(2, 'shown', 'NEW NAME PTY LTD'));
+    show();
+    leaveNumber();
+    await box();
+    // The question goes away with the pressed button. Read right after the change of the page, before
+    // anything React left for later: a wait would hide a moment without focus.
+    const focused = new Promise<Element | null>((resolve) => {
+      const seen = new MutationObserver(() => {
+        if (screen.queryByText('NEW NAME PTY LTD') === null) return;
+        seen.disconnect();
+        resolve(document.activeElement);
+      });
+      seen.observe(document.body, { childList: true, characterData: true, subtree: true });
+    });
+    screen.getByRole('button', { name: 'Yes, this is my business' }).focus();
+    press('Yes, this is my business');
+    const at = await focused;
+    expect(at === document.body).toBe(false);
+    expect(at).toBe(await box());
+  });
+
   it('answers for the seller when the server asks once more about the very same name', async () => {
     call
       .mockResolvedValueOnce(matched(2))
@@ -238,7 +262,8 @@ describe('the registered name', () => {
     await box();
     press('Yes, this is my business');
     const reason = await screen.findByText(/We couldn't save this right now/);
-    expect(document.activeElement?.contains(reason)).toBe(true);
+    // The message itself: the body holds the reason too, so it would pass without any focus.
+    await waitFor(() => expect(document.activeElement).toBe(reason.closest('[data-form-problem]')));
     expect(screen.getByRole('button', { name: 'Yes, this is my business' })).toBeTruthy();
   });
 
