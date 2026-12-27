@@ -1409,6 +1409,7 @@ Migration `20261225189800_platform_service_connections`; models `ServiceConnecti
 | `service_connection_values` | (market_id, id) | one entered set: the sealed fields, the wrapped data key, the last four characters (`hints`), the version it was entered against, when it was applied, ends and was erased |
 | `service_connections` | (market_id, service) | what is in force: version, last action, the current and the previous set |
 | `service_connection_history` | (market_id, service, version) | one row per change: action, set, who and when |
+| `service_connection_checks` | (market_id, id), unique (market_id, service, value_id) | the last test of a set, or of the server's own value (`value_id` null): outcome, when, who. Migration `20261225189810_platform_service_connection_checks`; overwritten by the next test, never deleted by the application |
 
 - No row: the panel never held the service. A row without a current set: switched off (`removed` or `leaked`).
 - `service_connections_service_site_key` is unique on `service` where the scope is `site`: at most one `site` row in the

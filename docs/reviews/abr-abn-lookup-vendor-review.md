@@ -15,8 +15,8 @@ outcome, the mismatch flags and the time. We do not log or resell what the regis
 the business name, encrypted, when the Seller Owner confirms it as their own (PR 2.2, switched on per Market).
 
 ## Cost
-Free. Nothing to install; no package was added. Leaving costs one configuration word
-(`registerLookup.adapter: "none"`): reviewers then check by hand, as today.
+Free. Nothing to install; no package was added. Leaving costs one click
+(the switch "Check ABNs automatically"): reviewers then check by hand, as today.
 
 ## The agreement, as read (version 9.9.7 of the site)
 | Point | What it says | What we do |
@@ -43,9 +43,13 @@ Free. Nothing to install; no package was added. Leaving costs one configuration 
 XML (SOAP or a form post) could carry the key in the body, but needs an XML parser package. Design
 12 prefers JSON when it is enough, and it is.
 
-## Before AU is switched to `abr` (its own configuration PR)
+## Before "Check ABNs automatically" is turned on for AU
+AU names the adapter `abr` since Connections PR 2 (2026-12-27). A Platform Administrator turns it on in Settings > Seller
+sign-up, after the points below. Saving the key turns nothing on. The key test asks one fixed public number (the Tax
+Office's own ABN), at most 10 times an hour for one admin and 30 for one Market.
+
 1. The owner reads the full agreement, accepts it for the legal entity and keeps a dated copy. The GUID
-   goes into the server's secrets as `ABR_LOOKUP_GUID`, with a named owner and a way to replace it.
+   goes into Settings > Connections, sealed (ADR-0080), with a named owner.
 2. With that key, on a development stack, ask for one active company, one sole trader, one cancelled
    number, one number that passes the check but was never issued, one business never registered for GST,
    one whose GST was cancelled, and the register's published test
@@ -56,9 +60,9 @@ XML (SOAP or a form post) could carry the key in the body, but needs an XML pars
 4. A reviewer must be able to clear a wrong "not found" (Hassan). Built in seller sign-up PR 2.1b: "Ask the register again" on the seller page of the admin panel.
 5. The log lines `no-access-key` and `key-refused` reach an operator, and someone owns the register's
    notices about withdrawn data. The way to delete a name is built (PR 2.2).
-6. Try the way back to `none` once.
+6. Turn the switch off once and check that a save asks nothing.
 
-`showRegisteredName` is a switch of its own and stays `false` when AU goes to `abr`. Before it goes on: every API and
+`showRegisteredName` is a switch of its own and stays `false` when the switch goes on. Before it goes on: every API and
 worker node runs PR 2.2, and points 1 to 5 are done with the real names of the test numbers looked at.
 
 ## Sources

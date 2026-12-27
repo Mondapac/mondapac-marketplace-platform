@@ -240,10 +240,11 @@ but cannot take seller addresses. It starts with what slices 1 and 2 need; later
   another (enforced by `sellers`, not by this schema).
 - `registerLookup` (required; sellers slice 4a): the business register the Market checks a seller
   against. `adapter` is the lower-case code of a file in `sellers/infrastructure/register-lookups/`
-  (`none` for a Market with no register, which is the launch state of AU until the access key has
-  arrived and a real answer was checked; `abr`, the Australian Business Register, which is as `none`
-  while the stack has no `ABR_LOOKUP_GUID` for the Market; `fake` only where a development or test
-  start is explicit). `sellers` refuses an adapter it does not have at start-up (Hassan L3), the
+  (`none` for a Market with no register; `abr`, the Australian Business Register, for AU, which is as
+  `none` while the Market has no key in Settings > Connections nor in `ABR_LOOKUP_GUID`; `fake` only
+  where a development or test start is explicit). `enabled` (optional, missing means `false`) is only
+  the start value of the switch "Check ABNs automatically" in Settings > Seller sign-up: once an admin
+  has saved it, the panel's value counts. AU has no `enabled`, so it is off until an admin turns it on. `sellers` refuses an adapter it does not have at start-up (Hassan L3), the
   schema cannot. `manualLinkTemplate` is the register's public search page: https, no credentials, `{identifier}` exactly once and never in
   the host. `maxResultAgeDays` (1 to 365), `perAccountLimit` (new identifier values per account per
   24 h), `perOriginLimit` (lookups per client address per 24 h) and `marketDailyBudget` (lookups
