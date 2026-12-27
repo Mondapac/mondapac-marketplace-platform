@@ -1083,7 +1083,10 @@ describe.each([['AU'], ['ZZ']] as const)('payouts in market %s', (code) => {
     ] as const)('voids an approved payout on %s, before sending', async (answer, outcomeCode) => {
       const payout = await waiting();
       must(await approve(payout.id, '20000'));
-      prerequisites.answer = answer;
+      // The void itself keeps the reason: the second look of the same run gets no answer.
+      let looks = 0;
+      const check = () => Promise.resolve(looks++ === 0 ? answer : ('unavailable' as const));
+      deps = { ...deps, prerequisites: { check } };
       await run();
       expect(only()).toMatchObject({ state: 'voided', outcomeCode });
       expect(payments.instructed).toEqual([]);
