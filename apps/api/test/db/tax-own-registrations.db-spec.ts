@@ -77,6 +77,8 @@ describe.each(TEST_MARKETS)('the own registration of Mondapac in market %s (data
   let rule: TaxSecondAdminRule;
   let orders: number | null;
   let spans: Parameters<PlacedOrders['countIn']>[1][];
+  /** What another admin does while the orders are counted. */
+  let meanwhile: (() => Promise<unknown>) | null = null;
 
   beforeAll(async () => {
     db = createPersistence();
@@ -98,9 +100,12 @@ describe.each(TEST_MARKETS)('the own registration of Mondapac in market %s (data
       versions: new PrismaRateVersionRepository(db.service),
       ownRegistrations: new PrismaOwnRegistrationRepository(db.service),
       placedOrders: {
-        countIn: (_context, asked) => {
+        countIn: async (_context, asked) => {
           spans.push(asked);
-          return Promise.resolve(orders);
+          const work = meanwhile;
+          meanwhile = null;
+          await work?.();
+          return orders;
         },
       },
       policy: new ConfigTaxPolicy(markets),
@@ -280,6 +285,14 @@ describe.each(TEST_MARKETS)('the own registration of Mondapac in market %s (data
       action: 'tax.own-registration.withdraw',
       after: { ordersAffected: 11 },
     });
+  });
+
+  it('withdraws nothing on a count that another admin made old', async () => {
+    const first = await recorded(false, '2026-11-01');
+    const last = await recorded(true, '2026-12-10');
+    meanwhile = () => recorded(false, '2026-11-15', first);
+    expect(await withdraw(last)).toEqual(err({ code: 'conflict.stale' }));
+    expect((await list()).periods.map(({ id }) => id)).toContain(last);
   });
 
   it('corrects a recorded period and keeps the old row as replaced', async () => {

@@ -122,7 +122,7 @@ export function OwnRegistrationDecision({
           <Button variant="secondary" disabled={pending} onClick={onClose}>
             {tk('back')}
           </Button>
-          {outdated ? (
+          {outdated || period.ordersAffected === null ? (
             <Button onClick={() => void onReload().then((read) => read && clear())}>
               {td('reload')}
             </Button>
@@ -172,20 +172,31 @@ export function OwnRegistrationDecision({
             <div>
               <dt className="text-sm text-fg-muted">{td('new-orders')}</dt>
               <dd className="m-0">
-                {next === undefined
-                  ? td('new-from', { day: dayText(period.startsOn) })
-                  : td('new-between', {
-                      day: dayText(period.startsOn),
-                      next: dayText(next.startsOn),
-                    })}{' '}
-                {td(`effect.${ownStatusOf(period.registered)}`)}
+                {next !== undefined && next.startsOn <= own.today ? (
+                  td('new-none')
+                ) : (
+                  <>
+                    {td(
+                      `${started ? 'new-now' : 'new-from'}${next === undefined ? '' : '-until'}`,
+                      {
+                        day: dayText(period.startsOn),
+                        next: next === undefined ? '' : dayText(next.startsOn),
+                      },
+                    )}{' '}
+                    {td(`effect.${ownStatusOf(period.registered)}`)}
+                  </>
+                )}
               </dd>
             </div>
           ) : null}
           {payouts === null ? null : (
             <div>
               <dt className="text-sm text-fg-muted">{td('payouts')}</dt>
-              <dd className="m-0">{td(`payouts-${payouts}`, { day: dayText(period.startsOn) })}</dd>
+              <dd className="m-0">
+                {td(`payouts-${payouts}`, {
+                  day: dayText(after.at(-1)?.startsOn ?? period.startsOn),
+                })}
+              </dd>
             </div>
           )}
         </dl>

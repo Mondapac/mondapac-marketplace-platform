@@ -379,6 +379,6 @@ The tax adviser answered questions 16 and 27; the owner confirmed the answers as
 2. **Decision 6.4 is built on the order.** One checkout freezes one status, one period and one version on
    `ordering.orders`; all three are null when unknown. The commission's rate (7.3) is added by PR 3.4.
 3. **A correction asks for a reason and a two-step code, not for an evidence file.** Decision 2.7, which decision 6.1
-   names, asks for evidence as it does for a seller. Mondapac holds its own registration record, and the owner made the
+   names, asks for evidence as it does for a seller. This is the author's decision, not put to the owner: Mondapac holds its own registration record, and the owner made the
    adviser's letter optional for the same page. A file can be added later without changing a recorded period.
 4. A wrong status between two others can be corrected, not removed (FE-20261227-tax-own-registration-remove-middle).

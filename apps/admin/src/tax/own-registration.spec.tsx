@@ -268,9 +268,7 @@ describe("Mondapac's own GST registration", () => {
     const draft = draftOf('d1', { registered: false, startsOn: '2026-11-01', replacesId: 'p1' });
     mount({ ...BOTH, draft });
     press('Record');
-    expect(
-      screen.getByText(/^Orders placed from 1 Nov 2026 until 15 Jan 2027 get this status/),
-    ).toBeTruthy();
+    expect(screen.getByText(/^New orders are not affected/)).toBeTruthy();
     expect(screen.queryByText('Payouts')).toBeNull();
   });
 
@@ -278,6 +276,14 @@ describe("Mondapac's own GST registration", () => {
     mount(ownOf({ draft: draftOf('d1', { ordersAffected: null }) }));
     press('Record');
     expect(screen.getByText(/could not be counted, so this cannot be confirmed/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Record status' })).toBeNull();
+  });
+
+  it('names the first day a status holds, when a later one is added', () => {
+    const periods = [periodOf('p3', { startsOn: '2027-02-01' })];
+    mount(ownOf({ periods, draft: draftOf('d1', { registered: false, startsOn: '2027-03-01' }) }));
+    press('Record');
+    expect(screen.getByText('Real payouts wait until 1 Feb 2027.')).toBeTruthy();
   });
 
   it('keeps the focus in the section when the dialog opened by the drawer is closed', async () => {

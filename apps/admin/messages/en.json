@@ -27268,14 +27268,17 @@
         "reload": "Show it as it is now",
         "never-unknown": "\"{name}\" will not start. The status stays unknown.",
         "never-before": "\"{name}\" will not start. \"{before}\" stays.",
-        "orders-unread": "They keep the status they have. How many fall in the time this changes could not be counted, so this cannot be confirmed now.",
+        "orders-unread": "They keep the status they have. How many fall in the time this changes could not be counted, so this cannot be confirmed now. Load the page again.",
         "new-from": "Orders placed from {day} get this status.",
-        "new-between": "Orders placed from {day} until {next} get this status.",
         "payouts": "Payouts",
         "payouts-go": "Real payouts no longer wait for this status.",
         "payouts-wait": "Real payouts wait until {day}.",
         "payouts-stop": "Real payouts to sellers stop until a status is recorded.",
-        "payouts-stop-until": "Real payouts to sellers stop until {day}."
+        "payouts-stop-until": "Real payouts to sellers stop until {day}.",
+        "new-from-until": "Orders placed from {day} until {next} get this status.",
+        "new-now": "New orders get this status.",
+        "new-now-until": "New orders get this status until {next}.",
+        "new-none": "New orders are not affected: a later status holds now."
       },
       "record": {
         "title": "Record this status?",

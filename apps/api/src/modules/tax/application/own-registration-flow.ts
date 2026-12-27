@@ -201,12 +201,19 @@ const spansOf = (
   return after === null ? [] : changedSpans(recordedOf(current), after, now);
 };
 
-/** The orders the decision an admin is about to confirm touches, counted before its unit. */
+/** The recorded periods a count was made beside: a period never changes, so its id is enough. */
+const chainOf = (current: readonly OwnRegistrationRecord[]): string =>
+  JSON.stringify(recordedOf(current).map(({ id }) => id));
+
+/**
+ * The orders the decision an admin is about to confirm touches, counted before its unit; `chain` lets
+ * the unit see that another admin changed the periods meanwhile.
+ */
 async function ordersOfDecision(
   deps: TaxDependencies,
   context: CallContext,
   periodId: unknown,
-): Promise<number | null> {
+): Promise<{ readonly count: number; readonly chain: string } | null> {
   let current: readonly OwnRegistrationRecord[];
   try {
     const read = await deps.unitOfWork.run<readonly OwnRegistrationRecord[], never>(
@@ -222,8 +229,11 @@ async function ordersOfDecision(
   }
   const record = current.find(({ id }) => id === periodId);
   // Nothing to count: the unit says what is wrong with the period.
-  if (record === undefined) return 0;
-  return ordersIn(deps, context, spansOf(current, record, deps.clock.now()));
+  const count =
+    record === undefined
+      ? 0
+      : await ordersIn(deps, context, spansOf(current, record, deps.clock.now()));
+  return count === null ? null : { count, chain: chainOf(current) };
 }
 
 /** An admin reads Mondapac's status with every period. */
@@ -484,13 +494,14 @@ export async function recordOwnRegistration(
   // settings' and identity's own reads, before the unit (units do not nest).
   const rule = await deps.secondAdmin.rule(context);
   // Counted again: orders were placed since the page was read, or the period was prepared days ago.
-  const ordersAffected = await ordersOfDecision(deps, context, input.periodId);
-  if (ordersAffected === null) return err({ code: 'tax.unavailable' });
+  const counted = await ordersOfDecision(deps, context, input.periodId);
+  if (counted === null) return err({ code: 'tax.unavailable' });
   return writeOwnRegistration(deps, context, async ({ accountId, now, current }) => {
     const reason = parseReason(input.reason);
     if (reason === null) return err(invalid('reason', 'length'));
     const seen = await seenPeriod(deps, market, input, 'draft');
     if (!seen.ok) return seen;
+    if (chainOf(current) !== counted.chain) return err({ code: 'conflict.stale' });
     const record = seen.value;
     const issue = secondAdminIssue(rule, accountId, record.createdBy);
     if (issue !== null) return err({ code: issue });
@@ -517,7 +528,7 @@ export async function recordOwnRegistration(
           replacedStartsAt: replaced?.startsAt ?? null,
         },
         after: {
-          ...auditPeriod({ ...record, ordersAffected, version }),
+          ...auditPeriod({ ...record, ordersAffected: counted.count, version }),
           ...auditStatus(after.value, now),
           ...approved(
             spent.value,
@@ -543,13 +554,14 @@ export async function withdrawOwnRegistration(
   const { market } = context;
   const rule = await deps.secondAdmin.rule(context);
   // Counted again: orders were placed since the page was read, or the period was prepared days ago.
-  const ordersAffected = await ordersOfDecision(deps, context, input.periodId);
-  if (ordersAffected === null) return err({ code: 'tax.unavailable' });
+  const counted = await ordersOfDecision(deps, context, input.periodId);
+  if (counted === null) return err({ code: 'tax.unavailable' });
   return writeOwnRegistration(deps, context, async ({ accountId, now, current }) => {
     const reason = parseReason(input.reason);
     if (reason === null) return err(invalid('reason', 'length'));
     const seen = await seenPeriod(deps, market, input, 'recorded');
     if (!seen.ok) return seen;
+    if (chainOf(current) !== counted.chain) return err({ code: 'conflict.stale' });
     const record = seen.value;
     const issue = secondAdminIssue(rule, accountId, null);
     if (issue !== null) return err({ code: issue });
@@ -571,7 +583,7 @@ export async function withdrawOwnRegistration(
         before: { ...auditPeriod(record), ...auditStatus(before, now) },
         after: {
           version,
-          ordersAffected,
+          ordersAffected: counted.count,
           ...auditStatus(after, now),
           ...approved(spent.value, 'single-admin'),
         },
