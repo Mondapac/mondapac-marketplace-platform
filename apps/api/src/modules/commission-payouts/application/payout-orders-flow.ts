@@ -615,6 +615,7 @@ export async function payoutStatement(
   const status = SELLER_STATUS[listedState(payout)];
   const state =
     reader.kind === 'admin' || status === null ? STATE_LABELS[payout.state] : STATUS_LABELS[status];
+  const forSeller = reader.kind === 'seller';
   const totals = totalOf(orders);
   const money = (amount: bigint) => amountCell(amount, currency);
   async function* groups(): AsyncGenerator<readonly (readonly ExportCell[])[]> {
@@ -623,9 +624,7 @@ export async function payoutStatement(
       ['Store', store ?? payout.sellerId],
       ['Payout ID', payout.id],
       // How a payout is cut is not shown to the seller (design 4.13).
-      ...(split === null || reader.kind === 'seller'
-        ? []
-        : [['Part', `${split.partNo} of ${split.partCount}`]]),
+      ...(split === null || forSeller ? [] : [['Part', `${split.partNo} of ${split.partCount}`]]),
       ['Status', state],
       ['Payout on', zonedText(payout.slotAt, zone!)],
       ['Currency', currency],
@@ -662,9 +661,7 @@ export async function payoutStatement(
         money(totals.net),
       ],
       [
-        reader.kind === 'seller'
-          ? 'Kept against what you owed'
-          : 'Kept against what the seller owes',
+        forSeller ? 'Kept against what you owed' : 'Kept against what the seller owes',
         ...blank(7),
         money(-payout.netted),
       ],
