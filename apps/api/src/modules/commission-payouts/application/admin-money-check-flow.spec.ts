@@ -27,7 +27,7 @@ import {
   type MoneyDifferenceFilter,
   type MoneyDifferenceSort,
 } from '../domain/admin-money-check-list';
-import { coverageKey, DAYS_BACK, MONEY_CHECKS, type MoneyCheckName } from '../domain/money-check';
+import { DAYS_BACK, MONEY_CHECKS, type MoneyCheckName } from '../domain/money-check';
 import {
   closeMoneyDifference,
   exportMoneyDifferences,
@@ -65,7 +65,7 @@ const must = <T>(result: { ok: true; value: T } | { ok: false; error: unknown })
 /** The reads of the page over rows in memory; the SQL has its own spec. */
 class MemoryList implements AdminMoneyCheckReader {
   rows: ListedDifference[] = [];
-  runs: RunGroup[] = [];
+  all: RunGroup[] = [];
   filters: MoneyDifferenceFilter[] = [];
   /** Closed by somebody else between the read and the write. */
   raced = false;
@@ -92,10 +92,8 @@ class MemoryList implements AdminMoneyCheckReader {
         (a, b) => sign * (Temporal.Instant.compare(a.foundAt, b.foundAt) || (a.id < b.id ? -1 : 1)),
       );
   }
-  runsSince(_market: MarketContext, since: Temporal.PlainDate) {
-    return Promise.resolve(
-      this.runs.filter(({ day }) => Temporal.PlainDate.compare(day, since) >= 0),
-    );
+  runs() {
+    return Promise.resolve(this.all);
   }
   open(market: MarketContext, limit: number) {
     return Promise.resolve(
@@ -226,22 +224,6 @@ describe.each([['AU'], ['ZZ']] as const)('the page Money checks in market %s', (
     deps = {
       unitOfWork: unit,
       list,
-      moneyChecks: {
-        // As the store answers: every day of every run, also those older than the page reads.
-        coverage: () =>
-          Promise.resolve(
-            new Map(
-              list.runs
-                .filter(({ notRun }) => notRun === null)
-                .map((run) => [coverageKey(run.check, run.day), run.startedAt]),
-            ),
-          ),
-        firstDay: () =>
-          Promise.resolve(
-            list.runs.map(({ day }) => day).sort((a, b) => Temporal.PlainDate.compare(a, b))[0] ??
-              null,
-          ),
-      },
       holds,
       payoutPolicy: new FixedPayoutPolicy(ZONES, CURRENCIES),
       sellerNames: names,
@@ -313,7 +295,7 @@ describe.each([['AU'], ['ZZ']] as const)('the page Money checks in market %s', (
     });
 
     it('is run when last night has an answer and no day is missing', async () => {
-      list.runs = [...allDays('refunds'), ran('store-credit')];
+      list.all = [...allDays('refunds'), ran('store-credit')];
       const views = await checks();
       expect(views.get('refunds')).toEqual({
         check: 'refunds',
@@ -331,8 +313,8 @@ describe.each([['AU'], ['ZZ']] as const)('the page Money checks in market %s', (
     });
 
     it('says how many days of the month nobody compared', async () => {
-      list.runs = allDays('refunds').slice(0, -2);
-      list.runs.push(ran('refunds', { day: NEWEST.subtract({ days: 30 }), notRun: 'too-many' }));
+      list.all = allDays('refunds').slice(0, -2);
+      list.all.push(ran('refunds', { day: NEWEST.subtract({ days: 30 }), notRun: 'too-many' }));
       expect((await checks()).get('refunds')).toMatchObject({
         state: 'days-missing',
         reason: null,
@@ -343,28 +325,34 @@ describe.each([['AU'], ['ZZ']] as const)('the page Money checks in market %s', (
     it('never forgets a day that got too old to be asked for without an answer', async () => {
       const older = (back: number, over: Partial<RunGroup> = {}) =>
         ran('refunds', { day: NEWEST.subtract({ days: back }), ...over });
-      list.runs = [...allDays('refunds'), older(33), older(32, { notRun: 'no-key' }), older(31)];
+      list.all = [...allDays('refunds'), older(33), older(32, { notRun: 'no-key' }), older(31)];
       expect((await checks()).get('refunds')).toMatchObject({
         state: 'days-missing',
         daysMissing: 1,
         daysLost: 1,
       });
       // The first run of all was that long ago for this check only: a book has no days.
-      list.runs.push(ran('store-credit'));
+      list.all.push(ran('store-credit'));
       expect((await checks()).get('store-credit')).toMatchObject({ state: 'ran', daysLost: 0 });
     });
 
     it('says that there was more than it holds, whichever day was looked at last', async () => {
       const [newest, second, ...rest] = allDays('refunds');
       const later = { finishedAt: newest!.finishedAt.add({ minutes: 5 }) };
-      list.runs = [{ ...newest!, truncated: true }, { ...second!, ...later }, ...rest];
+      list.all = [{ ...newest!, truncated: true }, { ...second!, ...later }, ...rest];
       expect((await checks()).get('refunds')).toMatchObject({ state: 'ran', truncated: true });
       // A later answer for the same day counts instead of it.
-      list.runs.push({ ...newest!, ...later });
+      list.all.push({ ...newest!, ...later });
       expect((await checks()).get('refunds')).toMatchObject({ truncated: false });
+      // A day of long ago is not asked for again: what was not stored then is still not known.
+      const longAgo = Array.from({ length: 40 }, (_, back) =>
+        ran('refunds', { day: NEWEST.subtract({ days: back }), truncated: back === 39 }),
+      );
+      list.all = longAgo;
+      expect((await checks()).get('refunds')).toMatchObject({ state: 'ran', truncated: true });
       // A book is read whole every night: only the last night counts.
       const before = { day: NEWEST.subtract({ days: 1 }), truncated: true };
-      list.runs = [
+      list.all = [
         ran('store-credit', { ...before, finishedAt: NOW.subtract({ hours: 29 }) }),
         ran('store-credit'),
       ];
@@ -377,7 +365,7 @@ describe.each([['AU'], ['ZZ']] as const)('the page Money checks in market %s', (
         startedAt: NOW.subtract({ hours: 29 }),
         finishedAt: NOW.subtract({ hours: 29 }),
       });
-      list.runs = [before, ran('store-credit', { notRun: 'books-unavailable' })];
+      list.all = [before, ran('store-credit', { notRun: 'books-unavailable' })];
       expect((await checks()).get('store-credit')).toMatchObject({
         state: 'not-run',
         reason: 'books-unavailable',
@@ -390,7 +378,7 @@ describe.each([['AU'], ['ZZ']] as const)('the page Money checks in market %s', (
       const begins = Temporal.Instant.from(
         code === 'AU' ? '2026-10-20T16:00:00Z' : '2026-10-20T18:00:00Z',
       );
-      list.runs = [ran('store-credit')];
+      list.all = [ran('store-credit')];
       const at = async (hours: number) => {
         deps = { ...deps, clock: new FixedClock(begins.add({ minutes: hours * 60 - 1 })) };
         return (await checks()).get('store-credit')!.state;

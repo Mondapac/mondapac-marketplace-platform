@@ -453,7 +453,7 @@ describe.each(TEST_MARKETS)('money books in market %s (database)', (code) => {
       await run(0, true);
       await run(60, true);
       await run(120, false);
-      const runs = await value(market, () => list.runsSince(market, DAY));
+      const runs = await value(market, () => list.runs(market));
       const own = runs
         .filter(({ check, day }) => check === 'store-credit' && day.equals(DAY))
         .map(({ notRun, finishedAt }) => [notRun, finishedAt.toString()]);
@@ -464,7 +464,9 @@ describe.each(TEST_MARKETS)('money books in market %s (database)', (code) => {
           [null, T0.add({ minutes: 121 }).toString()],
         ]),
       );
-      expect(await value(market, () => list.runsSince(market, DAY.add({ days: 1 })))).toEqual([]);
+      // The day belongs to this Market fixture only; other specs write runs of the other one meanwhile.
+      const elsewhere = await value(other, () => list.runs(other));
+      expect(elsewhere.filter(({ day }) => day.equals(DAY))).toEqual([]);
     });
   });
 });

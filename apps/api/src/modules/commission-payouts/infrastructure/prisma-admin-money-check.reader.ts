@@ -1,5 +1,5 @@
 import { parseId } from '@mondapac/shared-kernel';
-import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
+import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import type { CommissionPayoutsMoneyCheckDifference as Row } from '../../../generated/prisma/client';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import type { AdminMoneyCheckReader } from '../application/ports/admin-money-check.reader';
@@ -11,7 +11,7 @@ import type {
   MoneyDifferenceStatus,
 } from '../domain/admin-money-check-list';
 import type { MoneyCheckName, MoneyCloseReason, NotRunReason } from '../domain/money-check';
-import { fromDay, toDate, toDay, toDifference, toInstant } from './prisma-money-check.repository';
+import { toDate, toDay, toDifference, toInstant } from './prisma-money-check.repository';
 
 const STATUS_WHERE = {
   open: { goneAt: null, closedAt: null },
@@ -70,10 +70,10 @@ export class PrismaAdminMoneyCheckReader implements AdminMoneyCheckReader {
     return this.prisma.tx(market).commissionPayoutsMoneyCheckDifference;
   }
 
-  async runsSince(market: MarketContext, since: Temporal.PlainDate) {
+  async runs(market: MarketContext) {
     const rows = await this.prisma.tx(market).commissionPayoutsMoneyCheckRun.groupBy({
       by: ['checkName', 'day', 'reasonCode', 'truncated'],
-      where: { marketId: market.marketId, day: { gte: fromDay(since) } },
+      where: { marketId: market.marketId },
       _max: { startedAt: true, finishedAt: true },
     });
     return rows.map((row) => ({

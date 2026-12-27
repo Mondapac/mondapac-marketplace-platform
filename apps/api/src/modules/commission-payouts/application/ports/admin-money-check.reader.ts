@@ -25,8 +25,8 @@ export interface RunGroup {
  * open unit of the use case and only ever sees the Market's own rows.
  */
 export interface AdminMoneyCheckReader {
-  /** The runs of the days from `since` on. */
-  runsSince(market: MarketContext, since: Temporal.PlainDate): Promise<readonly RunGroup[]>;
+  /** All runs, put together: a few rows for each day since the first night. */
+  runs(market: MarketContext): Promise<readonly RunGroup[]>;
 
   /** The open differences, at most `limit`. */
   open(market: MarketContext, limit: number): Promise<readonly ListedDifference[]>;

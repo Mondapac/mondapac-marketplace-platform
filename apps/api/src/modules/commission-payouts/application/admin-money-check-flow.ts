@@ -49,7 +49,6 @@ import {
 import { decimalOf } from './admin-payout-list-flow';
 import type { AdminMoneyCheckReader, RunGroup } from './ports/admin-money-check.reader';
 import type { AdminNames } from './ports/admin-names';
-import type { MoneyCheckRepository } from './ports/money-check.repository';
 import type { PayoutHoldRecord, PayoutHoldRepository } from './ports/payout-hold.repository';
 import type { PayoutPolicy } from './ports/payout-gateways';
 import type { SellerNames } from './ports/seller-names';
@@ -65,7 +64,6 @@ const logger = new Logger('AdminMoneyChecks');
 export interface AdminMoneyCheckDependencies {
   readonly unitOfWork: UnitOfWork;
   readonly list: AdminMoneyCheckReader;
-  readonly moneyChecks: Pick<MoneyCheckRepository, 'coverage' | 'firstDay'>;
   readonly holds: Pick<PayoutHoldRepository, 'listBySource'>;
   readonly payoutPolicy: Pick<PayoutPolicy, 'marketTimeZone'>;
   readonly sellerNames: SellerNames;
@@ -137,15 +135,18 @@ const latest = (groups: readonly RunGroup[]): RunGroup | null =>
 
 /**
  * Whether an answer that counts today named more differences than are stored: for a book the last
- * one, for a check with Stripe the last one of each day. A later answer for an older day says
- * nothing about a newer day.
+ * one, for a check with Stripe the last one of any day. A later answer for an older day says nothing
+ * about a newer day, and nobody asks for a day of long ago again.
  */
 function isTruncated(answers: readonly RunGroup[], check: MoneyCheckName): boolean {
   if (isBookCheck(check)) return latest(answers)?.truncated ?? false;
-  const days = new Set(answers.map(({ day }) => day.toString()));
-  return [...days].some(
-    (day) => latest(answers.filter((run) => run.day.toString() === day))?.truncated === true,
-  );
+  const lastOfDay = new Map<string, RunGroup>();
+  for (const run of answers) {
+    const day = run.day.toString();
+    const last = lastOfDay.get(day);
+    lastOfDay.set(day, last === undefined ? run : latest([last, run])!);
+  }
+  return [...lastOfDay.values()].some(({ truncated }) => truncated);
 }
 
 function sumsOf(differences: readonly ListedDifference[]) {
@@ -169,32 +170,34 @@ export async function viewMoneyChecks(
   const { market } = context;
   const zone = deps.payoutPolicy.marketTimeZone(market);
   const night = nightOf(deps.clock.now().subtract(RUN_WAIT), zone);
-  const oldest = night.newestDay.subtract({ days: DAYS_BACK - 1 });
   const read = await deps.unitOfWork.run<
     {
       readonly runs: readonly RunGroup[];
       readonly counts: ReadonlyMap<MoneyCheckName, number>;
       readonly open: readonly ListedDifference[];
-      readonly coverage: Coverage;
-      readonly firstDay: Temporal.PlainDate | null;
     },
     never
   >(
     market,
     async () =>
       ok({
-        runs: await deps.list.runsSince(market, oldest),
+        runs: await deps.list.runs(market),
         counts: await deps.list.countOpenByCheck(market),
         open: await deps.list.open(market, SUMMED_AT_MOST + 1),
-        coverage: await deps.moneyChecks.coverage(market),
-        firstDay: await deps.moneyChecks.firstDay(market),
       }),
     { readOnly: true },
   );
   if (!read.ok) return read;
-  const { runs, counts, open, coverage, firstDay } = read.value;
-  const answeredDays = new Set(
-    runs.filter(({ notRun }) => notRun === null).map(({ check, day }) => coverageKey(check, day)),
+  const { runs, counts, open } = read.value;
+  const firstDay = runs.reduce<Temporal.PlainDate | null>(
+    (first, { day }) =>
+      first === null || Temporal.PlainDate.compare(day, first) < 0 ? day : first,
+    null,
+  );
+  const coverage: Coverage = new Map(
+    runs
+      .filter(({ notRun }) => notRun === null)
+      .map((run) => [coverageKey(run.check, run.day), run.startedAt]),
   );
   return ok(
     MONEY_CHECKS.map((check): MoneyCheckView => {
@@ -214,7 +217,7 @@ export async function viewMoneyChecks(
         daysMissing = daysLost;
         for (let back = 0; back < DAYS_BACK; back += 1) {
           const day = night.newestDay.subtract({ days: back });
-          if (!answeredDays.has(coverageKey(check, day))) daysMissing += 1;
+          if (!coverage.has(coverageKey(check, day))) daysMissing += 1;
         }
       }
       const tried = latest(own);
