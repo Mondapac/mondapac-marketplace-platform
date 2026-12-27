@@ -283,50 +283,9 @@ describe.each(TEST_MARKETS)('catalog offers in market %s (database integration)'
       await run(market, () => offers.add(market, offer, actor));
       const map = await run(market, () => reader.read(market, [offer.state.id]));
       expect(map.get(offer.state.id)?.sellUnits).toEqual([
-        {
-          variantId: variants[0]!.id,
-          state: 'proposed',
-          selling: true,
-          variantSku: null,
-          publishedSince: null,
-        },
-        // The Variant is published and the Offer is not: buyers have not seen this unit.
-        {
-          variantId: variants[1]!.id,
-          state: 'published',
-          selling: true,
-          variantSku: null,
-          publishedSince: null,
-        },
+        { variantId: variants[0]!.id, state: 'proposed', selling: true, variantSku: null },
+        { variantId: variants[1]!.id, state: 'published', selling: true, variantSku: null },
       ]);
-    });
-
-    it('answers since when buyers could see a unit: the later of the two publications', async () => {
-      const early = Temporal.Instant.from('2026-10-10T00:00:00Z');
-      const late = Temporal.Instant.from('2026-10-20T00:00:00Z');
-      const since = async (offerAt: Temporal.Instant, variantAt: Temporal.Instant | null) => {
-        const product = await newProduct();
-        const offer = newOffer(product, uuid7() as Id<'Seller'>, 'SKU-SEEN');
-        await run(market, () => offers.add(market, offer, actor));
-        await owner.query(
-          `UPDATE catalog.offers SET status = 'published', handling = 'SEALED_ORIGINAL',
-             listed = true, first_published_at = $3, version = 2
-             WHERE market_id = $1 AND id = $2`,
-          [market.marketId, offer.state.id, offerAt.toString()],
-        );
-        if (variantAt !== null) {
-          await owner.query(
-            `UPDATE catalog.product_variants SET state = 'published', published_at = $3
-               WHERE market_id = $1 AND id = $2`,
-            [market.marketId, product.state.variants[0]!.id, variantAt.toString()],
-          );
-        }
-        const map = await run(market, () => reader.read(market, [offer.state.id]));
-        return map.get(offer.state.id)!.sellUnits[0]!.publishedSince?.toString() ?? null;
-      };
-      expect(await since(late, early)).toBe(late.toString());
-      expect(await since(early, late)).toBe(late.toString());
-      expect(await since(early, null)).toBeNull();
     });
 
     it('reads the per-unit switch and SKU of an Offer, and the repository refuses a taken SKU', async () => {
@@ -397,7 +356,6 @@ describe.each(TEST_MARKETS)('catalog offers in market %s (database integration)'
           state: variant.state,
           selling: true,
           variantSku: null,
-          publishedSince: null,
         })),
       });
     });

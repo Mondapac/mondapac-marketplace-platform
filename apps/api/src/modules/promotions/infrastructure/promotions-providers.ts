@@ -82,6 +82,7 @@ import {
 } from '../application/ports/saved-code.repository';
 import type { CodeTryCounters } from '../contracts/code-tries';
 import { CUSTOMER_ACCOUNTS, type CustomerAccounts } from '../application/ports/customer-accounts';
+import { INVENTORY_FACADE, type InventoryFacade } from '../../inventory';
 import { PRICE_HISTORY, type PriceHistory } from '../application/ports/price-history';
 import {
   PROMOTION_REPOSITORY,
@@ -373,9 +374,12 @@ export const promotionsProviders: readonly FactoryProvider[] = [
   },
   {
     provide: PRICE_HISTORY,
-    inject: [PRICING_FACADE, CATALOG_FACADE],
-    useFactory: (pricing: PricingFacade, catalog: CatalogFacade): PriceHistory =>
-      new FacadePriceHistory(pricing, catalog),
+    inject: [PRICING_FACADE, CATALOG_FACADE, INVENTORY_FACADE],
+    useFactory: (
+      pricing: PricingFacade,
+      catalog: CatalogFacade,
+      inventory: InventoryFacade,
+    ): PriceHistory => new FacadePriceHistory(pricing, catalog, inventory),
   },
   {
     provide: SELLER_COMMISSION,

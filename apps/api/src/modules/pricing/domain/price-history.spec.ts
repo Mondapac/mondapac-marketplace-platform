@@ -49,7 +49,12 @@ describe.each(PRICING_FIXTURES)('daysAtPrice in market $code', (fixture) => {
       if (!result.ok || result.value.kind !== 'accepted') throw new Error('setup: special');
     };
     const days = (s: PriceSeries, minor: bigint, fromDay: number, toDay: number) =>
-      daysAtPrice(s.state, money(minor, policy.currency), after(fromDay), after(toDay));
+      daysAtPrice(
+        s.state,
+        money(minor, policy.currency),
+        [{ from: after(fromDay), to: null }],
+        after(toDay),
+      );
     return { series, at, after, setRegular, setSpecial, days };
   }
 
@@ -87,7 +92,8 @@ describe.each(PRICING_FIXTURES)('daysAtPrice in market $code', (fixture) => {
     t.setRegular(base);
     // In force from day 80 to day 90 less 12 hours: 9.5 days, so 9.
     const end = t.after(90).subtract({ hours: 12 });
-    expect(daysAtPrice(t.series.state, money(base, policy.currency), t.after(0), end)).toBe(9);
+    const whole = [{ from: t.after(0), to: null }];
+    expect(daysAtPrice(t.series.state, money(base, policy.currency), whole, end)).toBe(9);
   });
 
   it('never counts a held price that was not approved', () => {
@@ -111,9 +117,39 @@ describe.each(PRICING_FIXTURES)('daysAtPrice in market $code', (fixture) => {
     const t = setUp();
     t.setRegular(base);
     const other = policy.currency === 'AUD' ? 'JPY' : 'AUD';
-    expect(daysAtPrice(t.series.state, money(base, other), t.after(0), t.after(90))).toBe(0);
+    const whole = [{ from: t.after(0), to: null }];
+    expect(daysAtPrice(t.series.state, money(base, other), whole, t.after(90))).toBe(0);
     expect(t.days(t.series, base, 10, 10)).toBe(0);
     expect(t.days(t.series, base, 20, 10)).toBe(0);
+  });
+
+  it('counts only the spans given, their part days together', () => {
+    const t = setUp();
+    t.setRegular(base);
+    t.at(30);
+    t.setRegular(raised);
+    const count = (spans: readonly (readonly [number, number | null])[]) =>
+      daysAtPrice(
+        t.series.state,
+        money(base, policy.currency),
+        spans.map(([from, to]) => ({ from: t.after(from), to: to === null ? null : t.after(to) })),
+        t.after(90),
+      );
+    expect(count([])).toBe(0);
+    expect(
+      count([
+        [2, 5],
+        [28, 40],
+      ]),
+    ).toBe(5);
+    expect(
+      count([
+        [1, 1.5],
+        [3, 3.5],
+        [5, 5.25],
+      ]),
+    ).toBe(1);
+    expect(count([[95, null]])).toBe(0);
   });
 
   it('never answers more days than the window holds', () => {

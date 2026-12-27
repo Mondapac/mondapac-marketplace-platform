@@ -1,4 +1,4 @@
-import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
+import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
 import type { OfferNamesSystemQuery } from '../application/use-cases/offer-names-system.use-case';
 import type { OfferTaxCategoriesQuery } from '../application/use-cases/offer-tax-categories.use-case';
@@ -6,6 +6,8 @@ import type { OfferShippingSafetyQuery } from '../application/use-cases/offer-sh
 import type { OfferPrimaryCategoriesQuery } from '../application/use-cases/offer-primary-categories.use-case';
 import type { SellUnitLabelsQuery } from '../application/use-cases/sell-unit-labels.use-case';
 import type { OfferSellUnitsSystemQuery } from '../application/use-cases/offer-sell-units-system.use-case';
+import type { OnSaleSpansSystemQuery } from '../application/use-cases/on-sale-spans-system.use-case';
+import type { OnSaleSpansQuery } from '../application/use-cases/on-sale-spans.use-case';
 import type { OfferSellUnitsQuery } from '../application/use-cases/offer-sell-units.use-case';
 import type { OfferListingsQuery } from '../application/use-cases/offer-listings.use-case';
 import type { OfferListingsSystemQuery } from '../application/use-cases/offer-listings-system.use-case';
@@ -51,10 +53,12 @@ import type {
   OfferShippingSafety,
 } from '../contracts/catalog.facade';
 
-/** The use cases behind the facade, one per method (two for `offerSellUnits`). */
+/** The use cases behind the facade, one per method (two for a pair). */
 export interface CatalogFacadeUseCases {
   readonly offerSellUnits: OfferSellUnitsQuery;
   readonly offerSellUnitsSystem: OfferSellUnitsSystemQuery;
+  readonly onSaleSpans: OnSaleSpansQuery;
+  readonly onSaleSpansSystem: OnSaleSpansSystemQuery;
   readonly offerNamesSystem: OfferNamesSystemQuery;
   readonly offerTaxCategories: OfferTaxCategoriesQuery;
   readonly offerShippingSafety: OfferShippingSafetyQuery;
@@ -102,6 +106,16 @@ export class CatalogFacadeImplementation implements CatalogFacade {
         ? this.useCases.offerSellUnitsSystem
         : this.useCases.offerSellUnits;
     return useCase.execute(context, { offerIds });
+  }
+
+  onSaleSpans(
+    context: CallContext,
+    keys: readonly SellUnitKey[],
+    from: Temporal.Instant,
+  ): ReturnType<CatalogFacade['onSaleSpans']> {
+    const useCase =
+      context.actor.kind === 'system' ? this.useCases.onSaleSpansSystem : this.useCases.onSaleSpans;
+    return useCase.execute(context, { keys, from });
   }
 
   offerNames(

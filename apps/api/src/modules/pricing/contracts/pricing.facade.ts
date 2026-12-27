@@ -1,4 +1,4 @@
-import type { CallContext, Id, Money, Result, Temporal } from '@mondapac/shared-kernel';
+import type { CallContext, Id, Money, Result, Temporal, TimeSpan } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
 
 /** At most this many keys per batch call; a larger call is refused whole. */
@@ -13,15 +13,19 @@ export interface PriceKey {
   readonly variantId: Id<'Variant'>;
 }
 
+/** The most spans of one {@link PriceDaysAsk}; an ask with more is refused with the whole call. */
+export const MAX_PRICE_DAYS_SPANS = 200;
+
 /** One question of {@link PricingFacade.daysAtPrice}. */
 export interface PriceDaysAsk {
   readonly key: PriceKey;
   readonly price: Money;
   /**
-   * No day before this instant counts: since when buyers could see the unit (catalog's
-   * `publishedSince`). Pricing does not know it, so the caller must say it.
+   * Only the time in these spans counts: when buyers could buy the unit (catalog's `onSaleSpans`
+   * and inventory's `inStockSpans`). Pricing does not know it, so the caller must say it. Ascending
+   * and apart, at most {@link MAX_PRICE_DAYS_SPANS}.
    */
-  readonly since: Temporal.Instant;
+  readonly during: readonly TimeSpan[];
 }
 
 /** The map key of a {@link PriceKey}. */
@@ -82,7 +86,7 @@ export interface PricingFacade {
   /**
    * For each ask (at most {@link MAX_PRICE_BATCH}), in their order: how many whole days of the last
    * `windowDays` days (ending now; at most {@link MAX_PRICE_HISTORY_WINDOW_DAYS}) the effective
-   * price of the key was exactly `price`, no day before the ask's `since` counted:
+   * price of the key was exactly `price`, only the time in the ask's `during` counted:
    * the fact behind promotions' was-price rule (AU: at least 28 of the last 90). The time at the
    * price is summed over the window and floored to whole 24-hour days. Only prices that were in
    * force count (accepted or approved regular records, specials in force below the regular): a

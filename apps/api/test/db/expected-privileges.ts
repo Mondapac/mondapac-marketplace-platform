@@ -715,6 +715,8 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['changed_at', 'only_left', 'status', 'version'],
     },
+    // Append-only: written by the trigger on availability_signals.
+    'inventory.availability_changes': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'inventory.retirements': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     // docs/design/data/inventory.md section 7 (slices 4 and 5): a reservation's expiry and a line's
     // quantity and sell-unit ids never change; DELETE on reservations is for the prune job only
@@ -3592,6 +3594,8 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['selling', 'updated_at', 'variant_sku', 'version'],
     },
+    // Append-only: written by the trigger on offer_sell_units.
+    'catalog.offer_sell_unit_switches': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // docs/design/data/catalog.md 3.32: "Email sellers". A pair is claimed again by replacing its
     // content; the keys and the tenant never change, and rows are never deleted.
     'catalog.missing_details_emails': {
