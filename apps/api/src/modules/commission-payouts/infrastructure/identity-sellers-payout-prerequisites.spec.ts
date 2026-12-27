@@ -7,6 +7,7 @@ import type {
   BusinessRecheck,
   SellerBusinessRecheckReader,
 } from '../../sellers/contracts/seller-business-recheck.contract';
+import type { OwnTaxStatus, OwnTaxStatusFacade } from '../../tax/contracts/own-tax-status.contract';
 import {
   PAYOUT_PREREQUISITES,
   type PayoutPrerequisites,
