@@ -50,9 +50,8 @@ export const SETTLEMENT_REJECT_REASONS = [
   'duplicate',
   'policy',
 ] as const;
-/** The settlements that wait for a second admin: their page, and the route both screens read. */
+/** The page of the settlements that wait for a second admin. */
 export const SETTLEMENTS_HREF = '/store-credit/settlements';
-export const WAITING_SETTLEMENTS_PATH = 'wallet/admin/settlements/waiting';
 export const NOTE_MAX = 500;
 
 export interface WalletSettings {

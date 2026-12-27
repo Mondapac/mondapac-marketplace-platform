@@ -23,7 +23,6 @@ import { wordFor } from './labels.ts';
 import { formatMinor } from './money.ts';
 import {
   SETTLEMENT_REJECT_REASONS,
-  WAITING_SETTLEMENTS_PATH,
   type CreditSettlement,
   type WaitingSettlement,
   type WaitingSettlements,
@@ -67,7 +66,7 @@ export function WaitingSettlementsList({
 
   const load = useCallback(async () => {
     const ticket = ++latest.current;
-    const result = await callApi<WaitingSettlements>('GET', WAITING_SETTLEMENTS_PATH);
+    const result = await callApi<WaitingSettlements>('GET', 'wallet/admin/settlements/waiting');
     if (ticket !== latest.current) return;
     if (result.ok) {
       setFailed(false);

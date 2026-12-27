@@ -15,7 +15,6 @@ import {
   CREDIT_VIEW,
   SETTINGS_VIEW,
   SETTLEMENTS_HREF,
-  WAITING_SETTLEMENTS_PATH,
   type WaitingSettlements,
 } from '../../../src/wallet/types.ts';
 import { WalletPage } from '../../../src/wallet/wallet-page.tsx';
@@ -69,7 +68,7 @@ export default async function StoreCreditPage({
   const [t, mode, waiting, host] = await Promise.all([
     getTranslations(),
     serverGet<{ readonly listPaging: string }>('settings/admin/list-paging'),
-    serverGet<WaitingSettlements>(WAITING_SETTLEMENTS_PATH),
+    serverGet<WaitingSettlements>('wallet/admin/settlements/waiting'),
     headers(),
   ]);
   const paging = mode.kind === 'ok' && mode.body.listPaging === 'pages' ? 'pages' : 'prev-next';

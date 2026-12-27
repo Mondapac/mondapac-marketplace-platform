@@ -368,7 +368,7 @@ describe.each([['AU'], ['ZZ']] as const)("settling a customer's credit in market
       error: {
         code: 'second-factor.required',
         actionKey: SETTLE,
-        subject: expect.stringMatching(new RegExp(`^${CUSTOMER}:[0-9a-f]{64}$`)),
+        subject: expect.stringMatching(new RegExp(`^${CUSTOMER}:[0-9a-f]{64}$`)) as unknown,
       },
     });
     nothingSettled();
@@ -434,7 +434,7 @@ describe.each([['AU'], ['ZZ']] as const)("settling a customer's credit in market
         ...deps,
         probes: {
           'wallet.credit.approve': { execute: () => Promise.resolve({ ok: allowed }) },
-        } as never,
+        },
       }).execute(context, {});
     /** A refund of 101, one above the per-issue cap, that waits. */
     const pending = async () => {

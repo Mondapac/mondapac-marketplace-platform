@@ -110,6 +110,11 @@ The five mails of `sellers` (PR 2.4) are composed in `sellers/application/seller
 - An activity is always shown as a fact, and a reason always as plain paragraphs, one per line. Before, an activity whose name ended in a full stop
   was shown as a sentence, and a reason with words such as "do not share" as a security notice. The plain text is the same.
 
+The mail to a customer whose store credit was settled (`parts/credit-mails.ts`, `credit-settled`) is composed in
+`notifications/application/credit-settled-mail.ts`. The amounts are optional facts: the promotional credit given up, and either the refund
+credit paid back or the refund credit given up. Its last line, "If you did not agree to this…", is the security notice. The amounts are read when the
+mail is made, not from the event.
+
 The eight mails of `notifications` to sellers, admins and support (PR 2.2) are composed in `notifications/application/seller-mails.ts`
 (four) and `admin-mails.ts` (the two alerts, the contact form and the mail about a changed text):
 

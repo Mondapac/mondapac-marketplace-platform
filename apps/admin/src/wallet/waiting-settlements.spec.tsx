@@ -200,7 +200,7 @@ describe('the settlements that wait for a second admin', () => {
   });
 
   it('offers no old rows when they cannot be read, but a way to try again', async () => {
-    call.mockResolvedValueOnce(refused(503, 'wallet.unavailable') as never);
+    call.mockResolvedValueOnce(refused(503, 'wallet.unavailable'));
     show();
     fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
     expect(await screen.findByText('SUP-1042')).toBeTruthy();

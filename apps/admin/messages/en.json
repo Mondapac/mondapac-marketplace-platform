@@ -18857,11 +18857,11 @@
         },
         "admin-issue-cap": {
           "name": "Most credit an admin gives alone, each time",
-          "help": "A larger credit needs a second admin. At zero, every credit does."
+          "help": "A larger credit needs a second admin, and so does settling more credit from refunds. At zero, every one does."
         },
         "admin-daily-cap": {
           "name": "Most credit an admin gives alone, each day",
-          "help": "Anything over it that day needs a second admin."
+          "help": "Anything over it that day needs a second admin. Settled credit is counted on its own, with the same limit."
         },
         "request-expiry-days": {
           "name": "Time to decide a credit request",

@@ -756,7 +756,31 @@ agreement.
 - A pending deletion that was blocked goes on by itself: its job retries. New credit before then (points, cashback)
   blocks it again, and is settled again.
 - The payment reference must hold a letter and no run of 12 digits, so that no card or account number is stored.
-- Not here: taking back credit after fraud (FE-20261226-store-credit-take-back-fraud), a second admin and daily limit
-  (FE-20261227-settle-credit-limits) and an email to the buyer (FE-20261227-settle-credit-buyer-mail). Both must be
-  in before refund credit is granted or credit can be spent at checkout. Today only promo credit is ever granted.
+- Not here: taking back credit after fraud (FE-20261226-store-credit-take-back-fraud).
 - Release: migration, then every API node, then the panel and the site.
+
+### A second admin, a daily limit and an email (27 Dec 2026)
+
+Both had to be in before refund credit is granted or credit can be spent at checkout. Today only promo credit is granted.
+
+- Every settlement is a row of `wallet.credit_settlement_requests`: `settled` at once, or `pending` and then `approved`,
+  `rejected` or `expired`. One that is carried out has a row with the same id in `credit_settlements`.
+- The two caps are the ones of giving credit (`admin-issue-cap`, `admin-daily-cap`, dated limits). The refund part above the
+  issue cap, or all that the admin settled that day above the daily cap, waits for a second admin (`wallet.credit.approve`,
+  never the one who asked). Settling and giving are counted apart. A pending request expires as a credit request does
+  (`request-expiry-days`), by the job `expire-settlements`.
+- Approving makes every check again. If the balance changed, it is refused: reject it and ask again with the new amounts.
+- The two-step code is given for one thing: that customer with those amounts, or the approval or rejection of that
+  settlement. The refusal names it (`details.subject`).
+- A payment reference names one standing settlement (settled, pending or approved), whatever its case. After a rejection or an
+  expiry it may be used again: the payment was really made.
+- One pending settlement per wallet.
+- `wallet.credit-settled.v1` carries the id only. notifications reads the amounts through `WALLET_SETTLEMENT_FACADE`
+  and sends `notifications.credit-settled` to the address of that moment.
+- So that the address still exists then, the deletion of an account waits 24 hours after its last settlement
+  (`SETTLED_WAIT_HOURS`, customers); the job tries again by itself. If the wallet cannot answer, the deletion waits too.
+- The panel has a short queue (`/store-credit/settlements`), not a super list: one per customer, each expires, at most 50
+  shown. A history of all settlements is FE-20261227-store-credit-settlements-list.
+- A journal now takes its postings only in the transaction that wrote it (FE-20261227-wallet-seal-journal-postings).
+- Release: migration, then every API and worker node, then the panel. A node of the release before cannot settle after the
+  migration (refused, nothing written). A role that settles or decides needs `wallet.credit.view` too.

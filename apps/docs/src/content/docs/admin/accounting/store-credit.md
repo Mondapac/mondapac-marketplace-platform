@@ -4,13 +4,16 @@ description: Put store credit in a customer's wallet, find a credit again, appro
 reviewed: 2026-12-27
 covers:
   - admin:/store-credit
+  - admin:/store-credit/settlements
 sources:
   - apps/admin/messages/en.json#wallet.credit
   - apps/admin/messages/en.json#wallet.list
   - apps/admin/messages/en.json#wallet.result
   - apps/admin/messages/en.json#wallet.settle
+  - apps/admin/messages/en.json#wallet.settlements
   - apps/admin/src/wallet/give-credit-dialog.tsx
   - apps/admin/src/wallet/settle-credit-dialog.tsx
+  - apps/admin/src/wallet/waiting-settlements.tsx
   - apps/admin/src/wallet/credit-requests-list.tsx
   - apps/api/src/modules/wallet/application/admin-credit-list-flow.ts
   - apps/api/src/modules/wallet/application/settle-credit-flow.ts
@@ -63,9 +66,22 @@ An account cannot be deleted while its wallet holds store credit. The customer s
    - **Credit from refunds** is the customer's own money. Choose **I have paid it back to the customer** and write the **Payment reference**, or choose **The customer gives it up**. Then they lose that money.
 5. Write the **Support ticket**, tick that the customer agreed, select **Settle** and enter your two-step code.
 
-The customer sees **Store credit settled with you** in their activity. No email is sent, so confirm it in the ticket. A deletion that was waiting for the credit goes on by itself once its waiting period is over. If your own attempt to delete the account was refused, start it again after settling. If the customer gets new credit before that, such as cashback, settle again.
+When the amount is above your limit, the button says **Ask to settle** and the window answers **Sent for approval**. Nothing is settled until a second admin approves it. The limits are the two for [giving credit](/admin/settings/customer-wallet/): one for the credit from refunds, one for all you settle in a day. The window can also answer this when the amount is small, because your earlier settlements of the day count.
+
+The customer sees **Store credit settled with you** in their activity. They also get an email with the amounts. A deletion that was waiting for the credit goes on by itself once its waiting period is over, but never within 24 hours of settling, so that the email still arrives. If your own attempt to delete the account was refused, start it again after settling. If the customer gets new credit before that, such as cashback, settle again.
 
 Never write a card or bank account number, a name, a phone number or an email in the payment reference or the ticket field: both are kept after the account is deleted.
+
+## Approve or reject a settlement
+
+While a settlement waits, **Store credit** shows a message with the number and the link **See settlements**. The page **Settlements to approve** lists them, the oldest first.
+
+1. Open the ticket and check that the customer agreed.
+2. If the money was paid back, find the payment by its **Payment reference**. Check the amount, and that it went to this customer. Mondapac cannot check this for you.
+3. To approve, open the **Actions** menu, select **Approve…**, type the settlement ID the window shows, select **Approve settlement** and enter your two-step code. The credit is removed at once, and the customer gets the email.
+4. To reject, select **Reject…**, choose a reason, select **Reject settlement** and enter your code. The credit stays in the wallet. If the money was already paid back, the customer now has it twice, so tell the admin who asked.
+
+You cannot decide a settlement you asked for. One that nobody decides in time expires, and the credit stays.
 
 ## Find a credit
 
@@ -89,6 +105,7 @@ To get a file, tick rows, or select all that match, and choose **Bulk action**, 
 | Find the customer by name in **Give credit**, and open the customer's page | `customers.customers.view` |
 | Give credit | `wallet.credit.issue` |
 | Approve and reject | `wallet.credit.approve` |
+| Approve and reject a settlement | `wallet.credit.approve`, with `wallet.credit.view` |
 | Settle the credit of a customer, on the customer's page | `wallet.credit.settle`, with `wallet.credit.view` and `customers.customers.view` |
 
 Without the permission to give credit, the **Actions** menu has **Customer's balance…** instead. It shows the balance and changes nothing.
@@ -109,4 +126,7 @@ An order of Omar arrived two days late. Sara opens **Store credit**, selects **G
 | A customer shows as eight letters and numbers | Your role may not see names, or the name could not be loaded | Reload the page. The whole ID is in **Details…** |
 | "Some credit is set aside for an order." | An open order holds part of the credit | Finish or cancel that order, then settle the rest |
 | "The balance changed, so nothing was settled." | The customer got or used credit in the meantime | Check the new amounts with the customer. If you already paid money back, compare it with the new amount. Then confirm again |
+| "The customer's balance changed after this was asked for" | The customer got or used credit while the settlement waited | Reject the settlement. The first admin asks again with the new amounts |
+| "This payment reference was already used for another settlement." | One payment can be named only once | Check the reference in your payment service |
+| "A settlement for this customer already waits for a second admin." | Somebody asked for it already | Open **See settlements** on the page **Store credit** |
 | "This customer's wallet is not active" | The wallet was frozen or closed | Ask a Platform Administrator |

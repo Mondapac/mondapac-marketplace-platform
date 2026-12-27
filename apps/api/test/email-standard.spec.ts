@@ -206,7 +206,9 @@ function noticeSamples(): Sample[] {
 /** The customer mails with typed parts, every optional part shown; those with values of their own are below. */
 function typedSamples(): Sample[] {
   const footer = renderTemplate('marketing-footer', 'en-AU', NOTIFICATION_VALUES).text;
-  const own: readonly string[] = [...Object.keys(AUTOMATIC_MAILS), ...Object.keys(POINTS_MAILS)];
+  const own: readonly string[] = [AUTOMATIC_MAILS, CREDIT_MAILS, POINTS_MAILS].flatMap((mails) =>
+    Object.keys(mails),
+  );
   const ids = (Object.keys(TRANSLATED_MAILS) as TypedMailId[]).filter(
     (id) => id.startsWith('notifications.') && !own.includes(id),
   );
