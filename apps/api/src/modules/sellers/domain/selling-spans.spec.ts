@@ -59,8 +59,7 @@ describe.each(['Australia/Sydney', 'Asia/Tokyo'])('sellingSpans in %s', (zone) =
   });
 
   it('refuses a zone it does not know', () => {
-    const breaks = { ...NONE, closedDates: [date(1)] };
-    expect(() => sellingSpans([span(0, null)], breaks, 'Mars/Base', day(0), day(20))).toThrow(
+    expect(() => sellingSpans([span(0, null)], NONE, 'Mars/Base', day(0), day(20))).toThrow(
       RangeError,
     );
   });

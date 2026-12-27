@@ -216,14 +216,23 @@ describe.each(TEST_MARKETS)("a store's hours in market %s (database)", (code) =>
     const day = (n: number) => FROM.add({ days: n }).toString();
     const evening = [{ startMinute: 1200, lengthMinutes: 60 }];
     const days = (...specialDays: SpecialDay[]) => ({ week: null, specialDays });
-    expect(await save(seller, 0, days(on(day(1)), on(day(2), evening), on(day(5))))).toBe(true);
-    expect(await save(seller, 1, days(on(day(6))), false, Temporal.PlainDate.from(day(3)))).toBe(
-      true,
-    );
+    expect(
+      await save(seller, 0, days(on(day(1)), on(day(2), evening), on(day(3)), on(day(5)))),
+    ).toBe(true);
+    expect(
+      await save(
+        seller,
+        1,
+        days(on(day(3), evening), on(day(6))),
+        false,
+        Temporal.PlainDate.from(day(3)),
+      ),
+    ).toBe(true);
     const found = await find(seller);
     expect(found!.specialDays.map(({ date, periods }) => [date.toString(), periods])).toEqual([
       [day(1), []],
       [day(2), evening],
+      [day(3), evening],
       [day(6), []],
     ]);
   });
@@ -433,8 +442,10 @@ describe.each(TEST_MARKETS)("a store's hours in market %s (database)", (code) =>
         endedAt: Temporal.Instant | null,
       ) =>
         persistence.unitOfWork.run(market, async () => {
-          await store.claimStatus(market, seller, { by, at: AT });
-          await store.addStatus(market, seller, status, { by, at: AT });
+          // A pause starts when it is made.
+          const made = { by, at: status.kind === 'paused' ? status.startsAt : AT };
+          await store.claimStatus(market, seller, made);
+          await store.addStatus(market, seller, status, made);
           if (endedAt !== null) {
             await store.endStatus(market, seller, status.id, { by, at: endedAt });
           }
@@ -453,6 +464,7 @@ describe.each(TEST_MARKETS)("a store's hours in market %s (database)", (code) =>
       });
       await add(mine, pause(0, 90), at(200)); // Ran out before the window.
       await add(mine, pause(20, 200), at(90)); // Ended by hand before it.
+      await add(mine, pause(-67, 101), at(101)); // The longest one, made 167 hours before it.
       await add(mine, pause(80, 120), at(110));
       await add(mine, closing(0, 24), null).then(() =>
         sql.query(
@@ -497,7 +509,7 @@ describe.each(TEST_MARKETS)("a store's hours in market %s (database)", (code) =>
           `INSERT INTO sellers.store_status_periods (id, market_id, tenant_id, seller_id, kind,
              starts_at, until, reason, created_at, created_by_account_id, ended_at)
            SELECT gen_random_uuid(), $1, $2, $3, 'paused', $4::timestamptz + n * interval '1 min',
-             $4::timestamptz + (n + 1) * interval '1 min', 'other', now(), $5,
+             $4::timestamptz + (n + 1) * interval '1 min', 'other', $4::timestamptz, $5,
              $4::timestamptz + (n + 1) * interval '1 min'
            FROM generate_series(1, $6::int) n`,
           [market.marketId, market.tenantId, wild, new Date(at(101).epochMilliseconds), by, count],
@@ -517,10 +529,14 @@ describe.each(TEST_MARKETS)("a store's hours in market %s (database)", (code) =>
       };
       const found = await read();
       expect(found.get(mine)).toEqual({
-        pauses: [{ startsAt: at(80), until: at(120), endedAt: at(110) }],
+        pauses: expect.arrayContaining([
+          { startsAt: at(-67), until: at(101), endedAt: at(101) },
+          { startsAt: at(80), until: at(120), endedAt: at(110) },
+        ]) as unknown,
         closings: [{ firstDate: today(96), lastDate: today(480), startsAt: null, endedAt: null }],
         closedDates: [],
       });
+      expect(found.get(mine)).toMatchObject({ pauses: { length: 2 } });
       expect(found.get(theirs)).toEqual({ pauses: [], closings: [], closedDates: [today(120)] });
       expect(found.get(wild)).toMatchObject({ pauses: { length: MAX_STORE_BREAKS } });
       expect(found.has(none)).toBe(false);

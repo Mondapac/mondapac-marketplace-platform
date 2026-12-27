@@ -31,6 +31,8 @@ export function sellingSpans(
   from: Temporal.Instant,
   now: Temporal.Instant,
 ): readonly TimeSpan[] {
+  // Checked for a store without a break too: its days would not be known.
+  from.toZonedDateTimeISO(zone);
   const days = (closed: Omit<ClosedDays, 'message'>, endedAt: Temporal.Instant | null) => {
     const { start, end } = closedBetween({ ...closed, message: null }, zone);
     return { from: start, to: earlier(end, endedAt) };

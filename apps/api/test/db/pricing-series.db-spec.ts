@@ -329,6 +329,27 @@ describe.each(TEST_MARKETS)('pricing price series in market %s (database integra
     expect(await read(0, null, other)).toEqual([]);
   });
 
+  it('caps the regular prices by themselves, and tells of a retired series that it is retired', async () => {
+    const row = created();
+    set(row, fixture.base);
+    for (const minor of [1n, 2n]) {
+      advance(60_000);
+      set(row, fixture.base + minor);
+    }
+    advance(60_000);
+    const gone = clock.now();
+    row.retire('offer-removed', gone);
+    await inUnit(() => series.add(market, row), serializable);
+    const { offerId, variantId, createdAt } = row.state;
+    const read = (max: number) =>
+      inUnit(() => series.findInForceSince(market, [{ offerId, variantId }], createdAt, max));
+    expect(await read(2)).toEqual([]);
+    const [found] = await read(3);
+    expect(found!.regular).toHaveLength(3);
+    expect(found!.retiredAt?.toString()).toBe(gone.toString());
+    expect(effectivePriceAt(found!, gone)).toBeNull();
+  });
+
   it("finds no other Market's series, and lets the same key live once in each Market", async () => {
     const here = created();
     await inUnit(() => series.add(market, here), serializable);

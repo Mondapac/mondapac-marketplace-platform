@@ -252,7 +252,12 @@ export class PrismaStoreHoursRepository implements StoreHoursRepository {
         { OR: [{ endedAt: null }, { endedAt: { gt: toDate(from) } }] },
         {
           OR: [
-            { kind: 'paused', until: { gt: toDate(from) } },
+            // Each kind with the bound its index can use.
+            {
+              kind: 'paused',
+              createdAt: { gt: toDate(from.subtract({ hours: LONGEST_PAUSE_HOURS })) },
+              until: { gt: toDate(from) },
+            },
             { kind: 'closed', lastDate: { gte: firstDate } },
           ],
         },

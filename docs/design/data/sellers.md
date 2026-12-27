@@ -600,8 +600,11 @@ FK is RESTRICT. A store that never saved has no row and follows the Market's hou
 
 - Overlap spans rows, midnight and the turn of the week, so no constraint holds it: the save checks it
   under the row lock of `store_hours`.
-- A save deletes and inserts the hours whole; the row counts are small (`sellers.storeHours` limits).
-  Yesterday's special day stays one more day, because its evening may still run.
+- A save replaces the week, and the special days from the store's yesterday on; the row counts are small
+  (`sellers.storeHours` limits). Yesterday's own is written again, because its evening may still run. Older
+  special days stay as history for `sellingSpansOf`, at most one row a date, until the file is purged.
+- The partial index `(market_id, seller_id, last_date) WHERE kind = 'closed'` (migration
+  `20261225192800_was_price_window_indexes`) bounds the read of past closings; past pauses use `created_at`.
 - Two partial unique indexes allow one open (`ended_at IS NULL`) busy or paused row and one open closing
   a store. A row that ran out keeps `ended_at` null until the next change; readers test the time.
 - The file purge deletes these rows before their file, children first (10.2).

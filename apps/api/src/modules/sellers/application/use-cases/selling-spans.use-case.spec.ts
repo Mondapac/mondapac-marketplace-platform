@@ -153,7 +153,6 @@ describe.each(TEST_MARKET_IDS)('SellingSpans in market %s', (code) => {
       seller(),
     ];
     breaks.set(busy, 'too-many');
-    breaks.set(lost, { ...paused(-2, -1), closedDates: [Temporal.PlainDate.from('2026-12-01')] });
     zones.delete(unapproved);
     const unknown = ids.next<'Seller'>();
     expect(

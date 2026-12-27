@@ -21,8 +21,8 @@ export interface PriceDaysAsk {
   readonly key: PriceKey;
   readonly price: Money;
   /**
-   * Only the time in these spans counts: when buyers could buy the unit (catalog's `onSaleSpans`
-   * and inventory's `inStockSpans`). Pricing does not know it, so the caller must say it. Ascending
+   * Only the time in these spans counts: when buyers could buy the unit (catalog's `onSaleSpans`,
+   * inventory's `inStockSpans` and sellers' `sellingSpansOf`). Pricing does not know it, so the caller must say it. Ascending
    * and apart, at most {@link MAX_PRICE_DAYS_SPANS}.
    */
   readonly during: readonly TimeSpan[];
