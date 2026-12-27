@@ -867,6 +867,14 @@ async function revalidateOne(
     }
     const followed = await followSplit(deps, context, next, now);
     if (!followed.ok) return followed;
+    if (reason !== null && gate.kind === 'blocked') {
+      // The seller does not see a voided payout, so the next one says what they have to do.
+      const cursor = await deps.cursors.find(market, payout.sellerId);
+      if (cursor === null) return err({ code: 'stale' } as const);
+      const { lastSlotAt, nextSlotAt, zone } = cursor;
+      const update = { lastSlotAt, nextSlotAt, zone, blockReason: gate.reason, evaluatedAt: now };
+      await deps.cursors.save(market, payout.sellerId, update, now);
+    }
     if (reason === 'voided.limit-changed' && next.split === null) {
       remade = await remake(deps, market, next, limit, now);
     }
@@ -1013,6 +1021,8 @@ async function whyVoid(
         return 'voided.account-not-ready';
       case 'second-factor-required':
         return 'voided.second-factor';
+      case 'business-id-recheck':
+        return 'voided.business-id-recheck';
       default:
         return 'voided.access';
     }

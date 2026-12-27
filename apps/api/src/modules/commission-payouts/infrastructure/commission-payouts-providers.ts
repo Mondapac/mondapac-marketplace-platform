@@ -139,7 +139,16 @@ import { PrismaPayoutFundingRepository } from './prisma-payout-funding.repositor
 import { PrismaPayoutCursorRepository } from './prisma-payout-cursor.repository';
 import { PrismaPayoutRepository } from './prisma-payout.repository';
 import { SellersSellerPayoutAccess } from './sellers-seller-payout-access';
-import { isLiveStripeKey, UnwiredPayoutPrerequisites } from './unwired-payout-prerequisites';
+import { IdentitySellersPayoutPrerequisites } from './identity-sellers-payout-prerequisites';
+import { isLiveStripeKey } from './live-stripe-key';
+import {
+  SELLER_OWNER_SECOND_FACTOR,
+  type SellerOwnerSecondFactorReader,
+} from '../../identity/contracts/seller-owner-second-factor.contract';
+import {
+  SELLER_BUSINESS_RECHECK,
+  type SellerBusinessRecheckReader,
+} from '../../sellers/contracts/seller-business-recheck.contract';
 import { APP_CONFIG } from '../../../platform/config/config.module';
 import type { AppConfig } from '../../../platform/config/app-config';
 import { PrismaDisputeRepository } from './prisma-dispute.repository';
@@ -385,10 +394,22 @@ export const commissionPayoutsProviders: readonly FactoryProvider[] = [
   },
   {
     provide: PAYOUT_PREREQUISITES,
-    inject: [APP_CONFIG, OWN_TAX_STATUS_FACADE],
-    useFactory: (config: AppConfig, tax: OwnTaxStatusFacade): PayoutPrerequisites => {
+    inject: [
+      SELLER_OWNER_SECOND_FACTOR,
+      SELLER_BUSINESS_RECHECK,
+      APP_CONFIG,
+      OWN_TAX_STATUS_FACADE,
+    ],
+    // Mondapac's own tax status, then the owner's second factor, then the business number: all three.
+    useFactory: (
+      owners: SellerOwnerSecondFactorReader,
+      businesses: SellerBusinessRecheckReader,
+      config: AppConfig,
+      tax: OwnTaxStatusFacade,
+    ): PayoutPrerequisites => {
       const live = isLiveStripeKey(config.stripeSecretKey);
-      return new OwnTaxStatusPrerequisite(live, tax, new UnwiredPayoutPrerequisites(live));
+      const seller = new IdentitySellersPayoutPrerequisites(owners, businesses, live);
+      return new OwnTaxStatusPrerequisite(live, tax, seller);
     },
   },
   {

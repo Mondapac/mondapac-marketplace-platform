@@ -20197,6 +20197,7 @@
       "voided-access": "Cancelled because the seller can no longer be paid.",
       "voided-account-not-ready": "Cancelled because the seller account was not ready.",
       "voided-second-factor": "Cancelled because the owner's second step could not be confirmed.",
+      "voided-business-id-recheck": "Cancelled because the business register has not confirmed the seller's business number recently.",
       "voided-limit-changed": "Cancelled because the limit per transfer changed. It is planned again.",
       "voided-account-changed": "Cancelled because the seller account changed after the approval.",
       "voided-approval-expired": "Cancelled because it was not sent before the approval ended. It is planned again.",

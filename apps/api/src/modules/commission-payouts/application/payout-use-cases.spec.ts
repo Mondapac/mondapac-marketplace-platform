@@ -35,7 +35,6 @@ import { MarketRegistry } from '../../../platform/market-config/market-registry'
 import { COMMISSION_PAYOUTS_AUDIT_ACTIONS } from '../domain/audit';
 import { openPayout, type Payout, type PayoutItem } from '../domain/payout';
 import { latestSlot, slotsBetween } from '../domain/payout-schedule';
-import { UnwiredPayoutPrerequisites } from '../infrastructure/unwired-payout-prerequisites';
 import { spendStepUp } from './step-up';
 import { ConfigCommissionPolicy } from '../infrastructure/config-commission-policy';
 import { ConfigPayoutTermsPolicy } from '../infrastructure/config-payout-terms-policy';
@@ -566,13 +565,16 @@ describe.each([['AU'], ['ZZ']] as const)('payouts in market %s', (code) => {
       ['the account is not ready', 'account-not-ready'],
       ['the seller is not approved', 'payouts-paused'],
       ['the owner second factor is missing', 'second-factor-required'],
+      ['the business number is not checked again', 'business-id-recheck'],
     ] as const)('holds the slot open when %s, then pays once it clears', async (_label, reason) => {
       await addSeller();
       await makeAuto(10000n);
       await addOrder(ORDER_1, 20000n);
       if (reason === 'account-not-ready') payments.ready.delete(SELLER_A);
       if (reason === 'payouts-paused') access.eligibleSellers.delete(SELLER_A);
-      if (reason === 'second-factor-required') prerequisites.answer = 'second-factor-required';
+      if (reason === 'second-factor-required' || reason === 'business-id-recheck') {
+        prerequisites.answer = reason;
+      }
       const before = await cursor();
       await run();
       expect(payouts.rows.size).toBe(1);
@@ -590,11 +592,11 @@ describe.each([['AU'], ['ZZ']] as const)('payouts in market %s', (code) => {
       expect(only().slotAt.toString()).toBe(Temporal.Instant.from(fixture.slot).toString());
     });
 
-    it('pays nothing against the live provider while the prerequisites are unwired', async () => {
+    it('pays nothing on an answer of the prerequisites that it does not know', async () => {
       await addSeller();
       await makeAuto(10000n);
       await addOrder(ORDER_1, 20000n);
-      deps = { ...deps, prerequisites: new UnwiredPayoutPrerequisites(true) };
+      prerequisites.answer = 'a-new-answer' as never;
       const summary = await run();
       expect(summary).toMatchObject({ created: 0, instructed: 0, skipped: 1 });
       expect(payments.instructed).toEqual([]);
@@ -1137,6 +1139,38 @@ describe.each([['AU'], ['ZZ']] as const)('payouts in market %s', (code) => {
       payments.ready.delete(SELLER_A);
       await run();
       expect(only()).toMatchObject({ state: 'voided', outcomeCode: 'voided.account-not-ready' });
+      expect(payments.instructed).toEqual([]);
+    });
+
+    it.each([
+      ['second-factor-required', 'voided.second-factor'],
+      ['business-id-recheck', 'voided.business-id-recheck'],
+    ] as const)('voids an approved payout on %s, before sending', async (answer, outcomeCode) => {
+      const payout = await waiting();
+      must(await approve(payout.id, '20000'));
+      // The void itself keeps the reason: the second look of the same run gets no answer.
+      let looks = 0;
+      const check = () => Promise.resolve(looks++ === 0 ? answer : ('unavailable' as const));
+      deps = { ...deps, prerequisites: { check } };
+      await run();
+      expect(only()).toMatchObject({ state: 'voided', outcomeCode });
+      expect(payments.instructed).toEqual([]);
+      expect(
+        must(await new ViewNextPayout(gate, deps).execute(sellerCtx, undefined)).blockReason,
+      ).toBe(answer);
+    });
+
+    it('keeps an approved payout waiting while the prerequisites cannot be read, and alerts on a fault', async () => {
+      const payout = await waiting();
+      must(await approve(payout.id, '20000'));
+      prerequisites.answer = 'unavailable';
+      expect(await run()).toMatchObject({ skipped: 1, voided: 0 });
+      deps = {
+        ...deps,
+        prerequisites: { check: () => Promise.reject(new Error('identity is down')) },
+      };
+      expect(await run()).toMatchObject({ failed: 1, alerts: 1, voided: 0 });
+      expect(only().state).toBe('approved');
       expect(payments.instructed).toEqual([]);
     });
 
@@ -1733,6 +1767,18 @@ describe.each([['AU'], ['ZZ']] as const)('payouts in market %s', (code) => {
       expect(view.blockReason).toBe(reason);
       if (reason === 'zone-missing') expect(view.slotAt).toBeNull();
     });
+
+    it.each(['second-factor-required', 'business-id-recheck'] as const)(
+      'tells the seller that %s holds the payout',
+      async (answer) => {
+        await addSeller();
+        await makeAuto(10000n);
+        await addOrder(ORDER_1, 20000n);
+        prerequisites.answer = answer;
+        await run();
+        expect(must(await next()).blockReason).toBe(answer);
+      },
+    );
 
     it('remembers a reason the last evaluation found until the next one', async () => {
       await addSeller();

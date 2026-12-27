@@ -182,6 +182,7 @@ import {
 } from './presentation/tax-registration.controller';
 import { APPROVED_SELLERS_PAGE_READER } from './application/ports/approved-sellers.reader';
 import { SETUP_PROGRESS_READER } from './application/ports/setup-progress.reader';
+import { APPROVED_NUMBER_CHECK_READER } from './application/ports/approved-number-check.reader';
 import { TAX_REGISTRATION_READER } from './application/ports/tax-registration.reader';
 import { ADMIN_FLAG_REPOSITORY } from './application/ports/admin-flag.repository';
 import { BUSINESS_MATCH_READER } from './application/ports/business-match.reader';
@@ -447,6 +448,7 @@ import {
 } from './contracts/approved-sellers.contract';
 import { ApprovedSellersQuery } from './application/use-cases/approved-sellers.use-case';
 import { SellerSetupProgressQuery } from './application/use-cases/seller-setup-progress.use-case';
+import { BusinessRecheckQuery } from './application/use-cases/business-recheck.use-case';
 import { SellerTaxRegistration } from './application/use-cases/seller-tax-registration.use-case';
 import { RequestedBusinessActivitiesOwn } from './application/use-cases/requested-business-activities-own.use-case';
 import { SellingEligibilitySystem } from './application/use-cases/selling-eligibility-system.use-case';
@@ -459,6 +461,10 @@ import {
   SELLER_SETUP_PROGRESS,
   type SellerSetupProgressReader,
 } from './contracts/seller-setup-progress.contract';
+import {
+  SELLER_BUSINESS_RECHECK,
+  type SellerBusinessRecheckReader,
+} from './contracts/seller-business-recheck.contract';
 import {
   SELLER_TAX_REGISTRATION,
   type SellerTaxRegistrationReader,
@@ -612,6 +618,7 @@ const PORT = {
   termsRequests: TERMS_REQUEST_REPOSITORY,
   unregisteredTopic: UNREGISTERED_SELLERS_TOPIC,
   taxRegistrations: TAX_REGISTRATION_READER,
+  approvedNumbers: APPROVED_NUMBER_CHECK_READER,
   setupProgress: SETUP_PROGRESS_READER,
   approvedSellers: APPROVED_SELLERS_PAGE_READER,
   outbox: OUTBOX_WRITER,
@@ -1439,6 +1446,13 @@ const REVIEW_DECISION_PORTS = {
       clock: true,
     }),
     useCaseProvider(SellerTaxRegistration, { unitOfWork: true, taxRegistrations: true }),
+    useCaseProvider(BusinessRecheckQuery, {
+      unitOfWork: true,
+      approvedNumbers: true,
+      registerLookups: true,
+      registerPolicy: true,
+      clock: true,
+    }),
     useCaseProvider(ApprovedSellersQuery, { unitOfWork: true, approvedSellers: true }),
     useCaseProvider(SellerSetupProgressQuery, { unitOfWork: true, setupProgress: true }),
     useCaseProvider(ApprovedSellerZones, { unitOfWork: true, revisions: true }),
@@ -2643,6 +2657,14 @@ const REVIEW_DECISION_PORTS = {
           registration.execute(context, { sellerIds, at }),
       }),
     },
+    // Only the payout adapter of commission-payouts may import this one (dependency-cruiser).
+    {
+      provide: SELLER_BUSINESS_RECHECK,
+      inject: [BusinessRecheckQuery],
+      useFactory: (rechecks: BusinessRecheckQuery): SellerBusinessRecheckReader => ({
+        businessRechecksOf: (context, sellerIds) => rechecks.execute(context, { sellerIds }),
+      }),
+    },
     {
       provide: APPROVED_SELLERS,
       inject: [ApprovedSellersQuery],
@@ -2894,6 +2916,7 @@ const REVIEW_DECISION_PORTS = {
     SELLER_AI_SWITCH,
     APPROVED_SELLER_ZONES,
     SELLER_TAX_REGISTRATION,
+    SELLER_BUSINESS_RECHECK,
     APPROVED_SELLERS,
     SELLER_SETUP_PROGRESS,
     STORE_TEXT_CLAIM_CHECK,

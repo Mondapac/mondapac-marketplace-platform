@@ -60,6 +60,7 @@ const LASTING_REASONS: readonly BlockReason[] = [
   'cooling-off',
   'payouts-paused',
   'second-factor-required',
+  'business-id-recheck',
 ];
 
 /** When the next payout is looked at, and its terms; null: no usable schedule or terms. */

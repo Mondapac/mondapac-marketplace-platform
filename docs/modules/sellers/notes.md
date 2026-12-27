@@ -776,3 +776,11 @@ the first time and was first approved. Only for reporting's sign-up funnel: ids 
 - **Audit.** `sellers.tax-report.sent` and `.closed`: ids, the answer and the outcome, never a number or a text.
 - **Not here.** Attaching the document (FE-20261227-tax-report-document) and a message about the outcome (FE-20261227-tax-report-outcome-mail).
 - **Release.** Migration, then API and worker, then both panels.
+
+## The business number before a payout (accounting 1.7, 2026-12-27)
+
+- `SELLER_BUSINESS_RECHECK.businessRechecksOf` (rule `system`, only for the payout run) reads the stored register answers
+  about the number of the APPROVED revision; it asks the register nothing. Rules: `domain/business-recheck.ts`.
+- An "active" answer counts for two rounds of the monthly check, 60 days at most, so a seller is not held on the days
+  the monthly check needs to get round. A definite negative counts at any age until a later "active".
+- `no-register` when the Market has no register; the payout side decides what that means.
