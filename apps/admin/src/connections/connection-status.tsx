@@ -23,13 +23,24 @@ export function connectionStatus({ source, reason, check }: Connection): Status 
   return check === null || check.outcome === 'no-answer' ? 'not-checked' : check.outcome;
 }
 
-/** The status of a connection, with where its key comes from when that is the server. */
+/** Whether the service signs its events and none came yet with the secret in use. */
+export const waitsForEvent = ({ source, fields }: Connection): boolean =>
+  source !== 'none' &&
+  fields.some(({ webhook, set, firstEventAt }) => webhook && set && !firstEventAt);
+
+/**
+ * The status of a connection, with where its key comes from when that is the server, and whether its
+ * first event is still to come: only an event shows that the webhook secret is right.
+ */
 export function ConnectionStatus({ connection }: { readonly connection: Connection }) {
   const t = useTranslations('connections');
   const status = connectionStatus(connection);
   return (
     <span className="inline-flex flex-wrap gap-2 max-lg:justify-end">
       <Badge tone={TONES[status]}>{t(`status.${status}`)}</Badge>
+      {waitsForEvent(connection) ? (
+        <Badge tone="neutral">{t('status.waiting-for-event')}</Badge>
+      ) : null}
       {connection.source === 'server' ? <Badge tone="neutral">{t('from-server')}</Badge> : null}
     </span>
   );

@@ -24,13 +24,16 @@ import { connectionsOf, type Connection, type ConnectionChange } from './types.t
 const call = vi.mocked(callApi);
 const GUID = '0a1b2c3d-1111-2222-3333-0123456741c7';
 const BASE = 'settings/admin/connections';
+/** What a field has when the service signs no events with it. */
+const PLAIN = { set: true, webhook: false, firstEventAt: null };
 const EMPTY: Connection = {
   service: 'abn-lookup',
   scope: 'market',
   version: 0,
   source: 'none',
   reason: 'not-set',
-  fields: [{ code: 'guid', kind: 'secret', hint: null, value: null, optional: false }],
+  fields: [{ code: 'guid', kind: 'secret', hint: null, value: null, optional: false, ...PLAIN }],
+  overlapUntil: null,
   lastAction: null,
   updatedAt: null,
   updatedBy: null,
@@ -47,7 +50,7 @@ const SAVED: Connection = {
   version: 2,
   source: 'panel',
   reason: null,
-  fields: [{ code: 'guid', kind: 'secret', hint: '41c7', value: null, optional: false }],
+  fields: [{ code: 'guid', kind: 'secret', hint: '41c7', value: null, optional: false, ...PLAIN }],
   lastAction: 'replaced',
   updatedAt: '2026-12-27T09:12:00Z',
   updatedBy: 'Ada Admin',
@@ -125,6 +128,9 @@ describe('the list', () => {
   it('has the words of every service it knows, and leaves out one it does not', () => {
     for (const { code } of CONNECTION_SERVICES) {
       expect(messages.connections.service).toHaveProperty(code);
+      expect(messages.notifications.kind['connection-changed']).toContain(
+        ` ${code.replaceAll('-', '_')} {<strong>`,
+      );
     }
     expect(connectionsOf({ services: [EMPTY, { ...EMPTY, service: 'new-one' }] })).toEqual([EMPTY]);
     expect(connectionsOf({})).toBeNull();
@@ -161,8 +167,8 @@ describe('a service with values that are no secret', () => {
   const MAPS: Connection = {
     ...EMPTY,
     fields: [
-      { code: 'guid', kind: 'public', hint: null, value: null, optional: false },
-      { code: 'style', kind: 'public', hint: null, value: null, optional: true },
+      { code: 'guid', kind: 'public', hint: null, value: null, optional: false, ...PLAIN },
+      { code: 'style', kind: 'public', hint: null, value: null, optional: true, ...PLAIN },
     ],
   };
 
@@ -172,7 +178,9 @@ describe('a service with values that are no secret', () => {
     try {
       mount({
         ...SAVED,
-        fields: [{ code: 'guid', kind: 'public', hint: 'gets', value: TOKEN, optional: false }],
+        fields: [
+          { code: 'guid', kind: 'public', hint: 'gets', value: TOKEN, optional: false, ...PLAIN },
+        ],
       });
       expect(screen.getByText(TOKEN)).toBeTruthy();
       press('Copy Authentication GUID');
@@ -391,5 +399,77 @@ describe('a service with a key', () => {
     expect(screen.getByRole('link', { name: 'Open ABN Lookup' }).getAttribute('href')).toMatch(
       /^https:\/\/abr\.business\.gov\.au\//,
     );
+  });
+
+  describe('of a courier that signs its events', () => {
+    const secret = { kind: 'secret', value: null, optional: false, set: true } as const;
+    const DRIVE: Connection = {
+      ...SAVED,
+      service: 'mondapac-drive',
+      fields: [
+        { ...secret, code: 'api-key', hint: 'a1b2', webhook: false, firstEventAt: null },
+        { ...secret, code: 'webhook-secret', hint: 'c3d4', webhook: true, firstEventAt: null },
+      ],
+      restorableHints: null,
+      restorableUntil: null,
+    };
+    const [apiKey, hook] = DRIVE.fields as [
+      Connection['fields'][number],
+      Connection['fields'][number],
+    ];
+
+    it('says that no event came yet, and until when the old secret counts', () => {
+      mount({ ...DRIVE, overlapUntil: '2026-12-28T09:12:00Z' });
+      expect(screen.getByText('Working')).toBeTruthy();
+      expect(screen.getByText('Waiting for first event')).toBeTruthy();
+      expect(
+        screen.getByText(/^No event signed with it has come .* also counts until 28 Dec 2026/),
+      ).toBeTruthy();
+      press('Replace key');
+      expect(
+        within(screen.getByRole('dialog')).getByText(/old webhook secret still count for 24 hours/),
+      ).toBeTruthy();
+    });
+
+    it('says when the first one came', () => {
+      const came = { ...hook, firstEventAt: '2026-12-27T10:00:00Z' };
+      mount({ ...DRIVE, fields: [apiKey, came] });
+      expect(screen.queryByText('Waiting for first event')).toBeNull();
+      expect(screen.getByText(/^First event: 27 Dec 2026/)).toBeTruthy();
+    });
+
+    it('waits for no event with a secret the server does not have', () => {
+      mount({ ...DRIVE, source: 'server', fields: [apiKey, { ...hook, hint: null, set: false }] });
+      expect(screen.getByText('Not set')).toBeTruthy();
+      expect(screen.queryByText('Waiting for first event')).toBeNull();
+    });
+
+    it('says before anything is typed that a pilot keeps no key of a courier', () => {
+      mount({
+        ...EMPTY,
+        service: 'mondapac-drive',
+        fields: DRIVE.fields.map((field) => ({ ...field, set: false, hint: null })),
+        blockedBy: 'settings.connection-high-risk',
+      });
+      expect(screen.getByText(/can't keep the keys of Mondapac Drive/)).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Test and save' })).toBeNull();
+    });
+
+    it('names the field whose value counts for another one', async () => {
+      answers(
+        DRIVE,
+        refused('validation.failed', 422, {
+          fields: [{ path: 'values.webhook-secret', code: 'counts-already' }],
+        }),
+      );
+      mount(DRIVE);
+      press('Replace key');
+      const dialog = screen.getByRole('dialog');
+      fireEvent.change(within(dialog).getByLabelText('New webhook secret'), {
+        target: { value: 'canary-hook' },
+      });
+      press('Test and save', dialog);
+      expect(await within(dialog).findByText(/another key of this service/)).toBeTruthy();
+    });
   });
 });

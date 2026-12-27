@@ -9,6 +9,7 @@ import type {
   RealTimeCarrierSettings,
 } from '../application/ports/carrier-policy';
 import type { FleetCapabilities, FleetCode } from '../domain/fleet';
+import type { CourierKeysOf } from './courier-keys';
 import { capabilitiesOf, type FleetEntry } from './fleet-config';
 
 const DEFAULT_PARCEL: ParcelDefaults = {
@@ -32,30 +33,26 @@ export type RealTimeCarrierConfig = NonNullable<
 >;
 
 /**
- * The real-time carrier of a Market from `shipping.realTimeCarrier`, on only when the Region
- * Stack also holds the carrier's API key and webhook secret for that Market (fail closed).
+ * The real-time carrier of a Market from `shipping.realTimeCarrier`, on only when the
+ * carrier's API key and webhook secret are set too, in the panel or on the server (fail closed).
+ * They are asked for on every call; nothing of a key is kept.
  */
 export class ConfigCarrierPolicy implements CarrierPolicy {
   constructor(
     private readonly markets: MarketRegistry,
     private readonly areas: ServiceAreaReader,
-    private readonly secrets: {
-      readonly apiKeys: Readonly<Record<string, string>>;
-      readonly webhookSecrets: Readonly<Record<string, string>>;
-    },
+    private readonly keysOf: CourierKeysOf,
   ) {}
 
   /** The raw section, for the adapter: null when the carrier is off for the Market. */
   config(marketId: MarketId): RealTimeCarrierConfig | null {
     const settings = this.markets.get(marketId).shipping?.realTimeCarrier;
-    if (
-      settings === undefined ||
-      !Object.hasOwn(this.secrets.apiKeys, marketId) ||
-      !Object.hasOwn(this.secrets.webhookSecrets, marketId)
-    ) {
-      return null;
-    }
-    return settings;
+    return settings === undefined || this.keysOf(marketId) === null ? null : settings;
+  }
+
+  /** The API key for one call, or null when the carrier has none in the Market. */
+  apiKey(marketId: MarketId): string | null {
+    return this.keysOf(marketId)?.get('api-key') ?? null;
   }
 
   /**

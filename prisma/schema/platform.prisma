@@ -757,6 +757,7 @@ model ServiceConnectionValue {
   previousOf ServiceConnection[]        @relation("ServiceConnectionPrevious")
   history    ServiceConnectionHistory[]
   checks     ServiceConnectionCheck[]
+  events     ServiceConnectionEvent[]
 
   @@id([marketId, id])
   @@unique([marketId, service, id])
@@ -834,5 +835,25 @@ model ServiceConnectionCheck {
   @@id([marketId, id])
   @@unique([marketId, service, valueId], map: "service_connection_checks_set_key")
   @@map("service_connection_checks")
+  @@schema("platform")
+}
+
+/// The first event signed with one webhook secret of a connection (ADR-0080 decision 6.4). Append-only.
+model ServiceConnectionEvent {
+  marketId     String   @map("market_id") @db.VarChar(8)
+  tenantId     String   @map("tenant_id")
+  id           String   @db.Uuid
+  service      String   @db.VarChar(40)
+  field        String   @db.VarChar(40)
+  /// Null: the server's own value.
+  valueId      String?  @map("value_id") @db.Uuid
+  firstEventAt DateTime @map("first_event_at") @db.Timestamptz(6)
+
+  value ServiceConnectionValue? @relation(fields: [marketId, valueId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict, map: "service_connection_events_value_fkey")
+
+  @@id([marketId, id])
+  @@unique([marketId, service, field, valueId], map: "service_connection_events_set_key")
+  @@index([marketId, valueId], map: "service_connection_events_value_idx")
+  @@map("service_connection_events")
   @@schema("platform")
 }

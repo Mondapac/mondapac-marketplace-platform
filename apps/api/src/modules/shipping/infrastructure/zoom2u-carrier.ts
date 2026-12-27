@@ -15,8 +15,8 @@ import type {
 } from '../application/ports/carrier-gateway';
 import { addressLineOf } from '../domain/carrier-stop';
 import type { ConfigZoom2uPolicy, Zoom2uConfig } from './config-zoom2u-policy';
+import { ZOOM2U_API_URLS } from '../../../platform/couriers/courier-apis';
 import {
-  ZOOM2U_API_URLS,
   type Zoom2uCallFailure,
   type Zoom2uEndpoint,
   type Zoom2uHttpClient,

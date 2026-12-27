@@ -30,6 +30,12 @@ export interface ConnectionField {
   readonly value: string | null;
   /** A first save may leave it blank: the service then uses its standard value. */
   readonly optional: boolean;
+  /** False: the values in use have none for it; only the server's own set may lack one. */
+  readonly set: boolean;
+  /** The service signs its events with it. */
+  readonly webhook: boolean;
+  /** When the first event signed with the value in use came; null while none has. */
+  readonly firstEventAt: string | null;
 }
 
 export interface Connection {
@@ -41,6 +47,8 @@ export interface Connection {
   readonly source: 'panel' | 'server' | 'none';
   readonly reason: 'not-set' | 'removed' | 'unreadable' | 'starting' | null;
   readonly fields: readonly ConnectionField[];
+  /** Until when events signed with the secret before the last change count too; null: they don't. */
+  readonly overlapUntil: string | null;
   readonly lastAction: 'saved' | 'replaced' | 'restored' | 'removed' | 'leaked' | null;
   readonly updatedAt: string | null;
   readonly updatedBy: string | null;

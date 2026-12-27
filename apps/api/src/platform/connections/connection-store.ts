@@ -64,7 +64,16 @@ export interface ConnectionCheckRecord {
   readonly checkedBy: Id<'Account'>;
 }
 
-/** The four connection tables (ADR-0080). Every method runs in the open unit and in one Market. */
+/** The first event that came signed with one secret of one set of values. */
+export interface ConnectionFirstEvent {
+  readonly service: string;
+  readonly field: string;
+  /** Null: the server's own value. */
+  readonly valueId: Id<'ServiceConnectionValue'> | null;
+  readonly firstEventAt: Temporal.Instant;
+}
+
+/** The five connection tables (ADR-0080). Every method runs in the open unit and in one Market. */
 export interface ConnectionStore {
   list(market: MarketContext): Promise<readonly ConnectionRecord[]>;
   find(market: MarketContext, service: string): Promise<ConnectionRecord | null>;
@@ -103,6 +112,17 @@ export interface ConnectionStore {
     market: MarketContext,
     id: Id<'ServiceConnectionCheck'>,
     check: ConnectionCheckRecord,
+  ): Promise<void>;
+  /** The first signed event of each secret of these sets, and of the server's own values. */
+  firstEvents(
+    market: MarketContext,
+    valueIds: readonly Id<'ServiceConnectionValue'>[],
+  ): Promise<readonly ConnectionFirstEvent[]>;
+  /** Keeps a first event; one that is already there stays. */
+  saveFirstEvent(
+    market: MarketContext,
+    id: Id<'ServiceConnectionEvent'>,
+    event: ConnectionFirstEvent,
   ): Promise<void>;
 }
 

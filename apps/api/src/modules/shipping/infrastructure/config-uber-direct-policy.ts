@@ -1,17 +1,11 @@
 import type { MarketContext, MarketId } from '@mondapac/shared-kernel';
 import type { MarketConfig } from '../../../platform/market-config/market-config';
 import type { MarketRegistry } from '../../../platform/market-config/market-registry';
+import type { CourierKeysOf } from './courier-keys';
 import type { CarrierMethod } from '../domain/booking-service';
 import type { FleetCapabilities } from '../domain/fleet';
 
 export type UberDirectConfig = NonNullable<NonNullable<MarketConfig['shipping']>['uberDirect']>;
-
-/** The Uber Direct credentials of the Region Stack, as `MARKET=value` maps (see `AppConfig`). */
-export interface UberDirectCredentials {
-  readonly customerIds: Readonly<Record<string, string>>;
-  readonly clientIds: Readonly<Record<string, string>>;
-  readonly clientSecrets: Readonly<Record<string, string>>;
-}
 
 /** What one Market's Uber Direct is, ready for a call: settings, credentials and the country. */
 export interface UberDirectMarketSettings {
@@ -22,17 +16,18 @@ export interface UberDirectMarketSettings {
   readonly customerId: string;
   readonly clientId: string;
   readonly clientSecret: string;
+  readonly revision: string;
 }
 
 /**
  * Uber Direct's settings of a Market from `shipping.uberDirect`, on only when the section says
- * `enabled`, the Market has an address country and the Region Stack holds all three credentials
- * (fail closed: absent means off).
+ * `enabled`, the Market has an address country and its keys are set, in the panel or on
+ * the server (fail closed: absent means off). Asked on every call; nothing of a key is kept.
  */
 export class ConfigUberDirectPolicy {
   constructor(
     private readonly markets: MarketRegistry,
-    private readonly credentials: UberDirectCredentials,
+    private readonly keysOf: CourierKeysOf,
   ) {}
 
   /** The settings for a call, or null when Uber Direct is off for the Market. */
@@ -40,28 +35,17 @@ export class ConfigUberDirectPolicy {
     const market = this.markets.get(marketId);
     const config = market.shipping?.uberDirect;
     const country = market.customers?.address.countryCode;
-    const pick = (values: Readonly<Record<string, string>>): string | undefined =>
-      Object.hasOwn(values, marketId) ? values[marketId] : undefined;
-    const customerId = pick(this.credentials.customerIds);
-    const clientId = pick(this.credentials.clientIds);
-    const clientSecret = pick(this.credentials.clientSecrets);
-    if (
-      config === undefined ||
-      !config.enabled ||
-      country === undefined ||
-      customerId === undefined ||
-      clientId === undefined ||
-      clientSecret === undefined
-    ) {
-      return null;
-    }
+    if (config === undefined || !config.enabled || country === undefined) return null;
+    const keys = this.keysOf(marketId);
+    if (keys === null) return null;
     return {
       config,
       country,
       currency: market.defaultCurrency,
-      customerId,
-      clientId,
-      clientSecret,
+      customerId: keys.get('customer-id'),
+      clientId: keys.get('client-id'),
+      clientSecret: keys.get('client-secret'),
+      revision: keys.revision,
     };
   }
 

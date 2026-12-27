@@ -40,6 +40,7 @@ import {
   type CheckOutcome,
   type Connection,
   type ConnectionChange,
+  type ConnectionField,
 } from './types.ts';
 import { useConnectionProblem, useConnectionValues } from './use-connection-values.ts';
 
@@ -161,7 +162,7 @@ export function ConnectionPanel({
     ),
     blocked === null ? null : (
       <Banner key="blocked" tone="attention">
-        {t(`error.${blocked}`, { service: name })}
+        {t(blocked === 'high-risk' ? 'high-risk-service' : `error.${blocked}`, { service: name })}
       </Banner>
     ),
     connection.reason === 'unreadable' || connection.reason === 'starting' ? (
@@ -178,6 +179,19 @@ export function ConnectionPanel({
       </Banner>
     ) : null,
   ].filter((node) => node !== null);
+
+  /** What tells that a webhook secret is right, and how long the one before it still counts. */
+  const webhookHelp = ({ webhook, set, firstEventAt }: ConnectionField) =>
+    webhook && set ? (
+      <>
+        {firstEventAt === null
+          ? t('webhook.waiting', { service: name })
+          : t('webhook.first-event', { at: instant(firstEventAt) })}
+        {connection.overlapUntil === null
+          ? null
+          : ` ${t('webhook.overlap', { at: instant(connection.overlapUntil) })}`}
+      </>
+    ) : undefined;
 
   const market =
     connection.scope === 'market' ? (
@@ -242,8 +256,10 @@ export function ConnectionPanel({
             {connection.fields.map((field) => {
               const label = t(`${words}.field.${field.code}.label`);
               return (
-                <SettingRow key={field.code} plain label={label}>
-                  {field.value !== null ? (
+                <SettingRow key={field.code} plain label={label} help={webhookHelp(field)}>
+                  {!field.set ? (
+                    <span className="text-sm">{t('status.not-set')}</span>
+                  ) : field.value !== null ? (
                     <PublicValue label={label} value={field.value} />
                   ) : (
                     <span className="text-sm">

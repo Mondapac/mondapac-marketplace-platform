@@ -7,6 +7,7 @@ import type {
   ConnectionAction,
   ConnectionChange,
   ConnectionCheckRecord,
+  ConnectionFirstEvent,
   ConnectionHistoryRecord,
   ConnectionRecord,
   ConnectionStore,
@@ -31,8 +32,8 @@ const erased = (at: Temporal.Instant) => ({
 });
 
 /**
- * {@link ConnectionStore} on the four connection tables (ADR-0080; migrations
- * 20261225189800 and 20261225189810). Every statement goes through `tx(market)`, so the market
+ * {@link ConnectionStore} on the five connection tables (ADR-0080; migrations
+ * 20261225189800, 20261225189810 and 20261225192600). Every statement goes through `tx(market)`, so the market
  * guard pins it to the unit's Market. The tables are reserved to this folder
  * (scripts/check-prisma-boundaries.mjs, CONNECTION_TABLES).
  */
@@ -236,6 +237,34 @@ export class PrismaConnectionStore implements ConnectionStore {
     // The first row of a set that two tests write at once: one is skipped, then updated.
     await checks.createMany({ data: [{ ...set, id, ...last }], skipDuplicates: true });
     await checks.updateMany({ where: set, data: last });
+  }
+
+  async firstEvents(
+    market: MarketContext,
+    valueIds: readonly Id<'ServiceConnectionValue'>[],
+  ): Promise<readonly ConnectionFirstEvent[]> {
+    const rows = await this.prisma.tx(market).serviceConnectionEvent.findMany({
+      where: { ...scopeOf(market), OR: [{ valueId: { in: [...valueIds] } }, { valueId: null }] },
+    });
+    return rows.map((row) => ({
+      service: row.service,
+      field: row.field,
+      valueId: row.valueId as Id<'ServiceConnectionValue'> | null,
+      firstEventAt: instantOf(row.firstEventAt),
+    }));
+  }
+
+  async saveFirstEvent(
+    market: MarketContext,
+    id: Id<'ServiceConnectionEvent'>,
+    { service, field, valueId, firstEventAt }: ConnectionFirstEvent,
+  ): Promise<void> {
+    await this.prisma.tx(market).serviceConnectionEvent.createMany({
+      data: [
+        { ...scopeOf(market), id, service, field, valueId, firstEventAt: dateOf(firstEventAt) },
+      ],
+      skipDuplicates: true,
+    });
   }
 }
 

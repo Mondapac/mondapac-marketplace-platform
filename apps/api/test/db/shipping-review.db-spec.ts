@@ -135,10 +135,11 @@ describe.each(TEST_MARKETS)('delivery reviews in market %s (database)', (code) =
       fleets: new ListRegistry([]),
       selection: new PrismaFleetSelectionRepository(prisma),
       deliverySettings: new PrismaDeliverySettingsRepository(prisma),
-      carrierPolicy: new ConfigCarrierPolicy(markets, new FixedServiceAreaReader(areas), {
-        apiKeys: {},
-        webhookSecrets: {},
-      }),
+      carrierPolicy: new ConfigCarrierPolicy(
+        markets,
+        new FixedServiceAreaReader(areas),
+        () => null,
+      ),
       quotes: undefined as never,
       ledger: undefined as never,
       pickups: undefined as never,

@@ -1,7 +1,7 @@
-import { createHmac } from 'node:crypto';
 import { err, ok } from '@mondapac/shared-kernel';
 import type { Clock, Result } from '@mondapac/shared-kernel';
 import type { CircuitBreaker, CircuitBreakerSettings } from './circuit-breaker';
+import { buildDoorDashJwt } from '../../../platform/couriers/courier-apis';
 import { boundedJson, type DriveFetch, type Sleep } from './drive-http-client';
 
 /** `fetch`, narrowed as the Drive client's is plus PUT (cancel), so tests can pass a fake. */
@@ -10,11 +10,7 @@ export type DoorDashFetch = (
   init: Omit<Parameters<DriveFetch>[1], 'method'> & { method: 'GET' | 'POST' | 'PUT' },
 ) => ReturnType<DriveFetch>;
 
-/** DoorDash's API host (developer.doordash.com); fixed, never from configuration. */
-export const DOORDASH_API_URL = 'https://openapi.doordash.com';
-
-/** A token lives this long (DoorDash allows up to 1800 s) and is replaced shortly before it ends. */
-export const JWT_LIFETIME_SECONDS = 300;
+/** A token is replaced this long before it ends. */
 export const JWT_EARLY_REFRESH_MS = 60_000;
 
 /** One Market's DoorDash Drive connection. Holds the signing secret: never logged or put in an error. */
@@ -25,6 +21,8 @@ export interface DoorDashDriveEndpoint {
   readonly keyId: string;
   /** The key's secret, base64url; decoded to bytes it is the HMAC key. */
   readonly signingSecret: string;
+  /** Another text after a change of the keys: a token signed with the last ones is not used again. */
+  readonly revision: string;
   readonly timeoutMs: number;
   readonly maxAttempts: number;
   readonly backoffMs: number;
@@ -40,35 +38,8 @@ export type DoorDashCallFailure =
   'unavailable' | 'refused' | 'unauthorized' | 'not-sent' | 'conflict';
 export type DoorDashCallKind = 'quote' | 'book' | 'cancel' | 'status';
 
-const b64url = (value: string | Buffer): string => Buffer.from(value).toString('base64url');
-
-/**
- * DoorDash's per-request JWT: HS256, header `dd-ver: DD-JWT-V1`, claims `aud: doordash`, the
- * developer id (`iss`), the key id (`kid`), `iat` and `exp` (at most 1800 s later). Built from
- * the given instant (the injected Clock's), signed with the base64url-decoded secret.
- */
-export function buildDoorDashJwt(
-  credentials: Pick<DoorDashDriveEndpoint, 'developerId' | 'keyId' | 'signingSecret'>,
-  nowSeconds: number,
-): { readonly jwt: string; readonly expiresAtSeconds: number } {
-  const header = b64url(JSON.stringify({ alg: 'HS256', typ: 'JWT', 'dd-ver': 'DD-JWT-V1' }));
-  const expiresAtSeconds = nowSeconds + JWT_LIFETIME_SECONDS;
-  const claims = b64url(
-    JSON.stringify({
-      aud: 'doordash',
-      iss: credentials.developerId,
-      kid: credentials.keyId,
-      iat: nowSeconds,
-      exp: expiresAtSeconds,
-    }),
-  );
-  const signature = createHmac('sha256', Buffer.from(credentials.signingSecret, 'base64url'))
-    .update(`${header}.${claims}`)
-    .digest('base64url');
-  return { jwt: `${header}.${claims}.${signature}`, expiresAtSeconds };
-}
-
 interface CachedJwt {
+  readonly revision: string;
   readonly jwt: string;
   /** Epoch milliseconds from which the token is no longer used. */
   readonly usableUntil: number;
@@ -151,12 +122,12 @@ export class DoorDashDriveHttpClient {
 
   /** The cached JWT of the Market's key, or a new one signed now. */
   private token(endpoint: DoorDashDriveEndpoint): string {
-    const cacheKey = `${endpoint.marketId}|${endpoint.developerId}|${endpoint.keyId}`;
     const nowMs = this.clock.now().epochMilliseconds;
-    const cached = this.#tokens.get(cacheKey);
-    if (cached !== undefined && nowMs < cached.usableUntil) return cached.jwt;
+    const cached = this.#tokens.get(endpoint.marketId);
+    if (cached?.revision === endpoint.revision && nowMs < cached.usableUntil) return cached.jwt;
     const built = buildDoorDashJwt(endpoint, Math.floor(nowMs / 1000));
-    this.#tokens.set(cacheKey, {
+    this.#tokens.set(endpoint.marketId, {
+      revision: endpoint.revision,
       jwt: built.jwt,
       usableUntil: built.expiresAtSeconds * 1000 - JWT_EARLY_REFRESH_MS,
     });

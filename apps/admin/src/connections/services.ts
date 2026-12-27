@@ -8,8 +8,8 @@ export interface ConnectionServiceInfo {
    * `switch-page` text); absent for a service that is always on. A key never moves the switch.
    */
   readonly switchHref?: string;
-  /** Where a key is made and cancelled, at the provider. */
-  readonly providerUrl: string;
+  /** Where a key is made and cancelled, at the provider; absent for a service of our own. */
+  readonly providerUrl?: string;
 }
 
 export const CONNECTION_SERVICES = [
@@ -18,7 +18,26 @@ export const CONNECTION_SERVICES = [
     switchHref: '/settings/seller-sign-up#setting-seller-register-lookup',
     providerUrl: 'https://abr.business.gov.au/Tools/WebServices',
   },
+  { code: 'mondapac-drive', switchHref: '/settings/fleets' },
+  {
+    code: 'uber-direct',
+    switchHref: '/settings/fleets',
+    providerUrl: 'https://direct.uber.com/',
+  },
+  { code: 'zoom2u', switchHref: '/settings/fleets', providerUrl: 'https://www.zoom2u.com.au/' },
+  {
+    code: 'doordash-drive',
+    switchHref: '/settings/fleets',
+    providerUrl: 'https://developer.doordash.com/portal/',
+  },
+  {
+    code: 'auspost',
+    switchHref: '/settings/fleets',
+    providerUrl: 'https://developers.auspost.com.au/',
+  },
 ] as const satisfies readonly ConnectionServiceInfo[];
+
+export type ConnectionServiceCode = (typeof CONNECTION_SERVICES)[number]['code'];
 
 export const connectionService = (code: string): ConnectionServiceInfo | undefined =>
   CONNECTION_SERVICES.find((service) => service.code === code);

@@ -108,6 +108,9 @@ export function ReplaceDialog({
         <p className="m-0">
           {t(connection.source === 'panel' ? 'replace.body' : 'replace.server')}
         </p>
+        {connection.fields.some(({ webhook, set }) => webhook && set) ? (
+          <p className="m-0">{t('replace.webhook')}</p>
+        ) : null}
         <ConnectionProblemBanner
           problem={form.problem}
           goOnLabel={t('save-unchecked')}
@@ -369,10 +372,12 @@ export function RemoveDialog({
 /** Opens the provider's own site, where a key is made and cancelled. */
 export function ProviderLink({ service }: { readonly service: string }) {
   const t = useTranslations('connections');
+  const href = connectionService(service)?.providerUrl;
+  if (href === undefined) return null;
   return (
     <a
       className="self-start text-sm font-medium text-link underline focus-visible:outline-2 focus-visible:outline-focus"
-      href={connectionService(service)?.providerUrl}
+      href={href}
       target="_blank"
       rel="noreferrer"
     >

@@ -1,5 +1,7 @@
 import { Logger } from '@nestjs/common';
-import { testMarketContext } from '@mondapac/shared-kernel/testing';
+import { Temporal } from '@mondapac/shared-kernel';
+import { FixedClock, testMarketContext } from '@mondapac/shared-kernel/testing';
+import type { MarketConfig } from '../market-config/market-config';
 import {
   CONNECTION_CHECK_MAX_BYTES,
   ConnectionTester,
@@ -25,7 +27,12 @@ describe('ConnectionTester', () => {
   afterEach(() => jest.restoreAllMocks());
 
   const testWith = (fetchImpl: ConnectionFetch, service = ABN_LOOKUP_CONNECTION, timeoutMs = 200) =>
-    new ConnectionTester(fetchImpl, timeoutMs).test(service, marketId, { guid: GUID });
+    new ConnectionTester(
+      fetchImpl,
+      { get: () => ({}) as MarketConfig },
+      new FixedClock(Temporal.Instant.from('2026-12-27T01:00:00Z')),
+      timeoutMs,
+    ).test(service, marketId, { guid: GUID });
 
   describe('ABN Lookup', () => {
     const answer = (record: object) => `callback(${JSON.stringify(record)})`;

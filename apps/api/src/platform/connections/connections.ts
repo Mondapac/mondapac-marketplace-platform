@@ -1,4 +1,4 @@
-import type { MarketId } from '@mondapac/shared-kernel';
+import type { MarketId, Temporal } from '@mondapac/shared-kernel';
 import type { ConnectionValues } from './connection-values';
 
 /**
@@ -14,6 +14,11 @@ export type ConnectionState =
       /** Another text means another set of values: drop tokens and clients made from the last one. */
       readonly revision: string;
       readonly values: ConnectionValues;
+      /**
+       * Until when the signing secrets before the last change count too; null when none do. They are
+       * reached only through {@link Connections.signedWith}.
+       */
+      readonly overlapUntil: Temporal.Instant | null;
     }
   | {
       readonly source: 'none';
@@ -27,6 +32,18 @@ export type ConnectionState =
  */
 export interface Connections {
   stateOf(marketId: MarketId, service: string): ConnectionState;
+
+  /**
+   * Whether an event of the service is signed with a secret that counts now: the one in force, or the
+   * one before it for 24 hours. `matches` compares in constant time and is asked about each. A match
+   * with the one in force is remembered as the first event of these keys.
+   */
+  signedWith(
+    marketId: MarketId,
+    service: string,
+    field: string,
+    matches: (secret: string) => boolean,
+  ): boolean;
 }
 
 export const CONNECTIONS = Symbol('CONNECTIONS');

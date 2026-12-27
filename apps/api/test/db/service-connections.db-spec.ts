@@ -18,11 +18,12 @@ import { ownerTestDatabaseUrl, testDatabaseUrl } from './test-database';
 const T0 = Temporal.Instant.from('2026-12-27T01:00:00Z');
 const [CHECK, UNIQUE, RESTRICT, NO_PRIVILEGE] = ['23514', '23505', '23001', '42501'];
 const FOREIGN_KEY = '23503';
-const [VALUES, CONNECTIONS, HISTORY, CHECKS] = [
+const [VALUES, CONNECTIONS, HISTORY, CHECKS, EVENTS] = [
   'platform.service_connection_values',
   'platform.service_connections',
   'platform.service_connection_history',
   'platform.service_connection_checks',
+  'platform.service_connection_events',
 ];
 
 describe.each(TEST_MARKETS)('connections in market %s (database)', (code) => {
@@ -282,6 +283,48 @@ describe.each(TEST_MARKETS)('connections in market %s (database)', (code) => {
     await refused(app, `UPDATE ${CHECKS} SET value_id = NULL ${where}`, [service], NO_PRIVILEGE!);
     await refused(app, `UPDATE ${CHECKS} SET outcome = 'fine' ${where}`, [service], CHECK!);
     await refused(app, `DELETE FROM ${CHECKS} ${where}`, [service], NO_PRIVILEGE!);
+  });
+
+  it('keeps the first event of each secret, also when two servers write it at once', async () => {
+    const mine = await addDraft();
+    const event = (
+      valueId: Id<'ServiceConnectionValue'> | null,
+      minutes: number,
+      field = 'webhook-secret',
+      where = market,
+    ) =>
+      inUnit(
+        () =>
+          store.saveFirstEvent(where, ids.next<'ServiceConnectionEvent'>(), {
+            ...{ service, field, valueId, firstEventAt: T0.add({ minutes }) },
+          }),
+        where,
+      );
+    const kept = async (where = market) =>
+      (await inUnit(() => store.firstEvents(where, [mine]), where))
+        .filter((row) => row.service === service)
+        .map(({ valueId, field, firstEventAt }) => [valueId, field, firstEventAt.toString()]);
+    await Promise.all([event(mine, 1), event(mine, 1)]);
+    await event(mine, 5);
+    await event(null, 2);
+    await event(null, 3);
+    await event(mine, 4, 'other-secret');
+    const at = (minutes: number) => T0.add({ minutes }).toString();
+    expect(await kept()).toEqual(
+      expect.arrayContaining([
+        [mine, 'webhook-secret', at(1)],
+        [null, 'webhook-secret', at(2)],
+        [mine, 'other-secret', at(4)],
+      ]),
+    );
+    expect(await kept()).toHaveLength(3);
+    // Another Market sees none of it, and cannot keep an event of this Market's set.
+    expect(await kept(other)).toEqual([]);
+    await expect(event(mine, 1, 'webhook-secret', other)).rejects.toThrow();
+    const where = `WHERE service = $1`;
+    const rewrite = `UPDATE ${EVENTS} SET first_event_at = now() ${where}`;
+    await refused(app, rewrite, [service], NO_PRIVILEGE!);
+    await refused(app, `DELETE FROM ${EVENTS} ${where}`, [service], NO_PRIVILEGE!);
   });
 
   it('shows nothing of another Market', async () => {

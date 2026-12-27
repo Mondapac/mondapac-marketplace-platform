@@ -185,6 +185,7 @@ import {
   CONNECTION_TEST_LIMIT,
   type ConnectionTestLimit,
 } from './application/ports/connection-test-limit';
+import { connectionSwitches } from './infrastructure/connection-switches';
 import { SubjectConnectionTestLimit } from './infrastructure/subject-connection-test-limit';
 import { SubjectRateLimits } from '../../platform/rate-limit/subject-rate-limits';
 import { ConnectionTester } from '../../platform/connections/connection-check';
@@ -493,6 +494,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         ConnectionTester,
         CONNECTION_TEST_LIMIT,
         LiveBusinessRegisterSwitch,
+        MarketRegistry,
         ...PORTS.map(([, token]) => token),
       ],
       useFactory: (
@@ -508,13 +510,14 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         tester: ConnectionTester,
         testLimit: ConnectionTestLimit,
         register: LiveBusinessRegisterSwitch,
+        markets: MarketRegistry,
         ...values: unknown[]
       ) =>
         new type(gate, {
           ...{ settings: dependenciesOf(values), catalogue, store, vault, live, hosted },
           ...{ outbox, names, ids, tester, testLimit },
           // A service that another page switches on or off names its switch here.
-          switches: new Map([['abn-lookup', ({ marketId }) => register.isOn(marketId)]]),
+          switches: connectionSwitches(markets, register),
         }),
     })),
     {

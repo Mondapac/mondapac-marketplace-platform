@@ -11,6 +11,7 @@ import {
   connectionFallbacks,
   connectionHints,
   connectionIssues,
+  overlapIssues,
   type ConnectionCatalogue,
   type ConnectionFieldKind,
   type ConnectionScope,
@@ -30,6 +31,7 @@ import {
   type ConnectionVault,
   type ConnectionVaultMode,
 } from '../../../platform/connections/connection-vault';
+import type { ConnectionValues } from '../../../platform/connections/connection-values';
 import type { LiveConnections } from '../../../platform/connections/live-connections';
 import type { HostedMarketContexts } from '../../../platform/languages/hosted-market-contexts';
 import type { OutboxWriter } from '../../../platform/events/outbox-writer';
@@ -123,7 +125,15 @@ export interface ConnectionView {
     readonly value: string | null;
     /** Whether a first save may leave it blank: the field has a fallback. */
     readonly optional: boolean;
+    /** False: the values in use have none for it (the server's own set may lack one). */
+    readonly set: boolean;
+    /** The service signs its events with it. */
+    readonly webhook: boolean;
+    /** When the first event signed with the value in use came; null while none has. */
+    readonly firstEventAt: Temporal.Instant | null;
   }[];
+  /** Until when events signed with the secret before the last change count too; null: they don't. */
+  readonly overlapUntil: Temporal.Instant | null;
   readonly lastAction: ConnectionAction | null;
   readonly updatedAt: Temporal.Instant | null;
   readonly updatedBy: string | null;
@@ -174,7 +184,10 @@ function blockOf(
   if (service.scope === 'site' && deps.hosted.all().length > 1) {
     return 'settings.connection-shared-by-markets';
   }
-  return deps.vault.mode === 'none' ? 'settings.connections-no-key-store' : null;
+  if (deps.vault.mode === 'none') return 'settings.connections-no-key-store';
+  return deps.vault.mode === 'file' && service.highRisk === true
+    ? 'settings.connection-high-risk'
+    : null;
 }
 
 /** An admin reads the page: every declared service and what this server uses for it right now. */
@@ -193,6 +206,7 @@ export async function viewConnections(
       const values = await deps.store.values(market, ids);
       return ok({
         checks: await deps.store.checks(market, ids),
+        events: await deps.store.firstEvents(market, ids),
         records: new Map(records.map((row) => [row.service, row])),
         values: byId(values),
       });
@@ -200,7 +214,7 @@ export async function viewConnections(
     { readOnly: true },
   );
   if (!read.ok) return read;
-  const { records, values, checks } = read.value;
+  const { records, values, checks, events } = read.value;
   const names = await deps.names.namesOf(
     context,
     [...records.values()].map(({ updatedBy }) => updatedBy),
@@ -221,13 +235,21 @@ export async function viewConnections(
       version,
       source: state.source,
       reason: state.source === 'none' ? state.reason : null,
-      fields: service.fields.map(({ code, kind, fallback }) => ({
-        code,
-        kind,
+      fields: service.fields.map(({ code, kind, fallback, webhook = false }) => ({
+        ...{ code, kind, webhook },
         hint: current?.hints[code] ?? null,
-        value: kind === 'public' && state.source !== 'none' ? state.values.get(code) : null,
+        value:
+          kind === 'public' && state.source !== 'none' && state.values.has(code)
+            ? state.values.get(code)
+            : null,
         optional: fallback !== undefined,
+        set: state.source !== 'none' && state.values.has(code),
+        firstEventAt:
+          events.find(
+            (row) => row.service === service.code && row.field === code && row.valueId === inForce,
+          )?.firstEventAt ?? null,
       })),
+      overlapUntil: state.source === 'none' ? null : state.overlapUntil,
       lastAction: record?.lastAction ?? null,
       updatedAt: record?.updatedAt ?? null,
       updatedBy: record === null ? null : (names.get(record.updatedBy) ?? null),
@@ -367,7 +389,13 @@ export async function draftConnection(
         });
     }
     values = { ...connectionFallbacks(service), ...saved, ...entered };
-    const issues = connectionIssues(service, values);
+    const own = connectionIssues(service, values);
+    // The signing secrets of now count beside the new ones for a day, wherever they are kept.
+    if (record === null) await deps.live.refresh();
+    const inUse = deps.live.stateOf(market.marketId, service.code);
+    const before =
+      record === null && inUse.source === 'server' ? plainOf(service, inUse.values) : saved;
+    const issues = own.length > 0 ? own : overlapIssues(service, values, before);
     if (issues.length > 0) {
       return err({
         code: 'validation.failed',
@@ -422,6 +450,12 @@ export async function draftConnection(
     return ok({ id, subject: connectionDraftSubject(draft), expiresAt: draft.expiresAt! });
   });
 }
+
+/** The server's own set, without the fields it lacks. */
+const plainOf = (service: ConnectionService, values: ConnectionValues): PlainConnectionValues =>
+  Object.fromEntries(
+    service.fields.flatMap(({ code }) => (values.has(code) ? [[code, values.get(code)]] : [])),
+  );
 
 const saveCheck = (
   deps: ConnectionsDependencies,
@@ -479,7 +513,7 @@ export async function testConnection(
   const state = deps.live.stateOf(market.marketId, service.code);
   let plain: PlainConnectionValues;
   if (record === null && state.source === 'server') {
-    plain = Object.fromEntries(service.fields.map(({ code }) => [code, state.values.get(code)]));
+    plain = plainOf(service, state.values);
   } else if (current?.sealed != null) {
     const opened = await openStored(deps, market, service, current);
     if (!opened.ok) return opened;

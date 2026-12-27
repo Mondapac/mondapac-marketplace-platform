@@ -46,6 +46,8 @@ import { ReceiveCarrierWebhook } from './use-cases/receive-carrier-webhook.use-c
 import { RecordingSecurityEvents } from '../../../../test/support/recording-security-events';
 import { FixedServiceAreaReader } from '../../../platform/market-config/service-area-reader';
 import { declaredFleetAreas } from '../../../../test/support/fleet-areas';
+import { courierKeys } from '../../../../test/support/courier-keys';
+import { fixedWebhookSecrets } from '../infrastructure/courier-keys';
 
 // The `real_time_delivery` flows in memory on both Market fixtures (AU: Mondapac Drive around
 // greater-brisbane; ZZ: "Zed Courier" in zz-central only): the strategy, one booking per seller
@@ -153,9 +155,12 @@ describe.each([
           areas,
           declaredFleetAreas(() => deps.fleets),
         ),
-        secrets,
+        courierKeys({ 'api-key': secrets.apiKeys, 'webhook-secret': secrets.webhookSecrets }),
       ),
-      webhookSignature: new DriveWebhookSignature(secrets.webhookSecrets, clock),
+      webhookSignature: new DriveWebhookSignature(
+        fixedWebhookSecrets(secrets.webhookSecrets),
+        clock,
+      ),
     };
   };
 

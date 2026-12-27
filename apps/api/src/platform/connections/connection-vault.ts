@@ -42,7 +42,9 @@ export class ConnectionVault {
     values: PlainConnectionValues,
   ): 'no-key' | 'high-risk' | null {
     if (this.wrapper === null) return 'no-key';
-    return this.mode === 'file' && service.highRisk(values) ? 'high-risk' : null;
+    if (this.mode !== 'file') return null;
+    const { highRisk } = service;
+    return highRisk === true || highRisk(values) ? 'high-risk' : null;
   }
 
   async seal(

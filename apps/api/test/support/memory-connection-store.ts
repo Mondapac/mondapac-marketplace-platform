@@ -2,13 +2,14 @@ import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
 import type {
   ConnectionChange,
   ConnectionCheckRecord,
+  ConnectionFirstEvent,
   ConnectionHistoryRecord,
   ConnectionRecord,
   ConnectionStore,
   ConnectionValueRecord,
 } from '../../src/platform/connections/connection-store';
 
-/** The four connection tables in memory, with the rules of the real store (ADR-0080). */
+/** The five connection tables in memory, with the rules of the real store (ADR-0080). */
 export class MemoryConnectionStore implements ConnectionStore {
   readonly records = new Map<string, ConnectionRecord>();
   readonly sets = new Map<string, ConnectionValueRecord & { readonly marketId: string }>();
@@ -16,6 +17,7 @@ export class MemoryConnectionStore implements ConnectionStore {
   readonly kept = new Map<string, ConnectionCheckRecord & { readonly marketId: string }>();
   /** The services a unit locked, in order. */
   readonly locks: string[] = [];
+  readonly events = new Map<string, ConnectionFirstEvent & { readonly marketId: string }>();
   down = false;
 
   /** Keeps the rows of now; the answer puts them back. */
@@ -160,5 +162,26 @@ export class MemoryConnectionStore implements ConnectionStore {
       ...check,
       marketId: market.marketId,
     });
+  }
+  async firstEvents(
+    market: MarketContext,
+    valueIds: readonly Id<'ServiceConnectionValue'>[],
+  ): Promise<readonly ConnectionFirstEvent[]> {
+    await Promise.resolve();
+    this.#up();
+    return [...this.events.values()].filter(
+      ({ marketId, valueId }) =>
+        marketId === market.marketId && (valueId === null || valueIds.includes(valueId)),
+    );
+  }
+  async saveFirstEvent(
+    market: MarketContext,
+    _id: Id<'ServiceConnectionEvent'>,
+    event: ConnectionFirstEvent,
+  ): Promise<void> {
+    await Promise.resolve();
+    this.#up();
+    const key = [market.marketId, event.service, event.field, event.valueId ?? 'server'].join('|');
+    if (!this.events.has(key)) this.events.set(key, { ...event, marketId: market.marketId });
   }
 }

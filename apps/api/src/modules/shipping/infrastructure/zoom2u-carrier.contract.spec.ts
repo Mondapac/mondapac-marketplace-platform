@@ -9,18 +9,11 @@ import type {
 } from '../application/ports/carrier-gateway';
 import { MAX_ANSWER_BYTES } from './drive-http-client';
 import { CircuitBreaker } from './circuit-breaker';
-import {
-  ConfigZoom2uPolicy,
-  type Zoom2uConfig,
-  type Zoom2uCredentials,
-} from './config-zoom2u-policy';
+import { ConfigZoom2uPolicy, type Zoom2uConfig } from './config-zoom2u-policy';
 import { QUOTE_CACHE_MS, toFleetStatus, Zoom2uCarrier } from './zoom2u-carrier';
-import {
-  ZOOM2U_API_PREFIX,
-  ZOOM2U_API_URLS,
-  Zoom2uHttpClient,
-  type Zoom2uFetch,
-} from './zoom2u-http-client';
+import { ZOOM2U_API_PREFIX, ZOOM2U_API_URLS } from '../../../platform/couriers/courier-apis';
+import { Zoom2uHttpClient, type Zoom2uFetch } from './zoom2u-http-client';
+import { courierKeys } from '../../../../test/support/courier-keys';
 
 // The Zoom2u adapter against a mocked `fetch` (no network at all), on both Market fixtures
 // (AU: AUD, ZZ: JPY). The fake speaks the shape of Zoom2u's public API (developer.zoom2u.com):
@@ -30,7 +23,9 @@ import {
 const realMarkets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
 const T0 = Temporal.Instant.from('2026-10-24T10:00:00Z');
 const API_KEY = 'zoom2u.key_test_0123456789abcdef';
-const CREDENTIALS: Zoom2uCredentials = { apiKeys: { AU: API_KEY, ZZ: API_KEY } };
+const CREDENTIALS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  'api-key': { AU: API_KEY, ZZ: API_KEY },
+};
 const API = `${ZOOM2U_API_URLS.sandbox}${ZOOM2U_API_PREFIX}`;
 
 interface Seen {
@@ -160,7 +155,7 @@ describe.each([['AU'], ['ZZ']] as const)('Zoom2uCarrier in market %s', (code) =>
       return Promise.resolve();
     });
     return new Zoom2uCarrier(
-      new ConfigZoom2uPolicy(registryWith(override), credentials),
+      new ConfigZoom2uPolicy(registryWith(override), courierKeys(credentials)),
       http,
       clock,
     );
@@ -698,7 +693,7 @@ describe.each([['AU'], ['ZZ']] as const)('Zoom2uCarrier in market %s', (code) =>
     expect(configured.enabled).toBe(false);
     const http = new Zoom2uHttpClient(new CircuitBreaker(clock), zoom.fetch);
     const shippedOff = new Zoom2uCarrier(
-      new ConfigZoom2uPolicy(realMarkets, CREDENTIALS),
+      new ConfigZoom2uPolicy(realMarkets, courierKeys(CREDENTIALS)),
       http,
       clock,
     );
@@ -709,7 +704,7 @@ describe.each([['AU'], ['ZZ']] as const)('Zoom2uCarrier in market %s', (code) =>
     expect(await shippedOff.status(market, 'T20261024000001')).toEqual(notConfigured);
     expect(shippedOff.capabilities(market)).toBeNull();
     // On, but without the key.
-    const short = build({}, { apiKeys: {} });
+    const short = build({}, { 'api-key': {} });
     expect(await short.book(market, request)).toEqual(notConfigured);
     expect(await short.quote(market, quote)).toEqual(notConfigured);
     expect(short.capabilities(market)).toBeNull();

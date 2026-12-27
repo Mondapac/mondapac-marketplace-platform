@@ -1,7 +1,11 @@
 import { Global, Module } from '@nestjs/common';
+import type { Clock, IdGenerator } from '@mondapac/shared-kernel';
+import { CLOCK } from '../clock/clock.module';
 import type { AppConfig } from '../config/app-config';
 import { APP_CONFIG } from '../config/config.module';
+import { ID_GENERATOR } from '../ids/ids.module';
 import { HostedMarketContexts } from '../languages/hosted-market-contexts';
+import { MarketRegistry } from '../market-config/market-registry';
 import { PersistenceModule } from '../persistence/persistence.module';
 import { UNIT_OF_WORK, type UnitOfWork } from '../unit-of-work/unit-of-work';
 import { CONNECTION_FETCH, ConnectionTester, type ConnectionFetch } from './connection-check';
@@ -45,6 +49,8 @@ import { CONNECTION_SERVICES } from './services';
         UNIT_OF_WORK,
         HostedMarketContexts,
         APP_CONFIG,
+        CLOCK,
+        ID_GENERATOR,
       ],
       useFactory: (
         catalogue: ConnectionCatalogue,
@@ -53,7 +59,9 @@ import { CONNECTION_SERVICES } from './services';
         unitOfWork: UnitOfWork,
         hosted: HostedMarketContexts,
         config: AppConfig,
-      ) => new LiveConnections({ catalogue, store, vault, unitOfWork, hosted, config }),
+        clock: Clock,
+        ids: IdGenerator,
+      ) => new LiveConnections({ catalogue, store, vault, unitOfWork, hosted, config, clock, ids }),
     },
     {
       provide: CONNECTION_FETCH,
@@ -61,8 +69,9 @@ import { CONNECTION_SERVICES } from './services';
     },
     {
       provide: ConnectionTester,
-      inject: [CONNECTION_FETCH],
-      useFactory: (fetchImpl: ConnectionFetch) => new ConnectionTester(fetchImpl),
+      inject: [CONNECTION_FETCH, MarketRegistry, CLOCK],
+      useFactory: (fetchImpl: ConnectionFetch, markets: MarketRegistry, clock: Clock) =>
+        new ConnectionTester(fetchImpl, markets, clock),
     },
     { provide: CONNECTIONS, useExisting: LiveConnections },
   ],

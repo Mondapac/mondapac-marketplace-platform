@@ -22,7 +22,15 @@ export interface ConnectionField {
   readonly pattern: RegExp;
   /** What a first save uses when the field is left blank; without one the field is required. */
   readonly fallback?: string;
+  /**
+   * True for a secret the service signs its events with. The one before a replacement counts beside
+   * the new one for {@link OVERLAP_HOURS} hours, so no event is lost while it is changed there too.
+   */
+  readonly webhook?: true;
 }
+
+/** How long the signing secret before a change still counts for events (ADR-0080 decision 6.4). */
+export const OVERLAP_HOURS = 24;
 
 export interface ConnectionFieldIssue {
   /** The field's code. */
@@ -47,12 +55,13 @@ export interface ConnectionService {
   readonly check?: (values: PlainConnectionValues) => readonly ConnectionFieldIssue[];
   /**
    * Whether these values move real money, reach real people or read real buyers' data. Refused where
-   * the wrapping key is a file on the computer (ADR-0080 decision 3).
+   * the wrapping key is a file on the computer (ADR-0080 decision 3). A plain `true` when that is so
+   * for every value; the page then says it before anything is typed.
    */
-  readonly highRisk: (values: PlainConnectionValues) => boolean;
+  readonly highRisk: true | ((values: PlainConnectionValues) => boolean);
   /**
    * What the server's environment holds for the Market, or null. Counts only until the panel has held
-   * the service once.
+   * the service once. It may lack a field that the service works without; the panel asks for all.
    */
   readonly serverValues: (config: AppConfig, marketId: MarketId) => PlainConnectionValues | null;
   /** How the values are tested; absent for a service that cannot be asked without a side effect. */
@@ -120,6 +129,34 @@ export const connectionFallbacks = (service: ConnectionService): PlainConnection
       fallback === undefined ? [] : [[code, fallback]],
     ),
   );
+
+/**
+ * What is wrong with new values beside the ones they replace: for {@link OVERLAP_HOURS} hours the old
+ * signing secrets count too, so each of them must also pass the rules between the fields, and the new
+ * ones must beside the old values (a restore brings those back).
+ */
+export function overlapIssues(
+  service: ConnectionService,
+  values: PlainConnectionValues,
+  before: PlainConnectionValues,
+): readonly ConnectionFieldIssue[] {
+  const { check } = service;
+  if (check === undefined) return [];
+  for (const { code, webhook } of service.fields) {
+    if (webhook !== true || before[code] === undefined || before[code] === values[code]) continue;
+    const mixed = [
+      { ...values, [code]: before[code] },
+      { ...before, [code]: values[code]! },
+    ];
+    if (!mixed.some((set) => check(set).length > 0)) continue;
+    // The message goes to the new value that is in the way: another field's, or this one.
+    const other = service.fields.find(
+      (one) => one.code !== code && values[one.code] === before[code],
+    );
+    return [{ path: other?.code ?? code, code: 'counts-already' }];
+  }
+  return [];
+}
 
 /** The shortest value whose last four characters say nothing useful about the rest. */
 const HINT_FROM = 12;

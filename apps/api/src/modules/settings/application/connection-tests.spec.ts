@@ -44,7 +44,7 @@ const id = <T extends string>(n: number): Id<T> => {
 };
 const ADMIN = id<'Account'>(0xad);
 
-/** One service in one Market, as the four tables hold it. */
+/** One service in one Market, as the tables hold it. */
 class MemoryConnections implements ConnectionStore {
   record: ConnectionRecord | null = null;
   rows: ConnectionValueRecord[] = [];
@@ -79,6 +79,8 @@ class MemoryConnections implements ConnectionStore {
     this.kept = [...this.kept.filter(({ valueId }) => valueId !== check.valueId), check];
     return Promise.resolve();
   };
+  firstEvents = () => Promise.resolve([]);
+  saveFirstEvent = () => Promise.resolve();
 }
 
 describe.each(['AU', 'ZZ'])('testing a connection in market %s', (code) => {
@@ -125,6 +127,7 @@ describe.each(['AU', 'ZZ'])('testing a connection in market %s', (code) => {
             source: store.record === null ? 'server' : 'panel',
             revision: guid,
             values: new ConnectionValues({ guid }),
+            overlapUntil: null,
           };
     };
     deps = {

@@ -120,10 +120,11 @@ describe.each(TEST_MARKETS)(
         fleets: new ListRegistry([]),
         selection: new PrismaFleetSelectionRepository(prisma),
         deliverySettings: undefined as never,
-        carrierPolicy: new ConfigCarrierPolicy(markets, new FixedServiceAreaReader(areas), {
-          apiKeys: {},
-          webhookSecrets: {},
-        }),
+        carrierPolicy: new ConfigCarrierPolicy(
+          markets,
+          new FixedServiceAreaReader(areas),
+          () => null,
+        ),
         quotes: undefined as never,
         ledger: undefined as never,
         pickups: undefined as never,

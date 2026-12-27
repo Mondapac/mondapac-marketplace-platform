@@ -1,19 +1,13 @@
 import type { MarketContext, MarketId } from '@mondapac/shared-kernel';
 import type { MarketConfig } from '../../../platform/market-config/market-config';
 import type { MarketRegistry } from '../../../platform/market-config/market-registry';
+import type { CourierKeysOf } from './courier-keys';
 import type { CarrierMethod } from '../domain/booking-service';
 import type { FleetCapabilities } from '../domain/fleet';
 
 export type DoorDashDriveConfig = NonNullable<
   NonNullable<MarketConfig['shipping']>['doordashDrive']
 >;
-
-/** The DoorDash Drive credentials of the Region Stack, as `MARKET=value` maps (see `AppConfig`). */
-export interface DoorDashDriveCredentials {
-  readonly developerIds: Readonly<Record<string, string>>;
-  readonly keyIds: Readonly<Record<string, string>>;
-  readonly signingSecrets: Readonly<Record<string, string>>;
-}
 
 /** What one Market's DoorDash Drive is, ready for a call: settings, credentials and the country. */
 export interface DoorDashDriveMarketSettings {
@@ -24,17 +18,18 @@ export interface DoorDashDriveMarketSettings {
   readonly developerId: string;
   readonly keyId: string;
   readonly signingSecret: string;
+  readonly revision: string;
 }
 
 /**
  * DoorDash Drive's settings of a Market from `shipping.doordashDrive`, on only when the section says
- * `enabled`, the Market has an address country and the Region Stack holds all three credentials (developer id, key id, signing secret)
- * (fail closed: absent means off).
+ * `enabled`, the Market has an address country and its keys are set, in the panel or on
+ * the server (fail closed: absent means off). Asked on every call; nothing of a key is kept.
  */
 export class ConfigDoorDashDrivePolicy {
   constructor(
     private readonly markets: MarketRegistry,
-    private readonly credentials: DoorDashDriveCredentials,
+    private readonly keysOf: CourierKeysOf,
   ) {}
 
   /** The settings for a call, or null when DoorDash Drive is off for the Market. */
@@ -42,28 +37,17 @@ export class ConfigDoorDashDrivePolicy {
     const market = this.markets.get(marketId);
     const config = market.shipping?.doordashDrive;
     const country = market.customers?.address.countryCode;
-    const pick = (values: Readonly<Record<string, string>>): string | undefined =>
-      Object.hasOwn(values, marketId) ? values[marketId] : undefined;
-    const developerId = pick(this.credentials.developerIds);
-    const keyId = pick(this.credentials.keyIds);
-    const signingSecret = pick(this.credentials.signingSecrets);
-    if (
-      config === undefined ||
-      !config.enabled ||
-      country === undefined ||
-      developerId === undefined ||
-      keyId === undefined ||
-      signingSecret === undefined
-    ) {
-      return null;
-    }
+    if (config === undefined || !config.enabled || country === undefined) return null;
+    const keys = this.keysOf(marketId);
+    if (keys === null) return null;
     return {
       config,
       country,
       currency: market.defaultCurrency,
-      developerId,
-      keyId,
-      signingSecret,
+      developerId: keys.get('developer-id'),
+      keyId: keys.get('key-id'),
+      signingSecret: keys.get('signing-secret'),
+      revision: keys.revision,
     };
   }
 

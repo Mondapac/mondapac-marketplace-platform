@@ -27,8 +27,14 @@ const connectionsWith = (keys: Readonly<Record<string, string>>): Connections =>
     const guid = keys[marketId];
     return guid === undefined
       ? { source: 'none', revision: 'none', reason: 'not-set' }
-      : { source: 'panel', revision: guid, values: new ConnectionValues({ guid }) };
+      : {
+          source: 'panel',
+          revision: guid,
+          values: new ConnectionValues({ guid }),
+          overlapUntil: null,
+        };
   },
+  signedWith: () => false,
 });
 
 function registryHosting(hosted: readonly string[]): MarketRegistry {
