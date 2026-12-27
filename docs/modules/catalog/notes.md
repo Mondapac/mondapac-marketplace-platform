@@ -1529,7 +1529,8 @@ FE-20261222-related-products-picked-follow-match.
   of the seller as `own-product.delete` does, each in its own unit, with its photos; a product discarded before loses
   what was left of its content. It never touches a product that was submitted. `sellerDraftWork` (system only) tells
   the purge when the seller last worked on a product and whether anything is beyond a draft. The rows of discarded
-  products and deleted Offers stay; what they still hold: FE-20261226-purge-offer-shell-text.
+  products and deleted Offers stay, but their SKU and condition text are overwritten and the Offer history is
+  deleted, under the mark `catalog.purged_sellers` (data design 10.1).
 - **Tests.** `test/db/catalog-own-product-drafts.db-spec.ts` (cap under concurrency, delete) and "product
   drafts" in `test/db/sellers-store-profile-http.db-spec.ts` (every state of the seller over HTTP).
 

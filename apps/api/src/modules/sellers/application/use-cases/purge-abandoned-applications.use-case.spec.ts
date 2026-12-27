@@ -344,9 +344,18 @@ describe.each(['AU', 'ZZ'] as const)('purge of abandoned applications in market 
         unitOfWork: new FakeUnitOfWork(),
         abandoned: files,
         accessEraser: {
+          accountsOf: (_context, sellerId) =>
+            Promise.resolve([`${sellerId}-owner` as Id<'Account'>]),
           erase: (_context, sellerId) => {
             asked.push(sellerId);
             return Promise.resolve(answer);
+          },
+        },
+        listEraser: {
+          eraseSeller: (_market, sellerId, accountIds) => {
+            asked.push(`lists of ${accountIds.join()}`);
+            expect(sellerId).toBe(seller(1));
+            return Promise.resolve(0);
           },
         },
         clock,
@@ -361,6 +370,8 @@ describe.each(['AU', 'ZZ'] as const)('purge of abandoned applications in market 
       answer = 'done';
       expect(await erase()).toEqual({ ok: true, value: { code: 'erased' } });
       expect(files.erased).toEqual([seller(1)]);
+      // The lists first: afterwards nothing knows the accounts.
+      expect(asked.slice(-2)).toEqual([`lists of ${seller(1)}-owner`, seller(1)]);
     });
 
     it('erase the acceptances only of a seller with the mark, and throw on a refusal', async () => {

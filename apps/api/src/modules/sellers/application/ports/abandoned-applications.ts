@@ -110,6 +110,9 @@ export interface SellerStandingReader {
 
 /** `identity`'s erasure of a seller that was never approved (R-9; ADR-0022). */
 export interface SellerAccessEraser {
+  /** The accounts of the seller's members; none once they are erased. Throws on a fault. */
+  accountsOf(context: CallContext, sellerId: Id<'Seller'>): Promise<readonly Id<'Account'>[]>;
+
   /** `done` also when it was erased before or `identity` does not know the seller. Throws on a fault. */
   erase(context: CallContext, sellerId: Id<'Seller'>): Promise<'done' | 'not-erasable'>;
 }

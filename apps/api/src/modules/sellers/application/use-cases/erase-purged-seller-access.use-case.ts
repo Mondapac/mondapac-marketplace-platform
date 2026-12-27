@@ -3,6 +3,7 @@ import { ok } from '@mondapac/shared-kernel';
 import type { CallContext, Clock, Id, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
+import type { SellerListEraser } from '../../../lists';
 import type {
   AbandonedApplicationStore,
   SellerAccessEraser,
@@ -21,14 +22,16 @@ export interface ErasePurgedSellerAccessDependencies {
   readonly unitOfWork: UnitOfWork;
   readonly abandoned: AbandonedApplicationStore;
   readonly accessEraser: SellerAccessEraser;
+  readonly listEraser: SellerListEraser;
   readonly clock: Clock;
 }
 
 /**
  * The handler `sellers.erase-purged-access` (sellers design 8.4, R-9; seller sign-up PR 0.6b). Rule
  * `system`, from the subscription on `sellers.seller-file-purged.v1`: `identity` deletes the accounts,
- * the memberships and the keys of a purged seller, in its own unit. Only for a seller that carries
- * the lasting mark. Safe to repeat. A refusal of `identity` because an approval exists is never tried
+ * the memberships and the keys of a purged seller, in its own unit. The saved filters and column choices
+ * of its people go first: some name only the account, which nothing finds afterwards. Only for a seller
+ * that carries the lasting mark. Safe to repeat. A refusal of `identity` because an approval exists is never tried
  * again: it is logged as an error for a person, and the mark stays open.
  */
 export class ErasePurgedSellerAccess extends UseCase<
@@ -77,6 +80,10 @@ export class ErasePurgedSellerAccess extends UseCase<
   ): Promise<ErasePurgedSellerOutput['code']> {
     const { deps } = this;
     if (!(await isPurged(deps, context, sellerId))) return 'not-purged';
+    const accountIds = await deps.accessEraser.accountsOf(context, sellerId);
+    await deps.unitOfWork.run<number, never>(context.market, async () =>
+      ok(await deps.listEraser.eraseSeller(context.market, sellerId, accountIds)),
+    );
     const answer = await deps.accessEraser.erase(context, sellerId);
     return answer === 'done' ? 'erased' : 'not-erasable';
   }

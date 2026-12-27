@@ -1080,11 +1080,10 @@ run twice and at once: the second runner's claim changes no row.
 | `outbox`, `inbox`, `event_delivery` rows with the seller id | Ids only; pruned by their own jobs |
 | `platform.audit_log` rows | Append-only, ids and codes only (platform.md 3.3) |
 | Rate-counter rows of the seller's accounts and file | Keyed hashes only; gone within 48 hours (3.11) |
-| `sellers.purged_applications`, `pricing.purged_sellers`, `legal.purged_sellers`, `certification.purged_sellers` | The lasting marks: an id, a reason and times. They stop a new file and permit the deletes |
+| `sellers.purged_applications`, `pricing.purged_sellers`, `legal.purged_sellers`, `certification.purged_sellers`, `catalog.purged_sellers` | The lasting marks: an id, a reason and times. They stop a new file and permit the deletes |
 | `reporting.seller_sign_ups` | Times and an id for its own 14 months; the id names nobody once `identity` erased the access |
-| `catalog`: the rows of discarded products and deleted Offers with their history | Append-only; FE-20261226-purge-offer-shell-text for the texts an Offer still holds |
-| `lists.saved_filters`, `lists.column_preferences` | List settings of a person of the seller, with names they typed: FE-20261226-purge-lists-and-marketing-rows |
-| `marketing.seller_sources`, `marketing.seller_referrals` | Where a sign-up came from and who referred it: the same item |
+| `catalog`: the rows of discarded products and deleted Offers | Never deleted (Q-K2). Ids, codes and times: the typed texts are overwritten and the history is deleted (data design catalog 10.1) |
+| `marketing.seller_sources`, `marketing.seller_referrals` | Ids, codes and times, no text a person typed: which campaign or shop a sign-up came from. The id names nobody once `identity` erased the access. They stay because the campaign's and the referring shop's own figures count them. A referral of a shop that was never approved carries no reward and is closed by its hourly check 365 days after the shop joined |
 | `identity.seller_sign_up_journeys` | Times and ids; gone after 35 days by its own job |
 | `catalog`: the master of a photo an admin took down | The evidence of the takedown, never served; a takedown on a draft of a never-approved seller is the only case |
 | `identity`: the marked `seller_access` row and its decisions | Ids and codes; the key of the reasons is destroyed (R-9) |

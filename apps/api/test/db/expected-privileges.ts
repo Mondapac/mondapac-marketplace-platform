@@ -3363,7 +3363,9 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'version',
       ],
     },
-    'catalog.offer_history': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // DELETE only for a seller of purged_sellers (trigger; data design 10.1).
+    'catalog.offer_history': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
+    'catalog.purged_sellers': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'catalog.offer_review_checklist_ticks': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'catalog.offer_review_referrals': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Slice 2c: a held Offer edit is decided once; only the decision columns move; never deleted.
