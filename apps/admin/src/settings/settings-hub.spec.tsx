@@ -80,7 +80,9 @@ describe('SettingsHub', () => {
     ]);
     expect(screen.getAllByRole('link').map(label)).toEqual(['Delivery rules']);
     expect(
-      screen.getByText('Methods, same-day cut-off, scheduling, the markup on fleet quotes, and limits'),
+      screen.getByText(
+        'Methods, same-day cut-off, scheduling, the markup on fleet quotes, and limits',
+      ),
     ).toBeTruthy();
   });
 

@@ -4,7 +4,8 @@ SET lock_timeout = '5s';
 SET statement_timeout = '60s';
 
 BEGIN;
-LOCK TABLE "shipping"."limit_versions", "sellers"."limit_versions" IN ACCESS EXCLUSIVE MODE;
+-- The lock row before the versions, as a change of a limit takes them.
+LOCK TABLE "shipping"."limit_locks", "shipping"."limit_versions", "sellers"."limit_locks", "sellers"."limit_versions" IN ACCESS EXCLUSIVE MODE;
 
 DO $$
 BEGIN
