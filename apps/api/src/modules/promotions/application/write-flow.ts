@@ -32,6 +32,7 @@ import { collectionIssues } from './goods-facts';
 import { giftIssues } from './gift-product';
 import { hoursOf, packZoneOf } from './hours';
 import { activeSettings, isStillActive } from './market-switch';
+import { recordSecondAdminWait, statusAfterAdminWrite } from './promotion-approval-flow';
 import type { PromotionsDependencies } from './promotions-dependencies';
 import { auditMoney, auditTerms, locked, spendPlatformFundingProof } from './shared';
 
@@ -248,7 +249,12 @@ export async function createPromotion(
       ...draft,
       hours,
       id: deps.ids.next<'Promotion'>(),
-      status: reason === null ? 'ACTIVE' : 'PENDING_APPROVAL',
+      status:
+        as === 'admin'
+          ? statusAfterAdminWrite(settings, null, draft)
+          : reason === null
+            ? 'ACTIVE'
+            : 'PENDING_APPROVAL',
       ownerSellerId: ownerSellerOf(caller.owner),
       currency: settings.currency,
       // An admin made the platform's promotion; a seller's waits for (or gets) a review.
@@ -294,6 +300,9 @@ export async function createPromotion(
         },
       }),
     );
+    if (as === 'admin') {
+      await recordSecondAdminWait(deps, context, settings, null, record, caller.accountId, now);
+    }
     return ok(record);
   });
 }
@@ -412,13 +421,15 @@ export async function editPromotion(
     // second one that does not would otherwise put it on sale again without the admin.
     const heldByAdmin = before.status === 'PAUSED' && before.pausedBy === 'ADMIN';
     const status =
-      as === 'seller' && !heldByAdmin
-        ? reason !== null
-          ? 'PENDING_APPROVAL'
-          : before.status === 'PENDING_APPROVAL'
-            ? 'ACTIVE'
-            : before.status
-        : before.status;
+      as === 'admin'
+        ? statusAfterAdminWrite(settings, before, draft)
+        : heldByAdmin
+          ? before.status
+          : reason !== null
+            ? 'PENDING_APPROVAL'
+            : before.status === 'PENDING_APPROVAL'
+              ? 'ACTIVE'
+              : before.status;
     const after: PromotionRecord = {
       ...before,
       ...draft,
@@ -466,6 +477,9 @@ export async function editPromotion(
         },
       }),
     );
+    if (as === 'admin') {
+      await recordSecondAdminWait(deps, context, settings, before, after, caller.accountId, now);
+    }
     return ok(after);
   });
 }
@@ -585,7 +599,14 @@ export async function setBudget(
     if (budget.value < (await spentOf(deps, context, before))) {
       return err(invalid([{ path: 'budgetMinor', code: 'below-spent' }]));
     }
-    const after: PromotionRecord = { ...before, budgetMinor: budget.value, updatedAt: now };
+    const raised = { ...before, budgetMinor: budget.value };
+    const status = statusAfterAdminWrite(settings, before, raised);
+    const after: PromotionRecord = {
+      ...raised,
+      status,
+      pausedBy: status === 'PAUSED' ? before.pausedBy : null,
+      updatedAt: now,
+    };
     let proof: { sessionId: Id<'Session'>; verifiedAt: Temporal.Instant } | null = null;
     if (needsFreshSecondFactor(before, after, settings.rules)) {
       const spent = await spendPlatformFundingProof(deps, context);
@@ -608,6 +629,7 @@ export async function setBudget(
         },
       }),
     );
+    await recordSecondAdminWait(deps, context, settings, before, after, adminId, now);
     return ok(after);
   });
 }

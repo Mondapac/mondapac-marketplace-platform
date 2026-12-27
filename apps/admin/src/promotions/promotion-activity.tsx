@@ -15,7 +15,15 @@ export interface ActivityItem {
   readonly id: string;
   readonly at: string;
   readonly kind:
-    'created' | 'edited' | 'paused' | 'stopped-for-budget' | 'resumed' | 'budget-changed';
+    | 'created'
+    | 'edited'
+    | 'paused'
+    | 'stopped-for-budget'
+    | 'resumed'
+    | 'budget-changed'
+    | 'approval-requested'
+    | 'approved'
+    | 'declined';
   readonly byDisplayName: string | null;
   readonly byKind: 'member' | 'platform' | 'system';
   readonly changes: readonly {

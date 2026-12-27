@@ -88,6 +88,10 @@ import {
 } from '../application/ports/promotion.repository';
 import { PROMOTIONS_POLICY, type PromotionsPolicy } from '../application/ports/promotions-policy';
 import {
+  PROMOTION_APPROVAL_REPOSITORY,
+  type PromotionApprovalRepository,
+} from '../application/ports/promotion-approval.repository';
+import {
   REVIEW_QUEUE_REPOSITORY,
   type ReviewQueueRepository,
 } from '../application/ports/review-queue.repository';
@@ -153,6 +157,7 @@ import { FacadePriceHistory, FacadeSellerActivity } from './facade-seller-price-
 import { PrismaMarketSettingRepository } from './prisma-market-setting.repository';
 import { PrismaOptInRepository } from './prisma-opt-in.repository';
 import { PrismaPromotionRepository } from './prisma-promotion.repository';
+import { PrismaPromotionApprovalRepository } from './prisma-promotion-approval.repository';
 import { PrismaReviewQueueRepository } from './prisma-review-queue.repository';
 import {
   PrismaFirstOrderSettingsRepository,
@@ -224,6 +229,12 @@ export const promotionsProviders: readonly FactoryProvider[] = [
     provide: OPT_IN_REPOSITORY,
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): OptInRepository => new PrismaOptInRepository(prisma),
+  },
+  {
+    provide: PROMOTION_APPROVAL_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): PromotionApprovalRepository =>
+      new PrismaPromotionApprovalRepository(prisma),
   },
   {
     provide: REVIEW_QUEUE_REPOSITORY,

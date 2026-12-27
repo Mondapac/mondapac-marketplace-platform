@@ -2,6 +2,7 @@ import { LoadError, PageHeader } from '@mondapac/ui';
 import { notFound, redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { SELLERS_VIEW } from '../../../../src/promotions-settings/types.ts';
+import { GIFT_APPROVE } from '../../../../src/coupons/types.ts';
 import { PromotionPage } from '../../../../src/promotions/promotion-page.tsx';
 import {
   PROMOTIONS_MANAGE,
@@ -61,6 +62,7 @@ export default async function PromotionDetailPage({
           ...ruleNameGates(permissionKeys),
           sellers: permissionKeys.includes(SELLERS_VIEW),
           orders: permissionKeys.includes('ordering.order.view'),
+          approve: permissionKeys.includes(GIFT_APPROVE),
         }}
         csrfToken={csrfToken}
         zone={localZone(timezone, marketTimezone)}

@@ -34,6 +34,7 @@ import {
   MemoryFreeShipping,
   phase3Fakes,
   withShopOffers,
+  withRoomyGiftLimits,
 } from '../../../../test/support/promotions-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
 import type { EventDelivery } from '../../../platform/events/event-delivery';
@@ -110,7 +111,7 @@ class RecordingAudit implements AuditWriter {
 
 describe.each([['AU'], ['ZZ']] as const)('promotions phase 3 types in market %s', (code) => {
   const market = testMarketContext(code, 'default');
-  const policy = new ConfigPromotionsPolicy(markets, new FakeTaxTopics());
+  const policy = withRoomyGiftLimits(new ConfigPromotionsPolicy(markets, new FakeTaxTopics()));
   const rules = policy.settings(market)!.rules;
   const currency = policy.settings(market)!.currency;
   const DAY = { hours: 24 };

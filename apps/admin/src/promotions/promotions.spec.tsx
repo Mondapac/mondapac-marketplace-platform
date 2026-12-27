@@ -315,6 +315,7 @@ const detail = (patch: Partial<PromotionDetail> = {}): PromotionDetail => ({
   platformSplitBps: null,
   seller: null,
   openReviewId: null,
+  openApproval: null,
   rejection: null,
   combinable: true,
   startsAt: '2026-11-01T00:00:00Z',
@@ -364,6 +365,7 @@ const page = (promotion: PromotionDetail, tab?: string) =>
         sellers: true,
         customers: true,
         orders: true,
+        approve: true,
         products: true,
         brands: true,
         collections: true,
@@ -459,6 +461,37 @@ describe('the page of one promotion', () => {
     cleanup();
     page(detail({ ...referral, displayStatus: 'PAUSED' }));
     expect(screen.queryByRole('button', { name: 'Resume…' })).toBeNull();
+  });
+
+  it('shows what one buyer can get while it waits, and lets another admin approve or decline it', async () => {
+    const waiting = detail({
+      displayStatus: 'PENDING_APPROVAL',
+      openApproval: {
+        id: id('e1'),
+        worthMinor: '3000',
+        limitMinor: '2000',
+        requestedAt: '2026-10-28T00:00:00Z',
+        requestedByLabel: 'Ann',
+        isOwnRequest: false,
+      },
+    });
+    call.mockImplementation((method) => Promise.resolve(method === 'GET' ? ok(detail()) : ok({})));
+    page(waiting);
+    expect(screen.getByText(/One buyer can get up to \$30\.00 .* is \$20\.00\./)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Decline…' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Approve…' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    await waitFor(() => expect(screen.queryByText('Waiting for a second admin')).toBeNull());
+    expect(call).toHaveBeenCalledWith(
+      'POST',
+      `promotions/admin/promotion-approvals/${id('e1')}/approve`,
+      {},
+      'csrf-1',
+    );
+    cleanup();
+    page({ ...waiting, openApproval: { ...waiting.openApproval!, isOwnRequest: true } });
+    expect(screen.queryByRole('button', { name: 'Approve…' })).toBeNull();
+    expect(screen.getByText(/another admin has to decide/)).toBeTruthy();
   });
 
   it('refuses a budget below what is used, then saves minor units and reads the page again', async () => {

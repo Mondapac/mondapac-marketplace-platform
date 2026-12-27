@@ -1149,8 +1149,8 @@ John asked for a limit on the gift coupon an admin gives, like the one of the ap
 - **Routes.** `POST promotions/admin/promotions/:id/coupons` now answers the gift with its `coupon` (or
   null), `GET promotions/admin/gift-coupons/pending`, `POST promotions/admin/gift-coupons/:id/approve`
   and `/decline`. `GET promotions/admin/coupon-options` adds the limits.
-- **What the limits do not cover.** The same admin can still make many codes at once, or a public code, or
-  a code for a hand-made customer group with one person in it: `FE-20261225-gift-limit-other-codes`.
+- **Other ways to the same money** (many codes at once, a public code, a code for a hand-made customer group
+  with one person in it) are held to the limit of one customer below.
 - **Account deletion** closes the gifts that wait and blanks the notes, as for apologies.
 - **Deploy and rollback.** The migration, then all API and worker nodes, then the panel at once (the old
   panel cannot say that a gift waits). An API node of the version before gives gifts without limits and
@@ -1175,6 +1175,35 @@ looked at it, so one person could have been both admins.
   `details.subject`. A code for `promotions.platform-funding.approve` approves no coupon.
 - A failed read of identity is `promotions.unavailable`. No code is spent before all of this holds.
 - **Deploy:** API nodes, then the panel. An open panel page of before works: it follows the refusal. No migration.
+
+## A promotion that can give one buyer more than a gift (2026-12-27)
+
+A code can be handed to one person, and so can an offer for a hand-made customer group. So a platform
+promotion of these kinds is held to the gift limit of one customer (`giftLimits.perCustomerMonthlyMinor`;
+a Market without gift limits has the limit zero). Above it the promotion waits for a second admin.
+
+- **What one buyer can get** (`domain/person-worth.ts`, `personWorthOf`): the most one use takes off (the
+  amount, or the cap of a percentage, and never more than the limit of one order), times the uses of each
+  customer (without that limit, all uses), never more than the budget, times the platform's share. A
+  percentage without a cap, or a code without a limit of uses for each customer, is worth the whole budget:
+  a batch of codes can all go to one person. Zero in test mode, for a promotion everybody gets without a
+  code, and for a seller's own money.
+- **When it is asked:** when a promotion is made, and when an edit or a new budget raises what one buyer can
+  get above the limit, leaving test mode included. An edit that does not raise it asks nobody, so a limit
+  lowered later stops nothing that runs. Making more codes raises nothing: the promotion bounds one buyer.
+- **Waiting** is `PENDING_APPROVAL`, which gives nothing, also for one that was live or paused before, and a
+  row in `promotion_approvals`. It cannot be paused or resumed. Every change while it waits closes the row
+  (`REPLACED`) and makes a new one, or none when it is within the limit again and live.
+- **Who decides** holds `promotions.gift-coupon.approve` and did not make or change the promotion since it was
+  approved last (all of these admins, not only the last one). The rules of the section above hold too; the
+  subject of the code is `promotion:<id of the row>:<worth>`, so a change makes a given code useless.
+- **Approving** puts it live from its start, also when it was paused before. **Declining** is `REJECTED`,
+  for good. The gift and apology limits still hold for each coupon given from it. The promotion for gift
+  coupons itself has no limit for each customer as a rule, so it waits once, when it is made.
+- **Routes:** `POST promotions/admin/promotion-approvals/:id/approve` and `/decline`; `openApproval` of
+  `GET promotions/admin/promotions/:id`. The list finds them with the status Waiting approval.
+- **Deploy:** migration `20261225192400`, then all API nodes, then the panel. A node of the version before puts
+  such a promotion live at once. `down.sql` refuses while there is a row.
 
 ## The buyer referral reward and its review (marketing plan PR 3.3, 2026-12-25)
 

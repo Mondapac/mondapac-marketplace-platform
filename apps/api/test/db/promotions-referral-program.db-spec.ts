@@ -64,6 +64,7 @@ import {
   FakeSellerCommission,
   FakeStepUp,
   phase3Fakes,
+  withRoomyGiftLimits,
 } from '../support/promotions-fakes';
 import {
   TEST_CODE_PEPPER,
@@ -97,7 +98,7 @@ const CLEAR = { address: 'different', phone: 'different', card: 'different' } as
 describe.each(TEST_MARKETS)('the referral program in market %s (database)', (code) => {
   const market = marketOf(code);
   const mk = market.marketId;
-  const own = new ConfigPromotionsPolicy(markets, new FakeTaxTopics());
+  const own = withRoomyGiftLimits(new ConfigPromotionsPolicy(markets, new FakeTaxTopics()));
   const { currency } = own.settings(market)!;
   const clock = new FixedClock(Temporal.Instant.from('2026-10-10T10:00:00Z'));
   const ids = new UuidV7IdGenerator(clock);

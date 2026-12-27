@@ -14,6 +14,9 @@ export type PromotionProblem =
   | 'too-many-active'
   | 'not-editable'
   | 'below-spent'
+  | 'own-request'
+  | 'new-approver'
+  | 'new-requester'
   | 'generic';
 
 const BY_CODE: Readonly<Record<string, PromotionProblem>> = {
@@ -23,6 +26,9 @@ const BY_CODE: Readonly<Record<string, PromotionProblem>> = {
   'promotions.invalid-state': 'changed',
   'promotions.too-many-active': 'too-many-active',
   'promotions.not-editable': 'not-editable',
+  'promotions.approver-is-requester': 'own-request',
+  'promotions.approver-not-settled': 'new-approver',
+  'promotions.requester-not-settled': 'new-requester',
 };
 
 export function problemOf(failure: ApiFailure): PromotionProblem {
@@ -33,11 +39,22 @@ export function problemOf(failure: ApiFailure): PromotionProblem {
 }
 
 export type PromotionCommand =
-  { readonly kind: 'pause' | 'resume' } | { readonly kind: 'budget'; readonly budgetMinor: string };
+  | { readonly kind: 'pause' | 'resume' }
+  | { readonly kind: 'budget'; readonly budgetMinor: string }
+  /** A second admin decides on the entry the page showed; a later change makes another entry. */
+  | { readonly kind: 'approve' | 'decline'; readonly approvalId: string };
+
+const pathOf = (
+  id: string,
+  command: Exclude<PromotionCommand, { readonly kind: 'budget' }>,
+): string =>
+  command.kind === 'approve' || command.kind === 'decline'
+    ? `promotions/admin/promotion-approvals/${encodeURIComponent(command.approvalId)}/${command.kind}`
+    : `${promotionPath(id)}/${command.kind}`;
 
 /**
- * Pause, resume and the budget of one promotion. A large platform budget asks for a fresh two-step
- * code first. Null is done; `cancelled` is a closed code dialog (nothing changed, no message).
+ * Pause, resume, the budget and the second admin's decision of one promotion. A large platform
+ * budget and an approval ask for a fresh two-step code first. Null is done; `cancelled` is a closed code dialog (nothing changed, no message).
  */
 export function usePromotionCommand(csrfToken: string) {
   const guarded = useGuardedCall();
@@ -59,7 +76,7 @@ export function usePromotionCommand(csrfToken: string) {
             { budgetMinor: command.budgetMinor },
             csrfToken,
           )
-        : await guarded('POST', `${promotionPath(id)}/${command.kind}`, {}, csrfToken);
+        : await guarded('POST', pathOf(id, command), {}, csrfToken);
     busy.current = false;
     setPending(false);
     if (result.ok) return null;

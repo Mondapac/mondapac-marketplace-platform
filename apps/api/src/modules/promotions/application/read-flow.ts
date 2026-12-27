@@ -168,7 +168,8 @@ export async function viewOne(
   context: CallContext,
   input: { readonly promotionId?: unknown },
 ): Promise<Result<PromotionDetailView, PromotionsFailure>> {
-  if (adminAccountId(context) === null) return err({ code: 'access.denied' });
+  const adminId = adminAccountId(context);
+  if (adminId === null) return err({ code: 'access.denied' });
   const switched = await activeSettings(deps, context);
   if (!switched.ok) return switched;
   const id =
@@ -177,6 +178,7 @@ export async function viewOne(
     return err({ code: 'validation.failed', fields: [{ path: 'promotionId', code: 'value' }] });
   }
   const now = deps.clock.now();
+  let requestedBy: Id<'Account'> | null = null;
   const read = await deps.unitOfWork.run<Omit<PromotionDetailView, 'seller'>, PromotionsFailure>(
     context.market,
     async () => {
@@ -191,19 +193,44 @@ export async function viewOne(
       const view = promotionViewOf(record, usage.get(record.id));
       const open = await deps.reviews.openOf(context.market, [record.id]);
       const rejections = await deps.reviews.rejectionsOf(context.market, [record.id]);
+      const waiting = await deps.promotionApprovals.openOf(context.market, record.id);
+      requestedBy = waiting?.requestedBy ?? null;
       return ok({
         ...view,
         openReviewId: open.get(record.id) ?? null,
         rejection: rejections.get(record.id) ?? null,
+        openApproval:
+          waiting === null
+            ? null
+            : {
+                id: waiting.id,
+                worthMinor: waiting.worthMinor,
+                limitMinor: waiting.limitMinor,
+                requestedAt: waiting.requestedAt,
+                requestedByLabel: null,
+                isOwnRequest: (
+                  await deps.promotionApprovals.requestersSinceApproval(context.market, record.id)
+                ).includes(adminId),
+              },
         displayStatus: displayStatusOf({ ...record, spentMinor: view.usage.spentMinor }, now),
       });
     },
     { readOnly: true },
   );
   if (!read.ok) return read;
-  // The name comes after the unit closes; one that cannot be read is null, never a refusal.
+  // Names come after the unit closes; one that cannot be read is null, never a refusal.
   const sellerId = read.value.ownerSellerId;
-  if (sellerId === null) return ok({ ...read.value, seller: null });
+  if (sellerId === null) {
+    const { openApproval } = read.value;
+    if (openApproval === null || requestedBy === null) return ok({ ...read.value, seller: null });
+    const labels = await deps.actors.labelsOf(context, [requestedBy]).catch(() => null);
+    const requestedByLabel = labels?.get(requestedBy)?.displayName ?? null;
+    return ok({
+      ...read.value,
+      seller: null,
+      openApproval: { ...openApproval, requestedByLabel },
+    });
+  }
   const names = await deps.sellerNames.storeNames(context, [sellerId]);
   return ok({
     ...read.value,

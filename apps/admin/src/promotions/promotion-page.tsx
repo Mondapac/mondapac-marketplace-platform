@@ -69,6 +69,8 @@ export function promotionTabs(
 export interface PromotionPageGates extends RuleNameGates {
   readonly sellers: boolean;
   readonly orders: boolean;
+  /** Decides on a promotion above the limit for one buyer (`promotions.gift-coupon.approve`). */
+  readonly approve: boolean;
 }
 
 /**
@@ -102,7 +104,9 @@ export function PromotionPage({
   const [tab, setTab] = useState<PromotionTab>(
     tabs.find((candidate) => candidate === initialTab) ?? 'overview',
   );
-  const [dialog, setDialog] = useState<'pause' | 'resume' | 'budget' | 'review' | null>(null);
+  const [dialog, setDialog] = useState<
+    'pause' | 'resume' | 'budget' | 'review' | 'approve' | 'decline' | null
+  >(null);
   const [version, setVersion] = useState(0);
   const [stale, setStale] = useState(false);
   const {
@@ -113,6 +117,7 @@ export function PromotionPage({
     usage,
     seller,
     openReviewId,
+    openApproval,
     rejection,
   } = promotion;
   const reward = isReferralReward(promotion.type, budgetMinor);
@@ -152,7 +157,7 @@ export function PromotionPage({
     if (result.ok) setPromotion(result.body);
     setVersion((value) => value + 1);
   };
-  const done = (kind: 'pause' | 'resume' | 'budget') => {
+  const done = (kind: 'pause' | 'resume' | 'budget' | 'approve' | 'decline') => {
     setDialog(null);
     toast.success(t(`done.${kind}`, { name: promotion.name }));
     void refresh();
@@ -303,6 +308,34 @@ export function PromotionPage({
       ) : null}
       {pointsReward ? <Banner tone="info">{td('points-reward')}</Banner> : null}
       {stale ? <Banner tone="attention">{td('stale')}</Banner> : null}
+      {openApproval === null ? null : (
+        <Banner tone="attention" title={td('approval.title')}>
+          <div className="flex flex-col gap-3">
+            <p className="wrap-anywhere">
+              {td('approval.why', {
+                worth: money(openApproval.worthMinor),
+                limit: money(openApproval.limitMinor),
+              })}{' '}
+              {td('approval.asked', {
+                who: openApproval.requestedByLabel ?? td('approval.unnamed'),
+                when: formatInstantInZone(openApproval.requestedAt, locale, zone),
+              })}
+            </p>
+            {openApproval.isOwnRequest ? (
+              <p>{td('approval.own')}</p>
+            ) : gates.approve ? (
+              <div className="flex flex-wrap gap-2">
+                <Button onClick={() => setDialog('approve')}>{td('approval.approve')}</Button>
+                <Button variant="destructive" onClick={() => setDialog('decline')}>
+                  {td('approval.decline')}
+                </Button>
+              </div>
+            ) : (
+              <p>{td('approval.no-permission')}</p>
+            )}
+          </div>
+        </Banner>
+      )}
       {rejection === null ? null : (
         <Banner
           tone="critical"
@@ -390,6 +423,7 @@ export function PromotionPage({
         <PromotionConfirmDialog
           kind={dialog}
           promotion={target}
+          approvalId={openApproval?.id}
           csrfToken={csrfToken}
           onClose={close}
           onStale={() => void refresh()}

@@ -18270,7 +18270,7 @@
           "approve": "approve platform promotion funding"
         },
         "coupon": {
-          "approve": "approve a coupon above a limit"
+          "approve": "approve a coupon or a promotion above a limit"
         },
         "free-delivery": {
           "change": "change free delivery"
@@ -39106,7 +39106,9 @@
     "done": {
       "pause": "Paused “{name}”. New carts no longer get it.",
       "resume": "Resumed “{name}”.",
-      "budget": "Changed the budget of “{name}”."
+      "budget": "Changed the budget of “{name}”.",
+      "approve": "Approved “{name}”.",
+      "decline": "Declined “{name}”."
     },
     "list": {
       "title": "Promotions",
@@ -39284,7 +39286,20 @@
         "too-many-active": "This seller already has as many active promotions as the market allows. Pause another one first.",
         "not-editable": "The budget of this promotion cannot be changed any more. Reload to see the latest.",
         "below-spent": "The budget cannot be less than what is already used.",
-        "generic": "Something went wrong. Nothing was changed. Try again."
+        "generic": "Something went wrong. Nothing was changed. Try again.",
+        "own-request": "You made or changed this promotion, so another admin has to decide.",
+        "new-approver": "Only a Platform Administrator who has had this role for 3 days, with two-step sign-in on, can approve this. You can still decline it.",
+        "new-requester": "The admin who last changed this has had their role for less than 3 days, or is no longer an admin. Wait until 3 days have passed, or decline it."
+      },
+      "approve": {
+        "title": "Approve “{name}”?",
+        "body": "Carts get this promotion from its start date. You need a two-step code.",
+        "action": "Approve"
+      },
+      "decline": {
+        "title": "Decline “{name}”?",
+        "body": "This promotion is stopped for good. It can’t be edited or approved later, but it can be duplicated.",
+        "action": "Decline"
       }
     },
     "bulk-dialog": {
@@ -39341,7 +39356,17 @@
       "review": "Review…",
       "rejected": "Rejected: {reason}",
       "rejected-note": "Note to the seller: {note}",
-      "rejected-no-note": "The seller got no note."
+      "rejected-no-note": "The seller got no note.",
+      "approval": {
+        "title": "Waiting for a second admin",
+        "why": "One buyer can get up to {worth} from this promotion, and the limit without a second admin is {limit}. Carts don’t get it until it is approved.",
+        "asked": "Last changed by {who} on {when}.",
+        "unnamed": "an admin",
+        "own": "You made or changed it, so another admin has to decide. To run it without approval, lower the amount or the uses for each customer.",
+        "no-permission": "A Platform Administrator has to decide.",
+        "approve": "Approve…",
+        "decline": "Decline…"
+      }
     },
     "rule": {
       "off": "{amount} off",
@@ -39539,7 +39564,10 @@
         "paused": "Paused",
         "stopped-for-budget": "Paused: the campaign budget is used up",
         "resumed": "Resumed",
-        "budget-changed": "Budget changed"
+        "budget-changed": "Budget changed",
+        "approval-requested": "Waiting for a second admin",
+        "approved": "Approved by a second admin",
+        "declined": "Declined by a second admin"
       },
       "field": {
         "type": "Type",

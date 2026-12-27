@@ -98,6 +98,7 @@ const saved: PromotionDetail = {
   platformSplitBps: null,
   seller: null,
   openReviewId: null,
+  openApproval: null,
   rejection: null,
   combinable: true,
   startsAt: NOW,

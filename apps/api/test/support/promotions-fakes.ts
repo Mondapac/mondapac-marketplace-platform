@@ -28,6 +28,8 @@ import type {
   GiftDecision,
 } from '../../src/modules/promotions/application/ports/gift-coupon.repository';
 import type { GiftCouponRecord } from '../../src/modules/promotions/domain/gift-coupon';
+import type { PromotionApprovalRecord } from '../../src/modules/promotions/domain/person-worth';
+import type { PromotionApprovalRepository } from '../../src/modules/promotions/application/ports/promotion-approval.repository';
 import type { BatchCodeCrypto } from '../../src/modules/promotions/application/ports/batch-code-crypto';
 import type {
   CouponGrantFilter,
@@ -1492,6 +1494,48 @@ export class MemoryGiftCoupons implements GiftCouponRepository {
   }
 }
 
+export class MemoryPromotionApprovals implements PromotionApprovalRepository {
+  readonly rows: PromotionApprovalRecord[] = [];
+  private change(match: (row: PromotionApprovalRecord) => boolean, to: object) {
+    this.rows.forEach((row, at) => {
+      if (row.status === 'PENDING' && match(row)) this.rows[at] = { ...row, ...to };
+    });
+    return Promise.resolve();
+  }
+  replaceOpen(_market: MarketContext, promotionId: Id<'Promotion'>, now: Temporal.Instant) {
+    return this.change((r) => r.promotionId === promotionId, {
+      status: 'REPLACED',
+      decidedAt: now,
+    });
+  }
+  insert(_market: MarketContext, entry: PromotionApprovalRecord) {
+    this.rows.push(entry);
+    return Promise.resolve();
+  }
+  find(_market: MarketContext, id: Id<'PromotionApproval'>) {
+    return Promise.resolve(this.rows.find((row) => row.id === id) ?? null);
+  }
+  openOf(_market: MarketContext, promotionId: Id<'Promotion'>) {
+    return Promise.resolve(
+      this.rows.find((row) => row.promotionId === promotionId && row.status === 'PENDING') ?? null,
+    );
+  }
+  requestersSinceApproval(_market: MarketContext, promotionId: Id<'Promotion'>) {
+    const own = this.rows.filter((row) => row.promotionId === promotionId);
+    const since = own.slice(own.findLastIndex((row) => row.status === 'APPROVED') + 1);
+    return Promise.resolve([...new Set(since.map((row) => row.requestedBy))]);
+  }
+  decide(
+    _market: MarketContext,
+    id: Id<'PromotionApproval'>,
+    status: 'APPROVED' | 'DECLINED',
+    by: Id<'Account'>,
+    now: Temporal.Instant,
+  ) {
+    return this.change((r) => r.id === id, { status, decidedBy: by, decidedAt: now });
+  }
+}
+
 /** The orders an apology may be for; `known = false` is a read that failed or was refused. */
 export class FakeApologyOrders implements ApologyOrders {
   readonly orders = new Map<string, ApologyOrderFacts>();
@@ -2737,6 +2781,7 @@ export function phase3Fakes() {
     apologies: new MemoryApologies(() => coupons),
     apologyOrders: new FakeApologyOrders(),
     gifts: new MemoryGiftCoupons(() => coupons),
+    promotionApprovals: new MemoryPromotionApprovals(),
     goodsGroups: new FakeGoodsGroups(),
     orderHistory: new FakeCustomerOrderHistory(),
     storeFollows: new FakeStoreFollows(),

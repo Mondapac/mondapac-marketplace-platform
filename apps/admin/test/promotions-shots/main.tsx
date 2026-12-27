@@ -135,6 +135,7 @@ const base: PromotionDetail = {
   platformSplitBps: null,
   seller: null,
   openReviewId: null,
+  openApproval: null,
   rejection: null,
   combinable: true,
   startsAt: '2026-10-31T14:00:00Z',
@@ -240,6 +241,21 @@ const PAGES: Readonly<Record<string, { promotion: PromotionDetail; tab?: string 
       budgetUse: null,
       hours: null,
       segment: { kind: 'SELLER_NEW', minDaysSinceLastOrder: null, groupId: null },
+    },
+  },
+  waiting: {
+    promotion: {
+      ...base,
+      displayStatus: 'PENDING_APPROVAL',
+      testMode: false,
+      openApproval: {
+        id: id(802),
+        worthMinor: '3000',
+        limitMinor: '2000',
+        requestedAt: '2026-10-31T14:00:00Z',
+        requestedByLabel: 'Amina Yusuf',
+        isOwnRequest: false,
+      },
     },
   },
   rejected: {
@@ -626,6 +642,7 @@ createRoot(document.getElementById('root')!).render(
             sellers: true,
             customers: true,
             orders: true,
+            approve: true,
             products: true,
             brands: true,
             collections: true,

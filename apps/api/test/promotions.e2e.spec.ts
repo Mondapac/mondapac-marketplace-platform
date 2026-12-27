@@ -62,6 +62,8 @@ import { ListPendingApologyCoupons } from '../src/modules/promotions/application
 import { ApproveApologyCoupon } from '../src/modules/promotions/application/use-cases/approve-apology-coupon.use-case';
 import { DeclineApologyCoupon } from '../src/modules/promotions/application/use-cases/decline-apology-coupon.use-case';
 import { CancelCoupon } from '../src/modules/promotions/application/use-cases/cancel-coupon.use-case';
+import { ApprovePromotion } from '../src/modules/promotions/application/use-cases/approve-promotion.use-case';
+import { DeclinePromotion } from '../src/modules/promotions/application/use-cases/decline-promotion.use-case';
 import { ApproveGiftCoupon } from '../src/modules/promotions/application/use-cases/approve-gift-coupon.use-case';
 import { DeclineGiftCoupon } from '../src/modules/promotions/application/use-cases/decline-gift-coupon.use-case';
 import { ListPendingGiftCoupons } from '../src/modules/promotions/application/use-cases/list-pending-gift-coupons.use-case';
@@ -241,6 +243,8 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
     ['approve-apology', ApproveApologyCoupon],
     ['decline-apology', DeclineApologyCoupon],
     ['pending-gifts', ListPendingGiftCoupons],
+    ['approve-promotion', ApprovePromotion],
+    ['decline-promotion', DeclinePromotion],
     ['approve-gift', ApproveGiftCoupon],
     ['decline-gift', DeclineGiftCoupon],
     ['referral-program', ViewReferralProgram],
@@ -861,6 +865,14 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
       groupQty: 3,
       maxRepeatsPerOrder: 4,
       displayStatus: 'SCHEDULED',
+      openApproval: {
+        id: id<'PromotionApproval'>(0xa11),
+        worthMinor: 2001n,
+        limitMinor: 2000n,
+        requestedAt: START,
+        requestedByLabel: 'Ann',
+        isOwnRequest: true,
+      },
       seller: { id: SELLER, storeName: 'Shop one' },
       hours: {
         weekdays: [2, 5],
@@ -872,6 +884,13 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
     const read = await call('admin', 'get', `/promotions/admin/promotions/${PROMOTION}`, admin());
     expect(read.body).toMatchObject({
       displayStatus: 'SCHEDULED',
+      openApproval: {
+        id: id<'PromotionApproval'>(0xa11),
+        worthMinor: '2001',
+        limitMinor: '2000',
+        requestedByLabel: 'Ann',
+        isOwnRequest: true,
+      },
       seller: { id: SELLER, storeName: 'Shop one' },
       tiers: [{ thresholdMinor: '5000', reward: { kind: 'FIXED', bps: null, amountMinor: '500' } }],
       flash: { unitLimit: 5, timeZone: 'Australia/Brisbane' },
@@ -1803,6 +1822,38 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
       // The path says which one, never the body.
       const stray = { reason: 'DUPLICATE', apologyId: ORDER };
       expect((await call('admin', 'post', DECLINE, session, stray)).status).toBe(400);
+    });
+
+    it('approves and declines a promotion above the limit for one buyer, with CSRF and no body', async () => {
+      await boot();
+      const session = admin();
+      const APPROVAL = id<'PromotionApproval'>(0xa11);
+      const URL = `/promotions/admin/promotion-approvals/${APPROVAL}`;
+      for (const [verb, status] of [
+        ['approve', 'ACTIVE'],
+        ['decline', 'REJECTED'],
+      ] as const) {
+        next = ok({ promotionId: PROMOTION, status });
+        const done = await call('admin', 'post', `${URL}/${verb}`, session, {});
+        expect(done.status).toBe(200);
+        expect(done.body).toEqual({ promotionId: PROMOTION, status });
+        expect(calls.at(-1)).toEqual({
+          name: `${verb}-promotion`,
+          input: { approvalId: APPROVAL },
+        });
+        const noCsrf = await call(
+          'admin',
+          'post',
+          `${URL}/${verb}`,
+          { cookie: session.cookie },
+          {},
+        );
+        expect(noCsrf.status).toBe(403);
+        const stray = await call('admin', 'post', `${URL}/${verb}`, session, { force: true });
+        expect(stray.status).toBe(400);
+        next = err({ code: 'promotions.invalid-state' });
+        expect((await call('admin', 'post', `${URL}/${verb}`, session, {})).status).toBe(409);
+      }
     });
 
     it('lists, approves and declines the gifts above a limit, with CSRF and closed bodies', async () => {

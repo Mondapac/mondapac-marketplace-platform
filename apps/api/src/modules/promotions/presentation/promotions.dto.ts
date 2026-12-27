@@ -14,6 +14,7 @@ import type { ReferralOfferView } from '../application/use-cases/view-referral-o
 import { REJECTION_NOTE_MAX, REJECTION_REASONS } from '../domain/review-rejection';
 import { PROMOTIONS_STATUSES } from '../domain/market-status';
 import { BUDGET_LEVELS, DISPLAY_STATUSES, budgetUseOf } from '../domain/display-status';
+import { ACTIVITY_KINDS } from '../domain/activity-kind';
 import { CREATABLE_TYPES, FUNDINGS, PROMOTION_STATUSES, SEGMENT_KINDS } from '../domain/promotion';
 import { PACK_DATE_KINDS } from '../domain/pack-date';
 import { clockText, isWholeDay } from '../domain/promotion-hours';
@@ -285,6 +286,21 @@ export class PromotionOwnerBody {
   storeName!: string | null;
 }
 
+/** A platform promotion that waits for a second admin. */
+export class PromotionApprovalBody {
+  @ApiProperty({ format: 'uuid', description: 'Changes each time the promotion is changed.' })
+  id!: string;
+  @ApiProperty({ description: 'The most one buyer can get, minor units.' }) worthMinor!: string;
+  @ApiProperty({ description: 'The limit it is above, minor units.' }) limitMinor!: string;
+  @ApiProperty({ format: 'date-time' }) requestedAt!: string;
+  @ApiProperty({ nullable: true, type: String, description: 'Null when it cannot be read.' })
+  requestedByLabel!: string | null;
+  @ApiProperty({
+    description: 'The caller made or changed it since it was approved last: somebody else decides.',
+  })
+  isOwnRequest!: boolean;
+}
+
 /** The admin page of one promotion: a list row with the name of the store that owns it. */
 export class PromotionDetailBody extends PromotionRowBody {
   @ApiProperty({
@@ -302,10 +318,22 @@ export class PromotionDetailBody extends PromotionRowBody {
   openReviewId!: string | null;
   @ApiProperty({
     nullable: true,
+    type: PromotionApprovalBody,
+    description: 'What it waits for a second admin with; null when it does not.',
+  })
+  openApproval!: PromotionApprovalBody | null;
+  @ApiProperty({
+    nullable: true,
     type: () => ReviewRejectionBody,
     description: 'Why an admin rejected it; null when it was not.',
   })
   rejection!: ReviewRejectionBody | null;
+}
+
+/** What a second admin decided on a platform promotion. */
+export class DecidedPromotionBody {
+  @ApiProperty({ format: 'uuid' }) promotionId!: string;
+  @ApiProperty({ enum: [...PROMOTION_STATUSES] }) status!: string;
 }
 
 export class PromotionUsageRowBody extends PromotionUsageBody {
@@ -1029,6 +1057,17 @@ export const promotionDetailBody = (view: PromotionDetailView): PromotionDetailB
   displayStatus: view.displayStatus,
   seller: view.seller,
   openReviewId: view.openReviewId,
+  openApproval:
+    view.openApproval === null
+      ? null
+      : {
+          id: view.openApproval.id,
+          worthMinor: minor(view.openApproval.worthMinor),
+          limitMinor: minor(view.openApproval.limitMinor),
+          requestedAt: iso(view.openApproval.requestedAt),
+          requestedByLabel: view.openApproval.requestedByLabel,
+          isOwnRequest: view.openApproval.isOwnRequest,
+        },
   rejection: view.rejection,
 });
 
@@ -1570,10 +1609,7 @@ export class ActivityChangeBody {
 export class ActivityItemBody {
   @ApiProperty({ format: 'uuid', description: 'Also the cursor of the next page.' }) id!: string;
   @ApiProperty({ format: 'date-time' }) at!: string;
-  @ApiProperty({
-    enum: ['created', 'edited', 'paused', 'stopped-for-budget', 'resumed', 'budget-changed'],
-  })
-  kind!: string;
+  @ApiProperty({ enum: [...ACTIVITY_KINDS] }) kind!: string;
   @ApiProperty({ nullable: true, type: String }) byDisplayName!: string | null;
   @ApiProperty({ enum: ['member', 'platform', 'system'] }) byKind!: string;
   @ApiProperty({ type: [ActivityChangeBody] }) changes!: ActivityChangeBody[];

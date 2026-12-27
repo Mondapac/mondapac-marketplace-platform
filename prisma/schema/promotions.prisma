@@ -116,6 +116,7 @@ model PromotionsPromotion {
   savedCodes         PromotionsSavedCode[]
   apologies          PromotionsApology[]
   giftCoupons          PromotionsGiftCoupon[]
+  approvals          PromotionsApproval[]
   referrals          PromotionsReferral[]
   referralTerms      PromotionsReferralTerms[]  @relation("ReferralTermsProgram")
   referrerCoupons    PromotionsReferralTerms[]  @relation("ReferralTermsReferrerCoupon")
@@ -423,6 +424,33 @@ model PromotionsGiftCoupon {
   /// What one admin gave in a month. The waiting ones have a partial index in the migration.
   @@index([marketId, requestedByAccountId, localMonth])
   @@map("promotion_gift_coupons")
+  @@schema("promotions")
+}
+
+/// The times a platform promotion waited for a second admin, because it can give one buyer more than
+/// the limit of a gift coupon. At most one PENDING entry per promotion (a partial unique index in the
+/// migration); a change while it waits closes the entry (REPLACED) and makes a new one.
+model PromotionsApproval {
+  id                   String              @id @db.Uuid
+  marketId             String              @map("market_id") @db.VarChar(8)
+  tenantId             String              @map("tenant_id")
+  promotionId          String              @map("promotion_id") @db.Uuid
+  /// The most one buyer can get, and the limit it was above (CHECK).
+  worthMinor           BigInt              @map("worth_minor")
+  limitMinor           BigInt              @map("limit_minor")
+  currency             String              @db.VarChar(3)
+  /// PENDING, APPROVED, DECLINED or REPLACED (CHECK).
+  status               String
+  requestedByAccountId String              @map("requested_by_account_id") @db.Uuid
+  requestedAt          DateTime            @map("requested_at") @db.Timestamptz(6)
+  /// Set for APPROVED and DECLINED only, and never the requester (CHECK).
+  decidedByAccountId   String?             @map("decided_by_account_id") @db.Uuid
+  decidedAt            DateTime?           @map("decided_at") @db.Timestamptz(6)
+  promotion            PromotionsPromotion @relation(fields: [marketId, promotionId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  /// Who asked since a promotion was approved last.
+  @@index([marketId, promotionId, requestedAt])
+  @@map("promotion_approvals")
   @@schema("promotions")
 }
 

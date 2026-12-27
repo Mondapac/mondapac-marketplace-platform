@@ -84,6 +84,7 @@ import { PRICE_HISTORY } from './application/ports/price-history';
 import { PROMOTION_REPOSITORY } from './application/ports/promotion.repository';
 import { PROMOTIONS_POLICY } from './application/ports/promotions-policy';
 import { REDEMPTION_REPOSITORY } from './application/ports/redemption.repository';
+import { PROMOTION_APPROVAL_REPOSITORY } from './application/ports/promotion-approval.repository';
 import { REVIEW_QUEUE_REPOSITORY } from './application/ports/review-queue.repository';
 import { SELLER_ACTIVITY } from './application/ports/seller-activity';
 import { GOODS_GROUPS } from './application/ports/goods-groups';
@@ -199,6 +200,8 @@ import { PreviewSellerPayout } from './application/use-cases/preview-seller-payo
 import { SetCoFundingOptIn } from './application/use-cases/set-co-funding-opt-in.use-case';
 import { SetFirstOrderSettings } from './application/use-cases/set-first-order-settings.use-case';
 import { ApproveApologyCoupon } from './application/use-cases/approve-apology-coupon.use-case';
+import { ApprovePromotion } from './application/use-cases/approve-promotion.use-case';
+import { DeclinePromotion } from './application/use-cases/decline-promotion.use-case';
 import { ApproveGiftCoupon } from './application/use-cases/approve-gift-coupon.use-case';
 import { CountAdminCoupons } from './application/use-cases/count-admin-coupons.use-case';
 import { PromotionViewProbe } from './application/use-cases/promotion-view-probe.use-case';
@@ -276,6 +279,7 @@ import {
 } from './contracts';
 import { promotionsProviders } from './infrastructure/promotions-providers';
 import { AdminApologyCouponsController } from './presentation/admin-apology-coupons.controller';
+import { AdminPromotionApprovalsController } from './presentation/admin-promotion-approvals.controller';
 import { AdminGiftCouponsController } from './presentation/admin-gift-coupons.controller';
 import { AdminOwnAmountListController } from './presentation/admin-own-amount-list.controller';
 import { AdminReferralListController } from './presentation/admin-referral-list.controller';
@@ -331,6 +335,7 @@ const PORTS: readonly [keyof PromotionsDependencies, InjectionToken][] = [
   ['apologies', APOLOGY_REPOSITORY],
   ['apologyOrders', APOLOGY_ORDERS],
   ['gifts', GIFT_COUPON_REPOSITORY],
+  ['promotionApprovals', PROMOTION_APPROVAL_REPOSITORY],
   ['flashSales', FLASH_SALES],
   ['redemptions', REDEMPTION_REPOSITORY],
   ['sellerActivity', SELLER_ACTIVITY],
@@ -630,6 +635,7 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
     AdminCouponListController,
     AdminApologyCouponsController,
     AdminGiftCouponsController,
+    AdminPromotionApprovalsController,
     AdminReferralProgramController,
     AdminReferralListController,
     AdminOwnAmountListController,
@@ -752,6 +758,8 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
       ApproveApologyCoupon,
       DeclineApologyCoupon,
       DeclineGiftCoupon,
+      ApprovePromotion,
+      DeclinePromotion,
       ListPromotionReviews,
       CountPromotionReviews,
       ViewCampaignMembers,

@@ -86,6 +86,19 @@ export interface PromotionView extends Common {
   readonly usage: UsageRecord;
 }
 
+/** A platform promotion's wait for a second admin, as the caller sees it. */
+export interface PromotionApprovalView {
+  readonly id: Id<'PromotionApproval'>;
+  /** The most one buyer can get, and the limit it is above. */
+  readonly worthMinor: bigint;
+  readonly limitMinor: bigint;
+  readonly requestedAt: Temporal.Instant;
+  /** Who asked, as identity lets the caller see it; null when it cannot be read. */
+  readonly requestedByLabel: string | null;
+  /** The caller made or changed it since it was approved last, so somebody else has to decide. */
+  readonly isOwnRequest: boolean;
+}
+
 /** One promotion as the admin page shows it: what its state reads as now, and whose it is. */
 export interface PromotionDetailView extends PromotionView {
   readonly displayStatus: DisplayStatus;
@@ -93,6 +106,8 @@ export interface PromotionDetailView extends PromotionView {
   readonly seller: { readonly id: Id<'Seller'>; readonly storeName: string | null } | null;
   /** The entry of the review queue that waits for a decision on it, if there is one. */
   readonly openReviewId: Id<'PromotionReview'> | null;
+  /** What it waits for a second admin with, if it does. */
+  readonly openApproval: PromotionApprovalView | null;
   /** Why an admin rejected it; null when it was not, or before reasons were kept. */
   readonly rejection: ReviewRejection | null;
 }

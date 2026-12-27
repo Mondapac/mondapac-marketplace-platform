@@ -41,7 +41,7 @@ export const SELLER_TYPES: readonly PromotionType[] = [
 /** The promotion of an entry as it is now; `updatedAt` is the version a decision is made on. */
 export type ReviewedPromotion = Omit<
   PromotionDetail,
-  'displayStatus' | 'seller' | 'openReviewId' | 'rejection'
+  'displayStatus' | 'seller' | 'openReviewId' | 'openApproval' | 'rejection'
 > & { readonly updatedAt: string };
 
 export interface ReviewRow {

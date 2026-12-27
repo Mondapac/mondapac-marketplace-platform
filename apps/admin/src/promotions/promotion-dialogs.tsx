@@ -8,17 +8,20 @@ import { exampleAmount, formatMinor, isMore, parseAmount } from '../wallet/money
 import { usePromotionCommand, type PromotionProblem } from './promotion-commands.ts';
 import { canPause, type BudgetTarget, type PromotionTarget } from './types.ts';
 
-/** Pause or Resume one promotion, after saying which one and what happens to carts. */
+/** Pause, resume, approve or decline one promotion, after saying which one and what happens to carts. */
 export function PromotionConfirmDialog({
   kind,
   promotion,
+  approvalId,
   csrfToken,
   onClose,
   onDone,
   onStale,
 }: {
-  readonly kind: 'pause' | 'resume';
+  readonly kind: 'pause' | 'resume' | 'approve' | 'decline';
   readonly promotion: PromotionTarget;
+  /** The entry a second admin decides on (approve and decline). */
+  readonly approvalId?: string;
   readonly csrfToken: string;
   readonly onClose: () => void;
   readonly onDone: () => void;
@@ -37,7 +40,10 @@ export function PromotionConfirmDialog({
     if (stale) onStale();
   };
   async function confirm() {
-    const answer = await command.run(promotion.id, { kind });
+    const answer = await command.run(
+      promotion.id,
+      kind === 'approve' || kind === 'decline' ? { kind, approvalId: approvalId ?? '' } : { kind },
+    );
     if (answer === null) onDone();
     else if (answer !== 'cancelled' && answer !== 'busy') setProblem(answer);
   }
@@ -57,7 +63,7 @@ export function PromotionConfirmDialog({
               {t('cancel')}
             </Button>
             <Button
-              variant={kind === 'pause' ? 'destructive-solid' : 'primary'}
+              variant={kind === 'pause' || kind === 'decline' ? 'destructive-solid' : 'primary'}
               loading={command.pending}
               onClick={() => void confirm()}
             >
@@ -68,7 +74,11 @@ export function PromotionConfirmDialog({
       }
     >
       <div className="flex flex-col gap-3">
-        <p>{t(`${kind}.body-${promotion.owner}`)}</p>
+        <p>
+          {kind === 'approve' || kind === 'decline'
+            ? t(`${kind}.body`)
+            : t(`${kind}.body-${promotion.owner}`)}
+        </p>
         {problem === null ? null : <Banner tone="critical">{t(`problem.${problem}`)}</Banner>}
       </div>
     </Dialog>

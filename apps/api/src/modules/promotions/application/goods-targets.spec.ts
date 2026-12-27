@@ -26,6 +26,7 @@ import {
   MemoryReviewQueue,
   MemoryThresholds,
   phase3Fakes,
+  withRoomyGiftLimits,
 } from '../../../../test/support/promotions-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
 import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
@@ -77,7 +78,7 @@ const BEST_SELLERS = id<'StorefrontShowcase'>(0x5c02);
 describe.each([['AU'], ['ZZ']] as const)('promotions for goods groups in market %s', (code) => {
   const market = testMarketContext(code, 'default');
   const taxAnswered = taxAnsweredIn(market.marketId);
-  const policy = new ConfigPromotionsPolicy(markets, new FakeTaxTopics());
+  const policy = withRoomyGiftLimits(new ConfigPromotionsPolicy(markets, new FakeTaxTopics()));
   const settings = policy.settings(market)!;
   const { currency } = settings;
   const gate = createUseCaseGate(markets, { check: () => Promise.resolve({ allowed: true }) });
