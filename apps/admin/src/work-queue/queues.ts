@@ -176,7 +176,7 @@ export const ADMIN_QUEUES: readonly AdminQueue[] = [
   {
     key: 'commission-payouts.payout-holds',
     requires: 'commission-payouts.settlement.view',
-    href: null,
+    href: '/held-money?view=held',
     signal: 'age',
   },
   {

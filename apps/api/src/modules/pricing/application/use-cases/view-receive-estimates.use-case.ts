@@ -22,7 +22,11 @@ export interface ReceiveEstimateLine {
   readonly priceMinor: string;
   /** The most the commission can be on that price (a lower exclusive-customer rate only lowers it). */
   readonly commissionMinor: string;
-  /** `priceMinor − commissionMinor`: what the ledger credits, before delivery. */
+  /** The tax rate on the commission in force now, basis points; null: none. */
+  readonly commissionTaxRateBps: number | null;
+  /** That tax on this commission; `0` without one. */
+  readonly commissionTaxMinor: string;
+  /** `priceMinor − commissionMinor − commissionTaxMinor`: what the ledger credits, before delivery. */
   readonly youReceiveMinor: string;
 }
 
@@ -57,7 +61,7 @@ export interface ViewReceiveEstimatesDependencies {
 
 /** An Offer carries a handful of Variants; a longer list is refused whole. */
 export const MAX_ESTIMATE_LINES = 20;
-/** The largest price asked about (`ownCommissionOn` takes amounts up to 10^12). */
+/** The largest price asked about (`ownCommissionsOn` takes amounts up to 10^12). */
 const MAX_PRICE = 10n ** 12n;
 
 const NOT_FOUND = Object.freeze({ code: 'pricing.offer-not-found' as const });
@@ -77,7 +81,7 @@ const UNAVAILABLE = Object.freeze({ code: 'pricing.estimate-unavailable' as cons
  * seller, not deleted, every Variant priceable on it; anything else is `pricing.offer-not-found`.
  * The rate itself is never answered, and an unreadable value is `pricing.estimate-unavailable`.
  * An acting-as (Login as Seller) session is refused first (`pricing.acting-as-refused`), as the
- * Cost reads are: `ownCommissionOn` refuses it too, and it must not look like an outage. The rate
+ * Cost reads are: `ownCommissionsOn` refuses it too, and it must not look like an outage. The rate
  * is read once per request; every amount then goes through the ledger's own rule.
  */
 export class ViewReceiveEstimates extends UseCase<
@@ -175,6 +179,8 @@ export class ViewReceiveEstimates extends UseCase<
         variantId: line.variantId,
         priceMinor: line.price.toString(),
         commissionMinor: answer.commission.toString(),
+        commissionTaxRateBps: answer.commissionTaxRateBps,
+        commissionTaxMinor: answer.commissionTax.toString(),
         youReceiveMinor: answer.sellerReceives.toString(),
       };
     });

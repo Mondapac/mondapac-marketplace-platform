@@ -9,6 +9,7 @@ import type {
 export const TEST_RETENTION: RetentionValues = {
   'tax-status-evidence': { retentionDays: 1827 },
   'seller-applications': { unfinishedMonths: 6, rejectedMonths: 12 },
+  'area-waiting-list': { months: 12 },
   'email-mark': { days: 730 },
   'sign-in-records': { days: 90 },
   'unverified-accounts': { days: 7 },
@@ -34,6 +35,10 @@ export class FakeRetentionPeriods implements RetentionPeriods {
   ): Promise<RetentionValues[R] | null> {
     this.asked.push(rule);
     return Promise.resolve(this.down || this.held.has(rule) ? null : this.values[rule]);
+  }
+
+  mustKeep(_context: CallContext, rule: RetentionRule): Promise<boolean> {
+    return Promise.resolve(this.down || this.held.has(rule));
   }
 
   inForce<R extends RetentionRule>(_context: CallContext, rule: R) {

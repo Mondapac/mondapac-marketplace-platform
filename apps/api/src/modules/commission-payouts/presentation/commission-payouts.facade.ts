@@ -1,3 +1,4 @@
+import { ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Temporal } from '@mondapac/shared-kernel';
 import type { CommissionRates } from '../application/use-cases/commission-rates.use-case';
 import type { OwnCommissionOn } from '../application/use-cases/own-commission-on.use-case';
@@ -71,13 +72,17 @@ export class CommissionPayoutsFacadeImplementation implements CommissionPayoutsF
     return this.rates.execute(context, { sellerIds, exclusive });
   }
 
-  ownCommissionOn(
+  async ownCommissionOn(
     context: CallContext,
-    request: {
-      readonly amount: bigint;
-      readonly taxInclusive: boolean;
-      readonly taxRateBps: number;
-    },
+    { amount, ...line }: Parameters<CommissionPayoutsFacade['ownCommissionOn']>[1],
+  ) {
+    const answer = await this.ownCommission.execute(context, { ...line, amounts: [amount] });
+    return answer.ok ? ok(answer.value[0]!) : answer;
+  }
+
+  ownCommissionsOn(
+    context: CallContext,
+    request: Parameters<CommissionPayoutsFacade['ownCommissionsOn']>[1],
   ) {
     return this.ownCommission.execute(context, request);
   }

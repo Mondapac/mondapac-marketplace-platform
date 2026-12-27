@@ -86,6 +86,7 @@ const proposals: LawRuleProposal[] = [
     ...{ stale: false, blockedBy: 'tax.second-admin-required' },
   },
 ];
+const warning = { warnFromPercent: 80, refunds: 'not-subtracted', projectionDays: 90 };
 const page: LawRules = {
   now: '2026-12-27T02:00:00Z',
   currency: zz ? 'JPY' : 'AUD',
@@ -128,6 +129,12 @@ const page: LawRules = {
         { name: 'rejectedMonths', min: 1, max: 84 },
       ],
       inForce: { ...starting, values: zz ? null : { unfinishedMonths: 6, rejectedMonths: 12 } },
+      ...{ lastId: null, hold: free },
+    },
+    {
+      rule: 'area-waiting-list',
+      fields: [{ name: 'months', min: 1, max: 36 }],
+      inForce: { ...starting, values: { months: 12 } },
       ...{ lastId: null, hold: free },
     },
     {
@@ -206,6 +213,49 @@ const page: LawRules = {
       rule: 'plan-notice',
       fields: [{ name: 'days', min: 14, max: 365 }],
       inForce: { ...starting, values: { days: 30 } },
+      lastId: null,
+      hold: null,
+    },
+    {
+      rule: 'commission-tax',
+      fields: [{ name: 'commissionTax', options: ['on-top', 'included'] }],
+      inForce: { ...starting, values: { commissionTax: 'on-top' } },
+      lastId: null,
+      hold: null,
+    },
+    {
+      rule: 'seller-registration-warning',
+      fields: [
+        { name: 'thresholdMinor', min: 1, max: 1_000_000_000 },
+        { name: 'warnFromPercent', min: 50, max: 100 },
+        { name: 'refunds', options: ['not-subtracted', 'subtracted'] },
+        { name: 'projectionDays', min: 30, max: 365 },
+      ],
+      inForce: { ...starting, values: { ...warning, thresholdMinor: zz ? 4000000 : 7500000 } },
+      lastId: null,
+      hold: null,
+    },
+    {
+      rule: 'seller-terms-acceptance',
+      fields: [
+        { name: 'whenNew', options: ['not-asked', 'remind-only', 'stop-sales'] },
+        { name: 'acceptDays', min: 30, max: 365 },
+        { name: 'reminderDays', min: 1, max: 29 },
+      ],
+      inForce: {
+        ...starting,
+        values: { whenNew: 'not-asked', acceptDays: 30, reminderDays: 7 },
+      },
+      lastId: null,
+      hold: null,
+    },
+    {
+      rule: 'buyer-terms-notice',
+      fields: [
+        { name: 'whenTermsChange', options: ['not-told', 'email'] },
+        { name: 'noticeDays', min: 14, max: 90 },
+      ],
+      inForce: { ...starting, values: { whenTermsChange: 'not-told', noticeDays: 14 } },
       lastId: null,
       hold: null,
     },

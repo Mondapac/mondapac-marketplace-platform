@@ -18,6 +18,7 @@ export const BLOCK_REASONS = [
   'payouts-paused',
   'zone-missing',
   'second-factor-required',
+  'business-id-recheck',
 ] as const;
 export type BlockReason = (typeof BLOCK_REASONS)[number];
 

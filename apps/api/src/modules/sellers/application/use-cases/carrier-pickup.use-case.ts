@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { err, ok, parseId } from '@mondapac/shared-kernel';
-import type { CallContext, Result } from '@mondapac/shared-kernel';
+import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import type { AuditWriter } from '../../../../platform/audit/audit-writer';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
@@ -10,7 +10,12 @@ import type {
   SellersUnavailable,
   SellersValidationFailed,
 } from '../../contracts/sellers.facade';
-import { PickupAddressReadByBuyer, PickupDetailsReadForCarrier } from '../../domain/audit';
+import {
+  IdentityReadForInvoice,
+  PickupAddressReadByBuyer,
+  PickupDetailsReadForCarrier,
+} from '../../domain/audit';
+import type { BusinessFileContent } from '../../domain/business-file-revision';
 import type { BusinessFileRevisionRepository } from '../ports/business-file-revision.repository';
 import type { RevisionContentSealer } from '../ports/revision-content-sealer';
 
@@ -67,25 +72,45 @@ export class CarrierPickupRead extends UseCase<
 
 const logger = new Logger('CarrierPickup');
 
-/** Who the pickup is read for: it picks the audit action and the log line, nothing else. */
+/** What the approved revision is read for: it picks the audit action and the log line, nothing else. */
 const PURPOSES = {
   carrier: { audit: PickupDetailsReadForCarrier, msg: 'sellers.carrier-pickup' },
   buyer: { audit: PickupAddressReadByBuyer, msg: 'sellers.buyer-pickup-address' },
+  invoice: { audit: IdentityReadForInvoice, msg: 'sellers.invoice-identity' },
 } as const;
-type PickupPurpose = keyof typeof PURPOSES;
+type ReadPurpose = keyof typeof PURPOSES;
 
 /**
  * The audited pickup read behind `sellers.carrier-pickup` (system),
  * `sellers.rebook-carrier-pickup` (the admin of "Book another courier") and
  * `sellers.buyer-pickup-address` (the buyer of a paid pickup order): one body, three gates.
  */
-export async function readCarrierPickup(
+export function readCarrierPickup(
   deps: CarrierPickupDependencies,
   context: CallContext,
   input: CarrierPickupInput,
-  purpose: PickupPurpose = 'carrier',
+  purpose: Exclude<ReadPurpose, 'invoice'> = 'carrier',
 ): Promise<Result<CarrierPickup, CarrierPickupFailure>> {
-  const result = await read(deps, context, input ?? {}, purpose);
+  return readApprovedFor(deps, context, input, purpose, (sellerId, content) => ({
+    sellerId,
+    storeName: content.storeName,
+    phone: content.phone,
+    operatingAddress: content.address,
+  }));
+}
+
+/**
+ * One audited decrypting read of a seller's approved revision for one paid seller order: only what
+ * `pick` takes out of the content leaves.
+ */
+export async function readApprovedFor<T>(
+  deps: CarrierPickupDependencies,
+  context: CallContext,
+  input: CarrierPickupInput,
+  purpose: ReadPurpose,
+  pick: (sellerId: Id<'Seller'>, content: BusinessFileContent) => T,
+): Promise<Result<T, CarrierPickupFailure>> {
+  const result = await read(deps, context, input ?? {}, purpose, pick);
   logger.log({
     msg: PURPOSES[purpose].msg,
     code: result.ok ? 'read' : result.error.code,
@@ -95,12 +120,13 @@ export async function readCarrierPickup(
   return result;
 }
 
-async function read(
+async function read<T>(
   deps: CarrierPickupDependencies,
   context: CallContext,
   input: CarrierPickupInput,
-  purpose: PickupPurpose,
-): Promise<Result<CarrierPickup, CarrierPickupFailure>> {
+  purpose: ReadPurpose,
+  pick: (sellerId: Id<'Seller'>, content: BusinessFileContent) => T,
+): Promise<Result<T, CarrierPickupFailure>> {
   const parsed = typeof input.sellerId === 'string' ? parseId<'Seller'>(input.sellerId) : null;
   const order =
     typeof input.sellerOrderId === 'string' ? parseId<'SellerOrder'>(input.sellerOrderId) : null;
@@ -151,13 +177,7 @@ async function read(
     });
     if (!written.ok) return err({ code: 'sellers.unavailable' });
 
-    const content = opened.value;
-    return ok({
-      sellerId,
-      storeName: content.storeName,
-      phone: content.phone,
-      operatingAddress: content.address,
-    });
+    return ok(pick(sellerId, opened.value));
   } catch {
     return err({ code: 'sellers.unavailable' });
   }
@@ -165,7 +185,7 @@ async function read(
 
 /** A fixed, personal-data-free reason: a hash mismatch may mean tampering. */
 function refuse(
-  purpose: PickupPurpose,
+  purpose: ReadPurpose,
   marketId: string,
   revisionId: string,
   reason: 'open-failed' | 'content-hash-mismatch',

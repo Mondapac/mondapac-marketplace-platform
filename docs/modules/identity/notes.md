@@ -726,3 +726,9 @@ For the site (built in PR 4.1c: docs/modules/storefront/storefront.md, "Google O
 - Whether the address had an account is written only once the right code is entered, and is in no answer to a visitor.
 - Reporting reads them through `IDENTITY_SELLER_SIGN_UP_JOURNEYS` (rule `system`, ids and times only).
   `identity.purge-expired` deletes them after 35 days.
+
+## Whether a seller's owners use two-step sign-in (accounting 1.7, 2026-12-27)
+
+- `SELLER_OWNER_SECOND_FACTOR.ownersSecured` (rule `system`, only for the payout run) answers yes or no per seller and
+  nothing about the person. Every active owner must have an active, verified account with an ACTIVE factor.
+- An unknown seller, a seller of another Market and a seller without an active owner are a no.

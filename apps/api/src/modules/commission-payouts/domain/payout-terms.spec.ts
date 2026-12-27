@@ -12,6 +12,7 @@ import {
   PAYOUT_TERMS_WEEKDAYS,
 } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
+import { DatedPayoutTerms, firstPayoutNumbers, type DatedPayoutNumbers } from './payout-settings';
 import {
   eligibleAtOf,
   holdDaysFor,
@@ -20,26 +21,28 @@ import {
   maskToWeekdays,
   MIN_HOLD_DAYS,
   minuteToLocalTime,
-  overrideInBounds,
-  parsePayoutTermsOverride,
   PAYOUT_WEEKDAYS,
-  resolvePayoutTerms,
   weekdaysToMask,
   type MarketPayoutTermsConfig,
-  type PayoutTermsOverride,
+  type PayoutTerms,
 } from './payout-terms';
 
 const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
 const termsOf = (marketId: MarketId) => markets.get(marketId).commissionPayouts!.payoutTerms!;
 
-const NONE: PayoutTermsOverride = {
-  weekdays: null,
-  localTime: null,
-  holdDaysCarrier: null,
-  holdDaysSellerClick: null,
-  minimumMinor: null,
-  approvalMode: null,
-};
+/** The terms of a seller while nobody has changed anything: the Market file's, checked. */
+function fromFile(config: MarketPayoutTermsConfig): PayoutTerms | null {
+  const first = firstPayoutNumbers(config);
+  if (first === null) return null;
+  const dated = <T>(of: (number: number) => readonly { startsAt: null; value: T }[]) =>
+    Object.fromEntries(Object.entries(first).map(([setting, number]) => [setting, of(number)]));
+  const general = dated((value) => [{ startsAt: null, value }]);
+  return new DatedPayoutTerms(
+    general as unknown as DatedPayoutNumbers<number>,
+    dated(() => []) as unknown as DatedPayoutNumbers<number | null>,
+    { minimumCap: config.minimumMinorCap, firstPayoutManual: config.firstPayoutManual },
+  ).at(Temporal.Instant.from('2027-01-01T00:00:00Z'));
+}
 
 describe('the code constants and the schema agree', () => {
   it('has the same hold bounds and weekdays in the domain and in the Market config schema', () => {
@@ -73,9 +76,8 @@ describe.each(['AU', 'ZZ'] as const)('payout terms in market %s', (code) => {
   const marketId = testMarketContext(code, 'default').marketId;
   const market = termsOf(marketId);
 
-  it('reads the Market terms from config, with no core default', () => {
-    const resolved = resolvePayoutTerms(market, null);
-    expect(resolved.ok && resolved.value).toEqual({
+  it('reads the first terms of the Market from its file', () => {
+    expect(fromFile(market)).toEqual({
       weekdays: market.weekdays,
       localTime: market.localTime,
       holdDaysCarrier: market.holdDaysCarrier,
@@ -84,70 +86,26 @@ describe.each(['AU', 'ZZ'] as const)('payout terms in market %s', (code) => {
       approvalMode: market.approvalMode,
       firstPayoutManual: market.firstPayoutManual,
     });
-    expect(resolvePayoutTerms(null, null)).toEqual({
-      ok: false,
-      error: { code: 'commission-payouts.terms-unavailable' },
-    });
   });
 
-  it('lets a seller override win field by field, and keeps firstPayoutManual from config', () => {
-    const resolved = resolvePayoutTerms(market, {
-      ...NONE,
-      holdDaysCarrier: 9,
-      minimumMinor: 1234n,
-      approvalMode: market.approvalMode === 'AUTO' ? 'MANUAL' : 'AUTO',
-    });
-    expect(resolved.ok && resolved.value).toMatchObject({
-      holdDaysCarrier: 9,
-      holdDaysSellerClick: market.holdDaysSellerClick,
-      minimumMinor: 1234n,
-      approvalMode: market.approvalMode === 'AUTO' ? 'MANUAL' : 'AUTO',
-      firstPayoutManual: market.firstPayoutManual,
-    });
-  });
-
-  it('fails closed on a stored override or a Market value outside the hold bounds', () => {
+  it('fails closed on a value of the file outside its limits', () => {
     for (const days of [MIN_HOLD_DAYS - 1, MAX_HOLD_DAYS + 1, 0, -1]) {
-      expect(resolvePayoutTerms(market, { ...NONE, holdDaysCarrier: days }).ok).toBe(false);
-      expect(resolvePayoutTerms(market, { ...NONE, holdDaysSellerClick: days }).ok).toBe(false);
-      expect(
-        overrideInBounds({ ...NONE, holdDaysCarrier: days }, BigInt(market.minimumMinorCap)),
-      ).toBe(false);
-      expect(resolvePayoutTerms({ ...market, holdDaysCarrier: days }, null).ok).toBe(false);
-      expect(resolvePayoutTerms({ ...market, holdDaysSellerClick: days }, null).ok).toBe(false);
+      expect(fromFile({ ...market, holdDaysCarrier: days })).toBeNull();
+      expect(fromFile({ ...market, holdDaysSellerClick: days })).toBeNull();
     }
-    expect(resolvePayoutTerms(market, { ...NONE, minimumMinor: 0n }).ok).toBe(false);
-    const edge = resolvePayoutTerms(market, {
-      ...NONE,
-      holdDaysCarrier: MIN_HOLD_DAYS,
-      holdDaysSellerClick: MAX_HOLD_DAYS,
-    });
-    expect(edge.ok).toBe(true);
-  });
-
-  it('caps every minimum at the Market minimumMinorCap, on read and on write', () => {
     const cap = market.minimumMinorCap;
-    expect(market.minimumMinor).toBeLessThanOrEqual(cap);
-    expect(resolvePayoutTerms(market, { ...NONE, minimumMinor: BigInt(cap) }).ok).toBe(true);
-    expect(resolvePayoutTerms(market, { ...NONE, minimumMinor: BigInt(cap) + 1n }).ok).toBe(false);
-    expect(resolvePayoutTerms({ ...market, minimumMinor: cap + 1 }, null).ok).toBe(false);
-    expect(overrideInBounds({ ...NONE, minimumMinor: BigInt(cap) }, BigInt(cap))).toBe(true);
-    expect(overrideInBounds({ ...NONE, minimumMinor: BigInt(cap) + 1n }, BigInt(cap))).toBe(false);
-    expect(parsePayoutTermsOverride({ minimumMinor: cap }, BigInt(cap))).toMatchObject({
-      ok: true,
-    });
-    expect(parsePayoutTermsOverride({ minimumMinor: cap + 1 }, BigInt(cap))).toEqual({
-      ok: false,
-      error: [{ path: 'minimumMinor', code: 'range' }],
-    });
+    expect(fromFile({ ...market, minimumMinor: cap })).toMatchObject({ minimumMinor: BigInt(cap) });
+    expect(fromFile({ ...market, minimumMinor: cap + 1 })).toBeNull();
+    expect(fromFile({ ...market, minimumMinor: 0 })).toBeNull();
+    expect(fromFile({ ...market, weekdays: [] })).toBeNull();
+    expect(fromFile({ ...market, localTime: '24:00' })).toBeNull();
   });
 
   it('anchors a carrier delivery on the carrier hold and a click on the seller-click hold', () => {
-    const terms = resolvePayoutTerms(market, null);
-    if (!terms.ok) throw new Error('terms');
+    const terms = fromFile(market)!;
     const delivered = Temporal.Instant.from('2026-10-20T03:00:00Z');
-    expect(holdDaysFor('carrier', terms.value)).toBe(market.holdDaysCarrier);
-    expect(holdDaysFor('seller-click', terms.value)).toBe(market.holdDaysSellerClick);
+    expect(holdDaysFor('carrier', terms)).toBe(market.holdDaysCarrier);
+    expect(holdDaysFor('seller-click', terms)).toBe(market.holdDaysSellerClick);
     expect(eligibleAtOf(delivered, market.holdDaysCarrier).toString()).toBe(
       delivered.add({ hours: market.holdDaysCarrier * 24 }).toString(),
     );
@@ -201,49 +159,7 @@ describe('the fixtures differ', () => {
   });
 });
 
-describe('parsing an admin override', () => {
-  it('accepts a partial override and reads absent or null fields as the Market value', () => {
-    const parsed = parsePayoutTermsOverride(
-      {
-        holdDaysCarrier: 10,
-        localTime: '09:30',
-        weekdays: ['FRI', 'MON'],
-        approvalMode: null,
-      },
-      100_000n,
-    );
-    expect(parsed).toEqual({
-      ok: true,
-      value: {
-        weekdays: ['MON', 'FRI'],
-        localTime: '09:30',
-        holdDaysCarrier: 10,
-        holdDaysSellerClick: null,
-        minimumMinor: null,
-        approvalMode: null,
-      },
-    });
-  });
-
-  it.each([
-    [{}, [{ path: '', code: 'empty' }]],
-    [{ holdDaysCarrier: 6 }, [{ path: 'holdDaysCarrier', code: 'range' }]],
-    [{ holdDaysSellerClick: 61 }, [{ path: 'holdDaysSellerClick', code: 'range' }]],
-    [{ holdDaysSellerClick: 14.5 }, [{ path: 'holdDaysSellerClick', code: 'range' }]],
-    [{ holdDaysCarrier: '7' }, [{ path: 'holdDaysCarrier', code: 'range' }]],
-    [{ minimumMinor: 0 }, [{ path: 'minimumMinor', code: 'range' }]],
-    [{ minimumMinor: '5000' }, [{ path: 'minimumMinor', code: 'range' }]],
-    [{ weekdays: [] }, [{ path: 'weekdays', code: 'format' }]],
-    [{ weekdays: ['TUE', 'TUE'] }, [{ path: 'weekdays', code: 'format' }]],
-    [{ weekdays: ['XXX'] }, [{ path: 'weekdays', code: 'format' }]],
-    [{ localTime: '9:30' }, [{ path: 'localTime', code: 'format' }]],
-    [{ localTime: '24:00' }, [{ path: 'localTime', code: 'format' }]],
-    [{ approvalMode: 'auto' }, [{ path: 'approvalMode', code: 'format' }]],
-    [null, [{ path: '', code: 'type' }]],
-  ])('refuses %j', (input, problems) => {
-    expect(parsePayoutTermsOverride(input, 100_000n)).toEqual({ ok: false, error: problems });
-  });
-
+describe('the stored forms', () => {
   it('round-trips weekdays and the local time through their stored forms', () => {
     for (let mask = 1; mask <= 127; mask += 1) {
       expect(weekdaysToMask(maskToWeekdays(mask))).toBe(mask);

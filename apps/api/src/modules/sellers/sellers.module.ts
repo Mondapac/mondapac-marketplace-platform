@@ -101,6 +101,7 @@ import {
   ADDRESS_FORMATS,
   ONBOARDING_AREAS,
   SERVICE_AREAS,
+  type ServiceAreas,
   TIMEZONE_RESOLVER,
 } from './application/ports/seller-market-formats';
 import { SELLER_MARKET_POLICY } from './application/ports/seller-market-policy';
@@ -158,6 +159,21 @@ import { recheckRegistersJob } from './presentation/jobs/recheck-registers.job';
 import { taxDifferenceMailSubscriptions } from './presentation/subscribers/tax-difference-mail.subscriptions';
 import { SweepBuyingGate } from './application/use-cases/sweep-buying-gate.use-case';
 import { OwnBuyingStatusController } from './presentation/own-buying-status.controller';
+import { AcceptOwnTerms } from './application/use-cases/accept-own-terms.use-case';
+import { AskSellerTerms } from './application/use-cases/ask-seller-terms.use-case';
+import { OwnTermsRequest } from './application/use-cases/own-terms-request.use-case';
+import { SellerTermsRead } from './application/use-cases/seller-terms-read.use-case';
+import { SendTermsMail } from './application/use-cases/send-terms-mail.use-case';
+import {
+  TERMS_ACCEPTANCE_POLICY,
+  TERMS_REQUEST_REPOSITORY,
+} from './application/ports/terms-requests';
+import { askSellerTermsJob } from './presentation/jobs/ask-seller-terms.job';
+import { termsMailSubscriptions } from './presentation/subscribers/terms-mail.subscriptions';
+import {
+  OwnTermsRequestController,
+  SellerTermsController,
+} from './presentation/terms-request.controller';
 import { sweepBuyingGateJob } from './presentation/jobs/sweep-buying-gate.job';
 import { TaxReadinessRead } from './application/use-cases/tax-readiness.use-case';
 import {
@@ -166,6 +182,7 @@ import {
 } from './presentation/tax-registration.controller';
 import { APPROVED_SELLERS_PAGE_READER } from './application/ports/approved-sellers.reader';
 import { SETUP_PROGRESS_READER } from './application/ports/setup-progress.reader';
+import { APPROVED_NUMBER_CHECK_READER } from './application/ports/approved-number-check.reader';
 import { TAX_REGISTRATION_READER } from './application/ports/tax-registration.reader';
 import { ADMIN_FLAG_REPOSITORY } from './application/ports/admin-flag.repository';
 import { BUSINESS_MATCH_READER } from './application/ports/business-match.reader';
@@ -207,6 +224,7 @@ import { MyFileActivitiesRead } from './application/use-cases/my-file-activities
 import { MyFileActivitiesSave } from './application/use-cases/my-file-activities-save.use-case';
 import { MyFileSaveGeneral } from './application/use-cases/my-file-save-general.use-case';
 import { CarrierPickupRead } from './application/use-cases/carrier-pickup.use-case';
+import { InvoiceIdentityRead } from './application/use-cases/invoice-identity.use-case';
 import { BuyerPickupAddressRead } from './application/use-cases/buyer-pickup-address.use-case';
 import { RebookCarrierPickupRead } from './application/use-cases/rebook-carrier-pickup.use-case';
 import { OperatingZones } from './application/use-cases/operating-zones.use-case';
@@ -430,6 +448,7 @@ import {
 } from './contracts/approved-sellers.contract';
 import { ApprovedSellersQuery } from './application/use-cases/approved-sellers.use-case';
 import { SellerSetupProgressQuery } from './application/use-cases/seller-setup-progress.use-case';
+import { BusinessRecheckQuery } from './application/use-cases/business-recheck.use-case';
 import { SellerTaxRegistration } from './application/use-cases/seller-tax-registration.use-case';
 import { RequestedBusinessActivitiesOwn } from './application/use-cases/requested-business-activities-own.use-case';
 import { SellingEligibilitySystem } from './application/use-cases/selling-eligibility-system.use-case';
@@ -442,6 +461,10 @@ import {
   SELLER_SETUP_PROGRESS,
   type SellerSetupProgressReader,
 } from './contracts/seller-setup-progress.contract';
+import {
+  SELLER_BUSINESS_RECHECK,
+  type SellerBusinessRecheckReader,
+} from './contracts/seller-business-recheck.contract';
 import {
   SELLER_TAX_REGISTRATION,
   type SellerTaxRegistrationReader,
@@ -480,6 +503,22 @@ import { ReviewRegisterCheckController } from './presentation/review-register-ch
 import { SellerListController } from './presentation/seller-list.controller';
 import { ServiceAreaNamesController } from './presentation/service-area-names.controller';
 import { OnboardingArea } from './application/use-cases/onboarding-area.use-case';
+import {
+  AREA_WAITING_POLICY,
+  AREA_WAITING_SECRETS,
+  AREA_WAITING_STORE,
+  type AreaWaitingStore,
+} from './application/ports/area-waiting';
+import { ConfirmAreaWaiting } from './application/use-cases/confirm-area-waiting.use-case';
+import { LeaveAreaWaiting } from './application/use-cases/leave-area-waiting.use-case';
+import { ViewAreaWaiting } from './application/use-cases/view-area-waiting.use-case';
+import { NotifyOpenedAreas } from './application/use-cases/notify-opened-areas.use-case';
+import { PurgeAreaWaiting } from './application/use-cases/purge-area-waiting.use-case';
+import { RequestAreaWaiting } from './application/use-cases/request-area-waiting.use-case';
+import { SendAreaWaitingConfirmation } from './application/use-cases/send-area-waiting-confirmation.use-case';
+import { AreaWaitingController } from './presentation/area-waiting.controller';
+import { areaWaitingJobs } from './presentation/jobs/area-waiting.jobs';
+import { areaWaitingConfirmationSubscriptions } from './presentation/subscribers/area-waiting-confirmation.subscriptions';
 import { OnboardingAreaController } from './presentation/onboarding-area.controller';
 import { PublicStoreController } from './presentation/public-store.controller';
 import { PublishedStoreList } from './application/use-cases/published-store-list.use-case';
@@ -565,6 +604,9 @@ const PORT = {
   placedOrders: SELLER_PLACED_ORDERS,
   abandoned: ABANDONED_APPLICATION_STORE,
   retention: APPLICATION_RETENTION_POLICY,
+  waiting: AREA_WAITING_STORE,
+  waitingSecrets: AREA_WAITING_SECRETS,
+  waitingPolicy: AREA_WAITING_POLICY,
   draftWork: SELLER_DRAFT_WORK,
   accessEraser: SELLER_ACCESS_ERASER,
   listEraser: SELLER_LIST_ERASER,
@@ -572,8 +614,11 @@ const PORT = {
   buyingGate: BUYING_GATE_READER,
   buyingGatePolicy: BUYING_GATE_POLICY,
   buyingGateStates: BUYING_GATE_STATES,
+  termsPolicy: TERMS_ACCEPTANCE_POLICY,
+  termsRequests: TERMS_REQUEST_REPOSITORY,
   unregisteredTopic: UNREGISTERED_SELLERS_TOPIC,
   taxRegistrations: TAX_REGISTRATION_READER,
+  approvedNumbers: APPROVED_NUMBER_CHECK_READER,
   setupProgress: SETUP_PROGRESS_READER,
   approvedSellers: APPROVED_SELLERS_PAGE_READER,
   outbox: OUTBOX_WRITER,
@@ -653,6 +698,7 @@ const PORT = {
   serviceAreaLock: SERVICE_AREA_SET_LOCK,
   documents: SELLER_ACCEPTANCE_FACADE,
   acceptances: SELLER_ACCEPTANCE_FACADE,
+  termsRecords: SELLER_ACCEPTANCE_FACADE,
   sellerCounts: AREA_SELLER_COUNTS,
   areaStamps: SELLER_AREA_STAMPS,
   serviceAreaRules: SERVICE_AREA_RULES,
@@ -745,6 +791,15 @@ const SELLING_ELIGIBILITY_PORTS = {
   sellingFacts: true,
   accessReader: true,
   policy: true,
+  termsPolicy: true,
+} as const;
+
+/** The ports that say where a seller stands with the Seller terms (lawyer's answer 10). */
+const TERMS_REQUEST_PORTS = {
+  unitOfWork: true,
+  termsRequests: true,
+  termsPolicy: true,
+  clock: true,
 } as const;
 
 /** The ports of the drafting contract (ADR-0071 decision 2), asked by each use case it opens. */
@@ -890,6 +945,8 @@ const REVIEW_DECISION_PORTS = {
     SellerHealthController,
     OwnSellerHealthController,
     OwnBuyingStatusController,
+    OwnTermsRequestController,
+    SellerTermsController,
     OwnTaxRegistrationController,
     StoreSettingsController,
     OrderAlertsController,
@@ -899,6 +956,7 @@ const REVIEW_DECISION_PORTS = {
     OwnZoneController,
     PublicStoreController,
     OnboardingAreaController,
+    AreaWaitingController,
     PublicStoreImageController,
     StoreProfileController,
   ],
@@ -1388,6 +1446,13 @@ const REVIEW_DECISION_PORTS = {
       clock: true,
     }),
     useCaseProvider(SellerTaxRegistration, { unitOfWork: true, taxRegistrations: true }),
+    useCaseProvider(BusinessRecheckQuery, {
+      unitOfWork: true,
+      approvedNumbers: true,
+      registerLookups: true,
+      registerPolicy: true,
+      clock: true,
+    }),
     useCaseProvider(ApprovedSellersQuery, { unitOfWork: true, approvedSellers: true }),
     useCaseProvider(SellerSetupProgressQuery, { unitOfWork: true, setupProgress: true }),
     useCaseProvider(ApprovedSellerZones, { unitOfWork: true, revisions: true }),
@@ -1509,9 +1574,36 @@ const REVIEW_DECISION_PORTS = {
     useCaseProvider(SweepBuyingGate, {
       ...BUYING_GATE_PORTS,
       buyingGateStates: true,
+      sellingFacts: true,
+      termsPolicy: true,
       outbox: true,
       ids: true,
     }),
+    useCaseProvider(AskSellerTerms, {
+      ...TERMS_REQUEST_PORTS,
+      buyingGateStates: true,
+      sellingFacts: true,
+      accessReader: true,
+      termsRecords: true,
+      outbox: true,
+      ids: true,
+    }),
+    useCaseProvider(SendTermsMail, {
+      ...TERMS_REQUEST_PORTS,
+      termsRecords: true,
+      contacts: true,
+      transport: true,
+      mailTexts: true,
+      mailPolicy: true,
+    }),
+    useCaseProvider(OwnTermsRequest, TERMS_REQUEST_PORTS),
+    useCaseProvider(AcceptOwnTerms, {
+      unitOfWork: true,
+      termsRecords: true,
+      termsRequests: true,
+      clock: true,
+    }),
+    useCaseProvider(SellerTermsRead, { ...TERMS_REQUEST_PORTS, files: true }),
     // Tax section PR 4.1: what a seller reports about its own registration.
     useCaseProvider(OwnTaxRegistrationRead, {
       unitOfWork: true,
@@ -1840,6 +1932,8 @@ const REVIEW_DECISION_PORTS = {
         PORT.unitOfWork,
         PORT.serviceAreaStore,
         PORT.sellerCounts,
+        PORT.areas,
+        PORT.waiting,
         ServiceAreaManageProbe,
         PORT.serviceAreaRules,
       ],
@@ -1848,6 +1942,8 @@ const REVIEW_DECISION_PORTS = {
         unitOfWork: UnitOfWork,
         serviceAreaStore: ServiceAreaStore,
         sellerCounts: AreaSellerCounts,
+        areas: ServiceAreas,
+        waiting: AreaWaitingStore,
         manageProbe: ServiceAreaManageProbe,
         serviceAreaRules: ServiceAreaRuleSource,
       ) =>
@@ -1855,6 +1951,8 @@ const REVIEW_DECISION_PORTS = {
           unitOfWork,
           serviceAreaStore,
           sellerCounts,
+          areas,
+          waiting,
           manageProbe,
           serviceAreaRules,
         }),
@@ -1919,6 +2017,74 @@ const REVIEW_DECISION_PORTS = {
     }),
     // The postcode check of the public sell page (rule `anonymous`), through OnboardingAreaController.
     useCaseProvider(OnboardingArea, { addressFormats: true, areas: true }),
+    // The waiting list of areas that take no sellers yet (seller sign-up journey PR 1.4).
+    useCaseProvider(RequestAreaWaiting, {
+      unitOfWork: true,
+      addressFormats: true,
+      areas: true,
+      waiting: true,
+      waitingSecrets: true,
+      waitingPolicy: true,
+      counters: true,
+      counterKeys: true,
+      outbox: true,
+      ids: true,
+      clock: true,
+    }),
+    useCaseProvider(ViewAreaWaiting, {
+      unitOfWork: true,
+      waiting: true,
+      waitingSecrets: true,
+      clock: true,
+    }),
+    useCaseProvider(ConfirmAreaWaiting, {
+      unitOfWork: true,
+      waiting: true,
+      waitingSecrets: true,
+      clock: true,
+    }),
+    useCaseProvider(LeaveAreaWaiting, {
+      unitOfWork: true,
+      waiting: true,
+      waitingSecrets: true,
+      clock: true,
+    }),
+    useCaseProvider(SendAreaWaitingConfirmation, {
+      unitOfWork: true,
+      waiting: true,
+      waitingSecrets: true,
+      waitingPolicy: true,
+      transport: true,
+      mailTexts: true,
+      mailPolicy: true,
+      clock: true,
+    }),
+    useCaseProvider(NotifyOpenedAreas, {
+      unitOfWork: true,
+      areas: true,
+      waiting: true,
+      waitingPolicy: true,
+      transport: true,
+      mailTexts: true,
+      mailPolicy: true,
+      clock: true,
+    }),
+    useCaseProvider(PurgeAreaWaiting, {
+      unitOfWork: true,
+      waiting: true,
+      waitingPolicy: true,
+      clock: true,
+    }),
+    registerJobsFrom(
+      'sellers',
+      [NotifyOpenedAreas, PurgeAreaWaiting],
+      (notify: NotifyOpenedAreas, purge: PurgeAreaWaiting) => areaWaitingJobs(notify, purge),
+    ),
+    registerSubscriptionsFrom(
+      'sellers',
+      [SendAreaWaitingConfirmation],
+      (mail: SendAreaWaitingConfirmation) => areaWaitingConfirmationSubscriptions(mail),
+    ),
     useCaseProvider(FormDescriptorsRead, {
       addressFormats: true,
       zones: true,
@@ -2238,6 +2404,14 @@ const REVIEW_DECISION_PORTS = {
       sealer: true,
       audit: true,
     }),
+    // Who the seller is on its invoice (tax 3.1): audited per read.
+    useCaseProvider(InvoiceIdentityRead, {
+      unitOfWork: true,
+      revisions: true,
+      sealer: true,
+      audit: true,
+      identifierSchemes: true,
+    }),
     // The same read under the admin who asked "Book another courier" (Fulfilment phase 6).
     useCaseProvider(RebookCarrierPickupRead, {
       unitOfWork: true,
@@ -2311,6 +2485,7 @@ const REVIEW_DECISION_PORTS = {
         PublishedStoreDirectory,
         PublishedStoreRead,
         CarrierPickupRead,
+        InvoiceIdentityRead,
         RebookCarrierPickupRead,
         BuyerPickupAddressRead,
         PickupPostcodes,
@@ -2371,6 +2546,7 @@ const REVIEW_DECISION_PORTS = {
         publishedStoreDirectory: PublishedStoreDirectory,
         publishedStoreRead: PublishedStoreRead,
         carrierPickup: CarrierPickupRead,
+        invoiceIdentity: InvoiceIdentityRead,
         rebookCarrierPickup: RebookCarrierPickupRead,
         buyerPickupAddress: BuyerPickupAddressRead,
         pickupPostcodes: PickupPostcodes,
@@ -2431,6 +2607,7 @@ const REVIEW_DECISION_PORTS = {
           publishedStoreDirectory,
           publishedStoreRead,
           carrierPickup,
+          invoiceIdentity,
           rebookCarrierPickup,
           buyerPickupAddress,
           pickupPostcodes,
@@ -2478,6 +2655,14 @@ const REVIEW_DECISION_PORTS = {
       useFactory: (registration: SellerTaxRegistration): SellerTaxRegistrationReader => ({
         taxRegistrationOf: (context, sellerIds, at) =>
           registration.execute(context, { sellerIds, at }),
+      }),
+    },
+    // Only the payout adapter of commission-payouts may import this one (dependency-cruiser).
+    {
+      provide: SELLER_BUSINESS_RECHECK,
+      inject: [BusinessRecheckQuery],
+      useFactory: (rechecks: BusinessRecheckQuery): SellerBusinessRecheckReader => ({
+        businessRechecksOf: (context, sellerIds) => rechecks.execute(context, { sellerIds }),
       }),
     },
     {
@@ -2636,6 +2821,7 @@ const REVIEW_DECISION_PORTS = {
         PurgeSellerHealth,
         PurgeTaxEvidence,
         SweepBuyingGate,
+        AskSellerTerms,
         RecheckRegisters,
         SeedSellerCultures,
         SeedServiceAreas,
@@ -2651,6 +2837,7 @@ const REVIEW_DECISION_PORTS = {
         purgeHealth: PurgeSellerHealth,
         purgeTaxEvidence: PurgeTaxEvidence,
         sweepBuyingGate: SweepBuyingGate,
+        askSellerTerms: AskSellerTerms,
         recheckRegisters: RecheckRegisters,
         seedCultures: SeedSellerCultures,
         seedAreas: SeedServiceAreas,
@@ -2665,6 +2852,7 @@ const REVIEW_DECISION_PORTS = {
         purgeSellerHealthJob(purgeHealth),
         purgeTaxEvidenceJob(purgeTaxEvidence),
         sweepBuyingGateJob(sweepBuyingGate),
+        askSellerTermsJob(askSellerTerms),
         recheckRegistersJob(recheckRegisters),
         seedSellerCulturesJob(seedCultures),
         seedServiceAreasJob(seedAreas),
@@ -2682,6 +2870,7 @@ const REVIEW_DECISION_PORTS = {
         SendActivityRequestResultMail,
         SendApplicationReceiptMail,
         SendChangesRequestedMail,
+        SendTermsMail,
         SendTaxDifferenceMail,
       ],
       (
@@ -2693,6 +2882,7 @@ const REVIEW_DECISION_PORTS = {
         activityRequestMail: SendActivityRequestResultMail,
         applicationReceiptMail: SendApplicationReceiptMail,
         changesRequestedMail: SendChangesRequestedMail,
+        termsMail: SendTermsMail,
         taxDifferenceMail: SendTaxDifferenceMail,
       ) => [
         ...sellerFileSubscriptions(createFile, afterSubmission, applySignupCultures),
@@ -2701,6 +2891,7 @@ const REVIEW_DECISION_PORTS = {
         ...activityRequestMailSubscriptions(activityRequestMail),
         ...applicationReceiptMailSubscriptions(applicationReceiptMail),
         ...changesRequestedMailSubscriptions(changesRequestedMail),
+        ...termsMailSubscriptions(termsMail),
         ...taxDifferenceMailSubscriptions(taxDifferenceMail),
       ],
     ),
@@ -2725,6 +2916,7 @@ const REVIEW_DECISION_PORTS = {
     SELLER_AI_SWITCH,
     APPROVED_SELLER_ZONES,
     SELLER_TAX_REGISTRATION,
+    SELLER_BUSINESS_RECHECK,
     APPROVED_SELLERS,
     SELLER_SETUP_PROGRESS,
     STORE_TEXT_CLAIM_CHECK,

@@ -14,6 +14,7 @@ import {
 } from './english-parts/store-mails';
 import { MAIL_PARTS as AUTOMATIC_MAILS } from './parts/automatic-mails';
 import { MAIL_PARTS as CREDIT_MAILS } from './parts/credit-mails';
+import { MAIL_PARTS as LEGAL_MAILS } from './parts/legal-mails';
 import { MAIL_PARTS as ORDER_MAILS } from './parts/order-mails';
 import { MAIL_PARTS as POINTS_MAILS } from './parts/points-mails';
 import { MAIL_PARTS as REMINDER_MAILS } from './parts/reminder-mails';
@@ -279,6 +280,11 @@ export const MAILS = {
     sentWhen: 'about 30 days and 7 days before unused points end',
   }),
   // ---- customers: account and security ----
+  'notifications.terms-change': typed(LEGAL_MAILS['notifications.terms-change'], {
+    name: 'New Terms of use',
+    topic: 'account',
+    sentWhen: 'after a new version of the Terms of use is published, when the rule for it says so',
+  }),
   'notifications.credit-settled': typed(CREDIT_MAILS['notifications.credit-settled'], {
     name: 'Store credit settled',
     topic: 'account',
@@ -553,6 +559,44 @@ export const MAILS = {
     sentWhen: 'when an admin asks for changes in an application',
     paragraphs: 'fixed',
   }),
+  'sellers.seller-terms': seller({
+    name: 'New Seller terms to accept',
+    topic: 'account',
+    sentWhen: 'when a seller has to accept a new version of the Seller terms',
+    paragraphs: 'fixed',
+    states: [
+      {
+        id: 'asked',
+        sentWhen: 'when a new version is published and sales do not depend on it',
+        texts: STORE_STATES['sellers.seller-terms'].asked,
+      },
+      {
+        id: 'asked-stops',
+        sentWhen: 'when a new version is published and sales stop without an acceptance',
+        texts: STORE_STATES['sellers.seller-terms']['asked-stops'],
+      },
+      {
+        id: 'asked-while-stopped',
+        sentWhen: 'when another version is published while the sales are stopped',
+        texts: STORE_STATES['sellers.seller-terms']['asked-while-stopped'],
+      },
+      {
+        id: 'reminder',
+        sentWhen: 'some days before the last day, when sales do not depend on it',
+        texts: STORE_STATES['sellers.seller-terms'].reminder,
+      },
+      {
+        id: 'reminder-stops',
+        sentWhen: 'some days before the sales stop',
+        texts: STORE_STATES['sellers.seller-terms']['reminder-stops'],
+      },
+      {
+        id: 'stopped',
+        sentWhen: 'when the days are over and the sales have stopped',
+        texts: STORE_STATES['sellers.seller-terms'].stopped,
+      },
+    ],
+  }),
   'sellers.activity-request.approved': sellerTyped(
     STORE_MAILS['sellers.activity-request.approved'],
     {
@@ -574,6 +618,18 @@ export const MAILS = {
     topic: 'account',
     sentWhen: 'when an admin turns on Write with AI for a seller',
   }),
+  'sellers.area-waiting-confirm': sellerTyped(STORE_MAILS['sellers.area-waiting-confirm'], {
+    name: 'Waiting list: confirm the email',
+    topic: 'account',
+    sentWhen: 'when someone asks to hear when their area opens to sellers',
+    paragraphs: 'fixed',
+  }),
+  'sellers.area-open': sellerTyped(STORE_MAILS['sellers.area-open'], {
+    name: 'Waiting list: your area is open',
+    topic: 'account',
+    sentWhen: 'when an area on the waiting list opens to sellers',
+    paragraphs: 'fixed',
+  }),
   // ---- sellers: orders ----
   'notifications.seller-new-order': sellerTyped(
     NOTIFICATION_MAILS['notifications.seller-new-order'],
@@ -590,6 +646,14 @@ export const MAILS = {
       topic: 'order',
       sentWhen: 'when a payment of one of its orders is disputed',
       paragraphs: 'fixed',
+    },
+  ),
+  'notifications.seller-payout-account-reminder': sellerTyped(
+    NOTIFICATION_MAILS['notifications.seller-payout-account-reminder'],
+    {
+      name: 'Finish your payout account',
+      topic: 'account',
+      sentWhen: 'when an admin sends a reminder, at most once a day',
     },
   ),
   // ---- sellers: products ----
@@ -643,6 +707,24 @@ export const MAILS = {
       topic: 'account',
       paragraphs: 'fixed',
       sentWhen: 'when a change for exclusive customers the seller was told about is cancelled',
+    },
+  ),
+  'notifications.seller-payout-terms-change': sellerTyped(
+    NOTIFICATION_MAILS['notifications.seller-payout-terms-change'],
+    {
+      name: 'Payout terms change',
+      topic: 'account',
+      paragraphs: 'fixed',
+      sentWhen: "30 days or more before one of the seller's payout terms gets worse",
+    },
+  ),
+  'notifications.seller-payout-terms-kept': sellerTyped(
+    NOTIFICATION_MAILS['notifications.seller-payout-terms-kept'],
+    {
+      name: 'Payout terms change cancelled',
+      topic: 'account',
+      paragraphs: 'fixed',
+      sentWhen: 'when a payout terms change the seller was told about is cancelled',
     },
   ),
   'catalog.brand-proposal.approved': sellerTyped(CATALOG_MAILS['catalog.brand-proposal.approved'], {
@@ -937,6 +1019,7 @@ export const TRANSLATED_MAILS = {
   ...AUTOMATIC_MAILS,
   ...POINTS_MAILS,
   ...CREDIT_MAILS,
+  ...LEGAL_MAILS,
   ...ACCOUNT_MAILS,
 } as const;
 /** The mails that have typed parts and always say the same, with them. */

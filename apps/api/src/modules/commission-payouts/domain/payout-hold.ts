@@ -26,6 +26,15 @@ export type ReleaseReason = (typeof RELEASE_REASONS)[number];
 export type HoldOrigin = 'admin' | 'system';
 
 /**
+ * Whether an admin ends this active hold by hand: one an admin placed, or a suspended seller's.
+ * The system's own holds (a dispute, a refund, a waiting period) end by themselves.
+ */
+export const isReleasableByHand = (hold: {
+  readonly origin: HoldOrigin;
+  readonly reason: HoldReason;
+}): boolean => hold.origin === 'admin' || hold.reason === 'seller-suspended';
+
+/**
  * What a seller is told about a hold on its money (design 5.4, Q-S4): `refund-pending` as such,
  * every other reason (a suspension, a dispute, an admin review, a bank change) only as the generic
  * `on-hold`, so the seller contacts support. One mapping, used by every seller-facing read.

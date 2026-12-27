@@ -7,7 +7,6 @@ import { Client } from 'pg';
 import { SellerAccessReinstated, SellerAccessSuspended } from '../../src/modules/identity';
 import { PrismaEligibilityAnchorRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-eligibility-anchor.repository';
 import { PrismaPayoutHoldRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-payout-hold.repository';
-import { PrismaPayoutTermsRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-payout-terms.repository';
 import type { PayoutHoldRecord } from '../../src/modules/commission-payouts/application/ports/payout-hold.repository';
 import { OUTBOX_RELAY, type OutboxRelay } from '../../src/platform/events/event-bus';
 import { EventCatalogue } from '../../src/platform/events/event-catalogue';
@@ -27,8 +26,7 @@ import {
 } from './persistence-support';
 import { payoutHoldsOwnerTestDatabaseUrl, payoutHoldsTestDatabaseUrl } from './test-database';
 
-// Package 6b on PostgreSQL, in both Market fixtures: the seller payout terms override (version,
-// bounds), the write-once eligibility anchor, the insert-and-release-only payout holds (guard
+// Package 6b on PostgreSQL, in both Market fixtures: the write-once eligibility anchor, the insert-and-release-only payout holds (guard
 // trigger, CHECKs, grants), and identity's seller-access events reaching the commission-payouts
 // handlers through the relay, the dispatcher and the module inbox. Runs on its own copy of the run
 // database (global-setup.ts): the relay and the dispatcher claim every due row of a Market.
@@ -39,7 +37,7 @@ const NO_PRIVILEGE = '42501';
 const RESTRICT = '23001';
 const UNIQUE = '23505';
 
-describe.each(TEST_MARKETS)('payout terms, anchors and holds in market %s (database)', (code) => {
+describe.each(TEST_MARKETS)('payout anchors and holds in market %s (database)', (code) => {
   const market = marketOf(code);
   const other = marketOf(otherMarketOf(code));
   const ids = new UuidV7IdGenerator(new FixedClock(T0));
@@ -50,7 +48,6 @@ describe.each(TEST_MARKETS)('payout terms, anchors and holds in market %s (datab
   let relay: OutboxRelay;
   let dispatcher: EventDispatcher;
   let logs: jest.SpyInstance[];
-  let terms: PrismaPayoutTermsRepository;
   let anchors: PrismaEligibilityAnchorRepository;
   let holds: PrismaPayoutHoldRepository;
 
@@ -67,7 +64,6 @@ describe.each(TEST_MARKETS)('payout terms, anchors and holds in market %s (datab
     await sql.connect();
     await owner.connect();
     db = createPersistence({ databaseUrl: payoutHoldsTestDatabaseUrl() });
-    terms = new PrismaPayoutTermsRepository(db.service);
     anchors = new PrismaEligibilityAnchorRepository(db.service);
     holds = new PrismaPayoutHoldRepository(db.service);
     ({ app } = await createTestApp({ env: { DATABASE_URL: payoutHoldsTestDatabaseUrl() } }));
@@ -99,98 +95,6 @@ describe.each(TEST_MARKETS)('payout terms, anchors and holds in market %s (datab
       if (published === 0 && claimed === 0) return;
     }
   }
-
-  describe('payout terms overrides', () => {
-    const record = (sellerId: Id<'Seller'>, version: number, holdDaysCarrier: number) => ({
-      sellerId,
-      override: {
-        weekdays: ['MON', 'FRI'] as const,
-        localTime: '09:30',
-        holdDaysCarrier,
-        holdDaysSellerClick: null,
-        minimumMinor: 7500n,
-        approvalMode: 'MANUAL' as const,
-      },
-      version,
-      updatedAt: T0,
-      updatedBy: ids.next<'Account'>(),
-    });
-
-    it('inserts once, replaces and removes only at the expected version, and stays inside its Market', async () => {
-      const sellerId = ids.next<'Seller'>();
-      expect(await value(market, () => terms.find(market, sellerId))).toBeNull();
-      const first = record(sellerId, 1, 9);
-      expect(await value(market, () => terms.insert(market, first))).toBe(true);
-      expect(await value(market, () => terms.insert(market, record(sellerId, 1, 10)))).toBe(false);
-      const read = await value(market, () => terms.find(market, sellerId));
-      expect(read).toMatchObject({
-        version: 1,
-        override: {
-          weekdays: ['MON', 'FRI'],
-          localTime: '09:30',
-          holdDaysCarrier: 9,
-          holdDaysSellerClick: null,
-          minimumMinor: 7500n,
-          approvalMode: 'MANUAL',
-        },
-      });
-      expect(await value(other, () => terms.find(other, sellerId))).toBeNull();
-
-      expect(await value(market, () => terms.replace(market, record(sellerId, 2, 12), 5))).toBe(
-        false,
-      );
-      expect(await value(market, () => terms.replace(market, record(sellerId, 2, 12), 1))).toBe(
-        true,
-      );
-      expect(await value(other, () => terms.remove(other, sellerId, 2))).toBe(false);
-      expect(await value(market, () => terms.remove(market, sellerId, 1))).toBe(false);
-      expect(await value(market, () => terms.remove(market, sellerId, 2))).toBe(true);
-      expect(await value(market, () => terms.find(market, sellerId))).toBeNull();
-    });
-
-    it('refuses hold days outside 7 to 60, an empty override, a bad mode and a bad scope in the database', async () => {
-      const insert = (columns: string, values: unknown[]) =>
-        codeOf(
-          sql.query(
-            `INSERT INTO commission_payouts.payout_terms_overrides
-               (market_id, seller_id, tenant_id, version, updated_at, updated_by, ${columns})
-             VALUES ($1, $2, $3, 1, now(), $4, ${values.map((_, i) => `$${i + 5}`).join(', ')})`,
-            [market.marketId, ids.next(), market.tenantId, ids.next(), ...values],
-          ),
-        );
-      expect(await insert('hold_days_carrier', [6])).toBe(CHECK);
-      expect(await insert('hold_days_carrier', [61])).toBe(CHECK);
-      expect(await insert('hold_days_seller_click', [6])).toBe(CHECK);
-      expect(await insert('hold_days_seller_click', [61])).toBe(CHECK);
-      expect(await insert('hold_days_carrier', [7])).toBe('allowed');
-      expect(await insert('hold_days_seller_click', [60])).toBe('allowed');
-      expect(await insert('minimum_minor', [0])).toBe(CHECK);
-      expect(await insert('approval_mode', ['SOMETIMES'])).toBe(CHECK);
-      expect(await insert('schedule_weekdays', [128])).toBe(CHECK);
-      expect(await insert('local_minute', [1440])).toBe(CHECK);
-      // No field set at all.
-      expect(
-        await codeOf(
-          sql.query(
-            `INSERT INTO commission_payouts.payout_terms_overrides
-               (market_id, seller_id, tenant_id, version, updated_at, updated_by)
-             VALUES ($1, $2, $3, 1, now(), $4)`,
-            [market.marketId, ids.next(), market.tenantId, ids.next()],
-          ),
-        ),
-      ).toBe(CHECK);
-      expect(
-        await codeOf(
-          sql.query(
-            `INSERT INTO commission_payouts.payout_terms_overrides
-               (market_id, seller_id, tenant_id, version, updated_at, updated_by, hold_days_carrier)
-             VALUES ('au', $1, $2, 1, now(), $3, 9)`,
-            [ids.next(), market.tenantId, ids.next()],
-          ),
-        ),
-      ).toBe(CHECK);
-    });
-  });
 
   describe('eligibility anchors', () => {
     const anchorOf = (

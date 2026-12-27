@@ -51,6 +51,8 @@ const ROWS = [
 
 /** The API stand-in: 15% commission, prices include tax. */
 let taxInclusive = true;
+/** The tax on the commission, on top of it; null = none. */
+let commissionTaxBps: number | null = null;
 function answer(path: string) {
   const query = decodeURIComponent(path.split('lines=')[1] ?? '');
   return {
@@ -63,11 +65,14 @@ function answer(path: string) {
       lines: query.split(',').map((pair) => {
         const [variantId, minor] = pair.split(':') as [string, string];
         const commission = (BigInt(minor) * 15n) / 100n;
+        const tax = (commission * BigInt(commissionTaxBps ?? 0)) / 10_000n;
         return {
           variantId,
           priceMinor: minor,
           commissionMinor: commission.toString(),
-          youReceiveMinor: (BigInt(minor) - commission).toString(),
+          commissionTaxRateBps: commissionTaxBps,
+          commissionTaxMinor: tax.toString(),
+          youReceiveMinor: (BigInt(minor) - commission - tax).toString(),
         };
       }),
     },
@@ -106,6 +111,7 @@ const cellOf = (size: string) => {
 
 beforeEach(() => {
   taxInclusive = true;
+  commissionTaxBps = null;
   vi.useFakeTimers();
   vi.mocked(callApi).mockReset();
   vi.mocked(callApi).mockImplementation((_method, path) => Promise.resolve(answer(path) as never));
@@ -304,9 +310,23 @@ describe('What you receive in the Price tab', () => {
     const text = (label: string) =>
       group.getByText(label).closest('div')!.querySelector('dd')!.textContent;
     expect(text('Customer pays')).toBe('$15.90Special · ends 30 Nov');
-    expect(text('Platform commission')).toBe('− $2.38');
+    expect(text('Commission')).toBe('− $2.38');
     expect(text('You receive (est.)')).toBe('≈ $13.52');
     expect(group.getByText(/The most the commission can be/)).toBeTruthy();
+    expect(group.queryByText('GST on commission')).toBeNull();
+  });
+
+  it('shows the GST on the commission once it applies', async () => {
+    commissionTaxBps = 1000;
+    mount();
+    await flush();
+    open('500 g');
+    const group = within(screen.getByRole('region', { name: 'What you receive' }));
+    const text = (label: string) =>
+      group.getByText(label).closest('div')!.querySelector('dd')!.textContent;
+    expect(text('Commission')).toBe('− $2.38');
+    expect(text('GST on commission')).toBe('− $0.23');
+    expect(text('You receive (est.)')).toBe('≈ $13.29');
   });
 
   it('names a typed price and asks for a price when there is none', async () => {

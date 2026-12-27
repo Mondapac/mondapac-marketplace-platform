@@ -7,7 +7,6 @@ import type {
   PlatformBorneRefund,
 } from '../application/ports/ledger.repository';
 import {
-  assertWritable,
   isCredit,
   LEDGER_KINDS,
   savingsOf,
@@ -122,7 +121,6 @@ export class PrismaLedgerRepository implements LedgerRepository {
 
   async append(market: MarketContext, entries: readonly LedgerEntry[]): Promise<number> {
     if (entries.length === 0) return 0;
-    assertWritable(entries);
     const created = await this.prisma.tx(market).commissionPayoutsLedgerEntry.createMany({
       data: entries.map((entry) => ({
         id: entry.id,

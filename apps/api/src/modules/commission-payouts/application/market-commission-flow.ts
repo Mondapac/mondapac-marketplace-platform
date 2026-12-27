@@ -6,6 +6,7 @@ import type {
   Clock,
   Id,
   IdGenerator,
+  MarketContext,
   Result,
   Temporal,
 } from '@mondapac/shared-kernel';
@@ -24,10 +25,11 @@ import { MarketCommissionDecided, type MARKET_COMMISSION_DECISIONS } from '../do
 import {
   chainAt,
   changeReason,
-  COMMISSION_FIELDS,
   directionsOf,
+  directionOf,
   earliestDay,
   fieldOf,
+  fieldsOf,
   hasStarted,
   isMarketCommissionSetting,
   isTooFar,
@@ -36,7 +38,7 @@ import {
   noticeHoursOf,
   parseCommissionValue,
   previewSales,
-  sameValue,
+  startAtOnce,
   startOfDay,
   touchesSales,
   type CommissionField,
@@ -45,7 +47,15 @@ import {
   type MarketCommissionVersion,
   type SalesPreview,
 } from '../domain/market-commission-change';
+import {
+  firstPayoutNumbers,
+  isPayoutSetting,
+  type ChangeDirection,
+  type PayoutSetting,
+} from '../domain/payout-settings';
 import type { AdminNames } from './ports/admin-names';
+import type { SellerNames } from './ports/seller-names';
+import type { PayoutTermsResolver } from './payout-terms-resolver';
 import type {
   CommissionPolicy,
   CommissionRewardTax,
@@ -55,24 +65,36 @@ import type {
   CommissionPreviewReader,
   MarketCommissionRepository,
 } from './ports/market-commission.repository';
+import type { PayoutCursorRepository } from './ports/payout-cursor.repository';
+import type { PayoutTermsPolicy } from './ports/payout-terms-policy';
+import { wouldNeedMore } from '../domain/seller-setting';
+import type { SellerSettingRepository } from './ports/seller-setting.repository';
 import type { SafetyLimits, SafetyLimitsReader } from './ports/safety-limits';
 import type { ApprovedSellers } from './ports/seller-directory';
 import { isActingAs, spendStepUp, type StepUpFailure } from './step-up';
 
-// The Market's commission, and the lead days of a seller's dispute deadline, as an admin's settings
-// (ADR-0077; commission settings PR 2 and 4). An admin sees what a
-// change does, then schedules exactly that with a reason and a two-step code given for it. Sellers are
-// told 30 days ahead of anything worse for them; anything better waits 72 hours, in which another admin
-// can stop it. An acting-as session (Login as Seller) is refused before anything is read.
+// The Market's commission, the payout terms and the lead days of a seller's dispute deadline as an admin's
+// settings (ADR-0077; commission settings PR 2 to 4). An admin sees what a change does, then schedules
+// exactly that with a reason and a two-step code given for it. Sellers are told 30 days ahead of anything
+// worse for them; anything better waits 72 hours, in which another admin can stop it; what is neither, such
+// as a lower minimum, starts at once or on a day the admin chooses. An acting-as session (Login as Seller)
+// is refused before anything is read.
 
 export interface MarketCommissionDependencies {
   readonly unitOfWork: UnitOfWork;
   readonly versions: MarketCommissionRepository;
   readonly policy: CommissionPolicy & CommissionRewardTax;
+  /** The Market file's payout terms, which hold until a setting is changed. */
+  readonly payoutTerms: PayoutTermsPolicy;
+  /** The payout terms through time. */
+  readonly terms: Pick<PayoutTermsResolver, 'marketNumbers'>;
+  readonly sellerSettings: Pick<SellerSettingRepository, 'keepingOwn' | 'waiting' | 'find'>;
+  readonly cursors: Pick<PayoutCursorRepository, 'lookAgainAt'>;
   readonly preview: CommissionPreviewReader;
   readonly safety: SafetyLimitsReader;
   readonly sellers: ApprovedSellers;
   readonly names: AdminNames;
+  readonly storeNames: SellerNames;
   readonly stepUp: StepUpProofConsumer;
   readonly audit: AuditWriter;
   readonly outbox: OutboxWriter;
@@ -91,6 +113,15 @@ export type MarketCommissionFailure =
   | { readonly code: 'commission-payouts.version-conflict' }
   /** A change of this setting already waits: cancel it first. */
   | { readonly code: 'commission-payouts.market-commission-pending' }
+  /**
+   * Waiting changes of single sellers were decided with a shorter wait than they would need after this
+   * change: they have to be cancelled first. The first {@link NAMED_SELLERS} of them.
+   */
+  | {
+      readonly code: 'commission-payouts.seller-changes-pending';
+      readonly sellers: readonly { readonly id: Id<'Seller'>; readonly name: string | null }[];
+      readonly total: number;
+    }
   | { readonly code: 'commission-payouts.market-commission-not-found' }
   /** The change came into force, or does so within two minutes. */
   | { readonly code: 'commission-payouts.market-commission-started' }
@@ -99,41 +130,71 @@ export type MarketCommissionFailure =
 
 /** How many decisions the page shows, newest first. */
 const HISTORY_LIMIT = 200;
+/** How many sellers a refusal names. */
+const NAMED_SELLERS = 5;
 /** The days of sales a preview is worked out on. */
 export const PREVIEW_DAYS = 30;
 
 const logger = new Logger('MarketCommission');
 
-const denied = () => err({ code: 'access.denied' as const });
-const invalid = (path: string, code: string) =>
+export const denied = () => err({ code: 'access.denied' as const });
+export const invalid = (path: string, code: string) =>
   err({ code: 'validation.failed' as const, fields: [{ path, code }] });
 
 /** The admin behind the call; null for everybody else, an acting-as session included. */
-function adminOf(context: CallContext): Id<'Account'> | null {
+export function adminOf(context: CallContext): Id<'Account'> | null {
   const { actor } = context;
   return actor.kind === 'authenticated' && actor.population === 'admin' && !isActingAs(context)
     ? actor.accountId
     : null;
 }
 
+/** What the Market file says of a Market: the first value of each setting, and the cap of a minimum. */
+interface FirstValues extends FirstCommissionValues {
+  /** Null: the Market has no usable payout terms, so no payout setting either. */
+  readonly payouts: Readonly<Record<PayoutSetting, number>> | null;
+  readonly minimumCap: number;
+}
+
+function firstValuesOf(
+  deps: Pick<MarketCommissionDependencies, 'policy' | 'payoutTerms'>,
+  market: CallContext['market'],
+): FirstValues | null {
+  const first = deps.policy.firstValues(market);
+  const terms = deps.payoutTerms.marketTerms(market);
+  if (first === null) return null;
+  const payouts = terms === null ? null : firstPayoutNumbers(terms);
+  return { ...first, payouts, minimumCap: terms?.minimumMinorCap ?? 0 };
+}
+
+const isOffered = (setting: MarketCommissionSetting, { payouts }: FirstValues): boolean =>
+  payouts !== null || !isPayoutSetting(setting);
+
 const FIRST_VALUE: Readonly<
-  Record<MarketCommissionSetting, (first: FirstCommissionValues) => MarketCommissionValue>
+  Record<
+    Exclude<MarketCommissionSetting, PayoutSetting>,
+    (first: FirstCommissionValues) => MarketCommissionValue
+  >
 > = {
   'general-rate': ({ generalRateBps }) => ({ rateBps: generalRateBps }),
   'exclusive-customer': ({ exclusiveRule }) => exclusiveRule,
   'dispute-lead-days': ({ disputeLeadDays }) => ({ leadDays: disputeLeadDays }),
 };
-const firstValue = (setting: MarketCommissionSetting, first: FirstCommissionValues) =>
-  FIRST_VALUE[setting](first);
+const firstValue = (setting: MarketCommissionSetting, first: FirstValues): MarketCommissionValue =>
+  isPayoutSetting(setting) ? { number: first.payouts![setting] } : FIRST_VALUE[setting](first);
 
 const ofSetting = (live: readonly MarketCommissionVersion[], setting: MarketCommissionSetting) =>
   live.filter((version) => version.setting === setting);
 
+type GuardFailure = {
+  readonly code: 'commission-payouts.version-conflict' | 'commission-payouts.unavailable';
+};
+
 /** A database that cannot be read or a damaged row is `unavailable`, never a value somebody guessed. */
-async function guarded<T>(
+export async function guarded<T, E extends { readonly code: string }>(
   context: CallContext,
-  work: () => Promise<Result<T, MarketCommissionFailure>>,
-): Promise<Result<T, MarketCommissionFailure>> {
+  work: () => Promise<Result<T, E | GuardFailure>>,
+): Promise<Result<T, E | GuardFailure>> {
   try {
     return await work();
   } catch (error) {
@@ -207,7 +268,7 @@ export async function viewMarketCommission(
   if (adminOf(context) === null) return denied();
   const { market } = context;
   const settings = deps.policy.settings(market);
-  const first = deps.policy.firstValues(market);
+  const first = firstValuesOf(deps, market);
   if (settings === null || first === null) {
     return err({ code: 'commission-payouts.rate-unavailable' });
   }
@@ -244,27 +305,29 @@ export async function viewMarketCommission(
       now,
       currency: settings.currency,
       timeZone: settings.timeZone,
-      settings: MARKET_COMMISSION_SETTINGS.map((setting) => {
-        const { current, next } = chainAt(ofSetting(live, setting), now);
-        const value = current === null ? firstValue(setting, first) : current.value;
-        return {
-          setting,
-          fields: COMMISSION_FIELDS[setting],
-          value,
-          since: current?.startsAt ?? null,
-          versionId: current?.id ?? null,
-          next:
-            next?.startsAt == null
-              ? null
-              : {
-                  id: next.id,
-                  value: next.value,
-                  startsAt: next.startsAt,
-                  cancellable: !hasStarted(next.startsAt, now),
-                  sellersTold: isWorseForSellers(setting, value, next.value),
-                },
-        };
-      }),
+      settings: MARKET_COMMISSION_SETTINGS.filter((setting) => isOffered(setting, first)).map(
+        (setting) => {
+          const { current, next } = chainAt(ofSetting(live, setting), now);
+          const value = current === null ? firstValue(setting, first) : current.value;
+          return {
+            setting,
+            fields: fieldsOf(setting, first.minimumCap),
+            value,
+            since: current?.startsAt ?? null,
+            versionId: current?.id ?? null,
+            next:
+              next?.startsAt == null
+                ? null
+                : {
+                    id: next.id,
+                    value: next.value,
+                    startsAt: next.startsAt,
+                    cancellable: !hasStarted(next.startsAt, now),
+                    sellersTold: isWorseForSellers(setting, value, next.value),
+                  },
+          };
+        },
+      ),
       versions: history.flatMap((version) => {
         const { id, setting, value, startsAt, reason, createdAt, scheduledBy, cancelled } = version;
         if (startsAt === null || reason === null) return [];
@@ -288,7 +351,10 @@ export async function viewMarketCommission(
 export interface MarketCommissionChangeInput {
   readonly setting?: unknown;
   readonly value?: unknown;
-  /** A day `YYYY-MM-DD`; the change starts at midnight in the Market's zone. */
+  /**
+   * A day `YYYY-MM-DD`: the change starts at midnight in the Market's zone. Null: at once, only for a
+   * change that waits for nothing.
+   */
   readonly startsOn?: unknown;
   /** The `versionId` the admin saw; null: the setting had no version. */
   readonly followsId?: unknown;
@@ -306,6 +372,8 @@ interface PreparedChange {
   readonly before: MarketCommissionValue;
   readonly after: NonNullable<MarketCommissionValue>;
   readonly directions: ReturnType<typeof directionsOf>;
+  /** The strictest of them. */
+  readonly direction: ChangeDirection;
   readonly worseForSellers: boolean;
   readonly noticeHours: number;
   readonly startsAt: Temporal.Instant;
@@ -313,6 +381,8 @@ interface PreparedChange {
   readonly earliestDay: string;
   /** It would start before `earliestDay`: only shown, never scheduled. */
   readonly tooEarly: boolean;
+  /** Whether it may also start at once. */
+  readonly atOnce: boolean;
   /** What the two-step code is asked for. */
   readonly subject: string;
   readonly current: MarketCommissionVersion | null;
@@ -337,13 +407,76 @@ function versionIdOf(raw: unknown): Id<'MarketCommissionVersion'> | null {
 /** Names the whole change: another value, start, predecessor or value before needs another code. */
 function changeSubject(
   setting: MarketCommissionSetting,
-  parts: readonly [MarketCommissionValue, MarketCommissionValue, Temporal.Instant, string | null],
+  parts: readonly [MarketCommissionValue, MarketCommissionValue, string, string | null],
 ): string {
-  const [before, after, startsAt, followsId] = parts;
+  const [before, after, start, followsId] = parts;
   const numbers = (value: MarketCommissionValue) =>
-    COMMISSION_FIELDS[setting].map(({ name }) => fieldOf(value, name));
-  const content = JSON.stringify([numbers(before), numbers(after), startsAt.toString(), followsId]);
+    fieldsOf(setting, 0).map(({ name }) => fieldOf(value, name));
+  const content = JSON.stringify([numbers(before), numbers(after), start, followsId]);
   return `${setting}:${createHash('sha256').update(content).digest('hex')}`;
+}
+
+/** When a change is asked to start: a day of the Market, or (null) at once. Null: no such day. */
+export function askedStart(
+  startsOn: unknown,
+  timeZone: string,
+  now: Temporal.Instant,
+): Result<Temporal.Instant, { readonly code: 'format' | 'range' }> {
+  if (startsOn === null) return ok(startAtOnce(now));
+  const startsAt = startOfDay(startsOn, timeZone);
+  if (startsAt === null) return err({ code: 'format' });
+  return isTooFar(startsAt, now) ? err({ code: 'range' }) : ok(startsAt);
+}
+
+/** The start as the two-step code names it: "at once" is one start, whatever minute it is asked in. */
+export const startToken = (startsOn: unknown, startsAt: Temporal.Instant): string =>
+  startsOn === null ? 'at-once' : startsAt.toString();
+
+/** Whether the asked start gives less than the notice. Days of one form compare as text. */
+export const isTooEarly = (startsOn: unknown, earliest: string, noticeHours: number): boolean =>
+  typeof startsOn === 'string' ? startsOn < earliest : noticeHours > 0;
+
+/**
+ * The sellers with a waiting payout term of their own whose wait was right only for the Market's value as it
+ * was planned until now. A change of that value must not shorten what they, or another admin, were promised.
+ */
+async function sellersHeldUp(
+  deps: MarketCommissionDependencies,
+  market: MarketContext,
+  change: Pick<PreparedChange, 'setting' | 'after' | 'startsAt'>,
+  now: Temporal.Instant,
+): Promise<readonly Id<'Seller'>[]> {
+  const { setting, after, startsAt } = change;
+  if (!isPayoutSetting(setting) || !('number' in after)) return [];
+  const waiting = await deps.sellerSettings.waiting(market, setting, now);
+  if (waiting.length === 0) return [];
+  const numbers = await deps.terms.marketNumbers(market);
+  if (numbers === null) throw new Error('commission-payouts.terms-unavailable');
+  const course = [...numbers.general[setting], { startsAt, value: after.number }];
+  const held: Id<'Seller'>[] = [];
+  for (const { version, before } of waiting) {
+    if (wouldNeedMore(version, before, course, now)) held.push(version.sellerId);
+  }
+  return held;
+}
+
+/** Adds the store names to a refusal that names sellers, outside the unit: a call into another module. */
+async function withStoreNames<T>(
+  deps: Pick<MarketCommissionDependencies, 'storeNames'>,
+  context: CallContext,
+  result: Result<T, MarketCommissionFailure>,
+): Promise<Result<T, MarketCommissionFailure>> {
+  if (result.ok || result.error.code !== 'commission-payouts.seller-changes-pending') return result;
+  const { sellers } = result.error;
+  const found = await deps.storeNames.storeNames(
+    context,
+    sellers.map(({ id }) => id),
+  );
+  if (found === 'unavailable') return result;
+  return err({
+    ...result.error,
+    sellers: sellers.map(({ id }) => ({ id, name: found.get(id) ?? null })),
+  });
 }
 
 /** Checks a change against what is stored, in an open unit; the preview and the write both ask here. */
@@ -357,18 +490,18 @@ async function prepareChange(
   const { setting } = input;
   if (!isMarketCommissionSetting(setting)) return invalid('setting', 'value');
   const settings = deps.policy.settings(market);
-  const first = deps.policy.firstValues(market);
-  if (settings === null || first === null) {
+  const first = firstValuesOf(deps, market);
+  if (settings === null || first === null || !isOffered(setting, first)) {
     return err({ code: 'commission-payouts.rate-unavailable' });
   }
-  const parsed = parseCommissionValue(setting, input.value);
+  const parsed = parseCommissionValue(fieldsOf(setting, first.minimumCap), input.value);
   if (parsed.value === null) return err({ code: 'validation.failed', fields: parsed.issues });
   const after = parsed.value;
   const followsId = input.followsId === null ? null : versionIdOf(input.followsId);
   if (followsId === null && input.followsId !== null) return invalid('followsId', 'format');
-  const startsAt = startOfDay(input.startsOn, settings.timeZone);
-  if (startsAt === null) return invalid('startsOn', 'format');
-  if (isTooFar(startsAt, now)) return invalid('startsOn', 'range');
+  const start = askedStart(input.startsOn, settings.timeZone, now);
+  if (!start.ok) return invalid('startsOn', start.error.code);
+  const startsAt = start.value;
 
   const live = await deps.versions.live(market);
   const { current, next } = chainAt(ofSetting(live, setting), now);
@@ -377,20 +510,33 @@ async function prepareChange(
     return err({ code: 'commission-payouts.version-conflict' });
   }
   const before = current === null ? firstValue(setting, first) : current.value;
-  if (sameValue(setting, before, after)) return invalid('value', 'unchanged');
-  const worseForSellers = isWorseForSellers(setting, before, after);
-  const directions = directionsOf(setting, before, after);
-  const noticeHours = noticeHoursOf(directions);
+  const direction = directionOf(setting, before, after);
+  if (direction === 'same') return invalid('value', 'unchanged');
+  const held = await sellersHeldUp(deps, market, { setting, after, startsAt }, now);
+  if (held.length > 0) {
+    const sellers = held.slice(0, NAMED_SELLERS).map((id) => ({ id, name: null }));
+    return err({
+      code: 'commission-payouts.seller-changes-pending',
+      ...{ sellers, total: held.length },
+    });
+  }
+  const noticeHours = noticeHoursOf(direction);
   const earliest = earliestDay(noticeHours, now, settings.timeZone).toString();
   const rule = chainAt(ofSetting(live, 'exclusive-customer'), now).current;
   const ruleNow = rule === null ? first.exclusiveRule : rule.value;
   return ok({
-    ...{ setting, before, after, worseForSellers, noticeHours, startsAt, current },
-    directions,
+    ...{ setting, before, after, direction, noticeHours, startsAt, current },
+    worseForSellers: direction === 'worse',
+    directions: directionsOf(setting, before, after),
     earliestDay: earliest,
-    // Days of one form compare as text.
-    tooEarly: String(input.startsOn) < earliest,
-    subject: changeSubject(setting, [before, after, startsAt, followsId]),
+    tooEarly: isTooEarly(input.startsOn, earliest, noticeHours),
+    atOnce: noticeHours === 0,
+    subject: changeSubject(setting, [
+      before,
+      after,
+      startToken(input.startsOn, startsAt),
+      followsId,
+    ]),
     rule: ruleNow !== null && 'reductionBps' in ruleNow ? ruleNow : null,
   });
 }
@@ -409,37 +555,45 @@ export async function previewMarketCommission(
   const { currency, timeZone } = settings;
   return guarded(context, async () => {
     const read = await deps.unitOfWork.run<
-      { change: PreparedChange; ownRate: readonly Id<'Seller'>[]; sales: SalesPreview | null },
+      { change: PreparedChange; own: ReadonlySet<Id<'Seller'>>; sales: SalesPreview | null },
       MarketCommissionFailure
     >(
       market,
       async () => {
         const change = await prepareChange(deps, context, input, now);
         if (!change.ok) return change;
-        const { setting, ...values } = change.value;
-        if (!touchesSales(setting)) return ok({ change: change.value, ownRate: [], sales: null });
+        const { setting, startsAt, ...values } = change.value;
+        if (!touchesSales(setting)) {
+          const own = isPayoutSetting(setting)
+            ? await deps.sellerSettings.keepingOwn(market, setting, startsAt)
+            : new Set<Id<'Seller'>>();
+          return ok({ change: change.value, own, sales: null });
+        }
         const ownRate = await deps.preview.ownRateSellers(market);
         const since = now.subtract({ hours: PREVIEW_DAYS * 24 });
         const rows = await deps.preview.salesSince(market, { currency, since, ownRate });
-        return ok({ change: change.value, ownRate, sales: previewSales(setting, values, rows) });
+        // The rule for exclusive customers also holds for a seller with a rate of its own.
+        const own = new Set(setting === 'general-rate' ? ownRate : []);
+        return ok({ change: change.value, own, sales: previewSales(setting, values, rows) });
       },
       { readOnly: true },
     );
-    if (!read.ok) return read;
-    const { change, ownRate, sales } = read.value;
+    if (!read.ok) return withStoreNames(deps, context, read);
+    const { change, own, sales } = read.value;
     // Asked outside the unit: a call into another module.
     const approved = await deps.sellers.approved(context);
-    const own = new Set(ownRate);
     return ok({
       setting: change.setting,
       before: change.before,
       after: change.after,
       directions: change.directions,
+      direction: change.direction,
       worseForSellers: change.worseForSellers,
       noticeHours: change.noticeHours,
       startsAt: change.startsAt,
       earliestDay: change.earliestDay,
       tooEarly: change.tooEarly,
+      atOnce: change.atOnce,
       subject: change.subject,
       currency,
       timeZone,
@@ -448,10 +602,7 @@ export async function previewMarketCommission(
           ? null
           : {
               all: approved.size,
-              touched:
-                change.setting === 'general-rate'
-                  ? [...approved].filter((id) => !own.has(id)).length
-                  : approved.size,
+              touched: [...approved].filter((id) => !own.has(id)).length,
             },
       sales: sales === null ? null : { ...sales, days: PREVIEW_DAYS },
     });
@@ -467,6 +618,7 @@ export const auditedValue = (value: MarketCommissionValue) => ({
   reductionBps: fieldOf(value, 'reductionBps'),
   floorBps: fieldOf(value, 'floorBps'),
   months: fieldOf(value, 'months'),
+  number: fieldOf(value, 'number'),
   leadDays: fieldOf(value, 'leadDays'),
 });
 
@@ -497,6 +649,10 @@ export const announce = (
     }),
   ]);
 
+/** Another day or time moves the next payout of a seller; the other terms are read at its slot. */
+export const movesPayoutSlots = (setting: MarketCommissionSetting): boolean =>
+  setting === 'payout-days' || setting === 'payout-time';
+
 /** An admin schedules a change, with the two-step code given for exactly this one. */
 export async function scheduleMarketCommission(
   deps: MarketCommissionDependencies,
@@ -508,7 +664,7 @@ export async function scheduleMarketCommission(
   const { market } = context;
   const reason = changeReason(input.reason);
   if (reason === null) return invalid('reason', 'length');
-  return guarded(context, () =>
+  const scheduled = await guarded(context, () =>
     deps.unitOfWork.run<MarketCommissionRef, MarketCommissionFailure>(market, async () => {
       const now = deps.clock.now();
       const prepared = await prepareChange(deps, context, input, now);
@@ -549,9 +705,12 @@ export async function scheduleMarketCommission(
         }),
       );
       await announce(deps, context, version, 'scheduled', now);
+      // Last, because it takes the lock of every seller's payout cursor.
+      if (movesPayoutSlots(setting)) await deps.cursors.lookAgainAt(market, null, startsAt, now);
       return ok({ id: version.id });
     }),
   );
+  return withStoreNames(deps, context, scheduled);
 }
 
 /** An admin cancels a change before its start, with the two-step code given for it. */

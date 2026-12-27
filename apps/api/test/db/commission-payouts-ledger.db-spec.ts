@@ -569,7 +569,7 @@ describe.each(TEST_MARKETS)('commission-payouts stores in market %s (database)',
     expect(unvalidated.rows).toEqual([]);
   });
 
-  it('reads the tax on the commission in the sums and lists, and writes none itself', async () => {
+  it('reads the tax on the commission in the sums and lists, one row per fact', async () => {
     const sellerId = ids.next<'Seller'>();
     const paid = factOf(sellerId);
     await value(market, () => ledger.append(market, paid));
@@ -591,11 +591,13 @@ describe.each(TEST_MARKETS)('commission-payouts stores in market %s (database)',
       paid[1]!.orderLineId,
       { rateBps: 1000, baseAmount: 50n },
     );
-    for (const row of [tax, back]) {
-      await expect(value(market, () => ledger.append(market, [row]))).rejects.toThrow(RangeError);
-    }
-    await insertCommissionTaxRows(sql, market, [tax, back]);
-    // One row per fact, as every kind: the same line again is a duplicate.
+    const append = (rows: readonly LedgerEntry[]) =>
+      value(market, () => ledger.append(market, rows));
+    expect(await append([tax, back])).toBe(2);
+    // The same posting again writes nothing, and the database itself refuses a second row.
+    expect(
+      await append([tax, back].map((row) => ({ ...row, id: ids.next<'LedgerEntry'>() }))),
+    ).toBe(0);
     expect(
       await code_(
         insertCommissionTaxRows(sql, market, [{ ...tax, id: ids.next<'LedgerEntry'>() }]),

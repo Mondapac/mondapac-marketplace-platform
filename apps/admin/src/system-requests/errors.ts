@@ -40,6 +40,8 @@ export function refusalOf(failure: ApiFailure, approval = false): Refusal {
           : {}),
         refetch: true,
       };
+    case 'change-starting':
+      return { tone: 'attention', key: 'change-starting', refetch: false };
     case 'subject-gone':
       return {
         tone: 'attention',

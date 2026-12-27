@@ -18,7 +18,9 @@ const VALUE = {
   additionalProperties: { type: 'number' },
   example: { rateBps: 1600 },
   description:
-    'Every number of the setting: `rateBps`; or `reductionBps`, `floorBps` and `months`; or `leadDays`.',
+    'Every number of the setting: `rateBps`; `reductionBps`, `floorBps` and `months`; `leadDays`; or ' +
+    "`number` of a `payout-*` setting (a weekday bitmask with bit 0 = Monday, a minute of the seller's " +
+    'local day, minor units, 24-hour days, or 1 when an admin approves each payout).',
 } as const;
 const NULLABLE_VALUE = {
   ...VALUE,
@@ -40,7 +42,9 @@ const numbers = (value: object | null): Numbers | null =>
   value === null ? null : { ...(value as Numbers) };
 
 export class CommissionFieldBody {
-  @ApiProperty({ enum: ['rateBps', 'reductionBps', 'floorBps', 'months', 'leadDays'] })
+  @ApiProperty({
+    enum: ['rateBps', 'reductionBps', 'floorBps', 'months', 'number', 'leadDays'],
+  })
   name!: string;
   @ApiProperty() min!: number;
   @ApiProperty() max!: number;
@@ -126,8 +130,14 @@ export class MarketCommissionBody {
 export class MarketCommissionChangeRequest {
   @ApiProperty(SETTING) setting!: string;
   @ApiProperty(VALUE) value!: Numbers;
-  @ApiProperty({ example: '2027-03-01', description: "Midnight in the Market's time zone." })
-  startsOn!: string;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: '2027-03-01',
+    description:
+      "Midnight in the Market's time zone; null: at once, only for a change that waits for nothing.",
+  })
+  startsOn!: string | null;
   @ApiProperty({ ...NULLABLE_ID, description: 'The `versionId` the admin saw.' })
   followsId!: string | null;
 }
@@ -189,6 +199,7 @@ export class MarketCommissionPreviewBody {
   @ApiProperty({ example: '2027-03-01' }) earliestDay!: string;
   @ApiProperty({ description: 'It would start before `earliestDay` and cannot be scheduled.' })
   tooEarly!: boolean;
+  @ApiProperty({ description: 'It may also start at once (`startsOn` null).' }) atOnce!: boolean;
   @ApiProperty({ description: 'What the two-step code is asked for.' }) subject!: string;
   @ApiProperty() currency!: string;
   @ApiProperty() timeZone!: string;
@@ -270,6 +281,7 @@ export const marketCommissionPreviewBody = (
   startsAt: preview.startsAt.toString(),
   earliestDay: preview.earliestDay,
   tooEarly: preview.tooEarly,
+  atOnce: preview.atOnce,
   subject: preview.subject,
   currency: preview.currency,
   timeZone: preview.timeZone,

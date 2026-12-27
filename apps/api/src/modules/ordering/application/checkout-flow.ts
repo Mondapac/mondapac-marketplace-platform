@@ -1032,6 +1032,7 @@ export async function placeOrder<T>(
     ...(prices.platformDiscountTax === null
       ? {}
       : { platformDiscountTax: prices.platformDiscountTax }),
+    ...(prices.commissionTax === null ? {} : { commissionTax: prices.commissionTax }),
     shipToSealed: shipToSealed.value,
     // The plan lists the sellers in id order: that order gives each part its position.
     sellerOrders: sellerOrders.map(({ id, seller }, index) => ({

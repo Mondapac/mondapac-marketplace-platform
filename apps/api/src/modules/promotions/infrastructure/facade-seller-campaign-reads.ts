@@ -60,7 +60,11 @@ export class FacadeSellerCommission implements SellerCommission {
       });
       if (!answer.ok) return null;
       const { rateBps, commissionBase, commission, sellerReceives } = answer.value;
-      return { rateBps, commissionBase, commission, sellerReceives };
+      const { commissionTaxRateBps, commissionTaxIncluded, commissionTax } = answer.value;
+      return {
+        ...{ rateBps, commissionBase, commission, sellerReceives },
+        ...{ commissionTaxRateBps, commissionTaxIncluded, commissionTax },
+      };
     } catch {
       return null;
     }

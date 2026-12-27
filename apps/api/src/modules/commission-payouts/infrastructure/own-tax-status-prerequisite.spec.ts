@@ -16,6 +16,7 @@ describe.each([['AU'], ['ZZ']])('payouts and the tax status of Mondapac in marke
           asked(...args);
           return Promise.resolve(status === null ? err({ code: 'tax.unavailable' }) : ok(status));
         },
+        ownRegistrations: () => Promise.reject(new Error('not asked here')),
       },
       others,
     ).check(context, seller);

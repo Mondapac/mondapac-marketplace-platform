@@ -610,6 +610,19 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: ['changed_at', 'closed_reason', 'version'],
     },
+    // Requests to accept the Seller terms (lawyer's answer 10): what the seller was told never changes.
+    'sellers.terms_requests': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'accepted_at',
+        'closed_at',
+        'reminded_at',
+        'stopped_notice_at',
+        'stops',
+        'told_at',
+        'version',
+      ],
+    },
     'sellers.tax_registration_standings': {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: [
@@ -649,6 +662,11 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'sellers.seller_health_requests': {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: ['finished_at', 'status'],
+    },
+    // Seller sign-up journey PR 1.4: who asked, for which postcode and under which text never changes.
+    'sellers.area_waiting_entries': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: ['confirmed_at', 'mail_attempts', 'next_mail_at'],
     },
     'sellers.rate_counters': { table: ['DELETE', 'INSERT', 'SELECT', 'UPDATE'], columnUpdate: [] },
     // docs/design/data/sellers.md section 8 (slice 4a): the latest register result per file and
@@ -892,25 +910,18 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: [],
     },
-    // Package 6b: the inbox is appended to; a seller's payout terms override is set, changed and
-    // removed (back to the Market's terms); an eligibility anchor is written once (a trigger
+    // Package 6b: the inbox is appended to; the payout terms overrides of a
+    // seller are history, copied to seller_setting_versions; an eligibility anchor is written once (a trigger
     // refuses UPDATE and DELETE); a payout hold is inserted and released (a trigger allows only the
     // three release columns, once, and refuses DELETE).
     'commission_payouts.inbox': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
-    'commission_payouts.payout_terms_overrides': {
-      table: ['DELETE', 'INSERT', 'SELECT'],
-      columnUpdate: [
-        'approval_mode',
-        'hold_days_carrier',
-        'hold_days_seller_click',
-        'local_minute',
-        'minimum_minor',
-        'schedule_weekdays',
-        'updated_at',
-        'updated_by',
-        'version',
-      ],
+    'commission_payouts.payout_terms_overrides': { table: ['SELECT'], columnUpdate: [] },
+    // ADR-0077: a seller's own payout term is a version, inserted and only ever cancelled.
+    'commission_payouts.seller_setting_versions': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['cancel_reason', 'cancelled_at', 'cancelled_by'],
     },
+    'commission_payouts.seller_setting_starts': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'commission_payouts.eligibility_anchors': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'commission_payouts.payout_holds': {
       table: ['INSERT', 'SELECT'],
@@ -2547,6 +2558,8 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // Seller sign-up journey PR 0.5a: a seller's acceptances (no update for any role, reject_mutation
     // triggers; DELETE only for a marked seller).
     'legal.seller_acceptances': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
+    // The Terms of use a customer accepted: appended and read, never changed (triggers).
+    'legal.buyer_terms_acceptances': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Customers phase 2b, part 4: legal's outbox (consent changed), as every module's outbox.
     'legal.outbox': { table: ['INSERT', 'SELECT'], columnUpdate: ['published_at'] },
     // Engagement (personalization 1a): behaviour events are inserted and deleted (retention purge,
@@ -2847,6 +2860,11 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: ['attempts', 'next_try_at', 'sent_at'],
     },
+    // Who was told about new Terms of use: kept, so no DELETE.
+    'notifications.terms_notices': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['applies_from', 'attempts', 'next_try_at', 'sent_at'],
+    },
     'notifications.points_end_reminders': {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: ['attempts', 'next_try_at', 'sent_at'],
@@ -2935,6 +2953,24 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'ordering.product_pairs': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     'ordering.refund_lines': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'ordering.credit_notes': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // Tax 3.1: a paid seller order's invoice task (inserted once, then only its state, attempts
+    // and the sealed names, which go when it closes),
+    // each seller's number series (only its last number grows), and the invoices with their lines,
+    // written once and never changed or removed.
+    'ordering.invoice_tasks': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['attempts', 'facts_sealed', 'next_attempt_at', 'state'],
+    },
+    'ordering.invoice_sequences': { table: ['INSERT', 'SELECT'], columnUpdate: ['last_number'] },
+    'ordering.invoices': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'ordering.invoice_lines': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // Tax 3.2: a note of a refund is written once; only the state of its task moves.
+    'ordering.adjustment_note_tasks': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['attempts', 'next_attempt_at', 'state'],
+    },
+    'ordering.adjustment_notes': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'ordering.adjustment_note_lines': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Order detail decision 3: admin internal notes, sealed under the customer; written once, never
     // changed or removed.
     'ordering.admin_order_notes': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
@@ -3031,6 +3067,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     },
     'payments.outbox': { table: ['INSERT', 'SELECT'], columnUpdate: ['published_at'] },
     'payments.payout_account_changes': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'payments.payout_account_reminders': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Package 6c: a transfer is inserted once; only its state, Stripe id, reversed amount, send
     // count, lease and instants move (a trigger keeps the machine); the content never changes.
     'payments.transfer_executions': {

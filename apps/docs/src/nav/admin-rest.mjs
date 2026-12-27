@@ -5,6 +5,9 @@ export const adminRest = [
     items: [
       'admin/accounting/what-waits',
       'admin/accounting/find-the-order',
+      'admin/accounting/invoices-of-an-order',
+      'admin/accounting/held-money',
+      'admin/accounting/seller-accounts',
       'admin/accounting/store-credit',
       'admin/accounting/money-checks',
       'admin/accounting/ledger',

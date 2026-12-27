@@ -1,4 +1,5 @@
 import { englishMail, type EnglishMail } from '../../../platform/mail/texts/compose-in-force';
+import type { STATE_PARTS } from '../../../platform/mail/texts/english-parts/store-mails';
 import type { EditedMailTexts } from '../../../platform/mail/texts/mail-texts-in-force';
 
 // The mails of this module to a seller's Owner (docs/modules/notifications/mail-texts.md): each function
@@ -96,3 +97,42 @@ export const changesRequestedMail = (
   edited: EditedMailTexts,
 ): EnglishMail =>
   englishMail('sellers.changes-requested', null, { signInPage: facts.signInPage ?? '' }, edited);
+
+/**
+ * Confirms an address of the waiting list for areas that are not open (seller sign-up journey PR 1.4). It
+ * goes to an address that anybody may have typed, so it repeats nothing they typed but the postcode.
+ */
+export const areaWaitingConfirmMail = (
+  facts: {
+    readonly postcode: string;
+    /** The page that confirms the address and takes it off the list, with the entry's token. */
+    readonly link: string;
+  },
+  edited: EditedMailTexts,
+): EnglishMail => englishMail('sellers.area-waiting-confirm', null, facts, edited);
+
+/** The one mail the waiting list is for: the area takes sellers now. */
+export const areaOpenMail = (
+  facts: { readonly postcode: string; readonly signUpPage: string },
+  edited: EditedMailTexts,
+): EnglishMail => englishMail('sellers.area-open', null, facts, edited);
+
+export type SellerTermsMailState = keyof (typeof STATE_PARTS)['sellers.seller-terms'];
+
+/** A new version of the Seller terms waits for the owner, or was not accepted in time (lawyer's answer 10). */
+export const sellerTermsMail = (
+  facts: {
+    readonly state: SellerTermsMailState;
+    /** The last day to accept, in the seller's own zone; a text that names no day leaves it out. */
+    readonly lastDay: string;
+    /** The seller panel's sign-in page; without one the mail has no button. */
+    readonly signInPage: string | null;
+  },
+  edited: EditedMailTexts,
+): EnglishMail =>
+  englishMail(
+    'sellers.seller-terms',
+    facts.state,
+    { lastDay: facts.lastDay, signInPage: facts.signInPage ?? '' },
+    edited,
+  );

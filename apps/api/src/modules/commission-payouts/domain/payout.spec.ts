@@ -325,6 +325,7 @@ describe('what a seller is told', () => {
       'payouts-paused',
       'zone-missing',
       'second-factor-required',
+      'business-id-recheck',
     ]);
   });
 

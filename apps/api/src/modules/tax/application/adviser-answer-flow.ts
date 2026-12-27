@@ -170,7 +170,9 @@ function fault<C extends string>(context: CallContext, msg: string, error: unkno
 
 /** Which of `topics` are open in the Market now. A fault is not a "no" (`AdviserTopicsFacade`). */
 export async function readOpenTopics(
-  deps: Pick<AdviserDependencies, 'unitOfWork' | 'answers'>,
+  deps: Pick<AdviserDependencies, 'unitOfWork'> & {
+    readonly answers: Pick<AdviserAnswerRepository, 'confirmed'>;
+  },
   context: CallContext,
   topics: readonly AdviserTopic[],
 ): Promise<Result<ReadonlySet<AdviserTopic>, { readonly code: 'tax.unavailable' }>> {

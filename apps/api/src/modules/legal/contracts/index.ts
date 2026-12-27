@@ -9,9 +9,16 @@ export {
   type AdminConsentChange,
   type AdminConsentHistoryRequest,
   type AdminConsentState,
+  type AdminCustomerConsent,
   type CustomerConsentFacade,
   type CustomerConsentFailure,
 } from './customer-consent.facade';
+export {
+  BUYER_TERMS_FACADE,
+  type BuyerTermsAgreement,
+  type BuyerTermsChange,
+  type BuyerTermsFacade,
+} from './buyer-terms.facade';
 export {
   SELLER_ACCEPTANCE_FACADE,
   type AcceptedVersions,
@@ -24,6 +31,7 @@ export {
 export {
   LEGAL_PAGE_VERSIONS,
   type LegalPageVersion,
+  type LegalPageVersionHistory,
   type LegalPageVersions,
   type LegalPageVersionsRegistry,
 } from './legal-page-versions';

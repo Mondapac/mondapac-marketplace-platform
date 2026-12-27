@@ -19,6 +19,7 @@ describe('the sections the dashboard asks for', () => {
         'promotions.promotion.manage',
         'reviews.settings.view',
         'certification.seller-certificate.view',
+        'reporting.tax-report.view',
       ]),
     ).toEqual([
       'operations',
@@ -33,6 +34,7 @@ describe('the sections the dashboard asks for', () => {
       'highlight-customers',
       'highlight-marketing',
       'highlight-finance',
+      'highlight-tax',
     ]);
   });
 
@@ -48,6 +50,7 @@ describe('the sections the dashboard asks for', () => {
     expect(dashboardSections(['reporting.delivery-report.view'])).toEqual([
       'highlight-delivery-costs',
     ]);
+    expect(dashboardSections(['reporting.tax-report.view'])).toEqual(['highlight-tax']);
   });
 
   it('are net revenue with its three keys, else the commission, never both', () => {

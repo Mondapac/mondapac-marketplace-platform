@@ -320,7 +320,6 @@ export async function listDocuments(
   return ok({
     rows: records.map((record) => ({
       ...record,
-      documentNumber: null,
       storeName: storeNames?.get(record.sellerId) ?? null,
       customer: customers?.get(record.accountId) ?? null,
       actions: documentRowActions(record),

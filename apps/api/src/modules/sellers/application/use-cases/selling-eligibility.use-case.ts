@@ -7,6 +7,8 @@ import { readBuyingGate, type BuyingGateDependencies } from '../buying-gate/read
 import type { UnregisteredSellersTopic } from '../ports/buying-gate';
 import type { SellerAccessReader } from '../ports/seller-access-reader';
 import type { SellerMarketPolicy } from '../ports/seller-market-policy';
+import type { TermsAcceptancePolicy } from '../ports/terms-requests';
+import { stoppedByTerms } from '../terms-request/terms-gate';
 import type {
   ApprovedSellingFacts,
   SellingFactsRepository,
@@ -23,7 +25,7 @@ export type SellingEligibilityAnswer = ReadonlyMap<
   {
     /** May sell now: `approved` and not closed for buying. The field to read. */
     readonly eligible: boolean;
-    /** The same without the tax registration conditions (ADR-0073 decision 3.2). */
+    /** The same without the tax registration conditions (ADR-0073 decision 3.2) and the Seller terms. */
     readonly approved: boolean;
   }
 >;
@@ -37,6 +39,7 @@ export interface SellingEligibilityDependencies extends BuyingGateDependencies {
   readonly sellingFacts: SellingFactsRepository;
   readonly accessReader: SellerAccessReader;
   readonly policy: SellerMarketPolicy;
+  readonly termsPolicy: TermsAcceptancePolicy;
 }
 
 /** The runtime's canonical IANA zone names; an alias, an offset or a wrong case fails closed. */
@@ -65,7 +68,7 @@ const logger = new Logger('SellingEligibility');
 /** Names the fault and the Market, never a seller or a reason. */
 function logGateFault(
   context: CallContext,
-  what: 'read-failed' | 'topic-failed',
+  what: 'read-failed' | 'topic-failed' | 'terms-rule-failed',
   error: unknown,
 ): void {
   logger.error({
@@ -106,6 +109,10 @@ const topicOrClosed = (
  * read fails a request actor gets `eligible: false` and keeps `approved`. When only the adviser's
  * topic cannot be read, a request actor gets "not open", so registered sellers go on selling (decision
  * 4.3). Both are logged: they would otherwise look like shops that closed.
+ *
+ * Whether or not that gate is enforced, a seller that did not accept a new version of the Seller terms
+ * in time is not `eligible` while the rule `seller-terms-acceptance` stops sales. When that rule cannot
+ * be read, a request actor goes on as if it does not stop them: a fault never stops a shop.
  */
 export async function sellingEligibilityFor(
   deps: SellingEligibilityDependencies,
@@ -183,14 +190,25 @@ export async function sellingEligibilityFor(
   const approved = candidates.filter((sellerId) =>
     mayAnswerYes(access.get(sellerId), facts.get(sellerId), identifierRequired),
   );
+  let stopped: ReadonlySet<Id<'Seller'>> = new Set();
   try {
-    if (!deps.buyingGatePolicy.enforced(market)) return ok(answer(new Set(approved)));
+    const termsOf = new Map(approved.map((sellerId) => [sellerId, facts.get(sellerId)!]));
+    stopped = await stoppedByTerms(deps.termsPolicy, context, termsOf, deps.clock.now());
+  } catch (error) {
+    logGateFault(context, 'terms-rule-failed', error);
+    if (options !== undefined) return err({ code: 'sellers.unavailable' });
+  }
+  const accepted = approved.filter((sellerId) => !stopped.has(sellerId));
+  try {
+    if (!deps.buyingGatePolicy.enforced(market)) {
+      return ok(answer(new Set(approved), new Set(accepted)));
+    }
     const gate = await readBuyingGate(
       options === undefined ? { ...deps, unregisteredTopic: topicOrClosed(deps) } : deps,
       context,
-      approved,
+      accepted,
     );
-    const open = approved.filter((sellerId) => gate.get(sellerId)?.reason === null);
+    const open = accepted.filter((sellerId) => gate.get(sellerId)?.reason === null);
     return ok(answer(new Set(approved), new Set(open)));
   } catch (error) {
     logGateFault(context, 'read-failed', error);

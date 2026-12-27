@@ -24,6 +24,23 @@ export class InMemorySellerAcceptances implements SellerAcceptanceRepository {
     );
   }
 
+  acceptedBy(
+    market: MarketContext,
+    sellerIds: readonly Id<'Seller'>[],
+    document: SellerDocument,
+    versionNo: number,
+  ) {
+    return Promise.resolve(
+      new Set(
+        sellerIds.filter((sellerId) =>
+          this.own(market, sellerId).some(
+            (row) => row.document === document && row.versionNo === versionNo,
+          ),
+        ),
+      ),
+    );
+  }
+
   findByIds(market: MarketContext, sellerId: Id<'Seller'>, ids: readonly Id<'SellerAcceptance'>[]) {
     return Promise.resolve(this.own(market, sellerId).filter((row) => ids.includes(row.id)));
   }

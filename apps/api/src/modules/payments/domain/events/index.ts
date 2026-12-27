@@ -53,9 +53,24 @@ export const FeeCharged = defineEvent({
   },
 });
 
+/**
+ * An admin asked for a reminder to a seller whose payout account is not finished (accounting 2.2).
+ * Once per seller and day, in the unit that stores it, so always version 1. Ids only: whoever sends
+ * the mail looks the Owner up at that moment.
+ */
+export const PayoutAccountReminderRequestedEvent = defineEvent({
+  type: 'payments.payout-account-reminder-requested.v1',
+  aggregateType: 'payout-account-reminder',
+  payload: {
+    reminderId: eventField.id(),
+    sellerId: eventField.id(),
+  },
+});
+
 /** Every event type payments publishes, registered with the event catalogue at boot. */
 export const PAYMENTS_EVENTS: readonly EventDefinition[] = [
   DisputeChanged,
   TransferChanged,
   FeeCharged,
+  PayoutAccountReminderRequestedEvent,
 ];

@@ -129,6 +129,33 @@ import { FacadeAcceptanceRules } from './facade-acceptance-rules';
 import { SETTINGS_FACADE, type SettingsFacade } from '../../settings';
 import { FacadeOrderLabels } from './facade-order-labels';
 import { FacadePlatformDiscountTaxRule } from './facade-platform-discount-tax-rule';
+import {
+  ADVISER_TOPICS_FACADE,
+  type AdviserTopicsFacade,
+} from '../../tax/contracts/adviser-topics.contract';
+import {
+  INVOICE_GATE,
+  INVOICE_LIMITS,
+  INVOICE_PARTIES_CIPHER,
+  INVOICE_PEOPLE,
+  INVOICE_REPOSITORY,
+  type InvoiceGate,
+  type InvoiceLimits,
+  type InvoicePartiesCipher,
+  type InvoicePeople,
+  type InvoiceRepository,
+} from '../application/ports/invoicing';
+import { FacadeInvoiceLimits, FacadeInvoicePeople } from './facade-invoice-facts';
+import type { IdGenerator } from '@mondapac/shared-kernel';
+import { ID_GENERATOR } from '../../../platform/ids/ids.module';
+import {
+  ADJUSTMENT_NOTE_REPOSITORY,
+  type AdjustmentNoteRepository,
+} from '../application/ports/adjustment-notes';
+import { PrismaAdjustmentNoteRepository } from './prisma-adjustment-note.repository';
+import { PrismaInvoiceRepository } from './prisma-invoice.repository';
+import { SubjectKeyInvoicePartiesCipher } from './subject-key-invoice-parties-cipher';
+import { TopicsInvoiceGate } from './topics-invoice-gate';
 import { FacadeCarrierProgressReader } from './facade-carrier-progress.reader';
 import { FacadeDeliveryCostReader } from './facade-delivery-cost.reader';
 import { PrismaAdminDeliveryCostListReader } from './prisma-admin-delivery-cost-list.reader';
@@ -479,6 +506,43 @@ export const orderingProviders: readonly FactoryProvider[] = [
     inject: [SETTINGS_FACADE],
     useFactory: (settings: SettingsFacade): PlatformDiscountTaxRule =>
       new FacadePlatformDiscountTaxRule(settings),
+  },
+  // Tax 3.1: the invoices of paid orders.
+  {
+    provide: INVOICE_REPOSITORY,
+    inject: [PrismaService, ID_GENERATOR],
+    useFactory: (prisma: PrismaService, ids: IdGenerator): InvoiceRepository =>
+      new PrismaInvoiceRepository(prisma, ids),
+  },
+  // Tax 3.2: the notes of refunds of invoiced sales.
+  {
+    provide: ADJUSTMENT_NOTE_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): AdjustmentNoteRepository =>
+      new PrismaAdjustmentNoteRepository(prisma),
+  },
+  {
+    provide: INVOICE_GATE,
+    inject: [ORDERING_POLICY, ADVISER_TOPICS_FACADE],
+    useFactory: (policy: OrderingPolicy, tax: AdviserTopicsFacade): InvoiceGate =>
+      new TopicsInvoiceGate(policy, tax),
+  },
+  {
+    provide: INVOICE_LIMITS,
+    inject: [SETTINGS_FACADE],
+    useFactory: (settings: SettingsFacade): InvoiceLimits => new FacadeInvoiceLimits(settings),
+  },
+  {
+    provide: INVOICE_PEOPLE,
+    inject: [SELLERS_FACADE, IDENTITY_FACADE],
+    useFactory: (sellers: SellersFacade, identity: IdentityFacade): InvoicePeople =>
+      new FacadeInvoicePeople(sellers, identity),
+  },
+  {
+    provide: INVOICE_PARTIES_CIPHER,
+    inject: [SUBJECT_KEY_SERVICE],
+    useFactory: (keys: SubjectKeyService): InvoicePartiesCipher =>
+      new SubjectKeyInvoicePartiesCipher(keys),
   },
   {
     provide: ORDER_TAX_CATEGORIES,

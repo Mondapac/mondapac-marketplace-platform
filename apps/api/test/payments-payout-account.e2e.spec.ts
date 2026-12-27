@@ -10,8 +10,10 @@ import { RandomSessionTokens } from '../src/modules/identity/infrastructure/sess
 import { AdminExportConnectedAccounts } from '../src/modules/payments/application/use-cases/admin-export-connected-accounts.use-case';
 import { AdminListConnectedAccounts } from '../src/modules/payments/application/use-cases/admin-list-connected-accounts.use-case';
 import { AdminViewConnectedAccount } from '../src/modules/payments/application/use-cases/admin-view-connected-account.use-case';
+import { CheckConnectedAccount } from '../src/modules/payments/application/use-cases/check-connected-account.use-case';
 import { ConnectPayoutAccount } from '../src/modules/payments/application/use-cases/connect-payout-account.use-case';
 import { OpenPayoutAccountLink } from '../src/modules/payments/application/use-cases/open-payout-account-link.use-case';
+import { RemindPayoutAccount } from '../src/modules/payments/application/use-cases/remind-payout-account.use-case';
 import { ViewPayoutAccount } from '../src/modules/payments/application/use-cases/view-payout-account.use-case';
 import { PAYOUT_ACCOUNT_STATUS } from '../src/modules/payments/presentation/seller-payout-account.controller';
 import { csrfTokenFor } from '../src/platform/call-context/csrf';
@@ -110,7 +112,11 @@ describe.each(TEST_MARKETS)('payout account over HTTP in market %s', (code) => {
           .overrideProvider(AdminExportConnectedAccounts)
           .useValue(stub('admin-export'))
           .overrideProvider(AdminViewConnectedAccount)
-          .useValue(stub('admin-view')),
+          .useValue(stub('admin-view'))
+          .overrideProvider(CheckConnectedAccount)
+          .useValue(stub('check'))
+          .overrideProvider(RemindPayoutAccount)
+          .useValue(stub('remind')),
     }));
     await app.get(SeedRoles).execute(testCallContext(marketOf(), 'system', 'pay-seed-0001'), {});
     const ownerRole = [...fakes.roles.values()].find(
@@ -473,6 +479,58 @@ describe.each(TEST_MARKETS)('payout account over HTTP in market %s', (code) => {
       expect(invalid.body).toMatchObject({ details: { fields: [{ path: 'sellerId' }] } });
       next = err({ code: 'access.denied' });
       expect((await call('get', 'admin', ADMIN_LIST, session)).status).toBe(403);
+    });
+
+    it('checks one account now and reminds its owner, with every refusal', async () => {
+      await boot();
+      const session = admin();
+      const post = (action: string, headers: Record<string, string> = session) =>
+        call('post', 'admin', `${ADMIN_LIST}/${SELLER}/${action}`, headers);
+      next = ok({ outcome: 'checked', bankCompared: true, account: { ...row(), changes: [] } });
+      const checked = await post('check');
+      expect(checked.status).toBe(200);
+      expect(checked.headers['cache-control']).toBe('no-store');
+      expect(checked.body).toMatchObject({
+        outcome: 'checked',
+        bankCompared: true,
+        account: { sellerId: SELLER, status: 'enabled', changes: [] },
+      });
+      next = ok({ state: 'reminded-today' });
+      const reminded = await post('remind');
+      expect([reminded.status, reminded.body]).toEqual([200, { state: 'reminded-today' }]);
+      expect(calls).toEqual([
+        { name: 'check', input: { sellerId: SELLER } },
+        { name: 'remind', input: { sellerId: SELLER } },
+      ]);
+
+      for (const [action, error, status] of [
+        ['check', { code: 'payments.connected-account.not-started' }, 409],
+        ['check', { code: 'payment.provider-unavailable' }, 503],
+        ['remind', { code: 'payments.reminder.seller-not-found' }, 404],
+        ['remind', { code: 'access.unavailable' }, 503],
+        ['remind', { code: 'access.denied' }, 403],
+      ] as const) {
+        next = err(error);
+        const refused = await post(action);
+        expect([refused.status, (refused.body as { code: string }).code]).toEqual([
+          status,
+          error.code,
+        ]);
+      }
+      next = err({ code: 'payments.reminder.not-needed', reason: 'in-review' });
+      expect((await post('remind')).body).toEqual({
+        statusCode: 409,
+        code: 'payments.reminder.not-needed',
+        details: { reason: 'in-review' },
+      });
+      next = err({ code: 'request.throttled', retryAfterSeconds: 90 });
+      const throttled = await post('check');
+      expect(throttled.status).toBe(429);
+      expect(throttled.headers['retry-after']).toBe('90');
+
+      calls = [];
+      expect((await post('remind', { cookie: session.cookie })).status).toBe(403);
+      expect(calls).toEqual([]);
     });
   });
 });

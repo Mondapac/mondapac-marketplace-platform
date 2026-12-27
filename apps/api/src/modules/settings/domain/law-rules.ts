@@ -12,6 +12,7 @@ export interface RetentionRuleValues {
     readonly unfinishedMonths: number;
     readonly rejectedMonths: number;
   };
+  readonly 'area-waiting-list': { readonly months: number };
   readonly 'email-mark': { readonly days: number };
   readonly 'sign-in-records': { readonly days: number };
   readonly 'unverified-accounts': { readonly days: number };
@@ -36,6 +37,11 @@ export interface LawRuleValues extends RetentionRuleValues {
    * orders: each order keeps the answer it was placed under.
    */
   readonly 'platform-discount-tax': { readonly taxableAmount: 'does-not-reduce' | 'reduces' };
+  /**
+   * Whether the tax on Mondapac's commission is added to the commission or is inside it. It counts for
+   * new orders, once Mondapac is registered: each order keeps the answer it was placed under.
+   */
+  readonly 'commission-tax': { readonly commissionTax: 'on-top' | 'included' };
   /** An earlier price may be shown only when the unit really sold at it on enough days. */
   readonly 'was-price': {
     /** How many days back the sales are counted. */
@@ -54,10 +60,48 @@ export interface LawRuleValues extends RetentionRuleValues {
   readonly 'points-notice': { readonly days: number };
   /** How many days before a worse membership plan starts its members are told. */
   readonly 'plan-notice': { readonly days: number };
+  /** When a seller who is not registered for tax is told that its sales come near the limit to register. */
+  readonly 'seller-registration-warning': {
+    /** The sales in 12 months, without tax, from which a business must register. */
+    readonly thresholdMinor: number;
+    /** From what share of it the seller is told. */
+    readonly warnFromPercent: number;
+    readonly refunds: 'not-subtracted' | 'subtracted';
+    /** The next 12 months are worked out from the sales of this many last days. */
+    readonly projectionDays: number;
+  };
+  /** What happens when a new version of the Seller terms is published. */
+  readonly 'seller-terms-acceptance': {
+    /** Nobody is asked; sellers are asked and reminded; or their sales also stop when the days are over. */
+    readonly whenNew: 'not-asked' | 'remind-only' | 'stop-sales';
+    /** Full days a seller has to accept, counted from the day it is asked. */
+    readonly acceptDays: number;
+    /** How many days before the end it is reminded. */
+    readonly reminderDays: number;
+  };
+  /** What happens when a new version of the buyers' Terms of use is published. */
+  readonly 'buyer-terms-notice': {
+    /** Nobody is told, or every customer gets one email. Nobody is asked to accept again. */
+    readonly whenTermsChange: 'not-told' | 'email';
+    /** Full days between a customer's email and the day the new version applies from. */
+    readonly noticeDays: number;
+  };
 }
 export type LawRule = keyof LawRuleValues;
 /** Every option of every choice: a list of its own, because the audit needs it literal. */
-export const LAW_RULE_OPTIONS = ['does-not-reduce', 'reduces'] as const;
+export const LAW_RULE_OPTIONS = [
+  'does-not-reduce',
+  'reduces',
+  'on-top',
+  'included',
+  'not-subtracted',
+  'subtracted',
+  'not-asked',
+  'remind-only',
+  'stop-sales',
+  'not-told',
+  'email',
+] as const;
 export type LawRuleOption = (typeof LAW_RULE_OPTIONS)[number];
 /** The values of a rule whose name is only known at run time. */
 export type AnyLawRuleValues = Readonly<Record<string, number | LawRuleOption>>;
@@ -118,6 +162,9 @@ function lessQuiet(before: AnyLawRuleValues, after: AnyLawRuleValues): boolean {
 const fewerDays = (before: AnyLawRuleValues | null, after: AnyLawRuleValues): number =>
   before !== null && after.days! < before.days! ? RISKY_NOTICE_HOURS : 0;
 
+/** What a new version of the Seller terms does, from the mildest. */
+const TERMS_STEPS: readonly unknown[] = ['not-asked', 'remind-only', 'stop-sales'];
+
 /**
  * The notice of a retention period: long when any of its values gets shorter. Without a period every
  * record is kept, so a first one is shorter too.
@@ -169,6 +216,10 @@ export const LAW_RULES: Readonly<Record<LawRule, LawRuleDefinition>> = {
     ],
     ...RETENTION_NOTICE,
   },
+  'area-waiting-list': {
+    fields: [{ name: 'months', min: 1, max: 36 }],
+    ...RETENTION_NOTICE,
+  },
   'email-mark': {
     // It ends at the start of a month, so a shorter one would keep nothing.
     fields: [{ name: 'days', min: 62, max: 1830 }],
@@ -197,6 +248,13 @@ export const LAW_RULES: Readonly<Record<LawRule, LawRuleDefinition>> = {
   'platform-discount-tax': {
     fields: [{ name: 'taxableAmount', options: ['does-not-reduce', 'reduces'] }],
     // Either way sellers owe another GST, and an order placed under a mistake keeps it.
+    noticeHours: () => RISKY_NOTICE_HOURS,
+    mostNoticeHours: RISKY_NOTICE_HOURS,
+    cancelFree: true,
+  },
+  'commission-tax': {
+    fields: [{ name: 'commissionTax', options: ['on-top', 'included'] }],
+    // It changes what every seller is paid, and an order placed under a mistake keeps it.
     noticeHours: () => RISKY_NOTICE_HOURS,
     mostNoticeHours: RISKY_NOTICE_HOURS,
     cancelFree: true,
@@ -249,6 +307,53 @@ export const LAW_RULES: Readonly<Record<LawRule, LawRuleDefinition>> = {
     noticeHours: fewerDays,
     mostNoticeHours: RISKY_NOTICE_HOURS,
   },
+  'seller-registration-warning': {
+    fields: [
+      { name: 'thresholdMinor', min: 1, max: 1_000_000_000 },
+      { name: 'warnFromPercent', min: 50, max: 100 },
+      { name: 'refunds', options: ['not-subtracted', 'subtracted'] },
+      { name: 'projectionDays', min: 30, max: 365 },
+    ],
+    // Sellers read these numbers as the law's: a mistake either way is stopped before one sees it.
+    noticeHours: () => RISKY_NOTICE_HOURS,
+    mostNoticeHours: RISKY_NOTICE_HOURS,
+    cancelFree: true,
+  },
+  'seller-terms-acceptance': {
+    fields: [
+      { name: 'whenNew', options: ['not-asked', 'remind-only', 'stop-sales'] },
+      // The Seller terms promise at least 30 days.
+      { name: 'acceptDays', min: 30, max: 365 },
+      // Always inside the days to accept.
+      { name: 'reminderDays', min: 1, max: 29 },
+    ],
+    // A stronger step writes to every seller and may stop its sales; fewer days stop them sooner.
+    noticeHours: (before, after) => {
+      const step = (values: AnyLawRuleValues | null) =>
+        Math.max(0, TERMS_STEPS.indexOf(values?.whenNew));
+      return step(after) > step(before) ||
+        (before !== null && after.acceptDays! < before.acceptDays!)
+        ? RISKY_NOTICE_HOURS
+        : 0;
+    },
+    mostNoticeHours: RISKY_NOTICE_HOURS,
+    cancelFree: true,
+  },
+  'buyer-terms-notice': {
+    fields: [
+      { name: 'whenTermsChange', options: ['not-told', 'email'] },
+      // The Terms of use promise at least 14 days.
+      { name: 'noticeDays', min: 14, max: 90 },
+    ],
+    // Mails to every customer cannot be called back; fewer days tell them later.
+    noticeHours: (before, after) =>
+      (after.whenTermsChange === 'email' && before?.whenTermsChange !== 'email') ||
+      (before !== null && after.noticeDays! < before.noticeDays!)
+        ? RISKY_NOTICE_HOURS
+        : 0,
+    mostNoticeHours: RISKY_NOTICE_HOURS,
+    cancelFree: true,
+  },
 };
 /** The rules in the page's order: a list of its own, because audit and events need it literal. */
 export const LAW_RULE_NAMES = [
@@ -256,21 +361,27 @@ export const LAW_RULE_NAMES = [
   'tax-year',
   'tax-status-evidence',
   'seller-applications',
+  'area-waiting-list',
   'email-mark',
   'sign-in-records',
   'unverified-accounts',
   'behaviour',
   'diet-reports',
   'platform-discount-tax',
+  'commission-tax',
   'was-price',
   'marketing-mail',
   'points-notice',
   'plan-notice',
+  'seller-registration-warning',
+  'seller-terms-acceptance',
+  'buyer-terms-notice',
 ] as const satisfies readonly LawRule[];
 /** The rules records are deleted by: only these can be put on hold. */
 export const RETENTION_RULE_NAMES = [
   'tax-status-evidence',
   'seller-applications',
+  'area-waiting-list',
   'email-mark',
   'sign-in-records',
   'unverified-accounts',

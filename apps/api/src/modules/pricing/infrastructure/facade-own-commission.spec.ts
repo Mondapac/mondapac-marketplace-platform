@@ -37,19 +37,19 @@ function adapter(
     },
   } as unknown as TaxFacade;
   const payouts = {
-    ownCommissionOn: (ctx: CallContext, request: unknown) => {
+    ownCommissionsOn: (ctx: CallContext, request: { readonly amounts: readonly bigint[] }) => {
       seen.push(['payouts', ctx, request]);
       if (opts.commission === 'throws') return Promise.reject(new Error('down'));
       if (opts.commission === 'refused') return Promise.resolve(err({ code: 'access.denied' }));
       return Promise.resolve(
-        ok({
-          rateBps: 1500,
-          source: 'seller',
-          taxRateBps: 0,
-          commissionBase: 1590n,
-          commission: 239n,
-          sellerReceives: 1351n,
-        }),
+        ok(
+          request.amounts.map((amount) => ({
+            ...{ rateBps: 1500, source: 'seller', taxRateBps: 0, commissionBase: amount },
+            ...{ commission: 239n, commissionTaxRateBps: 1000, commissionTax: 24n },
+            commissionTaxIncluded: false,
+            sellerReceives: amount - 263n,
+          })),
+        ),
       );
     },
   } as unknown as CommissionPayoutsFacade;
@@ -79,25 +79,15 @@ describe('FacadeOwnCommission', () => {
     expect(await adapter({ rates: [0, 1000] }).source.lineTaxRate(context, OFFER)).toBeNull();
   });
 
-  it('reads the rate once and works every amount out with the ledger rule', async () => {
+  it('asks for every amount in one reading and passes the numbers on, the tax too', async () => {
     const { source, seen } = adapter();
-    // The stub's rate is 15%. GST-free (0): 1590 -> 238.5 -> 239 (half up); 950 -> 142.5 -> 143.
+    const taxed = { commission: 239n, commissionTaxRateBps: 1000, commissionTax: 24n };
     expect(await source.commissionsOn(context, [1590n, 950n], true, 0)).toEqual([
-      { commission: 239n, sellerReceives: 1351n },
-      { commission: 143n, sellerReceives: 807n },
+      { ...taxed, sellerReceives: 1327n },
+      { ...taxed, sellerReceives: 687n },
     ]);
-    // A 10% tax-inclusive line: 1100 -> base 1000 -> 150.
-    expect(await source.commissionsOn(context, [1100n], true, 1000)).toEqual([
-      { commission: 150n, sellerReceives: 950n },
-    ]);
-    // Prices before tax: the whole amount is the base.
-    expect(await source.commissionsOn(context, [1000n], false, 1000)).toEqual([
-      { commission: 150n, sellerReceives: 850n },
-    ]);
-    expect(seen.filter((entry) => (entry as unknown[])[0] === 'payouts')).toEqual([
-      ['payouts', context, { amount: 1590n, taxInclusive: true, taxRateBps: 0 }],
-      ['payouts', context, { amount: 1100n, taxInclusive: true, taxRateBps: 1000 }],
-      ['payouts', context, { amount: 1000n, taxInclusive: false, taxRateBps: 1000 }],
+    expect(seen).toEqual([
+      ['payouts', context, { amounts: [1590n, 950n], taxInclusive: true, taxRateBps: 0 }],
     ]);
   });
 

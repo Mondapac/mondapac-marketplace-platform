@@ -31,7 +31,8 @@ import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import { approve, approveSplit, BALANCE_TOO_LOW, openPayout, type Payout } from '../domain/payout';
-import type { PayoutWeekday } from '../domain/payout-terms';
+import { weekdaysToMask, type PayoutWeekday } from '../domain/payout-terms';
+import type { PayoutSetting } from '../domain/payout-settings';
 import { ConfigCommissionPolicy } from '../infrastructure/config-commission-policy';
 import { ConfigPayoutTermsPolicy } from '../infrastructure/config-payout-terms-policy';
 import type { PayoutDependencies } from './payout-dependencies';
@@ -179,21 +180,17 @@ describe.each([['AU'], ['ZZ']] as const)('the platform balance in market %s', (c
     sellerId: Id<'Seller'>,
     approvalMode: 'AUTO' | 'MANUAL',
     weekdays: readonly PayoutWeekday[] | null = null,
-  ) =>
-    stores.termsOverrides.rows.set(`${market.marketId}:${sellerId}`, {
-      sellerId,
-      override: {
-        weekdays,
-        localTime: null,
-        holdDaysCarrier: null,
-        holdDaysSellerClick: null,
-        minimumMinor: null,
-        approvalMode,
-      },
-      version: 1,
-      updatedAt: T0,
-      updatedBy: ADMIN,
+  ) => {
+    const { sellerSettings } = stores;
+    sellerSettings.rows = sellerSettings.rows.filter((row) => row.sellerId !== sellerId);
+    sellerSettings.put(market, sellerId, {
+      'payout-approval': approvalMode === 'MANUAL' ? 1 : 0,
+      ...(weekdays === null ? {} : { 'payout-days': weekdaysToMask(weekdays) }),
     });
+  };
+  /** The payout days or terms of a seller move, as when an admin's change starts now. */
+  const termsMove = (sellerId: Id<'Seller'>) =>
+    stores.cursors.lookAgainAt(market, sellerId, clock.now(), clock.now());
   const later = (duration: Temporal.DurationLike) =>
     clock.advance(Temporal.Duration.from(duration));
   const run = async () => must(await new RunPayouts(gate, deps).execute(system, {}));
@@ -584,9 +581,145 @@ describe.each([['AU'], ['ZZ']] as const)('the platform balance in market %s', (c
     await run();
     const since = (await cursor(1)).nextSlotAt!;
     later({ hours: 7 * 24 });
-    await stores.cursors.invalidate(market, seller(1), clock.now());
+    await termsMove(seller(1));
     await run();
     expect((await cursor(1)).nextSlotAt!.equals(since)).toBe(true);
+  });
+
+  // --- terms that change while a payout waits (commission settings PR 3) ------------------------
+
+  describe('terms that change while a payout waits', () => {
+    const put = (numbers: Partial<Record<PayoutSetting, number>>, startsAt: Temporal.Instant) =>
+      stores.sellerSettings.put(market, seller(1), numbers, startsAt);
+    const DAY = { hours: 24 };
+    const estimate = async () => {
+      const actor = testAuthenticatedActor(market, {
+        accountId: id<'Account'>(0x5e),
+        sessionId: id<'Session'>(0x5f),
+        population: 'seller',
+        sellerId: seller(1),
+      });
+      return must(await viewNextPayout(deps, testCallContext(market, actor, 'cpf-seller-abcd')));
+    };
+
+    it('does not hold a higher minimum against a payout that waited for money', async () => {
+      await addSeller(1, 30_000n);
+      has(0n);
+      await run();
+      const place = (await cursor(1)).nextSlotAt!;
+      put({ 'payout-minimum': 40_000 }, clock.now().add(DAY));
+      // A later slot has come, under the higher minimum.
+      later({ hours: 8 * 24 });
+      expect(await run()).toMatchObject({ waitingForBalance: 1, blocked: 0 });
+      expect(await estimate()).toMatchObject({ slotAt: clock.now(), blockReason: null });
+      has(30_000n);
+      expect(await nextRun()).toMatchObject({ instructed: 1 });
+      expect(made(1)).toMatchObject([{ slotAt: place, minimum: code === 'AU' ? 5_000n : 3_000n }]);
+    });
+
+    it('gives a payout that waited a lower minimum of the newest slot', async () => {
+      const paused = await addSeller(1, 30_000n);
+      stores.sellerSettings.put(market, paused, { 'payout-minimum': 40_000 });
+      has(0n);
+      clock.set(clock.now().subtract({ hours: 20 }));
+      const start = clock.now().add({ hours: 20 + 24 });
+      put({ 'payout-minimum': 20_000 }, start);
+      // Nothing ran at the first slot: the run answers it with the one a week later.
+      clock.set(start.add({ hours: 7 * 24 }));
+      expect(await run()).toMatchObject({ waitingForBalance: 1, blocked: 0 });
+    });
+
+    it('pays a slot that opened again after the payout days changed, and at its own place', async () => {
+      await addSeller(1, 30_000n);
+      has(30_000n);
+      payments.instructAnswer = { kind: 'refused', code: BALANCE_TOO_LOW };
+      await run();
+      const { slotAt } = made(1)[0]!;
+      expect(states(1)).toEqual(['not-sent']);
+      const days = weekdaysToMask([code === 'AU' ? 'FRI' : 'SAT']);
+      put({ 'payout-days': days }, clock.now().add({ minutes: 30 }));
+      await termsMove(seller(1));
+      payments.instructAnswer = { kind: 'accepted', transferExecutionId: '' };
+      later({ hours: 1 });
+      expect((await estimate()).slotAt).toEqual(clock.now());
+      expect(await run()).toMatchObject({ instructed: 1 });
+      expect(made(1)[1]).toMatchObject({ slotAt, state: 'instructed' });
+      expect(await nextRun()).toMatchObject({ created: 0 });
+    });
+
+    it('asks an admin about a slot that opened again once approval is asked for', async () => {
+      await addSeller(1, 30_000n);
+      payments.instructAnswer = { kind: 'refused', code: BALANCE_TOO_LOW };
+      await run();
+      put({ 'payout-approval': 1 }, clock.now().add({ minutes: 30 }));
+      payments.instructAnswer = { kind: 'accepted', transferExecutionId: '' };
+      later({ hours: 1 });
+      await run();
+      expect(states(1)).toEqual(['not-sent', 'awaiting-approval']);
+    });
+
+    it('judges a slot that opened again by its own minimum when the next slot has come too', async () => {
+      await addSeller(1, 30_000n);
+      payments.instructAnswer = { kind: 'refused', code: BALANCE_TOO_LOW };
+      await run();
+      put({ 'payout-minimum': 40_000 }, clock.now().add(DAY));
+      payments.instructAnswer = { kind: 'accepted', transferExecutionId: '' };
+      later({ hours: 8 * 24 });
+      expect(await estimate()).toMatchObject({ slotAt: clock.now(), blockReason: null });
+      expect(await run()).toMatchObject({ instructed: 1 });
+    });
+
+    it('shows when a slot that opened again and is held back is looked at', async () => {
+      await addSeller(1, 30_000n);
+      payments.instructAnswer = { kind: 'refused', code: BALANCE_TOO_LOW };
+      await run();
+      payments.ready.clear();
+      later({ hours: 1 });
+      await run();
+      expect((await estimate()).slotAt).toEqual(clock.now().add({ hours: 1 }));
+    });
+
+    it('closes a slot that opened again when nothing is due for it, and pays nothing between slots', async () => {
+      await addSeller(1, 30_000n);
+      payments.instructAnswer = { kind: 'refused', code: BALANCE_TOO_LOW };
+      await run();
+      payments.instructAnswer = { kind: 'accepted', transferExecutionId: '' };
+      put({ 'payout-minimum': 40_000 }, clock.now().add(DAY));
+      const [[order]] = [[...payouts.itemRows.values()].at(-1)!];
+      ledger.set(seller(1), order!.sellerOrderId, 1_000n);
+      later({ hours: 1 });
+      expect(await run()).toMatchObject({ created: 0, blocked: 1 });
+      await addOrder(seller(1), 20_000n);
+      await termsMove(seller(1));
+      expect(await nextRun()).toMatchObject({ created: 0, blocked: 0 });
+    });
+
+    it('does not take the start of other payout days for a slot', async () => {
+      await addSeller(1, 30_000n);
+      await run();
+      await addOrder(seller(1), 9_000n);
+      const start = clock.now().add({ hours: 2 });
+      const days = weekdaysToMask([code === 'AU' ? 'FRI' : 'SAT']);
+      put({ 'payout-days': days }, start);
+      await stores.cursors.lookAgainAt(market, seller(1), start, clock.now());
+      clock.set(start.add({ minutes: 1 }));
+      const { slotAt } = await estimate();
+      expect(Temporal.Instant.compare(slotAt!, clock.now().add({ hours: 12 }))).toBe(1);
+    });
+
+    it('ends an approval by the payout days that hold then', async () => {
+      setTerms(await addSeller(1, 30_000n), 'MANUAL');
+      await run();
+      has(0n);
+      await approveOnly(1);
+      put({ 'payout-days': weekdaysToMask(EVERY_DAY) }, clock.now().add({ hours: 12 }));
+      later({ hours: 23 });
+      await run();
+      expect(states(1)[0]).toBe('approved');
+      later({ hours: 26 });
+      await run();
+      expect(made(1)[0]!.outcomeCode).toBe('voided.approval-expired');
+    });
   });
 
   it('looks at a seller whose slot is not known after those who wait', async () => {
@@ -594,7 +727,8 @@ describe.each([['AU'], ['ZZ']] as const)('the platform balance in market %s', (c
     await addSeller(2, 30_000n);
     has(0n);
     await run();
-    await stores.cursors.invalidate(market, seller(1), clock.now());
+    const unknown = { ...(await cursor(1)), nextSlotAt: null, evaluatedAt: null };
+    stores.cursors.rows.set(`${market.marketId}:${seller(1)}`, unknown);
     has(30_000n);
     await nextRun();
     expect(sentTo()).toEqual([seller(2)]);
@@ -607,6 +741,27 @@ describe.each([['AU'], ['ZZ']] as const)('the platform balance in market %s', (c
     access.zones = (context, ids) =>
       ids[0] === all.at(-1) ? zones(context, ids) : Promise.resolve('unavailable');
     expect(await run()).toMatchObject({ skipped: 100, instructed: 1 });
+  });
+
+  it('keeps the place of a seller whose old payout ends at the turn of another seller', async () => {
+    const waited = await addSeller(3, 30_000n, 'MANUAL');
+    await run();
+    const { slotAt } = await approveOnly(3);
+    has(0n);
+    later({ hours: 1 });
+    await run();
+    clock.set(slotAt.add({ hours: 7 * 24 }));
+    setTerms(waited, 'AUTO');
+    for (const n of [1, 3, 4]) {
+      if (n !== 3) await addSeller(n, 30_000n);
+      const row = { ...(await cursor(n)), lastSlotAt: slotAt, nextSlotAt: clock.now() };
+      // Set anew, so that the run takes them in this order.
+      stores.cursors.rows.delete(`${market.marketId}:${seller(n)}`);
+      stores.cursors.rows.set(`${market.marketId}:${seller(n)}`, row);
+    }
+    has(60_000n);
+    expect(await run()).toMatchObject({ voided: 1, skipped: 0, instructed: 2 });
+    expect(sentTo()).toEqual([seller(1), waited]);
   });
 
   it.each([['amount-changed'], ['account-changed']])(
@@ -727,7 +882,7 @@ describe.each([['AU'], ['ZZ']] as const)('the platform balance in market %s', (c
     // The slot is paid again, by a payout that waits for an admin and is then cancelled.
     setTerms(sellerId, 'MANUAL');
     has(100_000n);
-    await stores.cursors.invalidate(market, sellerId, clock.now());
+    await termsMove(sellerId);
     await nextRun();
     await approveOnly(1);
     payments.accountChanges.set(sellerId, clock.now().add({ minutes: 1 }));
@@ -780,7 +935,7 @@ describe.each([['AU'], ['ZZ']] as const)('the platform balance in market %s', (c
     await payouts.change(market, lost, ended);
     setTerms(sellerId, 'MANUAL');
     has(100_000n);
-    await stores.cursors.invalidate(market, sellerId, clock.now());
+    await termsMove(sellerId);
     await nextRun();
     await approveOnly(1);
     const found = (state: 'executed' | 'failed') =>
@@ -900,21 +1055,23 @@ describe.each([['AU'], ['ZZ']] as const)('the platform balance in market %s', (c
         clock.set(next);
         has(100_000n);
         const zones = access.zones.bind(access);
-        const resolve = deps.terms.resolve.bind(deps.terms);
+        const read = deps.terms.read.bind(deps.terms);
         if (what === 'zone') access.zones = () => Promise.resolve('unavailable');
         else {
-          deps.terms.resolve = () =>
-            Promise.resolve({
-              ok: false,
-              error: { code: 'commission-payouts.terms-unavailable' },
-            } as never);
+          deps.terms.read = () => Promise.resolve(null);
         }
         await run();
+        if (what === 'terms') {
+          expect(security.events.at(-1)).toMatchObject({
+            payload: { reason: 'terms-unavailable' },
+          });
+        }
         expect(states(1)).toEqual(['approved']);
         expect(payments.instructed).toEqual([]);
         access.zones = zones;
-        deps.terms.resolve = resolve;
-        await nextRun();
+        deps.terms.read = read;
+        later({ hours: 1 });
+        await run();
         expect(states(1)).toEqual(['voided', 'awaiting-approval']);
       },
     );

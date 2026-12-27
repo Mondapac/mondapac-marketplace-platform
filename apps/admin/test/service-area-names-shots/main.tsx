@@ -56,6 +56,7 @@ const switchRow = (
   postcodeCount: number,
   sellerCount: number,
   deliveryEnabled = true,
+  waitingCount = 0,
 ) => ({
   code,
   region: 'QLD',
@@ -65,6 +66,7 @@ const switchRow = (
   postcodes,
   postcodeCount,
   sellerCount,
+  waitingCount,
 });
 const switches =
   state === 'no-switches'
@@ -74,8 +76,19 @@ const switches =
         areas: [
           switchRow('brisbane', ['4000-4179', '4205-4207', '4300-4306', '4500-4521'], 214, 12),
           switchRow('gold-coast', ['4207-4230'], 24, 3),
-          switchRow('sunshine-coast', ['4550-4575'], 26, 0, false),
+          {
+            ...switchRow('sunshine-coast', ['4550-4575'], 26, 0, false, 14),
+            sellerOnboardingEnabled: false,
+          },
         ],
+        waitingOutside: {
+          count: 23,
+          postcodes: [
+            { postcode: '4350', count: 11 },
+            { postcode: '2000', count: 8 },
+            { postcode: '3000', count: 4 },
+          ],
+        },
       };
 const history = {
   entries: [

@@ -267,6 +267,9 @@ export const toast = {
   error: (text: string, options?: ToastOptions) => toastStore.show('error', text, options),
   warning: (text: string, options?: ToastOptions) => toastStore.show('warning', text, options),
   info: (text: string, options?: ToastOptions) => toastStore.show('info', text, options),
+  /** Stays until a toast with the same `id` replaces it: always show the outcome with that id. */
+  loading: (text: string, options: ToastOptions & { readonly id: string }) =>
+    toastStore.show('loading', text, options),
   promise: toastStore.promise,
   dismiss: toastStore.dismiss,
   /** The outcome of an action that navigates: shown by the Toaster of the page it lands on. */

@@ -355,6 +355,11 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
     'CREATE UNIQUE INDEX payouts_market_id_split_id_part_no_key ON commission_payouts.payouts USING btree (market_id, split_id, part_no) WHERE (split_id IS NOT NULL)',
   'commission_payouts.payouts_market_id_voided_parts_idx':
     "CREATE INDEX payouts_market_id_voided_parts_idx ON commission_payouts.payouts USING btree (market_id, state_changed_at, id) WHERE ((state = 'voided'::text) AND (split_id IS NOT NULL))",
+  // Commission settings PR 3: one first version per seller and setting, one uncancelled follower.
+  'commission_payouts.seller_setting_versions_first_key':
+    'CREATE UNIQUE INDEX seller_setting_versions_first_key ON commission_payouts.seller_setting_versions USING btree (market_id, seller_id, setting) WHERE (starts_at IS NULL)',
+  'commission_payouts.seller_setting_versions_supersedes_key':
+    'CREATE UNIQUE INDEX seller_setting_versions_supersedes_key ON commission_payouts.seller_setting_versions USING btree (supersedes_id) WHERE (cancelled_at IS NULL)',
   'commission_payouts.payouts_market_id_transfer_execution_id_key':
     'CREATE UNIQUE INDEX payouts_market_id_transfer_execution_id_key ON commission_payouts.payouts USING btree (market_id, transfer_execution_id) WHERE (transfer_execution_id IS NOT NULL)',
   'customers.addresses_one_default_key':
@@ -421,6 +426,11 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
   'inventory.stock_items_market_id_variant_id_active_idx':
     'CREATE INDEX stock_items_market_id_variant_id_active_idx ON inventory.stock_items USING btree (market_id, variant_id) WHERE (retired_at IS NULL)',
   // Phase 5 package 5: the worker's queue of seller orders the ledger has not recorded yet,
+  // Tax 3.1: the invoices still to be issued, the longest due first.
+  'ordering.adjustment_note_tasks_pending_idx':
+    "CREATE INDEX adjustment_note_tasks_pending_idx ON ordering.adjustment_note_tasks USING btree (market_id, next_attempt_at, refund_id) WHERE (state = 'pending'::text)",
+  'ordering.invoice_tasks_pending_idx':
+    "CREATE INDEX invoice_tasks_pending_idx ON ordering.invoice_tasks USING btree (market_id, next_attempt_at, seller_order_id) WHERE (state = 'pending'::text)",
   // least-failed first.
   'ordering.seller_orders_unrecorded_ledger_idx':
     "CREATE INDEX seller_orders_unrecorded_ledger_idx ON ordering.seller_orders USING btree (market_id, ledger_attempts, order_id) WHERE (ledger_state = 'pending'::text)",
@@ -621,6 +631,10 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
     "CREATE UNIQUE INDEX business_file_revisions_market_id_seller_id_approved_key ON sellers.business_file_revisions USING btree (market_id, seller_id) WHERE (status = 'approved'::text)",
   'sellers.business_file_revisions_market_id_seller_id_pending_key':
     "CREATE UNIQUE INDEX business_file_revisions_market_id_seller_id_pending_key ON sellers.business_file_revisions USING btree (market_id, seller_id) WHERE (status = 'pending'::text)",
+  'sellers.area_waiting_entries_confirmed_email_key':
+    'CREATE UNIQUE INDEX area_waiting_entries_confirmed_email_key ON sellers.area_waiting_entries USING btree (market_id, email_index) WHERE (confirmed_at IS NOT NULL)',
+  'sellers.area_waiting_entries_confirmed_postcode_idx':
+    'CREATE INDEX area_waiting_entries_confirmed_postcode_idx ON sellers.area_waiting_entries USING btree (market_id, postcode) WHERE (confirmed_at IS NOT NULL)',
   'sellers.business_file_revisions_market_id_kind_created_at_pending_idx':
     "CREATE INDEX business_file_revisions_market_id_kind_created_at_pending_idx ON sellers.business_file_revisions USING btree (market_id, kind, created_at, id) WHERE (status = 'pending'::text)",
   // ADR-0064 (docs/design/data/sellers.md 3.15): one open busy time or pause and one open closing.
@@ -659,6 +673,9 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
   // Storefront (SEO settings S1): the relay's claim index of storefront.outbox.
   'storefront.outbox_market_id_event_id_unpublished_idx':
     'CREATE INDEX outbox_market_id_event_id_unpublished_idx ON storefront.outbox USING btree (market_id, event_id) WHERE (published_at IS NULL)',
+  // Lawyer's answer 10: one open request per seller to accept new Seller terms.
+  'sellers.terms_requests_market_id_seller_id_open_key':
+    'CREATE UNIQUE INDEX terms_requests_market_id_seller_id_open_key ON sellers.terms_requests USING btree (market_id, seller_id) WHERE ((accepted_at IS NULL) AND (closed_at IS NULL))',
   // Tax section PR 4.1: one open report per seller.
   'sellers.tax_reports_one_open_key':
     "CREATE UNIQUE INDEX tax_reports_one_open_key ON sellers.tax_reports USING btree (market_id, seller_id) WHERE (status = 'open'::text)",

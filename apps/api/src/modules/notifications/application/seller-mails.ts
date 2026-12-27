@@ -57,3 +57,15 @@ export const noProductYetMail = (
   edited: EditedMailTexts,
 ): EnglishMail =>
   englishMail('notifications.seller-no-product-yet', null, { signInPage: facts.panelUrl }, edited);
+
+/** An admin asked the seller to finish the payout account (accounting 2.2). It names no detail of it. */
+export const payoutAccountReminderMail = (
+  facts: { readonly panelUrl: string },
+  edited: EditedMailTexts,
+): EnglishMail =>
+  englishMail(
+    'notifications.seller-payout-account-reminder',
+    null,
+    { signInPage: facts.panelUrl },
+    edited,
+  );

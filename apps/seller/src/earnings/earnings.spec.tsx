@@ -145,7 +145,7 @@ describe('Earnings', () => {
   it('shows the tax on the commission and its return in the AU and JPY Markets, no tile without', () => {
     // An API from before these totals existed: no tile, and no crash.
     mount(ledger([entry(1)]));
-    expect(screen.queryByText('Tax on commission')).toBeNull();
+    expect(screen.queryByText('GST on commission')).toBeNull();
     cleanup();
     for (const [currency, charged, returned] of [
       ['AUD', '$5.00', '$2.00'],
@@ -172,17 +172,17 @@ describe('Earnings', () => {
         },
       });
       for (const [label, value] of [
-        ['Tax on commission', charged],
-        ['Tax on commission returned', returned],
+        ['GST on commission', charged],
+        ['GST on commission returned', returned],
         ['Extra points for buyers', charged],
-        ['Tax on extra points', returned],
+        ['GST on extra points', returned],
       ] as const) {
         const term = screen.getAllByText(label).find((node) => node.tagName === 'DT');
         expect(term?.nextElementSibling?.textContent).toMatch(value);
       }
       const table = within(screen.getByRole('table', { name: 'Ledger' }));
-      expect(table.getByText('Tax on commission')).toBeTruthy();
-      expect(table.getByText('Tax on commission returned')).toBeTruthy();
+      expect(table.getByText('GST on commission')).toBeTruthy();
+      expect(table.getByText('GST on commission returned')).toBeTruthy();
       expect(table.getByText('Cashback returned')).toBeTruthy();
       expect(table.getByText('Extra points for buyers')).toBeTruthy();
       expect(table.getAllByText(/^−/)).toHaveLength(2);

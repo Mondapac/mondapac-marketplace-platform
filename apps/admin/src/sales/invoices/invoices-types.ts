@@ -1,6 +1,7 @@
 // The admin Invoices list: the answer of GET ordering/admin/documents (apps/api
 // admin-document-list.dto.ts) and the list's own state. The rows are order confirmations and
-// credit notes, one kind per tab. They are NOT tax invoices and have no number.
+// credit notes, one kind per tab. They are NOT tax invoices; a confirmation names the number of the
+// invoice issued for its seller order.
 
 import type { OrderCustomer, Money } from '../../orders/types.ts';
 import { isDatePreset, type DatePreset } from '../date-presets.ts';
@@ -25,8 +26,8 @@ export interface DocumentRow {
   readonly kind: string;
   /** The seller order id of a confirmation; the credit note id of a credit note. */
   readonly documentId: string;
-  /** Always null until numbered tax invoices exist; never shown. */
-  readonly documentNumber: null;
+  /** The invoice of a confirmation's seller order (`INV-000012`), in the seller's own series. */
+  readonly documentNumber: string | null;
   readonly orderId: string;
   readonly sellerOrderId: string;
   /** The seller order's reference (`MP-7K3D-9QXA-2`). */

@@ -12,6 +12,7 @@ import type {
   PaymentsPayouts,
   PayoutPolicy,
   PayoutPrerequisites,
+  PrerequisiteAnswer,
   PermitAnswer,
   PlatformBalance,
   SellerPayoutAccess,
@@ -463,7 +464,7 @@ export class ScriptedAccess implements SellerPayoutAccess {
 }
 
 export class ScriptedPrerequisites implements PayoutPrerequisites {
-  answer: 'ok' | 'second-factor-required' | 'unavailable' = 'ok';
+  answer: PrerequisiteAnswer = 'ok';
   check() {
     return Promise.resolve(this.answer);
   }

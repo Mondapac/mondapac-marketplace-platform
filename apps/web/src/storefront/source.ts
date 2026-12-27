@@ -1,4 +1,5 @@
 import 'server-only';
+import type { Invoice } from '@mondapac/ui';
 import { cookies, headers } from 'next/headers';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { friendOfferOf, type FriendOffer } from '../invite/friend-offer.ts';
@@ -75,6 +76,14 @@ import {
   type SellerSignUpCall,
   type SellerSignUpRules,
 } from './seller-sign-up-api.ts';
+import {
+  callAreaWaiting,
+  callAreaWaitingLink,
+  type AreaWaitingAnswer,
+  type AreaWaitingInput,
+  type AreaWaitingLinkAnswer,
+  type AreaWaitingStep,
+} from '../sell/area-waiting-api.ts';
 import { callSupportMessage, type SupportMessageAnswer } from '../help/support-message-api.ts';
 import type { ContactInput } from '../help/contact-rules.ts';
 import { DEFAULT_SELLER_SORT } from '../sellers/sellers-state.ts';
@@ -1032,6 +1041,19 @@ export async function loadAccountOrder(id: string): Promise<AccountOrder | null 
   return withPickupAddresses(order, addresses.kind === 'ok' ? addresses.body : null);
 }
 
+/**
+ * The invoices issued for one of the buyer's orders (tax 3.1), one per seller. Empty on sample data,
+ * for a page key that is not an order id and while there is none; `null` when they cannot be read.
+ */
+export async function loadOrderInvoices(id: string): Promise<readonly Invoice[] | null> {
+  if (!storefrontIsLive() || !isOrderId(id)) return [];
+  const read = await sessionGet<{ readonly invoices: readonly Invoice[] }>(
+    `orders/${id.toLowerCase()}/invoices`,
+  );
+  if (read.kind !== 'ok') return null;
+  return Array.isArray(read.body?.invoices) ? read.body.invoices : null;
+}
+
 /** What the page Stripe returns to knows of the order in its address. */
 export interface ReturnedOrder {
   readonly reference: string | null;
@@ -1232,9 +1254,30 @@ export async function submitSellerSignUp(input: {
  * without anything typed.
  */
 export async function submitSupportMessage(input: ContactInput): Promise<SupportMessageAnswer> {
-  const off = (reason: string): SupportMessageAnswer => {
-    console.log(JSON.stringify({ msg: 'storefront.support-message.off', reason }));
-    return { kind: 'failed' };
+  const call = await visitorCall('storefront.support-message.off');
+  return call === null ? { kind: 'failed' } : callSupportMessage(call, input);
+}
+
+/** Asks for a place on the sellers' waiting list (`POST sellers/area-waiting-list`, sign-up PR 1.4). */
+export async function askAreaWaiting(input: AreaWaitingInput): Promise<AreaWaitingAnswer> {
+  const call = await visitorCall('storefront.area-waiting.off');
+  return call === null ? { kind: 'failed' } : callAreaWaiting(call, input);
+}
+
+/** Reads, confirms or gives up the place a waiting-list mail links to. */
+export async function areaWaitingLink(
+  step: AreaWaitingStep,
+  token: string,
+): Promise<AreaWaitingLinkAnswer> {
+  const call = await visitorCall('storefront.area-waiting.off');
+  return call === null ? { kind: 'failed' } : callAreaWaitingLink(call, step, token);
+}
+
+/** What a public form's call needs, or null (logged, without anything typed) when there is no API. */
+async function visitorCall(msg: string): Promise<SellerSignUpCall | null> {
+  const off = (reason: string): null => {
+    console.log(JSON.stringify({ msg, reason }));
+    return null;
   };
   const config = storefrontApiConfig();
   if (config === null) return off('not-connected');
@@ -1242,9 +1285,9 @@ export async function submitSupportMessage(input: ContactInput): Promise<Support
   const incoming = await headers();
   const host = storefrontHostFor(config, incoming.get('host'));
   if (host === undefined) return off('unknown-host');
-  // A local run has no key: the API takes this customer route without an address there.
+  // A local run has no key: the API takes these customer routes without an address there.
   if (clientAddressKey === null && !LOCAL_HOST.test(host.host)) return off('no-key');
-  return callSupportMessage({ apiBaseUrl, clientAddressKey, host, incoming }, input);
+  return { apiBaseUrl, clientAddressKey, host, incoming };
 }
 
 /**

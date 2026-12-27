@@ -157,6 +157,12 @@ export interface PageRepository {
   ): Promise<VersionRecord | null>;
   findDraft(market: MarketContext, pageId: Id<'StorefrontPage'>): Promise<VersionRecord | null>;
   findPublished(market: MarketContext, pageId: Id<'StorefrontPage'>): Promise<VersionRecord | null>;
+  /** The version last published at or before `at`, whatever became of it since. */
+  findPublishedAt(
+    market: MarketContext,
+    pageId: Id<'StorefrontPage'>,
+    at: Temporal.Instant,
+  ): Promise<VersionRecord | null>;
   lastVersionNo(market: MarketContext, pageId: Id<'StorefrontPage'>): Promise<number>;
   /**
    * The highest layout revision any version of the page reached (0 for none). A new draft

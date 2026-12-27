@@ -142,6 +142,17 @@ export class OwnPromotionSampleBody {
   @ApiProperty({ type: String }) buyerPaysMinor!: string;
   @ApiProperty() commissionRateBps!: number;
   @ApiProperty({ type: String }) commissionMinor!: string;
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description:
+      'The tax rate on the commission in force now, basis points; null when none applies.',
+  })
+  commissionTaxRateBps!: number | null;
+  @ApiProperty({ description: 'That tax is inside the rate of the commission, not added to it.' })
+  commissionTaxIncluded!: boolean;
+  @ApiProperty({ type: String, description: 'That tax on this commission; `0` without one.' })
+  commissionTaxMinor!: string;
   @ApiProperty({ type: String, description: 'What the seller is credited, before payout.' })
   sellerReceivesMinor!: string;
   @ApiProperty({ description: 'The commission is worked out on a general tax rate.' })
@@ -211,6 +222,9 @@ export const ownSampleBody = (sample: OwnPromotionSample): OwnPromotionSampleBod
   buyerPaysMinor: sample.buyerPays.toString(),
   commissionRateBps: sample.commissionRateBps,
   commissionMinor: sample.commission.toString(),
+  commissionTaxRateBps: sample.commissionTaxRateBps,
+  commissionTaxIncluded: sample.commissionTaxIncluded,
+  commissionTaxMinor: sample.commissionTax.toString(),
   sellerReceivesMinor: sample.sellerReceives.toString(),
   taxRateEstimated: sample.taxRateEstimated,
   approval: sample.approval,

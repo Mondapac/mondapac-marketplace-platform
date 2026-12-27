@@ -3,17 +3,23 @@ import { money, ok, Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketContext, Result } from '@mondapac/shared-kernel';
 import { testAuthenticatedActor, testCallContext } from '@mondapac/shared-kernel/testing';
 import { Client } from 'pg';
+import type { AnnouncementDependencies } from '../../src/modules/commission-payouts/application/market-commission-announcements';
 import type { MarketCommissionDependencies } from '../../src/modules/commission-payouts/application/market-commission-flow';
+import { PayoutTermsResolver } from '../../src/modules/commission-payouts/application/payout-terms-resolver';
 import { CancelMarketCommission } from '../../src/modules/commission-payouts/application/use-cases/cancel-market-commission.use-case';
 import { RecordMarketCommissionStarts } from '../../src/modules/commission-payouts/application/use-cases/record-market-commission-starts.use-case';
 import { ScheduleMarketCommission } from '../../src/modules/commission-payouts/application/use-cases/schedule-market-commission.use-case';
 import { ViewMarketCommission } from '../../src/modules/commission-payouts/application/use-cases/view-market-commission.use-case';
 import type { LedgerEntry } from '../../src/modules/commission-payouts/domain/ledger';
+import { MARKET_COMMISSION_SETTINGS } from '../../src/modules/commission-payouts/domain/market-commission-change';
 import { ConfigCommissionPolicy } from '../../src/modules/commission-payouts/infrastructure/config-commission-policy';
 import { ConfigSafetyLimits } from '../../src/modules/commission-payouts/infrastructure/config-safety-limits';
 import { PrismaCommissionPreviewReader } from '../../src/modules/commission-payouts/infrastructure/prisma-commission-preview.reader';
 import { PrismaLedgerRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-ledger.repository';
+import { ConfigPayoutTermsPolicy } from '../../src/modules/commission-payouts/infrastructure/config-payout-terms-policy';
 import { PrismaMarketCommissionRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-market-commission.repository';
+import { PrismaPayoutCursorRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-payout-cursor.repository';
+import { PrismaSellerSettingRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-seller-setting.repository';
 import { createUseCaseGate } from '../../src/platform/authz/use-case-gate';
 import { FakeTaxTopics } from '../support/fake-tax-topics';
 import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
@@ -64,7 +70,7 @@ describe.each(TEST_MARKETS)('a change of the commission in market %s (database)'
   let db: Persistence;
   let versions: PrismaMarketCommissionRepository;
   let preview: PrismaCommissionPreviewReader;
-  let deps: MarketCommissionDependencies;
+  let deps: MarketCommissionDependencies & AnnouncementDependencies;
   let sql: Client;
   let owner: Client;
 
@@ -88,14 +94,24 @@ describe.each(TEST_MARKETS)('a change of the commission in market %s (database)'
     db = createPersistence();
     versions = new PrismaMarketCommissionRepository(db.service);
     preview = new PrismaCommissionPreviewReader(db.service);
+    const payoutTerms = new ConfigPayoutTermsPolicy(markets);
+    const sellerSettings = new PrismaSellerSettingRepository(db.service);
     deps = {
       unitOfWork: db.unitOfWork,
       versions,
       policy,
+      payoutTerms,
+      sellerSettings,
+      terms: new PayoutTermsResolver(payoutTerms, versions, sellerSettings),
+      cursors: new PrismaPayoutCursorRepository(db.service),
       preview,
       safety: new ConfigSafetyLimits(markets),
       sellers: { approved: () => Promise.resolve(new Set()) },
       names: { namesOf: () => Promise.resolve(new Map()) },
+      storeNames: {
+        storeNames: (_context, ids) =>
+          Promise.resolve(new Map(ids.map((id) => [id, 'Green Shop']))),
+      },
       stepUp: new AllowingStepUp(),
       audit: { record: () => Promise.resolve() },
       outbox: new RecordingCpOutbox(),
@@ -162,8 +178,9 @@ describe.each(TEST_MARKETS)('a change of the commission in market %s (database)'
     expect(await view()).toMatchObject({
       settings: [
         { versionId: copy.id, next: { id, cancellable: true } },
-        { versionId: null },
-        { versionId: null },
+        ...Array.from({ length: MARKET_COMMISSION_SETTINGS.length - 1 }, () => ({
+          versionId: null,
+        })),
       ],
       versions: [{ id, state: 'scheduled' }],
     });
@@ -226,7 +243,11 @@ describe.each(TEST_MARKETS)('a change of the commission in market %s (database)'
         [id],
       ),
     );
-    const run = () => new RecordMarketCommissionStarts(gate, deps).execute(system, {});
+    // Other specs start changes of single sellers in the same database: only the Market's count here.
+    const none = Object.create(deps.sellerSettings) as typeof deps.sellerSettings;
+    none.startedUnrecorded = () => Promise.resolve([]);
+    const own = { ...deps, sellerSettings: none };
+    const run = () => new RecordMarketCommissionStarts(gate, own).execute(system, {});
     const runs = await Promise.all([run(), run(), run()]);
     const recorded = runs.map((result) => (result.ok ? result.value.recorded : -1));
     expect(recorded.reduce((sum, count) => sum + count, 0)).toBe(1);
@@ -234,6 +255,38 @@ describe.each(TEST_MARKETS)('a change of the commission in market %s (database)'
     await expect(
       sql.query(`UPDATE ${STARTS} SET recorded_at = now() WHERE version_id = $1`, [id]),
     ).rejects.toMatchObject({ code: '42501' });
+  });
+
+  it("locks every seller's payout cursor in the order a dispute sync takes several", async () => {
+    const cursors = new PrismaPayoutCursorRepository(db.service);
+    const [low, high] = [ids.next<'Seller'>(), ids.next<'Seller'>()].sort() as [
+      Id<'Seller'>,
+      Id<'Seller'>,
+    ];
+    const now = clock.now();
+    // Stored the other way round: a lock in the order of the table would begin with the second.
+    for (const sellerId of [high, low]) await inUnit(() => cursors.ensure(market, sellerId, now));
+    const lock = (sellerId: Id<'Seller'>) =>
+      sql.query(
+        'UPDATE commission_payouts.payout_schedule_cursors SET version = version + 1 WHERE market_id = $1 AND seller_id = $2',
+        [market.marketId, sellerId],
+      );
+    await sql.query('BEGIN');
+    await lock(low);
+    let attempts = 0;
+    const moving = inUnit(() => {
+      attempts += 1;
+      return cursors.lookAgainAt(market, null, now.add({ hours: 1 }), now);
+    });
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await lock(high);
+    await sql.query('COMMIT');
+    await moving;
+    // The unit of work would retry a deadlock and hide it.
+    expect(attempts).toBe(1);
+    for (const sellerId of [low, high]) {
+      expect(await inUnit(() => cursors.find(market, sellerId))).toMatchObject({ version: 3 });
+    }
   });
 
   it('adds up the commission lines of the last days by how their rate was found', async () => {

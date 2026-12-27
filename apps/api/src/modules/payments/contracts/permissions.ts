@@ -26,6 +26,17 @@ export const PAYMENTS_CONNECTED_ACCOUNT_VIEW = definePermission('payments', {
 });
 
 /**
+ * Follow up a seller's payout account: have it read from Stripe now ("Check now") and ask for a
+ * reminder to its Owner. It changes no money and no setting. Also needs
+ * `payments.connected-account.view`.
+ */
+export const PAYMENTS_CONNECTED_ACCOUNT_FOLLOW_UP = definePermission('payments', {
+  key: 'payments.connected-account.follow-up',
+  scope: 'platform',
+  protected: false,
+});
+
+/**
  * See one customer's payments (per order: state, amount, the provider's payment id, created; the
  * captured total) and disputes (state, amount, reason, opened, due by) on the customer page
  * (customers management phase 2b). Never a card detail; the provider's dispute ids stay out.
@@ -58,6 +69,7 @@ export const PAYMENTS_TRANSFER_PERMIT_ABOVE_LIMIT = definePermission('payments',
 });
 
 export const PAYMENTS_PERMISSIONS = declarePermissions('payments', [
+  PAYMENTS_CONNECTED_ACCOUNT_FOLLOW_UP,
   PAYMENTS_CONNECTED_ACCOUNT_VIEW,
   PAYMENTS_CUSTOMER_PAYMENT_VIEW,
   PAYMENTS_PAYOUT_ACCOUNT_MANAGE,

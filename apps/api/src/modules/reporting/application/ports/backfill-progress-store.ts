@@ -44,6 +44,12 @@ export interface BackfillProgress<K extends BackfillKind = SalesBackfillKind> {
   readonly finishedAt: Temporal.Instant | null;
 }
 
+/**
+ * Whether a report may show figures of the facts some passes bring in: `failed` when one of them could not
+ * read a fact, `running` while one has not finished (or not started), else `complete`.
+ */
+export type BackfillHistory = 'complete' | 'running' | 'failed';
+
 /** What one written page moves the progress to. */
 export interface BackfillStep {
   readonly after: string | null;
@@ -78,6 +84,8 @@ export interface BackfillProgressStore {
     market: MarketContext,
     kinds: readonly BackfillKind[],
   ): Promise<readonly BackfillKind[]>;
+  /** What the passes of `kinds` say together of the history. */
+  historyOf(market: MarketContext, kinds: readonly BackfillKind[]): Promise<BackfillHistory>;
   /**
    * Moves the progress on from `from` to `to`, only while it is still at `from` and unfinished: a
    * late overlapping run that wrote the same page finds it moved and stops. Null when it had moved.

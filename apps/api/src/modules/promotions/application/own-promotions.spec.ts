@@ -447,12 +447,28 @@ describe.each([['AU'], ['ZZ']] as const)("a seller's own promotions in market %s
         buyerPays: 8000n,
         commissionRateBps: 1500,
         commission: own!.commission,
+        ...{ commissionTaxRateBps: null, commissionTaxIncluded: false, commissionTax: 0n },
         sellerReceives: 8000n - own!.commission,
         taxRateEstimated: true,
         approval: null,
         heldUntilReviewed: false,
       });
       expect(promotions.records.size).toBe(0);
+    });
+
+    it('takes off the tax on the commission too, once one applies', async () => {
+      const input = sale({ reward: { kind: 'PERCENT', bps: 2000 } });
+      const before = await sample(input, one);
+      commission.commissionTaxBps = 1000;
+      const after = await sample(input, one);
+      const tax = (after as { commissionTax: bigint }).commissionTax;
+      expect(tax).toBeGreaterThan(0n);
+      expect(after).toEqual({
+        ...(before as object),
+        commissionTaxRateBps: 1000,
+        commissionTax: tax,
+        sellerReceives: (before as { sellerReceives: bigint }).sellerReceives - tax,
+      });
     });
 
     it.each([

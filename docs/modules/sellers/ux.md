@@ -71,6 +71,10 @@ E3 (identity: "A seller is waiting for approval") **changes trigger and wording*
 submission, not after email confirmation (DD 7.5, R-3). It still carries no seller name or email
 (Jafar's condition for accepting the change).
 
+**Built in seller sign-up PR 1.4 for people without an account:** the waiting list of the sell page and its mail "Mondapac is
+open to sellers in postcode …" (`notes.md`, "The waiting list of closed areas"). The proposal below, for a seller who signed up
+already, is still open: FE-20261226-area-open-mail-for-signed-up-sellers.
+
 **Proposal, not designed, pending the owner or Hadi (DD 10, Jafar 7):** a one-line "Your area is now open"
 email to sellers waiting in `outside-service-area`. It would be E24 on the same pattern. Until it is
 decided, S1 is the only place such a seller learns it (they find out on their next visit), and the admin
