@@ -10,7 +10,12 @@ import {
   type IdentifierInvalid,
 } from '../../domain/business-identifier';
 import { SAVE_LIMITS } from '../../domain/rate-limits';
-import type { RegisterCheck, SellerRegisterResult } from '../../domain/register-check';
+import {
+  registerStateWithoutLookup,
+  sellerRegisterResultOf,
+  type RegisterCheck,
+  type SellerRegisterResult,
+} from '../../domain/register-check';
 import {
   draftRequirementsOf,
   logDraftOutcome,
@@ -230,9 +235,9 @@ export class MyFileSaveIdentifier extends UseCase<
           const file = await files.findById(market, owner.sellerId);
           if (file === null) return ok(null);
           const existing =
-            plan !== null && index !== null
-              ? await this.deps.registerChecks.find(market, owner.sellerId, index)
-              : null;
+            index === null
+              ? null
+              : await this.deps.registerChecks.find(market, owner.sellerId, index);
           return ok({ file, existing });
         },
         { readOnly: true },
@@ -328,7 +333,8 @@ export class MyFileSaveIdentifier extends UseCase<
     if (!saved.ok) return saved;
 
     if (plan === null || parsed === null || index === null) {
-      return ok({ ...saved.value, registerResult: null, registerName: null });
+      const registerResult = sellerRegisterResultOf(registerStateWithoutLookup(existing));
+      return ok({ ...saved.value, registerResult, registerName: null });
     }
     let check: RegisterCheck | null = existing;
     let registerName: RegisterName | null = null;

@@ -606,10 +606,15 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
   service and the outcome only. `POST .../<service>/test` tests the key in use; a draft and a restore are tested first.
 - **Outcomes:** `working`, `refused`, `no-answer`. A refused key is never stored (409 `settings.connection-refused`). With no
   answer nothing is stored either (409 `settings.connection-no-answer`), unless the request says `acceptUnchecked: true`.
-- **Limits:** 10 tests an hour for one admin and service, 30 for one Market and service; they do not use up the sellers'
+- **Limits:** 10 tests an hour for one admin and service, 30 for one Market and service, counted apart for "Test
+  connection" and for saving or restoring, so that the button never blocks a new key. They do not use up the sellers'
   register budget. A test that failed counts too.
 - `platform.service_connection_checks` holds the last outcome of each set, and one of the server's own value. No value, no
   answer of the service.
 - **Check ABNs automatically** is the runtime setting `seller-register-lookup` with a two-step code, on the Seller sign-up
   page. API and worker follow it (`FollowedBusinessRegisterSwitch`, 15 s). Its start value is
   `sellers.registerLookup.enabled` of the Market file.
+- **Which Markets:** a service says in `usedIn` whether a Market's configuration names it (ABN Lookup: the adapter `abr`).
+  Elsewhere it is not offered, but a stored key can still be removed or marked as leaked.
+- The last test of the server's own value counts only since this process started, because the value may be another one now.
+- The audit rows `drafted` and `changed` say in `test` whether the values passed a test, had no answer, or were not tested.

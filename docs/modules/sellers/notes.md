@@ -272,6 +272,10 @@ Owner decision of 2026-12-24: after payment the buyer of a pickup order sees the
   with `none`. Both are read at each use, so neither needs a restart. Whoever turns the switch on also takes
   "The warning is not in use yet" out of the Seller terms (FE-20261226-seller-terms-gst-warning-line) and "not in use yet"
   out of the two help pages about the GST status.
+- **Off does not forget.** With the switch off or the key taken away nothing new is asked, but a stored "not found" or
+  "cancelled" still refuses the submission and the approval, also beside a manual "active", and both pages show it. An
+  earlier "active" counts for nothing then: a reviewer checks by hand. To clear a wrong negative, switch the check on and
+  ask the register again, or the seller enters another number.
 - An `active` answer now also tells `entityKind` (`individual` or `organisation`) and
   `indirectTaxRegisteredFrom`, for PR 2.2 (below) and the GST comparison.
 - Only "No records found" (the text of the register's Exceptions page) means "not found", because

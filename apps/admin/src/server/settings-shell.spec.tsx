@@ -115,4 +115,11 @@ describe('SettingsShell', () => {
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
   });
+
+  it('leads back from a nested page to its parent, not past it', async () => {
+    await show('roles', 'New role', true);
+    const back = screen.getByRole('link', { name: 'Back to Roles & permissions' });
+    expect(back.getAttribute('href')).toBe('/settings/roles');
+    expect(screen.queryByRole('link', { name: 'Back to Settings' })).toBeNull();
+  });
 });

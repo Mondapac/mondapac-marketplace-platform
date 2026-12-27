@@ -30,6 +30,7 @@ import {
   type ConnectionVaultMode,
 } from '../../../platform/connections/connection-vault';
 import type { LiveConnections } from '../../../platform/connections/live-connections';
+import type { MarketRegistry } from '../../../platform/market-config/market-registry';
 import type { HostedMarketContexts } from '../../../platform/languages/hosted-market-contexts';
 import type { OutboxWriter } from '../../../platform/events/outbox-writer';
 import { SETTINGS_CONNECTIONS_STEP_UP } from '../contracts/step-up';
@@ -62,6 +63,12 @@ export interface ConnectionsDependencies extends ConnectionTestDependencies {
   readonly outbox: OutboxWriter;
   readonly names: AdminNames;
   readonly ids: IdGenerator;
+  readonly markets: Pick<MarketRegistry, 'get'>;
+  /**
+   * When this process read its environment. The last test of a server's value counts only from then on:
+   * before it the value may have been another one.
+   */
+  readonly startedAt: Temporal.Instant;
   /** By service: whether its own switch, on another page, is on. A service without one is always on. */
   readonly switches: ReadonlyMap<string, (market: MarketContext) => boolean>;
 }
@@ -172,7 +179,23 @@ function blockOf(
   return deps.vault.mode === 'none' ? 'settings.connections-no-key-store' : null;
 }
 
-/** An admin reads the page: every declared service and what this server uses for it right now. */
+const isUsedIn = (
+  deps: ConnectionsDependencies,
+  { marketId }: MarketContext,
+  service: ConnectionService,
+): boolean => service.usedIn === undefined || service.usedIn(deps.markets.get(marketId));
+
+/** The declared service a value can be entered, tested or restored for in this Market, or null. */
+function usedService(
+  deps: ConnectionsDependencies,
+  market: MarketContext,
+  code: unknown,
+): ConnectionService | null {
+  const service = deps.catalogue.find(code);
+  return service !== null && isUsedIn(deps, market, service) ? service : null;
+}
+
+/** An admin reads the page: every service of the Market, or with a stored key, and what this server uses for it right now. */
 export async function viewConnections(
   deps: ConnectionsDependencies,
   context: CallContext,
@@ -201,14 +224,22 @@ export async function viewConnections(
     [...records.values()].map(({ updatedBy }) => updatedBy),
   );
   const now = deps.settings.clock.now();
-  const services = deps.catalogue.list().map((service): ConnectionView => {
+  const offered = deps.catalogue
+    .list()
+    .filter((service) => isUsedIn(deps, market, service) || records.has(service.code));
+  const services = offered.map((service): ConnectionView => {
     const record = records.get(service.code) ?? null;
     const state = deps.live.stateOf(market.marketId, service.code);
     const current = record?.currentValueId == null ? undefined : values.get(record.currentValueId);
     const version = record?.version ?? 0;
     const before = restorable(record, values, now);
     const inForce = state.source === 'server' ? null : (record?.currentValueId ?? undefined);
-    const check = checks.find((row) => row.service === service.code && row.valueId === inForce);
+    const check = checks.find(
+      (row) =>
+        row.service === service.code &&
+        row.valueId === inForce &&
+        (inForce !== null || row.checkedAt.epochMilliseconds >= deps.startedAt.epochMilliseconds),
+    );
     const on = deps.switches.get(service.code);
     return {
       service: service.code,
@@ -319,7 +350,7 @@ export async function draftConnection(
   const { unitOfWork, clock, audit } = deps.settings;
   const by = adminAccountId(context);
   if (by === null) return err({ code: 'access.denied' });
-  const service = deps.catalogue.find(input.service);
+  const service = usedService(deps, market, input.service);
   if (service === null) return err({ code: 'settings.connection-not-found' });
   const seen = input.expectedVersion;
   if (!Number.isSafeInteger(seen) || (seen as number) < 0) {
@@ -373,7 +404,7 @@ export async function draftConnection(
     if (deps.vault.refusal(service, values) === 'high-risk') {
       return err({ code: 'settings.connection-high-risk' });
     }
-    const tested = await countedTest(deps, context, by, service, values);
+    const tested = await countedTest(deps, context, by, service, values, 'save');
     if (!tested.ok) return tested;
     outcome = tested.value;
     const stop = stoppedBy(outcome, input.acceptUnchecked);
@@ -409,7 +440,11 @@ export async function draftConnection(
     await audit.record(
       context,
       ConnectionDrafted.entry(id, {
-        after: { service: service.code as ConnectionServiceCode, seenVersion: draft.seenVersion },
+        after: {
+          service: service.code as ConnectionServiceCode,
+          seenVersion: draft.seenVersion,
+          test: outcome ?? 'not-tested',
+        },
       }),
     );
     return ok({ id, subject: connectionDraftSubject(draft), expiresAt: draft.expiresAt! });
@@ -462,7 +497,7 @@ export async function testConnection(
   const { market } = context;
   const by = adminAccountId(context);
   if (by === null) return err({ code: 'access.denied' });
-  const service = deps.catalogue.find(input.service);
+  const service = usedService(deps, market, input.service);
   if (service === null) return err({ code: 'settings.connection-not-found' });
   await deps.live.refresh();
   const read = await readRecord(deps, market, service);
@@ -478,7 +513,7 @@ export async function testConnection(
     if (!opened.ok) return opened;
     plain = opened.value;
   } else return err({ code: 'settings.connection-nothing-to-test' });
-  const tested = await countedTest(deps, context, by, service, plain);
+  const tested = await countedTest(deps, context, by, service, plain, 'button');
   if (!tested.ok) return tested;
   const outcome = tested.value;
   if (outcome === null) return err({ code: 'settings.connection-not-testable' });
@@ -533,7 +568,7 @@ async function testBeforeRestore(
   if (stillCounts(last, now, input.acceptUnchecked)) return ok(null);
   const opened = await openStored(deps, market, service, before);
   if (!opened.ok) return opened;
-  const tested = await countedTest(deps, context, by, service, opened.value);
+  const tested = await countedTest(deps, context, by, service, opened.value, 'save');
   if (!tested.ok) return tested;
   const outcome = tested.value;
   if (outcome === null) return ok(null);
@@ -557,6 +592,18 @@ interface NextStep {
   readonly currentValueId: Id<'ServiceConnectionValue'> | null;
   readonly previousValueId: Id<'ServiceConnectionValue'> | null;
   readonly previousExpiresAt: Temporal.Instant | null;
+  /** What the last test of the set to put in force said; null when it was never tested, or none is. */
+  readonly test: ConnectionCheckRecord['outcome'] | null;
+}
+
+/** The last test of one set, inside the open unit. */
+async function testOf(
+  deps: ConnectionsDependencies,
+  market: MarketContext,
+  valueId: Id<'ServiceConnectionValue'>,
+): Promise<ConnectionCheckRecord['outcome'] | null> {
+  const checks = await deps.store.checks(market, [valueId]);
+  return checks.find((row) => row.valueId === valueId)?.outcome ?? null;
 }
 
 /**
@@ -604,6 +651,7 @@ async function applyStep(
         action: step.action,
         version,
         set: next.currentValueId !== null,
+        test: step.test ?? 'not-tested',
         stepUpSessionId: spent.value.sessionId,
         stepUpVerifiedAt: spent.value.verifiedAt,
       },
@@ -678,6 +726,7 @@ export async function applyConnectionDraft(
           previousValueId,
           previousExpiresAt:
             previousValueId === null ? null : now.add({ hours: CONNECTION_RESTORE_HOURS }),
+          test: await testOf(deps, market, draft.id),
         },
         connectionDraftSubject(draft),
       );
@@ -717,6 +766,7 @@ export async function runConnectionCommand(
   }
   // Nothing stands in the way of taking a key away, not even a missing wrapping key.
   if (command === 'restore') {
+    if (!isUsedIn(deps, market, service)) return err({ code: 'settings.connection-not-found' });
     const block = blockOf(deps, service);
     if (block !== null) return err({ code: block });
     const tested = await testBeforeRestore(deps, context, by, service, input);
@@ -743,6 +793,7 @@ export async function runConnectionCommand(
           currentValueId: before.id,
           previousValueId: currentValueId,
           previousExpiresAt: currentValueId === null ? null : before.expiresAt,
+          test: await testOf(deps, market, before.id),
         };
       } else {
         // A leaked key is taken out as long as it is stored, also when its restore time has passed.
@@ -759,6 +810,7 @@ export async function runConnectionCommand(
           currentValueId: null,
           previousValueId: kept,
           previousExpiresAt: kept === null ? null : now.add({ hours: CONNECTION_RESTORE_HOURS }),
+          test: null,
         };
       }
       const subject = connectionCommandSubject(command, service.code, versionOf(record));

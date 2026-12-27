@@ -3066,7 +3066,7 @@
       },
       "register": {
         "title": "Business register",
-        "none": "This market has no register lookup. A reviewer records a manual check.",
+        "none": "Automatic register checks are off. A reviewer records a manual check.",
         "state": "Register check",
         "checked": "Last checked",
         "mismatches": "Differences",
@@ -11587,7 +11587,8 @@
       }
     },
     "sub": {
-      "back": "Back to Settings"
+      "back": "Back to Settings",
+      "back-to": "Back to {page}"
     },
     "menu": {
       "label": "Settings menu",
@@ -43605,11 +43606,12 @@
     "cancel": "Cancel",
     "show": "Show",
     "hide": "Hide",
-    "open-provider": "Open {service}",
+    "new-tab": "(opens in a new tab)",
+    "starting": "The server is still loading this key. Reload the page in a moment.",
     "unreadable": "This server can't read the saved key, so {service} is not used. Enter the key again. If it happens again, ask a developer.",
     "leaked": {
       "title": "This key was marked as leaked",
-      "body": "It is deleted here. Cancel it at {service} too, then add a new one."
+      "body": "It is no longer used here. Cancel it at {service} too, then add a new one."
     },
     "replace": {
       "open": "Replace key",
@@ -43637,9 +43639,14 @@
       "plain-server": "The server's key stays ignored until you save a key here.",
       "leaked": "It leaked",
       "leaked-help": "Deletes this key and the previous one now. Then cancel the key at {service} too.",
+      "leaked-server": "The panel stops using this key now. Cancel it at {service}, and ask a developer to delete it from the server.",
+      "previous-title": "Delete the previous {service} key?",
+      "previous-body": "Do this if the key leaked. It can't be restored after this. Then cancel the key at {service} too.",
+      "previous-confirm": "Delete now",
       "confirm": "Remove key",
       "done-remove": "Key removed.",
-      "done-leaked": "Key deleted. Cancel it at the service too."
+      "done-leaked": "Key deleted. Cancel it at the service too.",
+      "done-leaked-server": "Key no longer used here. Cancel it at the service, and ask a developer to delete it from the server."
     },
     "history": {
       "title": "History",
@@ -43689,6 +43696,9 @@
         "without": "Without a key, reviewers check each ABN by hand.",
         "switch": "Check ABNs automatically",
         "switch-page": "Seller sign-up",
+        "on-without-key": "On, but nothing is checked until you add a key. Checks start when it is saved.",
+        "get-key": "Get a GUID from ABN Lookup",
+        "cancel-key": "Cancel the key at ABN Lookup",
         "field": {
           "guid": {
             "label": "Authentication GUID",

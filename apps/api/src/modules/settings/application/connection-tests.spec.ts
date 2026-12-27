@@ -18,6 +18,9 @@ import type {
 import type { ConnectionState } from '../../../platform/connections/connections';
 import { ConnectionValues } from '../../../platform/connections/connection-values';
 import { ABN_LOOKUP_CONNECTION } from '../../../platform/connections/services/abn-lookup';
+import { loadMarketConfigs } from '../../../platform/market-config/market-config';
+import { MarketRegistry } from '../../../platform/market-config/market-registry';
+import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
 import type { SettingsDependencies } from './settings-dependencies';
 import {
   applyConnectionDraft,
@@ -43,6 +46,12 @@ const id = <T extends string>(n: number): Id<T> => {
   return parsed.value as Id<T>;
 };
 const ADMIN = id<'Account'>(0xad);
+const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
+
+it('offers ABN Lookup only where the Market names its register', () => {
+  const used = TEST_MARKET_IDS.map((one) => ABN_LOOKUP_CONNECTION.usedIn!(markets.get(one)));
+  expect(used).toEqual(TEST_MARKET_IDS.map((one) => one === 'AU'));
+});
 
 /** One service in one Market, as the four tables hold it. */
 class MemoryConnections implements ConnectionStore {
@@ -102,6 +111,8 @@ describe.each(['AU', 'ZZ'])('testing a connection in market %s', (code) => {
   let wait: number | null;
   let serverGuid: string | null;
   let on: boolean;
+  /** What each audit row says about the test. */
+  let audited: unknown[];
 
   beforeEach(() => {
     clock = new FixedClock(T0);
@@ -111,6 +122,7 @@ describe.each(['AU', 'ZZ'])('testing a connection in market %s', (code) => {
     wait = null;
     serverGuid = null;
     on = false;
+    audited = [];
     let next = 0x1000;
     const stateOf = (): ConnectionState => {
       const row = store.rows.find(({ id: row }) => row === store.record?.currentValueId);
@@ -130,13 +142,18 @@ describe.each(['AU', 'ZZ'])('testing a connection in market %s', (code) => {
     deps = {
       settings: {
         unitOfWork: new FakeUnitOfWork(),
-        audit: { record: () => Promise.resolve() },
+        audit: {
+          record: (_context, { after }) => {
+            audited.push((after as { test?: unknown } | null)?.test);
+            return Promise.resolve();
+          },
+        },
         clock,
         stepUp: {
           consume: () => Promise.resolve(ok({ sessionId: id<'Session'>(0x99), verifiedAt: T0 })),
         },
       },
-      catalogue: new ConnectionCatalogue([ABN_LOOKUP_CONNECTION]),
+      catalogue: new ConnectionCatalogue([{ ...ABN_LOOKUP_CONNECTION, usedIn: () => true }]),
       store,
       vault: {
         mode: 'file',
@@ -158,6 +175,8 @@ describe.each(['AU', 'ZZ'])('testing a connection in market %s', (code) => {
       },
       testLimit: { take: () => Promise.resolve(wait) },
       switches: new Map([[SERVICE, () => on]]),
+      markets,
+      startedAt: T0,
     };
   });
 
@@ -269,6 +288,50 @@ describe.each(['AU', 'ZZ'])('testing a connection in market %s', (code) => {
     });
     expect(asked).toEqual([]);
     expect(store.rows).toEqual([]);
+  });
+
+  it('forgets the last test of the server value when the server starts again', async () => {
+    serverGuid = OLD;
+    expect((await testConnection(deps, context, { service: SERVICE })).ok).toBe(true);
+    expect((await shown()).check).toMatchObject({ outcome: 'working' });
+    // The environment may hold another value from here on.
+    deps = { ...deps, startedAt: T0.add({ seconds: 1 }) };
+    expect(await shown()).toMatchObject({ source: 'server', check: null });
+  });
+
+  it('writes in the audit trail whether the values in force passed a test', async () => {
+    outcome = 'no-answer';
+    const drafted = await draft(OLD, { acceptUnchecked: true });
+    if (!drafted.ok) throw new Error(drafted.error.code);
+    await applyConnectionDraft(deps, context, { draftId: drafted.value.id });
+    outcome = 'working';
+    await save(NEW);
+    await restore({ acceptUnchecked: true });
+    const command = { service: SERVICE, expectedVersion: 3 };
+    await runConnectionCommand(deps, context, 'leaked', command);
+    expect(audited).toEqual([
+      ...['no-answer', 'no-answer', 'working', 'working'],
+      ...['no-answer', 'not-tested'],
+    ]);
+  });
+
+  it('counts the tests of a save apart from the button, so the button never blocks a new key', async () => {
+    const taken: string[] = [];
+    deps = {
+      ...deps,
+      testLimit: {
+        take: (_market, _by, _service, purpose) => {
+          taken.push(purpose);
+          return Promise.resolve(purpose === 'button' ? 60 : null);
+        },
+      },
+    };
+    await save(OLD);
+    expect(await testConnection(deps, context, { service: SERVICE })).toMatchObject({
+      error: { code: 'settings.connection-tests-used-up' },
+    });
+    await save(NEW);
+    expect(taken).toEqual(['save', 'button', 'save']);
   });
 
   describe('a restore', () => {

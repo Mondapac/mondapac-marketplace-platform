@@ -576,7 +576,7 @@ describe('AdminNotifications email text notice', () => {
 });
 
 describe('AdminNotifications connection notice', () => {
-  it('names the service and the change, and links nowhere', async () => {
+  it('names the service and the change, and links to its page', async () => {
     const item = notice(NEW, {
       kind: 'admin.connection-changed',
       params: { service: 'abn-lookup', action: 'replaced' },
@@ -593,7 +593,7 @@ describe('AdminNotifications connection notice', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Notifications, 1 unread' }));
     const row = (await screen.findByText('ABN Lookup')).closest('li')!;
     expect(row.textContent).toContain('The key of ABN Lookup was replaced');
-    expect(row.querySelector('a')).toBeNull();
+    expect(row.querySelector('a')?.getAttribute('href')).toBe('/settings/connections/abn-lookup');
   });
 });
 
