@@ -26,11 +26,11 @@ A dispute starts when a buyer asks their bank to take a card payment back. The b
 
 Above the list you see four figures for the disputes that closed in a period. Choose **30 days**, **90 days**, **12 months** or **All time**.
 
-| Figure | What it means |
-| --- | --- |
-| **Won** | Disputes closed in our favour |
-| **Lost** | Disputes closed in the buyer's favour |
-| **Win rate** | Won out of won and lost. Inquiries are not counted |
+| Figure          | What it means                                                           |
+| --------------- | ----------------------------------------------------------------------- |
+| **Won**         | Disputes closed in our favour                                           |
+| **Lost**        | Disputes closed in the buyer's favour                                   |
+| **Win rate**    | Won out of won and lost. Inquiries are not counted                      |
 | **Amount lost** | Lost disputes the bank did not refund, before any recovery from sellers |
 
 ## Share the work
@@ -47,12 +47,12 @@ Only admins see the notes, and they never go into the evidence pack. A note cann
 
 The card **Evidence** shows what is there and what is missing.
 
-| Line | What it needs |
-| --- | --- |
-| **Order and receipt** | A payment record of the order |
-| **Delivery proof** | The day the order was delivered or collected, with the tracking number and courier record when there are any |
-| **Emails sent to the buyer** | The order emails we sent. **No record** does not prove that no email was sent: we record them since December 2026 |
-| **Seller's answer** | What each seller told you about the order |
+| Line                         | What it needs                                                                                                                                                     |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Order and receipt**        | A payment record of the order                                                                                                                                     |
+| **Delivery proof**           | The day the order was delivered or collected, with the tracking number and courier record when there are any                                                      |
+| **Emails sent to the buyer** | The order emails we sent. **No record** does not prove that no email was sent: we record them since December 2026, and a buyer whose address is blocked gets none |
+| **Seller's answer**          | What each seller told you about the order                                                                                                                         |
 
 Sellers answer you outside the panel, by email or phone.
 
@@ -82,13 +82,13 @@ Sara filters **No owner**, opens the dispute on order `MP-7K3D-9QXA` and selects
 
 ## If something goes wrong
 
-| What you see | Why | What to do |
-| --- | --- | --- |
-| **Not loaded** on a line of the evidence | It could not be read just now. It does not mean that it is missing | Reload the page |
-| There is no **Open evidence pack** button | Your role cannot open evidence packs | Ask for a role with `commission-payouts.dispute.evidence` |
-| "Buyer name, email and address are left out" | Your role cannot see orders or customer accounts | Ask for a role with `ordering.order.view` and `identity.customer-account.view`, or ask a colleague to save the pack |
-| "You opened many customer records in a short time." | There is a limit for each admin | Wait a while, then reload the page |
-| "The buyer's account was deleted" | The notes and answers of this case, and the buyer's details in the pack, were removed with the account | Nothing more can be written on this case. You can still save the pack |
-| "Someone changed the owner meanwhile." | Another admin saved first | Check the owner on the page, then change it if you still need to |
+| What you see                                        | Why                                                                                                    | What to do                                                                                                          |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| **Not loaded** on a line of the evidence            | It could not be read just now. It does not mean that it is missing                                     | Reload the page                                                                                                     |
+| There is no **Open evidence pack** button           | Your role cannot open evidence packs                                                                   | Ask for a role with `commission-payouts.dispute.evidence`                                                           |
+| "Buyer name, email and address are left out"        | Your role cannot see orders or customer accounts                                                       | Ask for a role with `ordering.order.view` and `identity.customer-account.view`, or ask a colleague to save the pack |
+| "You opened many customer records in a short time." | There is a limit for each admin                                                                        | Wait a while, then reload the page                                                                                  |
+| "The buyer's account was deleted"                   | The notes and answers of this case, and the buyer's details in the pack, were removed with the account | Nothing more can be written on this case. You can still save the pack                                               |
+| "Someone changed the owner meanwhile."              | Another admin saved first                                                                              | Check the owner on the page, then change it if you still need to                                                    |
 
 To find the case of an order, see [Find the order behind a payout or a dispute](/admin/accounting/find-the-order/).

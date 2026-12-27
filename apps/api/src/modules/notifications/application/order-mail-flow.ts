@@ -2,7 +2,8 @@ import { Logger } from '@nestjs/common';
 import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Clock, Id, Result } from '@mondapac/shared-kernel';
 import type { EventDelivery } from '../../../platform/events/event-delivery';
-import type { MailTransport } from '../../../platform/mail/mail-transport';
+import { MailSendError } from '../../../platform/mail/mail-transport';
+import type { MailMessage, MailTransport } from '../../../platform/mail/mail-transport';
 import type { MailTextsReader } from '../../../platform/mail/texts/mail-texts-in-force';
 import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
 import type { CatalogFacade } from '../../catalog';
@@ -71,6 +72,8 @@ export interface AcceptedMailInput extends OrderMailInput {
 export type OrderMailSkipped =
   | 'order.gone'
   | 'recipient.none'
+  /** The buyer's address bounced or complained: no mail goes there. */
+  | 'recipient.blocked'
   | 'link.unconfigured'
   /** The order was accepted at payment: its confirmation already said so. */
   | 'accepted.at-payment'
@@ -174,6 +177,33 @@ async function finish(
   return ok(output);
 }
 
+/**
+ * Sends a mail to the buyer and keeps that it went out. A blocked address (it bounced or complained)
+ * gets no mail: the delivery is done and nothing is kept, because the evidence of a payment dispute
+ * lists every kept mail as sent. Any other failure throws, and the outbox tries again.
+ */
+async function sendToBuyer(
+  deps: OrderMailDependencies,
+  context: CallContext,
+  input: OrderMailInput,
+  name: string,
+  message: Omit<MailMessage, 'from' | 'marketId' | 'whenBlocked'>,
+  buyerMail: BuyerMail,
+): Promise<Result<OrderMailOutput, OrderMailFailure>> {
+  try {
+    await deps.transport.send({
+      ...message,
+      from: deps.policy.mailSender(context.market),
+      marketId: context.market.marketId,
+      whenBlocked: 'fail',
+    });
+  } catch (error) {
+    if (!(error instanceof MailSendError) || error.code !== 'mail.recipient-blocked') throw error;
+    return finish(deps, context, input, name, { skipped: 'recipient.blocked' });
+  }
+  return finish(deps, context, input, name, { sent: 1, buyerMail });
+}
+
 /** The customer's "Order confirmation", once the order is paid. */
 export async function sendOrderConfirmation(
   deps: OrderMailDependencies,
@@ -224,15 +254,10 @@ export async function sendOrderConfirmation(
     ...(acceptance === undefined ? {} : { acceptance }),
   });
   // A send failure throws: the delivery is retried by the outbox, the order is already paid.
-  await deps.transport.send({
-    to,
-    from: deps.policy.mailSender(context.market),
-    ...messageOf(composed, chosen),
-    marketId: context.market.marketId,
-  });
-  return finish(deps, context, input, name, {
-    sent: 1,
-    buyerMail: { kind: 'confirmation', sellerOrderId: null },
+  const message = { to, ...messageOf(composed, chosen) };
+  return sendToBuyer(deps, context, input, name, message, {
+    kind: 'confirmation',
+    sellerOrderId: null,
   });
 }
 
@@ -363,15 +388,10 @@ export async function sendOrderShipped(
     orderUrl: url,
   });
   // A send failure throws: the outbox retries the delivery; the shipment is already recorded.
-  await deps.transport.send({
-    to,
-    from: deps.policy.mailSender(context.market),
-    ...messageOf(composed, chosen),
-    marketId: context.market.marketId,
-  });
-  return finish(deps, context, input, name, {
-    sent: 1,
-    buyerMail: { kind: 'shipped', sellerOrderId: input.sellerOrderId },
+  const message = { to, ...messageOf(composed, chosen) };
+  return sendToBuyer(deps, context, input, name, message, {
+    kind: 'shipped',
+    sellerOrderId: input.sellerOrderId,
   });
 }
 
@@ -443,15 +463,10 @@ export async function sendItemUnavailableRefund(
             edited,
           });
   // A send failure throws: the outbox retries the delivery; the refund is already made.
-  await deps.transport.send({
-    to,
-    from: deps.policy.mailSender(context.market),
-    ...messageOf(composed, chosen),
-    marketId: context.market.marketId,
-  });
-  return finish(deps, context, input, name, {
-    sent: 1,
-    buyerMail: { kind: cancelled ? 'cancelled' : 'refund', sellerOrderId: null },
+  const message = { to, ...messageOf(composed, chosen) };
+  return sendToBuyer(deps, context, input, name, message, {
+    kind: cancelled ? 'cancelled' : 'refund',
+    sellerOrderId: null,
   });
 }
 
@@ -490,15 +505,10 @@ export async function sendOrderAccepted(
     orderUrl: url,
   });
   // A send failure throws: the outbox retries the delivery; the acceptance is already recorded.
-  await deps.transport.send({
-    to,
-    from: deps.policy.mailSender(context.market),
-    ...messageOf(composed, chosen),
-    marketId: context.market.marketId,
-  });
-  return finish(deps, context, input, name, {
-    sent: 1,
-    buyerMail: { kind: 'accepted', sellerOrderId: input.sellerOrderId },
+  const message = { to, ...messageOf(composed, chosen) };
+  return sendToBuyer(deps, context, input, name, message, {
+    kind: 'accepted',
+    sellerOrderId: input.sellerOrderId,
   });
 }
 
@@ -536,14 +546,9 @@ export async function sendOrderReadyForPickup(
     orderUrl: url,
   });
   // A send failure throws: the outbox retries the delivery; the order is already ready.
-  await deps.transport.send({
-    to,
-    from: deps.policy.mailSender(context.market),
-    ...messageOf(composed, chosen),
-    marketId: context.market.marketId,
-  });
-  return finish(deps, context, input, name, {
-    sent: 1,
-    buyerMail: { kind: 'ready', sellerOrderId: input.sellerOrderId },
+  const message = { to, ...messageOf(composed, chosen) };
+  return sendToBuyer(deps, context, input, name, message, {
+    kind: 'ready',
+    sellerOrderId: input.sellerOrderId,
   });
 }

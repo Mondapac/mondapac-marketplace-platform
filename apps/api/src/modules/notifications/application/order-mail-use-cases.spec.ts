@@ -234,6 +234,21 @@ describe.each([['AU'], ['ZZ']] as const)('order emails in market %s', (code) => 
       await confirmation(40);
       expect(recorded).toHaveLength(1);
     });
+
+    it('records nothing for a blocked address, and does not try again', async () => {
+      await confirmation(41);
+      // The transport leaves a blocked mail out in silence, unless the sender asks to hear of it.
+      expect(sent[0]).toMatchObject({ to: CUSTOMER_EMAIL, whenBlocked: 'fail' });
+      recorded.length = 0;
+      sendError = new MailSendError('mail.recipient-blocked');
+      expect(await confirmation(42)).toEqual(
+        ok({ code: 'order-mail.skipped', reason: 'recipient.blocked' }),
+      );
+      expect(recorded).toEqual([]);
+      sendError = null;
+      expect(await confirmation(42)).toEqual(ok({ code: 'order-mail.already-handled' }));
+      expect(recorded).toEqual([]);
+    });
   });
 
   describe('seller acceptance mails (customer)', () => {
