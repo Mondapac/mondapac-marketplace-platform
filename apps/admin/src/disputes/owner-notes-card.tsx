@@ -46,7 +46,19 @@ export function OwnerNotesCard({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const busy = useRef(false);
+  const ownerHeading = useRef<HTMLHeadingElement>(null);
+  const firstOlder = useRef<HTMLLIElement>(null);
+  const acted = useRef(false);
   const { owner, notes } = work;
+
+  // The button that was used may be gone with the new owner: focus then goes to the heading.
+  useEffect(() => {
+    if (acted.current && document.activeElement === document.body) ownerHeading.current?.focus();
+    acted.current = false;
+  }, [owner.version]);
+  useEffect(() => {
+    if (allNotes) firstOlder.current?.focus();
+  }, [allNotes]);
   const ownerName =
     owner.accountId === null
       ? null
@@ -67,6 +79,7 @@ export function OwnerNotesCard({
     busy.current = false;
     setPending(false);
     if (result.ok) {
+      acted.current = true;
       toast.success(t(next === null ? 'removed' : 'saved'));
       onChanged();
       return true;
@@ -97,7 +110,9 @@ export function OwnerNotesCard({
   return (
     <Card title={t('title')}>
       <div className="flex flex-col gap-3">
-        <h3 className="font-semibold text-fg">{t('heading')}</h3>
+        <h3 ref={ownerHeading} tabIndex={-1} className="font-semibold text-fg outline-none">
+          {t('heading')}
+        </h3>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="min-w-0 wrap-anywhere">
             {ownerName === null ? (
@@ -161,8 +176,13 @@ export function OwnerNotesCard({
           <p className="text-fg-muted">{tn('empty')}</p>
         ) : (
           <ol className="flex flex-col divide-y divide-line-row" aria-label={tn('list-label')}>
-            {shown.map((note) => (
-              <li key={note.noteId} className="flex flex-col gap-1 py-3 first:pt-0 last:pb-0">
+            {shown.map((note, index) => (
+              <li
+                key={note.noteId}
+                ref={index === FIRST_NOTES ? firstOlder : undefined}
+                tabIndex={index === FIRST_NOTES ? -1 : undefined}
+                className="flex flex-col gap-1 py-3 outline-none first:pt-0 last:pb-0"
+              >
                 <p className="text-sm text-fg-muted">
                   {tn('by', {
                     author: note.byYou ? tp('you') : (note.authorName ?? tn('former-admin')),

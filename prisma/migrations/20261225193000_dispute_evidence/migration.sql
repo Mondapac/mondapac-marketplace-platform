@@ -73,9 +73,6 @@ CREATE INDEX "dispute_reminders_market_id_dispute_id_seller_order_id_remi_idx" O
 -- CreateIndex
 CREATE INDEX "buyer_order_mails_market_id_order_id_sent_at_idx" ON "notifications"."buyer_order_mails"("market_id", "order_id", "sent_at");
 
--- CreateIndex
-CREATE INDEX "buyer_order_mails_market_id_sent_at_idx" ON "notifications"."buyer_order_mails"("market_id", "sent_at");
-
 -- AddForeignKey
 ALTER TABLE "commission_payouts"."dispute_owners" ADD CONSTRAINT "dispute_owners_market_id_dispute_id_fkey" FOREIGN KEY ("market_id", "dispute_id") REFERENCES "commission_payouts"."dispute_cases"("market_id", "dispute_id") ON DELETE RESTRICT ON UPDATE RESTRICT;
 
@@ -126,6 +123,11 @@ CREATE TRIGGER "dispute_reminders_no_delete" BEFORE DELETE ON "commission_payout
   FOR EACH ROW EXECUTE FUNCTION "commission_payouts"."reject_mutation"();
 CREATE TRIGGER "dispute_reminders_no_truncate" BEFORE TRUNCATE ON "commission_payouts"."dispute_reminders"
   FOR EACH STATEMENT EXECUTE FUNCTION "commission_payouts"."reject_mutation"();
+
+-- Hand-written: what was recorded about a mail never changes either (the function of the mail texts).
+-- Deleting stays possible for the owner role: a later clean-up may remove old rows.
+CREATE TRIGGER "buyer_order_mails_no_update" BEFORE UPDATE ON "notifications"."buyer_order_mails"
+  FOR EACH ROW EXECUTE FUNCTION "notifications"."reject_mutation"();
 
 -- Grants: the application inserts and reads; only the owner of a case ever changes.
 GRANT SELECT, INSERT ON TABLE "commission_payouts"."dispute_owners" TO "mondapac_app";

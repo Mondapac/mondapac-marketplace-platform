@@ -16,8 +16,9 @@ export const OPTIONAL_COLUMNS = [
 ] as const;
 export type OptionalColumn = (typeof OPTIONAL_COLUMNS)[number];
 
-// The deadline first, then who acts on it. Money stays one click away (fits 1280 px).
-export const DEFAULT_COLUMNS: readonly OptionalColumn[] = ['evidence-due', 'owner', 'reason'];
+// The deadline first, then who acts on it. Money and the reason stay one click away
+// (fits 1280 px).
+export const DEFAULT_COLUMNS: readonly OptionalColumn[] = ['evidence-due', 'owner'];
 
 /** The columns always shown, in their order (the case is the card's title). */
 export const FIXED_COLUMNS = ['case', 'stage', 'sellers', 'amount', 'opened'] as const;

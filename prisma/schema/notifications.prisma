@@ -529,7 +529,6 @@ model NotificationsBuyerOrderMail {
   sentAt        DateTime @map("sent_at") @db.Timestamptz(6)
 
   @@index([marketId, orderId, sentAt])
-  @@index([marketId, sentAt])
   @@map("buyer_order_mails")
   @@schema("notifications")
 }

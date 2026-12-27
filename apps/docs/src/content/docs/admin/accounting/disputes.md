@@ -51,7 +51,7 @@ The card **Evidence** shows what is there and what is missing.
 | --- | --- |
 | **Order and receipt** | A payment record of the order |
 | **Delivery proof** | The day the order was delivered or collected, with the tracking number and courier record when there are any |
-| **Emails sent to the buyer** | The order emails we sent. **No record** means that the order is older than our email records |
+| **Emails sent to the buyer** | The order emails we sent. **No record** does not prove that no email was sent: we record them since December 2026 |
 | **Seller's answer** | What each seller told you about the order |
 
 Sellers answer you outside the panel, by email or phone.
@@ -61,10 +61,12 @@ Sellers answer you outside the panel, by email or phone.
 
 An answer cannot be changed later. If something changes, record a new answer: the pack uses the latest one.
 
+If an answer is already there, the button is **Record new answer…**.
+
 ## Save the evidence pack
 
 1. Open the case and select **Open evidence pack**.
-2. Check the page. A line at the top, on screen only, says what is not in the pack.
+2. Check the page. A line at the top, on screen only, says what is missing or incomplete.
 3. Select **Download PDF** and save the file.
 4. In the case, select **Open in Stripe Dashboard** and submit the file there.
 
@@ -84,9 +86,9 @@ Sara filters **No owner**, opens the dispute on order `MP-7K3D-9QXA` and selects
 | --- | --- | --- |
 | **Not loaded** on a line of the evidence | It could not be read just now. It does not mean that it is missing | Reload the page |
 | There is no **Open evidence pack** button | Your role cannot open evidence packs | Ask for a role with `commission-payouts.dispute.evidence` |
-| "Buyer name and email are left out" | Your role cannot see orders or customer accounts | Ask for a role with `ordering.order.view` and `identity.customer-account.view`, or ask a colleague to save the pack |
+| "Buyer name, email and address are left out" | Your role cannot see orders or customer accounts | Ask for a role with `ordering.order.view` and `identity.customer-account.view`, or ask a colleague to save the pack |
 | "You opened many customer records in a short time." | There is a limit for each admin | Wait a while, then reload the page |
-| "The buyer's account was deleted" | The notes and answers of this case were removed with the account | Nothing more can be written on this case |
+| "The buyer's account was deleted" | The notes and answers of this case, and the buyer's details in the pack, were removed with the account | Nothing more can be written on this case. You can still save the pack |
 | "Someone changed the owner meanwhile." | Another admin saved first | Check the owner on the page, then change it if you still need to |
 
 To find the case of an order, see [Find the order behind a payout or a dispute](/admin/accounting/find-the-order/).

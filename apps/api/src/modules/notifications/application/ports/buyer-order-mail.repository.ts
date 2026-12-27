@@ -21,9 +21,6 @@ export interface BuyerOrderMailRepository {
     orderId: Id<'Order'>,
     limit: number,
   ): Promise<readonly BuyerOrderMailRecord[]>;
-
-  /** When the Market's first mail was recorded; null while there is none. */
-  recordedSince(market: MarketContext): Promise<Temporal.Instant | null>;
 }
 
 export const BUYER_ORDER_MAIL_REPOSITORY = Symbol('NOTIFICATIONS_BUYER_ORDER_MAIL_REPOSITORY');

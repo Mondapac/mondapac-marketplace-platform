@@ -42,13 +42,4 @@ export class PrismaBuyerOrderMailRepository implements BuyerOrderMailRepository 
       sentAt: instant(row.sentAt),
     }));
   }
-
-  async recordedSince(market: MarketContext) {
-    const first = await this.prisma.tx(market).notificationsBuyerOrderMail.findFirst({
-      where: { marketId: market.marketId },
-      orderBy: { sentAt: 'asc' },
-      select: { sentAt: true },
-    });
-    return first === null ? null : instant(first.sentAt);
-  }
 }

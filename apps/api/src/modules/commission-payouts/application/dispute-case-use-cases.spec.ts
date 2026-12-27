@@ -105,6 +105,11 @@ class MemoryCaseWork implements DisputeCaseWorkRepository {
     }
     return Promise.resolve([...latest.values()]);
   }
+  hasAnswer(_market: MarketContext, disputeId: Id<'Dispute'>, part: Id<'SellerOrder'>) {
+    return Promise.resolve(
+      this.notes.some((n) => n.disputeId === disputeId && n.sellerOrderId === part),
+    );
+  }
   insertReminder(_market: MarketContext, reminder: DisputeReminder) {
     this.reminders.push(reminder);
     return Promise.resolve();
@@ -293,7 +298,6 @@ describe.each([['AU'], ['ZZ']] as const)('the work on a dispute in market %s', (
     });
     mails = ok({
       mails: [{ kind: 'confirmation', sellerOrderId: null, sentAt: PAID_AT }],
-      recordedSince: PAID_AT.subtract({ hours: 24 }),
     });
     count = ok(true);
     noted = ok(true);
@@ -564,7 +568,7 @@ describe.each([['AU'], ['ZZ']] as const)('the work on a dispute in market %s', (
         part(SO_A, { deliveredAt: null }),
         part(SO_B, { shippedAt: null, deliveredAt: null, cancelledAt: T0, trackingRef: null }),
       );
-      mails = ok({ mails: [], recordedSince: PAID_AT.add({ hours: 1 }) });
+      mails = ok({ mails: [] });
       courier = err({ code: 'access.denied' });
       const { evidence } = await view();
       expect(evidence.order).toEqual({ state: 'ready', paidAt: PAID_AT });
@@ -573,8 +577,6 @@ describe.each([['AU'], ['ZZ']] as const)('the work on a dispute in market %s', (
         { state: 'not-needed', hasTracking: false },
       ]);
       expect(evidence.emails.state).toBe('no-record');
-      mails = ok({ mails: [], recordedSince: PAID_AT.subtract({ hours: 1 }) });
-      expect((await view()).evidence.emails.state).toBe('missing');
       mails = new Error('notifications is down');
       expect((await view()).evidence.emails.state).toBe('not-loaded');
       setCase({ closed: true, closedAt: T0, outcome: 'lost', status: 'lost', bucket: 'closed' });
@@ -664,11 +666,29 @@ describe.each([['AU'], ['ZZ']] as const)('the work on a dispute in market %s', (
       expect(steps).not.toContain('timeline');
     });
 
+    it('is still made after the buyer was erased, with nothing of them and nothing noted', async () => {
+      ordering.buyer = ok({ ...buyer, displayName: null, email: null, address: null });
+      noted = err({ code: 'customers.customer-not-found' });
+      const pack = must(await open());
+      expect(pack.buyer).toBeNull();
+      expect(pack.gaps).toContain('buyer');
+      expect(pack.gaps).not.toContain('buyer-hidden');
+      expect(audited[0]).toMatchObject({ after: { withBuyer: false } });
+      expect(steps).not.toContain('timeline');
+    });
+
+    it('tells the timeline of an address only when one is shown', async () => {
+      ordering.buyer = ok({ ...buyer, address: null });
+      expect(must(await open()).buyer).toMatchObject({ email: 'buyer@example.test' });
+      expect(audited[0]).toMatchObject({ after: { withBuyer: true } });
+      expect(steps).not.toContain('timeline');
+    });
+
     it('says what it lacks', async () => {
       setParts(part(SO_A, { deliveredAt: null }));
       ordering.buyer = ok({ ...buyer, address: null });
       courier = new Error('shipping is down');
-      mails = ok({ mails: [], recordedSince: null });
+      mails = ok({ mails: [] });
       expect(must(await open()).gaps).toEqual([
         'buyer',
         'delivery',

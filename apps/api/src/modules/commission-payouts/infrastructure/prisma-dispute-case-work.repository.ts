@@ -124,6 +124,18 @@ export class PrismaDisputeCaseWorkRepository implements DisputeCaseWorkRepositor
     return rows.map(toNote);
   }
 
+  async hasAnswer(
+    market: MarketContext,
+    disputeId: Id<'Dispute'>,
+    sellerOrderId: Id<'SellerOrder'>,
+  ) {
+    const row = await this.prisma.tx(market).commissionPayoutsDisputeNote.findFirst({
+      where: { marketId: market.marketId, disputeId, kind: 'seller-answer', sellerOrderId },
+      select: { id: true },
+    });
+    return row !== null;
+  }
+
   async insertReminder(market: MarketContext, reminder: DisputeReminder): Promise<void> {
     await this.prisma.tx(market).commissionPayoutsDisputeReminder.create({
       data: {

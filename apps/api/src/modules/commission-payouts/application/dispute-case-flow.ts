@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Clock, Id, IdGenerator, Money, Result } from '@mondapac/shared-kernel';
 import type { AuditWriter } from '../../../platform/audit/audit-writer';
@@ -42,6 +43,8 @@ import type { PayoutHoldRepository } from './ports/payout-hold.repository';
 // The facts about the order come from ordering, shipping and notifications, each asked under the
 // admin's own context outside a unit of work. A source that refuses or fails makes its part "not
 // loaded"; it never fails the page and never reads as "there is none".
+
+const logger = new Logger('DisputeCase');
 
 export interface DisputeCaseDependencies extends DisputeCaseSources {
   readonly unitOfWork: UnitOfWork;
@@ -98,14 +101,28 @@ export const adminOf = (context: CallContext): Id<'Account'> | null =>
 
 /** A source's answer, or null when it refused or failed: its part is then "not loaded". */
 export async function sourceOf<T>(
+  context: CallContext,
+  source: 'ordering' | 'shipping' | 'notifications' | 'identity',
   read: () => Promise<Result<T, { readonly code: string }>>,
 ): Promise<{ readonly value: T } | null> {
   try {
     const answer = await read();
     return answer.ok ? { value: answer.value } : null;
-  } catch {
+  } catch (error) {
+    sourceFailed(context, source, error);
     return null;
   }
+}
+
+/** The kind of the fault only: an error text could hold what the source holds. */
+function sourceFailed(context: CallContext, source: string, error: unknown): void {
+  logger.error({
+    msg: 'commission-payouts.dispute-case.source-failed',
+    source,
+    error: error instanceof Error ? error.name : 'unknown',
+    marketId: context.market.marketId,
+    correlationId: context.correlationId,
+  });
 }
 
 /** Who bought the order, whose key seals what is written. Without `ordering.order.view`: refused. */
@@ -118,8 +135,8 @@ async function buyerOf(
     const facts = await deps.ordering.orderFacts(context, orderId);
     if (facts.ok) return ok(facts.value.accountId);
     if (facts.error.code === 'access.denied') return err({ code: 'access.denied' });
-  } catch {
-    // Unavailable below.
+  } catch (error) {
+    sourceFailed(context, 'ordering', error);
   }
   return err({ code: 'commission-payouts.unavailable' });
 }
@@ -219,18 +236,6 @@ export interface DisputeCaseWorkView {
   };
 }
 
-export const mailState = (
-  mails: BuyerOrderMails,
-  paidAt: Temporal.Instant | null,
-): 'ready' | 'missing' | 'no-record' => {
-  if (mails.mails.length > 0) return 'ready';
-  // No row proves nothing for an order from before the first recorded mail.
-  return mails.recordedSince === null ||
-    (paidAt !== null && Temporal.Instant.compare(paidAt, mails.recordedSince) < 0)
-    ? 'no-record'
-    : 'missing';
-};
-
 async function deliveryOf(
   deps: DisputeCaseDependencies,
   context: CallContext,
@@ -239,7 +244,9 @@ async function deliveryOf(
   const pickup = part.deliveryMethod === 'pickup';
   const courier = pickup
     ? { value: null }
-    : await sourceOf(() => deps.shipping.adminCarrierDetail(context, part.sellerOrderId));
+    : await sourceOf(context, 'shipping', () =>
+        deps.shipping.adminCarrierDetail(context, part.sellerOrderId),
+      );
   return {
     sellerOrderId: part.sellerOrderId,
     reference: part.reference,
@@ -301,9 +308,13 @@ export async function viewDisputeCaseWork(
   if (!loaded.ok) return loaded;
   const { dispute, owner, notes, answers, reminders, sellerOrders, holds } = loaded.value;
 
-  const facts = await sourceOf(() => deps.ordering.orderFacts(context, dispute.orderId));
+  const facts = await sourceOf(context, 'ordering', () =>
+    deps.ordering.orderFacts(context, dispute.orderId),
+  );
   const [mails, names, deliveries] = await Promise.all([
-    sourceOf(() => deps.orderMails.buyerMailsOf(context, dispute.orderId)),
+    sourceOf(context, 'notifications', () =>
+      deps.orderMails.buyerMailsOf(context, dispute.orderId),
+    ),
     deps.adminNames.namesOf(context, [
       ...(owner.accountId === null ? [] : [owner.accountId]),
       ...notes.map((note) => note.authorAccountId),
@@ -358,7 +369,8 @@ export async function viewDisputeCaseWork(
         mails === null || facts === null
           ? { state: 'not-loaded', count: 0, lastSentAt: null }
           : {
-              state: mailState(mails.value, facts.value.paidAt),
+              // No row is no proof: mails were not always recorded, nor by a server of an older release.
+              state: mails.value.mails.length > 0 ? 'ready' : 'no-record',
               count: mails.value.mails.length,
               lastSentAt: mails.value.mails.at(-1)?.sentAt ?? null,
             },
@@ -422,7 +434,9 @@ export async function listOwnerCandidates(
 ): Promise<Result<readonly OwnerCandidateView[], DisputeCaseFailure>> {
   const me = adminOf(context);
   if (me === null) return err({ code: 'access.denied' });
-  const admins = await sourceOf(() => deps.identity.disputeCaseAdmins(context));
+  const admins = await sourceOf(context, 'identity', () =>
+    deps.identity.disputeCaseAdmins(context),
+  );
   if (admins === null) return err({ code: 'commission-payouts.unavailable' });
   const names = await deps.adminNames.namesOf(context, admins.value);
   return ok(
@@ -454,7 +468,9 @@ export async function setDisputeOwner(
     input.owner === null ? null : input.owner === 'me' ? me : idOf<'Account'>(input.owner);
   if (next === null && input.owner !== null) return invalid('owner', 'format');
   if (next !== null) {
-    const admins = await sourceOf(() => deps.identity.disputeCaseAdmins(context));
+    const admins = await sourceOf(context, 'identity', () =>
+      deps.identity.disputeCaseAdmins(context),
+    );
     if (admins === null) return err({ code: 'commission-payouts.unavailable' });
     if (!admins.value.includes(next)) {
       return err({ code: 'commission-payouts.dispute.owner-not-allowed' });
@@ -599,12 +615,12 @@ export async function remindDisputeSeller(
         return err({ code: 'commission-payouts.seller-order-not-found' } as const);
       }
       const holds = await deps.holds.listBySource(market, 'dispute', disputeId);
-      const answers = await deps.work.latestAnswers(market, disputeId);
+      const answered = await deps.work.hasAnswer(market, disputeId, sellerOrderId);
       const waits = awaitsSeller(dispute, {
         held: holds.some(
           (hold) => hold.sellerOrderId === sellerOrderId && hold.releasedAt === null,
         ),
-        answered: answers.some((answer) => answer.sellerOrderId === sellerOrderId),
+        answered,
       });
       if (!waits) return err({ code: 'commission-payouts.dispute.reminder-not-needed' } as const);
       const now = deps.clock.now();

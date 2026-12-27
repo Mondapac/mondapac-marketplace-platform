@@ -398,7 +398,11 @@ One row per decision about a Market's commission value. Nothing here is in force
 - All three have a foreign key to `dispute_cases`, so a plain `TRUNCATE` of the cases is refused.
 - In the same migration `notifications.buyer_order_mails`: one row per order email handed to the mail provider (event id, order, seller
   order, kind, instant; no address and no text), written in the same `runOnce` as the send. Older orders have no rows.
-- The migration back drops the four tables: notes, answers and email records are lost. Roll forward once they are used.
+- `buyer_order_mails` refuses an update for every role; only its owner role can delete, for a later clean-up. About 235 bytes a mail with
+  its indexes, so 2.4 GB for 10 million. It has no retention period yet (`FE-20261227-buyer-order-mails-retention`).
+- The totals read closed cases without an index on `closed_at`: 15 ms at 100,000 cases. Add a partial `(market_id, closed_at) WHERE closed`
+  when a Market comes near that.
+- The migration back is refused once any of the four tables has a row.
 
 ## 4. What is never stored
 

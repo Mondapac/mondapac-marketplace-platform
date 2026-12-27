@@ -8,7 +8,7 @@ import { callApi } from '../api/client.ts';
 import { DocumentActions } from '../orders/document-actions.tsx';
 import { DELIVERY_METHODS } from '../orders/types.ts';
 import { formatInstantInZone } from '../shared/format.ts';
-import { listText } from '../shared/intl.ts';
+import { countryName, listText } from '../shared/intl.ts';
 import { formatMinor } from '../wallet/money.ts';
 import { EMAIL_KINDS, EVIDENCE_GAPS, type EvidencePack } from './case-types.ts';
 import type { DisputeMoney } from './types.ts';
@@ -105,7 +105,7 @@ export function EvidencePackView({
 
 function Section({ title, children }: { readonly title: string; readonly children: ReactNode }) {
   return (
-    <section className="flex flex-col gap-2 rounded-lg border border-line bg-surface p-4">
+    <section className="flex break-inside-avoid flex-col gap-2 rounded-lg border border-line bg-surface p-4">
       <h2 className="break-after-avoid font-semibold">{title}</h2>
       {children}
     </section>
@@ -222,7 +222,10 @@ function Pack({
           ]}
         />
         {receipt.stores.map((store) => (
-          <div key={store.reference} className="flex flex-col gap-2 border-t border-line pt-3">
+          <div
+            key={store.reference}
+            className="flex break-inside-avoid flex-col gap-2 border-t border-line pt-3"
+          >
             <h3 className="break-after-avoid font-medium wrap-anywhere">
               <bdi>{storeOf(store)}</bdi>
               {store.storeName === null ? null : (
@@ -233,17 +236,19 @@ function Pack({
               )}
             </h3>
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
+              <table className="w-full text-sm" aria-label={storeOf(store)}>
                 <thead>
                   <tr className="text-fg-muted">
-                    <th className={`${headCell} text-start`}>{t('table.item')}</th>
-                    <th className={`${headCell} ps-3 text-end rtl:text-start`}>
+                    <th scope="col" className={`${headCell} text-start`}>
+                      {t('table.item')}
+                    </th>
+                    <th scope="col" className={`${headCell} ps-3 text-end rtl:text-start`}>
                       {t('table.quantity')}
                     </th>
-                    <th className={`${headCell} ps-3 text-end rtl:text-start`}>
+                    <th scope="col" className={`${headCell} ps-3 text-end rtl:text-start`}>
                       {t('table.price')}
                     </th>
-                    <th className={`${headCell} ps-3 text-end rtl:text-start`}>
+                    <th scope="col" className={`${headCell} ps-3 text-end rtl:text-start`}>
                       {t('table.amount')}
                     </th>
                   </tr>
@@ -322,7 +327,7 @@ function Pack({
                       address.line1,
                       address.line2,
                       [address.suburb, address.region, address.postcode].filter(Boolean).join(' '),
-                      address.countryCode,
+                      countryName(address.countryCode, locale),
                     ]
                       .filter(Boolean)
                       .map((line, index) => (
@@ -386,12 +391,18 @@ function Pack({
         <Section title={t('section.emails')}>
           <p className="text-sm text-fg-muted">{t('emails-help')}</p>
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="w-full text-sm" aria-label={t('section.emails')}>
               <thead>
                 <tr className="text-fg-muted">
-                  <th className={`${headCell} text-start`}>{t('table.email')}</th>
-                  <th className={`${headCell} text-start`}>{t('table.about')}</th>
-                  <th className={`${headCell} text-start`}>{t('table.handed')}</th>
+                  <th scope="col" className={`${headCell} text-start`}>
+                    {t('table.email')}
+                  </th>
+                  <th scope="col" className={`${headCell} text-start`}>
+                    {t('table.about')}
+                  </th>
+                  <th scope="col" className={`${headCell} text-start`}>
+                    {t('table.handed')}
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -414,7 +425,7 @@ function Pack({
           {sellerAnswers.map((answer) => (
             <div
               key={answer.reference}
-              className="flex flex-col gap-1 border-t border-line pt-3 text-sm first-of-type:border-t-0 first-of-type:pt-0"
+              className="flex break-inside-avoid flex-col gap-1 border-t border-line pt-3 text-sm first-of-type:border-t-0 first-of-type:pt-0"
             >
               <h3 className="break-after-avoid font-medium wrap-anywhere">
                 <bdi>{storeOf(answer)}</bdi>

@@ -55,6 +55,13 @@ export interface DisputeCaseWorkRepository {
     disputeId: Id<'Dispute'>,
   ): Promise<readonly StoredDisputeNote[]>;
 
+  /** Whether the seller of this part has an answer on the case. */
+  hasAnswer(
+    market: MarketContext,
+    disputeId: Id<'Dispute'>,
+    sellerOrderId: Id<'SellerOrder'>,
+  ): Promise<boolean>;
+
   insertReminder(market: MarketContext, reminder: DisputeReminder): Promise<void>;
 
   /** When each seller order of the case was last reminded. */

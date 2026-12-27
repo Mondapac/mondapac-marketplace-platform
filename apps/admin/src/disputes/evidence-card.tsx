@@ -2,7 +2,7 @@
 
 import { Badge, Button, Card, toast, type BadgeTone } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { callApi } from '../api/client.ts';
 import { shortInstantInZone } from '../shared/format.ts';
 import { shortId } from '../shared/short-id.ts';
@@ -86,6 +86,16 @@ export function EvidenceCard({
   const [remindError, setRemindError] = useState<{ id: string; text: string } | null>(null);
   const busy = useRef(false);
   const recordingId = recording?.sellerOrderId ?? '';
+  // Remind goes away once it is used: focus then goes to the store it was about.
+  const reminded = useRef<string | null>(null);
+  const reminders = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    if (reminded.current === null || document.activeElement !== document.body) return;
+    reminders.current
+      ?.querySelector<HTMLElement>(`[data-seller-order="${reminded.current}"]`)
+      ?.focus();
+    reminded.current = null;
+  }, [work]);
   const when = (iso: string) => shortInstantInZone(iso, locale, zone);
   const { order, delivery, emails, answers } = work.evidence;
   const storeOf = (part: {
@@ -138,6 +148,7 @@ export function EvidenceCard({
     busy.current = false;
     setReminding(null);
     if (result.ok) {
+      reminded.current = answer.sellerOrderId;
       toast.success(t('answer.reminded', { store: storeOf(answer) ?? '' }));
       onChanged();
       return;
@@ -156,7 +167,10 @@ export function EvidenceCard({
       setRemindError({ id: answer.sellerOrderId, text: t('answer.remind-stale') });
       return;
     }
-    setRemindError({ id: answer.sellerOrderId, text: t('answer.remind-failed') });
+    setRemindError({
+      id: answer.sellerOrderId,
+      text: t(status === 403 ? 'answer.remind-denied' : 'answer.remind-failed'),
+    });
   }
 
   const notLoaded = <p className="text-sm text-fg-muted">{t('not-loaded')}</p>;
@@ -205,7 +219,7 @@ export function EvidenceCard({
             <p className="text-sm">
               {emails.lastSentAt !== null
                 ? t('emails.sent', { count: emails.count, at: when(emails.lastSentAt) })
-                : t(emails.state === 'no-record' ? 'emails.no-record' : 'emails.none')}
+                : t('emails.no-record')}
             </p>
           )}
         </Row>
@@ -215,11 +229,15 @@ export function EvidenceCard({
           closed={closed}
         >
           {answers.length === 0 ? <p className="text-sm">{t('answer.no-seller')}</p> : null}
-          <ul className="flex flex-col gap-3">
+          <ul ref={reminders} className="flex flex-col gap-3">
             {answers.map((answer) => (
               <li key={answer.sellerOrderId} className="flex flex-col gap-2">
                 <div className="flex items-start justify-between gap-3">
-                  <p className="min-w-0 text-sm wrap-anywhere">
+                  <p
+                    tabIndex={-1}
+                    data-seller-order={answer.sellerOrderId}
+                    className="min-w-0 text-sm outline-none wrap-anywhere"
+                  >
                     <bdi className="font-medium">{storeOf(answer)}</bdi>
                     <span className="block">{answerText(answer)}</span>
                   </p>
@@ -247,10 +265,13 @@ export function EvidenceCard({
                     {answer.canRecord ? (
                       <Button
                         variant="secondary"
-                        aria-label={t('answer.record-label', { store: storeOf(answer) ?? '' })}
+                        aria-label={t(
+                          answer.recordedAt === null ? 'answer.record-label' : 'answer.again-label',
+                          { store: storeOf(answer) ?? '' },
+                        )}
                         onClick={() => setRecording(answer)}
                       >
-                        {t('answer.record')}
+                        {t(answer.recordedAt === null ? 'answer.record' : 'answer.again')}
                       </Button>
                     ) : null}
                   </div>

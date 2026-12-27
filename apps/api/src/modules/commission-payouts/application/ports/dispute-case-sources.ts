@@ -82,8 +82,6 @@ export interface BuyerOrderMails {
     readonly sellerOrderId: Id<'SellerOrder'> | null;
     readonly sentAt: Temporal.Instant;
   }[];
-  /** Mails before this instant were not recorded; null while the Market has no record at all. */
-  readonly recordedSince: Temporal.Instant | null;
 }
 
 /** A courier's own record of a delivery: only what the evidence pack may show. */

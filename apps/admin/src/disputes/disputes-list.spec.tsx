@@ -564,7 +564,7 @@ describe('Disputes list: queries and export', () => {
     expect(Object.fromEntries(url.searchParams)).toEqual({
       ids: DISPUTE,
       format: 'csv',
-      columns: 'evidence-due,owner,reason',
+      columns: 'evidence-due,owner',
     });
   });
 });
@@ -705,7 +705,6 @@ describe('Disputes list: review follow-ups', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Columns' }));
     const panel = await screen.findByRole('dialog', { name: 'Columns' });
     fireEvent.click(within(panel).getByRole('checkbox', { name: 'Money' }));
-    fireEvent.click(within(panel).getByRole('checkbox', { name: 'Reason' }));
     fireEvent.click(within(panel).getByRole('button', { name: 'Save' }));
     const headers = screen.getAllByRole('columnheader').map((th) => th.textContent);
     expect(headers).toEqual([

@@ -112,7 +112,7 @@ describe('evidence checklist', () => {
   it('says what is there, naming only the proof that exists', () => {
     card(work());
     expect(screen.getByText(/^Paid 20 Oct/)).toBeTruthy();
-    expect(screen.getByText(/Tracking number and courier record\.$/)).toBeTruthy();
+    expect(screen.getByText(/with tracking number and courier record\.$/)).toBeTruthy();
     expect(screen.getByText(/^2 emails, last sent 20 Oct/)).toBeTruthy();
     expect(screen.getAllByText('Ready')).toHaveLength(3);
     expect(screen.getAllByText('Missing')).toHaveLength(1);
@@ -133,13 +133,10 @@ describe('evidence checklist', () => {
     expect(screen.queryByText('Missing')).toBeNull();
   });
 
-  it('keeps an order older than the email records apart from one without emails', () => {
+  it('never says that no email was sent, only that there is no record', () => {
     card(evidence({ emails: { state: 'no-record', count: 0, lastSentAt: null } }));
     expect(screen.getByText('No record')).toBeTruthy();
-    expect(screen.getByText('This order is older than our email records.')).toBeTruthy();
-    cleanup();
-    card(evidence({ emails: { state: 'missing', count: 0, lastSentAt: null } }));
-    expect(screen.getByText('No emails sent.')).toBeTruthy();
+    expect(screen.getByText('We have no record of emails for this order.')).toBeTruthy();
   });
 
   it('is ready for several stores only when each store that needs it is', () => {
@@ -175,7 +172,7 @@ describe('evidence checklist', () => {
 
   it('records an answer, and keeps the text when the save fails', async () => {
     card(work());
-    fireEvent.click(screen.getByRole('button', { name: `Record the answer of ${STORE}` }));
+    fireEvent.click(screen.getByRole('button', { name: `Record answer from ${STORE}` }));
     const dialog = screen.getByRole('dialog', { name: "Record the seller's answer" });
     expect(dialog.textContent).toContain('Leave out contact details');
     const save = within(dialog).getByRole('button', { name: 'Record answer' });
@@ -210,6 +207,20 @@ describe('owner and notes', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Assign to me' }));
     await waitFor(() => expect(changed).toHaveBeenCalled());
     expect(call).toHaveBeenCalledWith('PUT', `${BASE}/owner`, { owner: 'me', version: 0 }, 'c');
+  });
+
+  it('moves the focus to the heading when the used button is gone', async () => {
+    call.mockResolvedValue(ok({ version: 1 }));
+    const view = notesCard(work());
+    const button = screen.getByRole('button', { name: 'Assign to me' });
+    button.focus();
+    fireEvent.click(button);
+    await waitFor(() => expect(changed).toHaveBeenCalled());
+    const mine = work({ owner: { accountId: ME, name: 'Ada', isYou: true, version: 1 } });
+    view.rerender(
+      wrap(<OwnerNotesCard work={mine} zone={ZONE} csrfToken="c" onChanged={changed} />),
+    );
+    expect(document.activeElement?.textContent).toBe('Owner');
   });
 
   it('asks before the owner is removed', async () => {
@@ -277,6 +288,7 @@ describe('owner and notes', () => {
     expect(screen.queryByText('note 5')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Show older notes' }));
     expect(screen.getByText('note 6')).toBeTruthy();
+    expect(document.activeElement?.textContent).toContain('note 5');
   });
 
   it('offers no change without the permission, and tells unreadable notes from none', () => {
@@ -310,10 +322,14 @@ describe('dispute totals', () => {
     ]);
   });
 
-  it('says in each card that the totals could not be read', async () => {
+  it('says once that the totals could not be read, and tries again', async () => {
     call.mockResolvedValue(refused(503, 'commission-payouts.unavailable'));
     render(wrap(<DisputeTotals />));
-    expect(await screen.findAllByText('Could not be loaded. Reload the page.')).toHaveLength(4);
+    expect(await screen.findByText('The totals could not be loaded.')).toBeTruthy();
+    expect(screen.getByRole('radio', { name: '90 days' })).toBeTruthy();
+    call.mockResolvedValue(ok(totals));
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('75%')).toBeTruthy();
   });
 });
 
@@ -416,9 +432,9 @@ describe('evidence pack', () => {
     expect(screen.getByText('sam@example.test')).toBeTruthy();
     expect(screen.getByText('Uber Direct, booking del_9')).toBeTruthy();
     expect(screen.getByText('Order shipped')).toBeTruthy();
-    expect(screen.getByText(/^Recorded by MondaPac staff/)).toBeTruthy();
+    expect(screen.getByText(/^Recorded by Mondapac staff/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Download PDF' })).toBeTruthy();
-    expect(screen.queryByText(/Not in this pack/)).toBeNull();
+    expect(screen.queryByText(/Missing or incomplete/)).toBeNull();
   });
 
   it('leaves empty sections out and names the gaps on screen only', async () => {
@@ -434,7 +450,7 @@ describe('evidence pack', () => {
     );
     open();
     const gaps = await screen.findByText(
-      "Not in this pack: delivery proof, emails sent to the buyer, seller's answer.",
+      "Missing or incomplete: delivery proof, emails sent to the buyer, seller's answer.",
     );
     expect(gaps.closest('.print\\:hidden')).toBeTruthy();
     expect(screen.getByText(/because your role can't see them/)).toBeTruthy();

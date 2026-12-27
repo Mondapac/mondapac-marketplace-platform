@@ -1,6 +1,6 @@
 'use client';
 
-import { KpiCard, PeriodSelector, type IconName, type KpiTile } from '@mondapac/ui';
+import { KpiCard, LoadError, PeriodSelector, type IconName, type KpiTile } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
@@ -13,13 +13,14 @@ const START: TotalPeriod = '90d';
 
 /**
  * Won, lost, win rate and the money lost of the disputes that closed in a period, above the list. A
- * strip of its own: when it cannot be read the list still works, and the cards say so.
+ * strip of its own: when it cannot be read the list still works, and one line says so.
  */
 export function DisputeTotals() {
   const t = useTranslations('disputes.totals');
   const locale = useLocale();
   const [period, setPeriod] = useState<TotalPeriod>(START);
   const [state, setState] = useState<DisputeTotalsAnswer | 'loading' | 'failed'>('loading');
+  const [attempt, setAttempt] = useState(0);
   const latest = useRef(0);
 
   useEffect(() => {
@@ -35,7 +36,7 @@ export function DisputeTotals() {
       }
       setState(result.ok ? result.body : 'failed');
     });
-  }, [period]);
+  }, [period, attempt]);
 
   const number = (value: number) => numberFormat(locale, {}).format(value);
   const card = (
@@ -46,13 +47,11 @@ export function DisputeTotals() {
   ) => {
     const value = typeof state === 'string' ? null : figure(state);
     const body =
-      state === 'failed'
-        ? { error: t('failed') }
-        : state === 'loading'
-          ? { note: t('loading') }
-          : value === null
-            ? { note: t('none-closed') }
-            : { value };
+      state === 'loading'
+        ? { note: t('loading') }
+        : value === null
+          ? { note: t('none-closed') }
+          : { value };
     return (
       <KpiCard
         key={id}
@@ -79,25 +78,37 @@ export function DisputeTotals() {
           setPeriod(next);
         }}
       />
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
-        {card('won', 'check', 'aqua', (totals) => number(totals.won))}
-        {card('lost', 'ban', 'slate', (totals) => number(totals.lost))}
-        {card('win-rate', 'chart', 'blue', (totals) =>
-          totals.winRateBps === null
-            ? null
-            : numberFormat(locale, { style: 'percent', maximumFractionDigits: 1 }).format(
-                totals.winRateBps / 10_000,
+      {state === 'failed' ? (
+        <LoadError
+          className=""
+          message={t('failed')}
+          retryLabel={t('retry')}
+          onRetry={() => {
+            setState('loading');
+            setAttempt((current) => current + 1);
+          }}
+        />
+      ) : (
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+          {card('won', 'check', 'aqua', (totals) => number(totals.won))}
+          {card('lost', 'ban', 'slate', (totals) => number(totals.lost))}
+          {card('win-rate', 'chart', 'blue', (totals) =>
+            totals.winRateBps === null
+              ? null
+              : numberFormat(locale, { style: 'percent', maximumFractionDigits: 1 }).format(
+                  totals.winRateBps / 10_000,
+                ),
+          )}
+          {card('amount-lost', 'wallet', 'violet', (totals) =>
+            listText(
+              totals.amountLost.map((money) =>
+                formatMinor(money.amountMinor, money.currency, locale),
               ),
-        )}
-        {card('amount-lost', 'wallet', 'violet', (totals) =>
-          listText(
-            totals.amountLost.map((money) =>
-              formatMinor(money.amountMinor, money.currency, locale),
+              locale,
             ),
-            locale,
-          ),
-        )}
-      </div>
+          )}
+        </div>
+      )}
     </section>
   );
 }

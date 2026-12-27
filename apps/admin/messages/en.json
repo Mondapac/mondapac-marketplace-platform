@@ -19172,9 +19172,9 @@
         "not-paid": "No payment record found."
       },
       "delivery": {
-        "delivered-both": "Delivered {at}. Tracking number and courier record.",
-        "delivered-tracking": "Delivered {at}. Tracking number.",
-        "delivered-courier": "Delivered {at}. Courier record.",
+        "delivered-both": "Delivered {at}, with tracking number and courier record.",
+        "delivered-tracking": "Delivered {at}, with tracking number.",
+        "delivered-courier": "Delivered {at}, with courier record.",
         "delivered-none": "Delivered {at}.",
         "collected": "Collected {at}.",
         "not-collected": "Not collected yet.",
@@ -19184,8 +19184,7 @@
       },
       "emails": {
         "sent": "{count, plural, one {# email} other {# emails}}, last sent {at}.",
-        "none": "No emails sent.",
-        "no-record": "This order is older than our email records."
+        "no-record": "We have no record of emails for this order."
       },
       "answer": {
         "recorded": "Recorded {at}.",
@@ -19197,11 +19196,14 @@
         "remind": "Remind",
         "remind-label": "Remind {store}",
         "record": "Record answer…",
-        "record-label": "Record the answer of {store}",
+        "record-label": "Record answer from {store}",
+        "again": "Record new answer…",
+        "again-label": "Record new answer from {store}",
         "reminded": "Reminder sent to {store}.",
         "wait": "Reminded {at}. You can remind again after {after}.",
         "remind-stale": "This seller was already reminded or has answered. The page shows the latest.",
         "remind-failed": "The reminder could not be sent. Try again.",
+        "remind-denied": "You don't have access to remind sellers.",
         "dialog-title": "Record the seller's answer",
         "dialog-about": "What <name>{store}</name> told us about this order.",
         "dialog-label": "Answer",
@@ -19284,7 +19286,7 @@
       },
       "what": "What is {name}?",
       "loading": "Loading…",
-      "failed": "Could not be loaded. Reload the page.",
+      "failed": "The totals could not be loaded.",
       "none-closed": "No cases closed in this period.",
       "won": {
         "label": "Won",
@@ -19301,7 +19303,8 @@
       "amount-lost": {
         "label": "Amount lost",
         "means": "Lost disputes the bank did not refund, before any recovery from sellers."
-      }
+      },
+      "retry": "Try again"
     },
     "pack": {
       "open": "Open evidence pack",
@@ -19319,7 +19322,7 @@
         "throttled": "You opened many customer records in a short time. Wait a while, then reload this page.",
         "unavailable": "The pack could not be prepared. Try again."
       },
-      "gaps": "Not in this pack: {parts}.",
+      "gaps": "Missing or incomplete: {parts}.",
       "gap": {
         "buyer": "buyer details",
         "payment": "payment record",
@@ -19328,7 +19331,7 @@
         "emails": "emails sent to the buyer",
         "seller-answer": "seller's answer"
       },
-      "buyer-hidden": "Buyer name and email are left out because your role can't see them.",
+      "buyer-hidden": "Buyer name, email and address are left out because your role can't see them.",
       "section": {
         "dispute": "Dispute",
         "receipt": "Order and receipt",
@@ -19374,14 +19377,14 @@
         "discount": "Discount {amount}",
         "email": "Email",
         "about": "About",
-        "handed": "Handed to mail provider"
+        "handed": "Sent"
       },
       "refund": "{amount}, {at}",
       "refund-pending": "{amount}, not settled yet",
       "courier": "{fleet}, booking {reference}",
       "proof-held": "Held by the courier",
-      "emails-help": "The time each email was handed to our mail provider.",
-      "recorded-by": "Recorded by MondaPac staff, {at}",
+      "emails-help": "The time we passed each email to our email service.",
+      "recorded-by": "Recorded by Mondapac staff, {at}",
       "email": {
         "confirmation": "Order confirmation",
         "accepted": "Order accepted",

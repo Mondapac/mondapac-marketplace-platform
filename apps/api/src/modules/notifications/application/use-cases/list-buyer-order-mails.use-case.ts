@@ -62,7 +62,6 @@ export class ListBuyerOrderMails extends UseCase<Input, BuyerOrderMails, Failure
             sellerOrderId: sellerOrderId as Id<'SellerOrder'> | null,
             sentAt,
           })),
-          recordedSince: await this.deps.orderMails.recordedSince(market),
         });
       },
       { readOnly: true },

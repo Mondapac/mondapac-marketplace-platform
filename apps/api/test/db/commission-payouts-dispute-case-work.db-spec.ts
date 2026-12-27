@@ -185,6 +185,13 @@ describe.each(TEST_MARKETS)('the work on a dispute case in market %s (database)'
     );
     expect(await run(other, () => work.notesOf(other, disputeId, 10))).toEqual([]);
     expect(await run(other, () => work.latestAnswers(other, disputeId))).toEqual([]);
+    const [answered] = answers;
+    expect(
+      await run(market, () => work.hasAnswer(market, disputeId, answered!.sellerOrderId!)),
+    ).toBe(true);
+    expect(await run(market, () => work.hasAnswer(market, disputeId, uuid<'SellerOrder'>()))).toBe(
+      false,
+    );
   });
 
   it('refuses a text in clear, a wrong shape, another case, and any change of what was written', async () => {
@@ -299,8 +306,6 @@ describe.each(TEST_MARKETS)('the work on a dispute case in market %s (database)'
       shipped,
     ]);
     expect(await run(other, () => mails.ofOrder(other, orderId, 10))).toEqual([]);
-    const since = await run(market, () => mails.recordedSince(market));
-    expect(Temporal.Instant.compare(since!, confirmation.sentAt)).toBeLessThanOrEqual(0);
     await expect(run(market, () => mails.insert(market, confirmation))).rejects.toThrow();
     expect(
       await codeOf(sql.query(`UPDATE notifications.buyer_order_mails SET sent_at = now()`)),

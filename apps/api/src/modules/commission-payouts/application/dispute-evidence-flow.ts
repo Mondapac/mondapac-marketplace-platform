@@ -6,7 +6,6 @@ import type { DisputeCase } from '../domain/dispute';
 import {
   adminOf,
   idOf,
-  mailState,
   sourceOf,
   type DisputeCaseDependencies,
   type DisputeCaseFailure,
@@ -146,13 +145,17 @@ export async function openDisputeEvidence(
     if (!buyerAnswer.ok && buyerAnswer.error.code !== 'access.denied') {
       return refused(buyerAnswer.error.code);
     }
-    const buyer = buyerAnswer.ok ? buyerAnswer.value : null;
-
     const gaps = new Set<EvidenceGap>();
-    if (buyer === null) gaps.add('buyer-hidden');
+    // Nothing is left of a buyer whose account was erased: a gap like any other, and nothing was
+    // shown. The bank still gets the rest of the pack before its deadline.
+    const read = buyerAnswer.ok ? buyerAnswer.value : null;
+    const erased =
+      read !== null && read.displayName === null && read.email === null && read.address === null;
+    const buyer = erased ? null : read;
+    if (read === null) gaps.add('buyer-hidden');
     else if (
-      buyer.email === null ||
-      (buyer.address === null && receipt.value.parts.some((p) => p.deliveryMethod !== 'pickup'))
+      read.email === null ||
+      (read.address === null && receipt.value.parts.some((p) => p.deliveryMethod !== 'pickup'))
     ) {
       gaps.add('buyer');
     }
@@ -167,7 +170,9 @@ export async function openDisputeEvidence(
           const courier =
             part.deliveryMethod === 'pickup'
               ? { value: null }
-              : await sourceOf(() => deps.shipping.adminCarrierDetail(context, part.sellerOrderId));
+              : await sourceOf(context, 'shipping', () =>
+                  deps.shipping.adminCarrierDetail(context, part.sellerOrderId),
+                );
           if (courier === null) gaps.add('courier-record');
           const detail = courier?.value ?? null;
           return {
@@ -194,8 +199,10 @@ export async function openDisputeEvidence(
         }),
     );
 
-    const mails = await sourceOf(() => deps.orderMails.buyerMailsOf(context, orderId));
-    if (mails === null || mailState(mails.value, receipt.value.paidAt) !== 'ready') {
+    const mails = await sourceOf(context, 'notifications', () =>
+      deps.orderMails.buyerMailsOf(context, orderId),
+    );
+    if (mails === null || mails.value.mails.length === 0) {
       gaps.add('emails');
     }
 
@@ -231,7 +238,8 @@ export async function openDisputeEvidence(
       return ok(true as const);
     });
     if (!audited.ok) return audited;
-    if (buyer !== null) {
+    // The customer's timeline tells of a full address; a name and email are in the audit row above.
+    if (buyer !== null && buyer.address !== null) {
       const noted = await deps.reveals.noteAddressShown(context, buyer.accountId);
       // The buyer left while the pack was read: nothing of them is shown.
       if (!noted.ok) return err({ code: 'commission-payouts.unavailable' });

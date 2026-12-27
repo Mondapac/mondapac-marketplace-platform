@@ -11,6 +11,7 @@ export const BUYER_ORDER_MAIL_KINDS = [
 ] as const;
 export type BuyerOrderMailKind = (typeof BUYER_ORDER_MAIL_KINDS)[number];
 
+/** No mail listed is no proof that none was sent: mails are recorded since accounting PR 3.1 only. */
 export interface BuyerOrderMails {
   /** Oldest first. No address and no text: which mail, for which part, and when. */
   readonly mails: readonly {
@@ -19,8 +20,6 @@ export interface BuyerOrderMails {
     /** When the mail provider took it. Not a proof that it arrived. */
     readonly sentAt: Temporal.Instant;
   }[];
-  /** Mails before this instant were not recorded; null while the Market has no record at all. */
-  readonly recordedSince: Temporal.Instant | null;
 }
 
 /**
