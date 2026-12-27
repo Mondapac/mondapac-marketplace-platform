@@ -37,6 +37,10 @@ A reference with a seller's number, such as `MP-7K3D-9QXA-2`, finds the dispute 
 
 In the case, the order and each store are links when your role can open them. **Decided by** names the admin who recorded the decision, and **Recovery returned** the admin who gave the money back to the seller.
 
+## Find the money of an order
+
+Open **Ledger** and search for the reference. The list shows every row of that order, on all dates: the sale, the commission, refunds. See [Read the ledger of all sellers](/admin/accounting/ledger/).
+
 ## In the export
 
 The file of **Disputes** has a column **Order reference** beside **Order ID**. The cell is empty when your role cannot see orders, or when the reference could not be read.

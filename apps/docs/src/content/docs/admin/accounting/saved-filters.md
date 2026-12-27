@@ -54,7 +54,7 @@ The Platform Administrator can share filters in all four lists. For another admi
 
 | List | Share permission |
 | --- | --- |
-| Payouts and disputes | `commission-payouts.saved-filter.share` |
+| Payouts, disputes and the ledger | `commission-payouts.saved-filter.share` |
 | Seller accounts | `payments.saved-filter.share` |
 | Credit requests | `wallet.saved-filter.share` |
 
