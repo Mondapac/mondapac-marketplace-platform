@@ -186,9 +186,9 @@ describe.each(TEST_MARKETS)("the wallet's numbers over HTTP in market %s", (code
   const definition = (setting: WalletLimitSetting) =>
     WALLET_LIMIT_DEFINITIONS.find((one) => one.setting === setting)!;
   const limitOf = async (headers: Record<string, string>, setting: WalletLimitSetting) => {
-    const { body } = await get(headers);
+    const answer = await get(headers);
     return (
-      body as { limits: { setting: string; amount: string; pending: unknown }[] }
+      answer.body as { limits: { setting: string; amount: string; pending: unknown }[] }
     ).limits.find((one) => one.setting === setting)!;
   };
   /** Asks for the largest amount of a setting, with its code. */
@@ -212,7 +212,7 @@ describe.each(TEST_MARKETS)("the wallet's numbers over HTTP in market %s", (code
         unit,
         min: min.toString(),
         max: max.toString(),
-        amount: expect.stringMatching(/^[0-9]+$/),
+        amount: expect.stringMatching(/^[0-9]+$/) as string,
         since: null,
         followsId: null,
         pending: null,
@@ -352,7 +352,9 @@ describe.each(TEST_MARKETS)("the wallet's numbers over HTTP in market %s", (code
   it('refuses a write without CSRF, with a stray field or not as JSON', async () => {
     const sara = signIn('sara');
     const change = id(0xc0de);
-    const { 'x-csrf-token': _token, ...bare } = sara;
+    const bare = Object.fromEntries(
+      Object.entries(sara).filter(([header]) => header !== 'x-csrf-token'),
+    );
     for (const [path, body] of [
       ['', { setting: 'balance-cap', amount: '5', followsId: null, reason: REASON }],
       [`/${change}/approve`, {}],
@@ -403,9 +405,10 @@ describe.each(TEST_MARKETS)("the wallet's numbers over HTTP in market %s", (code
   it('answers each refusal of a change with its status', async () => {
     const [sara, omar] = [signIn('sara'), signIn('omar')];
     const answered = async (sent: ReturnType<typeof post>) => {
-      const { status, body } = await sent;
-      expect(body).toEqual({ statusCode: status, code: (body as { code: string }).code });
-      return [status, (body as { code: string }).code];
+      const answer = await sent;
+      const { code: refusal } = answer.body as { code: string };
+      expect(answer.body).toEqual({ statusCode: answer.status, code: refusal });
+      return [answer.status, refusal];
     };
     const ask = (setting: string, amount: bigint, followsId: string | null = null) =>
       answered(post(sara, '', { setting, amount: amount.toString(), followsId, reason: REASON }));
