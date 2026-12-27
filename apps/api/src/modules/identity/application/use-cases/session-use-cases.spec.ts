@@ -465,11 +465,48 @@ describe.each(TEST_MARKETS)('session use cases in market %s', (code) => {
         links: fakes.linkRepository,
         challenges: fakes.challengeRepository,
         invitations: fakes.invitationRepository,
+        retention: fakes.retention,
         policy,
         clock,
         ...(countsSignUps ? { signUpSources: fakes.signUpSourceRepository } : {}),
       });
     }
+
+    it('keeps sign-in records and email marks on hold, and asks again before each day', async () => {
+      const system = testCallContext(market, 'system');
+      const days = fakes.retention.values['sign-in-records']!.days;
+      fakes.recordRepository.oldest = () =>
+        Promise.resolve(START.subtract({ hours: (days + 3) * 24 }));
+      const deleted = jest.fn(() => Promise.resolve(1));
+      fakes.recordRepository.deleteBetween = deleted;
+      const marks = jest.spyOn(fakes.emailMarks, 'purgeExpired').mockResolvedValue(2);
+      const run = () =>
+        new PurgeExpired(gate, {
+          unitOfWork: fakes.unitOfWork,
+          sessions: fakes.sessionRepository,
+          throttles: fakes.throttleRepository,
+          records: fakes.recordRepository,
+          links: fakes.linkRepository,
+          challenges: fakes.challengeRepository,
+          invitations: fakes.invitationRepository,
+          emailMarks: fakes.emailMarks,
+          policy,
+          retention: fakes.retention,
+          clock,
+        }).execute(system, {});
+      fakes.retention.held.add('sign-in-records').add('email-mark');
+      expect(await run()).toMatchObject({ ok: true, value: { signInRecords: 0 } });
+      expect(deleted).not.toHaveBeenCalled();
+      expect(marks).not.toHaveBeenCalled();
+      fakes.retention.held.clear();
+      // The hold comes while the first day is deleted.
+      deleted.mockImplementationOnce(() => {
+        fakes.retention.held.add('sign-in-records');
+        return Promise.resolve(1);
+      });
+      expect(await run()).toMatchObject({ value: { signInRecords: 1, emailMarks: 2 } });
+      expect(deleted).toHaveBeenCalledTimes(1);
+    });
 
     it('declares the system rule and refuses any other actor', async () => {
       expect(PurgeExpired.access).toEqual({
@@ -533,7 +570,7 @@ describe.each(TEST_MARKETS)('session use cases in market %s', (code) => {
         cutoffs.throttles!.push(before);
         return Promise.resolve(3);
       };
-      const retention = policy.signInRecordRetentionDays(market);
+      const retention = fakes.retention.values['sign-in-records']!.days;
       const cutoff = START.subtract({ hours: retention * 24 });
       fakes.recordRepository.oldest = () => Promise.resolve(cutoff.subtract({ hours: 36 }));
       fakes.recordRepository.deleteBetween = (_m, from, to) => {

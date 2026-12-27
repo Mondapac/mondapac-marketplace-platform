@@ -301,12 +301,28 @@ export const ADMIN_LANGUAGE_TURNED_OFF = 'admin.language-turned-off';
  */
 export const ADMIN_LAW_RULE_RISK = 'admin.law-rule-risk';
 /** settings' rules; in-app-notice-use-cases.spec checks they match its event. */
-export const LAW_RULE_DECISIONS = ['scheduled', 'cancelled'] as const;
+export const LAW_RULE_DECISIONS = [
+  'scheduled',
+  'cancelled',
+  'hold-placed',
+  'hold-ended',
+  'proposed',
+] as const;
 export const LAW_RULE_CODES = [
   'invoice-limits',
   'tax-year',
   'tax-status-evidence',
+  'seller-applications',
+  'email-mark',
+  'sign-in-records',
+  'unverified-accounts',
+  'behaviour',
+  'diet-reports',
   'platform-discount-tax',
+  'was-price',
+  'marketing-mail',
+  'points-notice',
+  'plan-notice',
 ] as const;
 /** languages' registry codes; in-app-notice-use-cases.spec checks they match languages' event. */
 export const LANGUAGE_CODES = [
@@ -456,6 +472,8 @@ export const SELLER_REVIEW_ALERT_KINDS = ['burst', 'arrival-problems'] as const;
 export const CUSTOMER_REVIEW_PUBLISHED = 'customer.review-published';
 /** The automatic checks (or an edit) held the review; an admin looks at it. */
 export const CUSTOMER_REVIEW_HELD = 'customer.review-held';
+/** The shop says the illness the review describes is not true: hidden until an admin checked it. */
+export const CUSTOMER_REVIEW_HELD_DISPUTED = 'customer.review-held-disputed';
 /** An admin hid the review (reversible), with the reason code. */
 export const CUSTOMER_REVIEW_HIDDEN = 'customer.review-hidden';
 /** An admin removed the review (final), with the reason code. */
@@ -487,6 +505,7 @@ export const CUSTOMER_REVIEW_REASONS = [
 export type CustomerNoticeKind =
   | typeof CUSTOMER_REVIEW_PUBLISHED
   | typeof CUSTOMER_REVIEW_HELD
+  | typeof CUSTOMER_REVIEW_HELD_DISPUTED
   | typeof CUSTOMER_REVIEW_HIDDEN
   | typeof CUSTOMER_REVIEW_REMOVED
   | typeof CUSTOMER_REVIEW_RESTORED
@@ -495,6 +514,7 @@ export type CustomerNoticeKind =
 export const CUSTOMER_NOTICE_KINDS: readonly CustomerNoticeKind[] = [
   CUSTOMER_REVIEW_PUBLISHED,
   CUSTOMER_REVIEW_HELD,
+  CUSTOMER_REVIEW_HELD_DISPUTED,
   CUSTOMER_REVIEW_HIDDEN,
   CUSTOMER_REVIEW_REMOVED,
   CUSTOMER_REVIEW_RESTORED,
@@ -684,6 +704,7 @@ const PARAM_SHAPES: Readonly<
 > = {
   [CUSTOMER_REVIEW_PUBLISHED]: { ids: ['reviewId', 'productId'], enums: {} },
   [CUSTOMER_REVIEW_HELD]: { ids: ['reviewId', 'productId'], enums: {} },
+  [CUSTOMER_REVIEW_HELD_DISPUTED]: { ids: ['reviewId', 'productId'], enums: {} },
   [CUSTOMER_REVIEW_HIDDEN]: {
     ids: ['reviewId', 'productId'],
     enums: { reason: CUSTOMER_REVIEW_REASONS },

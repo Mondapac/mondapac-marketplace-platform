@@ -355,8 +355,9 @@ describe('/account/delete', () => {
     expect(within(alert).getByText(/2 open orders/)).toBeTruthy();
     expect(within(alert).getByText(/1 refund waiting/)).toBeTruthy();
     expect(
-      within(alert).getByText(/wallet balance isn't zero. Use it first, or contact support/),
+      within(alert).getByText(/still have store credit. Use it first, or contact us/),
     ).toBeTruthy();
+    expect(within(alert).getByRole('link', { name: /@/ }).getAttribute('href')).toMatch(/^mailto:/);
     expect(
       within(alert)
         .getAllByRole('link', { name: 'View orders' })

@@ -119,5 +119,4 @@ admin:/settings/storefront/seo
 admin:/settings/storefront/site-search
 admin:/settings/storefront/social-media
 admin:/settings/support
-admin:/settings/tax
 admin:/settings/tax/rates

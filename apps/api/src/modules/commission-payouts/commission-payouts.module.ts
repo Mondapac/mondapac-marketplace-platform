@@ -1,3 +1,4 @@
+import { CountMoneyDifferences } from './application/use-cases/count-money-differences.use-case';
 import { CountFailedPayouts } from './application/use-cases/count-failed-payouts.use-case';
 import { TaxModule } from '../tax';
 import { CountPayoutsToApprove } from './application/use-cases/count-payouts-to-approve.use-case';
@@ -65,8 +66,13 @@ import { IdentityModule } from '../identity';
 import { SellersModule } from '../sellers';
 import type { CommissionPayoutsDependencies } from './application/commission-payouts-dependencies';
 import type { DisputeDependencies } from './application/dispute-dependencies';
-import type { PayoutDependencies } from './application/payout-dependencies';
+import type {
+  MoneyBooksDependencies,
+  MoneyCheckDependencies,
+  PayoutDependencies,
+} from './application/payout-dependencies';
 import { PAYOUT_CURSOR_REPOSITORY } from './application/ports/payout-cursor.repository';
+import { PAYOUT_FUNDING_REPOSITORY } from './application/ports/payout-funding.repository';
 import {
   PAYMENTS_PAYOUTS,
   PAYOUT_POLICY,
@@ -91,13 +97,43 @@ import {
   type AdminPayoutListDependencies,
 } from './application/admin-payout-list-flow';
 import { SHEET_WRITER } from '../../platform/list-export';
+import { CheckBooks } from './application/use-cases/check-books.use-case';
+import { CheckMoney } from './application/use-cases/check-money.use-case';
+import { MONEY_CHECK_REPOSITORY } from './application/ports/money-check.repository';
+import { CREDIT_BOOKS, MONEY_BOOKS_READER } from './application/ports/money-books';
+import { MONEY_CHECK_SOURCE } from './application/ports/money-check-source';
+import { LateBoundCreditBooks } from './infrastructure/late-bound-credit-books';
+import { LateBoundMoneyCheckSource } from './infrastructure/late-bound-money-check-source';
 import { ReconcileInstructions } from './application/use-cases/reconcile-instructions.use-case';
 import { RunPayouts } from './application/use-cases/run-payouts.use-case';
 import { ViewNextPayout } from './application/use-cases/view-next-payout.use-case';
+import { ViewPayoutFunding } from './application/use-cases/view-payout-funding.use-case';
 import { ViewPayout } from './application/use-cases/view-payout.use-case';
+import { ListPayoutOrders } from './application/use-cases/list-payout-orders.use-case';
+import { ExportPayoutOrders } from './application/use-cases/export-payout-orders.use-case';
+import { ExportPayoutStatement } from './application/use-cases/export-payout-statement.use-case';
+import { ViewOwnPayout } from './application/use-cases/view-own-payout.use-case';
+import { ListOwnPayoutOrders } from './application/use-cases/list-own-payout-orders.use-case';
+import { ExportOwnPayoutOrders } from './application/use-cases/export-own-payout-orders.use-case';
+import { ExportOwnPayoutStatement } from './application/use-cases/export-own-payout-statement.use-case';
+import { PAYOUT_ORDER_READER } from './application/ports/payout-order.reader';
+import type { PayoutOrdersDependencies } from './application/payout-orders-flow';
 import { LateBoundPaymentsPayouts } from './infrastructure/late-bound-payments-payouts';
-import { AdminPayoutsController, SellerPayoutsController } from './presentation/payout.controller';
-import { payoutRunJob, reconcileInstructionsJob } from './presentation/jobs/payout-jobs';
+import {
+  AdminPayoutFundingController,
+  AdminPayoutsController,
+  SellerPayoutsController,
+} from './presentation/payout.controller';
+import {
+  AdminPayoutOrdersController,
+  SellerPayoutOrdersController,
+} from './presentation/payout-orders.controller';
+import {
+  checkBooksJob,
+  checkMoneyJob,
+  payoutRunJob,
+  reconcileInstructionsJob,
+} from './presentation/jobs/payout-jobs';
 import { DISPUTE_SOURCE, ORDER_PAYMENT_LOOKUP } from './application/ports/dispute-source';
 import { DISPUTE_CASE_SOURCES } from './application/ports/dispute-case-sources';
 import { DISPUTE_CASE_WORK_REPOSITORY } from './application/ports/dispute-case-work.repository';
@@ -111,6 +147,16 @@ import { DecideDispute } from './application/use-cases/decide-dispute.use-case';
 import { ListDisputes } from './application/use-cases/list-disputes.use-case';
 import { ExportDisputes } from './application/use-cases/export-disputes.use-case';
 import { DisputeAttributeProbe } from './application/use-cases/dispute-attribute-probe.use-case';
+import { ViewMoneyChecks } from './application/use-cases/view-money-checks.use-case';
+import { ListMoneyDifferences } from './application/use-cases/list-money-differences.use-case';
+import { ExportMoneyDifferences } from './application/use-cases/export-money-differences.use-case';
+import { ViewMoneyDifference } from './application/use-cases/view-money-difference.use-case';
+import { CloseMoneyDifference } from './application/use-cases/close-money-difference.use-case';
+import { MoneyCheckCloseProbe } from './application/use-cases/money-check-close-probe.use-case';
+import { ADMIN_MONEY_CHECK_READER } from './application/ports/admin-money-check.reader';
+import type { AdminMoneyCheckDependencies } from './application/admin-money-check-flow';
+import { AdminMoneyChecksController } from './presentation/money-check.controller';
+import { COMMISSION_PAYOUTS_MONEY_CHECK_CLOSE } from './contracts/permissions';
 import { ADMIN_DISPUTE_LIST_READER } from './application/ports/admin-dispute-list.reader';
 import {
   DISPUTE_ROW_KEYS,
@@ -190,6 +236,7 @@ import { RecordSellerOrderDelivered } from './application/use-cases/record-selle
 import { RecordSellerOrderPaid } from './application/use-cases/record-seller-order-paid.use-case';
 import { RecordSellerCashback } from './application/use-cases/record-seller-cashback.use-case';
 import { RecordSellerCashbackReturn } from './application/use-cases/record-seller-cashback-return.use-case';
+import { RecordSellerPoints } from './application/use-cases/record-seller-points.use-case';
 import { SellerOrderPayoutAnchorQuery } from './application/use-cases/seller-order-payout-anchor.use-case';
 import { ReleasePayoutHold } from './application/use-cases/release-payout-hold.use-case';
 import { SetCommissionRate } from './application/use-cases/set-commission-rate.use-case';
@@ -198,6 +245,10 @@ import { ViewCommissionRate } from './application/use-cases/view-commission-rate
 import { ViewSellerPayoutTerms } from './application/use-cases/view-seller-payout-terms.use-case';
 import { ViewOwnExclusiveCommission } from './application/use-cases/view-own-exclusive-commission.use-case';
 import { ViewOwnLedger } from './application/use-cases/view-own-ledger.use-case';
+import { ViewMarketLedger } from './application/use-cases/view-market-ledger.use-case';
+import { ExportMarketLedger } from './application/use-cases/export-market-ledger.use-case';
+import type { MarketLedgerDependencies } from './application/market-ledger-flow';
+import { MARKET_LEDGER_READER } from './application/ports/market-ledger.reader';
 import { ViewSellerLedger } from './application/use-cases/view-seller-ledger.use-case';
 import { ExportSellerLedger } from './application/use-cases/export-seller-ledger.use-case';
 import { ExportOwnPayouts } from './application/use-cases/export-own-payouts.use-case';
@@ -218,6 +269,7 @@ import { disputeCaseProviders } from './infrastructure/dispute-case-providers';
 import { commissionPayoutsProviders } from './infrastructure/commission-payouts-providers';
 import {
   AdminCommissionController,
+  AdminLedgerController,
   SellerLedgerController,
 } from './presentation/commission-payouts.controller';
 import { SellerExclusiveCommissionController } from './presentation/exclusive-commission.controller';
@@ -305,6 +357,7 @@ const PAYOUT_PORTS: readonly [keyof PayoutDependencies, InjectionToken][] = [
   ['unitOfWork', UNIT_OF_WORK],
   ['payouts', PAYOUT_REPOSITORY],
   ['cursors', PAYOUT_CURSOR_REPOSITORY],
+  ['funding', PAYOUT_FUNDING_REPOSITORY],
   ['ledger', LEDGER_REPOSITORY],
   ['anchors', ELIGIBILITY_ANCHOR_REPOSITORY],
   ['holds', PAYOUT_HOLD_REPOSITORY],
@@ -322,6 +375,36 @@ const PAYOUT_PORTS: readonly [keyof PayoutDependencies, InjectionToken][] = [
   ['audit', AUDIT_WRITER],
   ['ids', ID_GENERATOR],
   ['clock', CLOCK],
+];
+
+const MONEY_CHECK_PORTS: readonly [keyof MoneyCheckDependencies, InjectionToken][] = [
+  ...PAYOUT_PORTS,
+  ['moneyChecks', MONEY_CHECK_REPOSITORY],
+  ['moneySource', MONEY_CHECK_SOURCE],
+];
+
+/** The page Money checks (accounting 1.4). */
+const ADMIN_MONEY_CHECK_PORTS: readonly [
+  keyof Omit<AdminMoneyCheckDependencies, 'probes'>,
+  InjectionToken,
+][] = [
+  ['unitOfWork', UNIT_OF_WORK],
+  ['list', ADMIN_MONEY_CHECK_READER],
+  ['holds', PAYOUT_HOLD_REPOSITORY],
+  ['payoutPolicy', PAYOUT_POLICY],
+  ['sellerNames', SELLER_NAMES],
+  ['storeSearch', STORE_NAME_SEARCH],
+  ['adminNames', ADMIN_NAMES],
+  ['stepUp', STEP_UP_CONSUMER],
+  ['audit', AUDIT_WRITER],
+  ['sheetWriter', SHEET_WRITER],
+  ['clock', CLOCK],
+];
+
+const MONEY_BOOKS_PORTS: readonly [keyof MoneyBooksDependencies, InjectionToken][] = [
+  ...MONEY_CHECK_PORTS,
+  ['books', MONEY_BOOKS_READER],
+  ['credit', CREDIT_BOOKS],
 ];
 
 function payoutUseCaseProvider<U>(type: PayoutUseCaseClass<U>): FactoryProvider<U> {
@@ -404,6 +487,34 @@ function ownPayoutListUseCaseProvider<U>(type: OwnPayoutListUseCaseClass<U>): Fa
       sheetWriter: OwnPayoutListDependencies['sheetWriter'],
       clock: OwnPayoutListDependencies['clock'],
     ) => new type(gate, { unitOfWork, payouts, access, sheetWriter, clock }),
+  };
+}
+
+type PayoutOrdersUseCaseClass<U> = new (gate: UseCaseGate, deps: PayoutOrdersDependencies) => U;
+
+const PAYOUT_ORDERS_PORTS: readonly [keyof PayoutOrdersDependencies, InjectionToken][] = [
+  ['unitOfWork', UNIT_OF_WORK],
+  ['payouts', PAYOUT_REPOSITORY],
+  ['entries', PAYOUT_ORDER_READER],
+  ['orderLabels', ORDER_LABELS],
+  ['sellerNames', SELLER_NAMES],
+  ['access', SELLER_PAYOUT_ACCESS],
+  ['sheetWriter', SHEET_WRITER],
+  ['clock', CLOCK],
+];
+
+/** The orders of one payout, their export and the statement, for admins and for the seller. */
+function payoutOrdersUseCaseProvider<U>(type: PayoutOrdersUseCaseClass<U>): FactoryProvider<U> {
+  return {
+    provide: type,
+    inject: [USE_CASE_GATE, ...PAYOUT_ORDERS_PORTS.map(([, token]) => token)],
+    useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
+      new type(
+        gate,
+        Object.fromEntries(
+          PAYOUT_ORDERS_PORTS.map(([name], index) => [name, values[index]]),
+        ) as unknown as PayoutOrdersDependencies,
+      ),
   };
 }
 
@@ -502,6 +613,44 @@ function sellerPageListUseCaseProvider<U>(type: SellerPageListUseCaseClass<U>): 
   };
 }
 
+type MarketLedgerUseCaseClass<U> = new (gate: UseCaseGate, deps: MarketLedgerDependencies) => U;
+
+/** The Market-wide Ledger page and its export (accounting plan 2.3). */
+function marketLedgerUseCaseProvider<U>(type: MarketLedgerUseCaseClass<U>): FactoryProvider<U> {
+  return {
+    provide: type,
+    inject: [
+      USE_CASE_GATE,
+      UNIT_OF_WORK,
+      MARKET_LEDGER_READER,
+      ORDER_LABELS,
+      SELLER_NAMES,
+      STORE_NAME_SEARCH,
+      SHEET_WRITER,
+      CLOCK,
+    ],
+    useFactory: (
+      gate: UseCaseGate,
+      unitOfWork: MarketLedgerDependencies['unitOfWork'],
+      ledger: MarketLedgerDependencies['ledger'],
+      orderLabels: MarketLedgerDependencies['orderLabels'],
+      sellerNames: MarketLedgerDependencies['sellerNames'],
+      storeSearch: MarketLedgerDependencies['storeSearch'],
+      sheetWriter: MarketLedgerDependencies['sheetWriter'],
+      clock: MarketLedgerDependencies['clock'],
+    ) =>
+      new type(gate, {
+        unitOfWork,
+        ledger,
+        orderLabels,
+        sellerNames,
+        storeSearch,
+        sheetWriter,
+        clock,
+      }),
+  };
+}
+
 function disputeUseCaseProvider<U>(type: DisputeUseCaseClass<U>): FactoryProvider<U> {
   return {
     provide: type,
@@ -581,20 +730,26 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
   imports: [IdentityModule, ListsModule, SellersModule, TaxModule],
   controllers: [
     AdminCommissionController,
+    AdminLedgerController,
     AdminMarketCommissionController,
     SellerLedgerController,
     SellerExclusiveCommissionController,
     AdminPayoutTermsController,
     AdminPayoutHoldsController,
     AdminDisputesController,
+    AdminMoneyChecksController,
     AdminDisputeCasesController,
     SellerDisputesController,
     AdminPayoutsController,
+    AdminPayoutFundingController,
     SellerPayoutsController,
+    AdminPayoutOrdersController,
+    SellerPayoutOrdersController,
   ],
   providers: [
     ...[
       CountFailedPayouts,
+      CountMoneyDifferences,
       CountPayoutHolds,
       CountPayoutsToApprove,
       CountDisputesDue,
@@ -653,6 +808,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         CountDisputesOpened,
         CountPayoutsToApprove,
         ViewMoneyToSellers,
+        CountMoneyDifferences,
       ],
       useFactory: (
         failedPayouts: CountFailedPayouts,
@@ -663,6 +819,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         disputesOpened: CountDisputesOpened,
         payoutsToApprove: CountPayoutsToApprove,
         moneyToSellers: ViewMoneyToSellers,
+        moneyDifferences: CountMoneyDifferences,
       ) =>
         new CommissionPayoutsWorkQueueFacadeImplementation(
           failedPayouts,
@@ -673,6 +830,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           disputesOpened,
           payoutsToApprove,
           moneyToSellers,
+          moneyDifferences,
         ),
     },
     // Reporting's reads of the ledger (dashboards v2, phase 1, PR 4): rule `system`, read only.
@@ -797,6 +955,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     { provide: DISPUTE_SOURCE, useClass: LateBoundDisputeSource },
     { provide: ORDER_PAYMENT_LOOKUP, useClass: LateBoundOrderPaymentLookup },
     { provide: PAYMENTS_PAYOUTS, useClass: LateBoundPaymentsPayouts },
+    { provide: MONEY_CHECK_SOURCE, useClass: LateBoundMoneyCheckSource },
+    { provide: CREDIT_BOOKS, useClass: LateBoundCreditBooks },
     { provide: ORDER_LABELS, useClass: LateBoundOrderLabels },
     PersistenceModule.auditWriterFor('commission-payouts'),
     registerAuditActions('commission-payouts', COMMISSION_PAYOUTS_AUDIT_ACTIONS),
@@ -821,6 +981,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       SellerOrderPayoutAnchorQuery,
       SellerOrderReleaseQuery,
       RecordSellerCashbackReturn,
+      RecordSellerPoints,
       RecordRefund,
       RecordSellerOrderDelivered,
       PlaceSellerSuspendedHold,
@@ -877,6 +1038,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       ReconcileInstructions,
       ApplyTransferChange,
       ViewPayout,
+      ViewPayoutFunding,
       ApprovePayout,
       ViewNextPayout,
       ListOwnPayoutHolds,
@@ -884,9 +1046,21 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     ...[ViewSellerLedger, ExportSellerLedger, ListSellerPayoutHolds, ExportSellerPayoutHolds].map(
       (type) => sellerPageListUseCaseProvider(type as SellerPageListUseCaseClass<unknown>),
     ),
+    ...[ViewMarketLedger, ExportMarketLedger].map((type) =>
+      marketLedgerUseCaseProvider(type as MarketLedgerUseCaseClass<unknown>),
+    ),
     ...[ListOwnPayouts, ExportOwnPayouts].map((type) =>
       ownPayoutListUseCaseProvider(type as OwnPayoutListUseCaseClass<unknown>),
     ),
+    ...[
+      ListPayoutOrders,
+      ExportPayoutOrders,
+      ExportPayoutStatement,
+      ViewOwnPayout,
+      ListOwnPayoutOrders,
+      ExportOwnPayoutOrders,
+      ExportOwnPayoutStatement,
+    ].map((type) => payoutOrdersUseCaseProvider(type as PayoutOrdersUseCaseClass<unknown>)),
     ...[ListPayouts, ExportPayouts].map((type) =>
       payoutListUseCaseProvider(type as PayoutListUseCaseClass<unknown>),
     ),
@@ -898,11 +1072,62 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       PayoutHoldPlaceProbe,
       PayoutHoldReleaseProbe,
       DisputeAttributeProbe,
+      MoneyCheckCloseProbe,
     ].map((type): FactoryProvider => ({
       provide: type,
       inject: [USE_CASE_GATE],
       useFactory: (gate: UseCaseGate) => new type(gate),
     })),
+    ...[
+      ViewMoneyChecks,
+      ListMoneyDifferences,
+      ExportMoneyDifferences,
+      ViewMoneyDifference,
+      CloseMoneyDifference,
+    ].map((type): FactoryProvider => ({
+      provide: type,
+      inject: [
+        USE_CASE_GATE,
+        MoneyCheckCloseProbe,
+        ...ADMIN_MONEY_CHECK_PORTS.map(([, token]) => token),
+      ],
+      useFactory: (gate: UseCaseGate, close: MoneyCheckCloseProbe, ...values: unknown[]) =>
+        new type(gate, {
+          ...Object.fromEntries(
+            ADMIN_MONEY_CHECK_PORTS.map(([name], index) => [name, values[index]]),
+          ),
+          probes: { [COMMISSION_PAYOUTS_MONEY_CHECK_CLOSE.key]: close },
+        } as unknown as AdminMoneyCheckDependencies),
+    })),
+    {
+      provide: CheckMoney,
+      inject: [USE_CASE_GATE, ...MONEY_CHECK_PORTS.map(([, token]) => token)],
+      useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
+        new CheckMoney(
+          gate,
+          Object.fromEntries(
+            MONEY_CHECK_PORTS.map(([name], index) => [name, values[index]]),
+          ) as unknown as MoneyCheckDependencies,
+        ),
+    },
+    {
+      provide: CheckBooks,
+      inject: [USE_CASE_GATE, ...MONEY_BOOKS_PORTS.map(([, token]) => token)],
+      useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
+        new CheckBooks(
+          gate,
+          Object.fromEntries(
+            MONEY_BOOKS_PORTS.map(([name], index) => [name, values[index]]),
+          ) as unknown as MoneyBooksDependencies,
+        ),
+    },
+    // Accounting 1.3 and 1.4: the nightly comparison of our books with Stripe, and with each other,
+    // once per Market.
+    registerJobsFrom(
+      'commission-payouts',
+      [CheckMoney, CheckBooks],
+      (money: CheckMoney, books: CheckBooks) => [checkMoneyJob(money), checkBooksJob(books)],
+    ),
     // Package 6d: the payout run (every 15 minutes) and the reconciliation of instructed
     // transfers (every 5 minutes), once per Market under the scheduler's advisory lock.
     registerJobsFrom(
@@ -928,6 +1153,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         RecordSellerCashbackReturn,
         SellerOrderReleaseQuery,
         SellerOrdersLostToDisputes,
+        RecordSellerPoints,
       ],
       useFactory: (
         rates: CommissionRates,
@@ -941,6 +1167,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         cashbackReturn: RecordSellerCashbackReturn,
         release: SellerOrderReleaseQuery,
         lostToDisputes: SellerOrdersLostToDisputes,
+        sellerPoints: RecordSellerPoints,
       ) =>
         new CommissionPayoutsFacadeImplementation(
           rates,
@@ -954,6 +1181,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           cashbackReturn,
           release,
           lostToDisputes,
+          sellerPoints,
         ),
     },
   ],
@@ -973,6 +1201,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     ORDER_PAYMENT_LOOKUP,
     ApplyTransferChange,
     PAYMENTS_PAYOUTS,
+    MONEY_CHECK_SOURCE,
+    CREDIT_BOOKS,
     ORDER_LABELS,
     DISPUTE_CASE_SOURCES,
   ],

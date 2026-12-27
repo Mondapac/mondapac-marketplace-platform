@@ -205,26 +205,30 @@ export class InMemoryBehaviourEvents implements BehaviourEventRepository {
     );
   }
 
-  purgeBefore(
+  oldestBefore(market: MarketContext, of: 'account' | 'guest', before: Temporal.Instant) {
+    const old = this.rows
+      .filter((row) => row.marketId === market.marketId && row.subject.kind === of)
+      .map((row) => row.occurredAt)
+      .filter((at) => at.epochMilliseconds < before.epochMilliseconds)
+      .sort((a, b) => a.epochMilliseconds - b.epochMilliseconds);
+    return Promise.resolve(old[0] ?? null);
+  }
+
+  purgeBetween(
     market: MarketContext,
-    accountBefore: Temporal.Instant,
-    guestBefore: Temporal.Instant,
+    of: 'account' | 'guest',
+    from: Temporal.Instant,
+    to: Temporal.Instant,
   ) {
-    const before = (row: BehaviourEventRecord, edge: Temporal.Instant) =>
-      row.occurredAt.epochMilliseconds < edge.epochMilliseconds;
-    const accountEvents = this.remove(
-      (row) =>
-        row.marketId === market.marketId &&
-        row.subject.kind === 'account' &&
-        before(row, accountBefore),
+    return Promise.resolve(
+      this.remove(
+        (row) =>
+          row.marketId === market.marketId &&
+          row.subject.kind === of &&
+          row.occurredAt.epochMilliseconds >= from.epochMilliseconds &&
+          row.occurredAt.epochMilliseconds < to.epochMilliseconds,
+      ),
     );
-    const guestEvents = this.remove(
-      (row) =>
-        row.marketId === market.marketId &&
-        row.subject.kind === 'guest' &&
-        before(row, guestBefore),
-    );
-    return Promise.resolve({ accountEvents, guestEvents });
   }
 
   private remove(match: (row: BehaviourEventRecord & { readonly marketId: string }) => boolean) {

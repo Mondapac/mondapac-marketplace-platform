@@ -61,6 +61,8 @@ describe.each(TEST_MARKETS)('reporting event worker in market %s', (code) => {
     buyerFirstOrder: null,
     buyerFirstWithSeller: null,
     sellerRegistered: true,
+    shippingTaxRecorded: true,
+    platformRegistered: null,
   });
 
   const setup = (sources: Partial<ReportSources>) => {

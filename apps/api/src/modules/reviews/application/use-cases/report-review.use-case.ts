@@ -3,12 +3,12 @@ import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../p
 import { REVIEWS_SELLER_REPORT } from '../../contracts/permissions';
 import type { ReviewsFailure } from '../failures';
 import type { ReviewsDependencies } from '../reviews-dependencies';
-import { reportReview } from '../seller-flow';
+import { reportReview, type ReportedReview } from '../seller-flow';
 
 /** `reviews.report-review`: Reports a review of the shop to the moderators with a reason code; the shop cannot hide it. */
 export class ReportReview extends UseCase<
   { readonly reviewId?: unknown; readonly reasonCode?: unknown },
-  { readonly reported: true },
+  ReportedReview,
   ReviewsFailure
 > {
   static override readonly access: AccessDeclaration = {

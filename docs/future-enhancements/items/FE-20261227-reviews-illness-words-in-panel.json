@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261227-reviews-illness-words-in-panel",
+  "area": "admin",
+  "title": "Edit the illness words of disputed reviews in the admin panel",
+  "desc": "The words that make a review one about illness (reviews.illnessTerms in config/markets/<Market>.json) can be changed only in code. Give them a list in Settings > Reviews, as the blocked words have.",
+  "src": "PR of lawyer answer 15, 27 Dec 2026",
+  "date": "2026-12-27",
+  "trig": "When a review about illness is missed or a harmless one is hidden",
+  "prio": "متوسط",
+  "status": "موکول"
+}

@@ -20,6 +20,9 @@ minor units; the kind gives the direction. `market_id` and `tenant_id` are on ev
 | `refund-commission` | credit    | yes  | refund id  | same; carries the original `rate_bps` and the base reversed    |
 | `dispute-debit`     | debit     | no   | dispute id | an admin's dispute decision: the seller repays (package 8b)      |
 | `dispute-reinstate` | credit    | no   | dispute id | the reversal of that decision after a reinstatement            |
+| `seller-points`     | debit     | no   | charge id  | extra points a seller pays for (ADR-0081; closed)              |
+| `seller-points-tax` | debit     | no   | charge id  | the tax on top; carries the tax rate and the charge            |
+| `refund-seller-points`, `refund-seller-points-tax` | credit | no | charge id | what a later refund gives back of both |
 
 When the platform's carrier delivers (the seller order has a frozen delivery quote), the platform pays
 the carrier, so the delivery fee is not the seller's: ordering sends `shipping` 0 and no `shipping` row
@@ -29,7 +32,7 @@ none, a carrier order reverses only its goods, and any other order is refused as
 
 Balance = sales + shipping − commission − refunded sales − refunded shipping + refunded
 commission − dispute debits + dispute reinstated − seller cashback − commission tax + refunded
-commission tax (the last two: "Tax on the commission" below). It may be negative. The seller and admin ledger
+commission tax (the last two: "Tax on the commission" below) − seller points − tax on them, each less what was returned. It may be negative. The seller and admin ledger
 endpoints return these totals beside the rows.
 
 The unique key is `(market_id, seller_order_id, kind, order_line_id, source_id)` NULLS NOT
@@ -80,6 +83,10 @@ Design: G2 section 3.6 (state machine), 4.5 to 4.7 (planning, gate, run), 11 (re
 - `commission-payouts.reconcile-instructions`, every 5 minutes. Asks payments by key. A key payments
   never saw is sent by this job after the same re-check. After twice the send lease the key is
   fenced (`abandonTransfer`); after 15 minutes it is asked once more and closed as NOT_SENT.
+- `commission-payouts.check-money`, every hour, one night's work: compares the books with Stripe day by
+  day, stores the differences, alerts, and holds the payouts of a seller whose transfer differs. It
+  corrects nothing (design 4.9a; accounting 1.3). After Stripe it compares our own books: payouts with the
+  ledger and the journal, store credit with `wallet`'s book, commission rewards with their entries (4.9b).
 - Consumer of `payments.transfer-changed.v1`: a trigger only; the payout follows the state read by key.
 
 **Routes**
@@ -126,23 +133,22 @@ Design: G2 section 3.6 (state machine), 4.5 to 4.7 (planning, gate, run), 11 (re
 2. (closed, accounting 0.4) `lastBankChangeAt` comes from payments; `bankChangeKnown` is false when
    payments does not answer or the admin may not see payout accounts.
 3. Readiness shown to the seller comes from the cursor's last evaluation.
-4. No payable / in-transit journal accounts, so no daily reconciliation yet. Before live money.
+4. (accounting 1.2) Payable, in-transit, receivable and cash of payouts are posted in `payout_postings`.
+   The daily check is accounting 1.3. Before live money.
 5. No approval expiry.
 6. (closed, accounting 0.4) A payout above `maxTransferAmount` goes in parts: see below.
 7. (closed) Dispute decisions and holds now take the cursor lock.
 8. (closed) A net increase after approval now voids the approved payout; after an item was taken
    (not approved) it is still ignored: the seller is paid less, never more.
-9. `transfer-after-abandon` posting is not built: a late transfer for a NOT_SENT payout is retried to
-   dead-letter and alerts. Before live money.
-10. NOT_SENT or VOIDED money is proposed again (by design); safe only with 9.
+9. (closed, accounting 1.2) A late transfer for a NOT_SENT payout is posted and kept back: see below.
+10. NOT_SENT or VOIDED money is proposed again (by design); safe since 9 is closed.
 11. Acting-as is tested on the helper and by the exact 401 in the e2e.
 12. Access check uses `sellers.sellingEligibility` per seller instead of `accessStatesForPayout` +
     `PayoutAccessMapping` (not built); the batch "any anomaly drops the batch" rule is applied
     per payout, right before the send. Needs sign-off from Ali.
 13. The run evaluates at most 500 sellers per tick; `listByState(..., 100)` reads oldest first, so a
     backlog above 100 delays newer payouts (liveness, not money).
-14. `payout_state_history` is not built: a payout's transitions are kept only as its current state,
-    `state_changed_at` and the timing columns.
+14. Built since: `payout_state_history` (accounting 1.6, below).
 15. The events `payout-instructed.v1` and `payout-status-changed.v1` (design 6.3) are not published.
 
 ## Payouts above the limit per transfer (accounting 0.4, 2026-12-26)
@@ -162,8 +168,77 @@ split rules of `domain/payout.ts`. Migrations `20261225188310` and `202612251883
   approved: no role is seeded with it, and without it the approval answers 403
   `commission-payouts.payout.above-limit-not-allowed`.
 - Deploy every API node and worker before the admin panel: the panel reads `split` and `parts`.
-- Not in it: the expiry of an approval (accounting 1.6), the check of the platform's balance before a
-  run (1.1), and `FE-20261226-approval-names-bank-account`.
+- An approval ends at the seller's next slot (accounting 1.6, below). Not in it: `FE-20261226-approval-names-bank-account`.
+
+## The platform's balance before a payout run (accounting 1.1, 2026-12-27)
+
+Design: `docs/design/domain/commission-payouts.md` 4.15. Code: `application/payout-funding.ts`, used by
+`payout-run-flow.ts` (every 15 minutes) and `payout-reconcile-flow.ts`. Migration `20261225190700`.
+
+- The queue is by slot, not by when a payout was made or approved. An automatic payout without money is
+  not made; look at `payout_schedule_cursors.next_slot_at` in the past to see who waits.
+- After an alert `balance-short`: the money is usually on its way (`pending`). Nothing has to be done by
+  hand; the run pays when the balance is enough. If the pending amount does not cover it either, add money to the
+  platform's Stripe balance.
+- After `balance-unreadable`: check the Stripe key and Stripe's status. No payout is sent until it reads.
+- Deploy every API node and worker before the admin panel. A worker of the old version sends without
+  the check; Stripe's refusal is then the guard, as before.
+- A payout that waits for money gives the seller no reason, only "planned".
+- Before live payouts open: `FE-20261227-funding-notice-names-above-limit`.
+
+## The history of a payout, and when an approval ends (accounting 1.6, 2026-12-27)
+
+Design: `docs/design/domain/commission-payouts.md` 4.16, data 3.7. Migration `20261225190800`.
+
+- An approved payout that was not sent by the seller's next slot (at least 24 hours later) is
+  cancelled (`voided.approval-expired`) and planned again; somebody has to approve it again. When many end at once,
+  look at the Stripe balance first (above): they waited for money.
+- The first run after the deploy ends every approval that is already that old.
+- A seller for whom a payout was given up as not sent is asked about again before every payment. When its
+  transfer went out after all and is not posted, nothing is sent and `transfer-unmatched` comes every day:
+  look for the event `payments.transfer-changed.v1` that did not get through.
+- Before live payouts open: `FE-20261227-reconcile-first-call-fenced-check`.
+- The history is written by triggers. Nothing in the code writes it, and the application may not.
+- Run the migration while no payout run is due: payout writes wait for the backfill.
+- Deploy every API node and worker before the admin panel: the panel reads `history`.
+
+## Late transfers and the journal of payout money (accounting 1.2, 2026-12-27)
+
+Rules: docs/design/domain/commission-payouts.md 4.11a; table: docs/design/data/commission-payouts.md 3.3a.
+
+- **Release:** run the migration while no payout run is due (it holds payout writes; 34.6 s for 500,000 payouts), then
+  every API and worker node, then the admin panel. The panel reads `lateTransfer`, which an older API does not send.
+- **Gates before live payouts to sellers:** every node on this version; a posted way to pay out a seller's credit;
+  the nightly check of accounting 1.3; dead-lettered `payments.transfer-changed.v1` events replayed, never dropped; the
+  account change asked about again before a late transfer is netted.
+- **Alerts:** `transfer-after-abandon` (a late transfer was posted) and `seller-owed` (payouts kept back more than the
+  seller owes). They name the seller, not the payout: FE-20261227-payout-alert-names-payout.
+- A hold for a changed payout account is released by an admin on the seller's payouts, like any other hold.
+
+## The nightly comparison with Stripe (accounting 1.3, 2026-12-27)
+
+Rules: docs/design/domain/commission-payouts.md 4.9a and docs/design/domain/payments.md 4.13; tables:
+docs/design/data/commission-payouts.md 3.3b.
+
+- **Release: the first night looks 31 days back and can place holds.** An old difference in a seller's transfer
+  holds every payout of that seller, also approved ones not sent yet, until an admin releases the hold. Tell the
+  people who approve payouts before the job runs on a server, and look at the alerts the morning after.
+- **Release:** migration 20261225191250 fails when two transfer rows name the same Stripe transfer. That is a fault in
+  the books to look at, never rows to delete.
+- The API and worker nodes can be released in any order. Without a test key every check is "not run" and an admin is
+  told once a night.
+
+## The page Money checks (accounting 1.4, 2026-12-27)
+
+Rules: docs/design/domain/commission-payouts.md 4.9b; tables: docs/design/data/commission-payouts.md 3.3c.
+
+- Routes (`commission-payouts/admin/money-checks`): the checks, `differences` (super list), `differences/export`,
+  `differences/:id` and `POST differences/:id/close` (protected key, two-step code, audited).
+- **Release: update all workers together.** A worker of accounting 1.3 does not know the book checks and would look
+  for their differences at Stripe.
+- **Release:** neither key is in a role. Give `commission-payouts.money-check.view` to the people who watch the money,
+  and `.close` to the few who may say that a cause is known.
+- The first night reads whole books and can find old differences. They hold nobody.
 
 ## Review in System requests (Admin Inbox, area money)
 
@@ -197,8 +272,9 @@ seller order (Hassan L-6), so a chargeback the platform bore still cancels the c
 
 ## Saved filters (super list phase 4, PR10)
 
-The admin Payouts list (`admin.commission-payouts.payouts`, key `commission-payouts.payout.view`)
-and the admin Disputes list (`admin.commission-payouts.disputes`, key
+The admin Payouts list (`admin.commission-payouts.payouts`, key `commission-payouts.payout.view`),
+the Money checks list (`admin.commission-payouts.money-differences`, key
+`commission-payouts.money-check.view`, accounting 1.4) and the admin Disputes list (`admin.commission-payouts.disputes`, key
 `commission-payouts.dispute.view`) have saved filters through `lists`
 (`application/saved-filters/list-definitions.ts`). Sharing one with every admin needs the new
 unprotected key `commission-payouts.saved-filter.share`; no role is seeded with it. The seller
@@ -354,6 +430,21 @@ sales without GST: $15.00 commission and $1.50 tax, $16.50 taken.
   before 3.4 writes the first row; after that row nobody goes back to a version before 3.3 (it would skip the
   kind and pay the seller too much), and the down of the migration refuses.
 
+## Extra points a seller pays for (marketing plan PR 6.8, ADR-0081, 2026-12-26)
+
+`recordSellerPoints` of the facade (rule `system`, loyalty only) debits a seller order for the extra points its shop gave,
+or credits a part of it back. **Nothing calls it with real points yet**: the gate in `loyalty` is closed.
+
+- One charge a seller order, at most its sales; returns up to what was charged. Anything else is
+  `ledger-inconsistent` and writes nothing. Under the seller's cursor lock, once per `entryId`.
+- The tax is rounded half up on the charge. A return gives back the charge's tax less the tax on what is left, so a full
+  return ends at zero. No tax row when it is zero.
+- A debit that comes after the payout of its order lowers the next payout, as a refund does.
+- The cap of what a dispute can take back (`sellerShareOf`) leaves the charge out, as it does the seller cashback.
+- `totals` of the ledger has `sellerPoints` and `sellerPointsTax`, each less what was returned. The panels show the two
+  tiles only once there is such a row.
+- No `ledger-recorded` event: reporting does not know the kinds (FE-20261226-shop-points-in-reports).
+
 ## Payouts to approve in the dashboard's work queue (dashboard added cards PR 1, 2026-12-25)
 
 `commission-payouts.count-payouts-to-approve` (`commission-payouts.payout.view`, platform admins
@@ -394,6 +485,23 @@ Every accounting list, badge and payout-run read was measured on large synthetic
 added, `dispute_cases (market_id, order_id)`: the seller filter, the store search and the order search
 of the Disputes list use it. The numbers, the indexes not added and the size at which to measure again:
 docs/design/data/commission-payouts.md 6.3.
+
+## The Market-wide Ledger page (accounting PR 2.3, 2026-12-27)
+
+`GET commission-payouts/admin/ledger` and `/export` list the ledger rows of every seller of a Market (key
+`commission-payouts.settlement.view`). Two reads; no route changes or deletes a row. Code: `application/market-ledger-flow.ts`,
+`infrastructure/prisma-market-ledger.reader.ts`; panel `apps/admin/src/ledger`.
+
+- **Bounded or not.** With `from` and `to` at most 31 days apart, `sellerId` or `q`, the list has page numbers, every sort and
+  every filter. Without one it is newest recorded first with Previous and Next, and only `side` may narrow it; anything else
+  is refused with `needs-bound`. The panel knows the same rule (`market-ledger-query.ts`) and never sends such a query. Why
+  31 days: docs/design/data/commission-payouts.md 6.3.
+- **A new kind of row** must be added to `LEDGER_KINDS`. Until a node or a panel knows it, the row is still listed: its
+  direction is null (never guessed), the panel shows "Unknown kind: ..." and the amount without a sign. A filter by side leaves it out.
+- **Search.** A store name and an order reference are looked up before the read unit and fail closed. More than 200
+  matching stores are refused (`too-broad`), not listed in part.
+- **Export.** At most 10,000 rows, found by reading 10,001 ids and never by a count. The rows are read in chunks of 500.
+- **Release:** the index of migration 20261225188910 first, then the API, then the admin panel.
 
 ## Links and menu counters of the accounting pages (accounting PR 0.3, 2026-12-27)
 

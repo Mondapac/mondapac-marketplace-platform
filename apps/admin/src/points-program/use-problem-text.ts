@@ -37,7 +37,7 @@ const KNOWN = [
 ] as const;
 
 /** A problem in words, by the last part of its path and its code. */
-export function useProblemText({ currency, limits }: PointsProgram) {
+export function useProblemText({ currency, limits, noticeDays }: PointsProgram) {
   const t = useTranslations('points-program.error');
   const locale = useLocale();
   return (path: string, code: string, least = ''): string => {
@@ -51,6 +51,7 @@ export function useProblemText({ currency, limits }: PointsProgram) {
       : t(known, {
           example: exampleAmount(currency),
           least,
+          days: noticeDays,
           percent: percentOf(limits.maxReturnBps),
         });
   };

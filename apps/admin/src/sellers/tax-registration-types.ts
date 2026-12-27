@@ -94,6 +94,24 @@ export interface TaxBuying {
   readonly differenceCloses?: boolean;
 }
 
+export const TAX_REPORT_REFUSALS = ['no-document', 'document-unclear', 'other-status'] as const;
+export type TaxReportRefusal = (typeof TAX_REPORT_REFUSALS)[number];
+
+/** What the seller itself reported and nobody has settled; it has no effect by itself. */
+export interface TaxOpenReport {
+  readonly id: string;
+  readonly version: number;
+  readonly registered: boolean;
+  /** `YYYY-MM-DD`; null when the seller says that the answer in force is right. */
+  readonly effectiveFrom: string | null;
+  readonly createdAt: string;
+  /**
+   * `matched`: the register agreed and the status runs from then; `effectiveFrom` is an earlier day
+   * nobody has decided about.
+   */
+  readonly status: 'open' | 'matched';
+}
+
 export interface TaxRegistration {
   readonly sellerId: string;
   readonly stage: 'approved' | 'application' | 'none';
@@ -102,6 +120,8 @@ export interface TaxRegistration {
   readonly answer: TaxAnswer | null;
   /** Null for a seller that is not approved; an older API does not send it. */
   readonly buying?: TaxBuying | null;
+  /** An older API leaves it out. */
+  readonly report?: TaxOpenReport | null;
   /** Newest first, corrected ones included. */
   readonly periods: readonly TaxPeriod[];
   readonly lookup: 'configured' | 'none';

@@ -12,6 +12,10 @@ import {
   ACCESS_DECISION_REPOSITORY,
   type AccessDecisionRepository,
 } from '../../application/ports/access-decision.repository';
+import {
+  REAPPLY_ALLOWANCE_REPOSITORY,
+  type ReapplyAllowanceRepository,
+} from '../../application/ports/reapply-allowance.repository';
 import { ROLE_SEED, type RoleSeed } from '../../application/ports/role-seed';
 import {
   SELLER_ACCESS_REPOSITORY,
@@ -35,6 +39,7 @@ import {
 } from '../../application/ports/step-up.repository';
 import { CheckedInRoleSeed } from '../seed/checked-in-role-seed';
 import { PrismaAccessDecisionRepository } from './prisma-access-decision.repository';
+import { PrismaReapplyAllowanceRepository } from './prisma-reapply-allowance.repository';
 import { PrismaSellerAccessRepository } from './prisma-seller-access.repository';
 import { PrismaStepUpRepository } from './prisma-step-up.repository';
 import { PrismaSellerTeamReader } from './prisma-seller-team.reader';
@@ -69,6 +74,15 @@ export const sellerProviders: readonly FactoryProvider[] = [
     inject: [PrismaService, SUBJECT_KEY_SERVICE],
     useFactory: (prisma: PrismaService, subjectKeys: SubjectKeyService): AccessDecisionRepository =>
       new PrismaAccessDecisionRepository(prisma, subjectKeys),
+  },
+  {
+    // Sellers design R-7: one more application, its reason sealed as a decision's.
+    provide: REAPPLY_ALLOWANCE_REPOSITORY,
+    inject: [PrismaService, SUBJECT_KEY_SERVICE],
+    useFactory: (
+      prisma: PrismaService,
+      subjectKeys: SubjectKeyService,
+    ): ReapplyAllowanceRepository => new PrismaReapplyAllowanceRepository(prisma, subjectKeys),
   },
   {
     // Slice 11: the seller team list's member read.

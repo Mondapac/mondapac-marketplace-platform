@@ -307,6 +307,8 @@ model IdentitySellerAccess {
   stateChangedAt DateTime                     @map("state_changed_at") @db.Timestamptz(6)
   /// Re-applications since the last approval; the limit is Market policy (D 3.3).
   reapplyCount   Int                          @map("reapply_count") @db.SmallInt
+  /// An admin allowed one more application past the limit (sellers design R-7), not used yet.
+  extraReapply   Boolean                      @default(false) @map("extra_reapply")
   /// When identity.seller-registered.v1 was recorded (M4); NULL while the purge may delete it.
   registeredAt   DateTime?                    @map("registered_at") @db.Timestamptz(6)
   /// When a never-approved seller was erased (sellers design R-9); the row stays for its decisions.
@@ -321,6 +323,7 @@ model IdentitySellerAccess {
   sessions       IdentitySession[]
   invitations    IdentityInvitation[]
   decisions      IdentityAccessDecision[]
+  reapplyAllowances IdentityReapplyAllowance[]
 
   /// The target of composite foreign keys (data design C3).
   @@unique([marketId, sellerId])
@@ -828,6 +831,28 @@ model IdentityAccessDecision {
   /// reconciliation, `= ANY`; Mojtaba on PR #204).
   @@index([marketId, basisId])
   @@map("access_decisions")
+  @@schema("identity")
+}
+
+/// One more application, allowed by an admin to a seller past the re-application limit (sellers
+/// design R-7; data design 3.17). Append-only, as access_decisions; not a decision, because the
+/// seller stays rejected.
+model IdentityReapplyAllowance {
+  /// UUIDv7.
+  id                 String               @id @db.Uuid
+  marketId           String               @map("market_id") @db.VarChar(8)
+  tenantId           String               @map("tenant_id")
+  sellerId           String               @map("seller_id") @db.Uuid
+  /// Personal (free text), encrypted under the seller's subject key; for admins only.
+  reasonCiphertext   String               @map("reason_ciphertext")
+  /// Plain id (C4).
+  allowedByAccountId String               @map("allowed_by_account_id") @db.Uuid
+  allowedAt          DateTime             @map("allowed_at") @db.Timestamptz(6)
+  sellerAccess       IdentitySellerAccess @relation(fields: [marketId, sellerId], references: [marketId, sellerId], onDelete: Restrict, onUpdate: Restrict)
+
+  /// The allowances of a seller (Owner tab, last activity), and the RESTRICT check.
+  @@index([marketId, sellerId, allowedAt])
+  @@map("reapply_allowances")
   @@schema("identity")
 }
 

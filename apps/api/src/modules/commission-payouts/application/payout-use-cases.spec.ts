@@ -16,6 +16,8 @@ import {
 } from '../../../../test/support/commission-payouts-dispute-fakes';
 import {
   FixedPayoutPolicy,
+  MARKET_CURRENCIES,
+  MemoryPayoutFunding,
   MemoryPayouts,
   NetLedger,
   ScriptedAccess,
@@ -32,7 +34,7 @@ import { loadMarketConfigs } from '../../../platform/market-config/market-config
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import { COMMISSION_PAYOUTS_AUDIT_ACTIONS } from '../domain/audit';
 import { openPayout, type Payout, type PayoutItem } from '../domain/payout';
-import { latestSlot } from '../domain/payout-schedule';
+import { latestSlot, slotsBetween } from '../domain/payout-schedule';
 import { UnwiredPayoutPrerequisites } from '../infrastructure/unwired-payout-prerequisites';
 import { spendStepUp } from './step-up';
 import type { PayoutTermsOverrideRecord } from './ports/payout-terms.repository';
@@ -170,6 +172,7 @@ describe.each([['AU'], ['ZZ']] as const)('payouts in market %s', (code) => {
   let access: ScriptedAccess;
   let prerequisites: ScriptedPrerequisites;
   let payments: ScriptedPayments;
+  let funding: MemoryPayoutFunding;
   let security: RecordingSecurityEvents;
   let names: FakeSellerNames;
   let labels: FakeOrderLabels;
@@ -185,7 +188,11 @@ describe.each([['AU'], ['ZZ']] as const)('payouts in market %s', (code) => {
     ledger = new NetLedger();
     access = new ScriptedAccess();
     prerequisites = new ScriptedPrerequisites();
-    payments = new ScriptedPayments();
+    payments = new ScriptedPayments(
+      (m) => MARKET_CURRENCIES[m.marketId]!,
+      () => clock.now(),
+    );
+    funding = new MemoryPayoutFunding();
     payments.instructAnswer = { kind: 'accepted', transferExecutionId: TRANSFER };
     security = new RecordingSecurityEvents();
     names = new FakeSellerNames();
@@ -196,6 +203,7 @@ describe.each([['AU'], ['ZZ']] as const)('payouts in market %s', (code) => {
       unitOfWork: new FakeUnitOfWork(),
       payouts,
       cursors: stores.cursors,
+      funding,
       ledger: ledger.asRepository(),
       anchors: stores.anchors,
       holds: stores.holds,
@@ -454,7 +462,7 @@ describe.each([['AU'], ['ZZ']] as const)('payouts in market %s', (code) => {
       expect(local(after).offsetNanoseconds).toBe(11 * 3600e9);
     });
 
-    it('makes one payout for several missed slots, at the latest one', async () => {
+    it('makes one payout for several missed slots, in the place of the first one, and answers them all', async () => {
       await addSeller();
       await addOrder(ORDER_1, 20000n);
       clock.set(Temporal.Instant.from(fixture.runAt).add({ hours: 384 }));
@@ -467,7 +475,11 @@ describe.each([['AU'], ['ZZ']] as const)('payouts in market %s', (code) => {
         clock.now(),
       )!;
       expect(payouts.rows.size).toBe(1);
-      expect(only().slotAt.toString()).toBe(latest.toString());
+      const missed = slotsBetween(terms, fixture.zone, T0, clock.now());
+      expect(missed.length).toBeGreaterThan(1);
+      expect(only().slotAt.toString()).toBe(missed[0]!.toString());
+      const { lastSlotAt } = await cursor();
+      expect(lastSlotAt.toString()).toBe(latest.toString());
     });
 
     it('skips a seller with no approved zone, alerts once and never uses the Market zone', async () => {
@@ -592,8 +604,8 @@ describe.each([['AU'], ['ZZ']] as const)('payouts in market %s', (code) => {
       }
       const summary = await run();
       expect(summary).toMatchObject({ evaluated: 120, created: 120 });
-      expect(Math.max(...limits)).toBe(100);
-      expect(limits.length).toBeGreaterThanOrEqual(2);
+      // 100 new ones each time: room is added for those already seen, which may still be due.
+      expect(limits).toEqual([100, 200, 220]);
     });
 
     it('does not read or write another Market', async () => {
@@ -1084,7 +1096,11 @@ describe.each([['AU'], ['ZZ']] as const)('payouts in market %s', (code) => {
       ledger.set(SELLER_A, PRIOR_ORDER, 7000n);
       clock.advance(Temporal.Duration.from({ minutes: 15 }));
       await run();
-      expect(only()).toMatchObject({ state: 'voided', outcomeCode: 'voided.amount-changed' });
+      // The slot is still open: the new amount waits for an admin now, not a week later.
+      expect([...payouts.rows.values()].slice(1)).toMatchObject([
+        { state: 'voided', outcomeCode: 'voided.amount-changed' },
+        { state: 'awaiting-approval', transfer: 17000n, slotAt: payout.slotAt },
+      ]);
       expect(payments.instructed).toEqual([]);
     });
 
@@ -1500,6 +1516,7 @@ describe.each([['AU'], ['ZZ']] as const)('payouts in market %s', (code) => {
         accountReadiness: 'ready',
         lastBankChangeAt: null,
         items: [{ sellerOrderId: ORDER_1, amount: { amountMinor: 20000n } }],
+        orderCount: 1,
       });
       expect(detail.limits).toEqual({
         perTransfer: { amountMinor: 500_000n, currency: fixture.currency },
@@ -1520,7 +1537,9 @@ describe.each([['AU'], ['ZZ']] as const)('payouts in market %s', (code) => {
       labels.onRead = admins.onRead = () => expect(unit.open).toBe(0);
       const waiting = must(await view(payoutId));
       expect(waiting.approval).toBeNull();
-      expect(waiting.items).toHaveLength(101);
+      // The answer names the first 100 orders; the orders list of the payout has them all.
+      expect(waiting.items).toHaveLength(100);
+      expect(waiting.orderCount).toBe(101);
       expect(waiting.items.every((i) => i.reference === null && i.orderId === null)).toBe(true);
       const order = id<'Order'>(0x101);
       for (const [n, sellerOrderId] of all.entries()) {
@@ -1540,7 +1559,11 @@ describe.each([['AU'], ['ZZ']] as const)('payouts in market %s', (code) => {
       admins.names.set(ADMIN, 'Dana Ali');
       const named = must(await view(payoutId));
       expect(named.approval).toMatchObject({ approvedByName: 'Dana Ali' });
-      expect(new Set(named.items.map((i) => i.reference)).size).toBe(101);
+      expect(named.history).toMatchObject([
+        { state: 'awaiting-approval', admin: null, outcomeCode: null },
+        { state: 'approved', admin: { accountId: ADMIN, name: 'Dana Ali' }, outcomeCode: null },
+      ]);
+      expect(new Set(named.items.map((i) => i.reference)).size).toBe(100);
       expect(named.items.every((i) => i.orderId === order)).toBe(true);
     });
 

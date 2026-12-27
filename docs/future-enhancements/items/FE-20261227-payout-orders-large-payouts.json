@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261227-payout-orders-large-payouts",
+  "area": "admin",
+  "title": "A stricter limit or a stored breakdown for payouts of very many orders",
+  "desc": "The orders list and the statement of a payout work the whole payout out on every request (about 2 s at 11,000 orders, 9.5 s at 50,000 before the last speed-up). Only the general request limit applies. Add a limit per session or a stored, paged breakdown.",
+  "src": "Accounting PR 2.4, reviews of Mojtaba and Hassan",
+  "date": "2026-12-27",
+  "trig": "when one payout passes 5,000 orders",
+  "prio": "پایین",
+  "status": "موکول"
+}

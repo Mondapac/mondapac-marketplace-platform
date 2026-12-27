@@ -9,7 +9,8 @@ const toInstant = (date: Date | null): Temporal.Instant | null =>
   date === null ? null : Temporal.Instant.fromEpochMilliseconds(date.getTime());
 
 /**
- * {@link WalletWorkQueueCountReader} over Prisma: one aggregate and one count, times only.
+ * {@link WalletWorkQueueCountReader} over Prisma: an aggregate and a count of the credit requests and of the
+ * settlements that wait for a second admin, times only.
  * A request past its expiry that the sweep has not closed yet can no longer be decided, so it is
  * not counted. Reads the pending rows only.
  */
@@ -21,16 +22,28 @@ export class PrismaWalletWorkQueueCountReader implements WalletWorkQueueCountRea
     now: Temporal.Instant,
     staleBefore: Temporal.Instant,
   ): Promise<WorkQueueCount> {
-    const requests = this.prisma.tx(market).walletAdminCreditRequest;
+    const tx = this.prisma.tx(market);
+    const requests = tx.walletAdminCreditRequest;
+    const settlements = tx.walletCreditSettlementRequest;
     const where = {
       marketId: market.marketId,
       status: 'pending',
       expiresAt: { gt: toDate(now) },
     };
-    const [all, overdue] = await Promise.all([
+    const late = { ...where, requestedAt: { lt: toDate(staleBefore) } };
+    const [all, overdue, settling, settlingLate] = await Promise.all([
       requests.aggregate({ where, _count: { _all: true }, _min: { requestedAt: true } }),
-      requests.count({ where: { ...where, requestedAt: { lt: toDate(staleBefore) } } }),
+      requests.count({ where: late }),
+      settlements.aggregate({ where, _count: { _all: true }, _min: { requestedAt: true } }),
+      settlements.count({ where: late }),
     ]);
-    return { count: all._count._all, overdue, oldestAt: toInstant(all._min.requestedAt) };
+    const oldest = [all._min.requestedAt, settling._min.requestedAt]
+      .filter((date) => date !== null)
+      .sort((a, b) => a.getTime() - b.getTime())[0];
+    return {
+      count: all._count._all + settling._count._all,
+      overdue: overdue + settlingLate,
+      oldestAt: toInstant(oldest ?? null),
+    };
   }
 }

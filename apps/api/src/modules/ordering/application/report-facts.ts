@@ -88,6 +88,10 @@ export function sellerOrderReportFacts(
       sellerOrder.shippingTax,
       sellerOrder.shippingTaxInclusive,
     ),
+    // A delivery that cost nothing holds no tax, whoever placed it: that is known.
+    shippingTaxRecorded:
+      sellerOrder.shippingTax !== null || sellerOrder.shipping === sellerOrder.shippingDiscount,
+    platformRegistered: order.platformRegistered,
     paidAt: order.status === 'confirmed' ? order.confirmedAt : null,
     cancelledAt: order.status === 'cancelled' ? order.cancelledAt : null,
     shippedAt: sellerOrder.shippedAt,

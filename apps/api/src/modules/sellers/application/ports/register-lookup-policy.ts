@@ -21,10 +21,18 @@ export type RegisterLookupSettings =
       readonly marketDailyBudget: number;
       /** The Market's list of legal suffixes dropped from names before they are compared. */
       readonly legalSuffixes: readonly string[];
+      /**
+       * Whether the Seller Owner is shown the name the register holds (ADR-0071 decision 3.2): true
+       * only when the Market's configuration says so, after the register's terms were checked.
+       */
+      readonly showsRegisteredName: boolean;
     };
 
 export interface RegisterLookupPolicy {
-  /** Never falls back to another Market's values; a Market with no register is `none`. */
+  /**
+   * Read on every request, never kept by a caller: the register's access key may come or go while the
+   * stack runs. Never falls back to another Market's values; a Market with no register is `none`.
+   */
   settingsOf(market: MarketContext): RegisterLookupSettings;
 }
 

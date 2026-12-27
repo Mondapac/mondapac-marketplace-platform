@@ -25,6 +25,7 @@ import { OrderingModule } from './ordering';
 import { PaymentsModule } from './payments';
 import { CommissionPayoutsModule } from './commission-payouts';
 import { CommissionPayoutsDisputesModule } from './commission-payouts/disputes-binding.module';
+import { OrderingPlacedOrdersModule } from './ordering/placed-orders-binding.module';
 import { DisputeEvidenceModule } from './commission-payouts/dispute-evidence.module';
 import { CommissionPayoutsUsualCommissionModule } from './commission-payouts/usual-commission-binding.module';
 import { MarketingPaymentsModule } from './marketing/payments-binding.module';
@@ -140,6 +141,7 @@ export const BINDING_MODULES = [
   CommissionPayoutsDisputesModule,
   DisputeEvidenceModule,
   CommissionPayoutsUsualCommissionModule,
+  OrderingPlacedOrdersModule,
   MarketingPaymentsModule,
   PromotionsOrderEventsModule,
   MembershipsOrderEventsModule,

@@ -1,3 +1,4 @@
+import { FakeRetentionPeriods } from '../support/fake-retention-periods';
 import { ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id } from '@mondapac/shared-kernel';
 import {
@@ -75,6 +76,7 @@ describe.each(TEST_MARKETS)('the shopping funnel in market %s (database)', (code
       stores: new FakePublishedStores(),
       outbox: new RecordingEngagementOutbox(),
       ids,
+      retention: new FakeRetentionPeriods(),
       clock,
     };
     store = new PrismaEngagementStore(db.service);

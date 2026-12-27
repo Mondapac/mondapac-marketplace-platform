@@ -104,6 +104,8 @@ describe('nothing writes the tax on the commission yet', () => {
       `${INFRASTRUCTURE}/prisma-dispute.repository.ts`,
       `${INFRASTRUCTURE}/prisma-ledger-report.reader.ts`,
       store,
+      `${INFRASTRUCTURE}/prisma-market-ledger.reader.ts`,
+      `${INFRASTRUCTURE}/prisma-payout-order.reader.ts`,
       `${INFRASTRUCTURE}/prisma-released-sales.reader.ts`,
       `${INFRASTRUCTURE}/prisma-seller-page-list.reader.ts`,
     ]);
@@ -149,11 +151,15 @@ describe('nothing writes the tax on the commission yet', () => {
       'apps/api/src/modules/commission-payouts/domain/ledger.ts',
       'apps/api/src/modules/commission-payouts/presentation/commission-payouts.dto.ts',
       'apps/api/src/modules/reporting/domain/ledger.ts',
+      // The nightly check of the payouts with the ledger: a SELECT (accounting 1.4).
+      // The SELECT behind the report of Mondapac's own GST (tax PR 2.2); the scan above holds it to that.
+      'apps/api/src/platform/persistence/named-statements.ts',
     ]);
     expect(naming([...packages, ...scripts], /commission-tax/)).toEqual([]);
     // The CHECKs that let the readers' tests insert a row, and nothing else.
     expect(naming(migrations, /commission-tax/)).toEqual([
       expect.stringMatching(/_ledger_commission_tax_kinds\/migration\.sql$/),
+      expect.stringMatching(/_ledger_seller_points_kinds\/migration\.sql$/),
     ]);
     // Nobody takes the kinds from the list instead of naming them.
     expect(naming([...api, ...packages, ...scripts], /READ_ONLY_KINDS/)).toEqual([

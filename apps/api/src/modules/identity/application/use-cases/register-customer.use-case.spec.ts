@@ -351,10 +351,7 @@ const policy: IdentityMarketPolicy = {
     throw new Error('sign-up reads no sign-in throttle');
   },
   mailThrottles: () => ({ account: MAIL, origin: MAIL }),
-  signInRecordRetentionDays: () => 90,
-  erasedEmailMarkDays: () => 730,
   linkLifetimeMinutes: () => 1440,
-  unverifiedAccountRetentionDays: () => 7,
   mailSender: () => ({ address: 'no-reply@example.test', name: 'Test' }),
   marketTimezone: () => 'UTC',
   invitationLifetimeMinutes: () => null,

@@ -10,6 +10,7 @@ import type { AccessDecision } from '../../../../platform/authz';
 import { createUseCaseGate } from '../../../../platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../../platform/market-config/market-registry';
+import { OrdersPlacedIn } from './orders-placed-in.use-case';
 import { PLACED_IN_MAX_SPANS, SellerOrdersPlacedIn } from './seller-orders-placed-in.use-case';
 
 // The number an admin sees before a tax registration change (ADR-0073 decision 2.7). The counting
@@ -38,8 +39,8 @@ describe.each(['AU', 'ZZ'])('SellerOrdersPlacedIn in market %s', (code) => {
     }),
   );
   const asked: unknown[] = [];
-  const useCase = (held: readonly string[]) =>
-    new SellerOrdersPlacedIn(
+  const parts = (held: readonly string[]) =>
+    [
       createUseCaseGate(markets, {
         check: (_context, { rule }): Promise<AccessDecision> =>
           Promise.resolve(
@@ -55,9 +56,14 @@ describe.each(['AU', 'ZZ'])('SellerOrdersPlacedIn in market %s', (code) => {
             asked.push(call);
             return Promise.resolve(4);
           },
+          countOrdersPlacedIn: (...call: readonly unknown[]) => {
+            asked.push(call);
+            return Promise.resolve(7);
+          },
         },
       } as never,
-    );
+    ] as const;
+  const useCase = (held: readonly string[]) => new SellerOrdersPlacedIn(...parts(held));
   beforeEach(() => void (asked.length = 0));
 
   it('answers the number to who may change the tax registration, in its own Market', async () => {
@@ -88,6 +94,27 @@ describe.each(['AU', 'ZZ'])('SellerOrdersPlacedIn in market %s', (code) => {
     expect(await useCase([KEY]).execute(admin, input)).toEqual({
       ok: false,
       error: { code: 'validation.failed' },
+    });
+  });
+
+  describe("of the whole Market, for a change of Mondapac's own registration", () => {
+    const OWN = 'tax.own-registration.manage';
+    const all = (held: readonly string[]) => new OrdersPlacedIn(...parts(held));
+
+    it('answers the number to who may change that registration, and to nobody else', async () => {
+      expect(await all([OWN]).execute(admin, { spans: [SPAN] })).toEqual({ ok: true, value: 7 });
+      expect(asked).toEqual([[market, [SPAN]]]);
+      expect(await all([KEY]).execute(admin, { spans: [SPAN] })).toMatchObject({
+        ok: false,
+        error: { code: 'access.denied' },
+      });
+    });
+
+    it('refuses a question without a span of time', async () => {
+      expect(await all([OWN]).execute(admin, { spans: [] })).toEqual({
+        ok: false,
+        error: { code: 'validation.failed' },
+      });
     });
   });
 });

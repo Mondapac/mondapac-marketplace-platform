@@ -57,9 +57,18 @@ export interface OwnPayout {
 
 /** One row of the payout list: the payout and what the row Actions menu may offer. */
 export interface OwnPayoutRow extends OwnPayout {
-  /** The API's row actions; today only `open`, which the panel has no page for. */
+  /** The API's row actions; today only `open`, the payout's own page. */
   readonly actions: readonly string[];
 }
+
+/** One payout on its own page: GET commission-payouts/seller/payouts/:id. */
+export interface OwnPayoutDetail extends OwnPayout {
+  readonly orderCount: number;
+}
+
+/** The page of one payout. */
+export const payoutHref = (payoutId: string): string =>
+  `/earnings/payouts/${encodeURIComponent(payoutId)}`;
 
 /** The seller's payouts per status, and all of them (`counts.all`). */
 export type OwnPayoutCounts = Readonly<Record<'all' | PayoutStatus, number>>;

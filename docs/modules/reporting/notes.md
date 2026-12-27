@@ -1524,9 +1524,7 @@ yet. PR 2.3 adds the page, its permission and its HTTP reads on `SELLER_TAX_READ
   a Market whose prices exclude tax, such a line's amount is short by the tax nobody saved.
 - **Delivery is Mondapac's**, never the seller's, so it is not in this table, and a refund of the delivery alone has no row:
   the refunds counted here can be fewer than the credit notes.
-  Never add a seller's tax and Mondapac's. **For PR 2.2:** Mondapac's delivery tax is on `reporting.seller_orders` and
-  `reporting.refunds` with the Market's day, which is the right day for it. But `shipping_tax_amount` there is 0 also
-  when ordering has no delivery tax (null, on orders placed before it was recorded): 2.2 must tell the two apart first.
+  Never add a seller's tax and Mondapac's, whose data is in the next section.
 - **The day is the seller's own** (ADR-0073 decision 9): the sale on its paid day, the refund on its own day, in the zone
   the seller had when the fact was first written. The zone stays with the row; a seller who moves keeps the past.
   Without an approved zone it is the Market's, also for good. So these days can differ from the sales report's, which are
@@ -1552,6 +1550,53 @@ old worker can record a sale without its tax fact after the pass has walked it; 
 fills it. After any rollback of the code, once the new code runs again and no old worker does, delete the Market's `tax-sales`
 and `tax-refunds` rows of `backfill_progress` as the migration role: the passes run again and fill only what is missing. Release
 order: migration, then API and worker.
+
+## Mondapac's own tax: supplies and costs (tax section PR 2.2, 2026-12-27)
+
+The data of the other card of Analytics > Tax: what Mondapac owes on its commission and its deliveries, less the tax on
+what it buys. Nothing shows it yet: PR 2.3 adds the page, its permission and its HTTP reads on `OWN_TAX_READER`. Migrations
+`reporting_own_tax_facts` and `reporting_own_tax_facts_validate`. No tax is worked out here: every figure is one that an
+order, a ledger row, a courier invoice or a Stripe fee has on record, and one that is missing is counted, never 0.
+
+| Row | From | Its day (Market zone) | Tax not known when |
+| --- | --- | --- | --- |
+| Commission, and its refunds | `ledger_entries` | the ledger row's: paid, or refunded | no `commission-tax` row covers it, unless Mondapac was not registered |
+| Delivery | `seller_orders` | paid | `shipping_tax_recorded` is false |
+| Delivery refunds | `refunds` | refunded | the order's delivery tax is not known |
+| Courier invoices | `courier_invoices` | the day on the invoice | `billed_tax_amount` is null |
+| Card and dispute fees | `fee_charges` | charged | `tax_amount` is null |
+
+- **0 or unknown.** `seller_orders.shipping_tax_recorded` tells a delivery taxed at 0 (true) from one whose tax nobody saved
+  (false, and `shipping_tax_amount` is then 0). A delivery that cost nothing is true.
+- **Mondapac's registration** is `seller_orders.platform_status`, frozen on the order (ADR-0073 decision 6.4). `unknown` is not
+  "not registered". A refund takes the status of its seller order. A delivery keeps its saved tax in every status, so one
+  without it is always missing; a commission of an order placed while not registered rightly has none
+  (`domain/own-tax.ts`).
+- **Commission tax** is a ledger row beside the commission, whose base is that commission (tax PR 3.4 writes them; an
+  order placed before that, or while the adviser's topic was closed, has none and counts as missing it for good). It is on record when the bases cover the
+  commission of the seller order in the period; both rows are posted at one moment, so on one day.
+- **Fees count on the day they were charged**, not on the order's as in Net revenue, and in the currency of the Stripe
+  balance. So these rows do not add up to Net revenue. Stripe's fees outside orders are not recorded anywhere.
+  Payments' ids are the key: whoever empties `payments.fee_charges` to read Stripe again empties `reporting.fee_charges` too,
+  or every fee counts twice.
+- **A courier invoice counts whole**, disputed charges too, as the paper states it; a credit note is below zero and a voided
+  one is 0. A tax an admin enters after Confirm sends no event: the nightly reconcile brings it in.
+- `supplies` joins reporting's own tables in the named statement `reporting.own-tax-supplies`, so it needs a read-write unit
+  though it only reads. `costs` takes the days on which Mondapac was registered; a cost on another day is not claimed.
+
+**Writers.** The sales writer fills the two columns with the fact, the invoice writer the invoice's; the net revenue writer
+copies the fees of an order (insert-only, a fee that says something else is refused) before it locks the order's row.
+
+**History.** `own-tax-sales` (sales backfill) records again the paid seller orders without a `platform_status`;
+`fee-charges` (net revenue backfill, after `net-revenue`) reads every paid order once more; `invoice-tax` (in the delivery
+cost backfill job) records every confirmed invoice again.
+
+**For PR 2.3:** show no figure until every row of `OWN_TAX_BACKFILL_KINDS` has `finished_at` and `failed_facts` 0, and say how
+many documents have no tax on record and how many orders have unknown fees (`ordersWithUnknownFees`: every order paid up to
+the end of the period (look at its EXPLAIN on a large Market first), because a dispute brings a fee months later, on a day nobody knows until it is read). Before release: the
+migrations, then the API and the workers, and no old worker may run on: it can leave an old answer in `fees_complete`.
+After any rollback of the code, once the new code runs again and no old worker does, delete the
+Market's three rows above from `backfill_progress` as the migration role.
 
 ## The seller sign-up funnel (seller sign-up PR 4.2, 2026-12-26)
 

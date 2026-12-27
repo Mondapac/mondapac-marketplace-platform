@@ -30,6 +30,12 @@ const files = [
   ...readdirSync(path.join(src, 'disputes'))
     .filter((name) => /\.tsx?$/.test(name) && !name.includes('.spec.'))
     .map((name) => path.join(src, 'disputes', name)),
+  ...readdirSync(path.join(src, 'ledger'))
+    .filter((name) => /\.tsx?$/.test(name) && !name.includes('.spec.'))
+    .map((name) => path.join(src, 'ledger', name)),
+  ...readdirSync(path.join(src, 'money-checks'))
+    .filter((name) => /\.tsx?$/.test(name) && !name.includes('.spec.'))
+    .map((name) => path.join(src, 'money-checks', name)),
   ...readdirSync(path.join(src, 'reviews'))
     .filter((name) => /\.tsx?$/.test(name) && !name.includes('.spec.'))
     .map((name) => path.join(src, 'reviews', name)),
@@ -43,6 +49,8 @@ const files = [
   ...readdirSync(path.join(src, 'payouts', 'holds'))
     .filter((name) => /\.tsx?$/.test(name) && !name.includes('.spec.'))
     .map((name) => path.join(src, 'payouts', 'holds', name)),
+  // The orders of one payout.
+  path.join(src, 'payouts', 'orders', 'payout-orders.tsx'),
   path.join(src, 'commission', 'ledger-card.tsx'),
   ...readdirSync(path.join(src, 'commission', 'ledger'))
     .filter((name) => /\.tsx?$/.test(name) && !name.includes('.spec.'))
@@ -157,7 +165,12 @@ describe('every path the wallet, dispute, review moderation, account deletion, s
         'GET wallet/admin/credit-requests',
         'POST wallet/admin/credit-requests/:id/approve',
         'POST wallet/admin/credit-requests/:id/reject',
+        'POST wallet/admin/customers/:id/settlements',
+        'GET wallet/admin/settlements/waiting',
+        'POST wallet/admin/settlements/:id/approve',
+        'POST wallet/admin/settlements/:id/reject',
         'GET commission-payouts/admin/disputes',
+        'GET commission-payouts/admin/ledger',
         'GET reviews/admin/moderation/list',
         'GET reviews/admin/moderation/:id',
         'POST reviews/admin/moderation/:id/publish',
@@ -168,6 +181,11 @@ describe('every path the wallet, dispute, review moderation, account deletion, s
         'POST reviews/admin/moderation/:id/photos/:id/remove',
         'GET commission-payouts/admin/disputes/:id',
         'POST commission-payouts/admin/disputes/:id/seller-orders/:id/decision',
+        // Accounting 1.4: the money checks and the differences they found.
+        'GET commission-payouts/admin/money-checks',
+        'GET commission-payouts/admin/money-checks/differences',
+        'GET commission-payouts/admin/money-checks/differences/:id',
+        'POST commission-payouts/admin/money-checks/differences/:id/close',
         'GET commission-payouts/admin/dispute-totals',
         'GET commission-payouts/admin/dispute-owners',
         'GET commission-payouts/admin/disputes/:id/work',

@@ -5,11 +5,12 @@ import { ACCESS_DENIED_STATUS } from '../../../platform/authz';
 import type { MembersFailure } from '../application/use-cases/list-points-members.use-case';
 import type { RedeemFailure } from '../application/use-cases/redeem-points.use-case';
 import type { ProgramFailure } from '../application/use-cases/view-program.use-case';
+import type { ShopPointsFailure } from '../application/use-cases/view-shop-points-price.use-case';
 
 // The error format `{ statusCode, code, details? }` of the loyalty routes, their closed input and the
 // status of each refusal. A log line holds codes only, never the name of the points.
 
-type Failure = ProgramFailure | RedeemFailure | MembersFailure;
+type Failure = ProgramFailure | RedeemFailure | MembersFailure | ShopPointsFailure;
 
 const STATUS: Readonly<
   Record<Exclude<Failure['code'], keyof typeof ACCESS_DENIED_STATUS>, number>
@@ -35,6 +36,8 @@ const STATUS: Readonly<
   'loyalty.own-account': 409,
   'loyalty.correction-waiting': 409,
   'loyalty.correction-limit': 409,
+  'loyalty.shop-points-closed': 409,
+  'loyalty.shop-points-changed': 409,
   'batch.too-large': 413,
 };
 

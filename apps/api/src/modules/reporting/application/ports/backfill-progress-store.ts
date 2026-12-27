@@ -12,6 +12,9 @@ export const NET_REVENUE_BACKFILL_KIND = 'net-revenue';
 export const REFERRAL_CREDITS_BACKFILL_KIND = 'referral-credits';
 export const ADMIN_CREDITS_BACKFILL_KIND = 'admin-credits';
 export const POINTS_CREDITS_BACKFILL_KIND = 'points-credits';
+/** The kinds of the passes for Mondapac's own tax (tax section, PR 2.2): Stripe's fees, courier invoices. */
+export const FEE_CHARGES_BACKFILL_KIND = 'fee-charges';
+export const INVOICE_TAX_BACKFILL_KIND = 'invoice-tax';
 /** The backfills that start when they are deployed, each with its own row and window end. */
 export type OwnBackfillKind =
   | typeof LEDGER_BACKFILL_KIND
@@ -20,7 +23,9 @@ export type OwnBackfillKind =
   | typeof NET_REVENUE_BACKFILL_KIND
   | typeof REFERRAL_CREDITS_BACKFILL_KIND
   | typeof ADMIN_CREDITS_BACKFILL_KIND
-  | typeof POINTS_CREDITS_BACKFILL_KIND;
+  | typeof POINTS_CREDITS_BACKFILL_KIND
+  | typeof FEE_CHARGES_BACKFILL_KIND
+  | typeof INVOICE_TAX_BACKFILL_KIND;
 export type BackfillKind = SalesBackfillKind | OwnBackfillKind;
 
 /** Where the history backfill of one kind of fact stands in one Market. */

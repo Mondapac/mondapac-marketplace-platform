@@ -36,9 +36,13 @@ in Market configuration).
    the values, the start and the version it follows. If any of these moved, the code does not fit.
 2. There are no drafts. A change is cancelled until one minute before its start, the last of the chain first, and never
    edited. Rows are never deleted, by rights and by trigger, for the owner of the table too.
-3. Keys `settings.law-rules.view` and `.manage` are protected. While "Second admin required" is on, no change is
-   scheduled, because this page has no step for a second admin yet. One admin may still cancel a change when that
-   takes nothing away (ADR-0073 decision 10.2).
+3. Keys `settings.law-rules.view` and `.manage` are protected.
+4. While "Second admin required" is on (ADR-0073 decision 10.2), one admin **proposes** and another **approves**: a
+   change, a cancellation that takes something away, and the end of a legal hold. The proposal needs no code: it changes
+   nothing. The approver sees the same preview, worked out again at that moment, and gives a two-step code for that
+   proposal. Everything is checked again then, and the notice counts from the approval. There is one open proposal
+   per rule, any admin may withdraw it, and rows are closed once and never changed or deleted. Placing a legal hold and
+   a cancellation that takes nothing away stay with one admin, because they only keep or stop.
 
 ### 3. Notice
 1. A change that takes something away starts at least 72 hours after it is decided, and one that shortens how long
@@ -51,6 +55,7 @@ in Market configuration).
    admin is told.
 3. What replaces a version that cannot be read needs the longest notice of its rule.
 4. Every admin who may change rules gets a bell notice when one of these is scheduled or cancelled.
+   A proposal of a second-admin step rings it too, so that somebody approves it.
    Cancelling where a version cannot be read is possible at once, and counts as one of these.
 
 ### 4. Reading a rule
@@ -62,7 +67,20 @@ in Market configuration).
    deletes) comes through a port it declares and they bind.
 4. The answer is for now. A reader of past periods adds a moment to the question when it is built.
 
-### 5. Not here
+### 5. Retention periods (added with the retention rules, 2026-12-26)
+1. How long records are kept is a rule each: `tax-status-evidence`, `seller-applications`, `email-mark`, `sign-in-records`,
+   `unverified-accounts`, `behaviour`, `diet-reports`. The clean-ups ask through a port in `platform/`, because `identity`
+   imports no module, and again before every batch.
+2. A **legal hold** on one of them stops its clean-up and leaves the rule alone. Only the statement, file or account
+   that is being deleted at that moment still goes. Its end starts 30 days after it is
+   decided, like a shorter period. Decisions are rows that are only added; anything unreadable counts as on hold.
+3. A hold is about the clean-ups. What a person asks to have erased is erased.
+4. Before a shorter period is scheduled, the admin sees how many of the records there now it deletes on its first
+   day, or that this is not known.
+5. Whether a clean-up may run at all can stay a switch of the Market file, where conditions of the code come first
+   (`sellers.applicationRetention.purge`).
+
+### 6. Not here
 GST rates, GST statuses, adviser answers (ADR-0073); commission and payout terms, which are business decisions;
 switches of refunds; anything `evaluateClaim` reads (ADR-0012); limits that keep the platform safe.
 

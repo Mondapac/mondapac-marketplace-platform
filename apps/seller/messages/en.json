@@ -117,7 +117,9 @@
       "order-alerts-device-words": "mute, volume, sound off, test sound, silence, ring",
       "team-members": "Team members",
       "certificates": "Certificates",
-      "certificates-words": "halal certificate, certification, renew certificate, badge"
+      "certificates-words": "halal certificate, certification, renew certificate, badge",
+      "gst-status": "GST status",
+      "gst-status-words": "tax, GST registration, registered for GST, ABN, business register"
     },
     "empty-hint": "Check the spelling or try a shorter word."
   },
@@ -182,6 +184,8 @@
     "inviteCustomersWords": "invite link, QR code, share, sign-ups",
     "exclusivePerks": "Exclusive perks",
     "exclusivePerksWords": "cashback, exclusive discount, lower commission, loyalty, reward",
+    "extraPoints": "Extra points",
+    "extraPointsWords": "loyalty points, bonus points, reward buyers, points on products",
     "referSeller": "Refer a seller",
     "referSellerWords": "refer a shop, invite a store, referral, invite code, reward"
   },
@@ -533,7 +537,8 @@
     },
     "still": "Your store stays approved. You can still prepare products, send the orders you have and get paid.",
     "contact": "Email {email}",
-    "subject": "GST status of my store"
+    "subject": "GST status of my store",
+    "page": "Open GST status"
   },
   "tasks": {
     "title": "Today's tasks",
@@ -1505,7 +1510,8 @@
         "show-all": "Show all",
         "show-all-of": "Show all: {title}"
       },
-      "zone": "{place} time"
+      "zone": "{place} time",
+      "not-matched-next": "You can't send your application until this is fixed. Change your {identifierLabel} below."
     },
     "edit-warning": {
       "banner": "Your application is waiting for review. If you change anything, it is withdrawn and you'll need to send it again.",
@@ -1620,6 +1626,25 @@
         "no-name": "Your store name",
         "later": "You add your logo and a short text later."
       }
+    },
+    "register-name": {
+      "title": "Registered to",
+      "question": "Is this your business?",
+      "individual": "This is a sole trader, so the register holds a person's name.",
+      "yes": "Yes, this is my business",
+      "no": "No",
+      "changed": "The register shows another name now. Check it again.",
+      "what-differs": "What is different?",
+      "change-number": "Change {identifierLabel}",
+      "name-differs": "The {identifierLabel} is right, the name is different",
+      "back": "Back to the question",
+      "found": "Found in the official register",
+      "filled": "Filled from the official register",
+      "filled-in": "Business name filled in: <b>{name}</b>",
+      "type-differs": "Enter the name of your business. A reviewer will compare it with the register.",
+      "type-it": "We couldn't fill in the name. Enter it yourself, and a reviewer will check it.",
+      "removed": "The name went with the number you changed. Enter the name of your business.",
+      "unanswered": "Answer the question about your business, or enter its name."
     }
   },
   "catalog": {
@@ -5150,7 +5175,9 @@
       "disputes": "Disputes",
       "seller-cashback": "Cashback to exclusive customers",
       "commission-tax": "Tax on commission",
-      "refunded-commission-tax": "Tax on commission returned"
+      "refunded-commission-tax": "Tax on commission returned",
+      "seller-points": "Extra points for buyers",
+      "seller-points-tax": "Tax on extra points"
     },
     "col": {
       "when": "Date",
@@ -5170,7 +5197,11 @@
       "cashback-seller": "Cashback to exclusive customers",
       "refund-cashback-seller": "Cashback returned",
       "commission-tax": "Tax on commission",
-      "refund-commission-tax": "Tax on commission returned"
+      "refund-commission-tax": "Tax on commission returned",
+      "seller-points": "Extra points for buyers",
+      "seller-points-tax": "Tax on extra points",
+      "refund-seller-points": "Extra points returned",
+      "refund-seller-points-tax": "Tax on extra points returned"
     },
     "more": "Load more",
     "more-failed": "More rows could not be loaded. Try again.",
@@ -5628,17 +5659,21 @@
     },
     "report": {
       "action": "Report",
-      "intro": "Tell the platform why this review breaks the rules. A person reviews every report; nothing changes on the page until then.",
+      "intro": "Tell the platform why this review breaks the rules. A person reads every report, and the review stays on the page until then. Only a review about illness can be hidden while we check it.",
       "reason-label": "Reason",
       "reason": {
         "personal-information": "It shows personal information",
         "abusive": "It is abusive",
         "irrelevant": "It is not about the product or the service",
         "not-a-purchase": "The customer did not buy this",
-        "extortion": "It threatens a bad review unless I give something"
+        "extortion": "It threatens a bad review unless I give something",
+        "illness-disputed": "It says my product made someone sick, and that is not true"
       },
       "send": "Send report",
+      "illness-note": "If the review is about illness, we can hide it until a person at Mondapac has checked it, and we then tell the customer. If it breaks no rule, we show it again and do not hide the same words a second time.",
       "sent": "Report sent",
+      "sent-visible": "Report sent. The review stays on the page while we check it.",
+      "sent-hidden": "Report sent. The review is hidden until we have checked it.",
       "sent-badge": "Reported",
       "title": "Report \"{name}\"?"
     },
@@ -6376,6 +6411,108 @@
       "action": "Open counter screen"
     }
   },
+  "gst-status": {
+    "title": "GST status",
+    "registered": "Registered for GST",
+    "not-registered": "Not registered for GST",
+    "current": {
+      "title": "Your GST status",
+      "status": "Status we use",
+      "none": "We don't have your GST status yet. Tell us below.",
+      "none-waiting": "We don't have a confirmed GST status yet. We are checking your report."
+    },
+    "since": {
+      "registered": "Registered for GST since {date}",
+      "not-registered": "Not registered for GST since {date}"
+    },
+    "state": {
+      "settled": "Confirmed",
+      "differs": "Different in the business register",
+      "not-checked": "Not confirmed yet"
+    },
+    "state-about": {
+      "settled": "If this changes, tell us below.",
+      "differs": "The business register shows a different status. Tell us below which one is right.",
+      "differs-by": "The business register shows a different status. Tell us below which one is right, and settle it by {date}.",
+      "not-checked": "We haven't confirmed this status yet. You can send it again below, or email us a document that shows it.",
+      "waiting": "We are checking your report. Until then, we use this status.",
+      "waiting-by": "The business register shows a different status. We are checking your report. This has to be settled by {date}, so email your document soon.",
+      "differs-late": "The business register shows a different status. It had to be settled by {date}. Tell us below which one is right.",
+      "waiting-late": "The business register shows a different status. It had to be settled by {date}. We are checking your report. Email your document now."
+    },
+    "report": {
+      "title": "Your last report",
+      "answer": "You told us",
+      "from": "{status} from {date}",
+      "sent": "Sent",
+      "closed": "Closed",
+      "status": {
+        "open": "Waiting for our check",
+        "matched": "Accepted",
+        "recorded": "Accepted",
+        "turned-down": "Not accepted",
+        "withdrawn": "Taken back"
+      },
+      "about": {
+        "open": "We haven't confirmed this status yet. Email us a document that shows it, for example a letter from the tax office. Until we have checked it, your status stays as it is. We don't email you the result, so check this page again in a few days.",
+        "matched": "The business register shows the same status.",
+        "recorded": "We checked your document.",
+        "withdrawn": "You took this report back, so nothing changed.",
+        "matched-later": "The business register shows the same status. We use it from the date under Your GST status, not from the date you gave. If it should start earlier, email us a document.",
+        "recorded-later": "We checked your document. We use this status from the date under Your GST status, not from the date you gave. If it should start earlier, email us a document."
+      },
+      "refusal": {
+        "no-document": "We didn't get a document that shows this status. Your status stays as it is. You can email the document and send a new report.",
+        "document-unclear": "The document you sent doesn't clearly show this status. Your status stays as it is. You can email another document and send a new report.",
+        "other-status": "Our check showed a different status from the one you sent. The status under Your GST status is the one we use. If it is wrong, email us a document and send a new report."
+      },
+      "address": "Send your document to"
+    },
+    "form": {
+      "title": "Report a change",
+      "description": "Nothing changes until the business register shows the same status, or we have checked a document you email us. Orders you already have stay as they are. Mondapac doesn't decide whether you must register for GST.",
+      "question": "What is your GST status now?",
+      "started": "Date your GST registration started",
+      "ended": "Date your GST registration ended",
+      "date-help": "Today or an earlier date.",
+      "send": "Send report",
+      "yes": "Registered",
+      "no": "Not registered"
+    },
+    "field": {
+      "choose": "Choose your GST status.",
+      "unchanged": "We already have this status, and it is confirmed.",
+      "date-missing": "Enter the date.",
+      "date-future": "Enter today or an earlier date.",
+      "date-wrong": "Check this date. Use a date from 1 January 1970 to today."
+    },
+    "error": {
+      "open-exists": "You already have an open report. We loaded the newest details.",
+      "not-open": "This report was closed in the meantime. We loaded the newest details.",
+      "stale": "Your GST status changed in the meantime. We loaded the newest details. Check them and try again.",
+      "too-many": "You can send three reports in 24 hours. Try again tomorrow, or email us.",
+      "throttled": "Too many tries. Wait a minute and try again.",
+      "denied": "Only the store owner can report a GST change.",
+      "unavailable": "We couldn't send this. Try again in a moment."
+    },
+    "sent": "Report sent",
+    "sent-matched": "The business register agrees. Your GST status is confirmed.",
+    "taken-back": "Report taken back",
+    "take-back": {
+      "action": "Take report back",
+      "title": "Take this report back?",
+      "body": "We stop checking your report “{report}”. Your GST status stays as it is.",
+      "confirm": "Take back",
+      "cancel": "Keep report"
+    },
+    "subject": "GST status of my store",
+    "email-document": "Email a document to {email}",
+    "no-access": {
+      "title": "You don't have access to the GST status",
+      "body": "Only the store owner can see and report the GST status."
+    },
+    "email": "Email a document"
+  },
   "store-status": {
     "label": "{line}. Store status",
     "loading": "Checking the store status…",
@@ -6903,7 +7040,8 @@
         "for": "Actions for {name}",
         "copy-id": "Copy payout ID",
         "copied": "Payout ID copied",
-        "copy-failed": "Couldn't copy. Select the ID and copy it."
+        "copy-failed": "Couldn't copy. Select the ID and copy it.",
+        "open": "Open payout"
       },
       "bulk": {
         "button": "Bulk action",
@@ -6958,6 +7096,162 @@
         "title": "No payouts in this view",
         "body": "Payouts with this status appear here."
       }
+    },
+    "orders": {
+      "title": "Orders in this payout",
+      "no-access": "You don't have access to the orders of this payout.",
+      "loading": "Loading orders",
+      "tabs": "Order views",
+      "tab": {
+        "all": "All",
+        "refunded": "With refunds",
+        "other": "With other lines"
+      },
+      "order": "Order {id}",
+      "unknown": "Not known",
+      "rate-range": "{from} to {to}",
+      "with-other": "Includes other: {amount}",
+      "col": {
+        "order": "Order",
+        "sales": "Sales",
+        "delivery": "Delivery",
+        "commission": "Commission",
+        "rate": "Commission rate",
+        "refunds": "Refunds",
+        "net": "Net",
+        "other": "Other",
+        "paid": "Paid on",
+        "order-id": "Order ID"
+      },
+      "search": {
+        "label": "Search orders",
+        "placeholder": "Order reference or ID"
+      },
+      "chip-search": "Search: {text}",
+      "filter": {
+        "title": "Filter orders",
+        "name": {
+          "paid": "Paid on",
+          "minAmount": "Net at least",
+          "maxAmount": "Net at most"
+        }
+      },
+      "sort": {
+        "by": "Sort by",
+        "order": "Order",
+        "field": {
+          "paid": "Paid on",
+          "net": "Net",
+          "sales": "Sales",
+          "commission": "Commission",
+          "refunds": "Refunds"
+        },
+        "date": {
+          "first": "Newest first",
+          "second": "Oldest first"
+        },
+        "amount": {
+          "first": "Highest first",
+          "second": "Lowest first"
+        },
+        "charge": {
+          "first": "Largest first",
+          "second": "Smallest first"
+        }
+      },
+      "sorted": "Sorted by {field}, {order}",
+      "match": "{count, plural, one {# order matches} other {# orders match}}",
+      "range": "{from}–{to} of {total}",
+      "too-many": "More than {limit} orders match. Add a search or a filter to see the rest.",
+      "error": {
+        "unavailable": "The orders could not be loaded. Check your connection and try again.",
+        "refused": "The search or filter cannot be used. Type a whole order reference or ID, or change the filter."
+      },
+      "empty": {
+        "title": "No orders here",
+        "body": "No order of this payout is in this view.",
+        "no-match": "No orders match",
+        "no-match-help": "Change the search or the filters, or clear them."
+      },
+      "select": {
+        "page": "Select all orders on this page",
+        "page-short": "Select all on this page",
+        "row": "Select {name}"
+      },
+      "selection": {
+        "selected": "{count, plural, one {# order selected} other {# orders selected}}",
+        "all": "{count, plural, one {The # matching order is selected} other {All # matching orders are selected}}",
+        "all-open": "All matching orders are selected",
+        "select-all": "Select all {count, number} matching",
+        "select-all-open": "Select all matching",
+        "clear": "Clear selection"
+      },
+      "bulk": {
+        "button": "Bulk action",
+        "selected": "{count, plural, one {# order selected} other {# orders selected}}",
+        "all-open": "All matching orders selected",
+        "export": "Export…"
+      },
+      "actions": {
+        "header": "Actions",
+        "for": "Actions for {name}",
+        "open-order": "Open order"
+      },
+      "export": {
+        "title": "Export orders",
+        "body": "The file holds every order the current view, search and filters match, in the list’s order.",
+        "body-selected": "{count, plural, one {The file holds the selected order.} other {The file holds the # selected orders.}}",
+        "legend": "File format",
+        "csv": "CSV",
+        "csv-help": "Plain text. Opens in any spreadsheet or tool.",
+        "xlsx": "XLSX",
+        "xlsx-help": "An Excel workbook. Every cell is plain text, so nothing runs as a formula.",
+        "confirm": "Export",
+        "cancel": "Cancel",
+        "pending": "Preparing the file",
+        "done": "File downloaded",
+        "too-large": "More than {max} orders match. Narrow the filter and export again, or download the statement, which holds every order.",
+        "unavailable": "The file could not be made. Try again in a moment."
+      },
+      "totals": {
+        "title": "Totals of the whole payout",
+        "net": "Net of all orders",
+        "netted": "Kept against what you owed",
+        "transfer": "Transfer",
+        "without-parts": "{count, plural, one {# order shows only its net amount: its sales and charges are not in the sums above.} other {# orders show only their net amounts: their sales and charges are not in the sums above.}}"
+      }
+    },
+    "statement": {
+      "button": "Download statement",
+      "title": "Download statement",
+      "body": "One file with every order in this payout, the totals, what was kept and the amount transferred. It is not a tax invoice.",
+      "legend": "File format",
+      "csv": "CSV",
+      "csv-help": "Plain text. Opens in any spreadsheet or tool.",
+      "xlsx": "XLSX",
+      "xlsx-help": "An Excel workbook with the same rows.",
+      "confirm": "Download",
+      "cancel": "Cancel",
+      "pending": "Preparing the statement",
+      "done": "Statement downloaded",
+      "denied": "You don't have access to this statement.",
+      "failed": "The statement could not be made. Try again in a moment."
+    },
+    "detail": {
+      "page-title": "Payout",
+      "title": "Payout {id}",
+      "back": "Earnings",
+      "not-found-title": "Payout not found",
+      "not-found": "This payout is not in your list. Open it from your payout history.",
+      "unavailable": "The payout could not be loaded. Try again.",
+      "status": "Status",
+      "on": "Payout on",
+      "earned": "Net of all orders",
+      "kept": "Kept against what you owed",
+      "transfer": "Transfer",
+      "orders": "Orders",
+      "details": "Details",
+      "summary": "Summary"
     }
   },
   "settings": {
@@ -7011,7 +7305,8 @@
         "stock-locations": "Stock locations",
         "order-alerts": "Order alerts",
         "team": "Members",
-        "certificates": "Certificates"
+        "certificates": "Certificates",
+        "gst-status": "GST status"
       }
     },
     "load-error": {
@@ -8143,6 +8438,23 @@
           }
         ]
       },
+      "earnings-payouts-payoutId": {
+        "title": "Payout",
+        "about": "One payout: what each order in it gave, what was kept against what you owed, and the amount sent.",
+        "good": [
+          "The commission rate of an order is the one stored with it when the customer paid. A later change of your rate does not change it.",
+          "A refund made after this payout is taken from a later one.",
+          "Other is disputes, cashback you funded and tax on the commission.",
+          "Download statement gives one file with every order and the totals. It is not a tax invoice.",
+          "Dates and times are in your store's time zone ({zone})."
+        ],
+        "related": [
+          {
+            "label": "Payout account",
+            "href": "/accounting/payout-account"
+          }
+        ]
+      },
       "accounting-payout-account": {
         "title": "Payout account",
         "about": "Where your payouts go.",
@@ -8277,6 +8589,25 @@
         ],
         "related": []
       },
+      "extra-points": {
+        "title": "Extra points",
+        "about": "Buyers get more points on your products, and you pay for those points.",
+        "good": [
+          "You pay when an order can no longer be returned, not when it is placed.",
+          "You keep the price you saved with, until you save again.",
+          "Turning it off counts for new orders. Earlier orders keep their extra points."
+        ],
+        "related": [
+          {
+            "label": "Discounts",
+            "href": "/discounts"
+          },
+          {
+            "label": "Earnings",
+            "href": "/earnings"
+          }
+        ]
+      },
       "refer-a-seller": {
         "title": "Refer a seller",
         "about": "Invite another shop to sell on Mondapac. The rewards are a lower commission.",
@@ -8353,6 +8684,17 @@
           "You don't need a certificate to send your seller application.",
           "Available to you lists the certificates you can apply for. Open one to see its requirements before you start.",
           "If we haven't approved an issuer for your certificate yet, you can suggest one when you add it."
+        ],
+        "related": []
+      },
+      "settings-gst": {
+        "title": "GST status",
+        "about": "The GST status we use for your store, and how to tell us that it changed.",
+        "good": [
+          "A report changes nothing by itself. Your status changes when the business register shows the same status, or when we have checked a document you emailed us.",
+          "When the business register shows your new status, it counts from that moment. When we check a document, it counts from the start date we record. Orders you already have stay as they are.",
+          "You can have one open report at a time. Take it back if you made a mistake.",
+          "Mondapac doesn't decide whether you must register for GST. Ask your accountant or tax adviser."
         ],
         "related": []
       },
@@ -10238,6 +10580,61 @@
         "not-eligible": "Your store can't use this invite code. Clear this field to go on.",
         "unavailable": "We can't check invite codes right now. Save again: we try once more, and you go on either way. You can add the code until your store is approved."
       }
+    }
+  },
+  "extra-points": {
+    "title": "Extra points",
+    "no-access": {
+      "title": "Extra points are not available",
+      "body": "Shops cannot give extra points now, or your role cannot open this page."
+    },
+    "loading": "Loading your extra points",
+    "failed": "Couldn’t load your extra points.",
+    "closed": "Shops cannot give extra points now. Buyers get none on new orders. If you leave yours on, it starts again at the price you saved with when shops can give them again. You can turn it off now.",
+    "reload": "Load again",
+    "give": {
+      "title": "What buyers get",
+      "on": "Give extra points",
+      "on-help": "Buyers get them on top of the points from Mondapac, and you pay for them. Counts for orders placed after you save.",
+      "per": "Extra points for each {amount}",
+      "points": "{count, plural, one {# point} other {# points}}",
+      "products": "On which products",
+      "all": "All my products",
+      "chosen": "Chosen products",
+      "field": "Products",
+      "chosen-help": "Up to {max, number} products.",
+      "none-chosen": "Choose at least one product, or choose All my products.",
+      "no-products": "{count, plural, one {# chosen product. You need access to offers to change it.} other {# chosen products. You need access to offers to change them.}}"
+    },
+    "cost": {
+      "title": "What it costs you",
+      "old-price": "You pay {agreed} for 100 points, the price when you last saved. The price is now {now}. It counts for you once you save again.",
+      "new-price": "Saving also changes your price for 100 points from {agreed} to {now}.",
+      "pay-only": "You pay",
+      "price": "Price of 100 points, without tax",
+      "points": "Extra points on a sale of {goods}",
+      "pay": "The extra points, before tax",
+      "tax": "Tax on top",
+      "all": "You pay in total",
+      "rule": {
+        "when": "You pay when the order can no longer be returned. It is taken from your payouts, usually the one for that order, but not always.",
+        "refund": "If you refund goods later, you get back what you paid for the extra points on them.",
+        "kept": "Your price for 100 points stays the same until you save again.",
+        "unused": "Points that a buyer never uses are not paid back.",
+        "new-orders": "A change counts for new orders only. Orders placed before keep the points and the price they had.",
+        "less": "Delivery and what a buyer pays with store credit earn no extra points. Nor does what your own team buys in your shop."
+      }
+    },
+    "save": "Save",
+    "save-price": "Save at the new price",
+    "saved": "Extra points saved",
+    "saved-off": "Extra points turned off",
+    "problem": {
+      "changed": "The price or your extra points just changed. Load again and check them before you save.",
+      "closed": "Shops cannot give extra points now. Nothing was saved.",
+      "check": "Choose fewer points or other products. Nothing was saved.",
+      "denied": "Your role cannot change this.",
+      "generic": "Something went wrong. Nothing was saved."
     }
   }
 }

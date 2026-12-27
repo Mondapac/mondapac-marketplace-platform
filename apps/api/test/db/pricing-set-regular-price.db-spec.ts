@@ -453,6 +453,7 @@ describe.each(TEST_MARKETS)(
       const racing: PriceSeriesRepository = {
         findByKey: (m, key) => inner.findByKey(m, key),
         findByKeys: (m, keys) => inner.findByKeys(m, keys),
+        findInForceSince: (m, keys, since, max) => inner.findInForceSince(m, keys, since, max),
         findByOffer: (m, offerId) => inner.findByOffer(m, offerId),
         findByOffers: (m, sellerId, offerIds) => inner.findByOffers(m, sellerId, offerIds),
         findByRecordId: (m, recordId) => inner.findByRecordId(m, recordId),

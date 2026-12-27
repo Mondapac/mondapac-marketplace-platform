@@ -97,6 +97,13 @@ export const ADMIN_QUEUES: readonly AdminQueue[] = [
     signal: 'age',
   },
   {
+    // What the nightly money checks found and nobody has closed yet.
+    key: 'commission-payouts.money-differences',
+    requires: 'commission-payouts.money-check.view',
+    href: '/money-checks',
+    signal: 'age',
+  },
+  {
     // These payouts are not sent until an admin approves them.
     key: 'commission-payouts.payouts-to-approve',
     requires: 'commission-payouts.payout.view',
@@ -173,6 +180,12 @@ export const ADMIN_QUEUES: readonly AdminQueue[] = [
     signal: 'age',
   },
   {
+    key: 'reviews.disputed',
+    requires: 'reviews.moderation.queue',
+    href: '/reviews/moderation?view=held&reportReason=illness-disputed',
+    signal: 'deadline',
+  },
+  {
     key: 'reviews.held',
     requires: 'reviews.moderation.queue',
     href: '/reviews/moderation?view=held',
@@ -188,6 +201,13 @@ export const ADMIN_QUEUES: readonly AdminQueue[] = [
     key: 'sellers.health-queue',
     requires: 'sellers.seller.view',
     href: '/sellers/needs-a-look',
+    signal: 'age',
+  },
+  {
+    // Tax section PR 1.2: the business register gives another answer than the seller.
+    key: 'sellers.tax-checks',
+    requires: 'sellers.tax-registration.view',
+    href: '/sellers?taxCheck=open',
     signal: 'age',
   },
   {

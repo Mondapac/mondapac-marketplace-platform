@@ -49,7 +49,10 @@ export interface PayoutCursorRepository {
     now: Temporal.Instant,
   ): Promise<void>;
 
-  /** Sellers due at `now`: a slot reached, or never worked out / not worked out since `staleBefore`. */
+  /**
+   * Sellers due at `now`: a slot reached, the earliest first; then those whose slot is not known,
+   * never worked out or not since `staleBefore`.
+   */
   listDue(
     market: MarketContext,
     now: Temporal.Instant,

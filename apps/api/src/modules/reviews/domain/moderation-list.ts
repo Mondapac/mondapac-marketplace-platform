@@ -152,12 +152,14 @@ export function compareModeration(
 export function moderationActionsFor(
   status: ReviewStatus,
   openReports: number,
+  /** The shop disputes an illness: answered by showing, hiding or removing, not by dismissing. */
+  disputed = false,
 ): readonly ModeratorAction[] {
   const actions: ModeratorAction[] = [];
   for (const action of ['publish', 'hide', 'restore', 'remove'] as const) {
     if (statusAfter(action, status) !== null) actions.push(action);
   }
-  if (['published', 'held', 'hidden'].includes(status) && openReports > 0) {
+  if (['published', 'held', 'hidden'].includes(status) && openReports > 0 && !disputed) {
     actions.push('dismiss-reports');
   }
   return actions;

@@ -45,6 +45,7 @@ import {
   VIEWS,
   defaultDirection,
   filterCount,
+  filtersOf,
   type Filters,
   type ModerationCounts,
   type ModerationListPage,
@@ -101,6 +102,7 @@ export function ModerationList({
   canRemove,
   sellerId = null,
   initialView = 'all',
+  initialReportReason = null,
   csrfToken = '',
 }: {
   /** The Market's "List paging" setting, Previous and next when it could not be read. */
@@ -115,6 +117,8 @@ export function ModerationList({
   readonly sellerId?: string | null;
   /** The view a link opens on (`?view=held`, from the work queue); All when absent. */
   readonly initialView?: View;
+  /** The report reason a link filters on; one the panel does not know is ignored. */
+  readonly initialReportReason?: string | null;
   readonly csrfToken?: string;
 }) {
   const t = useTranslations('reviews-moderation.list');
@@ -133,7 +137,12 @@ export function ModerationList({
     forgetSaved,
     reset,
   } = useSuperListQuery<Query>({
-    defaultQuery: { ...DEFAULT_QUERY, sellerId, view: initialView },
+    defaultQuery: {
+      ...DEFAULT_QUERY,
+      sellerId,
+      view: initialView,
+      filters: filtersOf(initialReportReason === null ? {} : { reportReason: initialReportReason }),
+    },
     forView,
     withView,
     searchOf,

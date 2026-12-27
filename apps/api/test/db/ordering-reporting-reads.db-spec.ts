@@ -23,6 +23,8 @@ import { DeliveriesOverCostCapQuery } from '../../src/modules/ordering/applicati
 import { DeliveryRowLabelsQuery } from '../../src/modules/ordering/application/use-cases/delivery-row-labels.use-case';
 import { OrderLabelsQuery } from '../../src/modules/ordering/application/use-cases/order-labels.use-case';
 import { OrderOfReferenceQuery } from '../../src/modules/ordering/application/use-cases/order-of-reference.use-case';
+import { OwnOrderLabelsQuery } from '../../src/modules/ordering/application/use-cases/own-order-labels.use-case';
+import { OwnOrderOfReferenceQuery } from '../../src/modules/ordering/application/use-cases/own-order-of-reference.use-case';
 import { PrismaOrderLabelsReader } from '../../src/modules/ordering/infrastructure/prisma-order-labels.reader';
 import { SellerOrderReferencesQuery } from '../../src/modules/ordering/application/use-cases/seller-order-references.use-case';
 import { DeliveryReportFactsQuery } from '../../src/modules/ordering/application/use-cases/delivery-report-facts.use-case';
@@ -253,6 +255,8 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
       cancelledAt: null,
       version: 1,
       taxStrategyId: null,
+      platformRegistered: null,
+      platformRegistrationPeriodId: null,
       shipToSealed: null,
       sellerOrders: [
         {
@@ -410,6 +414,8 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
     expect(fact.lines[0]?.taxRateBps).toBe(inclusive ? 1000 : 1500);
     // Placed before the seller's registration was kept: unknown, never "not registered".
     expect(fact.sellerRegistered).toBeNull();
+    expect(fact.platformRegistered).toBeNull();
+    expect(fact.shippingTaxRecorded).toBe(true);
     expect(fact.shipping).toEqual(
       inclusive ? { amount: 550n, tax: 50n } : { amount: 575n, tax: 75n },
     );
@@ -425,12 +431,14 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
         'lines',
         'orderId',
         'paidAt',
+        'platformRegistered',
         'sellerId',
         'sellerOrderId',
         'sellerRegistered',
         'shippedAt',
         'shippedOnTime',
         'shipping',
+        'shippingTaxRecorded',
       ].sort(),
     );
 
@@ -675,7 +683,8 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
     const labels = new OrderLabelsQuery(gate, reads);
     const ofReference = new OrderOfReferenceQuery(gate, reads);
     const secondId = ids.next<'SellerOrder'>();
-    const { orderId, sellerOrderId } = await paidOrder(ids.next<'Seller'>(), undefined, {
+    const sellerId = ids.next<'Seller'>();
+    const { orderId, sellerOrderId } = await paidOrder(sellerId, undefined, {
       pay: false,
       alter: (order) => ({
         ...order,
@@ -706,6 +715,30 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
     }
     // A part the order does not have names no order.
     expect(await ofReference.execute(admin, { reference: `${reference}-9` })).toEqual(ok(null));
+    // A seller gets its own part of the order only, and no order it has no part in.
+    const sellerContext = (own: Id<'Seller'>) =>
+      testCallContext(
+        market,
+        testAuthenticatedActor(market, {
+          population: 'seller',
+          accountId: ids.next<'Account'>(),
+          sessionId: ids.next<'Session'>(),
+          sellerId: own,
+        }),
+      );
+    const ownLabels = new OwnOrderLabelsQuery(gate, reads);
+    const ownOfReference = new OwnOrderOfReferenceQuery(gate, reads);
+    const mine = await ownLabels.execute(sellerContext(sellerId), {
+      sellerOrderIds: [sellerOrderId, secondId],
+    });
+    expect(mine.ok && [...mine.value.sellerOrders]).toEqual([
+      [sellerOrderId, { orderId, reference: `${reference}-1` }],
+    ]);
+    const findAs = (own: Id<'Seller'>, typed: string) =>
+      ownOfReference.execute(sellerContext(own), { reference: typed });
+    expect(await findAs(sellerId, reference)).toEqual(ok(orderId));
+    expect(await findAs(sellerId, `${reference}-2`)).toEqual(ok(null));
+    expect(await findAs(ids.next<'Seller'>(), reference)).toEqual(ok(null));
     // Another Market sees neither.
     const other = otherMarketOf(code);
     const theirs = testCallContext(
@@ -1713,7 +1746,16 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
         accountId: paid.accountId,
         currency,
         placedAt: T0,
-        parts: [{ sellerOrderId: paid.sellerOrderId, goods, total, credit: 0n, refundedGoods: 0n }],
+        parts: [
+          {
+            sellerOrderId: paid.sellerOrderId,
+            goods,
+            total,
+            credit: 0n,
+            refundedGoods: 0n,
+            lines: [{ goods, refundedGoods: 0n }],
+          },
+        ],
       },
     });
     const partOf = async (orderId: string) => {
@@ -1725,9 +1767,14 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
     expect(await partOf(third)).toMatchObject({
       refundedGoods: (goods + 2n) / 3n,
       refundPending: false,
+      lines: [{ goods, refundedGoods: (goods + 2n) / 3n }],
     });
     const pending = (await refunded(ids.next<'Seller'>(), 1, 'pending')).orderId;
-    expect(await partOf(pending)).toMatchObject({ refundedGoods: 0n, refundPending: true });
+    expect(await partOf(pending)).toMatchObject({
+      refundedGoods: 0n,
+      refundPending: true,
+      lines: [{ refundedGoods: 0n }],
+    });
     // What came back of the delivery takes no points of the goods.
     const withDelivery = await paidOrder(ids.next<'Seller'>());
     gateway.refundAnswers = 'succeeded';

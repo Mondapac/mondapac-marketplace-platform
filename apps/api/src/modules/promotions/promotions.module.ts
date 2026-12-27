@@ -24,6 +24,7 @@ import { PersistenceModule } from '../../platform/persistence/persistence.module
 import { CatalogModule } from '../catalog';
 import { CommissionPayoutsModule } from '../commission-payouts';
 import { changeActorSourceOf, IDENTITY_FACADE, IdentityModule } from '../identity';
+import { InventoryModule } from '../inventory';
 import { PricingModule } from '../pricing';
 import { SellersModule } from '../sellers';
 import { TaxModule } from '../tax';
@@ -292,6 +293,8 @@ import {
   StoreFollowGiftController,
   SellerPromotionsController,
 } from './presentation/promotions.controller';
+import { SettingsModule } from '../settings';
+import { WAS_PRICE_RULES } from './application/ports/was-price-rules';
 import {
   POPUP_OFFERS,
   SITE_OFFERS,
@@ -333,6 +336,7 @@ const PORTS: readonly [keyof PromotionsDependencies, InjectionToken][] = [
   ['redemptions', REDEMPTION_REPOSITORY],
   ['sellerActivity', SELLER_ACTIVITY],
   ['priceHistory', PRICE_HISTORY],
+  ['wasPriceRules', WAS_PRICE_RULES],
   ['sellerCommission', SELLER_COMMISSION],
   ['generalCommission', GENERAL_COMMISSION],
   ['sellerCatalogue', SELLER_CATALOGUE],
@@ -611,10 +615,12 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
     CustomersModule,
     EngagementModule,
     IdentityModule,
+    InventoryModule,
     ListsModule,
     LoyaltyModule,
     PricingModule,
     SellersModule,
+    SettingsModule,
     StorefrontModule,
     TaxModule,
     WalletModule,

@@ -53,7 +53,9 @@ while the assistant is off.
   most absolute; identity design 6.1), `signInThrottles` (`accountOrigin`, `account`, `origin`)
   and `mailThrottles` (`account`, `origin`), each a `limit`, a `windowMinutes` and a
   `blockMinutes` (0: no block, the window alone refuses; identity design 6.8), and
-  `signInRecordRetentionDays` (how long sign-in records are kept; data design 3.6). Marketing 3.2
+  `signInRecordRetentionDays` (how long sign-in records are kept, 30 to 730; data design 3.6; **a starting value only**,
+  ADR-0076, like `erasedEmailMarkDays` and `unverifiedAccountRetentionDays` below: once an admin changed the rule on
+  Settings > Rules, the line is not read). Marketing 3.2
   adds `erasedEmailMarkDays` (how long the one-way mark of an erased customer's address is kept, so
   that the same person gets no second welcome or friend reward). Slice 3
   adds `links.lifetimeMinutes` (per link purpose; `verify-email` 1 to 1440, 1440 for AU;
@@ -181,10 +183,11 @@ but cannot take seller addresses. It starts with what slices 1 and 2 need; later
   seller's tax registration are kept after the period they prove has ended, 1827 to 7305 days (AU 1827,
   five years). Left out, they are kept for good. **A starting value only** (ADR-0076), like `tax.invoice.limitsMinor`
   and `tax.yearStartMonth`: once an admin changed the rule on Settings > Rules, this line is not read.
-- `applicationRetention` (optional; ADR-0071): after how many days without any work the application of a seller
-  that was never approved is deleted for good: `unfinishedDays` and `rejectedDays`, each 30 to 3653. **Left out,
-  nothing is deleted**, and one of the two left out keeps that kind. No Market has it: the period waits for a
-  lawyer's answer. What must be true first: docs/modules/sellers/notes.md, "The purge of abandoned applications".
+- `applicationRetention` (optional; ADR-0071): how many whole months without any work the application of a seller
+  that was never approved is kept: `unfinishedMonths` and `rejectedMonths`, each 1 to 84 (AU 6 and 12). A starting
+  value only, as above. `purge` says whether `sellers.purge-abandoned-files` deletes them after that. **It is
+  `false` in every Market.** What must be true first: docs/modules/sellers/notes.md, "The purge of abandoned
+  applications".
 - `taxRegistrationGate` (optional; ADR-0073 decision 3): `enforced` says whether a seller whose GST status is not settled is
   closed for buying. **Left out, it is ON.** AU and ZZ say `false`. What must be true first:
   docs/modules/sellers/notes.md, "Closed for buying until the GST status is settled".
@@ -250,7 +253,9 @@ but cannot take seller addresses. It starts with what slices 1 and 2 need; later
   24 h), `perOriginLimit` (lookups per client address per 24 h) and `marketDailyBudget` (lookups
   per Market per 24 h) are whole numbers; `legalSuffixes` are dropped from business names before
   they are compared (the list may be empty). With `none` the numbers are unused but still
-  validated. The reviewer limit and the re-check interval of design 4.1 join with the slices that
+  validated. `showRegisteredName` (optional, missing means `false`; AU `false`) lets the Seller
+  Owner see the registered name of their own number and confirm it as the business name (ADR-0071 decision 3). It is
+  a switch of its own: neither the adapter nor its key turns it on. The reviewer limit and the re-check interval of design 4.1 join with the slices that
   use them.
 - `reservedWords` (required; sellers slice 2b): `slugs` are whole shop slugs that are never held (site
   routes, platform names) and `claimWords` are the words a seller may not claim (certification
@@ -394,7 +399,8 @@ for all; the kinds a customer already chose are respected either way (marketing 
 works. The server also needs its Web Push keys (`WEB_PUSH_VAPID_*`).
 `marketingMail`: the daily quiet hours of every marketing mail, `quietFrom` and `quietUntil`, `HH:mm`
 in the Market's time zone (AU 20:00 to 09:00; the window may pass midnight). None leaves in them, and
-a Market without this section sends no marketing mail at all (marketing plan PR 5.3).
+a Market without this section sends no marketing mail at all (marketing plan PR 5.3). **A starting value only**
+(ADR-0076), like `promotions.wasPrice`: once an admin changed the rule on Settings > Rules, it is not read.
 `sellerMissingDetailsPage`: the seller panel's Products page the "Email sellers" mail of the
 attributes report links to (same URL rules; the mail adds `?filter=missing-details`). A Market
 without it sends no such mail (attributes package A4-4).

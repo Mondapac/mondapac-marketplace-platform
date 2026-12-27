@@ -11,6 +11,10 @@ import {
   type StoredAccessDecision,
 } from '../../src/modules/identity/application/ports/access-decision.repository';
 import {
+  REAPPLY_ALLOWANCE_REPOSITORY,
+  type ReapplyAllowanceRepository,
+} from '../../src/modules/identity/application/ports/reapply-allowance.repository';
+import {
   SELLER_ACCESS_REPOSITORY,
   type SellerAccessRepository,
 } from '../../src/modules/identity/application/ports/seller-access.repository';
@@ -208,6 +212,71 @@ describe.each(TEST_MARKETS)('access decisions in market %s (database, slice 9)',
     ).rejects.toMatchObject({ code: '42501' });
   });
 
+  it('stores one more application: the limit on the seller, the note sealed, append-only', async () => {
+    const allowances = app.get<ReapplyAllowanceRepository>(REAPPLY_ALLOWANCE_REPOSITORY, {
+      strict: false,
+    });
+    const sellerId = await seller();
+    const admin = newId<'Account'>();
+    await decide(sellerId, (access, decisionId) =>
+      unwrap(
+        access.reject({
+          decisionId,
+          decidedBy: admin,
+          now: Temporal.Now.instant(),
+          basisId: null,
+          reason: REASON,
+        }),
+      ),
+    );
+    await sql.query(`UPDATE identity.seller_access SET reapply_count = 3 WHERE seller_id = $1`, [
+      sellerId,
+    ]);
+    const id = newId<'ReapplyAllowance'>();
+    await inUnit(market, async () => {
+      const access = (await sellers.findById(market, sellerId))!;
+      expect(access.state.extraReapply).toBe(false);
+      unwrap(access.allowReapply(id, Temporal.Now.instant(), 3));
+      await sellers.save(market, access);
+      await allowances.add(market, {
+        id,
+        sellerId,
+        reason: REASON,
+        allowedByAccountId: admin,
+        allowedAt: Temporal.Now.instant(),
+      });
+    });
+    const stored = await inUnit(market, () => sellers.findById(market, sellerId));
+    expect(stored?.state).toMatchObject({ reapplyCount: 3, extraReapply: true });
+
+    // An extra application is only ever open on a rejected seller.
+    await expect(
+      sql.query(`UPDATE identity.seller_access SET state = 'approved' WHERE seller_id = $1`, [
+        sellerId,
+      ]),
+    ).rejects.toMatchObject({ code: '23514' });
+
+    const list = (m: MarketContext) => inUnit(m, () => allowances.listOf(m, sellerId, 50));
+    await expect(list(market)).resolves.toMatchObject([
+      { id, reason: REASON, allowedByAccountId: admin },
+    ]);
+    await expect(list(other)).resolves.toEqual([]);
+    const { rows } = await sql.query<{ text: string }>(
+      `SELECT to_jsonb(a)::text AS text FROM identity.reapply_allowances a WHERE id = $1`,
+      [id],
+    );
+    expect(rows[0]!.text).not.toContain('Canary');
+
+    for (const statement of [
+      `UPDATE identity.reapply_allowances SET allowed_at = now() WHERE seller_id = $1`,
+      `DELETE FROM identity.reapply_allowances WHERE seller_id = $1`,
+    ]) {
+      await expect(sql.query(statement, [sellerId])).rejects.toMatchObject({ code: '42501' });
+    }
+    await inUnit(market, () => keys.destroyKey(market, sellerId));
+    await expect(list(market)).resolves.toMatchObject([{ id, reason: null }]);
+  });
+
   it("ends every live session of the seller's accounts, once; reads the active members", async () => {
     const sellerId = await seller();
     const otherSellerId = await seller();
@@ -389,6 +458,41 @@ describe.each(TEST_MARKETS)('access decisions in market %s (database, slice 9)',
     await expect(inUnit(market, () => decisions.latestOf(market, sellerId))).resolves.toMatchObject(
       { id: high, decision: 'reinstated' },
     );
+  });
+
+  it('reads the decisions of several sellers in the order they were taken, without their reasons', async () => {
+    const [one, two] = [await seller(), await seller()];
+    const at = Temporal.Instant.from('2026-07-01T00:00:00Z');
+    const day = (n: number) => at.add({ hours: n * 24 });
+    const insert = (sellerId: string, decision: string, decidedAt: Temporal.Instant) =>
+      sql.query(
+        `INSERT INTO identity.access_decisions (id, market_id, tenant_id, seller_id, decision,
+           decided_at, reason_ciphertext)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        [
+          newId<'AccessDecision'>(),
+          market.marketId,
+          market.tenantId,
+          sellerId,
+          decision,
+          new Date(decidedAt.epochMilliseconds),
+          decision === 'suspended' ? 'x' : null,
+        ],
+      );
+    await insert(one, 'reinstated', day(9));
+    await insert(one, 'approved', day(1));
+    await insert(two, 'approved', day(5));
+    await insert(one, 'suspended', day(6));
+    const steps = (m = market, ids = [one, two, newId<'Seller'>()]) =>
+      inUnit(m, () => decisions.stepsOf(m, ids));
+    expect(await steps()).toEqual([
+      { sellerId: one, decision: 'approved', decidedAt: day(1) },
+      { sellerId: two, decision: 'approved', decidedAt: day(5) },
+      { sellerId: one, decision: 'suspended', decidedAt: day(6) },
+      { sellerId: one, decision: 'reinstated', decidedAt: day(9) },
+    ]);
+    expect(await steps(other)).toEqual([]);
+    expect(await steps(market, [])).toEqual([]);
   });
 
   it('refuses a malformed Market or tenant; RESTRICT keeps a decided seller; no TRUNCATE or REFERENCES', async () => {

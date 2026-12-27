@@ -56,6 +56,7 @@ const PROGRAM: PointsProgram = {
     lossNoticeOn: true,
   },
   earliestWorseStart: '2027-02-26',
+  noticeDays: 60,
   enabled: true,
   taxConfirmed: true,
   activitiesGiven: 0,

@@ -72,10 +72,21 @@ const show = async (...args: Parameters<typeof StoreCreditPageRoute>) =>
   );
 const list = () => document.querySelector('[data-view]');
 
+const EMPTY = { kind: 'ok', body: { entries: [], more: false, names: 'shown' } };
+/** What the API says about the settlements that wait; List paging is always "pages". */
+const answer = (waiting: unknown) =>
+  mocks.get.mockImplementation((path: string) =>
+    Promise.resolve(
+      path === 'wallet/admin/settlements/waiting'
+        ? waiting
+        : { kind: 'ok', body: { listPaging: 'pages' } },
+    ),
+  );
+
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.session.mockResolvedValue({ kind: 'ok', session: session([VIEW]) });
-  mocks.get.mockResolvedValue({ kind: 'ok', body: { listPaging: 'pages' } });
+  answer(EMPTY);
 });
 afterEach(cleanup);
 
@@ -146,6 +157,29 @@ describe('Store credit page', () => {
     await show(search());
     expect(list()?.getAttribute('data-paging')).toBe('prev-next');
   });
+
+  it('says how many settlements wait for a second admin, with the way to them', async () => {
+    answer({ kind: 'ok', body: { entries: [{}, {}], more: false } });
+    await show(search());
+    expect(screen.getByText(/^2 settlements of store credit wait for a second admin/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'See settlements' }).getAttribute('href')).toBe(
+      '/store-credit/settlements',
+    );
+    cleanup();
+    answer({ kind: 'ok', body: { entries: [{}], more: true } });
+    await show(search());
+    expect(screen.getByText(/^More than 1 settlements/)).toBeTruthy();
+  });
+
+  it.each([EMPTY, { kind: 'unavailable' }])(
+    'says nothing about settlements when none wait or they cannot be read',
+    async (waiting) => {
+      answer(waiting);
+      await show(search());
+      expect(screen.queryByRole('link', { name: 'See settlements' })).toBeNull();
+      expect(screen.getByText('the list')).toBeTruthy();
+    },
+  );
 
   it('shows no list without the view permission, but still a heading and a way back', async () => {
     mocks.session.mockResolvedValue({ kind: 'ok', session: session([]) });

@@ -1199,6 +1199,22 @@ export class MemoryOrders implements OrderRepository {
     );
   }
 
+  countOrdersPlacedIn(
+    _m: MarketContext,
+    spans: readonly { readonly from: Temporal.Instant; readonly to: Temporal.Instant }[],
+  ): Promise<number> {
+    const placed = [...this.rows.values()].filter(
+      ({ status, createdAt }) =>
+        status === 'confirmed' &&
+        spans.some(
+          ({ from, to }) =>
+            Temporal.Instant.compare(createdAt, from) >= 0 &&
+            Temporal.Instant.compare(createdAt, to) < 0,
+        ),
+    );
+    return Promise.resolve(placed.length);
+  }
+
   countPlacedIn(
     _m: MarketContext,
     sellerId: Id<'Seller'>,
@@ -2197,6 +2213,10 @@ export class FakeCommission implements CommissionPayoutsFacade {
   recordSellerCashbackReturn(): Promise<never> {
     return Promise.reject(new Error('not used'));
   }
+  /** Ordering never charges a seller for its points (loyalty does). */
+  recordSellerPoints(): Promise<never> {
+    return Promise.reject(new Error('not used'));
+  }
   /** Ordering never asks for a payout anchor (promotions does). */
   sellerOrderPayoutAnchor(): Promise<never> {
     return Promise.reject(new Error('not used'));
@@ -2648,6 +2668,8 @@ export class FakeTax implements TaxFacade {
   strategyId: TaxAnswer['strategyId'] = null;
   /** Each seller's registration; a seller not set here has no period. */
   readonly registered = new Map<string, SellerRegistration>();
+  /** Mondapac's own registration; without a period it is unknown. */
+  own: TaxAnswer['own'] = { registered: null, periodId: null };
   /** The rate of a delivery when it has its own; `rateBps` otherwise. */
   deliveryRateBps: number | null = null;
   /** Run after the first call answered: a fact that changed between the two calls of checkout. */
@@ -2713,6 +2735,7 @@ export class FakeTax implements TaxFacade {
       ok({
         strategyId: this.strategyId,
         registrations,
+        own: this.own,
         lines: (this.dropLast ? lines.slice(0, -1) : lines).map((line) => {
           const { supplier } = line;
           const unregistered =

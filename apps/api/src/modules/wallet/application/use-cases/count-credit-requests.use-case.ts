@@ -17,8 +17,8 @@ import { WALLET_CREDIT_VIEW } from '../../contracts/permissions';
 import type { WalletWorkQueueCountReader } from '../ports/work-queue-count.reader';
 
 /**
- * `wallet.count-credit-requests` (dashboard, added cards PR 1): the admin credits waiting for a
- * second admin (today queue). Overdue: asked for before the age limit. Rule: `wallet.credit.view`,
+ * `wallet.count-credit-requests` (dashboard, added cards PR 1): the admin credits and the
+ * settlements of a customer's credit waiting for a second admin (today queue). Overdue: asked for before the age limit. Rule: `wallet.credit.view`,
  * the Credit requests key. Platform admins only. One read-only unit.
  */
 export class CountCreditRequests extends UseCase<

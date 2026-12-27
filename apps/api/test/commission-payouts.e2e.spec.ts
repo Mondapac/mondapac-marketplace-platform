@@ -10,10 +10,18 @@ import { ListSellerPayoutHolds } from '../src/modules/commission-payouts/applica
 import { ApprovePayout } from '../src/modules/commission-payouts/application/use-cases/approve-payout.use-case';
 import { ListOwnPayoutHolds } from '../src/modules/commission-payouts/application/use-cases/list-own-payout-holds.use-case';
 import { ExportOwnPayouts } from '../src/modules/commission-payouts/application/use-cases/export-own-payouts.use-case';
+import { ListPayoutOrders } from '../src/modules/commission-payouts/application/use-cases/list-payout-orders.use-case';
+import { ExportPayoutOrders } from '../src/modules/commission-payouts/application/use-cases/export-payout-orders.use-case';
+import { ExportPayoutStatement } from '../src/modules/commission-payouts/application/use-cases/export-payout-statement.use-case';
+import { ViewOwnPayout } from '../src/modules/commission-payouts/application/use-cases/view-own-payout.use-case';
+import { ListOwnPayoutOrders } from '../src/modules/commission-payouts/application/use-cases/list-own-payout-orders.use-case';
+import { ExportOwnPayoutOrders } from '../src/modules/commission-payouts/application/use-cases/export-own-payout-orders.use-case';
+import { ExportOwnPayoutStatement } from '../src/modules/commission-payouts/application/use-cases/export-own-payout-statement.use-case';
 import { ListOwnPayouts } from '../src/modules/commission-payouts/application/use-cases/list-own-payouts.use-case';
 import { ListPayouts } from '../src/modules/commission-payouts/application/use-cases/list-payouts.use-case';
 import { ExportPayouts } from '../src/modules/commission-payouts/application/use-cases/export-payouts.use-case';
 import { ViewNextPayout } from '../src/modules/commission-payouts/application/use-cases/view-next-payout.use-case';
+import { ViewPayoutFunding } from '../src/modules/commission-payouts/application/use-cases/view-payout-funding.use-case';
 import { ViewPayout } from '../src/modules/commission-payouts/application/use-cases/view-payout.use-case';
 import { PlacePayoutHold } from '../src/modules/commission-payouts/application/use-cases/place-payout-hold.use-case';
 import { ReleasePayoutHold } from '../src/modules/commission-payouts/application/use-cases/release-payout-hold.use-case';
@@ -27,6 +35,8 @@ import {
   COMMISSION_PAYOUTS_DISPUTE_VIEW,
   COMMISSION_PAYOUTS_RATE_EDIT,
   COMMISSION_PAYOUTS_PAYOUT_HOLD_PLACE,
+  COMMISSION_PAYOUTS_MONEY_CHECK_CLOSE,
+  COMMISSION_PAYOUTS_MONEY_CHECK_VIEW,
   COMMISSION_PAYOUTS_PAYOUT_APPROVE,
   COMMISSION_PAYOUTS_PAYOUT_HOLD_RELEASE,
   COMMISSION_PAYOUTS_PAYOUT_TERMS_EDIT,
@@ -40,6 +50,8 @@ import { ViewMarketCommission } from '../src/modules/commission-payouts/applicat
 import { ViewCommissionRate } from '../src/modules/commission-payouts/application/use-cases/view-commission-rate.use-case';
 import { ViewOwnExclusiveCommission } from '../src/modules/commission-payouts/application/use-cases/view-own-exclusive-commission.use-case';
 import { ViewOwnLedger } from '../src/modules/commission-payouts/application/use-cases/view-own-ledger.use-case';
+import { ViewMarketLedger } from '../src/modules/commission-payouts/application/use-cases/view-market-ledger.use-case';
+import { ExportMarketLedger } from '../src/modules/commission-payouts/application/use-cases/export-market-ledger.use-case';
 import { ViewSellerLedger } from '../src/modules/commission-payouts/application/use-cases/view-seller-ledger.use-case';
 import { ExportSellerLedger } from '../src/modules/commission-payouts/application/use-cases/export-seller-ledger.use-case';
 import { ExportSellerPayoutHolds } from '../src/modules/commission-payouts/application/use-cases/export-seller-payout-holds.use-case';
@@ -89,6 +101,8 @@ const ledger = (currency: string) => ({
     sellerCashback: 0n,
     commissionTax: 0n,
     refundedCommissionTax: 0n,
+    sellerPoints: 0n,
+    sellerPointsTax: 0n,
     balance: 1434n,
   },
   entries: [
@@ -137,16 +151,28 @@ it('maps every refusal code of the commission-payouts routes to its exact status
     'commission-payouts.market-commission-pending': 409,
     'commission-payouts.market-commission-started': 409,
     'commission-payouts.payout-not-found': 404,
+    'commission-payouts.payout-order-not-found': 404,
     'commission-payouts.payout.not-awaiting-approval': 409,
     'commission-payouts.payout.amount-changed': 409,
     'commission-payouts.payout.above-limit-reason-required': 409,
     'commission-payouts.payout.above-limit-not-allowed': 403,
     'commission-payouts.payout.account-not-ready': 409,
     'commission-payouts.search-unavailable': 503,
+    'commission-payouts.money-difference-not-found': 404,
+    'commission-payouts.money-difference.not-open': 409,
     'batch.too-large': 413,
     'second-factor.required': 403,
     'second-factor.enrolment-required': 403,
   });
+});
+
+it('asks an admin for the ledger key too before it shows what each order gave a payout', () => {
+  for (const useCase of [ListPayoutOrders, ExportPayoutOrders, ExportPayoutStatement]) {
+    expect(useCase.access.rule).toEqual({
+      kind: 'permissions',
+      allOf: ['commission-payouts.payout.view', 'commission-payouts.settlement.view'],
+    });
+  }
 });
 
 it('declares the payout terms view as unprotected and every change (the commission rate included) as protected, each with an admin step-up action', () => {
@@ -166,6 +192,8 @@ it('declares the payout terms view as unprotected and every change (the commissi
       COMMISSION_PAYOUTS_PAYOUT_APPROVE,
       COMMISSION_PAYOUTS_MARKET_COMMISSION_VIEW,
       COMMISSION_PAYOUTS_MARKET_COMMISSION_MANAGE,
+      COMMISSION_PAYOUTS_MONEY_CHECK_VIEW,
+      COMMISSION_PAYOUTS_MONEY_CHECK_CLOSE,
     ].map((p) => [p.key, p.scope, p.protected]),
   ).toEqual([
     ['commission-payouts.commission-rate.edit', 'platform', true],
@@ -179,6 +207,8 @@ it('declares the payout terms view as unprotected and every change (the commissi
     ['commission-payouts.payout.approve', 'platform', true],
     ['commission-payouts.market-commission.view', 'platform', false],
     ['commission-payouts.market-commission.manage', 'platform', true],
+    ['commission-payouts.money-check.view', 'platform', false],
+    ['commission-payouts.money-check.close', 'platform', true],
   ]);
   expect(COMMISSION_PAYOUTS_STEP_UP_ACTIONS).toEqual([
     {
@@ -210,6 +240,14 @@ it('declares the payout terms view as unprotected and every change (the commissi
       defaultRequired: true,
       locked: true,
       audience: 'admin',
+    },
+    {
+      key: 'commission-payouts.money-check.close',
+      defaultRequired: true,
+      locked: true,
+      audience: 'admin',
+      // The code is given for one difference.
+      subjectBound: true,
     },
     {
       key: 'commission-payouts.payout.approve',
@@ -267,6 +305,10 @@ describe.each(TEST_MARKETS)('commission and ledger over HTTP in market %s', (cod
           .useValue(stub('set-rate'))
           .overrideProvider(ClearCommissionRate)
           .useValue(stub('clear-rate'))
+          .overrideProvider(ViewMarketLedger)
+          .useValue(stub('market-ledger'))
+          .overrideProvider(ExportMarketLedger)
+          .useValue(stub('export-market-ledger'))
           .overrideProvider(ViewSellerLedger)
           .useValue(stub('seller-ledger'))
           .overrideProvider(ViewOwnLedger)
@@ -293,6 +335,8 @@ describe.each(TEST_MARKETS)('commission and ledger over HTTP in market %s', (cod
           .useValue(stub('export-seller-ledger'))
           .overrideProvider(ExportSellerPayoutHolds)
           .useValue(stub('export-seller-holds'))
+          .overrideProvider(ViewPayoutFunding)
+          .useValue(stub('payout-funding'))
           .overrideProvider(ViewMarketCommission)
           .useValue(stub('view-market-commission'))
           .overrideProvider(PreviewMarketCommission)
@@ -311,6 +355,20 @@ describe.each(TEST_MARKETS)('commission and ledger over HTTP in market %s', (cod
           .useValue(stub('own-payouts'))
           .overrideProvider(ExportOwnPayouts)
           .useValue(stub('export-own-payouts'))
+          .overrideProvider(ListPayoutOrders)
+          .useValue(stub('payout-orders'))
+          .overrideProvider(ExportPayoutOrders)
+          .useValue(stub('export-payout-orders'))
+          .overrideProvider(ExportPayoutStatement)
+          .useValue(stub('payout-statement'))
+          .overrideProvider(ViewOwnPayout)
+          .useValue(stub('own-payout'))
+          .overrideProvider(ListOwnPayoutOrders)
+          .useValue(stub('own-payout-orders'))
+          .overrideProvider(ExportOwnPayoutOrders)
+          .useValue(stub('export-own-payout-orders'))
+          .overrideProvider(ExportOwnPayoutStatement)
+          .useValue(stub('own-payout-statement'))
           .overrideProvider(ListOwnPayoutHolds)
           .useValue(stub('own-payout-holds')),
     }));
@@ -591,6 +649,8 @@ describe.each(TEST_MARKETS)('commission and ledger over HTTP in market %s', (cod
         sellerCashback: '0',
         commissionTax: '0',
         refundedCommissionTax: '0',
+        sellerPoints: '0',
+        sellerPointsTax: '0',
         balance: '1434',
       },
       entries: [
@@ -730,6 +790,170 @@ describe.each(TEST_MARKETS)('commission and ledger over HTTP in market %s', (cod
       { name: 'export-seller-ledger', input: { kind: 'sale', format: 'csv', sellerId: SELLER } },
       { name: 'export-seller-holds', input: { sellerId: SELLER } },
       { name: 'export-seller-ledger', input: { ids: 'x', sellerId: SELLER } },
+    ]);
+  });
+
+  it('serves the Market-wide ledger and its export, never cached', async () => {
+    await boot();
+    const session = admin();
+    const LEDGER = '/commission-payouts/admin/ledger';
+    const view = {
+      entryId: id<'LedgerEntry'>(0xd001),
+      sellerId: SELLER,
+      storeName: 'Halal Corner',
+      orderId: id<'Order'>(0xc021),
+      orderReference: 'MP-7K3D-9QXA',
+      sellerOrderId: id<'SellerOrder'>(0xc020),
+      sellerOrderReference: null,
+      orderLineId: null,
+      kind: 'kind-of-later',
+      direction: null,
+      amount: 1200n,
+      currency,
+      rateBps: 1500,
+      baseAmount: 8000n,
+      rewardAmount: null,
+      sourceId: null,
+      occurredAt: START,
+      recordedAt: START,
+    };
+    next = ok({ entries: [view], nextCursor: null, total: 1, page: 1, pageSize: 25 });
+    const list = await call('get', 'admin', `${LEDGER}?sellerId=${SELLER}&page=1`, session);
+    expect(list.status).toBe(200);
+    expect(list.headers['cache-control']).toBe('no-store');
+    expect(list.body).toEqual({
+      entries: [
+        {
+          ...view,
+          amount: '1200',
+          baseAmount: '8000',
+          occurredAt: START.toString(),
+          recordedAt: START.toString(),
+        },
+      ],
+      nextCursor: null,
+      total: 1,
+      page: 1,
+      pageSize: 25,
+    });
+    next = err({ code: 'validation.failed', fields: [{ path: 'kind', code: 'needs-bound' }] });
+    expect((await call('get', 'admin', `${LEDGER}?kind=sale`, session)).status).toBe(400);
+    next = err({ code: 'commission-payouts.search-unavailable' });
+    expect((await call('get', 'admin', `${LEDGER}?q=x`, session)).status).toBe(503);
+    next = err({ code: 'commission-payouts.ledger-entry-not-found' });
+    expect((await call('get', 'admin', `${LEDGER}/export?ids=x`, session)).status).toBe(404);
+    next = err({ code: 'batch.too-large', max: 10_000 });
+    expect((await call('get', 'admin', `${LEDGER}/export`, session)).status).toBe(413);
+    expect(calls).toEqual([
+      { name: 'market-ledger', input: { sellerId: SELLER, page: 1 } },
+      { name: 'market-ledger', input: { kind: 'sale' } },
+      { name: 'market-ledger', input: { q: 'x' } },
+      { name: 'export-market-ledger', input: { ids: 'x' } },
+      { name: 'export-market-ledger', input: {} },
+    ]);
+  });
+
+  it('serves the orders of one payout and its statement to an admin and to the seller', async () => {
+    await boot();
+    const PAYOUT = id<'Payout'>(0xa601);
+    const PART = id<'SellerOrder'>(0xa602);
+    const file = {
+      filename: 'payout-statement-0000a601-2026-11-03.csv',
+      contentType: 'text/csv; charset=utf-8',
+      chunks: ['\uFEFFPayout statement\r\n'],
+    };
+    const sums = {
+      sales: 16500n,
+      delivery: 1000n,
+      commission: -2250n,
+      refunds: -2250n,
+      other: 0n,
+      net: 13000n,
+    };
+    const page = {
+      currency,
+      items: [
+        {
+          sellerOrderId: PART,
+          orderId: id<'Order'>(0xa603),
+          reference: 'MP-7K3D-9QXA-1',
+          paidAt: START,
+          net: 13000n,
+          sums,
+          rate: { minBps: 1000, maxBps: 1500 },
+          actions: ['open-order'],
+        },
+        {
+          sellerOrderId: id<'SellerOrder'>(0xa604),
+          orderId: null,
+          reference: null,
+          paidAt: START,
+          net: 1n,
+          sums: null,
+          rate: null,
+          actions: [],
+        },
+      ],
+      totals: { ...sums, net: 13001n, withoutParts: 1 },
+      netted: 1n,
+      transfer: 13000n,
+      counts: { all: 2, refunded: 1, other: 0 },
+      wholeCounts: { all: 2, refunded: 1, other: 0 },
+      total: 2,
+      page: 1,
+      pageSize: 25,
+      paging: 'pages',
+      hasNext: false,
+    };
+    for (const [panel, session, prefix] of [
+      ['admin', admin(), ''],
+      ['seller', seller(), 'own-'],
+    ] as const) {
+      calls.length = 0;
+      const base = `/commission-payouts/${panel}/payouts/${PAYOUT}`;
+      next = ok(page);
+      const listed = await call('get', panel, `${base}/orders?view=refunded&page=2`, session);
+      expect(listed.status).toBe(200);
+      expect(listed.headers['cache-control']).toBe('no-store');
+      expect(listed.body).toMatchObject({
+        items: [
+          {
+            reference: 'MP-7K3D-9QXA-1',
+            net: '13000',
+            parts: { sales: '16500', commission: '-2250' },
+            commissionRate: { minBps: 1000, maxBps: 1500 },
+          },
+          { reference: null, parts: null, commissionRate: null },
+        ],
+        totals: { net: '13001', withoutParts: 1 },
+        netted: '1',
+        transfer: '13000',
+      });
+      next = ok(file);
+      expect((await call('get', panel, `${base}/orders/export?ids=${PART}`, session)).status).toBe(
+        200,
+      );
+      const statement = await call('get', panel, `${base}/statement?format=csv`, session);
+      expect(statement.headers['content-disposition']).toContain(file.filename);
+      next = err({ code: 'commission-payouts.payout-not-found' });
+      expect((await call('get', panel, `${base}/orders`, session)).status).toBe(404);
+      expect(calls).toEqual([
+        { name: `${prefix}payout-orders`, input: { view: 'refunded', page: 2, payoutId: PAYOUT } },
+        { name: `export-${prefix}payout-orders`, input: { ids: PART, payoutId: PAYOUT } },
+        { name: `${prefix}payout-statement`, input: { format: 'csv', payoutId: PAYOUT } },
+        { name: `${prefix}payout-orders`, input: { payoutId: PAYOUT } },
+      ]);
+    }
+    // The routes beside it keep their names: neither is read as a payout id.
+    calls.length = 0;
+    next = err({ code: 'access.denied' });
+    await call('get', 'seller', '/commission-payouts/seller/payouts/next', seller());
+    await call('get', 'seller', '/commission-payouts/seller/payouts/export', seller());
+    await call('get', 'seller', `/commission-payouts/seller/payouts/${PAYOUT}`, seller());
+    expect(calls.map((made) => made.name)).toEqual([
+      'next-payout',
+      'export-own-payouts',
+      'own-payout',
     ]);
   });
 
@@ -1222,6 +1446,16 @@ describe.each(TEST_MARKETS)('commission and ledger over HTTP in market %s', (cod
         accountReadiness: 'ready',
         lastBankChangeAt: null,
         bankChangeKnown: false,
+        history: [
+          { state: 'awaiting-approval', at: START, admin: null, outcomeCode: null },
+          {
+            state: 'approved',
+            at: START,
+            admin: { accountId: ADMIN, name: 'Dana Ali' },
+            outcomeCode: null,
+          },
+        ],
+        lateTransfer: null,
         split: { partNo: 1, partCount: 2, total: money(900000n) },
         parts: [
           {
@@ -1257,6 +1491,11 @@ describe.each(TEST_MARKETS)('commission and ledger over HTTP in market %s', (cod
         accountReadiness: 'ready',
         lastBankChangeAt: null,
         bankChangeKnown: false,
+        history: [
+          { state: 'awaiting-approval', adminId: null, adminName: null, outcomeCode: null },
+          { state: 'approved', at: START.toString(), adminId: ADMIN, adminName: 'Dana Ali' },
+        ],
+        lateTransfer: null,
         split: { partNo: 1, partCount: 2, total: { amountMinor: '900000', currency } },
         parts: [
           {
@@ -1271,6 +1510,43 @@ describe.each(TEST_MARKETS)('commission and ledger over HTTP in market %s', (cod
       expect(calls.map((c) => c.name)).toEqual(['list-payouts', 'view-payout']);
       expect(calls[0]!.input).toEqual({ status: 'awaiting-approval', cursor: 'abc', limit: 5 });
       expect(calls[1]!.input).toEqual({ payoutId: PAYOUT });
+    });
+
+    it('serves the balance of the last payout run to an admin, and nothing for an unread one', async () => {
+      await boot();
+      const session = admin();
+      const FUNDING = '/commission-payouts/admin/payout-funding';
+      next = ok(null);
+      const first = await call('get', 'admin', FUNDING, session);
+      expect([first.status, first.body]).toEqual([200, { check: null }]);
+      expect(first.headers['cache-control']).toBe('no-store');
+      next = ok({
+        checkedAt: START,
+        current: true,
+        outcome: 'unreadable',
+        available: null,
+        pending: null,
+        needed: money(900n),
+        waiting: money(900n),
+        waitingCount: 1,
+      });
+      expect((await call('get', 'admin', FUNDING, session)).body).toEqual({
+        check: {
+          checkedAt: START.toString(),
+          current: true,
+          outcome: 'unreadable',
+          available: null,
+          pending: null,
+          needed: { amountMinor: '900', currency },
+          waiting: { amountMinor: '900', currency },
+          waitingCount: 1,
+        },
+      });
+      next = err({ code: 'access.denied' });
+      expect((await call('get', 'admin', FUNDING, session)).status).toBe(403);
+      // The seller's cookie on the admin panel: the use case sees no one (its gate then refuses).
+      await call('get', 'admin', FUNDING, seller());
+      expect(actors.at(-1)).toBe('anonymous');
     });
 
     it('passes the super list query through, with page numbers as numbers and a bad number refused', async () => {

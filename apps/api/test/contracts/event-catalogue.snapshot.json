@@ -1048,6 +1048,14 @@
     }
   },
   {
+    "type": "identity.seller-access-reapply-allowed.v1",
+    "aggregateType": "seller-access",
+    "fields": {
+      "sellerId": "id",
+      "allowanceId": "id"
+    }
+  },
+  {
     "type": "identity.seller-access-reapplied.v1",
     "aggregateType": "seller-access",
     "fields": {
@@ -1501,6 +1509,15 @@
     }
   },
   {
+    "type": "reviews.review-disputed-for-author.v1",
+    "aggregateType": "review-author-dispute",
+    "fields": {
+      "reviewId": "id",
+      "productId": "id",
+      "accountId": "id"
+    }
+  },
+  {
     "type": "reviews.review-update-for-author.v1",
     "aggregateType": "review-author-update",
     "fields": {
@@ -1605,6 +1622,13 @@
   {
     "type": "sellers.tax-registration-recorded.v1",
     "aggregateType": "seller-tax-profile",
+    "fields": {
+      "sellerId": "id"
+    }
+  },
+  {
+    "type": "sellers.tax-registration-differs.v1",
+    "aggregateType": "tax-registration-difference",
     "fields": {
       "sellerId": "id"
     }
@@ -1877,6 +1901,13 @@
     }
   },
   {
+    "type": "wallet.credit-settled.v1",
+    "aggregateType": "credit-settlement",
+    "fields": {
+      "settlementId": "id"
+    }
+  },
+  {
     "type": "wallet.limit-changed.v1",
     "aggregateType": "wallet-limit-version",
     "fields": {
@@ -1911,8 +1942,8 @@
     "type": "settings.law-rule-risk-decided.v1",
     "aggregateType": "law-rule-version",
     "fields": {
-      "rule": "enumOf(invoice-limits|tax-year|tax-status-evidence|platform-discount-tax)",
-      "decision": "enumOf(scheduled|cancelled)"
+      "rule": "enumOf(invoice-limits|tax-year|tax-status-evidence|seller-applications|email-mark|sign-in-records|unverified-accounts|behaviour|diet-reports|platform-discount-tax|was-price|marketing-mail|points-notice|plan-notice)",
+      "decision": "enumOf(scheduled|cancelled|hold-placed|hold-ended|proposed)"
     }
   },
   {

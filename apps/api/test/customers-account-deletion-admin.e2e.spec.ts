@@ -86,6 +86,7 @@ describe.each(TEST_MARKETS)('admin deletion routes over HTTP in market %s', (cod
       balanceOf: () => Promise.resolve(ok({ available: zero, held: zero })),
       adminBalanceOf: () => Promise.resolve(ok({ available: zero, held: zero })),
     },
+    settlement: { lastSettledAt: () => Promise.resolve(ok(null)) },
     engagement: { forgetAccount: () => Promise.resolve(ok({})) },
     reviews: { detachAuthor: () => Promise.resolve(ok({})) },
     catalog: { forgetDietReporter: () => Promise.resolve(ok({})) },

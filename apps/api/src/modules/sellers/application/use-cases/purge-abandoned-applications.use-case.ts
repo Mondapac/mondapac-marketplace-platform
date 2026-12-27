@@ -68,7 +68,9 @@ export interface PurgedApplications {
 /**
  * `sellers.purge-abandoned-files` (sellers design 8.4; ADR-0071; seller sign-up PR 0.6b), system
  * actor, one Market per run: deletes the applications of sellers that were never approved once the
- * Market's period has passed since the last work on them. **A Market without a period purges nothing.**
+ * months of the law rule `seller-applications` (ADR-0076) have passed since the last work on them.
+ * **Without a period, on hold, or in a Market that has not switched the purge on, nothing is purged.**
+ * The period is read again before every single purge.
  *
  * It never touches a seller that is approved, suspended, waiting for a decision or being decided, one
  * `identity` does not know, or one with anything beyond a draft in `catalog`, `pricing` or `certification`. Work
@@ -95,23 +97,20 @@ export class PurgeAbandonedApplications extends UseCase<void, PurgedApplications
   }
 
   protected async handle(context: CallContext): Promise<Result<PurgedApplications, never>> {
-    const { market } = context;
-    const retention = this.deps.retention.retentionOf(market);
+    const retention = await this.deps.retention.retentionOf(context);
     const done = { unfinished: 0, rejected: 0, kept: 0, failed: 0 };
-    const shortest = shortestOf(retention);
-    if (shortest !== null) await this.#purgeAll(context, retention, shortest, done);
+    if (retention !== null) await this.#purgeAll(context, retention, done);
     return ok({ ...done, accessNotErased: await this.#accessNotErased(context) });
   }
 
   async #purgeAll(
     context: CallContext,
     retention: ApplicationRetention,
-    shortest: number,
     done: Record<PurgeReason | 'kept' | 'failed', number>,
   ): Promise<void> {
     const { market } = context;
     const now = this.deps.clock.now();
-    const before = cutoffOf(now, shortest);
+    const before = cutoffOf(now, Math.min(retention.unfinished, retention.rejected));
     let after: AbandonedApplication | null = null;
     for (let read = 0; read < PURGE_APPLICATIONS_MAX_PAGES; read += 1) {
       const place: AbandonedApplication | null = after;
@@ -134,18 +133,20 @@ export class PurgeAbandonedApplications extends UseCase<void, PurgedApplications
         }
         if (done.unfinished + done.rejected >= PURGE_APPLICATIONS_BATCH) return;
         if (done.failed >= PURGE_APPLICATIONS_MAX_FAILURES) return;
-        // The page was read some purges ago: the other modules are asked again just before.
+        // The page was read some purges ago: the period and the other modules are asked again.
+        const kept = await this.deps.retention.retentionOf(context);
+        if (kept === null) return;
         const [[, still] = [application, null]] = await this.#due(
           context,
           [application],
-          retention,
+          kept,
           now,
         );
         if (still !== reason) {
           done.kept += 1;
           continue;
         }
-        const outcome = await this.#purge(context, application, reason, retention[reason]!, now);
+        const outcome = await this.#purge(context, application, reason, kept[reason], now);
         done[outcome === 'purged' ? reason : outcome] += 1;
       }
       if (page.value.length < PURGE_APPLICATIONS_PAGE) return;
@@ -169,9 +170,8 @@ export class PurgeAbandonedApplications extends UseCase<void, PurgedApplications
       const state = standing?.state;
       const reason: PurgeReason | null =
         state === 'rejected' ? 'rejected' : state === 'pending' ? 'unfinished' : null;
-      const days = reason === null ? null : retention[reason];
-      if (days === null) return { application, reason: null, cutoff: now };
-      const cutoff = cutoffOf(now, days);
+      if (reason === null) return { application, reason, cutoff: now };
+      const cutoff = cutoffOf(now, retention[reason]);
       const before =
         Temporal.Instant.compare(application.lastWorkAt, cutoff) < 0 &&
         Temporal.Instant.compare(standing!.lastActivityAt, cutoff) < 0;
@@ -207,7 +207,7 @@ export class PurgeAbandonedApplications extends UseCase<void, PurgedApplications
     context: CallContext,
     application: AbandonedApplication,
     reason: PurgeReason,
-    keptDays: number,
+    keptMonths: number,
     now: Temporal.Instant,
   ): Promise<'purged' | 'kept' | 'failed'> {
     const { market, correlationId } = context;
@@ -221,7 +221,7 @@ export class PurgeAbandonedApplications extends UseCase<void, PurgedApplications
             market,
             application,
             reason,
-            cutoffOf(now, keptDays),
+            cutoffOf(now, keptMonths),
             now,
           );
           // The refusal rolls the claim back: the seller finds the file as it was.
@@ -229,7 +229,7 @@ export class PurgeAbandonedApplications extends UseCase<void, PurgedApplications
           await deps.audit.record(
             context,
             SellerFilePurgedAudit.entry(sellerId, {
-              after: { reason, lastWorkAt: application.lastWorkAt, keptDays },
+              after: { reason, lastWorkAt: application.lastWorkAt, keptMonths },
             }),
           );
           await deps.outbox.append(context, [
@@ -292,12 +292,6 @@ export class PurgeAbandonedApplications extends UseCase<void, PurgedApplications
   }
 }
 
-/** The instant before which the last work must lie: whole days of 24 hours, no zone (ADR-0005). */
-function cutoffOf(now: Temporal.Instant, days: number): Temporal.Instant {
-  return now.subtract({ hours: 24 * days });
-}
-
-function shortestOf(retention: ApplicationRetention): number | null {
-  const days = [retention.unfinished, retention.rejected].filter((value) => value !== null);
-  return days.length === 0 ? null : Math.min(...days);
-}
+/** The instant before which the last work must lie: calendar months on the UTC calendar. */
+const cutoffOf = (now: Temporal.Instant, months: number): Temporal.Instant =>
+  now.toZonedDateTimeISO('UTC').subtract({ months }).toInstant();

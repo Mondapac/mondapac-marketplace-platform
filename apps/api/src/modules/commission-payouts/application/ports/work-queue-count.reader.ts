@@ -36,6 +36,9 @@ export interface CommissionPayoutsWorkQueueCountReader {
     staleBefore: Temporal.Instant,
   ): Promise<WorkQueueCount>;
 
+  /** The open differences of the money checks (today queue). Overdue: found before the age limit. */
+  moneyDifferences(market: MarketContext, staleBefore: Temporal.Instant): Promise<WorkQueueCount>;
+
   /** The payouts waiting for an admin's approval (today queue). Overdue: planned before the age limit. */
   payoutsToApprove(
     market: MarketContext,

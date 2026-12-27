@@ -127,7 +127,8 @@ export type FactKind = (typeof FACT_KINDS)[number];
  * The passes of the sales history backfill (the ledger backfill has its own row), in the order they run: the two kinds of fact, then
  * `delivery`, which records again the seller orders reporting holds without a delivery method (rows
  * recorded before the delivery columns; dashboards v2), `buyer-first` the same for those flags, and
- * `tax-sales` and `tax-refunds` for the seller orders and refunds it holds without their tax fact.
+ * `tax-sales` and `tax-refunds` for the seller orders and refunds it holds without their tax fact, and
+ * `own-tax-sales` for the paid seller orders it holds without what they say of Mondapac's own tax.
  */
 export const SALES_BACKFILL_KINDS = [
   ...FACT_KINDS,
@@ -135,6 +136,7 @@ export const SALES_BACKFILL_KINDS = [
   'buyer-first',
   'tax-sales',
   'tax-refunds',
+  'own-tax-sales',
 ] as const;
 export type SalesBackfillKind = (typeof SALES_BACKFILL_KINDS)[number];
 

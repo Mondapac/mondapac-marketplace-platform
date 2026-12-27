@@ -31,8 +31,9 @@ export interface RegisterFacts extends RegisterValues {
 
 /**
  * What the register answered, already reduced to the design's closed outcomes (3.4). `values`
- * is what the register said about the business, for the comparison only: it is never stored,
- * logged or shown to the seller. Anything the adapter cannot read with certainty (a timeout, a
+ * is what the register said about the business. It is never logged. The name and the entity kind are
+ * shown to the Seller Owner where the Market allows it, and a name the Owner confirms is stored in the
+ * file (ADR-0071 decision 3); nothing else of it leaves the comparison but the tax registration. Anything the adapter cannot read with certainty (a timeout, a
  * refusal, a malformed, too large or redirected answer) is `unavailable` (AC 32).
  */
 export type RegisterAnswer =

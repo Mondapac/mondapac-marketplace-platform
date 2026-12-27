@@ -49,6 +49,7 @@ import { SendAiAccessNotice } from './application/use-cases/send-ai-access-notic
 import { aiAccessNoticeSubscriptions } from './presentation/subscribers/ai-access-notice.subscriptions';
 import { MAIL_TRANSPORT } from '../../platform/mail/mail-transport';
 import { MAIL_TEXTS } from '../../platform/mail/texts/mail-texts-in-force';
+import { REGISTER_NAME_HASHER } from './application/ports/register-name-hasher';
 import { REVISION_CONTENT_SEALER } from './application/ports/revision-content-sealer';
 import { SELLER_HEALTH_POLICY } from './application/ports/seller-health-policy';
 import { SELLER_HEALTH_REQUEST_STORE } from './application/ports/seller-health-request.store';
@@ -73,6 +74,7 @@ import { purgeSellerHealthJob } from './presentation/jobs/purge-seller-health.jo
 import { sellerHealthRequestsJob } from './presentation/jobs/seller-health-requests.job';
 import { sellerHealthJob } from './presentation/jobs/seller-health.job';
 import { DRAFTING_SWITCH } from './application/ports/drafting-switch';
+import { SELLER_APPROVED_SPANS_SOURCE } from './application/ports/seller-approved-spans';
 import { SELLER_ACCESS_READER } from './application/ports/seller-access-reader';
 import {
   SELLER_ACCESS_STATE_SOURCE,
@@ -141,7 +143,19 @@ import type { RegisterCheckRepository } from './application/ports/register-check
 import type { RegisterLookupPolicy } from './application/ports/register-lookup-policy';
 import { TaxRegistrationRead } from './application/use-cases/tax-registration-read.use-case';
 import { purgeTaxEvidenceJob } from './presentation/jobs/purge-tax-evidence.job';
+import { OwnTaxRegistrationRead } from './application/use-cases/own-tax-registration-read.use-case';
+import { OwnTaxReportCreate } from './application/use-cases/own-tax-report-create.use-case';
+import { OwnTaxReportWithdraw } from './application/use-cases/own-tax-report-withdraw.use-case';
+import { TaxReportTurnDown } from './application/use-cases/tax-report-turn-down.use-case';
+import { OwnTaxRegistrationController } from './presentation/own-tax-registration.controller';
 import { OwnBuyingStatus } from './application/use-cases/own-buying-status.use-case';
+import { CountTaxChecks } from './application/use-cases/count-tax-checks.use-case';
+import { RecheckRegisters } from './application/use-cases/recheck-registers.use-case';
+import { SendTaxDifferenceMail } from './application/use-cases/send-tax-difference-mail.use-case';
+import { TaxCheckViewProbe } from './application/use-cases/tax-check-view-probe.use-case';
+import { TAX_CHECK_READER } from './application/ports/tax-check.reader';
+import { recheckRegistersJob } from './presentation/jobs/recheck-registers.job';
+import { taxDifferenceMailSubscriptions } from './presentation/subscribers/tax-difference-mail.subscriptions';
 import { SweepBuyingGate } from './application/use-cases/sweep-buying-gate.use-case';
 import { OwnBuyingStatusController } from './presentation/own-buying-status.controller';
 import { sweepBuyingGateJob } from './presentation/jobs/sweep-buying-gate.job';
@@ -184,6 +198,7 @@ import { MyFileCheckSlug } from './application/use-cases/my-file-check-slug.use-
 import { MyFileDocumentsRead } from './application/use-cases/my-file-documents-read.use-case';
 import { MyFileRead } from './application/use-cases/my-file-read.use-case';
 import { MyFileSaveAddress } from './application/use-cases/my-file-save-address.use-case';
+import { MyFileConfirmRegisterName } from './application/use-cases/my-file-confirm-register-name.use-case';
 import { MyFileSaveIdentifier } from './application/use-cases/my-file-save-identifier.use-case';
 import { MyFileSaveSlug } from './application/use-cases/my-file-save-slug.use-case';
 import { MyFileSaveTaxRegistration } from './application/use-cases/my-file-save-tax-registration.use-case';
@@ -203,6 +218,7 @@ import { ReviewRead } from './application/use-cases/review-read.use-case';
 import { DraftProgressRead } from './application/use-cases/draft-progress-read.use-case';
 import { ReviewRegisterCheckRead } from './application/use-cases/review-register-check-read.use-case';
 import { TAX_CONTROLS } from './application/ports/tax-controls';
+import { ReviewRemoveRegisterName } from './application/use-cases/review-remove-register-name.use-case';
 import { ReviewRegisterRelookup } from './application/use-cases/review-register-relookup.use-case';
 import { PurgeExpired } from './application/use-cases/purge-expired.use-case';
 import { SweepOrphanStoreImageFiles } from './application/use-cases/sweep-orphan-store-image-files.use-case';
@@ -276,6 +292,8 @@ import { STORE_HOURS_REPOSITORY } from './application/ports/store-hours.reposito
 import { StoreHoursRead } from './application/use-cases/store-hours-read.use-case';
 import { StoreHoursSave } from './application/use-cases/store-hours-save.use-case';
 import { StoreBreaks } from './application/use-cases/store-breaks.use-case';
+import { SellingSpansSystem } from './application/use-cases/selling-spans-system.use-case';
+import { SellingSpans } from './application/use-cases/selling-spans.use-case';
 import { StoreSchedulesSystem } from './application/use-cases/store-schedules-system.use-case';
 import { StoreOpeningsRead } from './application/use-cases/store-openings.use-case';
 import { StoreSchedules } from './application/use-cases/store-schedules.use-case';
@@ -534,9 +552,11 @@ const PORT = {
   registerChecks: REGISTER_CHECK_REPOSITORY,
   registerLookups: BUSINESS_REGISTER_LOOKUPS,
   registerPolicy: REGISTER_LOOKUP_POLICY,
+  nameHasher: REGISTER_NAME_HASHER,
   taxProfiles: TAX_PROFILE_REPOSITORY,
   taxRecords: TAX_REGISTRATION_STORE,
   taxControls: TAX_CONTROLS,
+  taxChecks: TAX_CHECK_READER,
   taxEvidence: TAX_EVIDENCE_REPOSITORY,
   taxEvidenceVault: TAX_EVIDENCE_VAULT,
   taxEvidenceIntake: TAX_EVIDENCE_INTAKE,
@@ -564,6 +584,7 @@ const PORT = {
   revisions: BUSINESS_FILE_REVISION_REPOSITORY,
   sealer: REVISION_CONTENT_SEALER,
   accessReader: SELLER_ACCESS_READER,
+  approvedSpans: SELLER_APPROVED_SPANS_SOURCE,
   draftingSwitch: DRAFTING_SWITCH,
   directory: SELLER_ACCOUNT_DIRECTORY,
   accessStates: SELLER_ACCESS_STATE_SOURCE,
@@ -781,6 +802,28 @@ const STORE_PROFILE_READ_PORTS = {
   trail: true,
 } as const;
 
+/** The ports of a question to the business register about a seller's number. */
+const REGISTER_RELOOKUP_PORTS = {
+  unitOfWork: true,
+  files: true,
+  registerChecks: true,
+  registerLookups: true,
+  registerPolicy: true,
+  counters: true,
+  counterKeys: true,
+  taxProfiles: true,
+  revisions: true,
+  taxRecords: true,
+  taxControls: true,
+  addressFormats: true,
+  identifierSchemes: true,
+  cipher: true,
+  audit: true,
+  clock: true,
+  outbox: true,
+  ids: true,
+} as const;
+
 /** The ports of the reviewer's approve and reject (slice 7a-decide). */
 const REVIEW_DECISION_PORTS = {
   unitOfWork: true,
@@ -847,6 +890,7 @@ const REVIEW_DECISION_PORTS = {
     SellerHealthController,
     OwnSellerHealthController,
     OwnBuyingStatusController,
+    OwnTaxRegistrationController,
     StoreSettingsController,
     OrderAlertsController,
     StoreHoursController,
@@ -859,29 +903,39 @@ const REVIEW_DECISION_PORTS = {
     StoreProfileController,
   ],
   providers: [
-    ...[CountSellerApplications, CountUnhealthySellers, CountActivityChangeRequests].map(
-      (type) => ({
-        provide: type,
-        inject: [USE_CASE_GATE, UNIT_OF_WORK, SELLERS_WORK_QUEUE_COUNT_READER],
-        useFactory: (
-          gate: UseCaseGate,
-          unitOfWork: UnitOfWork,
-          counts: SellersWorkQueueCountReader,
-        ) => new type(gate, { unitOfWork, counts }),
-      }),
-    ),
+    ...[
+      CountSellerApplications,
+      CountUnhealthySellers,
+      CountActivityChangeRequests,
+      CountTaxChecks,
+    ].map((type) => ({
+      provide: type,
+      inject: [USE_CASE_GATE, UNIT_OF_WORK, SELLERS_WORK_QUEUE_COUNT_READER],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: UnitOfWork,
+        counts: SellersWorkQueueCountReader,
+      ) => new type(gate, { unitOfWork, counts }),
+    })),
     {
       provide: SELLERS_WORK_QUEUE_FACADE,
-      inject: [CountSellerApplications, CountUnhealthySellers, CountActivityChangeRequests],
+      inject: [
+        CountSellerApplications,
+        CountUnhealthySellers,
+        CountActivityChangeRequests,
+        CountTaxChecks,
+      ],
       useFactory: (
         applications: CountSellerApplications,
         unhealthySellers: CountUnhealthySellers,
         activityChangeRequests: CountActivityChangeRequests,
+        taxChecks: CountTaxChecks,
       ) =>
         new SellersWorkQueueFacadeImplementation(
           applications,
           unhealthySellers,
           activityChangeRequests,
+          taxChecks,
         ),
     },
     PersistenceModule.outboxWriterFor('sellers'),
@@ -1133,6 +1187,8 @@ const REVIEW_DECISION_PORTS = {
     useCaseProvider(StoreOpeningsRead, { ...STORE_SCHEDULE_PORTS, laterMethods: true }),
     useCaseProvider(StoreSchedules, STORE_SCHEDULE_PORTS),
     useCaseProvider(StoreSchedulesSystem, STORE_SCHEDULE_PORTS),
+    useCaseProvider(SellingSpans, { ...STORE_SCHEDULE_PORTS, approvedSpans: true }),
+    useCaseProvider(SellingSpansSystem, { ...STORE_SCHEDULE_PORTS, approvedSpans: true }),
     useCaseProvider(StoreBreaks, STORE_SCHEDULE_PORTS),
     // Web Push: the read pair behind the facade's `phoneNotificationsOn`.
     useCaseProvider(PhoneNotificationsOn, ORDER_ALERTS_READ_PORTS),
@@ -1246,6 +1302,8 @@ const REVIEW_DECISION_PORTS = {
     // Slice 4a: the save also asks the Market's register (design 7.7); the reviewer reads the
     // state of a file's current identifier (no call, no decryption).
     useCaseProvider(MyFileSaveIdentifier, {
+      nameHasher: true,
+      contentFilter: true,
       unitOfWork: true,
       files: true,
       revisions: true,
@@ -1253,6 +1311,26 @@ const REVIEW_DECISION_PORTS = {
       policy: true,
       identifierSchemes: true,
       identifierIndex: true,
+      cipher: true,
+      counters: true,
+      counterKeys: true,
+      registerChecks: true,
+      registerLookups: true,
+      registerPolicy: true,
+      taxProfiles: true,
+      addressFormats: true,
+      clock: true,
+    }),
+    // Seller sign-up PR 2.2 (ADR-0071 decision 3): the Owner confirms the registered name.
+    useCaseProvider(MyFileConfirmRegisterName, {
+      nameHasher: true,
+      contentFilter: true,
+      unitOfWork: true,
+      files: true,
+      revisions: true,
+      outbox: true,
+      policy: true,
+      identifierSchemes: true,
       cipher: true,
       counters: true,
       counterKeys: true,
@@ -1350,48 +1428,29 @@ const REVIEW_DECISION_PORTS = {
     useCaseProvider(ReviewRegisterCheckRead, {
       unitOfWork: true,
       files: true,
+      revisions: true,
       registerChecks: true,
       registerPolicy: true,
       clock: true,
     }),
     // Seller sign-up PR 2.1b: a reviewer asks the register again (design 6.5, 7.7).
-    useCaseProvider(ReviewRegisterRelookup, {
+    useCaseProvider(ReviewRegisterRelookup, REGISTER_RELOOKUP_PORTS),
+    // Seller sign-up PR 2.2: a registered name is deleted when the register withdraws it.
+    useCaseProvider(ReviewRemoveRegisterName, {
       unitOfWork: true,
       files: true,
-      registerChecks: true,
-      registerLookups: true,
-      registerPolicy: true,
-      counters: true,
-      counterKeys: true,
-      taxProfiles: true,
       revisions: true,
-      taxRecords: true,
-      taxControls: true,
-      addressFormats: true,
-      identifierSchemes: true,
-      cipher: true,
+      registerChecks: true,
+      sealer: true,
+      policy: true,
+      outbox: true,
       audit: true,
       clock: true,
     }),
     // Tax section PR 0.5: the GST card of the admin seller page (ADR-0073 decisions 2.6, 2.7, 3, 10).
-    useCaseProvider(TaxRegistrationCheck, {
-      unitOfWork: true,
-      files: true,
-      registerChecks: true,
-      registerLookups: true,
-      registerPolicy: true,
-      counters: true,
-      counterKeys: true,
-      taxProfiles: true,
-      revisions: true,
-      taxRecords: true,
-      taxControls: true,
-      addressFormats: true,
-      identifierSchemes: true,
-      cipher: true,
-      audit: true,
-      clock: true,
-    }),
+    useCaseProvider(TaxRegistrationCheck, REGISTER_RELOOKUP_PORTS),
+    // Tax section PR 1.2: the same question, asked by the monthly job.
+    useCaseProvider(RecheckRegisters, { ...REGISTER_RELOOKUP_PORTS, taxChecks: true }),
     {
       provide: TaxRegistrationRead,
       inject: [
@@ -1452,6 +1511,29 @@ const REVIEW_DECISION_PORTS = {
       buyingGateStates: true,
       outbox: true,
       ids: true,
+    }),
+    // Tax section PR 4.1: what a seller reports about its own registration.
+    useCaseProvider(OwnTaxRegistrationRead, {
+      unitOfWork: true,
+      revisions: true,
+      taxProfiles: true,
+      taxRecords: true,
+      clock: true,
+    }),
+    useCaseProvider(OwnTaxReportCreate, REGISTER_RELOOKUP_PORTS),
+    useCaseProvider(OwnTaxReportWithdraw, {
+      unitOfWork: true,
+      taxRecords: true,
+      counters: true,
+      counterKeys: true,
+      audit: true,
+      clock: true,
+    }),
+    useCaseProvider(TaxReportTurnDown, {
+      unitOfWork: true,
+      taxRecords: true,
+      audit: true,
+      clock: true,
     }),
     useCaseProvider(TaxRegistrationDraftPrepare, {
       unitOfWork: true,
@@ -1607,6 +1689,11 @@ const REVIEW_DECISION_PORTS = {
       inject: [USE_CASE_GATE],
       useFactory: (gate: UseCaseGate) => new SellerStatusViewProbe(gate),
     },
+    {
+      provide: TaxCheckViewProbe,
+      inject: [USE_CASE_GATE],
+      useFactory: (gate: UseCaseGate) => new TaxCheckViewProbe(gate),
+    },
     ...[SellerListQuery, SellerListExport].map((type): FactoryProvider => ({
       provide: type,
       inject: [
@@ -1619,6 +1706,8 @@ const REVIEW_DECISION_PORTS = {
         PORT.clock,
         PORT.areaNames,
         SellerStatusViewProbe,
+        TaxCheckViewProbe,
+        PORT.taxChecks,
       ],
       useFactory: (
         gate: UseCaseGate,
@@ -1630,6 +1719,8 @@ const REVIEW_DECISION_PORTS = {
         clock: SellerSuperListDependencies['clock'],
         areaNames: SellerSuperListDependencies['areaNames'],
         statusProbe: SellerStatusViewProbe,
+        taxCheckProbe: TaxCheckViewProbe,
+        taxChecks: SellerSuperListDependencies['taxChecks'],
       ) =>
         new type(gate, {
           unitOfWork,
@@ -1640,6 +1731,8 @@ const REVIEW_DECISION_PORTS = {
           clock,
           areaNames,
           statusProbe,
+          taxCheckProbe,
+          taxChecks,
           sheetWriter: new ExceljsSheetWriter(),
         }),
     })),
@@ -1665,6 +1758,8 @@ const REVIEW_DECISION_PORTS = {
         PORT.audit,
         SellerStatusViewProbe,
         BusinessDetailsViewProbe,
+        TaxCheckViewProbe,
+        PORT.taxChecks,
       ],
       useFactory: (
         gate: UseCaseGate,
@@ -1679,6 +1774,8 @@ const REVIEW_DECISION_PORTS = {
         audit: MapSellerListDependencies['audit'],
         statusProbe: SellerStatusViewProbe,
         detailsProbe: BusinessDetailsViewProbe,
+        taxCheckProbe: TaxCheckViewProbe,
+        taxChecks: MapSellerListDependencies['taxChecks'],
       ) =>
         new type(gate, {
           unitOfWork,
@@ -1692,6 +1789,8 @@ const REVIEW_DECISION_PORTS = {
           audit,
           statusProbe,
           detailsProbe,
+          taxCheckProbe,
+          taxChecks,
           sheetWriter: new ExceljsSheetWriter(),
         }),
     })),
@@ -1820,7 +1919,12 @@ const REVIEW_DECISION_PORTS = {
     }),
     // The postcode check of the public sell page (rule `anonymous`), through OnboardingAreaController.
     useCaseProvider(OnboardingArea, { addressFormats: true, areas: true }),
-    useCaseProvider(FormDescriptorsRead, { addressFormats: true, zones: true, policy: true }),
+    useCaseProvider(FormDescriptorsRead, {
+      addressFormats: true,
+      zones: true,
+      policy: true,
+      registerPolicy: true,
+    }),
     useCaseProvider(SellerSummariesSystem, {
       unitOfWork: true,
       files: true,
@@ -1889,6 +1993,15 @@ const REVIEW_DECISION_PORTS = {
     useCaseProvider(SendChangesRequestedMail, {
       unitOfWork: true,
       files: true,
+      revisions: true,
+      contacts: true,
+      transport: true,
+      mailTexts: true,
+      mailPolicy: true,
+    }),
+    // Tax section PR 1.2: the business register gives another answer than the seller.
+    useCaseProvider(SendTaxDifferenceMail, {
+      ...BUYING_GATE_PORTS,
       revisions: true,
       contacts: true,
       transport: true,
@@ -2206,6 +2319,8 @@ const REVIEW_DECISION_PORTS = {
         OperatingZonesSystem,
         StoreSchedules,
         StoreSchedulesSystem,
+        SellingSpans,
+        SellingSpansSystem,
         StoreBreaks,
         ApplySignupCultures,
         CultureApprovedMembers,
@@ -2264,6 +2379,8 @@ const REVIEW_DECISION_PORTS = {
         operatingZonesSystem: OperatingZonesSystem,
         storeSchedules: StoreSchedules,
         storeSchedulesSystem: StoreSchedulesSystem,
+        sellingSpans: SellingSpans,
+        sellingSpansSystem: SellingSpansSystem,
         storeBreaks: StoreBreaks,
         applySignupCultures: ApplySignupCultures,
         cultureApprovedMembers: CultureApprovedMembers,
@@ -2322,6 +2439,8 @@ const REVIEW_DECISION_PORTS = {
           operatingZonesSystem,
           storeSchedules,
           storeSchedulesSystem,
+          sellingSpans,
+          sellingSpansSystem,
           storeBreaks,
           applySignupCultures,
           cultureApprovedMembers,
@@ -2517,6 +2636,7 @@ const REVIEW_DECISION_PORTS = {
         PurgeSellerHealth,
         PurgeTaxEvidence,
         SweepBuyingGate,
+        RecheckRegisters,
         SeedSellerCultures,
         SeedServiceAreas,
         FillOperatingPostcodes,
@@ -2531,6 +2651,7 @@ const REVIEW_DECISION_PORTS = {
         purgeHealth: PurgeSellerHealth,
         purgeTaxEvidence: PurgeTaxEvidence,
         sweepBuyingGate: SweepBuyingGate,
+        recheckRegisters: RecheckRegisters,
         seedCultures: SeedSellerCultures,
         seedAreas: SeedServiceAreas,
         fillPostcodes: FillOperatingPostcodes,
@@ -2544,6 +2665,7 @@ const REVIEW_DECISION_PORTS = {
         purgeSellerHealthJob(purgeHealth),
         purgeTaxEvidenceJob(purgeTaxEvidence),
         sweepBuyingGateJob(sweepBuyingGate),
+        recheckRegistersJob(recheckRegisters),
         seedSellerCulturesJob(seedCultures),
         seedServiceAreasJob(seedAreas),
         fillOperatingPostcodesJob(fillPostcodes),
@@ -2560,6 +2682,7 @@ const REVIEW_DECISION_PORTS = {
         SendActivityRequestResultMail,
         SendApplicationReceiptMail,
         SendChangesRequestedMail,
+        SendTaxDifferenceMail,
       ],
       (
         createFile: CreateSellerFile,
@@ -2570,6 +2693,7 @@ const REVIEW_DECISION_PORTS = {
         activityRequestMail: SendActivityRequestResultMail,
         applicationReceiptMail: SendApplicationReceiptMail,
         changesRequestedMail: SendChangesRequestedMail,
+        taxDifferenceMail: SendTaxDifferenceMail,
       ) => [
         ...sellerFileSubscriptions(createFile, afterSubmission, applySignupCultures),
         ...decisionSubscriptions(closeDecision),
@@ -2577,6 +2701,7 @@ const REVIEW_DECISION_PORTS = {
         ...activityRequestMailSubscriptions(activityRequestMail),
         ...applicationReceiptMailSubscriptions(applicationReceiptMail),
         ...changesRequestedMailSubscriptions(changesRequestedMail),
+        ...taxDifferenceMailSubscriptions(taxDifferenceMail),
       ],
     ),
   ],

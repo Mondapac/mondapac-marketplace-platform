@@ -100,6 +100,12 @@ import {
 import { PrismaMailTextRepository } from './prisma-mail-text.repository';
 import { MAIL_TEST_LIMIT, type MailTestLimit } from '../application/ports/mail-test-limit';
 import { SubjectMailTestLimit } from './subject-mail-test-limit';
+import { SETTINGS_FACADE, type SettingsFacade } from '../../settings';
+import {
+  MARKETING_MAIL_RULES,
+  type MarketingMailRules,
+} from '../application/ports/marketing-mail-rules';
+import { FacadeMarketingMailRules } from './facade-marketing-mail-rules';
 import { ConfigNotificationsPolicy } from './config-notifications-policy';
 import { HmacUnsubscribeTokens, localNotificationsSecret } from './hmac-unsubscribe-tokens';
 import { PrismaMailTextAdminRepository } from './prisma-mail-text-admin.repository';
@@ -242,6 +248,12 @@ export const notificationsProviders: readonly FactoryProvider[] = [
     provide: PUSH_TRANSPORT,
     inject: [APP_CONFIG],
     useFactory: (config: AppConfig): PushTransport => new WebPushTransport(config.webPush),
+  },
+  {
+    provide: MARKETING_MAIL_RULES,
+    inject: [SETTINGS_FACADE],
+    useFactory: (settings: SettingsFacade): MarketingMailRules =>
+      new FacadeMarketingMailRules(settings),
   },
   {
     provide: NOTIFICATIONS_POLICY,

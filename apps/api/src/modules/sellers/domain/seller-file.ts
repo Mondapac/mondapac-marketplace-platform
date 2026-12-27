@@ -36,6 +36,11 @@ export type SellerFileOrigin = (typeof SELLER_FILE_ORIGINS)[number];
 export interface SellerFileDraft {
   readonly storeName: StoreName | null;
   readonly businessName: Sealed<'business-name'> | null;
+  /**
+   * The business name is the register's own, confirmed by the Owner (ADR-0071 decision 3.4). It says
+   * where the name came from; it is no evidence of control. True only beside a name and an identifier.
+   */
+  readonly businessNameFromRegister: boolean;
   readonly phone: Sealed<'phone'> | null;
   readonly contactEmail: Sealed<'contact-email'> | null;
   /** The operating address: the only one that drives the ServiceArea and the zones. */
@@ -62,6 +67,7 @@ export interface SellerFileDraft {
 export const EMPTY_DRAFT: SellerFileDraft = Object.freeze({
   storeName: null,
   businessName: null,
+  businessNameFromRegister: false,
   phone: null,
   contactEmail: null,
   address: null,
@@ -332,6 +338,12 @@ export class SellerFile {
         ...this.#state.draft,
         storeName: input.storeName,
         businessName: input.businessName,
+        // Only the very value the register filled in keeps its origin: the use case hands back the
+        // stored ciphertext when the name was not changed, and a new one when it was.
+        businessNameFromRegister:
+          this.#state.draft.businessNameFromRegister &&
+          input.businessName !== null &&
+          input.businessName === this.#state.draft.businessName,
         phone: input.phone,
         contactEmail: input.contactEmail,
       },
@@ -393,6 +405,7 @@ export class SellerFile {
    * keyed index, all three or none (the database CHECK repeats it). `null` clears it, which is
    * only complete again for a Market that does not require one. Saving the value the draft
    * already holds, of the same scheme, changes nothing (no version bump, the old ciphertext stays).
+   * A name that came from the register belonged to the earlier number, so it goes with it.
    */
   saveIdentifier(
     identifier: DraftIdentifier | null,
@@ -402,8 +415,45 @@ export class SellerFile {
     const frozen = this.frozen();
     if (frozen !== null) return err(frozen);
     if (sameIdentifier(this.#state.draft.identifier, identifier)) return ok(undefined);
-    this.apply({ ...this.#state.draft, identifier }, now, requirements);
+    this.apply({ ...withoutRegisterName(this.#state.draft), identifier }, now, requirements);
     return ok(undefined);
+  }
+
+  /**
+   * Fills in the name the register holds for the saved identifier, after the Owner said it is their
+   * business (ADR-0071 decision 3.4). The use case has checked that it is the name that was shown.
+   */
+  confirmRegisterName(
+    businessName: Sealed<'business-name'>,
+    now: Temporal.Instant,
+    requirements: DraftRequirements,
+  ): Result<void, DraftFrozen> {
+    const frozen = this.frozen();
+    if (frozen !== null) return err(frozen);
+    if (this.#state.draft.identifier === null) {
+      throw new TypeError('confirmRegisterName: the draft holds no identifier');
+    }
+    this.apply(
+      { ...this.#state.draft, businessName, businessNameFromRegister: true },
+      now,
+      requirements,
+    );
+    return ok(undefined);
+  }
+
+  /**
+   * Deletes a name that came from the register, because the register withdrew it: also on an approved
+   * file, whose draft is otherwise frozen. Answers whether there was one. A seller who is not
+   * approved has to enter a name again.
+   */
+  removeRegisterName(
+    now: Temporal.Instant,
+    requirements: DraftRequirements,
+  ): Result<boolean, DecisionLocked> {
+    if (this.#state.decisionIntent !== null) return err({ code: 'file.decision-in-progress' });
+    if (!this.#state.draft.businessNameFromRegister) return ok(false);
+    this.apply(withoutRegisterName(this.#state.draft), now, requirements);
+    return ok(true);
   }
 
   /**
@@ -624,6 +674,11 @@ export class SellerFile {
     });
   }
 }
+
+const withoutRegisterName = (draft: SellerFileDraft): SellerFileDraft =>
+  draft.businessNameFromRegister
+    ? { ...draft, businessName: null, businessNameFromRegister: false }
+    : draft;
 
 /** The mandatory parts a draft does not hold, in form order (also the submission's check). */
 export function missingParts(

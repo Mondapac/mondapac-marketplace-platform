@@ -74,6 +74,7 @@ const MAILS: readonly IdentityMail[] = [
   { template: 'seller-rejected', ...seller, ...signIn, reason: REASON },
   { template: 'seller-suspended', ...seller, reason: REASON },
   { template: 'seller-reinstated', ...seller, ...signIn },
+  { template: 'seller-reapply-allowed', ...seller, ...signIn },
   { template: 'invitation', population: 'agent', ...link },
   { template: 'reset-password', ...admin, ...link },
   { template: 'password-changed', ...admin, changedAt: AT },
@@ -152,7 +153,7 @@ it('covers every account mail of sellers, admins and agents, in every state', as
     /^identity\.mail\..+\.(seller|admin|agent)$/u.test(id),
   );
   expect(new Set(composed.map(({ mail }) => mail))).toEqual(new Set(registered));
-  expect(registered).toHaveLength(23);
+  expect(registered).toHaveLength(24);
   expect(MAILS).toHaveLength(registered.flatMap((id) => stateIdsOf(id)).length);
 });
 

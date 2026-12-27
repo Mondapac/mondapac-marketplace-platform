@@ -169,7 +169,15 @@ describe.each(TEST_MARKETS)('buyer push notifications over HTTP in market %s', (
 
   it('lists, turns on, confirms and turns off for the signed-in buyer', async () => {
     const session = sessionOf('customer', 1);
-    const own = { publicKey: 'BPublic', limit: 10, granted: true, devices: [DEVICE] };
+    const own = {
+      ...{ publicKey: 'BPublic', limit: 10, granted: true, devices: [DEVICE] },
+      marketing: {
+        perWindow: 2,
+        windowDays: 7,
+        timeZone: 'Etc/UTC',
+        quiet: { from: '20:00', until: '09:00' },
+      },
+    };
     next = ok(own);
     const list = await http().get(PATH).set(headers(session));
     expect(list.status).toBe(200);

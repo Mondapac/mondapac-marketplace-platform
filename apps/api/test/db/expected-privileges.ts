@@ -165,6 +165,8 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     },
     // docs/design/data/identity.md section 7 (slice 9; H6): a decision is append-only by privilege.
     'identity.access_decisions': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // Sellers design R-7: one more application, append-only as the decisions.
+    'identity.reapply_allowances': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Social sign-in: a provider identity is written once; it goes with its account (cascade).
     'identity.external_identities': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Customers admin email change (Hassan M1): one notice per confirmed change, written once and
@@ -624,6 +626,10 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     },
     'sellers.tax_registration_drafts': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     'sellers.tax_registration_changes': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'sellers.tax_reports': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['closed_at', 'refusal', 'status', 'version'],
+    },
     'sellers.tax_evidence_files': {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: ['change_id', 'purged_at'],
@@ -672,6 +678,10 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'sellers.business_file_revisions': {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: [
+        // The one change of a content: without a name the register withdrew (a trigger holds it).
+        'business_name_from_register',
+        'content_ciphertext',
+        'content_hash',
         'decided_at',
         'decided_by_account_id',
         'identity_decision_id',
@@ -715,6 +725,8 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['changed_at', 'only_left', 'status', 'version'],
     },
+    // Append-only: written by the trigger on availability_signals.
+    'inventory.availability_changes': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'inventory.retirements': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     // docs/design/data/inventory.md section 7 (slices 4 and 5): a reservation's expiry and a line's
     // quantity and sell-unit ids never change; DELETE on reservations is for the prune job only
@@ -954,6 +966,39 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       ],
     },
     'commission_payouts.payout_items': { table: ['INSERT', 'SELECT'], columnUpdate: ['freed_at'] },
+    'commission_payouts.payout_funding_checks': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'available_minor',
+        'checked_at',
+        'needed_minor',
+        'outcome',
+        'pending_minor',
+        'refused_at',
+        'short_alerted_at',
+        'unreadable_alerted_at',
+        'waiting_count',
+        'waiting_minor',
+      ],
+    },
+    // The journal of payout money (accounting 1.2): added to and read only.
+    'commission_payouts.payout_postings': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // What a payout went through (accounting 1.6): triggers write it, the application reads it.
+    'commission_payouts.payout_state_history': { table: ['SELECT'], columnUpdate: [] },
+    // The nightly money check (accounting 1.3): a run is added; a difference is added, and of it
+    // only when it was seen, or that it is gone, moves.
+    'commission_payouts.money_check_runs': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'commission_payouts.money_check_differences': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'close_reason',
+        'closed_at',
+        'closed_by',
+        'gone_at',
+        'last_day',
+        'last_found_at',
+      ],
+    },
     'commission_payouts.payout_schedule_cursors': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: [
@@ -974,6 +1019,13 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'wallet.hold_lots': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Marketing 3.1a: what a return gave back of a captured hold, lot by lot: insert-only too.
     'wallet.hold_returns': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // The settlement of a customer's credit as it was asked for: decided once, never deleted.
+    'wallet.credit_settlement_requests': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['decided_at', 'decided_by_account_id', 'decision_reason_code', 'status'],
+    },
+    // The settlement that was carried out: insert-only, like the journals.
+    'wallet.credit_settlements': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'wallet.accounts': { table: ['INSERT', 'SELECT'], columnUpdate: ['status'] },
     'wallet.lots': { table: ['INSERT', 'SELECT'], columnUpdate: ['remaining_minor'] },
     'wallet.holds': { table: ['INSERT', 'SELECT'], columnUpdate: ['resolved_at', 'status'] },
@@ -1026,6 +1078,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'account_id',
         'anonymous',
         'body',
+        'check_due_at',
         'created_at',
         'deleted_at',
         'edited_at',
@@ -1052,7 +1105,10 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['body', 'edited_at', 'status'],
     },
-    'reviews.review_reports': { table: ['INSERT', 'SELECT'], columnUpdate: ['status'] },
+    'reviews.review_reports': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['reason_code', 'status'],
+    },
     'reviews.rating_summaries': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: [
@@ -1087,6 +1143,13 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'settings.law_rule_versions': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['cancel_reason', 'cancelled_at', 'cancelled_by'],
+    },
+    // ADR-0076: a legal hold and its end are rows of their own, never changed (triggers).
+    'settings.law_rule_holds': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // ADR-0076: what waits for a second admin is closed once, never changed otherwise (triggers).
+    'settings.law_rule_proposals': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['closed_at', 'closed_by', 'state'],
     },
     'settings.market_setting_history': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Reviews v2 phase 0 PR 1b, renamed by unified blocked words phase 2: a blocked word is added
@@ -1431,11 +1494,13 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'goods_tax_amount',
         'paid_at',
         'paid_day',
+        'platform_status',
         'shipped_at',
         'shipped_day',
         'shipped_on_time',
         'shipping_amount',
         'shipping_tax_amount',
+        'shipping_tax_recorded',
         'units',
         'updated_at',
       ],
@@ -1523,9 +1588,13 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     },
     // Delivery cost report, PR 3.3: an invoice's identity is written once; its open charges and how
     // far its deliveries were read again change.
+    // Tax section PR 2.2: a Stripe fee is copied once and never changes.
+    'reporting.fee_charges': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'reporting.courier_invoices': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: [
+        'billed_amount',
+        'billed_tax_amount',
         'read_at',
         'sync_after',
         'sync_failed_facts',
@@ -1553,6 +1622,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'fee_amount',
         'fee_read_at',
         'fee_state',
+        'fees_complete',
         'gmv_amount',
         'goods_read_at',
         'goods_state',
@@ -1916,6 +1986,20 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       ],
     },
     'tax.adviser_letters': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: ['purged_at'] },
+    // Tax: a period of Mondapac's own registration is inserted or removed as a draft, recorded and ended.
+    'tax.own_registrations': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: [
+        'ended_at',
+        'ended_by',
+        'record_reason',
+        'recorded_at',
+        'recorded_by',
+        'status',
+        'version',
+        'withdraw_reason',
+      ],
+    },
     // Tax: the row an admin's write locks first, so the changes of one Market's versions serialise.
     'tax.rate_locks': { table: ['INSERT', 'SELECT'], columnUpdate: ['touched_at'] },
     // Tax: a rate version is inserted, changed or removed as a draft, scheduled and cancelled; a
@@ -2343,6 +2427,14 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'loyalty.correction_months': { table: ['INSERT', 'SELECT'], columnUpdate: ['points'] },
     'loyalty.liability_alerts': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'loyalty.redemption_switches': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // Marketing PR 6.8: prices, terms and charges are append-only; a charge is only marked as posted.
+    'loyalty.shop_prices': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'loyalty.shop_terms': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'loyalty.shop_points': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['reversed', 'settled_at', 'state'],
+    },
+    'loyalty.shop_charges': { table: ['INSERT', 'SELECT'], columnUpdate: ['posted_at'] },
     'loyalty.outbox': { table: ['INSERT', 'SELECT'], columnUpdate: ['published_at'] },
     'marketing.seller_referral_terms': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'marketing.seller_referral_links': {
@@ -3575,6 +3667,8 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['selling', 'updated_at', 'variant_sku', 'version'],
     },
+    // Append-only: written by the trigger on offer_sell_units.
+    'catalog.offer_sell_unit_switches': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // docs/design/data/catalog.md 3.32: "Email sellers". A pair is claimed again by replacing its
     // content; the keys and the tenant never change, and rows are never deleted.
     'catalog.missing_details_emails': {
@@ -3794,5 +3888,9 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // Exclusion constraints on `=` of ids (sellers tax registration periods; V2 records later).
     btree_gist: 'extensions',
   },
-  securityDefinerFunctions: {},
+  securityDefinerFunctions: {
+    'commission_payouts.payouts_write_history()':
+      'A trigger that records what a payout went through; the application must not be able to write it. ' +
+      'Decision: Ali (CTO) and Hassan (security), 2026-12-27, docs/design/data/commission-payouts.md 3.7.',
+  },
 };

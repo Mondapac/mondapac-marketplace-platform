@@ -34,7 +34,6 @@ export interface PromotionsSettings {
   readonly lineDiscountCapBps: number;
   /** The Market default free-shipping threshold, minor units. */
   readonly freeShippingThresholdMinor: bigint;
-  readonly wasPrice: { readonly windowDays: number; readonly minDaysAtPrice: number };
   /** The most promotions one seller may have active or waiting for approval at once. */
   readonly maxActivePromotionsPerSeller: number;
   /** Null: the Market allows no batches of generated codes. */

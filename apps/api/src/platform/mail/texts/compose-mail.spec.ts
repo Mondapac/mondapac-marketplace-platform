@@ -454,6 +454,19 @@ it.each([
   ],
   ['win-back', {}],
   ['points-change', { 'until-then': 'condition', 'button-note': 'shared' }],
+  [
+    'credit-settled',
+    {
+      subject: 'safety',
+      heading: 'safety',
+      opening: 'safety',
+      promo: 'data',
+      'paid-back': 'data',
+      'given-up': 'data',
+      left: 'data',
+      'not-agreed': 'safety',
+    },
+  ],
   ['points-ending', { opening: 'condition', 'keep-them': 'condition', 'button-note': 'shared' }],
 ])('locks the conditions, data and shared lines of %s', (id, locks) => {
   const { parts }: MailTexts = TYPED_MAILS[`notifications.${id}` as keyof typeof TYPED_MAILS];
@@ -504,3 +517,15 @@ describe.each(ALL_TEXTS)('the parts of %s (state %s)', (_id, _state, texts) => {
     }
   });
 });
+
+it.each(['', '-accepted', '-awaiting'])(
+  'keeps "This is not a tax invoice." at the end of the order confirmation%s, out of an admin\'s reach',
+  (state) => {
+    const mail = `notifications.order-confirmation${state}` as keyof typeof TYPED_MAILS;
+    expect((TYPED_MAILS[mail] as MailTexts).parts.at(-1)).toMatchObject({
+      id: 'not-a-tax-invoice',
+      text: 'This is not a tax invoice.',
+      lock: 'condition',
+    });
+  },
+);

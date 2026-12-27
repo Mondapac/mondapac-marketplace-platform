@@ -30,6 +30,7 @@ import {
   type RegisterBasis,
   type TaxChangeFailure,
 } from '../tax-registration/tax-change-flow';
+import { openReportOf } from '../tax-registration/tax-report-flow';
 
 /**
  * The seller from the path and the body as it came: `{ kind, targetPeriodId?, registered,
@@ -73,6 +74,7 @@ const BODY_KEYS = [
   'effectiveFrom',
   'reason',
   'evidenceIds',
+  'reportId',
 ] as const;
 
 interface ParsedChange {
@@ -82,6 +84,8 @@ interface ParsedChange {
   readonly from: Temporal.PlainDate | null;
   readonly reason: string;
   readonly evidenceIds: readonly Id<'TaxEvidenceFile'>[];
+  /** The seller's open report the admin saw; null when the page showed none. */
+  readonly reportId: Id<'TaxReport'> | null;
 }
 
 const missing = (value: unknown): boolean => value === undefined || value === null;
@@ -156,10 +160,16 @@ function parseChange(body: unknown): Result<ParsedChange, readonly FieldProblem[
       }
     }
   }
+  let reportId: Id<'TaxReport'> | null = null;
+  if (!missing(raw.reportId)) {
+    const id = typeof raw.reportId === 'string' ? parseId<'TaxReport'>(raw.reportId) : null;
+    if (id?.ok === true) reportId = id.value;
+    else refuse('reportId', 'format');
+  }
   if (fields.length > 0 || kind === null || registered === null || reason === null) {
     return err(fields);
   }
-  return ok({ kind, target, registered, from, reason, evidenceIds });
+  return ok({ kind, target, registered, from, reason, evidenceIds, reportId });
 }
 
 /** What unit 1 found out about the change. */
@@ -183,6 +193,9 @@ interface Judged {
  * - `first`, `change`, `correct`: an approved seller; the rules are `SellerTaxProfile.amend`;
  * - `confirm`: the answer stands although the register says otherwise or says nothing; also for an
  *   application under review, whose approval a difference holds (decision 3.3).
+ *
+ * The request names the seller's open report the admin saw, or none. Another one is `conflict.stale`: the
+ * change ends the open report, and nobody answers a report unseen.
  *
  * Without the number of orders no draft is stored: the admin must see it first (decision 2.7).
  */
@@ -269,6 +282,8 @@ export class TaxRegistrationDraftPrepare extends UseCase<
       const stored = await unitOfWork.run<void, TaxChangeFailure>(market, async () => {
         const profile = await taxProfiles.findBySellerId(market, sellerId);
         if (profile?.version !== basis.profileVersion) return err({ code: 'conflict.stale' });
+        const report = await openReportOf(taxRecords, market, sellerId);
+        if ((report?.id ?? null) !== change.reportId) return err({ code: 'conflict.stale' });
         await taxRecords.addDraft(market, draft);
         return ok(undefined);
       });

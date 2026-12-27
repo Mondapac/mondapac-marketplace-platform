@@ -139,7 +139,10 @@ import {
   type CommissionPayoutsReportingFacade,
 } from '../commission-payouts';
 import { DeliveryCostRecorder } from './application/delivery-cost-recorder';
-import type { CourierInvoicesDependencies } from './application/courier-invoices-sync';
+import type {
+  CourierInvoicesDependencies,
+  InvoiceTaxBackfillDependencies,
+} from './application/courier-invoices-sync';
 import type {
   DeliveryBackfillDependencies,
   DeliveryCostsDependencies,
@@ -729,12 +732,17 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
     },
     {
       provide: COURIER_INVOICES_DEPENDENCIES,
+      // Holds the backfill's progress store as well, from the delivery costs' dependencies.
       inject: [DELIVERY_COSTS_DEPENDENCIES, COURIER_INVOICE_SOURCES, COURIER_INVOICE_STORE],
       useFactory: (
-        deps: DeliveryCostsDependencies,
+        deps: DeliveryBackfillDependencies,
         invoiceSources: CourierInvoiceSources,
         invoiceStore: CourierInvoiceStore,
-      ): CourierInvoicesDependencies => ({ ...deps, invoiceSources, invoiceStore }),
+      ): DeliveryBackfillDependencies & InvoiceTaxBackfillDependencies => ({
+        ...deps,
+        invoiceSources,
+        invoiceStore,
+      }),
     },
     ...[RecordCourierInvoice, SyncCourierInvoices, ReconcileDeliveryCosts].map((type) => ({
       provide: type,
@@ -743,9 +751,11 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
     })),
     {
       provide: BackfillDeliveryCosts,
-      inject: [USE_CASE_GATE, DELIVERY_COSTS_DEPENDENCIES],
-      useFactory: (gate: UseCaseGate, deps: DeliveryBackfillDependencies) =>
-        new BackfillDeliveryCosts(gate, deps),
+      inject: [USE_CASE_GATE, COURIER_INVOICES_DEPENDENCIES],
+      useFactory: (
+        gate: UseCaseGate,
+        deps: DeliveryBackfillDependencies & InvoiceTaxBackfillDependencies,
+      ) => new BackfillDeliveryCosts(gate, deps),
     },
     // The delivery cost report (PR 1.4): its page, the dashboard card and the export.
     {

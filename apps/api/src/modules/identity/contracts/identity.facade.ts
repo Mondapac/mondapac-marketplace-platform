@@ -797,13 +797,18 @@ export interface IdentityFacade {
    * the account with its credential, sessions and links. Rule `system`; a non-customer id is
    * refused `access.denied`. Safe to call twice: a customer already gone answers `already-erased`.
    * `requestId` is the customers deletion request that asked for it; the audit row records it.
-   * Not exposed over HTTP.
+   * `access.unavailable`: nothing was erased, try again. Not exposed over HTTP.
    */
   eraseCustomerAccount(
     context: CallContext,
     accountId: Id<'Account'>,
     requestId: Id<'AccountDeletionRequest'>,
-  ): Promise<Result<{ readonly code: 'erased' | 'already-erased' }, AccessDenied>>;
+  ): Promise<
+    Result<
+      { readonly code: 'erased' | 'already-erased' },
+      AccessDenied | { readonly code: 'access.unavailable' }
+    >
+  >;
 
   /**
    * The buyer sign-in providers the server is set up for in the Market (keys, redirect URI and a

@@ -22,7 +22,9 @@ export type OrderOfReference =
 
 /**
  * How people name the orders that this module stores by id (ordering's references). Read outside a
- * unit of work, under the admin's own context: without `ordering.order.view` there are no labels.
+ * unit of work, under the reader's own context: without the key to see orders (an admin's
+ * `ordering.order.view`, a seller's `ordering.seller-order.view`) there are no labels. A seller
+ * only ever gets its own seller orders; `orderIds` are an admin's to ask for.
  */
 export interface OrderLabels {
   /**

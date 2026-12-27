@@ -40,6 +40,13 @@ import {
   type CommissionPolicy,
   type CommissionRewardTax,
 } from '../application/ports/commission-policy';
+import {
+  MONEY_CHECK_REPOSITORY,
+  type MoneyCheckRepository,
+} from '../application/ports/money-check.repository';
+import { MONEY_BOOKS_READER, type MoneyBooksReader } from '../application/ports/money-books';
+import { PrismaMoneyBooksReader } from './prisma-money-books.reader';
+import { PrismaMoneyCheckRepository } from './prisma-money-check.repository';
 import { LEDGER_REPOSITORY, type LedgerRepository } from '../application/ports/ledger.repository';
 import {
   COMMISSION_REWARD_REPOSITORY,
@@ -72,6 +79,11 @@ import {
   DISPUTE_REPOSITORY,
   type DisputeRepository,
 } from '../application/ports/dispute.repository';
+import {
+  ADMIN_MONEY_CHECK_READER,
+  type AdminMoneyCheckReader,
+} from '../application/ports/admin-money-check.reader';
+import { PrismaAdminMoneyCheckReader } from './prisma-admin-money-check.reader';
 import { ADMIN_NAMES, type AdminNames } from '../application/ports/admin-names';
 import { IDENTITY_FACADE, type IdentityFacade } from '../../identity';
 import { IdentityAdminNames } from './identity-admin-names';
@@ -82,6 +94,10 @@ import {
 } from '../application/ports/payout-cursor.repository';
 import { PROVIDER_MODE } from '../application/ports/provider-mode';
 import type { ProviderMode } from '../domain/provider-mode';
+import {
+  PAYOUT_FUNDING_REPOSITORY,
+  type PayoutFundingRepository,
+} from '../application/ports/payout-funding.repository';
 import {
   PAYOUT_POLICY,
   PAYOUT_PREREQUISITES,
@@ -108,7 +124,18 @@ import {
   type SellerPageListReader,
 } from '../application/ports/seller-page-list.reader';
 import { PrismaSellerPageListReader } from './prisma-seller-page-list.reader';
+import {
+  MARKET_LEDGER_READER,
+  type MarketLedgerReader,
+} from '../application/ports/market-ledger.reader';
+import { PrismaMarketLedgerReader } from './prisma-market-ledger.reader';
+import {
+  PAYOUT_ORDER_READER,
+  type PayoutOrderReader,
+} from '../application/ports/payout-order.reader';
+import { PrismaPayoutOrderReader } from './prisma-payout-order.reader';
 import { ConfigPayoutPolicy } from './config-payout-policy';
+import { PrismaPayoutFundingRepository } from './prisma-payout-funding.repository';
 import { PrismaPayoutCursorRepository } from './prisma-payout-cursor.repository';
 import { PrismaPayoutRepository } from './prisma-payout.repository';
 import { SellersSellerPayoutAccess } from './sellers-seller-payout-access';
@@ -126,6 +153,11 @@ import {
   ADVISER_TOPICS_FACADE,
   type AdviserTopicsFacade,
 } from '../../tax/contracts/adviser-topics.contract';
+import {
+  OWN_TAX_STATUS_FACADE,
+  type OwnTaxStatusFacade,
+} from '../../tax/contracts/own-tax-status.contract';
+import { OwnTaxStatusPrerequisite } from './own-tax-status-prerequisite';
 import { ConfigCommissionPolicy } from './config-commission-policy';
 import { ConfigPayoutTermsPolicy } from './config-payout-terms-policy';
 import { PrismaEligibilityAnchorRepository } from './prisma-eligibility-anchor.repository';
@@ -278,10 +310,26 @@ export const commissionPayoutsProviders: readonly FactoryProvider[] = [
       new PrismaAdminDisputeListReader(prisma),
   },
   {
+    provide: ADMIN_MONEY_CHECK_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): AdminMoneyCheckReader =>
+      new PrismaAdminMoneyCheckReader(prisma),
+  },
+  {
     provide: SELLER_PAGE_LIST_READER,
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): SellerPageListReader =>
       new PrismaSellerPageListReader(prisma),
+  },
+  {
+    provide: MARKET_LEDGER_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): MarketLedgerReader => new PrismaMarketLedgerReader(prisma),
+  },
+  {
+    provide: PAYOUT_ORDER_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): PayoutOrderReader => new PrismaPayoutOrderReader(prisma),
   },
   {
     provide: STORE_NAME_SEARCH,
@@ -299,10 +347,27 @@ export const commissionPayoutsProviders: readonly FactoryProvider[] = [
     useFactory: (prisma: PrismaService): PayoutRepository => new PrismaPayoutRepository(prisma),
   },
   {
+    provide: MONEY_CHECK_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): MoneyCheckRepository =>
+      new PrismaMoneyCheckRepository(prisma),
+  },
+  {
+    provide: MONEY_BOOKS_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): MoneyBooksReader => new PrismaMoneyBooksReader(prisma),
+  },
+  {
     provide: PAYOUT_CURSOR_REPOSITORY,
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): PayoutCursorRepository =>
       new PrismaPayoutCursorRepository(prisma),
+  },
+  {
+    provide: PAYOUT_FUNDING_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): PayoutFundingRepository =>
+      new PrismaPayoutFundingRepository(prisma),
   },
   {
     provide: PAYOUT_POLICY,
@@ -317,9 +382,11 @@ export const commissionPayoutsProviders: readonly FactoryProvider[] = [
   },
   {
     provide: PAYOUT_PREREQUISITES,
-    inject: [APP_CONFIG],
-    useFactory: (config: AppConfig): PayoutPrerequisites =>
-      new UnwiredPayoutPrerequisites(isLiveStripeKey(config.stripeSecretKey)),
+    inject: [APP_CONFIG, OWN_TAX_STATUS_FACADE],
+    useFactory: (config: AppConfig, tax: OwnTaxStatusFacade): PayoutPrerequisites => {
+      const live = isLiveStripeKey(config.stripeSecretKey);
+      return new OwnTaxStatusPrerequisite(live, tax, new UnwiredPayoutPrerequisites(live));
+    },
   },
   {
     provide: PROVIDER_MODE,
