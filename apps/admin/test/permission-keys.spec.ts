@@ -24,7 +24,7 @@ const DECLARED = new RegExp(
 );
 const CHECKED = new RegExp(String.raw`(?:_PERMISSION\w*\s*=\s*|\.includes\()['"](${KEY})['"]`, 'g');
 const CONSTANT = new RegExp(String.raw`\bconst ([A-Z][A-Z0-9_]*)\s*=\s*['"](${KEY})['"]`, 'g');
-// Step-up action keys (system-requests, categories, tax), named like permissions but not permissions.
+// Step-up action keys (system-requests, categories, tax, connections), named like permissions but not permissions.
 const ACTION_KEYS = new Set([
   'DECIDE_HIGH_KEY',
   'POLICY_CHANGE_KEY',
@@ -34,6 +34,7 @@ const ACTION_KEYS = new Set([
   'TAX_CONTROL_ACTION',
   'ANSWER_RECORD_ACTION',
   'ANSWER_WITHDRAW_ACTION',
+  'CONNECTIONS_STEP_UP',
 ]);
 const RULE = /\b(?:anyOf|allOf|requires):\s*(\[[^\]]*\]|'[^']*'|"[^"]*")/g;
 const STRING = new RegExp(`['"](${KEY})['"]`, 'g');
