@@ -18,11 +18,7 @@ import {
   type PaymentsMoneyCheckFacade,
   type PaymentsTransferPermitFacade,
 } from '../payments';
-import {
-  WALLET_MONEY_CHECK_FACADE,
-  WalletModule,
-  type WalletMoneyCheckFacade,
-} from '../wallet';
+import { WALLET_MONEY_CHECK_FACADE, WalletModule, type WalletMoneyCheckFacade } from '../wallet';
 import { DISPUTE_SOURCE, ORDER_PAYMENT_LOOKUP } from './application/ports/dispute-source';
 import { CREDIT_BOOKS } from './application/ports/money-books';
 import { MONEY_CHECK_SOURCE } from './application/ports/money-check-source';

@@ -1,10 +1,5 @@
 import type { Id, Temporal } from '@mondapac/shared-kernel';
-import type {
-  MoneyCheckName,
-  MoneyCloseReason,
-  MoneySide,
-  StoredDifference,
-} from './money-check';
+import type { MoneyCheckName, MoneyCloseReason, MoneySide, StoredDifference } from './money-check';
 
 // The admin page Money checks (accounting 1.4): the words of its list of differences.
 

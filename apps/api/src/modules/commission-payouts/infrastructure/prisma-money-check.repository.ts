@@ -20,7 +20,8 @@ export const toDate = (instant: Temporal.Instant): Date => new Date(instant.epoc
 export const toInstant = (date: Date): Temporal.Instant =>
   Temporal.Instant.fromEpochMilliseconds(date.getTime());
 /** A DATE column: Prisma reads and writes it as midnight UTC. */
-export const fromDay = (day: Temporal.PlainDate): Date => new Date(`${day.toString()}T00:00:00.000Z`);
+export const fromDay = (day: Temporal.PlainDate): Date =>
+  new Date(`${day.toString()}T00:00:00.000Z`);
 export const toDay = (date: Date): Temporal.PlainDate =>
   Temporal.PlainDate.from(date.toISOString().slice(0, 10));
 

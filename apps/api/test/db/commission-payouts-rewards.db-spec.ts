@@ -262,8 +262,9 @@ describe.each(TEST_MARKETS)('commission rewards in market %s (database)', (code)
       for (;;) {
         const from: string | null = after;
         // Not read only: a named statement needs a transaction (ADR-0025).
-        const answer: Result<BookPage, never> = await db.unitOfWork.run<BookPage, never>(market, async () =>
-          ok(await books.rewards(market, from, page, 501)),
+        const answer: Result<BookPage, never> = await db.unitOfWork.run<BookPage, never>(
+          market,
+          async () => ok(await books.rewards(market, from, page, 501)),
         );
         if (!answer.ok) throw new Error('unit failed');
         found.push(...answer.value.differences);

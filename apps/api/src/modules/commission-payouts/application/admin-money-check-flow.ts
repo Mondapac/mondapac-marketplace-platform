@@ -466,9 +466,7 @@ export async function listMoneyDifferences(
   const selector = parseSelector(input ?? {}, fields);
   const paging = parsePaging(input ?? {}, fields);
   const sort: MoneyDifferenceSort =
-    paging.kind === 'pages'
-      ? parseSort(input ?? {}, fields)
-      : { key: 'found', direction: 'desc' };
+    paging.kind === 'pages' ? parseSort(input ?? {}, fields) : { key: 'found', direction: 'desc' };
   if (fields.length > 0) return err({ code: 'validation.failed', fields });
   const resolved = await withSellers(deps, context, selector);
   if (!resolved.ok) return resolved;

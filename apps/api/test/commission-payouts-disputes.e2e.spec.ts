@@ -1,3 +1,4 @@
+import { Readable } from 'node:stream';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { Id } from '@mondapac/shared-kernel';
@@ -756,9 +757,7 @@ describe.each(TEST_MARKETS)('disputes over HTTP in market %s', (code) => {
       next = ok({
         filename: 'money-differences-2026-10-14.csv',
         contentType: 'text/csv; charset=utf-8',
-        chunks: (async function* () {
-          yield 'a,b\r\n';
-        })(),
+        chunks: Readable.from(['a,b\r\n']),
       });
       const file = await call('get', 'admin', `${CHECKS}/differences/export`, admin());
       expect(file.headers['content-disposition']).toContain('money-differences-2026-10-14.csv');
@@ -767,18 +766,14 @@ describe.each(TEST_MARKETS)('disputes over HTTP in market %s', (code) => {
       next = ok({
         ...row(),
         closedByName: null,
-        holds: [
-          { holdId: id(0x71), sellerId: SELLER, storeName: 'Alpha Store', releasedAt: null },
-        ],
+        holds: [{ holdId: id(0x71), sellerId: SELLER, storeName: 'Alpha Store', releasedAt: null }],
       });
       const one = await call('get', 'admin', `${CHECKS}/differences/${DIFFERENCE}`, admin());
       expect(one.body).toEqual({
         ...shown,
         closedBy: null,
         closedByName: null,
-        holds: [
-          { holdId: id(0x71), sellerId: SELLER, storeName: 'Alpha Store', releasedAt: null },
-        ],
+        holds: [{ holdId: id(0x71), sellerId: SELLER, storeName: 'Alpha Store', releasedAt: null }],
       });
       expect(calls).toEqual([
         { name: 'view-money-checks', input: {} },
@@ -794,8 +789,8 @@ describe.each(TEST_MARKETS)('disputes over HTTP in market %s', (code) => {
       const reason = { reason: 'expected' };
       const session = admin();
       const refused = async (response: request.Test) => {
-        const { status, body: answer } = await response;
-        return [status, (answer as { code: string }).code];
+        const answer = await response;
+        return [answer.status, (answer.body as { code: string }).code];
       };
       expect(await refused(call('post', 'admin', CLOSE, session, reason))).toEqual([
         403,

@@ -7,7 +7,7 @@ import { stringsOf } from '../../sales/sales-saved.ts';
 import {
   DEFAULT_QUERY,
   SORTS,
-  defaultDirection,
+  DEFAULT_DIRECTION,
   filterCount,
   filtersOf,
   isView,
@@ -53,6 +53,6 @@ export function queryOf(payload: SavedPayload): Query {
     view: isView(payload.view) ? payload.view : DEFAULT_QUERY.view,
     filters: filtersOf(stringsOf(payload.filters)),
     sort,
-    direction: payload.direction ?? defaultDirection(sort),
+    direction: payload.direction ?? DEFAULT_DIRECTION,
   };
 }

@@ -21,7 +21,11 @@ import type { CommissionPayoutsWorkQueueCountReader } from '../ports/work-queue-
  * money checks (today queue, and the number beside Money checks). Overdue: found before the age limit.
  * Rule: the key `commission-payouts.money-check.view`, platform admins only. One read-only unit.
  */
-export class CountMoneyDifferences extends UseCase<WorkQueueCountQuery, WorkQueueCount, AccessDenied> {
+export class CountMoneyDifferences extends UseCase<
+  WorkQueueCountQuery,
+  WorkQueueCount,
+  AccessDenied
+> {
   static override readonly access: AccessDeclaration = {
     name: 'commission-payouts.count-money-differences',
     rule: { kind: 'permissions', allOf: [COMMISSION_PAYOUTS_MONEY_CHECK_VIEW.key] },

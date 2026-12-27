@@ -474,6 +474,11 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
       useFactory: (count: CountCreditRequests) => new WalletWorkQueueFacadeImplementation(count),
     },
   ],
-  exports: [WALLET_MONEY_CHECK_FACADE, WALLET_WORK_QUEUE_FACADE, WALLET_FACADE, WALLET_REPORTING_FACADE],
+  exports: [
+    WALLET_MONEY_CHECK_FACADE,
+    WALLET_WORK_QUEUE_FACADE,
+    WALLET_FACADE,
+    WALLET_REPORTING_FACADE,
+  ],
 })
 export class WalletModule {}

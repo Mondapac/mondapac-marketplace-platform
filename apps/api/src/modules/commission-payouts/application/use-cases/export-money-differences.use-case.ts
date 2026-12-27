@@ -12,7 +12,11 @@ import {
 /**
  * `commission-payouts.export-money-differences`: the differences of that list as a CSV or XLSX file.
  */
-export class ExportMoneyDifferences extends UseCase<MoneyDifferenceExportInput, ExportFile, MoneyDifferenceExportFailure> {
+export class ExportMoneyDifferences extends UseCase<
+  MoneyDifferenceExportInput,
+  ExportFile,
+  MoneyDifferenceExportFailure
+> {
   static override readonly access: AccessDeclaration = {
     name: 'commission-payouts.export-money-differences',
     rule: { kind: 'permissions', allOf: [COMMISSION_PAYOUTS_MONEY_CHECK_VIEW.key] },

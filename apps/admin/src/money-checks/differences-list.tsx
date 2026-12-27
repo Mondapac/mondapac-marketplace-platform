@@ -41,7 +41,7 @@ import {
   SEARCH_MIN,
   SELECTION_MAX,
   VIEWS,
-  defaultDirection,
+  DEFAULT_DIRECTION,
   filterCount,
   type FilterField,
   type Filters,
@@ -359,7 +359,7 @@ export function DifferencesList({
   const sortable = paging === 'pages';
   const sortField = t(`sort.field.${sortable ? query.sort : 'found'}`);
   const sortOrder = t(
-    `sort.${sortable ? query.sort : 'found'}.${!sortable || query.direction === defaultDirection(query.sort) ? 'first' : 'second'}`,
+    `sort.${sortable ? query.sort : 'found'}.${!sortable || query.direction === DEFAULT_DIRECTION ? 'first' : 'second'}`,
   );
   // Save filter is offered on a built-in tab when a filter is on and the list took the query.
   const saveLink = filterCount(query.filters) > 0 && failure !== 'refused' ? savedTabs.save : null;

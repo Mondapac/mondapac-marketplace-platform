@@ -12,7 +12,7 @@ vi.mock('next/navigation', () => ({
 }));
 vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
 vi.mock('../step-up/step-up.tsx', async (original) => ({
-  ...(await original<typeof import('../step-up/step-up.tsx')>()),
+  ...(await original<object>()),
   useGuardedCall: () => guarded,
 }));
 
@@ -158,7 +158,7 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('Money checks: the checks', () => {
-  it('says Match only for a check that ran, misses no day and has nothing open', async () => {
+  it('says Match only for a check that ran, misses no day and has nothing open', () => {
     serve(() => pageOf([]));
     mount({
       checks: [

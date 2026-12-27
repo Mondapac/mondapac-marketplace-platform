@@ -7,12 +7,19 @@ import {
   type MoneyCheckPageFailure,
   type MoneyDifferenceListInput,
   type MoneyDifferencePage,
+  type MoneyDifferenceRow,
 } from '../admin-money-check-flow';
+
+export type { MoneyDifferencePage, MoneyDifferenceRow };
 
 /**
  * `commission-payouts.list-money-differences`: the differences the money checks found, as a super list.
  */
-export class ListMoneyDifferences extends UseCase<MoneyDifferenceListInput, MoneyDifferencePage, MoneyCheckPageFailure> {
+export class ListMoneyDifferences extends UseCase<
+  MoneyDifferenceListInput,
+  MoneyDifferencePage,
+  MoneyCheckPageFailure
+> {
   static override readonly access: AccessDeclaration = {
     name: 'commission-payouts.list-money-differences',
     rule: { kind: 'permissions', allOf: [COMMISSION_PAYOUTS_MONEY_CHECK_VIEW.key] },

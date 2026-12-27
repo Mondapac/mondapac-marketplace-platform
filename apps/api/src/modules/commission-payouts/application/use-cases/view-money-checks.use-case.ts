@@ -8,11 +8,17 @@ import {
   type MoneyCheckView,
 } from '../admin-money-check-flow';
 
+export type { MoneyCheckView };
+
 /**
  * `commission-payouts.view-money-checks`: an admin sees what each nightly money check said last and
  * how many differences are open (accounting 1.4).
  */
-export class ViewMoneyChecks extends UseCase<Record<string, never>, readonly MoneyCheckView[], MoneyCheckPageFailure> {
+export class ViewMoneyChecks extends UseCase<
+  Record<string, never>,
+  readonly MoneyCheckView[],
+  MoneyCheckPageFailure
+> {
   static override readonly access: AccessDeclaration = {
     name: 'commission-payouts.view-money-checks',
     rule: { kind: 'permissions', allOf: [COMMISSION_PAYOUTS_MONEY_CHECK_VIEW.key] },

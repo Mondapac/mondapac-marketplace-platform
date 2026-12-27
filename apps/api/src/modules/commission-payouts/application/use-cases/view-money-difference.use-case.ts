@@ -8,10 +8,16 @@ import {
   type MoneyDifferenceDetail,
 } from '../admin-money-check-flow';
 
+export type { MoneyDifferenceDetail };
+
 /**
  * `commission-payouts.view-money-difference`: one difference, with the payout holds it placed.
  */
-export class ViewMoneyDifference extends UseCase<{ readonly differenceId: unknown }, MoneyDifferenceDetail, MoneyCheckPageFailure> {
+export class ViewMoneyDifference extends UseCase<
+  { readonly differenceId: unknown },
+  MoneyDifferenceDetail,
+  MoneyCheckPageFailure
+> {
   static override readonly access: AccessDeclaration = {
     name: 'commission-payouts.view-money-difference',
     rule: { kind: 'permissions', allOf: [COMMISSION_PAYOUTS_MONEY_CHECK_VIEW.key] },

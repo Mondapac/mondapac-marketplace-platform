@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { ok, Temporal } from '@mondapac/shared-kernel';
-import type { Id, MarketContext, Money } from '@mondapac/shared-kernel';
+import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import { FixedClock } from '@mondapac/shared-kernel/testing';
 import { Client } from 'pg';
 import type { BookPage } from '../../src/modules/commission-payouts/application/ports/money-books';
@@ -99,7 +99,7 @@ describe.each(TEST_MARKETS)('money books in market %s (database)', (code) => {
         sellerOrderId,
         orderLineId: ofOrder ? null : ids.next<'OrderLine'>(),
         kind,
-        amount: { amount, currency } as Money,
+        amount: { amount, currency },
         rateBps: rated ? 1000 : null,
         baseAmount: rated ? 100_000n : null,
         sourceId: reversal || kind === 'cashback-seller' ? ids.next<'Refund'>() : null,
@@ -363,9 +363,9 @@ describe.each(TEST_MARKETS)('money books in market %s (database)', (code) => {
       expect(idsOf(await page({ check: 'store-credit' }))).toEqual([c]);
       expect(idsOf(await page({ sellerIds: [sellerId] }))).toEqual([b]);
       expect(await page({ sellerIds: [] })).toEqual([]);
-      expect(idsOf(await page({ from: T0.add({ minutes: 3 }), to: T0.add({ minutes: 4 }) }))).toEqual(
-        [c],
-      );
+      expect(
+        idsOf(await page({ from: T0.add({ minutes: 3 }), to: T0.add({ minutes: 4 }) })),
+      ).toEqual([c]);
       for (const [reference, id] of [
         [a, a],
         [a.toUpperCase(), a],
@@ -419,9 +419,7 @@ describe.each(TEST_MARKETS)('money books in market %s (database)', (code) => {
       expect(await close(gone)).toBe(false);
       expect(idsOf(await page({ status: 'closed' }))).toEqual([id]);
       expect(idsOf(await page({ status: 'cleared' }))).toEqual([gone]);
-      expect(idsOf(await page({ status: 'open' }))).toEqual(
-        idsOf(stored).slice(2).reverse(),
-      );
+      expect(idsOf(await page({ status: 'open' }))).toEqual(idsOf(stored).slice(2).reverse());
       // The CHECK says what a reason may be; the row that was closed stays as it is.
       await expect(
         sql.query(

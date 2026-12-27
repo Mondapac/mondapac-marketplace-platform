@@ -1,11 +1,11 @@
 import { ApiProperty } from '@nestjs/swagger';
+import type { MoneyDifferenceClosedView } from '../application/use-cases/close-money-difference.use-case';
 import type {
-  MoneyCheckView,
-  MoneyDifferenceClosedView,
-  MoneyDifferenceDetail,
   MoneyDifferencePage,
   MoneyDifferenceRow,
-} from '../application/admin-money-check-flow';
+} from '../application/use-cases/list-money-differences.use-case';
+import type { MoneyCheckView } from '../application/use-cases/view-money-checks.use-case';
+import type { MoneyDifferenceDetail } from '../application/use-cases/view-money-difference.use-case';
 import { MONEY_DIFFERENCE_STATUSES } from '../domain/admin-money-check-list';
 import {
   CLOSE_REASONS,

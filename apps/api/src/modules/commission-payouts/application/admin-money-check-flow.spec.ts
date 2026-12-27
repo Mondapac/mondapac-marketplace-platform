@@ -74,7 +74,11 @@ class MemoryList implements AdminMoneyCheckReader {
   private of(market: MarketContext) {
     return market.marketId === this.own ? this.rows : [];
   }
-  private matching(market: MarketContext, filter: MoneyDifferenceFilter, sort: MoneyDifferenceSort) {
+  private matching(
+    market: MarketContext,
+    filter: MoneyDifferenceFilter,
+    sort: MoneyDifferenceSort,
+  ) {
     this.filters.push(filter);
     const sign = sort.direction === 'asc' ? 1 : -1;
     return this.of(market)
@@ -85,9 +89,7 @@ class MemoryList implements AdminMoneyCheckReader {
           (filter.sellerIds === null || filter.sellerIds.some((s) => row.sellerIds.includes(s))),
       )
       .sort(
-        (a, b) =>
-          sign *
-          (Temporal.Instant.compare(a.foundAt, b.foundAt) || (a.id < b.id ? -1 : 1)),
+        (a, b) => sign * (Temporal.Instant.compare(a.foundAt, b.foundAt) || (a.id < b.id ? -1 : 1)),
       );
   }
   runsSince(_market: MarketContext, since: Temporal.PlainDate) {
@@ -585,7 +587,7 @@ describe.each([['AU'], ['ZZ']] as const)('the page Money checks in market %s', (
       const row = add(1);
       const required = { code: 'second-factor.required', actionKey: 'x' } as const;
       const allowing = deps;
-      deps = { ...deps, stepUp: { consume: () => Promise.resolve(err(required)) } as never };
+      deps = { ...deps, stepUp: { consume: () => Promise.resolve(err(required)) } };
       expect(await closing(row.id)).toEqual(err(required));
       deps = allowing;
       list.raced = true;

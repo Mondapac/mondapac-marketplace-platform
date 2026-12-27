@@ -1051,10 +1051,7 @@ describe.each(['AU', 'ZZ'] as const)('the book check statements in market %s', (
         },
         { ...page, reward_id: null },
       ],
-      faults: [
-        { rewardId: ID(1), sellerId: ID(2), currency, taken: 107n, entries: 100n },
-        null,
-      ],
+      faults: [{ rewardId: ID(1), sellerId: ID(2), currency, taken: 107n, entries: 100n }, null],
     },
   ])('$name reads one bounded page, in its own Market only', async (statement) => {
     const { name, tables } = statement;

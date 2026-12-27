@@ -33,7 +33,10 @@ import {
   PAYOUT_SORT_KEYS,
   PAYOUT_VIEW_STATES,
 } from '../../domain/admin-payout-list';
-import { MONEY_DIFFERENCE_SORT_KEYS, MONEY_DIFFERENCE_VIEWS } from '../../domain/admin-money-check-list';
+import {
+  MONEY_DIFFERENCE_SORT_KEYS,
+  MONEY_DIFFERENCE_VIEWS,
+} from '../../domain/admin-money-check-list';
 import { MONEY_CHECKS } from '../../domain/money-check';
 import { DISPUTE_STATUSES } from '../../domain/dispute';
 import { PAYOUT_STATES } from '../../domain/payout';

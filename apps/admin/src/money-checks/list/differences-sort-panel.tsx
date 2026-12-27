@@ -2,7 +2,7 @@
 
 import { ListSortPanel } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
-import { SORTS, defaultDirection, type Direction, type Sort } from './differences-list-types.ts';
+import { SORTS, DEFAULT_DIRECTION, type Direction, type Sort } from './differences-list-types.ts';
 
 /** The sort menu: one field and the direction, applied as they are chosen. */
 export function DifferencesSortPanel({
@@ -20,7 +20,7 @@ export function DifferencesSortPanel({
       sort={sort}
       direction={direction}
       fields={SORTS.map((value) => ({ id: value, label: t(`field.${value}`) }))}
-      defaultDirection={(value) => defaultDirection(value as Sort)}
+      defaultDirection={() => DEFAULT_DIRECTION}
       orderLabels={(value) => [t(`${value as Sort}.first`), t(`${value as Sort}.second`)]}
       labels={{ by: t('by'), order: t('order') }}
       name="money-differences-sort"

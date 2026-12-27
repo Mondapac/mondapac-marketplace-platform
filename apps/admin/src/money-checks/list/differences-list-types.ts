@@ -23,7 +23,7 @@ export const SORTS = ['found', 'last-found'] as const;
 export type Sort = (typeof SORTS)[number];
 export type Direction = 'asc' | 'desc';
 /** Both sorts start with the newest. */
-export const defaultDirection = (_sort: Sort): Direction => 'desc';
+export const DEFAULT_DIRECTION: Direction = 'desc';
 
 /** The row actions the API names, in the order of the menu; one it does not know is ignored. */
 export const ROW_ACTIONS = ['open', 'close'] as const;
