@@ -34,7 +34,7 @@ Every order you pay has an invoice, ready about a minute after the payment. If y
 Your invoice stays as it is. Each refund of items has a note of its own on the same page, after the invoice it belongs to, about a minute after the refund succeeded.
 
 - **Adjustment note** or **Refund note:** a tax invoice gets an adjustment note, with the GST that is given back. An invoice without GST gets a refund note.
-- **Refunded to you for these items:** what you got back, when Mondapac had paid a part of the price.
+- **Part that Mondapac had paid:** the part of the price that Mondapac had paid for you. **Refunded to you for these items** is what you got back.
 - **Delivery:** when your delivery was refunded too, the note mentions it. A refund of the delivery alone has no note.
 
 ## Print or save it

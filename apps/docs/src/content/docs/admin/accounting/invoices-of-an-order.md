@@ -63,7 +63,7 @@ An invoice is never changed or deleted. Every refund of items on an invoice gets
 
 - **When:** for every refund of items, also a small one, and also when Mondapac bears the cost of the refund.
 - **Number:** every seller has separate numbers for these, from ADJ-000001. The note also names its invoice.
-- **Discount that Mondapac paid:** the note takes back the whole price of the item. **Refunded to the buyer for these items** is the part that the buyer had paid.
+- **Part that Mondapac had paid:** the note takes back the whole price of the item. **Refunded to the buyer for these items** is the part that the buyer had paid.
 - **Delivery:** a refund of the delivery is only mentioned, because Mondapac supplies the delivery. A refund of the delivery alone gets no note.
 
 ### Example

@@ -213,6 +213,6 @@ sale and refund".
 - **Still to be asked before the switch:** the deadline and the content of a note, and whether a refund that the platform bears needs one
   (FE-20261227-note-of-platform-borne-refund).
 - **Release.** The migration first, then every API and worker node, then the buyer site and the panels: they read `notes` of an invoice.
-- **Lost events:** while the switch is on, the job also looks for refunds of the last 14 days without a task. An event that an older node
+- **Lost events:** while the switch is on, the job also looks for refunds requested in the last 14 days without a task. An event that an older node
   took in a mixed release is found that way; a longer gap is not.
 - **Watch** `ordering.issue-adjustment-notes`: `ordering.adjustment-note.stuck`, once, after five refusals.

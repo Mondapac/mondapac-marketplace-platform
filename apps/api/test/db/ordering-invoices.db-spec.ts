@@ -436,6 +436,7 @@ describe.each(TEST_MARKETS)('invoices in market %s (database)', (code) => {
       sellerId: Id<'Seller'>,
       before = 0,
       platformPays = 0n,
+      succeeds = true,
     ): Promise<Id<'Refund'>> {
       const part = { gross: unit.gross - platformPays, tax: unit.tax };
       const delivery = platformPays > 0n ? { gross: 990n, tax: 90n } : null;
@@ -475,6 +476,7 @@ describe.each(TEST_MARKETS)('invoices in market %s (database)', (code) => {
       };
       const taken = unit.gross * BigInt(before);
       expect(await inUnit(market, () => refunds.reserve(market, refund, taken))).toBe('saved');
+      if (!succeeds) return id;
       const note = { id: ids.next<'CreditNote'>(), issuedAt: T0 };
       await inUnit(market, () =>
         refunds.markSucceeded(market, refund, `re_${id.replaceAll('-', '')}`, note),
@@ -537,6 +539,38 @@ describe.each(TEST_MARKETS)('invoices in market %s (database)', (code) => {
       const [invoice] = await inUnit(market, () => invoices.listOfOrder(market, order.orderId));
       expect(await inUnit(market, () => notes.listOfInvoices(market, [invoice!.id]))).toMatchObject(
         [{ ...unit, platformPaid: 300n, delivery: 990n }],
+      );
+    });
+
+    it('stores no note of a refund that has not succeeded', async () => {
+      const sellerId = ids.next<'Seller'>();
+      const order = await due(sellerId);
+      await issue();
+      const refundId = await refund(order, sellerId, 0, 0n, false);
+      expect(await plan(order)).toEqual(ok({ planned: 0 }));
+      await owner.query(
+        `INSERT INTO ordering.adjustment_note_tasks
+         SELECT id, market_id, tenant_id, seller_order_id, 'pending', 0, $2, $2
+         FROM ordering.refunds WHERE id = $1`,
+        [refundId, T0.toString()],
+      );
+      const code = 'ordering.adjustment-note.amounts-unusable';
+      expect(await issueNotes()).toMatchObject({ value: { failed: [{ refundId, code }] } });
+      // The database refuses it too, whatever the application believes.
+      const believing: InvoicingDependencies['refunds'] = {
+        findById: async (at, id) => {
+          const found = await refunds.findById(at, id);
+          return found && { ...found, state: 'succeeded' };
+        },
+      };
+      clock.advance(Temporal.Duration.from({ minutes: 1 }));
+      expect(await issueNotes({ refunds: believing })).toMatchObject({
+        value: { failed: [{ refundId, code: 'ordering.adjustment-note.unavailable' }] },
+      });
+      expect(await notesOf(sellerId)).toEqual([]);
+      await owner.query(
+        "UPDATE ordering.adjustment_note_tasks SET next_attempt_at = '2100-01-01' WHERE refund_id = $1",
+        [refundId],
       );
     });
 
