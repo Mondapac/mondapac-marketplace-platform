@@ -34,8 +34,10 @@ import {
   RoutePopulation,
 } from '../../../platform/call-context/route-population.decorator';
 import type { ExportTooLarge } from '../../../platform/list-export';
-import type { TaxExportFailure } from '../application/tax-report-export-flow';
-import { ExportOwnTax } from '../application/use-cases/export-own-tax.use-case';
+import {
+  ExportOwnTax,
+  type TaxExportFailure,
+} from '../application/use-cases/export-own-tax.use-case';
 import { ExportSellerTax } from '../application/use-cases/export-seller-tax.use-case';
 import { ListSellerTax } from '../application/use-cases/list-seller-tax.use-case';
 import { ViewTaxReport } from '../application/use-cases/view-tax-report.use-case';

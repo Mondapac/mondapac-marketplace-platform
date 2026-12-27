@@ -21,6 +21,8 @@ import {
 import { openTaxPeriod, OWN_TAX_TIMEOUT_MS, readOwnTax, taxReportRead } from '../tax-report-flow';
 import type { TaxReportInput } from './view-tax-report.use-case';
 
+export type { TaxExportFailure } from '../tax-report-export-flow';
+
 export interface ExportOwnTaxInput extends TaxReportInput {
   readonly format: ExportFormat;
 }
