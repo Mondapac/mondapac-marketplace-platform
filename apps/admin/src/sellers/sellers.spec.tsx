@@ -14,7 +14,13 @@ vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
 
 import { callApi } from '../api/client.ts';
 import { formatInstant } from '../shared/format.ts';
-import { DEFAULT_QUERY, listBody } from './seller-list-query.ts';
+import {
+  DEFAULT_QUERY,
+  exportColumns,
+  listBody,
+  withView,
+  type Filters,
+} from './seller-list-query.ts';
 import { payloadOf, queryOf, somethingToSave } from './seller-list-saved.ts';
 import { SellersList } from './sellers-list.tsx';
 import type { SellerSuperPage, SellerSuperRow, Tab } from './types.ts';
@@ -105,7 +111,14 @@ const bodies = () =>
     .map((entry) => entry[2] as Record<string, unknown>);
 const lastBody = () => bodies()[bodies().length - 1]!;
 
-function mount(options: { paging?: 'pages' | 'prev-next'; initialTab?: Tab } = {}) {
+function mount(
+  options: {
+    paging?: 'pages' | 'prev-next';
+    initialTab?: Tab;
+    initialFilters?: Filters;
+    canSeeTaxChecks?: boolean;
+  } = {},
+) {
   return render(
     <NextIntlClientProvider locale="en-AU" messages={messages}>
       <SellersList
@@ -115,6 +128,10 @@ function mount(options: { paging?: 'pages' | 'prev-next'; initialTab?: Tab } = {
         accountId="acc-1"
         marketId="AU"
         {...(options.initialTab === undefined ? {} : { initialTab: options.initialTab })}
+        {...(options.initialFilters === undefined
+          ? {}
+          : { initialFilters: options.initialFilters })}
+        canSeeTaxChecks={options.canSeeTaxChecks ?? false}
       />
       <Toaster labels={{ region: messages.toast.region, close: messages.toast.close }} />
     </NextIntlClientProvider>,
@@ -539,6 +556,141 @@ describe('Sellers list: search, filter, sort', () => {
       within(screen.getByRole('dialog', { name: 'Sort' })).getByRole('radio', { name: 'Z to A' }),
     );
     await waitFor(() => expect(lastBody()['direction']).toBe('desc'));
+  });
+});
+
+describe('Sellers list: open tax checks', () => {
+  const check = {
+    problem: 'differs',
+    registered: false,
+    registerSays: true,
+    since: '2026-12-26T00:00:00Z',
+    // 10 January in Brisbane, still the 9th in UTC.
+    settleBy: '2027-01-09T20:00:00Z',
+    overdue: false,
+  };
+  const checked = () => [
+    { ...row(1), taxCheck: check },
+    { ...row(2), taxCheck: { ...check, overdue: true } },
+    {
+      ...row(3),
+      taxCheck: {
+        ...check,
+        problem: 'not-active',
+        registered: true,
+        registerSays: null,
+        settleBy: null,
+      },
+    },
+  ];
+  const queue = { initialFilters: { taxCheck: 'open' }, canSeeTaxChecks: true };
+  const rowOf = (name: string) => screen.getByText(name).closest('tr')!;
+
+  it('opens the queue with the most urgent first, both answers and the day', async () => {
+    serve(() => pageOf(checked()));
+    mount(queue);
+    await screen.findByText('Store 1');
+    expect(lastBody()).toMatchObject({
+      view: 'all',
+      taxCheck: 'open',
+      sort: 'tax-due',
+      direction: 'asc',
+    });
+    expect(screen.getByText('GST check is Any open check')).toBeTruthy();
+    expect(screen.getByText('Sorted by Urgency: Most urgent first')).toBeTruthy();
+    expect(screen.queryByRole('columnheader', { name: 'Answer due' })).toBeNull();
+    const first = within(rowOf('Store 1'));
+    expect(first.getByText('Seller: Not registered')).toBeTruthy();
+    expect(first.getByText('Register: Registered')).toBeTruthy();
+    expect(first.getByText(/^Settle by .*10 Jan/u)).toBeTruthy();
+    expect(first.queryByText('Overdue')).toBeNull();
+    expect(within(rowOf('Store 2')).getByText('Overdue')).toBeTruthy();
+    const third = within(rowOf('Store 3'));
+    expect(third.getByText('Business number not active')).toBeTruthy();
+    expect(third.getByText('Seller: Registered')).toBeTruthy();
+    expect(third.queryByText(/^Settle by/u)).toBeNull();
+    // A row opens the card where the check is settled.
+    expect(screen.getByRole('link', { name: 'Store 1' }).getAttribute('href')).toBe(
+      `/sellers/${id(1)}?tab=business#gst`,
+    );
+  });
+
+  it('takes the sort and the column away with the filter', async () => {
+    serve(() => pageOf([row(1)]));
+    mount(queue);
+    await screen.findByText('Store 1');
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Remove filter GST check is Any open check' }),
+    );
+    await waitFor(() => expect(lastBody()).toMatchObject({ sort: 'queue', direction: 'desc' }));
+    expect(lastBody()).not.toHaveProperty('taxCheck');
+    expect(screen.queryByRole('columnheader', { name: 'GST check' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Store 1' }).getAttribute('href')).toBe(
+      `/sellers/${id(1)}`,
+    );
+  });
+
+  it('is chosen in the filter panel, only by an admin who may see tax details', async () => {
+    serve(() => pageOf([row(1)]));
+    mount({ canSeeTaxChecks: true });
+    await screen.findByText('Store 1');
+    fireEvent.click(screen.getByRole('button', { name: 'Filter' }));
+    const panel = await screen.findByRole('dialog', { name: 'Filter' });
+    fireEvent.change(within(panel).getByRole('combobox', { name: 'Field' }), {
+      target: { value: 'taxCheck' },
+    });
+    fireEvent.change(within(panel).getByRole('combobox', { name: 'Value' }), {
+      target: { value: 'not-active' },
+    });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Apply' }));
+    await waitFor(() =>
+      expect(lastBody()).toMatchObject({ taxCheck: 'not-active', sort: 'tax-due' }),
+    );
+    cleanup();
+    mount();
+    await screen.findByText('Store 1');
+    fireEvent.click(screen.getByRole('button', { name: 'Filter' }));
+    const without = await screen.findByRole('dialog', { name: 'Filter' });
+    expect(within(without).queryByRole('option', { name: 'GST check' })).toBeNull();
+  });
+
+  it('says that nothing is open, which is not a search without a match', async () => {
+    serve(() => pageOf([]));
+    mount(queue);
+    expect(await screen.findByText('No open GST checks')).toBeTruthy();
+    expect(screen.queryByText('No seller matches')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Show all sellers' }));
+    await waitFor(() => expect(lastBody()).not.toHaveProperty('taxCheck'));
+  });
+
+  it('keeps the filter and its sort in a saved filter, and never the sort alone', () => {
+    const query = {
+      ...DEFAULT_QUERY,
+      filters: { taxCheck: 'differs' },
+      sort: 'tax-due',
+      direction: 'asc',
+    } as const;
+    const payload = payloadOf(query);
+    expect(payload).toEqual({
+      v: 1,
+      view: 'all',
+      filters: { taxCheck: 'differs' },
+      sort: 'tax-due',
+    });
+    expect(queryOf(payload)).toEqual(query);
+    expect(queryOf({ v: 1, view: 'all', sort: 'tax-due' }).sort).toBe('queue');
+    expect(withView(query, 'incomplete')).toMatchObject({
+      filters: {},
+      sort: 'queue',
+      direction: 'desc',
+    });
+  });
+
+  it('puts both answers and the day in columns of the file', () => {
+    expect(exportColumns(['status', 'tax-check', 'seller-id'])).toBe(
+      'seller-id,tax-check,tax-seller-answer,tax-register-answer,tax-settle-by',
+    );
+    expect(exportColumns(['status'])).toBe('');
   });
 });
 

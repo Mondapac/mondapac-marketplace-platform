@@ -1598,6 +1598,13 @@
     }
   },
   {
+    "type": "sellers.tax-registration-differs.v1",
+    "aggregateType": "tax-registration-difference",
+    "fields": {
+      "sellerId": "id"
+    }
+  },
+  {
     "type": "sellers.blog-access-changed.v1",
     "aggregateType": "seller-blog-access",
     "fields": {

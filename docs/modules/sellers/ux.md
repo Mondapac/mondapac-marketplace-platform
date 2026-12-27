@@ -247,7 +247,7 @@ never touches another Market. View-only roles see the row locked with the reason
 5. **Never, on any screen:** the word "verified" about a business or a register match; a register value
    shown to a seller or placed in a reason (_ADR-0071 decision 3, 2026-12-25: the registered name, the
    kind of entity and that it is active may be shown to the Seller Owner; nothing else, and still never
-   in a reason_); a message that a business number or slug is "already
+   in a reason; built in PR 2.2, off by default_); a message that a business number or slug is "already
    registered" by someone (the slug is public and may say "not available"; the number never does); any
    certification claim in copy, a badge or a field help; personal data in a URL path, page title or
    telemetry; a server message string.
@@ -309,6 +309,13 @@ rows above and the texts of section 5 differ, this and `apps/seller/messages/en.
   shows at once, under its field, and goes away when that field changes. What was saved is not sent again.
 - **Two answers keep the page** because the seller has to read them: the business number did not match the
   register, and the address is outside the areas we take. The next press goes on; Check and send stays blocked.
+- **"Is this your business?" (PR 2.2; ADR-0071 decision 3).** Only while the Market shows registered names. The number is
+  saved when the seller leaves its field, not while an application waits, because that save would withdraw it. An
+  active number then opens a box under it: "Registered to", the name, for a sole trader a line that says so, and
+  "Yes, this is my business" or "No". Yes fills the name in ("Filled from the official register"). No asks what is
+  different: "Change ABN" or "The ABN is right, the name is different". Nothing is preselected and the focus never
+  moves by itself. A typed name always goes on, and the reviewer sees the difference; with no name, Save asks for the
+  answer or a name. Changing the number takes its name away and says so. When the register can't answer, the seller types the name.
 - **A page that is out of date.** Another tab or an admin changed the file: nothing is saved, the page says so and
   keeps what was typed. The message takes the focus; empty fields are not marked beside it.
 - **Leaving** with something typed and not saved asks "Leave without saving?" first, also for Back.

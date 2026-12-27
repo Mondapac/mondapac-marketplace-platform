@@ -441,6 +441,8 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'sellers.recheck-cultures-on-certificate-expired',
       'sellers.recheck-cultures-on-certificate-revoked',
       'sellers.recheck-cultures-on-issuer-deactivated',
+      // Tax section PR 1.2: the business register gives another answer than the seller.
+      'sellers.tax-difference-mail',
       // Footer management phase 1: the published footer's words go to translation.
       // Brands upgrade PR 2.2: sliders, showcases and brand page menus follow a merge and its Undo.
       'storefront.move-brand-references',
@@ -632,6 +634,9 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
     ]);
     expect(subscriptions.subscribersOf('sellers.buying-gate-changed.v1')).toEqual([
       'search.index-buying-gate-changed',
+    ]);
+    expect(subscriptions.subscribersOf('sellers.tax-registration-differs.v1')).toEqual([
+      'sellers.tax-difference-mail',
     ]);
     expect(subscriptions.subscribersOf('catalog.offer-listing-changed.v1')).toEqual([
       'search.index-listing-changed-offer',

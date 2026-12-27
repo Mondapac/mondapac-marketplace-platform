@@ -10,6 +10,9 @@ export const CHANGE_NOTE_LABEL = fieldLabel('sellers.change-request.note');
 /** The hash purpose of `business_file_revisions.content_hash` (sellers design 2.4 rule 2). */
 export const REVISION_CONTENT_HASH_PURPOSE = hashPurpose('sellers.business-file.content');
 
+/** The hash purpose of `register_checks.shown_name_hash` (ADR-0071 decision 3.4). */
+export const SHOWN_REGISTER_NAME_HASH_PURPOSE = hashPurpose('sellers.register-check.shown-name');
+
 /**
  * The field labels of the draft's ciphertext columns (sellers data design 4.2; PF 4 row 3):
  * `sellers.seller-file.<field>`. Each is bound into its ciphertext, so a value copied to another

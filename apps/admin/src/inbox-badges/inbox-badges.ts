@@ -40,6 +40,7 @@ export const ISSUER_REQUESTS_PERMISSION = 'certification.issuer.view';
  */
 export const INBOX_QUEUE_KEYS = [
   'sellers.seller.view',
+  'sellers.tax-registration.view',
   'certification.seller-certificate.view',
   'catalog.product.view',
   'pricing.price-hold.view',
@@ -53,6 +54,7 @@ export const INBOX_QUEUE_KEYS = [
 export const INBOX_BADGE_SOURCES = [
   'work-queue',
   'inbox-seller-requests',
+  'inbox-tax-checks',
   'inbox-certificates',
   'inbox-review-queue',
   'inbox-price-holds',
@@ -68,6 +70,7 @@ export const INBOX_BADGE_SOURCES = [
 /** The work-queue keys behind each badge; a badge adds up its keys. */
 const QUEUES: Readonly<Record<string, readonly string[]>> = {
   'inbox-seller-requests': ['sellers.applications'],
+  'inbox-tax-checks': ['sellers.tax-checks'],
   'inbox-certificates': ['certification.seller-certificates'],
   'inbox-review-queue': ['catalog.pending-revisions', 'catalog.pending-offers'],
   'inbox-price-holds': ['pricing.price-holds'],

@@ -202,6 +202,8 @@ import { PrismaAbandonedApplicationStore } from './prisma-abandoned-application.
 import { LateBoundSellerPlacedOrders } from './late-bound-seller-placed-orders';
 import { FacadeTaxEvidencePolicy } from './facade-tax-evidence-policy';
 import { PrismaTaxEvidenceRepository } from './prisma-tax-evidence.repository';
+import { TAX_CHECK_READER, type TaxCheckReader } from '../application/ports/tax-check.reader';
+import { PrismaTaxCheckReader } from './prisma-tax-check.reader';
 import { PrismaTaxRegistrationStore } from './prisma-tax-registration.store';
 import { SubjectKeyTaxEvidenceVault, SubjectKeyTaxReasonCipher } from './subject-key-tax-evidence';
 import { ScanningTaxEvidenceIntake } from './tax-evidence-intake';
@@ -372,6 +374,10 @@ import {
   type BusinessFileRevisionRepository,
 } from '../application/ports/business-file-revision.repository';
 import {
+  REGISTER_NAME_HASHER,
+  type RegisterNameHasher,
+} from '../application/ports/register-name-hasher';
+import {
   REVISION_CONTENT_SEALER,
   type RevisionContentSealer,
 } from '../application/ports/revision-content-sealer';
@@ -408,6 +414,7 @@ import {
   type SellerMailPolicy,
   type SellerOwnerContact,
 } from '../application/ports/ai-access-notice.ports';
+import { SubjectKeyRegisterNameHasher } from './subject-key-register-name-hasher';
 import { SubjectKeyRevisionContentSealer } from './subject-key-revision-content-sealer';
 
 /** One adapter serves both Market-format ports; a token of its own lets them share it. */
@@ -425,11 +432,13 @@ const SELLERS_SECRET = Symbol('SELLERS_SECRET');
 export const sellerProviders: readonly FactoryProvider[] = [
   {
     provide: SELLERS_WORK_QUEUE_COUNT_READER,
-    inject: [PrismaService, SELLER_HEALTH_STORE],
+    inject: [PrismaService, SELLER_HEALTH_STORE, TAX_CHECK_READER],
     useFactory: (
       prisma: PrismaService,
       healthStore: SellerHealthStore,
-    ): SellersWorkQueueCountReader => new PrismaSellersWorkQueueCountReader(prisma, healthStore),
+      taxChecks: TaxCheckReader,
+    ): SellersWorkQueueCountReader =>
+      new PrismaSellersWorkQueueCountReader(prisma, healthStore, taxChecks),
   },
   {
     provide: SELLER_FILE_REPOSITORY,
@@ -503,6 +512,12 @@ export const sellerProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): TaxRegistrationStore =>
       new PrismaTaxRegistrationStore(prisma),
+  },
+  // Tax section PR 1.2: the monthly register check and its queue.
+  {
+    provide: TAX_CHECK_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): TaxCheckReader => new PrismaTaxCheckReader(prisma),
   },
   {
     provide: TAX_EVIDENCE_REPOSITORY,
@@ -613,6 +628,12 @@ export const sellerProviders: readonly FactoryProvider[] = [
     inject: [SUBJECT_KEY_SERVICE],
     useFactory: (keys: SubjectKeyService): RevisionContentSealer =>
       new SubjectKeyRevisionContentSealer(keys),
+  },
+  {
+    provide: REGISTER_NAME_HASHER,
+    inject: [SUBJECT_KEY_SERVICE],
+    useFactory: (keys: SubjectKeyService): RegisterNameHasher =>
+      new SubjectKeyRegisterNameHasher(keys),
   },
   {
     provide: SELLER_MARKET_POLICY,

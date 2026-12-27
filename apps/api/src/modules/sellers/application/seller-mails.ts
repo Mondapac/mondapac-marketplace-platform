@@ -63,6 +63,28 @@ export const applicationReceiptMail = (
   );
 
 /**
+ * The business register gives another answer about the seller's GST than the seller did (ADR-0073
+ * decisions 3.3 and 3.8). It says what the seller panel's own notice says, and neither answer.
+ */
+export const taxDifferenceMail = (
+  facts: {
+    /** Buying: open whatever happens, closed at the date if it is not settled, or closed already. */
+    readonly buying: 'warns' | 'may-close' | 'closed';
+    /** The day to settle it by, in the seller's own zone; null when that day is over. */
+    readonly settleBy: string | null;
+    /** The seller panel's sign-in page; without one the mail has no button. */
+    readonly signInPage: string | null;
+  },
+  edited: EditedMailTexts,
+): EnglishMail =>
+  englishMail(
+    'sellers.tax-difference',
+    facts.buying,
+    { settleBy: facts.settleBy ?? '', signInPage: facts.signInPage ?? '' },
+    edited,
+  );
+
+/**
  * A reviewer asked for changes on the application (ADR-0071 decision 1.7). It says that changes are
  * needed, never which part or why: that is on the seller's own page, after signing in.
  */

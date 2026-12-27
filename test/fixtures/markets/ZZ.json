@@ -406,6 +406,7 @@
       "perAccountLimit": 2,
       "perOriginLimit": 3,
       "marketDailyBudget": 20,
+      "showRegisteredName": true,
       "legalSuffixes": ["kk", "zz ltd"]
     },
     "address": {

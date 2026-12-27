@@ -85,6 +85,7 @@ describe('admin nav: Inbox', () => {
     expect(adminNav.items.filter((item) => item.group === 'inbox').map((item) => item.id)).toEqual([
       'work-queue',
       'seller-requests',
+      'tax-checks',
       'certificates',
       'review-queue',
       'offer-reviews',
@@ -92,6 +93,13 @@ describe('admin nav: Inbox', () => {
       'price-holds',
       'system-requests',
     ]);
+  });
+
+  it('shows GST checks only with the keys of the tax details and of the sellers list', () => {
+    const tax = 'sellers.tax-registration.view';
+    expect(ids([tax, 'sellers.seller.view'])).toContain('tax-checks');
+    expect(ids([tax])).not.toContain('tax-checks');
+    expect(ids(['sellers.seller.view'])).not.toContain('tax-checks');
   });
 
   it('opens Seller requests on the review tab of the sellers list, for sellers.seller.view', () => {
@@ -238,6 +246,7 @@ describe('admin nav: daily work only', () => {
       'home',
       'work-queue',
       'seller-requests',
+      'tax-checks',
       'certificates',
       'review-queue',
       'offer-reviews',
