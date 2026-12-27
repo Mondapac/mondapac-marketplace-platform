@@ -99,6 +99,7 @@ export const NOTICES_PERMISSIONS: readonly string[] = [
   'ordering.order.refund',
   'assistant.settings.view',
   'settings.ai-models.manage',
+  'settings.connections.view',
   'settings.law-rules.manage',
   'languages.language.manage',
   'storefront.page.publish',

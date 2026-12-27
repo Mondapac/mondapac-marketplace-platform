@@ -595,6 +595,10 @@ describe('AdminNotifications connection notice', () => {
     expect(row.textContent).toContain('The key of ABN Lookup was replaced');
     expect(row.querySelector('a')).toBeNull();
   });
+
+  it('shows the bell to an admin who may see the connections', () => {
+    expect(showsNoticeBell(['settings.connections.view'])).toBe(true);
+  });
 });
 
 describe('AdminNotifications commission notice', () => {

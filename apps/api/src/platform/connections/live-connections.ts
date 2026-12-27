@@ -93,17 +93,22 @@ export class LiveConnections implements Connections, OnModuleInit, OnModuleDestr
   }
 
   #roundAfter(before: Promise<void>): Promise<void> {
-    return (
-      before
-        .then(() => Promise.all(this.deps.hosted.all().map((market) => this.#follow(market))))
-        // Nothing throws today; if it ever does, the rounds after it must still run.
-        .catch(() => this.#logger.error({ msg: 'connections.round-failed' }))
-        .then(() => {
-          // In one step, so that no call in between starts a round beside the queued one.
-          this.#running = this.#queued;
-          this.#queued = null;
-        })
-    );
+    return before
+      .then(() => Promise.all(this.deps.hosted.all().map((market) => this.#followSafely(market))))
+      .then(() => {
+        // In one step, so that no call in between starts a round beside the queued one.
+        this.#running = this.#queued;
+        this.#queued = null;
+      });
+  }
+
+  /** Nothing throws today; if it ever does, the other Markets and the next rounds still count. */
+  async #followSafely(market: MarketContext): Promise<void> {
+    try {
+      await this.#follow(market);
+    } catch {
+      this.#logger.error({ msg: 'connections.round-failed', marketId: market.marketId });
+    }
   }
 
   /** Reads one Market's rows; what is switched off counts at once, and each opened set as it is read. */
