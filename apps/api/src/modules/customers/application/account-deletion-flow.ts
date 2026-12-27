@@ -1,13 +1,6 @@
 import { Logger } from '@nestjs/common';
-import { err, ok } from '@mondapac/shared-kernel';
-import type {
-  CallContext,
-  Id,
-  MarketContext,
-  Money,
-  Result,
-  Temporal,
-} from '@mondapac/shared-kernel';
+import { err, ok, Temporal } from '@mondapac/shared-kernel';
+import type { CallContext, Id, MarketContext, Money, Result } from '@mondapac/shared-kernel';
 import {
   StaleAggregateError,
   TransactionConflictError,
@@ -37,6 +30,9 @@ import {
 } from './account-deletion-settings-flow';
 
 const logger = new Logger('AccountDeletion');
+
+/** An account is erased at the earliest this long after its credit was settled: the email first. */
+export const SETTLED_WAIT_HOURS = 24;
 
 /**
  * What the buyer's screen reads about an open request: `pending` (can be cancelled) or `executing`
@@ -450,6 +446,28 @@ export async function executeAccountDeletions(
         }
         erasedBefore = true;
         logResume(request, first.value);
+      }
+
+      if (request.status === 'pending') {
+        // The buyer is told of a settlement by email first: the address goes with the account.
+        const settled = await deps.settlement.lastSettledAt(context, request.accountId);
+        if (!settled.ok) {
+          failed += 1;
+          continue;
+        }
+        if (
+          settled.value !== null &&
+          Temporal.Instant.compare(settled.value.add({ hours: SETTLED_WAIT_HOURS }), startedAt) > 0
+        ) {
+          blocked += 1;
+          logger.log({
+            msg: 'customers.account-deletion.waits-for-settlement-mail',
+            requestId: request.id,
+            marketId: market.marketId,
+            correlationId: context.correlationId,
+          });
+          continue;
+        }
       }
 
       const claimedAt = await claim(deps, market, request, startedAt, staleBefore);

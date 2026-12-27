@@ -30,6 +30,10 @@ import { ApproveAdminCredit } from '../../src/modules/wallet/application/use-cas
 import { ExpireAdminCreditRequests } from '../../src/modules/wallet/application/use-cases/expire-admin-credit-requests.use-case';
 import { IssueAdminCredit } from '../../src/modules/wallet/application/use-cases/issue-admin-credit.use-case';
 import { RejectAdminCredit } from '../../src/modules/wallet/application/use-cases/reject-admin-credit.use-case';
+import { ApproveSettlement } from '../../src/modules/wallet/application/use-cases/approve-settlement.use-case';
+import { ExpireSettlements } from '../../src/modules/wallet/application/use-cases/expire-settlements.use-case';
+import { ListWaitingSettlements } from '../../src/modules/wallet/application/use-cases/list-waiting-settlements.use-case';
+import { RejectSettlement } from '../../src/modules/wallet/application/use-cases/reject-settlement.use-case';
 import { SettleCredit } from '../../src/modules/wallet/application/use-cases/settle-credit.use-case';
 import { ViewCustomerWallet } from '../../src/modules/wallet/application/use-cases/view-customer-wallet.use-case';
 import { localDayOf } from '../../src/modules/wallet/domain/admin-credit';
@@ -225,11 +229,11 @@ describe.each(TEST_MARKETS)('admin credit in market %s (database)', (code) => {
 
   const sessionIdOf = (context: CallContext): Id<'Session'> =>
     (context.actor as { sessionId: Id<'Session'> }).sessionId;
-  const prove = (context: CallContext, action: string) =>
+  const prove = (context: CallContext, action: string, subject?: string) =>
     inUnit(() =>
       app
         .get<StepUpRepository>(STEP_UP_REPOSITORY)
-        .recordProof(market, sessionIdOf(context), action, Temporal.Now.instant()),
+        .recordProof(market, sessionIdOf(context), action, Temporal.Now.instant(), subject),
     );
   const proofs = async (context: CallContext) =>
     Number(
@@ -873,17 +877,38 @@ describe.each(TEST_MARKETS)('admin credit in market %s (database)', (code) => {
       promo: bigint,
       refund: bigint,
       more: Record<string, unknown> = {},
-    ) =>
-      app.get(SettleCredit).execute(context, {
-        customerAccountId: customer,
-        promo: promo.toString(),
-        refund: refund.toString(),
-        currency,
-        ticketRef: 'SUP-1042',
-        customerAgreed: true,
-        idempotencyKey: `db-settle-${randomUUID()}`,
-        ...more,
-      });
+    ) => app.get(SettleCredit).execute(context, settlementOf(customer, promo, refund, more));
+    /** The same with a code given for exactly this settlement. */
+    const proven = async (
+      context: CallContext,
+      customer: Id<'Account'>,
+      promo: bigint,
+      refund: bigint,
+      more: Record<string, unknown> = {},
+    ) => {
+      const same = { idempotencyKey: `db-settle-${randomUUID()}`, ...more };
+      const refused = await settle(context, customer, promo, refund, same);
+      if (refused.ok || refused.error.code !== 'second-factor.required') return refused;
+      await prove(context, SETTLE, refused.error.subject);
+      return settle(context, customer, promo, refund, same);
+    };
+    const settlementOf = (
+      customer: Id<'Account'>,
+      promo: bigint,
+      refund: bigint,
+      more: Record<string, unknown>,
+    ) => ({
+      customerAccountId: customer,
+      promo: promo.toString(),
+      refund: refund.toString(),
+      currency,
+      ticketRef: 'SUP-1042',
+      customerAgreed: true,
+      idempotencyKey: `db-settle-${randomUUID()}`,
+      ...more,
+    });
+    const approve = (context: CallContext, settlementId: string) =>
+      app.get(ApproveSettlement).execute(context, { settlementId });
     /** What each kind of account got from the settlement journals of a customer. */
     const movedTo = async (customer: Id<'Account'>) =>
       Object.fromEntries(
@@ -911,11 +936,17 @@ describe.each(TEST_MARKETS)('admin credit in market %s (database)', (code) => {
         paymentReference: 're_3Nx9',
         idempotencyKey: `db-settle-${randomUUID()}`,
       };
-      expect(await settle(context, customer, 12n, 20n, more)).toEqual({
+      const first = await settle(context, customer, 12n, 20n, more);
+      const subject = !first.ok && 'subject' in first.error ? first.error.subject : undefined;
+      expect(subject).toMatch(new RegExp(`^${customer}:[0-9a-f]{64}$`));
+      expect(first).toEqual({
         ok: false,
-        error: { code: 'second-factor.required', actionKey: SETTLE },
+        error: { code: 'second-factor.required', actionKey: SETTLE, subject },
       });
-      await prove(context, SETTLE);
+      // A code given for another settlement, or for none, does not serve.
+      await prove(context, SETTLE, `${newId()}:${'a'.repeat(64)}`);
+      expect((await settle(context, customer, 12n, 20n, more)).ok).toBe(false);
+      await prove(context, SETTLE, subject);
       const settled = await settle(context, customer, 12n, 20n, more);
       expect(settled).toMatchObject({ ok: true, value: { promo: 12n, refund: 20n } });
       if (!settled.ok) return;
@@ -924,7 +955,7 @@ describe.each(TEST_MARKETS)('admin credit in market %s (database)', (code) => {
         // Stored to the millisecond, as every instant of the wallet.
         plain({
           ok: true,
-          value: { ...settled.value, settledAt: settled.value.settledAt.round('millisecond') },
+          value: { ...settled.value, requestedAt: settled.value.requestedAt.round('millisecond') },
         }),
       );
       expect(await movedTo(customer)).toEqual({
@@ -942,8 +973,7 @@ describe.each(TEST_MARKETS)('admin credit in market %s (database)', (code) => {
       expect(JSON.stringify(audits)).not.toContain('re_3Nx9');
       // New credit after it is a new balance, settled by a new request.
       await credit(customer, 'promo', 3n);
-      await prove(context, SETTLE);
-      expect(await settle(context, customer, 3n, 0n)).toMatchObject({ ok: true });
+      expect(await proven(context, customer, 3n, 0n)).toMatchObject({ ok: true });
     });
 
     it('settles once when two admins press at the same moment', async () => {
@@ -953,8 +983,7 @@ describe.each(TEST_MARKETS)('admin credit in market %s (database)', (code) => {
       ];
       const customer = await customerAccount();
       await credit(customer, 'promo', 9n);
-      for (const context of contexts) await prove(context, SETTLE);
-      const answers = await Promise.all(contexts.map((c) => settle(c, customer, 9n, 0n)));
+      const answers = await Promise.all(contexts.map((c) => proven(c, customer, 9n, 0n)));
       expect(answers.map((a) => (a.ok ? 'settled' : a.error.code)).sort()).toEqual([
         'settled',
         'wallet.balance-changed',
@@ -981,7 +1010,15 @@ describe.each(TEST_MARKETS)('admin credit in market %s (database)', (code) => {
         } = {},
       ) =>
         sql.query(
-          `INSERT INTO wallet.credit_settlements (id, market_id, tenant_id, wallet_account_id,
+          // The settlement with its request, so that only the journals are missing.
+          `WITH asked AS (
+             INSERT INTO wallet.credit_settlement_requests (id, market_id, tenant_id,
+             wallet_account_id, customer_account_id, currency, promo_minor, refund_minor,
+             refund_outcome, payment_reference, payment_reference_key, ticket_ref, status,
+             requested_by_account_id, requested_at, local_day, idempotency_key, fingerprint)
+             VALUES ($1, $2, 'default', $3, $4, $5, $6, $7, $8, $9, lower($9), 'SUP-1', 'settled',
+             $10, now(), current_date, $11, $12))
+           INSERT INTO wallet.credit_settlements (id, market_id, tenant_id, wallet_account_id,
            customer_account_id, currency, promo_minor, refund_minor, refund_outcome,
            payment_reference, ticket_ref, settled_by_account_id, settled_at, idempotency_key,
            fingerprint)
@@ -1017,8 +1054,7 @@ describe.each(TEST_MARKETS)('admin credit in market %s (database)', (code) => {
         CHECK,
       );
 
-      await prove(context, SETTLE);
-      const done = await settle(context, customer, 0n, 9n, { refundOutcome: 'given-up' });
+      const done = await proven(context, customer, 0n, 9n, { refundOutcome: 'given-up' });
       if (!done.ok) throw new Error(done.error.code);
       // A journal added to it later, or one of a settlement without naming it.
       const journal = (settlementId: string | null) =>
@@ -1039,6 +1075,196 @@ describe.each(TEST_MARKETS)('admin credit in market %s (database)', (code) => {
         expect(await code_(sql.query(change, [done.value.id]))).toBe(NO_PRIVILEGE);
         expect(await code_(owner.query(change, [done.value.id]))).toBe(RESTRICT);
       }
+    });
+
+    it('waits above the per-issue cap, and one of two second admins empties the wallet', async () => {
+      const maker = await sessionOf(await administrator());
+      const checkers = [
+        await sessionOf(await administrator()),
+        await sessionOf(await administrator()),
+      ];
+      const customer = await customerAccount();
+      const refund = issueCap + 1n;
+      await credit(customer, 'refund', refund);
+      const more = { refundOutcome: 'paid-back', paymentReference: `Re_${randomUUID()}` };
+      const filed = await proven(maker, customer, 0n, refund, more);
+      expect(filed).toMatchObject({
+        ok: true,
+        value: { status: 'pending', approvalReason: 'issue-cap' },
+      });
+      if (!filed.ok) return;
+      const id = filed.value.id;
+      expect(await movedTo(customer)).toEqual({});
+      expect(await proven(checkers[0]!, customer, 0n, refund, more)).toEqual({
+        ok: false,
+        error: { code: 'wallet.settlement-pending' },
+      });
+      const shown = await app.get(ListWaitingSettlements).execute(checkers[0]!, {});
+      expect(shown.ok && shown.value.entries.find((row) => row.id === id)).toMatchObject({
+        own: false,
+        canDecide: true,
+        refund,
+      });
+
+      await prove(maker, SETTLE, `approve:${id}`);
+      expect(await approve(maker, id)).toEqual({
+        ok: false,
+        error: { code: 'wallet.approver-is-requester' },
+      });
+      for (const checker of checkers) await prove(checker, SETTLE, `approve:${id}`);
+      const answers = await Promise.all(checkers.map((checker) => approve(checker, id)));
+      const codes = answers.map((a) => (a.ok ? a.value.status : a.error.code));
+      expect(codes.filter((c) => c === 'approved')).toHaveLength(1);
+      expect(codes.filter((c) => c !== 'approved')).toEqual(['wallet.settlement-decided']);
+      expect(await movedTo(customer)).toEqual({
+        credit_liability: `-${refund}`,
+        refund_clearing: `${refund}`,
+      });
+      expect((await auditsOf(id)).map((a) => a.action).sort()).toEqual([
+        'wallet.credit-settlement.approved',
+        'wallet.credit-settlement.requested',
+      ]);
+      const { rows } = await sql.query<{ n: string }>(
+        `SELECT count(*) AS n FROM wallet.outbox WHERE market_id = $1 AND aggregate_id = $2`,
+        [code, id],
+      );
+      expect(rows[0]!.n).toBe('1');
+      // The payment is spent, whatever its letters' case.
+      const other = await customerAccount();
+      await credit(other, 'refund', 5n);
+      expect(
+        await proven(maker, other, 0n, 5n, {
+          ...more,
+          paymentReference: more.paymentReference.toUpperCase(),
+        }),
+      ).toEqual({ ok: false, error: { code: 'wallet.payment-reference-used' } });
+    });
+
+    it('keeps the daily cap when one admin settles two customers at the same moment', async () => {
+      // Two sessions of the same admin: a session holds one code of an action at a time.
+      const maker = await administrator();
+      const customers = [await customerAccount(), await customerAccount()];
+      const half = dailyCap / 2n + 1n;
+      const filed = [];
+      for (const customer of customers) {
+        const context = await sessionOf(maker);
+        await credit(customer, 'promo', half);
+        const more = { idempotencyKey: `db-settle-${randomUUID()}` };
+        const refused = await settle(context, customer, half, 0n, more);
+        if (refused.ok || !('subject' in refused.error)) throw new Error('no subject');
+        await prove(context, SETTLE, refused.error.subject);
+        filed.push({ context, customer, more });
+      }
+      const answers = await Promise.all(
+        filed.map(({ context, customer, more }) => settle(context, customer, half, 0n, more)),
+      );
+      expect(answers.map((a) => (a.ok ? a.value.status : a.error.code)).sort()).toEqual([
+        'pending',
+        'settled',
+      ]);
+    });
+
+    it('leaves the credit when it is rejected or nobody decides', async () => {
+      const maker = await sessionOf(await administrator());
+      const checker = await sessionOf(await administrator());
+      const customer = await customerAccount();
+      const refund = issueCap + 1n;
+      await credit(customer, 'refund', refund);
+      const file = async () => {
+        const filed = await proven(maker, customer, 0n, refund, { refundOutcome: 'given-up' });
+        if (!filed.ok) throw new Error(filed.error.code);
+        return filed.value.id;
+      };
+      const rejected = await file();
+      await prove(checker, SETTLE, `reject:${rejected}`);
+      expect(
+        await app
+          .get(RejectSettlement)
+          .execute(checker, { settlementId: rejected, reasonCode: 'no-agreement' }),
+      ).toMatchObject({ ok: true, value: { status: 'rejected' } });
+
+      // One that is past its expiry, written as the application role.
+      const { rows } = await sql.query<{ id: string }>(
+        `INSERT INTO wallet.credit_settlement_requests (id, market_id, tenant_id, wallet_account_id,
+         customer_account_id, currency, promo_minor, refund_minor, refund_outcome, ticket_ref, status,
+         approval_reason, requested_by_account_id, requested_at, local_day, expires_at,
+         idempotency_key, fingerprint)
+         SELECT $1, market_id, tenant_id, wallet_account_id, customer_account_id, currency,
+                promo_minor, refund_minor, refund_outcome, ticket_ref, 'pending', approval_reason,
+                requested_by_account_id, requested_at - interval '8 days', local_day - 8,
+                requested_at - interval '1 day', $2, fingerprint
+           FROM wallet.credit_settlement_requests WHERE market_id = $3 AND id = $4 RETURNING id`,
+        [newId(), `db-settle-${randomUUID()}`, code, rejected],
+      );
+      const late = rows[0]!.id;
+      await prove(checker, SETTLE, `approve:${late}`);
+      expect(await approve(checker, late)).toEqual({
+        ok: false,
+        error: { code: 'wallet.settlement-expired' },
+      });
+      const swept = await app.get(ExpireSettlements).execute(asSystem(), {});
+      expect(swept).toMatchObject({ ok: true, value: { failed: [] } });
+      expect(swept.ok && swept.value.expired).toBeGreaterThanOrEqual(1);
+      expect((await auditsOf(late)).map((a) => a.action)).toEqual([
+        'wallet.credit-settlement.expired',
+      ]);
+      expect(await movedTo(customer)).toEqual({});
+      expect(await file()).toBeDefined();
+    });
+
+    it('refuses in the tables what goes past the second admin', async () => {
+      const maker = await administrator();
+      const customer = await customerAccount();
+      const refund = issueCap + 1n;
+      await credit(customer, 'refund', refund);
+      const context = await sessionOf(maker);
+      const filed = await proven(context, customer, 0n, refund, { refundOutcome: 'given-up' });
+      if (!filed.ok) throw new Error(filed.error.code);
+      const id = filed.value.id;
+      const decide = (status: string, by: string) =>
+        sql.query(
+          `UPDATE wallet.credit_settlement_requests SET status = $3, decided_by_account_id = $4,
+           decided_at = now(), decision_reason_code = CASE WHEN $3 = 'rejected' THEN 'policy' END
+           WHERE market_id = $1 AND id = $2`,
+          [code, id, status, by],
+        );
+      // By the requester; approved without the credit leaving the wallet; settled at once later.
+      expect(await code_(decide('rejected', maker))).toBe(CHECK);
+      expect(await code_(decide('approved', newId()))).toBe(CHECK);
+      expect(await code_(decide('settled', newId()))).toBe(RESTRICT);
+      // Carried out while its request still waits.
+      expect(
+        await code_(
+          sql.query(
+            `INSERT INTO wallet.credit_settlements (id, market_id, tenant_id, wallet_account_id,
+             customer_account_id, currency, promo_minor, refund_minor, refund_outcome, ticket_ref,
+             settled_by_account_id, settled_at, idempotency_key, fingerprint)
+             SELECT id, market_id, tenant_id, wallet_account_id, customer_account_id, currency,
+                    promo_minor, refund_minor, refund_outcome, ticket_ref, requested_by_account_id,
+                    now(), idempotency_key, fingerprint
+               FROM wallet.credit_settlement_requests WHERE market_id = $1 AND id = $2`,
+            [code, id],
+          ),
+        ),
+      ).toBe(CHECK);
+      const other = `UPDATE wallet.credit_settlement_requests SET refund_minor = 1 WHERE id = $1`;
+      const remove = `DELETE FROM wallet.credit_settlement_requests WHERE id = $1`;
+      for (const change of [other, remove]) {
+        expect(await code_(sql.query(change, [id]))).toBe(NO_PRIVILEGE);
+        expect(await code_(owner.query(change, [id]))).toBe(RESTRICT);
+      }
+      expect(await code_(decide('rejected', newId()))).toBe('allowed');
+      expect(await code_(decide('rejected', newId()))).toBe(RESTRICT);
+    });
+
+    it('takes no posting into a journal of an earlier transaction', async () => {
+      const customer = await customerAccount();
+      await credit(customer, 'promo', 5n);
+      const again = `INSERT INTO wallet.postings
+        SELECT (jsonb_populate_record(p, jsonb_build_object('id', $3::text))).*
+          FROM wallet.postings p JOIN wallet.accounts a ON a.id = p.account_id
+         WHERE p.market_id = $1 AND a.customer_account_id = $2 LIMIT 1`;
+      expect(await code_(sql.query(again, [code, customer, newId()]))).toBe(CHECK);
     });
   });
 });

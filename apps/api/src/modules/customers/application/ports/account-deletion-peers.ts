@@ -1,4 +1,4 @@
-import type { CallContext, Id, Money, Result } from '@mondapac/shared-kernel';
+import type { CallContext, Id, Money, Result, Temporal } from '@mondapac/shared-kernel';
 
 // What the buyer deletion flow asks of other modules, as the smallest interfaces it needs. They are
 // declared here, not imported, because `customers` cannot import `ordering` (or `wallet`) without a
@@ -39,6 +39,14 @@ export interface WalletPeer {
     context: CallContext,
     accountId: Id<'Account'>,
   ): Promise<Result<{ readonly available: Money; readonly held: Money }, Failure>>;
+}
+
+/** wallet: the settlements of the buyer's credit (an admin emptied the wallet before the deletion). */
+export interface SettlementPeer {
+  lastSettledAt(
+    context: CallContext,
+    accountId: Id<'Account'>,
+  ): Promise<Result<Temporal.Instant | null, Failure>>;
 }
 
 export interface IdentityPeer {
@@ -112,6 +120,7 @@ export interface AccountDeletionPeers {
   readonly loyalty: LoyaltyPeer;
   readonly ordering: OrderingPeer;
   readonly wallet: WalletPeer;
+  readonly settlement: SettlementPeer;
   readonly identity: IdentityPeer;
   readonly engagement: EngagementPeer;
 }

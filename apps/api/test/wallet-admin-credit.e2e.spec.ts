@@ -9,6 +9,9 @@ import { ApproveAdminCredit } from '../src/modules/wallet/application/use-cases/
 import { IssueAdminCredit } from '../src/modules/wallet/application/use-cases/issue-admin-credit.use-case';
 import { ListAdminCreditRequests } from '../src/modules/wallet/application/use-cases/list-admin-credit-requests.use-case';
 import { RejectAdminCredit } from '../src/modules/wallet/application/use-cases/reject-admin-credit.use-case';
+import { ApproveSettlement } from '../src/modules/wallet/application/use-cases/approve-settlement.use-case';
+import { ListWaitingSettlements } from '../src/modules/wallet/application/use-cases/list-waiting-settlements.use-case';
+import { RejectSettlement } from '../src/modules/wallet/application/use-cases/reject-settlement.use-case';
 import { SettleCredit } from '../src/modules/wallet/application/use-cases/settle-credit.use-case';
 import { ViewCustomerWallet } from '../src/modules/wallet/application/use-cases/view-customer-wallet.use-case';
 import type { AccountState } from '../src/modules/identity/domain/account';
@@ -35,6 +38,7 @@ const id = <T extends string>(n: number): Id<T> => {
 };
 const CUSTOMER = id<'Account'>(0xa101);
 const ADMIN = id<'Account'>(0xa001);
+const SETTLE = 'wallet.credit.settle';
 const REQUEST = id<'WalletCreditRequest'>(0xc0de);
 const fakes = new IdentityFakes();
 const tokens = new RandomSessionTokens();
@@ -75,7 +79,13 @@ describe.each(TEST_MARKETS)('admin credit over HTTP in market %s', (code) => {
           .overrideProvider(ViewCustomerWallet)
           .useValue(stub('customer'))
           .overrideProvider(SettleCredit)
-          .useValue(stub('settle')),
+          .useValue(stub('settle'))
+          .overrideProvider(ListWaitingSettlements)
+          .useValue(stub('waiting'))
+          .overrideProvider(ApproveSettlement)
+          .useValue(stub('approve-settlement'))
+          .overrideProvider(RejectSettlement)
+          .useValue(stub('reject-settlement')),
     }));
     for (const [accountId, population, label] of [
       [CUSTOMER, 'customer', 'shopper'],
@@ -273,7 +283,7 @@ describe.each(TEST_MARKETS)('admin credit over HTTP in market %s', (code) => {
     expect(calls).toEqual([]);
   });
 
-  it("settles a customer's credit with a proof of its own action and a closed body", async () => {
+  it("settles a customer's credit with a closed body, and passes on what its code must be given for", async () => {
     await boot();
     const session = sessionOf('admin');
     const path = `/wallet/admin/customers/${CUSTOMER}/settlements`;
@@ -287,13 +297,6 @@ describe.each(TEST_MARKETS)('admin credit over HTTP in market %s', (code) => {
       customerAgreed: true,
       idempotencyKey: 'settle-key-0001',
     };
-    prove('wallet.credit.issue');
-    expect((await send('post', path, session, body)).body).toEqual({
-      statusCode: 403,
-      code: 'second-factor.required',
-      details: { actionKey: 'wallet.credit.settle' },
-    });
-    prove('wallet.credit.settle');
     expect((await send('post', path, { cookie: session.cookie }, body)).status).toBe(403);
     const stray = await send('post', path, session, { ...body, customerAccountId: ADMIN });
     expect(stray.body).toMatchObject({
@@ -310,9 +313,15 @@ describe.each(TEST_MARKETS)('admin credit over HTTP in market %s', (code) => {
       refundOutcome: 'paid-back',
       paymentReference: 're_3Nx9',
       ticketRef: 'SUP-1042',
-      settledBy: ADMIN,
+      status: 'settled',
+      approvalReason: null,
+      requestedBy: ADMIN,
+      expiresAt: null,
+      decidedBy: null,
+      decidedAt: null,
+      decisionReason: null,
     };
-    next = ok({ ...settled, promo: 300n, refund: 700n, settledAt: START });
+    next = ok({ ...settled, promo: 300n, refund: 700n, requestedAt: START });
     const created = await send('post', path, session, body);
     expect(created.status).toBe(201);
     expect(created.headers['cache-control']).toBe('no-store');
@@ -320,14 +329,85 @@ describe.each(TEST_MARKETS)('admin credit over HTTP in market %s', (code) => {
       ...settled,
       promo: '300',
       refund: '700',
-      settledAt: START.toString(),
+      requestedAt: START.toString(),
     });
     expect(calls).toEqual([{ name: 'settle', input: { customerAccountId: CUSTOMER, ...body } }]);
-    for (const refused of ['wallet.balance-changed', 'wallet.credit-held']) {
+    next = err({ code: 'second-factor.required', actionKey: SETTLE, subject: `${CUSTOMER}:ab` });
+    expect(await send('post', path, session, body)).toMatchObject({
+      status: 403,
+      body: { details: { actionKey: SETTLE, subject: `${CUSTOMER}:ab` } },
+    });
+    for (const refused of [
+      'wallet.balance-changed',
+      'wallet.credit-held',
+      'wallet.settlement-pending',
+      'wallet.payment-reference-used',
+    ]) {
       next = err({ code: refused });
       const answer = await send('post', path, session, body);
       expect(answer.status).toBe(409);
       expect(answer.body).toMatchObject({ code: refused });
+    }
+  });
+
+  it('shows, approves and rejects the settlements that wait for a second admin', async () => {
+    await boot();
+    const session = sessionOf('admin');
+    const base = '/wallet/admin/settlements';
+    const row = {
+      id: REQUEST,
+      customerAccountId: CUSTOMER,
+      currency,
+      promo: 0n,
+      refund: 700n,
+      refundOutcome: 'given-up',
+      paymentReference: null,
+      ticketRef: 'SUP-1042',
+      status: 'pending',
+      approvalReason: 'issue-cap',
+      requestedBy: ADMIN,
+      requestedAt: START,
+      expiresAt: START.add({ hours: 24 }),
+      decidedBy: null,
+      decidedAt: null,
+      decisionReason: null,
+    };
+    const people = { customerName: 'Sara', customerEmail: 's@example.test', requestedByName: null };
+    next = ok({
+      entries: [{ ...row, ...people, own: false, canDecide: true, walletAccountId: 'secret' }],
+      more: false,
+      names: 'shown',
+    });
+    const listed = await send('get', `${base}/waiting`, session);
+    expect(listed.status).toBe(200);
+    expect(listed.headers['cache-control']).toBe('no-store');
+    expect(listed.body).toMatchObject({ entries: [{ refund: '700', ...people, canDecide: true }] });
+    expect(JSON.stringify(listed.body)).not.toContain('secret');
+
+    next = ok({ ...row, status: 'approved', decidedBy: ADMIN, decidedAt: START });
+    const approved = await send('post', `${base}/${REQUEST}/approve`, session, {});
+    expect(approved.status).toBe(200);
+    expect(approved.body).toMatchObject({ status: 'approved', decidedAt: START.toString() });
+    const reject = `${base}/${REQUEST}/reject`;
+    expect((await send('post', reject, session, { reasonCode: 'policy', x: 1 })).status).toBe(400);
+    next = ok({ ...row, status: 'rejected', decisionReason: 'policy' });
+    const rejected = await send('post', reject, session, { reasonCode: 'policy' });
+    expect(rejected.body).toMatchObject({ decisionReason: 'policy' });
+    expect(calls).toEqual([
+      { name: 'waiting', input: {} },
+      { name: 'approve-settlement', input: { settlementId: REQUEST } },
+      { name: 'reject-settlement', input: { settlementId: REQUEST, reasonCode: 'policy' } },
+    ]);
+    const noCsrf = { cookie: session.cookie };
+    expect((await send('post', `${base}/${REQUEST}/approve`, noCsrf, {})).status).toBe(403);
+    for (const [refusal, status] of [
+      ['wallet.settlement-not-found', 404],
+      ['wallet.settlement-decided', 409],
+      ['wallet.settlement-expired', 409],
+    ] as const) {
+      next = err({ code: refusal });
+      const answer = await send('post', `${base}/${REQUEST}/approve`, session, {});
+      expect(answer.body).toEqual({ statusCode: status, code: refusal });
     }
   });
 

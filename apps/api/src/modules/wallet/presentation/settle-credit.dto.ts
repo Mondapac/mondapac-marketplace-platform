@@ -1,6 +1,12 @@
 import { ApiProperty } from '@nestjs/swagger';
 import type { CreditSettlementView } from '../application/use-cases/settle-credit.use-case';
-import { REFUND_OUTCOMES } from '../domain/credit-settlement';
+import type { WaitingSettlements } from '../application/use-cases/list-waiting-settlements.use-case';
+import { APPROVAL_REASONS } from '../domain/admin-credit';
+import {
+  REFUND_OUTCOMES,
+  SETTLEMENT_REJECT_REASONS,
+  SETTLEMENT_STATUSES,
+} from '../domain/credit-settlement';
 
 // Bodies of the settlement of a customer's store credit. Amounts are minor-unit strings.
 
@@ -44,8 +50,41 @@ export class CreditSettlementBody {
   refundOutcome!: string | null;
   @ApiProperty({ nullable: true, type: String }) paymentReference!: string | null;
   @ApiProperty() ticketRef!: string;
-  @ApiProperty({ format: 'uuid' }) settledBy!: string;
-  @ApiProperty({ format: 'date-time' }) settledAt!: string;
+  @ApiProperty({
+    enum: [...SETTLEMENT_STATUSES],
+    description:
+      '`settled`: done at once. `pending`: nothing moved yet, a second admin decides until ' +
+      '`expiresAt`. `approved`: done after that decision.',
+  })
+  status!: string;
+  @ApiProperty({ enum: [...APPROVAL_REASONS], nullable: true, type: String })
+  approvalReason!: string | null;
+  @ApiProperty({ format: 'uuid' }) requestedBy!: string;
+  @ApiProperty({ format: 'date-time' }) requestedAt!: string;
+  @ApiProperty({ format: 'date-time', nullable: true, type: String }) expiresAt!: string | null;
+  @ApiProperty({ format: 'uuid', nullable: true, type: String }) decidedBy!: string | null;
+  @ApiProperty({ format: 'date-time', nullable: true, type: String }) decidedAt!: string | null;
+  @ApiProperty({ enum: [...SETTLEMENT_REJECT_REASONS], nullable: true, type: String })
+  decisionReason!: string | null;
+}
+
+export class RejectSettlementRequest {
+  @ApiProperty({ enum: [...SETTLEMENT_REJECT_REASONS] }) reasonCode!: string;
+}
+
+export class WaitingSettlementBody extends CreditSettlementBody {
+  @ApiProperty({ nullable: true, type: String }) customerName!: string | null;
+  @ApiProperty({ nullable: true, type: String }) customerEmail!: string | null;
+  @ApiProperty({ nullable: true, type: String }) requestedByName!: string | null;
+  @ApiProperty({ description: 'You asked for it: another admin decides.' }) own!: boolean;
+  @ApiProperty({ description: 'You may approve or reject it.' }) canDecide!: boolean;
+}
+
+export class WaitingSettlementsBody {
+  @ApiProperty({ type: [WaitingSettlementBody], description: 'The oldest first, at most 50.' })
+  entries!: WaitingSettlementBody[];
+  @ApiProperty({ description: 'More are waiting than `entries` holds.' }) more!: boolean;
+  @ApiProperty({ enum: ['shown', 'hidden', 'unavailable'] }) names!: string;
 }
 
 export const creditSettlementBody = (view: CreditSettlementView): CreditSettlementBody => ({
@@ -57,6 +96,25 @@ export const creditSettlementBody = (view: CreditSettlementView): CreditSettleme
   refundOutcome: view.refundOutcome,
   paymentReference: view.paymentReference,
   ticketRef: view.ticketRef,
-  settledBy: view.settledBy,
-  settledAt: view.settledAt.toString(),
+  status: view.status,
+  approvalReason: view.approvalReason,
+  requestedBy: view.requestedBy,
+  requestedAt: view.requestedAt.toString(),
+  expiresAt: view.expiresAt?.toString() ?? null,
+  decidedBy: view.decidedBy,
+  decidedAt: view.decidedAt?.toString() ?? null,
+  decisionReason: view.decisionReason,
+});
+
+export const waitingSettlementsBody = (page: WaitingSettlements): WaitingSettlementsBody => ({
+  entries: page.entries.map((row) => ({
+    ...creditSettlementBody(row),
+    customerName: row.customerName,
+    customerEmail: row.customerEmail,
+    requestedByName: row.requestedByName,
+    own: row.own,
+    canDecide: row.canDecide,
+  })),
+  more: page.more,
+  names: page.names,
 });

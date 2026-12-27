@@ -552,6 +552,424 @@ C
 }
 `;
 
+exports[`credit-settled in English is what the buyer got before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "We settled all the store credit in your Mondapac account, as agreed with our support team.",
+      },
+      {
+        "kind": "facts",
+        "rows": [
+          {
+            "label": "Promotional credit given up",
+            "value": "$5.00",
+          },
+          {
+            "label": "Paid back to you",
+            "value": "$12.00",
+          },
+          {
+            "label": "Your store credit now",
+            "value": "$0.00",
+          },
+        ],
+      },
+      {
+        "kind": "notice",
+        "text": "If you did not agree to this, contact us right away. Our support address is at the end of this email.",
+        "tone": "security",
+      },
+    ],
+    "body": "Your store credit was settled
+
+We settled all the store credit in your Mondapac account, as agreed with our support team.
+
+Promotional credit given up: $5.00
+
+Paid back to you: $12.00
+
+Your store credit now: $0.00
+
+If you did not agree to this, contact us right away. Our support address is at the end of this email.",
+    "family": "account",
+    "footerLine": null,
+    "heading": "Your store credit was settled",
+    "marketingFooter": null,
+    "preheader": "We settled all the store credit in your Mondapac account, as agreed with our support team.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "e8fe28081bdb190963cf55d23516e92a9bc6e3d4ec172b24a74c224850fbb307",
+  "subject": "Your store credit was settled",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Your store credit was settled
+
+We settled all the store credit in your Mondapac account, as agreed with our support team.
+
+Promotional credit given up: $5.00
+
+Paid back to you: $12.00
+
+Your store credit now: $0.00
+
+If you did not agree to this, contact us right away. Our support address is at the end of this email.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`credit-settled in Persian is pinned, right to left and wholly from the translated parts 1`] = `
+{
+  "document": {
+    "actions": [],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "همان‌طور که با تیم پشتیبانی ما توافق شد، همهٔ اعتبار فروشگاهی حساب Mondapac شما را تسویه کردیم.",
+      },
+      {
+        "kind": "facts",
+        "rows": [
+          {
+            "label": "اعتبار هدیه که از آن گذشتید",
+            "value": "$5.00",
+          },
+          {
+            "label": "به شما بازپرداخت شد",
+            "value": "$12.00",
+          },
+          {
+            "label": "اعتبار فروشگاهی شما اکنون",
+            "value": "$0.00",
+          },
+        ],
+      },
+      {
+        "kind": "notice",
+        "text": "اگر با این کار موافق نبودید، فوراً با ما تماس بگیرید. نشانی پشتیبانی ما در پایان این ایمیل است.",
+        "tone": "security",
+      },
+    ],
+    "body": "اعتبار فروشگاهی شما تسویه شد
+
+همان‌طور که با تیم پشتیبانی ما توافق شد، همهٔ اعتبار فروشگاهی حساب Mondapac شما را تسویه کردیم.
+
+اعتبار هدیه که از آن گذشتید: $5.00
+
+به شما بازپرداخت شد: $12.00
+
+اعتبار فروشگاهی شما اکنون: $0.00
+
+اگر با این کار موافق نبودید، فوراً با ما تماس بگیرید. نشانی پشتیبانی ما در پایان این ایمیل است.",
+    "family": "account",
+    "footerLine": null,
+    "heading": "اعتبار فروشگاهی شما تسویه شد",
+    "marketingFooter": null,
+    "preheader": "همان‌طور که با تیم پشتیبانی ما توافق شد، همهٔ اعتبار فروشگاهی حساب Mondapac شما را تسویه کردیم.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "307b28f2284b0eff8947f55b849a7adea15e856613b8dc689ccfeaf5844e3f84",
+  "subject": "اعتبار فروشگاهی شما تسویه شد",
+  "text": "MONDAPAC
+--------------------------------------------
+
+اعتبار فروشگاهی شما تسویه شد
+
+همان‌طور که با تیم پشتیبانی ما توافق شد، همهٔ اعتبار فروشگاهی حساب Mondapac شما را تسویه کردیم.
+
+اعتبار هدیه که از آن گذشتید: $5.00
+
+به شما بازپرداخت شد: $12.00
+
+اعتبار فروشگاهی شما اکنون: $0.00
+
+اگر با این کار موافق نبودید، فوراً با ما تماس بگیرید. نشانی پشتیبانی ما در پایان این ایمیل است.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`credit-settled:given-up in English is what the buyer got before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "We settled all the store credit in your Mondapac account, as agreed with our support team.",
+      },
+      {
+        "kind": "facts",
+        "rows": [
+          {
+            "label": "Credit from refunds given up",
+            "value": "$12.00",
+          },
+          {
+            "label": "Your store credit now",
+            "value": "$0.00",
+          },
+        ],
+      },
+      {
+        "kind": "notice",
+        "text": "If you did not agree to this, contact us right away. Our support address is at the end of this email.",
+        "tone": "security",
+      },
+    ],
+    "body": "Your store credit was settled
+
+We settled all the store credit in your Mondapac account, as agreed with our support team.
+
+Credit from refunds given up: $12.00
+
+Your store credit now: $0.00
+
+If you did not agree to this, contact us right away. Our support address is at the end of this email.",
+    "family": "account",
+    "footerLine": null,
+    "heading": "Your store credit was settled",
+    "marketingFooter": null,
+    "preheader": "We settled all the store credit in your Mondapac account, as agreed with our support team.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "391bb3199349333ce8e1c3a18f8d4b4b27e011ebd7ea4bcf741fbfdf8306897f",
+  "subject": "Your store credit was settled",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Your store credit was settled
+
+We settled all the store credit in your Mondapac account, as agreed with our support team.
+
+Credit from refunds given up: $12.00
+
+Your store credit now: $0.00
+
+If you did not agree to this, contact us right away. Our support address is at the end of this email.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`credit-settled:given-up in Persian is pinned, right to left and wholly from the translated parts 1`] = `
+{
+  "document": {
+    "actions": [],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "همان‌طور که با تیم پشتیبانی ما توافق شد، همهٔ اعتبار فروشگاهی حساب Mondapac شما را تسویه کردیم.",
+      },
+      {
+        "kind": "facts",
+        "rows": [
+          {
+            "label": "اعتبار بازپرداخت که از آن گذشتید",
+            "value": "$12.00",
+          },
+          {
+            "label": "اعتبار فروشگاهی شما اکنون",
+            "value": "$0.00",
+          },
+        ],
+      },
+      {
+        "kind": "notice",
+        "text": "اگر با این کار موافق نبودید، فوراً با ما تماس بگیرید. نشانی پشتیبانی ما در پایان این ایمیل است.",
+        "tone": "security",
+      },
+    ],
+    "body": "اعتبار فروشگاهی شما تسویه شد
+
+همان‌طور که با تیم پشتیبانی ما توافق شد، همهٔ اعتبار فروشگاهی حساب Mondapac شما را تسویه کردیم.
+
+اعتبار بازپرداخت که از آن گذشتید: $12.00
+
+اعتبار فروشگاهی شما اکنون: $0.00
+
+اگر با این کار موافق نبودید، فوراً با ما تماس بگیرید. نشانی پشتیبانی ما در پایان این ایمیل است.",
+    "family": "account",
+    "footerLine": null,
+    "heading": "اعتبار فروشگاهی شما تسویه شد",
+    "marketingFooter": null,
+    "preheader": "همان‌طور که با تیم پشتیبانی ما توافق شد، همهٔ اعتبار فروشگاهی حساب Mondapac شما را تسویه کردیم.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "220dfc71c70f384208a5ea39ee2954b1b4ded4c37342c9bfc5632140e8055ef9",
+  "subject": "اعتبار فروشگاهی شما تسویه شد",
+  "text": "MONDAPAC
+--------------------------------------------
+
+اعتبار فروشگاهی شما تسویه شد
+
+همان‌طور که با تیم پشتیبانی ما توافق شد، همهٔ اعتبار فروشگاهی حساب Mondapac شما را تسویه کردیم.
+
+اعتبار بازپرداخت که از آن گذشتید: $12.00
+
+اعتبار فروشگاهی شما اکنون: $0.00
+
+اگر با این کار موافق نبودید، فوراً با ما تماس بگیرید. نشانی پشتیبانی ما در پایان این ایمیل است.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`credit-settled:promo-only in English is what the buyer got before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "We settled all the store credit in your Mondapac account, as agreed with our support team.",
+      },
+      {
+        "kind": "facts",
+        "rows": [
+          {
+            "label": "Promotional credit given up",
+            "value": "$5.00",
+          },
+          {
+            "label": "Your store credit now",
+            "value": "$0.00",
+          },
+        ],
+      },
+      {
+        "kind": "notice",
+        "text": "If you did not agree to this, contact us right away. Our support address is at the end of this email.",
+        "tone": "security",
+      },
+    ],
+    "body": "Your store credit was settled
+
+We settled all the store credit in your Mondapac account, as agreed with our support team.
+
+Promotional credit given up: $5.00
+
+Your store credit now: $0.00
+
+If you did not agree to this, contact us right away. Our support address is at the end of this email.",
+    "family": "account",
+    "footerLine": null,
+    "heading": "Your store credit was settled",
+    "marketingFooter": null,
+    "preheader": "We settled all the store credit in your Mondapac account, as agreed with our support team.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "93162cc61b95cecbdabdda7060b25d3ca08aec15125f573ee48e7daa3538068b",
+  "subject": "Your store credit was settled",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Your store credit was settled
+
+We settled all the store credit in your Mondapac account, as agreed with our support team.
+
+Promotional credit given up: $5.00
+
+Your store credit now: $0.00
+
+If you did not agree to this, contact us right away. Our support address is at the end of this email.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`credit-settled:promo-only in Persian is pinned, right to left and wholly from the translated parts 1`] = `
+{
+  "document": {
+    "actions": [],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "همان‌طور که با تیم پشتیبانی ما توافق شد، همهٔ اعتبار فروشگاهی حساب Mondapac شما را تسویه کردیم.",
+      },
+      {
+        "kind": "facts",
+        "rows": [
+          {
+            "label": "اعتبار هدیه که از آن گذشتید",
+            "value": "$5.00",
+          },
+          {
+            "label": "اعتبار فروشگاهی شما اکنون",
+            "value": "$0.00",
+          },
+        ],
+      },
+      {
+        "kind": "notice",
+        "text": "اگر با این کار موافق نبودید، فوراً با ما تماس بگیرید. نشانی پشتیبانی ما در پایان این ایمیل است.",
+        "tone": "security",
+      },
+    ],
+    "body": "اعتبار فروشگاهی شما تسویه شد
+
+همان‌طور که با تیم پشتیبانی ما توافق شد، همهٔ اعتبار فروشگاهی حساب Mondapac شما را تسویه کردیم.
+
+اعتبار هدیه که از آن گذشتید: $5.00
+
+اعتبار فروشگاهی شما اکنون: $0.00
+
+اگر با این کار موافق نبودید، فوراً با ما تماس بگیرید. نشانی پشتیبانی ما در پایان این ایمیل است.",
+    "family": "account",
+    "footerLine": null,
+    "heading": "اعتبار فروشگاهی شما تسویه شد",
+    "marketingFooter": null,
+    "preheader": "همان‌طور که با تیم پشتیبانی ما توافق شد، همهٔ اعتبار فروشگاهی حساب Mondapac شما را تسویه کردیم.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "5de0fb1ce25725fc1be34d4a122383b8b27db2e32e1eb5f368721dcad219c89f",
+  "subject": "اعتبار فروشگاهی شما تسویه شد",
+  "text": "MONDAPAC
+--------------------------------------------
+
+اعتبار فروشگاهی شما تسویه شد
+
+همان‌طور که با تیم پشتیبانی ما توافق شد، همهٔ اعتبار فروشگاهی حساب Mondapac شما را تسویه کردیم.
+
+اعتبار هدیه که از آن گذشتید: $5.00
+
+اعتبار فروشگاهی شما اکنون: $0.00
+
+اگر با این کار موافق نبودید، فوراً با ما تماس بگیرید. نشانی پشتیبانی ما در پایان این ایمیل است.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
 exports[`item-unavailable-refund in English is what the buyer got before, byte by byte 1`] = `
 {
   "document": {

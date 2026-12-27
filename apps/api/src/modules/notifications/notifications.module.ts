@@ -42,6 +42,7 @@ import {
   IdentityModule,
 } from '../identity';
 import { createSystemChangeRegistrar, SYSTEM_REQUEST_RECORDER } from '../system-requests';
+import { WALLET_SETTLEMENT_FACADE, WalletModule } from '../wallet';
 import { LOYALTY_ENDING_FACADE, LOYALTY_NOTICE_FACADE, LoyaltyModule } from '../loyalty';
 import { LANGUAGES_FACADE } from '../languages';
 import { CHANGE_ACTOR_SOURCE, CHANGE_TRAIL } from '../../platform/audit/change-trail';
@@ -191,6 +192,10 @@ import {
   SendSeoIndexingChangedMail,
   type SeoIndexingMailDependencies,
 } from './application/use-cases/send-seo-indexing-changed-mail.use-case';
+import {
+  SendCreditSettledMail,
+  type CreditSettledMailDependencies,
+} from './application/use-cases/send-credit-settled-mail.use-case';
 import { SendSellerOrderDisputedMail } from './application/use-cases/send-seller-order-disputed-mail.use-case';
 import { disputeNoticeSubscriptions } from './presentation/subscribers/dispute-notice.subscriptions';
 import { acceptanceReminderNoticeSubscriptions } from './presentation/subscribers/acceptance-reminder-notice.subscriptions';
@@ -255,6 +260,7 @@ import { customerReviewNoticeSubscriptions } from './presentation/subscribers/cu
 import { payoutNoticeSubscriptions } from './presentation/subscribers/payout-notice.subscriptions';
 import { inAppNoticeSubscriptions } from './presentation/subscribers/in-app-notice.subscriptions';
 import { orderMailSubscriptions } from './presentation/subscribers/order-mail.subscriptions';
+import { creditSettledMailSubscriptions } from './presentation/subscribers/credit-settled-mail.subscriptions';
 import { seoIndexingMailSubscriptions } from './presentation/subscribers/seo-indexing-mail.subscriptions';
 import { AdminSupportContactController } from './presentation/support-contact.controller';
 import { PublicSupportContactController } from './presentation/public-support-contact.controller';
@@ -836,6 +842,30 @@ const SEO_INDEXING_MAIL_PORTS: readonly [keyof SeoIndexingMailDependencies, Inje
   ['policy', NOTIFICATIONS_POLICY],
 ];
 
+const CREDIT_SETTLED_MAIL_PORTS: readonly [keyof CreditSettledMailDependencies, InjectionToken][] =
+  [
+    ['unitOfWork', UNIT_OF_WORK],
+    ['settlements', WALLET_SETTLEMENT_FACADE],
+    ['identity', IDENTITY_FACADE],
+    ['languages', LANGUAGES_FACADE],
+    ['transport', MAIL_TRANSPORT],
+    ['mailTexts', MAIL_TEXTS],
+    ['policy', NOTIFICATIONS_POLICY],
+  ];
+
+/** The customer's mail about their settled store credit. */
+const creditSettledMailProvider: FactoryProvider<SendCreditSettledMail> = {
+  provide: SendCreditSettledMail,
+  inject: [USE_CASE_GATE, ...CREDIT_SETTLED_MAIL_PORTS.map(([, token]) => token)],
+  useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
+    new SendCreditSettledMail(
+      gate,
+      Object.fromEntries(
+        CREDIT_SETTLED_MAIL_PORTS.map(([name], index) => [name, values[index]]),
+      ) as unknown as CreditSettledMailDependencies,
+    ),
+};
+
 /** The senior admins' mail when the SEO indexing switch changes (SEO settings phase 3). */
 const seoIndexingMailProvider: FactoryProvider<SendSeoIndexingChangedMail> = {
   provide: SendSeoIndexingChangedMail,
@@ -901,6 +931,7 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
     SellersModule,
     SettingsModule,
     ReviewsModule,
+    WalletModule,
   ],
   controllers: [
     AdminAutomaticMailsController,
@@ -1061,6 +1092,12 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
     sellerFirstDaysProvider(SendNoProductReminders),
     offerQueueBacklogProvider,
     seoIndexingMailProvider,
+    creditSettledMailProvider,
+    registerSubscriptionsFrom(
+      'notifications',
+      [SendCreditSettledMail],
+      (mail: SendCreditSettledMail) => creditSettledMailSubscriptions(mail),
+    ),
     ...[
       RecordSellerOrderNotices,
       RecordAdminReviewNotice,

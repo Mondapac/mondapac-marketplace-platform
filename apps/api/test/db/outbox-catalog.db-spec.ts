@@ -783,6 +783,12 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
   // Admin credit (package 2a): the pending requests, for the expiry sweep.
   'wallet.admin_credit_requests_market_id_expires_at_id_idx':
     "CREATE INDEX admin_credit_requests_market_id_expires_at_id_idx ON wallet.admin_credit_requests USING btree (market_id, expires_at, id) WHERE (status = 'pending'::text)",
+  'wallet.credit_settlement_requests_market_id_expires_at_id_idx':
+    "CREATE INDEX credit_settlement_requests_market_id_expires_at_id_idx ON wallet.credit_settlement_requests USING btree (market_id, expires_at, id) WHERE (status = 'pending'::text)",
+  'wallet.credit_settlement_requests_one_pending_key':
+    "CREATE UNIQUE INDEX credit_settlement_requests_one_pending_key ON wallet.credit_settlement_requests USING btree (market_id, wallet_account_id) WHERE (status = 'pending'::text)",
+  'wallet.credit_settlement_requests_payment_key':
+    "CREATE UNIQUE INDEX credit_settlement_requests_payment_key ON wallet.credit_settlement_requests USING btree (market_id, payment_reference_key) WHERE (status = ANY (ARRAY['settled'::text, 'pending'::text, 'approved'::text]))",
   'wallet.holds_market_id_expires_at_id_idx':
     "CREATE INDEX holds_market_id_expires_at_id_idx ON wallet.holds USING btree (market_id, expires_at, id) WHERE (status = 'held'::text)",
   'wallet.holds_market_id_wallet_account_id_amount_minor_idx':

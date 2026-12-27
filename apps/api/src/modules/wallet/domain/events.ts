@@ -30,6 +30,18 @@ export const PointsCreditGiven = defineEvent({
 });
 
 /**
+ * All the store credit a customer had left was settled before their account is deleted: at once, or
+ * when a second admin approved it. Once per settlement (the aggregate, version 1), in the unit that
+ * empties the wallet. Its id only; notifications reads it back through `WalletSettlementFacade` and
+ * tells the customer. A pending, rejected or expired request publishes nothing.
+ */
+export const CreditSettled = defineEvent({
+  type: 'wallet.credit-settled.v1',
+  aggregateType: 'credit-settlement',
+  payload: { settlementId: eventField.id() },
+});
+
+/**
  * The daily check found places where the Market's wallet books disagree (marketing 3.1a2). How many
  * (at most 100, then "100 or more") and nothing else: never a customer, an account or an amount, which
  * are in the error log. Each run that finds something is its own aggregate (a fresh id, version 1).
@@ -59,6 +71,7 @@ export const WalletLimitChanged = defineEvent({
 export const WALLET_EVENTS: readonly EventDefinition[] = [
   AdminCreditGiven,
   PointsCreditGiven,
+  CreditSettled,
   WalletBooksMismatched,
   WalletLimitChanged,
 ];

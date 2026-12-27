@@ -17,35 +17,40 @@ describe.each(TEST_MARKETS)('wallet work-queue count statements in market %s', (
   const market = testMarketContext(code, PLATFORM_TENANT_ID);
   const reader = (total: number, calls: unknown[]) =>
     new PrismaWalletWorkQueueCountReader({
-      tx: () => ({
-        walletAdminCreditRequest: {
+      tx: () => {
+        const table = (oldest: Date) => ({
           aggregate: (args: unknown) => {
             calls.push(args);
             return Promise.resolve({
               _count: { _all: total },
-              _min: { requestedAt: total === 0 ? null : OLDEST },
+              _min: { requestedAt: total === 0 ? null : oldest },
             });
           },
           count: (args: unknown) => {
             calls.push(args);
             return Promise.resolve(total === 0 ? 0 : 1);
           },
-        },
-      }),
+        });
+        return {
+          walletAdminCreditRequest: table(new Date('2026-11-20T00:00:00Z')),
+          walletCreditSettlementRequest: table(OLDEST),
+        };
+      },
     } as unknown as PrismaService);
 
-  it('counts the open requests and the overdue ones among them', async () => {
+  it('counts the open credit requests and settlements and the overdue ones among them', async () => {
     const calls: unknown[] = [];
     expect(await reader(3, calls).creditRequests(market, NOW, STALE)).toEqual({
-      count: 3,
-      overdue: 1,
+      count: 6,
+      overdue: 2,
       oldestAt: Temporal.Instant.from(OLDEST.toISOString()),
     });
     const where = { marketId: market.marketId, status: 'pending', expiresAt: { gt: date(NOW) } };
-    expect(calls).toEqual([
+    const statements = [
       { where, _count: { _all: true }, _min: { requestedAt: true } },
       { where: { ...where, requestedAt: { lt: date(STALE) } } },
-    ]);
+    ];
+    expect(calls).toEqual([...statements, ...statements]);
   });
 
   it('answers an empty queue without an oldest time', async () => {
