@@ -57,7 +57,10 @@ export interface ReviewRegisterCheckView {
    * that the reviewer can delete it on the register's notice (`review.remove-register-name`).
    */
   readonly registerNameStored: boolean;
-  /** Approval is blocked on this state until a manual register check is recorded (AC 32). */
+  /**
+   * Approval is blocked on this state until a manual register check is recorded (AC 32). It speaks
+   * of the register's answer only and knows no manual check: `review.read` has the guard's answer.
+   */
   readonly blocksApproval: boolean;
 }
 
