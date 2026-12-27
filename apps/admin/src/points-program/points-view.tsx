@@ -38,6 +38,7 @@ import {
 import { PublishDialog } from './publish-dialog.tsx';
 import { RateTable } from './rate-table.tsx';
 import { RewardList } from './reward-list.tsx';
+import { ShopPriceCard } from './shop-price-card.tsx';
 import { TryOrder } from './try-order.tsx';
 import {
   POINTS_PROGRAM_PATH,
@@ -45,6 +46,7 @@ import {
   type PointsProgram,
   type PointsTab,
   type ProgramVersion,
+  type ShopPointsPriceView,
 } from './types.ts';
 import { usePreview } from './use-preview.ts';
 import { useProblemText } from './use-problem-text.ts';
@@ -61,6 +63,7 @@ export function PointsView({
   initialTab,
   initial,
   liability = null,
+  shopPrice = null,
   permissionKeys = [],
   publisher,
   csrfToken,
@@ -70,6 +73,8 @@ export function PointsView({
   readonly initial: PointsProgram;
   /** What is owed in points, for its warning; null when it could not be read. */
   readonly liability?: PointsLiability | null;
+  /** What shops pay for extra points; null where shops cannot give any, or when it was not read. */
+  readonly shopPrice?: ShopPointsPriceView | null;
   readonly permissionKeys?: readonly string[];
   readonly publisher: boolean;
   readonly csrfToken: string;
@@ -130,6 +135,11 @@ export function PointsView({
             )}
           </div>
         </Card>
+        {shopPrice === null ? null : (
+          <div className="lg:col-span-2">
+            <ShopPriceCard initial={shopPrice} publisher={publisher} csrfToken={csrfToken} />
+          </div>
+        )}
       </div>
       {scheduled === null ? null : (
         <ScheduledChange

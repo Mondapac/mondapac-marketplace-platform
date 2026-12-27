@@ -150,6 +150,7 @@ import {
   SellerTaxReadinessController,
   SellerTaxRegistrationController,
 } from './presentation/tax-registration.controller';
+import { APPROVED_SELLERS_PAGE_READER } from './application/ports/approved-sellers.reader';
 import { SETUP_PROGRESS_READER } from './application/ports/setup-progress.reader';
 import { TAX_REGISTRATION_READER } from './application/ports/tax-registration.reader';
 import { ADMIN_FLAG_REPOSITORY } from './application/ports/admin-flag.repository';
@@ -405,6 +406,11 @@ import type { SellerFileRepository } from './application/ports/seller-file.repos
 import { AllowedProductTypesSystem } from './application/use-cases/allowed-product-types-system.use-case';
 import { AllowedProductTypes } from './application/use-cases/allowed-product-types.use-case';
 import { DraftingEligibilityOwn } from './application/use-cases/drafting-eligibility.use-case';
+import {
+  APPROVED_SELLERS,
+  type ApprovedSellersReader,
+} from './contracts/approved-sellers.contract';
+import { ApprovedSellersQuery } from './application/use-cases/approved-sellers.use-case';
 import { SellerSetupProgressQuery } from './application/use-cases/seller-setup-progress.use-case';
 import { SellerTaxRegistration } from './application/use-cases/seller-tax-registration.use-case';
 import { RequestedBusinessActivitiesOwn } from './application/use-cases/requested-business-activities-own.use-case';
@@ -548,6 +554,7 @@ const PORT = {
   unregisteredTopic: UNREGISTERED_SELLERS_TOPIC,
   taxRegistrations: TAX_REGISTRATION_READER,
   setupProgress: SETUP_PROGRESS_READER,
+  approvedSellers: APPROVED_SELLERS_PAGE_READER,
   outbox: OUTBOX_WRITER,
   audit: AUDIT_WRITER,
   auditTrail: AUDIT_TRAIL_READER,
@@ -1302,6 +1309,7 @@ const REVIEW_DECISION_PORTS = {
       clock: true,
     }),
     useCaseProvider(SellerTaxRegistration, { unitOfWork: true, taxRegistrations: true }),
+    useCaseProvider(ApprovedSellersQuery, { unitOfWork: true, approvedSellers: true }),
     useCaseProvider(SellerSetupProgressQuery, { unitOfWork: true, setupProgress: true }),
     useCaseProvider(ApprovedSellerZones, { unitOfWork: true, revisions: true }),
     useCaseProvider(ApprovedSellerZonesSystem, { unitOfWork: true, revisions: true }),
@@ -2353,6 +2361,13 @@ const REVIEW_DECISION_PORTS = {
       }),
     },
     {
+      provide: APPROVED_SELLERS,
+      inject: [ApprovedSellersQuery],
+      useFactory: (approved: ApprovedSellersQuery): ApprovedSellersReader => ({
+        approvedSellers: (context, page) => approved.execute(context, page),
+      }),
+    },
+    {
       provide: SELLER_SETUP_PROGRESS,
       inject: [SellerSetupProgressQuery],
       useFactory: (progress: SellerSetupProgressQuery): SellerSetupProgressReader => ({
@@ -2583,6 +2598,7 @@ const REVIEW_DECISION_PORTS = {
     SELLER_AI_SWITCH,
     APPROVED_SELLER_ZONES,
     SELLER_TAX_REGISTRATION,
+    APPROVED_SELLERS,
     SELLER_SETUP_PROGRESS,
     STORE_TEXT_CLAIM_CHECK,
     BUSINESS_ACTIVITY_DIRECTORY,

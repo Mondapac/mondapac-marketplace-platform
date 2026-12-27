@@ -7,10 +7,12 @@ import type { ActivityRepository } from './ports/activity.repository';
 import type { BuyerChecks } from './ports/buyer-checks';
 import type { BuyerPast } from './ports/buyer-past';
 import type { BuyerPlans } from './ports/buyer-plans';
-import type { ProgramPolicy } from './ports/loyalty-policy';
+import type { LoyaltyPolicy, ProgramPolicy, ShopPointsPolicy } from './ports/loyalty-policy';
 import type { ProgramRepository } from './ports/program.repository';
 import type { RedemptionRepository } from './ports/redemption.repository';
 import type { RewardMakers } from './ports/reward-makers';
+import type { ShopPointsGate } from './ports/shop-points-gate';
+import type { ShopPointsRepository } from './ports/shop-points.repository';
 
 /** What the buyer's side of turning points into rewards needs (marketing PR 6.3). */
 export interface RedeemDependencies extends LoyaltyDependencies {
@@ -18,7 +20,9 @@ export interface RedeemDependencies extends LoyaltyDependencies {
   readonly past: BuyerPast;
   readonly redemptions: RedemptionRepository;
   readonly programs: ProgramRepository;
-  readonly policy: ProgramPolicy;
+  readonly policy: ProgramPolicy & LoyaltyPolicy & ShopPointsPolicy;
+  readonly shopPoints: Pick<ShopPointsRepository, 'termsAt'>;
+  readonly shopGate: ShopPointsGate;
   readonly makers: RewardMakers;
   readonly plans: BuyerPlans;
   readonly outbox: OutboxWriter;

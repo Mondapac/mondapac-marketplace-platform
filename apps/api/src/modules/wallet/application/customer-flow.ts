@@ -89,7 +89,8 @@ export async function viewMyWallet(
         });
       }
       const balance = await deps.wallet.readBalance(context.market, wallet.id);
-      const soon = now.add({ hours: policy.expiringSoonDays * 24 });
+      const { expiringSoonDays } = await deps.limits.inForceAt(context.market, now);
+      const soon = now.add({ hours: expiringSoonDays * 24 });
       const lots = await deps.wallet.expiringLots(
         context.market,
         wallet.id,
