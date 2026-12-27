@@ -8,16 +8,19 @@ import {
   type OrderingOrderLabelsFacade,
 } from '../ordering';
 import {
+  PAYMENTS_ACCOUNT_FOLLOW_UP_FACADE,
   PAYMENTS_ACCOUNT_MATCH_FACADE,
   PAYMENTS_FACADE,
   PAYMENTS_TRANSFER_PERMIT_FACADE,
   PaymentsModule,
+  type PaymentsAccountFollowUpFacade,
   type PaymentsAccountMatchFacade,
   type PaymentsFacade,
   type PaymentsTransferPermitFacade,
 } from '../payments';
 import { DISPUTE_SOURCE, ORDER_PAYMENT_LOOKUP } from './application/ports/dispute-source';
 import { ORDER_LABELS } from './application/ports/order-labels';
+import { PAYOUT_ACCOUNT_STATES } from './application/ports/payout-account-states';
 import { PAYMENTS_PAYOUTS } from './application/ports/payout-gateways';
 import { ApplyTransferChange } from './application/use-cases/apply-transfer-change.use-case';
 import { ReleaseCancelledRewards } from './application/use-cases/release-cancelled-rewards.use-case';
@@ -29,8 +32,10 @@ import type {
 } from './infrastructure/late-bound-dispute-ports';
 import type { LateBoundOrderLabels } from './infrastructure/late-bound-order-labels';
 import type { LateBoundPaymentsPayouts } from './infrastructure/late-bound-payments-payouts';
+import type { LateBoundPayoutAccountStates } from './infrastructure/late-bound-payout-account-states';
 import { OrderingOrderLabels } from './infrastructure/ordering-order-labels';
 import { OrderingOrderPaymentLookup } from './infrastructure/ordering-order-payment-lookup';
+import { PaymentsPayoutAccountStates } from './infrastructure/payments-payout-account-states';
 import { PaymentsFacadePayouts } from './infrastructure/payments-payouts';
 import { PaymentsDisputeSource } from './infrastructure/payments-dispute-source';
 import { disputeSubscriptions } from './presentation/subscribers/dispute.subscriptions';
@@ -39,8 +44,8 @@ import { transferSubscriptions } from './presentation/subscribers/transfer.subsc
 
 /**
  * Binds the dispute consumer of commission-payouts to payments and ordering (package 8b), the
- * payout run's calls and consumer to payments (package 6d), and the admin pages to ordering's
- * order references (accounting PR 0.2). It is a module of its own because payments imports
+ * payout run's calls and consumer to payments (package 6d), the admin pages to ordering's order
+ * references (accounting PR 0.2) and the Held money list to payments' account states (2.2). It is a module of its own because payments imports
  * ordering and ordering imports commission-payouts:
  * `CommissionPayoutsModule` provides these ports refusing until this module binds the real
  * ones at start, and registers nothing from payments; this module (which imports all three) holds
@@ -73,6 +78,9 @@ export class CommissionPayoutsDisputesModule implements OnModuleInit {
     @Inject(ORDER_PAYMENT_LOOKUP) private readonly orders: LateBoundOrderPaymentLookup,
     @Inject(PAYMENTS_PAYOUTS) private readonly payouts: LateBoundPaymentsPayouts,
     @Inject(ORDER_LABELS) private readonly labels: LateBoundOrderLabels,
+    @Inject(PAYOUT_ACCOUNT_STATES) private readonly states: LateBoundPayoutAccountStates,
+    @Inject(PAYMENTS_ACCOUNT_FOLLOW_UP_FACADE)
+    private readonly followUps: PaymentsAccountFollowUpFacade,
     @Inject(PAYMENTS_FACADE) private readonly payments: PaymentsFacade,
     @Inject(PAYMENTS_TRANSFER_PERMIT_FACADE)
     private readonly permits: PaymentsTransferPermitFacade,
@@ -86,6 +94,7 @@ export class CommissionPayoutsDisputesModule implements OnModuleInit {
     this.source.bind(new PaymentsDisputeSource(this.payments));
     this.orders.bind(new OrderingOrderPaymentLookup(this.ordering));
     this.labels.bind(new OrderingOrderLabels(this.orderLabels));
+    this.states.bind(new PaymentsPayoutAccountStates(this.followUps));
     this.payouts.bind(new PaymentsFacadePayouts(this.payments, this.permits, this.accounts));
   }
 }

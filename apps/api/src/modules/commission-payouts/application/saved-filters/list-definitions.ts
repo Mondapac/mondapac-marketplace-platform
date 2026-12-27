@@ -16,6 +16,7 @@ import {
   COMMISSION_PAYOUTS_SETTLEMENT_VIEW,
 } from '../../contracts/permissions';
 import { LEDGER_KINDS } from '../../domain/ledger';
+import { BLOCKED_REASONS, HELD_SCOPES, HELD_SORT_KEYS, HELD_VIEWS } from '../../domain/held-money';
 import { HOLD_REASONS } from '../../domain/payout-hold';
 import {
   HOLD_LIST_STATUSES,
@@ -190,10 +191,31 @@ const SELLER_HOLDS: ListDefinition = {
   }),
 };
 
+const HELD_MONEY: ListDefinition = {
+  listKey: 'admin.commission-payouts.held-money',
+  population: 'admin',
+  viewKey: COMMISSION_PAYOUTS_SETTLEMENT_VIEW.key,
+  shareKey: COMMISSION_PAYOUTS_SAVED_FILTER_SHARE.key,
+  parsePayload: closedListPayloadParser({
+    views: HELD_VIEWS,
+    defaultView: 'all',
+    filters: [
+      ['reason', { kind: 'word', values: [...HOLD_REASONS, ...BLOCKED_REASONS] }],
+      ['scope', { kind: 'word', values: HELD_SCOPES }],
+      ['since', { kind: 'word', values: SAVED_DATE_PRESETS }],
+      ['minAmount', { kind: 'word', values: PAYOUT_AMOUNT_STEPS }],
+      ['maxAmount', { kind: 'word', values: PAYOUT_AMOUNT_STEPS }],
+    ],
+    sorts: HELD_SORT_KEYS,
+    check: ({ filters }) => amountRange(filters),
+  }),
+};
+
 export const COMMISSION_PAYOUTS_LISTS: readonly ListDefinition[] = [
   PAYOUTS,
   DISPUTES,
   OWN_PAYOUTS,
   SELLER_LEDGER,
   SELLER_HOLDS,
+  HELD_MONEY,
 ];

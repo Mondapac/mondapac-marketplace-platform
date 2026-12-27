@@ -103,6 +103,13 @@ import { DISPUTE_REPOSITORY } from './application/ports/dispute.repository';
 import { ADMIN_NAMES } from './application/ports/admin-names';
 import { ORDER_LABELS } from './application/ports/order-labels';
 import { LateBoundOrderLabels } from './infrastructure/late-bound-order-labels';
+import type { HeldMoneyDependencies } from './application/held-money-flow';
+import { HELD_MONEY_READER } from './application/ports/held-money.reader';
+import { PAYOUT_ACCOUNT_STATES } from './application/ports/payout-account-states';
+import { ExportHeldMoney } from './application/use-cases/export-held-money.use-case';
+import { ListHeldMoney } from './application/use-cases/list-held-money.use-case';
+import { LateBoundPayoutAccountStates } from './infrastructure/late-bound-payout-account-states';
+import { AdminHeldMoneyController } from './presentation/held-money.controller';
 import { SELLER_NAMES, type SellerNames } from './application/ports/seller-names';
 import { DecideDispute } from './application/use-cases/decide-dispute.use-case';
 import { ListDisputes } from './application/use-cases/list-disputes.use-case';
@@ -310,6 +317,38 @@ function payoutUseCaseProvider<U>(type: PayoutUseCaseClass<U>): FactoryProvider<
         Object.fromEntries(
           PAYOUT_PORTS.map(([name], index) => [name, values[index]]),
         ) as unknown as PayoutDependencies,
+      ),
+  };
+}
+
+const HELD_MONEY_PORTS: readonly [keyof HeldMoneyDependencies, InjectionToken][] = [
+  ['unitOfWork', UNIT_OF_WORK],
+  ['reader', HELD_MONEY_READER],
+  ['policy', COMMISSION_POLICY],
+  ['terms', PAYOUT_TERMS_RESOLVER],
+  ['sellerNames', SELLER_NAMES],
+  ['storeSearch', STORE_NAME_SEARCH],
+  ['orderLabels', ORDER_LABELS],
+  ['accountStates', PAYOUT_ACCOUNT_STATES],
+  ['releaseProbe', PayoutHoldReleaseProbe],
+  ['sheetWriter', SHEET_WRITER],
+  ['audit', AUDIT_WRITER],
+  ['clock', CLOCK],
+];
+
+type HeldMoneyUseCaseClass<U> = new (gate: UseCaseGate, deps: HeldMoneyDependencies) => U;
+
+/** The admin Held money list and its export (accounting PR 2.2). */
+function heldMoneyUseCaseProvider<U>(type: HeldMoneyUseCaseClass<U>): FactoryProvider<U> {
+  return {
+    provide: type,
+    inject: [USE_CASE_GATE, ...HELD_MONEY_PORTS.map(([, token]) => token)],
+    useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
+      new type(
+        gate,
+        Object.fromEntries(
+          HELD_MONEY_PORTS.map(([name], index) => [name, values[index]]),
+        ) as unknown as HeldMoneyDependencies,
       ),
   };
 }
@@ -523,6 +562,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     AdminDisputesController,
     SellerDisputesController,
     AdminPayoutsController,
+    AdminHeldMoneyController,
     SellerPayoutsController,
   ],
   providers: [
@@ -730,6 +770,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     { provide: ORDER_PAYMENT_LOOKUP, useClass: LateBoundOrderPaymentLookup },
     { provide: PAYMENTS_PAYOUTS, useClass: LateBoundPaymentsPayouts },
     { provide: ORDER_LABELS, useClass: LateBoundOrderLabels },
+    { provide: PAYOUT_ACCOUNT_STATES, useClass: LateBoundPayoutAccountStates },
     PersistenceModule.auditWriterFor('commission-payouts'),
     registerAuditActions('commission-payouts', COMMISSION_PAYOUTS_AUDIT_ACTIONS),
     registerPermissions('commission-payouts', COMMISSION_PAYOUTS_PERMISSIONS),
@@ -797,6 +838,9 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     ),
     ...[ListOwnPayouts, ExportOwnPayouts].map((type) =>
       ownPayoutListUseCaseProvider(type as OwnPayoutListUseCaseClass<unknown>),
+    ),
+    ...[ListHeldMoney, ExportHeldMoney].map((type) =>
+      heldMoneyUseCaseProvider(type as HeldMoneyUseCaseClass<unknown>),
     ),
     ...[ListPayouts, ExportPayouts].map((type) =>
       payoutListUseCaseProvider(type as PayoutListUseCaseClass<unknown>),
@@ -883,6 +927,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     ApplyTransferChange,
     PAYMENTS_PAYOUTS,
     ORDER_LABELS,
+    PAYOUT_ACCOUNT_STATES,
   ],
 })
 export class CommissionPayoutsModule {}

@@ -105,6 +105,27 @@ export class ConnectedAccountDetailBody extends ConnectedAccountRowBody {
   changes!: PayoutChangeBody[];
 }
 
+export class ConnectedAccountCheckBody {
+  @ApiProperty({
+    enum: ['checked', 'recent'],
+    description: '`recent`: a read that is only moments old, or a newer one, is shown.',
+  })
+  outcome!: string;
+
+  @ApiProperty({
+    description: 'False when the bank account could not be compared with the one on record.',
+  })
+  bankCompared!: boolean;
+
+  @ApiProperty({ type: ConnectedAccountDetailBody })
+  account!: ConnectedAccountDetailBody;
+}
+
+export class PayoutAccountReminderBody {
+  @ApiProperty({ enum: ['reminded-today'] })
+  state!: string;
+}
+
 export class AccountListRowBody extends ConnectedAccountRowBody {
   @ApiProperty({
     type: [String],

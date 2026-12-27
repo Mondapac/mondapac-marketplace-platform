@@ -1327,6 +1327,14 @@
     }
   },
   {
+    "type": "payments.payout-account-reminder-requested.v1",
+    "aggregateType": "payout-account-reminder",
+    "fields": {
+      "reminderId": "id",
+      "sellerId": "id"
+    }
+  },
+  {
     "type": "pricing.effective-price-changed.v1",
     "aggregateType": "price-series",
     "fields": {

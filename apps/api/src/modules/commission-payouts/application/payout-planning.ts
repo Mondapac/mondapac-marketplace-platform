@@ -1,4 +1,5 @@
 import type { CallContext, Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
+import { receivableOf } from '../domain/held-money';
 import { planPayout, type PlannerItem, type PlannerResult } from '../domain/payout-planner';
 import type { BlockReason, PayoutItem } from '../domain/payout';
 import type { PayoutDependencies } from './payout-dependencies';
@@ -37,12 +38,7 @@ export async function planSeller(
   const nets = await deps.ledger.netBySellerOrder(market, sellerId, currency);
   const position = await deps.payouts.position(market, sellerId);
 
-  let owed = 0n;
-  for (const { sellerOrderId, net } of nets) {
-    const shortfall = (position.takenAmounts.get(sellerOrderId) ?? 0n) - net;
-    if (shortfall > 0n) owed += shortfall;
-  }
-  const receivable = owed > position.nettedTotal ? owed - position.nettedTotal : 0n;
+  const receivable = receivableOf(nets, position.takenAmounts, position.nettedTotal);
 
   const candidates = nets.filter(
     ({ sellerOrderId, net }) => net > 0n && !position.itemAmounts.has(sellerOrderId),

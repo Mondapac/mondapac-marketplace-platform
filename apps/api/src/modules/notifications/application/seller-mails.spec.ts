@@ -41,6 +41,7 @@ it('locks the values, what happens to money and products, what we send, and why 
       'button-note',
       'account-line',
     ],
+    'seller-payout-account-reminder': ['bank-details', 'button-note', 'account-line', 'footer'],
     'offer-queue-backlog-alert': [
       'summary',
       'market',

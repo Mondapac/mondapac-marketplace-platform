@@ -101,6 +101,7 @@ describe('nothing writes the tax on the commission yet', () => {
     expect(holders.map(({ file }) => file).sort()).toEqual([
       `${INFRASTRUCTURE}/prisma-admin-dispute-list.reader.ts`,
       `${INFRASTRUCTURE}/prisma-dispute.repository.ts`,
+      `${INFRASTRUCTURE}/prisma-held-money.reader.ts`,
       `${INFRASTRUCTURE}/prisma-ledger-report.reader.ts`,
       store,
       `${INFRASTRUCTURE}/prisma-released-sales.reader.ts`,

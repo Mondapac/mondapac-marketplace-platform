@@ -230,6 +230,8 @@ import { SELLER_FIRST_DAYS_REPOSITORY } from './application/ports/seller-first-d
 import type { SellerFirstDaysDependencies } from './application/seller-first-days-flow';
 import { RecordApprovedSeller } from './application/use-cases/record-approved-seller.use-case';
 import { SendFirstProductLiveMail } from './application/use-cases/send-first-product-live-mail.use-case';
+import { SendPayoutAccountReminderMail } from './application/use-cases/send-payout-account-reminder-mail.use-case';
+import { payoutAccountReminderSubscriptions } from './presentation/subscribers/payout-account-reminder.subscriptions';
 import { SendNoProductReminders } from './application/use-cases/send-no-product-reminders.use-case';
 import { sellerFirstDaysJob } from './presentation/jobs/seller-first-days.job';
 import { sellerFirstDaysSubscriptions } from './presentation/subscribers/seller-first-days.subscriptions';
@@ -1020,6 +1022,7 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
     sellerFirstDaysProvider(RecordApprovedSeller),
     sellerFirstDaysProvider(SendFirstProductLiveMail),
     sellerFirstDaysProvider(SendNoProductReminders),
+    sellerFirstDaysProvider(SendPayoutAccountReminderMail),
     offerQueueBacklogProvider,
     seoIndexingMailProvider,
     ...[
@@ -1159,6 +1162,12 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
       [RecordApprovedSeller, SendFirstProductLiveMail],
       (record: RecordApprovedSeller, live: SendFirstProductLiveMail) =>
         sellerFirstDaysSubscriptions(record, live),
+    ),
+    // Accounting 2.2: an admin asked a seller to finish the payout account.
+    registerSubscriptionsFrom(
+      'notifications',
+      [SendPayoutAccountReminderMail],
+      (mail: SendPayoutAccountReminderMail) => payoutAccountReminderSubscriptions(mail),
     ),
     registerJobsFrom(
       'notifications',

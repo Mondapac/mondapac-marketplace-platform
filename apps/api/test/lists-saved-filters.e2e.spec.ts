@@ -175,6 +175,18 @@ const PHASE4_LISTS = [
     },
   },
   {
+    listKey: 'admin.commission-payouts.held-money',
+    viewKey: 'commission-payouts.settlement.view',
+    shareKey: 'commission-payouts.saved-filter.share',
+    payload: {
+      v: 1,
+      view: 'over-14-days',
+      filters: { reason: 'account-not-ready', minAmount: '500' },
+      sort: 'amount',
+      direction: 'desc',
+    },
+  },
+  {
     listKey: 'admin.payments.connected-accounts',
     viewKey: 'payments.connected-account.view',
     shareKey: 'payments.saved-filter.share',
