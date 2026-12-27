@@ -174,16 +174,20 @@ export class PayoutTermsReverter implements SystemChangeReverter {
 
   /**
    * Whoever scheduled the value does not decide on it, also when another admin's cancel opened the request:
-   * the value that stays is then still their own.
+   * the value that stays is then still their own. The same holds for the value a reject of such a request
+   * would bring back, which may be one that a reviewer took from them.
    */
   async isInterested(context: CallContext, request: RevertRequest): Promise<boolean> {
     const id = parseId(readReviewedSetting(request.after)?.versionId ?? '');
     if (!id.ok) return false;
-    const version = await this.deps.sellerSettings.find(
-      context.market,
-      id.value as Id<'SellerSettingVersion'>,
-    );
-    return version !== null && version.scheduledBy === adminOf(context);
+    const by = adminOf(context);
+    const find = (version: Id<'SellerSettingVersion'>) =>
+      this.deps.sellerSettings.find(context.market, version);
+    const version = await find(id.value as Id<'SellerSettingVersion'>);
+    if (version === null) return false;
+    if (version.scheduledBy === by) return true;
+    if (request.kept !== true || version.supersedesId === null) return false;
+    return (await find(version.supersedesId))?.scheduledBy === by;
   }
 
   /** Before the unit: whoever takes a term back must be allowed to change one. Fails closed. */

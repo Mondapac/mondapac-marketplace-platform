@@ -1182,10 +1182,14 @@ async function askCheck(
   return answer === 'ok' ? ok(null) : err({ code: 'system-requests.revert-not-permitted' });
 }
 
-/** The request as the owning module filed it, without the mark of a value that stays. */
-function revertRequestOf({ id, subjectRef, before, after }: SystemRequest): RevertRequest {
+/** The request as the owning module filed it: the mark of a value that stays is `kept` again. */
+function revertRequestOf(request: SystemRequest): RevertRequest {
+  const { id, subjectRef, before, after } = request;
   const filed = Object.entries(after).filter(([field]) => field !== 'keptValue');
-  return { requestId: id, subjectRef, before, after: Object.fromEntries(filed) };
+  return {
+    ...{ requestId: id, subjectRef, before, after: Object.fromEntries(filed) },
+    ...(isKeptValue(request) ? { kept: true } : {}),
+  };
 }
 
 /**

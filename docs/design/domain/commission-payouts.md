@@ -402,7 +402,8 @@ At the seller's slot, the worker instructs a transfer only when, in addition to 
   possible: `system-requests.change-starting`. A cancel closes the open request in the same unit (withdrawn by its author,
   rejected by anybody else). When the cancelled change had already been approved, the value that stays gets a request of its own,
   so no value comes back without a second pair of eyes. The admin who cancelled can neither decide nor
-  withdraw that request, and whoever scheduled a value never decides on it (`isInterested`).
+  withdraw that request, and whoever scheduled that value, or the one a reject would bring back, never decides on it (`isInterested`). With only
+  two admins who review money such a request can stay open; the value then simply stays in force.
 - **Told:** who hears what: `docs/modules/notifications/commission-change-notices.md`. Admins who may edit payout terms get
   `admin.seller-setting-change`; audit and security event for schedule, cancel, start and revert.
 - **Read:** `PayoutTermsResolver` reads the seller's and the Market's versions once in the caller's unit and answers for an instant.

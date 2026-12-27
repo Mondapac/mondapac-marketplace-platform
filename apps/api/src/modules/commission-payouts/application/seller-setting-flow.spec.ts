@@ -516,6 +516,14 @@ describe.each(TEST_MARKETS)("a seller's own payout terms in market %s", (code) =
       );
       expect(await reverter.isInterested(admin, request)).toBe(false);
       expect(await reverter.isInterested(admin, { ...request, after: {} })).toBe(false);
+      // Theirs is the value that was taken back: a request about what stays would bring it back.
+      const taken = stores.sellerSettings.rows.at(-1)!;
+      stores.sellerSettings.rows = stores.sellerSettings.rows.map((row) =>
+        row.id === taken.supersedesId ? { ...row, scheduledBy: accountId } : row,
+      );
+      expect(await reverter.isInterested(admin, { ...request, kept: true })).toBe(true);
+      // An ordinary change over it may still be rejected by them.
+      expect(await reverter.isInterested(admin, request)).toBe(false);
     });
 
     it('takes back a value that a withdrawn later change restored', async () => {

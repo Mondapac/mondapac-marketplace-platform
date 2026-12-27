@@ -207,6 +207,8 @@ export interface RevertRequest {
   readonly subjectRef: string;
   readonly before: ChangeReviewValues;
   readonly after: ChangeReviewValues;
+  /** As {@link AppliedChange.kept}: `after` is a value that stays, `before` the one it had replaced. */
+  readonly kept?: true;
 }
 
 /**
