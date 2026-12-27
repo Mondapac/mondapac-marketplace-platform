@@ -2486,7 +2486,7 @@ const marketSchema = z
      * section promotions are unavailable (fail closed). The limits listed in
      * `modules/promotions/domain/promotion-limits.ts` are starting values: an admin changes them under
      * Settings, Promotion rules, and from the first change of one on the file is not read for it. Their
-     * highest values here are the hard limits of that file. `lineDiscountCapBps`: the most of one
+     * bounds here are the hard limits of that file. `lineDiscountCapBps`: the most of one
      * line's price that all discounts together may take (AU 80 %). `sellerMaxDiscountBps`: the
      * most a seller may give on one promotion (AU 70 %). `platformBudgetStepUpMinor`: a platform
      * budget above this needs a fresh two-step code (AU A$2,000). `freeShippingThresholdMinor`:
@@ -2535,12 +2535,12 @@ const marketSchema = z
      */
     promotions: z
       .strictObject({
-        lineDiscountCapBps: z.number().int().min(1).max(9_000),
-        sellerMaxDiscountBps: z.number().int().min(1).max(9_000),
+        lineDiscountCapBps: z.number().int().min(1_000).max(9_000),
+        sellerMaxDiscountBps: z.number().int().min(500).max(9_000),
         platformBudgetStepUpMinor: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
         freeShippingThresholdMinor: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
         newSellerDays: z.number().int().min(7).max(365),
-        priorApprovalDiscountBps: z.number().int().min(1).max(9_000),
+        priorApprovalDiscountBps: z.number().int().min(500).max(9_000),
         wasPrice: z.strictObject({
           windowDays: z.number().int().min(1).max(365),
           minDaysAtPrice: z.number().int().min(1).max(365),
@@ -2576,7 +2576,7 @@ const marketSchema = z
           .optional(),
         referral: z
           .strictObject({
-            maxRewardMinor: z.number().int().min(1).max(10_000),
+            maxRewardMinor: z.number().int().min(100).max(10_000),
             maxRewardedPerReferrer: z.number().int().min(1).max(100),
             qualifyWithinDays: z.number().int().min(1).max(90),
             codeLength: z.number().int().min(8).max(32),
@@ -2599,8 +2599,8 @@ const marketSchema = z
           .optional(),
         cashback: z
           .strictObject({
-            maxBps: z.number().int().min(1).max(3_000),
-            maxCapMinor: z.number().int().min(1).max(20_000),
+            maxBps: z.number().int().min(100).max(3_000),
+            maxCapMinor: z.number().int().min(100).max(20_000),
             sellerMinBps: z.number().int().min(1).max(1_000).optional(),
           })
           .refine(

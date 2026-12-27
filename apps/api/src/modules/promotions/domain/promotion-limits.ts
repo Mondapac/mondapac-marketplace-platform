@@ -54,13 +54,19 @@ export const PROMOTION_LIMITS = [
   limit('gift-per-customer-month', 'money', 0n, 10_000n, 'raise', true),
 ];
 
-/** The least cashback of a seller stays at or below the most, now and after every change that waits. */
+/**
+ * Two rules, now and after every change that waits. The least cashback of a seller stays at or below the
+ * most. The discount that needs approval is set below the seller's maximum, or no discount would be
+ * reviewed any more; lowering that maximum is never held up by it.
+ */
 export function promotionLimitConflict(
   setting: PromotionLimit,
   amount: bigint,
   others: (setting: PromotionLimit) => readonly bigint[],
 ): 'order' | null {
   const crossed =
+    (setting === 'approval-above-discount' &&
+      others('seller-max-discount').some((most) => amount >= most)) ||
     (setting === 'cashback-seller-min-rate' &&
       others('cashback-max-rate').some((most) => amount > most)) ||
     (setting === 'cashback-max-rate' &&

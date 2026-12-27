@@ -52,35 +52,55 @@ Turning it on, changing how it is earned and lowering an amount ask for your two
 
 ## Change a limit
 
-The table **Limits for discounts and rewards** is not part of **Save**. Each limit changes on its own.
+The table **Limits for discounts, rewards and coupons** is not part of **Save**. Each limit changes on its own.
 
 1. Select **Change** in the row.
 2. Write the new value. The window says from when it will count.
 3. Write the reason. Other admins see it in the history.
 4. Select **Change now**, **Schedule change** or **Ask for approval**, and enter your two-step code. The code works for this one change only.
 
+### Discounts
+
 | Setting | First value in Australia | Lowest and highest | When a change starts |
 | --- | --- | --- | --- |
-| **Most discount on one item** | 80% | 10% to 90% | Higher: after 72 hours. Lower: at once |
-| **Biggest discount of a seller** | 70% | 5% to 90% | Higher: after 72 hours. Lower: at once |
-| **Seller discount that needs approval** | 50% | 5% to 90% | Higher: after 72 hours. Lower: at once |
+| **Highest discount on one item** | 80% | 10% to 90% | Higher: after 72 hours. Lower: at once |
+| **Highest discount a seller can set** | 70% | 5% to 90% | Higher: after 72 hours. Lower: at once |
+| **Seller discount allowed without approval** | 50% | 5% to 90% | Higher: after 72 hours. Lower: at once |
 | **Days a seller counts as new** | 30 days | 7 to 365 days | Lower: after 72 hours. Higher: at once |
-| **Biggest reward for referring a friend** | $20 | $1 to $100 | Higher: after 72 hours. Lower: at once |
+
+### Referral rewards
+
+| Setting | First value in Australia | Lowest and highest | When a change starts |
+| --- | --- | --- | --- |
+| **Highest referral reward per buyer** | $20 | $1 to $100 | Higher: after 72 hours. Lower: at once |
 | **Most friends one buyer is rewarded for** | 10 | 1 to 100 | Higher: after 72 hours. Lower: at once |
-| **Most days for a friend's first order** | 30 days | 1 to 90 days | Higher: after 72 hours. Lower: at once |
-| **Card fee in cost checks, share of the order** | 1.65% | 0% to 10% | Lower: after 72 hours. Higher: at once |
-| **Card fee in cost checks, fixed part** | $0.30 | $0 to $5 | Lower: after 72 hours. Higher: at once |
-| **Most cashback, share of the order** | 10% | 1% to 30% | Higher: after 72 hours. Lower: at once |
-| **Most cashback for one order** | $50 | $1 to $200 | Higher: after 72 hours. Lower: at once |
-| **Least cashback a seller can offer** | 1% | 0% to 10% | At once |
-| **Most apology coupons for one order** | $20 | $0 to $100 | Higher: 72 hours after a second admin approves it. Lower: at once |
-| **Coupons one admin can give in a month** | $200 | $0 to $1,000 | Higher: 72 hours after a second admin approves it. Lower: at once |
-| **Gift coupons for one customer in a month** | $20 | $0 to $100 | Higher: 72 hours after a second admin approves it. Lower: at once |
+| **Longest time for a friend's first order** | 30 days | 1 to 90 days | Higher: after 72 hours. Lower: at once |
+| **Card fee estimate, percentage** | 1.65% | 0% to 10% | Lower: after 72 hours. Higher: at once |
+| **Card fee estimate, fixed amount** | $0.30 | $0 to $5 | Lower: after 72 hours. Higher: at once |
 
-Good to know before you change one:
+### Cashback
 
-- A lower limit also counts for what is running. In the cart, a seller's higher discount is cut to it. Cashback and referral rewards are cut to it when they are given.
-- **Most days for a friend's first order** is only the most you can set in the referral program. The program that is running keeps its own number.
+| Setting | First value in Australia | Lowest and highest | When a change starts |
+| --- | --- | --- | --- |
+| **Highest cashback rate** | 10% | 1% to 30% | Higher: after 72 hours. Lower: at once |
+| **Highest cashback on one order** | $50 | $1 to $200 | Higher: after 72 hours. Lower: at once |
+| **Lowest cashback rate a seller can offer** | 1% | 0% to 10% | At once |
+
+### Coupons
+
+| Setting | First value in Australia | Lowest and highest | When a change starts |
+| --- | --- | --- | --- |
+| **Apology coupon value per order** | $20 | $0 to $100 | Higher: 72 hours after a second admin approves it. Lower: at once |
+| **Coupon value one admin can give a month** | $200 | $0 to $1,000 | Higher: 72 hours after a second admin approves it. Lower: at once |
+| **Gift coupon value per customer a month** | $20 | $0 to $100 | Higher: 72 hours after a second admin approves it. Lower: at once |
+
+### Before you change one
+
+- A lower limit also counts for what is running. In the cart, a seller's higher discount is lowered to it. Cashback and referral rewards are lowered to it when they are given.
+- A lower **Seller discount allowed without approval** also lowers running discounts at once, when no admin has approved them. A seller's 45% sale becomes 30% if you choose 30%. Nobody gets a message about it, so tell the sellers first.
+- **Seller discount allowed without approval** has to stay below **Highest discount a seller can set**. Otherwise no discount would be checked any more.
+- **Highest cashback on one order** counts what Mondapac gives for the order. A seller's own cashback comes on top, with the same limit for each order of that seller.
+- **Longest time for a friend's first order** is only the most you can set in the referral program. The program that is running keeps its own number.
 - **Card fee in cost checks** changes no price and no payment. It is used to estimate what a referral costs Mondapac.
 - With 0 in one of the three coupon limits, a second admin has to approve every such coupon.
 
@@ -112,7 +132,7 @@ Nobody can change these while signed in as a seller.
 
 ## Example
 
-Before Ramadan the support team needs more room for apology coupons. Sara selects **Change** in the row **Coupons one admin can give in a month**, writes 300 and "More apologies expected in Ramadan", and selects **Ask for approval**. Omar opens the change, checks it and approves it with his own code. 72 hours later, each admin can give coupons of up to $300 in a month without asking.
+Before Ramadan the support team needs more room for apology coupons. Sara selects **Change** in the row **Coupon value one admin can give a month**, writes 300 and "More apologies expected in Ramadan", and selects **Ask for approval**. Omar opens the change, checks it and approves it with his own code. 72 hours later, each admin can give coupons of up to $300 in a month without asking.
 
 ## If something goes wrong
 
@@ -120,6 +140,6 @@ Before Ramadan the support team needs more room for apology coupons. Sara select
 | --- | --- | --- |
 | "Buyers do not get this discount yet" | It waits for the tax adviser's answer | Prepare the settings. It starts by itself after the answer |
 | "You asked for this change, so another Platform Administrator has to approve it." | Nobody approves their own request | Ask another Platform Administrator |
-| "The lowest value must stay below the highest value" | The least cashback would pass the most cashback | Choose another value, or cancel the waiting change |
+| "The lowest value must stay below the highest value" | The lowest cashback rate would pass the highest one, or the discount without approval would reach the highest discount of a seller | Choose another value, or cancel the waiting change |
 | "Another admin changed this meanwhile." | Someone was faster | Select **Load again** and look at the row |
 | "The limits and times could not be loaded." | The values could not be read. The page never shows a guess | Select **Load again** |

@@ -43,7 +43,8 @@ import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import { PROMOTIONS_AUDIT_ACTIONS } from '../domain/audit';
-import type { PromotionsPolicy } from './ports/promotions-policy';
+import { describeSiteOffers } from './offer-flow';
+import type { PromotionsPolicy, PromotionsSettings } from './ports/promotions-policy';
 import { ConfigPromotionsPolicy } from '../infrastructure/config-promotions-policy';
 import { PromotionsFacadeImplementation } from '../presentation/promotions.facade';
 import type { PromotionsDependencies } from './promotions-dependencies';
@@ -1012,6 +1013,122 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 3 types in market %s'
         ok: false,
         error: { code: 'validation.failed' },
       });
+    });
+  });
+
+  // Settings > Promotion rules: what an admin lowered counts for the promotions that are running.
+  describe('limits an admin changed', () => {
+    /** The Market's own policy with other limits in force than those of the file. */
+    const limited = (
+      change: (own: PromotionsSettings) => Partial<Omit<PromotionsSettings, 'rules'>> & {
+        readonly rules?: Partial<PromotionsSettings['rules']>;
+      },
+    ): PromotionsPolicy => {
+      const base = deps.policy;
+      return {
+        settings: (m) => base.settings(m),
+        inForce: async (m) => {
+          const own = await base.inForce(m);
+          if (own === null) return null;
+          const { rules: changed, ...rest } = change(own);
+          return { ...own, ...rest, rules: { ...own.rules, ...changed } };
+        },
+      };
+    };
+    const unreadable = () => {
+      const base = deps.policy;
+      deps = {
+        ...deps,
+        policy: {
+          settings: (m) => base.settings(m),
+          inForce: () => Promise.reject(new Error('database down')),
+        },
+      };
+    };
+    const gift = async () => {
+      const answer = await make(ViewStoreFollowGift).execute(
+        testCallContext(market, 'anonymous', 'promo3-anon-abcdef'),
+        { sellerId: SELLER },
+      );
+      return answer.ok ? answer.value.gifts[0]?.reward : answer.error.code;
+    };
+
+    it('hold a running discount of a seller, in the cart and where it is promised', async () => {
+      p3.storeFollows.follows.set(REFERRER, [SELLER]);
+      // As much as goes live without a review.
+      const given = rules.priorApprovalDiscountBps;
+      await sellerCreate(follower({ reward: { kind: 'PERCENT', bps: given } }));
+      const gives = async (bps: number) => {
+        const { totals } = await quote(request([line(1, 10_000n, 1)]));
+        expect(totals.goodsDiscount).toBe(BigInt(bps));
+        expect(await gift()).toEqual({ kind: 'PERCENT', bps });
+      };
+      await gives(given);
+
+      // Nobody approved it, so the discount that needs approval holds it as well.
+      deps = {
+        ...deps,
+        policy: limited(() => ({ rules: { priorApprovalDiscountBps: given - 500 } })),
+      };
+      await gives(given - 500);
+      deps = {
+        ...deps,
+        policy: limited(() => ({ rules: { sellerMaxDiscountBps: given - 1000 } })),
+      };
+      await gives(given - 1000);
+      deps = { ...deps, policy: limited(() => ({ lineDiscountCapBps: given - 1500 })) };
+      await gives(given - 1500);
+    });
+
+    it('hold what the site promises of a platform discount', async () => {
+      const made = await adminCreate(group({ reward: { kind: 'PERCENT', bps: 6000 } }));
+      const promised = async () => {
+        const answer = await describeSiteOffers(deps, system, {
+          refs: [{ kind: 'promotion', id: made.id }],
+          includeTest: true,
+        });
+        if (!answer.ok) throw new Error(answer.error.code);
+        return answer.value.get(made.id)?.offer?.reward;
+      };
+      expect(await promised()).toEqual({ kind: 'percent', bps: 6000 });
+      deps = { ...deps, policy: limited(() => ({ lineDiscountCapBps: 4000 })) };
+      expect(await promised()).toEqual({ kind: 'percent', bps: 4000 });
+    });
+
+    it('hold an older referral program without published versions', async () => {
+      await adminCreate(referral());
+      const offer = async () => {
+        const mine = await make(ViewMyReferral).execute(customerOf(REFERRER), {});
+        return mine.ok ? mine.value : mine.error.code;
+      };
+      expect(await offer()).toMatchObject({ referrerRewardMinor: 1000n, refereeRewardMinor: 800n });
+      deps = {
+        ...deps,
+        policy: limited(({ rules: own }) => ({
+          rules: { referral: own.referral && { ...own.referral, maxRewardMinor: 500n } },
+        })),
+      };
+      expect(await offer()).toMatchObject({ referrerRewardMinor: 500n, refereeRewardMinor: 500n });
+    });
+
+    it('refuse the checkout when they cannot be read, instead of charging the full price', async () => {
+      unreadable();
+      const cart = request([line(1, 10_000n, 1)]);
+      expect(await facade().quote(system, cart)).toEqual({
+        ok: false,
+        error: { code: 'promotions.unavailable' },
+      });
+      // With promotions off nothing depends on them.
+      await make(SetPromotionsStatus).execute(admin(), { status: 'off' });
+      expect(await quote(cart)).toMatchObject({ enabled: false, totals: { goodsDiscount: 0n } });
+    });
+
+    it('leave the delivered order to a retry when they cannot be read, and never lose the reward', async () => {
+      unreadable();
+      const facts = { orderId: id<'Order'>(0x0d77), sellerOrderId: id<'SellerOrder'>(0x5077) };
+      const retry = { ok: false, error: { code: 'promotions.try-again' } };
+      expect(await make(CashbackOnDelivery).execute(system, input(facts))).toEqual(retry);
+      expect(await make(QualifyReferralOnDelivery).execute(system, input(facts))).toEqual(retry);
     });
   });
 

@@ -4,7 +4,8 @@ SET lock_timeout = '5s';
 SET statement_timeout = '60s';
 
 BEGIN;
-LOCK TABLE "promotions"."limit_versions" IN ACCESS EXCLUSIVE MODE;
+-- In the order of the application: the lock row first, then the changes.
+LOCK TABLE "promotions"."limit_locks", "promotions"."limit_versions" IN ACCESS EXCLUSIVE MODE;
 
 DO $$
 BEGIN

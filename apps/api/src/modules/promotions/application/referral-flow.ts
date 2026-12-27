@@ -90,6 +90,8 @@ async function offerOf(
       unread: givesAny && !points.known,
     };
   }
+  const credit = (creditMinor: bigint) =>
+    cappedReward({ creditMinor, coupon: null, points: null }, rules.maxRewardMinor, null);
   const live = await deps.promotions.listLiveOfTypes(context.market, now, ['REFERRAL']);
   for (const promotion of live) {
     if (
@@ -101,10 +103,13 @@ async function offerOf(
         promotionId: promotion.id,
         termsId: null,
         currency: promotion.currency,
-        referrer: { creditMinor: promotion.reward.amount, coupon: null, points: null },
-        referee: { creditMinor: promotion.refereeRewardMinor, coupon: null, points: null },
+        referrer: credit(promotion.reward.amount),
+        referee: credit(promotion.refereeRewardMinor),
         minFirstOrderMinor: promotion.minSpendMinor ?? 0n,
-        maxRewarded: promotion.maxUsesPerCustomer ?? rules.maxRewardedPerReferrer,
+        maxRewarded: Math.min(
+          promotion.maxUsesPerCustomer ?? rules.maxRewardedPerReferrer,
+          rules.maxRewardedPerReferrer,
+        ),
         qualifyWithinDays: rules.qualifyWithinDays,
         testMode: promotion.testMode || unruled,
         unpayable: !promotion.testMode && unruled,

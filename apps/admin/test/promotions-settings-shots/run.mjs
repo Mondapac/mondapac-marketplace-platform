@@ -44,11 +44,11 @@ const views = [
     },
   ],
   ['read', 'read', async () => undefined],
-  ['limit-change', 'whole', open('Change: Most cashback, share of the order'), 'dialog'],
+  ['limit-change', 'whole', open('Change: Highest cashback rate'), 'dialog'],
   [
     'limit-staff',
     'whole',
-    open('View the next change: Coupons one admin can give in a month'),
+    open('View the next change: Coupon value one admin can give a month'),
     'dialog',
   ],
 ];
@@ -70,7 +70,7 @@ for (const scheme of ['light', 'dark']) {
       );
       await page.getByRole('heading', { level: 1, name: 'Promotion rules' }).waitFor();
       await page.getByRole('heading', { name: 'Free delivery', exact: true }).waitFor();
-      await page.getByText('Most discount on one item').waitFor();
+      await page.getByText('Highest discount on one item').waitFor();
       await act(page);
       await page.waitForTimeout(400);
       await page.screenshot({

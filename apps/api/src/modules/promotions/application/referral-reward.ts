@@ -138,7 +138,7 @@ export function payFor(
     mode,
     referrer: credit(promotion.reward.amount),
     referee: credit(promotion.refereeRewardMinor),
-    maxPerReferrer: promotion.maxUsesPerCustomer,
+    maxPerReferrer: Math.min(promotion.maxUsesPerCustomer, limits.maxRewardedPerReferrer),
     costMinor: null,
   };
 }

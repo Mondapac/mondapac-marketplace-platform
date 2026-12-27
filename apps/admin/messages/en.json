@@ -28663,68 +28663,74 @@
     },
     "reload": "Load current settings",
     "limits": {
-      "title": "Limits for discounts and rewards",
-      "description": "The most that discounts, rewards and coupons may give. A change that allows more, or that counts a lower cost, starts 72 hours after it is confirmed. Other changes start at once. Each limit is changed on its own, not with Save.",
+      "title": "Limits for discounts, rewards and coupons",
+      "description": "A change that can cost more starts 72 hours later, and other changes start at once. A higher coupon limit also needs a second admin, and the 72 hours start when they approve. Each limit is changed on its own, not with Save.",
+      "group": {
+        "discounts": "Discounts",
+        "referral": "Referral rewards",
+        "cashback": "Cashback",
+        "coupons": "Coupons"
+      },
       "setting": {
         "line-discount-cap": {
-          "name": "Most discount on one item",
-          "help": "All discounts on one item together. The buyer always pays the rest."
+          "name": "Highest discount on one item",
+          "help": "All discounts on one item added together. The buyer always pays the rest."
         },
         "seller-max-discount": {
-          "name": "Biggest discount of a seller",
-          "help": "A seller cannot create or change a promotion above it. A higher discount in a running promotion is cut to it in the cart."
+          "name": "Highest discount a seller can set",
+          "help": "A higher discount in a running promotion is lowered to this in the cart."
         },
         "approval-above-discount": {
-          "name": "Seller discount that needs approval",
-          "help": "A seller's promotion above it waits until an admin approves it."
+          "name": "Seller discount allowed without approval",
+          "help": "A higher discount waits until an admin approves it. Running promotions that no admin approved are lowered to this in the cart. It must stay below the highest discount a seller can set."
         },
         "new-seller-days": {
           "name": "Days a seller counts as new",
-          "help": "Every promotion of a new seller waits until an admin approves it."
+          "help": "For this many days after a seller becomes active, an admin must approve each of their promotions."
         },
         "referral-max-reward": {
-          "name": "Biggest reward for referring a friend",
-          "help": "For each of the two buyers. A higher reward in the referral program is cut to it."
+          "name": "Highest referral reward per buyer",
+          "help": "Applies to both buyers. A higher reward in the referral program is lowered to this."
         },
         "referral-max-friends": {
           "name": "Most friends one buyer is rewarded for",
-          "help": "A higher number in the referral program is cut to it."
+          "help": "A higher number in the referral program is lowered to this."
         },
         "referral-days": {
-          "name": "Most days for a friend's first order",
-          "help": "The most an admin can set in the referral program. The program that is running keeps its own number."
+          "name": "Longest time for a friend's first order",
+          "help": "The most days you can set in the referral program. The program now running keeps its own number."
         },
         "payment-fee-rate": {
-          "name": "Card fee in cost checks, share of the order",
-          "help": "Used only to estimate what a referral costs. It does not change what buyers or sellers pay."
+          "name": "Card fee estimate, percentage",
+          "help": "Only used to estimate what a referral costs Mondapac. Nobody is charged this."
         },
         "payment-fee-fixed": {
-          "name": "Card fee in cost checks, fixed part",
-          "help": "Used only to estimate what a referral costs. It does not change what buyers or sellers pay."
+          "name": "Card fee estimate, fixed amount",
+          "help": "The fixed part of the card fee, used to estimate what a referral costs. Nobody is charged this."
         },
         "cashback-max-rate": {
-          "name": "Most cashback, share of the order",
-          "help": "No cashback promotion may give a bigger share of what the buyer paid for the goods."
+          "name": "Highest cashback rate",
+          "help": "No promotion can give back a bigger share of what the buyer paid for the goods."
         },
         "cashback-max-amount": {
-          "name": "Most cashback for one order",
-          "help": "No order gets more store credit than this, whatever the promotion says."
+          "name": "Highest cashback on one order",
+          "help": "The most that Mondapac's cashback gives for one order. A seller's own cashback comes on top and has the same limit."
         },
         "cashback-seller-min-rate": {
-          "name": "Least cashback a seller can offer",
-          "help": "It cannot be above the most cashback. A change starts at once, in either direction."
+          "name": "Lowest cashback rate a seller can offer",
+          "help": "It cannot be above the highest cashback rate. Changes start at once, up or down."
         },
         "apology-per-order": {
-          "name": "Most apology coupons for one order",
-          "help": "What one order may get in all before a second admin has to approve the coupon."
+          "name": "Apology coupon value per order",
+          "help": "All apology coupons on one order added together. Going above this needs a second admin."
         },
         "staff-month": {
-          "name": "Coupons one admin can give in a month",
-          "help": "Apology and gift coupons together. Above it a second admin has to approve each coupon."
+          "name": "Coupon value one admin can give a month",
+          "help": "Apology and gift coupons added together. Going above this needs a second admin."
         },
         "gift-per-customer-month": {
-          "name": "Gift coupons for one customer in a month",
-          "help": "Whoever gives them. Above it a second admin has to approve the coupon."
+          "name": "Gift coupon value per customer a month",
+          "help": "Gift coupons from all admins together. Going above this needs a second admin."
         }
       }
     }
@@ -43158,6 +43164,7 @@
     "moved-title": "This changed meanwhile",
     "moved-body": "Another admin changed it, or the change has started. Nothing you typed here was saved. The table shows how it is now.",
     "starting-value": "Starting value",
+    "group-other": "Other",
     "none": "None",
     "next": "{amount} from <when></when>",
     "needs-approval": "Needs a second admin",
@@ -43253,7 +43260,7 @@
       "approver-unknown": "Who may approve this could not be checked just now, so it cannot be approved yet. Try again shortly.",
       "second-admin-required": "You asked for this change, so another Platform Administrator has to approve it.",
       "second-admin-waiting": "A second admin is needed. You or the admin who asked do not count yet: a Platform Administrator counts 3 days after getting the role, and needs two-step codes switched on.",
-      "second-admin-missing": "This change needs a second admin, and fewer than two Platform Administrators count. An admin counts 3 days after getting the role, and needs two-step codes switched on.",
+      "second-admin-missing": "No second Platform Administrator can approve this yet. An admin can approve 3 days after getting the role, with two-step codes switched on.",
       "unavailable": "This is not available right now. Nothing was saved. Try again shortly.",
       "denied": "Your role cannot do this.",
       "throttled": "Too many attempts. Wait a moment and try again.",

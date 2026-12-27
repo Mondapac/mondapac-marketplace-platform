@@ -73,8 +73,8 @@ export interface PromotionsCampaignFacade {
   ): Promise<Result<{ readonly stopped: number }, CampaignOffersFailure>>;
   /**
    * What the card payment of an order costs, as the cost checks of the referrals count it: an admin sets
-   * both numbers under Settings > Promotion rules. Null: the Market sets none. No
-   * key: these are no secret. One read-only unit, so never call it inside one.
+   * both numbers under Settings > Promotion rules. Null: the Market sets none. For
+   * any platform admin, without a key of promotions. One read-only unit, so never call it inside one.
    */
   orderPaymentFees(
     context: CallContext,

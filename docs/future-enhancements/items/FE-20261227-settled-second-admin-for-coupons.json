@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261227-settled-second-admin-for-coupons",
+  "area": "admin",
+  "title": "Only a settled admin approves a coupon above a limit",
+  "desc": "An apology or gift coupon above its limit is approved by any second admin with the key, also one made minutes ago, and the two-step code is not bound to that coupon. Raising the limit itself needs an admin who has the role for 3 days. Ask identity.settledPlatformAdmins for both admins in approveApology and in the gift coupon approval, and bind the code to the request.",
+  "src": "Security review of PR 2620 (Hassan, M-2)",
+  "date": "2026-12-27",
+  "trig": "Before the first member of staff outside the owner may give coupons",
+  "prio": "بالا",
+  "status": "موکول"
+}

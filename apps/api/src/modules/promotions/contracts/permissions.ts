@@ -65,7 +65,10 @@ export const PROMOTIONS_SETTINGS_VIEW = definePermission('promotions', {
   protected: true,
 });
 
-/** Move the Market's promotions between off and active. Protected. */
+/**
+ * Move the Market's promotions between off and active, and change, approve and cancel the limits of
+ * discounts, rewards and coupons. Protected.
+ */
 export const PROMOTIONS_SETTINGS_MANAGE = definePermission('promotions', {
   key: 'promotions.settings.manage',
   scope: 'platform',

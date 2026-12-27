@@ -1807,7 +1807,18 @@ apology and gift coupons. The mechanism (`platform/dated-limits`) and its reason
   Platform Administrator (`identity.settledPlatformAdmins`: the role for 3 days, with two-step codes), then 72
   hours. Lowering is at once.
 - **What is running:** the seller's discount is cut in the quote, cashback and referral rewards when they are
-  granted. The days of a friend's first order stay those of the published referral program.
+  granted. A seller's promotion that no admin approved is also held to `approval-above-discount`
+  (`sellerShareCapBps`), so lowering that cuts running discounts at once. The Follow gift and the offers the site
+  tells about promise no more than the cart gives. The days of a friend's first order stay those of the published referral program.
+- **The review cannot be switched off:** `approval-above-discount` must stay below `seller-max-discount`, now and
+  after a waiting change. Lowering the maximum is never held up by it.
+- **An outage is not "promotions off":** when the switch or the limits cannot be read, the quote of the checkout
+  answers `promotions.unavailable`, so nobody pays the full price for goods on sale. With promotions off the limits
+  are not read at all.
+- **First change of a limit:** the database cannot know the Market file, so for that one row only the application
+  makes sure that a raise of a coupon limit has a second admin.
+- **Approving one coupon above a limit** still takes any second admin with the key, also a new one, and a code that is
+  not bound to the coupon: FE-20261227-settled-second-admin-for-coupons.
 - **Card fee of the cost checks:** `marketing` reads it through `PromotionsCampaignFacade.orderPaymentFees`; when it
   cannot be read, the cost preview answers `marketing.unavailable` and never a cost without the fee.
 - **Not a setting here:** `platformBudgetStepUpMinor` (when a budget needs a code), the format of codes, and the

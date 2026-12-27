@@ -19,8 +19,8 @@ const call = vi.mocked(callApi);
 const ok = (body: unknown) => ({ ok: true as const, status: 200, body });
 
 const PATH = 'promotions/admin/limits';
-const SECTION = 'Limits for discounts and rewards';
-const STAFF = 'Coupons one admin can give in a month';
+const SECTION = 'Limits for discounts, rewards and coupons';
+const STAFF = 'Coupon value one admin can give a month';
 const REASON = 'Agreed with finance today';
 const CHANGE_ID = '0190a000-0000-7000-8000-0000000000c1';
 
@@ -138,9 +138,22 @@ describe('the limits on the Promotion rules page', () => {
     ]);
   });
 
+  it('puts them under four headings, and one it does not know under a last one', async () => {
+    mount([staff(), limit({}), limit({ setting: 'brand-new-limit' })]);
+    const limits = await section();
+    await within(limits).findByText('$200.00');
+    const headings = within(limits).getAllByRole('rowheader');
+    expect(headings.map(({ textContent }) => textContent)).toEqual([
+      'Discounts',
+      'Coupons',
+      'Other',
+    ]);
+    expect(within(limits).getByText('brand-new-limit')).toBeTruthy();
+  });
+
   it('sends a share in basis points, with a code for that change', async () => {
     mount([limit({})]);
-    await change('Most discount on one item', '72.5', 'Schedule change');
+    await change('Highest discount on one item', '72.5', 'Schedule change');
     expect(guarded).toHaveBeenLastCalledWith(
       'POST',
       PATH,

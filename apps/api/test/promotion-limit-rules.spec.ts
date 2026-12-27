@@ -1,6 +1,12 @@
 import { Temporal } from '@mondapac/shared-kernel';
 import type { AuditEntry, Id } from '@mondapac/shared-kernel';
-import { FixedClock, testMarketContext } from '@mondapac/shared-kernel/testing';
+import type { FactoryProvider } from '@nestjs/common';
+import {
+  FixedClock,
+  SequenceIdGenerator,
+  testCallContext,
+  testMarketContext,
+} from '@mondapac/shared-kernel/testing';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { SellerReferralDependencies } from '../src/modules/marketing/application/seller-referral-dependencies';
@@ -9,7 +15,16 @@ import { ConfigMarketingPolicy } from '../src/modules/marketing/infrastructure/c
 import { PromotionsPaymentFees } from '../src/modules/marketing/infrastructure/promotions-payment-fees';
 import type { PromotionsDependencies } from '../src/modules/promotions/application/promotions-dependencies';
 import { ReadOrderPaymentFees } from '../src/modules/promotions/application/use-cases/read-order-payment-fees.use-case';
+import { ApprovePromotionLimit } from '../src/modules/promotions/application/use-cases/approve-promotion-limit.use-case';
+import { CancelPromotionLimit } from '../src/modules/promotions/application/use-cases/cancel-promotion-limit.use-case';
+import { ChangePromotionLimit } from '../src/modules/promotions/application/use-cases/change-promotion-limit.use-case';
+import { ViewPromotionLimitHistory } from '../src/modules/promotions/application/use-cases/view-promotion-limit-history.use-case';
+import { ViewPromotionLimits } from '../src/modules/promotions/application/use-cases/view-promotion-limits.use-case';
 import { createUseCaseGate } from '../src/platform/authz/use-case-gate';
+import {
+  PROMOTIONS_POLICY,
+  type PromotionsPolicy,
+} from '../src/modules/promotions/application/ports/promotions-policy';
 import { PROMOTION_LIMIT_ADMIN } from '../src/modules/promotions/application/ports/promotion-limit-admin';
 import {
   PROMOTION_LIMITS,
@@ -23,6 +38,7 @@ import {
   cancelLimit,
   changeLimit,
   type LimitDependencies,
+  type LimitVersion,
 } from '../src/platform/dated-limits';
 import { loadMarketConfigs } from '../src/platform/market-config/market-config';
 import { MarketRegistry } from '../src/platform/market-config/market-registry';
@@ -47,6 +63,29 @@ const WAITS_WHEN_LOWER: readonly string[] = [
   'payment-fee-rate',
   'payment-fee-fixed',
 ];
+
+/** A change that has started, as the table holds it. */
+const startedChange = (
+  setting: PromotionLimit,
+  amount: bigint,
+  before: number,
+): LimitVersion<PromotionLimit> => ({
+  id: new SequenceIdGenerator(new FixedClock(T0)).next<'LimitVersion'>(),
+  setting,
+  amount,
+  amountBefore: BigInt(before),
+  supersedesId: null,
+  reason: REASON,
+  requestedAt: T0,
+  requestedBy: OMAR,
+  needsApproval: false,
+  approvedAt: null,
+  approvedBy: null,
+  startsAt: T0,
+  cancelledAt: null,
+  cancelledBy: null,
+  cancelReason: null,
+});
 
 describe.each([['AU'], ['ZZ']] as const)('the promotion limits of market %s', (code) => {
   const market = testMarketContext(code, 'default');
@@ -92,7 +131,7 @@ describe.each([['AU'], ['ZZ']] as const)('the promotion limits of market %s', (c
         expect([setting, amount >= min && amount <= max]).toEqual([setting, true]);
       return amount === null;
     });
-    if (code === 'AU') expect(missing).toEqual([]);
+    expect(missing).toEqual([]);
   });
 
   it('makes the riskier direction wait, and asks a second admin for what an admin gives alone', async () => {
@@ -109,6 +148,25 @@ describe.each([['AU'], ['ZZ']] as const)('the promotion limits of market %s', (c
           : { setting, startsAt: LATER, needsApproval: false },
       );
     }
+  });
+
+  it('keeps the discount that needs approval below the maximum of a seller', async () => {
+    const most = fileAmount('seller-max-discount')!;
+    const file = fileAmount('approval-above-discount')!;
+    const raise = (amount: bigint) =>
+      changeLimit(deps, sara, {
+        setting: 'approval-above-discount',
+        amount: amount.toString(),
+        followsId: null,
+        reason: REASON,
+      });
+    expect(await raise(most)).toMatchObject({
+      error: { fields: [{ path: 'amount', code: 'order' }] },
+    });
+    expect(file < most).toBe(true);
+    // The maximum itself is never held up by it.
+    await change('seller-max-discount', file);
+    expect((await raise(file - 1n)).ok).toBe(true);
   });
 
   it('lets the least cashback move at once, but never above the most', async () => {
@@ -251,19 +309,25 @@ describe.each([['AU'], ['ZZ']] as const)('the promotion limits of market %s', (c
   });
 });
 
-describe('the card fee in the cost check of the shop referrals', () => {
-  const market = testMarketContext('AU', 'default');
-  const context = limitAdmin('AU');
-  const fees = (repository: MemoryLimits<PromotionLimit>) => {
+describe.each([['AU'], ['ZZ']] as const)('the card fee of the shop referrals in %s', (code) => {
+  const market = testMarketContext(code, 'default');
+  const file = new ConfigPromotionsPolicy(markets).settings(market)!.referralOrderMargin!;
+  const gate = createUseCaseGate(markets, {
+    // An admin without any key of promotions.
+    check: (_context, { rule }) =>
+      Promise.resolve(
+        rule.kind === 'permissions'
+          ? { allowed: false, denial: { code: 'access.denied' } }
+          : { allowed: true },
+      ),
+  });
+  const feesOf = (repository: MemoryLimits<PromotionLimit>) => {
     const policy = new StoredPromotionsPolicy(
       markets,
       repository,
       new FakeUnitOfWork(),
       new FixedClock(T0),
     );
-    // Holds no key at all: the card fee is no secret.
-    const denied = { allowed: false, reason: 'permission' } as const;
-    const gate = createUseCaseGate(markets, { check: () => Promise.resolve(denied) } as never);
     // The use case reads its policy only.
     const read = new ReadOrderPaymentFees(gate, { policy } as unknown as PromotionsDependencies);
     return new PromotionsPaymentFees({ orderPaymentFees: (caller) => read.execute(caller) });
@@ -272,13 +336,13 @@ describe('the card fee in the cost check of the shop referrals', () => {
     previewReferralTerms(
       {
         policy: new ConfigMarketingPolicy(markets),
-        paymentFees: fees(repository),
+        paymentFees: feesOf(repository),
       } as unknown as SellerReferralDependencies,
-      context,
+      limitAdmin(code),
       {
         terms: {
           open: true,
-          goalMinor: '100000',
+          goalMinor: GOAL.toString(),
           goalDays: 30,
           yearlyLimit: 2,
           referrer: { rate: null, amount: { amountMinor: '5000', months: 12 } },
@@ -287,28 +351,76 @@ describe('the card fee in the cost check of the shop referrals', () => {
         },
       },
     );
+  const GOAL = 1_000_000n;
+  const leftWith = async (repository: MemoryLimits<PromotionLimit>) => {
+    const cost = await preview(repository);
+    if (!cost.ok) throw new Error(cost.error.code);
+    return cost.value.leftMinor!;
+  };
 
-  it('is the one an admin set, for any admin who may see that check', async () => {
-    const file = new ConfigPromotionsPolicy(markets).settings(market)!.referralOrderMargin!;
-    expect(await fees(new MemoryLimits()).now(context)).toEqual({
-      paymentFeeBps: file.paymentFeeBps,
+  it('is the one an admin set, and the cost check counts it', async () => {
+    const changed = new MemoryLimits<PromotionLimit>();
+    const higher = BigInt(file.paymentFeeBps + 100);
+    await changed.insert(market, startedChange('payment-fee-rate', higher, file.paymentFeeBps));
+    expect(await feesOf(changed).now(limitAdmin(code))).toEqual({
+      paymentFeeBps: Number(higher),
       paymentFeeFixedMinor: file.paymentFeeFixedMinor,
     });
+    const before = await leftWith(new MemoryLimits());
+    expect(before - (await leftWith(changed))).toBe(GOAL / 100n);
   });
 
-  it('is counted in what is left of the sales', async () => {
-    const { ok: answered } = await preview(new MemoryLimits());
-    expect(answered).toBe(true);
+  it('is told to nobody but a platform admin', async () => {
+    for (const actor of ['system', 'anonymous'] as const) {
+      const context = testCallContext(market, actor, 'limit-rules-abcd');
+      expect(await feesOf(new MemoryLimits()).now(context)).toBe('unavailable');
+    }
   });
 
   it('stops the check when it cannot be read, never a cost without it', async () => {
     const repository = new MemoryLimits<PromotionLimit>();
     repository.failure = new Error('database down');
-    expect(await fees(repository).now(context)).toBe('unavailable');
     expect(await preview(repository)).toEqual({
       ok: false,
       error: { code: 'marketing.unavailable' },
     });
+  });
+});
+
+it('gives the application the reader of the stored changes, not the Market file', async () => {
+  const market = testMarketContext('AU', 'default');
+  const change = startedChange('line-discount-cap', 5_000n, 8_000);
+  const row = {
+    ...change,
+    marketId: market.marketId,
+    requestedAt: new Date(T0.epochMilliseconds),
+    startsAt: new Date(T0.epochMilliseconds),
+  };
+  const prisma = { tx: () => ({ promotionsLimitVersion: { findMany: () => [row] } }) };
+  const provider = promotionsProviders.find(({ provide }) => provide === PROMOTIONS_POLICY)!;
+  const policy = (provider as FactoryProvider<PromotionsPolicy>).useFactory(
+    markets,
+    prisma,
+    new FakeUnitOfWork(),
+    new FixedClock(T0),
+  ) as PromotionsPolicy;
+  expect((await policy.inForce(market))?.lineDiscountCapBps).toBe(5_000);
+});
+
+it.each([
+  ['a change', ChangePromotionLimit],
+  ['an approval', ApprovePromotionLimit],
+  ['a cancellation', CancelPromotionLimit],
+] as const)('%s needs the key to manage, not only the one to see', (_name, useCase) => {
+  expect(useCase.access.rule).toEqual({
+    kind: 'permissions',
+    allOf: ['promotions.settings.manage'],
+  });
+});
+it.each([ViewPromotionLimits, ViewPromotionLimitHistory])('%p needs the key to see', (useCase) => {
+  expect(useCase.access.rule).toEqual({
+    kind: 'permissions',
+    allOf: ['promotions.settings.view'],
   });
 });
 

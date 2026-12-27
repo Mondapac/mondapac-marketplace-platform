@@ -13,7 +13,7 @@ import {
   type ReferralRejectReason,
 } from '../domain/credit';
 import type { PromotionRecord } from '../domain/promotion';
-import { settingsInForce } from './market-switch';
+import { settingsInForce, switchOf } from './market-switch';
 import type { PromotionsDependencies } from './promotions-dependencies';
 import type { PromotionsSettings } from './ports/promotions-policy';
 import type { DeliveredSellerOrderFacts } from './ports/order-facts';
@@ -137,15 +137,9 @@ export async function switchState(
   context: CallContext,
 ): Promise<'off' | 'fault' | PromotionsSettings> {
   if (deps.policy.settings(context.market) === null) return 'off';
-  const settings = await settingsInForce(deps, context);
-  if (settings === null) return 'fault';
-  const row = await deps.unitOfWork.run(
-    context.market,
-    async () => ok(await deps.settings.find(context.market)),
-    { readOnly: true },
-  );
-  if (!row.ok) return 'fault';
-  return row.value !== null && row.value.status === 'active' ? settings : 'off';
+  const state = await switchOf(deps, context);
+  if (state !== 'active') return state === 'off' ? 'off' : 'fault';
+  return (await settingsInForce(deps, context)) ?? 'fault';
 }
 
 function toWalletRequest(credit: CreditRecord) {

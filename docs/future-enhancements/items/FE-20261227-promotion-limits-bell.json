@@ -6,6 +6,6 @@
   "src": "Commission, payouts and money settings PR 7",
   "date": "2026-12-27",
   "trig": "The bell notice of the wallet limits (wallet.limit-changed) is merged; build it for all limits together with FE-20261226-delivery-limits-bell",
-  "prio": "پایین",
+  "prio": "متوسط",
   "status": "موکول"
 }
