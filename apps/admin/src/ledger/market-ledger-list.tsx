@@ -54,6 +54,7 @@ import {
   needsBound,
   pagingOf,
   queryString,
+  savedPart,
   searchRoute,
   sortOf,
   withSearchText,
@@ -162,12 +163,17 @@ export function MarketLedgerList({
     withSearch,
   });
   const { query, draft, setDraft, change, goToPage, paginate, reset } = list;
+  const savedSortOf = (shown: MarketLedgerQuery) => {
+    const saved = savedPart(shown);
+    return sortOf(saved, pagingOf(saved, marketPaging, canSeeOrders));
+  };
   const savedTabs = useSavedTabs({
     listKey: LIST_KEY,
     idPrefix: 'ledger',
     csrfToken,
     list,
-    payloadOf,
+    // A saved filter opens without the seller and the search: it keeps a sort only if it has one then.
+    payloadOf: (shown) => payloadOf({ ...shown, ...savedSortOf(shown) }),
     queryOf: (payload) => ({ ...queryOf(payload), sellerId: null }),
     onOpen: forgetSellerInUrl,
   });
@@ -329,7 +335,12 @@ export function MarketLedgerList({
   const withoutFilter = (field: FilterField): Filters =>
     Object.fromEntries(Object.entries(query.filters).filter(([name]) => name !== field));
 
-  const showAllDates = () => changeList({ filters: withoutFilter('recorded') });
+  // The buttons of the empty states go away with the empty state: the focus moves to the list.
+  const fromEmpty = (act: () => void) => () => {
+    focusList.current = true;
+    act();
+  };
+  const showAllDates = fromEmpty(() => changeList({ filters: withoutFilter('recorded') }));
 
   const filterValue = (field: FilterField): string | null => {
     const { filters } = query;
@@ -386,12 +397,15 @@ export function MarketLedgerList({
   const sortable = paging === 'pages';
   const sortField = tc(`sort.field.${sort}`);
   const sortOrder = tc(`sort.${sort}.${direction === defaultDirection() ? 'first' : 'second'}`);
+  const savedSort = savedSortOf(query);
   const sortedOtherwise =
-    sortable && (sort !== DEFAULT_QUERY.sort || direction !== DEFAULT_QUERY.direction);
-  // Save filter is offered on the All tab when the list shows more than the dates it opens with.
+    savedSort.sort !== DEFAULT_QUERY.sort || savedSort.direction !== DEFAULT_QUERY.direction;
+  // Save filter is offered when the list shows more than the dates it opens with, and only for a
+  // filter that lists rows by itself, without the search and the seller it does not keep.
   const saveLink =
     filterCount(query.filters) > 0 &&
     (!isDefaultFilters(query.filters) || sortedOtherwise) &&
+    !needsBound(savedPart(query), canSeeOrders) &&
     failure !== 'refused'
       ? savedTabs.save
       : null;
@@ -445,7 +459,7 @@ export function MarketLedgerList({
   ];
 
   const clearButton = (
-    <Button variant="secondary" onClick={clearAll}>
+    <Button variant="secondary" onClick={fromEmpty(clearAll)}>
       {ts('clear-all')}
     </Button>
   );
@@ -459,7 +473,9 @@ export function MarketLedgerList({
       action={
         <Button
           variant="secondary"
-          onClick={() => changeList({ filters: { ...query.filters, ...DEFAULT_FILTERS } })}
+          onClick={fromEmpty(() =>
+            changeList({ filters: { ...query.filters, ...DEFAULT_FILTERS } }),
+          )}
         >
           {t('empty.last-30-days')}
         </Button>

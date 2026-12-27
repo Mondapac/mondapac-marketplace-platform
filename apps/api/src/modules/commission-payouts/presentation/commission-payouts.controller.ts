@@ -313,7 +313,8 @@ export class AdminLedgerController {
     description:
       'Needs commission-payouts.settlement.view. Filters: kind, side (credit or debit), sellerId, ' +
       'search (a part of the store name, 2 to 80 characters), q (an order or seller order id, ' +
-      'exact, or an order reference, which needs ordering.order.view), from and to (ISO instants ' +
+      'exact, or an order reference, which needs ordering.order.view; the reference of a seller part ' +
+      'finds the whole order), from and to (ISO instants ' +
       'on the recorded time), minAmount and maxAmount (minor units). The list is bounded with ' +
       'from and to at most 31 days apart, sellerId or q. Bounded: page numbers with a total ' +
       '(page, pageSize, default 25, at most 100; page x pageSize at most 1,000,000), sort ' +

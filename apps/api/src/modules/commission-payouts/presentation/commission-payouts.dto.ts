@@ -7,7 +7,7 @@ import type { PayoutHoldView } from '../application/use-cases/place-payout-hold.
 import type { PayoutTermsView } from '../application/use-cases/view-seller-payout-terms.use-case';
 import type { LedgerView } from '../application/use-cases/view-own-ledger.use-case';
 import type { SellerHoldPage } from '../application/use-cases/list-seller-payout-holds.use-case';
-import type { MarketLedgerPage } from '../application/market-ledger-flow';
+import type { MarketLedgerPage } from '../application/use-cases/view-market-ledger.use-case';
 import type { SellerLedgerPage } from '../application/use-cases/view-seller-ledger.use-case';
 import { HOLD_ROW_ACTIONS, LEDGER_ROW_ACTIONS } from '../domain/seller-page-lists';
 

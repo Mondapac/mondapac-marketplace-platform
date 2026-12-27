@@ -56,7 +56,12 @@ export function MarketLedgerTable({
   const kindOf = (row: MarketLedgerRow): ReactNode => {
     const kind = knownKind(row);
     return kind === undefined ? (
-      <Badge tone="neutral">{t('kind-unknown', { kind: row.kind })}</Badge>
+      <Badge tone="neutral">
+        {/* The kind is a name of any length: it breaks instead of running out of its cell. */}
+        <span className="whitespace-normal wrap-anywhere">
+          {t('kind-unknown', { kind: row.kind })}
+        </span>
+      </Badge>
     ) : (
       <Badge tone={KIND_TONE[kind]}>{tk(kind)}</Badge>
     );
@@ -70,7 +75,9 @@ export function MarketLedgerTable({
         )}
       </span>
       {row.direction === null ? (
-        <span className="block text-sm text-fg-muted">{t('direction-unknown')}</span>
+        <span className="block text-sm text-fg-muted lg:whitespace-nowrap">
+          {t('direction-unknown')}
+        </span>
       ) : null}
     </>
   );

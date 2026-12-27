@@ -50,7 +50,7 @@ Deleting a shared filter removes the tab for every admin. It changes nothing in 
 
 ## Who can share
 
-The Platform Administrator can share filters in all four lists. For another admin, make a role that can see the list and has the share permission, then give the admin that role:
+The Platform Administrator can share filters in all these lists. For another admin, make a role that can see the list and has the share permission, then give the admin that role:
 
 | List | Share permission |
 | --- | --- |

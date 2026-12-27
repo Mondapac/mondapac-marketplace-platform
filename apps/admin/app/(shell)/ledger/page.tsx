@@ -6,7 +6,7 @@ import {
   VIEW_PERMISSION,
   type MarketLedgerPage,
 } from '../../../src/ledger/list/market-ledger-types.ts';
-import { SELLERS_VIEW_PERMISSION } from '../../../src/customers/seller-names.tsx';
+import { LIST_PERMISSION as SELLERS_VIEW_PERMISSION } from '../../../src/sellers/types.ts';
 import { ORDER_VIEW_PERMISSION } from '../../../src/sales/order-name.tsx';
 import { toId } from '../../../src/sales/search-route.ts';
 import { AdminShell } from '../../../src/server/admin-shell.tsx';

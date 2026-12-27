@@ -488,10 +488,10 @@ What is left of the first two is the ledger half of the 50 chunks.
 
 At the density of the data above a month is a fifth of this. With 128,945 rows in the window the count takes 30, a sort by amount 47 (71 without parallel workers).
 
-- **Bounded** is therefore 31 days, one seller or one order, not the 92 days first planned: a quarter misses the 50 ms target. Every date choice of the panel fits in 31 days.
+- **Bounded** is therefore 31 days, one seller or one order, not the 92 days first planned: a quarter misses the 50 ms target. At this density a 31 day window meets it for page 1 and the count, but not for the sorts by amount and occurred (61 to 103 ms) or the last page (146 to 201 ms). That is accepted, because the expected density is a fifth. Measure again when one Market passes about 130,000 rows a month. Every date choice of the panel fits in 31 days.
 - An unbounded list has no count, no other sort, and no filter that may match rarely (kind, amount, store name): each would walk the Market's rows before a page is full.
 - Sorting or counting the biggest seller over all time stays above the target; it is the same cost the seller page has. Measure again, and look at a balance and count cache (6.2), at 10 million rows.
-- An order reads by `(market_id, order_id)` and `(market_id, seller_order_id)`; the existing seller ledger keeps its own index.
+- An order reads by `(market_id, order_id)` and an index that starts with `(market_id, seller_order_id)`; the existing seller ledger keeps its own index.
 
 ## 7. Grants
 

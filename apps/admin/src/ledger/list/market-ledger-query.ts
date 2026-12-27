@@ -57,7 +57,18 @@ export function withSearchText(
   if (route.kind === 'too-short') return query;
   const { recorded, ...others } = query.filters;
   const allDates = isOrder(route) && recorded === DEFAULT_FILTERS.recorded;
-  return { ...query, q: text, cursors: [], filters: allDates ? others : query.filters };
+  // A store name after an order would have no bound left: the dates the order search took off return.
+  const datesBack =
+    route.kind === 'store' &&
+    isOrder(searchRoute(query.q, canSeeOrders)) &&
+    recorded === undefined &&
+    query.sellerId === null;
+  const filters = allDates
+    ? others
+    : datesBack
+      ? { ...query.filters, ...DEFAULT_FILTERS }
+      : query.filters;
+  return { ...query, q: text, cursors: [], filters };
 }
 
 export interface MarketQueryContext {
@@ -92,6 +103,13 @@ export function selectorParams(
   if (query.sellerId !== null) params.set('sellerId', query.sellerId);
   return params;
 }
+
+/** What a saved filter of the query keeps: neither the search text nor the seller. */
+export const savedPart = (query: MarketLedgerQuery): MarketLedgerQuery => ({
+  ...query,
+  q: '',
+  sellerId: null,
+});
 
 /** The sort of the rows on show: newest recorded first with Previous and next. */
 export const sortOf = (query: MarketLedgerQuery, paging: ListPagingMode) =>

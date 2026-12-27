@@ -89,6 +89,10 @@ function serve(answer: (path: string) => readonly MarketLedgerRow[] | Refusal) {
       const items = [{ sellerId: uuid(302), storeName: 'Spice Lane' }];
       return Promise.resolve({ ok: true, status: 200, body: { items, next: null } } as never);
     }
+    if (method === 'GET' && path.startsWith('lists/admin/saved-filters')) {
+      const body = { items: [], canShare: false };
+      return Promise.resolve({ ok: true, status: 200, body } as never);
+    }
     return Promise.resolve({
       ok: false,
       failure: { status: 404, code: 'not-found', details: { fields: [] } },
@@ -323,6 +327,66 @@ describe('the Ledger page', () => {
   });
 });
 
+describe('saving a filter of the Ledger page', () => {
+  beforeEach(() => {
+    // jsdom has no modal dialogs.
+    HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
+      this.open = true;
+    };
+    HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
+      this.open = false;
+    };
+  });
+  const filterBy = async (field: string, value: string) => {
+    fireEvent.click(screen.getByRole('button', { name: /^Filter/ }));
+    const panel = await screen.findByRole('dialog');
+    fireEvent.click(within(panel).getByRole('button', { name: 'Add condition' }));
+    const fields = within(panel).getAllByRole('combobox', { name: 'Field' });
+    fireEvent.change(fields[fields.length - 1]!, { target: { value: field } });
+    const values = within(panel).getAllByRole('combobox');
+    fireEvent.change(values[values.length - 1]!, { target: { value } });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Apply' }));
+  };
+  const saveButton = () => screen.queryByRole('button', { name: /^Save filter/ });
+
+  it('keeps no sort that the list hides on all dates', async () => {
+    mount();
+    await within(await loaded()).findByText('Sale');
+    fireEvent.click(screen.getByRole('button', { name: /^Sort/ }));
+    fireEvent.click(await screen.findByRole('radio', { name: 'Amount' }));
+    await waitFor(() => expect(lastParams()).toMatchObject({ sort: 'amount' }));
+    removeChip(DATE_CHIP);
+    await filterBy('side', 'credit');
+    await waitFor(() => expect(lastParams()).toEqual({ side: 'credit', limit: '25' }));
+    fireEvent.click(saveButton()!);
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'Credits' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save filter' }));
+    const posted = () =>
+      call.mock.calls.find((entry) => entry[0] === 'POST' && entry[1].startsWith('lists/'));
+    await waitFor(() => expect(posted()).toBeTruthy());
+    expect(JSON.stringify(posted())).toContain('"side":"credit"');
+    expect(JSON.stringify(posted())).not.toContain('amount');
+  });
+
+  it('is not offered for a kind that only the seller or the dates bound', async () => {
+    mount();
+    await within(await loaded()).findByText('Sale');
+    await filterBy('kind', 'sale');
+    await waitFor(() => expect(lastParams()).toMatchObject({ kind: 'sale', ...LAST_30 }));
+    expect(saveButton()).toBeTruthy();
+    removeChip(DATE_CHIP);
+    expect(await screen.findByText('Choose dates, one seller or one order')).toBeTruthy();
+    expect(saveButton()).toBeNull();
+    cleanup();
+    mount({ sellerId: SELLER });
+    await within(await loaded()).findByText('Sale');
+    await filterBy('kind', 'sale');
+    await waitFor(() => expect(lastParams()).toMatchObject({ kind: 'sale', sellerId: SELLER }));
+    expect(saveButton()).toBeNull();
+  });
+});
+
 describe('the queries of the Ledger page', () => {
   const context: MarketQueryContext = {
     paging: 'pages',
@@ -349,6 +413,14 @@ describe('the queries of the Ledger page', () => {
     expect(withSearchText(DEFAULT_QUERY, REFERENCE, true).filters).toEqual({});
     // Without the key to see orders the same text is a store name.
     expect(withSearchText(DEFAULT_QUERY, REFERENCE, false).filters).toEqual(DEFAULT_QUERY.filters);
+  });
+
+  it('brings the last 30 days back when a store name follows an order', () => {
+    const order = withSearchText(DEFAULT_QUERY, REFERENCE, true);
+    expect(withSearchText(order, 'Cedar', true).filters).toEqual(DEFAULT_QUERY.filters);
+    // Dates the admin removed, and one seller, stay as they are.
+    expect(withSearchText(all, 'Cedar', true).filters).toEqual({});
+    expect(withSearchText({ ...order, sellerId: SELLER }, 'Cedar', true).filters).toEqual({});
   });
 
   it('exports ticked rows by id, or the matching rows in the order on screen', () => {

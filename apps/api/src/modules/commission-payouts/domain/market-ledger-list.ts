@@ -7,8 +7,7 @@ import type { LedgerKind } from './ledger';
 
 /**
  * The longest recorded window that counts as bounded: 31 days, so every date choice of the panel
- * fits. A longer one misses the speed target of the lists (docs/design/data/commission-payouts.md
- * 6.3). The two spare hours are for a window that crosses a change to daylight saving time.
+ * fits. A longer one is too slow to count (docs/design/data/commission-payouts.md 6.3). The two spare hours are for a window that crosses a change to daylight saving time.
  */
 export const LEDGER_WINDOW_DAYS = 31;
 const WINDOW_MS = (LEDGER_WINDOW_DAYS * 24 + 2) * 3_600_000;

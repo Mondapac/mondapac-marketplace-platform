@@ -8,6 +8,8 @@ import {
   type MarketLedgerPage,
 } from '../market-ledger-flow';
 
+export type { MarketLedgerPage };
+
 type Input = Readonly<Record<string, unknown>>;
 
 /** `commission-payouts.view-market-ledger`: an admin reads the ledger rows of every seller of the Market. */

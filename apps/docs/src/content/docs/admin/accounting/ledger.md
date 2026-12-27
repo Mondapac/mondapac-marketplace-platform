@@ -24,7 +24,7 @@ You can only read here. No row can be changed or deleted, by anyone.
 | Column | What it says |
 | --- | --- |
 | **Kind** | What happened: **Sale**, **Shipping**, **Commission**, **Refund of sale** and so on |
-| **Amount** | A minus means the money is taken from the seller's balance. No sign means it is added |
+| **Amount** | A minus means the money is taken from the seller's balance. No sign means it is added, unless the row says **Credit or debit not known** |
 | **Seller** | The store. Select it to open the seller |
 | **Order** | The order the row belongs to. Select it to open the order |
 | **Recorded on** | When the row was written, in your time zone |
@@ -35,7 +35,7 @@ You can only read here. No row can be changed or deleted, by anyone.
 
 The list opens on the last 30 days. Remove the filter **Recorded on is Last 30 days** to see all dates.
 
-- **Search** takes part of a store name, a full order reference such as MP-7K3D-9QXA, or a full order ID or seller order ID. For an order, the filter for the last 30 days is removed, so you also find old orders.
+- **Search** takes part of a store name, a full order reference such as MP-7K3D-9QXA, or a full order ID or seller order ID. For an order, the filter for the last 30 days is removed, so you also find old orders. The number of one seller's part, such as MP-7K3D-9QXA-2, finds the rows of the whole order.
 - **Filter** narrows by seller, kind, credit or debit, date and amount.
 - To see one seller, open the **Actions** menu of a row and select **Show only this seller**. This shows the seller's rows of all dates.
 
@@ -74,7 +74,7 @@ A seller asks why a payout in December was low. Sara opens **Ledger**, searches 
 | What you see | Why | What to do |
 | --- | --- | --- |
 | "Choose dates, one seller or one order" | You search by store name, or filter by kind or amount, on all dates | Select **Show the last 30 days**, or choose a seller |
-| "No ledger rows match" | Nothing fits, or it is older than the chosen dates | Select **Show all dates** |
+| "No ledger rows match" | Nothing fits, or it is older than the chosen dates | Select **Show all dates**. If you do not see it, choose other dates or one seller, or select **Clear all** |
 | "The search matched too many stores." | The text is in too many store names | Type more of the store name |
 | "The search can't be run right now." | The names or references could not be looked up | Try again, or clear the search |
 | **Unknown kind**, and "Credit or debit not known" | A newer version of Mondapac wrote the row | Nothing is lost. Reload the page after the update of the panel |
