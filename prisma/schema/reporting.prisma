@@ -461,7 +461,7 @@ model ReportingCourierInvoice {
 
 /// One row of commission-payouts' seller ledger of a kind reporting reads (dashboards v2, phase 1,
 /// PR 4): `commission`, `refund-commission`, `cashback-seller`, `refund-cashback-seller`,
-/// `commission-tax` or `refund-commission-tax` (ADR-0073; none is written yet), read through its reporting facade. Insert-only, like the ledger row it copies: the amount is never
+/// `commission-tax` or `refund-commission-tax` (ADR-0073; since tax section PR 3.4), read through its reporting facade. Insert-only, like the ledger row it copies: the amount is never
 /// negative and the kind gives the direction. `market_day` is the day of `occurred_at` in the
 /// Market's zone. Ids and money only.
 model ReportingLedgerEntry {

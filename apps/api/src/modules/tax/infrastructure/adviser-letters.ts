@@ -66,7 +66,7 @@ export class ConfigAdviserPolicy implements AdviserPolicy {
     const on = new Set<AdviserTopic>();
     // Nothing else holds these: the recorded answer is what opens them.
     if (promotions !== undefined) on.add('platform-discounts').add('gifts-and-credit');
-    if (commissionPayouts !== undefined) on.add('commission');
+    if (commissionPayouts !== undefined) on.add('commission').add('own-registration');
     // Left out means enforced, as `sellers` reads it.
     if (sellers !== undefined && sellers.taxRegistrationGate?.enforced !== false) {
       on.add('unregistered-sellers');

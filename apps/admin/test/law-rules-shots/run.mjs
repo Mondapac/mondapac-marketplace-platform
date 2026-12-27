@@ -88,6 +88,13 @@ const shots = [
     },
   ],
   [
+    'commission',
+    'new',
+    async (page) => {
+      await page.getByRole('button', { name: 'Change GST on commission' }).click();
+    },
+  ],
+  [
     'conflict',
     'new',
     async (page) => {

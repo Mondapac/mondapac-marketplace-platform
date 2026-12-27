@@ -47,6 +47,7 @@ import { ReleasePayoutHold } from './use-cases/release-payout-hold.use-case';
 import { SetSellerPayoutTerms } from './use-cases/set-seller-payout-terms.use-case';
 import { ViewSellerPayoutTerms } from './use-cases/view-seller-payout-terms.use-case';
 import { FakeTaxTopics } from '../../../../test/support/fake-tax-topics';
+import { FakeCommissionTax } from '../../../../test/support/fake-commission-tax';
 
 // Package 6b on both Market fixtures (AU: AUD, hold 7/14 days; ZZ: JPY, hold 10/21 days): the
 // payout terms override with its version, the holds an admin places and releases, the system hold
@@ -125,6 +126,7 @@ describe.each([['AU'], ['ZZ']] as const)('payout terms and holds in market %s', 
       rates: {} as SellerRateRepository,
       ledger: ledgerOf(new Map([[SELLER_ORDER, SELLER_A]])),
       policy: new ConfigCommissionPolicy(markets, new FakeTaxTopics()),
+      commissionTax: new FakeCommissionTax(),
       marketCommission: new MarketCommissionReader(
         new ConfigCommissionPolicy(markets, new FakeTaxTopics()),
         new MemoryMarketCommission(),

@@ -579,7 +579,7 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
   `POST /versions/:versionId/cancel`, `POST /holds`). Keys `settings.law-rules.view` and `.manage`, both protected.
 - Registry `domain/law-rules.ts`, starting values `infrastructure/law-rule-market.ts`, table `settings.law_rule_versions`.
 - **What reads a rule today:** the seven retention rules, the clean-ups of `sellers`, `identity`, `engagement` and `catalog`; `tax-year`, only the sentence on Tax settings;
-  `platform-discount-tax`, checkout in `ordering` (frozen on the order); `invoice-limits`, nothing (the invoices of tax PR 3.1 will). The page says so.
+  `platform-discount-tax`, checkout in `ordering` (frozen on the order); `commission-tax`, `tax`, for the terms checkout freezes and the previews show; `invoice-limits`, nothing (the invoices of tax PR 3.1 will). The page says so.
 - **Rules that protect buyers** (R3): `was-price` is read by `promotions` (so by `search` too), `marketing-mail` by
   `notifications`, `points-notice` by `loyalty`, `plan-notice` by `memberships`. Each reads through a port of its own,
   before its unit. When a rule is missing or cannot be read, no earlier price shows, no marketing message leaves, and
@@ -596,7 +596,8 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
   key in `law-rule-sources.contract.spec.ts`. Its limits are there against slips of the keyboard.
 - **Never** add a field to a rule or narrow a limit: stored rows, cancelled ones too, would fail the CHECK, and the
   trigger refuses to change them. Use a new rule. A changed `platform-discount-tax` also needs the seller page
-  `marketing/campaigns.md` ("GST on a shared discount") put right. The `down.sql` of a migration that adds a rule refuses while rows of
+  `marketing/campaigns.md` ("GST on a shared discount") put right, and a changed `commission-tax` the seller page
+  `accounting/earnings.md` ("GST on the commission"). The `down.sql` of a migration that adds a rule refuses while rows of
   that rule exist.
 - A clean-up asks for its period again before every batch (`RETENTION_PERIODS`, `platform/retention`), never inside a unit.
   `toDeleteBy` answers null when there is no rule, it is on legal hold, or either cannot be read: then nothing is deleted

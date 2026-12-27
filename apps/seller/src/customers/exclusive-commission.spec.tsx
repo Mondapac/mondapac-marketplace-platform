@@ -51,8 +51,12 @@ const months = (amounts: Record<string, { amount: string; currency: string }[]>)
     const month = `${index < 1 ? 2025 : 2026}-${String(((index + 11) % 12) + 1).padStart(2, '0')}`;
     return { month, saved: amounts[month] ?? [] };
   });
+const RULE = {
+  ...{ standardRateBps: 1000, exclusiveRateBps: 650, months: 6 },
+  ...{ commissionTaxRateBps: null, commissionTaxIncluded: false },
+};
 const body = (over: Partial<ExclusiveCommission> = {}): ExclusiveCommission => ({
-  rule: { standardRateBps: 1000, exclusiveRateBps: 650, months: 6 },
+  rule: RULE,
   zone: 'Australia/Brisbane',
   months: months({
     '2026-10': [{ amount: '-300', currency: 'AUD' }],
@@ -101,6 +105,16 @@ describe('special commission card', () => {
     expect(expected[0]).toContain('2025');
     expect(expected[11]).toContain('Nov');
     expect(call.mock.calls[0]).toEqual(['GET', 'commission-payouts/seller/exclusive-commission']);
+  });
+
+  it.each([
+    [false, /sign-up\. GST of 10% is added to the commission\.$/],
+    [true, /sign-up\. These rates include GST\.$/],
+  ])('says how GST goes with the rates (inside: %s)', async (commissionTaxIncluded, words) => {
+    const rule = { ...RULE, commissionTaxRateBps: 1000, commissionTaxIncluded };
+    servePerks(call, { commission: [ok(body({ rule }))] });
+    mount();
+    expect(await screen.findByText(words)).toBeTruthy();
   });
 
   it('shows a JPY Market without decimals', async () => {

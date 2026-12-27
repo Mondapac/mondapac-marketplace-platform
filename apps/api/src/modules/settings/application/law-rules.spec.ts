@@ -360,6 +360,27 @@ describe.each(TEST_MARKETS)('the law and tax rules in market %s', (code) => {
     expect(await read()).toBe('reduces');
   });
 
+  it('changes how the tax on the commission is worked out, from its day on', async () => {
+    const system = testCallContext(market, 'system', 'law-rules-job-0003');
+    const read = async () => {
+      const answer = await facade().lawRule(system, 'commission-tax');
+      return answer.ok ? answer.value?.values.commissionTax : answer.error.code;
+    };
+    // The adviser's answer: on top of the commission.
+    expect(await read()).toBe('on-top');
+    await scheduled({
+      ...{ rule: 'commission-tax', values: { commissionTax: 'included' }, followsId: null },
+      ...{ startsNow: false, startsOn: day(10) },
+    });
+    expect(entries.at(-1)).toMatchObject({
+      before: { values: [], choices: ['on-top'] },
+      after: { rule: 'commission-tax', values: [], choices: ['included'] },
+    });
+    expect(await read()).toBe('on-top');
+    clock.set(rules.rows.at(-1)!.startsAt);
+    expect(await read()).toBe('included');
+  });
+
   it('refuses bad input, the value in force, and a change the admin did not see', async () => {
     for (const [input, path, issue] of [
       [month(otherMonth, { rule: 'gst-rate' }), 'rule', 'value'],

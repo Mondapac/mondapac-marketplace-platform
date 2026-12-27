@@ -145,6 +145,7 @@ describe('architecture boundaries (ADR-0008 decision 6)', () => {
         'aws-s3-client-only-in-s3-object-store',
         'catalog-imports-neither-pricing-nor-inventory',
         'certification-surface-does-not-reach-reader-adapter',
+        'commission-tax-contract-is-for-the-ledger',
         'contexts-are-built-by-platform',
         'core-does-not-import-verticals',
         'culture-demote-port-is-for-catalog-adapter',
@@ -222,6 +223,8 @@ describe('architecture boundaries (ADR-0008 decision 6)', () => {
         'catalog-imports-neither-pricing-nor-inventory: src/modules/catalog/application/imports-inventory.ts',
         'catalog-imports-neither-pricing-nor-inventory: src/modules/catalog/application/imports-pricing.ts',
         'certification-surface-does-not-reach-reader-adapter: src/modules/certification/presentation/imports-infrastructure.ts',
+        'commission-tax-contract-is-for-the-ledger: src/modules/alpha/application/reads-commission-tax.ts',
+        'commission-tax-contract-is-for-the-ledger: src/modules/pricing/infrastructure/reads-commission-tax.ts',
         'contexts-are-built-by-platform: src/modules/alpha/application/builds-call-context.ts',
         'contexts-are-built-by-platform: src/modules/alpha/application/mints-actor-context.ts',
         'contexts-are-built-by-platform: src/modules/alpha/application/uses-context-types.ts',
@@ -282,6 +285,7 @@ describe('architecture boundaries (ADR-0008 decision 6)', () => {
         'subject-keys-only-in-infrastructure: src/modules/alpha/application/uses-subject-keys.ts',
         'subject-keys-only-through-the-port: src/modules/alpha/infrastructure/reaches-key-wrapper.ts',
         'tax-is-only-for-its-callers: src/modules/alpha/application/imports-tax.ts',
+        'tax-is-only-for-its-callers: src/modules/alpha/application/reads-commission-tax.ts',
         'tax-is-only-for-its-callers: src/modules/alpha/application/reads-own-tax-status.ts',
         'tax-is-only-for-its-callers: src/modules/alpha/application/reads-tax-topics.ts',
         'tax-topics-contract-is-for-its-readers: src/modules/alpha/application/reads-tax-topics.ts',
@@ -344,6 +348,7 @@ describe('architecture boundaries (ADR-0008 decision 6)', () => {
       // tax's adapter consumes sellers' tax-registration contract; pricing may import tax.
       'src/modules/tax/infrastructure/sellers-registrations.ts',
       'src/modules/pricing/infrastructure/imports-tax.ts',
+      'src/modules/commission-payouts/infrastructure/facade-commission-tax.ts',
       'src/modules/commission-payouts/infrastructure/own-tax-status-prerequisite.ts',
       // identity's Authenticator alone builds authenticated actors (slice 2).
       'src/modules/identity/application/access/session-authenticator.ts',

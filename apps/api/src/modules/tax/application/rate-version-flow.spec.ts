@@ -123,6 +123,8 @@ describe.each([['AU'], ['ZZ']] as const)('rate versions in market %s', (code) =>
       policy: new ConfigTaxPolicy(markets),
       registrations: { at: () => Promise.reject(new Error('not asked here')) },
       ownRegistrations: {} as TaxDependencies['ownRegistrations'],
+      answers: { confirmed: () => Promise.reject(new Error('not asked here')) },
+      commissionTaxRule: { inForce: () => Promise.reject(new Error('not asked here')) },
       placedOrders: { countIn: () => Promise.reject(new Error('not asked here')) },
       adminNames: { namesOf: () => Promise.resolve(new Map([[ADMIN, 'Sara']])) },
       stepUp,

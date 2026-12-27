@@ -191,6 +191,13 @@ const page: LawRules = {
       lastId: null,
       hold: null,
     },
+    {
+      rule: 'commission-tax',
+      fields: [{ name: 'commissionTax', options: ['on-top', 'included'] }],
+      inForce: { ...starting, values: { commissionTax: 'on-top' } },
+      lastId: null,
+      hold: null,
+    },
   ],
   versions: history,
   holds: history.length > 0 ? holds : [],

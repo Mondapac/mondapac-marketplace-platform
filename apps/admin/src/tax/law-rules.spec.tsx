@@ -99,6 +99,13 @@ const pageOf = (patch: Partial<LawRules> = {}, market: keyof typeof markets = 'A
       lastId: null,
       hold: null,
     },
+    {
+      rule: 'commission-tax',
+      fields: [{ name: 'commissionTax', options: ['on-top', 'included'] }],
+      inForce: { ...starting, values: { commissionTax: 'on-top' } },
+      lastId: null,
+      hold: null,
+    },
   ],
   ...{ versions: [], holds: [] },
   ...patch,
@@ -197,7 +204,7 @@ describe('the Rules page', () => {
     expect(screen.getByText('Most messages: 2 messages')).toBeTruthy();
     expect(screen.getByText('Quiet hours start: 8:00 pm')).toBeTruthy();
     expect(screen.getByText('Quiet hours end: 9:00 am')).toBeTruthy();
-    expect(screen.getAllByText('Starting value')).toHaveLength(7);
+    expect(screen.getAllByText('Starting value')).toHaveLength(8);
     expect(screen.getByText('No rule has been changed yet.')).toBeTruthy();
     cleanup();
     mount(pageOf({}, 'ZZ'));
@@ -224,7 +231,7 @@ describe('the Rules page', () => {
         inForce: { ...row.inForce, values: null, unreadable: true },
       })),
     });
-    expect(screen.getAllByText('Not readable')).toHaveLength(7);
+    expect(screen.getAllByText('Not readable')).toHaveLength(8);
     expect(screen.getByText(/cannot be read, so nothing uses it now/)).toBeTruthy();
   });
 
@@ -342,6 +349,31 @@ describe('the Rules page', () => {
     ).toBeTruthy();
     expect(screen.getByText(/Earlier orders keep their GST/)).toBeTruthy();
     expect(sentTo(PREVIEW)[0]?.[2]).toMatchObject({ values: { taxableAmount: 'reduces' } });
+  });
+
+  it('changes how GST is worked out on the commission', async () => {
+    mount();
+    press('Change GST on commission');
+    expect(screen.getByRole<HTMLInputElement>('radio', { name: /Added to the/ }).checked).toBe(
+      true,
+    );
+    expect(screen.getByText(/the seller pays 16\.50/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('radio', { name: /Inside the commission/ }));
+    type('Start day', '2027-03-01');
+    call.mockResolvedValueOnce(
+      ok(
+        preview({
+          ...{ rule: 'commission-tax', noticeHours: 72 },
+          ...{ before: { commissionTax: 'on-top' }, after: { commissionTax: 'included' } },
+        }),
+      ),
+    );
+    press('Check change');
+    expect(
+      await screen.findByText(/: “Inside the commission” instead of “Added to the commission”/),
+    ).toBeTruthy();
+    expect(screen.getByText(/Earlier orders keep theirs/)).toBeTruthy();
+    expect(sentTo(PREVIEW)[0]?.[2]).toMatchObject({ values: { commissionTax: 'included' } });
   });
 
   it('asks for a choice where the Market has no rule yet', () => {

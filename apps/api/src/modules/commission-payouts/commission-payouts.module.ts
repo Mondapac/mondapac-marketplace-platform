@@ -66,6 +66,7 @@ import { SellersModule } from '../sellers';
 import type { CommissionPayoutsDependencies } from './application/commission-payouts-dependencies';
 import type { DisputeDependencies } from './application/dispute-dependencies';
 import type { PayoutDependencies } from './application/payout-dependencies';
+import { COMMISSION_TAX_RULES } from './application/ports/commission-tax';
 import { PAYOUT_CURSOR_REPOSITORY } from './application/ports/payout-cursor.repository';
 import {
   PAYMENTS_PAYOUTS,
@@ -243,6 +244,7 @@ const PORTS: readonly [keyof CommissionPayoutsDependencies, InjectionToken][] = 
   ['rewards', COMMISSION_REWARD_REPOSITORY],
   ['policy', COMMISSION_POLICY],
   ['marketCommission', MARKET_COMMISSION_READER],
+  ['commissionTax', COMMISSION_TAX_RULES],
   ['termsOverrides', PAYOUT_TERMS_REPOSITORY],
   ['terms', PAYOUT_TERMS_RESOLVER],
   ['anchors', ELIGIBILITY_ANCHOR_REPOSITORY],

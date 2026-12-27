@@ -13,7 +13,7 @@ sources:
 
 This page shows what is still open before real sales, and holds the settings that tax follows. It is also where you record whether Mondapac itself is registered for GST.
 
-- <i class="i-sliders"></i> **Where:** in the menu of the admin panel, open **Settings**, then **Tax settings** under **Money & tax**.
+- <i class="i-sliders"></i> **Where:** in the menu of the admin panel, open **Settings**, then **Tax settings** under **Law & tax**.
 - <i class="i-users"></i> **Who can use it:** Platform Administrators. To record or withdraw a status, or to change a protected setting, you also need two-step verification.
 
 ## Before real sales
@@ -32,7 +32,13 @@ This is about Mondapac's own registration, not a seller's.
 
 Each new order keeps the status of the moment it was placed. A later change never touches it.
 
-While the status is **Unknown**, no real payout is sent to sellers. Payouts in test mode go on. GST on Mondapac's commission also waits for the status, and is not built yet. The GST on delivery is the same in all three statuses.
+While the status is **Unknown**, no real payout is sent to sellers. Payouts in test mode go on. GST on Mondapac's commission is off by default and also waits for the status: see below. The GST on delivery is the same in all three statuses.
+
+### GST on commission
+
+From the first day of a **Registered** status, the commission of each new order gets GST, when **Mondapac's own GST registration** and **GST on commission** are both confirmed in [Adviser answers](/admin/settings/adviser-answers/). Sellers then receive less: with 15% commission on a sale of $100.00, $16.50 instead of $15.00 is taken. They are not told by the platform, so write to them before the first day. How the GST is worked out is a rule: see [Law and tax rules](/admin/settings/law-and-tax-rules/).
+
+Orders placed before the first day, or before both answers are confirmed, never get it.
 
 ### Record a status
 

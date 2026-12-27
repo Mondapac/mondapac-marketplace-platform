@@ -301,6 +301,7 @@ export const LAW_RULE_CODES = [
   'behaviour',
   'diet-reports',
   'platform-discount-tax',
+  'commission-tax',
   'was-price',
   'marketing-mail',
   'points-notice',

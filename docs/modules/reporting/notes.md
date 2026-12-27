@@ -772,7 +772,7 @@ still answers.
   HTTP, read only: `ledgerReportEntries` (the rows of at most 100 seller orders) and
   `ledgerEntriesRecorded` (rows recorded in a window, keyset by entry id, at most 500). Only the
   kinds `commission`, `refund-commission`, `cashback-seller`, `refund-cashback-seller`,
-  `commission-tax` and `refund-commission-tax` (ADR-0073, tax section PR 3.3; no row exists yet), and only
+  `commission-tax` and `refund-commission-tax` (ADR-0073; written since tax section PR 3.4, once Mondapac is registered), and only
   ids and money: entry, seller order, seller, kind, amount, base, currency, occurred at.
   No order, line, rate, source (refund, credit), customer or name.
 - Worker: `commission-payouts.ledger-recorded.v1` (subscriber `reporting.ledger-recorded`, inbox)

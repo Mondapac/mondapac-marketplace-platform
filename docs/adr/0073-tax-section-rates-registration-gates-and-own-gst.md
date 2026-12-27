@@ -285,7 +285,7 @@ Ruling of Ali (cto), 2026-12-25: **yes, PR 3.3 may be built and merged before th
 - `TaxFacade` stays closed to every module but `ordering`, `pricing` and `promotions`; `cart` keeps its own
   facade. Topics and Mondapac's status get a facade of their own that answers a yes or no, or a status, and
   no amount. `commissionTax` and `reverseCommissionTax` get a system-only facade that only
-  `commission-payouts` imports (3.4). The PR that next changes `TaxFacade` adds the missing `pnpm boundaries` rule.
+  `commission-payouts` imports (3.4; **replaced** by point 4 of the note of 27 December 2026 on PR 3.4). The PR that next changes `TaxFacade` adds the missing `pnpm boundaries` rule.
 - `tax` imports only `sellers`, `settings`, `identity` and `lists`. None of these, nor `languages`
   and `system-requests` which they reach, may import `tax`.
 
@@ -390,3 +390,26 @@ The tax adviser answered questions 16 and 27; the owner confirmed the answers as
    names, asks for evidence as it does for a seller. This is the author's decision, not put to the owner: Mondapac holds its own registration record, and the owner made the
    adviser's letter optional for the same page. A file can be added later without changing a recorded period.
 4. A wrong status between two others can be corrected, not removed (FE-20261227-tax-own-registration-remove-middle).
+
+## Note of 27 December 2026 (PR 3.4, GST on the commission)
+The adviser confirmed decision 7 (questions 3 to 6), so its two assumptions are now answers: on top of the
+commission, for unregistered sellers too, each entry rounded half up by itself, on the lower commission of a rewarded seller.
+
+1. **How it is worked out is a rule, not code.** `commission-tax` of the law and tax rules (ADR-0076): `on-top`, the
+   adviser's answer and the starting value, or `included`, where the seller pays no more and the commission row
+   holds what is left without the tax. A change waits 72 hours, whichever way it goes.
+2. **An order freezes the rate and the method** (`orders.commission_tax_rate_bps`, `commission_tax_method`) under
+   decision 7.3. A CHECK takes them only together, and only on an order that froze Mondapac as registered. A fact that
+   cannot be read refuses the order (`tax.unavailable`); it is never "no tax".
+3. **The tax row is written in the posting of its commission,** also when it rounds to 0, so "has a commission and no tax
+   row" always means "had no frozen terms". A refund returns it cumulatively from the stored row, like the commission itself.
+4. **No facade that computes** (the build brief had `commissionTax` and `reverseCommissionTax`). The arithmetic is one pure function
+   of `tax`, in a contract that only `commission-payouts` may import (a dependency rule holds this). The ledger needs no
+   call that can fail in the middle of a posting, and the reversal is the one it already uses for a commission. What applies now
+   (`termsInForce`) is a read of its own and not system-only: the preview of a signed-in seller reaches it. What `on-top` and
+   `included` mean, rounding too, never changes, because orders froze them: another method gets another name.
+5. **Previews** ("You receive", sample sales) show what an order placed now would freeze, and no amount when it cannot be read.
+6. **Accepted:** with `included`, the cap that keeps a discount Mondapac pays under its commission still counts the commission with its
+   tax inside, so it is a little high. It matters only if the rule is ever changed to `included`.
+7. **Not part of this:** the tax invoice for the commission (PR 3.5), Mondapac's own GST figures (PR 3.6), and a message to sellers
+   before it starts (FE-20261227-commission-gst-seller-notice).

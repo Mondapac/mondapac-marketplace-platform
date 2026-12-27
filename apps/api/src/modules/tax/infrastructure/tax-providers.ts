@@ -51,6 +51,11 @@ import { PrismaRateVersionRepository } from './prisma-rate-version.repository';
 import { SellersRegistrations } from './sellers-registrations';
 import { SETTINGS_FACADE, type SettingsFacade } from '../../settings';
 import {
+  COMMISSION_TAX_RULE,
+  type CommissionTaxRule,
+} from '../application/ports/commission-tax-rule';
+import { SettingsCommissionTaxRule } from './settings-commission-tax-rule';
+import {
   TAX_SECOND_ADMIN_POLICY,
   type SecondAdminPolicy,
 } from '../application/ports/second-admin-policy';
@@ -74,6 +79,12 @@ export const taxProviders: readonly FactoryProvider[] = [
     useFactory: (settings: SettingsFacade): SecondAdminPolicy => ({
       rule: (context) => settings.taxSecondAdmin(context),
     }),
+  },
+  {
+    provide: COMMISSION_TAX_RULE,
+    inject: [SETTINGS_FACADE],
+    useFactory: (settings: SettingsFacade): CommissionTaxRule =>
+      new SettingsCommissionTaxRule(settings),
   },
   {
     provide: TAX_POLICY,

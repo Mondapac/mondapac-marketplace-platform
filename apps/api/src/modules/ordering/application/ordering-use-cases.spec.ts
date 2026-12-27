@@ -5534,7 +5534,10 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
 
     it('sends each paid seller order to the ledger through the worker, once, and retries a refusal', async () => {
       const record = () => new RecordLedger(gate, deps).execute(system, {});
+      tax.commission = { rateBps: 1000, method: 'on-top' };
       const order = await placed();
+      // The ledger gets what the order froze, never what applies when it posts.
+      tax.commission = null;
       // Seller B's part was placed without a delivery quote, so its fee is its own.
       const at = orders.rows.get(order.id)!;
       orders.rows.set(order.id, {
@@ -5572,6 +5575,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         currency,
         // The platform's carrier delivers (a frozen quote): the fee is not the seller's.
         shipping: 0n,
+        commissionTax: { rateBps: 1000, method: 'on-top' },
       });
       expect(sellerA).toMatchObject({ shipping: 500n });
       expect(sellerA.deliveryQuote).not.toBeNull();
@@ -6699,6 +6703,10 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         ['the rate of the delivery moves', () => (tax.deliveryRateBps = 700)],
         ['another strategy with the same rates starts', () => (tax.strategyId = id(0x7c))],
         ['Mondapac registers', () => (tax.own = { registered: true, periodId: id(0x7d) })],
+        [
+          'the commission starts to have a tax',
+          () => (tax.commission = { rateBps: 1000, method: 'on-top' }),
+        ],
       ])('opens no order when %s between the two tax calls', async (_what, change) => {
         tax.registered.set(SELLER_A, NO);
         tax.afterFirstCall = change;
@@ -6729,6 +6737,33 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
           expect(orders.rows.get(order.id)!.platformRegistered).toBe(registered);
         },
       );
+
+      it.each<[string, () => void]>([
+        ['its rate moves', () => (tax.commission = { rateBps: 1100, method: 'on-top' })],
+        ['its method changes', () => (tax.commission = { rateBps: 1000, method: 'included' })],
+        ['it ends', () => (tax.commission = null)],
+      ])(
+        'opens no order when a commission has a tax and %s between the calls',
+        async (_w, change) => {
+          tax.commission = { rateBps: 1000, method: 'on-top' };
+          tax.afterFirstCall = change;
+          expect(await start()).toEqual(err({ code: 'ordering.check-unavailable' }));
+          expect(orders.rows.size).toBe(0);
+        },
+      );
+
+      it.each([
+        [null],
+        [{ rateBps: 1000, method: 'on-top' as const }],
+        [{ rateBps: 700, method: 'included' as const }],
+      ])('freezes the tax on the commission (%j) on the order', async (terms) => {
+        tax.commission = terms;
+        const order = await placed();
+        expect(order.commissionTax ?? null).toEqual(terms);
+        // What applies later does not touch the placed order, one without a tax included.
+        tax.commission = { rateBps: 2000, method: 'on-top' };
+        expect(orders.rows.get(order.id)!.commissionTax ?? null).toEqual(terms);
+      });
 
       it('opens no order when the registration cannot be read', async () => {
         tax.failure = { code: 'tax.seller-registration-unavailable' };
