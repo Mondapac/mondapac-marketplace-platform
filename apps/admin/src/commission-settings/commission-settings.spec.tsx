@@ -40,6 +40,14 @@ const EXCLUSIVE: CommissionSetting = {
   versionId: 'e1',
   next: null,
 };
+const DEADLINE: CommissionSetting = {
+  setting: 'dispute-lead-days',
+  fields: [{ name: 'leadDays', min: 1, max: 14, higherIsWorse: null }],
+  value: { leadDays: 3 },
+  since: null,
+  versionId: null,
+  next: null,
+};
 const NEXT = {
   id: 'v2',
   value: { rateBps: 1600 },
@@ -51,7 +59,7 @@ const PAGE: CommissionPage = {
   now: '2026-12-27T02:00:00Z',
   currency: 'AUD',
   timeZone: 'Australia/Brisbane',
-  settings: [GENERAL, EXCLUSIVE],
+  settings: [GENERAL, EXCLUSIVE, DEADLINE],
   versions: [],
   sellersWithOwnRate: 14,
   rewardsAllowed: false,
@@ -64,7 +72,7 @@ const PAGE: CommissionPage = {
 };
 const PENDING: CommissionPage = {
   ...PAGE,
-  settings: [{ ...GENERAL, versionId: 'v2', next: NEXT }, EXCLUSIVE],
+  settings: [{ ...GENERAL, versionId: 'v2', next: NEXT }, EXCLUSIVE, DEADLINE],
   versions: [
     {
       id: 'v2',
@@ -147,6 +155,9 @@ describe('the page', () => {
     expect(rowOf("Seller's exclusive customers")).toContain(
       '50% off the rate, not below 3%, 12 months1 Dec 2026, 00:00 Brisbane',
     );
+    const disputes = within(screen.getByRole('table', { name: 'Disputes' }));
+    expect(disputes.getAllByRole('row')).toHaveLength(2);
+    expect(rowOf("Seller's deadline")).toMatch(/3 days before the bank’s dateStarting valueNone/);
     expect(rowOf('Sellers with their own rate')).toContain('14 sellers');
     expect(rowOf('Rates by plan')).toContain('Not in use');
     expect(rowOf('Referral rewards')).toContain('Waits for the tax adviser');
@@ -261,6 +272,67 @@ describe('a change', () => {
     expect(dialog().getByLabelText<HTMLInputElement>(/^Off the rate/).value).toBe('50');
   });
 
+  describe("of the seller's deadline", () => {
+    const shown: CommissionPreview = {
+      ...PREVIEW,
+      setting: 'dispute-lead-days',
+      before: { leadDays: 3 },
+      after: { leadDays: 5 },
+      worseForSellers: false,
+      noticeHours: 0,
+      startsAt: '2026-12-27T14:00:00Z',
+      earliestDay: '2026-12-28',
+      sellers: { touched: 200, all: 200 },
+      sales: null,
+    };
+    const open = async (preview: CommissionPreview, days = '5') => {
+      press("Change Seller's deadline");
+      type(/^Days before the bank/, days);
+      type(/^Start day/, '2026-12-28');
+      call.mockResolvedValueOnce(ok(preview));
+      press('Check change');
+      await waitFor(() => expect(call).toHaveBeenCalled());
+    };
+
+    it('takes whole days from 1 to 14 and may start the next day', () => {
+      mount();
+      press("Change Seller's deadline");
+      expect(dialog().getByText(/It can start tomorrow at the earliest/)).toBeTruthy();
+      for (const days of ['15', '0', '2.5']) {
+        type(/^Days before the bank/, days);
+        press('Check change');
+        expect(plain(dialog().getByText(/^Enter a value/).textContent)).toBe(
+          'Enter a value from 1 day to 14 days.',
+        );
+      }
+      expect(call).not.toHaveBeenCalled();
+    });
+
+    it('says who it is for and shows no sales, because it touches none', async () => {
+      mount();
+      await open(shown);
+      await screen.findByRole('button', { name: 'Schedule' });
+      expect(sent(PREVIEWS)[0]?.[2]).toMatchObject({
+        setting: 'dispute-lead-days',
+        value: { leadDays: 5 },
+      });
+      const text = plain(screen.getByRole('dialog').textContent);
+      expect(text).toContain('5 days before the bank’s date');
+      expect(text).toContain('Applies to all 200 sellers.');
+      expect(text).toContain('Open disputes keep the deadline they have.');
+      expect(text).toContain('Sellers are told in their panel on the day it starts.');
+      expect(dialog().queryByRole('table')).toBeNull();
+    });
+
+    it('offers the next day without a word about a notice when midnight is too near', async () => {
+      mount();
+      await open({ ...shown, tooEarly: true, earliestDay: '2026-12-29' });
+      await screen.findByRole('button', { name: 'Start on 29 December 2026' });
+      expect(dialog().getByText(/^This day is too near now\./)).toBeTruthy();
+      expect(dialog().queryByText(/of notice/)).toBeNull();
+    });
+  });
+
   it('keeps nothing of an outdated page: it offers to read it again', async () => {
     mount();
     press('Change General rate');
@@ -293,7 +365,11 @@ describe('cancelling', () => {
   it('is not offered when the start is too near', () => {
     mount({
       ...PENDING,
-      settings: [{ ...PENDING.settings[0]!, next: { ...NEXT, cancellable: false } }, EXCLUSIVE],
+      settings: [
+        { ...PENDING.settings[0]!, next: { ...NEXT, cancellable: false } },
+        EXCLUSIVE,
+        DEADLINE,
+      ],
     });
     press('View the next change: General rate');
     expect(dialog().queryByRole('button', { name: /Cancel/ })).toBeNull();
@@ -315,6 +391,8 @@ describe('the words of a typed number and of a failure', () => {
     [months, '60', 60],
     [months, '1.5', null],
     [months, '0', null],
+    [DEADLINE.fields[0]!, '14', 14],
+    [DEADLINE.fields[0]!, '15', null],
   ])('reads %o %s as %s', (field, text, value) => {
     expect(typedValue(field, text)).toBe(value);
   });

@@ -39,6 +39,7 @@ import {
   COMMISSION_DECISION_CODES,
   COMMISSION_SETTING_CODES,
   SELLER_COMMISSION_RATE_CHANGED,
+  SELLER_DISPUTE_DEADLINE_CHANGED,
   ADMIN_EMAIL_CODE_CAP,
   ADMIN_SELLER_REFUND_LIMIT_REACHED,
   ADMIN_ASSISTANT_SPEND_CAP_REACHED,
@@ -326,6 +327,11 @@ describe('parseNoticeParams', () => {
       "a seller's commission notice without a rate",
       SELLER_COMMISSION_RATE_CHANGED,
       { moment: 'scheduled', fromBps: 1500, startsOn: 20270301 },
+    ],
+    [
+      'a dispute deadline notice with an unknown change',
+      SELLER_DISPUTE_DEADLINE_CHANGED,
+      { change: 'sooner', startsOn: 20270301 },
     ],
     [
       'a spend cap notice with an unknown cap',

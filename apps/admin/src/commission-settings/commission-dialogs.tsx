@@ -19,7 +19,7 @@ import {
   type CommissionSetting,
   type NextCommission,
 } from './types.ts';
-import { inputText, typedValue, useCommissionWords } from './values.ts';
+import { inputText, isWhole, typedValue, useCommissionWords } from './values.ts';
 
 const HOURS_A_DAY = 24;
 
@@ -70,6 +70,8 @@ export function CommissionChangeDialog({
 
   const tried = tries > 0;
   const name = t(`setting.${setting.setting}.name`);
+  /** Neither way costs sellers money: it waits only for the next day. */
+  const neutral = setting.fields.every(({ higherIsWorse }) => higherIsWorse === null);
   const firstDay = firstStartDay(page.now, timeZone);
   const values = typed.map((text, i) => typedValue(setting.fields[i]!, text));
   const same = setting.fields.every((field, i) => values[i] === setting.value?.[field.name]);
@@ -160,7 +162,7 @@ export function CommissionChangeDialog({
               key={field.name}
               label={t(`field.${field.name}.label`)}
               help={t(`field.${field.name}.help`)}
-              inputMode={field.name === 'months' ? 'numeric' : 'decimal'}
+              inputMode={isWhole(field.name) ? 'numeric' : 'decimal'}
               autoComplete="off"
               dir="ltr"
               value={typed[i]}
@@ -187,7 +189,8 @@ export function CommissionChangeDialog({
             onChange={(event) => setDay(event.target.value)}
           />
           <p className="m-0 text-sm text-fg-muted">
-            {t(`setting.${setting.setting}.who`)} {t('change.notice')}
+            {t(`setting.${setting.setting}.who`)}{' '}
+            {t(neutral ? 'change.notice-none' : 'change.notice')}
           </p>
         </div>
       </Dialog>
@@ -234,10 +237,14 @@ export function CommissionChangeDialog({
         {refusal}
         {tooEarly ? (
           <Banner tone="attention">
-            {t(worseForSellers ? 'review.early-worse' : 'review.early-better', {
-              days,
-              day: dayText(earliestDay),
-            })}
+            {t(
+              neutral
+                ? 'review.early-none'
+                : worseForSellers
+                  ? 'review.early-worse'
+                  : 'review.early-better',
+              { days, day: dayText(earliestDay) },
+            )}
           </Banner>
         ) : null}
         <dl className="m-0 flex flex-col gap-3 wrap-anywhere">
@@ -252,7 +259,8 @@ export function CommissionChangeDialog({
             </Line>
           )}
         </dl>
-        <SalesOfChange preview={preview} />
+        <SellersOfChange preview={preview} />
+        {preview.sales === null ? null : <SalesOfChange preview={preview} sales={preview.sales} />}
         {tooEarly ? null : (
           <>
             <Banner tone="info">
@@ -281,11 +289,32 @@ function Line({ label, children }: { readonly label: string; readonly children: 
   );
 }
 
+/** How many sellers the change touches. */
+function SellersOfChange({
+  preview: { setting, sellers },
+}: {
+  readonly preview: CommissionPreview;
+}) {
+  const t = useTranslations('commission-settings.sales');
+  return (
+    <p className="m-0 text-sm">
+      {sellers === null
+        ? t('sellers-unknown')
+        : t(`sellers-${setting}`, { touched: sellers.touched, all: sellers.all })}
+    </p>
+  );
+}
+
 /** What the change would have done to the sales of the last days: a comparison, not a forecast. */
-function SalesOfChange({ preview }: { readonly preview: CommissionPreview }) {
+function SalesOfChange({
+  preview: { setting, currency },
+  sales,
+}: {
+  readonly preview: CommissionPreview;
+  readonly sales: NonNullable<CommissionPreview['sales']>;
+}) {
   const t = useTranslations('commission-settings.sales');
   const locale = useLocale();
-  const { sellers, sales, currency } = preview;
   const money = (minor: string) => formatMinor(minor, currency, locale);
   const sums = [
     ...(sales.standard === null ? [] : [{ of: 'standard', sum: sales.standard }]),
@@ -295,11 +324,6 @@ function SalesOfChange({ preview }: { readonly preview: CommissionPreview }) {
   return (
     <section className="flex flex-col gap-2">
       <h3 className="m-0 text-sm font-semibold">{t('title', { days: sales.days })}</h3>
-      <p className="m-0 text-sm">
-        {sellers === null
-          ? t('sellers-unknown')
-          : t(`sellers-${preview.setting}`, { touched: sellers.touched, all: sellers.all })}
-      </p>
       <div className="overflow-x-auto rounded-md border border-line">
         <table className="w-full text-sm">
           <caption className="sr-only">{t('title', { days: sales.days })}</caption>
@@ -331,7 +355,7 @@ function SalesOfChange({ preview }: { readonly preview: CommissionPreview }) {
         </table>
       </div>
       <p className="m-0 text-sm text-fg-muted">
-        {t(`note-${preview.setting}`)}
+        {t(`note-${setting}`)}
         {sales.rewarded.lines === 0
           ? null
           : ` ${t('rewarded', { base: money(sales.rewarded.base) })}`}

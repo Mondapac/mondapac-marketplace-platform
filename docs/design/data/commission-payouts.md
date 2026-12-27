@@ -340,14 +340,15 @@ DESC)`): one row per permit an admin gave; append-only for every role, the newes
 have more than one when the bank account or the limit changed before the approval, so the key is not the
 primary key. It holds the keyed hash of the bank account, never its number.
 
-### 3.15 `market_commission_versions` (ADR-0077; migration 20261225188900)
+### 3.15 `market_commission_versions` (ADR-0077; migration 20261225188900; `lead_days` with 20261225191000)
 One row per decision about a Market's commission value. Nothing here is in force by a status: the version with the latest start not after an instant holds at that instant.
 
 | Column | Meaning |
 |---|---|
-| `setting` | `general-rate` or `exclusive-customer`; a CHECK ties each to its own value columns |
+| `setting` | `general-rate`, `exclusive-customer` or `dispute-lead-days`; a CHECK ties each to its own value columns |
 | `rate_bps` | general rate, 0 to 3000 |
 | `reduction_bps`, `floor_bps`, `months` | the exclusive rule: all three, or none (no lower commission) |
+| `lead_days` | whole days before the bank's date that a seller's dispute deadline falls, 1 to 14 |
 | `starts_at`, `supersedes_id`, `scheduled_by`, `reason` | all four, or none in the first version (the Market file's value, copied by the first change) |
 | `cancelled_at`, `cancelled_by`, `cancel_reason` | all three, or none; only before the start |
 
@@ -372,6 +373,17 @@ One row per decision about a Market's commission value. Nothing here is in force
 | 25% (125,000 commission lines) | parallel scan of the table, 67 to 80 ms | the same, 63 ms |
 
   So it pays once the ledger is much longer than 30 days, and costs 62 MB per million rows. Measure again on real data.
+
+### 3.17 `dispute_cases.seller_lead_days` (commission settings PR 4; migration 20261225191000)
+- The lead days a dispute was opened with, 1 to 14. The days and not a date: the bank can move its own date, and the seller's zone
+  belongs to `sellers`. Set on the first insert; the application has no right to update it, and the guard of the table refuses a
+  change of a set value for every role, the owner included.
+- Nullable for now. The release before does not write it, so a case it stores while both run has none and is read with the
+  first value of the setting. The backfill and `NOT NULL` come in a later release (`FE-20261227-dispute-lead-days-not-null`):
+  the guard lets a null become a value.
+- The migration gave every AU case 3, the value the Market file always had. The seller task counts cases grouped by
+  (`evidence_due_by`, `seller_lead_days`) and works out the deadline of each group; no new index, a seller has few open disputes.
+- The migration back is refused once a version of `dispute-lead-days` exists: the older code would show other dates.
 
 ## 4. What is never stored
 

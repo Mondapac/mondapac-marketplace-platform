@@ -16,6 +16,7 @@ export class ConfigCommissionPolicy implements CommissionPolicy {
     return {
       generalRateBps: settings.defaultRateBps,
       exclusiveRule: settings.exclusiveCustomer ?? null,
+      disputeLeadDays: settings.sellerDisputeLeadDays,
     };
   }
 
@@ -28,7 +29,6 @@ export class ConfigCommissionPolicy implements CommissionPolicy {
       currency: config.defaultCurrency,
       timeZone: config.timezone,
       rewardsAllowed: config.promotions?.gstRulingConfirmed === true,
-      sellerDisputeLeadDays: settings.sellerDisputeLeadDays,
     };
   }
 }

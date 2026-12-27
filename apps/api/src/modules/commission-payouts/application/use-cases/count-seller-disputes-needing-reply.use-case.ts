@@ -1,3 +1,4 @@
+import { Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import {
   UseCase,
@@ -14,13 +15,13 @@ import type {
   WorkQueueCountQuery,
 } from '../../../../platform/work-queue/work-queue-count';
 import { COMMISSION_PAYOUTS_EARNINGS_VIEW } from '../../contracts/permissions';
-import {
-  sellerDeadlinePassedBefore,
-  sellerDisputeDeadline,
-  type SellerDeadlineRule,
-} from '../../domain/seller-dispute';
+import { sellerDisputeDeadline } from '../../domain/seller-dispute';
 import type { CommissionPayoutsWorkQueueCountReader } from '../ports/work-queue-count.reader';
-import { sellerDeadlineRule, type SellerDeadlineDependencies } from '../seller-deadline-rule';
+import {
+  firstLeadDays,
+  sellerDeadlineZone,
+  type SellerDeadlineDependencies,
+} from '../seller-deadline-rule';
 
 /**
  * `commission-payouts.count-seller-disputes-needing-reply` (dashboards upgrade, phase 1, seller tasks): the disputes on the seller's own orders that need a response (the `needs-response` bucket).
@@ -58,20 +59,28 @@ export class CountSellerDisputesNeedingReply extends UseCase<
       this.deps,
       context,
       query,
-      async (counts, sellerId, rule: SellerDeadlineRule | null) => {
-        const found = await counts.sellerDisputesNeedingReply(
-          context.market,
-          sellerId,
-          rule === null ? query.now : sellerDeadlinePassedBefore(query.now, rule),
-        );
-        // Without a rule there is no deadline to tell: the bank's own must not stand in for it.
-        if (rule === null) return { count: found.count, overdue: 0, oldestAt: null };
-        return {
-          ...found,
-          oldestAt: found.oldestAt === null ? null : sellerDisputeDeadline(found.oldestAt, rule),
-        };
+      async (counts, sellerId, zone: string) => {
+        const found = await counts.sellerDisputesNeedingReply(context.market, sellerId);
+        const first = found.some(({ leadDays }) => leadDays === null)
+          ? await firstLeadDays(this.deps, context.market)
+          : null;
+        let count = 0;
+        let overdue = 0;
+        let oldestAt: Temporal.Instant | null = null;
+        for (const dates of found) {
+          count += dates.count;
+          const leadDays = dates.leadDays ?? first;
+          // Without lead days there is no deadline to tell: the bank's own must not stand in for it.
+          if (dates.evidenceDueBy === null || leadDays === null) continue;
+          const deadline = sellerDisputeDeadline(dates.evidenceDueBy, { leadDays, zone });
+          if (Temporal.Instant.compare(deadline, query.now) < 0) overdue += dates.count;
+          if (oldestAt === null || Temporal.Instant.compare(deadline, oldestAt) < 0) {
+            oldestAt = deadline;
+          }
+        }
+        return { count, overdue, oldestAt };
       },
-      (sellerId) => sellerDeadlineRule(this.deps, context, sellerId),
+      (sellerId) => sellerDeadlineZone(this.deps, context, sellerId),
     );
   }
 }

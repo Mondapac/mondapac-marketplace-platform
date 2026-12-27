@@ -184,6 +184,7 @@ describe.each(TEST_MARKETS)('the commission of market %s as a setting', (code) =
         next: null,
       },
       { setting: 'exclusive-customer', value: rule, since: null, versionId: null, next: null },
+      { setting: 'dispute-lead-days', value: { leadDays: first.disputeLeadDays }, next: null },
     ]);
     expect(shown).toMatchObject({ currency, timeZone, versions: [], sellersWithOwnRate: 1 });
     expect(shown.safety).toEqual(new ConfigSafetyLimits(markets).of(market));
@@ -206,7 +207,8 @@ describe.each(TEST_MARKETS)('the commission of market %s as a setting', (code) =
       sellers: { touched: 2, all: 3 },
       sales: { days: 30, standard: { lines: 4, base: 100_000n } },
     });
-    expect(shown.value.sales.standard!.after - shown.value.sales.standard!.now).toBe(1_000n);
+    const standard = shown.value.sales!.standard!;
+    expect(standard.after - standard.now).toBe(1_000n);
     expect(preview.asked).toEqual([{ currency, since: T0.subtract({ hours: 720 }).toString() }]);
     expect([versions.rows, audit, outbox.events, stepUp.spent]).toEqual([[], [], [], []]);
   });
@@ -288,6 +290,55 @@ describe.each(TEST_MARKETS)('the commission of market %s as a setting', (code) =
     expect(await schedule({ ...other, startsOn: dayIn(31) })).toMatchObject({ ok: true });
   });
 
+  describe('of the lead days of disputes', () => {
+    const lead = (leadDays: number, over: object = {}) => ({
+      setting: 'dispute-lead-days',
+      value: { leadDays },
+      startsOn: dayIn(1),
+      ...over,
+    });
+    const days = first.disputeLeadDays;
+
+    it('may start the next day either way, touches every seller and no sales', async () => {
+      preview.ownRate = [SELLER_B];
+      for (const next of [days + 2, days - 1]) {
+        expect(await show(lead(next))).toMatchObject({
+          ok: true,
+          value: {
+            before: { leadDays: days },
+            after: { leadDays: next },
+            worseForSellers: false,
+            noticeHours: 0,
+            tooEarly: false,
+            earliestDay: dayIn(1),
+            sellers: { touched: 3, all: 3 },
+            sales: null,
+          },
+        });
+      }
+      expect(preview.asked).toEqual([]);
+      expect(await schedule(lead(days + 2, { startsOn: dayIn(0) }))).toEqual(
+        invalid('startsOn', 'notice'),
+      );
+      expect(await schedule(lead(15))).toEqual(invalid('value.leadDays', 'range'));
+    });
+
+    it('keeps the first value, audits both, and tells sellers once it holds, never before', async () => {
+      const versionId = await scheduled(lead(days + 2));
+      expect(versions.rows.map(({ value }) => value)).toEqual([
+        { leadDays: days },
+        { leadDays: days + 2 },
+      ]);
+      expect(audit).toMatchObject([
+        { before: { leadDays: days }, after: { leadDays: days + 2, worseForSellers: false } },
+      ]);
+      expect((await viewed()).settings[2]).toMatchObject({ next: { sellersTold: false } });
+      expect(await due()).toEqual([]);
+      clock.set(midnight(dayIn(1)));
+      expect(await due()).toEqual([[versionId, 'dispute-lead-days', 'started']]);
+    });
+  });
+
   it('refuses what is no change, no value, no day, no reason or no setting', async () => {
     expect(await schedule({ value: { rateBps: rate } })).toEqual(invalid('value', 'unchanged'));
     expect(await schedule({ value: { rateBps: 3001 } })).toEqual(invalid('value.rateBps', 'range'));
@@ -354,7 +405,7 @@ describe.each(TEST_MARKETS)('the commission of market %s as a setting', (code) =
       err({ code: 'commission-payouts.market-commission-started' }),
     );
     expect(await viewed()).toMatchObject({
-      settings: [{ next: { id: again, cancellable: false, sellersTold: true } }, {}],
+      settings: [{ next: { id: again, cancellable: false, sellersTold: true } }, {}, {}],
       versions: [
         { id: again, state: 'scheduled', scheduledBy: 'Sara', cancelled: null },
         { id: versionId, state: 'cancelled', cancelled: { by: 'Sara', reason: REASON } },

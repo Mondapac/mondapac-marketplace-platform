@@ -66,6 +66,12 @@ export interface DisputeCase {
   readonly openedAt: Temporal.Instant;
   /** When this module first saw the case closed. */
   readonly closedAt: Temporal.Instant | null;
+  /**
+   * Whole days before the bank's date that a seller's own deadline falls, kept from the first sight on:
+   * a later change of the setting never moves a date a seller was given. Null: stored before the
+   * setting could change, or a Market without one.
+   */
+  readonly sellerLeadDays: number | null;
   readonly bucket: DisputeBucket;
   readonly lastSyncedVersion: number;
   readonly createdAt: Temporal.Instant;

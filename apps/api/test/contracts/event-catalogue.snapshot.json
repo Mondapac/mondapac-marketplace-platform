@@ -630,7 +630,7 @@
     "aggregateType": "market-commission-version",
     "fields": {
       "versionId": "id",
-      "setting": "enumOf(general-rate|exclusive-customer)",
+      "setting": "enumOf(general-rate|exclusive-customer|dispute-lead-days)",
       "decision": "enumOf(scheduled|cancelled|started)"
     }
   },

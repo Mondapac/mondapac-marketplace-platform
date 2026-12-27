@@ -159,11 +159,31 @@ describe.each(TEST_MARKETS)('a change of the commission in market %s (database)'
     const read = await inUnit(() => versions.versions(market));
     expect(read.generalRate).toHaveLength(2);
     expect(await view()).toMatchObject({
-      settings: [{ versionId: copy.id, next: { id, cancellable: true } }, { versionId: null }],
+      settings: [
+        { versionId: copy.id, next: { id, cancellable: true } },
+        { versionId: null },
+        { versionId: null },
+      ],
       versions: [{ id, state: 'scheduled' }],
     });
     expect(await inUnit(() => versions.find(other, id), other)).toBeNull();
     expect(await inUnit(() => versions.history(other, 10), other)).toEqual([]);
+  });
+
+  it('stores the lead days of disputes the same way, from the next day on', async () => {
+    const result = await new ScheduleMarketCommission(gate, deps).execute(admin, {
+      setting: 'dispute-lead-days',
+      value: { leadDays: 5 },
+      startsOn: dayIn(2),
+      followsId: null,
+      reason: REASON,
+    });
+    expect(result).toMatchObject({ ok: true });
+    const live = await inUnit(() => versions.live(market));
+    expect(live.map(({ value }) => value)).toEqual(
+      expect.arrayContaining([{ leadDays: first.disputeLeadDays }, { leadDays: 5 }]),
+    );
+    expect(await inUnit(() => versions.disputeLeadDays(market))).toHaveLength(2);
   });
 
   it('cancels it once and lets the next one follow the same version', async () => {

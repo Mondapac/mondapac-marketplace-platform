@@ -30,7 +30,7 @@ model CommissionPayoutsMarketCommissionVersion {
   id           String    @id @db.Uuid
   marketId     String    @map("market_id") @db.VarChar(8)
   tenantId     String    @map("tenant_id")
-  /// `general-rate` or `exclusive-customer` (CHECK).
+  /// `general-rate`, `exclusive-customer` or `dispute-lead-days` (CHECK).
   setting      String
   /// `general-rate` only: 0 to 3000 basis points.
   rateBps      Int?      @map("rate_bps")
@@ -38,6 +38,8 @@ model CommissionPayoutsMarketCommissionVersion {
   reductionBps Int?      @map("reduction_bps")
   floorBps     Int?      @map("floor_bps")
   months       Int?
+  /// `dispute-lead-days` only: 1 to 14 whole days before the bank's date (commission settings PR 4).
+  leadDays     Int?      @map("lead_days")
   /// Null on the first version of a setting only.
   startsAt     DateTime? @map("starts_at") @db.Timestamptz(6)
   /// The version this one follows; null on the first version only.
@@ -406,6 +408,10 @@ model CommissionPayoutsDisputeCase {
   openedAt          DateTime  @map("opened_at") @db.Timestamptz(6)
   /// When this module first saw the case closed; null while open.
   closedAt          DateTime? @map("closed_at") @db.Timestamptz(6)
+  /// Whole days before the bank's date that a seller's own deadline falls (1 to 14, CHECK): the Market's
+  /// value on the day the dispute was opened. Set on insert and never changed (trigger); null only on a
+  /// case stored by the release before migration 20261225191000.
+  sellerLeadDays    Int?      @map("seller_lead_days")
   /// needs-response, under-review, decision-needed, won or closed (CHECK).
   bucket            String
   /// The payments version the snapshot came from; an older read never replaces a newer one.

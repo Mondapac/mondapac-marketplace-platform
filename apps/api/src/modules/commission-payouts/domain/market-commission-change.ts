@@ -1,5 +1,6 @@
 import { Temporal } from '@mondapac/shared-kernel';
 import type { Id } from '@mondapac/shared-kernel';
+import { MAX_DISPUTE_LEAD_DAYS, MIN_DISPUTE_LEAD_DAYS } from './seller-dispute';
 import {
   MAX_RATE_BPS,
   exclusiveRateBps,
@@ -10,8 +11,12 @@ import {
 // A change of a Market commission value (ADR-0077; commission and payout settings PR 2): what an admin may
 // ask for, whether it is worse for sellers, and how long before its start it has to be decided.
 
-/** The two settings, in the page's order. */
-export const MARKET_COMMISSION_SETTINGS = ['general-rate', 'exclusive-customer'] as const;
+/** The settings, in the page's order. */
+export const MARKET_COMMISSION_SETTINGS = [
+  'general-rate',
+  'exclusive-customer',
+  'dispute-lead-days',
+] as const;
 export type MarketCommissionSetting = (typeof MARKET_COMMISSION_SETTINGS)[number];
 
 export const isMarketCommissionSetting = (value: unknown): value is MarketCommissionSetting =>
@@ -21,14 +26,19 @@ export const isMarketCommissionSetting = (value: unknown): value is MarketCommis
 export type MarketCommissionValue =
   | { readonly rateBps: number }
   | (ExclusiveCommissionRule & { readonly rateBps?: undefined })
+  /** Whole days before the bank's date that a seller's own dispute deadline falls. */
+  | { readonly leadDays: number; readonly rateBps?: undefined }
   | null;
 
 export interface CommissionField {
-  readonly name: 'rateBps' | 'reductionBps' | 'floorBps' | 'months';
+  readonly name: 'rateBps' | 'reductionBps' | 'floorBps' | 'months' | 'leadDays';
   readonly min: number;
   readonly max: number;
-  /** Whether a seller keeps less when this number goes up. */
-  readonly higherIsWorse: boolean;
+  /**
+   * Whether a seller keeps less when this number goes up. Null: neither way costs a seller money, so a
+   * change waits for nothing and sellers are told once it holds.
+   */
+  readonly higherIsWorse: boolean | null;
 }
 
 /** The fields of each setting with their limits: the CHECKs of the table hold the same numbers. */
@@ -40,6 +50,15 @@ export const COMMISSION_FIELDS: Readonly<
     { name: 'reductionBps', min: 1, max: 10_000, higherIsWorse: false },
     { name: 'floorBps', min: 0, max: MAX_RATE_BPS, higherIsWorse: true },
     { name: 'months', min: 1, max: 60, higherIsWorse: false },
+  ],
+  'dispute-lead-days': [
+    {
+      name: 'leadDays',
+      min: MIN_DISPUTE_LEAD_DAYS,
+      max: MAX_DISPUTE_LEAD_DAYS,
+      // Design v3, "the rest": it moves no money and never touches a dispute that is open.
+      higherIsWorse: null,
+    },
   ],
 };
 
@@ -97,7 +116,7 @@ export function parseCommissionValue(
   return { value: value as unknown as NonNullable<MarketCommissionValue>, issues: null };
 }
 
-export type ChangeDirection = 'worse' | 'better' | 'same';
+export type ChangeDirection = 'worse' | 'better' | 'neutral' | 'same';
 
 /** What a change does to a seller, field by field. A first lower commission is better in every field. */
 export function directionsOf(
@@ -109,6 +128,7 @@ export function directionsOf(
     const from = fieldOf(before, name);
     const to = fieldOf(after, name);
     if (from === to) return { field: name, direction: 'same' };
+    if (higherIsWorse === null) return { field: name, direction: 'neutral' };
     // No lower commission at all is the worst a rule can be.
     if (from === null) return { field: name, direction: 'better' };
     if (to === null) return { field: name, direction: 'worse' };
@@ -129,8 +149,12 @@ export const sameValue = (
   b: MarketCommissionValue,
 ): boolean => directionsOf(setting, a, b).every(({ direction }) => direction === 'same');
 
-export const noticeHoursOf = (worse: boolean): number =>
-  worse ? WORSE_NOTICE_HOURS : BETTER_NOTICE_HOURS;
+/** How long before its start a change has to be decided: its strictest field counts. */
+export function noticeHoursOf(directions: ReturnType<typeof directionsOf>): number {
+  const has = (wanted: ChangeDirection) => directions.some(({ direction }) => direction === wanted);
+  if (has('worse')) return WORSE_NOTICE_HOURS;
+  return has('better') ? BETTER_NOTICE_HOURS : 0;
+}
 
 /** Midnight (or the first moment) of a day `YYYY-MM-DD` in the Market's zone; null: no such day. */
 export function startOfDay(day: unknown, timeZone: string): Temporal.Instant | null {
@@ -248,12 +272,19 @@ export interface SalesPreview {
 
 const EMPTY: CommissionSum = { lines: 0, base: 0n, now: 0n, after: 0n };
 
+/** The settings that change the commission of a sale; the others have no sales to show. */
+export const COMMISSION_SETTINGS = ['general-rate', 'exclusive-customer'] as const;
+export type CommissionSetting = (typeof COMMISSION_SETTINGS)[number];
+
+export const touchesSales = (setting: MarketCommissionSetting): setting is CommissionSetting =>
+  COMMISSION_SETTINGS.includes(setting as CommissionSetting);
+
 /**
  * The preview of a change. `rule` is the lower commission in force: a change of the general rate moves
  * it too. A change of the rule is worked out as if every exclusive customer had joined after it.
  */
 export function previewSales(
-  setting: MarketCommissionSetting,
+  setting: CommissionSetting,
   values: {
     readonly before: MarketCommissionValue;
     readonly after: MarketCommissionValue;
@@ -264,7 +295,7 @@ export function previewSales(
   const general = setting === 'general-rate';
   const rateOf = (value: MarketCommissionValue): number => fieldOf(value, 'rateBps') ?? 0;
   const ruleOf = (value: MarketCommissionValue): ExclusiveCommissionRule | null =>
-    value === null || value.rateBps !== undefined ? null : value;
+    value !== null && 'reductionBps' in value ? value : null;
   const lowered = (rateBps: number, rule: ExclusiveCommissionRule | null) =>
     rule === null ? rateBps : exclusiveRateBps(rateBps, rule);
   let standard = EMPTY;

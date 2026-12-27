@@ -125,7 +125,10 @@ import {
   SellerDisputesController,
 } from './presentation/dispute.controller';
 import { PAYOUT_TERMS_RESOLVER } from './application/payout-terms-resolver';
-import { MARKET_COMMISSION_READER } from './application/market-commission-reader';
+import {
+  MARKET_COMMISSION_READER,
+  type MarketCommissionReader,
+} from './application/market-commission-reader';
 import type { MarketCommissionDependencies } from './application/market-commission-flow';
 import {
   COMMISSION_PREVIEW_READER,
@@ -277,7 +280,7 @@ const DISPUTE_PORTS: readonly [keyof DisputeDependencies, InjectionToken][] = [
   ['sellerNames', SELLER_NAMES],
   ['orderLabels', ORDER_LABELS],
   ['adminNames', ADMIN_NAMES],
-  ['policy', COMMISSION_POLICY],
+  ['marketCommission', MARKET_COMMISSION_READER],
   ['access', SELLER_PAYOUT_ACCESS],
   ['outbox', OUTBOX_WRITER],
   ['securityEvents', SECURITY_EVENTS],
@@ -598,16 +601,17 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         USE_CASE_GATE,
         UNIT_OF_WORK,
         COMMISSION_PAYOUTS_WORK_QUEUE_COUNT_READER,
-        COMMISSION_POLICY,
+        MARKET_COMMISSION_READER,
         SELLER_PAYOUT_ACCESS,
       ],
       useFactory: (
         gate: UseCaseGate,
         unitOfWork: UnitOfWork,
         counts: CommissionPayoutsWorkQueueCountReader,
-        policy: CommissionPolicy,
+        marketCommission: MarketCommissionReader,
         access: SellerPayoutAccess,
-      ) => new CountSellerDisputesNeedingReply(gate, { unitOfWork, counts, policy, access }),
+      ) =>
+        new CountSellerDisputesNeedingReply(gate, { unitOfWork, counts, marketCommission, access }),
     },
     {
       provide: ViewMoneyToSellers,

@@ -70,7 +70,7 @@ describe.each(TEST_MARKETS)('dashboard seller tasks in market %s (database)', (c
     if (!result.ok) throw new Error('unit failed');
     return result.value;
   };
-  const read = async (work: () => Promise<WorkQueueCount>): Promise<WorkQueueCount> => {
+  const read = async <T = WorkQueueCount>(work: () => Promise<T>): Promise<T> => {
     const result = await db.unitOfWork.run(market, async () => ok(await work()), {
       readOnly: true,
     });
@@ -463,6 +463,7 @@ describe.each(TEST_MARKETS)('dashboard seller tasks in market %s (database)', (c
       evidenceDueBy: Temporal.Instant | null,
       bucket: 'needs-response' | 'under-review' = 'needs-response',
       twoOrders = false,
+      sellerLeadDays: number | null = 3,
     ) => {
       const disputeId = randomUUID() as Id<'Dispute'>;
       const c: DisputeCase = {
@@ -476,6 +477,7 @@ describe.each(TEST_MARKETS)('dashboard seller tasks in market %s (database)', (c
         outcome: null,
         reason: 'fraudulent',
         evidenceDueBy,
+        sellerLeadDays,
         fundsWithdrawn: false,
         fundsWithdrawnAt: null,
         fundsReinstated: false,
@@ -509,30 +511,32 @@ describe.each(TEST_MARKETS)('dashboard seller tasks in market %s (database)', (c
       });
     };
     const nearest = NOW.subtract({ hours: 30 });
-    await dispute(seller, nearest, 'needs-response', true); // overdue, the nearest; two holds
-    await dispute(seller, NOW.subtract(MS)); // just past: overdue
-    await dispute(seller, NOW); // due now: counted, not overdue
-    await dispute(seller, null); // no deadline: counted, none overdue
+    await dispute(seller, nearest, 'needs-response', true); // two holds, one dispute
+    await dispute(seller, nearest);
+    await dispute(seller, nearest, 'needs-response', false, 5); // the same date, other lead days
+    await dispute(seller, NOW, 'needs-response', false, null); // stored by the release before
+    await dispute(seller, null); // no deadline: still counted
     await dispute(seller, NOW.subtract({ hours: 40 }), 'under-review'); // another bucket
     await dispute(other, NOW.subtract({ hours: 50 })); // another seller
 
-    expect(await read(() => commission.sellerDisputesNeedingReply(market, seller, NOW))).toEqual({
-      count: 4,
-      overdue: 2,
-      oldestAt: nearest,
-    });
-    // The holds of those disputes are the seller's active holds too (6 of them, all old).
+    const dates = await read(() => commission.sellerDisputesNeedingReply(market, seller));
+    expect(dates).toHaveLength(4);
+    expect(dates).toEqual(
+      expect.arrayContaining([
+        { evidenceDueBy: nearest, leadDays: 3, count: 2 },
+        { evidenceDueBy: nearest, leadDays: 5, count: 1 },
+        { evidenceDueBy: NOW, leadDays: null, count: 1 },
+        { evidenceDueBy: null, leadDays: 3, count: 1 },
+      ]),
+    );
+    // The holds of those disputes are the seller's active holds too (7 of them, all old).
     expect(await read(() => commission.sellerPayoutHolds(market, seller, STALE))).toEqual({
-      count: 6,
-      overdue: 6,
+      count: 7,
+      overdue: 7,
       oldestAt: opened,
     });
     const fresh = ids.next<'Seller'>();
-    expect(await read(() => commission.sellerDisputesNeedingReply(market, fresh, NOW))).toEqual({
-      count: 0,
-      overdue: 0,
-      oldestAt: null,
-    });
+    expect(await read(() => commission.sellerDisputesNeedingReply(market, fresh))).toEqual([]);
   });
 
   it("counts the seller's published reviews without the shop's published reply", async () => {

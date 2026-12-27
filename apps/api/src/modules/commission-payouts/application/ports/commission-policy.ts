@@ -19,8 +19,6 @@ export interface CommissionSettings {
    * gstRulingConfirmed`, the build brief's R12); while it is not, no commission reward is given or used.
    */
   readonly rewardsAllowed: boolean;
-  /** How many days before the bank's date a seller's own dispute deadline falls (AU 3). */
-  readonly sellerDisputeLeadDays: number;
 }
 
 /**
@@ -32,6 +30,8 @@ export interface FirstCommissionValues {
   readonly generalRateBps: number;
   /** The lower commission for a seller's exclusive customer; null: none in this Market. */
   readonly exclusiveRule: ExclusiveCommissionRule | null;
+  /** How many days before the bank's date a seller's own dispute deadline falls (AU 3). */
+  readonly disputeLeadDays: number;
 }
 
 export interface CommissionPolicy {

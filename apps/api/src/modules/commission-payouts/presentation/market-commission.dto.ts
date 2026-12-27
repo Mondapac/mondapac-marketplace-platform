@@ -18,7 +18,7 @@ const VALUE = {
   additionalProperties: { type: 'number' },
   example: { rateBps: 1600 },
   description:
-    'Every number of the setting: `rateBps`, or `reductionBps`, `floorBps` and `months`.',
+    'Every number of the setting: `rateBps`; or `reductionBps`, `floorBps` and `months`; or `leadDays`.',
 } as const;
 const NULLABLE_VALUE = {
   ...VALUE,
@@ -40,11 +40,17 @@ const numbers = (value: object | null): Numbers | null =>
   value === null ? null : { ...(value as Numbers) };
 
 export class CommissionFieldBody {
-  @ApiProperty({ enum: ['rateBps', 'reductionBps', 'floorBps', 'months'] }) name!: string;
+  @ApiProperty({ enum: ['rateBps', 'reductionBps', 'floorBps', 'months', 'leadDays'] })
+  name!: string;
   @ApiProperty() min!: number;
   @ApiProperty() max!: number;
-  @ApiProperty({ description: 'Whether a higher number is worse for sellers.' })
-  higherIsWorse!: boolean;
+  @ApiProperty({
+    type: Boolean,
+    nullable: true,
+    description:
+      'Whether a higher number is worse for sellers; null: neither way costs them money.',
+  })
+  higherIsWorse!: boolean | null;
 }
 
 export class NextMarketCommissionBody {
@@ -136,7 +142,7 @@ export class CancelMarketCommissionRequest {
 
 export class CommissionDirectionBody {
   @ApiProperty() field!: string;
-  @ApiProperty({ enum: ['worse', 'better', 'same'], description: 'For sellers.' })
+  @ApiProperty({ enum: ['worse', 'better', 'neutral', 'same'], description: 'For sellers.' })
   direction!: string;
 }
 
@@ -192,7 +198,12 @@ export class MarketCommissionPreviewBody {
     description: 'Approved sellers; null: they cannot be counted now.',
   })
   sellers!: TouchedSellersBody | null;
-  @ApiProperty({ type: SalesPreviewBody }) sales!: SalesPreviewBody;
+  @ApiProperty({
+    type: SalesPreviewBody,
+    nullable: true,
+    description: 'Null: the setting does not touch the commission of a sale.',
+  })
+  sales!: SalesPreviewBody | null;
 }
 
 export class MarketCommissionRefBody {
@@ -240,6 +251,13 @@ const sum = ({ lines, base, now, after }: CommissionSum): CommissionSumBody => (
   after: after.toString(),
 });
 
+const salesBody = (sales: NonNullable<MarketCommissionPreview['sales']>): SalesPreviewBody => ({
+  days: sales.days,
+  standard: sales.standard === null ? null : sum(sales.standard),
+  exclusive: sum(sales.exclusive),
+  rewarded: { lines: sales.rewarded.lines, base: sales.rewarded.base.toString() },
+});
+
 export const marketCommissionPreviewBody = (
   preview: MarketCommissionPreview,
 ): MarketCommissionPreviewBody => ({
@@ -256,13 +274,5 @@ export const marketCommissionPreviewBody = (
   currency: preview.currency,
   timeZone: preview.timeZone,
   sellers: preview.sellers === null ? null : { ...preview.sellers },
-  sales: {
-    days: preview.sales.days,
-    standard: preview.sales.standard === null ? null : sum(preview.sales.standard),
-    exclusive: sum(preview.sales.exclusive),
-    rewarded: {
-      lines: preview.sales.rewarded.lines,
-      base: preview.sales.rewarded.base.toString(),
-    },
-  },
+  sales: preview.sales === null ? null : salesBody(preview.sales),
 });
