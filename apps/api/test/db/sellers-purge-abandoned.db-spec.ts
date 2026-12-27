@@ -13,6 +13,7 @@ import { Client } from 'pg';
 import sharp from 'sharp';
 import request from 'supertest';
 import { PurgeSellerDrafts } from '../../src/modules/catalog/application/use-cases/purge-seller-drafts.use-case';
+import { PurgeSellerCertificates } from '../../src/modules/certification/application/use-cases/purge-seller-certificates.use-case';
 import { SeedRoles } from '../../src/modules/identity/application/use-cases/seed-roles.use-case';
 import { MarketConfigIdentityPolicy } from '../../src/modules/identity/infrastructure/market-config-identity-policy';
 import { LEGAL_PAGE_VERSIONS } from '../../src/modules/legal';
@@ -85,7 +86,7 @@ const v7 = (): string => uuidV7(Date.now(), randomBytes(10));
 
 // The purge of applications that were never approved (sellers design 8.4; seller sign-up PR 0.6b) on
 // PostgreSQL, for both Market fixtures, in the whole application: real sign-up, real submission and
-// review, drafting on, and the events delivered to identity, legal, catalog and pricing. It shows that
+// review, drafting on, and the events delivered to identity, legal, catalog, pricing and certification. It shows that
 // everything of an abandoned application goes, table by table, and that nothing of a seller that is
 // approved, suspended, waiting or being decided ever does, by the job or by the application's own SQL.
 // The clock of the application moves; nothing waits. Runs on its own copy of the run database.
@@ -97,6 +98,9 @@ const T0 = '2026-10-08T00:00:00Z';
 
 /** One published claim term per Market: a store text is checked against the vocabulary. */
 const CLAIM_TERM = { AU: 'ausealed', ZZ: 'zzsealed' } as const;
+
+/** The shape of a sealed value, for rows this file writes itself. */
+const ENVELOPE = `v1.${'A'.repeat(48)}`;
 
 /** Store hours are on, with an ordinary week (the Market's switch starts off). */
 const MARKET_HOURS: MarketHours = {
@@ -228,10 +232,11 @@ describe.each(TEST_MARKETS)('purge of abandoned applications in market %s (datab
     retention = PERIODS;
   });
 
+  /** The certificate type of this Market, with one question to the seller, and one issuer of it. */
+  const [typeId, revisionId, issuerId, channelId] = [v7(), v7(), v7(), v7()];
+
   /** Publishes a vocabulary of one claim term in this Market's default locale (as the seed would). */
   async function seedClaimTerm(): Promise<void> {
-    const typeId = randomUUID();
-    const revisionId = randomUUID();
     const scope = [code, 'default'];
     const locale = code === 'AU' ? 'en' : 'ja';
     await owner.query('BEGIN');
@@ -263,8 +268,32 @@ describe.each(TEST_MARKETS)('purge of abandoned applications in market %s (datab
         [...scope, revisionId, locale, CLAIM_TERM[code]],
       );
       await owner.query(
+        `INSERT INTO certification.type_requirements
+           (market_id, tenant_id, type_revision_id, requirement_key, kind, required, position)
+         VALUES ($1, $2, $3, 'scope', 'confirmation', false, 1)`,
+        [...scope, revisionId],
+      );
+      await owner.query(
+        `INSERT INTO certification.type_requirement_texts
+           (market_id, tenant_id, type_revision_id, requirement_key, locale, title)
+         VALUES ($1, $2, $3, 'scope', $4, 'Covers the kitchen')`,
+        [...scope, revisionId, locale],
+      );
+      await owner.query(
         'UPDATE certification.certification_types SET published_revision_id = $1 WHERE id = $2',
         [revisionId, typeId],
+      );
+      await owner.query(
+        `INSERT INTO certification.issuers
+           (id, market_id, tenant_id, type_id, display_name, display_name_key, state,
+            expert_reference_ciphertext, state_changed_at, state_changed_by_kind, version, created_at)
+         VALUES ($1, $2, $3, $4, 'Authority', 'authority', 'active', $5, $6, 'seed', 1, $6)`,
+        [issuerId, ...scope, typeId, ENVELOPE, T0],
+      );
+      await owner.query(
+        `INSERT INTO certification.issuer_contact_channels (id, market_id, tenant_id, issuer_id, kind, value, created_at)
+         VALUES ($1, $2, $3, $4, 'web-page', 'https://authority.example.test', $5)`,
+        [channelId, ...scope, issuerId, T0],
       );
       await owner.query('COMMIT');
     } catch (error) {
@@ -586,6 +615,143 @@ describe.each(TEST_MARKETS)('purge of abandoned applications in market %s (datab
     await settle();
     return { productId, offerId };
   }
+
+  /** A certificate draft with a file, and a request for a missing issuer with a file, over HTTP. */
+  async function draftCertificate({ headers }: { readonly headers: Record<string, string> }) {
+    const send = (route: string, body: object) =>
+      http().post(`/certification/seller/${route}`).set(headers).send(body);
+    const created = await send('certificates', { typeCode: 'sp-claim' });
+    expect(created.status).toBe(201);
+    const { certificateId } = created.body as { certificateId: string };
+    const file = await send(`certificates/${certificateId}/documents`, await image(400, 300));
+    expect(file.status).toBe(201);
+    const asked = await send('issuer-requests', {
+      typeCode: 'sp-claim',
+      issuerName: 'Canary Authority',
+      ...(await image(300, 400)),
+    });
+    expect(asked.status).toBe(201);
+    return certificateId;
+  }
+
+  /** What the review of that certificate leaves: one submission answered, a second one waiting. */
+  async function reviewCertificate(sellerId: string, certificateId: string, outcome: string) {
+    const at = clock.now().toString();
+    const [answered, waiting] = [v7(), v7()];
+    const run = (text: string, values: unknown[]) => owner.query(text, values);
+    for (const [no, id] of [answered, waiting].entries()) {
+      await run(
+        `INSERT INTO certification.seller_certification_submissions
+           (id, market_id, tenant_id, seller_certification_id, seller_id, type_id, type_revision_id,
+            submission_no, kind, issuer_id, certificate_number_ciphertext, content_schema_version,
+            content_hash, submitted_zone, submitted_at, submitted_by_account_id)
+         VALUES ($1, $2, 'default', $3, $4, $5, $6, $7, 'initial', $8, $9, 1, $10, 'UTC', $11, $1)`,
+        [
+          id,
+          code,
+          certificateId,
+          sellerId,
+          typeId,
+          revisionId,
+          no + 1,
+          issuerId,
+          ENVELOPE,
+          `hmac-sha256:${'a'.repeat(64)}`,
+          at,
+        ],
+      );
+      await run(
+        `INSERT INTO certification.seller_submission_documents
+           (market_id, tenant_id, submission_id, type_id, seller_id, document_id, position)
+         SELECT market_id, tenant_id, $2, type_id, seller_id, document_id, position
+           FROM certification.seller_certification_draft_documents WHERE seller_certification_id = $1`,
+        [certificateId, id],
+      );
+      await run(
+        `INSERT INTO certification.certificate_number_index (market_id, tenant_id, submission_id, seller_id, index_hmac)
+         VALUES ($1, 'default', $2, $3, $4)`,
+        [code, id, sellerId, randomBytes(32)],
+      );
+    }
+    await run(
+      `INSERT INTO certification.seller_certification_draft_answers
+         (market_id, tenant_id, seller_certification_id, type_id, type_revision_id, requirement_key, kind, confirmed)
+       VALUES ($1, 'default', $2, $3, $4, 'scope', 'confirmation', true)`,
+      [code, certificateId, typeId, revisionId],
+    );
+    await run(
+      `INSERT INTO certification.seller_submission_answers
+         (market_id, tenant_id, submission_id, type_revision_id, requirement_key, kind, confirmed)
+       VALUES ($1, 'default', $2, $3, 'scope', 'confirmation', true)`,
+      [code, answered, revisionId],
+    );
+    await run(
+      `INSERT INTO certification.submission_review_checks
+         (id, market_id, tenant_id, submission_id, check_code, result, recorded_by_account_id, recorded_at)
+       VALUES ($1, $2, 'default', $3, 'holder-name', 'problem', $1, $4)`,
+      [v7(), code, answered, at],
+    );
+    await run(
+      `INSERT INTO certification.submission_scope_readings
+         (id, market_id, tenant_id, submission_id, location_ciphertext, scope_ciphertext, recorded_by_account_id, recorded_at)
+       VALUES ($1, $2, 'default', $3, $4, $4, $1, $5)`,
+      [v7(), code, answered, ENVELOPE, at],
+    );
+    await run(
+      `INSERT INTO certification.seller_issuer_confirmations
+         (market_id, tenant_id, submission_id, issuer_id, channel_id, confirmed_on, reference_ciphertext,
+          confirms_number, confirms_holder, recorded_by_account_id, recorded_at)
+       VALUES ($1, 'default', $2, $3, $4, '2026-10-08', $5, true, true, $3, $6)`,
+      [code, answered, issuerId, channelId, ENVELOPE, at],
+    );
+    await run(
+      `INSERT INTO certification.seller_submission_decisions
+         (market_id, tenant_id, submission_id, outcome, approved_zone, reason_code, actor_kind, actor_account_id, decided_at)
+       VALUES ($1, 'default', $2, $3, $4, $5, 'admin', $2, $6)`,
+      [
+        code,
+        answered,
+        outcome,
+        outcome === 'approved' ? 'UTC' : null,
+        outcome === 'approved' ? null : 'other',
+        at,
+      ],
+    );
+    await run(
+      `INSERT INTO certification.seller_certification_history
+         (id, market_id, tenant_id, seller_certification_id, from_status, to_status, submission_id, actor_kind, actor_account_id, occurred_at)
+       VALUES ($1, $2, 'default', $3, 'draft', 'in-review', $4, 'seller', $1, $5)`,
+      [v7(), code, certificateId, answered, at],
+    );
+    await run(
+      `UPDATE certification.seller_certifications
+          SET status = 'in-review', pending_submission_id = $2, version = version + 1 WHERE id = $1`,
+      [certificateId, waiting],
+    );
+    return [answered, waiting];
+  }
+
+  /** The rows below the certificate and its submissions, whose tables hold no seller. */
+  async function certificateRows(certificateId: string, submissions: readonly string[]) {
+    const counts: Record<string, number> = {};
+    for (const [table, column] of [
+      ['seller_certification_draft_answers', 'seller_certification_id'],
+      ['seller_certification_history', 'seller_certification_id'],
+      ['seller_issuer_confirmations', 'submission_id'],
+      ['seller_submission_answers', 'submission_id'],
+      ['seller_submission_decisions', 'submission_id'],
+      ['submission_review_checks', 'submission_id'],
+      ['submission_scope_readings', 'submission_id'],
+    ] as const) {
+      const { rows } = await owner.query<{ n: number }>(
+        `SELECT count(*)::int AS n FROM certification.${table} WHERE ${column} = ANY($1::uuid[])`,
+        [[certificateId, ...submissions]],
+      );
+      counts[table] = rows[0]!.n;
+    }
+    return counts;
+  }
+
   const clockDate = (days: number) =>
     clock
       .now()
@@ -625,6 +791,7 @@ describe.each(TEST_MARKETS)('purge of abandoned applications in market %s (datab
   const LEFT_AFTER_A_PURGE = [
     'catalog.offers',
     'catalog.products',
+    'certification.purged_sellers',
     'legal.purged_sellers',
     'pricing.purged_sellers',
     'sellers.purged_applications',
@@ -634,6 +801,11 @@ describe.each(TEST_MARKETS)('purge of abandoned applications in market %s (datab
     const seller = await waitingSeller();
     const { sellerId, revisionId, slug, context, email } = seller;
     const { productId } = await draftEverything(seller);
+    const certificateId = await draftCertificate(seller);
+    const submissions = await reviewCertificate(sellerId, certificateId, 'changes-requested');
+    expect(Object.values(await certificateRows(certificateId, submissions))).not.toContain(0);
+    const files = () => [...store.objects.keys()].filter((key) => key.includes(sellerId));
+    expect(files().filter((key) => key.startsWith('certification/'))).toHaveLength(2);
     expect(
       await app.get(ReviewRequestChanges).execute(admin(), {
         sellerId,
@@ -646,6 +818,16 @@ describe.each(TEST_MARKETS)('purge of abandoned applications in market %s (datab
     expect(Object.keys(before)).toEqual(
       expect.arrayContaining([
         'catalog.products',
+        'certification.certificate_number_index',
+        'certification.document_index',
+        'certification.issuer_request_documents',
+        'certification.issuer_requests',
+        'certification.seller_certification_draft_documents',
+        'certification.seller_certification_submissions',
+        'certification.seller_certifications',
+        'certification.seller_draft_quotas',
+        'certification.seller_submission_documents',
+        'certification.uploaded_documents',
         'identity.seller_memberships',
         'legal.seller_acceptances',
         'pricing.price_series',
@@ -679,7 +861,10 @@ describe.each(TEST_MARKETS)('purge of abandoned applications in market %s (datab
       LEFT_AFTER_A_PURGE,
     );
     expect(left).not.toHaveProperty(['identity.seller_memberships']);
-    expect([...store.objects.keys()].filter((key) => key.includes(sellerId))).toEqual([]);
+    expect(files()).toEqual([]);
+    expect(new Set(Object.values(await certificateRows(certificateId, submissions)))).toEqual(
+      new Set([0]),
+    );
     expect([...store.objects.keys()].filter((key) => key.includes(productId))).toEqual([]);
     const { rows: shells } = await owner.query(
       `SELECT p.status, o.deleted_at IS NOT NULL AS deleted,
@@ -708,6 +893,7 @@ describe.each(TEST_MARKETS)('purge of abandoned applications in market %s (datab
     for (const again of [
       await app.get(PurgeSellerPrices).execute(system(), { sellerId, causeEventId }),
       await app.get(PurgeSellerDrafts).execute(system(), { sellerId }),
+      await app.get(PurgeSellerCertificates).execute(system(), { sellerId, causeEventId }),
       await app.get(ErasePurgedSellerAcceptances).execute(system(), { sellerId }),
       await app.get(ErasePurgedSellerAccess).execute(system(), { sellerId }),
       await app.get(BackfillSellerFiles).execute(system(), {}),
@@ -723,6 +909,24 @@ describe.each(TEST_MARKETS)('purge of abandoned applications in market %s (datab
         [v7(), code, sellerId],
       ),
     ).rejects.toMatchObject({ code: '23001' });
+    // So is a certificate or a request for an issuer.
+    for (const [table, columns, values] of [
+      [
+        'seller_certifications',
+        'status, status_changed_at, last_changed_at',
+        `'draft', now(), now()`,
+      ],
+      ['issuer_requests', 'typed_name_ciphertext, state', `'${ENVELOPE}', 'open'`],
+    ]) {
+      await expect(
+        sql.query(
+          `INSERT INTO certification.${table}
+             (id, market_id, tenant_id, seller_id, type_id, version, created_at, ${columns})
+           VALUES ($1, $2, 'default', $3, $4, 1, now(), ${values})`,
+          [v7(), code, sellerId, typeId],
+        ),
+      ).rejects.toMatchObject({ code: '23001' });
+    }
     await settle();
     expect(await rowsOf(sellerId)).toEqual(left);
 
@@ -755,7 +959,14 @@ describe.each(TEST_MARKETS)('purge of abandoned applications in market %s (datab
     const pricing = await waitingSeller();
     await draftEverything(pricing);
     expect((await app.get(MyFileWithdraw).execute(pricing.context, {})).ok).toBe(true);
-    const all = [approved, suspended, waiting, deciding, working, pricing];
+    // Or on nothing but a certificate, or a request for an issuer.
+    const certifying = await waitingSeller();
+    await draftCertificate(certifying);
+    expect((await app.get(MyFileWithdraw).execute(certifying.context, {})).ok).toBe(true);
+    const asking = await waitingSeller();
+    await draftCertificate(asking);
+    expect((await app.get(MyFileWithdraw).execute(asking.context, {})).ok).toBe(true);
+    const all = [approved, suspended, waiting, deciding, working, pricing, certifying, asking];
 
     pass(3000);
     const at = clock.now().toString();
@@ -768,6 +979,16 @@ describe.each(TEST_MARKETS)('purge of abandoned applications in market %s (datab
       pricing.sellerId,
       at,
     ]);
+    await owner.query(
+      'UPDATE certification.seller_certifications SET last_changed_at = $2 WHERE seller_id = $1',
+      [certifying.sellerId, at],
+    );
+    await owner.query(
+      `UPDATE certification.issuer_requests
+          SET state = 'not-accepted', answer_reason_code = 'issuer-not-recognised', answered_at = $2,
+              answered_by_account_id = id, version = 2 WHERE seller_id = $1`,
+      [asking.sellerId, at],
+    );
     const before = await Promise.all(all.map(({ sellerId }) => rowsOf(sellerId)));
     // Whatever identity says of them: the file itself keeps the approved, waiting and decided ones.
     for (const state of ['own', 'pending', 'rejected']) {
@@ -785,6 +1006,8 @@ describe.each(TEST_MARKETS)('purge of abandoned applications in market %s (datab
   it('is refused by the database for an approved, waiting or decided seller, and without the mark', async () => {
     const approved = await waitingSeller();
     const { offerId } = await draftEverything(approved);
+    const certificateId = await draftCertificate(approved);
+    const submissions = await reviewCertificate(approved.sellerId, certificateId, 'approved');
     await approve(approved);
     const waiting = await waitingSeller();
     const draft = await waitingSeller();
@@ -804,7 +1027,7 @@ describe.each(TEST_MARKETS)('purge of abandoned applications in market %s (datab
          JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace
         WHERE t.tgname LIKE '%_delete_only_when_purged' ORDER BY 1`,
     );
-    expect(guarded).toHaveLength(20);
+    expect(guarded).toHaveLength(21);
     let met = 0;
     for (const { name } of guarded) {
       for (const { sellerId } of [approved, waiting, draft]) {
@@ -824,6 +1047,26 @@ describe.each(TEST_MARKETS)('purge of abandoned applications in market %s (datab
         [approved.sellerId],
       ),
     ).rejects.toMatchObject(refused);
+    // The rows of a submission, of its certificate and of a request, whatever they name.
+    for (const [table, column] of [
+      ['issuer_request_documents', 'seller_id'],
+      ['seller_certification_submissions', 'seller_id'],
+      ['seller_submission_documents', 'seller_id'],
+      ['seller_certification_history', 'seller_certification_id'],
+      ['seller_issuer_confirmations', 'submission_id'],
+      ['seller_submission_answers', 'submission_id'],
+      ['seller_submission_decisions', 'submission_id'],
+      ['submission_review_checks', 'submission_id'],
+      ['submission_scope_readings', 'submission_id'],
+    ]) {
+      for (const client of [sql, owner]) {
+        await expect(
+          client.query(`DELETE FROM certification.${table} WHERE ${column} = ANY($1::uuid[])`, [
+            [approved.sellerId, certificateId, ...submissions],
+          ]),
+        ).rejects.toMatchObject(refused);
+      }
+    }
     // Another Market's mark opens nothing, and a mark is never taken back or moved.
     await expect(
       sql.query(mark(draft.sellerId).replace(`'${code}'`, `'${code === 'AU' ? 'ZZ' : 'AU'}'`)),
@@ -832,6 +1075,7 @@ describe.each(TEST_MARKETS)('purge of abandoned applications in market %s (datab
       'DELETE FROM sellers.purged_applications',
       `UPDATE sellers.purged_applications SET reason = 'rejected'`,
       'DELETE FROM pricing.purged_sellers',
+      'DELETE FROM certification.purged_sellers',
       'DELETE FROM legal.purged_sellers',
     ]) {
       await expect(sql.query(change)).rejects.toMatchObject({ code: '42501' });
@@ -843,10 +1087,30 @@ describe.each(TEST_MARKETS)('purge of abandoned applications in market %s (datab
     expect(
       await app.get(PurgeSellerPrices).execute(system(), { sellerId, causeEventId: v7() }),
     ).toEqual({ ok: true, value: { code: 'not-purged' } });
+    expect(
+      await app.get(PurgeSellerCertificates).execute(system(), { sellerId, causeEventId: v7() }),
+    ).toEqual({ ok: true, value: { code: 'not-purged' } });
     expect((await app.get(PurgeSellerDrafts).execute(system(), { sellerId })).ok).toBe(true);
     await app.get(ErasePurgedSellerAcceptances).execute(system(), { sellerId });
     await app.get(ErasePurgedSellerAccess).execute(system(), { sellerId });
     expect(await rowsOf(sellerId)).toEqual(rows);
+
+    // Certification's own mark: refused once a certificate was approved, by its decision or its status.
+    const certificationMark = (id: string) =>
+      sql.query(
+        `INSERT INTO certification.purged_sellers (seller_id, market_id, tenant_id, purged_at, cause_event_id)
+         VALUES ($1, $2, 'default', now(), $3)`,
+        [id, code, v7()],
+      );
+    await expect(certificationMark(sellerId)).rejects.toMatchObject(refused);
+    await draftCertificate(draft);
+    for (const status of ['approved', 'expired', 'revoked']) {
+      await owner.query(
+        'UPDATE certification.seller_certifications SET status = $2 WHERE seller_id = $1',
+        [draft.sellerId, status],
+      );
+      await expect(certificationMark(draft.sellerId)).rejects.toMatchObject(refused);
+    }
 
     // Pricing's own mark: refused once a price was measured against an earlier one, as after the approval.
     const { rows: series } = await owner.query<{ id: string; variant_id: string }>(
@@ -873,6 +1137,105 @@ describe.each(TEST_MARKETS)('purge of abandoned applications in market %s (datab
       ),
     ).rejects.toMatchObject(refused);
   });
+
+  it('deletes no certificate of a purged seller that has an approved one, and reports it', async () => {
+    const seller = await waitingSeller();
+    const { sellerId, context } = seller;
+    await draftCertificate(seller);
+    expect((await app.get(MyFileWithdraw).execute(context, {})).ok).toBe(true);
+    pass(200);
+    // Cannot happen by the application: an approval needs an approved seller.
+    const approvedStatus = (status: string) =>
+      owner.query(
+        'UPDATE certification.seller_certifications SET status = $2 WHERE seller_id = $1',
+        [sellerId, status],
+      );
+    await approvedStatus('approved');
+    expect(await purge()).toMatchObject({ failed: 0 });
+    expect(await rowsOf(sellerId)).toHaveProperty(['sellers.seller_files']);
+    await approvedStatus('draft');
+    expect(await purge()).toMatchObject({ unfinished: 1, failed: 0 });
+    await approvedStatus('approved');
+    await settle();
+    expect(await rowsOf(sellerId)).toMatchObject({
+      'certification.seller_certifications': 1,
+      'certification.issuer_requests': 1,
+    });
+    expect(
+      await app.get(PurgeSellerCertificates).execute(system(), { sellerId, causeEventId: v7() }),
+    ).toEqual({ ok: true, value: { code: 'beyond-draft' } });
+  });
+
+  it.each(['seller_certifications', 'issuer_requests'])(
+    'a new row of %s and the purge wait for each other, and none is left behind',
+    async (table) => {
+      const [first, second] = [
+        new Client({ connectionString: sellerPurgeTestDatabaseUrl() }),
+        new Client({ connectionString: sellerPurgeTestDatabaseUrl() }),
+      ];
+      await Promise.all([first.connect(), second.connect()]);
+      const [columns, values] =
+        table === 'issuer_requests'
+          ? ['typed_name_ciphertext, state', `'${ENVELOPE}', 'open'`]
+          : ['status, status_changed_at, last_changed_at', `'draft', now(), now()`];
+      const add = (client: Client, sellerId: string) =>
+        client.query(
+          `INSERT INTO certification.${table}
+             (id, market_id, tenant_id, seller_id, type_id, version, created_at, ${columns})
+           VALUES ($1, $2, 'default', $3, $4, 1, now(), ${values})`,
+          [v7(), code, sellerId, typeId],
+        );
+      const mark = (client: Client, sellerId: string) =>
+        client.query(
+          `INSERT INTO certification.purged_sellers (seller_id, market_id, tenant_id, purged_at, cause_event_id)
+           VALUES ($1, $2, 'default', now(), $3)`,
+          [sellerId, code, v7()],
+        );
+      /** Resolves once a connection waits for the lock of the sellers' marks. */
+      const waits = async (client: Client) => {
+        const { rows: own } = await client.query<{ pid: number }>('SELECT pg_backend_pid() AS pid');
+        return async () => {
+          for (;;) {
+            const { rows } = await owner.query(
+              `SELECT 1 FROM pg_locks WHERE pid = $1 AND locktype = 'advisory' AND NOT granted`,
+              [own[0]!.pid],
+            );
+            if (rows.length > 0) return;
+            await new Promise((resolve) => setTimeout(resolve, 10));
+          }
+        };
+      };
+      try {
+        const blocked = await waits(second);
+        // The row first: the mark waits for it, and the statement after the mark sees and deletes it.
+        const early = v7();
+        await first.query('BEGIN');
+        await add(first, early);
+        await second.query('BEGIN');
+        const marked = mark(second, early);
+        await blocked();
+        await first.query('COMMIT');
+        await marked;
+        const deleted = await second.query(
+          `DELETE FROM certification.${table} WHERE market_id = $1 AND seller_id = $2`,
+          [code, early],
+        );
+        expect(deleted.rowCount).toBe(1);
+        await second.query('COMMIT');
+
+        // The mark first: the row waits for it and is then refused.
+        const late = v7();
+        await first.query('BEGIN');
+        await mark(first, late);
+        const refused = expect(add(second, late)).rejects.toMatchObject({ code: '23001' });
+        await blocked();
+        await first.query('COMMIT');
+        await refused;
+      } finally {
+        await Promise.all([first.end(), second.end()]);
+      }
+    },
+  );
 
   it('has a reviewed answer for every table of sellers that names a seller', async () => {
     const { rows } = await owner.query<{ name: string }>(
@@ -1082,6 +1445,7 @@ describe.each(TEST_MARKETS)('purge of abandoned applications in market %s (datab
     await settle();
     const left = await rowsOf(sellerId);
     expect(Object.keys(left).filter((name) => !name.startsWith('identity.'))).toEqual([
+      'certification.purged_sellers',
       'legal.purged_sellers',
       'pricing.purged_sellers',
       'sellers.purged_applications',

@@ -406,14 +406,13 @@ Panel only: no API change, no migration.
   12 months rejected). Design: domain design 8.4, data design 10.
 - **What it covers.** Everything `sellers` holds of a seller that was never approved: the application with every
   submission and changes request, checks, tax answer and evidence, hours, status, order alerts, store text and
-  pictures, activities, the store address. Then, from the event: product drafts with photos, their prices, the
-  accepted terms, and the accounts and keys in `identity`. The person can sign up again with the same address.
+  pictures, activities, the store address. Then, from the event: product drafts with photos, their prices, certificates
+  and requests for a missing issuer with their files, the accepted terms, and the accounts and keys in `identity`. The person can sign up again with the same address.
 - **What it never touches.** A seller that is approved, suspended, waiting, being decided, unknown to `identity`,
   worked within the period, or has anything beyond a draft. The database refuses it too (data design 10.2).
 - **What stays.** Data design 10.3.
 - **Before a Market gets a period:** every API and worker node runs this version (an old node has no
-  subscriber, and its backfill meets the trigger); FE-20261226-purge-certificates-of-abandoned-applicants (work on a
-  certificate does not count as work yet), FE-20261226-purge-lists-and-marketing-rows and
+  subscriber, and its backfill meets the trigger); FE-20261226-purge-lists-and-marketing-rows and
   FE-20261226-purge-offer-shell-text; the period from counsel.
 - **Watch** `sellers.purge-abandoned-applications.access-not-erased` (an access that `identity` has not erased a day
   after the purge), `.seller-failed`, `.beyond-draft`, and `sellers.purged-access.not-erasable`.

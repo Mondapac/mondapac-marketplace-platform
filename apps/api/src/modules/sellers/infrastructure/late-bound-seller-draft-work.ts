@@ -2,7 +2,7 @@ import type { CallContext, Id } from '@mondapac/shared-kernel';
 import type { DraftWork, SellerDraftWork } from '../application/ports/abandoned-applications';
 
 /**
- * {@link SellerDraftWork} as `SellersModule` provides it: catalog and pricing import sellers, so
+ * {@link SellerDraftWork} as `SellersModule` provides it: catalog, pricing and certification import sellers, so
  * `SellerDraftWorkModule` binds them at start. Until then a read throws and nobody is purged.
  */
 export class LateBoundSellerDraftWork implements SellerDraftWork {

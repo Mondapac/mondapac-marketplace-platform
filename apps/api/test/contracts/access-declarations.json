@@ -368,8 +368,10 @@
     "whenSellerNotApproved": "allow"
   },
   { "name": "certification.platform-categories-retired", "rule": "system" },
+  { "name": "certification.purge-seller-certificates", "rule": "system" },
   { "name": "certification.seed-certification-issuers", "rule": "system" },
   { "name": "certification.seed-certification-types", "rule": "system" },
+  { "name": "certification.seller-draft-work", "rule": "system" },
   { "name": "certification.seller-valid-certificate-types", "rule": "anonymous" },
   { "name": "certification.seller-valid-certificate-types-system", "rule": "system" },
   { "name": "certification.sellers-of-issuer-system", "rule": "system" },
