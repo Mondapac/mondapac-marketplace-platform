@@ -54,7 +54,8 @@ export const BlockedWordsChanged = defineEvent({
 
 /**
  * A change of a law and tax rule that takes something away was scheduled, or one that would have given it
- * was cancelled (ADR-0076): a longer way to an invoice, a shorter retention. The aggregate is the version
+ * was cancelled (ADR-0076): a longer way to an invoice, a shorter retention.
+ * So is every change that needed notice, whether it is scheduled or cancelled. The aggregate is the version
  * (scheduled once and cancelled at most once, so its version is 1 or 2).
  * Notifications makes it an admin bell notice for every admin who may cancel it, before it starts. The
  * rule only: never a value, a reason or a person.
