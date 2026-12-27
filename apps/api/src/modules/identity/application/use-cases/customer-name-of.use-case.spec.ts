@@ -34,8 +34,6 @@ describe.each([['AU'], ['ZZ']] as const)('identity.customer-name-of in market %s
   });
 
   it('refuses a customer, a seller, an admin and an anonymous caller', async () => {
-    await expectSystemOnly(code, (context) =>
-      query(undefined).execute(context, { accountId }),
-    );
+    await expectSystemOnly(code, (context) => query(undefined).execute(context, { accountId }));
   });
 });
