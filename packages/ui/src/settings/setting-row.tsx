@@ -215,6 +215,10 @@ export function SettingInput({
 }: SettingInputProps) {
   const field = useSettingField();
   const [revealed, setRevealed] = useState(false);
+  // An emptied field hides again, so the next value typed is not on show.
+  useEffect(() => {
+    if (rest.value === '') setRevealed(false);
+  }, [rest.value]);
   const revealable = rest.type === 'password' && showLabel !== undefined && hideLabel !== undefined;
   return (
     <div {...inputRowDirection(rest.type, prefix)} className="relative flex items-center">
