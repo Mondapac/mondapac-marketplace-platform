@@ -25,8 +25,7 @@ const toInstant = (date: Date): Temporal.Instant =>
 type Where = Prisma.PaymentsStripeEventWhereInput;
 
 /**
- * Each half of the OR reads an index of its own; the one of the failed events finds them by Market, and
- * when they were given up is a filter over those few. A failed one counts from when it was given up, so an
+ * The failed half reads the failed events or the recently processed ones, whichever are fewer. A failed one counts from when it was given up, so an
  * old event that is run again and fails again is here too. The dashboard's queue counts the same events.
  */
 export const attentionWhere = ({ staleBefore, failedSince }: AttentionWindow): Where => ({

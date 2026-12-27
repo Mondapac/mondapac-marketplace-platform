@@ -666,7 +666,7 @@ export class PrismaOrderRepository implements OrderRepository {
   }
 
   async findPaidTwin(market: MarketContext, order: OrderState) {
-    // The (market, account, created_at) index, then the lines by their order.
+    // An index of the account's orders or of the recently confirmed ones, then the lines by order.
     const row = await this.prisma.tx(market).orderingOrder.findFirst({
       where: {
         marketId: market.marketId,

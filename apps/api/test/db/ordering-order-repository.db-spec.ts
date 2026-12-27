@@ -520,6 +520,14 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
       createdAt: waiting.createdAt.add({ hours: 1 }),
     }));
     for (const order of others) await place(order, 1);
+    // An earlier purchase of the same units, paid before this order was placed, is another purchase.
+    const early = newOrder();
+    const createdAt = waiting.createdAt.subtract({ hours: 48 });
+    const earlyLines = early.lines.map((line, index) => {
+      const { offerId, variantId } = waiting.lines[index]!;
+      return { ...line, offerId, variantId };
+    });
+    await place({ ...early, accountId: account, createdAt, lines: earlyLines }, 1);
     expect(await find()).toBeNull();
     await place({ ...twin, accountId: account, lines: sameUnits }, 1);
     expect((await find())?.id).toBe(twin.id);
