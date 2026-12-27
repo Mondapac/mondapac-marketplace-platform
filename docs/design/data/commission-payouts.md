@@ -25,7 +25,7 @@ ADR-0009 patterns: **V2** (effective-dated, no overlap) for rate and terms recor
 | `payouts`, `payout_items`, `payout_state_history` | `Payout` (PD8) | Live; V4; V4 | W5 / 5 |
 | `bank_payout_observations` | `payments.payout-paid/-failed.v1` observations (`bankPayoutId`) | Live, observed | W5 / 5 |
 | `assessment_reversals` | Cumulative reversals of an assessment (D 4.8; TX-data 10.2) | V4 | W6 / 6 |
-| `payout_funding_checks` | `SELECT, INSERT, UPDATE` (every column but `market_id`, `currency`, `tenant_id`) |
+| `payout_funding_checks` | The platform's Stripe balance as the last payout run found it (3.16) | Live, one row per Market and currency | `20261225190700` |
 | `dispute_cases`, `dispute_case_seller_orders` | `DisputeCase` and its per-sub-order attribution (11.1 L10) | Live | W6 / 6 |
 | `recovery_actions` | `RecoveryAction` (D 4.11) | Live | W6 / 6 |
 | `statement_sequences`, `payout_statements`, `payout_statement_lines` | `PayoutStatement`, `StatementSequence` (PD10) | V3 | W7 / 7 (gated) |
@@ -373,7 +373,8 @@ Domain: D 4.14. What the last payout run found about the platform's Stripe balan
 | `short_alerted_at`, `unreadable_alerted_at` | when each alert was last raised; one time per kind, so one kind does not silence the other |
 
 No foreign key and no index beside the key: it is read and written by key. No DELETE or TRUNCATE, for the
-owner too. The down drops the table: the next run writes it again, and only the pause and alert times are lost.
+owner too. The down drops the table: the next run writes it again, and only the pause and alert times are lost. Roll
+the code back first. The older code does not know a slot that opened again: that seller is paid at the next slot.
 
 ## 4. What is never stored
 
@@ -392,7 +393,7 @@ owner too. The down drops the table: the next run writes it again, and only the 
 
 ### 5.1 Lock order (one rule for every unit)
 
-**`payout_schedule_cursors` (the seller) → `payouts` → `settlement_items` (id order) → `commission_assessments` (id order) → `dispute_case_seller_orders` / `recovery_actions` / holds → inserts (journal, reversals, items, history, outbox).** Each root is locked by its version `updateMany` as the first statement on it (PRC-data P7). Units that touch several sellers lock their cursors in seller-id order.
+**`payout_schedule_cursors` (the seller) → `payouts` → `payout_funding_checks` → `settlement_items` (id order) → `commission_assessments` (id order) → `dispute_case_seller_orders` / `recovery_actions` / holds → inserts (journal, reversals, items, history, outbox).** Each root is locked by its version `updateMany` as the first statement on it (PRC-data P7). Units that touch several sellers lock their cursors in seller-id order.
 
 | Unit (D) | Statements, in order |
 |---|---|
@@ -521,6 +522,7 @@ Under platform.md 10.2: hand-written in each `migration.sql`, block `-- Grants (
 | `payout_schedule_cursors` | `SELECT, INSERT, UPDATE (last_slot_at, next_slot_at, zone, updated_at, version)` |
 | `payouts` | `SELECT, INSERT, UPDATE (state, approved_by_account_id, approved_at, approved_transfer_minor, transfer_execution_id, outcome_code, state_changed_at, version)` |
 | `payout_holds` | `SELECT, INSERT, UPDATE (state, released_at, release_actor_kind, released_by_account_id, release_reason_code, outcome, release_due_at)` |
+| `payout_funding_checks` | `SELECT, INSERT, UPDATE` (every column but `market_id`, `currency`, `tenant_id`) |
 | `dispute_cases`, `dispute_case_seller_orders`, `recovery_actions`, `bank_payout_observations` | `SELECT, INSERT, UPDATE (<state and written-once columns>)` (exact lists in the slice PR, equal to the guard's mutable list) |
 | `statement_sequences` | `SELECT, INSERT, UPDATE (last_number)` |
 

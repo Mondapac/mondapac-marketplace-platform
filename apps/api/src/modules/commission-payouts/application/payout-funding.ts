@@ -1,5 +1,5 @@
 import { err, ok, Temporal } from '@mondapac/shared-kernel';
-import type { CallContext, Result } from '@mondapac/shared-kernel';
+import type { CallContext, MarketContext, Result } from '@mondapac/shared-kernel';
 import { PayoutFundingAlert } from '../../../platform/security-events/security-event-catalogue';
 import type { PayoutDependencies } from './payout-dependencies';
 import type { MoneyView, PayoutFailure } from './payout-admin-flow';
@@ -35,6 +35,28 @@ async function readBalance(
     return null;
   }
   return balance === 'unavailable' || balance.currency !== currency ? null : balance;
+}
+
+/**
+ * The last check, and the money of the payouts being sent. Read before the balance: a payout that
+ * the reconcile job settles between the two reads is then taken off twice, never forgotten.
+ */
+async function readStored(
+  deps: PayoutDependencies,
+  market: MarketContext,
+  currency: string,
+): Promise<{ readonly last: FundingCheck | null; readonly instructing: bigint }> {
+  const read = await deps.unitOfWork.run(
+    market,
+    async () =>
+      ok({
+        last: await deps.funding.find(market, currency),
+        instructing: await deps.payouts.sumInstructing(market, currency),
+      }),
+    { readOnly: true },
+  );
+  if (!read.ok) throw new Error('the payouts being sent cannot be read');
+  return read.value;
 }
 
 /**
@@ -76,26 +98,9 @@ export class PayoutFunding {
     // Without payments' config nothing can be sent, and there is no currency to ask about.
     const currency = deps.payoutPolicy.limits(market)?.currency ?? null;
     if (currency === null) return new PayoutFunding(deps, context, now, null, null, null, 0n);
+    const { last, instructing } = await readStored(deps, market, currency);
     const balance = await readBalance(deps, context, currency);
-    const stored = await deps.unitOfWork.run(
-      market,
-      async () =>
-        ok({
-          last: await deps.funding.find(market, currency),
-          instructing: await deps.payouts.sumInstructing(market, currency),
-        }),
-      { readOnly: true },
-    );
-    const { last, instructing } = stored.ok ? stored.value : { last: null, instructing: 0n };
-    return new PayoutFunding(
-      deps,
-      context,
-      now,
-      currency,
-      stored.ok ? balance : null,
-      last,
-      instructing,
-    );
+    return new PayoutFunding(deps, context, now, currency, balance, last, instructing);
   }
 
   /** Whether this transfer may be sent now. */
@@ -178,7 +183,7 @@ export class PayoutFunding {
 /**
  * Whether the balance covers every payout that is being sent. The reconcile job asks before it
  * makes a first call of its own: those payouts were covered when the run chose them, and the money
- * may have left since. Unknown is no.
+ * may have left since. Unknown is no, and so is the hour after a refusal.
  */
 export async function coversInstructing(
   deps: PayoutDependencies,
@@ -187,14 +192,10 @@ export async function coversInstructing(
   const { market } = context;
   const currency = deps.payoutPolicy.limits(market)?.currency ?? null;
   if (currency === null) return false;
+  const { last, instructing } = await readStored(deps, market, currency);
+  if (isWithin(last?.refusedAt, REFUSAL_PAUSE, deps.clock.now())) return false;
   const balance = await readBalance(deps, context, currency);
-  if (balance === null) return false;
-  const instructing = await deps.unitOfWork.run(
-    market,
-    async () => ok(await deps.payouts.sumInstructing(market, currency)),
-    { readOnly: true },
-  );
-  return instructing.ok && instructing.value <= balance.availableMinor;
+  return balance !== null && instructing <= balance.availableMinor;
 }
 
 /** After this long without a new check (two runs) the last one says nothing about now. */

@@ -69,6 +69,8 @@ class Counts implements FailureCounts {
   fenced = 0;
   waiting = 0;
   errors = 0;
+  /** Stripe refused for lack of balance: no other first call is made in this pass. */
+  balanceTooLow = false;
   failureAlerts = 0;
   unrecorded = 0;
   /** Errors this pass raised no alert about: the job is reported as failed. */
@@ -229,7 +231,8 @@ async function settleOpen(
   const byKey = new Map(lookups.map((lookup) => [lookup.instructionKey, lookup]));
   // Read at most once in a pass, and only when a first call is to be made here.
   let covered: Promise<boolean> | null = null;
-  const covers = () => (covered ??= coversInstructing(deps, context));
+  const covers = async () =>
+    !counts.balanceTooLow && (await (covered ??= coversInstructing(deps, context)));
   counts.asked = open.value.length;
 
   for (const payout of open.value) {
@@ -476,6 +479,7 @@ async function reconcileOne(
       return;
     }
     const result = await sendWithRecheck(deps, context, payout, null);
+    if (result === 'balance-too-low') counts.balanceTooLow = true;
     if (result === 'instructed') counts.instructed += 1;
     else if (result === 'not-sent' || result === 'balance-too-low') counts.notSent += 1;
     else counts.waiting += 1;

@@ -1114,6 +1114,16 @@ describe.each(TEST_MARKETS)('payouts in market %s (database)', (code) => {
       ).not.toContainEqual(expect.objectContaining({ sellerId: due }));
       await value(market, () => cursors.invalidate(market, notYet, now));
       const again = await value(market, () => cursors.find(market, notYet));
+      // The one whose slot is not known comes last, also when there is little room.
+      const after = await value(market, () =>
+        cursors.listDue(market, now, now.subtract({ hours: 1 }), 500),
+      );
+      const known = after.map(({ nextSlotAt }) => nextSlotAt !== null);
+      expect(known.lastIndexOf(true)).toBeLessThan(known.indexOf(false));
+      const [first] = await value(market, () =>
+        cursors.listDue(market, now, now.subtract({ hours: 1 }), 1),
+      );
+      expect(first!.nextSlotAt).not.toBeNull();
       expect(again).toMatchObject({ nextSlotAt: null, evaluatedAt: null });
       expect(
         (

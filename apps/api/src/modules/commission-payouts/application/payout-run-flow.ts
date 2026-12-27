@@ -217,8 +217,8 @@ async function payInOrder(
   const seen = new Set<Id<'Seller'>>();
   for (let batch = 0; batch < MAX_BATCHES; batch += 1) {
     if (tally.unrecorded >= MAX_UNRECORDED_FAILURES) return;
-    // Room for the sellers of this run that may still be due: they are left out below.
-    const limit = BATCH_SIZE + funding.waitingCount + tally.notSent + tally.failed;
+    // Room for the sellers this run has seen: they may still be due, and are left out below.
+    const limit = BATCH_SIZE + seen.size;
     const due = await deps.unitOfWork.run(
       context.market,
       async () =>
@@ -232,7 +232,7 @@ async function payInOrder(
       .sort((a, b) => Temporal.Instant.compare(a.nextSlotAt ?? now, b.nextSlotAt ?? now));
     if (cursors.length === 0) {
       if (approved.length === 0) return;
-      // A payout that is voided here has its seller worked out again in the next pass.
+      // A payout that is voided here leaves its slot open: its seller is worked out in the next pass.
       await payApproved(now);
       if (mayHoldMore) return;
       continue;
@@ -394,9 +394,14 @@ async function evaluateSeller(
     localTime: terms.value.localTime,
   };
 
-  const slot =
-    latestSlot(schedule, zone, cursor.lastSlotAt, now) ??
-    (await reopenedSlot(deps, market, cursor));
+  const reopened = await reopenedSlot(deps, context, cursor);
+  if (reopened === 'unavailable') {
+    tally.skipped += 1;
+    return;
+  }
+  const latest = latestSlot(schedule, zone, cursor.lastSlotAt, now);
+  /** The slot answered now: the newest one that has come. */
+  const slot = latest ?? (reopened === null ? null : cursor.lastSlotAt);
   if (slot === null) {
     // Nothing due: work out when the next slot is and look again then.
     await writeCursor(deps, context, cursor, now, {
@@ -407,6 +412,12 @@ async function evaluateSeller(
     });
     return;
   }
+
+  // The seller's place in the queue for money: the first slot that has not been paid.
+  const place = reopened ?? nextSlotAfter(schedule, zone, cursor.lastSlotAt);
+  const hasWaited =
+    reopened !== null ||
+    (cursor.nextSlotAt !== null && Temporal.Instant.compare(cursor.nextSlotAt, slot) < 0);
 
   const holdOpen = async (blockReason: BlockReason | null): Promise<void> => {
     tally.blocked += blockReason === null ? 0 : 1;
@@ -503,23 +514,27 @@ async function evaluateSeller(
       currency: settings.currency,
       plan: fresh,
       terms: terms.value,
-      slotAt: slot,
+      // A payout that has waited keeps its place: should Stripe refuse it, nobody overtakes it.
+      slotAt: hasWaited ? place : slot,
       now,
       limit,
       covers: (amount) => funding.covers(amount),
     });
     if (payout === null) {
-      // No money for it: the slot stays open. The seller's place in the queue is the first slot it
-      // waits since, also when a later one has come meanwhile.
+      // No money for it: the slot stays open, and so does the seller's place.
       transfer = fresh.plan.transfer;
-      const since = locked.nextSlotAt ?? slot;
-      const waits = {
-        lastSlotAt: locked.lastSlotAt,
-        nextSlotAt: Temporal.Instant.compare(since, slot) < 0 ? since : slot,
-        zone,
-        blockReason: null,
-      };
-      await deps.cursors.save(market, sellerId, { ...waits, evaluatedAt: now }, now);
+      await deps.cursors.save(
+        market,
+        sellerId,
+        {
+          lastSlotAt: locked.lastSlotAt,
+          nextSlotAt: place,
+          zone,
+          blockReason: null,
+          evaluatedAt: now,
+        },
+        now,
+      );
       return ok(null);
     }
     // The slot of a split stays open until its last part is on its way.
@@ -558,21 +573,41 @@ async function evaluateSeller(
 }
 
 /**
- * The slot this cursor answered last, when its payout was not sent for a reason that is not the
- * seller's own and none was made since: it is still to be paid.
+ * The slot the seller's newest payout was for, when that payout ended unpaid and left it open
+ * ({@link leavesSlotOpen}) and no later slot was answered since.
+ *
+ * A payout whose key was fenced is looked up once more: a transfer that shows up after the
+ * quarantine must not be paid again. Then its slot is not opened again; payments has alerted, and a
+ * person has until the next slot, as for every other payout that was not sent.
  */
 async function reopenedSlot(
   deps: PayoutDependencies,
-  market: MarketContext,
+  context: CallContext,
   cursor: PayoutCursor,
-): Promise<Temporal.Instant | null> {
-  const newest = await deps.unitOfWork.run(
+): Promise<Temporal.Instant | null | 'unavailable'> {
+  const { market } = context;
+  const found = await deps.unitOfWork.run(
     market,
     async () => ok(await deps.payouts.findNewest(market, cursor.sellerId)),
     { readOnly: true },
   );
-  if (!newest.ok || newest.value === null || !leavesSlotOpen(newest.value)) return null;
-  return newest.value.slotAt.equals(cursor.lastSlotAt) ? newest.value.slotAt : null;
+  if (!found.ok) return 'unavailable';
+  const newest = found.value;
+  if (
+    newest === null ||
+    !leavesSlotOpen(newest) ||
+    Temporal.Instant.compare(newest.slotAt, cursor.lastSlotAt) > 0 ||
+    Temporal.Instant.compare(cursor.lastSlotAt, newest.createdAt) > 0
+  ) {
+    return null;
+  }
+  if (newest.outcomeCode === 'payout-unwound') {
+    const lookups = await deps.payments.lookup(context, [newest.id]);
+    if (lookups === 'unavailable') return 'unavailable';
+    const state = lookups.find((lookup) => lookup.instructionKey === newest.id)?.state;
+    if (state !== 'abandoned' && state !== 'refused' && state !== 'none') return null;
+  }
+  return newest.slotAt;
 }
 
 interface CursorWrite {
@@ -707,6 +742,7 @@ async function revalidateOne(
     if (reason === 'voided.limit-changed' && next.split === null) {
       remade = await remake(deps, market, next, limit, now);
     }
+    if (!remade) await reopenSlot(deps, market, next, now);
     return ok(next);
   });
   if (!outcome.ok) return;

@@ -532,6 +532,171 @@ describe.each([['AU'], ['ZZ']] as const)('the platform balance in market %s', (c
     expect(payments.instructed).toHaveLength(3);
   });
 
+  it('keeps the place of a seller who waited since an earlier slot when Stripe refuses it', async () => {
+    await addSeller(1, 30_000n);
+    has(0n);
+    await run();
+    const since = (await cursor(1)).nextSlotAt!;
+    // A week later the second seller's slot comes, and Stripe refuses the first one's transfer.
+    later({ hours: 7 * 24 });
+    await addSeller(2, 20_000n);
+    await stores.cursors.save(
+      market,
+      seller(2),
+      {
+        ...(await cursor(2)),
+        lastSlotAt: clock.now().subtract({ hours: 24 * 6 }),
+        evaluatedAt: T0,
+      },
+      T0,
+    );
+    has(100_000n);
+    payments.instructAnswer = { kind: 'refused', code: BALANCE_TOO_LOW };
+    await run();
+    expect(sentTo()).toEqual([seller(1)]);
+    expect((await cursor(1)).nextSlotAt!.equals(since)).toBe(true);
+    // Only one of them can be paid then: the one who has waited longest.
+    payments.instructAnswer = { kind: 'accepted', transferExecutionId: '' };
+    has(30_000n);
+    later({ hours: 1 });
+    await run();
+    expect(sentTo()).toEqual([seller(1), seller(1)]);
+    expect(states(2)).toEqual([]);
+  });
+
+  it('keeps the place of a waiting seller whose terms change', async () => {
+    await addSeller(1, 30_000n);
+    has(0n);
+    await run();
+    const since = (await cursor(1)).nextSlotAt!;
+    later({ hours: 7 * 24 });
+    await stores.cursors.invalidate(market, seller(1), clock.now());
+    await run();
+    expect((await cursor(1)).nextSlotAt!.equals(since)).toBe(true);
+  });
+
+  it('looks at a seller whose slot is not known after those who wait', async () => {
+    await addSeller(1, 30_000n);
+    await addSeller(2, 30_000n);
+    has(0n);
+    await run();
+    await stores.cursors.invalidate(market, seller(1), clock.now());
+    has(30_000n);
+    await nextRun();
+    expect(sentTo()).toEqual([seller(2)]);
+  });
+
+  it('reaches the sellers behind a hundred that cannot be worked out', async () => {
+    for (let n = 1; n <= 101; n += 1) await addSeller(n, 30_000n);
+    const { zones } = access;
+    const all = [...access.zonesBySeller.keys()];
+    access.zones = (context, ids) =>
+      ids[0] === all.at(-1) ? zones.call(access, context, ids) : Promise.resolve('unavailable');
+    expect(await run()).toMatchObject({ skipped: 100, instructed: 1 });
+  });
+
+  it.each([['amount-changed'], ['account-changed']])(
+    'works an approved payout out again at once when it is voided while it waits (%s)',
+    async (why) => {
+      const sellerId = await addSeller(1, 30_000n, 'MANUAL');
+      await run();
+      const first = await approveOnly(1);
+      has(0n);
+      later({ hours: 48 });
+      await run();
+      if (why === 'account-changed') payments.accountChanges.set(sellerId, clock.now());
+      else
+        ledger.set(
+          sellerId,
+          payouts.itemRows.get(`${market.marketId}:${first.id}`)![0]!.sellerOrderId,
+          29_000n,
+        );
+      await nextRun();
+      expect(made(1)).toMatchObject([
+        { state: 'voided', outcomeCode: `voided.${why}` },
+        {
+          state: 'awaiting-approval',
+          transfer: why === 'account-changed' ? 30_000n : 29_000n,
+          slotAt: first.slotAt,
+        },
+      ]);
+    },
+  );
+
+  it('takes a payout off that the reconcile job settles between the two reads', async () => {
+    await addSeller(1, 30_000n);
+    payments.instructAnswer = 'unavailable';
+    await run();
+    const sent = made(1)[0]!;
+    await addSeller(2, 20_000n);
+    // The balance is read before the transfer left, the payout is settled right after.
+    has(40_000n);
+    const read = payments.platformBalance.bind(payments);
+    payments.platformBalance = async (context) => {
+      const transferExecutionId = id<'TransferExecution'>((numbers += 1));
+      await payouts.change(market, sent, {
+        ...sent,
+        state: 'instructed',
+        transferExecutionId,
+        version: sent.version + 1,
+      });
+      return read(context);
+    };
+    payments.instructAnswer = { kind: 'accepted', transferExecutionId: '' };
+    expect(await nextRun()).toMatchObject({ instructed: 0, waitingForBalance: 1 });
+  });
+
+  describe('a payout whose key was fenced', () => {
+    const fenced = async () => {
+      await addSeller(1, 30_000n);
+      payments.instructAnswer = 'unavailable';
+      await run();
+      payments.instructAnswer = { kind: 'accepted', transferExecutionId: '' };
+      payments.instructed.length = 0;
+      later({ minutes: 6 });
+      payments.balance = 'unavailable';
+      await reconcile();
+      later({ minutes: 15 });
+      payments.abandonAnswer = { kind: 'still-abandoned' };
+      await reconcile();
+      has(100_000n);
+      const payout = made(1)[0]!;
+      expect(payout).toMatchObject({ state: 'not-sent', outcomeCode: 'payout-unwound' });
+      const found = (state: 'executed' | 'failed' | 'sending' | 'abandoned') =>
+        payments.transfers.set(payout.id, {
+          instructionKey: payout.id,
+          state,
+          transferExecutionId: null,
+          amountMinor: payout.transfer,
+          currency: payout.currency,
+        });
+      return { found };
+    };
+
+    it.each([['executed'], ['failed'], ['sending']] as const)(
+      'is not made again at once when its transfer shows up after all (%s)',
+      async (state) => {
+        const { found } = await fenced();
+        found(state);
+        await nextRun();
+        expect(states(1)).toEqual(['not-sent']);
+        expect(payments.instructed).toEqual([]);
+        // As every payout that was not sent: the next slot, when a person has seen the alert.
+        expect(Temporal.Instant.compare((await cursor(1)).nextSlotAt!, clock.now())).toBe(1);
+      },
+    );
+
+    it('waits while payments does not say, and is made again when the key is still fenced', async () => {
+      const { found } = await fenced();
+      payments.lookupUnavailable = true;
+      expect(await nextRun()).toMatchObject({ skipped: 1, created: 0 });
+      payments.lookupUnavailable = false;
+      found('abandoned');
+      await nextRun();
+      expect(states(1)).toEqual(['not-sent', 'instructed']);
+    });
+  });
+
   it('learns of such a refusal from the reconcile job as well', async () => {
     await addSeller(1, 30_000n);
     payments.instructAnswer = 'unavailable';
@@ -593,6 +758,21 @@ describe.each([['AU'], ['ZZ']] as const)('the platform balance in market %s', (c
     has(30_000n);
     later({ minutes: 1 });
     expect(await reconcile()).toMatchObject({ instructed: 1 });
+  });
+
+  it('makes no first call in the hour after a refusal, nor another one in the same pass', async () => {
+    await addSeller(1, 30_000n);
+    await addSeller(2, 20_000n);
+    payments.instructAnswer = 'unavailable';
+    await run();
+    payments.instructed.length = 0;
+    payments.instructAnswer = { kind: 'refused', code: BALANCE_TOO_LOW };
+    later({ minutes: 1 });
+    expect(await reconcile()).toMatchObject({ notSent: 1, waiting: 1 });
+    expect(payments.instructed).toHaveLength(1);
+    later({ minutes: 1 });
+    await reconcile();
+    expect(payments.instructed).toHaveLength(1);
   });
 
   it('leaves a stopped split to an admin when its part is refused for lack of balance', async () => {
@@ -684,10 +864,15 @@ describe.each([['AU'], ['ZZ']] as const)('the platform balance in market %s', (c
       }),
       'cpf-seller-abcd',
     );
+    // Looked at from now on, not a week later.
     expect(must(await viewNextPayout(deps, context))).toMatchObject({
+      slotAt: clock.now(),
       estimatedAmount: { amountMinor: 30_000n },
       blockReason: null,
     });
+    // The same for the other payout that is made again by itself: one reason missing would tell.
+    expect(ownView({ ...made(1)[0]!, outcomeCode: 'payout-unwound' }).reason).toBeNull();
+    expect(ownView({ ...made(1)[0]!, outcomeCode: 'transfer-refused' }).reason).not.toBeNull();
   });
 
   it('shows a seller who waits for money a time that is not past', async () => {

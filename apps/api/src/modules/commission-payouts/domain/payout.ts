@@ -110,14 +110,16 @@ export type OutcomeCode = (typeof OUTCOME_CODES)[number];
 export const BALANCE_TOO_LOW = 'payments.transfer.insufficient-platform-balance';
 
 /**
- * Whether the slot of this payout still waits for a payout: nothing was sent, and for a reason that
- * is not the seller's own. The run makes a new payout for the same slot, and not a week later. A
- * split that stopped is an admin's to decide about, at the next slot.
+ * Whether the slot of this payout still waits for a payout: it was not sent, for a reason that is
+ * not the seller's own, or it was cancelled after its approval, perhaps after days of waiting for
+ * money. The run makes a new payout for the same slot, and not a week later. A split that stopped
+ * has rules of its own (`followSplit`).
  */
 export const leavesSlotOpen = (payout: Payout): boolean =>
-  payout.state === 'not-sent' &&
   payout.split === null &&
-  (payout.outcomeCode === BALANCE_TOO_LOW || payout.outcomeCode === 'payout-unwound');
+  ((payout.state === 'not-sent' &&
+    (payout.outcomeCode === BALANCE_TOO_LOW || payout.outcomeCode === 'payout-unwound')) ||
+    (payout.state === 'voided' && payout.approval !== null));
 
 export interface PayoutItem {
   readonly sellerOrderId: Id<'SellerOrder'>;

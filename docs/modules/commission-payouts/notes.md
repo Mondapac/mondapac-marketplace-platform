@@ -177,7 +177,9 @@ Design: `docs/design/domain/commission-payouts.md` 4.14. Code: `application/payo
 - After `balance-unreadable`: check the Stripe key and Stripe's status. No payout is sent until it reads.
 - Deploy every API node and worker before the admin panel. A worker of the old version sends without
   the check; Stripe's refusal is then the guard, as before.
-- Not in it: a payout that waits for money gives the seller no reason, only "planned".
+- A payout that waits for money gives the seller no reason, only "planned".
+- Before live payouts open: `FE-20261227-funding-notice-names-above-limit`, and the expiry of an approval
+  (accounting 1.6) must hold for a permitted transfer that waits.
 
 ## Review in System requests (Admin Inbox, area money)
 

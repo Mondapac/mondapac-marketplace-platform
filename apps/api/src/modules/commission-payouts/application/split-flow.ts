@@ -185,8 +185,7 @@ async function answerSlot(
 }
 
 /**
- * After a payout ended as not sent: when its slot still waits for a payout, the seller keeps its
- * place in the queue and is worked out again in the next run. Call it in the same unit as the
+ * After a payout ended unpaid: when its slot still waits for a payout, the seller keeps its place in the queue and is worked out again in the next run. Call it in the same unit as the
  * write. A refusal for lack of balance is noted, so that the next runs pause.
  */
 export async function reopenSlot(
@@ -208,7 +207,7 @@ export async function reopenSlot(
       lastSlotAt: cursor.lastSlotAt,
       nextSlotAt: payout.slotAt,
       zone: cursor.zone,
-      blockReason: cursor.blockReason,
+      blockReason: cursor.blockReason === 'awaiting-approval' ? null : cursor.blockReason,
       evaluatedAt: now,
     },
     now,

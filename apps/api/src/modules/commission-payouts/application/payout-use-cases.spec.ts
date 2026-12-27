@@ -599,8 +599,8 @@ describe.each([['AU'], ['ZZ']] as const)('payouts in market %s', (code) => {
       }
       const summary = await run();
       expect(summary).toMatchObject({ evaluated: 120, created: 120 });
-      expect(Math.max(...limits)).toBe(100);
-      expect(limits.length).toBeGreaterThanOrEqual(2);
+      // 100 new ones each time: room is added for those already seen, which may still be due.
+      expect(limits).toEqual([100, 200, 220]);
     });
 
     it('does not read or write another Market', async () => {
@@ -1091,7 +1091,11 @@ describe.each([['AU'], ['ZZ']] as const)('payouts in market %s', (code) => {
       ledger.set(SELLER_A, PRIOR_ORDER, 7000n);
       clock.advance(Temporal.Duration.from({ minutes: 15 }));
       await run();
-      expect(only()).toMatchObject({ state: 'voided', outcomeCode: 'voided.amount-changed' });
+      // The slot is still open: the new amount waits for an admin now, not a week later.
+      expect([...payouts.rows.values()].slice(1)).toMatchObject([
+        { state: 'voided', outcomeCode: 'voided.amount-changed' },
+        { state: 'awaiting-approval', transfer: 17000n, slotAt: payout.slotAt },
+      ]);
       expect(payments.instructed).toEqual([]);
     });
 
