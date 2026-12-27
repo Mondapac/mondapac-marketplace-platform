@@ -9,6 +9,7 @@ import {
   isOpen,
   type AdviserAnswers,
 } from './answers-types.ts';
+import { OWN_PATH, OWN_SECTION_ID, OWN_VIEW_PERMISSION } from './own-registration-types.ts';
 
 export const TAX_SETTINGS_VIEW_PERMISSION = 'settings.tax.view';
 export const TAX_SETTINGS_MANAGE_PERMISSION = 'settings.tax.manage';
@@ -79,7 +80,7 @@ export type Counted =
   | 'no-access';
 
 export interface ReadinessCheck {
-  readonly id: 'categories' | 'products' | 'sellers' | 'buying' | 'answers';
+  readonly id: 'registration' | 'categories' | 'products' | 'sellers' | 'buying' | 'answers';
   readonly path: string;
   readonly href: string;
   readonly permission: string;
@@ -95,6 +96,17 @@ const counted = (open: number, total: number): Counted =>
 
 /** The checks whose part of the tax section is built. A later part adds its own row. */
 export const READINESS_CHECKS: readonly ReadinessCheck[] = [
+  {
+    // Not a count: open until a status is recorded.
+    id: 'registration',
+    path: OWN_PATH,
+    href: `#${OWN_SECTION_ID}`,
+    permission: OWN_VIEW_PERMISSION,
+    countOf: (body) => {
+      const status = (body as { readonly status?: unknown } | null)?.status;
+      return typeof status === 'string' ? { open: status === 'unknown' ? 1 : 0, total: 1 } : null;
+    },
+  },
   {
     id: 'categories',
     path: 'catalog/admin/category-tax/readiness',

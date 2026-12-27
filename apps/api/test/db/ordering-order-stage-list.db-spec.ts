@@ -113,6 +113,8 @@ describe.each(TEST_MARKETS)('admin order stages in market %s (database)', (code)
       cancelledAt: kind === 'expired' ? now.add({ minutes: 31 }) : null,
       version: 1,
       taxStrategyId: null,
+      platformRegistered: null,
+      platformRegistrationPeriodId: null,
       shipToSealed: null,
       sellerOrders: sellerOrders.map(({ spec, id, position }) => ({
         id,

@@ -114,6 +114,11 @@ import {
   ADVISER_TOPICS_FACADE,
   type AdviserTopicsFacade,
 } from '../../tax/contracts/adviser-topics.contract';
+import {
+  OWN_TAX_STATUS_FACADE,
+  type OwnTaxStatusFacade,
+} from '../../tax/contracts/own-tax-status.contract';
+import { OwnTaxStatusPrerequisite } from './own-tax-status-prerequisite';
 import { ConfigCommissionPolicy } from './config-commission-policy';
 import { ConfigPayoutTermsPolicy } from './config-payout-terms-policy';
 import { PrismaEligibilityAnchorRepository } from './prisma-eligibility-anchor.repository';
@@ -288,8 +293,10 @@ export const commissionPayoutsProviders: readonly FactoryProvider[] = [
   },
   {
     provide: PAYOUT_PREREQUISITES,
-    inject: [APP_CONFIG],
-    useFactory: (config: AppConfig): PayoutPrerequisites =>
-      new UnwiredPayoutPrerequisites(isLiveStripeKey(config.stripeSecretKey)),
+    inject: [APP_CONFIG, OWN_TAX_STATUS_FACADE],
+    useFactory: (config: AppConfig, tax: OwnTaxStatusFacade): PayoutPrerequisites => {
+      const live = isLiveStripeKey(config.stripeSecretKey);
+      return new OwnTaxStatusPrerequisite(live, tax, new UnwiredPayoutPrerequisites(live));
+    },
   },
 ];

@@ -196,6 +196,8 @@ describe.each(TEST_MARKETS)('buyer-first flags in market %s (database)', (code) 
       cancelledAt: null,
       version: 1,
       taxStrategyId: null,
+      platformRegistered: null,
+      platformRegistrationPeriodId: null,
       shipToSealed: null,
       sellerOrders: sellerOrderIds.map((id, index) => ({
         id,

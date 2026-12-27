@@ -185,6 +185,8 @@ describe.each(TEST_MARKETS)(
         cancelledAt: null,
         version: 1,
         taxStrategyId: null,
+        platformRegistered: null,
+        platformRegistrationPeriodId: null,
         // A ciphertext the database accepts; the carrier test opens it with {@link openedShipTo}.
         shipToSealed: scheduled ? `v1.ship-to-of-${orderId}` : null,
         sellerOrders: sellerOrderIds.map((id, index) => ({

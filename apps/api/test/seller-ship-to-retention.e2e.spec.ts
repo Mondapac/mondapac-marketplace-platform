@@ -122,6 +122,8 @@ describe.each(TEST_MARKETS)('seller ship-to retention over HTTP in market %s', (
     cancelledAt: null,
     version: 2,
     taxStrategyId: null,
+    platformRegistered: null,
+    platformRegistrationPeriodId: null,
     shipToSealed: `sealed:${CUSTOMER}:${JSON.stringify({
       ...TEST_DELIVERY_ADDRESS,
       sellerNotes: { [SELLER]: 'Ring twice' },

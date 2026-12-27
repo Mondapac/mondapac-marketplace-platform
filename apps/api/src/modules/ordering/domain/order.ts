@@ -333,6 +333,12 @@ export interface OrderState {
    */
   readonly taxStrategyId: Id<'TaxStrategy'> | null;
   /**
+   * Whether Mondapac itself was registered for the Market's indirect tax at placement, and the opaque id
+   * of the period that said so. Null together: unknown (no period, or placed before it was recorded).
+   */
+  readonly platformRegistered: boolean | null;
+  readonly platformRegistrationPeriodId: Id<'TaxOwnRegistration'> | null;
+  /**
    * The {@link ShipTo} sealed under the customer account's subject key, written once at
    * checkout; null on orders placed before the address was recorded. Erasing the account makes it
    * unreadable for ever while the order's financial record stays.

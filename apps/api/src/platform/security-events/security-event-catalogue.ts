@@ -385,6 +385,8 @@ export const AUDITED_SECURITY_ACTIONS: ReadonlyMap<string, SecuritySeverity> = n
   ['wallet.market-status.changed', 's2'],
   ['tax.adviser-answer.record', 's2'],
   ['tax.adviser-answer.withdraw', 's2'],
+  ['tax.own-registration.record', 's2'],
+  ['tax.own-registration.withdraw', 's2'],
   ['tax.rate-version.schedule', 's2'],
   ['tax.rate-version.cancel', 's2'],
   ['tax.strategy.activate', 's2'],

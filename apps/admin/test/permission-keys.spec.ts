@@ -34,6 +34,8 @@ const ACTION_KEYS = new Set([
   'TAX_CONTROL_ACTION',
   'ANSWER_RECORD_ACTION',
   'ANSWER_WITHDRAW_ACTION',
+  'OWN_RECORD_ACTION',
+  'OWN_WITHDRAW_ACTION',
 ]);
 const RULE = /\b(?:anyOf|allOf|requires):\s*(\[[^\]]*\]|'[^']*'|"[^"]*")/g;
 const STRING = new RegExp(`['"](${KEY})['"]`, 'g');

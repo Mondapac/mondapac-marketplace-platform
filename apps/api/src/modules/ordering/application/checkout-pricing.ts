@@ -133,6 +133,8 @@ export interface PricedOrder {
   readonly taxStrategyId: TaxAnswer['strategyId'];
   /** Each seller's registration as its tax was worked out, to freeze on its seller order. */
   readonly registrations: ReadonlyMap<Id<'Seller'>, SellerRegistration>;
+  /** Mondapac's own registration of the same answer, to freeze on the order. */
+  readonly ownRegistration: TaxAnswer['own'];
 }
 
 /** Every delivery is charged at a fleet's price, which includes its tax. */
@@ -385,10 +387,12 @@ async function taxOf(
 
 /**
  * Whether two tax answers for the same lines were worked out from the same facts: the strategy, each
- * seller's registration and period, and every rate, the deliveries' too (ADR-0073 decision 2.4).
+ * seller's registration and period, Mondapac's own, and every rate, the deliveries' too (ADR-0073 decision 2.4).
  */
 const sameTaxFacts = (before: TaxAnswer, after: TaxAnswer): boolean =>
   before.strategyId === after.strategyId &&
+  before.own.registered === after.own.registered &&
+  before.own.periodId === after.own.periodId &&
   before.lines.every((line, index) => line.rateBps === after.lines[index]!.rateBps) &&
   [...before.registrations].every(([sellerId, { registered, periodId }]) => {
     const now = after.registrations.get(sellerId);
@@ -499,5 +503,6 @@ export async function priceOrder(
     total,
     taxStrategyId: taxed.value.strategyId,
     registrations: taxed.value.registrations,
+    ownRegistration: taxed.value.own,
   });
 }

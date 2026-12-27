@@ -28,6 +28,12 @@ import {
 import { formatMinor } from '../shipping/money.ts';
 import { ControlsDialogs, ControlsSection, type ControlOpen } from './controls-section.tsx';
 import { taxProblemOf } from './errors.ts';
+import {
+  OwnRegistrationDialogs,
+  OwnRegistrationSection,
+  type OwnOpen,
+} from './own-registration-section.tsx';
+import { OWN_PATH, type OwnRead, type OwnRegistrations } from './own-registration-types.ts';
 import { ReadinessSection, readinessOf } from './readiness-section.tsx';
 import { settingOf, toDraft, valuesOf, type TaxDraft } from './settings-form.ts';
 import {
@@ -36,8 +42,11 @@ import {
   PERCENT_CODE,
   PERIOD_CODE,
   TAX_SETTINGS_PATH,
+  READINESS_CHECKS,
   THRESHOLD_CODE,
+  type Counted,
   type Readiness,
+  type ReadinessCheck,
   type TaxSetting,
   type TaxSettings,
 } from './settings-types.ts';
@@ -52,12 +61,17 @@ const PAGE_CODES = [THRESHOLD_CODE, PERCENT_CODE, PERIOD_CODE] as const;
 export function TaxSettingsPanel({
   initial,
   initialReadiness,
+  initialOwn,
   canManage,
+  canManageOwn,
   csrfToken,
 }: {
   readonly initial: TaxSettings;
   readonly initialReadiness: Readiness;
+  readonly initialOwn: OwnRead;
   readonly canManage: boolean;
+  /** Mondapac's own registration has a permission of its own. */
+  readonly canManageOwn: boolean;
   readonly csrfToken: string;
 }) {
   const t = useTranslations('tax-settings');
@@ -67,6 +81,9 @@ export function TaxSettingsPanel({
   // The controls are read again after each decision, beside a draft of the form that stays as it is.
   const [controls, setControls] = useState(initial);
   const [open, setOpen] = useState<ControlOpen | null>(null);
+  const [own, setOwn] = useState(initialOwn);
+  const [ownOpen, setOwnOpen] = useState<OwnOpen | null>(null);
+  const [ownReading, setOwnReading] = useState(false);
   const [outdated, setOutdated] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [tried, setTried] = useState(false);
@@ -83,6 +100,27 @@ export function TaxSettingsPanel({
     if (!fresh.ok) return null;
     setControls(fresh.body);
     return fresh.body;
+  }
+
+  const setCount = (id: ReadinessCheck['id'], count: Counted) =>
+    setReadiness((all) => ({ ...all, [id]: count }));
+
+  /** Reads Mondapac's own registration again, and the check of it; false when that failed. */
+  async function readOwn(): Promise<boolean> {
+    setOwnReading(true);
+    const fresh = await callApi<OwnRegistrations>('GET', OWN_PATH);
+    setOwnReading(false);
+    if (!fresh.ok && fresh.failure.status === 401) window.location.assign('/session-ended');
+    // Beside what was read before, the page says that it is old; without it the section does.
+    if (!fresh.ok) {
+      setOutdated(own !== null);
+      return false;
+    }
+    setOutdated(false);
+    setOwn(fresh.body);
+    const check = READINESS_CHECKS.find(({ id }) => id === 'registration');
+    if (check !== undefined) setCount('registration', check.countOf(fresh.body));
+    return true;
   }
 
   const labelOf = (code: string) =>
@@ -236,18 +274,43 @@ export function TaxSettingsPanel({
         ) : null
       }
       overlay={
-        <ControlsDialogs
-          open={open}
-          settings={controls}
-          csrfToken={csrfToken}
-          onClose={() => setOpen(null)}
-          onReload={read}
-        />
+        <>
+          <ControlsDialogs
+            open={open}
+            settings={controls}
+            csrfToken={csrfToken}
+            onClose={() => setOpen(null)}
+            onReload={async () => {
+              // Whether a second admin is required also decides who may record a registration.
+              if (own !== null && own !== 'no-access') void readOwn();
+              return read();
+            }}
+          />
+          {own === null || own === 'no-access' ? null : (
+            <OwnRegistrationDialogs
+              open={ownOpen}
+              own={own}
+              csrfToken={csrfToken}
+              onOpen={setOwnOpen}
+              onReload={readOwn}
+            />
+          )}
+        </>
       }
     >
       <ReadinessSection
         readiness={readiness}
-        onRead={(id, count_) => setReadiness((all) => ({ ...all, [id]: count_ }))}
+        onRead={(id, counted) => {
+          setCount(id, counted);
+          if (id === 'registration' && own === null) void readOwn();
+        }}
+      />
+      <OwnRegistrationSection
+        read={own}
+        canManage={canManageOwn}
+        loading={ownReading}
+        onOpen={setOwnOpen}
+        onReload={() => void readOwn()}
       />
       <SettingsSection title={t('section')}>
         <SettingRow

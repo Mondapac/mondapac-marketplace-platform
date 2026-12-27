@@ -1024,6 +1024,8 @@ export async function placeOrder<T>(
     cancelledAt: null,
     version: 1,
     taxStrategyId: prices.taxStrategyId,
+    platformRegistered: prices.ownRegistration.registered,
+    platformRegistrationPeriodId: prices.ownRegistration.periodId,
     shipToSealed: shipToSealed.value,
     // The plan lists the sellers in id order: that order gives each part its position.
     sellerOrders: sellerOrders.map(({ id, seller }, index) => ({
