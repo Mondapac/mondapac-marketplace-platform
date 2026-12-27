@@ -24,27 +24,31 @@ interface Range {
 export const OWN_TAX_ROWS = ['commission', 'delivery', 'courier-invoices', 'fees'] as const;
 
 export interface OwnTaxFigures {
-  readonly since: string;
+  /** Null while not registered. */
+  readonly since: string | null;
   /** The days that count, when they are not the whole period. */
   readonly counted: readonly Range[] | null;
   readonly rows: readonly {
     readonly id: (typeof OWN_TAX_ROWS)[number];
-    /** Without tax; a cost is negative. */
-    readonly net: string;
+    /** Without tax; a cost is negative. Null whenever `tax` is. */
+    readonly net: string | null;
     readonly tax: string | null;
     readonly waitsForAdviser: boolean;
     readonly missing: number;
   }[];
   readonly totals: {
-    readonly collected: string;
-    readonly paid: string;
+    /** Null: nothing of that side is known, which is not 0. */
+    readonly collected: string | null;
+    readonly paid: string | null;
     /** Negative: a refund is due. */
-    readonly toPay: string;
+    readonly toPay: string | null;
   } | null;
   readonly incomplete: boolean;
   readonly waiting: number;
   readonly ordersWithUnknownFees: number;
   readonly feesInOtherCurrencies: number;
+  /** Charged on orders from while Mondapac was not registered; in no total. */
+  readonly deliveryTaxWhileNotRegistered: string;
 }
 
 export interface OwnIncome {
@@ -58,6 +62,7 @@ export interface OwnIncome {
 export interface OwnTax {
   readonly status: 'registered' | 'not-registered' | 'unknown';
   readonly history: History | null;
+  /** While not registered only when the period still holds some. */
   readonly figures: OwnTaxFigures | null;
   readonly income: OwnIncome | null;
 }

@@ -1492,10 +1492,11 @@
       },
       "own": {
         "title": "Mondapac’s GST",
-        "scope": "Owed by Mondapac",
+        "scope": "Owed by Mondapac · {days}",
         "registered-since": "Registered for GST since {day}.",
         "counted": "GST counted from {from} to {to}.",
-        "not-registered": "Mondapac is not registered for GST, so it owes none.",
+        "not-registered": "Mondapac is recorded as not registered for GST, so no GST is counted here.",
+        "not-registered-now": "Mondapac is recorded as not registered for GST.",
         "collected": "GST collected",
         "paid": "GST paid on costs",
         "to-pay": "GST to pay",
@@ -1523,7 +1524,8 @@
           "waiting": "{count, plural, one {# item is} other {# items are}} waiting for the tax adviser.",
           "documents": "{count, plural, one {# record has} other {# records have}} no saved GST.",
           "fees": "The card fees of {count, plural, one {# order} other {# orders}} are not known yet.",
-          "currencies": "{count, plural, one {# fee was} other {# fees were}} taken in another currency."
+          "currencies": "{count, plural, one {# fee was} other {# fees were}} taken in another currency.",
+          "charged": "GST of {amount} was charged on deliveries while Mondapac was not registered. Ask your tax adviser."
         },
         "not-set": {
           "title": "Mondapac’s GST status is not set",
@@ -1533,15 +1535,17 @@
         "income": {
           "of-limit": "{income} of {limit} in the last 12 months",
           "no-limit": "{income} in the last 12 months",
-          "about": "Commission and delivery, without GST, from {from} to {to}.",
+          "about": "Commission and delivery, from {from} to {to}. GST that Mondapac owed on it is not included.",
           "refunded": "{amount} was refunded and is not taken off.",
           "near": "Close to the {limit} GST limit. Talk to your tax adviser.",
-          "over": "Over the {limit} GST limit. Talk to your tax adviser."
+          "over": "Over the {limit} GST limit. Talk to your tax adviser.",
+          "still-counts": "This period also holds amounts of orders from while Mondapac was registered.",
+          "note": "Estimate from platform records only. Not tax advice. Your tax adviser confirms which income counts toward the limit."
         }
       },
       "sellers": {
         "title": "Sellers’ GST",
-        "scope": "Owed by each seller, not by Mondapac",
+        "scope": "Owed by each seller, not by Mondapac · {days}",
         "on-sales": "Sellers’ GST on sales",
         "refunded": "Sellers’ GST refunded",
         "net": "Sellers’ net GST",
@@ -1550,7 +1554,8 @@
         "so-far": "So far (incomplete)",
         "unknown": "Unknown",
         "names-hidden": "You don’t have access to the figures of each seller.",
-        "note": "Based on the GST saved on each order. Not a BAS and not tax advice."
+        "note": "Based on the GST saved on each order. Not a BAS and not tax advice.",
+        "show-missing": "Show these sellers"
       }
     },
     "tax-sellers": {
@@ -1687,7 +1692,9 @@
       },
       "no-name": "Name not available",
       "not-applicable": "Not applicable",
-      "unknown": "Unknown"
+      "unknown": "Unknown",
+      "so-far": "So far (incomplete)",
+      "no-access": "You don’t have access to the figures of each seller."
     }
   },
   "home": {
@@ -2268,9 +2275,9 @@
         "of": "{disputes} of {count, plural, one {# order} other {# orders}}"
       },
       "tax": {
-        "what": "GST to pay",
-        "refund": "GST refund due",
-        "income": "Income, last 12 months",
+        "what": "Mondapac’s GST to pay",
+        "refund": "Mondapac’s GST refund due",
+        "income": "Mondapac’s income, last 12 months",
         "not-set": "GST status not set",
         "not-registered": "Not registered for GST",
         "running": "Older orders are still being read",
@@ -2279,7 +2286,8 @@
         "incomplete": "So far (incomplete)",
         "limit": "Of the {limit} GST limit",
         "near": "Near the {limit} GST limit",
-        "over": "Over the {limit} GST limit"
+        "over": "Over the {limit} GST limit",
+        "not-recorded": "GST not recorded"
       }
     }
   },
@@ -33072,6 +33080,28 @@
           {
             "label": "Disputes",
             "href": "/disputes"
+          }
+        ]
+      },
+      "analytics-tax": {
+        "title": "Tax analytics",
+        "about": "The GST Mondapac owes for a period, and beside it the GST each seller owes on its own sales.",
+        "good": [
+          "The two reports are never added together. Each seller pays its own GST.",
+          "Both are estimates from what the platform recorded. They are not a BAS and not tax advice.",
+          "A sale counts on the day it was paid, and a refund on the day it was made.",
+          "So far (incomplete) means something is left out. The page says what. A figure nobody recorded shows as Unknown, never as zero.",
+          "While Mondapac is not registered for GST, the page shows its income of the last 12 months beside the limit to register.",
+          "The list of sellers and the files need their own access."
+        ],
+        "related": [
+          {
+            "label": "Tax settings",
+            "href": "/settings/tax"
+          },
+          {
+            "label": "Finance analytics",
+            "href": "/analytics/finance"
           }
         ]
       },

@@ -81,7 +81,7 @@ describe('the sellers` tax', () => {
     expect(ids({}, 'tax', 'asc').endsWith('a:registered')).toBe(true);
   });
 
-  it('leaves the tax cells of an unknown row empty in the file', () => {
+  it('leaves the tax cells of an unknown or not registered row empty in the file', () => {
     const range = { from: parseMarketDay('2026-10-01'), to: parseMarketDay('2026-12-27') };
     const cells = (one: SellerTaxRow) => {
       const [listed] = sellerTaxList(
@@ -95,6 +95,8 @@ describe('the sellers` tax', () => {
     };
     expect(cells(C)).toHaveLength(SELLER_TAX_HEADER.length);
     expect(cells(C).slice(-6)).toEqual(['', 0, '', '', 2, 2]);
+    // `B` was not registered: it owes none, which is not a tax of 0.
+    expect([-6, -4, -3].map((at) => cells(B).at(at))).toEqual(['', '', '']);
     expect(cells(A).slice(1, 6)).toEqual([
       ...['Noor Meats', 'registered', range.from, range.to, 'XTS'],
     ]);

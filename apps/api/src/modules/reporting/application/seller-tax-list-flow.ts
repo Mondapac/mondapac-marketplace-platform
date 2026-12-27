@@ -9,7 +9,7 @@ import {
   type SellerTaxSort,
 } from '../domain/seller-tax-list';
 import type { TaxPeriodRequest } from '../domain/tax-period';
-import type { DeliveryReportLabels } from './ports/delivery-report-labels';
+import type { DeliveryListLabels } from './ports/delivery-report-labels';
 import {
   openTaxPeriod,
   readSellerTax,
@@ -19,7 +19,7 @@ import {
 } from './tax-report-flow';
 
 export interface SellerTaxListDependencies extends TaxReportDependencies {
-  readonly labels: Pick<DeliveryReportLabels, 'storeNames'>;
+  readonly labels: Pick<DeliveryListLabels, 'storeNames' | 'approvedStoreNames'>;
 }
 
 export interface SellerTaxSelection {
@@ -47,10 +47,12 @@ export async function selectSellerTax(
   const scope = opened.value;
   const read = await readSellerTax(deps, context, scope.period.range, scope.currency);
   if (read.history !== 'complete') return ok({ ...scope, history: read.history, rows: [] });
+  // A search or an order by name without every name would hide or misplace sellers: it is refused.
   const names =
     filter.q !== null || sort === 'name'
-      ? await deps.labels.storeNames(context, distinct(read.rows))
+      ? await deps.labels.approvedStoreNames(context)
       : new Map<string, string>();
+  if (names === null) return err({ code: 'access.unavailable' });
   return ok({
     ...scope,
     history: read.history,

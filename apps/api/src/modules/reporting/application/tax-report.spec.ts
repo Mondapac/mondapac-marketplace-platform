@@ -11,7 +11,7 @@ import {
 import { openGate } from '../../../../test/support/system-only-denial';
 import { TEST_MARKETS } from '../../../../test/support/test-config';
 import { ExceljsSheetWriter } from '../../../platform/list-export';
-import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
+import type { UnitOfWork, UnitOfWorkOptions } from '../../../platform/unit-of-work/unit-of-work';
 import { REPORTING_AUDIT_ACTIONS } from '../domain/audit';
 import { parseMarketDay } from '../domain/facts';
 import type { OwnTaxSupplyGroup } from '../domain/own-tax';
@@ -27,6 +27,7 @@ import { ListSellerTax, type ListSellerTaxInput } from './use-cases/list-seller-
 import { ViewMarketplaceOwnTax } from './use-cases/view-marketplace-own-tax.use-case';
 import { ViewTaxReport } from './use-cases/view-tax-report.use-case';
 import type { SellerTaxListDependencies } from './seller-tax-list-flow';
+import { OWN_TAX_TIMEOUT_MS } from './tax-report-flow';
 
 const day = parseMarketDay;
 const ZONES: Record<string, string> = { AU: 'Australia/Brisbane', ZZ: 'Europe/Tallinn' };
@@ -56,6 +57,9 @@ describe.each(TEST_MARKETS)('Analytics > Tax in market %s', (code) => {
   let supplied: unknown[];
   let costed: unknown[];
   let named: string[][];
+  let supplies: readonly OwnTaxSupplyGroup[];
+  let timeouts: unknown[];
+  let everyName: ReadonlyMap<Id<'Seller'>, string> | null;
   let entries: AuditEntry[];
   let auditDown: boolean;
   let startMonth: () => Promise<number | null>;
@@ -79,13 +83,16 @@ describe.each(TEST_MARKETS)('Analytics > Tax in market %s', (code) => {
   const deps = (): TaxExportDependencies & SellerTaxListDependencies => ({
     unitOfWork: {
       // Two reports may be read side by side, never one inside the other.
-      run: (_: unknown, work: () => Promise<unknown>) => unit.run(true, work),
+      run: (_: unknown, work: () => Promise<unknown>, options?: UnitOfWorkOptions) => {
+        timeouts.push(options?.readOnly === true ? 'read-only' : options?.timeoutMs);
+        return unit.run(true, work);
+      },
     } as unknown as UnitOfWork,
     ownTax: {
       supplies: (_, asked, { from, to }) => {
         expect(asked).toBe(currency);
         supplied.push(`${from} ${to}`);
-        return Promise.resolve([commission]);
+        return Promise.resolve(from === '2025-12-28' ? [commission] : supplies);
       },
       costs: (_, days) => {
         costed.push(days.map(({ from, to }) => `${from} ${to}`));
@@ -119,6 +126,7 @@ describe.each(TEST_MARKETS)('Analytics > Tax in market %s', (code) => {
         named.push([...ids]);
         return outside(new Map(ids.map((id) => [id, `=Store ${id}`])));
       },
+      approvedStoreNames: () => outside(everyName),
     },
     audit: {
       record: (_: CallContext, entry: AuditEntry) => {
@@ -157,6 +165,9 @@ describe.each(TEST_MARKETS)('Analytics > Tax in market %s', (code) => {
     limit = { thresholdMinor: 1_200, warnFromPercent: 80 };
     groups = [group('a'), group('b', { taxable: 330n, tax: 30n })];
     [supplied, costed, named, entries] = [[], [], [], []];
+    timeouts = [];
+    supplies = [commission];
+    everyName = new Map(groups.map(({ sellerId }) => [sellerId, `=Store ${sellerId}`]));
     auditDown = false;
     startMonth = () => outside(7);
   });
@@ -193,8 +204,55 @@ describe.each(TEST_MARKETS)('Analytics > Tax in market %s', (code) => {
       ...{ status: 'not-registered', history: 'complete' },
       income: { income: 1_000n, refunded: 0n, limit: 1_200n, state: 'near' },
       days: { from: '2025-12-28', to: '2026-12-27' },
+      figures: expect.objectContaining({ incomplete: false }) as unknown,
     });
     expect(costed).toEqual([]);
+    supplies = [{ ...commission, status: 'not-registered', taxRecorded: false, tax: 0n }];
+    expect((await view('last-month')).own).toMatchObject({ figures: null });
+  });
+
+  it('takes the refund of a registered order off in a quarter after the registration', async () => {
+    registrations = [
+      { registered: true, from: day('2025-07-01') },
+      { registered: false, from: day('2026-10-01') },
+    ];
+    supplies = [{ ...commission, supply: 'commission-refund', net: 200n, tax: 20n }];
+    expect((await view()).own).toMatchObject({
+      ...{ status: 'not-registered', income: { income: 1_000n } },
+      figures: { totals: { collected: -20n, toPay: -20n }, ordersWithUnknownFees: 0 },
+    });
+    expect(costed).toEqual([]);
+  });
+
+  it('reads the registered days apart only for a sale without a status', async () => {
+    registrations = [
+      { registered: false, from: day('2025-07-01') },
+      { registered: true, from: day('2026-11-15') },
+    ];
+    const unknown = { ...commission, status: 'unknown' as const };
+    supplies = [commission, { ...unknown, supply: 'commission-refund' }];
+    await view();
+    expect(supplied).toEqual(['2026-10-01 2026-12-27']);
+    supplies = [commission, unknown];
+    await view();
+    expect(supplied.slice(1)).toEqual(['2026-10-01 2026-12-27', '2026-11-15 2026-12-27']);
+  });
+
+  it('gives the page and the file more time than the highlight, which stops when aborted', async () => {
+    await view();
+    expect(new Set(timeouts)).toEqual(new Set([OWN_TAX_TIMEOUT_MS, 'read-only']));
+    timeouts = [];
+    const highlight = (signal: AbortSignal) =>
+      new ViewMarketplaceOwnTax(openGate(), deps()).execute(admin, { period: '7d', signal });
+    expect(await highlight(new AbortController().signal)).toMatchObject({ ok: true });
+    expect(timeouts).toEqual([undefined]);
+    supplied = [];
+    const log = jest.spyOn(Logger.prototype, 'error').mockImplementation();
+    expect(await highlight(AbortSignal.abort())).toEqual({
+      ...{ ok: false, error: { code: 'access.unavailable' } },
+    });
+    expect(supplied).toEqual([]);
+    expect(log).toHaveBeenCalled();
   });
 
   it('says nothing of a period whose status nobody recorded, and reads nothing for it', async () => {
@@ -258,6 +316,17 @@ describe.each(TEST_MARKETS)('Analytics > Tax in market %s', (code) => {
     expect(named).toEqual([['b']]);
     const found = await list.execute(admin, { ...LIST, filter: { ...LIST.filter, q: 'store A' } });
     expect(found).toMatchObject({ value: { page: { items: [{ id: 'a:registered' }], total: 1 } } });
+    // Without every name the search would say that no store matches.
+    everyName = null;
+    for (const refused of [
+      { ...LIST, filter: { ...LIST.filter, q: 'store A' } },
+      { ...LIST, sort: 'name' as const },
+    ]) {
+      expect(await list.execute(admin, refused)).toEqual({
+        ...{ ok: false, error: { code: 'access.unavailable' } },
+      });
+    }
+    expect(await list.execute(admin, LIST)).toMatchObject({ ok: true });
     histories.sellers = 'running';
     expect(await list.execute(admin, LIST)).toMatchObject({
       value: { history: 'running', page: { items: [], total: 0 } },

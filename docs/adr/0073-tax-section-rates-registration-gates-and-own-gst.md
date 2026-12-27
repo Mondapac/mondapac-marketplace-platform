@@ -405,3 +405,17 @@ Tax section PR 4.2. The tax adviser answered question 8: the last 12 months coun
    tax. Everybody else still asks `tax`; the import rule names the two files.
 5. **The seller only** (decision 6 stands): no admin list, no event, no log of who was warned. It is information, not
    advice, and closes nothing.
+
+## Addendum, 2026-12-27: the report of Analytics > Tax
+
+Tax section PR 2.3.
+
+1. **`reporting` reads two things of `tax`** through its facades, by one adapter and one provider file: which adviser
+   topics are open, and Mondapac's recorded statuses with the days they started. The facade gives the dated periods, not
+   only the status of today, because a report is about days that have passed. It gives no letter, reason or author.
+2. **An amount is shown only where the topic is open.** A part that waits, or that nobody recorded, is unknown and never 0, also
+   in a total: there is no amount to pay while a side is unknown, and no refund while any row is.
+3. **GST charged on deliveries while Mondapac was not registered** (note of 27 December, PR 1.8, point 1) is shown on its own and
+   is in no total. Whether it is owed stays a question for the adviser.
+4. **The dashboard shows the same figure** through `ReportingKpiFacade.marketplaceOwnTax`, under the page's own protected key. A
+   contract test names its one caller.

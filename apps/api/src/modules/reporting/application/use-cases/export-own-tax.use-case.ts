@@ -18,7 +18,7 @@ import {
   type TaxExportDependencies,
   type TaxExportFailure,
 } from '../tax-report-export-flow';
-import { openTaxPeriod, readOwnTax, taxReportRead } from '../tax-report-flow';
+import { openTaxPeriod, OWN_TAX_TIMEOUT_MS, readOwnTax, taxReportRead } from '../tax-report-flow';
 import type { TaxReportInput } from './view-tax-report.use-case';
 
 export interface ExportOwnTaxInput extends TaxReportInput {
@@ -56,7 +56,9 @@ export class ExportOwnTax extends UseCase<ExportOwnTaxInput, ExportFile, TaxExpo
       if (!opened.ok) return opened;
       const { period, currency, today } = opened.value;
       const { range } = period;
-      const own = await readOwnTax(this.deps, context, { range, currency, today });
+      const own = await readOwnTax(this.deps, context, {
+        ...{ range, currency, today, timeoutMs: OWN_TAX_TIMEOUT_MS },
+      });
       if (own.status === 'unknown' || own.history !== 'complete') {
         return err({ code: 'tax-report.not-ready' });
       }

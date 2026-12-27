@@ -175,13 +175,14 @@ export const SELLER_TAX_HEADER: readonly string[] = [
   'Without saved tax',
 ];
 
-/** Of a row without a saved tax the tax cells are empty: 0 would say that none was charged. */
+/** The tax cells of a row without a saved tax, or of a seller that owes none, are empty, not 0. */
 export const sellerTaxCells = (
   row: SellerTaxListRow,
   { from, to }: DayRange,
   currency: string,
 ): DailyExportCell[] => {
-  const taxCell = (amount: bigint) => (row.known === 'unknown' ? '' : moneyCell(amount));
+  const taxCell = (amount: bigint) =>
+    row.known === 'unknown' || row.known === 'not-registered' ? '' : moneyCell(amount);
   return [
     row.sellerId,
     row.name ?? '',

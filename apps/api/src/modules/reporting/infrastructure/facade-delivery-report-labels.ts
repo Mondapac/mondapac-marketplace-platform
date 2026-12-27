@@ -19,7 +19,7 @@ export class FacadeDeliveryReportLabels implements DeliveryListLabels {
   constructor(
     private readonly sellers: Pick<
       SellersFacade,
-      'adminSellerNames' | 'sellerSummaries' | 'searchStoreNames'
+      'adminSellerNames' | 'sellerSummaries' | 'searchStoreNames' | 'approvedStoreNames'
     >,
     private readonly ordering: Pick<
       OrderingReportingFacade,
@@ -86,6 +86,13 @@ export class FacadeDeliveryReportLabels implements DeliveryListLabels {
   async storesMatching(context: CallContext, term: string) {
     const found = await this.ask(context, 'store-search', () =>
       this.sellers.searchStoreNames(context, term),
+    );
+    return found.ok ? found.value : null;
+  }
+
+  async approvedStoreNames(context: CallContext) {
+    const found = await this.ask(context, 'approved-store-names', () =>
+      this.sellers.approvedStoreNames(context),
     );
     return found.ok ? found.value : null;
   }

@@ -172,7 +172,7 @@ export async function readAnalyticsHighlights(
       ask('highlight-customers', () => reporting.marketplaceViewersWhoPaid(context, input)),
       ask('highlight-marketing', () => reporting.marketplaceDiscountCost(context, input)),
       ask('highlight-finance', (signal) => financeHighlight(deps, context, input, signal)),
-      ask('highlight-tax', () => reporting.marketplaceOwnTax(context, input)),
+      ask('highlight-tax', (signal) => reporting.marketplaceOwnTax(context, { ...input, signal })),
     ]);
   return { sales, orders, deliveryCosts, sellers, catalogue, customers, marketing, finance, tax };
 }

@@ -581,6 +581,7 @@ const ownTax = highlight({
   since: '2026-07-01' as never,
   figures: {
     ...{ rows: [], incomplete: true, waiting: 1, ordersWithUnknownFees: 0 },
+    deliveryTaxWhileNotRegistered: 0n,
     ...{ feesInOtherCurrencies: 0, totals: { collected: 5_000n, paid: 6_200n, toPay: -1_200n } },
   },
 });
@@ -1094,7 +1095,7 @@ describe.each(TEST_MARKETS)('the admin KPIs composer in market %s', (code) => {
         tax: {
           status: 'ok',
           kpis: {
-            ...{ status: 'registered', history: 'complete', incomplete: true },
+            ...{ status: 'registered', history: 'complete', incomplete: true, waiting: 1 },
             ...{ toPay: money('-1200'), income: null, limit: null, limitState: null },
           },
         },
@@ -1113,10 +1114,12 @@ describe.each(TEST_MARKETS)('the admin KPIs composer in market %s', (code) => {
       expect(
         await tax({
           ...{ status: 'not-registered', history: 'complete', days: finance.period.current },
+          figures: null,
           income: { income: 70n, refunded: 5n, limit: 80n, state: 'near' },
         }),
       ).toEqual({
         ...{ status: 'not-registered', history: 'complete', toPay: null, incomplete: false },
+        waiting: 0,
         income: { amountMinor: '70', currency: 'AUD' },
         limit: { amountMinor: '80', currency: 'AUD' },
         limitState: 'near',

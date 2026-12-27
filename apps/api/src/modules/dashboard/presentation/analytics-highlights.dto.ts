@@ -114,10 +114,15 @@ export class TaxHighlightBody {
   @ApiProperty({
     type: MoneyBody,
     nullable: true,
-    description: 'While registered; negative: a refund is due. Null when every row waits.',
+    description:
+      'While registered; negative: a refund is due. Null when Analytics > Tax has no total.',
   })
   toPay!: MoneyBody | null;
   @ApiProperty({ description: 'Something is left out of `toPay`.' }) incomplete!: boolean;
+  @ApiProperty({
+    description: 'Rows that wait for the tax adviser; with 0 a tax is not on record.',
+  })
+  waiting!: number;
   @ApiProperty({
     type: MoneyBody,
     nullable: true,
@@ -204,14 +209,20 @@ function taxBody({ highlight, currency }: OwnTaxAnswer): TaxHighlightBody {
     history: highlight.status === 'unknown' ? null : highlight.history,
     toPay: null,
     incomplete: false,
+    waiting: 0,
     income: null,
     limit: null,
     limitState: null,
   };
   if (highlight.status === 'unknown' || highlight.history !== 'complete') return body;
   if (highlight.status === 'registered') {
-    const { totals, incomplete } = highlight.figures;
-    return { ...body, incomplete, toPay: totals === null ? null : money(totals.toPay, currency) };
+    const { totals, incomplete, waiting } = highlight.figures;
+    const toPay = totals?.toPay ?? null;
+    return {
+      ...body,
+      ...{ incomplete, waiting },
+      toPay: toPay === null ? null : money(toPay, currency),
+    };
   }
   const { income, limit, state } = highlight.income;
   return {

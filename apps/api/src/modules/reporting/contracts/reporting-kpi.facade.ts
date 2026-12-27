@@ -419,7 +419,7 @@ export interface ReportingKpiFacade {
   /** Mondapac's own tax, as Analytics > Tax says it. Key `reporting.tax-report.view` (protected). */
   marketplaceOwnTax(
     context: CallContext,
-    input: KpiPeriodInput,
+    input: KpiPeriodInput & { readonly signal?: AbortSignal },
   ): Promise<Result<OwnTaxAnswer, KpiFailure>>;
 
   // The dashboard's "Today so far" (dashboard v3, PR 2): the Market's day up to now against the same

@@ -1,25 +1,35 @@
-import { DashboardCard, formatCount } from '@mondapac/ui';
+'use client';
+
+import { Button, DashboardCard, formatCount } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
-import type { ReactNode } from 'react';
+import { useState, type ComponentProps } from 'react';
+import { longDays } from '../../dashboard/kpi-format.ts';
 import { FIGURE, MUTED, Tile } from '../../dashboard/kpi-phase2.tsx';
+import { SellersTaxList } from './sellers-list.tsx';
 import { HistoryNote, useAmount } from './own-tax-card.tsx';
 import type { TaxReport } from './types.ts';
 
 /** What the sellers owe, each for itself: the totals, then the list for whoever may see names. */
 export function SellersTaxCard({
-  report: { sellers, currency },
+  report: { sellers, currency, period },
   list,
 }: {
   readonly report: TaxReport;
   /** The sellers one by one; null without the key of names. */
-  readonly list: ReactNode;
+  readonly list: Omit<ComponentProps<typeof SellersTaxList>, 'missingOnly'> | null;
 }) {
   const t = useTranslations('analytics.tax.sellers');
   const locale = useLocale();
   const amount = useAmount(currency);
   const { totals, history } = sellers;
+  // How often the sellers without a saved tax were asked for: each time the list starts anew on them.
+  const [asked, setAsked] = useState(0);
   return (
-    <DashboardCard id="tax-sellers" title={t('title')} scope={t('scope')}>
+    <DashboardCard
+      id="tax-sellers"
+      title={t('title')}
+      scope={t('scope', { days: longDays(period, locale) })}
+    >
       <div className="flex min-w-0 flex-col gap-4">
         {history !== 'complete' ? (
           <HistoryNote history={history} />
@@ -45,11 +55,32 @@ export function SellersTaxCard({
                   )}
                 </Tile>
               ))}
-              <Tile label={t('without-tax')} hint={t('of-documents', { count: totals.documents })}>
+              <Tile
+                label={t('without-tax')}
+                hint={
+                  <>
+                    {t('of-documents', { count: totals.documents })}
+                    {list === null || totals.withoutTax === 0 ? null : (
+                      <Button
+                        type="button"
+                        variant="link"
+                        size="sm"
+                        onClick={() => setAsked((times) => times + 1)}
+                      >
+                        {t('show-missing')}
+                      </Button>
+                    )}
+                  </>
+                }
+              >
                 <span className={FIGURE}>{formatCount(totals.withoutTax, false, locale)}</span>
               </Tile>
             </div>
-            {list ?? <p className={`m-0 ${MUTED}`}>{t('names-hidden')}</p>}
+            {list === null ? (
+              <p className={`m-0 ${MUTED}`}>{t('names-hidden')}</p>
+            ) : (
+              <SellersTaxList key={asked} {...list} missingOnly={asked > 0} />
+            )}
             <p className={`m-0 ${MUTED}`}>{t('note')}</p>
           </>
         )}

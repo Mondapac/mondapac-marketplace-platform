@@ -64,6 +64,12 @@ describe('who may ask which adviser topics are open (ADR-0073 decision 4)', () =
     ]);
   });
 
+  it('is for Mondapac`s own figures on the dashboard one caller: its highlight', () => {
+    expect(naming(/\.marketplaceOwnTax\(/)).toEqual([
+      'modules/dashboard/application/analytics-highlights.ts',
+    ]);
+  });
+
   it('is the only lock: the old flag of the Market settings is gone', () => {
     expect(naming(/gstRulingConfirmed/)).toEqual([]);
   });

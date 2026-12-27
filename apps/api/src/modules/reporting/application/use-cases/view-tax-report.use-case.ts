@@ -12,6 +12,7 @@ import { sellerTaxFigures, type SellerTaxFigures } from '../../domain/seller-tax
 import type { TaxPeriodRequest } from '../../domain/tax-period';
 import {
   openTaxPeriod,
+  OWN_TAX_TIMEOUT_MS,
   readOwnTax,
   readSellerTax,
   taxReportRead,
@@ -62,7 +63,7 @@ export class ViewTaxReport extends UseCase<TaxReportInput, TaxReportAnswer, TaxR
       const scope = opened.value;
       const { range } = scope.period;
       const [own, sellers] = await Promise.all([
-        readOwnTax(this.deps, context, { ...scope, range }),
+        readOwnTax(this.deps, context, { ...scope, range, timeoutMs: OWN_TAX_TIMEOUT_MS }),
         readSellerTax(this.deps, context, range, scope.currency),
       ]);
       return ok({

@@ -9,7 +9,14 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ replace, refresh: vi.fn(
 vi.mock('../../api/client.ts', () => ({ callApi: vi.fn() }));
 
 import { callApi } from '../../api/client.ts';
-import { OWN_FIGURES, REFUND_FIGURES, SELLER_TOTALS, TAX_REPORT } from './fixture.ts';
+import {
+  AFTER_FIGURES,
+  OWN_FIGURES,
+  REFUND_FIGURES,
+  SELLER_TOTALS,
+  TAX_REPORT,
+  WAITING_FIGURES,
+} from './fixture.ts';
 import { TaxView } from './tax-view.tsx';
 import type { OwnTax, SellerTaxRow, TaxReport, TaxReportResult, TaxSelection } from './types.ts';
 
@@ -70,6 +77,7 @@ const ROWS = [
     known: 'not-registered',
   }),
   row({ id: 's3:unknown', name: null, status: 'unknown', known: 'unknown' }),
+  row({ id: 's4:registered', name: 'Cedar Lane', withoutTax: 2, known: 'partial' }),
 ];
 
 beforeEach(() => {
@@ -86,7 +94,7 @@ beforeEach(() => {
       ok: true,
       status: 200,
       body: path.endsWith('sellers/list')
-        ? { items: ROWS, total: 3, page: 1, pageSize: 25, paging: 'pages', hasNext: false }
+        ? { items: ROWS, total: 4, page: 1, pageSize: 25, paging: 'pages', hasNext: false }
         : { items: [], canShare: false },
     } as never),
   );
@@ -97,7 +105,7 @@ describe('Mondapac’s own GST', () => {
   it('is a table by row with what is left to pay, said to be an estimate', () => {
     show(ok());
     const own = card(OWN);
-    expect(own.getByText('Owed by Mondapac')).toBeTruthy();
+    expect(own.getByText(/^Owed by Mondapac · 1 Oct.+27 Dec 2026$/)).toBeTruthy();
     expect(own.getByText(/^Registered for GST since 1 July 2026/)).toBeTruthy();
     expect(cells('Commission')).toEqual(['$61,200.00', '$6,120.00']);
     expect(cells('Courier invoices')).toEqual(['−$31,200.00', '−$3,120.00']);
@@ -109,12 +117,21 @@ describe('Mondapac’s own GST', () => {
   it('says a refund in words, what waits, and that the totals are not all', () => {
     show(own({ figures: REFUND_FIGURES }));
     const part = card(OWN);
-    expect(part.getByText(/GST counted from 1 Nov 2026 to 31 Dec 2026/)).toBeTruthy();
+    expect(part.getByText(/GST counted from 1 Nov 2026 to 27 Dec 2026/)).toBeTruthy();
     expect(cells('GST refund due so far \\(incomplete\\)')).toEqual(['', '$60.00']);
-    expect(cells('Card and dispute fees')[1]).toBe('Waiting for tax adviser');
-    expect(part.getByText('1 item is waiting for the tax adviser.')).toBeTruthy();
     expect(part.getByText('3 records have no saved GST.')).toBeTruthy();
     expect(part.getByText('The card fees of 2 orders are not known yet.')).toBeTruthy();
+  });
+
+  it('says no amount to pay while a side is not known, and what was charged unregistered', () => {
+    show(own({ figures: WAITING_FIGURES }));
+    const part = card(OWN);
+    expect(cells('Courier invoices')).toEqual(['Unknown', 'Waiting for tax adviser']);
+    expect(cells('GST to pay')).toEqual(['', 'Unknown']);
+    expect(part.getByText('2 items are waiting for the tax adviser.')).toBeTruthy();
+    expect(part.getByText(/^GST of \$12\.50 was charged on deliveries while/)).toBeTruthy();
+    expect(part.queryByText('$0.00')).toBeNull();
+    expect(part.queryByText(/refund due/)).toBeNull();
   });
 
   it('has no total while every row waits', () => {
@@ -122,7 +139,12 @@ describe('Mondapac’s own GST', () => {
       own({
         figures: {
           ...OWN_FIGURES,
-          rows: OWN_FIGURES.rows.map((r) => ({ ...r, tax: null, waitsForAdviser: true })),
+          rows: OWN_FIGURES.rows.map((r) => ({
+            ...r,
+            net: null,
+            tax: null,
+            waitsForAdviser: true,
+          })),
           totals: null,
           incomplete: true,
           waiting: 4,
@@ -168,8 +190,29 @@ describe('Mondapac’s own GST', () => {
     const part = card(OWN);
     expect(part.getByText('$61,200.00 of $75,000.00 in the last 12 months')).toBeTruthy();
     expect(part.queryByRole('table')).toBeNull();
-    if (warning === null) expect(part.queryByText(/adviser/)).toBeNull();
+    if (warning === null) expect(part.queryByText(/Talk to your tax adviser/)).toBeNull();
     else expect(part.getByText(warning)).toBeTruthy();
+    expect(
+      part.getByText(/is recorded as not registered for GST, so no GST is counted/),
+    ).toBeTruthy();
+    expect(part.getByText(/Your tax adviser confirms which income counts/)).toBeTruthy();
+  });
+
+  it('adds the refunds of registered orders, or only the tax charged, to that income', () => {
+    const income = {
+      days: { from: '2025-12-28', to: '2026-12-27' },
+      ...{ income: '6120000', refunded: '0', limit: null, state: null },
+    };
+    show(own({ status: 'not-registered', income, figures: AFTER_FIGURES }));
+    expect(card(OWN).getByText('$61,200.00 in the last 12 months')).toBeTruthy();
+    expect(cells('GST refund due')).toEqual(['', '$20.00']);
+    expect(card(OWN).queryByText(/so no GST is counted here/)).toBeNull();
+    cleanup();
+    const rows = OWN_FIGURES.rows.map((r) => ({ ...r, net: '0', tax: '0' }));
+    const figures = { ...AFTER_FIGURES, rows, deliveryTaxWhileNotRegistered: '900' };
+    show(own({ status: 'not-registered', income, figures }));
+    expect(card(OWN).getByText(/^GST of \$9\.00 was charged/)).toBeTruthy();
+    expect(card(OWN).queryByRole('table')).toBeNull();
   });
 
   it.each(['running', 'failed'] as const)('hides both reports while history is %s', (history) => {
@@ -192,7 +235,9 @@ describe('the sellers’ GST', () => {
   it('is totals alone without the key of the sellers, and reads no names', () => {
     show(ok());
     const part = card(SELLERS);
-    expect(part.getByText('Owed by each seller, not by Mondapac')).toBeTruthy();
+    expect(
+      part.getByText(/^Owed by each seller, not by Mondapac · 1 Oct.+27 Dec 2026$/),
+    ).toBeTruthy();
     expect(part.getByText('$34,360.00')).toBeTruthy();
     expect(part.getByText('You don’t have access to the figures of each seller.')).toBeTruthy();
     expect(part.getByText(/Not a BAS and not tax advice/)).toBeTruthy();
@@ -225,6 +270,27 @@ describe('the sellers’ GST', () => {
     await waitFor(() =>
       expect(call.mock.calls.at(-1)?.[2]).toMatchObject({ view: 'not-registered' }),
     );
+  });
+
+  it('marks the GST of a seller of which some was not saved', async () => {
+    show(ok(), { keys: EVERY });
+    const partial = await screen.findByRole('row', { name: /Cedar Lane/ });
+    expect(within(partial).getAllByText('So far (incomplete)')).toHaveLength(3);
+    const complete = screen.getByRole('row', { name: /Al Noor Butchery/ });
+    expect(within(complete).queryByText('So far (incomplete)')).toBeNull();
+  });
+
+  it('opens the list on the sellers without a saved GST from the tile that counts them', async () => {
+    const totals = { ...SELLER_TOTALS, known: 'partial', withoutTax: 14 } as const;
+    show(ok({ sellers: { history: 'complete', totals } }), { keys: EVERY });
+    await screen.findByRole('row', { name: /Al Noor Butchery/ });
+    fireEvent.click(screen.getByRole('button', { name: 'Show these sellers' }));
+    await waitFor(() =>
+      expect(call.mock.calls.at(-1)?.[2]).toMatchObject({ taxRecord: 'missing' }),
+    );
+    cleanup();
+    show(ok({ sellers: { history: 'complete', totals } }));
+    expect(screen.queryByRole('button', { name: 'Show these sellers' })).toBeNull();
   });
 
   it('asks for the days of a custom range', async () => {

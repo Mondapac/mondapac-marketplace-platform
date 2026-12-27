@@ -11,7 +11,7 @@ import {
 } from '../application/ports/backfill-progress-store';
 import {
   DELIVERY_REPORT_LABELS,
-  type DeliveryReportLabels,
+  type DeliveryListLabels,
 } from '../application/ports/delivery-report-labels';
 import { MARKET_ZONE, type MarketZone } from '../application/ports/market-zone';
 import { OWN_TAX_READER, type OwnTaxReader } from '../application/ports/own-tax-reader';
@@ -65,7 +65,7 @@ export const taxReportProviders: readonly FactoryProvider[] = [
   {
     provide: ListSellerTax,
     inject: [USE_CASE_GATE, TAX_REPORT_DEPENDENCIES, DELIVERY_REPORT_LABELS],
-    useFactory: (gate: UseCaseGate, deps: TaxReportDependencies, labels: DeliveryReportLabels) =>
+    useFactory: (gate: UseCaseGate, deps: TaxReportDependencies, labels: DeliveryListLabels) =>
       new ListSellerTax(gate, { ...deps, labels }),
   },
   {
@@ -90,7 +90,7 @@ export const taxReportProviders: readonly FactoryProvider[] = [
     useFactory: (
       gate: UseCaseGate,
       deps: TaxReportDependencies,
-      labels: DeliveryReportLabels,
+      labels: DeliveryListLabels,
       audit: AuditWriter,
       sheetWriter: SheetWriter,
     ) => new ExportSellerTax(gate, { ...deps, labels, audit, sheetWriter }),

@@ -20,6 +20,7 @@ import type { ReportSource } from '../../src/sales/delivery-costs/report/report-
 import {
   OWN_FIGURES,
   REFUND_FIGURES,
+  WAITING_FIGURES,
   SELLER_TOTALS,
   TAX_REPORT,
 } from '../../src/analytics/tax/fixture.ts';
@@ -1023,7 +1024,7 @@ const deliveryView = (
     />
   </PanelShell>
 );
-// Analytics > Tax: `?s=` full, `tax-incomplete`, `tax-not-registered`, `tax-unknown`, `tax-history`,
+// Analytics > Tax: `?s=` full, `tax-incomplete`, `tax-waiting`, `tax-not-registered`, `tax-unknown`, `tax-history`,
 // `loading`, `failed`.
 const taxScenario: Partial<Record<string, Partial<TaxReport>>> = {
   'tax-incomplete': {
@@ -1033,6 +1034,7 @@ const taxScenario: Partial<Record<string, Partial<TaxReport>>> = {
       totals: { ...SELLER_TOTALS, known: 'partial', withoutTax: 14 },
     },
   },
+  'tax-waiting': { own: { ...TAX_REPORT.own, figures: WAITING_FIGURES } },
   'tax-not-registered': {
     own: {
       status: 'not-registered',
@@ -1054,7 +1056,7 @@ const taxSeller = (n: number, name: string | null, over: object = {}) => ({
   ...SELLER_TOTALS,
   ...{ id: `s${n}:registered`, sellerId: `s${n}`, name, status: 'registered' },
   ...{ sales: String(18_400_000 - n * 3_100_000), tax: String(1_050_000 - n * 170_000) },
-  ...{ netTax: String(1_030_000 - n * 170_000) },
+  ...{ netTax: String(1_030_000 - n * 170_000), refundedTax: '20000' },
   ...over,
 });
 if (analytics === 'tax') {
@@ -1068,7 +1070,7 @@ if (analytics === 'tax') {
   window.fetch = (input) =>
     Promise.resolve(
       Response.json(
-        String(input).endsWith('sellers/list')
+        (input instanceof Request ? input.url : input.toString()).endsWith('sellers/list')
           ? { items, total: 5, page: 1, pageSize: 25, paging: 'pages', hasNext: false }
           : { items: [], canShare: false },
       ),

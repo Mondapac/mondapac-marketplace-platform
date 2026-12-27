@@ -23,7 +23,7 @@ const ITEMS = {
   fees: 'Card and dispute fees',
 } as const;
 
-/** The rows of the report's days; while not registered, of the 12 months its income is of. */
+/** The rows of the report's days, after the 12 months of the income while not registered. */
 export function ownTaxExportRows(
   report: Extract<OwnTaxReport, { readonly history: 'complete' }>,
   range: DayRange,
@@ -46,7 +46,9 @@ export function ownTaxExportRows(
     state,
     missing,
   ];
-  if (report.status === 'not-registered') {
+  const { figures } = report;
+  const incomeRows = () => {
+    if (report.status !== 'not-registered') return [];
     const { income, days } = report;
     const of = (item: string, amount: bigint | null) =>
       line(item, amount, null, 'not registered', '', days);
@@ -55,11 +57,19 @@ export function ownTaxExportRows(
       of('Refunded of it', income.refunded),
       of('Limit to register', income.limit),
     ];
-  }
-  const { rows, totals, incomplete, ordersWithUnknownFees, feesInOtherCurrencies } = report.figures;
-  const state = incomplete ? 'incomplete' : 'complete';
+  };
+  if (figures === null) return incomeRows();
+  const total = (item: string, tax: bigint | null) =>
+    line(
+      item,
+      null,
+      tax,
+      tax === null ? 'unknown' : figures.incomplete ? 'incomplete' : 'complete',
+    );
+  const charged = figures.deliveryTaxWhileNotRegistered;
   return [
-    ...rows.map(({ id, net, tax, waitsForAdviser, missing }) =>
+    ...incomeRows(),
+    ...figures.rows.map(({ id, net, tax, waitsForAdviser, missing }) =>
       line(
         ITEMS[id],
         net,
@@ -74,14 +84,32 @@ export function ownTaxExportRows(
         missing,
       ),
     ),
-    line('Tax collected', null, totals?.collected ?? null, state),
-    line('Tax paid on costs', null, totals?.paid ?? null, state),
-    line('Tax to pay (negative: refund due)', null, totals?.toPay ?? null, state),
-    ...(ordersWithUnknownFees > 0
-      ? [line('Paid orders with unknown fees', null, null, 'missing', ordersWithUnknownFees)]
+    total('Tax collected', figures.totals?.collected ?? null),
+    total('Tax paid on costs', figures.totals?.paid ?? null),
+    total('Tax to pay (negative: refund due)', figures.totals?.toPay ?? null),
+    ...(charged === 0n
+      ? []
+      : [
+          line(
+            'Tax charged on deliveries while not registered (in no total)',
+            null,
+            charged,
+            'ask the tax adviser',
+          ),
+        ]),
+    ...(figures.ordersWithUnknownFees > 0
+      ? [
+          line(
+            'Paid orders with unknown fees',
+            null,
+            null,
+            'missing',
+            figures.ordersWithUnknownFees,
+          ),
+        ]
       : []),
-    ...(feesInOtherCurrencies > 0
-      ? [line('Fees in another currency', null, null, 'missing', feesInOtherCurrencies)]
+    ...(figures.feesInOtherCurrencies > 0
+      ? [line('Fees in another currency', null, null, 'missing', figures.feesInOtherCurrencies)]
       : []),
   ];
 }

@@ -264,7 +264,9 @@ function useContents(sellers: SellerCountsSource): Contents {
               }),
         };
       }
-      if (k.toPay === null) return { words: t('tax.waits'), what };
+      if (k.toPay === null) {
+        return { words: t(k.waiting > 0 ? 'tax.waits' : 'tax.not-recorded'), what };
+      }
       const isRefund = k.toPay.amountMinor.startsWith('-');
       return {
         figure: kpiMoney({ ...k.toPay, amountMinor: k.toPay.amountMinor.replace('-', '') }, locale),

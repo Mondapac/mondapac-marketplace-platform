@@ -128,6 +128,7 @@ describe.each(TEST_MARKETS)('the deliveries list in market %s (database)', (code
   };
   const labels: DeliveryListLabels = {
     storeNames: () => Promise.resolve(new Map([[saffron, 'Saffron House']])),
+    approvedStoreNames: () => Promise.reject(new Error('not this list')),
     orderReferences: () => Promise.resolve(new Map()),
     deliveryRows: (_context, sellerOrderIds) =>
       Promise.resolve({

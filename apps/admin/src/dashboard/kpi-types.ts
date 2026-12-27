@@ -1006,9 +1006,11 @@ export interface AnalyticsHighlights {
   readonly tax?: KpiSection<{
     readonly status: 'registered' | 'not-registered' | 'unknown';
     readonly history: 'complete' | 'running' | 'failed' | null;
-    /** Negative: a refund is due. Null when every row waits for the tax adviser. */
+    /** Negative: a refund is due. Null when the page has no total either. */
     readonly toPay: KpiMoney | null;
     readonly incomplete: boolean;
+    /** Rows that wait for the tax adviser; with 0 a tax is not on record. */
+    readonly waiting: number;
     readonly income: KpiMoney | null;
     readonly limit: KpiMoney | null;
     readonly limitState: 'below' | 'near' | 'over' | null;

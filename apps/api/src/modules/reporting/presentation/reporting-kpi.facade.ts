@@ -249,7 +249,10 @@ export class ReportingKpiFacadeImplementation implements ReportingKpiFacade {
     return this.highlights.paidOrders.execute(context, input);
   }
 
-  marketplaceOwnTax(context: CallContext, input: KpiPeriodInput) {
+  marketplaceOwnTax(
+    context: CallContext,
+    input: KpiPeriodInput & { readonly signal?: AbortSignal },
+  ) {
     return this.highlights.ownTax.execute(context, input);
   }
 

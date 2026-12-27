@@ -14,6 +14,7 @@ export const HELP_REGISTRY: HelpRegistry = {
     { route: '/analytics/customers', slug: 'analytics-customers' },
     { route: '/analytics/marketing', slug: 'analytics-marketing' },
     { route: '/analytics/finance', slug: 'analytics-finance' },
+    { route: '/analytics/tax', slug: 'analytics-tax' },
     { route: '/work-queue', slug: 'work-queue' },
     { route: '/sellers', slug: 'sellers' },
     { route: '/sellers/[sellerId]', slug: 'sellers-sellerId' },

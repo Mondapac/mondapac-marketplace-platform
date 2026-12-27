@@ -1617,15 +1617,25 @@ The keys are protected, so only the Platform Administrator holds them. `highligh
   Report period of the Tax settings and says which it took. Quarters start from the rule `tax-year` in force.
 - **When a figure shows.** Unknown status: none. Every backfill pass must be finished with no failed fact, each card by its
   own passes: else `running` or `failed`. A row waits while its adviser topic is not confirmed (`ROW_TOPIC`, and
-  `own-registration` and `accounting-method` for all): it has no tax and is not in the totals, which are then `incomplete`.
+  `own-registration` and `accounting-method` for all): it has no amount and is not in the totals, which are then `incomplete`.
+- **An unknown side is never 0.** `collected` or `paid` is null when no row of it has a tax. `toPay` is null while a side is, and while it
+  would be a refund with a row still unknown. The page, the file and the highlight then show no amount.
 - **What counts while registered.** A supply by the status frozen on its order, and without one by the day; a cost by the
   day only. A refund of an order from before the registration takes no tax off.
+- **Delivery tax charged while not registered** (ADR-0073: the rate stays) is `deliveryTaxWhileNotRegistered`: in no total,
+  and it makes the figures incomplete. Whether it is owed is a question for the adviser.
 - **While not registered** the card shows the income of the last 12 months, whatever the period, beside the limit of the
   rule `seller-registration-warning`, which is Mondapac's limit too. Refunds are not taken off and are said beside it.
+  A tax charged while not registered is part of the income. The card adds `figures` when the period holds supplies of
+  registered orders (refunds after the registration ended) or a charged delivery tax.
 - **A seller has one row per status** (`id` is `seller:status`), in its own zone's days. `known` says what the tax is worth:
   `unknown` and `not-registered` have no amount in the panel or the file, never 0.
 - **The other modules are asked before the unit opens**, as units do not nest. The unit is read-write only because a named
-  statement needs that; nothing is written but the audit entry of an export.
+  statement needs that; nothing is written but the audit entry of an export. The page and the file wait 20 s for it, the
+  highlight the default 5 s, and it stops between two statements when the dashboard no longer waits (`signal`). The days of a
+  registration are read apart only when a sale has no status.
+- **Searching or sorting the sellers by name** needs `approvedStoreNames`. When `sellers` does not answer, the list is
+  `access.unavailable`: with a part of the names it would hide stores.
 - **`ordersWithUnknownFees` reads the Market's whole `order_net_revenue`**: 0.16 s with a million orders (synthetic, 500
   unknown). Past some millions it needs a partial index on `(market_id, paid_day)` whose predicate is written as the query
   writes it, `fees_complete = false OR fees_complete IS NULL`: `IS NOT TRUE` is not matched.

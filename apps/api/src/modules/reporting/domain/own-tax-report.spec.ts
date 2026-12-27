@@ -87,7 +87,7 @@ describe('the figures of Mondapac`s own tax', () => {
     // A delivery whose tax nobody knows is not a delivery whose tax is 0.
     const delivery = { supply: 'delivery', net: 700n } as const;
     expect(row({ supplies: [supply({ ...delivery, ...unrecorded })] }, 'delivery')).toMatchObject({
-      ...{ net: 0n, tax: null, missing: 1 },
+      ...{ net: null, tax: null, missing: 1 },
     });
     expect(row({ supplies: [supply({ ...delivery, tax: 0n })] }, 'delivery')).toMatchObject({
       ...{ net: 700n, tax: 0n, missing: 0 },
@@ -98,7 +98,7 @@ describe('the figures of Mondapac`s own tax', () => {
         { costs: [cost({ ...part, withoutTax: { documents: 3, amount: 5_500n } })] },
         'courier-invoices',
       ),
-    ).toMatchObject({ net: 0n, tax: null, missing: 3 });
+    ).toMatchObject({ net: null, tax: null, missing: 3 });
   });
 
   it('counts by the status frozen on the order, and without one by the day', () => {
@@ -135,9 +135,45 @@ describe('the figures of Mondapac`s own tax', () => {
     });
     expect(answer.rows.filter((one) => one.waitsForAdviser).map(({ id }) => id)).toEqual(waiting);
     expect(answer.rows.filter(({ tax }) => tax === null).map(({ id }) => id)).toEqual(waiting);
+    expect(answer.rows.filter(({ net }) => net === null).map(({ id }) => id)).toEqual(waiting);
     expect(answer.waiting).toBe(waiting.length);
     expect(answer.incomplete).toBe(true);
     expect(answer.totals === null).toBe(waiting.length === 4);
+  });
+
+  it.each([
+    ['costs', { collected: 200n, paid: null, toPay: null }],
+    ['commission', { collected: 100n, paid: 50n, toPay: 50n }],
+    ['delivery', { collected: 100n, paid: 50n, toPay: 50n }],
+  ] as const)('never takes what waits for "%s" for 0 in a total', (topic, totals) => {
+    const openTopics = new Set(OWN_TAX_TOPICS.filter((one) => one !== topic));
+    const supplies = [supply({}), supply({ supply: 'delivery' })];
+    expect(figures({ supplies, costs: [cost({})], openTopics }).totals).toEqual(totals);
+    // A refund that a row still unknown could turn into tax to pay.
+    expect(
+      figures({ supplies, costs: [cost({ amount: 4_400n, tax: 400n })], openTopics }).totals,
+    ).toMatchObject({ toPay: null });
+  });
+
+  it('knows no side without a tax on record of it', () => {
+    const supplies = [supply({ taxRecorded: false, tax: 0n })];
+    const delivery = [supply({ supply: 'delivery', taxRecorded: false, tax: 0n })];
+    expect(figures({ supplies: [...supplies, ...delivery] }).totals).toEqual({
+      ...{ collected: null, paid: 0n, toPay: null },
+    });
+  });
+
+  it('shows a delivery tax charged while not registered beside the totals, never in them', () => {
+    const before = { supply: 'delivery', status: 'not-registered', tax: 30n } as const;
+    const supplies = [
+      supply({}),
+      supply(before),
+      supply({ ...before, supply: 'delivery-refund', tax: 10n }),
+    ];
+    expect(figures({ supplies })).toMatchObject({
+      ...{ deliveryTaxWhileNotRegistered: 20n, incomplete: true, totals: { toPay: 100n } },
+    });
+    expect(figures({ supplies: [supply({})] }).deliveryTaxWhileNotRegistered).toBe(0n);
   });
 
   it('warns of unknown fees and of fees in another currency, which are in no amount', () => {
@@ -151,19 +187,29 @@ describe('the figures of Mondapac`s own tax', () => {
 
 describe('the income towards the limit to register', () => {
   const limit = { thresholdMinor: 1_000, warnFromPercent: 80 };
-  const of = (net: bigint) => ownIncomeOf([supply({ net, status: 'not-registered' })], limit).state;
+  const of = (net: bigint) =>
+    ownIncomeOf([supply({ net, status: 'not-registered', tax: 0n })], limit).state;
 
   it('counts commission and delivery of every status, with refunds beside them', () => {
     expect(
       ownIncomeOf(
         [
           supply({ net: 300n }),
-          supply({ supply: 'delivery', net: 100n, status: 'unknown', taxRecorded: false }),
+          supply({ supply: 'delivery', net: 100n, status: 'unknown', taxRecorded: false, tax: 0n }),
           supply({ supply: 'delivery-refund', net: 60n }),
         ],
         limit,
       ),
     ).toEqual({ income: 400n, refunded: 60n, limit: 1_000n, state: 'below' });
+  });
+
+  it('counts a tax charged while not registered as income: nobody owes it on', () => {
+    const delivery = { supply: 'delivery', net: 900n, tax: 90n } as const;
+    const income = (status: OwnTaxSupplyGroup['status']) =>
+      ownIncomeOf([supply({ ...delivery, status })], limit).income;
+    expect(income('not-registered')).toBe(990n);
+    expect(income('unknown')).toBe(990n);
+    expect(income('registered')).toBe(900n);
   });
 
   it('warns from its share of the limit, and says when it is reached', () => {
@@ -191,8 +237,10 @@ describe('the file of Mondapac`s own tax', () => {
     expect(rows.every((line) => line.length === OWN_TAX_HEADER.length)).toBe(true);
     const of = (index: number) => [rows[index]?.[0], ...(rows[index]?.slice(4) ?? [])];
     expect(of(0)).toEqual(['Commission, after refunds', 1_000, 100, 'incomplete', 1]);
-    expect(of(1)).toEqual(['Delivery charged, after refunds', 0, '', 'waiting for adviser', 0]);
-    expect(of(6)).toEqual(['Tax to pay (negative: refund due)', '', 100, 'incomplete', '']);
+    expect(of(1)).toEqual(['Delivery charged, after refunds', '', '', 'waiting for adviser', 0]);
+    expect(of(4)).toEqual(['Tax collected', '', 100, 'incomplete', '']);
+    expect(of(5)).toEqual(['Tax paid on costs', '', '', 'unknown', '']);
+    expect(of(6)).toEqual(['Tax to pay (negative: refund due)', '', '', 'unknown', '']);
     expect(of(7)).toEqual(['Paid orders with unknown fees', '', '', 'missing', 4]);
   });
 
@@ -200,11 +248,34 @@ describe('the file of Mondapac`s own tax', () => {
     const days = { from: day('2025-12-28'), to: day('2026-12-27') };
     const income = { income: 700n, refunded: 5n, limit: null, state: null };
     const rows = ownTaxExportRows(
-      { status: 'not-registered', history: 'complete', income, days },
+      { status: 'not-registered', history: 'complete', income, days, figures: null },
       range,
       CURRENCY,
     );
+    expect(rows).toHaveLength(3);
     expect(rows[0]?.slice(1, 6)).toEqual([days.from, days.to, CURRENCY, 700, '']);
     expect(rows[2]?.[4]).toBe('');
+  });
+  it('adds what a period without registration still holds', () => {
+    const days = { from: day('2025-12-28'), to: day('2026-12-27') };
+    const income = { income: 700n, refunded: 5n, limit: null, state: null };
+    const supplies = [
+      supply({ supply: 'commission-refund', net: 200n, tax: 20n }),
+      supply({ supply: 'delivery', status: 'not-registered', tax: 30n }),
+    ];
+    const rows = ownTaxExportRows(
+      {
+        ...{ status: 'not-registered', history: 'complete', income, days },
+        figures: figures({ supplies }),
+      },
+      range,
+      CURRENCY,
+    );
+    const taxes = new Map(rows.map((line) => [line[0], line[5]]));
+    expect(Object.fromEntries(taxes)).toMatchObject({
+      'Commission, after refunds': -20,
+      'Tax charged on deliveries while not registered (in no total)': 30,
+    });
+    expect(rows.at(-1)?.slice(1, 3)).toEqual([range.from, range.to]);
   });
 });

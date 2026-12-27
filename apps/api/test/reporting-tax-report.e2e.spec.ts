@@ -3,6 +3,7 @@ import { encodeAuditFields, ok, parseId, Temporal } from '@mondapac/shared-kerne
 import type { AuditEntry, CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
 import { FixedClock, testCallContext, testMarketContext } from '@mondapac/shared-kernel/testing';
 import request from 'supertest';
+import { csrfTokenFor } from '../src/platform/call-context/csrf';
 import { SeedRoles } from '../src/modules/identity/application/use-cases/seed-roles.use-case';
 import type { AccountState } from '../src/modules/identity/domain/account';
 import { openSession } from '../src/modules/identity/domain/session';
@@ -145,6 +146,7 @@ describe.each(TEST_MARKETS)('Analytics > Tax over HTTP in market %s', (code) => 
     const sellers = app.get<SellersFacade>(SELLERS_FACADE, { strict: false });
     jest.spyOn(sellers, 'adminSellerNames').mockImplementation(names as never);
     jest.spyOn(sellers, 'sellerSummaries').mockImplementation(names as never);
+    jest.spyOn(sellers, 'approvedStoreNames').mockResolvedValue(ok(new Map([[STORE, '=1+1']])));
     await app.get(SeedRoles).execute(testCallContext(market, 'system', 'export-0001'), {});
     const seeded = (seedCode: string) =>
       [...fakes.roles.values()].find(
@@ -220,6 +222,7 @@ describe.each(TEST_MARKETS)('Analytics > Tax over HTTP in market %s', (code) => 
       'x-market-id': code,
       ...panelHeaders(code, 'admin'),
       cookie: `__Host-session-admin-${code}=${issued.token}`,
+      'x-csrf-token': csrfTokenFor(issued.token),
     };
   };
   const PATH = '/reporting/admin/tax-report';
@@ -251,14 +254,15 @@ describe.each(TEST_MARKETS)('Analytics > Tax over HTTP in market %s', (code) => 
         ...{ status: 'registered', history: 'complete', income: null },
         figures: {
           ...{ since: '2025-07-01', counted: null, waiting: 3, ordersWithUnknownFees: 3 },
-          totals: { collected: '100', paid: '0', toPay: '100' },
+          totals: { collected: '100', paid: null, toPay: null },
+          deliveryTaxWhileNotRegistered: '0',
         },
       },
       sellers: { history: 'complete', totals: { sales: '1150', netTax: '100', known: 'complete' } },
     });
     const { rows } = (reply.body as { own: { figures: { rows: unknown[] } } }).own.figures;
     expect(rows[1]).toEqual({
-      ...{ id: 'delivery', net: '0', tax: null, waitsForAdviser: true, missing: 0 },
+      ...{ id: 'delivery', net: null, tax: null, waitsForAdviser: true, missing: 0 },
     });
   });
 
@@ -282,10 +286,10 @@ describe.each(TEST_MARKETS)('Analytics > Tax over HTTP in market %s', (code) => 
   it('refuses bad input by its field and never repeats it', async () => {
     await boot();
     const fields = async (reply: request.Test) => {
-      const { status, body } = await reply;
-      expect(status).toBe(400);
-      expect(JSON.stringify(body)).not.toContain('Noor');
-      return (body as { details: { fields: { path: string }[] } }).details.fields.map(
+      const answer = await reply;
+      expect(answer.status).toBe(400);
+      expect(JSON.stringify(answer.body)).not.toContain('Noor');
+      return (answer.body as { details: { fields: { path: string }[] } }).details.fields.map(
         ({ path }) => path,
       );
     };

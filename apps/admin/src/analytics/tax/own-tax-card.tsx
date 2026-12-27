@@ -1,7 +1,7 @@
 import { Banner, DashboardCard } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
-import { kpiMinor, longDay } from '../../dashboard/kpi-format.ts';
+import { kpiMinor, longDay, longDays } from '../../dashboard/kpi-format.ts';
 import { FIGURE, MUTED, Tile } from '../../dashboard/kpi-phase2.tsx';
 import { TAX_SETTINGS_HREF } from '../../tax/settings-types.ts';
 import type { OwnIncome, OwnTaxFigures, TaxReport } from './types.ts';
@@ -25,9 +25,17 @@ export function HistoryNote({ history }: { readonly history: 'running' | 'failed
   );
 }
 
-function Missing({ figures }: { readonly figures: OwnTaxFigures }) {
+function Missing({
+  figures,
+  currency,
+}: {
+  readonly figures: OwnTaxFigures;
+  readonly currency: string;
+}) {
   const t = useTranslations('analytics.tax.own.missing');
+  const amount = useAmount(currency);
   const documents = figures.rows.reduce((all, { missing }) => all + missing, 0);
+  const charged = figures.deliveryTaxWhileNotRegistered;
   const lines = [
     figures.waiting > 0 ? t('waiting', { count: figures.waiting }) : null,
     documents > 0 ? t('documents', { count: documents }) : null,
@@ -35,6 +43,7 @@ function Missing({ figures }: { readonly figures: OwnTaxFigures }) {
     figures.feesInOtherCurrencies > 0
       ? t('currencies', { count: figures.feesInOtherCurrencies })
       : null,
+    charged === '0' ? null : t('charged', { amount: amount(charged) }),
   ].filter((line) => line !== null);
   if (lines.length === 0) return null;
   return (
@@ -49,9 +58,13 @@ function Missing({ figures }: { readonly figures: OwnTaxFigures }) {
 }
 
 const HEAD = 'px-4 py-2 text-end font-medium';
-const AMOUNT = 'whitespace-nowrap px-4 py-3 text-end tabular-nums';
+// Below `sm` a row is stacked: its name, then each amount beside the name of its column.
+const ROW = 'flex flex-col gap-1 px-4 py-3 sm:table-row';
+const NAME = 'text-start sm:px-4 sm:py-3';
+const AMOUNT =
+  'flex justify-between gap-4 text-end tabular-nums before:font-normal before:text-fg-muted before:content-[attr(data-label)] sm:table-cell sm:whitespace-nowrap sm:px-4 sm:py-3 sm:before:content-none';
 
-function Registered({
+function Figures({
   figures,
   currency,
 }: {
@@ -59,45 +72,41 @@ function Registered({
   readonly currency: string;
 }) {
   const t = useTranslations('analytics.tax.own');
-  const locale = useLocale();
   const amount = useAmount(currency);
-  const { rows, totals, incomplete, counted } = figures;
-  const day = (value: string) => longDay(value, locale);
-  const isRefund = totals !== null && isNegative(totals.toPay);
-  const result = isRefund ? t('refund-due') : t('to-pay');
+  const { rows, totals, incomplete } = figures;
+  const toPay = totals?.toPay ?? null;
+  const result = toPay !== null && isNegative(toPay) ? t('refund-due') : t('to-pay');
+  const unknown = <span className="text-fg-secondary">{t('unknown-tax')}</span>;
   return (
     <>
-      <p className="m-0 text-sm text-fg-secondary">
-        {t('registered-since', { day: day(figures.since) })}
-        {counted === null ? null : (
-          <>
-            {' '}
-            {counted
-              .map(({ from, to }) => t('counted', { from: day(from), to: day(to) }))
-              .join(' ')}
-          </>
-        )}
-      </p>
       {totals === null ? null : (
         <div className="grid gap-3 sm:grid-cols-3">
           {(
             [
               [t('collected'), totals.collected],
               [t('paid'), totals.paid],
-              [result, size(totals.toPay)],
+              [result, toPay === null ? null : size(toPay)],
             ] as const
           ).map(([label, value]) => (
-            <Tile key={label} label={label} hint={incomplete ? t('so-far') : undefined}>
-              <span className={FIGURE}>{amount(value)}</span>
+            <Tile
+              key={label}
+              label={label}
+              hint={incomplete && value !== null ? t('so-far') : undefined}
+            >
+              {value === null ? (
+                <span className="text-lg font-medium text-fg-secondary">{t('unknown-tax')}</span>
+              ) : (
+                <span className={FIGURE}>{amount(value)}</span>
+              )}
             </Tile>
           ))}
         </div>
       )}
-      <Missing figures={figures} />
-      <div className="overflow-x-auto rounded-md border border-line">
-        <table className="w-full text-sm">
+      <Missing figures={figures} currency={currency} />
+      <div className="rounded-md border border-line">
+        <table className="block w-full text-sm sm:table">
           <caption className="sr-only">{t('caption')}</caption>
-          <thead className="bg-muted text-fg-muted">
+          <thead className="hidden bg-muted text-fg-muted sm:table-header-group">
             <tr>
               <th scope="col" className="px-4 py-2 text-start font-medium">
                 {t('col.item')}
@@ -110,51 +119,88 @@ function Registered({
               </th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-line-row">
+          <tbody className="block divide-y divide-line-row sm:table-row-group">
             {rows.map(({ id, net, tax, waitsForAdviser, missing }) => (
-              <tr key={id}>
-                <th scope="row" className="px-4 py-3 text-start font-normal text-fg">
+              <tr key={id} className={ROW}>
+                <th scope="row" className={`${NAME} font-medium text-fg sm:font-normal`}>
                   {t(`row.${id}`)}
                   {missing === 0 ? null : (
-                    <span className={`block ${MUTED}`}>{t('row-missing', { count: missing })}</span>
+                    <span className={`block font-normal ${MUTED}`}>
+                      {t('row-missing', { count: missing })}
+                    </span>
                   )}
                 </th>
-                <td className={AMOUNT}>{amount(net)}</td>
-                <td className={AMOUNT}>
+                <td className={AMOUNT} data-label={t('col.net')}>
+                  {net === null ? unknown : amount(net)}
+                </td>
+                <td className={AMOUNT} data-label={t('col.tax')}>
                   {tax !== null ? (
                     amount(tax)
+                  ) : waitsForAdviser ? (
+                    <span className="text-fg-secondary">{t('waits')}</span>
                   ) : (
-                    <span className="whitespace-normal text-fg-secondary">
-                      {t(waitsForAdviser ? 'waits' : 'unknown-tax')}
-                    </span>
+                    unknown
                   )}
                 </td>
               </tr>
             ))}
           </tbody>
           {totals === null ? null : (
-            <tfoot className="border-t border-line font-semibold text-fg">
-              <tr>
-                <th scope="row" className="px-4 py-3 text-start">
-                  {incomplete ? t('total-so-far', { label: result }) : result}
+            <tfoot className="block border-t border-line font-semibold text-fg sm:table-footer-group">
+              <tr className={ROW}>
+                <th scope="row" className={NAME}>
+                  {incomplete && toPay !== null ? t('total-so-far', { label: result }) : result}
                 </th>
-                <td />
-                <td className={AMOUNT}>{amount(size(totals.toPay))}</td>
+                <td className="hidden sm:table-cell" />
+                <td className={AMOUNT} data-label={t('col.tax')}>
+                  {toPay === null ? unknown : amount(size(toPay))}
+                </td>
               </tr>
             </tfoot>
           )}
         </table>
       </div>
+    </>
+  );
+}
+
+function Registered({
+  figures,
+  currency,
+}: {
+  readonly figures: OwnTaxFigures;
+  readonly currency: string;
+}) {
+  const t = useTranslations('analytics.tax.own');
+  const locale = useLocale();
+  const { since, counted } = figures;
+  const day = (value: string) => longDay(value, locale);
+  return (
+    <>
+      <p className="m-0 text-sm text-fg-secondary">
+        {[
+          ...(since === null ? [] : [t('registered-since', { day: day(since) })]),
+          ...(counted ?? []).map(({ from, to }) => t('counted', { from: day(from), to: day(to) })),
+        ].join(' ')}
+      </p>
+      <Figures figures={figures} currency={currency} />
       <p className={`m-0 ${MUTED}`}>{t('note')}</p>
     </>
   );
 }
 
+/** Whether a row counted anything: with a charged delivery tax alone the table would be all zeros. */
+const hasRows = ({ rows }: OwnTaxFigures) =>
+  rows.some(({ net, tax, missing }) => net !== '0' || tax !== '0' || missing > 0);
+
 function NotRegistered({
   income,
+  figures,
   currency,
 }: {
   readonly income: OwnIncome;
+  /** What the period still holds of the time Mondapac was registered, or charged without being it. */
+  readonly figures: OwnTaxFigures | null;
   readonly currency: string;
 }) {
   const t = useTranslations('analytics.tax.own.income');
@@ -183,6 +229,15 @@ function NotRegistered({
           title={t(`${state}`, { limit: amount(limit) })}
         />
       )}
+      {figures === null ? null : hasRows(figures) ? (
+        <>
+          <p className="m-0 text-sm text-fg-secondary">{t('still-counts')}</p>
+          <Figures figures={figures} currency={currency} />
+        </>
+      ) : (
+        <Missing figures={figures} currency={currency} />
+      )}
+      <p className={`m-0 ${MUTED}`}>{t('note')}</p>
     </>
   );
 }
@@ -196,7 +251,8 @@ export function OwnTaxCard({
   readonly canOpenSettings: boolean;
 }) {
   const t = useTranslations('analytics.tax.own');
-  const { own, currency } = report;
+  const locale = useLocale();
+  const { own, currency, period } = report;
   let body: ReactNode;
   if (own.status === 'unknown') {
     body = (
@@ -213,18 +269,24 @@ export function OwnTaxCard({
     );
   } else if (own.history === 'running' || own.history === 'failed') {
     body = <HistoryNote history={own.history} />;
-  } else if (own.figures !== null) {
+  } else if (own.status === 'registered' && own.figures !== null) {
     body = <Registered figures={own.figures} currency={currency} />;
   } else if (own.income !== null) {
     body = (
       <>
-        <p className="m-0 text-sm text-fg-secondary">{t('not-registered')}</p>
-        <NotRegistered income={own.income} currency={currency} />
+        <p className="m-0 text-sm text-fg-secondary">
+          {t(own.figures === null ? 'not-registered' : 'not-registered-now')}
+        </p>
+        <NotRegistered income={own.income} figures={own.figures} currency={currency} />
       </>
     );
   }
   return (
-    <DashboardCard id="tax-own" title={t('title')} scope={t('scope')}>
+    <DashboardCard
+      id="tax-own"
+      title={t('title')}
+      scope={t('scope', { days: longDays(period, locale) })}
+    >
       <div className="flex min-w-0 flex-col gap-4">{body}</div>
     </DashboardCard>
   );

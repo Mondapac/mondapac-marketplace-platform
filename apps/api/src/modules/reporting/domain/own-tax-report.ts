@@ -70,8 +70,8 @@ const EVERY_ROW: readonly OwnTaxTopic[] = ['own-registration', 'accounting-metho
 /** One row of the table. Costs are below zero, and what was given back is taken off. */
 export interface OwnTaxRow {
   readonly id: OwnTaxRowId;
-  /** Without tax, of the documents whose tax is on record. */
-  readonly net: bigint;
+  /** Without tax, of the documents whose tax is on record. Null whenever `tax` is. */
+  readonly net: bigint | null;
   /** Null while the row waits for the adviser, or when no document of it has a tax on record. */
   readonly tax: bigint | null;
   readonly waitsForAdviser: boolean;
@@ -79,15 +79,21 @@ export interface OwnTaxRow {
   readonly missing: number;
 }
 
+/** Each side is null when no row of it has a tax: a side that nobody knows is never 0. */
+export interface OwnTaxTotals {
+  readonly collected: bigint | null;
+  readonly paid: bigint | null;
+  /**
+   * Below zero: a refund is due. Null while a side is not known, and while a refund would come out with
+   * a row still unknown: Mondapac would claim back what it may owe.
+   */
+  readonly toPay: bigint | null;
+}
+
 export interface OwnTaxFigures {
   readonly rows: readonly OwnTaxRow[];
   /** Null when no row has a tax to add up. */
-  readonly totals: {
-    readonly collected: bigint;
-    readonly paid: bigint;
-    /** Below zero: a refund is due. */
-    readonly toPay: bigint;
-  } | null;
+  readonly totals: OwnTaxTotals | null;
   /** Something is left out: the totals are "so far". */
   readonly incomplete: boolean;
   /** Rows that wait for the adviser. */
@@ -96,6 +102,11 @@ export interface OwnTaxFigures {
   readonly ordersWithUnknownFees: number;
   /** Fees taken in another currency: they are not in the amounts. */
   readonly feesInOtherCurrencies: number;
+  /**
+   * The tax saved on deliveries of orders placed while Mondapac was not registered, less what refunds gave
+   * back: whether it is owed is a question for the adviser, so it is in no total.
+   */
+  readonly deliveryTaxWhileNotRegistered: bigint;
 }
 
 export interface OwnTaxInput {
@@ -109,7 +120,7 @@ export interface OwnTaxInput {
   readonly openTopics: ReadonlySet<OwnTaxTopic>;
 }
 
-const isRefund = (supply: OwnTaxSupply) => supply.endsWith('-refund');
+export const isRefund = (supply: OwnTaxSupply) => supply.endsWith('-refund');
 
 /**
  * What counts of the supplies. The status frozen on the order decides, for a sale and for its refund: a
@@ -130,14 +141,32 @@ function countedSupplies(input: OwnTaxInput): readonly OwnTaxSupplyGroup[] {
   ];
 }
 
-/** The table and its totals, for a range in which Mondapac was registered. */
+const deliveryTaxWhileNotRegistered = (supplies: readonly OwnTaxSupplyGroup[]): bigint =>
+  supplies.reduce((all, { supply, status, tax }) => {
+    if (status !== 'not-registered') return all;
+    return supply === 'delivery' ? all + tax : supply === 'delivery-refund' ? all - tax : all;
+  }, 0n);
+
+/**
+ * Whether a range in which Mondapac was not registered has figures all the same: refunds of orders from
+ * while it was, or a delivery tax that was charged.
+ */
+export const hasFiguresWhileNotRegistered = (supplies: readonly OwnTaxSupplyGroup[]): boolean =>
+  supplies.some(({ status }) => status === 'registered') ||
+  deliveryTaxWhileNotRegistered(supplies) !== 0n;
+
+/**
+ * The table and its totals. For a range without a registered day, `suppliesWhileRegistered` and `costs`
+ * are empty.
+ */
 export function ownTaxFigures(input: OwnTaxInput): OwnTaxFigures {
   const { currency, costs, openTopics, ordersWithUnknownFees } = input;
   const totals = ownTaxSupplyTotals(countedSupplies(input));
   const row = (id: OwnTaxRowId, net: bigint, tax: bigint, items: number, missing: number) => {
     const waitsForAdviser = [...EVERY_ROW, ROW_TOPIC[id]].some((topic) => !openTopics.has(topic));
     const isKnown = missing === 0 || missing < items;
-    return { id, net, tax: waitsForAdviser || !isKnown ? null : tax, waitsForAdviser, missing };
+    const known = waitsForAdviser || !isKnown ? { net: null, tax: null } : { net, tax };
+    return { id, ...known, waitsForAdviser, missing };
   };
   const supplied = (id: 'commission' | 'delivery'): OwnTaxRow => {
     const [sold, back] = [totals[id], totals[`${id}-refund`]];
@@ -173,10 +202,7 @@ export function ownTaxFigures(input: OwnTaxInput): OwnTaxFigures {
     bought('courier-invoices'),
     bought('fees'),
   ];
-  const taxOf = (...ids: OwnTaxRowId[]) =>
-    rows.reduce((all, { id, tax }) => all + (ids.includes(id) ? (tax ?? 0n) : 0n), 0n);
-  const collected = taxOf('commission', 'delivery');
-  const paid = -taxOf('courier-invoices', 'fees');
+  const charged = deliveryTaxWhileNotRegistered(input.supplies);
   const waiting = rows.filter(({ waitsForAdviser }) => waitsForAdviser).length;
   const feesInOtherCurrencies = costs.reduce(
     (all, group) => all + (group.currency === currency ? 0 : group.documents),
@@ -184,18 +210,32 @@ export function ownTaxFigures(input: OwnTaxInput): OwnTaxFigures {
   );
   return {
     rows,
-    totals: rows.every(({ tax }) => tax === null)
-      ? null
-      : { collected, paid, toPay: collected - paid },
+    totals: ownTaxTotals(rows),
     incomplete:
       waiting > 0 ||
       rows.some(({ missing }) => missing > 0) ||
       ordersWithUnknownFees > 0 ||
-      feesInOtherCurrencies > 0,
+      feesInOtherCurrencies > 0 ||
+      charged !== 0n,
     waiting,
     ordersWithUnknownFees,
     feesInOtherCurrencies,
+    deliveryTaxWhileNotRegistered: charged,
   };
+}
+
+function ownTaxTotals(rows: readonly OwnTaxRow[]): OwnTaxTotals | null {
+  const sideOf = (...ids: OwnTaxRowId[]): bigint | null => {
+    const known = rows.flatMap(({ id, tax }) => (ids.includes(id) && tax !== null ? [tax] : []));
+    return known.length === 0 ? null : known.reduce((all, tax) => all + tax, 0n);
+  };
+  const collected = sideOf('commission', 'delivery');
+  const costs = sideOf('courier-invoices', 'fees');
+  if (collected === null && costs === null) return null;
+  const paid = costs === null ? null : -costs;
+  const toPay = collected === null || paid === null ? null : collected - paid;
+  const isUnsure = toPay !== null && toPay < 0n && rows.some(({ tax }) => tax === null);
+  return { collected, paid, toPay: isUnsure ? null : toPay };
 }
 
 /** The limit from which a business must register, and the share of it that warns (a law and tax rule). */
@@ -206,7 +246,10 @@ export interface RegistrationLimit {
 
 /** What Mondapac earned in 12 months beside the limit to register. */
 export interface OwnIncome {
-  /** Commission and delivery without tax, before refunds, whatever the status was. */
+  /**
+   * Commission and delivery before refunds, whatever the status was. Without the tax while Mondapac was
+   * registered; a tax charged while it was not (or nobody knows) is part of what it earned.
+   */
   readonly income: bigint;
   /** What was given back of it: beside the income, never taken off. */
   readonly refunded: bigint;
@@ -220,7 +263,10 @@ export function ownIncomeOf(
   limit: RegistrationLimit | null,
 ): OwnIncome {
   const sum = (refunds: boolean) =>
-    supplies.reduce((all, { supply, net }) => (isRefund(supply) === refunds ? all + net : all), 0n);
+    supplies.reduce((all, { supply, status, net, tax }) => {
+      if (isRefund(supply) !== refunds) return all;
+      return all + net + (status === 'registered' ? 0n : tax);
+    }, 0n);
   const income = sum(false);
   const base = { income, refunded: sum(true) };
   if (limit === null) return { ...base, limit: null, state: null };
@@ -261,4 +307,6 @@ export type OwnTaxReport =
       /** Of the 12 months until today, whatever the period: `days`. */
       readonly income: OwnIncome;
       readonly days: DayRange;
+      /** Of the period: see {@link hasFiguresWhileNotRegistered}. */
+      readonly figures: OwnTaxFigures | null;
     };

@@ -118,7 +118,7 @@ describe('the Analytics highlights card', () => {
       'finance',
       'tax',
     ]);
-    expect(text('tax')).toBe('Tax$4,120.40GST to pay');
+    expect(text('tax')).toBe('Tax$4,120.40Mondapac’s GST to pay');
     expect(text('sales')).toBe('Sales30.4%Meat & poultry, top category$61,200.00 of sales');
     expect(text('orders')).toContain('94.2%Shipped on time');
     expect(text('orders')).toContain('+0.8 pts');
@@ -234,18 +234,28 @@ describe('the Analytics highlights card', () => {
     );
     expect(text('marketing')).toContain('Not enough data');
     expect(text('finance')).toBe('FinanceNo paid seller ordersDispute rate');
-    expect(text('tax')).toBe('TaxGST status not setGST to pay');
+    expect(text('tax')).toBe('TaxGST status not setMondapac’s GST to pay');
   });
 
   it.each([
-    [{ toPay: aud('-9050') }, 'Tax$90.50GST refund due'],
-    [{ incomplete: true }, 'Tax$4,120.40GST to paySo far (incomplete)'],
-    [{ toPay: null, incomplete: true }, 'TaxWaiting for tax adviserGST to pay'],
-    [{ history: 'running', toPay: null }, 'TaxOlder orders are still being readGST to pay'],
-    [{ history: 'failed', toPay: null }, 'TaxSome older orders could not be readGST to pay'],
+    [{ toPay: aud('-9050') }, 'Tax$90.50Mondapac’s GST refund due'],
+    [{ incomplete: true }, 'Tax$4,120.40Mondapac’s GST to paySo far (incomplete)'],
+    [
+      { toPay: null, incomplete: true, waiting: 2 },
+      'TaxWaiting for tax adviserMondapac’s GST to pay',
+    ],
+    [{ toPay: null, incomplete: true }, 'TaxGST not recordedMondapac’s GST to pay'],
+    [
+      { history: 'running', toPay: null },
+      'TaxOlder orders are still being readMondapac’s GST to pay',
+    ],
+    [
+      { history: 'failed', toPay: null },
+      'TaxSome older orders could not be readMondapac’s GST to pay',
+    ],
     [
       { status: 'not-registered', income: aud('6120000'), limit: aud('7500000') },
-      'Tax$61,200.00Income, last 12 monthsOf the $75,000.00 GST limit',
+      'Tax$61,200.00Mondapac’s income, last 12 monthsOf the $75,000.00 GST limit',
     ],
     [
       {
@@ -254,7 +264,7 @@ describe('the Analytics highlights card', () => {
         limit: aud('7500000'),
         limitState: 'over',
       },
-      'Tax$76,000.00Income, last 12 monthsOver the $75,000.00 GST limit',
+      'Tax$76,000.00Mondapac’s income, last 12 monthsOver the $75,000.00 GST limit',
     ],
   ] as const)('says of the tax %j what it is', (over, words) => {
     const { kpis } = HIGHLIGHTS.tax;

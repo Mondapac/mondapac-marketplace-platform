@@ -5,6 +5,8 @@ import type { AccessDenied } from '../../../platform/authz';
 import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
 import { marketDayOf, type MarketDay } from '../domain/facts';
 import {
+  hasFiguresWhileNotRegistered,
+  isRefund,
   ownIncomeOf,
   ownTaxFigures,
   statusSpans,
@@ -91,11 +93,23 @@ export async function openTaxPeriod(
   });
 }
 
+/** How long the page and the file wait for Mondapac's own tax; the highlight keeps the unit's default. */
+export const OWN_TAX_TIMEOUT_MS = 20_000;
+
+export interface OwnTaxQuestion {
+  readonly range: DayRange;
+  readonly currency: string;
+  readonly today: MarketDay;
+  readonly timeoutMs?: number;
+  /** Aborted when nobody waits for the answer any more: no further statement is sent. */
+  readonly signal?: AbortSignal;
+}
+
 /** Mondapac's own tax in the days of `range`. */
 export async function readOwnTax(
   deps: TaxReportDependencies,
   context: CallContext,
-  { range, currency, today }: { range: DayRange; currency: string; today: MarketDay },
+  { range, currency, today, timeoutMs, signal }: OwnTaxQuestion,
 ): Promise<OwnTaxReport> {
   const { sources, ownTax, progress, unitOfWork } = deps;
   const { market } = context;
@@ -104,25 +118,44 @@ export async function readOwnTax(
   const [first] = registered;
   if (first === undefined && spans.at(-1)?.to !== range.to) return { status: 'unknown' };
   // The owners' reads, before the unit (units do not nest).
-  const [openTopics, limit] =
-    first === undefined
-      ? [null, await sources.registrationLimit(context)]
-      : [await sources.openTopics(context), null];
-  // Read-write only because a named statement needs it: nothing is written.
-  const unit = await unitOfWork.run<OwnTaxReport, never>(market, async () => {
+  const openTopics = await sources.openTopics(context);
+  const limit = first === undefined ? await sources.registrationLimit(context) : null;
+  const read = async (): Promise<Result<OwnTaxReport, never>> => {
     const history = await progress.historyOf(market, OWN_TAX_BACKFILL_KINDS);
-    const supplies = (days: DayRange) => ownTax.supplies(market, currency, days);
-    if (first === undefined || openTopics === null) {
-      if (history !== 'complete') return ok({ status: 'not-registered', history });
-      const days = { from: twelveMonthsUntil(today), to: today };
-      const income = ownIncomeOf(await supplies(days), limit);
-      return ok({ status: 'not-registered', history, income, days });
+    const supplies = (days: DayRange) => {
+      signal?.throwIfAborted();
+      return ownTax.supplies(market, currency, days);
+    };
+    if (history !== 'complete') {
+      return ok({ status: first === undefined ? 'not-registered' : 'registered', history });
     }
-    if (history !== 'complete') return ok({ status: 'registered', history });
-    const isWhole = registered.length === 1 && first.from === range.from && first.to === range.to;
     const all = await supplies(range);
+    if (first === undefined) {
+      const days = { from: twelveMonthsUntil(today), to: today };
+      return ok({
+        status: 'not-registered',
+        history,
+        income: ownIncomeOf(await supplies(days), limit),
+        days,
+        // No day on which a cost could be claimed.
+        figures: hasFiguresWhileNotRegistered(all)
+          ? ownTaxFigures({
+              ...{ currency, supplies: all, suppliesWhileRegistered: [], costs: [] },
+              ...{ ordersWithUnknownFees: 0, openTopics },
+            })
+          : null,
+      });
+    }
+    const isWhole = registered.length === 1 && first.from === range.from && first.to === range.to;
+    // Only a sale without a status is counted by its day.
+    const needsDays = all.some(({ status, supply }) => status === 'unknown' && !isRefund(supply));
     const whileRegistered = [...(isWhole ? all : [])];
-    if (!isWhole) for (const span of registered) whileRegistered.push(...(await supplies(span)));
+    if (!isWhole && needsDays) {
+      for (const span of registered) whileRegistered.push(...(await supplies(span)));
+    }
+    signal?.throwIfAborted();
+    const costs = await ownTax.costs(market, registered);
+    signal?.throwIfAborted();
     return ok({
       status: 'registered',
       history,
@@ -132,12 +165,14 @@ export async function readOwnTax(
         currency,
         supplies: all,
         suppliesWhileRegistered: whileRegistered,
-        costs: await ownTax.costs(market, registered),
+        costs,
         ordersWithUnknownFees: await ownTax.ordersWithUnknownFees(market, range.to),
         openTopics,
       }),
     });
-  });
+  };
+  // Read-write only because a named statement needs it: nothing is written.
+  const unit = await unitOfWork.run(market, read, timeoutMs === undefined ? {} : { timeoutMs });
   // The body never refuses.
   if (!unit.ok) throw new Error('own tax report');
   return unit.value;

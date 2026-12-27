@@ -21,11 +21,11 @@ import {
 const SAVED_KEY = 'admin.reporting.seller-tax';
 const SORTS = ['sales', 'name', 'tax', 'refunds', 'net'] as const;
 const OPTIONAL = [
-  ...['status', 'sales', 'taxable', 'tax-free', 'tax', 'refunds', 'refunded-tax', 'net'],
+  ...['status', 'sales', 'taxable', 'net', 'tax', 'refunded-tax', 'refunds', 'tax-free'],
   ...['without-tax', 'unregistered', 'unrecorded'],
 ];
-/** What fits beside the menu of a laptop without scrolling sideways; the rest is a tick away. */
-const SHOWN = ['status', 'sales', 'tax-free', 'tax', 'refunds', 'net'];
+/** Net first, as a small laptop shows only three without scrolling sideways; the rest is a tick away. */
+const SHOWN = ['status', 'sales', 'net', 'tax', 'refunded-tax'];
 const AMOUNTS = {
   sales: 'sales',
   taxable: 'taxable',
@@ -39,6 +39,8 @@ const AMOUNTS = {
 } as const;
 /** What a missing tax would make wrong. */
 const TAXES: readonly string[] = ['tax', 'refunded-tax', 'net'];
+/** What only a registered seller has: goods with a tax in their price, and goods free of it. */
+const SPLIT: readonly string[] = ['taxable', 'tax-free'];
 
 /** The GST of each seller: a super list asked by POST, so that a store's name is never in a URL. */
 export function SellersTaxList({
@@ -49,6 +51,7 @@ export function SellersTaxList({
   accountId,
   marketId,
   paging,
+  missingOnly = false,
 }: {
   readonly selection: TaxSelection;
   readonly currency: string;
@@ -57,6 +60,8 @@ export function SellersTaxList({
   readonly accountId: string;
   readonly marketId: string;
   readonly paging: ListPagingMode;
+  /** Opens on the sellers of which a tax is not saved; read once. */
+  readonly missingOnly?: boolean;
 }) {
   const t = useTranslations('analytics.tax-sellers');
   const locale = useLocale();
@@ -87,11 +92,19 @@ export function SellersTaxList({
         header,
         numeric: true,
         cell: (row) => {
-          if (TAXES.includes(id)) {
+          const isTax = TAXES.includes(id);
+          if (isTax || SPLIT.includes(id)) {
             if (row.known === 'not-registered') return t('not-applicable');
             if (row.known === 'unknown') return t('unknown');
           }
-          return kpiMinor(row[field], currency, locale);
+          const amount = kpiMinor(row[field], currency, locale);
+          if (!isTax || row.known !== 'partial') return amount;
+          return (
+            <>
+              {amount}
+              <span className="block text-xs font-normal text-fg-muted">{t('so-far')}</span>
+            </>
+          );
         },
       };
     },
@@ -158,6 +171,7 @@ export function SellersTaxList({
       marketId={marketId}
       fields={fields}
       csrfToken={csrfToken}
+      {...(missingOnly ? { initial: { filters: { taxRecord: 'missing' } } } : {})}
     />
   );
 }

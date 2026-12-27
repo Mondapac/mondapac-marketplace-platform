@@ -51,6 +51,8 @@ export interface DeliveryListLabels extends DeliveryReportLabels {
     context: CallContext,
     by: { readonly reference: string } | { readonly customerName: string },
   ): Promise<DeliveryMatches | 'invalid' | 'unavailable'>;
+  /** The approved public name of every store of the Market; null when sellers did not answer. */
+  approvedStoreNames(context: CallContext): Promise<ReadonlyMap<Id<'Seller'>, string> | null>;
   /** The stores whose public name contains `term`; null when sellers did not answer. */
   storesMatching(
     context: CallContext,

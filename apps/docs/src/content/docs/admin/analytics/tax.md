@@ -32,7 +32,7 @@ What this card shows depends on Mondapac's own GST status, which is recorded in 
 | Status | What you see |
 | --- | --- |
 | Registered | The GST collected, the GST paid on costs, and what is left to pay |
-| Not registered | The income of the last 12 months beside the limit at which Mondapac must register. A warning shows when it comes close |
+| Not registered | The income of the last 12 months beside the limit at which Mondapac must register. A warning shows when it comes close. When the period also holds refunds of orders from while Mondapac was registered, their GST is below it |
 | Not set | No figure, and a link to **Tax settings** |
 
 While Mondapac is registered, the table has these rows:
@@ -44,15 +44,17 @@ While Mondapac is registered, the table has these rows:
 | **Courier invoices** | The invoices of the couriers. Their GST is claimed back |
 | **Card and dispute fees** | What Stripe kept for card payments and disputes. Its GST is claimed back |
 
-**GST to pay** is the GST of the first two rows less the GST of the last two. When costs hold more GST than sales, the page says **GST refund due**.
+**GST to pay** is the GST of the first two rows less the GST of the last two. When costs hold more GST than sales, the page says **GST refund due**. When nothing is known of the sales or of the costs, or when a refund would come out while a row is still unknown, the page says **Unknown** instead of an amount.
 
 For example, a quarter with $6,120.00 GST on commission and $1,840.00 on delivery collected $7,960.00. Courier invoices and card fees held $3,839.60. The GST to pay is $4,120.40.
 
 A sale counts on the day it was paid. A refund counts on the day it was made, also when the sale was in an earlier period. An invoice counts on its own date. So the amounts can differ from **Net revenue** on the Finance page.
 
+GST that was charged on deliveries while Mondapac was not registered has its own line and is in no total. Ask your tax adviser what to do with it. In the income of 12 months it counts as income.
+
 ## Sellers' GST
 
-The boxes at the top add up all sellers. The list below has one row for each seller, with its sales, refunds and GST. You can search by store name, filter, sort, choose columns, save filters and export.
+The boxes at the top add up all sellers. The list below has one row for each seller, with its sales, refunds and GST. You can search by store name, filter, sort, choose columns, save filters and export. **Show these sellers** in the box **Orders and refunds without saved GST** opens the list on the sellers whose GST is not complete.
 
 A seller whose status changed in the period has two rows, one for each status. The GST of a sale is the one saved on the order when it was placed. Days follow the clock of the seller's own store.
 
@@ -61,11 +63,12 @@ A seller whose status changed in the period has two rows, one for each status. T
 | An amount | The seller was registered for GST |
 | **Not applicable** | The seller was not registered, so there is no GST in its prices |
 | **Unknown** | Nobody recorded a status, or no GST was saved. It does not mean zero |
+| An amount with **So far (incomplete)** | Some orders of the seller have no saved GST, so the amount is too low |
 
 ## Export a file
 
 - **Export** at the top saves Mondapac's GST, row by row.
-- **Export** above the list saves the sellers that match your search and filters, or only the ones you ticked.
+- **Bulk action**, then **Export**, above the list saves the sellers that match your search and filters, or only the ones you ticked.
 
 Both come as CSV or XLSX. Each export is written to the audit log, without a store name.
 

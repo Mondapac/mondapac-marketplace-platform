@@ -16,23 +16,50 @@ export const OWN_FIGURES: OwnTaxFigures = {
   waiting: 0,
   ordersWithUnknownFees: 0,
   feesInOtherCurrencies: 0,
+  deliveryTaxWhileNotRegistered: '0',
 };
 
-/** Refunds took more than the sales brought, and one row waits for the tax adviser. */
+/** Refunds took more than the sales brought, and some documents have no saved tax. */
 export const REFUND_FIGURES: OwnTaxFigures = {
   ...OWN_FIGURES,
-  counted: [{ from: '2026-11-01', to: '2026-12-31' }],
+  since: '2026-11-01',
+  counted: [{ from: '2026-11-01', to: '2026-12-27' }],
   rows: OWN_FIGURES.rows.map((row) =>
     row.id === 'fees'
-      ? { ...row, tax: null, waitsForAdviser: true }
+      ? { ...row, tax: '0', net: '0' }
       : row.id === 'delivery'
         ? { ...row, tax: '-306000', missing: 3 }
         : row,
   ),
   totals: { collected: '306000', paid: '312000', toPay: '-6000' },
   incomplete: true,
-  waiting: 1,
   ordersWithUnknownFees: 2,
+};
+
+/** The costs wait for the tax adviser: nobody can say what is left to pay. */
+export const WAITING_FIGURES: OwnTaxFigures = {
+  ...OWN_FIGURES,
+  rows: OWN_FIGURES.rows.map((row) =>
+    row.id === 'commission' || row.id === 'delivery'
+      ? row
+      : { ...row, net: null, tax: null, waitsForAdviser: true },
+  ),
+  totals: { collected: '796000', paid: null, toPay: null },
+  incomplete: true,
+  waiting: 2,
+  deliveryTaxWhileNotRegistered: '1250',
+};
+
+/** A quarter after the registration ended: only refunds of what was sold while it lasted. */
+export const AFTER_FIGURES: OwnTaxFigures = {
+  ...OWN_FIGURES,
+  since: null,
+  rows: OWN_FIGURES.rows.map((row) =>
+    row.id === 'commission'
+      ? { ...row, net: '-20000', tax: '-2000' }
+      : { ...row, net: '0', tax: '0' },
+  ),
+  totals: { collected: '-2000', paid: '0', toPay: '-2000' },
 };
 
 export const SELLER_TOTALS: SellerTaxFigures = {

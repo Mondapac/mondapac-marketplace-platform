@@ -128,6 +128,7 @@ const views = [
   // Analytics > Tax: Mondapac's own GST and the sellers'.
   ['analytics-tax', 'full', [1440, 1024, 390], 'page:tax'],
   ['analytics-tax-incomplete', 'tax-incomplete', [1440, 390], 'page:tax'],
+  ['analytics-tax-waiting', 'tax-waiting', [1440, 390], 'page:tax'],
   ['analytics-tax-not-registered', 'tax-not-registered', [1440, 390], 'page:tax'],
   ['analytics-tax-unknown', 'tax-unknown', [1440], 'page:tax'],
   ['analytics-tax-history', 'tax-history', [1440], 'page:tax'],

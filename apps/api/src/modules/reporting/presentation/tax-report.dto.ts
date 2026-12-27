@@ -2,7 +2,8 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { LIST_PAGING_MODES } from '../../../platform/list-query';
 import type { SellerTaxPage } from '../application/use-cases/list-seller-tax.use-case';
 import type { TaxReportAnswer } from '../application/use-cases/view-tax-report.use-case';
-import { OWN_TAX_ROWS, type OwnTaxReport } from '../domain/own-tax-report';
+import { OWN_TAX_ROWS, type OwnTaxFigures, type OwnTaxReport } from '../domain/own-tax-report';
+import type { DayRange } from '../domain/period';
 import { SELLER_TAX_STATUSES } from '../domain/seller-tax';
 import {
   SELLER_TAX_RECORDS,
@@ -29,7 +30,12 @@ export class TaxReportPeriodBody extends TaxReportRangeBody {
 
 export class OwnTaxRowBody {
   @ApiProperty({ enum: OWN_TAX_ROWS }) id!: string;
-  @ApiProperty({ description: 'Without tax, after refunds; a cost is negative.' }) net!: string;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Without tax, after refunds; a cost is negative. Null whenever `tax` is.',
+  })
+  net!: string | null;
   @ApiProperty({
     type: String,
     nullable: true,
@@ -42,13 +48,26 @@ export class OwnTaxRowBody {
 }
 
 export class OwnTaxTotalsBody {
-  @ApiProperty() collected!: string;
-  @ApiProperty() paid!: string;
-  @ApiProperty({ description: 'Negative: a refund is due.' }) toPay!: string;
+  @ApiProperty({ type: String, nullable: true, description: 'Null: nothing of it is known.' })
+  collected!: string | null;
+  @ApiProperty({ type: String, nullable: true, description: 'Null: nothing of it is known.' })
+  paid!: string | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Negative: a refund is due. Null while a side is not known, or while a refund would come out with a row still unknown.',
+  })
+  toPay!: string | null;
 }
 
 export class OwnTaxFiguresBody {
-  @ApiProperty({ description: 'The day the first counted registration started.' }) since!: string;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'The day the first counted registration started; null while not registered.',
+  })
+  since!: string | null;
   @ApiProperty({
     type: [TaxReportRangeBody],
     nullable: true,
@@ -62,12 +81,17 @@ export class OwnTaxFiguresBody {
   @ApiProperty({ description: 'Rows that wait for the tax adviser.' }) waiting!: number;
   @ApiProperty() ordersWithUnknownFees!: number;
   @ApiProperty() feesInOtherCurrencies!: number;
+  @ApiProperty({
+    description:
+      'Tax saved on deliveries of orders placed while Mondapac was not registered, less refunds: in no total.',
+  })
+  deliveryTaxWhileNotRegistered!: string;
 }
 
 export class OwnIncomeBody {
   @ApiProperty({ type: TaxReportRangeBody, description: 'The 12 months until today.' })
   days!: TaxReportRangeBody;
-  @ApiProperty({ description: 'Commission and delivery without tax, before refunds.' })
+  @ApiProperty({ description: 'Commission and delivery before refunds, without a tax owed on it.' })
   income!: string;
   @ApiProperty({ description: 'Refunded of it; not taken off.' }) refunded!: string;
   @ApiProperty({ type: String, nullable: true }) limit!: string | null;
@@ -86,7 +110,12 @@ export class OwnTaxReportBody {
     description: 'No figure while not `complete`; null with an `unknown` status.',
   })
   history!: string | null;
-  @ApiProperty({ type: OwnTaxFiguresBody, nullable: true, description: 'While registered.' })
+  @ApiProperty({
+    type: OwnTaxFiguresBody,
+    nullable: true,
+    description:
+      'While registered; else only when the period holds refunds of registered orders, or a tax charged on deliveries.',
+  })
   figures!: OwnTaxFiguresBody | null;
   @ApiProperty({ type: OwnIncomeBody, nullable: true, description: 'While not registered.' })
   income!: OwnIncomeBody | null;
@@ -191,48 +220,53 @@ const periodBody = ({ id, range }: TaxReportAnswer['period']): TaxReportPeriodBo
   to: range.to,
 });
 
+const ownFiguresBody = (
+  figures: OwnTaxFigures,
+  since: string | null,
+  counted: readonly DayRange[] | null,
+): OwnTaxFiguresBody => {
+  const { rows, totals, deliveryTaxWhileNotRegistered, ...counts } = figures;
+  return {
+    ...counts,
+    since,
+    counted: counted?.map((range) => ({ ...range })) ?? null,
+    rows: rows.map((row) => ({
+      ...row,
+      net: row.net?.toString() ?? null,
+      tax: row.tax?.toString() ?? null,
+    })),
+    totals:
+      totals === null
+        ? null
+        : {
+            collected: totals.collected?.toString() ?? null,
+            paid: totals.paid?.toString() ?? null,
+            toPay: totals.toPay?.toString() ?? null,
+          },
+    deliveryTaxWhileNotRegistered: deliveryTaxWhileNotRegistered.toString(),
+  };
+};
+
 function ownBody(own: OwnTaxReport): OwnTaxReportBody {
   const none = { history: null, figures: null, income: null };
   if (own.status === 'unknown') return { ...none, status: own.status };
   const { status, history } = own;
   if (history !== 'complete') return { ...none, status, history };
-  if (status === 'not-registered') {
-    const { income, days } = own;
-    return {
-      status,
-      history,
-      figures: null,
-      income: {
-        days: { ...days },
-        income: income.income.toString(),
-        refunded: income.refunded.toString(),
-        limit: income.limit?.toString() ?? null,
-        state: income.state,
-      },
-    };
+  if (status === 'registered') {
+    const { figures, since, counted } = own;
+    return { status, history, income: null, figures: ownFiguresBody(figures, since, counted) };
   }
-  const { rows, totals, ...counts } = own.figures;
+  const { income, days, figures } = own;
   return {
     status,
     history,
-    income: null,
-    figures: {
-      ...counts,
-      since: own.since,
-      counted: own.counted?.map((range) => ({ ...range })) ?? null,
-      rows: rows.map((row) => ({
-        ...row,
-        net: row.net.toString(),
-        tax: row.tax?.toString() ?? null,
-      })),
-      totals:
-        totals === null
-          ? null
-          : {
-              collected: totals.collected.toString(),
-              paid: totals.paid.toString(),
-              toPay: totals.toPay.toString(),
-            },
+    figures: figures === null ? null : ownFiguresBody(figures, null, null),
+    income: {
+      days: { ...days },
+      income: income.income.toString(),
+      refunded: income.refunded.toString(),
+      limit: income.limit?.toString() ?? null,
+      state: income.state,
     },
   };
 }

@@ -4,7 +4,6 @@ import { RetryError } from '../../dashboard/retry-error.tsx';
 import type { ListPagingMode } from '../../shared/paged-list/types.ts';
 import { OwnTaxCard } from './own-tax-card.tsx';
 import { SellersTaxCard } from './sellers-tax-card.tsx';
-import { SellersTaxList } from './sellers-list.tsx';
 import { TaxFrame } from './tax-frame.tsx';
 import type { TaxReportResult, TaxSelection } from './types.ts';
 
@@ -96,17 +95,17 @@ export function TaxView({
               <SellersTaxCard
                 report={report}
                 list={
-                  keys.sellers ? (
-                    <SellersTaxList
-                      selection={shown}
-                      currency={report.currency}
-                      canExport={keys.export}
-                      csrfToken={csrfToken}
-                      accountId={accountId}
-                      marketId={marketId}
-                      paging={paging}
-                    />
-                  ) : null
+                  keys.sellers
+                    ? {
+                        selection: shown,
+                        currency: report.currency,
+                        canExport: keys.export,
+                        csrfToken,
+                        accountId,
+                        marketId,
+                        paging,
+                      }
+                    : null
                 }
               />
             </GridItem>
