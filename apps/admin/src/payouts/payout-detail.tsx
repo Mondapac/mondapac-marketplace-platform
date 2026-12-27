@@ -19,9 +19,9 @@ import { shortInstantInZone } from '../shared/format.ts';
 import { shortId } from '../shared/short-id.ts';
 import { formatMinor } from '../wallet/money.ts';
 import { ApproveDialog } from './approve-dialog.tsx';
-import { PayoutOrders } from './orders/payout-orders.tsx';
 import { outcomeKeyOf } from './outcome.ts';
 import { PayoutParts } from './payout-parts.tsx';
+import { PayoutOrders } from './orders/payout-orders.tsx';
 import { StateBadge } from './state-badge.tsx';
 import {
   ABOVE_LIMIT_REASONS,

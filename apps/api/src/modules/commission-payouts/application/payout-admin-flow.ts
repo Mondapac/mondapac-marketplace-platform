@@ -228,12 +228,13 @@ export async function viewPayout(
     { readOnly: true },
   );
   if (!found.ok) return found;
-  const { payout, parts, blockReason, evaluated, today } = found.value;
-  const items = found.value.items.slice(0, PAYOUT_DETAIL_ITEMS);
+  const { payout, items, parts, blockReason, evaluated, today } = found.value;
   const [names, bankChange, labels, admins] = await Promise.all([
     storeNames(deps, context, [payout]),
     deps.payments.lastAccountChange(context, payout.sellerId),
-    deps.orderLabels.labelsOf(context, { sellerOrderIds: items.map((i) => i.sellerOrderId) }),
+    deps.orderLabels.labelsOf(context, {
+      sellerOrderIds: items.slice(0, PAYOUT_DETAIL_ITEMS).map((i) => i.sellerOrderId),
+    }),
     deps.adminNames.namesOf(context, payout.approval === null ? [] : [payout.approval.approvedBy]),
   ]);
   const currency = payout.currency;
@@ -248,8 +249,8 @@ export async function viewPayout(
             approvedAt: payout.approval.approvedAt,
             approvedTransfer: moneyOf(payout.approval.approvedTransfer, currency),
           },
-    orderCount: found.value.items.length,
-    items: items.map((item) => ({
+    orderCount: items.length,
+    items: items.slice(0, PAYOUT_DETAIL_ITEMS).map((item) => ({
       sellerOrderId: item.sellerOrderId,
       orderId: labels.sellerOrders.get(item.sellerOrderId)?.orderId ?? null,
       reference: labels.sellerOrders.get(item.sellerOrderId)?.reference ?? null,
