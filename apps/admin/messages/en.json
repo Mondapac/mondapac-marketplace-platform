@@ -11405,6 +11405,7 @@
         "wallet": "Customer wallet",
         "tax-settings": "Tax settings",
         "tax-rates": "Tax rates",
+        "tax-answers": "Adviser answers",
         "refund-limits": "Seller refund limits",
         "admins": "Admins",
         "roles": "Roles & permissions",
@@ -11467,7 +11468,8 @@
         "site-search": "search,popular searches,suggested searches,search words,no results,search panel",
         "mega-menu": "header, bar, navigation, topics, default menu",
         "tax-settings": "GST,ABN,BAS,invoice,accountant,tax,second admin",
-        "tax-rates": "GST,tax rate,tax version"
+        "tax-rates": "GST,tax rate,tax version",
+        "tax-answers": "GST,tax adviser,accountant,letter,question list"
       },
       "about": {
         "support": "The help address customers and sellers see",
@@ -11479,6 +11481,7 @@
         "fleets": "How a fleet is picked for each order",
         "tax-settings": "What is open before real sales, and the tax settings",
         "tax-rates": "The tax rates in force, and the ones that start later",
+        "tax-answers": "What the tax adviser confirmed, and what it opens",
         "wallet": "Store credit for customers, on or off",
         "refund-limits": "How much a seller may refund in 24 hours",
         "promotions": "Discount switch, first-order discount and free delivery",
@@ -18211,6 +18214,10 @@
         }
       },
       "tax": {
+        "adviser-answer": {
+          "record": "record an answer of the tax adviser",
+          "withdraw": "withdraw an answer of the tax adviser"
+        },
         "rate-version": {
           "schedule": "schedule a tax rate version",
           "cancel": "cancel a scheduled tax rate version"
@@ -26808,7 +26815,351 @@
       "second-admin-waiting": "A second admin is required. You or the admin who prepared this do not count yet: a Platform Administrator counts 3 days after getting the role, and needs two-step codes switched on.",
       "second-admin-missing": "At least two Platform Administrators must count before a second admin can be required. An admin counts 3 days after getting the role, and needs two-step codes switched on.",
       "setting-changed": "Another admin changed this setting meanwhile. Nothing was saved. Look at it again.",
-      "proposal-not-found": "This change no longer waits. Another admin approved, replaced or withdrew it."
+      "proposal-not-found": "This change no longer waits. Another admin approved, replaced or withdrew it.",
+      "answer-not-found": "This answer no longer exists.",
+      "answer-changed": "Another admin recorded, discarded or withdrew this answer meanwhile. Nothing was saved.",
+      "answer-prepared": "An answer to this topic is prepared already. Record it or discard it first.",
+      "letter-not-found": "This letter is no longer stored. Choose the file again."
+    }
+  },
+  "tax-answers": {
+    "title": "Adviser answers",
+    "permission-view": "Tax adviser's answers: view",
+    "unavailable": "The adviser's answers could not be loaded. Try again.",
+    "reload-failed": "The answers could not be read again. Reload the page to see how they are now.",
+    "read-only": "You can see the answers and print the questions. Changing them needs the permission to manage the tax adviser's answers.",
+    "print": "Print question list",
+    "new": "Record answer",
+    "prepared": "Prepared",
+    "no-answer": "No answer yet",
+    "no-letter": "None yet",
+    "unknown-admin": "Unknown admin",
+    "actions-for": "Actions for {name}",
+    "col": {
+      "topic": "Topic",
+      "status": "Status",
+      "unlocks": "Unlocks",
+      "answer": "Answer",
+      "evidence": "Evidence",
+      "actions": "Actions"
+    },
+    "menu": {
+      "view": "View",
+      "new": "Record answer…",
+      "record": "Record prepared answer…",
+      "discard": "Discard prepared answer…",
+      "withdraw": "Withdraw answer…"
+    },
+    "topic": {
+      "own-registration": "Mondapac's own GST registration",
+      "unregistered-sellers": "Sellers not registered for GST",
+      "tax-invoice": "Tax invoices for sellers",
+      "adjustment-document": "Refund documents",
+      "commission": "GST on commission",
+      "delivery": "Delivery",
+      "platform-discounts": "Discounts Mondapac pays",
+      "gifts-and-credit": "Gifts, cashback and points",
+      "costs": "Mondapac's own costs",
+      "accounting-method": "Rounding and accounting method"
+    },
+    "unlocks": {
+      "own-registration": "Nothing yet. GST on commission will need it.",
+      "unregistered-sellers": "Buying from sellers who are not registered for GST. Until then their stores stay closed, where that rule is on.",
+      "tax-invoice": "Nothing yet. Numbered tax invoices will need it.",
+      "adjustment-document": "Nothing yet. Numbered refund documents will need it.",
+      "commission": "Lower commission as a reward for sellers, also for inviting other sellers.",
+      "delivery": "Nothing yet. The tax rate for delivery stays the one in Tax rates.",
+      "platform-discounts": "Discounts, coupons and free delivery that Mondapac pays, also when they are a reward for points.",
+      "gifts-and-credit": "Cashback, referral rewards and points turned into store credit. Gifts, and points turned into a coupon, free delivery or a membership, also need Discounts Mondapac pays.",
+      "costs": "Nothing yet. Reports of net revenue will need it.",
+      "accounting-method": "Nothing yet. GST reports will need it."
+    },
+    "state": {
+      "waiting": "Waiting",
+      "must-change": "Must change",
+      "on-hold": "On hold",
+      "answered": "Answered",
+      "in-use": "In use"
+    },
+    "state-about": {
+      "waiting": "The topic is closed until an answer is recorded.",
+      "must-change": "The adviser said the plan is not right, so the topic is closed.",
+      "on-hold": "The adviser confirmed this, but part of it is not settled in Mondapac yet. The topic stays closed until a new release changes it, and then opens.",
+      "answered": "The topic is open, but nothing changes yet: the feature's own setting is off, or the feature is not built.",
+      "in-use": "The topic is open, and its feature follows it."
+    },
+    "verdict": {
+      "confirmed": "The plan is right",
+      "must-change": "The plan must change"
+    },
+    "letter": {
+      "of": "{day}, {name}",
+      "none": "No letter added",
+      "download": "Download",
+      "download-of": "Download letter: {name}",
+      "deleted": "The letter was deleted after its retention period.",
+      "failed": {
+        "denied": "Your role cannot download this letter.",
+        "missing": "This letter is no longer stored.",
+        "unavailable": "The letter could not be downloaded. Try again."
+      }
+    },
+    "letter-error": {
+      "type": "This is not a PDF, JPG, PNG or WebP file.",
+      "size": "This file is larger than 5 MB.",
+      "pixels": "This picture is too large. Choose a smaller one.",
+      "unreadable": "This file could not be read. Choose another one.",
+      "password": "This file has a password. Save it without one and try again.",
+      "infected": "This file did not pass the malware check.",
+      "busy": "Another file is being checked. Try again in a few seconds.",
+      "scan": "Files cannot be checked for malware right now, so none is accepted. Try again later.",
+      "denied": "Your role cannot add a letter.",
+      "csrf": "Your session needs a refresh. Reload the page and try again.",
+      "throttled": "Too many attempts. Wait a moment and try again.",
+      "unavailable": "The file could not be sent. Try again."
+    },
+    "error": {
+      "invalid": "The answer was refused. Check the fields and try again.",
+      "changed": "This answer was changed meanwhile. Nothing was saved. Look at it again before you confirm."
+    },
+    "form": {
+      "title": "Record answer",
+      "about": "Write down what the adviser answered. It opens nothing yet: next, you confirm it with a reason and your two-step code.",
+      "topic": "Topic",
+      "topic-choose": "Choose a topic",
+      "topic-required": "Choose the topic.",
+      "verdict": "What does the adviser say?",
+      "verdict-required": "Choose what the adviser says.",
+      "confirmed-help": "Opens the topic once the answer is recorded.",
+      "on-hold-help": "The topic stays closed until a new release changes it. Then it opens.",
+      "must-change-help": "The topic stays closed, or closes.",
+      "answer": "Answer",
+      "answer-help": "The adviser's words, or a short summary of them.",
+      "answer-required": "Write the answer.",
+      "answer-long": "Write at most {max} characters.",
+      "name": "Adviser's name",
+      "name-required": "Enter the adviser's name.",
+      "number": "Registration number",
+      "number-help": "The adviser's number in the register of tax advisers.",
+      "number-required": "Enter the registration number.",
+      "day": "Date of the answer",
+      "day-required": "Choose the date of the answer.",
+      "day-wrong": "Choose a date from 2000 up to today.",
+      "letter": "Letter (optional)",
+      "letter-choose": "Choose file",
+      "letter-another": "Choose another file",
+      "letter-clear": "Clear",
+      "letter-sending": "Checking the file…",
+      "letter-help": "PDF, JPG, PNG or WebP, up to 5 MB. It is stored encrypted, and only admins with this page can download it.",
+      "letter-stored": "Or use a letter that is already here",
+      "letter-stored-none": "None",
+      "save": "Continue",
+      "saved": "Answer prepared. Confirm it to record it."
+    },
+    "decision": {
+      "happens": "What happens",
+      "effect": {
+        "opens": "This topic opens.",
+        "stays-open": "This topic stays open.",
+        "closes": "This topic closes.",
+        "stays-closed": "This topic stays closed."
+      },
+      "covers": "It covers: {what}",
+      "before": "It counts from now on. Orders already placed do not change.",
+      "replaces": "It replaces the answer of {day}, which moves to the earlier answers.",
+      "answer": "Answer",
+      "adviser": "Adviser",
+      "letter": "Letter",
+      "reason": "Reason",
+      "reason-short": "Write at least {min} characters.",
+      "reason-long": "Write at most {max} characters.",
+      "code-note": "Next, you will be asked for your two-step code. It works for this answer only.",
+      "reload": "Show it as it is now"
+    },
+    "record": {
+      "title": "Record the answer on {name}?",
+      "confirm": "Record answer",
+      "back": "Not now",
+      "done": "Answer recorded: {name}.",
+      "reason-help": "Say why you record it now. Do not write personal details."
+    },
+    "withdraw": {
+      "title": "Withdraw the answer on {name}?",
+      "confirm": "Withdraw answer",
+      "back": "Keep answer",
+      "done": "Answer withdrawn: {name}.",
+      "reason-help": "Say why it no longer counts. Do not write personal details."
+    },
+    "discard": {
+      "title": "Discard the prepared answer on {name}?",
+      "body": "The prepared answer is deleted. It opened nothing. This cannot be undone.",
+      "confirm": "Discard answer",
+      "keep": "Keep answer",
+      "done": "Prepared answer discarded."
+    },
+    "moved-title": "This answer has changed",
+    "moved-body": "Another admin recorded, discarded or withdrew it. The page shows how it is now.",
+    "moved-ok": "Close",
+    "view": {
+      "none": "The tax adviser has not answered this topic yet.",
+      "recorded": "Recorded answer",
+      "prepared": "Prepared answer",
+      "replaced": "Earlier answer, replaced",
+      "withdrawn": "Earlier answer, withdrawn",
+      "draft": "Prepared answer",
+      "verdict": "The adviser says",
+      "answer": "Answer",
+      "adviser": "Adviser",
+      "number": "Registration number",
+      "day": "Date of the answer",
+      "letter": "Letter",
+      "prepared-by": "Prepared by",
+      "recorded-by": "Recorded by",
+      "replaced-by": "Replaced by",
+      "withdrawn-by": "Withdrawn by",
+      "by-at": "{name}, {at}",
+      "close": "Close"
+    },
+    "questions": {
+      "title": "Questions for the tax adviser",
+      "about": "Mondapac is a marketplace: sellers sell their own goods, Mondapac takes the buyer's payment, keeps a commission and pays the seller the rest. Please answer in writing, with your name, registration number and the date.",
+      "samples": "All amounts are samples. Where GST is worked out, the rate is 10%.",
+      "print": "Print",
+      "pdf": "Download PDF",
+      "example": "Example:",
+      "answer": "Answer",
+      "fields": {
+        "name": "Adviser's name",
+        "number": "Registration number",
+        "day": "Date",
+        "signature": "Signature"
+      },
+      "list": {
+        "own-registration": [
+          {
+            "ask": "Does Mondapac have to register for GST, and from what date?",
+            "example": "In 12 months the sellers sell $400,000 of goods. Mondapac's commission is $60,000, and it charges buyers $20,000 for delivery. Which of these amounts count towards the registration threshold?"
+          },
+          {
+            "ask": "Would it be better to register before the first sale, and what happens to delivery fees charged before that?",
+            "example": "A buyer pays $9.90 for delivery that Mondapac booked while it was not registered. Is there GST in it?"
+          }
+        ],
+        "unregistered-sellers": [
+          {
+            "ask": "Is GST on their goods zero, and is their sales document an ordinary invoice?",
+            "example": "A home baker is not registered. A buyer pays $33.00 for goods and $9.90 for delivery booked by Mondapac. We take GST on the goods as $0.00 and the $0.90 inside the delivery fee as GST on Mondapac's own supply."
+          },
+          {
+            "ask": "If a seller registers between the order and the invoice, which status applies?",
+            "example": "A buyer orders an item for $55.00 on 28 June. The seller's registration starts on 1 July, and the invoice is issued on 2 July. We use the status on the order date, so GST is $0.00 and not $5.00."
+          },
+          {
+            "ask": "How is the 12-month turnover for registration measured, so that we can warn a seller in time?",
+            "example": "A seller sold $60,000 on Mondapac and $20,000 in their own shop, and refunded $2,000. We see only the sales on Mondapac. Are refunds subtracted, and must the next 12 months be projected?"
+          }
+        ],
+        "tax-invoice": [
+          {
+            "ask": "May Mondapac issue tax invoices in the seller's name, and what agreement is needed?",
+            "example": "A buyer orders from two sellers in one basket and gets two invoices, each with that seller's name and business number. Is a clause in the Seller terms enough? What if the seller also issues their own invoice?"
+          },
+          {
+            "ask": "How should the invoices be numbered?",
+            "example": "One series per seller (A-000101, A-000102) or one for the platform (MP-000001). Is a gap a problem, for example 101 and then 103?"
+          },
+          {
+            "ask": "Which details must an invoice show, and from which amounts?",
+            "example": "An order of $1,200.00 is $700.00 from one seller and $500.00 from another. Must the buyer's name or business number appear because of the whole order, or not, because of each invoice? May we also issue an invoice for a small sale of $80.00?"
+          },
+          {
+            "ask": "For how many years must the records be kept?",
+            "example": "A purchase is made on 15 August and refunded on 10 February. From which date do the years run? Which details must stay if the buyer deletes their account?"
+          }
+        ],
+        "adjustment-document": [
+          {
+            "ask": "What must the document for a refund be called, what must it show, and by when is it issued?",
+            "example": "A buyer purchases two items at $55.00 each, returns one and gets $55.00 back. GST falls by $5.00. We plan \"Adjustment note\" for a registered seller and \"Refund note\" for one who is not. Is it needed for small amounts too?"
+          },
+          {
+            "ask": "What if the refund falls in a later reporting period than the sale?",
+            "example": "The sale is on 28 March and the refund on 4 April. In which period does the $5.00 of GST go back?"
+          }
+        ],
+        "commission": [
+          {
+            "ask": "Is it correct to add GST on top of our commission, also for sellers who are not registered?",
+            "example": "An item sells for $110.00 and the commission is 15%. Registered seller: 15% of $100.00 is $15.00, plus $1.50 GST, $16.50 in total. Seller not registered: 15% of $110.00 is $16.50, plus $1.65 GST, $18.15 in total."
+          },
+          {
+            "ask": "How is GST affected when we lower a commission as a reward, or return it because of a refund?",
+            "example": "A sale is $100.00 before GST and the commission drops from 15% to 10%. Do we charge $10.00 plus $1.00, or $15.00 plus $1.50 and pay a separate $5.00 reward? When half of the sale is refunded, do we return half of the commission and its GST with an adjustment document?"
+          },
+          {
+            "ask": "When and how does Mondapac give a seller the tax invoice for its commission?",
+            "example": "In one week the commission is $165.00 and its GST $16.50, so $181.50 is deducted. One invoice per payout, or one a month?"
+          }
+        ],
+        "delivery": [
+          {
+            "ask": "When Mondapac books the courier, who supplies the delivery to the buyer?",
+            "example": "The buyer pays $9.90 and the courier charges Mondapac $12.10. If Mondapac supplies it, we owe $0.90 and claim back $1.10. If the seller supplies it, the $9.90 goes on the seller's invoice."
+          },
+          {
+            "ask": "Which rate applies to the delivery of GST-free goods, or of a mixed basket?",
+            "example": "A basket holds $25.00 of GST-free meat and $5.50 of taxable snacks, and delivery is $9.90. Always taxable: $0.90. Split by value: $0.16. We use the first."
+          }
+        ],
+        "platform-discounts": [
+          {
+            "ask": "Does a discount that Mondapac pays reduce the seller's taxable amount?",
+            "example": "A taxable item costs $33.00. Mondapac pays a discount of $8.00 and the buyer pays $25.00. The seller is still paid from $33.00. Is the seller's GST $2.27 or $3.00? Our software uses $2.27."
+          },
+          {
+            "ask": "Is free delivery that Mondapac pays treated the same way?",
+            "example": "Delivery costs $9.90, Mondapac pays it and the buyer pays nothing. Is GST on it $0.00 or $0.90?"
+          }
+        ],
+        "gifts-and-credit": [
+          {
+            "ask": "How is GST worked out on a gift that comes with other goods?",
+            "example": "A buyer pays $50.00 for goods and gets a gift worth $10.00. Our software splits the $50.00 by value: $41.67 for the goods and $8.33 for the gift. With GST-free goods and a taxable gift, GST is $0.76."
+          },
+          {
+            "ask": "Does cashback change the GST on the sale?",
+            "example": "A buyer pays $50.00 for taxable goods and gets $2.50 of store credit. Does GST on the sale stay $4.55 or fall to $4.32?"
+          },
+          {
+            "ask": "Is spending store credit a way of paying?",
+            "example": "A buyer uses $10.00 of credit and $20.00 by card for $30.00 of taxable goods. Our software keeps GST at $2.73."
+          },
+          {
+            "ask": "Do points and referral rewards have a tax effect when they are given, or when they are used?",
+            "example": "500 points become $5.00 of credit, a coupon, free delivery or a month of membership. A customer gets $10.00 of credit for inviting a friend."
+          }
+        ],
+        "costs": [
+          {
+            "ask": "Can Mondapac claim back the GST on courier invoices and payment fees?",
+            "example": "A courier invoice is $12.10, of which $1.10 is GST. The fee on a card payment is $2.20, of which $0.20 is GST. What about costs from before the registration?"
+          },
+          {
+            "ask": "When a payment dispute is lost, which GST amounts are corrected?",
+            "example": "A buyer paid $110.00. GST on the goods is $10.00, the commission $15.00 and its GST $1.50. The bank returns $110.00 to the buyer. Does the answer differ if Mondapac bears the loss, or if the seller's share is taken back?"
+          }
+        ],
+        "accounting-method": [
+          {
+            "ask": "Should Mondapac account for GST on a cash or an accruals basis?",
+            "example": "A buyer pays on 30 March, and the commission of $15.00 plus $1.50 GST is recorded that day. The seller is paid out in April. In which quarter does the $1.50 belong?"
+          },
+          {
+            "ask": "Is it correct to round GST on each order line, and on each commission entry?",
+            "example": "Three lines of $10.05 each: rounded per line $0.91 three times, $2.73 in total. Rounded on the total of $30.15 it is $2.74. We round each line."
+          }
+        ]
+      }
     }
   },
   "tax-settings": {
@@ -26820,7 +27171,7 @@
     "saved": "Tax settings saved.",
     "readiness": {
       "title": "Before real sales",
-      "about": "This list is not complete yet. Mondapac's own GST registration, tax invoices and the tax adviser's answers will be added to it.",
+      "about": "This list is not complete yet. Mondapac's own GST registration and tax invoices will be added to it.",
       "open": "{count, plural, one {Not ready for real sales. # check below is open.} other {Not ready for real sales. # checks below are open.}}",
       "unknown": "Some checks could not be read, so this page cannot say that tax is ready.",
       "none": "The checks below are done. That does not mean tax is ready for real sales: more checks will be added.",
@@ -26859,6 +27210,13 @@
         "done": "{count, plural, =0 {There are no approved sellers yet.} one {The only approved seller has a checked status.} other {All {total} approved sellers have a checked status.}}",
         "link": "Open sellers",
         "permission": "Sellers' GST details: view"
+      },
+      "answers": {
+        "name": "Topics the tax adviser has not confirmed",
+        "open": "{open} of {total} topics are closed.",
+        "done": "All {total} topics are confirmed.",
+        "link": "Open adviser answers",
+        "permission": "Tax adviser's answers: view"
       }
     },
     "section": "Settings",
@@ -33297,8 +33655,47 @@
         ],
         "related": [
           {
+            "label": "Adviser answers",
+            "href": "/settings/tax/answers"
+          },
+          {
             "label": "Invoices",
             "href": "/invoices"
+          }
+        ]
+      },
+      "settings-tax-answers": {
+        "title": "Adviser answers",
+        "about": "What the tax adviser answered on each topic, with the letter, and what each answer opens.",
+        "good": [
+          "Every topic starts closed. Only a recorded answer that says the plan is right opens one.",
+          "Record only what the adviser answered. The name, registration number and date are required, the letter is optional.",
+          "On hold means the topic stays closed until a new release changes it. Answered means the topic is open, but its feature is still off or not built. In use means its feature follows it.",
+          "Withdrawing an answer closes its topic for what is new. Earlier orders do not change.",
+          "An answer is never edited. Record a new one and it replaces the old one."
+        ],
+        "related": [
+          {
+            "label": "Tax settings",
+            "href": "/settings/tax"
+          },
+          {
+            "label": "Tax rates",
+            "href": "/settings/tax/rates"
+          }
+        ]
+      },
+      "settings-tax-answers-questions": {
+        "title": "Questions for the tax adviser",
+        "about": "A list to print or save as a PDF and give to the tax adviser.",
+        "good": [
+          "The amounts are samples. The list holds no data of the platform.",
+          "Record each written answer in Adviser answers."
+        ],
+        "related": [
+          {
+            "label": "Tax settings",
+            "href": "/settings/tax"
           }
         ]
       },
@@ -33315,6 +33712,10 @@
           {
             "label": "Tax rates",
             "href": "/settings/tax/rates"
+          },
+          {
+            "label": "Adviser answers",
+            "href": "/settings/tax/answers"
           },
           {
             "label": "Invoices",
@@ -39260,7 +39661,7 @@
       "no-access": "You do not have access to create or change a promotion.",
       "cannot-edit": "This promotion cannot be edited here.",
       "cannot-duplicate": "This promotion cannot be duplicated here.",
-      "test-mode-only": "Platform-funded promotions run in test mode until the GST ruling is in: they are shown and counted, but no buyer gets money off.",
+      "test-mode-only": "Until the tax adviser confirms it, a promotion of this type runs in test mode: it is shown and counted, but no buyer gets money off.",
       "optional": "optional",
       "not-set": "Not set",
       "locked": "Can’t be changed after creation.",

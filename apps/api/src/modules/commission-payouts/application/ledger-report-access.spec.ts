@@ -16,7 +16,6 @@ import { MarketRegistry } from '../../../platform/market-config/market-registry'
 import { PLATFORM_TENANT_ID } from '../../../platform/market-context/tenant';
 import type { LedgerReportDependencies } from './ledger-report-flow';
 import type { LedgerReportReader } from './ports/ledger-report.reader';
-import type { CommissionPolicy } from './ports/commission-policy';
 import { CommissionRewardCostQuery } from './use-cases/commission-reward-cost.use-case';
 import { DeliveryCreditsQuery } from './use-cases/delivery-credits.use-case';
 import { LedgerEntriesRecordedQuery } from './use-cases/ledger-entries-recorded.use-case';
@@ -123,9 +122,9 @@ describe.each(TEST_MARKETS)('the ledger report reads in market %s', (code) => {
     const ask = (
       context: CallContext,
       request: { window: typeof window; currency: string } = { window, currency: 'AUD' },
-      rewardsAllowed = true,
+      rewardsOpen = () => Promise.resolve(true),
     ) => {
-      const policy = { settings: () => ({ rewardsAllowed }) } as unknown as CommissionPolicy;
+      const policy = { rewardsOpen };
       return new CommissionRewardCostQuery(gate, { ...deps, policy }).execute(context, request);
     };
 
@@ -133,8 +132,11 @@ describe.each(TEST_MARKETS)('the ledger report reads in market %s', (code) => {
       const admin = actor('admin', 0xa1);
       const totals = { orders: 1, uses: 2, amount: 30n };
       expect(await ask(admin)).toEqual(ok({ allowed: true, ...totals }));
-      expect(await ask(admin, undefined, false)).toEqual(ok({ allowed: false, ...totals }));
-      expect(reads).toBe(2);
+      const no = () => Promise.resolve(false);
+      expect(await ask(admin, undefined, no)).toEqual(ok({ allowed: false, ...totals }));
+      const fault = () => Promise.reject(new Error('tax topics: tax.unavailable'));
+      expect(await ask(admin, undefined, fault)).toEqual(ok({ allowed: false, ...totals }));
+      expect(reads).toBe(3);
       const actingAs = Object.assign(
         Object.create(Object.getPrototypeOf(admin) as object) as object,
         admin,
@@ -143,7 +145,7 @@ describe.each(TEST_MARKETS)('the ledger report reads in market %s', (code) => {
       for (const context of [actor('seller', 0xb1), actor('customer', 0xc1), actingAs]) {
         expect(await ask(context)).toMatchObject({ ok: false, error: { code: 'access.denied' } });
       }
-      expect(reads).toBe(2);
+      expect(reads).toBe(3);
     });
 
     it('refuses an empty, turned or too long window and a bad currency before any read', async () => {

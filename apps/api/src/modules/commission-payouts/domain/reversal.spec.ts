@@ -5,6 +5,7 @@ import { MarketRegistry } from '../../../platform/market-config/market-registry'
 import { ConfigCommissionPolicy } from '../infrastructure/config-commission-policy';
 import { commissionBase, commissionOn } from './commission';
 import { reversalDelta, reversedAmount, reverseLine, reverseShipping } from './reversal';
+import { FakeTaxTopics } from '../../../../test/support/fake-tax-topics';
 
 // The arithmetic of refund reversals on both Market fixtures (AU: AUD, prices with GST 10 %;
 // ZZ: JPY, prices without tax). Every amount comes from the stored ledger rows, so refunding all
@@ -101,7 +102,7 @@ describe('reverseLine', () => {
 describe.each([['AU'], ['ZZ']] as const)('reversal sums in market %s', (code) => {
   const market = testMarketContext(code, 'default');
   const config = markets.get(market.marketId);
-  const policy = new ConfigCommissionPolicy(markets);
+  const policy = new ConfigCommissionPolicy(markets, new FakeTaxTopics());
   const settings = policy.settings(market)!;
   const inclusive = config.pricesIncludeTax;
   const rateBps = policy.firstValues(market)!.generalRateBps;

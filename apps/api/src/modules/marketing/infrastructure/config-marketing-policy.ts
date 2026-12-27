@@ -1,10 +1,15 @@
-import type { Id, MarketContext } from '@mondapac/shared-kernel';
+import type { CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
 import type { MarketRegistry } from '../../../platform/market-config/market-registry';
 import type { MarketConfig } from '../../../platform/market-config/market-config';
+import {
+  topicsAreOpen,
+  type AdviserTopicsFacade,
+} from '../../tax/contracts/adviser-topics.contract';
 import type {
   CampaignEmailSettings,
   MarketingPolicy,
   MarketingSettings,
+  ReferralRewardTax,
 } from '../application/ports/marketing-policy';
 
 type CampaignEmailsConfig = NonNullable<NonNullable<MarketConfig['marketing']>['campaignEmails']>;
@@ -13,8 +18,15 @@ type CampaignEmailsConfig = NonNullable<NonNullable<MarketConfig['marketing']>['
 const RUN_BUDGET_MS = 90_000;
 
 /** The Market's marketing settings from Market config; none configured means unavailable. */
-export class ConfigMarketingPolicy implements MarketingPolicy {
-  constructor(private readonly markets: MarketRegistry) {}
+export class ConfigMarketingPolicy implements MarketingPolicy, ReferralRewardTax {
+  constructor(
+    private readonly markets: MarketRegistry,
+    private readonly tax: AdviserTopicsFacade,
+  ) {}
+
+  rewardsOpen(context: CallContext): Promise<boolean> {
+    return topicsAreOpen(this.tax, context, ['commission']);
+  }
 
   settings(market: MarketContext): MarketingSettings | null {
     const config = this.markets.get(market.marketId);
@@ -29,7 +41,6 @@ export class ConfigMarketingPolicy implements MarketingPolicy {
       campaignLinks: config.marketing.campaignLinks?.enabled === true,
       campaignEmails: this.#emails(config.marketing.campaignEmails),
       sellerReferral: config.marketing.sellerReferral?.enabled === true,
-      rewardsAllowed: config.promotions?.gstRulingConfirmed === true,
       takesCommission: config.commissionPayouts !== undefined,
       orderMargin:
         margin === undefined

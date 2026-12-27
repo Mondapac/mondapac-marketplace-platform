@@ -213,10 +213,11 @@ export type CreditMode = 'REAL' | 'RECORD' | 'SKIP';
 export function creditModeFor(facts: {
   readonly promotionTestMode: boolean;
   readonly orderIsTest: boolean;
-  readonly gstRulingConfirmed: boolean;
+  /** Whether the one who pays may: the platform needs the tax adviser's answer. */
+  readonly taxAllows: boolean;
 }): CreditMode {
   if (facts.promotionTestMode) return 'RECORD';
-  if (!facts.gstRulingConfirmed) return 'SKIP';
+  if (!facts.taxAllows) return 'SKIP';
   if (facts.orderIsTest) return 'SKIP';
   return 'REAL';
 }

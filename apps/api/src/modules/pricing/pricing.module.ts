@@ -95,8 +95,12 @@ import { PRICING_EVENTS } from './domain/events';
 import { PricingFacadeImplementation } from './presentation/pricing.facade';
 import { AdminPriceHoldController } from './presentation/admin-price-hold.controller';
 import { catalogRetirementSubscriptions } from './presentation/subscribers/catalog-retirement.subscriptions';
-import { postReviewFlagSubscriptions } from './presentation/subscribers/post-review-flag.subscriptions';
+import {
+  postReviewFlagSubscriptions,
+  publishedOfferSubscriptions,
+} from './presentation/subscribers/post-review-flag.subscriptions';
 import { ReferOfferForPostReview } from './application/use-cases/refer-offer-for-post-review.use-case';
+import { ReferPublishedOffer } from './application/use-cases/refer-published-offer.use-case';
 import { SellerOfferPricesController } from './presentation/seller-offer-prices.controller';
 import { SellerOffersPricesController } from './presentation/seller-offers-prices.controller';
 import { SellerRegularPriceController } from './presentation/seller-regular-price.controller';
@@ -473,6 +477,10 @@ function holdListUseCaseProvider<U>(type: HoldListUseCaseClass<U>): FactoryProvi
       sellerFilePurgedSubscriptions(purge),
     ),
     useCaseProvider(ReferOfferForPostReview, { catalog: true }),
+    useCaseProvider(ReferPublishedOffer, { unitOfWork: true, reference: true, catalog: true }),
+    registerSubscriptionsFrom('pricing', [ReferPublishedOffer], (refer: ReferPublishedOffer) =>
+      publishedOfferSubscriptions(refer),
+    ),
     registerSubscriptionsFrom(
       'pricing',
       [RetireSeriesForRemovedOffer, RetireSeriesForRemovedVariant, ReferOfferForPostReview],
