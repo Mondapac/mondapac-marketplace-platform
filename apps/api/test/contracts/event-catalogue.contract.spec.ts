@@ -7,6 +7,8 @@ import { Test } from '@nestjs/testing';
 import type { EventDescription } from '@mondapac/shared-kernel';
 import pino from 'pino';
 import { AppModule } from '../../src/app.module';
+import { PAGE_LANGUAGES } from '../../src/modules/identity/domain/page-language';
+import { SUPPORTED_LANGUAGE_CODES } from '../../src/modules/languages/domain/supported-languages';
 import { CORE_MODULES } from '../../src/modules';
 import { compareWithSnapshot, EventCatalogue } from '../../src/platform/events/event-catalogue';
 import { SubscriptionRegistry } from '../../src/platform/events/event-subscriptions';
@@ -62,6 +64,11 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       problems: [],
       current,
     });
+  });
+
+  it('names in the mail requests of a visitor exactly the languages of the platform', () => {
+    // identity may not import `languages` (ADR-0018 decision 4), so it lists them itself.
+    expect([...PAGE_LANGUAGES].sort()).toEqual([...SUPPORTED_LANGUAGE_CODES].sort());
   });
 
   it('seals the catalogue and the job registry once the application has bootstrapped', () => {
@@ -174,9 +181,13 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'identity.email-changed-mail',
       // Buyer sign-in phase 1: the sign-in code mail.
       'identity.email-sign-in-code-mail',
+      // Email texts plan PR 1.4: the v2 requests, which name the language of the page.
+      'identity.email-sign-in-code-mail-in-language',
       'identity.existing-account-mail',
+      'identity.existing-account-mail-in-language',
       'identity.invitation-mail',
       'identity.link-mail',
+      'identity.link-mail-in-language',
       'identity.other-sessions-signed-out-mail',
       'identity.password-changed-mail',
       'identity.second-factor-mail',
@@ -510,6 +521,9 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
     expect(subscriptions.subscribersOf('identity.one-time-link-requested.v1')).toEqual([
       'identity.link-mail',
     ]);
+    expect(subscriptions.subscribersOf('identity.one-time-link-requested.v2')).toEqual([
+      'identity.link-mail-in-language',
+    ]);
     expect(subscriptions.subscribersOf('identity.account-email-change-requested.v1')).toEqual([
       'identity.email-change-requested-mail',
     ]);
@@ -523,11 +537,17 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
     expect(subscriptions.subscribersOf('identity.email-sign-in-code-requested.v1')).toEqual([
       'identity.email-sign-in-code-mail',
     ]);
+    expect(subscriptions.subscribersOf('identity.email-sign-in-code-requested.v2')).toEqual([
+      'identity.email-sign-in-code-mail-in-language',
+    ]);
     expect(subscriptions.subscribersOf('identity.seller-sign-up-code-requested.v1')).toEqual([
       'identity.seller-sign-up-code-mail',
     ]);
     expect(subscriptions.subscribersOf('identity.sign-up-repeated.v1')).toEqual([
       'identity.existing-account-mail',
+    ]);
+    expect(subscriptions.subscribersOf('identity.sign-up-repeated.v2')).toEqual([
+      'identity.existing-account-mail-in-language',
     ]);
     expect(subscriptions.subscribersOf('identity.account-password-changed.v1')).toEqual([
       'identity.password-changed-mail',

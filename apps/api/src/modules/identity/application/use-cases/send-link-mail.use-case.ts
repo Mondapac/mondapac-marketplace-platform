@@ -7,6 +7,7 @@ import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work'
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { Account } from '../../domain/account';
 import type { LinkPurpose, OneTimeLink } from '../../domain/one-time-link';
+import type { PageLanguage } from '../../domain/page-language';
 import type { AccountRepository } from '../ports/account.repository';
 import type { IdentityMail, IdentityMailComposer } from '../ports/identity-mails';
 import type { IdentityMarketPolicy } from '../ports/identity-market-policy';
@@ -21,6 +22,8 @@ export interface SendLinkMailInput {
   readonly purpose: LinkPurpose;
   /** The link's version after the request the event announced (P 10). */
   readonly aggregateVersion: number;
+  /** The language the mail was asked in; absent for the Market's. */
+  readonly language?: PageLanguage;
 }
 
 /** Why no mail went: a code, for the log line. */
@@ -110,7 +113,8 @@ function recipientOf(account: Account, purpose: LinkPurpose): string {
  *    marked handled, when the link is gone, no longer the request the event announced (a newer
  *    request, an issue or a use since: its version differs), or the account is gone, disabled,
  *    for verification already verified, or for a reset (slice 4) not verified.
- * 2. Outside any unit: the token is minted, the mail rendered in the Market's locale and sent.
+ * 2. Outside any unit: the token is minted, the mail rendered (in the language of the visitor's page, or the
+ *    customer's own for a link that only an admin asks for) and sent.
  *    A failed send throws; the delivery comes due again after its back-off (P 6.4).
  * 3. `runOnce`: the inbox row, then the hash is stored if the link is still the one announced
  *    (`issue` from `requested`), and the delivery is marked delivered, in one unit. If that unit
@@ -194,12 +198,17 @@ export class SendLinkMail extends UseCase<
     // The template/population pairs are checked at runtime by the composer (a missing key throws,
     // so the delivery is retried and dead-lettered); E15 is only ever requested for a seller owner
     // and `skipReason` skips it for any other population.
-    const composed = await this.deps.composer.compose(market, {
-      template: mail.template,
-      population,
-      url: url.toString(),
-      lifetimeMinutes,
-    } as IdentityMail);
+    const composed = await this.deps.composer.compose(
+      market,
+      { template: mail.template, population, url: url.toString(), lifetimeMinutes } as IdentityMail,
+      {
+        context,
+        language:
+          input.purpose === 'confirm-email-change'
+            ? (account!.state.locale ?? null)
+            : (input.language ?? null),
+      },
+    );
     const sender = policy.mailSender(market);
     await this.deps.transport.send({
       ...composed,

@@ -6,6 +6,7 @@ import type { MailTransport } from '../../../../platform/mail/mail-transport';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { EmailSignInCode } from '../../domain/email-sign-in-code';
+import type { PageLanguage } from '../../domain/page-language';
 import type { EmailCodes } from '../ports/email-code-secrets';
 import type { EmailSignInCodeRepository } from '../ports/email-sign-in-code.repository';
 import type { IdentityMailComposer } from '../ports/identity-mails';
@@ -15,6 +16,8 @@ import type { IdentityMarketPolicy } from '../ports/identity-market-policy';
 export interface SendEmailSignInCodeMailInput {
   readonly delivery: EventDelivery;
   readonly codeId: Id;
+  /** The language of the page the mail was asked from; absent for the Market's. */
+  readonly language?: PageLanguage;
 }
 
 /** Why no mail went: a code, for the log line. */
@@ -44,7 +47,7 @@ export interface SendEmailSignInCodeMailDependencies {
  *
  * 1. A read-only unit loads the request. Nothing is sent when it is gone (replaced by a newer
  *    request, or purged), already mailed, verified or expired.
- * 2. Outside any unit: the code is minted, the mail rendered in the Market's locale and sent to
+ * 2. Outside any unit: the code is minted, the mail rendered in the page's language and sent to
  *    the address as typed. A failed send throws; the delivery comes due again.
  * 3. `runOnce`: the inbox row, then the keyed hash is stored if the request is still unmailed
  *    and open, and the delivery is marked delivered. If that unit fails after the send, the retry
@@ -107,13 +110,18 @@ export class SendEmailSignInCodeMail extends UseCase<
     }
 
     const minted = this.deps.emailCodes.mint(market, codeId);
-    const composed = await this.deps.composer.compose(market, {
-      template: 'sign-in-code',
-      population: 'customer',
-      code: minted.code,
-      lifetimeMinutes: Math.max(1, Math.round(policy.challenge.lifetimeSeconds / 60)),
-      requestedAt: request!.createdAt,
-    });
+    const composed = await this.deps.composer.compose(
+      market,
+      {
+        template: 'sign-in-code',
+        population: 'customer',
+        code: minted.code,
+        lifetimeMinutes: Math.max(1, Math.round(policy.challenge.lifetimeSeconds / 60)),
+        requestedAt: request!.createdAt,
+      },
+      // The page's, never an account's: a difference would show that the address has one.
+      { context, language: input.language ?? null },
+    );
     await this.deps.transport.send({
       ...composed,
       to: request!.emailTyped,

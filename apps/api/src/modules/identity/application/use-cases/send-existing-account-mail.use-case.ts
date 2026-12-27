@@ -5,6 +5,7 @@ import type { EventDelivery } from '../../../../platform/events/event-delivery';
 import type { MailTransport } from '../../../../platform/mail/mail-transport';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
+import type { PageLanguage } from '../../domain/page-language';
 import type { AccountRepository } from '../ports/account.repository';
 import type { IdentityMailComposer } from '../ports/identity-mails';
 import type { IdentityMarketPolicy } from '../ports/identity-market-policy';
@@ -17,6 +18,8 @@ export interface SendExistingAccountMailInput {
   readonly cause: 'unverified-replaced' | 'verified-notice';
   /** When the sign-up recorded the notice: the account's notice instant, unless a later one. */
   readonly occurredAt: Temporal.Instant;
+  /** The language of the page the mail was asked from; absent for the Market's. */
+  readonly language?: PageLanguage;
 }
 
 export type ExistingAccountMailSkipped =
@@ -114,11 +117,11 @@ export class SendExistingAccountMail extends UseCase<
           `send-existing-account-mail: no sign-in page for ${population} in ${market.marketId}`,
         );
       }
-      const composed = await this.deps.composer.compose(market, {
-        template: 'existing-account',
-        population,
-        url: target,
-      });
+      const composed = await this.deps.composer.compose(
+        market,
+        { template: 'existing-account', population, url: target },
+        { context, language: input.language ?? null },
+      );
       await this.deps.transport.send({
         ...composed,
         to: account.state.email.typed,
