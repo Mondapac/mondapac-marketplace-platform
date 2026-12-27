@@ -28,7 +28,7 @@ describe.each(TEST_MARKETS)('the Market-wide ledger in market %s (database)', (c
   const market = marketOf(code);
   const other = marketOf(otherMarketOf(code));
   // Each block has its own year too: the other block writes in both Markets.
-  const DAY = Temporal.Instant.from(`${YEAR[code as 'AU' | 'ZZ']}-03-03T00:00:00Z`);
+  const DAY = Temporal.Instant.from(`${YEAR[code]}-03-03T00:00:00Z`);
   const A = randomUUID() as Id<'Seller'>;
   const B = randomUUID() as Id<'Seller'>;
   let db: Persistence;

@@ -712,7 +712,7 @@ describe.each(TEST_MARKETS)('commission and ledger over HTTP in market %s', (cod
 
   it('serves the Market-wide ledger and its export, never cached', async () => {
     await boot();
-    const session = await admin();
+    const session = admin();
     const LEDGER = '/commission-payouts/admin/ledger';
     const view = {
       entryId: id<'LedgerEntry'>(0xd001),

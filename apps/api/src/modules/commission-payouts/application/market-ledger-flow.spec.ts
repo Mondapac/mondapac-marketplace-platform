@@ -17,7 +17,7 @@ import { FakeStoreSearch } from '../../../../test/support/commission-payouts-lis
 import { MemoryMarketLedger } from '../../../../test/support/commission-payouts-seller-page-fakes';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
 import { ExceljsSheetWriter, type ExportFile } from '../../../platform/list-export';
-import { LEDGER_KINDS, type LedgerEntry, type LedgerKind } from '../domain/ledger';
+import { type LedgerEntry, type LedgerKind } from '../domain/ledger';
 import {
   exportMarketLedger,
   listMarketLedger,
