@@ -76,7 +76,7 @@ export const changesRequestedMail = (
 ): EnglishMail =>
   englishMail('sellers.changes-requested', null, { signInPage: facts.signInPage ?? '' }, edited);
 
-export type SellerTermsMailState = keyof (typeof STATE_PARTS)['sellers.seller-terms'] & string;
+export type SellerTermsMailState = keyof (typeof STATE_PARTS)['sellers.seller-terms'];
 
 /** A new version of the Seller terms waits for the owner, or was not accepted in time (lawyer's answer 10). */
 export const sellerTermsMail = (
