@@ -139,6 +139,7 @@ import { PrismaPayoutFundingRepository } from './prisma-payout-funding.repositor
 import { PrismaPayoutCursorRepository } from './prisma-payout-cursor.repository';
 import { PrismaPayoutRepository } from './prisma-payout.repository';
 import { SellersSellerPayoutAccess } from './sellers-seller-payout-access';
+import { APP_CONFIG, type AppConfig } from '../../../platform/config/app-config';
 import { CONNECTIONS, type Connections } from '../../../platform/connections/connections';
 import { stripeKeysFrom } from '../../../platform/stripe/stripe-keys';
 import { isLiveStripeKey, UnwiredPayoutPrerequisites } from './unwired-payout-prerequisites';
