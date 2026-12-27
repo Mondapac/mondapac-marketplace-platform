@@ -43,7 +43,7 @@ export const waitingForApproval: SellerNotApproved = {
 /**
  * The drafting contract for the use cases of `sellers`, with the reason when it is closed. In order:
  * `identity`'s state, read live and outside any unit. `approved`: every check of today still
- * applies, and the caller makes it. `pending`: open only when the stack's switch is on, the file
+ * applies, and the caller makes it. `pending`: open only when the Market's switch is on, the file
  * has no approved revision and an onboarding revision was once submitted, whatever its status now
  * (a seller who withdraws to correct something keeps working). Everything else is refused as the
  * gate refuses it; a fault is `sellers.unavailable`. Never cached.
@@ -64,7 +64,7 @@ export async function draftingStandingOf(
       return err({ code: 'access.seller-not-approved', details: { state: 'rejected' } });
     }
     if (access !== 'pending') return err({ code: 'access.denied' });
-    if (!deps.draftingSwitch.on) return err(waitingForApproval);
+    if (!deps.draftingSwitch.isOpenIn(market.marketId)) return err(waitingForApproval);
     const submitted = await deps.unitOfWork.run(
       market,
       async () => {

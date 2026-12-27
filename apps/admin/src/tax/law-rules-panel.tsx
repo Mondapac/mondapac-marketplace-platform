@@ -47,10 +47,6 @@ const HOLD_TONES: Readonly<Record<HoldState, BadgeProps['tone']>> = {
   'end-cancelled': 'neutral',
   ended: 'neutral',
 };
-/** The clean-up of seller applications is switched off on every platform until its conditions are met. */
-const offHelp = (rule: LawRuleCode, held: boolean) =>
-  held ? 'hold.on' : rule === 'seller-applications' ? 'hold.off-clean-up' : 'hold.off';
-
 type Open =
   | { readonly kind: 'change'; readonly rule: LawRuleCode }
   | { readonly kind: 'hold'; readonly rule: LawRuleCode; readonly held: boolean }
@@ -248,7 +244,7 @@ export function LawRulesPanel({
                   label={t(`rule.${rule}.records`)}
                   help={
                     hold.until === null
-                      ? t(offHelp(rule, hold.held))
+                      ? t(hold.held ? 'hold.on' : 'hold.off')
                       : t('hold.ending', { at: instant(hold.until) })
                   }
                   // The last decision: while a hold is ending, it can be put back.

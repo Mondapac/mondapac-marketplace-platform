@@ -58,22 +58,26 @@ class Files implements AbandonedApplicationStore {
   /** Sellers that changed between the selection and the claim. */
   readonly changed = new Set<string>();
   readonly broken = new Set<string>();
+  readonly withEvidence = new Set<string>();
   reads = 0;
   late = 0;
 
-  page: AbandonedApplicationStore['page'] = (_market, { before }, after, limit) => {
+  page: AbandonedApplicationStore['page'] = (_market, { before, evidenceHeld }, after, limit) => {
     this.reads += 1;
     const old = this.rows
       .filter((row) => !this.purged.has(row.sellerId))
+      .filter((row) => !evidenceHeld || !this.withEvidence.has(row.sellerId))
       .filter((row) => Temporal.Instant.compare(row.lastChangedAt, before) < 0)
       .sort((a, b) => (a.sellerId < b.sellerId ? -1 : 1))
       .filter((row) => after === null || row.sellerId > after.sellerId);
     return Promise.resolve(old.slice(0, limit));
   };
-  purge: AbandonedApplicationStore['purge'] = (_market, application, reason, before) => {
+  purge: AbandonedApplicationStore['purge'] = (_market, application, reason, at) => {
     if (this.broken.has(application.sellerId)) return Promise.reject(new Error('database'));
     if (this.changed.has(application.sellerId)) return Promise.resolve(null);
-    this.purged.set(application.sellerId, { reason, before: before.toString() });
+    if (at.evidenceHeld && this.withEvidence.has(application.sellerId))
+      return Promise.resolve(null);
+    this.purged.set(application.sellerId, { reason, before: at.before.toString() });
     return Promise.resolve({
       version: application.version + 1,
       imageKeys: [`${application.sellerId}/logo`],
@@ -119,7 +123,7 @@ describe.each(['AU', 'ZZ'] as const)('purge of abandoned applications in market 
     activity = new Map();
     asked = [];
     drafts = new Map();
-    retention = { unfinished: 6, rejected: 12 };
+    retention = { unfinished: 6, rejected: 12, evidenceHeld: false };
     accessFails = draftsFail = false;
     audit = new InMemoryAuditTrail(clock);
     outbox = new RecordingOutbox();
@@ -179,16 +183,28 @@ describe.each(['AU', 'ZZ'] as const)('purge of abandoned applications in market 
   };
   const nothing = { unfinished: 0, rejected: 0, kept: 0, failed: 0, accessNotErased: 0 };
 
-  // Reads the real Market files: it fails when a Market switches the purge on. Settle first what the
-  // notes of sellers list under "Before a Market is switched on" (certificates in review above all).
-  it('is switched off in the checked-in Market files, and then reads and deletes nothing', async () => {
+  // Reads the checked-in Market files.
+  it('is on in the Market files, by the months of the law rule', async () => {
+    const policy = new RuleApplicationRetention(markets, new FakeRetentionPeriods());
+    expect(await policy.retentionOf(system)).toEqual({
+      ...{ unfinished: 6, rejected: 12, evidenceHeld: false },
+    });
+  });
+
+  it('reads and deletes nothing in a Market that has not switched it on', async () => {
     add(1, 'pending', 5000);
     add(2, 'rejected', 5000);
     const periods = new FakeRetentionPeriods();
-    retention = await new RuleApplicationRetention(markets, periods).retentionOf(system);
-    expect(retention).toBeNull();
+    for (const applicationRetention of [undefined, { purge: false }]) {
+      const off = { get: () => ({ sellers: { applicationRetention } }) };
+      retention = await new RuleApplicationRetention(
+        off as unknown as MarketRegistry,
+        periods,
+      ).retentionOf(system);
+      expect(retention).toBeNull();
+      expect(await run()).toEqual(nothing);
+    }
     expect(periods.asked).toEqual([]);
-    expect(await run()).toEqual(nothing);
     expect(files.reads).toBe(0);
     expect(files.purged.size).toBe(0);
   });
@@ -218,15 +234,33 @@ describe.each(['AU', 'ZZ'] as const)('purge of abandoned applications in market 
     expect(discarded).toEqual([`${draft}/evidence`, `${rejected}/evidence`]);
   });
 
-  it('takes its months from the law rule where the purge is on, and stops at a hold', async () => {
-    const on = {
-      get: () => ({ sellers: { applicationRetention: { purge: true } } }),
-    } as unknown as MarketRegistry;
+  it('stops at a hold, and tells a hold on GST evidence from a Market without that rule', async () => {
     const periods = new FakeRetentionPeriods();
-    const policy = new RuleApplicationRetention(on, periods);
-    expect(await policy.retentionOf(system)).toEqual({ unfinished: 6, rejected: 12 });
+    const policy = new RuleApplicationRetention(markets, periods);
+    periods.values['tax-status-evidence'] = null;
+    expect(await policy.retentionOf(system)).toMatchObject({ evidenceHeld: false });
+    periods.held.add('tax-status-evidence');
+    expect(await policy.retentionOf(system)).toMatchObject({ unfinished: 6, evidenceHeld: true });
     periods.held.add('seller-applications');
     expect(await policy.retentionOf(system)).toBeNull();
+  });
+
+  it('keeps an application with GST evidence while that is on hold, also from the middle of a run', async () => {
+    files.withEvidence.add(add(1, 'pending'));
+    files.withEvidence.add(add(3, 'rejected'));
+    add(2, 'pending');
+    retention = { unfinished: 6, rejected: 12, evidenceHeld: true };
+    expect(await run()).toEqual({ ...nothing, unfinished: 1 });
+    expect([...files.purged.keys()]).toEqual([seller(2)]);
+
+    retention = { ...retention, evidenceHeld: false };
+    const purge = files.purge;
+    files.purge = (...input) => {
+      retention = { unfinished: 6, rejected: 12, evidenceHeld: true };
+      return purge(...input);
+    };
+    expect(await run()).toEqual({ ...nothing, unfinished: 1, kept: 1 });
+    expect(files.purged.has(seller(3))).toBe(false);
   });
 
   it('asks for the period again before each deletion: a new hold stops the next one', async () => {

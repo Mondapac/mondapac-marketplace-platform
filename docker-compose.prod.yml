@@ -115,6 +115,9 @@ services:
       - DATABASE_POOL_MAX=10
       - REDIS_URL=redis://redis:6379
       - RATE_LIMIT_STORE=postgres
+      # This stack has no worker, so nothing would purge what a seller that is never approved saved.
+      # Take this line out together with adding the worker (docs/modules/sellers/notes.md).
+      - SELLER_DRAFTING_BEFORE_APPROVAL=off
       - CLAMD_HOST=clamav
       - CLAMD_PORT=3310
       - OBJECT_STORE_DRIVER=${OBJECT_STORE_DRIVER:-s3}

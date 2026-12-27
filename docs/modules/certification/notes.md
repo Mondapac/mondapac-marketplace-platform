@@ -591,5 +591,5 @@ docs/modules/dashboard/notes.md, "Money to sellers and Next 7 days".
   error for a person, and the database refuses as well.
 - **For new tables.** A table that names a seller, a certificate or a submission joins `PrismaSellerDraftCertificates.purge`, or
   10.4 says why it stays.
-- **Off** while no Market has `sellers.applicationRetention`. Migration `20261225189600` first, then every API and
-  worker node, before a Market gets a period.
+- **On** in a Market with `sellers.applicationRetention.purge` (AU since 2026-12-27). Migration `20261225189600` first, then every API and
+  worker node, before a Market is switched on.

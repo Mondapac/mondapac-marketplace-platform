@@ -38,7 +38,7 @@ export class SettingsRetentionPeriods implements RetentionPeriods {
     try {
       const read = await this.reads.toDelete.execute(context, rule);
       // Checked against the rule's own fields when it was read.
-      if (read.ok) return (read.value?.values as RetentionValues[R] | undefined) ?? null;
+      if (read.ok) return (read.value.inForce?.values as RetentionValues[R] | undefined) ?? null;
       error = read.error.code;
     } catch (thrown) {
       error = thrown instanceof Error ? thrown.name : 'unknown';
@@ -46,6 +46,19 @@ export class SettingsRetentionPeriods implements RetentionPeriods {
     // Nothing is deleted: an operator has to see that the clean-up stands still.
     this.#unreadable(context, rule, error);
     return null;
+  }
+
+  async mustKeep(context: CallContext, rule: RetentionRule): Promise<boolean> {
+    let error: string;
+    try {
+      const read = await this.reads.toDelete.execute(context, rule);
+      if (read.ok) return read.value.held;
+      error = read.error.code;
+    } catch (thrown) {
+      error = thrown instanceof Error ? thrown.name : 'unknown';
+    }
+    this.#unreadable(context, rule, error);
+    return true;
   }
 
   async inForce<R extends RetentionRule>(context: CallContext, rule: R) {

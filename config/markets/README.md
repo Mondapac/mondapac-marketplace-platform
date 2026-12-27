@@ -185,9 +185,10 @@ but cannot take seller addresses. It starts with what slices 1 and 2 need; later
   and `tax.yearStartMonth`: once an admin changed the rule on Settings > Rules, this line is not read.
 - `applicationRetention` (optional; ADR-0071): how many whole months without any work the application of a seller
   that was never approved is kept: `unfinishedMonths` and `rejectedMonths`, each 1 to 84 (AU 6 and 12). A starting
-  value only, as above. `purge` says whether `sellers.purge-abandoned-files` deletes them after that. **It is
-  `false` in every Market.** What must be true first: docs/modules/sellers/notes.md, "The purge of abandoned
-  applications".
+  value only, as above. `purge` says whether `sellers.purge-abandoned-files` deletes them after that, for good.
+  **It is `true` in AU and ZZ.** It also opens drafting before approval: without the clean-up nothing would ever
+  delete what a seller that is never approved saved. What must be true before another Market sets it:
+  docs/modules/sellers/notes.md, "The purge of abandoned applications".
 - `taxRegistrationGate` (optional; ADR-0073 decision 3): `enforced` says whether a seller whose GST status is not settled is
   closed for buying. **Left out, it is ON.** AU and ZZ say `false`. What must be true first:
   docs/modules/sellers/notes.md, "Closed for buying until the GST status is settled".

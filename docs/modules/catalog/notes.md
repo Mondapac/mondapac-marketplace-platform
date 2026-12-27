@@ -1525,7 +1525,7 @@ FE-20261222-related-products-picked-follow-match.
   `/offers/:id/prices` from the Status card of the draft. The purge of
   an abandoned application deletes these price series too (PR 0.6b). Its review flag reaches the post-publication
   list when the Offer is published, and its days on a draft never count for a was-price (`publishedSince` of
-  `offerSellUnits`). Before the switch goes on: a retention period.
+  `offerSellUnits`).
 - **After a rejection** the drafts stay readable and cannot be changed or deleted until the purge.
 - **The purge (PR 0.6b).** `catalog.purge-seller-drafts` listens to `sellers.seller-file-purged.v1`, asks `sellers` for the lasting mark and discards every draft
   of the seller as `own-product.delete` does, each in its own unit, with its photos; a product discarded before loses

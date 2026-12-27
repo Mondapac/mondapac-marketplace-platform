@@ -292,8 +292,8 @@ export interface SellersFacade {
    * before approval. `approved`: every check of today applies, and the caller makes it. `drafting`:
    * `identity`, read live, says `pending`, the file has no approved revision and an onboarding
    * revision was once submitted, whatever its status now. `closed`: everything else (never
-   * submitted, rejected, suspended, no seller) and any fault. While the stack's switch
-   * (`SELLER_DRAFTING_BEFORE_APPROVAL`) is off a waiting seller is `closed`. Never cached, never a
+   * submitted, rejected, suspended, no seller) and any fault. While the Market's purge
+   * is off, or `SELLER_DRAFTING_BEFORE_APPROVAL` is `off`, a waiting seller is `closed`. Never cached, never a
    * failure: `closed` does not say whether the state or a fault closed it, so an approved seller can
    * get it too, and the caller chooses its refusal with that in mind. It names no seller id: nobody can ask about another seller. It is NOT the may-sell
    * contract: only a use case of the second checked-in list

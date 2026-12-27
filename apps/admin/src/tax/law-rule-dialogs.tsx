@@ -572,9 +572,7 @@ export function LawRuleHoldDialog({
   const instant = useInstant();
   const until = hold?.until ?? null;
   const way = !held ? 'end' : until === null ? 'place' : 'keep';
-  const body =
-    way === 'end' && rule === 'seller-applications' ? 'hold.end-body-clean-up' : `hold.${way}-body`;
-  const text = t(body, { at: until === null ? '' : instant(until) });
+  const text = t(`hold.${way}-body`, { at: until === null ? '' : instant(until) });
   const seq = hold?.seq ?? 0;
 
   async function confirm() {

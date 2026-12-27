@@ -801,15 +801,21 @@ function valuesOf(
   return ok({ rule, values: version.values, versionId: version.id });
 }
 
+/** What a clean-up deletes by. `inForce` null: delete nothing, there is no period or it is on hold. */
+export interface RetentionRuleNow {
+  readonly held: boolean;
+  readonly inForce: LawRuleInForce | null;
+}
+
 /**
- * What a clean-up deletes by: the rule and its hold, read together in one unit. Null: delete nothing,
- * because there is no period or it is on hold. Anything unreadable is an error, never "not on hold".
+ * What a clean-up deletes by: the rule and its hold, read together in one unit. Anything unreadable is
+ * an error, never "not on hold".
  */
 export async function readRetentionRule(
   { settings, rules, marketOf }: ReadLawRuleDependencies,
   context: CallContext,
   rule: RetentionRule,
-): Promise<Result<LawRuleInForce | null, { readonly code: 'access.unavailable' }>> {
+): Promise<Result<RetentionRuleNow, { readonly code: 'access.unavailable' }>> {
   const { market } = context;
   const now = settings.clock.now();
   const read = await settings.unitOfWork.run(
@@ -822,6 +828,7 @@ export async function readRetentionRule(
     { readOnly: true },
   );
   if (!read.ok) return read;
-  if (isHeld(read.value.hold, now)) return ok(null);
-  return valuesOf(context, rule, read.value.version, marketOf(context));
+  if (isHeld(read.value.hold, now)) return ok({ held: true, inForce: null });
+  const values = valuesOf(context, rule, read.value.version, marketOf(context));
+  return values.ok ? ok({ held: false, inForce: values.value }) : values;
 }

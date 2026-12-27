@@ -167,6 +167,8 @@ after the code.
   repeatable handler. Work on a draft counts as activity; `changes-requested` is not exempt.
 - A second eligibility question lives beside may-sell. Mixing them up would let an unapproved seller sell,
   so each has its own type and its own tests on both Market fixtures.
+- **Done 2026-12-27:** the purge covers all of it and runs, so drafting is open in a Market whose
+  `sellers.applicationRetention.purge` is `true` (AU). `SELLER_DRAFTING_BEFORE_APPROVAL=off` closes it on a stack.
 
 ## Alternatives considered
 - **A fifth state in `identity`:** sign-in would learn about a review it must not know (ADR-0022).

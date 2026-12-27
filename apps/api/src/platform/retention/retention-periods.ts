@@ -38,6 +38,13 @@ export interface RetentionPeriods {
   ): Promise<RetentionValues[R] | null>;
 
   /**
+   * Whether the records of the rule must stay although something else is about to delete them with it, for
+   * the system actor. True: on hold, or that cannot be read. A Market with no period holds nothing. Asked
+   * like {@link toDeleteBy}: before every batch, never inside a unit.
+   */
+  mustKeep(context: CallContext, rule: RetentionRule): Promise<boolean>;
+
+  /**
    * The period in force whatever is on hold, for reads and for an expiry that is stored. A null value:
    * the Market has none. Never a reason to delete.
    */

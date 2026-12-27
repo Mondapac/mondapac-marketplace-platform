@@ -310,7 +310,7 @@ Validated at boot with the rest of the file; added by slices 2 to 5 (11.2).
 | `reviewChecks` | Codes and translation keys of the reviewer's named checks, which are required, and `manual-register-check` | A smaller list | 3.1, 7.3 |
 | `rejectReasons` | Codes and translation keys of the prepared reasons (brief s7) | Its own | Bulk reject, identity change |
 | `approvalRequired` | `true`: the checked-in default that seeds the ADR-0026 store; once seeded, the store is the source of truth and a change here no longer changes a live Market (14.1) | `false` | 7.3, AC 12, AC 19. The safe value (`true`) is in `sellers`' code, not here (ADR-0026 decision 5) |
-| `applicationRetention` (once named `fileRetention`) | `unfinishedMonths` 6 and `rejectedMonths` 12, the starting values of the law rule `seller-applications` (ADR-0076); `purge` `false` | Not set; the tests give their own | 8.4 |
+| `applicationRetention` (once named `fileRetention`) | `unfinishedMonths` 6 and `rejectedMonths` 12, the starting values of the law rule `seller-applications` (ADR-0076); `purge` `true` | 4 and 9; `true` | 8.4 |
 | `minimumOrderMax` | Hadi sets it (18 decision 3) | Its own value, in its own currency | `my-store-settings.save-minimum-order`, `seller.change-minimum-order` |
 
 ### 4.2 Strategies, selected by configuration
@@ -736,16 +736,17 @@ Errors carry codes and field paths only. Every response with decrypted business 
 never in browser storage or a service-worker cache (Hassan, UX Open 4).
 
 ### 8.4 Retention of abandoned and rejected files (brief s5; mechanism here)
-**Built in seller sign-up PR 0.6b (2026-12-26); switched off.** `sellers.purge-abandoned-files` runs every six
-hours per Market and does nothing in a Market whose `sellers.applicationRetention.purge` is not `true`. It is `false` in
-every Market. The two periods, 6 and 12 months to start with, are the law rule `seller-applications` (ADR-0076), counted
+**Built in seller sign-up PR 0.6b (2026-12-26); on in AU since 2026-12-27.** `sellers.purge-abandoned-files` runs every six
+hours per Market and does nothing in a Market whose `sellers.applicationRetention.purge` is not `true`. The same
+switch opens drafting before approval (ADR-0071). The two periods, 6 and 12 months to start with, are the law rule `seller-applications` (ADR-0076), counted
 in calendar months (UTC).
 
 **Who may be purged.** A file with no approved revision, no decision intent, no pending or superseded
 revision and nothing an admin recorded that no role may delete (data design 10.2), whose seller
-`identity` reports `pending` (kept `unfinishedDays`) or `rejected` (kept `rejectedDays`). Every other
+`identity` reports `pending` (kept `unfinishedMonths`) or `rejected` (kept `rejectedMonths`). Every other
 answer keeps the file: `approved`, `suspended`, unknown, or a state that does not exist yet. A seller with
-anything beyond a draft in `catalog` or `pricing`, or with a certificate that was ever approved, is kept too, with a warning.
+anything beyond a draft in `catalog` or `pricing`, or with a certificate that was ever approved, is kept too, with a warning. So is a
+file with GST evidence while the rule `tax-status-evidence` is on legal hold or cannot be read.
 
 **What counts as work** (ADR-0071). The period starts at the last work of the seller: the file, hours, status,
 order alerts, requested activities and cultures, store text and pictures; asked of `identity`

@@ -373,10 +373,9 @@ not reachable over HTTP. Only `tax` may import it; it is not on `SellersFacade` 
 - **The zone.** A waiting seller's hours are in the zone of the application it sent last (`ownZoneOf`). Every
   other reader uses the approved zone only, so these hours, the text and the logo reach nobody before the
   approval, and are simply there after it.
-- **Off in every deployed environment.** `SELLER_DRAFTING_BEFORE_APPROVAL=on` is refused at boot unless `NODE_ENV`
-  is explicitly `development` or `test`. The purge of these rows and pictures is built (PR 0.6b, below); the
-  refusal stays until a Market has a retention period (the conditions in
-  `docs/modules/catalog/notes.md` for drafts and their prices are met).
+- **Open since 2026-12-27** in every Market whose purge is on (`sellers.applicationRetention.purge`, below): without it
+  nothing would ever delete what a seller that is never approved saved. `SELLER_DRAFTING_BEFORE_APPROVAL=off` closes it on
+  a stack without a release: a waiting seller then sees only two-step sign-in, and what it saved stays.
 - **Requested activities.** `SellersFacade.requestedBusinessActivities(context)` answers the activities the acting
   seller asked for, the main one first (own resources only). Catalog's picker uses it while the seller drafts;
   nothing that submits or sells does.
@@ -391,17 +390,15 @@ Panel only: no API change, no migration.
   sent us" take the place of the steps. Every other status keeps the steps. Rules in `ux.md` 3.1b.
 - **What is open.** The panel has no switch of its own (`apps/seller/src/server/prepare-store.ts`). It reads the hours, the store
   profile and the product options, and leaves out what the API refuses. So with
-  `SELLER_DRAFTING_BEFORE_APPROVAL` off, as in every deployed environment today, only two-step sign-in shows.
+  drafting closed only two-step sign-in shows.
 - **Menu and search.** A pending seller's menu shows Seller account, Products, Opening hours and Store profile, each
   only while open, also after a withdrawal or a request for changes. The answer of the store profile stands for the
   products too. These are two short reads on each page of a pending seller, none for any other seller. A read that
   fails or takes over 1.5 s hides its item; the waiting page then says that it could not check.
-- **When PR 0.6b lifts the switch:** remove the two "Off by default" notes in `apps/docs` (`seller/get-started/submit.md`,
-  `setup-steps.md`).
 
 ## The purge of abandoned applications (ADR-0071; seller sign-up PR 0.6b, 2026-12-26)
 
-- **Off.** `sellers.purge-abandoned-files` runs every six hours and deletes nothing until a Market sets
+- **On in AU since 2026-12-27.** `sellers.purge-abandoned-files` runs every six hours in a Market that sets
   `sellers.applicationRetention.purge` to `true` in `config/markets`. How long is the law rule `seller-applications` on
   Settings > Rules (ADR-0076): 6 months unfinished and 12 months rejected to start with, counsel's answer of 2026-12-26. It
   is asked again before each seller, so a legal hold stops a run under way. Design: domain design 8.4, data design 10.
@@ -414,9 +411,15 @@ Panel only: no API change, no migration.
 - **What it never touches.** A seller that is approved, suspended, waiting, being decided, unknown to `identity`,
   worked within the period, or has anything beyond a draft. The database refuses it too (data design 10.2).
 - **What stays.** Data design 10.3.
-- **Before a Market is switched on:** every API and worker node runs this version (an old node has no
-  subscriber, and its backfill meets the trigger); FE-20261226-purge-applications-keeps-held-evidence; and the words of the rule
-  (`law-rules.rule.seller-applications` in the admin panel, and its page in `apps/docs`), which say that the clean-up is off.
+- **Holds.** A hold on `seller-applications` stops all of it. While `tax-status-evidence` is on hold or cannot be read, an
+  application with a GST evidence file stays, whole. Both are asked again before each seller. An upload that was never
+  used for a change is no evidence yet: its own sweep deletes it after a day, also on hold.
+- **Emergency stop, without a release:** put `seller-applications` on legal hold (Settings > Rules).
+  `SELLER_DRAFTING_BEFORE_APPROVAL=off` closes drafting only; the purge goes on.
+- **Before the first release with `purge: true`, AU included, and before another Market:** migrate, then stop every older
+  worker and API node before a new worker starts, unless they all run main of 2026-12-27 (`0cf94e27`) or later. An older node has no subscriber for
+  the event: the application would be gone and its drafts, prices, certificates or accounts would stay.
+- **A stack without a worker** purges nothing, so it keeps `SELLER_DRAFTING_BEFORE_APPROVAL=off` (`docker-compose.prod.yml`).
 - **Watch** `sellers.purge-abandoned-applications.access-not-erased` (an access that `identity` has not erased a day
   after the purge), `.seller-failed`, `.beyond-draft`, and `sellers.purged-access.not-erasable`.
 - **A new table that names a seller** joins the purge in the same PR, or data design 10.3 says why it stays.

@@ -371,6 +371,7 @@
   },
   "sellers": {
     "minimumOrderMax": 500000,
+    "applicationRetention": { "unfinishedMonths": 4, "rejectedMonths": 9, "purge": true },
     "taxRegistrationGate": { "enforced": false, "difference": "warn" },
     "storeHours": {
       "periodsPerDayMax": 4,

@@ -134,7 +134,7 @@ describe.each(TEST_MARKETS)('purge of abandoned applications in market %s (datab
     areaFor: () => Promise.resolve({ code: 'test-area', sellerOnboardingEnabled: true }),
     lookup: () => Promise.resolve(() => ({ code: 'test-area', sellerOnboardingEnabled: true })),
   };
-  const PERIODS: ApplicationRetention = { unfinished: 6, rejected: 12 };
+  const PERIODS: ApplicationRetention = { unfinished: 6, rejected: 12, evidenceHeld: false };
   let retention: ApplicationRetention | null = PERIODS;
   let app: NestExpressApplication;
   let sql: Client;
@@ -1393,16 +1393,19 @@ describe.each(TEST_MARKETS)('purge of abandoned applications in market %s (datab
     pass(200);
     const now = clock.now();
     const before = now.subtract({ hours: 24 * 180 });
+    let held = false;
     const select = async () => {
       const page = await unitOfWork.run(market, async () =>
-        ok(await abandoned.page(market, { before, now }, null, 100)),
+        ok(await abandoned.page(market, { before, now, evidenceHeld: held }, null, 100)),
       );
       return page.ok ? page.value.find((row) => row.sellerId === sellerId) : undefined;
     };
     const tryPurge = async (found: NonNullable<Awaited<ReturnType<typeof select>>>) => {
       const rows = await rowsOf(sellerId);
       const unit = await unitOfWork.run<void, 'kept'>(market, async () => {
-        const purged = await abandoned.purge(market, found, 'unfinished', before, now);
+        const purged = await abandoned.purge(market, found, 'unfinished', {
+          ...{ before, now, evidenceHeld: held },
+        });
         return purged === null ? { ok: false, error: 'kept' } : ok(undefined);
       });
       expect(unit).toEqual({ ok: false, error: 'kept' });
@@ -1422,6 +1425,22 @@ describe.each(TEST_MARKETS)('purge of abandoned applications in market %s (datab
     await tryPurge(found);
     expect((await select())!.lastWorkAt.equals(now)).toBe(true);
     await owner.query('DELETE FROM sellers.seller_cultures WHERE seller_id = $1', [sellerId]);
+
+    // GST evidence on legal hold: not selected, and refused when the hold came after the selection.
+    const evidenceId = v7();
+    await owner.query(
+      `INSERT INTO sellers.tax_evidence_files (id, market_id, tenant_id, seller_id, object_key,
+         data_key_envelope, stored_sha256, media_type, byte_size, uploaded_by, uploaded_at)
+       SELECT $2, market_id, tenant_id, seller_id, $3, $4, decode(repeat('00', 32), 'hex'),
+              'application/pdf', 10, seller_id, $5 FROM sellers.seller_files WHERE seller_id = $1`,
+      [sellerId, evidenceId, `sellers/tax-evidence/${sellerId}/${evidenceId}`, ENVELOPE, T0],
+    );
+    const withEvidence = (await select())!;
+    held = true;
+    expect(await select()).toBeUndefined();
+    await tryPurge(withEvidence);
+    held = false;
+    await owner.query('DELETE FROM sellers.tax_evidence_files WHERE id = $1', [evidenceId]);
 
     // A submission: the version of the selection is gone.
     const again = (await select())!;
