@@ -422,7 +422,8 @@ docs/design/data/commission-payouts.md 6.3.
   `config/markets/AU.json`), its key, and the monthly check (tax PR 1.2, #2618). Without them every Australian
   seller is held with `business-id-recheck`. An admin's manual check of the register does not count.
 - Deferred: FE-20261227-payout-name-mismatch-alert, FE-20261227-monthly-check-approved-number,
-  FE-20261227-unavailable-sellers-queue, FE-20261227-payout-wait-after-factor-reset.
+  FE-20261227-unavailable-sellers-queue, FE-20261227-payout-wait-after-factor-reset,
+  FE-20261227-voided-payout-cursor-details.
 
 ## Links and menu counters of the accounting pages (accounting PR 0.3, 2026-12-27)
 
