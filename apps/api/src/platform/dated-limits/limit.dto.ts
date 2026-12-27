@@ -24,9 +24,16 @@ export class LimitPendingDto {
   startsAt!: string | null;
   @ApiProperty({ description: 'False from a minute before its start.' }) cancellable!: boolean;
   @ApiProperty({
-    type: String,
+    enum: [
+      'limit.second-admin-required',
+      'limit.second-admin-waiting',
+      'limit.second-admin-missing',
+      'access.unavailable',
+    ],
     nullable: true,
-    description: 'What stops you from approving it (a limit.second-admin-* code), or null.',
+    description:
+      'What stops you from approving it; null: nothing. access.unavailable: who counts as a second ' +
+      'admin could not be read.',
   })
   blockedBy!: string | null;
 }
@@ -64,12 +71,8 @@ export class LimitsDto {
 export class LimitChangeDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty() setting!: string;
-  @ApiProperty({
-    type: String,
-    nullable: true,
-    description: 'The amount in force when the change was asked for; null when not known any more.',
-  })
-  before!: string | null;
+  @ApiProperty({ description: 'The amount in force when the change was asked for.' })
+  before!: string;
   @ApiProperty() amount!: string;
   @ApiProperty() reason!: string;
   @ApiProperty(INSTANT) requestedAt!: string;

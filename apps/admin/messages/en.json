@@ -18052,11 +18052,11 @@
     "review-section": "Review",
     "limits": {
       "title": "Limits for fleets",
-      "description": "The amounts that keep a wrong price or a costly delivery from going through. A riskier amount starts 72 hours after it is confirmed, so there is time to cancel a mistake.",
+      "description": "Limits on what fleets may charge and carry, and when admins are alerted about extra cost. A change that allows more risk, such as a higher maximum or a lower minimum price, starts 72 hours after it is confirmed. Other changes start at once. Each limit is changed on its own, not with Save.",
       "setting": {
         "fallback-cap": {
-          "name": "Extra cost accepted for a dearer fleet",
-          "help": "When another fleet has to take over a paid delivery, Mondapac pays the difference. Above this amount the delivery still goes ahead, and admins get an alert."
+          "name": "Extra delivery cost before admins are alerted",
+          "help": "When a dearer fleet takes over a paid delivery, Mondapac pays the whole difference. Above this amount the delivery still goes ahead, and admins get an alert."
         },
         "quote-min": {
           "name": "Lowest price a fleet may quote",
@@ -18068,25 +18068,25 @@
         },
         "uber-direct-max-order": {
           "name": "Most valuable order for Uber Direct",
-          "help": "An order worth more is not offered to this fleet. Check the maximum in your contract first."
+          "help": "An order worth more is not offered to this fleet. A lower amount also counts for paid orders that are not booked yet. Before you raise it, check the maximum in your contract."
         },
         "zoom2u-max-order": {
           "name": "Most valuable order for Zoom2u",
-          "help": "An order worth more is not offered to this fleet. Check the maximum in your contract first."
+          "help": "An order worth more is not offered to this fleet. A lower amount also counts for paid orders that are not booked yet. Before you raise it, check the maximum in your contract."
         },
         "doordash-drive-max-order": {
           "name": "Most valuable order for DoorDash Drive",
-          "help": "An order worth more is not offered to this fleet. Check the maximum in your contract first."
+          "help": "An order worth more is not offered to this fleet. A lower amount also counts for paid orders that are not booked yet. Before you raise it, check the maximum in your contract."
         },
         "auspost-max-order": {
           "name": "Most valuable order for Australia Post",
-          "help": "An order worth more is not offered to this fleet. Check the maximum in your contract first."
+          "help": "An order worth more is not offered to this fleet. A lower amount also counts for paid orders that are not booked yet. Before you raise it, check the maximum in your contract."
         }
       }
     },
     "minimum-order": {
       "title": "Minimum order of sellers",
-      "description": "Each seller can set a minimum order for their store. This is the highest amount they can choose.",
+      "description": "Each seller can set a minimum order for their store. This is the highest amount they can choose. A higher amount starts 72 hours after it is confirmed, a lower one at once. It is changed on its own, not with Save.",
       "setting": {
         "minimum-order-max": {
           "name": "Highest minimum order",
@@ -43075,8 +43075,7 @@
   },
   "limits": {
     "loading": "Loading the limits",
-    "load-failed": "The numbers could not be loaded.",
-    "retry": "Try again",
+    "load-failed": "The limits and times could not be loaded.",
     "col": {
       "setting": "Setting",
       "now": "In force",
@@ -43084,9 +43083,12 @@
       "next": "Next change",
       "actions": "Actions"
     },
+    "view-only": "Your role can see these limits and times but not change them.",
+    "moved-title": "This changed meanwhile",
+    "moved-body": "Another admin changed it, or the change has started. Nothing you typed here was saved. The table shows how it is now.",
     "starting-value": "Starting value",
     "none": "None",
-    "next": "{amount} from {when}",
+    "next": "{amount} from <when></when>",
     "needs-approval": "Needs a second admin",
     "change-button": "Change",
     "change-of": "Change: {name}",
@@ -43125,9 +43127,10 @@
       },
       "effect": {
         "at-once": "This change is in force at once.",
-        "waits": "This change starts {hours} hours after you confirm it. Until then any Platform Administrator can cancel it.",
+        "waits": "This change starts {hours} hours after you confirm it. Until then an admin who can change these can cancel it.",
         "second-admin": "A second Platform Administrator has to approve this change. It starts {hours} hours after the approval."
       },
+      "continue": "Continue",
       "confirm": {
         "at-once": "Change now",
         "waits": "Schedule change",
@@ -43157,9 +43160,9 @@
       "back": "Back"
     },
     "history": {
-      "open": "View history of these numbers",
-      "title": "History of these numbers",
-      "empty-body": "When an admin changes one of these numbers, the change shows up here.",
+      "open": "View history",
+      "title": "History of limits and times",
+      "empty-body": "When an admin changes a limit or a time, the change shows up here.",
       "approved": "Approved by {who}, {when}",
       "starts": "Starts {when}",
       "started": "In force from {when}",
@@ -43172,9 +43175,11 @@
     },
     "error": {
       "invalid": "The change was refused. Check the value and the reason, then try again.",
-      "order": "The lowest price must stay below the highest price, also after a change that waits. Nothing was saved.",
-      "changed": "Another admin changed this meanwhile. Nothing was saved. Load the page again to see it.",
+      "order": "The lowest value must stay below the highest value, also after a change that waits. Nothing was saved.",
+      "changed": "Another admin changed this meanwhile. Nothing was saved. Load again to see it.",
       "started": "This change has started, or starts within a minute, so it cannot be cancelled. Make a new change instead.",
+      "reload-failed": "The latest values could not be loaded. Nothing was saved. Try to load them again.",
+      "approver-unknown": "Who may approve this could not be checked just now, so it cannot be approved yet. Try again shortly.",
       "second-admin-required": "You asked for this change, so another Platform Administrator has to approve it.",
       "second-admin-waiting": "A second admin is needed. You or the admin who asked do not count yet: a Platform Administrator counts 3 days after getting the role, and needs two-step codes switched on.",
       "second-admin-missing": "This change needs a second admin, and fewer than two Platform Administrators count. An admin counts 3 days after getting the role, and needs two-step codes switched on.",

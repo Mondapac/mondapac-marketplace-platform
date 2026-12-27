@@ -169,7 +169,7 @@ describe('the limits on the Delivery rules page', () => {
         subject: 'minimum-order-max:150000:file',
       },
     );
-    await change('Extra cost accepted for a dearer fleet', '5', 'Change now');
+    await change('Extra delivery cost before admins are alerted', '5', 'Change now');
     expect(guarded).toHaveBeenLastCalledWith(
       'POST',
       'shipping/admin/delivery-limits',
@@ -191,7 +191,7 @@ describe('the limits on the Delivery rules page', () => {
     mount();
     await change('Lowest price a fleet may quote', '45', 'Change now');
     expect(screen.getByRole('alert').textContent).toContain(
-      'The lowest price must stay below the highest price',
+      'The lowest value must stay below the highest value',
     );
   });
 });

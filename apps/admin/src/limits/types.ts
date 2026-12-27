@@ -44,8 +44,7 @@ export interface Limits {
 export interface LimitChange {
   readonly id: string;
   readonly setting: string;
-  /** Null: not known any more. */
-  readonly before: string | null;
+  readonly before: string;
   readonly amount: string;
   readonly reason: string;
   readonly requestedAt: string;

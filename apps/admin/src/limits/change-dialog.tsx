@@ -29,6 +29,7 @@ export function ChangeLimitDialog({
   csrfToken,
   onClose,
   onReload,
+  onDone,
 }: {
   readonly limit: Limit;
   readonly words: LimitWords;
@@ -37,12 +38,15 @@ export function ChangeLimitDialog({
   readonly actionKey: string;
   readonly csrfToken: string;
   readonly onClose: () => void;
+  /** Reads the list again and leaves this dialog open; false when that failed. */
   readonly onReload: () => Promise<boolean>;
+  /** The change was made: closes this dialog and reads the list again. */
+  readonly onDone: () => void;
 }) {
   const t = useTranslations('limits.change');
   const all = useTranslations('limits');
   const text = useLimitText(currency);
-  const { send, pending, problem, clear } = useLimitCall(csrfToken);
+  const { send, pending, problem, refresh } = useLimitCall(csrfToken);
   const [typed, setTyped] = useState(() => typedLimit(limit.amount, limit.unit, currency));
   const [reason, setReason] = useState('');
   const [tries, setTries] = useState(0);
@@ -70,9 +74,8 @@ export function ChangeLimitDialog({
       { actionKey, subject: `${limit.setting}:${amount.amount}:${limit.followsId ?? 'file'}` },
     );
     if (!done) return;
-    onClose();
+    onDone();
     toast.success(t(`done.${effect}`, { name: words.name }));
-    await onReload();
   }
 
   return (
@@ -89,12 +92,12 @@ export function ChangeLimitDialog({
             {all('close')}
           </Button>
           {isOutdated(problem) ? (
-            <Button onClick={() => void onReload().then((read) => read && clear())}>
+            <Button loading={pending} onClick={() => void refresh(onReload)}>
               {all('reload')}
             </Button>
           ) : (
             <Button loading={pending} onClick={() => void confirm()}>
-              {t(`confirm.${effect ?? 'at-once'}`)}
+              {effect === null ? t('continue') : t(`confirm.${effect}`)}
             </Button>
           )}
         </>
@@ -109,25 +112,29 @@ export function ChangeLimitDialog({
             <bdi>{text(limit.amount, limit.unit)}</bdi>
           </dd>
         </dl>
-        <TextField
-          name="limitAmount"
-          label={t(`field.${limit.unit}`, { currency })}
-          help={t('range', range)}
-          inputMode={limit.unit === 'money' || limit.unit === 'bps' ? 'decimal' : 'numeric'}
-          dir="ltr"
-          autoComplete="off"
-          spellCheck={false}
-          required
-          value={typed}
-          error={tries > 0 && !amount.ok ? t(`amount.${amount.problem}`, range) : undefined}
-          onChange={(event) => setTyped(event.target.value)}
-        />
-        <div aria-live="polite" data-testid="limit-effect">
-          {effect === null ? null : (
-            <Banner tone={effect === 'at-once' ? 'info' : 'attention'}>
-              {t(`effect.${effect}`, { hours: LIMIT_WAIT_HOURS })}
-            </Banner>
-          )}
+        <div>
+          <TextField
+            name="limitAmount"
+            label={t(`field.${limit.unit}`, { currency })}
+            help={t('range', range)}
+            inputMode={limit.unit === 'money' || limit.unit === 'bps' ? 'decimal' : 'numeric'}
+            dir="ltr"
+            autoComplete="off"
+            spellCheck={false}
+            required
+            value={typed}
+            error={tries > 0 && !amount.ok ? t(`amount.${amount.problem}`, range) : undefined}
+            onChange={(event) => setTyped(event.target.value)}
+          />
+          <div aria-live="polite" data-testid="limit-effect">
+            {effect === null ? null : (
+              <div className="mt-4">
+                <Banner tone={effect === 'at-once' ? 'info' : 'attention'}>
+                  {t(`effect.${effect}`, { hours: LIMIT_WAIT_HOURS })}
+                </Banner>
+              </div>
+            )}
+          </div>
         </div>
         <TextAreaField
           label={all('reason')}

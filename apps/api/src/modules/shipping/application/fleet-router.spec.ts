@@ -543,6 +543,39 @@ describe.each([
       expect(await book()).toEqual(ok('unknown'));
       expect(uber.calls).toEqual([]);
     });
+
+    it('treats the note as unknown also when every fleet of the Market is off', async () => {
+      bookings.attempts.set(`${code}|${SELLER_ORDER}`, 'mondapac_drive');
+      for (const fleet of [drive, uber, zoom, post]) fleet.declared = null;
+      expect(await book()).toEqual(ok('unknown'));
+      bookings.attempts.clear();
+      expect(await book()).toEqual(ok('no-carrier'));
+    });
+
+    it.each([
+      ['another fleet could carry it', [] as const],
+      ['no other fleet can carry it', ['uber_direct', 'zoom2u'] as const],
+    ])(
+      'answers unknown and asks nobody when an admin lowered the limit of the fleet asked first and %s',
+      async (_name, others) => {
+        bookings.attempts.set(`${code}|${SELLER_ORDER}`, 'mondapac_drive');
+        deps = {
+          ...deps,
+          limits: fixedDeliveryLimits({
+            maxOrderValueMinor: new Map(
+              (['mondapac_drive', ...others] as const).map((fleet) => [fleet, 1n]),
+            ),
+          }),
+        };
+        for (const rebook of [false, true]) {
+          expect(await book({ parcel: { declaredValueMinor: 5000 }, rebook })).toEqual(
+            ok('unknown'),
+          );
+        }
+        for (const fleet of [drive, uber, zoom]) expect(fleet.calls).not.toContain('book');
+        expect(bookings.attempts.size).toBe(1);
+      },
+    );
   });
 
   describe('cancel', () => {

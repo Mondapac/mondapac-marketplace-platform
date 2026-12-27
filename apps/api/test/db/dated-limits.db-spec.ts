@@ -79,6 +79,7 @@ describe.each(CASES)('limits in market %s of %s (database)', (code, schema, sett
       id: ids.next<'LimitVersion'>(),
       setting,
       amount: max - 1n,
+      amountBefore: max - 2n,
       supersedesId: null,
       reason: REASON,
       requestedAt,
@@ -96,14 +97,15 @@ describe.each(CASES)('limits in market %s of %s (database)', (code, schema, sett
   /** The raw insert, so that a refusal keeps its SQLSTATE. */
   const insert = (version: LimitVersion, client = sql) =>
     client.query(
-      `INSERT INTO ${table} (id, market_id, tenant_id, setting, amount, supersedes_id, reason,
+      `INSERT INTO ${table} (id, market_id, tenant_id, setting, amount, amount_before, supersedes_id, reason,
          requested_at, requested_by, needs_approval, approved_at, approved_by, starts_at)
-       VALUES ($1, $2, 'default', $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+       VALUES ($1, $2, 'default', $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
       [
         version.id,
         market.marketId,
         version.setting,
         version.amount.toString(),
+        version.amountBefore.toString(),
         version.supersedesId,
         version.reason,
         version.requestedAt.toString(),
@@ -116,12 +118,14 @@ describe.each(CASES)('limits in market %s of %s (database)', (code, schema, sett
     );
   const startsNow = (values: Partial<LimitVersion> = {}) => {
     const requestedAt = clock.now();
-    return change({ requestedAt, startsAt: requestedAt, ...values });
+    // Down, so it may start at once; or the same step down again after the one it follows.
+    const step = values.supersedesId ? 2n : 1n;
+    const amounts = { amount: max - step, amountBefore: max - step + 1n };
+    return change({ requestedAt, startsAt: requestedAt, ...amounts, ...values });
   };
   const set = (id: string, changes: string, client = sql) =>
     client.query(`UPDATE ${table} SET ${changes} WHERE id = $1`, [id]);
   const CANCEL = `cancelled_at = now(), cancelled_by = '${randomUUID()}', cancel_reason = '${REASON}'`;
-  const APPROVE = `approved_at = now(), approved_by = '${randomUUID()}', starts_at = now() + interval '72 hours'`;
 
   it('stores a change, cancels it and keeps both in the history of its own Market', async () => {
     const version = change();
@@ -148,35 +152,18 @@ describe.each(CASES)('limits in market %s of %s (database)', (code, schema, sett
     ).rejects.toMatchObject({ name: 'StaleAggregateError' });
   });
 
-  it('approves a request once, by another admin, with 72 hours from the approval', async () => {
-    const version = change({ needsApproval: true, startsAt: null });
-    await run(market, () => limits.insert(market, version));
-    const self = `approved_at = now(), approved_by = requested_by, starts_at = now() + interval '72 hours'`;
-    expect(await outcome(set(version.id, self))).toBe(CHECK);
-    const early = APPROVE.replace('72 hours', '71 hours');
-    expect(await outcome(set(version.id, early))).toBe(CHECK);
-    const approvedAt = clock.now();
-    const approval = {
-      approvedAt,
-      approvedBy: ids.next<'Account'>(),
-      startsAt: approvedAt.add({ hours: 72 }),
-    };
-    await run(market, () => limits.approve(market, { id: version.id, ...approval }));
-    expect(await run(market, () => limits.live(market))).toEqual([{ ...version, ...approval }]);
-    expect(await outcome(set(version.id, APPROVE))).toBe(REFUSED);
-  });
-
   it('keeps one chain: one change follows another that has started and was not cancelled', async () => {
     const first = startsNow();
     await insert(first);
     expect(await outcome(insert(startsNow()))).toBe(TAKEN);
-    const waiting = change({ supersedesId: first.id });
+    const waiting = change({ supersedesId: first.id, amount: max, amountBefore: first.amount });
     await insert(waiting);
+    const after = { amount: max - 1n, amountBefore: waiting.amount };
     // One change waits at most, and nothing follows it before its start.
     expect(await outcome(insert(startsNow({ supersedesId: first.id })))).toBe(TAKEN);
-    expect(await outcome(insert(startsNow({ supersedesId: waiting.id })))).toBe(REFUSED);
+    expect(await outcome(insert(startsNow({ ...after, supersedesId: waiting.id })))).toBe(REFUSED);
     await set(waiting.id, CANCEL);
-    expect(await outcome(insert(startsNow({ supersedesId: waiting.id })))).toBe(REFUSED);
+    expect(await outcome(insert(startsNow({ ...after, supersedesId: waiting.id })))).toBe(REFUSED);
     expect(await outcome(insert(startsNow({ supersedesId: first.id })))).toBe('allowed');
   });
 
@@ -187,9 +174,18 @@ describe.each(CASES)('limits in market %s of %s (database)', (code, schema, sett
     ['with a short reason', () => change({ reason: 'too short' })],
     ['that waits less than 72 hours', () => change({ startsAt: clock.now().add({ hours: 71 }) })],
     ['without a start or an approval', () => change({ startsAt: null })],
-    ['with a start before the approval', () => change({ needsApproval: true })],
+    ['that asks for a second admin', () => change({ needsApproval: true, startsAt: null })],
+    ['upwards that starts at once', () => startsNow({ amount: max, amountBefore: max - 1n })],
+    ['to the amount in force', () => change({ amountBefore: max - 1n })],
   ])('refuses a change %s', async (_name, version) => {
     expect(await outcome(insert(version(), owner))).toBe(CHECK);
+  });
+
+  it('refuses a change that does not say the amount of the one it follows', async () => {
+    const first = startsNow();
+    await insert(first);
+    const wrong = startsNow({ supersedesId: first.id, amountBefore: max });
+    expect(await outcome(insert(wrong, owner))).toBe(REFUSED);
   });
 
   it('refuses a request dated in the past, the future or approved from the start', async () => {
@@ -249,4 +245,12 @@ describe.each(CASES)('limits in market %s of %s (database)', (code, schema, sett
     await Promise.all([first, second]);
     expect(order).toEqual(['other Market', 'first', 'second']);
   });
+
+  if (schema === 'shipping') {
+    it('lets the lowest price of a fleet go up at once, and down only after the wait', async () => {
+      const lowest = { setting: 'quote-min', amountBefore: 500n } as const;
+      expect(await outcome(insert(startsNow({ ...lowest, amount: 499n })))).toBe(CHECK);
+      expect(await outcome(insert(startsNow({ ...lowest, amount: 501n })))).toBe('allowed');
+    });
+  }
 });

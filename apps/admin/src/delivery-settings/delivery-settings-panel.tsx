@@ -528,10 +528,6 @@ export function DeliverySettingsPanel({
         </div>
       </SettingsSection>
 
-      {limits.map(({ section }, index) => (
-        <Fragment key={index}>{section}</Fragment>
-      ))}
-
       {reviewed && canManage ? (
         <SettingsSection title={t(`${P}.review-section`)}>
           <div className="px-5 py-4">
@@ -546,6 +542,10 @@ export function DeliverySettingsPanel({
           </div>
         </SettingsSection>
       ) : null}
+
+      {limits.map(({ section }, index) => (
+        <Fragment key={index}>{section}</Fragment>
+      ))}
 
       <Dialog
         open={confirm !== null}

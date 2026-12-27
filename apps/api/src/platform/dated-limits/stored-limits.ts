@@ -1,7 +1,7 @@
 import { Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import { StaleAggregateError } from '../unit-of-work/errors';
-import { DamagedLimitError, type LimitDefinition, type LimitVersion } from './limit';
+import type { LimitDefinition, LimitVersion } from './limit';
 import type { LimitRepository } from './ports';
 
 /** The columns of a module's `limit_versions` table, as its Prisma model names them. */
@@ -9,6 +9,7 @@ export interface LimitRow {
   readonly id: string;
   readonly setting: string;
   readonly amount: bigint;
+  readonly amountBefore: bigint;
   readonly supersedesId: string | null;
   readonly reason: string;
   readonly requestedAt: Date;
@@ -47,13 +48,13 @@ const maybeInstant = (date: Date | null) => (date === null ? null : toInstant(da
  * `(market) => ({ versions: prisma.tx(market).walletLimitVersion, … })`.
  */
 export class StoredLimits<S extends string> implements LimitRepository<S> {
-  readonly #settings: ReadonlySet<string>;
+  readonly #settings: readonly string[];
 
   constructor(
     private readonly tables: (market: MarketContext) => LimitTables,
     definitions: readonly LimitDefinition<S>[],
   ) {
-    this.#settings = new Set(definitions.map(({ setting }) => setting));
+    this.#settings = definitions.map(({ setting }) => setting);
   }
 
   async lock(market: MarketContext, at: Temporal.Instant): Promise<void> {
@@ -69,16 +70,24 @@ export class StoredLimits<S extends string> implements LimitRepository<S> {
     });
   }
 
+  /**
+   * The rows of the limits this code knows. A row of a limit that a newer release added must not stop
+   * an older node, which reads the others for every payment, from reading them.
+   */
+  protected known(market: MarketContext) {
+    return { marketId: market.marketId, setting: { in: [...this.#settings] } };
+  }
+
   async live(market: MarketContext) {
     const rows = await this.tables(market).versions.findMany({
-      where: { marketId: market.marketId, cancelledAt: null },
+      where: { ...this.known(market), cancelledAt: null },
     });
     return rows.map((row) => this.#versionOf(row));
   }
 
   async latest(market: MarketContext, limit: number) {
     const rows = await this.tables(market).versions.findMany({
-      where: { marketId: market.marketId },
+      where: this.known(market),
       orderBy: [{ requestedAt: 'desc' }, { id: 'desc' }],
       take: limit,
     });
@@ -87,7 +96,7 @@ export class StoredLimits<S extends string> implements LimitRepository<S> {
 
   async find(market: MarketContext, id: Id<'LimitVersion'>) {
     const [row] = await this.tables(market).versions.findMany({
-      where: { marketId: market.marketId, id },
+      where: { ...this.known(market), id },
       take: 1,
     });
     return row === undefined ? null : this.#versionOf(row);
@@ -102,6 +111,7 @@ export class StoredLimits<S extends string> implements LimitRepository<S> {
           tenantId: market.tenantId,
           setting: version.setting,
           amount: version.amount,
+          amountBefore: version.amountBefore,
           supersedesId: version.supersedesId,
           reason: version.reason,
           requestedAt: toDate(version.requestedAt),
@@ -150,11 +160,11 @@ export class StoredLimits<S extends string> implements LimitRepository<S> {
   }
 
   #versionOf(row: LimitRow): LimitVersion<S> {
-    if (!this.#settings.has(row.setting)) throw new DamagedLimitError(row.setting);
     return {
       id: row.id as Id<'LimitVersion'>,
       setting: row.setting as S,
       amount: row.amount,
+      amountBefore: row.amountBefore,
       supersedesId: row.supersedesId as Id<'LimitVersion'> | null,
       reason: row.reason,
       requestedAt: toInstant(row.requestedAt),

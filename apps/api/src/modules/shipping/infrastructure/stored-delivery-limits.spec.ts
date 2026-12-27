@@ -41,6 +41,7 @@ describe.each([['AU'], ['ZZ']] as const)('delivery limits in market %s', (code) 
       id: rowId.value as Id<'LimitVersion'>,
       setting: 'zoom2u-max-order',
       amount: 777n,
+      amountBefore: 1000n,
       supersedesId: null,
       reason: 'The new contract.',
       requestedAt: at,

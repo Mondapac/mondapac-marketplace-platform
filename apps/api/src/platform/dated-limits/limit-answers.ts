@@ -35,10 +35,10 @@ export const limitDecidedBody = ({ id, startsAt }: LimitVersion) => ({
 });
 
 export const limitHistoryBody = <S extends string>(rows: readonly LimitHistoryRow<S>[]) => ({
-  changes: rows.map(({ version, before, requestedBy, approvedBy, cancelledBy }) => ({
+  changes: rows.map(({ version, requestedBy, approvedBy, cancelledBy }) => ({
     id: version.id,
     setting: version.setting,
-    before: before?.toString() ?? null,
+    before: version.amountBefore.toString(),
     amount: version.amount.toString(),
     reason: version.reason,
     requestedAt: version.requestedAt.toString(),

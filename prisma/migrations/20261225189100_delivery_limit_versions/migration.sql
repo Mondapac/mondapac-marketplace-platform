@@ -15,6 +15,7 @@ CREATE TABLE "shipping"."limit_versions" (
     "tenant_id" TEXT NOT NULL,
     "setting" TEXT NOT NULL,
     "amount" BIGINT NOT NULL,
+    "amount_before" BIGINT NOT NULL,
     "supersedes_id" UUID,
     "reason" TEXT NOT NULL,
     "requested_at" TIMESTAMPTZ(6) NOT NULL,
@@ -69,6 +70,11 @@ ALTER TABLE "shipping"."limit_versions"
     AND ("needs_approval" OR "approved_at" IS NULL)
     AND ("starts_at" IS NULL) = ("needs_approval" AND "approved_at" IS NULL)
     AND "approved_by" <> "requested_by" AND "approved_at" >= "requested_at"),
+  -- The risky direction of each limit waits. None of them needs a second admin.
+  ADD CONSTRAINT "limit_versions_direction_check" CHECK (
+    "amount" <> "amount_before" AND "amount_before" >= 0 AND NOT "needs_approval"
+    AND ("starts_at" > "requested_at"
+      OR CASE WHEN "setting" = 'quote-min' THEN "amount" > "amount_before" ELSE "amount" < "amount_before" END)),
   ADD CONSTRAINT "limit_versions_wait_check" CHECK (
     CASE WHEN "approved_at" IS NOT NULL THEN "starts_at" - "approved_at" >= interval '72 hours'
       ELSE "starts_at" = "requested_at" OR "starts_at" - "requested_at" >= interval '72 hours'
@@ -92,7 +98,9 @@ CREATE UNIQUE INDEX "limit_versions_chain_key" ON "shipping"."limit_versions" ("
 -- Hand-written: what may happen to a change, for every role, the owner included. The clock of the
 -- database is asked too: "now" is the clock of the node, up to five minutes behind and a minute ahead,
 -- and nothing is cancelled in the last minute before its start, because a decision commits a little
--- after it was checked. The change that a new one follows must have started and must not be cancelled.
+-- after it was checked. The change that a new one follows must have started, must not be cancelled and
+-- has the amount the new one replaces. For the first change of a limit that amount is the Market file's,
+-- which only the application knows.
 CREATE FUNCTION "shipping"."guard_limit_version"() RETURNS trigger LANGUAGE plpgsql
   SECURITY INVOKER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -107,7 +115,7 @@ BEGIN
       AND (NEW."supersedes_id" IS NULL OR EXISTS (
         SELECT 1 FROM "shipping"."limit_versions" AS v
         WHERE v."market_id" = NEW."market_id" AND v."setting" = NEW."setting" AND v."id" = NEW."supersedes_id"
-          AND v."cancelled_at" IS NULL AND v."starts_at" <= latest)) THEN
+          AND v."amount" = NEW."amount_before" AND v."cancelled_at" IS NULL AND v."starts_at" <= latest)) THEN
       RETURN NEW;
     END IF;
   ELSIF TG_OP = 'UPDATE' AND OLD."cancelled_at" IS NULL THEN
@@ -146,6 +154,7 @@ CREATE TABLE "sellers"."limit_versions" (
     "tenant_id" TEXT NOT NULL,
     "setting" TEXT NOT NULL,
     "amount" BIGINT NOT NULL,
+    "amount_before" BIGINT NOT NULL,
     "supersedes_id" UUID,
     "reason" TEXT NOT NULL,
     "requested_at" TIMESTAMPTZ(6) NOT NULL,
@@ -194,6 +203,10 @@ ALTER TABLE "sellers"."limit_versions"
     AND ("needs_approval" OR "approved_at" IS NULL)
     AND ("starts_at" IS NULL) = ("needs_approval" AND "approved_at" IS NULL)
     AND "approved_by" <> "requested_by" AND "approved_at" >= "requested_at"),
+  -- A higher limit waits. It needs no second admin.
+  ADD CONSTRAINT "limit_versions_direction_check" CHECK (
+    "amount" <> "amount_before" AND "amount_before" >= 0 AND NOT "needs_approval"
+    AND ("starts_at" > "requested_at" OR "amount" < "amount_before")),
   ADD CONSTRAINT "limit_versions_wait_check" CHECK (
     CASE WHEN "approved_at" IS NOT NULL THEN "starts_at" - "approved_at" >= interval '72 hours'
       ELSE "starts_at" = "requested_at" OR "starts_at" - "requested_at" >= interval '72 hours'
@@ -217,7 +230,9 @@ CREATE UNIQUE INDEX "limit_versions_chain_key" ON "sellers"."limit_versions" ("m
 -- Hand-written: what may happen to a change, for every role, the owner included. The clock of the
 -- database is asked too: "now" is the clock of the node, up to five minutes behind and a minute ahead,
 -- and nothing is cancelled in the last minute before its start, because a decision commits a little
--- after it was checked. The change that a new one follows must have started and must not be cancelled.
+-- after it was checked. The change that a new one follows must have started, must not be cancelled and
+-- has the amount the new one replaces. For the first change of a limit that amount is the Market file's,
+-- which only the application knows.
 CREATE FUNCTION "sellers"."guard_limit_version"() RETURNS trigger LANGUAGE plpgsql
   SECURITY INVOKER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -232,7 +247,7 @@ BEGIN
       AND (NEW."supersedes_id" IS NULL OR EXISTS (
         SELECT 1 FROM "sellers"."limit_versions" AS v
         WHERE v."market_id" = NEW."market_id" AND v."setting" = NEW."setting" AND v."id" = NEW."supersedes_id"
-          AND v."cancelled_at" IS NULL AND v."starts_at" <= latest)) THEN
+          AND v."amount" = NEW."amount_before" AND v."cancelled_at" IS NULL AND v."starts_at" <= latest)) THEN
       RETURN NEW;
     END IF;
   ELSIF TG_OP = 'UPDATE' AND OLD."cancelled_at" IS NULL THEN

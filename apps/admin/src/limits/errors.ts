@@ -31,4 +31,4 @@ export function limitProblemOf({
 
 /** The page is out of date: it is read again before the admin tries once more. */
 export const isOutdated = (problem: string | null): boolean =>
-  problem === 'changed' || problem === 'started';
+  problem === 'changed' || problem === 'started' || problem === 'reload-failed';

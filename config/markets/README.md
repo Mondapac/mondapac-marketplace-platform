@@ -500,7 +500,8 @@ seller ships as in SHP-01.
   flat fee is charged (AU 500 to 10000, that is 5 to 100 AUD). Starting values: an admin changes both in the
   panel (Settings, Delivery rules), like `fleetFallbackAbsorbCapMinor` and `limits.maxOrderValueMinor`
   of `uberDirect`, `zoom2u`, `doordashDrive` and `auspost` below. From the first change of a value on, the
-  file is not read for it.
+  file is not read for it. The highest value each may have, here and in the panel, is in
+  `modules/shipping/domain/delivery-limits.ts`.
 
 ### `shipping.uberDirect` (optional, Phase 6 package 5b)
 
