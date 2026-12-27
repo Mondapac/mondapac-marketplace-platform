@@ -2778,6 +2778,10 @@ const marketSchema = z
      * `invoice.limitsMinor`: from which order total, in minor units with tax, a document is needed at
      * all (`required`) and must name the buyer (`buyerDetails`); the Tax settings page shows them.
      * `yearStartMonth`: the month the Market's tax year starts in.
+     * `platformDiscountEffect`: whether a discount the platform pays lowers the amount a seller's sale
+     * is taxed on, by the Market's tax adviser (ADR-0073, addendum of 26 Dec 2026); it applies until the
+     * rule `platform-discount-tax` has a version in force. Absent: no rule, and an order with such a
+     * discount is not placed.
      * `sellerThresholdMinor`: the yearly sales at which a seller must register, in minor units of the
      * Market's currency; where an admin's setting starts from. Absent: the Market has none.
      * `adviserLetterRetentionDays`: how many days a letter of the tax adviser is kept after the last
@@ -2803,6 +2807,7 @@ const marketSchema = z
           })
           .optional(),
         yearStartMonth: z.number().int().min(1).max(12).optional(),
+        platformDiscountEffect: z.enum(['does-not-reduce', 'reduces']).optional(),
         sellerThresholdMinor: z.number().int().min(1).optional(),
         adviserLetterRetentionDays: z.number().int().min(365).max(7305).optional(),
       })

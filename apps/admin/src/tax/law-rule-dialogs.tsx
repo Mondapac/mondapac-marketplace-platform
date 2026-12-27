@@ -24,6 +24,7 @@ import {
   LAW_RULE_VERSIONS_PATH,
   LAW_RULES_PREVIEW_PATH,
   type LawRule,
+  type LawRuleField,
   type LawRulePreview,
   type LawRules,
   type LawRuleVersion,
@@ -128,6 +129,7 @@ export function LawRuleChangeDialog({
   const problemOf = (i: number): string | undefined => {
     const field = rule.fields[i]!;
     if (values[i] === null) {
+      if ('options' in field) return t('option-required');
       return kindOf(field.name) === 'month'
         ? t('month-required')
         : t('value-invalid', {
@@ -236,6 +238,24 @@ export function LawRuleChangeDialog({
               onChange: (event: { readonly target: { readonly value: string } }) =>
                 setTyped((all) => all.map((text, at) => (at === i ? event.target.value : text))),
             };
+            if ('options' in field) {
+              return (
+                <RadioGroup
+                  key={field.name}
+                  name={field.name}
+                  legend={shared.label}
+                  value={shared.value}
+                  error={shared.error}
+                  note={shared.help}
+                  options={field.options.map((option) => ({
+                    value: option,
+                    label: valueText(field.name, option),
+                    help: t(`field.${field.name}.option-help.${option}`),
+                  }))}
+                  onChange={(value) => shared.onChange({ target: { value } })}
+                />
+              );
+            }
             return kindOf(field.name) === 'month' ? (
               <Select
                 key={field.name}
@@ -288,7 +308,7 @@ export function LawRuleChangeDialog({
     rule.hold !== null &&
     rule.fields.some(({ name: field }) => {
       const old = before?.[field];
-      return old === undefined ? way === -1 : (after[field]! - old) * way > 0;
+      return old === undefined ? way === -1 : (Number(after[field]) - Number(old)) * way > 0;
     });
   // Records are deleted for good: said as a warning, not in passing. A mark that exists keeps its end.
   const shorter = differs(-1);
@@ -306,10 +326,16 @@ export function LawRuleChangeDialog({
           number: numberFormat(locale).format(count),
         });
   };
+  const reviewKey = (field: LawRuleField) =>
+    before === null
+      ? 'review.first'
+      : 'options' in field
+        ? 'review.change-option'
+        : 'review.change';
   const changes = rule.fields
     .filter((field) => before?.[field.name] !== after[field.name])
     .map((field) =>
-      t(before === null ? 'review.first' : 'review.change', {
+      t(reviewKey(field), {
         name: fieldName(field.name),
         from: before === null ? '' : valueText(field.name, before[field.name]!),
         to: valueText(field.name, after[field.name]!),

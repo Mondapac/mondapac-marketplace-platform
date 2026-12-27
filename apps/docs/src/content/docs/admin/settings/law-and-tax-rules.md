@@ -30,15 +30,31 @@ Some numbers are not ours to choose: a law or the tax adviser sets them. They st
 | **How long accounts without a verified email are kept** | How many days an account waits for its email to be verified | Yes. After that the account is deleted |
 | **How long browsing history is kept** | How long we keep what a buyer looked at and searched: months for signed-in buyers, days for guests | Yes |
 | **How long reports of a wrong diet label are kept** | How many years we keep what buyers reported about a diet label | Yes |
+| **GST when Mondapac pays a discount** | Whether the seller's sale is taxed on the price before or after Mondapac's discount | Not yet for real orders. Discounts that Mondapac pays stay closed until the tax adviser has answered the last questions |
 
 **Starting value** means that nobody has changed the rule yet. Tax rates are on the page **Tax rates**, under **Law & tax**. Commission is not a rule of law, so it is not here.
+
+## GST when Mondapac pays a discount
+
+An item costs $33.00 with GST in the price. Mondapac pays a discount of $8.00, so the buyer pays $25.00.
+
+| Choice | GST on the sale |
+| --- | --- |
+| **On the price before Mondapac's discount** (the starting value: the tax adviser's answer) | $3.00 |
+| **On the price after Mondapac's discount** | $2.27 |
+
+The same goes for coupons bought with points, and for Mondapac's part of a shared discount. Where prices include GST, the buyer pays the same either way. In a market that adds tax on top of the price, the total of the buyer changes too. A discount that the seller pays always lowers the GST.
+
+With the first choice the seller has more GST to pay. Change it only on written tax advice. The adviser has not answered yet for free delivery that Mondapac pays and for cashback, and this rule does not decide them: the GST of a delivery is counted on what the buyer pays for it.
+
+Every order keeps the choice it was placed under, also when it is refunded later.
 
 ## Change a rule
 
 1. Select **Change** in the row of the rule.
-2. Write the new values. Choose a day, or **As soon as I confirm it**.
+2. Write the new values or make your choice. Choose a day, or **As soon as I confirm it**.
 3. Select **Check change**. You see the old and the new value, the start and what the change does. Nothing is saved yet.
-4. Write a reason, for example the law or the letter of the adviser. Select **Schedule**.
+4. Write a reason, for example the law or the letter of the adviser. Select **Schedule**, or **Change now** when it starts at once.
 5. Enter your two-step code. It works only for the change you just saw.
 
 A change starts at 00:00 in the time of the market. What was decided before that moment stays as it was.
@@ -49,6 +65,7 @@ A change starts at 00:00 in the time of the market. What was decided before that
 | --- | --- |
 | Keeps any record for a shorter time | 30 days after you decide it |
 | Raises a tax invoice limit | 3 days after you decide it |
+| Changes the GST when Mondapac pays a discount | 3 days after you decide it |
 | Anything else | At once |
 
 If the day you chose is too early, the window offers the first possible day. The admins who can change rules get a notice, so that somebody can stop a mistake in time.
@@ -73,7 +90,7 @@ A hold does not stop what a person asks for. If a buyer deletes their account, t
 
 ## Cancel a change
 
-Open the menu of the change in the list **Changes** and select **Cancel change…**. This works until one minute before the start. If two changes of one rule are waiting, cancel the later one first. If cancelling takes something away, such as a longer time to keep files, it needs the same notice as in the table above. The admins get a notice of that too. After the start you cannot cancel it: schedule another change.
+Open the menu of the change in the list **Changes** and select **Cancel change…**. This works until one minute before the start. If two changes of one rule are waiting, cancel the later one first. If cancelling takes something away, such as a longer time to keep files, it needs the same notice as in the table above. The admins get a notice of that too. After the start you cannot cancel it: schedule another change. A wrong choice for the GST of a discount then stays for at least 3 days, and the orders of those days keep it.
 
 ## Example
 

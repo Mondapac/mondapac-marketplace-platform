@@ -319,6 +319,47 @@ describe.each(TEST_MARKETS)('the law and tax rules in market %s', (code) => {
     expect((await view()).versions.map(({ state }) => state)).toEqual(['in-force', 'ended']);
   });
 
+  it('changes a choice after its notice, and names it in the audit by its option', async () => {
+    const change = (taxableAmount: unknown, days: number): LawRuleChangeInput => ({
+      ...{ rule: 'platform-discount-tax', values: { taxableAmount }, followsId: null },
+      ...{ startsNow: false, startsOn: day(days) },
+    });
+    const system = testCallContext(market, 'system', 'law-rules-job-0002');
+    const read = async () => {
+      const answer = await facade().lawRule(system, 'platform-discount-tax');
+      return answer.ok ? answer.value?.values.taxableAmount : answer.error.code;
+    };
+    // The adviser's answer applies from the first day, in every Market that has one.
+    expect(await read()).toBe('does-not-reduce');
+    expect(await preview(change('other', 10))).toMatchObject({
+      error: { fields: [{ path: 'values.taxableAmount', code: 'value' }] },
+    });
+    expect(await preview(change('reduces', 1))).toMatchObject({
+      value: { noticeHours: 72, tooEarly: true },
+    });
+    // A mistake is stopped until the last minute, however near: today's answer only goes on.
+    const mistake = await scheduled(change('reduces', 4));
+    clock.set(rules.rows.at(-1)!.startsAt.subtract({ minutes: 5 }));
+    codes = [`settings.law-rule.cancel ${mistake}`];
+    outbox.appended.length = 0;
+    expect(await cancel(mistake)).toEqual(ok({ id: mistake }));
+    // Whoever was told that it is coming is told that it is not.
+    expect(outbox.appended).toMatchObject([
+      { payload: { rule: 'platform-discount-tax', decision: 'cancelled' } },
+    ]);
+    clock.set(T0);
+    outbox.appended.length = 0;
+    await scheduled(change('reduces', 10));
+    expect(entries.at(-1)).toMatchObject({
+      before: { values: [], choices: ['does-not-reduce'] },
+      after: { rule: 'platform-discount-tax', values: [], choices: ['reduces'] },
+    });
+    expect(outbox.appended).toMatchObject([{ payload: { rule: 'platform-discount-tax' } }]);
+    expect(await read()).toBe('does-not-reduce');
+    clock.set(rules.rows.at(-1)!.startsAt);
+    expect(await read()).toBe('reduces');
+  });
+
   it('refuses bad input, the value in force, and a change the admin did not see', async () => {
     for (const [input, path, issue] of [
       [month(otherMonth, { rule: 'gst-rate' }), 'rule', 'value'],
@@ -331,7 +372,7 @@ describe.each(TEST_MARKETS)('the law and tax rules in market %s', (code) => {
       [month(otherMonth, { startsNow: false, startsOn: '2040-01-01' }), 'startsOn', 'range'],
       ...(starting['tax-year'] === null
         ? []
-        : [[month(starting['tax-year'].startMonth!), 'values', 'unchanged'] as const]),
+        : [[month(starting['tax-year'].startMonth), 'values', 'unchanged'] as const]),
     ] as const) {
       expect(await preview(input)).toMatchObject({
         error: { code: 'validation.failed', fields: [{ path, code: issue }] },
@@ -501,7 +542,9 @@ describe.each(TEST_MARKETS)('the law and tax rules in market %s', (code) => {
 
     it('gives every shorter period 30 days, and a longer one none', () => {
       for (const rule of RETENTION_RULE_NAMES) {
-        const { fields, noticeHours } = LAW_RULES[rule];
+        const { noticeHours } = LAW_RULES[rule];
+        const fields = LAW_RULES[rule].fields.filter((field) => 'min' in field);
+        expect(fields).toHaveLength(LAW_RULES[rule].fields.length);
         const at = (pick: 'min' | 'max') =>
           Object.fromEntries(fields.map((field) => [field.name, field[pick]]));
         expect(noticeHours(at('min'), at('max'))).toBe(0);

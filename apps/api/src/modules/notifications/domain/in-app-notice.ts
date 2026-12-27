@@ -286,6 +286,7 @@ export const LAW_RULE_CODES = [
   'unverified-accounts',
   'behaviour',
   'diet-reports',
+  'platform-discount-tax',
 ] as const;
 /** languages' registry codes; in-app-notice-use-cases.spec checks they match languages' event. */
 export const LANGUAGE_CODES = [

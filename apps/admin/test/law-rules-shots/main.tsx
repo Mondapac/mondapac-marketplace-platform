@@ -146,12 +146,24 @@ const page: LawRules = {
       inForce: { ...starting, values: { years: 2 } },
       ...{ lastId: null, hold: free },
     },
+    {
+      rule: 'platform-discount-tax',
+      fields: [{ name: 'taxableAmount', options: ['does-not-reduce', 'reduces'] }],
+      inForce: { ...starting, values: { taxableAmount: 'does-not-reduce' } },
+      ...{ lastId: null, hold: null },
+    },
   ],
   versions: history,
   holds: history.length > 0 ? holds : [],
 };
 const early = variant === 'early';
 const deleting = variant === 'deletes';
+const discount: LawRulePreview = {
+  ...{ rule: 'platform-discount-tax', noticeHours: 72, cancelNoticeHours: 0 },
+  ...{ tooEarly: false, earliestDay: '2026-12-31', deletes: null },
+  ...{ before: { taxableAmount: 'does-not-reduce' }, after: { taxableAmount: 'reduces' } },
+  ...{ startsAt: '2027-01-31T14:00:00Z', subject: 'platform-discount-tax:abc' },
+};
 const preview: LawRulePreview = {
   rule: deleting ? 'behaviour' : 'invoice-limits',
   before: deleting
@@ -169,10 +181,17 @@ const preview: LawRulePreview = {
   subject: 'invoice-limits:abc',
 };
 
-window.fetch = (url) =>
+window.fetch = (url, init) =>
   Promise.resolve(
     String(url instanceof Request ? url.url : url).includes('/preview')
-      ? new Response(JSON.stringify(preview), { status: 200 })
+      ? new Response(
+          JSON.stringify(
+            typeof init?.body === 'string' && init.body.includes('taxableAmount')
+              ? discount
+              : preview,
+          ),
+          { status: 200 },
+        )
       : new Response(JSON.stringify({ code: 'settings.conflict' }), { status: 409 }),
   );
 

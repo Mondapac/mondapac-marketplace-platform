@@ -9,6 +9,7 @@ export function lawRuleMarketOf(markets: MarketRegistry, marketId: MarketId): La
   const limits = tax?.invoice?.limitsMinor;
   const [startMonth, retentionDays] = [tax?.yearStartMonth, sellers?.taxEvidenceRetentionDays];
   const applications = sellers?.applicationRetention;
+  const taxableAmount = tax?.platformDiscountEffect;
   return {
     currency,
     timeZone,
@@ -32,6 +33,7 @@ export function lawRuleMarketOf(markets: MarketRegistry, marketId: MarketId): La
       // What the Privacy text says, in every Market until its admin decides otherwise.
       behaviour: { accountMonths: 12, guestDays: 30 },
       'diet-reports': { years: 2 },
+      'platform-discount-tax': taxableAmount === undefined ? null : { taxableAmount },
     },
   };
 }
