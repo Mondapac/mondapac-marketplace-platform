@@ -170,6 +170,12 @@ the nine. A test pins this. The parts are cut fine enough to open a sentence lat
   text cannot do that either: the subject of a mail with a code is locked and slots are checked.
 - A value that is missing stops the send, as before: such a mail never leaves with `{url}` in it.
 
+## The mail about new Terms of use (`parts/legal-mails.ts`)
+
+`notifications.terms-change` tells a customer that a new version of the Terms of use was published and from which day it
+applies (`docs/modules/legal/buyer-terms.md`). It needs no marketing consent. It is sent only while the rule
+`buyer-terms-notice` says so.
+
 ## The account mails of sellers, admins and agents (`english-parts/account-mails.ts`, 2.1)
 
 15 mails of sellers, 7 of admins and 1 of agents, with the same rule as the customer's: only a sentence that helps the reader is

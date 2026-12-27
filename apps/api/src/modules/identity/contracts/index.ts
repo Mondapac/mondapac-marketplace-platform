@@ -32,6 +32,8 @@ export {
   // Consumed by search's index: a suspended seller's Offers leave it (P-D).
   SellerAccessSuspended,
   SellerRegistered,
+  // Consumed by customers: signing up again agrees to the Terms of use again.
+  SignUpRepeated,
 } from '../domain/events';
 export { CODE_CAP_LEVELS } from '../domain/email-sign-in-code';
 export { IDENTITY_AUDIT_ACTIONS } from '../domain/audit';

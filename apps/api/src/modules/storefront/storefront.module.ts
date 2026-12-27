@@ -1216,6 +1216,11 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
             if (!version.ok) throw new Error(`storefront: ${version.error.code}`);
             return version.value;
           },
+          versionReadAt: async (context, key, at) => {
+            const version = await viewAsSystem.execute(context, { key, at });
+            if (!version.ok) throw new Error(`storefront: ${version.error.code}`);
+            return version.value;
+          },
         });
         return true;
       },

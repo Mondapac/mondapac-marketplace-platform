@@ -134,6 +134,7 @@ const NOTICE: OrderNotice = {
   orderId: ORDER,
   reference: REFERENCE,
   accountId: id<'Account'>(0xc1),
+  placedAt: T0,
   sellerOrders: [
     {
       sellerOrderId: id<'SellerOrder'>(0x21),

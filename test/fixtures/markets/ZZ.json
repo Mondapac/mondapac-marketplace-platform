@@ -174,6 +174,7 @@
     "unsubscribePage": "https://storefront.zz.test/email/unsubscribe",
     "oneClickUnsubscribeUrl": "https://api.zz.test/notifications/unsubscribe/ZZ",
     "pointsPage": "https://storefront.zz.test/account/rewards",
+    "termsPage": "https://storefront.zz.test/terms",
     "emailKinds": { "enabled": true },
     "customerPush": { "enabled": true },
     "marketingMail": { "quietFrom": "22:30", "quietUntil": "07:15" },

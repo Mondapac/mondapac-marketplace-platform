@@ -88,9 +88,11 @@ import {
   type TypedMailId,
 } from '../src/platform/mail/texts/mail-registry';
 import { MAIL_PARTS as AUTOMATIC_MAILS } from '../src/platform/mail/texts/parts/automatic-mails';
+import { MAIL_PARTS as LEGAL_MAILS } from '../src/platform/mail/texts/parts/legal-mails';
 import { MAIL_PARTS as POINTS_MAILS } from '../src/platform/mail/texts/parts/points-mails';
 import { loadMarketConfigs } from '../src/platform/market-config/market-config';
 import { pointsEndingMail } from '../src/modules/notifications/application/points-ending-mail';
+import { termsChangeMail } from '../src/modules/notifications/application/terms-change-mail';
 import { pointsChangeMail } from '../src/modules/notifications/application/points-change-mail';
 import { composeEmailText } from '../src/modules/marketing/application/campaign-email-text';
 import { CAMPAIGN_EMAIL_KINDS } from '../src/modules/marketing/domain/campaign-email';
@@ -208,7 +210,7 @@ function noticeSamples(): Sample[] {
 /** The customer mails with typed parts, every optional part shown; those with values of their own are below. */
 function typedSamples(): Sample[] {
   const footer = renderTemplate('marketing-footer', 'en-AU', NOTIFICATION_VALUES).text;
-  const own: readonly string[] = [...Object.keys(AUTOMATIC_MAILS), ...Object.keys(POINTS_MAILS)];
+  const own: readonly string[] = [AUTOMATIC_MAILS, POINTS_MAILS, LEGAL_MAILS].flatMap(Object.keys);
   const ids = (Object.keys(TRANSLATED_MAILS) as TypedMailId[]).filter(
     (id) => id.startsWith('notifications.') && !own.includes(id),
   );
@@ -300,6 +302,17 @@ function pointsChangeSamples(): Sample[] {
     locale: 'en-AU',
   });
   return [{ name: 'notifications-points-change', ...mail }];
+}
+
+/** The mail about a new version of the Terms of use (lawyer's answer 24). */
+function termsChangeSamples(): Sample[] {
+  const mail = termsChangeMail({
+    appliesFrom: Temporal.PlainDate.from('2027-02-26'),
+    termsUrl: 'https://www.mondapac.com.au/terms',
+    locale: 'en-AU',
+    edited: NO_EDITED_TEXTS,
+  });
+  return [{ name: 'notifications-terms-change', ...mail }];
 }
 
 /** The reminder that unused points end (marketing PR 6.7). */
@@ -705,6 +718,7 @@ const LISTED: readonly LaterSample[] = [
     ...typedSamples(),
     ...automaticSamples(),
     ...pointsChangeSamples(),
+    ...termsChangeSamples(),
     ...pointsEndingSamples(),
     ...campaignSamples(),
     ...sellerNoticeSamples(),

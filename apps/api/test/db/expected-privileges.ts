@@ -2511,6 +2511,8 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // Seller sign-up journey PR 0.5a: a seller's acceptances (no update for any role, reject_mutation
     // triggers; DELETE only for a marked seller).
     'legal.seller_acceptances': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
+    // The Terms of use a customer accepted: appended and read, never changed (triggers).
+    'legal.buyer_terms_acceptances': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Customers phase 2b, part 4: legal's outbox (consent changed), as every module's outbox.
     'legal.outbox': { table: ['INSERT', 'SELECT'], columnUpdate: ['published_at'] },
     // Engagement (personalization 1a): behaviour events are inserted and deleted (retention purge,
@@ -2810,6 +2812,11 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'notifications.commission_change_notices': {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: ['attempts', 'next_try_at', 'sent_at'],
+    },
+    // Who was told about new Terms of use: kept, so no DELETE.
+    'notifications.terms_notices': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['applies_from', 'attempts', 'next_try_at', 'sent_at'],
     },
     'notifications.points_end_reminders': {
       table: ['DELETE', 'INSERT', 'SELECT'],

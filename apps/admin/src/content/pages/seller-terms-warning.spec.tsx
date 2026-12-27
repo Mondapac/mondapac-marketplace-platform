@@ -70,4 +70,14 @@ describe('the warning of the Seller terms page', () => {
     mount('terms', [placed('text-block')]);
     expect(screen.queryByText(NOTE)).toBeNull();
   });
+
+  it('says on the Terms of use only that every published version is new for the buyers', () => {
+    const NOTE = 'Every version you publish is a new version for buyers';
+    mount('terms', [placed('text-block')]);
+    expect(screen.getByText(NOTE)).toBeTruthy();
+    cleanup();
+    mount('seller-terms', [placed('text-block')]);
+    mount('privacy', [placed('text-block')]);
+    expect(screen.queryByText(NOTE)).toBeNull();
+  });
 });

@@ -1,5 +1,5 @@
 import { parseId, Temporal } from '@mondapac/shared-kernel';
-import type { CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
+import type { CallContext, ContentHash, Id, MarketContext } from '@mondapac/shared-kernel';
 import {
   FixedClock,
   SequenceIdGenerator,
@@ -17,6 +17,7 @@ import { CustomerConsentFacadeImplementation } from '../presentation/customer-co
 import type { LegalDependencies } from './legal-dependencies';
 import { RecordingLegalOutbox } from './testing/recording-legal-outbox';
 import type { MarketingConsentRecord } from './ports/marketing-consent.repository';
+import { InMemoryBuyerTerms } from './testing/in-memory-buyer-terms';
 import { InMemoryMarketingConsents } from './testing/in-memory-marketing-consents';
 import { AdminCustomerConsentHistory } from './use-cases/admin-customer-consent-history.use-case';
 import { AdminCustomerConsent } from './use-cases/admin-customer-consent.use-case';
@@ -56,6 +57,7 @@ describe.each([['AU'], ['ZZ']] as const)(
     function setUp() {
       const consents = new InMemoryMarketingConsents();
       const clock = new FixedClock(T0);
+      const buyerTerms = new InMemoryBuyerTerms();
       const deps: LegalDependencies = {
         unitOfWork: new FakeUnitOfWork(),
         consents,
@@ -65,7 +67,7 @@ describe.each([['AU'], ['ZZ']] as const)(
         outbox: new RecordingLegalOutbox(),
       };
       const facade = new CustomerConsentFacadeImplementation(
-        new AdminCustomerConsent(gate, deps),
+        new AdminCustomerConsent(gate, { ...deps, buyerTerms }),
         new AdminCustomerConsentHistory(gate, deps),
       );
       let n = 0;
@@ -103,7 +105,7 @@ describe.each([['AU'], ['ZZ']] as const)(
           },
         );
       };
-      return { facade, change };
+      return { facade, change, buyerTerms };
     }
 
     it('reads the current consent of every channel, not granted when never set', async () => {
@@ -123,6 +125,7 @@ describe.each([['AU'], ['ZZ']] as const)(
               changedAt: T0.add({ hours: 2 }).toString(),
             },
           ],
+          terms: null,
         },
       });
       expect(await facade.adminCustomerConsent(admin(), OTHER)).toEqual({
@@ -131,6 +134,31 @@ describe.each([['AU'], ['ZZ']] as const)(
           channels: [
             { channel: 'email', granted: false, source: null, kinds: [], changedAt: null },
           ],
+          terms: null,
+        },
+      });
+    });
+
+    it('names the highest version of the Terms of use the customer accepted', async () => {
+      const { facade, buyerTerms } = setUp();
+      const accept = (versionNo: number, act: 'sign-up' | 'order', m = market) =>
+        buyerTerms.add(m, {
+          id: id<'BuyerTermsAcceptance'>(0x300 + versionNo),
+          accountId: CUSTOMER,
+          act,
+          orderId: act === 'order' ? id<'Order'>(0x400) : null,
+          versionNo,
+          pageVersionId: id<'StorefrontPageVersion'>(0x500 + versionNo),
+          textHash: `sha256:${'a'.repeat(64)}` as ContentHash,
+          acceptedAt: T0.add({ hours: versionNo }),
+          correlationId: 'buyer-terms',
+        });
+      await accept(1, 'sign-up');
+      await accept(2, 'order');
+      await accept(3, 'order', elsewhere);
+      expect(await facade.adminCustomerConsent(admin(), CUSTOMER)).toMatchObject({
+        value: {
+          terms: { versionNo: 2, act: 'order', acceptedAt: T0.add({ hours: 2 }).toString() },
         },
       });
     });

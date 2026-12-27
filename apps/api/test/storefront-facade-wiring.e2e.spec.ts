@@ -1,4 +1,4 @@
-import { err, ok } from '@mondapac/shared-kernel';
+import { err, ok, Temporal } from '@mondapac/shared-kernel';
 import { anonymousActor } from '@mondapac/shared-kernel/contexts';
 import { testCallContext, testMarketContext } from '@mondapac/shared-kernel/testing';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -14,7 +14,7 @@ import { ViewLiveShowcasesSystem } from '../src/modules/storefront/application/u
 import { ViewLiveShowcases } from '../src/modules/storefront/application/use-cases/view-live-showcases.use-case';
 import { ViewLiveSlides } from '../src/modules/storefront/application/use-cases/view-live-slides.use-case';
 import { ViewServedPlacements } from '../src/modules/storefront/application/use-cases/view-served-placements.use-case';
-import { LEGAL_PAGE_VERSIONS, type LegalPageVersions } from '../src/modules/legal';
+import { LEGAL_PAGE_VERSIONS, type LegalPageVersionHistory } from '../src/modules/legal';
 import { STOREFRONT_FACADE } from '../src/modules/storefront/contracts/storefront.facade';
 import { createTestApp } from './support/test-app';
 
@@ -59,7 +59,7 @@ describe('storefront facade wiring', () => {
     ({ app } = await createTestApp());
     const { deps } = app.get<{ deps: StorefrontDependencies }>(ViewLegalPageVersion);
     const read = jest.spyOn(deps.unitOfWork, 'run').mockResolvedValue(ok(null));
-    const pages = app.get<LegalPageVersions>(LEGAL_PAGE_VERSIONS);
+    const pages = app.get<LegalPageVersionHistory>(LEGAL_PAGE_VERSIONS);
     const market = testMarketContext('AU', 'default');
     const visitor = testCallContext(market, anonymousActor(market));
     expect(await pages.publishedVersion(visitor, 'seller-terms')).toBeNull();
@@ -67,7 +67,9 @@ describe('storefront facade wiring', () => {
     // The jobs that ask sellers to accept a new version run as the system.
     const system = testCallContext(market, 'system');
     expect(await pages.publishedVersion(system, 'seller-terms')).toBeNull();
-    expect(read).toHaveBeenCalledTimes(2);
+    const at = Temporal.Instant.from('2027-01-10T09:00:00Z');
+    expect(await pages.versionReadAt(system, 'terms', at)).toBeNull();
+    expect(read).toHaveBeenCalledTimes(3);
     // A refusal is an error for legal, never "no terms are published".
     read.mockResolvedValue(err({ code: 'database.down' }));
     await expect(pages.publishedVersion(system, 'seller-terms')).rejects.toThrow('database.down');

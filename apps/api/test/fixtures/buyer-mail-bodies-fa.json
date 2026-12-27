@@ -107,6 +107,12 @@
     "notifications.points-change.deliveries": "{reward}: ارسال رایگان در ماه: {after}",
     "notifications.points-change.deliveries-plan": "{reward}: ارسال رایگان مثل طرح",
     "notifications.points-change.life": "امتیازها پس از {after} ماه بدون خرید به‌جای {before} تمام می‌شوند",
-    "notifications.points-change.life-one": "امتیازها پس از ۱ ماه بدون خرید به‌جای {before} تمام می‌شوند"
+    "notifications.points-change.life-one": "امتیازها پس از ۱ ماه بدون خرید به‌جای {before} تمام می‌شوند",
+    "notifications.terms-change.subject": "شرایط استفادهٔ تازهٔ Mondapac",
+    "notifications.terms-change.heading": "شرایط استفادهٔ ما تازه شده است",
+    "notifications.terms-change.opening": "نسخهٔ تازه‌ای از شرایط استفاده را منتشر کرده‌ایم. این نسخه از {day} اجرا می‌شود.",
+    "notifications.terms-change.nothing-to-do": "لازم نیست کاری انجام دهید. سفارش‌هایی که پیش از انتشار آن ثبت کرده‌اید تغییر نمی‌کنند. هر سفارشی که از این پس ثبت کنید زیر نسخهٔ تازه است.",
+    "notifications.terms-change.not-agreed": "اگر با نسخهٔ تازه موافق نیستید، می‌توانید پیش از آن روز حساب خود را حذف کنید.",
+    "notifications.terms-change.button": "خواندن شرایط استفاده"
   }
 }

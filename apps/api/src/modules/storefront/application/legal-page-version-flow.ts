@@ -1,5 +1,5 @@
 import { canonicalJson, ok } from '@mondapac/shared-kernel';
-import type { CallContext, Result } from '@mondapac/shared-kernel';
+import type { CallContext, Result, Temporal } from '@mondapac/shared-kernel';
 import { sha256ContentHash } from '../../../platform/hashing/content-hash';
 import type { LegalPageVersion } from '../../legal';
 import { isLegalPage } from '../domain/templates';
@@ -23,20 +23,26 @@ function textHashOf(version: Pick<VersionRecord, 'placements' | 'layout'>) {
 
 /**
  * Which version of a legal page (terms, privacy, seller terms) people read now, with the hash of its
- * content. Null when none is published or the page is not a legal one.
+ * content; with `at`, the one they read at that instant: a published version is kept and its instant
+ * never changes. Null when none is published or the page is not a legal one.
  */
 export async function legalPageVersion(
   deps: StorefrontDependencies,
   { market }: CallContext,
-  input: { readonly key: string },
+  input: { readonly key: string; readonly at?: Temporal.Instant },
 ): Promise<Result<LegalPageVersion | null, never>> {
   const { pages, clock, unitOfWork } = deps;
   const read = await unitOfWork.run<VersionRecord | null, never>(
     market,
     async () => {
       const page = await pages.findSystemPage(market, input.key);
-      if (page === null || !isLegalPage(page) || !live(page, clock.now())) return ok(null);
-      return ok(await pages.findPublished(market, page.id));
+      if (page === null || !isLegalPage(page) || !live(page, input.at ?? clock.now()))
+        return ok(null);
+      return ok(
+        input.at === undefined
+          ? await pages.findPublished(market, page.id)
+          : await pages.findPublishedAt(market, page.id, input.at),
+      );
     },
     { readOnly: true },
   );

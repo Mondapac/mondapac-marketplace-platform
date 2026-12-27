@@ -141,6 +141,15 @@ const pageOf = (patch: Partial<LawRules> = {}, market: keyof typeof markets = 'A
       },
       lastId: null,
     },
+    {
+      rule: 'buyer-terms-notice',
+      fields: [
+        { name: 'whenTermsChange', options: ['not-told', 'email'] },
+        { name: 'noticeDays', min: 14, max: 90 },
+      ],
+      inForce: { ...starting, values: { whenTermsChange: 'not-told', noticeDays: 14 } },
+      lastId: null,
+    },
   ],
   ...{ versions: [], holds: [], secondAdminRequired: false, proposals: [] },
   ...patch,
@@ -241,7 +250,7 @@ describe('the Rules page', () => {
     expect(screen.getByText('Quiet hours end: 9:00 am')).toBeTruthy();
     expect(screen.getByText('When a new version is published: Ask nobody')).toBeTruthy();
     expect(screen.getByText('Days to accept: 30 days')).toBeTruthy();
-    expect(screen.getAllByText('Starting value')).toHaveLength(10);
+    expect(screen.getAllByText('Starting value')).toHaveLength(11);
     expect(screen.getByText('No rule has been changed yet.')).toBeTruthy();
     cleanup();
     mount(pageOf({}, 'ZZ'));
@@ -268,7 +277,7 @@ describe('the Rules page', () => {
         inForce: { ...row.inForce, values: null, unreadable: true },
       })),
     });
-    expect(screen.getAllByText('Not readable')).toHaveLength(10);
+    expect(screen.getAllByText('Not readable')).toHaveLength(11);
     expect(screen.getByText(/cannot be read, so nothing uses it now/)).toBeTruthy();
   });
 
@@ -438,6 +447,30 @@ describe('the Rules page', () => {
     expect(await screen.findByText('Warn from: from 80% to 90%.')).toBeTruthy();
     expect(screen.getByText(/No email is sent/)).toBeTruthy();
     expect(sentTo(PREVIEW)[0]?.[2]).toMatchObject({ values: after });
+  });
+
+  it('says what each choice about new Terms of use does to buyers', async () => {
+    for (const [after, text] of [
+      ['email', /announced by email to registered buyers/],
+      ['not-told', /Buyers get no email about a new version/],
+    ] as const) {
+      mount();
+      press('Change Tell buyers about new Terms of use');
+      fireEvent.click(screen.getByRole('radio', { name: /Send an email/ }));
+      type('Start day', '2027-03-01');
+      call.mockResolvedValueOnce(
+        ok(
+          preview({
+            ...{ rule: 'buyer-terms-notice', noticeHours: 72 },
+            before: { whenTermsChange: 'not-told', noticeDays: 14 },
+            after: { whenTermsChange: after, noticeDays: 14 },
+          }),
+        ),
+      );
+      press('Check change');
+      expect(await screen.findByText(text)).toBeTruthy();
+      cleanup();
+    }
   });
 
   it('asks for a choice where the Market has no rule yet', () => {

@@ -10360,6 +10360,10 @@
           "body": "The seller panel shows only text and questions. Remove the parts below before you publish. In \"Image and text\" you can remove just the picture. If the rule \"Sellers accept new Seller terms\" stops sales, stores that cannot accept lose their sales too.",
           "new-version": "Every version you publish is a new version for sellers",
           "new-version-body": "Also after a small correction. Whether sellers are asked to accept it, and what happens if they don't, is set under Settings > Law & tax > Rules."
+        },
+        "buyer-terms": {
+          "title": "Every version you publish is a new version for buyers",
+          "body": "Also after a small correction. Whether buyers get an email about it is set under Settings > Law & tax > Rules. Each buyer's accepted version is recorded."
         }
       },
       "settings": {
@@ -16881,6 +16885,12 @@
         "granted": "Granted",
         "not-granted": "Not granted",
         "kinds": "Kinds: {kinds}"
+      },
+      "terms": {
+        "title": "Terms of use",
+        "none": "No accepted version recorded yet.",
+        "sign-up": "Accepted version {version} when signing up, {time}",
+        "order": "Accepted version {version} with an order, {time}"
       },
       "email-kind": {
         "offers": "Offers and coupons",
@@ -28134,6 +28144,13 @@
         "effect-remind-only": "Within about 15 minutes of the start, the first sellers who have not accepted the published version are asked by email and in the seller panel. Stores stopped by this rule can sell again at once.",
         "effect-stop-sales": "Within about 15 minutes of the start, the first sellers who have not accepted the published version are asked by email and in the seller panel. If a seller does not accept in time, buyers can't buy from it.",
         "too-early": "A stronger choice or fewer days needs {days, plural, one {# day} other {# days}} of notice, so that a mistake can be cancelled before sellers are told. The earliest it can start is {day}."
+      },
+      "buyer-terms-notice": {
+        "name": "Tell buyers about new Terms of use",
+        "about": "What happens when you publish a new version of the Terms of use. Buyers are never asked to accept again. The starting value tells nobody.",
+        "effect-not-told": "Buyers get no email about a new version. Which version a buyer accepted is still recorded.",
+        "effect-email": "A new version published in the last 30 days is announced by email to registered buyers, 24 hours after it was published at the earliest.",
+        "too-early": "Switching the email on, or fewer days, needs {days, plural, one {# day} other {# days}} of notice, so that a mistake can be cancelled before buyers are told. The earliest it can start is {day}."
       }
     },
     "field": {
@@ -28305,6 +28322,24 @@
         "name": "Reminder before the end",
         "label": "Reminder before the end (days)",
         "help": "One reminder email goes out this many days before the last day ends."
+      },
+      "whenTermsChange": {
+        "name": "When a new version is published",
+        "label": "When a new version is published",
+        "help": "Every version you publish counts as new, also a small correction. The first version is never announced.",
+        "option": {
+          "not-told": "Tell nobody",
+          "email": "Send an email"
+        },
+        "option-help": {
+          "not-told": "Buyers see the new version only on the site.",
+          "email": "Buyers who signed up before it was published and confirmed their email get one email. They can't opt out of it."
+        }
+      },
+      "noticeDays": {
+        "name": "Days of notice",
+        "label": "Days of notice",
+        "help": "The email names the day the new version applies from. It is at least this many full days after the email."
       }
     },
     "messages": "{count, plural, one {{number} message} other {{number} messages}}",

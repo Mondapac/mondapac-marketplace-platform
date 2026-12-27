@@ -248,6 +248,15 @@ const page: LawRules = {
       },
       lastId: null,
     },
+    {
+      rule: 'buyer-terms-notice',
+      fields: [
+        { name: 'whenTermsChange', options: ['not-told', 'email'] },
+        { name: 'noticeDays', min: 14, max: 90 },
+      ],
+      inForce: { ...starting, values: { whenTermsChange: 'not-told', noticeDays: 14 } },
+      lastId: null,
+    },
   ],
   versions: history,
   holds: history.length > 0 ? holds : [],
