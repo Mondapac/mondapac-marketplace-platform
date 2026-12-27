@@ -66,6 +66,18 @@ export interface FactStore {
     readonly items: readonly { readonly orderId: string; readonly sellerOrderId: string }[];
     readonly next: string | null;
   }>;
+  /**
+   * The paid seller orders recorded before the columns of Mondapac's own tax, by seller order id after
+   * `after`, at most `limit` (the own-tax pass of the backfill). `next` as above.
+   */
+  sellerOrdersMissingOwnTax(
+    market: MarketContext,
+    after: string | null,
+    limit: number,
+  ): Promise<{
+    readonly items: readonly { readonly orderId: string; readonly sellerOrderId: string }[];
+    readonly next: string | null;
+  }>;
   /** What a stored tax fact never changes, or null when it is not recorded yet. */
   sellerTaxIdentity(
     market: MarketContext,
@@ -122,6 +134,7 @@ export class ReportingFactConflict extends Error {
       | 'seller-tax'
       | 'delivery-cost'
       | 'courier-invoice'
+      | 'fee-charge'
       | 'order-net-revenue'
       | 'platform-credit'
       | 'discount-use',

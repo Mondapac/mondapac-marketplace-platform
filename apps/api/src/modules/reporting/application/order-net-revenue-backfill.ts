@@ -10,6 +10,7 @@ import {
 import {
   ADMIN_CREDITS_BACKFILL_KIND,
   DELIVERY_COSTS_BACKFILL_KIND,
+  FEE_CHARGES_BACKFILL_KIND,
   LEDGER_BACKFILL_KIND,
   NET_REVENUE_BACKFILL_KIND,
   POINTS_CREDITS_BACKFILL_KIND,
@@ -65,12 +66,15 @@ const CREDIT_SOURCES = {
   [POINTS_CREDITS_BACKFILL_KIND]: 'wallet-points',
 } as const satisfies Partial<Record<BackfillKind, PlatformCreditSource>>;
 
-type BackfilledKind = typeof NET_REVENUE_BACKFILL_KIND | keyof typeof CREDIT_SOURCES;
+type BackfilledKind =
+  typeof NET_REVENUE_BACKFILL_KIND | typeof FEE_CHARGES_BACKFILL_KIND | keyof typeof CREDIT_SOURCES;
 
 /**
  * The kinds in the order they run, each with the backfills that must have ended before it starts.
  * An order adds up reporting's own sales, ledger and delivery facts, so its history comes after
- * theirs; the credits need nothing, and go first because they are few.
+ * theirs; the credits need nothing, and go first because they are few. The fees (tax section, PR 2.2)
+ * are copied whenever an order is recorded, so their pass reads the orders once more, for those that
+ * were recorded before the fees had a table.
  */
 export const NET_REVENUE_BACKFILLS: readonly {
   readonly kind: BackfilledKind;
@@ -83,6 +87,7 @@ export const NET_REVENUE_BACKFILLS: readonly {
     kind: NET_REVENUE_BACKFILL_KIND,
     after: ['seller-orders', LEDGER_BACKFILL_KIND, DELIVERY_COSTS_BACKFILL_KIND],
   },
+  { kind: FEE_CHARGES_BACKFILL_KIND, after: [NET_REVENUE_BACKFILL_KIND] },
 ];
 
 async function writePage(
@@ -91,7 +96,7 @@ async function writePage(
   { kind, until, after }: BackfillProgress<BackfilledKind>,
 ): Promise<Result<PageWritten, SourceUnavailable>> {
   const window: SourceWindow = { from: null, to: until };
-  if (kind === NET_REVENUE_BACKFILL_KIND) {
+  if (kind === NET_REVENUE_BACKFILL_KIND || kind === FEE_CHARGES_BACKFILL_KIND) {
     const page = await deps.sources.ordersChanged(context, 'orders', window, after);
     if (!page.ok) return page;
     if (!movesOn(page.value.next, after)) return cursorStuck(kind);

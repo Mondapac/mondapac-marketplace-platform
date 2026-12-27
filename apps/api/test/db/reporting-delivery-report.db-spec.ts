@@ -386,6 +386,7 @@ describe.each(TEST_MARKETS)('the delivery cost report in market %s (database)', 
         fleet: 'zoom2u',
         issuedOn: issuedOn as never,
         unplaced: { charges, amount: minor(amount) },
+        billed: { amount: minor(amount), tax: null },
       },
       readAt: NOW,
     });

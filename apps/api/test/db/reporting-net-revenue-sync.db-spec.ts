@@ -37,6 +37,7 @@ import { expectSystemOnly, openGate } from '../support/system-only-denial';
 import { TEST_MARKETS } from '../support/test-config';
 import { createPersistence, gate, marketOf, type Persistence } from './persistence-support';
 import { netRevenueSyncTestDatabaseUrl } from './test-database';
+import { feeChargeOf } from '../support/fee-charge';
 
 // How net revenue stays right on PostgreSQL (net revenue, PR 2.2), for both Market fixtures, as the
 // application role: the event worker, the nightly check and the history backfill. The owners are in
@@ -120,7 +121,10 @@ describe.each(TEST_MARKETS)('keeping net revenue right in market %s (database)',
         value:
           order.fee === null
             ? { state: 'waiting', charges: [] }
-            : { state: 'read', charges: order.fee === 0n ? [] : [{ amount: order.fee, currency }] },
+            : {
+                state: 'read',
+                charges: order.fee === 0n ? [] : [feeChargeOf(order.fee, currency)],
+              },
         readAt,
       },
       disputes: {
@@ -549,13 +553,14 @@ describe.each(TEST_MARKETS)('keeping net revenue right in market %s (database)',
       const startedAt = clock.now();
       clock.advance(Temporal.Duration.from({ minutes: 5 }));
       expect(await backfill()).toEqual(
-        ok({ orders: 100, credits: 0, failedFacts: 1, pages: 2, finished: true }),
+        // Each order twice: for its net revenue, then for the fees of orders recorded without them.
+        ok({ orders: 200, credits: 0, failedFacts: 2, pages: 4, finished: true }),
       );
       expect(await rowOf(history[100]!)).toMatchObject({ status: 'counted', netAmount: NET });
       expect(await rowOf(refused.orderId)).toBeNull();
       // Every page had the end fixed by the first try, also after the clock moved on.
       const ends = windows.filter(({ name }) => name === 'orders').map(({ window }) => window.to);
-      expect(ends.every((to) => to.equals(startedAt))).toBe(true);
+      expect([...new Set(ends.map(String))]).toEqual([String(startedAt), String(clock.now())]);
 
       const row = await rowOf(history[100]!);
       windows = [];

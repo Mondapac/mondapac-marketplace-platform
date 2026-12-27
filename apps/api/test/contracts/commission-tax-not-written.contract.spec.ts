@@ -150,6 +150,7 @@ describe('nothing writes the tax on the commission yet', () => {
       'apps/api/src/modules/commission-payouts/presentation/commission-payouts.dto.ts',
       'apps/api/src/modules/reporting/domain/ledger.ts',
       // The nightly check of the payouts with the ledger: a SELECT (accounting 1.4).
+      // The SELECT behind the report of Mondapac's own GST (tax PR 2.2); the scan above holds it to that.
       'apps/api/src/platform/persistence/named-statements.ts',
     ]);
     expect(naming([...packages, ...scripts], /commission-tax/)).toEqual([]);
