@@ -414,6 +414,8 @@ Panel only: no API change, no migration.
 - **Holds.** A hold on `seller-applications` stops all of it. While `tax-status-evidence` is on hold or cannot be read, an
   application with a GST evidence file stays, whole. Both are asked again before each seller. An upload that was never
   used for a change is no evidence yet: its own sweep deletes it after a day, also on hold.
+  A hold stops the next seller, not one already marked as purged: the deletions in the other modules (products, prices,
+  certificates, lists, terms, accounts) follow from the event and finish, so that no half of an application is left.
 - **Emergency stop, without a release:** put `seller-applications` on legal hold (Settings > Rules).
   `SELLER_DRAFTING_BEFORE_APPROVAL=off` closes drafting only; the purge goes on.
 - **Before the first release with `purge: true`, AU included, and before another Market:** migrate, then stop every older
