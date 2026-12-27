@@ -10,8 +10,10 @@ const STARTING_KEYS = new RegExp(
   `\\b(${[
     ...['limitsMinor', 'yearStartMonth', 'taxEvidenceRetentionDays', 'applicationRetention'],
     ...['signInRecordRetentionDays', 'unverifiedAccountRetentionDays', 'erasedEmailMarkDays'],
-    'platformDiscountEffect',
-  ].join('|')})\\b`,
+    ...['platformDiscountEffect', 'marketingMail'],
+  ].join(
+    '|',
+  )})\\b|\\bpromotions\\??\\.wasPrice\\b|\\bwasPrice\\??\\.(?:windowDays|minDaysAtPrice)\\b`,
 );
 /** Where the key is declared, where it becomes a starting value, and pages that show the rule in force. */
 const MAY_NAME = [

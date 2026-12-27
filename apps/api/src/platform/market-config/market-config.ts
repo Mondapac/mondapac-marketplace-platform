@@ -2498,7 +2498,7 @@ const marketSchema = z
      * active fewer days than this, or a discount above this share, needs approval before the
      * promotion goes live (AU 30 days, 50 %). `wasPrice`: a struck-through earlier price is
      * allowed only if the product sold at that price on at least `minDaysAtPrice` of the last
-     * `windowDays` days (AU 28 of 90). `maxActivePromotionsPerSeller`: the most promotions one seller
+     * `windowDays` days (AU 28 of 90); a starting value only (ADR-0076). `maxActivePromotionsPerSeller`: the most promotions one seller
      * may have active or waiting for approval at once (AU 50), which also bounds what a quote reads. What the
      * tax adviser has not answered yet is not here: an admin records the answers in the panel
      * (`tax`, ADR-0073 decision 4). `giftWithPurchase` (absent means off): gifts with
@@ -2544,7 +2544,7 @@ const marketSchema = z
         newSellerDays: z.number().int().min(0).max(365),
         priorApprovalDiscountBps: z.number().int().min(1).max(10000),
         wasPrice: z.strictObject({
-          windowDays: z.number().int().min(1).max(365),
+          windowDays: z.number().int().min(30).max(365),
           minDaysAtPrice: z.number().int().min(1).max(365),
         }),
         giftWithPurchase: z.boolean().optional(),
@@ -2864,7 +2864,8 @@ const marketSchema = z
         /**
          * The daily quiet hours of every marketing mail (marketing plan PR 5.3), `HH:mm` in the
          * Market's time zone; the window may pass midnight. No marketing mail leaves from
-         * `quietFrom` until `quietUntil`. Without this section the Market sends none at all.
+         * `quietFrom` until `quietUntil`. Without this section the Market sends none at all. A
+         * starting value only (ADR-0076).
          */
         marketingMail: z
           .strictObject({ quietFrom: clockTime, quietUntil: clockTime })

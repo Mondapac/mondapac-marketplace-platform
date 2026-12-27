@@ -24,7 +24,14 @@ export type RetentionRuleCode =
   | 'behaviour'
   | 'diet-reports';
 export type LawRuleCode =
-  'invoice-limits' | 'tax-year' | 'platform-discount-tax' | RetentionRuleCode;
+  | 'invoice-limits'
+  | 'tax-year'
+  | 'platform-discount-tax'
+  | 'was-price'
+  | 'marketing-mail'
+  | 'points-notice'
+  | 'plan-notice'
+  | RetentionRuleCode;
 /** Whole numbers (amounts in minor units of the Market's currency) or an option, by field name. */
 export type LawRuleValues = Readonly<Record<string, number | string>>;
 

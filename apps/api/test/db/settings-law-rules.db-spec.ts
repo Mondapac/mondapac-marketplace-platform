@@ -86,13 +86,16 @@ describe.each(TEST_MARKETS)('law and tax rules in market %s (database)', (code) 
   it('takes exactly the limits of the registry for every rule', async () => {
     for (const rule of LAW_RULE_NAMES) {
       const { fields } = LAW_RULES[rule];
-      const values = (pick: 'min' | 'max') =>
-        Object.fromEntries(
+      const values = (pick: 'min' | 'max'): Record<string, number | string> => ({
+        ...Object.fromEntries(
           fields.map((field) => [
             field.name,
             'options' in field ? field.options.at(pick === 'min' ? 0 : -1)! : field[pick],
           ]),
-        );
+        ),
+        // Quiet hours never start and end at the same time.
+        ...(rule === 'marketing-mail' ? { quietFrom: 1 } : {}),
+      });
       // Taken, and then undone: the table keeps every row.
       const fits = async (candidate: unknown) => {
         await app.query('BEGIN');
@@ -132,12 +135,13 @@ describe.each(TEST_MARKETS)('law and tax rules in market %s (database)', (code) 
       expect(await fits(null)).toBe(false);
     }
     await expect(insert({ rule: 'gst-rate' })).rejects.toMatchObject({ code: CHECK });
-    await expect(
-      insert({
-        rule: 'invoice-limits',
-        values: { requiredMinor: 2, buyerDetailsMinor: 1 },
-      }),
-    ).rejects.toMatchObject({ code: CHECK });
+    for (const [rule, values] of [
+      ['invoice-limits', { requiredMinor: 2, buyerDetailsMinor: 1 }],
+      ['was-price', { windowDays: 30, minDaysAtPrice: 31 }],
+      ['marketing-mail', { maxMessages: 1, perDays: 7, quietFrom: 60, quietUntil: 60 }],
+    ] as const) {
+      await expect(insert({ rule, values })).rejects.toMatchObject({ code: CHECK });
+    }
   });
 
   it('refuses a start or a decision that is not now or ahead', async () => {

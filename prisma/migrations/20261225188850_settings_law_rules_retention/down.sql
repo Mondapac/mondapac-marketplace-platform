@@ -28,7 +28,8 @@ ALTER TABLE "settings"."law_rule_versions"
   DROP CONSTRAINT "law_rule_versions_diet_reports_check",
   DROP CONSTRAINT "law_rule_versions_rule_check",
   ADD CONSTRAINT "law_rule_versions_rule_check" CHECK (
-    "rule" IN ('invoice-limits', 'platform-discount-tax', 'tax-status-evidence', 'tax-year'));
+    "rule" IN ('invoice-limits', 'marketing-mail', 'plan-notice', 'platform-discount-tax', 'points-notice',
+      'tax-status-evidence', 'tax-year', 'was-price'));
 
 CREATE OR REPLACE FUNCTION "catalog"."product_diet_reports_guard"() RETURNS trigger
 LANGUAGE plpgsql AS $$

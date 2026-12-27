@@ -109,6 +109,7 @@ const PROGRAM: PointsProgram = {
     lossNoticeOn: scenario !== 'refused',
   },
   earliestWorseStart: '2027-02-26',
+  noticeDays: 60,
   activitiesGiven: first ? 0 : 128_450,
   enabled: false,
   taxConfirmed: scenario === 'viewer',

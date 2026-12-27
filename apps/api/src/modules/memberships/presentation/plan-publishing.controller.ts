@@ -145,8 +145,8 @@ export class AdminPlanPublishingController {
     description:
       'draftVersion is the draft.version the admin reviewed; a draft saved since is 409 ' +
       'memberships.conflict. With endsAt the version before goes back up then. A change that is worse ' +
-      "for members starts 30 days ahead at the earliest (startsAt: notice). Times are in the program's " +
-      'zone.' +
+      'for members starts the days of notice (`noticeDays` of the check) ahead at the earliest ' +
+      "(startsAt: notice). Times are in the program's zone." +
       CODE +
       MANAGE,
   })
