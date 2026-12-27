@@ -48,10 +48,10 @@ Names only, set as server environment secrets, never in the repository:
 
 ## A key saved in the admin panel (ADR-0080)
 
-1. Mark the service as **Leaked** (until the page exists: `POST settings/admin/connections/<service>/leaked`). It goes off
-   on every server within 15 seconds, every stored set is erased, and the environment's value stays ignored.
-   **ABN Lookup until its page is released (Connections PR 2):** the sellers module still reads `ABR_LOOKUP_GUID` itself, so
-   also take that variable out of the API and the worker and restart them.
+1. In **Settings > Connections**, open the service, select **Remove key**, then **It leaked**. It goes off on every server
+   within 15 seconds, every stored set is erased, and the environment's value stays ignored. ABN Lookup too: since
+   Connections PR 2 the sellers module reads its key only through the port `CONNECTIONS`. Without the page:
+   `POST settings/admin/connections/<service>/leaked`.
 2. Revoke the key at the provider. Do this also when the page says it is erased: database backups can still hold the
    sealed set, and a leaked key works outside our site.
 3. Enter the new key. Changing the environment variable alone does nothing while the panel has a row for the service.

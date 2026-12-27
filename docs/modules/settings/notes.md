@@ -576,8 +576,7 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
 ## Connections: keys of outside services (ADR-0080, PR 1, 2026-12-27)
 
 - The store, the sealing and the reader port are `platform/connections`; permissions, use cases, audit, event and routes are here.
-  **No page yet** (PR 2). First service: `abn-lookup`; sellers still read `ABR_LOOKUP_GUID` until PR 2, so a key saved now
-  changes nothing.
+  Page: `apps/admin/src/connections` (PR 2, below). First service: `abn-lookup`, read by sellers through `CONNECTIONS`.
 - Routes `settings/admin/connections`: the list, the history of a service, a draft, apply, restore, remove, leaked. Keys
   `settings.connections.view` and `settings.connections.manage`, both protected.
 - **Off by default:** without `CONNECTION_KEY_WRAPPER` nothing can be saved (`settings.connections-no-key-store`).
@@ -594,7 +593,23 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
   same holds for each service added later.
 - A draft, an apply and a command take the lock `settings.lock-connection` (class 1716) before they read.
 - A service for the whole site cannot be saved or restored on a stack with two Markets, but it can be taken away.
-- A new service: a file in `platform/connections/services/`, its code in `CONNECTION_SERVICE_CODES` here and in
-  `notifications`, the panel's notice type and text, and the two catalogue snapshots. A test compares the three lists on
+- A new service: a file in `platform/connections/services/` (with a `probe`, when it can be tested), its code in
+  `CONNECTION_SERVICE_CODES` here and in `notifications`, its switch in the map of `settings.module.ts` when it has one,
+  an entry in `apps/admin/src/connections/services.ts`, its words under `connections.service.<code>`, the panel's notice
+  type and text, its row in the help page `apps/docs/.../admin/settings/connections.md`, and the two catalogue snapshots. A test compares the three lists on
   the server only; the panel's text falls back to "an outside service". A field added to a service makes its saved sets
   unreadable: they are entered again.
+
+### The page and the test (PR 2, 2026-12-27)
+
+- **A test** is one request of the service's `probe`: https, a fixed host, no redirect, 5 s, 64 KiB, no retry. The log says the
+  service and the outcome only. `POST .../<service>/test` tests the key in use; a draft and a restore are tested first.
+- **Outcomes:** `working`, `refused`, `no-answer`. A refused key is never stored (409 `settings.connection-refused`). With no
+  answer nothing is stored either (409 `settings.connection-no-answer`), unless the request says `acceptUnchecked: true`.
+- **Limits:** 10 tests an hour for one admin and service, 30 for one Market and service; they do not use up the sellers'
+  register budget. A test that failed counts too.
+- `platform.service_connection_checks` holds the last outcome of each set, and one of the server's own value. No value, no
+  answer of the service.
+- **Check ABNs automatically** is the runtime setting `seller-register-lookup` with a two-step code, on the Seller sign-up
+  page. API and worker follow it (`FollowedBusinessRegisterSwitch`, 15 s). Its start value is
+  `sellers.registerLookup.enabled` of the Market file.

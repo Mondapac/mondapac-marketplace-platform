@@ -235,7 +235,7 @@ describe.each(TEST_MARKETS)('LiveConnections in market %s', (code) => {
     const during: string[] = [];
     const real = vault.open.bind(vault);
     jest.spyOn(vault, 'open').mockImplementation((...args) => {
-      during.push(seen()!);
+      during.push(seen());
       return real(...args);
     });
     await live.refresh();

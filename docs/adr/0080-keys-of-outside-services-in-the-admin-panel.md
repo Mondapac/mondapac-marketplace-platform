@@ -51,7 +51,9 @@ back to a browser; ADR-0052 decision 9 (a new key needs a restart). CLAUDE.md R7
 ### 4. Whole site or one Market
 A service says whether each Market has its own set or the whole stack shares one. A shared set is refused on a stack
 that hosts more than one Market: a permission of one Market must not change another's. That covers saving, confirming
-and restoring. Removing it or marking it as leaked is always possible, from the Market that holds the row. The rest waits for a permission of
+and restoring. Removing it or marking it as leaked is always possible, from the Market that holds the row; while no row
+exists, any Market can switch the environment's value off for all of them, and it cannot be saved again on that stack
+until the permission exists. So no `site` service is declared on such a stack before it. The rest waits for a permission of
 the whole stack (FE-20261227-connections-stack-permission).
 
 ### 5. How a module reads it
