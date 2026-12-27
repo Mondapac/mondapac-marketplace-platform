@@ -8,6 +8,7 @@ import {
   type SellerSettingChangeInput,
   type SellerSettingPreview,
 } from '../seller-setting-flow';
+import { PAYOUT_TERMS_SCOPE } from '../seller-setting-scope';
 
 export type { SellerSettingPreview };
 
@@ -30,6 +31,6 @@ export class PreviewSellerSetting extends UseCase<
   }
 
   protected handle(context: CallContext, input: SellerSettingChangeInput) {
-    return previewSellerSetting(this.deps, context, input);
+    return previewSellerSetting(this.deps, context, PAYOUT_TERMS_SCOPE, input);
   }
 }

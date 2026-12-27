@@ -1,6 +1,6 @@
 import { auditField, defineAuditAction } from '@mondapac/shared-kernel';
 import { MARKET_COMMISSION_SETTINGS } from './market-commission-change';
-import { PAYOUT_SETTINGS } from './payout-settings';
+import { SELLER_SETTINGS } from './seller-setting';
 import { TERMS_CHANGE_REASONS } from './payout-terms';
 import { HOLD_REASONS, RELEASE_REASONS } from './payout-hold';
 import type { RewardCloseReason, RewardSourcePart } from './commission-reward';
@@ -342,13 +342,13 @@ export const MarketCommissionStarted = defineAuditAction({
   },
 });
 
-/** The audit target type of one dated version of a seller's own payout term (ADR-0077). */
+/** The audit target type of one dated version of a seller's own payout term or commission rate (ADR-0077). */
 export const SELLER_SETTING_VERSION_TARGET = 'commission-payouts.seller-setting-version';
 
 /** One seller's setting as audited; no number: the Market's value. */
 const sellerSetting = {
   sellerId: auditField.id(),
-  setting: auditField.enumOf(PAYOUT_SETTINGS),
+  setting: auditField.enumOf(SELLER_SETTINGS),
   number: auditField.optional(auditField.integer()),
 };
 const sellerSettingDecision = {
@@ -357,7 +357,7 @@ const sellerSettingDecision = {
   stepUpVerifiedAt: auditField.instant(),
 };
 
-/** An admin scheduled another payout term for one seller; `worseForSeller`: the seller is told ahead. */
+/** An admin scheduled another value for one seller; `worseForSeller`: the seller is told ahead. */
 export const SellerSettingScheduled = defineAuditAction({
   action: 'commission-payouts.seller-setting.schedule',
   targetType: SELLER_SETTING_VERSION_TARGET,
@@ -375,7 +375,7 @@ export const SellerSettingScheduled = defineAuditAction({
   },
 });
 
-/** An admin cancelled a seller's scheduled payout term before its start. */
+/** An admin cancelled a seller's scheduled change before its start. */
 export const SellerSettingCancelled = defineAuditAction({
   action: 'commission-payouts.seller-setting.cancel',
   targetType: SELLER_SETTING_VERSION_TARGET,
@@ -386,12 +386,12 @@ export const SellerSettingCancelled = defineAuditAction({
   },
   after: {
     sellerId: auditField.id(),
-    setting: auditField.enumOf(PAYOUT_SETTINGS),
+    setting: auditField.enumOf(SELLER_SETTINGS),
     ...sellerSettingDecision,
   },
 });
 
-/** A seller's scheduled payout term came into force; written by a job shortly after its start. */
+/** A seller's scheduled change came into force; written by a job shortly after its start. */
 export const SellerSettingStarted = defineAuditAction({
   action: 'commission-payouts.seller-setting.start',
   targetType: SELLER_SETTING_VERSION_TARGET,
@@ -400,7 +400,7 @@ export const SellerSettingStarted = defineAuditAction({
 });
 
 /**
- * A reviewer rejected, or its author withdrew, a seller's payout term in Admin Inbox › System requests:
+ * A reviewer rejected, or its author withdrew, a seller's own value in Admin Inbox › System requests:
  * before its start it was cancelled (`cancelled`), after it the value before was scheduled again, with
  * the wait any change has. The target is the version that was cancelled or added.
  */

@@ -86,7 +86,6 @@ export class MemoryCommissionVersions implements MarketCommissionRepository {
 
 export class MemoryPreview implements CommissionPreviewReader {
   sales: CommissionedSales[] = [];
-  ownRate: Id<'Seller'>[] = [];
   readonly asked: { readonly currency: string; readonly since: string }[] = [];
 
   salesSince(
@@ -95,8 +94,5 @@ export class MemoryPreview implements CommissionPreviewReader {
   ) {
     this.asked.push({ currency, since: since.toString() });
     return Promise.resolve(this.sales);
-  }
-  ownRateSellers() {
-    return Promise.resolve(this.ownRate);
   }
 }

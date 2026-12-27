@@ -1,15 +1,4 @@
-import {
-  Body,
-  Controller,
-  Get,
-  Header,
-  HttpCode,
-  Logger,
-  Param,
-  Post,
-  Req,
-  type HttpException,
-} from '@nestjs/common';
+import { Body, Controller, Get, Header, HttpCode, Logger, Param, Post, Req } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiBody,
@@ -25,7 +14,7 @@ import {
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
-import type { CallContext, Result } from '@mondapac/shared-kernel';
+import type { CallContext } from '@mondapac/shared-kernel';
 import type { Request } from 'express';
 import { Call } from '../../../platform/call-context/call-context.decorator';
 import { CSRF_HEADER } from '../../../platform/call-context/csrf';
@@ -37,7 +26,7 @@ import { CancelSellerSetting } from '../application/use-cases/cancel-seller-sett
 import { PreviewSellerSetting } from '../application/use-cases/preview-seller-setting.use-case';
 import { ScheduleSellerSetting } from '../application/use-cases/schedule-seller-setting.use-case';
 import { ViewSellerPayoutTerms } from '../application/use-cases/view-seller-payout-terms.use-case';
-import { closedBody, refusal } from './http-answers';
+import { answered, closedBody } from './http-answers';
 import {
   CancelSellerSettingRequest,
   ScheduleSellerSettingRequest,
@@ -115,7 +104,7 @@ export class AdminPayoutTermsController {
     @Param('sellerId') sellerId: string,
   ): Promise<SellerPayoutTermsBody> {
     return sellerPayoutTermsBody(
-      await this.#answer('view-seller-payout-terms-route', context, null, () =>
+      await answered(this.#logger, 'view-seller-payout-terms-route', context, null, () =>
         this.view.execute(context, { sellerId }),
       ),
     );
@@ -148,7 +137,8 @@ export class AdminPayoutTermsController {
     @Body() body: Record<string, unknown>,
   ): Promise<SellerSettingPreviewBody> {
     return sellerSettingPreviewBody(
-      await this.#answer(
+      await answered(
+        this.#logger,
         'preview-seller-setting-route',
         context,
         closedBody(request, body, CHANGE),
@@ -185,7 +175,8 @@ export class AdminPayoutTermsController {
     @Body() body: Record<string, unknown>,
   ): Promise<SellerSettingScheduledBody> {
     return sellerSettingScheduledBody(
-      await this.#answer(
+      await answered(
+        this.#logger,
         'schedule-seller-setting-route',
         context,
         closedBody(request, body, [...CHANGE, 'reason']),
@@ -229,30 +220,12 @@ export class AdminPayoutTermsController {
     @Param('versionId') versionId: string,
     @Body() body: Record<string, unknown>,
   ): Promise<SellerSettingRefBody> {
-    return this.#answer(
+    return answered(
+      this.#logger,
       'cancel-seller-setting-route',
       context,
       closedBody(request, body, ['reason']),
       () => this.cancelChange.execute(context, { ...body, sellerId, versionId }),
     );
-  }
-
-  /** One log line per call: the outcome code, never a value or a reason. */
-  async #answer<T, E extends { readonly code: string }>(
-    route: string,
-    context: CallContext,
-    unusable: HttpException | null,
-    run: () => Promise<Result<T, E>>,
-  ): Promise<T> {
-    if (unusable !== null) throw unusable;
-    const result = await run();
-    this.#logger.log({
-      msg: `commission-payouts.${route}`,
-      outcome: result.ok ? 'done' : result.error.code,
-      marketId: context.market.marketId,
-      correlationId: context.correlationId,
-    });
-    if (!result.ok) throw refusal(result.error, context, this.#logger);
-    return result.value;
   }
 }

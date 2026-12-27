@@ -1,7 +1,7 @@
 import { defineEvent, eventField } from '@mondapac/shared-kernel';
 import type { EventDefinition } from '@mondapac/shared-kernel';
 import { MARKET_COMMISSION_SETTINGS } from './market-commission-change';
-import { PAYOUT_SETTINGS } from './payout-settings';
+import { SELLER_SETTINGS } from './seller-setting';
 
 /**
  * A seller order is on hold because a payment of its order was disputed (package 8b): written once
@@ -110,7 +110,7 @@ export const MarketCommissionDecided = defineEvent({
 });
 
 /**
- * A change of one seller's own payout terms was scheduled, cancelled or came into force (ADR-0077): every
+ * A change of one seller's own payout terms or commission rate was scheduled, cancelled or came into force (ADR-0077): every
  * admin who may change them is told at once. No value, name or reason. The aggregate is the version:
  * scheduled is 1, and either cancelled or started is 2.
  */
@@ -120,7 +120,7 @@ export const SellerSettingDecided = defineEvent({
   payload: {
     versionId: eventField.id(),
     sellerId: eventField.id(),
-    setting: eventField.enumOf(PAYOUT_SETTINGS),
+    setting: eventField.enumOf(SELLER_SETTINGS),
     decision: eventField.enumOf(MARKET_COMMISSION_DECISIONS),
   },
 });

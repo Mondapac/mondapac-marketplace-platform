@@ -3,8 +3,8 @@
 // insert-only guard and the grants are hand-written in the migration. Money is minor units
 // (BigInt) plus a currency; a rate is a whole number of basis points (1500 = 15 %).
 
-/// A seller's own commission rate, set by an admin; it replaces the Market rate (Market config)
-/// for orders placed after the change. A seller without a row is on the Market rate.
+/// History: the sellers' own commission rates until they became dated settings (ADR-0077, PR 5). The
+/// application neither reads nor writes it; the rates are in seller_setting_versions.
 model CommissionPayoutsSellerCommissionRate {
   marketId  String   @map("market_id") @db.VarChar(8)
   sellerId  String   @map("seller_id") @db.Uuid
@@ -81,8 +81,8 @@ model CommissionPayoutsMarketCommissionStart {
   @@schema("commission_payouts")
 }
 
-/// One value of a seller of its own as dated versions (ADR-0077; commission and payout settings PR 3): the
-/// payout terms that differ from the Market's. The same chain, triggers and rules as
+/// One value of a seller of its own as dated versions (ADR-0077; commission and payout settings PR 3 and 5):
+/// the payout terms and the commission rate that differ from the Market's. The same chain, triggers and rules as
 /// `market_commission_versions`, once per seller and setting. No row: the Market's value holds.
 model CommissionPayoutsSellerSettingVersion {
   id           String    @id @db.Uuid

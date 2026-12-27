@@ -10,10 +10,12 @@ import {
   type DatedPayoutNumbers,
   type PayoutSetting,
 } from '../domain/payout-settings';
-import type { SellerSettingVersion } from '../domain/seller-setting';
-
-/** The rows of the payout settings: the table may hold other settings of a seller too. */
-const PAYOUT_ROWS = { setting: { in: [...PAYOUT_SETTINGS] } };
+import {
+  isSellerSetting,
+  SELLER_RATE_SETTING,
+  type SellerSetting,
+  type SellerSettingVersion,
+} from '../domain/seller-setting';
 
 type Row = CommissionPayoutsSellerSettingVersion;
 
@@ -26,7 +28,7 @@ const FOLLOWED_BATCH = 1_000;
 
 function toVersion(row: Row): SellerSettingVersion {
   const { setting, cancelledAt, cancelledBy, cancelReason } = row;
-  if (!isPayoutSetting(setting)) throw new Error('commission-payouts.seller-setting-invalid');
+  if (!isSellerSetting(setting)) throw new Error('commission-payouts.seller-setting-invalid');
   return {
     id: row.id as Id<'SellerSettingVersion'>,
     sellerId: row.sellerId as Id<'Seller'>,
@@ -69,7 +71,10 @@ export class PrismaSellerSettingRepository implements SellerSettingRepository {
 
   async numbersOf(market: MarketContext, sellerId: Id<'Seller'>) {
     const rows = await this.prisma.tx(market).commissionPayoutsSellerSettingVersion.findMany({
-      where: { marketId: market.marketId, sellerId, cancelledAt: null, ...PAYOUT_ROWS },
+      where: {
+        ...{ marketId: market.marketId, sellerId, cancelledAt: null },
+        setting: { in: [...PAYOUT_SETTINGS] },
+      },
       select: { setting: true, startsAt: true, number: true },
     });
     return datedNumbers<number | null>(rows, (index) => {
@@ -78,16 +83,32 @@ export class PrismaSellerSettingRepository implements SellerSettingRepository {
     });
   }
 
-  async live(market: MarketContext, sellerId: Id<'Seller'>) {
+  async ratesOf(market: MarketContext, sellerIds: readonly Id<'Seller'>[]) {
+    if (sellerIds.length === 0) return new Map<Id<'Seller'>, DatedValue<number | null>[]>();
+    return this.#chains(market, SELLER_RATE_SETTING, { in: [...sellerIds] });
+  }
+
+  async live(market: MarketContext, sellerId: Id<'Seller'>, settings: readonly SellerSetting[]) {
     const rows = await this.prisma.tx(market).commissionPayoutsSellerSettingVersion.findMany({
-      where: { marketId: market.marketId, sellerId, cancelledAt: null, ...PAYOUT_ROWS },
+      where: {
+        ...{ marketId: market.marketId, sellerId, cancelledAt: null },
+        setting: { in: [...settings] },
+      },
     });
     return rows.map(toVersion);
   }
 
-  async history(market: MarketContext, sellerId: Id<'Seller'>, limit: number) {
+  async history(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    settings: readonly SellerSetting[],
+    limit: number,
+  ) {
     const rows = await this.prisma.tx(market).commissionPayoutsSellerSettingVersion.findMany({
-      where: { marketId: market.marketId, sellerId, startsAt: { not: null }, ...PAYOUT_ROWS },
+      where: {
+        ...{ marketId: market.marketId, sellerId, startsAt: { not: null } },
+        setting: { in: [...settings] },
+      },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: limit,
     });
@@ -96,7 +117,7 @@ export class PrismaSellerSettingRepository implements SellerSettingRepository {
 
   async find(market: MarketContext, id: Id<'SellerSettingVersion'>) {
     const row = await this.prisma.tx(market).commissionPayoutsSellerSettingVersion.findFirst({
-      where: { marketId: market.marketId, id, ...PAYOUT_ROWS },
+      where: { marketId: market.marketId, id },
     });
     return row === null ? null : toVersion(row);
   }
@@ -140,7 +161,6 @@ export class PrismaSellerSettingRepository implements SellerSettingRepository {
         cancelledAt: null,
         startsAt: { lte: toDate(now) },
         start: { is: null },
-        ...PAYOUT_ROWS,
       },
       orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
       take: limit,
@@ -148,7 +168,7 @@ export class PrismaSellerSettingRepository implements SellerSettingRepository {
     return rows.map(toVersion);
   }
 
-  async waiting(market: MarketContext, setting: PayoutSetting, now: Temporal.Instant) {
+  async waiting(market: MarketContext, setting: SellerSetting, now: Temporal.Instant) {
     const rows = await this.prisma.tx(market).commissionPayoutsSellerSettingVersion.findMany({
       where: {
         marketId: market.marketId,
@@ -191,23 +211,14 @@ export class PrismaSellerSettingRepository implements SellerSettingRepository {
   async recent(market: MarketContext, since: Temporal.Instant) {
     // A version is cancelled before its start, so one that starts after `since` covers both cases.
     const rows = await this.prisma.tx(market).commissionPayoutsSellerSettingVersion.findMany({
-      where: { marketId: market.marketId, startsAt: { gt: toDate(since) }, ...PAYOUT_ROWS },
+      where: { marketId: market.marketId, startsAt: { gt: toDate(since) } },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     });
     return rows.map(toVersion);
   }
 
-  async keepingOwn(market: MarketContext, setting: PayoutSetting, at: Temporal.Instant) {
-    const rows = await this.prisma.tx(market).commissionPayoutsSellerSettingVersion.findMany({
-      where: { marketId: market.marketId, setting, cancelledAt: null },
-      select: { sellerId: true, startsAt: true, number: true },
-    });
-    const sellers = new Map<string, DatedValue<bigint | null>[]>();
-    for (const { sellerId, startsAt, number } of rows) {
-      const versions = sellers.get(sellerId) ?? [];
-      versions.push({ startsAt: startsAt === null ? null : toInstant(startsAt), value: number });
-      sellers.set(sellerId, versions);
-    }
+  async keepingOwn(market: MarketContext, setting: SellerSetting, at: Temporal.Instant) {
+    const sellers = await this.#chains(market, setting);
     const keeping = [...sellers].filter(
       ([, versions]) =>
         valueAt(versions, at) !== null &&
@@ -218,6 +229,38 @@ export class PrismaSellerSettingRepository implements SellerSettingRepository {
             startsAt.epochMilliseconds <= at.epochMilliseconds,
         ),
     );
-    return new Set(keeping.map(([sellerId]) => sellerId as Id<'Seller'>));
+    return new Set(keeping.map(([sellerId]) => sellerId));
+  }
+
+  async havingOwn(market: MarketContext, setting: SellerSetting, at: Temporal.Instant) {
+    const sellers = await this.#chains(market, setting);
+    const having = [...sellers].filter(([, versions]) => valueAt(versions, at) !== null);
+    return new Set(having.map(([sellerId]) => sellerId));
+  }
+
+  /** The uncancelled numbers of one setting, by seller; of every seller of the Market, or of some. */
+  async #chains(
+    market: MarketContext,
+    setting: SellerSetting,
+    sellerId?: { readonly in: string[] },
+  ): Promise<Map<Id<'Seller'>, DatedValue<number | null>[]>> {
+    const rows = await this.prisma.tx(market).commissionPayoutsSellerSettingVersion.findMany({
+      where: {
+        ...{ marketId: market.marketId, setting, cancelledAt: null },
+        ...(sellerId === undefined ? {} : { sellerId }),
+      },
+      select: { sellerId: true, startsAt: true, number: true },
+    });
+    const sellers = new Map<Id<'Seller'>, DatedValue<number | null>[]>();
+    for (const row of rows) {
+      const id = row.sellerId as Id<'Seller'>;
+      const versions = sellers.get(id) ?? [];
+      versions.push({
+        startsAt: row.startsAt === null ? null : toInstant(row.startsAt),
+        value: row.number === null ? null : Number(row.number),
+      });
+      sellers.set(id, versions);
+    }
+    return sellers;
   }
 }

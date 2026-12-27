@@ -1,20 +1,53 @@
 import type { Id, Temporal } from '@mondapac/shared-kernel';
+import { MAX_RATE_BPS } from './commission';
 import type { DatedValue } from './market-commission';
 import { noticeHoursOf } from './market-commission-change';
 import {
   effectiveSteps,
-  sellerChangeDirection,
+  isPayoutSetting,
+  PAYOUT_SETTINGS,
+  payoutDirection,
+  payoutRangeOf,
   strictest,
   type ChangeDirection,
   type EffectiveStep,
+  type NumberRange,
   type PayoutSetting,
 } from './payout-settings';
 
-/** One decision about one seller's own value (ADR-0077; commission and payout settings PR 3). */
+/** A seller's own commission rate, in basis points; without one the general rate holds. */
+export const SELLER_RATE_SETTING = 'commission-rate';
+
+/** Everything one seller may have a value of its own for. */
+export const SELLER_SETTINGS = [...PAYOUT_SETTINGS, SELLER_RATE_SETTING] as const;
+export type SellerSetting = PayoutSetting | typeof SELLER_RATE_SETTING;
+
+export const isSellerSetting = (value: unknown): value is SellerSetting =>
+  value === SELLER_RATE_SETTING || isPayoutSetting(value);
+
+/** The numbers a setting allows; `minimumCap`: the most a payout minimum may be in the Market. */
+export const sellerRangeOf = (setting: SellerSetting, minimumCap: number): NumberRange =>
+  setting === SELLER_RATE_SETTING
+    ? { min: 0, max: MAX_RATE_BPS }
+    : payoutRangeOf(setting, minimumCap);
+
+/** A higher rate is worse for the seller; a lower one costs Mondapac, so another admin can stop it. */
+function directionOf(setting: SellerSetting, from: number, to: number): ChangeDirection {
+  if (setting !== SELLER_RATE_SETTING) return payoutDirection(setting, from, to);
+  return from === to ? 'same' : to > from ? 'worse' : 'better';
+}
+
+export const sellerChangeDirection = (
+  setting: SellerSetting,
+  steps: readonly EffectiveStep[],
+): ChangeDirection =>
+  strictest(steps.map(({ before, after }) => directionOf(setting, before, after)));
+
+/** One decision about one seller's own value (ADR-0077; commission and payout settings PR 3 and 5). */
 export interface SellerSettingVersion {
   readonly id: Id<'SellerSettingVersion'>;
   readonly sellerId: Id<'Seller'>;
-  readonly setting: PayoutSetting;
+  readonly setting: SellerSetting;
   /** Null: the Market's value from then on. */
   readonly number: number | null;
   /** The wait it needed when it was decided: 720 hours means the seller was told ahead. Null: the first. */
@@ -36,7 +69,7 @@ type Numbers = { readonly before: number | null; readonly after: number | null }
 
 /** What a change does along this course of the Market's value, and the hours its strictest reading needs. */
 function judge(
-  setting: PayoutSetting,
+  setting: SellerSetting,
   numbers: Numbers,
   startsAt: Temporal.Instant,
   market: readonly DatedValue<number>[],
@@ -57,7 +90,7 @@ function judge(
  * is judged with that change, and must be no gentler without it, because it can still be cancelled.
  */
 export function judgeSellerChange(
-  setting: PayoutSetting,
+  setting: SellerSetting,
   numbers: Numbers,
   startsAt: Temporal.Instant,
   market: readonly DatedValue<number>[],

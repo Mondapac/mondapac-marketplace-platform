@@ -34,7 +34,8 @@ import { ConfigPayoutTermsPolicy } from '../infrastructure/config-payout-terms-p
 import type { CommissionPayoutsDependencies } from './commission-payouts-dependencies';
 import type { AnnouncementDependencies } from './market-commission-announcements';
 import { PAYOUT_TERMS_SUBJECT_KIND } from './money-review';
-import { PayoutTermsReverter } from './money-reverters';
+import { SellerSettingReverter } from './money-reverters';
+import { PAYOUT_TERMS_SCOPE } from './seller-setting-scope';
 import { CancelSellerSetting } from './use-cases/cancel-seller-setting.use-case';
 import { DueCommissionAnnouncements } from './use-cases/due-commission-announcements.use-case';
 import { PreviewSellerSetting } from './use-cases/preview-seller-setting.use-case';
@@ -100,7 +101,6 @@ describe.each(TEST_MARKETS)("a seller's own payout terms in market %s", (code) =
     review = new RecordingReview().review('money', 'low');
     deps = {
       unitOfWork: new FakeUnitOfWork(),
-      rates: {} as never,
       ledger: {} as never,
       marketCommission: {} as never,
       versions: new MemoryCommissionVersions(),
@@ -433,7 +433,7 @@ describe.each(TEST_MARKETS)("a seller's own payout terms in market %s", (code) =
   describe('taken back in System requests', () => {
     const revert = (over: object = {}) => {
       const { subjectRef, before, after } = review.opened.at(-1)!;
-      return new PayoutTermsReverter(deps).revert(admin, {
+      return new SellerSettingReverter(PAYOUT_TERMS_SCOPE, ScheduleSellerSetting.access, deps).revert(admin, {
         ...{ requestId: REQUEST, subjectRef, before, after },
         ...over,
       });
@@ -508,7 +508,7 @@ describe.each(TEST_MARKETS)("a seller's own payout terms in market %s", (code) =
       await scheduled({ setting: 'payout-approval', number: 1, startsOn: null });
       const { after, before, subjectRef } = review.opened[0]!;
       const request = { requestId: REQUEST, after, before, subjectRef } as RevertRequest;
-      const reverter = new PayoutTermsReverter(deps);
+      const reverter = new SellerSettingReverter(PAYOUT_TERMS_SCOPE, ScheduleSellerSetting.access, deps);
       const { accountId } = admin.actor as { readonly accountId: Id<'Account'> };
       expect(await reverter.isInterested(admin, request)).toBe(true);
       stores.sellerSettings.rows = stores.sellerSettings.rows.map((row) =>
@@ -549,7 +549,7 @@ describe.each(TEST_MARKETS)("a seller's own payout terms in market %s", (code) =
       expect(await revert({ after: { terms: null }, before: { terms: null } })).toBe('gone');
       expect(await revert({ subjectRef: SELLER })).toBe('gone');
       await expect(
-        new PayoutTermsReverter(deps).revert(actingAs, { requestId: REQUEST } as never),
+        new SellerSettingReverter(PAYOUT_TERMS_SCOPE, ScheduleSellerSetting.access, deps).revert(actingAs, { requestId: REQUEST } as never),
       ).rejects.toThrow('acting as themselves');
     });
   });

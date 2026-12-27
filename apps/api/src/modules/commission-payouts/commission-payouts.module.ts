@@ -154,6 +154,9 @@ import { UntouchedSellers } from './application/use-cases/untouched-sellers.use-
 import { PreviewSellerSetting } from './application/use-cases/preview-seller-setting.use-case';
 import { ScheduleSellerSetting } from './application/use-cases/schedule-seller-setting.use-case';
 import { CancelSellerSetting } from './application/use-cases/cancel-seller-setting.use-case';
+import { PreviewSellerRate } from './application/use-cases/preview-seller-rate.use-case';
+import { ScheduleSellerRate } from './application/use-cases/schedule-seller-rate.use-case';
+import { CancelSellerRate } from './application/use-cases/cancel-seller-rate.use-case';
 import {
   COMMISSION_ANNOUNCEMENTS_FACADE,
   type CommissionAnnouncementsFacade,
@@ -169,7 +172,6 @@ import { SELLER_SETTING_REPOSITORY } from './application/ports/seller-setting.re
 import { PAYOUT_TERMS_POLICY } from './application/ports/payout-terms-policy';
 import { LEDGER_REPOSITORY } from './application/ports/ledger.repository';
 import { SELLER_DIRECTORY } from './application/ports/seller-directory';
-import { SELLER_RATE_REPOSITORY } from './application/ports/seller-rate.repository';
 import { GrantCommissionRewards } from './application/use-cases/grant-commission-rewards.use-case';
 import { CloseCommissionRewards } from './application/use-cases/close-commission-rewards.use-case';
 import { HoldCommissionRewards } from './application/use-cases/hold-commission-rewards.use-case';
@@ -182,7 +184,6 @@ import {
   COMMISSION_PAYOUTS_REWARDS_FACADE,
   type CommissionPayoutsRewardsFacade,
 } from './contracts/commission-payouts-rewards.facade';
-import { ClearCommissionRate } from './application/use-cases/clear-commission-rate.use-case';
 import { CommissionRates } from './application/use-cases/commission-rates.use-case';
 import { OwnCommissionOn } from './application/use-cases/own-commission-on.use-case';
 import { ListSellerPayoutHolds } from './application/use-cases/list-seller-payout-holds.use-case';
@@ -199,7 +200,6 @@ import { RecordSellerCashback } from './application/use-cases/record-seller-cash
 import { RecordSellerCashbackReturn } from './application/use-cases/record-seller-cashback-return.use-case';
 import { SellerOrderPayoutAnchorQuery } from './application/use-cases/seller-order-payout-anchor.use-case';
 import { ReleasePayoutHold } from './application/use-cases/release-payout-hold.use-case';
-import { SetCommissionRate } from './application/use-cases/set-commission-rate.use-case';
 import { ViewCommissionRate } from './application/use-cases/view-commission-rate.use-case';
 import { ViewSellerPayoutTerms } from './application/use-cases/view-seller-payout-terms.use-case';
 import { ViewOwnExclusiveCommission } from './application/use-cases/view-own-exclusive-commission.use-case';
@@ -228,6 +228,7 @@ import {
 import { SellerExclusiveCommissionController } from './presentation/exclusive-commission.controller';
 import { AdminPayoutHoldsController } from './presentation/payout-holds.controller';
 import { AdminPayoutTermsController } from './presentation/payout-terms.controller';
+import { AdminSellerRateController } from './presentation/seller-rate.controller';
 import { sellerAccessSubscriptions } from './presentation/subscribers/seller-access.subscriptions';
 import { CommissionPayoutsFacadeImplementation } from './presentation/commission-payouts.facade';
 import { createSystemChangeRegistrar, SYSTEM_REQUEST_RECORDER } from '../system-requests';
@@ -236,7 +237,8 @@ import {
   MONEY_REVIEW_AREA,
   PAYOUT_TERMS_SUBJECT_KIND,
 } from './application/money-review';
-import { CommissionRateReverter, PayoutTermsReverter } from './application/money-reverters';
+import { SellerSettingReverter } from './application/money-reverters';
+import { COMMISSION_RATE_SCOPE, PAYOUT_TERMS_SCOPE } from './application/seller-setting-scope';
 import { ListsModule, registerLists } from '../lists';
 import { COMMISSION_PAYOUTS_LISTS } from './application/saved-filters/list-definitions';
 
@@ -244,7 +246,6 @@ type UseCaseClass<U> = new (gate: UseCaseGate, deps: CommissionPayoutsDependenci
 
 const PORTS: readonly [keyof CommissionPayoutsDependencies, InjectionToken][] = [
   ['unitOfWork', UNIT_OF_WORK],
-  ['rates', SELLER_RATE_REPOSITORY],
   ['ledger', LEDGER_REPOSITORY],
   ['rewards', COMMISSION_REWARD_REPOSITORY],
   ['policy', COMMISSION_POLICY],
@@ -593,6 +594,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     SellerLedgerController,
     SellerExclusiveCommissionController,
     AdminPayoutTermsController,
+    AdminSellerRateController,
     AdminPayoutHoldsController,
     AdminDisputesController,
     SellerDisputesController,
@@ -784,13 +786,23 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       provide: COMMISSION_RATE_REVERTER,
       inject: [SELLER_NAMES, ...PORTS.map(([, token]) => token)],
       useFactory: (names: SellerNames, ...values: unknown[]) =>
-        new CommissionRateReverter(dependenciesOf(values), names),
+        new SellerSettingReverter(
+          COMMISSION_RATE_SCOPE,
+          ScheduleSellerRate.access,
+          dependenciesOf(values),
+          names,
+        ),
     },
     {
       provide: PAYOUT_TERMS_REVERTER,
       inject: [SELLER_NAMES, ...PORTS.map(([, token]) => token)],
       useFactory: (names: SellerNames, ...values: unknown[]) =>
-        new PayoutTermsReverter(dependenciesOf(values), names),
+        new SellerSettingReverter(
+          PAYOUT_TERMS_SCOPE,
+          ScheduleSellerSetting.access,
+          dependenciesOf(values),
+          names,
+        ),
     },
     COMMISSION_PAYOUTS_SYSTEM_CHANGES.reverter(
       COMMISSION_RATE_SUBJECT_KIND,
@@ -834,8 +846,9 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       NoteSellerReinstated,
       ViewCommissionRate,
       ViewGeneralCommissionRate,
-      SetCommissionRate,
-      ClearCommissionRate,
+      PreviewSellerRate,
+      ScheduleSellerRate,
+      CancelSellerRate,
       ViewSellerPayoutTerms,
       PreviewSellerSetting,
       ScheduleSellerSetting,

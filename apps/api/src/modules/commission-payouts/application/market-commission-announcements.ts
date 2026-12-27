@@ -11,14 +11,16 @@ import {
   WORSE_NOTICE_HOURS,
   type MarketCommissionVersion,
 } from '../domain/market-commission-change';
-import { effectiveSteps, isPayoutSetting } from '../domain/payout-settings';
-import type { SellerSettingVersion } from '../domain/seller-setting';
+import { effectiveSteps, isPayoutSetting, type EffectiveStep } from '../domain/payout-settings';
+import { SELLER_RATE_SETTING, type SellerSettingVersion } from '../domain/seller-setting';
 import type { PayoutTermsResolver } from './payout-terms-resolver';
 import type { SellerSettingRepository } from './ports/seller-setting.repository';
 import { announceSellerSetting } from './seller-setting-flow';
+import { marketCourses } from './seller-setting-scope';
 import {
   announce,
   auditedValue,
+  sellerSettingOf,
   type MarketCommissionDependencies,
 } from './market-commission-flow';
 
@@ -34,7 +36,7 @@ const SELLER_STARTS = 200;
 
 export type AnnouncementDependencies = Pick<
   MarketCommissionDependencies,
-  'unitOfWork' | 'versions' | 'policy' | 'preview' | 'audit' | 'outbox' | 'clock'
+  'unitOfWork' | 'versions' | 'policy' | 'marketCommission' | 'audit' | 'outbox' | 'clock'
 > & {
   readonly sellerSettings: SellerSettingRepository;
   readonly terms: Pick<PayoutTermsResolver, 'marketNumbers'>;
@@ -174,7 +176,21 @@ export async function dueAnnouncements(
 const wasTold = ({ noticeHours }: SellerSettingVersion): boolean =>
   noticeHours === WORSE_NOTICE_HOURS;
 
-/** What single sellers have to be told of their own payout terms, as the numbers they really have. */
+/**
+ * What one seller is told of its own rate: the first moment it pays another one. Back on the general rate it
+ * is reached by the changes of that one too, so what is planned after it needs no word here. What started
+ * without a difference is not told.
+ */
+const rateAnnounced = (
+  steps: readonly EffectiveStep[],
+  moment: CommissionAnnouncement['moment'],
+): EffectiveStep | null => {
+  const differs = ({ before, after }: EffectiveStep) => before !== after;
+  const first = moment === 'started' ? steps.slice(0, 1) : steps;
+  return first.find(differs) ?? null;
+};
+
+/** What single sellers have to be told of their own values, as the numbers they really have. */
 async function dueForOneSeller(
   deps: AnnouncementDependencies,
   market: CallContext['market'],
@@ -183,8 +199,8 @@ async function dueForOneSeller(
 ): Promise<readonly CommissionAnnouncement[]> {
   const recent = await deps.sellerSettings.recent(market, now.subtract({ hours: TOLD_FOR_HOURS }));
   if (recent.length === 0) return [];
-  const numbers = await deps.terms.marketNumbers(market);
-  if (numbers === null) throw new Error('commission-payouts.terms-unavailable');
+  const courses = await marketCourses(deps, market, [...new Set(recent.map((v) => v.setting))]);
+  if (courses === null) throw new Error('commission-payouts.seller-settings-unavailable');
   const due: CommissionAnnouncement[] = [];
   for (const version of recent) {
     const { id, sellerId, setting, startsAt, supersedesId, cancelled } = version;
@@ -208,10 +224,21 @@ async function dueForOneSeller(
     if (follows === null) throw new Error('commission-payouts.seller-setting-invalid');
     const steps = effectiveSteps({
       ...{ before: follows.number, after: version.number, startsAt },
-      general: numbers.general[setting],
+      general: courses(setting).values,
     });
     // The value is written down as the seller's own, and is the Market's all the same.
     if (steps.every(({ before, after }) => before === after)) continue;
+    if (!isPayoutSetting(setting)) {
+      const rate = rateAnnounced(steps, moment);
+      if (rate !== null) {
+        due.push({
+          ...{ versionId: id, sellerId, setting, moment, startsAt: rate.startsAt },
+          ...{ before: { rateBps: rate.before }, after: { rateBps: rate.after }, later: null },
+          ...{ timeZone, currency },
+        });
+      }
+      continue;
+    }
     const [first, ...rest] = steps;
     const later = rest.find(({ after }) => after !== first!.after);
     due.push({
@@ -234,16 +261,15 @@ export async function untouchedSellers(
 ): Promise<Result<ReadonlySet<Id<'Seller'>>, CommissionAnnouncementsFailure>> {
   if (!isSystem(context)) return err({ code: 'access.denied' });
   const { market } = context;
-  const own = async (): Promise<Iterable<Id<'Seller'>>> => {
-    if (isPayoutSetting(setting)) {
-      return deps.sellerSettings.keepingOwn(market, setting, startsAt);
-    }
-    return setting === 'general-rate' ? deps.preview.ownRateSellers(market) : [];
-  };
+  const kind = setting === SELLER_RATE_SETTING ? null : sellerSettingOf(setting);
+  if (kind === null) return ok(new Set());
   const asked = new Set(sellerIds);
   return deps.unitOfWork.run<ReadonlySet<Id<'Seller'>>, never>(
     market,
-    async () => ok(new Set([...(await own())].filter((id) => asked.has(id)))),
+    async () => {
+      const own = await deps.sellerSettings.keepingOwn(market, kind, startsAt);
+      return ok(new Set([...own].filter((id) => asked.has(id))));
+    },
     { readOnly: true },
   );
 }

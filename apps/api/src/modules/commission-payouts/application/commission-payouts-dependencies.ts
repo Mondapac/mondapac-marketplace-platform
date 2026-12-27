@@ -16,19 +16,17 @@ import type { SellerSettingRepository } from './ports/seller-setting.repository'
 import type { AdminNames } from './ports/admin-names';
 import type { LedgerRepository } from './ports/ledger.repository';
 import type { SellerDirectory } from './ports/seller-directory';
-import type { SellerRateRepository } from './ports/seller-rate.repository';
 
 /** What every commission-payouts use case may need; one object built from the same ports. */
 export interface CommissionPayoutsDependencies {
   readonly unitOfWork: UnitOfWork;
-  readonly rates: SellerRateRepository;
   readonly ledger: LedgerRepository;
   /** What sellers do not have to pay of their commission (marketing plan PR 3.6). */
   readonly rewards: CommissionRewardRepository;
   readonly policy: CommissionPolicy & CommissionRewardTax;
   /** The Market's general rate and exclusive rule, dated (ADR-0077). Inside an open unit. */
   readonly marketCommission: MarketCommissionReader;
-  /** A seller's own payout terms, dated (ADR-0077). */
+  /** A seller's own payout terms and commission rate, dated (ADR-0077). */
   readonly sellerSettings: SellerSettingRepository;
   /** The payout terms through time: the seller's own values over the Market's. */
   readonly terms: PayoutTermsResolver;
@@ -41,7 +39,7 @@ export interface CommissionPayoutsDependencies {
   /** The payout schedule cursors: created with a seller's first anchor, reset by a terms change. */
   readonly cursors: PayoutCursorRepository;
   readonly outbox: OutboxWriter;
-  /** Asked by a reverter: whether the deciding admin may change a seller's terms. */
+  /** Asked by a reverter: whether the deciding admin may change this setting of a seller. */
   readonly authorisation: AuthorisationCheck;
   /** Spends the admin step-up of a protected action once, in the action's own unit. */
   readonly stepUp: StepUpProofConsumer;

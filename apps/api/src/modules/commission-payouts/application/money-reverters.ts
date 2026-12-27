@@ -6,8 +6,8 @@ import {
   type RevertRequest,
   type SystemChangeReverter,
 } from '../../system-requests';
-import { CommissionRateReverted, SellerSettingReverted } from '../domain/audit';
-import { isRateBps } from '../domain/commission';
+import type { AccessDeclaration } from '../../../platform/authz';
+import { SellerSettingReverted } from '../domain/audit';
 import {
   chainAt,
   earliestDay,
@@ -15,23 +15,17 @@ import {
   noticeHoursOf,
   startAtOnce,
 } from '../domain/market-commission-change';
-import {
-  effectiveSteps,
-  inRange,
-  payoutRangeOf,
-  sellerChangeDirection,
-} from '../domain/payout-settings';
+import { effectiveSteps, inRange } from '../domain/payout-settings';
+import { sellerChangeDirection } from '../domain/seller-setting';
 import type { SellerNames } from './ports/seller-names';
-import { valueAt } from '../domain/market-commission';
 import type { CommissionPayoutsDependencies } from './commission-payouts-dependencies';
 import { movesPayoutSlots } from './market-commission-flow';
-import { readReviewedSetting } from './money-review';
 import { sellerIdOf } from './rate-flow';
 import { isActingAs } from './step-up';
 import { announceSellerSetting, storeSellerChange } from './seller-setting-flow';
-import { ScheduleSellerSetting } from './use-cases/schedule-seller-setting.use-case';
+import { marketCourses, type SellerSettingScope } from './seller-setting-scope';
 
-// The reverters of area money (see money-review.ts): each restores the value before a rejected or
+// The reverter of area money (see money-review.ts), one instance for each kind: it restores the value before a rejected or
 // withdrawn change, only while the subject still holds the value after.
 
 const adminOf = (context: CallContext): Id<'Account'> => {
@@ -77,81 +71,19 @@ export function oneSellerImpact(subjectRef: string): Promise<ChangeImpact | null
   );
 }
 
-/** A stored rate value: null (the Market rate) or a rate an admin could set today. */
-const rateOf = (value: unknown): number | null | undefined =>
-  value === null || isRateBps(value) ? value : undefined;
-
-/**
- * Restores a seller's own rate (or removes it when there was none before), in the open unit of
- * the decision, audited as a revert of the request. Applies to orders placed after it. (When the
- * seller had no row, nothing is locked: the same race two admins' first sets already have.)
- */
-export class CommissionRateReverter implements SystemChangeReverter {
-  constructor(
-    private readonly deps: CommissionPayoutsDependencies,
-    private readonly names: SellerNames | null = null,
-  ) {}
-
-  /** The seller's store name. */
-  describe(context: CallContext, subjectRefs: readonly string[]) {
-    return storeLabels(this.names, context, subjectRefs);
-  }
-
-  /** One seller: a seller's own rate or terms touch only that seller. */
-  impact(_context: CallContext, request: RevertRequest): Promise<ChangeImpact | null> {
-    return oneSellerImpact(request.subjectRef);
-  }
-
-  async revert(context: CallContext, request: RevertRequest): Promise<RevertOutcome> {
-    const admin = adminOf(context);
-    const sellerId = sellerIdOf(request.subjectRef);
-    const restore = rateOf(request.before.rateBps);
-    const expected = rateOf(request.after.rateBps);
-    if (sellerId === null || restore === undefined || expected === undefined) return 'gone';
-    const commission = await this.deps.marketCommission.read(context.market);
-    if (commission === null) {
-      throw new Error('commission-payouts: the Market has no commission rate');
-    }
-    const marketRateBps = valueAt(commission.generalRate, this.deps.clock.now());
-    const current = await this.deps.rates.findForUpdate(context.market, sellerId);
-    if ((current?.rateBps ?? null) !== expected) return 'changed-since';
-    if (restore === null) {
-      if (current === null || !(await this.deps.rates.remove(context.market, sellerId))) {
-        return 'changed-since';
-      }
-    } else {
-      await this.deps.rates.save(context.market, {
-        sellerId,
-        rateBps: restore,
-        updatedAt: this.deps.clock.now(),
-        updatedBy: admin,
-      });
-    }
-    await this.deps.audit.record(
-      context,
-      CommissionRateReverted.entry(sellerId, {
-        before: { rateBps: current?.rateBps ?? null },
-        after: {
-          rateBps: restore,
-          marketRateBps,
-          requestId: request.requestId,
-        },
-      }),
-    );
-    return 'reverted';
-  }
-}
-
 const splitSubject = (subjectRef: string) => subjectRef.split(':')[0] ?? '';
 
 /**
- * Takes one seller's payout term back (ADR-0077), in the open unit of the decision. Before its start the
+ * Takes one seller's payout term or commission rate back (ADR-0077), in the open unit of the decision. Before its start the
  * change is cancelled (`starting` in the last two minutes, when the table lets nobody). After it the value before is scheduled again with the wait any such change has: 30
  * days when that is worse for the seller, 72 hours when it is better, else at once; a rejection is no way
- * round what sellers are promised. A request opened before the terms had dates is gone.
+ * round what sellers are promised. A request opened before the setting had dates is gone.
  */
-export class PayoutTermsReverter implements SystemChangeReverter {
+export class SellerSettingReverter implements SystemChangeReverter {
   constructor(
+    private readonly scope: SellerSettingScope,
+    /** What an admin must be allowed to do who takes a value back: the change itself. */
+    private readonly access: AccessDeclaration,
     private readonly deps: CommissionPayoutsDependencies,
     private readonly names: SellerNames | null = null,
   ) {}
@@ -178,7 +110,7 @@ export class PayoutTermsReverter implements SystemChangeReverter {
    * would bring back, which may be one that a reviewer took from them.
    */
   async isInterested(context: CallContext, request: RevertRequest): Promise<boolean> {
-    const id = parseId(readReviewedSetting(request.after)?.versionId ?? '');
+    const id = parseId(this.scope.readReviewed(request.after)?.versionId ?? '');
     if (!id.ok) return false;
     const by = adminOf(context);
     const find = (version: Id<'SellerSettingVersion'>) =>
@@ -190,13 +122,10 @@ export class PayoutTermsReverter implements SystemChangeReverter {
     return (await find(version.supersedesId))?.scheduledBy === by;
   }
 
-  /** Before the unit: whoever takes a term back must be allowed to change one. Fails closed. */
+  /** Before the unit: whoever takes a value back must be allowed to change one. Fails closed. */
   async check(context: CallContext): Promise<'ok' | 'not-permitted'> {
     try {
-      const { allowed } = await this.deps.authorisation.check(
-        context,
-        ScheduleSellerSetting.access,
-      );
+      const { allowed } = await this.deps.authorisation.check(context, this.access);
       return allowed ? 'ok' : 'not-permitted';
     } catch {
       return 'not-permitted';
@@ -205,24 +134,28 @@ export class PayoutTermsReverter implements SystemChangeReverter {
 
   async revert(context: CallContext, request: RevertRequest): Promise<RevertOutcome> {
     const by = adminOf(context);
-    const { deps } = this;
+    const { deps, scope } = this;
     const { market } = context;
-    const before = readReviewedSetting(request.before);
-    const after = readReviewedSetting(request.after);
+    const before = scope.readReviewed(request.before);
+    const after = scope.readReviewed(request.after);
     const id = after === null || after.versionId === null ? null : parseId(after.versionId);
     if (before === null || after === null || id === null || !id.ok) return 'gone';
     const { setting } = after;
     const version = await deps.sellerSettings.find(market, id.value as Id<'SellerSettingVersion'>);
-    if (version === null || request.subjectRef !== `${version.sellerId}:${setting}`) return 'gone';
+    if (
+      version === null ||
+      version.setting !== setting ||
+      request.subjectRef !== scope.subjectOf(version)
+    ) {
+      return 'gone';
+    }
     const { sellerId, startsAt } = version;
     if (startsAt === null || version.cancelled !== null) return 'changed-since';
 
     const now = deps.clock.now();
     const reason = `Taken back in System requests (${request.requestId})`;
     const audited = { sellerId, setting, requestId: request.requestId };
-    const live = (await deps.sellerSettings.live(market, sellerId)).filter(
-      (other) => other.setting === setting,
-    );
+    const live = await deps.sellerSettings.live(market, sellerId, [setting]);
     const { current, next } = chainAt(live, now);
     if (next?.id === version.id) {
       // The table stops a cancellation this near to the start, and nothing may follow a waiting change.
@@ -242,20 +175,20 @@ export class PayoutTermsReverter implements SystemChangeReverter {
     }
 
     const settings = deps.policy.settings(market);
-    const numbers = await deps.terms.marketNumbers(market);
-    if (settings === null || numbers === null) {
-      throw new Error('commission-payouts: the Market has no usable payout terms');
+    const courses = await marketCourses(deps, market, [setting]);
+    if (settings === null || courses === null) {
+      throw new Error('commission-payouts: the Market has no usable value of this setting');
     }
+    const general = courses(setting);
     // By value too: a change after this one was taken back, and the version that did it holds this number.
     const held =
       current !== null && (current.id === version.id || current.number === version.number);
     if (!held || next !== null) return 'changed-since';
-    const range = payoutRangeOf(setting, numbers.config.minimumMinorCap);
-    if (before.number !== null && !inRange(before.number, range)) return 'gone';
+    if (before.number !== null && !inRange(before.number, general.range)) return 'gone';
     // Judged with and without every waiting change of the Market, as strictly as the worst of them.
     const steps = effectiveSteps({
       ...{ before: version.number, after: before.number, startsAt: now },
-      general: numbers.general[setting],
+      general: general.values,
     });
     const noticeHours = noticeHoursOf(sellerChangeDirection(setting, steps));
     const restoresAt =

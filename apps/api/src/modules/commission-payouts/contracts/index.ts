@@ -123,3 +123,4 @@ export {
   SellerOrderDisputeDecided,
   SellerReinstatedHoldRemains,
 } from '../domain/events';
+export { SELLER_RATE_SETTING } from '../domain/seller-setting';

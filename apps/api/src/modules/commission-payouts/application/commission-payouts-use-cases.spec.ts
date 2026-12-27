@@ -40,21 +40,20 @@ import {
 } from '../domain/ledger';
 import {
   MemoryMarketCommission,
+  type MemorySellerSettings,
   payoutStores,
 } from '../../../../test/support/commission-payouts-fakes';
 import type { MemoryDisputeDecisions } from '../../../../test/support/commission-payouts-fakes';
 import { FakeSellerNames } from '../../../../test/support/commission-payouts-dispute-fakes';
 import { sellerPageDepsOf } from '../../../../test/support/commission-payouts-seller-page-fakes';
-import type { AllowingStepUp } from '../../../../test/support/commission-payouts-fakes';
-import { COMMISSION_PAYOUTS_RATE_EDIT } from '../contracts/permissions';
+import { SELLER_RATE_SETTING } from '../domain/seller-setting';
 import { ConfigPayoutTermsPolicy } from '../infrastructure/config-payout-terms-policy';
 import { ConfigCommissionPolicy } from '../infrastructure/config-commission-policy';
 import type { CommissionPayoutsDependencies } from './commission-payouts-dependencies';
-import { COMMISSION_RATE_SUBJECT_KIND } from './money-review';
-import { CommissionRateReverter, PayoutTermsReverter } from './money-reverters';
+import { SellerSettingReverter } from './money-reverters';
+import { COMMISSION_RATE_SCOPE, PAYOUT_TERMS_SCOPE } from './seller-setting-scope';
+import { ScheduleSellerRate } from './use-cases/schedule-seller-rate.use-case';
 import type { LedgerPage, LedgerRepository, PlatformBorneRefund } from './ports/ledger.repository';
-import type { SellerRateRecord, SellerRateRepository } from './ports/seller-rate.repository';
-import { ClearCommissionRate } from './use-cases/clear-commission-rate.use-case';
 import { CommissionRates } from './use-cases/commission-rates.use-case';
 import { OwnCommissionOn } from './use-cases/own-commission-on.use-case';
 import { RecordRefund } from './use-cases/record-refund.use-case';
@@ -63,8 +62,6 @@ import { RecordSellerCashback } from './use-cases/record-seller-cashback.use-cas
 import { SellerOrderReleaseQuery } from './use-cases/seller-order-release.use-case';
 import { SellerOrderPayoutAnchorQuery } from './use-cases/seller-order-payout-anchor.use-case';
 import { RecordSellerOrderPaid } from './use-cases/record-seller-order-paid.use-case';
-import { SetCommissionRate } from './use-cases/set-commission-rate.use-case';
-import { ViewCommissionRate } from './use-cases/view-commission-rate.use-case';
 import { ViewOwnExclusiveCommission } from './use-cases/view-own-exclusive-commission.use-case';
 import { ViewOwnLedger } from './use-cases/view-own-ledger.use-case';
 import { ViewSellerLedger } from './use-cases/view-seller-ledger.use-case';
@@ -99,28 +96,6 @@ class RecordingAudit implements AuditWriter {
     if (!ACTIONS.has(entry.action)) throw new Error(`audit: unknown action ${entry.action}`);
     this.entries.push(entry);
     return Promise.resolve();
-  }
-}
-
-class MemoryRates implements SellerRateRepository {
-  readonly rows = new Map<string, SellerRateRecord & { updatedBy: Id<'Account'> }>();
-  find(_m: MarketContext, sellerId: Id<'Seller'>) {
-    return Promise.resolve(this.rows.get(sellerId) ?? null);
-  }
-  findForUpdate(m: MarketContext, sellerId: Id<'Seller'>) {
-    this.locked.push(sellerId);
-    return this.find(m, sellerId);
-  }
-  readonly locked: Id<'Seller'>[] = [];
-  findMany(_m: MarketContext, sellerIds: readonly Id<'Seller'>[]) {
-    return Promise.resolve(sellerIds.flatMap((sellerId) => this.rows.get(sellerId) ?? []));
-  }
-  save(_m: MarketContext, record: SellerRateRecord & { updatedBy: Id<'Account'> }) {
-    this.rows.set(record.sellerId, record);
-    return Promise.resolve();
-  }
-  remove(_m: MarketContext, sellerId: Id<'Seller'>) {
-    return Promise.resolve(this.rows.delete(sellerId));
   }
 }
 
@@ -325,7 +300,6 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
   const customer = actor('customer', null);
   const system = testCallContext(market, 'system', 'cp-system-abcd');
 
-  let rates: MemoryRates;
   let ledger: MemoryLedger;
   let audit: RecordingAudit;
   let known: Set<string>;
@@ -336,13 +310,11 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
   beforeEach(() => {
     versions = new MemoryMarketCommission();
     review = new RecordingReview();
-    rates = new MemoryRates();
     ledger = new MemoryLedger();
     audit = new RecordingAudit();
     known = new Set([SELLER_A, SELLER_B]);
     deps = {
       unitOfWork: new FakeUnitOfWork(),
-      rates,
       ledger,
       policy: new ConfigCommissionPolicy(markets, new FakeTaxTopics()),
       marketCommission: new MarketCommissionReader(
@@ -362,8 +334,18 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
     };
   });
 
-  const setRate = (sellerId: unknown, rateBps: unknown, context: CallContext = admin) =>
-    new SetCommissionRate(gate, deps).execute(context, { sellerId, rateBps });
+  /** The seller's own rate, from always or from an instant on; null: the Market's. */
+  const setRate = (
+    sellerId: Id<'Seller'>,
+    rateBps: number | null,
+    startsAt: Temporal.Instant | null = null,
+  ) =>
+    (deps.sellerSettings as MemorySellerSettings).put(
+      market,
+      sellerId,
+      { [SELLER_RATE_SETTING]: rateBps },
+      startsAt,
+    );
   const readRates = (sellerIds: unknown, context: CallContext = customer) =>
     new CommissionRates(gate, deps).execute(context, { sellerIds });
   const paid = (overrides: Partial<PaidSellerOrder> = {}): PaidSellerOrder => ({
@@ -411,127 +393,15 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
           ]),
         ),
       );
-      expect(
-        await new ViewCommissionRate(gate, deps).execute(admin, { sellerId: SELLER_A }),
-      ).toEqual(
-        ok({
-          sellerId: SELLER_A,
-          rateBps: marketRate,
-          source: 'market',
-          marketRateBps: marketRate,
-        }),
-      );
     });
 
-    it("sets a seller's own rate, audits old and new, and flags a rate under the Market's", async () => {
-      expect(await setRate(SELLER_A, 1000)).toEqual(
-        ok({
-          sellerId: SELLER_A,
-          rateBps: 1000,
-          source: 'seller',
-          marketRateBps: marketRate,
-          request: null,
-        }),
-      );
-      expect(rates.rows.get(SELLER_A)).toMatchObject({
-        rateBps: 1000,
-        updatedAt: T0,
-        updatedBy: ADMIN,
-      });
-      await setRate(SELLER_A, 2000);
-      // The "before" of the audit row is read under the row lock.
-      expect(rates.locked).toEqual([SELLER_A, SELLER_A]);
-      expect(await readRates([SELLER_A, SELLER_B])).toEqual(
-        ok(
-          new Map([
-            [
-              SELLER_A,
-              { rateBps: 2000, standardRateBps: 2000, source: 'seller', reason: 'standard' },
-            ],
-            [
-              SELLER_B,
-              {
-                rateBps: marketRate,
-                standardRateBps: marketRate,
-                source: 'market',
-                reason: 'standard',
-              },
-            ],
-          ]),
-        ),
-      );
-      expect(audit.entries.map((e) => [e.action, e.targetId, e.before, e.after])).toEqual([
-        [
-          'commission-payouts.commission-rate.set',
-          SELLER_A,
-          { rateBps: null },
-          { rateBps: 1000, marketRateBps: marketRate, belowMarketRate: true },
-        ],
-        [
-          'commission-payouts.commission-rate.set',
-          SELLER_A,
-          { rateBps: 1000 },
-          { rateBps: 2000, marketRateBps: marketRate, belowMarketRate: false },
-        ],
+    it('answers the own rate only of the seller that has one', async () => {
+      setRate(SELLER_A, 2000);
+      const read = await readRates([SELLER_A, SELLER_B]);
+      expect(read.ok && [...read.value.values()].map(({ rateBps, source }) => [rateBps, source])).toEqual([
+        [2000, 'seller'],
+        [marketRate, 'market'],
       ]);
-    });
-
-    it('removes a seller rate back to the Market rate, audited; nothing to remove is not found', async () => {
-      const clear = (sellerId: unknown) =>
-        new ClearCommissionRate(gate, deps).execute(admin, { sellerId });
-      expect(await clear(SELLER_A)).toEqual(err({ code: 'commission-payouts.rate-not-set' }));
-      await setRate(SELLER_A, 900);
-      expect(await clear(SELLER_A)).toEqual(
-        ok({
-          sellerId: SELLER_A,
-          rateBps: marketRate,
-          source: 'market',
-          marketRateBps: marketRate,
-          request: null,
-        }),
-      );
-      expect(rates.rows.size).toBe(0);
-      expect(audit.entries.at(-1)).toMatchObject({
-        action: 'commission-payouts.commission-rate.clear',
-        before: { rateBps: 900 },
-        after: { marketRateBps: marketRate },
-      });
-    });
-
-    it('spends the step-up proof exactly once per set and per clear, and none on a refusal', async () => {
-      const spent = (deps.stepUp as AllowingStepUp).spent;
-      const clear = (sellerId: unknown, context: CallContext = admin) =>
-        new ClearCommissionRate(gate, deps).execute(context, { sellerId });
-      expect((await setRate(SELLER_A, 1000)).ok).toBe(true);
-      expect(spent).toEqual([COMMISSION_PAYOUTS_RATE_EDIT.key]);
-      expect((await setRate(SELLER_A, 1200)).ok).toBe(true);
-      expect(spent).toHaveLength(2);
-      expect((await clear(SELLER_A)).ok).toBe(true);
-      expect(spent).toEqual(Array(3).fill(COMMISSION_PAYOUTS_RATE_EDIT.key));
-      // Refused before the unit: a bad rate, and a caller who is not an admin.
-      expect((await setRate(SELLER_A, 'x')).ok).toBe(false);
-      expect((await setRate(SELLER_A, 1000, sellerA)).ok).toBe(false);
-      expect((await clear(SELLER_A, sellerA)).ok).toBe(false);
-      expect(spent).toHaveLength(3);
-    });
-
-    it('refuses a bad id or rate, an unknown seller, and every caller but an admin', async () => {
-      expect(await setRate('nope', 3001)).toEqual(
-        err({
-          code: 'validation.failed',
-          fields: [
-            { path: 'sellerId', code: 'format' },
-            { path: 'rateBps', code: 'range' },
-          ],
-        }),
-      );
-      expect(await setRate(GHOST, 1000)).toEqual(
-        err({ code: 'commission-payouts.seller-not-found' }),
-      );
-      expect(await setRate(SELLER_A, 1000, sellerA)).toEqual(err({ code: 'access.denied' }));
-      expect(await setRate(SELLER_A, 1000, system)).toMatchObject({ ok: false });
-      expect(rates.rows.size).toBe(0);
-      expect(audit.entries).toEqual([]);
     });
 
     it('caps the system read at 100 ids and refuses a malformed one', async () => {
@@ -567,7 +437,7 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
     const joined = T0.subtract({ hours: 24 * 30 });
 
     it('lowers the exclusive seller’s rate only, on its own rate or the Market’s', async () => {
-      await setRate(SELLER_B, 2000);
+      setRate(SELLER_B, 2000);
       expect(await readFor([SELLER_A, SELLER_B], { sellerId: SELLER_A, since: joined })).toEqual(
         ok(
           new Map([
@@ -663,7 +533,7 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
     });
 
     it('answers standard when the lower rate is no lower (a rate at or under the floor)', async () => {
-      await setRate(SELLER_A, rule.floorBps);
+      setRate(SELLER_A, rule.floorBps);
       expect(await readFor([SELLER_A], { sellerId: SELLER_A, since: joined })).toEqual(
         ok(
           new Map([
@@ -690,7 +560,7 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
         ],
         exclusiveRule: [],
       };
-      await setRate(SELLER_B, 900);
+      setRate(SELLER_B, 900);
       const both = async (now: Temporal.Instant) => {
         const read = await new CommissionRates(gate, {
           ...deps,
@@ -717,6 +587,32 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
       expect(await new ViewGeneralCommissionRate(gate, deps).execute(sellerA)).toEqual(
         err({ code: 'access.denied' }),
       );
+    });
+
+    it('takes a rate of its own from its start until its end, and says until when each holds', async () => {
+      const hours = (n: number) => clock.now().add({ hours: n });
+      versions.stored = {
+        generalRate: [
+          { startsAt: null, value: 1400 },
+          { startsAt: hours(2), value: 1700 },
+        ],
+        exclusiveRule: [],
+      };
+      setRate(SELLER_A, 900, hours(1));
+      setRate(SELLER_A, null, hours(3));
+      const at = async (now: Temporal.Instant) => {
+        const read = await new CommissionRates(gate, {
+          ...deps,
+          clock: { now: () => now },
+        }).execute(customer, { sellerIds: [SELLER_A] });
+        if (!read.ok) throw new Error(read.error.code);
+        const { rateBps, source, validUntil } = read.value.get(SELLER_A)!;
+        return [rateBps, source, validUntil ?? null];
+      };
+      expect(await at(hours(0))).toEqual([1400, 'market', hours(1)]);
+      // The general rate moves meanwhile, which does not touch a seller with its own.
+      expect(await at(hours(1))).toEqual([900, 'seller', hours(3)]);
+      expect(await at(hours(3))).toEqual([1700, 'market', null]);
     });
 
     it('keeps the exclusive rule of the day the customer joined', async () => {
@@ -799,30 +695,22 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
   });
 
   describe('review in System requests (area money)', () => {
-    const reverter = () => new CommissionRateReverter(deps);
-    const revert = (before: unknown, after: unknown, context: CallContext = admin) =>
-      reverter().revert(context, {
-        requestId: id<'SystemRequest'>(0x5e1),
-        subjectRef: SELLER_A,
-        before: { rateBps: before } as Record<string, null>,
-        after: { rateBps: after } as Record<string, null>,
-      });
+    const hooks = (names: FakeSellerNames | null = null) =>
+      [COMMISSION_RATE_SCOPE, PAYOUT_TERMS_SCOPE].map(
+        (scope) => new SellerSettingReverter(scope, ScheduleSellerRate.access, deps, names),
+      );
 
     it('labels each seller by its store name for the queue, and none when unknown or unreadable', async () => {
       const names = new FakeSellerNames();
       names.names.set(SELLER_A, 'Halal Corner');
       const refs = [SELLER_A, SELLER_B, 'not-a-seller'];
-      for (const labelled of [
-        new CommissionRateReverter(deps, names),
-        new PayoutTermsReverter(deps, names),
-      ]) {
+      for (const labelled of hooks(names)) {
         expect([...(await labelled.describe(admin, refs))]).toEqual([[SELLER_A, 'Halal Corner']]);
       }
       names.unavailable = true;
-      expect([...(await new CommissionRateReverter(deps, names).describe(admin, refs))]).toEqual(
-        [],
-      );
-      expect([...(await reverter().describe(admin, refs))]).toEqual([]);
+      for (const labelled of [...hooks(names), ...hooks()]) {
+        expect([...(await labelled.describe(admin, refs))]).toEqual([]);
+      }
     });
 
     it("gives one seller as the impact of a seller's own rate or terms, and none for a bad ref", async () => {
@@ -832,120 +720,12 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
         before: {},
         after: {},
       });
-      for (const hook of [new CommissionRateReverter(deps), new PayoutTermsReverter(deps)]) {
+      for (const hook of hooks()) {
         expect(await hook.impact(admin, ask(SELLER_A))).toEqual({
           items: [{ label: 'sellers', count: 1, atLeast: false }],
         });
         expect(await hook.impact(admin, ask('not-a-seller'))).toBeNull();
       }
-    });
-
-    it('opens nothing and needs no note where the Market does not review money', async () => {
-      expect(await setRate(SELLER_A, 1000)).toMatchObject({ ok: true, value: { request: null } });
-      expect(review.opened).toHaveLength(0);
-    });
-
-    it('opens a review of a set and of a removal with the rates before and after and the note', async () => {
-      review.review('money', 'low');
-      const set = await new SetCommissionRate(gate, deps).execute(admin, {
-        sellerId: SELLER_A,
-        rateBps: 1000,
-        note: 'Launch deal',
-      });
-      expect(set).toMatchObject({ ok: true, value: { request: { number: 1 } } });
-      const cleared = await new ClearCommissionRate(gate, deps).execute(admin, {
-        sellerId: SELLER_A,
-        note: 'Deal over',
-      });
-      expect(cleared).toMatchObject({ ok: true, value: { request: { number: 2 } } });
-      // Money is reviewed at high risk whatever the area's policy says.
-      expect(review.opened).toEqual([
-        {
-          area: 'money',
-          subjectKind: COMMISSION_RATE_SUBJECT_KIND,
-          subjectRef: SELLER_A,
-          before: { rateBps: null },
-          after: { rateBps: 1000 },
-          note: 'Launch deal',
-          risk: 'high',
-        },
-        {
-          area: 'money',
-          subjectKind: COMMISSION_RATE_SUBJECT_KIND,
-          subjectRef: SELLER_A,
-          before: { rateBps: 1000 },
-          after: { rateBps: null },
-          note: 'Deal over',
-          risk: 'high',
-        },
-      ]);
-    });
-
-    it('refuses a change without a note where money is reviewed', async () => {
-      review.review('money', 'high');
-      expect(await setRate(SELLER_A, 1000)).toMatchObject({
-        ok: false,
-        error: { code: 'validation.failed', fields: [{ path: 'note' }] },
-      });
-      expect(review.opened).toHaveLength(0);
-    });
-
-    it('restores the rate before, or the Market rate, while the seller still has the rate after', async () => {
-      await setRate(SELLER_A, 1000);
-      await setRate(SELLER_A, 1200);
-      audit.entries.length = 0;
-      expect(await revert(1000, 1200)).toBe('reverted');
-      expect(rates.rows.get(SELLER_A)).toMatchObject({ rateBps: 1000, updatedBy: ADMIN });
-      expect(await revert(null, 1000)).toBe('reverted');
-      expect(rates.rows.has(SELLER_A)).toBe(false);
-      // Each revert is audited as such, naming the System request.
-      const REQUEST = id<'SystemRequest'>(0x5e1);
-      expect(audit.entries.map((entry) => [entry.action, entry.before, entry.after])).toEqual([
-        [
-          'commission-payouts.commission-rate.reverted',
-          { rateBps: 1200 },
-          { rateBps: 1000, marketRateBps: marketRate, requestId: REQUEST },
-        ],
-        [
-          'commission-payouts.commission-rate.reverted',
-          { rateBps: 1000 },
-          { rateBps: null, marketRateBps: marketRate, requestId: REQUEST },
-        ],
-      ]);
-      // A removal is undone by setting the rate again.
-      expect(await revert(900, null)).toBe('reverted');
-      expect(rates.rows.get(SELLER_A)).toMatchObject({ rateBps: 900 });
-      expect(review.opened).toHaveLength(0);
-    });
-
-    it('answers changed-since when the rate moved on and gone for a bad value, writing nothing', async () => {
-      await setRate(SELLER_A, 1000);
-      expect(await revert(null, 1200)).toBe('changed-since');
-      expect(await revert(800, null)).toBe('changed-since');
-      expect(await revert('x', 1000)).toBe('gone');
-      expect(await revert(-1, 1000)).toBe('gone');
-      // Above the highest rate an admin may set today: not written back.
-      expect(await revert(5000, 1000)).toBe('gone');
-      expect(rates.rows.get(SELLER_A)).toMatchObject({ rateBps: 1000 });
-      const notASeller = await reverter().revert(admin, {
-        requestId: id<'SystemRequest'>(0x5e2),
-        subjectRef: 'not-a-seller',
-        before: { rateBps: null },
-        after: { rateBps: 1000 },
-      });
-      expect(notASeller).toBe('gone');
-    });
-
-    it('throws for anyone but a signed-in admin acting as themselves', async () => {
-      await setRate(SELLER_A, 1000);
-      const actingAs = {
-        ...admin,
-        actor: { ...admin.actor, actingAs: { adminAccountId: ADMIN } },
-      } as unknown as CallContext;
-      for (const context of [sellerA, system, actingAs]) {
-        await expect(revert(null, 1000, context)).rejects.toThrow();
-      }
-      expect(rates.rows.get(SELLER_A)).toMatchObject({ rateBps: 1000 });
     });
   });
 
@@ -970,7 +750,7 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
           sellerReceives: 2000n - commissionOn(base, marketRate),
         }),
       );
-      await setRate(SELLER_A, 1000);
+      setRate(SELLER_A, 1000);
       expect(await own({ amount: 2000n, taxInclusive: false, taxRateBps: provisional })).toEqual(
         ok({
           rateBps: 1000,
@@ -984,7 +764,7 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
     });
 
     it("takes the line's own tax rate: the same numbers the ledger posts for that line", async () => {
-      await setRate(SELLER_A, 1500);
+      setRate(SELLER_A, 1500);
       // A GST-free line (rate 0): nothing is taken off an inclusive amount (15.90 -> 2.39).
       const free = await own({ amount: 1590n, taxInclusive: true, taxRateBps: 0 });
       expect(free).toEqual(
@@ -1026,7 +806,7 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
     });
 
     it('answers only about the signed-in seller: it takes no seller id and shows nobody else', async () => {
-      await setRate(SELLER_A, 1000);
+      setRate(SELLER_A, 1000);
       const b = await own(
         { amount: 1000n, taxInclusive: false, taxRateBps: 0, sellerId: SELLER_A },
         sellerB,
@@ -1085,7 +865,7 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
 
     it('writes a sale and a commission per line and the delivery fee, at the frozen rate', async () => {
       // A later change of the seller's rate does not touch the rate frozen on the lines.
-      await setRate(SELLER_A, 500);
+      setRate(SELLER_A, 500);
       expect(await record()).toEqual(ok('recorded'));
       expect(
         ledger.rows.map((r) => [r.kind, r.orderLineId, r.amount, r.rateBps, r.baseAmount]),
@@ -1382,7 +1162,7 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
     });
 
     it('applies the rule to the seller’s own rate, and is null in a Market without it', async () => {
-      await setRate(SELLER_A, 2000);
+      setRate(SELLER_A, 2000);
       expect(await view()).toMatchObject({
         ok: true,
         value: { rule: { standardRateBps: 2000, exclusiveRateBps: exclusiveRateBps(2000, rule) } },

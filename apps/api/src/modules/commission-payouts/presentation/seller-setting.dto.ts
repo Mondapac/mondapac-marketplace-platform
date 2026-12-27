@@ -1,15 +1,18 @@
 import { ApiProperty } from '@nestjs/swagger';
 import type { SellerSettingPreview } from '../application/use-cases/preview-seller-setting.use-case';
 import type { SellerSettingRef } from '../application/use-cases/schedule-seller-setting.use-case';
-import type { SellerPayoutTermsView } from '../application/use-cases/view-seller-payout-terms.use-case';
+import type { SellerRateView } from '../application/use-cases/view-commission-rate.use-case';
+import type { SellerSettingsView } from '../application/use-cases/view-seller-payout-terms.use-case';
 import { MAX_REASON_LENGTH, MIN_REASON_LENGTH } from '../domain/market-commission-change';
+import { MAX_RATE_BPS } from '../domain/commission';
 import { PAYOUT_SETTINGS } from '../domain/payout-settings';
+import { SELLER_SETTINGS } from '../domain/seller-setting';
 
-// Bodies of one seller's own payout terms (ADR-0077; commission and payout settings PR 3). Each setting is one
+// Bodies of one seller's own payout terms and commission rate (ADR-0077; commission and payout settings PR 3 and 5). Each setting is one
 // whole number: a weekday bitmask (bit 0 = Monday), a minute of the seller's local day, minor units of the
-// Market's currency, 24-hour days, or 1 when an admin approves each payout. Instants are UTC.
+// Market's currency, 24-hour days, 1 when an admin approves each payout, or basis points of a commission. Instants are UTC.
 
-const SETTING = { enum: [...PAYOUT_SETTINGS] };
+const SETTING = { enum: [...SELLER_SETTINGS] };
 const OWN_NUMBER = {
   type: Number,
   nullable: true,
@@ -89,9 +92,42 @@ export class SellerPayoutTermsBody {
   versions!: SellerSettingVersionBody[];
 }
 
-export class SellerSettingChangeRequest {
-  @ApiProperty(SETTING) setting!: string;
-  @ApiProperty(OWN_NUMBER) number!: number | null;
+export class ExclusiveRateBody {
+  @ApiProperty({ description: 'Basis points.' }) rateBps!: number;
+  @ApiProperty({ description: 'Basis points of the rate itself taken off.' }) reductionBps!: number;
+  @ApiProperty({ description: 'Basis points it never goes below.' }) floorBps!: number;
+  @ApiProperty() months!: number;
+}
+
+export class SellerRateBody {
+  @ApiProperty({ format: 'uuid' }) sellerId!: string;
+  @ApiProperty({ format: 'date-time' }) now!: string;
+  @ApiProperty({ description: 'IANA, the zone every start is a midnight of.' }) timeZone!: string;
+  @ApiProperty({ description: 'The rate in force, in basis points (1500 = 15 %).' })
+  rateBps!: number;
+  @ApiProperty({
+    enum: ['seller', 'market'],
+    description: "The seller's own rate or the general one.",
+  })
+  source!: string;
+  @ApiProperty({ description: 'The general rate in force, in basis points.' })
+  marketRateBps!: number;
+  @ApiProperty({
+    type: ExclusiveRateBody,
+    nullable: true,
+    description:
+      'What the seller pays for a customer who becomes its exclusive one now; null: no lower commission.',
+  })
+  exclusive!: ExclusiveRateBody | null;
+  @ApiProperty({ type: SellerSettingBody }) setting!: SellerSettingBody;
+  @ApiProperty({
+    type: [SellerSettingVersionBody],
+    description: 'The latest 100 decisions about this seller, newest first.',
+  })
+  versions!: SellerSettingVersionBody[];
+}
+
+class SellerChangeRequest {
   @ApiProperty({
     type: String,
     nullable: true,
@@ -104,7 +140,24 @@ export class SellerSettingChangeRequest {
   followsId!: string | null;
 }
 
+export class SellerSettingChangeRequest extends SellerChangeRequest {
+  @ApiProperty({ enum: [...PAYOUT_SETTINGS] }) setting!: string;
+  @ApiProperty(OWN_NUMBER) number!: number | null;
+}
+
 export class ScheduleSellerSettingRequest extends SellerSettingChangeRequest {
+  @ApiProperty(REASON) reason!: string;
+}
+
+export class SellerRateChangeRequest extends SellerChangeRequest {
+  @ApiProperty({
+    ...{ type: Number, nullable: true, minimum: 0, maximum: MAX_RATE_BPS, example: 1200 },
+    description: 'Basis points; null: back to the general rate.',
+  })
+  number!: number | null;
+}
+
+export class ScheduleSellerRateRequest extends SellerRateChangeRequest {
   @ApiProperty(REASON) reason!: string;
 }
 
@@ -162,25 +215,52 @@ export class SellerSettingScheduledBody extends SellerSettingRefBody {
   request!: SellerSettingReviewBody | null;
 }
 
-export const sellerPayoutTermsBody = (view: SellerPayoutTermsView): SellerPayoutTermsBody => ({
+const settingBody = ({
+  range,
+  since,
+  next,
+  marketNext,
+  ...setting
+}: SellerSettingsView['settings'][number]): SellerSettingBody => ({
+  ...setting,
+  ...range,
+  since: since?.toString() ?? null,
+  next: next === null ? null : { ...next, startsAt: next.startsAt.toString() },
+  marketNext:
+    marketNext === null ? null : { ...marketNext, startsAt: marketNext.startsAt.toString() },
+});
+
+const versionBody = ({
+  startsAt,
+  scheduledAt,
+  cancelled,
+  ...version
+}: SellerSettingsView['versions'][number]): SellerSettingVersionBody => ({
+  ...version,
+  startsAt: startsAt.toString(),
+  scheduledAt: scheduledAt.toString(),
+  cancelled: cancelled === null ? null : { ...cancelled, at: cancelled.at.toString() },
+});
+
+export const sellerPayoutTermsBody = (view: SellerSettingsView): SellerPayoutTermsBody => ({
   sellerId: view.sellerId,
   now: view.now.toString(),
   currency: view.currency,
   timeZone: view.timeZone,
-  settings: view.settings.map(({ range, since, next, marketNext, ...setting }) => ({
-    ...setting,
-    ...range,
-    since: since?.toString() ?? null,
-    next: next === null ? null : { ...next, startsAt: next.startsAt.toString() },
-    marketNext:
-      marketNext === null ? null : { ...marketNext, startsAt: marketNext.startsAt.toString() },
-  })),
-  versions: view.versions.map(({ startsAt, scheduledAt, cancelled, ...version }) => ({
-    ...version,
-    startsAt: startsAt.toString(),
-    scheduledAt: scheduledAt.toString(),
-    cancelled: cancelled === null ? null : { ...cancelled, at: cancelled.at.toString() },
-  })),
+  settings: view.settings.map(settingBody),
+  versions: view.versions.map(versionBody),
+});
+
+export const sellerRateBody = (view: SellerRateView): SellerRateBody => ({
+  sellerId: view.sellerId,
+  now: view.now.toString(),
+  timeZone: view.timeZone,
+  rateBps: view.rateBps,
+  source: view.source,
+  marketRateBps: view.marketRateBps,
+  exclusive: view.exclusive === null ? null : { ...view.exclusive },
+  setting: settingBody(view.setting),
+  versions: view.versions.map(versionBody),
 });
 
 export const sellerSettingPreviewBody = (

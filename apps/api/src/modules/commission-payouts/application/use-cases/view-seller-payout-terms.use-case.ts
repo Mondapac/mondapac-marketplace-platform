@@ -3,17 +3,18 @@ import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../p
 import { COMMISSION_PAYOUTS_PAYOUT_TERMS_VIEW } from '../../contracts/permissions';
 import type { CommissionPayoutsDependencies } from '../commission-payouts-dependencies';
 import {
-  viewSellerPayoutTerms,
+  viewSellerSettings,
   type SellerSettingFailure,
-  type SellerPayoutTermsView,
+  type SellerSettingsView,
 } from '../seller-setting-flow';
+import { PAYOUT_TERMS_SCOPE } from '../seller-setting-scope';
 
-export type { SellerPayoutTermsView };
+export type { SellerSettingsView };
 
 /** `commission-payouts.view-seller-payout-terms`: an admin reads one seller's payout terms (rule permission). */
 export class ViewSellerPayoutTerms extends UseCase<
   { readonly sellerId: unknown },
-  SellerPayoutTermsView,
+  SellerSettingsView,
   SellerSettingFailure
 > {
   static override readonly access: AccessDeclaration = {
@@ -29,6 +30,6 @@ export class ViewSellerPayoutTerms extends UseCase<
   }
 
   protected handle(context: CallContext, input: { readonly sellerId: unknown }) {
-    return viewSellerPayoutTerms(this.deps, context, input);
+    return viewSellerSettings(this.deps, context, PAYOUT_TERMS_SCOPE, input);
   }
 }
