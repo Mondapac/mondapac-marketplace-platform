@@ -388,6 +388,10 @@ import {
 } from '../application/ports/revision-content-sealer';
 import { PrismaBusinessFileRevisionRepository } from './prisma-business-file-revision.repository';
 import {
+  SELLER_APPROVED_SPANS_SOURCE,
+  type SellerApprovedSpansSource,
+} from '../application/ports/seller-approved-spans';
+import {
   SELLER_ACCESS_READER,
   type SellerAccessReader,
 } from '../application/ports/seller-access-reader';
@@ -400,6 +404,7 @@ import {
 import { REVIEWER_NOTIFIER, type ReviewerNotifier } from '../application/ports/reviewer-notifier';
 import {
   IdentitySellerAccess,
+  IdentitySellerApprovedSpans,
   IdentitySellerAccessEraser,
   IdentitySellerStanding,
   IdentitySellerAccessStates,
@@ -725,6 +730,12 @@ export const sellerProviders: readonly FactoryProvider[] = [
     inject: [SELLER_ACCESS_CONTRACT],
     useFactory: (identity: SellerAccessContract): SellerAccessReader =>
       new IdentitySellerAccess(identity),
+  },
+  {
+    provide: SELLER_APPROVED_SPANS_SOURCE,
+    inject: [SELLER_ACCESS_CONTRACT],
+    useFactory: (identity: SellerAccessContract): SellerApprovedSpansSource =>
+      new IdentitySellerApprovedSpans(identity),
   },
   {
     // Seller operations P-E: names and roles of the team members a minimum-order history names.

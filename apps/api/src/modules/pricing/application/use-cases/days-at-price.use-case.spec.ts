@@ -1,5 +1,5 @@
 import { err, money, ok, Temporal } from '@mondapac/shared-kernel';
-import type { Id, MarketContext } from '@mondapac/shared-kernel';
+import type { Id, MarketContext, TimeSpan } from '@mondapac/shared-kernel';
 import {
   FixedClock,
   SequenceIdGenerator,
@@ -17,6 +17,7 @@ import type { RegularPriceRecord } from '../../domain/price-series';
 import { ConfigPricingPolicyProvider } from '../../infrastructure/config-pricing-policy-provider';
 import { PricingFacadeImplementation } from '../../presentation/pricing.facade';
 import { DaysAtPriceSystemQuery } from './days-at-price-system.use-case';
+import { MAX_PRICE_RECORDS } from '../prices/read-days-at-price';
 import { DaysAtPriceQuery } from './days-at-price.use-case';
 
 // `pricing.days-at-price` in memory, on both Market fixtures: the window ends at the clock's now,
@@ -28,6 +29,11 @@ const admitAll: AuthorisationCheck = { check: () => Promise.resolve({ allowed: t
 const gate = createUseCaseGate(markets, admitAll);
 const policies = new ConfigPricingPolicyProvider(markets);
 const NOW = Temporal.Instant.from('2026-10-28T10:00:00Z');
+/** From so many days ago to so many days ago. */
+const span = (from: number, to: number): TimeSpan => ({
+  from: NOW.subtract({ hours: from * 24 }),
+  to: NOW.subtract({ hours: to * 24 }),
+});
 
 describe.each(['AU', 'ZZ'] as const)('pricing.days-at-price in market %s', (code) => {
   const market: MarketContext = testMarketContext(code, 'default');
@@ -89,9 +95,9 @@ describe.each(['AU', 'ZZ'] as const)('pricing.days-at-price in market %s', (code
   const price = () => ({ amount: PRICE, currency });
   type Key = { readonly offerId: Id<'Offer'>; readonly variantId: Id<'Variant'> };
   /** On sale since long before every window of these tests. */
-  const SEEN = NOW.subtract({ hours: 1_000 * 24 });
-  const ask = (key: Key, windowDays = 90, amount = PRICE, since = SEEN) => ({
-    asks: [{ key, price: { amount, currency }, since }],
+  const SEEN = [{ from: NOW.subtract({ hours: 1_000 * 24 }), to: null }];
+  const ask = (key: Key, windowDays = 90, amount = PRICE, during: readonly TimeSpan[] = SEEN) => ({
+    asks: [{ key, price: { amount, currency }, during }],
     windowDays,
   });
 
@@ -109,15 +115,24 @@ describe.each(['AU', 'ZZ'] as const)('pricing.days-at-price in market %s', (code
     // The price was set 40 days ago, on a draft; buyers saw it 12 days ago.
     const key = store(market, 40);
     const seen = (hours: number) => NOW.subtract({ hours });
-    const at = (since: Temporal.Instant) => ask(key, 90, PRICE, since);
+    const at = (from: Temporal.Instant) => ask(key, 90, PRICE, [{ from, to: null }]);
     expect(await query.execute(buyer, at(seen(12 * 24)))).toEqual(ok([12]));
     // A part day is no day; the price is younger than the publication; the publication is now or ahead.
     expect(await query.execute(buyer, at(seen(12 * 24 - 1)))).toEqual(ok([11]));
     expect(await query.execute(buyer, at(seen(60 * 24)))).toEqual(ok([40]));
     expect(await query.execute(buyer, at(NOW))).toEqual(ok([0]));
     expect(await query.execute(buyer, at(NOW.add({ hours: 24 })))).toEqual(ok([0]));
-    const both = [...at(seen(12 * 24)).asks, ...at(SEEN).asks];
+    const both = [...at(seen(12 * 24)).asks, ...ask(key).asks];
     expect(await query.execute(buyer, { asks: both, windowDays: 90 })).toEqual(ok([12, 40]));
+  });
+
+  it('counts only the time in the spans, inside the window', async () => {
+    const { query, buyer, store } = setup();
+    const key = store(market, 40);
+    const during = [span(100, 85), span(50, 35), span(20, 10), span(3, 2)];
+    expect(await query.execute(buyer, ask(key, 90, PRICE, during))).toEqual(ok([16]));
+    expect(await query.execute(buyer, ask(key, 15, PRICE, during))).toEqual(ok([6]));
+    expect(await query.execute(buyer, ask(key, 90, PRICE, []))).toEqual(ok([0]));
   });
 
   it("answers null for an unknown key and for another Market's key alike", async () => {
@@ -131,14 +146,40 @@ describe.each(['AU', 'ZZ'] as const)('pricing.days-at-price in market %s', (code
     expect(JSON.stringify(b)).toBe(JSON.stringify(a));
   });
 
+  it('does not know a unit whose price changed too often in the window, and answers its neighbours', async () => {
+    const { ids, query, buyer, store, series } = setup();
+    const [calm, busy] = [store(market, 40), store(market, 40)];
+    const row = `${market.marketId}|${busy.offerId}|${busy.variantId}`;
+    const stored = series.rows.get(row)!;
+    // One price an hour until now; those that ended before the window count for nothing.
+    const hours = (count: number) =>
+      Array.from({ length: count }, (_, n) => ({
+        ...stored.regular[0]!,
+        id: ids.next<'RegularPriceRecord'>(),
+        effectiveFrom: NOW.subtract({ hours: count - n }),
+        effectiveTo: n + 1 === count ? null : NOW.subtract({ hours: count - n - 1 }),
+      }));
+    const both = { asks: [...ask(busy).asks, ...ask(calm).asks], windowDays: 9 };
+    series.rows.set(row, { ...stored, regular: hours(MAX_PRICE_RECORDS) });
+    expect(await query.execute(buyer, both)).toEqual(ok([8, 9]));
+    series.rows.set(row, { ...stored, regular: hours(MAX_PRICE_RECORDS + 1) });
+    expect(await query.execute(buyer, both)).toEqual(ok([null, 9]));
+    expect(await query.execute(buyer, { ...both, windowDays: 4 })).toEqual(ok([4, 4]));
+  });
+
   it.each([
     ['a malformed key', { key: { offerId: 'x', variantId: 'y' } }, 'key'],
     ['no key', { key: null }, 'key'],
     ['a zero price', { price: { amount: 0n, currency: 'AUD' } }, 'price'],
     ['a number amount', { price: { amount: 1999, currency: 'AUD' } }, 'price'],
     ['a malformed currency', { price: { amount: 1n, currency: 'aud' } }, 'price'],
-    ['no publication time', { since: undefined }, 'since'],
-    ['a publication time as text', { since: '2026-10-01T00:00:00Z' }, 'since'],
+    ['no spans', { during: undefined }, 'during'],
+    ['a span with a text time', { during: [{ from: '2026-10-01T00:00:00Z', to: null }] }, 'during'],
+    ['a span that ends before it starts', { during: [span(5, 6)] }, 'during'],
+    ['spans out of order', { during: [span(5, 4), span(9, 8)] }, 'during'],
+    ['spans that overlap', { during: [span(9, 5), span(6, 4)] }, 'during'],
+    ['a span after an open one', { during: [...SEEN, span(5, 4)] }, 'during'],
+    ['too many spans', { during: Array.from({ length: 201 }, () => span(5, 5)) }, 'during'],
     ['a zero window', { windowDays: 0 }, 'windowDays'],
     ['a fractional window', { windowDays: 1.5 }, 'windowDays'],
     ['a window over the maximum', { windowDays: 367 }, 'windowDays'],
@@ -146,7 +187,7 @@ describe.each(['AU', 'ZZ'] as const)('pricing.days-at-price in market %s', (code
     const { query, buyer, store, unitOfWork } = setup();
     const key = store(market, 40);
     const { windowDays, ...bad } = { windowDays: 90, ...patch };
-    const good = { key, price: price(), since: SEEN };
+    const good = { key, price: price(), during: SEEN };
     const input = { asks: [good, { ...good, ...bad }], windowDays } as never;
     const result = await query.execute(buyer, input);
     expect(result).toEqual(err(expect.objectContaining({ code: 'validation.failed' })));
@@ -156,13 +197,13 @@ describe.each(['AU', 'ZZ'] as const)('pricing.days-at-price in market %s', (code
 
   it('answers a whole list in order, in one unit and one query', async () => {
     const { ids, query, buyer, store, unitOfWork, series } = setup();
-    const read = jest.spyOn(series, 'findByKeys');
+    const read = jest.spyOn(series, 'findInForceSince');
     const [a, b] = [store(market, 40), store(market, 10)];
     const unknown = { offerId: ids.next<'Offer'>(), variantId: ids.next<'Variant'>() };
     const asks = [b, unknown, a, a].map((key, n) => ({
       key,
       price: { amount: n === 3 ? PRICE + 1n : PRICE, currency },
-      since: SEEN,
+      during: SEEN,
     }));
     expect(await query.execute(buyer, { asks, windowDays: 90 })).toEqual(ok([10, null, 40, 0]));
     expect(unitOfWork.units).toHaveLength(1);
@@ -171,7 +212,7 @@ describe.each(['AU', 'ZZ'] as const)('pricing.days-at-price in market %s', (code
 
   it('refuses a list over the limit or no list, and reads nothing for an empty one', async () => {
     const { query, buyer, store, unitOfWork } = setup();
-    const one = { key: store(market, 40), price: price(), since: SEEN };
+    const one = { key: store(market, 40), price: price(), during: SEEN };
     const asks = Array.from({ length: 201 }, () => one);
     expect(await query.execute(buyer, { asks, windowDays: 90 })).toEqual(
       err({ code: 'batch.too-large' }),
@@ -195,7 +236,7 @@ describe.each(['AU', 'ZZ'] as const)('pricing.days-at-price in market %s', (code
       daysAtPriceSystem: system,
     } as unknown as ConstructorParameters<typeof PricingFacadeImplementation>[0]);
     const amount = money(PRICE, currency);
-    const asks = [{ key, price: amount, since: SEEN }];
+    const asks = [{ key, price: amount, during: SEEN }];
     expect(await facade.daysAtPrice(buyer, asks, 90)).toEqual(ok([40]));
     expect(await facade.daysAtPrice(testCallContext(market, 'system'), asks, 90)).toEqual(ok([40]));
   });

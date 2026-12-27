@@ -294,6 +294,8 @@ import { ResetPassword } from './application/use-cases/reset-password.use-case';
 import { SeedRoles } from './application/use-cases/seed-roles.use-case';
 import { SellerAccessOf } from './application/use-cases/seller-access-of.use-case';
 import { SellerAccessOfSystem } from './application/use-cases/seller-access-of-system.use-case';
+import { SellerApprovedSpans } from './application/use-cases/seller-approved-spans.use-case';
+import { SellerApprovedSpansSystem } from './application/use-cases/seller-approved-spans-system.use-case';
 import { SendExistingAccountMail } from './application/use-cases/send-existing-account-mail.use-case';
 import { SendLinkMail } from './application/use-cases/send-link-mail.use-case';
 import { SendOtherSessionsSignedOutMail } from './application/use-cases/send-other-sessions-signed-out-mail.use-case';
@@ -1677,6 +1679,16 @@ function useCaseProvider<D, U>(
     }),
     useCaseProvider(SellerAccessOf, { unitOfWork: true, sellerAccess: true }),
     useCaseProvider(SellerAccessOfSystem, { unitOfWork: true, sellerAccess: true }),
+    useCaseProvider(SellerApprovedSpans, {
+      unitOfWork: true,
+      sellerAccess: true,
+      decisions: true,
+    }),
+    useCaseProvider(SellerApprovedSpansSystem, {
+      unitOfWork: true,
+      sellerAccess: true,
+      decisions: true,
+    }),
     useCaseProvider(ListRegisteredSellers, { unitOfWork: true, sellerAccess: true }),
     useCaseProvider(NotifyAccessReviewers, {
       unitOfWork: true,
@@ -3090,6 +3102,8 @@ function useCaseProvider<D, U>(
       inject: [
         SellerAccessOf,
         SellerAccessOfSystem,
+        SellerApprovedSpans,
+        SellerApprovedSpansSystem,
         SellerAccountSummaries,
         SellerIdsByState,
         SellerAccessStates,
@@ -3108,6 +3122,8 @@ function useCaseProvider<D, U>(
       useFactory: (
         sellerAccessOf: SellerAccessOf,
         sellerAccessOfSystem: SellerAccessOfSystem,
+        sellerApprovedSpans: SellerApprovedSpans,
+        sellerApprovedSpansSystem: SellerApprovedSpansSystem,
         sellerAccountSummaries: SellerAccountSummaries,
         sellerIdsByState: SellerIdsByState,
         sellerAccessStates: SellerAccessStates,
@@ -3126,6 +3142,8 @@ function useCaseProvider<D, U>(
         new SellerAccessContractImplementation({
           sellerAccessOf,
           sellerAccessOfSystem,
+          sellerApprovedSpans,
+          sellerApprovedSpansSystem,
           sellerAccountSummaries,
           sellerIdsByState,
           sellerAccessStates,

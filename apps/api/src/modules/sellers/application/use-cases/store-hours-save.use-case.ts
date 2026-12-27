@@ -206,7 +206,7 @@ export class StoreHoursSave extends UseCase<
       if (!openMinutesAlwaysReachable(schedule, today, marketHours.acceptanceMinutes)) {
         return refused([{ path: 'week', code: 'too-little-open-time' }]);
       }
-      await storeHours.replace(market, owner.sellerId, next);
+      await storeHours.replace(market, owner.sellerId, next, yesterday);
       await audit.record(
         context,
         StoreHoursChanged.entry(owner.sellerId, storeHoursAuditOf(read.value.stored, wanted)),

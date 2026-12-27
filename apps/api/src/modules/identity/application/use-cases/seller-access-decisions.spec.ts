@@ -1,5 +1,5 @@
-import { Temporal } from '@mondapac/shared-kernel';
-import type { Id, MarketContext, Result } from '@mondapac/shared-kernel';
+import { ok, Temporal } from '@mondapac/shared-kernel';
+import type { CallContext, Id, MarketContext, Result } from '@mondapac/shared-kernel';
 import {
   FixedClock,
   SequenceIdGenerator,
@@ -44,6 +44,8 @@ import { ReinstateSellerAccess } from './reinstate-seller-access.use-case';
 import { RejectSellerAccess } from './reject-seller-access.use-case';
 import { SeedRoles } from './seed-roles.use-case';
 import { SendReapplyAllowedMail } from './send-reapply-allowed-mail.use-case';
+import { SellerApprovedSpans } from './seller-approved-spans.use-case';
+import { SellerApprovedSpansSystem } from './seller-approved-spans-system.use-case';
 import { SendSellerAccessMail } from './send-seller-access-mail.use-case';
 import { SuspendSellerAccess } from './suspend-seller-access.use-case';
 
@@ -197,6 +199,8 @@ function setUp(options: { readonly reapplyLimit?: null } = {}) {
       sellerMemberAccounts: notUsed(),
       sellerAccessOf: notUsed(),
       sellerAccessOfSystem: notUsed(),
+      sellerApprovedSpans: new SellerApprovedSpans(gate, decisionDeps),
+      sellerApprovedSpansSystem: new SellerApprovedSpansSystem(gate, decisionDeps),
       sellerAccountSummaries: notUsed(),
       sellerIdsByState: notUsed(),
       sellerAccessStates: notUsed(),
@@ -952,6 +956,55 @@ describe.each(TEST_MARKETS)('seller access decisions in market %s (slice 9)', (c
       expect(e4!.text).toContain('https://');
       expect(e7!.text).toContain('https://');
       expect(e6!.text).not.toContain('https://');
+    });
+
+    it('says when the seller was approved, for a request and a job, and a failed read is no answer', async () => {
+      const s = setUp();
+      const anonymous = testCallContext(market, 'anonymous');
+      await seeded(s, 'pending');
+      const day = (n: number) => START.add({ hours: n * 24 });
+      const spans = (context: CallContext, from = START, ids = [SELLER]) =>
+        s.contract.sellerApprovedSpansOf(context, ids, from);
+      expect(await spans(anonymous)).toEqual(ok(new Map([[SELLER, []]])));
+
+      s.clock.set(day(2));
+      expect((await s.approve.execute(admin, { sellerId: SELLER, basisId: null })).ok).toBe(true);
+      s.clock.set(day(10));
+      expect((await s.suspend.execute(admin, { sellerId: SELLER, reason: REASON })).ok).toBe(true);
+      expect(await spans(anonymous)).toEqual(
+        ok(new Map([[SELLER, [{ from: day(2), to: day(10) }]]])),
+      );
+      s.clock.set(day(15));
+      expect((await s.reinstate.execute(admin, { sellerId: SELLER })).ok).toBe(true);
+      const whole = [
+        { from: day(2), to: day(10) },
+        { from: day(15), to: null },
+      ];
+      for (const context of [anonymous, system]) {
+        expect(await spans(context)).toEqual(ok(new Map([[SELLER, whole]])));
+      }
+      expect(await spans(system, day(12))).toEqual(ok(new Map([[SELLER, [whole[1]]]])));
+      expect(await spans(system, day(5), [SELLER, SELLER, uuid<'Seller'>(0xb0ff)])).toEqual(
+        ok(new Map([[SELLER, [{ from: day(5), to: day(10) }, whole[1]]]])),
+      );
+
+      const many = Array.from({ length: 101 }, () => SELLER);
+      expect(await spans(system, START, many)).toMatchObject({ ok: false });
+      expect(await spans(system, START, ['x' as never])).toMatchObject({ ok: false });
+      expect(await spans(system, '2026-01-01' as never)).toMatchObject({ ok: false });
+      jest.spyOn(s.fakes.decisionRepository, 'stepsOf').mockRejectedValue(new Error('down'));
+      await expect(spans(system)).rejects.toThrow('down');
+    });
+
+    it('counts a seller approved by itself, without a decision, until its first suspension', async () => {
+      const s = setUp();
+      await seeded(s, 'approved');
+      const day = (n: number) => START.add({ hours: n * 24 });
+      s.clock.set(day(3));
+      expect((await s.suspend.execute(admin, { sellerId: SELLER, reason: REASON })).ok).toBe(true);
+      expect(await s.contract.sellerApprovedSpansOf(system, [SELLER], START)).toEqual(
+        ok(new Map([[SELLER, [{ from: START, to: day(3) }]]])),
+      );
     });
 
     it('skips an approval mail once a suspension followed it', async () => {

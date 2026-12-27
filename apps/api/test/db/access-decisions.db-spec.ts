@@ -460,6 +460,41 @@ describe.each(TEST_MARKETS)('access decisions in market %s (database, slice 9)',
     );
   });
 
+  it('reads the decisions of several sellers in the order they were taken, without their reasons', async () => {
+    const [one, two] = [await seller(), await seller()];
+    const at = Temporal.Instant.from('2026-07-01T00:00:00Z');
+    const day = (n: number) => at.add({ hours: n * 24 });
+    const insert = (sellerId: string, decision: string, decidedAt: Temporal.Instant) =>
+      sql.query(
+        `INSERT INTO identity.access_decisions (id, market_id, tenant_id, seller_id, decision,
+           decided_at, reason_ciphertext)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        [
+          newId<'AccessDecision'>(),
+          market.marketId,
+          market.tenantId,
+          sellerId,
+          decision,
+          new Date(decidedAt.epochMilliseconds),
+          decision === 'suspended' ? 'x' : null,
+        ],
+      );
+    await insert(one, 'reinstated', day(9));
+    await insert(one, 'approved', day(1));
+    await insert(two, 'approved', day(5));
+    await insert(one, 'suspended', day(6));
+    const steps = (m = market, ids = [one, two, newId<'Seller'>()]) =>
+      inUnit(m, () => decisions.stepsOf(m, ids));
+    expect(await steps()).toEqual([
+      { sellerId: one, decision: 'approved', decidedAt: day(1) },
+      { sellerId: two, decision: 'approved', decidedAt: day(5) },
+      { sellerId: one, decision: 'suspended', decidedAt: day(6) },
+      { sellerId: one, decision: 'reinstated', decidedAt: day(9) },
+    ]);
+    expect(await steps(other)).toEqual([]);
+    expect(await steps(market, [])).toEqual([]);
+  });
+
   it('refuses a malformed Market or tenant; RESTRICT keeps a decided seller; no TRUNCATE or REFERENCES', async () => {
     const sellerId = await seller();
     const insert = (marketId: string, tenantId: string) =>

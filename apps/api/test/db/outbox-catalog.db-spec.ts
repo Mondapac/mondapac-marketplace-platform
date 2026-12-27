@@ -576,6 +576,9 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
     "CREATE INDEX regular_price_records_market_id_submitted_at_id_pending_idx ON pricing.regular_price_records USING btree (market_id, submitted_at, id) WHERE (status = 'pending-review'::text)",
   'pricing.regular_price_records_market_id_series_id_pending_key':
     "CREATE UNIQUE INDEX regular_price_records_market_id_series_id_pending_key ON pricing.regular_price_records USING btree (market_id, series_id) WHERE (status = 'pending-review'::text)",
+  // The prices in force since an instant (`findInForceSince`), here and for special prices.
+  'pricing.regular_price_records_market_id_series_id_effective_to_live_idx':
+    "CREATE INDEX regular_price_records_market_id_series_id_effective_to_live_idx ON pricing.regular_price_records USING btree (market_id, series_id, effective_to) WHERE (status = ANY (ARRAY['accepted'::text, 'approved'::text]))",
   // Special price records (slice 5): the same three kinds of index as for regular records.
   'pricing.special_price_records_effective_period_excl':
     "CREATE INDEX special_price_records_effective_period_excl ON pricing.special_price_records USING gist (market_id, series_id, tstzrange(effective_from, GREATEST(effective_from, LEAST(ends_at, COALESCE(withdrawn_at, 'infinity'::timestamp with time zone))), '[)'::text)) WHERE (status = ANY (ARRAY['accepted'::text, 'approved'::text, 'withdrawn'::text]))",
@@ -583,6 +586,8 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
     "CREATE INDEX special_price_records_market_id_effective_from_live_idx ON pricing.special_price_records USING btree (market_id, effective_from) WHERE (status = ANY (ARRAY['accepted'::text, 'approved'::text, 'withdrawn'::text]))",
   'pricing.special_price_records_market_id_ends_at_live_idx':
     "CREATE INDEX special_price_records_market_id_ends_at_live_idx ON pricing.special_price_records USING btree (market_id, ends_at) WHERE (status = ANY (ARRAY['accepted'::text, 'approved'::text]))",
+  'pricing.special_price_records_market_id_series_id_ends_at_live_idx':
+    "CREATE INDEX special_price_records_market_id_series_id_ends_at_live_idx ON pricing.special_price_records USING btree (market_id, series_id, ends_at) WHERE (status = ANY (ARRAY['accepted'::text, 'approved'::text, 'withdrawn'::text]))",
   'pricing.special_price_records_market_id_submitted_at_id_pending_idx':
     "CREATE INDEX special_price_records_market_id_submitted_at_id_pending_idx ON pricing.special_price_records USING btree (market_id, submitted_at, id) WHERE (status = 'pending-review'::text)",
   'pricing.special_price_records_market_id_series_id_pending_key':
@@ -621,6 +626,9 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
   // ADR-0064 (docs/design/data/sellers.md 3.15): one open busy time or pause and one open closing.
   'sellers.store_status_periods_market_id_seller_id_closed_key':
     "CREATE UNIQUE INDEX store_status_periods_market_id_seller_id_closed_key ON sellers.store_status_periods USING btree (market_id, seller_id) WHERE ((ended_at IS NULL) AND (kind = 'closed'::text))",
+  // The closings since a date (`breaksSince`).
+  'sellers.store_status_periods_market_id_seller_id_last_date_closed_idx':
+    "CREATE INDEX store_status_periods_market_id_seller_id_last_date_closed_idx ON sellers.store_status_periods USING btree (market_id, seller_id, last_date) WHERE (kind = 'closed'::text)",
   'sellers.store_status_periods_market_id_seller_id_short_key':
     "CREATE UNIQUE INDEX store_status_periods_market_id_seller_id_short_key ON sellers.store_status_periods USING btree (market_id, seller_id) WHERE ((ended_at IS NULL) AND (kind <> 'closed'::text))",
   'sellers.outbox_market_id_event_id_unpublished_idx':

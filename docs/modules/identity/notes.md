@@ -457,6 +457,9 @@ The buyer site's Create account form is live (CUS-01, `ux.md` F1, A2 to A4):
   sign-in records until their own retention ends; the audit rows.
 - `sellerLastActivity(context, sellerIds)`, system only: the state of each seller and when it last
   changed, a member joined or an invitation was made. The purge counts that as work on the application.
+- `sellerApprovedSpansOf(context, sellerIds, from)`: when each seller was approved since `from`, from its
+  decisions with the present state last. A seller approved by the system has no decision for it: one whose first
+  decision is a suspension counts as approved until then. For `sellers`' `sellingSpansOf`.
 - **What `sellers` checks.** `identity` knows neither the period nor the activity on the file, and a seller that
   applied again is `pending`, so still erasable here: `sellers` checks both and deletes the file in
   its own unit first. What is sealed under the seller's key is unreadable afterwards, so nothing

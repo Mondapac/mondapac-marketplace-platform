@@ -53,6 +53,8 @@ describe.each(TEST_MARKETS)('offerSellUnits in market %s', (code) => {
   const facade = new CatalogFacadeImplementation({
     offerSellUnits: new OfferSellUnitsQuery(gate, { unitOfWork, reader }),
     offerSellUnitsSystem: new OfferSellUnitsSystemQuery(gate, { unitOfWork, reader }),
+    onSaleSpans: undefined as never,
+    onSaleSpansSystem: undefined as never,
     offerNamesSystem: undefined as never,
     sellUnitLabels: undefined as never,
     offerTaxCategories: undefined as never,
@@ -114,7 +116,6 @@ describe.each(TEST_MARKETS)('offerSellUnits in market %s', (code) => {
                 state: 'published' as const,
                 selling: true,
                 variantSku: null,
-                publishedSince: null,
               },
             ],
           },

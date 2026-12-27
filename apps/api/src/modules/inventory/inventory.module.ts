@@ -13,6 +13,7 @@ import { IdentityModule } from '../identity';
 import { AVAILABILITY_SIGNAL_REPOSITORY } from './application/ports/availability-signal.repository';
 import { OFFER_SELL_UNITS_SOURCE } from './application/ports/offer-sell-units';
 import { SELL_UNIT_LABELS_SOURCE } from './application/ports/sell-unit-labels';
+import { STOCK_SPANS_READER } from './application/ports/stock-spans.reader';
 import { AVAILABILITY_READER } from './application/ports/availability-reader';
 import { OFFER_STOCK_READER } from './application/ports/offer-stock.reader';
 import { STOCK_REPOSITORY } from './application/ports/stock.repository';
@@ -33,6 +34,8 @@ import { InventoryOrderingPortImplementation } from './presentation/ordering-por
 import { expireReservationsJob } from './presentation/jobs/expire-reservations.job';
 import { registerJobsFrom } from '../../platform/scheduler/job-registry';
 import { AvailabilitySystemQuery } from './application/use-cases/availability-system.use-case';
+import { InStockSpansSystemQuery } from './application/use-cases/in-stock-spans-system.use-case';
+import { InStockSpansQuery } from './application/use-cases/in-stock-spans.use-case';
 import { AvailabilityQuery } from './application/use-cases/availability.use-case';
 import { ViewOfferStock } from './application/use-cases/view-offer-stock.use-case';
 import { ViewOffersStock } from './application/use-cases/view-offers-stock.use-case';
@@ -79,6 +82,7 @@ const PORT = {
   counters: RATE_COUNTER_REPOSITORY,
   counterKeys: RATE_COUNTER_KEYS,
   items: AVAILABILITY_READER,
+  stockSpans: STOCK_SPANS_READER,
   signals: AVAILABILITY_SIGNAL_REPOSITORY,
   offers: OFFER_SELL_UNITS_SOURCE,
   labels: SELL_UNIT_LABELS_SOURCE,
@@ -226,6 +230,8 @@ function useCaseProvider<D, U>(
       items: true,
       clock: true,
     }),
+    useCaseProvider(InStockSpansQuery, { unitOfWork: true, stockSpans: true }),
+    useCaseProvider(InStockSpansSystemQuery, { unitOfWork: true, stockSpans: true }),
     useCaseProvider(Reserve, {
       unitOfWork: true,
       reservations: true,
@@ -287,9 +293,24 @@ function useCaseProvider<D, U>(
     ),
     {
       provide: INVENTORY_FACADE,
-      inject: [AvailabilityQuery, AvailabilitySystemQuery],
-      useFactory: (availability: AvailabilityQuery, availabilitySystem: AvailabilitySystemQuery) =>
-        new InventoryFacadeImplementation({ availability, availabilitySystem }),
+      inject: [
+        AvailabilityQuery,
+        AvailabilitySystemQuery,
+        InStockSpansQuery,
+        InStockSpansSystemQuery,
+      ],
+      useFactory: (
+        availability: AvailabilityQuery,
+        availabilitySystem: AvailabilitySystemQuery,
+        inStockSpans: InStockSpansQuery,
+        inStockSpansSystem: InStockSpansSystemQuery,
+      ) =>
+        new InventoryFacadeImplementation({
+          availability,
+          availabilitySystem,
+          inStockSpans,
+          inStockSpansSystem,
+        }),
     },
     {
       provide: INVENTORY_SELLER_ASSISTANT_FACADE,
