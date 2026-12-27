@@ -521,7 +521,7 @@ describe.each([['AU'], ['ZZ']] as const)('payouts in market %s', (code) => {
       await addSeller();
       await makeAuto(10000n);
       await addOrder(ORDER_1, 20000n);
-      deps = { ...deps, prerequisites: new UnwiredPayoutPrerequisites(true) };
+      deps = { ...deps, prerequisites: new UnwiredPayoutPrerequisites(() => true) };
       const summary = await run();
       expect(summary).toMatchObject({ created: 0, instructed: 0, skipped: 1 });
       expect(payments.instructed).toEqual([]);

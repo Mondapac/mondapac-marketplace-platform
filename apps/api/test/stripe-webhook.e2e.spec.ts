@@ -5,7 +5,9 @@ import request from 'supertest';
 import { STRIPE_EVENT_INBOX } from '../src/modules/payments/application/ports/stripe-event-inbox';
 import { WEBHOOK_STATUS } from '../src/modules/payments/presentation/stripe-webhook.controller';
 import { CLOCK } from '../src/platform/clock/clock.module';
+import { CONNECTION_STORE } from '../src/platform/connections/connection-store';
 import { UNIT_OF_WORK } from '../src/platform/unit-of-work/unit-of-work';
+import { MemoryConnectionStore } from './support/memory-connection-store';
 import {
   cardPaymentEvent,
   checkoutSessionEvent,
@@ -56,6 +58,9 @@ describe.each(TEST_MARKETS)('Stripe webhook over HTTP in market %s', (code) => {
           .useValue(clock)
           .overrideProvider(UNIT_OF_WORK)
           .useValue(new FakeUnitOfWork())
+          // Nothing was saved on the Connections page: the server's own secrets count.
+          .overrideProvider(CONNECTION_STORE)
+          .useValue(new MemoryConnectionStore())
           .overrideProvider(STRIPE_EVENT_INBOX)
           .useValue(inbox),
     }));

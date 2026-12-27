@@ -195,8 +195,8 @@ describe.each(TEST_MARKETS)('the Connections page in market %s', (code) => {
       tester: { test: () => Promise.reject(new Error('not tested here')) },
       testLimit: { take: () => Promise.reject(new Error('not tested here')) },
       switches: new Map(),
-      config: {} as AppConfig,
       markets,
+      config: {} as AppConfig,
       startedAt: T0,
     };
   };
@@ -532,6 +532,20 @@ describe.each(TEST_MARKETS)('the Connections page in market %s', (code) => {
     expect(await draft(live)).toMatchObject(refused('settings.connection-high-risk'));
     build({ mode: 'kms' });
     expect((await draft(live)).ok).toBe(true);
+  });
+
+  it('saves and restores nothing while the server is not told which account is ours', async () => {
+    await save(1);
+    await save(2, 1);
+    build({ service: { ...SERVICE, canSave: () => false } });
+    await live.refresh();
+    expect((await row()).blockedBy).toBe('settings.connection-account-not-set');
+    const blocked = refused('settings.connection-account-not-set');
+    expect(await draft({ guid: GUID(3) }, 2)).toMatchObject(blocked);
+    expect(await confirmed('restore')).toMatchObject(blocked);
+    // What it already uses goes on, and can be taken away.
+    expect(inUse()).toBe(GUID(2));
+    expect((await confirmed('remove')).ok).toBe(true);
   });
 
   it('saves and restores no set for the whole site while more than one Market is hosted, but takes one away', async () => {

@@ -282,10 +282,16 @@ describe.each(TEST_MARKETS)('connections over HTTP in market %s', (code) => {
         { service: 'claude-bedrock', source: 'none', reason: 'not-set' },
         { service: 'claude-anthropic', source: 'none', reason: 'not-set' },
         { service: 'mondapac-intelligence', source: 'none', reason: 'not-set' },
+        { service: 'stripe', source: 'none', reason: 'not-set', mustAnswer: true, tested: true },
+        { service: 'stripe-webhooks', source: 'none', reason: 'not-set', tested: false },
         {
           ...{ service: 'mondapac-drive', source: 'none' },
           blockedBy: 'settings.connection-high-risk',
         },
+        { service: 'uber-direct', source: 'none' },
+        { service: 'zoom2u', source: 'none' },
+        { service: 'doordash-drive', source: 'none' },
+        { service: 'auspost', source: 'none' },
       ],
     });
     // A test of the key in use, a refused key, and a service that is down.
@@ -598,6 +604,6 @@ describe.each(TEST_MARKETS)('connections over HTTP in market %s', (code) => {
     }
     expect(store.sets.size).toBe(0);
     expect(asked).toEqual([]);
-    expect((await call('post', '/stripe/drafts', headers, draft)).status).toBe(404);
+    expect((await call('post', '/no-such-service/drafts', headers, draft)).status).toBe(404);
   });
 });

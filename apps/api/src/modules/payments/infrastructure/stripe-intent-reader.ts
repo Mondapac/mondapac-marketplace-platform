@@ -1,5 +1,6 @@
 import { err, ok } from '@mondapac/shared-kernel';
 import type { Result } from '@mondapac/shared-kernel';
+import { stripeKeyNow, type StripeKeySource } from '../../../platform/stripe/stripe-keys';
 import type {
   PaymentFeeSnapshot,
   PaymentIntentSnapshot,
@@ -44,10 +45,15 @@ export const isNoAnswer = (status: number): boolean =>
  */
 export class StripePaymentIntentReader implements StripeIntentReader {
   constructor(
-    private readonly secretKey: string | null,
+    private readonly keySource: StripeKeySource,
     private readonly fetchFn: StripeGet = (url, init) => fetch(url, init),
     private readonly timeoutMs: number = STRIPE_READ_TIMEOUT_MS,
   ) {}
+
+  /** The key that counts now; a saved one can be replaced or taken away at any time. */
+  private get secretKey(): string | null {
+    return stripeKeyNow(this.keySource);
+  }
 
   async readPaymentIntent(intentId: string) {
     if (!INTENT_ID.test(intentId)) return err(REJECTED);

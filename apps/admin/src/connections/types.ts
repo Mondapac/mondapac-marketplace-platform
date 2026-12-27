@@ -68,6 +68,8 @@ export interface Connection {
   /** Whether an entered key is tested before it is saved. */
   readonly tested: boolean;
   readonly testable: boolean;
+  /** Nothing is saved or restored without the service's own answer to the test. */
+  readonly mustAnswer: boolean;
   readonly check: { readonly outcome: CheckOutcome; readonly checkedAt: string } | null;
   /** Why nothing can be saved here, as an error code; null when it can. */
   readonly blockedBy: string | null;

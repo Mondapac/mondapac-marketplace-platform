@@ -7,7 +7,6 @@ import {
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
-import type { AppConfig } from '../../../platform/config/app-config';
 import type { ConnectionCheckOutcome } from '../../../platform/connections/connection-probe';
 import { ConnectionCatalogue } from '../../../platform/connections/connection-service';
 import type {
@@ -21,7 +20,11 @@ import { ConnectionValues } from '../../../platform/connections/connection-value
 import { ABN_LOOKUP_CONNECTION } from '../../../platform/connections/services/abn-lookup';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
-import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
+import {
+  TEST_MARKET_CONFIG_DIRS,
+  TEST_MARKET_IDS,
+  testAppConfig,
+} from '../../../../test/support/test-config';
 import type { SettingsDependencies } from './settings-dependencies';
 import {
   applyConnectionDraft,
@@ -38,6 +41,7 @@ import {
 
 const OLD = '0a1b2c3d-1111-2222-3333-0123456789ab';
 const NEW = '9f8e7d6c-4444-5555-6666-ba9876543210';
+const THIRD = '5a5b5c5d-7777-8888-9999-abcdefabcdef';
 const T0 = Temporal.Instant.from('2026-12-27T00:00:00Z');
 const SERVICE = ABN_LOOKUP_CONNECTION.code;
 
@@ -179,8 +183,8 @@ describe.each(['AU', 'ZZ'])('testing a connection in market %s', (code) => {
       },
       testLimit: { take: () => Promise.resolve(wait) },
       switches: new Map([[SERVICE, () => on]]),
-      config: {} as AppConfig,
       markets,
+      config: testAppConfig(),
       startedAt: T0,
     };
   });
@@ -241,6 +245,25 @@ describe.each(['AU', 'ZZ'])('testing a connection in market %s', (code) => {
     expect(store.rows).toEqual([]);
     expect((await draft(OLD, { acceptUnchecked: true })).ok).toBe(true);
     expect(store.rows).toHaveLength(1);
+  });
+
+  it('stores nothing without an answer for a service that must say yes itself', async () => {
+    await save(OLD);
+    await save(NEW);
+    const strict = { ...ABN_LOOKUP_CONNECTION, usedIn: () => true, mustAnswer: true as const };
+    deps = { ...deps, catalogue: new ConnectionCatalogue([strict]) };
+    expect((await shown()).mustAnswer).toBe(true);
+    outcome = 'no-answer';
+    // The test of the save no longer counts.
+    clock.advance(Temporal.Duration.from({ hours: 1 }));
+    const none = { error: { code: 'settings.connection-no-answer' } };
+    expect(await draft(THIRD, { acceptUnchecked: true })).toMatchObject(none);
+    const command = { service: SERVICE, expectedVersion: 2, acceptUnchecked: true };
+    // Neither the first restore nor the repeat that finds the kept outcome.
+    for (let n = 0; n < 2; n += 1) {
+      expect(await runConnectionCommand(deps, context, 'restore', command)).toMatchObject(none);
+    }
+    expect(store.record?.version).toBe(2);
   });
 
   it('does not ask about a value that has a mistake or is the one in use', async () => {

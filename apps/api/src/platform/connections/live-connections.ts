@@ -104,6 +104,14 @@ export class LiveConnections implements Connections, OnModuleInit, OnModuleDestr
     };
   }
 
+  siteStateOf(code: string): ConnectionState {
+    if (this.deps.catalogue.find(code)?.scope !== 'site') {
+      throw new Error(`"${code}" is not a connection of the whole site`);
+    }
+    // Every hosted Market answers the same for it.
+    return this.stateOf(this.deps.hosted.all()[0]!.marketId, code);
+  }
+
   signedWith(
     marketId: MarketId,
     code: string,

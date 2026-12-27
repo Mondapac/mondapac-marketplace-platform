@@ -105,9 +105,9 @@ import { ConfigPayoutPolicy } from './config-payout-policy';
 import { PrismaPayoutCursorRepository } from './prisma-payout-cursor.repository';
 import { PrismaPayoutRepository } from './prisma-payout.repository';
 import { SellersSellerPayoutAccess } from './sellers-seller-payout-access';
+import { CONNECTIONS, type Connections } from '../../../platform/connections/connections';
+import { stripeKeysFrom } from '../../../platform/stripe/stripe-keys';
 import { isLiveStripeKey, UnwiredPayoutPrerequisites } from './unwired-payout-prerequisites';
-import { APP_CONFIG } from '../../../platform/config/config.module';
-import type { AppConfig } from '../../../platform/config/app-config';
 import { PrismaDisputeRepository } from './prisma-dispute.repository';
 import { SellersSellerNames } from './sellers-seller-names';
 import {
@@ -288,8 +288,10 @@ export const commissionPayoutsProviders: readonly FactoryProvider[] = [
   },
   {
     provide: PAYOUT_PREREQUISITES,
-    inject: [APP_CONFIG],
-    useFactory: (config: AppConfig): PayoutPrerequisites =>
-      new UnwiredPayoutPrerequisites(isLiveStripeKey(config.stripeSecretKey)),
+    inject: [CONNECTIONS],
+    useFactory: (connections: Connections): PayoutPrerequisites => {
+      const { secretKey } = stripeKeysFrom(connections);
+      return new UnwiredPayoutPrerequisites(() => isLiveStripeKey(secretKey()));
+    },
   },
 ];

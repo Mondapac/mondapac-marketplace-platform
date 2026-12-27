@@ -128,6 +128,12 @@ export class ConnectionBody {
   tested!: boolean;
   @ApiProperty({ description: 'Whether the values in use can be tested now.' })
   testable!: boolean;
+  @ApiProperty({
+    description:
+      'True: nothing is saved or restored for it without an answer of the service to the test; ' +
+      '`acceptUnchecked` has no effect.',
+  })
+  mustAnswer!: boolean;
   @ApiProperty({ type: ConnectionCheckBody, nullable: true })
   check!: ConnectionCheckBody | null;
   @ApiProperty({
@@ -136,7 +142,7 @@ export class ConnectionBody {
     description:
       'Why nothing can be saved here: settings.connections-no-key-store, ' +
       'settings.connection-high-risk, settings.connection-shared-by-markets, ' +
-      'settings.connection-not-offered, or null.',
+      'settings.connection-not-offered, settings.connection-account-not-set, or null.',
   })
   blockedBy!: string | null;
   @ApiProperty({

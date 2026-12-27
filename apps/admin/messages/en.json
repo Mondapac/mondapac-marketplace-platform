@@ -17959,7 +17959,7 @@
       "slider-alert": "{alert, select, ending_soon {A slide of a <strong>slider</strong> on the site ends within 3 days} link_broken {A slide of a <strong>slider</strong> on the site has a link that no longer opens, so buyers do not see it} no_phone_picture {A slide of a published <strong>slider</strong> has no phone picture} no_live_slide {A page shows a <strong>slider</strong> that has no slide to show now} other {A <strong>slider</strong> needs your attention}}",
       "campaign-budget-alert": "{alert, select, near_limit {A <strong>campaign</strong> has used 80% of its budget} used_up {A <strong>campaign</strong> has used its whole budget and its promotions are paused} other {A <strong>campaign</strong> needs your attention}}",
       "wallet-books-mismatch": "The daily check found {mismatches, plural, =0 {places} one {<strong># place</strong>} other {<strong># places</strong>}} where <strong>store credit records</strong> do not match. No money was moved. Ask a developer to look before you change the wallet",
-      "connection-changed": "A key of {service, select, google_sign_in {<strong>Google sign-in</strong>} facebook_sign_in {<strong>Facebook sign-in</strong>} abn_lookup {<strong>ABN Lookup</strong>} mapbox_maps {<strong>Mapbox maps</strong>} mapbox_search {<strong>Mapbox address search</strong>} claude_bedrock {<strong>Claude on Amazon Bedrock</strong>} claude_anthropic {<strong>Claude at Anthropic</strong>} mondapac_intelligence {<strong>Mondapac Intelligence</strong>} mondapac_drive {<strong>Mondapac Drive</strong>} uber_direct {<strong>Uber Direct</strong>} zoom2u {<strong>Zoom2u</strong>} doordash_drive {<strong>DoorDash Drive</strong>} auspost {<strong>Australia Post</strong>} other {<strong>an outside service</strong>}} was {action, select, saved {saved} replaced {replaced} restored {put back to the one before} removed {removed} leaked {marked as leaked and erased} confirmed {confirmed as our own} other {changed}}. If nobody in your team meant it, check who can change connections",
+      "connection-changed": "A key of {service, select, google_sign_in {<strong>Google sign-in</strong>} facebook_sign_in {<strong>Facebook sign-in</strong>} abn_lookup {<strong>ABN Lookup</strong>} mapbox_maps {<strong>Mapbox maps</strong>} mapbox_search {<strong>Mapbox address search</strong>} claude_bedrock {<strong>Claude on Amazon Bedrock</strong>} claude_anthropic {<strong>Claude at Anthropic</strong>} mondapac_intelligence {<strong>Mondapac Intelligence</strong>} stripe {<strong>Stripe</strong>} stripe_webhooks {<strong>Stripe webhooks</strong>} mondapac_drive {<strong>Mondapac Drive</strong>} uber_direct {<strong>Uber Direct</strong>} zoom2u {<strong>Zoom2u</strong>} doordash_drive {<strong>DoorDash Drive</strong>} auspost {<strong>Australia Post</strong>} other {<strong>an outside service</strong>}} was {action, select, saved {saved} replaced {replaced} restored {put back to the one before} removed {removed} leaked {marked as leaked and erased} confirmed {confirmed as our own} other {changed}}. If nobody in your team meant it, check who can change connections",
       "mail-text-changed": "{action, select, reset {An <strong>email</strong> went back to its default text} all_reset {<strong>All edited emails</strong> went back to their default text} other {A new <strong>email text</strong> was published}}. The email sent to you says who did it. If nobody in your team meant it, check who can publish email texts",
       "email-code-cap": "{state, select, half {Half of this hour's <strong>log-in code emails</strong> are used. If the shop is not busy, someone may be asking for codes on purpose} most {80% of this hour's <strong>log-in code emails</strong> are used. If they run out, buyers cannot log in or sign up with an emailed code for up to an hour} reached {This hour's <strong>log-in code emails</strong> are used up. For up to an hour, buyers cannot log in or sign up with an emailed code. Passwords and other sign-in methods still work} popup {The <strong>sign-up popup</strong> used its share of this hour's code emails and sends no more for up to an hour. Log-in and checkout still send codes} other {Check the <strong>log-in code emails</strong>}}",
       "cancels-held": "{cause, select, store_hours {The <strong>opening hours</strong> of a store cannot be read, so its seller cannot accept orders} acceptance_rules {The <strong>order acceptance</strong> settings cannot be read, so sellers cannot accept orders} other {Sellers <strong>cannot accept orders</strong>}}. Unanswered orders are not cancelled until this is fixed. Ask a developer to look",
@@ -43581,7 +43581,8 @@
       "no-test": "Can't be tested yet",
       "working": "{at}. {service} answered.",
       "refused": "{at}. {service} refused the {keys, plural, one {key} other {keys}}.",
-      "no-answer": "{at}. {service} did not answer."
+      "no-answer": "{at}. {service} did not answer.",
+      "not-testable": "We can't test these. The first message shows that they work."
     },
     "section": {
       "key": "Key",
@@ -43616,6 +43617,8 @@
     },
     "test-and-save": "Test and save",
     "save": "Save",
+    "saving": "Saving…",
+    "restoring": "Restoring…",
     "save-unchecked": "Save without a test",
     "code-next": "Next, we ask for your two-step code.",
     "cancel": "Cancel",
@@ -43657,7 +43660,7 @@
       "server": "The server's {keys, plural, one {key is used until the new one is saved. After that, only the key saved here counts.} other {keys are used until the new ones are saved. After that, only the keys saved here count.}}",
       "account": "After that, this service can't be used until you confirm the account of the new key.",
       "blank": "Leave blank to keep the saved one.",
-      "webhook": "If you change the {field}, the old one still works for 24 hours. Change it at {service} in that time. If the old one leaked, do not replace it: remove the keys, choose “A key leaked”, then add new ones."
+      "webhook": "If you change {field}, the old one still works for 24 hours. Change it at {service} in that time. If the old one leaked, do not replace it: remove the keys, choose “A key leaked”, then add new ones."
     },
     "restore": {
       "open": "Restore",
@@ -43671,7 +43674,7 @@
       "unchecked": "Restore without a test",
       "done": "{keys, plural, one {Key} other {Keys}} restored.",
       "done-account": "Key restored. Now confirm the account.",
-      "webhook": "The {field} in use now still works for 24 hours after this. If it leaked, do not restore: remove the keys, choose “A key leaked”, then add new ones."
+      "webhook": "For 24 hours after this, {field} in use now still {count, plural, one {works} other {work}}. If {count, plural, one {it} other {one of them}} leaked, do not restore: remove the keys, choose “A key leaked”, then add new ones."
     },
     "remove": {
       "open": "Remove {keys, plural, one {key} other {keys}}",
@@ -43725,6 +43728,7 @@
       "conflict": "Someone changed this first. Check what is saved now, then try again.",
       "refused": "{service} refused {keys, plural, one {the key} other {the keys}}. Nothing was changed.",
       "no-answer": "{service} did not answer, so we could not test {keys, plural, one {the key} other {the keys}}. Nothing was changed.",
+      "no-answer-wait": "{service} did not answer, so we could not test {keys, plural, one {the key} other {the keys}}. Nothing was changed. Try again in a few minutes.",
       "tests-used-up": "Too many tests. Try again in {minutes, plural, one {# minute} other {# minutes}}.",
       "nothing-to-restore": "The previous {keys, plural, one {key was} other {keys were}} already deleted.",
       "used-elsewhere": "Mapbox maps and Mapbox address search can't share a token. Nothing was changed.",
@@ -43735,6 +43739,7 @@
       "not-offered": "This server doesn't use {service}, so no key can be saved for it.",
       "not-offered-key": "This server doesn't use {service}. There is still a key for it. Remove it.",
       "not-offered-view": "This server doesn't use {service}. There is still a key for it. An admin who can change connections must remove it.",
+      "account-not-set": "The server does not know which {service} account is ours, so {keys, plural, one {the key} other {the keys}} can't be saved here. Ask a developer to set the account ID on the server.",
       "denied": "You don't have permission to change connections.",
       "acting-as": "You can't change connections while acting as someone else.",
       "csrf": "Your session expired. Reload the page.",
@@ -43961,6 +43966,58 @@
           }
         }
       },
+      "stripe": {
+        "name": "Stripe",
+        "about": "Takes card payments, refunds them and pays sellers. Test mode only: no real money moves.",
+        "without": "Without its keys, buyers can't pay by card, and refunds and payouts wait.",
+        "get-key": "Get the keys from Stripe",
+        "cancel-key": "Cancel the keys at Stripe",
+        "refused-why": "All three must be from Mondapac's own Stripe account, in test mode. The payment method configuration must also be turned on in Stripe.",
+        "field": {
+          "secret-key": {
+            "label": "Secret key",
+            "new": "New secret key",
+            "help": "In Stripe, open Developers, then API keys. It starts with sk_test_. Live keys are not accepted yet.",
+            "placeholder": "Paste the secret key"
+          },
+          "publishable-key": {
+            "label": "Publishable key",
+            "new": "New publishable key",
+            "help": "On the same page. It starts with pk_test_. It is not a secret: every buyer's browser gets it. We can't test it, so make one test payment after you save.",
+            "placeholder": "Paste the publishable key"
+          },
+          "payment-method-configuration": {
+            "label": "Payment method configuration",
+            "new": "New payment method configuration",
+            "help": "In Stripe, open Settings, then Payment methods. It starts with pmc_. Choose the one that allows only cards, Apple Pay and Google Pay.",
+            "placeholder": "Paste the configuration ID"
+          }
+        }
+      },
+      "stripe-webhooks": {
+        "name": "Stripe webhooks",
+        "provider": "Stripe",
+        "about": "Checks that messages about payments and sellers' accounts really come from Stripe.",
+        "without": "Without its keys, we refuse every message from Stripe, so payments are not confirmed. Stripe sends each message again only for a limited time, so add the keys soon.",
+        "get-key": "Get the secrets from Stripe",
+        "cancel-key": "Cancel the secrets at Stripe",
+        "field": {
+          "platform-secret": {
+            "label": "Payments signing secret",
+            "new": "New payments signing secret",
+            "help": "In Stripe, open Developers, then Webhooks, then the endpoint for your own account. The secret starts with whsec_. No endpoint yet? Help has the address for it.",
+            "placeholder": "Paste the signing secret",
+            "inline": "the payments signing secret"
+          },
+          "connect-secret": {
+            "label": "Seller accounts signing secret",
+            "new": "New seller accounts signing secret",
+            "help": "On the same page, open the endpoint for connected accounts. It has a different secret, which also starts with whsec_.",
+            "placeholder": "Paste the signing secret",
+            "inline": "the seller accounts signing secret"
+          }
+        }
+      },
       "mondapac-drive": {
         "name": "Mondapac Drive",
         "about": "Books drivers of Mondapac Drive and follows their deliveries.",
@@ -43980,7 +44037,7 @@
             "new": "New webhook secret",
             "help": "Mondapac Drive signs its delivery updates with it.",
             "placeholder": "Paste the webhook secret",
-            "inline": "webhook secret"
+            "inline": "the webhook secret"
           }
         },
         "switch-help": "Saving the keys does not turn this on. A developer turns a courier on.",
@@ -44019,7 +44076,7 @@
             "new": "New webhook signing key",
             "help": "Uber shows it when you add a webhook. Uber signs its delivery updates with it.",
             "placeholder": "Paste the signing key",
-            "inline": "webhook signing key"
+            "inline": "the webhook signing key"
           }
         },
         "switch-help": "Saving the keys does not turn this on. A developer turns a courier on.",

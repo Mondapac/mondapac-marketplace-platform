@@ -51,6 +51,9 @@ class Page implements Connections {
       overlap: null,
     };
   }
+  siteStateOf(code: string): ReturnType<Connections['stateOf']> {
+    throw new Error(`"${code}" is no courier`);
+  }
   /** The secret of now and the one before it. */
   signedWith(...[, service, field, matches]: Parameters<Connections['signedWith']>): boolean {
     return (

@@ -699,3 +699,13 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
   process writes it in its next round (15 s), at most once; a write that fails is tried again. The first one written stays:
   another process may have seen an earlier one, and a process that stops before its round loses the one it saw.
 - **Words:** `useConnectionWords` gives each text the number of fields as `keys`, so one text says "key" or "keys".
+
+### Stripe, test mode (PR 7, 2026-12-27)
+
+- **Services:** `stripe` (whole site: secret key, publishable key, payment method configuration) and `stripe-webhooks` (per Market:
+  the platform's and the Connect signing secret). ADR-0080 decision 9 has the rules.
+- **`mustAnswer: true`** on a service: `acceptUnchecked` has no effect, for a save and a restore. **`canSave(config)`**: false gives
+  `blockedBy: settings.connection-account-not-set` before anything is typed. Neither touches what is in use already.
+- A probe gets `stripeAccountId` in its context. The view says `tested` (values are tested before a save) and `mustAnswer`.
+- `CONNECTIONS.siteStateOf(service)` is for a caller without a Market; it throws for a service that is per Market.
+- The server's environment may lack the publishable key: the page shows it as not set, and the buyer site uses its own.

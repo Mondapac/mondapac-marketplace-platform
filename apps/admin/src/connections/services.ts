@@ -17,6 +17,8 @@ export interface ConnectionServiceInfo {
   readonly developerSwitch?: true;
   /** Our own model server: nobody outside can cancel its key, the team that runs it does. */
   readonly ownModel?: true;
+  /** The server also refuses values for a reason of its own; the words say which (`refused-why`). */
+  readonly refusedWhy?: true;
   /** Where a key is made and cancelled, at the provider; absent for a service of our own. */
   readonly providerUrl?: string;
 }
@@ -57,6 +59,8 @@ export const CONNECTION_SERVICES = [
     providerUrl: 'https://platform.claude.com/settings/keys',
   },
   { code: 'mondapac-intelligence', switchHref: '/settings/ai-gateway', ownModel: true },
+  { code: 'stripe', refusedWhy: true, providerUrl: 'https://dashboard.stripe.com/test/apikeys' },
+  { code: 'stripe-webhooks', providerUrl: 'https://dashboard.stripe.com/test/webhooks' },
   { code: 'mondapac-drive', switchHref: '/settings/fleets', developerSwitch: true },
   {
     code: 'uber-direct',

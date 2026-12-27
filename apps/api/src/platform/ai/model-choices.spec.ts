@@ -23,7 +23,7 @@ import { checkedInCatalogue } from './catalogue';
 import { NO_CAPS, NO_IN_HOUSE, NO_MODEL_LISTS, type AiMarketControls } from './gateway-controls';
 import { ModelGateway } from './model-gateway';
 import { ConnectionValues } from '../connections/connection-values';
-import type { Connections } from '../connections/connections';
+import { connectionsWith } from '../../../test/support/connections-stub';
 
 // The External models tab's server checks (AI Gateway G4b; docs/design/domain/platform-ai.md
 // sections 7 and 8) on the real router: a family enters a task type's list only when it is in the
@@ -219,12 +219,10 @@ describe.each(['AU', 'ZZ'] as const)('a route in use in market %s (Connections P
     const registry = new CapabilityRegistry();
     registry.register('alpha', SPECS);
     registry.seal();
-    const everyKey: Connections = {
-      stateOf: () => ({
-        ...{ source: 'panel', revision: 'c:2' },
-        values: new ConnectionValues({ 'api-key': 'panel-canary-key-0001' }),
-      }),
-    };
+    const everyKey = connectionsWith(() => ({
+      ...{ source: 'panel', revision: 'c:2', overlap: null },
+      values: new ConnectionValues({ 'api-key': 'panel-canary-key-0001' }),
+    }));
     const models = new ModelGateway(configOf([]), NO_PROVIDER, everyKey);
     expect(models.callable(marketId, 'bedrock-mantle')).toBe(true);
     const catalogue = checkedInCatalogue();

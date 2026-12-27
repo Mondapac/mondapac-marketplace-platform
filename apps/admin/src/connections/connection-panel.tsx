@@ -30,10 +30,11 @@ import {
   ReplaceDialog,
   RestorableUntil,
   RestoreDialog,
+  useProviderName,
 } from './connection-dialogs.tsx';
 import { ConnectionStatus, useLastCheck } from './connection-status.tsx';
 import { ConnectionInUse } from './connections-list.tsx';
-import { connectionProblemOf } from './errors.ts';
+import { connectionProblemOf, refusedWhyKey, sentences } from './errors.ts';
 import { PinnedFieldWarning } from './pinned-field.tsx';
 import { connectionService, ownService } from './services.ts';
 import {
@@ -104,6 +105,7 @@ export function ConnectionPanel({
   }, [changes]);
   const words = `service.${connection.service}`;
   const name = t(`${words}.name`);
+  const provider = useProviderName()(connection.service);
 
   /** Reads the service again, with its history; says so when the page still shows the old state. */
   async function reload(): Promise<Connection | null> {
@@ -174,9 +176,13 @@ export function ConnectionPanel({
       const { outcome } = answer.body;
       if (outcome === 'working') toast.success(t('test.working', { keys, service: name }));
       else {
+        const why = refusedWhyKey(outcome, connection.service);
         setNotice({
           tone: outcome === 'refused' ? 'critical' : 'attention',
-          text: t(`test.${outcome}`, { keys, service: name }),
+          text: sentences(
+            t(`test.${outcome}`, { keys, service: name }),
+            why === null ? null : t(why),
+          ),
         });
       }
     } else {
@@ -213,7 +219,7 @@ export function ConnectionPanel({
         ? t(`${words}.on-without-callback`)
         : waits
           ? t('account.waits')
-          : has || reason === 'starting'
+          : connection.inUse === 'always' || has || reason === 'starting'
             ? undefined
             : t(`${words}.on-without-key`);
   const { pinnedField, switchHref } = connectionService(connection.service) ?? {};
@@ -276,7 +282,7 @@ export function ConnectionPanel({
     connection.lastAction === 'leaked' ? (
       <Banner key="leaked" tone="attention" title={t('leaked.title', { keys })}>
         <div className="flex flex-col items-start gap-2">
-          <p>{t('leaked.body', { keys, service: name, own })}</p>
+          <p>{t('leaked.body', { keys, service: provider, own })}</p>
           <ProviderLink service={connection.service} to="cancel-key" />
         </div>
       </Banner>
@@ -288,7 +294,7 @@ export function ConnectionPanel({
     webhook && set && source === 'panel' ? (
       <>
         {firstEventAt === null
-          ? t('webhook.waiting', { service: name })
+          ? t('webhook.waiting', { service: provider })
           : t('webhook.first-event', { at: instant(firstEventAt) })}
         {overlapUntil === null ? null : ` ${t('webhook.overlap', { at: instant(overlapUntil) })}`}
       </>
@@ -494,6 +500,7 @@ export function ConnectionPanel({
               ) : null}
               <ConnectionProblemBanner
                 problem={form.problem}
+                mustAnswer={connection.mustAnswer}
                 goOnLabel={t('save-unchecked')}
                 pending={form.pending}
                 onGoOn={() => void form.save(true)}

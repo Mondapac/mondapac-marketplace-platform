@@ -5,10 +5,11 @@ import { FACEBOOK_LOGIN } from '../../../modules/identity/infrastructure/social/
 import { GOOGLE_OIDC } from '../../../modules/identity/infrastructure/social/oidc-sign-in-providers';
 import type { AppConfig } from '../../config/app-config';
 import type { MarketConfig } from '../../market-config/market-config';
-import { ConnectionTester, type ConnectionFetch } from '../connection-check';
+import type { ConnectionFetch } from '../connection-check';
 import { connectionIssues, type ConnectionService } from '../connection-service';
 import { FACEBOOK_SIGN_IN_CONNECTION } from './facebook-sign-in';
 import { GOOGLE_SIGN_IN_CONNECTION } from './google-sign-in';
+import { testerWith } from '../../../../test/support/connection-tester';
 
 // The keys of buyer sign-in (Connections PR 3): their form, the environment they replace, and what the
 // written answers of Google and Facebook mean. Every value is invented; nothing reaches a network.
@@ -39,7 +40,7 @@ describe('the keys of buyer sign-in', () => {
     answer: [status: number, body: unknown] | Error,
   ) {
     const calls: Parameters<ConnectionFetch>[] = [];
-    const outcome = await new ConnectionTester((...call) => {
+    const outcome = await testerWith((...call) => {
       calls.push(call);
       if (answer instanceof Error) return Promise.reject(answer);
       const [status, body] = answer;

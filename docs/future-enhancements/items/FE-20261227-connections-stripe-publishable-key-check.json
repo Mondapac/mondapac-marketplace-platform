@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261227-connections-stripe-publishable-key-check",
+  "area": "admin",
+  "title": "Check that Stripe's publishable key is of the same account",
+  "desc": "The test reads the account of the secret key and the payment configuration, but nothing documented says whose a publishable key is. A wrong one shows only when a buyer pays. Look for a documented way, or make a test payment from the page.",
+  "src": "Connections PR 7, ADR-0080 decision 9",
+  "date": "2026-12-27",
+  "trig": "Together with the live keys",
+  "prio": "متوسط",
+  "status": "موکول"
+}

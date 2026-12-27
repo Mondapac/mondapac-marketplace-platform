@@ -11,6 +11,7 @@ import type { ConnectionService } from './connection-service';
 import { ABN_LOOKUP_CONNECTION } from './services/abn-lookup';
 import { MAPBOX_MAPS_CONNECTION } from './services/mapbox-maps';
 import { MAPBOX_SEARCH_CONNECTION } from './services/mapbox-search';
+import { STRIPE_CONNECTION } from './services/stripe';
 
 // The test of a connection against written answers (Connections PR 2). Nothing here reaches a network.
 
@@ -28,13 +29,32 @@ describe('ConnectionTester', () => {
   });
   afterEach(() => jest.restoreAllMocks());
 
-  const testWith = (fetchImpl: ConnectionFetch, service = ABN_LOOKUP_CONNECTION, timeoutMs = 200) =>
+  it("gives a service the account this deployment is set to, and refuses another account's key", async () => {
+    const test = (stripeAccountId: string) =>
+      new ConnectionTester(
+        jest.fn(() => Promise.resolve(Response.json({ object: 'account', id: 'acct_test_other' }))),
+        { get: () => ({}) as MarketConfig },
+        new FixedClock(Temporal.Instant.from('2026-12-27T01:00:00Z')),
+        { stripeAccountId },
+        200,
+      ).test(STRIPE_CONNECTION, marketId, {
+        'secret-key': 'sk_test_standInStandIn',
+        'publishable-key': 'pk_test_standInStandIn',
+        'payment-method-configuration': 'pmc_standin1',
+      });
+    expect(await test('acct_test_ours')).toBe('refused');
+  });
+
+  const testerWith = (fetchImpl: ConnectionFetch, timeoutMs = 200) =>
     new ConnectionTester(
       fetchImpl,
       { get: () => ({}) as MarketConfig },
       new FixedClock(Temporal.Instant.from('2026-12-27T01:00:00Z')),
+      { stripeAccountId: null },
       timeoutMs,
-    ).test(service, marketId, { guid: GUID });
+    );
+  const testWith = (fetchImpl: ConnectionFetch, service = ABN_LOOKUP_CONNECTION, timeoutMs = 200) =>
+    testerWith(fetchImpl, timeoutMs).test(service, marketId, { guid: GUID });
 
   describe('ABN Lookup', () => {
     const answer = (record: object) => `callback(${JSON.stringify(record)})`;
@@ -81,13 +101,13 @@ describe('ConnectionTester', () => {
     /** What the service answers about each token, and which tokens it was asked about. */
     const testTokens = async (codes: Record<string, string>, panel = 'pk.panel') => {
       const asked: string[] = [];
-      const outcome = await new ConnectionTester((url) => {
+      const outcome = await testerWith((url) => {
         const { origin, pathname, searchParams } = new URL(url);
         expect(origin + pathname).toBe('https://api.mapbox.com/tokens/v2');
         const token = searchParams.get('access_token')!;
         asked.push(token);
         return Promise.resolve(new Response(codes[token]));
-      }, 200).test(MAPBOX_MAPS_CONNECTION, marketId, {
+      }).test(MAPBOX_MAPS_CONNECTION, marketId, {
         'site-token': 'pk.site',
         'panel-token': panel,
       });
@@ -114,10 +134,10 @@ describe('ConnectionTester', () => {
   it('asks Mapbox about the one token of the address search, public or secret', async () => {
     const asked: (string | null)[] = [];
     const test = (code: string) =>
-      new ConnectionTester((url) => {
+      testerWith((url) => {
         asked.push(new URL(url).searchParams.get('access_token'));
         return Promise.resolve(Response.json({ code }));
-      }, 200).test(MAPBOX_SEARCH_CONNECTION, marketId, { token: 'sk.search' });
+      }).test(MAPBOX_SEARCH_CONNECTION, marketId, { token: 'sk.search' });
     expect(await test('TokenValid')).toBe('working');
     expect(await test('TokenExpired')).toBe('refused');
     expect(asked).toEqual(['sk.search', 'sk.search']);

@@ -82,6 +82,16 @@ export interface ConnectionService {
    * every Market uses it.
    */
   readonly usedIn?: (market: MarketConfig) => boolean;
+  /**
+   * Whether this server knows enough to take a new set (Stripe: whose account a key must be of);
+   * absent: always. What it already uses goes on.
+   */
+  readonly canSave?: (config: AppConfig) => boolean;
+  /**
+   * True: a set is never put in force without the service's own yes, because the test also finds what
+   * must not get in (a key of another account). No answer then stops a save and a restore too.
+   */
+  readonly mustAnswer?: true;
   /** How the values are tested; absent for a service that cannot be asked without a side effect. */
   readonly probe?: ConnectionProbe;
   /**
@@ -114,6 +124,8 @@ export class ConnectionCatalogue {
         !SERVICE_CODE.test(service.code) ||
         map.has(service.code) ||
         fields.length === 0 ||
+        // Without a test nobody could say yes.
+        (service.mustAnswer === true && service.probe === undefined) ||
         new Set(fields).size !== fields.length ||
         !fields.every((code) => FIELD_CODE.test(code)) ||
         !service.fields.every(
