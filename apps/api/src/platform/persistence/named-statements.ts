@@ -1823,7 +1823,8 @@ export function payoutBookFaultsStatement(
     ), worth AS (
       SELECT i.payout_id, i.seller_order_id,
              SUM(CASE WHEN l.kind IN ('commission', 'refund-sale', 'refund-shipping', 'dispute-debit',
-                                      'cashback-seller', 'commission-tax')
+                                      'cashback-seller', 'commission-tax', 'seller-points',
+                                      'seller-points-tax')
                       THEN -l.amount ELSE l.amount END)
                OVER (PARTITION BY i.payout_id, i.seller_order_id ORDER BY l.recorded_at) AS total
         FROM items AS i
