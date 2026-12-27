@@ -70,6 +70,16 @@ import { INVOICE_ORDER_FACTS } from './application/ports/invoice-order-facts';
 import { PICKUP_DIRECTORY } from './application/ports/pickup-directory';
 import { SELLER_DIRECTORY } from './application/ports/seller-directory';
 import { SHIPPING_POLICY } from './application/ports/shipping-policy';
+import {
+  DELIVERY_LIMIT_ADMIN,
+  type DeliveryLimitDependencies,
+} from './application/ports/delivery-limit-admin';
+import { DELIVERY_LIMITS_READER } from './application/ports/delivery-limits';
+import { CancelDeliveryLimit } from './application/use-cases/cancel-delivery-limit.use-case';
+import { ChangeDeliveryLimit } from './application/use-cases/change-delivery-limit.use-case';
+import { ViewDeliveryLimitHistory } from './application/use-cases/view-delivery-limit-history.use-case';
+import { ViewDeliveryLimits } from './application/use-cases/view-delivery-limits.use-case';
+import { DeliveryLimitsController } from './presentation/delivery-limits.controller';
 import type {
   CourierInvoiceDependencies,
   FleetModelCreateDependencies,
@@ -182,6 +192,7 @@ const SHIPPING_SYSTEM_CHANGES = createSystemChangeRegistrar('shipping');
 const PORTS: readonly [keyof ShippingDependencies, InjectionToken][] = [
   ['unitOfWork', UNIT_OF_WORK],
   ['policy', SHIPPING_POLICY],
+  ['limits', DELIVERY_LIMITS_READER],
   ['sellers', SELLER_DIRECTORY],
   ['audit', AUDIT_WRITER],
   ['review', SYSTEM_REQUEST_RECORDER],
@@ -343,6 +354,7 @@ const addressSearchUseCaseProvider = <U>(
     CourierInvoiceListsController,
     CourierInvoiceDecisionsController,
     DeliverySettingsController,
+    DeliveryLimitsController,
   ],
   providers: [
     PersistenceModule.auditWriterFor('shipping'),
@@ -391,6 +403,13 @@ const addressSearchUseCaseProvider = <U>(
           proposer: values[PORTS.length],
         } as FleetModelCreateDependencies),
     },
+    ...[ViewDeliveryLimits, ViewDeliveryLimitHistory, ChangeDeliveryLimit, CancelDeliveryLimit].map(
+      (type) => ({
+        provide: type,
+        inject: [USE_CASE_GATE, DELIVERY_LIMIT_ADMIN],
+        useFactory: (gate: UseCaseGate, deps: DeliveryLimitDependencies) => new type(gate, deps),
+      }),
+    ),
     registerJobsFrom('shipping', [PollFleetStatus], (poll: PollFleetStatus) => [
       pollFleetStatusJob(poll),
     ]),

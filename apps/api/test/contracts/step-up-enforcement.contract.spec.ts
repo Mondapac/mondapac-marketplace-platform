@@ -39,6 +39,7 @@ const ENFORCED_INSIDE_THE_FLOW = [
   'certification.type.self-approve', // approveTypeProposal: only when the proposer approves alone
   'certification.type-approval-rule.change', // TypeApprovalRuleChange: every change that saves something
   'promotions.platform-funding.approve', // the create, edit and budget use cases spend a code only above the Market step-up amount
+  'promotions.coupon.approve', // approveApology and approveGiftCoupon: every approval, for that coupon and its amount only
   'promotions.free-delivery.change', // setFreeDelivery: switching on, a mode change, or any lower amount, for the version seen
   'loyalty.points.correct', // correctMemberPoints, in the unit that corrects or files the request
   'loyalty.member.export', // exportMembers, in the unit that picks the rows
@@ -80,6 +81,13 @@ const ENFORCED_INSIDE_THE_FLOW = [
   'tax.own-registration.withdraw', // withdrawOwnRegistration: every one, for that version of the row only
   'tax.rate-version.schedule', // scheduleRateVersion: every one, for that version of the row only
   'tax.rate-version.cancel', // cancelRateVersion: every one, for that version of the row only
+  'promotions.promotion-limit.change', // changeLimit: every one, for that setting, amount and predecessor only
+  'promotions.promotion-limit.approve', // approveLimit: every one, for that change only
+  'promotions.promotion-limit.cancel', // cancelLimit: every one, for that change only
+  'shipping.delivery-limit.change', // changeLimit: every one, for that setting, amount and predecessor only
+  'shipping.delivery-limit.cancel', // cancelLimit: every one, for that change only
+  'sellers.minimum-order-limit.change', // changeLimit, as for shipping
+  'sellers.minimum-order-limit.cancel', // cancelLimit, as for shipping
   'sellers.tax-registration.change', // TaxRegistrationApply: every prepared change, for that draft at its version only
   'wallet.limit.change', // changeLimit: every one, for that amount over that change only
   'wallet.limit.approve', // approveLimit: every one, for that change only

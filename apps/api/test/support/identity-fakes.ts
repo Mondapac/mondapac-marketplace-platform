@@ -1442,6 +1442,7 @@ export class IdentityFakes {
           })
           .map((a) => ({ accountId: a.accountId, since: a.assignedAt })),
       ),
+    activePlatformHolderSince: () => Promise.resolve(null),
     countActiveHolders: (market, roleId, limit) =>
       Promise.resolve(
         Math.min(

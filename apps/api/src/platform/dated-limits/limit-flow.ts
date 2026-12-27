@@ -461,7 +461,8 @@ export async function approveLimit<S extends string>(
   const accountId = adminOf(context);
   if (accountId === null) return err({ code: 'access.denied' });
   const id = idOf(input.id);
-  if (id === undefined) return err({ code: 'limit.not-found' });
+  const { approve } = deps.stepUpActions;
+  if (id === undefined || approve === undefined) return err({ code: 'limit.not-found' });
   const settled = await settledOf(deps, context);
 
   return writeLimits(deps, context, async (writing) => {
@@ -477,7 +478,7 @@ export async function approveLimit<S extends string>(
     // The hard limits or the Market file may have changed since the request.
     const issue = amountIssue(deps, market, definition, version.amount, writing);
     if (issue !== null) return err(invalid('amount', issue));
-    const spent = await spendCode(deps, context, deps.stepUpActions.approve, version.id);
+    const spent = await spendCode(deps, context, approve, version.id);
     if (!spent.ok) return spent;
     const decision = { approvedAt: now, approvedBy: accountId, startsAt: startOf(now, true) };
     await deps.repository.approve(market, { id: version.id, ...decision });

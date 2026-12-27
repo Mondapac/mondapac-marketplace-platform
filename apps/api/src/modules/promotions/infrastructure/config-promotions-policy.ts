@@ -3,6 +3,7 @@ import type { MarketRegistry } from '../../../platform/market-config/market-regi
 import type { AdviserTopicsFacade } from '../../tax/contracts/adviser-topics.contract';
 import type {
   FirstOrderSettings,
+  PromotionsConfig,
   PromotionsPolicy,
   PromotionsSettings,
 } from '../application/ports/promotions-policy';
@@ -21,7 +22,13 @@ export class ConfigPromotionsPolicy implements PromotionsPolicy {
     return new Set(PROMOTION_TAX_TOPICS.filter((topic) => read.value.has(topic)));
   }
 
-  settings(market: MarketContext): PromotionsSettings | null {
+  /** The file alone, without a change an admin made; {@link StoredPromotionsPolicy} adds them. */
+  inForce(market: MarketContext): Promise<PromotionsSettings | null> {
+    const settings = this.settings(market);
+    return Promise.resolve(settings === null ? null : { ...settings, limitsApplied: true });
+  }
+
+  settings(market: MarketContext): PromotionsConfig | null {
     const config = this.markets.get(market.marketId);
     const promotions = config.promotions;
     if (promotions === undefined) return null;

@@ -39,6 +39,8 @@ export const adminRest = [
       'admin/settings/emails',
       'admin/settings/email-text',
       'admin/settings/law-and-tax-rules',
+      'admin/settings/delivery-rules',
+      'admin/settings/promotion-rules',
     ],
   },
 ];

@@ -31,6 +31,15 @@ import { registerJobsFrom } from '../../platform/scheduler/job-registry';
 import { UNIT_OF_WORK } from '../../platform/unit-of-work/unit-of-work';
 import { CHANGE_TRAIL } from '../../platform/audit/change-trail';
 import { changeTrailProvider, IdentityModule } from '../identity';
+import {
+  MINIMUM_ORDER_LIMIT_ADMIN,
+  type MinimumOrderLimitDependencies,
+} from './application/ports/minimum-order-limit-admin';
+import { CancelMinimumOrderLimit } from './application/use-cases/cancel-minimum-order-limit.use-case';
+import { ChangeMinimumOrderLimit } from './application/use-cases/change-minimum-order-limit.use-case';
+import { ViewMinimumOrderLimitHistory } from './application/use-cases/view-minimum-order-limit-history.use-case';
+import { ViewMinimumOrderLimits } from './application/use-cases/view-minimum-order-limits.use-case';
+import { MinimumOrderLimitsController } from './presentation/minimum-order-limits.controller';
 import { LegalModule, SELLER_ACCEPTANCE_FACADE } from '../legal';
 import { ListsModule, registerLists, SELLER_LIST_ERASER } from '../lists';
 import { SELLERS_LISTS } from './application/saved-filters/list-definitions';
@@ -884,6 +893,7 @@ const REVIEW_DECISION_PORTS = {
     SellerOwnCulturesController,
     SellerCulturesAdminController,
     SellerListController,
+    MinimumOrderLimitsController,
     ServiceAreaNamesController,
     ServiceAreaSwitchesController,
     ServiceAreaEditorController,
@@ -938,6 +948,17 @@ const REVIEW_DECISION_PORTS = {
           taxChecks,
         ),
     },
+    // The highest minimum order a seller may set (Settings > Delivery).
+    ...[
+      ViewMinimumOrderLimits,
+      ViewMinimumOrderLimitHistory,
+      ChangeMinimumOrderLimit,
+      CancelMinimumOrderLimit,
+    ].map((type) => ({
+      provide: type,
+      inject: [USE_CASE_GATE, MINIMUM_ORDER_LIMIT_ADMIN],
+      useFactory: (gate: UseCaseGate, deps: MinimumOrderLimitDependencies) => new type(gate, deps),
+    })),
     PersistenceModule.outboxWriterFor('sellers'),
     PersistenceModule.auditWriterFor('sellers'),
     // The ServiceArea store (ADR-0060): sellers' use cases own the admin page and the seed.

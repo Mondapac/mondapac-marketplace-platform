@@ -1,4 +1,5 @@
 import { Temporal } from '@mondapac/shared-kernel';
+import { FLEET_ORDER_VALUE_HARD_MAX } from '../domain/delivery-limits';
 import { FixedClock, testMarketContext } from '@mondapac/shared-kernel/testing';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
@@ -439,7 +440,7 @@ describe.each([['AU'], ['ZZ']] as const)('AusPostCarrier in market %s', (code) =
       over({ itemCount: limits.maxItems + 1 }),
       over({
         declaredValue: {
-          amount: BigInt(limits.maxOrderValueMinor) + 1n,
+          amount: FLEET_ORDER_VALUE_HARD_MAX.auspost + 1n,
           currency: real.defaultCurrency,
         },
       }),

@@ -116,6 +116,7 @@ model PromotionsPromotion {
   savedCodes         PromotionsSavedCode[]
   apologies          PromotionsApology[]
   giftCoupons          PromotionsGiftCoupon[]
+  approvals          PromotionsApproval[]
   referrals          PromotionsReferral[]
   referralTerms      PromotionsReferralTerms[]  @relation("ReferralTermsProgram")
   referrerCoupons    PromotionsReferralTerms[]  @relation("ReferralTermsReferrerCoupon")
@@ -423,6 +424,38 @@ model PromotionsGiftCoupon {
   /// What one admin gave in a month. The waiting ones have a partial index in the migration.
   @@index([marketId, requestedByAccountId, localMonth])
   @@map("promotion_gift_coupons")
+  @@schema("promotions")
+}
+
+/// The times a platform promotion waited for a second admin, because it can give one buyer more than
+/// the limit of a gift coupon. At most one PENDING entry per promotion (a partial unique index in the
+/// migration); a change while it waits closes the entry (REPLACED) and makes a new one.
+model PromotionsApproval {
+  id                   String              @id @db.Uuid
+  marketId             String              @map("market_id") @db.VarChar(8)
+  tenantId             String              @map("tenant_id")
+  promotionId          String              @map("promotion_id") @db.Uuid
+  /// The most one buyer can get from it, and from it with the other promotions of the admin who made
+  /// it. One of the two is above its limit (CHECK).
+  worthMinor           BigInt              @map("worth_minor")
+  limitMinor           BigInt              @map("limit_minor")
+  togetherMinor        BigInt              @map("together_minor")
+  togetherLimitMinor   BigInt              @map("together_limit_minor")
+  /// The larger budget of a promotion that runs on meanwhile; null when the promotion itself waits.
+  raisedBudgetMinor    BigInt?             @map("raised_budget_minor")
+  currency             String              @db.VarChar(3)
+  /// PENDING, APPROVED, DECLINED or REPLACED (CHECK).
+  status               String
+  requestedByAccountId String              @map("requested_by_account_id") @db.Uuid
+  requestedAt          DateTime            @map("requested_at") @db.Timestamptz(6)
+  /// Set for APPROVED and DECLINED only, and never the requester (CHECK).
+  decidedByAccountId   String?             @map("decided_by_account_id") @db.Uuid
+  decidedAt            DateTime?           @map("decided_at") @db.Timestamptz(6)
+  promotion            PromotionsPromotion @relation(fields: [marketId, promotionId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  /// Who asked since a promotion was approved last.
+  @@index([marketId, promotionId, requestedAt])
+  @@map("promotion_approvals")
   @@schema("promotions")
 }
 
@@ -968,5 +1001,49 @@ model PromotionsOutbox {
   /// No two events of one aggregate share a version (I7); led by market_id (data design C7).
   @@unique([marketId, aggregateId, aggregateVersion])
   @@map("outbox")
+  @@schema("promotions")
+}
+
+/// One dated change of one limit an admin sets (platform/dated-limits). The changes that are not
+/// cancelled are one chain per limit; no row means the value of the Market file. CHECKs, the chain
+/// index and the guard trigger are hand-written in 20261225189200.
+model PromotionsLimitVersion {
+  id            String    @id @db.Uuid
+  marketId      String    @map("market_id") @db.VarChar(8)
+  tenantId      String    @map("tenant_id")
+  setting       String
+  /// Minor units of the Market currency, days, friends or basis points, by the limit.
+  amount        BigInt
+  /// The amount in force when this one was asked for. The direction of a change is checked against it.
+  amountBefore  BigInt    @map("amount_before")
+  supersedesId  String?   @map("supersedes_id") @db.Uuid
+  reason        String
+  requestedAt   DateTime  @map("requested_at") @db.Timestamptz(6)
+  requestedBy   String    @map("requested_by") @db.Uuid
+  needsApproval Boolean   @map("needs_approval")
+  approvedAt    DateTime? @map("approved_at") @db.Timestamptz(6)
+  approvedBy    String?   @map("approved_by") @db.Uuid
+  /// Null until a second admin approved the change.
+  startsAt      DateTime? @map("starts_at") @db.Timestamptz(6)
+  cancelledAt   DateTime? @map("cancelled_at") @db.Timestamptz(6)
+  cancelledBy   String?   @map("cancelled_by") @db.Uuid
+  cancelReason  String?   @map("cancel_reason")
+
+  supersedes PromotionsLimitVersion?  @relation("PromotionsLimitChain", fields: [marketId, setting, supersedesId], references: [marketId, setting, id], onDelete: Restrict, onUpdate: Restrict)
+  followedBy PromotionsLimitVersion[] @relation("PromotionsLimitChain")
+
+  @@unique([marketId, setting, id])
+  @@index([marketId, requestedAt(sort: Desc), id(sort: Desc)])
+  @@map("limit_versions")
+  @@schema("promotions")
+}
+
+/// One row per Market: the writers of its limits queue on it.
+model PromotionsLimitLock {
+  marketId  String   @id @map("market_id") @db.VarChar(8)
+  tenantId  String   @map("tenant_id")
+  touchedAt DateTime @map("touched_at") @db.Timestamptz(6)
+
+  @@map("limit_locks")
   @@schema("promotions")
 }

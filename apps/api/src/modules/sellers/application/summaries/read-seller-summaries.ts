@@ -101,7 +101,7 @@ export async function readSellerSummaries(
     );
     if (!read.ok) throw new Error('the read unit failed');
     const { existing, zones, minimums, storeNames } = read.value;
-    const rule = deps.minimumOrderPolicy.rule(market);
+    const currency = deps.minimumOrderPolicy.currency(market);
     return ok(
       [...ids].map((sellerId): SellerSummary => {
         const zone = existing.has(sellerId) ? zones.get(sellerId) : undefined;
@@ -115,7 +115,7 @@ export async function readSellerSummaries(
         // currency is not the Market's: a consumer fails closed on absent, never reads it as none.
         if (minimum === undefined) return base;
         if (minimum === null) return { ...base, minimumOrder: null };
-        if (rule === null || minimum.currency !== rule.currency) {
+        if (minimum.currency !== currency) {
           logger.error({
             msg: 'sellers.seller-summaries.minimum-order-currency-mismatch',
             sellerId,

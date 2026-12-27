@@ -105,7 +105,7 @@ describe.each([['AU'], ['ZZ']] as const)('personal coupons in market %s', (code)
   const own = policy.settings(market)!;
   // As `activeSettings` gives them.
   const openTopics = new Set(taxAnswered ? PROMOTION_TAX_TOPICS : []);
-  const settings = { ...own, rules: { ...own.rules, openTopics } };
+  const settings = { ...own, limitsApplied: true, rules: { ...own.rules, openTopics } } as const;
   const { currency } = settings;
   const as = (population: 'admin' | 'customer', accountId: Id<'Account'>) =>
     testCallContext(

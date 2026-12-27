@@ -55,6 +55,7 @@ import { MarketRegistry } from '../../src/platform/market-config/market-registry
 import { PrismaOutboxWriterFactory } from '../../src/platform/persistence/outbox/prisma-outbox-writer';
 import type { UnitOfWork } from '../../src/platform/unit-of-work/unit-of-work';
 import {
+  policyOf,
   everyTaxTopicOpen,
   FakeFlashSales,
   FakePriceHistory,
@@ -65,6 +66,7 @@ import {
   FakeSellerCommission,
   FakeStepUp,
   phase3Fakes,
+  withRoomyGiftLimits,
 } from '../support/promotions-fakes';
 import {
   TEST_CODE_PEPPER,
@@ -98,7 +100,7 @@ const CLEAR = { address: 'different', phone: 'different', card: 'different' } as
 describe.each(TEST_MARKETS)('the referral program in market %s (database)', (code) => {
   const market = marketOf(code);
   const mk = market.marketId;
-  const own = new ConfigPromotionsPolicy(markets, new FakeTaxTopics());
+  const own = withRoomyGiftLimits(new ConfigPromotionsPolicy(markets, new FakeTaxTopics()));
   const { currency } = own.settings(market)!;
   const clock = new FixedClock(Temporal.Instant.from('2026-10-10T10:00:00Z'));
   const ids = new UuidV7IdGenerator(clock);
@@ -159,10 +161,7 @@ describe.each(TEST_MARKETS)('the referral program in market %s (database)', (cod
       firstOrder: new PrismaFirstOrderSettingsRepository(db.service),
       thresholds: new PrismaShippingThresholdRepository(db.service),
       freeShipping: new PrismaFreeShippingModeRepository(db.service),
-      policy: {
-        openTopics: everyTaxTopicOpen,
-        settings: (m) => own.settings(m),
-      },
+      policy: policyOf((m) => own.settings(m), everyTaxTopicOpen),
       batchCodes: new PrismaBatchCodeRepository(db.service),
       codeCrypto: new CryptoBatchCodeCrypto(TEST_CODE_PEPPER),
       flashSales: new FakeFlashSales(),

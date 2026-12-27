@@ -18,6 +18,7 @@ import type {
   CatalogGroups,
   GoodsGroups,
 } from '../../src/modules/promotions/application/ports/goods-groups';
+import type { BuyerUse } from '../../src/modules/promotions/domain/person-worth';
 import {
   COUNTED_APOLOGY_STATUSES,
   type ApologyRecord,
@@ -35,6 +36,8 @@ import type {
   GiftDecision,
 } from '../../src/modules/promotions/application/ports/gift-coupon.repository';
 import type { GiftCouponRecord } from '../../src/modules/promotions/domain/gift-coupon';
+import type { PromotionApprovalRecord } from '../../src/modules/promotions/domain/person-worth';
+import type { PromotionApprovalRepository } from '../../src/modules/promotions/application/ports/promotion-approval.repository';
 import type { BatchCodeCrypto } from '../../src/modules/promotions/application/ports/batch-code-crypto';
 import type {
   CouponGrantFilter,
@@ -44,6 +47,7 @@ import type {
 } from '../../src/modules/promotions/application/ports/coupon-list.reader';
 import type { CouponRepository } from '../../src/modules/promotions/application/ports/coupon.repository';
 import type { CustomerAccounts } from '../../src/modules/promotions/application/ports/customer-accounts';
+import type { SettledAdmins } from '../../src/modules/promotions/application/ports/settled-admins';
 import type { SavedCodeRepository } from '../../src/modules/promotions/application/ports/saved-code.repository';
 import type { CodeTryCounters } from '../../src/modules/promotions/contracts/code-tries';
 import type { SavedCode, SavedCodeRecord } from '../../src/modules/promotions/domain/saved-code';
@@ -168,6 +172,7 @@ import type {
   ReleaseReason,
 } from '../../src/modules/promotions/domain/redemption';
 import {
+  CODE_TYPES,
   PROMOTION_TAX_TOPICS,
   type PromotionRecord,
 } from '../../src/modules/promotions/domain/promotion';
@@ -217,6 +222,25 @@ export class MemoryPromotions implements PromotionRepository {
   findByPurpose(_market: MarketContext, purpose: PromotionRecord['systemPurpose']) {
     return Promise.resolve(
       [...this.records.values()].find((r) => r.systemPurpose === purpose) ?? null,
+    );
+  }
+  /** What a second admin approved, as the store reads it from the approvals. */
+  approved: (id: Id<'Promotion'>) => boolean = () => false;
+  listGivenAlone(_market: MarketContext, madeBy: Id<'Account'>, since: Temporal.Instant) {
+    const recent = (at: Temporal.Instant | null) =>
+      at === null || Temporal.Instant.compare(at, since) >= 0;
+    return Promise.resolve(
+      [...this.records.values()].filter(
+        (r) =>
+          r.createdByAccountId === madeBy &&
+          r.ownerSellerId === null &&
+          r.systemPurpose == null &&
+          !r.testMode &&
+          (r.status === 'ACTIVE' || r.status === 'PAUSED') &&
+          !this.approved(r.id) &&
+          (CODE_TYPES.includes(r.type) || r.segmentKind === 'MANUAL_GROUP') &&
+          (recent(r.endsAt) || recent(r.updatedAt)),
+      ),
     );
   }
   /** Set to make the row lock give up, as the database one does under heavy contention. */
@@ -915,25 +939,40 @@ export const taxTopicsWhile =
   (context) =>
     answered() ? everyTaxTopicOpen(context) : Promise.resolve(new Set());
 
-/** The Market's own settings with gifts with purchase switched on. */
-export const withGifts = (policy: PromotionsPolicy): PromotionsPolicy => ({
-  openTopics: (context) => policy.openTopics(context),
-  settings: (market) => {
-    const own = policy.settings(market);
-    return own === null ? null : { ...own, rules: { ...own.rules, giftWithPurchase: true } };
+/** A policy whose limits are those of the Market file: no admin changed one. */
+export const policyOf = (
+  settings: PromotionsPolicy['settings'],
+  openTopics: PromotionsPolicy['openTopics'],
+): PromotionsPolicy => ({
+  settings,
+  openTopics,
+  inForce: (market) => {
+    const own = settings(market);
+    return Promise.resolve(own && { ...own, limitsApplied: true });
   },
 });
 
+/** The Market's own settings with gifts with purchase switched on. */
+export const withGifts = (policy: PromotionsPolicy): PromotionsPolicy =>
+  policyOf(
+    (market) => {
+      const own = policy.settings(market);
+      return own === null ? null : { ...own, rules: { ...own.rules, giftWithPurchase: true } };
+    },
+    (context) => policy.openTopics(context),
+  );
+
 /** The Market's own settings with the shop's customer groups and near-expiry sales switched on. */
-export const withShopOffers = (policy: PromotionsPolicy): PromotionsPolicy => ({
-  openTopics: (context) => policy.openTopics(context),
-  settings: (market) => {
-    const own = policy.settings(market);
-    return own === null
-      ? null
-      : { ...own, rules: { ...own.rules, shopCustomerGroups: true, nearExpirySale: true } };
-  },
-});
+export const withShopOffers = (policy: PromotionsPolicy): PromotionsPolicy =>
+  policyOf(
+    (market) => {
+      const own = policy.settings(market);
+      return own === null
+        ? null
+        : { ...own, rules: { ...own.rules, shopCustomerGroups: true, nearExpirySale: true } };
+    },
+    (context) => policy.openTopics(context),
+  );
 
 /** A seller's catalogue: the products it sells and the sell units it owns. */
 export class FakeSellerCatalogue implements SellerCatalogue {
@@ -1332,6 +1371,22 @@ export class MemoryCouponList implements CouponListReader {
 }
 
 /** Every account is an active customer, unless a test says otherwise. */
+/** Who counts as the two admins of a coupon above a limit; everybody unless a spec says otherwise. */
+export class FakeSettledAdmins implements SettledAdmins {
+  readonly fresh = new Set<string>();
+  down = false;
+  approvers(context: CallContext) {
+    const { actor } = context;
+    if (this.down) return Promise.resolve(null);
+    return Promise.resolve(
+      actor.kind === 'authenticated' && !this.fresh.has(actor.accountId) ? [actor.accountId] : [],
+    );
+  }
+  isRequesterSettled(_context: CallContext, accountId: Id<'Account'>) {
+    return Promise.resolve(this.down ? null : !this.fresh.has(accountId));
+  }
+}
+
 export class FakeCustomerAccounts implements CustomerAccounts {
   answer: 'active' | 'not-found' | 'unknown' = 'active';
   /** Who the customer is to the admin who asks; by default somebody else. */
@@ -1432,17 +1487,18 @@ export class MemoryApologies implements ApologyRepository {
 }
 
 /** The Market's policy with gift limits nobody reaches, for tests that are not about them. */
-export const withRoomyGiftLimits = (policy: PromotionsPolicy): PromotionsPolicy => ({
-  openTopics: (context) => policy.openTopics(context),
-  settings: (market) => {
-    const own = policy.settings(market);
-    const giftLimits = {
-      perCustomerMonthlyMinor: 1_000_000_000_000n,
-      monthlyPerStaffMinor: 1_000_000_000_000n,
-    };
-    return own === null ? null : { ...own, giftLimits };
-  },
-});
+export const withRoomyGiftLimits = (policy: PromotionsPolicy): PromotionsPolicy =>
+  policyOf(
+    (market) => {
+      const own = policy.settings(market);
+      const giftLimits = {
+        perCustomerMonthlyMinor: 1_000_000_000_000n,
+        monthlyPerStaffMinor: 1_000_000_000_000n,
+      };
+      return own === null ? null : { ...own, giftLimits };
+    },
+    (context) => policy.openTopics(context),
+  );
 
 /** The gift coupons in memory; the locks are the database test's. */
 export class MemoryGiftCoupons implements GiftCouponRepository {
@@ -1503,6 +1559,52 @@ export class MemoryGiftCoupons implements GiftCouponRepository {
   }
 }
 
+export class MemoryPromotionApprovals implements PromotionApprovalRepository {
+  /** The locks are the database test's. */
+  lockMaker() {
+    return Promise.resolve();
+  }
+  readonly rows: PromotionApprovalRecord[] = [];
+  private change(match: (row: PromotionApprovalRecord) => boolean, to: object) {
+    this.rows.forEach((row, at) => {
+      if (row.status === 'PENDING' && match(row)) this.rows[at] = { ...row, ...to };
+    });
+    return Promise.resolve();
+  }
+  replaceOpen(_market: MarketContext, promotionId: Id<'Promotion'>, now: Temporal.Instant) {
+    return this.change((r) => r.promotionId === promotionId, {
+      status: 'REPLACED',
+      decidedAt: now,
+    });
+  }
+  insert(_market: MarketContext, entry: PromotionApprovalRecord) {
+    this.rows.push(entry);
+    return Promise.resolve();
+  }
+  find(_market: MarketContext, id: Id<'PromotionApproval'>) {
+    return Promise.resolve(this.rows.find((row) => row.id === id) ?? null);
+  }
+  openOf(_market: MarketContext, promotionId: Id<'Promotion'>) {
+    return Promise.resolve(
+      this.rows.find((row) => row.promotionId === promotionId && row.status === 'PENDING') ?? null,
+    );
+  }
+  requestersSinceApproval(_market: MarketContext, promotionId: Id<'Promotion'>) {
+    const own = this.rows.filter((row) => row.promotionId === promotionId);
+    const since = own.slice(own.findLastIndex((row) => row.status === 'APPROVED') + 1);
+    return Promise.resolve([...new Set(since.map((row) => row.requestedBy))]);
+  }
+  decide(
+    _market: MarketContext,
+    id: Id<'PromotionApproval'>,
+    status: 'APPROVED' | 'DECLINED',
+    by: Id<'Account'>,
+    now: Temporal.Instant,
+  ) {
+    return this.change((r) => r.id === id, { status, decidedBy: by, decidedAt: now });
+  }
+}
+
 /** The orders an apology may be for; `known = false` is a read that failed or was refused. */
 export class FakeApologyOrders implements ApologyOrders {
   readonly orders = new Map<string, ApologyOrderFacts>();
@@ -1559,6 +1661,29 @@ export class FakeBatchCodeCrypto implements BatchCodeCrypto {
   }
 }
 
+/** Groups [promotion, customer, money] rows as the stores' `usesByCustomer` do. */
+function buyerUses(
+  promotionIds: readonly Id<'Promotion'>[],
+  rows: readonly (readonly [string | null, string | null, bigint])[],
+): ReadonlyMap<Id<'Promotion'>, readonly BuyerUse[]> {
+  const uses = new Map<Id<'Promotion'>, BuyerUse[]>();
+  for (const id of promotionIds) {
+    const own = rows.filter(([promotionId]) => promotionId === id);
+    const buyers = [...new Set(own.map(([, customer]) => customer))];
+    if (own.length === 0) continue;
+    uses.set(
+      id,
+      buyers.map((buyer) => {
+        const amounts = own
+          .filter(([, customer]) => customer === buyer)
+          .map(([, , money]) => money);
+        return { receivedMinor: amounts.reduce((a, b) => a + b, 0n), uses: amounts.length };
+      }),
+    );
+  }
+  return uses;
+}
+
 /**
  * The redemptions of orders (package T2), in memory. Linked to a {@link MemoryPromotions} (its usage
  * rows) and a {@link MemoryBatchCodes} when a test gives them; otherwise the counters and codes are
@@ -1566,6 +1691,15 @@ export class FakeBatchCodeCrypto implements BatchCodeCrypto {
  */
 export class MemoryRedemptions implements RedemptionRepository {
   readonly rows: RedemptionRecord[] = [];
+  usesByCustomer(_market: MarketContext, promotionIds: readonly Id<'Promotion'>[]) {
+    const live = this.rows.filter((row) => row.status !== 'RELEASED');
+    return Promise.resolve(
+      buyerUses(
+        promotionIds,
+        live.map((row) => [row.promotionId, row.customerAccountId, row.platformShare]),
+      ),
+    );
+  }
   /** Set by a test to make {@link discountCost} throw (a store failure). */
   failDiscountCost = false;
   /**
@@ -2742,11 +2876,13 @@ export function phase3Fakes() {
     ...NO_ACTIVITY,
     coupons,
     customerAccounts: new FakeCustomerAccounts(),
+    settledAdmins: new FakeSettledAdmins(),
     savedCodes: new MemorySavedCodes(),
     codeTries: new FakeCodeTries(),
     apologies: new MemoryApologies(() => coupons),
     apologyOrders: new FakeApologyOrders(),
     gifts: new MemoryGiftCoupons(() => coupons),
+    promotionApprovals: new MemoryPromotionApprovals(),
     goodsGroups: new FakeGoodsGroups(),
     orderHistory: new FakeCustomerOrderHistory(),
     storeFollows: new FakeStoreFollows(),

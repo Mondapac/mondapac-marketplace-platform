@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { err, ok, Temporal } from '@mondapac/shared-kernel';
+import { FLEET_ORDER_VALUE_HARD_MAX } from '../domain/delivery-limits';
 import type { Clock, MarketContext, Result } from '@mondapac/shared-kernel';
 import type {
   CarrierBookingAnswer,
@@ -440,7 +441,8 @@ export class DoorDashDriveCarrier implements CarrierGateway {
       parcel.itemCount <= limits.maxItems &&
       // A value in another currency cannot be compared: refuse rather than guess.
       parcel.declaredValue.currency === currency &&
-      parcel.declaredValue.amount <= BigInt(limits.maxOrderValueMinor)
+      // The limit an admin sets is checked by the router; this is the hard one.
+      parcel.declaredValue.amount <= FLEET_ORDER_VALUE_HARD_MAX.doordash_drive
     );
   }
 

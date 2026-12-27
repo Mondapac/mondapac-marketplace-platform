@@ -284,6 +284,15 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'commission-payouts/admin/payouts/export',
     // The delivery settings of the Market (shipping), read again after a conflict.
     'shipping/admin/delivery-settings',
+    // The dated limits of the Delivery rules page and their latest changes: the couriers' (shipping)
+    // and the highest minimum order (sellers).
+    'shipping/admin/delivery-limits',
+    'shipping/admin/delivery-limits/history',
+    'sellers/admin/minimum-order-limit',
+    'sellers/admin/minimum-order-limit/history',
+    // The dated limits of the Promotion rules page and their latest changes (promotions).
+    'promotions/admin/limits',
+    'promotions/admin/limits/history',
     // The service areas with their names (sellers, ADR-0041), read-only.
     'sellers/admin/service-areas',
     // The Seller sign-up and Delivery switches of every area with their counts, and the history
@@ -836,6 +845,11 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'loyalty/admin/program/preview',
     'loyalty/admin/program/publish',
     'loyalty/admin/program/cancel',
+    // Another amount of one of those limits (promotions, shipping, sellers): asks a two-step code for
+    // this change.
+    'promotions/admin/limits',
+    'shipping/admin/delivery-limits',
+    'sellers/admin/minimum-order-limit',
     // The file of the members (PR 6.6; loyalty.member.export, a fresh two-step code).
     'loyalty/admin/members/export',
     // A new marketing campaign, always a draft (marketing plan PR 4.1).
@@ -1152,6 +1166,9 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'promotions/admin/apology-coupons/:id/decline',
     'promotions/admin/gift-coupons/:id/approve',
     'promotions/admin/gift-coupons/:id/decline',
+    // A platform promotion above the limit for one buyer, decided by a second admin.
+    'promotions/admin/promotion-approvals/:id/approve',
+    'promotions/admin/promotion-approvals/:id/decline',
     // A buyer referral that waits for a person: compared again, released or refused (promotions,
     // marketing plan PR 3.3).
     'promotions/admin/referrals/:id/check',
@@ -1497,6 +1514,12 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'tax/admin/rate-versions/:id/discard',
     'tax/admin/rate-versions/:id/schedule',
     'tax/admin/rate-versions/:id/cancel',
+    // Approve a change of a limit as the second admin (promotions), or take one back before it starts,
+    // each with a two-step code for it (promotions, shipping, sellers).
+    'promotions/admin/limits/:id/approve',
+    'promotions/admin/limits/:id/cancel',
+    'shipping/admin/delivery-limits/:id/cancel',
+    'sellers/admin/minimum-order-limit/:id/cancel',
     // Discard a prepared answer of the tax adviser, or record or withdraw one (tax): the last two ask
     // for a two-step code of that answer.
     'tax/admin/adviser-answers/:id/discard',

@@ -854,9 +854,9 @@ export async function withFirstOrderChecked(
 export const readCustomerFacts = customerFactsOf;
 
 /**
- * Quotes a cart. `strict`: a switch that is off or unavailable is a refusal (the admin preview);
- * otherwise it is a cart with no discount and `enabled: false` (the facade the checkout calls,
- * which must never fail a cart because promotions are off). The answer names the discounts for the
+ * Quotes a cart. `strict`: promotions that are off are a refusal (the admin preview); otherwise it is a
+ * cart with no discount and `enabled: false` (the facade the checkout calls, which must never fail a
+ * cart because promotions are off). An outage is a refusal for both. The answer names the discounts for the
  * buyer, and says why an entered code took nothing off.
  */
 export async function quote(
@@ -873,7 +873,12 @@ export async function quote(
   if (shape.issues.length > 0) return err({ code: 'validation.failed', fields: shape.issues });
   const switched = await activeSettings(deps, context);
   if (!switched.ok) {
-    if (strict) return switched;
+    // Limits or a switch that cannot be read is an outage: the buyer is never charged the full price
+    // for goods on sale. Off, or a Market without promotions, is a cart without discounts.
+    const none =
+      switched.error.code === 'promotions.disabled' ||
+      deps.policy.settings(context.market) === null;
+    if (strict || !none) return switched;
     const bare = bareQuote(asked, shape.currency);
     return bare.ok
       ? ok({

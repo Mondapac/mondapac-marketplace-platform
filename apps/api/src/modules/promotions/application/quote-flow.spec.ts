@@ -28,7 +28,10 @@ const SELLER = id<'Seller'>(0x5e1);
 const OTHER = id<'Seller'>(0x5e2);
 
 describe.each([['AU'], ['ZZ']] as const)('promotions for a cart in market %s', (code) => {
-  const own = policy.settings(testMarketContext(code, 'default'))!;
+  const own = {
+    ...policy.settings(testMarketContext(code, 'default'))!,
+    limitsApplied: true,
+  } as const;
   const confirmed = taxAnsweredIn(code);
   // As `activeSettings` gives them.
   const openTopics = new Set(confirmed ? PROMOTION_TAX_TOPICS : []);

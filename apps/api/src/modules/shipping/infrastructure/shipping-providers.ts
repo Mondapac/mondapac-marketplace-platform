@@ -1,7 +1,29 @@
 import { ExceljsSheetWriter, SHEET_WRITER, type SheetWriter } from '../../../platform/list-export';
 import type { FactoryProvider } from '@nestjs/common';
 import type { ImportFileParser } from '@mondapac/platform-import';
-import type { Clock } from '@mondapac/shared-kernel';
+import type { Clock, IdGenerator, MarketContext } from '@mondapac/shared-kernel';
+import { AUDIT_WRITER, type AuditWriter } from '../../../platform/audit/audit-writer';
+import { STEP_UP_CONSUMER, type StepUpProofConsumer } from '../../../platform/authz';
+import { limitAdminNames } from '../../../platform/dated-limits';
+import { ID_GENERATOR } from '../../../platform/ids/ids.module';
+import { UNIT_OF_WORK, type UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
+import { IDENTITY_FACADE, type IdentityFacade } from '../../identity';
+import { deliveryLimitEntry } from '../application/delivery-limit-audit';
+import {
+  DELIVERY_LIMIT_ADMIN,
+  type DeliveryLimitDependencies,
+} from '../application/ports/delivery-limit-admin';
+import { DELIVERY_LIMITS_READER, type DeliveryLimits } from '../application/ports/delivery-limits';
+import {
+  SHIPPING_DELIVERY_LIMIT_CANCEL_STEP_UP,
+  SHIPPING_DELIVERY_LIMIT_CHANGE_STEP_UP,
+} from '../contracts/step-up';
+import { DELIVERY_LIMITS, deliveryLimitConflict } from '../domain/delivery-limits';
+import {
+  deliveryLimitOfFile,
+  deliveryLimitRepository,
+  StoredDeliveryLimits,
+} from './stored-delivery-limits';
 import { CLOCK } from '../../../platform/clock/clock.module';
 import { APP_CONFIG } from '../../../platform/config/config.module';
 import type { AppConfig } from '../../../platform/config/app-config';
@@ -110,6 +132,60 @@ import { Zoom2uHttpClient } from './zoom2u-http-client';
 
 /** Binds the ports of shipping. Only this layer may reach `PrismaService`. */
 export const shippingProviders: readonly FactoryProvider[] = [
+  {
+    provide: DELIVERY_LIMITS_READER,
+    inject: [MarketRegistry, PrismaService, UNIT_OF_WORK, CLOCK],
+    useFactory: (
+      markets: MarketRegistry,
+      prisma: PrismaService,
+      unitOfWork: UnitOfWork,
+      clock: Clock,
+    ): DeliveryLimits =>
+      new StoredDeliveryLimits(markets, deliveryLimitRepository(prisma), unitOfWork, clock),
+  },
+  {
+    provide: DELIVERY_LIMIT_ADMIN,
+    inject: [
+      MarketRegistry,
+      PrismaService,
+      UNIT_OF_WORK,
+      CLOCK,
+      ID_GENERATOR,
+      STEP_UP_CONSUMER,
+      AUDIT_WRITER,
+      IDENTITY_FACADE,
+    ],
+    useFactory: (
+      markets: MarketRegistry,
+      prisma: PrismaService,
+      unitOfWork: UnitOfWork,
+      clock: Clock,
+      ids: IdGenerator,
+      stepUp: StepUpProofConsumer,
+      audit: AuditWriter,
+      identity: IdentityFacade,
+    ): DeliveryLimitDependencies => {
+      const currency = (market: MarketContext) => markets.get(market.marketId).defaultCurrency;
+      return {
+        unitOfWork,
+        clock,
+        ids,
+        stepUp,
+        repository: deliveryLimitRepository(prisma),
+        definitions: DELIVERY_LIMITS,
+        fileAmount: (market, setting) => deliveryLimitOfFile(markets, market, setting),
+        currency,
+        stepUpActions: {
+          change: SHIPPING_DELIVERY_LIMIT_CHANGE_STEP_UP,
+          cancel: SHIPPING_DELIVERY_LIMIT_CANCEL_STEP_UP,
+        },
+        record: (context, decision) =>
+          audit.record(context, deliveryLimitEntry(decision, currency(context.market))),
+        namesOf: limitAdminNames(identity),
+        conflictOf: deliveryLimitConflict,
+      };
+    },
+  },
   {
     provide: DELIVERY_QUOTE_REPOSITORY,
     inject: [PrismaService],

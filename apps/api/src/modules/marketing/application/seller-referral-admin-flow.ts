@@ -113,7 +113,11 @@ export async function previewReferralTerms(
   const { currency, orderMargin } = settings;
   const read = readTerms(input.terms, commissionRateBps);
   if ('issues' in read) return invalid(read.issues);
-  return ok({ currency, ...shopReferralCost(read.terms, commissionRateBps, orderMargin) });
+  // The example order is the file's; what its payment costs is set by an admin.
+  const fees = orderMargin === null ? null : await deps.paymentFees.now(context);
+  if (fees === 'unavailable') return err({ code: 'marketing.unavailable' });
+  const margin = orderMargin === null || fees === null ? null : { ...orderMargin, ...fees };
+  return ok({ currency, ...shopReferralCost(read.terms, commissionRateBps, margin) });
 }
 
 /**

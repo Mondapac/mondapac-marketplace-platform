@@ -566,6 +566,20 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'version',
       ],
     },
+    // The dated limits an admin sets: a change is added, then approved or cancelled; a trigger holds
+    // which step may change what. The other row serialises the writers of one Market.
+    'sellers.limit_locks': { table: ['INSERT', 'SELECT'], columnUpdate: ['touched_at'] },
+    'sellers.limit_versions': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'approved_at',
+        'approved_by',
+        'cancel_reason',
+        'cancelled_at',
+        'cancelled_by',
+        'starts_at',
+      ],
+    },
     // Order alerts of a shop (panel sound phase 1): never deleted; a save updates only the choices.
     'sellers.seller_order_alerts': {
       table: ['DELETE', 'INSERT', 'SELECT'],
@@ -1433,6 +1447,10 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       ],
     },
     // The gift coupons of the admins: the same life as an apology.
+    'promotions.promotion_approvals': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['decided_at', 'decided_by_account_id', 'status'],
+    },
     'promotions.promotion_gift_coupons': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: [
@@ -1497,6 +1515,20 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'promotions.credit_clawbacks': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['clawed_minor', 'settled_at', 'status', 'wallet_journal_id'],
+    },
+    // The dated limits an admin sets: a change is added, then approved or cancelled; a trigger holds
+    // which step may change what. The other row serialises the writers of one Market.
+    'promotions.limit_locks': { table: ['INSERT', 'SELECT'], columnUpdate: ['touched_at'] },
+    'promotions.limit_versions': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'approved_at',
+        'approved_by',
+        'cancel_reason',
+        'cancelled_at',
+        'cancelled_by',
+        'starts_at',
+      ],
     },
     'promotions.inbox': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Net revenue PR 1.2: promotions' outbox (a wallet credit changed), as every module's.
@@ -2590,6 +2622,20 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'engagement.personalization_settings': {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: ['changed_at', 'enabled'],
+    },
+    // The dated limits an admin sets: a change is added, then approved or cancelled; a trigger holds
+    // which step may change what. The other row serialises the writers of one Market.
+    'shipping.limit_locks': { table: ['INSERT', 'SELECT'], columnUpdate: ['touched_at'] },
+    'shipping.limit_versions': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'approved_at',
+        'approved_by',
+        'cancel_reason',
+        'cancelled_at',
+        'cancelled_by',
+        'starts_at',
+      ],
     },
     // Delivery models, package 5: a quote is written once and the buyer's expired ones removed;
     // a fee a fleet charged the platform is written once; a fallback booking is written once.

@@ -446,7 +446,7 @@
     "picker",
     "showcase"
   ],
-  "(shell)/settings/delivery": ["deliverySettings"],
+  "(shell)/settings/delivery": ["deliverySettings", "limits"],
   "(shell)/catalog/attributes": ["attributes", "confirm-remove", "settings.bar", "settings.leave"],
   "(shell)/catalog/categories": [
     "bulk-decide",
@@ -542,7 +542,7 @@
   "(shell)/settings/food-data": ["food-data-settings"],
   "(shell)/settings/languages": ["identity.role", "languages"],
   "(shell)/settings/ai-gateway": ["ai-gateway", "setting-history"],
-  "(shell)/settings/promotions": ["promotions.unavailable", "promotionsSettings"],
+  "(shell)/settings/promotions": ["limits", "promotions.unavailable", "promotionsSettings"],
   "(shell)/certificates/issuers": ["certificates.issuers"],
   "(shell)/settings/connections": ["connections"],
   "(shell)/customers/[accountId]": [

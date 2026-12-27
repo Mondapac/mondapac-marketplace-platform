@@ -346,6 +346,34 @@
       "severity": "s2"
     },
     {
+      "action": "promotions.promotion-limit.approve",
+      "severity": "s3"
+    },
+    {
+      "action": "promotions.promotion-limit.cancel",
+      "severity": "s3"
+    },
+    {
+      "action": "promotions.promotion-limit.change",
+      "severity": "s3"
+    },
+    {
+      "action": "sellers.minimum-order-limit.cancel",
+      "severity": "s3"
+    },
+    {
+      "action": "sellers.minimum-order-limit.change",
+      "severity": "s3"
+    },
+    {
+      "action": "shipping.delivery-limit.cancel",
+      "severity": "s3"
+    },
+    {
+      "action": "shipping.delivery-limit.change",
+      "severity": "s3"
+    },
+    {
       "action": "tax.adviser-answer.record",
       "severity": "s2"
     },

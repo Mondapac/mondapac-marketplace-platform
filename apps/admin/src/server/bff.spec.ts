@@ -1025,6 +1025,38 @@ describe('relay allowlist for seller decisions', () => {
     );
   });
 
+  it.each(['shipping/admin/delivery-limits', 'sellers/admin/minimum-order-limit'])(
+    'relays the limits of %s: read, history, change and cancel',
+    async (base) => {
+      const read = async (path: string) =>
+        relay(
+          config,
+          new Request(`http://admin.localhost:3002/api/${path}`, { headers: sameOrigin }),
+          path.split('/'),
+          vi.fn<typeof fetch>(() => Promise.resolve(new Response('{}'))),
+        );
+      expect((await read(base)).status).toBe(200);
+      expect((await read(`${base}/history`)).status).toBe(200);
+      expect((await call('POST', base)).status).toBe(200);
+      expect((await call('POST', `${base}/${ID}/cancel`)).status).toBe(200);
+      expect((await call('POST', `${base}/nope/cancel`)).status).toBe(404);
+      // No limit here needs a second admin.
+      expect((await call('POST', `${base}/${ID}/approve`)).status).toBe(404);
+      expect((await call('PUT', base)).status).toBe(404);
+      expect((await call('DELETE', `${base}/${ID}`)).status).toBe(404);
+    },
+  );
+
+  it('relays the promotion limits, their approval by a second admin included', async () => {
+    const base = 'promotions/admin/limits';
+    expect((await call('POST', base)).status).toBe(200);
+    for (const step of ['approve', 'cancel']) {
+      expect((await call('POST', `${base}/${ID}/${step}`)).status).toBe(200);
+      expect((await call('POST', `${base}/nope/${step}`)).status).toBe(404);
+    }
+    expect((await call('PUT', base)).status).toBe(404);
+  });
+
   it('relays the commission rate for a seller UUID (GET, PUT, DELETE) and the ledger (GET)', async () => {
     const send = (method: string, path: string) =>
       relay(
@@ -8443,6 +8475,8 @@ describe('relay of coupons and apology coupons (marketing plan PR 1.4)', () => {
     ['POST', `promotions/admin/apology-coupons/${id}/decline`],
     ['POST', `promotions/admin/gift-coupons/${id}/approve`],
     ['POST', `promotions/admin/gift-coupons/${id}/decline`],
+    ['POST', `promotions/admin/promotion-approvals/${id}/approve`],
+    ['POST', `promotions/admin/promotion-approvals/${id}/decline`],
     ['POST', `promotions/admin/promotions/${id}/coupons`],
     ['POST', `promotions/admin/coupons/${id}/cancel`],
   ])('sends %s %s', async (method, target) => {
@@ -8473,6 +8507,7 @@ describe('relay of coupons and apology coupons (marketing plan PR 1.4)', () => {
     ['POST', 'promotions/admin/apology-coupons/all/approve'],
     ['POST', 'promotions/admin/gift-coupons'],
     ['POST', 'promotions/admin/gift-coupons/all/decline'],
+    ['POST', 'promotions/admin/promotion-approvals/all/approve'],
   ])('does not know %s %s', async (method, target) => {
     expect(await send(method, target)).toEqual({ status: 404, address: undefined });
   });

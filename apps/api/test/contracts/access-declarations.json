@@ -666,6 +666,11 @@
   { "name": "identity.accept-admin-invitation", "rule": "anonymous" },
   { "name": "identity.accept-agent-invitation", "rule": "anonymous" },
   { "name": "identity.accept-seller-invitation", "rule": "anonymous" },
+  {
+    "name": "identity.admin-account-settled",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
   { "name": "identity.agent-join-account", "rule": "agent-self" },
   { "name": "identity.cancel-customer-email-change-for-deletion", "rule": "system" },
   {
@@ -1503,6 +1508,11 @@
   { "name": "promotions.quote-discounts", "rule": "system" },
   {
     "name": "promotions.quote-own-discounts",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
+  {
+    "name": "promotions.read-order-payment-fees",
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"
   },

@@ -84,7 +84,6 @@ admin:/settings/assistant/insights
 admin:/settings/blocked-words
 admin:/settings/business-details
 admin:/settings/buyer-sign-in
-admin:/settings/delivery
 admin:/settings/emergency-stop
 admin:/settings/fleets
 admin:/settings/food-data
@@ -99,7 +98,6 @@ admin:/settings/offer-review/categories
 admin:/settings/order-acceptance
 admin:/settings/order-alerts
 admin:/settings/photo-studio
-admin:/settings/promotions
 admin:/settings/refund-limits
 admin:/settings/review-policy
 admin:/settings/reviews

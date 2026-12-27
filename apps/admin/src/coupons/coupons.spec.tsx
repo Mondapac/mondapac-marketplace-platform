@@ -649,6 +649,19 @@ describe('apologies that wait for a second admin', () => {
     );
   });
 
+  it.each([
+    ['promotions.approver-not-settled', /^Only a Platform Administrator who has had this role/],
+    ['promotions.requester-not-settled', /^The admin who asked for this has had their role/],
+  ])('says why nobody can approve it yet: %s', async (refused, words) => {
+    reply.pending = [PENDING];
+    reply.command = () => no(409, refused);
+    page();
+    fireEvent.click(await screen.findByRole('button', { name: /^Approve \$25\.00/ }));
+    const dialog = await screen.findByRole('dialog', { name: /^Approve/ });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Approve' }));
+    expect(await within(dialog).findByText(words)).toBeTruthy();
+  });
+
   it('asks why before it declines, and says when another admin was first', async () => {
     reply.pending = [PENDING];
     reply.command = () => no(409, 'promotions.apology-decided');

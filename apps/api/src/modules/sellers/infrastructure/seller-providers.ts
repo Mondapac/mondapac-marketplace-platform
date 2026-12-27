@@ -1,4 +1,19 @@
 import type { FactoryProvider } from '@nestjs/common';
+import type { IdGenerator, MarketContext } from '@mondapac/shared-kernel';
+import { AUDIT_WRITER, type AuditWriter } from '../../../platform/audit/audit-writer';
+import { STEP_UP_CONSUMER, type StepUpProofConsumer } from '../../../platform/authz';
+import { limitAdminNames } from '../../../platform/dated-limits';
+import { ID_GENERATOR } from '../../../platform/ids/ids.module';
+import { minimumOrderLimitEntry } from '../application/minimum-order-limit-audit';
+import {
+  MINIMUM_ORDER_LIMIT_ADMIN,
+  type MinimumOrderLimitDependencies,
+} from '../application/ports/minimum-order-limit-admin';
+import {
+  SELLERS_MINIMUM_ORDER_LIMIT_CANCEL_STEP_UP,
+  SELLERS_MINIMUM_ORDER_LIMIT_CHANGE_STEP_UP,
+} from '../contracts/step-up';
+import { MINIMUM_ORDER_LIMITS } from '../domain/minimum-order';
 import { DRAFTING_SWITCH, type DraftingSwitch } from '../application/ports/drafting-switch';
 import {
   SERVICE_AREA_SET_LOCK,
@@ -342,7 +357,11 @@ import { PrismaRegisterCheckRepository } from './prisma-register-check.repositor
 import { PrismaReviewCheckRepository } from './prisma-review-check.repository';
 import { PrismaIdentifierClaimRepository } from './prisma-identifier-claim.repository';
 import { PrismaAdminFlagRepository } from './prisma-admin-flag.repository';
-import { MarketConfigMinimumOrderPolicy } from './market-config-minimum-order-policy';
+import {
+  minimumOrderLimitRepository,
+  minimumOrderMaxOfFile,
+  StoredMinimumOrderPolicy,
+} from './stored-minimum-order-policy';
 import { PrismaSellingFactsRepository } from './prisma-selling-facts.repository';
 import { PrismaStoreProfileRepository } from './prisma-store-profile.repository';
 import { prismaStoreNameScanSourceProvider } from './prisma-blocked-content-scan';
@@ -1038,9 +1057,56 @@ export const sellerProviders: readonly FactoryProvider[] = [
   },
   {
     provide: MINIMUM_ORDER_POLICY,
-    inject: [MarketRegistry],
-    useFactory: (markets: MarketRegistry): MinimumOrderPolicy =>
-      new MarketConfigMinimumOrderPolicy(markets),
+    inject: [MarketRegistry, PrismaService, UNIT_OF_WORK, CLOCK],
+    useFactory: (
+      markets: MarketRegistry,
+      prisma: PrismaService,
+      unitOfWork: UnitOfWork,
+      clock: Clock,
+    ): MinimumOrderPolicy =>
+      new StoredMinimumOrderPolicy(markets, minimumOrderLimitRepository(prisma), unitOfWork, clock),
+  },
+  {
+    provide: MINIMUM_ORDER_LIMIT_ADMIN,
+    inject: [
+      MarketRegistry,
+      PrismaService,
+      UNIT_OF_WORK,
+      CLOCK,
+      ID_GENERATOR,
+      STEP_UP_CONSUMER,
+      AUDIT_WRITER,
+      IDENTITY_FACADE,
+    ],
+    useFactory: (
+      markets: MarketRegistry,
+      prisma: PrismaService,
+      unitOfWork: UnitOfWork,
+      clock: Clock,
+      ids: IdGenerator,
+      stepUp: StepUpProofConsumer,
+      audit: AuditWriter,
+      identity: IdentityFacade,
+    ): MinimumOrderLimitDependencies => {
+      const currency = (market: MarketContext) => markets.get(market.marketId).defaultCurrency;
+      return {
+        unitOfWork,
+        clock,
+        ids,
+        stepUp,
+        repository: minimumOrderLimitRepository(prisma),
+        definitions: MINIMUM_ORDER_LIMITS,
+        fileAmount: (market) => minimumOrderMaxOfFile(markets, market),
+        currency,
+        stepUpActions: {
+          change: SELLERS_MINIMUM_ORDER_LIMIT_CHANGE_STEP_UP,
+          cancel: SELLERS_MINIMUM_ORDER_LIMIT_CANCEL_STEP_UP,
+        },
+        record: (context, decision) =>
+          audit.record(context, minimumOrderLimitEntry(decision, currency(context.market))),
+        namesOf: limitAdminNames(identity),
+      };
+    },
   },
   {
     provide: SELLER_ACCESS_DECIDER,

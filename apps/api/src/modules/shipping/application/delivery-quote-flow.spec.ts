@@ -1,4 +1,5 @@
 import { unusedChangeTrail } from '../../../../test/support/change-trail-fakes';
+import { fixedDeliveryLimits } from '../../../../test/support/dated-limits-fake';
 import { encodePayload, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, PendingEvent } from '@mondapac/shared-kernel';
 import {
@@ -166,8 +167,6 @@ describe.each([
         deliversTo: () => Promise.resolve(true),
         deliveryAnswer: () => Promise.resolve({ area: 'any' }),
         fleetNoUpdateMinutes: () => 30,
-        fleetFallbackCapMinor: () => capMinor,
-        quoteBounds: () => bounds,
         regionOfPostcode: () => null,
         deliveryAreaOutlines: () => Promise.resolve({ areas: [], source: null }),
       },
@@ -187,6 +186,10 @@ describe.each([
           }
           return Promise.resolve();
         },
+      },
+      limits: {
+        inForce: () =>
+          fixedDeliveryLimits({ fallbackCapMinor: capMinor, quoteBounds: bounds }).inForce(market),
       },
       bookings,
       fleets: new ListRegistry([uber, drive]),
@@ -339,6 +342,36 @@ describe.each([
       });
       expect(drive.quoted.length).toBe(before);
       expect(quotes.rows.size).toBe(0);
+    });
+
+    it('answers failed, asking no fleet, when the delivery limits cannot be read', async () => {
+      deps = { ...deps, limits: { inForce: () => Promise.reject(new Error('database down')) } };
+      const before = drive.quoted.length;
+      const unread = await ask();
+      expect(unread.ok && unread.value.get(SELLER)!.quotes).toMatchObject({
+        instant: { kind: 'failed' },
+      });
+      expect(drive.quoted.length).toBe(before);
+    });
+
+    it('reads the delivery limits once for all the prices, and not at all when they are reused', async () => {
+      let reads = 0;
+      const { limits } = deps;
+      deps = {
+        ...deps,
+        limits: {
+          inForce: (of) => {
+            reads += 1;
+            return limits.inForce(of);
+          },
+        },
+      };
+      const first = await ask();
+      const priced = first.ok ? Object.keys(first.value.get(SELLER)!.quotes) : [];
+      expect(priced.length).toBeGreaterThan(1);
+      expect(reads).toBe(1);
+      await ask();
+      expect(reads).toBe(1);
     });
 
     it('does not use a price outside the Market bounds or in another currency', async () => {

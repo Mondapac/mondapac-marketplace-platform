@@ -1328,6 +1328,50 @@ model SellersStoreStatusPeriod {
   @@schema("sellers")
 }
 
+/// One dated change of one limit an admin sets (platform/dated-limits). The changes that are not
+/// cancelled are one chain per limit; no row means the value of the Market file. CHECKs, the chain
+/// index and the guard trigger are hand-written in 20261225189100.
+model SellerLimitVersion {
+  id            String    @id @db.Uuid
+  marketId      String    @map("market_id") @db.VarChar(8)
+  tenantId      String    @map("tenant_id")
+  setting       String
+  /// Minor units of the Market currency.
+  amount        BigInt
+  /// The amount in force when this one was asked for. The direction of a change is checked against it.
+  amountBefore  BigInt    @map("amount_before")
+  supersedesId  String?   @map("supersedes_id") @db.Uuid
+  reason        String
+  requestedAt   DateTime  @map("requested_at") @db.Timestamptz(6)
+  requestedBy   String    @map("requested_by") @db.Uuid
+  needsApproval Boolean   @map("needs_approval")
+  approvedAt    DateTime? @map("approved_at") @db.Timestamptz(6)
+  approvedBy    String?   @map("approved_by") @db.Uuid
+  /// Null until a second admin approved the change.
+  startsAt      DateTime? @map("starts_at") @db.Timestamptz(6)
+  cancelledAt   DateTime? @map("cancelled_at") @db.Timestamptz(6)
+  cancelledBy   String?   @map("cancelled_by") @db.Uuid
+  cancelReason  String?   @map("cancel_reason")
+
+  supersedes SellerLimitVersion?  @relation("SellerLimitChain", fields: [marketId, setting, supersedesId], references: [marketId, setting, id], onDelete: Restrict, onUpdate: Restrict)
+  followedBy SellerLimitVersion[] @relation("SellerLimitChain")
+
+  @@unique([marketId, setting, id])
+  @@index([marketId, requestedAt(sort: Desc), id(sort: Desc)])
+  @@map("limit_versions")
+  @@schema("sellers")
+}
+
+/// One row per Market: the writers of its limits queue on it.
+model SellerLimitLock {
+  marketId  String   @id @map("market_id") @db.VarChar(8)
+  tenantId  String   @map("tenant_id")
+  touchedAt DateTime @map("touched_at") @db.Timestamptz(6)
+
+  @@map("limit_locks")
+  @@schema("sellers")
+}
+
 /// A seller whose abandoned or rejected application was purged (design 8.4; ADR-0071; seller sign-up
 /// PR 0.6b). Written in the unit that deletes the file and never deleted: no file can be made for this
 /// seller again. Ids and codes only, and no foreign key, because the file is gone. The CHECKs, the

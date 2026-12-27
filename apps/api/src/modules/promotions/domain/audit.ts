@@ -13,6 +13,7 @@ import {
   REWARD_KINDS,
   SEGMENT_KINDS,
 } from './promotion';
+import { PROMOTION_LIMIT_NAMES } from './promotion-limits';
 import { REJECTION_REASONS } from './review-rejection';
 
 // The audited actions of promotions, registered at boot with
@@ -185,6 +186,50 @@ export const CoFundingOptInChanged = defineAuditAction({
     sellerId: auditField.id(),
     /** On a join: the `updatedAt` of the terms the seller agreed to. */
     termsUpdatedAt: auditField.optional(auditField.instant()),
+  },
+});
+
+/** The platform's promotion can give one buyer more than the limit: it waits for a second admin. */
+export const PromotionApprovalRequested = defineAuditAction({
+  action: 'promotions.promotion.approval-requested',
+  targetType: PROMOTION_TARGET,
+  actors: ['authenticated'],
+  after: {
+    approvalId: auditField.id(),
+    worthForOneBuyer: auditField.money(),
+    limit: auditField.money(),
+    worthTogether: auditField.money(),
+    limitTogether: auditField.money(),
+    /** The larger budget of one that runs on meanwhile. */
+    raisedBudget: auditField.optional(auditField.money()),
+  },
+});
+
+/** A second admin approved it: it is live, or has its larger budget. */
+export const PromotionApproved = defineAuditAction({
+  action: 'promotions.promotion.approved',
+  targetType: PROMOTION_TARGET,
+  actors: ['authenticated'],
+  before: { status: auditField.enumOf(codesOf(PROMOTION_STATUSES)) },
+  after: {
+    status: auditField.enumOf(codesOf(PROMOTION_STATUSES)),
+    approvalId: auditField.id(),
+    requestedBy: auditField.id(),
+    worthForOneBuyer: auditField.money(),
+    ...stepUp,
+  },
+});
+
+/** A second admin declined it: it is stopped for good, or keeps the budget it had. */
+export const PromotionApprovalDeclined = defineAuditAction({
+  action: 'promotions.promotion.approval-declined',
+  targetType: PROMOTION_TARGET,
+  actors: ['authenticated'],
+  before: { status: auditField.enumOf(codesOf(PROMOTION_STATUSES)) },
+  after: {
+    status: auditField.enumOf(codesOf(PROMOTION_STATUSES)),
+    approvalId: auditField.id(),
+    requestedBy: auditField.id(),
   },
 });
 
@@ -501,7 +546,59 @@ export const ReferralRefused = defineAuditAction({
   after: { ...heldReferral, reason: auditField.enumOf(codesOf(REFERRAL_REFUSAL_REASONS)) },
 });
 
+const LIMIT_TARGET = 'promotions.promotion-limit';
+/** The amount of a limit: money, or a whole number of days, friends or basis points. */
+const LIMIT_VALUE = {
+  money: auditField.optional(auditField.money()),
+  number: auditField.optional(auditField.integer()),
+};
+const LIMIT_ASKED = {
+  setting: auditField.enumOf(PROMOTION_LIMIT_NAMES),
+  ...LIMIT_VALUE,
+  /** Absent until a second admin approved it. */
+  startsAt: auditField.optional(auditField.instant()),
+};
+const LIMIT_STEP_UP = {
+  stepUpSessionId: auditField.id(),
+  stepUpVerifiedAt: auditField.instant(),
+};
+
+/** An admin asked for another amount of a limit: `before` is the amount in force. */
+export const PromotionLimitChanged = defineAuditAction({
+  action: 'promotions.promotion-limit.change',
+  targetType: LIMIT_TARGET,
+  actors: ['authenticated'],
+  before: LIMIT_VALUE,
+  after: {
+    ...LIMIT_ASKED,
+    needsApproval: auditField.boolean(),
+    reasonGiven: auditField.boolean(),
+    ...LIMIT_STEP_UP,
+  },
+});
+
+/** A second admin approved it: it starts 72 hours later. */
+export const PromotionLimitApproved = defineAuditAction({
+  action: 'promotions.promotion-limit.approve',
+  targetType: LIMIT_TARGET,
+  actors: ['authenticated'],
+  before: LIMIT_VALUE,
+  after: { ...LIMIT_ASKED, requestedBy: auditField.id(), ...LIMIT_STEP_UP },
+});
+
+/** An admin cancelled a change before its start: `after` is the amount that stays. */
+export const PromotionLimitCancelled = defineAuditAction({
+  action: 'promotions.promotion-limit.cancel',
+  targetType: LIMIT_TARGET,
+  actors: ['authenticated'],
+  before: LIMIT_ASKED,
+  after: { ...LIMIT_VALUE, reasonGiven: auditField.boolean(), ...LIMIT_STEP_UP },
+});
+
 export const PROMOTIONS_AUDIT_ACTIONS = [
+  PromotionLimitChanged,
+  PromotionLimitApproved,
+  PromotionLimitCancelled,
   PromotionsStatusChanged,
   PromotionCreated,
   PromotionEdited,
@@ -509,6 +606,9 @@ export const PROMOTIONS_AUDIT_ACTIONS = [
   PromotionStoppedForBudget,
   PromotionResumed,
   PromotionBudgetChanged,
+  PromotionApprovalRequested,
+  PromotionApproved,
+  PromotionApprovalDeclined,
   BatchCodesGenerated,
   CouponGranted,
   CouponCancelled,

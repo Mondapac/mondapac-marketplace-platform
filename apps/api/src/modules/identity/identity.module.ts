@@ -241,6 +241,7 @@ import { CustomerLanguageOf } from './application/use-cases/customer-language-of
 import { OfferReviewAlertRecipients } from './application/use-cases/offer-review-alert-recipients.use-case';
 import { CustomerPushSessions } from './application/use-cases/customer-push-sessions.use-case';
 import { OrderAlertSessions } from './application/use-cases/order-alert-sessions.use-case';
+import { AdminAccountSettled } from './application/use-cases/admin-account-settled.use-case';
 import { SettledPlatformAdmins } from './application/use-cases/settled-platform-admins.use-case';
 import { SeoIndexingAlertRecipients } from './application/use-cases/seo-indexing-alert-recipients.use-case';
 import { MailTextAlert } from './application/use-cases/mail-text-alert.use-case';
@@ -1613,6 +1614,11 @@ function useCaseProvider<D, U>(
     useCaseProvider(CustomerLanguageOf, { unitOfWork: true, accounts: true }),
     useCaseProvider(OfferReviewAlertRecipients, { keyHolders: true }),
     useCaseProvider(SeoIndexingAlertRecipients, { keyHolders: true }),
+    useCaseProvider(AdminAccountSettled, {
+      unitOfWork: true,
+      assignments: true,
+      clock: true,
+    }),
     useCaseProvider(SettledPlatformAdmins, {
       unitOfWork: true,
       roles: true,
@@ -2959,6 +2965,7 @@ function useCaseProvider<D, U>(
         OfferReviewAlertRecipients,
         SeoIndexingAlertRecipients,
         SettledPlatformAdmins,
+        AdminAccountSettled,
         MailTextAlert,
         OrderAlertSessions,
         CustomerPushSessions,
@@ -3009,6 +3016,7 @@ function useCaseProvider<D, U>(
         offerReviewAlertRecipients: OfferReviewAlertRecipients,
         seoIndexingAlertRecipients: SeoIndexingAlertRecipients,
         settledPlatformAdmins: SettledPlatformAdmins,
+        adminAccountSettled: AdminAccountSettled,
         mailTextAlert: MailTextAlert,
         orderAlertSessions: OrderAlertSessions,
         customerPushSessions: CustomerPushSessions,
@@ -3059,6 +3067,7 @@ function useCaseProvider<D, U>(
           offerReviewAlertRecipients,
           seoIndexingAlertRecipients,
           settledPlatformAdmins,
+          adminAccountSettled,
           mailTextAlert,
           orderAlertSessions,
           customerPushSessions,
