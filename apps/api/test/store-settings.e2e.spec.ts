@@ -21,6 +21,7 @@ import { StoreSettingsSaveMinimumOrder } from '../src/modules/sellers/applicatio
 import { StoreSettingsSaveHandledAllergens } from '../src/modules/sellers/application/use-cases/store-settings-save-handled-allergens.use-case';
 import { IdentityFakes } from './support/identity-fakes';
 import { SharedTestApps } from './support/shared-test-app';
+import { noApplicationSent } from './support/no-application-sent';
 import { panelHeaders, TEST_MARKETS } from './support/test-config';
 
 // The seller's store settings over HTTP (sellers design 18; CRT-05): the real guards, the real
@@ -460,7 +461,9 @@ describe('the seller store settings over HTTP (integration)', () => {
 
           expect(await all(visitor)).toEqual([401, 401]);
           // ZZ approves at once, so its seller passes the gate; see the last test of this file.
+          const undo = code === 'AU' ? noApplicationSent(app) : () => undefined;
           const seller = await all(session.headers);
+          undo();
           if (code === 'AU') expect(seller).toEqual([403, 403]);
           else for (const status of seller) expect([401, 403]).not.toContain(status);
         });
