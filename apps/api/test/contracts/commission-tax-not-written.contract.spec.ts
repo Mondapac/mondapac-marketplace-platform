@@ -103,6 +103,7 @@ describe('nothing writes the tax on the commission yet', () => {
       `${INFRASTRUCTURE}/prisma-dispute.repository.ts`,
       `${INFRASTRUCTURE}/prisma-ledger-report.reader.ts`,
       store,
+      `${INFRASTRUCTURE}/prisma-payout-order.reader.ts`,
       `${INFRASTRUCTURE}/prisma-released-sales.reader.ts`,
       `${INFRASTRUCTURE}/prisma-seller-page-list.reader.ts`,
     ]);
