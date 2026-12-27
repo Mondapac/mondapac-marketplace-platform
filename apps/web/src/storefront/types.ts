@@ -823,6 +823,8 @@ export interface ProductDetail {
 export interface CartItem {
   readonly name: string;
   readonly sellerId: string;
+  /** Live: the product of the line, for the extra points a shop gives on some of its products. */
+  readonly productId?: string;
   /** The seller's store name, for an item outside the cart's sellers (a saved item). */
   readonly sellerName?: string;
   /** Category code, for the fallback illustration when there is no photo. */

@@ -27,6 +27,26 @@ export const COMMISSION_PAYOUTS_RATE_EDIT = definePermission('commission-payouts
   protected: true,
 });
 
+/**
+ * See the Market's own commission values, their changes and the safety limits (Settings > Commission and
+ * payouts, ADR-0077).
+ */
+export const COMMISSION_PAYOUTS_MARKET_COMMISSION_VIEW = definePermission('commission-payouts', {
+  key: 'commission-payouts.market-commission.view',
+  scope: 'platform',
+  protected: false,
+});
+
+/**
+ * Schedule or cancel a change of the Market's commission. Protected: it decides what every seller is
+ * paid. Every change takes a reason and a fresh two-step code given for it.
+ */
+export const COMMISSION_PAYOUTS_MARKET_COMMISSION_MANAGE = definePermission('commission-payouts', {
+  key: 'commission-payouts.market-commission.manage',
+  scope: 'platform',
+  protected: true,
+});
+
 /** See any seller's payout terms (the Market's, the override and the terms in force). */
 export const COMMISSION_PAYOUTS_PAYOUT_TERMS_VIEW = definePermission('commission-payouts', {
   key: 'commission-payouts.payout-terms.view',
@@ -107,6 +127,8 @@ export const COMMISSION_PAYOUTS_OWN_SAVED_FILTER_SHARE = definePermission('commi
 
 export const COMMISSION_PAYOUTS_PERMISSIONS = declarePermissions('commission-payouts', [
   COMMISSION_PAYOUTS_RATE_EDIT,
+  COMMISSION_PAYOUTS_MARKET_COMMISSION_VIEW,
+  COMMISSION_PAYOUTS_MARKET_COMMISSION_MANAGE,
   COMMISSION_PAYOUTS_PAYOUT_TERMS_VIEW,
   COMMISSION_PAYOUTS_PAYOUT_TERMS_EDIT,
   COMMISSION_PAYOUTS_PAYOUT_HOLD_PLACE,

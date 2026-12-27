@@ -395,6 +395,19 @@ export function noticesQuery(url: string): string {
   return text === '' ? '' : `?${text}`;
 }
 
+const SHOP_IDS = /^[0-9a-f-]{36}(?:,[0-9a-f-]{36}){0,49}$/;
+
+/** The shops of `loyalty/mine/earning` (`shops`: up to 50 ids); anything else is left out. */
+export function earningQuery(url: string): string {
+  let shops: string | null;
+  try {
+    shops = new URL(url).searchParams.get('shops');
+  } catch {
+    return '';
+  }
+  return shops !== null && SHOP_IDS.test(shops) ? `?shops=${shops}` : '';
+}
+
 /** The largest request body the relay passes on. */
 const MAX_BODY_BYTES = 16 * 1024;
 /**
@@ -905,7 +918,9 @@ export async function relaySession(
           ? myStoresQuery(request.url)
           : target === 'notifications/me/notices'
             ? noticesQuery(request.url)
-            : '';
+            : target === 'loyalty/mine/earning'
+              ? earningQuery(request.url)
+              : '';
     upstream = await fetchImpl(`${config.apiBaseUrl}/${target}${query}`, {
       method: request.method,
       headers: outgoing,

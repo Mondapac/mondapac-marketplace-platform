@@ -1,4 +1,15 @@
-import { Body, Controller, Get, Header, HttpCode, Logger, Param, Post, Req } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Header,
+  HttpCode,
+  Logger,
+  Param,
+  Post,
+  Query,
+  Req,
+} from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiBody,
@@ -9,6 +20,7 @@ import {
   ApiOkResponse,
   ApiOperation,
   ApiParam,
+  ApiQuery,
   ApiTags,
   ApiTooManyRequestsResponse,
   ApiServiceUnavailableResponse,
@@ -26,7 +38,7 @@ import { RedeemPoints } from '../application/use-cases/redeem-points.use-case';
 import { ViewMyEarning } from '../application/use-cases/view-my-earning.use-case';
 import { ViewMyPoints } from '../application/use-cases/view-my-points.use-case';
 import { ViewMyRedemption } from '../application/use-cases/view-my-redemption.use-case';
-import { closedBody, settle } from './http-answers';
+import { closed, closedBody, settle } from './http-answers';
 import {
   MyEarningBody,
   MyPointsBody,
@@ -79,7 +91,13 @@ export class MyPointsController {
       'For the product page and the cart. An order gives less for a share paid with store credit, ' +
       "and nothing for goods of the buyer's own shop.",
   })
+  @ApiQuery({
+    name: 'shops',
+    required: false,
+    description: 'Up to 50 shop ids, comma separated: those that give extra points are in `shops`.',
+  })
   @ApiOkResponse({ type: MyEarningBody })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
   @ApiUnauthorizedResponse(UNAUTHENTICATED)
   @ApiForbiddenResponse({ ...ERROR, description: 'access.denied' })
   @ApiNotFoundResponse({ ...ERROR, description: 'loyalty.disabled' })
@@ -87,8 +105,8 @@ export class MyPointsController {
     ...ERROR,
     description: "loyalty.unavailable: the buyer's level cannot be read, so the rate is not known",
   })
-  async purchase(@Call() context: CallContext) {
-    const result = await this.earning.execute(context, {});
+  async purchase(@Call() context: CallContext, @Query() query: Record<string, unknown>) {
+    const result = await this.earning.execute(context, closed(query, ['shops']));
     return myEarningBody(settle(this.#logger, 'loyalty.my-earning-route', context, result));
   }
 

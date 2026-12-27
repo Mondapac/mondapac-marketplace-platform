@@ -626,6 +626,15 @@
     }
   },
   {
+    "type": "commission-payouts.market-commission-decided.v1",
+    "aggregateType": "market-commission-version",
+    "fields": {
+      "versionId": "id",
+      "setting": "enumOf(general-rate|exclusive-customer)",
+      "decision": "enumOf(scheduled|cancelled|started)"
+    }
+  },
+  {
     "type": "commission-payouts.seller-order-dispute-decided.v1",
     "aggregateType": "dispute-decision",
     "fields": {
@@ -1834,6 +1843,14 @@
     "aggregateType": "wallet-reconcile",
     "fields": {
       "mismatches": "integer"
+    }
+  },
+  {
+    "type": "wallet.limit-changed.v1",
+    "aggregateType": "wallet-limit-version",
+    "fields": {
+      "news": "enumOf(waiting|scheduled|changed|cancelled|started)",
+      "setting": "enumOf(balance-cap|promo-expiry-months|admin-issue-cap|admin-daily-cap|request-expiry-days|expiring-soon-days|spend-confirm-above)"
     }
   },
   {

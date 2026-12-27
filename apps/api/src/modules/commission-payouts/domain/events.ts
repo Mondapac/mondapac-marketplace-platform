@@ -1,5 +1,6 @@
 import { defineEvent, eventField } from '@mondapac/shared-kernel';
 import type { EventDefinition } from '@mondapac/shared-kernel';
+import { MARKET_COMMISSION_SETTINGS } from './market-commission-change';
 
 /**
  * A seller order is on hold because a payment of its order was disputed (package 8b): written once
@@ -88,6 +89,24 @@ export const LedgerRecorded = defineEvent({
   },
 });
 
+/** What happened to a dated version of a Market commission value. */
+export const MARKET_COMMISSION_DECISIONS = ['scheduled', 'cancelled', 'started'] as const;
+
+/**
+ * A change of the Market's commission was scheduled, cancelled or came into force (ADR-0077): every admin
+ * who may change it is told at once. The setting and the step only; no value, name or reason. The
+ * aggregate is the version: scheduled is 1, and either cancelled or started is 2.
+ */
+export const MarketCommissionDecided = defineEvent({
+  type: 'commission-payouts.market-commission-decided.v1',
+  aggregateType: 'market-commission-version',
+  payload: {
+    versionId: eventField.id(),
+    setting: eventField.enumOf(MARKET_COMMISSION_SETTINGS),
+    decision: eventField.enumOf(MARKET_COMMISSION_DECISIONS),
+  },
+});
+
 /** Every event type commission-payouts publishes, registered with the event catalogue at boot. */
 export const COMMISSION_PAYOUTS_EVENTS: readonly EventDefinition[] = [
   SellerOrderDisputed,
@@ -95,4 +114,5 @@ export const COMMISSION_PAYOUTS_EVENTS: readonly EventDefinition[] = [
   PayoutTermsChanged,
   SellerReinstatedHoldRemains,
   LedgerRecorded,
+  MarketCommissionDecided,
 ];

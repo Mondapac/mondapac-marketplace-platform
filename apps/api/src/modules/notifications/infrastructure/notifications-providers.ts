@@ -30,6 +30,11 @@ import {
   type PointsEndReminderRepository,
 } from '../application/ports/points-end-reminder.repository';
 import { PrismaPointsEndReminderRepository } from './prisma-points-end-reminder.repository';
+import {
+  COMMISSION_CHANGE_NOTICE_REPOSITORY,
+  type CommissionChangeNoticeRepository,
+} from '../application/ports/commission-change-notice.repository';
+import { PrismaCommissionChangeNoticeRepository } from './prisma-commission-change-notice.repository';
 import { PrismaPointsChangeNoticeRepository } from './prisma-points-change-notice.repository';
 import {
   AUTOMATIC_MAIL_REPOSITORY,
@@ -161,6 +166,12 @@ export const notificationsProviders: readonly FactoryProvider[] = [
     provide: MAIL_TEST_LIMIT,
     inject: [SubjectRateLimits],
     useFactory: (counters: SubjectRateLimits): MailTestLimit => new SubjectMailTestLimit(counters),
+  },
+  {
+    provide: COMMISSION_CHANGE_NOTICE_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): CommissionChangeNoticeRepository =>
+      new PrismaCommissionChangeNoticeRepository(prisma),
   },
   {
     provide: POINTS_CHANGE_NOTICE_REPOSITORY,
