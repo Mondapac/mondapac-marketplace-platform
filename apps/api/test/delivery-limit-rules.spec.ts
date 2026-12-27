@@ -1,4 +1,3 @@
-import type { FactoryProvider } from '@nestjs/common';
 import { ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { AuditEntry, CallContext, Id } from '@mondapac/shared-kernel';
 import {
@@ -71,9 +70,7 @@ describe.each(['AU', 'ZZ'].flatMap((code) => MODULES.map((entry) => [code, ...en
       clock = new FixedClock(T0);
       codes = [];
       entries = [];
-      const provider = (providers).find(
-        ({ provide }) => provide === token,
-      )!;
+      const provider = providers.find(({ provide }) => provide === token)!;
       const wired = provider.useFactory(
         markets,
         {},
