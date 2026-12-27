@@ -641,5 +641,7 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
 - The page of the design had a field for the countries. There is none: the country is that of the Market's own addresses
   (`customers.address.countryCode`), so it cannot be set wrong.
 - `apartFrom`: this service and `mapbox-maps` may not share a value, in either direction (field code `used-elsewhere`). A map's
-  token is in every browser. Compared with what the other one uses here and now, at a save; a restore does not compare.
+  token is in every browser. Compared with what the other one uses here and now, when a set is entered,
+  applied and restored. Two changes in the same instant on both services can pass each other, and a set of the other service
+  that this server cannot open is not compared (FE-20261227-connections-apart-unreadable).
 - The server's own value is `MAPBOX_SEARCH_TOKEN` of the API (`SELLER_MAPBOX_SEARCH_TOKEN` in `.env.production`).
