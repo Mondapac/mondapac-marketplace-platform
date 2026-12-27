@@ -23,6 +23,7 @@ import { wordFor } from './labels.ts';
 import { formatMinor } from './money.ts';
 import {
   SETTLEMENT_REJECT_REASONS,
+  TAKE_BACK_REJECT_REASONS,
   type CreditSettlement,
   type WaitingSettlement,
   type WaitingSettlements,
@@ -125,6 +126,20 @@ export function WaitingSettlementsList({
       ),
     },
     {
+      id: 'type',
+      header: ts('col.type'),
+      cell: (row) => (
+        <span className="flex flex-col">
+          <span>{ts(`type.${row.kind}`)}</span>
+          {row.takeBackReason === null ? null : (
+            <span className="text-sm text-fg-muted">
+              {wordFor(t, 'take-back.reason', row.takeBackReason)}
+            </span>
+          )}
+        </span>
+      ),
+    },
+    {
       id: 'total',
       header: ts('col.total'),
       numeric: true,
@@ -148,7 +163,8 @@ export function WaitingSettlementsList({
     {
       id: 'ticket',
       header: ts('col.ticket'),
-      cell: (row) => <bdi className="wrap-anywhere">{row.ticketRef}</bdi>,
+      cell: (row) =>
+        row.ticketRef === null ? tl('none') : <bdi className="wrap-anywhere">{row.ticketRef}</bdi>,
     },
     {
       id: 'requested',
@@ -219,7 +235,10 @@ export function WaitingSettlementsList({
         rows={rows}
         rowId={(row) => row.id}
         rowName={(row) =>
-          ts('row-name', { customer: customerOf(row), amount: money(totalOf(row), row) })
+          ts(`row-name.${row.kind}`, {
+            customer: customerOf(row),
+            amount: money(totalOf(row), row),
+          })
         }
         columns={columns}
         actions={{
@@ -240,7 +259,11 @@ export function WaitingSettlementsList({
           onClose={() => setAsk(null)}
           onDone={() => {
             setAsk(null);
-            toast.success(ts(`notice.${ask.kind}`));
+            toast.success(
+              ask.row.kind === 'take-back'
+                ? ts(`take-back.notice.${ask.kind}`, { amount: money(totalOf(ask.row), ask.row) })
+                : ts(`notice.${ask.kind}`),
+            );
             focusTop.current = true;
             void load();
           }}
@@ -283,6 +306,7 @@ function DecideDialog({
   const [reason, setReason] = useState('');
   const [pending, setPending] = useState(false);
   const busy = useRef(false);
+  const takeBack = row.kind === 'take-back';
 
   async function decide() {
     if (busy.current || (kind === 'reject' && reason === '')) return;
@@ -291,7 +315,8 @@ function DecideDialog({
     const result = await guarded<CreditSettlement>(
       'POST',
       `wallet/admin/settlements/${encodeURIComponent(row.id)}/${kind}`,
-      kind === 'reject' ? { reasonCode: reason } : undefined,
+      // An approval says what the admin read: the API refuses one for the other kind.
+      kind === 'reject' ? { reasonCode: reason } : { kind: row.kind },
       csrfToken,
     );
     busy.current = false;
@@ -300,7 +325,7 @@ function DecideDialog({
     // A cancelled code leaves the dialog exactly as it was.
     else if (isStepUpCancelled(result)) return;
     else if (result.failure.status === 401) window.location.assign('/session-ended');
-    else onFailed(walletProblemOf(result.failure, 'settle-decide'));
+    else onFailed(walletProblemOf(result.failure, takeBack ? 'take-back-decide' : 'settle-decide'));
   }
 
   const money = (minor: string) => formatMinor(minor, row.currency, locale);
@@ -320,7 +345,7 @@ function DecideDialog({
       <ConfirmAction
         open
         level={2}
-        title={ts('reject.title', { amount, customer })}
+        title={ts(takeBack ? 'take-back.reject.title' : 'reject.title', { amount, customer })}
         body={
           <div className="flex flex-col gap-4">
             <p>{ts('reject.body')}</p>
@@ -333,17 +358,19 @@ function DecideDialog({
               placeholder={tl('reject.reason-placeholder')}
               value={reason}
               disabled={pending}
-              options={SETTLEMENT_REJECT_REASONS.map((code) => ({
-                value: code,
-                label: ts(`reject-reason.${code}`),
-              }))}
+              options={(takeBack ? TAKE_BACK_REJECT_REASONS : SETTLEMENT_REJECT_REASONS).map(
+                (code) => ({
+                  value: code,
+                  label: ts(`reject-reason.${code}`),
+                }),
+              )}
               onChange={(event) => setReason(event.target.value)}
             />
           </div>
         }
         rowName={reference}
         stepUpNote={ts('approve.step-up-note')}
-        confirmLabel={ts('reject.confirm')}
+        confirmLabel={ts(takeBack ? 'take-back.reject.confirm' : 'reject.confirm')}
         cancelLabel={t('cancel')}
         pending={pending}
         confirmDisabled={reason === ''}
@@ -356,10 +383,10 @@ function DecideDialog({
     <ConfirmAction
       open
       level={3}
-      title={ts('approve.title', { amount, customer })}
+      title={ts(takeBack ? 'take-back.approve.title' : 'approve.title', { amount, customer })}
       body={
         <div className="flex flex-col gap-4">
-          <p>{ts('approve.body')}</p>
+          <p>{ts(takeBack ? 'take-back.approve.body' : 'approve.body')}</p>
           <DataList
             missing={tl('none')}
             rows={[
@@ -367,8 +394,24 @@ function DecideDialog({
                 label: tl('col.requested-by'),
                 value: <bdi>{row.requestedByName ?? shortId(row.requestedBy)}</bdi>,
               },
-              { label: ts('col.ticket'), value: <bdi>{row.ticketRef}</bdi> },
-              { label: t('settle.promo'), value: money(row.promo) },
+              {
+                label: ts('col.ticket'),
+                value: row.ticketRef === null ? null : <bdi>{row.ticketRef}</bdi>,
+              },
+              ...(takeBack
+                ? [
+                    {
+                      label: t('credit.reason-label'),
+                      value: wordFor(t, 'take-back.reason', row.takeBackReason),
+                    },
+                    ...(row.credit === null
+                      ? []
+                      : [
+                          { label: t('take-back.given'), value: money(row.credit.given) },
+                          { label: t('take-back.left'), value: money(row.credit.left) },
+                        ]),
+                  ]
+                : [{ label: t('settle.promo'), value: money(row.promo) }]),
               ...(row.refundOutcome === null
                 ? []
                 : [
@@ -390,22 +433,32 @@ function DecideDialog({
                 value:
                   row.approvalReason === null
                     ? null
-                    : wordFor(ts, 'approval-reason', row.approvalReason),
+                    : wordFor(
+                        ts,
+                        takeBack ? 'take-back.approval-reason' : 'approval-reason',
+                        row.approvalReason,
+                      ),
               },
             ]}
           />
           <p>
             {ts(
-              row.refundOutcome === null ? 'approve.check' : `approve.check-${row.refundOutcome}`,
+              takeBack
+                ? 'take-back.approve.check'
+                : row.refundOutcome === null
+                  ? 'approve.check'
+                  : `approve.check-${row.refundOutcome}`,
               { amount: money(row.refund) },
             )}
           </p>
         </div>
       }
       rowName={reference}
-      typeLabel={ts('approve.type-to-confirm', { id: reference })}
+      typeLabel={ts(takeBack ? 'take-back.approve.type-to-confirm' : 'approve.type-to-confirm', {
+        id: reference,
+      })}
       stepUpNote={ts('approve.step-up-note')}
-      confirmLabel={ts('approve.confirm')}
+      confirmLabel={ts(takeBack ? 'take-back.approve.confirm' : 'approve.confirm')}
       cancelLabel={t('cancel')}
       pending={pending}
       onConfirm={() => void decide()}

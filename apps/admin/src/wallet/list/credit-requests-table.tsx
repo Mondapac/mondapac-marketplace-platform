@@ -108,6 +108,10 @@ export function CreditRequestsTable({
         ) : (
           <span title={row.journalId}>{shortId(row.journalId)}</span>
         );
+      case 'left':
+        return row.left === null ? none : formatMinor(row.left, row.currency, locale);
+      case 'taken-back':
+        return row.takenBack === '0' ? none : formatMinor(row.takenBack, row.currency, locale);
     }
   };
 
@@ -154,8 +158,13 @@ export function CreditRequestsTable({
       header: tl('col.amount'),
       numeric: true,
       cell: (row) => (
-        <span className="font-medium tabular-nums">
-          {formatMinor(row.amount, row.currency, locale)}
+        <span className="flex flex-col tabular-nums">
+          <span className="font-medium">{formatMinor(row.amount, row.currency, locale)}</span>
+          {row.takenBack === '0' ? null : (
+            <span className="text-sm font-normal text-fg-muted">
+              {tl('taken-back', { amount: formatMinor(row.takenBack, row.currency, locale) })}
+            </span>
+          )}
         </span>
       ),
     },
@@ -169,6 +178,7 @@ export function CreditRequestsTable({
     ...columns.map((column): SuperColumn<CreditListRow> => ({
       id: column,
       header: tl(`col.${column}`),
+      ...(column === 'left' || column === 'taken-back' ? { numeric: true } : {}),
       cell: (row) => optional(column, row),
     })),
   ];

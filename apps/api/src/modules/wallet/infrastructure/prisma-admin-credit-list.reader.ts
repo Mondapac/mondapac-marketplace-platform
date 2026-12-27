@@ -1,14 +1,20 @@
-import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
+import { Temporal } from '@mondapac/shared-kernel';
+import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import type { AdminCreditListReader } from '../application/ports/admin-credit-list.reader';
+import type { AdminCreditRecord } from '../application/ports/admin-credit.repository';
+import { leftOf } from '../domain/credit-settlement';
 import { ADMIN_CREDIT_STATUSES, type AdminCreditStatus } from '../domain/admin-credit';
 import type {
   CreditListCursor,
   CreditListFilter,
   CreditSort,
+  CreditStanding,
+  CreditSummary,
   CreditStatusCounts,
 } from '../domain/admin-credit-list';
 import { toRecord } from './prisma-admin-credit.repository';
+import { takenBackOf } from './taken-back';
 
 const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
 
@@ -146,5 +152,93 @@ export class PrismaAdminCreditListReader implements AdminCreditListReader {
       where: { marketId: market.marketId, id: { in: [...ids] } },
     });
     return rows.map(toRecord);
+  }
+
+  /** Three reads for all the credits together: their lots, their take-backs, what waits. */
+  async standing(
+    market: MarketContext,
+    credits: readonly AdminCreditRecord[],
+    now: Temporal.Instant,
+  ): Promise<ReadonlyMap<string, CreditStanding>> {
+    const journals = credits.flatMap(({ journalId }) => (journalId === null ? [] : [journalId]));
+    if (journals.length === 0) return new Map();
+    const { marketId } = market;
+    const tx = this.prisma.tx(market);
+    const lots = await tx.walletLot.findMany({
+      where: { marketId, journalId: { in: journals } },
+      select: { journalId: true, walletAccountId: true, remainingMinor: true, expiresAt: true },
+    });
+    const takenBack = await takenBackOf(
+      tx,
+      market,
+      credits.map(({ id }) => id),
+    );
+    const waiting = await tx.walletCreditSettlementRequest.findMany({
+      where: {
+        marketId,
+        walletAccountId: { in: [...new Set(lots.map((lot) => lot.walletAccountId))] },
+        status: 'pending',
+      },
+      select: { walletAccountId: true },
+    });
+    const waits = new Set(waiting.map((row) => row.walletAccountId));
+    const lotOf = new Map(lots.map((lot) => [lot.journalId, lot]));
+    return new Map(
+      credits.flatMap((credit) => {
+        const lot = credit.journalId === null ? undefined : lotOf.get(credit.journalId);
+        if (lot === undefined) return [];
+        const expiresAt =
+          lot.expiresAt === null
+            ? null
+            : Temporal.Instant.fromEpochMilliseconds(lot.expiresAt.getTime());
+        return [
+          [
+            credit.id,
+            {
+              left: leftOf({ remaining: lot.remainingMinor, expiresAt }, now),
+              takenBack: takenBack.get(credit.id)?.total ?? 0n,
+              requestWaits: waits.has(lot.walletAccountId),
+            },
+          ] as const,
+        ];
+      }),
+    );
+  }
+
+  /**
+   * The balances are one narrow row per wallet and are added up in one scan: an index on the amounts
+   * would slow every movement of credit. The other two read their partial index.
+   */
+  async summary(
+    market: MarketContext,
+    now: Temporal.Instant,
+    soon: Temporal.Instant,
+  ): Promise<CreditSummary> {
+    const { marketId } = market;
+    const tx = this.prisma.tx(market);
+    const balances = await tx.walletBalance.aggregate({
+      where: { marketId },
+      _sum: { availableMinor: true, heldMinor: true },
+    });
+    const expiring = await tx.walletLot.aggregate({
+      where: {
+        marketId,
+        source: 'promo',
+        remainingMinor: { gt: 0n },
+        expiresAt: { gt: toDate(now), lte: toDate(soon) },
+      },
+      _sum: { remainingMinor: true },
+    });
+    const waiting = await tx.walletAdminCreditRequest.aggregate({
+      where: { marketId, status: 'pending', expiresAt: { gt: toDate(now) } },
+      _sum: { amountMinor: true },
+      _count: { _all: true },
+    });
+    return {
+      owed: (balances._sum.availableMinor ?? 0n) + (balances._sum.heldMinor ?? 0n),
+      expiresSoon: expiring._sum.remainingMinor ?? 0n,
+      waiting: waiting._sum.amountMinor ?? 0n,
+      waitingCount: waiting._count._all,
+    };
   }
 }

@@ -54,6 +54,8 @@ const row = (n = 1, over: Partial<CreditListRow> = {}): CreditListRow => ({
   decidedAt: null,
   decisionReason: null,
   journalId: null,
+  left: null,
+  takenBack: '0',
   actions: ['open', 'approve', 'reject'],
   ...over,
 });
@@ -79,9 +81,23 @@ const ok = (body: unknown) => Promise.resolve({ ok: true, status: 200, body } as
 /** What a POST (approve or reject) answers; set by the test. */
 let post: () => Promise<never> = () => failure(500, 'unexpected');
 
+const SUMMARY = {
+  currency: 'AUD',
+  owed: '124000',
+  expiresSoon: '8500',
+  waiting: '5000',
+  waitingCount: 1,
+};
+/** What the figures above the list answer; set by the test. */
+let summary: () => Promise<never> = () => ok(SUMMARY);
+/** What the Take back dialog reads. */
+let standing: () => Promise<never> = () => failure(500, 'unexpected');
+
 function serve(answer: (url: string) => Answer) {
   call.mockImplementation((method, path) => {
     if (method === 'POST') return post();
+    if (path === 'wallet/admin/credit-summary') return summary();
+    if (path.endsWith('/take-back')) return standing();
     if (method !== 'GET' || !path.startsWith(`${LIST}?`)) return failure(404, 'not-found');
     const result = answer(path);
     if (result === 'fail') return failure(503, 'wallet.unavailable');
@@ -134,6 +150,8 @@ const openMenu = async (name = NAME) => {
 beforeEach(() => {
   vi.clearAllMocks();
   post = () => failure(500, 'unexpected');
+  summary = () => ok(SUMMARY);
+  standing = () => failure(500, 'unexpected');
   window.localStorage.clear();
   HTMLDialogElement.prototype.showModal = function showModal() {
     this.setAttribute('open', '');
@@ -1205,5 +1223,195 @@ describe('Store credit: names, statuses of a view and Give credit', () => {
     expect(listUrls().length).toBeGreaterThan(reads);
     await waitFor(() => expect(lastParams()['view']).toBe('pending'));
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});
+
+describe('Store credit: the figures above the list', () => {
+  const tile = (label: string) => screen.getByText(label).closest<HTMLElement>('[data-kpi-card]')!;
+
+  it('shows the three figures of the Market, each with what it means', async () => {
+    serve(() => pageOf([row()]));
+    mount();
+    expect(await screen.findByText('$1,240.00')).toBeTruthy();
+    expect(tile('Expires in 30 days').textContent).toContain('$85.00');
+    const waiting = tile('Waiting for approval');
+    expect(waiting.textContent).toContain('$50.00');
+    expect(waiting.textContent).toContain('1 request');
+    expect(within(waiting).getByRole('link').getAttribute('href')).toBe(
+      '/store-credit?view=pending',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'What is We owe customers?' }));
+    expect(screen.getByText(/^Every customer's balance, from any source/)).toBeTruthy();
+  });
+
+  it('says that they could not be read, never zero, and the list still works', async () => {
+    summary = () => failure(503, 'wallet.unavailable');
+    serve(() => pageOf([row()]));
+    mount();
+    expect(await screen.findAllByText("Couldn't load")).toHaveLength(3);
+    expect(document.body.textContent).not.toContain('$0.00');
+    expect(await customerLink()).toBeTruthy();
+  });
+});
+
+describe('Store credit: taking back a wrong credit', () => {
+  const GIVEN = {
+    status: 'granted',
+    approvalReason: null,
+    amount: '5000',
+    left: '3000',
+    takenBack: '500',
+    actions: ['open', 'take-back'],
+  } as const;
+  const STANDING = {
+    creditRequestId: id(1),
+    currency: 'AUD',
+    amount: '5000',
+    takenBack: '500',
+    left: '3000',
+    alone: '2000',
+    requestWaits: false,
+  };
+  const TITLE = `Take back credit from customer ${customer(1)}?`;
+  const open = async () => {
+    serve(() => pageOf([row(1, GIVEN)]));
+    mount({ view: 'all' });
+    fireEvent.click(
+      within(await openMenu('request for customer 0000C001, $50.00')).getByRole('menuitem', {
+        name: 'Take back credit…',
+      }),
+    );
+    return screen.findByRole('dialog', { name: TITLE });
+  };
+  const fill = (amount: string, reason = 'wrong-amount') => {
+    fireEvent.change(screen.getByLabelText('Amount (AUD)'), { target: { value: amount } });
+    fireEvent.change(screen.getByLabelText('Reason'), { target: { value: reason } });
+  };
+  const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+  const bodyOf = (n: number) => posts()[n]![2] as Record<string, string>;
+  beforeEach(() => {
+    standing = () => ok(STANDING);
+  });
+
+  it('shows in the row and in the details what was taken back', async () => {
+    serve(() => pageOf([row(1, GIVEN)]));
+    mount({ view: 'all' });
+    expect(await screen.findByText('$5.00 taken back')).toBeTruthy();
+    fireEvent.click(
+      within(await openMenu('request for customer 0000C001, $50.00')).getByRole('menuitem', {
+        name: 'Details…',
+      }),
+    );
+    const text = (await screen.findByRole('dialog')).textContent;
+    for (const part of ['Amount$50.00', 'Taken back$5.00', 'Left$30.00']) {
+      expect(text).toContain(part);
+    }
+  });
+
+  it('starts on Cancel with what is left, takes a part, says so and reads all again', async () => {
+    const dialog = await open();
+    expect(document.activeElement?.textContent).toBe('Cancel');
+    await screen.findByLabelText('Amount (AUD)');
+    expect(dialog.textContent).toContain('The first record stays');
+    expect(dialog.textContent).toContain('Settle store credit');
+    for (const part of ['Given$50.00', 'Taken back before$5.00', 'Left$30.00']) {
+      expect(dialog.textContent).toContain(part);
+    }
+    expect(screen.getByRole('button', { name: 'Take back credit' })).toBeTruthy();
+    fill('20');
+    fireEvent.change(screen.getByLabelText('Support ticket (optional)'), {
+      target: { value: 'SUP-1042' },
+    });
+    expect(screen.queryByText(/above the limit for one admin/)).toBeNull();
+    post = () => ok({ status: 'settled' });
+    const reads = listUrls().length;
+    press('Take back $20.00');
+    await expectToast('$20.00 taken back.');
+    expect(posts()[0]).toEqual([
+      'POST',
+      `${LIST}/${id(1)}/take-back`,
+      {
+        amount: '2000',
+        currency: 'AUD',
+        reasonCode: 'wrong-amount',
+        ticketRef: 'SUP-1042',
+        idempotencyKey: expect.stringMatching(/^take-back-/) as string,
+      },
+      'csrf',
+    ]);
+    await waitFor(() => expect(listUrls().length).toBe(reads + 1));
+    const figures = call.mock.calls.filter(([, path]) => path === 'wallet/admin/credit-summary');
+    expect(figures).toHaveLength(2);
+  });
+
+  it.each([
+    ['', 'Enter an amount.'],
+    ['1.234', 'Enter an amount like 25.00.'],
+    ['0', 'The amount must be more than zero.'],
+    ['30.01', 'Only $30.00 is left.'],
+  ])('sends nothing for the amount "%s"', async (amount, words) => {
+    await open();
+    await screen.findByLabelText('Amount (AUD)');
+    fill(amount, '');
+    press('Take back credit');
+    expect(screen.getByText(words)).toBeTruthy();
+    expect(screen.getByText('Choose a reason.')).toBeTruthy();
+    expect(posts()).toHaveLength(0);
+  });
+
+  it('asks a second admin above what one may take alone, and says that nothing moved', async () => {
+    await open();
+    await screen.findByLabelText('Amount (AUD)');
+    fill('20.01');
+    expect(screen.getByText(/above the limit for one admin/)).toBeTruthy();
+    post = () => ok({ status: 'pending', expiresAt: '2026-11-24T01:00:00Z' });
+    press('Ask to take back $20.01');
+    const title = await screen.findByText('Sent for approval');
+    expect(screen.getByText(/^Nothing is taken back yet/)).toBeTruthy();
+    expect(screen.getByText(/^It expires 24 Nov/)).toBeTruthy();
+    expect(document.activeElement?.contains(title)).toBe(true);
+    const reads = listUrls().length;
+    press('Close');
+    await waitFor(() => expect(listUrls().length).toBe(reads + 1));
+  });
+
+  it('keeps the key after a lost answer, and shows the new amount when less is left', async () => {
+    await open();
+    await screen.findByLabelText('Amount (AUD)');
+    fill('20');
+    post = () => failure(0, 'network');
+    press('Take back $20.00');
+    await screen.findByText(/the same credit is never taken back twice/);
+    post = () => failure(409, 'wallet.balance-changed');
+    standing = () => ok({ ...STANDING, left: '1000' });
+    press('Take back $20.00');
+    await screen.findByText(/The credit left has changed/);
+    expect(bodyOf(1)['idempotencyKey']).toBe(bodyOf(0)['idempotencyKey']);
+    expect(await screen.findByText(/^Up to \$10\.00\./)).toBeTruthy();
+    fill('10');
+    post = () => ok({ status: 'settled' });
+    press('Take back $10.00');
+    await waitFor(() => expect(posts()).toHaveLength(3));
+    expect(bodyOf(2)['idempotencyKey']).not.toBe(bodyOf(1)['idempotencyKey']);
+  });
+
+  it.each([
+    [{ requestWaits: true }, /already waits for a second admin/],
+    [{ left: '0', alone: '0' }, /^Nothing is left of this credit/],
+  ])('offers no form when nothing can be taken now: %o', async (over, words) => {
+    standing = () => ok({ ...STANDING, ...over });
+    await open();
+    expect(await screen.findByText(words)).toBeTruthy();
+    expect(screen.queryByLabelText('Amount (AUD)')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Close' })).toBeTruthy();
+  });
+
+  it.each([
+    [404, 'wallet.disabled', /The wallet is switched off/],
+    [403, 'access.denied', /You cannot take back credit/],
+  ])('says why it cannot open after %i', async (status, code, words) => {
+    standing = () => failure(status, code);
+    await open();
+    expect(await screen.findByText(words)).toBeTruthy();
   });
 });

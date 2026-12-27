@@ -16,6 +16,7 @@ import {
 import { ExceljsSheetWriter, type ExportFile } from '../../../platform/list-export';
 import {
   CREDIT_ROW_KEYS,
+  creditSummary,
   decimalOf,
   encodeCreditListCursor,
   exportAdminCredits,
@@ -74,6 +75,7 @@ describe.each([['AU'], ['ZZ']] as const)('the admin Credit requests list in mark
   let reader: MemoryAdminCreditList;
   let people: FakeCreditPeople;
   let approve: ScriptedProbe;
+  let settle: ScriptedProbe;
   let clock: FixedClock;
   let deps: AdminCreditListDependencies;
   let n: number;
@@ -85,13 +87,14 @@ describe.each([['AU'], ['ZZ']] as const)('the admin Credit requests list in mark
     );
     people = new FakeCreditPeople();
     approve = new ScriptedProbe(true);
+    settle = new ScriptedProbe(false);
     clock = new FixedClock(T0.add({ hours: 1 }));
-    const [approveKey] = CREDIT_ROW_KEYS;
+    const [approveKey, settleKey] = CREDIT_ROW_KEYS;
     deps = {
       unitOfWork: new FakeUnitOfWork(),
       list: reader,
       people,
-      probes: { [approveKey]: approve },
+      probes: { [approveKey]: approve, [settleKey]: settle },
       sheetWriter: new ExceljsSheetWriter(),
       clock,
     };
@@ -186,6 +189,58 @@ describe.each([['AU'], ['ZZ']] as const)('the admin Credit requests list in mark
       });
       approve.held = false;
       expect((await actionsOf())[pending.id]).toEqual(['open']);
+    });
+
+    it('offers Take back only on a given credit with something left and no request waiting, to a key holder', async () => {
+      const whole = granted();
+      const part = granted({ status: 'approved', decidedBy: CHECKER, decidedAt: T0 });
+      const spent = granted();
+      const waits = granted();
+      const pending = add();
+      const say = (row: AdminCreditRecord, left: bigint, takenBack: bigint, requestWaits = false) =>
+        reader.standings.set(row.id, { left, takenBack, requestWaits });
+      say(whole, 6000n, 0n);
+      say(part, 10n, 5000n);
+      say(spent, 0n, 0n);
+      say(waits, 6000n, 0n, true);
+      const read = async () =>
+        new Map(must(await list({ view: 'all' })).entries.map((row) => [row.id, row]));
+      const without = await read();
+      expect(without.get(whole.id)?.actions).toEqual(['open']);
+      settle.held = true;
+      const rowsNow = await read();
+      expect(rowsNow.get(whole.id)).toMatchObject({
+        left: 6000n,
+        takenBack: 0n,
+        actions: ['open', 'take-back'],
+      });
+      expect(rowsNow.get(part.id)).toMatchObject({
+        left: 10n,
+        takenBack: 5000n,
+        actions: ['open', 'take-back'],
+      });
+      expect(rowsNow.get(spent.id)?.actions).toEqual(['open']);
+      expect(rowsNow.get(waits.id)?.actions).toEqual(['open']);
+      expect(rowsNow.get(pending.id)).toMatchObject({ left: null, takenBack: 0n });
+      expect(rowsNow.get(pending.id)?.actions).not.toContain('take-back');
+    });
+
+    it('answers the three figures with the currency and a window of 30 days, or says it cannot', async () => {
+      reader.figures = { owed: 900n, expiresSoon: 80n, waiting: 7n, waitingCount: 1 };
+      const read = (known = true, context = checker) =>
+        creditSummary(
+          { ...deps, policy: { settings: () => (known ? { currency } : null) } as never },
+          context,
+        );
+      expect(await read()).toEqual({ ok: true, value: { ...reader.figures, currency } });
+      const now = clock.now();
+      expect(reader.asked).toEqual([{ now, soon: now.add({ hours: 720 }) }]);
+      expect(await read(false)).toEqual({ ok: false, error: { code: 'wallet.unavailable' } });
+      expect(await read(true, testCallContext(market, 'system', 'x'))).toEqual({
+        ok: false,
+        error: { code: 'access.denied' },
+      });
+      expect(reader.asked).toHaveLength(1);
     });
 
     it('filters by status, reason, approval reason, ids, requester, dates and amount', async () => {

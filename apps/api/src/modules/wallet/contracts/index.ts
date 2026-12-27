@@ -3,6 +3,7 @@
 export { WALLET_AUDIT_ACTIONS } from '../domain/audit';
 export {
   AdminCreditGiven,
+  AdminCreditTakenBack,
   CreditSettled,
   PointsCreditGiven,
   WalletBooksMismatched,

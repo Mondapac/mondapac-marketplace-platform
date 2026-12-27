@@ -568,6 +568,13 @@ export class MemoryCreditSettlements implements CreditSettlementRepository {
     }
     this.requests.push(request);
   }
+  takenBack(_m: MarketContext, credit: Id<'WalletCreditRequest'>) {
+    const sum = (statuses: readonly string[]) =>
+      this.requests
+        .filter((row) => row.creditRequestId === credit && statuses.includes(row.status))
+        .reduce((total, row) => total + row.promoMinor, 0n);
+    return Promise.resolve({ total: sum(['settled', 'approved']), alone: sum(['settled']) });
+  }
   decide(_m: MarketContext, id: Id<'WalletCreditSettlement'>, decision: SettlementDecision) {
     const index = this.#at(id);
     const row = this.requests[index];

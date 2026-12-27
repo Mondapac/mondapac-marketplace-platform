@@ -4,8 +4,10 @@ import type { WaitingSettlements } from '../application/use-cases/list-waiting-s
 import { APPROVAL_REASONS } from '../domain/admin-credit';
 import {
   REFUND_OUTCOMES,
+  SETTLEMENT_KINDS,
   SETTLEMENT_REJECT_REASONS,
   SETTLEMENT_STATUSES,
+  TAKE_BACK_REASONS,
 } from '../domain/credit-settlement';
 
 // Bodies of the settlement of a customer's store credit. Amounts are minor-unit strings.
@@ -49,7 +51,17 @@ export class CreditSettlementBody {
   @ApiProperty({ enum: [...REFUND_OUTCOMES], nullable: true, type: String })
   refundOutcome!: string | null;
   @ApiProperty({ nullable: true, type: String }) paymentReference!: string | null;
-  @ApiProperty() ticketRef!: string;
+  @ApiProperty({ nullable: true, type: String, description: 'Null only for a take-back.' })
+  ticketRef!: string | null;
+  @ApiProperty({
+    enum: [...SETTLEMENT_KINDS],
+    description: '`settle`: all the credit of a customer. `take-back`: of one wrong admin credit.',
+  })
+  kind!: string;
+  @ApiProperty({ format: 'uuid', nullable: true, type: String })
+  creditRequestId!: string | null;
+  @ApiProperty({ enum: [...TAKE_BACK_REASONS], nullable: true, type: String })
+  takeBackReason!: string | null;
   @ApiProperty({
     enum: [...SETTLEMENT_STATUSES],
     description:
@@ -68,11 +80,32 @@ export class CreditSettlementBody {
   decisionReason!: string | null;
 }
 
+export class ApproveSettlementRequest {
+  @ApiProperty({
+    required: false,
+    enum: [...SETTLEMENT_KINDS],
+    description: 'The kind that was shown; `settle` when left out. Another kind is refused.',
+  })
+  kind?: string;
+}
+
 export class RejectSettlementRequest {
   @ApiProperty({ enum: [...SETTLEMENT_REJECT_REASONS] }) reasonCode!: string;
 }
 
+export class CreditInQuestionBody {
+  @ApiProperty({ description: 'Minor units that were given.' }) given!: string;
+  @ApiProperty({ description: 'Minor units taken back so far.' }) takenBack!: string;
+  @ApiProperty({ description: 'Minor units that can still be taken back.' }) left!: string;
+}
+
 export class WaitingSettlementBody extends CreditSettlementBody {
+  @ApiProperty({
+    nullable: true,
+    type: CreditInQuestionBody,
+    description: 'The credit a take-back takes from, as it stands now; null for a settlement.',
+  })
+  credit!: CreditInQuestionBody | null;
   @ApiProperty({ nullable: true, type: String }) customerName!: string | null;
   @ApiProperty({ nullable: true, type: String }) customerEmail!: string | null;
   @ApiProperty({ nullable: true, type: String }) requestedByName!: string | null;
@@ -96,6 +129,9 @@ export const creditSettlementBody = (view: CreditSettlementView): CreditSettleme
   refundOutcome: view.refundOutcome,
   paymentReference: view.paymentReference,
   ticketRef: view.ticketRef,
+  kind: view.kind,
+  creditRequestId: view.creditRequestId,
+  takeBackReason: view.takeBackReason,
   status: view.status,
   approvalReason: view.approvalReason,
   requestedBy: view.requestedBy,
@@ -109,6 +145,14 @@ export const creditSettlementBody = (view: CreditSettlementView): CreditSettleme
 export const waitingSettlementsBody = (page: WaitingSettlements): WaitingSettlementsBody => ({
   entries: page.entries.map((row) => ({
     ...creditSettlementBody(row),
+    credit:
+      row.credit === null
+        ? null
+        : {
+            given: row.credit.given.toString(),
+            takenBack: row.credit.takenBack.toString(),
+            left: row.credit.left.toString(),
+          },
     customerName: row.customerName,
     customerEmail: row.customerEmail,
     requestedByName: row.requestedByName,

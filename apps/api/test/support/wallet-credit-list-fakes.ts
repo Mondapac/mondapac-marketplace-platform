@@ -14,6 +14,8 @@ import type {
   CreditListCursor,
   CreditListFilter,
   CreditSort,
+  CreditStanding,
+  CreditSummary,
   CreditStatusCounts,
 } from '../../src/modules/wallet/domain/admin-credit-list';
 
@@ -71,6 +73,11 @@ function compare(a: AdminCreditRecord, b: AdminCreditRecord, sort: CreditSort): 
 export class MemoryAdminCreditList implements AdminCreditListReader {
   /** Every read, so a test can see that nothing was read before a refusal. */
   reads = 0;
+  /** What a test says of a credit, by request id; one it does not name is absent, as not given. */
+  readonly standings = new Map<string, CreditStanding>();
+  figures: CreditSummary = { owed: 0n, expiresSoon: 0n, waiting: 0n, waitingCount: 0 };
+  /** The windows the figures were asked for. */
+  readonly asked: { readonly now: Temporal.Instant; readonly soon: Temporal.Instant }[] = [];
 
   constructor(private readonly rowsOf: (market: MarketContext) => readonly AdminCreditRecord[]) {}
 
@@ -114,6 +121,17 @@ export class MemoryAdminCreditList implements AdminCreditListReader {
     >;
     for (const r of this.#rows(market)) counts[r.status] += 1;
     return Promise.resolve(counts);
+  }
+
+  standing(_market: MarketContext, credits: readonly AdminCreditRecord[]) {
+    return Promise.resolve(
+      new Map([...this.standings].filter(([id]) => credits.some((credit) => credit.id === id))),
+    );
+  }
+
+  summary(_market: MarketContext, now: Temporal.Instant, soon: Temporal.Instant) {
+    this.asked.push({ now, soon });
+    return Promise.resolve(this.figures);
   }
 
   byIds(market: MarketContext, ids: readonly Id<'WalletCreditRequest'>[]) {

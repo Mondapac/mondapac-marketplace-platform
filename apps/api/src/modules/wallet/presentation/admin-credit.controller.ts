@@ -44,12 +44,15 @@ import { IssueAdminCredit } from '../application/use-cases/issue-admin-credit.us
 import { ListAdminCreditRequests } from '../application/use-cases/list-admin-credit-requests.use-case';
 import { RejectAdminCredit } from '../application/use-cases/reject-admin-credit.use-case';
 import { ViewCustomerHistory } from '../application/use-cases/view-customer-history.use-case';
+import { ViewCreditSummary } from '../application/use-cases/view-credit-summary.use-case';
 import { ViewCustomerWallet } from '../application/use-cases/view-customer-wallet.use-case';
 import {
   AdminCreditBody,
   adminCreditBody,
   CreditListBody,
   creditListBody,
+  CreditSummaryBody,
+  creditSummaryBody,
   CustomerWalletBody,
   customerWalletBody,
   IssueCreditRequest,
@@ -149,6 +152,7 @@ export class AdminWalletCreditController {
     private readonly exportRequests: ExportAdminCreditRequests,
     private readonly customer: ViewCustomerWallet,
     private readonly customerHistory: ViewCustomerHistory,
+    private readonly summary: ViewCreditSummary,
   ) {}
 
   @Post('credits')
@@ -217,6 +221,28 @@ export class AdminWalletCreditController {
     );
     if (!result.ok) throw refusal(result.error, context, this.#logger);
     return adminCreditBody(result.value);
+  }
+
+  @Get('credit-summary')
+  @ApiOperation({
+    summary: 'What the Market owes its customers in store credit (admin)',
+    description:
+      'Needs wallet.credit.view. Totals of the whole Market: what customers hold, what of it ends ' +
+      'within 30 days, and what admins asked to give that waits for a second admin. Refused in an ' +
+      'acting-as session.',
+  })
+  @ApiOkResponse({ type: CreditSummaryBody })
+  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied' })
+  @ApiServiceUnavailableResponse({ ...ERROR, description: 'wallet.unavailable' })
+  async creditSummary(
+    @Call() context: CallContext,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const result = await this.summary.execute(context, {});
+    if (!result.ok) throw refusal(result.error, context, this.#logger);
+    return creditSummaryBody(result.value);
   }
 
   @Get('credit-requests')

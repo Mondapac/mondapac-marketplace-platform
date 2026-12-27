@@ -19,7 +19,7 @@ import {
   type RowActionRule,
 } from '../../../platform/list-query';
 import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
-import { WALLET_CREDIT_APPROVE } from '../contracts/permissions';
+import { WALLET_CREDIT_APPROVE, WALLET_CREDIT_SETTLE } from '../contracts/permissions';
 import {
   ADMIN_CREDIT_REASONS,
   ADMIN_CREDIT_STATUSES,
@@ -36,13 +36,16 @@ import {
   CREDIT_SORT_KEYS,
   CREDIT_VIEW_STATUSES,
   creditViewCounts,
+  NOT_GIVEN,
   type CreditExportColumn,
   type CreditListCursor,
   type CreditListFilter,
   type CreditListView,
   type CreditRowAction,
   type CreditSort,
+  type CreditStanding,
   type CreditStatusCounts,
+  type CreditSummary,
 } from '../domain/admin-credit-list';
 import { isActingAs } from './settings-flow';
 import { viewOf, type AdminCreditFailure, type AdminCreditView } from './admin-credit-flow';
@@ -54,6 +57,7 @@ import {
   type CustomerNamesState,
 } from './ports/credit-people';
 import type { AdminCreditListReader } from './ports/admin-credit-list.reader';
+import type { WalletPolicy } from './ports/wallet-policy';
 
 // The admin Credit requests list (super list phase 4, list 24) and its export. A read: nothing
 // here grants, approves or rejects credit. The row actions only name what the caller may open;
@@ -70,7 +74,7 @@ export interface AdminCreditListDependencies {
   readonly clock: Clock;
 }
 
-export const CREDIT_ROW_KEYS = [WALLET_CREDIT_APPROVE.key] as const;
+export const CREDIT_ROW_KEYS = [WALLET_CREDIT_APPROVE.key, WALLET_CREDIT_SETTLE.key] as const;
 
 /** What a row action needs to know of a request and of the caller. */
 interface CreditActionSubject {
@@ -79,6 +83,7 @@ interface CreditActionSubject {
   readonly own: boolean;
   /** Past its expiry while the sweep has not marked it yet. */
   readonly expired: boolean;
+  readonly standing: CreditStanding;
 }
 
 const decidable = (row: CreditActionSubject) =>
@@ -93,6 +98,12 @@ export const CREDIT_ROW_RULES: readonly RowActionRule<CreditActionSubject>[] = [
   { id: 'open', permission: null },
   { id: 'approve', permission: WALLET_CREDIT_APPROVE.key, when: decidable },
   { id: 'reject', permission: WALLET_CREDIT_APPROVE.key, when: decidable },
+  // Something of it is left, and no other request about this customer's credit waits.
+  {
+    id: 'take-back',
+    permission: WALLET_CREDIT_SETTLE.key,
+    when: ({ standing }) => (standing.left ?? 0n) > 0n && !standing.requestWaits,
+  },
 ];
 
 export const CREDIT_LIST_DEFAULT_PAGE_SIZE = 25;
@@ -145,6 +156,9 @@ export interface AdminCreditRow extends AdminCreditView {
   /** The admins' display names; null when they cannot be read. */
   readonly requestedByName: string | null;
   readonly decidedByName: string | null;
+  /** What is left of it now; null when it was not given. */
+  readonly left: bigint | null;
+  readonly takenBack: bigint;
   readonly actions: readonly CreditRowAction[];
 }
 
@@ -431,9 +445,11 @@ export async function listAdminCreditPage(
   const picked = await resolved(deps, context, selector);
   if (!picked.ok) return picked;
   const { filter, capped, hidden } = picked.value;
+  const now = deps.clock.now();
   const read = await deps.unitOfWork.run<
     {
       readonly rows: readonly AdminCreditRecord[];
+      readonly standing: ReadonlyMap<string, CreditStanding>;
       readonly total: number | null;
       readonly nextCursor: string | null;
       readonly counts: CreditStatusCounts;
@@ -442,6 +458,8 @@ export async function listAdminCreditPage(
   >(
     context.market,
     async () => {
+      const standingOf = (found: readonly AdminCreditRecord[]) =>
+        deps.list.standing(context.market, found, now);
       const counts = await deps.list.countByStatus(context.market);
       if (paging.kind === 'prev-next') {
         // One row more than asked tells whether a next page exists.
@@ -459,7 +477,7 @@ export async function listAdminCreditPage(
           found.length > paging.limit && last !== undefined
             ? encodeCreditListCursor({ requestedAt: last.requestedAt, id: last.id })
             : null;
-        return ok({ rows, total: null, nextCursor, counts });
+        return ok({ rows, standing: await standingOf(rows), total: null, nextCursor, counts });
       }
       const rows = await deps.list.page(
         context.market,
@@ -470,12 +488,12 @@ export async function listAdminCreditPage(
       );
       const total =
         creditViewTotal(filter, counts) ?? (await deps.list.count(context.market, filter));
-      return ok({ rows, total, nextCursor: null, counts });
+      return ok({ rows, standing: await standingOf(rows), total, nextCursor: null, counts });
     },
     { readOnly: true },
   );
   if (!read.ok) return read;
-  const { rows } = read.value;
+  const { rows, standing: standings } = read.value;
   const [granted, customers, admins] =
     rows.length === 0
       ? [new Set<string>(), new Map<string, CreditCustomerName>(), new Map<string, string>()]
@@ -490,22 +508,25 @@ export async function listAdminCreditPage(
             rows.flatMap((row) => [row.requestedBy, ...(row.decidedBy ? [row.decidedBy] : [])]),
           ),
         ]);
-  const now = deps.clock.now();
   return ok({
     entries: rows.map((row) => {
       const customer =
         typeof customers === 'string' ? undefined : customers.get(row.customerAccountId);
+      const standing = standings.get(row.id) ?? NOT_GIVEN;
       return {
         ...viewOf(row),
         customerName: customer?.displayName ?? null,
         customerEmail: customer?.email ?? null,
         requestedByName: admins.get(row.requestedBy) ?? null,
         decidedByName: row.decidedBy === null ? null : (admins.get(row.decidedBy) ?? null),
+        left: standing.left,
+        takenBack: standing.takenBack,
         actions: rowActions(
           {
             status: row.status,
             own: row.requestedBy === admin,
             expired: isPastExpiry(row.expiresAt, now),
+            standing,
           },
           CREDIT_ROW_RULES,
           granted,
@@ -520,6 +541,35 @@ export async function listAdminCreditPage(
     names: hidden ? 'hidden' : customerNamesState(customers),
     searchCapped: capped,
   });
+}
+
+// --- the figures above the list ----------------------------------------------------------------
+
+/** The window of "Expires in 30 days". */
+export const CREDIT_SUMMARY_DAYS = 30;
+
+export interface CreditSummaryView extends CreditSummary {
+  readonly currency: string;
+}
+
+/** What the Market owes its customers, what of it ends soon and what waits for a second admin. */
+export async function creditSummary(
+  deps: Pick<AdminCreditListDependencies, 'unitOfWork' | 'list' | 'clock'> & {
+    readonly policy: WalletPolicy;
+  },
+  context: CallContext,
+): Promise<Result<CreditSummaryView, AdminCreditFailure>> {
+  if (signedInAdmin(context) === null) return err({ code: 'access.denied' });
+  const { market } = context;
+  const policy = deps.policy.settings(market);
+  if (policy === null) return err({ code: 'wallet.unavailable' });
+  const now = deps.clock.now();
+  const soon = now.add({ hours: CREDIT_SUMMARY_DAYS * 24 });
+  return deps.unitOfWork.run<CreditSummaryView, AdminCreditFailure>(
+    market,
+    async () => ok({ ...(await deps.list.summary(market, now, soon)), currency: policy.currency }),
+    { readOnly: true },
+  );
 }
 
 // --- the export --------------------------------------------------------------------------------
@@ -572,6 +622,8 @@ const HEADERS: Readonly<Record<CreditExportColumn | 'base', readonly string[]>> 
   decided: ['Decided (UTC)'],
   'decision-reason': ['Decision reason'],
   journal: ['Journal reference'],
+  left: ['Left'],
+  'taken-back': ['Taken back'],
 };
 
 /** The panel's words (`wallet.queue.status`, `wallet.credit.reason`, `wallet.queue.reject-reason`). */
@@ -612,7 +664,11 @@ export function decimalOf(amountMinor: bigint, currency: string): string {
 
 const instantText = (value: Temporal.Instant | null) => (value === null ? '' : value.toString());
 
-function cellOf(column: CreditExportColumn, row: AdminCreditRecord): ExportCell {
+function cellOf(
+  column: CreditExportColumn,
+  row: AdminCreditRecord,
+  { left, takenBack }: CreditStanding,
+): ExportCell {
   switch (column) {
     case 'note':
       return row.note ?? '';
@@ -628,6 +684,10 @@ function cellOf(column: CreditExportColumn, row: AdminCreditRecord): ExportCell 
       return row.decisionReason === null ? '' : REJECT_LABELS[row.decisionReason];
     case 'journal':
       return row.journalId ?? '';
+    case 'left':
+      return left === null ? '' : decimalOf(left, row.currency);
+    case 'taken-back':
+      return left === null ? '' : decimalOf(takenBack, row.currency);
   }
 }
 
@@ -729,16 +789,29 @@ async function* exportRows(
   columns: readonly CreditExportColumn[],
 ): AsyncGenerator<readonly (readonly ExportCell[])[]> {
   yield [[...HEADERS.base, ...columns.flatMap((column) => HEADERS[column])]];
+  const standing = columns.some((column) => column === 'left' || column === 'taken-back');
   for (let start = 0; start < ids.length; start += EXPORT_CHUNK) {
     const chunk = ids.slice(start, start + EXPORT_CHUNK);
-    const read = await deps.unitOfWork.run<readonly AdminCreditRecord[], AdminCreditFailure>(
+    const read = await deps.unitOfWork.run<
+      {
+        readonly found: readonly AdminCreditRecord[];
+        readonly standings: ReadonlyMap<string, CreditStanding>;
+      },
+      AdminCreditFailure
+    >(
       context.market,
-      async () => ok(await deps.list.byIds(context.market, chunk)),
+      async () => {
+        const found = await deps.list.byIds(context.market, chunk);
+        const standings = standing
+          ? await deps.list.standing(context.market, found, deps.clock.now())
+          : new Map<string, CreditStanding>();
+        return ok({ found, standings });
+      },
       { readOnly: true },
     );
     if (!read.ok) throw new Error('wallet.admin-credits-export: the read failed');
     // In the order the ids were fixed (the list's sort), whatever order the read answers.
-    const byId = new Map<string, AdminCreditRecord>(read.value.map((row) => [row.id, row]));
+    const byId = new Map<string, AdminCreditRecord>(read.value.found.map((row) => [row.id, row]));
     const rows = chunk.flatMap((id) => {
       const row = byId.get(id);
       return row === undefined ? [] : [row];
@@ -752,7 +825,9 @@ async function* exportRows(
       STATUS_LABELS[row.status],
       row.requestedBy,
       row.requestedAt.toString(),
-      ...columns.map((column) => cellOf(column, row)),
+      ...columns.map((column) =>
+        cellOf(column, row, read.value.standings.get(row.id) ?? NOT_GIVEN),
+      ),
     ]);
   }
 }

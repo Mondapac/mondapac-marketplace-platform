@@ -276,7 +276,7 @@ export class FacadeOrderNetRevenueSources implements OrderNetRevenueSources {
   }
 }
 
-/** What the wallet gave stays given: nothing takes an admin or a points credit back. */
+/** What the wallet gave, less what admins took back of it since. */
 const walletCredit = (
   credit: AdminCreditReportRow | PointsCreditReportRow,
   from: Pick<PlatformCredit, 'source' | 'kind'>,
@@ -286,7 +286,7 @@ const walletCredit = (
   currency: credit.currency,
   givenAt: credit.givenAt,
   amount: credit.amount,
-  takenBack: 0n,
+  takenBack: credit.takenBack,
 });
 
 const adminCredit = (credit: AdminCreditReportRow) =>

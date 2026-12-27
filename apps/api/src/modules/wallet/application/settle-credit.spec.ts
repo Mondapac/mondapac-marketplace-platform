@@ -12,7 +12,10 @@ import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
 import { RecordingModuleOutbox } from '../../../../test/support/recording-module-outbox';
 import { RecordingReview } from '../../../../test/support/system-request-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
-import { FakeCreditPeople } from '../../../../test/support/wallet-credit-list-fakes';
+import {
+  FakeCreditPeople,
+  MemoryAdminCreditList,
+} from '../../../../test/support/wallet-credit-list-fakes';
 import {
   FakeCustomerDirectory,
   MemoryAdminCredits,
@@ -29,10 +32,14 @@ import { ConfigWalletPolicy } from '../infrastructure/config-wallet-policy';
 import { viewCustomerWallet } from './admin-credit-flow';
 import { startingLimitsReader } from './testing/starting-limits';
 import type { WalletLimits } from './ports/wallet-policy';
+import type { TakeBackCreditInput } from './take-back-flow';
 import type { SettleCreditDependencies, SettleCreditInput } from './settle-credit-flow';
 import { ApproveSettlement } from './use-cases/approve-settlement.use-case';
 import { ExpireSettlements } from './use-cases/expire-settlements.use-case';
 import { GrantCredit } from './use-cases/grant-credit.use-case';
+import { IssueAdminCredit } from './use-cases/issue-admin-credit.use-case';
+import { TakeBackCredit } from './use-cases/take-back-credit.use-case';
+import { ViewTakeBack } from './use-cases/view-take-back.use-case';
 import { LastSettledAt } from './use-cases/last-settled-at.use-case';
 import { ListWaitingSettlements } from './use-cases/list-waiting-settlements.use-case';
 import { PlaceHold } from './use-cases/place-hold.use-case';
@@ -430,9 +437,11 @@ describe.each([['AU'], ['ZZ']] as const)("settling a customer's credit in market
       new ApproveSettlement(gate, deps).execute(context, { settlementId });
     const reject = (settlementId: string, reasonCode: unknown = 'no-agreement', context = second) =>
       new RejectSettlement(gate, deps).execute(context, { settlementId, reasonCode });
+    const inQuestion = new MemoryAdminCreditList(() => []);
     const waiting = (context = second) =>
       new ListWaitingSettlements(gate, {
         ...deps,
+        credits: inQuestion,
         probes: {
           'wallet.credit.approve': { execute: () => Promise.resolve({ ok: allowed }) },
         },
@@ -616,6 +625,366 @@ describe.each([['AU'], ['ZZ']] as const)("settling a customer's credit in market
         ok: false,
         error: { code: 'wallet.settlement-not-found' },
       });
+    });
+  });
+
+  describe('taking back a wrong credit that an admin gave', () => {
+    /** Caps of 100 a credit and 1,000 a day; the credits themselves are given under high ones. */
+    const CAPS = { adminIssueCapMinor: 100n, adminDailyCapMinor: 1000n, adminRequestExpiryDays: 7 };
+    const give = async (minor: bigint) => {
+      const caps = limits;
+      limits = { adminIssueCapMinor: 1_000_000n, adminDailyCapMinor: 1_000_000n };
+      const given = await new IssueAdminCredit(gate, deps).execute(admin, {
+        customerAccountId: CUSTOMER,
+        amount: money(minor, currency),
+        reasonCode: 'goodwill',
+        idempotencyKey: `issue-key-${(seq += 1)}`,
+      });
+      limits = caps;
+      if (!given.ok) throw new Error(given.error.code);
+      audit = [];
+      outbox.events.length = 0;
+      subjects = [];
+      return given.value.id;
+    };
+    const takeBack = (
+      credit: string,
+      amount: bigint,
+      more: Partial<TakeBackCreditInput> = {},
+      context = admin,
+    ) =>
+      new TakeBackCredit(gate, deps).execute(context, {
+        creditRequestId: credit,
+        amount: amount.toString(),
+        currency,
+        reasonCode: 'wrong-amount',
+        idempotencyKey: `take-back-${(seq += 1)}`,
+        ...more,
+      });
+    const view = (credit: string, context = admin) =>
+      new ViewTakeBack(gate, deps).execute(context, { creditRequestId: credit });
+    const approveIt = (settlementId: string, kind?: string, context = second) =>
+      new ApproveSettlement(gate, deps).execute(context, { settlementId, kind });
+    const rejectIt = (settlementId: string, reasonCode: string) =>
+      new RejectSettlement(gate, deps).execute(second, { settlementId, reasonCode });
+    const clawbacks = () => wallet.journals.filter((journal) => journal.kind === 'clawback');
+
+    beforeEach(() => {
+      limits = { ...CAPS };
+    });
+
+    it('takes a part with a journal of its own; the credit stays as it was given', async () => {
+      const credit = await give(100n);
+      const before = await deps.credits.find(market, credit);
+      const done = await takeBack(credit, 40n, { ticketRef: 'SUP-1042' });
+      expect(done).toMatchObject({
+        ok: true,
+        value: {
+          kind: 'take-back',
+          status: 'settled',
+          creditRequestId: credit,
+          customerAccountId: CUSTOMER,
+          promo: 40n,
+          refund: 0n,
+          takeBackReason: 'wrong-amount',
+          ticketRef: 'SUP-1042',
+        },
+      });
+      if (!done.ok) return;
+      expect(balance().available).toBe(60n);
+      expect(await deps.credits.find(market, credit)).toEqual(before);
+      expect(clawbacks()).toMatchObject([
+        // What the customer's own history can show says nothing of the reason.
+        { idempotencyKey: `sys:take-back:${done.value.id}`, reasonCode: 'credit-taken-back' },
+      ]);
+      expect(clawbacks()[0]!.postings.map((leg) => leg.amountMinor)).toEqual([-40n, 40n]);
+      expect(subjects).toEqual([expect.stringMatching(new RegExp(`^take-back:${credit}:`))]);
+      expect(audit).toMatchObject([
+        {
+          action: 'wallet.admin-credit.taken-back',
+          targetId: credit,
+          after: { takeBackId: done.value.id, reasonCode: 'wrong-amount' },
+        },
+      ]);
+      expect(Object.values(audit[0]!.after ?? {})).not.toContain('SUP-1042');
+      expect(outbox.events).toMatchObject([
+        { type: 'wallet.admin-credit-taken-back.v1', payload: { creditId: credit } },
+      ]);
+      expect(await view(credit)).toEqual({
+        ok: true,
+        value: {
+          creditRequestId: credit,
+          currency,
+          amount: 100n,
+          takenBack: 40n,
+          left: 60n,
+          alone: 60n,
+          requestWaits: false,
+        },
+      });
+    });
+
+    it('takes only what is left of this credit: not another, not held, not past its last day', async () => {
+      const credit = await give(50n);
+      await grant('promo', 500n);
+      expect(await takeBack(credit, 51n)).toEqual({
+        ok: false,
+        error: { code: 'wallet.balance-changed' },
+      });
+      const held = await new PlaceHold(gate, deps).execute(system, {
+        customerAccountId: CUSTOMER,
+        orderId: id<'Order'>(0x0d),
+        amount: money(30n, currency),
+        expiresAt: T0.add({ hours: 1 }),
+        idempotencyKey: 'hold-key-0001',
+      });
+      expect(held.ok).toBe(true);
+      const left = await view(credit);
+      if (!left.ok) throw new Error(left.error.code);
+      // The hold took from the credit that ends first, which is this one.
+      expect(left.value.left).toBe(20n);
+      expect(await takeBack(credit, 21n)).toMatchObject({
+        error: { code: 'wallet.balance-changed' },
+      });
+      clock.set(T0.add({ hours: 24 * 400 }));
+      expect(await view(credit)).toMatchObject({ value: { left: 0n } });
+      expect(await takeBack(credit, 1n)).toMatchObject({
+        error: { code: 'wallet.balance-changed' },
+      });
+      expect(clawbacks()).toHaveLength(0);
+    });
+
+    it('asks a second admin above the cap, also when a credit is taken in small parts', async () => {
+      const credit = await give(200n);
+      expect(await takeBack(credit, 60n)).toMatchObject({ value: { status: 'settled' } });
+      // 60 + 41 is over 100, whoever asks.
+      expect(await view(credit, second)).toMatchObject({ value: { alone: 40n } });
+      const filed = await takeBack(credit, 41n, {}, second);
+      expect(filed).toMatchObject({
+        ok: true,
+        value: { status: 'pending', approvalReason: 'issue-cap' },
+      });
+      if (!filed.ok) return;
+      expect(balance().available).toBe(140n);
+      expect(audit[1]).toMatchObject({
+        action: 'wallet.credit-settlement.requested',
+        after: { kind: 'take-back', creditRequestId: credit, takeBackReason: 'wrong-amount' },
+      });
+      // Nothing else is asked for while it waits, and a settlement neither.
+      expect(await takeBack(credit, 1n)).toMatchObject({
+        error: { code: 'wallet.settlement-pending' },
+      });
+      expect(await settle({ promo: '140' })).toMatchObject({
+        error: { code: 'wallet.settlement-pending' },
+      });
+      expect(await view(credit)).toMatchObject({ value: { requestWaits: true } });
+      // The second admin sees the credit as it stands now.
+      const inQuestion = new MemoryAdminCreditList(() => [
+        ...(deps.credits as MemoryAdminCredits).rows.values(),
+      ]);
+      inQuestion.standings.set(credit, { left: 140n, takenBack: 60n, requestWaits: true });
+      expect(
+        await new ListWaitingSettlements(gate, {
+          ...deps,
+          credits: inQuestion,
+          probes: { 'wallet.credit.approve': { execute: () => Promise.resolve({ ok: true }) } },
+        }).execute(admin, {}),
+      ).toMatchObject({
+        value: {
+          entries: [
+            {
+              id: filed.value.id,
+              canDecide: true,
+              credit: { given: 200n, takenBack: 60n, left: 140n },
+            },
+          ],
+        },
+      });
+
+      expect(await approveIt(filed.value.id, 'take-back', second)).toMatchObject({
+        error: { code: 'wallet.approver-is-requester' },
+      });
+      expect(await approveIt(filed.value.id, 'take-back', admin)).toMatchObject({
+        ok: true,
+        value: { status: 'approved', decidedBy: ADMIN },
+      });
+      expect(balance().available).toBe(99n);
+      expect(settlements.settled).toHaveLength(0);
+      expect(audit[2]).toMatchObject({
+        action: 'wallet.credit-settlement.approved',
+        after: { kind: 'take-back', creditRequestId: credit },
+      });
+      expect(outbox.events.map((event) => event.type)).toEqual([
+        'wallet.admin-credit-taken-back.v1',
+        'wallet.admin-credit-taken-back.v1',
+      ]);
+      // What two admins agreed on does not use up what one may take.
+      expect(await view(credit)).toMatchObject({ value: { takenBack: 101n, alone: 40n } });
+    });
+
+    it("counts the admin's day together with what they settled", async () => {
+      limits = { ...CAPS, adminDailyCapMinor: 150n };
+      await grant('promo', 80n);
+      expect(await settle({ promo: '80' })).toMatchObject({ value: { status: 'settled' } });
+      const credit = await give(100n);
+      expect(await view(credit)).toMatchObject({ value: { alone: 70n } });
+      expect(await takeBack(credit, 71n)).toMatchObject({
+        value: { status: 'pending', approvalReason: 'daily-cap' },
+      });
+    });
+
+    it('is approved only as what it is: a panel that names no kind shows a settlement', async () => {
+      const credit = await give(200n);
+      const filed = await takeBack(credit, 200n);
+      if (!filed.ok) throw new Error(filed.error.code);
+      subjects = [];
+      for (const kind of [undefined, 'settle', 'other']) {
+        expect(await approveIt(filed.value.id, kind)).toEqual({
+          ok: false,
+          error: { code: 'validation.failed', fields: [{ path: 'kind', code: 'value' }] },
+        });
+      }
+      expect(await rejectIt(filed.value.id, 'no-agreement')).toMatchObject({
+        error: { code: 'validation.failed', fields: [{ path: 'reasonCode' }] },
+      });
+      expect(subjects).toEqual([]);
+      expect(await rejectIt(filed.value.id, 'policy')).toMatchObject({
+        ok: true,
+        value: { status: 'rejected' },
+      });
+      expect(balance().available).toBe(200n);
+      expect(audit[1]).toMatchObject({ after: { kind: 'take-back' } });
+      expect(outbox.events).toHaveLength(0);
+    });
+
+    it('checks what is left again when it is approved', async () => {
+      const credit = await give(200n);
+      const filed = await takeBack(credit, 200n);
+      if (!filed.ok) throw new Error(filed.error.code);
+      await new PlaceHold(gate, deps).execute(system, {
+        customerAccountId: CUSTOMER,
+        orderId: id<'Order'>(0x0e),
+        amount: money(1n, currency),
+        expiresAt: T0.add({ hours: 1 }),
+        idempotencyKey: 'hold-key-0002',
+      });
+      subjects = [];
+      expect(await approveIt(filed.value.id, 'take-back')).toEqual({
+        ok: false,
+        error: { code: 'wallet.balance-changed' },
+      });
+      switchTo('off');
+      expect(await approveIt(filed.value.id, 'take-back')).toMatchObject({
+        error: { code: 'wallet.disabled' },
+      });
+      expect(subjects).toEqual([]);
+      expect(settlements.requests[0]!.status).toBe('pending');
+    });
+
+    it('answers the same request again, also once nothing is left, and refuses another with its key', async () => {
+      const credit = await give(100n);
+      const more = { idempotencyKey: 'take-back-same' };
+      const first = await takeBack(credit, 100n, more);
+      expect(first.ok).toBe(true);
+      switchTo('off');
+      expect(await takeBack(credit, 100n, more)).toEqual(first);
+      switchTo('active');
+      expect(await takeBack(credit, 99n, more)).toEqual({
+        ok: false,
+        error: { code: 'idempotency.key-reused' },
+      });
+      expect(await takeBack(credit, 100n, more, second)).toMatchObject({
+        error: { code: 'idempotency.key-reused' },
+      });
+      expect(clawbacks()).toHaveLength(1);
+      expect(outbox.events).toHaveLength(1);
+    });
+
+    it('works for a disabled customer and while the wallet is paused or frozen, never while it is off', async () => {
+      const credit = await give(100n);
+      customers.add(CUSTOMER, market.marketId, 'customer', 'disabled');
+      switchTo('paused');
+      expect(await takeBack(credit, 10n)).toMatchObject({ ok: true });
+      switchTo('frozen');
+      expect(await takeBack(credit, 10n)).toMatchObject({ ok: true });
+      switchTo('off');
+      expect(await takeBack(credit, 10n)).toMatchObject({ error: { code: 'wallet.disabled' } });
+      expect(await view(credit)).toMatchObject({ error: { code: 'wallet.disabled' } });
+      switchTo('active');
+      expect(await settle({ promo: '80' })).toMatchObject({
+        error: { code: 'wallet.customer-not-found' },
+      });
+    });
+
+    it('refuses without the code, naming what it must be given for, and writes nothing', async () => {
+      const credit = await give(100n);
+      proven = false;
+      const refused = await takeBack(credit, 10n);
+      expect(refused).toMatchObject({
+        ok: false,
+        error: { code: 'second-factor.required', actionKey: SETTLE },
+      });
+      expect(!refused.ok && 'subject' in refused.error && refused.error.subject).toMatch(
+        new RegExp(`^take-back:${credit}:[0-9a-f]{64}$`),
+      );
+      expect(balance().available).toBe(100n);
+      expect(settlements.requests).toHaveLength(0);
+      expect(audit).toHaveLength(0);
+    });
+
+    it('refuses a credit that was not given, bad fields, no permission and an acting-as session', async () => {
+      const credit = await give(100n);
+      expect(await takeBack(id(0xbeef), 1n)).toEqual({
+        ok: false,
+        error: { code: 'wallet.credit-request-not-found' },
+      });
+      const waits = await new IssueAdminCredit(gate, deps).execute(admin, {
+        customerAccountId: CUSTOMER,
+        amount: money(101n, currency),
+        reasonCode: 'goodwill',
+        idempotencyKey: 'issue-that-waits',
+      });
+      if (!waits.ok) throw new Error(waits.error.code);
+      expect(waits.value.status).toBe('pending');
+      expect(await takeBack(waits.value.id, 1n)).toMatchObject({
+        error: { code: 'wallet.credit-request-not-found' },
+      });
+      expect(await view(waits.value.id)).toMatchObject({
+        error: { code: 'wallet.credit-request-not-found' },
+      });
+      expect(
+        await takeBack('x', 0n, {
+          currency: 'XXX',
+          reasonCode: 'because',
+          ticketRef: 'a b',
+          idempotencyKey: 'sys:x',
+        }),
+      ).toMatchObject({
+        error: {
+          code: 'validation.failed',
+          fields: [
+            'requestId',
+            'amount',
+            'currency',
+            'reasonCode',
+            'ticketRef',
+            'idempotencyKey',
+          ].map((path) => ({ path })),
+        },
+      });
+      expect(await takeBack(credit, 1n, {}, system)).toMatchObject({
+        error: { code: 'access.denied' },
+      });
+      const actingAs = {
+        ...admin,
+        actor: { ...admin.actor, actingAs: { adminAccountId: ADMIN } },
+      } as unknown as CallContext;
+      expect(await takeBack(credit, 1n, {}, actingAs)).toMatchObject({
+        error: { code: 'access.denied' },
+      });
+      allowed = false;
+      expect(await takeBack(credit, 1n)).toMatchObject({ error: { code: 'access.denied' } });
+      expect(balance().available).toBe(100n);
     });
   });
 

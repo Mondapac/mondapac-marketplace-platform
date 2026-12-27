@@ -462,6 +462,7 @@ credit; `RecordNetRevenue` reads the whole of it again from every owner and reco
 | `payments.fee-charged.v1`, `payments.dispute-changed.v1`        | the card fee, the dispute's fee, the dispute                                                                   |
 | `promotions.credit-changed.v1`                                  | a cashback goes to its order, a referral reward to `platform_credits`                                          |
 | `wallet.admin-credit-given.v1`, `wallet.points-credit-given.v1` | to `platform_credits`                                                                                          |
+| `wallet.admin-credit-taken-back.v1` | the credit again, with what admins took back of it (accounting PR 2.6) |
 
 - The two new events have a type of their own, not a new `cause` of `ledger-recorded`: a worker of the
   older release dead-letters a value it does not know, and the catalogue contract refuses the change.

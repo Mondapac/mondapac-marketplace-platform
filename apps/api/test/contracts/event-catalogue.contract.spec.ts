@@ -357,6 +357,7 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'reporting.ledger-recorded',
       // Net revenue PR 2.2: reporting keeps what each order left the platform right.
       'reporting.net-revenue-admin-credit',
+      'reporting.net-revenue-admin-credit-taken-back',
       'reporting.net-revenue-credit',
       'reporting.net-revenue-dispute',
       'reporting.net-revenue-dispute-decided',

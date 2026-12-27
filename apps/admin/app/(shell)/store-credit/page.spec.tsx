@@ -161,14 +161,14 @@ describe('Store credit page', () => {
   it('says how many settlements wait for a second admin, with the way to them', async () => {
     answer({ kind: 'ok', body: { entries: [{}, {}], more: false } });
     await show(search());
-    expect(screen.getByText(/^2 settlements of store credit wait for a second admin/)).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'See settlements' }).getAttribute('href')).toBe(
+    expect(screen.getByText(/^2 requests to remove store credit wait for a second admin/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'See requests' }).getAttribute('href')).toBe(
       '/store-credit/settlements',
     );
     cleanup();
     answer({ kind: 'ok', body: { entries: [{}], more: true } });
     await show(search());
-    expect(screen.getByText(/^More than 1 settlements/)).toBeTruthy();
+    expect(screen.getByText(/^More than 1 requests/)).toBeTruthy();
   });
 
   it.each([EMPTY, { kind: 'unavailable' }])(
@@ -176,7 +176,7 @@ describe('Store credit page', () => {
     async (waiting) => {
       answer(waiting);
       await show(search());
-      expect(screen.queryByRole('link', { name: 'See settlements' })).toBeNull();
+      expect(screen.queryByRole('link', { name: 'See requests' })).toBeNull();
       expect(screen.getByText('the list')).toBeTruthy();
     },
   );

@@ -28,6 +28,10 @@ const ROW: WaitingSettlement = {
   refundOutcome: 'paid-back',
   paymentReference: 're_3Nx9',
   ticketRef: 'SUP-1042',
+  kind: 'settle',
+  creditRequestId: null,
+  takeBackReason: null,
+  credit: null,
   status: 'pending',
   approvalReason: 'issue-cap',
   requestedBy: '0190a000-0000-7000-8000-0000000000a1',
@@ -127,9 +131,9 @@ describe('the settlements that wait for a second admin', () => {
     typeId();
     entries = [];
     fireEvent.click(button('Approve settlement'));
-    await screen.findByText('No settlements are waiting.');
+    await screen.findByText('No requests are waiting.');
     expect(posts()).toEqual([
-      ['POST', `wallet/admin/settlements/${ID}/approve`, undefined, 'csrf'],
+      ['POST', `wallet/admin/settlements/${ID}/approve`, { kind: 'settle' }, 'csrf'],
     ]);
     expect(reads()).toHaveLength(2);
     // The row that had the focus is gone: it goes to the list, not to the page.
@@ -166,6 +170,83 @@ describe('the settlements that wait for a second admin', () => {
     ]);
   });
 
+  describe('a take-back of a wrong credit', () => {
+    const TAKE_BACK: WaitingSettlement = {
+      ...ROW,
+      kind: 'take-back',
+      promo: '6000',
+      refund: '0',
+      refundOutcome: null,
+      paymentReference: null,
+      ticketRef: null,
+      creditRequestId: '0190a000-0000-7000-8000-00000000c4ed',
+      takeBackReason: 'wrong-customer',
+      credit: { given: '9000', takenBack: '1000', left: '7500' },
+    };
+    const openRow = async (kind: 'Approve…' | 'Reject…') => {
+      fireEvent.click(
+        await screen.findByRole('button', {
+          name: 'Actions for take-back of $60.00 from Sara Ahmadi',
+        }),
+      );
+      fireEvent.click(await screen.findByRole('menuitem', { name: kind }));
+      return screen.findByRole('dialog');
+    };
+    beforeEach(() => {
+      entries = [TAKE_BACK, { ...ROW, id: CUSTOMER }];
+    });
+
+    it('says in the row which of the two it is, and why', async () => {
+      show();
+      const row = (await screen.findByText('Take-back')).closest('tr')!;
+      expect(within(row).getByText('Wrong customer')).toBeTruthy();
+      expect(screen.getByText('Settlement')).toBeTruthy();
+    });
+
+    it('is approved with the credit in sight, and sent as what the admin read', async () => {
+      show();
+      const dialog = await openRow('Approve…');
+      expect(dialog.textContent).toContain(
+        'Approve taking back $60.00 from Sara Ahmadi (sara@example.test)?',
+      );
+      for (const text of ['Ada', 'Wrong customer', '$90.00', '$75.00']) {
+        expect(dialog.textContent).toContain(text);
+      }
+      expect(dialog.textContent).not.toContain('agreed');
+      const id = /request ID (\S+) to confirm/.exec(dialog.textContent ?? '')![1]!;
+      expect(button('Approve take-back').disabled).toBe(true);
+      fireEvent.change(screen.getByRole('textbox'), { target: { value: id } });
+      fireEvent.click(button('Approve take-back'));
+      await waitFor(() => expect(posts()).toHaveLength(1));
+      expect(posts()[0]?.[2]).toEqual({ kind: 'take-back' });
+    });
+
+    it('is rejected for its own reasons only', async () => {
+      show();
+      await openRow('Reject…');
+      const reasons = within(screen.getByRole('combobox')).getAllByRole('option');
+      expect(reasons.map((option) => option.textContent)).toEqual([
+        'Choose a reason',
+        'Wrong details',
+        'Duplicate',
+        'Against policy',
+      ]);
+      fireEvent.change(screen.getByRole('combobox'), { target: { value: 'policy' } });
+      fireEvent.click(button('Reject take-back'));
+      await waitFor(() => expect(posts()).toHaveLength(1));
+    });
+
+    it('explains that less is left by now', async () => {
+      answers = [refused(409, 'wallet.balance-changed')];
+      show();
+      const dialog = await openRow('Approve…');
+      const id = /request ID (\S+) to confirm/.exec(dialog.textContent ?? '')![1]!;
+      fireEvent.change(screen.getByRole('textbox'), { target: { value: id } });
+      fireEvent.click(button('Approve take-back'));
+      expect(await screen.findByText(/The credit left has changed/)).toBeTruthy();
+    });
+  });
+
   it('gives the admin who asked no decision', async () => {
     entries = [{ ...ROW, own: true, canDecide: false }];
     show();
@@ -176,19 +257,17 @@ describe('the settlements that wait for a second admin', () => {
   it('says why there is nothing to select for an admin who may only look', async () => {
     entries = [{ ...ROW, canDecide: false }];
     show();
-    expect(
-      await screen.findByText(/You can see these settlements but not decide them/),
-    ).toBeTruthy();
+    expect(await screen.findByText(/You can see these requests but not decide them/)).toBeTruthy();
   });
 
   it.each([
     ['wallet.balance-changed', 409, /Reject it with the reason/],
-    ['wallet.settlement-decided', 409, /Someone already decided this settlement/],
+    ['wallet.settlement-decided', 409, /Someone already decided this request/],
     ['wallet.settlement-expired', 409, /The credit is still in the wallet/],
-    ['wallet.approver-is-requester', 403, /You asked for this settlement/],
+    ['wallet.approver-is-requester', 403, /^You asked for this\. A different admin/],
     ['wallet.customer-not-found', 404, /account is disabled or gone/],
-    ['access.denied', 403, /You cannot decide settlements/],
-    ['network', 0, /Check whether the settlement is still in the list/],
+    ['access.denied', 403, /You cannot decide these requests/],
+    ['network', 0, /Check whether the request is still in the list/],
   ])('says why after %s, and reads the rows again', async (code, status, text) => {
     answers = [refused(status, code)];
     show();
@@ -222,6 +301,6 @@ describe('the settlements that wait for a second admin', () => {
   it('says when more wait than it shows', async () => {
     more = true;
     show();
-    expect(await screen.findByText(/^More settlements are waiting/)).toBeTruthy();
+    expect(await screen.findByText(/^More requests are waiting/)).toBeTruthy();
   });
 });

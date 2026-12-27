@@ -1832,6 +1832,13 @@
     }
   },
   {
+    "type": "wallet.admin-credit-taken-back.v1",
+    "aggregateType": "credit-take-back",
+    "fields": {
+      "creditId": "id"
+    }
+  },
+  {
     "type": "wallet.books-mismatched.v1",
     "aggregateType": "wallet-reconcile",
     "fields": {
