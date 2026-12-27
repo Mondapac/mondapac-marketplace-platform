@@ -586,13 +586,13 @@ describe.each(TEST_MARKETS)('certification issuer requests in market %s (databas
       expect(await inUnit(() => requests.add(market, newRequest(typeId, seller)))).toBeNull();
     });
 
-    it('grants the API no DELETE and no UPDATE of the typed name, the seller or the type', async () => {
+    it('lets nobody delete a request of a seller that was not purged, and grants the API no UPDATE of the typed name, the seller or the type', async () => {
       const { request } = await stored();
       expect(
         await sqlState(sql, `DELETE FROM certification.issuer_requests WHERE id = $1`, [
           request.id,
         ]),
-      ).toBe('42501');
+      ).toBe('23001');
       expect(
         await sqlState(
           sql,

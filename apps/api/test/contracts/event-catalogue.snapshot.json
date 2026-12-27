@@ -914,6 +914,14 @@
     }
   },
   {
+    "type": "identity.email-sign-in-code-requested.v2",
+    "aggregateType": "email-sign-in-code",
+    "fields": {
+      "codeId": "id",
+      "language": "enumOf(en|fa|ar|zh|hi|ru|it|fil|ms|de|el|ko|ja)"
+    }
+  },
+  {
     "type": "identity.invitation-accepted.v1",
     "aggregateType": "invitation",
     "fields": {
@@ -976,6 +984,16 @@
       "linkId": "id",
       "accountId": "id",
       "purpose": "enumOf(verify-email|reset-password|enrol-second-factor|confirm-second-factor-reset|confirm-email-change)"
+    }
+  },
+  {
+    "type": "identity.one-time-link-requested.v2",
+    "aggregateType": "one-time-link",
+    "fields": {
+      "linkId": "id",
+      "accountId": "id",
+      "purpose": "enumOf(verify-email|reset-password|enrol-second-factor|confirm-second-factor-reset|confirm-email-change)",
+      "language": "enumOf(en|fa|ar|zh|hi|ru|it|fil|ms|de|el|ko|ja)"
     }
   },
   {
@@ -1100,6 +1118,15 @@
     "fields": {
       "accountId": "id",
       "cause": "enumOf(unverified-replaced|verified-notice)"
+    }
+  },
+  {
+    "type": "identity.sign-up-repeated.v2",
+    "aggregateType": "account",
+    "fields": {
+      "accountId": "id",
+      "cause": "enumOf(verified-notice)",
+      "language": "enumOf(en|fa|ar|zh|hi|ru|it|fil|ms|de|el|ko|ja)"
     }
   },
   {

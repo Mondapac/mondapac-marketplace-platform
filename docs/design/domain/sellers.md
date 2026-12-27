@@ -744,12 +744,12 @@ the period is counsel's (16.1 item 3).
 revision and nothing an admin recorded that no role may delete (data design 10.2), whose seller
 `identity` reports `pending` (kept `unfinishedDays`) or `rejected` (kept `rejectedDays`). Every other
 answer keeps the file: `approved`, `suspended`, unknown, or a state that does not exist yet. A seller with
-anything beyond a draft in `catalog` or `pricing` is kept too, with a warning.
+anything beyond a draft in `catalog` or `pricing`, or with a certificate that was ever approved, is kept too, with a warning.
 
 **What counts as work** (ADR-0071). The period starts at the last work of the seller: the file, hours, status,
 order alerts, requested activities and cultures, store text and pictures; asked of `identity`
 (`sellerLastActivity`), a change of its state (so a rejection or a new application), a member that joined or an
-invitation; and, asked through the late-bound port `SellerDraftWork`, product drafts, their photos and prices. A module that cannot answer ends the
+invitation; and, asked through the late-bound port `SellerDraftWork`, product drafts, their photos and prices, certificates and requests for a missing issuer. A module that cannot answer ends the
 run; nobody is purged on a guess.
 
 **One seller, one unit.** It claims the file at the version it was selected with, checks all of the above that
@@ -765,13 +765,14 @@ file for a marked seller, so neither the backfill nor a late `seller-registered`
 
 | Subscriber | What it deletes |
 |---|---|
-| `sellers.erase-purged-access` | R-9: accounts, memberships, invitations and both keys in `identity`; then `access_erased_at` in the mark |
+| `sellers.erase-purged-access` | First the saved filters and column choices of the seller's people in `lists` (some name only the account), and once more after the sessions ended; a save still under way at that moment, or a crash just before, can leave a row. R-9: accounts, memberships, invitations and both keys in `identity`; then `access_erased_at` in the mark |
 | `sellers.erase-purged-acceptances` | The accepted Seller terms and statements in `legal` |
-| `catalog.purge-seller-drafts` | Draft content, photos and their files, the Offer's SKUs; what an earlier discard left |
+| `catalog.purge-seller-drafts` | Draft content, photos and their files, the Offer's SKUs; what an earlier discard left; the texts of the deleted Offers and their history |
 | `pricing.purge-seller-prices` | Price series, regular price records and first-price checks |
+| `certification.purge-seller-certificates` | Certificates with their submissions and reviews, requests for a missing issuer, and the files of both |
 
-Each handler checks the lasting mark and never relies on the event alone: `catalog` and `pricing` ask through the
-system-only contract `SELLER_PURGE_MARK`. `pricing` and `legal` keep a mark of their own, without which the
+Each handler checks the lasting mark and never relies on the event alone: `catalog`, `pricing` and `certification` ask through the
+system-only contract `SELLER_PURGE_MARK`. `pricing`, `legal`, `certification` and `catalog` keep a mark of their own, without which the
 database refuses their deletes. `identity` refuses again unless the state is `pending` or `rejected`
 and no `approved` decision ever existed (Hassan M7). Each run logs an error when an access is not erased a day
 after its purge. **Before a Market gets a period:** every API and worker node runs this version, and the

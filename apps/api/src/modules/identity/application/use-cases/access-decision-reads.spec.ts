@@ -132,6 +132,7 @@ function setUp(options: { readonly openGate?: boolean } = {}) {
     contract: new SellerAccessContractImplementation({
       eraseSellerAccess: notUsed(),
       sellerLastActivity: notUsed(),
+      sellerMemberAccounts: notUsed(),
       sellerAccessOf: notUsed(),
       sellerAccessOfSystem: notUsed(),
       sellerAccountSummaries: notUsed(),

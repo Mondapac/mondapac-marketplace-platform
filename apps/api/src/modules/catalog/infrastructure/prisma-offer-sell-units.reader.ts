@@ -1,3 +1,4 @@
+import { Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import type {
@@ -23,7 +24,14 @@ export class PrismaOfferSellUnitsReader implements OfferSellUnitsReader {
     const tx = this.prisma.tx(market);
     const offers = await tx.catalogOffer.findMany({
       where: { marketId: market.marketId, id: { in: [...offerIds] } },
-      select: { id: true, sellerId: true, productId: true, status: true, listed: true },
+      select: {
+        id: true,
+        sellerId: true,
+        productId: true,
+        status: true,
+        listed: true,
+        firstPublishedAt: true,
+      },
     });
     const productIds = [
       ...new Set(offers.filter((offer) => offer.status !== 'deleted').map((o) => o.productId)),
@@ -37,7 +45,7 @@ export class PrismaOfferSellUnitsReader implements OfferSellUnitsReader {
               productId: { in: productIds },
               state: { in: ['proposed', 'published'] },
             },
-            select: { id: true, productId: true, state: true },
+            select: { id: true, productId: true, state: true, publishedAt: true },
             orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
           });
     const offerIdsKept = offers.filter((o) => o.status !== 'deleted').map((o) => o.id);
@@ -61,6 +69,7 @@ export class PrismaOfferSellUnitsReader implements OfferSellUnitsReader {
             state: variant.state as SellUnitState,
             selling: row?.selling ?? true,
             variantSku: row?.variantSku ?? null,
+            publishedSince: laterOf(offer.firstPublishedAt, variant.publishedAt),
           };
         });
       result.set(offer.id as Id<'Offer'>, {
@@ -73,4 +82,10 @@ export class PrismaOfferSellUnitsReader implements OfferSellUnitsReader {
     }
     return result;
   }
+}
+
+/** The later of the two publications; null while one of them has not happened. */
+function laterOf(offer: Date | null, variant: Date | null): Temporal.Instant | null {
+  if (offer === null || variant === null) return null;
+  return Temporal.Instant.fromEpochMilliseconds(Math.max(offer.getTime(), variant.getTime()));
 }

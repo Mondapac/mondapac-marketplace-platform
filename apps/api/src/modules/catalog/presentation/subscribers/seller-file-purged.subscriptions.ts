@@ -19,9 +19,11 @@ export function sellerFilePurgedSubscriptions(purge: PurgeSellerDrafts): Registe
       name: PURGE_SELLER_DRAFTS_SUBSCRIBER,
       event: SellerFilePurged,
       inbox: 'none',
-      async handle(event, _delivery, context) {
-        const sellerId = event.payload.sellerId as Id<'Seller'>;
-        const result = await purge.execute(context, { sellerId });
+      async handle(event, delivery, context) {
+        const result = await purge.execute(context, {
+          sellerId: event.payload.sellerId as Id<'Seller'>,
+          causeEventId: delivery.eventId,
+        });
         if (!result.ok) {
           throw new Error(`${PURGE_SELLER_DRAFTS_SUBSCRIBER} refused: ${result.error.code}`);
         }

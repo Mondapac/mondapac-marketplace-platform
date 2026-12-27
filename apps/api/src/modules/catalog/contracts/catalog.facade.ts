@@ -29,11 +29,17 @@ export interface SellUnit {
   readonly selling: boolean;
   /** The seller's optional SKU for this sell unit, or null. */
   readonly variantSku: string | null;
+  /**
+   * Since when buyers could see this sell unit: the later of the Offer's publication and the
+   * Variant's. Null while either was never published. An Offer published again after a take-down
+   * counts from its new publication. It says nothing of pauses or stock since then.
+   */
+  readonly publishedSince: Temporal.Instant | null;
 }
 
 /**
- * What `pricing` and `inventory` may know of one Offer. Ids, codes and flags only: no price, no
- * stock number, no Cost and no "sellable now" (AC 6). A `deleted` Offer is present with
+ * What `pricing` and `inventory` may know of one Offer. Ids, codes, flags and the publication time
+ * only: no price, no stock number, no Cost and no "sellable now" (AC 6). A `deleted` Offer is present with
  * `status: 'deleted'` and no sell units.
  */
 export interface OfferSellUnits {

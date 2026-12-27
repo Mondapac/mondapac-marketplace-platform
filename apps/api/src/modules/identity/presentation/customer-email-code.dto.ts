@@ -1,6 +1,8 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { EMAIL_CODE_SOURCES, type EmailCodeSource } from '../domain/email-sign-in-code';
 import { SIGN_UP_ARMS, type SignUpArm } from '../domain/sign-up-source';
+import { PAGE_LANGUAGES, type PageLanguage } from '../domain/page-language';
+import { PAGE_LANGUAGE_DESCRIPTION } from './page-language.request';
 
 export class EmailCodeStartRequest {
   @ApiProperty({ description: 'The address to send the code to', example: 'sam@example.com' })
@@ -13,6 +15,9 @@ export class EmailCodeStartRequest {
       "sign-up popup are also counted on the popup's share of the Market's hourly cap",
   })
   source?: EmailCodeSource;
+
+  @ApiPropertyOptional({ enum: PAGE_LANGUAGES, description: PAGE_LANGUAGE_DESCRIPTION })
+  language?: PageLanguage;
 }
 
 /** The one answer for every address (design v3 section 8). */
