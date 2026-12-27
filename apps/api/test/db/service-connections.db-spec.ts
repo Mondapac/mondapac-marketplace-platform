@@ -282,9 +282,9 @@ describe.each(TEST_MARKETS)('connections in market %s (database)', (code) => {
     await expect(check(strange, 'working')).rejects.toThrow();
     // The application changes the outcome only, and deletes nothing.
     const where = `WHERE service = $1`;
-    await refused(app, `UPDATE ${CHECKS} SET value_id = NULL ${where}`, [service], NO_PRIVILEGE!);
-    await refused(app, `UPDATE ${CHECKS} SET outcome = 'fine' ${where}`, [service], CHECK!);
-    await refused(app, `DELETE FROM ${CHECKS} ${where}`, [service], NO_PRIVILEGE!);
+    await refused(app, `UPDATE ${CHECKS} SET value_id = NULL ${where}`, [service], NO_PRIVILEGE);
+    await refused(app, `UPDATE ${CHECKS} SET outcome = 'fine' ${where}`, [service], CHECK);
+    await refused(app, `DELETE FROM ${CHECKS} ${where}`, [service], NO_PRIVILEGE);
   });
 
   it('shows nothing of another Market', async () => {
