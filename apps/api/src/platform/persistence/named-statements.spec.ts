@@ -999,3 +999,65 @@ describe.each(['AU', 'ZZ'] as const)('the wallet reconcile statements in market 
     expect(seen).toHaveLength(1);
   });
 });
+
+describe.each(['AU', 'ZZ'] as const)('reporting.own-tax-supplies in market %s', (code) => {
+  const market = testMarketContext(code, 'default');
+  const other = testMarketContext(code === 'AU' ? 'ZZ' : 'AU', 'default');
+  const NAME = 'reporting.own-tax-supplies';
+  const params = { currency: 'AUD', from: '2032-05-01', to: '2032-05-31' };
+  const approved = (args: unknown, target = market, operation = '$queryRaw') =>
+    isApprovedStatement({ operation, args }, target);
+
+  it('binds the unit Market and tenant to every table, and only reads', async () => {
+    const { runner, seen } = runnerAnswering([
+      {
+        supply: 'delivery',
+        platform_status: 'unknown',
+        tax_recorded: true,
+        items: 2,
+        net: '2000',
+        tax: '200',
+      },
+    ]);
+    expect(await runNamedStatement(runner, market, NAME, params)).toEqual([
+      {
+        supply: 'delivery',
+        platformStatus: 'unknown',
+        taxRecorded: true,
+        items: 2,
+        net: 2000n,
+        tax: 200n,
+      },
+    ]);
+    const { sql, values } = seen[0]!;
+    const tables = sql.match(/(FROM|JOIN) "reporting"/gu)!.length;
+    expect(tables).toBe(5);
+    expect(values.filter((value) => value === market.marketId)).toHaveLength(tables);
+    expect(values.filter((value) => value === market.tenantId)).toHaveLength(tables);
+    expect(sql).not.toMatch(/\bFOR (UPDATE|SHARE|NO KEY)/u);
+    expect(approved(seen[0])).toBe(true);
+    expect(approved(seen[0], other)).toBe(false);
+    expect(approved(seen[0], market, '$executeRaw')).toBe(false);
+    for (let n = 0; n < values.length; n += 1) {
+      const forged = [...values];
+      forged[n] = 'other';
+      expect(approved({ sql, values: forged })).toBe(false);
+    }
+    expect(approved({ sql, values: [...values, 1] })).toBe(false);
+    expect(approved({ sql, values: values.slice(0, -1) })).toBe(false);
+  });
+
+  it.each([
+    { currency: 'aud' },
+    { currency: "A'D" },
+    { from: '2032-5-1' },
+    { to: "2032-05-31' OR '1" },
+    { from: '2032-06-01' },
+  ])('refuses %j before any query', async (over) => {
+    const { runner, seen } = runnerAnswering([]);
+    await expect(
+      runNamedStatement(runner, market, NAME, { ...params, ...over }),
+    ).rejects.toBeInstanceOf(RangeError);
+    expect(seen).toHaveLength(0);
+  });
+});

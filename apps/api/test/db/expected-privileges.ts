@@ -1398,11 +1398,13 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'goods_tax_amount',
         'paid_at',
         'paid_day',
+        'platform_status',
         'shipped_at',
         'shipped_day',
         'shipped_on_time',
         'shipping_amount',
         'shipping_tax_amount',
+        'shipping_tax_recorded',
         'units',
         'updated_at',
       ],
@@ -1490,9 +1492,13 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     },
     // Delivery cost report, PR 3.3: an invoice's identity is written once; its open charges and how
     // far its deliveries were read again change.
+    // Tax section PR 2.2: a Stripe fee is copied once and never changes.
+    'reporting.fee_charges': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'reporting.courier_invoices': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: [
+        'billed_amount',
+        'billed_tax_amount',
         'read_at',
         'sync_after',
         'sync_failed_facts',
@@ -1520,6 +1526,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'fee_amount',
         'fee_read_at',
         'fee_state',
+        'fees_complete',
         'gmv_amount',
         'goods_read_at',
         'goods_state',

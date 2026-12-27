@@ -64,6 +64,12 @@ export interface CourierInvoiceReport {
    * None once they are closed or the invoice is voided.
    */
   readonly unplaced: { readonly charges: number; readonly amount: Money };
+  /**
+   * The whole invoice, tax included, and the tax in it: what an admin read on the paper, else the sum
+   * of its lines. `tax` is null when a line does not state one and no admin entered it: do not guess
+   * it. A credit note is below zero; both are zero once the invoice is voided.
+   */
+  readonly billed: { readonly amount: Money; readonly tax: Money | null };
 }
 
 export interface CourierInvoicesPage {

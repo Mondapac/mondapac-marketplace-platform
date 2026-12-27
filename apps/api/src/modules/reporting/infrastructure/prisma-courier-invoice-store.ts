@@ -32,6 +32,8 @@ export class PrismaCourierInvoiceStore implements CourierInvoiceStore {
     const figuresOf = ({ source, readAt }: CourierInvoiceFact) => ({
       unplacedCharges: source.unplaced.charges,
       unplacedAmount: source.unplaced.amount.amount,
+      billedAmount: source.billed.amount.amount,
+      billedTaxAmount: source.billed.tax?.amount ?? null,
       readAt: toDate(readAt),
     });
     // `ON CONFLICT DO NOTHING`; a new row has no deliveries to read until it is asked for.

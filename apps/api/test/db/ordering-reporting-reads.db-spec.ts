@@ -412,6 +412,8 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
     expect(fact.lines[0]?.taxRateBps).toBe(inclusive ? 1000 : 1500);
     // Placed before the seller's registration was kept: unknown, never "not registered".
     expect(fact.sellerRegistered).toBeNull();
+    expect(fact.platformRegistered).toBeNull();
+    expect(fact.shippingTaxRecorded).toBe(true);
     expect(fact.shipping).toEqual(
       inclusive ? { amount: 550n, tax: 50n } : { amount: 575n, tax: 75n },
     );
@@ -427,12 +429,14 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
         'lines',
         'orderId',
         'paidAt',
+        'platformRegistered',
         'sellerId',
         'sellerOrderId',
         'sellerRegistered',
         'shippedAt',
         'shippedOnTime',
         'shipping',
+        'shippingTaxRecorded',
       ].sort(),
     );
 
