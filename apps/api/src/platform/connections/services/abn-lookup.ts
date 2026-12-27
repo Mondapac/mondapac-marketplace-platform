@@ -50,6 +50,7 @@ export const ABN_LOOKUP_CONNECTION: ConnectionService = {
       pattern: /^[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}$/,
     },
   ],
+  usedIn: ({ sellers }) => sellers?.registerLookup.adapter === 'abr',
   highRisk: () => false,
   serverValues: (config, marketId) => {
     const { accessKeys } = config.abrLookup;

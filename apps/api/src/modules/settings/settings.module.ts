@@ -502,6 +502,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         APP_CONFIG,
         AI_GATEWAY_CONTROLS,
         AiModelChoices,
+        MarketRegistry,
         ...PORTS.map(([, token]) => token),
       ],
       useFactory: (
@@ -520,8 +521,10 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         config: AppConfig,
         ai: AiGatewayControls,
         choices: AiModelChoices,
+        markets: MarketRegistry,
         ...values: unknown[]
       ) => {
+        const settings = dependenciesOf(values);
         // Settings that cannot be read are off here too, as they are for the AI Gateway itself.
         const reached =
           (route: RouteKind): ConnectionSwitch =>
@@ -530,8 +533,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
             return controls !== null && choices.routeInUse(marketId, route, controls);
           };
         return new type(gate, {
-          ...{ settings: dependenciesOf(values), catalogue, store, vault, live, hosted },
-          ...{ outbox, names, ids, tester, testLimit, config },
+          ...{ settings, catalogue, store, vault, live, hosted, markets, config },
+          ...{ outbox, names, ids, tester, testLimit, startedAt: settings.clock.now() },
           // A service that another page switches on or off names its switch here.
           switches: new Map<string, ConnectionSwitch>([
             ['abn-lookup', ({ marketId }) => register.isOn(marketId)],

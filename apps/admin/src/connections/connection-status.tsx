@@ -28,7 +28,9 @@ const TONES: Readonly<Record<Status, BadgeProps['tone']>> = {
 export function connectionStatus({ source, reason, check, accountConfirmed }: Connection): Status {
   if (source === 'none') {
     if (reason === 'not-offered') return reason;
-    return reason === 'unreadable' || reason === 'starting' ? 'unreadable' : 'not-set';
+    // While the server still loads the key, nothing is known about it yet.
+    if (reason === 'starting') return 'not-checked';
+    return reason === 'unreadable' ? 'unreadable' : 'not-set';
   }
   if (check?.outcome !== 'refused' && accountConfirmed === false) return 'not-confirmed';
   return check === null || check.outcome === 'no-answer' ? 'not-checked' : check.outcome;

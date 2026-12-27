@@ -8850,6 +8850,7 @@
       "set": "boolean",
       "stepUpSessionId": "id",
       "stepUpVerifiedAt": "instant",
+      "test": "enumOf(working|refused|no-answer|not-tested)",
       "version": "integer"
     }
   },
@@ -8861,7 +8862,8 @@
     "before": null,
     "after": {
       "seenVersion": "integer",
-      "service": "enumOf(abn-lookup|claude-bedrock|claude-anthropic|mondapac-intelligence)"
+      "service": "enumOf(abn-lookup|claude-bedrock|claude-anthropic|mondapac-intelligence)",
+      "test": "enumOf(working|refused|no-answer|not-tested)"
     }
   }
 ]

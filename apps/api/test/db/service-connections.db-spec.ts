@@ -324,6 +324,9 @@ describe.each(TEST_MARKETS)('connections in market %s (database)', (code) => {
     // Another Market sees none of it, and cannot keep a test of this Market's set.
     expect(await kept(other)).toEqual([]);
     await expect(check(mine, 'working', other)).rejects.toThrow();
+    // Nor one of another service's set.
+    const strange = await addDraft({ service: `${service}-b` });
+    await expect(check(strange, 'working')).rejects.toThrow();
     // The application changes the outcome only, and deletes nothing.
     const where = `WHERE service = $1`;
     await refused(app, `UPDATE ${CHECKS} SET value_id = NULL ${where}`, [service], NO_PRIVILEGE!);

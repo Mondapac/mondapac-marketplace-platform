@@ -24,6 +24,7 @@ import {
 import {
   taxRegistrationOf,
   type TaxAnswer,
+  type TaxCheck,
   type TaxPeriod,
   type TaxRegistration,
 } from './tax-registration-types.ts';
@@ -207,6 +208,28 @@ describe('GST card model', () => {
 });
 
 describe('GST card', () => {
+  it('says that the business number is not active, until the register says otherwise', () => {
+    const check = (outcome: TaxCheck['outcome']): TaxCheck => ({
+      outcome,
+      registered: null,
+      registeredFrom: null,
+      at: '2026-12-25T03:00:00Z',
+    });
+    const settled = answer({ state: 'settled', settledBy: 'register' });
+    for (const outcome of ['not-found', 'cancelled'] as const) {
+      mount(view({ answer: settled, checks: [check('unavailable'), check(outcome)] }));
+      expect(screen.getByText('Business number not active')).toBeTruthy();
+      cleanup();
+    }
+    // Also for a seller without a GST answer, with the way to ask again.
+    mount(view({ answer: null, periods: [], checks: [check('cancelled')] }));
+    expect(screen.getByText('Business number not active')).toBeTruthy();
+    expect(button('Check ABN now')).toBeTruthy();
+    cleanup();
+    mount(view({ answer: settled, checks: [check('active'), check('cancelled')] }));
+    expect(screen.queryByText('Business number not active')).toBeNull();
+  });
+
   it('shows the period, its source, the last check and the deadline', () => {
     mount(view());
     const cells = screen.getAllByRole('cell').map((cell) => cell.textContent);

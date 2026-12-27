@@ -200,13 +200,24 @@ export interface SettingInputProps extends Omit<
 > {
   /** Fixed text before the value, shown inside the control (US$). Left-to-right. */
   readonly prefix?: string;
+  /** A password input gets a show/hide toggle when both are given; these are its labels. */
+  readonly showLabel?: string;
+  readonly hideLabel?: string;
 }
 
 /** A text input for a `SettingRow`: the row names it, so it has no label of its own. */
-export function SettingInput({ prefix, className, ...rest }: SettingInputProps) {
+export function SettingInput({
+  prefix,
+  showLabel,
+  hideLabel,
+  className,
+  ...rest
+}: SettingInputProps) {
   const field = useSettingField();
+  const [revealed, setRevealed] = useState(false);
+  const revealable = rest.type === 'password' && showLabel !== undefined && hideLabel !== undefined;
   return (
-    <div {...inputRowDirection(rest.type, prefix)} className="flex items-center">
+    <div {...inputRowDirection(rest.type, prefix)} className="relative flex items-center">
       {prefix ? (
         <span className="flex h-(--mp-size-control) items-center rounded-s-md border border-e-0 border-line-input bg-subtle px-3 text-fg-muted">
           {prefix}
@@ -220,13 +231,26 @@ export function SettingInput({ prefix, className, ...rest }: SettingInputProps) 
         className={[
           'h-(--mp-size-control) w-full border bg-surface px-3 text-fg disabled:bg-subtle disabled:text-fg-muted',
           prefix ? 'rounded-e-md' : 'rounded-md',
+          // Room for the longest label, so a long value never runs under it.
+          revealable ? 'pe-20' : '',
           edge(field),
           className ?? '',
         ]
           .filter(Boolean)
           .join(' ')}
         {...rest}
+        type={revealable && revealed ? 'text' : rest.type}
       />
+      {revealable ? (
+        <button
+          type="button"
+          onClick={() => setRevealed((value) => !value)}
+          aria-controls={field.id}
+          className="absolute inset-y-0 end-0 px-3 text-sm font-medium text-link"
+        >
+          {revealed ? hideLabel : showLabel}
+        </button>
+      ) : null}
     </div>
   );
 }

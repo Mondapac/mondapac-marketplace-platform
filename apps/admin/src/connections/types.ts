@@ -60,6 +60,12 @@ export interface Connection {
   readonly subjects: Readonly<Record<Command, string>>;
 }
 
+/** A saved key that is not used, because this server cannot read it or does not use the service. */
+export const holdsUnusedKey = ({ source, reason, lastAction }: Connection): boolean =>
+  source === 'none' &&
+  (reason === 'unreadable' ||
+    (reason === 'not-offered' && lastAction !== 'removed' && lastAction !== 'leaked'));
+
 export interface ConnectionChange {
   readonly version: number;
   readonly action: NonNullable<Connection['lastAction']>;

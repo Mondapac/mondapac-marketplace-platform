@@ -22,6 +22,9 @@ A control that deletes or removes something opens a dialog first. The dialog
 a step that moves the focus to the next row keeps it. `ConfirmAction` used directly stays open while the
 server works and shows a refusal in the dialog; prefer it for a delete that is often refused.
 
+One exception to level 3: "It leaked" on Settings › Connections cannot be undone but is level 2. The key has
+to stop fast, the admin chooses it by name, and the two-step code follows (Reza, 27 Dec 2026).
+
 An empty new row asks too: one rule, no guessing about when a question comes.
 
 ## No question

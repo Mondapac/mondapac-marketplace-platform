@@ -833,7 +833,7 @@ model ServiceConnectionCheck {
   checkedAt          DateTime @map("checked_at") @db.Timestamptz(6)
   checkedByAccountId String   @map("checked_by_account_id") @db.Uuid
 
-  value ServiceConnectionValue? @relation(fields: [marketId, valueId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict, map: "service_connection_checks_value_fkey")
+  value ServiceConnectionValue? @relation(fields: [marketId, service, valueId], references: [marketId, service, id], onDelete: Restrict, onUpdate: Restrict, map: "service_connection_checks_value_id_fkey")
 
   @@id([marketId, id])
   @@unique([marketId, service, valueId], map: "service_connection_checks_set_key")

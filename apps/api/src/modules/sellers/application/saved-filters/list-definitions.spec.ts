@@ -108,6 +108,8 @@ describe('the sellers saved-filter lists', () => {
       ['incomplete', { outsideArea: true, areaCode: 'akl-1' }, 'queue', 'desc'],
       ['all', { areaCode: 'greater-brisbane' }, 'name', 'desc'],
       ['all', { activityId: 'none' }, 'queue', 'desc'],
+      ['all', { taxCheck: 'open' }, 'tax-due', 'asc'],
+      ['all', { taxCheck: 'differs', areaCode: 'akl-1' }, 'name', undefined],
       ['incomplete', { activityId: '01990000-0000-7000-8000-000000000a01' }, 'queue', 'desc'],
       ['all', { mapStatus: 'any' }, undefined, undefined],
       ['all', { mapStatus: 'not-selling', reason: 'no-order' }, undefined, undefined],
@@ -145,6 +147,13 @@ describe('the sellers saved-filter lists', () => {
     it.each([
       [{ v: 1, view: 'rejected' }, 'payload.view', 'value'],
       [{ v: 1, view: 'all', sort: 'submitted' }, 'payload.sort', 'value'],
+      [{ v: 1, view: 'all', sort: 'tax-due' }, 'payload.sort', 'needs-tax-check'],
+      [{ v: 1, view: 'all', filters: { taxCheck: 'yes' } }, 'payload.filters.taxCheck', 'value'],
+      [
+        { v: 1, view: 'approved', filters: { taxCheck: 'open' } },
+        'payload.filters.taxCheck',
+        'outside-view',
+      ],
       [{ v: 1, view: 'all', filters: { postcode: '4113' } }, 'payload.filters.postcode', 'unknown'],
       [
         { v: 1, view: 'all', filters: { mapStatus: 'selling', reason: 'no-order' } },
