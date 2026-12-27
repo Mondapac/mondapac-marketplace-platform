@@ -28,6 +28,8 @@ import type { StepUpActionDeclaration } from '../../src/platform/authz';
 // fail closed (503) only at request time.
 const ENFORCED_INSIDE_THE_FLOW = [
   'identity.second-factor.manage', // second-factor remove and recovery-codes use cases
+  'commission-payouts.market-commission.schedule', // scheduleMarketCommission: every one, for that value, start and predecessor only
+  'commission-payouts.market-commission.cancel', // cancelMarketCommission: every one, for that version only
   'commission-payouts.payout.approve', // approvePayout: every one, for that payout, total and reason only
   'commission-payouts.money-check.close', // closeMoneyDifference: every one, for that difference only
   'payments.payout-account.change', // the payout-account flow asks for a code in its request

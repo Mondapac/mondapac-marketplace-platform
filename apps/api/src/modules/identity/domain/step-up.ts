@@ -27,6 +27,8 @@ export const STEP_UP_ACTION_KEYS = [
   'certification.type.self-approve',
   'commission-payouts.commission-rate.edit',
   'commission-payouts.dispute.attribute',
+  'commission-payouts.market-commission.cancel',
+  'commission-payouts.market-commission.schedule',
   'commission-payouts.money-check.close',
   'commission-payouts.payout-hold.place',
   'commission-payouts.payout-hold.release',

@@ -57,6 +57,10 @@ If refunds are larger than your sales, the balance goes below zero. The page the
 - <i class="i-arrow-left"></i> **Refund in progress:** it is held until the refund is finished.
 - <i class="i-alert-circle"></i> **Payment disputed:** the customer has questioned the payment with their bank. Select **Contact us** before the time shown, and send anything that can help, such as proof of delivery.
 
+## When Mondapac changes the commission
+
+If a change costs you more, we tell the store owner by email and your team in the panel at least 30 days before it starts. If it is better for you, you see it in <i class="i-bell"></i> **Notifications** on the day it starts. An order always keeps the commission it was placed with. If your store has its own agreed rate, a change of the general rate does not touch it.
+
 ## Give the numbers to your accountant
 
 Under **Payout history**, tick the payouts, or none for the whole list, then select **Bulk action** and **Export…**. Or invite your accountant to your team with the role **Bookkeeper**. See [Team and roles](/seller/settings/team/).

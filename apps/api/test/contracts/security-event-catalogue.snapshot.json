@@ -219,6 +219,18 @@
       "severity": "s3"
     },
     {
+      "action": "commission-payouts.market-commission.cancel",
+      "severity": "s2"
+    },
+    {
+      "action": "commission-payouts.market-commission.schedule",
+      "severity": "s2"
+    },
+    {
+      "action": "commission-payouts.market-commission.start",
+      "severity": "s2"
+    },
+    {
       "action": "identity.account-role.assigned",
       "severity": "s2"
     },

@@ -221,6 +221,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // server and again after a decision. The export of the list as a file: the chosen ids or the
     // list's own query.
     'commission-payouts/admin/disputes',
+    // The commission of the Market, read again after a change (commission-payouts; protected key).
+    'commission-payouts/admin/market-commission',
     'commission-payouts/admin/disputes/export',
     // The money checks (commission-payouts, accounting 1.4): what each said last, the differences
     // they found as a super list (query: `view`, `check`, `q`, `search`, `sellerId`, `from`, `to`,
@@ -973,6 +975,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'tax/admin/adviser-letters',
     // Propose another value for a tax control (settings; protected key, with a reason).
     'settings/admin/tax/proposals',
+    // A change of the Market's commission: what it does, and scheduling it with a two-step code.
+    'commission-payouts/admin/market-commission/preview',
+    'commission-payouts/admin/market-commission/versions',
     // A change of a law and tax rule: what it does, and scheduling it with a two-step code.
     'settings/admin/law-rules/preview',
     'settings/admin/law-rules/versions',
@@ -1525,6 +1530,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'wallet/admin/limits/:id/cancel',
     // Who bears a lost chargeback, per seller order (commission-payouts), behind a two-step code.
     'commission-payouts/admin/disputes/:id/seller-orders/:id/decision',
+    // Cancel a change of the Market's commission before its start, behind a two-step code.
+    'commission-payouts/admin/market-commission/versions/:id/cancel',
     // Close a difference of the money checks with a reason (commission-payouts), behind a two-step
     // code. It corrects no book and releases no hold.
     'commission-payouts/admin/money-checks/differences/:id/close',
