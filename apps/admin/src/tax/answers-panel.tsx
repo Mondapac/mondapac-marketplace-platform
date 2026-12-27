@@ -48,7 +48,7 @@ interface Open {
 }
 
 /**
- * Settings, Money & tax, Adviser answers (ADR-0073 decision 4; tax section PR 1.7): what the tax
+ * Settings, Law & tax, Adviser answers (ADR-0073 decision 4; tax section PR 1.7): what the tax
  * adviser answered on each topic, with the letter. Every topic starts closed; a recorded answer that
  * says the plan is right opens it, and a withdrawal closes it for what is new. The server's answers
  * drive the page: after every change it is read again. Without the manage key the page only shows.

@@ -450,7 +450,7 @@ export class MemoryRewards implements CommissionRewardRepository {
 }
 
 /** The Market's dated commission values: empty until a test puts a version in. */
-export class MemoryMarketCommission implements MarketCommissionRepository {
+export class MemoryMarketCommission implements Pick<MarketCommissionRepository, 'versions'> {
   stored: StoredMarketCommission = { generalRate: [], exclusiveRule: [] };
 
   versions(): Promise<StoredMarketCommission> {

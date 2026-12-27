@@ -200,7 +200,7 @@ import { LateBoundSellerDraftWork } from './late-bound-seller-draft-work';
 import { MarketConfigApplicationRetention } from './market-config-application-retention';
 import { PrismaAbandonedApplicationStore } from './prisma-abandoned-application.store';
 import { LateBoundSellerPlacedOrders } from './late-bound-seller-placed-orders';
-import { MarketConfigTaxEvidencePolicy } from './market-config-tax-evidence-policy';
+import { FacadeTaxEvidencePolicy } from './facade-tax-evidence-policy';
 import { PrismaTaxEvidenceRepository } from './prisma-tax-evidence.repository';
 import { PrismaTaxRegistrationStore } from './prisma-tax-registration.store';
 import { SubjectKeyTaxEvidenceVault, SubjectKeyTaxReasonCipher } from './subject-key-tax-evidence';
@@ -365,6 +365,11 @@ import {
   SETUP_PROGRESS_READER,
   type SetupProgressReader,
 } from '../application/ports/setup-progress.reader';
+import {
+  APPROVED_SELLERS_PAGE_READER,
+  type ApprovedSellersPageReader,
+} from '../application/ports/approved-sellers.reader';
+import { PrismaApprovedSellersReader } from './prisma-approved-sellers.reader';
 import { PrismaSetupProgressReader } from './prisma-setup-progress.reader';
 import { SubjectKeySellerFileCipher } from './subject-key-seller-file-cipher';
 import {
@@ -524,9 +529,9 @@ export const sellerProviders: readonly FactoryProvider[] = [
   },
   {
     provide: TAX_EVIDENCE_POLICY,
-    inject: [MarketRegistry],
-    useFactory: (markets: MarketRegistry): TaxEvidencePolicy =>
-      new MarketConfigTaxEvidencePolicy(markets),
+    inject: [SETTINGS_FACADE],
+    useFactory: (settings: SettingsFacade): TaxEvidencePolicy =>
+      new FacadeTaxEvidencePolicy(settings),
   },
   {
     provide: TAX_REASON_CIPHER,
@@ -588,6 +593,12 @@ export const sellerProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): TaxRegistrationReader =>
       new PrismaTaxRegistrationReader(prisma),
+  },
+  {
+    provide: APPROVED_SELLERS_PAGE_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): ApprovedSellersPageReader =>
+      new PrismaApprovedSellersReader(prisma),
   },
   {
     provide: SETUP_PROGRESS_READER,

@@ -359,6 +359,28 @@ A payout becomes `NOT_SENT` only after `payments` has fenced its key. If Stripe 
 - **It stops** when a hold is placed, an order changes, the limit or the payout account changes, or a part is not sent or fails: the parts not yet sent are voided, their orders are free again, and what is left is planned anew and always waits for an admin. A payout planned under a higher limit than today's is voided (`voided.limit-changed`) and planned again in parts.
 - **The seller** sees each transfer as a payout, the amount still to come and the true reason, `awaiting-approval`; never the limit or how the payout is cut.
 
+### 4.14 A change of the Market's commission by an admin (commission settings PR 2, ADR-0077)
+**As built.** Settings › Commission and payouts, `commission-payouts/admin/market-commission` (read, `preview`, `versions`,
+`versions/:id/cancel`); code `market-commission-flow.ts` and `domain/market-commission-change.ts`.
+
+- **Wait:** each number has a direction on the server. One number that is worse for sellers makes the change worse: 30 days.
+  Anything else: 72 hours. A start is a midnight of the Market, at most 366 days ahead. One change of a setting waits at a time.
+- **Bound to what was seen:** a write names the version it follows (`followsId`), and its two-step code is given for a
+  `subject` made of the setting, both values, the start and `followsId`. A code for another change or an older page fails.
+  Cancelling has a key of its own, bound to the version. Every route refuses an acting-as session before it reads.
+- **First change:** the value of the Market file is copied on the server as the first version, in the same unit and before
+  its follower, and is in the audit entry.
+- **Preview:** commission lines of the last 30 days, before refunds, worked out per seller and rate with the value in force and
+  the new one. Ordinary sales and exclusive customers apart; lines with a referral reward are only counted. Sellers with
+  a rate of their own are left out.
+- **Announcing:** audit and security event for schedule, cancel and start; `commission-payouts.market-commission-decided.v1` in
+  the outbox. The start is recorded by a job every 5 minutes (`market_commission_starts`), which switches nothing: the rate
+  in force is always worked out. Who is told: `docs/modules/notifications/commission-change-notices.md`.
+- **Not offered:** turning the lower commission off, and a filter for sellers with their own rate (14).
+- **Before the next settings use this flow:** payout terms (PR 3) need a comparison of their own for "worse for sellers" and
+  their own encoding in the step-up subject; the alert, the preview and the mail are written for these two settings. A
+  seller's own rate (PR 5) that is cleared while a rise waits must count 30 days too: until then an admin should not clear one.
+
 ### 4.15 The platform's balance before a run (accounting 1.1, 2026-12-27)
 Stripe refuses a transfer the platform's available balance does not cover, and does not try it again. So the run reads the balance first and sends only what it covers. Code: `application/payout-funding.ts`.
 
@@ -368,7 +390,7 @@ Stripe refuses a transfer the platform's available balance does not cover, and d
 - **What waiting means.** An `approved` payout stays `approved`. An automatic one is **not made**: the slot stays open, and so does its place in the queue: the first slot after the last answered one, also after a change of terms, a cleared block or an error. A payout that waited for money carries that slot, so a refusal does not move it back. Sellers whose slot is not known are looked at last. Holds, terms, readiness and amounts are worked out fresh in the run that has the money. An approved payout, split or not, is voided when the seller's bank account changed after the approval (`voided.account-changed`). An approved payout of one transfer that is voided leaves its slot open: the seller is worked out again in the same run, not a week later. A payout that needs an admin is made and shown whatever the balance is; it is checked against the balance after its approval.
 - **When Stripe refuses for lack of balance** although the read said enough: the payout ends `NOT_SENT` with `payments.transfer.insufficient-platform-balance`, its slot opens again at the same place in the queue, and nothing is sent for one hour (`refused_at`), by the run or as a first call of the reconcile job. A split is the exception: it stops, and an admin decides at the next slot (4.13). A slot also opens again after `payout-unwound`, but only when payments, asked once more, still holds no transfer under that key; otherwise the next slot is the first, so that a person has seen the alert `fence-breached`. The reconcile job makes a first call of its own only when the balance covers every `INSTRUCTING` payout; otherwise the payout waits, is fenced after the usual time and its slot opens again.
 - **Alert** `commission-payouts.payout.funding-alert` (s2, rule `money-movement-alert`), reasons `balance-short` and `balance-unreadable`, raised only when payouts wait and at most once in 4 hours for each reason. It names no seller and no amount.
-- **What people see.** The last check is stored (data 3.16) and read with `view-payout-funding` (`GET commission-payouts/admin/payout-funding`; `payout.view` and `settlement.view`); it asks Stripe nothing. A check older than 30 minutes is marked as old. The seller sees the payout as planned, without a reason, and no reason either for a refusal that is made again by itself: the platform's balance is not theirs to know.
+- **What people see.** The last check is stored (data 3.17) and read with `view-payout-funding` (`GET commission-payouts/admin/payout-funding`; `payout.view` and `settlement.view`); it asks Stripe nothing. A check older than 30 minutes is marked as old. The seller sees the payout as planned, without a reason, and no reason either for a refusal that is made again by itself: the platform's balance is not theirs to know.
 - **Known limits.** Markets that share one Stripe account and currency share its balance: one run does not see what another is sending, and an admin of one Market sees money of the other. Settle this before a second Market shares an account. Stripe's refusal stays the last guard; nobody is paid twice or too much.
 
 ## 5. Authorisation (ADR-0018, ID 5.2)
@@ -379,6 +401,8 @@ Stripe refuses a transfer the platform's available balance does not cover, and d
 | `commission-payouts.earnings.view` | seller | no | Own commission per order (COM-06), balance buckets, transactions (PAY-08), statements, own terms read-only, blocking reasons |
 | `commission-payouts.settlement.view` | platform | no | Settlement page, ledger per seller, payouts, holds, statements; every read of a seller's financial history is audited (VER-14) |
 | `commission-payouts.commission-rate.edit` | platform | **yes** (proposal; money impact, 15 Q-S1) | Set the Market rate; set or end a seller rate |
+| `commission-payouts.market-commission.view` | platform | no | Read the Market's commission, its history and the safety limits (4.14); not in the Viewer role, finance data |
+| `commission-payouts.market-commission.manage` | platform | **yes** | Preview, schedule and cancel a change of it (4.14) |
 | `commission-payouts.payout-terms.edit` | platform | **yes** (brief s5) | Set the Market default and set or end seller terms |
 | `commission-payouts.payout-hold.place` | platform | **yes** | Place a hold with a reason code |
 | `commission-payouts.payout-hold.release` | platform | **yes** | Release any hold, `SELLER_SUSPENDED` included, with a reason code and outcome |
@@ -543,6 +567,7 @@ Rows (actor and acting-as when SEL-08 lands; ids and codes only): `rate.set`, `r
 |---|---|---|
 | `seed-initial-records` | Boot (per hosted Market) | Seeds the Market rate and terms from config if the series is empty; a hosted Market without config values fails boot |
 | `payout-run` | Every 15 min | 4.7 |
+| `market-commission-starts` | Every 5 min | Records that a scheduled commission is in force: audit, event (4.14) |
 | `reconcile-instructions` | Every 5 min | `INSTRUCTING` → `transferByKey` (≤ 100 keys); after `transferSendTimeout` (≥ 2 × the `payments` lease, HP-4) the fenced `abandonTransfer`; after `abandoned`, the quarantine pass ≥ `TRANSFER_ABANDON_QUARANTINE` after `abandonedAt`: a second `abandonTransfer` (live provider list lookup, never `transferByKey`); `NOT_SENT` only on `still-abandoned` (3.6, HP-4 fix 5 as corrected by Hassan's re-check item 5) |
 | `retry-commission-tax` | Every 15 min | `AWAITING_TAX` assessments; alert after the configured wait |
 | `apply-terms-pull-forward` | On terms change (outbox-driven) | 3.2 |
@@ -580,6 +605,8 @@ None. `commission-payouts` publishes no AI tool, imports nothing of `platform/ai
 - **Hassan's conditions (2026-10-08; log at the end):** quarantine after `abandoned` and a `transferSendTimeout` shorter than the lease (slice 5); Q-S2 re-check: seller suspended between commit and call → `abandonTransfer` tombstone, `NOT_SENT` (slice 5); "this wasn't me" report → `ADMIN_REVIEW` hold, idempotent (slice 5); seller-visible hold mapping (slices 5, 7); reversal of another seller's transfer → not-found (slice 6); every admin write with another Market's id → byte-identical not-found (slices 5, 6); write-off and external collection by one admin refused, journal only after confirmation, evidence code required (slice 6); inquiry → chargeback → won / lost, funds-withdrawn event before and after open, duplicate events (slice 6); seller rate below Market rate alerts (COM-02 slice); every `23xxx` answered generically, no `DETAIL` to a client (HY2, slice 2 onward). **Hassan re-check (2026-10-08):** quarantine pass with a late transfer that `transferByKey` does not yet show → `already-sent`, never `NOT_SENT`, and `payments.unavailable` → still `INSTRUCTING` (slice 5); a support-channel report places the same single hold (slice 5); recall reversal refused without a report hold, posts `transfer-recalled` (slice 6); **Ali CP-R1 condition 7 (slice 6, both fixtures):** recall, then hold release before the old account is closed → `payments.transfer.account-under-review`, `NOT_SENT`; recall, then a replacement account inside its cooling-off → `payments.transfer.cooling-off`; recall with a receivable present → netted; a duplicate `transfer-reversed.v1` → one item only; a partial reversal → one item per reversal; after `NOT_SENT` the item is proposed again and paid once; the first payout with a recall item is `AWAITING_APPROVAL` under AUTO terms; release of a report-sourced `ADMIN_REVIEW` hold refused without the key, without recent confirmation and in acting-as (condition 6); daily `seller-payable` = Σ unpaid items holds after a recall; evidence code reused by a second external collection refused, confirmer's code differing refused, pattern constant equals the CHECK literal (slice 6).
 
 ## 14. Deferred
+From 4.14: `FE-20261226-commission-exclusive-rule-off`, `FE-20261226-commission-change-cycle-limit`, `FE-20261226-sellers-list-own-rate-filter`.
+
 PAY-12 plan profiles (SUB, P2); COM-03; PDF statements (P2); AIS-14 (needs an ADR); multi-currency settlement (ADR-0002); a seller-requested payout; automatic customer refunds for never-onboarded sellers (15 Q-O1: no automatic refund, owner answer staged 30/60/90).
 
 ## 15. Open questions
