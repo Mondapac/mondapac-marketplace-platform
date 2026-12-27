@@ -79,6 +79,8 @@ import {
 } from '../application/ports/saved-code.repository';
 import type { CodeTryCounters } from '../contracts/code-tries';
 import { CUSTOMER_ACCOUNTS, type CustomerAccounts } from '../application/ports/customer-accounts';
+import { SETTLED_ADMINS, type SettledAdmins } from '../application/ports/settled-admins';
+import { FacadeSettledAdmins } from './facade-settled-admins';
 import { PRICE_HISTORY, type PriceHistory } from '../application/ports/price-history';
 import {
   PROMOTION_REPOSITORY,
@@ -323,6 +325,11 @@ export const promotionsProviders: readonly FactoryProvider[] = [
     inject: [IDENTITY_FACADE],
     useFactory: (identity: IdentityFacade): CustomerAccounts =>
       new FacadeCustomerAccounts(identity),
+  },
+  {
+    provide: SETTLED_ADMINS,
+    inject: [IDENTITY_FACADE],
+    useFactory: (identity: IdentityFacade): SettledAdmins => new FacadeSettledAdmins(identity),
   },
   {
     provide: REDEMPTION_REPOSITORY,

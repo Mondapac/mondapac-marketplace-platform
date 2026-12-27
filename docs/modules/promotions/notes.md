@@ -1143,7 +1143,7 @@ John asked for a limit on the gift coupon an admin gives, like the one of the ap
   request and the approval, never raises it. A lower cap on the promotion still holds.
 - **Above a limit** the answer is `PENDING` with no coupon, and a note is required. Another admin with
   `promotions.gift-coupon.approve` (protected, in no default role) approves it behind a fresh two-step
-  code, and only with `customers.customers.view` (a gift names no order, so the customer is what there
+  code for that one gift, and only with `customers.customers.view` (a gift names no order, so the customer is what there
   is to check), or declines it with a reason. With one admin account nothing above a limit can be approved.
 - **Locks**, always in this order: the admin's month, the customer's month, then the promotion.
 - **Routes.** `POST promotions/admin/promotions/:id/coupons` now answers the gift with its `coupon` (or
@@ -1158,6 +1158,23 @@ John asked for a limit on the gift coupon an admin gives, like the one of the ap
   count the gifts of the month. So give no coupon from the panel until every API node is replaced. Gifts
   given earlier in the month of the deploy are not counted. Roll the panel back first. `down.sql` refuses while
   there is a gift.
+
+## Who approves a coupon above a limit (2026-12-27)
+
+For gifts and apologies alike (`application/second-admin.ts`). A new admin account works before anybody has
+looked at it, so one person could have been both admins.
+
+- **Who approves** holds the approve key and is a Platform Administrator with a second factor who has had the
+  role for 72 hours (identity's `settledPlatformAdmins`), else `promotions.approver-not-settled`. A custom role
+  with the key can only decline.
+- **Who asked** has held any platform role for 72 hours when it is approved (`adminAccountSettled`), else
+  `promotions.requester-not-settled`: it waits, or is declined. So does a request of somebody who is no longer
+  an admin. Asking itself is not held up.
+- **The code** is for the action `promotions.coupon.approve` and the subject `gift:<id>:<value>` or
+  `apology:<id>:<amount>` (what it costs at most; a trigger keeps it as asked). The refusal names it in
+  `details.subject`. A code for `promotions.platform-funding.approve` approves no coupon.
+- A failed read of identity is `promotions.unavailable`. No code is spent before all of this holds.
+- **Deploy:** API nodes, then the panel. An open panel page of before works: it follows the refusal. No migration.
 
 ## The buyer referral reward and its review (marketing plan PR 3.3, 2026-12-25)
 

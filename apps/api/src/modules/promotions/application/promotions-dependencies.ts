@@ -28,6 +28,7 @@ import type {
 import type { CodeTryCounters } from '../contracts/code-tries';
 import type { SavedCodeRepository } from './ports/saved-code.repository';
 import type { CustomerAccounts } from './ports/customer-accounts';
+import type { SettledAdmins } from './ports/settled-admins';
 import type { GoodsGroups } from './ports/goods-groups';
 import type { DeliveredOrderFacts } from './ports/order-facts';
 import type { ReferralSignals } from './ports/referral-signals';
@@ -72,6 +73,8 @@ export interface PromotionsDependencies {
   /** Personal coupons (marketing plan PR 1.2) and whose they may be. */
   readonly coupons: CouponRepository;
   readonly customerAccounts: CustomerAccounts;
+  /** Who counts as the two admins of a coupon above a limit. */
+  readonly settledAdmins: SettledAdmins;
   /** The codes customers added to their accounts, and the limit on trying codes. */
   readonly savedCodes: SavedCodeRepository;
   readonly codeTries: CodeTryCounters;

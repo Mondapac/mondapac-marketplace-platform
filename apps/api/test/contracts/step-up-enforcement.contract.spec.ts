@@ -36,6 +36,7 @@ const ENFORCED_INSIDE_THE_FLOW = [
   'certification.type.self-approve', // approveTypeProposal: only when the proposer approves alone
   'certification.type-approval-rule.change', // TypeApprovalRuleChange: every change that saves something
   'promotions.platform-funding.approve', // the create, edit and budget use cases spend a code only above the Market step-up amount
+  'promotions.coupon.approve', // approveApology and approveGiftCoupon: every approval, for that coupon and its amount only
   'promotions.free-delivery.change', // setFreeDelivery: switching on, a mode change, or any lower amount, for the version seen
   'loyalty.points.correct', // correctMemberPoints, in the unit that corrects or files the request
   'loyalty.member.export', // exportMembers, in the unit that picks the rows

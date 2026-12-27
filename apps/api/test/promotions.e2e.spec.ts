@@ -133,6 +133,8 @@ it('maps every refusal code of the promotions routes to its exact status', () =>
     'promotions.free-delivery-changed': 409,
     'promotions.gift-coupon-decided': 409,
     'promotions.approver-is-requester': 409,
+    'promotions.approver-not-settled': 409,
+    'promotions.requester-not-settled': 409,
     'promotions.invalid-state': 409,
     'promotions.not-editable': 409,
     'promotions.tax-ruling-pending': 409,

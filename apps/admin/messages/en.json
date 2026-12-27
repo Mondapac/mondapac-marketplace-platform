@@ -18269,6 +18269,9 @@
         "platform-funding": {
           "approve": "approve platform promotion funding"
         },
+        "coupon": {
+          "approve": "approve a coupon above a limit"
+        },
         "free-delivery": {
           "change": "change free delivery"
         }
@@ -41791,6 +41794,8 @@
       "tax-ruling": "Coupons for real orders cannot be given until the GST ruling is in. Choose a promotion in test mode.",
       "decided": "Another admin has already decided on this. Close this to see the latest.",
       "own-request": "You asked for this coupon, so another admin has to decide.",
+      "new-approver": "Only a Platform Administrator who has had this role for 3 days, with two-step sign-in on, can approve this. You can still decline it.",
+      "new-requester": "The admin who asked for this has had their role for less than 3 days, or is no longer an admin. Wait until 3 days have passed, or decline it.",
       "check": "Check the fields marked below.",
       "generic": "Something went wrong. Try again: the same coupon is never given twice."
     },

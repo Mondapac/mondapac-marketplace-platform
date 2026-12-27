@@ -37,6 +37,7 @@ import type {
 } from '../../src/modules/promotions/application/ports/coupon-list.reader';
 import type { CouponRepository } from '../../src/modules/promotions/application/ports/coupon.repository';
 import type { CustomerAccounts } from '../../src/modules/promotions/application/ports/customer-accounts';
+import type { SettledAdmins } from '../../src/modules/promotions/application/ports/settled-admins';
 import type { SavedCodeRepository } from '../../src/modules/promotions/application/ports/saved-code.repository';
 import type { CodeTryCounters } from '../../src/modules/promotions/contracts/code-tries';
 import type { SavedCode, SavedCodeRecord } from '../../src/modules/promotions/domain/saved-code';
@@ -1304,6 +1305,22 @@ export class MemoryCouponList implements CouponListReader {
 }
 
 /** Every account is an active customer, unless a test says otherwise. */
+/** Who counts as the two admins of a coupon above a limit; everybody unless a spec says otherwise. */
+export class FakeSettledAdmins implements SettledAdmins {
+  readonly fresh = new Set<string>();
+  down = false;
+  approvers(context: CallContext) {
+    const { actor } = context;
+    if (this.down) return Promise.resolve(null);
+    return Promise.resolve(
+      actor.kind === 'authenticated' && !this.fresh.has(actor.accountId) ? [actor.accountId] : [],
+    );
+  }
+  isRequesterSettled(_context: CallContext, accountId: Id<'Account'>) {
+    return Promise.resolve(this.down ? null : !this.fresh.has(accountId));
+  }
+}
+
 export class FakeCustomerAccounts implements CustomerAccounts {
   answer: 'active' | 'not-found' | 'unknown' = 'active';
   /** Who the customer is to the admin who asks; by default somebody else. */
@@ -2714,6 +2731,7 @@ export function phase3Fakes() {
     ...NO_ACTIVITY,
     coupons,
     customerAccounts: new FakeCustomerAccounts(),
+    settledAdmins: new FakeSettledAdmins(),
     savedCodes: new MemorySavedCodes(),
     codeTries: new FakeCodeTries(),
     apologies: new MemoryApologies(() => coupons),

@@ -58,6 +58,7 @@ import { DELIVERED_ORDER_FACTS } from './application/ports/order-facts';
 import { SELLER_CASHBACK_LEDGER } from './application/ports/seller-cashback-ledger';
 import { PAYOUT_ANCHORS } from './application/ports/payout-anchors';
 import { APOLOGY_ORDERS } from './application/ports/apology-orders';
+import { SETTLED_ADMINS } from './application/ports/settled-admins';
 import { APOLOGY_REPOSITORY } from './application/ports/apology.repository';
 import { GIFT_COUPON_REPOSITORY } from './application/ports/gift-coupon.repository';
 import { COUPON_FIGURES_READER } from './application/ports/coupon-figures.reader';
@@ -324,6 +325,7 @@ const PORTS: readonly [keyof PromotionsDependencies, InjectionToken][] = [
   ['codeCrypto', BATCH_CODE_CRYPTO],
   ['coupons', COUPON_REPOSITORY],
   ['customerAccounts', CUSTOMER_ACCOUNTS],
+  ['settledAdmins', SETTLED_ADMINS],
   ['savedCodes', SAVED_CODE_REPOSITORY],
   ['codeTries', CODE_TRY_COUNTERS],
   ['apologies', APOLOGY_REPOSITORY],
