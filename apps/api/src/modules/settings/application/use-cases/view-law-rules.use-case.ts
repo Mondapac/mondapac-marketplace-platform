@@ -5,7 +5,7 @@ import type { SettingsFailure } from '../settings-flow';
 import { viewLawRules, type LawRuleDependencies, type LawRulesView } from '../law-rules';
 
 export type { LawRulesView };
-export type { LawRuleVersionView } from '../law-rules';
+export type { LawRuleProposalView, LawRuleVersionView } from '../law-rules';
 
 /** `settings.view-law-rules`: the law and tax rules of the Market with every change of them (ADR-0076). */
 export class ViewLawRules extends UseCase<Record<string, never>, LawRulesView, SettingsFailure> {

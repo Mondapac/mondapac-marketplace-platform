@@ -1038,6 +1038,11 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     },
     // ADR-0076: a legal hold and its end are rows of their own, never changed (triggers).
     'settings.law_rule_holds': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // ADR-0076: what waits for a second admin is closed once, never changed otherwise (triggers).
+    'settings.law_rule_proposals': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['closed_at', 'closed_by', 'state'],
+    },
     'settings.market_setting_history': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Reviews v2 phase 0 PR 1b, renamed by unified blocked words phase 2: a blocked word is added
     // and later removed (stamped), never deleted or changed otherwise (triggers refuse the rest).

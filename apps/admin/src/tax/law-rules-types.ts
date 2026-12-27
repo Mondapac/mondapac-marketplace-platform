@@ -9,10 +9,12 @@ export const LAW_RULES_PATH = 'settings/admin/law-rules';
 export const LAW_RULES_PREVIEW_PATH = `${LAW_RULES_PATH}/preview`;
 export const LAW_RULE_VERSIONS_PATH = `${LAW_RULES_PATH}/versions`;
 export const LAW_RULE_HOLDS_PATH = `${LAW_RULES_PATH}/holds`;
+export const LAW_RULE_PROPOSALS_PATH = `${LAW_RULES_PATH}/proposals`;
 export const LAW_RULE_SCHEDULE_ACTION = 'settings.law-rule.schedule';
 export const LAW_RULE_CANCEL_ACTION = 'settings.law-rule.cancel';
 
 export const LAW_RULE_HOLD_ACTION = 'settings.law-rule.hold';
+export const LAW_RULE_APPROVE_ACTION = 'settings.law-rule.approve';
 
 /** The rules that say when records are deleted; each can be put on legal hold. */
 export type RetentionRuleCode =
@@ -90,6 +92,8 @@ export interface LawRuleVersion {
     readonly reason: string;
   } | null;
   readonly cancellable: boolean;
+  /** While a second admin is required, cancelling it waits for another admin. */
+  readonly cancelNeedsSecond: boolean;
 }
 
 /** A decision about a legal hold: placed at once, or its end 30 days later. */
@@ -103,6 +107,27 @@ export interface LawRuleHold {
   readonly decidedBy: string | null;
 }
 
+/** What one admin asked for and another one approves, while a second admin is required. */
+export interface LawRuleProposal {
+  readonly id: string;
+  readonly rule: LawRuleCode;
+  /** A change, the cancellation of one, or the end of a legal hold. */
+  readonly kind: 'schedule' | 'cancel' | 'release';
+  readonly values: LawRuleValues | null;
+  /** `YYYY-MM-DD` in the Market's zone; null: as soon as it is approved. */
+  readonly startsOn: string | null;
+  readonly followsId: string | null;
+  /** The change that is cancelled. */
+  readonly versionId: string | null;
+  readonly reason: string;
+  readonly proposedAt: string;
+  readonly proposedBy: string | null;
+  /** What it was made on has changed: it can only be withdrawn. */
+  readonly stale: boolean;
+  /** The refusal this admin would get for approving it; null: none. */
+  readonly blockedBy: string | null;
+}
+
 export interface LawRules {
   readonly now: string;
   readonly currency: string;
@@ -112,6 +137,9 @@ export interface LawRules {
   readonly versions: readonly LawRuleVersion[];
   /** Newest first. */
   readonly holds: readonly LawRuleHold[];
+  readonly secondAdminRequired: boolean;
+  /** Oldest first, at most one of a rule. */
+  readonly proposals: readonly LawRuleProposal[];
 }
 
 export interface LawRulePreview {

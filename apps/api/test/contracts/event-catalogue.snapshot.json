@@ -1857,7 +1857,7 @@
     "aggregateType": "law-rule-version",
     "fields": {
       "rule": "enumOf(invoice-limits|tax-year|tax-status-evidence|seller-applications|email-mark|sign-in-records|unverified-accounts|behaviour|diet-reports|platform-discount-tax|was-price|marketing-mail|points-notice|plan-notice)",
-      "decision": "enumOf(scheduled|cancelled|hold-placed|hold-ended)"
+      "decision": "enumOf(scheduled|cancelled|hold-placed|hold-ended|proposed)"
     }
   },
   {

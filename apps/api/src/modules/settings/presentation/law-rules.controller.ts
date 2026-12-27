@@ -25,6 +25,9 @@ import {
 } from '../../../platform/call-context/route-population.decorator';
 import { CancelLawRuleChange } from '../application/use-cases/cancel-law-rule-change.use-case';
 import { DecideLawRuleHold } from '../application/use-cases/decide-law-rule-hold.use-case';
+import { ApproveLawRuleProposal } from '../application/use-cases/approve-law-rule-proposal.use-case';
+import { ProposeLawRuleChange } from '../application/use-cases/propose-law-rule-change.use-case';
+import { WithdrawLawRuleProposal } from '../application/use-cases/withdraw-law-rule-proposal.use-case';
 import { PreviewLawRuleChange } from '../application/use-cases/preview-law-rule-change.use-case';
 import { ScheduleLawRuleChange } from '../application/use-cases/schedule-law-rule-change.use-case';
 import { ViewLawRules } from '../application/use-cases/view-law-rules.use-case';
@@ -36,10 +39,12 @@ import {
   lawRuleHoldRefBody,
   LawRuleHoldRequest,
   LawRulePreviewBody,
+  LawRuleProposalRefBody,
   lawRulePreviewBody,
   LawRulesBody,
   lawRulesBody,
   LawRuleVersionRef,
+  ProposeLawRuleRequest,
   ScheduleLawRuleRequest,
 } from './law-rules.dto';
 
@@ -76,6 +81,9 @@ export class AdminLawRulesController {
     private readonly scheduleChange: ScheduleLawRuleChange,
     private readonly cancelChange: CancelLawRuleChange,
     private readonly decideHold: DecideLawRuleHold,
+    private readonly proposeChange: ProposeLawRuleChange,
+    private readonly approveProposal: ApproveLawRuleProposal,
+    private readonly withdrawProposal: WithdrawLawRuleProposal,
   ) {}
 
   @Get()
@@ -229,6 +237,112 @@ export class AdminLawRulesController {
         closedBody(request, body, ['rule', 'held', 'seq', 'reason']),
         () => this.decideHold.execute(context, body),
       ),
+    );
+  }
+
+  @Post('proposals')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({
+    summary: 'Propose a change of a rule for a second admin (admin)',
+    description:
+      'Needs settings.law-rules.manage (protected) and a reason; refused in an acting-as session. ' +
+      'Only while a second admin is required: a change, a cancellation that takes something away, ' +
+      'or the end of a legal hold. It changes nothing before another admin approves it. Audited.',
+  })
+  @ApiHeader(CSRF)
+  @ApiBody({ type: ProposeLawRuleRequest })
+  @ApiCreatedResponse({ type: LawRuleProposalRefBody })
+  @ApiBadRequestResponse(INVALID)
+  @ApiUnauthorizedResponse(UNAUTHORIZED)
+  @ApiForbiddenResponse(DENIED)
+  @ApiNotFoundResponse({ ...ERROR, description: 'settings.law-rule-not-found' })
+  @ApiConflictResponse({
+    ...ERROR,
+    description:
+      'settings.conflict, settings.law-rule-proposal-open, settings.law-rule-started, ' +
+      'settings.law-rule-followed or settings.law-rule-cancel-notice',
+  })
+  @ApiServiceUnavailableResponse(UNAVAILABLE)
+  propose(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Body() body: Record<string, unknown>,
+  ): Promise<LawRuleProposalRefBody> {
+    return this.#answer(
+      'settings.propose-law-rule-route',
+      context,
+      closedBody(request, body, [...CHANGE, 'kind', 'versionId', 'seq', 'reason']),
+      () => this.proposeChange.execute(context, body),
+    );
+  }
+
+  @Post('proposals/:proposalId/approve')
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({
+    summary: 'Approve what another admin proposed for a rule (admin)',
+    description:
+      'Needs settings.law-rules.manage (protected) and a fresh two-step code given for the ' +
+      "proposal's id (action settings.law-rule.approve); refused in an acting-as session. The " +
+      'change is checked again, and its notice counts from now. Audited.',
+  })
+  @ApiHeader(CSRF)
+  @ApiParam({ name: 'proposalId', format: 'uuid' })
+  @ApiOkResponse({ type: LawRuleProposalRefBody })
+  @ApiBadRequestResponse(INVALID)
+  @ApiUnauthorizedResponse(UNAUTHORIZED)
+  @ApiForbiddenResponse(CODE_DENIED)
+  @ApiNotFoundResponse({ ...ERROR, description: 'settings.proposal-not-found' })
+  @ApiConflictResponse({
+    ...ERROR,
+    description:
+      'tax.second-admin-required, tax.second-admin-waiting, settings.conflict, ' +
+      'settings.law-rule-started, settings.law-rule-followed or settings.law-rule-cancel-notice',
+  })
+  @ApiServiceUnavailableResponse(UNAVAILABLE)
+  approve(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Param('proposalId') proposalId: string,
+    @Body() body: Record<string, unknown>,
+  ): Promise<LawRuleProposalRefBody> {
+    return this.#answer(
+      'settings.approve-law-rule-route',
+      context,
+      closedBody(request, body, []),
+      () => this.approveProposal.execute(context, { proposalId }),
+    );
+  }
+
+  @Post('proposals/:proposalId/withdraw')
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({
+    summary: 'Withdraw what waits for a second admin (admin)',
+    description:
+      'Needs settings.law-rules.manage (protected); refused in an acting-as session. The rule ' +
+      'stays as it is, so one admin is enough. Audited.',
+  })
+  @ApiHeader(CSRF)
+  @ApiParam({ name: 'proposalId', format: 'uuid' })
+  @ApiOkResponse({ type: LawRuleProposalRefBody })
+  @ApiBadRequestResponse(INVALID)
+  @ApiUnauthorizedResponse(UNAUTHORIZED)
+  @ApiForbiddenResponse(DENIED)
+  @ApiNotFoundResponse({ ...ERROR, description: 'settings.proposal-not-found' })
+  @ApiConflictResponse(CONFLICT)
+  @ApiServiceUnavailableResponse(UNAVAILABLE)
+  withdraw(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Param('proposalId') proposalId: string,
+    @Body() body: Record<string, unknown>,
+  ): Promise<LawRuleProposalRefBody> {
+    return this.#answer(
+      'settings.withdraw-law-rule-route',
+      context,
+      closedBody(request, body, []),
+      () => this.withdrawProposal.execute(context, { proposalId }),
     );
   }
 

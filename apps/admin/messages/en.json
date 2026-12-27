@@ -17891,7 +17891,7 @@
       "campaign-budget-alert": "{alert, select, near_limit {A <strong>campaign</strong> has used 80% of its budget} used_up {A <strong>campaign</strong> has used its whole budget and its promotions are paused} other {A <strong>campaign</strong> needs your attention}}",
       "wallet-books-mismatch": "The daily check found {mismatches, plural, =0 {places} one {<strong># place</strong>} other {<strong># places</strong>}} where <strong>store credit records</strong> do not match. No money was moved. Ask a developer to look before you change the wallet",
       "mail-text-changed": "{action, select, reset {An <strong>email</strong> went back to its default text} all_reset {<strong>All edited emails</strong> went back to their default text} other {A new <strong>email text</strong> was published}}. The email sent to you says who did it. If nobody in your team meant it, check who can publish email texts",
-      "law-rule-risk": "{decision, select, cancelled {A change of a <strong>rule</strong> was cancelled before it started} hold_placed {Records are on <strong>legal hold</strong> and are not cleaned up} hold_ended {The <strong>legal hold</strong> on a rule ends in 30 days} other {A change of a <strong>rule</strong> that needs notice is scheduled}}: {rule, select, invoice_limits {the tax invoice limits} tax_year {the first month of the tax year} tax_status_evidence {how long GST evidence is kept} seller_applications {how long applications of sellers are kept} email_mark {how long the email mark of a deleted account is kept} sign_in_records {how long sign-in records are kept} unverified_accounts {how long accounts without a verified email are kept} behaviour {how long browsing history is kept} diet_reports {how long reports of a wrong diet label are kept} platform_discount_tax {GST when Mondapac pays a discount} was_price {when an earlier price may be shown} marketing_mail {the limits on marketing messages} points_notice {the notice of a change of points} plan_notice {the notice of a change of a membership plan} other {a law or tax rule}}. Check that it is right",
+      "law-rule-risk": "{decision, select, cancelled {A change of a <strong>rule</strong> was cancelled before it started} hold_placed {Records are on <strong>legal hold</strong> and are not cleaned up} hold_ended {The <strong>legal hold</strong> on a rule ends in 30 days} proposed {A change of a <strong>rule</strong> waits for a second admin} other {A change of a <strong>rule</strong> that needs notice is scheduled}}: {rule, select, invoice_limits {the tax invoice limits} tax_year {the first month of the tax year} tax_status_evidence {how long GST evidence is kept} seller_applications {how long applications of sellers are kept} email_mark {how long the email mark of a deleted account is kept} sign_in_records {how long sign-in records are kept} unverified_accounts {how long accounts without a verified email are kept} behaviour {how long browsing history is kept} diet_reports {how long reports of a wrong diet label are kept} platform_discount_tax {GST when Mondapac pays a discount} was_price {when an earlier price may be shown} marketing_mail {the limits on marketing messages} points_notice {the notice of a change of points} plan_notice {the notice of a change of a membership plan} other {a law or tax rule}}. Check that it is right",
       "email-code-cap": "{state, select, half {Half of this hour's <strong>log-in code emails</strong> are used. If the shop is not busy, someone may be asking for codes on purpose} most {80% of this hour's <strong>log-in code emails</strong> are used. If they run out, buyers cannot log in or sign up with an emailed code for up to an hour} reached {This hour's <strong>log-in code emails</strong> are used up. For up to an hour, buyers cannot log in or sign up with an emailed code. Passwords and other sign-in methods still work} popup {The <strong>sign-up popup</strong> used its share of this hour's code emails and sends no more for up to an hour. Log-in and checkout still send codes} other {Check the <strong>log-in code emails</strong>}}",
       "cancels-held": "{cause, select, store_hours {The <strong>opening hours</strong> of a store cannot be read, so its seller cannot accept orders} acceptance_rules {The <strong>order acceptance</strong> settings cannot be read, so sellers cannot accept orders} other {Sellers <strong>cannot accept orders</strong>}}. Unanswered orders are not cancelled until this is fixed. Ask a developer to look",
       "order-credit-stuck": "{step, select, payment {<strong>An order paid with store credit</strong> is not finished yet: the credit or the card payment could not be taken. We keep trying. Open the order to check it} other {The <strong>store credit part of a refund</strong> could not be given back yet, for example because the buyer closed their account. We keep trying. Open the order to see the refund}}",
@@ -18194,7 +18194,8 @@
         "law-rule": {
           "schedule": "schedule this rule change",
           "cancel": "cancel this rule change",
-          "hold": "decide about this legal hold"
+          "hold": "decide about this legal hold",
+          "approve": "approve this change of a law or tax rule"
         }
       },
       "assistant": {
@@ -26695,7 +26696,7 @@
       "reload": "Show it as it is now",
       "edit": "Edit draft",
       "until": "It applies until {name} starts, {at}.",
-      "final-day": "After you schedule it, it cannot be edited. You can cancel it until one minute before it starts.",
+      "final-day": "Once it is scheduled, it cannot be edited. You can cancel it until one minute before it starts.",
       "final-now": "It applies to new orders at once. It cannot be edited or cancelled. To correct it, schedule another version."
     },
     "schedule": {
@@ -26786,8 +26787,9 @@
       "rule-started": "This change has started, or starts within a minute, so it cannot be cancelled. Schedule another change instead.",
       "rule-followed": "A later change follows this one. Cancel the later one first.",
       "rule-change-not-found": "This change no longer exists.",
-      "second-admin-no-step": "A second admin is required for tax changes, and rules have no step for a second admin yet. While that is on, rules cannot be changed.",
+      "second-admin-no-step": "A second admin is required now, so you cannot decide this alone. Select \"Show it as it is now\", then send it for approval.",
       "rule-cancel-notice": "Cancelling this change would take something away, and its start is too near for that. Schedule another change after it instead.",
+      "rule-proposal-open": "Something for this rule is already under Waiting for approval. Approve or withdraw it first.",
       "answer-not-found": "This answer no longer exists.",
       "answer-changed": "Another admin recorded, discarded or withdrew this answer meanwhile. Nothing was saved.",
       "answer-prepared": "An answer to this topic is prepared already. Record it or discard it first.",
@@ -27219,7 +27221,7 @@
       "on": "On",
       "off": "Off",
       "help-off": "One admin confirms a tax change with a two-step code and a reason.",
-      "help-on": "One admin prepares a tax change and another approves it. While this is on, a seller's GST details and a category's tax rule cannot be changed."
+      "help-on": "One admin prepares a tax change or a change on the Rules page, and another approves it. While this is on, a seller's GST details and a category's tax rule cannot be changed."
     },
     "days": {
       "label": "Time to settle a GST difference",
@@ -27252,6 +27254,7 @@
       "about-turn-off": "One admin alone will then be able to make every tax change. Another admin has to approve this.",
       "about-days": "It counts for differences found from now on. A date already given to a seller does not move.",
       "on-rates": "Tax rates: one admin prepares a version and another schedules it.",
+      "on-rules": "Law and tax rules: one admin sends a change for approval and another approves it. A legal hold can still be placed by one admin.",
       "on-blocked": "A seller's GST details and a category's tax rule cannot be changed while it is on: those pages have no second step yet.",
       "on-counts": "Only Platform Administrators count, from 3 days after they got the role, and only with two-step codes switched on.",
       "too-few": "{count, plural, =0 {No admin counts now. Two are needed.} one {Only # admin counts now. Two are needed.} other {# admins count now.}}",
@@ -27555,7 +27558,8 @@
       "start-day": "On a day",
       "start-now": "As soon as I confirm it",
       "day": "Start day",
-      "day-help": "It starts at 00:00, {place} time."
+      "day-help": "It starts at 00:00, {place} time.",
+      "waits": "Something for this rule is already under Waiting for approval. Approve or withdraw it first."
     },
     "review": {
       "title": "Check the change: {name}",
@@ -27565,7 +27569,7 @@
       "first": "{name}: {to}. There was no rule before.",
       "at-once": "As soon as you confirm",
       "final-now": "It cannot be edited or cancelled. To correct it, schedule another change.",
-      "final-day": "After you schedule it, it cannot be edited. You can cancel it until one minute before it starts.",
+      "final-day": "Once it is scheduled, it cannot be edited. You can cancel it until one minute before it starts.",
       "after-other": "Another change is scheduled first. The earliest this one can start is {day}.",
       "use-earliest": "Start on {day}",
       "reason-help": "Say why, for example which law or which letter of the tax adviser it follows. Do not write personal details.",
@@ -27580,7 +27584,9 @@
       "held-more": "These records are on legal hold, so their clean-up deletes nothing while the hold is on. After it, more than {number} of the records there now are deleted for good, because they are older than the new time.",
       "held-unknown": "These records are on legal hold, so their clean-up deletes nothing while the hold is on. How many are deleted for good after it is not known.",
       "privacy-first": "Check the Privacy page. If it says how long this is kept, change it first, and start the longer time after it.",
-      "final-notice": "After you schedule it, it cannot be edited. Cancelling it would take something away too, so you can cancel it only until {days, plural, one {# day} other {# days}} before it starts."
+      "final-notice": "Once it is scheduled, it cannot be edited. Cancelling it would take something away too, so you can cancel it only until {days, plural, one {# day} other {# days}} before it starts.",
+      "at-approval": "As soon as another admin approves it",
+      "from-approval": "The notice is counted from the approval. If it is approved too late for this start, it has to be made again."
     },
     "hold": {
       "title": "Legal hold",
@@ -27626,7 +27632,39 @@
       "cancel-reason": "Why it was cancelled",
       "cancelling": "Cancelling",
       "not-now": "Not possible now. A later change follows it, or its start is too near. Cancel the later change first, or schedule another change."
-    }
+    },
+    "waiting": {
+      "title": "Waiting for approval",
+      "about": "Nothing changes until another admin approves it.",
+      "state": "Waiting",
+      "schedule": "Change: {name}",
+      "cancel": "Cancel a change: {name}",
+      "release": "End the legal hold: {name}",
+      "cancel-start": "Cancels the change that starts on {at}:",
+      "release-start": "The hold ends 30 days after the approval.",
+      "reason": "Reason:",
+      "stale": "This no longer matches how things stand, or its start is too near. Withdraw it and make it again.",
+      "approve": "Approve",
+      "approve-label": "Approve: {title}",
+      "approve-title": "Approve this change?",
+      "approved": "{title}: approved.",
+      "withdraw": "Withdraw",
+      "withdraw-label": "Withdraw: {title}",
+      "withdraw-title": "Withdraw this change?",
+      "withdraw-body": "\"{title}\" will be dropped. Nothing changes.",
+      "keep": "Keep",
+      "withdrawn": "Change withdrawn.",
+      "send": "Send for approval",
+      "sent": "{name}: sent for approval.",
+      "note": "Another admin approves it on this page with a two-step code. Until then nothing changes.",
+      "again": "Try again",
+      "loading": "Working out what this change does",
+      "by": "Sent by",
+      "at-once": "As soon as you approve it",
+      "too-late": "It is too late to approve this. Withdraw it and make it again with a later day.",
+      "hold-end": "Ending this hold waits for approval. The clean-up deletes nothing."
+    },
+    "current": "Current rules"
   },
   "serviceAreas": {
     "title": "Service areas",

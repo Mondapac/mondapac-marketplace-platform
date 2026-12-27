@@ -1,7 +1,7 @@
 import { useLocale, useTranslations } from 'next-intl';
 import { dateFormat, numberFormat } from '../shared/intl.ts';
 import { formatMinor, inputOf, minorOf } from '../shipping/money.ts';
-import type { LawRuleField, LawRuleValues } from './law-rules-types.ts';
+import type { LawRule, LawRuleField, LawRuleValues } from './law-rules-types.ts';
 
 /** How a field is typed and shown; a time of day is minutes after midnight, `messages` a count. */
 type FieldKind = 'amount' | 'month' | 'time' | 'messages' | 'days' | 'months' | 'years';
@@ -61,6 +61,10 @@ export function typedValue(
     kind === 'amount' ? minorOf(clean, currency) : kind === 'time' ? minutesOf(clean) : plain;
   return value === null || value < min || value > max ? null : value;
 }
+
+/** Days that records are kept for have other words than days of notice. */
+export const wordsOf = ({ hold }: Pick<LawRule, 'hold'>, name: string): string =>
+  name === 'days' && hold !== null ? 'keptDays' : name;
 
 /** The words for a rule's values, in the Market's currency and the page's language. */
 export function useRuleWords(currency: string) {

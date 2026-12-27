@@ -124,6 +124,13 @@ import { ScheduleLawRuleChange } from './application/use-cases/schedule-law-rule
 import { CancelLawRuleChange } from './application/use-cases/cancel-law-rule-change.use-case';
 import { ReadLawRule } from './application/use-cases/read-law-rule.use-case';
 import { ReadLawRuleSystem } from './application/use-cases/read-law-rule-system.use-case';
+import { ProposeLawRuleChange } from './application/use-cases/propose-law-rule-change.use-case';
+import { ApproveLawRuleProposal } from './application/use-cases/approve-law-rule-proposal.use-case';
+import { WithdrawLawRuleProposal } from './application/use-cases/withdraw-law-rule-proposal.use-case';
+import {
+  LAW_RULE_PROPOSAL_REPOSITORY,
+  type LawRuleProposalRepository,
+} from './application/ports/law-rule-proposal.repository';
 import { DecideLawRuleHold } from './application/use-cases/decide-law-rule-hold.use-case';
 import { ReadRetentionRule } from './application/use-cases/read-retention-rule.use-case';
 import { SettingsRetentionPeriods } from './infrastructure/settings-retention-periods';
@@ -414,12 +421,17 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       ScheduleLawRuleChange,
       CancelLawRuleChange,
       DecideLawRuleHold,
+      ProposeLawRuleChange,
+      ApproveLawRuleProposal,
+      WithdrawLawRuleProposal,
     ].map((type): FactoryProvider => ({
       provide: type,
       inject: [
         USE_CASE_GATE,
         MarketRegistry,
         LAW_RULE_REPOSITORY,
+        LAW_RULE_PROPOSAL_REPOSITORY,
+        SECOND_ADMINS,
         SETTINGS_ADMIN_NAMES,
         OUTBOX_WRITER,
         ID_GENERATOR,
@@ -430,6 +442,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         gate: UseCaseGate,
         markets: MarketRegistry,
         rules: LawRuleRepository,
+        proposals: LawRuleProposalRepository,
+        secondAdmins: SecondAdmins,
         names: AdminNames,
         outbox: OutboxWriter,
         ids: IdGenerator,
@@ -439,6 +453,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         new type(gate, {
           settings: dependenciesOf(values),
           rules,
+          proposals,
+          secondAdmins,
           names,
           outbox,
           ids,

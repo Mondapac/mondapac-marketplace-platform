@@ -10,7 +10,12 @@ import { callApi } from '../api/client.ts';
 import { StepUpProvider } from '../step-up/step-up.tsx';
 import { inputText, typedValue } from './law-rules.ts';
 import { LawRulesPanel } from './law-rules-panel.tsx';
-import type { LawRulePreview, LawRules, LawRuleVersion } from './law-rules-types.ts';
+import type {
+  LawRulePreview,
+  LawRuleProposal,
+  LawRules,
+  LawRuleVersion,
+} from './law-rules-types.ts';
 
 const call = vi.mocked(callApi);
 const NOW = '2026-12-27T00:00:00Z';
@@ -18,6 +23,7 @@ const REASON = 'The law changed on 1 July.';
 const version = (patch: Partial<LawRuleVersion> = {}): LawRuleVersion => ({
   ...{ id: 'v1', rule: 'tax-year', values: { startMonth: 4 }, state: 'scheduled' },
   ...{ startsAt: '2027-06-30T14:00:00Z', reason: REASON, cancellable: true },
+  cancelNeedsSecond: false,
   ...{ scheduledAt: NOW, scheduledBy: 'Sara', cancelled: null },
   ...patch,
 });
@@ -100,7 +106,7 @@ const pageOf = (patch: Partial<LawRules> = {}, market: keyof typeof markets = 'A
       hold: null,
     },
   ],
-  ...{ versions: [], holds: [] },
+  ...{ versions: [], holds: [], secondAdminRequired: false, proposals: [] },
   ...patch,
 });
 /** The page with a change of the tax year waiting. */
@@ -459,14 +465,15 @@ describe('the Rules page', () => {
     expect(screen.getByRole('button', { name: 'Show it as it is now' })).toBeTruthy();
   });
 
-  it('says that rules wait while a second admin is required', async () => {
+  it('reads the page again when a second admin was required meanwhile', async () => {
     mount();
     press('Change First month of the tax year');
     type('First month', '4');
     type('Start day', '2027-07-01');
     call.mockResolvedValueOnce(fail(409, 'tax.second-admin-no-step'));
     press('Check change');
-    expect(await screen.findByText(/rules cannot be changed/)).toBeTruthy();
+    expect(await screen.findByText(/you cannot decide this alone/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Show it as it is now' })).toBeTruthy();
   });
 
   it('shows months and days, and says what a change of a retention rule does', async () => {
@@ -636,6 +643,152 @@ describe('the Rules page', () => {
       press('Put on hold');
       expect(await screen.findByText(/Another admin changed this setting/)).toBeTruthy();
       expect(screen.getByRole('button', { name: 'Show it as it is now' })).toBeTruthy();
+    });
+  });
+
+  describe('while a second admin is required', () => {
+    const PROPOSALS = 'settings/admin/law-rules/proposals';
+    const proposal = (patch: Partial<LawRuleProposal> = {}): LawRuleProposal => ({
+      ...{ id: 'p1', rule: 'tax-status-evidence', kind: 'schedule' },
+      ...{ values: { retentionDays: 1827 }, startsOn: '2027-03-01', followsId: null },
+      ...{ versionId: null, reason: REASON, proposedAt: NOW, proposedBy: 'Omar' },
+      ...{ stale: false, blockedBy: null },
+      ...patch,
+    });
+    const second = (patch: Partial<LawRules> = {}) =>
+      pageOf({ secondAdminRequired: true, ...patch });
+    const waits = (patch?: Partial<LawRuleProposal>) => second({ proposals: [proposal(patch)] });
+    const region = () => within(screen.getByRole('region', { name: 'Waiting for approval' }));
+
+    it('sends a checked change for approval without a code, and shows that it waits', async () => {
+      mount(second());
+      press('Change How long GST evidence is kept');
+      type('Keep for (days)', '1827');
+      type('Start day', '2027-03-01');
+      call.mockResolvedValueOnce(ok(preview()));
+      press('Check change');
+      expect(await screen.findByText(/Another admin approves it on this page/)).toBeTruthy();
+      expect(screen.getByText(/The notice is counted from the approval/)).toBeTruthy();
+      type(/^Reason/, REASON);
+      call.mockResolvedValueOnce(ok({ id: 'p1' }));
+      call.mockResolvedValueOnce(ok(waits({ blockedBy: 'tax.second-admin-required' })));
+      press('Send for approval');
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(sentTo(VERSIONS)).toEqual([]);
+      expect(sentTo(PROPOSALS).map(([, , body]) => body)).toEqual([
+        {
+          ...{ kind: 'schedule', rule: 'tax-status-evidence', values: { retentionDays: 1827 } },
+          ...{ followsId: null, startsNow: false, startsOn: '2027-03-01', reason: REASON },
+        },
+      ]);
+      expect(region().getByText('1,827 days')).toBeTruthy();
+      expect(region().getByText('From 1 March 2027.')).toBeTruthy();
+      // The one who made it is told why they cannot approve it, and may take it back.
+      expect(region().getByText(/another admin has to approve it/)).toBeTruthy();
+      expect(region().queryByRole('button', { name: /^Approve/ })).toBeNull();
+      expect(region().getByRole('button', { name: /^Withdraw/ })).toBeTruthy();
+      press('Change How long GST evidence is kept');
+      expect(screen.getByText(/already under Waiting for approval/)).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Check change' })).toBeNull();
+      expect(screen.queryByLabelText('Start day')).toBeNull();
+    });
+
+    it('shows the other admin what it deletes before the code for that proposal', async () => {
+      mount(waits());
+      call.mockResolvedValueOnce(fail(503, 'access.unavailable'));
+      press('Approve: Change: How long GST evidence is kept');
+      expect(await screen.findByRole('button', { name: 'Try again' })).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
+      call.mockResolvedValueOnce(ok(preview()));
+      press('Try again');
+      expect(await screen.findByText(/^On its first day it deletes 12/)).toBeTruthy();
+      expect(sentTo(PREVIEW)[1]?.[2]).toEqual({
+        ...{ rule: 'tax-status-evidence', values: { retentionDays: 1827 }, followsId: null },
+        ...{ startsNow: false, startsOn: '2027-03-01' },
+      });
+      call.mockResolvedValueOnce(
+        fail(403, 'second-factor.required', { actionKey: 'settings.law-rule.approve' }),
+      );
+      press('Approve');
+      expect(await screen.findByText(/approve this change of a law or tax rule/)).toBeTruthy();
+      expect(sentTo(`${PROPOSALS}/p1/approve`)[0]?.[2]).toEqual({});
+      call.mockResolvedValue(fail(503, 'access.unavailable'));
+      fireEvent.paste(screen.getAllByRole('textbox', { name: /Digit 1 of 6/ })[0]!, {
+        clipboardData: { getData: () => '123456' },
+      });
+      await waitFor(() =>
+        expect(call.mock.calls.map(([, , body]) => body)).toContainEqual({
+          ...{ actionKey: 'settings.law-rule.approve', code: '123456', subject: 'p1' },
+        }),
+      );
+    });
+
+    it('does not offer the approval of a change that would start too early', async () => {
+      mount(waits());
+      call.mockResolvedValueOnce(ok(preview({ tooEarly: true })));
+      press(/^Approve: /);
+      expect(await screen.findByRole('button', { name: 'Show it as it is now' })).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
+      expect(screen.getByText(/too late to approve this/)).toBeTruthy();
+      call.mockResolvedValueOnce(ok(waits({ stale: true })));
+      press('Show it as it is now');
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      await waitFor(() => expect(document.activeElement?.id).toBe('law-rules-that-wait'));
+      expect(region().getByText(/Withdraw it and make it again/)).toBeTruthy();
+      expect(region().queryByRole('button', { name: /^Approve/ })).toBeNull();
+    });
+
+    it('withdraws after a question', async () => {
+      mount(waits());
+      press(/^Withdraw: /);
+      expect(sentTo(`${PROPOSALS}/p1/withdraw`)).toEqual([]);
+      call.mockResolvedValueOnce(ok({ id: 'p1' }));
+      call.mockResolvedValueOnce(ok(second()));
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Withdraw' }));
+      await waitFor(() =>
+        expect(screen.queryByRole('region', { name: 'Waiting for approval' })).toBeNull(),
+      );
+      expect(sentTo(`${PROPOSALS}/p1/withdraw`)).toHaveLength(1);
+    });
+
+    it('sends only a cancellation that takes something away, and the end of a hold', async () => {
+      const cancel = () => {
+        press(/^Actions for First month/);
+        fireEvent.click(screen.getByRole('menuitem', { name: /Cancel change/ }));
+      };
+      mount({ ...waiting(), secondAdminRequired: true });
+      cancel();
+      expect(screen.getByRole('button', { name: 'Cancel change' })).toBeTruthy();
+      cleanup();
+      mount({ ...waiting(version({ cancelNeedsSecond: true })), secondAdminRequired: true });
+      cancel();
+      type(/^Reason/, REASON);
+      call.mockResolvedValueOnce(fail(409, 'settings.law-rule-proposal-open'));
+      press('Send for approval');
+      expect(await screen.findByText(/Approve or withdraw it first/)).toBeTruthy();
+      expect(sentTo(PROPOSALS)[0]?.[2]).toEqual({
+        kind: 'cancel',
+        versionId: 'v1',
+        reason: REASON,
+      });
+      cleanup();
+
+      const page = second();
+      mount({
+        ...page,
+        rules: page.rules.map((row) =>
+          row.rule === 'behaviour' ? { ...row, hold: { held: true, until: null, seq: 1 } } : row,
+        ),
+      });
+      fireEvent.click(screen.getByRole('switch', { name: 'Browsing history' }));
+      type(/^Reason/, REASON);
+      call.mockResolvedValueOnce(ok({ id: 'p2' }));
+      call.mockResolvedValueOnce(ok(waits({ kind: 'release', rule: 'behaviour', values: null })));
+      press('Send for approval');
+      expect(await screen.findByText('End the legal hold: Browsing history')).toBeTruthy();
+      expect(sentTo(PROPOSALS)[1]?.[2]).toEqual({
+        ...{ kind: 'release', rule: 'behaviour', seq: 1, reason: REASON },
+      });
     });
   });
 });

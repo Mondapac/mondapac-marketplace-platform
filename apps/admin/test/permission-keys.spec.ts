@@ -36,6 +36,7 @@ const ACTION_KEYS = new Set([
   'ANSWER_WITHDRAW_ACTION',
   'LAW_RULE_SCHEDULE_ACTION',
   'LAW_RULE_CANCEL_ACTION',
+  'LAW_RULE_APPROVE_ACTION',
   'LAW_RULE_HOLD_ACTION',
 ]);
 const RULE = /\b(?:anyOf|allOf|requires):\s*(\[[^\]]*\]|'[^']*'|"[^"]*")/g;
