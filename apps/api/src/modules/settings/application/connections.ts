@@ -8,6 +8,7 @@ import type {
   Temporal,
 } from '@mondapac/shared-kernel';
 import {
+  connectionFallbacks,
   connectionHints,
   connectionIssues,
   type ConnectionCatalogue,
@@ -118,6 +119,10 @@ export interface ConnectionView {
     readonly code: string;
     readonly kind: ConnectionFieldKind;
     readonly hint: string | null;
+    /** The whole value in use, of a `public` field alone; null for every other kind. */
+    readonly value: string | null;
+    /** Whether a first save may leave it blank: the field has a fallback. */
+    readonly optional: boolean;
   }[];
   readonly lastAction: ConnectionAction | null;
   readonly updatedAt: Temporal.Instant | null;
@@ -216,10 +221,12 @@ export async function viewConnections(
       version,
       source: state.source,
       reason: state.source === 'none' ? state.reason : null,
-      fields: service.fields.map(({ code, kind }) => ({
+      fields: service.fields.map(({ code, kind, fallback }) => ({
         code,
         kind,
         hint: current?.hints[code] ?? null,
+        value: kind === 'public' && state.source !== 'none' ? state.values.get(code) : null,
+        optional: fallback !== undefined,
       })),
       lastAction: record?.lastAction ?? null,
       updatedAt: record?.updatedAt ?? null,
@@ -359,7 +366,7 @@ export async function draftConnection(
           throw error;
         });
     }
-    values = { ...saved, ...entered };
+    values = { ...connectionFallbacks(service), ...saved, ...entered };
     const issues = connectionIssues(service, values);
     if (issues.length > 0) {
       return err({

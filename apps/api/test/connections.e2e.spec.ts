@@ -236,7 +236,7 @@ describe.each(TEST_MARKETS)('connections over HTTP in market %s', (code) => {
       services: [
         {
           ...{ service: 'abn-lookup', version: 2, source: 'panel', lastAction: 'replaced' },
-          fields: [{ code: 'guid', kind: 'secret', hint: '89cd' }],
+          fields: [{ code: 'guid', kind: 'secret', hint: '89cd', value: null, optional: false }],
           restorableUntil: START.add({ hours: 24 }).toString(),
         },
       ],

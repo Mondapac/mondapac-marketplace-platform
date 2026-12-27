@@ -14,8 +14,15 @@ const NAME = { type: String, nullable: true, description: 'Display name of the a
 
 export class ConnectionFieldBody {
   @ApiProperty() code!: string;
-  @ApiProperty({ enum: ['secret', 'identifier', 'password'] }) kind!: string;
+  @ApiProperty({ enum: ['secret', 'identifier', 'password', 'public'] }) kind!: string;
   @ApiProperty(HINT) hint!: string | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'The whole value in use, of a public field alone; null for every other kind.',
+  })
+  value!: string | null;
+  @ApiProperty({ description: 'true: a first save may leave it blank.' }) optional!: boolean;
 }
 
 export class ConnectionSubjectsBody {

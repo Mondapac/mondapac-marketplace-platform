@@ -289,6 +289,38 @@ describe.each(TEST_MARKETS)('the Connections page in market %s', (code) => {
     expect(await apply(made.id)).toMatchObject(refused('settings.connection-draft-not-found'));
   });
 
+  it('answers a public value whole and no other kind, and fills a blank field from its fallback', async () => {
+    const [guidField, wordField] = SERVICE.fields;
+    build({
+      service: {
+        ...SERVICE,
+        fields: [
+          guidField!,
+          wordField!,
+          { code: 'style', kind: 'public', pattern: /^[a-z]+$/, fallback: 'plain' },
+        ],
+      },
+    });
+    expect((await row()).fields.map(({ value, optional }) => [value, optional])).toEqual([
+      [null, false],
+      [null, false],
+      [null, true],
+    ]);
+    await save(1);
+    const values = async () => (await row()).fields.map(({ value }) => value);
+    expect(await values()).toEqual([null, null, 'plain']);
+
+    const own = await drafted({ style: 'mine' }, 1);
+    prove(own.subject);
+    expect(await apply(own.id)).toMatchObject({ ok: true });
+    expect(await values()).toEqual([null, null, 'mine']);
+    // Left blank later, it keeps the saved value, not the fallback.
+    const other = await drafted({ guid: GUID(2) }, 2);
+    prove(other.subject);
+    expect(await apply(other.id)).toMatchObject({ ok: true });
+    expect(await values()).toEqual([null, null, 'mine']);
+  });
+
   it('takes a draft of the same admin only, in time, and only the newest one', async () => {
     const first = await drafted({ guid: GUID(1), word: WORD });
     prove(first.subject);

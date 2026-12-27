@@ -23,6 +23,7 @@ import {
   inputTypeOf,
   KEY_INPUT,
   ProviderLink,
+  PublicValue,
   RemoveDialog,
   ReplaceDialog,
   RestorableUntil,
@@ -238,17 +239,24 @@ export function ConnectionPanel({
         {market}
         {has ? (
           <>
-            {connection.fields.map((field) => (
-              <SettingRow key={field.code} plain label={t(`${words}.field.${field.code}.label`)}>
-                <span className="text-sm">
-                  {source === 'server'
-                    ? t('on-server')
-                    : field.hint === null
-                      ? t('saved-hidden')
-                      : t('ends-in', { hint: field.hint })}
-                </span>
-              </SettingRow>
-            ))}
+            {connection.fields.map((field) => {
+              const label = t(`${words}.field.${field.code}.label`);
+              return (
+                <SettingRow key={field.code} plain label={label}>
+                  {field.value !== null ? (
+                    <PublicValue label={label} value={field.value} />
+                  ) : (
+                    <span className="text-sm">
+                      {source === 'server'
+                        ? t('on-server')
+                        : field.hint === null
+                          ? t('saved-hidden')
+                          : t('ends-in', { hint: field.hint })}
+                    </span>
+                  )}
+                </SettingRow>
+              );
+            })}
             {connection.updatedAt === null ? null : (
               <SettingRow plain label={t('saved')}>
                 <span className="text-sm">
