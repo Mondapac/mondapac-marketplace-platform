@@ -1795,6 +1795,7 @@
   { "name": "sellers.store-status-read", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "sellers.sweep-buying-gate", "rule": "system" },
   { "name": "sellers.sweep-orphan-store-image-files", "rule": "system" },
+  { "name": "settings.erase-expired-connections", "rule": "system" },
   {
     "name": "settings.read-admin-alerts",
     "rule": "own-resources",
