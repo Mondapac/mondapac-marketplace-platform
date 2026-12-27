@@ -91,7 +91,9 @@ describe('the invoices of an order', () => {
 
   it('says so when the invoices cannot be read', () => {
     show(null);
-    expect(screen.getByRole('status').textContent).toContain("can't show the invoices for this order");
+    expect(screen.getByRole('status').textContent).toContain(
+      "can't show the invoices for this order",
+    );
     expect(screen.queryByRole('button', { name: /Print/ })).toBeNull();
   });
 });

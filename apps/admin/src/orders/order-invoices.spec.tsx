@@ -63,7 +63,9 @@ describe('the invoices of an order', () => {
     expect(sum(sheet, 'Total (including GST)')?.replace(/\s/gu, ' ')).toBe(`${sign}33.00`);
     expect(sum(sheet, 'GST in this total')?.replace(/\s/gu, ' ')).toBe(`${sign}3.00`);
     expect(sum(sheet, 'Paid by Mondapac')?.replace(/\s/gu, ' ')).toContain(`${sign}8.00`);
-    expect(sum(sheet, 'Paid by the buyer for these items')?.replace(/\s/gu, ' ')).toBe(`${sign}25.00`);
+    expect(sum(sheet, 'Paid by the buyer for these items')?.replace(/\s/gu, ' ')).toBe(
+      `${sign}25.00`,
+    );
     expect(sheet.textContent).toContain('ABN 51 824 753 556');
     expect(sheet.textContent).toMatch(/The delivery \(.*9\.90\) is supplied by Mondapac/u);
     expect(within(sheet).queryByText('Buyer')).toBeNull();
