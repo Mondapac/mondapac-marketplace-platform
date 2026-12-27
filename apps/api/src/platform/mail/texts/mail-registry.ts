@@ -862,7 +862,7 @@ export const registeredMailId = (id: string): RegisteredMailId | null =>
 
 /**
  * The mails with typed parts whose texts have translation keys: those to a customer. The account mails of
- * `identity` are sent in the Market's language until email texts plan PR 1.4.
+ * `identity` read them through `MAIL_TRANSLATIONS`.
  */
 export const TRANSLATED_MAILS = {
   ...ORDER_MAILS,

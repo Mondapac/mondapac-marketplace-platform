@@ -334,6 +334,7 @@ export class FakeOrderWallet implements Pick<
   | 'releaseHold'
   | 'returnCredit'
   | 'ownSpendableCredit'
+  | 'ownSpendConfirmLimit'
   | 'holdOwnCredit'
   | 'releaseOwnCredit'
   | 'ownPromoCreditSpent'
@@ -346,6 +347,15 @@ export class FakeOrderWallet implements Pick<
     return Promise.resolve(
       this.promoSpent === null ? err({ code: 'wallet.disabled' }) : ok(this.promoSpent),
     );
+  }
+
+  /** Above this much in a day the buyer confirms again; null: the number could not be read. */
+  confirmAbove: Money | null = { amount: 20000n, currency: 'AUD' };
+
+  ownSpendConfirmLimit(): Promise<Result<Money, WalletFailure>> {
+    return this.confirmAbove === null
+      ? Promise.reject(new Error('connection lost'))
+      : Promise.resolve(ok(this.confirmAbove));
   }
 
   /** What the buyer may spend (null: no hold is possible); holds and releases move it. */

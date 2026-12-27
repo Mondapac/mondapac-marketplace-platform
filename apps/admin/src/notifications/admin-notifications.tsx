@@ -36,6 +36,7 @@ import {
   CAMPAIGN_BUDGET_ALERT,
   ORDER_CREDIT_STUCK,
   WALLET_BOOKS_MISMATCH,
+  WALLET_LIMIT_CHANGED,
   CANCELS_HELD,
   EMAIL_CODE_CAP,
   PLATFORM_IMPORT_FINISHED,
@@ -92,6 +93,7 @@ const LOOK: Readonly<
   [MAIL_TEXT_CHANGED]: { icon: 'alert-circle', tone: 'attention', category: 'emails' },
   [CAMPAIGN_BUDGET_ALERT]: { icon: 'tag', tone: 'attention', category: 'campaigns' },
   [WALLET_BOOKS_MISMATCH]: { icon: 'wallet', tone: 'attention', category: 'wallet' },
+  [WALLET_LIMIT_CHANGED]: { icon: 'wallet', tone: 'attention', category: 'wallet' },
   [CANCELS_HELD]: { icon: 'alert-circle', tone: 'attention', category: 'orders' },
   [EMAIL_CODE_CAP]: { icon: 'alert-circle', tone: 'attention', category: 'sign-in' },
   [ORDER_CREDIT_STUCK]: { icon: 'wallet', tone: 'attention', category: 'wallet' },
@@ -176,7 +178,9 @@ function hrefOf(notice: AdminNotice): string | null {
     return `/orders/${notice.params.orderId}`;
   }
   if (notice.kind === LAW_RULE_RISK) return LAW_RULES_HREF;
-  if (notice.kind === WALLET_BOOKS_MISMATCH) return '/settings/wallet';
+  if (notice.kind === WALLET_BOOKS_MISMATCH || notice.kind === WALLET_LIMIT_CHANGED) {
+    return '/settings/wallet';
+  }
   if (notice.kind === EMAIL_CODE_CAP) return BUYER_SIGN_IN_HREF;
   if (notice.kind === MAIL_TEXT_CHANGED) return emailOfTextHref(notice.params.textId);
   if (notice.kind === CANCELS_HELD) {
@@ -349,6 +353,13 @@ export function AdminNotifications({
         return t.rich('kind.wallet-books-mismatch', {
           strong,
           mismatches: notice.params.mismatches ?? 0,
+        });
+      case WALLET_LIMIT_CHANGED:
+        return t.rich('kind.wallet-limit-changed', {
+          strong,
+          // ICU select keys take no dash.
+          setting: (notice.params.setting ?? 'other').replaceAll('-', '_'),
+          news: notice.params.news ?? 'other',
         });
       case MAIL_TEXT_CHANGED:
         return t.rich('kind.mail-text-changed', {

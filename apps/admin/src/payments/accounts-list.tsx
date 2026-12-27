@@ -79,12 +79,15 @@ const withSearch = (current: Query, text: string): Query =>
  * (personal and shared) are tabs after the built-in ones.
  */
 export function AccountsList({
+  initialView = 'all',
   paging,
   accountId,
   marketId,
   zone,
   csrfToken,
 }: {
+  /** The view a link opens (`?status=`). */
+  readonly initialView?: View;
   /** The Market's "List paging" setting, Previous and next when it could not be read. */
   readonly paging: ListPagingMode;
   readonly accountId: string;
@@ -101,7 +104,7 @@ export function AccountsList({
   const locale = useLocale();
   const router = useRouter();
   const list = useSuperListQuery<Query>({
-    defaultQuery: DEFAULT_QUERY,
+    defaultQuery: { ...DEFAULT_QUERY, view: initialView },
     forView,
     withView,
     searchOf,

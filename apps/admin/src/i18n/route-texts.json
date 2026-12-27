@@ -400,7 +400,7 @@
     "identity.role"
   ],
   "(shell)/settings/fleets": ["confirm-remove", "fleets"],
-  "(shell)/settings/wallet": ["settings.danger", "wallet"],
+  "(shell)/settings/wallet": ["limits", "settings.danger", "wallet"],
   "(shell)/system-requests": ["identity.members.role", "identity.role", "system-requests"],
   "(shell)/seller-referral": [
     "bulk-decide",

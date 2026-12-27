@@ -31,6 +31,8 @@ import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import { WALLET_AUDIT_ACTIONS } from '../domain/audit';
+import type { WalletLimits } from './ports/wallet-policy';
+import { startingLimitsReader } from './testing/starting-limits';
 import { ConfigWalletPolicy } from '../infrastructure/config-wallet-policy';
 import {
   approveAdminCredit,
@@ -100,6 +102,8 @@ describe.each([['AU'], ['ZZ']] as const)('admin credit issuance in market %s', (
 
   let clock: FixedClock;
   let denyKeys: boolean;
+  /** The numbers an admin changed; read at every call. */
+  let changed: Partial<WalletLimits>;
   let gate: ReturnType<typeof createUseCaseGate>;
   let wallet: MemoryWallet;
   let setting: MemoryMarketSetting;
@@ -131,6 +135,7 @@ describe.each([['AU'], ['ZZ']] as const)('admin credit issuance in market %s', (
     seq = 0;
     clock = new FixedClock(T0);
     denyKeys = false;
+    changed = {};
     gate = createUseCaseGate(markets, {
       check: (): Promise<AccessDecision> =>
         Promise.resolve(
@@ -164,6 +169,7 @@ describe.each([['AU'], ['ZZ']] as const)('admin credit issuance in market %s', (
       wallet,
       settings: setting,
       policy: new ConfigWalletPolicy(markets),
+      limits: startingLimitsReader(new ConfigWalletPolicy(markets), () => changed),
       review,
       audit,
       ids: new SequenceIdGenerator(clock),
@@ -357,6 +363,44 @@ describe.each([['AU'], ['ZZ']] as const)('admin credit issuance in market %s', (
       expect(await issue(1n)).toEqual({ ok: false, error: { code: 'wallet.cap-exceeded' } });
       expect(stepUpAsked).toEqual([]);
       expect(credits.rows.size).toBe(0);
+    });
+  });
+
+  describe('the numbers an admin changed', () => {
+    it('a lower cap for one credit sends it to a second admin', async () => {
+      changed = { adminIssueCapMinor: issueCap - 1n };
+      expect(await issue(issueCap)).toMatchObject({
+        ok: true,
+        value: { status: 'pending', approvalReason: 'issue-cap' },
+      });
+      expect(await issue(issueCap - 1n)).toMatchObject({ ok: true, value: { status: 'granted' } });
+    });
+
+    it('a lower cap for the day counts what was given before it', async () => {
+      expect(await issue(issueCap)).toMatchObject({ ok: true, value: { status: 'granted' } });
+      changed = { adminDailyCapMinor: issueCap };
+      expect(await issue(1n)).toMatchObject({
+        ok: true,
+        value: { status: 'pending', approvalReason: 'daily-cap' },
+      });
+    });
+
+    it('a request keeps the expiry it was made with', async () => {
+      const first = await pendingOf(issueCap + 1n);
+      changed = { adminRequestExpiryDays: expiryDays + 1 };
+      const second = await pendingOf(issueCap + 1n);
+      const start = T0.toZonedDateTimeISO(config.timezone);
+      expect([credits.rows.get(first.id)!.expiresAt, second.expiresAt]).toEqual([
+        start.add({ days: expiryDays }).toInstant(),
+        start.add({ days: expiryDays + 1 }).toInstant(),
+      ]);
+    });
+
+    it('gives nothing while they cannot be read', async () => {
+      deps = { ...deps, limits: { inForceAt: () => Promise.reject(new Error('down')) } };
+      await expect(issue(1n)).rejects.toThrow('down');
+      expect(credits.rows.size).toBe(0);
+      expect(wallet.journals).toHaveLength(0);
     });
   });
 

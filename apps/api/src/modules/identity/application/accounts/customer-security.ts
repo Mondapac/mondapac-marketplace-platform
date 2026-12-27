@@ -20,6 +20,7 @@ import {
 } from '../../domain/audit';
 import { OneTimeLink } from '../../domain/one-time-link';
 import { sessionIsLive, type SessionRevokedReason } from '../../domain/session';
+import { pageLanguageOf } from '../../domain/page-language';
 import type { AccountRepository } from '../ports/account.repository';
 import type { OneTimeLinkRepository } from '../ports/one-time-link.repository';
 import type { SessionRepository } from '../ports/session.repository';
@@ -304,6 +305,8 @@ export async function sendCustomerPasswordReset(
         if (!account.isEmailVerified || account.state.status !== 'active') {
           return err({ code: 'account.not-eligible' });
         }
+        // An admin asks, not a visitor: the mail is in the language the customer keeps.
+        const language = pageLanguageOf(account.state.locale);
         const found = await deps.links.findFor(market, accountId, 'reset-password');
         let link: OneTimeLink;
         if (found === null) {
@@ -314,6 +317,7 @@ export async function sendCustomerPasswordReset(
             purpose: 'reset-password',
             now,
             notify: true,
+            language,
           });
           await deps.links.add(market, link);
         } else {
@@ -322,7 +326,7 @@ export async function sendCustomerPasswordReset(
             return err({ code: 'password-reset.recently-requested' });
           }
           link = found;
-          link.requestAgain(now, true);
+          link.requestAgain(now, true, language);
           await deps.links.save(market, link);
         }
         await deps.outbox.append(context, link.pendingEvents);

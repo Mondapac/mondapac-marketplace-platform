@@ -28,9 +28,11 @@ import {
   AccountPasswordChanged,
   CreditConfirmationRequested,
   EmailSignInCodeRequested,
+  EmailSignInCodeRequestedV2,
   InvitationIssued,
   InvitationIssuedV2,
   OneTimeLinkRequested,
+  OneTimeLinkRequestedV2,
   SecondFactorChanged,
   SellerAccessApproved,
   SellerAccessRejected,
@@ -40,11 +42,18 @@ import {
   SellerRegistered,
   SellerSignUpCodeRequested,
   SignUpRepeated,
+  SignUpRepeatedV2,
 } from '../../domain/events';
 
 /** The subscriber names: also the `handler` of `identity.inbox` (data design 3.8). */
 export const LINK_MAIL_SUBSCRIBER = 'identity.link-mail';
 export const EXISTING_ACCOUNT_MAIL_SUBSCRIBER = 'identity.existing-account-mail';
+/** Email texts plan PR 1.4: the `v2` events, which carry the language of the visitor's page. */
+export const LINK_MAIL_IN_LANGUAGE_SUBSCRIBER = 'identity.link-mail-in-language';
+export const EXISTING_ACCOUNT_MAIL_IN_LANGUAGE_SUBSCRIBER =
+  'identity.existing-account-mail-in-language';
+export const EMAIL_SIGN_IN_CODE_MAIL_IN_LANGUAGE_SUBSCRIBER =
+  'identity.email-sign-in-code-mail-in-language';
 export const WELCOME_MAIL_SUBSCRIBER = 'identity.welcome-mail';
 export const PASSWORD_CHANGED_MAIL_SUBSCRIBER = 'identity.password-changed-mail';
 /** Profile package 4 (Hassan's follow-up): the notice after "sign out of all other devices". */
@@ -137,6 +146,22 @@ export function identityMailSubscriptions(
       },
     }),
     subscription({
+      name: EMAIL_SIGN_IN_CODE_MAIL_IN_LANGUAGE_SUBSCRIBER,
+      event: EmailSignInCodeRequestedV2,
+      async handle(event, delivery, context) {
+        const result = await sendEmailSignInCodeMail.execute(context, {
+          delivery,
+          codeId: event.payload.codeId,
+          language: event.payload.language,
+        });
+        if (!result.ok) {
+          throw new Error(
+            `${EMAIL_SIGN_IN_CODE_MAIL_IN_LANGUAGE_SUBSCRIBER} refused: ${result.error.code}`,
+          );
+        }
+      },
+    }),
+    subscription({
       name: SELLER_SIGN_UP_CODE_MAIL_SUBSCRIBER,
       event: SellerSignUpCodeRequested,
       async handle(event, delivery, context) {
@@ -215,6 +240,22 @@ export function identityMailSubscriptions(
       },
     }),
     subscription({
+      name: LINK_MAIL_IN_LANGUAGE_SUBSCRIBER,
+      event: OneTimeLinkRequestedV2,
+      async handle(event, delivery, context) {
+        const result = await sendLinkMail.execute(context, {
+          delivery,
+          linkId: event.payload.linkId,
+          accountId: event.payload.accountId,
+          purpose: event.payload.purpose,
+          aggregateVersion: event.aggregateVersion,
+          language: event.payload.language,
+        });
+        if (!result.ok)
+          throw new Error(`${LINK_MAIL_IN_LANGUAGE_SUBSCRIBER} refused: ${result.error.code}`);
+      },
+    }),
+    subscription({
       name: EXISTING_ACCOUNT_MAIL_SUBSCRIBER,
       event: SignUpRepeated,
       async handle(event, delivery, context) {
@@ -226,6 +267,24 @@ export function identityMailSubscriptions(
         });
         if (!result.ok) {
           throw new Error(`${EXISTING_ACCOUNT_MAIL_SUBSCRIBER} refused: ${result.error.code}`);
+        }
+      },
+    }),
+    subscription({
+      name: EXISTING_ACCOUNT_MAIL_IN_LANGUAGE_SUBSCRIBER,
+      event: SignUpRepeatedV2,
+      async handle(event, delivery, context) {
+        const result = await sendExistingAccountMail.execute(context, {
+          delivery,
+          accountId: event.payload.accountId,
+          cause: event.payload.cause,
+          occurredAt: event.occurredAt,
+          language: event.payload.language,
+        });
+        if (!result.ok) {
+          throw new Error(
+            `${EXISTING_ACCOUNT_MAIL_IN_LANGUAGE_SUBSCRIBER} refused: ${result.error.code}`,
+          );
         }
       },
     }),

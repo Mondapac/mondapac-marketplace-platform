@@ -1940,6 +1940,7 @@
   { "name": "tax.reverse-refund-tax-for-system", "rule": "system" },
   { "name": "wallet.admin-credits-by-id", "rule": "system" },
   { "name": "wallet.admin-credits-given", "rule": "system" },
+  { "name": "wallet.announce-wallet-limits", "rule": "system" },
   { "name": "wallet.balance-of", "rule": "system" },
   { "name": "wallet.capture-hold", "rule": "system" },
   { "name": "wallet.claw-back-credit", "rule": "system" },
@@ -1955,6 +1956,11 @@
   },
   {
     "name": "wallet.own-promo-credit-spent",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
+  {
+    "name": "wallet.own-spend-confirm-limit",
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"
   },

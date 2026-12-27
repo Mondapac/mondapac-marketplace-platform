@@ -38,6 +38,7 @@ import {
   EmailCodeVerified,
   EmailCodeVerifyRequest,
 } from './customer-email-code.dto';
+import { splitPageLanguage } from './page-language.request';
 
 /** The code cookie of the browser that asked (`__Host-`: this host, HTTPS, path /). */
 export const emailCodeCookieName = (marketId: MarketId): string =>
@@ -93,7 +94,8 @@ export class CustomerEmailCodeController {
     summary: 'Send a sign-in code to an email address',
     description:
       'The answer is the same for every address, with or without an account. A six-digit code ' +
-      'is mailed (the same mail either way) that works for a few minutes and only in this ' +
+      'is mailed (the same mail either way, in the language of the page when the request names ' +
+      'it) that works for a few minutes and only in this ' +
       'browser; a new code replaces the earlier one. Mail is counted per address, per origin and ' +
       'per Market (the sign-up popup may use only its share of the Market’s number); above a ' +
       'limit, or within the resend gap, no mail goes and the answer is still ' +
@@ -212,7 +214,9 @@ export class CustomerEmailCodeController {
     if (request.is('application/json') !== 'application/json') {
       return fail(415, 'request.body-unsupported');
     }
-    const parsed = parseStartBody(body);
+    const page = splitPageLanguage(body);
+    if (!page.ok) return fail(400, 'validation.failed', { fields: page.fields });
+    const parsed = parseStartBody(page.rest);
     if (Array.isArray(parsed)) return fail(400, 'validation.failed', { fields: parsed });
     const { email, source } = parsed as ParsedStart;
     const origin = clientOriginOf(clientAddressFrom(request));
@@ -220,6 +224,7 @@ export class CustomerEmailCodeController {
     const result = await this.startEmailSignIn.execute(context, {
       email,
       source,
+      language: page.language,
       origin,
       browserToken: this.browserToken(context.market.marketId, request),
     });
