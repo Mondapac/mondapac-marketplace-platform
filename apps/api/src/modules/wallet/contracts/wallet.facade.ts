@@ -234,6 +234,13 @@ export interface WalletFacade {
   ownSpendableCredit(context: CallContext): Promise<Result<SpendableCredit | null, WalletFailure>>;
 
   /**
+   * Above how much credit within 24 hours the calling customer must have confirmed the spend lately
+   * (marketing 3.1e): the number in force now. Rule `own-resources`, customers only. A failed read
+   * throws or is refused: the caller takes no credit then.
+   */
+  ownSpendConfirmLimit(context: CallContext): Promise<Result<Money, WalletFailure>>;
+
+  /**
    * What came to the calling customer's credit and what left it, newest first (marketing plan PR 3.9).
    * Rule and refusal of an acting-as session as {@link holdOwnCredit}; reads work in every state but
    * off (`wallet.disabled`). `limit` is 1 to 100. A row can be zero: credit given back after it expired.

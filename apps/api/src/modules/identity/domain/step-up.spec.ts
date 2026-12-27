@@ -137,6 +137,9 @@ describe('the audit key list', () => {
       'wallet.credit.issue',
       'wallet.credit.settle',
       'wallet.settings.change',
+      'wallet.limit.change',
+      'wallet.limit.approve',
+      'wallet.limit.cancel',
     ]);
     for (const action of admin)
       expect(action).toMatchObject({ locked: true, defaultRequired: true });

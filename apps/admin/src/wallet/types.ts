@@ -5,6 +5,14 @@ import type { LastChangedValue } from '@mondapac/ui';
 
 export const SETTINGS_VIEW = 'wallet.settings.view';
 export const SETTINGS_MANAGE = 'wallet.settings.manage';
+/** Changing the limits and times of the wallet: Platform Administrators only. */
+export const LIMITS_MANAGE = 'wallet.limits.manage';
+export const WALLET_LIMITS_PATH = 'wallet/admin/limits';
+export const WALLET_LIMIT_ACTIONS = {
+  change: 'wallet.limit.change',
+  approve: 'wallet.limit.approve',
+  cancel: 'wallet.limit.cancel',
+} as const;
 export const CREDIT_VIEW = 'wallet.credit.view';
 export const CREDIT_ISSUE = 'wallet.credit.issue';
 export const CREDIT_SETTLE = 'wallet.credit.settle';

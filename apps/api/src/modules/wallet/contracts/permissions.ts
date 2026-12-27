@@ -24,6 +24,17 @@ export const WALLET_SETTINGS_MANAGE = definePermission('wallet', {
 });
 
 /**
+ * Change the wallet's numbers (most credit, expiry, the caps of an admin's credit), approve or cancel a
+ * change (commission, payouts and money settings, PR 6). Apart from the switch's key, so a role that may
+ * pause the wallet cannot raise a cap. Reading them takes `wallet.settings.view`.
+ */
+export const WALLET_LIMITS_MANAGE = definePermission('wallet', {
+  key: 'wallet.limits.manage',
+  scope: 'platform',
+  protected: true,
+});
+
+/**
  * See admin credit requests and a customer's wallet for the issuing screen (package 2a). Protected:
  * money issued by the platform, so only the Platform Administrator holds it, or a custom platform
  * role that a Platform Administrator grants.
@@ -77,6 +88,7 @@ export const WALLET_PERMISSIONS = declarePermissions('wallet', [
   WALLET_CREDIT_ISSUE,
   WALLET_CREDIT_SETTLE,
   WALLET_CREDIT_VIEW,
+  WALLET_LIMITS_MANAGE,
   WALLET_SETTINGS_MANAGE,
   WALLET_SETTINGS_VIEW,
   WALLET_SAVED_FILTER_SHARE,

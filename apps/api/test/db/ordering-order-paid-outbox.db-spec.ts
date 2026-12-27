@@ -54,6 +54,7 @@ import {
   FakeShipping,
   FakeShipToCipher,
   FakeTax,
+  FakePlatformDiscountTax,
   FakeTaxCategories,
   NO_AUDIT,
   NO_REFUNDS,
@@ -120,6 +121,7 @@ describe.each(TEST_MARKETS)(
         commissionRewards: new FakeCommissionRewards(),
         tax: new FakeTax(),
         taxCategories: new FakeTaxCategories('taxable'),
+        platformDiscountTax: new FakePlatformDiscountTax(),
         products: new FakeOrderProducts(),
         orderSources: new FakeOrderSources(),
         promotions: new FakePromotions(),
@@ -185,6 +187,8 @@ describe.each(TEST_MARKETS)(
         cancelledAt: null,
         version: 1,
         taxStrategyId: null,
+        platformRegistered: null,
+        platformRegistrationPeriodId: null,
         // A ciphertext the database accepts; the carrier test opens it with {@link openedShipTo}.
         shipToSealed: scheduled ? `v1.ship-to-of-${orderId}` : null,
         sellerOrders: sellerOrderIds.map((id, index) => ({

@@ -6,6 +6,7 @@ import {
 } from './admin-credit';
 import { REFUND_OUTCOMES } from './credit-settlement';
 import { RETURN_REASONS } from './return-reasons';
+import { WALLET_LIMIT_SETTINGS } from './wallet-limits';
 import { WALLET_STATUS_REASONS, WALLET_STATUSES } from './wallet-status';
 
 // The audited action of wallet (the Market switch), registered at boot with
@@ -174,6 +175,53 @@ export const CustomerCreditSettled = defineAuditAction({
   },
 });
 
+/** The audit target type of a change of one of the wallet's numbers; the target id is the change's. */
+export const WALLET_LIMIT_TARGET = 'wallet.limit-version';
+
+/** Minor units of the Market currency, days or months, by setting. The reason's text stays on the row. */
+const limitBefore = {
+  setting: auditField.enumOf(WALLET_LIMIT_SETTINGS),
+  amount: auditField.integer(),
+};
+const limitAfter = {
+  amount: auditField.integer(),
+  startsAt: auditField.optional(auditField.instant()),
+  reasonGiven: auditField.boolean(),
+  ...stepUp,
+};
+
+/** An admin asked for another number; no start yet when a second admin has to approve it. */
+export const WalletLimitRequested = defineAuditAction({
+  action: 'wallet.limit.requested',
+  targetType: WALLET_LIMIT_TARGET,
+  actors: ['authenticated'],
+  before: limitBefore,
+  after: { ...limitAfter, needsApproval: auditField.boolean() },
+});
+
+/** A second admin approved a higher cap of the credit an admin gives; it starts after the wait. */
+export const WalletLimitApproved = defineAuditAction({
+  action: 'wallet.limit.approved',
+  targetType: WALLET_LIMIT_TARGET,
+  actors: ['authenticated'],
+  before: limitBefore,
+  after: {
+    amount: auditField.integer(),
+    startsAt: auditField.optional(auditField.instant()),
+    requestedBy: auditField.id(),
+    ...stepUp,
+  },
+});
+
+/** An admin cancelled a change before its start; `after` holds the number that stays. */
+export const WalletLimitCancelled = defineAuditAction({
+  action: 'wallet.limit.cancelled',
+  targetType: WALLET_LIMIT_TARGET,
+  actors: ['authenticated'],
+  before: { ...limitBefore, startsAt: auditField.optional(auditField.instant()) },
+  after: { amount: auditField.integer(), reasonGiven: auditField.boolean(), ...stepUp },
+});
+
 export const WALLET_AUDIT_ACTIONS = [
   WalletStatusChanged,
   WalletStatusReverted,
@@ -184,4 +232,7 @@ export const WALLET_AUDIT_ACTIONS = [
   AdminCreditExpired,
   OrderCreditReturned,
   CustomerCreditSettled,
+  WalletLimitRequested,
+  WalletLimitApproved,
+  WalletLimitCancelled,
 ] as const;

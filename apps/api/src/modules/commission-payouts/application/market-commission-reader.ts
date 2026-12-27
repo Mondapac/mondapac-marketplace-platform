@@ -19,7 +19,7 @@ const orFirst = <T>(stored: readonly DatedValue<T>[], first: T): readonly DatedV
 export class MarketCommissionReader {
   constructor(
     private readonly policy: CommissionPolicy,
-    private readonly stored: MarketCommissionRepository,
+    private readonly stored: Pick<MarketCommissionRepository, 'versions'>,
   ) {}
 
   /** Null when the Market has no commission settings: rates are unavailable (fail closed). */

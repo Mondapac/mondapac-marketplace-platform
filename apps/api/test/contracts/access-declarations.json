@@ -396,6 +396,7 @@
     "whenSellerNotApproved": "allow"
   },
   { "name": "commission-payouts.delivery-credits", "rule": "system" },
+  { "name": "commission-payouts.due-commission-announcements", "rule": "system" },
   {
     "name": "commission-payouts.export-own-payouts",
     "rule": "permissions",
@@ -433,6 +434,7 @@
   },
   { "name": "commission-payouts.place-seller-suspended-hold", "rule": "system" },
   { "name": "commission-payouts.reconcile-instructions", "rule": "system" },
+  { "name": "commission-payouts.record-market-commission-starts", "rule": "system" },
   { "name": "commission-payouts.record-refund", "rule": "system" },
   { "name": "commission-payouts.record-seller-cashback", "rule": "system" },
   { "name": "commission-payouts.record-seller-cashback-return", "rule": "system" },
@@ -445,6 +447,7 @@
   { "name": "commission-payouts.seller-order-payout-anchor", "rule": "system" },
   { "name": "commission-payouts.seller-order-release", "rule": "system" },
   { "name": "commission-payouts.seller-orders-lost-to-disputes", "rule": "system" },
+  { "name": "commission-payouts.sellers-with-own-rate", "rule": "system" },
   { "name": "commission-payouts.settle-reward-holds", "rule": "system" },
   { "name": "commission-payouts.stale-reward-holds", "rule": "system" },
   { "name": "commission-payouts.sync-dispute", "rule": "system" },
@@ -1199,6 +1202,7 @@
   { "name": "notifications.send-campaign-mail", "rule": "system" },
   { "name": "notifications.send-campaign-push", "rule": "system" },
   { "name": "notifications.send-cart-reminders", "rule": "system" },
+  { "name": "notifications.send-commission-change-notices", "rule": "system" },
   { "name": "notifications.send-first-product-live-mail", "rule": "system" },
   { "name": "notifications.send-item-unavailable-refund-mail", "rule": "system" },
   { "name": "notifications.send-mail-text-notice", "rule": "system" },
@@ -1616,6 +1620,7 @@
   { "name": "sellers.apply-signup-cultures", "rule": "system" },
   { "name": "sellers.approved-seller-zones", "rule": "anonymous" },
   { "name": "sellers.approved-seller-zones-system", "rule": "system" },
+  { "name": "sellers.approved-sellers", "rule": "system" },
   { "name": "sellers.backfill-seller-files", "rule": "system" },
   { "name": "sellers.blog-access", "rule": "anonymous" },
   { "name": "sellers.blog-access-system", "rule": "system" },
@@ -1811,6 +1816,8 @@
   { "name": "settings.read-cart-mode", "rule": "anonymous" },
   { "name": "settings.read-food-data-settings", "rule": "anonymous" },
   { "name": "settings.read-food-data-settings-system", "rule": "system" },
+  { "name": "settings.read-law-rule", "rule": "anonymous" },
+  { "name": "settings.read-law-rule-system", "rule": "system" },
   {
     "name": "settings.read-list-paging",
     "rule": "own-resources",
@@ -1930,10 +1937,12 @@
   { "name": "tax.purge-adviser-letters", "rule": "system" },
   { "name": "tax.read-open-topics", "rule": "anonymous" },
   { "name": "tax.read-open-topics-for-system", "rule": "system" },
+  { "name": "tax.read-own-tax-status", "rule": "system" },
   { "name": "tax.reverse-refund-tax", "rule": "anonymous" },
   { "name": "tax.reverse-refund-tax-for-system", "rule": "system" },
   { "name": "wallet.admin-credits-by-id", "rule": "system" },
   { "name": "wallet.admin-credits-given", "rule": "system" },
+  { "name": "wallet.announce-wallet-limits", "rule": "system" },
   { "name": "wallet.balance-of", "rule": "system" },
   { "name": "wallet.capture-hold", "rule": "system" },
   { "name": "wallet.claw-back-credit", "rule": "system" },
@@ -1949,6 +1958,11 @@
   },
   {
     "name": "wallet.own-promo-credit-spent",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
+  {
+    "name": "wallet.own-spend-confirm-limit",
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"
   },

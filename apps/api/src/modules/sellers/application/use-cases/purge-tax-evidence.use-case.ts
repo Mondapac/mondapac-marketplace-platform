@@ -36,7 +36,8 @@ export interface PurgedTaxEvidence {
  * `sellers.purge-tax-evidence` (ADR-0073 decision 10.4), system actor, one Market per run: removes
  * prepared changes past their half hour, files that no change took within a day, and the content of
  * files whose period ended longer ago than the Market's retention period. The row of the last kind
- * stays with the time it was emptied. A Market without a retention period keeps its files. An
+ * stays with the time it was emptied. A Market without a retention
+ * period, or whose rule cannot be read, keeps its files; every run reads the rule again. An
  * unused file loses its row first, so that a change that takes it meanwhile keeps both; an object
  * left behind by a failure cannot be read, because its key went with the row. An expired file loses
  * its object first, so that a failure is tried again by the next run. One file never stops the others.
@@ -60,7 +61,7 @@ export class PurgeTaxEvidence extends UseCase<void, PurgedTaxEvidence, never> {
     const { market } = context;
     const { unitOfWork, taxRecords, taxEvidence, taxEvidencePolicy, clock } = this.deps;
     const now = clock.now();
-    const days = taxEvidencePolicy.retentionDays(market);
+    const days = await taxEvidencePolicy.retentionDays(context);
 
     const swept = await unitOfWork.run(market, async () =>
       ok(await taxRecords.purgeDrafts(market, now.subtract({ minutes: TAX_DRAFT_MINUTES }))),

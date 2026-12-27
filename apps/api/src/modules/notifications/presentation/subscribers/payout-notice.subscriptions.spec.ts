@@ -4,6 +4,7 @@ import type { SubscriberContext } from '../../../../platform/events/event-subscr
 import type { RecordAdminReviewNotice } from '../../application/use-cases/record-admin-review-notice.use-case';
 import type { RecordSellerNotice } from '../../application/use-cases/record-seller-notice.use-case';
 import {
+  ADMIN_COMMISSION_CHANGE_NOTICE_SUBSCRIBER,
   ADMIN_REINSTATED_HOLD_NOTICE_SUBSCRIBER,
   payoutNoticeSubscriptions,
   SELLER_PAYOUT_TERMS_NOTICE_SUBSCRIBER,
@@ -66,11 +67,28 @@ describe('payout notice subscriptions', () => {
     ]);
   });
 
+  it("turns a decision about the Market's commission into an admin notice of codes only", async () => {
+    const { seen, named } = subscriptions();
+    const payload = { versionId: IDS.decisionId, setting: 'general-rate', decision: 'scheduled' };
+    await named(ADMIN_COMMISSION_CHANGE_NOTICE_SUBSCRIBER).handle(
+      { payload } as never,
+      delivery,
+      context,
+    );
+    const item = {
+      kind: 'admin.commission-change',
+      setting: 'general-rate',
+      decision: 'scheduled',
+    };
+    expect(seen.admin).toEqual([{ delivery, item }]);
+  });
+
   it('throws a refusal so that the delivery is retried', async () => {
     const { named } = subscriptions(true);
     for (const name of [
       SELLER_PAYOUT_TERMS_NOTICE_SUBSCRIBER,
       ADMIN_REINSTATED_HOLD_NOTICE_SUBSCRIBER,
+      ADMIN_COMMISSION_CHANGE_NOTICE_SUBSCRIBER,
     ]) {
       await expect(
         named(name).handle({ payload: IDS } as never, delivery, context),

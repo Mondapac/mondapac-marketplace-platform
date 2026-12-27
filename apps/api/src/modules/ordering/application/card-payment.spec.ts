@@ -30,6 +30,7 @@ import {
   FakeShipping,
   FakeShipToCipher,
   FakeTax,
+  FakePlatformDiscountTax,
   FakeTaxCategories,
   MemoryOrders,
   MemoryPickupCodes,
@@ -164,6 +165,7 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
       commissionRewards: new FakeCommissionRewards(),
       tax: new FakeTax(),
       taxCategories: new FakeTaxCategories(code === 'AU' ? 'taxable' : 'zz_standard'),
+      platformDiscountTax: new FakePlatformDiscountTax(),
       products: new FakeOrderProducts(),
       orderSources,
       promotions,
@@ -351,7 +353,8 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
       wallet = new FakeOrderWallet();
       guard = new FakeCreditGuard();
       wallet.spendable = money(1000n, currency);
-      switchedTo({ minimumCardMinor: MINIMUM, confirmAboveMinor: CONFIRM_ABOVE });
+      wallet.confirmAbove = money(CONFIRM_ABOVE, currency);
+      switchedTo({ minimumCardMinor: MINIMUM });
     });
     const nothingHappened = () => {
       expect(orders.rows.size).toBe(0);
@@ -446,7 +449,7 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
         err({ code: 'ordering.credit-changed', credit: null }),
       );
       wallet.down = true;
-      switchedTo({ minimumCardMinor: MINIMUM, confirmAboveMinor: CONFIRM_ABOVE });
+      switchedTo({ minimumCardMinor: MINIMUM });
       expect(await withCredit(1000n)).toEqual(err({ code: 'ordering.check-unavailable' }));
       nothingHappened();
     });
@@ -502,6 +505,13 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
 
       it('refuses the credit when the spending of the day cannot be read', async () => {
         orders.creditSpentSince = () => Promise.reject(new Error('connection lost'));
+        expect(await withCredit(1000n)).toEqual(err({ code: 'ordering.payment-unavailable' }));
+        expect(guard.aboveLimit).toEqual([]);
+        nothingHappened();
+      });
+
+      it('refuses the credit when the limit of a day cannot be read', async () => {
+        wallet.confirmAbove = null;
         expect(await withCredit(1000n)).toEqual(err({ code: 'ordering.payment-unavailable' }));
         expect(guard.aboveLimit).toEqual([]);
         nothingHappened();

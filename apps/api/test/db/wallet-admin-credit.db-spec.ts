@@ -977,6 +977,7 @@ describe.each(TEST_MARKETS)('admin credit in market %s (database)', (code) => {
           outcome?: string | null;
           reference?: string | null;
           customer?: string;
+          ticket?: string;
         } = {},
       ) =>
         sql.query(
@@ -984,7 +985,7 @@ describe.each(TEST_MARKETS)('admin credit in market %s (database)', (code) => {
            customer_account_id, currency, promo_minor, refund_minor, refund_outcome,
            payment_reference, ticket_ref, settled_by_account_id, settled_at, idempotency_key,
            fingerprint)
-           VALUES ($1, $2, 'default', $3, $4, $5, $6, $7, $8, $9, 'SUP-1', $10, now(), $11, $12)`,
+           VALUES ($1, $2, 'default', $3, $4, $5, $6, $7, $8, $9, $13, $10, now(), $11, $12)`,
           [
             newId(),
             code,
@@ -998,8 +999,13 @@ describe.each(TEST_MARKETS)('admin credit in market %s (database)', (code) => {
             newId(),
             `db-settle-${randomUUID()}`,
             'a'.repeat(64),
+            columns.ticket ?? 'SUP-1',
           ],
         );
+      // Immediate CHECKs name themselves; the row alone would fail only at commit.
+      await expect(insert({ ticket: 'SUP-0640-0012-3456' })).rejects.toMatchObject({
+        constraint: 'credit_settlements_ticket_ref_check',
+      });
       // The row alone: no credit left the wallet.
       expect(await code_(insert())).toBe(CHECK);
       expect(await code_(insert({ customer: newId() }))).toBe(CHECK);

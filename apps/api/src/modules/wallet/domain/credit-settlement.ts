@@ -20,7 +20,7 @@ export const partsOf = (lots: readonly Lot[]): CreditParts =>
     { promo: 0n, refund: 0n },
   );
 
-/** The support ticket of the agreement: the same form as the ticket of a deletion request. */
+/** The support ticket of the agreement: the form of a deletion request's ticket, and no long number. */
 const TICKET_REF = /^[A-Za-z0-9][A-Za-z0-9._#/-]{0,63}$/;
 const PAYMENT_REF = /^[A-Za-z0-9][A-Za-z0-9._#/-]{2,63}$/;
 /** As long as the shortest bank account with its branch, or a card number. */

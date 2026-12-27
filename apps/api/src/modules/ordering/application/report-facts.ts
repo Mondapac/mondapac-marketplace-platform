@@ -51,6 +51,14 @@ export function shippedOnTimeOf(
   return compareInstants(handedOver, by) <= 0;
 }
 
+/**
+ * Whether the discounts the platform paid are part of the seller's taxed sale, by the rule frozen on
+ * the order. An order with such a discount and without a rule was placed by a release before the rule,
+ * which taxed the price after the whole discount.
+ */
+const countsAsSale = (order: OrderState): boolean =>
+  order.platformDiscountTax === 'does-not-reduce';
+
 /** The facts of one seller order of `order`, for reporting. Ids and money only. */
 export function sellerOrderReportFacts(
   order: OrderState,
@@ -73,7 +81,7 @@ export function sellerOrderReportFacts(
           line.taxInclusive,
         ),
         taxRateBps: line.taxAmount === null ? null : line.taxRateBps,
-        platformDiscount: line.discountPlatformShare,
+        platformDiscount: countsAsSale(order) ? line.discountPlatformShare : 0n,
       })),
     shipping: reportAmount(
       sellerOrder.shipping - sellerOrder.shippingDiscount,
@@ -111,7 +119,9 @@ export function refundReportFacts(refund: Refund, order: OrderState): RefundRepo
       quantity: line.quantity,
       goods: { amount: line.gross, tax: line.tax },
       taxRateBps: line.taxRateBps,
-      platformDiscount: platformShareOf(orderLine, line.unitsBefore, line.quantity),
+      platformDiscount: countsAsSale(order)
+        ? platformShareOf(orderLine, line.unitsBefore, line.quantity)
+        : 0n,
     });
   }
   return {

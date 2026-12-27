@@ -1,0 +1,80 @@
+import { Temporal } from '@mondapac/shared-kernel';
+import type { Id, MarketContext } from '@mondapac/shared-kernel';
+import type {
+  CommissionPreviewReader,
+  MarketCommissionRepository,
+} from '../../src/modules/commission-payouts/application/ports/market-commission.repository';
+import type {
+  CommissionedSales,
+  MarketCommissionVersion,
+} from '../../src/modules/commission-payouts/domain/market-commission-change';
+
+type VersionId = Id<'MarketCommissionVersion'>;
+
+/** The Market's commission versions in memory, for one Market, with the table's uniqueness. */
+export class MemoryCommissionVersions implements MarketCommissionRepository {
+  rows: MarketCommissionVersion[] = [];
+  readonly starts = new Set<VersionId>();
+  /** Thrown by the next write, as the database would. */
+  refusal: Error | null = null;
+
+  versions(): never {
+    throw new Error('not used here');
+  }
+  live() {
+    return Promise.resolve(this.rows.filter(({ cancelled }) => cancelled === null));
+  }
+  history(_market: MarketContext, limit: number) {
+    const decided = this.rows.filter(({ startsAt }) => startsAt !== null).reverse();
+    return Promise.resolve(decided.slice(0, limit));
+  }
+  find(_market: MarketContext, id: VersionId) {
+    return Promise.resolve(this.rows.find((row) => row.id === id) ?? null);
+  }
+  add(_market: MarketContext, versions: readonly MarketCommissionVersion[]) {
+    if (this.refusal !== null) return Promise.reject(this.refusal);
+    this.rows.push(...versions);
+    return Promise.resolve();
+  }
+  cancel(
+    _market: MarketContext,
+    id: VersionId,
+    cancelled: NonNullable<MarketCommissionVersion['cancelled']>,
+  ) {
+    if (this.refusal !== null) return Promise.reject(this.refusal);
+    this.rows = this.rows.map((row) => (row.id === id ? { ...row, cancelled } : row));
+    return Promise.resolve(true);
+  }
+  startedUnrecorded(_market: MarketContext, now: Temporal.Instant) {
+    const started = this.rows.filter(
+      ({ id, startsAt, cancelled }) =>
+        startsAt !== null &&
+        cancelled === null &&
+        !this.starts.has(id) &&
+        Temporal.Instant.compare(startsAt, now) <= 0,
+    );
+    return Promise.resolve(started);
+  }
+  recordStart(_market: MarketContext, id: VersionId) {
+    const first = !this.starts.has(id);
+    this.starts.add(id);
+    return Promise.resolve(first);
+  }
+}
+
+export class MemoryPreview implements CommissionPreviewReader {
+  sales: CommissionedSales[] = [];
+  ownRate: Id<'Seller'>[] = [];
+  readonly asked: { readonly currency: string; readonly since: string }[] = [];
+
+  salesSince(
+    _market: MarketContext,
+    { currency, since }: { readonly currency: string; readonly since: Temporal.Instant },
+  ) {
+    this.asked.push({ currency, since: since.toString() });
+    return Promise.resolve(this.sales);
+  }
+  ownRateSellers() {
+    return Promise.resolve(this.ownRate);
+  }
+}

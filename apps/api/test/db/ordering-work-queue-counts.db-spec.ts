@@ -87,6 +87,8 @@ describe.each(TEST_MARKETS)('ordering work-queue counts in market %s (database)'
       cancelledAt: null,
       version: 1,
       taxStrategyId: null,
+      platformRegistered: null,
+      platformRegistrationPeriodId: null,
       shipToSealed: null,
       sellerOrders: [
         {
@@ -518,5 +520,34 @@ describe.each(TEST_MARKETS)('ordering work-queue counts in market %s (database)'
       ),
     ).toBe(1);
     expect(await count(unpaid.sellerId, ['2000-01-01T00:00:00Z', '2001-01-01T00:00:00Z'])).toBe(0);
+  });
+
+  it('counts the paid orders of the whole Market placed in some spans of time (tax section PR 1.8)', async () => {
+    const at = Temporal.Instant.from('2001-02-01T00:00:00Z');
+    await sellerOrder(at, {});
+    await sellerOrder(at, {});
+    await sellerOrder(at, {}, undefined, true);
+    const count = (...spans: [string, string][]) =>
+      db.unitOfWork
+        .run(market, async () =>
+          ok(
+            await orders.countOrdersPlacedIn(
+              market,
+              spans.map(([from, to]) => ({
+                from: Temporal.Instant.from(from),
+                to: Temporal.Instant.from(to),
+              })),
+            ),
+          ),
+        )
+        .then((result) => (result.ok ? result.value : null));
+    expect(await count(['2001-02-01T00:00:00Z', '2001-02-02T00:00:00Z'])).toBe(2);
+    expect(await count(['2001-01-01T00:00:00Z', '2001-02-01T00:00:00Z'])).toBe(0);
+    expect(
+      await count(
+        ['2001-01-31T00:00:00Z', '2001-02-02T00:00:00Z'],
+        ['2001-02-01T00:00:00Z', '2001-02-03T00:00:00Z'],
+      ),
+    ).toBe(2);
   });
 });

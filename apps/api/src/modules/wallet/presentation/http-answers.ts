@@ -3,6 +3,7 @@ import type { CallContext } from '@mondapac/shared-kernel';
 import type { Request } from 'express';
 import { conflictDetails } from '../../../platform/audit/change-trail';
 import { ACCESS_DENIED_STATUS } from '../../../platform/authz';
+import { LIMIT_STATUS } from '../../../platform/dated-limits';
 
 // The parts of a wallet route that every route shares: the error format
 // `{ statusCode, code, details? }`, the closed JSON body and the status of each refusal.
@@ -30,6 +31,8 @@ export const WALLET_STATUS: Readonly<Record<string, number>> = Object.freeze({
   // The settlement of a customer's credit before their account is deleted.
   'wallet.balance-changed': 409,
   'wallet.credit-held': 409,
+  // The wallet's numbers (commission, payouts and money settings, PR 6).
+  ...LIMIT_STATUS,
   // The super list export (list 24).
   'batch.too-large': 413,
 });

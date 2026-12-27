@@ -1,6 +1,14 @@
 import type { StepUpActionDeclaration } from '../../../platform/authz';
 
 /**
+ * Scheduling a change of the Market's commission, and cancelling one (ADR-0077). Each binds a subject: the
+ * setting, the new value, its start and the version it follows, or the change that is cancelled. The use
+ * case, which alone knows it, checks and spends the code; `@RequiresStepUp` refuses such actions.
+ */
+export const MARKET_COMMISSION_SCHEDULE_STEP_UP = 'commission-payouts.market-commission.schedule';
+export const MARKET_COMMISSION_CANCEL_STEP_UP = 'commission-payouts.market-commission.cancel';
+
+/**
  * The step-up actions commission-payouts owns (package 6b, its review fix and package 8b). All
  * are admin actions: a platform admin presents a fresh two-step code
  * (`POST identity/admin/step-up/verify`) before setting or removing a seller's commission rate,
@@ -48,4 +56,13 @@ export const COMMISSION_PAYOUTS_STEP_UP_ACTIONS: readonly StepUpActionDeclaratio
     audience: 'admin',
     subjectBound: true,
   },
+  ...[MARKET_COMMISSION_SCHEDULE_STEP_UP, MARKET_COMMISSION_CANCEL_STEP_UP].map(
+    (key): StepUpActionDeclaration => ({
+      key,
+      defaultRequired: true,
+      locked: true,
+      audience: 'admin',
+      subjectBound: true,
+    }),
+  ),
 ];

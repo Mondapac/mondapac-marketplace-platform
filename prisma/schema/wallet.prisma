@@ -250,6 +250,55 @@ model WalletMarketSetting {
   @@schema("wallet")
 }
 
+/// One row is one dated change of one of the wallet's numbers (commission, payouts and money settings,
+/// PR 6); no row means the value of the Market file. Written once; afterwards only approved, cancelled
+/// before its start or announced (guard trigger), and never deleted.
+model WalletLimitVersion {
+  id            String    @id @db.Uuid
+  marketId      String    @map("market_id") @db.VarChar(8)
+  tenantId      String    @map("tenant_id")
+  /// One of the seven numbers (CHECK, with the hard limits of each).
+  setting       String
+  /// Minor units of the Market currency, days or months, by setting.
+  amount        BigInt
+  /// The amount in force when this one was asked for. The direction of a change is checked against it.
+  amountBefore  BigInt    @map("amount_before")
+  /// The change in force when this one was asked for. The ones not cancelled are one chain, so one
+  /// change waits at most (partial index in the migration).
+  supersedesId  String?   @map("supersedes_id") @db.Uuid
+  reason        String
+  requestedAt   DateTime  @map("requested_at") @db.Timestamptz(6)
+  requestedBy   String    @map("requested_by") @db.Uuid
+  needsApproval Boolean   @map("needs_approval")
+  approvedAt    DateTime? @map("approved_at") @db.Timestamptz(6)
+  approvedBy    String?   @map("approved_by") @db.Uuid
+  /// Null until a second admin approved the change.
+  startsAt      DateTime? @map("starts_at") @db.Timestamptz(6)
+  cancelledAt   DateTime? @map("cancelled_at") @db.Timestamptz(6)
+  cancelledBy   String?   @map("cancelled_by") @db.Uuid
+  cancelReason  String?   @map("cancel_reason")
+  /// When the worker told the admins that a change which had waited is in force.
+  announcedAt   DateTime? @map("announced_at") @db.Timestamptz(6)
+
+  supersedes WalletLimitVersion?  @relation("WalletLimitChain", fields: [marketId, setting, supersedesId], references: [marketId, setting, id], onDelete: Restrict, onUpdate: Restrict)
+  followedBy WalletLimitVersion[] @relation("WalletLimitChain")
+
+  @@unique([marketId, setting, id])
+  @@index([marketId, requestedAt(sort: Desc), id(sort: Desc)])
+  @@map("limit_versions")
+  @@schema("wallet")
+}
+
+/// One row per Market: the writers of its numbers queue on it.
+model WalletLimitLock {
+  marketId  String   @id @map("market_id") @db.VarChar(8)
+  tenantId  String   @map("tenant_id")
+  touchedAt DateTime @map("touched_at") @db.Timestamptz(6)
+
+  @@map("limit_locks")
+  @@schema("wallet")
+}
+
 /// One admin credit issue (customer wallet package 2a): `granted` at once within the Market's
 /// caps, or `pending` for a second admin, then `approved`, `rejected` or `expired`. Never deleted;
 /// only a pending row is decided, once (guard trigger). The admin who asked never decides (CHECK).

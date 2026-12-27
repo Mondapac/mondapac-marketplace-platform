@@ -27,6 +27,7 @@ import { MarketRegistry } from '../../../platform/market-config/market-registry'
 import { WALLET_EVENTS } from '../domain/events';
 import { ConfigWalletPolicy } from '../infrastructure/config-wallet-policy';
 import { viewCustomerWallet } from './admin-credit-flow';
+import { startingLimitsReader } from './testing/starting-limits';
 import type { SettleCreditDependencies, SettleCreditInput } from './settle-credit-flow';
 import { GrantCredit } from './use-cases/grant-credit.use-case';
 import { PlaceHold } from './use-cases/place-hold.use-case';
@@ -107,6 +108,7 @@ describe.each([['AU'], ['ZZ']] as const)("settling a customer's credit in market
       wallet,
       settings: setting,
       policy: new ConfigWalletPolicy(markets),
+      limits: startingLimitsReader(new ConfigWalletPolicy(markets)),
       review: new RecordingReview(),
       audit: {
         record: (_context, entry) => {

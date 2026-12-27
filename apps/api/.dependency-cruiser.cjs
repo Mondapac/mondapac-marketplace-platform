@@ -64,6 +64,13 @@ const TAX_TOPICS_READERS = [
   '^src/modules/sellers/seller-tax-topics\\.module\\.ts$',
 ];
 
+// tax's answer whether Mondapac itself is registered (ADR-0073 decision 6). Only the payout run's
+// provider file and adapter import it (rule own-tax-status-contract-is-for-its-readers).
+const OWN_TAX_STATUS_CONTRACT_FILE = '^src/modules/tax/contracts/own-tax-status\\.contract\\.ts$';
+const OWN_TAX_STATUS_READERS = [
+  '^src/modules/commission-payouts/infrastructure/(commission-payouts-providers|own-tax-status-prerequisite)\\.ts$',
+];
+
 const MARKET_EXEMPTION_FILE = '^src/platform/market-context/no-market-context\\.decorator\\.ts$';
 const MARKET_EXEMPTION_IMPORTERS = [
   '^src/platform/market-context/market-context\\.guard\\.ts$',
@@ -692,6 +699,7 @@ module.exports = {
           ASSISTANT_ADMIN_NOTICE_CONTRACT_FILE,
           SELLER_TAX_REGISTRATION_CONTRACT_FILE,
           TAX_TOPICS_CONTRACT_FILE,
+          OWN_TAX_STATUS_CONTRACT_FILE,
         ],
       },
     },
@@ -812,9 +820,26 @@ module.exports = {
           '^src/modules/commission-payouts/usual-commission-binding\\.module\\.ts$',
           '^src/modules/index\\.ts$',
           ...TAX_TOPICS_READERS,
+          ...OWN_TAX_STATUS_READERS,
         ],
       },
       to: { path: '^src/modules/tax/' },
+    },
+    {
+      name: 'own-tax-status-contract-is-for-its-readers',
+      comment:
+        "Only tax itself and the listed files import Mondapac's own tax status (OWN_TAX_STATUS_FACADE): " +
+        'a new reader is a decision with a security review (ADR-0073 decision 6). Checkout reads it in ' +
+        "`TaxAnswer`. tax's barrels do not export it.",
+      severity: 'error',
+      from: {
+        pathNot: [
+          '^src/modules/tax/(?!(?:contracts/)?index\\.ts$)',
+          ...OWN_TAX_STATUS_READERS,
+          '\\.spec\\.ts$',
+        ],
+      },
+      to: { path: OWN_TAX_STATUS_CONTRACT_FILE },
     },
     {
       name: 'tax-topics-contract-is-for-its-readers',
