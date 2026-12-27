@@ -264,7 +264,8 @@ describe('a service without a key', () => {
     expect(guid().type).toBe('password');
     press('Show');
     expect(guid().type).toBe('text');
-    press('Hide');
+    fireEvent.change(guid(), { target: { value: 'x' } });
+    fireEvent.change(guid(), { target: { value: '' } });
     expect(guid().type).toBe('password');
     fireEvent.change(guid(), { target: { value: GUID } });
     press('Test and save');
@@ -337,6 +338,7 @@ describe('a service without a key', () => {
     press('Test and save');
     expect(await screen.findByText(/Someone changed this first/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Replace key' })).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Key' }));
     expect(document.body.innerHTML).not.toContain(GUID);
   });
 
