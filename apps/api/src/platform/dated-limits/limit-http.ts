@@ -9,7 +9,6 @@ import type { LimitFailure } from './limit-flow';
 
 /** The HTTP status of each refusal of a limit, for the status map of a module too. */
 export const LIMIT_STATUS: Readonly<Record<string, number>> = Object.freeze({
-  ...ACCESS_DENIED_STATUS,
   'validation.failed': 400,
   'second-factor.required': 403,
   'second-factor.enrolment-required': 403,
@@ -21,6 +20,8 @@ export const LIMIT_STATUS: Readonly<Record<string, number>> = Object.freeze({
   'limit.second-admin-waiting': 409,
   'limit.second-admin-missing': 409,
 });
+
+const STATUS_OF_NO_ACCESS: Readonly<Record<string, number>> = ACCESS_DENIED_STATUS;
 
 const fail = (status: number, code: string, details?: object) =>
   new HttpException({ statusCode: status, code, ...(details ? { details } : {}) }, status);
@@ -55,7 +56,7 @@ export function limitAnswerOf<T>(
   logger.log({ ...line, outcome: result.ok ? 'ok' : result.error.code });
   if (result.ok) return result.value;
   const { code } = result.error;
-  const status = LIMIT_STATUS[code];
+  const status = LIMIT_STATUS[code] ?? STATUS_OF_NO_ACCESS[code];
   if (status === undefined) {
     logger.error({ ...line, msg: 'limits.unmapped-refusal', code });
     throw fail(500, 'internal');

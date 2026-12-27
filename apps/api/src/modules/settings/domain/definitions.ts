@@ -1218,6 +1218,11 @@ export const SELLER_ANSWER_DAYS_CODE = 'seller-application-answer-days';
  * reads it through the platform's `LiveBusinessRegisterSwitch`.
  */
 export const SELLER_REGISTER_LOOKUP_CODE = 'seller-register-lookup';
+/**
+ * Whether the Market's email goes out through Amazon SES (Connections PR 9). Off: it goes the way it
+ * went before there was a switch. `platform/mail` reads it through `LiveMailSendingSwitch`.
+ */
+export const MAIL_SENDING_CODE = 'mail-sending-ses';
 /** The Seller sign-up page (Settings › Sellers). */
 export const SELLER_SIGN_UP_CODES: readonly string[] = [
   SELLER_SIGN_UP_CODE,
@@ -1457,6 +1462,7 @@ export const ADMIN_ALERT_KINDS = [
   'law-rule-risk',
   'wallet-limit-changed',
   'connection-changed',
+  'mail-delivery-problem',
 ] as const;
 export type AdminAlertKind = (typeof ADMIN_ALERT_KINDS)[number];
 
@@ -2545,6 +2551,13 @@ export const SETTING_DEFINITIONS: readonly SettingDefinition[] = Object.freeze([
     defaultValue: '2',
     // Shown, so that an admin can save over it; the strict read promises no time.
     safeValue: '2',
+  },
+  {
+    code: MAIL_SENDING_CODE,
+    label: 'Send email through Amazon SES',
+    values: SELLER_SIGN_UP_VALUES,
+    defaultValue: 'off',
+    safeValue: 'off',
   },
   {
     code: SELLER_REGISTER_LOOKUP_CODE,

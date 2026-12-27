@@ -93,7 +93,9 @@ export type ConnectionBlock =
   /** This server may not use the service at all; a key it still holds can only be taken away. */
   | 'settings.connection-not-offered'
   /** This server is not told which account at the service is ours. */
-  | 'settings.connection-account-not-set';
+  | 'settings.connection-account-not-set'
+  /** This server lacks its own part of the set-up, which is not a value of the panel. */
+  | 'settings.connection-server-not-ready';
 
 export type ConnectionFailure =
   | SettingsFailure
@@ -226,8 +228,11 @@ function blockOf(
   }
   if (service.canSave?.(deps.config) === false) return 'settings.connection-account-not-set';
   if (deps.vault.mode === 'none') return 'settings.connections-no-key-store';
-  return deps.vault.mode === 'file' && service.highRisk === true
-    ? 'settings.connection-high-risk'
+  if (deps.vault.mode === 'file' && service.highRisk === true) {
+    return 'settings.connection-high-risk';
+  }
+  return service.isServerReady?.(deps.config) === false
+    ? 'settings.connection-server-not-ready'
     : null;
 }
 

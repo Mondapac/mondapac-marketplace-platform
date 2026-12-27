@@ -25,7 +25,9 @@ export const SETTINGS_STATUS: Readonly<Record<string, number>> = Object.freeze({
   'settings.connection-high-risk': 409,
   'settings.connection-account-not-set': 409,
   'settings.connection-shared-by-markets': 409,
+  'settings.connection-server-not-ready': 409,
   'settings.connections-unavailable': 503,
+  'settings.mail-sending-not-ready': 409,
   'settings.connection-refused': 409,
   'settings.connection-no-answer': 409,
   'settings.connection-not-testable': 409,
@@ -117,6 +119,10 @@ export function refusal(
   if (error.fields !== undefined) return fail(status, error.code, { fields: error.fields });
   if (typeof error.actionKey === 'string') {
     return fail(status, error.code, { actionKey: error.actionKey });
+  }
+  // What the switch still waits for.
+  if (typeof error.missing === 'string') {
+    return fail(status, error.code, { missing: error.missing });
   }
   if (typeof error.retryAfterSeconds === 'number') {
     return fail(status, error.code, { retryAfterSeconds: error.retryAfterSeconds });

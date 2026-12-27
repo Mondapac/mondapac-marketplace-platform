@@ -171,3 +171,7 @@ export function supportMessageMail(message: SupportMessage, edited: EditedMailTe
     edited,
   );
 }
+
+/** The test an admin sends themselves from Settings › Email sending; always the default words. */
+export const emailSendingTestMail = (marketId: string): EnglishMail =>
+  englishMail('notifications.email-sending-test', null, { marketId }, NO_EDITED_TEXTS);

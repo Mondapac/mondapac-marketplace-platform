@@ -101,6 +101,7 @@ export const STEP_UP_ACTION_KEYS = [
   'settings.law-rule.cancel',
   'settings.law-rule.hold',
   'settings.law-rule.schedule',
+  'settings.mail-sending.change',
   'settings.offer-review-emergency-stop.change',
   'settings.offer-review.change',
   'settings.order-acceptance.change',

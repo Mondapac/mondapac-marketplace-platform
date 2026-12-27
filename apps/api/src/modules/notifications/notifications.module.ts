@@ -18,6 +18,8 @@ import { ExceljsSheetWriter, SHEET_WRITER, type SheetWriter } from '../../platfo
 import { MAIL_TEXTS } from '../../platform/mail/texts/mail-texts-in-force';
 import { SubjectRateLimits } from '../../platform/rate-limit/subject-rate-limits';
 import { CLOCK } from '../../platform/clock/clock.module';
+import type { AppConfig } from '../../platform/config/app-config';
+import { APP_CONFIG } from '../../platform/config/config.module';
 import { ID_GENERATOR } from '../../platform/ids/ids.module';
 import { PersistenceModule } from '../../platform/persistence/persistence.module';
 import { registerJobsFrom } from '../../platform/scheduler/job-registry';
@@ -70,6 +72,22 @@ import { PreviewMailText } from './application/use-cases/preview-mail-text.use-c
 import { TestMailTexts } from './application/use-cases/test-mail-texts.use-case';
 import type { MailTextPreviewDependencies } from './application/mail-text-preview-flow';
 import { MAIL_TEST_LIMIT } from './application/ports/mail-test-limit';
+import type { MailDeliveryDependencies } from './application/mail-delivery-flow';
+import {
+  MAIL_ADDRESS_MARKS,
+  MAIL_BLOCK_REPOSITORY,
+  type MailBlockRepository,
+} from './application/ports/mail-block.repository';
+import { MAIL_DELIVERY_LIMITS } from './application/ports/mail-delivery-limits';
+import { MAIL_EVENT_SOURCE } from './application/ports/mail-event-source';
+import { FindMailBlock } from './application/use-cases/find-mail-block.use-case';
+import { PurgeMailBlocks } from './application/use-cases/purge-mail-blocks.use-case';
+import { ReceiveMailEvent } from './application/use-cases/receive-mail-event.use-case';
+import { ReleaseMailBlock } from './application/use-cases/release-mail-block.use-case';
+import { TestEmailSending } from './application/use-cases/test-email-sending.use-case';
+import { AdminMailDeliveryController } from './presentation/admin-mail-delivery.controller';
+import { SesMailEventsController } from './presentation/ses-mail-events.controller';
+import { purgeMailBlocksJob } from './presentation/jobs/purge-mail-blocks.job';
 import { ViewMailText } from './application/use-cases/view-mail-text.use-case';
 import {
   SendMailTextNotice,
@@ -570,6 +588,39 @@ function mailTextPreviewProvider<U>(
   };
 }
 
+const MAIL_DELIVERY_PORTS: readonly [
+  Exclude<keyof MailDeliveryDependencies, 'origin'>,
+  InjectionToken,
+][] = [
+  ['unitOfWork', UNIT_OF_WORK],
+  ['blocks', MAIL_BLOCK_REPOSITORY],
+  ['marks', MAIL_ADDRESS_MARKS],
+  ['events', MAIL_EVENT_SOURCE],
+  ['limits', MAIL_DELIVERY_LIMITS],
+  ['notices', IN_APP_NOTICE_REPOSITORY],
+  ['identity', IDENTITY_FACADE],
+  ['transport', MAIL_TRANSPORT],
+  ['policy', NOTIFICATIONS_POLICY],
+  ['audit', AUDIT_WRITER],
+  ['ids', ID_GENERATOR],
+  ['clock', CLOCK],
+];
+
+/** Bounces and complaints of Amazon SES, and Settings › Email sending (Connections PR 9). */
+function mailDeliveryProvider<U>(
+  type: new (gate: UseCaseGate, deps: MailDeliveryDependencies) => U,
+): FactoryProvider<U> {
+  return {
+    provide: type,
+    inject: [USE_CASE_GATE, APP_CONFIG, ...MAIL_DELIVERY_PORTS.map(([, token]) => token)],
+    useFactory: (gate: UseCaseGate, { mailSes }: AppConfig, ...values: unknown[]) =>
+      new type(gate, {
+        ...Object.fromEntries(MAIL_DELIVERY_PORTS.map(([name], index) => [name, values[index]])),
+        origin: mailSes,
+      } as unknown as MailDeliveryDependencies),
+  };
+}
+
 const MAIL_TEXT_REVERTER = Symbol('NOTIFICATIONS_REVERTER:mail-text');
 /** The module's own registrar for System requests (never exported). */
 const NOTIFICATIONS_SYSTEM_CHANGES = createSystemChangeRegistrar('notifications');
@@ -940,6 +991,7 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
   ],
   controllers: [
     AdminAutomaticMailsController,
+    AdminMailDeliveryController,
     AdminMailTextsController,
     AdminNoticesController,
     AdminSupportContactController,
@@ -947,6 +999,7 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
     PublicSupportContactController,
     SellerNoticesController,
     SellerPushController,
+    SesMailEventsController,
     CustomerPushController,
     AdminPushDeliveryController,
     SupportMessageController,
@@ -1068,6 +1121,20 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
     SubjectRateLimits,
     mailTextPreviewProvider(PreviewMailText),
     mailTextPreviewProvider(TestMailTexts),
+    mailDeliveryProvider(ReceiveMailEvent),
+    mailDeliveryProvider(FindMailBlock),
+    mailDeliveryProvider(ReleaseMailBlock),
+    mailDeliveryProvider(TestEmailSending),
+    {
+      provide: PurgeMailBlocks,
+      inject: [USE_CASE_GATE, UNIT_OF_WORK, MAIL_BLOCK_REPOSITORY, CLOCK],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: UnitOfWork,
+        blocks: MailBlockRepository,
+        clock: Clock,
+      ) => new PurgeMailBlocks(gate, { unitOfWork, blocks, clock }),
+    },
     {
       provide: MAIL_TEXT_REVERTER,
       inject: MAIL_TEXT_PORTS.map(([, token]) => token),
@@ -1259,6 +1326,7 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
         SendCommissionChangeNotices,
         SendPointsEndReminders,
         FollowMailText,
+        PurgeMailBlocks,
       ],
       (
         purge: PurgeExpiredNotices,
@@ -1275,6 +1343,7 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
         commissionChanges: SendCommissionChangeNotices,
         pointsEnd: SendPointsEndReminders,
         followTexts: FollowMailText,
+        purgeBlocks: PurgeMailBlocks,
       ) => [
         purgeExpiredNoticesJob(purge),
         sendCartRemindersJob(cartReminders),
@@ -1290,6 +1359,7 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
         sendCommissionChangeNoticesJob(commissionChanges),
         sendPointsEndRemindersJob(pointsEnd),
         followMailTextsJob(followTexts),
+        purgeMailBlocksJob(purgeBlocks),
       ],
     ),
     {

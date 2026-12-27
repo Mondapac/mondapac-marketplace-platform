@@ -288,6 +288,8 @@ export type TestOutcome =
   | 'sender-unconfigured'
   /** The hour is full: `retryAt` says when it is over. */
   | 'limit'
+  /** The admin's own address bounced or complained before, so nothing goes to it. */
+  | 'blocked'
   | 'not-sent'
   /** The mail server did not answer in time: the test may still arrive. */
   | 'unknown';
@@ -362,6 +364,7 @@ const FAILED: Readonly<Record<MailSendFailure, TestOutcome>> = {
   'mail.transport-unreachable': 'not-sent',
   'mail.transport-refused': 'not-sent',
   'mail.transport-timeout': 'unknown',
+  'mail.recipient-blocked': 'blocked',
 };
 
 type Prepared =
@@ -470,7 +473,7 @@ export async function testMailTexts(
   await Promise.all(
     leaving.map(async (item) => {
       try {
-        await deps.transport.send({ ...item.send, to: address, from });
+        await deps.transport.send({ ...item.send, to: address, from, whenBlocked: 'fail' });
         outcomes.set(item, 'sent');
       } catch (error) {
         // Never thrown: the others have left. The class only: a message may carry the address.

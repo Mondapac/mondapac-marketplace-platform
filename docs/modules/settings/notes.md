@@ -712,6 +712,16 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
 - `CONNECTIONS.siteStateOf(service)` is for a caller without a Market; it throws for a service that is per Market.
 - The server's environment may lack the publishable key: the page shows it as not set, and the buyer site uses its own.
 
+### Amazon SES and the Email sending page (PR 9, 2026-12-27)
+
+- Connection `amazon-ses` (whole site, `highRisk`, `mustAnswer`): `acceptUnchecked` never counts for it, and without the server's
+  `MAIL_SES_*` settings no key can be saved (`settings.connection-server-not-ready`). Its test asks STS whose key it is.
+- Switch `mail-sending-ses` of a Market, off by default: `GET` and `PUT /settings/admin/email-sending`, step-up
+  `settings.mail-sending.change`. On is refused with 409 `settings.mail-sending-not-ready` while something is missing
+  (`server`, `key`, `key-not-working`); off always works. API and worker follow it within 15 seconds.
+- `settings.connection-changed.v1` took the new service code in place: the event was not released yet.
+- The rest: [email-sending.md](../notifications/email-sending.md), [the runbook](../../security/runbooks/amazon-ses.md).
+
 ## Law and tax rules (ADR-0076, 2026-12-26)
 
 - Page Settings > Rules, `/settings/tax/rules`; API `settings/admin/law-rules` (`GET`, `POST /preview`, `POST /versions`,

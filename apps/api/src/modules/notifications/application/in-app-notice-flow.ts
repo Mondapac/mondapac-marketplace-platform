@@ -78,6 +78,7 @@ import {
   ADMIN_CANCELS_HELD,
   ADMIN_SLIDER_ALERT,
   ADMIN_OFFER_QUEUE_BACKLOG,
+  ADMIN_MAIL_DELIVERY_PROBLEM,
   ADMIN_PUSH_DELIVERY_FAILING,
   ADMIN_PRICE_HOLD_OPENED,
   ADMIN_SELLER_REINSTATED_HOLD_REMAINS,
@@ -392,6 +393,11 @@ const ADMIN_KIND_ACCESS: Readonly<Record<AdminNoticeKind, AccessDeclaration>> = 
   [ADMIN_PUSH_DELIVERY_FAILING]: {
     name: 'notifications.see-admin-push-delivery-notices',
     rule: { kind: 'permissions', allOf: [SETTINGS_ORDER_ALERTS_VIEW.key] },
+  },
+  // The admins who see the Connections page, where the key of the email service is.
+  [ADMIN_MAIL_DELIVERY_PROBLEM]: {
+    name: 'notifications.see-admin-mail-delivery-notices',
+    rule: { kind: 'permissions', allOf: [SETTINGS_CONNECTIONS_VIEW.key] },
   },
   // The admins who see the caps on seller refunds follow up a seller that reached one.
   [ADMIN_SELLER_REFUND_LIMIT_REACHED]: {

@@ -63,10 +63,21 @@ export const NOTIFICATIONS_MAIL_TEXT_PUBLISH = definePermission('notifications',
   protected: true,
 });
 
+/**
+ * See whether an address gets no mail because it bounced or complained, and let mail go to it again
+ * (Settings › Email sending). Protected: a release undoes what protects how our mail is received.
+ */
+export const NOTIFICATIONS_MAIL_BLOCK_MANAGE = definePermission('notifications', {
+  key: 'notifications.mail-block.manage',
+  scope: 'platform',
+  protected: true,
+});
+
 export const NOTIFICATIONS_PERMISSIONS = declarePermissions('notifications', [
   NOTIFICATIONS_AUTOMATIC_MAIL_MANAGE,
   NOTIFICATIONS_AUTOMATIC_MAIL_VIEW,
   NOTIFICATIONS_CUSTOMER_CART_REMINDER_VIEW,
+  NOTIFICATIONS_MAIL_BLOCK_MANAGE,
   NOTIFICATIONS_MAIL_TEXT_EDIT,
   NOTIFICATIONS_MAIL_TEXT_PUBLISH,
   NOTIFICATIONS_MAIL_TEXT_VIEW,

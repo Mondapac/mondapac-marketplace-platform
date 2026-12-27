@@ -140,9 +140,40 @@ export const MailTextsTested = defineAuditAction({
   },
 });
 
+const MAIL_BLOCK_TARGET = 'notifications.mail-block';
+
+/** An admin asked whether an address is blocked. The row never holds the address, nor its mark. */
+export const MailBlockLookedUp = defineAuditAction({
+  action: 'notifications.mail-block.looked-up',
+  targetType: MAIL_BLOCK_TARGET,
+  targetId: auditField.id(),
+  actors: ['authenticated'],
+  after: { blocked: auditField.boolean() },
+});
+
+/** An admin let mail go to an address again; `blocks`: how many stood against it. */
+export const MailBlockReleased = defineAuditAction({
+  action: 'notifications.mail-block.released',
+  targetType: MAIL_BLOCK_TARGET,
+  targetId: auditField.id(),
+  actors: ['authenticated'],
+  after: { blocks: auditField.integer() },
+});
+
+/** An admin sent themselves a test through Amazon SES; written before it leaves. */
+export const EmailSendingTested = defineAuditAction({
+  action: 'notifications.email-sending.tested',
+  targetType: 'notifications.email-sending-test',
+  targetId: auditField.id(),
+  actors: ['authenticated'],
+});
+
 export const NOTIFICATIONS_AUDIT_ACTIONS = [
   AutomaticMailSwitched,
   AutomaticMailTimesChanged,
+  EmailSendingTested,
+  MailBlockLookedUp,
+  MailBlockReleased,
   MailTextDraftDiscarded,
   MailTextDraftSaved,
   MailTextPublished,

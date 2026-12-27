@@ -69,6 +69,7 @@ export const CONNECTION_SERVICE_CODES = [
   'zoom2u',
   'doordash-drive',
   'auspost',
+  'amazon-ses',
 ] as const;
 export type ConnectionServiceCode = (typeof CONNECTION_SERVICE_CODES)[number];
 export const CONNECTION_CHANGE_ACTIONS = [

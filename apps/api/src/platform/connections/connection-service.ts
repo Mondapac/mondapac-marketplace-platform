@@ -92,6 +92,11 @@ export interface ConnectionService {
    * must not get in (a key of another account). No answer then stops a save and a restore too.
    */
   readonly mustAnswer?: true;
+  /**
+   * Whether this server was set up for the service; `false`: nothing can be saved for it here. Absent:
+   * the service needs nothing beside its values.
+   */
+  readonly isServerReady?: (config: AppConfig) => boolean;
   /** How the values are tested; absent for a service that cannot be asked without a side effect. */
   readonly probe?: ConnectionProbe;
   /**
@@ -133,7 +138,8 @@ export class ConnectionCatalogue {
         ) ||
         // Its secret before the change would go on counting while the new account waits.
         (service.accountConfirmation === true &&
-          service.fields.some(({ webhook }) => webhook === true))
+          service.fields.some(({ webhook }) => webhook === true)) ||
+        (service.mustAnswer === true && service.probe === undefined)
       ) {
         throw new Error(`The connection "${service.code}" is not declared well`);
       }

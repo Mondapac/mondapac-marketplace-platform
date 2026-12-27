@@ -35,7 +35,7 @@ describe('ConnectionTester', () => {
         jest.fn(() => Promise.resolve(Response.json({ object: 'account', id: 'acct_test_other' }))),
         { get: () => ({}) as MarketConfig },
         new FixedClock(Temporal.Instant.from('2026-12-27T01:00:00Z')),
-        { stripeAccountId },
+        { stripeAccountId, mailSes: null },
         200,
       ).test(STRIPE_CONNECTION, marketId, {
         'secret-key': 'sk_test_standInStandIn',
@@ -50,7 +50,7 @@ describe('ConnectionTester', () => {
       fetchImpl,
       { get: () => ({}) as MarketConfig },
       new FixedClock(Temporal.Instant.from('2026-12-27T01:00:00Z')),
-      { stripeAccountId: null },
+      { stripeAccountId: null, mailSes: null },
       timeoutMs,
     );
   const testWith = (fetchImpl: ConnectionFetch, service = ABN_LOOKUP_CONNECTION, timeoutMs = 200) =>

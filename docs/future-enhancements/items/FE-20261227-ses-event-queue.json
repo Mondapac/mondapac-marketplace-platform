@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261227-ses-event-queue",
+  "area": "infra",
+  "title": "Read bounces from a queue instead of a webhook",
+  "desc": "Amazon can put bounce and complaint events in SQS, which the worker reads. No public address and no signature check would be needed.",
+  "src": "Connections PR 9, design review",
+  "date": "2026-12-27",
+  "trig": "The site moves to AWS",
+  "prio": "پایین",
+  "status": "موکول"
+}

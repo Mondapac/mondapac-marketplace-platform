@@ -356,6 +356,22 @@ export const MAIL_PARTS = {
       marketId: 'MARKET',
     },
   },
+  'notifications.email-sending-test': account(
+    [
+      safety(subject('[Test] Email through Amazon SES')),
+      safety(heading('Email through Amazon SES works')),
+      safety(
+        paragraph(
+          'opening',
+          'What happened',
+          'An admin asked for this test in Settings, Email sending. It was sent through Amazon SES.',
+        ),
+      ),
+      fact('market', 'Market', 'marketId'),
+      whyYou('You get this email because the test was sent with your admin account.'),
+    ],
+    { marketId: 'MARKET' },
+  ),
   'notifications.support-message': account(
     [
       subject('Contact form: {about}', kept('about')),

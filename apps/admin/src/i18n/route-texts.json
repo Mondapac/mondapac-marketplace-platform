@@ -545,6 +545,7 @@
   "(shell)/settings/promotions": ["limits", "promotions.unavailable", "promotionsSettings"],
   "(shell)/certificates/issuers": ["certificates.issuers"],
   "(shell)/settings/connections": ["connections"],
+  "(shell)/settings/email-sending": ["email-sending"],
   "(shell)/customers/[accountId]": [
     "account-deletion.buyer",
     "account-deletion.cancel",

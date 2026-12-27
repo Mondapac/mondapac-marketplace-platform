@@ -58,6 +58,7 @@ export function ConnectionProblemBanner({
   readonly mustAnswer: boolean;
   readonly goOnLabel: string;
   readonly pending: boolean;
+  /** Absent where only a tested key is saved. */
   readonly onGoOn: () => void;
 }) {
   if (problem === null) return null;
@@ -506,6 +507,7 @@ export function RemoveDialog({
         t(how === 'leaked' && fromServer ? 'remove.done-leaked-server' : `remove.done-${how}`, {
           keys,
           own,
+          service: provider,
         }),
       );
     },
