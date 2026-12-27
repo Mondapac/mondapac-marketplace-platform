@@ -34,7 +34,7 @@ import { loadMarketConfigs } from '../../../platform/market-config/market-config
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import { COMMISSION_PAYOUTS_AUDIT_ACTIONS } from '../domain/audit';
 import { openPayout, type Payout, type PayoutItem } from '../domain/payout';
-import { latestSlot } from '../domain/payout-schedule';
+import { latestSlot, slotsBetween } from '../domain/payout-schedule';
 import { UnwiredPayoutPrerequisites } from '../infrastructure/unwired-payout-prerequisites';
 import { spendStepUp } from './step-up';
 import type { PayoutTermsOverrideRecord } from './ports/payout-terms.repository';
@@ -462,7 +462,7 @@ describe.each([['AU'], ['ZZ']] as const)('payouts in market %s', (code) => {
       expect(local(after).offsetNanoseconds).toBe(11 * 3600e9);
     });
 
-    it('makes one payout for several missed slots, at the latest one', async () => {
+    it('makes one payout for several missed slots, in the place of the first one, and answers them all', async () => {
       await addSeller();
       await addOrder(ORDER_1, 20000n);
       clock.set(Temporal.Instant.from(fixture.runAt).add({ hours: 384 }));
@@ -475,7 +475,11 @@ describe.each([['AU'], ['ZZ']] as const)('payouts in market %s', (code) => {
         clock.now(),
       )!;
       expect(payouts.rows.size).toBe(1);
-      expect(only().slotAt.toString()).toBe(latest.toString());
+      const missed = slotsBetween(terms, fixture.zone, T0, clock.now());
+      expect(missed.length).toBeGreaterThan(1);
+      expect(only().slotAt.toString()).toBe(missed[0]!.toString());
+      const { lastSlotAt } = await cursor();
+      expect(lastSlotAt.toString()).toBe(latest.toString());
     });
 
     it('skips a seller with no approved zone, alerts once and never uses the Market zone', async () => {

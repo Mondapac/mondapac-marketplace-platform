@@ -101,7 +101,7 @@ export const OUTCOME_CODES = [
   'voided.limit-changed',
   /** The seller's payout account changed after the approval of a split. */
   'voided.account-changed',
-  /** It was not sent by the end of its approval (`approvalEndsAt`): an admin is asked again. */
+  /** It was not sent by the end of its approval (`approvalEndsAt`): it is planned again. */
   'voided.approval-expired',
   /** An earlier part of the split did not pay, so the later ones never start. */
   'voided.split-stopped',

@@ -141,8 +141,7 @@ Design: G2 section 3.6 (state machine), 4.5 to 4.7 (planning, gate, run), 11 (re
     per payout, right before the send. Needs sign-off from Ali.
 13. The run evaluates at most 500 sellers per tick; `listByState(..., 100)` reads oldest first, so a
     backlog above 100 delays newer payouts (liveness, not money).
-14. `payout_state_history` is not built: a payout's transitions are kept only as its current state,
-    `state_changed_at` and the timing columns.
+14. Built since: `payout_state_history` (accounting 1.6, below).
 15. The events `payout-instructed.v1` and `payout-status-changed.v1` (design 6.3) are not published.
 
 ## Payouts above the limit per transfer (accounting 0.4, 2026-12-26)

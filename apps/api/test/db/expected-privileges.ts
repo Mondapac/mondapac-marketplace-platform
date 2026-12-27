@@ -3750,6 +3750,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
   },
   securityDefinerFunctions: {
     'commission_payouts.payouts_write_history()':
-      'A trigger that records what a payout went through; the application must not be able to write it.',
+      'A trigger that records what a payout went through; the application must not be able to write it. ' +
+      'Decision: Ali (CTO) and Hassan (security), 2026-12-27, docs/design/data/commission-payouts.md 3.7.',
   },
 };

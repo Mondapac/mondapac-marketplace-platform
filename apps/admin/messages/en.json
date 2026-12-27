@@ -19192,7 +19192,7 @@
       "total": "Total approved",
       "queued": "This part is approved together with part 1.",
       "above-limit-reason": "Checked before going above the limit",
-      "lasts": "An approval lasts until the seller's next payout day, and at least 24 hours. If the payout is not sent by then, it needs a new approval."
+      "lasts": "This approval lasts until the seller's next payout day, but never less than 24 hours. If the payout is not sent by then, it must be approved again."
     },
     "history": {
       "title": "History",

@@ -264,7 +264,7 @@ Guard trigger (W6): transitions exactly as D 3.6, finals `paid`, `failed`, `not-
 | `occurred_at` | The payout's own `state_changed_at` |
 | `backfilled` | Read from the stored payout by the migration, not recorded when it happened |
 
-- **Written by two triggers on `payouts`** (`payouts_write_history_insert`, `payouts_write_history_update`), whose function is `SECURITY DEFINER` with a fixed `search_path`: the application has `SELECT` only, so it cannot forge or leave out a step. It is the only such function; `expected-privileges.ts` lists it with the reason. There is no `correlation_id`: a trigger does not know it, and the logs of the run have it.
+- **Written by two triggers on `payouts`** (`payouts_write_history_insert`, `payouts_write_history_update`), whose function is `SECURITY DEFINER` with a fixed `search_path`: the application has `SELECT` only, so it can add, change or leave out no step. It is the only such function; Ali (CTO) and Hassan (security) decided it on 2026-12-27, because with an `INSERT` grant any code path could write a step by itself. Nobody may execute it (`REVOKE … FROM PUBLIC`): the triggers fire without that. There is no `correlation_id`: a trigger does not know it, and the logs of the run have it.
 - No UPDATE, DELETE or TRUNCATE, for the owner too. Read by key, in the order of `version`; no other index.
 - **Backfill** in the same transaction, under a lock that keeps payout writes out: the state a payout is in, the one it was made in, its approval and its sending. Steps whose time nobody kept are left out.
 - The down refuses once a step has been recorded. System money movements are recorded here, not in the audit log (D 8).

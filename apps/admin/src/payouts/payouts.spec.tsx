@@ -585,10 +585,10 @@ describe('payout detail', () => {
 
   it('says how long an approval lasts, only while the payout waits to be sent', () => {
     mount(detail({ state: 'approved' }));
-    expect(screen.getByText(/^An approval lasts until/)).toBeTruthy();
+    expect(screen.getByText(/^This approval lasts until/)).toBeTruthy();
     cleanup();
     mount(detail({ state: 'paid' }));
-    expect(screen.queryByText(/^An approval lasts until/)).toBeNull();
+    expect(screen.queryByText(/^This approval lasts until/)).toBeNull();
   });
 
   it('says that a transfer arrived after the payout was stopped, and what happens with it', () => {

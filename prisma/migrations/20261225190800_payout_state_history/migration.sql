@@ -1,9 +1,9 @@
 -- What a payout went through (accounting 1.6; docs/design/data/commission-payouts.md 3.7): one row
 -- for each state it entered, with the time, the admin who approved it and why it ended. A person
--- reads it on the payout's page.
+-- reads it on the payout's page. The time and the admin are what the application wrote on the payout.
 --
 -- Triggers on `payouts` write it as the owner of the table (SECURITY DEFINER), and the application
--- may only read it: no code path can move a payout without a row, or write a row that did not happen.
+-- may only read it: no code path can move a payout without a row, or add, change or remove one later.
 --
 -- One transaction. New payouts and changes of a payout wait while the stored payouts are read into
 -- the history; reads go on. A payout write that waits longer than the API's lock timeout fails and is
@@ -141,6 +141,8 @@ BEGIN
      NEW."state_changed_at");
   RETURN NULL;
 END; $$;
+-- Its triggers fire without EXECUTE; nobody else may attach it to a table of their own.
+REVOKE ALL ON FUNCTION "commission_payouts"."payouts_write_history"() FROM PUBLIC;
 
 CREATE TRIGGER "payouts_write_history_insert" AFTER INSERT ON "commission_payouts"."payouts"
   FOR EACH ROW EXECUTE FUNCTION "commission_payouts"."payouts_write_history"();

@@ -486,7 +486,8 @@ model CommissionPayoutsPayout {
   approvalReason        String?   @map("approval_reason")
   /// The terms' minimum when the payout was planned.
   minimumMinor          BigInt    @map("minimum_minor")
-  /// The schedule slot this payout answers (several missed slots give one payout).
+  /// The first schedule slot that was not answered before this payout: its place in the queue for
+  /// the platform's money (several missed slots give one payout).
   slotAt                DateTime  @map("slot_at") @db.Timestamptz(6)
   state                 String
   approvedBy            String?   @map("approved_by") @db.Uuid

@@ -402,15 +402,16 @@ async function evaluateSeller(
     localTime: terms.value.localTime,
   };
 
-  const reopened = await reopenedSlot(deps, context, cursor);
-  if (reopened === 'unavailable') {
+  const latestPayouts = await latestSlotOf(deps, context, cursor);
+  if (latestPayouts === 'unavailable') {
     tally.skipped += 1;
     return;
   }
+  const { reopened, inDoubt } = latestPayouts;
   const latest = latestSlot(schedule, zone, cursor.lastSlotAt, now);
   /** The slot answered now: the newest one that has come. */
   const slot = latest ?? (reopened === null ? null : cursor.lastSlotAt);
-  if (slot === null) {
+  if (slot === null && !inDoubt) {
     // Nothing due: work out when the next slot is and look again then.
     await writeCursor(deps, context, cursor, now, {
       lastSlotAt: cursor.lastSlotAt,
@@ -421,11 +422,9 @@ async function evaluateSeller(
     return;
   }
 
-  // The seller's place in the queue for money: the first slot that has not been paid.
+  // The seller's place in the queue for money: the first slot that has not been paid. The payout
+  // carries it, so whatever ends it (a refusal, an old approval), nobody overtakes the seller.
   const place = reopened ?? nextSlotAfter(schedule, zone, cursor.lastSlotAt);
-  const hasWaited =
-    reopened !== null ||
-    (cursor.nextSlotAt !== null && Temporal.Instant.compare(cursor.nextSlotAt, slot) < 0);
 
   const holdOpen = async (blockReason: BlockReason | null): Promise<void> => {
     tally.blocked += blockReason === null ? 0 : 1;
@@ -436,6 +435,8 @@ async function evaluateSeller(
       blockReason,
     });
   };
+  // The run asks again every hour. payments has alerted `fence-breached`; the seller is told nothing.
+  if (slot === null || inDoubt) return holdOpen(null);
   const advance = async (blockReason: BlockReason | null): Promise<void> => {
     tally.blocked += blockReason === null ? 0 : 1;
     await writeCursor(deps, context, cursor, now, {
@@ -522,8 +523,7 @@ async function evaluateSeller(
       currency: settings.currency,
       plan: fresh,
       terms: terms.value,
-      // A payout that has waited keeps its place: should Stripe refuse it, nobody overtakes it.
-      slotAt: hasWaited ? place : slot,
+      slotAt: place,
       now,
       limit,
       covers: (amount) => funding.covers(amount),
@@ -580,58 +580,84 @@ async function evaluateSeller(
   }
 }
 
+/** What the payouts of the seller's latest slot mean for this evaluation. */
+interface LatestSlot {
+  /** The slot, when it still waits for a payout; else null. */
+  readonly reopened: Temporal.Instant | null;
+  /** A transfer nobody has accounted for may exist: nothing is planned for the seller. */
+  readonly inDoubt: boolean;
+}
+
 /**
- * The slot the seller's newest payout was for, when that payout ended unpaid and left it open
+ * The slot the seller's newest payout was for: whether that payout ended unpaid and left it open
  * ({@link leavesSlotOpen}, {@link splitLeavesSlotOpen}) and no later slot was answered since.
  *
- * Every payout made for the slot whose key was fenced is looked up once more, not only the newest: a
- * transfer that shows up after the quarantine must not be paid again. Then the slot is not opened
- * again; payments has alerted, and a person has until the next slot, as for every other payout that
- * was not sent.
+ * Every payout made for that slot whose key was fenced is looked up once more, not only the newest: a
+ * transfer that shows up after the quarantine must not be paid again. Until it is posted as money the
+ * seller owes, nothing is planned at all, also when a new slot has come. Once it is posted, or when
+ * it failed after all, the seller is paid at the next slot, as after every other payout not sent.
  */
-async function reopenedSlot(
+async function latestSlotOf(
   deps: PayoutDependencies,
   context: CallContext,
   cursor: PayoutCursor,
-): Promise<Temporal.Instant | null | 'unavailable'> {
+): Promise<LatestSlot | 'unavailable'> {
   const { market } = context;
+  const { sellerId } = cursor;
   const found = await deps.unitOfWork.run(
     market,
     async () => {
-      const newest = await deps.payouts.findNewest(market, cursor.sellerId);
-      if (
-        newest === null ||
-        Temporal.Instant.compare(newest.slotAt, cursor.lastSlotAt) > 0 ||
-        Temporal.Instant.compare(cursor.lastSlotAt, newest.createdAt) > 0
-      ) {
-        return ok(null);
-      }
-      const open =
+      const newest = await deps.payouts.findNewest(market, sellerId);
+      if (newest === null) return ok(null);
+      const waits =
         newest.split === null
           ? leavesSlotOpen(newest)
           : splitLeavesSlotOpen(
               (await deps.payouts.findSplit(market, newest.split.id)).map(({ payout }) => payout),
             );
-      if (!open) return ok(null);
       const { slotAt } = newest;
-      return ok({ slotAt, fenced: await deps.payouts.listFenced(market, cursor.sellerId, slotAt) });
+      const answeredOnce = Temporal.Instant.compare(slotAt, cursor.lastSlotAt) <= 0;
+      const answeredSince = Temporal.Instant.compare(cursor.lastSlotAt, newest.createdAt) > 0;
+      return ok({
+        slotAt,
+        open: waits && answeredOnce && !answeredSince,
+        fenced: await deps.payouts.listFenced(market, sellerId, slotAt),
+      });
     },
     { readOnly: true },
   );
   if (!found.ok) return 'unavailable';
-  if (found.value === null) return null;
-  const { slotAt, fenced } = found.value;
-  if (fenced.length > 0) {
-    const lookups = await deps.payments.lookup(context, fenced);
-    if (lookups === 'unavailable') return 'unavailable';
-    const states = new Map(lookups.map((lookup) => [lookup.instructionKey, lookup.state]));
-    const nothingWasSent = fenced.every((payoutId) => {
-      const state = states.get(payoutId);
-      return state === 'abandoned' || state === 'refused' || state === 'none';
-    });
-    if (!nothingWasSent) return null;
-  }
-  return slotAt;
+  if (found.value === null) return { reopened: null, inDoubt: false };
+  const { slotAt, open, fenced } = found.value;
+  const untouched = { reopened: open ? slotAt : null, inDoubt: false };
+  if (fenced.length === 0) return untouched;
+
+  const lookups = await deps.payments.lookup(context, fenced);
+  if (lookups === 'unavailable') return 'unavailable';
+  const states = new Map(lookups.map((lookup) => [lookup.instructionKey, lookup.state]));
+  const notClear = fenced.filter((payoutId) => {
+    const state = states.get(payoutId);
+    return state !== 'abandoned' && state !== 'refused' && state !== 'none';
+  });
+  if (notClear.length === 0) return untouched;
+  const posted = await deps.unitOfWork.run(
+    market,
+    async () => {
+      const late: string[] = [];
+      for (const payoutId of notClear) {
+        if ((await deps.payouts.findLateTransfer(market, payoutId)) !== null) late.push(payoutId);
+      }
+      return ok(new Set(late));
+    },
+    { readOnly: true },
+  );
+  if (!posted.ok) return 'unavailable';
+  return {
+    reopened: null,
+    inDoubt: notClear.some(
+      (payoutId) => states.get(payoutId) !== 'failed' && !posted.value.has(payoutId),
+    ),
+  };
 }
 
 interface CursorWrite {

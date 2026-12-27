@@ -91,7 +91,7 @@ export const APPROVAL_HOLDS_AT_LEAST = Temporal.Duration.from({ hours: 24 });
 
 /**
  * When an approval ends: at the seller's first slot more than {@link APPROVAL_HOLDS_AT_LEAST} after
- * it was given. A payout that has not been sent by then is planned and approved again.
+ * it was given. A payout that has not been sent by then is planned again.
  */
 export const approvalEndsAt = (
   terms: ScheduleTerms,

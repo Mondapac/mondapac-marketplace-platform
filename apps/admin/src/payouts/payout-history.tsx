@@ -35,7 +35,8 @@ export function PayoutHistory({
       : t('step.unknown');
   };
   return (
-    <ol className="m-0 flex list-none flex-col gap-3 p-0">
+    // The role keeps the list a list in Safari, which drops it with `list-none`.
+    <ol role="list" className="m-0 flex list-none flex-col gap-3 p-0">
       {steps.map((step, index) => (
         <li key={index} className="grid items-baseline gap-x-4 sm:grid-cols-[10rem_1fr]">
           <time dateTime={step.at} className="text-sm text-fg-muted tabular-nums">

@@ -12,6 +12,7 @@ BEGIN
   END IF;
 END; $$;
 
+REVOKE SELECT ON TABLE "commission_payouts"."payout_state_history" FROM "mondapac_app";
 DROP TRIGGER "payouts_write_history_update" ON "commission_payouts"."payouts";
 DROP TRIGGER "payouts_write_history_insert" ON "commission_payouts"."payouts";
 DROP FUNCTION "commission_payouts"."payouts_write_history"();

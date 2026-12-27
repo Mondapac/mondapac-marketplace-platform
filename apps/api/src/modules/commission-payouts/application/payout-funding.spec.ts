@@ -742,6 +742,22 @@ describe.each([['AU'], ['ZZ']] as const)('the platform balance in market %s', (c
     await nextRun();
     expect(states(1)).toEqual(['not-sent', 'voided']);
     expect(payments.instructed).toHaveLength(1);
+
+    // A new slot does not pay it a second time either, although no approval is needed any more.
+    setTerms(sellerId, 'AUTO');
+    later({ hours: 7 * 24 });
+    await run();
+    later({ hours: 1 });
+    await run();
+    expect(states(1)).toEqual(['not-sent', 'voided']);
+    expect(payments.instructed).toHaveLength(1);
+
+    // Posted as money the seller owes, it is settled against what is due.
+    await payouts.postLateTransfer(market, made(1)[0]!, id<'TransferExecution'>(0x77), clock.now());
+    later({ hours: 1 });
+    await run();
+    expect(states(1)).toEqual(['not-sent', 'voided', 'settled-by-netting']);
+    expect(payments.instructed).toHaveLength(1);
   });
 
   it('keeps the slot open when the parts made for a reopened slot are cancelled', async () => {
@@ -869,10 +885,43 @@ describe.each([['AU'], ['ZZ']] as const)('the platform balance in market %s', (c
       expect(made(1)).toMatchObject([
         { state: 'voided', outcomeCode: 'voided.approval-expired' },
         { state: 'voided', outcomeCode: 'voided.split-stopped' },
-        { state: 'awaiting-approval', approval: null },
-        { state: 'queued', approval: null },
+        { state: 'awaiting-approval', approval: null, slotAt: parts[0]!.slotAt },
+        { state: 'queued', approval: null, slotAt: parts[0]!.slotAt },
       ]);
       expect(payments.instructed).toEqual([]);
+    });
+
+    it('keeps the place of a split that is planned again when the seller was not due yet', async () => {
+      const sellerId = await addSeller(1, 600_000n, 'MANUAL');
+      await run();
+      const [part] = made(1);
+      const approved = must(approveSplit([part!], 600_000n, 'order-checked', ADMIN, clock.now()));
+      await payouts.change(market, part!, approved[0]!);
+      has(0n);
+      later({ hours: 7 * 24 });
+      const now = clock.now();
+      await stores.cursors.save(
+        market,
+        sellerId,
+        { ...(await cursor(1)), nextSlotAt: now.add({ minutes: 40 }), evaluatedAt: now },
+        now,
+      );
+      await run();
+      expect(made(1)).toMatchObject([
+        { state: 'voided', outcomeCode: 'voided.approval-expired' },
+        { state: 'awaiting-approval', slotAt: part!.slotAt },
+      ]);
+    });
+
+    it('keeps the place of a seller whose zone was missing for a while', async () => {
+      const { payout } = await waiting();
+      access.zonesBySeller.delete(payout.sellerId);
+      later(DAY);
+      await run();
+      later({ hours: 7 * 24 });
+      access.zonesBySeller.set(payout.sellerId, { zone: fixture.zone, provisional: false });
+      await run();
+      expect(made(1)[1]).toMatchObject({ state: 'awaiting-approval', slotAt: payout.slotAt });
     });
   });
 
