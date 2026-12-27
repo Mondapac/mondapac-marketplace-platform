@@ -592,7 +592,7 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
   a worker of the release before drops the notice of a change. So add or change keys only after every node runs this one. The
   same holds for each service added later.
 - A draft, an apply and a command take the lock `settings.lock-connection` (class 1716) before they read.
-- A service for the whole site cannot be saved or restored on a stack with two Markets, but it can be taken away.
+- A service for the whole site cannot be saved or restored on a stack with two Markets. A stored set can be taken away; the server's own value cannot.
 - A new service: a file in `platform/connections/services/` (with a `probe`, when it can be tested), its code in
   `CONNECTION_SERVICE_CODES` here and in `notifications`, its switch in the map of `settings.module.ts` when it has one,
   an entry in `apps/admin/src/connections/services.ts`, its words under `connections.service.<code>`, the panel's notice
@@ -618,3 +618,18 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
   Elsewhere it is not offered, but a stored key can still be removed or marked as leaked.
 - The last test of the server's own value counts only since this process started, because the value may be another one now.
 - The audit rows `drafted` and `changed` say in `test` whether the values passed a test, had no answer, or were not tested.
+
+### Google and Facebook sign-in (PR 3, 2026-12-27)
+
+- Services `google-sign-in` and `facebook-sign-in`, both for the whole site. Identity asks `CONNECTIONS` at every use
+  (`identity/infrastructure/social/provider-clients.ts`) and keeps nothing, so a new key works at once. Without a saved
+  set the environment values work as before. A saved set that cannot be read counts as no client, never as the environment.
+- Google's Client ID and Facebook's App ID are fields of the kind `public`: shown in full, and changed with the same two-step code.
+- `callbackAddress` of a service is the address an admin enters at the provider. It comes from the Market file and the
+  answer carries it as `callback`; `callback.address` is null when the Market has none, and the method stays hidden then.
+- The switch shown is the one of Buyer sign-in. **Google is on by default**, so its first key shows the button; Facebook is off.
+- **The test** asks the token endpoint of Google with a refresh token that does not exist (`invalid_client` = refused,
+  `invalid_grant` = working) and asks Facebook for an app token. The refusal of Google was seen for real; the other
+  answers come from the documents of the providers (FE-20261227-connections-sign-in-real-key-trial).
+- Another App ID breaks every Facebook link, because Facebook's user ids belong to one app
+  (FE-20261227-connections-facebook-old-links). The page warns about it before the change.

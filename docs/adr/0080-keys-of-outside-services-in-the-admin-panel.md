@@ -51,10 +51,9 @@ back to a browser; ADR-0052 decision 9 (a new key needs a restart). CLAUDE.md R7
 ### 4. Whole site or one Market
 A service says whether each Market has its own set or the whole stack shares one. A shared set is refused on a stack
 that hosts more than one Market: a permission of one Market must not change another's. That covers saving, confirming
-and restoring. Removing it or marking it as leaked is always possible, from the Market that holds the row; while no row
-exists, any Market can switch the environment's value off for all of them, and it cannot be saved again on that stack
-until the permission exists. So no `site` service is declared on such a stack before it. The rest waits for a permission of
-the whole stack (FE-20261227-connections-stack-permission).
+and restoring. Removing a stored set or marking it as leaked is always possible, from the Market that holds the row. While no
+row exists, the environment's value cannot be taken away there either (Connections PR 3): it would go off for all of
+them, and could not be saved again. The rest waits for a permission of the whole stack (FE-20261227-connections-stack-permission).
 
 ### 5. How a module reads it
 1. Through the port `CONNECTIONS`, in its adapter, **at each use**. Never kept in a constructor or a field.
@@ -82,6 +81,8 @@ the whole stack (FE-20261227-connections-stack-permission).
    replaces, and only the admin who wrote it can use it. Restore, remove and "leaked" have a code of their own,
    bound to the service and its version. Refused in an acting-as session.
 3. A saved value is **never shown again**. Of a secret or an identifier the last four characters; of a password nothing.
+   The one exception is a field declared `public`: a value every visitor's browser gets anyway (a Mapbox map token, an
+   OAuth client id) or a plain setting. It is shown whole, with Copy.
 4. Every change is a history row, an audit row and a notice in the bell of the admins who may see the page. None of them, and
    no log, event or validation error, holds a value; the request log leaves out every part of this page's addresses that
    could be a pasted key. A test enters known values, runs every command and the clean-up job, and looks for them in the

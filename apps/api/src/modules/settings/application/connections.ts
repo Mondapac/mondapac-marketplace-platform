@@ -8,6 +8,7 @@ import type {
   Temporal,
 } from '@mondapac/shared-kernel';
 import {
+  connectionFallbacks,
   connectionHints,
   connectionIssues,
   type ConnectionCatalogue,
@@ -70,7 +71,7 @@ export interface ConnectionsDependencies extends ConnectionTestDependencies {
    */
   readonly startedAt: Temporal.Instant;
   /** By service: whether its own switch, on another page, is on. A service without one is always on. */
-  readonly switches: ReadonlyMap<string, (market: MarketContext) => boolean>;
+  readonly switches: ReadonlyMap<string, (context: CallContext) => boolean | Promise<boolean>>;
 }
 
 export type ConnectionBlock =
@@ -125,6 +126,10 @@ export interface ConnectionView {
     readonly code: string;
     readonly kind: ConnectionFieldKind;
     readonly hint: string | null;
+    /** The whole value in use, of a `public` field alone; null for every other kind. */
+    readonly value: string | null;
+    /** Whether a first save may leave it blank: the field has a fallback. */
+    readonly optional: boolean;
   }[];
   readonly lastAction: ConnectionAction | null;
   readonly updatedAt: Temporal.Instant | null;
@@ -135,6 +140,8 @@ export interface ConnectionView {
   readonly restorableHints: Readonly<Record<string, string | null>> | null;
   /** Whether the service itself is on: `always` when it has no switch. A key never moves it. */
   readonly inUse: 'on' | 'off' | 'always';
+  /** The Market's address to register with the service, null inside it when the Market has none. */
+  readonly callback: { readonly address: string | null } | null;
   readonly testable: boolean;
   /** The last test of the values in use; null when they were never tested. */
   readonly check: Pick<ConnectionCheckRecord, 'outcome' | 'checkedAt'> | null;
@@ -168,12 +175,16 @@ function restorable(
 const pointersOf = (record: ConnectionRecord): readonly Id<'ServiceConnectionValue'>[] =>
   [record.currentValueId, record.previousValueId].filter((id) => id !== null);
 
+/** One set of keys for more than one Market: an admin of one Market must not change it for another. */
+const isSharedByMarkets = (deps: ConnectionsDependencies, service: ConnectionService): boolean =>
+  service.scope === 'site' && deps.hosted.all().length > 1;
+
 /** Why this server keeps nothing for the service, whatever the values are. */
 function blockOf(
   deps: ConnectionsDependencies,
   service: ConnectionService,
 ): ConnectionBlock | null {
-  if (service.scope === 'site' && deps.hosted.all().length > 1) {
+  if (isSharedByMarkets(deps, service)) {
     return 'settings.connection-shared-by-markets';
   }
   return deps.vault.mode === 'none' ? 'settings.connections-no-key-store' : null;
@@ -223,6 +234,12 @@ export async function viewConnections(
     context,
     [...records.values()].map(({ updatedBy }) => updatedBy),
   );
+  const switchedOn = new Map(
+    await Promise.all(
+      [...deps.switches].map(async ([service, isOn]) => [service, await isOn(context)] as const),
+    ),
+  );
+  const config = deps.markets.get(market.marketId);
   const now = deps.settings.clock.now();
   const offered = deps.catalogue
     .list()
@@ -240,24 +257,28 @@ export async function viewConnections(
         row.valueId === inForce &&
         (inForce !== null || row.checkedAt.epochMilliseconds >= deps.startedAt.epochMilliseconds),
     );
-    const on = deps.switches.get(service.code);
+    const on = switchedOn.get(service.code);
     return {
       service: service.code,
       scope: service.scope,
       version,
       source: state.source,
       reason: state.source === 'none' ? state.reason : null,
-      fields: service.fields.map(({ code, kind }) => ({
+      fields: service.fields.map(({ code, kind, fallback }) => ({
         code,
         kind,
         hint: current?.hints[code] ?? null,
+        value: kind === 'public' && state.source !== 'none' ? state.values.get(code) : null,
+        optional: fallback !== undefined,
       })),
       lastAction: record?.lastAction ?? null,
       updatedAt: record?.updatedAt ?? null,
       updatedBy: record === null ? null : (names.get(record.updatedBy) ?? null),
       restorableUntil: before?.expiresAt ?? null,
       restorableHints: before?.hints ?? null,
-      inUse: on === undefined ? 'always' : on(market) ? 'on' : 'off',
+      inUse: on === undefined ? 'always' : on ? 'on' : 'off',
+      callback:
+        service.callbackAddress === undefined ? null : { address: service.callbackAddress(config) },
       testable: service.probe !== undefined && state.source !== 'none',
       check: check === undefined ? null : { outcome: check.outcome, checkedAt: check.checkedAt },
       blockedBy: blockOf(deps, service),
@@ -390,7 +411,7 @@ export async function draftConnection(
           throw error;
         });
     }
-    values = { ...saved, ...entered };
+    values = { ...connectionFallbacks(service), ...saved, ...entered };
     const issues = connectionIssues(service, values);
     if (issues.length > 0) {
       return err({
@@ -764,7 +785,7 @@ export async function runConnectionCommand(
   if (!Number.isSafeInteger(seen) || (seen as number) < 0) {
     return invalid('expectedVersion', 'type');
   }
-  // Nothing stands in the way of taking a key away, not even a missing wrapping key.
+  // Nothing stands in the way of taking a stored key away, not even a missing wrapping key.
   if (command === 'restore') {
     if (!isUsedIn(deps, market, service)) return err({ code: 'settings.connection-not-found' });
     const block = blockOf(deps, service);
@@ -799,6 +820,10 @@ export async function runConnectionCommand(
         // A leaked key is taken out as long as it is stored, also when its restore time has passed.
         const stored =
           record?.previousValueId != null && values.get(record.previousValueId)?.sealed != null;
+        // With no row, taking away the server's value would switch it off for every Market, for good.
+        if (record === null && onServer && isSharedByMarkets(deps, service)) {
+          return err({ code: 'settings.connection-shared-by-markets' });
+        }
         const something =
           currentValueId !== null ||
           (record === null && onServer) ||

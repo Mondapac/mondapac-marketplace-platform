@@ -128,7 +128,10 @@ import { ReadFoodDataSettings } from './application/use-cases/read-food-data-set
 import { ReadFoodDataSettingsSystem } from './application/use-cases/read-food-data-settings-system.use-case';
 import { ViewSignInMethods } from './application/use-cases/view-sign-in-methods.use-case';
 import { ChangeSignInMethods } from './application/use-cases/change-sign-in-methods.use-case';
-import { ReadSignInMethods } from './application/use-cases/read-sign-in-methods.use-case';
+import {
+  ReadSignInMethods,
+  signInMethodsNow,
+} from './application/use-cases/read-sign-in-methods.use-case';
 import { FacadeSignInReadiness } from './infrastructure/facade-sign-in-readiness';
 import { ViewOrderAlertsSettings } from './application/use-cases/view-order-alerts-settings.use-case';
 import { ChangeOrderAlertsSettings } from './application/use-cases/change-order-alerts-settings.use-case';
@@ -206,7 +209,7 @@ import { HostedMarketContexts } from '../../platform/languages/hosted-market-con
 import { registerJobsFrom } from '../../platform/scheduler/job-registry';
 import { ID_GENERATOR } from '../../platform/ids/ids.module';
 import { settingsProviders } from './infrastructure/settings-providers';
-import type { IdGenerator, MarketId } from '@mondapac/shared-kernel';
+import type { CallContext, IdGenerator, MarketId } from '@mondapac/shared-kernel';
 import {
   AdminSettingsController,
   PublicSettingsController,
@@ -513,11 +516,16 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         ...values: unknown[]
       ) => {
         const settings = dependenciesOf(values);
+        const signIn = (context: CallContext) => signInMethodsNow(settings, context);
         return new type(gate, {
           ...{ settings, catalogue, store, vault, live, hosted, markets },
           ...{ outbox, names, ids, tester, testLimit, startedAt: settings.clock.now() },
           // A service that another page switches on or off names its switch here.
-          switches: new Map([['abn-lookup', ({ marketId }) => register.isOn(marketId)]]),
+          switches: new Map<string, (context: CallContext) => boolean | Promise<boolean>>([
+            ['google-sign-in', async (context) => (await signIn(context)).google],
+            ['facebook-sign-in', async (context) => (await signIn(context)).facebook],
+            ['abn-lookup', ({ market }) => register.isOn(market.marketId)],
+          ]),
         });
       },
     })),

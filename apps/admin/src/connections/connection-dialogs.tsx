@@ -2,9 +2,10 @@
 
 import { Banner, Button, ConfirmAction, Dialog, RadioGroup, TextField, toast } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { isStepUpCancelled, useGuardedCall } from '../step-up/step-up.tsx';
 import { useInstant } from '../shared/panel-zone.tsx';
+import { PinnedFieldWarning, usePinnedField } from './pinned-field.tsx';
 import { connectionService } from './services.ts';
 import {
   connectionPath,
@@ -15,6 +16,7 @@ import {
 } from './types.ts';
 import {
   useConnectionProblem,
+  useFieldErrorText,
   type ConnectionProblem,
   type ConnectionValuesForm,
 } from './use-connection-values.ts';
@@ -29,7 +31,7 @@ export const KEY_INPUT = {
   'data-lpignore': 'true',
 } as const;
 export const inputTypeOf = ({ kind }: ConnectionField) =>
-  kind === 'identifier' ? 'text' : 'password';
+  kind === 'identifier' || kind === 'public' ? 'text' : 'password';
 
 /** What stopped a save or a restore, with the way on when only the test had no answer. */
 export function ConnectionProblemBanner({
@@ -72,6 +74,8 @@ export function ReplaceDialog({
   const t = useTranslations('connections');
   const words = `service.${connection.service}`;
   const several = connection.fields.length > 1;
+  const errorText = useFieldErrorText(connection);
+  const pinnedField = connectionService(connection.service)?.pinnedField;
   return (
     <Dialog
       open
@@ -116,27 +120,42 @@ export function ReplaceDialog({
           onGoOn={() => void form.save(true)}
         />
         {connection.fields.map((field) => {
-          const error = form.fieldErrors[field.code];
           return (
-            <TextField
-              key={field.code}
-              {...KEY_INPUT}
-              name={field.code}
-              type={inputTypeOf(field)}
-              showLabel={t('show')}
-              hideLabel={t('hide')}
-              label={t(`${words}.field.${field.code}.new`)}
-              help={several && connection.source === 'panel' ? t('replace.blank') : undefined}
-              value={form.values[field.code] ?? ''}
-              readOnly={form.pending}
-              error={
-                error === undefined
-                  ? undefined
-                  : t(`field-error.${error}`, { field: t(`${words}.field.${field.code}.label`) })
-              }
-              announceError
-              onChange={(event) => form.change(field.code, event.target.value)}
-            />
+            <Fragment key={field.code}>
+              <TextField
+                {...KEY_INPUT}
+                name={field.code}
+                type={inputTypeOf(field)}
+                showLabel={t('show')}
+                hideLabel={t('hide')}
+                label={t(`${words}.field.${field.code}.new`)}
+                help={
+                  connection.source !== 'panel'
+                    ? field.optional
+                      ? t('optional')
+                      : undefined
+                    : form.pinned.change !== null && field.kind !== 'public'
+                      ? t('field-error.other-account', {
+                          field: t(`${words}.field.${field.code}.label`),
+                        })
+                      : several
+                        ? t('replace.blank')
+                        : undefined
+                }
+                value={form.values[field.code] ?? ''}
+                readOnly={form.pending}
+                error={errorText(field.code, form.fieldErrors[field.code])}
+                announceError
+                onChange={(event) => form.change(field.code, event.target.value)}
+              />
+              {field.code === pinnedField ? (
+                <PinnedFieldWarning
+                  connection={connection}
+                  pinned={form.pinned}
+                  disabled={form.pending}
+                />
+              ) : null}
+            </Fragment>
           );
         })}
         <p className="m-0 text-sm text-fg-muted">{t('code-next')}</p>
@@ -188,12 +207,46 @@ interface CommandDialogProps {
   readonly onOutdated: () => void;
 }
 
+/** A value that is no secret, shown whole, with a button that copies it. */
+export function PublicValue({ label, value }: { readonly label: string; readonly value: string }) {
+  const t = useTranslations('connections');
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(value);
+      toast.success(t('copied'));
+    } catch {
+      toast.error(t('copy-failed'));
+    }
+  }
+  return (
+    <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+      <bdi dir="ltr" className="min-w-0 text-sm wrap-anywhere">
+        {value}
+      </bdi>
+      <Button
+        size="sm"
+        variant="secondary"
+        aria-label={t('copy-value', { field: label })}
+        onClick={() => void copy()}
+      >
+        {t('copy')}
+      </Button>
+    </span>
+  );
+}
+
+/** A client id ends like every other one, so the characters of the secret name a key better. */
+const secretsFirst = (fields: Connection['fields']): Connection['fields'] =>
+  [...fields].sort((a, b) => Number(a.kind === 'public') - Number(b.kind === 'public'));
+
 /** "ends in 41c7", or nothing for a set whose characters may not be shown. */
 export const hintOf = (
   fields: Connection['fields'],
   hints: Readonly<Record<string, string | null>> | null,
 ): string | null =>
-  fields.map(({ code }) => hints?.[code] ?? null).find((hint) => hint !== null) ?? null;
+  secretsFirst(fields)
+    .map(({ code }) => hints?.[code] ?? null)
+    .find((hint) => hint !== null) ?? null;
 
 export function RestoreDialog({
   connection,
@@ -213,9 +266,23 @@ export function RestoreDialog({
     },
     onOutdated,
   );
-  const now =
-    connection.source === 'panel' ? connection.fields.find(({ hint }) => hint)?.hint : null;
-  const before = hintOf(connection.fields, connection.restorableHints);
+  const pinned = usePinnedField(connection);
+  const restore = (acceptUnchecked = false) => {
+    if (pinned.allows()) void send('restore', acceptUnchecked);
+  };
+  const inUse = connection.source === 'panel' ? secretsFirst(connection.fields) : [];
+  // With several keys, name one that the restore changes.
+  const changed = inUse.find(
+    ({ code, hint }) =>
+      hint !== null &&
+      (connection.restorableHints?.[code] ?? null) !== null &&
+      hint !== connection.restorableHints?.[code],
+  );
+  const now = changed?.hint ?? inUse.find(({ hint }) => hint !== null)?.hint ?? null;
+  const before = hintOf(
+    changed === undefined ? connection.fields : [changed],
+    connection.restorableHints,
+  );
   return (
     <Dialog
       open
@@ -228,11 +295,7 @@ export function RestoreDialog({
           <Button variant="secondary" onClick={onClose} disabled={pending}>
             {t('cancel')}
           </Button>
-          <Button
-            loading={pending}
-            loadingLabel={t('testing')}
-            onClick={() => void send('restore')}
-          >
+          <Button loading={pending} loadingLabel={t('testing')} onClick={() => restore()}>
             {t('restore.confirm')}
           </Button>
         </>
@@ -240,17 +303,18 @@ export function RestoreDialog({
     >
       <div className="flex flex-col gap-3">
         <p className="m-0">
-          {before !== null && now != null
+          {before !== null && now !== null
             ? t('restore.body', { before, now })
             : before !== null
               ? t('restore.body-removed', { before })
               : t('restore.body-plain')}
         </p>
+        <PinnedFieldWarning connection={connection} pinned={pinned} disabled={pending} />
         <ConnectionProblemBanner
           problem={problem}
           goOnLabel={t('restore.unchecked')}
           pending={pending}
-          onGoOn={() => void send('restore', true)}
+          onGoOn={() => restore(true)}
         />
         <p className="m-0 text-sm text-fg-muted">{t('code-next')}</p>
       </div>

@@ -14,8 +14,15 @@ const NAME = { type: String, nullable: true, description: 'Display name of the a
 
 export class ConnectionFieldBody {
   @ApiProperty() code!: string;
-  @ApiProperty({ enum: ['secret', 'identifier', 'password'] }) kind!: string;
+  @ApiProperty({ enum: ['secret', 'identifier', 'password', 'public'] }) kind!: string;
   @ApiProperty(HINT) hint!: string | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'The whole value in use, of a public field alone; null for every other kind.',
+  })
+  value!: string | null;
+  @ApiProperty({ description: 'true: a first save may leave it blank.' }) optional!: boolean;
 }
 
 export class ConnectionSubjectsBody {
@@ -31,6 +38,11 @@ export class ConnectionCheckBody {
   })
   outcome!: string;
   @ApiProperty({ format: 'date-time' }) checkedAt!: string;
+}
+
+export class ConnectionCallbackBody {
+  @ApiProperty({ type: String, nullable: true, description: 'null: the Market has none yet.' })
+  address!: string | null;
 }
 
 export class TestedConnectionBody {
@@ -74,6 +86,12 @@ export class ConnectionBody {
     description: "Whether the service's own switch, on its page, is on. A key never moves it.",
   })
   inUse!: string;
+  @ApiProperty({
+    type: ConnectionCallbackBody,
+    nullable: true,
+    description: "The Market's address to register with the service; null: the service needs none.",
+  })
+  callback!: ConnectionCallbackBody | null;
   @ApiProperty({ description: 'Whether the values in use can be tested now.' })
   testable!: boolean;
   @ApiProperty({ type: ConnectionCheckBody, nullable: true })

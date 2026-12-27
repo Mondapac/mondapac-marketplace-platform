@@ -24,8 +24,12 @@ type Hints = Readonly<Record<string, string | null>>;
 
 export interface ConnectionField {
   readonly code: string;
-  readonly kind: 'secret' | 'identifier' | 'password';
+  readonly kind: 'secret' | 'identifier' | 'password' | 'public';
   readonly hint: string | null;
+  /** The whole value in use, of a `public` field alone. */
+  readonly value: string | null;
+  /** A first save may leave it blank: the service then uses its standard value. */
+  readonly optional: boolean;
 }
 
 export interface Connection {
@@ -43,6 +47,8 @@ export interface Connection {
   readonly restorableUntil: string | null;
   readonly restorableHints: Hints | null;
   readonly inUse: 'on' | 'off' | 'always';
+  /** The address to register with the service; null inside it when the market has none yet. */
+  readonly callback: { readonly address: string | null } | null;
   readonly testable: boolean;
   readonly check: { readonly outcome: CheckOutcome; readonly checkedAt: string } | null;
   /** Why nothing can be saved here, as an error code; null when it can. */

@@ -395,7 +395,29 @@ describe.each(['AU', 'ZZ'])('testing a connection in market %s', (code) => {
     expect((await shown()).inUse).toBe('off');
     on = true;
     expect((await shown()).inUse).toBe('on');
+    deps = { ...deps, switches: new Map([[SERVICE, () => Promise.resolve(false)]]) };
+    expect((await shown()).inUse).toBe('off');
     deps = { ...deps, switches: new Map() };
     expect((await shown()).inUse).toBe('always');
+  });
+
+  it("shows the Market's address that has to be registered with the service", async () => {
+    expect((await shown()).callback).toBeNull();
+    const withAddress = (address: string | null) => ({
+      ...deps,
+      catalogue: new ConnectionCatalogue([
+        {
+          ...ABN_LOOKUP_CONNECTION,
+          usedIn: () => true,
+          callbackAddress: ({ timezone }) => address && `${address}/${timezone}`,
+        },
+      ]),
+    });
+    deps = withAddress('https://shop.example');
+    expect((await shown()).callback).toEqual({
+      address: `https://shop.example/${markets.get(market.marketId).timezone}`,
+    });
+    deps = withAddress(null);
+    expect((await shown()).callback).toEqual({ address: null });
   });
 });

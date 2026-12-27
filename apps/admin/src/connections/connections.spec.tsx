@@ -30,13 +30,14 @@ const EMPTY: Connection = {
   version: 0,
   source: 'none',
   reason: 'not-set',
-  fields: [{ code: 'guid', kind: 'secret', hint: null }],
+  fields: [{ code: 'guid', kind: 'secret', hint: null, value: null, optional: false }],
   lastAction: null,
   updatedAt: null,
   updatedBy: null,
   restorableUntil: null,
   restorableHints: null,
   inUse: 'off',
+  callback: null,
   testable: false,
   check: null,
   blockedBy: null,
@@ -47,7 +48,7 @@ const SAVED: Connection = {
   version: 2,
   source: 'panel',
   reason: null,
-  fields: [{ code: 'guid', kind: 'secret', hint: '41c7' }],
+  fields: [{ code: 'guid', kind: 'secret', hint: '41c7', value: null, optional: false }],
   lastAction: 'replaced',
   updatedAt: '2026-12-27T09:12:00Z',
   updatedBy: 'Ada Admin',
@@ -160,6 +161,46 @@ describe('the list', () => {
     expect(screen.getByText('On')).toBeTruthy();
     expect(screen.getByText('From server')).toBeTruthy();
     expect(screen.getByText('View only')).toBeTruthy();
+  });
+});
+
+describe('a service with values that are no secret', () => {
+  const TOKEN = 'pk.a-token-every-browser-gets';
+  const MAPS: Connection = {
+    ...EMPTY,
+    fields: [
+      { code: 'guid', kind: 'public', hint: null, value: null, optional: false },
+      { code: 'style', kind: 'public', hint: null, value: null, optional: true },
+    ],
+  };
+
+  it('shows one whole, with a button that copies it', async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    try {
+      mount({
+        ...SAVED,
+        fields: [{ code: 'guid', kind: 'public', hint: 'gets', value: TOKEN, optional: false }],
+      });
+      expect(screen.getByText(TOKEN)).toBeTruthy();
+      press('Copy Authentication GUID');
+      await waitFor(() => expect(writeText).toHaveBeenCalledWith(TOKEN));
+      await expectToast('Copied.');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('asks for the required fields alone', async () => {
+    answers(SAVED, DRAFT);
+    guarded.mockResolvedValue({ ok: true, status: 200, body: {} });
+    mount(MAPS);
+    press('Test and save');
+    expect(await screen.findAllByText(/^Enter the /)).toHaveLength(1);
+    fireEvent.change(guid(), { target: { value: TOKEN } });
+    press('Test and save');
+    await waitFor(() => expect(posts()).toHaveLength(1));
+    expect(posts()[0]![2]).toEqual({ values: { guid: TOKEN }, expectedVersion: 0 });
   });
 });
 
@@ -436,5 +477,178 @@ describe('a service with a key', () => {
         .getByRole('link', { name: /^Cancel the key at ABN Lookup ?\(opens in a new tab\)$/ })
         .getAttribute('href'),
     ).toMatch(/^https:\/\/abr\.business\.gov\.au\//);
+  });
+});
+
+describe('the keys of buyer sign-in', () => {
+  const ADDRESS = 'https://shop.example/api/identity/customer/social/facebook/callback';
+  const APP = '123456789012345';
+  const field = (code: string, kind: 'public' | 'secret', hint: string | null, value?: string) => ({
+    ...{ code, kind, hint },
+    value: value ?? null,
+    optional: false,
+  });
+  const NONE: Connection = {
+    ...EMPTY,
+    service: 'facebook-sign-in',
+    scope: 'site',
+    fields: [field('app-id', 'public', null), field('app-secret', 'secret', null)],
+    callback: { address: ADDRESS },
+  };
+  const FACEBOOK: Connection = {
+    ...SAVED,
+    ...{ service: 'facebook-sign-in', scope: 'site', callback: NONE.callback },
+    fields: [field('app-id', 'public', '2345', APP), field('app-secret', 'secret', 'cdef')],
+    restorableHints: { 'app-id': '2345', 'app-secret': '9999' },
+  };
+  const WARNING = /This is a different Facebook app/;
+  const appId = (label = 'App ID') => screen.getByLabelText<HTMLInputElement>(label);
+
+  it('shows the address to register before there is a key, and says when there is none', () => {
+    mount(NONE);
+    expect(screen.getByText(ADDRESS)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Copy Redirect address' })).toBeTruthy();
+    expect(appId().type).toBe('text');
+    expect(appId('App secret').type).toBe('password');
+    cleanup();
+    mount({ ...NONE, callback: { address: null } });
+    expect(screen.getByText(/has no redirect address yet/)).toBeTruthy();
+  });
+
+  it('shows the App ID whole and names a key by the end of its secret', () => {
+    mount(FACEBOOK);
+    expect(screen.getByText(APP)).toBeTruthy();
+    expect(screen.getByText('Ends in cdef')).toBeTruthy();
+    expect(screen.getByText('Previous key, ends in 9999')).toBeTruthy();
+    press('Restore');
+    const dialog = screen.getByRole('dialog');
+    expect(
+      within(dialog).getByText(/ends in 9999 replaces the key that ends in cdef/),
+    ).toBeTruthy();
+    expect(screen.queryByText(WARNING)).toBeNull();
+  });
+
+  const OTHER = { ...FACEBOOK, restorableHints: { 'app-id': '7777', 'app-secret': '9999' } };
+  const box = () => screen.getByRole<HTMLInputElement>('checkbox');
+  const type = (value: string, label?: string) =>
+    fireEvent.change(appId(label), { target: { value } });
+
+  it('asks to confirm another app on its own before a replacement', async () => {
+    answers(OTHER, refused('settings.connection-no-answer'), DRAFT);
+    mount(FACEBOOK);
+    press('Replace key');
+    expect(screen.queryByText(WARNING)).toBeNull();
+    type(` ${APP} `, 'New App ID');
+    expect(screen.queryByText(WARNING)).toBeNull();
+    type('99999', 'New App ID');
+    expect(screen.getByText(/connected Facebook with the old app can't log in/)).toBeTruthy();
+    press('Test and save');
+    // The saved secret belongs to the old app.
+    await waitFor(() => expect(appId('New App secret').getAttribute('aria-invalid')).toBe('true'));
+    expect(screen.getAllByText('Enter the App secret of the new app.').length).toBeGreaterThan(0);
+    type('ab'.repeat(16), 'New App secret');
+    press('Test and save');
+    expect(await screen.findByText('Tick the box to go on.')).toBeTruthy();
+    expect(document.activeElement).toBe(box());
+    expect(posts()).toEqual([]);
+    fireEvent.click(box());
+    type('88888', 'New App ID');
+    expect(box().checked).toBe(false);
+    fireEvent.click(box());
+    press('Test and save');
+    await screen.findByRole('button', { name: 'Save without a test' });
+    expect(posts()).toHaveLength(1);
+    fireEvent.click(box());
+    press('Save without a test');
+    expect(await screen.findByText('Tick the box to go on.')).toBeTruthy();
+    expect(posts()).toHaveLength(1);
+    // A closed dialog forgets the tick.
+    fireEvent.click(box());
+    press('Cancel');
+    press('Replace key');
+    type('88888', 'New App ID');
+    expect(box().checked).toBe(false);
+    expect(screen.queryByText('Tick the box to go on.')).toBeNull();
+  });
+
+  it('asks the same before a restore that brings another app back', async () => {
+    mount(OTHER);
+    press('Restore');
+    expect(screen.getByText(/with the app in use now can't log in/)).toBeTruthy();
+    press('Restore key');
+    expect(await screen.findByText('Tick the box to go on.')).toBeTruthy();
+    expect(guarded).not.toHaveBeenCalled();
+    fireEvent.click(box());
+    guarded.mockResolvedValue({ ok: true, status: 200, body: {} });
+    answers(FACEBOOK);
+    press('Restore key');
+    await expectToast('Key restored.');
+  });
+
+  it('asks after a removal too, but not at the very first key', () => {
+    mount(NONE);
+    type('99999');
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    cleanup();
+    const removed = { ...NONE, version: 3, reason: 'removed' } as const;
+    mount({ ...removed, restorableHints: FACEBOOK.restorableHints });
+    type(APP);
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    type('99999');
+    expect(screen.getByText(WARNING)).toBeTruthy();
+    cleanup();
+    // Nothing is left of a leaked key, so no one can say that the app is a different one.
+    mount(removed);
+    type(APP);
+    expect(screen.queryByText(WARNING)).toBeNull();
+    expect(screen.getByText(/^Use the same App ID as before/)).toBeTruthy();
+    expect(screen.getByRole('checkbox', { name: 'I checked the App ID.' })).toBeTruthy();
+  });
+
+  it('names every value when a pair is refused', async () => {
+    answers(NONE, refused('settings.connection-refused'));
+    mount(NONE);
+    type(APP);
+    type('ab'.repeat(16), 'App secret');
+    press('Test and save');
+    expect(await screen.findByText(/Check the App ID and App secret, then try again/)).toBeTruthy();
+  });
+
+  it('offers no Remove for a server key that several Markets share', () => {
+    const server: Connection = { ...FACEBOOK, version: 0, source: 'server', restorableUntil: null };
+    mount(server);
+    expect(screen.getByRole('button', { name: 'Remove key' })).toBeTruthy();
+    cleanup();
+    mount({ ...server, blockedBy: 'settings.connection-shared-by-markets' });
+    expect(screen.queryByRole('button', { name: 'Remove key' })).toBeNull();
+  });
+
+  it('says above the button that a method which is on goes live with its first key', async () => {
+    const LIVE = /Buyers will see "Continue with Facebook" when you save/;
+    const HREF = '/settings/buyer-sign-in#setting-buyer-sign-in-facebook';
+    mount(NONE);
+    expect(screen.queryByText(LIVE)).toBeNull();
+    cleanup();
+    const on: Connection = { ...NONE, inUse: 'on' };
+    guarded.mockResolvedValue({ ok: true, status: 200, body: {} });
+    answers({ ...FACEBOOK, inUse: 'on' }, DRAFT);
+    mount(on);
+    expect(screen.getByText(LIVE)).toBeTruthy();
+    for (const link of screen.getAllByRole('link', { name: 'Buyer sign-in' })) {
+      expect(link.getAttribute('href')).toBe(HREF);
+    }
+    type(APP);
+    type('ab'.repeat(16), 'App secret');
+    press('Test and save');
+    await expectToast('Key saved. Buyers will soon see "Continue with Facebook".');
+    expect(screen.queryByText(LIVE)).toBeNull();
+    cleanup();
+    // Without a redirect address the button stays hidden, with a key too.
+    for (const connection of [on, { ...FACEBOOK, inUse: 'on' as const }]) {
+      mount({ ...connection, callback: { address: null } });
+      expect(screen.queryByText(LIVE)).toBeNull();
+      expect(screen.getByText(/until this market has a redirect address/)).toBeTruthy();
+      cleanup();
+    }
   });
 });
