@@ -39,8 +39,8 @@ describe.each(['AU', 'ZZ'])('the payout prerequisites in market %s', (code) => {
   describe.each([true, false])('with a live key: %s', (live) => {
     it('lets a seller through only when both say yes, and asks as the caller', async () => {
       await expect(check(live)).resolves.toBe('ok');
-      expect(owners.ownersSecured).toHaveBeenCalledWith(context, [SELLER]);
-      expect(businesses.businessRechecksOf).toHaveBeenCalledWith(context, [SELLER]);
+      expect(owners.ownersSecured.mock.calls).toEqual([[context, [SELLER]]]);
+      expect(businesses.businessRechecksOf.mock.calls).toEqual([[context, [SELLER]]]);
       expect(error).not.toHaveBeenCalled();
     });
 
