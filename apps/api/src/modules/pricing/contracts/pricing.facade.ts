@@ -14,7 +14,7 @@ export interface PriceKey {
 }
 
 /** The most spans of one {@link PriceDaysAsk}; an ask with more is refused with the whole call. */
-export const MAX_PRICE_DAYS_SPANS = 1_000;
+export const MAX_PRICE_DAYS_SPANS = 200;
 
 /** One question of {@link PricingFacade.daysAtPrice}. */
 export interface PriceDaysAsk {

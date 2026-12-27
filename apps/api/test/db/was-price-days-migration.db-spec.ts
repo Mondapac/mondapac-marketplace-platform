@@ -4,9 +4,9 @@ import { Client } from 'pg';
 import { applyMigrationsBefore, migrationSql } from './migration-support';
 import { migrationDatabaseUrl } from './test-database';
 
-// Migration 20261225189700_was_price_days_on_sale on rows that exist already: a unit in stock keeps
-// the days it had (from its first stock row), a unit out of stock or switched off starts with that
-// state at its last change, and the way down leaves the present states alone. The spec applies to a
+// Migration 20261225189700_was_price_days_on_sale on rows that exist already: a unit keeps
+// the days it had stock, from its first stock on and until it ran out, a unit switched off is off since
+// its last change, and the way down leaves the present states alone. The spec applies to a
 // database of its own every earlier migration, then this one.
 
 const MIGRATION = '20261225189700_was_price_days_on_sale';
@@ -22,7 +22,8 @@ describe('was-price days migration (database integration)', () => {
   const seller = randomUUID();
   const offer = randomUUID();
   const [off, on] = [uuid7(), uuid7()];
-  const [inStock, low, out, noItem] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
+  const [inStock, low, filledLater] = [randomUUID(), randomUUID(), randomUUID()];
+  const [ranOut, neverStocked, noItem] = [randomUUID(), randomUUID(), randomUUID()];
 
   beforeAll(async () => {
     admin = new Client({ connectionString: migrationDatabaseUrl() });
@@ -81,25 +82,49 @@ describe('was-price days migration (database integration)', () => {
        VALUES ($1, 'AU', 'default', $2, 'Main', true, 1, $3)`,
       [source, seller, day(1)],
     );
-    for (const [variant, status, created] of [
-      [inStock, 'in-stock', 2],
-      [low, 'low', 3],
-      [out, 'out', 4],
-      [noItem, 'in-stock', null],
+    // [variant, signal, its version, the stock row's day, the day of the first stock]
+    for (const [variant, status, version, created, stocked] of [
+      [inStock, 'in-stock', 7, 2, 2],
+      [low, 'low', 7, 3, 3],
+      [filledLater, 'in-stock', 7, 2, 12],
+      [ranOut, 'out', 7, 4, 4],
+      [neverStocked, 'out', 1, 5, null],
+      [noItem, 'in-stock', 7, null, null],
     ] as const) {
       if (created !== null) {
+        const item = randomUUID();
         await owner.query(
           `INSERT INTO inventory.stock_items (id, market_id, tenant_id, offer_id, variant_id,
              source_id, seller_id, on_hand, version, created_at)
            VALUES ($1, 'AU', 'default', $2, $3, $4, $5, $6, 1, $7)`,
-          [randomUUID(), offer, variant, source, seller, status === 'out' ? 0 : 2, day(created)],
+          [item, offer, variant, source, seller, status === 'out' ? 0 : 2, day(created)],
         );
+        const movement = (delta: number, onHand: number, on: number) =>
+          owner.query(
+            `INSERT INTO inventory.stock_movements (id, market_id, tenant_id, stock_item_id,
+               offer_id, variant_id, delta, resulting_on_hand, reason, actor_kind,
+               actor_account_id, correlation_id, occurred_at)
+             VALUES ($1, 'AU', 'default', $2, $3, $4, $5, $6, 'seller-set', 'account', $7,
+               'corr-0000001', $8)`,
+            [randomUUID(), item, offer, variant, delta, onHand, randomUUID(), day(on)],
+          );
+        if (stocked !== null) await movement(2, 2, stocked);
+        if (stocked !== null && status === 'out') await movement(-2, 0, 20);
       }
       await owner.query(
         `INSERT INTO inventory.availability_signals (id, market_id, tenant_id, offer_id, variant_id,
            seller_id, status, only_left, changed_at, version)
-         VALUES ($1, 'AU', 'default', $2, $3, $4, $5, $6, $7, 7)`,
-        [randomUUID(), offer, variant, seller, status, status === 'low' ? 2 : null, day(20)],
+         VALUES ($1, 'AU', 'default', $2, $3, $4, $5, $6, $7, $8)`,
+        [
+          randomUUID(),
+          offer,
+          variant,
+          seller,
+          status,
+          status === 'low' ? 2 : null,
+          day(20),
+          version,
+        ],
       );
     }
     await owner.query(migrationSql(MIGRATION));
@@ -119,24 +144,29 @@ describe('was-price days migration (database integration)', () => {
     ]);
   });
 
-  it('counts a unit in stock from its first stock row, and one out of stock from its last change', async () => {
-    const { rows } = await owner.query<{ variant_id: string }>(
+  it('counts a unit from its first stock, until it ran out', async () => {
+    const { rows } = await owner.query<{ variant_id: string; signal_version: number }>(
       `SELECT variant_id, signal_version, available, changed_at FROM inventory.availability_changes`,
     );
-    const row = (variant_id: string, available: boolean, from: number) => ({
+    const row = (variant_id: string, signal_version: number, available: boolean, from: number) => ({
       variant_id,
-      signal_version: 7,
+      signal_version,
       available,
       changed_at: new Date(day(from)),
     });
-    const sorted = (list: { variant_id: string }[]) =>
-      list.sort((a, b) => a.variant_id.localeCompare(b.variant_id));
+    const sorted = (list: { variant_id: string; signal_version: number }[]) =>
+      list.sort(
+        (a, b) => a.variant_id.localeCompare(b.variant_id) || a.signal_version - b.signal_version,
+      );
     expect(sorted(rows)).toEqual(
       sorted([
-        row(inStock, true, 2),
-        row(low, true, 3),
-        row(out, false, 20),
-        row(noItem, true, 20),
+        row(inStock, 7, true, 2),
+        row(low, 7, true, 3),
+        row(filledLater, 7, true, 12),
+        row(ranOut, 6, true, 4),
+        row(ranOut, 7, false, 20),
+        row(neverStocked, 1, false, 20),
+        row(noItem, 7, true, 20),
       ]),
     );
   });

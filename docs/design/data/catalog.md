@@ -1533,7 +1533,8 @@ The history of `offer_sell_units.selling`, for "how many days was this unit on s
 - Primary key `(market_id, offer_id, variant_id, unit_version)`; it serves the only read.
 - Two triggers on `offer_sell_units` write it (SECURITY INVOKER): after an insert that starts off, and after an update that turns the switch. So a node of the previous release writes it too, and a new SKU writes no row. No row at all means selling all the time.
 - `SELECT, INSERT` only. The rows go with the sell unit, which is never deleted; they name no seller.
-- Backfill: a unit that was off at the migration is off since its last change; what was before is not known.
+- Backfill: a unit that was off at the migration is off since its last change; what was before is not known and counts as on.
+- More than 200 changes of a unit's switch, or of its Offer, since the asked day leave the unit out of the answer: buyers' pages ask, and a seller can write changes at will.
 
 ### 3.33 `category_product_move_jobs`, `category_product_move_items` (Move products; categories C5a)
 

@@ -85,21 +85,33 @@ CREATE TRIGGER "availability_signals_log_change_update" AFTER UPDATE OF "status"
   ON "inventory"."availability_signals" FOR EACH ROW WHEN ((NEW."status" = 'out') IS DISTINCT FROM (OLD."status" = 'out'))
   EXECUTE FUNCTION "inventory"."availability_signals_log_change"();
 
--- What was before is not known. A unit off now is off since its last change. A unit in stock now
--- counts as in stock since its first stock row, as the was-price rule counted it until today.
+-- What was before is known only in part. A unit off now is off since its last change, and was on
+-- before it as far as the reader knows (no row means selling). A unit in stock now is in stock since
+-- the first stock of its ledger (a stock row itself can start at 0). A unit out now is out since its
+-- last change, and was in stock before it when its signal ever changed (a signal is written only on a
+-- change, so an `out` one past version 1 was something else). Shorter interruptions are not known.
 INSERT INTO "catalog"."offer_sell_unit_switches"
   (market_id, tenant_id, offer_id, variant_id, unit_version, selling, changed_at)
 SELECT u.market_id, u.tenant_id, u.offer_id, u.variant_id, u.version, false, u.updated_at
   FROM "catalog"."offer_sell_units" u
  WHERE NOT u.selling;
+WITH s AS (
+  SELECT a.*, (SELECT min(m.occurred_at)
+                 FROM "inventory"."stock_items" i
+                 JOIN "inventory"."stock_movements" m
+                   ON m.market_id = i.market_id AND m.stock_item_id = i.id
+                WHERE i.market_id = a.market_id AND i.offer_id = a.offer_id
+                  AND i.variant_id = a.variant_id AND m.resulting_on_hand > 0) AS first_stock
+    FROM "inventory"."availability_signals" a)
 INSERT INTO "inventory"."availability_changes"
   (market_id, tenant_id, offer_id, variant_id, signal_version, available, changed_at)
-SELECT s.market_id, s.tenant_id, s.offer_id, s.variant_id, s.version, s.status <> 'out',
-       CASE WHEN s.status = 'out' THEN s.changed_at
-            ELSE LEAST(s.changed_at, (SELECT min(i.created_at) FROM "inventory"."stock_items" i
-                                       WHERE i.market_id = s.market_id AND i.offer_id = s.offer_id
-                                         AND i.variant_id = s.variant_id)) END
-  FROM "inventory"."availability_signals" s;
+SELECT market_id, tenant_id, offer_id, variant_id, version, status <> 'out',
+       CASE WHEN status = 'out' THEN changed_at ELSE LEAST(changed_at, first_stock) END
+  FROM s
+UNION ALL
+SELECT market_id, tenant_id, offer_id, variant_id, version - 1, true, first_stock
+  FROM s
+ WHERE status = 'out' AND version > 1 AND first_stock < changed_at;
 
 -- Append-only by privilege.
 GRANT SELECT, INSERT ON TABLE "catalog"."offer_sell_unit_switches" TO "mondapac_app";

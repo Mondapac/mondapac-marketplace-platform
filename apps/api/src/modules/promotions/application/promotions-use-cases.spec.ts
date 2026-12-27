@@ -2745,6 +2745,19 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
         expect(await ask()).toBe(false);
       });
 
+      it('asks from the start of the window, and takes off no sale that ended before it', async () => {
+        const id = await sale();
+        pass(rules.wasPrice.windowDays);
+        await make(PauseOwnPromotion).execute(seller(), { promotionId: id });
+        // The window starts a day after the sale ended; the unit was on sale long before both.
+        pass(rules.wasPrice.windowDays + 1);
+        history.days = rules.wasPrice.minDaysAtPrice;
+        expect(await ask()).toBe(true);
+        expect(history.from.at(-1)).toEqual(
+          clock.now().subtract({ hours: rules.wasPrice.windowDays * 24 }),
+        );
+      });
+
       it('still counts a sale that was paused and replaced a moment ago', async () => {
         const id = await sale();
         pass(rules.wasPrice.windowDays);

@@ -1,4 +1,5 @@
-import type { Id, Temporal, TimeSpan } from '@mondapac/shared-kernel';
+import { intersectSpans, Temporal } from '@mondapac/shared-kernel';
+import type { Id, TimeSpan } from '@mondapac/shared-kernel';
 import type { PromotionRecord } from './promotion';
 
 // The was-price rule (plan decision 10): a struck-through earlier price is shown only if the
@@ -67,16 +68,18 @@ export function daysOnSaleAtMost(
     if (sale.status !== 'ACTIVE' || sale.testMode || !covers) continue;
     add(Math.max(changed, sale.startsAt.epochMilliseconds), sale.endsAt?.epochMilliseconds ?? high);
   }
-  let covered = 0;
-  let reached = Number.NEGATIVE_INFINITY;
+  // The runs joined, ascending and apart, then cut to the spans: the cost is their sum.
+  const joined: [number, number][] = [];
   for (const [start, end] of runs.sort((a, b) => a[0] - b[0])) {
-    // The part no earlier run covered, inside the spans.
-    const [a, b] = [Math.max(start, reached), end];
-    for (const span of during) {
-      const from = Math.max(a, span.from.epochMilliseconds);
-      covered += Math.max(0, Math.min(b, span.to?.epochMilliseconds ?? high) - from);
-    }
-    reached = Math.max(reached, end);
+    const last = joined.at(-1);
+    if (last !== undefined && start <= last[1]) last[1] = Math.max(last[1], end);
+    else joined.push([start, end]);
+  }
+  const instant = (ms: number) => Temporal.Instant.fromEpochMilliseconds(ms);
+  const onSale = joined.map(([start, end]) => ({ from: instant(start), to: instant(end) }));
+  let covered = 0;
+  for (const { from, to } of intersectSpans(onSale, during)) {
+    covered += (to?.epochMilliseconds ?? high) - from.epochMilliseconds;
   }
   return Math.ceil(covered / DAY_MS);
 }

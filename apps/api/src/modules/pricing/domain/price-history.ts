@@ -1,4 +1,4 @@
-import { Temporal } from '@mondapac/shared-kernel';
+import { intersectSpans, Temporal } from '@mondapac/shared-kernel';
 import type { Money, TimeSpan } from '@mondapac/shared-kernel';
 import { effectivePriceAt } from './price-series';
 import type { PriceSeriesState } from './price-series';
@@ -21,23 +21,24 @@ export function daysAtPrice(
   spans: readonly TimeSpan[],
   now: Temporal.Instant,
 ): number {
-  if (price.currency !== state.currency) return 0;
+  const first = spans[0]?.from;
+  if (first === undefined || price.currency !== state.currency) return 0;
+  // The price is worked out once for the whole time, then cut to the spans: many spans cost little.
   let atPriceMs = 0;
-  for (const { from, to } of spans) {
-    const end = to !== null && Temporal.Instant.compare(to, now) < 0 ? to : now;
-    atPriceMs += msAtPrice(state, price, from, end);
+  for (const { from, to } of intersectSpans(spansAtPrice(state, price, first, now), spans)) {
+    atPriceMs += (to ?? now).epochMilliseconds - from.epochMilliseconds;
   }
   return Math.floor(atPriceMs / DAY_MS);
 }
 
-/** The time of `[from, to)` at that price. */
-function msAtPrice(
+/** The spans of `[from, to)` at that price. */
+function spansAtPrice(
   state: PriceSeriesState,
   price: Money,
   from: Temporal.Instant,
   to: Temporal.Instant,
-): number {
-  if (Temporal.Instant.compare(from, to) >= 0) return 0;
+): readonly TimeSpan[] {
+  if (Temporal.Instant.compare(from, to) >= 0) return [];
   // The effective price changes only at a record's boundary or at retirement, so it is constant
   // between two consecutive boundaries and read once at each segment's start.
   const cuts = new Map<number, Temporal.Instant>([
@@ -63,7 +64,7 @@ function msAtPrice(
   // the series was live, so the instants before it are read on the live state.
   const live: PriceSeriesState = { ...state, retiredAt: null };
   const ordered = [...cuts.values()].sort((a, b) => Temporal.Instant.compare(a, b));
-  let atPriceMs = 0;
+  const spans: TimeSpan[] = [];
   for (let i = 0; i + 1 < ordered.length; i += 1) {
     const start = ordered[i] as Temporal.Instant;
     const end = ordered[i + 1] as Temporal.Instant;
@@ -72,7 +73,7 @@ function msAtPrice(
     if (effective === null) continue;
     if (effective.amount.currency !== price.currency) continue;
     if (effective.amount.amount !== price.amount) continue;
-    atPriceMs += end.epochMilliseconds - start.epochMilliseconds;
+    spans.push({ from: start, to: end });
   }
-  return atPriceMs;
+  return spans;
 }

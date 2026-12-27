@@ -157,7 +157,7 @@ describe.each(['AU', 'ZZ'] as const)('pricing.days-at-price in market %s', (code
     ['spans out of order', { during: [span(5, 4), span(9, 8)] }, 'during'],
     ['spans that overlap', { during: [span(9, 5), span(6, 4)] }, 'during'],
     ['a span after an open one', { during: [...SEEN, span(5, 4)] }, 'during'],
-    ['too many spans', { during: Array.from({ length: 1001 }, () => span(5, 5)) }, 'during'],
+    ['too many spans', { during: Array.from({ length: 201 }, () => span(5, 5)) }, 'during'],
     ['a zero window', { windowDays: 0 }, 'windowDays'],
     ['a fractional window', { windowDays: 1.5 }, 'windowDays'],
     ['a window over the maximum', { windowDays: 367 }, 'windowDays'],

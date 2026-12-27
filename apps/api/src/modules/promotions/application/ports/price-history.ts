@@ -23,7 +23,8 @@ export interface PriceDays {
  * For each ask, in their order: how many whole days of the last `windowDays` days the unit sold at
  * exactly `price`: the fact behind the was-price rule (a struck-through earlier price is shown only
  * if the unit sold at it on at least 28 of the last 90 days; the system decides, a seller cannot
- * type it). Time buyers could not buy the unit (before it was published, switched off, paused,
+ * type it). Time buyers could not buy the unit (before it was published, switched off, its product
+ * paused,
  * out of stock) is not time it sold. `from` is the start of that window. Null when it is not known
  * (never published, no price history, or a read failed); the rule then answers "not eligible" (fail
  * closed). Bound to `catalog`'s `onSaleSpans`, `inventory`'s `inStockSpans` and `pricing`'s

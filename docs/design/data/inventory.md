@@ -249,7 +249,8 @@ When a sell unit ran out of stock and came back, for "how many days was this uni
 - Two triggers on `availability_signals` write it (SECURITY INVOKER): the first signal, and each change between `out` and the other statuses. `in-stock` to `low` writes nothing. Before its first row a unit had no stock.
 - A unit whose last units are all held by reservations is `out`, so that time is taken out too.
 - Growth: one row per sell unit and one per run-out or return, far below `stock_movements`. No retention yet: only the days of the widest was-price window (366) are ever read.
-- Backfill: a unit in stock at the migration counts from its first stock row, as the was-price rule counted it before; one that was out is out since its last change.
+- Backfill: a unit counts from its first stock in the ledger (`stock_movements`) and, when it was out at the migration, until its last change. Interruptions between the two are not known and still count.
+- A unit with more than 200 changes since the asked day is absent from the answer: buyers' pages ask, and a seller can write changes at will.
 
 ### 3.10 `inventory.retirements` (slice 2; D 3.5)
 

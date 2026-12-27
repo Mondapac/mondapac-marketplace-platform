@@ -19,10 +19,17 @@ function grouped<R>(rows: readonly R[], keyOf: (row: R) => string): ReadonlyMap<
 }
 
 /**
+ * The most changes since `from` that are read of one Offer, and of one unit's switch. Buyers' pages
+ * ask for this, and a seller can write changes at will: a unit with more is left out, and its
+ * neighbours in the batch are not.
+ */
+export const MAX_SALE_CHANGES = 200;
+
+/**
  * {@link OnSaleSpansReader} on `catalog.offer_history` (the `listed` state after each change of the
- * Offer) and `catalog.offer_sell_unit_switches`. Of each history only the rows since `from` and the
- * last one before it are read, by key, however long it is. A history whose last state is not the
- * present one has a gap: that unit is left out.
+ * Offer) and `catalog.offer_sell_unit_switches`. Of each history the rows since `from` and the last
+ * one before it are loaded; PostgreSQL finds that one among the older rows. A history whose last state
+ * is not the present one has a gap: that unit is left out too.
  */
 export class PrismaOnSaleSpansReader implements OnSaleSpansReader {
   constructor(private readonly prisma: PrismaService) {}
@@ -41,7 +48,20 @@ export class PrismaOnSaleSpansReader implements OnSaleSpansReader {
       where: { marketId, id: { in: offerIds }, status: { not: 'deleted' } },
       select: { id: true, productId: true, listed: true },
     });
-    const live = offers.map((offer) => offer.id);
+    const busyOffers = new Set(
+      (
+        await tx.catalogOfferHistory.groupBy({
+          by: ['offerId'],
+          where: {
+            marketId,
+            offerId: { in: offers.map((offer) => offer.id) },
+            occurredAt: { gte: since },
+          },
+          having: { offerVersion: { _count: { gt: MAX_SALE_CHANGES } } },
+        })
+      ).map((row) => row.offerId),
+    );
+    const live = offers.map((offer) => offer.id).filter((id) => !busyOffers.has(id));
     if (live.length === 0) return new Map();
     const variants = await tx.catalogProductVariant.findMany({
       where: { marketId, id: { in: variantIds }, state: 'published' },
@@ -88,12 +108,23 @@ export class PrismaOnSaleSpansReader implements OnSaleSpansReader {
       },
       _max: { unitVersion: true },
     });
+    const busySwitches = await tx.catalogOfferSellUnitSwitch.groupBy({
+      by: ['offerId', 'variantId'],
+      where: {
+        marketId,
+        offerId: { in: live },
+        variantId: { in: variantIds },
+        changedAt: { gte: since },
+      },
+      having: { unitVersion: { _count: { gt: MAX_SALE_CHANGES } } },
+    });
     const switches = grouped(
       await tx.catalogOfferSellUnitSwitch.findMany({
         where: {
           marketId,
           offerId: { in: live },
           variantId: { in: variantIds },
+          NOT: busySwitches.map(({ offerId, variantId }) => ({ offerId, variantId })),
           OR: [
             { changedAt: { gte: since } },
             ...lastSwitch.map((row) => ({
@@ -109,14 +140,17 @@ export class PrismaOnSaleSpansReader implements OnSaleSpansReader {
       (row) => `${row.offerId}:${row.variantId}`,
     );
 
-    const offerOf = new Map(offers.map((offer) => [offer.id, offer]));
+    const offerOf = new Map(
+      offers.filter(({ id }) => !busyOffers.has(id)).map((offer) => [offer.id, offer]),
+    );
+    const busyUnits = new Set(busySwitches.map((row) => `${row.offerId}:${row.variantId}`));
     const variantOf = new Map(variants.map((variant) => [variant.id, variant]));
     const answer = new Map<string, ReturnType<typeof spansOn>>();
     for (const key of keys) {
       const mapKey = sellUnitKey(key);
       const offer = offerOf.get(key.offerId);
       const variant = variantOf.get(key.variantId);
-      if (offer === undefined || variant === undefined) continue;
+      if (offer === undefined || variant === undefined || busyUnits.has(mapKey)) continue;
       if (variant.productId !== offer.productId || variant.publishedAt === null) continue;
       const listed: OnOffStep[] = (listing.get(offer.id) ?? []).map((row) => ({
         at: instantOf(row.occurredAt),
