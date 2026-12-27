@@ -8296,6 +8296,22 @@
           }
         ]
       },
+      "earnings-payouts-payoutId": {
+        "title": "Payout",
+        "about": "One payout: what each order in it gave, what was kept against what you owed, and the amount sent.",
+        "good": [
+          "The commission rate of an order is the one stored with it when the customer paid. A later change of your rate does not change it.",
+          "A refund made after this payout is taken from a later one.",
+          "Download statement gives one file with every order and the totals. It is not a tax invoice.",
+          "Dates and times are in your store's time zone ({zone})."
+        ],
+        "related": [
+          {
+            "label": "Payout account",
+            "href": "/accounting/payout-account"
+          }
+        ]
+      },
       "accounting-payout-account": {
         "title": "Payout account",
         "about": "Where your payouts go.",

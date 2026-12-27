@@ -8,6 +8,8 @@ import {
   type PayoutOrdersPage,
 } from '../payout-orders-flow';
 
+export type { PayoutOrdersPage };
+
 type Input = Readonly<Record<string, unknown>>;
 
 /** `commission-payouts.list-payout-orders`: an admin reads what each order gave a payout. */

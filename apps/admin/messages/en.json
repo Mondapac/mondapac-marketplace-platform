@@ -32271,10 +32271,11 @@
       },
       "payouts-payoutId": {
         "title": "Payout",
-        "about": "One payout: the orders in it, what was kept back, and its Stripe status.",
+        "about": "One payout: what each order in it gave, what was kept back, and its Stripe status.",
         "good": [
           "A seller's first payout waits here for an admin when the Market requires it.",
           "A payout above the limit per transfer goes in parts, one after the other. You approve the total once, on part 1.",
+          "The commission rate of an order is the one stored with it when the customer paid, not today's rate.",
           "Amounts are what is transferred to the seller, after any amount kept against what the seller owes.",
           "Dispute and refund holds end by themselves. Holds an admin placed, and a suspended seller's hold, are released only by an admin.",
           "Dates and times are in your time zone ({zone}). Change it in My profile."

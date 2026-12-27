@@ -1,7 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { LIST_PAGING_MODES } from '../../../platform/list-query';
-import type { PayoutOrdersPage } from '../application/payout-orders-flow';
-import type { OwnPayoutDetailView } from '../application/payout-seller-flow';
+import type { PayoutOrdersPage } from '../application/use-cases/list-payout-orders.use-case';
+import type { OwnPayoutDetailView } from '../application/use-cases/view-own-payout.use-case';
 import { PAYOUT_ORDER_ROW_ACTIONS } from '../domain/payout-breakdown';
 import { OwnPayoutBody, ownPayoutBody } from './payout.dto';
 

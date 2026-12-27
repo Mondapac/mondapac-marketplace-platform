@@ -8,6 +8,8 @@ import {
 } from '../payout-orders-flow';
 import type { OwnPayoutDetailView } from '../payout-seller-flow';
 
+export type { OwnPayoutDetailView };
+
 type Input = { readonly payoutId: unknown };
 
 /** `commission-payouts.view-own-payout`: the signed-in seller reads one of its payouts. */
