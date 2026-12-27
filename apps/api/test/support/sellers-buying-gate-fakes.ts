@@ -18,6 +18,8 @@ export class InMemoryBuyingGate
   readonly facts = new Map<string, BuyingGateFacts>();
   readonly reads: Id<'Seller'>[][] = [];
   on: boolean;
+  /** The Market's rule: an overdue difference closes a settled seller. */
+  closesForDifference = false;
   topicOpen = false;
   topicFails = false;
   fail = false;
@@ -49,6 +51,13 @@ export class InMemoryBuyingGate
   enforced(): boolean {
     return this.on;
   }
+
+  differenceCloses(): Promise<boolean> {
+    return Promise.resolve(this.closesForDifference);
+  }
+
+  /** `SellerTaxTopicsModule` binds the real reader at start; the fake keeps its own answer. */
+  bind(): void {}
 
   isOpen(): Promise<boolean> {
     return this.topicFails

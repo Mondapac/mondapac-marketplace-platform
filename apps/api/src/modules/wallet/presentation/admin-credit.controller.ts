@@ -104,7 +104,13 @@ const SELECTOR_QUERIES = [
   },
   { name: 'reason', required: false, enum: ADMIN_CREDIT_REASONS },
   { name: 'approvalReason', required: false, enum: APPROVAL_REASONS },
-  { name: 'q', required: false, description: 'A request id or a customer account id, exact.' },
+  {
+    name: 'q',
+    required: false,
+    description:
+      'A request id or a customer account id, exact, or a part of the customer’s name (2 to 80 ' +
+      'characters; needs identity.customer-account.view too). Never logged.',
+  },
   { name: 'requestedBy', required: false, description: 'An admin account id, or `me`.' },
   { name: 'from', required: false, description: `Requested at or after. ${ISO}` },
   { name: 'to', required: false, description: `Requested before. ${ISO}` },
@@ -221,7 +227,9 @@ export class AdminWalletCreditController {
       'granted or all), filters and sort, with the count of every view for the Market whatever ' +
       'the filter. Page numbers (`page`, `pageSize`, 25 by default) answer the total; `cursor` ' +
       'or `limit` asks for Previous/Next, newest first only (the older queue: 20 rows by ' +
-      'default). Each row carries its `actions`. Refused in an acting-as session.',
+      'default). Each row carries its `actions`, and the names of the customer and the admins; ' +
+      '`names` says whether customers could be named. 503 access.unavailable when a searched ' +
+      'name cannot be looked up. Refused in an acting-as session.',
   })
   @ApiQuery(SELECTOR_QUERIES[0])
   @ApiQuery(SELECTOR_QUERIES[1])

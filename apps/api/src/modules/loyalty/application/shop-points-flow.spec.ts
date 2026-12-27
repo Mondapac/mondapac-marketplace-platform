@@ -13,6 +13,7 @@ import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import { ClosedShopPointsGate } from '../infrastructure/closed-shop-points-gate';
+import { FakeTaxTopics } from '../../../../test/support/fake-tax-topics';
 import { ConfigLoyaltyPolicy } from '../infrastructure/config-loyalty-policy';
 import type { ShopPointsSettings } from './ports/loyalty-policy';
 import type { ShopPointsDependencies } from './shop-points-dependencies';
@@ -62,6 +63,7 @@ describe.each(['AU', 'ZZ'])('the extra points of shops in market %s', (code) => 
   let audited: AuditEntry[];
   let settings: ShopPointsSettings | null;
   let answers: { taxRateBps: number } | null;
+  let taxConfirmed: boolean | 'fault';
   let deps: ShopPointsDependencies;
 
   beforeEach(() => {
@@ -71,12 +73,17 @@ describe.each(['AU', 'ZZ'])('the extra points of shops in market %s', (code) => 
     audited = [];
     settings = { enabled: true, maxPerMajor: most, startPricePer100: BigInt(start), currency };
     answers = { taxRateBps: 1000 };
+    taxConfirmed = true;
     deps = {
       unitOfWork: new FakeUnitOfWork(),
       shopPoints,
       programs: new InMemoryPrograms(),
       policy: {
-        settings: () => ({ enabled: true, taxConfirmed: true, timeZone: 'UTC' }),
+        settings: () => ({ enabled: true, timeZone: 'UTC' }),
+        taxConfirmed: () =>
+          taxConfirmed === 'fault'
+            ? Promise.reject(new Error('tax topics: tax.unavailable'))
+            : Promise.resolve(taxConfirmed),
         shopPoints: () => settings,
       },
       shopGate: { open: () => Promise.resolve(answers) },
@@ -207,6 +214,19 @@ describe.each(['AU', 'ZZ'])('the extra points of shops in market %s', (code) => 
     expect(await own()).toEqual(refused('loyalty.unavailable'));
   });
 
+  it.each([false, 'fault'] as const)(
+    'is closed for a request while the tax answer on points is %s',
+    async (answer) => {
+      await set();
+      taxConfirmed = answer;
+      expect(await set({ perMajor: 3 })).toEqual(refused('loyalty.shop-points-closed'));
+      expect(await own()).toMatchObject({ value: { open: false, taxRateBps: null } });
+      expect(await new ViewShopPointsPrice(gate, deps).execute(admin, undefined)).toMatchObject({
+        value: { open: false },
+      });
+    },
+  );
+
   it('is not for a buyer, nor the price for a shop or the shop for an admin', async () => {
     const buyer = actor('customer', null);
     for (const context of [buyer, admin]) {
@@ -221,7 +241,7 @@ describe.each(['AU', 'ZZ'])('the extra points of shops in market %s', (code) => 
   });
 
   it('is off in the Market config of AU and on in the fixture', () => {
-    expect(new ConfigLoyaltyPolicy(markets).shopPoints(market)).toMatchObject({
+    expect(new ConfigLoyaltyPolicy(markets, new FakeTaxTopics()).shopPoints(market)).toMatchObject({
       enabled: code === 'ZZ',
       startPricePer100: BigInt(start),
       currency,

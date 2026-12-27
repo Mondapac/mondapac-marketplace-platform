@@ -8,6 +8,7 @@ import {
   COMMISSION_PAYOUTS_SETTLEMENT_VIEW,
 } from '../../commission-payouts';
 import { SELLER_ACCESS_VIEW } from '../../identity';
+import { LOYALTY_PROGRAM_VIEW } from '../../loyalty';
 import { MARKETING_CAMPAIGN_VIEW, MARKETING_SELLER_REFERRAL_VIEW } from '../../marketing';
 import { ORDERING_ORDER_VIEW } from '../../ordering';
 import { PROMOTIONS_PROMOTION_MANAGE, PROMOTIONS_REFERRAL_VIEW } from '../../promotions';
@@ -57,6 +58,12 @@ export const ADMIN_KPI_SECTION_KEYS = {
     PROMOTIONS_PROMOTION_MANAGE.key,
     MARKETING_SELLER_REFERRAL_VIEW.key,
   ],
+  // Read only by name: no dashboard card. The key of the points report.
+  'points-program': [
+    COMMISSION_PAYOUTS_SETTLEMENT_VIEW.key,
+    PROMOTIONS_PROMOTION_MANAGE.key,
+    LOYALTY_PROGRAM_VIEW.key,
+  ],
   'delivery-costs': [REPORTING_DELIVERY_REPORT_VIEW.key],
   // Every part of net revenue: seller ledger, delivery costs and promotion spend together. Read only
   // by name, like `commission`, which is what is left for a viewer without all three keys.
@@ -103,11 +110,12 @@ export const ADMIN_KPI_SECTIONS = Object.keys(
 export const isHighlightSection = (name: AdminKpiSectionName): boolean =>
   name.startsWith('highlight-');
 
-/** The sections a call without `sections` leaves out: the highlights, net revenue and the two sign-up results. */
+/** The sections a call without `sections` leaves out: the highlights, net revenue, the points program and the two sign-up results. */
 export const isReadOnlyByName = (name: AdminKpiSectionName): boolean =>
   name === 'net-revenue' ||
   name === 'commission' ||
   name === 'guest-sign-ups' ||
+  name === 'points-program' ||
   name === 'seller-sign-ups' ||
   isHighlightSection(name);
 

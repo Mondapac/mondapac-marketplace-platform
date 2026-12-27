@@ -12,7 +12,7 @@ import { adminOf, shopOf } from './caller';
 import type { ShopPointsSettings } from './ports/loyalty-policy';
 import type { ShopPointsPrice } from './ports/shop-points.repository';
 import { invalid, proofOf, spendProof } from './program-flow';
-import { openShopPoints } from './shop-points';
+import { openShopPointsForRequest } from './shop-points';
 import type { ShopPointsDependencies, ShopPointsFailure } from './shop-points-dependencies';
 
 // What an admin and a shop set of the extra points shops pay for (marketing PR 6.8): the price of the
@@ -65,7 +65,7 @@ export async function viewShopPointsPrice(
   const { market } = context;
   const settings = deps.policy.shopPoints(market);
   if (settings === null) return err({ code: 'loyalty.unavailable' });
-  const open = (await openShopPoints(deps, context)) !== null;
+  const open = (await openShopPointsForRequest(deps, context)) !== null;
   return deps.unitOfWork.run<ShopPointsPriceView, ShopPointsFailure>(
     market,
     async () =>
@@ -147,7 +147,7 @@ export async function viewOwnShopPoints(
   const { market } = context;
   const settings = deps.policy.shopPoints(market);
   if (settings === null) return err({ code: 'loyalty.unavailable' });
-  const open = await openShopPoints(deps, context);
+  const open = await openShopPointsForRequest(deps, context);
   return deps.unitOfWork.run<OwnShopPoints, ShopPointsFailure>(
     market,
     async () =>
@@ -192,7 +192,7 @@ export async function setOwnShopPoints(
   if (!wholeNumber(agreed)) return invalid([{ path: 'pricePer100Minor', code: 'type' }]);
   const read = readShopTerms(input, settings.maxPerMajor);
   if ('issues' in read) return invalid(read.issues);
-  if (read.value.perMajor > 0 && (await openShopPoints(deps, context)) === null) {
+  if (read.value.perMajor > 0 && (await openShopPointsForRequest(deps, context)) === null) {
     return err({ code: 'loyalty.shop-points-closed' });
   }
   return deps.unitOfWork.run<ShopPointsTerms, ShopPointsFailure>(market, async () => {

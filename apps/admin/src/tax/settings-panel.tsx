@@ -17,7 +17,6 @@ import { useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { SettingsConflictView } from '../settings/conflict-view.tsx';
 import { useSettingsChrome } from '../settings/settings-chrome.ts';
-import { dateFormat } from '../shared/intl.ts';
 import {
   isNoteFailure,
   requestOf,
@@ -25,9 +24,9 @@ import {
   trimmedNote,
   useSentForReview,
 } from '../shared/review-note.tsx';
-import { formatMinor } from '../shipping/money.ts';
 import { ControlsDialogs, ControlsSection, type ControlOpen } from './controls-section.tsx';
 import { taxProblemOf } from './errors.ts';
+import { monthName } from './law-rules.ts';
 import { ReadinessSection, readinessOf } from './readiness-section.tsx';
 import { settingOf, toDraft, valuesOf, type TaxDraft } from './settings-form.ts';
 import {
@@ -45,7 +44,7 @@ import {
 const PAGE_CODES = [THRESHOLD_CODE, PERCENT_CODE, PERIOD_CODE] as const;
 
 /**
- * Settings, Money & tax, Tax settings (tax section PR 1.1): what is open before real sales, the
+ * Settings, Law & tax, Tax settings (tax section PR 1.1): what is open before real sales, the
  * settings with a Save bar, and the two controls that are changed with a reason and a two-step code
  * (ADR-0073 decisions 6.2 and 10). The server answers drive the page.
  */
@@ -202,15 +201,8 @@ export function TaxSettingsPanel({
     ),
   ];
 
-  const money = (minor: number) => formatMinor(String(minor), currency, locale);
-  const { invoiceLimits: limits, yearStartMonth } = saved;
-  // The month's own name; the day and the year do not show.
-  const yearStart =
-    yearStartMonth === null
-      ? null
-      : dateFormat(locale, { month: 'long', timeZone: 'UTC' }).format(
-          new Date(Date.UTC(2000, yearStartMonth - 1, 1)),
-        );
+  const { yearStartMonth } = saved;
+  const yearStart = yearStartMonth === null ? null : monthName(yearStartMonth, locale);
 
   return (
     <SettingsPage
@@ -321,21 +313,6 @@ export function TaxSettingsPanel({
               </label>
             ))}
           </div>
-        </SettingRow>
-        <SettingRow
-          settingId="tax-invoice-limits"
-          label={t('limits.label')}
-          help={limits === null ? undefined : t('limits.help')}
-          plain
-        >
-          {limits === null ? (
-            <p className="m-0">{t('limits.none')}</p>
-          ) : (
-            <ul className="m-0 flex list-none flex-col gap-1 p-0">
-              <li>{t('limits.required', { amount: money(limits.requiredMinor) })}</li>
-              <li>{t('limits.buyer', { amount: money(limits.buyerDetailsMinor) })}</li>
-            </ul>
-          )}
         </SettingRow>
         {reviewed && canManage && count > 0 ? (
           <div className="px-5 py-4">

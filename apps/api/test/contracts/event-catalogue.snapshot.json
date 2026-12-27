@@ -1534,6 +1534,13 @@
     }
   },
   {
+    "type": "sellers.seller-file-purged.v1",
+    "aggregateType": "seller-file",
+    "fields": {
+      "sellerId": "id"
+    }
+  },
+  {
     "type": "sellers.store-profile-published.v1",
     "aggregateType": "store-profile",
     "fields": {
@@ -1843,6 +1850,14 @@
     "aggregateType": "blocked-word-list",
     "fields": {
       "change": "enumOf(words-added|word-removed|seeded|words-moved|category-changed)"
+    }
+  },
+  {
+    "type": "settings.law-rule-risk-decided.v1",
+    "aggregateType": "law-rule-version",
+    "fields": {
+      "rule": "enumOf(invoice-limits|tax-year|tax-status-evidence)",
+      "decision": "enumOf(scheduled|cancelled)"
     }
   },
   {

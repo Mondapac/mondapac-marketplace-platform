@@ -31,7 +31,9 @@ import {
   settlePart,
 } from '../../src/modules/loyalty/application/points-ledger';
 import type { MemberPeers } from '../../src/modules/loyalty/application/ports/member-peers';
+import { pointsFigures } from '../../src/modules/loyalty/application/points-figures-flow';
 import { rewardJson } from '../../src/modules/loyalty/domain/rewards';
+import { FakeTaxTopics } from '../support/fake-tax-topics';
 import { ConfigLoyaltyPolicy } from '../../src/modules/loyalty/infrastructure/config-loyalty-policy';
 import { PrismaActivityRepository } from '../../src/modules/loyalty/infrastructure/prisma-activity.repository';
 import { PrismaCorrectionsRepository } from '../../src/modules/loyalty/infrastructure/prisma-corrections.repository';
@@ -65,7 +67,7 @@ describe.each(TEST_MARKETS)('members of the points program in market %s (databas
   const market = testMarketContext(`${code}_MBR`, PLATFORM_TENANT_ID);
   const elsewhere = testMarketContext(`${code}_MBO`, PLATFORM_TENANT_ID);
   const { marketId } = market;
-  const own = new ConfigLoyaltyPolicy(markets).program(marketOf(code))!;
+  const own = new ConfigLoyaltyPolicy(markets, new FakeTaxTopics()).program(marketOf(code))!;
   const clock = new FixedClock(T0);
   const ids = new UuidV7IdGenerator(clock);
   const next = <K extends string>() => ids.next() as string as Id<K>;
@@ -84,6 +86,7 @@ describe.each(TEST_MARKETS)('members of the points program in market %s (databas
   let ledger: LedgerDependencies;
   let deps: MembersDependencies;
   const audited: AuditEntry[] = [];
+  const levelsOf: (readonly Id<'Account'>[])[] = [];
   const names = new Map<string, { displayName: string; email: string }>();
   const people: MemberPeers = {
     names: (_context, asked) =>
@@ -179,9 +182,18 @@ describe.each(TEST_MARKETS)('members of the points program in market %s (databas
       corrections: new PrismaCorrectionsRepository(db.service),
       peers: {
         adminNames: () => Promise.resolve(new Map()),
+        memberLevels: (_context: unknown, ids: readonly Id<'Account'>[]) => {
+          levelsOf.push(ids);
+          return Promise.resolve([
+            { programId: 'c1', programName: 'Club', name: 'Gold', members: ids.length },
+          ]);
+        },
       } as unknown as MembersDependencies['peers'],
       people,
-      policy: { program: () => ({ ...own, enabled: true, taxConfirmed: true }) },
+      policy: {
+        program: () => ({ ...own, enabled: true }),
+        taxConfirmed: () => Promise.resolve(true),
+      },
       proposer: new RecordingReview().review('money', 'high'),
       sheetWriter: { xlsx: () => [] } as unknown as MembersDependencies['sheetWriter'],
       mayCorrect: { execute: () => Promise.resolve(ok(null)) },
@@ -486,6 +498,69 @@ describe.each(TEST_MARKETS)('members of the points program in market %s (databas
     const both = await Promise.all([level('1'), level('2')].map((one) => one.catch(() => null)));
     expect(both.filter((one) => one?.ok === true)).toHaveLength(1);
     expect(await viewLiability(deps, admin())).toMatchObject({ value: { passed: true } });
+  });
+
+  it('counts for Analytics what the report counts, with how many buyers it is of', async () => {
+    const report = await viewLiability(deps, admin());
+    const month = { from: T0.subtract({ hours: 1 }), to: T0.add({ hours: 24 }) };
+    const read = await pointsFigures(deps, admin(), month);
+    if (!report.ok || !read.ok || read.value === null) throw new Error('not read');
+    const { totals, owed, owedMinor, passed, months } = report.value;
+    expect(read.value).toMatchObject({
+      open: true,
+      currency: own.currency,
+      given: { points: months[0]!.moved.given, buyers: 5 },
+      used: { points: 0n, buyers: 0 },
+      owed: { points: owed, minor: owedMinor, passed },
+      pending: { points: totals.pending, buyers: 2 },
+      levels: [{ name: 'Gold', members: read.value.members }],
+    });
+    const asked = levelsOf.at(-1)!;
+    const open = await rows(
+      `SELECT account_id AS id FROM loyalty.accounts
+        WHERE market_id = $1 AND closed_at IS NULL AND last_seq > 0`,
+    );
+    expect([...asked].sort()).toEqual(open.map(({ id }) => id).sort());
+    expect(asked).toContain(members.dana);
+    expect(asked).not.toContain(members.erased);
+    // Before the first points nothing had moved.
+    const before = { from: T0.subtract({ hours: 48 }), to: T0.subtract({ hours: 24 }) };
+    expect(await pointsFigures(deps, admin(), before)).toMatchObject({
+      value: { given: { points: 0n, buyers: 0 }, pending: { points: totals.pending } },
+    });
+    expect(
+      await deps.unitOfWork.run(market, async () =>
+        ok(await deps.members.movers(market, 'PENDING', month.from, month.to, 2)),
+      ),
+    ).toEqual(ok(2));
+  });
+
+  it('adds up the points that end soon, of open accounts with an end to come', async () => {
+    const ending = () =>
+      db.unitOfWork.run(market, async () => ok(await deps.members.ending(market, T0)));
+    const end = (accountId: Id<'Account'>, at: Temporal.Instant | null) =>
+      rows(
+        'UPDATE loyalty.accounts SET ends_at = $3 WHERE market_id = $1 AND account_id = $2',
+        accountId,
+        at?.toString() ?? null,
+      );
+    expect(await ending()).toEqual(ok({ points: 0n, buyers: 0 }));
+    const [{ available }] = (await rows(
+      'SELECT available FROM loyalty.accounts WHERE market_id = $1 AND account_id = $2',
+      members.amina,
+    )) as [{ available: string }];
+    await end(members.amina, T0.add({ hours: 240 }));
+    await end(members.bilal, T0.subtract({ hours: 1 }));
+    await sql.query('UPDATE loyalty.accounts SET ends_at = $2 WHERE market_id = $1', [
+      elsewhere.marketId,
+      T0.add({ hours: 240 }).toString(),
+    ]);
+    try {
+      expect(await ending()).toEqual(ok({ points: BigInt(available), buyers: 1 }));
+    } finally {
+      await end(members.amina, null);
+      await end(members.bilal, null);
+    }
   });
 
   describe('what the database refuses', () => {

@@ -65,6 +65,38 @@ model SettingsTaxSettingProposal {
   @@schema("settings")
 }
 
+/// One dated version of a law and tax rule (ADR-0076): all its values from `startsAt` on. Scheduled with
+/// a two-step code, cancelled before its start or never, and never changed otherwise (trigger). The live
+/// versions of a rule are one chain (partial unique indexes in the migration). No row: the Market's
+/// configuration applies.
+model SettingsLawRuleVersion {
+  marketId     String    @map("market_id") @db.VarChar(8)
+  tenantId     String    @map("tenant_id")
+  id           String    @db.Uuid
+  /// A key of `LAW_RULES`; the CHECK holds its exact values and their limits.
+  rule         String    @db.VarChar(50)
+  values       Json
+  startsAt     DateTime  @map("starts_at") @db.Timestamptz(6)
+  /// The live version it takes over from; null: the Market's configuration.
+  followsId    String?   @map("follows_id") @db.Uuid
+  /// 10 to 500 trimmed characters (CHECK); never in an audit row or a log.
+  reason       String
+  scheduledAt  DateTime  @map("scheduled_at") @db.Timestamptz(6)
+  scheduledBy  String    @map("scheduled_by") @db.Uuid
+  cancelledAt  DateTime? @map("cancelled_at") @db.Timestamptz(6)
+  cancelledBy  String?   @map("cancelled_by") @db.Uuid
+  cancelReason String?   @map("cancel_reason")
+
+  follows    SettingsLawRuleVersion?  @relation("LawRuleChain", fields: [marketId, rule, followsId], references: [marketId, rule, id], onDelete: Restrict, onUpdate: Restrict)
+  followedBy SettingsLawRuleVersion[] @relation("LawRuleChain")
+
+  @@id([marketId, id])
+  @@unique([marketId, rule, id])
+  @@index([marketId, scheduledAt(sort: Desc), id(sort: Desc)])
+  @@map("law_rule_versions")
+  @@schema("settings")
+}
+
 /// One blocked word of the Market, in one language (reviews v2 phase 0, PR 1b; unified blocked words
 /// phase 2 renamed `reviews_blocked_words` and gave each word a category, a source and a note). Every
 /// live word of every language is matched on every text; its category says where it acts and how.

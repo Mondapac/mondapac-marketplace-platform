@@ -22,7 +22,19 @@ import {
 import { PrismaReleasedSalesReader } from './prisma-released-sales.reader';
 import { PrismaLedgerReportReader } from './prisma-ledger-report.reader';
 import { SELLERS_FACADE, type SellersFacade } from '../../sellers';
-import { COMMISSION_POLICY, type CommissionPolicy } from '../application/ports/commission-policy';
+import {
+  MARKET_COMMISSION_READER,
+  MarketCommissionReader,
+} from '../application/market-commission-reader';
+import {
+  MARKET_COMMISSION_REPOSITORY,
+  type MarketCommissionRepository,
+} from '../application/ports/market-commission.repository';
+import {
+  COMMISSION_POLICY,
+  type CommissionPolicy,
+  type CommissionRewardTax,
+} from '../application/ports/commission-policy';
 import { LEDGER_REPOSITORY, type LedgerRepository } from '../application/ports/ledger.repository';
 import {
   COMMISSION_REWARD_REPOSITORY,
@@ -98,11 +110,16 @@ import { APP_CONFIG } from '../../../platform/config/config.module';
 import type { AppConfig } from '../../../platform/config/app-config';
 import { PrismaDisputeRepository } from './prisma-dispute.repository';
 import { SellersSellerNames } from './sellers-seller-names';
+import {
+  ADVISER_TOPICS_FACADE,
+  type AdviserTopicsFacade,
+} from '../../tax/contracts/adviser-topics.contract';
 import { ConfigCommissionPolicy } from './config-commission-policy';
 import { ConfigPayoutTermsPolicy } from './config-payout-terms-policy';
 import { PrismaEligibilityAnchorRepository } from './prisma-eligibility-anchor.repository';
 import { PrismaPayoutHoldRepository } from './prisma-payout-hold.repository';
 import { PrismaPayoutTermsRepository } from './prisma-payout-terms.repository';
+import { PrismaMarketCommissionRepository } from './prisma-market-commission.repository';
 import { PrismaLedgerRepository } from './prisma-ledger.repository';
 import { PrismaSellerRateRepository } from './prisma-seller-rate.repository';
 import { SellersSellerDirectory } from './sellers-seller-directory';
@@ -151,8 +168,23 @@ export const commissionPayoutsProviders: readonly FactoryProvider[] = [
   },
   {
     provide: COMMISSION_POLICY,
-    inject: [MarketRegistry],
-    useFactory: (markets: MarketRegistry): CommissionPolicy => new ConfigCommissionPolicy(markets),
+    inject: [MarketRegistry, ADVISER_TOPICS_FACADE],
+    useFactory: (
+      markets: MarketRegistry,
+      tax: AdviserTopicsFacade,
+    ): CommissionPolicy & CommissionRewardTax => new ConfigCommissionPolicy(markets, tax),
+  },
+  {
+    provide: MARKET_COMMISSION_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): MarketCommissionRepository =>
+      new PrismaMarketCommissionRepository(prisma),
+  },
+  {
+    provide: MARKET_COMMISSION_READER,
+    inject: [COMMISSION_POLICY, MARKET_COMMISSION_REPOSITORY],
+    useFactory: (policy: CommissionPolicy, stored: MarketCommissionRepository) =>
+      new MarketCommissionReader(policy, stored),
   },
   {
     provide: PAYOUT_TERMS_REPOSITORY,

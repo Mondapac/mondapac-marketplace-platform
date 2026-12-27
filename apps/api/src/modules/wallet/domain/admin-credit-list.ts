@@ -44,6 +44,8 @@ export interface CreditListFilter {
   readonly approvalReason: ApprovalReason | null;
   /** An id the admin pasted: the request's id or its customer's account id, exact. */
   readonly requestOrCustomerId: string | null;
+  /** The customers a searched name stands for; an empty list matches nothing. */
+  readonly customerIds: readonly Id<'Account'>[] | null;
   readonly requestedBy: Id<'Account'> | null;
   /** Requested at or after `from`, before `to`. */
   readonly from: Temporal.Instant | null;

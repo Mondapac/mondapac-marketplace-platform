@@ -40,6 +40,12 @@ export interface CommissionRate {
   readonly source: 'seller' | 'market';
   readonly reason: CommissionRateReason;
   /**
+   * When the Market's general rate this is worked out from ends, because another is scheduled
+   * (ADR-0077); absent when nothing is, or for a seller on its own rate. An order placed at or after
+   * it must not carry this rate: checkout refuses, and the buyer tries again.
+   */
+  readonly validUntil?: Temporal.Instant;
+  /**
    * What the seller may use now of its commission rewards (marketing plan PR 3.6), in the order they
    * are used; absent when it has none. For checkout's own sums only: it never reaches the buyer.
    */
@@ -145,7 +151,7 @@ export interface SellerCashbackReturn {
 
 /**
  * What a seller pays for the extra points it gave a buyer, when they are final (`charge`), or gets
- * back when a later refund took some back (`return`): marketing PR 6.8, ADR-0076.
+ * back when a later refund took some back (`return`): marketing PR 6.8, ADR-0078.
  */
 export interface SellerPointsEntry {
   /** The charge of the points program (the ledger rows' source: once per entry). */

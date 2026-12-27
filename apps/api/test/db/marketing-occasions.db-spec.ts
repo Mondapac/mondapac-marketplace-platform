@@ -32,6 +32,7 @@ import {
   type Persistence,
 } from './persistence-support';
 import { testDatabaseUrl } from './test-database';
+import { FakeTaxTopics } from '../support/fake-tax-topics';
 
 // The occasions admins keep (docs/modules/marketing/notes.md "Occasions"), on a real database. The
 // starting list is this file's own, so the templates other files use stay as they are.
@@ -80,7 +81,7 @@ describe.each(TEST_MARKETS)('the occasions of market %s (database)', (code) => {
   });
   beforeEach(() => {
     audited = [];
-    const policy = new ConfigMarketingPolicy(markets);
+    const policy = new ConfigMarketingPolicy(markets, new FakeTaxTopics());
     deps = {
       unitOfWork: db.unitOfWork,
       campaigns: new PrismaCampaignRepository(db.service),

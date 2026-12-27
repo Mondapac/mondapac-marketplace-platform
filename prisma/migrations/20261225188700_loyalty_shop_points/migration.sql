@@ -1,4 +1,4 @@
--- Marketing plan PR 6.8 (ADR-0076): extra points a shop gives on its own goods and pays for. Additive:
+-- Marketing plan PR 6.8 (ADR-0078): extra points a shop gives on its own goods and pays for. Additive:
 -- the program and the shops' points are off, so every table it touches is empty or nearly so, and the
 -- running version neither reads nor writes what is new.
 SET lock_timeout = '5s';

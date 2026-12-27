@@ -150,7 +150,7 @@ function setUp(code: 'AU' | 'ZZ') {
     taxReasons: new SubjectKeyTaxReasonCipher(keys.port),
     taxEvidenceVault: new SubjectKeyTaxEvidenceVault(store, keys.port),
     taxEvidenceIntake: new ScanningTaxEvidenceIntake(scanner),
-    taxEvidencePolicy: { retentionDays: () => 1827 as number | null },
+    taxEvidencePolicy: { retentionDays: () => Promise.resolve<number | null>(1827) },
     actors: {
       labelsOf: (_context: CallContext, accountIds: readonly string[]) =>
         labels.fail
@@ -378,7 +378,7 @@ describe.each(['AU', 'ZZ'] as const)('an admin change of a tax registration in %
     expect((await t.read(none.sellerId)).buying).toEqual({
       enforced: false,
       reason: 'no-answer',
-      closesAt: null,
+      differenceCloses: false,
     });
     const answered = await t.seller(true, NOT_REGISTERED);
     expect((await t.read(answered.sellerId)).buying).toMatchObject({ reason: 'not-settled' });
@@ -392,10 +392,14 @@ describe.each(['AU', 'ZZ'] as const)('an admin change of a tax registration in %
     expect((await t.read(answered.sellerId)).buying).toEqual({
       enforced: true,
       reason: 'not-registered',
-      closesAt: null,
+      differenceCloses: false,
     });
     t.buyingGate.topicOpen = true;
-    expect((await t.read(answered.sellerId)).buying).toMatchObject({ reason: null });
+    t.buyingGate.closesForDifference = true;
+    expect((await t.read(answered.sellerId)).buying).toMatchObject({
+      reason: null,
+      differenceCloses: true,
+    });
     // An application is not open for buying at all, so the gate says nothing of it.
     const applicant = await t.seller(false);
     expect((await t.read(applicant.sellerId)).buying).toBeNull();
@@ -808,7 +812,7 @@ describe.each(['AU', 'ZZ'] as const)('an admin change of a tax registration in %
       );
 
       // A Market without a retention period keeps them.
-      jest.spyOn(t.deps.taxEvidencePolicy, 'retentionDays').mockReturnValue(null);
+      jest.spyOn(t.deps.taxEvidencePolicy, 'retentionDays').mockResolvedValue(null);
       expect(await purge.execute(system)).toMatchObject({ value: { expired: 0 } });
     });
   });

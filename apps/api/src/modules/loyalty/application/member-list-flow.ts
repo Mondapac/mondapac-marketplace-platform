@@ -39,7 +39,7 @@ import type { MembersDependencies, MembersFailure } from './members-dependencies
 import type { MemberName } from './ports/member-peers';
 import type { MemberEntry, MemberPoints } from './ports/member-points.reader';
 import { invalid, proofOf, spendProof } from './program-flow';
-import { isOpen } from './ports/loyalty-policy';
+import { openForRequest } from './ports/loyalty-policy';
 
 // The members of the points program for admins (marketing PR 6.6): the super list with its export, one
 // member with the ledger, and what the customers module asks. A name is read from identity for the rows
@@ -208,8 +208,8 @@ const rowOf = (member: MemberPoints, names: Names, mayCorrect: boolean): MemberR
 
 /** The key alone is not enough: nobody corrects while the program is not open or has no limits. */
 async function mayCorrect(deps: MembersDependencies, context: CallContext): Promise<boolean> {
-  const settings = deps.policy.program(context.market);
-  if (!isOpen(settings) || settings.corrections === null) return false;
+  const settings = await openForRequest(deps, context);
+  if (settings === null || settings.corrections === null) return false;
   return (await deps.mayCorrect.execute(context, {}).catch(() => ({ ok: false }))).ok;
 }
 
@@ -273,13 +273,13 @@ export async function listMembers(
     ...page,
     items: page.items.map((member) => rowOf(member, names, correct)),
     counts: read.value.counts,
-    open: isOpen(settings),
+    open: (await openForRequest(deps, context)) !== null,
     searchCapped: capped,
     names: picked.value.hidden ? 'hidden' : stateOf(names),
   });
 }
 
-const NO_FILTER: PointsMemberFilter = {
+export const NO_FILTER: PointsMemberFilter = {
   view: 'all',
   minPoints: null,
   maxPoints: null,
@@ -392,7 +392,7 @@ export async function viewMember(
     member: row,
     worthMinor,
     currency: settings.currency,
-    open: isOpen(settings),
+    open: (await openForRequest(deps, context)) !== null,
     names: stateOf(people),
     entries: entries.map((entry) => ({
       ...entry,
@@ -420,7 +420,7 @@ export async function customerPoints(
 ): Promise<Result<ReadonlyMap<string, CustomerPoints>, MembersFailure>> {
   if (adminOf(context) === null) return err({ code: 'access.denied' });
   const { market } = context;
-  if (!isOpen(deps.policy.program(market))) return err({ code: 'loyalty.disabled' });
+  if ((await openForRequest(deps, context)) === null) return err({ code: 'loyalty.disabled' });
   if (accountIds.length > CUSTOMER_POINTS_MAX) {
     return err({ code: 'batch.too-large', max: CUSTOMER_POINTS_MAX });
   }
@@ -450,7 +450,7 @@ export async function customersWithPoints(
 > {
   if (adminOf(context) === null) return err({ code: 'access.denied' });
   const { market } = context;
-  if (!isOpen(deps.policy.program(market))) return err({ code: 'loyalty.disabled' });
+  if ((await openForRequest(deps, context)) === null) return err({ code: 'loyalty.disabled' });
   return deps.unitOfWork.run(
     market,
     async () => {

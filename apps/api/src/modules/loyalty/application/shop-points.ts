@@ -18,7 +18,10 @@ export interface OpenShopPoints {
   readonly taxRateBps: number;
 }
 
-/** Whether shops give extra points now: every switch of the Market and the tax answers. */
+/**
+ * Whether shops give extra points now: every switch of the Market and the tax answers. Asked before a
+ * unit; throws when an answer cannot be read.
+ */
 export async function openShopPoints(
   {
     policy,
@@ -26,12 +29,19 @@ export async function openShopPoints(
   }: { readonly policy: LoyaltyPolicy & ShopPointsPolicy; readonly shopGate: ShopPointsGate },
   context: CallContext,
 ): Promise<OpenShopPoints | null> {
-  const { enabled, taxConfirmed } = policy.settings(context.market);
+  const { enabled } = policy.settings(context.market);
   const settings = policy.shopPoints(context.market);
-  if (!enabled || !taxConfirmed || settings === null || !settings.enabled) return null;
+  if (!enabled || settings === null || !settings.enabled) return null;
+  if (!(await policy.taxConfirmed(context))) return null;
   const answers = await shopGate.open(context);
   return answers === null ? null : { settings, taxRateBps: answers.taxRateBps };
 }
+
+/** The same for a request of a person: an answer that cannot be read is closed. */
+export const openShopPointsForRequest = (
+  deps: Parameters<typeof openShopPoints>[0],
+  context: CallContext,
+): Promise<OpenShopPoints | null> => openShopPoints(deps, context).catch(() => null);
 
 /** What an order brings of them, before the unit that gives them. */
 export type ShopGift = Omit<ShopPoints, 'createdAt'>;

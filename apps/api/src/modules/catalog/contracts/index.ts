@@ -97,6 +97,11 @@ export {
   CATALOG_PRODUCT_VIEW,
   CATALOG_VARIANT_VIEW,
 } from './permissions';
+export {
+  CATALOG_SELLER_DRAFTS_FACADE,
+  type CatalogSellerDraftsFacade,
+  type SellerProductDraftWork,
+} from './catalog-seller-drafts.facade';
 export { CATALOG_PRIVACY_FACADE, type CatalogPrivacyFacade } from './catalog-privacy.facade';
 export {
   CATALOG_WORK_QUEUE_FACADE,

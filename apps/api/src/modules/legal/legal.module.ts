@@ -12,6 +12,7 @@ import { MARKETING_CONSENT_REPOSITORY } from './application/ports/marketing-cons
 import { SELLER_ACCEPTANCE_REPOSITORY } from './application/ports/seller-acceptance.repository';
 import type { SellerAcceptanceDependencies } from './application/seller-acceptance-flow';
 import { AcceptSellerDocuments } from './application/use-cases/accept-seller-documents.use-case';
+import { EraseSellerAcceptances } from './application/use-cases/erase-seller-acceptances.use-case';
 import { AdminSellerAcceptance } from './application/use-cases/admin-seller-acceptance.use-case';
 import { ViewSellerDocuments } from './application/use-cases/view-seller-documents.use-case';
 import { MarketingEmailConsentOf } from './application/use-cases/marketing-email-consent-of.use-case';
@@ -127,14 +128,21 @@ function sellerAcceptanceProvider<U>(
     sellerAcceptanceProvider(ViewSellerDocuments),
     sellerAcceptanceProvider(AcceptSellerDocuments),
     sellerAcceptanceProvider(AdminSellerAcceptance),
+    sellerAcceptanceProvider(EraseSellerAcceptances),
     {
       provide: SELLER_ACCEPTANCE_FACADE,
-      inject: [ViewSellerDocuments, AcceptSellerDocuments, AdminSellerAcceptance],
+      inject: [
+        ViewSellerDocuments,
+        AcceptSellerDocuments,
+        AdminSellerAcceptance,
+        EraseSellerAcceptances,
+      ],
       useFactory: (
         view: ViewSellerDocuments,
         accept: AcceptSellerDocuments,
         admin: AdminSellerAcceptance,
-      ) => new SellerAcceptanceFacadeImplementation(view, accept, admin),
+        erase: EraseSellerAcceptances,
+      ) => new SellerAcceptanceFacadeImplementation(view, accept, admin, erase),
     },
     {
       provide: LEGAL_FACADE,

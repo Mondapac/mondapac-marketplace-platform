@@ -2,19 +2,13 @@ import { Logger } from '@nestjs/common';
 import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Clock, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
-import type { OutboxWriter } from '../../../../platform/events/outbox-writer';
 import type { ObjectStore } from '../../../../platform/storage/object-store';
 import { StaleAggregateError } from '../../../../platform/unit-of-work/errors';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { CATALOG_OWN_PRODUCT_EDIT } from '../../contracts/permissions';
 import { ownedProduct } from '../images/own-product-access';
-import type { OfferRepository } from '../ports/offer.repository';
-import type { OwnOfferFinder } from '../ports/own-offer-finder';
-import { imageFileKeys, type ProductImageRepository } from '../ports/product-image.repository';
-import type { OfferSkuReleaser } from '../ports/offer-sell-unit.repository';
-import type { ProductRepository } from '../ports/product.repository';
 import type { SellerDraftingReader } from '../ports/seller-drafting.reader';
-import type { WorkingCopyRemover } from '../ports/working-copy.repository';
+import { discardOwnDraft, type DiscardDraftDependencies } from '../products/discard-own-draft';
 import { productIdOf } from '../products/product-lifecycle';
 
 export interface OwnProductDeleteInput {
@@ -29,18 +23,11 @@ export type OwnProductDeleteFailure =
   | { readonly code: 'product.not-a-draft' }
   | { readonly code: 'conflict.stale' };
 
-export interface OwnProductDeleteDependencies {
+export interface OwnProductDeleteDependencies extends DiscardDraftDependencies {
   readonly unitOfWork: UnitOfWork;
-  readonly products: ProductRepository;
-  readonly offers: OfferRepository;
-  readonly offerFinder: OwnOfferFinder;
-  readonly workingCopies: WorkingCopyRemover;
-  readonly sellUnits: OfferSkuReleaser;
-  readonly images: ProductImageRepository;
   readonly objectStore: ObjectStore;
   /** An approved seller, or one that drafts before approval (ADR-0071). */
   readonly drafting: SellerDraftingReader;
-  readonly outbox: OutboxWriter;
   readonly clock: Clock;
 }
 
@@ -117,28 +104,7 @@ export class OwnProductDelete extends UseCase<
         async () => {
           const product = await ownedProduct(deps.products, market, sellerId, productId);
           if (product === null) return err({ code: 'product.not-found' } as const);
-          const now = deps.clock.now();
-          if (!product.discard(now).ok) return err({ code: 'product.not-a-draft' } as const);
-          await deps.products.save(market, product);
-          await deps.outbox.append(context, product.pendingEvents);
-          await deps.workingCopies.delete(market, productId);
-          const offer = await deps.offerFinder.findOwnOnProduct(market, sellerId, productId);
-          if (offer !== null) {
-            // An open Offer can always be deleted; a refusal ends the unit, so none stays behind.
-            const deleted = offer.delete({ now, actor: by });
-            if (!deleted.ok) throw new Error(`own-product.delete: ${deleted.error.code}`);
-            await deps.offers.save(market, offer, by);
-            await deps.sellUnits.releaseSkus(market, offer.state.id, now);
-            await deps.outbox.append(context, offer.pendingEvents);
-          }
-          const files: string[] = [];
-          for (const image of await deps.images.list(market, productId)) {
-            // A photo that cannot leave (a takedown's record) stays, with its files.
-            if (await deps.images.deleteUnused(market, productId, image.id)) {
-              files.push(...imageFileKeys(image));
-            }
-          }
-          return ok(files);
+          return discardOwnDraft(deps, context, product, sellerId, by, deps.clock.now());
         },
       );
       if (!outcome.ok) return outcome;

@@ -1,3 +1,5 @@
+import { MarketCommissionReader } from '../../src/modules/commission-payouts/application/market-commission-reader';
+import { PrismaMarketCommissionRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-market-commission.repository';
 import { FakeOrderProducts, FakePromotions } from '../support/ordering-promotions-fakes';
 import { testAreas, testAcceptance, testPickupDays } from '../support/ordering-policy';
 import { FakeStepUp } from '../support/reviews-fakes';
@@ -131,6 +133,7 @@ import { PrismaAdminShipmentListReader } from '../../src/modules/ordering/infras
 
 import { migrationDatabaseUrl, orderingRefundsTestDatabaseUrl } from './test-database';
 import { FixedServiceAreaReader } from '../../src/platform/market-config/service-area-reader';
+import { FakeTaxTopics } from '../support/fake-tax-topics';
 
 const NO_SHIPMENT_FILTER: ShipmentListFilter = {
   ids: null,
@@ -3927,7 +3930,11 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
         rates: new PrismaSellerRateRepository(db.service),
         ledger,
         rewards: new PrismaCommissionRewardRepository(db.service),
-        policy: new ConfigCommissionPolicy(markets),
+        policy: new ConfigCommissionPolicy(markets, new FakeTaxTopics()),
+        marketCommission: new MarketCommissionReader(
+          new ConfigCommissionPolicy(markets, new FakeTaxTopics()),
+          new PrismaMarketCommissionRepository(db.service),
+        ),
         termsOverrides,
         terms: new PayoutTermsResolver(new ConfigPayoutTermsPolicy(markets), termsOverrides),
         anchors: new PrismaEligibilityAnchorRepository(db.service),

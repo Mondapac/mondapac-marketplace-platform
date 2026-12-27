@@ -388,7 +388,7 @@ describe.each(TEST_MARKETS)(
           `DELETE FROM pricing.first_price_checks WHERE market_id = $1 AND record_id = $2`,
           [code, recordId],
         ),
-      ).toBe('42501');
+      ).toBe('23001');
       // A re-check of a check that had a reference, or a half-written re-check, is refused.
       expect(
         await sqlState(

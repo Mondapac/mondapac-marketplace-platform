@@ -4886,7 +4886,7 @@ describe('relay of the wallet and step-up routes', () => {
     );
     const dropped = await run(
       'GET',
-      'wallet/admin/credit-requests?view=mine&reason=gift&requestedBy=you&q=abc&sort=customer&pageSize=101&maxAmount=-1',
+      'wallet/admin/credit-requests?view=mine&reason=gift&requestedBy=you&sort=customer&pageSize=101&maxAmount=-1',
       readHeaders,
     );
     expect(dropped.upstream.mock.calls[0]?.[0]).toBe(
@@ -4915,7 +4915,20 @@ describe('relay of the wallet and step-up routes', () => {
     );
     expect(tooMany.response.status).toBe(400);
     expect(tooMany.upstream).not.toHaveBeenCalled();
-    for (const bad of ['q=ada', 'from=yesterday']) {
+    // The search takes a customer's name or email too, in the list and in the file.
+    for (const path of ['wallet/admin/credit-requests', 'wallet/admin/credit-requests/export']) {
+      const named = await run('GET', `${path}?q=Zo%C3%AB%20O%27Neil`, readHeaders);
+      expect(new URL(named.upstream.mock.calls[0]?.[0] as string).searchParams.get('q')).toBe(
+        "Zoë O'Neil",
+      );
+      // One it cannot take is refused, never dropped: the answer would be the whole Market's.
+      for (const q of ['a', 'a%00b', 'x'.repeat(81), '']) {
+        const refused = await run('GET', `${path}?q=${q}`, readHeaders);
+        expect(refused.response.status, `${path} ${q}`).toBe(400);
+        expect(refused.upstream).not.toHaveBeenCalled();
+      }
+    }
+    for (const bad of ['q=a', 'from=yesterday']) {
       const refused = await run(
         'GET',
         `wallet/admin/credit-requests/export?format=csv&${bad}`,
@@ -7835,6 +7848,25 @@ describe('relay of the language publish gate (languages, phase 10)', () => {
         .status,
     ).toBe(403);
     expect(upstream).not.toHaveBeenCalled();
+  });
+
+  it('relays the tax adviser answers, and lets a letter carry 5 MiB as base64 (tax PR 1.7)', async () => {
+    const id = '0190a000-0000-7000-8000-000000000001';
+    const answers = 'tax/admin/adviser-answers';
+    const letters = 'tax/admin/adviser-letters';
+    const upstream = upstreamOk();
+    const post = async (target: string, body: string) =>
+      (await relay(config, send(target, body), path(target), upstream)).status;
+    for (const step of ['', '/discard', '/record', '/withdraw']) {
+      expect(await post(step === '' ? answers : `${answers}/${id}${step}`, '{}')).toBe(200);
+    }
+    for (const target of [`${answers}/${id}`, `${answers}/nope/record`, `${letters}/${id}`]) {
+      expect(await post(target, '{}')).toBe(404);
+    }
+    const large = JSON.stringify({ file: 'A'.repeat(7 * 1024 * 1024) });
+    expect(await post(letters, large)).toBe(200);
+    expect(await post(letters, JSON.stringify({ file: 'A'.repeat(7_300 * 1024) }))).toBe(413);
+    expect(await post(answers, large)).toBe(413);
   });
 
   it('lets the evidence of a GST change carry 5 MiB as base64, and its draft 16 KB', async () => {

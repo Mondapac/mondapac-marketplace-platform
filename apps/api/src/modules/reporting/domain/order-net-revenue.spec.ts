@@ -99,7 +99,8 @@ class Shop {
         taxInclusive
           ? nearestShare(amount, this.taxBps, 10_000n + this.taxBps)
           : shareOf(amount, this.taxBps);
-      const tax = taxIn(charged);
+      // The seller's sale is taxed: what the platform paid of the discount is part of it.
+      const tax = taxIn(sale);
       const goods = { amount: taxInclusive ? charged : charged + tax, tax };
       const commission = shareOf(taxInclusive ? sale - taxIn(sale) : sale, 1500n);
       this.cash.buyer += goods.amount;
@@ -293,7 +294,18 @@ describe('the four worked cases', () => {
       fees: known(174n),
       lostDisputes: known(0n),
     });
-    expect(orderGoodsOf(shop.source()).gmv).toBe(6818n);
+    expect(orderGoodsOf(shop.source()).gmv).toBe(6773n);
+  });
+
+  it("the adviser's example, 33.00 less 8.00 paid by the platform: the tax stays 3.00", () => {
+    const shop = new Shop(true, [{ price: 3300n, platformDiscount: 800n }]);
+    expect(expectCash(shop)).toMatchObject({
+      net: -350n,
+      commission: known(450n),
+      platformDiscounts: known(800n),
+    });
+    // The goods without GST: the 25.00 paid less the 3.00 of GST.
+    expect(orderGoodsOf(shop.source()).gmv).toBe(2200n);
   });
 
   it('refunded in full at the cost of the seller: -0.74', () => {
@@ -409,7 +421,7 @@ describe('the goods', () => {
   it('wait for the seller ledger, and keep the GMV and the seller orders meanwhile', () => {
     expect(orderGoodsOf(shop().source({ sellerOrders: [part('pending')] }))).toEqual({
       state: 'waiting',
-      gmv: 6818n,
+      gmv: 6773n,
       sellerOrderIds: ['part-0'],
       courierSellerOrders: 1,
       ledgerCommission: 1091n,

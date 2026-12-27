@@ -36,7 +36,8 @@ A design, not an implementation. Signatures appear only where the signature is t
 | Refund | `reverseRefundTax` from frozen values; on in AU | Adjustment document (3.2) |
 | Invoice | An order confirmation without a number | Numbering and tax invoice (3.1) |
 | Commission GST | Nothing | Readers (3.3), then rows (3.4) and the commission invoice (3.5) |
-| Adviser answers, Mondapac's status, settings page | Nothing (one flag, `promotions.gstRulingConfirmed`) | 1.1, 1.7, 1.8 |
+| Adviser answers, settings page | One lock per topic (PR 1.7, `docs/modules/tax/notes.md`); Tax settings (PR 1.1) | The features of the topics nobody reads yet |
+| Mondapac's status | Nothing | 1.8 |
 
 The code names differ from the signatures of 6.2 and the class names of 2.2: 6.2 stays the target for documents and commission, the code is the truth for the rest.
 
@@ -139,13 +140,13 @@ An alert decides nothing and never blocks selling (ADR-0007 decision 6; brief s5
 - An input category code unknown to the rule set → `tax.unknown-tax-category` for the whole call (fail closed).
 
 ### 4.3 Per-line computation (`ConfiguredRateStrategy`)
-For a line: `amount` = unit price × quantity − allocated discount (discount is 0 until `promotions`, brief s3; the field exists so the interface does not change).
+For a line: `amount` = unit price × quantity − **the seller's own share** of the discount. The share Mondapac pays does not lower it: $33.00 with $8.00 paid by Mondapac keeps GST of $3.00 (ADR-0073, addendum of 2026-12-26). `ordering` works the amount out and `tax` takes it as given.
 - Seller with **no period** at the evaluation instant (unknown, 4.4): calculated as if registered, with `sellerRegistered = null`. This keeps the behaviour of today until the gate of ADR-0073 decision 3 closes such a seller.
 - Seller **not registered** at the evaluation instant: treatment `seller-not-registered`, rate `"0"`, `tax = 0`, `net = gross = amount` (ADR-0007 decision 6; TD M1). Treatment `free` (seller registered): rate `"0"`, the same amounts. Both are marked on documents (4.6).
 - Registered and `rated`, basis **inclusive**: `tax = round_half_up(amount × r / (1 + r))`, computed as `scaleMoney(amount, n, 10^k + n)`; `net = amount − tax`; `gross = amount` (ADR-0007 decision 4).
 - Registered and `rated`, basis **exclusive** (ZZ, and any Market with `pricesIncludeTax = false`): `tax = round_half_up(amount × r)`; `net = amount`; `gross = amount + tax`.
 - Rounding per line (ADR-0007 decision 4 and Alternatives); a document's tax is the sum of its lines' tax, never rounded again (brief s5).
-- Base rule (ordering-data X3, confirmed): with `configured-rate`, an inclusive line has `gross = amount` and an exclusive one `net = amount`, and an untaxed line has both. While `discount` is 0 (until `promotions`), `amount` is the line total, so `ordering`'s base CHECK holds; it must include the discount when promotions arrive (14).
+- Base rule (ordering-data X3, confirmed): with `configured-rate`, an inclusive line has `gross = amount` and an exclusive one `net = amount`, and an untaxed line has both. `amount` is not always what the buyer pays: that is the price less the whole discount, plus an exclusive tax.
 - Every amount must be in the Market currency (`tax.currency-mismatch`); amounts are non-negative and at most 2^53 − 1 minor units (`tax.amount-out-of-range`); quantity is a positive integer up to the Market's `maxLineQuantity` (`tax.invalid-quantity`).
 
 Worked AU examples (they join the agent's fixed set, 13.3): $11.00 → GST $1.00; $10.05 → $0.9136 → $0.91; $10.10 → $0.9182 → $0.92 (AC 2). An exact half minor unit cannot occur at 1/11 extraction; ZZ shows it: ¥10 at 15% exclusive → ¥1.5 → ¥2, and ¥10 at 5% → ¥0.5 → ¥1 (AC 2).
@@ -248,8 +249,9 @@ For every hosted Market: a `tax` section exists; strategy code registered; at le
 | `gifts-and-credit` | AG-7 | Gifts, cashback, points and referral rewards stay off |
 | `costs` | (new) GST on courier invoices and card fees, lost disputes | Net revenue stays "before GST" |
 | `accounting-method` | AG-2, AG-10, AG-15 | No real payments |
+| `seller-points` | (new, ADR-0078) the document, the shop's own sale, unused points, the day of the rate | Shops give no extra points; never holds back real payments |
 
-A topic is **open** only when its latest answer is `confirmed`. "Must change", withdrawn, no row and a failed read are all closed. The panel shows Waiting (no answer), Answered, and In use (open, and the part it opens is on). An answer never writes a rate, a status or a switch. AG-13 (categories that need care) opens nothing: it goes with the starting values of the category rule, which are loaded only after the owner's yes.
+A topic is **open** only when its latest answer is `confirmed` and the topic is not on hold (ADR-0073, note of 27 December 2026). "Must change", withdrawn, no row and a failed read are all closed. The panel shows Waiting (no answer), Must change, On hold, Answered (open), and In use (open, and the part it opens is on). An answer never writes a rate, a status or a switch. AG-13 (categories that need care) opens nothing: it goes with the starting values of the category rule, which are loaded only after the owner's yes.
 
 ## 5. Authorisation (ADR-0018, PF 6)
 
@@ -466,7 +468,7 @@ A versioned, checked-in file per Market (`test/fixtures/tax/worked-examples/AU.j
 |---|---|
 | NZ (same strategy, NZ configuration) | P2 (INTL-30) |
 | MY SST, EU VAT/OSS, US sales tax, buyer tax id (INTL-31 to 34): another strategy or an external adapter behind a separate asynchronous port (ADR-0002 decision 5) | P3, no Market |
-| Platform-funded discounts and coupons and their GST (CRT-06) | `promotions` P2; the `discount` input already exists (AG-7). `ordering`'s base CHECK (4.3) must then include the discount |
+| Platform-funded discounts and coupons and their GST (CRT-06) | Goods: answered and built 2026-12-26 (4.3). Free delivery that Mondapac pays: not answered yet (AG-7) |
 | Admin tax export | Decided 2026-12-25: Analytics > Tax with an export (PRs 2.1 to 2.3). It is not a BAS and sends nothing to a tax office |
 | Partial shipping-charge refunds other than by amount | With `returns` (Phase 7), if needed |
 | A Vertical override of category treatment | When a vertical needs it (`TaxRuleSetProvider` is the seam) |

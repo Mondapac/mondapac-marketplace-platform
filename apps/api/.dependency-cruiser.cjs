@@ -47,6 +47,23 @@ const ASSISTANT_ADMIN_NOTICE_CONTRACT_FILE =
 const SELLER_TAX_REGISTRATION_CONTRACT_FILE =
   '^src/modules/sellers/contracts/seller-tax-registration\\.contract\\.ts$';
 
+// tax's adviser topics: may the platform's money be used for this yet (ADR-0073 decision 4)? Only the
+// readers below import it (rule tax-topics-contract-is-for-its-readers), each in its Nest module, its
+// provider file and one adapter behind a port of its own.
+const TAX_TOPICS_CONTRACT_FILE = '^src/modules/tax/contracts/adviser-topics\\.contract\\.ts$';
+const TAX_TOPICS_READERS = [
+  '^src/modules/commission-payouts/commission-payouts\\.module\\.ts$',
+  '^src/modules/commission-payouts/infrastructure/(commission-payouts-providers|config-commission-policy)\\.ts$',
+  '^src/modules/loyalty/loyalty\\.module\\.ts$',
+  '^src/modules/loyalty/infrastructure/(loyalty-providers|config-loyalty-policy)\\.ts$',
+  '^src/modules/marketing/marketing\\.module\\.ts$',
+  '^src/modules/marketing/infrastructure/(marketing-providers|config-marketing-policy)\\.ts$',
+  '^src/modules/memberships/memberships\\.module\\.ts$',
+  '^src/modules/memberships/infrastructure/(memberships-providers|config-market-facts)\\.ts$',
+  '^src/modules/promotions/infrastructure/(promotions-providers|config-promotions-policy)\\.ts$',
+  '^src/modules/sellers/seller-tax-topics\\.module\\.ts$',
+];
+
 const MARKET_EXEMPTION_FILE = '^src/platform/market-context/no-market-context\\.decorator\\.ts$';
 const MARKET_EXEMPTION_IMPORTERS = [
   '^src/platform/market-context/market-context\\.guard\\.ts$',
@@ -674,6 +691,7 @@ module.exports = {
           CULTURE_DEMOTE_PORT_FILE,
           ASSISTANT_ADMIN_NOTICE_CONTRACT_FILE,
           SELLER_TAX_REGISTRATION_CONTRACT_FILE,
+          TAX_TOPICS_CONTRACT_FILE,
         ],
       },
     },
@@ -781,18 +799,39 @@ module.exports = {
       name: 'tax-is-only-for-its-callers',
       comment:
         'Only the listed modules import tax: ordering (checkout, delivery options, refunds), ' +
-        "pricing and promotions (a seller's previews) and cart (the included tax, for display). " +
+        "pricing and promotions (a seller's previews) and cart (the included tax, for display), and " +
+        'the readers of the adviser topics, in their listed files only. ' +
         'Its use cases are not behind a permission, so a new caller is a decision with a security ' +
-        'review (docs/design/domain/tax.md 5.2, condition a of H1; ADR-0073).',
+        'review (docs/design/domain/tax.md 5.2, condition a of H1; ADR-0073). The binding ' +
+        'file of commission-payouts only gives tax its usual commission and calls nothing of tax (ADR-0077).',
       severity: 'error',
       from: {
         path: '^src/',
         pathNot: [
           '^src/modules/(tax|ordering|pricing|promotions|cart)/',
+          '^src/modules/commission-payouts/usual-commission-binding\\.module\\.ts$',
           '^src/modules/index\\.ts$',
+          ...TAX_TOPICS_READERS,
         ],
       },
       to: { path: '^src/modules/tax/' },
+    },
+    {
+      name: 'tax-topics-contract-is-for-its-readers',
+      comment:
+        'Only tax itself and the listed files import the adviser topics (ADVISER_TOPICS_FACADE): a ' +
+        'new reader decides what an answer of the tax adviser unlocks, which is a decision with a ' +
+        "security review (ADR-0073 decision 4). tax's barrels do not export it.",
+      severity: 'error',
+      from: {
+        pathNot: [
+          // Never through a barrel: a re-export would open the token to every caller of tax.
+          '^src/modules/tax/(?!(?:contracts/)?index\\.ts$)',
+          ...TAX_TOPICS_READERS,
+          '\\.spec\\.ts$',
+        ],
+      },
+      to: { path: TAX_TOPICS_CONTRACT_FILE },
     },
     {
       name: 'agent-join-contract-is-for-agents-join-adapter',

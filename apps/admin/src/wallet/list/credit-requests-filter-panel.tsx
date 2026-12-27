@@ -7,21 +7,24 @@ import {
   APPROVAL_REASONS,
   REASONS,
   REQUESTED_BY,
-  STATUSES,
+  VIEW_STATUSES,
   filtersOf,
   type Filters,
+  type View,
 } from './credit-requests-list-types.ts';
 
 /**
- * The filter builder: one status inside the view, the reason, why a second admin was needed, who
+ * The filter builder: one status of the view (when it has more than one), the reason, why a second admin was needed, who
  * asked (the caller) and when it was requested (a date preset on the clock of the list's zone).
  * The amount range waits for a number field in the panel kit.
  */
 export function CreditRequestsFilterPanel({
+  view,
   filters,
   onApply,
   close,
 }: {
+  readonly view: View;
   readonly filters: Filters;
   readonly onApply: (filters: Filters) => void;
   readonly close: () => void;
@@ -30,11 +33,15 @@ export function CreditRequestsFilterPanel({
   const ts = useTranslations('sales-lists');
   const tw = useTranslations('wallet');
   const fields: ListFilterField[] = [
-    {
-      id: 'status',
-      label: t('name.status'),
-      options: STATUSES.map((value) => ({ value, label: t(`status.${value}`) })),
-    },
+    ...(VIEW_STATUSES[view].length < 2
+      ? []
+      : [
+          {
+            id: 'status',
+            label: t('name.status'),
+            options: VIEW_STATUSES[view].map((value) => ({ value, label: t(`status.${value}`) })),
+          },
+        ]),
     {
       id: 'reason',
       label: t('name.reason'),

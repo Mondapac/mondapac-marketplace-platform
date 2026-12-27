@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import type { CallContext, Id } from '@mondapac/shared-kernel';
 import type { ChangeActorSource } from '../../../platform/audit/change-trail';
 import type { MembershipsFacade } from '../../memberships';
@@ -6,8 +7,13 @@ import type { ProgramPeers } from '../application/ports/program-peers';
 
 /** {@link ProgramPeers} on the facades of memberships, reporting and identity, with the admin's own context. */
 export class FacadeProgramPeers implements ProgramPeers {
+  readonly #logger = new Logger('LoyaltyProgramPeers');
+
   constructor(
-    private readonly memberships: Pick<MembershipsFacade, 'programChoices' | 'buyerPlanNames'>,
+    private readonly memberships: Pick<
+      MembershipsFacade,
+      'programChoices' | 'buyerPlanNames' | 'adminBuyerCounts'
+    >,
     private readonly reporting: Pick<ReportingKpiFacade, 'marketplaceFinance'>,
     private readonly actors: ChangeActorSource,
   ) {}
@@ -40,6 +46,22 @@ export class FacadeProgramPeers implements ProgramPeers {
 
   planNames(context: CallContext) {
     return this.memberships.buyerPlanNames(context);
+  }
+
+  /** The levels are a help beside the count of members, so a refusal or failure of memberships does not stop the card. */
+  async memberLevels(context: CallContext, accountIds: readonly Id<'Account'>[]) {
+    try {
+      const read = await this.memberships.adminBuyerCounts(context, accountIds);
+      return read.ok ? read.value : null;
+    } catch (error) {
+      this.#logger.warn({
+        msg: 'loyalty.member-levels.read-failed',
+        thrown: error instanceof Error ? error.constructor.name : 'unknown',
+        marketId: context.market.marketId,
+        correlationId: context.correlationId,
+      });
+      return null;
+    }
   }
 
   /** Without names the history is still shown. */

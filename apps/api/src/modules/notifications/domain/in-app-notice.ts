@@ -269,6 +269,14 @@ export const AI_IN_HOUSE_ROLLBACK_REASON_CODES = ['errors', 'guard'] as const;
  * code only; the reason and the admin are on the language's history.
  */
 export const ADMIN_LANGUAGE_TURNED_OFF = 'admin.language-turned-off';
+/**
+ * A change of a law and tax rule that takes something away was scheduled, or one that would have given it
+ * was cancelled (ADR-0076): for every admin who may still change it. The rule only; its values and reason are on the page.
+ */
+export const ADMIN_LAW_RULE_RISK = 'admin.law-rule-risk';
+/** settings' rules; in-app-notice-use-cases.spec checks they match its event. */
+export const LAW_RULE_DECISIONS = ['scheduled', 'cancelled'] as const;
+export const LAW_RULE_CODES = ['invoice-limits', 'tax-year', 'tax-status-evidence'] as const;
 /** languages' registry codes; in-app-notice-use-cases.spec checks they match languages' event. */
 export const LANGUAGE_CODES = [
   'en',
@@ -537,6 +545,7 @@ export type AdminNoticeKind =
   | typeof ADMIN_OFFER_QUEUE_BACKLOG
   | typeof ADMIN_PUSH_DELIVERY_FAILING
   | typeof ADMIN_MAIL_TEXT_CHANGED
+  | typeof ADMIN_LAW_RULE_RISK
   | AdminSystemRequestOverdueKind;
 export const ADMIN_NOTICE_KINDS: readonly AdminNoticeKind[] = [
   ADMIN_SELLER_CERTIFICATE_SUBMITTED,
@@ -563,6 +572,7 @@ export const ADMIN_NOTICE_KINDS: readonly AdminNoticeKind[] = [
   ADMIN_OFFER_QUEUE_BACKLOG,
   ADMIN_PUSH_DELIVERY_FAILING,
   ADMIN_MAIL_TEXT_CHANGED,
+  ADMIN_LAW_RULE_RISK,
   ...SYSTEM_REQUEST_AREAS.map((area) => ADMIN_SYSTEM_REQUEST_OVERDUE_KINDS[area]),
 ];
 
@@ -708,6 +718,7 @@ const PARAM_SHAPES: Readonly<
     },
   },
   [ADMIN_LANGUAGE_TURNED_OFF]: { ids: [], enums: { language: LANGUAGE_CODES } },
+  [ADMIN_LAW_RULE_RISK]: { ids: [], enums: { rule: LAW_RULE_CODES, decision: LAW_RULE_DECISIONS } },
   [ADMIN_PAGE_SCHEDULE_ALERT]: { ids: ['pageId'], enums: { alert: PAGE_SCHEDULE_ALERT_CODES } },
   [ADMIN_SLIDER_ALERT]: { ids: ['sliderId'], enums: { alert: SLIDER_ALERT_CODES } },
   [ADMIN_CAMPAIGN_BUDGET_ALERT]: {

@@ -26,7 +26,7 @@ const OLD = {
   'cashback-seller': 70n,
   'refund-cashback-seller': 30n,
 } as const;
-/** What a seller pays for its extra points, and half of it given back (ADR-0076). */
+/** What a seller pays for its extra points, and half of it given back (ADR-0078). */
 const POINTS = {
   'seller-points': 80n,
   'seller-points-tax': 8n,
