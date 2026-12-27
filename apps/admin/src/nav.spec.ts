@@ -285,6 +285,7 @@ describe('admin nav: daily work only', () => {
       'disputes',
       'money-checks',
       'store-credit',
+      'ledger',
       'membership-programs',
       'membership-plans',
       'membership-members',

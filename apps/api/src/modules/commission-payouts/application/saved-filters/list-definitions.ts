@@ -173,8 +173,8 @@ const OWN_PAYOUTS: ListDefinition = {
 /** The amounts the filter panel offers, in whole units of the Market currency. */
 const AMOUNT_STEPS = ['10', '50', '100', '500', '1000'] as const;
 
-const SELLER_LEDGER: ListDefinition = {
-  listKey: 'admin.commission-payouts.seller-ledger',
+const ledgerList = (listKey: string): ListDefinition => ({
+  listKey,
   population: 'admin',
   viewKey: COMMISSION_PAYOUTS_SETTLEMENT_VIEW.key,
   shareKey: COMMISSION_PAYOUTS_SAVED_FILTER_SHARE.key,
@@ -191,7 +191,12 @@ const SELLER_LEDGER: ListDefinition = {
     sorts: LEDGER_SORT_KEYS,
     check: ({ filters }) => amountRange(filters),
   }),
-};
+});
+
+const SELLER_LEDGER = ledgerList('admin.commission-payouts.seller-ledger');
+
+/** The Market-wide Ledger page (accounting plan 2.3): the same words, for every seller's rows. */
+const MARKET_LEDGER = ledgerList('admin.commission-payouts.ledger');
 
 const SELLER_HOLDS: ListDefinition = {
   listKey: 'admin.commission-payouts.seller-holds',
@@ -218,5 +223,6 @@ export const COMMISSION_PAYOUTS_LISTS: readonly ListDefinition[] = [
   MONEY_DIFFERENCES,
   OWN_PAYOUTS,
   SELLER_LEDGER,
+  MARKET_LEDGER,
   SELLER_HOLDS,
 ];

@@ -164,7 +164,8 @@ export interface AdminDisputeListPage {
 }
 
 /** The shape of an order reference (`MP-7K3D-9QXA-2`, `7k3d 9qxa`); ordering reads it. */
-const ORDER_REFERENCE = /^(?:MP[\s-]*)?[0-9A-Z]{4}[\s-]?[0-9A-Z]{4}(?:[\s-]+[1-9][0-9]{0,2})?$/i;
+export const ORDER_REFERENCE =
+  /^(?:MP[\s-]*)?[0-9A-Z]{4}[\s-]?[0-9A-Z]{4}(?:[\s-]+[1-9][0-9]{0,2})?$/i;
 
 const AMOUNT = /^[0-9]{1,15}$/;
 

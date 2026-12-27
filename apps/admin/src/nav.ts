@@ -403,6 +403,15 @@ export const adminNav: NavConfig = {
       badgeSource: 'store-credit',
     },
     {
+      // Accounting plan 2.3: the ledger rows of every seller.
+      id: 'ledger',
+      icon: 'receipt',
+      labelKey: 'nav.ledger',
+      href: '/ledger',
+      group: 'accounting',
+      anyOf: ['commission-payouts.settlement.view'],
+    },
+    {
       id: 'membership-programs',
       icon: 'star',
       labelKey: 'nav.membership-programs',

@@ -74,6 +74,7 @@
     "promotions.test-help",
     "promotions.type"
   ],
+  "(shell)/ledger": ["commission.ledger", "customers.seller-picker", "ledger", "orders.reference"],
   "(shell)/account": ["profile", "security", "sessions", "settings.bar", "settings.leave"],
   "(shell)/content": [
     "catalog.import",

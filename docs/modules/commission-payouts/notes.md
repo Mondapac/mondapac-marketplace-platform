@@ -467,6 +467,23 @@ added, `dispute_cases (market_id, order_id)`: the seller filter, the store searc
 of the Disputes list use it. The numbers, the indexes not added and the size at which to measure again:
 docs/design/data/commission-payouts.md 6.3.
 
+## The Market-wide Ledger page (accounting PR 2.3, 2026-12-27)
+
+`GET commission-payouts/admin/ledger` and `/export` list the ledger rows of every seller of a Market (key
+`commission-payouts.settlement.view`). Two reads; no route changes or deletes a row. Code: `application/market-ledger-flow.ts`,
+`infrastructure/prisma-market-ledger.reader.ts`; panel `apps/admin/src/ledger`.
+
+- **Bounded or not.** With `from` and `to` at most 31 days apart, `sellerId` or `q`, the list has page numbers, every sort and
+  every filter. Without one it is newest recorded first with Previous and Next, and only `side` may narrow it; anything else
+  is refused with `needs-bound`. The panel knows the same rule (`market-ledger-query.ts`) and never sends such a query. Why
+  31 days: docs/design/data/commission-payouts.md 6.3.
+- **A new kind of row** must be added to `LEDGER_KINDS`. Until a node or a panel knows it, the row is still listed: its
+  direction is null (never guessed), the panel shows "Unknown kind: ..." and the amount without a sign. A filter by side leaves it out.
+- **Search.** A store name and an order reference are looked up before the read unit and fail closed. More than 200
+  matching stores are refused (`too-broad`), not listed in part.
+- **Export.** At most 10,000 rows, found by reading 10,001 ids and never by a count. The rows are read in chunks of 500.
+- **Release:** the index of migration 20261225188910 first, then the API, then the admin panel.
+
 ## Links and menu counters of the accounting pages (accounting PR 0.3, 2026-12-27)
 
 - **Stripe Dashboard link of a case.** `GET commission-payouts/admin/disputes/:id` answers `providerMode` (`test` or

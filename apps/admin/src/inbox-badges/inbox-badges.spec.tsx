@@ -104,7 +104,7 @@ describe('Inbox menu items', () => {
 });
 
 describe('Accounting menu items', () => {
-  it('give Payouts, Disputes, Money checks and Store credit a counter, and Seller accounts none', () => {
+  it('give Payouts, Disputes, Money checks and Store credit a counter, and Seller accounts and Ledger none', () => {
     const accounting = adminNav.items.filter((item) => item.group === 'accounting');
     expect(accounting.map((item) => [item.id, item.badgeSource])).toEqual([
       ['payouts', 'payouts'],
@@ -112,6 +112,7 @@ describe('Accounting menu items', () => {
       ['disputes', 'disputes'],
       ['money-checks', 'money-checks'],
       ['store-credit', 'store-credit'],
+      ['ledger', undefined],
     ]);
   });
 

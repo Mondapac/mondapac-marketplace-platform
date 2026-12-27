@@ -18,7 +18,8 @@ import { percentOf, type LedgerKind } from '../types.ts';
 import type { OptionalColumn } from './ledger-columns.ts';
 import type { LedgerListRow } from './ledger-list-types.ts';
 
-const TONE: Readonly<Record<LedgerKind, BadgeTone>> = {
+/** The badge colour of each kind of row, the same on the seller page and on the Ledger page. */
+export const KIND_TONE: Readonly<Record<LedgerKind, BadgeTone>> = {
   sale: 'success',
   shipping: 'info',
   commission: 'attention',
@@ -34,12 +35,53 @@ const TONE: Readonly<Record<LedgerKind, BadgeTone>> = {
 };
 
 /** An id as a short code; the full id is the tooltip and what a copy takes. */
-function IdCell({ id }: { readonly id: string }) {
+export function IdCell({ id }: { readonly id: string }) {
   return (
     <code className="font-mono text-sm whitespace-nowrap" title={id}>
       {shortId(id)}
     </code>
   );
+}
+
+/** What an optional column shows of a row, in the row's own currency. */
+export function OptionalLedgerCell({
+  column,
+  row,
+  currency,
+  zone,
+}: {
+  readonly column: OptionalColumn;
+  readonly row: Omit<LedgerListRow, 'kind' | 'direction' | 'actions'>;
+  readonly currency: string;
+  readonly zone: string;
+}): ReactNode {
+  const locale = useLocale();
+  const none = useTranslations('commission.ledger.list')('none');
+  const amount = (minor: string | null) =>
+    minor === null ? (
+      none
+    ) : (
+      <span className="tabular-nums">{formatMinor(minor, currency, locale)}</span>
+    );
+  const idOrNone = (id: string | null) => (id === null ? none : <IdCell id={id} />);
+  switch (column) {
+    case 'occurred':
+      return <TimeCell at={row.occurredAt} zone={zone} />;
+    case 'seller-order':
+      return <IdCell id={row.sellerOrderId} />;
+    case 'order-line':
+      return idOrNone(row.orderLineId);
+    case 'rate':
+      return row.rateBps === null ? none : `${percentOf(row.rateBps, locale)}%`;
+    case 'base':
+      return amount(row.baseAmount);
+    case 'reward':
+      return amount(row.rewardAmount);
+    case 'source':
+      return idOrNone(row.sourceId);
+    case 'entry':
+      return <IdCell id={row.entryId} />;
+  }
 }
 
 /**
@@ -70,42 +112,12 @@ export function LedgerTable({
   const tl = useTranslations('commission.ledger.list');
   const tk = useTranslations('commission.ledger.kind');
   const locale = useLocale();
-  const none = tl('none');
   const money = (amount: string) => formatMinor(amount, currency, locale);
 
-  const optional = (column: OptionalColumn, row: LedgerListRow): ReactNode => {
-    switch (column) {
-      case 'occurred':
-        return <TimeCell at={row.occurredAt} zone={zone} />;
-      case 'seller-order':
-        return <IdCell id={row.sellerOrderId} />;
-      case 'order-line':
-        return row.orderLineId === null ? none : <IdCell id={row.orderLineId} />;
-      case 'rate':
-        return row.rateBps === null ? none : `${percentOf(row.rateBps, locale)}%`;
-      case 'base':
-        return row.baseAmount === null ? (
-          none
-        ) : (
-          <span className="tabular-nums">{money(row.baseAmount)}</span>
-        );
-      case 'reward':
-        return row.rewardAmount === null ? (
-          none
-        ) : (
-          <span className="tabular-nums">{money(row.rewardAmount)}</span>
-        );
-      case 'source':
-        return row.sourceId === null ? none : <IdCell id={row.sourceId} />;
-      case 'entry':
-        return <IdCell id={row.entryId} />;
-    }
-  };
-
   const kindOf = (row: LedgerListRow): ReactNode => {
-    const known = row.kind in TONE;
+    const known = row.kind in KIND_TONE;
     return (
-      <Badge tone={known ? TONE[row.kind] : 'neutral'}>
+      <Badge tone={known ? KIND_TONE[row.kind] : 'neutral'}>
         {known ? tk(row.kind) : tl('kind-unknown')}
       </Badge>
     );
@@ -134,7 +146,9 @@ export function LedgerTable({
     ...columns.map((column): SuperColumn<LedgerListRow> => ({
       id: column,
       header: tl(`col.${column}`),
-      cell: (row) => optional(column, row),
+      cell: (row) => (
+        <OptionalLedgerCell column={column} row={row} currency={currency} zone={zone} />
+      ),
     })),
   ];
 

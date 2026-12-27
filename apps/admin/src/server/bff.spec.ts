@@ -7269,6 +7269,51 @@ describe('relay of the phase 4 money and account exports (strict queries)', () =
     }
   });
 
+  it.each([
+    'commission-payouts/admin/ledger/export',
+    'commission-payouts/admin/sellers/0190a000-0000-7000-8000-0000000000b2/ledger/export',
+  ])('%s takes every optional column of the panel', async (target) => {
+    const columns = 'occurred,order-line,rate,base,reward,source,entry-id';
+    const { response, url } = await get(`${target}?format=csv&columns=${columns}&ids=${ID}`);
+    expect(response.status).toBe(200);
+    expect(url).toContain(`columns=${encodeURIComponent(columns)}`);
+  });
+
+  it('relays the filters of the Ledger page, and never drops its seller or order', async () => {
+    const list = 'commission-payouts/admin/ledger';
+    for (const target of [list, `${list}/export`]) {
+      const { url } = await get(
+        `${target}?sellerId=${ID}&q=MP-7K3D-9QXA&search=Halal&kind=sale&side=credit&minAmount=100`,
+      );
+      expect(Object.fromEntries(new URL(url ?? '').searchParams)).toEqual({
+        sellerId: ID,
+        q: 'MP-7K3D-9QXA',
+        search: 'Halal',
+        kind: 'sale',
+        side: 'credit',
+        minAmount: '100',
+      });
+      for (const query of ['sellerId=me', 'q=everything']) {
+        const bad = await get(`${target}?${query}`);
+        expect([query, bad.response.status]).toEqual([query, 400]);
+        expect(bad.url).toBeUndefined();
+      }
+    }
+  });
+
+  it('refuses a malformed Ledger export instead of widening the file', async () => {
+    const target = 'commission-payouts/admin/ledger/export';
+    const ids = (count: number) => Array.from({ length: count }, () => ID).join(',');
+    expect((await get(`${target}?format=csv&ids=${ids(200)}`)).url).toContain(
+      `ids=${encodeURIComponent(ids(200))}`,
+    );
+    for (const query of ['ids=x', `ids=${ids(201)}`, 'kind=bogus', 'search=a', 'format=pdf']) {
+      const bad = await get(`${target}?${query}`);
+      expect([query, bad.response.status]).toEqual([query, 400]);
+      expect(bad.url).toBeUndefined();
+    }
+  });
+
   it('refuses a Credit requests export by an unknown requester instead of dropping the filter', async () => {
     const bad = await get('wallet/admin/credit-requests/export?format=csv&requestedBy=ME');
     expect(bad.response.status).toBe(400);
