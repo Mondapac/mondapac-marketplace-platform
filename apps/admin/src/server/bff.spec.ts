@@ -5266,6 +5266,9 @@ describe('relay of the wallet and step-up routes', () => {
     ['GET', `commission-payouts/admin/sellers/${id}/payout-holds`],
     ['POST', `commission-payouts/admin/sellers/${id}/payout-holds`],
     ['POST', `commission-payouts/admin/payout-holds/${id}/release`],
+    ['GET', 'commission-payouts/admin/held-money'],
+    ['POST', `payments/admin/connected-accounts/${id}/check`],
+    ['POST', `payments/admin/connected-accounts/${id}/remind`],
   ])('relays the payout route %s %s', async (method, path) => {
     const { response, upstream } = await run(
       method,
@@ -5274,6 +5277,32 @@ describe('relay of the wallet and step-up routes', () => {
     );
     expect(response.status).toBe(200);
     expect(upstream.mock.calls[0]?.[0]).toBe(`http://api.test/${path}`);
+  });
+
+  it('passes the Held money query, and refuses a bad seller id or export value', async () => {
+    const list = 'commission-payouts/admin/held-money';
+    const query = `view=over-14-days&q=Halal+Corner&sellerId=${id}&reason=account-not-ready&scope=seller&minAmount=5000&sort=amount&direction=desc&page=2&pageSize=50&paging=pages`;
+    const ok = await run('GET', `${list}?${query}&x=1`, readHeaders);
+    expect(ok.upstream.mock.calls[0]?.[0]).toBe(`http://api.test/${list}?${query}`);
+    const keys = Array.from({ length: 200 }, (_, n) => `${n % 2 ? 'hold' : 'seller'}:${id}`);
+    const file = await run(
+      'GET',
+      `${list}/export?format=csv&columns=order,placed-by&ids=${keys.join(',')}`,
+      readHeaders,
+    );
+    expect(new URL(file.upstream.mock.calls[0]?.[0] as string).searchParams.get('ids')).toBe(
+      keys.join(','),
+    );
+    for (const bad of [
+      `${list}?sellerId=x`,
+      `${list}/export?format=csv&ids=${id}`,
+      `${list}/export?format=csv&ids=${[...keys, keys[0]].join(',')}`,
+      `${list}/export?format=csv&reason=other`,
+    ]) {
+      const refused = await run('GET', bad, readHeaders);
+      expect(refused.response.status).toBe(400);
+      expect(refused.upstream).not.toHaveBeenCalled();
+    }
   });
 
   it('passes a payout list query only in the shape the API issues', async () => {

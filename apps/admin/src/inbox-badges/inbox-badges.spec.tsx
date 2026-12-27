@@ -73,7 +73,9 @@ describe('Inbox menu items', () => {
       .filter((item) => item.group === 'inbox' && item.id !== 'system-requests')
       .map((item) => item.badgeSource);
     expect(sources.sort()).toEqual(
-      INBOX_BADGE_SOURCES.filter((source) => source !== 'shipments' && source !== 'orders').sort(),
+      INBOX_BADGE_SOURCES.filter(
+        (source) => !['shipments', 'orders', 'held-money'].includes(source),
+      ).sort(),
     );
   });
 
@@ -82,6 +84,13 @@ describe('Inbox menu items', () => {
     expect(inbox[0]?.id).toBe('work-queue');
     expect(inbox[0]?.href).toBe('/work-queue');
     expect(inbox[0]?.badgeSource).toBe('work-queue');
+  });
+
+  it('gives Held money under Accounting the count of active payout holds', () => {
+    expect(adminNav.items.find((item) => item.id === 'held-money')?.badgeSource).toBe('held-money');
+    expect(inboxBadgesFromQueues(answer([queue('commission-payouts.payout-holds', 5, 2)]))).toEqual(
+      { 'held-money': { count: 5, overdue: 2 } },
+    );
   });
 
   it('gives Shipments under Sales the counter of its admin queues', () => {
@@ -191,7 +200,7 @@ describe('InboxNavBadges', () => {
     mount(true, true, true);
     await waitFor(() =>
       expect(screen.getByRole('status').textContent).toBe(
-        'work-queue=-/-;inbox-seller-requests=-/-;inbox-certificates=4/info;inbox-review-queue=-/-;inbox-price-holds=-/-;inbox-offer-reviews=26/info;inbox-diet-reviews=-/-;shipments=-/-;orders=-/-',
+        'work-queue=-/-;inbox-seller-requests=-/-;inbox-certificates=4/info;inbox-review-queue=-/-;inbox-price-holds=-/-;inbox-offer-reviews=26/info;inbox-diet-reviews=-/-;shipments=-/-;orders=-/-;held-money=-/-',
       ),
     );
   });
@@ -259,7 +268,7 @@ describe('InboxNavBadges', () => {
     mount(true, true);
     await waitFor(() =>
       expect(screen.getByRole('status').textContent).toBe(
-        'work-queue=2/critical;inbox-seller-requests=4/critical;inbox-certificates=-/-;inbox-review-queue=-/-;inbox-price-holds=2/info;inbox-offer-reviews=6/info;inbox-diet-reviews=6/info;shipments=-/-;orders=-/-',
+        'work-queue=2/critical;inbox-seller-requests=4/critical;inbox-certificates=-/-;inbox-review-queue=-/-;inbox-price-holds=2/info;inbox-offer-reviews=6/info;inbox-diet-reviews=6/info;shipments=-/-;orders=-/-;held-money=-/-',
       ),
     );
     expect(call).toHaveBeenCalledWith('GET', DIET_REVIEWS_BADGE_PATH);

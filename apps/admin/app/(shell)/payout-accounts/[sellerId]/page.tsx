@@ -2,7 +2,11 @@ import { LoadError, PageHeader } from '@mondapac/ui';
 import { notFound, redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { AccountDetail } from '../../../../src/payments/account-detail.tsx';
-import { VIEW_PERMISSION, type ConnectedAccountDetail } from '../../../../src/payments/types.ts';
+import {
+  VIEW_PERMISSION,
+  accountsAccess,
+  type ConnectedAccountDetail,
+} from '../../../../src/payments/types.ts';
 import { AdminShell } from '../../../../src/server/admin-shell.tsx';
 import { serverGet } from '../../../../src/server/server-fetch.ts';
 import { requireSession } from '../../../../src/server/session.ts';
@@ -49,7 +53,14 @@ export default async function PayoutAccountPage({
     `payments/admin/connected-accounts/${sellerId}`,
   );
   if (result.kind === 'signed-out') redirect('/session-ended');
-  if (result.kind === 'ok') return shell(<AccountDetail account={result.body} />);
+  if (result.kind === 'ok')
+    return shell(
+      <AccountDetail
+        account={result.body}
+        csrfToken={gate.session.csrfToken}
+        access={accountsAccess(gate.session.permissionKeys)}
+      />,
+    );
   if (result.kind === 'forbidden') return message('no-access');
   if (result.kind === 'not-found') return message('not-found');
   return shell(

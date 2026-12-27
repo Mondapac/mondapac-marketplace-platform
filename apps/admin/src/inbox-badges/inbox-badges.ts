@@ -44,6 +44,7 @@ export const INBOX_QUEUE_KEYS = [
   'catalog.product.view',
   'pricing.price-hold.view',
   'ordering.order.view',
+  'commission-payouts.settlement.view',
 ] as const;
 
 /** The `badgeSource` of each Inbox menu item that has a counter (nav.ts). */
@@ -57,6 +58,7 @@ export const INBOX_BADGE_SOURCES = [
   'inbox-diet-reviews',
   'shipments',
   'orders',
+  'held-money',
 ] as const;
 
 /** The work-queue keys behind each badge; a badge adds up its keys. */
@@ -65,6 +67,7 @@ const QUEUES: Readonly<Record<string, readonly string[]>> = {
   'inbox-certificates': ['certification.seller-certificates'],
   'inbox-review-queue': ['catalog.pending-revisions', 'catalog.pending-offers'],
   'inbox-price-holds': ['pricing.price-holds'],
+  'held-money': ['commission-payouts.payout-holds'],
 };
 
 export interface InboxBadge {

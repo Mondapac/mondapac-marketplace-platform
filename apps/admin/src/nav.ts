@@ -363,6 +363,17 @@ export const adminNav: NavConfig = {
       anyOf: ['commission-payouts.payout.view'],
     },
     {
+      // Accounting PR 2.2: what stops money on its way to a seller.
+      id: 'held-money',
+      icon: 'lock',
+      labelKey: 'nav.held-money',
+      href: '/held-money',
+      group: 'accounting',
+      anyOf: ['commission-payouts.settlement.view'],
+      // Active payout holds (work queue).
+      badgeSource: 'held-money',
+    },
+    {
       id: 'payout-accounts',
       icon: 'wallet',
       labelKey: 'nav.payout-accounts',

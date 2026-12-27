@@ -2,7 +2,7 @@ import { LoadError, PageHeader } from '@mondapac/ui';
 import { getTranslations } from 'next-intl/server';
 import { headers } from 'next/headers';
 import { AccountsList } from '../../../src/payments/accounts-list.tsx';
-import { VIEW_PERMISSION } from '../../../src/payments/types.ts';
+import { VIEW_PERMISSION, accountsAccess } from '../../../src/payments/types.ts';
 import { AdminShell } from '../../../src/server/admin-shell.tsx';
 import { panelHostFor } from '../../../src/server/bff.ts';
 import { panelConfig } from '../../../src/server/config.ts';
@@ -62,6 +62,7 @@ export default async function PayoutAccountsPage() {
         marketId={marketId}
         zone={localZone(session.timezone, session.marketTimezone)}
         csrfToken={session.csrfToken}
+        access={accountsAccess(session.permissionKeys)}
       />
     </AdminShell>
   );

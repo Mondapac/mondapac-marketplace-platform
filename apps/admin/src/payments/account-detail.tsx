@@ -1,14 +1,30 @@
 'use client';
 
-import { Banner, Card, PageHeader } from '@mondapac/ui';
+import { Banner, Button, Card, PageHeader } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
+import { useState } from 'react';
 import { useInstant } from '../shared/panel-zone.tsx';
 import { known } from '../sellers/format.ts';
 import { AccountStatusBadge } from './status-badge.tsx';
-import { CHANGE_KINDS, type ConnectedAccountDetail } from './types.ts';
+import { canCheck, canRemind, useAccountFollowUp } from './follow-up.ts';
+import { CHANGE_KINDS, type AccountsAccess, type ConnectedAccountDetail } from './types.ts';
 
-/** One connected account with its change history. Read-only. */
-export function AccountDetail({ account }: { readonly account: ConnectedAccountDetail }) {
+/**
+ * One seller account with its change history. Check now reads it at Stripe again and shows the
+ * answer; Remind seller sends the store owner the one reminder of the day.
+ */
+export function AccountDetail({
+  account: loaded,
+  csrfToken,
+  access,
+}: {
+  readonly account: ConnectedAccountDetail;
+  readonly csrfToken: string;
+  readonly access: AccountsAccess;
+}) {
+  const [account, setAccount] = useState(loaded);
+  const [running, setRunning] = useState<'check' | 'remind' | null>(null);
+  const followUp = useAccountFollowUp(csrfToken);
   const t = useTranslations('payments.accounts');
   const instant = useInstant();
   const rows: readonly { readonly label: string; readonly value: string }[] = [
@@ -20,6 +36,27 @@ export function AccountDetail({ account }: { readonly account: ConnectedAccountD
     { label: t('col.last-read'), value: instant(account.lastReadAt) },
     { label: t('field.created'), value: instant(account.createdAt) },
   ];
+  const seller = encodeURIComponent(account.sellerId);
+  const links = [
+    ...(access.sellers ? [{ href: `/sellers/${seller}`, label: t('detail.open-seller') }] : []),
+    ...(access.payouts
+      ? [{ href: `/payouts?sellerId=${seller}&status=all`, label: t('detail.payouts') }]
+      : []),
+    ...(access.heldMoney
+      ? [{ href: `/held-money?sellerId=${seller}`, label: t('detail.held-money') }]
+      : []),
+  ];
+  async function check() {
+    setRunning('check');
+    const read = await followUp.check(account.sellerId);
+    if (read !== null) setAccount(read);
+    setRunning(null);
+  }
+  async function remind() {
+    setRunning('remind');
+    await followUp.remind(account.sellerId);
+    setRunning(null);
+  }
   return (
     <div className="flex flex-col gap-4">
       <a
@@ -29,8 +66,49 @@ export function AccountDetail({ account }: { readonly account: ConnectedAccountD
         {t('detail.back')}
       </a>
       <div>
-        <PageHeader title={account.sellerName ?? t('unnamed')} />
+        <PageHeader
+          title={account.sellerName ?? t('unnamed')}
+          actions={
+            access.followUp ? (
+              <>
+                {canRemind(account) ? (
+                  <Button
+                    variant="secondary"
+                    loading={running === 'remind'}
+                    disabled={running === 'check'}
+                    onClick={() => void remind()}
+                  >
+                    {t('detail.remind')}
+                  </Button>
+                ) : null}
+                {canCheck(account) ? (
+                  <Button
+                    variant="secondary"
+                    loading={running === 'check'}
+                    disabled={running === 'remind'}
+                    onClick={() => void check()}
+                  >
+                    {t('detail.check')}
+                  </Button>
+                ) : null}
+              </>
+            ) : undefined
+          }
+        />
         <p className="mt-1 text-sm text-fg-muted wrap-anywhere">{account.sellerId}</p>
+        {links.length === 0 ? null : (
+          <nav aria-label={t('detail.links')} className="mt-2 flex flex-wrap gap-x-6">
+            {links.map((link) => (
+              <a
+                key={link.href}
+                className="inline-flex min-h-12 items-center font-medium text-link underline"
+                href={link.href}
+              >
+                {link.label}
+              </a>
+            ))}
+          </nav>
+        )}
       </div>
       <Card title={t('detail.title')}>
         <div>

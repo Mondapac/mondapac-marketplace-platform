@@ -260,6 +260,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // `pageSize`, or `cursor` and `limit`); one payout is read by the page server and again by the
     // approve dialog. The export of the list as a file: the chosen ids or the list's own query.
     'commission-payouts/admin/payouts',
+    // The Held money list (accounting PR 2.2) and the same rows as a file.
+    'commission-payouts/admin/held-money',
+    'commission-payouts/admin/held-money/export',
     'commission-payouts/admin/payouts/export',
     // The delivery settings of the Market (shipping), read again after a conflict.
     'shipping/admin/delivery-settings',
@@ -1511,6 +1514,9 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     // Place a hold on a seller, and release one (commission-payouts), behind a two-step code.
     'commission-payouts/admin/sellers/:id/payout-holds',
     'commission-payouts/admin/payout-holds/:id/release',
+    // Read one seller account at Stripe now, and ask for the one reminder of the day (payments).
+    'payments/admin/connected-accounts/:id/check',
+    'payments/admin/connected-accounts/:id/remind',
     // Delete a buyer's account for them, from a support ticket (customers), behind a two-step code.
     'customers/admin/buyers/:id/deletion-requests',
     // Publish, hide, restore or remove a buyer review, or dismiss its reports (reviews); all but
@@ -3569,6 +3575,24 @@ const HOLD_FILTER_SHAPES: Readonly<Record<string, RegExp>> = {
   from: ISO_INSTANT,
   to: ISO_INSTANT,
 };
+const HELD_KEY = '(hold|seller):[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+/** The selector and the sort of the Held money list: the API validates them again. */
+const HELD_MONEY_SHAPES: Readonly<Record<string, RegExp>> = {
+  view: /^(all|held|blocked|over-14-days)$/,
+  // A seller id, an order reference or part of a store name.
+  // eslint-disable-next-line no-control-regex -- the control characters are what it refuses
+  q: /^[^\u0000-\u001f\u007f]{1,80}$/u,
+  sellerId: UUID,
+  reason:
+    /^(account-not-ready|zone-missing|below-minimum|payouts-paused|second-factor-required|cooling-off|dispute|refund-pending|admin-review|bank-change|seller-suspended)$/,
+  scope: /^(seller|order)$/,
+  from: ISO_INSTANT,
+  to: ISO_INSTANT,
+  minAmount: /^[0-9]{1,15}$/,
+  maxAmount: /^[0-9]{1,15}$/,
+  sort: /^(since|amount)$/,
+  direction: /^(asc|desc)$/,
+};
 /** The filters of the seller page's Activity list (sellers): the selector the API reads. */
 const ACTIVITY_FILTER_SHAPES: Readonly<Record<string, RegExp>> = {
   view: /^(all|people|system)$/,
@@ -5260,6 +5284,18 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     sort: /^(recorded|occurred|amount)$/,
     direction: /^(asc|desc)$/,
   },
+  'commission-payouts/admin/held-money': {
+    ...HELD_MONEY_SHAPES,
+    page: PAGE_NUMBER,
+    pageSize: /^([1-9][0-9]?|100)$/,
+    paging: /^(pages|prev-next)$/,
+  },
+  'commission-payouts/admin/held-money/export': {
+    ...HELD_MONEY_SHAPES,
+    format: /^(csv|xlsx)$/,
+    columns: exportColumns(['order', 'scope', 'placed-by', 'seller-id']),
+    ids: new RegExp(`^${HELD_KEY}(,${HELD_KEY}){0,199}$`, 'i'),
+  },
   'commission-payouts/admin/sellers/:id/payout-holds': {
     ...HOLD_FILTER_SHAPES,
     sort: /^(active-first|placed|released)$/,
@@ -5658,6 +5694,38 @@ const QUERY_KEYS_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'sort',
     'direction',
   ],
+  'commission-payouts/admin/held-money': [
+    'view',
+    'q',
+    'sellerId',
+    'reason',
+    'scope',
+    'from',
+    'to',
+    'minAmount',
+    'maxAmount',
+    'sort',
+    'direction',
+    'page',
+    'pageSize',
+    'paging',
+  ],
+  'commission-payouts/admin/held-money/export': [
+    'format',
+    'columns',
+    'ids',
+    'view',
+    'q',
+    'sellerId',
+    'reason',
+    'scope',
+    'from',
+    'to',
+    'minAmount',
+    'maxAmount',
+    'sort',
+    'direction',
+  ],
   'commission-payouts/admin/sellers/:id/payout-holds': [
     'status',
     'reason',
@@ -5800,6 +5868,8 @@ const QUERY_VALUE_MAX_FOR: Readonly<Record<string, number>> = {
   'certification/admin/seller-certificates/export:ids': 7400,
   'commission-payouts/admin/sellers/:id/ledger/export:ids': 7400,
   'commission-payouts/admin/sellers/:id/payout-holds/export:ids': 7400,
+  // 200 row keys (`seller:` and a UUID) and 199 commas.
+  'commission-payouts/admin/held-money/export:ids': 8800,
   'sellers/admin/:id/activity/export:ids': 7400,
   'payments/admin/connected-accounts/export:ids': 7400,
   'security/admin/alerts/export:ids': 7400,
@@ -5834,6 +5904,8 @@ const SCOPE_KEYS: ReadonlySet<string> = new Set([
   'customers/admin/deletion-requests:q',
   // One customer's credits by name: a search the list cannot take is never the whole Market's.
   'wallet/admin/credit-requests:q',
+  // One seller's held money: a malformed id is never the whole Market's.
+  'commission-payouts/admin/held-money:sellerId',
 ]);
 
 /** The path with each UUID segment named `:id`, the way the route tables are keyed. */
@@ -5968,6 +6040,7 @@ const STRICT_QUERY_TARGETS: ReadonlySet<string> = new Set([
   'catalog/admin/categories/:id/changes/export',
   'commission-payouts/admin/sellers/:id/ledger/export',
   'commission-payouts/admin/sellers/:id/payout-holds/export',
+  'commission-payouts/admin/held-money/export',
   'sellers/admin/:id/activity/export',
   // Business activities v2 phase 3: a bad `ids` or filter refuses, never widens the file.
   'sellers/admin/activity-requests/export',

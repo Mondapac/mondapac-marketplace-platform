@@ -16,7 +16,11 @@ import {
 import type { HoldListRow } from './holds-list-types.ts';
 
 export type HoldAsk =
-  { readonly kind: 'place' } | { readonly kind: 'release'; readonly hold: HoldListRow };
+  | { readonly kind: 'place' }
+  | {
+      readonly kind: 'release';
+      readonly hold: Pick<HoldListRow, 'holdId' | 'reason' | 'sellerOrderId'>;
+    };
 
 /**
  * Place a hold… and Release hold… are money actions of level 3: the dialog says what stops or
