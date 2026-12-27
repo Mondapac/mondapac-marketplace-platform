@@ -1,15 +1,16 @@
--- Reverses 20261225192000_ordering_invoices. Refused once an invoice was issued: the buyer has it, and
--- its number may never be given twice. Until then only the tasks of paid seller orders are lost.
+-- Reverses 20261225192000_ordering_invoices. Refused once a paid seller order has a task: its invoice was
+-- issued, and its number may never be given twice, or it is still owed and nothing would write it again.
 SET lock_timeout = '5s';
 SET statement_timeout = '60s';
 
 BEGIN;
-LOCK TABLE "ordering"."invoices" IN ACCESS EXCLUSIVE MODE;
+LOCK TABLE "ordering"."invoice_tasks", "ordering"."invoices" IN ACCESS EXCLUSIVE MODE;
 
 DO $$
 BEGIN
-  IF EXISTS (SELECT 1 FROM "ordering"."invoices") THEN
-    RAISE EXCEPTION 'ordering.invoices: an invoice was issued; this migration cannot be reversed';
+  IF EXISTS (SELECT 1 FROM "ordering"."invoice_tasks")
+    OR EXISTS (SELECT 1 FROM "ordering"."invoices") THEN
+    RAISE EXCEPTION 'ordering.invoice_tasks: an invoice was issued or is owed; this migration cannot be reversed';
   END IF;
 END; $$;
 

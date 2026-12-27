@@ -56,6 +56,14 @@ export class PrismaInvoiceRepository implements InvoiceRepository {
     private readonly ids: IdGenerator,
   ) {}
 
+  async hasTasks(market: MarketContext, sellerOrderIds: readonly Id<'SellerOrder'>[]) {
+    const task = await this.prisma.tx(market).orderingInvoiceTask.findFirst({
+      where: { marketId: market.marketId, sellerOrderId: { in: [...sellerOrderIds] } },
+      select: { sellerOrderId: true },
+    });
+    return task !== null;
+  }
+
   async addTasks(
     market: MarketContext,
     tasks: readonly Omit<InvoiceTask, 'attempts'>[],
@@ -77,7 +85,14 @@ export class PrismaInvoiceRepository implements InvoiceRepository {
   async findDueTasks(market: MarketContext, now: Temporal.Instant, limit: number) {
     const rows = await this.prisma.tx(market).orderingInvoiceTask.findMany({
       where: { marketId: market.marketId, state: 'pending', nextAttemptAt: { lte: toDate(now) } },
-      select: { sellerOrderId: true, orderId: true, sellerId: true, attempts: true },
+      select: {
+        sellerOrderId: true,
+        orderId: true,
+        sellerId: true,
+        invoiceId: true,
+        factsSealed: true,
+        attempts: true,
+      },
       orderBy: [{ nextAttemptAt: 'asc' }, { sellerOrderId: 'asc' }],
       take: limit,
     });
@@ -85,6 +100,9 @@ export class PrismaInvoiceRepository implements InvoiceRepository {
       sellerOrderId: row.sellerOrderId as Id<'SellerOrder'>,
       orderId: row.orderId as Id<'Order'>,
       sellerId: row.sellerId as Id<'Seller'>,
+      invoiceId: row.invoiceId as Id<'Invoice'>,
+      // An open task always has them (CHECK).
+      factsSealed: row.factsSealed!,
       attempts: row.attempts,
     }));
   }
@@ -96,6 +114,13 @@ export class PrismaInvoiceRepository implements InvoiceRepository {
       data: { attempts: { increment: 0 } },
     });
     return claimed.count === 1;
+  }
+
+  async dropTask(market: MarketContext, sellerOrderId: Id<'SellerOrder'>) {
+    await this.prisma.tx(market).orderingInvoiceTask.updateMany({
+      where: { marketId: market.marketId, sellerOrderId, state: 'pending' },
+      data: { state: 'not-needed', factsSealed: null },
+    });
   }
 
   async countRefusal(
@@ -177,7 +202,7 @@ export class PrismaInvoiceRepository implements InvoiceRepository {
     });
     const closed = await tx.orderingInvoiceTask.updateMany({
       where: { ...scope, sellerOrderId: invoice.sellerOrderId, state: 'pending' },
-      data: { state: 'issued' },
+      data: { state: 'issued', factsSealed: null },
     });
     if (closed.count !== 1) throw new Error('ordering: an invoice without its open task');
   }

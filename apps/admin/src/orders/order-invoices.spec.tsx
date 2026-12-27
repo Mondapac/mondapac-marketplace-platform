@@ -56,14 +56,14 @@ describe('the invoices of an order', () => {
     ['NZD', 'NZD '],
   ])('shows GST of 3.00 on 33.00 when Mondapac pays 8.00 of it (%s)', (currency, sign) => {
     show(invoice(currency));
-    const sheet = screen.getByRole('article', { name: 'Tax invoice' });
+    const sheet = screen.getByRole('article', { name: 'Tax invoice INV-000012' });
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Tax invoice');
     expect(sum(sheet, 'Invoice number')).toBe('INV-000012');
     expect(sum(sheet, 'Date of issue')).toBe('28 Dec 2026');
     expect(sum(sheet, 'Total (including GST)')?.replace(/\s/gu, ' ')).toBe(`${sign}33.00`);
     expect(sum(sheet, 'GST in this total')?.replace(/\s/gu, ' ')).toBe(`${sign}3.00`);
     expect(sum(sheet, 'Paid by Mondapac')?.replace(/\s/gu, ' ')).toContain(`${sign}8.00`);
-    expect(sum(sheet, 'Paid by the buyer')?.replace(/\s/gu, ' ')).toBe(`${sign}25.00`);
+    expect(sum(sheet, 'Paid by the buyer for these items')?.replace(/\s/gu, ' ')).toBe(`${sign}25.00`);
     expect(sheet.textContent).toContain('ABN 51 824 753 556');
     expect(sheet.textContent).toMatch(/The delivery \(.*9\.90\) is supplied by Mondapac/u);
     expect(within(sheet).queryByText('Buyer')).toBeNull();
@@ -80,7 +80,7 @@ describe('the invoices of an order', () => {
       delivery: { amount: '0', currency: 'AUD' },
       lines: plain.lines.map((line) => ({ ...line, tax: null })),
     });
-    const sheet = screen.getByRole('article', { name: 'Invoice' });
+    const sheet = screen.getByRole('article', { name: 'Invoice INV-000012' });
     expect(sheet.textContent).not.toMatch(/tax invoice/iu);
     expect(within(sheet).queryByRole('columnheader', { name: 'GST' })).toBeNull();
     expect(within(sheet).queryByText('GST in this total')).toBeNull();

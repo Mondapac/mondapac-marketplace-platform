@@ -46,12 +46,12 @@ it('shows the invoice, says where the buyer’s name is, and prints', () => {
     </NextIntlClientProvider>,
   );
   expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Tax invoice');
-  expect(screen.getByText(/Shops do not see it/)).toBeTruthy();
+  expect(screen.getByText(/Only the buyer's own copy/)).toBeTruthy();
   expect(screen.getByRole('columnheader', { name: 'Discount' })).toBeTruthy();
   expect(screen.queryByText('Paid by Mondapac')).toBeNull();
   expect(screen.getByRole('link', { name: /Back to order/ }).getAttribute('href')).toBe(
     '/orders/s1',
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Print' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Print or save as PDF' }));
   expect(print).toHaveBeenCalledTimes(1);
 });

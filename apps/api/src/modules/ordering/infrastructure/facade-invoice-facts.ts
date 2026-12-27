@@ -9,11 +9,10 @@ import type { InvoiceParties } from '../domain/invoice';
 export class FacadeInvoiceLimits implements InvoiceLimits {
   constructor(private readonly settings: Pick<SettingsFacade, 'lawRule'>) {}
 
-  async buyerNamedFrom(context: CallContext): Promise<bigint> {
+  async buyerNamedFrom(context: CallContext): Promise<bigint | null> {
     const rule = await this.settings.lawRule(context, 'invoice-limits');
     if (!rule.ok) throw new Error('the invoice limits cannot be read');
-    if (rule.value === null) throw new Error('the Market has no invoice limits');
-    return BigInt(rule.value.values.buyerDetailsMinor);
+    return rule.value === null ? null : BigInt(rule.value.values.buyerDetailsMinor);
   }
 }
 

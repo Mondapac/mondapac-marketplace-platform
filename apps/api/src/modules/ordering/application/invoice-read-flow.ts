@@ -28,7 +28,7 @@ export async function ownInvoices(
 
 /**
  * The invoices of any order of the Market, for an admin. The buyer's name only for an admin who may
- * see customers: the same lookup as the order page, whose answer is empty without that key.
+ * see customers, also after the buyer erased the account: the invoice is the seller's tax record.
  */
 export async function anyInvoices(
   deps: InvoicingDependencies,
@@ -45,8 +45,7 @@ export async function anyInvoices(
   if (!order.ok || order.value === null) return err({ code: 'ordering.order-not-found' });
   const { accountId } = order.value;
   const mayName = await deps.labels
-    .customersOf(context, [accountId])
-    .then((customers) => customers.has(accountId))
+    .maySeeCustomer(context, accountId)
     // Fail closed: the invoice then says that the name is withheld.
     .catch(() => false);
   return invoicesOf(deps, context, input, mayName, () => Promise.resolve(order.value));

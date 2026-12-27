@@ -71,13 +71,13 @@ function InvoicePaper({ invoice }: { readonly invoice: Invoice }) {
   const discounted = invoice.lines.some((line) => isPositive(line.discount));
   const id = `invoice-${invoice.invoiceId}`;
   return (
-    <section className="ac-card inv" aria-labelledby={id}>
+    <section className="ac-card inv" aria-labelledby={`${id} ${id}-number`}>
       <div className="inv-head">
         <h2 id={id}>{t(withTax ? 'tax-title' : 'plain-title')}</h2>
         <dl className="inv-facts">
           <dt>{t('number')}</dt>
           <dd>
-            <bdi>{invoice.documentNumber}</bdi>
+            <bdi id={`${id}-number`}>{invoice.documentNumber}</bdi>
           </dd>
           <dt>{t('issued')}</dt>
           <dd>{day(invoice.issuedOn)}</dd>

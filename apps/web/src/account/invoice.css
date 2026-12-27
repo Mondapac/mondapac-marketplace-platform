@@ -94,17 +94,25 @@
     display: block;
   }
 }
+/* The account's cards justify their paragraphs; short notes read better without the gaps. */
+.ac-card.inv p:not(.ac-note) {
+  text-align: start;
+  hyphens: manual;
+}
+/* Only the invoices are printed: what is around them takes no room, so no empty sheet follows. */
 @media print {
-  body:has(.inv-paper) * {
-    visibility: hidden;
+  body:has(.inv-paper) *:not(:has(.inv-paper), .inv-paper, .inv-paper *) {
+    display: none !important;
   }
-  body:has(.inv-paper) .inv-paper,
-  body:has(.inv-paper) .inv-paper * {
-    visibility: visible;
+  body:has(.inv-paper) *:has(.inv-paper) {
+    display: block !important;
+    min-height: 0;
+    max-width: none;
+    margin: 0;
+    padding: 0;
   }
   .inv-paper {
-    position: absolute;
-    inset: 0;
+    display: block;
   }
   .inv-paper .inv {
     padding: 0;

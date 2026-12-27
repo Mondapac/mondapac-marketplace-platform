@@ -2520,6 +2520,12 @@ export class FakeLabels implements OrderLabels {
     return Promise.resolve(this.customers);
   }
 
+  maySeeCustomer() {
+    this.calls.push({ lookup: 'customers', count: 1 });
+    if (this.fail.has('customers')) return Promise.reject(new Error('customers'));
+    return Promise.resolve(!this.customerSearchDenied);
+  }
+
   customerAccountsMatching(
     _context: CallContext,
     term: string,

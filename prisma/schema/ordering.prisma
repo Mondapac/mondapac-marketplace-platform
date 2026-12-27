@@ -792,15 +792,21 @@ model OrderingSellerOrderNote {
 }
 
 /// Tax 3.1 (ADR-0073, addendum of 27 Dec 2026): a paid seller order that gets an invoice. Written
-/// once when the payment's event arrives, only while the Market's invoice switch and the tax
-/// adviser's topic `tax-invoice` are both open; the worker issues the invoice from it.
+/// once when the payment's event arrives, only while the Market's invoice switch is on; the worker
+/// issues the invoice from it while the tax adviser's topic `tax-invoice` is open.
 model OrderingInvoiceTask {
   sellerOrderId String              @id @map("seller_order_id") @db.Uuid
   marketId      String              @map("market_id") @db.VarChar(8)
   tenantId      String              @map("tenant_id")
   orderId       String              @map("order_id") @db.Uuid
   sellerId      String              @map("seller_id") @db.Uuid
-  /// pending or issued (CHECK). Issued is final (trigger).
+  /// The id its invoice gets, chosen here because the sealed facts need the key of this id.
+  invoiceId     String              @map("invoice_id") @db.Uuid
+  /// PERSONAL DATA, sealed under the key of `invoice_id`: the product names and, for an order at the
+  /// Market's limit, the buyer's name, as they were at the payment. Null once the task is closed (CHECK).
+  factsSealed   String?             @map("facts_sealed")
+  /// pending, issued or not-needed: the seller order was cancelled first (CHECK). Both ends are final
+  /// (trigger).
   state         String
   /// How many times issuing was refused; only grows (trigger).
   attempts      Int                 @default(0)

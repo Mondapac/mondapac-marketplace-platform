@@ -1,4 +1,4 @@
-import type { CallContext } from '@mondapac/shared-kernel';
+import type { CallContext, MarketContext } from '@mondapac/shared-kernel';
 import {
   topicsAreOpen,
   type AdviserTopicsFacade,
@@ -13,10 +13,13 @@ export class TopicsInvoiceGate implements InvoiceGate {
     private readonly tax: AdviserTopicsFacade,
   ) {}
 
+  isSwitchedOn(market: MarketContext): boolean {
+    return this.policy.invoicesEnabled(market);
+  }
+
   async isOpen(context: CallContext): Promise<boolean> {
     return (
-      this.policy.invoicesEnabled(context.market) &&
-      (await topicsAreOpen(this.tax, context, ['tax-invoice']))
+      this.isSwitchedOn(context.market) && (await topicsAreOpen(this.tax, context, ['tax-invoice']))
     );
   }
 }

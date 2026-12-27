@@ -1,17 +1,23 @@
 import type { CallContext, Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
-import type { Invoice, InvoiceParties, InvoiceSeries } from '../../domain/invoice';
+import type { Invoice, InvoiceFacts, InvoiceParties, InvoiceSeries } from '../../domain/invoice';
 
 /** A paid seller order whose invoice is still to be issued. */
 export interface InvoiceTask {
   readonly sellerOrderId: Id<'SellerOrder'>;
   readonly orderId: Id<'Order'>;
   readonly sellerId: Id<'Seller'>;
+  /** The id its invoice will have: the names are sealed under the key of this id. */
+  readonly invoiceId: Id<'Invoice'>;
+  /** The {@link InvoiceFacts}, sealed. */
+  readonly factsSealed: string;
   /** The refusals so far. */
   readonly attempts: number;
 }
 
 /** The invoices, their number series and the tasks they are issued from; every call in a unit. */
 export interface InvoiceRepository {
+  /** Whether any of the seller orders has its task, whatever became of it. */
+  hasTasks(market: MarketContext, sellerOrderIds: readonly Id<'SellerOrder'>[]): Promise<boolean>;
   /** Writes a task per seller order; one that exists is left as it is. */
   addTasks(
     market: MarketContext,
@@ -29,6 +35,8 @@ export interface InvoiceRepository {
    * that holds it is waited for.
    */
   claimTask(market: MarketContext, sellerOrderId: Id<'SellerOrder'>): Promise<boolean>;
+  /** Closes the open task of a seller order that was cancelled before its invoice was issued. */
+  dropTask(market: MarketContext, sellerOrderId: Id<'SellerOrder'>): Promise<void>;
   /** Counts a refusal and sets when to try again; answers the count (0: the task is not open). */
   countRefusal(
     market: MarketContext,
@@ -54,6 +62,8 @@ export const INVOICE_REPOSITORY = Symbol('ORDERING_INVOICE_REPOSITORY');
 
 /** Whether invoices are issued in the Market now. */
 export interface InvoiceGate {
+  /** The Market's own switch alone: a paid order then gets its tasks. */
+  isSwitchedOn(market: MarketContext): boolean;
   /**
    * The Market's own switch and the tax adviser's topic `tax-invoice`, both. Throws when the topic
    * cannot be read: a job tries again and never takes a fault for a "no".
@@ -65,10 +75,10 @@ export const INVOICE_GATE = Symbol('ORDERING_INVOICE_GATE');
 /** The Market's law and tax rule `invoice-limits` (ADR-0076). */
 export interface InvoiceLimits {
   /**
-   * The total of a whole order, in minor units, from which the buyer is named on its invoices. Throws
-   * when there is no rule in force or it cannot be read: no answer, no invoice.
+   * The total of a whole order, in minor units, from which the buyer is named on its invoices. Null
+   * when the Market has no rule in force: then no invoice. Throws when it cannot be read.
    */
-  buyerNamedFrom(context: CallContext): Promise<bigint>;
+  buyerNamedFrom(context: CallContext): Promise<bigint | null>;
 }
 export const INVOICE_LIMITS = Symbol('ORDERING_INVOICE_LIMITS');
 
@@ -90,7 +100,10 @@ export const INVOICE_PEOPLE = Symbol('ORDERING_INVOICE_PEOPLE');
  * customer's account leaves the seller's tax record whole.
  */
 export interface InvoicePartiesCipher {
-  /** Creates the invoice's key too: call it in the unit that writes the invoice, once. */
+  /** Creates the invoice's key: once, in the unit that writes its task. */
+  createKey(market: MarketContext, invoiceId: Id<'Invoice'>): Promise<void>;
+  sealFacts(market: MarketContext, invoiceId: Id<'Invoice'>, facts: InvoiceFacts): Promise<string>;
+  openFacts(market: MarketContext, invoiceId: Id<'Invoice'>, sealed: string): Promise<InvoiceFacts>;
   seal(market: MarketContext, invoiceId: Id<'Invoice'>, parties: InvoiceParties): Promise<string>;
   /** Null when the key was destroyed at the end of the legal retention. */
   open(

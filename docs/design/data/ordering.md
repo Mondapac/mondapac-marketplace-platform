@@ -356,18 +356,21 @@ Common columns: `id uuid` PK; `actor_kind`, `actor_account_id` (O10); `reason_co
 Migration `20261225192000_ordering_invoices`. It replaces the plan of 3.8 and 3.9 below for one whole invoice per paid seller order;
 the plan's partial invoices, charges on an invoice and `content_hash` are not built.
 
-- `invoice_tasks` (one per seller order): `state` `pending` or `issued`, `attempts`, `next_attempt_at`. The partial index
-  `invoice_tasks_pending_idx` serves the worker. A task is `issued` only together with its invoice (trigger).
+- `invoice_tasks` (one per seller order): `state` `pending`, `issued` or `not-needed`, `attempts`, `next_attempt_at`, `invoice_id` (the id its
+  invoice will get) and `facts_sealed`: the product names and, when needed, the buyer's name, sealed under the key of that id, null
+  once closed. The partial index `invoice_tasks_pending_idx` serves the worker. A task is `issued` only together with its invoice and
+  `not-needed` only when the seller order was cancelled (trigger).
 - `invoice_sequences` (Market, seller, series): `last_number`. Taken by one `INSERT … ON CONFLICT DO UPDATE` in the unit that writes
   the document, so the row lock puts a seller's documents in turn and a rollback gives the number back. Triggers: starts at 1, grows
   by 1, never deleted, and at commit the last number has its document.
 - `invoices`, `invoice_lines`: written once (`SELECT, INSERT` for the application; triggers refuse every change, also by the owner).
   One per seller order. CHECKs: the shape of the number, a plain invoice without tax, `buyer_named` follows the total and the limit, the
-  sum of each line. At commit an invoice adds up to its lines. Quantity and seller of a line are proved by foreign keys to the order.
+  sum of each line. At commit an invoice adds up to its lines and has every line of its seller order. Quantity and seller of a line are proved by foreign keys to the order.
 - `parties_sealed`: the names of the seller and the buyer under a subject key of the invoice (label `ordering.invoice.parties`).
   No name is in a clear column.
-- Growth: one task, one invoice and its lines per paid seller order; nothing is purged (seven years of tax records).
-- `down.sql` refuses once an invoice exists.
+- Growth: one task, one invoice, its lines and one `platform.subject_keys` row per paid seller order; nothing is purged (seven years
+  of tax records). The retention job (FE-20261227-invoice-names-retention) needs an index on the issue date; it brings its own.
+- `down.sql` refuses once a task exists: its invoice was issued, or is owed.
 
 ### 3.8 `ordering.invoice_sequences` (M2; D 2.1, 4.6; PD6)
 

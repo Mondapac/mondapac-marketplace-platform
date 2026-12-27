@@ -39,7 +39,7 @@ For big orders the law asks for the customer's name. It is on the customer's cop
 
 ## Print it
 
-Select **Print**. To keep a file, choose **Save as PDF** in the print window.
+Select **Print or save as PDF**. To keep a file, choose **Save as PDF** in the print window.
 
 ## If something goes wrong
 

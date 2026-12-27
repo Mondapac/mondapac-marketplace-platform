@@ -102,13 +102,14 @@ export function InvoiceSheet({
   readonly heading?: 'h1' | 'h2';
 }) {
   const id = useId();
+  const Party = Heading === 'h1' ? 'h2' : 'h3';
   const money = (value: InvoiceMoney) => formatMoney(value, locale);
   const { seller, buyer, tax } = invoice;
   const withTax = invoice.kind === 'tax-document' && tax !== null;
   const discounted = invoice.lines.some((line) => isPositive(line.discount));
   return (
     <article
-      aria-labelledby={id}
+      aria-labelledby={`${id} ${id}-number`}
       className="flex flex-col gap-4 rounded-lg border border-line bg-surface p-4 print:border-0 print:p-0"
     >
       <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
@@ -118,7 +119,7 @@ export function InvoiceSheet({
         <dl className="grid grid-cols-[auto_auto] gap-x-3 gap-y-1 text-sm">
           <dt className="text-fg-muted">{labels.number}</dt>
           <dd className="font-medium tabular-nums">
-            <bdi>{invoice.documentNumber}</bdi>
+            <bdi id={`${id}-number`}>{invoice.documentNumber}</bdi>
           </dd>
           <dt className="text-fg-muted">{labels.issued}</dt>
           <dd>{formatDate(`${invoice.issuedOn}T00:00:00Z`, locale, 'UTC')}</dd>
@@ -133,7 +134,7 @@ export function InvoiceSheet({
       ) : (
         <div className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
           <section className="flex flex-col gap-1">
-            <h3 className="font-semibold">{labels.seller}</h3>
+            <Party className="font-semibold">{labels.seller}</Party>
             <p className="break-words">{seller.legalName}</p>
             {seller.storeName === seller.legalName ? null : (
               <p className="break-words text-fg-muted">{seller.storeName}</p>
@@ -146,7 +147,7 @@ export function InvoiceSheet({
           </section>
           {buyer.state === 'named' || buyer.state === 'withheld' ? (
             <section className="flex flex-col gap-1">
-              <h3 className="font-semibold">{labels.buyer}</h3>
+              <Party className="font-semibold">{labels.buyer}</Party>
               {buyer.name === null ? (
                 <p className="text-fg-muted">{labels.buyerWithheld}</p>
               ) : (

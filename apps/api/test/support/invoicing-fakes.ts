@@ -5,7 +5,11 @@ import type {
   InvoiceRepository,
   InvoiceTask,
 } from '../../src/modules/ordering/application/ports/invoicing';
-import type { Invoice, InvoiceParties } from '../../src/modules/ordering/domain/invoice';
+import type {
+  Invoice,
+  InvoiceFacts,
+  InvoiceParties,
+} from '../../src/modules/ordering/domain/invoice';
 
 /** Invoices, tasks and number series in memory (tax 3.1). */
 export class MemoryInvoices implements InvoiceRepository {
@@ -13,6 +17,16 @@ export class MemoryInvoices implements InvoiceRepository {
   readonly numbers = new Map<string, bigint>();
   readonly rows: Invoice[] = [];
 
+  hasTasks(_m: MarketContext, sellerOrderIds: readonly Id<'SellerOrder'>[]) {
+    return Promise.resolve(sellerOrderIds.some((each) => this.tasks.has(each)));
+  }
+  dropTask(_m: MarketContext, sellerOrderId: Id<'SellerOrder'>) {
+    this.close(sellerOrderId, 'not-needed');
+    return Promise.resolve();
+  }
+  private close(sellerOrderId: Id<'SellerOrder'>, state: string) {
+    this.tasks.set(sellerOrderId, { ...this.tasks.get(sellerOrderId)!, state, factsSealed: '' });
+  }
   addTasks(
     _m: MarketContext,
     tasks: readonly Omit<InvoiceTask, 'attempts'>[],
@@ -46,10 +60,7 @@ export class MemoryInvoices implements InvoiceRepository {
   }
   issue(_m: MarketContext, invoice: Invoice) {
     this.rows.push(invoice);
-    this.tasks.set(invoice.sellerOrderId, {
-      ...this.tasks.get(invoice.sellerOrderId)!,
-      state: 'issued',
-    });
+    this.close(invoice.sellerOrderId, 'issued');
     return Promise.resolve();
   }
   listOfOrder(_m: MarketContext, orderId: Id<'Order'>) {
@@ -64,6 +75,15 @@ export class MemoryInvoices implements InvoiceRepository {
 
 /** Readable text in place of a cipher; an empty value is an invoice whose key was destroyed. */
 export class FakeInvoicePartiesCipher implements InvoicePartiesCipher {
+  createKey() {
+    return Promise.resolve();
+  }
+  sealFacts(_m: MarketContext, invoiceId: Id<'Invoice'>, facts: InvoiceFacts) {
+    return Promise.resolve(`${invoiceId}|${JSON.stringify(facts)}`);
+  }
+  openFacts(_m: MarketContext, invoiceId: Id<'Invoice'>, sealed: string) {
+    return Promise.resolve(JSON.parse(sealed.slice(invoiceId.length + 1)) as InvoiceFacts);
+  }
   seal(_m: MarketContext, invoiceId: Id<'Invoice'>, parties: InvoiceParties) {
     return Promise.resolve(`${invoiceId}|${JSON.stringify(parties)}`);
   }

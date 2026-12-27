@@ -44,16 +44,25 @@ describe('SubjectKeyInvoicePartiesCipher', () => {
   } as unknown as SubjectKeyService;
   const cipher = new SubjectKeyInvoicePartiesCipher(keys);
 
-  it('makes a key for the invoice, and answers null once it was destroyed', async () => {
+  it('seals the facts of the task and the names under the key of the invoice', async () => {
+    await cipher.createKey(market, INVOICE);
+    const facts = { items: [], buyerName: 'Maryam Rahimi' };
+    const kept = await cipher.sealFacts(market, INVOICE, facts);
+    expect(await cipher.openFacts(market, INVOICE, kept)).toEqual(facts);
     const sealed = await cipher.seal(market, INVOICE, PARTIES);
     expect(await cipher.open(market, INVOICE, sealed)).toEqual(PARTIES);
     destroyed = true;
+    // Null for an issued invoice; an open task without its key is a fault.
     expect(await cipher.open(market, INVOICE, sealed)).toBeNull();
+    await expect(cipher.openFacts(market, INVOICE, kept)).rejects.toThrow();
     expect(calls).toEqual([
       `create ${INVOICE}`,
+      `encrypt ${INVOICE} ordering.invoice-task.facts`,
+      `decrypt ${INVOICE} ordering.invoice-task.facts`,
       `encrypt ${INVOICE} ordering.invoice.parties`,
       `decrypt ${INVOICE} ordering.invoice.parties`,
       `decrypt ${INVOICE} ordering.invoice.parties`,
+      `decrypt ${INVOICE} ordering.invoice-task.facts`,
     ]);
   });
 

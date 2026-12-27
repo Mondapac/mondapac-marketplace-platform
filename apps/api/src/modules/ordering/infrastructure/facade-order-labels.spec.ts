@@ -152,6 +152,11 @@ describe.each(['AU', 'ZZ'] as const)('order label adapter in market %s', (code) 
     );
 
     expect((await denied.customersOf(context, [customer])).size).toBe(0);
+    // The right to see customers does not depend on the account: an erased one answers no row.
+    const erased = uuid(21) as Id<'Account'>;
+    expect(await denied.maySeeCustomer(context, customer)).toBe(false);
+    expect(await found.maySeeCustomer(context, erased)).toBe(true);
+    await expect(invalid.maySeeCustomer(context, customer)).rejects.toThrow();
     await expect(invalid.customersOf(context, [customer])).rejects.toThrow();
     expect([...(await found.customersOf(context, [customer]))]).toEqual([
       [customer, { displayName: null, email: 'j@example.com' }],

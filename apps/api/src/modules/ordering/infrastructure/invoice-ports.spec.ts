@@ -41,12 +41,12 @@ describe('FacadeInvoiceLimits', () => {
     expect(await limits(rule).buyerNamedFrom(context)).toBe(100_000n);
   });
 
-  it.each([ok(null), err({ code: 'settings.unavailable' })])(
-    'has no value of its own: %j',
-    async (answer) => {
-      await expect(limits(answer).buyerNamedFrom(context)).rejects.toThrow();
-    },
-  );
+  it('has no value of its own: null without a rule, and a fault throws', async () => {
+    expect(await limits(ok(null)).buyerNamedFrom(context)).toBeNull();
+    await expect(
+      limits(err({ code: 'settings.unavailable' })).buyerNamedFrom(context),
+    ).rejects.toThrow();
+  });
 });
 
 describe('FacadeInvoicePeople', () => {

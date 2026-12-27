@@ -26,7 +26,7 @@ Every order you pay has an invoice, ready about a minute after the payment. If y
 
 - **Tax invoice** or **Invoice:** a seller that is registered for GST gives you a tax invoice, with the GST of every item. A seller that is not registered charges no GST, so you get an invoice without it.
 - **Your name:** on the invoices of big orders, because the law asks for it. For an order in Australia that is $1,000 or more today.
-- **Paid by Mondapac:** the part of a discount that Mondapac paid for you. **You paid** is what the items cost you.
+- **Paid by Mondapac:** the part of a discount that Mondapac paid for you. **You paid for these items** is what the items cost you, without the delivery.
 - **Delivery:** the invoice mentions it, but it is not in the total. Mondapac supplies the delivery, not the seller.
 
 ## Print or save it

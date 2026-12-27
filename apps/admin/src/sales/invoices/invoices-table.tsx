@@ -90,7 +90,16 @@ export function InvoicesTable({
         return row.documentNumber === null ? (
           <EmptyWord>{t('no-invoice')}</EmptyWord>
         ) : (
-          <bdi className="tabular-nums">{row.documentNumber}</bdi>
+          <a
+            className="text-link underline tabular-nums"
+            href={`/orders/${encodeURIComponent(row.orderId)}/invoices#${row.sellerOrderId}`}
+            aria-label={t('invoice-label', {
+              number: row.documentNumber,
+              reference: row.reference,
+            })}
+          >
+            <bdi>{row.documentNumber}</bdi>
+          </a>
         );
       case 'refundId':
         return row.refundId === null ? (

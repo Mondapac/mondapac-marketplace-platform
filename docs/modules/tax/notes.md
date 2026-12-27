@@ -195,11 +195,11 @@ sale and refund".
 
 - `ordering` owns them (decisions: ADR-0073, note of 27 December 2026, PR 3.1; tables: `docs/design/data/ordering.md` 3.8a).
   `tax` owns the topic `tax-invoice`; `settings` owns the rule `invoice-limits`.
-- **Two locks:** `tax.invoice.enabled` of the Market file and the topic. Both are read when the payment event arrives and by
-  every run of the job, so closing either stops the open tasks and opening it again goes on with them.
+- **Two locks:** `tax.invoice.enabled` of the Market file and the topic. A paid order gets its task while the first is
+  on; the job issues only while both are open. Closing either makes the open tasks wait, and opening it again goes on with them.
 - **Switching it on** is a pull request of its own. Before it: the refund documents (PR 3.2), the Seller terms with the clause
   published, FE-20261225-tax-registration-missing-flag, and the words "not in use yet" of Terms 5 and Seller terms 3 in
   `config/storefront-page-seeds/AU.json`. The same pull request removes `offByDefault` from the three docs pages.
 - **Release.** The migration first, then every API and worker node, then the buyer site and the panels. Nothing changes for anybody
   while the switch is off.
-- **Watch** `ordering.issue-invoices`: it logs `stuck` once when a seller order was refused five times, with a code and no name.
+- **Watch** `ordering.issue-invoices`: it logs `stuck` once when a seller order was refused five times, with a code, the class of a fault and no name.

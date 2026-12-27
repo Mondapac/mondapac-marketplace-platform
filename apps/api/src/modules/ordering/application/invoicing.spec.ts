@@ -61,7 +61,8 @@ describe.each([
   let invoices: MemoryInvoices;
   let labels: FakeLabels;
   let shipTo: FakeShipToCipher;
-  let gate: { open: boolean | 'down' };
+  let gate: { switched: boolean; open: boolean | 'down' };
+  let limitInForce: bigint | null;
   let people: {
     sellers: Map<string, InvoiceParties['seller'] | null>;
     buyer: string | null;
@@ -107,6 +108,7 @@ describe.each([
       shippingTax: 90n,
       shippingTaxInclusive: true,
       sellerRegistered: true,
+      cancelledAt: null,
       total: paidFor(lines) + 990n,
       ...over,
     }) as SellerOrder;
@@ -155,7 +157,8 @@ describe.each([
     invoices = new MemoryInvoices();
     labels = new FakeLabels();
     shipTo = new FakeShipToCipher();
-    gate = { open: true };
+    gate = { switched: true, open: true };
+    limitInForce = limit;
     const details = (name: string) => ({
       legalName: `${name} Pty Ltd`,
       storeName: name,
@@ -174,10 +177,13 @@ describe.each([
       orders,
       invoices,
       gate: {
+        isSwitchedOn: () => gate.switched,
         isOpen: () =>
-          gate.open === 'down' ? Promise.reject(new Error('down')) : Promise.resolve(gate.open),
+          gate.open === 'down'
+            ? Promise.reject(new Error('down'))
+            : Promise.resolve(gate.switched && gate.open),
       },
-      limits: { buyerNamedFrom: () => Promise.resolve(limit) },
+      limits: { buyerNamedFrom: () => Promise.resolve(limitInForce) },
       people: {
         sellerOf: (_context, sellerId) => {
           people.sellerReads += 1;
@@ -375,8 +381,13 @@ describe.each([
       const order = await withTotal(limit);
       await issue();
       const withheld = { value: [{ buyer: { state: 'withheld', name: null } }] };
+      labels.customerSearchDenied = true;
       expect(await anyInvoices(deps, as('admin'), { orderId: order.id })).toMatchObject(withheld);
-      labels.customers.set(BUYER, {} as never);
+      labels.customerSearchDenied = false;
+      labels.fail.add('customers');
+      expect(await anyInvoices(deps, as('admin'), { orderId: order.id })).toMatchObject(withheld);
+      labels.fail.clear();
+      // No customer is known by the account: it was erased. The invoice still says who bought.
       expect(await anyInvoices(deps, as('admin'), { orderId: order.id })).toMatchObject({
         value: [{ buyer: { state: 'named' } }],
       });
@@ -406,16 +417,16 @@ describe.each([
 
   describe('the switch', () => {
     it('leaves an order paid while it was off without an invoice for good', async () => {
-      gate.open = false;
+      gate.switched = false;
       await paid();
-      gate.open = true;
+      gate.switched = true;
       expect(await issue()).toEqual({ issued: 0, failed: [], stuck: [] });
       expect(invoices.tasks.size).toBe(0);
     });
 
-    it('stops the open tasks while it is off, and shows what was issued before', async () => {
-      const order = await paid();
+    it('waits while the adviser’s topic is closed, and shows what was issued before', async () => {
       gate.open = false;
+      const order = await paid();
       expect((await issue()).issued).toBe(0);
       gate.open = true;
       expect((await issue()).issued).toBe(1);
@@ -425,9 +436,9 @@ describe.each([
       });
     });
 
-    it('is a fault, never a "no", when it cannot be read', async () => {
+    it('is a fault, never a "no", when the topic cannot be read', async () => {
       gate.open = 'down';
-      await expect(paid()).rejects.toThrow('down');
+      await paid();
       await expect(issue()).rejects.toThrow('down');
     });
   });
@@ -482,9 +493,68 @@ describe.each([
     const result = await issue();
     expect(result).toMatchObject({
       issued: 1,
-      failed: [{ code: 'ordering.invoice.unavailable' }],
+      failed: [{ code: 'ordering.invoice.unavailable', fault: 'Error' }],
     });
     expect(JSON.stringify(result)).not.toContain('Al Noor');
+  });
+
+  it('goes on with the names of the payment when the product is renamed or the account erased', async () => {
+    await paid(undefined, undefined, { total: money(limit, currency) });
+    labels.units.clear();
+    people.buyer = null;
+    expect((await issue()).issued).toBe(1);
+    expect(invoices.rows[0]).toMatchObject({ lines: [{ productName: 'Olive oil' }] });
+    expect(invoices.rows[0]!.partiesSealed).toContain('Maryam Rahimi');
+    expect([...invoices.tasks.values()]).toMatchObject([{ state: 'issued', factsSealed: '' }]);
+  });
+
+  it('writes no invoice for a seller order cancelled before it had one', async () => {
+    const order = await paid();
+    const [seller] = order.sellerOrders;
+    orders.rows.set(order.id, { ...order, sellerOrders: [{ ...seller!, cancelledAt: T0 }] });
+    expect(await issue()).toEqual({ issued: 0, failed: [], stuck: [] });
+    expect([...invoices.tasks.values()]).toMatchObject([{ state: 'not-needed' }]);
+    expect(invoices.numbers.size).toBe(0);
+  });
+
+  it('measures the limit on what the whole order was sold for, with what the platform paid', async () => {
+    const lines = [
+      line(1, { discountAmount: 800n, discountPlatformShare: 800n }),
+      line(2, { sellerOrderId: id<'SellerOrder'>(0x21) }),
+    ];
+    const parts = [
+      part([lines[0]!]),
+      part([lines[1]!], { id: id<'SellerOrder'>(0x21), sellerId: SELLER_B, position: 2 }),
+    ];
+    const total = parts.reduce((sum, each) => sum + each.total, 0n);
+    limitInForce = total + 800n;
+    await paid(lines, parts, { platformDiscountTax: 'does-not-reduce' });
+    expect((await issue()).issued).toBe(2);
+    expect(invoices.rows.map((row) => row.orderTotal)).toEqual([total + 800n, total + 800n]);
+    expect(invoices.rows.every((row) => row.partiesSealed.includes('Maryam'))).toBe(true);
+  });
+
+  it('needs the Market’s limit, and keeps the name until it is known', async () => {
+    limitInForce = null;
+    await paid(undefined, undefined, { total: money(limit, currency) });
+    expect((await issue()).failed).toMatchObject([{ code: 'ordering.invoice.limits-missing' }]);
+    limitInForce = limit;
+    people.buyer = null;
+    clock.set(T0.add({ minutes: 1 }));
+    expect((await issue()).issued).toBe(1);
+    expect(invoices.rows[0]!.partiesSealed).toContain('Maryam');
+  });
+
+  it('issues more than one batch in a run', async () => {
+    for (let n = 0; n < 25; n += 1) {
+      const of = id<'SellerOrder'>(0x1000 + n);
+      const lines = [line(0x100 + n, { sellerOrderId: of })];
+      await paid(lines, [part(lines, { id: of })], {
+        id: id<'Order'>(0x2000 + n),
+        reference: testReference(),
+      });
+    }
+    expect((await issue()).issued).toBe(25);
   });
 
   it('says that the names were removed once the retention ended', async () => {

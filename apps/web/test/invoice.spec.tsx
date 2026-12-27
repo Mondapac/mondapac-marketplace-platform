@@ -68,12 +68,12 @@ describe('the invoices of an order', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toContain(
       'Invoice for order MP-7K3D-9QXA',
     );
-    const paper = screen.getByRole('region', { name: 'Tax invoice' });
+    const paper = screen.getByRole('region', { name: 'Tax invoice INV-000012' });
     const sum = (label: string) => within(paper).getByText(label).nextElementSibling?.textContent;
     expect(sum('Total (including GST)')).toContain('33.00');
     expect(sum('GST in this total')).toContain('3.00');
     expect(sum('Paid by Mondapac')).toContain('8.00');
-    expect(sum('You paid')).toContain('25.00');
+    expect(sum('You paid for these items')).toContain('25.00');
     expect(paper.textContent).toContain('Maryam Rahimi');
     expect(paper.textContent).toContain('ABN 51 824 753 556');
     fireEvent.click(screen.getByRole('button', { name: 'Print or save as PDF' }));
@@ -83,7 +83,7 @@ describe('the invoices of an order', () => {
   it('keeps the invoice of an unregistered seller free of GST', () => {
     show([taxInvoice, plain]);
     expect(screen.getByText('Each seller has its own invoice.')).toBeTruthy();
-    const paper = screen.getByRole('region', { name: 'Invoice' });
+    const paper = screen.getByRole('region', { name: 'Invoice INV-000012' });
     expect(paper.textContent).not.toMatch(/tax invoice/iu);
     expect(within(paper).queryByRole('columnheader', { name: 'GST' })).toBeNull();
     expect(paper.textContent).toContain('was not registered for GST');
@@ -91,7 +91,7 @@ describe('the invoices of an order', () => {
 
   it('says so when the invoices cannot be read', () => {
     show(null);
-    expect(screen.getByRole('status').textContent).toContain("can't show your invoice right now");
+    expect(screen.getByRole('status').textContent).toContain("can't show the invoices for this order");
     expect(screen.queryByRole('button', { name: /Print/ })).toBeNull();
   });
 });

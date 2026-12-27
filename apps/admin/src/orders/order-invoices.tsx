@@ -1,4 +1,4 @@
-import { InvoiceSheet, PageHeader, type Invoice, type InvoiceSheetLabels } from '@mondapac/ui';
+import { InvoiceSheet, type Invoice, type InvoiceSheetLabels } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { DocumentActions } from './document-actions.tsx';
 
@@ -57,12 +57,8 @@ export function OrderInvoicesView({
         printLabel={t('print')}
         pdfLabel={t('pdf')}
         fileName={t('file-name', { reference: name })}
+        {...(many ? { title: t('many-title') } : {})}
       />
-      {many ? (
-        <div className="print:hidden">
-          <PageHeader title={t('many-title')} />
-        </div>
-      ) : null}
       {invoices.map((invoice) => (
         <div
           key={invoice.invoiceId}

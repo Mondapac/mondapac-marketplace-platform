@@ -15062,7 +15062,7 @@
       "order": "Order",
       "seller": "Seller",
       "buyer": "Buyer",
-      "names-removed": "The names on this invoice were removed when the time that the law sets for keeping it ended.",
+      "names-removed": "The names on this invoice were removed because the time the law requires us to keep them has ended.",
       "tax-number": "{scheme, select, abn {ABN} other {Business number}}",
       "item": "Item",
       "quantity": "Qty",
@@ -15074,7 +15074,7 @@
       "total-with-gst": "Total (including GST)",
       "gst-included": "GST in this total",
       "platform-paid": "Paid by Mondapac",
-      "buyer-paid": "Paid by the buyer",
+      "buyer-paid": "Paid by the buyer for these items",
       "not-registered": "The seller was not registered for GST when this order was placed, so no GST was charged on these items.",
       "issued-by": "Issued by Mondapac on behalf of the seller.",
       "delivery": "The delivery ({amount}) is supplied by Mondapac and is not on this invoice.",
@@ -32143,7 +32143,8 @@
     },
     "intro": "These are not tax invoices.",
     "col-confirmation-only": "{column} (order confirmations only)",
-    "no-invoice": "None"
+    "no-invoice": "None",
+    "invoice-label": "View invoice {number} of {reference}"
   },
   "assistant-insights": {
     "loading": "Loading insights…",

@@ -3,7 +3,8 @@ import { taxableLineAmount } from './discounts';
 import type { OrderLine, OrderState, SellerOrder } from './order';
 
 // The invoice of one paid seller order (tax 3.1; ADR-0073, addendum of 27 Dec 2026): the seller's
-// goods, built only from what was frozen on the order. The delivery is the platform's own supply
+// goods, built from what was frozen on the order and from the names read right after its payment
+// (`InvoiceFacts`). The delivery is the platform's own supply
 // (ADR-0073 decision 5), so it is never on a seller's invoice. A refund never changes an invoice.
 
 /**
@@ -73,6 +74,22 @@ export interface InvoiceParties {
   readonly buyerName: string | null;
 }
 
+/**
+ * What an invoice needs that the order does not hold, read right after the payment: a product that is
+ * renamed or an account that is erased before the invoice is issued changes nothing. PERSONAL DATA
+ * (the name): sealed in the task, and gone from it once the task is closed.
+ */
+export interface InvoiceFacts {
+  /** A line whose product had no name then is left out: issuing looks it up again. */
+  readonly items: readonly {
+    readonly orderLineId: Id<'OrderLine'>;
+    readonly productName: string;
+    readonly variantLabel: string | null;
+  }[];
+  /** Null when the order is below the Market's limit, or when no name was found. */
+  readonly buyerName: string | null;
+}
+
 /** An issued invoice without the names, which are sealed. Never changes. */
 export interface Invoice extends InvoiceAmounts {
   readonly id: Id<'Invoice'>;
@@ -87,7 +104,7 @@ export interface Invoice extends InvoiceAmounts {
   readonly issuedOn: Temporal.PlainDate;
   readonly zone: string;
   readonly currency: string;
-  /** The total of the whole order, and the total from which the law asks who bought. */
+  /** What the whole order was sold for (`soldFor`), and the total from which the law asks who bought. */
   readonly orderTotal: bigint;
   readonly buyerNamedFrom: bigint;
   readonly partiesSealed: string;
@@ -98,6 +115,14 @@ export type InvoiceProblem =
   | 'ordering.invoice.item-name-missing'
   /** The frozen amounts of the order do not add up to an invoice (or an old order lacks its tax). */
   | 'ordering.invoice.amounts-unusable';
+
+/**
+ * What the whole order was sold for: what the buyer paid and what the platform paid for the buyer,
+ * where the order froze that this does not lower the sellers' sales. So the sum that decides about the
+ * buyer's name is measured the same way as the totals on the invoices.
+ */
+export const soldFor = (order: Pick<OrderState, 'total' | 'lines' | 'platformDiscountTax'>) =>
+  order.lines.reduce((sum, line) => sum + platformPaidOf(order, line), order.total.amount);
 
 /**
  * The buyer is named when the whole order reaches the Market's limit, whichever seller's part this
@@ -158,10 +183,17 @@ export function invoiceAmounts(
   return fits ? amounts : 'ordering.invoice.amounts-unusable';
 }
 
+// The order froze whether a discount that the platform pays lowers the seller's sale. Without the rule
+// no line has such a discount, so either answer gives the same amount.
+const taxableOf = (order: Pick<OrderState, 'platformDiscountTax'>, line: OrderLine): bigint =>
+  taxableLineAmount(line, order.platformDiscountTax ?? 'does-not-reduce');
+
+/** The part of the line's sale that the buyer did not pay. */
+const platformPaidOf = (order: Pick<OrderState, 'platformDiscountTax'>, line: OrderLine): bigint =>
+  taxableOf(order, line) - (line.lineAmount - line.discountAmount);
+
 function amountsOf(order: OrderState, line: OrderLine, tax: bigint) {
-  // The order froze whether a discount that the platform pays lowers the seller's sale. Without the
-  // rule no line has such a discount, so either answer gives the same amount.
-  const taxable = taxableLineAmount(line, order.platformDiscountTax ?? 'does-not-reduce');
+  const taxable = taxableOf(order, line);
   return {
     orderLineId: line.id,
     quantity: line.quantity,
@@ -171,7 +203,6 @@ function amountsOf(order: OrderState, line: OrderLine, tax: bigint) {
     taxInclusive: line.taxInclusive,
     tax,
     gross: taxable + (line.taxInclusive ? 0n : tax),
-    // What the buyer did not pay of it.
-    platformPaid: taxable - (line.lineAmount - line.discountAmount),
+    platformPaid: platformPaidOf(order, line),
   };
 }

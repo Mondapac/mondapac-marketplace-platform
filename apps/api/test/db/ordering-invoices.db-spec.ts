@@ -60,7 +60,7 @@ describe.each(TEST_MARKETS)('invoices in market %s (database)', (code) => {
       unitOfWork: db.unitOfWork,
       orders,
       invoices,
-      gate: { isOpen: () => Promise.resolve(true) },
+      gate: { isSwitchedOn: () => true, isOpen: () => Promise.resolve(true) },
       limits: { buyerNamedFrom: () => Promise.resolve(1n) },
       people: {
         sellerOf: () =>
@@ -189,16 +189,16 @@ describe.each(TEST_MARKETS)('invoices in market %s (database)', (code) => {
       ],
       lines: [line],
     };
-    (deps.labels as FakeLabels).units.set(`${line.offerId}:${line.variantId}`, {
-      productName: 'Olive oil',
-      variantLabel: '500 ml',
-      categoryId: null,
-      productId: ids.next<'Product'>(),
-      primaryImageId: null,
-    });
     await inUnit(market, async () => {
       await orders.insert(market, order);
-      await invoices.addTasks(market, [{ sellerOrderId, orderId, sellerId }], clock.now());
+      const invoiceId = ids.next<'Invoice'>();
+      await deps.cipher.createKey(market, invoiceId);
+      const factsSealed = await deps.cipher.sealFacts(market, invoiceId, {
+        items: [{ orderLineId: lineId, productName: 'Olive oil', variantLabel: '500 ml' }],
+        buyerName: 'Maryam Rahimi',
+      });
+      const task = { sellerOrderId, orderId, sellerId, invoiceId, factsSealed };
+      await invoices.addTasks(market, [task], clock.now());
     });
     return { orderId, sellerOrderId, lineId };
   }
@@ -314,6 +314,41 @@ describe.each(TEST_MARKETS)('invoices in market %s (database)', (code) => {
         sellerOrderId,
       ]),
     ).rejects.toMatchObject({ code: '23001' });
+    await issue();
+  });
+
+  it('ends a task without an invoice only for a cancelled seller order, and never swaps its names', async () => {
+    const { sellerOrderId } = await due(ids.next<'Seller'>());
+    await expect(inUnit(market, () => invoices.dropTask(market, sellerOrderId))).rejects.toThrow();
+    await expect(
+      owner.query(
+        "UPDATE ordering.invoice_tasks SET facts_sealed = 'x' WHERE seller_order_id = $1",
+        [sellerOrderId],
+      ),
+    ).rejects.toMatchObject({ code: '23001' });
+    const task = async () =>
+      (
+        await owner.query<{ state: string; facts_sealed: string | null }>(
+          'SELECT state, facts_sealed FROM ordering.invoice_tasks WHERE seller_order_id = $1',
+          [sellerOrderId],
+        )
+      ).rows;
+    expect(await task()).toMatchObject([{ state: 'pending' }]);
+    expect(await issue()).toMatchObject({ value: { issued: 1 } });
+    expect(await task()).toEqual([{ state: 'issued', facts_sealed: null }]);
+  });
+
+  it('refuses an invoice without the lines of its seller order', async () => {
+    const sellerId = ids.next<'Seller'>();
+    await due(sellerId);
+    const none = Object.create(invoices) as PrismaInvoiceRepository;
+    none.issue = (at: MarketContext, invoice: Invoice) =>
+      invoices.issue(at, { ...invoice, gross: 0n, tax: 0n, platformPaid: 0n, lines: [] });
+    expect(await issueInvoices({ ...deps, invoices: none }, context)).toMatchObject({
+      value: { issued: 0 },
+    });
+    expect(await numbersOf(sellerId)).toEqual([]);
+    clock.advance(Temporal.Duration.from({ minutes: 1 }));
     await issue();
   });
 

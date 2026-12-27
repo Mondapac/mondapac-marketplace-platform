@@ -34,7 +34,7 @@ When a buyer pays, Mondapac issues one invoice for each seller in the order, in 
 
 - **Number:** every seller has its own numbers, from INV-000001, without gaps. Two sellers can have the same number.
 - **Seller:** the legal name, the store name and the ABN, as Mondapac approved them.
-- **Buyer:** the name, when the whole order reaches **Buyer named from** in [Law and tax rules](/admin/settings/law-and-tax-rules/). The total of all sellers counts, not the part of one seller.
+- **Buyer:** the name, when the whole order reaches **Buyer named from** in [Law and tax rules](/admin/settings/law-and-tax-rules/). The total of all sellers counts, not the part of one seller, together with a discount that Mondapac paid.
 - **Delivery:** not in the sums. Mondapac supplies the delivery, not the seller, so the invoice only mentions it.
 
 ## Example: Mondapac pays a discount
@@ -46,7 +46,7 @@ An item costs $33.00 with GST in the price. Mondapac pays $8.00 of it.
 | **Total (including GST)** | $33.00 |
 | **GST in this total** | $3.00 |
 | **Paid by Mondapac** | −$8.00 |
-| **Paid by the buyer** | $25.00 |
+| **Paid by the buyer for these items** | $25.00 |
 
 The GST follows the rule **GST when Mondapac pays a discount** that the order was placed under.
 
@@ -55,14 +55,17 @@ The GST follows the rule **GST when Mondapac pays a discount** that the order wa
 1. Select **Print**, or **Download PDF** to save it as a file.
 2. Every seller's invoice starts on a page of its own.
 
-To see many numbers at once, open **Invoices** in the menu and add the column **Invoice number**. The export has it too.
+To see many numbers at once, open **Invoices** in the menu and add the column **Invoice number**. Select a number to open the invoice. The export has it too.
 
 ## If something goes wrong
 
 | What you see | Why | What to do |
 | --- | --- | --- |
 | No invoice after some minutes | A registered seller has no ABN in its approved details, or the GST status was not known on the day of the order | Check the business details of the seller. Mondapac tries again by itself, after a longer wait each time. Without a known status the order gets no invoice: tell a developer |
-| No invoice on an old order | It was paid before invoices were switched on | Nothing. Such an order never gets one by itself |
+| No invoice for any new order | The answer on **Tax invoices for sellers** is not confirmed under [Adviser answers](/admin/settings/adviser-answers/), or the limits in [Law and tax rules](/admin/settings/law-and-tax-rules/) are missing | Put them right. The orders wait, and their invoices follow by themselves |
+| No invoice for a big order | Neither the account nor the delivery has a name for the buyer | Tell a developer |
+| No invoice on a cancelled order | The order of that seller was cancelled before its invoice was ready | Nothing. The sale did not happen |
+| No invoice on an old order | It was paid while invoices were switched off | Nothing. Such an order never gets one by itself |
 | "The names on this invoice were removed" | The time to keep them has passed | Nothing. The number and the amounts are still here |
 
 An invoice is never changed or deleted. A refund leaves it as it is.
