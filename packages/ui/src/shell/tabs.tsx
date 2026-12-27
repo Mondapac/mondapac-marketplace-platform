@@ -102,6 +102,9 @@ export function Tabs({ label, items, activeId, onSelect, panelId }: TabsProps) {
   };
   // The labels too: a count that arrives later widens the tabs and moves the current one.
   const labels = items.map((item) => item.label).join('\n');
+  // Where the row was left after the last centring, and for which tab: a row the user has scrolled
+  // since then stays where they put it.
+  const centred = useRef<{ readonly id: string; readonly at: number } | null>(null);
   const [fade, setFade] = useState({ start: false, end: false, rtl: false });
 
   useEffect(() => {
@@ -122,11 +125,15 @@ export function Tabs({ label, items, activeId, onSelect, panelId }: TabsProps) {
     const current = element.querySelector<HTMLElement>(
       '[aria-current="page"], [aria-pressed="true"], [aria-selected="true"]',
     );
-    if (current !== null && typeof element.scrollBy === 'function') {
+    const last = centred.current;
+    const movedByUser =
+      last !== null && last.id === activeId && Math.abs(element.scrollLeft - last.at) > 1;
+    if (current !== null && !movedByUser && typeof element.scrollBy === 'function') {
       const tab = current.getBoundingClientRect();
       const box = element.getBoundingClientRect();
       const shift = tab.left + tab.width / 2 - (box.left + box.width / 2);
       if (Math.abs(shift) > 1) element.scrollBy({ left: shift });
+      centred.current = { id: activeId, at: element.scrollLeft };
     }
     update();
     element.addEventListener('scroll', update, { passive: true });
