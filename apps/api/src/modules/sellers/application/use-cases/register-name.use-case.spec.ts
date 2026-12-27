@@ -510,10 +510,10 @@ describe.each(['AU', 'ZZ'] as const)('the registered name in %s', (code) => {
 
     it('keeps a refusal a reviewer was told while the same number is saved again', async () => {
       const t = setUp(code);
-      t.answers.set(t.number, { outcome: 'unavailable' });
-      await t.saveNumber(t.number);
-      t.answers.set(t.number, active(NAME));
-      t.clock.advance(Temporal.Duration.from({ hours: 1 }));
+      await shownThen(t);
+      t.clock.advance(Temporal.Duration.from({ minutes: 1 }));
+      // The answer is of an older draft now, so the next save asks again.
+      await t.saveGeneral('Mine');
       const [key] = [...t.registerChecks.rows.keys()];
       const ask = t.fake.lookup.bind(t.fake);
       const lookup = jest.spyOn(t.fake, 'lookup').mockImplementationOnce(async (request) => {
