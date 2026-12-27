@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261227-code-limit-edit-during-order",
+  "area": "orders",
+  "title": "Count an order in flight when a code is edited",
+  "desc": "An edit of a running code weighs what each buyer got already, but it does not lock the usage row that an order locks. An order placed in the same moment as the edit can be missed, so one buyer could get up to about twice the limit without a second admin. Take the usage lock (lockUsage) of the promotion before usesByCustomer in worthToApprove, after checking the lock order against redeem.",
+  "src": "Security review of PR 2660 (low)",
+  "date": "2026-12-27",
+  "trig": "Before the tax ruling on platform discounts is switched on",
+  "prio": "پایین",
+  "status": "موکول"
+}

@@ -1,11 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  attentionOf,
-  initialsOf,
-  percentOfBps,
-  trendPoints,
-  weekdaysOf,
-} from './overview-model.ts';
+import { attentionOf, initialsOf, percentOfBps, trendPoints } from './overview-model.ts';
 
 const SELLER = '0190a000-0000-7000-8000-0000000000a1';
 const base = {
@@ -76,10 +70,6 @@ describe('trendPoints', () => {
 });
 
 describe('small formatters', () => {
-  it('names payout days and drops unknown codes', () => {
-    expect(weekdaysOf(['MON', 'THU', 'XXX'], 'en-AU')).toEqual(['Mon', 'Thu']);
-    expect(weekdaysOf(['MON', 'SUN'], 'fa')).toEqual(['دوشنبه', 'یکشنبه']);
-  });
   it('makes avatar initials from two words', () => {
     expect(initialsOf('Cedar Lane Halal Meats')).toBe('CL');
     expect(initialsOf('  ')).toBe('?');

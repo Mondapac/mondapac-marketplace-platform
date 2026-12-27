@@ -32,6 +32,8 @@ button next to it, checkbox.
 
 Look: 44 x 24 px switch, state words always beside it ("On" / "Off", or "Open" / "Closed" through
 `onText` / `offText`), 44 px touch height below 1024 px, knob follows RTL.
+A third state word stands only where off is not off yet: a legal hold whose end is decided reads "Ending"
+(Settings > Rules).
 
 ## When it saves
 

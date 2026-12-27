@@ -5,10 +5,10 @@ import { taxAllows } from '../domain/promotion';
 export type PlatformDiscountsWait = 'tax-ruling';
 
 /**
- * Why no buyer gets a platform-paid discount (free delivery, the first-order discount) whatever an
- * admin saves, or null when nothing holds them. Read only: no settings use case changes it.
+ * Why no buyer gets the first-order discount, or free delivery that the platform pays, whatever an
+ * admin saves; null when nothing holds it. Read only: no settings use case changes it.
  */
 export const platformDiscountsWait = (
   settings: PromotionsSettings,
-): PlatformDiscountsWait | null =>
-  taxAllows(settings.rules, 'platform-discounts') ? null : 'tax-ruling';
+  topic: 'platform-discounts' | 'platform-free-delivery',
+): PlatformDiscountsWait | null => (taxAllows(settings.rules, topic) ? null : 'tax-ruling');

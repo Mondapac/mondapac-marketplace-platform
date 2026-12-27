@@ -41,11 +41,13 @@ describe('the words of the marketing consent, by version', () => {
 
   it('phone-1: the switch for notifications on this device', () => {
     expect(PUSH_WORDING).toBe('phone-1');
-    const { title, offers, body } = settings.phone;
-    expect([title, offers, body]).toEqual([
+    // The numbers are the law and tax rule in force (ADR-0076), which keeps its own dated history.
+    const { title, offers, body, 'body-plain': plain } = settings.phone;
+    expect([title, offers, body, plain]).toEqual([
       'Notifications on this device',
       'Offers and news',
-      'Get our offers, coupons and news on this phone or computer, even when the site is closed. We send at most two marketing messages a week, emails included, and none at night. Turn it off here at any time.',
+      'Get our offers, coupons and news on this phone or computer, even when the site is closed. We send at most {count, plural, one {# marketing message} other {# marketing messages}} in {days, plural, one {# day} other {# days}}, emails included, and none from {from} to {until} ({zone} time). Turn it off here at any time.',
+      'Get our offers, coupons and news on this phone or computer, even when the site is closed. Turn it off here at any time.',
     ]);
   });
 });

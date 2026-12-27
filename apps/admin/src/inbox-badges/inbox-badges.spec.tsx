@@ -41,11 +41,14 @@ const answer = (queues: ReturnType<typeof queue>[]) => ({
 function Show() {
   const badges = useNavBadges();
   return (
-    <output>
-      {INBOX_BADGE_SOURCES.map(
-        (s) => `${s}=${badges[s]?.count ?? '-'}/${badges[s]?.tone ?? '-'}`,
-      ).join(';')}
-    </output>
+    <>
+      <output>
+        {INBOX_BADGE_SOURCES.map(
+          (s) => `${s}=${badges[s]?.count ?? '-'}/${badges[s]?.tone ?? '-'}`,
+        ).join(';')}
+      </output>
+      <p data-testid="disputes-words">{badges['disputes']?.label}</p>
+    </>
   );
 }
 
@@ -67,13 +70,24 @@ function mount(workQueue: boolean, offerReviews: boolean, issuerRequests = false
 beforeEach(() => vi.resetAllMocks());
 afterEach(cleanup);
 
+/** The sources of items outside the Inbox: Sales, Fulfilment and Accounting. */
+const OTHER_GROUPS: readonly string[] = [
+  'shipments',
+  'orders',
+  'payouts',
+  'held-money',
+  'disputes',
+  'store-credit',
+  'money-checks',
+];
+
 describe('Inbox menu items', () => {
   it('every Inbox item has a counter source (System requests keep their own)', () => {
     const sources = adminNav.items
       .filter((item) => item.group === 'inbox' && item.id !== 'system-requests')
       .map((item) => item.badgeSource);
     expect(sources.sort()).toEqual(
-      INBOX_BADGE_SOURCES.filter((source) => source !== 'shipments' && source !== 'orders').sort(),
+      INBOX_BADGE_SOURCES.filter((source) => !OTHER_GROUPS.includes(source)).sort(),
     );
   });
 
@@ -84,9 +98,57 @@ describe('Inbox menu items', () => {
     expect(inbox[0]?.badgeSource).toBe('work-queue');
   });
 
+  it('gives Held money under Accounting the count of active payout holds', () => {
+    expect(adminNav.items.find((item) => item.id === 'held-money')?.badgeSource).toBe('held-money');
+    expect(inboxBadgesFromQueues(answer([queue('commission-payouts.payout-holds', 5, 2)]))).toEqual(
+      { 'held-money': { count: 5, overdue: 2 } },
+    );
+  });
+
   it('gives Shipments under Sales the counter of its admin queues', () => {
     const shipments = adminNav.items.find((item) => item.id === 'shipments');
     expect(shipments?.badgeSource).toBe('shipments');
+  });
+});
+
+describe('Accounting menu items', () => {
+  it('give Payouts, Held money, Disputes, Money checks and Store credit a counter, and Seller accounts and Ledger none', () => {
+    const accounting = adminNav.items.filter((item) => item.group === 'accounting');
+    expect(accounting.map((item) => [item.id, item.badgeSource])).toEqual([
+      ['payouts', 'payouts'],
+      ['held-money', 'held-money'],
+      ['payout-accounts', undefined],
+      ['disputes', 'disputes'],
+      ['money-checks', 'money-checks'],
+      ['store-credit', 'store-credit'],
+      ['ledger', undefined],
+    ]);
+  });
+
+  it('count from the one work-queue read, in the words of their queue', async () => {
+    call.mockImplementation((_m, path) =>
+      Promise.resolve(
+        ok(
+          path.startsWith('dashboard/')
+            ? answer([
+                queue('commission-payouts.payouts-to-approve', 2),
+                queue('commission-payouts.disputes-due', 3, 1),
+                queue('commission-payouts.failed-payouts', 8),
+                queue('wallet.credit-requests', 4, 0, 'error'),
+              ])
+            : {},
+        ),
+      ),
+    );
+    mount(true, false);
+    await waitFor(() =>
+      expect(screen.getByRole('status').textContent).toContain(
+        'payouts=2/info;held-money=-/-;disputes=3/critical;store-credit=-/-;money-checks=-/-',
+      ),
+    );
+    expect(screen.getByTestId('disputes-words').textContent).toBe(
+      '3 disputes due within 24 hours, 1 of them overdue',
+    );
   });
 });
 
@@ -193,7 +255,7 @@ describe('InboxNavBadges', () => {
     mount(true, true, true);
     await waitFor(() =>
       expect(screen.getByRole('status').textContent).toBe(
-        'work-queue=-/-;inbox-seller-requests=-/-;inbox-tax-checks=-/-;inbox-certificates=4/info;inbox-review-queue=-/-;inbox-price-holds=-/-;inbox-offer-reviews=26/info;inbox-diet-reviews=-/-;shipments=-/-;orders=-/-',
+        'work-queue=-/-;inbox-seller-requests=-/-;inbox-tax-checks=-/-;inbox-certificates=4/info;inbox-review-queue=-/-;inbox-price-holds=-/-;inbox-offer-reviews=26/info;inbox-diet-reviews=-/-;shipments=-/-;orders=-/-;payouts=-/-;held-money=-/-;disputes=-/-;store-credit=-/-;money-checks=-/-',
       ),
     );
   });
@@ -261,7 +323,7 @@ describe('InboxNavBadges', () => {
     mount(true, true);
     await waitFor(() =>
       expect(screen.getByRole('status').textContent).toBe(
-        'work-queue=2/critical;inbox-seller-requests=4/critical;inbox-tax-checks=-/-;inbox-certificates=-/-;inbox-review-queue=-/-;inbox-price-holds=2/info;inbox-offer-reviews=6/info;inbox-diet-reviews=6/info;shipments=-/-;orders=-/-',
+        'work-queue=2/critical;inbox-seller-requests=4/critical;inbox-tax-checks=-/-;inbox-certificates=-/-;inbox-review-queue=-/-;inbox-price-holds=2/info;inbox-offer-reviews=6/info;inbox-diet-reviews=6/info;shipments=-/-;orders=-/-;payouts=-/-;held-money=-/-;disputes=-/-;store-credit=-/-;money-checks=-/-',
       ),
     );
     expect(call).toHaveBeenCalledWith('GET', DIET_REVIEWS_BADGE_PATH);

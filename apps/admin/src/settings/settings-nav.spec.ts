@@ -23,7 +23,10 @@ describe('settings map', () => {
           ],
         ],
         ['sellers', ['/settings/seller-sign-up']],
-        ['orders', ['/settings/order-acceptance', '/settings/order-alerts']],
+        [
+          'orders',
+          ['/settings/order-acceptance', '/settings/payment-window', '/settings/order-alerts'],
+        ],
         ['delivery', ['/settings/delivery', '/settings/fleets']],
         [
           'catalogue',
@@ -47,15 +50,10 @@ describe('settings map', () => {
           ],
         ],
         ['buyers', ['/settings/buyer-sign-in']],
+        ['money', ['/settings/commission-payouts', '/settings/wallet', '/settings/refund-limits']],
         [
-          'money',
-          [
-            '/settings/tax',
-            '/settings/tax/rates',
-            '/settings/tax/answers',
-            '/settings/wallet',
-            '/settings/refund-limits',
-          ],
+          'law',
+          ['/settings/tax', '/settings/tax/rates', '/settings/tax/rules', '/settings/tax/answers'],
         ],
         ['marketing', ['/settings/promotions', '/settings/free-delivery/areas']],
         ['messages', ['/settings/emails']],
@@ -69,7 +67,7 @@ describe('settings map', () => {
             '/settings/ai-models',
           ],
         ],
-        ['integrations', ['/settings/connections']],
+        ['integrations', ['/settings/connections', '/settings/email-sending']],
         ['privacy', ['/settings/account-deletion', '/settings/ship-to-retention']],
         [
           'people',
@@ -144,6 +142,7 @@ describe('settings map', () => {
     expect(keys('emails')).toEqual(['notifications.mail-text.view']);
     expect(keys('fleets')).toEqual(['shipping.fleet-selection.view']);
     expect(keys('account-deletion')).toEqual(['customers.account-deletion-settings.view']);
+    expect(keys('payment-window')).toEqual(['ordering.payment-window.view']);
     expect(keys('ship-to-retention')).toEqual(['ordering.ship-to-retention.view']);
     expect(keys('lists')).toEqual(['settings.list-paging.view']);
     expect(keys('ai')).toEqual(['settings.ai.view']);
@@ -151,7 +150,9 @@ describe('settings map', () => {
     expect(keys('ai-models')).toEqual(['settings.ai-gateway.view']);
     expect(keys('wallet')).toEqual(['wallet.settings.view']);
     expect(keys('tax-settings')).toEqual(['settings.tax.view']);
+    expect(keys('law-rules')).toEqual(['settings.law-rules.view']);
     expect(keys('tax-rates')).toEqual(['tax.strategy.view']);
+    expect(keys('commission-payouts')).toEqual(['commission-payouts.market-commission.view']);
     expect(keys('tax-answers')).toEqual(['tax.adviser-answer.view']);
     expect(keys('refund-limits')).toEqual(['ordering.refund-limits.view']);
     expect(keys('promotions')).toEqual(['promotions.settings.view']);
@@ -185,7 +186,7 @@ describe('settings map', () => {
     expect(keys('buyer-sign-in')).toEqual(['settings.sign-in-methods.view']);
     // One view key per link, repeats included: update this total with every new Settings page.
     expect(keys('mega-menu')).toEqual(['storefront.mega-menu.read']);
-    expect(settingsViewKeys).toHaveLength(44);
+    expect(settingsViewKeys).toHaveLength(48);
   });
 
   it('finds a link with its group, and nothing for an unknown id', () => {
@@ -202,17 +203,18 @@ describe('visibleSettings', () => {
     expect(shape(all)).toEqual([
       ['general', ['support', 'service-areas', 'languages', 'lists', 'business-details']],
       ['sellers', ['seller-sign-up']],
-      ['orders', ['order-acceptance', 'order-alerts']],
+      ['orders', ['order-acceptance', 'payment-window', 'order-alerts']],
       ['delivery', ['delivery', 'fleets']],
       ['catalogue', ['offer-review', 'emergency-stop', 'reviews', 'blocked-words', 'photo-studio']],
       ['food', ['food-data']],
       ['storefront', ['appearance', 'seo', 'mega-menu', 'social-media', 'site-search']],
       ['buyers', ['buyer-sign-in']],
-      ['money', ['tax-settings', 'tax-rates', 'tax-answers', 'wallet', 'refund-limits']],
+      ['money', ['commission-payouts', 'wallet', 'refund-limits']],
+      ['law', ['tax-settings', 'tax-rates', 'law-rules', 'tax-answers']],
       ['marketing', ['promotions', 'free-delivery-areas']],
       ['messages', ['emails']],
       ['ai', ['assistant', 'seller-assistant', 'ai', 'ai-gateway', 'ai-models']],
-      ['integrations', ['connections']],
+      ['integrations', ['connections', 'email-sending']],
       ['privacy', ['account-deletion', 'ship-to-retention']],
       ['people', ['admins', 'roles', 'review-policy', 'admin-alerts']],
     ]);

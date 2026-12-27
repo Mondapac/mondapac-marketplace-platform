@@ -67,10 +67,7 @@ export function DeliverModal({ source }: { readonly source: DeliveryLocatorSourc
     setLoginOpen,
   } = useStore();
   const lookup = useMemo(
-    () =>
-      source.live
-        ? liveLookup({ fetch: (input, init) => fetch(input, init), area: deliveryAreaFor })
-        : sampleLookup(source),
+    () => (source.live ? liveLookup({ area: deliveryAreaFor }) : sampleLookup(source)),
     [source],
   );
   // The real outline of the areas open for delivery (API on), read when the modal first opens.

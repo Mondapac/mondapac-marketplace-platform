@@ -576,10 +576,14 @@ describe('AdminNotifications email text notice', () => {
 });
 
 describe('AdminNotifications connection notice', () => {
-  it('names the service and the change, and links to its page', async () => {
+  it.each([
+    ['google-sign-in', 'Google sign-in'],
+    ['facebook-sign-in', 'Facebook sign-in'],
+    ['abn-lookup', 'ABN Lookup'],
+  ] as const)('names the service and the change, and opens it: %s', async (service, name) => {
     const item = notice(NEW, {
       kind: 'admin.connection-changed',
-      params: { service: 'abn-lookup', action: 'replaced' },
+      params: { service, action: 'replaced' },
     });
     counts = [{ unread: 1, newest: item }];
     call.mockImplementation((method, path) =>
@@ -591,10 +595,107 @@ describe('AdminNotifications connection notice', () => {
     );
     mount();
     fireEvent.click(await screen.findByRole('button', { name: 'Notifications, 1 unread' }));
-    const row = (await screen.findByText('ABN Lookup')).closest('li')!;
-    expect(row.textContent).toContain('A key of ABN Lookup was replaced');
-    expect(row.querySelector('a')?.getAttribute('href')).toBe('/settings/connections/abn-lookup');
+    const row = (await screen.findByText(name)).closest('li')!;
+    expect(row.textContent).toContain(`A key of ${name} was replaced`);
+    expect(row.querySelector('a')?.getAttribute('href')).toBe(`/settings/connections/${service}`);
   });
+
+  it('shows the bell to an admin who may see the connections', () => {
+    expect(showsNoticeBell(['settings.connections.view'])).toBe(true);
+  });
+});
+
+describe('AdminNotifications commission notice', () => {
+  it.each([
+    [
+      'scheduled',
+      'general-rate',
+      /A change in Commission and payouts is scheduled: the general rate\./,
+    ],
+    [
+      'cancelled',
+      'exclusive-customer',
+      /cancelled before it started: sellers’ exclusive customers/,
+    ],
+    [
+      'started',
+      'general-rate',
+      /A new value is in force in Commission and payouts: the general rate/,
+    ],
+    [
+      'started',
+      'payout-hold-carrier',
+      /in force in Commission and payouts: the hold after courier/,
+    ],
+    ['scheduled', 'dispute-lead-days', /is scheduled: the seller’s dispute deadline\./],
+  ] as const)('says that a change is %s and links to the page', async (decision, setting, name) => {
+    const item = notice(NEW, { kind: 'admin.commission-change', params: { decision, setting } });
+    counts = [{ unread: 1, newest: item }];
+    call.mockImplementation((method, path) =>
+      Promise.resolve(
+        path.endsWith('/unread-count') || method === 'POST'
+          ? answer(path, method)
+          : { ok: true as const, status: 200, body: { items: [item], next: null } },
+      ),
+    );
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'Notifications, 1 unread' }));
+    const link = await screen.findByRole('link', { name });
+    expect(link.getAttribute('href')).toBe('/settings/commission-payouts');
+  });
+
+  it.each([
+    ['scheduled', /^A change of one seller’s payout terms is scheduled: the payout days\./],
+    ['cancelled', /^A change of one seller’s payout terms was cancelled .*: the payout days\./],
+  ] as const)(
+    'says that a change for one seller is %s and links to the seller',
+    async (decision, name) => {
+      const sellerId = '0190a000-0000-7000-8000-000000000001';
+      const params = { decision, setting: 'payout-days', sellerId };
+      const item = notice(NEW, { kind: 'admin.seller-setting-change', params });
+      counts = [{ unread: 1, newest: item }];
+      call.mockImplementation((method, path) =>
+        Promise.resolve(
+          path.endsWith('/unread-count') || method === 'POST'
+            ? answer(path, method)
+            : { ok: true as const, status: 200, body: { items: [item], next: null } },
+        ),
+      );
+      mount();
+      fireEvent.click(await screen.findByRole('button', { name: 'Notifications, 1 unread' }));
+      const link = await screen.findByRole('link', { name });
+      expect(link.getAttribute('href')).toBe(`/sellers/${sellerId}`);
+    },
+  );
+
+  it('shows the bell to an admin who may change the commission', () => {
+    expect(showsNoticeBell(['commission-payouts.market-commission.manage'])).toBe(true);
+  });
+});
+
+describe('AdminNotifications email delivery notice', () => {
+  it.each([
+    ['staff-address', 'email to a colleague', '/settings/admins'],
+    ['account-list', "Amazon's own block list", '/settings/email-sending'],
+    ['events-stopped', 'Bounces and complaints', '/settings/email-sending'],
+  ] as const)(
+    'says what is wrong (%s), and links to where it is put right',
+    async (problem, words, href) => {
+      const item = notice(NEW, { kind: 'admin.mail-delivery-problem', params: { problem } });
+      counts = [{ unread: 1, newest: item }];
+      call.mockImplementation((method, path) =>
+        Promise.resolve(
+          path.endsWith('/unread-count') || method === 'POST'
+            ? answer(path, method)
+            : { ok: true as const, status: 200, body: { items: [item], next: null } },
+        ),
+      );
+      mount();
+      fireEvent.click(await screen.findByRole('button', { name: 'Notifications, 1 unread' }));
+      const row = (await screen.findByText(words)).closest('li')!;
+      expect(row.querySelector('a')?.getAttribute('href')).toBe(href);
+    },
+  );
 });
 
 describe('AdminNotifications in-house rollback notice', () => {
@@ -886,6 +987,39 @@ describe('AdminNotifications log-in code notice', () => {
 });
 
 describe('AdminNotifications wallet notice', () => {
+  it('says which number of the wallet changed and how, and links to its page', async () => {
+    const items = [
+      ['admin-issue-cap', 'waiting', /a change needs a second admin.*an admin gives alone/],
+      ['promo-expiry-months', 'started', /now in force.*how long promotional credit lasts/],
+      ['not-known-yet', 'cancelled', /a change was cancelled.*a limit or time/],
+    ] as const;
+    call.mockImplementation((method, path) =>
+      Promise.resolve(
+        path.endsWith('/unread-count') || method === 'POST'
+          ? answer(path, method)
+          : {
+              ok: true as const,
+              status: 200,
+              body: {
+                items: items.map(([setting, news]) =>
+                  notice(setting, {
+                    kind: 'admin.wallet-limit-changed',
+                    params: { setting, news },
+                  }),
+                ),
+                next: null,
+              },
+            },
+      ),
+    );
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: /^Notifications/ }));
+    for (const [, , name] of items) {
+      const link = await screen.findByRole('link', { name });
+      expect(link.getAttribute('href')).toBe('/settings/wallet');
+    }
+  });
+
   it('says how many store credit records disagree and links to the wallet settings', async () => {
     const items = [1, 2].map((mismatches) =>
       notice(`w${mismatches}`, { kind: 'admin.wallet-books-mismatch', params: { mismatches } }),
@@ -939,5 +1073,41 @@ describe('AdminNotifications wallet notice', () => {
     fireEvent.click(await screen.findByRole('button', { name: /^Notifications/ }));
     const link = await screen.findByRole('link', { name: /order paid with store credit/ });
     expect(link.getAttribute('href')).toBe(`/orders/${orderId}`);
+  });
+});
+
+describe('AdminNotifications risky rule change', () => {
+  it('names the rule, or says "a rule" for one this panel does not know, and opens the Rules page', async () => {
+    const items = [
+      notice(NEW, { kind: 'admin.law-rule-risk', params: { rule: 'tax-status-evidence' } }),
+      notice(OLD, {
+        kind: 'admin.law-rule-risk',
+        params: { rule: 'later-rule' as never, decision: 'cancelled' },
+      }),
+      notice(OLD, {
+        kind: 'admin.law-rule-risk',
+        params: { rule: 'sign-in-records' as never, decision: 'hold-ended' as never },
+      }),
+    ];
+    counts = [{ unread: 2, newest: items[0]! }];
+    call.mockImplementation((method, path) =>
+      Promise.resolve(
+        path.endsWith('/unread-count') || method === 'POST'
+          ? answer(path, method)
+          : { ok: true as const, status: 200, body: { items, next: null } },
+      ),
+    );
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'Notifications, 2 unread' }));
+    const links = await screen.findAllByRole('link', { name: /A change of a rule|legal hold/ });
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      '/settings/tax/rules',
+      '/settings/tax/rules',
+      '/settings/tax/rules',
+    ]);
+    expect(links[0]!.textContent).toMatch(/needs notice is scheduled: how long GST evidence/);
+    expect(links[1]!.textContent).toMatch(/was cancelled before it started: a law or tax rule/);
+    expect(links[2]!.textContent).toMatch(/ends in 30 days: how long sign-in records are kept/);
+    expect(showsNoticeBell(['settings.law-rules.manage'])).toBe(true);
   });
 });

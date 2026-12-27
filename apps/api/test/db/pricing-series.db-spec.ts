@@ -8,7 +8,7 @@ import {
   runSerializable,
   SerializableUnitRequiredError,
 } from '../../src/modules/pricing/application/serializable-unit';
-import { PriceSeries } from '../../src/modules/pricing/domain/price-series';
+import { effectivePriceAt, PriceSeries } from '../../src/modules/pricing/domain/price-series';
 import type { PriceSeriesState } from '../../src/modules/pricing/domain/price-series';
 import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
 import type { UnitOfWorkOptions } from '../../src/platform/unit-of-work/unit-of-work';
@@ -263,6 +263,91 @@ describe.each(TEST_MARKETS)('pricing price series in market %s (database integra
     expect(await inUnit(() => series.findByKeys(market, [crossed]))).toEqual([]);
     expect(await inUnit(() => series.findByKeys(market, []))).toEqual([]);
     expect(await inUnit(() => series.findByKeys(other, asked), undefined, other)).toEqual([]);
+  });
+
+  it('reads only the records in force since an instant, and leaves out a series with too many', async () => {
+    const [one, two] = [created(), created()];
+    const keyOf = ({ state: { offerId, variantId } }: PriceSeries) => ({ offerId, variantId });
+    const start = clock.now();
+    const at = (n: number) => start.add({ hours: n });
+    const special = (from: number, to: number) => {
+      const set = one.setSpecialPrice({
+        recordId: ids.next<'SpecialPriceRecord'>(),
+        amount: amountOf(fixture, (fixture.base * 9n) / 10n),
+        submittedBy: account,
+        taxInclusive: fixture.taxInclusive,
+        startsAt: at(from),
+        endsAt: at(to),
+        now: clock.now(),
+        policy,
+      });
+      expect(set.ok && set.value.kind).toBe('accepted');
+    };
+    set(one, fixture.base);
+    set(two, fixture.base);
+    special(1, 3);
+    clock.set(at(4));
+    special(5, 9);
+    clock.set(at(6));
+    expect(one.withdrawSpecialPrice(at(6)).ok).toBe(true);
+    clock.set(at(10));
+    set(one, fixture.base + 1n);
+    special(20, 30);
+    clock.set(at(11));
+    // Held for review: it was never in force.
+    expect(set(two, heldUp(fixture.base)).kind).toBe('held');
+    for (const row of [one, two]) await inUnit(() => series.add(market, row), serializable);
+
+    const read = (since: number, max: number | null = null, target = market) =>
+      inUnit(
+        () => series.findInForceSince(target, [keyOf(one), keyOf(two)], at(since), max),
+        undefined,
+        target,
+      );
+    const counts = async (since: number, max: number | null = null) =>
+      Object.fromEntries(
+        (await read(since, max)).map((row) => [
+          row.offerId === one.state.offerId ? 'one' : 'two',
+          [row.regular.length, row.specials.length],
+        ]),
+      );
+    expect(await counts(0)).toEqual({ one: [2, 3], two: [1, 0] });
+    expect(await counts(3)).toEqual({ one: [2, 2], two: [1, 0] });
+    expect(await counts(6)).toEqual({ one: [2, 1], two: [1, 0] });
+    expect(await counts(10)).toEqual({ one: [1, 1], two: [1, 0] });
+    expect(await counts(30)).toEqual({ one: [1, 0], two: [1, 0] });
+    expect(await counts(0, 3)).toEqual({ one: [2, 3], two: [1, 0] });
+    expect(await counts(0, 2)).toEqual({ two: [1, 0] });
+    expect(await counts(3, 1)).toEqual({ two: [1, 0] });
+    // Every price from then on is the one the whole series tells.
+    for (const since of [0, 2, 6, 10, 25]) {
+      const part = (await read(since)).find((row) => row.offerId === one.state.offerId)!;
+      for (let hour = since; hour < 32; hour += 1) {
+        expect(effectivePriceAt(part, at(hour))).toEqual(effectivePriceAt(one.state, at(hour)));
+      }
+    }
+    expect(await read(0, null, other)).toEqual([]);
+  });
+
+  it('caps the regular prices by themselves, and tells of a retired series that it is retired', async () => {
+    const row = created();
+    set(row, fixture.base);
+    for (const minor of [1n, 2n]) {
+      advance(60_000);
+      set(row, fixture.base + minor);
+    }
+    advance(60_000);
+    const gone = clock.now();
+    row.retire('offer-removed', gone);
+    await inUnit(() => series.add(market, row), serializable);
+    const { offerId, variantId, createdAt } = row.state;
+    const read = (max: number) =>
+      inUnit(() => series.findInForceSince(market, [{ offerId, variantId }], createdAt, max));
+    expect(await read(2)).toEqual([]);
+    const [found] = await read(3);
+    expect(found!.regular).toHaveLength(3);
+    expect(found!.retiredAt?.toString()).toBe(gone.toString());
+    expect(effectivePriceAt(found!, gone)).toBeNull();
   });
 
   it("finds no other Market's series, and lets the same key live once in each Market", async () => {

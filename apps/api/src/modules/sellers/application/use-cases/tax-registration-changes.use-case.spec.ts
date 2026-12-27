@@ -51,6 +51,8 @@ import { PurgeTaxEvidence } from './purge-tax-evidence.use-case';
 import { TaxEvidenceDownload } from './tax-evidence-download.use-case';
 import { TaxEvidenceRemove } from './tax-evidence-remove.use-case';
 import { TaxEvidenceUpload } from './tax-evidence-upload.use-case';
+import type { TaxReport } from '../../domain/tax-report';
+import { TaxReportTurnDown } from './tax-report-turn-down.use-case';
 import { TaxRegistrationApply } from './tax-registration-apply.use-case';
 import { TaxRegistrationDraftPrepare } from './tax-registration-draft.use-case';
 import { FakeTaxControls } from '../../../../../test/support/tax-controls-fakes';
@@ -150,7 +152,7 @@ function setUp(code: 'AU' | 'ZZ') {
     taxReasons: new SubjectKeyTaxReasonCipher(keys.port),
     taxEvidenceVault: new SubjectKeyTaxEvidenceVault(store, keys.port),
     taxEvidenceIntake: new ScanningTaxEvidenceIntake(scanner),
-    taxEvidencePolicy: { retentionDays: () => 1827 as number | null },
+    taxEvidencePolicy: { retentionDays: () => Promise.resolve<number | null>(1827) },
     actors: {
       labelsOf: (_context: CallContext, accountIds: readonly string[]) =>
         labels.fail
@@ -265,7 +267,9 @@ function setUp(code: 'AU' | 'ZZ') {
   /** Prepared with one file; the code is given for the subject the answer names. */
   const prepared = async (sellerId: Id<'Seller'>, body: object) => {
     const evidenceIds = [await upload(sellerId)];
-    const draft = await prepare(sellerId, { reason: REASON, evidenceIds, ...body });
+    const latest = await taxRecords.latestReport(market, sellerId);
+    const reportId = latest?.status === 'open' ? latest.id : null;
+    const draft = await prepare(sellerId, { reason: REASON, evidenceIds, reportId, ...body });
     if (!draft.ok) throw new Error(draft.error.code);
     codes.add(draft.value.subject);
     return { ...draft.value, evidenceIds };
@@ -404,6 +408,168 @@ describe.each(['AU', 'ZZ'] as const)('an admin change of a tax registration in %
     // An application is not open for buying at all, so the gate says nothing of it.
     const applicant = await t.seller(false);
     expect((await t.read(applicant.sellerId)).buying).toBeNull();
+  });
+
+  describe('a seller`s open report (tax section PR 4.1)', () => {
+    async function reported(registered: boolean) {
+      const t = setUp(code);
+      const { sellerId, periodId } = await t.seller(true);
+      const report: TaxReport = {
+        id: t.ids.next<'TaxReport'>(),
+        sellerId,
+        registered,
+        effectiveFromLocal: registered ? Temporal.PlainDate.from('2026-12-01') : null,
+        zone: 'Australia/Brisbane',
+        accountId: t.ids.next<'Account'>(),
+        createdAt: NOW,
+        status: 'open',
+        refusal: null,
+        closedAt: null,
+        version: 1,
+      };
+      await t.taxRecords.addReport(t.market, report);
+      const latest = () => t.taxRecords.latestReport(t.market, sellerId);
+      const closed = () => t.audits.filter((entry) => entry.action === 'sellers.tax-report.closed');
+      return { t, sellerId, periodId, report, latest, closed };
+    }
+
+    it('is shown to the admin and ended by the recorded change', async () => {
+      const { t, sellerId, report, latest, closed } = await reported(true);
+      expect((await t.read(sellerId)).report).toMatchObject({ id: report.id, registered: true });
+      const draft = await t.prepared(sellerId, { kind: 'change', registered: true });
+      expect((await latest())?.status).toBe('open');
+      expect((await t.apply(sellerId, draft.draftId)).ok).toBe(true);
+      expect(await latest()).toMatchObject({ status: 'recorded', refusal: null, version: 2 });
+      expect(closed()).toHaveLength(1);
+      expect((await t.read(sellerId)).report).toBeNull();
+    });
+
+    it('stays open when it was sent after the admin made the draft', async () => {
+      const { t, sellerId, report, latest, closed } = await reported(true);
+      const none = { status: 'withdrawn', refusal: null } as const;
+      const draft = await t.prepared(sellerId, { kind: 'change', registered: true });
+      await t.taxRecords.closeReport(t.market, report, none, NOW);
+      const createdAt = NOW.add({ minutes: 1 });
+      await t.taxRecords.addReport(t.market, {
+        ...report,
+        id: t.ids.next<'TaxReport'>(),
+        createdAt,
+      });
+      expect((await t.apply(sellerId, draft.draftId)).ok).toBe(true);
+      expect((await latest())?.status).toBe('open');
+      expect(closed()).toEqual([]);
+    });
+
+    it('stops a change prepared by an admin who has not seen it', async () => {
+      const { t, sellerId, report, latest } = await reported(true);
+      const evidenceIds = [await t.upload(sellerId)];
+      const body = { kind: 'change', registered: true, reason: REASON, evidenceIds };
+      const stale = { ok: false, error: { code: 'conflict.stale' } };
+      expect(await t.prepare(sellerId, body)).toEqual(stale);
+      const other = { ...body, reportId: t.ids.next<'TaxReport'>() };
+      expect(await t.prepare(sellerId, other)).toEqual(stale);
+      expect(await t.prepare(sellerId, { ...body, reportId: 'x' })).toMatchObject({
+        error: { fields: [{ path: 'reportId', code: 'format' }] },
+      });
+      expect((await t.prepare(sellerId, { ...body, reportId: report.id })).ok).toBe(true);
+      expect((await latest())?.status).toBe('open');
+    });
+
+    it('shows an earlier day the register`s match left undecided, until an admin records it', async () => {
+      const { t, sellerId, report, latest } = await reported(false);
+      await t.taxRecords.closeReport(
+        t.market,
+        { ...report, id: (await latest())!.id },
+        { status: 'matched', refusal: null },
+        NOW,
+      );
+      // The period in force started before the report's day, or the report has none: nothing to decide.
+      expect((await t.read(sellerId)).report).toBeNull();
+      const from = (await t.periodsOf(sellerId))[0]!.effectiveFromLocal;
+      const earlier = {
+        ...report,
+        id: t.ids.next<'TaxReport'>(),
+        effectiveFromLocal: from.subtract({ days: 3 }),
+        createdAt: NOW.add({ minutes: 1 }),
+      };
+      await t.taxRecords.addReport(t.market, earlier);
+      await t.taxRecords.closeReport(t.market, earlier, { status: 'matched', refusal: null }, NOW);
+      expect((await t.read(sellerId)).report).toMatchObject({ id: earlier.id, status: 'matched' });
+      // Another report the seller takes back does not hide it.
+      const later = { ...report, id: t.ids.next<'TaxReport'>(), registered: false };
+      await t.taxRecords.addReport(t.market, later);
+      expect((await t.read(sellerId)).report).toMatchObject({ id: later.id, status: 'open' });
+      await t.taxRecords.closeReport(
+        t.market,
+        later,
+        { status: 'withdrawn', refusal: null },
+        NOW.add({ minutes: 2 }),
+      );
+      expect((await t.read(sellerId)).report).toMatchObject({ id: earlier.id, status: 'matched' });
+      const fix = await t.prepared(sellerId, { kind: 'change', registered: true });
+      expect((await t.apply(sellerId, fix.draftId)).ok).toBe(true);
+      expect((await t.read(sellerId)).report).toBeNull();
+    });
+
+    it('is turned down when the admin records the other answer, and stays for a past period', async () => {
+      const { t, sellerId, periodId, latest } = await reported(true);
+      await t.differs(sellerId, periodId);
+      const confirm = await t.prepared(sellerId, {
+        kind: 'confirm',
+        registered: false,
+        targetPeriodId: periodId,
+      });
+      expect((await t.apply(sellerId, confirm.draftId)).ok).toBe(true);
+      expect(await latest()).toMatchObject({ status: 'turned-down', refusal: 'other-status' });
+
+      const other = await reported(false);
+      const change = await other.t.prepared(other.sellerId, { kind: 'change', registered: true });
+      await other.t.taxRecords.closeReport(
+        other.t.market,
+        other.report,
+        { status: 'withdrawn', refusal: null },
+        NOW,
+      );
+      expect((await other.t.apply(other.sellerId, change.draftId)).ok).toBe(true);
+      await other.t.taxRecords.addReport(other.t.market, {
+        ...other.report,
+        id: other.t.ids.next<'TaxReport'>(),
+      });
+      const correct = await other.t.prepared(other.sellerId, {
+        kind: 'correct',
+        targetPeriodId: other.periodId,
+        registered: false,
+        effectiveFrom: '2026-10-01',
+      });
+      expect((await other.t.apply(other.sellerId, correct.draftId)).ok).toBe(true);
+      expect((await other.latest())?.status).toBe('open');
+    });
+
+    it('is turned down with a reason from the list, at the version that was read', async () => {
+      const { t, sellerId, report, latest, closed } = await reported(true);
+      const turnDown = (body: object, by = t.admin) =>
+        new TaxReportTurnDown(t.gate, t.deps).execute(by, { sellerId, body });
+      const body = { reportId: report.id, version: 1, refusal: 'no-document' };
+      expect(await turnDown({ ...body, refusal: 'because' })).toEqual(
+        err({ code: 'validation.failed', fields: [{ path: 'refusal', code: 'required' }] }),
+      );
+      expect(await turnDown({ ...body, version: 2 })).toEqual(err({ code: 'conflict.stale' }));
+      expect(await turnDown({ ...body, reportId: sellerId })).toEqual(
+        err({ code: 'tax-report.not-open' }),
+      );
+      const ownSeller = testCallContext(t.market, t.actor(report.accountId, 'seller'));
+      expect(await turnDown(body, ownSeller)).toEqual(err({ code: 'access.denied' }));
+      expect((await latest())?.status).toBe('open');
+
+      expect(await turnDown(body)).toEqual(ok(undefined));
+      expect(await latest()).toMatchObject({ status: 'turned-down', refusal: 'no-document' });
+      expect(closed().map((entry) => entry.after)).toEqual([
+        expect.objectContaining({ outcome: 'turned-down', refusal: 'no-document' }),
+      ]);
+      expect(await t.periodsOf(sellerId)).toHaveLength(1);
+      expect(await turnDown(body)).toEqual(err({ code: 'tax-report.not-open' }));
+      expect(t.allowed).toContain('sellers.tax-registration.manage');
+    });
   });
 
   it('corrects a wrong answer: the old period stays, marked, and the row says what changed', async () => {
@@ -778,6 +944,32 @@ describe.each(['AU', 'ZZ'] as const)('an admin change of a tax registration in %
       expect(t.store.objects.size).toBe(1);
     });
 
+    it.each([null, 2557])(
+      'stops at the next expired file when the days become %p',
+      async (days) => {
+        const t = setUp(code);
+        const { sellerId } = await t.seller(true);
+        const evidenceIds = [await t.upload(sellerId), await t.upload(sellerId)];
+        const { draftId } = await t.prepared(sellerId, {
+          ...{ kind: 'change', registered: true, evidenceIds },
+        });
+        await t.apply(sellerId, draftId);
+        t.taxEvidence.ended = [...t.taxEvidence.rows.values()].filter((row) => row.changeId);
+        expect(t.taxEvidence.ended).toHaveLength(2);
+        const discard = t.store.delete.bind(t.store);
+        jest.spyOn(t.store, 'delete').mockImplementation((key) => {
+          t.deps.taxEvidencePolicy.retentionDays = () => Promise.resolve(days);
+          return discard(key);
+        });
+        const system = testCallContext(t.market, 'system', 'purge-0003');
+        expect(await new PurgeTaxEvidence(t.gate, t.deps).execute(system)).toMatchObject({
+          value: { expired: 1, failed: 0 },
+        });
+        const left = [...t.store.objects.keys()];
+        expect(evidenceIds.filter((id) => left.some((key) => key.endsWith(id)))).toHaveLength(1);
+      },
+    );
+
     it('purges old drafts, unused files and expired ones, and goes on after a failure', async () => {
       const t = setUp(code);
       const { sellerId } = await t.seller(true);
@@ -813,7 +1005,7 @@ describe.each(['AU', 'ZZ'] as const)('an admin change of a tax registration in %
       );
 
       // A Market without a retention period keeps them.
-      jest.spyOn(t.deps.taxEvidencePolicy, 'retentionDays').mockReturnValue(null);
+      jest.spyOn(t.deps.taxEvidencePolicy, 'retentionDays').mockResolvedValue(null);
       expect(await purge.execute(system)).toMatchObject({ value: { expired: 0 } });
     });
   });

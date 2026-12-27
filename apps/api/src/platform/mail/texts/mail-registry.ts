@@ -13,6 +13,8 @@ import {
   STATE_PARTS as STORE_STATES,
 } from './english-parts/store-mails';
 import { MAIL_PARTS as AUTOMATIC_MAILS } from './parts/automatic-mails';
+import { MAIL_PARTS as CREDIT_MAILS } from './parts/credit-mails';
+import { MAIL_PARTS as LEGAL_MAILS } from './parts/legal-mails';
 import { MAIL_PARTS as ORDER_MAILS } from './parts/order-mails';
 import { MAIL_PARTS as POINTS_MAILS } from './parts/points-mails';
 import { MAIL_PARTS as REMINDER_MAILS } from './parts/reminder-mails';
@@ -255,17 +257,17 @@ export const MAILS = {
   'notifications.coupon-ending': typed(AUTOMATIC_MAILS['notifications.coupon-ending'], {
     name: 'Coupon ends soon',
     topic: 'offers',
-    sentWhen: 'up to three days before a coupon of the customer ends',
+    sentWhen: 'before a coupon of the customer ends, at the time set in Automatic emails',
   }),
   'notifications.coupons-ending': typed(AUTOMATIC_MAILS['notifications.coupons-ending'], {
     name: 'Coupons end soon',
     topic: 'offers',
-    sentWhen: 'up to three days before several coupons of the customer end',
+    sentWhen: 'before several coupons of the customer end, at the time set in Automatic emails',
   }),
   'notifications.win-back': typed(AUTOMATIC_MAILS['notifications.win-back'], {
     name: 'It has been a while',
     topic: 'offers',
-    sentWhen: 'once, 60 days after the last order',
+    sentWhen: 'once, the number of days after the last order set in Automatic emails',
   }),
   'notifications.points-change': typed(POINTS_MAILS['notifications.points-change'], {
     name: 'Points program changes',
@@ -278,6 +280,18 @@ export const MAILS = {
     sentWhen: 'about 30 days and 7 days before unused points end',
   }),
   // ---- customers: account and security ----
+  'notifications.terms-change': typed(LEGAL_MAILS['notifications.terms-change'], {
+    name: 'New Terms of use',
+    topic: 'account',
+    sentWhen: 'after a new version of the Terms of use is published, when the rule for it says so',
+  }),
+  'notifications.credit-settled': typed(CREDIT_MAILS['notifications.credit-settled'], {
+    name: 'Store credit settled',
+    topic: 'account',
+    paragraphs: 'fixed',
+    sentWhen:
+      'when an admin settled all the store credit of a customer before the account is deleted',
+  }),
   'identity.mail.confirm-email.customer': typed(
     ACCOUNT_MAILS['identity.mail.confirm-email.customer'],
     {
@@ -489,6 +503,15 @@ export const MAILS = {
       sentWhen: 'when a suspended seller account is active again',
     },
   ),
+  'identity.mail.seller-reapply-allowed.seller': sellerTyped(
+    PANEL_ACCOUNT_MAILS['identity.mail.seller-reapply-allowed.seller'],
+    {
+      name: 'One more application allowed',
+      topic: 'account',
+      paragraphs: 'fixed',
+      sentWhen: 'when an admin lets a refused seller submit the application once more',
+    },
+  ),
   'sellers.application-receipt': seller({
     name: 'Application received',
     topic: 'account',
@@ -536,6 +559,44 @@ export const MAILS = {
     sentWhen: 'when an admin asks for changes in an application',
     paragraphs: 'fixed',
   }),
+  'sellers.seller-terms': seller({
+    name: 'New Seller terms to accept',
+    topic: 'account',
+    sentWhen: 'when a seller has to accept a new version of the Seller terms',
+    paragraphs: 'fixed',
+    states: [
+      {
+        id: 'asked',
+        sentWhen: 'when a new version is published and sales do not depend on it',
+        texts: STORE_STATES['sellers.seller-terms'].asked,
+      },
+      {
+        id: 'asked-stops',
+        sentWhen: 'when a new version is published and sales stop without an acceptance',
+        texts: STORE_STATES['sellers.seller-terms']['asked-stops'],
+      },
+      {
+        id: 'asked-while-stopped',
+        sentWhen: 'when another version is published while the sales are stopped',
+        texts: STORE_STATES['sellers.seller-terms']['asked-while-stopped'],
+      },
+      {
+        id: 'reminder',
+        sentWhen: 'some days before the last day, when sales do not depend on it',
+        texts: STORE_STATES['sellers.seller-terms'].reminder,
+      },
+      {
+        id: 'reminder-stops',
+        sentWhen: 'some days before the sales stop',
+        texts: STORE_STATES['sellers.seller-terms']['reminder-stops'],
+      },
+      {
+        id: 'stopped',
+        sentWhen: 'when the days are over and the sales have stopped',
+        texts: STORE_STATES['sellers.seller-terms'].stopped,
+      },
+    ],
+  }),
   'sellers.activity-request.approved': sellerTyped(
     STORE_MAILS['sellers.activity-request.approved'],
     {
@@ -557,6 +618,18 @@ export const MAILS = {
     topic: 'account',
     sentWhen: 'when an admin turns on Write with AI for a seller',
   }),
+  'sellers.area-waiting-confirm': sellerTyped(STORE_MAILS['sellers.area-waiting-confirm'], {
+    name: 'Waiting list: confirm the email',
+    topic: 'account',
+    sentWhen: 'when someone asks to hear when their area opens to sellers',
+    paragraphs: 'fixed',
+  }),
+  'sellers.area-open': sellerTyped(STORE_MAILS['sellers.area-open'], {
+    name: 'Waiting list: your area is open',
+    topic: 'account',
+    sentWhen: 'when an area on the waiting list opens to sellers',
+    paragraphs: 'fixed',
+  }),
   // ---- sellers: orders ----
   'notifications.seller-new-order': sellerTyped(
     NOTIFICATION_MAILS['notifications.seller-new-order'],
@@ -575,6 +648,14 @@ export const MAILS = {
       paragraphs: 'fixed',
     },
   ),
+  'notifications.seller-payout-account-reminder': sellerTyped(
+    NOTIFICATION_MAILS['notifications.seller-payout-account-reminder'],
+    {
+      name: 'Finish your payout account',
+      topic: 'account',
+      sentWhen: 'when an admin sends a reminder, at most once a day',
+    },
+  ),
   // ---- sellers: products ----
   'notifications.seller-first-product-live': sellerTyped(
     NOTIFICATION_MAILS['notifications.seller-first-product-live'],
@@ -590,6 +671,60 @@ export const MAILS = {
       name: 'Add your first product',
       topic: 'products',
       sentWhen: 'once, a week after the approval when there is no product yet',
+    },
+  ),
+  'notifications.seller-commission-rate-change': sellerTyped(
+    NOTIFICATION_MAILS['notifications.seller-commission-rate-change'],
+    {
+      name: 'Commission change',
+      topic: 'account',
+      paragraphs: 'fixed',
+      sentWhen: '30 days or more before the commission goes up',
+    },
+  ),
+  'notifications.seller-commission-rate-kept': sellerTyped(
+    NOTIFICATION_MAILS['notifications.seller-commission-rate-kept'],
+    {
+      name: 'Commission change cancelled',
+      topic: 'account',
+      paragraphs: 'fixed',
+      sentWhen: 'when a commission change the seller was told about is cancelled',
+    },
+  ),
+  'notifications.seller-exclusive-commission-change': sellerTyped(
+    NOTIFICATION_MAILS['notifications.seller-exclusive-commission-change'],
+    {
+      name: 'Exclusive customer commission change',
+      topic: 'account',
+      paragraphs: 'fixed',
+      sentWhen: '30 days or more before the commission for new exclusive customers gets worse',
+    },
+  ),
+  'notifications.seller-exclusive-commission-kept': sellerTyped(
+    NOTIFICATION_MAILS['notifications.seller-exclusive-commission-kept'],
+    {
+      name: 'Exclusive customer change cancelled',
+      topic: 'account',
+      paragraphs: 'fixed',
+      sentWhen: 'when a change for exclusive customers the seller was told about is cancelled',
+    },
+  ),
+  'notifications.seller-payout-terms-change': sellerTyped(
+    NOTIFICATION_MAILS['notifications.seller-payout-terms-change'],
+    {
+      name: 'Payout terms change',
+      topic: 'account',
+      paragraphs: 'fixed',
+      sentWhen: "30 days or more before one of the seller's payout terms gets worse",
+    },
+  ),
+  'notifications.seller-payout-terms-kept': sellerTyped(
+    NOTIFICATION_MAILS['notifications.seller-payout-terms-kept'],
+    {
+      name: 'Payout terms change cancelled',
+      topic: 'account',
+      paragraphs: 'fixed',
+      sentWhen: 'when a payout terms change the seller was told about is cancelled',
     },
   ),
   'catalog.brand-proposal.approved': sellerTyped(CATALOG_MAILS['catalog.brand-proposal.approved'], {
@@ -839,6 +974,16 @@ export const MAILS = {
     name: 'Email text changed',
     sentWhen: 'to the admins who may publish email texts, when one of them changes a text',
   }),
+  'notifications.email-sending-test': typed(
+    NOTIFICATION_MAILS['notifications.email-sending-test'],
+    {
+      name: 'Test of email sending',
+      recipient: 'admin',
+      topic: 'operations',
+      access: 'view-only',
+      sentWhen: 'to an admin who presses Send test email in Settings, Email sending',
+    },
+  ),
   'notifications.support-message': typed(NOTIFICATION_MAILS['notifications.support-message'], {
     name: 'Message to support',
     recipient: 'support',
@@ -870,19 +1015,67 @@ export type MailId = RegisteredMailId | keyof typeof OUTSIDE_MAILS;
 /** The definition of a mail as the common type, whatever its id. */
 export const mailDefinition = (id: RegisteredMailId): MailDefinition => MAILS[id];
 
+const OUTSIDE_RECIPIENTS: Readonly<Record<keyof typeof OUTSIDE_MAILS, MailRecipient>> = {
+  'notifications.campaign-email': 'customer',
+  'notifications.campaign-push-sample': 'admin',
+  'security.alert': 'support',
+};
+
+/** Who a mail goes to; it changes nothing of the mail and says who misses it when it bounces. */
+export const mailRecipientOf = (id: MailId): MailRecipient =>
+  Object.hasOwn(OUTSIDE_RECIPIENTS, id)
+    ? OUTSIDE_RECIPIENTS[id as keyof typeof OUTSIDE_MAILS]
+    : mailDefinition(id as RegisteredMailId).recipient;
+
+/** The mails somebody waits for: a code or a link without which they cannot go on, and an invitation. */
+const WAITED_FOR: ReadonlySet<MailId> = new Set<MailId>([
+  'identity.mail.confirm-email.customer',
+  'identity.mail.sign-in-code.customer',
+  'identity.mail.credit-confirmation-code.customer',
+  'identity.mail.reset-password.customer',
+  'identity.mail.confirm-email-change.customer',
+  'identity.mail.confirm-email.seller',
+  'identity.mail.seller-sign-up-code.seller',
+  'identity.mail.reset-password.seller',
+  'identity.mail.confirm-second-factor-reset.seller',
+  'identity.mail.reset-password.admin',
+  'identity.mail.invitation.seller',
+  'identity.mail.staff-invitation.seller',
+  'identity.mail.invitation.agent',
+]);
+
+/**
+ * A mail that somebody waits for, or that warns of a change to an account (every one with the topic
+ * `security`): to miss it is worse than one more bounce. An address that bounced gets these again
+ * after a day, all others only after half a year.
+ */
+export const isAwaitedMail = (id: MailId): boolean =>
+  WAITED_FOR.has(id) ||
+  (Object.hasOwn(MAILS, id) && mailDefinition(id as RegisteredMailId).topic === 'security');
+
+const OFFERING_TOPICS: readonly MailTopic[] = ['cart', 'reviews', 'offers'];
+
+/** A mail that nobody asked for and nobody misses: marketing, cart reminders and review requests. */
+export const isOfferingMail = (id: MailId, family: MailFamily): boolean =>
+  family === 'marketing' ||
+  (Object.hasOwn(MAILS, id) &&
+    OFFERING_TOPICS.includes(mailDefinition(id as RegisteredMailId).topic));
+
 /** An id put together at run time, checked: null when no mail has it. */
 export const registeredMailId = (id: string): RegisteredMailId | null =>
   Object.hasOwn(MAILS, id) ? (id as RegisteredMailId) : null;
 
 /**
  * The mails with typed parts whose texts have translation keys: those to a customer. The account mails of
- * `identity` are sent in the Market's language until email texts plan PR 1.4.
+ * `identity` read them through `MAIL_TRANSLATIONS`.
  */
 export const TRANSLATED_MAILS = {
   ...ORDER_MAILS,
   ...REMINDER_MAILS,
   ...AUTOMATIC_MAILS,
   ...POINTS_MAILS,
+  ...CREDIT_MAILS,
+  ...LEGAL_MAILS,
   ...ACCOUNT_MAILS,
 } as const;
 /** The mails that have typed parts and always say the same, with them. */

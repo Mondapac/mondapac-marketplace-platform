@@ -370,7 +370,8 @@ transition plus a history row (3.13); it does not touch the approved submission'
 There is no column or FK from `issuers` to a request: the request text has no path into the
 registry or a submission (AC 11; D 2.1). Indexes: the admin queue, partial `(market_id, created_at,
 id) WHERE state = 'open'`; the seller's `draft-issuer-not-listed` code (D 3.3), partial `(market_id,
-seller_id, type_id) WHERE state = 'open'`, UNIQUE as built (one open request per seller and type).
+seller_id, type_id) WHERE state = 'open'`, UNIQUE as built (one open request per seller and type); every
+request of a seller, `(market_id, seller_id)` (10.4).
 
 `issuer_request_documents`: PK `(market_id, issuer_request_id, document_id)`; FKs to both parents,
 RESTRICT; `position smallint`. Insert-only.
@@ -912,7 +913,16 @@ Tables: `certification_type_revisions`, `type_revision_texts`, `claim_terms`,
 `product_revision_coverage`, `product_revision_documents`, `product_revision_editors`,
 `product_revision_decisions`, `product_revision_review_checks`, `product_issuer_confirmations`,
 `product_certification_history`, `ai_reading_results`. The `TRUNCATE` trigger is needed: measured,
-the owner truncated a table that had only the row trigger (12).
+the owner truncated a table that had only the row trigger (12). `purged_sellers` (10.4) has the pair too.
+
+**Deleted only for a purged seller.** Nine tables of the list keep the trigger name `<t>_no_update_delete`
+but run another function: it refuses every `UPDATE`, and a `DELETE` unless the seller is in `purged_sellers`
+(10.4), for every role. `seller_row_guard` (by the row's seller): `seller_certification_submissions`,
+`seller_submission_documents`, `issuer_request_documents`, and `issuer_requests` for `DELETE` only.
+`submission_row_guard` (by the seller of its submission): `seller_submission_decisions`,
+`seller_submission_answers`, `submission_review_checks`, `submission_scope_readings`,
+`seller_issuer_confirmations`. `certificate_row_guard` (by the seller of its certificate):
+`seller_certification_history`.
 
 **Link trigger `certification.document_link_clean()` (as built, PR 382).** `BEFORE INSERT` on
 `seller_certification_draft_documents` and `seller_submission_documents`: the linked document must
@@ -936,7 +946,7 @@ The set-once guard of `uploaded_documents` (3.9) is a second trigger function,
 (ID-data 3.2): `BEFORE UPDATE` refuses a change of a set-once column; `BEFORE DELETE` refuses a row with
 `evidence_key` set.
 
-A legal-retention deletion of submitted evidence (after counsel, 10.4) will need its own migration
+A legal-retention deletion of an approved seller's submitted evidence (after counsel) will need its own migration
 that changes these triggers for that one job and role; it is not designed before the period exists.
 
 ## 7. Access paths
@@ -1096,7 +1106,7 @@ the expected map of the privilege test changed in the same PR. `GRANT USAGE ON S
 | `product_certification_draft_editors` | `SELECT, INSERT` | 14 (removed at approval, as built; they persist across a rejection) | |
 | `product_certifications` | `SELECT, INSERT, UPDATE` | Never (a draft is rejected, not deleted: Q-C2) | |
 | `uploaded_documents` | `SELECT, INSERT, DELETE` as built (PR 382): **no UPDATE** until the scanner package, which then adds a column-level `UPDATE (state, refusal_code, media_type, page_count, clean_sha256, version)` (6.1); the full `UPDATE` of this row is not granted | 4 (draft area only; the guard trigger refuses promoted rows) | The set-once guard still protects identity columns for the owner role |
-| `issuer_requests` | `SELECT, INSERT`, `UPDATE (state, answer_reason_code, issuer_id, answered_at, answered_by_account_id, version)` | Never | Typed name immutable |
+| `issuer_requests` | `SELECT, INSERT`, `UPDATE (state, answer_reason_code, issuer_id, answered_at, answered_by_account_id, version)`, `DELETE` | Purged seller only (10.4) | Typed name immutable |
 | `relaxation_proposals` | `SELECT, INSERT`, `UPDATE (state, decided_by_account_id, decided_at, decision_mode, decision_reason_ciphertext, version)` | Never | 3.20 |
 | `type_approval_rules` | `SELECT, INSERT`, `UPDATE (second_admin_required, version, updated_at, updated_by_account_id)` | Never | 3.20.1 |
 | `claim_basis_policies` | `SELECT, INSERT`, `UPDATE (published_revision_id, version)` | Never | |
@@ -1104,11 +1114,13 @@ the expected map of the privilege test changed in the same PR. `GRANT USAGE ON S
 | `retired_category_flags` | `SELECT, INSERT`, `UPDATE (cleared_at, cleared_by_account_id)` | Never | |
 | `certificate_number_index`, `document_index` | `SELECT, INSERT, DELETE` | 7 (erasure handler; draft documents removed) | L4 |
 | `seller_draft_quotas`, `rate_counters` | `SELECT, INSERT, UPDATE, DELETE` | 4 | Counters |
-| Every table of the 6.1 list | `SELECT, INSERT` | Never | CE3; the trigger refuses `UPDATE`, `DELETE` and `TRUNCATE` for the owner too |
+| `purged_sellers` | `SELECT, INSERT` | Never | The lasting mark (10.4) |
+| The nine tables "deleted only for a purged seller" of 6.1 | `SELECT, INSERT, DELETE` | Purged seller only (10.4) | The trigger refuses every other `DELETE` with `23001`, for the owner too |
+| Every other table of the 6.1 list | `SELECT, INSERT` | Never | CE3; the trigger refuses `UPDATE`, `DELETE` and `TRUNCATE` for the owner too |
 
 **`test:db` assertions (ruling M6):** for each table of the 6.1 list, on the application connection,
 `UPDATE … WHERE false`, `DELETE … WHERE false` and `TRUNCATE` fail with `42501` (measured on one
-table, 12); on the owner connection `UPDATE` and `DELETE` run **against a real row** inserted by the
+table, 12; the nine tables of 10.4 instead refuse a `DELETE` of a real row with `23001`); on the owner connection `UPDATE` and `DELETE` run **against a real row** inserted by the
 test (Hassan L-a: `WHERE false` would never fire a row trigger) and fail with `23001`, the row is
 unchanged afterwards, and `TRUNCATE` fails with `23001`. Driven by a list
 in the expected map, so a new insert-only table without the trigger fails the test. Column-level
@@ -1248,9 +1260,48 @@ certificate document. Columns not made unreadable by key destruction: none perso
 |---|---|
 | `rate_counters` | Hourly `certification.purge-expired`: windows older than 48 h |
 | `expiry_warnings` | Kept (at most one per configured threshold per approved version) |
-| Submissions, decisions, history, checks, confirmations, revisions | Kept; legal retention (counsel) |
+| Submissions, decisions, history, checks, confirmations, revisions | Kept; legal retention (counsel). Those of a purged application go (10.4) |
 | Evidence objects | Object Lock until `retain_until`; deletion after that is a later design (6.1) |
-| `issuer_requests` | Never deleted (no `DELETE` grant; slice 6). Erasure of the seller (10.2) is covered by key destruction: the typed name and the file's data-key envelope are both under the seller's subject key, so both become unreadable. The `issuer_request_documents` links and their `uploaded_documents` rows and objects (`purpose = 'issuer-request'`) cannot be purged until the purge package defines a rule; the draft purge (10.1) never selects them |
+| `issuer_requests` | Deleted only for a purged application (10.4). Erasure of the seller (10.2) is covered by key destruction: the typed name and the file's data-key envelope are both under the seller's subject key, so both become unreadable. The `issuer_request_documents` links and their `uploaded_documents` rows and objects (`purpose = 'issuer-request'`) of any other seller cannot be purged until the purge package defines a rule; the draft purge (10.1) never selects them |
+
+### 10.4 A seller whose application was purged (sellers data design 10; domain design 8.4)
+
+A waiting seller can prepare certificates and ask for issuers. When `sellers` purges its application, which was
+never approved, everything here goes too. The handler `certification.purge-seller-certificates` of
+`sellers.seller-file-purged.v1` asks `SELLER_PURGE_MARK` first and then runs one unit:
+
+1. **The mark**: one row in `certification.purged_sellers` (`seller_id` PK, Market, tenant, `purged_at`,
+   `cause_event_id`; no foreign key). `purged_sellers_never_approved` refuses it (`23001`, every role) for a seller
+   with a certificate that was ever approved: a pointer, a status `approved`, `expired` or `revoked`, or an
+   `approved` decision. Only an approved seller can have one, because an approval needs approved zones (3.2 rule 5 of D).
+2. **The roots**: `version + 1` and `pending_submission_id = NULL`, which every writer of a certificate meets. An
+   upload locks the quota first and the deletion of a draft its links, so the purge can deadlock with either
+   (`40P01`); the unit is tried again.
+3. **The rows**, children first: draft answers and links, history, submission answers and links, checks, scope
+   readings, confirmations, decisions, `certificate_number_index`, submissions, certificates; the links and rows of
+   `issuer_requests`; `document_index`, `uploaded_documents`, `seller_draft_quotas`.
+
+A certificate that waits for a reviewer, was sent back or was declined goes as well: it does not keep the seller.
+The files follow the commit; one that could not be deleted is taken by the daily sweep, which counts a purged
+seller's files as this Market's. The handler is safe to repeat.
+
+**No row after the purge.** The mark takes an advisory lock of the seller, exclusive; the `AFTER INSERT` trigger
+`<t>_never_after_purge` on `seller_certifications` and `issuer_requests` takes it shared and refuses (`23001`) once the mark is
+there. So either the purge waits for a new row and deletes it, or the row is refused. A file or a submission needs one of those two parents.
+The lock is one per seller to the commit: an import or a backfill of certificates for thousands of sellers must work in batches.
+
+**Before the purge** `sellers` asks `certification.seller-draft-work`: the last `last_changed_at` of a certificate,
+`created_at` or `answered_at` of a request (an admin's decision counts as well), and `beyondDraft` for a certificate
+that was ever approved, which keeps the seller. Both read by `(market_id, seller_id)`. Two accepted limits: a review check
+or a scope reading alone does not count (it does not move `last_changed_at`; a confirmation and a decision do), and
+work in the moment between this question and the mark goes with the application, as in `catalog` and `pricing`.
+
+**Lost with the purge:** the keyed index rows, so the duplicate hint no longer links a declined certificate to a new
+seller who presents it again after the retention period.
+
+**Stays:** `purged_sellers`; ids in `outbox`, `inbox` and `platform.audit_log`; keyed rate counters (48 hours).
+When evidence gets an Object Lock (9.1 of D), a locked object of a purged seller stays until its lock ends, unreadable
+without its key; that package must decide it here.
 
 ## 11. Volume and jobs
 

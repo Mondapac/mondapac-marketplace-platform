@@ -76,7 +76,7 @@ export class StoreSettingsSaveMinimumOrder extends UseCase<
     const reserved = await reserveRateLimits(this.deps, context, SAVE_LIMITS, owner.accountId);
     if (!reserved.ok) return reserved;
 
-    const rule = ruleOf(this.deps.minimumOrderPolicy, context);
+    const rule = await ruleOf(this.deps.minimumOrderPolicy, context);
     if (rule === null) return err({ code: 'sellers.unavailable' });
     const version = input.expectedVersion;
     if (typeof version !== 'number' || !Number.isSafeInteger(version) || version < 1) {

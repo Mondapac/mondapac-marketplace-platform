@@ -37,6 +37,8 @@ const ONE: ConnectionService = {
   serverValues: (_config, marketId) => ({ key: `server-${marketId}` }),
 };
 const SHARED: ConnectionService = { ...ONE, code: 'shared', scope: 'site' };
+const OURS: ConnectionService = { ...ONE, code: 'ours', accountConfirmation: true };
+const AWAY: ConnectionService = { ...ONE, code: 'away', offered: () => false };
 const SIGNED: ConnectionService = {
   ...ONE,
   code: 'signed',
@@ -63,7 +65,7 @@ describe.each(TEST_MARKETS)('LiveConnections in market %s', (code) => {
       run: async (_market: MarketContext, work: () => Promise<unknown>) => work(),
     } as unknown as UnitOfWork;
     return new LiveConnections({
-      catalogue: new ConnectionCatalogue([ONE, SHARED, UNSET, SIGNED]),
+      catalogue: new ConnectionCatalogue([ONE, SHARED, UNSET, OURS, AWAY, SIGNED]),
       store,
       vault,
       unitOfWork,
@@ -95,9 +97,20 @@ describe.each(TEST_MARKETS)('LiveConnections in market %s', (code) => {
       ...{ id: id<'ServiceConnection'>(2), service: service.code, scope: service.scope },
       ...{ version: (before?.version ?? 0) + 1, lastAction: action, currentValueId },
       ...{ previousValueId, updatedAt: clock.now(), updatedBy: ADMIN },
+      confirmedValueId: before?.confirmedValueId ?? null,
     };
     const previousExpiresAt = clock.now().add({ hours: 24 });
     expect(await store.apply(where, { record, previousExpiresAt })).toBe(true);
+  };
+  /** Confirms the account of the set in force. */
+  const confirm = async (service: ConnectionService) => {
+    const before = (await store.find(market, service.code))!;
+    const record = {
+      ...before,
+      ...{ version: before.version + 1, lastAction: 'confirmed' as const },
+      confirmedValueId: before.currentValueId,
+    };
+    expect(await store.apply(market, { record, previousExpiresAt: T0 })).toBe(true);
   };
   const seen = (service = 'one', where = market) => {
     const state = live.stateOf(where.marketId, service);
@@ -139,6 +152,36 @@ describe.each(TEST_MARKETS)('LiveConnections in market %s', (code) => {
     expect(live.stateOf(market.marketId, 'one').revision).toBe(`server:${market.marketId}`);
     expect(live.stateOf(other.marketId, 'one').revision).toBe(`server:${other.marketId}`);
     expect(() => live.stateOf(market.marketId, 'nobody')).toThrow('not a declared connection');
+  });
+
+  it('uses a set only after its account was confirmed, and a new set asks again', async () => {
+    await live.refresh();
+    expect(seen('ours')).toBe(`server:server-${code}`);
+    await write(OURS, 'saved', 'panel-key-1');
+    await live.refresh();
+    expect(seen('ours')).toBe('unconfirmed');
+    await confirm(OURS);
+    await live.refresh();
+    expect(seen('ours')).toBe('panel:panel-key-1');
+    // Closed at once, also while the key service is down: the key before it is not used on.
+    keysDown = true;
+    await write(OURS, 'replaced', 'panel-key-2');
+    await live.refresh();
+    expect(seen('ours')).toBe('unconfirmed');
+    keysDown = false;
+    await live.refresh();
+    expect(seen('ours')).toBe('unconfirmed');
+    await write(OURS, 'removed', null);
+    await live.refresh();
+    expect(seen('ours')).toBe('removed');
+  });
+
+  it('uses no set of a service that this server may not use, stored or its own', async () => {
+    await live.refresh();
+    expect(seen('away')).toBe('not-offered');
+    await write(AWAY, 'saved', 'panel-key-1');
+    await live.refresh();
+    expect(seen('away')).toBe('not-offered');
   });
 
   it('follows a change, for its own Market only, and logs no value', async () => {
@@ -184,6 +227,8 @@ describe.each(TEST_MARKETS)('LiveConnections in market %s', (code) => {
     await live.refresh();
     expect(seen('shared')).toBe('panel:site-key');
     expect(seen('shared', other)).toBe('panel:site-key');
+    expect(live.siteStateOf('shared')).toEqual(live.stateOf(market.marketId, 'shared'));
+    expect(() => live.siteStateOf('one')).toThrow('not a connection of the whole site');
   });
 
   it('keeps what it holds while the database is down, and is off when it never read it', async () => {

@@ -1,7 +1,7 @@
 ---
 title: Save a filter in the accounting lists
-description: Keep a filter of payouts, disputes, seller accounts or credit requests as a tab, for you or for every admin.
-reviewed: 2026-12-26
+description: Keep a filter of payouts, held money, disputes, seller accounts, money checks, credit requests or ledger rows as a tab, for you or for every admin.
+reviewed: 2026-12-27
 sources:
   - apps/admin/messages/en.json#sales-lists.saved
   - apps/admin/src/sales/use-saved-tabs.tsx
@@ -12,7 +12,7 @@ sources:
 
 If you set the same filter every day, save it once. It becomes a tab of the list, after the tabs that are always there.
 
-- <i class="i-layout"></i> **Where:** in the menu of the admin panel, under **Accounting**: **Payouts**, **Seller accounts**, **Disputes** and **Store credit**. The last one is the list of credit requests.
+- <i class="i-layout"></i> **Where:** in the menu of the admin panel, under **Accounting**: **Payouts**, **Held money**, **Seller accounts**, **Disputes**, **Money checks**, **Store credit** (the list of credit requests) and **Ledger**.
 - <i class="i-users"></i> **Who can use it:** every admin who can see the list. Sharing a filter with everyone needs a permission of its own, see [Who can share](#who-can-share).
 
 ## Save a filter
@@ -30,14 +30,14 @@ If you set the same filter every day, save it once. It becomes a tab of the list
 | Kept | Not kept |
 | --- | --- |
 | The tab you started from | The text in the search box |
-| The conditions of **Filter** | The seller, when you came to the list from a seller |
+| The conditions of **Filter** | The seller, chosen in a filter or from a link |
 | The sort, when it is not the usual one | The columns and the page you were on |
 
 If a search or a seller is on when you save, the window says that it is not saved.
 
 A date is kept as words, not as days. **Last 7 days** always means the seven days up to the day you open the tab. In credit requests, a filter on the requests you made yourself shows each admin their own requests.
 
-When the lists of your Market use **Previous** and **Next** instead of page numbers, payouts, disputes and credit requests have one fixed sort, so no sort is kept there.
+When the lists of your Market use **Previous** and **Next** instead of page numbers, payouts, disputes, money checks, credit requests and the ledger have one fixed sort, so no sort is kept there.
 
 ## Change or delete a saved filter
 
@@ -46,15 +46,15 @@ When the lists of your Market use **Previous** and **Next** instead of page numb
 
 You can always change your own filters. A filter that another admin shared can be renamed or deleted only by an admin with the permission to share, and its place among the tabs cannot be changed.
 
-Deleting a shared filter removes the tab for every admin. It changes nothing in the payouts, disputes, accounts or requests themselves.
+Deleting a shared filter removes the tab for every admin. It changes nothing in the payouts, disputes, accounts, differences, requests or ledger rows themselves.
 
 ## Who can share
 
-The Platform Administrator can share filters in all four lists. For another admin, make a role that can see the list and has the share permission, then give the admin that role:
+The Platform Administrator can share filters in all these lists. For another admin, make a role that can see the list and has the share permission, then give the admin that role:
 
 | List | Share permission |
 | --- | --- |
-| Payouts and disputes | `commission-payouts.saved-filter.share` |
+| Payouts, disputes, money checks and the ledger | `commission-payouts.saved-filter.share` |
 | Seller accounts | `payments.saved-filter.share` |
 | Credit requests | `wallet.saved-filter.share` |
 

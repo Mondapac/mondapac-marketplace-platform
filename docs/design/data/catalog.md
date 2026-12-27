@@ -104,7 +104,7 @@ same-parent FKs carry the discriminating column (CE4); contract enums keep the d
 |---|---|
 | CA1 | **Version (PM5, D 2.1).** Every root of D 2.1 has `version integer NOT NULL` CHECK `>= 1`: `products`, `offers`, `platform_categories`, `attribute_definitions`, `attribute_families`, `seller_categories`, `category_proposals`, `product_images`, `seller_import_jobs`. Entities (variants, working copy, revisions, tags) have none: a change to them raises the root's version (P 10) |
 | CA2 | **Model names start with `Catalog`** (C9): `CatalogProduct`, `CatalogOfferTag`, `CatalogOutbox`, with `@@map` |
-| CA3 | **Insert-only tables** (D 11.4, 17.1): revisions and their content children, decisions, Offer history, tag history, publication decisions, revision images, renditions, category and attribute revisions, AI claim flags (relaxation requests carry a one-way status, 3.21). The application holds `SELECT, INSERT` only, **and** the CE-data 6.1 triggers refuse `UPDATE`, `DELETE` (row) and `TRUNCATE` (statement) for every role, the owner included, through one function `catalog.reject_mutation()` (5.1). No product, variant or Offer row is ever physically deleted (D 4.1, Q-K2): a discarded draft keeps its product row (`discarded`), its Offer (`deleted`) and its variants (`retired`); only the working copy, the draft image rows and AI suggestions are deleted (10.1) |
+| CA3 | **Insert-only tables** (D 11.4, 17.1): revisions and their content children, decisions, Offer history, tag history, publication decisions, revision images, renditions, category and attribute revisions, AI claim flags (relaxation requests carry a one-way status, 3.21). The application holds `SELECT, INSERT` only, **and** the CE-data 6.1 triggers refuse `UPDATE`, `DELETE` (row) and `TRUNCATE` (statement) for every role, the owner included, through one function `catalog.reject_mutation()` (5.1); one exception: the Offer history of a purged seller is deleted (10.1). No product, variant or Offer row is ever physically deleted (D 4.1, Q-K2): a discarded draft keeps its product row (`discarded`), its Offer (`deleted`) and its variants (`retired`); only the working copy, the draft image rows and AI suggestions are deleted (10.1) |
 | CA4 | **Codes.** Product type codes, condition codes, tax category codes, review reason codes, review check codes, family and attribute codes are Market or registry configuration: `text` CHECK `^[a-z][a-z0-9_-]{0,63}$` (S8). Certification type codes in tags: the same pattern (a validated vocabulary code, D 19.2 item 10). Locales: the CE-data 3.3 BCP 47 CHECK |
 | CA5 | **Text.** Customer-visible text is clear (business content, D 11.1) and gets the S7 class: no outer spaces, no C0/C1 control and no bidi formatting character, with a length bound per column. ZWNJ and ZWJ are allowed by the CHECK (D 6.3: the joining-script rule is `PlainText`'s, which a CHECK cannot express) |
 | CA6 | **Per-locale text** that is queried (product name, category names) is a row per locale; text that is only read whole (Offer description, image alt text, variant labels, attribute values) is `jsonb` CHECK `jsonb_typeof = 'object'` with locale keys, validated by the aggregate. This is my answer to spike 1 (D 15.3): rows where a query or index needs them (categories, variants, images, names), `jsonb` where nothing queries inside (13 Q-K1 for Mohammad) |
@@ -632,7 +632,8 @@ Position 1 is the primary image. Index `(market_id, image_id)` for "which revisi
 `attestation_recorded boolean`, `shelf_category_id`, `listed`, `off_sale_causes text[]` (CHECK
 `<@` the five cause codes); `actor_kind` CHECK `seller`, `admin`, `system`; `actor_account_id` (NULL iff
 system); `acting_admin_account_id`; `occurred_at`. Index `(market_id, offer_id, occurred_at)` for the
-history read. Insert-only (CA3). A tag-only change has no row here: it has one in 3.16.
+history read. Insert-only (CA3), except that the rows of a purged seller's Offers are deleted (10.1). A
+tag-only change has no row here: it has one in 3.16.
 
 ### 3.15 `offer_tags` (slice 8; selection indexes slice 12)
 
@@ -1519,6 +1520,23 @@ delete, 10.1, and a photo delete must never conflict with a row that remembers w
 
 One row per seller and product an admin asked to fill in required details: the primary key `(market_id, seller_id, product_id)` is the 7-day limit (a guarded update claims the pair again only when the earlier request was sent more than 7 days ago or did not reach the seller; a request still pending is never replaced), and the rows with `state = 'pending'` are the queue the job `catalog.send-missing-details-emails` reads, one English mail per seller. The row keeps what the mail says (`seller_name`, `product_name`, `missing_labels` as English names), so the job reads no catalog table; no address is stored. `state` is `pending`, `sent`, `skipped` or `failed`; at most 10 attempts, 3 used. The request is audited as `catalog.missing-details-email.requested` (seller id, counts). `outcome` is tied to the state by a CHECK (`skipped` with `no-address`, `failed` with `send-failed`). Index: one partial index on the pending rows `(market_id, requested_at, seller_id, product_id) WHERE state = 'pending'` (hand-written, so the queue scan needs no sort); no index on the sent rows. Retention: rows are never deleted and there is one per seller and product, so size follows the catalog, not time; a pair asked again after 7 days (or after a skip or failure) replaces its row and resets `attempts`. PII: `seller_name` may be a sole trader's name and `requested_by` is an admin account id; no address is stored. The mail is at-least-once: a run that outlives its lock can send twice (follow-up: a send lease). Migration `20261113010000_catalog_missing_details_emails`, with `down.sql`.
 
+### 3.32a `offer_sell_unit_switches` (was-price days, migration `20261225189700_was_price_days_on_sale`)
+
+The history of `offer_sell_units.selling`, for "how many days was this unit on sale at this price".
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| `offer_id`, `variant_id` | `uuid` | no | With `market_id` the foreign key to `offer_sell_units`, RESTRICT |
+| `unit_version` | `integer` | no | `offer_sell_units.version` of the change: the order of the changes. CHECK `>= 1` |
+| `selling` | `boolean` | no | The state from `changed_at` on |
+| `changed_at` | `timestamptz(6)` | no | `offer_sell_units.updated_at` of the change |
+
+- Primary key `(market_id, offer_id, variant_id, unit_version)`; it serves the only read.
+- Two triggers on `offer_sell_units` write it (SECURITY INVOKER): after an insert that starts off, and after an update that turns the switch. So a node of the previous release writes it too, and a new SKU writes no row. No row at all means selling all the time.
+- `SELECT, INSERT` only. The rows go with the sell unit, which is never deleted; they name no seller.
+- Backfill: a unit that was off at the migration is off since its last change; what was before is not known and counts as on.
+- More than 200 changes of a unit's switch, or of its Offer, since the asked day leave the unit out of the answer: buyers' pages ask, and a seller can write changes at will.
+
 ### 3.33 `category_product_move_jobs`, `category_product_move_items` (Move products; categories C5a)
 
 Migration `20261116230000_catalog_move_products_job`. One job moves every published product of a
@@ -2131,6 +2149,21 @@ product → Offer → variants:
    AI suggestions.
 Each event raises its aggregate's version by one (Q-K3). No audit row (D 4.1). No insert-only row is
 changed; history rows stay. Lock order product → Offer → tags → variants.
+
+**A purged seller** (sellers D 8.4; migration `20261225189900_catalog_purge_offer_texts`). The deleted Offer
+and its history still hold what a never-approved applicant typed: the condition description and the SKU.
+After the drafts of the seller are discarded, `catalog.purge-seller-drafts` writes the mark
+`catalog.purged_sellers` (PK `seller_id`, `market_id`, `tenant_id`, `purged_at`, `cause_event_id`; `SELECT,
+INSERT`; UPDATE, DELETE and TRUNCATE refused for every role), deletes the `offer_history` rows and
+overwrites the Offers with `description = {}` and `seller_sku = 'erased'`, all in one unit.
+- `purged_sellers_guard()` refuses the mark while a product of the seller is not `discarded`, or an Offer is
+  not `deleted`, was ever submitted or published, or stands on a PLATFORM product.
+- `offer_history_guard()` replaces `reject_mutation()` on `offer_history` for UPDATE and DELETE: only a
+  DELETE for a marked seller passes, for every role. TRUNCATE stays refused.
+- `offers_never_after_purge()`: a marked seller gets no new Offer. The mark takes an advisory lock per
+  seller and each new Offer the same lock in shared mode, so one waits for the other and none is missed.
+- The rows of the products, variants and Offers stay (Q-K2): ids, codes and times. A discarded draft never
+  had a `brand_text`: it is written at a publication.
 
 ### 10.2 Master retention (D 10.5, D 17.1 item 1)
 

@@ -755,6 +755,7 @@ model ServiceConnectionValue {
 
   currentOf  ServiceConnection[]        @relation("ServiceConnectionCurrent")
   previousOf ServiceConnection[]        @relation("ServiceConnectionPrevious")
+  confirmedOf ServiceConnection[]       @relation("ServiceConnectionConfirmed")
   history    ServiceConnectionHistory[]
   checks     ServiceConnectionCheck[]
   events     ServiceConnectionEvent[]
@@ -778,16 +779,19 @@ model ServiceConnection {
   /// site | market (CHECK).
   scope              String   @db.VarChar(8)
   version            Int
-  /// saved | replaced | restored | removed | leaked (CHECK).
+  /// saved | replaced | restored | removed | leaked | confirmed (CHECK).
   lastAction         String   @map("last_action") @db.VarChar(16)
   currentValueId     String?  @map("current_value_id") @db.Uuid
   /// What a restore brings back while it is neither erased nor past its end.
   previousValueId    String?  @map("previous_value_id") @db.Uuid
+  /// The last set whose account an admin confirmed; counts only while it is the current one (trigger).
+  confirmedValueId   String?  @map("confirmed_value_id") @db.Uuid
   updatedAt          DateTime @map("updated_at") @db.Timestamptz(6)
   updatedByAccountId String   @map("updated_by_account_id") @db.Uuid
 
   current  ServiceConnectionValue?    @relation("ServiceConnectionCurrent", fields: [marketId, service, currentValueId], references: [marketId, service, id], onDelete: Restrict, onUpdate: Restrict, map: "service_connections_current_value_id_fkey")
   previous ServiceConnectionValue?    @relation("ServiceConnectionPrevious", fields: [marketId, service, previousValueId], references: [marketId, service, id], onDelete: Restrict, onUpdate: Restrict, map: "service_connections_previous_value_id_fkey")
+  confirmed ServiceConnectionValue?   @relation("ServiceConnectionConfirmed", fields: [marketId, service, confirmedValueId], references: [marketId, service, id], onDelete: Restrict, onUpdate: Restrict, map: "service_connections_confirmed_value_id_fkey")
   history  ServiceConnectionHistory[]
 
   @@id([marketId, service])

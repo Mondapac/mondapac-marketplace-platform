@@ -37,7 +37,7 @@ import { RevertAiModelsSetting } from './application/use-cases/revert-ai-models-
 import { ViewAiGatewayHistory } from './application/use-cases/view-ai-gateway-history.use-case';
 import { ViewAiModelsHistory } from './application/use-cases/view-ai-models-history.use-case';
 import { ViewAiModels } from './application/use-cases/view-ai-models.use-case';
-import { AiModelChoices } from '../../platform/ai/model-choices';
+import { AiModelChoices, type RouteKind } from '../../platform/ai/model-choices';
 import { AiEvaluationControl } from '../../platform/ai/evaluations/evaluation-control';
 import { AiModelUsage } from '../../platform/ai/usage/ai-model-usage';
 import { InHouseRollbackStatusRead } from '../../platform/ai/own-model/in-house-rollback-status';
@@ -55,6 +55,7 @@ import { SettingsAiGatewayControls } from './application/ai-gateway-controls-rea
 import {
   AI_GATEWAY_CONTROLS,
   AI_IN_HOUSE_ROLLBACK_NOTICES,
+  type AiGatewayControls,
 } from '../../platform/ai/gateway-controls';
 import { registerEvents } from '../../platform/events/event-catalogue';
 import { OUTBOX_WRITER, type OutboxWriter } from '../../platform/events/outbox-writer';
@@ -117,8 +118,35 @@ import { ApproveTaxProposal } from './application/use-cases/approve-tax-proposal
 import { WithdrawTaxProposal } from './application/use-cases/withdraw-tax-proposal.use-case';
 import { ReadTaxDifferenceDays } from './application/use-cases/read-tax-difference-days.use-case';
 import { ReadTaxDifferenceDaysSystem } from './application/use-cases/read-tax-difference-days-system.use-case';
+import { ReadTaxReportPeriod } from './application/use-cases/read-tax-report-period.use-case';
 import { ReadTaxSecondAdmin } from './application/use-cases/read-tax-second-admin.use-case';
 import type { TaxMarketFacts } from './application/tax-settings';
+import {
+  LAW_RULE_REPOSITORY,
+  type LawRuleRepository,
+} from './application/ports/law-rule.repository';
+import { lawRuleMarketOf } from './infrastructure/law-rule-market';
+import { ViewLawRules } from './application/use-cases/view-law-rules.use-case';
+import { PreviewLawRuleChange } from './application/use-cases/preview-law-rule-change.use-case';
+import { ScheduleLawRuleChange } from './application/use-cases/schedule-law-rule-change.use-case';
+import { CancelLawRuleChange } from './application/use-cases/cancel-law-rule-change.use-case';
+import { ReadLawRule } from './application/use-cases/read-law-rule.use-case';
+import { ReadLawRuleSystem } from './application/use-cases/read-law-rule-system.use-case';
+import { ProposeLawRuleChange } from './application/use-cases/propose-law-rule-change.use-case';
+import { ApproveLawRuleProposal } from './application/use-cases/approve-law-rule-proposal.use-case';
+import { WithdrawLawRuleProposal } from './application/use-cases/withdraw-law-rule-proposal.use-case';
+import {
+  LAW_RULE_PROPOSAL_REPOSITORY,
+  type LawRuleProposalRepository,
+} from './application/ports/law-rule-proposal.repository';
+import { DecideLawRuleHold } from './application/use-cases/decide-law-rule-hold.use-case';
+import { ReadRetentionRule } from './application/use-cases/read-retention-rule.use-case';
+import { SettingsRetentionPeriods } from './infrastructure/settings-retention-periods';
+import {
+  RETENTION_PERIODS_SOURCE,
+  RetentionCounters,
+} from '../../platform/retention/retention-periods';
+import { AdminLawRulesController } from './presentation/law-rules.controller';
 import { SECOND_ADMINS, type SecondAdmins } from './application/ports/second-admins';
 import {
   TAX_SETTING_PROPOSAL_REPOSITORY,
@@ -132,7 +160,10 @@ import { ReadFoodDataSettings } from './application/use-cases/read-food-data-set
 import { ReadFoodDataSettingsSystem } from './application/use-cases/read-food-data-settings-system.use-case';
 import { ViewSignInMethods } from './application/use-cases/view-sign-in-methods.use-case';
 import { ChangeSignInMethods } from './application/use-cases/change-sign-in-methods.use-case';
-import { ReadSignInMethods } from './application/use-cases/read-sign-in-methods.use-case';
+import {
+  ReadSignInMethods,
+  signInMethodsNow,
+} from './application/use-cases/read-sign-in-methods.use-case';
 import { FacadeSignInReadiness } from './infrastructure/facade-sign-in-readiness';
 import { ViewOrderAlertsSettings } from './application/use-cases/view-order-alerts-settings.use-case';
 import { ChangeOrderAlertsSettings } from './application/use-cases/change-order-alerts-settings.use-case';
@@ -179,6 +210,8 @@ import { ExceljsSheetWriter, SHEET_WRITER, type SheetWriter } from '../../platfo
 import { xlsxParser } from '../../platform/xlsx-import/isolated-xlsx-parser';
 import { SeedBlockedWords } from './application/use-cases/seed-blocked-words.use-case';
 import { ApplyConnectionDraft } from './application/use-cases/apply-connection-draft.use-case';
+import type { ConnectionSwitch } from './application/connections';
+import { ConfirmConnectionAccount } from './application/use-cases/confirm-connection-account.use-case';
 import { DraftConnection } from './application/use-cases/draft-connection.use-case';
 import { EraseExpiredConnections } from './application/use-cases/erase-expired-connections.use-case';
 import { MarkConnectionLeaked } from './application/use-cases/mark-connection-leaked.use-case';
@@ -192,6 +225,8 @@ import {
 import { connectionSwitches } from './infrastructure/connection-switches';
 import { SubjectConnectionTestLimit } from './infrastructure/subject-connection-test-limit';
 import { SubjectRateLimits } from '../../platform/rate-limit/subject-rate-limits';
+import type { AppConfig } from '../../platform/config/app-config';
+import { APP_CONFIG } from '../../platform/config/config.module';
 import { ConnectionTester } from '../../platform/connections/connection-check';
 import { ViewConnectionHistory } from './application/use-cases/view-connection-history.use-case';
 import { ViewConnections } from './application/use-cases/view-connections.use-case';
@@ -203,6 +238,11 @@ import {
   type ConnectionStore,
 } from '../../platform/connections/connection-store';
 import { ConnectionVault } from '../../platform/connections/connection-vault';
+import { ViewMailSending } from './application/use-cases/view-mail-sending.use-case';
+import { ChangeMailSending } from './application/use-cases/change-mail-sending.use-case';
+import { FollowedMailSendingSwitch, MAIL_SENDING_CONNECTION } from './application/mail-sending';
+import { AdminEmailSendingController } from './presentation/email-sending.controller';
+import { LiveMailSendingSwitch } from '../../platform/mail/live-mail-sending-switch';
 import { LiveConnections } from '../../platform/connections/live-connections';
 import { seedBlockedWordsJob } from './presentation/jobs/seed-blocked-words.job';
 import { CachedBlockedWords } from './infrastructure/cached-blocked-words';
@@ -211,7 +251,7 @@ import { HostedMarketContexts } from '../../platform/languages/hosted-market-con
 import { registerJobsFrom } from '../../platform/scheduler/job-registry';
 import { ID_GENERATOR } from '../../platform/ids/ids.module';
 import { settingsProviders } from './infrastructure/settings-providers';
-import type { IdGenerator, MarketId } from '@mondapac/shared-kernel';
+import type { CallContext, IdGenerator, MarketId } from '@mondapac/shared-kernel';
 import {
   AdminSettingsController,
   PublicSettingsController,
@@ -234,12 +274,10 @@ const signUpOpenAtStart =
 
 /** What the Tax settings page shows from the Market's config. */
 const taxFactsOf = (markets: MarketRegistry, marketId: MarketId): TaxMarketFacts => {
-  const { defaultCurrency: currency, tax } = markets.get(marketId);
+  const { defaultCurrency: currency } = markets.get(marketId);
   return {
     currency,
-    yearStartMonth: tax?.yearStartMonth ?? null,
-    sellerThresholdMinor: tax?.sellerThresholdMinor ?? null,
-    invoiceLimitsMinor: tax?.invoice?.limitsMinor ?? null,
+    yearStartMonth: lawRuleMarketOf(markets, marketId).starting['tax-year']?.startMonth ?? null,
   };
 };
 
@@ -285,6 +323,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     AdminSettingsController,
     AdminTaxSettingsController,
     AdminConnectionsController,
+    AdminLawRulesController,
+    AdminEmailSendingController,
     AdminBlockedWordsController,
     SellerSettingsController,
     PublicSettingsController,
@@ -465,6 +505,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         USE_CASE_GATE,
         MarketRegistry,
         TAX_SETTING_PROPOSAL_REPOSITORY,
+        LAW_RULE_REPOSITORY,
         SECOND_ADMINS,
         SETTINGS_ADMIN_NAMES,
         ID_GENERATOR,
@@ -474,6 +515,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         gate: UseCaseGate,
         markets: MarketRegistry,
         proposals: TaxSettingProposalRepository,
+        rules: LawRuleRepository,
         secondAdmins: SecondAdmins,
         names: AdminNames,
         ids: IdGenerator,
@@ -482,20 +524,105 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         new type(gate, {
           settings: dependenciesOf(values),
           proposals,
+          rules,
           secondAdmins,
           names,
           ids,
           factsOf: ({ market }) => taxFactsOf(markets, market.marketId),
         }),
     })),
-    ...[ReadTaxDifferenceDays, ReadTaxDifferenceDaysSystem, ReadTaxSecondAdmin].map(
-      (type): FactoryProvider => ({
-        provide: type,
-        inject: [USE_CASE_GATE, SECOND_ADMINS, ...PORTS.map(([, token]) => token)],
-        useFactory: (gate: UseCaseGate, secondAdmins: SecondAdmins, ...values: unknown[]) =>
-          new type(gate, { settings: dependenciesOf(values), secondAdmins }),
-      }),
-    ),
+    // The law and tax rules (ADR-0076) and what the modules that apply them read.
+    ...[
+      ViewLawRules,
+      PreviewLawRuleChange,
+      ScheduleLawRuleChange,
+      CancelLawRuleChange,
+      DecideLawRuleHold,
+      ProposeLawRuleChange,
+      ApproveLawRuleProposal,
+      WithdrawLawRuleProposal,
+    ].map((type): FactoryProvider => ({
+      provide: type,
+      inject: [
+        USE_CASE_GATE,
+        MarketRegistry,
+        LAW_RULE_REPOSITORY,
+        LAW_RULE_PROPOSAL_REPOSITORY,
+        SECOND_ADMINS,
+        SETTINGS_ADMIN_NAMES,
+        OUTBOX_WRITER,
+        ID_GENERATOR,
+        RetentionCounters,
+        ...PORTS.map(([, token]) => token),
+      ],
+      useFactory: (
+        gate: UseCaseGate,
+        markets: MarketRegistry,
+        rules: LawRuleRepository,
+        proposals: LawRuleProposalRepository,
+        secondAdmins: SecondAdmins,
+        names: AdminNames,
+        outbox: OutboxWriter,
+        ids: IdGenerator,
+        counters: RetentionCounters,
+        ...values: unknown[]
+      ) =>
+        new type(gate, {
+          settings: dependenciesOf(values),
+          rules,
+          proposals,
+          secondAdmins,
+          names,
+          outbox,
+          ids,
+          counters,
+          marketOf: ({ market }) => lawRuleMarketOf(markets, market.marketId),
+        }),
+    })),
+    ...[ReadLawRule, ReadLawRuleSystem, ReadRetentionRule].map((type): FactoryProvider => ({
+      provide: type,
+      inject: [
+        USE_CASE_GATE,
+        MarketRegistry,
+        LAW_RULE_REPOSITORY,
+        // Nothing of identity's: its clean-ups read their periods through these.
+        UNIT_OF_WORK,
+        CLOCK,
+      ],
+      useFactory: (
+        gate: UseCaseGate,
+        markets: MarketRegistry,
+        rules: LawRuleRepository,
+        unitOfWork: SettingsDependencies['unitOfWork'],
+        clock: SettingsDependencies['clock'],
+      ) =>
+        new type(gate, {
+          settings: { unitOfWork, clock },
+          rules,
+          marketOf: ({ market }) => lawRuleMarketOf(markets, market.marketId),
+        }),
+    })),
+    ...[
+      ReadTaxDifferenceDays,
+      ReadTaxDifferenceDaysSystem,
+      ReadTaxReportPeriod,
+      ReadTaxSecondAdmin,
+    ].map((type): FactoryProvider => ({
+      provide: type,
+      inject: [USE_CASE_GATE, SECOND_ADMINS, ...PORTS.map(([, token]) => token)],
+      useFactory: (gate: UseCaseGate, secondAdmins: SecondAdmins, ...values: unknown[]) =>
+        new type(gate, { settings: dependenciesOf(values), secondAdmins }),
+    })),
+    // The platform port every clean-up asks, bound by RetentionModule.register.
+    {
+      provide: RETENTION_PERIODS_SOURCE,
+      inject: [ReadRetentionRule, ReadLawRule, ReadLawRuleSystem],
+      useFactory: (
+        toDelete: ReadRetentionRule,
+        inForce: ReadLawRule,
+        inForceSystem: ReadLawRuleSystem,
+      ) => new SettingsRetentionPeriods({ toDelete, inForce, inForceSystem }),
+    },
     // Connections (ADR-0080): the keys of outside services; the catalogue, the vault and the live
     // snapshot come from the global ConnectionsModule.
     PersistenceModule.connectionStore(),
@@ -514,6 +641,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       RestoreConnection,
       RemoveConnection,
       MarkConnectionLeaked,
+      ConfirmConnectionAccount,
       TestConnection,
     ].map((type): FactoryProvider => ({
       provide: type,
@@ -531,6 +659,10 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         CONNECTION_TEST_LIMIT,
         LiveBusinessRegisterSwitch,
         LiveCourierSwitches,
+        LiveMailSendingSwitch,
+        APP_CONFIG,
+        AI_GATEWAY_CONTROLS,
+        AiModelChoices,
         MarketRegistry,
         ...PORTS.map(([, token]) => token),
       ],
@@ -548,17 +680,88 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         testLimit: ConnectionTestLimit,
         register: LiveBusinessRegisterSwitch,
         couriers: LiveCourierSwitches,
+        mailSending: LiveMailSendingSwitch,
+        config: AppConfig,
+        ai: AiGatewayControls,
+        choices: AiModelChoices,
         markets: MarketRegistry,
         ...values: unknown[]
       ) => {
         const settings = dependenciesOf(values);
+        const signIn = (context: CallContext) => signInMethodsNow(settings, context);
+        // Settings that cannot be read are off here too, as they are for the AI Gateway itself.
+        const reached =
+          (route: RouteKind): ConnectionSwitch =>
+          async (context) => {
+            const controls = await ai.read(context).catch(() => null);
+            const { marketId } = context.market;
+            return controls !== null && choices.routeInUse(marketId, route, controls);
+          };
         return new type(gate, {
-          ...{ settings, catalogue, store, vault, live, hosted, markets },
+          ...{ settings, catalogue, store, vault, live, hosted, markets, config },
           ...{ outbox, names, ids, tester, testLimit, startedAt: settings.clock.now() },
           // A service that another page switches on or off names its switch here.
-          switches: connectionSwitches(couriers, register),
+          switches: new Map<string, ConnectionSwitch>([
+            ['google-sign-in', async (context) => (await signIn(context)).google],
+            ['facebook-sign-in', async (context) => (await signIn(context)).facebook],
+            ['claude-bedrock', reached('bedrock-mantle')],
+            ['claude-anthropic', reached('anthropic-api')],
+            ['mondapac-intelligence', reached('in-house-http')],
+            [MAIL_SENDING_CONNECTION, ({ market }) => mailSending.isOn(market.marketId)],
+            ...[...connectionSwitches(couriers, register)].map(
+              ([service, isOn]): [string, ConnectionSwitch] => [
+                service,
+                ({ market }) => isOn(market),
+              ],
+            ),
+          ]),
         });
       },
+    })),
+    {
+      provide: FollowedMailSendingSwitch,
+      inject: [
+        UNIT_OF_WORK,
+        MARKET_SETTING_REPOSITORY,
+        LiveMailSendingSwitch,
+        HostedMarketContexts,
+      ],
+      useFactory: (
+        unitOfWork: SettingsDependencies['unitOfWork'],
+        settings: SettingsDependencies['settings'],
+        live: LiveMailSendingSwitch,
+        hosted: HostedMarketContexts,
+      ) =>
+        new FollowedMailSendingSwitch(
+          { unitOfWork, settings },
+          live,
+          hosted,
+          new Logger(FollowedMailSendingSwitch.name),
+        ),
+    },
+    ...[ViewMailSending, ChangeMailSending].map((type): FactoryProvider => ({
+      provide: type,
+      inject: [
+        USE_CASE_GATE,
+        CONNECTION_STORE,
+        LiveConnections,
+        APP_CONFIG,
+        FollowedMailSendingSwitch,
+        ...PORTS.map(([, token]) => token),
+      ],
+      useFactory: (
+        gate: UseCaseGate,
+        store: ConnectionStore,
+        live: LiveConnections,
+        config: AppConfig,
+        followed: FollowedMailSendingSwitch,
+        ...values: unknown[]
+      ) =>
+        new type(gate, {
+          settings: dependenciesOf(values),
+          ...{ store, live, isServerReady: config.mailSes !== null },
+          followed: (market) => followed.follow(market),
+        }),
     })),
     {
       provide: EraseExpiredConnections,
@@ -961,7 +1164,10 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         ReadSignInMethods,
         ReadTaxDifferenceDays,
         ReadTaxDifferenceDaysSystem,
+        ReadTaxReportPeriod,
         ReadTaxSecondAdmin,
+        ReadLawRule,
+        ReadLawRuleSystem,
         ReadSellerAnswerDays,
       ],
       useFactory: (
@@ -985,7 +1191,10 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         signInMethods: ReadSignInMethods,
         taxDays: ReadTaxDifferenceDays,
         taxDaysSystem: ReadTaxDifferenceDaysSystem,
+        taxReportPeriod: ReadTaxReportPeriod,
         taxSecondAdmin: ReadTaxSecondAdmin,
+        lawRule: ReadLawRule,
+        lawRuleSystem: ReadLawRuleSystem,
         sellerAnswerDays: ReadSellerAnswerDays,
       ) =>
         new SettingsFacadeImplementation(
@@ -1008,7 +1217,14 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           storeHoursLimits,
           signInMethods,
           sellerAnswerDays,
-          { days: taxDays, daysSystem: taxDaysSystem, secondAdmin: taxSecondAdmin },
+          {
+            days: taxDays,
+            daysSystem: taxDaysSystem,
+            reportPeriod: taxReportPeriod,
+            secondAdmin: taxSecondAdmin,
+            lawRule,
+            lawRuleSystem,
+          },
         ),
     },
   ],
@@ -1018,6 +1234,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     AI_IN_HOUSE_ROLLBACK_NOTICES,
     MAIL_COMPANY_DETAILS,
     SELLER_SIGN_UP_SWITCH_SOURCE,
+    RETENTION_PERIODS_SOURCE,
   ],
 })
 export class SettingsModule {}

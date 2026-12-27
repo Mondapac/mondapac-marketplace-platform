@@ -157,6 +157,10 @@ if (storefrontOrigin !== undefined && storefrontOrigin !== '') {
   for (const [page, url] of Object.entries(targets.customer ?? {})) {
     targets.customer[page] = `${storefrontOrigin}${new URL(url).pathname}`;
   }
+  const waiting = config.sellers?.areaWaitingList ?? {};
+  for (const [page, url] of Object.entries(waiting)) {
+    waiting[page] = `${storefrontOrigin}${new URL(url).pathname}`;
+  }
 }
 // One list per route population (identity design 6.4): each panel's origin on its own list; the
 // customer list stays as committed when it is a list of origins (the storefront is not served

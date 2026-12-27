@@ -6,8 +6,13 @@ import type { ConnectionValues } from './connection-values';
  * holds, except for `not-set`, where neither place has a value:
  * - `removed`: an admin removed the key or marked it as leaked;
  * - `unreadable`: a key is stored and this server cannot open it;
- * - `starting`: this process has not read the store yet.
+ * - `starting`: this process has not read the store yet;
+ * - `unconfirmed`: a key is stored and no admin has confirmed whose account it belongs to;
+ * - `not-offered`: a key is stored for a service that this server may not use.
  */
+export type ConnectionOffReason =
+  'not-set' | 'removed' | 'unreadable' | 'starting' | 'unconfirmed' | 'not-offered';
+
 export type ConnectionState =
   | {
       readonly source: 'panel' | 'server';
@@ -26,7 +31,7 @@ export type ConnectionState =
   | {
       readonly source: 'none';
       readonly revision: string;
-      readonly reason: 'not-set' | 'removed' | 'unreadable' | 'starting';
+      readonly reason: ConnectionOffReason;
     };
 
 /**
@@ -35,6 +40,9 @@ export type ConnectionState =
  */
 export interface Connections {
   stateOf(marketId: MarketId, service: string): ConnectionState;
+
+  /** The same for a service whose one set is for the whole site; throws for one that is per Market. */
+  siteStateOf(service: string): ConnectionState;
 
   /**
    * Whether an event of the service is signed with a secret that counts now: the one in force, or the

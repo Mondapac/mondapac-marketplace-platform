@@ -1,3 +1,4 @@
+import type { PlatformDiscountTax } from './discounts';
 import { Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketId, Money } from '@mondapac/shared-kernel';
 import type { BuyerFirst } from './buyer-first';
@@ -11,6 +12,15 @@ import type { OrderReferenceCode } from './order-reference';
 
 // The order aggregate and the pure rules around it (ordering design, simplified for speed mode).
 // Money is integer minor units plus a currency; prices are GST-inclusive as pricing gives them.
+
+/**
+ * The tax on Mondapac's commission as `tax` answered it at checkout: its rate, and whether it is added to
+ * the commission or is inside it. Ordering keeps it for the ledger and works nothing out with it.
+ */
+export interface CommissionTax {
+  readonly rateBps: number;
+  readonly method: 'on-top' | 'included';
+}
 
 /** One buyable cart line as planning needs it (structurally the cart's checkout line). */
 export interface CheckoutLine {
@@ -56,7 +66,7 @@ export interface OrderLine {
    * the seller's share lowers what the seller is paid for the line, the platform's share comes out
    * of the platform's commission. `discountAmount` = seller share + platform share, at most
    * `lineAmount`; all 0 on a line with no discount and on lines placed before discounts existed.
-   * The line's tax is the tax of `lineAmount - discountSellerShare` (ADR-0073, addendum).
+   * The line's tax is the tax of its `taxableLineAmount` under the order's `platformDiscountTax`.
    */
   readonly discountAmount: bigint;
   readonly discountSellerShare: bigint;
@@ -332,6 +342,22 @@ export interface OrderState {
    * built-in one (and on orders placed before tax was recorded).
    */
   readonly taxStrategyId: Id<'TaxStrategy'> | null;
+  /**
+   * Whether Mondapac itself was registered for the Market's indirect tax at placement, and the opaque id
+   * of the period that said so. Null together: unknown (no period, or placed before it was recorded).
+   */
+  readonly platformRegistered: boolean | null;
+  readonly platformRegistrationPeriodId: Id<'TaxOwnRegistration'> | null;
+  /**
+   * The rule the tax was worked out under when the platform pays a discount on goods of the order,
+   * frozen at placement; absent without such a discount.
+   */
+  readonly platformDiscountTax?: PlatformDiscountTax;
+  /**
+   * The tax on Mondapac's commission, frozen at placement: the ledger adds it to every commission of the
+   * order. Absent: none, then or later (ADR-0073 decision 7.3).
+   */
+  readonly commissionTax?: CommissionTax;
   /**
    * The {@link ShipTo} sealed under the customer account's subject key, written once at
    * checkout; null on orders placed before the address was recorded. Erasing the account makes it

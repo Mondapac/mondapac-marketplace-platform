@@ -1,4 +1,4 @@
-import type { Id, MarketContext, Result, Temporal } from '@mondapac/shared-kernel';
+import type { CallContext, Id, MarketContext, Result, Temporal } from '@mondapac/shared-kernel';
 import { MAX_DOCUMENT_BYTES, type DocumentRefusal } from '../../../../platform/documents/document';
 import type { TaxEvidenceType } from '../../domain/tax-registration-change';
 import type { SellerKeyDestroyed } from './seller-file-cipher';
@@ -105,9 +105,10 @@ export interface TaxEvidenceRepository {
   ): Promise<boolean>;
 }
 
-/** Days a Market keeps the evidence after its period ended; null keeps it. */
+/** Days a Market keeps the evidence after its period ended; null keeps it, also on hold or unreadable. */
 export interface TaxEvidencePolicy {
-  retentionDays(market: MarketContext): number | null;
+  /** In a unit of its own, so before the caller's. */
+  retentionDays(context: CallContext): Promise<number | null>;
 }
 
 export const TAX_EVIDENCE_INTAKE = Symbol('TAX_EVIDENCE_INTAKE');

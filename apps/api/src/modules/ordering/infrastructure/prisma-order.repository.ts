@@ -1,3 +1,4 @@
+import type { PlatformDiscountTax } from '../domain/discounts';
 import { money, Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketContext, MarketId } from '@mondapac/shared-kernel';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
@@ -32,6 +33,7 @@ import { creditOf } from '../domain/order';
 import type {
   CancelKind,
   CancelReason,
+  CommissionTax,
   FreeDeliveryReason,
   Fulfilment,
   LedgerState,
@@ -81,6 +83,11 @@ interface OrderRow {
   readonly cancelledAt: Date | null;
   readonly version: number;
   readonly taxStrategyId: string | null;
+  readonly platformRegistered: boolean | null;
+  readonly platformRegistrationPeriodId: string | null;
+  readonly platformDiscountTax: string | null;
+  readonly commissionTaxRateBps: number | null;
+  readonly commissionTaxMethod: string | null;
   readonly shipToCiphertext: string | null;
   readonly reference: string;
   readonly sellerOrders: readonly {
@@ -275,6 +282,13 @@ function toOrder(row: OrderRow): OrderState {
     cancelledAt: row.cancelledAt === null ? null : toInstant(row.cancelledAt),
     version: row.version,
     taxStrategyId: row.taxStrategyId as Id<'TaxStrategy'> | null,
+    platformRegistered: row.platformRegistered,
+    platformRegistrationPeriodId:
+      row.platformRegistrationPeriodId as Id<'TaxOwnRegistration'> | null,
+    ...(row.platformDiscountTax === null
+      ? {}
+      : { platformDiscountTax: row.platformDiscountTax as PlatformDiscountTax }),
+    ...withCommissionTax(row),
     shipToSealed: row.shipToCiphertext,
     sellerOrders,
     lines,
@@ -434,6 +448,11 @@ export class PrismaOrderRepository implements OrderRepository {
           cancelledAt: order.cancelledAt === null ? null : toDate(order.cancelledAt),
           version: order.version,
           taxStrategyId: order.taxStrategyId,
+          platformRegistered: order.platformRegistered,
+          platformRegistrationPeriodId: order.platformRegistrationPeriodId,
+          platformDiscountTax: order.platformDiscountTax ?? null,
+          commissionTaxRateBps: order.commissionTax?.rateBps ?? null,
+          commissionTaxMethod: order.commissionTax?.method ?? null,
           shipToCiphertext: order.shipToSealed,
         },
       ],
@@ -1463,6 +1482,18 @@ export class PrismaOrderRepository implements OrderRepository {
     });
   }
 
+  countOrdersPlacedIn(
+    market: MarketContext,
+    spans: readonly { readonly from: Temporal.Instant; readonly to: Temporal.Instant }[],
+  ): Promise<number> {
+    const placed = spans.map(({ from, to }) => ({
+      createdAt: { gte: toDate(from), lt: toDate(to) },
+    }));
+    return this.prisma.tx(market).orderingOrder.count({
+      where: { marketId: market.marketId, status: 'confirmed', OR: placed },
+    });
+  }
+
   async sellerHealthRows(
     market: MarketContext,
     sellerId: Id<'Seller'>,
@@ -2174,6 +2205,17 @@ const sellerCursor = (page: SellerOrderPage) =>
         ],
       };
 
+/** The frozen tax on the commission, or nothing. The CHECK keeps both columns together and valid. */
+function withCommissionTax(row: {
+  readonly commissionTaxRateBps: number | null;
+  readonly commissionTaxMethod: string | null;
+}): { readonly commissionTax?: CommissionTax } {
+  const { commissionTaxRateBps: rateBps, commissionTaxMethod: method } = row;
+  return rateBps === null || method === null
+    ? {}
+    : { commissionTax: { rateBps, method: method as CommissionTax['method'] } };
+}
+
 function toRecord(
   row: SellerOrderRow & {
     readonly orderId: string;
@@ -2184,6 +2226,8 @@ function toRecord(
       readonly currency: string;
       readonly confirmedAt: Date | null;
       readonly shipToCiphertext: string | null;
+      readonly commissionTaxRateBps: number | null;
+      readonly commissionTaxMethod: string | null;
     };
   },
 ): SellerOrderRecord {
@@ -2199,6 +2243,7 @@ function toRecord(
     shipToSealed: row.order.shipToCiphertext,
     currency: row.order.currency,
     confirmedAt: toInstant(row.order.confirmedAt),
+    commissionTax: withCommissionTax(row.order).commissionTax ?? null,
     lines: [...row.lines].sort(byOffer).map((l) => toLine(l, row.order.currency)),
   };
 }

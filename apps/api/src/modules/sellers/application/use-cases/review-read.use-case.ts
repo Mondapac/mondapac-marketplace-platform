@@ -29,7 +29,11 @@ import {
   type RegisterStaleReason,
   type RegisterState,
 } from '../../domain/register-check';
-import { registerGuard, type ManualRegisterCheck } from '../../domain/review-check';
+import {
+  registerGuard,
+  registerStandingOfPending,
+  type ManualRegisterCheck,
+} from '../../domain/review-check';
 import type { RevisionKind } from '../../domain/revision-kinds';
 import type { RevisionStatus } from '../../domain/business-file-revision';
 import type { AccessState } from '../../domain/seller-status';
@@ -622,22 +626,25 @@ export class ReviewRead extends UseCase<ReviewReadInput, ReviewView, ReviewReadF
         manualCheck,
       };
     }
-    const { check, fileChangedAt, fileVersion } = data;
-    const state = registerStateOf(
-      check,
-      now,
-      settings.maxResultAgeDays,
-      fileChangedAt,
-      fileVersion,
-    );
+    const { check, current, fileChangedAt, fileVersion } = data;
+    const maxAge = settings.maxResultAgeDays;
+    const { state, staleReason } =
+      current.status === 'pending'
+        ? registerStandingOfPending(
+            check,
+            { snapshot: current.register, submittedAt: current.createdAt },
+            now,
+            maxAge,
+          )
+        : {
+            state: registerStateOf(check, now, maxAge, fileChangedAt, fileVersion),
+            staleReason: staleReasonOf(check, now, maxAge, fileChangedAt, fileVersion),
+          };
     return {
       lookup: 'configured',
       state,
       mismatches: state === 'active' && check !== null ? check.mismatches : [],
-      staleReason:
-        state === 'stale'
-          ? staleReasonOf(check, now, settings.maxResultAgeDays, fileChangedAt, fileVersion)
-          : null,
+      staleReason,
       checkedAt: state === 'not-performed' || check === null ? null : check.checkedAt,
       blocksApproval: blocked,
       taxHold: data.taxHold,

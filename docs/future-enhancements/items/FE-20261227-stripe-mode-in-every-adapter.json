@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261227-stripe-mode-in-every-adapter",
+  "area": "orders",
+  "title": "Stripe: بررسی حالت کلید در همه آداپتورها و ثبت حالت هر اعتراض",
+  "desc": "آداپتورهای dispute، intent، transfer و connect پیش از درخواست بررسی نمی‌کنند که کلید آزمایشی است. حالت (test یا live) هر اعتراض هم ذخیره شود تا لینک آن پس از عوض شدن کلید درست بماند.",
+  "src": "بازبینی امنیتی ادغام گروهی PR 2672؛ modules/payments/infrastructure، PROVIDER_MODE",
+  "date": "2026-12-27",
+  "trig": "پیش از پذیرفتن کلیدهای واقعی Stripe",
+  "prio": "متوسط",
+  "status": "موکول"
+}

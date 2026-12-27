@@ -1,6 +1,7 @@
 import { defineEvent, eventField, POPULATIONS } from '@mondapac/shared-kernel';
 import type { EventDefinition } from '@mondapac/shared-kernel';
 import { CODE_CAP_LEVELS } from '../email-sign-in-code';
+import { PAGE_LANGUAGES } from '../page-language';
 
 /**
  * The populations the `v1` account events name, frozen as they were published (event catalogue:
@@ -58,6 +59,20 @@ export const SignUpRepeated = defineEvent({
   },
 });
 
+/**
+ * The `verified-notice` of {@link SignUpRepeated} for a sign-up that named the language of its page
+ * (email texts plan PR 1.4): the mail is written in it. Recorded in the place of `v1`, never beside it.
+ */
+export const SignUpRepeatedV2 = defineEvent({
+  type: 'identity.sign-up-repeated.v2',
+  aggregateType: 'account',
+  payload: {
+    accountId: eventField.id(),
+    cause: eventField.enumOf(['verified-notice'] as const),
+    language: eventField.enumOf(PAGE_LANGUAGES),
+  },
+});
+
 /** The purposes of a one-time link (identity design 3.7; data design 3.7). */
 export const LINK_PURPOSES = [
   'verify-email',
@@ -85,6 +100,21 @@ export const OneTimeLinkRequested = defineEvent({
 });
 
 /**
+ * {@link OneTimeLinkRequested} with the language the mail is asked in (email texts plan PR 1.4): the
+ * page's, for a visitor. Recorded in the place of `v1`, never beside it.
+ */
+export const OneTimeLinkRequestedV2 = defineEvent({
+  type: 'identity.one-time-link-requested.v2',
+  aggregateType: 'one-time-link',
+  payload: {
+    linkId: eventField.id(),
+    accountId: eventField.id(),
+    purpose: eventField.enumOf(LINK_PURPOSES),
+    language: eventField.enumOf(PAGE_LANGUAGES),
+  },
+});
+
+/**
  * A sign-in code was requested for an address (buyer sign-in phase 1). Ids only: the address and
  * the code never reach an event. Recorded only when the mail counters let the code go; the mail
  * handler mints the code, mails it and stores its keyed hash. Nothing in it tells whether the
@@ -94,6 +124,17 @@ export const EmailSignInCodeRequested = defineEvent({
   type: 'identity.email-sign-in-code-requested.v1',
   aggregateType: 'email-sign-in-code',
   payload: { codeId: eventField.id() },
+});
+
+/**
+ * {@link EmailSignInCodeRequested} from a page that named its language (email texts plan PR 1.4).
+ * Recorded in the place of `v1`, never beside it. The language is the page's, so it tells no more of
+ * an account than `v1` does.
+ */
+export const EmailSignInCodeRequestedV2 = defineEvent({
+  type: 'identity.email-sign-in-code-requested.v2',
+  aggregateType: 'email-sign-in-code',
+  payload: { codeId: eventField.id(), language: eventField.enumOf(PAGE_LANGUAGES) },
 });
 
 /**
@@ -563,6 +604,20 @@ export const SellerAccessReapplied = defineEvent({
 });
 
 /**
+ * An admin allowed a seller past the re-application limit one more application (sellers design
+ * R-7). The seller is still rejected. The reason is never in the event: the allowance named here
+ * holds it, encrypted. Its mail handler tells the Seller Owner (E23).
+ */
+export const SellerAccessReapplyAllowed = defineEvent({
+  type: 'identity.seller-access-reapply-allowed.v1',
+  aggregateType: 'seller-access',
+  payload: {
+    sellerId: eventField.id(),
+    allowanceId: eventField.id(),
+  },
+});
+
+/**
  * Every event identity publishes, declared with `defineEvent` (platform persistence design
  * 5.3; identity design 8.2) and registered with the event catalogue by `IdentityModule`. Each
  * new type changes the catalogue snapshot (`apps/api/test/contracts/event-catalogue.snapshot.json`).
@@ -599,6 +654,7 @@ export const IDENTITY_EVENTS: readonly EventDefinition[] = [
   SellerAccessSuspended,
   SellerAccessReinstated,
   SellerAccessReapplied,
+  SellerAccessReapplyAllowed,
   // Agents phase 2 B1: an agent account's and an agent invitation's events.
   AccountEmailVerifiedV2,
   AccountEmailChangeRequestedV2,
@@ -609,4 +665,8 @@ export const IDENTITY_EVENTS: readonly EventDefinition[] = [
   InvitationIssuedV2,
   InvitationAcceptedV2,
   InvitationRevokedV2,
+  // Email texts plan PR 1.4: the mail of a visitor in the language of the page.
+  SignUpRepeatedV2,
+  OneTimeLinkRequestedV2,
+  EmailSignInCodeRequestedV2,
 ];

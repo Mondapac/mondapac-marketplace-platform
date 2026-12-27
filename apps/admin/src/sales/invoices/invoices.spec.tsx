@@ -1150,6 +1150,7 @@ describe('Invoices column choice', () => {
       'sellerOrderId',
       'documentId',
       'refundId',
+      'documentNumber',
     ]);
   });
 

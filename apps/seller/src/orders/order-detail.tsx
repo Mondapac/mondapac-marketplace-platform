@@ -61,6 +61,7 @@ export function OrderDetail({
   notes = null,
   activity = null,
   showExtras = false,
+  hasInvoice = false,
 }: {
   readonly initial: SellerOrderView;
   /** The panel's Market, for the product photo addresses; empty shows the package tile. */
@@ -83,6 +84,8 @@ export function OrderDetail({
   readonly activity?: readonly ActivityEvent[] | null;
   /** The page loads notes and the timeline (the order page does; a bare test mount does not). */
   readonly showExtras?: boolean;
+  /** An invoice was issued for this order: a link opens its printable page. */
+  readonly hasInvoice?: boolean;
 }) {
   const t = useTranslations('orders');
   const desktop = useDesktop();
@@ -199,6 +202,16 @@ export function OrderDetail({
                   className="inline-flex items-center rounded-md border border-line-control bg-surface px-3 py-2 text-sm font-medium text-fg hover:bg-muted"
                 >
                   {t('slip.open')}
+                </a>
+              ) : null}
+              {hasInvoice ? (
+                <a
+                  href={`/orders/${order.sellerOrderId}/invoice`}
+                  target="_blank"
+                  rel="noopener"
+                  className="inline-flex items-center rounded-md border border-line-control bg-surface px-3 py-2 text-sm font-medium text-fg hover:bg-muted"
+                >
+                  {t('invoice.open')}
                 </a>
               ) : null}
             </>

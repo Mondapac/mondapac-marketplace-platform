@@ -38,6 +38,7 @@ import { OpenMapPostcode } from './use-cases/open-seller-map-postcode.use-case';
 import { ViewMapFilters } from './use-cases/view-map-filters.use-case';
 import { ViewSellerMapCoverage } from './use-cases/view-seller-map-coverage.use-case';
 import { ViewSellerMapTotals } from './use-cases/view-seller-map-totals.use-case';
+import { ViewStreetMap } from './use-cases/view-street-map.use-case';
 
 // The use cases behind the seller map and its filters in the Sellers list (PRs 2 and 4, ADR-0074) on the real configuration, map
 // files and service areas of both Market fixtures. Both have councils; `withoutCouncils` is a Market
@@ -55,6 +56,7 @@ const withoutCouncils = new MarketSellerMapSource(
   } as unknown as MarketMapFiles,
   areas,
 );
+const STREET_MAP = { state: 'panel', token: 'pk.x', lightStyle: 'l', darkStyle: 'd' } as const;
 const SELLERS = 'sellers.seller.view' as PermissionKey;
 const ACCESS = 'identity.seller-access.view' as PermissionKey;
 const ORDERS = 'ordering.order.view' as PermissionKey;
@@ -247,6 +249,7 @@ describe.each(TEST_MARKET_IDS)('the seller map in market %s', (code) => {
             : Promise.resolve(ok(new Map(ids.map((one) => [one, offers.get(one) ?? 1]))));
         },
       },
+      streetMap: { of: () => STREET_MAP },
       clock: { now: () => NOW },
       reporting: {
         resolvePeriod: () => ok(range.value),
@@ -260,6 +263,7 @@ describe.each(TEST_MARKET_IDS)('the seller map in market %s', (code) => {
       totals: new ViewSellerMapTotals(gate, deps),
       open: new OpenMapPostcode(gate, deps),
       filters: new ViewMapFilters(gate, deps),
+      streetMap: new ViewStreetMap(gate, deps),
       list: new ListMapSellers(gate, deps),
       file: new ExportMapSellers(gate, deps),
       coverage: new ViewSellerMapCoverage(gate, deps),
@@ -961,6 +965,19 @@ describe.each(TEST_MARKET_IDS)('the seller map in market %s', (code) => {
       const missing = { ok: false, error: { code: 'seller-map.not-available' } };
       expect(await none.filters.execute(admin, {})).toEqual(missing);
       expect(await none.list.execute(admin, input({}))).toEqual(missing);
+      expect(await none.streetMap.execute(admin, {})).toEqual(missing);
+    });
+
+    it('gives the street map only with the keys of the page and the switch of the Market', async () => {
+      const own = await new MarketSellerMapSource(markets, files, areas).of(admin.market);
+      const withSwitch = (mapboxEnabled: boolean) => ({
+        of: () => Promise.resolve({ ...own!, settings: { ...own!.settings, mapboxEnabled } }),
+      });
+      const ask = (keys: readonly PermissionKey[], on: boolean) =>
+        setUp(keys, withSwitch(on)).streetMap.execute(admin, {});
+      expect(await ask(PAGE, true)).toEqual({ ok: true, value: STREET_MAP });
+      expect(await ask(PAGE, false)).toEqual({ ok: true, value: { state: 'off' } });
+      expect(await ask([ACCESS], true)).toMatchObject({ error: { code: 'access.denied' } });
     });
   });
 

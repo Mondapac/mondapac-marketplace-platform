@@ -20,6 +20,12 @@ import {
   standingStateOf,
   type TaxRegistrationStanding,
 } from '../domain/tax-registration-standing';
+import {
+  TAX_REPORT_REFUSALS,
+  TAX_REPORT_STATUSES,
+  type TaxReport,
+  type TaxReportClosing,
+} from '../domain/tax-report';
 import { fromLocalDate, toLocalDate } from './local-date';
 import { taxPeriodOf } from './prisma-tax-profile.repository';
 
@@ -348,5 +354,89 @@ export class PrismaTaxRegistrationStore implements TaxRegistrationStore {
       replacedAt: toInstant(row.replacedAt!),
       replacedBy: row.replacedByPeriodId as Id<'TaxRegistrationPeriod'>,
     }));
+  }
+
+  async addReport(market: MarketContext, report: TaxReport): Promise<void> {
+    await this.prisma.tx(market).sellersTaxReport.create({
+      data: {
+        id: report.id,
+        marketId: market.marketId,
+        tenantId: market.tenantId,
+        sellerId: report.sellerId,
+        registered: report.registered,
+        effectiveFromLocal:
+          report.effectiveFromLocal === null ? null : fromLocalDate(report.effectiveFromLocal),
+        effectiveZone: report.zone,
+        accountId: report.accountId,
+        createdAt: toDate(report.createdAt),
+        status: report.status,
+        refusal: report.refusal,
+        closedAt: report.closedAt === null ? null : toDate(report.closedAt),
+        version: report.version,
+      },
+      select: { id: true },
+    });
+  }
+
+  latestReport(market: MarketContext, sellerId: Id<'Seller'>): Promise<TaxReport | null> {
+    return this.newestReport(market, sellerId);
+  }
+
+  latestMatchedReport(market: MarketContext, sellerId: Id<'Seller'>): Promise<TaxReport | null> {
+    return this.newestReport(market, sellerId, 'matched');
+  }
+
+  private async newestReport(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    status?: TaxReport['status'],
+  ): Promise<TaxReport | null> {
+    const row = await this.prisma.tx(market).sellersTaxReport.findFirst({
+      where: { marketId: market.marketId, sellerId, ...(status === undefined ? {} : { status }) },
+      // An open one first, whatever the clocks of two nodes say.
+      orderBy: [
+        { closedAt: { sort: 'desc', nulls: 'first' } },
+        { createdAt: 'desc' },
+        { id: 'desc' },
+      ],
+    });
+    if (row === null) return null;
+    return {
+      id: row.id as Id<'TaxReport'>,
+      sellerId,
+      registered: row.registered,
+      effectiveFromLocal:
+        row.effectiveFromLocal === null ? null : toLocalDate(row.effectiveFromLocal),
+      zone: row.effectiveZone,
+      accountId: row.accountId as Id<'Account'>,
+      createdAt: toInstant(row.createdAt),
+      status: oneOf(TAX_REPORT_STATUSES, row.status, 'status'),
+      refusal: row.refusal === null ? null : oneOf(TAX_REPORT_REFUSALS, row.refusal, 'refusal'),
+      closedAt: row.closedAt === null ? null : toInstant(row.closedAt),
+      version: row.version,
+    };
+  }
+
+  reportsSince(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    since: Temporal.Instant,
+  ): Promise<number> {
+    return this.prisma.tx(market).sellersTaxReport.count({
+      where: { marketId: market.marketId, sellerId, createdAt: { gt: toDate(since) } },
+    });
+  }
+
+  async closeReport(
+    market: MarketContext,
+    { id, sellerId, version }: Pick<TaxReport, 'id' | 'sellerId' | 'version'>,
+    { status, refusal }: TaxReportClosing,
+    at: Temporal.Instant,
+  ): Promise<boolean> {
+    const { count } = await this.prisma.tx(market).sellersTaxReport.updateMany({
+      where: { marketId: market.marketId, sellerId, id, version, status: 'open' },
+      data: { status, refusal, closedAt: toDate(at), version: version + 1 },
+    });
+    return count === 1;
   }
 }

@@ -127,7 +127,9 @@ export async function forwardRound({ list, ours, deliver, seen, log = console.lo
       log(
         `${new Date().toISOString()} the API answered ${status || 'nothing'} to ${event.type} ` +
           `${event.id}; it is sent again` +
-          (status === 400 ? '. Start the API again: it may have another webhook secret' : ''),
+          (status === 400
+            ? '. The API has another webhook secret: start it again, or remove the Stripe webhooks keys on the Connections page'
+            : ''),
       );
     }
   }

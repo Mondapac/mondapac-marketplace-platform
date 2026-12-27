@@ -28,6 +28,33 @@ export interface OnboardingAreaDependencies {
 /** The most characters a postcode of any Market takes. */
 const POSTCODE_MAX_LENGTH = 16;
 
+/** Reads a typed postcode and says whether the Market takes sellers there; `postcode` as it is stored. */
+export async function placeOfPostcode(
+  deps: OnboardingAreaDependencies,
+  context: CallContext,
+  typed: unknown,
+): Promise<
+  Result<
+    { readonly answer: OnboardingAreaAnswer; readonly postcode: string },
+    OnboardingAreaFailure
+  >
+> {
+  const line = parseLine(typed, POSTCODE_MAX_LENGTH);
+  if (!line.ok) {
+    return err({ code: 'validation.failed', fields: [{ path: 'postcode', code: line.error }] });
+  }
+  const postcode = line.value;
+  const format = deps.addressFormats.formatOf(context.market);
+  if (format === null) return err({ code: 'sellers.unavailable' });
+  if (!new RegExp(format.postcodePattern, 'u').test(postcode)) {
+    return ok({ answer: 'unknown', postcode });
+  }
+  return failClosed(context, 'onboarding-area', async () => {
+    const area = await deps.areas.areaFor(context.market, postcode);
+    return { answer: area?.sellerOnboardingEnabled === true ? 'open' : 'not-yet', postcode };
+  });
+}
+
 /**
  * `sellers.onboarding-area` (seller sign-up journey PR 1.3): the postcode check of the public sell
  * page, before an account exists. Rule `anonymous`: the answer is public Market configuration.
@@ -56,16 +83,7 @@ export class OnboardingArea extends UseCase<
     context: CallContext,
     input: { readonly postcode: unknown },
   ): Promise<Result<OnboardingAreaAnswer, OnboardingAreaFailure>> {
-    const line = parseLine(input?.postcode, POSTCODE_MAX_LENGTH);
-    if (!line.ok) {
-      return err({ code: 'validation.failed', fields: [{ path: 'postcode', code: line.error }] });
-    }
-    const format = this.deps.addressFormats.formatOf(context.market);
-    if (format === null) return err({ code: 'sellers.unavailable' });
-    if (!new RegExp(format.postcodePattern, 'u').test(line.value)) return ok('unknown');
-    return failClosed(context, 'onboarding-area', async () => {
-      const area = await this.deps.areas.areaFor(context.market, line.value);
-      return area?.sellerOnboardingEnabled === true ? 'open' : 'not-yet';
-    });
+    const place = await placeOfPostcode(this.deps, context, input?.postcode);
+    return place.ok ? ok(place.value.answer) : place;
   }
 }

@@ -66,6 +66,7 @@ const counts: ReviewsWorkQueueCountReader = {
     record({ method: 'sellerUnanswered', market, sellerId, times: [staleBefore] }),
   moderationHeld: () => Promise.reject(new Error('not a seller queue')),
   moderationReported: () => Promise.reject(new Error('not a seller queue')),
+  moderationDisputed: () => Promise.reject(new Error('not a seller queue')),
 };
 const USE_CASES = [
   {

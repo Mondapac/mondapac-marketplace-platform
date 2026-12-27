@@ -473,6 +473,9 @@ Market's books against themselves. It changes no money and repairs nothing; it r
   after a worker starts, and a restart or a second worker can add a run (and a notice).
 - What to do: read the error lines, find the journals of that account, and pause the wallet if new
   mismatches appear. Never edit a balance by hand.
+- The same comparison is asked every night by `commission-payouts` for the admin page Money checks, through
+  `WalletMoneyCheckFacade.compareBooks` (system rule, use case `CompareWalletBooks`; accounting 1.4). It writes nothing
+  and answers ids, amounts and whether the whole book was read.
 
 ## Who may spend: the buyer's confirmation (marketing 3.1e, ADR-0066)
 
@@ -708,3 +711,84 @@ its expiry that the sweep has not closed yet is left out. The count carries no a
 - Fixed with it: a Status filter that the chosen tab does not hold made the API refuse the list (`outside-view`).
   The filter offers only the tab's statuses, and changing the tab drops a status the new one does not hold.
 - Not here: what the platform owes in credit, expiry totals and taking credit back (accounting PR 2.6).
+
+## The numbers of the wallet are admin settings (commission, payouts and money settings PR 6, 26 Dec 2026)
+
+Owner's request: the numbers are changed in the panel, not by a release. Seven values of the Market file (balance cap,
+promo expiry, the two caps of an admin, request expiry, "expiring soon", the confirmation limit) are now dated limits.
+Mechanism and reasons: ADR-0078. Not editable, on purpose: `minimumCardMinor` (the payment provider's limit) and
+`spendAtCheckout.enabled` (its own switch-on conditions).
+
+- **Tables.** `wallet.limit_versions`: one row per change, a chain per setting, never edited after its start, never deleted
+  (trigger). `wallet.limit_locks`: one row per Market that serialises the writes. The hard bounds, the 72 hours and the second
+  admin are in `domain/wallet-limits.ts` and in CHECKs; change both together, in a new migration.
+- **Reading.** Every flow asks `WalletLimitsReader.inForceAt(market, now)` in its own unit. No row: the file. A row outside
+  the bounds or a failed read throws, so no credit moves; there is no fallback.
+- **What waits.** Raising the balance cap, a cap of an admin or the confirmation limit, and any change of the promo expiry: 72 hours.
+  Raising a cap of an admin also needs a second Platform Administrator, because these two numbers decide when a credit needs
+  one; the 72 hours count from the approval. Both admins must have had the role for 3 days with two-step on, so one person
+  with a fresh second account cannot do it. Lowering, and the two display times, are at once.
+- **What a change does not touch.** The end date of credit already given, the expiry of a request already made, a balance
+  above a lower cap.
+- **Who hears of it.** Request, approval and cancel write an audit row, which is also a security event. Those three and the start send
+  `wallet.limit-changed.v1` (setting and news only, no amount); notifications tells every admin with `wallet.settings.view`.
+  The start has no request, so the job `wallet.announce-limits` finds it every 10 minutes and marks `announced_at`. The new
+  number counts from its start, whether or not the job ran. A start that nobody was told of for 7 days (the worker was down)
+  is no longer news and is not sent; the history shows it.
+- **Release.** API and worker nodes first, then the panel. Change no number until all of them run this version: an older node
+  reads the Market file.
+- **The page of a buyer** asks the confirmation limit through `ownSpendConfirmLimit`; checkout reads the same value.
+- The way back (`down.sql`) is refused once a change has started: it would bring back the numbers of the file unnoticed.
+
+## Settling a customer's credit before the account is deleted (27 Dec 2026)
+
+Any credit blocks the deletion of a buyer's account (customers, blocker `wallet-balance`), and the Privacy policy
+says support settles it with the buyer. `wallet.settle-credit` (`POST /wallet/admin/customers/:id/settlements`)
+does that: one admin, permission and step-up action `wallet.credit.settle`, a support ticket and the customer's
+agreement.
+
+- All or nothing. The admin sends the promo and refund amounts the screen showed; if the wallet holds anything else,
+  or credit is held for an order, nothing is settled (`wallet.balance-changed`, `wallet.credit-held`).
+- Promo credit is given up: `breakage_income`. Refund credit is the customer's own money: paid back outside the
+  wallet (`refund_clearing`, with the payment reference) or given up (`breakage_income`). No money moves here.
+- `wallet.credit_settlements` is insert-only, one row per settlement; each lot gets one journal of kind `settle`
+  that names it. A deferred check at commit compares the sum of the journals with the row; that the wallet is
+  emptied and holds nothing for an order is checked by the use case only, under the balance lock. `down.sql` refuses while a
+  settlement exists.
+- It works while the Market wallet is active, paused or frozen, not when it is off. A frozen customer wallet is refused.
+- A pending deletion that was blocked goes on by itself: its job retries. New credit before then (points, cashback)
+  blocks it again, and is settled again.
+- The payment reference must hold a letter and no run of 12 digits, so that no card or account number is stored.
+- Not here: taking back credit after fraud (FE-20261226-store-credit-take-back-fraud).
+- Release: migration, then every API node, then the panel and the site.
+
+### A second admin, a daily limit and an email (27 Dec 2026)
+
+Both had to be in before refund credit is granted or credit can be spent at checkout. Today only promo credit is granted.
+
+- Every settlement is a row of `wallet.credit_settlement_requests`: `settled` at once, or `pending` and then `approved`,
+  `rejected` or `expired`. One that is carried out has a row with the same id in `credit_settlements`.
+- The two caps are the ones of giving credit (`admin-issue-cap`, `admin-daily-cap`, dated limits). The refund part above the
+  issue cap, or all that the admin settled that day above the daily cap, waits for a second admin (`wallet.credit.approve`,
+  never the one who asked). Settling and giving are counted apart. A pending request expires as a credit request does
+  (`request-expiry-days`), by the job `expire-settlements`.
+- Approving makes every check again. If the balance changed, it is refused: reject it and ask again with the new amounts.
+  A disabled customer is refused too, because they would not get the email; the request can still be rejected. A mail that
+  is skipped for want of an address is logged as a warning (`credit-settled-mail.skipped`).
+- The two-step code is given for one thing: that customer with those amounts, or the approval or rejection of that
+  settlement. The refusal names it (`details.subject`).
+- A payment reference names one standing settlement (settled, pending or approved), whatever its case and punctuation. After a rejection or an
+  expiry it may be used again: the payment was really made.
+- One pending settlement per wallet.
+- `wallet.credit-settled.v1` carries the id only. notifications reads the amounts through `WALLET_SETTLEMENT_FACADE`
+  and sends `notifications.credit-settled` to the address of that moment.
+- So that the address still exists then, the deletion of an account waits 24 hours after its last settlement
+  (`SETTLED_WAIT_HOURS`, customers); the job tries again by itself. If the wallet cannot answer, the deletion waits too.
+- The panel has a short queue (`/store-credit/settlements`), not a super list: one per customer, each expires, at most 50
+  shown. A history of all settlements is FE-20261227-store-credit-settlements-list.
+- A journal now takes its postings only in the transaction that wrote it (FE-20261227-wallet-seal-journal-postings).
+- Before the release this must find no row, else the migration stops (a payment named by two settlements):
+  `SELECT market_id, regexp_replace(lower(payment_reference), '[^a-z0-9]', '', 'g') AS key, count(*) FROM wallet.credit_settlements WHERE payment_reference IS NOT NULL GROUP BY 1, 2 HAVING count(*) > 1;`
+- Release, in this order: migration, every worker, every API node, the panel. An older worker knows no subscriber for
+  `credit-settled` (that email would be lost) and no 24-hour wait. An API node of the release before cannot settle after the
+  migration (refused, nothing written). A role that settles or decides needs `wallet.credit.view` too.

@@ -1,11 +1,11 @@
 {
   "id": "FE-20261226-order-reference-in-holds-and-ledger",
   "area": "orders",
-  "title": "Order references in payout holds and in the ledger lists",
-  "desc": "The payout holds on a seller's page and the ledger lists still show short ids of seller orders, and the hold form asks for a full seller order id. Show the reference through the port OrderLabels of commission-payouts, and take a reference in the form.",
+  "title": "Order references in payout holds and in a seller's ledger",
+  "desc": "The payout holds and the ledger on a seller's page still show short ids of orders, and the hold form asks for a full seller order id. The Ledger page of every seller already shows the reference (accounting PR 2.3). Show it here too through the port OrderLabels of commission-payouts, and take a reference in the form. Done on the Held money page (accounting PR 2.2, 27 Dec 2026); the seller page's holds, its hold form and the ledger lists are left.",
   "src": "Accounting PR 0.2",
   "date": "2026-12-26",
-  "trig": "with the Held money and Ledger pages of the accounting plan",
+  "trig": "with the next change of the payout holds or the ledger on a seller's page",
   "prio": "متوسط",
   "status": "موکول"
 }

@@ -34,6 +34,7 @@ const connectionsWith = (keys: Readonly<Record<string, string>>): Connections =>
           overlap: null,
         };
   },
+  siteStateOf: () => ({ source: 'none', revision: 'none', reason: 'not-set' }),
   signedWith: () => false,
 });
 

@@ -162,7 +162,7 @@ export class AdminProgramController {
     summary: 'Publish the points program as its next version (admin)',
     description:
       'Needs loyalty.program.publish and a fresh two-step code; refused in an acting-as session. ' +
-      'A change that takes something away from buyers starts 60 days later or more; one that takes ' +
+      'A change that takes something away from buyers starts `noticeDays` later or more; one that takes ' +
       'missions away starts with a month. The same program again changes nothing. Audited.',
   })
   @ApiHeader(CSRF)

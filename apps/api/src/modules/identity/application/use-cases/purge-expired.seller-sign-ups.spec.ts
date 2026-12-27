@@ -43,6 +43,7 @@ describe.each(TEST_MARKETS)('the purge of seller sign-up requests in market %s',
       invitations: fakes.invitationRepository,
       sellerSignUps: fakes.sellerSignUpRepository,
       sellerSignUpJourneys: fakes.sellerSignUpJourneyRepository,
+      retention: fakes.retention,
       policy,
       clock: new FixedClock(NOW),
     }).execute(testCallContext(market, 'system', 'seller-sign-up-purge-1'), {});

@@ -69,9 +69,13 @@ import { CONNECTION_SERVICES } from './services';
     },
     {
       provide: ConnectionTester,
-      inject: [CONNECTION_FETCH, MarketRegistry, CLOCK],
-      useFactory: (fetchImpl: ConnectionFetch, markets: MarketRegistry, clock: Clock) =>
-        new ConnectionTester(fetchImpl, markets, clock),
+      inject: [CONNECTION_FETCH, MarketRegistry, CLOCK, APP_CONFIG],
+      useFactory: (
+        fetchImpl: ConnectionFetch,
+        markets: MarketRegistry,
+        clock: Clock,
+        config: AppConfig,
+      ) => new ConnectionTester(fetchImpl, markets, clock, config),
     },
     { provide: CONNECTIONS, useExisting: LiveConnections },
   ],

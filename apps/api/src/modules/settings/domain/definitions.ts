@@ -302,6 +302,13 @@ export const REVIEWS_REPLY_EDIT_WINDOW_CODE = 'reviews-reply-edit-window-days';
 export const REVIEWS_REPLY_MAX_CODE = 'reviews-reply-max-length';
 /** Whether a store may report a review to the moderators. */
 export const REVIEWS_SELLER_REPORT_CODE = 'reviews-seller-report';
+/**
+ * The lawyer's answer 15 (26 December 2026): whether a review that describes an illness, which the
+ * store says is not true, is hidden until a person has checked it, and in how many hours the check
+ * is due (1 to 168). Off: such a report is like any other, and the review stays.
+ */
+export const REVIEWS_HIDE_DISPUTED_ILLNESS_CODE = 'reviews-hide-disputed-illness';
+export const REVIEWS_DISPUTED_ILLNESS_HOURS_CODE = 'reviews-disputed-illness-check-hours';
 export const REVIEWS_ON_OFF_VALUES = ['on', 'off'] as const;
 
 // Reviews v2 phase 0, PR 1b (settings proposal section 2.2 and 2.3).
@@ -411,6 +418,7 @@ export const REVIEWS_BOUNDS = {
   [REVIEWS_BUYER_REPORT_THRESHOLD_CODE]: { min: 1, max: 10 },
   [REVIEWS_QUICK_TAGS_MAX_CODE]: { min: 1, max: 8 },
   [REVIEWS_PHOTOS_MAX_CODE]: { min: 1, max: 3 },
+  [REVIEWS_DISPUTED_ILLNESS_HOURS_CODE]: { min: 1, max: 168 },
 } as const satisfies Readonly<Record<string, IntegerBounds>>;
 
 /** Every code of the Reviews page's tabs, as the page shows and saves them (not the stop). */
@@ -452,6 +460,8 @@ export const REVIEWS_CODES: readonly string[] = Object.freeze([
   ...REVIEWS_QUICK_TAGS.map(reviewsQuickTagCode),
   REVIEWS_PHOTOS_CODE,
   REVIEWS_PHOTOS_MAX_CODE,
+  REVIEWS_HIDE_DISPUTED_ILLNESS_CODE,
+  REVIEWS_DISPUTED_ILLNESS_HOURS_CODE,
 ]);
 
 /** Every reviews code the facade answers, the emergency stop included. */
@@ -1222,6 +1232,11 @@ const COURIER_SWITCHES = {
 } as const;
 export const courierSwitchCode = (courier: string): string => `courier-${courier}`;
 export const COURIER_SWITCH_CODES: readonly string[] = Object.freeze(Object.keys(COURIER_SWITCHES));
+/**
+ * Whether the Market's email goes out through Amazon SES (Connections PR 9). Off: it goes the way it
+ * went before there was a switch. `platform/mail` reads it through `LiveMailSendingSwitch`.
+ */
+export const MAIL_SENDING_CODE = 'mail-sending-ses';
 /** The Seller sign-up page (Settings › Sellers). */
 export const SELLER_SIGN_UP_CODES: readonly string[] = [
   SELLER_SIGN_UP_CODE,
@@ -1233,21 +1248,14 @@ export const SELLER_SIGN_UP_CODES: readonly string[] = [
  * The Tax settings page (ADR-0073 decision 6.2; tax section PR 1.1). Dated facts of tax (rates, GST
  * statuses, adviser answers) are never here.
  *
- * The first three are ordinary settings. A Market without a row of the threshold uses its own Market
- * config value (`tax.sellerThresholdMinor`); `none`: no seller is warned.
+ * The threshold and percentage of the sellers' warning left this page with PR 4.2: they are the law and
+ * tax rule `seller-registration-warning` (ADR-0076). Nothing ever read their rows.
  */
-export const TAX_SELLER_THRESHOLD_CODE = 'tax-seller-threshold';
-export const TAX_SELLER_THRESHOLD_NONE = 'none';
-/** From what share of the threshold a seller is warned. */
-export const TAX_SELLER_WARNING_PERCENT_CODE = 'tax-seller-warning-percent';
 /** The period a tax report opens on. */
 export const TAX_REPORT_PERIOD_CODE = 'tax-report-period';
 export const TAX_REPORT_PERIOD_VALUES = ['month', 'quarter'] as const;
-export const TAX_PAGE_CODES: readonly string[] = Object.freeze([
-  TAX_SELLER_THRESHOLD_CODE,
-  TAX_SELLER_WARNING_PERCENT_CODE,
-  TAX_REPORT_PERIOD_CODE,
-]);
+export type TaxReportPeriod = (typeof TAX_REPORT_PERIOD_VALUES)[number];
+export const TAX_PAGE_CODES: readonly string[] = Object.freeze([TAX_REPORT_PERIOD_CODE]);
 
 /**
  * The tax controls (decision 10): changed only through a stored proposal, a reason and a two-step
@@ -1264,22 +1272,6 @@ export const TAX_CONTROL_CODES: readonly string[] = Object.freeze([
 ]);
 
 const TAX_DEFINITIONS: readonly SettingDefinition[] = [
-  {
-    code: TAX_SELLER_THRESHOLD_CODE,
-    label: 'Tax: seller warning threshold',
-    values: [TAX_SELLER_THRESHOLD_NONE],
-    pattern: MONEY_VALUE,
-    defaultValue: TAX_SELLER_THRESHOLD_NONE,
-    safeValue: TAX_SELLER_THRESHOLD_NONE,
-  },
-  {
-    code: TAX_SELLER_WARNING_PERCENT_CODE,
-    label: 'Tax: seller warning from percent of the threshold',
-    values: [],
-    integer: { min: 50, max: 100 },
-    defaultValue: '80',
-    safeValue: '80',
-  },
   {
     code: TAX_REPORT_PERIOD_CODE,
     label: 'Tax: report period',
@@ -1457,7 +1449,12 @@ export const ADMIN_ALERT_KINDS = [
   'slider-alert',
   'campaign-budget-alert',
   'mail-text-changed',
+  'commission-change',
+  'seller-setting-change',
+  'law-rule-risk',
+  'wallet-limit-changed',
   'connection-changed',
+  'mail-delivery-problem',
 ] as const;
 export type AdminAlertKind = (typeof ADMIN_ALERT_KINDS)[number];
 
@@ -2291,6 +2288,22 @@ export const SETTING_DEFINITIONS: readonly SettingDefinition[] = Object.freeze([
     defaultValue: 'on',
     safeValue,
   })),
+  // A disputed illness. Reviews fail closed on an unreadable store, so the safe values keep the defaults.
+  {
+    code: REVIEWS_HIDE_DISPUTED_ILLNESS_CODE,
+    label: 'Hide a disputed illness review until it is checked',
+    values: REVIEWS_ON_OFF_VALUES,
+    defaultValue: 'on',
+    safeValue: 'on',
+  },
+  {
+    code: REVIEWS_DISPUTED_ILLNESS_HOURS_CODE,
+    label: 'Disputed illness review: hours to check it',
+    values: [] as readonly string[],
+    integer: REVIEWS_BOUNDS[REVIEWS_DISPUTED_ILLNESS_HOURS_CODE],
+    defaultValue: '48',
+    safeValue: '48',
+  },
   // Phase 3: buyer reports. Reviews fail closed on an unreadable store, so the safe values only
   // keep today's defaults: two buyers, every reason offered.
   {
@@ -2530,6 +2543,13 @@ export const SETTING_DEFINITIONS: readonly SettingDefinition[] = Object.freeze([
     defaultValue: '2',
     // Shown, so that an admin can save over it; the strict read promises no time.
     safeValue: '2',
+  },
+  {
+    code: MAIL_SENDING_CODE,
+    label: 'Send email through Amazon SES',
+    values: SELLER_SIGN_UP_VALUES,
+    defaultValue: 'off',
+    safeValue: 'off',
   },
   {
     code: SELLER_REGISTER_LOOKUP_CODE,

@@ -44,6 +44,7 @@ export class OrderNoticeQuery extends UseCase<
           orderId: order.id,
           reference: formatOrderReference(order.reference),
           accountId: order.accountId,
+          placedAt: order.createdAt,
           sellerOrders: order.sellerOrders.map((sellerOrder) => ({
             sellerOrderId: sellerOrder.id,
             reference: formatSellerOrderReference(order.reference, sellerOrder.position),

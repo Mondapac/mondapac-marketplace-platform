@@ -157,7 +157,7 @@ interface Checked {
  *    approval (ADR-0071 decision 2), else `seller.not-eligible`. A seller that prepares sets the
  *    regular price of an own product nobody has seen yet, and of nothing else
  *    ({@link refusalCause}). Such a price reaches no queue: it is not held for a jump and its
- *    first-price check raises no review flag.
+ *    first-price check raises its review flag at the publication only.
  * 2. Input, then the Market's currency and limits (`PriceAmount`): no Offer data is read yet.
  * 3. Ownership, before any unit: one call of catalog's `offerSellUnits` (CF1) through the
  *    {@link OfferSellUnitsSource} port. Absent (unknown or another Market), not the actor's
@@ -513,8 +513,8 @@ export class SetRegularPrice extends UseCase<
             ? 'outside'
             : 'within';
     const postReview = outcome === 'no-reference' || outcome === 'reference-unavailable';
-    // A product prepared before the seller's approval is private: no admin list hears of it. The
-    // stored check keeps its reason, wanted and not sent.
+    // A product prepared before the seller's approval is private: no admin list hears of it yet. The
+    // stored check keeps its reason, and `pricing.refer-published-offer` sends it at publication.
     const flagged = postReview && !beforeApproval;
     const referenceMinor =
       measured.kind === 'reference' ? referenceAmountMinor(measured.reference) : null;

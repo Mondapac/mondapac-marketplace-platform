@@ -3,6 +3,7 @@ import type { CallContext } from '@mondapac/shared-kernel';
 import type { Request } from 'express';
 import { conflictDetails } from '../../../platform/audit/change-trail';
 import { ACCESS_DENIED_STATUS } from '../../../platform/authz';
+import { LIMIT_STATUS } from '../../../platform/dated-limits';
 
 // The parts of a wallet route that every route shares: the error format
 // `{ statusCode, code, details? }`, the closed JSON body and the status of each refusal.
@@ -27,6 +28,16 @@ export const WALLET_STATUS: Readonly<Record<string, number>> = Object.freeze({
   'wallet.credit-request-decided': 409,
   'wallet.credit-request-expired': 409,
   'wallet.approver-is-requester': 403,
+  // The settlement of a customer's credit before their account is deleted.
+  'wallet.balance-changed': 409,
+  'wallet.credit-held': 409,
+  'wallet.settlement-pending': 409,
+  'wallet.payment-reference-used': 409,
+  'wallet.settlement-not-found': 404,
+  'wallet.settlement-decided': 409,
+  'wallet.settlement-expired': 409,
+  // The wallet's numbers (commission, payouts and money settings, PR 6).
+  ...LIMIT_STATUS,
   // The super list export (list 24).
   'batch.too-large': 413,
 });
@@ -92,7 +103,10 @@ export function refusal(
     });
   }
   if (typeof error.actionKey === 'string') {
-    return fail(status, error.code, { actionKey: error.actionKey });
+    return fail(status, error.code, {
+      actionKey: error.actionKey,
+      ...(typeof error.subject === 'string' ? { subject: error.subject } : {}),
+    });
   }
   const conflict = conflictDetails(error);
   if (conflict !== undefined) return fail(status, error.code, conflict);

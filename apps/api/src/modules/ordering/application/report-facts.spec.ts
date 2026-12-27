@@ -1,5 +1,6 @@
 import { Temporal } from '@mondapac/shared-kernel';
-import { reportAmount, shippedOnTimeOf } from './report-facts';
+import type { OrderState, SellerOrder } from '../domain/order';
+import { reportAmount, sellerOrderReportFacts, shippedOnTimeOf } from './report-facts';
 
 const PAID = Temporal.Instant.from('2026-11-22T00:00:00Z');
 const promise = {
@@ -16,6 +17,52 @@ describe('reportAmount', () => {
     expect(reportAmount(1100n, 100n, true)).toEqual({ amount: 1100n, tax: 100n });
     expect(reportAmount(1000n, 150n, false)).toEqual({ amount: 1150n, tax: 150n });
     expect(reportAmount(500n, null, null)).toEqual({ amount: 500n, tax: 0n });
+  });
+});
+
+describe("Mondapac's own tax on a seller order", () => {
+  const factOf = (part: Partial<SellerOrder>, platformRegistered: boolean | null) => {
+    const sellerOrder = {
+      ...promise,
+      shipping: 1100n,
+      shippingDiscount: 0n,
+      shippingTax: 100n,
+      shippingTaxInclusive: true,
+      sellerRegistered: null,
+      ...part,
+    } as SellerOrder;
+    const order = {
+      status: 'pending-payment',
+      total: { amount: 0n, currency: 'AUD' },
+      lines: [],
+      sellerOrders: [sellerOrder],
+      platformRegistered,
+    } as unknown as OrderState;
+    return sellerOrderReportFacts(order, sellerOrder, PAID);
+  };
+
+  it.each([
+    ['a saved tax', { shippingTax: 100n }, true, 100n],
+    ['a saved tax of 0', { shippingTax: 0n }, true, 0n],
+    ['no saved tax', { shippingTax: null, shippingTaxInclusive: null }, false, 0n],
+    [
+      'no saved tax on a delivery that cost nothing',
+      { shippingTax: null, shippingTaxInclusive: null, shippingDiscount: 1100n },
+      true,
+      0n,
+    ],
+  ])('tells %s', (_name, part, recorded, tax) => {
+    const fact = factOf(part, null);
+    expect(fact.shippingTaxRecorded).toBe(recorded);
+    expect(fact.shipping.tax).toBe(tax);
+  });
+
+  it('hands over the registration frozen on the order, unknown as unknown', () => {
+    expect([true, false, null].map((own) => factOf({}, own).platformRegistered)).toEqual([
+      true,
+      false,
+      null,
+    ]);
   });
 });
 

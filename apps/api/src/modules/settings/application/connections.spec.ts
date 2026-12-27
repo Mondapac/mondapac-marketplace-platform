@@ -46,6 +46,7 @@ import { SETTINGS_AUDIT_ACTIONS } from '../domain/audit';
 import { CONNECTION_CHANGE_ACTIONS, CONNECTION_SERVICE_CODES } from '../domain/events';
 import type { ConnectionsDependencies } from './connections';
 import { ApplyConnectionDraft } from './use-cases/apply-connection-draft.use-case';
+import { ConfirmConnectionAccount } from './use-cases/confirm-connection-account.use-case';
 import { DraftConnection } from './use-cases/draft-connection.use-case';
 import { EraseExpiredConnections } from './use-cases/erase-expired-connections.use-case';
 import { MarkConnectionLeaked } from './use-cases/mark-connection-leaked.use-case';
@@ -195,6 +196,7 @@ describe.each(TEST_MARKETS)('the Connections page in market %s', (code) => {
       testLimit: { take: () => Promise.reject(new Error('not tested here')) },
       switches: new Map(),
       markets,
+      config: {} as AppConfig,
       startedAt: T0,
     };
   };
@@ -246,6 +248,7 @@ describe.each(TEST_MARKETS)('the Connections page in market %s', (code) => {
     restore: RestoreConnection,
     remove: RemoveConnection,
     leaked: MarkConnectionLeaked,
+    confirm: ConfirmConnectionAccount,
   } as const;
   const run = (
     command: keyof typeof commands,
@@ -341,6 +344,13 @@ describe.each(TEST_MARKETS)('the Connections page in market %s', (code) => {
         refused('settings.connection-draft-not-found'),
       );
     }
+  });
+
+  it('takes no key while the server lacks what the service needs, and says so on the page', async () => {
+    build({ service: { ...SERVICE, isServerReady: () => false } });
+    const blockedBy = 'settings.connection-server-not-ready';
+    expect(await row()).toMatchObject({ blockedBy });
+    expect(await draft({ guid: GUID(1), word: WORD })).toMatchObject(refused(blockedBy));
   });
 
   it('refuses a draft and a command made against an older version', async () => {
@@ -531,6 +541,20 @@ describe.each(TEST_MARKETS)('the Connections page in market %s', (code) => {
     expect((await draft(live)).ok).toBe(true);
   });
 
+  it('saves and restores nothing while the server is not told which account is ours', async () => {
+    await save(1);
+    await save(2, 1);
+    build({ service: { ...SERVICE, canSave: () => false } });
+    await live.refresh();
+    expect((await row()).blockedBy).toBe('settings.connection-account-not-set');
+    const blocked = refused('settings.connection-account-not-set');
+    expect(await draft({ guid: GUID(3) }, 2)).toMatchObject(blocked);
+    expect(await confirmed('restore')).toMatchObject(blocked);
+    // What it already uses goes on, and can be taken away.
+    expect(inUse()).toBe(GUID(2));
+    expect((await confirmed('remove')).ok).toBe(true);
+  });
+
   it('saves and restores no set for the whole site while more than one Market is hosted, but takes one away', async () => {
     const site: ConnectionService = { ...SERVICE, scope: 'site' };
     build({ service: site });
@@ -550,6 +574,22 @@ describe.each(TEST_MARKETS)('the Connections page in market %s', (code) => {
     }
     expect(inUse()).toBe(GUID(2));
     expect((await confirmed('leaked')).ok).toBe(true);
+    expect(inUse()).toBe('removed');
+  });
+
+  it("leaves the server's value for the whole site in use while more than one Market is hosted", async () => {
+    const values = { guid: GUID(8), word: WORD };
+    const site: ConnectionService = { ...SERVICE, scope: 'site', serverValues: () => values };
+    build({ service: site, both: true });
+    for (const command of ['remove', 'leaked'] as const) {
+      expect(await confirmed(command)).toMatchObject(
+        refused('settings.connection-shared-by-markets'),
+      );
+    }
+    expect(inUse()).toBe(GUID(8));
+    // With one Market it can be taken away, as before.
+    build({ service: site });
+    expect((await confirmed('remove')).ok).toBe(true);
     expect(inUse()).toBe('removed');
   });
 
@@ -601,6 +641,114 @@ describe.each(TEST_MARKETS)('the Connections page in market %s', (code) => {
     expect(await erase()).toEqual(ok({ erased: 0 }));
     const kept = [...store.sets.values()].filter(({ sealed }) => sealed !== null);
     expect(kept.map(({ hints }) => hints.guid)).toEqual(['0002']);
+  });
+
+  describe('a service whose account an admin confirms', () => {
+    const OURS: ConnectionService = { ...SERVICE, accountConfirmation: true };
+    beforeEach(() => build({ service: OURS }));
+
+    it('uses a key only after the code of exactly that confirmation, and asks again for a new one', async () => {
+      await save(1);
+      expect(inUse()).toBe('unconfirmed');
+      expect(await row()).toMatchObject({
+        ...{ source: 'panel', reason: null, needsAccount: true, accountConfirmed: false },
+      });
+      // Neither no code nor the code of another action or version opens it.
+      prove('restore:abn-lookup:1');
+      prove('confirm:abn-lookup:0');
+      expect(await run('confirm', 1)).toMatchObject(refused('second-factor.required'));
+      expect(inUse()).toBe('unconfirmed');
+      expect(await confirmed('confirm')).toEqual(ok({ service: 'abn-lookup', version: 2 }));
+      expect(inUse()).toBe(GUID(1));
+      expect(await row()).toMatchObject({ accountConfirmed: true, lastAction: 'confirmed' });
+      expect(await confirmed('confirm')).toMatchObject(
+        refused('settings.connection-nothing-to-confirm'),
+      );
+
+      // A new key closes the service at once.
+      await save(2, 2);
+      expect(inUse()).toBe('unconfirmed');
+      expect(events.map(({ payload }) => (payload as { action: string }).action)).toEqual([
+        ...['saved', 'confirmed', 'replaced'],
+      ]);
+    });
+
+    it('opens a restored key that was confirmed before, and no other', async () => {
+      await save(1);
+      await confirmed('confirm');
+      await save(2, 2);
+      expect((await confirmed('restore')).ok).toBe(true);
+      expect(inUse()).toBe(GUID(1));
+      expect((await confirmed('restore')).ok).toBe(true);
+      expect(inUse()).toBe('unconfirmed');
+      // Confirming the second one leaves the first unconfirmed again, and its end where it was.
+      const until = (await row()).restorableUntil!.toString();
+      clock.set(T0.add({ hours: 1 }));
+      await confirmed('confirm');
+      expect((await row()).restorableUntil!.toString()).toBe(until);
+      await confirmed('restore');
+      expect(inUse()).toBe('unconfirmed');
+    });
+
+    it('has nothing to confirm without a key of the panel, and refuses what may not confirm', async () => {
+      expect(await row()).toMatchObject({ needsAccount: true, accountConfirmed: null });
+      expect(await confirmed('confirm')).toMatchObject(
+        refused('settings.connection-nothing-to-confirm'),
+      );
+      await save(1);
+      for (const context of [by(SARA, 'seller'), by(SARA, 'admin', true)]) {
+        prove('confirm:abn-lookup:1');
+        expect((await run('confirm', 1, context)).ok).toBe(false);
+      }
+      expect(await run('confirm', 0)).toMatchObject(refused('settings.conflict'));
+      await confirmed('remove');
+      expect(await confirmed('confirm')).toMatchObject(
+        refused('settings.connection-nothing-to-confirm'),
+      );
+      // A service that does not ask for it.
+      build();
+      await save(3, 2);
+      expect(await row()).toMatchObject({ needsAccount: false, accountConfirmed: null });
+      expect(await confirmed('confirm')).toMatchObject(
+        refused('settings.connection-nothing-to-confirm'),
+      );
+    });
+
+    it('uses the server value as before, which nobody confirms here', async () => {
+      build({ service: { ...OURS, serverValues: () => ({ guid: GUID(8), word: WORD }) } });
+      expect(inUse()).toBe('starting');
+      expect(await row()).toMatchObject({ source: 'server', accountConfirmed: null });
+      expect(inUse()).toBe(GUID(8));
+      expect(await confirmed('confirm')).toMatchObject(
+        refused('settings.connection-nothing-to-confirm'),
+      );
+    });
+  });
+
+  it('hides a service that this server may not use, and only takes its stored key away', async () => {
+    await save(1);
+    const away: ConnectionService = { ...SERVICE, offered: () => false };
+    build({ service: away });
+    expect(await row()).toMatchObject({
+      ...{ source: 'none', reason: 'not-offered', testable: false },
+      blockedBy: 'settings.connection-not-offered',
+    });
+    expect(inUse()).toBe('not-offered');
+    const no = refused('settings.connection-not-offered');
+    expect(await draft({ guid: GUID(2), word: WORD }, 1)).toMatchObject(no);
+    expect(await confirmed('restore')).toMatchObject(no);
+    expect(await confirmed('confirm')).toMatchObject(no);
+    expect((await confirmed('leaked')).ok).toBe(true);
+    expect((await view()).services).toEqual([]);
+  });
+
+  it('takes the server value of a service that this server may not use away too', async () => {
+    const serverValues = () => ({ guid: GUID(8), word: WORD });
+    build({ service: { ...SERVICE, serverValues, offered: () => false } });
+    expect(await row()).toMatchObject({ source: 'none', reason: 'not-offered', version: 0 });
+    expect(inUse()).toBe('not-offered');
+    expect((await confirmed('leaked')).ok).toBe(true);
+    expect((await view()).services).toEqual([]);
   });
 
   it('writes who did what, tells the admins, and puts no value anywhere', async () => {

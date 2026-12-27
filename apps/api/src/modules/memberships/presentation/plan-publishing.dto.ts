@@ -92,6 +92,8 @@ export class PublishCheckBody {
   everyoneElse!: boolean;
   @ApiProperty({ ...NULLABLE_DATE, description: 'Null: it may start now' })
   earliestStart!: string | null;
+  @ApiProperty({ description: 'Days members are told before (the law and tax rule `plan-notice`)' })
+  noticeDays!: number;
   @ApiProperty({ example: 'Australia/Brisbane' }) timeZone!: string;
   @ApiProperty() canApplyToMembers!: boolean;
   @ApiProperty({ description: 'A second person reviews it in System requests' })
@@ -108,6 +110,7 @@ export const publishCheckBody = (view: PublishCheckView): PublishCheckBody => ({
   members: view.members.count,
   everyoneElse: view.members.everyoneElse,
   earliestStart: view.earliestStart?.toString({ smallestUnit: 'second' }) ?? null,
+  noticeDays: view.noticeDays,
   timeZone: view.timeZone,
   canApplyToMembers: view.canApplyToMembers,
   reviewed: view.reviewed,

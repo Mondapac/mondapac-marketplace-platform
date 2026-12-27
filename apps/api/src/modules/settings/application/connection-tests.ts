@@ -64,9 +64,10 @@ export async function countedTest(
 export function stoppedBy(
   outcome: ConnectionCheckOutcome | null,
   acceptUnchecked: unknown,
+  { mustAnswer }: Pick<ConnectionService, 'mustAnswer'>,
 ): ConnectionTestFailure | null {
   if (outcome === 'refused') return { code: 'settings.connection-refused' };
-  if (outcome === 'no-answer' && acceptUnchecked !== true) {
+  if (outcome === 'no-answer' && (acceptUnchecked !== true || mustAnswer === true)) {
     return { code: 'settings.connection-no-answer' };
   }
   return null;
@@ -77,8 +78,9 @@ export const stillCounts = (
   check: ConnectionCheckRecord | undefined,
   now: Temporal.Instant,
   acceptUnchecked: unknown,
+  service: Pick<ConnectionService, 'mustAnswer'>,
 ): boolean =>
   check !== undefined &&
-  stoppedBy(check.outcome, acceptUnchecked) === null &&
+  stoppedBy(check.outcome, acceptUnchecked, service) === null &&
   check.checkedAt.add({ minutes: CONNECTION_TEST_FRESH_MINUTES }).epochMilliseconds >
     now.epochMilliseconds;

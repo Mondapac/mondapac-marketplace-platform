@@ -22,7 +22,7 @@ const pagesOf = (...keys: string[]) =>
   visibleNavItems({ items: analyticsNavItems(all) }, new Set(keys)).map((item) => item.id);
 
 describe('the Analytics pages', () => {
-  it('lists the nine pages in menu order, each with a name for the menu and for the palette', () => {
+  it('lists the ten pages in menu order, each with a name for the menu and for the palette', () => {
     const items = analyticsNavItems(all);
     expect(items.map((item) => label(item.labelKey))).toEqual([
       'Sales',
@@ -34,10 +34,11 @@ describe('the Analytics pages', () => {
       'Customers',
       'Marketing',
       'Finance',
+      'Tax',
     ]);
     const names = items.map((item) => label(item.paletteLabelKey ?? ''));
     expect(names[0]).toBe('Sales analytics');
-    expect(new Set(names).size).toBe(9);
+    expect(new Set(names).size).toBe(10);
     expect(names.every((name) => name.endsWith(' analytics'))).toBe(true);
   });
 
@@ -73,6 +74,9 @@ describe('the Analytics pages', () => {
     expect(pagesOf('certification.seller-certificate.view')).toEqual(['analytics-catalogue']);
     expect(pagesOf('reviews.settings.view')).toEqual(['analytics-customers']);
     expect(pagesOf('sellers.seller.view')).toEqual(['analytics-sellers']);
+    expect(pagesOf('reporting.tax-report.view')).toEqual(['analytics-tax']);
+    // The names of the sellers and the files open nothing alone.
+    expect(pagesOf('reporting.tax-report-sellers.view', 'reporting.tax-report.export')).toEqual([]);
   });
 
   it('does not open a page with half of the keys a card needs together', () => {
@@ -125,6 +129,7 @@ describe('the pages of the dashboard highlights', () => {
     ['customers', [ORDERS]],
     ['marketing', [MONEY, PROMOTIONS]],
     ['finance', [DISPUTES, ORDERS]],
+    ['tax', ['reporting.tax-report.view']],
   ])('shows %s with the keys of its figure and with none of them missing', (id, keys) => {
     expect(ids(...keys)).toContain(id);
     for (const missing of keys) {

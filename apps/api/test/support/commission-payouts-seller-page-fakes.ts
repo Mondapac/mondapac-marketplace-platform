@@ -7,6 +7,8 @@ import {
 } from '../../src/modules/commission-payouts/application/seller-page-lists-flow';
 import { ExceljsSheetWriter } from '../../src/platform/list-export';
 import type { PayoutHoldRecord } from '../../src/modules/commission-payouts/application/ports/payout-hold.repository';
+import type { MarketLedgerReader } from '../../src/modules/commission-payouts/application/ports/market-ledger.reader';
+import type { MarketLedgerFilter } from '../../src/modules/commission-payouts/domain/market-ledger-list';
 import type { SellerPageListReader } from '../../src/modules/commission-payouts/application/ports/seller-page-list.reader';
 import type { LedgerEntry } from '../../src/modules/commission-payouts/domain/ledger';
 import type {
@@ -28,8 +30,7 @@ const within = (at: Temporal.Instant, from: Temporal.Instant | null, to: Tempora
   (from === null || Temporal.Instant.compare(at, from) >= 0) &&
   (to === null || Temporal.Instant.compare(at, to) < 0);
 
-function ledgerMatches(entry: LedgerEntry, filter: LedgerListFilter): boolean {
-  if (entry.sellerId !== filter.sellerId) return false;
+function ledgerMatches(entry: LedgerEntry, filter: Omit<LedgerListFilter, 'sellerId'>): boolean {
   if (filter.kinds !== null && !filter.kinds.includes(entry.kind)) return false;
   if (
     filter.reference !== null &&
@@ -107,7 +108,7 @@ export class MemorySellerPageLists implements SellerPageListReader {
   #ledger(market: MarketContext, filter: LedgerListFilter, sort: LedgerSort) {
     this.reads += 1;
     return this.ledgerRows(market)
-      .filter((entry) => ledgerMatches(entry, filter))
+      .filter((entry) => entry.sellerId === filter.sellerId && ledgerMatches(entry, filter))
       .sort((a, b) => ledgerCompare(a, b, sort));
   }
 
@@ -239,3 +240,62 @@ export const holdsOf =
     [...holds.rows.entries()]
       .filter(([k]) => k.startsWith(`${market.marketId}:`))
       .map(([, hold]) => hold);
+
+/** The Market-wide Ledger page's reader over the rows a test keeps. */
+export class MemoryMarketLedger implements MarketLedgerReader {
+  /** The name of every read, so a test can see what was (not) asked of the database. */
+  readonly reads: string[] = [];
+
+  constructor(private readonly rows: (market: MarketContext) => readonly LedgerEntry[]) {}
+
+  #matching(market: MarketContext, filter: MarketLedgerFilter, sort: LedgerSort) {
+    return this.rows(market)
+      .filter(
+        (entry) =>
+          (filter.sellerIds === null || filter.sellerIds.includes(entry.sellerId)) &&
+          ledgerMatches(entry, filter),
+      )
+      .sort((a, b) => ledgerCompare(a, b, sort));
+  }
+
+  page(
+    market: MarketContext,
+    filter: MarketLedgerFilter,
+    sort: LedgerSort,
+    offset: number,
+    limit: number,
+    after: LedgerListCursor | null = null,
+  ) {
+    this.reads.push('page');
+    return Promise.resolve(
+      this.#matching(market, filter, sort)
+        .filter((entry) => {
+          if (after === null) return true;
+          const at = Temporal.Instant.compare(entry.recordedAt, after.recordedAt);
+          return at < 0 || (at === 0 && entry.id < after.entryId);
+        })
+        .slice(offset, offset + limit),
+    );
+  }
+
+  ids(market: MarketContext, filter: MarketLedgerFilter, sort: LedgerSort, limit: number) {
+    this.reads.push('ids');
+    return Promise.resolve(
+      this.#matching(market, filter, sort)
+        .slice(0, limit)
+        .map((entry) => entry.id),
+    );
+  }
+
+  count(market: MarketContext, filter: MarketLedgerFilter) {
+    this.reads.push('count');
+    return Promise.resolve(
+      this.#matching(market, filter, { key: 'recorded', direction: 'desc' }).length,
+    );
+  }
+
+  byIds(market: MarketContext, ids: readonly Id<'LedgerEntry'>[]) {
+    this.reads.push('byIds');
+    return Promise.resolve(this.rows(market).filter((entry) => ids.includes(entry.id)));
+  }
+}

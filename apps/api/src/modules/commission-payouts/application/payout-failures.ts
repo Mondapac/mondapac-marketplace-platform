@@ -39,7 +39,7 @@ export class PayoutFailuresUnrecordedError extends Error {
 export interface PayoutFailure {
   readonly sellerId: Id<'Seller'>;
   readonly payoutId?: Id<'Payout'>;
-  readonly reason: 'run-failed' | 'reconcile-failed';
+  readonly reason: 'run-failed' | 'terms-unavailable' | 'reconcile-failed';
 }
 
 /**

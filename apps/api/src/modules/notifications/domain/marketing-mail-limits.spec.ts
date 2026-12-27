@@ -8,22 +8,24 @@ const at = (text: string) => Temporal.Instant.from(text);
 const T0 = at('2026-12-01T02:00:00Z');
 const days = (n: number) => T0.add({ hours: 24 * n });
 
-describe('two marketing mails a week', () => {
+const WEEK = { perWindow: 2, windowDays: 7 };
+
+describe('the marketing mails of one customer', () => {
   it('takes a first and a second mail, and no third until the older one is a week old', () => {
-    const one = withOneMore(null, T0)!;
+    const one = withOneMore(null, T0, WEEK)!;
     expect(one).toEqual({ previous: null, latest: T0 });
-    const two = withOneMore(one, days(3))!;
+    const two = withOneMore(one, days(3), WEEK)!;
     expect(two).toEqual({ previous: T0, latest: days(3) });
-    expect(withOneMore(two, days(5))).toBeNull();
-    expect(withOneMore(two, days(7).subtract({ milliseconds: 1 }))).toBeNull();
-    expect(withOneMore(two, days(7))).toEqual({ previous: days(3), latest: days(7) });
+    expect(withOneMore(two, days(5), WEEK)).toBeNull();
+    expect(withOneMore(two, days(7).subtract({ milliseconds: 1 }), WEEK)).toBeNull();
+    expect(withOneMore(two, days(7), WEEK)).toEqual({ previous: days(3), latest: days(7) });
   });
 
   it('never holds more than two mails in any seven days, however they are asked for', () => {
     let slots: ReturnType<typeof withOneMore> = null;
     const sent: Temporal.Instant[] = [];
     for (let hour = 0; hour < 24 * 60; hour += 5) {
-      const next = withOneMore(slots, T0.add({ hours: hour }));
+      const next = withOneMore(slots, T0.add({ hours: hour }), WEEK);
       if (next === null) continue;
       slots = next;
       sent.push(next.latest);
@@ -35,8 +37,19 @@ describe('two marketing mails a week', () => {
     });
   });
 
+  it('follows the rule: one instead of two, in a longer or shorter window', () => {
+    const one = { previous: null, latest: days(3) };
+    const single = { perWindow: 1, windowDays: 30 };
+    expect(withOneMore(null, T0, single)).toEqual({ previous: null, latest: T0 });
+    expect(withOneMore(one, days(32), single)).toBeNull();
+    expect(withOneMore(one, days(33), single)).toEqual({ previous: days(3), latest: days(33) });
+    const two = { previous: T0, latest: days(1) };
+    expect(withOneMore(two, days(1), { perWindow: 2, windowDays: 1 })).not.toBeNull();
+    expect(withOneMore(two, days(29), { perWindow: 2, windowDays: 30 })).toBeNull();
+  });
+
   it('keeps the order when this node’s clock is behind the last mail', () => {
-    expect(withOneMore({ previous: null, latest: days(1) }, T0)).toEqual({
+    expect(withOneMore({ previous: null, latest: days(1) }, T0, WEEK)).toEqual({
       previous: days(1),
       latest: days(1),
     });

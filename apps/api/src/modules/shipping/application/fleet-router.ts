@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import { ok } from '@mondapac/shared-kernel';
+import { money, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import type { CarrierMethod } from '../domain/booking-service';
 import {
@@ -26,6 +26,7 @@ import type {
   CarrierStop,
 } from './ports/carrier-gateway';
 import type { FleetAreaCoverage } from './ports/carrier-policy';
+import type { DeliveryLimitsInForce } from './ports/delivery-limits';
 import type { ShippingDependencies } from './shipping-dependencies';
 
 // The fleet router (delivery models, package 3): which fleet books a seller order. The fleets
@@ -85,9 +86,28 @@ export async function serviceAreaOrUnreadable(
   }
 }
 
+/** The delivery limits in force, or {@link UNREADABLE} when they cannot be read (logged). */
+export async function limitsOrUnreadable(
+  deps: ShippingDependencies,
+  context: CallContext,
+): Promise<DeliveryLimitsInForce | typeof UNREADABLE> {
+  try {
+    return await deps.limits.inForce(context.market);
+  } catch (error) {
+    logger.error({
+      msg: 'shipping.delivery-limits.unreadable',
+      error: error instanceof Error ? error.name : 'unknown',
+      marketId: context.market.marketId,
+      correlationId: context.correlationId,
+    });
+    return UNREADABLE;
+  }
+}
+
 /**
  * The fleets that can carry `need` in the Market, with what each declares, or {@link UNREADABLE}
- * when the ServiceArea store cannot be read (logged). A city fleet's areas are the ones the store
+ * when the ServiceArea store cannot be read (logged). The highest order value is the limit an admin
+ * set, where the fleet has one: the caller reads the limits once and passes them on. A city fleet's areas are the ones the store
  * lists for it (ADR-0060 phase 5, chosen on the admin area page), never its configured list; a
  * fleet limited to trips outside the city areas keeps its own declaration.
  */
@@ -95,6 +115,7 @@ export async function capableFleets(
   deps: ShippingDependencies,
   context: CallContext,
   need: FleetNeed,
+  limits: DeliveryLimitsInForce,
 ): Promise<
   | { readonly gateway: CarrierGateway; readonly capabilities: FleetCapabilities }[]
   | typeof UNREADABLE
@@ -115,9 +136,14 @@ export async function capableFleets(
   for (const gateway of deps.fleets.all()) {
     const declared = gateway.capabilities(context.market);
     if (declared === null) continue;
-    const capabilities: FleetCapabilities = declared.outsideCityAreasOnly
-      ? declared
-      : { ...declared, serviceAreas: coverage.areasOf(gateway.fleet) };
+    const highest = limits.maxOrderValueMinor.get(gateway.fleet);
+    const capabilities: FleetCapabilities = {
+      ...declared,
+      ...(declared.outsideCityAreasOnly ? {} : { serviceAreas: coverage.areasOf(gateway.fleet) }),
+      ...(highest === undefined
+        ? {}
+        : { maxOrderValue: money(highest, deps.policy.currency(context.market)) }),
+    };
     const mismatch = mismatchOf(capabilities, need);
     if (mismatch !== null) {
       logger.debug({
@@ -190,6 +216,7 @@ export async function routeBooking(
     readonly method: CarrierMethod;
     readonly need: FleetNeed;
     readonly request: CarrierBookingRequest;
+    readonly limits: DeliveryLimitsInForce;
     /**
      * The fleet the buyer was quoted and charged for, when there is one: it is tried first when it
      * can still carry the order, whatever the model ranks first now, so a booking goes to another
@@ -217,7 +244,7 @@ export async function routeBooking(
   const { attempt, rule, reliability } = state.value;
 
   const excluded = input.exclude ?? [];
-  const found = await capableFleets(deps, context, need);
+  const found = await capableFleets(deps, context, need, input.limits);
   if (found === UNREADABLE) return { kind: 'unavailable' };
   const capable = found.filter(({ gateway }) => !excluded.includes(gateway.fleet));
 
@@ -235,6 +262,11 @@ export async function routeBooking(
         marketId: market.marketId,
         correlationId: context.correlationId,
       });
+      return { kind: 'unknown', fleet: attempt };
+    }
+    if (!capable.some(({ gateway }) => gateway.fleet === attempt)) {
+      // It can no longer take the order, for example since an admin lowered its highest order value:
+      // it may still hold the booking, so nobody else is asked.
       return { kind: 'unknown', fleet: attempt };
     }
     first = attempt;
@@ -263,10 +295,6 @@ export async function routeBooking(
     order = [charged, ...order.filter((fleet) => fleet !== charged)];
   }
   if (first !== null) order = [first, ...order.filter((fleet) => fleet !== first)];
-  if (first !== null && !order.includes(first)) {
-    // The fleet that was asked can no longer take the order: it may still hold the booking.
-    return { kind: 'unknown', fleet: first };
-  }
 
   let refused = false;
   for (const fleet of order) {

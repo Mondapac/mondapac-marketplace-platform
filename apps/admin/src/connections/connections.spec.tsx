@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import messages from '../../messages/en.json';
 
 const guarded = vi.hoisted(() => vi.fn());
+const push = vi.hoisted(() => vi.fn());
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
 vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
 vi.mock('../step-up/step-up.tsx', () => ({
   useGuardedCall: () => guarded,
@@ -32,6 +34,8 @@ const EMPTY: Connection = {
   version: 0,
   source: 'none',
   reason: 'not-set',
+  accountConfirmed: null,
+  needsAccount: false,
   fields: [{ code: 'guid', kind: 'secret', hint: null, value: null, optional: false, ...PLAIN }],
   lastAction: null,
   updatedAt: null,
@@ -39,10 +43,13 @@ const EMPTY: Connection = {
   restorableUntil: null,
   restorableHints: null,
   inUse: 'off',
+  callback: null,
+  tested: true,
   testable: false,
+  mustAnswer: false,
   check: null,
   blockedBy: null,
-  subjects: { restore: 's-restore', remove: 's-remove', leaked: 's-leaked' },
+  subjects: { restore: 's-restore', remove: 's-remove', leaked: 's-leaked', confirm: 's-confirm' },
 };
 const SAVED: Connection = {
   ...EMPTY,
@@ -55,7 +62,9 @@ const SAVED: Connection = {
   updatedBy: 'Ada Admin',
   restorableUntil: '2026-12-28T09:12:00Z',
   restorableHints: { guid: '8d02' },
+  tested: true,
   testable: true,
+  mustAnswer: false,
   check: { outcome: 'working', checkedAt: '2026-12-27T09:12:00Z' },
 };
 const CHANGES: readonly ConnectionChange[] = [
@@ -200,6 +209,64 @@ describe('a service with values that are no secret', () => {
     }
   });
 
+  it('has the words of the maps, and says that the server may have tokens of its own', async () => {
+    const names = [
+      'site-token',
+      'panel-token',
+      'site-style',
+      'panel-light-style',
+      'panel-dark-style',
+    ];
+    const field = (code: string) => ({
+      code,
+      kind: 'public' as const,
+      hint: null,
+      value: null,
+      ...PLAIN,
+    });
+    const maps: Connection = {
+      ...EMPTY,
+      service: 'mapbox-maps',
+      inUse: 'always',
+      fields: names.map((code) => ({ ...field(code), optional: code.endsWith('style') })),
+    };
+    answers(maps, refused('settings.connection-refused'));
+    const { unmount } = mount(maps);
+    expect(screen.getByText(/If the server has its own tokens, the maps use those/)).toBeTruthy();
+    for (const label of ['Buyer site token', 'Admin panel token']) {
+      fireEvent.change(screen.getByLabelText(label), { target: { value: TOKEN } });
+    }
+    press('Test and save');
+    // One of the two was refused; which one is not known, so neither is marked.
+    expect(
+      await screen.findByText(
+        'Mapbox refused at least one of the two tokens. Nothing was changed.',
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(/^Key refused\. Nothing was saved/)).toBeNull();
+    unmount();
+    // Of several values no last four are named: they could be of one that did not change.
+    const saved = {
+      ...maps,
+      source: 'panel' as const,
+      reason: null,
+      lastAction: 'replaced' as const,
+    };
+    const both = mount({
+      ...saved,
+      restorableUntil: SAVED.restorableUntil,
+      restorableHints: { 'site-token': '8d02', 'panel-token': '9e13' },
+    });
+    expect(screen.getByText('Previous keys')).toBeTruthy();
+    press('Restore');
+    expect(screen.getByText('The previous keys are used again. We test them first.')).toBeTruthy();
+    both.unmount();
+    // Once it was taken away here, the server's tokens no longer count.
+    mount({ ...maps, reason: 'removed', lastAction: 'removed', version: 2 });
+    expect(screen.getByText('Without tokens, both maps are drawn without streets.')).toBeTruthy();
+    expect(screen.queryByText(/If the server has its own/)).toBeNull();
+  });
+
   it('asks for the required fields alone', async () => {
     answers(SAVED, DRAFT);
     guarded.mockResolvedValue({ ok: true, status: 200, body: {} });
@@ -273,6 +340,79 @@ describe('a service without a key', () => {
       expectedVersion: 0,
       acceptUnchecked: true,
     });
+  });
+
+  it('offers no save without a test where only a tested key is saved', async () => {
+    answers(EMPTY, refused('settings.connection-no-answer'));
+    mount({ ...EMPTY, mustAnswer: true });
+    fireEvent.change(guid(), { target: { value: GUID } });
+    press('Test and save');
+    expect(await screen.findByText(/did not answer/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Save without a test' })).toBeNull();
+  });
+
+  it('blames no single value when a service refuses two', async () => {
+    answers(EMPTY, refused('settings.connection-refused'));
+    mount({
+      ...EMPTY,
+      service: 'amazon-ses',
+      fields: [
+        {
+          code: 'access-key-id',
+          kind: 'identifier',
+          hint: null,
+          value: null,
+          optional: false,
+          ...PLAIN,
+        },
+        {
+          code: 'secret-access-key',
+          kind: 'password',
+          hint: null,
+          value: null,
+          optional: false,
+          ...PLAIN,
+        },
+      ],
+      mustAnswer: true,
+    });
+    for (const label of ['Access key ID', 'Secret access key']) {
+      fireEvent.change(screen.getByLabelText(label), { target: { value: 'x' } });
+    }
+    press('Test and save');
+    expect(await screen.findByText(/Check both values/)).toBeTruthy();
+    expect(document.querySelector('[aria-invalid="true"]')).toBeNull();
+  });
+
+  it('names the settings a developer must set before Amazon SES can take a key', () => {
+    mount({
+      ...EMPTY,
+      service: 'amazon-ses',
+      fields: [
+        {
+          code: 'access-key-id',
+          kind: 'secret',
+          hint: null,
+          value: null,
+          optional: false,
+          ...PLAIN,
+        },
+        {
+          code: 'secret-access-key',
+          kind: 'password',
+          hint: null,
+          value: null,
+          optional: false,
+          ...PLAIN,
+        },
+      ],
+      mustAnswer: true,
+      blockedBy: 'settings.connection-server-not-ready',
+    });
+    expect(
+      screen.getByText(/isn't set up for Amazon SES yet.*MAIL_BLOCK_HMAC_KEY_K1/),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Test and save' })).toBeNull();
   });
 
   it('keeps the form when the code is cancelled, and asks again for the same draft', async () => {
@@ -388,7 +528,7 @@ describe('a service with a key', () => {
 
   it.each([
     ['remove', "I don't need it", 'Key removed.'],
-    ['leaked', 'It leaked', 'Key deleted. Cancel it at the service too.'],
+    ['leaked', 'It leaked', 'Key deleted. Cancel it at ABN Lookup too.'],
   ])('asks before it takes the key away (%s)', async (command, choice, said) => {
     answers({ ...EMPTY, version: 3, reason: 'removed' });
     guarded.mockResolvedValueOnce({ ok: true, status: 200, body: {} });
@@ -409,6 +549,30 @@ describe('a service with a key', () => {
     expect(guid()).toBeTruthy();
   });
 
+  it('says that the previous key is in use elsewhere, and changes nothing', async () => {
+    const fields = [{ path: 'values.token', code: 'used-elsewhere' }];
+    guarded.mockResolvedValueOnce(refused('validation.failed', 400, { fields }));
+    mount({ ...SAVED, service: 'mapbox-search' });
+    press('Restore');
+    const dialog = screen.getByRole('dialog');
+    press('Restore key', dialog);
+    expect(
+      await within(dialog).findByText(/can't share a token\. Nothing was changed\./),
+    ).toBeTruthy();
+  });
+
+  it('takes away the key of a service that this server does not use, and nothing else', () => {
+    mount({
+      ...{ ...SAVED, source: 'none', reason: 'not-offered', testable: false },
+      ...{ blockedBy: 'settings.connection-not-offered', restorableUntil: null },
+    });
+    expect(screen.getByText('Not used here')).toBeTruthy();
+    expect(screen.getByText(/doesn't use ABN Lookup\. There is still a key for it/)).toBeTruthy();
+    expect(screen.getAllByRole('button').map(({ textContent }) => textContent)).toEqual([
+      'Remove key',
+    ]);
+  });
+
   it('says of a key of the server that a developer deletes it', async () => {
     answers({ ...EMPTY, version: 1, reason: 'removed', lastAction: 'leaked' });
     guarded.mockResolvedValueOnce({ ok: true, status: 200, body: {} });
@@ -419,7 +583,7 @@ describe('a service with a key', () => {
     expect(within(dialog).getByText(/ask a developer to delete it from the server/)).toBeTruthy();
     press('Remove key', dialog);
     await expectToast(
-      'Key no longer used here. Cancel it at the service, and ask a developer to delete it from the server.',
+      'Key no longer used here. Cancel it at ABN Lookup, and ask a developer to delete it from the server.',
     );
   });
 
@@ -433,7 +597,7 @@ describe('a service with a key', () => {
     expect(within(dialog).queryByRole('radio')).toBeNull();
     expect(guarded).not.toHaveBeenCalled();
     press('Delete now', dialog);
-    await expectToast('Key deleted. Cancel it at the service too.');
+    await expectToast('Key deleted. Cancel it at ABN Lookup too.');
     expect(guarded.mock.calls[0]?.[1]).toBe(`${BASE}/abn-lookup/leaked`);
   });
 
@@ -537,7 +701,9 @@ describe('a service with a key', () => {
         within(dialog).getByText('The previous keys are used again. We test them first.'),
       ).toBeTruthy();
       expect(
-        within(dialog).getByText(/^The webhook secret in use now still works for 24 hours/),
+        within(dialog).getByText(
+          /^For 24 hours after this, the webhook secret in use now still works\./,
+        ),
       ).toBeTruthy();
     });
 
@@ -587,5 +753,436 @@ describe('a service with a key', () => {
         await within(dialog).findByText(/was just before, another key of this service/),
       ).toBeTruthy();
     });
+  });
+
+  describe('Stripe', () => {
+    const secret = { ...PLAIN, optional: false, value: null };
+    const STRIPE: Connection = {
+      ...SAVED,
+      service: 'stripe',
+      scope: 'site',
+      inUse: 'always',
+      mustAnswer: true,
+      fields: [
+        { ...secret, code: 'secret-key', kind: 'secret', hint: '6789' },
+        { ...secret, code: 'publishable-key', kind: 'public', hint: '6789', value: 'pk_test_x' },
+        {
+          ...{ ...secret, code: 'payment-method-configuration', kind: 'public', hint: '6789' },
+          value: 'pmc_x',
+        },
+      ],
+    };
+    const HOOKS: Connection = {
+      ...SAVED,
+      ...{
+        service: 'stripe-webhooks',
+        inUse: 'always',
+        tested: false,
+        testable: false,
+        check: null,
+      },
+      fields: (['platform-secret', 'connect-secret'] as const).map((code) => ({
+        ...{ ...secret, code, kind: 'secret', hint: 'aaaa', webhook: true },
+      })),
+    };
+    const enterSecret = (dialog: HTMLElement) =>
+      fireEvent.change(within(dialog).getByLabelText('New secret key'), {
+        target: { value: 'sk_test_canary0123456789' },
+      });
+
+    it('says that the refused key can be of another account', async () => {
+      answers(STRIPE, refused('settings.connection-refused'));
+      mount(STRIPE);
+      press('Replace keys');
+      const dialog = screen.getByRole('dialog');
+      enterSecret(dialog);
+      press('Test and save', dialog);
+      expect(await within(dialog).findByText(/from Mondapac's own Stripe account/)).toBeTruthy();
+    });
+
+    it('offers no way around the test when Stripe does not answer', async () => {
+      answers(STRIPE, refused('settings.connection-no-answer'));
+      mount(STRIPE);
+      press('Replace keys');
+      const dialog = screen.getByRole('dialog');
+      enterSecret(dialog);
+      press('Test and save', dialog);
+      expect(await within(dialog).findByText(/did not answer, so we could not test/)).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Save without a test' })).toBeNull();
+    });
+
+    it('asks for the account on the server before anything is typed', () => {
+      mount({
+        ...{ ...STRIPE, source: 'none', reason: 'not-set', version: 0 },
+        blockedBy: 'settings.connection-account-not-set',
+      });
+      expect(screen.getByText(/does not know which Stripe account is ours/)).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Test and save' })).toBeNull();
+    });
+
+    it('promises no test of the webhook secrets, and names both in the note', () => {
+      mount(HOOKS);
+      press('Replace keys');
+      const dialog = screen.getByRole('dialog');
+      expect(within(dialog).getByRole('button', { name: 'Save' })).toBeTruthy();
+      expect(
+        within(dialog).getByText(
+          /If you change the payments signing secret or the seller accounts signing secret, the old one .* Change it at Stripe in/,
+        ),
+      ).toBeTruthy();
+      // What each secret is, also when it is replaced.
+      expect(within(dialog).getByText(/open the endpoint for connected accounts/)).toBeTruthy();
+    });
+
+    it('takes the first messages as the only sign that the webhook secrets work', () => {
+      const show = (change: Partial<Connection>) => {
+        cleanup();
+        mount({ ...HOOKS, ...change });
+      };
+      const heard = HOOKS.fields.map((field) => ({
+        ...field,
+        firstEventAt: '2026-12-27T00:00:00Z',
+      }));
+      show({ fields: [heard[0]!, { ...HOOKS.fields[1]!, firstEventAt: null }] });
+      expect(screen.getByText('Waiting for first message')).toBeTruthy();
+      expect(screen.queryByText('Not checked')).toBeNull();
+      expect(screen.getByText(/The first message shows that they work/)).toBeTruthy();
+      show({ fields: heard });
+      expect(screen.getByText('Working')).toBeTruthy();
+      show({ source: 'server' });
+      expect(screen.getByText('From server')).toBeTruthy();
+      expect(screen.queryByText('Not checked')).toBeNull();
+      expect(screen.queryByText('Working')).toBeNull();
+    });
+  });
+});
+
+describe('the keys of buyer sign-in', () => {
+  const ADDRESS = 'https://shop.example/api/identity/customer/social/facebook/callback';
+  const APP = '123456789012345';
+  const field = (code: string, kind: 'public' | 'secret', hint: string | null, value?: string) => ({
+    ...{ code, kind, hint },
+    value: value ?? null,
+    optional: false,
+    ...PLAIN,
+  });
+  const NONE: Connection = {
+    ...EMPTY,
+    service: 'facebook-sign-in',
+    scope: 'site',
+    fields: [field('app-id', 'public', null), field('app-secret', 'secret', null)],
+    callback: { address: ADDRESS },
+  };
+  const FACEBOOK: Connection = {
+    ...SAVED,
+    ...{ service: 'facebook-sign-in', scope: 'site', callback: NONE.callback },
+    fields: [field('app-id', 'public', '2345', APP), field('app-secret', 'secret', 'cdef')],
+    restorableHints: { 'app-id': '2345', 'app-secret': '9999' },
+  };
+  const WARNING = /This is a different Facebook app/;
+  const appId = (label = 'App ID') => screen.getByLabelText<HTMLInputElement>(label);
+
+  it('shows the address to register before there is a key, and says when there is none', () => {
+    mount(NONE);
+    expect(screen.getByText(ADDRESS)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Copy Redirect address' })).toBeTruthy();
+    expect(appId().type).toBe('text');
+    expect(appId('App secret').type).toBe('password');
+    cleanup();
+    mount({ ...NONE, callback: { address: null } });
+    expect(screen.getByText(/has no redirect address yet/)).toBeTruthy();
+  });
+
+  it('shows the App ID whole and names a key by the end of its secret', () => {
+    mount(FACEBOOK);
+    expect(screen.getByText(APP)).toBeTruthy();
+    expect(screen.getByText('Ends in cdef')).toBeTruthy();
+    expect(screen.getByText('Previous key, ends in 9999')).toBeTruthy();
+    press('Restore');
+    const dialog = screen.getByRole('dialog');
+    expect(
+      within(dialog).getByText(/ends in 9999 replaces the key that ends in cdef/),
+    ).toBeTruthy();
+    expect(screen.queryByText(WARNING)).toBeNull();
+  });
+
+  const OTHER = { ...FACEBOOK, restorableHints: { 'app-id': '7777', 'app-secret': '9999' } };
+  const box = () => screen.getByRole<HTMLInputElement>('checkbox');
+  const type = (value: string, label?: string) =>
+    fireEvent.change(appId(label), { target: { value } });
+
+  it('asks to confirm another app on its own before a replacement', async () => {
+    answers(OTHER, refused('settings.connection-no-answer'), DRAFT);
+    mount(FACEBOOK);
+    press('Replace keys');
+    expect(screen.queryByText(WARNING)).toBeNull();
+    type(` ${APP} `, 'New App ID');
+    expect(screen.queryByText(WARNING)).toBeNull();
+    type('99999', 'New App ID');
+    expect(screen.getByText(/connected Facebook with the old app can't log in/)).toBeTruthy();
+    press('Test and save');
+    // The saved secret belongs to the old app.
+    await waitFor(() => expect(appId('New App secret').getAttribute('aria-invalid')).toBe('true'));
+    expect(screen.getAllByText('Enter the App secret of the new app.').length).toBeGreaterThan(0);
+    type('ab'.repeat(16), 'New App secret');
+    press('Test and save');
+    expect(await screen.findByText('Tick the box to go on.')).toBeTruthy();
+    expect(document.activeElement).toBe(box());
+    expect(posts()).toEqual([]);
+    fireEvent.click(box());
+    type('88888', 'New App ID');
+    expect(box().checked).toBe(false);
+    fireEvent.click(box());
+    press('Test and save');
+    await screen.findByRole('button', { name: 'Save without a test' });
+    expect(posts()).toHaveLength(1);
+    fireEvent.click(box());
+    press('Save without a test');
+    expect(await screen.findByText('Tick the box to go on.')).toBeTruthy();
+    expect(posts()).toHaveLength(1);
+    // A closed dialog forgets the tick.
+    fireEvent.click(box());
+    press('Cancel');
+    press('Replace keys');
+    type('88888', 'New App ID');
+    expect(box().checked).toBe(false);
+    expect(screen.queryByText('Tick the box to go on.')).toBeNull();
+  });
+
+  it('asks the same before a restore that brings another app back', async () => {
+    mount(OTHER);
+    press('Restore');
+    expect(screen.getByText(/with the app in use now can't log in/)).toBeTruthy();
+    press('Restore keys');
+    expect(await screen.findByText('Tick the box to go on.')).toBeTruthy();
+    expect(guarded).not.toHaveBeenCalled();
+    fireEvent.click(box());
+    guarded.mockResolvedValue({ ok: true, status: 200, body: {} });
+    answers(FACEBOOK);
+    press('Restore keys');
+    await expectToast('Keys restored.');
+  });
+
+  it('asks after a removal too, but not at the very first key', () => {
+    mount(NONE);
+    type('99999');
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    cleanup();
+    const removed = { ...NONE, version: 3, reason: 'removed' } as const;
+    mount({ ...removed, restorableHints: FACEBOOK.restorableHints });
+    type(APP);
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    type('99999');
+    expect(screen.getByText(WARNING)).toBeTruthy();
+    cleanup();
+    // Nothing is left of a leaked key, so no one can say that the app is a different one.
+    mount(removed);
+    type(APP);
+    expect(screen.queryByText(WARNING)).toBeNull();
+    expect(screen.getByText(/^Use the same App ID as before/)).toBeTruthy();
+    expect(screen.getByRole('checkbox', { name: 'I checked the App ID.' })).toBeTruthy();
+  });
+
+  it('names every value when a pair is refused', async () => {
+    answers(NONE, refused('settings.connection-refused'));
+    mount(NONE);
+    type(APP);
+    type('ab'.repeat(16), 'App secret');
+    press('Test and save');
+    expect(await screen.findByText(/Check the App ID and App secret, then try again/)).toBeTruthy();
+  });
+
+  it('offers no Remove for a server key that several Markets share', () => {
+    const server: Connection = { ...FACEBOOK, version: 0, source: 'server', restorableUntil: null };
+    mount(server);
+    expect(screen.getByRole('button', { name: 'Remove keys' })).toBeTruthy();
+    cleanup();
+    mount({ ...server, blockedBy: 'settings.connection-shared-by-markets' });
+    expect(screen.queryByRole('button', { name: 'Remove keys' })).toBeNull();
+  });
+
+  it('says above the button that a method which is on goes live with its first key', async () => {
+    const LIVE = /Buyers will see "Continue with Facebook" when you save/;
+    const HREF = '/settings/buyer-sign-in#setting-buyer-sign-in-facebook';
+    mount(NONE);
+    expect(screen.queryByText(LIVE)).toBeNull();
+    cleanup();
+    const on: Connection = { ...NONE, inUse: 'on' };
+    guarded.mockResolvedValue({ ok: true, status: 200, body: {} });
+    answers({ ...FACEBOOK, inUse: 'on' }, DRAFT);
+    mount(on);
+    expect(screen.getByText(LIVE)).toBeTruthy();
+    for (const link of screen.getAllByRole('link', { name: 'Buyer sign-in' })) {
+      expect(link.getAttribute('href')).toBe(HREF);
+    }
+    type(APP);
+    type('ab'.repeat(16), 'App secret');
+    press('Test and save');
+    await expectToast('Key saved. Buyers will soon see "Continue with Facebook".');
+    expect(screen.queryByText(LIVE)).toBeNull();
+    cleanup();
+    // Without a redirect address the button stays hidden, with a key too.
+    for (const connection of [on, { ...FACEBOOK, inUse: 'on' as const }]) {
+      mount({ ...connection, callback: { address: null } });
+      expect(screen.queryByText(LIVE)).toBeNull();
+      expect(screen.getByText(/until this market has a redirect address/)).toBeTruthy();
+      cleanup();
+    }
+  });
+});
+
+describe('a service whose account an admin confirms', () => {
+  const AI: Connection = {
+    ...SAVED,
+    service: 'claude-bedrock',
+    fields: [
+      { code: 'api-key', kind: 'secret', hint: '41c7', value: null, optional: false, ...PLAIN },
+    ],
+    restorableHints: { 'api-key': '8d02' },
+    needsAccount: true,
+    accountConfirmed: false,
+  };
+
+  it('says that the key waits, and confirms it only with the box ticked and a two-step code', async () => {
+    answers({ ...AI, version: 3, accountConfirmed: true, lastAction: 'confirmed' });
+    guarded.mockResolvedValueOnce({ ok: true, status: 200, body: {} });
+    mount(AI);
+    expect(screen.getByText('Account not confirmed')).toBeTruthy();
+    expect(screen.getByText(/confirm that it belongs to Mondapac's own account/)).toBeTruthy();
+    press('Confirm account');
+    const dialog = screen.getByRole('dialog', {
+      name: 'Confirm the account of this key?',
+    });
+    expect(within(dialog).getByText('This is about the key that ends in 41c7.')).toBeTruthy();
+    press('Confirm account', dialog);
+    expect(within(dialog).getByRole('alert').textContent).toMatch(/tick the box/);
+    expect(guarded).not.toHaveBeenCalled();
+    fireEvent.click(
+      within(dialog).getByRole('checkbox', {
+        name: "This key was made in Mondapac's own AWS account.",
+      }),
+    );
+    press('Confirm account', dialog);
+    await expectToast('Account confirmed.');
+    expect(guarded).toHaveBeenCalledWith(
+      'POST',
+      `${BASE}/claude-bedrock/confirm`,
+      { expectedVersion: 2 },
+      'csrf',
+      { actionKey: 'settings.connections.change', subject: 's-confirm' },
+    );
+    expect(screen.getByText('Working')).toBeTruthy();
+    expect(screen.queryByText('Account not confirmed')).toBeNull();
+    // Who confirmed is not who saved the key.
+    expect(screen.getByText('Account confirmed')).toBeTruthy();
+  });
+
+  it('says before the confirmation that AI features start using the key', () => {
+    mount({ ...AI, inUse: 'on' });
+    press('Confirm account');
+    expect(screen.getByText(/They can use this key as soon as you confirm/)).toBeTruthy();
+    press('Cancel', screen.getByRole('dialog'));
+    cleanup();
+    mount({ ...AI, inUse: 'off' });
+    press('Confirm account');
+    expect(screen.queryByText(/They can use this key/)).toBeNull();
+  });
+
+  it('leaves the page when the last key of a service not used here is gone', async () => {
+    call.mockResolvedValue({ ok: true, status: 200, body: { services: [EMPTY] } } as never);
+    guarded.mockResolvedValueOnce({ ok: true, status: 200, body: {} });
+    mount({
+      ...{ ...AI, source: 'none', reason: 'not-offered', testable: false, check: null },
+      ...{ blockedBy: 'settings.connection-not-offered', restorableUntil: null },
+    });
+    press('Remove key');
+    const dialog = screen.getByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('radio', { name: 'It leaked' }));
+    press('Remove key', dialog);
+    await expectToast('Key deleted. Cancel it at Amazon Bedrock too.');
+    expect(push).toHaveBeenCalledWith('/settings/connections');
+    expect(screen.queryByText(/This page may be out of date/)).toBeNull();
+  });
+
+  it('does not call a service unused when the server only cannot read its key', () => {
+    mount({
+      ...{ ...SAVED, source: 'none', reason: 'unreadable', check: null, testable: false },
+      ...{ blockedBy: 'settings.connections-no-key-store', restorableUntil: null },
+    });
+    expect(screen.getByText(/isn't set up to keep keys yet/)).toBeTruthy();
+    expect(screen.queryByText(/doesn't use ABN Lookup/)).toBeNull();
+  });
+
+  it('does not call a waiting key in use before it is replaced', () => {
+    mount(AI);
+    press('Replace key');
+    expect(screen.getByText(/^The new key replaces the saved one/)).toBeTruthy();
+    expect(screen.queryByText(/The key in use works until/)).toBeNull();
+  });
+
+  it('says after a restore that the account comes next', async () => {
+    answers({ ...AI, version: 4, lastAction: 'restored' });
+    guarded.mockResolvedValueOnce({ ok: true, status: 200, body: {} });
+    mount({ ...AI, version: 3, accountConfirmed: true });
+    press('Restore');
+    press('Restore key', screen.getByRole('dialog'));
+    await expectToast('Key restored. Now confirm the account.');
+  });
+
+  it('names nobody to cancel a leaked key of our own model but the team that runs it', () => {
+    const own = { ...AI, service: 'mondapac-intelligence', source: 'none', accountConfirmed: null };
+    mount({ ...own, reason: 'removed', lastAction: 'leaked' } as Connection);
+    expect(
+      screen.getByText(/Ask the team that runs the model to cancel it\. Then add/),
+    ).toBeTruthy();
+  });
+
+  it('takes away a key of the server for a service that is not used here', () => {
+    const { version, lastAction, updatedAt, updatedBy } = EMPTY;
+    mount({
+      ...{ ...AI, version, lastAction, updatedAt, updatedBy, accountConfirmed: null },
+      ...{ source: 'none', reason: 'not-offered', testable: false, check: null },
+      ...{ blockedBy: 'settings.connection-not-offered', restorableUntil: null },
+    });
+    press('Remove key');
+    const dialog = screen.getByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('radio', { name: 'It leaked' }));
+    expect(within(dialog).getByText(/ask a developer to delete it from the server/)).toBeTruthy();
+  });
+
+  it('says before a replacement and a restore that the service stops until then', () => {
+    mount({ ...AI, accountConfirmed: true });
+    press('Replace key');
+    expect(
+      screen.getByText(/can't be used until you confirm the account of the new key/),
+    ).toBeTruthy();
+    press('Cancel', screen.getByRole('dialog'));
+    press('Restore');
+    expect(screen.getByText(/You may have to confirm its account again/)).toBeTruthy();
+  });
+
+  it('shows the waiting key without a button to an admin who may only look', () => {
+    mount(AI, false);
+    expect(screen.getByText('Account not confirmed')).toBeTruthy();
+    expect(screen.getByText(/An admin who can change connections must confirm/)).toBeTruthy();
+    expect(screen.queryAllByRole('button')).toEqual([]);
+  });
+
+  it('promises no test where there is none, and links to no provider for our own model', () => {
+    const OWN = { ...EMPTY, service: 'mondapac-intelligence', tested: false, needsAccount: true };
+    mount({
+      ...OWN,
+      fields: [
+        { code: 'api-key', kind: 'secret', hint: null, value: null, optional: false, ...PLAIN },
+      ],
+    });
+    expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Test and save' })).toBeNull();
+    expect(
+      screen.getByText(/After that, confirm that the key is for Mondapac's own model server/),
+    ).toBeTruthy();
+    expect(screen.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
+      '/settings/ai-gateway',
+    ]);
   });
 });

@@ -1,7 +1,7 @@
 import { LoadError, NoAccess, SettingsPage } from '@mondapac/ui';
 import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
-import { PromotionsSettingsPanel } from '../../../../src/promotions-settings/promotions-settings-panel.tsx';
+import { PromotionRules } from '../../../../src/promotions-settings/promotion-rules.tsx';
 import {
   PROMOTIONS_MANAGE,
   PROMOTIONS_SETTINGS_MANAGE,
@@ -59,7 +59,7 @@ export default async function PromotionsSettingsPage() {
     );
   }
   return shell(
-    <PromotionsSettingsPanel
+    <PromotionRules
       initial={read.body}
       canManageSwitch={permissionKeys.includes(PROMOTIONS_SETTINGS_MANAGE)}
       canManagePromotions={permissionKeys.includes(PROMOTIONS_MANAGE)}

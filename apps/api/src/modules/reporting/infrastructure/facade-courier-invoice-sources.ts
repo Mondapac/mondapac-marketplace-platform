@@ -35,11 +35,12 @@ export class FacadeCourierInvoiceSources implements CourierInvoiceSources {
     const read = await this.shipping.courierInvoices(context, { invoiceIds });
     if (!read.ok) return err(unavailable(`shipping ${read.error.code}`));
     return ok(
-      read.value.map(({ invoiceId, fleet, issuedOn, unplaced }) => ({
+      read.value.map(({ invoiceId, fleet, issuedOn, unplaced, billed }) => ({
         invoiceId,
         fleet,
         issuedOn: issuedOn as MarketDay,
         unplaced,
+        billed,
       })),
     );
   }

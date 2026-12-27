@@ -1,4 +1,4 @@
-import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
+import type { CallContext, Id, Result, Temporal, TimeSpan } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
 
 // The seller-access contract of `identity`, for `sellers` only (ADR-0022 decision 6; Ali, G2).
@@ -243,6 +243,21 @@ export interface SellerAccessContract {
   ): Promise<Result<readonly SellerAccessSummary[], AccessDenied | FacadeValidationFailed>>;
 
   /**
+   * The time from `from` on in which each of up to 100 sellers was approved, ascending and apart, the
+   * last one open while it still is (promotions' was-price rule, through `sellers`' `sellingSpansOf`).
+   * Only registered sellers of the context's Market are answered; one that was not approved in that
+   * time has no span. Two use cases behind this method, as for {@link sellerAccessOf}, and the same
+   * duty of the caller: a suspension is never shown to a buyer. A failed read rejects.
+   */
+  sellerApprovedSpansOf(
+    context: CallContext,
+    sellerIds: readonly Id<'Seller'>[],
+    from: Temporal.Instant,
+  ): Promise<
+    Result<ReadonlyMap<Id<'Seller'>, readonly TimeSpan[]>, AccessDenied | FacadeValidationFailed>
+  >;
+
+  /**
    * The access state and the Seller Owner of up to 100 sellers, for the admin seller list
    * (identity design 8.1; sellers design 7.8, SEL-14 without a join; slice 9b): `sellers` calls
    * it once per page with the admin's context unchanged. Rule `permissions
@@ -420,6 +435,16 @@ export interface SellerAccessContract {
     context: CallContext,
     sellerIds: readonly Id<'Seller'>[],
   ): Promise<Result<readonly SellerLastActivityEntry[], AccessDenied | FacadeValidationFailed>>;
+
+  /**
+   * The ids of the accounts of a seller's members, for the system actor only (sellers design 8.4): the
+   * purge of an abandoned application deletes what other modules keep under an account before
+   * `eraseSellerAccess` deletes the account. Ids only; empty for an unknown or an erased seller.
+   */
+  sellerMemberAccounts(
+    context: CallContext,
+    sellerId: Id<'Seller'>,
+  ): Promise<Result<readonly Id<'Account'>[], AccessDenied>>;
 
   /**
    * Erases a seller that was never approved (sellers design 8.4, 14.2 and R-9; Hassan M7), for the

@@ -33,7 +33,8 @@ const erased = (at: Temporal.Instant) => ({
 
 /**
  * {@link ConnectionStore} on the five connection tables (ADR-0080; migrations
- * 20261225189800, 20261225189810 and 20261225192600). Every statement goes through `tx(market)`, so the market
+ * 20261225189800, 20261225189810, 20261225192500 and 20261225192600). Every statement goes through
+ * `tx(market)`, so the market
  * guard pins it to the unit's Market. The tables are reserved to this folder
  * (scripts/check-prisma-boundaries.mjs, CONNECTION_TABLES).
  */
@@ -118,13 +119,14 @@ export class PrismaConnectionStore implements ConnectionStore {
   ): Promise<boolean> {
     const tx = this.prisma.tx(market);
     const scope = scopeOf(market);
-    const { service, version, currentValueId, previousValueId } = record;
+    const { service, version, currentValueId, previousValueId, confirmedValueId } = record;
     const at = dateOf(record.updatedAt);
     const next = {
       version,
       lastAction: record.lastAction,
       currentValueId,
       previousValueId,
+      confirmedValueId,
       updatedAt: at,
       updatedByAccountId: record.updatedBy,
     };
@@ -278,6 +280,7 @@ function recordOf(row: {
   readonly lastAction: string;
   readonly currentValueId: string | null;
   readonly previousValueId: string | null;
+  readonly confirmedValueId: string | null;
   readonly updatedAt: Date;
   readonly updatedByAccountId: string;
 }): ConnectionRecord {
@@ -289,6 +292,7 @@ function recordOf(row: {
     lastAction: row.lastAction as ConnectionAction,
     currentValueId: row.currentValueId as Id<'ServiceConnectionValue'> | null,
     previousValueId: row.previousValueId as Id<'ServiceConnectionValue'> | null,
+    confirmedValueId: row.confirmedValueId as Id<'ServiceConnectionValue'> | null,
     updatedAt: instantOf(row.updatedAt),
     updatedBy: row.updatedByAccountId as Id<'Account'>,
   };

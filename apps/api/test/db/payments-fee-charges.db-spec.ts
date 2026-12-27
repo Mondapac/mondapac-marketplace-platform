@@ -333,4 +333,52 @@ describe.each(TEST_MARKETS)('fee store in market %s (database)', (code) => {
     expect(seen).toEqual(expect.arrayContaining(withdrawn.map((row) => row.id)));
     expect(seen).not.toContain(inquiry.id);
   });
+
+  it('reads the fees of a day in pages, and fees by name, for the nightly money check', async () => {
+    const from = Temporal.Instant.from('2031-05-01T00:00:00Z');
+    const to = from.add({ hours: 24 });
+    const inside = [0, 0, 5].map((minutes) => charge({ chargedAt: from.add({ minutes }) }));
+    const outside = [
+      charge({ chargedAt: from.subtract({ seconds: 1 }) }),
+      charge({ chargedAt: to }),
+    ];
+    for (const row of [...inside, ...outside]) {
+      await value(market, () => store.insertCharge(market, row));
+    }
+    const seen: FeeCharge[] = [];
+    for (;;) {
+      const last = seen.at(-1);
+      const page = await value(market, () =>
+        store.chargesIn(
+          market,
+          { from, to },
+          last === undefined ? null : { at: last.chargedAt, id: last.id },
+          2,
+        ),
+      );
+      if (page.length === 0) break;
+      seen.push(...page);
+    }
+    expect(seen.map(({ id }) => id)).toEqual([
+      ...inside
+        .slice(0, 2)
+        .map(({ id }) => id)
+        .sort(),
+      inside[2]!.id,
+    ]);
+    const named = (target: MarketContext) =>
+      value(target, () =>
+        store.chargesNamed(target, {
+          ids: [inside[0]!.id, randomUUID()],
+          providerRefs: [inside[0]!.providerBalanceTxnRef, outside[1]!.providerBalanceTxnRef],
+        }),
+      );
+    expect((await named(market)).map(({ id }) => id).sort()).toEqual(
+      [inside[0]!.id, outside[1]!.id].sort(),
+    );
+    expect(await named(other)).toEqual([]);
+    expect(await value(other, () => store.chargesIn(other, { from, to }, null, 100))).toEqual(
+      expect.not.arrayContaining(inside),
+    );
+  });
 });

@@ -82,6 +82,9 @@ export const SETTINGS_SELLER_SIGN_UP_STEP_UP = 'settings.seller-sign-up.change';
 /** Switching a courier on or off for new orders (`PUT settings/admin/couriers`). */
 export const SETTINGS_COURIERS_STEP_UP = 'settings.couriers.change';
 
+/** Starting or stopping email through Amazon SES (`PUT settings/admin/email-sending`). */
+export const SETTINGS_MAIL_SENDING_STEP_UP = 'settings.mail-sending.change';
+
 /**
  * Any change of the Buyer sign-in page (`PUT settings/admin/sign-in-methods`): it opens or closes
  * a way into every buyer's account.
@@ -101,6 +104,18 @@ export const SETTINGS_TAX_CONTROL_STEP_UP = 'settings.tax-control.change';
  * `@RequiresStepUp`.
  */
 export const SETTINGS_CONNECTIONS_STEP_UP = 'settings.connections.change';
+
+/**
+ * Scheduling a change of a law and tax rule (ADR-0076): the code opens exactly the values, the start and
+ * the version they follow, and is spent in the unit of the change.
+ */
+export const SETTINGS_LAW_RULE_SCHEDULE_STEP_UP = 'settings.law-rule.schedule';
+/** Cancelling a scheduled change of a rule before its start (ADR-0076), for that change only. */
+export const SETTINGS_LAW_RULE_CANCEL_STEP_UP = 'settings.law-rule.cancel';
+/** Stopping the clean-up of a retention rule or ending that stop (ADR-0076): that rule, that way, once. */
+export const SETTINGS_LAW_RULE_HOLD_STEP_UP = 'settings.law-rule.hold';
+/** Approving what another admin proposed for a rule (ADR-0076): that proposal only. */
+export const SETTINGS_LAW_RULE_APPROVE_STEP_UP = 'settings.law-rule.approve';
 
 /**
  * The step-up actions settings owns (Hassan, PR 2b). Both are admin actions: a platform admin
@@ -178,9 +193,40 @@ export const SETTINGS_STEP_UP_ACTIONS: readonly StepUpActionDeclaration[] = [
     audience: 'admin',
     subjectBound: true,
   },
+  // Email sending (Connections PR 9): every change of the switch.
+  { key: SETTINGS_MAIL_SENDING_STEP_UP, defaultRequired: true, locked: true, audience: 'admin' },
   // Connections (ADR-0080): every change, for its own draft or command only.
   {
     key: SETTINGS_CONNECTIONS_STEP_UP,
+    defaultRequired: true,
+    locked: true,
+    audience: 'admin',
+    subjectBound: true,
+  },
+  // The law and tax rules (ADR-0076): every change, for its own content only.
+  {
+    key: SETTINGS_LAW_RULE_SCHEDULE_STEP_UP,
+    defaultRequired: true,
+    locked: true,
+    audience: 'admin',
+    subjectBound: true,
+  },
+  {
+    key: SETTINGS_LAW_RULE_CANCEL_STEP_UP,
+    defaultRequired: true,
+    locked: true,
+    audience: 'admin',
+    subjectBound: true,
+  },
+  {
+    key: SETTINGS_LAW_RULE_APPROVE_STEP_UP,
+    defaultRequired: true,
+    locked: true,
+    audience: 'admin',
+    subjectBound: true,
+  },
+  {
+    key: SETTINGS_LAW_RULE_HOLD_STEP_UP,
     defaultRequired: true,
     locked: true,
     audience: 'admin',

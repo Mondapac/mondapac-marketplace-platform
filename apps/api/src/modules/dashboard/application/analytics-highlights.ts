@@ -13,6 +13,7 @@ import {
   type KpiFailure,
   type KpiPeriodInput,
   type OnTimeRateAnswer,
+  type OwnTaxAnswer,
   type ReportingKpiFacade,
   type ResolvedPeriod,
   type TopCategoryAnswer,
@@ -66,6 +67,7 @@ export interface AnalyticsHighlights {
   /** Marketing cost: what discounts, codes and coupons cost, whether or not coupons are on. */
   readonly marketing: KpiSection<DiscountCostAnswer> | null;
   readonly finance: KpiSection<FinanceHighlight> | null;
+  readonly tax: KpiSection<OwnTaxAnswer> | null;
 }
 
 export interface AnalyticsHighlightsDependencies {
@@ -155,7 +157,7 @@ export async function readAnalyticsHighlights(
     read: (signal: AbortSignal) => Promise<Result<T, KpiFailure>>,
   ): Promise<KpiSection<T> | null> =>
     may(name) ? sectionWithSignal(name, timeoutMs, read) : Promise.resolve(null);
-  const [sales, orders, deliveryCosts, sellers, catalogue, customers, marketing, finance] =
+  const [sales, orders, deliveryCosts, sellers, catalogue, customers, marketing, finance, tax] =
     await Promise.all([
       ask('highlight-sales', () => salesHighlight(deps, context, input)),
       ask('highlight-orders', () => reporting.marketplaceOnTimeRate(context, input)),
@@ -170,6 +172,7 @@ export async function readAnalyticsHighlights(
       ask('highlight-customers', () => reporting.marketplaceViewersWhoPaid(context, input)),
       ask('highlight-marketing', () => reporting.marketplaceDiscountCost(context, input)),
       ask('highlight-finance', (signal) => financeHighlight(deps, context, input, signal)),
+      ask('highlight-tax', (signal) => reporting.marketplaceOwnTax(context, { ...input, signal })),
     ]);
-  return { sales, orders, deliveryCosts, sellers, catalogue, customers, marketing, finance };
+  return { sales, orders, deliveryCosts, sellers, catalogue, customers, marketing, finance, tax };
 }

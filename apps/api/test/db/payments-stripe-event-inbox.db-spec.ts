@@ -7,7 +7,10 @@ import type { PaymentsDependencies } from '../../src/modules/payments/applicatio
 import type { StripeEventInbox } from '../../src/modules/payments/application/ports/stripe-event-inbox';
 import { PrismaStripeEventInbox } from '../../src/modules/payments/infrastructure/prisma-stripe-event-inbox';
 import { PrismaPaymentsWorkQueueCountReader } from '../../src/modules/payments/infrastructure/prisma-work-queue-count.reader';
-import { StripeWebhookSignature } from '../../src/modules/payments/infrastructure/stripe-webhook-signature';
+import {
+  fixedSigningSecrets,
+  StripeWebhookSignature,
+} from '../../src/modules/payments/infrastructure/stripe-webhook-signature';
 import {
   FakeConnectGateway,
   FakeDisputeReader,
@@ -232,7 +235,10 @@ describe.each(TEST_MARKETS)('Stripe event inbox in market %s (database)', (code)
     const deps: PaymentsDependencies = {
       unitOfWork: db.unitOfWork,
       inbox: onlyThis,
-      signature: new StripeWebhookSignature({ [code]: TEST_WEBHOOK_SECRET }, clock),
+      signature: new StripeWebhookSignature(
+        fixedSigningSecrets({ [code]: TEST_WEBHOOK_SECRET }),
+        clock,
+      ),
       reader,
       disputeReader: new FakeDisputeReader(),
       disputes: new MemoryDisputeStore(),

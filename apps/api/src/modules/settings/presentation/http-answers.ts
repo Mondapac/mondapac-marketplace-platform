@@ -19,15 +19,27 @@ export const SETTINGS_STATUS: Readonly<Record<string, number>> = Object.freeze({
   'settings.connection-draft-not-found': 404,
   'settings.connection-nothing-to-restore': 409,
   'settings.connection-nothing-to-remove': 409,
+  'settings.connection-nothing-to-confirm': 409,
+  'settings.connection-not-offered': 409,
   'settings.connections-no-key-store': 409,
   'settings.connection-high-risk': 409,
+  'settings.connection-account-not-set': 409,
   'settings.connection-shared-by-markets': 409,
+  'settings.connection-server-not-ready': 409,
   'settings.connections-unavailable': 503,
+  'settings.mail-sending-not-ready': 409,
   'settings.connection-refused': 409,
   'settings.connection-no-answer': 409,
   'settings.connection-not-testable': 409,
   'settings.connection-nothing-to-test': 409,
   'settings.connection-tests-used-up': 429,
+  // Law and tax rules (ADR-0076).
+  'tax.second-admin-no-step': 409,
+  'settings.law-rule-not-found': 404,
+  'settings.law-rule-started': 409,
+  'settings.law-rule-followed': 409,
+  'settings.law-rule-cancel-notice': 409,
+  'settings.law-rule-proposal-open': 409,
   // Blocked words page (unified blocked words phase 3).
   'blocked-words.category-not-found': 404,
   'blocked-words.category-not-empty': 409,
@@ -107,6 +119,10 @@ export function refusal(
   if (error.fields !== undefined) return fail(status, error.code, { fields: error.fields });
   if (typeof error.actionKey === 'string') {
     return fail(status, error.code, { actionKey: error.actionKey });
+  }
+  // What the switch still waits for.
+  if (typeof error.missing === 'string') {
+    return fail(status, error.code, { missing: error.missing });
   }
   if (typeof error.retryAfterSeconds === 'number') {
     return fail(status, error.code, { retryAfterSeconds: error.retryAfterSeconds });

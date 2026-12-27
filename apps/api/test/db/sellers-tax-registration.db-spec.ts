@@ -11,6 +11,7 @@ import type {
 } from '../../src/modules/sellers/application/ports/tax-registration.store';
 import { identifierIndexKeyOf } from '../../src/modules/sellers/domain/business-identifier';
 import { SellerFile } from '../../src/modules/sellers/domain/seller-file';
+import type { TaxReport } from '../../src/modules/sellers/domain/tax-report';
 import type { TaxAmendment } from '../../src/modules/sellers/domain/tax-registration';
 import {
   newStanding,
@@ -174,6 +175,75 @@ describe.each(TEST_MARKETS)('sellers tax registration changes in market %s (data
       purgedAt: null,
     };
   };
+
+  it('keeps one open report of a seller, ends it once and never deletes it', async () => {
+    const sellerId = await newSeller();
+    const reportOf = (patch: Partial<TaxReport> = {}): TaxReport => ({
+      id: ids.next<'TaxReport'>(),
+      sellerId,
+      registered: true,
+      effectiveFromLocal: day('2026-05-01'),
+      zone,
+      accountId: ADMIN,
+      createdAt: NOW,
+      status: 'open',
+      refusal: null,
+      closedAt: null,
+      version: 1,
+      ...patch,
+    });
+    const first = reportOf();
+    await inUnit(() => store.addReport(market, first));
+    const latest = () => inUnit(() => store.latestReport(market, sellerId));
+    expect(await latest()).toEqual(first);
+    await expect(inUnit(() => store.addReport(market, reportOf()))).rejects.toThrow();
+
+    const close = (report: TaxReport, where = market) =>
+      inUnit(
+        () =>
+          store.closeReport(where, report, { status: 'turned-down', refusal: 'no-document' }, NOW),
+        where,
+      );
+    expect(await close({ ...first, version: 2 })).toBe(false);
+    expect(await close(first, other)).toBe(false);
+    expect(await close(first)).toBe(true);
+    expect(await close(first)).toBe(false);
+    expect(await latest()).toMatchObject({
+      status: 'turned-down',
+      refusal: 'no-document',
+      version: 2,
+    });
+
+    const second = reportOf({
+      registered: false,
+      effectiveFromLocal: null,
+      createdAt: NOW.add({ minutes: 1 }),
+    });
+    await inUnit(() => store.addReport(market, second));
+    expect((await latest())?.id).toBe(second.id);
+    const matched = () => inUnit(() => store.latestMatchedReport(market, sellerId));
+    expect(await matched()).toBeNull();
+    expect(await inUnit(() => store.reportsSince(market, sellerId, NOW))).toBe(1);
+
+    // A match stays findable below a newer report, and an open one is the latest even when a slow clock
+    // dates it earlier.
+    const agreed = { status: 'matched', refusal: null } as const;
+    await inUnit(() => store.closeReport(market, second, agreed, NOW.add({ minutes: 2 })));
+    const third = reportOf({ createdAt: NOW.subtract({ minutes: 1 }) });
+    await inUnit(() => store.addReport(market, third));
+    expect((await latest())?.id).toBe(third.id);
+    expect((await matched())?.id).toBe(second.id);
+
+    await expect(
+      sql.query('DELETE FROM sellers.tax_reports WHERE id = $1', [first.id]),
+    ).rejects.toMatchObject({ code: '42501' });
+    await expect(
+      sql.query('UPDATE sellers.tax_reports SET registered = false WHERE id = $1', [first.id]),
+    ).rejects.toMatchObject({ code: '42501' });
+    await expect(
+      owner.query('UPDATE sellers.tax_reports SET refusal = NULL WHERE id = $1', [first.id]),
+    ).rejects.toMatchObject({ constraint: 'tax_reports_refusal_check' });
+  });
 
   it('keeps a corrected period, marked, where the new one overlaps it', async () => {
     const sellerId = await newSeller();
@@ -572,10 +642,27 @@ describe.each(TEST_MARKETS)('sellers tax registration changes in market %s (data
       await answer(renumbered, 'cancelled', 5, { index: OTHER_NUMBER });
       const applicant = await newSeller();
       await answer(applicant, 'cancelled', 5);
+      const reporting = await approved();
+      const report: TaxReport = {
+        id: ids.next<'TaxReport'>(),
+        sellerId: reporting,
+        registered: true,
+        effectiveFromLocal: day('2026-05-01'),
+        zone,
+        accountId: ADMIN,
+        createdAt: NOW,
+        status: 'open',
+        refusal: null,
+        closedAt: null,
+        version: 1,
+      };
+      await inUnit(() => store.addReport(market, report));
 
-      const all = [differing, agrees, cancelled, back, renumbered, applicant];
+      const all = [differing, agrees, cancelled, back, renumbered, applicant, reporting];
       const open = await inUnit(() => reader.openChecks(market, NOW, all));
-      expect(open.map((check) => check.sellerId).sort()).toEqual([differing, cancelled].sort());
+      expect(open.map((check) => check.sellerId).sort()).toEqual(
+        [differing, cancelled, reporting].sort(),
+      );
       const of = (sellerId: Id<'Seller'>) => open.find((check) => check.sellerId === sellerId);
       expect(of(differing)).toEqual({
         sellerId: differing,
@@ -593,8 +680,16 @@ describe.each(TEST_MARKETS)('sellers tax registration changes in market %s (data
         since: NOW.subtract({ hours: 30 }),
         settleBy: null,
       });
+      expect(of(reporting)).toEqual({
+        sellerId: reporting,
+        problem: 'reported',
+        registered: null,
+        registerSays: null,
+        since: NOW,
+        settleBy: null,
+      });
       const everyone = await inUnit(() => reader.openChecks(market, NOW, null));
-      expect(everyone.filter((check) => all.includes(check.sellerId))).toHaveLength(2);
+      expect(everyone.filter((check) => all.includes(check.sellerId))).toHaveLength(3);
       expect(await inUnit(() => reader.openChecks(market, NOW, [agrees]))).toEqual([]);
       expect(await inUnit(() => reader.openChecks(market, NOW, []))).toEqual([]);
       const elsewhere = await db.unitOfWork.run(other, async () =>

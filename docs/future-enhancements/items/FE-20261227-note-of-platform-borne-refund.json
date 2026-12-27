@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261227-note-of-platform-borne-refund",
+  "area": "orders",
+  "title": "Ask the tax adviser whether a refund that Mondapac bears needs a note",
+  "desc": "A refund whose cost the platform bears gives the buyer money back while the seller keeps its payout. The adviser said that every refund gets a note, so tax PR 3.2 issues one for it too, and the seller's sale and GST fall. If the adviser says that the seller's supply is unchanged, leave these refunds out of ordering.adjustment_note_tasks and decide what the buyer gets instead. Ask in the same letter for the deadline of a note and for anything it must show that ours does not.",
+  "src": "tax PR 3.2",
+  "date": "2026-12-27",
+  "trig": "Before the topic adjustment-document is confirmed",
+  "prio": "بالا",
+  "status": "موکول"
+}

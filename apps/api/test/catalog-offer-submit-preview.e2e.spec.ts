@@ -257,7 +257,12 @@ describe('seller submit preview over HTTP (integration, slice 7b)', () => {
             prices: tripwire('r4.prices', ['regularPricesInForce']),
             businesses: tripwire('r4.businesses', ['eligibleSellers']),
             settings: tripwire('r4.settings', ['settings']),
-            checks: tripwire('r4.checks', ['record', 'pendingRechecks', 'markRechecked']),
+            checks: tripwire('r4.checks', [
+              'record',
+              'pendingRechecks',
+              'markRechecked',
+              'postReviewFlagsOf',
+            ]),
           })
           .overrideProvider(AUDIT_WRITER)
           .useValue({

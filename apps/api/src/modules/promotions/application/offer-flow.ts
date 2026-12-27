@@ -11,12 +11,12 @@ import type {
 import type { FirstOrderSettings, PromotionsSettings } from './ports/promotions-policy';
 import { budgetUsedUp } from '../domain/display-status';
 import { hasGoodsTarget } from '../domain/goods-target';
-import { type PromotionRecord, taxAllows, taxAllowsType } from '../domain/promotion';
+import { type PromotionRecord, taxAllows, taxAllowsPromotion } from '../domain/promotion';
 import { budgetMonthOf } from '../domain/redemption';
 import { isOpenAt } from '../domain/promotion-hours';
 import type { PromotionsFailure } from './failures';
 import type { UsageRecord } from './ports/promotion.repository';
-import { activeSettings } from './market-switch';
+import { activeSettings, settingsInForce, switchOf, withOpenTopics } from './market-switch';
 import type { PromotionsDependencies } from './promotions-dependencies';
 import { effectiveFirstOrder } from './admin-settings-flow';
 
@@ -119,7 +119,7 @@ export function firstOrderOffer(
     ref: { kind: 'first-order' },
     reward:
       first.kind === 'PERCENT'
-        ? { kind: 'percent', bps: first.percentBps ?? 0 }
+        ? { kind: 'percent', bps: Math.min(first.percentBps ?? 0, settings.lineDiscountCapBps) }
         : { kind: 'fixed', amount: money(first.amountMinor ?? 0n, settings.currency) },
     cap: first.capMinor === null ? null : money(first.capMinor, settings.currency),
     minSpend: first.minSpendMinor > 0n ? money(first.minSpendMinor, settings.currency) : null,
@@ -142,6 +142,17 @@ type OfferSettings = Extract<
   Awaited<ReturnType<typeof activeSettings>>,
   { readonly ok: true }
 >['value'];
+
+/**
+ * The most of a line the cart lets a platform promotion take: the cap of all discounts and, for a
+ * co-funded one, where the seller's part reaches the seller's maximum.
+ */
+function shareCapOf(record: PromotionRecord, settings: OfferSettings): number {
+  const sellerPart = 10_000 - (record.platformSplitBps ?? 0);
+  if (record.funding !== 'CO_FUNDED' || sellerPart === 0) return settings.lineDiscountCapBps;
+  const seller = Math.floor((settings.rules.sellerMaxDiscountBps * 10_000) / sellerPart);
+  return Math.min(settings.lineDiscountCapBps, seller);
+}
 
 /**
  * The public facts of one platform promotion, or null when it may not be advertised: a seller's
@@ -167,7 +178,7 @@ function publicOfferOf(
     open &&
     isOpenAt(record.hours, now) &&
     !record.testMode &&
-    (record.funding === 'SELLER' || taxAllowsType(settings.rules, record.type)) &&
+    (record.funding === 'SELLER' || taxAllowsPromotion(settings.rules, record)) &&
     (record.maxTotalUses === null || used < record.maxTotalUses) &&
     !budgetUsedUp({
       type: record.type,
@@ -179,7 +190,7 @@ function publicOfferOf(
     ref: { kind: 'promotion', id: record.id },
     reward:
       reward.kind === 'PERCENT'
-        ? { kind: 'percent', bps: reward.bps }
+        ? { kind: 'percent', bps: Math.min(reward.bps, shareCapOf(record, settings)) }
         : { kind: 'fixed', amount: money(reward.amount, record.currency) },
     cap: record.capMinor === null ? null : money(record.capMinor, record.currency),
     minSpend:
@@ -308,7 +319,7 @@ function standingOf(
   if (record.status === 'PAUSED') return held('paused');
   if (record.status === 'PENDING_APPROVAL') return held('pending-approval');
   if (record.testMode) return held('test-mode');
-  if (record.funding !== 'SELLER' && !taxAllowsType(ask.settings.rules, record.type)) {
+  if (record.funding !== 'SELLER' && !taxAllowsPromotion(ask.settings.rules, record)) {
     return held('tax-ruling');
   }
   if (!isOpenAt(record.hours, ask.now)) return held('outside-hours');
@@ -420,12 +431,15 @@ export async function describeSiteOffers(
     }
     ids.push(id.value);
   }
-  const switched = await activeSettings(deps, context);
-  if (!switched.ok && switched.error.code !== 'promotions.disabled') return switched;
-  // Off, everything is held for that alone, so the tax answers are not looked at.
-  const settings = switched.ok ? switched.value : deps.policy.settings(context.market);
-  if (settings === null) return err({ code: 'promotions.unavailable' });
-  const off = !switched.ok;
+  // An offer that is held says its facts too, so the limits are needed also with promotions off.
+  const limits = await settingsInForce(deps, context);
+  if (limits === null) return err({ code: 'promotions.unavailable' });
+  const state = await switchOf(deps, context);
+  if (state === 'unavailable') return err({ code: 'promotions.unavailable' });
+  const off = state === 'off';
+  // Off, everything is held for that alone, so the tax answers are not looked at. Unreadable, the
+  // platform pays nothing.
+  const settings = off ? limits : ((await withOpenTopics(deps, context, limits)) ?? limits);
   const now = deps.clock.now();
   return deps.unitOfWork.run<ReadonlyMap<string, SiteOfferStanding>, PromotionsFailure>(
     context.market,

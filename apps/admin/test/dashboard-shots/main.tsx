@@ -17,6 +17,15 @@ import { SalesCards } from '../../src/analytics/sales.tsx';
 import { SellersCards, type SellerCountsSource } from '../../src/analytics/sellers.tsx';
 import { EMPTY_REPORT, REPORT } from '../../src/sales/delivery-costs/report/report.fixture.ts';
 import type { ReportSource } from '../../src/sales/delivery-costs/report/report-types.ts';
+import {
+  OWN_FIGURES,
+  REFUND_FIGURES,
+  WAITING_FIGURES,
+  SELLER_TOTALS,
+  TAX_REPORT,
+} from '../../src/analytics/tax/fixture.ts';
+import { TaxSkeleton, TaxView } from '../../src/analytics/tax/tax-view.tsx';
+import type { TaxReport } from '../../src/analytics/tax/types.ts';
 import { ReportView } from '../../src/sales/delivery-costs/report/report-view.tsx';
 import { addedCards } from '../../src/dashboard/added-types.ts';
 import {
@@ -651,7 +660,8 @@ const EVERY_KEY = [
   'sellers.seller.view',
   'reviews.moderation.queue',
   'catalog.product.view',
-  'commission-payouts.dispute.view',
+  'reporting.delivery-report.view',
+  'reporting.tax-report.view',
   'certification.seller-certificate.view',
   'reporting.marketplace-report.export',
   'settings.monthly-revenue-target.view',
@@ -1014,6 +1024,89 @@ const deliveryView = (
     />
   </PanelShell>
 );
+// Analytics > Tax: `?s=` full, `tax-incomplete`, `tax-waiting`, `tax-not-registered`, `tax-unknown`, `tax-history`,
+// `loading`, `failed`.
+const taxScenario: Partial<Record<string, Partial<TaxReport>>> = {
+  'tax-incomplete': {
+    own: { ...TAX_REPORT.own, figures: REFUND_FIGURES },
+    sellers: {
+      history: 'complete',
+      totals: { ...SELLER_TOTALS, known: 'partial', withoutTax: 14 },
+    },
+  },
+  'tax-waiting': { own: { ...TAX_REPORT.own, figures: WAITING_FIGURES } },
+  'tax-not-registered': {
+    own: {
+      status: 'not-registered',
+      history: 'complete',
+      figures: null,
+      income: {
+        days: { from: '2025-12-28', to: '2026-12-27' },
+        ...{ income: '6720000', refunded: '184000', limit: '7500000', state: 'near' as const },
+      },
+    },
+  },
+  'tax-unknown': { own: { status: 'unknown', history: null, figures: null, income: null } },
+  'tax-history': {
+    own: { ...TAX_REPORT.own, history: 'running', figures: null },
+    sellers: { history: 'failed', totals: null },
+  },
+};
+const taxSeller = (n: number, name: string | null, over: object = {}) => ({
+  ...SELLER_TOTALS,
+  ...{ id: `s${n}:registered`, sellerId: `s${n}`, name, status: 'registered' },
+  ...{ sales: String(18_400_000 - n * 3_100_000), tax: String(1_050_000 - n * 170_000) },
+  ...{ netTax: String(1_030_000 - n * 170_000), refundedTax: '20000' },
+  ...over,
+});
+if (analytics === 'tax') {
+  const items = [
+    taxSeller(0, 'Al Noor Butchery'),
+    taxSeller(1, 'Brisbane Halal Meats and Family Grocery'),
+    taxSeller(2, 'Cedar Lane Grocers', { withoutTax: 14, known: 'partial' }),
+    taxSeller(3, 'Bilal Bakes', { status: 'not-registered', known: 'not-registered' }),
+    taxSeller(4, 'Sunrise Dates', { status: 'unknown', known: 'unknown' }),
+  ];
+  window.fetch = (input) =>
+    Promise.resolve(
+      Response.json(
+        (input instanceof Request ? input.url : input.toString()).endsWith('sellers/list')
+          ? { items, total: 5, page: 1, pageSize: 25, paging: 'pages', hasNext: false }
+          : { items: [], canShare: false },
+      ),
+    );
+}
+const taxView = (
+  <PanelShell>
+    {scenario === 'loading' ? (
+      <TaxSkeleton title="Tax" />
+    ) : (
+      <TaxView
+        title="Tax"
+        asked={null}
+        result={
+          scenario === 'failed'
+            ? { kind: 'error' }
+            : {
+                kind: 'ok',
+                value: {
+                  ...TAX_REPORT,
+                  own: { ...TAX_REPORT.own, figures: OWN_FIGURES },
+                  ...taxScenario[scenario],
+                },
+              }
+        }
+        today="2026-12-27"
+        zone="Australia/Brisbane"
+        keys={{ sellers: true, export: true, settings: true }}
+        csrfToken="shots"
+        accountId="shots"
+        marketId="AU"
+        paging="pages"
+      />
+    )}
+  </PanelShell>
+);
 const kpiPageView = (
   <PanelShell>
     <AnalyticsFrame
@@ -1041,6 +1134,7 @@ const FIELDS = {
   customers: 'customers',
   marketing: 'marketing',
   finance: 'finance',
+  tax: 'tax',
 } as const;
 const allHighlights = {
   ...(scenario === 'thin' || scenario === 'empty' ? THIN_HIGHLIGHTS : HIGHLIGHTS),
@@ -1172,6 +1266,8 @@ createRoot(document.getElementById('root')!).render(
       ? dashboardView
       : analytics === 'delivery-costs'
         ? deliveryView
-        : kpiPageView}
+        : analytics === 'tax'
+          ? taxView
+          : kpiPageView}
   </NextIntlClientProvider>,
 );

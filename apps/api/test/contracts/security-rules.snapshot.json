@@ -24,7 +24,7 @@
     "code": "payout-account-changes-burst",
     "kind": "threshold",
     "severity": "s1",
-    "title": "Several seller payout accounts changed within an hour",
+    "title": "Bank details changed on several seller accounts within an hour",
     "types": ["payments.payout-change.recorded"],
     "groupBy": "market",
     "threshold": 3,
@@ -90,6 +90,8 @@
       "payments.transfer.alert",
       "payments.dispute.unmatched",
       "commission-payouts.payout.alert",
+      "commission-payouts.payout.funding-alert",
+      "commission-payouts.money-check.alert",
       "commission-payouts.dispute.order-mismatch"
     ],
     "lookback": "PT1H"

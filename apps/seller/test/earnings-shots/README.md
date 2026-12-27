@@ -7,4 +7,5 @@ picker, the Export dialog, the empty state and the load error. Run from `apps/se
     VITE_PATH=<vite package folder> PLAYWRIGHT_PATH=<playwright> CHROME_PATH=<chrome> \
       node test/earnings-shots/run.mjs <out-dir>
 
-`?state=empty` and `?state=error` choose the empty and error pages.
+`?state=empty` and `?state=error` choose the empty and error pages, `?state=detail` one payout with
+its orders (`SHOTS_ONLY=detail`).

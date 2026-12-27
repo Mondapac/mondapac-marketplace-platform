@@ -3,7 +3,14 @@ import type { ConnectionCheckOutcome } from './connection-probe';
 import type { ConnectionScope } from './connection-service';
 
 /** What an admin did to a connection. */
-export const CONNECTION_ACTIONS = ['saved', 'replaced', 'restored', 'removed', 'leaked'] as const;
+export const CONNECTION_ACTIONS = [
+  'saved',
+  'replaced',
+  'restored',
+  'removed',
+  'leaked',
+  'confirmed',
+] as const;
 export type ConnectionAction = (typeof CONNECTION_ACTIONS)[number];
 
 /** What is in force for one service; `currentValueId` null: switched off. */
@@ -15,6 +22,11 @@ export interface ConnectionRecord {
   readonly lastAction: ConnectionAction;
   readonly currentValueId: Id<'ServiceConnectionValue'> | null;
   readonly previousValueId: Id<'ServiceConnectionValue'> | null;
+  /**
+   * The last set whose account an admin confirmed. It counts only while it is the set in force; a
+   * replacement leaves it where it is, so restoring that set needs no second confirmation.
+   */
+  readonly confirmedValueId: Id<'ServiceConnectionValue'> | null;
   readonly updatedAt: Temporal.Instant;
   readonly updatedBy: Id<'Account'>;
 }

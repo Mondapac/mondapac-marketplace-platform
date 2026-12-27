@@ -231,7 +231,7 @@ admin deletes a buyer's account for them, from a support ticket.
   Market's account, alike); blockers as 5b (open orders, pending refunds, wallet balance; 409 with
   the typed list, 503 when a module cannot answer); one serializable unit: one open request per
   account (409), proof spent, insert at `now + waitingPeriodDays` of the setting in force (version
-  0 means 30), audit, event; then `identity.endCustomerSessionsForAdmin` ends every buyer session
+  0 means 90), audit, event; then `identity.endCustomerSessionsForAdmin` ends every buyer session
   (a failure is retried once, then logged at warn with ids only; the request stays). The Market's self-service switch does not apply.
 - **Cancel.** Whoever made the request, `pending` only; `executing` is 409 in-progress, a closed or
   unknown request 404, as the buyer's cancel. The buyer can still cancel an admin request.
@@ -1170,3 +1170,9 @@ group is described in docs/modules/promotions/notes.md.
 `customers.count-deletion-requests` (`customers.account-deletion-requests.view`, platform admins
 only) counts the pending deletions through the new `CustomersWorkQueueFacade`. `oldestAt` is the
 nearest scheduled date, not the request date. No account id, ticket or reason is read.
+
+## A deletion waits a day after store credit was settled (27 Dec 2026)
+
+The buyer gets an email when support settles their store credit, and a due deletion would erase the address first. So the
+deletion job waits until 24 hours after the last settlement (`SETTLED_WAIT_HOURS`, port `SettlementPeer`, answered by the wallet's
+`WALLET_SETTLEMENT_FACADE.lastSettledAt`) and tries again by itself. If the wallet cannot answer, the deletion waits too.

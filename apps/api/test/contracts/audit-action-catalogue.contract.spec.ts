@@ -259,6 +259,12 @@ const MONEY_FIELD_ALLOW_LIST: readonly string[] = [
   'promotions.gift-coupon.declined.after.value',
   'promotions.gift-coupon.given.after.value',
   'promotions.gift-coupon.requested.after.value',
+  'promotions.promotion.approval-requested.after.limit',
+  'promotions.promotion.approval-requested.after.limitTogether',
+  'promotions.promotion.approval-requested.after.raisedBudget',
+  'promotions.promotion.approval-requested.after.worthForOneBuyer',
+  'promotions.promotion.approval-requested.after.worthTogether',
+  'promotions.promotion.approved.after.worthForOneBuyer',
   'promotions.promotion.budget-changed.after.budget',
   'promotions.promotion.budget-changed.before.budget',
   'promotions.promotion.created.after.budget',
@@ -282,8 +288,19 @@ const MONEY_FIELD_ALLOW_LIST: readonly string[] = [
   'promotions.referral.released.after.total',
   'promotions.seller-free-shipping-threshold.changed.after.effective',
   'promotions.seller-free-shipping-threshold.changed.after.threshold',
+  'promotions.promotion-limit.approve.after.money',
+  'promotions.promotion-limit.approve.before.money',
+  'promotions.promotion-limit.cancel.after.money',
+  'promotions.promotion-limit.cancel.before.money',
+  'promotions.promotion-limit.change.after.money',
+  'promotions.promotion-limit.change.before.money',
   'promotions.seller-free-shipping-threshold.changed.before.effective',
   'promotions.seller-free-shipping-threshold.changed.before.threshold',
+  // The highest minimum order and the delivery limits an admin sets: limits, never Cost.
+  'sellers.minimum-order-limit.cancel.after.amount',
+  'sellers.minimum-order-limit.cancel.before.amount',
+  'sellers.minimum-order-limit.change.after.amount',
+  'sellers.minimum-order-limit.change.before.amount',
   'sellers.minimum-order.changed.after.minimumOrder',
   'sellers.minimum-order.changed.before.minimumOrder',
   // Dashboards v2 phase 2: the Market's monthly revenue target an admin sets or clears (a GMV
@@ -302,6 +319,17 @@ const MONEY_FIELD_ALLOW_LIST: readonly string[] = [
   // Marketing 3.1a: the credit an order gave back to its customer, and the part that had expired.
   'wallet.order-credit.returned.after.amount',
   'wallet.order-credit.returned.after.expired',
+  // The credit a customer had left, settled before the account is deleted.
+  'wallet.credit-settlement.approved.after.promo',
+  'wallet.credit-settlement.approved.after.refund',
+  'wallet.credit-settlement.requested.after.promo',
+  'wallet.credit-settlement.requested.after.refund',
+  'wallet.customer-credit.settled.after.promo',
+  'wallet.customer-credit.settled.after.refund',
+  'shipping.delivery-limit.cancel.after.amount',
+  'shipping.delivery-limit.cancel.before.amount',
+  'shipping.delivery-limit.change.after.amount',
+  'shipping.delivery-limit.change.before.amount',
 ];
 
 /** Every field of every action, as `<action>.<side>.<field>` with its kind. */
@@ -438,6 +466,7 @@ describe('audit action catalogue of the booted application (PA 3.2)', () => {
       'identity.seller-access.erased',
       'identity.seller-access.founded',
       'identity.seller-access.reapplied',
+      'identity.seller-access.reapply-allowed',
       'identity.seller-access.reinstated',
       'identity.seller-access.rejected',
       'identity.seller-access.suspended',

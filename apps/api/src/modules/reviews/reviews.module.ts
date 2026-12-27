@@ -1,5 +1,6 @@
 import { BLOCKED_WORD_CATEGORIES } from './application/ports/blocked-word-categories';
 import { Temporal } from '@mondapac/shared-kernel';
+import type { Clock } from '@mondapac/shared-kernel';
 import { Module, type FactoryProvider, type InjectionToken } from '@nestjs/common';
 import { registerAuditActions } from '../../platform/audit/audit-action-catalogue';
 import { AUDIT_WRITER } from '../../platform/audit/audit-writer';
@@ -119,6 +120,7 @@ import {
   type ReviewsWorkQueueCountReader,
 } from './application/ports/work-queue-count.reader';
 import { CountModerationHeldReviews } from './application/use-cases/count-moderation-held-reviews.use-case';
+import { CountModerationDisputedReviews } from './application/use-cases/count-moderation-disputed-reviews.use-case';
 import { CountModerationReportedReviews } from './application/use-cases/count-moderation-reported-reviews.use-case';
 import { CountSellerUnansweredReviews } from './application/use-cases/count-seller-unanswered-reviews.use-case';
 import { REVIEWS_WORK_QUEUE_FACADE } from './contracts/reviews-work-queue.facade';
@@ -351,17 +353,29 @@ function moderationListUseCaseProvider<U>(type: ModerationListUseCaseClass<U>): 
       ) => new useCase(gate, { unitOfWork, counts }),
     })),
     {
+      provide: CountModerationDisputedReviews,
+      inject: [USE_CASE_GATE, UNIT_OF_WORK, REVIEWS_WORK_QUEUE_COUNT_READER, CLOCK],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: UnitOfWork,
+        counts: ReviewsWorkQueueCountReader,
+        clock: Clock,
+      ) => new CountModerationDisputedReviews(gate, { unitOfWork, counts, clock }),
+    },
+    {
       provide: REVIEWS_WORK_QUEUE_FACADE,
       inject: [
         CountSellerUnansweredReviews,
         CountModerationHeldReviews,
         CountModerationReportedReviews,
+        CountModerationDisputedReviews,
       ],
       useFactory: (
         unanswered: CountSellerUnansweredReviews,
         held: CountModerationHeldReviews,
         reported: CountModerationReportedReviews,
-      ) => new ReviewsWorkQueueFacadeImplementation(unanswered, held, reported),
+        disputed: CountModerationDisputedReviews,
+      ) => new ReviewsWorkQueueFacadeImplementation(unanswered, held, reported, disputed),
     },
     ...[
       SubmitProductReview,

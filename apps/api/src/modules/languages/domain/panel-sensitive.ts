@@ -135,6 +135,7 @@ export const PANEL_SENSITIVE_PREFIXES: Readonly<
       'wallet.reason.',
       'wallet.result.',
       'wallet.settings.',
+      'wallet.settle.',
     ],
     deletes: [
       'account-deletion.buyer.',
@@ -146,6 +147,8 @@ export const PANEL_SENSITIVE_PREFIXES: Readonly<
       'catalog.productForm.discard.',
       'catalog.version.photos.take-down',
       'dashboard.kpis.target.editor.clear',
+      'law-rules.',
+      'sellers.register-name.confirm.',
       'ship-to-retention.',
     ],
   },

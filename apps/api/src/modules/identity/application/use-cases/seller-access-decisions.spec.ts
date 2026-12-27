@@ -1,5 +1,5 @@
-import { Temporal } from '@mondapac/shared-kernel';
-import type { Id, MarketContext, Result } from '@mondapac/shared-kernel';
+import { ok, Temporal } from '@mondapac/shared-kernel';
+import type { CallContext, Id, MarketContext, Result } from '@mondapac/shared-kernel';
 import {
   FixedClock,
   SequenceIdGenerator,
@@ -18,7 +18,7 @@ import {
   TEST_MARKET_CONFIG_DIRS,
   TEST_MARKET_IDS,
 } from '../../../../../test/support/test-config';
-import { NO_EDITED_MAIL_TEXTS } from '../../../../../test/support/mail-texts';
+import { NO_EDITED_MAIL_TEXTS, NO_MAIL_TRANSLATIONS } from '../../../../../test/support/mail-texts';
 import { createUseCaseGate } from '../../../../platform/authz/use-case-gate';
 import type { EventDelivery } from '../../../../platform/events/event-delivery';
 import { loadLocaleCatalogues } from '../../../../platform/i18n/locale-catalogues';
@@ -36,12 +36,16 @@ import { MarketConfigIdentityPolicy } from '../../infrastructure/market-config-i
 import { CheckedInRoleSeed } from '../../infrastructure/seed/checked-in-role-seed';
 import { SellerAccessContractImplementation } from '../../presentation/seller-access.contract';
 import { AccountAuthorisationCheck } from '../access/account-authorisation-check';
+import { AllowSellerReapply } from './allow-seller-reapply.use-case';
 import { ApproveSellerAccess } from './approve-seller-access.use-case';
 import { DescribeSellerStatus } from './describe-seller-status.use-case';
 import { ReapplySellerAccess } from './reapply-seller-access.use-case';
 import { ReinstateSellerAccess } from './reinstate-seller-access.use-case';
 import { RejectSellerAccess } from './reject-seller-access.use-case';
 import { SeedRoles } from './seed-roles.use-case';
+import { SendReapplyAllowedMail } from './send-reapply-allowed-mail.use-case';
+import { SellerApprovedSpans } from './seller-approved-spans.use-case';
+import { SellerApprovedSpansSystem } from './seller-approved-spans-system.use-case';
 import { SendSellerAccessMail } from './send-seller-access-mail.use-case';
 import { SuspendSellerAccess } from './suspend-seller-access.use-case';
 
@@ -60,6 +64,7 @@ const composer = new CatalogueMailComposer(
   markets,
   loadLocaleCatalogues(TEST_LOCALE_CONFIG_DIRS),
   NO_EDITED_MAIL_TEXTS,
+  NO_MAIL_TRANSLATIONS,
 );
 const LIFETIME = { idleTimeoutSeconds: 3600, absoluteLifetimeSeconds: 7200 };
 
@@ -160,6 +165,22 @@ function setUp(options: { readonly reapplyLimit?: null } = {}) {
     suspend: new SuspendSellerAccess(gate, decisionDeps),
     reinstate: new ReinstateSellerAccess(gate, decisionDeps),
     reapply,
+    allow: new AllowSellerReapply(gate, {
+      ...decisionDeps,
+      reapplyAllowances: fakes.reapplyAllowanceRepository,
+      policy,
+    }),
+    allowedMail: new SendReapplyAllowedMail(gate, {
+      unitOfWork,
+      sellerAccess: fakes.sellerAccessRepository,
+      memberships: fakes.membershipRepository,
+      grants: fakes.grantReader,
+      accounts: fakes.accountRepository,
+      targets: policy,
+      composer,
+      transport: fakes.mailTransport,
+      policy,
+    }),
     mail: new SendSellerAccessMail(gate, {
       unitOfWork,
       decisions: fakes.decisionRepository,
@@ -175,8 +196,11 @@ function setUp(options: { readonly reapplyLimit?: null } = {}) {
     contract: new SellerAccessContractImplementation({
       eraseSellerAccess: notUsed(),
       sellerLastActivity: notUsed(),
+      sellerMemberAccounts: notUsed(),
       sellerAccessOf: notUsed(),
       sellerAccessOfSystem: notUsed(),
+      sellerApprovedSpans: new SellerApprovedSpans(gate, decisionDeps),
+      sellerApprovedSpansSystem: new SellerApprovedSpansSystem(gate, decisionDeps),
       sellerAccountSummaries: notUsed(),
       sellerIdsByState: notUsed(),
       sellerAccessStates: notUsed(),
@@ -653,6 +677,165 @@ describe.each(TEST_MARKETS)('seller access decisions in market %s (slice 9)', (c
     });
   });
 
+  describe('one more application (sellers design R-7)', () => {
+    const NOTE = 'Canary note: the owner phoned with the new licence';
+    /** A rejected seller that used its three re-applications. */
+    async function spent(options: { readonly reapplyLimit?: null } = {}, count = 3) {
+      const s = setUp(options);
+      await seeded(s, 'rejected');
+      s.fakes.sellerAccess.set(SELLER, {
+        ...s.fakes.sellerAccess.get(SELLER)!,
+        reapplyCount: count,
+      });
+      s.fakes.audits.length = 0;
+      return s;
+    }
+    const allow = (s: Setup, by = admin, reason: unknown = NOTE, sellerId = SELLER) =>
+      s.allow.execute(by, { sellerId, reason });
+    const canApply = async (s: Setup) => {
+      const status = await s.status.execute(sellerActorOf(OWNER), {});
+      return status.ok ? !status.value.reapplyLimitReached : null;
+    };
+
+    it('gives exactly one more, each time an admin allows it', async () => {
+      const s = await spent();
+      expect(await canApply(s)).toBe(false);
+
+      const allowed = await allow(s);
+
+      expect(allowed).toEqual({
+        ok: true,
+        value: {
+          code: 'seller-access.reapply-allowed',
+          sellerId: SELLER,
+          allowanceId: expect.any(String) as string,
+        },
+      });
+      const allowanceId = (allowed.ok && allowed.value.allowanceId) as Id;
+      expect(s.fakes.sellerAccess.get(SELLER)).toMatchObject({
+        state: 'rejected',
+        reapplyCount: 3,
+        extraReapply: true,
+        stateChangedAt: START,
+      });
+      expect(await canApply(s)).toBe(true);
+      expect(s.fakes.events.map((e) => [e.type, e.payload])).toEqual([
+        ['identity.seller-access-reapply-allowed.v1', { sellerId: SELLER, allowanceId }],
+      ]);
+      expect(s.fakes.audits).toEqual([
+        expect.objectContaining({
+          action: 'identity.seller-access.reapply-allowed',
+          after: { allowanceId, reapplyCount: 3 },
+        }),
+      ]);
+      expect(JSON.stringify([s.fakes.events, s.fakes.audits])).not.toContain('Canary');
+
+      // A second click adds nothing.
+      await expect(allow(s)).resolves.toEqual({
+        ok: false,
+        error: { code: 'seller-access.wrong-state' },
+      });
+      expect(s.fakes.reapplyAllowances).toHaveLength(1);
+
+      await expect(
+        s.reapply.execute(sellerActorOf(OWNER), { sellerId: SELLER }),
+      ).resolves.toMatchObject({ ok: true, value: { state: 'pending', reapplyCount: 4 } });
+      await s.reject.execute(admin, { sellerId: SELLER, reason: REASON, basisId: null });
+      await expect(s.reapply.execute(sellerActorOf(OWNER), { sellerId: SELLER })).resolves.toEqual({
+        ok: false,
+        error: { code: 'seller-access.reapply-limit' },
+      });
+      await expect(allow(s)).resolves.toMatchObject({ ok: true });
+      expect(await canApply(s)).toBe(true);
+    });
+
+    it('starts the count again with an approval, and keeps no extra application', async () => {
+      const s = await spent();
+      await allow(s);
+      await s.reapply.execute(sellerActorOf(OWNER), { sellerId: SELLER });
+      await s.approve.execute(admin, { sellerId: SELLER, basisId: null });
+      expect(s.fakes.sellerAccess.get(SELLER)).toMatchObject({
+        reapplyCount: 0,
+        extraReapply: false,
+      });
+    });
+
+    it('is only for a rejected seller with nothing left, and needs a reason', async () => {
+      for (const state of ['pending', 'approved', 'suspended', 'rejected'] as const) {
+        const s = setUp();
+        await seeded(s, state);
+        await expect(allow(s)).resolves.toEqual({
+          ok: false,
+          error: { code: 'seller-access.wrong-state' },
+        });
+      }
+      const s = await spent();
+      for (const reason of [undefined, '', '  \n ']) {
+        await expect(allow(s, admin, reason ?? null)).resolves.toEqual({
+          ok: false,
+          error: { code: 'seller-access.reason-required' },
+        });
+      }
+      await expect(allow(s, admin, 'x'.repeat(2001))).resolves.toEqual({
+        ok: false,
+        error: { code: 'validation.failed', rule: 'length' },
+      });
+      expect(s.fakes.sellerAccess.get(SELLER)!.extraReapply).toBeUndefined();
+      expect(s.fakes.events).toEqual([]);
+    });
+
+    it('refuses who may not decide, another Market and a Market without a limit', async () => {
+      const s = await spent();
+      for (const [by, code] of [
+        [adminOf(VIEWER), 'access.denied'],
+        [sellerActorOf(OWNER), 'access.seller-not-approved'],
+        [system, 'access.denied'],
+      ] as const) {
+        await expect(allow(s, by)).resolves.toMatchObject({ ok: false, error: { code } });
+      }
+      await expect(allow(s, admin, NOTE, OTHER_SELLER)).resolves.toEqual({
+        ok: false,
+        error: { code: 'seller.unknown' },
+      });
+      await expect(allow(await spent({ reapplyLimit: null }))).resolves.toEqual({
+        ok: false,
+        error: { code: 'access.unavailable' },
+      });
+      expect(s.fakes.reapplyAllowances).toEqual([]);
+    });
+
+    const mailOnce = (s: Setup, delivery = deliveryOf('identity.seller-reapply-allowed-mail')) =>
+      s.allowedMail.execute(system, { delivery, sellerId: SELLER });
+
+    it('mails the owner only, without the note', async () => {
+      const s = await spent();
+      await allow(s);
+      await expect(mailOnce(s)).resolves.toEqual({
+        ok: true,
+        value: { code: 'reapply-allowed-mail.sent' },
+      });
+      expect(s.fakes.mails.map((mail) => mail.to)).toEqual([OWNER_EMAIL]);
+      expect(JSON.stringify(s.fakes.mails)).not.toContain('Canary');
+      await expect(
+        s.allowedMail.execute(admin, {
+          delivery: deliveryOf('x'),
+          sellerId: SELLER,
+        }),
+      ).resolves.toMatchObject({ ok: false });
+    });
+
+    it('sends nothing once the seller applied again', async () => {
+      const s = await spent();
+      await allow(s);
+      await s.reapply.execute(sellerActorOf(OWNER), { sellerId: SELLER });
+      await expect(mailOnce(s)).resolves.toEqual({
+        ok: true,
+        value: { code: 'reapply-allowed-mail.skipped', reason: 'access.superseded' },
+      });
+      expect(s.fakes.mails).toEqual([]);
+    });
+  });
+
   describe('through the seller-access contract (ADR-0022 decision 4)', () => {
     it('stores and publishes the basis id, and answers codes and ids, never the reason', async () => {
       const s = setUp();
@@ -773,6 +956,55 @@ describe.each(TEST_MARKETS)('seller access decisions in market %s (slice 9)', (c
       expect(e4!.text).toContain('https://');
       expect(e7!.text).toContain('https://');
       expect(e6!.text).not.toContain('https://');
+    });
+
+    it('says when the seller was approved, for a request and a job, and a failed read is no answer', async () => {
+      const s = setUp();
+      const anonymous = testCallContext(market, 'anonymous');
+      await seeded(s, 'pending');
+      const day = (n: number) => START.add({ hours: n * 24 });
+      const spans = (context: CallContext, from = START, ids = [SELLER]) =>
+        s.contract.sellerApprovedSpansOf(context, ids, from);
+      expect(await spans(anonymous)).toEqual(ok(new Map([[SELLER, []]])));
+
+      s.clock.set(day(2));
+      expect((await s.approve.execute(admin, { sellerId: SELLER, basisId: null })).ok).toBe(true);
+      s.clock.set(day(10));
+      expect((await s.suspend.execute(admin, { sellerId: SELLER, reason: REASON })).ok).toBe(true);
+      expect(await spans(anonymous)).toEqual(
+        ok(new Map([[SELLER, [{ from: day(2), to: day(10) }]]])),
+      );
+      s.clock.set(day(15));
+      expect((await s.reinstate.execute(admin, { sellerId: SELLER })).ok).toBe(true);
+      const whole = [
+        { from: day(2), to: day(10) },
+        { from: day(15), to: null },
+      ];
+      for (const context of [anonymous, system]) {
+        expect(await spans(context)).toEqual(ok(new Map([[SELLER, whole]])));
+      }
+      expect(await spans(system, day(12))).toEqual(ok(new Map([[SELLER, [whole[1]]]])));
+      expect(await spans(system, day(5), [SELLER, SELLER, uuid<'Seller'>(0xb0ff)])).toEqual(
+        ok(new Map([[SELLER, [{ from: day(5), to: day(10) }, whole[1]]]])),
+      );
+
+      const many = Array.from({ length: 101 }, () => SELLER);
+      expect(await spans(system, START, many)).toMatchObject({ ok: false });
+      expect(await spans(system, START, ['x' as never])).toMatchObject({ ok: false });
+      expect(await spans(system, '2026-01-01' as never)).toMatchObject({ ok: false });
+      jest.spyOn(s.fakes.decisionRepository, 'stepsOf').mockRejectedValue(new Error('down'));
+      await expect(spans(system)).rejects.toThrow('down');
+    });
+
+    it('counts a seller approved by itself, without a decision, until its first suspension', async () => {
+      const s = setUp();
+      await seeded(s, 'approved');
+      const day = (n: number) => START.add({ hours: n * 24 });
+      s.clock.set(day(3));
+      expect((await s.suspend.execute(admin, { sellerId: SELLER, reason: REASON })).ok).toBe(true);
+      expect(await s.contract.sellerApprovedSpansOf(system, [SELLER], START)).toEqual(
+        ok(new Map([[SELLER, [{ from: START, to: day(3) }]]])),
+      );
     });
 
     it('skips an approval mail once a suspension followed it', async () => {

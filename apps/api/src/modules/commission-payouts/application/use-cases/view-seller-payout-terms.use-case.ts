@@ -2,14 +2,20 @@ import type { CallContext } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { COMMISSION_PAYOUTS_PAYOUT_TERMS_VIEW } from '../../contracts/permissions';
 import type { CommissionPayoutsDependencies } from '../commission-payouts-dependencies';
-import { viewPayoutTerms, type TermsFailure, type PayoutTermsView } from '../terms-flow';
+import {
+  viewSellerPayoutTerms,
+  type SellerSettingFailure,
+  type SellerPayoutTermsView,
+} from '../seller-setting-flow';
 
-export type { PayoutTermsView };
+export type { SellerPayoutTermsView };
 
-type Input = { readonly sellerId: unknown };
-
-/** `commission-payouts.view-seller-payout-terms`: an admin reads a seller's effective payout terms (the Market's with the seller's own over them). */
-export class ViewSellerPayoutTerms extends UseCase<Input, PayoutTermsView, TermsFailure> {
+/** `commission-payouts.view-seller-payout-terms`: an admin reads one seller's payout terms (rule permission). */
+export class ViewSellerPayoutTerms extends UseCase<
+  { readonly sellerId: unknown },
+  SellerPayoutTermsView,
+  SellerSettingFailure
+> {
   static override readonly access: AccessDeclaration = {
     name: 'commission-payouts.view-seller-payout-terms',
     rule: { kind: 'permissions', allOf: [COMMISSION_PAYOUTS_PAYOUT_TERMS_VIEW.key] },
@@ -22,7 +28,7 @@ export class ViewSellerPayoutTerms extends UseCase<Input, PayoutTermsView, Terms
     super(gate);
   }
 
-  protected handle(context: CallContext, input: Input) {
-    return viewPayoutTerms(this.deps, context, input);
+  protected handle(context: CallContext, input: { readonly sellerId: unknown }) {
+    return viewSellerPayoutTerms(this.deps, context, input);
   }
 }

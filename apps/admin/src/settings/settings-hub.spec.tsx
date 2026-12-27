@@ -50,7 +50,7 @@ describe('SettingsHub', () => {
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
       'General',
       'Delivery',
-      'Money & tax',
+      'Money',
       'Marketing',
       'AI',
       'Privacy & data',
@@ -80,7 +80,9 @@ describe('SettingsHub', () => {
     ]);
     expect(screen.getAllByRole('link').map(label)).toEqual(['Delivery rules']);
     expect(
-      screen.getByText('Methods, same-day cut-off, scheduling and the markup on fleet quotes'),
+      screen.getByText(
+        'Methods, same-day cut-off, scheduling, the markup on fleet quotes, and limits',
+      ),
     ).toBeTruthy();
   });
 
@@ -103,7 +105,7 @@ describe('SettingsHub', () => {
     expect(
       screen.getByRole('link', {
         name: 'Customer wallet',
-        description: 'Store credit for customers, on or off',
+        description: 'Store credit on or off, and its limits and times',
       }),
     ).toBeTruthy();
     expect(
@@ -116,6 +118,6 @@ describe('SettingsHub', () => {
 
   it('names each group card by its heading', () => {
     hub(['wallet.settings.view']);
-    expect(screen.getByRole('region', { name: 'Money & tax' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Money' })).toBeTruthy();
   });
 });

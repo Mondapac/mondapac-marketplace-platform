@@ -20,14 +20,21 @@ export interface ReviewsWorkQueueCountReader {
   ): Promise<WorkQueueCount>;
 
   /**
-   * The reviews held for a moderator (the moderation queue's Held tab; today queue). Overdue: held
+   * The reviews held for a moderator (the moderation queue's Held tab; today queue), without those
+   * {@link moderationDisputed} counts. Overdue: held
    * since before `staleBefore` (by the review's creation); `oldestAt` the earliest.
    */
   moderationHeld(market: MarketContext, staleBefore: Temporal.Instant): Promise<WorkQueueCount>;
 
   /**
-   * The reviews with at least one open report (the Reported tab; today queue). Counted once per
-   * review. Overdue: the review's oldest open report is from before `staleBefore`.
+   * The reviews with at least one open report (the Reported tab; today queue), without those
+   * {@link moderationDisputed} counts. Counted once per review. Overdue: the review's oldest open report is from before `staleBefore`.
    */
   moderationReported(market: MarketContext, staleBefore: Temporal.Instant): Promise<WorkQueueCount>;
+
+  /**
+   * The reviews a shop's dispute of an illness keeps hidden until a moderator has checked them.
+   * Overdue: the check was due before `now`; `oldestAt` the nearest time (a deadline row).
+   */
+  moderationDisputed(market: MarketContext, now: Temporal.Instant): Promise<WorkQueueCount>;
 }

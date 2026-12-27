@@ -1,5 +1,5 @@
-// Per-client and per-process fixed-window limits for the buyer site's and the seller panel's own
-// routes that call a paid third party (the address search). In memory, so they hold per process: several
+// Per-client and per-process fixed-window limits for the buyer site's own routes that an
+// anonymous visitor calls. In memory, so they hold per process: several
 // instances each allow the limit. They cap cost and abuse; the provider's usage alerts are the
 // account-wide guard.
 

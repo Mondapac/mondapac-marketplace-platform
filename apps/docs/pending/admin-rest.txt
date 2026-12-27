@@ -8,7 +8,6 @@ admin:/analytics/sales
 admin:/analytics/seller-map
 admin:/analytics/seller-map/postcodes
 admin:/analytics/sellers
-admin:/automatic-emails
 admin:/buyer-referral
 admin:/campaigns
 admin:/campaigns/[campaignId]
@@ -59,8 +58,6 @@ admin:/memberships/plans
 admin:/memberships/programs
 admin:/memberships/programs/[programId]
 admin:/memberships/programs/[programId]/plans/[planId]
-admin:/payout-accounts
-admin:/payout-accounts/[sellerId]
 admin:/payouts
 admin:/payouts/[payoutId]
 admin:/points-program
@@ -85,7 +82,6 @@ admin:/settings/assistant/insights
 admin:/settings/blocked-words
 admin:/settings/business-details
 admin:/settings/buyer-sign-in
-admin:/settings/delivery
 admin:/settings/emergency-stop
 admin:/settings/fleets
 admin:/settings/food-data
@@ -100,7 +96,6 @@ admin:/settings/offer-review/categories
 admin:/settings/order-acceptance
 admin:/settings/order-alerts
 admin:/settings/photo-studio
-admin:/settings/promotions
 admin:/settings/refund-limits
 admin:/settings/review-policy
 admin:/settings/reviews
@@ -121,6 +116,4 @@ admin:/settings/storefront/seo
 admin:/settings/storefront/site-search
 admin:/settings/storefront/social-media
 admin:/settings/support
-admin:/settings/tax
 admin:/settings/tax/rates
-admin:/settings/wallet

@@ -26,8 +26,15 @@ import {
   type Candidate,
 } from '../domain/fleet-selection';
 import { readAvailability } from './delivery-settings-flow';
-import { capableFleets, quoteFleets, serviceAreaOrUnreadable, UNREADABLE } from './fleet-router';
+import {
+  capableFleets,
+  limitsOrUnreadable,
+  quoteFleets,
+  serviceAreaOrUnreadable,
+  UNREADABLE,
+} from './fleet-router';
 import type { CarrierParcel, CarrierQuote, CarrierQuoteStop } from './ports/carrier-gateway';
+import type { DeliveryLimitsInForce } from './ports/delivery-limits';
 import { sellerIdsOf } from './seller-ids';
 import type { ShippingDependencies } from './shipping-dependencies';
 
@@ -174,7 +181,9 @@ async function askFleets(
   seller: QuoteSellerInput,
   method: CarrierMethod,
   pickupPostcode: string,
+  limits: DeliveryLimitsInForce | typeof UNREADABLE,
 ): Promise<DeliveryQuote | 'no-fleet' | 'failed'> {
+  if (limits === UNREADABLE) return 'failed';
   const { market } = context;
   const parcel = parcelOf(deps, context, ask, seller);
   const pickupArea = await serviceAreaOrUnreadable(deps, context, pickupPostcode);
@@ -191,7 +200,7 @@ async function askFleets(
     pickupArea,
     dropoffArea,
   };
-  const capable = await capableFleets(deps, context, need);
+  const capable = await capableFleets(deps, context, need, limits);
   if (capable === UNREADABLE) return 'failed';
   if (capable.length === 0) return 'no-fleet';
 
@@ -214,7 +223,7 @@ async function askFleets(
     method,
     mode: method === 'scheduled' ? 'scheduled' : 'on_demand',
   });
-  const bounds = deps.policy.quoteBounds(market);
+  const bounds = limits.quoteBounds;
   // A price outside the Market's sanity range, in another currency, or already expired is a fleet
   // fault or a misconfiguration, never a price to charge.
   const usable = new Map<FleetCode, CarrierQuote>();
@@ -377,6 +386,8 @@ export async function quoteDeliveries(
   const fresh = await freshQuotes(deps, context, ask, scopes);
   if (!fresh.ok) return fresh;
 
+  // One read for the whole answer, and none when every price is reused.
+  let limits: ReturnType<typeof limitsOrUnreadable> | null = null;
   const asked = await Promise.all(
     wanted.map(async ({ seller, method, pickupPostcode }) => {
       const key = `${seller.sellerId}/${method}`;
@@ -384,10 +395,11 @@ export async function quoteDeliveries(
       if (reused !== undefined) return { seller, method, answer: reused };
       // No pickup postcode, no trip to quote.
       if (pickupPostcode === null) return { seller, method, answer: 'no-fleet' as const };
+      limits ??= limitsOrUnreadable(deps, context);
       return {
         seller,
         method,
-        answer: await askFleets(deps, context, ask, seller, method, pickupPostcode),
+        answer: await askFleets(deps, context, ask, seller, method, pickupPostcode, await limits),
       };
     }),
   );
@@ -512,7 +524,8 @@ export async function chargeDelivery(
   if (quote === null) {
     const pickupPostcode = read.value.pickupPostcodes.get(seller.sellerId);
     if (pickupPostcode === undefined) return err({ code: 'shipping.quote-unavailable' });
-    const answer = await askFleets(deps, context, ask, seller, method, pickupPostcode);
+    const limits = await limitsOrUnreadable(deps, context);
+    const answer = await askFleets(deps, context, ask, seller, method, pickupPostcode, limits);
     if (typeof answer === 'string') return err({ code: 'shipping.quote-unavailable' });
     if (!(await storeQuotes(deps, context, ask, [answer]))) {
       return err({ code: 'shipping.unavailable' });

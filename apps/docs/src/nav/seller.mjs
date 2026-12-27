@@ -7,6 +7,7 @@ export const seller = [
     icon: 'briefcase',
     items: pages('get-started', [
       'create-account',
+      'waiting-list',
       'setup-steps',
       'submit',
       'first-day',
@@ -22,6 +23,7 @@ export const seller = [
       'order-details',
       'reject-or-unavailable',
       'packing-slips',
+      'invoices',
       'pickup',
     ]),
   },
@@ -47,6 +49,7 @@ export const seller = [
       'campaigns',
       'invite-customers',
       'exclusive-perks',
+      'extra-points',
       'refer-a-seller',
     ]),
   },
@@ -59,7 +62,13 @@ export const seller = [
   {
     label: 'Accounting',
     icon: 'wallet',
-    items: pages('accounting', ['performance', 'earnings', 'payout-account', 'gst-status']),
+    items: pages('accounting', [
+      'performance',
+      'earnings',
+      'payout-account',
+      'gst-status',
+      'gst-registration-limit',
+    ]),
   },
   {
     label: 'Settings',
@@ -71,6 +80,8 @@ export const seller = [
       'order-alerts',
       'team',
       'certificates',
+      'seller-terms',
+      'gst-status',
       'profile-and-security',
     ]),
   },

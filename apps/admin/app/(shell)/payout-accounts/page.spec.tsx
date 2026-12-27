@@ -22,11 +22,17 @@ vi.mock('../../../src/server/config.ts', () => ({ panelConfig: () => ({}) }));
 vi.mock('../../../src/server/bff.ts', () => ({ panelHostFor: () => ({ marketId: 'AU' }) }));
 vi.mock('../../../src/payments/accounts-list.tsx', () => ({
   AccountsList: (props: {
+    readonly initialView: string;
     readonly paging: string;
     readonly marketId: string;
     readonly zone: string;
   }) => (
-    <p data-paging={props.paging} data-market={props.marketId} data-zone={props.zone}>
+    <p
+      data-view={props.initialView}
+      data-paging={props.paging}
+      data-market={props.marketId}
+      data-zone={props.zone}
+    >
       the list
     </p>
   ),
@@ -49,6 +55,7 @@ const session = (permissionKeys: string[]): AdminSession => ({
   displayName: 'Ada',
   csrfToken: 'c',
 });
+const link = (status?: string) => ({ searchParams: Promise.resolve({ status }) });
 const list = () => document.querySelector('[data-paging]');
 
 beforeEach(() => {
@@ -60,7 +67,7 @@ afterEach(cleanup);
 
 describe('seller accounts page', () => {
   it('hands the list the List paging setting, the Market and the admin zone', async () => {
-    render(await PayoutAccountsPage());
+    render(await PayoutAccountsPage(link()));
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     expect(list()?.getAttribute('data-paging')).toBe('pages');
     expect(list()?.getAttribute('data-market')).toBe('AU');
@@ -68,15 +75,23 @@ describe('seller accounts page', () => {
     expect(mocks.get).toHaveBeenCalledWith('settings/admin/list-paging');
   });
 
+  it('opens the view of a link, and an unknown one as every account', async () => {
+    render(await PayoutAccountsPage(link('restricted')));
+    expect(list()?.getAttribute('data-view')).toBe('restricted');
+    cleanup();
+    render(await PayoutAccountsPage(link('nope')));
+    expect(list()?.getAttribute('data-view')).toBe('all');
+  });
+
   it('uses Previous and next when the List paging setting cannot be read', async () => {
     mocks.get.mockResolvedValue({ kind: 'failed' });
-    render(await PayoutAccountsPage());
+    render(await PayoutAccountsPage(link()));
     expect(list()?.getAttribute('data-paging')).toBe('prev-next');
   });
 
   it('shows no list and reads nothing without the view key', async () => {
     mocks.session.mockResolvedValue({ kind: 'ok', session: session([]) });
-    render(await PayoutAccountsPage());
+    render(await PayoutAccountsPage(link()));
     expect(list()).toBeNull();
     expect(screen.getByText("You don't have access to seller accounts.")).toBeTruthy();
     expect(mocks.get).not.toHaveBeenCalled();
@@ -84,7 +99,7 @@ describe('seller accounts page', () => {
 
   it('keeps its heading when the session cannot be read', async () => {
     mocks.session.mockResolvedValue({ kind: 'unavailable' });
-    render(await PayoutAccountsPage());
+    render(await PayoutAccountsPage(link()));
     expect(screen.getByRole('heading', { level: 1, name: 'Seller accounts' })).toBeTruthy();
   });
 });

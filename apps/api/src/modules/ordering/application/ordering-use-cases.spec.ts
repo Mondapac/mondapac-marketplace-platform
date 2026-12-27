@@ -7,6 +7,7 @@ import {
   testOrderingPolicy,
   TEST_ACCEPTANCE_RULES,
   testAcceptance,
+  testPaymentWindow,
   testPickupDays,
 } from '../../../../test/support/ordering-policy';
 import { addBusinessMinutes, type AcceptanceRules } from '../domain/acceptance';
@@ -42,6 +43,7 @@ import {
   FakeShipping,
   FakeShipToCipher,
   FakeTax,
+  FakePlatformDiscountTax,
   FakeTaxCategories,
   MemoryOrders,
   MemoryPickupCodes,
@@ -262,6 +264,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       commissionRewards,
       tax,
       taxCategories,
+      platformDiscountTax: new FakePlatformDiscountTax(),
       products: new FakeOrderProducts(),
       orderSources: new FakeOrderSources(),
       promotions,
@@ -377,6 +380,24 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         expect(await start()).toEqual(err({ code: 'ordering.check-unavailable' }));
         expect([...orders.rows.keys()]).toEqual([taken.id]);
       });
+    });
+
+    it('gives an order the payment time limit in force when it is placed, and keeps it', async () => {
+      let minutes: number | null = 45;
+      deps.policy.paymentWindowMinutes = () => Promise.resolve(minutes);
+      const first = await placed();
+      minutes = 10;
+      const second = await start();
+      if (!second.ok) throw new Error('not placed');
+      expect(second.value.payBy).toEqual(T0.add({ minutes: 10 }));
+      expect(orders.rows.get(first.id)!.paymentExpiresAt).toEqual(T0.add({ minutes: 45 }));
+    });
+
+    it('opens no order and holds no goods when the payment time limit cannot be read', async () => {
+      deps.policy.paymentWindowMinutes = () => Promise.resolve(null);
+      expect(await start()).toEqual(err({ code: 'ordering.check-unavailable' }));
+      expect(inventory.calls).toEqual([]);
+      expect(orders.rows.size).toBe(0);
     });
 
     it('splits the cart by seller, totals it, reserves the stock and authorises the card', async () => {
@@ -2366,6 +2387,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
             new FixedServiceAreaReader(testAreas),
             testAcceptance,
             testPickupDays(markets),
+            testPaymentWindow,
           ),
         };
       };
@@ -2426,6 +2448,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
             new FixedServiceAreaReader(testAreas),
             testAcceptance,
             testPickupDays(markets),
+            testPaymentWindow,
           ),
         };
         expect(await options()).toEqual(err({ code: 'ordering.check-unavailable' }));
@@ -2480,6 +2503,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
           new FixedServiceAreaReader(testAreas),
           testAcceptance,
           testPickupDays(markets),
+          testPaymentWindow,
         );
       }
       override async acceptanceRules(c: CallContext): Promise<AcceptanceRules | null> {
@@ -2945,6 +2969,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
           new FixedServiceAreaReader(testAreas),
           testAcceptance,
           testPickupDays(markets),
+          testPaymentWindow,
         ),
       };
       atWork(deps.sellerZones);
@@ -4591,6 +4616,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
               new FixedServiceAreaReader(testAreas),
               testAcceptance,
               testPickupDays(markets),
+              testPaymentWindow,
             ),
           };
           atWork(deps.sellerZones);
@@ -5085,6 +5111,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
             orderId: order.id,
             sellerOrderId: a,
             sellerId: SELLER_A,
+            orderedAt: order.createdAt,
             deliveredAt: row.deliveredAt,
             source: 'seller-click',
           },
@@ -5205,6 +5232,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
             new FixedServiceAreaReader(testAreas),
             testAcceptance,
             testPickupDays(markets),
+            testPaymentWindow,
           ),
         };
         atWork(deps.sellerZones);
@@ -5532,7 +5560,10 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
 
     it('sends each paid seller order to the ledger through the worker, once, and retries a refusal', async () => {
       const record = () => new RecordLedger(gate, deps).execute(system, {});
+      tax.commission = { rateBps: 1000, method: 'on-top' };
       const order = await placed();
+      // The ledger gets what the order froze, never what applies when it posts.
+      tax.commission = null;
       // Seller B's part was placed without a delivery quote, so its fee is its own.
       const at = orders.rows.get(order.id)!;
       orders.rows.set(order.id, {
@@ -5570,6 +5601,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         currency,
         // The platform's carrier delivers (a frozen quote): the fee is not the seller's.
         shipping: 0n,
+        commissionTax: { rateBps: 1000, method: 'on-top' },
       });
       expect(sellerA).toMatchObject({ shipping: 500n });
       expect(sellerA.deliveryQuote).not.toBeNull();
@@ -5820,6 +5852,46 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         // Paid by the seller alone: taxed on what the buyer pays, as before.
         itemOf(true, 800n, 0n);
         expect((await goodsLine()).only.taxAmount).toBe(227n);
+      });
+
+      const rule = () => deps.platformDiscountTax as FakePlatformDiscountTax;
+
+      it("follows the Market's rule in force, and freezes it on the order", async () => {
+        itemOf(true, 0n, 800n);
+        const before = await goodsLine();
+        expect([before.only.taxAmount, before.order.platformDiscountTax]).toEqual([
+          300n,
+          'does-not-reduce',
+        ]);
+        // The rule changes: only the next order follows it.
+        rule().rule = 'reduces';
+        const placedBefore = orders.rows.get(before.order.id)!;
+        expect(placedBefore.lines.find((l) => l.offerId === OFFER_1)!.taxAmount).toBe(300n);
+        expect(placedBefore.platformDiscountTax).toBe('does-not-reduce');
+        const after = await goodsLine();
+        expect([after.only.taxAmount, after.order.platformDiscountTax]).toEqual([227n, 'reduces']);
+        // The buyer pays the same either way: the price holds the tax.
+        expect(after.part.total).toBe(before.part.total);
+        // On top of the price, the lower tax is what the buyer pays less.
+        orders.rows.clear();
+        itemOf(false, 0n, 800n);
+        tax.rateBps = 1500;
+        const onTop = await goodsLine();
+        expect([onTop.only.taxAmount, onTop.part.total]).toEqual([375n, 2500n + 375n + 500n]);
+      });
+
+      it('places no order when the rule cannot be read, and asks only when it matters', async () => {
+        rule().fail = true;
+        itemOf(true, 0n, 800n);
+        expect(await start()).toEqual(err({ code: 'ordering.check-unavailable' }));
+        expect(orders.rows.size).toBe(0);
+        expect(inventory.reserved).toEqual([]);
+        // A discount the seller pays needs no rule, and leaves none on the order.
+        rule().calls = 0;
+        itemOf(true, 800n, 0n);
+        const { order } = await goodsLine();
+        expect(rule().calls).toBe(0);
+        expect(order.platformDiscountTax).toBeUndefined();
       });
 
       it('taxes goods at 0 at 0, and a code paid by the platform like any other discount', async () => {
@@ -6205,13 +6277,27 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       expect(promotions.staleRequests).toEqual([]);
     });
 
-    it('asks for redemptions older than the payment window plus an hour, 50 at a time', async () => {
+    it('asks for redemptions older than the longest payment window plus an hour, 50 at a time', async () => {
+      // A shorter limit in force changes nothing: an older order still waits for its own payBy.
+      deps.policy.paymentWindowMinutes = () => Promise.resolve(10);
       expect(await sweep()).toEqual(
         ok({ confirmed: 0, released: 0, expired: 0, waiting: 0, failed: 0 }),
       );
       expect(promotions.staleRequests).toEqual([
-        { before: T0.subtract({ minutes: 30 }).subtract({ hours: 1 }), limit: 50 },
+        { before: T0.subtract({ minutes: 60 }).subtract({ hours: 1 }), limit: 50 },
       ]);
+    });
+
+    it('lets an order keep the limit it was placed with when an admin shortens it', async () => {
+      deps.policy.paymentWindowMinutes = () => Promise.resolve(60);
+      const order = await placed();
+      deps.policy.paymentWindowMinutes = () => Promise.resolve(10);
+      clock.set(T0.add({ minutes: 119 }));
+      await sweep();
+      expect(orders.rows.get(order.id)?.status).toBe('pending-payment');
+      clock.set(T0.add({ minutes: 121 }));
+      await sweep();
+      expect(orders.rows.get(order.id)?.status).toBe('cancelled');
     });
 
     it('confirms a paid order, releases a cancelled or unknown one', async () => {
@@ -6656,6 +6742,11 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         ['a period disappears', () => tax.registered.delete(SELLER_A)],
         ['the rate of the delivery moves', () => (tax.deliveryRateBps = 700)],
         ['another strategy with the same rates starts', () => (tax.strategyId = id(0x7c))],
+        ['Mondapac registers', () => (tax.own = { registered: true, periodId: id(0x7d) })],
+        [
+          'the commission starts to have a tax',
+          () => (tax.commission = { rateBps: 1000, method: 'on-top' }),
+        ],
       ])('opens no order when %s between the two tax calls', async (_what, change) => {
         tax.registered.set(SELLER_A, NO);
         tax.afterFirstCall = change;
@@ -6664,6 +6755,54 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         expect(orders.rows.size).toBe(0);
         expect(inventory.reserved).toEqual([]);
         expect(gateway.cardPayments).toEqual([]);
+      });
+
+      it.each([[true], [false], [null]])(
+        "freezes Mondapac's own registration (%s) on the order, and the delivery keeps its rate",
+        async (registered) => {
+          const own: typeof tax.own =
+            registered === null
+              ? { registered, periodId: null }
+              : { registered, periodId: id(0x7e) };
+          tax.own = own;
+          const order = await placed();
+          expect([order.platformRegistered, order.platformRegistrationPeriodId]).toEqual([
+            registered,
+            own.periodId,
+          ]);
+          expect(order.sellerOrders.map((s) => s.shippingTaxRateBps)).toEqual([1000, 1000]);
+
+          // A later change does not touch the placed order.
+          tax.own = { registered: registered !== true, periodId: id(0x7f) };
+          expect(orders.rows.get(order.id)!.platformRegistered).toBe(registered);
+        },
+      );
+
+      it.each<[string, () => void]>([
+        ['its rate moves', () => (tax.commission = { rateBps: 1100, method: 'on-top' })],
+        ['its method changes', () => (tax.commission = { rateBps: 1000, method: 'included' })],
+        ['it ends', () => (tax.commission = null)],
+      ])(
+        'opens no order when a commission has a tax and %s between the calls',
+        async (_w, change) => {
+          tax.commission = { rateBps: 1000, method: 'on-top' };
+          tax.afterFirstCall = change;
+          expect(await start()).toEqual(err({ code: 'ordering.check-unavailable' }));
+          expect(orders.rows.size).toBe(0);
+        },
+      );
+
+      it.each([
+        [null],
+        [{ rateBps: 1000, method: 'on-top' as const }],
+        [{ rateBps: 700, method: 'included' as const }],
+      ])('freezes the tax on the commission (%j) on the order', async (terms) => {
+        tax.commission = terms;
+        const order = await placed();
+        expect(order.commissionTax ?? null).toEqual(terms);
+        // What applies later does not touch the placed order, one without a tax included.
+        tax.commission = { rateBps: 2000, method: 'on-top' };
+        expect(orders.rows.get(order.id)!.commissionTax ?? null).toEqual(terms);
       });
 
       it('opens no order when the registration cannot be read', async () => {
@@ -6805,6 +6944,8 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       orders.rows.set(order.id, {
         ...order,
         taxStrategyId: null,
+        platformRegistered: null,
+        platformRegistrationPeriodId: null,
         lines: order.lines.map((l) => ({
           ...l,
           taxRateBps: null,
@@ -7524,7 +7665,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         expect(await bulk(sellerA, many)).toMatchObject(failed);
       });
 
-      it('refuses a customer and fails closed while numbered invoices are on', async () => {
+      it('refuses a customer, and stays an order confirmation while invoices are on', async () => {
         const order = await placed();
         await confirm(order.id);
         const mine = sellerOrderOf(order.id, SELLER_A);
@@ -7541,15 +7682,17 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
             new FixedServiceAreaReader(testAreas),
             testAcceptance,
             testPickupDays(markets),
+            testPaymentWindow,
           ),
         };
-        expect(await bulk(sellerA, [mine])).toEqual(
-          err({ code: 'ordering.invoice-numbering-unavailable' }),
-        );
+        expect(await bulk(sellerA, [mine])).toMatchObject({
+          ok: true,
+          value: { documents: [{ kind: 'order-confirmation', documentNumber: null }] },
+        });
       });
     });
 
-    it('fails closed while numbered tax invoices are switched on but not built', async () => {
+    it('stays an order confirmation without a number while invoices are on: they are documents of their own', async () => {
       const order = await placed();
       await confirm(order.id);
       class InvoicesOn extends ConfigOrderingPolicy {
@@ -7564,12 +7707,18 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
           new FixedServiceAreaReader(testAreas),
           testAcceptance,
           testPickupDays(markets),
+          testPaymentWindow,
         ),
       };
-      const numbering = err({ code: 'ordering.invoice-numbering-unavailable' });
-      expect(await own(customer, order.id)).toEqual(numbering);
-      expect(await any(order.id)).toEqual(numbering);
-      expect(await ofSeller(sellerA, sellerOrderOf(order.id, SELLER_A))).toEqual(numbering);
+      const confirmation = {
+        ok: true,
+        value: { kind: 'order-confirmation', documentNumber: null },
+      };
+      expect(await own(customer, order.id)).toMatchObject(confirmation);
+      expect(await any(order.id)).toMatchObject(confirmation);
+      expect(await ofSeller(sellerA, sellerOrderOf(order.id, SELLER_A))).toMatchObject(
+        confirmation,
+      );
     });
   });
 });

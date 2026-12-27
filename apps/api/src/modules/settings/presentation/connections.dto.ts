@@ -47,6 +47,7 @@ export class ConnectionSubjectsBody {
   @ApiProperty() restore!: string;
   @ApiProperty() remove!: string;
   @ApiProperty() leaked!: string;
+  @ApiProperty() confirm!: string;
 }
 
 export class ConnectionCheckBody {
@@ -56,6 +57,11 @@ export class ConnectionCheckBody {
   })
   outcome!: string;
   @ApiProperty({ format: 'date-time' }) checkedAt!: string;
+}
+
+export class ConnectionCallbackBody {
+  @ApiProperty({ type: String, nullable: true, description: 'null: the Market has none yet.' })
+  address!: string | null;
 }
 
 export class TestedConnectionBody {
@@ -74,8 +80,21 @@ export class ConnectionBody {
     description: 'Where the values in use come from. The server counts only while version is 0.',
   })
   source!: string;
-  @ApiProperty({ enum: ['not-set', 'removed', 'unreadable', 'starting'], nullable: true })
+  @ApiProperty({
+    enum: ['not-set', 'removed', 'unreadable', 'starting', 'not-offered'],
+    nullable: true,
+  })
   reason!: string | null;
+  @ApiProperty({
+    type: Boolean,
+    nullable: true,
+    description:
+      "Whether an admin confirmed that the key in force belongs to Mondapac's own account; until " +
+      'then the service cannot use it. Null: nothing to confirm.',
+  })
+  accountConfirmed!: boolean | null;
+  @ApiProperty({ description: 'Whether a new key needs that confirmation.' })
+  needsAccount!: boolean;
   @ApiProperty({ type: [ConnectionFieldBody] }) fields!: ConnectionFieldBody[];
   @ApiProperty({ enum: [...CONNECTION_CHANGE_ACTIONS], nullable: true }) lastAction!: string | null;
   @ApiProperty({ type: String, format: 'date-time', nullable: true }) updatedAt!: string | null;
@@ -99,8 +118,22 @@ export class ConnectionBody {
     description: "Whether the service's own switch, on its page, is on. A key never moves it.",
   })
   inUse!: string;
+  @ApiProperty({
+    type: ConnectionCallbackBody,
+    nullable: true,
+    description: "The Market's address to register with the service; null: the service needs none.",
+  })
+  callback!: ConnectionCallbackBody | null;
+  @ApiProperty({ description: 'Whether entered values are tested before they are saved.' })
+  tested!: boolean;
   @ApiProperty({ description: 'Whether the values in use can be tested now.' })
   testable!: boolean;
+  @ApiProperty({
+    description:
+      'True: nothing is saved or restored for it without an answer of the service to the test; ' +
+      '`acceptUnchecked` has no effect.',
+  })
+  mustAnswer!: boolean;
   @ApiProperty({ type: ConnectionCheckBody, nullable: true })
   check!: ConnectionCheckBody | null;
   @ApiProperty({
@@ -108,7 +141,9 @@ export class ConnectionBody {
     nullable: true,
     description:
       'Why nothing can be saved here: settings.connections-no-key-store, ' +
-      'settings.connection-high-risk, settings.connection-shared-by-markets, or null.',
+      'settings.connection-high-risk, settings.connection-shared-by-markets, ' +
+      'settings.connection-not-offered, settings.connection-account-not-set, ' +
+      'settings.connection-server-not-ready, or null.',
   })
   blockedBy!: string | null;
   @ApiProperty({

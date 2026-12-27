@@ -1,9 +1,11 @@
 import { Inject, Module, type OnModuleInit } from '@nestjs/common';
+import { USE_CASE_GATE, type UseCaseGate } from '../../platform/authz';
 import { registerSubscriptionsFrom } from '../../platform/events/event-subscriptions';
 import { registerJobsFrom } from '../../platform/scheduler/job-registry';
 import { CATALOG_FACADE, CatalogModule, type CatalogFacade } from '../catalog';
 import { ENGAGEMENT_FACADE, EngagementModule, type EngagementFacade } from '../engagement';
 import { IDENTITY_FACADE, IdentityModule, type IdentityFacade } from '../identity';
+import { BUYER_TERMS_FACADE, LegalModule, type BuyerTermsFacade } from '../legal';
 import { ORDERING_FACADE, OrderingModule, type OrderingFacade } from '../ordering';
 import { SELLERS_FACADE, SellersModule, type SellersFacade } from '../sellers';
 import {
@@ -16,9 +18,11 @@ import type { LateBoundInvitationPeers } from './infrastructure/late-bound-invit
 import { CUSTOMER_READ_MODEL_PEERS } from './application/ports/customer-read-model-peers';
 import { ReconcileCustomerReadModels } from './application/use-cases/reconcile-customer-read-models.use-case';
 import { SyncCustomerReadModel } from './application/use-cases/sync-customer-read-model.use-case';
+import { RecordCustomerBuyerTerms } from './application/use-cases/record-buyer-terms.use-case';
 import { RecordCustomerTimeline } from './application/use-cases/record-customer-timeline.use-case';
 import { CUSTOMER_MANAGEMENT_PEERS } from './application/ports/customer-management-peers';
 import type { LateBoundManagementPeers } from './infrastructure/late-bound-management-peers';
+import { buyerTermsSubscriptions } from './presentation/subscribers/buyer-terms.subscriptions';
 import { customerTimelineSubscriptions } from './presentation/subscribers/customer-timeline.subscriptions';
 import { ReconcileSellerCustomers } from './application/use-cases/reconcile-seller-customers.use-case';
 import { SyncSellerCustomers } from './application/use-cases/sync-seller-customers.use-case';
@@ -33,7 +37,8 @@ import { customerReadModelSubscriptions } from './presentation/subscribers/custo
  * Binds the customers read models (phase 1, package B1; the per-seller customers of phase 3) to
  * `identity`, `ordering` and `engagement`, the facts of the rule-based groups to `catalog` and
  * `shipping` as well (marketing plan PR 5.2), and the invite links (phase 4a) to `identity`,
- * `engagement` and `sellers`. It is a
+ * `engagement` and `sellers`. It also has `legal` record the version of the Terms of use a customer
+ * agrees to by signing up or ordering. It is a
  * module of its own because `ordering` imports `customers`: `CustomersModule` provides the use
  * cases with peers that refuse (fail closed) until this module binds the real facades at start,
  * and this module also holds what needs the other modules' event definitions (the subscriptions
@@ -50,8 +55,24 @@ import { customerReadModelSubscriptions } from './presentation/subscribers/custo
     ShippingModule,
     EngagementModule,
     SellersModule,
+    LegalModule,
   ],
   providers: [
+    {
+      provide: RecordCustomerBuyerTerms,
+      inject: [USE_CASE_GATE, IDENTITY_FACADE, ORDERING_FACADE, BUYER_TERMS_FACADE],
+      useFactory: (
+        gate: UseCaseGate,
+        identity: IdentityFacade,
+        ordering: OrderingFacade,
+        legal: BuyerTermsFacade,
+      ) => new RecordCustomerBuyerTerms(gate, { identity, ordering, legal }),
+    },
+    registerSubscriptionsFrom(
+      'customers',
+      [RecordCustomerBuyerTerms],
+      (record: RecordCustomerBuyerTerms) => buyerTermsSubscriptions(record),
+    ),
     registerSubscriptionsFrom(
       'customers',
       [SyncCustomerReadModel, RecordCustomerTimeline],

@@ -20,7 +20,7 @@ import {
   type EvaluationGrade,
   type EvaluationSuite,
 } from '../../src/platform/ai/evaluations/evaluation-suite';
-import { ModelGateway } from '../../src/platform/ai/model-gateway';
+import { serverModelGateway } from './server-connections';
 import { AiUsage } from '../../src/platform/ai/usage/ai-usage';
 import type { ModelProvider, ModelRequest, ModelTurn } from '../../src/platform/ai/model-provider';
 import { loadMarketConfigs } from '../../src/platform/market-config/market-config';
@@ -243,7 +243,7 @@ export function evaluationHarness(options: HarnessOptions = {}) {
   const unitOfWork = new SerialUnitOfWork(inner);
   const usage = new AiUsage(unitOfWork, usageStore, clock, ids, markets);
   const catalogue = testRouteCatalogue(options.extraRoutes);
-  const models = new ModelGateway(
+  const models = serverModelGateway(
     configOf(options.killed ?? false, options.keyed ?? ['AU', 'ZZ']),
     provider,
   );

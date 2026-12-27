@@ -14,6 +14,7 @@ export {
   MAX_AVAILABILITY_BATCH,
   sellUnitKeyOf,
   type AvailabilityMap,
+  type InStockSpansMap,
   type InventoryBatchTooLarge,
   type InventoryFacade,
   type InventoryValidationFailed,

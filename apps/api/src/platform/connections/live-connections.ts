@@ -20,7 +20,7 @@ import {
 import type { ConnectionFirstEvent, ConnectionRecord, ConnectionStore } from './connection-store';
 import { ConnectionValues } from './connection-values';
 import { ConnectionUnreadableError, type ConnectionVault } from './connection-vault';
-import type { ConnectionState, Connections } from './connections';
+import type { ConnectionOffReason, ConnectionState, Connections } from './connections';
 
 /**
  * How often each process reads the versions of the stored connections (one small read per Market). A
@@ -104,6 +104,14 @@ export class LiveConnections implements Connections, OnModuleInit, OnModuleDestr
     };
   }
 
+  siteStateOf(code: string): ConnectionState {
+    if (this.deps.catalogue.find(code)?.scope !== 'site') {
+      throw new Error(`"${code}" is not a connection of the whole site`);
+    }
+    // Every hosted Market answers the same for it.
+    return this.stateOf(this.deps.hosted.all()[0]!.marketId, code);
+  }
+
   signedWith(
     marketId: MarketId,
     code: string,
@@ -150,6 +158,7 @@ export class LiveConnections implements Connections, OnModuleInit, OnModuleDestr
     }
     // Without every read, a stored removal could be missed: off, not the server's value.
     if (!markets.every((id) => this.#held.has(id))) return without(none('starting'));
+    if (service.offered?.(this.deps.config) === false) return without(none('not-offered'));
     const values = service.serverValues(this.deps.config, marketId);
     if (values === null) return without(none('not-set'));
     return without({
@@ -202,24 +211,23 @@ export class LiveConnections implements Connections, OnModuleInit, OnModuleDestr
   }
 
   #roundAfter(before: Promise<void>): Promise<void> {
-    return (
-      before
-        .then(() =>
-          Promise.all(
-            this.deps.hosted.all().map(async (market) => {
-              await this.#writeEvents(market);
-              await this.#follow(market);
-            }),
-          ),
-        )
-        // Nothing throws today; if it ever does, the rounds after it must still run.
-        .catch(() => this.#logger.error({ msg: 'connections.round-failed' }))
-        .then(() => {
-          // In one step, so that no call in between starts a round beside the queued one.
-          this.#running = this.#queued;
-          this.#queued = null;
-        })
-    );
+    return before
+      .then(() => Promise.all(this.deps.hosted.all().map((market) => this.#followSafely(market))))
+      .then(() => {
+        // In one step, so that no call in between starts a round beside the queued one.
+        this.#running = this.#queued;
+        this.#queued = null;
+      });
+  }
+
+  /** Nothing throws today; if it ever does, the other Markets and the next rounds still count. */
+  async #followSafely(market: MarketContext): Promise<void> {
+    try {
+      await this.#writeEvents(market);
+      await this.#follow(market);
+    } catch {
+      this.#logger.error({ msg: 'connections.round-failed', marketId: market.marketId });
+    }
   }
 
   /** Reads one Market's rows; what is switched off counts at once, and each opened set as it is read. */
@@ -249,6 +257,17 @@ export class LiveConnections implements Connections, OnModuleInit, OnModuleDestr
       else if (valueId === null) {
         const state = none('removed', revisionOf(record));
         next.set(service.code, { version, valueId, state, overlap: null });
+      } else if (service.offered?.(this.deps.config) === false) {
+        next.set(service.code, {
+          ...{ version, valueId, overlap: null },
+          state: none('not-offered', revisionOf(record)),
+        });
+      } else if (service.accountConfirmation === true && record.confirmedValueId !== valueId) {
+        // Closed at once, and not opened: the key before it is not used either.
+        next.set(service.code, {
+          ...{ version, valueId, overlap: null },
+          state: none('unconfirmed', revisionOf(record)),
+        });
       } else {
         next.set(service.code, meanwhile(record, known, 'starting', this.deps.clock.now()));
         moved.push(async () => {
@@ -388,6 +407,6 @@ function meanwhile(
 }
 
 const none = (
-  reason: 'not-set' | 'removed' | 'unreadable' | 'starting',
+  reason: ConnectionOffReason,
   revision: string = reason,
 ): Exclude<ConnectionState, InUse> => ({ source: 'none', revision, reason });

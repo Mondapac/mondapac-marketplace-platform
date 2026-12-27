@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261227-payout-detail-items-removal",
+  "area": "admin",
+  "title": "Remove the old items list from the admin payout detail",
+  "desc": "GET commission-payouts/admin/payouts/:id still answers items (at most 100, deprecated), so a panel of the older version keeps working during a deployment. The panel reads /orders since accounting PR 2.4. Remove items from the answer and its DTO.",
+  "src": "Accounting PR 2.4",
+  "date": "2026-12-27",
+  "trig": "one release after PR 2.4 is on every server",
+  "prio": "پایین",
+  "status": "موکول"
+}

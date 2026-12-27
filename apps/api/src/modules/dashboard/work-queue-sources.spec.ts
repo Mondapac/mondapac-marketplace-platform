@@ -13,6 +13,7 @@ import {
 import {
   COMMISSION_PAYOUTS_DISPUTE_VIEW,
   COMMISSION_PAYOUTS_EARNINGS_VIEW,
+  COMMISSION_PAYOUTS_MONEY_CHECK_VIEW,
   COMMISSION_PAYOUTS_PAYOUT_VIEW,
   COMMISSION_PAYOUTS_SETTLEMENT_VIEW,
 } from '../commission-payouts';
@@ -103,6 +104,7 @@ describe('the bound work-queue sources', () => {
     },
     commissionPayouts: {
       failedPayouts: record('commissionPayouts.failedPayouts'),
+      moneyDifferences: record('commissionPayouts.moneyDifferences'),
       payoutHolds: record('commissionPayouts.payoutHolds'),
       payoutsToApprove: record('commissionPayouts.payoutsToApprove'),
       disputesDue: record('commissionPayouts.disputesDue'),
@@ -115,6 +117,7 @@ describe('the bound work-queue sources', () => {
     },
     reviews: {
       sellerUnanswered: record('reviews.sellerUnanswered'),
+      moderationDisputed: record('reviews.moderationDisputed'),
       moderationHeld: record('reviews.moderationHeld'),
       moderationReported: record('reviews.moderationReported'),
     },
@@ -212,6 +215,14 @@ describe('the bound work-queue sources', () => {
         staleAfterMinutes: 60,
       },
       {
+        key: 'commission-payouts.money-differences',
+        panel: 'admin',
+        level: 'today',
+        requires: [COMMISSION_PAYOUTS_MONEY_CHECK_VIEW.key],
+        live: false,
+        staleAfterMinutes: 60,
+      },
+      {
         key: 'commission-payouts.payouts-to-approve',
         panel: 'admin',
         level: 'today',
@@ -293,6 +304,13 @@ describe('the bound work-queue sources', () => {
         panel: 'admin',
         level: 'today',
         requires: [COMMISSION_PAYOUTS_SETTLEMENT_VIEW.key],
+        live: false,
+      },
+      {
+        key: 'reviews.disputed',
+        panel: 'admin',
+        level: 'today',
+        requires: [REVIEWS_MODERATION_QUEUE.key],
         live: false,
       },
       {
@@ -495,6 +513,7 @@ describe('the bound work-queue sources', () => {
       'ordering.failedPayments',
       'payments.failedWebhooks',
       'commissionPayouts.failedPayouts',
+      'commissionPayouts.moneyDifferences',
       'commissionPayouts.payoutsToApprove',
       'wallet.creditRequests',
       'ordering.pendingRefunds',
@@ -507,6 +526,7 @@ describe('the bound work-queue sources', () => {
       'pricing.priceHolds',
       'payments.restrictedAccounts',
       'commissionPayouts.payoutHolds',
+      'reviews.moderationDisputed',
       'reviews.moderationHeld',
       'reviews.moderationReported',
       'sellers.unhealthySellers',

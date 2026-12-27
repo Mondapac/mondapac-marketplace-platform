@@ -91,14 +91,16 @@ export type FulfilmentFailure =
   | { readonly code: 'ordering.pickup-code-locked' };
 
 /** The seller of an authenticated seller session; null for any other actor (fail closed). */
-function sellerOf(context: CallContext): Id<'Seller'> | null {
+export function sellerOf(context: CallContext): Id<'Seller'> | null {
   const actor = context.actor;
   if (actor.kind !== 'authenticated' || actor.population !== 'seller') return null;
   const parsed = typeof actor.sellerId === 'string' ? parseId<'Seller'>(actor.sellerId) : null;
   return parsed !== null && parsed.ok ? parsed.value : null;
 }
 
-const parseSellerOrderId = (value: unknown): Result<Id<'SellerOrder'>, FulfilmentFailure> => {
+export const parseSellerOrderId = (
+  value: unknown,
+): Result<Id<'SellerOrder'>, FulfilmentFailure> => {
   const parsed = typeof value === 'string' ? parseId<'SellerOrder'>(value) : null;
   return parsed !== null && parsed.ok
     ? ok(parsed.value)

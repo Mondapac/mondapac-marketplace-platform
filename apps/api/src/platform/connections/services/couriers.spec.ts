@@ -54,7 +54,7 @@ describe.each(TEST_MARKET_IDS)('the couriers in market %s', (code) => {
         return Promise.resolve(answers.shift() ?? null);
       },
       marketId,
-      { market, now: NOW },
+      { market, now: NOW, stripeAccountId: null, mailSes: null },
     );
   };
 

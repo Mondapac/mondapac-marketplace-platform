@@ -39,6 +39,8 @@ const views = [
   ['admin-seller-header-approved-menu', 'approved', 'menu'],
   ['admin-seller-header-suspended', 'suspended', null],
   ['admin-seller-header-pending', 'pending', null],
+  ['admin-seller-header-rejected', 'rejected', null],
+  ['admin-seller-header-allow-reapply', 'rejected', 'allow-reapply'],
   ['admin-seller-tab-overview', 'tab-overview', null],
   ['admin-seller-tab-overview-new', 'tab-overview-new', null],
   ['admin-seller-tab-overview-limited', 'tab-overview-limited', null],
@@ -63,6 +65,10 @@ for (const scheme of ['light', 'dark']) {
       if (step === 'menu') {
         await page.getByRole('button', { name: 'More actions' }).click();
         await page.getByRole('menu').waitFor();
+      }
+      if (step === 'allow-reapply') {
+        await page.getByRole('button', { name: 'Allow one more application' }).click();
+        await page.getByRole('dialog').waitFor();
       }
       if (step === 'leave') {
         await page.getByRole('textbox').first().fill('9.5');

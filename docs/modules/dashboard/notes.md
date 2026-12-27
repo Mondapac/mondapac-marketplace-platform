@@ -379,7 +379,7 @@ before (`na` while that period had under 5 reviews). Counts only, read live from
 (nothing is stored in reporting): no text, author, product or seller. A review hidden or removed
 later stops counting; one published again counts in the window of its last publication. The card
 is built in the phase 2 cards PR. Reviews waiting in moderation and unanswered reviews are not in
-this section; since reviews v2 phase 7 they are the work-queue rows `reviews.held` and
+this section; since reviews v2 phase 7 they are the work-queue rows `reviews.disputed`, `reviews.held` and
 `reviews.reported` (FE-20261125-dashboards-reviews-moderation-backlog, done).
 
 ### Zero-result searches (dashboards v2, phase 2)
@@ -704,6 +704,7 @@ without the keys. No new key: a tile shows with the key of its own figure.
 | `highlight-customers`      | `customers`     | Viewers who paid (paid ÷ viewed)                      | `ordering.order.view`                                                  | `reporting.view-marketplace-viewers-who-paid`                                |
 | `highlight-marketing`      | `marketing`     | Marketing cost                                        | `commission-payouts.settlement.view` and `promotions.promotion.manage` | `reporting.view-marketplace-discount-cost`                                   |
 | `highlight-finance`        | `finance`       | Dispute rate                                          | `commission-payouts.dispute.view` and `ordering.order.view`            | `reporting.view-marketplace-paid-orders`, `commissionPayouts.disputesOpened` |
+| `highlight-tax` | `tax` | Mondapac's GST to pay; its income of 12 months while not registered | `reporting.tax-report.view` | `reporting.view-marketplace-own-tax` |
 
 - Each figure is the same number as its full card, with the same minimums: `not-enough-data` below 5
   orders (sales, marketing) or 20 viewers (customers); a null rate when nothing was shipped or paid,
@@ -896,17 +897,21 @@ seller of the Market:
 The Shipments menu item (Sales) shows the sum of the three as its badge, read with the Inbox
 badges from the same work-queue answer (`inbox-badges.ts`), critical when any is overdue.
 
+Payouts, Disputes and Store credit (Accounting) show their own queue the same way, with no read of their own:
+`commission-payouts.payouts-to-approve`, `commission-payouts.disputes-due` and `wallet.credit-requests` (accounting PR 0.3).
+
 ## Reviews moderation queues (reviews v2 phase 7, PR 2, 7 Dec 2026)
 
-Two admin work-queue rows, both level `today`, key `reviews.moderation.queue` (platform admins
+Three admin work-queue rows, all level `today`, key `reviews.moderation.queue` (platform admins
 only; an acting-as session is refused), counts only (no text, buyer or seller):
 
 | Key                | Counts                                                                                          | Overdue                                         | Opens                               |
 | ------------------ | ----------------------------------------------------------------------------------------------- | ----------------------------------------------- | ----------------------------------- |
+| `reviews.disputed` | Reviews hidden because the shop disputes an illness (`check_due_at` set); the two rows below leave them out. | Its own time to be checked by has passed. | `/reviews/moderation?view=held&reportReason=illness-disputed` |
 | `reviews.held`     | Reviews in status `held` (the moderation list's Held tab).                                      | Held since before the age limit (48 h).         | `/reviews/moderation?view=held`     |
 | `reviews.reported` | Reviews with at least one open report, once each (the Reported tab: published, held or hidden). | Its oldest open report is older than the limit. | `/reviews/moderation?view=reported` |
 
-- The moderation page reads `?view=held|reported` (anything else opens All).
+- The moderation page reads `?view=held|reported` (anything else opens All) and `?reportReason=<code>`.
 - Growth (Mojtaba, DB): no new index. Held is a market-wide count on the (market, seller, status)
   index and the open-report count reads the market's report rows; both stay small because a held
   review or an open report is a short-lived state. Revisit with a partial index
@@ -1010,8 +1015,8 @@ Architecture, keys and privacy rules: ADR-0074. No page and no endpoint yet; the
   the picture; Mapbox is a still picture that follows (`interactive: false`). It fails or takes over 15 s: the plain map and a notice.
 - **The page scrolls over the map**: one finger is the page's and two move the map; the wheel zooms only with Ctrl or Cmd held,
   or once the map has the focus.
-- **The Mapbox token** leaves the server only when `mapboxEnabled` of `GET dashboard/admin/seller-map/filters` is true, read by the
-  page on the server within 2 s. Off or not readable: the plain map.
+- **The Mapbox token** comes from `GET dashboard/admin/seller-map/street-map` (`off` while the Market's `mapboxEnabled` is off), read by the
+  proxy within 2 s, which writes the policy from it and hands it to the page. Off or not readable: the plain map.
 - **While a new period or activity loads** the old figures are dimmed, and their links still open what they counted.
 - **Why N are not selling** (`whyNotSelling` of the totals): the first that holds of no product on sale, paused by the store, approved under 14
   days ago, on sale without an order. `noProduct` and `noOrder` need `catalog.product.view` too, checked by
@@ -1163,3 +1168,8 @@ counts and hides is in `docs/modules/reporting/notes.md`, "The result card".
 `GET dashboard/admin/kpis?sections=seller-sign-ups` answers `sellerSignUps`, read only when named, so the dashboard itself does
 not pay for it. Null without `sellers.seller.view` or `identity.seller-access.view`. Definitions: docs/modules/reporting/notes.md,
 "The seller sign-up funnel".
+
+## The queue of money differences (accounting 1.4, 2026-12-27)
+
+`commission-payouts.money-differences` (level today, key `commission-payouts.money-check.view`) counts the open differences
+of the nightly money checks. The admin menu shows the same number beside Money checks.

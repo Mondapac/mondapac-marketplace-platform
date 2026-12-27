@@ -1,5 +1,6 @@
 import type { MarketId, Temporal } from '@mondapac/shared-kernel';
 import type { MarketConfig } from '../market-config/market-config';
+import type { AppConfig } from '../config/app-config';
 
 /**
  * What a test of a connection found:
@@ -31,6 +32,10 @@ export type ConnectionAsk = (
 export interface ConnectionProbeContext {
   readonly market: MarketConfig;
   readonly now: Temporal.Instant;
+  /** The platform's own Stripe account; null: this server is not told which one it is. */
+  readonly stripeAccountId: string | null;
+  /** What this server was set up with for Amazon SES; null: nothing. */
+  readonly mailSes: AppConfig['mailSes'];
 }
 
 /**

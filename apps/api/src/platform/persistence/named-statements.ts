@@ -96,6 +96,9 @@ export function isApprovedStatement(request: RawStatementRequest, market: Market
         FLEET_CODE.test(values[2])
       );
     }
+    if (sql === LOCK_PAYOUT_CURSORS_TEXT) {
+      return values.length === 2 && values[0] === market.marketId && values[1] === market.tenantId;
+    }
     if (sql === LOCK_SERVICE_AREA_SET_SHARED_TEXT || sql === LOCK_SERVICE_AREA_SET_TEXT) {
       return values.length === 2 && values[0] === market.marketId && values[1] === market.tenantId;
     }
@@ -159,6 +162,23 @@ export function isApprovedStatement(request: RawStatementRequest, market: Market
         withinLimit(values[6], MAX_WALLET_MISMATCHES)
       );
     }
+    if (sql === PAYOUT_BOOK_FAULTS_TEXT || sql === REWARD_BOOK_FAULTS_TEXT) {
+      const scoped = values.slice(0, 2).concat(values.slice(4, -1));
+      return (
+        values.length === (sql === PAYOUT_BOOK_FAULTS_TEXT ? 11 : 7) &&
+        scoped.every((value, n) => value === (n % 2 === 0 ? market.marketId : market.tenantId)) &&
+        typeof values[2] === 'string' &&
+        UUID.test(values[2]) &&
+        withinLimit(values[3], MAX_BOOK_FAULTS_PAGE) &&
+        withinLimit(values.at(-1), MAX_BOOK_FAULTS)
+      );
+    }
+    if (sql === OWN_TAX_SUPPLIES_TEXT) {
+      const [currency, from, to] = values.slice(2) as unknown[];
+      if (!isCurrency(currency) || !isDay(from) || !isDay(to)) return false;
+      const expected = ownTaxSuppliesStatement(market, currency, from, to).values;
+      return values.length === expected.length && values.every((value, n) => value === expected[n]);
+    }
     if (sql === LOCK_ORDER_NET_REVENUE_TEXT) {
       return (
         values.length === 3 &&
@@ -202,6 +222,13 @@ export const MAX_LOCKED_STOCK_ITEMS = 1000;
 
 const CATEGORY_SLUG = /^(?=.{2,80}$)[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+const isCurrency = (value: unknown): value is string =>
+  typeof value === 'string' && /^[A-Z]{3}$/.test(value);
+
+/** A calendar day, `YYYY-MM-DD`. The database refuses one that does not exist. */
+const isDay = (value: unknown): value is string =>
+  typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
 
 /** An integer from 1 to `max`: a bound LIMIT. */
 const withinLimit = (value: unknown, max: number): value is number =>
@@ -320,6 +347,11 @@ export interface LockedSellerOrder {
   readonly locked: true;
 }
 
+/** The answer of `commission-payouts.lock-payout-cursors`: how many rows are locked until the unit ends. */
+export interface LockedPayoutCursors {
+  readonly locked: number;
+}
+
 /** The answer of `commission-payouts.lock-seller-rewards`: the lock is held until the unit ends. */
 export interface LockedSellerRewards {
   readonly locked: true;
@@ -353,6 +385,46 @@ export const MAX_WALLET_MISMATCHES = 101;
 /** The most journals one `wallet.unbalanced-journals` call reads. */
 export const MAX_WALLET_JOURNAL_PAGE = 10_000;
 
+/** The most payouts or rewards one `commission-payouts.*-book-faults` call reads. */
+export const MAX_BOOK_FAULTS_PAGE = 5000;
+/** The most faults one of those calls answers. */
+export const MAX_BOOK_FAULTS = 501;
+
+/**
+ * One row of `commission-payouts.payout-book-faults`. Every row says where the page ended (`lastId`
+ * null: no payout was left); `fault` is null on the one row of a page without a fault.
+ */
+export interface PayoutBookFault {
+  readonly lastId: string | null;
+  readonly read: number;
+  readonly fault: {
+    readonly kind: 'order-paid' | 'journal-payable' | 'journal-transit' | 'journal-cash';
+    /** The payout, or the seller order of `order-paid`. */
+    readonly subjectId: string;
+    readonly sellerId: string;
+    readonly currency: string;
+    /** What the ledger says (`order-paid`), or what the payout and its orders say. */
+    readonly expected: bigint;
+    /** What the payout took for the order, or what the journal says. */
+    readonly actual: bigint;
+  } | null;
+}
+
+/** One row of `commission-payouts.reward-book-faults`, read like {@link PayoutBookFault}. */
+export interface RewardBookFault {
+  readonly lastId: string | null;
+  readonly read: number;
+  readonly fault: {
+    readonly rewardId: string;
+    readonly sellerId: string;
+    readonly currency: string;
+    /** What the reward says it has given. */
+    readonly taken: bigint;
+    /** The sum of its entries. */
+    readonly entries: bigint;
+  } | null;
+}
+
 /** One place where a Market's wallet books disagree (`wallet.balance-mismatches`). */
 export interface WalletBalanceMismatch {
   readonly check:
@@ -374,6 +446,23 @@ export interface WalletUnbalancedJournal {
   readonly read: number;
   readonly journalId: string | null;
   readonly total: bigint;
+}
+
+/** What `reporting.own-tax-supplies` adds up, each amount positive. */
+export type OwnTaxSupplyKind = 'commission' | 'commission-refund' | 'delivery' | 'delivery-refund';
+
+/** One group of `reporting.own-tax-supplies`. */
+export interface OwnTaxSupplyRow {
+  readonly supply: OwnTaxSupplyKind;
+  /** Mondapac's own registration when the orders were placed; `unknown` when nobody recorded it. */
+  readonly platformStatus: string;
+  /** Whether the tax of these is on record. False says nothing about how much it is. */
+  readonly taxRecorded: boolean;
+  /** Seller orders for `commission`, `commission-refund` and `delivery`, refunds for `delivery-refund`. */
+  readonly items: number;
+  /** Without the recorded tax. */
+  readonly net: bigint;
+  readonly tax: bigint;
 }
 
 /** The checked-in list: statement name to its input and its rows. */
@@ -464,6 +553,17 @@ export interface NamedStatements {
   readonly 'commission-payouts.lock-seller-order': {
     readonly params: { readonly sellerOrderId: string };
     readonly row: LockedSellerOrder;
+  };
+  /**
+   * Takes `FOR UPDATE` on every payout schedule cursor of the unit's Market and tenant, in ascending
+   * seller id order (commission-payouts; ADR-0077): another payout day or time of the Market moves them
+   * all, and a dispute sync locks several sellers' cursors in the same order, so neither waits for the
+   * other in a circle. Always one row, with the number of cursors; a wait past `lock_timeout` (55P03)
+   * ends the unit as a conflict.
+   */
+  readonly 'commission-payouts.lock-payout-cursors': {
+    readonly params: Readonly<Record<string, never>>;
+    readonly row: LockedPayoutCursors;
   };
   /**
    * Takes a transaction-scoped advisory lock on one seller's lower-rate periods in the unit's Market
@@ -678,6 +778,40 @@ export interface NamedStatements {
   readonly 'wallet.unbalanced-journals': {
     readonly params: { readonly after: string; readonly page: number; readonly limit: number };
     readonly row: WalletUnbalancedJournal;
+  };
+
+  /**
+   * A page of payouts by id after `after`, compared with the seller ledger and with the journal of
+   * payout money, in one snapshot, at most `limit` faults (accounting 1.4):
+   * - `order-paid`: a payout took for a seller order what the seller ledger never said it was worth;
+   * - `journal-payable`, `-transit`, `-cash`: an account of the journal does not say what the
+   *   payout's orders and its state say.
+   * Reads only; takes no lock.
+   */
+  readonly 'commission-payouts.payout-book-faults': {
+    readonly params: { readonly after: string; readonly page: number; readonly limit: number };
+    readonly row: PayoutBookFault;
+  };
+
+  /**
+   * A page of commission rewards by id after `after` whose counter of what was given is not the sum
+   * of their entries, at most `limit` (accounting 1.4). Reads only; takes no lock.
+   */
+  readonly 'commission-payouts.reward-book-faults': {
+    readonly params: { readonly after: string; readonly page: number; readonly limit: number };
+    readonly row: RewardBookFault;
+  };
+
+  /**
+   * Adds up what Mondapac itself supplied on the Market days `from` to `to`, both included, in one
+   * currency: the commission, the deliveries and what refunds gave back of each, by Mondapac's own
+   * registration frozen on the order and by whether the tax is on record (tax section, PR 2.2). The
+   * registration is on `seller_orders`, so it joins `ledger_entries` and `refunds` to it, which the
+   * client cannot; all three are reporting's own. At most 32 rows. Reads only; takes no lock.
+   */
+  readonly 'reporting.own-tax-supplies': {
+    readonly params: { readonly currency: string; readonly from: string; readonly to: string };
+    readonly row: OwnTaxSupplyRow;
   };
 }
 
@@ -1008,6 +1142,34 @@ const LOCK_SELLER_ORDER_TEXT = lockSellerOrderStatement(
   '',
 ).sql;
 
+/** The statement of `commission-payouts.lock-payout-cursors`: Market, then tenant. */
+export function lockPayoutCursorsStatement(market: MarketContext): Prisma.Sql {
+  return Prisma.sql`
+    SELECT count(*)::int4 AS locked
+      FROM (SELECT c.seller_id
+              FROM "commission_payouts"."payout_schedule_cursors" AS c
+             WHERE c.market_id = ${market.marketId}
+               AND c.tenant_id = ${market.tenantId}
+             ORDER BY c.seller_id
+               FOR UPDATE OF c) AS cursors`;
+}
+
+async function lockPayoutCursors(
+  runner: RawRunner,
+  market: MarketContext,
+): Promise<LockedPayoutCursors[]> {
+  const rows = (await runner.query(lockPayoutCursorsStatement(market))) as { locked: number }[];
+  if (rows.length !== 1 || !Number.isInteger(rows[0]!.locked)) {
+    throw new NamedStatementRefusedError('commission-payouts.lock-payout-cursors', 'rows-missing');
+  }
+  return [{ locked: rows[0]!.locked }];
+}
+
+const LOCK_PAYOUT_CURSORS_TEXT = lockPayoutCursorsStatement({
+  marketId: 'XX',
+  tenantId: 'x',
+} as MarketContext).sql;
+
 /** The advisory-lock class of `commission-payouts.lock-seller-rewards`. */
 export const COMMISSION_PAYOUTS_SELLER_REWARDS_LOCK_CLASS = 1715;
 
@@ -1160,7 +1322,13 @@ const LOCK_SERVICE_AREA_SET_TEXT = lockServiceAreaSetStatement(
 ).sql;
 
 /** The settings pages whose saves are serialised by `settings.lock-page`. */
-export const SETTINGS_LOCKED_PAGES = ['order-acceptance', 'reviews', 'agents', 'tax'] as const;
+export const SETTINGS_LOCKED_PAGES = [
+  'order-acceptance',
+  'reviews',
+  'agents',
+  'tax',
+  'law-rules',
+] as const;
 export type SettingsLockedPage = (typeof SETTINGS_LOCKED_PAGES)[number];
 
 /** The advisory-lock class of `settings.lock-page`. */
@@ -1725,6 +1893,325 @@ const WALLET_UNBALANCED_JOURNALS_TEXT = walletUnbalancedJournalsStatement(
   1,
 ).sql;
 
+/** The statement of `commission-payouts.payout-book-faults`: the page, then its two comparisons. */
+export function payoutBookFaultsStatement(
+  market: MarketContext,
+  after: string,
+  page: number,
+  limit: number,
+): Prisma.Sql {
+  const { marketId, tenantId } = market;
+  // A payout's money left the ledger in the four states that count; the late kinds of the journal
+  // are a debt of the seller, not the payout's own money.
+  return Prisma.sql`
+    WITH page AS (
+      SELECT p.id, p.seller_id, p.currency, p.state, p.transfer_minor,
+             p.state IN ('instructing', 'instructed', 'paid', 'settled-by-netting') AS counted
+        FROM "commission_payouts"."payouts" AS p
+       WHERE p.market_id = ${marketId} AND p.tenant_id = ${tenantId} AND p.id > ${after}::uuid
+       ORDER BY p.id
+       LIMIT ${page}::int4
+    ), items AS (
+      SELECT i.payout_id, i.seller_order_id, i.amount_minor, g.seller_id, g.currency
+        FROM page AS g
+        JOIN "commission_payouts"."payout_items" AS i
+          ON i.market_id = ${marketId} AND i.tenant_id = ${tenantId} AND i.payout_id = g.id
+       WHERE g.counted AND i.freed_at IS NULL
+    ), taken AS (
+      SELECT i.payout_id, SUM(i.amount_minor) AS total FROM items AS i GROUP BY i.payout_id
+    ), posted AS (
+      SELECT j.payout_id, SUM(j.payable_minor) AS payable, SUM(j.in_transit_minor) AS in_transit,
+             SUM(j.cash_minor) AS cash
+        FROM page AS g
+        JOIN "commission_payouts"."payout_postings" AS j
+          ON j.market_id = ${marketId} AND j.tenant_id = ${tenantId} AND j.payout_id = g.id
+       WHERE j.kind IN ('payout-instructed', 'payout-netting', 'payout-unwound', 'transfer-settled')
+       GROUP BY j.payout_id
+    ), worth AS (
+      SELECT i.payout_id, i.seller_order_id,
+             SUM(CASE WHEN l.kind IN ('commission', 'refund-sale', 'refund-shipping', 'dispute-debit',
+                                      'cashback-seller', 'commission-tax', 'seller-points',
+                                      'seller-points-tax')
+                      THEN -l.amount ELSE l.amount END)
+               OVER (PARTITION BY i.payout_id, i.seller_order_id ORDER BY l.recorded_at) AS total
+        FROM items AS i
+        JOIN "commission_payouts"."ledger_entries" AS l
+          ON l.market_id = ${marketId} AND l.tenant_id = ${tenantId}
+         AND l.seller_order_id = i.seller_order_id AND l.seller_id = i.seller_id
+         AND l.currency = i.currency
+    ), orders AS (
+      SELECT i.seller_order_id, i.seller_id, i.currency, i.amount_minor,
+             COALESCE(MAX(w.total), 0) AS most,
+             COALESCE(BOOL_OR(w.total = i.amount_minor), false) AS said
+        FROM items AS i
+        LEFT JOIN worth AS w
+          ON w.payout_id = i.payout_id AND w.seller_order_id = i.seller_order_id
+       GROUP BY i.payout_id, i.seller_order_id, i.seller_id, i.currency, i.amount_minor
+    ), books AS (
+      SELECT g.id, g.seller_id, g.currency,
+             COALESCE(t.total, 0) AS payable, COALESCE(j.payable, 0) AS posted_payable,
+             CASE WHEN g.state IN ('instructing', 'instructed') THEN g.transfer_minor ELSE 0 END
+               AS in_transit, -COALESCE(j.in_transit, 0) AS posted_in_transit,
+             CASE WHEN g.state = 'paid' THEN g.transfer_minor ELSE 0 END AS cash,
+             -COALESCE(j.cash, 0) AS posted_cash
+        FROM page AS g
+        LEFT JOIN taken AS t ON t.payout_id = g.id
+        LEFT JOIN posted AS j ON j.payout_id = g.id
+    ), faults AS (
+      SELECT 'order-paid' AS kind, o.seller_order_id AS subject_id, o.seller_id, o.currency,
+             o.most AS expected, o.amount_minor AS actual
+        FROM orders AS o WHERE NOT o.said
+      UNION ALL
+      SELECT 'journal-payable', b.id, b.seller_id, b.currency, b.payable, b.posted_payable
+        FROM books AS b WHERE b.payable <> b.posted_payable
+      UNION ALL
+      SELECT 'journal-transit', b.id, b.seller_id, b.currency, b.in_transit, b.posted_in_transit
+        FROM books AS b WHERE b.in_transit <> b.posted_in_transit
+      UNION ALL
+      SELECT 'journal-cash', b.id, b.seller_id, b.currency, b.cash, b.posted_cash
+        FROM books AS b WHERE b.cash <> b.posted_cash
+    )
+    SELECT (SELECT g.id::text FROM page AS g ORDER BY g.id DESC LIMIT 1) AS last_id,
+           (SELECT COUNT(*)::int4 FROM page) AS read,
+           f.kind, f.subject_id::text AS subject_id, f.seller_id::text AS seller_id, f.currency,
+           f.expected::text AS expected, f.actual::text AS actual
+      FROM (SELECT 1) AS one
+      LEFT JOIN faults AS f ON true
+     ORDER BY f.kind, f.subject_id
+     LIMIT ${limit}::int4`;
+}
+
+/** The statement of `commission-payouts.reward-book-faults`: the page, then the sum of its entries. */
+export function rewardBookFaultsStatement(
+  market: MarketContext,
+  after: string,
+  page: number,
+  limit: number,
+): Prisma.Sql {
+  const { marketId, tenantId } = market;
+  return Prisma.sql`
+    WITH page AS (
+      SELECT r.id, r.seller_id, r.currency, r.taken_minor
+        FROM "commission_payouts"."commission_rewards" AS r
+       WHERE r.market_id = ${marketId} AND r.tenant_id = ${tenantId} AND r.id > ${after}::uuid
+       ORDER BY r.id
+       LIMIT ${page}::int4
+    ), given AS (
+      SELECT e.reward_id,
+             SUM(CASE WHEN e.kind = 'HOLD' THEN e.amount ELSE -e.amount END) AS total
+        FROM page AS g
+        JOIN "commission_payouts"."commission_reward_entries" AS e
+          ON e.market_id = ${marketId} AND e.tenant_id = ${tenantId} AND e.reward_id = g.id
+       GROUP BY e.reward_id
+    ), faults AS (
+      SELECT g.id, g.seller_id, g.currency, g.taken_minor, COALESCE(s.total, 0) AS total
+        FROM page AS g
+        LEFT JOIN given AS s ON s.reward_id = g.id
+       WHERE g.taken_minor <> COALESCE(s.total, 0)
+    )
+    SELECT (SELECT g.id::text FROM page AS g ORDER BY g.id DESC LIMIT 1) AS last_id,
+           (SELECT COUNT(*)::int4 FROM page) AS read,
+           f.id::text AS reward_id, f.seller_id::text AS seller_id, f.currency,
+           f.taken_minor::text AS taken, f.total::text AS entries
+      FROM (SELECT 1) AS one
+      LEFT JOIN faults AS f ON true
+     ORDER BY f.id
+     LIMIT ${limit}::int4`;
+}
+
+function assertBookFaultsPage(
+  name: 'commission-payouts.payout-book-faults' | 'commission-payouts.reward-book-faults',
+  params: { readonly after: string; readonly page: number; readonly limit: number },
+): void {
+  if (typeof params.after !== 'string' || !UUID.test(params.after)) {
+    throw new NamedStatementRefusedError(name, 'ids-malformed');
+  }
+  if (
+    !withinLimit(params.page, MAX_BOOK_FAULTS_PAGE) ||
+    !withinLimit(params.limit, MAX_BOOK_FAULTS)
+  ) {
+    throw new RangeError(`${name}: page or limit out of range`);
+  }
+}
+
+async function payoutBookFaults(
+  runner: RawRunner,
+  market: MarketContext,
+  params: NamedStatementParams<'commission-payouts.payout-book-faults'>,
+): Promise<PayoutBookFault[]> {
+  assertBookFaultsPage('commission-payouts.payout-book-faults', params);
+  const rows = (await runner.query(
+    payoutBookFaultsStatement(market, params.after, params.page, params.limit),
+  )) as {
+    last_id: string | null;
+    read: number;
+    kind: NonNullable<PayoutBookFault['fault']>['kind'] | null;
+    subject_id: string;
+    seller_id: string;
+    currency: string;
+    expected: string;
+    actual: string;
+  }[];
+  return rows.map((row) => ({
+    lastId: row.last_id,
+    read: row.read,
+    fault:
+      row.kind === null
+        ? null
+        : {
+            kind: row.kind,
+            subjectId: row.subject_id,
+            sellerId: row.seller_id,
+            currency: row.currency,
+            expected: BigInt(row.expected),
+            actual: BigInt(row.actual),
+          },
+  }));
+}
+
+async function rewardBookFaults(
+  runner: RawRunner,
+  market: MarketContext,
+  params: NamedStatementParams<'commission-payouts.reward-book-faults'>,
+): Promise<RewardBookFault[]> {
+  assertBookFaultsPage('commission-payouts.reward-book-faults', params);
+  const rows = (await runner.query(
+    rewardBookFaultsStatement(market, params.after, params.page, params.limit),
+  )) as {
+    last_id: string | null;
+    read: number;
+    reward_id: string | null;
+    seller_id: string;
+    currency: string;
+    taken: string;
+    entries: string;
+  }[];
+  return rows.map((row) => ({
+    lastId: row.last_id,
+    read: row.read,
+    fault:
+      row.reward_id === null
+        ? null
+        : {
+            rewardId: row.reward_id,
+            sellerId: row.seller_id,
+            currency: row.currency,
+            taken: BigInt(row.taken),
+            entries: BigInt(row.entries),
+          },
+  }));
+}
+
+const PAYOUT_BOOK_FAULTS_TEXT = payoutBookFaultsStatement(
+  { marketId: 'XX', tenantId: 'x' } as MarketContext,
+  '',
+  1,
+  1,
+).sql;
+const REWARD_BOOK_FAULTS_TEXT = rewardBookFaultsStatement(
+  { marketId: 'XX', tenantId: 'x' } as MarketContext,
+  '',
+  1,
+  1,
+).sql;
+
+/**
+ * The statement of `reporting.own-tax-supplies`. The tax on a commission is a ledger row of its own,
+ * whose base is the commission it taxes, posted with it: a seller order's commission of the period has
+ * its tax on record when those bases cover it. A refund gives back a delivery at the tax frozen on its
+ * order, so it has no tax on record only when the order has none.
+ */
+export function ownTaxSuppliesStatement(
+  market: MarketContext,
+  currency: string,
+  from: string,
+  to: string,
+): Prisma.Sql {
+  const { marketId, tenantId } = market;
+  return Prisma.sql`
+    WITH ledger AS (
+      SELECT l.seller_order_id,
+             CASE WHEN l.kind IN ('commission', 'commission-tax')
+               THEN 'commission' ELSE 'commission-refund' END AS supply,
+             COALESCE(SUM(l.amount)
+               FILTER (WHERE l.kind IN ('commission', 'refund-commission')), 0) AS net,
+             COALESCE(SUM(l.base_amount)
+               FILTER (WHERE l.kind IN ('commission-tax', 'refund-commission-tax')), 0) AS taxed,
+             COALESCE(SUM(l.amount)
+               FILTER (WHERE l.kind IN ('commission-tax', 'refund-commission-tax')), 0) AS tax
+        FROM "reporting"."ledger_entries" AS l
+       WHERE l.market_id = ${marketId} AND l.tenant_id = ${tenantId} AND l.currency = ${currency}
+         AND l.market_day BETWEEN ${from}::date AND ${to}::date
+         AND l.kind IN ('commission', 'refund-commission', 'commission-tax', 'refund-commission-tax')
+       GROUP BY 1, 2
+    ), refunded AS (
+      SELECT r.seller_order_id, r.shipping_amount - r.shipping_tax_amount AS net,
+             r.shipping_tax_amount AS tax
+        FROM "reporting"."refunds" AS r
+       WHERE r.market_id = ${marketId} AND r.tenant_id = ${tenantId} AND r.currency = ${currency}
+         AND r.refund_day BETWEEN ${from}::date AND ${to}::date AND r.shipping_amount <> 0
+    ), supplies AS (
+      SELECT g.supply, o.platform_status, g.taxed >= g.net AS tax_recorded, g.net, g.tax
+        FROM ledger AS g
+        LEFT JOIN "reporting"."seller_orders" AS o
+          ON o.market_id = ${marketId} AND o.tenant_id = ${tenantId}
+         AND o.seller_order_id = g.seller_order_id
+       WHERE g.net <> 0 OR g.tax <> 0
+      UNION ALL
+      SELECT 'delivery', d.platform_status, COALESCE(d.shipping_tax_recorded, false),
+             d.shipping_amount - d.shipping_tax_amount, d.shipping_tax_amount
+        FROM "reporting"."seller_orders" AS d
+       WHERE d.market_id = ${marketId} AND d.tenant_id = ${tenantId} AND d.currency = ${currency}
+         AND d.paid_day BETWEEN ${from}::date AND ${to}::date AND d.shipping_amount <> 0
+      UNION ALL
+      SELECT 'delivery-refund', o.platform_status, COALESCE(o.shipping_tax_recorded, false),
+             b.net, b.tax
+        FROM refunded AS b
+        LEFT JOIN "reporting"."seller_orders" AS o
+          ON o.market_id = ${marketId} AND o.tenant_id = ${tenantId}
+         AND o.seller_order_id = b.seller_order_id
+    )
+    SELECT s.supply, COALESCE(s.platform_status, 'unknown') AS platform_status, s.tax_recorded,
+           COUNT(*)::int4 AS items, SUM(s.net)::text AS net, SUM(s.tax)::text AS tax
+      FROM supplies AS s
+     GROUP BY 1, 2, 3
+     ORDER BY 1, 2, 3`;
+}
+
+async function ownTaxSupplies(
+  runner: RawRunner,
+  market: MarketContext,
+  { currency, from, to }: NamedStatementParams<'reporting.own-tax-supplies'>,
+): Promise<OwnTaxSupplyRow[]> {
+  if (!isCurrency(currency) || !isDay(from) || !isDay(to) || from > to) {
+    throw new RangeError('reporting.own-tax-supplies: currency or days out of range');
+  }
+  const rows = (await runner.query(ownTaxSuppliesStatement(market, currency, from, to))) as {
+    supply: OwnTaxSupplyKind;
+    platform_status: string;
+    tax_recorded: boolean;
+    items: number;
+    net: string;
+    tax: string;
+  }[];
+  return rows.map((row) => ({
+    supply: row.supply,
+    platformStatus: row.platform_status,
+    taxRecorded: row.tax_recorded,
+    items: row.items,
+    net: BigInt(row.net),
+    tax: BigInt(row.tax),
+  }));
+}
+
+/** The text the guard recognises for `reporting.own-tax-supplies`. */
+const OWN_TAX_SUPPLIES_TEXT = ownTaxSuppliesStatement(
+  { marketId: 'XX', tenantId: 'x' } as MarketContext,
+  '',
+  '',
+  '',
+).sql;
+
 /** Runs one named statement on the open read-write unit's transaction. */
 export async function runNamedStatement<K extends NamedStatementName>(
   runner: RawRunner,
@@ -1781,6 +2268,8 @@ export async function runNamedStatement<K extends NamedStatementName>(
         market,
         params as NamedStatementParams<'commission-payouts.lock-seller-order'>,
       );
+    case 'commission-payouts.lock-payout-cursors':
+      return await lockPayoutCursors(runner, market);
     case 'commission-payouts.lock-seller-rewards':
       return await lockSellerRewards(
         runner,
@@ -1871,11 +2360,29 @@ export async function runNamedStatement<K extends NamedStatementName>(
         market,
         params as NamedStatementParams<'wallet.balance-mismatches'>,
       );
+    case 'reporting.own-tax-supplies':
+      return await ownTaxSupplies(
+        runner,
+        market,
+        params as NamedStatementParams<'reporting.own-tax-supplies'>,
+      );
     case 'wallet.unbalanced-journals':
       return await walletUnbalancedJournals(
         runner,
         market,
         params as NamedStatementParams<'wallet.unbalanced-journals'>,
+      );
+    case 'commission-payouts.payout-book-faults':
+      return await payoutBookFaults(
+        runner,
+        market,
+        params as NamedStatementParams<'commission-payouts.payout-book-faults'>,
+      );
+    case 'commission-payouts.reward-book-faults':
+      return await rewardBookFaults(
+        runner,
+        market,
+        params as NamedStatementParams<'commission-payouts.reward-book-faults'>,
       );
     default:
       throw new Error('Unknown named statement');

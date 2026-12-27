@@ -274,6 +274,16 @@ describe('the declared services', () => {
       [{ ...PAY, code: 'Pay' }],
       [{ ...PAY, fields: [] }],
       [{ ...PAY, fields: [PAY.fields[0]!, PAY.fields[0]!] }],
+      // It must answer, and there is nothing to ask it.
+      [{ ...PAY, probe: undefined, mustAnswer: true as const }],
+      // Its secret from before the change would count on while the new account waits.
+      [
+        {
+          ...PAY,
+          fields: PAY.fields.map((field) => ({ ...field, webhook: true as const })),
+          accountConfirmation: true as const,
+        },
+      ],
     ]) {
       expect(() => new ConnectionCatalogue(services)).toThrow('not declared well');
     }
@@ -299,7 +309,7 @@ describe('the declared services', () => {
   });
 
   it('ABN Lookup takes a GUID only, and reads the server value of its own Market', () => {
-    const [abn] = CONNECTION_SERVICES;
+    const abn = CONNECTION_SERVICES.find(({ code }) => code === 'abn-lookup');
     const guid = '01234567-89ab-cdef-0123-456789abcdef';
     expect(connectionIssues(abn!, { guid })).toEqual([]);
     for (const wrong of [`${guid}\n`, ` ${guid}`, guid.slice(1), `${guid}/..`]) {

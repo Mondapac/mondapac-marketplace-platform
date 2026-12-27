@@ -24,6 +24,7 @@ import { loadMarketConfigs } from '../../../../platform/market-config/market-con
 import { MarketRegistry } from '../../../../platform/market-config/market-registry';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { areaTargetId } from '../../../../platform/market-config/area-target-id';
+import type { AreaWaitingStore } from '../ports/area-waiting';
 import { ServiceAreaHistory } from './service-area-history.use-case';
 import { ServiceAreaManageProbe } from './service-area-manage-probe.use-case';
 import { ServiceAreaSwitchUseCase } from './service-area-switch.use-case';
@@ -61,6 +62,8 @@ function setUp() {
     },
   };
   const gate = createUseCaseGate(markets, authorisation);
+  /** People on the waiting list by postcode; the postcodes of `harbour` begin with 4. */
+  const waiting = new Map<string, number>();
   const units: string[] = [];
   const locks: string[] = [];
   const unitOfWork: UnitOfWork = {
@@ -92,6 +95,7 @@ function setUp() {
   };
   const counts = new Map<string, Map<string, number>>();
   return {
+    waiting,
     ids,
     clock,
     store,
@@ -125,6 +129,17 @@ function setUp() {
         countsOf: (market: MarketContext) =>
           Promise.resolve(counts.get(market.marketId) ?? new Map()),
       },
+      areas: {
+        areaFor: () => Promise.reject(new Error('not used here')),
+        lookup: () =>
+          Promise.resolve((postcode) =>
+            postcode.startsWith('4') ? { code: 'harbour', sellerOnboardingEnabled: false } : null,
+          ),
+      },
+      waiting: { waitingByPostcode: () => Promise.resolve(new Map(waiting)) } as Pick<
+        AreaWaitingStore,
+        'waitingByPostcode'
+      > as AreaWaitingStore,
       manageProbe: new ServiceAreaManageProbe(gate),
       serviceAreaRules: {
         rulesOf: () => ({ postcodePattern: null, regions: new Map([['R1', []]]), fleets: [] }),
@@ -359,6 +374,16 @@ describe.each(TEST_MARKET_IDS)('service area switches (%s)', (code) => {
     });
     t.store.put(marketOf(code), { code: 'old', archived: true });
     t.counts.set(code, new Map([['harbour', 12]]));
+    for (const [postcode, count] of [
+      ...([
+        ['4000', 3],
+        ['4205', 2],
+        ['7000', 1],
+        ['6000', 5],
+      ] as const),
+      ...Array.from({ length: 10 }, (_, i) => [`80${i + 10}`, 1] as const),
+    ])
+      t.waiting.set(postcode, count);
     const result = await t.view.execute(contextOf(t, code), undefined);
     expect(result).toEqual(
       ok({
@@ -375,8 +400,18 @@ describe.each(TEST_MARKET_IDS)('service area switches (%s)', (code) => {
             postcodes: ['4000-4179', '4205'],
             postcodeCount: 181,
             sellerCount: 12,
+            waitingCount: 5,
           },
         ],
+        // The ten postcodes most people wait in, then by postcode; all of them are counted.
+        waitingOutside: {
+          count: 16,
+          postcodes: [
+            { postcode: '6000', count: 5 },
+            { postcode: '7000', count: 1 },
+            ...Array.from({ length: 8 }, (_, i) => ({ postcode: `80${i + 10}`, count: 1 })),
+          ],
+        },
       }),
     );
     expect(t.units).toEqual(['read']);

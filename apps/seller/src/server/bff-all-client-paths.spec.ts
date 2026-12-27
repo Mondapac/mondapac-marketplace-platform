@@ -44,6 +44,8 @@ const RUNTIME_LAST: Readonly<Record<string, readonly string[]>> = {
     'second-factor/remove',
     'second-factor/recovery-codes',
   ],
+  // address-lookup.ts ask(): the address search of the setup.
+  ['shipping/seller-address-search route']: ['streets', 'keep'],
 };
 
 /** Placeholders that are not ids: a customer code is a short code, never a UUID. */

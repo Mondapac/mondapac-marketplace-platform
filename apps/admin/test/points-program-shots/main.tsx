@@ -109,6 +109,7 @@ const PROGRAM: PointsProgram = {
     lossNoticeOn: scenario !== 'refused',
   },
   earliestWorseStart: '2027-02-26',
+  noticeDays: 60,
   activitiesGiven: first ? 0 : 128_450,
   enabled: false,
   taxConfirmed: scenario === 'viewer',
@@ -393,6 +394,14 @@ function Screen() {
       publisher={scenario !== 'viewer'}
       csrfToken="tok"
       zone={zone}
+      shopPrice={{
+        version: 1,
+        pricePer100Minor: '70',
+        currency: 'AUD',
+        open: false,
+        maxPricePer100Minor: '1000',
+        worthPer100Minor: '83',
+      }}
     />
   );
 }

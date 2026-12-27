@@ -12,6 +12,7 @@ import type { EffectiveKeyResolver } from '../access/effective-keys';
 import type { AccessDecisionRepository } from '../ports/access-decision.repository';
 import type { AccountRepository } from '../ports/account.repository';
 import type { InvitationRepository } from '../ports/invitation.repository';
+import type { ReapplyAllowanceRepository } from '../ports/reapply-allowance.repository';
 import type { RoleGrantReader } from '../ports/role-grant-reader';
 import type { SecondFactorRepository } from '../ports/second-factor.repository';
 import type { SellerAccountReader } from '../ports/seller-account-reader';
@@ -33,6 +34,15 @@ export interface SellerSuspensionEntry {
   /** The deciding admin's display name (null when the account has none), or the system. */
   readonly decidedBy:
     { readonly kind: 'admin'; readonly displayName: string | null } | { readonly kind: 'system' };
+}
+
+/** One more application an admin allowed (sellers design R-7): when, who and the internal reason. */
+export interface SellerReapplyAllowanceEntry {
+  readonly allowedAt: Temporal.Instant;
+  /** The admin's display name; null when the account has none. */
+  readonly allowedBy: string | null;
+  /** Personal: for this admin only, never logged. Null once the seller's key is destroyed. */
+  readonly reason: string | null;
 }
 
 /**
@@ -63,6 +73,8 @@ export interface AdminSellerOwnerView {
     readonly entries: readonly SellerSuspensionEntry[];
     readonly truncated: boolean;
   } | null;
+  /** Newest first, at most 50; null when they could not be read. */
+  readonly reapplyAllowances: readonly SellerReapplyAllowanceEntry[] | null;
 }
 
 export type AdminSellerOwnerReadFailure =
@@ -78,6 +90,7 @@ export interface AdminSellerOwnerReadDependencies {
   readonly factors: SecondFactorRepository;
   readonly records: SignInRecordRepository;
   readonly decisions: AccessDecisionRepository;
+  readonly reapplyAllowances: ReapplyAllowanceRepository;
   readonly audit: AuditWriter;
 }
 
@@ -89,7 +102,7 @@ function masked(email: string): string {
   return parsed.ok ? maskEmailAddress(parsed.value) : '***';
 }
 
-type Facts = Omit<AdminSellerOwnerView, 'suspensions'>;
+type Facts = Omit<AdminSellerOwnerView, 'suspensions' | 'reapplyAllowances'>;
 
 /**
  * `identity.admin-seller-owner-read` (seller page v2, phase 7): the seller's owner (name, masked
@@ -106,7 +119,9 @@ type Facts = Omit<AdminSellerOwnerView, 'suspensions'>;
  * one and a malformed id all answer `seller.unknown`.
  *
  * The decision reasons are never answered (the history shows kind, instant and who only). A failed
- * read of the decisions answers `suspensions: null` instead of failing the tab. The log line holds
+ * read of the decisions answers `suspensions: null` instead of failing the tab. The allowances of
+ * one more application (R-7) come with their reason, an internal note written for the admins who
+ * hold this key; a failed read of them answers null in the same way. The log line holds
  * the outcome, the seller id, whether it was a reveal, the Market and the correlation id only.
  */
 export class AdminSellerOwnerRead extends UseCase<
@@ -222,7 +237,54 @@ export class AdminSellerOwnerRead extends UseCase<
       { readOnly: !reveal },
     );
     if (!facts.ok) return facts;
-    return ok({ ...facts.value, suspensions: await this.suspensions(context, sellerId) });
+    return ok({
+      ...facts.value,
+      suspensions: await this.suspensions(context, sellerId),
+      reapplyAllowances: await this.reapplyAllowances(context, sellerId),
+    });
+  }
+
+  /** The allowances of one more application, newest first; null when they cannot be read. */
+  private async reapplyAllowances(
+    context: CallContext,
+    sellerId: Id<'Seller'>,
+  ): Promise<AdminSellerOwnerView['reapplyAllowances']> {
+    const { market } = context;
+    try {
+      const read = await this.deps.unitOfWork.run<readonly SellerReapplyAllowanceEntry[], never>(
+        market,
+        async () => {
+          const rows = await this.deps.reapplyAllowances.listOf(
+            market,
+            sellerId,
+            MAX_ACCESS_DECISIONS,
+          );
+          const names = new Map<string, string | null>();
+          for (const accountId of new Set(rows.map((row) => row.allowedByAccountId))) {
+            const account = await this.deps.accounts.findById(market, accountId);
+            names.set(accountId, account?.state.displayName ?? null);
+          }
+          return ok(
+            rows.map((row) => ({
+              allowedAt: row.allowedAt,
+              allowedBy: names.get(row.allowedByAccountId) ?? null,
+              reason: row.reason,
+            })),
+          );
+        },
+        { readOnly: true },
+      );
+      return read.ok ? read.value : null;
+    } catch {
+      this.#logger.warn({
+        msg: USE_CASE,
+        outcome: 'seller-owner.reapply-allowances-unavailable',
+        sellerId,
+        marketId: market.marketId,
+        correlationId: context.correlationId,
+      });
+      return null;
+    }
   }
 
   /** The suspensions and reinstatements, newest first; null when they cannot be read. */

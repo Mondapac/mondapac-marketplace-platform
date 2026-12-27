@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-guest-events-oldest-index",
+  "area": "infra",
+  "title": "An index for the oldest browsing event of guests",
+  "desc": "The clean-up of browsing history looks for the oldest event of a guest once per run and passes every older event of an account (265 ms at 2 million). Add a partial index on (market_id, occurred_at) where guest_hash is not null, built concurrently.",
+  "src": "PR 2607, database review (Mojtaba), 2026-12-26",
+  "date": "2026-12-26",
+  "trig": "About 10 million browsing events in one Market, or the clean-up runs into its timeout",
+  "prio": "پایین",
+  "status": "موکول"
+}

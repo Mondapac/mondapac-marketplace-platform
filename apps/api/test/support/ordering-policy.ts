@@ -3,8 +3,10 @@ import type { MarketRegistry } from '../../src/platform/market-config/market-reg
 import {
   ConfigOrderingPolicy,
   type AcceptanceRulesReader,
+  type PaymentWindowReader,
   type PickupDaysAheadReader,
 } from '../../src/modules/ordering/infrastructure/config-ordering-policy';
+import { DEFAULT_PAYMENT_WINDOW_MINUTES } from '../../src/modules/ordering/domain/payment-window';
 import type { AcceptanceRules } from '../../src/modules/ordering/domain/acceptance';
 import { TEST_MARKET_IDS, TEST_SERVICE_AREA_CONFIG_DIRS } from './test-config';
 import { FixedServiceAreaReader } from '../../src/platform/market-config/service-area-reader';
@@ -17,6 +19,11 @@ export const testPickupDays = (markets: MarketRegistry): PickupDaysAheadReader =
     Promise.resolve(markets.get(market.marketId).sellers?.storeHours.pickupDaysAheadMax ?? null),
 });
 
+/** The payment time limit no admin changed. */
+export const testPaymentWindow: PaymentWindowReader = {
+  read: () => Promise.resolve(DEFAULT_PAYMENT_WINDOW_MINUTES),
+};
+
 /** Ordering's Market settings over the test Markets and their ServiceAreas. */
 export const testOrderingPolicy = (markets: MarketRegistry): ConfigOrderingPolicy =>
   new ConfigOrderingPolicy(
@@ -24,6 +31,7 @@ export const testOrderingPolicy = (markets: MarketRegistry): ConfigOrderingPolic
     new FixedServiceAreaReader(testAreas),
     testAcceptance,
     testPickupDays(markets),
+    testPaymentWindow,
   );
 
 /**

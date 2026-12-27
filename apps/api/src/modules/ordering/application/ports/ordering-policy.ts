@@ -4,7 +4,6 @@ import type { AcceptanceRules } from '../../domain/acceptance';
 /** The Market's rules of paying with store credit, in minor units ({@link OrderingPolicy.storeCredit}). */
 export interface StoreCreditRules {
   readonly minimumCardMinor: bigint;
-  readonly confirmAboveMinor: bigint;
 }
 
 /** The Market settings ordering reads. */
@@ -15,10 +14,13 @@ export interface OrderingPolicy {
    */
   returnUrl(market: MarketContext, orderId: string): string | null;
   /**
-   * How long a new order waits for its payment, in milliseconds: its `payBy`, the end of its stock
-   * hold's payment window, and what the safety sweep counts from.
+   * How many minutes an order placed now waits for its payment (its `payBy`), as the admin set it.
+   * Null when it cannot be read: checkout then opens no order. The order keeps its own `payBy`, so
+   * nothing that looks at an order placed earlier may read this.
    */
-  paymentWindowMs(): number;
+  paymentWindowMinutes(context: CallContext): Promise<number | null>;
+  /** How long the goods of an unpaid order are kept for it, in minutes; null: not configured. */
+  stockHoldMinutes(market: MarketContext): number | null;
   /**
    * The delivery zone of a postcode for promotions (free shipping and zone audiences, package
    * T2): the code of the Market's ServiceArea that holds it; null when none does, and when the
@@ -36,8 +38,6 @@ export interface OrderingPolicy {
    * Paying with store credit (marketing 3.1): null while it is off. It needs `wallet.spendAtCheckout`
    * and refunds switched on, because a refund must be able to give the credit back.
    * `minimumCardMinor`: the least the card pays when the credit does not cover the whole order.
-   * `confirmAboveMinor`: credit above this much within a day needs a recent confirmation of the
-   * buyer, not only one of the session (marketing 3.1e).
    */
   storeCredit(market: MarketContext): StoreCreditRules | null;
   /** The Market's currency (ISO 4217): a refund cap is set in it. */

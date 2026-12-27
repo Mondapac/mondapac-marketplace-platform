@@ -27,6 +27,8 @@ export interface MemberEntry {
   readonly activity: string | null;
   /** The points of an invite: which side the buyer was. */
   readonly invite: InviteSide | null;
+  /** Extra points a shop gave and pays for. */
+  readonly shop: boolean;
   /** Of a SPEND: the kind of the reward. */
   readonly reward: string | null;
   readonly correction: PointCorrection | null;

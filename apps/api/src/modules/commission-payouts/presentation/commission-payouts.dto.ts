@@ -2,11 +2,10 @@ import { ApiProperty } from '@nestjs/swagger';
 import type { RateView } from '../application/use-cases/view-commission-rate.use-case';
 import { LEDGER_KINDS } from '../domain/ledger';
 import { HOLD_REASONS, RELEASE_REASONS, ADMIN_HOLD_REASONS } from '../domain/payout-hold';
-import { APPROVAL_MODES, PAYOUT_WEEKDAYS, TERMS_CHANGE_REASONS } from '../domain/payout-terms';
 import type { PayoutHoldView } from '../application/use-cases/place-payout-hold.use-case';
-import type { PayoutTermsView } from '../application/use-cases/view-seller-payout-terms.use-case';
 import type { LedgerView } from '../application/use-cases/view-own-ledger.use-case';
 import type { SellerHoldPage } from '../application/use-cases/list-seller-payout-holds.use-case';
+import type { MarketLedgerPage } from '../application/use-cases/view-market-ledger.use-case';
 import type { SellerLedgerPage } from '../application/use-cases/view-seller-ledger.use-case';
 import { HOLD_ROW_ACTIONS, LEDGER_ROW_ACTIONS } from '../domain/seller-page-lists';
 
@@ -76,9 +75,16 @@ class LedgerTotalsBody {
   refundedCommissionTax!: string;
   @ApiProperty({
     description:
+      'Minor units; what the seller paid for its extra points, less what refunds gave back.',
+  })
+  sellerPoints!: string;
+  @ApiProperty({ description: 'Minor units; the tax on that, less what refunds gave back.' })
+  sellerPointsTax!: string;
+  @ApiProperty({
+    description:
       'Minor units, may be negative: sales + shipping − commission − refunded sales − refunded ' +
       'shipping + refunded commission − dispute debits + dispute reinstated − seller cashback − ' +
-      'commission tax + refunded commission tax.',
+      'commission tax + refunded commission tax − seller points − seller points tax.',
   })
   balance!: string;
 }
@@ -96,14 +102,15 @@ class LedgerEntryBody {
     type: Number,
     description:
       'Commission and refund-commission: the commission rate. Commission-tax and ' +
-      'refund-commission-tax: the tax rate. Null on every other kind.',
+      'refund-commission-tax, seller-points-tax and refund-seller-points-tax: the tax rate. Null on ' +
+      'every other kind.',
   })
   rateBps!: number | null;
   @ApiProperty({
     nullable: true,
     type: String,
     description:
-      'Commission and refund-commission: the line amount without GST (for a reversal, the part reversed). Commission-tax and refund-commission-tax: the commission the tax applies to. In minor units; null on every other kind.',
+      'Commission and refund-commission: the line amount without GST (for a reversal, the part reversed). Commission-tax and refund-commission-tax: the commission the tax applies to. Seller-points-tax and refund-seller-points-tax: the charge for extra points, or the part given back. In minor units; null on every other kind.',
   })
   baseAmount!: string | null;
   @ApiProperty({
@@ -118,7 +125,7 @@ class LedgerEntryBody {
     nullable: true,
     type: String,
     description:
-      'The refund (or dispute) a reversal row comes from; null for sale, shipping, commission and commission-tax.',
+      'The refund (or dispute) a reversal row comes from, or the charge for extra points; null for sale, shipping, commission and commission-tax.',
   })
   sourceId!: string | null;
   @ApiProperty({ format: 'date-time' }) occurredAt!: string;
@@ -166,6 +173,8 @@ export const ledgerBody = (view: LedgerView): LedgerBody => ({
     sellerCashback: view.totals.sellerCashback.toString(),
     commissionTax: view.totals.commissionTax.toString(),
     refundedCommissionTax: view.totals.refundedCommissionTax.toString(),
+    sellerPoints: view.totals.sellerPoints.toString(),
+    sellerPointsTax: view.totals.sellerPointsTax.toString(),
     balance: view.totals.balance.toString(),
   },
   entries: view.entries.map((entry) => ({
@@ -222,86 +231,67 @@ export const sellerLedgerListBody = (view: SellerLedgerPage): SellerLedgerListBo
   };
 };
 
-class PayoutTermsValuesBody {
-  @ApiProperty({ enum: PAYOUT_WEEKDAYS, isArray: true }) weekdays!: string[];
-  @ApiProperty({ example: '10:00', description: "HH:mm in the seller's own time zone." })
-  localTime!: string;
-  @ApiProperty({ description: 'Days held after a delivery the carrier confirmed (7 to 60).' })
-  holdDaysCarrier!: number;
-  @ApiProperty({
-    description: "Days held after a delivery only the seller's click confirmed (7 to 60).",
-  })
-  holdDaysSellerClick!: number;
-  @ApiProperty({
-    description: 'Minor units of the Market currency; a smaller payout carries over.',
-  })
-  minimumMinor!: string;
-  @ApiProperty({ enum: APPROVAL_MODES }) approvalMode!: string;
-  @ApiProperty({
-    description: 'Market config only: the first payout of a new seller waits for an admin.',
-  })
-  firstPayoutManual!: boolean;
-}
-
-class PayoutTermsOverrideBody {
-  @ApiProperty({ enum: PAYOUT_WEEKDAYS, isArray: true, nullable: true, type: [String] })
-  weekdays!: string[] | null;
-  @ApiProperty({ nullable: true, type: String }) localTime!: string | null;
-  @ApiProperty({ nullable: true, type: Number }) holdDaysCarrier!: number | null;
-  @ApiProperty({ nullable: true, type: Number }) holdDaysSellerClick!: number | null;
-  @ApiProperty({ nullable: true, type: String }) minimumMinor!: string | null;
-  @ApiProperty({ enum: APPROVAL_MODES, nullable: true, type: String }) approvalMode!: string | null;
-}
-
-export class PayoutTermsBody {
+class MarketLedgerRowBody {
+  @ApiProperty({ format: 'uuid' }) entryId!: string;
   @ApiProperty({ format: 'uuid' }) sellerId!: string;
-  @ApiProperty({ enum: ['seller', 'market'], description: 'Whether the seller has its own terms.' })
-  source!: string;
-  @ApiProperty({ type: PayoutTermsValuesBody, description: 'The terms in force.' })
-  effective!: PayoutTermsValuesBody;
+  @ApiProperty({ nullable: true, type: String }) storeName!: string | null;
+  @ApiProperty({ format: 'uuid' }) orderId!: string;
   @ApiProperty({
-    type: PayoutTermsOverrideBody,
     nullable: true,
-    description: "The seller's own values (null fields use the Market's), or null.",
+    type: String,
+    description: 'MP-7K3D-9QXA; null without ordering.order.view or when it cannot be read.',
   })
-  override!: PayoutTermsOverrideBody | null;
+  orderReference!: string | null;
+  @ApiProperty({ format: 'uuid' }) sellerOrderId!: string;
+  @ApiProperty({ nullable: true, type: String, description: 'MP-7K3D-9QXA-2, as above.' })
+  sellerOrderReference!: string | null;
+  @ApiProperty({ format: 'uuid', nullable: true, type: String }) orderLineId!: string | null;
+  @ApiProperty({
+    description: `One of ${LEDGER_KINDS.join(', ')}; a newer version may write another one.`,
+  })
+  kind!: string;
+  @ApiProperty({
+    enum: ['credit', 'debit'],
+    nullable: true,
+    type: String,
+    description: 'Null for a kind this version does not know.',
+  })
+  direction!: string | null;
+  @ApiProperty({ description: 'Minor units, never negative.' }) amount!: string;
+  @ApiProperty({ description: 'ISO 4217.' }) currency!: string;
+  @ApiProperty({ nullable: true, type: Number }) rateBps!: number | null;
+  @ApiProperty({ nullable: true, type: String }) baseAmount!: string | null;
+  @ApiProperty({ nullable: true, type: String }) rewardAmount!: string | null;
+  @ApiProperty({ format: 'uuid', nullable: true, type: String }) sourceId!: string | null;
+  @ApiProperty({ format: 'date-time' }) occurredAt!: string;
+  @ApiProperty({ format: 'date-time' }) recordedAt!: string;
+}
+
+export class MarketLedgerListBody {
+  @ApiProperty({ type: [MarketLedgerRowBody], description: 'In the order of the sort.' })
+  entries!: MarketLedgerRowBody[];
+  @ApiProperty({ nullable: true, type: String }) nextCursor!: string | null;
   @ApiProperty({
     nullable: true,
     type: Number,
-    description: 'The override version to send back as expectedVersion; null without an override.',
+    description: 'Page numbers only; null with Previous/Next.',
   })
-  version!: number | null;
+  total!: number | null;
+  @ApiProperty({ nullable: true, type: Number }) page!: number | null;
+  @ApiProperty() pageSize!: number;
 }
 
-export class PayoutTermsChangeBody extends PayoutTermsBody {
-  @ApiProperty({ type: ReviewRequestRef, nullable: true, description: REQUEST_DESCRIPTION })
-  request!: ReviewRequestRef | null;
-}
-
-export class SetPayoutTermsRequest {
-  @ApiProperty({ enum: TERMS_CHANGE_REASONS, description: 'Why the terms change.' })
-  reasonCode!: string;
-  @ApiProperty({ required: false, description: NOTE_DESCRIPTION }) note?: string;
-  @ApiProperty({ enum: PAYOUT_WEEKDAYS, isArray: true, required: false })
-  weekdays?: string[];
-  @ApiProperty({ required: false, example: '10:00' }) localTime?: string;
-  @ApiProperty({ required: false, description: '7 to 60.' }) holdDaysCarrier?: number;
-  @ApiProperty({ required: false, description: '7 to 60.' }) holdDaysSellerClick?: number;
-  @ApiProperty({
-    required: false,
-    description: 'Minor units, at least 1 and at most the Market minimumMinorCap.',
-  })
-  minimumMinor?: number;
-  @ApiProperty({ enum: APPROVAL_MODES, required: false }) approvalMode?: string;
-  @ApiProperty({
-    nullable: true,
-    required: false,
-    type: Number,
-    description:
-      'The version the admin saw; null (or absent) when the seller had no override. A field left out uses the Market value; at least one must be set.',
-  })
-  expectedVersion?: number | null;
-}
+export const marketLedgerListBody = (view: MarketLedgerPage): MarketLedgerListBody => ({
+  ...view,
+  entries: view.entries.map((entry) => ({
+    ...entry,
+    amount: entry.amount.toString(),
+    baseAmount: entry.baseAmount === null ? null : entry.baseAmount.toString(),
+    rewardAmount: entry.rewardAmount === null ? null : entry.rewardAmount.toString(),
+    occurredAt: entry.occurredAt.toString(),
+    recordedAt: entry.recordedAt.toString(),
+  })),
+});
 
 export class PayoutHoldBody {
   @ApiProperty({ format: 'uuid' }) holdId!: string;
@@ -370,33 +360,6 @@ export class ReleasePayoutHoldRequest {
   reason!: string;
 }
 
-export const payoutTermsBody = (view: PayoutTermsView): PayoutTermsBody => ({
-  sellerId: view.sellerId,
-  source: view.source,
-  effective: {
-    weekdays: [...view.effective.weekdays],
-    localTime: view.effective.localTime,
-    holdDaysCarrier: view.effective.holdDaysCarrier,
-    holdDaysSellerClick: view.effective.holdDaysSellerClick,
-    minimumMinor: view.effective.minimumMinor.toString(),
-    approvalMode: view.effective.approvalMode,
-    firstPayoutManual: view.effective.firstPayoutManual,
-  },
-  override:
-    view.override === null
-      ? null
-      : {
-          weekdays: view.override.weekdays === null ? null : [...view.override.weekdays],
-          localTime: view.override.localTime,
-          holdDaysCarrier: view.override.holdDaysCarrier,
-          holdDaysSellerClick: view.override.holdDaysSellerClick,
-          minimumMinor:
-            view.override.minimumMinor === null ? null : view.override.minimumMinor.toString(),
-          approvalMode: view.override.approvalMode,
-        },
-  version: view.version,
-});
-
 export const payoutHoldBody = (view: PayoutHoldView): PayoutHoldBody => ({
   holdId: view.holdId,
   sellerId: view.sellerId,
@@ -417,7 +380,3 @@ export const sellerHoldListBody = (view: SellerHoldPage): SellerHoldListBody => 
   pageSize: view.pageSize,
   nextCursor: view.nextCursor,
 });
-
-export const payoutTermsChangeBody = (
-  view: PayoutTermsView & Requested,
-): PayoutTermsChangeBody => ({ ...payoutTermsBody(view), request: requestBody(view) });

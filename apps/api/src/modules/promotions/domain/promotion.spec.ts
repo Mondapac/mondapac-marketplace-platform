@@ -8,6 +8,7 @@ import {
   platformExposure,
   platformShareBps,
   promisesWholeSite,
+  PROMOTION_TAX_TOPICS,
   withMarketDefaults,
   type PromotionDraft,
   type PromotionRules,
@@ -36,7 +37,7 @@ const ZZ_RULES: PromotionRules = {
   priorApprovalDiscountBps: 4000,
   newSellerDays: 14,
   platformBudgetStepUpMinor: 300000n,
-  openTopics: new Set(['platform-discounts', 'gifts-and-credit']),
+  openTopics: new Set(PROMOTION_TAX_TOPICS),
   giftWithPurchase: true,
   customerGroupReturningDays: 45,
   referral: {

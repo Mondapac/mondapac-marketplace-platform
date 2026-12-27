@@ -36,7 +36,9 @@ export interface PurgedTaxEvidence {
  * `sellers.purge-tax-evidence` (ADR-0073 decision 10.4), system actor, one Market per run: removes
  * prepared changes past their half hour, files that no change took within a day, and the content of
  * files whose period ended longer ago than the Market's retention period. The row of the last kind
- * stays with the time it was emptied. A Market without a retention period keeps its files. An
+ * stays with the time it was emptied. A Market without a retention
+ * period, or whose rule is on hold or cannot be read, keeps its files. The rule is asked again before each
+ * expired file, so that a hold stops a run under way. An
  * unused file loses its row first, so that a change that takes it meanwhile keeps both; an object
  * left behind by a failure cannot be read, because its key went with the row. An expired file loses
  * its object first, so that a failure is tried again by the next run. One file never stops the others.
@@ -60,7 +62,7 @@ export class PurgeTaxEvidence extends UseCase<void, PurgedTaxEvidence, never> {
     const { market } = context;
     const { unitOfWork, taxRecords, taxEvidence, taxEvidencePolicy, clock } = this.deps;
     const now = clock.now();
-    const days = taxEvidencePolicy.retentionDays(market);
+    const days = await taxEvidencePolicy.retentionDays(context);
 
     const swept = await unitOfWork.run(market, async () =>
       ok(await taxRecords.purgeDrafts(market, now.subtract({ minutes: TAX_DRAFT_MINUTES }))),
@@ -95,9 +97,11 @@ export class PurgeTaxEvidence extends UseCase<void, PurgedTaxEvidence, never> {
     const each = async (
       files: readonly TaxEvidenceFile[],
       remove: (file: TaxEvidenceFile) => Promise<boolean>,
+      mayGoOn: () => Promise<boolean> = () => Promise.resolve(true),
     ): Promise<number> => {
       let done = 0;
       for (const file of files) {
+        if (!(await mayGoOn())) break;
         try {
           if (await remove(file)) done += 1;
         } catch (error) {
@@ -119,6 +123,11 @@ export class PurgeTaxEvidence extends UseCase<void, PurgedTaxEvidence, never> {
       const written = await unitOfWork.run<boolean, never>(market, async () => ok(await work()));
       return written.ok && written.value;
     };
+    /** The files were listed by `days`: with no period, or a longer one, the rest is for the next run. */
+    const periodStands = async (): Promise<boolean> => {
+      const still = await taxEvidencePolicy.retentionDays(context);
+      return still !== null && days !== null && still <= days;
+    };
     const { unused, expired } = found.value;
     const purged = {
       drafts: swept.value,
@@ -127,10 +136,14 @@ export class PurgeTaxEvidence extends UseCase<void, PurgedTaxEvidence, never> {
         await taxEvidenceVault.discard(file.objectKey);
         return true;
       }),
-      expired: await each(expired, async (file) => {
-        await taxEvidenceVault.discard(file.objectKey);
-        return write(() => taxEvidence.markPurged(market, file.id, now));
-      }),
+      expired: await each(
+        expired,
+        async (file) => {
+          await taxEvidenceVault.discard(file.objectKey);
+          return write(() => taxEvidence.markPurged(market, file.id, now));
+        },
+        periodStands,
+      ),
     };
     return ok({ ...purged, failed });
   }

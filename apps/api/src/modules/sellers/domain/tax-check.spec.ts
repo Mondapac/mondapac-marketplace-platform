@@ -8,7 +8,13 @@ const difference = (days: number, sinceDays = 1) => ({
   since: NOW.subtract({ hours: 24 * sinceDays }),
   deadline: NOW.add({ hours: 24 * days }),
 });
-const facts = { sellerId: id(1), registered: true, difference: null, negativeSince: null };
+const facts = {
+  sellerId: id(1),
+  registered: true,
+  difference: null,
+  negativeSince: null,
+  reportedAt: null,
+};
 
 describe('an open tax check', () => {
   it('is there for a difference, with the opposite answer of the register', () => {
@@ -26,6 +32,28 @@ describe('an open tax check', () => {
     const check = openTaxCheckOf({ ...facts, difference: difference(3), negativeSince: NOW });
     expect(check).toMatchObject({ problem: 'not-active', registerSays: null, settleBy: null });
     expect(isTaxCheckOverdue(check!, NOW)).toBe(false);
+  });
+
+  it('says that the seller reported something before it says that the answers differ', () => {
+    const reported = { ...facts, reportedAt: NOW };
+    expect(openTaxCheckOf(reported)).toMatchObject({
+      problem: 'reported',
+      registerSays: null,
+      since: NOW,
+      settleBy: null,
+    });
+    expect(openTaxCheckOf({ ...reported, registered: null })).toMatchObject({
+      problem: 'reported',
+      registered: null,
+    });
+    expect(openTaxCheckOf({ ...reported, difference: difference(3) })).toMatchObject({
+      problem: 'reported',
+      registerSays: false,
+      settleBy: NOW.add({ hours: 72 }),
+    });
+    expect(openTaxCheckOf({ ...reported, negativeSince: NOW })).toMatchObject({
+      problem: 'not-active',
+    });
   });
 
   it('is overdue from its day on, and orders the work by it', () => {

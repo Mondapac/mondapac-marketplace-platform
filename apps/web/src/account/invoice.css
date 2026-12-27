@@ -1,0 +1,125 @@
+/* The printable invoices of an order (tax 3.1). */
+.inv {
+  display: grid;
+  gap: 16px;
+}
+.inv-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 24px;
+}
+.inv-facts,
+.inv-sums {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 4px 12px;
+  margin: 0;
+}
+.inv-sums {
+  grid-template-columns: 1fr auto;
+  padding-top: 8px;
+  border-top: 1px solid var(--sf-line);
+}
+.inv dt,
+.inv th,
+.inv-sub {
+  color: var(--sf-slate);
+}
+.inv dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.inv-sums dd {
+  text-align: end;
+}
+.inv-sums .tot {
+  color: var(--sf-ink);
+  font-weight: 800;
+}
+.inv-people {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 16px;
+}
+.inv-people h3 {
+  font-size: inherit;
+  font-weight: 700;
+}
+.inv-people p,
+.inv-notes p {
+  overflow-wrap: anywhere;
+}
+.inv-scroll {
+  overflow-x: auto;
+}
+.inv table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.inv th {
+  font-weight: 500;
+}
+.inv th,
+.inv td {
+  padding: 6px 0;
+  text-align: start;
+  vertical-align: top;
+}
+.inv td {
+  border-top: 1px solid var(--sf-line);
+}
+.inv th + th,
+.inv td + td {
+  padding-inline-start: 12px;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.inv td:first-child {
+  min-width: 140px;
+  overflow-wrap: anywhere;
+}
+.inv-sub {
+  display: block;
+}
+/* A phone has no room for the middle columns: there their values stand under the item's name. */
+.inv .inv-narrow {
+  display: none;
+}
+@media screen and (max-width: 600px) {
+  .inv .inv-wide {
+    display: none;
+  }
+  .inv .inv-narrow {
+    display: block;
+  }
+}
+/* The account's cards justify their paragraphs; short notes read better without the gaps. */
+.ac-card.inv p:not(.ac-note) {
+  text-align: start;
+  hyphens: manual;
+}
+/* Only the invoices are printed: what is around them takes no room, so no empty sheet follows. */
+@media print {
+  body:has(.inv-paper) *:not(:has(.inv-paper), .inv-paper, .inv-paper *) {
+    display: none !important;
+  }
+  body:has(.inv-paper) *:has(.inv-paper) {
+    display: block !important;
+    min-height: 0;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+  }
+  .inv-paper {
+    display: block;
+  }
+  .inv-paper .inv {
+    padding: 0;
+    border: 0;
+    break-after: page;
+  }
+  .inv-paper .inv:last-child {
+    break-after: auto;
+  }
+}

@@ -479,7 +479,7 @@ Column-level `UPDATE` follows the four conditions of platform.md 10.2: it replac
 |---|---|---|---|
 | 1 | — | `20261007220000_platform_btree_gist` (exists; created by sellers) | `CREATE SCHEMA "extensions"; CREATE EXTENSION "btree_gist" SCHEMA "extensions";` (sellers 9.2, Ali's O1 ruling). Pricing creates nothing here (8.3; 12.1 row 1) |
 | 2 | 1 | `20261008183000_pricing_series_regular` (signed off 2026-10-08, 12.1) | `CREATE SCHEMA "pricing"`, schema `USAGE`; `outbox`, `inbox`, `price_series`, `regular_price_records` (with its `EXCLUDE`, the pending key, the two triggers and their functions), `retired_offers`, `retired_variants`, `write_refusal_throttles`, `write_refusal_actor_throttles`; grants |
-| 3 | 2 | `pricing_effective_read_index` | `regular_price_records_market_id_series_id_effective_to_live_idx` (it arrives with its reader) |
+| 3 | 2 | `20261225192800_was_price_window_indexes` | `regular_price_records_market_id_series_id_effective_to_live_idx` and `special_price_records_market_id_series_id_ends_at_live_idx`, with their reader `findInForceSince` (2026-12-27) |
 | 4 | 3 | `pricing_cost` | `cost_series`, `cost_records`, triggers, grants |
 | 5 | 4 | `pricing_price_hold_indexes` | The regular queue index and the "latest approved" index |
 | 6 | 5 | `pricing_special_prices` | `special_price_records` (all its constraints, indexes, triggers), `special_price_boundaries`, grants |

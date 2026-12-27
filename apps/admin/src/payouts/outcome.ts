@@ -7,8 +7,10 @@ const OUTCOMES = [
   'voided.access',
   'voided.account-not-ready',
   'voided.second-factor',
+  'voided.business-id-recheck',
   'voided.limit-changed',
   'voided.account-changed',
+  'voided.approval-expired',
   'voided.split-stopped',
 ] as const;
 
@@ -17,6 +19,11 @@ const OUTCOMES = [
  * cannot hold a dot: `voided.hold` is `voided-hold`.
  */
 export const outcomeKeyOf = (code: string) =>
+  code === 'payments.transfer.insufficient-platform-balance'
+    ? ('balance-too-low' as const)
+    : ownKeyOf(code);
+
+const ownKeyOf = (code: string) =>
   (OUTCOMES as readonly string[]).includes(code)
     ? (code.replace('.', '-') as 'payout-unwound')
     : null;

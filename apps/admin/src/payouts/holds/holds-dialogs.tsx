@@ -16,7 +16,23 @@ import {
 import type { HoldListRow } from './holds-list-types.ts';
 
 export type HoldAsk =
-  { readonly kind: 'place' } | { readonly kind: 'release'; readonly hold: HoldListRow };
+  | { readonly kind: 'place' }
+  | {
+      readonly kind: 'release';
+      readonly hold: Pick<HoldListRow, 'holdId' | 'reason' | 'sellerOrderId'>;
+      /** Whose money and how much, on a list of many sellers. */
+      readonly about?: ReleaseAbout;
+    };
+
+export interface ReleaseAbout {
+  readonly store: string;
+  /** `none`: the row counts no money, so the dialog names none. */
+  readonly amount: string;
+  /** Null: the hold is over the whole seller. */
+  readonly order: string | null;
+  /** Another hold stops the same money: this release pays nothing out. */
+  readonly alsoStopped: boolean;
+}
 
 /**
  * Place a hold… and Release hold… are money actions of level 3: the dialog says what stops or
@@ -64,6 +80,11 @@ export function HoldDialogs({
 
   const placing = ask?.kind === 'place';
   const releasing = ask?.kind === 'release' ? ask.hold : null;
+  const about = ask?.kind === 'release' ? ask.about : undefined;
+  const reasonName = (code: string) =>
+    (HOLD_REASONS as readonly string[]).includes(code)
+      ? t(`reason.${code}` as 'reason.dispute')
+      : t('reason.unknown');
   const order = orderId.trim();
   const orderBad = placing && scope === 'order' && order !== '' && !isUuid(order);
   const orderReady = scope !== 'order' || isUuid(order);
@@ -168,16 +189,30 @@ export function HoldDialogs({
           releasing === null ? null : (
             <div className="flex flex-col gap-4">
               <p>
-                {t('release-body', {
-                  reason: (HOLD_REASONS as readonly string[]).includes(releasing.reason)
-                    ? t(`reason.${releasing.reason}` as 'reason.dispute')
-                    : t('reason.unknown'),
-                  covers:
-                    releasing.sellerOrderId === null
-                      ? t('whole-seller')
-                      : t('order', { id: shortId(releasing.sellerOrderId) }),
-                })}
+                {about === undefined
+                  ? t('release-body', {
+                      reason: reasonName(releasing.reason),
+                      covers:
+                        releasing.sellerOrderId === null
+                          ? t('whole-seller')
+                          : t('order', { id: shortId(releasing.sellerOrderId) }),
+                    })
+                  : about.order === null
+                    ? t('release-about.seller', {
+                        reason: reasonName(releasing.reason),
+                        store: about.store,
+                        amount: about.amount,
+                      })
+                    : t('release-about.order', {
+                        reason: reasonName(releasing.reason),
+                        order: about.order,
+                        store: about.store,
+                        amount: about.amount,
+                      })}
               </p>
+              {about === undefined ? null : (
+                <p>{t(about.alsoStopped ? 'release-about.stays' : 'release-about.next')}</p>
+              )}
               {releasing.reason === 'seller-suspended' ? (
                 <Banner tone="attention">{t('suspended-note')}</Banner>
               ) : null}

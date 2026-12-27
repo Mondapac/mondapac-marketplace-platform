@@ -1,8 +1,7 @@
 import type { FactoryProvider } from '@nestjs/common';
 import type { Clock } from '@mondapac/shared-kernel';
 import { CLOCK } from '../../../../platform/clock/clock.module';
-import { APP_CONFIG } from '../../../../platform/config/config.module';
-import type { AppConfig } from '../../../../platform/config/app-config';
+import { CONNECTIONS, type Connections } from '../../../../platform/connections/connections';
 import { MarketRegistry } from '../../../../platform/market-config/market-registry';
 import { PrismaService } from '../../../../platform/persistence/prisma.service';
 import {
@@ -33,11 +32,15 @@ import { PrismaOneTapTokenRepository } from './prisma-one-tap-token.repository';
 export const socialSignInProviders: readonly FactoryProvider[] = [
   {
     provide: SIGN_IN_PROVIDERS_PORT,
-    inject: [MarketRegistry, APP_CONFIG, CLOCK],
-    useFactory: (markets: MarketRegistry, config: AppConfig, clock: Clock): SignInProviders =>
+    inject: [MarketRegistry, CONNECTIONS, CLOCK],
+    useFactory: (
+      markets: MarketRegistry,
+      connections: Connections,
+      clock: Clock,
+    ): SignInProviders =>
       new CombinedSignInProviders([
-        new OidcSignInProviders(markets, config, clock),
-        new FacebookSignInProvider(markets, config, clock),
+        new OidcSignInProviders(markets, connections, clock),
+        new FacebookSignInProvider(markets, connections, clock),
       ]),
   },
   {

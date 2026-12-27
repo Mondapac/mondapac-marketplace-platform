@@ -144,8 +144,38 @@ export function parseCardSetup(
   return { kind: 'stripe', publishableKey: key, paymentMethodConfiguration: configuration };
 }
 
+/**
+ * The Card tile's setup from the API's answer (`GET checkout/card-form`): a key saved on the
+ * Connections page counts from there, without a restart of this site. `environment` serves only an
+ * API that knows no key of its own. Taken away there, or an answer that is not a test-mode set: off.
+ */
+export function cardSetupOf(
+  read:
+    | { readonly kind: 'ok'; readonly body: unknown }
+    | { readonly kind: 'off' }
+    | { readonly kind: 'failed' },
+  environment: CardSetup,
+): CardSetup {
+  // Without the API's word this site's own key may be one that an admin took away, and nothing could be
+  // paid without the API anyway.
+  if (read.kind === 'failed') return { kind: 'off' };
+  if (read.kind === 'off') return environment;
+  const { state, publishableKey, paymentMethodConfiguration } = (read.body ?? {}) as Readonly<
+    Record<string, unknown>
+  >;
+  if (state === 'unknown') return environment;
+  return state === 'ready' &&
+    typeof publishableKey === 'string' &&
+    TEST_PUBLISHABLE_KEY.test(publishableKey) &&
+    typeof paymentMethodConfiguration === 'string' &&
+    PAYMENT_METHOD_CONFIGURATION.test(paymentMethodConfiguration)
+    ? { kind: 'stripe', publishableKey, paymentMethodConfiguration }
+    : { kind: 'off' };
+}
+
 let cachedCard: CardSetup | undefined;
 
+/** This site's own environment, read once; {@link cardSetupOf} says whether it counts. */
 export function cardSetup(): CardSetup {
   cachedCard ??= parseCardSetup(
     process.env.STRIPE_TEST_PUBLISHABLE_KEY,

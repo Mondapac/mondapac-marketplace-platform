@@ -1,7 +1,13 @@
 // Public contracts of the wallet module (ADR-0008): the facade interface, the permission keys and
 // the audit actions and the step-up actions. Other modules may import only what this file exports, through ../index.ts.
 export { WALLET_AUDIT_ACTIONS } from '../domain/audit';
-export { AdminCreditGiven, PointsCreditGiven, WalletBooksMismatched } from '../domain/events';
+export {
+  AdminCreditGiven,
+  CreditSettled,
+  PointsCreditGiven,
+  WalletBooksMismatched,
+  WalletLimitChanged,
+} from '../domain/events';
 export {
   WALLET_STATUS_REASONS,
   WALLET_STATUSES,
@@ -9,7 +15,14 @@ export {
   type WalletStatusReason,
 } from '../domain/wallet-status';
 export {
+  WALLET_LIMIT_NEWS,
+  WALLET_LIMIT_SETTINGS,
+  type WalletLimitNews,
+  type WalletLimitSetting,
+} from '../domain/wallet-limits';
+export {
   WALLET_CREDIT_VIEW,
+  WALLET_LIMITS_MANAGE,
   WALLET_PERMISSIONS,
   WALLET_SETTINGS_MANAGE,
   WALLET_SETTINGS_VIEW,
@@ -54,4 +67,16 @@ export {
   type PointsCreditCost,
   type WalletReportingFacade,
 } from './wallet-reporting.facade';
+export {
+  WALLET_MONEY_CHECK_FACADE,
+  type CreditBookCheck,
+  type CreditBookMismatch,
+  type CreditBooksReport,
+  type WalletMoneyCheckFacade,
+} from './wallet-money-check.facade';
+export {
+  WALLET_SETTLEMENT_FACADE,
+  type SettledCreditView,
+  type WalletSettlementFacade,
+} from './wallet-settlement.facade';
 export { WALLET_WORK_QUEUE_FACADE, type WalletWorkQueueFacade } from './wallet-work-queue.facade';

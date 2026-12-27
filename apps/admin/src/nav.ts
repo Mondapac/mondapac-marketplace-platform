@@ -374,6 +374,19 @@ export const adminNav: NavConfig = {
       href: '/payouts',
       group: 'accounting',
       anyOf: ['commission-payouts.payout.view'],
+      // Payouts waiting for approval (work queue).
+      badgeSource: 'payouts',
+    },
+    {
+      // Accounting PR 2.2: what stops money on its way to a seller.
+      id: 'held-money',
+      icon: 'lock',
+      labelKey: 'nav.held-money',
+      href: '/held-money',
+      group: 'accounting',
+      anyOf: ['commission-payouts.settlement.view'],
+      // Active payout holds (work queue).
+      badgeSource: 'held-money',
     },
     {
       id: 'payout-accounts',
@@ -390,6 +403,18 @@ export const adminNav: NavConfig = {
       href: '/disputes',
       group: 'accounting',
       anyOf: ['commission-payouts.dispute.view'],
+      // Disputes with a reply due within 24 hours, or past due (work queue).
+      badgeSource: 'disputes',
+    },
+    {
+      // Accounting 1.4: the nightly checks of the books; the badge counts the open differences.
+      id: 'money-checks',
+      icon: 'clipboard',
+      labelKey: 'nav.money-checks',
+      href: '/money-checks',
+      group: 'accounting',
+      anyOf: ['commission-payouts.money-check.view'],
+      badgeSource: 'money-checks',
     },
     {
       id: 'store-credit',
@@ -398,6 +423,17 @@ export const adminNav: NavConfig = {
       href: '/store-credit',
       group: 'accounting',
       anyOf: ['wallet.credit.view'],
+      // Credit requests waiting for a second admin (work queue).
+      badgeSource: 'store-credit',
+    },
+    {
+      // Accounting plan 2.3: the ledger rows of every seller.
+      id: 'ledger',
+      icon: 'receipt',
+      labelKey: 'nav.ledger',
+      href: '/ledger',
+      group: 'accounting',
+      anyOf: ['commission-payouts.settlement.view'],
     },
     {
       id: 'membership-programs',

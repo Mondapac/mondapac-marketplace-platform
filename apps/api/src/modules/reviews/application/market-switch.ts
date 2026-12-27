@@ -17,6 +17,8 @@ import {
   REVIEWS_SELLER_RATINGS_CODE,
   REVIEWS_SELLER_REPLY_CODE,
   REVIEWS_SELLER_REPORT_CODE,
+  REVIEWS_HIDE_DISPUTED_ILLNESS_CODE,
+  REVIEWS_DISPUTED_ILLNESS_HOURS_CODE,
   REVIEWS_STATUS_CODE,
   REVIEWS_TITLE_MAX_CODE,
   REVIEWS_ANONYMOUS_CODE,
@@ -96,6 +98,11 @@ export function liveSettings(
         : base.publishMode,
     sellerReply: on(REVIEWS_SELLER_REPLY_CODE, base.sellerReply),
     sellerReport: on(REVIEWS_SELLER_REPORT_CODE, base.sellerReport),
+    hideDisputedIllness: on(REVIEWS_HIDE_DISPUTED_ILLNESS_CODE, base.hideDisputedIllness),
+    disputedIllnessCheckHours: whole(
+      stored[REVIEWS_DISPUTED_ILLNESS_HOURS_CODE],
+      base.disputedIllnessCheckHours,
+    ),
     buyerReport: on(REVIEWS_BUYER_REPORT_CODE, base.buyerReport),
     buyerReportThreshold: whole(
       stored[REVIEWS_BUYER_REPORT_THRESHOLD_CODE],

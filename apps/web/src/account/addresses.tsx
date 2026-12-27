@@ -313,7 +313,7 @@ function AddressForm({
   const lookup = useMemo(
     () =>
       finder?.live
-        ? liveLookup({ fetch: (input, init) => fetch(input, init), area: deliveryAreaFor })
+        ? liveLookup({ area: deliveryAreaFor })
         : sampleLookup({ addresses: finder?.addresses ?? [], suburbs: finder?.suburbs ?? [] }),
     [finder],
   );

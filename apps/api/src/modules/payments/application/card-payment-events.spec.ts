@@ -31,7 +31,10 @@ import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/suppo
 import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
-import { StripeWebhookSignature } from '../infrastructure/stripe-webhook-signature';
+import {
+  fixedSigningSecrets,
+  StripeWebhookSignature,
+} from '../infrastructure/stripe-webhook-signature';
 import type { PaymentsDependencies } from './payments-dependencies';
 import type { PaymentIntentSnapshot } from './ports/stripe-intent-reader';
 import { ApplyStripeEvents } from './use-cases/apply-stripe-events.use-case';
@@ -78,7 +81,10 @@ describe.each([
     deps = {
       unitOfWork: new FakeUnitOfWork(),
       inbox,
-      signature: new StripeWebhookSignature({ [code]: TEST_WEBHOOK_SECRET }, clock),
+      signature: new StripeWebhookSignature(
+        fixedSigningSecrets({ [code]: TEST_WEBHOOK_SECRET }),
+        clock,
+      ),
       reader,
       disputeReader: new FakeDisputeReader(),
       disputes: new MemoryDisputeStore(),

@@ -1,11 +1,16 @@
 import { Temporal } from '@mondapac/shared-kernel';
 import {
+  approvalEndsAt,
   isKnownZone,
+  latestDatedSlot,
   latestSlot,
+  nextDatedSlot,
+  nextLookAt,
   nextSlotAfter,
+  type ScheduleTerms,
   slotOnDate,
   slotsBetween,
-  type ScheduleTerms,
+  UnusablePayoutTermsError,
 } from './payout-schedule';
 
 // The schedule is pure, so its rules are worked examples (the zones the platform sells in, and the
@@ -152,6 +157,30 @@ describe('slotsBetween and latestSlot', () => {
   });
 });
 
+describe('approvalEndsAt', () => {
+  const always = (terms: ScheduleTerms) => ({
+    scheduleAt: () => terms,
+    nextScheduleStart: () => null,
+  });
+  const ends = (terms: ScheduleTerms, zone: string, approvedAt: string) =>
+    local(approvalEndsAt(always(terms), zone, instant(approvedAt)), zone);
+
+  it('is the next slot, or the one after it when that is less than a day away', () => {
+    // Approved on Tuesday after the slot, on Sunday, and on Monday an hour after the time of day.
+    expect(ends(TUESDAY_TEN, BRISBANE, '2026-10-27T01:00:00Z')).toBe('2026-11-03T10:00:00');
+    expect(ends(TUESDAY_TEN, BRISBANE, '2026-11-01T01:00:00Z')).toBe('2026-11-03T10:00:00');
+    expect(ends(TUESDAY_TEN, BRISBANE, '2026-11-02T01:00:00Z')).toBe('2026-11-10T10:00:00');
+  });
+
+  it("follows the clocks of the seller's own zone", () => {
+    // Sydney goes to daylight saving on 4 October 2026.
+    expect(ends(TUESDAY_TEN, SYDNEY, '2026-10-01T00:00:00Z')).toBe('2026-10-06T10:00:00');
+    expect(
+      approvalEndsAt(always(TUESDAY_TEN), SYDNEY, instant('2026-10-01T00:00:00Z')).toString(),
+    ).toBe('2026-10-05T23:00:00Z');
+  });
+});
+
 describe('nextSlotAfter', () => {
   it('is the next Tuesday when asked on a Tuesday after the slot', () => {
     expect(nextSlotAfter(TUESDAY_TEN, BRISBANE, instant('2026-10-27T00:00:00Z')).toString()).toBe(
@@ -250,5 +279,104 @@ describe('properties over generated terms, zones and windows', () => {
         String,
       ),
     ).toEqual(slots.map(String));
+  });
+});
+
+describe('payout days and a time that change', () => {
+  const at = (iso: string) => Temporal.Instant.from(iso);
+  // 2027-03-02 is a Tuesday. The new schedule starts at midnight of Thursday 4 March.
+  const START = at('2027-03-04T00:00:00Z');
+  const dated = (
+    before: ScheduleTerms | null,
+    after: ScheduleTerms | null,
+    start: Temporal.Instant = START,
+  ) => ({
+    scheduleAt: (instant: Temporal.Instant) =>
+      Temporal.Instant.compare(instant, start) < 0 ? before : after,
+    nextScheduleStart: (instant: Temporal.Instant) =>
+      Temporal.Instant.compare(start, instant) > 0 ? start : null,
+  });
+  const TUESDAY: ScheduleTerms = { weekdays: ['TUE'], localTime: '10:00' };
+  const FRIDAY: ScheduleTerms = { weekdays: ['FRI'], localTime: '09:00' };
+  const change = dated(TUESDAY, FRIDAY);
+
+  it('gives each slot to the schedule in force at that slot', () => {
+    const from = at('2027-02-24T00:00:00Z');
+    const latest = (upTo: string) => latestDatedSlot(change, 'UTC', from, at(upTo))?.toString();
+    expect(latest('2027-03-02T09:59:00Z')).toBeUndefined();
+    expect(latest('2027-03-03T00:00:00Z')).toBe('2027-03-02T10:00:00Z');
+    // Seen after the change, the missed Tuesday still counts, and Friday replaces it once it came.
+    expect(latest('2027-03-04T12:00:00Z')).toBe('2027-03-02T10:00:00Z');
+    expect(latest('2027-03-05T09:00:00Z')).toBe('2027-03-05T09:00:00Z');
+    // The Tuesday after the change belongs to nobody.
+    expect(latest('2027-03-09T12:00:00Z')).toBe('2027-03-05T09:00:00Z');
+  });
+
+  it('finds the next slot over a change, and looks again when the change starts', () => {
+    const after = at('2027-03-02T10:00:00Z');
+    expect(nextDatedSlot(change, 'UTC', after)).toEqual(at('2027-03-05T09:00:00Z'));
+    expect(nextLookAt(change, 'UTC', after)).toEqual(START);
+    expect(nextLookAt(change, 'UTC', at('2027-03-01T00:00:00Z'))).toEqual(after);
+    expect(nextLookAt(change, 'UTC', START)).toEqual(at('2027-03-05T09:00:00Z'));
+  });
+
+  it('counts a slot at the very start of the new schedule once', () => {
+    const atMidnight = dated(TUESDAY, { weekdays: ['THU'], localTime: '00:00' });
+    const before = START.subtract({ hours: 1 });
+    expect(nextDatedSlot(atMidnight, 'UTC', before)).toEqual(START);
+    expect(latestDatedSlot(atMidnight, 'UTC', before, START)).toEqual(START);
+    expect(latestDatedSlot(atMidnight, 'UTC', START, START.add({ hours: 1 }))).toBeNull();
+  });
+
+  it.each([
+    // 2 March 2027 is a Tuesday. Brisbane is UTC+10, Perth UTC+8.
+    ['an hour just gone by', 'Australia/Brisbane', '2027-03-01T23:50:00Z', '09:00'],
+    ['an hour just gone by, further west', 'Australia/Perth', '2027-03-02T01:50:00Z', '09:00'],
+  ])(
+    'does not skip the payout of a day when its time moves to %s',
+    (_label, zone, begins, time) => {
+      const start = at(begins);
+      const moved = dated(TUESDAY, { weekdays: ['TUE'], localTime: time }, start);
+      const before = start.subtract({ hours: 24 });
+      expect(nextDatedSlot(moved, zone, before)).toEqual(start);
+      expect(nextLookAt(moved, zone, before)).toEqual(start);
+      expect(latestDatedSlot(moved, zone, before, start)).toEqual(start);
+      // Once: then it is a week later at the new time.
+      expect(latestDatedSlot(moved, zone, start, start.add({ hours: 24 * 6 }))).toBeNull();
+      expect(nextDatedSlot(moved, zone, start).since(start).total('hours')).toBeGreaterThan(24 * 6);
+    },
+  );
+
+  it('starts at the midnight of the Market, in the evening before for a seller further west', () => {
+    // Midnight of Tuesday 2 March in Brisbane is Monday 22:00 in Perth: no payout day there yet.
+    const start = at('2027-03-01T14:00:00Z');
+    const earlier = dated(TUESDAY, { weekdays: ['TUE'], localTime: '09:00' }, start);
+    expect(nextDatedSlot(earlier, 'Australia/Perth', start.subtract({ hours: 1 }))).toEqual(
+      at('2027-03-02T01:00:00Z'),
+    );
+    // Monday payouts at 23:00 move to 10:00: the one of this Monday is due at the start.
+    const monday = (localTime: string): ScheduleTerms => ({ weekdays: ['MON'], localTime });
+    const evening = dated(monday('23:00'), monday('10:00'), start);
+    expect(latestDatedSlot(evening, 'Australia/Perth', at('2027-02-28T00:00:00Z'), start)).toEqual(
+      start,
+    );
+  });
+
+  it('carries nothing over when the day had its payout, or is no payout day', () => {
+    // Paid at 10:00, then the time moves to 09:00.
+    const paid = at('2027-03-02T10:00:00Z');
+    const after = dated(TUESDAY, { weekdays: ['TUE'], localTime: '09:00' }, paid.add({ hours: 1 }));
+    expect(latestDatedSlot(after, 'UTC', paid, paid.add({ hours: 24 }))).toBeNull();
+    const other = dated(TUESDAY, FRIDAY, at('2027-03-02T09:50:00Z'));
+    expect(nextDatedSlot(other, 'UTC', at('2027-03-02T00:00:00Z'))).toEqual(
+      at('2027-03-05T09:00:00Z'),
+    );
+  });
+
+  it('never guesses when terms on the way are unusable', () => {
+    const from = at('2027-03-01T00:00:00Z');
+    expect(() =>
+      latestDatedSlot(dated(TUESDAY, null), 'UTC', from, START.add({ hours: 1 })),
+    ).toThrow(UnusablePayoutTermsError);
   });
 });

@@ -32,6 +32,7 @@ const ALL = [
   'reporting.delivery-report.view',
   'commission-payouts.dispute.view',
   'promotions.promotion.manage',
+  'reporting.tax-report.view',
 ];
 const aud = (amountMinor: string) => ({ amountMinor, currency: 'AUD' });
 const finance = (gmv: string) =>
@@ -115,7 +116,9 @@ describe('the Analytics highlights card', () => {
       'customers',
       'marketing',
       'finance',
+      'tax',
     ]);
+    expect(text('tax')).toBe('Tax$4,120.40Mondapac’s GST to pay');
     expect(text('sales')).toBe('Sales30.4%Meat & poultry, top category$61,200.00 of sales');
     expect(text('orders')).toContain('94.2%Shipped on time');
     expect(text('orders')).toContain('+0.8 pts');
@@ -142,7 +145,11 @@ describe('the Analytics highlights card', () => {
     expect(screen.getByRole('link', { name: 'Sales analytics' }).getAttribute('href')).toBe(
       '/analytics/sales?period=custom&from=2026-10-01&to=2026-10-31',
     );
-    expect(screen.getAllByRole('link')).toHaveLength(8);
+    expect(screen.getAllByRole('link')).toHaveLength(9);
+    // The Tax page has no "last 7 days": it opens on the very days of the figure.
+    expect(screen.getByRole('link', { name: 'Tax analytics' }).getAttribute('href')).toBe(
+      '/analytics/tax?period=custom&from=2026-11-16&to=2026-11-22',
+    );
     cleanup();
     show(answer(HIGHLIGHTS), { selection: { id: '7d' } });
     expect(screen.getByRole('link', { name: 'Delivery cost analytics' }).getAttribute('href')).toBe(
@@ -156,7 +163,7 @@ describe('the Analytics highlights card', () => {
     cleanup();
     show(answer(with_({ sales: null, finance: null })));
     expect(pages()).not.toContain('sales');
-    expect(pages()).toHaveLength(6);
+    expect(pages()).toHaveLength(7);
   });
 
   it('is no card without a tile, by the keys or by the answer', () => {
@@ -227,6 +234,42 @@ describe('the Analytics highlights card', () => {
     );
     expect(text('marketing')).toContain('Not enough data');
     expect(text('finance')).toBe('FinanceNo paid seller ordersDispute rate');
+    expect(text('tax')).toBe('TaxGST status not setMondapac’s GST to pay');
+  });
+
+  it.each([
+    [{ toPay: aud('-9050') }, 'Tax$90.50Mondapac’s GST refund due'],
+    [{ incomplete: true }, 'Tax$4,120.40Mondapac’s GST to paySo far (incomplete)'],
+    [
+      { toPay: null, incomplete: true, waiting: 2 },
+      'TaxWaiting for tax adviserMondapac’s GST to pay',
+    ],
+    [{ toPay: null, incomplete: true }, 'TaxGST not recordedMondapac’s GST to pay'],
+    [
+      { history: 'running', toPay: null },
+      'TaxOlder orders are still being readMondapac’s GST to pay',
+    ],
+    [
+      { history: 'failed', toPay: null },
+      'TaxSome older orders could not be readMondapac’s GST to pay',
+    ],
+    [
+      { status: 'not-registered', income: aud('6120000'), limit: aud('7500000') },
+      'Tax$61,200.00Mondapac’s income, last 12 monthsOf the $75,000.00 GST limit',
+    ],
+    [
+      {
+        status: 'not-registered',
+        income: aud('7600000'),
+        limit: aud('7500000'),
+        limitState: 'over',
+      },
+      'Tax$76,000.00Mondapac’s income, last 12 monthsOver the $75,000.00 GST limit',
+    ],
+  ] as const)('says of the tax %j what it is', (over, words) => {
+    const { kpis } = HIGHLIGHTS.tax;
+    show(answer(with_({ tax: { status: 'ok', kpis: { ...kpis, ...over } } })));
+    expect(text('tax')).toBe(words);
   });
 
   it('shows the names of the pages the session will see while the read streams', async () => {

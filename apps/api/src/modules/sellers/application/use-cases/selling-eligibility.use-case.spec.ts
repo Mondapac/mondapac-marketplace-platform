@@ -8,6 +8,7 @@ import {
 import { ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, MarketContext, Result } from '@mondapac/shared-kernel';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../../test/support/test-config';
+import { FakeTermsPolicy } from '../../../../../test/support/sellers-terms-fakes';
 import { InMemoryBuyingGate } from '../../../../../test/support/sellers-buying-gate-fakes';
 import { createUseCaseGate } from '../../../../platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../../../platform/market-config/market-config';
@@ -144,6 +145,7 @@ describe.each([
   let store: Store;
   let access: Access;
   let buyingGate: InMemoryBuyingGate;
+  let terms: FakeTermsPolicy;
   let rule: BusinessIdentifierRule | null;
   let facade: SellersFacadeImplementation;
   let request: SellingEligibility;
@@ -153,6 +155,7 @@ describe.each([
     hasIdentifier: true,
     operatingTimezone: code === 'AU' ? 'Australia/Brisbane' : 'Pacific/Auckland',
     openClaimConflict: false,
+    termsDueAt: null,
   };
   const approvedSeller = (
     facts: Partial<ApprovedSellingFacts> = {},
@@ -178,11 +181,13 @@ describe.each([
       businessIdentifier: () => rule,
     } as unknown as SellerMarketPolicy;
     buyingGate = new InMemoryBuyingGate({ enforced: false });
+    terms = new FakeTermsPolicy();
     const deps = {
       unitOfWork,
       sellingFacts: store,
       accessReader: access,
       policy,
+      termsPolicy: terms,
       ...buyingGate.ports(),
       clock,
     };
@@ -233,6 +238,7 @@ describe.each([
       reviewerBusinessDetails: undefined as never,
       publishedStoreSellerId: undefined as never,
       carrierPickup: undefined as never,
+      invoiceIdentity: undefined as never,
       rebookCarrierPickup: undefined as never,
       buyerPickupAddress: undefined as never,
       pickupPostcodes: undefined as never,
@@ -241,6 +247,8 @@ describe.each([
       operatingZonesSystem: undefined as never,
       storeSchedules: undefined as never,
       storeSchedulesSystem: undefined as never,
+      sellingSpans: undefined as never,
+      sellingSpansSystem: undefined as never,
       storeBreaks: undefined as never,
       applySignupCultures: undefined as never,
       cultureApprovedMembers: undefined as never,
@@ -248,6 +256,63 @@ describe.each([
       sellerApprovedCulturesSystem: undefined as never,
       mapSellerList: undefined as never,
       mapSellerExport: undefined as never,
+    });
+  });
+
+  describe('the Seller terms', () => {
+    const now = clock.now();
+    const STOPS = { whenNew: 'stop-sales', acceptDays: 30, reminderDays: 7 } as const;
+    const answersOf = async (sellerIds: string[]) => {
+      const result = await request.execute(anonymous(), { sellerIds });
+      if (!result.ok) throw new Error(result.error.code);
+      return [...result.value.values()];
+    };
+
+    it.each([[true], [false]])(
+      'closes a seller whose days are over, and leaves it approved (tax gate on: %s)',
+      async (enforced) => {
+        terms.value = STOPS;
+        buyingGate.on = enforced;
+        const late = approvedSeller({ termsDueAt: now });
+        const inTime = approvedSeller({ termsDueAt: now.add({ seconds: 1 }) });
+        const other = approvedSeller();
+        for (const id of [late, inTime, other]) {
+          buyingGate.set(market(), id, {
+            registered: true,
+            standing: { settled: { by: 'admin', at: now }, difference: null },
+          } as never);
+        }
+        expect(await answersOf([late, inTime, other])).toEqual([
+          { eligible: false, approved: true },
+          { eligible: true, approved: true },
+          { eligible: true, approved: true },
+        ]);
+      },
+    );
+
+    it.each(['not-asked', 'remind-only'] as const)(
+      'closes nobody while the rule is %s',
+      async (whenNew) => {
+        terms.value = { ...STOPS, whenNew };
+        expect(await answersOf([approvedSeller({ termsDueAt: now })])).toEqual([
+          { eligible: true, approved: true },
+        ]);
+      },
+    );
+
+    it('reads the rule only when a seller is overdue', async () => {
+      await answersOf([approvedSeller(), approvedSeller({ termsDueAt: now.add({ hours: 1 }) })]);
+      expect(terms.reads).toBe(0);
+    });
+
+    it('stops no shop when the rule cannot be read, and lets a job try again', async () => {
+      terms.fails = true;
+      const late = approvedSeller({ termsDueAt: now });
+      expect(await answersOf([late])).toEqual([{ eligible: true, approved: true }]);
+      expect(await jobs.execute(system(), { sellerIds: [late] })).toEqual({
+        ok: false,
+        error: { code: 'sellers.unavailable' },
+      });
     });
   });
 

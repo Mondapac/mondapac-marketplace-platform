@@ -2,7 +2,7 @@ import { err, money, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Result, Temporal } from '@mondapac/shared-kernel';
 import type { StoreOffer, StoreOfferTerms } from '../contracts/promotions.facade';
 import { namesGoodsGroup } from '../domain/goods-target';
-import { type PromotionRecord, taxAllowsType } from '../domain/promotion';
+import { type PromotionRecord, taxAllowsPromotion } from '../domain/promotion';
 import type { PromotionsFailure } from './failures';
 import { activeSettings } from './market-switch';
 import type { PromotionsSettings } from './ports/promotions-policy';
@@ -59,7 +59,7 @@ export async function listStoreOffers(
           record.currency === settings.currency &&
           record.zones.length === 0 &&
           !namesGoodsGroup(record) &&
-          (record.funding === 'SELLER' || taxAllowsType(settings.rules, record.type)) &&
+          (record.funding === 'SELLER' || taxAllowsPromotion(settings.rules, record)) &&
           (record.ownerSellerId !== null ||
             record.sellerIds.length > 0 ||
             record.type === 'CO_FUNDED_CAMPAIGN'),

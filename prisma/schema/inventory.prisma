@@ -190,10 +190,31 @@ model InventoryAvailabilitySignal {
   onlyLeft  Int?     @map("only_left")
   changedAt DateTime @map("changed_at") @db.Timestamptz(6)
   version   Int
+  changes   InventoryAvailabilityChange[]
 
   /// One signal per sell unit; the first recompute creates it.
   @@unique([marketId, offerId, variantId])
   @@map("availability_signals")
+  @@schema("inventory")
+}
+
+/// When a sell unit ran out of stock or came back, for promotions' was-price rule: one row for its
+/// first signal and one per change between `out` and the other statuses, written by a trigger on
+/// `availability_signals` in the unit of the change (hand-written). Insert-only, by privilege.
+model InventoryAvailabilityChange {
+  marketId      String                      @map("market_id") @db.VarChar(8)
+  tenantId      String                      @map("tenant_id")
+  offerId       String                      @map("offer_id") @db.Uuid
+  variantId     String                      @map("variant_id") @db.Uuid
+  /// The version of the signal that made the change: the order of the changes.
+  signalVersion Int                         @map("signal_version")
+  /// The state from `changedAt` on: false exactly when the signal was `out`.
+  available     Boolean
+  changedAt     DateTime                    @map("changed_at") @db.Timestamptz(6)
+  signal        InventoryAvailabilitySignal @relation(fields: [marketId, offerId, variantId], references: [marketId, offerId, variantId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([marketId, offerId, variantId, signalVersion])
+  @@map("availability_changes")
   @@schema("inventory")
 }
 

@@ -1,4 +1,5 @@
 import { unusedChangeTrail } from '../../../../test/support/change-trail-fakes';
+import { deliveryLimitsOf } from '../../../../test/support/dated-limits-fake';
 import { encodePayload, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, PendingEvent } from '@mondapac/shared-kernel';
 import {
@@ -115,6 +116,7 @@ describe('checkout delivery quotes from the fake_test fleet in market ZZ', () =>
     pickups.zones = ok(new Map([[SELLER, zone]]));
     deps = {
       unitOfWork: new FakeUnitOfWork(),
+      limits: deliveryLimitsOf(markets),
       policy: new ConfigShippingPolicy(markets, new FixedServiceAreaReader(areas)),
       sellers: undefined as never,
       audit: undefined as never,

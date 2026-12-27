@@ -12,12 +12,14 @@ import {
   SettingsViewOnlyBanner,
   toast,
 } from '@mondapac/ui';
+import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { useInstant } from '../shared/panel-zone.tsx';
 import { useSettingsChrome } from '../settings/settings-chrome.ts';
 import {
+  ConfirmAccountDialog,
   ConnectionProblemBanner,
   hintOf,
   inputTypeOf,
@@ -28,21 +30,32 @@ import {
   ReplaceDialog,
   RestorableUntil,
   RestoreDialog,
+  useProviderName,
 } from './connection-dialogs.tsx';
 import { ConnectionStatus, useLastCheck } from './connection-status.tsx';
 import { ConnectionInUse } from './connections-list.tsx';
-import { connectionProblemOf } from './errors.ts';
+import { connectionProblemOf, refusedWhyKey, sentences } from './errors.ts';
+import { PinnedFieldWarning } from './pinned-field.tsx';
+import { connectionService, ownService } from './services.ts';
 import {
   connectionChangesOf,
   connectionPath,
+  CONNECTIONS_HREF,
   CONNECTIONS_PATH,
   connectionsOf,
   type CheckOutcome,
+  holdsUnusedKey,
+  waitsForAccount,
   type Connection,
   type ConnectionChange,
   type ConnectionField,
 } from './types.ts';
-import { useConnectionProblem, useConnectionValues } from './use-connection-values.ts';
+import {
+  serverSettingsOf,
+  useConnectionProblem,
+  useConnectionValues,
+  useFieldErrorText,
+} from './use-connection-values.ts';
 
 const ACTIONS_ROW = 'flex flex-wrap gap-3 px-5 py-4';
 /** A block, so it wraps under its label instead of beside it. */
@@ -70,12 +83,14 @@ export function ConnectionPanel({
   const t = useTranslations('connections');
   const keys = initial.fields.length;
   const chrome = useSettingsChrome();
+  const router = useRouter();
   const instant = useInstant();
   const lastCheck = useLastCheck();
   const problemOf = useConnectionProblem(initial);
+  const errorText = useFieldErrorText(initial);
   const [connection, setConnection] = useState(initial);
   const [history, setHistory] = useState(initialHistory);
-  const [open, setOpen] = useState<'replace' | 'restore' | 'remove' | null>(null);
+  const [open, setOpen] = useState<'replace' | 'restore' | 'remove' | 'confirm' | null>(null);
   const [testing, setTesting] = useState(false);
   const [notice, setNotice] = useState<{
     readonly tone: 'attention' | 'critical';
@@ -91,26 +106,32 @@ export function ConnectionPanel({
   }, [changes]);
   const words = `service.${connection.service}`;
   const name = t(`${words}.name`);
+  const provider = useProviderName()(connection.service);
 
   /** Reads the service again, with its history; says so when the page still shows the old state. */
-  async function reload(): Promise<boolean> {
+  async function reload(): Promise<Connection | null> {
     const [fresh, history] = await Promise.all([
       callApi<unknown>('GET', CONNECTIONS_PATH),
       callApi<unknown>('GET', connectionPath(connection.service, 'history')),
     ]);
-    const now = fresh.ok
-      ? connectionsOf(fresh.body)?.find(({ service }) => service === connection.service)
-      : undefined;
+    const services = fresh.ok ? connectionsOf(fresh.body) : null;
+    const now = services?.find(({ service }) => service === connection.service);
+    // A service this server does not use leaves the list with its last key, and this page with it.
+    if (services !== null && now === undefined) {
+      router.push(CONNECTIONS_HREF);
+      return null;
+    }
     if (now !== undefined) setConnection(now);
     setHistory(history.ok ? connectionChangesOf(history.body) : null);
     setNotice(now === undefined ? { tone: 'attention', text: t('reload-failed') } : null);
-    return now !== undefined;
+    return now ?? null;
   }
 
   async function done() {
     setOpen(null);
-    await reload();
+    const now = await reload();
     setChanges((count) => count + 1);
+    return now;
   }
 
   async function outdated() {
@@ -120,12 +141,24 @@ export function ConnectionPanel({
     setChanges((count) => count + 1);
   }
 
+  // Its switch is on already, so the first key shows the service to buyers.
+  const goesLive =
+    connection.source === 'none' &&
+    connection.inUse === 'on' &&
+    connection.callback?.address != null &&
+    t.has(`${words}.live.title`);
+
   const form = useConnectionValues({
     connection,
     csrfToken,
     onSaved: async () => {
-      await done();
-      toast.success(t('saved-toast', { keys }));
+      const now = await done();
+      const waits = now !== null && waitsForAccount(now);
+      toast.success(
+        t(waits ? 'saved-toast-account' : goesLive ? `${words}.live.toast` : 'saved-toast', {
+          keys,
+        }),
+      );
     },
     onOutdated: () => void outdated(),
   });
@@ -144,9 +177,13 @@ export function ConnectionPanel({
       const { outcome } = answer.body;
       if (outcome === 'working') toast.success(t('test.working', { keys, service: name }));
       else {
+        const why = refusedWhyKey(outcome, connection.service);
         setNotice({
           tone: outcome === 'refused' ? 'critical' : 'attention',
-          text: t(`test.${outcome}`, { keys, service: name }),
+          text: sentences(
+            t(`test.${outcome}`, { keys, service: name }),
+            why === null ? null : t(why),
+          ),
         });
       }
     } else {
@@ -160,14 +197,31 @@ export function ConnectionPanel({
   const { source } = connection;
   const has = source !== 'none';
   const { reason } = connection;
+  const waits = waitsForAccount(connection);
+  const own = ownService(connection.service);
+  // The key of a service that this server does not use.
+  const leftover = reason === 'not-offered' && holdsUnusedKey(connection);
+  const notOffered = connection.blockedBy === 'settings.connection-not-offered';
   const canEnter = canManage && connection.blockedBy === null && reason !== 'starting';
-  const canRemove = canManage && (has || reason === 'unreadable');
+  // A server's value that several Markets share stays: nobody could set it again here.
+  const sharedOnServer =
+    source === 'server' && connection.blockedBy === 'settings.connection-shared-by-markets';
+  // A key that cannot be read, or that this server does not use, can still be taken away.
+  const canRemove = canManage && !sharedOnServer && (has || holdsUnusedKey(connection));
   const inUseHelp =
     connection.inUse === 'off'
       ? t('in-use-help', { keys })
-      : has || reason === 'starting'
-        ? undefined
-        : t(`${words}.on-without-key`);
+      : connection.callback?.address === null && t.has(`${words}.on-without-callback`)
+        ? t(`${words}.on-without-callback`)
+        : waits
+          ? t('account.waits')
+          : connection.inUse === 'always' ||
+              has ||
+              connection.blockedBy !== null ||
+              reason === 'starting'
+            ? undefined
+            : t(`${words}.on-without-key`);
+  const { pinnedField, switchHref } = connectionService(connection.service) ?? {};
   const blocked =
     connection.blockedBy === null
       ? null
@@ -187,12 +241,34 @@ export function ConnectionPanel({
     ),
     blocked === null ? null : (
       <Banner key="blocked" tone="attention">
-        {t(blocked === 'high-risk' ? 'high-risk-service' : `error.${blocked}`, {
-          keys,
-          service: name,
-        })}
+        {t(
+          leftover
+            ? canManage
+              ? 'error.not-offered-key'
+              : 'error.not-offered-view'
+            : blocked === 'high-risk' && t.has(`${words}.high-risk`)
+              ? `${words}.high-risk`
+              : `error.${blocked}`,
+          {
+            keys,
+            service: name,
+            settings: serverSettingsOf(t, connection.service),
+          },
+        )}
       </Banner>
     ),
+    waits && blocked === null ? (
+      <Banner key="account" tone="attention" title={t('account.title')}>
+        <div className="flex flex-col items-start gap-3">
+          <p>{t(canManage ? 'account.body' : 'account.body-view', { own })}</p>
+          {canManage ? (
+            <Button size="sm" variant="secondary" onClick={() => setOpen('confirm')}>
+              {t('account.open')}
+            </Button>
+          ) : null}
+        </div>
+      </Banner>
+    ) : null,
     reason === 'starting' ? (
       <Banner key="starting" tone="info">
         {t('starting', { keys })}
@@ -206,7 +282,7 @@ export function ConnectionPanel({
     connection.lastAction === 'leaked' ? (
       <Banner key="leaked" tone="attention" title={t('leaked.title', { keys })}>
         <div className="flex flex-col items-start gap-2">
-          <p>{t('leaked.body', { keys, service: name })}</p>
+          <p>{t('leaked.body', { keys, service: provider, own })}</p>
           <ProviderLink service={connection.service} to="cancel-key" />
         </div>
       </Banner>
@@ -218,7 +294,7 @@ export function ConnectionPanel({
     webhook && set && source === 'panel' ? (
       <>
         {firstEventAt === null
-          ? t('webhook.waiting', { service: name })
+          ? t('webhook.waiting', { service: provider })
           : t('webhook.first-event', { at: instant(firstEventAt) })}
         {overlapUntil === null ? null : ` ${t('webhook.overlap', { at: instant(overlapUntil) })}`}
       </>
@@ -231,9 +307,28 @@ export function ConnectionPanel({
       </SettingRow>
     ) : null;
 
+  const { callback } = connection;
+  const callbackLabel = callback === null ? '' : t(`${words}.callback.label`);
+  const address =
+    callback === null ? null : (
+      <SettingRow
+        plain
+        label={callbackLabel}
+        help={callback.address === null ? undefined : t(`${words}.callback.help`)}
+      >
+        {callback.address === null ? (
+          <span className="text-sm">{t(`${words}.callback.missing`)}</span>
+        ) : (
+          <PublicValue label={callbackLabel} value={callback.address} />
+        )}
+      </SettingRow>
+    );
+
   const dialog = { connection, csrfToken, onOutdated: () => void outdated() };
   const closeDialog = () => setOpen(null);
 
+  // Never saved here, and the apps that use the service may hold keys this page cannot see.
+  const usesOwnServer = connection.lastAction === null && t.has(`${words}.not-set`);
   return (
     <SettingsPage
       title={name}
@@ -268,6 +363,8 @@ export function ConnectionPanel({
           />
         ) : open === 'restore' ? (
           <RestoreDialog {...dialog} onClose={closeDialog} onDone={done} />
+        ) : open === 'confirm' ? (
+          <ConfirmAccountDialog {...dialog} onClose={closeDialog} onDone={done} />
         ) : open === 'remove' ? (
           <RemoveDialog {...dialog} onClose={closeDialog} onDone={done} />
         ) : null
@@ -276,15 +373,29 @@ export function ConnectionPanel({
       <SettingsSection
         headingRef={heading}
         title={t(connection.fields.length > 1 ? 'section.keys' : 'section.key')}
-        description={has || reason === 'starting' ? t(`${words}.about`) : t(`${words}.without`)}
+        description={
+          notOffered
+            ? undefined
+            : t(
+                `${words}.${has || reason === 'starting' ? 'about' : usesOwnServer ? 'not-set' : 'without'}`,
+              )
+        }
       >
         {market}
+        {address}
         {has ? (
           <>
             {connection.fields.map((field) => {
               const label = t(`${words}.field.${field.code}.label`);
               return (
-                <SettingRow key={field.code} plain label={label} help={webhookHelp(field)}>
+                <SettingRow
+                  key={field.code}
+                  plain
+                  label={label}
+                  help={
+                    webhookHelp(field) ?? (field.kind === 'public' ? t('not-secret') : undefined)
+                  }
+                >
                   {!field.set ? (
                     <p className={VALUE}>{t('status.not-set')}</p>
                   ) : field.value !== null ? (
@@ -302,7 +413,12 @@ export function ConnectionPanel({
               );
             })}
             {connection.updatedAt === null ? null : (
-              <SettingRow plain label={t('saved')}>
+              <SettingRow
+                plain
+                label={t(
+                  connection.lastAction === 'confirmed' ? 'history.action.confirmed' : 'saved',
+                )}
+              >
                 <p className={VALUE}>
                   {t('saved-by', {
                     at: instant(connection.updatedAt),
@@ -325,55 +441,80 @@ export function ConnectionPanel({
             }}
           >
             {connection.fields.map((field, index) => {
-              const error = form.fieldErrors[field.code];
               const label = t(`${words}.field.${field.code}.label`);
               return (
-                <SettingRow
-                  key={field.code}
-                  label={label}
-                  help={
-                    <>
-                      {t(`${words}.field.${field.code}.help`)}
-                      {index === 0 ? (
-                        <>
-                          {' '}
-                          <ProviderLink service={connection.service} to="get-key" />
-                        </>
-                      ) : null}
-                    </>
-                  }
-                  error={
-                    error === undefined
-                      ? undefined
-                      : t(`field-error.${error}`, { keys, field: label })
-                  }
-                >
-                  <SettingInput
-                    {...KEY_INPUT}
-                    name={field.code}
-                    type={inputTypeOf(field)}
-                    showLabel={t('show')}
-                    hideLabel={t('hide')}
-                    readOnly={form.pending}
-                    className="read-only:bg-subtle"
-                    placeholder={t(`${words}.field.${field.code}.placeholder`)}
-                    value={form.values[field.code] ?? ''}
-                    onChange={(event) => form.change(field.code, event.target.value)}
-                  />
-                </SettingRow>
+                <Fragment key={field.code}>
+                  <SettingRow
+                    label={label}
+                    help={
+                      <>
+                        {t(`${words}.field.${field.code}.help`)}
+                        {index === 0 ? (
+                          <>
+                            {' '}
+                            <ProviderLink service={connection.service} to="get-key" />
+                          </>
+                        ) : null}
+                      </>
+                    }
+                    error={errorText(field.code, form.fieldErrors[field.code])}
+                  >
+                    <SettingInput
+                      {...KEY_INPUT}
+                      name={field.code}
+                      type={inputTypeOf(field)}
+                      showLabel={t('show')}
+                      hideLabel={t('hide')}
+                      readOnly={form.pending}
+                      className="read-only:bg-subtle"
+                      placeholder={t(`${words}.field.${field.code}.placeholder`)}
+                      value={form.values[field.code] ?? ''}
+                      onChange={(event) => form.change(field.code, event.target.value)}
+                    />
+                  </SettingRow>
+                  {field.code === pinnedField && form.pinned.change !== null ? (
+                    <div className="border-b border-line-row px-5 py-4">
+                      <PinnedFieldWarning
+                        connection={connection}
+                        pinned={form.pinned}
+                        disabled={form.pending}
+                      />
+                    </div>
+                  ) : null}
+                </Fragment>
               );
             })}
             <div className="flex flex-col items-start gap-3 border-b border-line-row px-5 py-4">
+              {goesLive ? (
+                <Banner tone="attention" title={t(`${words}.live.title`)}>
+                  <p>
+                    {t.rich(`${words}.live.body`, {
+                      link: (chunks) => (
+                        <a className="font-medium text-link underline" href={switchHref}>
+                          {chunks}
+                        </a>
+                      ),
+                    })}
+                  </p>
+                </Banner>
+              ) : null}
               <ConnectionProblemBanner
                 problem={form.problem}
+                mustAnswer={connection.mustAnswer}
                 goOnLabel={t('save-unchecked')}
                 pending={form.pending}
                 onGoOn={() => void form.save(true)}
               />
-              <Button type="submit" loading={form.pending} loadingLabel={t('testing')}>
-                {t('test-and-save')}
+              <Button
+                type="submit"
+                loading={form.pending}
+                loadingLabel={t(connection.tested ? 'testing' : 'saving')}
+              >
+                {t(connection.tested ? 'test-and-save' : 'save')}
               </Button>
-              <p className="m-0 text-sm text-fg-muted">{t('code-next')}</p>
+              <p className="m-0 text-sm text-fg-muted">
+                {t(connection.needsAccount ? 'account.next' : 'code-next', { own })}
+              </p>
             </div>
           </form>
         ) : null}
@@ -397,7 +538,7 @@ export function ConnectionPanel({
             </div>
           </SettingRow>
         )}
-        {connection.inUse === 'always' ? null : (
+        {connection.inUse === 'always' || notOffered ? null : (
           <SettingRow plain label={t(`${words}.switch`)} help={inUseHelp}>
             <div className={VALUE}>
               <ConnectionInUse connection={connection} />

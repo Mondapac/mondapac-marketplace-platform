@@ -20,6 +20,9 @@ import {
   ADMIN_ASSISTANT_SPEND_CAP_REACHED,
   ADMIN_AI_IN_HOUSE_ROLLED_BACK,
   ADMIN_LANGUAGE_TURNED_OFF,
+  ADMIN_LAW_RULE_RISK,
+  type LAW_RULE_CODES,
+  type LAW_RULE_DECISIONS,
   ADMIN_PAGE_SCHEDULE_ALERT,
   ADMIN_SLIDER_ALERT,
   ADMIN_CAMPAIGN_BUDGET_ALERT,
@@ -27,8 +30,16 @@ import {
   ADMIN_CONNECTION_CHANGED,
   type CONNECTION_ACTION_CODES,
   type CONNECTION_SERVICE_CODES,
+  ADMIN_COMMISSION_CHANGE,
+  ADMIN_SELLER_SETTING_CHANGE,
+  type PAYOUT_SETTING_CODES,
+  type COMMISSION_DECISION_CODES,
+  type COMMISSION_SETTING_CODES,
   ADMIN_ORDER_CREDIT_STUCK,
   ADMIN_WALLET_BOOKS_MISMATCH,
+  ADMIN_WALLET_LIMIT_CHANGED,
+  type WALLET_LIMIT_NEWS_CODES,
+  type WALLET_LIMIT_SETTING_CODES,
   ADMIN_EMAIL_CODE_CAP,
   ADMIN_CANCELS_HELD,
   type CANCELS_HELD_CAUSE_CODES,
@@ -117,6 +128,11 @@ export type AdminReviewItem =
       readonly language: (typeof LANGUAGE_CODES)[number];
     }
   | {
+      readonly kind: typeof ADMIN_LAW_RULE_RISK;
+      readonly rule: (typeof LAW_RULE_CODES)[number];
+      readonly decision: (typeof LAW_RULE_DECISIONS)[number];
+    }
+  | {
       readonly kind: typeof ADMIN_PAGE_SCHEDULE_ALERT;
       readonly pageId: string;
       readonly alert: (typeof PAGE_SCHEDULE_ALERT_CODES)[number];
@@ -137,8 +153,24 @@ export type AdminReviewItem =
       readonly action: MailTextAction;
     }
   | {
+      readonly kind: typeof ADMIN_COMMISSION_CHANGE;
+      readonly setting: (typeof COMMISSION_SETTING_CODES)[number];
+      readonly decision: (typeof COMMISSION_DECISION_CODES)[number];
+    }
+  | {
+      readonly kind: typeof ADMIN_SELLER_SETTING_CHANGE;
+      readonly sellerId: string;
+      readonly setting: (typeof PAYOUT_SETTING_CODES)[number];
+      readonly decision: (typeof COMMISSION_DECISION_CODES)[number];
+    }
+  | {
       readonly kind: typeof ADMIN_WALLET_BOOKS_MISMATCH;
       readonly mismatches: number;
+    }
+  | {
+      readonly kind: typeof ADMIN_WALLET_LIMIT_CHANGED;
+      readonly setting: (typeof WALLET_LIMIT_SETTING_CODES)[number];
+      readonly news: (typeof WALLET_LIMIT_NEWS_CODES)[number];
     }
   | {
       readonly kind: typeof ADMIN_EMAIL_CODE_CAP;
@@ -212,6 +244,8 @@ function paramsOf(item: AdminReviewItem): Readonly<Record<string, string | numbe
       return { task: item.task, stage: item.stage, reason: item.reason };
     case ADMIN_LANGUAGE_TURNED_OFF:
       return { language: item.language };
+    case ADMIN_LAW_RULE_RISK:
+      return { rule: item.rule, decision: item.decision };
     case ADMIN_PAGE_SCHEDULE_ALERT:
       return { pageId: item.pageId, alert: item.alert };
     case ADMIN_SLIDER_ALERT:
@@ -222,8 +256,14 @@ function paramsOf(item: AdminReviewItem): Readonly<Record<string, string | numbe
       return { service: item.service, action: item.action };
     case ADMIN_MAIL_TEXT_CHANGED:
       return { textId: item.textId, action: item.action };
+    case ADMIN_COMMISSION_CHANGE:
+      return { setting: item.setting, decision: item.decision };
+    case ADMIN_SELLER_SETTING_CHANGE:
+      return { sellerId: item.sellerId, setting: item.setting, decision: item.decision };
     case ADMIN_WALLET_BOOKS_MISMATCH:
       return { mismatches: item.mismatches };
+    case ADMIN_WALLET_LIMIT_CHANGED:
+      return { setting: item.setting, news: item.news };
     case ADMIN_EMAIL_CODE_CAP:
       return { share: item.share, level: item.level };
     case ADMIN_CANCELS_HELD:
@@ -250,10 +290,13 @@ function paramsOf(item: AdminReviewItem): Readonly<Record<string, string | numbe
  * `shipping.delivery-fallback-over-cap.v1`, `ordering.seller-refund-limit-reached.v1`,
  * `assistant.spend-cap-reached.v1`, `settings.ai-in-house-rolled-back.v1`,
  * `settings.connection-changed.v1`,
+ * `settings.law-rule-risk-decided.v1`,
  * `languages.language-turned-off.v1`, `storefront.page-schedule-alert.v1`, `storefront.slider-alert.v1`,
  * `marketing.campaign-budget-alert.v1`, `wallet.books-mismatched.v1`,
+ * `wallet.limit-changed.v1`,
  * `identity.email-code-cap-alerted.v1` and
- * `ordering.automatic-cancels-held.v1`, `ordering.order-credit-stuck.v1`. A product revision makes a notice only while it is still
+ * `ordering.automatic-cancels-held.v1`, `ordering.order-credit-stuck.v1`,
+ * `commission-payouts.market-commission-decided.v1`, `commission-payouts.seller-setting-decided.v1`. A product revision makes a notice only while it is still
  * pending (a seller revision may publish at once, and a platform one is the admins' own); this is
  * read through catalog before the unit. Written in the inbox unit, so a repeated delivery adds
  * nothing; the Market's oldest admin notices of the same kind beyond the cap leave in the same

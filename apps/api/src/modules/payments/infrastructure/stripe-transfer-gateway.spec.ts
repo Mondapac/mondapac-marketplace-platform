@@ -188,6 +188,7 @@ describe('StripeTransferApiGateway', () => {
     it.each([
       [500, 'payment.provider-unavailable'],
       [429, 'payment.provider-unavailable'],
+      [401, 'payment.provider-unavailable'],
       [404, 'payment.provider-rejected'],
     ])('fails with a code for a %s, without Stripe text', async (status, code) => {
       const gateway = new StripeTransferApiGateway(
@@ -231,6 +232,85 @@ describe('StripeTransferApiGateway', () => {
       });
       const odd = new StripeTransferApiGateway(KEY, respond(200, { ...TRANSFER, amount: 'x' }));
       expect(await odd.readTransfer('tr_test_1')).toMatchObject({ ok: false });
+    });
+  });
+
+  describe('readBalance', () => {
+    // The shape Stripe answered in test mode on 27 December 2026.
+    const BALANCE = {
+      object: 'balance',
+      available: [
+        { amount: 16366465, currency: 'aud', source_types: { card: 16366465 } },
+        { amount: 100, currency: 'nzd', source_types: { card: 100 } },
+      ],
+      connect_reserved: [{ amount: 0, currency: 'aud' }],
+      livemode: false,
+      pending: [
+        { amount: 21360558, currency: 'aud', source_types: { card: 21360558 } },
+        { amount: 0, currency: 'nzd', source_types: { card: 0 } },
+      ],
+    };
+    const AUD = BALANCE.available[0]!;
+    const available = (...entries: unknown[]) => ({ ...BALANCE, available: entries });
+
+    it('asks once, with the key in the header only, and reads the one currency', async () => {
+      const calls: Parameters<TransferRequestFn>[] = [];
+      const gateway = new StripeTransferApiGateway(KEY, (url, init) => {
+        calls.push([url, init]);
+        return respond(200, BALANCE)(url, init);
+      });
+      expect(await gateway.readBalance('AUD')).toEqual({
+        ok: true,
+        value: { availableMinor: 16366465n, pendingMinor: 21360558n },
+      });
+      expect(calls).toHaveLength(1);
+      expect(calls[0]![0]).toBe('https://api.stripe.com/v1/balance');
+      expect(calls[0]![1]).toMatchObject({
+        method: 'GET',
+        headers: { Authorization: `Bearer ${KEY}` },
+      });
+    });
+
+    it.each([
+      ['a balance below zero', { ...AUD, amount: -500, source_types: { card: -500 } }, -500n],
+      ['no source types', { amount: 700, currency: 'aud' }, 700n],
+      ['less from cards than in all', { ...AUD, amount: 900, source_types: { card: 300 } }, 300n],
+      ['more from cards than in all', { ...AUD, amount: 300, source_types: { card: 900 } }, 300n],
+    ])('takes what a transfer can really use with %s', async (_what, entry, expected) => {
+      const gateway = new StripeTransferApiGateway(KEY, respond(200, available(entry)));
+      const read = await gateway.readBalance('AUD');
+      expect(read.ok && read.value.availableMinor).toBe(expected);
+    });
+
+    it.each([
+      ['a server error', 503, BALANCE],
+      ['a rate limit', 429, BALANCE],
+      ['a refused key', 401, BALANCE],
+      ['live mode', 200, { ...BALANCE, livemode: true }],
+      ['no word on the mode', 200, { ...BALANCE, livemode: undefined }],
+      ['another object', 200, { ...BALANCE, object: 'account' }],
+      ['no entry for the currency', 200, available(BALANCE.available[1])],
+      ['no pending entry', 200, { ...BALANCE, pending: [] }],
+      ['two entries for the currency', 200, available(AUD, AUD)],
+      ['an amount that is text', 200, available({ ...AUD, amount: '5000' })],
+      ['an amount past the safe numbers', 200, available({ ...AUD, amount: 2 ** 60 })],
+      ['source types without cards', 200, available({ ...AUD, source_types: { bank_account: 5 } })],
+      ['nothing', 200, null],
+    ])('is a failure and never zero on %s', async (_what, status, body) => {
+      const gateway = new StripeTransferApiGateway(KEY, respond(status, body));
+      expect(await gateway.readBalance('AUD')).toMatchObject({ ok: false });
+    });
+
+    it('is a failure without a key, on a lost connection and for a bad currency', async () => {
+      const lost: TransferRequestFn = () => Promise.reject(new Error(`no route for ${KEY}`));
+      for (const read of [
+        await new StripeTransferApiGateway(null, respond(200, BALANCE)).readBalance('AUD'),
+        await new StripeTransferApiGateway(KEY, lost).readBalance('AUD'),
+        await new StripeTransferApiGateway(KEY, respond(200, BALANCE)).readBalance('aud'),
+      ]) {
+        expect(read.ok).toBe(false);
+        expect(JSON.stringify(read)).not.toContain(KEY);
+      }
     });
   });
 });

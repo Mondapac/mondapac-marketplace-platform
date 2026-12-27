@@ -29,12 +29,21 @@ const marketCode = z.string().transform((value, context) => {
 
 const WEBHOOK_SECRET = 'whsec_[A-Za-z0-9+/=_]{8,200}';
 const MARKET_SECRET = `[A-Z][A-Z0-9_]{1,7}=${WEBHOOK_SECRET}`;
-const API_KEY = '[A-Za-z0-9_-]{20,500}';
+/** Also the pattern of the key when it is entered on the Connections page (ADR-0080), as the next two. */
+export const API_KEY = '[A-Za-z0-9_-]{20,500}';
 const HMAC_KEY = /^[A-Za-z0-9_+/=.-]{32,200}$/;
 const HMAC_KEY_MESSAGE = 'must be 32 to 200 characters of A-Z a-z 0-9 _ + / = . -';
-const BEDROCK_KEY = '[A-Za-z0-9+/=_-]{20,2000}';
+/** Exactly 32 random bytes as base64, such as `openssl rand -base64 32` prints. */
+const RANDOM_KEY = /^[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=$/;
+const RANDOM_KEY_MESSAGE = 'must be 32 random bytes as base64 (openssl rand -base64 32)';
+/** The AWS regions mail may be sent from; another one needs a data-residency decision first. */
+const SES_REGIONS = ['ap-southeast-2'] as const;
+const SES_TOPIC_ARN = new RegExp(
+  `^arn:aws:sns:(${SES_REGIONS.join('|')}):(\\d{12}):[A-Za-z0-9_-]{1,256}$`,
+);
+export const BEDROCK_KEY = '[A-Za-z0-9+/=_-]{20,2000}';
 /** The in-house route's key: at least 32 characters, so a short shared secret is refused. */
-const IN_HOUSE_KEY = '[A-Za-z0-9+/=_-]{32,500}';
+export const IN_HOUSE_KEY = '[A-Za-z0-9+/=_-]{32,500}';
 const MARKET_VALUE = (value: string): string => `[A-Z][A-Z0-9_]{1,7}=${value}`;
 /** A carrier key or webhook secret: long enough to be guessed by no one, in a URL-safe alphabet. */
 const CARRIER_SECRET = '[A-Za-z0-9_-]{24,200}';
@@ -43,6 +52,9 @@ const FLEET_ID = '[A-Za-z0-9_-]{8,100}';
 
 /** A Zoom2u API key (a bearer token): printable token characters, 20 to 500 of them. */
 const ZOOM2U_KEY = '[A-Za-z0-9._~+/-]{20,500}';
+
+/** A Mapbox access token: public (`pk.`) or secret (`sk.`). */
+export const MAPBOX_SEARCH_TOKEN = /^[ps]k\.[A-Za-z0-9._-]{20,400}$/;
 
 /** An access key of the ABN Lookup web services: the GUID the register emails after registration. */
 const ABR_GUID = '[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}';
@@ -167,6 +179,25 @@ const envSchema = z.object({
   MAIL_CATCHER_URL: z
     .url({ protocol: /^https?$/, error: 'must be an http(s) URL such as http://localhost:8025' })
     .optional(),
+  // Email through Amazon SES (docs/security/runbooks/amazon-ses.md): the SNS topic that tells us
+  // of bounces and complaints, which also pins the AWS account and the region, the configuration set
+  // that publishes to it, and the keys of the one-way marks of blocked addresses. All or none; without
+  // them an Amazon SES key is refused in the panel. The access key itself is kept on the Connections page.
+  MAIL_SES_EVENTS_TOPIC_ARN: z
+    .string()
+    .regex(
+      SES_TOPIC_ARN,
+      `must be an SNS topic ARN of ${SES_REGIONS.join(' or ')} such as arn:aws:sns:ap-southeast-2:111122223333:mail-events`,
+    )
+    .optional(),
+  MAIL_SES_CONFIGURATION_SET: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{1,64}$/, 'must be 1 to 64 characters of A-Z a-z 0-9 _ -')
+    .optional(),
+  MAIL_BLOCK_HMAC_KEY_K1: z.string().regex(RANDOM_KEY, RANDOM_KEY_MESSAGE).optional(),
+  MAIL_BLOCK_HMAC_KEY_K2: z.string().regex(RANDOM_KEY, RANDOM_KEY_MESSAGE).optional(),
+  MAIL_BLOCK_HMAC_KEY_K3: z.string().regex(RANDOM_KEY, RANDOM_KEY_MESSAGE).optional(),
+  MAIL_BLOCK_HMAC_CURRENT_VERSION: z.coerce.number().int().min(1).max(3).optional(),
   // Object storage (file storage pilot F2). OBJECT_STORE_DRIVER picks the backend: `disk` (a
   // folder on the server, OBJECT_STORE_DIR) or `s3` (Amazon S3 or an S3-compatible server). Unset
   // with OBJECT_STORE_DIR set means `disk` (the earlier behaviour); unset with no directory means
@@ -211,6 +242,26 @@ const envSchema = z.object({
       'must be a Stripe test-mode key (sk_test_ or rk_test_); live keys are refused until the live gates are passed',
     )
     .optional(),
+  // The platform's own Stripe account (acct_), named so that a key entered in the admin panel is refused
+  // when it belongs to another account (ADR-0080 decision 9). Production keeps no Stripe key from the
+  // panel without it. An id, not a secret, but never in the repository.
+  STRIPE_ACCOUNT_ID: z
+    .string()
+    .regex(/^acct_[A-Za-z0-9]{8,64}$/, 'must be a Stripe account id (acct_)')
+    .optional(),
+  // The browser's half of STRIPE_SECRET_KEY, for the card fields of the checkout page. Optional: the
+  // storefront may hold it itself.
+  STRIPE_TEST_PUBLISHABLE_KEY: z.preprocess(
+    // The start scripts of a local stack read the same line, and take a blank one as absent.
+    (value) => (value === '' ? undefined : value),
+    z
+      .string()
+      .regex(
+        /^pk_test_[A-Za-z0-9]{8,200}$/,
+        'must be a Stripe test-mode publishable key (pk_test_)',
+      )
+      .optional(),
+  ),
   // The Stripe payment method configuration (pmc_) the card payment's PaymentIntent names: cards
   // with Apple Pay and Google Pay only; the allowed methods live in this configuration
   // (scripts/stripe-test/ensure-card-only-config.mjs makes it). Unset: ordering starts no card
@@ -352,6 +403,16 @@ const envSchema = z.object({
       'must be MARKET=GUID pairs separated by commas',
     )
     .optional(),
+  // The Mapbox token of the address search (buyer site and seller setup, ADR-0080). Counts only until
+  // one was saved on Settings > Connections. Empty or unset: people type the address. A server secret,
+  // never echoed.
+  MAPBOX_SEARCH_TOKEN: z
+    .string()
+    .trim()
+    .refine((value) => value === '' || MAPBOX_SEARCH_TOKEN.test(value), {
+      message: 'must be a Mapbox token (pk. or sk.)',
+    })
+    .optional(),
   // The external fleet DoorDash Drive: its developer id, signing key id and signing secret
   // (base64url, decoded to the HMAC key of the per-request JWT), each as MARKET=value pairs
   // separated by commas (each Market at most once and only hosted ones). A Market without all
@@ -456,8 +517,8 @@ const envSchema = z.object({
   // Only `anthropic-api`; refused (boot fails) unless NODE_ENV is explicitly development or test.
   AI_TEST_ROUTES: z.string().max(100).optional(),
   // Drafting before approval (ADR-0071 decision 2): a seller whose application was sent may prepare
-  // its hours, store description and logo while it waits. Off unless `on`; refused (boot fails)
-  // unless NODE_ENV is explicitly development or test, until the purge also covers these drafts.
+  // its first products, hours, store description and logo while it waits, in every Market whose purge of
+  // abandoned applications is on. `off` closes that on the whole stack.
   SELLER_DRAFTING_BEFORE_APPROVAL: z.enum(['on', 'off']).optional(),
   // Social sign-in: the Google OAuth client of this stack (Google Cloud console, "Web
   // application"). Both or neither; unset: Google sign-in is off in every Market. The secret is a
@@ -661,8 +722,8 @@ export interface AppConfig {
    */
   readonly seedJobsOff: readonly string[];
   /**
-   * `SELLER_DRAFTING_BEFORE_APPROVAL` (ADR-0071 decision 2): whether a waiting seller may prepare its
-   * store. Development and test only; false in production and when unset.
+   * `SELLER_DRAFTING_BEFORE_APPROVAL` (ADR-0071 decision 2): false only when it is `off`, which
+   * closes drafting for waiting sellers on this stack. Else the Market's purge decides.
    */
   readonly sellerDraftingBeforeApproval: boolean;
   /**
@@ -717,6 +778,11 @@ export interface AppConfig {
    */
   readonly mailCatcherUrl: string | null;
   /**
+   * What this server knows of Amazon SES, or null: then no mail is sent through it, whatever the panel
+   * holds. Holds the keys of the marks of blocked addresses: never log this object whole.
+   */
+  readonly mailSes: MailSesConfig | null;
+  /**
    * The chosen object store backend (`OBJECT_STORE_DRIVER`), or null: then storing a file fails
    * with "unavailable". The `s3` variant holds a secret when keys are set: never log this object
    * whole; read by `platform/storage/` alone.
@@ -747,6 +813,10 @@ export interface AppConfig {
    * this object whole; read by ordering's Stripe adapter alone.
    */
   readonly stripeSecretKey: string | null;
+  /** The platform's own Stripe account (`STRIPE_ACCOUNT_ID`), or null; compared with a saved key's. */
+  readonly stripeAccountId: string | null;
+  /** The browser's half of the Stripe key, or null: then only the storefront knows it. */
+  readonly stripePublishableKey: string | null;
   /**
    * The card-only payment method configuration of the card payment
    * (`STRIPE_PAYMENT_METHOD_CONFIGURATION`), or null: then ordering starts no card payment.
@@ -868,6 +938,8 @@ export interface AppConfig {
   readonly abrLookup: Readonly<{
     accessKeys: Readonly<Record<string, string>>;
   }>;
+  /** The server's own Mapbox token of the address search, or null. A secret: read by its connection alone. */
+  readonly mapboxSearchToken: string | null;
   /**
    * The DoorDash Drive credentials of each hosted Market (`DOORDASH_DEVELOPER_ID`,
    * `DOORDASH_KEY_ID`, `DOORDASH_SIGNING_SECRET`). Holds secrets: read by shipping's DoorDash
@@ -959,6 +1031,52 @@ function parseKeyRing(
   }
   const currentVersion = named ?? (set.length === 0 ? null : Math.max(...set));
   return { value: { keys, currentVersion }, issues };
+}
+
+/** The server's own part of sending through Amazon SES; the access key is a connection (ADR-0080). */
+export interface MailSesConfig {
+  readonly region: string;
+  /** The AWS account the topic belongs to: the only one whose key and events are accepted. */
+  readonly accountId: string;
+  readonly eventsTopicArn: string;
+  readonly configurationSet: string;
+  readonly blockKeys: Readonly<{
+    keys: Readonly<Record<number, string>>;
+    currentVersion: number;
+  }>;
+}
+
+function mailSesSettings(
+  topicArn: string | undefined,
+  configurationSet: string | undefined,
+  ring: { readonly keys: Record<number, string>; readonly currentVersion: number | null },
+): { readonly config: MailSesConfig | null; readonly issues: string[] } {
+  const { keys, currentVersion } = ring;
+  if (topicArn === undefined && configurationSet === undefined && currentVersion === null) {
+    return { config: null, issues: [] };
+  }
+  const [, region, accountId] = SES_TOPIC_ARN.exec(topicArn ?? '') ?? [];
+  if (
+    topicArn === undefined ||
+    region === undefined ||
+    accountId === undefined ||
+    configurationSet === undefined ||
+    currentVersion === null
+  ) {
+    return {
+      config: null,
+      issues: [
+        'MAIL_SES_EVENTS_TOPIC_ARN, MAIL_SES_CONFIGURATION_SET, MAIL_BLOCK_HMAC_KEY_K1: set all of them or none',
+      ],
+    };
+  }
+  return {
+    config: {
+      ...{ region, accountId, eventsTopicArn: topicArn, configurationSet },
+      blockKeys: { keys, currentVersion },
+    },
+    issues: [],
+  };
 }
 
 export type ObjectStoreConfig =
@@ -1458,6 +1576,26 @@ export function loadAppConfig(env: Record<string, string | undefined>): AppConfi
       )
     : { value: { keys: {}, currentVersion: null }, issues: [] };
   issues.push(...emailMarkHmac.issues);
+  const mailBlockHmac = parsed.success
+    ? parseKeyRing(
+        'MAIL_BLOCK_HMAC',
+        [
+          [1, parsed.data.MAIL_BLOCK_HMAC_KEY_K1],
+          [2, parsed.data.MAIL_BLOCK_HMAC_KEY_K2],
+          [3, parsed.data.MAIL_BLOCK_HMAC_KEY_K3],
+        ],
+        parsed.data.MAIL_BLOCK_HMAC_CURRENT_VERSION,
+      )
+    : { value: { keys: {}, currentVersion: null }, issues: [] };
+  issues.push(...mailBlockHmac.issues);
+  const mailSes = parsed.success
+    ? mailSesSettings(
+        parsed.data.MAIL_SES_EVENTS_TOPIC_ARN,
+        parsed.data.MAIL_SES_CONFIGURATION_SET,
+        mailBlockHmac.value,
+      )
+    : { config: null, issues: [] };
+  issues.push(...mailSes.issues);
   const driveKeys = parsed.success
     ? parseMarketValues(
         parsed.data.MONDAPAC_DRIVE_API_KEY,
@@ -1598,16 +1736,6 @@ export function loadAppConfig(env: Record<string, string | undefined>): AppConfi
   issues.push(...seedJobsOff.issues);
   if (
     parsed.success &&
-    parsed.data.SELLER_DRAFTING_BEFORE_APPROVAL === 'on' &&
-    env.NODE_ENV !== 'development' &&
-    env.NODE_ENV !== 'test'
-  ) {
-    issues.push(
-      'SELLER_DRAFTING_BEFORE_APPROVAL: refused unless NODE_ENV is explicitly development or test (ADR-0071; first: a retention period for the purge of these drafts, FE-20261225-copied-photo-hint-skips-waiting-sellers, FE-20261225-price-review-flag-of-drafts-before-approval, FE-20261225-was-price-counts-unpublished-days)',
-    );
-  }
-  if (
-    parsed.success &&
     parsed.data.FAKE_TEST_FLEET_WEBHOOK_SECRET !== undefined &&
     env.NODE_ENV !== 'development' &&
     env.NODE_ENV !== 'test'
@@ -1663,7 +1791,7 @@ export function loadAppConfig(env: Record<string, string | undefined>): AppConfi
       sampleData: parsed.data.STOREFRONT_SAMPLE_DATA === 'on',
     }),
     seedJobsOff: Object.freeze([...seedJobsOff.names]),
-    sellerDraftingBeforeApproval: parsed.data.SELLER_DRAFTING_BEFORE_APPROVAL === 'on',
+    sellerDraftingBeforeApproval: parsed.data.SELLER_DRAFTING_BEFORE_APPROVAL !== 'off',
     fakeTestFleetWebhookSecret: parsed.data.FAKE_TEST_FLEET_WEBHOOK_SECRET ?? null,
     marketConfigDirs: Object.freeze([path.resolve(parsed.data.MARKET_CONFIG_DIR)]),
     serviceAreaConfigDirs: Object.freeze([path.resolve(parsed.data.SERVICE_AREA_CONFIG_DIR)]),
@@ -1675,6 +1803,7 @@ export function loadAppConfig(env: Record<string, string | undefined>): AppConfi
     databasePoolMax: parsed.data.DATABASE_POOL_MAX,
     rateLimitStore: Object.freeze(rateLimitStore.config),
     mailCatcherUrl: parsed.data.MAIL_CATCHER_URL ?? null,
+    mailSes: mailSes.config === null ? null : Object.freeze(mailSes.config),
     objectStore: objectStore.config,
     keyWrapper: Object.freeze(keyWrapper.config),
     connectionKeyWrapper: Object.freeze(connectionKeyWrapper.config),
@@ -1687,6 +1816,8 @@ export function loadAppConfig(env: Record<string, string | undefined>): AppConfi
             timeoutMs: parsed.data.CLAMD_TIMEOUT_MS,
           },
     stripeSecretKey: parsed.data.STRIPE_SECRET_KEY ?? null,
+    stripeAccountId: parsed.data.STRIPE_ACCOUNT_ID ?? null,
+    stripePublishableKey: parsed.data.STRIPE_TEST_PUBLISHABLE_KEY ?? null,
     stripePaymentMethodConfiguration: parsed.data.STRIPE_PAYMENT_METHOD_CONFIGURATION ?? null,
     stripeWebhookSecrets: webhookSecrets.secrets,
     stripeConnectWebhookSecrets: connectSecrets.secrets,
@@ -1728,6 +1859,7 @@ export function loadAppConfig(env: Record<string, string | undefined>): AppConfi
     }),
     zoom2u: Object.freeze({ apiKeys: zoom2uKeys.values }),
     abrLookup: Object.freeze({ accessKeys: abrKeys.values }),
+    mapboxSearchToken: parsed.data.MAPBOX_SEARCH_TOKEN || null,
     doordashDrive: Object.freeze({
       developerIds: doordashDevelopers.values,
       keyIds: doordashKeys.values,

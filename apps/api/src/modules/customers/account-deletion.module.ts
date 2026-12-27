@@ -15,7 +15,13 @@ import {
   type PromotionsPrivacyFacade,
 } from '../promotions';
 import { REVIEWS_FACADE, ReviewsModule, type ReviewsFacade } from '../reviews';
-import { WALLET_FACADE, WalletModule, type WalletFacade } from '../wallet';
+import {
+  WALLET_FACADE,
+  WALLET_SETTLEMENT_FACADE,
+  WalletModule,
+  type WalletFacade,
+  type WalletSettlementFacade,
+} from '../wallet';
 import { ACCOUNT_DELETION_PEERS } from './application/ports/account-deletion-peers';
 import type { LateBoundAccountDeletionPeers } from './infrastructure/late-bound-account-deletion-peers';
 import { EMAIL_CHANGE_PEER } from './application/ports/email-change-peer';
@@ -61,6 +67,7 @@ export class CustomersAccountDeletionModule implements OnModuleInit {
     @Inject(EMAIL_CHANGE_PEER) private readonly emailChange: LateBoundEmailChangePeer,
     @Inject(IDENTITY_FACADE) private readonly identity: IdentityFacade,
     @Inject(WALLET_FACADE) private readonly wallet: WalletFacade,
+    @Inject(WALLET_SETTLEMENT_FACADE) private readonly settlement: WalletSettlementFacade,
     @Inject(ORDERING_FACADE) private readonly ordering: OrderingFacade,
     @Inject(ENGAGEMENT_FACADE) private readonly engagement: EngagementFacade,
     @Inject(REVIEWS_FACADE) private readonly reviews: ReviewsFacade,
@@ -76,6 +83,7 @@ export class CustomersAccountDeletionModule implements OnModuleInit {
     this.peers.bind({
       identity: this.identity,
       wallet: this.wallet,
+      settlement: this.settlement,
       ordering: this.ordering,
       engagement: this.engagement,
       reviews: this.reviews,

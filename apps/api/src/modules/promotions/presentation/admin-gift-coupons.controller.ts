@@ -106,8 +106,9 @@ export class AdminGiftCouponsController {
   @ApiOperation({
     summary: 'Approve a gift coupon above a limit (a second admin)',
     description:
-      'Needs promotions.gift-coupon.approve, customers.customers.view and always a fresh two-step code ' +
-      '(second-factor.required with details.actionKey otherwise); refused in an acting-as ' +
+      'Needs promotions.gift-coupon.approve, customers.customers.view, a Platform Administrator for 72 ' +
+      'hours, and always a fresh two-step code for this one coupon (second-factor.required with ' +
+      'details.actionKey and details.subject otherwise); refused in an acting-as ' +
       'session, to the admin who asked and to the customer themselves. The coupon is given now, ' +
       'with the customer, the promotion and the tax ruling checked again. Audited.',
   })
@@ -124,7 +125,8 @@ export class AdminGiftCouponsController {
   @ApiConflictResponse({
     ...ERROR,
     description:
-      'promotions.approver-is-requester, promotions.gift-coupon-decided, promotions.own-account, ' +
+      'promotions.approver-is-requester, promotions.approver-not-settled, ' +
+      'promotions.requester-not-settled, promotions.gift-coupon-decided, promotions.own-account, ' +
       'promotions.invalid-state or promotions.tax-ruling-pending',
   })
   @ApiServiceUnavailableResponse(UNAVAILABLE)

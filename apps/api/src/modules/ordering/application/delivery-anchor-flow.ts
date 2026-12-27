@@ -64,8 +64,9 @@ export async function recordDeliveryAnchor(
     { readOnly: true },
   );
   if (!read.ok) return err({ code: 'ordering.try-again' });
-  const sellerOrder = read.value?.sellerOrders.find((s) => s.id === sellerOrderId.value);
-  if (sellerOrder === undefined) return err({ code: 'validation.failed' });
+  const order = read.value;
+  const sellerOrder = order?.sellerOrders.find((s) => s.id === sellerOrderId.value);
+  if (order === null || sellerOrder === undefined) return err({ code: 'validation.failed' });
   if (sellerOrder.fulfilment !== 'delivered' || sellerOrder.deliveredAt === null) {
     // The event is written in the unit that delivers, so this is a fault, not a normal case.
     logger.warn({
@@ -81,6 +82,7 @@ export async function recordDeliveryAnchor(
     orderId: orderId.value,
     sellerOrderId: sellerOrderId.value,
     sellerId: sellerOrder.sellerId,
+    orderedAt: order.createdAt,
     deliveredAt: sellerOrder.deliveredAt,
     source,
   });

@@ -64,6 +64,8 @@ export interface ReviewRow {
   readonly signalCodes: readonly string[];
   /** The categories of the blocked words that held it (English names; blocked words phase 4). */
   readonly blockedWordCategories?: readonly string[];
+  /** The seller disputes an illness it describes: hidden, to be checked by then. Absent from an older API. */
+  readonly checkDueAt?: string | null;
 }
 
 export interface HistoryRow {

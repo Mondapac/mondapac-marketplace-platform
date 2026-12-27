@@ -57,6 +57,7 @@ export function AddressFields({
   readonly search: {
     readonly label: string;
     readonly byHandLabel: string;
+    readonly csrfToken: string;
     readonly held: number;
     readonly onBusy: (busy: boolean) => void;
     readonly onUnpicked: (unpicked: boolean) => void;
@@ -100,6 +101,7 @@ export function AddressFields({
       {finder ? (
         <AddressSearch
           label={finder.label}
+          csrfToken={finder.csrfToken}
           edits={edits}
           held={finder.held}
           onBusy={finder.onBusy}

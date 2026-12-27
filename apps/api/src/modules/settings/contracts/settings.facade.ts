@@ -1,7 +1,8 @@
 import type { CallContext, Money, Result } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
 import type { TaxSecondAdminRule } from '../domain/tax-control';
-import type { CartMode } from '../domain/definitions';
+import type { LawRule, LawRuleValues } from '../domain/law-rules';
+import type { CartMode, TaxReportPeriod } from '../domain/definitions';
 import type { AgentsSettings } from '../application/use-cases/read-agents-settings.use-case';
 import type { FoodDataSettings } from '../application/use-cases/read-food-data-settings.use-case';
 import type { OfferReviewPolicySettings } from '../application/use-cases/read-offer-review-policy.use-case';
@@ -30,6 +31,13 @@ export interface OfferQueueBacklogLimits {
   readonly hours: number;
 }
 
+/** A law and tax rule as it applies now (ADR-0076). */
+export interface LawRuleAnswer<R extends LawRule> {
+  readonly values: LawRuleValues[R];
+  /** The change that says so, for a record that names its rule; null: the Market's configuration. */
+  readonly versionId: string | null;
+}
+
 /**
  * What other modules read from the settings store (ADR-0026 decision 2). Each method carries the
  * caller's `CallContext` unchanged and answers for its Market alone.
@@ -43,11 +51,28 @@ export interface SettingsFacade {
   taxDifferenceDays(context: CallContext): Promise<number>;
 
   /**
+   * The period a tax report opens on (Tax settings), for an admin's own request. Never an error: one
+   * that cannot be read is the default.
+   */
+  taxReportPeriod(context: CallContext): Promise<TaxReportPeriod>;
+
+  /**
    * Whether a sensitive tax change needs a second admin and who counts as one (decision 10.2), for the
    * module that owns the change; `secondAdminIssue` judges with it. Never an error: a setting that
    * cannot be read is on, and admins that cannot be read are none. Read before the caller's unit.
    */
   taxSecondAdmin(context: CallContext): Promise<TaxSecondAdminRule>;
+
+  /**
+   * A law and tax rule as it applies now (ADR-0076), for any caller including the system actor. A null
+   * value: the Market has no such rule. `access.unavailable` when it cannot be read or is damaged: do
+   * then nothing the rule would have to allow, and never fall back to a value of your own. Read before
+   * the caller's unit, at the moment the rule is said to apply, and keep what was decided with it.
+   */
+  lawRule<R extends LawRule>(
+    context: CallContext,
+    rule: R,
+  ): Promise<Result<LawRuleAnswer<R> | null, { readonly code: 'access.unavailable' }>>;
 
   /**
    * The Market's Agents settings (ADR-0045 decision 9), for any caller including the system actor

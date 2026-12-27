@@ -82,7 +82,7 @@ export interface SellerListPage {
 }
 
 /** The values of the tax check filter: any open check, or one kind of it. */
-export const TAX_CHECK_FILTERS = ['open', 'differs', 'not-active'] as const;
+export const TAX_CHECK_FILTERS = ['open', 'reported', 'differs', 'not-active'] as const;
 
 /** What the business register and the seller disagree on, for an admin who may see tax details. */
 export interface SellerTaxCheck {

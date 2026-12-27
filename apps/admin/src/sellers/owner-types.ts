@@ -32,6 +32,13 @@ export interface SellerSuspension {
   readonly decidedBy: { readonly kind: 'admin' | 'system'; readonly displayName: string | null };
 }
 
+/** One more application an admin allowed, with the internal note (never shown to the seller). */
+export interface SellerReapplyAllowance {
+  readonly allowedAt: string;
+  readonly allowedBy: string | null;
+  readonly reason: string | null;
+}
+
 export interface SellerOwnerRead {
   readonly sellerId: string;
   readonly state: string;
@@ -41,4 +48,6 @@ export interface SellerOwnerRead {
     readonly entries: readonly SellerSuspension[];
     readonly truncated: boolean;
   } | null;
+  /** Absent from an API older than the panel; null when they could not be read. */
+  readonly reapplyAllowances?: readonly SellerReapplyAllowance[] | null;
 }

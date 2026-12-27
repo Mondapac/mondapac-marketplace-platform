@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261227-store-credit-settlements-list",
+  "area": "admin",
+  "title": "A list of every settlement of store credit",
+  "desc": "Admins see only the settlements that wait for a second admin; the settled, rejected and expired ones are in the audit log and in the customer's Money tab. Give them a super list with ticket, outcome, payment reference, who asked and who decided, behind wallet.credit.view, with export.",
+  "src": "PR of the second admin for settlements, 27 Dec 2026",
+  "date": "2026-12-27",
+  "trig": "When settlements are more than a few a month, or an accountant asks for the list",
+  "prio": "پایین",
+  "status": "موکول"
+}

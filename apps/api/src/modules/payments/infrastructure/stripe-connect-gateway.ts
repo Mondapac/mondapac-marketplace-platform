@@ -1,5 +1,6 @@
 import { err, ok } from '@mondapac/shared-kernel';
 import type { Result } from '@mondapac/shared-kernel';
+import { stripeKeyNow, type StripeKeySource } from '../../../platform/stripe/stripe-keys';
 import type {
   ConnectFailure,
   ConnectGateway,
@@ -50,10 +51,15 @@ const count = (value: unknown): number => (Array.isArray(value) ? value.length :
  */
 export class StripeConnectGateway implements ConnectGateway, PayoutAccountFingerprints {
   constructor(
-    private readonly secretKey: string | null,
+    private readonly keySource: StripeKeySource,
     private readonly requestFn: StripeRequest = (url, init) => fetch(url, init),
     private readonly timeoutMs: number = STRIPE_CONNECT_TIMEOUT_MS,
   ) {}
+
+  /** The key that counts now; a saved one can be replaced or taken away at any time. */
+  private get secretKey(): string | null {
+    return stripeKeyNow(this.keySource);
+  }
 
   async createAccount(request: {
     idempotencyKey: string;
@@ -174,6 +180,9 @@ export class StripeConnectGateway implements ConnectGateway, PayoutAccountFinger
         signal: timeout.signal,
       });
       if (response.status >= 500 || response.status === 429) return err(UNAVAILABLE_ANSWERED);
+      // The key was cancelled at Stripe and not replaced here yet: nothing about the account. A 403 can
+      // be about the account itself (it left the platform), so that one stays a refusal.
+      if (response.status === 401) return err(UNAVAILABLE);
       if (response.status >= 400) return err(REJECTED);
       return ok(await response.json());
     } catch {

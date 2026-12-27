@@ -55,6 +55,11 @@ export interface ConnectionService {
   /** The service's own rules; the patterns are checked before, and that every secret is another value. */
   readonly check?: (values: PlainConnectionValues) => readonly ConnectionFieldIssue[];
   /**
+   * The code of another service that may never share a value with this one. Said by both: a value that is
+   * public in one and a secret in the other would no longer be a secret.
+   */
+  readonly apartFrom?: string;
+  /**
    * Whether these values move real money, reach real people or read real buyers' data. Refused where
    * the wrapping key is a file on the computer (ADR-0080 decision 3). A plain `true` when that is so
    * for every value; the page then says it before anything is typed.
@@ -66,13 +71,45 @@ export interface ConnectionService {
    */
   readonly serverValues: (config: AppConfig, marketId: MarketId) => PlainConnectionValues | null;
   /**
+   * The Market's own address that has to be registered with the service (a redirect or webhook
+   * address), shown on the page to copy; null: the Market has none yet. Absent for a service that
+   * needs none.
+   */
+  readonly callbackAddress?: (market: MarketConfig) => string | null;
+  /**
    * Whether the Market's own configuration names this service (its register, a courier it uses). Not
    * used: the panel does not offer it there, but a key stored before can still be taken away. Absent:
    * every Market uses it.
    */
   readonly usedIn?: (market: MarketConfig) => boolean;
+  /**
+   * Whether this server knows enough to take a new set (Stripe: whose account a key must be of);
+   * absent: always. What it already uses goes on.
+   */
+  readonly canSave?: (config: AppConfig) => boolean;
+  /**
+   * True: a set is never put in force without the service's own yes, because the test also finds what
+   * must not get in (a key of another account). No answer then stops a save and a restore too.
+   */
+  readonly mustAnswer?: true;
+  /**
+   * Whether this server was set up for the service; `false`: nothing can be saved for it here. Absent:
+   * the service needs nothing beside its values.
+   */
+  readonly isServerReady?: (config: AppConfig) => boolean;
   /** How the values are tested; absent for a service that cannot be asked without a side effect. */
   readonly probe?: ConnectionProbe;
+  /**
+   * Whether this server may use the service at all; absent: always. Where it may not, nothing can be
+   * saved for it and a stored set counts as none, but it can still be taken away.
+   */
+  readonly offered?: (config: AppConfig) => boolean;
+  /**
+   * True: a set entered in the panel stays off until an admin confirms that it belongs to Mondapac's
+   * own account at the provider, the one whose terms were checked (ADR-0080 decision 8). Every new set
+   * needs its own confirmation. The server's own value was checked by whoever put it there.
+   */
+  readonly accountConfirmation?: true;
 }
 
 const SERVICE_CODE = /^[a-z][a-z0-9-]{1,39}$/;
@@ -92,11 +129,17 @@ export class ConnectionCatalogue {
         !SERVICE_CODE.test(service.code) ||
         map.has(service.code) ||
         fields.length === 0 ||
+        // Without a test nobody could say yes.
+        (service.mustAnswer === true && service.probe === undefined) ||
         new Set(fields).size !== fields.length ||
         !fields.every((code) => FIELD_CODE.test(code)) ||
         !service.fields.every(
           ({ fallback, pattern }) => fallback === undefined || pattern.test(fallback),
-        )
+        ) ||
+        // Its secret before the change would go on counting while the new account waits.
+        (service.accountConfirmation === true &&
+          service.fields.some(({ webhook }) => webhook === true)) ||
+        (service.mustAnswer === true && service.probe === undefined)
       ) {
         throw new Error(`The connection "${service.code}" is not declared well`);
       }
@@ -183,6 +226,17 @@ export function overlapIssues(
     return [{ path: other?.code ?? code, code: 'counts-already' }];
   }
   return [];
+}
+
+/** The fields whose value the service it stays apart from (`apartFrom`) uses right now. */
+export function connectionClashes(
+  service: ConnectionService,
+  values: PlainConnectionValues,
+  usedByOther: ReadonlySet<string>,
+): readonly ConnectionFieldIssue[] {
+  return service.fields
+    .filter(({ code }) => usedByOther.has(values[code]!))
+    .map(({ code }) => ({ path: code, code: 'used-elsewhere' }));
 }
 
 /** The shortest value whose last four characters say nothing useful about the rest. */

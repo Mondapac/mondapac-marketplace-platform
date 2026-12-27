@@ -362,6 +362,21 @@ describe.each(['AU', 'ZZ'] as const)('commission-payouts locks in market %s', (c
     expect(isApprovedStatement({ operation: '$executeRaw', args: seen[0] }, market)).toBe(false);
   });
 
+  it('locks every payout cursor in seller id order, keyed on the unit Market and tenant', async () => {
+    const { runner, seen } = runnerAnswering([{ locked: 3 }]);
+    const name = 'commission-payouts.lock-payout-cursors';
+    expect(await runNamedStatement(runner, market, name, {})).toEqual([{ locked: 3 }]);
+    expect(seen[0]!.sql).toMatch(/ORDER BY c\.seller_id\s+FOR UPDATE OF c/);
+    expect(seen[0]!.values).toEqual([market.marketId, market.tenantId]);
+    const request = { operation: '$queryRaw', args: seen[0] };
+    expect(isApprovedStatement(request, market)).toBe(true);
+    expect(isApprovedStatement(request, other)).toBe(false);
+    expect(isApprovedStatement({ operation: '$executeRaw', args: seen[0] }, market)).toBe(false);
+    await expect(
+      runNamedStatement(runnerAnswering([]).runner, market, name, {}),
+    ).rejects.toBeInstanceOf(NamedStatementRefusedError);
+  });
+
   it('takes the seller rewards advisory lock keyed on the unit Market and tenant', async () => {
     const { runner, seen } = runnerAnswering([{ locked: true }]);
     const rows = await runNamedStatement(runner, market, 'commission-payouts.lock-seller-rewards', {
@@ -1027,5 +1042,162 @@ describe.each(['AU', 'ZZ'] as const)('the wallet reconcile statements in market 
       runNamedStatement(runner, market, 'wallet.balance-mismatches', { limit: 102 }),
     ).rejects.toBeInstanceOf(RangeError);
     expect(seen).toHaveLength(1);
+  });
+});
+
+// The nightly checks of our own books (accounting 1.4).
+describe.each(['AU', 'ZZ'] as const)('the book check statements in market %s', (code) => {
+  const market = testMarketContext(code, 'default');
+  const other = testMarketContext(code === 'AU' ? 'ZZ' : 'AU', 'default');
+  const approved = (args: unknown, target = market, operation = '$queryRaw') =>
+    isApprovedStatement({ operation, args }, target);
+  const currency = code === 'AU' ? 'AUD' : 'JPY';
+  const page = { last_id: ID(9), read: 2 };
+
+  it.each([
+    {
+      name: 'commission-payouts.payout-book-faults' as const,
+      tables: 4,
+      rows: [
+        {
+          ...page,
+          kind: 'order-paid',
+          subject_id: ID(1),
+          seller_id: ID(2),
+          currency,
+          expected: '107',
+          actual: '-100',
+        },
+        { ...page, kind: null },
+      ],
+      faults: [
+        {
+          kind: 'order-paid',
+          subjectId: ID(1),
+          sellerId: ID(2),
+          currency,
+          expected: 107n,
+          actual: -100n,
+        },
+        null,
+      ],
+    },
+    {
+      name: 'commission-payouts.reward-book-faults' as const,
+      tables: 2,
+      rows: [
+        {
+          ...page,
+          reward_id: ID(1),
+          seller_id: ID(2),
+          currency,
+          taken: '107',
+          entries: '100',
+        },
+        { ...page, reward_id: null },
+      ],
+      faults: [{ rewardId: ID(1), sellerId: ID(2), currency, taken: 107n, entries: 100n }, null],
+    },
+  ])('$name reads one bounded page, in its own Market only', async (statement) => {
+    const { name, tables } = statement;
+    const { runner, seen } = runnerAnswering(statement.rows);
+    const run = (after: string, size: number, limit: number) =>
+      runNamedStatement(runner, market, name, { after, page: size, limit });
+    expect(await run(ID(1), 5000, 501)).toEqual(
+      statement.faults.map((fault) => ({ lastId: ID(9), read: 2, fault })),
+    );
+    const { sql, values } = seen[0]!;
+    const scope = [market.marketId, market.tenantId];
+    expect(values).toEqual([
+      ...scope,
+      ID(1),
+      5000,
+      ...Array.from({ length: tables - 1 }, () => scope).flat(),
+      501,
+    ]);
+    expect(sql.match(/(FROM|JOIN) "commission_payouts"/gu)).toHaveLength(tables);
+    expect(sql).not.toMatch(/\bFOR (UPDATE|SHARE|NO KEY)/u);
+    expect(approved(seen[0])).toBe(true);
+    expect(approved(seen[0], other)).toBe(false);
+    expect(approved(seen[0], market, '$executeRaw')).toBe(false);
+    const forge = (position: number, by: unknown) => {
+      const forged: unknown[] = [...values];
+      forged[position] = by;
+      return approved({ sql, values: forged });
+    };
+    for (const [position, value] of values.entries()) {
+      if (value === market.marketId) expect(forge(position, other.marketId)).toBe(false);
+      else if (value === market.tenantId) expect(forge(position, 'other')).toBe(false);
+    }
+    expect(forge(2, "x' OR '1")).toBe(false);
+    for (const size of [0, 5001, 1.5, '5']) expect(forge(3, size)).toBe(false);
+    for (const limit of [0, 502, 1.5, '5']) expect(forge(values.length - 1, limit)).toBe(false);
+    expect(approved({ sql, values: [...values, 1] })).toBe(false);
+    await expect(run("x' OR '1", 10, 5)).rejects.toBeInstanceOf(NamedStatementRefusedError);
+    await expect(run(ID(1), 5001, 5)).rejects.toBeInstanceOf(RangeError);
+    await expect(run(ID(1), 10, 502)).rejects.toBeInstanceOf(RangeError);
+    expect(seen).toHaveLength(1);
+  });
+});
+
+describe.each(['AU', 'ZZ'] as const)('reporting.own-tax-supplies in market %s', (code) => {
+  const market = testMarketContext(code, 'default');
+  const other = testMarketContext(code === 'AU' ? 'ZZ' : 'AU', 'default');
+  const NAME = 'reporting.own-tax-supplies';
+  const params = { currency: 'AUD', from: '2032-05-01', to: '2032-05-31' };
+  const approved = (args: unknown, target = market, operation = '$queryRaw') =>
+    isApprovedStatement({ operation, args }, target);
+
+  it('binds the unit Market and tenant to every table, and only reads', async () => {
+    const { runner, seen } = runnerAnswering([
+      {
+        supply: 'delivery',
+        platform_status: 'unknown',
+        tax_recorded: true,
+        items: 2,
+        net: '2000',
+        tax: '200',
+      },
+    ]);
+    expect(await runNamedStatement(runner, market, NAME, params)).toEqual([
+      {
+        supply: 'delivery',
+        platformStatus: 'unknown',
+        taxRecorded: true,
+        items: 2,
+        net: 2000n,
+        tax: 200n,
+      },
+    ]);
+    const { sql, values } = seen[0]!;
+    const tables = sql.match(/(FROM|JOIN) "reporting"/gu)!.length;
+    expect(tables).toBe(5);
+    expect(values.filter((value) => value === market.marketId)).toHaveLength(tables);
+    expect(values.filter((value) => value === market.tenantId)).toHaveLength(tables);
+    expect(sql).not.toMatch(/\bFOR (UPDATE|SHARE|NO KEY)/u);
+    expect(approved(seen[0])).toBe(true);
+    expect(approved(seen[0], other)).toBe(false);
+    expect(approved(seen[0], market, '$executeRaw')).toBe(false);
+    for (let n = 0; n < values.length; n += 1) {
+      const forged = [...values];
+      forged[n] = 'other';
+      expect(approved({ sql, values: forged })).toBe(false);
+    }
+    expect(approved({ sql, values: [...values, 1] })).toBe(false);
+    expect(approved({ sql, values: values.slice(0, -1) })).toBe(false);
+  });
+
+  it.each([
+    { currency: 'aud' },
+    { currency: "A'D" },
+    { from: '2032-5-1' },
+    { to: "2032-05-31' OR '1" },
+    { from: '2032-06-01' },
+  ])('refuses %j before any query', async (over) => {
+    const { runner, seen } = runnerAnswering([]);
+    await expect(
+      runNamedStatement(runner, market, NAME, { ...params, ...over }),
+    ).rejects.toBeInstanceOf(RangeError);
+    expect(seen).toHaveLength(0);
   });
 });

@@ -1,5 +1,6 @@
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
+import type { CommissionTaxTerms } from '../domain/commission-tax';
 
 export type TaxFailure =
   | AccessDenied
@@ -15,8 +16,8 @@ export type TaxFailure =
 /**
  * Who makes a supply, so whose registration decides its tax (ADR-0073 decisions 2 and 5). The caller
  * only names the supplier; `tax` reads the registration itself. `platform` is a delivery Mondapac
- * books: it never follows the seller, and keeps the version's delivery rate until Mondapac's own status is
- * recorded (tax section PR 1.8).
+ * books: it never follows the seller. It takes the version's delivery rate whatever Mondapac's own status
+ * is, because the tax adviser did not say how to work it out while Mondapac is not registered.
  */
 export type TaxSupplier =
   { readonly kind: 'seller'; readonly sellerId: Id<'Seller'> } | { readonly kind: 'platform' };
@@ -27,6 +28,14 @@ export type TaxSupplier =
  */
 export type SellerRegistration =
   | { readonly registered: boolean; readonly periodId: Id<'TaxRegistrationPeriod'> }
+  | { readonly registered: null; readonly periodId: null };
+
+/**
+ * Mondapac's own registration as `tax` read it, with the opaque id of the period that says so. Null
+ * means no period is recorded for now: unknown, never "not registered".
+ */
+export type OwnRegistration =
+  | { readonly registered: boolean; readonly periodId: Id<'TaxOwnRegistration'> }
   | { readonly registered: null; readonly periodId: null };
 
 /** One line to work the tax of. */
@@ -53,6 +62,13 @@ export interface TaxAnswer {
   readonly lines: readonly TaxLineAnswer[];
   /** The registration used for each seller among the suppliers, for the caller to freeze. */
   readonly registrations: ReadonlyMap<Id<'Seller'>, SellerRegistration>;
+  /** Mondapac's own registration at the same instant, for the caller to freeze. */
+  readonly own: OwnRegistration;
+  /**
+   * The tax on Mondapac's commission of an order placed now, for the caller to freeze. Null: none.
+   * The ledger later uses exactly this, never the rate, the rule or the status of that day.
+   */
+  readonly commission: CommissionTaxTerms | null;
 }
 
 /** The rate of each asked tax category under the rates in force (see `categoryRates`). */
@@ -71,6 +87,11 @@ export interface RefundLineInput {
   readonly unitsBefore: number;
   /** Units refunded now, at least 1. */
   readonly units: number;
+  /**
+   * What the buyer paid for the whole line, at least its tax, when that amount holds the tax; null
+   * when the tax is on top. The caller gives back `floor(paid × k / quantity)` for the first k units.
+   */
+  readonly paid: bigint | null;
 }
 
 /** One refunded part of an amount-based charge (the flat shipping fee). */

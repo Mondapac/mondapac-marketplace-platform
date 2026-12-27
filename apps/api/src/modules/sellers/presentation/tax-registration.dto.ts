@@ -4,6 +4,7 @@ import { BUYING_CLOSED_REASONS } from '../domain/buying-gate';
 import { REGISTER_OUTCOMES } from '../domain/register-check';
 import { TAX_RECORDERS } from '../domain/tax-registration';
 import { TAX_CHANGE_KINDS, TAX_EVIDENCE_TYPES } from '../domain/tax-registration-change';
+import { TAX_REPORT_REFUSALS } from '../domain/tax-report';
 import {
   TAX_CHECK_RESULTS,
   TAX_SETTLERS,
@@ -89,11 +90,40 @@ export class TaxBuyingBody {
   differenceCloses!: boolean;
 }
 
+export class TaxOpenReportBody {
+  @ApiProperty() id!: string;
+  @ApiProperty({ description: 'To send back when it is turned down.' }) version!: number;
+  @ApiProperty() registered!: boolean;
+  @ApiProperty({ ...DATE, nullable: true, description: 'Null: the answer in force is right.' })
+  effectiveFrom!: string | null;
+  @ApiProperty(INSTANT) createdAt!: string;
+  @ApiProperty({
+    enum: ['open', 'matched'],
+    description:
+      '`matched`: the register agreed and the period runs from then; `effectiveFrom` is an earlier ' +
+      'day that nobody has decided about.',
+  })
+  status!: string;
+}
+
+export class TaxReportTurnDownRequest {
+  @ApiProperty() reportId!: string;
+  @ApiProperty() version!: number;
+  @ApiProperty({ enum: TAX_REPORT_REFUSALS, description: 'The seller reads it in its panel.' })
+  refusal!: string;
+}
+
 export class TaxRegistrationBody {
   @ApiProperty() sellerId!: string;
   @ApiProperty({ enum: ['approved', 'application', 'none'] }) stage!: string;
   @ApiProperty({ type: String, nullable: true }) zone!: string | null;
   @ApiProperty({ type: TaxAnswerBody, nullable: true }) answer!: TaxAnswerBody | null;
+  @ApiProperty({
+    type: TaxOpenReportBody,
+    nullable: true,
+    description: 'What the seller reported and nobody has settled. It has no effect by itself.',
+  })
+  report!: TaxOpenReportBody | null;
   @ApiProperty({ type: TaxBuyingBody, nullable: true, description: 'Approved sellers only.' })
   buying!: TaxBuyingBody | null;
   @ApiProperty({ type: [TaxPeriodBody] }) periods!: readonly TaxPeriodBody[];
@@ -127,6 +157,17 @@ export function taxRegistrationBody(view: TaxRegistrationView): TaxRegistrationB
                 ? null
                 : { result: answer.lastCheck.result, at: answer.lastCheck.at.toString() },
             holdsApproval: answer.holdsApproval,
+          },
+    report:
+      view.report === null
+        ? null
+        : {
+            id: view.report.id,
+            version: view.report.version,
+            registered: view.report.registered,
+            effectiveFrom: text(view.report.effectiveFromLocal),
+            createdAt: view.report.createdAt.toString(),
+            status: view.report.status,
           },
     buying: view.buying,
     periods: view.periods.map((period) => ({
@@ -185,6 +226,17 @@ export class TaxRegistrationDraftRequest {
 
   @ApiProperty({ type: [String], minItems: 1, maxItems: 5, description: "This admin's uploads." })
   evidenceIds!: readonly string[];
+
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    required: false,
+    nullable: true,
+    description:
+      "The seller's open report the page showed; null or left out when it showed none. Another one " +
+      'open now is `conflict.stale`.',
+  })
+  reportId?: string | null;
 }
 
 export class TaxRegistrationDraftBody {

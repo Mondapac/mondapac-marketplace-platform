@@ -1,60 +1,67 @@
-import { err, ok } from '@mondapac/shared-kernel';
-import type { Id, MarketContext, Result } from '@mondapac/shared-kernel';
+import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import {
-  overrideInBounds,
-  resolvePayoutTerms,
-  type PayoutTerms,
-  type TermsUnavailable,
-} from '../domain/payout-terms';
+  DatedPayoutTerms,
+  firstPayoutNumbers,
+  PAYOUT_SETTINGS,
+  type DatedPayoutNumbers,
+  type PayoutSetting,
+} from '../domain/payout-settings';
+import type { DatedValue } from '../domain/market-commission';
+import type { MarketPayoutTermsConfig } from '../domain/payout-terms';
+import type { MarketCommissionRepository } from './ports/market-commission.repository';
 import type { PayoutTermsPolicy } from './ports/payout-terms-policy';
-import type {
-  PayoutTermsOverrideRecord,
-  PayoutTermsRepository,
-} from './ports/payout-terms.repository';
+import type { SellerSettingRepository } from './ports/seller-setting.repository';
 
-/** The terms in force for one seller, and where they come from. */
-export interface EffectivePayoutTerms {
-  readonly terms: PayoutTerms;
-  /** `seller` when the seller has an override row, else `market`. */
-  readonly source: 'seller' | 'market';
-  /** The override row as stored, or null. */
-  readonly override: PayoutTermsOverrideRecord | null;
+/** The Market's payout numbers through time, with what only the Market file says. */
+export interface MarketPayoutNumbers {
+  readonly general: DatedPayoutNumbers<number>;
+  readonly config: MarketPayoutTermsConfig;
 }
 
+const bySetting = <T>(of: (setting: PayoutSetting) => T): Record<PayoutSetting, T> =>
+  Object.fromEntries(PAYOUT_SETTINGS.map((setting) => [setting, of(setting)])) as Record<
+    PayoutSetting,
+    T
+  >;
+
 /**
- * The effective payout terms of a seller (package 6b): the Market's values from Market config with
- * the seller's override over them. Fail closed: no Market terms, or an override (or a result)
- * outside the bounds, answers `terms-unavailable`, and callers anchor and pay nothing on it. It
- * reads the override through the caller's open unit of work.
+ * The one way to read a seller's payout terms (ADR-0077): the seller's own dated values over the Market's,
+ * and the Market file's for a setting without a version. Read once inside the caller's open unit, then
+ * asked for an instant: an order's hold days are those of the moment it was placed, a payout's schedule
+ * and minimum those of its slot. Null, there or here: unusable terms, on which nothing is anchored or paid.
  */
 export class PayoutTermsResolver {
   constructor(
     private readonly policy: PayoutTermsPolicy,
-    private readonly overrides: PayoutTermsRepository,
+    private readonly market: Pick<MarketCommissionRepository, 'payoutNumbers'>,
+    private readonly sellers: Pick<SellerSettingRepository, 'numbersOf'>,
   ) {}
 
   /** The most a minimum may be in this Market, or null when the Market has no payout terms. */
-  minimumCap(market: MarketContext): bigint | null {
-    const terms = this.policy.marketTerms(market);
-    return terms === null ? null : BigInt(terms.minimumMinorCap);
+  minimumCap(market: MarketContext): number | null {
+    return this.policy.marketTerms(market)?.minimumMinorCap ?? null;
   }
 
-  async resolve(
-    market: MarketContext,
-    sellerId: Id<'Seller'>,
-  ): Promise<Result<EffectivePayoutTerms, TermsUnavailable>> {
-    const marketTerms = this.policy.marketTerms(market);
-    if (marketTerms === null) return err({ code: 'commission-payouts.terms-unavailable' });
-    const override = await this.overrides.find(market, sellerId);
-    if (
-      override !== null &&
-      !overrideInBounds(override.override, BigInt(marketTerms.minimumMinorCap))
-    ) {
-      return err({ code: 'commission-payouts.terms-unavailable' });
-    }
-    const terms = resolvePayoutTerms(marketTerms, override?.override ?? null);
-    if (!terms.ok) return terms;
-    return ok({ terms: terms.value, source: override === null ? 'market' : 'seller', override });
+  async marketNumbers(market: MarketContext): Promise<MarketPayoutNumbers | null> {
+    const config = this.policy.marketTerms(market);
+    const first = config === null ? null : firstPayoutNumbers(config);
+    if (config === null || first === null) return null;
+    const stored = await this.market.payoutNumbers(market);
+    // Once a setting has a version the Market file is never read for it again.
+    const general = bySetting<readonly DatedValue<number>[]>((setting) =>
+      stored[setting].length === 0 ? [{ startsAt: null, value: first[setting] }] : stored[setting],
+    );
+    return { general, config };
+  }
+
+  async read(market: MarketContext, sellerId: Id<'Seller'>): Promise<DatedPayoutTerms | null> {
+    const numbers = await this.marketNumbers(market);
+    if (numbers === null) return null;
+    const { minimumMinorCap, firstPayoutManual } = numbers.config;
+    return new DatedPayoutTerms(numbers.general, await this.sellers.numbersOf(market, sellerId), {
+      minimumCap: minimumMinorCap,
+      firstPayoutManual,
+    });
   }
 }
 

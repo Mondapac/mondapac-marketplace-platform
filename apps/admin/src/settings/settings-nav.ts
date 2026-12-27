@@ -28,6 +28,16 @@ import {
   TAX_SETTINGS_VIEW_PERMISSION,
 } from '../tax/settings-types.ts';
 import {
+  COMMISSION_HREF,
+  COMMISSION_MANAGE_PERMISSION,
+  COMMISSION_VIEW_PERMISSION,
+} from '../commission-settings/types.ts';
+import {
+  LAW_RULES_HREF,
+  LAW_RULES_MANAGE_PERMISSION,
+  LAW_RULES_VIEW_PERMISSION,
+} from '../tax/law-rules-types.ts';
+import {
   ANSWERS_HREF,
   ANSWERS_MANAGE_PERMISSION,
   ANSWERS_VIEW_PERMISSION,
@@ -37,6 +47,10 @@ import {
   REFUND_LIMITS_MANAGE_PERMISSION,
   REFUND_LIMITS_VIEW_PERMISSION,
 } from '../refund-limits/types.ts';
+import {
+  PAYMENT_WINDOW_MANAGE_PERMISSION,
+  PAYMENT_WINDOW_VIEW_PERMISSION,
+} from '../payment-window/types.ts';
 import {
   SHIP_TO_RETENTION_MANAGE_PERMISSION,
   SHIP_TO_RETENTION_VIEW_PERMISSION,
@@ -115,6 +129,7 @@ import {
   CONNECTIONS_MANAGE_PERMISSION,
   CONNECTIONS_VIEW_PERMISSION,
 } from '../connections/types.ts';
+import { EMAIL_SENDING_CODE, EMAIL_SENDING_HREF } from '../email-sending/types.ts';
 import {
   BUSINESS_DETAILS_HREF,
   BUSINESS_DETAILS_MANAGE_PERMISSION,
@@ -234,6 +249,15 @@ export const settingsGroups: readonly SettingsGroup[] = [
         href: '/settings/order-acceptance',
         view: [ORDER_ACCEPTANCE_VIEW_PERMISSION],
         manage: [ORDER_ACCEPTANCE_MANAGE_PERMISSION],
+      },
+      {
+        id: 'payment-window',
+        labelKey: 'settings.hub.link.payment-window',
+        descriptionKey: 'settings.hub.about.payment-window',
+        keywordsKey: 'settings.hub.words.payment-window',
+        href: '/settings/payment-window',
+        view: [PAYMENT_WINDOW_VIEW_PERMISSION],
+        manage: [PAYMENT_WINDOW_MANAGE_PERMISSION],
       },
       {
         id: 'order-alerts',
@@ -411,6 +435,40 @@ export const settingsGroups: readonly SettingsGroup[] = [
     icon: 'wallet',
     links: [
       {
+        id: 'commission-payouts',
+        labelKey: 'settings.hub.link.commission-payouts',
+        descriptionKey: 'settings.hub.about.commission-payouts',
+        keywordsKey: 'settings.hub.words.commission-payouts',
+        href: COMMISSION_HREF,
+        view: [COMMISSION_VIEW_PERMISSION],
+        manage: [COMMISSION_MANAGE_PERMISSION],
+      },
+      {
+        id: 'wallet',
+        labelKey: 'settings.hub.link.wallet',
+        descriptionKey: 'settings.hub.about.wallet',
+        keywordsKey: 'settings.hub.words.wallet',
+        href: '/settings/wallet',
+        view: [SETTINGS_VIEW],
+        manage: [SETTINGS_MANAGE],
+      },
+      {
+        id: 'refund-limits',
+        labelKey: 'settings.hub.link.refund-limits',
+        descriptionKey: 'settings.hub.about.refund-limits',
+        keywordsKey: 'settings.hub.words.refund-limits',
+        href: '/settings/refund-limits',
+        view: [REFUND_LIMITS_VIEW_PERMISSION],
+        manage: [REFUND_LIMITS_MANAGE_PERMISSION],
+      },
+    ],
+  },
+  {
+    id: 'law',
+    labelKey: 'settings.hub.group.law',
+    icon: 'file',
+    links: [
+      {
         id: 'tax-settings',
         labelKey: 'settings.hub.link.tax-settings',
         descriptionKey: 'settings.hub.about.tax-settings',
@@ -429,6 +487,15 @@ export const settingsGroups: readonly SettingsGroup[] = [
         manage: [TAX_MANAGE_PERMISSION],
       },
       {
+        id: 'law-rules',
+        labelKey: 'settings.hub.link.law-rules',
+        descriptionKey: 'settings.hub.about.law-rules',
+        keywordsKey: 'settings.hub.words.law-rules',
+        href: LAW_RULES_HREF,
+        view: [LAW_RULES_VIEW_PERMISSION],
+        manage: [LAW_RULES_MANAGE_PERMISSION],
+      },
+      {
         id: 'tax-answers',
         labelKey: 'settings.hub.link.tax-answers',
         descriptionKey: 'settings.hub.about.tax-answers',
@@ -436,23 +503,6 @@ export const settingsGroups: readonly SettingsGroup[] = [
         href: ANSWERS_HREF,
         view: [ANSWERS_VIEW_PERMISSION],
         manage: [ANSWERS_MANAGE_PERMISSION],
-      },
-      {
-        id: 'wallet',
-        labelKey: 'settings.hub.link.wallet',
-        descriptionKey: 'settings.hub.about.wallet',
-        href: '/settings/wallet',
-        view: [SETTINGS_VIEW],
-        manage: [SETTINGS_MANAGE],
-      },
-      {
-        id: 'refund-limits',
-        labelKey: 'settings.hub.link.refund-limits',
-        descriptionKey: 'settings.hub.about.refund-limits',
-        keywordsKey: 'settings.hub.words.refund-limits',
-        href: '/settings/refund-limits',
-        view: [REFUND_LIMITS_VIEW_PERMISSION],
-        manage: [REFUND_LIMITS_MANAGE_PERMISSION],
       },
     ],
   },
@@ -560,6 +610,15 @@ export const settingsGroups: readonly SettingsGroup[] = [
         descriptionKey: 'settings.hub.about.connections',
         keywordsKey: 'settings.hub.words.connections',
         href: CONNECTIONS_HREF,
+        view: [CONNECTIONS_VIEW_PERMISSION],
+        manage: [CONNECTIONS_MANAGE_PERMISSION],
+      },
+      {
+        id: 'email-sending',
+        labelKey: 'settings.hub.link.email-sending',
+        descriptionKey: 'settings.hub.about.email-sending',
+        keywordsKey: 'settings.hub.words.email-sending',
+        href: EMAIL_SENDING_HREF,
         view: [CONNECTIONS_VIEW_PERMISSION],
         manage: [CONNECTIONS_MANAGE_PERMISSION],
       },
@@ -710,6 +769,12 @@ export const settingEntries: readonly PaletteSettingSpec[] = [
     pageId: 'seller-sign-up',
     labelKey: 'palette.setting.seller-register-lookup',
     keywordsKey: 'palette.setting.seller-register-lookup-words',
+  },
+  {
+    id: EMAIL_SENDING_CODE,
+    pageId: 'email-sending',
+    labelKey: 'palette.setting.mail-sending-ses',
+    keywordsKey: 'palette.setting.mail-sending-ses-words',
   },
   {
     id: 'support-email',

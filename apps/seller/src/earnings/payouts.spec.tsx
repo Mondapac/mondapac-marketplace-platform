@@ -168,6 +168,10 @@ describe('next payout card', () => {
       'second-factor-required',
       'The store owner needs two-step sign-in on before payouts can be sent.',
     ],
+    [
+      'business-id-recheck',
+      'We are checking your business number again before we send your payout. Contact support if this takes more than a few days.',
+    ],
   ])('shows the reason %s as one sentence in place of the amount', (reason, sentence) => {
     mount(initial({ next: next({ blockReason: reason, estimatedAmount: aud('84260') }) }));
     expect(screen.getByText(sentence)).toBeTruthy();

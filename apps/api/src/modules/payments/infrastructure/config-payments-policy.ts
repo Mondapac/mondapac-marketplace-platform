@@ -1,5 +1,5 @@
 import { money } from '@mondapac/shared-kernel';
-import type { MarketContext } from '@mondapac/shared-kernel';
+import type { MarketContext, MarketId } from '@mondapac/shared-kernel';
 import type { MarketRegistry } from '../../../platform/market-config/market-registry';
 import type { NormalPayoutSchedule } from '../application/ports/connect-gateway';
 import { clampCoolingOffHours } from '../domain/payout-change';
@@ -29,6 +29,10 @@ export class ConfigPaymentsPolicy implements PaymentsPolicy {
 
   marketCurrency(market: MarketContext): string {
     return this.markets.get(market.marketId).defaultCurrency;
+  }
+
+  isMarket(marketId: string): boolean {
+    return this.markets.isHosted(marketId as MarketId);
   }
 
   marketTimeZone(market: MarketContext): string {

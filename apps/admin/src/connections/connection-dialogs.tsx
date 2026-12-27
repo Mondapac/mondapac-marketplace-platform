@@ -1,20 +1,34 @@
 'use client';
 
-import { Banner, Button, ConfirmAction, Dialog, RadioGroup, TextField, toast } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
-import { useState } from 'react';
+import {
+  Banner,
+  Button,
+  CheckboxRow,
+  ConfirmAction,
+  Dialog,
+  RadioGroup,
+  TextField,
+  toast,
+} from '@mondapac/ui';
+import { useLocale, useTranslations } from 'next-intl';
+import { Fragment, useId, useState } from 'react';
 import { isStepUpCancelled, useGuardedCall } from '../step-up/step-up.tsx';
 import { useInstant } from '../shared/panel-zone.tsx';
-import { connectionService } from './services.ts';
+import { sentences } from './errors.ts';
+import { PinnedFieldWarning, usePinnedField } from './pinned-field.tsx';
+import { connectionService, ownService } from './services.ts';
 import {
   connectionPath,
   CONNECTIONS_STEP_UP,
+  holdsUnusedKey,
+  waitsForAccount,
   type Command,
   type Connection,
   type ConnectionField,
 } from './types.ts';
 import {
   useConnectionProblem,
+  useFieldErrorText,
   type ConnectionProblem,
   type ConnectionValuesForm,
 } from './use-connection-values.ts';
@@ -34,13 +48,17 @@ export const inputTypeOf = ({ kind }: ConnectionField) =>
 /** What stopped a save or a restore, with the way on when only the test had no answer. */
 export function ConnectionProblemBanner({
   problem,
+  mustAnswer,
   goOnLabel,
   pending,
   onGoOn,
 }: {
   readonly problem: ConnectionProblem | null;
+  /** The service must answer first: there is no way on without it. */
+  readonly mustAnswer: boolean;
   readonly goOnLabel: string;
   readonly pending: boolean;
+  /** Absent where only a tested key is saved. */
   readonly onGoOn: () => void;
 }) {
   if (problem === null) return null;
@@ -49,7 +67,7 @@ export function ConnectionProblemBanner({
     <Banner tone={unanswered ? 'attention' : 'critical'}>
       <div className="flex flex-col items-start gap-3">
         <p>{problem.text}</p>
-        {unanswered ? (
+        {unanswered && !mustAnswer ? (
           <Button size="sm" variant="secondary" disabled={pending} onClick={onGoOn}>
             {goOnLabel}
           </Button>
@@ -57,6 +75,17 @@ export function ConnectionProblemBanner({
       </div>
     </Banner>
   );
+}
+
+/** Who the service belongs to, for sentences about the provider's own site ("Stripe webhooks" is Stripe). */
+export function useProviderName(): (service: string) => string {
+  const t = useTranslations('connections');
+  return (service) =>
+    t(
+      t.has(`service.${service}.provider`)
+        ? `service.${service}.provider`
+        : `service.${service}.name`,
+    );
 }
 
 /** That a changed webhook secret goes on for a day, and what to do instead when it leaked. */
@@ -68,14 +97,19 @@ function WebhookNote({
   readonly text: 'replace.webhook' | 'restore.webhook';
 }) {
   const t = useTranslations('connections');
+  const locale = useLocale();
+  const provider = useProviderName();
   const words = `service.${connection.service}`;
-  const field = connection.fields.find(({ webhook, set }) => webhook && set);
-  if (field === undefined) return null;
+  const secrets = connection.fields.filter(({ webhook, set }) => webhook && set);
+  if (secrets.length === 0) return null;
   return (
     <p className="m-0">
       {t(text, {
-        field: t(`${words}.field.${field.code}.inline`),
-        service: t(`${words}.name`),
+        field: new Intl.ListFormat(locale, {
+          type: text === 'replace.webhook' ? 'disjunction' : 'conjunction',
+        }).format(secrets.map(({ code }) => t(`${words}.field.${code}.inline`))),
+        service: provider(connection.service),
+        count: secrets.length,
       })}
     </p>
   );
@@ -95,6 +129,8 @@ export function ReplaceDialog({
   const keys = connection.fields.length;
   const words = `service.${connection.service}`;
   const several = connection.fields.length > 1;
+  const errorText = useFieldErrorText(connection);
+  const pinnedField = connectionService(connection.service)?.pinnedField;
   return (
     <Dialog
       open
@@ -112,9 +148,9 @@ export function ReplaceDialog({
             type="submit"
             form="replace-connection"
             loading={form.pending}
-            loadingLabel={t('testing')}
+            loadingLabel={t(connection.tested ? 'testing' : 'saving')}
           >
-            {t('test-and-save')}
+            {t(connection.tested ? 'test-and-save' : 'save')}
           </Button>
         </>
       }
@@ -130,57 +166,77 @@ export function ReplaceDialog({
         }}
       >
         <p className="m-0">
-          {t(connection.source === 'panel' ? 'replace.body' : 'replace.server', { keys })}
+          {t(
+            waitsForAccount(connection)
+              ? 'replace.waiting'
+              : connection.source === 'panel'
+                ? 'replace.body'
+                : 'replace.server',
+            { keys },
+          )}
         </p>
+        {connection.needsAccount && !waitsForAccount(connection) ? (
+          <p className="m-0">{t('replace.account')}</p>
+        ) : null}
         <WebhookNote connection={connection} text="replace.webhook" />
         <ConnectionProblemBanner
           problem={form.problem}
+          mustAnswer={connection.mustAnswer}
           goOnLabel={t('save-unchecked')}
           pending={form.pending}
           onGoOn={() => void form.save(true)}
         />
         {connection.fields.map((field) => {
-          const error = form.fieldErrors[field.code];
           return (
-            <TextField
-              key={field.code}
-              {...KEY_INPUT}
-              name={field.code}
-              type={inputTypeOf(field)}
-              showLabel={t('show')}
-              hideLabel={t('hide')}
-              label={t(`${words}.field.${field.code}.new`)}
-              help={
-                connection.source !== 'panel'
-                  ? field.optional
-                    ? t('optional')
-                    : undefined
-                  : several
-                    ? t('replace.blank')
-                    : undefined
-              }
-              value={form.values[field.code] ?? ''}
-              readOnly={form.pending}
-              error={
-                error === undefined
-                  ? undefined
-                  : t(`field-error.${error}`, {
-                      keys,
-                      field: t(`${words}.field.${field.code}.label`),
-                    })
-              }
-              announceError
-              onChange={(event) => form.change(field.code, event.target.value)}
-            />
+            <Fragment key={field.code}>
+              <TextField
+                {...KEY_INPUT}
+                name={field.code}
+                type={inputTypeOf(field)}
+                showLabel={t('show')}
+                hideLabel={t('hide')}
+                label={t(`${words}.field.${field.code}.new`)}
+                help={sentences(
+                  t(`${words}.field.${field.code}.help`),
+                  connection.source !== 'panel'
+                    ? field.optional
+                      ? t('optional')
+                      : null
+                    : form.pinned.change !== null && field.kind !== 'public'
+                      ? t('field-error.other-account', {
+                          field: t(`${words}.field.${field.code}.label`),
+                        })
+                      : several
+                        ? t('replace.blank')
+                        : null,
+                )}
+                value={form.values[field.code] ?? ''}
+                readOnly={form.pending}
+                error={errorText(field.code, form.fieldErrors[field.code])}
+                announceError
+                onChange={(event) => form.change(field.code, event.target.value)}
+              />
+              {field.code === pinnedField ? (
+                <PinnedFieldWarning
+                  connection={connection}
+                  pinned={form.pinned}
+                  disabled={form.pending}
+                />
+              ) : null}
+            </Fragment>
           );
         })}
-        <p className="m-0 text-sm text-fg-muted">{t('code-next')}</p>
+        <p className="m-0 text-sm text-fg-muted">
+          {t(connection.needsAccount ? 'account.next' : 'code-next', {
+            own: ownService(connection.service),
+          })}
+        </p>
       </form>
     </Dialog>
   );
 }
 
-/** Sends restore, remove or leaked, with the two-step code of that command. */
+/** Sends restore, remove, leaked or confirm, with the two-step code of that command. */
 function useConnectionCommand(
   connection: Connection,
   csrfToken: string,
@@ -218,8 +274,8 @@ interface CommandDialogProps {
   readonly connection: Connection;
   readonly csrfToken: string;
   readonly onClose: () => void;
-  /** Something changed: the page reads the connection again. */
-  readonly onDone: () => Promise<void>;
+  /** Something changed: the page reads the connection again; null when it could not. */
+  readonly onDone: () => Promise<Connection | null>;
   readonly onOutdated: () => void;
 }
 
@@ -236,7 +292,7 @@ export function PublicValue({ label, value }: { readonly label: string; readonly
   }
   return (
     <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
-      <bdi dir="ltr" className="min-w-0 text-sm wrap-anywhere">
+      <bdi dir="ltr" className="min-w-0 font-mono text-sm wrap-anywhere">
         {value}
       </bdi>
       <Button
@@ -252,13 +308,17 @@ export function PublicValue({ label, value }: { readonly label: string; readonly
 }
 
 /**
- * "ends in 41c7", or nothing for a key whose characters may not be shown, and for a service with
- * several: four characters do not say which one they are of.
+ * "ends in 41c7", or nothing. It is of the one value that names the set: the only one, or the only
+ * one that is a secret. With several secrets it could be of one that did not change.
  */
 export const hintOf = (
   fields: Connection['fields'],
   hints: Readonly<Record<string, string | null>> | null,
-): string | null => (fields.length === 1 ? (hints?.[fields[0]!.code] ?? null) : null);
+): string | null => {
+  const secrets = fields.filter(({ kind }) => kind !== 'public');
+  const [named, other] = fields.length === 1 ? fields : secrets;
+  return named === undefined || other !== undefined ? null : (hints?.[named.code] ?? null);
+};
 
 export function RestoreDialog({
   connection,
@@ -274,16 +334,21 @@ export function RestoreDialog({
     connection,
     csrfToken,
     async () => {
-      await onDone();
-      toast.success(t('restore.done', { keys }));
+      const now = await onDone();
+      const waits = now !== null && waitsForAccount(now);
+      toast.success(t(waits ? 'restore.done-account' : 'restore.done', { keys }));
     },
     onOutdated,
   );
-  const now =
-    connection.source === 'panel' && connection.fields.length === 1
-      ? connection.fields[0]!.hint
-      : null;
-  const before = hintOf(connection.fields, connection.restorableHints);
+  const pinned = usePinnedField(connection);
+  const restore = (acceptUnchecked = false) => {
+    if (pinned.allows()) void send('restore', acceptUnchecked);
+  };
+  const inUse = Object.fromEntries(connection.fields.map(({ code, hint }) => [code, hint]));
+  const now = connection.source === 'panel' ? hintOf(connection.fields, inUse) : null;
+  const last = hintOf(connection.fields, connection.restorableHints);
+  // The same secret in both sets: something else changes, so it would name nothing.
+  const before = last === now ? null : last;
   return (
     <Dialog
       open
@@ -298,8 +363,8 @@ export function RestoreDialog({
           </Button>
           <Button
             loading={pending}
-            loadingLabel={t('testing')}
-            onClick={() => void send('restore')}
+            loadingLabel={t(connection.tested ? 'testing' : 'restoring')}
+            onClick={() => restore()}
           >
             {t('restore.confirm', { keys })}
           </Button>
@@ -313,14 +378,101 @@ export function RestoreDialog({
             : before !== null
               ? t('restore.body-removed', { before })
               : t('restore.body-plain', { keys })}
+          {connection.tested ? ` ${t('restore.test-first', { keys })}` : null}
         </p>
+        <PinnedFieldWarning connection={connection} pinned={pinned} disabled={pending} />
+        {connection.needsAccount ? <p className="m-0">{t('restore.account')}</p> : null}
         <WebhookNote connection={connection} text="restore.webhook" />
         <ConnectionProblemBanner
           problem={problem}
+          mustAnswer={connection.mustAnswer}
           goOnLabel={t('restore.unchecked')}
           pending={pending}
-          onGoOn={() => void send('restore', true)}
+          onGoOn={() => restore(true)}
         />
+        <p className="m-0 text-sm text-fg-muted">{t('code-next')}</p>
+      </div>
+    </Dialog>
+  );
+}
+
+/** The admin says that the saved key belongs to Mondapac's own account; from then on it is used. */
+export function ConfirmAccountDialog({
+  connection,
+  csrfToken,
+  onClose,
+  onDone,
+  onOutdated,
+}: CommandDialogProps) {
+  const t = useTranslations('connections');
+  const [sure, setSure] = useState(false);
+  const [asked, setAsked] = useState(false);
+  const errorId = useId();
+  const words = `service.${connection.service}`;
+  const { send, pending, problem } = useConnectionCommand(
+    connection,
+    csrfToken,
+    async () => {
+      await onDone();
+      toast.success(t('account.done'));
+    },
+    onOutdated,
+  );
+  const hint = connection.fields.find((field) => field.hint)?.hint ?? null;
+  const missing = asked && !sure;
+  return (
+    <Dialog
+      open
+      title={t('account.dialog')}
+      onClose={() => {
+        if (!pending) onClose();
+      }}
+      actions={
+        <>
+          <Button variant="secondary" onClick={onClose} disabled={pending}>
+            {t('cancel')}
+          </Button>
+          <Button
+            loading={pending}
+            loadingLabel={t('saving')}
+            onClick={() => {
+              setAsked(true);
+              if (sure) void send('confirm');
+            }}
+          >
+            {t('account.confirm')}
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-3">
+        <p className="m-0">
+          {hint === null ? t('account.which-plain') : t('account.which', { hint })}
+        </p>
+        <p className="m-0">{t(`${words}.account-why`)}</p>
+        <p className="m-0">{t('account.unsure')}</p>
+        <ProviderLink service={connection.service} to="get-key" />
+        {connection.inUse === 'on' ? <p className="m-0">{t('account.starts')}</p> : null}
+        <ConnectionProblemBanner
+          problem={problem}
+          mustAnswer={connection.mustAnswer}
+          goOnLabel=""
+          pending={pending}
+          onGoOn={() => undefined}
+        />
+        <CheckboxRow
+          label={t(`${words}.account`)}
+          checked={sure}
+          disabled={pending}
+          aria-invalid={missing}
+          describedBy={missing ? errorId : undefined}
+          onChange={(event) => setSure(event.target.checked)}
+        />
+        {missing ? (
+          <p id={errorId} role="alert" className="m-0 text-sm text-critical-fg">
+            {t('account.required')}
+          </p>
+        ) : null}
         <p className="m-0 text-sm text-fg-muted">{t('code-next')}</p>
       </div>
     </Dialog>
@@ -337,11 +489,15 @@ export function RemoveDialog({
   const t = useTranslations('connections');
   const keys = connection.fields.length;
   // Only the previous key is left: all there is to say is that it leaked.
-  const onlyPrevious = connection.source === 'none' && connection.reason !== 'unreadable';
+  const onlyPrevious = connection.source === 'none' && !holdsUnusedKey(connection);
   // A key of the server was never in the panel, so there is nothing here to bring back or delete.
-  const fromServer = connection.source === 'server';
+  const fromServer =
+    connection.source === 'server' || (holdsUnusedKey(connection) && connection.version === 0);
+  const notUsedHere = !onlyPrevious && connection.reason === 'not-offered';
   const [how, setHow] = useState<'remove' | 'leaked'>(onlyPrevious ? 'leaked' : 'remove');
+  const own = ownService(connection.service);
   const name = t(`service.${connection.service}.name`);
+  const provider = useProviderName()(connection.service);
   const { send, pending, problem } = useConnectionCommand(
     connection,
     csrfToken,
@@ -350,6 +506,8 @@ export function RemoveDialog({
       toast.success(
         t(how === 'leaked' && fromServer ? 'remove.done-leaked-server' : `remove.done-${how}`, {
           keys,
+          own,
+          service: provider,
         }),
       );
     },
@@ -363,11 +521,13 @@ export function RemoveDialog({
       rowName={name}
       body={
         <div className="flex flex-col gap-3">
-          <p className="m-0">
-            {onlyPrevious
-              ? t('remove.previous-body', { keys, service: name })
-              : t(`service.${connection.service}.without`)}
-          </p>
+          {notUsedHere ? null : (
+            <p className="m-0">
+              {onlyPrevious
+                ? t('remove.previous-body', { keys, service: provider, own })
+                : t(`service.${connection.service}.without`)}
+            </p>
+          )}
           {onlyPrevious ? null : (
             <RadioGroup
               legend={t('remove.why')}
@@ -379,14 +539,22 @@ export function RemoveDialog({
                 {
                   value: 'remove',
                   label: t('remove.plain', { keys }),
-                  help: t(fromServer ? 'remove.plain-server' : 'remove.plain-help', { keys }),
+                  help: t(
+                    fromServer
+                      ? 'remove.plain-server'
+                      : notUsedHere
+                        ? 'remove.plain-unused'
+                        : 'remove.plain-help',
+                    { keys },
+                  ),
                 },
                 {
                   value: 'leaked',
                   label: t('remove.leaked', { keys }),
                   help: t(fromServer ? 'remove.leaked-server' : 'remove.leaked-help', {
                     keys,
-                    service: name,
+                    service: provider,
+                    own,
                   }),
                 },
               ]}
@@ -406,7 +574,7 @@ export function RemoveDialog({
   );
 }
 
-/** Opens the provider's own site in a new tab, to get a key or to cancel one. */
+/** Opens the provider's own site in a new tab, to get a key or to cancel one; nothing for our own service. */
 export function ProviderLink({
   service,
   to,

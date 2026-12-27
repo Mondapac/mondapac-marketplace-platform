@@ -16,6 +16,7 @@ export const OPTIONAL_COLUMNS = [
   'sellerOrderId',
   'documentId',
   'refundId',
+  'documentNumber',
 ] as const;
 export type OptionalColumn = (typeof OPTIONAL_COLUMNS)[number];
 
@@ -34,11 +35,16 @@ export const MONEY_COLUMNS: readonly OptionalColumn[] = ['total', 'tax', 'shippi
 /** Columns that exist for credit notes only: skipped on the confirmations tab. */
 export const CREDIT_NOTE_COLUMNS: readonly OptionalColumn[] = ['reason', 'documentId', 'refundId'];
 
+/** The number of the invoice issued beside a confirmation: skipped on the credit notes tab. */
+export const CONFIRMATION_COLUMNS: readonly OptionalColumn[] = ['documentNumber'];
+
 export const columnsOnTab = (
   columns: readonly OptionalColumn[],
   tab: Tab,
 ): readonly OptionalColumn[] =>
-  tab === 'credit-note' ? columns : columns.filter((id) => !CREDIT_NOTE_COLUMNS.includes(id));
+  columns.filter(
+    (id) => !(tab === 'credit-note' ? CONFIRMATION_COLUMNS : CREDIT_NOTE_COLUMNS).includes(id),
+  );
 
 export const cleanColumns = (saved: readonly unknown[] | undefined): readonly OptionalColumn[] =>
   cleanColumnIds(saved, OPTIONAL_COLUMNS, DEFAULT_COLUMNS);

@@ -23,7 +23,7 @@ export async function generateMetadata() {
 /**
  * Reviews (buyer review moderation, list 18): the held, reported and actioned reviews as a super
  * list (views, search, filters, sort, columns, saved filters, export, paging). A link may name one
- * seller (`?sellerId=`). Each review is moderated in its dialog, behind a fresh two-step code.
+ * seller (`?sellerId=`) or a report reason (`?reportReason=`). Each review is moderated in its dialog, behind a fresh two-step code.
  */
 export default async function ReviewModerationPage({
   searchParams,
@@ -31,6 +31,7 @@ export default async function ReviewModerationPage({
   readonly searchParams?: Promise<{
     readonly sellerId?: string | readonly string[];
     readonly view?: string | readonly string[];
+    readonly reportReason?: string | readonly string[];
   }>;
 }) {
   const gate = await requireSession();
@@ -74,6 +75,7 @@ export default async function ReviewModerationPage({
   const sellerId = params?.sellerId;
   // A link from the work queue opens one tab; anything else opens All.
   const view = params?.view === 'held' || params?.view === 'reported' ? params.view : 'all';
+  const reason = params?.reportReason;
   const seller = typeof sellerId === 'string' ? toId(sellerId) : null;
   return shell(
     <ModerationList
@@ -86,6 +88,7 @@ export default async function ReviewModerationPage({
       canRemove={keys.includes(REMOVE_PERMISSION)}
       sellerId={seller}
       initialView={view}
+      initialReportReason={typeof reason === 'string' ? reason : null}
     />,
   );
 }

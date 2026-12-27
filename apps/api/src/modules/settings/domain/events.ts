@@ -1,5 +1,6 @@
 import { defineEvent, eventField } from '@mondapac/shared-kernel';
 import type { EventDefinition } from '@mondapac/shared-kernel';
+import { LAW_RULE_NAMES } from './law-rules';
 
 /** The task types of the in-house model's settings (the stages are per task type, G6b). */
 export const AI_IN_HOUSE_ROLLBACK_TASKS = ['chat', 'extract', 'write', 'vision'] as const;
@@ -53,12 +54,22 @@ export const BlockedWordsChanged = defineEvent({
 
 /** The outside services of the Connections page (ADR-0080); connections.spec checks the catalogue. */
 export const CONNECTION_SERVICE_CODES = [
+  'google-sign-in',
+  'facebook-sign-in',
   'abn-lookup',
+  'mapbox-maps',
+  'mapbox-search',
+  'claude-bedrock',
+  'claude-anthropic',
+  'mondapac-intelligence',
+  'stripe',
+  'stripe-webhooks',
   'mondapac-drive',
   'uber-direct',
   'zoom2u',
   'doordash-drive',
   'auspost',
+  'amazon-ses',
 ] as const;
 export type ConnectionServiceCode = (typeof CONNECTION_SERVICE_CODES)[number];
 export const CONNECTION_CHANGE_ACTIONS = [
@@ -67,6 +78,7 @@ export const CONNECTION_CHANGE_ACTIONS = [
   'restored',
   'removed',
   'leaked',
+  'confirmed',
 ] as const;
 
 /**
@@ -84,9 +96,34 @@ export const ConnectionChangedEvent = defineEvent({
   },
 });
 
+/**
+ * A change of a law and tax rule that takes something away was scheduled, one that would have given it was
+ * cancelled, or a legal hold was placed or its end decided (ADR-0076): a longer way to an invoice, a shorter
+ * retention, records deleted again. So is every change that needed notice, whether it is scheduled or
+ * cancelled. The aggregate is the version (scheduled once and cancelled at most once, so its version is 1
+ * or 2), the hold decision or the proposal (written once: 1).
+ * Notifications makes it an admin bell notice for every admin who may cancel it, before it starts. The
+ * rule only: never a value, a reason or a person.
+ */
+export const LawRuleRiskDecided = defineEvent({
+  type: 'settings.law-rule-risk-decided.v1',
+  aggregateType: 'law-rule-version',
+  payload: {
+    rule: eventField.enumOf(LAW_RULE_NAMES),
+    decision: eventField.enumOf([
+      'scheduled',
+      'cancelled',
+      'hold-placed',
+      'hold-ended',
+      'proposed',
+    ] as const),
+  },
+});
+
 /** Every event type settings publishes, registered with the event catalogue at boot. */
 export const SETTINGS_EVENTS: readonly EventDefinition[] = [
   AiInHouseRolledBack,
   BlockedWordsChanged,
   ConnectionChangedEvent,
+  LawRuleRiskDecided,
 ];

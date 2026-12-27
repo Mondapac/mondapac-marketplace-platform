@@ -48,6 +48,8 @@ project files). Reviewed on the pull request that carries this text (reviewers l
    order is written, gives the goods back and answers "try again". Nothing has been charged at that point.
 2. The exclusive rule: the day the customer **joined** the seller. A seller keeps what it was promised for that customer. The
    seller's savings page shows the rule for a customer who joins now.
+   The days a seller's money is held: the instant the order was **placed** (PR 3). Payout days, payout time, the smallest
+   payout and the approval: the instant of the payout's slot.
 3. A seller's own rate has no `validUntil`: the general rate does not touch it. This ends with PR 5, when own rates become dated.
 
 ### 4. Other modules ask, through one narrow facade
@@ -68,10 +70,18 @@ project files). Reviewed on the pull request that carries this text (reviewers l
 
 ## Consequences
 - This PR changes nothing that anybody sees: no row exists and nothing writes one. PR 2 adds the page and the first writer.
+- PR 2 is built: `docs/design/domain/commission-payouts.md` 4.14. It decides 366 days as the furthest start and 2 minutes before
+  the start as the last moment to cancel, one more than the database asks for.
 - `rates` costs one more small read for each checkout. The table grows by a row for each decision.
 - PR 3 and PR 4 add their Market settings (payout terms, dispute days) as new values of `setting`. Each new column must be null in
   every other setting, so the value check is written again as a whole. The read then asks for the settings it needs.
+- PR 4 is built (4.14): the lead days of a seller's dispute deadline. A dispute keeps the value of the day it was opened on its own row.
+  `versions` reads the two rate settings only, so that no other setting can stop a checkout.
 - A **seller's** dated values (own terms, own rate) get a table of their own with the same rules, never a `seller_id` here: the first
   version is one per Market, and a foreign key with a null seller would not be checked.
+- PR 3 is built (4.17): six payout settings of the Market in `market_commission_versions.number`, and the same six for one seller in
+  `seller_setting_versions`, where a version without a number gives the seller the Market's value back. The sellers' own terms of
+  before became first versions in the migration. Release: the migration, every API and worker node, and the panel; an admin changes
+  payout terms only after that. From the first change on, only roll forward.
 - A migration back is refused once a version exists: it would lose the decisions.
 - After the first change, the value in the Market file is only history for that Market. The page has to say which of the two holds.

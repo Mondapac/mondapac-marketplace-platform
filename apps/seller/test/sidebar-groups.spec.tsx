@@ -184,6 +184,7 @@ describe('seller menu structure', () => {
     's_campaigns',
     's_invite_customers',
     's_perks',
+    's_extra_points',
     's_refer_seller',
     's_categories',
     's_suggestions',
@@ -243,7 +244,14 @@ describe('seller menu structure', () => {
       ['catalogue', ['s_products', 's_offers', 's_import']],
       [
         'marketing',
-        ['s_discounts', 's_campaigns', 's_invite_customers', 's_perks', 's_refer_seller'],
+        [
+          's_discounts',
+          's_campaigns',
+          's_invite_customers',
+          's_perks',
+          's_extra_points',
+          's_refer_seller',
+        ],
       ],
       ['requests', ['s_categories', 's_suggestions', 's_tag_suggestions']],
       ['customers', ['s_customers', 's_reviews']],

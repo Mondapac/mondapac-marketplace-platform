@@ -1,3 +1,4 @@
+import { ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Temporal } from '@mondapac/shared-kernel';
 import type { CommissionRates } from '../application/use-cases/commission-rates.use-case';
 import type { OwnCommissionOn } from '../application/use-cases/own-commission-on.use-case';
@@ -6,6 +7,7 @@ import type { RecordRefund } from '../application/use-cases/record-refund.use-ca
 import type { RecordSellerOrderPaid } from '../application/use-cases/record-seller-order-paid.use-case';
 import type { RecordSellerCashback } from '../application/use-cases/record-seller-cashback.use-case';
 import type { RecordSellerCashbackReturn } from '../application/use-cases/record-seller-cashback-return.use-case';
+import type { RecordSellerPoints } from '../application/use-cases/record-seller-points.use-case';
 import type { SellerOrderPayoutAnchorQuery } from '../application/use-cases/seller-order-payout-anchor.use-case';
 import type { SellerOrderReleaseQuery } from '../application/use-cases/seller-order-release.use-case';
 import type { SellerOrdersLostToDisputes } from '../application/use-cases/seller-orders-lost-to-disputes.use-case';
@@ -18,6 +20,7 @@ import type {
   SellerCashback,
   SellerCashbackReturn,
   SellerOrderDelivered,
+  SellerPointsEntry,
 } from '../contracts';
 
 /** Passes the caller's `CallContext` unchanged to one use case, so the gate runs. */
@@ -34,6 +37,7 @@ export class CommissionPayoutsFacadeImplementation implements CommissionPayoutsF
     private readonly recordCashbackReturn: RecordSellerCashbackReturn,
     private readonly release: SellerOrderReleaseQuery,
     private readonly lostToDisputes: SellerOrdersLostToDisputes,
+    private readonly sellerPoints: RecordSellerPoints,
   ) {}
 
   sellerOrderRelease(context: CallContext, sellerOrderId: Id<'SellerOrder'>) {
@@ -46,6 +50,10 @@ export class CommissionPayoutsFacadeImplementation implements CommissionPayoutsF
 
   recordSellerCashbackReturn(context: CallContext, returned: SellerCashbackReturn) {
     return this.recordCashbackReturn.execute(context, returned);
+  }
+
+  recordSellerPoints(context: CallContext, entry: SellerPointsEntry) {
+    return this.sellerPoints.execute(context, entry);
   }
 
   sellerOrderPayoutAnchor(context: CallContext, sellerOrderId: Id<'SellerOrder'>) {
@@ -64,13 +72,17 @@ export class CommissionPayoutsFacadeImplementation implements CommissionPayoutsF
     return this.rates.execute(context, { sellerIds, exclusive });
   }
 
-  ownCommissionOn(
+  async ownCommissionOn(
     context: CallContext,
-    request: {
-      readonly amount: bigint;
-      readonly taxInclusive: boolean;
-      readonly taxRateBps: number;
-    },
+    { amount, ...line }: Parameters<CommissionPayoutsFacade['ownCommissionOn']>[1],
+  ) {
+    const answer = await this.ownCommission.execute(context, { ...line, amounts: [amount] });
+    return answer.ok ? ok(answer.value[0]!) : answer;
+  }
+
+  ownCommissionsOn(
+    context: CallContext,
+    request: Parameters<CommissionPayoutsFacade['ownCommissionsOn']>[1],
   ) {
     return this.ownCommission.execute(context, request);
   }

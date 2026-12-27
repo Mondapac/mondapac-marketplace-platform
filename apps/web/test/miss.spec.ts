@@ -10,6 +10,7 @@ import type { ApiRead } from '../src/storefront/api.ts';
 const ID = '3f2b8c1e-9a4d-4e6b-8f10-2d7c5a9b0e11';
 const answers = new Map<string, ApiRead<unknown>>();
 const asked: string[] = [];
+const EVERY_PAGE = new Set(['identity/customer/social/providers', 'shipping/map-key']);
 const world = vi.hoisted(() => ({ api: true }));
 
 vi.mock('../src/storefront/config.ts', async (importOriginal) => ({
@@ -26,8 +27,9 @@ vi.mock('../src/storefront/config.ts', async (importOriginal) => ({
 vi.mock('../src/storefront/api.ts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   apiGetWith: (_config: unknown, _headers: unknown, path: string) => {
-    // Read for every page, whether it is there or not (test/one-tap-document.spec.ts).
-    if (path !== 'identity/customer/social/providers') asked.push(path);
+    // Read for every page, whether it is there or not (test/one-tap-document.spec.ts,
+    // test/deliver-locator-source.spec.ts).
+    if (!EVERY_PAGE.has(path)) asked.push(path);
     return Promise.resolve(
       answers.get(path) ?? (world.api ? { kind: 'ok', body: {} } : { kind: 'off' }),
     );
