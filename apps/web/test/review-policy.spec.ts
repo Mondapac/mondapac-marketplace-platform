@@ -43,7 +43,10 @@ describe('review policy words', () => {
     expect(policy.sellers!.p4).toMatch(/If the review breaks no rule, we show it again/);
     expect(policy.sellers!.p2).toMatch(/A report does not hide the review/);
     // Every other promise about hiding names the exception.
-    for (const text of [policy.honest!.p2, policy.sellers!.p2, policy.report!.p2])
+    expect(policy.honest!.p2).toMatch(
+      /different for illness: .* made someone sick .* we hide it while/,
+    );
+    for (const text of [policy.sellers!.p2, policy.report!.p2])
       expect(text).toMatch(/about illness/);
     expect(JSON.stringify(policy)).not.toMatch(/not in use yet/i);
   });
