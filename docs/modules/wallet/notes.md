@@ -721,11 +721,14 @@ agreement.
 - Promo credit is given up: `breakage_income`. Refund credit is the customer's own money: paid back outside the
   wallet (`refund_clearing`, with the payment reference) or given up (`breakage_income`). No money moves here.
 - `wallet.credit_settlements` is insert-only, one row per settlement; each lot gets one journal of kind `settle`
-  that names it. A deferred check at commit compares the sum of the journals with the row. `down.sql` refuses while a
+  that names it. A deferred check at commit compares the sum of the journals with the row; that the wallet is
+  emptied and holds nothing for an order is checked by the use case only, under the balance lock. `down.sql` refuses while a
   settlement exists.
 - It works while the Market wallet is active, paused or frozen, not when it is off. A frozen customer wallet is refused.
 - A pending deletion that was blocked goes on by itself: its job retries. New credit before then (points, cashback)
   blocks it again, and is settled again.
 - The payment reference must hold a letter and no run of 12 digits, so that no card or account number is stored.
-- Not here: taking back credit after fraud (FE-20261226-store-credit-take-back-fraud), and an email to the buyer.
+- Not here: taking back credit after fraud (FE-20261226-store-credit-take-back-fraud), a second admin and daily limit
+  (FE-20261227-settle-credit-limits) and an email to the buyer (FE-20261227-settle-credit-buyer-mail). Both must be
+  in before refund credit is granted or credit can be spent at checkout. Today only promo credit is ever granted.
 - Release: migration, then every API node, then the panel and the site.

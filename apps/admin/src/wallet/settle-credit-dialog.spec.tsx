@@ -85,12 +85,14 @@ async function open() {
     </NextIntlClientProvider>,
   );
   await screen.findByRole('dialog', { name: 'Settle the store credit of Sara Ahmadi' });
-  await screen.findByText('Promotional credit');
+  await screen.findByText(/^Promotional credit/);
 }
 const outcome = (value: string) =>
-  fireEvent.change(screen.getByLabelText(/What happened to the credit from refunds/), {
-    target: { value },
-  });
+  fireEvent.click(
+    screen.getByRole('radio', {
+      name: value === 'given-up' ? 'The customer gives it up' : /^I have paid it back/,
+    }),
+  );
 const type = (label: RegExp, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const agree = () => fireEvent.click(screen.getByRole('checkbox', { name: /customer agreed/ }));
@@ -138,7 +140,7 @@ describe('settling the store credit of a customer', () => {
   it('asks nothing about refunds when all of the credit is promotional', async () => {
     wallet = { ...AUD, available: '500', availableRefund: '0' };
     await open();
-    expect(screen.queryByLabelText(/What happened to the credit from refunds/)).toBeNull();
+    expect(screen.queryByRole('radio')).toBeNull();
     type(/Support ticket/, 'SUP-1042');
     agree();
     fireEvent.click(settle());
@@ -168,7 +170,7 @@ describe('settling the store credit of a customer', () => {
       type(/Support ticket/, 'SUP-1042');
       agree();
       fireEvent.click(settle());
-      expect(await screen.findByText(/Never an account number\.$/)).toBeTruthy();
+      expect(await screen.findByText(/Never a card or account number\.$/)).toBeTruthy();
       expect(posts()).toHaveLength(0);
     },
   );
@@ -177,9 +179,7 @@ describe('settling the store credit of a customer', () => {
     await open();
     agree();
     fireEvent.click(settle());
-    expect(
-      await screen.findByText('Choose what happened to the credit from refunds.'),
-    ).toBeTruthy();
+    expect(await screen.findByText(/^Choose whether the money was paid back/)).toBeTruthy();
     expect(screen.getByText('Enter a ticket reference such as SUP-1042.')).toBeTruthy();
     expect(posts()).toHaveLength(0);
   });
@@ -206,6 +206,8 @@ describe('settling the store credit of a customer', () => {
     await waitFor(() => expect(settle().textContent).toContain('19.00'));
     expect(settle().disabled).toBe(true);
     expect(onSettled).not.toHaveBeenCalled();
+    expect(screen.getAllByRole<HTMLInputElement>('radio').some((one) => one.checked)).toBe(false);
+    outcome('given-up');
     agree();
     fireEvent.click(settle());
     await waitFor(() => expect(onSettled).toHaveBeenCalled());
@@ -222,6 +224,34 @@ describe('settling the store credit of a customer', () => {
     fireEvent.click(settle());
     await waitFor(() => expect(onSettled).toHaveBeenCalled());
     expect(bodyOf(1).idempotencyKey).toBe(bodyOf(0).idempotencyKey);
+  });
+
+  it('lets the admin type on after an error: focus goes to the banner once', async () => {
+    await open();
+    outcome('paid-back');
+    agree();
+    fireEvent.click(settle());
+    const banner = await screen.findByText(/Check the highlighted fields/);
+    expect(document.activeElement?.contains(banner)).toBe(true);
+    const field = screen.getByLabelText(/Payment reference/);
+    field.focus();
+    fireEvent.change(field, { target: { value: 'r' } });
+    fireEvent.change(field, { target: { value: 're' } });
+    expect(document.activeElement).toBe(field);
+    expect(screen.getByText(/Check the highlighted fields/)).toBeTruthy();
+    type(/Support ticket/, 'SUP-1042');
+    expect(screen.queryByText(/Check the highlighted fields/)).toBeNull();
+  });
+
+  it('asks for the agreement again when the answer about the refunds changes', async () => {
+    await open();
+    outcome('paid-back');
+    agree();
+    outcome('given-up');
+    expect(settle().disabled).toBe(true);
+    expect(
+      screen.getByRole('checkbox', { name: /agreed in the ticket to give up \$12\.00/ }),
+    ).toBeTruthy();
   });
 
   it('stays open and says nothing when the two-step code is cancelled', async () => {

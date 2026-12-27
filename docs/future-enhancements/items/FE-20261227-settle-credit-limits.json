@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261227-settle-credit-limits",
+  "area": "admin",
+  "title": "Second admin and daily limit for settling store credit",
+  "desc": "One admin can settle any wallet, with no limit per day. Send a refund part above the issue cap, and settlements above a daily total per admin, to a second admin. Bind the two-step code to the customer and the amounts (subjectBound), and refuse a payment reference used before.",
+  "src": "PR 2632, review by Hassan (M1, L2, L3), 27 Dec 2026",
+  "date": "2026-12-27",
+  "trig": "Before the first production caller grants refund credit, or before spendAtCheckout is switched on",
+  "prio": "بالا",
+  "status": "موکول"
+}

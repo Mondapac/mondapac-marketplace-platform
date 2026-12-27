@@ -43,7 +43,7 @@ const open = async (page) => {
 const settle = async (page) => {
   await open(page);
   await page.getByRole('button', { name: 'Settle store credit…' }).click();
-  await page.getByText('Promotional credit').waitFor();
+  await page.getByText(/^Promotional credit/).waitFor();
 };
 const send = async (page) => {
   await page.getByRole('checkbox').check();
@@ -58,17 +58,24 @@ const shots = {
     'both',
     async (page) => {
       await settle(page);
-      await page.getByLabel(/^What happened/).selectOption('paid-back');
+      await page.getByRole('radio', { name: /^I have paid/ }).check();
       await page.getByLabel('Payment reference').fill('re_3Nx9');
       await page.getByLabel('Support ticket').fill('SUP-1042');
       await page.getByRole('checkbox').check();
+    },
+  ],
+  'given-up': [
+    'both',
+    async (page) => {
+      await settle(page);
+      await page.getByRole('radio', { name: /gives it up/ }).check();
     },
   ],
   errors: [
     'both',
     async (page) => {
       await settle(page);
-      await page.getByLabel(/^What happened/).selectOption('paid-back');
+      await page.getByRole('radio', { name: /^I have paid/ }).check();
       await send(page);
     },
   ],

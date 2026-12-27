@@ -8,7 +8,7 @@ import {
   Dialog,
   FormSkeleton,
   LoadError,
-  Select,
+  RadioGroup,
   TextField,
 } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
@@ -73,6 +73,8 @@ export function SettleCreditDialog({
   const [agreed, setAgreed] = useState(false);
   const [wrong, setWrong] = useState<readonly Field[]>([]);
   const [problem, setProblem] = useState<string | null>(null);
+  // Counts the failed answers: each takes focus to its banner once, typing afterwards does not.
+  const [alerts, setAlerts] = useState(0);
   const [pending, setPending] = useState(false);
   const busy = useRef(false);
   // One key per request as sent: a retry after a lost answer keeps it, a changed request does not.
@@ -94,8 +96,8 @@ export function SettleCreditDialog({
     void read();
   }, [read]);
   useEffect(() => {
-    if (problem !== null) alertRef.current?.focus();
-  }, [problem, wrong]);
+    if (alerts > 0) alertRef.current?.focus();
+  }, [alerts]);
 
   const wallet = load.state === 'ready' ? load.wallet : null;
   const known = wallet !== null && decimalsOf(wallet.currency) !== null;
@@ -118,6 +120,11 @@ export function SettleCreditDialog({
               : 'account';
   const canSettle = wallet !== null && stopped === null;
 
+  function alertOf(next: string) {
+    setProblem(next);
+    setAlerts((count) => count + 1);
+  }
+
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy.current || wallet === null || !canSettle || !agreed) return;
@@ -131,8 +138,11 @@ export function SettleCreditDialog({
       ...(isTicket(ticketRef) ? [] : (['ticket'] as const)),
     ];
     setWrong(bad);
-    setProblem(bad.length > 0 ? 'check' : null);
-    if (bad.length > 0) return;
+    if (bad.length > 0) {
+      alertOf('check');
+      return;
+    }
+    setProblem(null);
     const request = {
       promo: wallet.availablePromo,
       refund: wallet.availableRefund,
@@ -168,17 +178,24 @@ export function SettleCreditDialog({
     if (isDefiniteRefusal(result.failure)) key.current = null;
     const failed = failedFields(result.failure).flatMap((path) => FIELD_OF[path] ?? []);
     setWrong(failed);
-    setProblem(failed.length > 0 ? 'check' : walletProblemOf(result.failure, 'settle'));
+    alertOf(failed.length > 0 ? 'check' : walletProblemOf(result.failure, 'settle'));
     if (['wallet.balance-changed', 'wallet.credit-held'].includes(result.failure.code)) {
-      // The new amounts need a new yes.
+      // The new amounts need new answers: what was paid back may no longer be all of it.
       setAgreed(false);
+      setOutcome('');
+      setReference('');
       void read();
     }
   }
 
   const errorOf = (field: Field) =>
     wrong.includes(field) ? t(`settle.error.${field}`) : undefined;
-  const right = (field: Field) => setWrong((now) => now.filter((one) => one !== field));
+  const right = (field: Field) => {
+    const left = wrong.filter((one) => one !== field);
+    setWrong(left);
+    if (left.length === 0) setProblem((now) => (now === 'check' ? null : now));
+  };
+  const refundAmount = wallet === null ? '' : money(wallet.availableRefund);
 
   return (
     <Dialog
@@ -206,7 +223,7 @@ export function SettleCreditDialog({
       }
     >
       <div className="flex flex-col gap-4">
-        {problem === null ? null : (
+        {problem === null || stopped !== null ? null : (
           <div ref={alertRef} tabIndex={-1}>
             <Banner tone="critical">
               {problem === 'check' ? t('credit.check-fields') : t(`error.${problem}`)}
@@ -263,20 +280,22 @@ export function SettleCreditDialog({
             onSubmit={(event) => void submit(event)}
           >
             {!hasRefund ? null : (
-              <Select
+              <RadioGroup
                 name="refundOutcome"
-                label={t('settle.outcome.label')}
-                help={t('settle.outcome.help')}
-                placeholder={t('settle.outcome.placeholder')}
+                legend={t('settle.outcome.legend', { amount: refundAmount })}
+                note={t('settle.outcome.note')}
                 value={outcome}
                 disabled={pending}
                 options={REFUND_OUTCOMES.map((value) => ({
                   value,
                   label: t(`settle.outcome.${value}`),
+                  help: t(`settle.outcome.${value}-help`, { amount: refundAmount }),
                 }))}
                 error={errorOf('outcome')}
-                onChange={(event) => {
-                  setOutcome(event.target.value);
+                onChange={(value) => {
+                  setOutcome(value);
+                  // The customer agreed to the other answer, not to this one.
+                  setAgreed(false);
                   right('outcome');
                 }}
               />
@@ -317,7 +336,11 @@ export function SettleCreditDialog({
             />
             <CheckboxRow
               name="customerAgreed"
-              label={t('settle.agreed')}
+              label={
+                hasRefund && outcome === 'given-up'
+                  ? t('settle.agreed-given-up', { amount: refundAmount })
+                  : t('settle.agreed')
+              }
               checked={agreed}
               disabled={pending}
               onChange={(event) => setAgreed(event.target.checked)}

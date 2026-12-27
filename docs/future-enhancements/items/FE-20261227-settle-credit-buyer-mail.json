@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261227-settle-credit-buyer-mail",
+  "area": "admin",
+  "title": "Email to the buyer and an admin list of settled store credit",
+  "desc": "Publish an ids-only event when store credit is settled and send the buyer an email (text approved by the owner), also when a due deletion erases the address right after. Give admins a list of settlements with ticket, outcome, reference and who settled, behind wallet.credit.view.",
+  "src": "PR 2632, review by Hassan (M2), 27 Dec 2026",
+  "date": "2026-12-27",
+  "trig": "Before the first production caller grants refund credit, or before spendAtCheckout is switched on",
+  "prio": "بالا",
+  "status": "موکول"
+}

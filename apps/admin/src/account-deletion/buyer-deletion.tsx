@@ -26,6 +26,7 @@ export interface ExistingDeletion {
 type Notice =
   | { readonly kind: 'requested'; readonly date: string }
   | { readonly kind: 'cancelled' }
+  | { readonly kind: 'credit-settled' }
   | { readonly kind: 'blocked'; readonly blockers: readonly Blocker[] }
   | { readonly kind: 'error'; readonly problem: string };
 
@@ -66,7 +67,7 @@ export function BuyerDeletion({
   readonly zone?: string;
   /** Opens the settlement of the store credit that blocks the deletion; none: no button. */
   readonly onSettleCredit?: (() => void) | undefined;
-  /** Each new value says that the credit was settled: the blockers shown are out of date. */
+  /** Each new value says that the credit was settled: it blocks no more, other blockers stay. */
   readonly creditSettled?: number;
 }) {
   const t = useTranslations('account-deletion');
@@ -102,7 +103,12 @@ export function BuyerDeletion({
   }, [requestId, onPendingChange]);
 
   useEffect(() => {
-    if (creditSettled > 0) setNotice((now) => (now?.kind === 'blocked' ? null : now));
+    if (creditSettled === 0) return;
+    setNotice((now) => {
+      if (now?.kind !== 'blocked') return now;
+      const blockers = now.blockers.filter((blocker) => blocker.code !== 'wallet-balance');
+      return blockers.length === 0 ? { kind: 'credit-settled' } : { kind: 'blocked', blockers };
+    });
   }, [creditSettled]);
 
   function openDialog() {
@@ -190,6 +196,8 @@ export function BuyerDeletion({
             <Banner tone="success">{t('buyer.requested', { date: notice.date })}</Banner>
           ) : notice.kind === 'cancelled' ? (
             <Banner tone="success">{t('buyer.cancelled')}</Banner>
+          ) : notice.kind === 'credit-settled' ? (
+            <Banner tone="success">{t('buyer.credit-settled')}</Banner>
           ) : notice.kind === 'blocked' ? (
             <Banner tone="critical" title={t('buyer.blocked-title')}>
               <ul className="mt-1 list-disc ps-5">
@@ -198,12 +206,15 @@ export function BuyerDeletion({
                   return line === null ? [] : [<li key={blocker.code}>{line}</li>];
                 })}
               </ul>
-              {onSettleCredit !== undefined &&
-              notice.blockers.some((blocker) => blocker.code === 'wallet-balance') ? (
+              {!notice.blockers.some(
+                (blocker) => blocker.code === 'wallet-balance',
+              ) ? null : onSettleCredit === undefined ? (
+                <p className="mt-2">{t('buyer.settle-credit-who')}</p>
+              ) : (
                 <Button variant="secondary" className="mt-3" onClick={onSettleCredit}>
                   {t('buyer.settle-credit')}
                 </Button>
-              ) : null}
+              )}
             </Banner>
           ) : (
             <Banner tone="critical">

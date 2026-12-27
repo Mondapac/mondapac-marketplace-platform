@@ -60,12 +60,12 @@ An account cannot be deleted while its wallet holds store credit. The customer s
 3. Open the customer's page. In the **More actions** menu, select **Settle store credit…**. The same button shows in the message that says why an account cannot be deleted.
 4. Check the two amounts:
    - **Promotional credit** is credit Mondapac gave. The customer gives it up.
-   - **Credit from refunds** is the customer's own money. Choose **Paid back to the customer** and write the **Payment reference**, or choose **The customer gave it up**.
+   - **Credit from refunds** is the customer's own money. Choose **I have paid it back to the customer** and write the **Payment reference**, or choose **The customer gives it up**. Then they lose that money.
 5. Write the **Support ticket**, tick that the customer agreed, select **Settle** and enter your two-step code.
 
-The customer sees **Store credit settled with you** in their activity. No email is sent, so confirm it in the ticket. A deletion that was waiting for the credit goes on by itself once its waiting period is over. If the customer gets new credit before that, such as cashback, settle again.
+The customer sees **Store credit settled with you** in their activity. No email is sent, so confirm it in the ticket. A deletion that was waiting for the credit goes on by itself once its waiting period is over. If your own attempt to delete the account was refused, start it again after settling. If the customer gets new credit before that, such as cashback, settle again.
 
-Never write a card or bank account number as the payment reference.
+Never write a card or bank account number, a name, a phone number or an email in the payment reference or the ticket field: both are kept after the account is deleted.
 
 ## Find a credit
 
@@ -108,5 +108,5 @@ An order of Omar arrived two days late. Sara opens **Store credit**, selects **G
 | "You cannot see customer names." | Your role may not see customer accounts | Search by ID, or ask a Platform Administrator |
 | A customer shows as eight letters and numbers | Your role may not see names, or the name could not be loaded | Reload the page. The whole ID is in **Details…** |
 | "Some credit is set aside for an order." | An open order holds part of the credit | Finish or cancel that order, then settle the rest |
-| "The balance changed, so nothing was settled." | The customer got or used credit in the meantime | Check the new amounts with the customer, then confirm again |
+| "The balance changed, so nothing was settled." | The customer got or used credit in the meantime | Check the new amounts with the customer. If you already paid money back, compare it with the new amount. Then confirm again |
 | "This customer's wallet is not active" | The wallet was frozen or closed | Ask a Platform Administrator |

@@ -5,6 +5,7 @@
 -- breakage income, as an expiry does; credit from refunds that was paid back outside the wallet goes
 -- to refund clearing. `credit_settlements` says who settled what, for which support ticket.
 -- The CHECKs are only widened and the new column is null everywhere, so every existing row fits.
+-- `journals` is small (store credit has only just begun), so a plain ADD holds its lock for a moment.
 -- Safety: a blocked statement fails instead of queueing.
 SET lock_timeout = '5s';
 SET statement_timeout = '60s';
@@ -51,7 +52,7 @@ ALTER TABLE "wallet"."credit_settlements"
   -- Named exactly when money was paid back. A reference has a letter and no long run of digits, so
   -- a card or bank account number is refused.
   ADD CONSTRAINT "credit_settlements_payment_reference_check" CHECK ((COALESCE("refund_outcome", '') = 'paid-back') = ("payment_reference" IS NOT NULL) AND ("payment_reference" IS NULL OR ("payment_reference" ~ '^[A-Za-z0-9][A-Za-z0-9._#/-]{2,63}$' AND "payment_reference" ~ '[A-Za-z]' AND "payment_reference" !~ '([0-9][._#/-]*){12}'))),
-  ADD CONSTRAINT "credit_settlements_ticket_ref_check" CHECK ("ticket_ref" ~ '^[A-Za-z0-9][A-Za-z0-9._#/-]{0,63}$'),
+  ADD CONSTRAINT "credit_settlements_ticket_ref_check" CHECK ("ticket_ref" ~ '^[A-Za-z0-9][A-Za-z0-9._#/-]{0,63}$' AND "ticket_ref" !~ '([0-9][._#/-]*){12}'),
   ADD CONSTRAINT "credit_settlements_idempotency_key_check" CHECK ("idempotency_key" ~ '^[A-Za-z0-9._:-]{8,128}$'),
   ADD CONSTRAINT "credit_settlements_fingerprint_check" CHECK ("fingerprint" ~ '^[0-9a-f]{64}$');
 
@@ -79,7 +80,8 @@ ALTER TABLE "wallet"."journals" ADD CONSTRAINT "journals_market_id_settlement_id
 
 -- Hand-written, checked at COMMIT: the journals of a settlement are of its own wallet, take exactly
 -- the amounts it says from promotional and from refund lots, and pay them where it says. A journal
--- added to a settlement later would break the sums, so a settlement is complete when it commits.
+-- added to a settlement later would break the sums. That the wallet is emptied (all or nothing) and
+-- that no posting is added to a committed journal later is kept by the application, as for every kind.
 CREATE FUNCTION "wallet"."check_credit_settlement"() RETURNS trigger LANGUAGE plpgsql
   SECURITY INVOKER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
