@@ -282,6 +282,10 @@ export const PayoutAlert = defineSecurityEvent({
       'part-waiting',
       'run-failed',
       'reconcile-failed',
+      // A transfer arrived after its payout was given up as not sent (accounting 1.2).
+      'transfer-after-abandon',
+      // Payouts kept back more than the seller owes: the platform owes the seller money.
+      'seller-owed',
     ] as const),
   },
 });

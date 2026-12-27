@@ -480,7 +480,8 @@ model CommissionPayoutsPayout {
   /// with the approval, on a part that holds a single seller order worth more than the limit.
   aboveLimitReason      String?   @map("above_limit_reason")
 
-  items CommissionPayoutsPayoutItem[]
+  items    CommissionPayoutsPayoutItem[]
+  postings CommissionPayoutsPayoutPosting[]
 
   @@unique([marketId, id, sellerId, currency], map: "payouts_market_id_id_seller_id_currency_key")
   @@index([marketId, state, createdAt(sort: Desc), id(sort: Desc)], map: "payouts_market_id_state_created_at_id_idx")
@@ -488,6 +489,39 @@ model CommissionPayoutsPayout {
   @@index([marketId, createdAt(sort: Desc), id(sort: Desc)], map: "payouts_market_id_created_at_id_idx")
   @@index([marketId, instructingAt], map: "payouts_market_id_instructing_at_idx")
   @@map("payouts")
+  @@schema("commission_payouts")
+}
+
+/// The journal of payout money (accounting 1.2): one balanced row for each time the money of a
+/// payout moves between what is owed to the seller, what is in transit, what the seller owes and the
+/// platform's cash. A debit is positive, a credit negative. Triggers on `payouts` write the kinds
+/// of the payout's own states; the application writes only a transfer that arrived after its payout
+/// ended as not sent, and what Stripe took back of it. Insert-only. The CHECKs, the guard, the
+/// partial indexes and the grants are hand-written in the migration.
+model CommissionPayoutsPayoutPosting {
+  marketId            String   @map("market_id") @db.VarChar(8)
+  payoutId            String   @map("payout_id") @db.Uuid
+  /// payout-instructed | payout-netting | payout-unwound | transfer-settled |
+  /// transfer-after-abandon | late-transfer-returned (CHECK).
+  kind                String
+  /// 1, except for the second and later returns of one late transfer.
+  seq                 Int      @db.SmallInt
+  tenantId            String   @map("tenant_id")
+  sellerId            String   @map("seller_id") @db.Uuid
+  currency            String   @db.Char(3)
+  payableMinor        BigInt   @map("payable_minor")
+  inTransitMinor      BigInt   @map("in_transit_minor")
+  /// Only the two late kinds are a debt no other record knows; the netting kinds repeat what the
+  /// payout says, so the sum of this column over all kinds is not what a seller owes.
+  receivableMinor     BigInt   @map("receivable_minor")
+  cashMinor           BigInt   @map("cash_minor")
+  transferExecutionId String?  @map("transfer_execution_id") @db.Uuid
+  postedAt            DateTime @map("posted_at") @db.Timestamptz(6)
+
+  payout CommissionPayoutsPayout @relation(fields: [marketId, payoutId, sellerId, currency], references: [marketId, id, sellerId, currency], onDelete: NoAction, onUpdate: NoAction, map: "payout_postings_payout_fkey")
+
+  @@id([marketId, payoutId, kind, seq])
+  @@map("payout_postings")
   @@schema("commission_payouts")
 }
 

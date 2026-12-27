@@ -1,0 +1,262 @@
+import { err, ok, parseId } from '@mondapac/shared-kernel';
+import type { CallContext, Id, MarketContext, Result, Temporal } from '@mondapac/shared-kernel';
+import type { EventDelivery } from '../../../platform/events/event-delivery';
+import { PayoutAlert } from '../../../platform/security-events/security-event-catalogue';
+import { PayoutHoldPlaced } from '../domain/audit';
+import type { Payout } from '../domain/payout';
+import type { MoneyView } from './money-view';
+import type { PayoutDependencies } from './payout-dependencies';
+import { settlementOf } from './payout-planning';
+import type { TransferEventFailure, TransferEventOutcome } from './transfer-event';
+
+// A transfer that no payout owns (accounting 1.2; docs/design/domain/commission-payouts.md 4.14).
+// payments fences a send whose answer never came, and the payout ends as NOT_SENT: its seller
+// orders are free and are paid again. When the transfer turns out to have been made after all, the
+// seller has that money twice. The payout stays NOT_SENT; the transfer is posted to the journal as
+// money the seller owes, and the next payouts keep it back. When Stripe takes (part of) the transfer
+// back, that part is posted as returned and is owed no longer.
+
+const TRY_AGAIN = { code: 'commission-payouts.try-again' } as const;
+
+type Applied = Result<TransferEventOutcome, TransferEventFailure>;
+
+/** Runs `work` once for the delivery, in one unit. */
+async function once(
+  deps: PayoutDependencies,
+  context: CallContext,
+  delivery: EventDelivery,
+  work: () => Promise<Applied>,
+): Promise<Applied> {
+  const done = await deps.unitOfWork.runOnce<TransferEventOutcome, TransferEventFailure>(
+    context.market,
+    delivery,
+    work,
+  );
+  if (!done.ok) return done;
+  return ok(done.value.handled ? done.value.value : 'already-handled');
+}
+
+const alert = (
+  deps: PayoutDependencies,
+  context: CallContext,
+  sellerId: Id<'Seller'>,
+  reason: 'transfer-unmatched' | 'transfer-after-abandon' | 'seller-owed',
+) => deps.securityEvents.record(context, PayoutAlert.event({ payload: { sellerId, reason } }));
+
+/** The transfer is not the one any payout asked for: an admin looks, nothing is decided. */
+export const alertTransferUnmatched = (
+  deps: PayoutDependencies,
+  context: CallContext,
+  delivery: EventDelivery,
+  sellerId: Id<'Seller'>,
+): Promise<Applied> =>
+  once(deps, context, delivery, async () => {
+    await alert(deps, context, sellerId, 'transfer-unmatched');
+    return ok('alerted');
+  });
+
+/**
+ * Holds every payout of the seller until an admin has looked: the payout account changed after the
+ * lost send, so the money may have gone to an account that was taken over. One hold per transfer.
+ */
+async function holdForReview(
+  deps: PayoutDependencies,
+  context: CallContext,
+  sellerId: Id<'Seller'>,
+  transferExecutionId: Id<'TransferExecution'>,
+  now: Temporal.Instant,
+): Promise<void> {
+  const id = deps.ids.next<'PayoutHold'>();
+  const placed = await deps.holds.insertIfAbsent(context.market, {
+    id,
+    sellerId,
+    sellerOrderId: null,
+    reason: 'admin-review',
+    origin: 'system',
+    sourceRef: transferExecutionId,
+    placedBy: null,
+    placedAt: now,
+    releasedAt: null,
+    releasedBy: null,
+    releaseReason: null,
+  });
+  if (!placed) return;
+  await deps.audit.record(
+    context,
+    PayoutHoldPlaced.entry(id, {
+      after: {
+        sellerId,
+        sellerOrderId: null,
+        reason: 'admin-review',
+        sourceRef: transferExecutionId,
+      },
+    }),
+  );
+}
+
+/** What payouts have kept back from the seller beyond what the seller owes, now. */
+async function creditOf(
+  deps: PayoutDependencies,
+  market: MarketContext,
+  payout: Payout,
+): Promise<bigint> {
+  const nets = await deps.ledger.netBySellerOrder(market, payout.sellerId, payout.currency);
+  const position = await deps.payouts.position(market, payout.sellerId);
+  return settlementOf(nets, position, payout.currency).credit;
+}
+
+/**
+ * Posts what payments knows about the late transfer of a NOT_SENT payout and the journal does not:
+ * the transfer itself, once, and what Stripe has taken back of it since the last return. An older
+ * event that arrives later finds nothing left to post.
+ */
+async function postLate(
+  deps: PayoutDependencies,
+  context: CallContext,
+  payout: Payout,
+  transfer: { readonly id: Id<'TransferExecution'>; readonly reversed: bigint },
+  accountChanged: boolean,
+): Promise<Applied> {
+  const { market } = context;
+  const now = deps.clock.now();
+  let late = await deps.payouts.findLateTransfer(market, payout.id);
+  if (late !== null && late.transferExecutionId !== transfer.id) {
+    await alert(deps, context, payout.sellerId, 'transfer-unmatched');
+    return ok('alerted');
+  }
+  let posted = false;
+  if (late === null) {
+    await deps.payouts.postLateTransfer(market, payout, transfer.id, now);
+    late = {
+      transferExecutionId: transfer.id,
+      amount: payout.transfer,
+      returned: 0n,
+      returns: 0,
+      postedAt: now,
+    };
+    await alert(deps, context, payout.sellerId, 'transfer-after-abandon');
+    if (accountChanged) await holdForReview(deps, context, payout.sellerId, transfer.id, now);
+    posted = true;
+  }
+  const returned = transfer.reversed - late.returned;
+  if (returned > 0n) {
+    const before = await creditOf(deps, market, payout);
+    await deps.payouts.postLateReturn(market, payout, late, returned, now);
+    // The money was already kept back from a payout: now the platform owes it to the seller.
+    if ((await creditOf(deps, market, payout)) > before) {
+      await alert(deps, context, payout.sellerId, 'seller-owed');
+    }
+    posted = true;
+  }
+  return ok(posted ? 'late-posted' : 'unchanged');
+}
+
+/**
+ * `payments.transfer-changed.v1` for a transfer no payout holds. payments is asked for the transfer
+ * by its id; its instruction key is the payout it was made for.
+ *
+ * - The payout is on its way (`instructing`), or took the transfer meanwhile: its acceptance is
+ *   still committing, so the delivery is retried.
+ * - Nothing was sent, or it is not known yet (refused, abandoned, reserved, sending): nothing to do.
+ * - Executed, and the payout is `not-sent`: the transfer arrived late and is posted.
+ * - Anything that does not agree (no such payout, another seller, amount or currency, a payout that
+ *   was never sent): an alert, and nothing is posted.
+ */
+export async function applyUnownedTransfer(
+  deps: PayoutDependencies,
+  context: CallContext,
+  input: {
+    readonly delivery: EventDelivery;
+    readonly transferExecutionId: Id<'TransferExecution'>;
+    readonly sellerId: unknown;
+  },
+): Promise<Applied> {
+  const { market } = context;
+  const { delivery, transferExecutionId } = input;
+  const seller = typeof input.sellerId === 'string' ? parseId<'Seller'>(input.sellerId) : null;
+  if (seller === null || !seller.ok) return err({ code: 'validation.failed' });
+
+  const transfer = await deps.payments.transferOf(context, transferExecutionId);
+  if (transfer === 'unavailable' || transfer === null) return err(TRY_AGAIN);
+  if (transfer.state !== 'executed' && transfer.state !== 'failed') {
+    return once(deps, context, delivery, () => Promise.resolve(ok('unchanged')));
+  }
+  const unmatched = () => alertTransferUnmatched(deps, context, delivery, seller.value);
+
+  const key = parseId<'Payout'>(transfer.instructionKey);
+  if (!key.ok) return unmatched();
+  const read = await deps.unitOfWork.run(
+    market,
+    async () => ok(await deps.payouts.find(market, key.value)),
+    { readOnly: true },
+  );
+  if (!read.ok) return err(TRY_AGAIN);
+  const payout = read.value;
+  if (payout === null) return unmatched();
+  if (payout.state === 'instructing' || payout.transferExecutionId === transferExecutionId) {
+    return err(TRY_AGAIN);
+  }
+  if (
+    transfer.state === 'failed' ||
+    payout.state !== 'not-sent' ||
+    transfer.sellerId !== payout.sellerId ||
+    seller.value !== payout.sellerId ||
+    transfer.amountMinor !== payout.transfer ||
+    transfer.currency !== payout.currency ||
+    transfer.reversedMinor > payout.transfer
+  ) {
+    return unmatched();
+  }
+
+  // Counted from when the transfer was asked for: the account it went to is the one of that moment.
+  const accountChanged = await deps.payments.accountChangedSince(
+    context,
+    payout.sellerId,
+    payout.instructingAt ?? payout.createdAt,
+  );
+  if (accountChanged === 'unavailable') return err(TRY_AGAIN);
+
+  return once(deps, context, delivery, async () => {
+    // The seller's lock: no payout is planned between the posting and what it changes.
+    const locked = await deps.cursors.lock(market, payout.sellerId);
+    const current = await deps.payouts.find(market, payout.id);
+    if (locked === null || current?.state !== 'not-sent') return err(TRY_AGAIN);
+    return postLate(
+      deps,
+      context,
+      current,
+      { id: transferExecutionId, reversed: transfer.reversedMinor },
+      accountChanged,
+    );
+  });
+}
+
+/** The late transfer of a payout, for an admin. */
+export interface LateTransferView {
+  readonly amount: MoneyView;
+  /** When it was posted, soon after payments learned of it. */
+  readonly postedAt: Temporal.Instant;
+  /** What Stripe took back of it. */
+  readonly returned: MoneyView;
+  /** Of what was taken back, what payouts had already kept back: the platform owes it to the seller. */
+  readonly owedToSeller: MoneyView;
+}
+
+/** Reads the late transfer of a payout inside the caller's open unit; null when there is none. */
+export async function viewLateTransfer(
+  deps: PayoutDependencies,
+  market: MarketContext,
+  payout: Payout,
+): Promise<LateTransferView | null> {
+  if (payout.state !== 'not-sent') return null;
+  const late = await deps.payouts.findLateTransfer(market, payout.id);
+  if (late === null) return null;
+  const credit = late.returned > 0n ? await creditOf(deps, market, payout) : 0n;
+  const { currency } = payout;
+  return {
+    amount: { amountMinor: late.amount, currency },
+    postedAt: late.postedAt,
+    returned: { amountMinor: late.returned, currency },
+    owedToSeller: { amountMinor: credit < late.returned ? credit : late.returned, currency },
+  };
+}

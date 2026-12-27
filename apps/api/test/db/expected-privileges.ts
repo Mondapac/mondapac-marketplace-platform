@@ -911,6 +911,8 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       ],
     },
     'commission_payouts.payout_items': { table: ['INSERT', 'SELECT'], columnUpdate: ['freed_at'] },
+    // The journal of payout money (accounting 1.2): added to and read only.
+    'commission_payouts.payout_postings': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'commission_payouts.payout_schedule_cursors': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: [

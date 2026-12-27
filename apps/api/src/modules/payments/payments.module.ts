@@ -96,6 +96,7 @@ import { ReadFees } from './application/use-cases/read-fees.use-case';
 import { ResolveTransfers } from './application/use-cases/resolve-transfers.use-case';
 import { SyncPayoutSchedules } from './application/use-cases/sync-payout-schedules.use-case';
 import { TransferByKeyQuery } from './application/use-cases/transfer-by-key.use-case';
+import { TransferOfQuery } from './application/use-cases/transfer-of.use-case';
 import { ViewPayoutAccount } from './application/use-cases/view-payout-account.use-case';
 import { ReceiveStripeEvent } from './application/use-cases/receive-stripe-event.use-case';
 import {
@@ -278,6 +279,7 @@ function listUseCaseProvider<U>(type: ListUseCaseClass<U>): FactoryProvider<U> {
     useCaseProvider(DisputeOfQuery),
     useCaseProvider(InstructTransfer),
     useCaseProvider(TransferByKeyQuery),
+    useCaseProvider(TransferOfQuery),
     useCaseProvider(AbandonTransfer),
     useCaseProvider(ResolveTransfers),
     useCaseProvider(DisputesOfOrderQuery),
@@ -411,6 +413,7 @@ function listUseCaseProvider<U>(type: ListUseCaseClass<U>): FactoryProvider<U> {
         DisputesOfOrderQuery,
         CompareOrderCard,
         OpenDisputeAmong,
+        TransferOfQuery,
       ],
       useFactory: (
         readiness: PayoutReadinessQuery,
@@ -421,6 +424,7 @@ function listUseCaseProvider<U>(type: ListUseCaseClass<U>): FactoryProvider<U> {
         orderDisputes: DisputesOfOrderQuery,
         cards: CompareOrderCard,
         openDisputes: OpenDisputeAmong,
+        transfer: TransferOfQuery,
       ) =>
         new PaymentsFacadeImplementation(
           readiness,
@@ -431,6 +435,7 @@ function listUseCaseProvider<U>(type: ListUseCaseClass<U>): FactoryProvider<U> {
           orderDisputes,
           cards,
           openDisputes,
+          transfer,
         ),
     },
     {

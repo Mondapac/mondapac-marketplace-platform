@@ -63,6 +63,7 @@ const detail = (over: Partial<PayoutDetail> = {}): PayoutDetail => ({
   lastBankChangeAt: '2026-09-01T02:00:00.000Z',
   bankChangeKnown: true,
   parts: [],
+  lateTransfer: null,
   limits: {
     perTransfer: aud('500000'),
     todayTotal: aud('1500000'),
@@ -542,6 +543,41 @@ describe('payout detail', () => {
     cleanup();
     mount(detail({ state: 'voided', outcomeCode: 'voided.hold' }));
     expect(screen.getByText('Cancelled because a hold was placed.')).toBeTruthy();
+  });
+
+  it('says that a transfer arrived after the payout was stopped, and what happens with it', () => {
+    const late = (returned: string, owedToSeller: string) =>
+      detail({
+        state: 'not-sent',
+        outcomeCode: 'payout-unwound',
+        lateTransfer: {
+          amount: aud('31000'),
+          postedAt: '2026-10-29T03:00:00.000Z',
+          returned: aud(returned),
+          owedToSeller: aud(owedToSeller),
+        },
+      });
+    mount(detail());
+    expect(screen.queryByText(/^The transfer arrived/)).toBeNull();
+    cleanup();
+
+    mount(late('0', '0'));
+    expect(screen.getByText('The transfer arrived after this payout was stopped')).toBeTruthy();
+    expect(screen.getByText(/^\$310\.00 reached the seller's account/)).toBeTruthy();
+    expect(screen.getByText(/Do not reverse the transfer at Stripe/)).toBeTruthy();
+    expect(screen.queryByText('Stopped before sending. Nothing was sent.')).toBeNull();
+    expect(screen.queryByText(/^Stripe took/)).toBeNull();
+    cleanup();
+
+    mount(late('10000', '4000'));
+    expect(screen.getByText(/^Stripe took back \$100\.00 of it/)).toBeTruthy();
+    expect(screen.getByText(/^\$40\.00 of it had already been taken off/)).toBeTruthy();
+    cleanup();
+
+    mount(late('31000', '0'));
+    expect(screen.getByText(/^Stripe took all of it back/)).toBeTruthy();
+    expect(screen.queryByText(/Do not reverse/)).toBeNull();
+    expect(screen.queryByText(/We owe this/)).toBeNull();
   });
 
   it('reads the payout again after an approval and says so', async () => {

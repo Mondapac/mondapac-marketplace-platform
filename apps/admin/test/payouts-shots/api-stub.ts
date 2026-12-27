@@ -65,6 +65,7 @@ function detail(payoutId: string) {
     accountReadiness: payoutId === id(101) ? 'not-ready' : 'ready',
     lastBankChangeAt: '2026-11-02T03:00:00Z',
     bankChangeKnown: true,
+    lateTransfer: null,
     limits: {
       perTransfer: aud('500000'),
       todayTotal: aud('1500000'),

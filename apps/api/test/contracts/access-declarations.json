@@ -1371,6 +1371,7 @@
   { "name": "payments.same-payout-account", "rule": "system" },
   { "name": "payments.sync-payout-schedules", "rule": "system" },
   { "name": "payments.transfer-by-key", "rule": "system" },
+  { "name": "payments.transfer-of", "rule": "system" },
   {
     "name": "payments.view-payout-account",
     "rule": "permissions",

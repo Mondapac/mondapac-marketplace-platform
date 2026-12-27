@@ -40,6 +40,7 @@ export type {
   PayoutReadiness,
   PaymentsFacade,
   TransferByKeyResult,
+  TransferOfResult,
   TransferRefusalCode,
   TransferState,
 } from './payments.facade';

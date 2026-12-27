@@ -375,6 +375,7 @@ describe('Payouts list: money actions', () => {
     lastBankChangeAt: null,
     bankChangeKnown: true,
     parts: [],
+    lateTransfer: null,
     limits: null,
     ...over,
   });

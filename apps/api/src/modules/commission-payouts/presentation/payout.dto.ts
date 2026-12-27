@@ -184,6 +184,19 @@ class PayoutLimitsBody {
   transferAboveLimit!: boolean;
 }
 
+export class LateTransferBody {
+  @ApiProperty({ type: MoneyBody }) amount!: MoneyBody;
+  @ApiProperty({ format: 'date-time' }) postedAt!: string;
+  @ApiProperty({ type: MoneyBody, description: 'What Stripe took back of it so far.' })
+  returned!: MoneyBody;
+  @ApiProperty({
+    type: MoneyBody,
+    description:
+      'What payouts had already kept back of the part that was taken back: owed to the seller.',
+  })
+  owedToSeller!: MoneyBody;
+}
+
 export class PayoutDetailBody extends PayoutRowBody {
   @ApiProperty({ type: PayoutApprovalBody, nullable: true }) approval!: PayoutApprovalBody | null;
   @ApiProperty({ type: [PayoutItemBody] }) items!: PayoutItemBody[];
@@ -205,6 +218,14 @@ export class PayoutDetailBody extends PayoutRowBody {
   bankChangeKnown!: boolean;
   @ApiProperty({ type: [PayoutPartBody], description: 'Empty for a payout of one transfer.' })
   parts!: PayoutPartBody[];
+  @ApiProperty({
+    type: LateTransferBody,
+    nullable: true,
+    description:
+      'The transfer that reached the seller after this payout was given up as not sent. The seller ' +
+      'owes it, and the next payouts keep it back.',
+  })
+  lateTransfer!: LateTransferBody | null;
   @ApiProperty({ type: PayoutLimitsBody, nullable: true }) limits!: PayoutLimitsBody | null;
 }
 
@@ -293,6 +314,15 @@ export const payoutDetailBody = (view: PayoutDetailView): PayoutDetailBody => ({
   lastBankChangeAt: view.lastBankChangeAt === null ? null : instant(view.lastBankChangeAt),
   bankChangeKnown: view.bankChangeKnown,
   parts: view.parts.map((part) => ({ ...part, transfer: money(part.transfer) })),
+  lateTransfer:
+    view.lateTransfer === null
+      ? null
+      : {
+          amount: money(view.lateTransfer.amount),
+          postedAt: instant(view.lateTransfer.postedAt),
+          returned: money(view.lateTransfer.returned),
+          owedToSeller: money(view.lateTransfer.owedToSeller),
+        },
   limits:
     view.limits === null
       ? null

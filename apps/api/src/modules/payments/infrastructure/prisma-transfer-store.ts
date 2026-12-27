@@ -72,6 +72,13 @@ export class PrismaTransferStore implements TransferStore {
     return row === null ? null : toRecord(row);
   }
 
+  async findById(market: MarketContext, id: string) {
+    const row = await this.prisma.tx(market).paymentsTransferExecution.findFirst({
+      where: { marketId: market.marketId, id },
+    });
+    return row === null ? null : toRecord(row);
+  }
+
   async findManyByKey(market: MarketContext, instructionKeys: readonly string[]) {
     if (instructionKeys.length === 0) return [];
     const rows = await this.prisma.tx(market).paymentsTransferExecution.findMany({

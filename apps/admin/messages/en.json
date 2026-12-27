@@ -19665,6 +19665,15 @@
     "tab": {},
     "empty": {},
     "col": {},
+    "late": {
+      "title": "The transfer arrived after this payout was stopped",
+      "arrived": "{amount} reached the seller's account. We found out on {when}.",
+      "kept-back": "The seller now owes this money, and it is taken off the next payouts. Do not reverse the transfer at Stripe.",
+      "returned": "Stripe took back {amount} of it. The seller does not owe that part.",
+      "returned-all": "Stripe took all of it back, so the seller owes nothing for it.",
+      "owed": "{amount} of it had already been taken off a payout. We owe this to the seller, and it is not paid automatically.",
+      "outcome": "Stopped before sending, but the transfer arrived later."
+    },
     "parts": {
       "title": "Parts of this payout",
       "note": "The seller is owed more than one transfer may carry, so the payout goes in parts, one after the other, oldest orders first. One approval covers all parts.",
