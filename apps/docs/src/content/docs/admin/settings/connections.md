@@ -40,22 +40,22 @@ A key that the service refuses is not saved. If the service does not answer, not
 
 Each service has its own switch. For ABN Lookup it is **Check ABNs automatically** in **Settings**, **Seller sign-up**. It is off until you turn it on. The column **On or off** shows it. Mapbox maps has no switch: it says **Always on**.
 
+The other way round works too: a service can be on without a key. Then nothing is checked until you add one, and the checks start when it is saved.
+
 ## The Mapbox tokens
 
-Mapbox maps has two tokens, one for the buyer site and one for this panel. A browser needs them to draw a map, so every visitor can see them. Two things keep them safe:
+Mapbox maps has two tokens, one for the buyer site and one for this panel. A browser needs them to draw a map, so anyone who can open the map can see its token. Two things keep them safe:
 
 - Use only a **public** token. It starts with **pk.** A secret token (**sk.**) cannot be saved here.
 - In Mapbox, limit each token to the address of its site under **URL restrictions**. You can use one token for both if it allows both addresses.
 
-A **style** is the look of a map. Leave the three styles blank for the standard ones.
+A **style** is the look of a map. Leave the three styles blank for the standard ones. To go back to a standard style later, enter its address, for example `mapbox://styles/mapbox/streets-v12`.
 
 **Test and save** asks Mapbox whether the tokens are valid. It cannot see which addresses they allow. So open **Seller map** and **Deliver to** once after you saved.
 
 Until you save tokens here, the maps use the tokens a developer set on the server, if there are any. The status still says **Not set**. After the first save only the tokens of this page count. Without a token both maps still work, but are drawn without streets.
 
 A new token is on the maps within about half a minute. A page that is already open keeps the old one until it is loaded again.
-
-The other way round works too: a service can be on without a key. Then nothing is checked until you add one, and the checks start when it is saved.
 
 ## What each status means
 
@@ -103,7 +103,7 @@ On Monday you register with ABN Lookup and get a GUID that ends in **89cd**. You
 | --- | --- | --- |
 | "Key refused. Nothing was saved." | The service does not know this key | Compare it with the email of the service and paste it again |
 | "ABN Lookup did not answer, so we could not test the key" | The service is down, or our server cannot reach it | Try again later, or select **Save without a test** |
-| "Mapbox maps refused the key" | One of the two tokens is not valid. Mapbox does not say which address it allows, and we do not say which of the two it was | Copy both again from Mapbox |
+| "Mapbox refused at least one of the two tokens" | One of the two tokens is not valid. Mapbox does not say which address it allows, and we do not say which of the two it was | Copy both again from Mapbox |
 | The map has no streets after you saved a token | The token does not allow the address of this site | Add the address to the token in Mapbox |
 | "Someone changed this first" | Another admin saved a change while your page was open | Look at what is saved now, then try again |
 | "Too many tests" | There is a limit for tests in one hour | Wait for the time the message names |

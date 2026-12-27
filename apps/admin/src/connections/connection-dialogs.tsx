@@ -209,7 +209,7 @@ export function PublicValue({ label, value }: { readonly label: string; readonly
   }
   return (
     <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
-      <bdi dir="ltr" className="min-w-0 text-sm wrap-anywhere">
+      <bdi dir="ltr" className="min-w-0 font-mono text-sm wrap-anywhere">
         {value}
       </bdi>
       <Button
@@ -224,12 +224,14 @@ export function PublicValue({ label, value }: { readonly label: string; readonly
   );
 }
 
-/** "ends in 41c7", or nothing for a set whose characters may not be shown. */
+/**
+ * "ends in 41c7", or nothing: the characters may not be shown, or the service has several values and
+ * these could be of one that did not change.
+ */
 export const hintOf = (
   fields: Connection['fields'],
   hints: Readonly<Record<string, string | null>> | null,
-): string | null =>
-  fields.map(({ code }) => hints?.[code] ?? null).find((hint) => hint !== null) ?? null;
+): string | null => (fields.length === 1 ? (hints?.[fields[0]!.code] ?? null) : null);
 
 export function RestoreDialog({
   connection,
@@ -249,19 +251,9 @@ export function RestoreDialog({
     },
     onOutdated,
   );
-  const inUse = connection.source === 'panel' ? connection.fields : [];
-  // With several keys, name one that the restore changes.
-  const changed = inUse.find(
-    ({ code, hint }) =>
-      hint !== null &&
-      (connection.restorableHints?.[code] ?? null) !== null &&
-      hint !== connection.restorableHints?.[code],
-  );
-  const now = changed?.hint ?? inUse.find(({ hint }) => hint !== null)?.hint ?? null;
-  const before = hintOf(
-    changed === undefined ? connection.fields : [changed],
-    connection.restorableHints,
-  );
+  const inUse = Object.fromEntries(connection.fields.map(({ code, hint }) => [code, hint]));
+  const now = connection.source === 'panel' ? hintOf(connection.fields, inUse) : null;
+  const before = hintOf(connection.fields, connection.restorableHints);
   return (
     <Dialog
       open

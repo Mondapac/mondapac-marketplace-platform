@@ -105,7 +105,7 @@ export class AdminConnectionsController {
     summary: 'The Connections page (admin)',
     description:
       'Needs settings.connections.view. Each outside service, where its values come from and the ' +
-      'last four characters where they may be shown. Never a value.',
+      'last four characters where they may be shown. Only a `public` value is given whole.',
   })
   @ApiOkResponse({ type: ConnectionsBody })
   @ApiUnauthorizedResponse(UNAUTHORIZED)

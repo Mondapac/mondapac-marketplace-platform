@@ -16,7 +16,7 @@ const API = {
 const state = vi.hoisted(() => ({
   live: true,
   api: true,
-  answer: { kind: 'failed' } as ApiRead<unknown>,
+  answer: { kind: 'failed' },
   options: [] as unknown[],
 }));
 
@@ -134,6 +134,8 @@ describe('the street map of the Deliver to modal', () => {
     for (const options of state.options) {
       const { share } = options as { share: (answer: ApiRead<unknown>) => boolean };
       expect(share({ kind: 'failed' })).toBe(true);
+      // One visitor's own limit says nothing about the others.
+      expect(share({ kind: 'failed', status: 429 })).toBe(false);
       expect(options).toMatchObject({ timeoutMs: expect.any(Number) as number });
     }
     state.options = [];

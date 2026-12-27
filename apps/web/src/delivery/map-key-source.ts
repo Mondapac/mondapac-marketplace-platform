@@ -5,8 +5,13 @@ import type { KeepRule } from '../storefront/page-read-cache.ts';
 import { mapConfig, parseMapConfig, type MapConfig } from './map-config.ts';
 
 const MAP_KEY = 'shipping/map-key';
-/** A failure is kept too: it means "off", and a slow API then holds up a page only once in a while. */
-const keep: KeepRule = () => true;
+/**
+ * A failure is kept too: it means "off", and a slow API then holds up a page only once in a while. Not
+ * a 429: the API counts each visitor, and one who asked too often must not turn the map off for all.
+ */
+const keep: KeepRule = (answer) => !(answer.kind === 'failed' && answer.status === 429);
+/** A refused token is logged once, not at every page. */
+let refused: string | null = null;
 
 /** The site's own configuration; a malformed one (start-up already refused it) reads as none. */
 function ownMap(): MapConfig | null {
@@ -29,7 +34,8 @@ function savedMap(body: unknown): MapConfig | null {
       MAPBOX_SEARCH_TOKEN: process.env['MAPBOX_SEARCH_TOKEN'],
     });
   } catch {
-    console.log(JSON.stringify({ msg: 'storefront.map-key.refused' }));
+    if (refused !== token) console.log(JSON.stringify({ msg: 'storefront.map-key.refused' }));
+    refused = token;
     return null;
   }
 }

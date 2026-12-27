@@ -43718,6 +43718,7 @@
         "about": "Draws the streets under two maps: Deliver to on the buyer site, and Seller map in this panel.",
         "without": "Without tokens, both maps are drawn without streets.",
         "not-set": "No token is saved here yet. If the server has its own tokens, the maps use those. If not, they are drawn without streets.",
+        "refused": "Mapbox refused at least one of the two tokens. Nothing was changed.",
         "get-key": "Get the tokens from Mapbox",
         "cancel-key": "Delete the token at Mapbox",
         "field": {
@@ -43730,7 +43731,7 @@
           "panel-token": {
             "label": "Admin panel token",
             "new": "New admin panel token",
-            "help": "A public token. In Mapbox, limit it to the address of this panel. It can be the same token if that one allows both addresses.",
+            "help": "A public token. It starts with pk. In Mapbox, limit it to the address of this panel. It can be the same token if that one allows both addresses.",
             "placeholder": "pk."
           },
           "site-style": {

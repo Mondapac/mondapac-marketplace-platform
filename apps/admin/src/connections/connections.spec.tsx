@@ -214,10 +214,28 @@ describe('a service with values that are no secret', () => {
     press('Test and save');
     // One of the two was refused; which one is not known, so neither is marked.
     expect(
-      await screen.findByText('Mapbox maps refused the key. Nothing was changed.'),
+      await screen.findByText(
+        'Mapbox refused at least one of the two tokens. Nothing was changed.',
+      ),
     ).toBeTruthy();
     expect(screen.queryByText(/^Key refused\. Nothing was saved/)).toBeNull();
     unmount();
+    // Of several values no last four are named: they could be of one that did not change.
+    const saved = {
+      ...maps,
+      source: 'panel' as const,
+      reason: null,
+      lastAction: 'replaced' as const,
+    };
+    const both = mount({
+      ...saved,
+      restorableUntil: SAVED.restorableUntil,
+      restorableHints: { 'site-token': '8d02', 'panel-token': '9e13' },
+    });
+    expect(screen.getByText('Previous key')).toBeTruthy();
+    press('Restore');
+    expect(screen.getByText('The previous key is used again. We test it first.')).toBeTruthy();
+    both.unmount();
     // Once it was taken away here, the server's tokens no longer count.
     mount({ ...maps, reason: 'removed', lastAction: 'removed', version: 2 });
     expect(screen.getByText('Without tokens, both maps are drawn without streets.')).toBeTruthy();

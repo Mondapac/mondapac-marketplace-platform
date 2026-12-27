@@ -23,9 +23,11 @@ export function useConnectionProblem(service: string): (failure: ApiFailure) => 
   return (failure) => {
     if (failure.status === 401) window.location.assign('/session-ended');
     const code = connectionProblemOf(failure);
+    const own = `service.${service}.refused`;
     return {
       code,
-      text: t(`error.${code}`, {
+      // A service with several keys says so in its own words.
+      text: t(code === 'refused' && t.has(own) ? own : `error.${code}`, {
         service: t(`service.${service}.name`),
         minutes: waitMinutes(failure),
       }),
@@ -103,10 +105,9 @@ export function useConnectionValues({
       return;
     }
     const found = problemOf(failure);
-    const entered = connection.fields.filter(({ code }) => values[code] !== undefined);
-    // The service does not say which of several values it refused.
-    if (found.code === 'refused' && entered.length < 2) {
-      setFieldErrors({ [(entered[0] ?? connection.fields[0]!).code]: 'refused' });
+    // The whole set was tested, saved values too: with several, which one was refused is not known.
+    if (found.code === 'refused' && connection.fields.length === 1) {
+      setFieldErrors({ [connection.fields[0]!.code]: 'refused' });
       return;
     }
     setProblem(found);
