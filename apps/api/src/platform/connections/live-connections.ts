@@ -88,21 +88,18 @@ export class LiveConnections implements Connections, OnModuleInit, OnModuleDestr
    * the running one may have read before the caller's change; all such calls share that next round.
    */
   refresh(): Promise<void> {
-    if (this.#running === null) return this.#round();
-    this.#queued ??= this.#running.then(() => {
-      this.#queued = null;
-      return this.#round();
-    });
-    return this.#queued;
+    if (this.#running === null) return (this.#running = this.#roundAfter(Promise.resolve()));
+    return (this.#queued ??= this.#roundAfter(this.#running));
   }
 
-  #round(): Promise<void> {
-    this.#running = Promise.all(this.deps.hosted.all().map((market) => this.#follow(market))).then(
-      () => {
-        this.#running = null;
-      },
-    );
-    return this.#running;
+  #roundAfter(before: Promise<void>): Promise<void> {
+    return before
+      .then(() => Promise.all(this.deps.hosted.all().map((market) => this.#follow(market))))
+      .then(() => {
+        // In one step, so that no call in between starts a round beside the queued one.
+        this.#running = this.#queued;
+        this.#queued = null;
+      });
   }
 
   /** Reads one Market's rows; what is switched off counts at once, and each opened set as it is read. */
@@ -139,7 +136,8 @@ export class LiveConnections implements Connections, OnModuleInit, OnModuleDestr
       }
     }
     this.#held.set(market.marketId, next);
-    for (const open of moved) await open();
+    // Together: one that waits for the key service does not hold up the others or the next round.
+    await Promise.all(moved.map((open) => open()));
   }
 
   async #open(

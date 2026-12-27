@@ -301,27 +301,27 @@ describe.each(TEST_MARKETS)('connections in market %s (database)', (code) => {
       ...[where.marketId, where.tenantId, service, ids.next(), ADMIN],
     ];
     await app.query(insert, row(market));
-    await refused(app, insert, row(other), UNIQUE!);
+    await refused(app, insert, row(other), UNIQUE);
   });
 
   it('never changes an entered set, whoever asks, and erases it whole or not at all', async () => {
     const id = await addDraft();
     await change('saved', id);
     const update = (assignment: string) => `UPDATE ${VALUES} SET ${assignment} WHERE id = $1`;
-    await refused(app, update(`hints = '{}'`), [id], NO_PRIVILEGE!);
-    await refused(owner, update(`hints = '{}'`), [id], RESTRICT!);
-    await refused(app, update(`sealed_fields = '{"guid":"other"}'`), [id], RESTRICT!);
-    await refused(app, update(`applied_at = now()`), [id], RESTRICT!);
+    await refused(app, update(`hints = '{}'`), [id], NO_PRIVILEGE);
+    await refused(owner, update(`hints = '{}'`), [id], RESTRICT);
+    await refused(app, update(`sealed_fields = '{"guid":"other"}'`), [id], RESTRICT);
+    await refused(app, update(`applied_at = now()`), [id], RESTRICT);
     const erase = 'wrapped_key = NULL, wrapping_key_id = NULL, sealed_fields = NULL';
     // In force: neither the application nor the owner can empty it.
     for (const client of [app, owner]) {
-      await refused(client, update(`${erase}, erased_at = now()`), [id], RESTRICT!);
+      await refused(client, update(`${erase}, erased_at = now()`), [id], RESTRICT);
     }
     await change('removed', null);
-    await refused(app, update('wrapped_key = NULL, erased_at = now()'), [id], CHECK!);
-    await refused(app, update('erased_at = now()'), [id], CHECK!);
+    await refused(app, update('wrapped_key = NULL, erased_at = now()'), [id], CHECK);
+    await refused(app, update('erased_at = now()'), [id], CHECK);
     await app.query(update(`${erase}, erased_at = now()`), [id]);
-    await refused(app, update('expires_at = NULL'), [id], RESTRICT!);
+    await refused(app, update('expires_at = NULL'), [id], RESTRICT);
   });
 
   it('moves one version at a time, and a leaked connection keeps nothing', async () => {
@@ -329,17 +329,17 @@ describe.each(TEST_MARKETS)('connections in market %s (database)', (code) => {
     await change('saved', id);
     const update = (assignment: string) => `UPDATE ${CONNECTIONS} SET ${assignment}
       WHERE service = $1`;
-    await refused(app, update('version = version + 2'), [service], RESTRICT!);
-    await refused(app, update('updated_at = now()'), [service], RESTRICT!);
-    await refused(app, update(`scope = 'site'`), [service], NO_PRIVILEGE!);
-    await refused(owner, update(`scope = 'site', version = version + 1`), [service], RESTRICT!);
-    await refused(app, update(`version = version + 1, last_action = 'removed'`), [service], CHECK!);
+    await refused(app, update('version = version + 2'), [service], RESTRICT);
+    await refused(app, update('updated_at = now()'), [service], RESTRICT);
+    await refused(app, update(`scope = 'site'`), [service], NO_PRIVILEGE);
+    await refused(owner, update(`scope = 'site', version = version + 1`), [service], RESTRICT);
+    await refused(app, update(`version = version + 1, last_action = 'removed'`), [service], CHECK);
     await refused(
       app,
       update(`version = version + 1, last_action = 'leaked', previous_value_id = current_value_id,
         current_value_id = NULL`),
       [service],
-      CHECK!,
+      CHECK,
     );
   });
 
@@ -348,8 +348,8 @@ describe.each(TEST_MARKETS)('connections in market %s (database)', (code) => {
       current_value_id = $2, previous_value_id = NULL WHERE service = $1`;
     await change('saved', await addDraft());
     const open = await addDraft({ seenVersion: 1 });
-    await refused(app, point, [service, open], RESTRICT!);
-    await refused(owner, point, [service, open], RESTRICT!);
+    await refused(app, point, [service, open], RESTRICT);
+    await refused(owner, point, [service, open], RESTRICT);
     const strange = await addDraft({ service: `${service}-b` });
     await app.query(`UPDATE ${VALUES} SET applied_at = now(), expires_at = NULL WHERE id = $1`, [
       strange,
@@ -360,12 +360,12 @@ describe.each(TEST_MARKETS)('connections in market %s (database)', (code) => {
   it('deletes nothing and rewrites no history, not even as the owner', async () => {
     await change('saved', await addDraft());
     for (const table of [VALUES, CONNECTIONS, HISTORY]) {
-      await refused(app, `DELETE FROM ${table} WHERE service = $1`, [service], NO_PRIVILEGE!);
-      await refused(owner, `DELETE FROM ${table} WHERE service = $1`, [service], RESTRICT!);
-      await refused(owner, `TRUNCATE ${table} CASCADE`, [], RESTRICT!);
+      await refused(app, `DELETE FROM ${table} WHERE service = $1`, [service], NO_PRIVILEGE);
+      await refused(owner, `DELETE FROM ${table} WHERE service = $1`, [service], RESTRICT);
+      await refused(owner, `TRUNCATE ${table} CASCADE`, [], RESTRICT);
     }
     const rewrite = `UPDATE ${HISTORY} SET action = 'restored' WHERE service = $1`;
-    await refused(app, rewrite, [service], NO_PRIVILEGE!);
-    await refused(owner, rewrite, [service], RESTRICT!);
+    await refused(app, rewrite, [service], NO_PRIVILEGE);
+    await refused(owner, rewrite, [service], RESTRICT);
   });
 });

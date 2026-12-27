@@ -41,8 +41,8 @@ CREATE TABLE "platform"."service_connection_values" (
 -- An erased or replaced row version still holds the old sealed values until a vacuum: clean up after
 -- the first one. The tables are tiny, so this costs nothing.
 WITH (
-  autovacuum_vacuum_scale_factor = 0, autovacuum_vacuum_threshold = 1,
-  toast.autovacuum_vacuum_scale_factor = 0, toast.autovacuum_vacuum_threshold = 1
+  autovacuum_vacuum_scale_factor = 0, autovacuum_vacuum_threshold = 0,
+  toast.autovacuum_vacuum_scale_factor = 0, toast.autovacuum_vacuum_threshold = 0
 );
 
 -- What the pointers below refer to, so that a pointer never names another service's set.

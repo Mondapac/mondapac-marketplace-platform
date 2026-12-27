@@ -5,7 +5,7 @@
   "desc": "A service with one set of keys for the whole site can be saved only on a stack that hosts one Market, because a permission of one Market must not change another's. Add a permission of the whole stack and use it for these services.",
   "src": "Connections PR 1, ADR-0080",
   "date": "2026-12-27",
-  "trig": "Before a stack hosts a second Market",
+  "trig": "Before a stack hosts a second Market, or before the first site-wide service on a stack with two Markets",
   "prio": "متوسط",
   "status": "موکول"
 }

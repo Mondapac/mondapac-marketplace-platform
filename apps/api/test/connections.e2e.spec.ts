@@ -223,9 +223,9 @@ describe.each(TEST_MARKETS)('connections over HTTP in market %s', (code) => {
       expect(done.status).toBe(200);
     };
 
-    await save(FIRST!, 0);
+    await save(FIRST, 0);
     expect(inUse()).toBe(FIRST);
-    await save(SECOND!, 1);
+    await save(SECOND, 1);
     expect(inUse()).toBe(SECOND);
 
     const page = await call('get', '', headers);
@@ -304,7 +304,7 @@ describe.each(TEST_MARKETS)('connections over HTTP in market %s', (code) => {
     expect(logLines.some((line) => JSON.stringify(line).includes('connections.opened'))).toBe(true);
     for (const [place, held] of Object.entries(seen)) {
       const text = inspect(held, { depth: 20, maxStringLength: null, maxArrayLength: null });
-      for (const secret of [FIRST!, SECOND!, WRONG, wrappingKey]) {
+      for (const secret of [FIRST, SECOND, WRONG, wrappingKey]) {
         expect([place, text.includes(secret)]).toEqual([place, false]);
       }
     }
