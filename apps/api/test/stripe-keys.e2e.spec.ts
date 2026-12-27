@@ -12,6 +12,12 @@ import {
   STRIPE_TRANSFER_GATEWAY,
   type StripeTransferGateway,
 } from '../src/modules/payments/application/ports/transfer-gateway';
+import {
+  STRIPE_MONEY_READER,
+  type StripeMoneyReader,
+} from '../src/modules/payments/application/ports/stripe-money-reader';
+import { PROVIDER_MODE } from '../src/modules/commission-payouts/application/ports/provider-mode';
+import type { ProviderMode } from '../src/modules/commission-payouts/domain/provider-mode';
 import { CLOCK } from '../src/platform/clock/clock.module';
 import { ConnectionValues } from '../src/platform/connections/connection-values';
 import {
@@ -143,6 +149,36 @@ describe.each(TEST_MARKETS)('the Stripe keys in market %s', (code) => {
     } finally {
       fetched.mockRestore();
     }
+  });
+
+  it('checks the money with the key of now, and is not run without one', async () => {
+    const sent: unknown[] = [];
+    const fetched = jest.spyOn(globalThis, 'fetch').mockImplementation((_url, init) => {
+      sent.push((init?.headers as Record<string, string>).Authorization);
+      return Promise.resolve(new Response('{}', { status: 401 }));
+    });
+    try {
+      const money = app.get<StripeMoneyReader>(STRIPE_MONEY_READER);
+      const silent = (reason: string) => ({ kind: 'silent', reason });
+      expect(await money.refund('re_canary01')).toEqual(silent('provider-unavailable'));
+      keys = { 'secret-key': 'sk_test_replaced0123' };
+      expect(await money.refund('re_canary01')).toEqual(silent('provider-unavailable'));
+      keys = 'removed';
+      expect(await money.refund('re_canary01')).toEqual(silent('no-key'));
+      expect(sent).toEqual([`Bearer ${KEY}`, 'Bearer sk_test_replaced0123']);
+    } finally {
+      fetched.mockRestore();
+    }
+  });
+
+  it('links a case to the mode of Stripe that the key of now belongs to', () => {
+    const mode = app.get<() => ProviderMode>(PROVIDER_MODE);
+    expect(mode()).toBe('test');
+    // No page takes such a key today; the link would follow it at once.
+    keys = { 'secret-key': 'sk_live_canary0123' };
+    expect(mode()).toBe('live');
+    keys = 'removed';
+    expect(mode()).toBe('test');
   });
 
   it('takes events of the new secret and of the one before it, and none once they are gone', async () => {

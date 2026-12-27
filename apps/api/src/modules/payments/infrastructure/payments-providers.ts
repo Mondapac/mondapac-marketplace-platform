@@ -102,9 +102,9 @@ export const paymentsProviders: readonly FactoryProvider[] = [
   },
   {
     provide: STRIPE_MONEY_READER,
-    inject: [APP_CONFIG],
-    useFactory: (config: AppConfig): StripeMoneyReader =>
-      new StripeMoneyApiReader(config.stripeSecretKey),
+    inject: [CONNECTIONS],
+    useFactory: (connections: Connections): StripeMoneyReader =>
+      new StripeMoneyApiReader(stripeKeysFrom(connections).secretKey),
   },
   {
     provide: STRIPE_DISPUTE_READER,
