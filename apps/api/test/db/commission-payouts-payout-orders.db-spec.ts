@@ -78,7 +78,7 @@ describe.each(TEST_MARKETS)('the orders of a payout in market %s (database)', (c
     sellerOrderId,
     orderLineId: ids.next<'OrderLine'>(),
     kind,
-    amount: money(amount, of as 'AUD'),
+    amount: money(amount, of),
     rateBps: kind.endsWith('commission') ? 1500 : null,
     baseAmount: kind.endsWith('commission') ? 10000n : null,
     sourceId: kind.startsWith('refund') ? ids.next<'Refund'>() : null,

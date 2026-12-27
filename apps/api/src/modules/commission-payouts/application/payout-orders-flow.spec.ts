@@ -360,7 +360,7 @@ describe.each([['AU'], ['ZZ']] as const)('the orders of a payout in market %s', 
     });
     store({
       split: { id: id(0x71), partNo: 2, partCount: 3, total: 90000n, limit: 40000n },
-    } as Partial<Payout>);
+    });
     expect(must(await viewOwnPayout(deps, seller, { payoutId: PAYOUT }))).toMatchObject({
       part: { no: 2, count: 3 },
     });
