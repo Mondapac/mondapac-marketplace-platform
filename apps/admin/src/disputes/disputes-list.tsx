@@ -41,6 +41,7 @@ import {
   VIEWS,
   defaultDirection,
   filterCount,
+  type DuePreset,
   type FilterField,
   type Filters,
   type DisputeListPage,
@@ -109,6 +110,7 @@ export function DisputesList({
   zone,
   csrfToken,
   initialView = 'all',
+  initialDue = null,
   sellerId = null,
 }: {
   /** The Market's "List paging" setting, Previous and next when it could not be read. */
@@ -123,6 +125,8 @@ export function DisputesList({
   readonly csrfToken: string;
   /** The view a link opens (`?status=`), All by default. */
   readonly initialView?: View;
+  /** The Evidence due filter a link opens (`?due=`); its chip can be removed like any other. */
+  readonly initialDue?: DuePreset | null;
   /** One seller's cases, from a link; shown as a chip that can be removed. */
   readonly sellerId?: string | null;
 }) {
@@ -133,7 +137,12 @@ export function DisputesList({
   const locale = useLocale();
   const router = useRouter();
   const list = useSuperListQuery<Query>({
-    defaultQuery: { ...DEFAULT_QUERY, view: initialView, sellerId },
+    defaultQuery: {
+      ...DEFAULT_QUERY,
+      view: initialView,
+      filters: initialDue === null ? {} : { evidenceDue: initialDue },
+      sellerId,
+    },
     forView,
     withView,
     searchOf,

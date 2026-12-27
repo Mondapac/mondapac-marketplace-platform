@@ -393,3 +393,16 @@ Every accounting list, badge and payout-run read was measured on large synthetic
 added, `dispute_cases (market_id, order_id)`: the seller filter, the store search and the order search
 of the Disputes list use it. The numbers, the indexes not added and the size at which to measure again:
 docs/design/data/commission-payouts.md 6.3.
+
+## Links and menu counters of the accounting pages (accounting PR 0.3, 2026-12-27)
+
+- **Stripe Dashboard link of a case.** `GET commission-payouts/admin/disputes/:id` answers `providerMode` (`test` or
+  `live`), from the platform's Stripe key (`PROVIDER_MODE`, the same rule as the payout prerequisites). The panel builds
+  the link from it and never guesses. The key itself is never answered. Whoever moves the key out of the environment
+  binds `PROVIDER_MODE` and the payout prerequisites to the new place together.
+- **Menu counters** of Payouts, Disputes and Store credit come from the work queue's one read (dashboard notes).
+- **Links open what they count:** `/disputes?view=needs-response&due=next-24-hours` and
+  `/payout-accounts?status=restricted`. `due` takes the values of the panel's Evidence due filter.
+- **One name:** the panel calls the page and the thing "Seller accounts" and "Seller account". The seller panel keeps
+  "Payout account": there it is the seller's own.
+- **Release:** API before the admin panel; without the field the panel opens the test Dashboard, as before.

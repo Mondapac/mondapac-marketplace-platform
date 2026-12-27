@@ -141,8 +141,8 @@ export function DisputeRateCard({ source, allowed }: CardProps) {
     icon: 'shield-check' as const,
     tile: 'slate' as const,
     scope: t('disputes.scope'),
-    // The key that shows the figure also opens the list.
-    href: '/disputes',
+    // The key that shows the figure also opens the list: every case, as the rate counts them all.
+    href: '/disputes?view=all',
   };
   return (
     <Slot
