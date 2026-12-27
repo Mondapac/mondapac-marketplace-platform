@@ -49,6 +49,7 @@ describe('the tax on the commission is written in one place', () => {
       `${INFRASTRUCTURE}/prisma-admin-dispute-list.reader.ts`,
       `${INFRASTRUCTURE}/prisma-commission-preview.reader.ts`,
       `${INFRASTRUCTURE}/prisma-dispute.repository.ts`,
+      `${INFRASTRUCTURE}/prisma-held-money.reader.ts`,
       `${INFRASTRUCTURE}/prisma-ledger-report.reader.ts`,
       store,
       `${INFRASTRUCTURE}/prisma-market-ledger.reader.ts`,

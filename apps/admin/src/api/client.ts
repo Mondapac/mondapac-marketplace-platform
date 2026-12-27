@@ -53,6 +53,8 @@ export interface ApiFailure {
     readonly rows?: number;
     /** A courier invoice's refused rows: how many (`rows` then names the first of them). */
     readonly rowCount?: number;
+    /** `payments.reminder.not-needed`: why no reminder goes out. */
+    readonly reason?: string;
     readonly maxBytes?: number;
     readonly detected?: string;
     /** `system-requests.changed-since`: the later request that changed the value again. */

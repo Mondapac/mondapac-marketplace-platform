@@ -32,7 +32,7 @@ export interface SellerPlan {
  */
 export function settlementOf(
   nets: readonly SellerOrderNet[],
-  position: SellerPayoutPosition,
+  position: Pick<SellerPayoutPosition, 'takenAmounts' | 'nettedTotal' | 'lateTransfers'>,
   currency: string,
 ): { readonly receivable: bigint; readonly credit: bigint } {
   let owed = position.lateTransfers.get(currency) ?? 0n;

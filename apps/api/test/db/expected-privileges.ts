@@ -3067,6 +3067,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     },
     'payments.outbox': { table: ['INSERT', 'SELECT'], columnUpdate: ['published_at'] },
     'payments.payout_account_changes': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'payments.payout_account_reminders': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Package 6c: a transfer is inserted once; only its state, Stripe id, reversed amount, send
     // count, lease and instants move (a trigger keeps the machine); the content never changes.
     'payments.transfer_executions': {

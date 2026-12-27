@@ -15,6 +15,7 @@ import {
 import {
   firstProductLiveMail,
   noProductYetMail,
+  payoutAccountReminderMail,
   sellerNewOrderMail,
   sellerOrderDisputedMail,
 } from '../src/modules/notifications/application/seller-mails';
@@ -78,6 +79,7 @@ function mails(): Readonly<Record<string, EnglishMail>> {
       NONE,
     ),
     'first-product-live:no-name': firstProductLiveMail({ productName: null, panelUrl }, NONE),
+    'payout-account-reminder': payoutAccountReminderMail({ panelUrl }, NONE),
     'no-product-yet': noProductYetMail({ panelUrl }, NONE),
     ...commissionChangeMails(panelUrl),
     'offer-queue:size': offerQueueBacklogMail(

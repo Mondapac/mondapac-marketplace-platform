@@ -10,6 +10,8 @@ import { PreviewSellerSetting } from '../src/modules/commission-payouts/applicat
 import { ListSellerPayoutHolds } from '../src/modules/commission-payouts/application/use-cases/list-seller-payout-holds.use-case';
 import { ApprovePayout } from '../src/modules/commission-payouts/application/use-cases/approve-payout.use-case';
 import { ListOwnPayoutHolds } from '../src/modules/commission-payouts/application/use-cases/list-own-payout-holds.use-case';
+import { ExportHeldMoney } from '../src/modules/commission-payouts/application/use-cases/export-held-money.use-case';
+import { ListHeldMoney } from '../src/modules/commission-payouts/application/use-cases/list-held-money.use-case';
 import { ExportOwnPayouts } from '../src/modules/commission-payouts/application/use-cases/export-own-payouts.use-case';
 import { ListPayoutOrders } from '../src/modules/commission-payouts/application/use-cases/list-payout-orders.use-case';
 import { ExportPayoutOrders } from '../src/modules/commission-payouts/application/use-cases/export-payout-orders.use-case';
@@ -142,6 +144,7 @@ it('maps every refusal code of the commission-payouts routes to its exact status
     'commission-payouts.seller-order-not-found': 404,
     'commission-payouts.hold-not-found': 404,
     'commission-payouts.ledger-entry-not-found': 404,
+    'commission-payouts.held-money-row-not-found': 404,
     'commission-payouts.hold-already-released': 409,
     'commission-payouts.dispute-not-found': 404,
     'commission-payouts.dispute.not-decidable': 409,
@@ -379,7 +382,11 @@ describe.each(TEST_MARKETS)('commission and ledger over HTTP in market %s', (cod
           .overrideProvider(ExportOwnPayoutStatement)
           .useValue(stub('own-payout-statement'))
           .overrideProvider(ListOwnPayoutHolds)
-          .useValue(stub('own-payout-holds')),
+          .useValue(stub('own-payout-holds'))
+          .overrideProvider(ListHeldMoney)
+          .useValue(stub('held-money'))
+          .overrideProvider(ExportHeldMoney)
+          .useValue(stub('export-held-money')),
     }));
     await app.get(SeedRoles).execute(testCallContext(marketOf(), 'system', 'cp-seed-0001'), {});
     const ownerRole = [...fakes.roles.values()].find(
@@ -962,6 +969,78 @@ describe.each(TEST_MARKETS)('commission and ledger over HTTP in market %s', (cod
       'next-payout',
       'export-own-payouts',
       'own-payout',
+    ]);
+  });
+
+  it('answers the held money list and its export', async () => {
+    await boot();
+    const session = admin();
+    const HELD = '/commission-payouts/admin/held-money';
+    next = ok({
+      items: [
+        {
+          key: `seller:${SELLER}`,
+          kind: 'blocked',
+          sellerId: SELLER,
+          storeName: null,
+          reason: 'below-minimum',
+          scope: 'seller',
+          origin: null,
+          order: null,
+          disputeId: null,
+          since: START,
+          amount: { amountMinor: 1234n, currency },
+          alsoStopped: false,
+          minimum: { amountMinor: 5000n, currency },
+          account: null,
+          actions: [],
+        },
+      ],
+      counts: { all: 1, held: 0, blocked: 1, 'over-14-days': 0 },
+      totalAmount: { amountMinor: 1234n, currency },
+      total: 1,
+      page: 1,
+      pageSize: 25,
+      paging: 'pages',
+      hasNext: false,
+      searchCapped: false,
+      capped: false,
+      asOf: START,
+    });
+    const page = await call('get', 'admin', `${HELD}?view=blocked&page=1&minAmount=5`, session);
+    expect(page.status).toBe(200);
+    expect(page.headers['cache-control']).toBe('no-store');
+    expect(page.body).toMatchObject({
+      items: [
+        {
+          key: `seller:${SELLER}`,
+          reason: 'below-minimum',
+          since: START.toString(),
+          amount: { amountMinor: '1234', currency },
+          minimum: { amountMinor: '5000', currency },
+        },
+      ],
+      counts: { blocked: 1, 'over-14-days': 0 },
+      totalAmount: { amountMinor: '1234', currency },
+    });
+    next = err({ code: 'commission-payouts.search-unavailable' });
+    expect((await call('get', 'admin', HELD, session)).status).toBe(503);
+    next = err({ code: 'commission-payouts.held-money-row-not-found' });
+    expect((await call('get', 'admin', `${HELD}/export?ids=x`, session)).status).toBe(404);
+    next = ok({
+      filename: 'held-money-2026-11-02.csv',
+      contentType: 'text/csv; charset=utf-8',
+      chunks: ['row'],
+    });
+    const file = await call('get', 'admin', `${HELD}/export?format=csv`, session);
+    expect(file.headers['content-disposition']).toBe(
+      'attachment; filename="held-money-2026-11-02.csv"',
+    );
+    expect(calls).toEqual([
+      { name: 'held-money', input: { view: 'blocked', page: 1, minAmount: '5' } },
+      { name: 'held-money', input: {} },
+      { name: 'export-held-money', input: { ids: 'x' } },
+      { name: 'export-held-money', input: { format: 'csv' } },
     ]);
   });
 

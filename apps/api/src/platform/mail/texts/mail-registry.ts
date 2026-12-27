@@ -648,6 +648,14 @@ export const MAILS = {
       paragraphs: 'fixed',
     },
   ),
+  'notifications.seller-payout-account-reminder': sellerTyped(
+    NOTIFICATION_MAILS['notifications.seller-payout-account-reminder'],
+    {
+      name: 'Finish your payout account',
+      topic: 'account',
+      sentWhen: 'when an admin sends a reminder, at most once a day',
+    },
+  ),
   // ---- sellers: products ----
   'notifications.seller-first-product-live': sellerTyped(
     NOTIFICATION_MAILS['notifications.seller-first-product-live'],

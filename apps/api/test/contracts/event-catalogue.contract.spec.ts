@@ -281,6 +281,7 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'notifications.order-confirmation-mail',
       'notifications.order-ready-mail',
       'notifications.order-shipped-mail',
+      'notifications.payout-account-reminder-mail',
       // Whose phones stay after a sign-out, a removal or a change of role, password or access.
       'notifications.push-account-disabled',
       'notifications.push-member-removed',

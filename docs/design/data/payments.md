@@ -22,6 +22,7 @@ ADR-0009 patterns: **V4** (append-only) for card display, attempt outcomes, payo
 | `payments.provider_events` | `ProviderEvent`: the webhook inbox, **ids only, no body** (PD5) | Queue, pruned | Y2 / 2 |
 | `payments.connected_accounts` | `ConnectedAccount` | Live root | Y3 / 4 |
 | `payments.payout_account_changes` | `PayoutAccountChange` (VER-10 history) | V4 | Y3 / 4 |
+| `payments.payout_account_reminders` | reminders an admin asked for (accounting 2.2) | V4 | done |
 | `payments.transfer_executions` | `TransferExecution`, with the transfer fence (Ali PC P-d) | Live, write-once content | Y4 / 5 |
 | `payments.transfer_reversals` | `TransferReversal` | Live, write-once content | Y4 / 5 |
 | `payments.bank_payouts` | `PayoutObservation`, renamed (Ali PC: `bankPayoutId`) | Live, observed | Y4 / 5 |
@@ -210,6 +211,8 @@ Unique keys that only serve as FK targets: `payments_market_id_id_key`, `payment
 - **No column can hold a bank number, BSB, name, email, ABN or identity document** (VER-10; D 11).
 
 **`payout_account_changes`** (insert-only, O5): `id uuid` PK; FK `(market_id, connected_account_id, seller_id)` → `connected_accounts`; `kind` CHECK `initial`, `added`, `updated`, `removed`; `provider_code`, `provider_event_id` with unique `(market_id, provider_code, provider_event_id)` (one change per provider event, idempotent); `detected_at`; `cooling_off_until` with CHECK `(kind = 'initial') = (cooling_off_until IS NULL) AND (cooling_off_until IS NULL OR cooling_off_until > detected_at)` (D 4.6: the first connection starts no cooling-off; every later change does). No bank field.
+
+**`payout_account_reminders`** (accounting PR 2.2, 2026-12-27; insert-only, trigger for every role): PK `(market_id, id)`; `tenant_id`, `seller_id`, `sent_on date` (the day in the Market's zone), `sent_at`, `sent_by`; unique `(market_id, seller_id, sent_on)`: one reminder per seller and day, also when two admins ask at once. CHECK `payout_account_reminders_sent_on_check`: the day is the day of `sent_at` in some zone (UTC-12 to UTC+14). No FK to `connected_accounts`: a seller who never started an account is reminded too. No address, no text. About one small row per reminded seller and day; no purge. Application role: `SELECT, INSERT`.
 
 **Hassan's conditions (2026-10-08; Y3, slice 4 unless noted; specified, not measured; my sign-off on the migration):**
 - **HP-3, replacement account:** `kind` CHECK gains `replaced`. `payout_account_changes` gains `account_creation_seq smallint NOT NULL`, carried in the FK `(market_id, connected_account_id, seller_id, account_creation_seq)` → a new unique `connected_accounts (market_id, id, seller_id, creation_seq)`, and CHECK `kind <> 'initial' OR account_creation_seq = 1`: `initial` exists only on the seller's first account in that Market; the first change on any later account is `replaced`, with a cooling-off (the existing CHECK then requires `cooling_off_until`). **Mojtaba G2 (2026-10-08; measured on PostgreSQL 16.15, throwaway schema):** the CHECK alone let a `replaced` row sit on account 1 and two opening rows on one account. It becomes `payout_account_changes_seq_kind_check` `(kind <> 'initial' OR account_creation_seq = 1) AND (kind <> 'replaced' OR account_creation_seq > 1)`, plus partial unique `payout_account_changes_opening_key (market_id, connected_account_id) WHERE kind IN ('initial', 'replaced')` (one opening change per account; with the unique `(market_id, seller_id, creation_seq)` this is one `initial` per seller and Market). Measured: `initial` on account 2 and `replaced` on account 1 refused `23514`, a second `replaced` refused `23505`, a wrong `account_creation_seq` refused `23503`, `replaced` without cooling-off refused `23514`. That the first change on a later account is the opening one is a repository test.
@@ -423,7 +426,7 @@ Under platform.md 10.2: hand-written in the `migration.sql` that creates each ta
 | `transfer_reversals` | `SELECT, INSERT, UPDATE (state, send_count, sending_until, attempt_token, provider_reversal_ref, failure_category, reversed_at, state_changed_at, version)` | PD6 |
 | `bank_payouts`, `disputes` | `SELECT, INSERT, UPDATE (<state and observation columns>)` (exact lists in the slice PR, equal to the guard trigger's mutable list) | PD7 |
 | `provider_events` | `SELECT, INSERT, UPDATE (status, attempts, next_attempt_at, last_error_code, settled_at), DELETE` | **The only `DELETE` of the module's own tables** (prune, PD5, PD12); outbox/inbox prune per Ali's L7 exception (3.1) |
-| `payment_card_displays`, `payment_attempt_outcomes`, `payout_account_changes`, `fee_charges` | `SELECT, INSERT` | V4 |
+| `payment_card_displays`, `payment_attempt_outcomes`, `payout_account_changes`, `payout_account_reminders`, `fee_charges` | `SELECT, INSERT` | V4 |
 
 Measured (10): content columns, `amount_minor` of a refund, card display `UPDATE`, `DELETE` and `TRUNCATE` refused `42501` for the application; the owner's `DELETE`, content `UPDATE` and `TRUNCATE … CASCADE` refused `23001` by the triggers.
 

@@ -111,6 +111,8 @@ import {
   ADMIN_PAYOUT_LIST_READER,
   type AdminPayoutListReader,
 } from '../application/ports/admin-payout-list.reader';
+import { HELD_MONEY_READER, type HeldMoneyReader } from '../application/ports/held-money.reader';
+import { PrismaHeldMoneyReader } from './prisma-held-money.reader';
 import { STORE_NAME_SEARCH, type StoreNameSearch } from '../application/ports/store-name-search';
 import {
   ADMIN_DISPUTE_LIST_READER,
@@ -309,6 +311,11 @@ export const commissionPayoutsProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): AdminPayoutListReader =>
       new PrismaAdminPayoutListReader(prisma),
+  },
+  {
+    provide: HELD_MONEY_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): HeldMoneyReader => new PrismaHeldMoneyReader(prisma),
   },
   {
     provide: ADMIN_DISPUTE_LIST_READER,
