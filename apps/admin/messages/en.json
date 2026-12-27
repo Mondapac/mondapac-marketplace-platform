@@ -171,6 +171,7 @@
     "mega-menus": "Mega menus",
     "footer": "Footer",
     "seller-requests": "Seller requests",
+    "tax-checks": "GST checks",
     "blog": "Blog",
     "settings": "Settings",
     "group": {
@@ -2108,6 +2109,7 @@
       "sellers": {
         "applications": "Seller applications",
         "health-queue": "Sellers needing a look",
+        "tax-checks": "GST checks",
         "activity-requests": "Business activity change requests"
       },
       "reviews": {
@@ -2747,11 +2749,27 @@
         "activity": "Business activity",
         "submitted": "Submitted",
         "due": "Answer due",
+        "tax-check": "GST check",
         "changed": "Last change",
         "seller-id": "Seller ID",
         "actions": "Actions"
       },
       "late": "Late",
+      "tax-check": {
+        "none": "None open",
+        "seller-says": "Seller: {answer}",
+        "register-says": "Register: {answer}",
+        "answer": {
+          "registered": "Registered",
+          "not-registered": "Not registered",
+          "none": "No answer"
+        },
+        "problem": {
+          "not-active": "Business number not active"
+        },
+        "settle-by": "Settle by {day}",
+        "overdue": "Overdue"
+      },
       "health": {
         "band": {
           "healthy": "Healthy",
@@ -2786,6 +2804,8 @@
         "not-approved": "No sellers have been turned down.",
         "approved": "No approved sellers yet.",
         "suspended": "No suspended sellers.",
+        "tax-checks": "No open GST checks",
+        "tax-checks-help": "A seller is listed here when the business register gives a different GST answer, or when the business number is not active.",
         "no-match": "No seller matches",
         "no-match-help": "Change or clear the search and filters to see more sellers."
       },
@@ -2805,6 +2825,7 @@
         "name": {
           "kind": "Submission",
           "outsideArea": "Outside the service area",
+          "taxCheck": "GST check",
           "areaCode": "Service area",
           "activityId": "Business activity",
           "mapStatus": "Map status",
@@ -2820,6 +2841,11 @@
           "identity-change": "Change request"
         },
         "outside-area-yes": "Only outside the area",
+        "tax-check": {
+          "open": "Any open check",
+          "differs": "Different answer in the register",
+          "not-active": "Business number not active"
+        },
         "activity-none": "No business activity",
         "map-status": {
           "any": "Any status",
@@ -2854,11 +2880,16 @@
         "order": "Order",
         "field": {
           "queue": "List order",
-          "name": "Store name"
+          "name": "Store name",
+          "tax-due": "Settle-by date"
         },
         "due": {
           "first": "Answer due soonest first",
           "second": "Answer due latest first"
+        },
+        "settle": {
+          "first": "Most urgent first",
+          "second": "Least urgent first"
         },
         "newest": {
           "first": "Newest first",

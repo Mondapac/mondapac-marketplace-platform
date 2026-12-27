@@ -7,6 +7,7 @@ import {
   type HEALTH_BANDS,
   type SellerRow,
   type SellerRowHealth,
+  type SellerSuperRow,
 } from './types.ts';
 import { known } from './format.ts';
 
@@ -63,6 +64,46 @@ export function DueCell({ row, zone }: { readonly row: SellerRow; readonly zone:
     <span className="flex flex-col items-start gap-1">
       <span className="whitespace-nowrap">{dayInZone(dueAt, locale, row.timezone ?? zone)}</span>
       {row.answerLate === true ? <Badge tone="critical">{t('late')}</Badge> : null}
+    </span>
+  );
+}
+
+/**
+ * An open tax check: what the seller and the business register each say, and the day to settle it by
+ * in the store's own zone. Whether that day is over is the API's word.
+ */
+export function TaxCheckCell({
+  row,
+  zone,
+}: {
+  readonly row: SellerSuperRow;
+  readonly zone: string;
+}) {
+  const t = useTranslations('sellers.list.tax-check');
+  const locale = useLocale();
+  const check = row.taxCheck ?? null;
+  if (check === null) return <span className="text-fg-muted">{t('none')}</span>;
+  const answer = (value: boolean | null) =>
+    t(`answer.${value === null ? 'none' : value ? 'registered' : 'not-registered'}`);
+  const seller = t('seller-says', { answer: answer(check.registered) });
+  if (check.problem === 'not-active') {
+    return (
+      <span className="flex flex-col items-start gap-1">
+        <Badge tone="critical">{t('problem.not-active')}</Badge>
+        <span className="text-xs text-fg-muted">{seller}</span>
+      </span>
+    );
+  }
+  return (
+    <span className="flex flex-col items-start gap-1">
+      <span>{seller}</span>
+      <span>{t('register-says', { answer: answer(check.registerSays) })}</span>
+      {check.settleBy === null ? null : (
+        <span className="text-xs text-fg-muted">
+          {t('settle-by', { day: dayInZone(check.settleBy, locale, row.timezone ?? zone) })}
+        </span>
+      )}
+      {check.overdue ? <Badge tone="critical">{t('overdue')}</Badge> : null}
     </span>
   );
 }

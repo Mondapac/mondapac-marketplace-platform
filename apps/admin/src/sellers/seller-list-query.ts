@@ -4,7 +4,7 @@
 
 import { cleanColumnIds } from '../sales/columns.ts';
 import { MAP_FIELDS, hasMapFilter, mapBody, mapFiltersOf } from './seller-map-filters.ts';
-import { isStateTab, type Tab } from './types.ts';
+import { TAX_CHECK_FILTERS, isStateTab, type Tab } from './types.ts';
 
 export const SEARCH_MIN = 2;
 export const SEARCH_MAX = 100;
@@ -17,6 +17,7 @@ export { MAX_PAGED_ROWS } from '@mondapac/ui';
 export const FILTER_FIELDS = [
   'kind',
   'outsideArea',
+  'taxCheck',
   ...MAP_FIELDS,
   'areaCode',
   'activityId',
@@ -27,7 +28,8 @@ export type FilterField = (typeof FILTER_FIELDS)[number];
 /** A filter that is not set is left out; `outsideArea` is "true" when set. */
 export type Filters = Partial<Record<FilterField, string>>;
 
-export const SORTS = ['queue', 'name'] as const;
+/** `tax-due` orders the open tax checks, so it goes with the `taxCheck` filter only. */
+export const SORTS = ['queue', 'name', 'tax-due'] as const;
 export type Sort = (typeof SORTS)[number];
 export type Direction = 'asc' | 'desc';
 
@@ -48,7 +50,7 @@ export const queueDirection = (view: Tab): Direction =>
 
 /** The direction a sort starts in on a view. */
 export const defaultDirection = (sort: Sort, view: Tab): Direction =>
-  sort === 'name' ? 'asc' : queueDirection(view);
+  sort === 'queue' ? queueDirection(view) : 'asc';
 
 export const DEFAULT_QUERY: Query = {
   view: 'all',
@@ -67,8 +69,8 @@ export const searchOf = (q: string): string | undefined => {
 };
 
 /**
- * The filters a view takes: kind on awaiting review, outside-area on incomplete, those of the seller
- * map on all, area and activity on every file view.
+ * The filters a view takes: kind on awaiting review, outside-area on incomplete, the tax check and
+ * those of the seller map on all, area and activity on every file view.
  */
 export function filtersFor(view: Tab, filters: Filters): Filters {
   if (isStateTab(view)) return {};
@@ -77,9 +79,39 @@ export function filtersFor(view: Tab, filters: Filters): Filters {
     ...(view === 'incomplete' && filters.outsideArea !== undefined
       ? { outsideArea: filters.outsideArea }
       : {}),
+    ...(view === 'all' && isTaxCheckFilter(filters.taxCheck) ? { taxCheck: filters.taxCheck } : {}),
     ...(view === 'all' ? mapFiltersOf(filters) : {}),
     ...(filters.areaCode !== undefined ? { areaCode: filters.areaCode } : {}),
     ...(filters.activityId !== undefined ? { activityId: filters.activityId } : {}),
+  };
+}
+
+const isTaxCheckFilter = (value: string | undefined): value is string =>
+  TAX_CHECK_FILTERS.some((known) => known === value);
+
+/** The sort of a query with these filters: the one of the tax checks needs their filter. */
+const sortFor = (query: Query, filters: Filters): Pick<Query, 'sort' | 'direction'> =>
+  query.sort === 'tax-due' && filters.taxCheck === undefined
+    ? { sort: 'queue', direction: queueDirection(query.view) }
+    : { sort: query.sort, direction: query.direction };
+
+/**
+ * New filters on a query, with the sort that goes with them: switching the tax check filter on puts
+ * the most urgent seller first, and removing it takes its sort away.
+ */
+export function withFilters(
+  query: Query,
+  filters: Filters,
+): Pick<Query, 'filters' | 'sort' | 'direction'> {
+  const turnedOn =
+    filters.taxCheck !== undefined &&
+    query.filters.taxCheck === undefined &&
+    query.sort === 'queue';
+  return {
+    filters,
+    ...(turnedOn
+      ? { sort: 'tax-due', direction: defaultDirection('tax-due', query.view) }
+      : sortFor(query, filters)),
   };
 }
 
@@ -107,11 +139,14 @@ export function withView(current: Query, view: string): Query {
   if (isStateTab(next)) {
     return { ...current, view: next, q: '', filters: {}, sort: 'queue', direction: 'desc' };
   }
+  const filters = filtersFor(next, current.filters);
+  const { sort, direction } = sortFor({ ...current, view: next }, filters);
   return {
     ...current,
     view: next,
-    filters: filtersFor(next, current.filters),
-    direction: current.sort === 'name' ? current.direction : queueDirection(next),
+    filters,
+    sort,
+    direction: sort === 'queue' ? queueDirection(next) : direction,
   };
 }
 
@@ -129,12 +164,12 @@ export function selectorBody(query: Query): Record<string, unknown> {
     view: query.view,
     ...(filters.kind === undefined ? {} : { kind: filters.kind }),
     ...(filters.outsideArea === undefined ? {} : { outsideArea: filters.outsideArea === 'true' }),
+    ...(filters.taxCheck === undefined ? {} : { taxCheck: filters.taxCheck }),
     ...(filters.areaCode === undefined ? {} : { areaCode: filters.areaCode }),
     ...(filters.activityId === undefined ? {} : { activityId: filters.activityId }),
     ...(q === undefined ? {} : { q }),
     ...(isMapQuery(query) ? { map: mapBody(query.filters) } : {}),
-    sort: query.sort,
-    direction: query.direction,
+    ...sortFor(query, filters),
   };
 }
 
@@ -148,6 +183,7 @@ export const OPTIONAL_COLUMNS = [
   'owner',
   'status',
   'due',
+  'tax-check',
   'health',
   'area',
   'activity',
@@ -170,6 +206,29 @@ export const DEFAULT_COLUMNS: readonly OptionalColumn[] = [
 export const cleanColumns = (saved: readonly unknown[] | undefined): readonly OptionalColumn[] =>
   cleanColumnIds(saved, OPTIONAL_COLUMNS, DEFAULT_COLUMNS);
 
-/** The optional columns of an export, as the API names them: it takes only the seller id. */
+/** The columns on show: the tax check comes first while the list is filtered by it. */
+export const columnsFor = (
+  columns: readonly OptionalColumn[],
+  filters: Filters,
+  canSeeTaxChecks: boolean,
+): readonly OptionalColumn[] => {
+  if (!canSeeTaxChecks) return columns.filter((id) => id !== 'tax-check');
+  return filters.taxCheck === undefined || columns.includes('tax-check')
+    ? columns
+    : ['tax-check', ...columns];
+};
+
+/** The tax check of a row in a file: the problem, both answers and the day, each in its column. */
+const TAX_EXPORT_COLUMNS = [
+  'tax-check',
+  'tax-seller-answer',
+  'tax-register-answer',
+  'tax-settle-by',
+];
+
+/** The optional columns of an export, as the API names them; the other columns are always in it. */
 export const exportColumns = (columns: readonly OptionalColumn[]): string =>
-  columns.includes('seller-id') ? 'seller-id' : '';
+  [
+    ...(columns.includes('seller-id') ? ['seller-id'] : []),
+    ...(columns.includes('tax-check') ? TAX_EXPORT_COLUMNS : []),
+  ].join(',');

@@ -85,6 +85,7 @@ describe('admin nav: Inbox', () => {
     expect(adminNav.items.filter((item) => item.group === 'inbox').map((item) => item.id)).toEqual([
       'work-queue',
       'seller-requests',
+      'tax-checks',
       'certificates',
       'review-queue',
       'offer-reviews',
@@ -238,6 +239,7 @@ describe('admin nav: daily work only', () => {
       'home',
       'work-queue',
       'seller-requests',
+      'tax-checks',
       'certificates',
       'review-queue',
       'offer-reviews',
