@@ -589,6 +589,12 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
 - `settings.connection-changed.v1` puts a notice in the bell of every admin with the view key, the author too.
 - `settings.erase-expired-connections` runs hourly in the worker. The staging compose file has no worker yet, so there an
   expired set stays sealed in its row until the next draft of any service in that Market (it erases them first).
-- Release: migration, all API and worker nodes. A node of the release before has no Connections and reads the environment.
+- Release: migration, all API and worker nodes. A node of the release before has no Connections and reads the environment, and
+  a worker of the release before drops the notice of a change. So add or change keys only after every node runs this one. The
+  same holds for each service added later.
+- A draft, an apply and a command take the lock `settings.lock-connection` (class 1716) before they read.
+- A service for the whole site cannot be saved or restored on a stack with two Markets, but it can be taken away.
 - A new service: a file in `platform/connections/services/`, its code in `CONNECTION_SERVICE_CODES` here and in
-  `notifications`, the panel's notice type and text, and the two catalogue snapshots. A test compares the lists.
+  `notifications`, the panel's notice type and text, and the two catalogue snapshots. A test compares the three lists on
+  the server only; the panel's text falls back to "an outside service". A field added to a service makes its saved sets
+  unreadable: they are entered again.

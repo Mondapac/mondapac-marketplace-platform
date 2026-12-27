@@ -269,7 +269,7 @@ export const AI_IN_HOUSE_ROLLBACK_REASON_CODES = ['errors', 'guard'] as const;
  * only: never the key nor its last characters.
  */
 export const ADMIN_CONNECTION_CHANGED = 'admin.connection-changed';
-/** settings' codes; in-app-notice-use-cases.spec checks they match settings' event. */
+/** settings' codes; settings' connections.spec checks they match its event. */
 export const CONNECTION_SERVICE_CODES = ['abn-lookup'] as const;
 export const CONNECTION_ACTION_CODES = [
   'saved',

@@ -50,14 +50,17 @@ Names only, set as server environment secrets, never in the repository:
 
 1. Mark the service as **Leaked** (until the page exists: `POST settings/admin/connections/<service>/leaked`). It goes off
    on every server within 15 seconds, every stored set is erased, and the environment's value stays ignored.
+   **ABN Lookup until its page is released (Connections PR 2):** the sellers module still reads `ABR_LOOKUP_GUID` itself, so
+   also take that variable out of the API and the worker and restart them.
 2. Revoke the key at the provider. Do this also when the page says it is erased: database backups can still hold the
    sealed set, and a leaked key works outside our site.
 3. Enter the new key. Changing the environment variable alone does nothing while the panel has a row for the service.
 4. Look at the history of the service, the audit rows `settings.connection.changed` and `settings.connection.drafted`, and
    the notices in the bell. A change that nobody made means an admin account was taken over.
 5. **The wrapping key itself leaked** (the pilot's file, or use of the KMS key by somebody else): revoke every key saved in the
-   panel at its provider, mark each as leaked, replace the wrapping key, then enter new keys. The old sets cannot be
-   opened with the new one.
+   panel at its provider, mark each as leaked, replace the wrapping key, restart, then enter new keys. The old sets cannot be
+   opened with the new one. On the pilot, delete `.local/connection-key.txt` first: `scripts/connection-key.mjs` never
+   changes an existing file, it says "Kept the existing key".
 
 ## Verification
 

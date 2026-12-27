@@ -1411,10 +1411,19 @@ Migration `20261225189800_platform_service_connections`; models `ServiceConnecti
 | `service_connection_history` | (market_id, service, version) | one row per change: action, set, who and when |
 
 - No row: the panel never held the service. A row without a current set: switched off (`removed` or `leaked`).
-- `service_connections_site_key` is unique on `service` where the scope is `site`: one row in the database for a
-  service that every Market shares.
+- `service_connections_service_site_key` is unique on `service` where the scope is `site`: at most one `site` row in the
+  database for a service that every Market shares. It does not see `market` rows; the scope of a service comes from the code.
+- The three foreign keys to a set carry the service (`UNIQUE (market_id, service, id)`), so a pointer cannot name another
+  service's set.
+- A deferred constraint trigger checks at commit that the current set is confirmed, has no end and is not erased, and takes
+  `FOR SHARE` on it, so a clean-up at the same time waits.
+- The writers of one service take the advisory transaction lock `settings.lock-connection` (class 1716; Market, tenant,
+  service) before their first read. A lost race answers `settings.conflict`.
 - Triggers: a connection moves one version at a time; an entered set never changes, is applied once and erased once,
   and cannot be erased while it is in force; no DELETE and no TRUNCATE on the three tables, no UPDATE on the history.
 - Erasing sets `wrapped_key`, `wrapping_key_id` and `sealed_fields` to null. The row stays, so the history still says who
   entered it. No personal data: an account id only.
+- An UPDATE leaves the old row version, with its sealed bytes, until a vacuum. Autovacuum therefore starts after one dead
+  row on this table and its TOAST table. The write-ahead log and backups keep the bytes until they expire; nothing in
+  them opens without the wrapping key.
 - Small: a handful of rows per service and year. No partition and no retention rule.

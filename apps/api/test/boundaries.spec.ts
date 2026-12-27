@@ -224,6 +224,7 @@ describe('architecture boundaries (ADR-0008 decision 6)', () => {
         'certification-surface-does-not-reach-reader-adapter: src/modules/certification/presentation/imports-infrastructure.ts',
         'connections-never-in-domain-or-application: src/modules/alpha/application/reads-connection-key.ts',
         'connections-only-through-the-port: src/modules/alpha/infrastructure/reaches-connection-vault.ts',
+        'connections-only-through-the-port: src/platform/reaches-connection-vault.ts',
         'contexts-are-built-by-platform: src/modules/alpha/application/builds-call-context.ts',
         'contexts-are-built-by-platform: src/modules/alpha/application/mints-actor-context.ts',
         'contexts-are-built-by-platform: src/modules/alpha/application/uses-context-types.ts',

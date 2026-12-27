@@ -80,6 +80,10 @@ export class PrismaConnectionStore implements ConnectionStore {
     }));
   }
 
+  async lock(market: MarketContext, service: string): Promise<void> {
+    await this.prisma.namedQuery(market, 'settings.lock-connection', { service });
+  }
+
   async addDraft(market: MarketContext, draft: ConnectionValueRecord): Promise<void> {
     if (draft.sealed === null || draft.expiresAt === null) throw new TypeError('Not a draft');
     const values = this.prisma.tx(market).serviceConnectionValue;
@@ -140,7 +144,7 @@ export class PrismaConnectionStore implements ConnectionStore {
         data: { appliedAt: at },
       });
       const kept = await tx.serviceConnectionValue.updateMany({ where, data: { expiresAt: null } });
-      if (kept.count !== 1) throw new Error('connections: the set to put in force is gone');
+      if (kept.count !== 1) return false;
     }
     if (previousValueId !== null) {
       if (previousExpiresAt === null) throw new TypeError('A kept set needs an end');

@@ -121,7 +121,7 @@ describe('ConnectionVault', () => {
   it('tells a key service that does not answer from a set that cannot be opened, without the cause', async () => {
     const real = new FileKeyWrapper(randomBytes(32));
     let down = false;
-    const failing = () => Promise.reject(new KeyWrapperUnavailableError(`unwrap ${KEY}`));
+    const failing = () => Promise.reject(new KeyWrapperUnavailableError('unwrap', KEY));
     const one = new ConnectionVault(
       {
         wrap: (binding, key) => (down ? failing() : real.wrap(binding, key)),

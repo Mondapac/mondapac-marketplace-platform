@@ -43,7 +43,9 @@ contract and region before it is used, and the panel must not be able to bypass 
    - a processing region recorded in the row that satisfies the Market's
      `data_residency_requirement`; a row without a region is never usable;
    - a server key for that provider and Market in the environment's secret manager (Kazem); keys
-     never live in the database, a log, the panel or the browser;
+     never live in the database, a log, the panel or the browser *(superseded in part by ADR-0080,
+     2026-12-27: sealed in the database and entered in the panel for the services its page declares;
+     still never in a log, and never sent back to a browser)*;
    - a passed real-model evaluation for the capability, bound to provider, model and prompt version
      (ADR-0019 decision 9), recorded in the repository's evaluation-results file;
    - not past its retirement date.

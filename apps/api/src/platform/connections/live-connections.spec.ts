@@ -97,7 +97,7 @@ describe.each(TEST_MARKETS)('LiveConnections in market %s', (code) => {
     for (const level of ['log', 'warn', 'error'] as const) {
       jest
         .spyOn(Logger.prototype, level)
-        .mockImplementation((line: unknown) => void logged.push(JSON.stringify(line)));
+        .mockImplementation((...line: unknown[]) => void logged.push(JSON.stringify(line)));
     }
     store = new MemoryConnectionStore();
     keysDown = false;
@@ -108,7 +108,7 @@ describe.each(TEST_MARKETS)('LiveConnections in market %s', (code) => {
         wrap: (binding, key) => real.wrap(binding, key),
         unwrap: (binding, wrapped) =>
           keysDown
-            ? Promise.reject(new KeyWrapperUnavailableError('unwrap'))
+            ? Promise.reject(new KeyWrapperUnavailableError('unwrap', 'down'))
             : real.unwrap(binding, wrapped),
       },
       'kms',
@@ -122,6 +122,9 @@ describe.each(TEST_MARKETS)('LiveConnections in market %s', (code) => {
     await live.refresh();
     expect(seen()).toBe(`server:server-${code}`);
     expect(seen('unset')).toBe('not-set');
+    // One client per Market and environment value, never one Market's client for another.
+    expect(live.stateOf(market.marketId, 'one').revision).toBe(`server:${market.marketId}`);
+    expect(live.stateOf(other.marketId, 'one').revision).toBe(`server:${other.marketId}`);
     expect(() => live.stateOf(market.marketId, 'nobody')).toThrow('not a declared connection');
   });
 
@@ -180,6 +183,82 @@ describe.each(TEST_MARKETS)('LiveConnections in market %s', (code) => {
     await live.refresh();
     expect(seen()).toBe('starting');
     expect(seen('shared')).toBe('starting');
+  });
+
+  it('tries a set again whose read failed, and keeps the one before meanwhile', async () => {
+    await write(ONE, 'saved', 'panel-key-1');
+    await live.refresh();
+    await write(ONE, 'replaced', 'panel-key-2');
+    const read = jest.spyOn(store, 'values').mockRejectedValue(new Error('timeout'));
+    await live.refresh();
+    expect(seen()).toBe('panel:panel-key-1');
+    read.mockRestore();
+    await live.refresh();
+    expect(seen()).toBe('panel:panel-key-2');
+  });
+
+  it('keeps a set that is in force again when it cannot be read just now', async () => {
+    await write(ONE, 'saved', 'panel-key-1');
+    await live.refresh();
+    const record = (await store.find(market, 'one'))!;
+    // Replaced and restored between two rounds.
+    store.records.set(`${code}|one`, { ...record, version: 3, lastAction: 'restored' });
+    keysDown = true;
+    await live.refresh();
+    expect(seen()).toBe('panel:panel-key-1');
+  });
+
+  it('switches a service off without waiting for the sets of the others', async () => {
+    await write(ONE, 'saved', 'panel-key-1');
+    await write(SHARED, 'saved', 'site-key-1');
+    await live.refresh();
+    await write(ONE, 'leaked', null);
+    await write(SHARED, 'replaced', 'site-key-2');
+    let open = () => {};
+    const waiting = new Promise<void>((resolve) => (open = resolve));
+    const real = vault.open.bind(vault);
+    const opened = jest.spyOn(vault, 'open').mockImplementation(async (...args) => {
+      await waiting;
+      return real(...args);
+    });
+    const round = live.refresh();
+    while (opened.mock.calls.length === 0) await new Promise(setImmediate);
+    expect(seen()).toBe('removed');
+    expect(seen('shared')).toBe('panel:site-key-1');
+    open();
+    await round;
+    expect(seen('shared')).toBe('panel:site-key-2');
+  });
+
+  it('is off, never on the environment, while the first set is being opened', async () => {
+    await write(ONE, 'saved', 'panel-key-1');
+    const during: string[] = [];
+    const real = vault.open.bind(vault);
+    jest.spyOn(vault, 'open').mockImplementation((...args) => {
+      during.push(seen()!);
+      return real(...args);
+    });
+    await live.refresh();
+    expect(during).toEqual(['starting']);
+    expect(seen()).toBe('panel:panel-key-1');
+  });
+
+  it('gives everyone who asks during a round the one next round', async () => {
+    const list = jest.spyOn(store, 'list');
+    let answer = () => {};
+    const waiting = new Promise<void>((resolve) => (answer = resolve));
+    // The running round has read its rows before the change below.
+    list.mockImplementationOnce(() => waiting.then(() => []));
+    const running = live.refresh();
+    await write(ONE, 'saved', 'panel-key-1');
+    const next = [live.refresh(), live.refresh(), live.refresh()];
+    answer();
+    await running;
+    expect(seen()).toBe(`server:server-${code}`);
+    await Promise.all(next);
+    // Two rounds of two Markets.
+    expect(list).toHaveBeenCalledTimes(4);
+    expect(seen()).toBe('panel:panel-key-1');
   });
 
   describe('while the key service is down', () => {

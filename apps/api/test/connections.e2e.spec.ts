@@ -12,6 +12,7 @@ import { SeedRoles } from '../src/modules/identity/application/use-cases/seed-ro
 import type { AccountState } from '../src/modules/identity/domain/account';
 import { openSession } from '../src/modules/identity/domain/session';
 import { RandomSessionTokens } from '../src/modules/identity/infrastructure/sessions/random-session-tokens';
+import { EraseExpiredConnections } from '../src/modules/settings/application/use-cases/erase-expired-connections.use-case';
 import { SETTINGS_CONNECTIONS_STEP_UP } from '../src/modules/settings/contracts/step-up';
 import { csrfTokenFor } from '../src/platform/call-context/csrf';
 import { CLOCK } from '../src/platform/clock/clock.module';
@@ -229,7 +230,7 @@ describe.each(TEST_MARKETS)('connections over HTTP in market %s', (code) => {
       (history.body as { changes: { action: string }[] }).changes.map(({ action }) => action),
     ).toEqual(['leaked', 'removed', 'restored', 'replaced', 'saved']);
 
-    // The wrong form, an unknown field, a value beside the values, in the address and as the version.
+    // The wrong form, an unknown field, a value beside the values, and as the version.
     const bad: [string, object][] = [
       ['/abn-lookup/drafts', { values: { guid: WRONG }, expectedVersion: 5 }],
       ['/abn-lookup/drafts', { values: { [WRONG]: WRONG }, expectedVersion: 5 }],
@@ -239,6 +240,22 @@ describe.each(TEST_MARKETS)('connections over HTTP in market %s', (code) => {
       ['/abn-lookup/remove', { expectedVersion: 5, note: WRONG }],
     ];
     for (const [at, body] of bad) expect((await call('post', at, headers, body)).status).toBe(400);
+    // In the address: a key pasted as the service or the draft, or into a path that does not exist.
+    for (const at of [`/${WRONG}/leaked`, `/drafts/${WRONG}/apply`, `/abn-lookup/${WRONG}`]) {
+      const body = at.endsWith('/leaked') ? { expectedVersion: 5 } : {};
+      const answer = await call('post', at, headers, body);
+      expect([at, answer.status]).toEqual([at, 404]);
+      // Nest tells the caller of an unknown route its own address; that one must only stay out of the log.
+      if (at.startsWith('/abn-lookup/')) answers.pop();
+    }
+    // The hourly clean-up, with a draft to erase.
+    const drafts = { values: { guid: FIRST }, expectedVersion: 5 };
+    expect((await call('post', '/abn-lookup/drafts', headers, drafts)).status).toBe(201);
+    clock.set(START.add({ hours: 25 }));
+    const system = testCallContext(marketOf(), 'system', 'connect-erase-01');
+    expect(await app.get(EraseExpiredConnections).execute(system, {})).toMatchObject({
+      value: { erased: 1 },
+    });
 
     const seen = {
       ...{ answers, logLines, audits: fakes.audits, events: fakes.events, mails: fakes.mails },

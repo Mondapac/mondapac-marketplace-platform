@@ -57,6 +57,15 @@ describe('LOG_SERIALIZERS.err', () => {
     return Object.assign(error, { body: SECRET, type: 'entity.parse.failed', status: 400 });
   }
 
+  it('names no part of a Connections address that could be a pasted key', () => {
+    const urlOf = (url: string) => LOG_SERIALIZERS.req({ method: 'POST', url, headers: {} }).url;
+    const page = '/settings/admin/connections';
+    expect(urlOf(page)).toBe(page);
+    expect(urlOf(`${page}/${SECRET}/drafts`)).toBe(`${page}/-/drafts`);
+    expect(urlOf(`${page}/drafts/${SECRET}/apply?x=1`)).toBe(`${page}/drafts/-/apply`);
+    expect(urlOf(`${page.toUpperCase()}/${SECRET}/${SECRET}`)).not.toContain(SECRET);
+  });
+
   it('keeps the type, the reason and the stack frames, never the message or the body', () => {
     const logged = LOG_SERIALIZERS.err(bodyParserLikeError());
 

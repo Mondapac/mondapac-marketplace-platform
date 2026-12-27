@@ -4,11 +4,13 @@
 outside services (Mapbox, AI, ABN Lookup, Google, Facebook, Stripe, the couriers, email) and said «ساخت» (build)
 on 2026-12-26 (design `design/admin/connections/connections-v3-fa.html`, project files). Reviewed on the pull
 request that carries this text (reviewers listed there).
-**Supersedes in part:** ADR-0026 decision 9 and ADR-0053 decision 2 (keys stay out of the panel), ADR-0052
-decision 3 (the key's secret name is present) and decision 9 (a new key needs a restart): for the services this
-page declares only. CLAUDE.md R7 follows.
+**Supersedes in part**, for the services this page declares only: ADR-0026 decision 9 and ADR-0053 decision 2 (keys
+stay out of the panel); ADR-0052 decision 3 ("keys never live in the database, a log, the panel or the browser"): a
+key may be stored sealed in the database and entered in the panel, but still never lives in a log and is never sent
+back to a browser; ADR-0052 decision 9 (a new key needs a restart). CLAUDE.md R7 follows.
 **Applies, without a change:** ADR-0002, ADR-0003, ADR-0006 (outbox), ADR-0008 (boundaries), ADR-0009, ADR-0018.
-**Relates to:** `docs/modules/settings/notes.md` (Connections), `docs/design/data/platform.md` section 16,
+**Relates to:** FE-234 (a new AI key without a restart: comes with the AI services on this page, its PR 4),
+`docs/modules/settings/notes.md` (Connections), `docs/design/data/platform.md` section 16,
 `docs/security/runbooks/connection-keys-kms.md`, `docs/security/runbooks/leaked-secret.md`.
 
 ## Context
@@ -32,7 +34,10 @@ page declares only. CLAUDE.md R7 follows.
 2. Each set of values has a fresh data key. Every field is sealed with AES-256-GCM, bound to the holder (Market or
    whole site), service, set and field, so a value copied to another row or field does not open. The data key is
    stored wrapped only.
-3. A service's values are one set: saved, replaced and restored as a whole, never mixed with the server's.
+3. A service's values are one set: saved, replaced and restored as a whole, never mixed with the server's. A field
+   added to a declared service later makes its saved sets unreadable: that release says so, and the set is entered again.
+4. The writers of one service wait for each other (a lock per Market and service). The database itself refuses to put a
+   set in force that was not confirmed, that ends, that was erased, or that belongs to another service.
 
 ### 3. The wrapping key is outside the database
 1. **A deployed stack:** an AWS KMS key of its own (`CONNECTION_KEY_WRAPPER=kms`), not the key of personal data,
@@ -45,7 +50,8 @@ page declares only. CLAUDE.md R7 follows.
 
 ### 4. Whole site or one Market
 A service says whether each Market has its own set or the whole stack shares one. A shared set is refused on a stack
-that hosts more than one Market: a permission of one Market must not change another's. It waits for a permission of
+that hosts more than one Market: a permission of one Market must not change another's. That covers saving, confirming
+and restoring. Removing it or marking it as leaked is always possible, from the Market that holds the row. The rest waits for a permission of
 the whole stack (FE-20261227-connections-stack-permission).
 
 ### 5. How a module reads it
@@ -54,15 +60,18 @@ the whole stack (FE-20261227-connections-stack-permission).
    version moved. The server that saved a change uses it at once.
 3. **A row always wins over the environment**, a removed one too. Removed, unreadable, or not read yet since
    start: the service is off. It never falls back to the environment, because that value may be the one that was taken away.
-4. When the key service does not answer, what a process already holds stays in use, unless the store says that it was
-   removed, marked as leaked, or is no longer the set before the current one.
+4. When the database or the key service does not answer, what a process already holds stays in use and the read is tried
+   again every 15 seconds. It does not stay when the store says that it was removed, marked as leaked, or is neither the
+   set in force nor the one before it.
 
 ### 6. Going back
 1. The set before the last change can be restored for 24 hours. Restoring does not make that time longer.
 2. **Leaked** switches the service off and erases every stored set at once; nothing can be restored.
 3. Values that were replaced, removed or never confirmed are erased from the row within an hour after their time. The
-   row stays: who, when, and the last four characters. Database backups keep what they held until they expire, so
-   a leaked key is always revoked at the provider too.
+   row stays: who, when, and the last four characters. The old bytes, still sealed, stay in the table's files until the next
+   vacuum, in the write-ahead log and in backups until those expire, so a leaked key is always revoked at the provider too.
+4. A webhook secret needs two values that count at the same time while the provider changes over. The set kept for a restore
+   must not be used for that, because it can be a removed one (FE-20261227-connections-two-webhook-secrets).
 
 ### 7. Who, and what is seen
 1. Two protected permissions, `settings.connections.view` and `settings.connections.manage`. No role but Platform
@@ -72,7 +81,10 @@ the whole stack (FE-20261227-connections-stack-permission).
    bound to the service and its version. Refused in an acting-as session.
 3. A saved value is **never shown again**. Of a secret or an identifier the last four characters; of a password nothing.
 4. Every change is a history row, an audit row and a notice in the bell of the admins who may see the page. None of them, and
-   no log, event, job or validation error, holds a value. Tests look for a known value in all of these places.
+   no log, event or validation error, holds a value; the request log leaves out every part of this page's addresses that
+   could be a pasted key. A test enters known values, runs every command and the clean-up job, and looks for them in the
+   answers, logs, audit rows, events, mails and stored rows. No export, list or AI tool reads these tables: only
+   `settings` and `platform/connections` may (boundary rules, `CONNECTION_TABLES`).
 
 ## Consequences
 - The owner can add, replace or take away a key without a server or a release.
@@ -81,6 +93,8 @@ the whole stack (FE-20261227-connections-stack-permission).
 - One admin account with its authenticator can change a key. For values that move money that is not enough: a live
   Stripe key also needs a second admin and 72 hours, and waits for the penetration test (its own PR).
 - For at most 15 seconds two servers can use different keys. A provider key that was replaced should be revoked after that.
+- With a KMS key configured, the API and the worker check it at start and **do not start** when it is missing, disabled or
+  not reachable, as for personal data. A process that already runs goes on with what it holds.
 - A lost wrapping key makes every saved set unreadable. The services go off, and the keys are entered again; no data is lost.
 
 ## Alternatives considered

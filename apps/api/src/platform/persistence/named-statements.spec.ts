@@ -503,6 +503,36 @@ describe.each(['AU', 'ZZ'] as const)('settings.lock-page in market %s', (code) =
   });
 });
 
+describe.each(['AU', 'ZZ'] as const)('settings.lock-connection in market %s', (code) => {
+  const market = testMarketContext(code, 'default');
+  const other = testMarketContext(code === 'AU' ? 'ZZ' : 'AU', 'default');
+
+  it('takes the exclusive lock of one service in the unit Market and tenant', async () => {
+    const { runner, seen } = runnerAnswering([{ locked: true }]);
+    const rows = await runNamedStatement(runner, market, 'settings.lock-connection', {
+      service: 'abn-lookup',
+    });
+    expect(rows).toEqual([{ locked: true }]);
+    expect(seen[0]!.sql).toContain('pg_advisory_xact_lock(');
+    expect(seen[0]!.sql).toContain('1716::int4');
+    expect(seen[0]!.values).toEqual([market.marketId, market.tenantId, 'abn-lookup']);
+    const request = { operation: '$queryRaw', args: seen[0] };
+    expect(isApprovedStatement(request, market)).toBe(true);
+    expect(isApprovedStatement(request, other)).toBe(false);
+    const forged = { sql: seen[0]!.sql, values: [market.marketId, market.tenantId, "x' OR '1"] };
+    expect(isApprovedStatement({ operation: '$queryRaw', args: forged }, market)).toBe(false);
+  });
+
+  it('refuses a malformed service and a missing row', async () => {
+    const { runner } = runnerAnswering([]);
+    for (const service of ["x' OR '1", 'abn-lookup']) {
+      await expect(
+        runNamedStatement(runner, market, 'settings.lock-connection', { service }),
+      ).rejects.toBeInstanceOf(NamedStatementRefusedError);
+    }
+  });
+});
+
 describe.each(['AU', 'ZZ'] as const)('sellers.lock-service-area-set in market %s', (code) => {
   const market = testMarketContext(code, 'default');
   const other = testMarketContext(code === 'AU' ? 'ZZ' : 'AU', 'default');

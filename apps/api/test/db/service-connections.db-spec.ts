@@ -1,4 +1,4 @@
-import { ok, Temporal } from '@mondapac/shared-kernel';
+import { err, ok, Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import { FixedClock } from '@mondapac/shared-kernel/testing';
 import { Client } from 'pg';
@@ -17,6 +17,7 @@ import { ownerTestDatabaseUrl, testDatabaseUrl } from './test-database';
 
 const T0 = Temporal.Instant.from('2026-12-27T01:00:00Z');
 const [CHECK, UNIQUE, RESTRICT, NO_PRIVILEGE] = ['23514', '23505', '23001', '42501'];
+const FOREIGN_KEY = '23503';
 const [VALUES, CONNECTIONS, HISTORY] = [
   'platform.service_connection_values',
   'platform.service_connections',
@@ -134,8 +135,64 @@ describe.each(TEST_MARKETS)('connections in market %s (database)', (code) => {
     const second = await addDraft();
     expect((await set(first))!.sealed).toBeNull();
     expect((await set(second))!.sealed).not.toBeNull();
-    await expect(change('saved', first)).rejects.toThrow('gone');
+  });
+
+  it('refuses to put an erased set in force; the caller rolls the unit back', async () => {
+    const first = await addDraft();
+    await addDraft();
+    const record = {
+      ...{ id: ids.next<'ServiceConnection'>(), service, scope: 'market' as const, version: 1 },
+      ...{ lastAction: 'saved' as const, currentValueId: first, previousValueId: null },
+      ...{ updatedAt: T0, updatedBy: ADMIN },
+    };
+    const answer = await db.unitOfWork.run<never, { readonly code: 'lost' }>(market, async () => {
+      expect(await store.apply(market, { record, previousExpiresAt: null })).toBe(false);
+      return err({ code: 'lost' });
+    });
+    expect(answer.ok).toBe(false);
     expect(await inUnit(() => store.find(market, service))).toBeNull();
+  });
+
+  it('puts the set before a replacement or a removal in force again', async () => {
+    const [first, secondSet] = [await addDraft(), draftOf({ seenVersion: 1 })];
+    await change('saved', first);
+    await inUnit(() => store.addDraft(market, secondSet));
+    await change('replaced', secondSet.id);
+    expect(await change('restored', first)).toBe(true);
+    expect(await set(first)).toMatchObject({ appliedAt: T0, expiresAt: null });
+    expect((await set(secondSet.id))!.expiresAt).not.toBeNull();
+    await change('removed', null);
+    expect((await set(secondSet.id))!.sealed).toBeNull();
+    expect(await change('restored', first, { previous: null })).toBe(true);
+    expect(await set(first)).toMatchObject({ expiresAt: null, sealed: { wrappedKey: 'wrapped' } });
+    expect(await inUnit(() => store.find(market, service))).toMatchObject({
+      ...{ version: 5, lastAction: 'restored', currentValueId: first, previousValueId: null },
+    });
+  });
+
+  it('makes the writers of one service wait for each other, and of no other service', async () => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    let locked = () => {};
+    const taken = new Promise<void>((resolve) => (locked = resolve));
+    const order: string[] = [];
+    const first = inUnit(async () => {
+      await store.lock(market, service);
+      locked();
+      await held;
+      order.push('first');
+    });
+    await taken;
+    const next = inUnit(async () => {
+      await store.lock(market, service);
+      order.push('next');
+    });
+    await inUnit(() => store.lock(market, `${service}-b`));
+    await inUnit(() => store.lock(other, service), other);
+    order.push('others');
+    release();
+    await Promise.all([first, next]);
+    expect(order).toEqual(['others', 'first', 'next']);
   });
 
   it('lets one of two changes of a version win, and writes nothing for the other', async () => {
@@ -149,6 +206,14 @@ describe.each(TEST_MARKETS)('connections in market %s (database)', (code) => {
     ]);
     expect([...both].sort()).toEqual([false, true]);
     expect(await inUnit(() => store.history(market, service, 10))).toHaveLength(2);
+    // The winner's change whole, and nothing of the other one.
+    const [replaced] = both;
+    expect(await inUnit(() => store.find(market, service))).toMatchObject({
+      ...{ version: 2, lastAction: replaced ? 'replaced' : 'removed', previousValueId: first },
+      currentValueId: replaced ? second.id : null,
+    });
+    expect((await set(first))!.sealed).not.toBeNull();
+    expect((await set(second.id))!.sealed === null).toBe(!replaced);
   });
 
   it('erases what is past its time, never what is in force', async () => {
@@ -161,6 +226,14 @@ describe.each(TEST_MARKETS)('connections in market %s (database)', (code) => {
     expect(await erase(T0.add({ minutes: 15 }))).toBeGreaterThanOrEqual(1);
     expect((await set(open))!.sealed).toBeNull();
     expect((await set(first))!.sealed).not.toBeNull();
+    // The set before a change goes at the end of its 24 hours.
+    const next = await addDraft({ seenVersion: 1 });
+    await change('replaced', next);
+    await erase(T0.add({ hours: 23 }));
+    expect((await set(first))!.sealed).not.toBeNull();
+    await erase(T0.add({ hours: 24 }));
+    expect((await set(first))!.sealed).toBeNull();
+    expect((await set(next))!.sealed).not.toBeNull();
     const { rows } = await app.query<Record<string, unknown>>(
       `SELECT wrapped_key, wrapping_key_id, sealed_fields, erased_at IS NOT NULL AS erased
        FROM ${VALUES} WHERE id = $1`,
@@ -201,7 +274,9 @@ describe.each(TEST_MARKETS)('connections in market %s (database)', (code) => {
     await refused(app, update(`applied_at = now()`), [id], RESTRICT!);
     const erase = 'wrapped_key = NULL, wrapping_key_id = NULL, sealed_fields = NULL';
     // In force: neither the application nor the owner can empty it.
-    await refused(owner, update(`${erase}, erased_at = now()`), [id], RESTRICT!);
+    for (const client of [app, owner]) {
+      await refused(client, update(`${erase}, erased_at = now()`), [id], RESTRICT!);
+    }
     await change('removed', null);
     await refused(app, update('wrapped_key = NULL, erased_at = now()'), [id], CHECK!);
     await refused(app, update('erased_at = now()'), [id], CHECK!);
@@ -226,6 +301,20 @@ describe.each(TEST_MARKETS)('connections in market %s (database)', (code) => {
       [service],
       CHECK!,
     );
+  });
+
+  it("has nothing in force that was not confirmed, that ends, or that is another service's", async () => {
+    const point = `UPDATE ${CONNECTIONS} SET version = version + 1, last_action = 'replaced',
+      current_value_id = $2, previous_value_id = NULL WHERE service = $1`;
+    await change('saved', await addDraft());
+    const open = await addDraft({ seenVersion: 1 });
+    await refused(app, point, [service, open], RESTRICT!);
+    await refused(owner, point, [service, open], RESTRICT!);
+    const strange = await addDraft({ service: `${service}-b` });
+    await app.query(`UPDATE ${VALUES} SET applied_at = now(), expires_at = NULL WHERE id = $1`, [
+      strange,
+    ]);
+    await refused(app, point, [service, strange], FOREIGN_KEY);
   });
 
   it('deletes nothing and rewrites no history, not even as the owner', async () => {

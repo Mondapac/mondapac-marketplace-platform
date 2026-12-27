@@ -407,12 +407,16 @@ module.exports = {
       comment:
         'A module reads the keys of outside services through the port (connections.ts), in its ' +
         'infrastructure/ or Nest module. Only settings, whose use cases own the Connections page, ' +
-        'reaches the store, the vault and the live snapshot.',
+        'reaches the store, the vault and the live snapshot. The rest of the platform is held to the ' +
+        'port too; only persistence/ implements the store, and the root module mounts the Nest module.',
       severity: 'error',
-      from: { path: '^src/(?:modules|verticals)/', pathNot: '^src/modules/settings/' },
+      from: {
+        path: '^src/',
+        pathNot: '^src/(?:modules/settings|platform/(?:connections|persistence))/',
+      },
       to: {
         path: '^src/platform/connections/',
-        pathNot: '^src/platform/connections/connections\\.ts$',
+        pathNot: '^src/platform/connections/connections(?:\\.module)?\\.ts$',
       },
     },
     {

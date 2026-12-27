@@ -354,6 +354,7 @@ export async function draftConnection(
     expiresAt: now.add({ minutes: CONNECTION_DRAFT_MINUTES }),
   };
   return unitOfWork.run<DraftedConnection, ConnectionFailure>(market, async () => {
+    await deps.store.lock(market, service.code);
     const again = await deps.store.find(market, service.code);
     if (versionOf(again) !== seen) return err({ code: 'settings.conflict' });
     await deps.store.eraseExpired(market, now);
@@ -466,9 +467,12 @@ export async function applyConnectionDraft(
   const result = await deps.settings.unitOfWork.run<ChangedConnection, ConnectionFailure>(
     market,
     async () => {
+      // The service of a set never changes; everything else is read under its lock.
+      const [entered] = await deps.store.values(market, [id.value]);
+      const service = deps.catalogue.find(entered?.service);
+      if (service !== null) await deps.store.lock(market, service.code);
       const now = deps.settings.clock.now();
       const [draft] = await deps.store.values(market, [id.value]);
-      const service = deps.catalogue.find(draft?.service);
       if (
         draft === undefined ||
         service === null ||
@@ -532,15 +536,14 @@ export async function runConnectionCommand(
   if (!Number.isSafeInteger(seen) || (seen as number) < 0) {
     return invalid('expectedVersion', 'type');
   }
-  const block = blockOf(deps, service);
-  // Taking a key away needs no wrapping key.
-  if (block !== null && (command === 'restore' || block !== 'settings.connections-no-key-store')) {
-    return err({ code: block });
-  }
+  // Nothing stands in the way of taking a key away, not even a missing wrapping key.
+  const block = command === 'restore' ? blockOf(deps, service) : null;
+  if (block !== null) return err({ code: block });
   const onServer = deps.live.stateOf(market.marketId, service.code).source === 'server';
   const result = await deps.settings.unitOfWork.run<ChangedConnection, ConnectionFailure>(
     market,
     async () => {
+      await deps.store.lock(market, service.code);
       const now = deps.settings.clock.now();
       const record = await deps.store.find(market, service.code);
       if (versionOf(record) !== seen) return err({ code: 'settings.conflict' });
@@ -559,10 +562,13 @@ export async function runConnectionCommand(
           previousExpiresAt: currentValueId === null ? null : before.expiresAt,
         };
       } else {
+        // A leaked key is taken out as long as it is stored, also when its restore time has passed.
+        const stored =
+          record?.previousValueId != null && values.get(record.previousValueId)?.sealed != null;
         const something =
           currentValueId !== null ||
           (record === null && onServer) ||
-          (command === 'leaked' && before !== null);
+          (command === 'leaked' && stored);
         if (!something) return err({ code: 'settings.connection-nothing-to-remove' });
         const kept = command === 'remove' ? currentValueId : null;
         step = {

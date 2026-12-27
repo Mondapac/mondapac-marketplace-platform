@@ -61,12 +61,17 @@ export interface ConnectionStore {
     market: MarketContext,
     ids: readonly Id<'ServiceConnectionValue'>[],
   ): Promise<readonly ConnectionValueRecord[]>;
+  /**
+   * Makes the writers of one service wait for each other until the unit ends. A unit that changes a
+   * service calls it before the reads it decides on.
+   */
+  lock(market: MarketContext, service: string): Promise<void>;
   /** Adds a draft and erases every other draft of the service. */
   addDraft(market: MarketContext, draft: ConnectionValueRecord): Promise<void>;
   /**
    * Writes the next version with its history row, marks the set in force as applied and without an end,
    * gives the previous one its end, and erases what neither points to. False when another change took
-   * the version first; nothing is written then.
+   * the version first or the set to put in force is erased; the caller then rolls the unit back.
    */
   apply(market: MarketContext, change: ConnectionChange): Promise<boolean>;
   /** Erases every set whose end has passed; answers how many. */

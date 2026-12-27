@@ -6,8 +6,8 @@ import type {
   AuditActionDefinition,
   AuditEntry,
   CallContext,
-  DomainEvent,
   Id,
+  PendingEvent,
   Result,
 } from '@mondapac/shared-kernel';
 import {
@@ -81,6 +81,7 @@ const SERVICE: ConnectionService = {
   serverValues: () => null,
 };
 const WORD = 'canary-password-1';
+const wrappingKey = randomBytes(32);
 
 /** Units over the memory store: a refusal leaves nothing behind, as in the database. */
 class RollingBack extends FakeUnitOfWork {
@@ -132,7 +133,7 @@ describe.each(TEST_MARKETS)('the Connections page in market %s', (code) => {
   let clock: FixedClock;
   let store: MemoryConnectionStore;
   let entries: AuditEntry[];
-  let events: DomainEvent[];
+  let events: PendingEvent[];
   let logged: string[];
   let codes: string[];
   let keysDown: boolean;
@@ -142,8 +143,8 @@ describe.each(TEST_MARKETS)('the Connections page in market %s', (code) => {
     options: { service?: ConnectionService; mode?: 'none' | 'file' | 'kms'; both?: boolean } = {},
   ) => {
     const { service = SERVICE, mode = 'file', both = false } = options;
-    const real = new FileKeyWrapper(randomBytes(32));
-    const down = () => Promise.reject(new KeyWrapperUnavailableError('unwrap'));
+    const real = new FileKeyWrapper(wrappingKey);
+    const down = () => Promise.reject(new KeyWrapperUnavailableError('unwrap', 'down'));
     const vault = new ConnectionVault(
       mode === 'none'
         ? null
@@ -403,6 +404,51 @@ describe.each(TEST_MARKETS)('the Connections page in market %s', (code) => {
     expect(inUse()).toBe(GUID(4));
   });
 
+  it('erases a leaked set also when its restore time has passed but no clean-up ran yet', async () => {
+    await save(1);
+    await confirmed('remove');
+    clock.set(T0.add({ hours: 25 }));
+    expect((await row()).restorableUntil).toBeNull();
+    expect((await confirmed('leaked')).ok).toBe(true);
+    expect([...store.sets.values()].every(({ sealed }) => sealed === null)).toBe(true);
+    expect(await confirmed('leaked')).toMatchObject(
+      refused('settings.connection-nothing-to-remove'),
+    );
+  });
+
+  it('answers a conflict when the set to put in force was erased in between, and changes nothing', async () => {
+    await save(1);
+    await save(2, 1);
+    const apply = store.apply.bind(store);
+    jest.spyOn(store, 'apply').mockImplementationOnce(async (where, change) => {
+      const set = store.sets.get(change.record.currentValueId!)!;
+      store.sets.set(set.id, { ...set, sealed: null });
+      return apply(where, change);
+    });
+    expect(await confirmed('restore')).toMatchObject(refused('settings.conflict'));
+    expect((await row()).version).toBe(2);
+    expect(inUse()).toBe(GUID(2));
+  });
+
+  it('takes the lock of the service before it reads what it decides on', async () => {
+    const order: string[] = [];
+    const { lock, find } = store;
+    jest.spyOn(store, 'lock').mockImplementation((...args) => {
+      order.push(`lock ${args[1]}`);
+      return lock.apply(store, args);
+    });
+    jest.spyOn(store, 'find').mockImplementation((...args) => {
+      order.push('find');
+      return find.apply(store, args);
+    });
+    await save(1);
+    // The first read is outside the unit that writes: only to open the set in force.
+    expect(order).toEqual(['find', ...['lock abn-lookup', 'find', 'lock abn-lookup', 'find']]);
+    order.length = 0;
+    await confirmed('remove');
+    expect(order).toEqual(['lock abn-lookup', 'find']);
+  });
+
   it('takes away a value that only the environment has', async () => {
     build({ service: { ...SERVICE, serverValues: () => ({ guid: GUID(8), word: WORD }) } });
     expect(await row()).toMatchObject({ source: 'server', version: 0 });
@@ -431,20 +477,26 @@ describe.each(TEST_MARKETS)('the Connections page in market %s', (code) => {
     expect((await draft(live)).ok).toBe(true);
   });
 
-  it('refuses a set for the whole site while more than one Market is hosted', async () => {
+  it('saves and restores no set for the whole site while more than one Market is hosted, but takes one away', async () => {
     const site: ConnectionService = { ...SERVICE, scope: 'site' };
+    build({ service: site });
+    await save(1);
+    await save(2, 1);
+    const waiting = await drafted({ guid: GUID(3) }, 2);
+    prove(waiting.subject);
+    // The stack hosts a second Market from now on.
     build({ service: site, both: true });
     expect((await row()).blockedBy).toBe('settings.connection-shared-by-markets');
     for (const answer of [
-      await draft({ guid: GUID(1), word: WORD }),
-      await run('remove', 0),
-      await run('leaked', 0),
+      await draft({ guid: GUID(4) }, 2),
+      await apply(waiting.id),
+      await confirmed('restore'),
     ]) {
       expect(answer).toMatchObject(refused('settings.connection-shared-by-markets'));
     }
-    build({ service: site });
-    await save(1);
-    expect(inUse()).toBe(GUID(1));
+    expect(inUse()).toBe(GUID(2));
+    expect((await confirmed('leaked')).ok).toBe(true);
+    expect(inUse()).toBe('removed');
   });
 
   it('changes nothing while the key service does not answer', async () => {
@@ -528,14 +580,15 @@ describe.each(TEST_MARKETS)('the Connections page in market %s', (code) => {
       entries.map(({ action }) => action).filter((one) => one.endsWith('.changed')),
     ).toHaveLength(5);
     // Every entry fits its declared shape.
-    const definitions = new Map(
+    const definitions = new Map<string, AuditActionDefinition>(
       SETTINGS_AUDIT_ACTIONS.map((one) => [one.action, one as AuditActionDefinition]),
     );
+    const keys = { isKnownPermissionKey: () => false };
     const encoded = entries.map((entry) => {
       const shape = definitions.get(entry.action)!;
       return [
-        ...(entry.before === null ? [] : [encodeAuditFields(shape.before!, entry.before)]),
-        ...(entry.after === null ? [] : [encodeAuditFields(shape.after!, entry.after)]),
+        ...(entry.before === null ? [] : [encodeAuditFields(shape.before!, entry.before, keys)]),
+        ...(entry.after === null ? [] : [encodeAuditFields(shape.after!, entry.after, keys)]),
       ];
     });
 

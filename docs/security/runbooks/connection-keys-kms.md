@@ -26,7 +26,12 @@ Follow "Set up" of [subject-keys-kms.md](subject-keys-kms.md) with these values:
 
 ## When it fails
 
-- **KMS does not answer:** a running process keeps the keys it holds; a process that starts has none, tries again every 15
-  seconds, and logs `connections.not-opened` with the service. Nothing falls back to the environment.
-- **The key is disabled or deleted:** the saved sets cannot be read. Enter the keys again under the new wrapping key.
+- **KMS does not answer:** a running process keeps the keys it holds, tries a changed one again every 15 seconds, and logs
+  `connections.not-opened` with the service. **An API or worker process that starts now does not start**: it checks the key
+  first (`verify`, as for personal data). Do not restart or release during a KMS outage. Nothing falls back to the environment.
+- **The key is disabled:** enable it again; nothing is lost. Until then no process starts.
+- **The key is deleted, or the outage lasts and a restart cannot wait:** set `CONNECTION_KEY_KMS_KEY_ARN` to a new key, or
+  `CONNECTION_KEY_WRAPPER=none`, on the API and the worker, and restart. The saved sets are then unreadable and their services
+  are off (`unreadable` on the page). With a new key, enter the keys again; with `none` nothing can be saved, and after going
+  back to the old key they are read again.
 - **Leaked use:** see "A key saved in the admin panel" in [leaked-secret.md](leaked-secret.md).

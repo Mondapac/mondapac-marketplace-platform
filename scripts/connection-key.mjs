@@ -17,4 +17,5 @@ try {
   console.log(`Made ${path.relative(process.cwd(), file)}. Keep it, and never send it to anybody.`);
 } catch (error) {
   if (error.code !== 'EEXIST') throw error;
+  console.log(`Kept the existing key in ${path.relative(process.cwd(), file)}.`);
 }

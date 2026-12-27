@@ -56,6 +56,10 @@ export class MemoryConnectionStore implements ConnectionStore {
       return row?.marketId === market.marketId ? [row] : [];
     });
   }
+  async lock(_market: MarketContext, _service: string): Promise<void> {
+    await Promise.resolve();
+    this.#up();
+  }
   async addDraft(market: MarketContext, draft: ConnectionValueRecord): Promise<void> {
     await Promise.resolve();
     for (const row of this.sets.values()) {
@@ -76,6 +80,8 @@ export class MemoryConnectionStore implements ConnectionStore {
     await Promise.resolve();
     const key = `${market.marketId}|${record.service}`;
     if ((this.records.get(key)?.version ?? 0) !== record.version - 1) return false;
+    const wanted = record.currentValueId;
+    if (wanted !== null && (this.sets.get(wanted)?.sealed ?? null) === null) return false;
     this.records.set(key, record);
     const { currentValueId: current, previousValueId: previous } = record;
     for (const row of this.sets.values()) {
