@@ -91,6 +91,7 @@ export { deliverySpans, isWeekKeptBetween, nextWorkingDayEnd } from '../domain/s
 export type { StoreBreakAnswer, StoreScheduleAnswer } from '../domain/store-schedule-answer';
 export {
   MAX_BULK_SELLER_IDS,
+  MAX_SELLING_SPANS_SELLERS,
   SELLERS_FACADE,
   type AllowedProductTypesOf,
   type BuyerPickupAddress,
@@ -110,6 +111,7 @@ export {
   type SellersValidationFailed,
   type SellingEligibilityMap,
   type StoreBreaksMap,
+  type SellingSpansMap,
   type StoreSchedulesMap,
 } from './sellers.facade';
 export {

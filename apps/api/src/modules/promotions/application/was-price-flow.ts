@@ -11,7 +11,6 @@ export const MAX_SALE_RUNS = 500;
 /** One was-price question. */
 export interface WasPriceQuestion {
   readonly unit: PricedUnit & {
-    readonly sellerId: Id<'Seller'>;
     /** Null when it is not known: then every sale of the seller counts. */
     readonly productId: Id<'Product'> | null;
   };
@@ -38,8 +37,8 @@ export async function soldLongEnoughAt(
   try {
     const days = await deps.priceHistory.daysSoldAtPrice(
       context,
-      questions.map(({ unit: { offerId, variantId }, price }) => ({
-        unit: { offerId, variantId },
+      questions.map(({ unit: { sellerId, offerId, variantId }, price }) => ({
+        unit: { sellerId, offerId, variantId },
         price,
       })),
       rule.windowDays,

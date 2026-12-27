@@ -17,6 +17,7 @@ import type { RegularPriceRecord } from '../../domain/price-series';
 import { ConfigPricingPolicyProvider } from '../../infrastructure/config-pricing-policy-provider';
 import { PricingFacadeImplementation } from '../../presentation/pricing.facade';
 import { DaysAtPriceSystemQuery } from './days-at-price-system.use-case';
+import { MAX_PRICE_RECORDS } from '../prices/read-days-at-price';
 import { DaysAtPriceQuery } from './days-at-price.use-case';
 
 // `pricing.days-at-price` in memory, on both Market fixtures: the window ends at the clock's now,
@@ -145,6 +146,27 @@ describe.each(['AU', 'ZZ'] as const)('pricing.days-at-price in market %s', (code
     expect(JSON.stringify(b)).toBe(JSON.stringify(a));
   });
 
+  it('does not know a unit whose price changed too often in the window, and answers its neighbours', async () => {
+    const { ids, query, buyer, store, series } = setup();
+    const [calm, busy] = [store(market, 40), store(market, 40)];
+    const row = `${market.marketId}|${busy.offerId}|${busy.variantId}`;
+    const stored = series.rows.get(row)!;
+    // One price an hour until now; those that ended before the window count for nothing.
+    const hours = (count: number) =>
+      Array.from({ length: count }, (_, n) => ({
+        ...stored.regular[0]!,
+        id: ids.next<'RegularPriceRecord'>(),
+        effectiveFrom: NOW.subtract({ hours: count - n }),
+        effectiveTo: n + 1 === count ? null : NOW.subtract({ hours: count - n - 1 }),
+      }));
+    const both = { asks: [...ask(busy).asks, ...ask(calm).asks], windowDays: 9 };
+    series.rows.set(row, { ...stored, regular: hours(MAX_PRICE_RECORDS) });
+    expect(await query.execute(buyer, both)).toEqual(ok([8, 9]));
+    series.rows.set(row, { ...stored, regular: hours(MAX_PRICE_RECORDS + 1) });
+    expect(await query.execute(buyer, both)).toEqual(ok([null, 9]));
+    expect(await query.execute(buyer, { ...both, windowDays: 4 })).toEqual(ok([4, 4]));
+  });
+
   it.each([
     ['a malformed key', { key: { offerId: 'x', variantId: 'y' } }, 'key'],
     ['no key', { key: null }, 'key'],
@@ -175,7 +197,7 @@ describe.each(['AU', 'ZZ'] as const)('pricing.days-at-price in market %s', (code
 
   it('answers a whole list in order, in one unit and one query', async () => {
     const { ids, query, buyer, store, unitOfWork, series } = setup();
-    const read = jest.spyOn(series, 'findByKeys');
+    const read = jest.spyOn(series, 'findInForceSince');
     const [a, b] = [store(market, 40), store(market, 10)];
     const unknown = { offerId: ids.next<'Offer'>(), variantId: ids.next<'Variant'>() };
     const asks = [b, unknown, a, a].map((key, n) => ({

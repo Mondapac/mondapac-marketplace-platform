@@ -276,6 +276,8 @@ describe.each(TEST_MARKETS)('the reviewer notice in market %s (identity design 8
         unitOfWork,
         sellerAccess: fakes.sellerAccessRepository,
       }),
+      sellerApprovedSpans: undefined as never,
+      sellerApprovedSpansSystem: undefined as never,
       sellerAccessOfSystem: new SellerAccessOfSystem(gate, {
         unitOfWork,
         sellerAccess: fakes.sellerAccessRepository,

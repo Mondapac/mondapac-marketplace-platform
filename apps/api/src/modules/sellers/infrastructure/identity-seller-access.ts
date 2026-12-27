@@ -1,4 +1,4 @@
-import type { CallContext, Id } from '@mondapac/shared-kernel';
+import type { CallContext, Id, Temporal } from '@mondapac/shared-kernel';
 import type { SellerAccessContract } from '../../identity/contracts/seller-access.contract';
 import {
   SellerAccountAccessRefused,
@@ -13,6 +13,7 @@ import type {
   SellerStanding,
   SellerStandingReader,
 } from '../application/ports/abandoned-applications';
+import type { SellerApprovedSpansSource } from '../application/ports/seller-approved-spans';
 import type { SellerAccessReader } from '../application/ports/seller-access-reader';
 import type { AccessState } from '../domain/seller-status';
 
@@ -170,6 +171,21 @@ export class IdentitySellerAccessStates implements SellerAccessStateSource {
         { state, since: stateChangedAt },
       ]),
     );
+  }
+}
+
+/** {@link SellerApprovedSpansSource} over the same contract. */
+export class IdentitySellerApprovedSpans implements SellerApprovedSpansSource {
+  constructor(private readonly identity: SellerAccessContract) {}
+
+  async approvedSpansOf(
+    context: CallContext,
+    sellerIds: readonly Id<'Seller'>[],
+    from: Temporal.Instant,
+  ) {
+    const result = await this.identity.sellerApprovedSpansOf(context, sellerIds, from);
+    if (!result.ok) throw refusal('sellerApprovedSpansOf', result.error.code);
+    return result.value;
   }
 }
 

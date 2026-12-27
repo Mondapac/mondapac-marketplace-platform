@@ -269,6 +269,8 @@ describe.each(TEST_MARKETS)(
           sellerLastActivity: new SellerLastActivity(gate, readDeps),
           sellerAccessOf: notUsed(),
           sellerAccessOfSystem: notUsed(),
+          sellerApprovedSpans: notUsed(),
+          sellerApprovedSpansSystem: notUsed(),
           sellerAccountSummaries: summaries,
           sellerIdsByState: new SellerIdsByState(gate, readDeps),
           sellerAccessStates: new SellerAccessStates(gate, readDeps),

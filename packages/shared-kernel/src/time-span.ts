@@ -58,3 +58,25 @@ export function intersectSpans(
   }
   return common;
 }
+
+/**
+ * The time from `from` on that none of the given spans covers: ascending, apart and never empty. The
+ * given ones may come in any order and overlap; an empty one covers nothing.
+ */
+export function spansOutside(
+  covered: readonly TimeSpan[],
+  from: Temporal.Instant,
+): readonly TimeSpan[] {
+  const ordered = covered
+    .filter((span) => before(span.from, span.to))
+    .sort((a, b) => Temporal.Instant.compare(a.from, b.from));
+  const spans: TimeSpan[] = [];
+  let open = from;
+  for (const span of ordered) {
+    if (before(open, span.from)) spans.push(Object.freeze({ from: open, to: span.from }));
+    if (span.to === null) return spans;
+    open = later(open, span.to);
+  }
+  spans.push(Object.freeze({ from: open, to: null }));
+  return spans;
+}

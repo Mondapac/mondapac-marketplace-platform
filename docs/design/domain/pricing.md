@@ -238,6 +238,7 @@ type PriceAnswer =
 - One method, two use cases behind it (`anonymous` and `system`), chosen by actor kind, as identity's `sellerAccessOf` does (ID 8.1).
 - `ordering` freezes `effectiveRecordId`, the amount and the flag (ADR-0007 decision 8, VER-06); `pricing` stores nothing about orders.
 - The caller supplies no instant: "now" is `pricing`'s `Clock`.
+- `effectivePrices` and `daysAtPrice` load only the records still in force at the start of the time they ask about (`findInForceSince`), never the whole history, and do not re-check a stored series. `daysAtPrice` answers `null` for a key with more than 200 of them (2026-12-27).
 - The batch limit is 200 keys; above it the whole call is refused with `pricing.batch.too-large`, never answered in part (inventory's and catalog's facades use the same limit, Ali). An HTTP route over this facade that takes raw ids filters through catalog's `offerListings` (H5).
 - The answer is advisory (ADR-0025 decision 1: a read-only unit opens no transaction): it is true at `evaluatedAt`, and `ordering` re-checks and freezes the record id at purchase (VER-06). The same holds for every batch facade read pricing makes.
 - No Cost type is reachable from this file (6.5).

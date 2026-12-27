@@ -1025,6 +1025,23 @@ export class IdentityFakes {
       for (const row of rows) read.push(await this.readDecision(market, row));
       return read;
     },
+    stepsOf: (market, sellerIds) =>
+      Promise.resolve(
+        [...this.decisions.values()]
+          .filter(
+            ({ state }) => state.marketId === market.marketId && sellerIds.includes(state.sellerId),
+          )
+          .sort(
+            (a, b) =>
+              Temporal.Instant.compare(a.state.decidedAt, b.state.decidedAt) ||
+              (a.state.id < b.state.id ? -1 : 1),
+          )
+          .map(({ state: { sellerId, decision, decidedAt } }) => ({
+            sellerId,
+            decision,
+            decidedAt,
+          })),
+      ),
     findByBasis: (market, basisIds) =>
       Promise.resolve(
         [...this.decisions.values()]

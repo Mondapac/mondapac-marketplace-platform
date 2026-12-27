@@ -1,4 +1,4 @@
-import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
+import type { CallContext, Id, Result, Temporal, TimeSpan } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
 
 // The seller-access contract of `identity`, for `sellers` only (ADR-0022 decision 6; Ali, G2).
@@ -241,6 +241,21 @@ export interface SellerAccessContract {
     context: CallContext,
     sellerIds: readonly Id<'Seller'>[],
   ): Promise<Result<readonly SellerAccessSummary[], AccessDenied | FacadeValidationFailed>>;
+
+  /**
+   * The time from `from` on in which each of up to 100 sellers was approved, ascending and apart, the
+   * last one open while it still is (promotions' was-price rule, through `sellers`' `sellingSpansOf`).
+   * Only registered sellers of the context's Market are answered; one that was not approved in that
+   * time has no span. Two use cases behind this method, as for {@link sellerAccessOf}, and the same
+   * duty of the caller: a suspension is never shown to a buyer. A failed read rejects.
+   */
+  sellerApprovedSpansOf(
+    context: CallContext,
+    sellerIds: readonly Id<'Seller'>[],
+    from: Temporal.Instant,
+  ): Promise<
+    Result<ReadonlyMap<Id<'Seller'>, readonly TimeSpan[]>, AccessDenied | FacadeValidationFailed>
+  >;
 
   /**
    * The access state and the Seller Owner of up to 100 sellers, for the admin seller list

@@ -102,6 +102,8 @@ describe.each(TEST_MARKETS)('EraseSellerAccess in market %s (sellers R-9)', (cod
         audit: fakes.audit,
         clock,
       }),
+      sellerApprovedSpans: undefined as never,
+      sellerApprovedSpansSystem: undefined as never,
       sellerAccessOfSystem: new SellerAccessOfSystem(gate, reads),
       listRegisteredSellers: new ListRegisteredSellers(gate, reads),
       findAccessDecisionsByBasis: new FindAccessDecisionsByBasis(gate, reads),

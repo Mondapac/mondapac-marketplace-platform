@@ -140,6 +140,21 @@ optional `locale`. The list `GET sellers/stores` does not carry it.
   about 0.4 s. A closing that has passed keeps its open row but costs no read of hours. No screen of the map shows opening hours. `storeSchedulesOf`
   keeps its 100 ids.
 
+## When a seller could sell (`sellingSpansOf`, 2026-12-27)
+
+- **Read.** `SellersFacade.sellingSpansOf(context, sellerIds, from)`, up to 200 ids: the time since `from` in
+  which the seller was approved and its store neither paused nor closed for days. For promotions' was-price
+  rule only; contract only, no HTTP route, and never shown to a buyer, as a gap can be a suspension.
+- **Sources.** `identity.sellerApprovedSpansOf` for the approval; `store_status_periods` for pauses and
+  closings, each until it was ended; closed special days. Busy time and the hours outside a normal day do
+  not count as a break. Dates are read in the zone approved now. While the Market's switch is off no
+  break counts, also not one from a time when it was on.
+- **Absent, so "not known":** no approved file or zone, an unknown zone, more than 200 pauses and closings since
+  `from`. The others of the call are answered.
+- **Special days are history now.** A save of the opening hours replaces the special days from the store's
+  yesterday on and leaves older ones as they are. Those lost in saves before this change are not rebuilt: such a
+  day counts as open, for at most one window. A closed day taken away on that same day counts as open too.
+
 ## Opening hours on the admin seller page (seller panel upgrade PR 1.7, 2026-12-25)
 
 - **HTTP.** `GET /sellers/admin/:sellerId/store-hours` (`sellers.view-store-hours`, key

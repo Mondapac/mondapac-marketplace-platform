@@ -97,6 +97,7 @@ describe('the public surface of the kernel', () => {
       'pickText',
       'scaleMoney',
       'spansOn',
+      'spansOutside',
       'subtractMoney',
       'uuidV7',
       'validateAttributeValues',

@@ -584,7 +584,7 @@ FK is RESTRICT. A store that never saved has no row and follows the Market's hou
 | `updated_at`, `updated_by_account_id` | `timestamptz(6)`, `uuid` | no | Plain id, no FK (C4) |
 | `store_hours_periods`: PK plus `(start_day, start_minute)` | | | No row: the store follows the Market's week |
 | `start_day`, `start_minute`, `length_minutes` | `smallint` | no | CHECK 1 to 7, 0 to 1439, 1 to 1440; a period past midnight stays with its start day |
-| `store_special_days`: PK plus `(local_date)` | | | Replaces the week's entry of that date |
+| `store_special_days`: PK plus `(local_date)` | | | Replaces the week's entry of that date. Past dates stay as history, at most one row a date |
 | `local_date` | `date` | no | A date in the store's own zone, never an instant |
 | `closed` | `boolean` | no | True: no period below it |
 | `label` | `text` | yes | Public; CHECK 1 to 60 characters |
@@ -815,7 +815,7 @@ its `DELETE` works only for a purged seller (10.2). It also covers `register_che
 | `contact_detail_history` | `SELECT, INSERT` | With the purge, when built (slice 10) | V4 append-only |
 | `seller_order_alerts` | `SELECT, INSERT`, `UPDATE (tone, volume, repeat_until_answered, phone_notifications, version, updated_at, updated_by_account_id)` | 18 | A save changes only the choices |
 | `store_hours` | `SELECT, INSERT`, `UPDATE (version, hours_version, updated_at, updated_by_account_id)` | 18 | The lock row of a store; deleted only by the purge |
-| `store_hours_periods`, `store_special_days`, `store_special_day_periods` | `SELECT, INSERT, DELETE` | none | A save replaces the hours whole; no row is updated |
+| `store_hours_periods`, `store_special_days`, `store_special_day_periods` | `SELECT, INSERT, DELETE` | none | A save replaces the week, and the special days from the store's yesterday on; no row is updated |
 | `store_status_periods` | `SELECT, INSERT`, `UPDATE (ended_at, ended_by_account_id)` | 18 | History of the status; deleted only by the purge |
 | `purged_applications` | `SELECT, INSERT`, `UPDATE (access_erased_at)` | Never | The lasting mark of a purge (10.2) |
 | `rate_counters` | `SELECT, INSERT, UPDATE, DELETE` | 2 | Counters; `UPDATE` also serves the guarded release of the two `reviewer-notice` kinds (3.11); purged after 48 hours |

@@ -58,10 +58,15 @@ export async function readEffectivePrices(
     context.market,
     async () => {
       const found = new Map<string, EffectivePrice>();
-      for (const series of await deps.series.findByKeys(context.market, [...keys.values()])) {
-        const effective = effectivePriceAt(series.state, now);
+      for (const state of await deps.series.findInForceSince(
+        context.market,
+        [...keys.values()],
+        now,
+        null,
+      )) {
+        const effective = effectivePriceAt(state, now);
         if (effective === null) continue;
-        found.set(priceKeyOf(series.state), {
+        found.set(priceKeyOf(state), {
           price: effective.amount,
           taxInclusive: effective.taxInclusive,
           recordId: effective.recordId,

@@ -1,6 +1,6 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
 import type { PriceAmount } from '../../domain/price-amount';
-import type { PriceSeries } from '../../domain/price-series';
+import type { PriceHistoryState, PriceSeries } from '../../domain/price-series';
 import type { HoldListFilter, HoldSort, HoldViewCounts } from '../../domain/hold-list';
 
 /** The priced unit (pricing design 2.1; ADR-0024 decision 1). */
@@ -80,6 +80,18 @@ export interface PriceSeriesRepository {
     market: MarketContext,
     keys: readonly PriceSeriesKey[],
   ): Promise<readonly PriceSeries[]>;
+
+  /**
+   * For each key, its records whose effective period reaches past `since` (a scheduled special too),
+   * regular and special: what tells the price at any instant from `since` on. For reads only. A series
+   * with more than `max` such records of one kind is absent, as an unknown key; null: no limit.
+   */
+  findInForceSince(
+    market: MarketContext,
+    keys: readonly PriceSeriesKey[],
+    since: Temporal.Instant,
+    max: number | null,
+  ): Promise<readonly PriceHistoryState[]>;
 
   /**
    * The series that holds a record, with every regular record, or null. Looked up in this Market

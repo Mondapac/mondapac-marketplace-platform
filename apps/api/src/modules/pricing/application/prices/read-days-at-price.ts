@@ -31,6 +31,12 @@ export interface DaysAtPriceDependencies {
   readonly clock: Clock;
 }
 
+/**
+ * The most regular records, and special ones, of one key in the window that are loaded. Buyers' pages
+ * ask for this, and a seller can change a price at will: a key with more is "not known".
+ */
+export const MAX_PRICE_RECORDS = 200;
+
 const CURRENCY = /^[A-Z]{3}$/;
 
 /** Ascending and apart, only the last one open: no time can count twice. */
@@ -56,7 +62,7 @@ const refused = (path: string, code: string) =>
  * (ending now), counting only the time in the ask's `during`, the effective price of each asked (Offer,
  * Variant) was exactly the asked price (the was-price fact). Shared by the pair below; the answers are in the order of the asks. Null when
  * the key has no series in the context's Market (another Market's key is not found, the same
- * answer). Only prices that were in force count: no Cost, no hold, no pending or rejected record
+ * answer) or its price changed more than {@link MAX_PRICE_RECORDS} times in the window. Only prices that were in force count: no Cost, no hold, no pending or rejected record
  * (ADR-0024).
  */
 export async function readDaysAtPrice(
@@ -113,10 +119,9 @@ export async function readDaysAtPrice(
     context.market,
     async () => {
       const found = new Map(
-        (await deps.series.findByKeys(context.market, keys)).map(({ state }) => [
-          priceKeyOf(state),
-          state,
-        ]),
+        (await deps.series.findInForceSince(context.market, keys, from, MAX_PRICE_RECORDS)).map(
+          (state) => [priceKeyOf(state), state],
+        ),
       );
       return ok(
         asks.map(({ key, price, during }) => {

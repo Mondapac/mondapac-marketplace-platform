@@ -73,6 +73,7 @@ import { purgeSellerHealthJob } from './presentation/jobs/purge-seller-health.jo
 import { sellerHealthRequestsJob } from './presentation/jobs/seller-health-requests.job';
 import { sellerHealthJob } from './presentation/jobs/seller-health.job';
 import { DRAFTING_SWITCH } from './application/ports/drafting-switch';
+import { SELLER_APPROVED_SPANS_SOURCE } from './application/ports/seller-approved-spans';
 import { SELLER_ACCESS_READER } from './application/ports/seller-access-reader';
 import {
   SELLER_ACCESS_STATE_SOURCE,
@@ -275,6 +276,8 @@ import { STORE_HOURS_REPOSITORY } from './application/ports/store-hours.reposito
 import { StoreHoursRead } from './application/use-cases/store-hours-read.use-case';
 import { StoreHoursSave } from './application/use-cases/store-hours-save.use-case';
 import { StoreBreaks } from './application/use-cases/store-breaks.use-case';
+import { SellingSpansSystem } from './application/use-cases/selling-spans-system.use-case';
+import { SellingSpans } from './application/use-cases/selling-spans.use-case';
 import { StoreSchedulesSystem } from './application/use-cases/store-schedules-system.use-case';
 import { StoreOpeningsRead } from './application/use-cases/store-openings.use-case';
 import { StoreSchedules } from './application/use-cases/store-schedules.use-case';
@@ -556,6 +559,7 @@ const PORT = {
   revisions: BUSINESS_FILE_REVISION_REPOSITORY,
   sealer: REVISION_CONTENT_SEALER,
   accessReader: SELLER_ACCESS_READER,
+  approvedSpans: SELLER_APPROVED_SPANS_SOURCE,
   draftingSwitch: DRAFTING_SWITCH,
   directory: SELLER_ACCOUNT_DIRECTORY,
   accessStates: SELLER_ACCESS_STATE_SOURCE,
@@ -1125,6 +1129,8 @@ const REVIEW_DECISION_PORTS = {
     useCaseProvider(StoreOpeningsRead, { ...STORE_SCHEDULE_PORTS, laterMethods: true }),
     useCaseProvider(StoreSchedules, STORE_SCHEDULE_PORTS),
     useCaseProvider(StoreSchedulesSystem, STORE_SCHEDULE_PORTS),
+    useCaseProvider(SellingSpans, { ...STORE_SCHEDULE_PORTS, approvedSpans: true }),
+    useCaseProvider(SellingSpansSystem, { ...STORE_SCHEDULE_PORTS, approvedSpans: true }),
     useCaseProvider(StoreBreaks, STORE_SCHEDULE_PORTS),
     // Web Push: the read pair behind the facade's `phoneNotificationsOn`.
     useCaseProvider(PhoneNotificationsOn, ORDER_ALERTS_READ_PORTS),
@@ -2197,6 +2203,8 @@ const REVIEW_DECISION_PORTS = {
         OperatingZonesSystem,
         StoreSchedules,
         StoreSchedulesSystem,
+        SellingSpans,
+        SellingSpansSystem,
         StoreBreaks,
         ApplySignupCultures,
         CultureApprovedMembers,
@@ -2255,6 +2263,8 @@ const REVIEW_DECISION_PORTS = {
         operatingZonesSystem: OperatingZonesSystem,
         storeSchedules: StoreSchedules,
         storeSchedulesSystem: StoreSchedulesSystem,
+        sellingSpans: SellingSpans,
+        sellingSpansSystem: SellingSpansSystem,
         storeBreaks: StoreBreaks,
         applySignupCultures: ApplySignupCultures,
         cultureApprovedMembers: CultureApprovedMembers,
@@ -2313,6 +2323,8 @@ const REVIEW_DECISION_PORTS = {
           operatingZonesSystem,
           storeSchedules,
           storeSchedulesSystem,
+          sellingSpans,
+          sellingSpansSystem,
           storeBreaks,
           applySignupCultures,
           cultureApprovedMembers,
