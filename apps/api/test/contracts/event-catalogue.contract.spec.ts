@@ -318,6 +318,8 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'pricing.purge-seller-prices',
       // Risk-based Offer approval slice 6: pricing's R4 flag reaches catalog's post-publication list.
       'pricing.refer-offer-for-post-review',
+      // ... and the flags of prices set before the seller's approval, when the Offer is published.
+      'pricing.refer-published-offer',
       'pricing.retire-series-for-removed-offer',
       'pricing.retire-series-for-removed-variant',
       'promotions.cashback-on-delivery',
@@ -564,6 +566,7 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
     expect(subscriptions.subscribersOf('catalog.offer-published.v1')).toEqual([
       'notifications.first-product-live-mail',
       'notifications.seller-offer-published-notice',
+      'pricing.refer-published-offer',
       'search.index-published-offer',
     ]);
     // The admin pause takes a product and its Offers off the index and back (catalog design 4.1a).
