@@ -14,6 +14,7 @@ export const OUTCOMES = [
   'confirmed',
   'already-confirmed',
   'voided',
+  'other-market',
   'cancelled',
   'ignored',
   'rejected',

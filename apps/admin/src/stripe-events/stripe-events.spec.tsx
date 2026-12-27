@@ -250,7 +250,7 @@ describe('Stripe events: running one again', () => {
     const before = listUrls().length;
     send(dialog);
     send(dialog);
-    expect(await screen.findByText('The event is back in the queue.')).toBeTruthy();
+    expect(await screen.findByText(/The event is back in the queue/)).toBeTruthy();
     expect(guarded).toHaveBeenCalledTimes(1);
     expect(guarded).toHaveBeenCalledWith('POST', `${BASE}/evt_1AbCdEf/rerun`, {}, 'csrf-1');
     await waitFor(() => expect(listUrls().length).toBeGreaterThan(before));
@@ -258,7 +258,7 @@ describe('Stripe events: running one again', () => {
 
   it('warns that a payout account event can start the waiting time once more', async () => {
     const dialog = await ask({ kind: 'payout-account', type: 'account.updated' });
-    expect(within(dialog).getByText(/starts the waiting time once more/)).toBeTruthy();
+    expect(within(dialog).getByText(/can start the waiting time once more/)).toBeTruthy();
     expect(within(dialog).queryByText(/Stripe Dashboard/)).toBeNull();
   });
 
@@ -351,6 +351,18 @@ describe('Stripe events: one event', () => {
     expect(await screen.findByText('Waiting')).toBeTruthy();
     expect(call).toHaveBeenCalledWith('GET', `${BASE}/evt_1AbCdEf`);
     expect(screen.queryByRole('button', { name: 'Run again' })).toBeNull();
+  });
+
+  it('offers nothing more while the page could not refresh after a rerun', async () => {
+    guarded.mockResolvedValue({ ok: true, status: 200, body: {} });
+    call.mockResolvedValue({ ok: false, failure: { status: 503, code: 'x' } } as never);
+    show(detail());
+    fireEvent.click(screen.getByRole('button', { name: 'Run again' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Run again' }));
+    expect(await screen.findByText(/this page could not refresh/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Run again' })).toBeNull();
+    expect(document.activeElement?.tagName).toBe('H1');
   });
 });
 

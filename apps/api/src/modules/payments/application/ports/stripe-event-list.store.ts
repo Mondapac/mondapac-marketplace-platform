@@ -12,7 +12,7 @@ import type {
 export interface AttentionWindow {
   /** An event still waiting that was received before this needs a person. */
   readonly staleBefore: Temporal.Instant;
-  /** A failed event received at or after this needs a person. */
+  /** An event given up at or after this needs a person. */
   readonly failedSince: Temporal.Instant;
 }
 

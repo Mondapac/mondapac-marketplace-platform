@@ -1308,6 +1308,56 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       },
     );
 
+    it('does not confirm when the money goes back while the confirmation runs', async () => {
+      const order = await halfPaid();
+      gateway.intentStates.set('pi_test_1', 'taken');
+      const commit = inventory.commitReservation.bind(inventory);
+      inventory.commitReservation = (context, request) => {
+        gateway.intentStates.set('pi_test_1', 'returned');
+        return commit(context, request);
+      };
+      expect(await paidEvent(order)).toEqual(err({ code: 'ordering.try-again' }));
+      expect(rowOf(order).status).toBe('pending-payment');
+      expect(await paidEvent(order)).toEqual(ok('voided'));
+      expect(types()).not.toContain('ordering.order-paid.v1');
+    });
+
+    it.each(['held', 'taken'] as const)(
+      'lets go of %s money when the same cart was paid by another order long ago',
+      async (state) => {
+        const order = await halfPaid();
+        const day = (days: number) => order.createdAt.add({ hours: 24 * days });
+        // The other tab's order, then many later purchases of other things.
+        const paid = (n: number, lines: OrderState['lines']): OrderState => ({
+          ...order,
+          id: id<'Order'>(0xb000 + n),
+          stripePaymentIntentId: `pi_other_${n}`,
+          status: 'confirmed',
+          paymentState: 'captured',
+          createdAt: day(n),
+          confirmedAt: day(n + 1),
+          lines,
+        });
+        const other = order.lines.map((line) => ({ ...line, offerId: id<'Offer'>(0xbeef) }));
+        for (let n = 0; n <= 25; n += 1) {
+          const row = paid(n, n === 0 ? order.lines : other);
+          orders.rows.set(row.id, row);
+        }
+        gateway.captureFails = null;
+        if (state === 'held') {
+          gateway.voidFails = null;
+          expect(await confirm(order.id, order.total.amount, 'pi_test_1')).toEqual(ok('voided'));
+          expect(rowOf(order)).toMatchObject({ status: 'cancelled', cancelReason: 'superseded' });
+        } else {
+          // Already taken: it waits until a person gives the money back.
+          gateway.intentStates.set('pi_test_1', 'taken');
+          expect(await paidEvent(order)).toEqual(err({ code: 'ordering.try-again' }));
+          expect(rowOf(order).status).toBe('pending-payment');
+        }
+        expect(gateway.captured).toEqual([]);
+      },
+    );
+
     it('waits when Stripe cannot say where the money stands', async () => {
       const order = await halfPaid();
       gateway.intentReadFails = { code: 'payment.provider-unavailable' };

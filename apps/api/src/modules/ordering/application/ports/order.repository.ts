@@ -303,6 +303,13 @@ export interface OrderRepository {
   ): Promise<readonly OrderState[]>;
 
   /**
+   * The account's confirmed orders that may be the same purchase as `order`: confirmed after it was
+   * placed and holding one of its sell units, at most one. However old either order is and however
+   * many came between: a failed payment event can be run again days later (accounting 1.5).
+   */
+  findPaidTwin(market: MarketContext, order: OrderState): Promise<OrderState | null>;
+
+  /**
    * Orders of the Market still waiting for payment with no money moved whose payment window
    * ended before `before`, oldest first: the safety sweep cancels them (package T2).
    */

@@ -121,6 +121,7 @@ describe.each([
       readonly type?: KeptEventType;
       readonly objectId?: string;
       readonly hoursAgo?: number;
+      readonly endedHoursAgo?: number;
       readonly outcome?: EventOutcome | null;
       readonly attempts?: number;
       readonly attemptsBase?: number;
@@ -138,7 +139,12 @@ describe.each([
       attempts,
       attemptsBase: over.attemptsBase ?? 0,
       nextAttemptAt: receivedAt,
-      processedAt: outcome === null ? null : NOW.subtract({ minutes: 5 }),
+      processedAt:
+        outcome === null
+          ? null
+          : over.endedHoursAgo === undefined
+            ? NOW.subtract({ minutes: 5 })
+            : NOW.subtract({ hours: over.endedHoursAgo }),
       outcome,
     });
   };
@@ -222,7 +228,7 @@ describe.each([
   describe('the list', () => {
     beforeEach(() => {
       add('evt_recent');
-      add('evt_old', { hoursAgo: 24 * 8 });
+      add('evt_old', { hoursAgo: 24 * 8, endedHoursAgo: 24 * 8 - 4 });
       add('evt_stuck', { outcome: null, attempts: 5, hoursAgo: 3 });
       add('evt_fresh', { outcome: null, attempts: 1, hoursAgo: 0 });
       add('evt_refused', {
@@ -321,6 +327,17 @@ describe.each([
       });
     });
 
+    it('shows an old event that was run again and failed again', async () => {
+      add('evt_old_again', {
+        hoursAgo: 24 * 30,
+        endedHoursAgo: 1,
+        attempts: 25,
+        attemptsBase: 13,
+      });
+      const page = must(await listStripeEvents(deps, admin, {}));
+      expect(page.events.map((row) => row.eventId)).toContain('evt_old_again');
+    });
+
     it('names Run again only for an admin who holds its key', async () => {
       mayRerun.held = false;
       const page = must(await listStripeEvents(deps, admin, {}));
@@ -339,7 +356,7 @@ describe.each([
       expect(all.filename).toBe('stripe-events-2026-12-20.csv');
       const lines = (await text(all)).trim().split('\r\n');
       expect(lines[0]).toContain(
-        'Event ID,About,State,Outcome,Tries,Received (UTC),Run again,Stripe type,Stripe object',
+        'Event ID,About,State,Result,Tries,Received (UTC),Already run again,Type at Stripe,Stripe ID',
       );
       expect(lines[1]).toBe(
         `evt_recent,card-payment,failed,failed,12,${at('evt_recent').receivedAt.toString()},no,${HELD},pi_1`,

@@ -1,3 +1,4 @@
+import { paidByAnother } from '../../src/modules/ordering/domain/repeat-checkout';
 import type { PlatformDiscountTaxRule } from '../../src/modules/ordering/application/ports/platform-discount-tax-rule';
 import type { PlatformDiscountTax } from '../../src/modules/ordering/domain/discounts';
 import type { StoreSchedules } from '../../src/modules/ordering/application/ports/store-schedules';
@@ -271,6 +272,9 @@ class EmptyRefunds implements RefundRepository {
   }
   findConfirmedSince() {
     return this.unexpected('findConfirmedSince');
+  }
+  findPaidTwin() {
+    return this.unexpected('findPaidTwin');
   }
   findExpiredUnpaid() {
     return this.unexpected('findExpiredUnpaid');
@@ -764,6 +768,10 @@ export class MemoryOrders implements OrderRepository {
         .sort((a, b) => Temporal.Instant.compare(b.createdAt, a.createdAt))
         .slice(0, 20),
     );
+  }
+  findPaidTwin(_m: MarketContext, order: OrderState) {
+    const own = [...this.rows.values()].filter((o) => o.accountId === order.accountId);
+    return Promise.resolve(paidByAnother(order, own));
   }
   sellerTotalsOf(_m: MarketContext, accountId: Id<'Account'>) {
     const confirmed = [...this.rows.values()]

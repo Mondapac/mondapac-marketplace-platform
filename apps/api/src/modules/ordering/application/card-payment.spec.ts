@@ -2059,7 +2059,7 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
     it('retries, never captures, when the paid orders cannot be read at confirmation', async () => {
       const paid = await pay();
       if (!paid.ok) throw new Error('pay failed');
-      orders.findConfirmedSince = () => Promise.reject(new Error('down'));
+      orders.findPaidTwin = () => Promise.reject(new Error('down'));
 
       expect(await confirm(paid.value.orderId)).toEqual(err({ code: 'ordering.try-again' }));
       expect(gateway.captured).toEqual([]);

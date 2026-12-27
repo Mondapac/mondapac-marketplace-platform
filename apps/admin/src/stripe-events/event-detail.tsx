@@ -85,7 +85,7 @@ export function EventDetailView({
         headingRef={headingRef}
         badges={<StateBadge state={detail.state} />}
         actions={
-          detail.actions.includes('rerun') ? (
+          !stale && detail.actions.includes('rerun') ? (
             <Button onClick={() => setAsking(true)}>{t('detail.run-again')}</Button>
           ) : undefined
         }
@@ -124,11 +124,10 @@ export function EventDetailView({
           setAsking(false);
           // Queued either way; a page that could not reload says so.
           void refresh().then((ok) => {
-            if (ok) {
-              toast.success(t('rerun.done'));
-              // The button is gone; the toast takes no focus, so the page heading does.
-              headingRef.current?.focus();
-            } else setStale(true);
+            if (ok) toast.success(t('rerun.done'));
+            else setStale(true);
+            // The button is gone either way; the toast takes no focus, so the page heading does.
+            headingRef.current?.focus();
           });
         }}
         onStale={() => void refresh()}

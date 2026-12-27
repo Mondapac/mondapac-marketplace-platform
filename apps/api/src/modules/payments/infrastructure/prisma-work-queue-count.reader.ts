@@ -17,7 +17,7 @@ const toInstant = (date: Date | null, count: number): Temporal.Instant | null =>
  * times only (no amount, no account detail).
  * - Failed webhooks: the events still not applied since before the age limit (stuck or retrying;
  *   on `stripe_events_market_id_processed_at_next_attempt_at_idx`), and the events given up
- *   (`outcome = 'failed'`) received within the window (on the partial index of the failed ones).
+ *   (`outcome = 'failed'`) within the window (on the partial index of the failed ones).
  *   `rejected` events (a bad signature or an object of no interest) are not counted.
  * - Restricted accounts: the connected accounts in `restricted`, since their last update (the
  *   table holds one row per seller).

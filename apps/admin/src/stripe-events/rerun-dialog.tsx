@@ -116,7 +116,13 @@ export function RerunDialog({
             <>
               <p>{t('effect')}</p>
               {event.kind === 'card-payment' ? (
-                <Banner tone="info">{t('card-payment')}</Banner>
+                <Banner tone="attention">
+                  <ul className="flex list-disc flex-col gap-1 ps-4">
+                    <li>{t('card-payment-held')}</li>
+                    <li>{t('card-payment-released')}</li>
+                    <li>{t('card-payment-taken')}</li>
+                  </ul>
+                </Banner>
               ) : event.kind === 'payout-account' ? (
                 <Banner tone="attention">{t('payout-account')}</Banner>
               ) : null}

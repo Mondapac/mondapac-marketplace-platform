@@ -23,7 +23,7 @@ export function EventsSortPanel({
       defaultDirection={() => DEFAULT_DIRECTION}
       orderLabels={(value) => [t(`${value as Sort}.first`), t(`${value as Sort}.second`)]}
       labels={{ by: t('by'), order: t('order') }}
-      name="money-events-sort"
+      name="stripe-events-sort"
       onChange={(value, next) => onChange(value as Sort, next)}
     />
   );

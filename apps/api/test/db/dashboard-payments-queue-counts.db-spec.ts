@@ -78,7 +78,7 @@ describe.each(TEST_MARKETS)('dashboard payments queue counts in market %s (datab
 
   it('counts the webhooks stuck past the age limit and those given up within the week', async () => {
     const stale = NOW.subtract({ hours: 1 });
-    /** One event received at `at`; finished with `outcome` a minute later, or left unapplied. */
+    /** One event received at `at`; finished with `outcome` at once, or left unapplied. */
     const event = async (at: Temporal.Instant, outcome: EventOutcome | null) => {
       const eventId = nextEventId();
       await write(market, async () => {
@@ -91,7 +91,7 @@ describe.each(TEST_MARKETS)('dashboard payments queue counts in market %s (datab
         if (outcome === null) {
           await inbox.claim(market, eventId, 0, at.add({ minutes: 5 }));
         } else {
-          await inbox.finish(market, eventId, outcome, at.add({ minutes: 1 }), 0);
+          await inbox.finish(market, eventId, outcome, at, 0);
         }
       });
     };

@@ -522,14 +522,14 @@ const BASE_HEADERS = [
   'Event ID',
   'About',
   'State',
-  'Outcome',
+  'Result',
   'Tries',
   'Received (UTC)',
-  'Run again',
+  'Already run again',
 ];
 const HEADERS: Readonly<Record<StripeEventExportColumn, string>> = {
-  type: 'Stripe type',
-  object: 'Stripe object',
+  type: 'Type at Stripe',
+  object: 'Stripe ID',
   'next-try': 'Next try (UTC)',
   finished: 'Ended (UTC)',
 };
@@ -637,7 +637,8 @@ async function* exportRows(
         row.eventId,
         row.kind,
         row.state,
-        row.outcome ?? '',
+        // The panel's word for it, as in the column before.
+        row.outcome === 'rejected' ? 'refused' : (row.outcome ?? ''),
         row.tries,
         row.receivedAt.toString(),
         row.runAgain ? 'yes' : 'no',

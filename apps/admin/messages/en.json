@@ -19514,7 +19514,7 @@
     "another-admin": "Another admin ({id})",
     "no-next-try": "None",
     "not-finished": "Not ended",
-    "run-again": "Run again",
+    "run-again": "Already run again",
     "error": {
       "unavailable": "This event could not be loaded. Try again."
     },
@@ -19535,7 +19535,8 @@
     "outcome": {
       "confirmed": "The order was confirmed",
       "already-confirmed": "The order was already confirmed",
-      "voided": "The order was let go and no money was kept",
+      "other-market": "It belongs to another market, so there was nothing to do",
+      "voided": "This payment was cancelled or given back. We kept no money from it.",
       "cancelled": "The order was cancelled",
       "ignored": "There was nothing to do",
       "rejected": "It does not fit this market or the order, so nothing was changed",
@@ -19557,18 +19558,20 @@
       "finished": "Ended",
       "outcome": "Result",
       "run-again": "Run again",
-      "reruns": "Run again by"
+      "reruns": "Who ran it again"
     },
     "rerun": {
       "title": "Run this event again?",
-      "effect": "We read the current state from Stripe and do only what is still to be done. No payment, refund or transfer is made twice.",
-      "card-payment": "If the money was taken but the order cannot be finished, the event fails again. Then give all of the money back in the Stripe Dashboard and run the event once more: the order is let go and its stock is freed.",
-      "payout-account": "If the seller changed the bank account, running this again starts the waiting time once more. Stripe holds the seller's payouts until it ends.",
+      "effect": "We read the current state from Stripe and do only what is still to be done. Nothing is charged, refunded or transferred twice.",
+      "card-payment-held": "If the card still holds the money, the buyer is charged now and the order is confirmed.",
+      "card-payment-released": "If the order cannot be confirmed, the hold is released and the order is cancelled.",
+      "card-payment-taken": "If the money was already taken and the event fails again, give all of the money back in the Stripe Dashboard. Then run the event again: the order is cancelled and its stock is free again.",
+      "payout-account": "If the seller changed the bank account, running this again can start the waiting time once more. Stripe then holds the seller's payouts until it ends.",
       "cancel": "Cancel",
       "done-button": "Done",
       "submit": "Run again",
-      "done": "The event is back in the queue.",
-      "done-stale": "The event is back in the queue. The page could not refresh; reload it to see the latest.",
+      "done": "The event is back in the queue. Reload the page in a minute to see the result.",
+      "done-stale": "The event is back in the queue, but this page could not refresh. Reload it to see the latest.",
       "error": {
         "not-failed": "This event is no longer failed. The page shows the latest.",
         "not-found": "This event no longer exists.",
@@ -19586,7 +19589,7 @@
         "failed": "Failed",
         "waiting": "Waiting",
         "refused": "Refused",
-        "rerun": "Run again"
+        "rerun": "Already run again"
       },
       "col": {
         "event": "Event",
@@ -19602,8 +19605,8 @@
       "row-name": "{kind}, {id}",
       "search": {
         "label": "Search",
-        "placeholder": "Stripe ID",
-        "help": "A full ID from Stripe: of the event (evt_…), or of the payment, dispute, transfer or account it is about.",
+        "placeholder": "Event ID or Stripe ID",
+        "help": "A full ID from Stripe: of the event (evt_…), or of the payment, dispute, transfer or account it is about. Only the open tab is searched.",
         "not-an-id": "Enter a full Stripe ID, such as evt_1Abc or pi_1Abc."
       },
       "chip-id": "ID is {text}",
@@ -19637,9 +19640,10 @@
         "failed": "No failed events",
         "waiting": "No waiting events",
         "refused": "No refused events",
-        "rerun": "No event was run again yet",
+        "rerun": "No event has been run again yet",
         "attention-help": "Events that failed in the last 7 days, or that wait for more than an hour, show here.",
         "no-match": "No events match",
+        "no-match-id-help": "Only this tab was searched. Look in the other tabs too. An event that is done has no tab: search for its event ID (evt_…) to open it.",
         "no-match-help": "Try other filters or clear them.",
         "open-event": "Open this event"
       },
@@ -30831,6 +30835,7 @@
         "second-factor-locked": "A second factor was locked after too many wrong codes",
         "admin-role-changes-burst": "Many admin role assignments within an hour",
         "money-movement-alert": "A payment, payout or dispute needs a person",
+        "stripe-event-not-applied": "A Stripe event was not applied",
         "retired-category-relaxing-policy": "A relaxing certification policy was found on a retired category",
         "admin-bulk-pii-reveal": "An admin revealed a lot of customer personal data within an hour",
         "webhook-signature-failures": "Webhooks with bad signatures from one address",
@@ -33592,11 +33597,11 @@
         "title": "Stripe events",
         "about": "Stripe tells us about every payment, dispute, transfer and payout account with an event. This page lists the events that we could not finish, or that still wait.",
         "good": [
-          "We try each event up to 12 times, over about three and a half hours. After the last try it is Failed, and an alert is sent.",
+          "We try each event up to 12 times, over about three and a half hours. After the last try it is Failed. An alert is sent for a failed event and for a refused card payment.",
           "Find the cause first, then choose Run again. We read the current state from Stripe and do only what is still to be done.",
-          "If a buyer paid and the order cannot be finished, give all of the money back in the Stripe Dashboard, then run the event again. The order is let go.",
-          "Refused means that what Stripe answered does not fit this market or the order. It cannot be run again.",
-          "Needs attention shows events that failed in the last 7 days or that wait for more than an hour. Older ones are under Failed.",
+          "If a buyer paid and the order cannot be confirmed, give all of the money back in the Stripe Dashboard, then run the event again. The order is cancelled.",
+          "Refused means that what Stripe answered does not fit this market or our records. We changed nothing, and it cannot be run again. For a card payment, check it in the Stripe Dashboard: the buyer's money may be held or taken.",
+          "Needs attention shows events that failed in the last 7 days and events that we received more than an hour ago and still wait. Older ones are under Failed.",
           "Dates and times are in your time zone ({zone}). Change it in My profile."
         ],
         "related": [

@@ -89,11 +89,18 @@
     "types": [
       "payments.transfer.alert",
       "payments.dispute.unmatched",
-      "payments.stripe-event.not-applied",
       "commission-payouts.payout.alert",
       "commission-payouts.money-check.alert",
       "commission-payouts.dispute.order-mismatch"
     ],
+    "lookback": "PT1H"
+  },
+  {
+    "code": "stripe-event-not-applied",
+    "kind": "each",
+    "severity": "s2",
+    "title": "A Stripe event was not applied",
+    "types": ["payments.stripe-event.not-applied"],
     "lookback": "PT1H"
   },
   {

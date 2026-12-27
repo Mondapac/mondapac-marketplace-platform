@@ -1,5 +1,5 @@
--- Running a failed Stripe event again (accounting 1.5; docs/design/domain/payments.md 4.14,
--- docs/design/data/payments.md). `attempts_base` is what `attempts` was when an admin last put the
+-- Running a failed Stripe event again (accounting 1.5; docs/design/domain/payments.md
+-- 4.14). `attempts_base` is what `attempts` was when an admin last put the
 -- event back in the queue: the tries of this round are `attempts - attempts_base`, so `attempts`
 -- only ever grows and an old run can never write the outcome of a newer one.
 -- Short locks: the new column has a constant default, and its CHECK is added NOT VALID; the next

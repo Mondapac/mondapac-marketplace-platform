@@ -140,7 +140,7 @@ export function EventsList({
   const [hinted, setHinted] = useState(false);
   const [columns, setColumns] = useState<readonly OptionalColumn[]>(DEFAULT_COLUMNS);
   const latest = useRef(0);
-  const storageKey = prefsKey('admin', marketId, accountId, 'money-events-columns');
+  const storageKey = prefsKey('admin', marketId, accountId, 'stripe-events-columns');
   // After a page change the focus moves to the top of the list, so a keyboard or screen reader
   // user starts on the new rows and not on the pager they used.
   const listTop = useRef<HTMLDivElement>(null);
@@ -337,7 +337,7 @@ export function EventsList({
       title={filtered ? t('empty.no-match') : t(`empty.${query.view}`)}
       body={
         filtered
-          ? t('empty.no-match-help')
+          ? t(route.kind === 'id' ? 'empty.no-match-id-help' : 'empty.no-match-help')
           : query.view === 'attention'
             ? t('empty.attention-help')
             : undefined
@@ -544,7 +544,12 @@ export function EventsList({
             onQueued={() => {
               setAsking(null);
               toast.success(tp('rerun.done'));
-              void load(queryNow.current, true);
+              void load(queryNow.current, true).then(() => {
+                // The row left this tab with the button the dialog gave the focus back to.
+                setTimeout(() => {
+                  if (document.activeElement === document.body) listTop.current?.focus();
+                });
+              });
             }}
             onStale={() => void load(queryNow.current, true)}
           />

@@ -162,11 +162,20 @@ export const SECURITY_RULES: readonly SecurityRule[] = Object.freeze([
     types: [
       'payments.transfer.alert',
       'payments.dispute.unmatched',
-      'payments.stripe-event.not-applied',
       'commission-payouts.payout.alert',
       'commission-payouts.money-check.alert',
       'commission-payouts.dispute.order-mismatch',
     ],
+    lookback: hours(1),
+  },
+  // A rule of its own: after an outage of Stripe many events fail together, and they must not use up
+  // the pushes of a transfer alert (Hassan L2, accounting 1.5).
+  {
+    code: 'stripe-event-not-applied',
+    kind: 'each',
+    severity: 's2',
+    title: 'A Stripe event was not applied',
+    types: ['payments.stripe-event.not-applied'],
     lookback: hours(1),
   },
   {

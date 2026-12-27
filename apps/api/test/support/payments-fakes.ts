@@ -287,7 +287,7 @@ export class MemoryStripeEventList implements StripeEventListStore {
         case 'attention':
           return row.processedAt === null
             ? before(row.receivedAt, window.staleBefore)
-            : row.outcome === 'failed' && !before(row.receivedAt, window.failedSince);
+            : row.outcome === 'failed' && !before(row.processedAt, window.failedSince);
         case 'failed':
           return row.outcome === 'failed';
         case 'waiting':

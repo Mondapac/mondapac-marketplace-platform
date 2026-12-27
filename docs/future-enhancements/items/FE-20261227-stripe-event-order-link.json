@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261227-stripe-event-order-link",
+  "area": "orders",
+  "title": "Link a Stripe event to its order",
+  "desc": "The page of a Stripe event about a card payment shows Stripe's id only. Show a link to the order, as Money checks does.",
+  "src": "Reza (UI/UX), review of accounting PR 1.5",
+  "date": "2026-12-27",
+  "trig": "The next change of the page Stripe events",
+  "prio": "متوسط",
+  "status": "موکول"
+}
