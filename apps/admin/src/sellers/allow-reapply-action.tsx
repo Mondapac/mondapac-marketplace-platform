@@ -35,13 +35,13 @@ export function AllowReapplyAction({
   const [problem, setProblem] = useState<AccessProblem | null>(null);
   const busy = useRef(false);
   const cancelRef = useRef<HTMLButtonElement>(null);
-  const allowed = useRef(false);
+  const leaving = useRef(false);
 
   // The button leaves the page once the seller may apply again, and the focus on it would be lost:
   // it moves to the title of the page.
   useEffect(
     () => () => {
-      if (!allowed.current || document.activeElement !== document.body) return;
+      if (!leaving.current || document.activeElement !== document.body) return;
       const title = document.querySelector('h1');
       title?.setAttribute('tabindex', '-1');
       title?.focus();
@@ -73,7 +73,7 @@ export function AllowReapplyAction({
     busy.current = false;
     setPending(false);
     if (result.ok) {
-      allowed.current = true;
+      leaving.current = true;
       setOpen(false);
       setReason('');
       toast.success(t('done'));
@@ -135,7 +135,13 @@ export function AllowReapplyAction({
               {problem.reload ? (
                 <>
                   {' '}
-                  <Button variant="link" onClick={() => router.refresh()}>
+                  <Button
+                    variant="link"
+                    onClick={() => {
+                      leaving.current = true;
+                      router.refresh();
+                    }}
+                  >
                     {shared('reload')}
                   </Button>
                 </>
