@@ -1086,7 +1086,9 @@ describe.each(TEST_MARKETS)('admin credit in market %s (database)', (code) => {
       const customer = await customerAccount();
       const refund = issueCap + 1n;
       await credit(customer, 'refund', refund);
-      const more = { refundOutcome: 'paid-back', paymentReference: `Re_${randomUUID()}` };
+      // Letters only: a UUID can hold twelve digits in a row, which the domain refuses as an account number.
+      const unique = randomUUID().replace(/\d/g, (digit) => 'ghijklmnop'[Number(digit)]!);
+      const more = { refundOutcome: 'paid-back', paymentReference: `Re_${unique}` };
       const filed = await proven(maker, customer, 0n, refund, more);
       expect(filed).toMatchObject({
         ok: true,
