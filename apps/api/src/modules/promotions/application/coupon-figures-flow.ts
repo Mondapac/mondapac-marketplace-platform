@@ -20,6 +20,7 @@ import { activeSettings } from './market-switch';
 import type { CouponFiguresReader } from './ports/coupon-figures.reader';
 import type { CodePromotion, CouponListReader } from './ports/coupon-list.reader';
 import type { PromotionsDependencies } from './promotions-dependencies';
+import { taxAllowsType } from '../domain/promotion';
 
 const logger = new Logger('CouponFigures');
 
@@ -104,7 +105,8 @@ export async function couponFigures(
       return err({ code: 'promotions.unavailable' });
     }
     // As checkout does: the platform's own money needs the Market's tax ruling.
-    const on = switched.ok && switched.value.rules.gstRulingConfirmed ? switched.value : null;
+    const on =
+      switched.ok && taxAllowsType(switched.value.rules, 'BATCH_CODE') ? switched.value : null;
     const now = deps.clock.now();
     const { from } = input.window;
     // The period may reach past now: a coupon that ends later today has not ended.

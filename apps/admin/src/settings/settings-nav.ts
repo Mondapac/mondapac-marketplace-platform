@@ -32,6 +32,16 @@ import {
   COMMISSION_MANAGE_PERMISSION,
   COMMISSION_VIEW_PERMISSION,
 } from '../commission-settings/types.ts';
+import {
+  LAW_RULES_HREF,
+  LAW_RULES_MANAGE_PERMISSION,
+  LAW_RULES_VIEW_PERMISSION,
+} from '../tax/law-rules-types.ts';
+import {
+  ANSWERS_HREF,
+  ANSWERS_MANAGE_PERMISSION,
+  ANSWERS_VIEW_PERMISSION,
+} from '../tax/answers-types.ts';
 import { TAX_MANAGE_PERMISSION, TAX_RATES_HREF, TAX_VIEW_PERMISSION } from '../tax/types.ts';
 import {
   REFUND_LIMITS_MANAGE_PERMISSION,
@@ -406,24 +416,6 @@ export const settingsGroups: readonly SettingsGroup[] = [
     icon: 'wallet',
     links: [
       {
-        id: 'tax-settings',
-        labelKey: 'settings.hub.link.tax-settings',
-        descriptionKey: 'settings.hub.about.tax-settings',
-        keywordsKey: 'settings.hub.words.tax-settings',
-        href: TAX_SETTINGS_HREF,
-        view: [TAX_SETTINGS_VIEW_PERMISSION],
-        manage: [TAX_SETTINGS_MANAGE_PERMISSION],
-      },
-      {
-        id: 'tax-rates',
-        labelKey: 'settings.hub.link.tax-rates',
-        descriptionKey: 'settings.hub.about.tax-rates',
-        keywordsKey: 'settings.hub.words.tax-rates',
-        href: TAX_RATES_HREF,
-        view: [TAX_VIEW_PERMISSION],
-        manage: [TAX_MANAGE_PERMISSION],
-      },
-      {
         id: 'commission-payouts',
         labelKey: 'settings.hub.link.commission-payouts',
         descriptionKey: 'settings.hub.about.commission-payouts',
@@ -448,6 +440,49 @@ export const settingsGroups: readonly SettingsGroup[] = [
         href: '/settings/refund-limits',
         view: [REFUND_LIMITS_VIEW_PERMISSION],
         manage: [REFUND_LIMITS_MANAGE_PERMISSION],
+      },
+    ],
+  },
+  {
+    id: 'law',
+    labelKey: 'settings.hub.group.law',
+    icon: 'file',
+    links: [
+      {
+        id: 'tax-settings',
+        labelKey: 'settings.hub.link.tax-settings',
+        descriptionKey: 'settings.hub.about.tax-settings',
+        keywordsKey: 'settings.hub.words.tax-settings',
+        href: TAX_SETTINGS_HREF,
+        view: [TAX_SETTINGS_VIEW_PERMISSION],
+        manage: [TAX_SETTINGS_MANAGE_PERMISSION],
+      },
+      {
+        id: 'tax-rates',
+        labelKey: 'settings.hub.link.tax-rates',
+        descriptionKey: 'settings.hub.about.tax-rates',
+        keywordsKey: 'settings.hub.words.tax-rates',
+        href: TAX_RATES_HREF,
+        view: [TAX_VIEW_PERMISSION],
+        manage: [TAX_MANAGE_PERMISSION],
+      },
+      {
+        id: 'law-rules',
+        labelKey: 'settings.hub.link.law-rules',
+        descriptionKey: 'settings.hub.about.law-rules',
+        keywordsKey: 'settings.hub.words.law-rules',
+        href: LAW_RULES_HREF,
+        view: [LAW_RULES_VIEW_PERMISSION],
+        manage: [LAW_RULES_MANAGE_PERMISSION],
+      },
+      {
+        id: 'tax-answers',
+        labelKey: 'settings.hub.link.tax-answers',
+        descriptionKey: 'settings.hub.about.tax-answers',
+        keywordsKey: 'settings.hub.words.tax-answers',
+        href: ANSWERS_HREF,
+        view: [ANSWERS_VIEW_PERMISSION],
+        manage: [ANSWERS_MANAGE_PERMISSION],
       },
     ],
   },

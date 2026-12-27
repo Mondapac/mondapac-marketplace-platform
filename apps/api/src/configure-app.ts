@@ -468,9 +468,12 @@ export function isLegalSignOffUploadRequest(
   );
 }
 
-/** An evidence file of a seller's tax registration (tax section PR 0.5): base64, at most 5 MiB. */
+/**
+ * An evidence file of a seller's tax registration (tax section PR 0.5) or a letter of the tax adviser
+ * (PR 1.7): base64, at most 5 MiB.
+ */
 const TAX_EVIDENCE_UPLOAD_PATH =
-  /^\/sellers\/admin\/[0-9a-f-]{36}\/tax-registration\/evidence\/?(?:\?.*)?$/i;
+  /^\/(?:sellers\/admin\/[0-9a-f-]{36}\/tax-registration\/evidence|tax\/admin\/adviser-letters)\/?(?:\?.*)?$/i;
 /** A 5 MiB file in base64 (6.7 MiB) and its field. */
 const TAX_EVIDENCE_BODY_LIMIT = '7200kb';
 
@@ -729,7 +732,7 @@ export function configureApp(app: NestExpressApplication): void {
     limit: LEGAL_SIGN_OFF_BODY_LIMIT,
     inflate: false,
   });
-  // An evidence file of a seller's tax registration, under the same pre-filter.
+  // An evidence file of a seller's tax registration or a tax adviser's letter, the same pre-filter.
   app.useBodyParser('raw', {
     type: (request) => isTaxEvidenceUploadRequest(request.method, request.url, request.headers),
     limit: TAX_EVIDENCE_BODY_LIMIT,

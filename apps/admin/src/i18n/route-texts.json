@@ -125,6 +125,7 @@
     "catalog.tax",
     "commission-settings",
     "emails",
+    "law-rules",
     "lists-settings",
     "refund-limits",
     "seller-sign-up-setting",
@@ -139,6 +140,7 @@
     "ship-to-retention",
     "social-media-settings",
     "tax",
+    "tax-answers",
     "tax-settings"
   ],
   "(shell)/analytics": [

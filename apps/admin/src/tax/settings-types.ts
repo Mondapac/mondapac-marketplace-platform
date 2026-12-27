@@ -2,6 +2,14 @@
 // counts beside it. Reading needs the protected `settings.tax.view`, every change `settings.tax.manage`;
 // approving a proposal also needs a two-step code given for the proposal's `subject`.
 
+import {
+  ANSWERS_HREF,
+  ANSWERS_PATH,
+  ANSWERS_VIEW_PERMISSION,
+  isOpen,
+  type AdviserAnswers,
+} from './answers-types.ts';
+
 export const TAX_SETTINGS_VIEW_PERMISSION = 'settings.tax.view';
 export const TAX_SETTINGS_MANAGE_PERMISSION = 'settings.tax.manage';
 export const TAX_SETTINGS_HREF = '/settings/tax';
@@ -50,10 +58,6 @@ export interface TaxSettings {
   readonly settings: readonly TaxSetting[];
   readonly currency: string;
   readonly yearStartMonth: number | null;
-  readonly invoiceLimits: {
-    readonly requiredMinor: number;
-    readonly buyerDetailsMinor: number;
-  } | null;
   readonly proposals: readonly TaxProposal[];
   /** How many admins count as one of two; null when it could not be read. */
   readonly secondAdmins: number | null;
@@ -71,7 +75,7 @@ export type Counted =
   | 'no-access';
 
 export interface ReadinessCheck {
-  readonly id: 'categories' | 'products' | 'sellers' | 'buying';
+  readonly id: 'categories' | 'products' | 'sellers' | 'buying' | 'answers';
   readonly path: string;
   readonly href: string;
   readonly permission: string;
@@ -122,6 +126,18 @@ export const READINESS_CHECKS: readonly ReadinessCheck[] = [
       if (typeof enforced !== 'boolean') return null;
       const count = counted(numberIn(body, 'closed'), numberIn(body, 'approved'));
       return enforced || count === null || count === 'no-access' ? count : { ...count, off: true };
+    },
+  },
+  {
+    id: 'answers',
+    path: ANSWERS_PATH,
+    href: ANSWERS_HREF,
+    permission: ANSWERS_VIEW_PERMISSION,
+    countOf: (body) => {
+      const topics = (body as Partial<AdviserAnswers> | null)?.topics;
+      if (!Array.isArray(topics)) return null;
+      const closed = (topics as AdviserAnswers['topics']).filter(({ state }) => !isOpen(state));
+      return counted(closed.length, topics.length);
     },
   },
 ];

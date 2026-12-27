@@ -45,7 +45,11 @@ import {
   type SalesPreview,
 } from '../domain/market-commission-change';
 import type { AdminNames } from './ports/admin-names';
-import type { CommissionPolicy, FirstCommissionValues } from './ports/commission-policy';
+import type {
+  CommissionPolicy,
+  CommissionRewardTax,
+  FirstCommissionValues,
+} from './ports/commission-policy';
 import type {
   CommissionPreviewReader,
   MarketCommissionRepository,
@@ -62,7 +66,7 @@ import { isActingAs, spendStepUp, type StepUpFailure } from './step-up';
 export interface MarketCommissionDependencies {
   readonly unitOfWork: UnitOfWork;
   readonly versions: MarketCommissionRepository;
-  readonly policy: CommissionPolicy;
+  readonly policy: CommissionPolicy & CommissionRewardTax;
   readonly preview: CommissionPreviewReader;
   readonly safety: SafetyLimitsReader;
   readonly sellers: ApprovedSellers;
@@ -203,6 +207,8 @@ export async function viewMarketCommission(
   }
   const now = deps.clock.now();
   return guarded(context, async () => {
+    // Asked outside the unit: a call into another module. Only shown, so a failure reads as "not yet".
+    const rewardsAllowed = await deps.policy.rewardsOpen(context).catch(() => false);
     const read = await deps.unitOfWork.run(
       market,
       async () =>
@@ -267,7 +273,7 @@ export async function viewMarketCommission(
         ];
       }),
       sellersWithOwnRate: ownRate,
-      rewardsAllowed: settings.rewardsAllowed,
+      rewardsAllowed,
       safety: deps.safety.of(market),
     });
   });

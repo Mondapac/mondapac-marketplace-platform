@@ -18,6 +18,7 @@ import { InMemoryPrograms } from './testing/in-memory-programs';
 import { CheckChangePending } from './use-cases/check-change-pending.use-case';
 import { ListBuyersWithPoints } from './use-cases/list-buyers-with-points.use-case';
 import { ReadChangeNotice } from './use-cases/read-change-notice.use-case';
+import { FakeTaxTopics } from '../../../../test/support/fake-tax-topics';
 
 // What loyalty tells notifications about a change that waits to start, in both Market fixtures.
 
@@ -90,7 +91,7 @@ describe.each(['AU', 'ZZ'])('the notice of a change of the points program in mar
         },
       },
       peers: { planNames: () => Promise.resolve(planNames) },
-      policy: new ConfigLoyaltyPolicy(markets),
+      policy: new ConfigLoyaltyPolicy(markets, new FakeTaxTopics()),
       clock,
     };
   });

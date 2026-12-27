@@ -20,6 +20,9 @@ import {
   ADMIN_ASSISTANT_SPEND_CAP_REACHED,
   ADMIN_AI_IN_HOUSE_ROLLED_BACK,
   ADMIN_LANGUAGE_TURNED_OFF,
+  ADMIN_LAW_RULE_RISK,
+  type LAW_RULE_CODES,
+  type LAW_RULE_DECISIONS,
   ADMIN_PAGE_SCHEDULE_ALERT,
   ADMIN_SLIDER_ALERT,
   ADMIN_CAMPAIGN_BUDGET_ALERT,
@@ -110,6 +113,11 @@ export type AdminReviewItem =
   | {
       readonly kind: typeof ADMIN_LANGUAGE_TURNED_OFF;
       readonly language: (typeof LANGUAGE_CODES)[number];
+    }
+  | {
+      readonly kind: typeof ADMIN_LAW_RULE_RISK;
+      readonly rule: (typeof LAW_RULE_CODES)[number];
+      readonly decision: (typeof LAW_RULE_DECISIONS)[number];
     }
   | {
       readonly kind: typeof ADMIN_PAGE_SCHEDULE_ALERT;
@@ -212,6 +220,8 @@ function paramsOf(item: AdminReviewItem): Readonly<Record<string, string | numbe
       return { task: item.task, stage: item.stage, reason: item.reason };
     case ADMIN_LANGUAGE_TURNED_OFF:
       return { language: item.language };
+    case ADMIN_LAW_RULE_RISK:
+      return { rule: item.rule, decision: item.decision };
     case ADMIN_PAGE_SCHEDULE_ALERT:
       return { pageId: item.pageId, alert: item.alert };
     case ADMIN_SLIDER_ALERT:
@@ -249,6 +259,7 @@ function paramsOf(item: AdminReviewItem): Readonly<Record<string, string | numbe
  * `pricing.price-hold-opened.v1`, `commission-payouts.seller-reinstated-hold-remains.v1` and
  * `shipping.delivery-fallback-over-cap.v1`, `ordering.seller-refund-limit-reached.v1`,
  * `assistant.spend-cap-reached.v1`, `settings.ai-in-house-rolled-back.v1`,
+ * `settings.law-rule-risk-decided.v1`,
  * `languages.language-turned-off.v1`, `storefront.page-schedule-alert.v1`, `storefront.slider-alert.v1`,
  * `marketing.campaign-budget-alert.v1`, `wallet.books-mismatched.v1`,
  * `identity.email-code-cap-alerted.v1` and

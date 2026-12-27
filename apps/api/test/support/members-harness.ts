@@ -33,6 +33,7 @@ import { InMemoryMembers } from '../../src/modules/memberships/application/testi
 import { InMemoryMemberships } from '../../src/modules/memberships/application/testing/in-memory-memberships';
 import { InMemoryPlanBuilder } from '../../src/modules/memberships/application/testing/in-memory-plan-builder';
 import { PurchaseLedger } from '../../src/modules/memberships/application/testing/purchase-ledger';
+import { FakeTaxTopics } from './fake-tax-topics';
 
 const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
 export const T0 = Temporal.Instant.from('2026-12-24T09:00:00Z');
@@ -87,7 +88,7 @@ export class MembersHarness {
       planBuilder: this.builder,
       members: this.members,
       purchases: this.ledger,
-      marketFacts: new ConfigMarketFacts(markets),
+      marketFacts: new ConfigMarketFacts(markets, new FakeTaxTopics()),
       sellers: {
         storeNames: (_c, ids) => Promise.resolve(new Map(ids.map((id) => [id, `Store ${id}`]))),
       },

@@ -79,6 +79,7 @@ import {
   FakeStepUp,
   phase3Fakes,
   withRoomyGiftLimits,
+  taxTopicsWhile,
 } from '../support/promotions-fakes';
 import {
   TEST_CODE_PEPPER,
@@ -91,6 +92,7 @@ import {
   promotionsRedemptionsOwnerTestDatabaseUrl,
   promotionsRedemptionsTestDatabaseUrl,
 } from './test-database';
+import { FakeTaxTopics, taxAnsweredIn } from '../support/fake-tax-topics';
 
 // Package T2 on the real stores in both Market fixtures: two orders racing for one single-use code
 // or the last units of a flash sale (one wins, the other gets the fresh quote and nothing is
@@ -106,18 +108,14 @@ const UNIQUE = '23505';
 
 describe.each(TEST_MARKETS)('promotions redemptions in market %s (database)', (code) => {
   const market = marketOf(code);
-  const rules = markets.get(market.marketId).promotions!;
-  const configured = withRoomyGiftLimits(new ConfigPromotionsPolicy(markets));
+  const taxAnswered = taxAnsweredIn(market.marketId);
+  const configured = withRoomyGiftLimits(new ConfigPromotionsPolicy(markets, new FakeTaxTopics()));
   // A customer adds codes of real promotions only. The tests that need one of the platform's take the
   // Market's tax ruling as confirmed; for all the others the Market's own answer holds.
   let isRulingConfirmed = false;
   const policy: PromotionsPolicy = {
-    settings: (m) => {
-      const settings = configured.settings(m);
-      return settings === null || !isRulingConfirmed
-        ? settings
-        : { ...settings, rules: { ...settings.rules, gstRulingConfirmed: true } };
-    },
+    openTopics: taxTopicsWhile(() => isRulingConfirmed || taxAnswered),
+    settings: (m) => configured.settings(m),
   };
   const currency = policy.settings(market)!.currency;
   const clock = new FixedClock(Temporal.Instant.from('2026-10-25T10:00:00Z'));
@@ -314,7 +312,7 @@ describe.each(TEST_MARKETS)('promotions redemptions in market %s (database)', (c
         funding: 'PLATFORM',
         startsAt: startsAt(),
         budgetMinor: '100000',
-        testMode: !rules.gstRulingConfirmed,
+        testMode: !taxAnswered,
         reward: { kind: 'FIXED', amountMinor: '500' },
       }),
     );
@@ -363,7 +361,7 @@ describe.each(TEST_MARKETS)('promotions redemptions in market %s (database)', (c
         funding: 'PLATFORM',
         startsAt: startsAt(),
         budgetMinor: '100000',
-        testMode: !rules.gstRulingConfirmed,
+        testMode: !taxAnswered,
         reward: { kind: 'FIXED', amountMinor: '500' },
       }),
     );
@@ -481,7 +479,7 @@ describe.each(TEST_MARKETS)('promotions redemptions in market %s (database)', (c
           funding: 'PLATFORM',
           startsAt: startsAt(),
           budgetMinor: '100000',
-          testMode: !rules.gstRulingConfirmed,
+          testMode: !taxAnswered,
           reward: { kind: 'FIXED', amountMinor: '500' },
         }),
       )
@@ -555,7 +553,7 @@ describe.each(TEST_MARKETS)('promotions redemptions in market %s (database)', (c
     const mine = await coupon(await couponPromotion(), account);
     const held = await coupon(await couponPromotion(), account);
     await coupon(await couponPromotion(), ids.next<'Account'>());
-    const cart = { ...cartWith(held.code), testMode: !rules.gstRulingConfirmed };
+    const cart = { ...cartWith(held.code), testMode: !taxAnswered };
     expect((await (await pricedOrder(cart, account)).redeem()).ok).toBe(true);
 
     const offers = await make(ListCouponOffers).execute(owned, {
@@ -567,7 +565,7 @@ describe.each(TEST_MARKETS)('promotions redemptions in market %s (database)', (c
     if (!offers.ok) throw new Error(`offers failed: ${JSON.stringify(offers.error)}`);
     // Platform money waits for the tax ruling: until then its coupons are test coupons.
     expect(offers.value.map(({ use, outcome }) => [use, outcome])).toEqual(
-      rules.gstRulingConfirmed
+      taxAnswered
         ? [
             [mine.code, { usable: true, saving: money(500n, currency) }],
             [held.code, { usable: false, reason: 'held', remaining: null }],

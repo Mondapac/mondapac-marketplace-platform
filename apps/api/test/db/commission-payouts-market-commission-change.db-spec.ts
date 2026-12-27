@@ -15,6 +15,7 @@ import { PrismaCommissionPreviewReader } from '../../src/modules/commission-payo
 import { PrismaLedgerRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-ledger.repository';
 import { PrismaMarketCommissionRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-market-commission.repository';
 import { createUseCaseGate } from '../../src/platform/authz/use-case-gate';
+import { FakeTaxTopics } from '../support/fake-tax-topics';
 import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
 import { loadMarketConfigs } from '../../src/platform/market-config/market-config';
 import { MarketRegistry } from '../../src/platform/market-config/market-registry';
@@ -45,7 +46,7 @@ describe.each(TEST_MARKETS)('a change of the commission in market %s (database)'
   const clock = { now: () => Temporal.Now.instant().round('millisecond') };
   const ids = new UuidV7IdGenerator(clock);
   const gate = createUseCaseGate(markets, { check: () => Promise.resolve({ allowed: true }) });
-  const policy = new ConfigCommissionPolicy(markets);
+  const policy = new ConfigCommissionPolicy(markets, new FakeTaxTopics());
   const first = policy.firstValues(market)!;
   const { currency, timeZone } = policy.settings(market)!;
   const by = ids.next<'Account'>();

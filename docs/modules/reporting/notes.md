@@ -1589,5 +1589,5 @@ Mondapac:
   a little higher for such orders. GMV with GST ($25.00), commission and every part of Net revenue do not change.
 - **`salesExclTax` of the seller KPIs** follows GMV: $22.00, while the seller's own sale without GST is $30.00. No seller screen shows it
   today; define it on the seller's sale before one does.
-- No migration and no backfill: no paid order had such a discount before. **Release condition:** `gstRulingConfirmed` goes on only after
+- No migration and no backfill: no paid order had such a discount before. **Release condition:** the topic `platform-discounts` comes off hold only after
   every API node and worker runs this version. An older worker would store the sale without Mondapac's part.

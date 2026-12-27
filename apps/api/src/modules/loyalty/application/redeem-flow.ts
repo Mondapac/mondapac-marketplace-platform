@@ -17,7 +17,7 @@ import { isUuid, type FieldIssue, type Reward } from '../domain/rewards';
 import { customerOf } from './caller';
 import type { NamedPlan } from './ports/buyer-plans';
 import { lifeOf, writtenEnd } from './points-life-now';
-import { isOpen } from './ports/loyalty-policy';
+import { openForRequest, type ProgramSettings } from './ports/loyalty-policy';
 import type { RedeemDependencies, RedeemFailure } from './redemption-dependencies';
 import { reasonOf } from './run-tally';
 
@@ -147,8 +147,8 @@ export async function viewMyPoints(
   const accountId = customerOf(context);
   if (accountId === null) return err({ code: 'access.denied' });
   const { market } = context;
-  const settings = deps.policy.program(market);
-  if (!isOpen(settings)) return err({ code: 'loyalty.disabled' });
+  const settings = await openForRequest(deps, context);
+  if (settings === null) return err({ code: 'loyalty.disabled' });
   const program = await readInForce(deps, market);
   if (!program.ok) return program;
   const version = program.value;
@@ -168,7 +168,7 @@ export async function viewMyPoints(
       const taken = await deps.redemptions.takenSince(market, accountId, since);
       const { on } = await deps.redemptions.switchState(market);
       const available = account?.available ?? 0n;
-      const life = await lifeOf(deps, market);
+      const life = await lifeOf(deps, market, settings);
       const endsAt = life && account && writtenEnd(account, life, now);
       const standingOf = (reward: Reward): RewardStanding => {
         if (!on || !offered.has(reward.id)) return 'NOT_AVAILABLE';
@@ -232,7 +232,7 @@ export async function viewMyEarning(
   const accountId = customerOf(context);
   if (accountId === null) return err({ code: 'access.denied' });
   const { market } = context;
-  if (!isOpen(deps.policy.program(market))) return err({ code: 'loyalty.disabled' });
+  if ((await openForRequest(deps, context)) === null) return err({ code: 'loyalty.disabled' });
   const read = await deps.unitOfWork.run<
     { readonly version: ProgramVersion; readonly name: string },
     RedeemFailure
@@ -315,8 +315,9 @@ export async function redeemPoints(
   if (!program.ok) return program;
   const wanted = program.value?.rewards.filter(({ id }) => id === request.rewardId) ?? [];
   const offered = await offeredAmong(deps, context, wanted);
+  const settings = await openForRequest(deps, context);
   return deps.unitOfWork.run<Redemption, RedeemFailure>(market, () =>
-    redeemInUnit(deps, context, request, offered),
+    redeemInUnit(deps, context, request, offered, settings),
   );
 }
 
@@ -325,6 +326,7 @@ async function redeemInUnit(
   context: CallContext,
   { accountId, rewardId, programVersion, requestKey }: RedeemRequest,
   offered: ReadonlySet<Reward['id']>,
+  settings: ProgramSettings | null,
 ): Promise<Result<Redemption, RedeemFailure>> {
   const { market } = context;
   const account = await deps.points.lockAccount(market, accountId, null);
@@ -335,8 +337,7 @@ async function redeemInUnit(
       ? ok(before)
       : err({ code: 'idempotency.key-reused' });
   }
-  const settings = deps.policy.program(market);
-  if (!isOpen(settings)) return err({ code: 'loyalty.disabled' });
+  if (settings === null) return err({ code: 'loyalty.disabled' });
   if (!(await deps.redemptions.switchState(market)).on) {
     return err({ code: 'loyalty.redemption-stopped' });
   }
