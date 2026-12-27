@@ -968,6 +968,10 @@ describe.each([['AU'], ['ZZ']] as const)('system requests in market %s', (code) 
         ok: true,
         value: { decision: 'rejected' },
       });
+      // The owning module hears that it is such a value, in its own terms.
+      const [asked] = subjects.reverts.slice(-1);
+      expect(asked).toMatchObject({ kept: true, after: { size: 50 } });
+      expect(asked!.after).not.toHaveProperty('keptValue');
       await expect(
         change(MAKER, 'list-paging', { size: 25 }, { size: 50, keptValue: true }),
       ).rejects.toThrow('reserved');
