@@ -375,8 +375,8 @@ not reachable over HTTP. Only `tax` may import it; it is not on `SellersFacade` 
   approval, and are simply there after it.
 - **Off in every deployed environment.** `SELLER_DRAFTING_BEFORE_APPROVAL=on` is refused at boot unless `NODE_ENV`
   is explicitly `development` or `test`. The purge of these rows and pictures is built (PR 0.6b, below); the
-  refusal stays until a Market has a retention period and the other conditions in
-  `docs/modules/catalog/notes.md` (drafts and their prices) are met too.
+  refusal stays until a Market has a retention period (the conditions in
+  `docs/modules/catalog/notes.md` for drafts and their prices are met).
 - **Requested activities.** `SellersFacade.requestedBusinessActivities(context)` answers the activities the acting
   seller asked for, the main one first (own resources only). Catalog's picker uses it while the seller drafts;
   nothing that submits or sells does.

@@ -403,6 +403,13 @@ describe.each(TEST_MARKETS)(
       const other = marketOf(TEST_MARKETS.find((id) => id !== code)!);
       expect(await flagsOf(waiting.offerId, other)).toEqual([]);
       expect(await flagsOf((await v.seller()).offerId)).toEqual([]);
+      // A Variant removed before the publication: its price is gone, and so is its flag.
+      await sql.query(
+        `UPDATE pricing.price_series SET retired_at = greatest(now(), created_at),
+           retire_cause = 'variant-removed' WHERE market_id = $1 AND offer_id = $2`,
+        [code, waiting.offerId],
+      );
+      expect(await flagsOf(waiting.offerId)).toEqual([]);
       const w = variant();
       for (const price of [900n, 1_000n, 1_100n]) await w.seller(price);
       const within = await w.seller();

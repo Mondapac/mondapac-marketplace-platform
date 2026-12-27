@@ -45,7 +45,7 @@ describe.each(TEST_MARKET_IDS)('pricing.refer-published-offer in market %s', (co
   const market = testMarketContext(code, 'default');
   const system = testCallContext(market, 'system');
 
-  function rig(flags = FLAGS, answers: readonly ('ok' | 'refused')[] = []) {
+  function rig(flags = FLAGS, answers: readonly ('ok' | 'refused' | 'duplicate')[] = []) {
     const calls: { context: CallContext; referral: OfferPostReviewReferral }[] = [];
     const reads: unknown[] = [];
     const unitOfWork = new FakeUnitOfWork();
@@ -65,7 +65,15 @@ describe.each(TEST_MARKET_IDS)('pricing.refer-published-offer in market %s', (co
           return Promise.resolve(
             answers[calls.length - 1] === 'refused'
               ? { ok: false as const, error: { code: 'conflict.retry' } }
-              : { ok: true as const, value: { code: 'post-review.opened' } },
+              : {
+                  ok: true as const,
+                  value: {
+                    code:
+                      answers[calls.length - 1] === 'duplicate'
+                        ? 'post-review.duplicate'
+                        : 'post-review.opened',
+                  },
+                },
           );
         },
       },
@@ -89,6 +97,12 @@ describe.each(TEST_MARKET_IDS)('pricing.refer-published-offer in market %s', (co
         referral: { ...common, reason: 'price-reference-unavailable', sourceRef: record(2) },
       },
     ]);
+  });
+
+  it('takes a flag catalog already has, and goes on with the next', async () => {
+    const r = rig(FLAGS, ['duplicate', 'ok']);
+    expect(await r.refer.execute(system, INPUT)).toEqual({ ok: true, value: { flags: 2 } });
+    expect(r.calls).toHaveLength(2);
   });
 
   it('calls nobody for an Offer without a flag', async () => {

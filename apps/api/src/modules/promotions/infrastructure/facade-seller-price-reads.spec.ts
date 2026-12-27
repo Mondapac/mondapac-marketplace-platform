@@ -118,7 +118,10 @@ describe.each(['AU', 'ZZ'] as const)('promotions facade reads in market %s', (co
           return published([unit, SINCE])();
         },
       );
-      expect(await reads.daysSoldAtPrice(context, [ask, ask], 90)).toEqual([28, null]);
+      expect(await reads.daysSoldAtPrice(context, [ask, ask], 90)).toEqual([
+        { days: 28, since: SINCE },
+        null,
+      ]);
       const asked = { key: unit, price, since: SINCE };
       expect(calls).toEqual([
         [context, [unit.offerId]],
@@ -142,7 +145,7 @@ describe.each(['AU', 'ZZ'] as const)('promotions facade reads in market %s', (co
           [draft, wrongVariant, unknown, ask],
           90,
         ),
-      ).toEqual([null, null, null, 28]);
+      ).toEqual([null, null, null, { days: 28, since: SINCE }]);
       expect(calls).toEqual([[{ key: unit, price, since: SINCE }]]);
       // Nothing was ever published: pricing is not asked.
       expect(await over(daysAtPrice, catalog).daysSoldAtPrice(context, [draft], 90)).toEqual([

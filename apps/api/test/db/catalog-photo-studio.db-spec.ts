@@ -168,6 +168,43 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
     return created.value;
   }
 
+  /** The rows of a first revision of the product, so that it can be published. */
+  async function revisionOf(productId: Id<'Product'>): Promise<string> {
+    const [familyId, familyRevisionId, revisionId] = [uuid7(), uuid7(), uuid7()];
+    const scope = [market.marketId, market.tenantId];
+    await app.query(
+      `INSERT INTO catalog.attribute_families
+         (id, market_id, tenant_id, code, status, created_by_kind, version, created_at)
+       VALUES ($1, $2, $3, $4, 'active', 'seed', 1, $5)`,
+      [familyId, ...scope, `f-${familyId.slice(-10)}`, T0.toString()],
+    );
+    await app.query(
+      `INSERT INTO catalog.attribute_family_revisions
+         (id, market_id, tenant_id, family_id, revision_no, groups, author_kind, created_at)
+       VALUES ($1, $2, $3, $4, 1, '[]', 'seed', $5)`,
+      [familyRevisionId, ...scope, familyId, T0.toString()],
+    );
+    await app.query(
+      `INSERT INTO catalog.product_revisions
+         (id, market_id, tenant_id, product_id, revision_no, revision_kind, type_code,
+          family_revision_id, definition_revision_ids, tax_category_code, attribute_values,
+          sensitive, sensitive_reasons, content_schema_version, content_hash, author_kind,
+          author_account_id, submitted_at)
+       VALUES ($1, $2, $3, $4, 1, 'submission', 'simple', $5, '{}', 'standard', '{}', false, '{}',
+          1, $6, 'admin', $7, $8)`,
+      [
+        revisionId,
+        ...scope,
+        productId,
+        familyRevisionId,
+        `sha256:${'1'.repeat(64)}`,
+        uuid7(),
+        T0.toString(),
+      ],
+    );
+    return revisionId;
+  }
+
   const uploaded = async (
     productId: Id<'Product'>,
     via = upload,
@@ -1345,6 +1382,27 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
       const plainRow = await hintOf(plain.imageId);
       expect(plainRow.dhash_bands).toEqual([]);
       expect(plainRow.copied_from_image_id).toBeNull();
+
+      // A discarded original is not named; one on sale is.
+      const nextCopy = async () => {
+        clock.advance(Temporal.Duration.from({ seconds: 5 }));
+        const again = await uploaded(copier.state.id, upload, { sellerId: OTHER, data: smaller });
+        await drain();
+        return (await hintOf(again.imageId)).copied_from_image_id;
+      };
+      const key = [market.marketId, original.state.id];
+      await app.query(
+        `UPDATE catalog.products SET status = 'discarded', discarded_at = now()
+           WHERE market_id = $1 AND id = $2`,
+        key,
+      );
+      expect(await nextCopy()).toBeNull();
+      await app.query(
+        `UPDATE catalog.products SET status = 'published', discarded_at = NULL,
+           published_revision_id = $3 WHERE market_id = $1 AND id = $2`,
+        [...key, await revisionOf(original.state.id)],
+      );
+      expect(await nextCopy()).toBe(first.imageId);
     }, 120_000);
 
     it('refuses a photo under 500 px while the studio is on, and accepts it while off', async () => {

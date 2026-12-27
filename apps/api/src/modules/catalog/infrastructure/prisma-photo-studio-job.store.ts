@@ -401,8 +401,9 @@ export class PrismaPhotoStudioJobStore implements PhotoStudioJobStore {
    * The earliest checked clean photo of another seller's live product whose fingerprint is within
    * {@link DUPLICATE_MAX_DISTANCE} bits (photo studio 3e). The GIN index on the bands finds the
    * candidates (two such fingerprints share a band unless the only shared ones are plain); platform
-   * products and the seller's own products are left out, and so is a draft: nobody can copy a photo
-   * nobody has seen, and a draft of a seller that waits for approval is private (ADR-0071 decision 2).
+   * products and the seller's own products are left out, and so is a draft: a draft of a seller that waits
+   * for approval is private (ADR-0071 decision 2). The hint is written once, so a copy checked while
+   * the original is a draft gets none (FE-20261226-copied-photo-hint-after-draft).
    */
   async #copiedFrom(
     market: MarketContext,

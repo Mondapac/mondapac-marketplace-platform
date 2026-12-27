@@ -2,7 +2,7 @@ import type { CallContext, Id, Temporal } from '@mondapac/shared-kernel';
 import type { CatalogFacade } from '../../catalog';
 import type { PricingFacade } from '../../pricing';
 import type { SellersFacade } from '../../sellers';
-import type { PriceDaysAsk, PriceHistory } from '../application/ports/price-history';
+import type { PriceDays, PriceDaysAsk, PriceHistory } from '../application/ports/price-history';
 import type { SellerActivity } from '../application/ports/seller-activity';
 
 /**
@@ -55,8 +55,8 @@ export class FacadePriceHistory implements PriceHistory {
     context: CallContext,
     asks: readonly PriceDaysAsk[],
     windowDays: number,
-  ): Promise<readonly (number | null)[]> {
-    const answers: (number | null)[] = asks.map(() => null);
+  ): Promise<readonly (PriceDays | null)[]> {
+    const answers: (PriceDays | null)[] = asks.map(() => null);
     if (asks.length === 0) return answers;
     try {
       const offers = await this.catalog.offerSellUnits(context, [
@@ -77,7 +77,10 @@ export class FacadePriceHistory implements PriceHistory {
         windowDays,
       );
       if (!days.ok) return answers;
-      seen.forEach(({ index }, at) => (answers[index] = days.value[at] ?? null));
+      seen.forEach(({ index, ask: { since } }, at) => {
+        const known = days.value[at] ?? null;
+        if (known !== null) answers[index] = { days: known, since };
+      });
       return answers;
     } catch {
       return asks.map(() => null);

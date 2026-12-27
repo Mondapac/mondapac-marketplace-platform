@@ -1433,7 +1433,7 @@ ships in the slice that changes the state (brief s6).
 | `catalog.platform-import-finished.v1` | `importId`, `outcome` (`completed`, `stopped`), `added`, `failed` (14a) | `notifications` (admin notice `admin.platform-import-finished`) |
 | `catalog.product-matched.v1` | `productId` (duplicate), `targetProductId` | Own mail |
 | `catalog.offer-created.v1` | `offerId`, `productId`, `sellerId` | `inventory` (INV 3.5) |
-| `catalog.offer-published.v1` | `offerId` | Own mail; `search`; `pricing` (review reasons of a first price, PRC 6.4) |
+| `catalog.offer-published.v1` | `offerId`, `productId`, `sellerId` | Own mail; `search`; `pricing` (review reasons of a first price, PRC 6.4) |
 | `catalog.offer-deleted.v1` | `offerId`, `productId`, `sellerId` | `pricing` (CF2), `inventory` (INV 3.5) |
 | `catalog.offer-moved.v1` | `offerId`, `fromProductId`, `toProductId`, `fromVariantIds`, `toVariantIds` (ids only; the variant mapping as two lists read pairwise, `fromVariantIds[i]` becomes `toVariantIds[i]`, because event field kinds hold no list of objects. **Invariants, enforced in the producer through `buildOfferMovedMapping`:** the lists have equal length, at least one entry, no id repeats within either list, and at most `maxVariantsPerProduct` entries (AU 100), since the mapping covers the duplicate's non-retired variants. A payload that breaks one is never emitted; consumers dead-letter such an event whole, with no partial re-key) | `pricing` (CF4), `inventory` (request V-1) |
 | `catalog.offer-listing-changed.v1` | `offerId`, `listed` (the admin pause and resume also emit it, once per Offer whose listing changed, 4.4) | `search`, storefront (Phase 6) |

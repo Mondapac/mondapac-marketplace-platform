@@ -131,7 +131,8 @@ export interface FirstPriceCheckStore {
   pendingRechecks(market: MarketContext, key: VariantKey): Promise<readonly PendingRecheck[]>;
   /** False when another write re-checked it first: the caller writes no audit row then. */
   markRechecked(market: MarketContext, recheck: Recheck): Promise<boolean>;
-  /** The checks of one Offer that want a post-publication review, whether it was told or not. */
+  /** The checks of one Offer that want a post-publication review, whether it was told or not. None of a
+   * retired series: that price is gone. */
   postReviewFlagsOf(
     market: MarketContext,
     offerId: Id<'Offer'>,

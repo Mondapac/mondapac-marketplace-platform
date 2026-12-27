@@ -91,6 +91,8 @@ shipping. Wallet credit is payment, not a discount, and is not here.
 - `PriceHistory` (days a product sold at a price) is built: `FacadePriceHistory` asks `catalog` since when
   buyers could see the unit (`publishedSince`), then `pricing` for the days at the price since then. A unit
   never published, a refusal or a fault of either is "unknown", and the was-price check answers "not eligible".
+  The days of a sale are taken off from the same instant on. An Offer published again after a take-down starts
+  its count again.
   Days a published unit was off sale or paused still count (FE-20261226-was-price-counts-off-sale-days).
 
 ## Security review changes

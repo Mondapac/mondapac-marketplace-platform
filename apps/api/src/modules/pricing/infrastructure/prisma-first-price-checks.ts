@@ -140,7 +140,7 @@ export class PrismaFirstPriceChecks implements VariantPriceReader, FirstPriceChe
   }
 
   /**
-   * Two reads by key: the Offer's series (unique on market, Offer, Variant) with their records, then
+   * Two reads by key: the Offer's live series (unique on market, Offer, Variant) with their records, then
    * the checks by record id (the primary key). The checks have no index on the Offer. Only the first
    * price of a series is checked, so the answer is bounded by the Variants of one product.
    */
@@ -150,7 +150,7 @@ export class PrismaFirstPriceChecks implements VariantPriceReader, FirstPriceChe
   ): Promise<readonly PostReviewFlag[]> {
     const tx = this.prisma.tx(market);
     const series = await tx.pricingPriceSeries.findMany({
-      where: { marketId: market.marketId, offerId },
+      where: { marketId: market.marketId, offerId, retiredAt: null },
       select: { id: true },
     });
     if (series.length === 0) return [];

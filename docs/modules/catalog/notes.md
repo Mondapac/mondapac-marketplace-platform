@@ -1517,7 +1517,8 @@ FE-20261222-related-products-picked-follow-match.
   read published or pending revisions, never see it. One admin number does: the impact of retiring an
   attribute counts every working copy, also these, because the change would touch them.
 - **The copied-photo hint** never names a draft: its photos are left out as the possible original, whoever owns
-  it, because nobody can copy a photo nobody has seen and a waiting seller's draft is private.
+  it, because a waiting seller's draft is private. The hint is written once, when a photo is checked:
+  FE-20261226-copied-photo-hint-after-draft.
 - **Future items.** FE-20261225-platform-discard-keeps-draft-content, FE-20261225-offer-delete-frees-variant-skus.
 - **Its price (PR 3.1c)** belongs to `pricing` (docs/design/domain/pricing.md 2.4): the regular price of an
   Offer never published, read and set through `GET .../prices` and `PUT .../regular-price`. The panel opens
