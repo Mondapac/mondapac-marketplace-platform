@@ -1,8 +1,14 @@
+import { Readable } from 'node:stream';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { Id } from '@mondapac/shared-kernel';
 import { FixedClock, testCallContext, testMarketContext } from '@mondapac/shared-kernel/testing';
 import request from 'supertest';
+import { CloseMoneyDifference } from '../src/modules/commission-payouts/application/use-cases/close-money-difference.use-case';
+import { ExportMoneyDifferences } from '../src/modules/commission-payouts/application/use-cases/export-money-differences.use-case';
+import { ListMoneyDifferences } from '../src/modules/commission-payouts/application/use-cases/list-money-differences.use-case';
+import { ViewMoneyChecks } from '../src/modules/commission-payouts/application/use-cases/view-money-checks.use-case';
+import { ViewMoneyDifference } from '../src/modules/commission-payouts/application/use-cases/view-money-difference.use-case';
 import { DecideDispute } from '../src/modules/commission-payouts/application/use-cases/decide-dispute.use-case';
 import { ExportDisputes } from '../src/modules/commission-payouts/application/use-cases/export-disputes.use-case';
 import { ListDisputes } from '../src/modules/commission-payouts/application/use-cases/list-disputes.use-case';
@@ -24,7 +30,7 @@ import { fakeHashOf, IdentityFakes } from './support/identity-fakes';
 import { createTestApp } from './support/test-app';
 import { panelHeaders, TEST_MARKETS } from './support/test-config';
 
-// The dispute routes (package 8b) over HTTP: the real guards and controllers; the use cases are
+// The dispute routes (package 8b) and the money check routes (accounting 1.4) over HTTP: the real guards and controllers; the use cases are
 // stubs, so this proves the session, the panel population, CSRF, the closed body, the step-up
 // guard, the refusal of an acting-as session, the status of each refusal and the answer shape
 // (money as strings, instants as text, `no-store`). The use cases have their own spec.
@@ -79,6 +85,16 @@ describe.each(TEST_MARKETS)('disputes over HTTP in market %s', (code) => {
           .useValue(stub('view-dispute'))
           .overrideProvider(DecideDispute)
           .useValue(stub('decide-dispute'))
+          .overrideProvider(ViewMoneyChecks)
+          .useValue(stub('view-money-checks'))
+          .overrideProvider(ListMoneyDifferences)
+          .useValue(stub('list-money-differences'))
+          .overrideProvider(ExportMoneyDifferences)
+          .useValue(stub('export-money-differences'))
+          .overrideProvider(ViewMoneyDifference)
+          .useValue(stub('view-money-difference'))
+          .overrideProvider(CloseMoneyDifference)
+          .useValue(stub('close-money-difference'))
           .overrideProvider(ListOwnDisputes)
           .useValue(stub('own-disputes')),
     }));
@@ -645,5 +661,178 @@ describe.each(TEST_MARKETS)('disputes over HTTP in market %s', (code) => {
     expect(JSON.stringify(response.body)).not.toMatch(/dp_|evidence|product_/i);
     next = err({ code: 'access.denied' });
     expect((await call('get', 'seller', OWN, seller())).status).toBe(403);
+  });
+
+  describe('the money checks (accounting 1.4)', () => {
+    const CHECKS = '/commission-payouts/admin/money-checks';
+    const DIFFERENCE = id<'MoneyDifference'>(0xe901);
+    const CLOSE = `${CHECKS}/differences/${DIFFERENCE}/close`;
+    const DAY = Temporal.PlainDate.from('2026-10-13');
+    const row = () => ({
+      id: DIFFERENCE,
+      check: 'seller-transfers',
+      kind: 'payout-amount',
+      status: 'open',
+      subjectType: 'payout',
+      subjectRef: ORDER,
+      providerRef: null,
+      sellerIds: [SELLER],
+      orderId: null,
+      seller: { sellerId: SELLER, storeName: 'Alpha Store' },
+      ours: { ...money(2000n), state: null },
+      stripe: null,
+      amount: money(2000n),
+      firstDay: DAY,
+      lastDay: DAY,
+      foundAt: START,
+      lastFoundAt: START,
+      goneAt: null,
+      closedAt: null,
+      closedBy: null,
+      closeReason: null,
+      actions: ['open', 'close'],
+    });
+    const shown = {
+      differenceId: DIFFERENCE,
+      check: 'seller-transfers',
+      kind: 'payout-amount',
+      status: 'open',
+      subjectType: 'payout',
+      subjectRef: ORDER,
+      providerRef: null,
+      orderId: null,
+      seller: { sellerId: SELLER, storeName: 'Alpha Store' },
+      ours: { amountMinor: '2000', currency, state: null },
+      other: null,
+      amount: { amountMinor: '2000', currency },
+      firstDay: '2026-10-13',
+      lastDay: '2026-10-13',
+      foundAt: START.toString(),
+      lastFoundAt: START.toString(),
+      clearedAt: null,
+      closedAt: null,
+      closeReason: null,
+      actions: ['open', 'close'],
+    };
+
+    it('answers the summary, the list, the file and one difference, never cached', async () => {
+      await boot();
+      next = ok([
+        {
+          check: 'refunds',
+          state: 'not-run',
+          reason: 'no-key',
+          lastRunAt: null,
+          daysMissing: 31,
+          daysLost: 0,
+          truncated: false,
+          openCount: 1,
+          openAmounts: [money(5n)],
+        },
+      ]);
+      const summary = await call('get', 'admin', CHECKS, admin());
+      expect(summary.status).toBe(200);
+      expect(summary.headers['cache-control']).toBe('no-store');
+      expect(summary.body).toMatchObject({
+        checks: [{ state: 'not-run', openAmounts: [{ amountMinor: '5', currency }] }],
+      });
+
+      next = ok({
+        differences: [row()],
+        counts: { open: 1, closed: 0, cleared: 0, all: 1 },
+        total: 1,
+        page: 1,
+        pageSize: 25,
+        nextCursor: null,
+        searchCapped: false,
+      });
+      const listed = await call(
+        'get',
+        'admin',
+        `${CHECKS}/differences?view=open&page=1&check=refunds`,
+        admin(),
+      );
+      expect(listed.body).toMatchObject({ counts: { open: 1 }, differences: [shown], total: 1 });
+      expect(listed.headers['cache-control']).toBe('no-store');
+
+      next = ok({
+        filename: 'money-differences-2026-10-14.csv',
+        contentType: 'text/csv; charset=utf-8',
+        chunks: Readable.from(['a,b\r\n']),
+      });
+      const file = await call('get', 'admin', `${CHECKS}/differences/export`, admin());
+      expect(file.headers['content-disposition']).toContain('money-differences-2026-10-14.csv');
+      expect(file.text).toBe('a,b\r\n');
+
+      next = ok({
+        ...row(),
+        closedByName: null,
+        holds: [{ holdId: id(0x71), sellerId: SELLER, storeName: 'Alpha Store', releasedAt: null }],
+      });
+      const one = await call('get', 'admin', `${CHECKS}/differences/${DIFFERENCE}`, admin());
+      expect(one.body).toEqual({
+        ...shown,
+        closedBy: null,
+        closedByName: null,
+        holds: [{ holdId: id(0x71), sellerId: SELLER, storeName: 'Alpha Store', releasedAt: null }],
+      });
+      expect(calls).toEqual([
+        { name: 'view-money-checks', input: {} },
+        { name: 'list-money-differences', input: { view: 'open', page: 1, check: 'refunds' } },
+        { name: 'export-money-differences', input: {} },
+        { name: 'view-money-difference', input: { differenceId: DIFFERENCE } },
+      ]);
+    });
+
+    it('closes only for an admin with the CSRF token, a proof and a closed body', async () => {
+      await boot();
+      next = ok({ differenceId: DIFFERENCE, reason: 'expected', closedAt: START });
+      const reason = { reason: 'expected' };
+      const session = admin();
+      const refused = async (response: request.Test) => {
+        const answer = await response;
+        return [answer.status, (answer.body as { code: string }).code];
+      };
+      expect(
+        await refused(call('post', 'admin', CLOSE, { cookie: session.cookie }, reason)),
+      ).toEqual([403, 'request.csrf']);
+      expect(
+        await refused(call('post', 'admin', CLOSE, session, { ...reason, note: 'x' })),
+      ).toEqual([400, 'validation.failed']);
+      // The code is for this one difference: the use case checks it and names what it is asked for.
+      const actionKey = 'commission-payouts.money-check.close';
+      next = err({ code: 'second-factor.required', actionKey, subject: DIFFERENCE });
+      const asked = await call('post', 'admin', CLOSE, session, reason);
+      expect([asked.status, asked.body]).toEqual([
+        403,
+        {
+          statusCode: 403,
+          code: 'second-factor.required',
+          details: { actionKey, subject: DIFFERENCE },
+        },
+      ]);
+      calls.length = 0;
+      next = ok({ differenceId: DIFFERENCE, reason: 'expected', closedAt: START });
+      // Who may read is the use cases' own rule: their gate is tested in admin-money-check-flow.spec.
+      const closed = await call('post', 'admin', CLOSE, session, reason);
+      expect([closed.status, closed.body]).toEqual([
+        200,
+        { differenceId: DIFFERENCE, reason: 'expected', closedAt: START.toString() },
+      ]);
+      expect(calls).toEqual([
+        { name: 'close-money-difference', input: { differenceId: DIFFERENCE, ...reason } },
+      ]);
+      for (const [code_, status] of [
+        ['commission-payouts.money-difference-not-found', 404],
+        ['commission-payouts.money-difference.not-open', 409],
+        ['access.denied', 403],
+      ] as const) {
+        next = err({ code: code_ });
+        expect(await refused(call('post', 'admin', CLOSE, session, reason))).toEqual([
+          status,
+          code_,
+        ]);
+      }
+    });
   });
 });

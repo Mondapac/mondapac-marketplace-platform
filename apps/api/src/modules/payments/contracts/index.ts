@@ -15,6 +15,23 @@ export {
   type PermitTransferRequest,
 } from './payments-transfer-permit.facade';
 export {
+  MAX_MONEY_SUBJECTS,
+  PAYMENTS_MONEY_CHECK_FACADE,
+  type MoneyCheckAnswer,
+  type MoneyCheckDay,
+  type MoneyCheckNotRunReason,
+  type MoneySubject,
+  type MoneySubjectAnswer,
+  type PaymentsMoneyCheckFacade,
+} from './payments-money-check.facade';
+export type {
+  MoneyCheckName,
+  MoneyDifference,
+  MoneyDifferenceKind,
+  MoneySide,
+  MoneySubjectType,
+} from '../domain/money-check';
+export {
   PAYMENTS_WORK_QUEUE_FACADE,
   type PaymentsWorkQueueFacade,
 } from './payments-work-queue.facade';

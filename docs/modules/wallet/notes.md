@@ -473,6 +473,9 @@ Market's books against themselves. It changes no money and repairs nothing; it r
   after a worker starts, and a restart or a second worker can add a run (and a notice).
 - What to do: read the error lines, find the journals of that account, and pause the wallet if new
   mismatches appear. Never edit a balance by hand.
+- The same comparison is asked every night by `commission-payouts` for the admin page Money checks, through
+  `WalletMoneyCheckFacade.compareBooks` (system rule, use case `CompareWalletBooks`; accounting 1.4). It writes nothing
+  and answers ids, amounts and whether the whole book was read.
 
 ## Who may spend: the buyer's confirmation (marketing 3.1e, ADR-0066)
 

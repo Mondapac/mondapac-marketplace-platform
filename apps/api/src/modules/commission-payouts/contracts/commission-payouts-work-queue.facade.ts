@@ -65,6 +65,12 @@ export interface CommissionPayoutsWorkQueueFacade {
     query: WorkQueueCountQuery,
   ): Promise<Result<WorkQueueCount, AccessDenied>>;
 
+  /** The open differences of the money checks: our books and Stripe, or two of our books, disagree. */
+  moneyDifferences(
+    context: CallContext,
+    query: WorkQueueCountQuery,
+  ): Promise<Result<WorkQueueCount, AccessDenied>>;
+
   /** The payouts waiting for an admin's approval; nothing is sent until one approves. */
   payoutsToApprove(
     context: CallContext,

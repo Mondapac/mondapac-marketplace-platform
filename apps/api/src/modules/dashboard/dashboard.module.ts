@@ -32,6 +32,7 @@ import {
 import {
   COMMISSION_PAYOUTS_DISPUTE_VIEW,
   COMMISSION_PAYOUTS_EARNINGS_VIEW,
+  COMMISSION_PAYOUTS_MONEY_CHECK_VIEW,
   COMMISSION_PAYOUTS_PAYOUT_VIEW,
   COMMISSION_PAYOUTS_SETTLEMENT_VIEW,
   COMMISSION_PAYOUTS_WORK_QUEUE_FACADE,
@@ -269,6 +270,16 @@ export function workQueueSources(owners: WorkQueueOwners): readonly WorkQueueSou
       live: false,
       staleAfterMinutes: FAILED_ITEM_STALE_AFTER_MINUTES,
       count: (context, query) => commissionPayouts.failedPayouts(context, query),
+    },
+    {
+      // Our books and Stripe, or two of our books, do not agree (page Money checks).
+      key: 'commission-payouts.money-differences',
+      panel: 'admin',
+      level: 'today',
+      requires: [COMMISSION_PAYOUTS_MONEY_CHECK_VIEW.key],
+      live: false,
+      staleAfterMinutes: FAILED_ITEM_STALE_AFTER_MINUTES,
+      count: (context, query) => commissionPayouts.moneyDifferences(context, query),
     },
     {
       // These payouts are not sent until an admin approves them.

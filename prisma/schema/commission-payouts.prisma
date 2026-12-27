@@ -612,6 +612,8 @@ model CommissionPayoutsPayoutPosting {
   payout CommissionPayoutsPayout @relation(fields: [marketId, payoutId, sellerId, currency], references: [marketId, id, sellerId, currency], onDelete: NoAction, onUpdate: NoAction, map: "payout_postings_payout_fkey")
 
   @@id([marketId, payoutId, kind, seq])
+  /// The payouts whose money moved in one day (the nightly money check).
+  @@index([marketId, postedAt, payoutId], map: "payout_postings_market_id_posted_at_payout_id_idx")
   @@map("payout_postings")
   @@schema("commission_payouts")
 }
@@ -685,5 +687,86 @@ model CommissionPayoutsPayoutScheduleCursor {
   @@id([marketId, sellerId])
   @@index([marketId, nextSlotAt(sort: Asc, nulls: First), sellerId], map: "payout_schedule_cursors_market_id_next_slot_at_idx")
   @@map("payout_schedule_cursors")
+  @@schema("commission_payouts")
+}
+
+/// One look of one money check at one Market-local day (accounting 1.3): what it compared and found,
+/// or why it could not. Insert-only. A day is covered when it has a run that is not `not-run`. The
+/// CHECKs, the triggers and the grants are hand-written in the migration.
+model CommissionPayoutsMoneyCheckRun {
+  marketId   String   @map("market_id") @db.VarChar(8)
+  id         String   @db.Uuid
+  tenantId   String   @map("tenant_id")
+  /// seller-transfers | buyer-payments | refunds | stripe-fees | seller-ledger | store-credit |
+  /// commission-rewards (CHECK).
+  checkName  String   @map("check_name")
+  /// The day in the Market's zone, and its two ends as instants.
+  day        DateTime @db.Date
+  dayFrom    DateTime @map("day_from") @db.Timestamptz(6)
+  dayTo      DateTime @map("day_to") @db.Timestamptz(6)
+  /// match | differences | not-run (CHECK).
+  state      String
+  /// Set exactly when the check did not run (CHECK, closed list).
+  reasonCode String?  @map("reason_code")
+  /// How much was compared and how many differences there were; null when it did not run.
+  compared   Int?
+  found      Int?
+  /// Some of the differences found are not stored: there were too many of them.
+  truncated  Boolean
+  startedAt  DateTime @map("started_at") @db.Timestamptz(6)
+  finishedAt DateTime @map("finished_at") @db.Timestamptz(6)
+
+  @@id([marketId, id])
+  @@index([marketId, checkName, day, finishedAt(sort: Desc)], map: "money_check_runs_market_id_check_name_day_finished_at_idx")
+  @@map("money_check_runs")
+  @@schema("commission_payouts")
+}
+
+/// A difference between our books and Stripe (accounting 1.3), or between two books of ours (accounting
+/// 1.4: `ours_` is the first one the check names, `stripe_` the other one). What was found never changes (trigger):
+/// other values are another row. The live ones have neither `gone_at` nor `closed_at`. Ids, states and
+/// money only. The CHECKs, the guard, the two partial indexes (one live row per subject and kind, the live
+/// ones by when they were last seen) and the grants are hand-written in the migration.
+model CommissionPayoutsMoneyCheckDifference {
+  marketId       String    @map("market_id") @db.VarChar(8)
+  id             String    @db.Uuid
+  tenantId       String    @map("tenant_id")
+  checkName      String    @map("check_name")
+  /// What does not agree (CHECK). The `payout-` kinds compare a payout with payments' transfer; the
+  /// others compare a row with Stripe. Each book check has kinds of its own.
+  kind           String
+  /// order | refund | payout | fee | stripe-object, or for the books payout | seller-order |
+  /// wallet-account | wallet-journal | commission-reward (CHECK).
+  subjectType    String    @map("subject_type")
+  /// Our id, or Stripe's for something nothing of ours matches.
+  subjectRef     String    @map("subject_ref")
+  /// The Stripe object (ch_, re_, tr_, txn_).
+  providerRef    String?   @map("provider_ref")
+  /// Known from our own rows only.
+  sellerId       String?   @map("seller_id") @db.Uuid
+  orderId        String?   @map("order_id") @db.Uuid
+  oursMinor      BigInt?   @map("ours_minor")
+  oursCurrency   String?   @map("ours_currency") @db.Char(3)
+  oursState      String?   @map("ours_state")
+  stripeMinor    BigInt?   @map("stripe_minor")
+  stripeCurrency String?   @map("stripe_currency") @db.Char(3)
+  stripeState    String?   @map("stripe_state")
+  /// The first and the last day it was found on.
+  firstDay       DateTime  @map("first_day") @db.Date
+  lastDay        DateTime  @map("last_day") @db.Date
+  foundAt        DateTime  @map("found_at") @db.Timestamptz(6)
+  lastFoundAt    DateTime  @map("last_found_at") @db.Timestamptz(6)
+  /// Both sides were read again and this is not so any more.
+  goneAt         DateTime? @map("gone_at") @db.Timestamptz(6)
+  /// An admin found the cause (accounting 1.4): all three or none (CHECK), set once.
+  closedAt       DateTime? @map("closed_at") @db.Timestamptz(6)
+  closedBy       String?   @map("closed_by") @db.Uuid
+  closeReason    String?   @map("close_reason")
+
+  @@id([marketId, id])
+  /// The partial unique indexes (the same values once until gone; one live row per subject) and the
+  /// index of the live rows are hand-written in the migration.
+  @@index([marketId, foundAt(sort: Desc), id(sort: Desc)], map: "money_check_differences_market_id_found_at_id_idx")
+  @@map("money_check_differences")
   @@schema("commission_payouts")
 }

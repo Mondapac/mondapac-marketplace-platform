@@ -304,6 +304,38 @@ export const PayoutFundingAlert = defineSecurityEvent({
 });
 
 /**
+ * A nightly comparison of our books with Stripe needs a person (accounting 1.3): it found a new
+ * difference, could not run, left a day without an answer for a month, found more differences than
+ * it keeps, or found so many sellers with a wrong transfer that the fault is probably not theirs.
+ * The check and a code only: what differs is on the Money checks page.
+ */
+export const MoneyCheckAlert = defineSecurityEvent({
+  type: 'commission-payouts.money-check.alert',
+  severity: 's2',
+  targetType: null,
+  ip: false,
+  payload: {
+    check: eventField.enumOf([
+      'seller-transfers',
+      'buyer-payments',
+      'refunds',
+      'stripe-fees',
+      'seller-ledger',
+      'store-credit',
+      'commission-rewards',
+    ] as const),
+    reason: eventField.enumOf([
+      'difference',
+      'not-run',
+      'day-missed',
+      'truncated',
+      'many-sellers',
+      'not-stored',
+    ] as const),
+  },
+});
+
+/**
  * The live read of a connected account before a transfer failed (package 6c, HP-1 condition 2):
  * the transfer was not made and nothing else changed. This is the counter behind
  * `payments_live_check_failures_total{market}`: Kazem's rule counts these per Market.
@@ -361,6 +393,7 @@ export const RECORDED_SECURITY_EVENTS: ReadonlyMap<string, SecurityEventDefiniti
       DisputeOrderMismatch,
       PayoutAlert,
       PayoutFundingAlert,
+      MoneyCheckAlert,
       CarrierWebhookSignatureFailed,
       AdminBulkPiiReveal,
     ] as readonly SecurityEventDefinition[]

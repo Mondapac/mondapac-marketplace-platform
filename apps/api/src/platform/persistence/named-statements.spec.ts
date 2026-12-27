@@ -999,3 +999,98 @@ describe.each(['AU', 'ZZ'] as const)('the wallet reconcile statements in market 
     expect(seen).toHaveLength(1);
   });
 });
+
+// The nightly checks of our own books (accounting 1.4).
+describe.each(['AU', 'ZZ'] as const)('the book check statements in market %s', (code) => {
+  const market = testMarketContext(code, 'default');
+  const other = testMarketContext(code === 'AU' ? 'ZZ' : 'AU', 'default');
+  const approved = (args: unknown, target = market, operation = '$queryRaw') =>
+    isApprovedStatement({ operation, args }, target);
+  const currency = code === 'AU' ? 'AUD' : 'JPY';
+  const page = { last_id: ID(9), read: 2 };
+
+  it.each([
+    {
+      name: 'commission-payouts.payout-book-faults' as const,
+      tables: 4,
+      rows: [
+        {
+          ...page,
+          kind: 'order-paid',
+          subject_id: ID(1),
+          seller_id: ID(2),
+          currency,
+          expected: '107',
+          actual: '-100',
+        },
+        { ...page, kind: null },
+      ],
+      faults: [
+        {
+          kind: 'order-paid',
+          subjectId: ID(1),
+          sellerId: ID(2),
+          currency,
+          expected: 107n,
+          actual: -100n,
+        },
+        null,
+      ],
+    },
+    {
+      name: 'commission-payouts.reward-book-faults' as const,
+      tables: 2,
+      rows: [
+        {
+          ...page,
+          reward_id: ID(1),
+          seller_id: ID(2),
+          currency,
+          taken: '107',
+          entries: '100',
+        },
+        { ...page, reward_id: null },
+      ],
+      faults: [{ rewardId: ID(1), sellerId: ID(2), currency, taken: 107n, entries: 100n }, null],
+    },
+  ])('$name reads one bounded page, in its own Market only', async (statement) => {
+    const { name, tables } = statement;
+    const { runner, seen } = runnerAnswering(statement.rows);
+    const run = (after: string, size: number, limit: number) =>
+      runNamedStatement(runner, market, name, { after, page: size, limit });
+    expect(await run(ID(1), 5000, 501)).toEqual(
+      statement.faults.map((fault) => ({ lastId: ID(9), read: 2, fault })),
+    );
+    const { sql, values } = seen[0]!;
+    const scope = [market.marketId, market.tenantId];
+    expect(values).toEqual([
+      ...scope,
+      ID(1),
+      5000,
+      ...Array.from({ length: tables - 1 }, () => scope).flat(),
+      501,
+    ]);
+    expect(sql.match(/(FROM|JOIN) "commission_payouts"/gu)).toHaveLength(tables);
+    expect(sql).not.toMatch(/\bFOR (UPDATE|SHARE|NO KEY)/u);
+    expect(approved(seen[0])).toBe(true);
+    expect(approved(seen[0], other)).toBe(false);
+    expect(approved(seen[0], market, '$executeRaw')).toBe(false);
+    const forge = (position: number, by: unknown) => {
+      const forged: unknown[] = [...values];
+      forged[position] = by;
+      return approved({ sql, values: forged });
+    };
+    for (const [position, value] of values.entries()) {
+      if (value === market.marketId) expect(forge(position, other.marketId)).toBe(false);
+      else if (value === market.tenantId) expect(forge(position, 'other')).toBe(false);
+    }
+    expect(forge(2, "x' OR '1")).toBe(false);
+    for (const size of [0, 5001, 1.5, '5']) expect(forge(3, size)).toBe(false);
+    for (const limit of [0, 502, 1.5, '5']) expect(forge(values.length - 1, limit)).toBe(false);
+    expect(approved({ sql, values: [...values, 1] })).toBe(false);
+    await expect(run("x' OR '1", 10, 5)).rejects.toBeInstanceOf(NamedStatementRefusedError);
+    await expect(run(ID(1), 5001, 5)).rejects.toBeInstanceOf(RangeError);
+    await expect(run(ID(1), 10, 502)).rejects.toBeInstanceOf(RangeError);
+    expect(seen).toHaveLength(1);
+  });
+});
