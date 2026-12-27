@@ -398,6 +398,35 @@ export class InMemoryRevisions implements BusinessFileRevisionRepository, Snapsh
     );
   }
 
+  findWithRegisterName(market: MarketContext, sellerId: Id<'Seller'>) {
+    return Promise.resolve(
+      [...this.rows.entries()]
+        .filter(([key]) => key.startsWith(`${market.marketId}|${sellerId}|`))
+        .map(([, row]) => row)
+        .filter(({ revision }) => revision.businessNameFromRegister)
+        .map(({ revision, sealed }) => ({ id: revision.id, sealed: sealed.ciphertext })),
+    );
+  }
+
+  replaceWithoutRegisterName(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    id: Id<'BusinessFileRevision'>,
+    sealed: SealedRevision,
+  ): Promise<boolean> {
+    const key = `${market.marketId}|${sellerId}|${id}`;
+    const row = this.rows.get(key);
+    if (row?.revision.businessNameFromRegister !== true) return Promise.resolve(false);
+    // The trigger `business_file_revisions_content_immutable` refuses a pending one.
+    if (row.revision.status === 'pending') return Promise.reject(new Error('immutable'));
+    const { contentHash } = sealed;
+    this.rows.set(key, {
+      revision: { ...row.revision, businessNameFromRegister: false, contentHash },
+      sealed,
+    });
+    return Promise.resolve(true);
+  }
+
   readApprovedContents(market: MarketContext, sellerId: Id<'Seller'>, limit: number) {
     const rows = [...this.rows.entries()]
       .filter(([key]) => key.startsWith(`${market.marketId}|${sellerId}|`))

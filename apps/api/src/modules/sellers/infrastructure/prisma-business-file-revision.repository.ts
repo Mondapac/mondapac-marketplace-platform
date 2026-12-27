@@ -54,6 +54,7 @@ const METADATA = {
   contentSchemaVersion: true,
   contentHash: true,
   identifierIndex: true,
+  businessNameFromRegister: true,
   operatingTimezone: true,
   serviceAreaCode: true,
   addressTimezone: true,
@@ -90,6 +91,7 @@ interface Row {
   readonly contentSchemaVersion: number;
   readonly contentHash: string;
   readonly identifierIndex: Uint8Array | null;
+  readonly businessNameFromRegister: boolean;
   readonly operatingTimezone: string;
   readonly serviceAreaCode: string;
   readonly addressTimezone: string | null;
@@ -184,6 +186,7 @@ function revisionOf(row: Row): BusinessFileRevision {
       row.identifierIndex === null
         ? null
         : identifierIndexKeyOf(new Uint8Array(row.identifierIndex)),
+    businessNameFromRegister: row.businessNameFromRegister,
     operatingTimezone: row.operatingTimezone,
     serviceAreaCode: row.serviceAreaCode,
     addressTimezone: row.addressTimezone,
@@ -220,7 +223,8 @@ function revisionOf(row: Row): BusinessFileRevision {
  * `where`, and names the seller, so it never reaches another Market's or another seller's row. The
  * insert is `createMany … skipDuplicates` (`ON CONFLICT DO NOTHING`, which covers the partial
  * unique keys too): a refused insert leaves the unit's transaction usable, where a thrown unique
- * violation would abort it. Content is written once and is immutable by privilege.
+ * violation would abort it. Content is written once; the one later write is `replaceWithoutRegisterName`,
+ * and a trigger refuses every other change of it.
  */
 export class PrismaBusinessFileRevisionRepository implements BusinessFileRevisionRepository {
   constructor(private readonly prisma: PrismaService) {}
@@ -254,6 +258,7 @@ export class PrismaBusinessFileRevisionRepository implements BusinessFileRevisio
           contentHash: revision.contentHash,
           identifierIndex:
             revision.identifierIndex === null ? null : Buffer.from(revision.identifierIndex),
+          businessNameFromRegister: revision.businessNameFromRegister,
           operatingTimezone: revision.operatingTimezone,
           serviceAreaCode: revision.serviceAreaCode,
           addressTimezone: revision.addressTimezone,
@@ -482,6 +487,35 @@ export class PrismaBusinessFileRevisionRepository implements BusinessFileRevisio
       select: { contentCiphertext: true },
     });
     return row === null ? null : (row.contentCiphertext as SealedRevisionContent);
+  }
+
+  async findWithRegisterName(market: MarketContext, sellerId: Id<'Seller'>) {
+    const rows = await this.prisma.tx(market).sellersBusinessFileRevision.findMany({
+      where: { marketId: market.marketId, sellerId, businessNameFromRegister: true },
+      orderBy: { revisionNo: 'asc' },
+      select: { id: true, contentCiphertext: true },
+    });
+    return rows.map((row) => ({
+      id: row.id as Id<'BusinessFileRevision'>,
+      sealed: row.contentCiphertext as SealedRevisionContent,
+    }));
+  }
+
+  async replaceWithoutRegisterName(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    id: Id<'BusinessFileRevision'>,
+    sealed: SealedRevision,
+  ): Promise<boolean> {
+    const { count } = await this.prisma.tx(market).sellersBusinessFileRevision.updateMany({
+      where: { marketId: market.marketId, sellerId, id, businessNameFromRegister: true },
+      data: {
+        contentCiphertext: sealed.ciphertext,
+        contentHash: sealed.contentHash,
+        businessNameFromRegister: false,
+      },
+    });
+    return count === 1;
   }
 
   async readApprovedContents(market: MarketContext, sellerId: Id<'Seller'>, limit: number) {

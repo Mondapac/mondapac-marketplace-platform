@@ -103,6 +103,26 @@ export interface BusinessFileRevisionRepository {
     id: Id<'BusinessFileRevision'>,
   ): Promise<SealedRevisionContent | null>;
 
+  /** The seller's revisions that still hold a name filled in from the register, oldest first. */
+  findWithRegisterName(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+  ): Promise<
+    readonly { readonly id: Id<'BusinessFileRevision'>; readonly sealed: SealedRevisionContent }[]
+  >;
+
+  /**
+   * Puts the same content without the business name in place of the stored one, because the register
+   * withdrew the name: the only change a content may ever have (a trigger refuses any other). Answers
+   * false and writes nothing when the revision holds no such name.
+   */
+  replaceWithoutRegisterName(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    id: Id<'BusinessFileRevision'>,
+    sealed: SealedRevision,
+  ): Promise<boolean>;
+
   /**
    * The sealed contents an admin ever approved for this seller (approved and superseded), newest
    * first and at most `limit`; empty while no revision is in force.

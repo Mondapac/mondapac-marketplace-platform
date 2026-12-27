@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { ok } from '@mondapac/shared-kernel';
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import type {
   RegisterCheckLogEntry,
@@ -8,6 +10,7 @@ import type {
   RegisterLookupPolicy,
   RegisterLookupSettings,
 } from '../../src/modules/sellers/application/ports/register-lookup-policy';
+import type { RegisterNameHasher } from '../../src/modules/sellers/application/ports/register-name-hasher';
 import type { ReplacedTaxPeriod } from '../../src/modules/sellers/application/ports/tax-registration.store';
 import type { TaxProfileRepository } from '../../src/modules/sellers/application/ports/tax-profile.repository';
 import type {
@@ -59,8 +62,18 @@ export class InMemoryRegisterChecks implements RegisterCheckRepository {
       write.comparedFileVersion,
       write.tax,
     );
-    this.rows.set(key, next);
-    return Promise.resolve(next);
+    const stored = { ...next, shownNameHash: write.shownNameHash ?? null };
+    this.rows.set(key, stored);
+    return Promise.resolve(stored);
+  }
+
+  forgetShownNames(market: MarketContext, sellerId: Id<'Seller'>): Promise<void> {
+    for (const [key, row] of this.rows) {
+      if (key.startsWith(`${market.marketId}|${sellerId}|`)) {
+        this.rows.set(key, { ...row, shownNameHash: null });
+      }
+    }
+    return Promise.resolve();
   }
 
   /** Every answer in the order it came, as the insert-only log keeps it. */
@@ -195,3 +208,14 @@ export class InMemoryTaxProfiles implements TaxProfileRepository, Snapshottable 
     };
   }
 }
+
+/** The keyed hash of a shown name: another one per seller, never the name. */
+export class FakeRegisterNameHasher implements RegisterNameHasher {
+  hash(market: MarketContext, sellerId: Id<'Seller'>, name: string) {
+    const digest = createHash('sha256').update(`${market.marketId}|${sellerId}|${name}`).digest();
+    return Promise.resolve(ok(Uint8Array.from(digest)));
+  }
+}
+
+/** A content filter that blocks nothing. */
+export const NOTHING_BLOCKED = { problems: () => [] };

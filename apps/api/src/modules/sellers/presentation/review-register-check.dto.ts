@@ -20,6 +20,13 @@ export class ReviewRegisterCheckBody {
   identifierSaved!: boolean;
 
   @ApiProperty({
+    description:
+      'Whether the file or a submission holds a business name that came from the register; it can ' +
+      'then be deleted on the notice of the register.',
+  })
+  registerNameStored!: boolean;
+
+  @ApiProperty({
     enum: REGISTER_STATES,
     description:
       'not-performed (also: no number, or no register in the Market), active, negative (not ' +
@@ -48,6 +55,12 @@ export class ReviewRegisterCheckBody {
       'Approval is blocked on this state until a successful lookup or a recorded manual check.',
   })
   blocksApproval!: boolean;
+}
+
+/** The registered name was deleted. */
+export class RegisterNameRemovedBody {
+  @ApiProperty({ description: 'The waiting application held the name and was withdrawn.' })
+  submissionWithdrawn!: boolean;
 }
 
 /** What the register answered to a reviewer who asked again, and where the number stands now. */

@@ -170,6 +170,9 @@ encrypted column under S4.
 - **Implemented in slice 2b** (migration `20261008130000_sellers_file_details`, 2026-10-08): the
   slice-2 rows above, their CHECKs and `(market_id, store_name_key)`; constraint names in 18.
 
+- `business_name_from_register` (`boolean`, no, default false; sign-up 2.2): the draft name is the register's.
+  CHECK `seller_files_register_name_check`: only beside a name and an `identifier_index`, so clearing either ends it.
+
 ### 3.2 `sellers.business_file_revisions` (slice 5; V1)
 
 | Column | Type | Null | Notes |
@@ -219,9 +222,13 @@ encrypted column under S4.
 - The latest rejected identity change that `my-file.read` returns (D 3.1, Jafar 5) is the highest
   `revision_no` of the seller when its status is `rejected`: one backward probe of the unique
   `(market_id, seller_id, revision_no)`. No dismissal column.
+- `business_name_from_register` (`boolean`, no, default false; sign-up 2.2): the submitted name is the register's,
+  confirmed by the Owner. CHECK `business_file_revisions_register_name_check`: only beside an `identifier_index`.
 - Content never changes **by privilege**: the application holds `UPDATE` only on the status
-  columns (section 8), so `content_ciphertext`, `content_hash`, `identifier_index` and the
-  snapshot columns refuse with `42501`. That is the database half of "content never changes" (D
+  columns (section 8), so `identifier_index` and the snapshot columns refuse with `42501`. One
+  exception (sign-up 2.2): when the register withdraws a name, `content_ciphertext`, `content_hash` and
+  `business_name_from_register` may change together, once, on a revision that is not pending and holds such a
+  name; the trigger `business_file_revisions_content_immutable` refuses every other change with `23001`, to every role. That is the database half of "content never changes" (D
   2.1).
 
 ### 3.3 `sellers.review_checks` (slice 7a-read)
@@ -256,6 +263,10 @@ N's `identifier_index`), also a primary key probe, so a re-lookup after submissi
 negative stays sticky (D 3.4, Hassan L3); `checked_at` older than `maxResultAge` (30 days) counts
 as `not-performed`. Each new value adds a row; the per-account quota (3.11: 5 new values per 24 h)
 bounds them.
+
+- `shown_name_hash` (`bytea`, null; sign-up 2.2): HMAC-SHA-256 under the seller's subject key (purpose
+  `sellers.register-check.shown-name`) of a registered name that was shown and is not confirmed yet. CHECK of 32
+  bytes. Replaced by the next answer, forgotten by the confirmation and by `review.remove-register-name`. Never the name.
 
 ### 3.5 `sellers.shop_slugs` (slice 2)
 
@@ -1946,3 +1957,12 @@ are plain values read through catalog's `culturesByIds` / `activeCultures`.
 - These consumers are registered in `SellerStoreProfileModule`, not in `SellersModule`, because
   importing certification and catalog event definitions into the sellers module graph would close
   an import cycle.
+
+## The registered name: migration `20261225189400_sellers_register_name_confirmed` (2026-12-27; sign-up 2.2)
+
+- Three columns (3.1, 3.2, 3.4), three CHECKs (added `NOT VALID`, then validated), the trigger of 3.2 and `UPDATE` on
+  three columns of `business_file_revisions` for `mondapac_app`. The defaults are constant, so no table is rewritten.
+- No index: a name is looked for by seller only, through the unique `(market_id, seller_id, revision_no)`.
+- Order: migrate, then API and worker. The Market switch goes on only when no older node is left.
+- `down.sql` drops all of it. Names stay; which of them came from the register is lost, so on a stack where the switch
+  was on, delete those names first (`review.remove-register-name`) if the register's agreement still asks for it.

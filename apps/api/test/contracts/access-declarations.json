@@ -1659,6 +1659,11 @@
   },
   { "name": "sellers.my-file-check-slug", "rule": "permissions", "whenSellerNotApproved": "allow" },
   {
+    "name": "sellers.my-file-confirm-register-name",
+    "rule": "permissions",
+    "whenSellerNotApproved": "allow"
+  },
+  {
     "name": "sellers.my-file-documents-read",
     "rule": "permissions",
     "whenSellerNotApproved": "allow"

@@ -188,6 +188,7 @@ describe.each(FIXTURES)('evaluateSubmission in $marketId', (f) => {
         // The zone derived from the address, never the chosen operating zone (guardrail 3).
         addressTimezone: f.addressZone,
         identifierIndex: identifierOf(f.requirements.identifierScheme).index,
+        businessNameFromRegister: false,
         // The answer in clear, with the zone its date is read in (ADR-0071 decision 4).
         taxRegistration: {
           registered: true,
@@ -353,6 +354,7 @@ describe.each(FIXTURES)('revision status rules in $marketId', (f) => {
         serviceAreaCode: f.area,
         addressTimezone: f.addressZone,
         identifierIndex: identifierIndexKeyOf(new Uint8Array(32).fill(3)),
+        businessNameFromRegister: false,
         taxRegistration: null,
       },
       contentHash: HASH,
