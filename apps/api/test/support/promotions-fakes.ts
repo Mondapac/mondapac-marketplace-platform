@@ -816,11 +816,15 @@ export class FakeSellerActivity implements SellerActivity {
 
 export class FakePriceHistory implements PriceHistory {
   days: number | null = null;
+  /** Since when buyers could see every unit. */
+  since = Temporal.Instant.fromEpochMilliseconds(0);
   /** How many asks each call held. */
   readonly asked: number[] = [];
   daysSoldAtPrice(_context: CallContext, asks: readonly unknown[]) {
     this.asked.push(asks.length);
-    return Promise.resolve(asks.map(() => this.days));
+    return Promise.resolve(
+      asks.map(() => (this.days === null ? null : { days: this.days, since: this.since })),
+    );
   }
 }
 
