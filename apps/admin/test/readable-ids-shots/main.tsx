@@ -256,6 +256,7 @@ const body = () => {
         <StepUpProvider>
           <DisputeDetailView
             initial={dispute as never}
+            initialWork={null}
             zone="Australia/Brisbane"
             canDecide
             canOpenOrders

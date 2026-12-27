@@ -303,6 +303,8 @@ export function DisputesList({
         return t(`filter.money.${query.filters.money!}`);
       case 'evidenceDue':
         return t(`filter.due.${query.filters.evidenceDue!}`);
+      case 'owner':
+        return t(`filter.owner.${query.filters.owner!}`);
       case 'opened':
         return ts(`date-preset.${value}`);
     }

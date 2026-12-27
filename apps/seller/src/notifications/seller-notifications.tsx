@@ -36,6 +36,8 @@ import {
   OFFER_PUBLISHED,
   OFFER_TAG_CHANGED,
   ORDER_ANSWER_SOON,
+  ORDER_DISPUTED,
+  ORDER_DISPUTE_REMINDER,
   ORDER_PAID,
   PRICE_HOLD_DECIDED,
   PRODUCT_CHANGES_REQUESTED,
@@ -86,6 +88,9 @@ function lookOf(notice: ListedNotice): Look {
     case ORDER_ANSWER_SOON:
       // Time-sensitive: an unanswered order is cancelled and refunded when its deadline passes.
       return { icon: 'clock', tone: 'attention', category: 'orders' };
+    case ORDER_DISPUTED:
+    case ORDER_DISPUTE_REMINDER:
+      return { icon: 'alert-triangle', tone: 'attention', category: 'orders' };
     case LOW_STOCK:
       return { icon: 'package', tone: 'attention', category: 'stock' };
     case CERTIFICATE_DECIDED:
@@ -158,6 +163,8 @@ function hrefOf(notice: ListedNotice): string | null {
   switch (notice.kind) {
     case ORDER_PAID:
     case ORDER_ANSWER_SOON:
+    case ORDER_DISPUTED:
+    case ORDER_DISPUTE_REMINDER:
       return sellerOrderId ? `/orders/${sellerOrderId}` : '/orders';
     case ACTIVITY_REQUEST_DECIDED:
       return '/settings/store-profile#business-activities';
@@ -284,6 +291,10 @@ export function SellerNotifications({
       }
       case ORDER_ANSWER_SOON:
         return t.rich('kind.order-answer-soon', { strong });
+      case ORDER_DISPUTED:
+        return t.rich('kind.order-disputed', { strong });
+      case ORDER_DISPUTE_REMINDER:
+        return t.rich('kind.order-dispute-reminder', { strong });
       case LOW_STOCK:
         return t.rich('kind.low-stock', { strong, left: p.onlyLeft ?? 0 });
       case CERTIFICATE_DECIDED:

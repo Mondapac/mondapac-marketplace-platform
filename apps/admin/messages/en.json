@@ -19024,6 +19024,7 @@
         "stripe-status": "Stripe status",
         "updated": "Last updated",
         "seller-ids": "Seller IDs",
+        "owner": "Owner",
         "actions": "Actions"
       },
       "row-name": "case {id} of {sellers}",
@@ -19047,7 +19048,8 @@
           "status": "Stripe status",
           "money": "Money",
           "evidenceDue": "Evidence due",
-          "opened": "Opened"
+          "opened": "Opened",
+          "owner": "Owner"
         },
         "status": {
           "warning_needs_response": "Inquiry: needs response",
@@ -19070,6 +19072,10 @@
           "next-24-hours": "Within 24 hours",
           "next-3-days": "Within 3 days",
           "next-7-days": "Within 7 days"
+        },
+        "owner": {
+          "me": "Assigned to me",
+          "none": "No owner"
         }
       },
       "sort": {
@@ -19140,7 +19146,252 @@
       }
     },
     "empty": {},
-    "col": {}
+    "col": {},
+    "work-not-loaded": "The evidence, the owner and the notes could not be loaded. Reload the page.",
+    "work-stale": "Saved, but the page could not refresh. Reload it to see the latest.",
+    "evidence-list": {
+      "title": "Evidence",
+      "intro": "Nothing here is sent to the bank. Save the pack, then submit it in the Stripe Dashboard.",
+      "store": "Seller {id}",
+      "not-loaded": "Couldn't check this. Reload the page.",
+      "state": {
+        "ready": "Ready",
+        "missing": "Missing",
+        "not-needed": "Not needed",
+        "no-record": "No record",
+        "not-loaded": "Not loaded"
+      },
+      "row": {
+        "order": "Order and receipt",
+        "delivery": "Delivery proof",
+        "emails": "Emails sent to the buyer",
+        "answers": "Seller's answer"
+      },
+      "order": {
+        "paid": "Paid {at}.",
+        "not-paid": "No payment record found."
+      },
+      "delivery": {
+        "delivered-both": "Delivered {at}. Tracking number and courier record.",
+        "delivered-tracking": "Delivered {at}. Tracking number.",
+        "delivered-courier": "Delivered {at}. Courier record.",
+        "delivered-none": "Delivered {at}.",
+        "collected": "Collected {at}.",
+        "not-collected": "Not collected yet.",
+        "shipped": "Shipped {at}. No delivery record yet.",
+        "not-shipped": "Not shipped yet.",
+        "cancelled": "Cancelled, so nothing was delivered."
+      },
+      "emails": {
+        "sent": "{count, plural, one {# email} other {# emails}}, last sent {at}.",
+        "none": "No emails sent.",
+        "no-record": "This order is older than our email records."
+      },
+      "answer": {
+        "recorded": "Recorded {at}.",
+        "asked": "Asked on {at}.",
+        "not-asked": "Not asked yet.",
+        "not-needed": "The case closed without an answer.",
+        "no-seller": "No seller part is on this case.",
+        "unreadable": "This answer cannot be shown.",
+        "remind": "Remind",
+        "remind-label": "Remind {store}",
+        "record": "Record answer…",
+        "record-label": "Record the answer of {store}",
+        "reminded": "Reminder sent to {store}.",
+        "wait": "Reminded {at}. You can remind again after {after}.",
+        "remind-stale": "This seller was already reminded or has answered. The page shows the latest.",
+        "remind-failed": "The reminder could not be sent. Try again.",
+        "dialog-title": "Record the seller's answer",
+        "dialog-about": "What <name>{store}</name> told us about this order.",
+        "dialog-label": "Answer",
+        "dialog-help": "This goes into the evidence pack. It cannot be changed or removed later; a new answer replaces it in the pack. Leave out contact details and anything about other buyers.",
+        "dialog-save": "Record answer",
+        "saved": "Answer recorded."
+      }
+    },
+    "owner": {
+      "title": "Owner and notes",
+      "heading": "Owner",
+      "none": "No owner",
+      "you": "you",
+      "assign-me": "Assign to me",
+      "choose": "Choose owner…",
+      "change": "Change…",
+      "remove": "Remove",
+      "saved": "Owner saved.",
+      "removed": "Owner removed.",
+      "remove-title": "Remove {name} as owner?",
+      "remove-body": "The case will have no owner. Notes stay.",
+      "remove-confirm": "Remove owner",
+      "cancel": "Cancel",
+      "dialog-title": "Choose an owner",
+      "dialog-label": "Owner",
+      "dialog-help": "Admins who can see disputes.",
+      "dialog-save": "Save owner",
+      "dialog-load-failed": "The admins could not be loaded.",
+      "dialog-required": "Choose an admin.",
+      "error": {
+        "stale": "Someone changed the owner meanwhile. The page shows the latest.",
+        "not-allowed": "This admin cannot see disputes. Choose another admin.",
+        "denied": "You don't have access to change the owner.",
+        "unavailable": "The owner could not be saved. Try again."
+      }
+    },
+    "notes": {
+      "title": "Notes",
+      "add": "Add note…",
+      "help": "Only admins see these notes. They never go into the evidence pack.",
+      "not-loaded": "The notes could not be loaded. Reload the page.",
+      "empty": "No notes yet.",
+      "list-label": "Notes, newest first",
+      "by": "{author} · {time}",
+      "former-admin": "A former admin",
+      "erased": "Text removed when the account was deleted.",
+      "older": "Show older notes",
+      "add-title": "Add a note",
+      "field": "Note",
+      "field-help": "For admins only. A note cannot be changed or removed later.",
+      "save": "Add note",
+      "added": "Note added."
+    },
+    "text": {
+      "cancel": "Cancel",
+      "counter": "{used} of {max}",
+      "error": {
+        "required": "Write the text first.",
+        "invalid": "This text cannot be saved. Check it and try again.",
+        "erased": "The buyer's account was deleted, so nothing more can be written on this case.",
+        "closed": "This case is closed. An answer can no longer be recorded.",
+        "denied": "You don't have access to write on this case.",
+        "unavailable": "The text could not be saved. Try again."
+      }
+    },
+    "totals": {
+      "title": "Dispute totals",
+      "period": "Period",
+      "option": {
+        "30d": "30 days",
+        "90d": "90 days",
+        "12m": "12 months",
+        "all": "All time"
+      },
+      "scope": {
+        "30d": "Closed in the last 30 days",
+        "90d": "Closed in the last 90 days",
+        "12m": "Closed in the last 12 months",
+        "all": "All closed disputes"
+      },
+      "what": "What is {name}?",
+      "loading": "Loading…",
+      "failed": "Could not be loaded. Reload the page.",
+      "none-closed": "No cases closed in this period.",
+      "won": {
+        "label": "Won",
+        "means": "Disputes closed in our favour."
+      },
+      "lost": {
+        "label": "Lost",
+        "means": "Disputes closed in the buyer's favour."
+      },
+      "win-rate": {
+        "label": "Win rate",
+        "means": "Won out of won and lost. Inquiries are not counted."
+      },
+      "amount-lost": {
+        "label": "Amount lost",
+        "means": "Lost disputes the bank did not refund, before any recovery from sellers."
+      }
+    },
+    "pack": {
+      "open": "Open evidence pack",
+      "title": "Evidence pack",
+      "back": "Back to dispute",
+      "print": "Print",
+      "pdf": "Download PDF",
+      "file-name": "evidence-pack-{reference}",
+      "line": "Order {reference} · Dispute {dispute} · Prepared {at}",
+      "loading": "Preparing the pack…",
+      "retry": "Try again",
+      "error": {
+        "denied": "You don't have access to evidence packs.",
+        "not-found": "This dispute does not exist, or it belongs to another market.",
+        "throttled": "You opened many customer records in a short time. Wait a while, then reload this page.",
+        "unavailable": "The pack could not be prepared. Try again."
+      },
+      "gaps": "Not in this pack: {parts}.",
+      "gap": {
+        "buyer": "buyer details",
+        "payment": "payment record",
+        "delivery": "delivery proof",
+        "courier-record": "courier record",
+        "emails": "emails sent to the buyer",
+        "seller-answer": "seller's answer"
+      },
+      "buyer-hidden": "Buyer name and email are left out because your role can't see them.",
+      "section": {
+        "dispute": "Dispute",
+        "receipt": "Order and receipt",
+        "buyer": "Buyer",
+        "delivery": "Delivery",
+        "emails": "Emails sent to the buyer",
+        "answers": "Seller's answer"
+      },
+      "field": {
+        "reason": "Reason",
+        "disputed": "Disputed amount",
+        "opened": "Opened",
+        "order": "Order",
+        "placed": "Placed",
+        "paid": "Paid",
+        "shipping": "Delivery",
+        "shipping-discount": "Delivery discount",
+        "store-total": "Store total",
+        "total": "Total",
+        "tax": "GST",
+        "store-credit": "Paid with store credit",
+        "card": "Paid by card",
+        "refund": "Refund {number}",
+        "name": "Name",
+        "email": "Email",
+        "address": "Delivery address",
+        "method": "Method",
+        "carrier": "Carrier",
+        "tracking": "Tracking number",
+        "shipped": "Shipped",
+        "delivered": "Delivered",
+        "collected": "Collected",
+        "courier": "Courier booking",
+        "booked": "Booked",
+        "updated": "Last courier update",
+        "proof": "Proof of delivery"
+      },
+      "table": {
+        "item": "Item",
+        "quantity": "Qty",
+        "price": "Unit price",
+        "amount": "Amount",
+        "discount": "Discount {amount}",
+        "email": "Email",
+        "about": "About",
+        "handed": "Handed to mail provider"
+      },
+      "refund": "{amount}, {at}",
+      "refund-pending": "{amount}, not settled yet",
+      "courier": "{fleet}, booking {reference}",
+      "proof-held": "Held by the courier",
+      "emails-help": "The time each email was handed to our mail provider.",
+      "recorded-by": "Recorded by MondaPac staff, {at}",
+      "email": {
+        "confirmation": "Order confirmation",
+        "accepted": "Order accepted",
+        "ready": "Ready for collection",
+        "shipped": "Order shipped",
+        "refund": "Refund",
+        "cancelled": "Order cancelled",
+        "other": "Order update"
+      }
+    }
   },
   "payouts": {
     "title": "Payouts",

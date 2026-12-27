@@ -1,4 +1,5 @@
 import type { CallContext, Id, Money, Result, Temporal } from '@mondapac/shared-kernel';
+import type { AccessDenied } from '../../../../platform/authz';
 
 // What the work on a dispute needs from the modules that own the facts of the order: ordering,
 // shipping, notifications and customers. They reach this module, so its files cannot import them;
@@ -128,7 +129,7 @@ export interface DisputeCaseSources {
     ): Promise<
       Result<
         true,
-        | { readonly code: 'access.denied' | 'access.unauthenticated' }
+        | AccessDenied
         | { readonly code: 'request.throttled'; readonly retryAfterSeconds: number }
         | { readonly code: 'access.unavailable' }
       >

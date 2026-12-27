@@ -57,6 +57,14 @@ export function DisputesTable({
 
   const optional = (column: OptionalColumn, row: DisputeListRow): ReactNode => {
     switch (column) {
+      case 'owner':
+        return row.owner === null ? (
+          <span className="text-fg-muted">{t('owner.none')}</span>
+        ) : (
+          <bdi className="wrap-anywhere">
+            {row.owner.name ?? t('another-admin', { id: shortId(row.owner.accountId) })}
+          </bdi>
+        );
       case 'money':
         // Nothing moved: a dash, as on the phone card.
         return row.moneyState === 'none' ? '-' : <MoneyStateBadge state={row.moneyState} />;

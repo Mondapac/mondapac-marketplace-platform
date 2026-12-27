@@ -45,6 +45,8 @@ export interface DisputeRow {
   readonly evidenceDueBy: string | null;
   readonly amount: DisputeMoney;
   readonly openedAt: string;
+  /** The admin who looks after the case; null without one. */
+  readonly owner: { readonly accountId: string; readonly name: string | null } | null;
 }
 
 export interface DisputeDecided {

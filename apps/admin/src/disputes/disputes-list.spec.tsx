@@ -54,6 +54,7 @@ const row = (over: Partial<DisputeListRow> = {}): DisputeListRow => ({
   amount: { amountMinor: '12500', currency: 'AUD' },
   openedAt: '2026-11-10T01:00:00.000Z',
   updatedAt: '2026-11-11T01:00:00.000Z',
+  owner: null,
   actions: ['open'],
   ...over,
 });
@@ -563,7 +564,7 @@ describe('Disputes list: queries and export', () => {
     expect(Object.fromEntries(url.searchParams)).toEqual({
       ids: DISPUTE,
       format: 'csv',
-      columns: 'evidence-due,reason',
+      columns: 'evidence-due,reason,owner',
     });
   });
 });
@@ -715,12 +716,14 @@ describe('Disputes list: review follow-ups', () => {
       'Amount',
       'Opened',
       'Evidence due',
+      'Owner',
       'Money',
       'Actions',
     ]);
     expect(within(screen.getByRole('table')).getByText('Taken by bank')).toBeTruthy();
     expect(JSON.parse(window.localStorage.getItem('mp:admin:AU:acc-1:disputes-columns')!)).toEqual([
       'evidence-due',
+      'owner',
       'money',
     ]);
     // A case whose money did not move shows a dash, as the phone card does.
@@ -730,6 +733,25 @@ describe('Disputes list: review follow-ups', () => {
     await caseLink();
     const cells = screen.getAllByRole('row')[1]!;
     expect(within(cells).getAllByText('-').length).toBeGreaterThan(0);
+  });
+
+  it('shows the owner of each case and filters on it', async () => {
+    serve(() =>
+      pageOf([
+        row({ owner: { accountId: SELLER, name: 'Dana Ali' } }),
+        row({ disputeId: disputeId(2) }),
+      ]),
+    );
+    mount();
+    await screen.findByText('Dana Ali');
+    expect(within(screen.getByRole('table')).getByText('No owner')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^Filter/ }));
+    const panel = await screen.findByRole('dialog', { name: 'Filter' });
+    fireEvent.change(within(panel).getByLabelText('Field'), { target: { value: 'owner' } });
+    fireEvent.change(within(panel).getByLabelText('Value'), { target: { value: 'me' } });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Apply' }));
+    await waitFor(() => expect(lastParams()['owner']).toBe('me'));
+    expect(screen.getByText('Owner is Assigned to me')).toBeTruthy();
   });
 
   it('lists the nearest deadline first in the order of the evidence sort', async () => {

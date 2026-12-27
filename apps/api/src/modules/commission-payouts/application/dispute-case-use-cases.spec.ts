@@ -1,5 +1,5 @@
 import { err, money, ok, parseId, Temporal } from '@mondapac/shared-kernel';
-import type { CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
+import type { AuditEntry, CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
 import {
   FixedClock,
   testAuthenticatedActor,
@@ -15,7 +15,6 @@ import {
 import { MemoryHolds } from '../../../../test/support/commission-payouts-fakes';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
-import type { AuditEntry } from '../../../platform/audit/audit-entry';
 import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
 import { UuidV7IdGenerator } from '../../../platform/ids/uuid-v7-id-generator';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
