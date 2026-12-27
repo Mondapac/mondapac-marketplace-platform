@@ -30,7 +30,9 @@ afterEach(cleanup);
 describe('the notice near the GST registration limit (tax section PR 4.2)', () => {
   it('shows the limit and both amounts, and never rounds up to the limit', () => {
     const text = show();
-    expect(text).toMatch(/^Your Mondapac sales are close to \$75,000/);
+    expect(text).toMatch(
+      /^Your Mondapac sales are close to the GST registration limit of \$75,000/,
+    );
     expect(text).toContain('Last 12 months: $74,999');
     expect(text).toMatch(/last 90 days: about \$60,833/);
     expect(text).toContain(copy.counted);

@@ -48,9 +48,13 @@ const YEAR_DAYS = 365;
 /** A few good days are no year: a new seller's sales are spread over at least this many. */
 const LEAST_PROJECTION_DAYS = 30;
 
-/** The first day of the 12 months that end with `today`, both included. */
-export const twelveMonthsUntil = (today: MarketDay): MarketDay =>
-  parseMarketDay(Temporal.PlainDate.from(today).subtract({ years: 1 }).add({ days: 1 }).toString());
+/** The first day of the 12 months that end with `today`: the day after `today` a year ago, never 29 Feb. */
+export const twelveMonthsUntil = (today: MarketDay): MarketDay => {
+  const first = Temporal.PlainDate.from(today).subtract({ years: 1 }).add({ days: 1 });
+  // 28 February 2029 ends the 12 months that began on 1 March 2028.
+  const isLeapDay = first.month === 2 && first.day === 29;
+  return parseMarketDay((isLeapDay ? first.add({ days: 1 }) : first).toString());
+};
 
 /** The first of the last `days` days, today included. */
 const firstOfLast = (days: number, today: MarketDay): MarketDay =>

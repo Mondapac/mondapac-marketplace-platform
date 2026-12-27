@@ -27345,9 +27345,9 @@
       },
       "seller-registration-warning": {
         "name": "Warning near the GST registration limit",
-        "about": "On the dashboard of a seller who is not registered for GST. It counts Mondapac sales only, and closes nothing.",
-        "effect": "Sellers see the warning by the new values from the start. No email is sent.",
-        "too-early": "This change could hide or delay the warning, so it needs {days, plural, one {# day} other {# days}} of notice. The earliest it can start is {day}."
+        "about": "On the dashboard of a seller who is not registered for GST, or whose GST status is not known. It counts Mondapac sales only, and closes nothing.",
+        "effect": "From the start, sellers see the notice by the new values. No email is sent.",
+        "too-early": "This change needs {days, plural, one {# day} other {# days}} of notice, so that a mistake can be stopped before sellers see it. The earliest it can start is {day}."
       }
     },
     "field": {
@@ -27387,7 +27387,7 @@
       "thresholdMinor": {
         "name": "Registration limit",
         "label": "Registration limit ({currency})",
-        "help": "Sales in 12 months, without GST, from which a business must register."
+        "help": "Sales in 12 months, without GST, from which a business usually has to register."
       },
       "warnFromPercent": {
         "name": "Warn from",
@@ -27395,22 +27395,22 @@
         "help": "The warning starts when the last 12 months, or the next 12 at the same pace, reach this share."
       },
       "refunds": {
-        "name": "Refunds",
-        "label": "Refunds",
-        "help": "The tax adviser has not answered this. The starting value warns earlier.",
+        "name": "Refunds and cancelled orders",
+        "label": "Refunds and cancelled orders",
+        "help": "The tax adviser has not confirmed this choice. The starting value warns earlier.",
         "option": {
           "not-subtracted": "Not taken off the sales",
           "subtracted": "Taken off the sales"
         },
         "option-help": {
-          "not-subtracted": "Counts every sale, so a seller is warned earlier.",
-          "subtracted": "Counts what is left after refunds, so a seller is warned later."
+          "not-subtracted": "Counts every paid order, so a seller is warned earlier.",
+          "subtracted": "Counts what is left after them, so a seller is warned later."
         }
       },
       "projectionDays": {
-        "name": "Pace from the last",
-        "label": "Pace from the last (days)",
-        "help": "The next 12 months are worked out from the sales of these days. The tax adviser has not answered this."
+        "name": "Days used to estimate the next 12 months",
+        "label": "Days used to estimate the next 12 months",
+        "help": "We take the sales of these last days and work out a year at the same pace. The tax adviser has not confirmed this number."
       }
     },
     "month-required": "Choose a month",

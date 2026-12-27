@@ -29,6 +29,8 @@ describe('the seller`s registration warning', () => {
   it('counts 12 months with today as the last day, also around a leap day', () => {
     expect(twelveMonthsUntil(TODAY)).toBe('2025-12-28');
     expect(twelveMonthsUntil(parseMarketDay('2028-02-29'))).toBe('2027-03-01');
+    expect(twelveMonthsUntil(parseMarketDay('2028-02-28'))).toBe('2027-03-01');
+    expect(twelveMonthsUntil(parseMarketDay('2029-02-28'))).toBe('2028-03-01');
   });
 
   it.each([

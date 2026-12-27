@@ -286,7 +286,7 @@ describe('the Rules page', () => {
   it('changes the seller warning: an amount, a share, a choice and days in one form', async () => {
     mount();
     expect(screen.getByText('Warn from: 80%')).toBeTruthy();
-    expect(screen.getByText('Pace from the last: 90 days')).toBeTruthy();
+    expect(screen.getByText('Days used to estimate the next 12 months: 90 days')).toBeTruthy();
     press('Change Warning near the GST registration limit');
     type('Warn from (% of the limit)', '49');
     type('Start day', '2027-03-01');

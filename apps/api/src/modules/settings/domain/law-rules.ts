@@ -135,15 +135,8 @@ export const LAW_RULES: Readonly<Record<LawRule, LawRuleDefinition>> = {
       { name: 'refunds', options: ['not-subtracted', 'subtracted'] },
       { name: 'projectionDays', min: 30, max: 365 },
     ],
-    // Whatever may tell a seller later, or no longer: more or fewer days can do either.
-    noticeHours: (before, after) =>
-      before !== null &&
-      (after.thresholdMinor! > before.thresholdMinor! ||
-        after.warnFromPercent! > before.warnFromPercent! ||
-        (after.refunds === 'subtracted' && before.refunds !== 'subtracted') ||
-        after.projectionDays !== before.projectionDays)
-        ? RISKY_NOTICE_HOURS
-        : 0,
+    // Sellers read these numbers as the law's: a mistake either way is stopped before one sees it.
+    noticeHours: () => RISKY_NOTICE_HOURS,
     mostNoticeHours: RISKY_NOTICE_HOURS,
     cancelFree: true,
   },
