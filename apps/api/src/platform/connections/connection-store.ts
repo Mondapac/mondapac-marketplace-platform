@@ -1,4 +1,5 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
+import type { ConnectionCheckOutcome } from './connection-check';
 import type { ConnectionScope } from './connection-service';
 
 /** What an admin did to a connection. */
@@ -53,7 +54,17 @@ export interface ConnectionHistoryRecord {
   readonly changedBy: Id<'Account'>;
 }
 
-/** The three connection tables (ADR-0080). Every method runs in the open unit and in one Market. */
+/** The last test of one set of values. */
+export interface ConnectionCheckRecord {
+  readonly service: string;
+  /** Null: the server's own value. */
+  readonly valueId: Id<'ServiceConnectionValue'> | null;
+  readonly outcome: ConnectionCheckOutcome;
+  readonly checkedAt: Temporal.Instant;
+  readonly checkedBy: Id<'Account'>;
+}
+
+/** The four connection tables (ADR-0080). Every method runs in the open unit and in one Market. */
 export interface ConnectionStore {
   list(market: MarketContext): Promise<readonly ConnectionRecord[]>;
   find(market: MarketContext, service: string): Promise<ConnectionRecord | null>;
@@ -77,6 +88,17 @@ export interface ConnectionStore {
     service: string,
     limit: number,
   ): Promise<readonly ConnectionHistoryRecord[]>;
+  /** The last test of each of these sets, and of the server's own values. */
+  checks(
+    market: MarketContext,
+    valueIds: readonly Id<'ServiceConnectionValue'>[],
+  ): Promise<readonly ConnectionCheckRecord[]>;
+  /** Keeps the outcome of a test in place of the set's last one. */
+  saveCheck(
+    market: MarketContext,
+    id: Id<'ServiceConnectionCheck'>,
+    check: ConnectionCheckRecord,
+  ): Promise<void>;
 }
 
 /** Nest token of the {@link ConnectionStore}; only `settings` and `platform/connections` take it. */

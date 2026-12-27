@@ -1,0 +1,338 @@
+import { Temporal, ok, parseId } from '@mondapac/shared-kernel';
+import type { CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
+import {
+  FixedClock,
+  testAuthenticatedActor,
+  testCallContext,
+  testMarketContext,
+} from '@mondapac/shared-kernel/testing';
+import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
+import type { ConnectionCheckOutcome } from '../../../platform/connections/connection-check';
+import { ConnectionCatalogue } from '../../../platform/connections/connection-service';
+import type {
+  ConnectionCheckRecord,
+  ConnectionRecord,
+  ConnectionStore,
+  ConnectionValueRecord,
+} from '../../../platform/connections/connection-store';
+import type { ConnectionState } from '../../../platform/connections/connections';
+import { ConnectionValues } from '../../../platform/connections/connection-values';
+import { ABN_LOOKUP_CONNECTION } from '../../../platform/connections/services/abn-lookup';
+import type { SettingsDependencies } from './settings-dependencies';
+import {
+  applyConnectionDraft,
+  draftConnection,
+  runConnectionCommand,
+  testConnection,
+  viewConnections,
+  type ConnectionsDependencies,
+} from './connections';
+
+// Testing a connection in the flows of Settings > Connections (Connections PR 2), on both Market
+// fixtures: what is tested, what each outcome stops, and what the page shows of it. The service is a
+// stand-in; the "keys" are invented.
+
+const OLD = '0a1b2c3d-1111-2222-3333-0123456789ab';
+const NEW = '9f8e7d6c-4444-5555-6666-ba9876543210';
+const T0 = Temporal.Instant.from('2026-12-27T00:00:00Z');
+const SERVICE = ABN_LOOKUP_CONNECTION.code;
+
+const id = <T extends string>(n: number): Id<T> => {
+  const parsed = parseId(`01990000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`);
+  if (!parsed.ok) throw new Error('bad id');
+  return parsed.value as Id<T>;
+};
+const ADMIN = id<'Account'>(0xad);
+
+/** One service in one Market, as the four tables hold it. */
+class MemoryConnections implements ConnectionStore {
+  record: ConnectionRecord | null = null;
+  rows: ConnectionValueRecord[] = [];
+  kept: ConnectionCheckRecord[] = [];
+
+  list = async () => (this.record === null ? [] : [this.record]);
+  find = async () => this.record;
+  values = async (_market: MarketContext, ids: readonly string[]) =>
+    this.rows.filter((row) => ids.includes(row.id));
+  addDraft = async (_market: MarketContext, draft: ConnectionValueRecord) => {
+    this.rows = [...this.rows.filter((row) => row.appliedAt !== null), draft];
+  };
+  apply: ConnectionStore['apply'] = async (_market, { record, previousExpiresAt }) => {
+    this.record = record;
+    this.rows = this.rows.map((row) => {
+      if (row.id === record.currentValueId) {
+        return { ...row, appliedAt: record.updatedAt, expiresAt: null };
+      }
+      return row.id === record.previousValueId
+        ? { ...row, expiresAt: previousExpiresAt }
+        : { ...row, sealed: null };
+    });
+    return true;
+  };
+  eraseExpired = async () => 0;
+  history = async () => [];
+  checks = async (_market: MarketContext, ids: readonly string[]) =>
+    this.kept.filter(({ valueId }) => valueId === null || ids.includes(valueId));
+  saveCheck: ConnectionStore['saveCheck'] = async (_market, _id, check) => {
+    this.kept = [...this.kept.filter(({ valueId }) => valueId !== check.valueId), check];
+  };
+}
+
+describe.each(['AU', 'ZZ'])('testing a connection in market %s', (code) => {
+  const market = testMarketContext(code, 'default');
+  const context: CallContext = testCallContext(
+    market,
+    testAuthenticatedActor(market, {
+      population: 'admin',
+      accountId: ADMIN,
+      sessionId: id<'Session'>(0x62),
+      sellerId: null,
+    }),
+    'connection-test-abcd',
+  );
+  let clock: FixedClock;
+  let store: MemoryConnections;
+  let deps: ConnectionsDependencies;
+  /** The GUIDs the service was asked about, and what it answers. */
+  let asked: string[];
+  let outcome: ConnectionCheckOutcome;
+  let wait: number | null;
+  let serverGuid: string | null;
+  let on: boolean;
+
+  beforeEach(() => {
+    clock = new FixedClock(T0);
+    store = new MemoryConnections();
+    asked = [];
+    outcome = 'working';
+    wait = null;
+    serverGuid = null;
+    on = false;
+    let next = 0x1000;
+    const stateOf = (): ConnectionState => {
+      const row = store.rows.find(({ id: row }) => row === store.record?.currentValueId);
+      const guid = store.record === null ? serverGuid : row?.sealed?.fields.guid;
+      return guid == null
+        ? {
+            source: 'none',
+            revision: '0',
+            reason: store.record === null ? 'not-set' : 'removed',
+          }
+        : {
+            source: store.record === null ? 'server' : 'panel',
+            revision: guid,
+            values: new ConnectionValues({ guid }),
+          };
+    };
+    deps = {
+      settings: {
+        unitOfWork: new FakeUnitOfWork(),
+        audit: { record: async () => undefined },
+        clock,
+        stepUp: {
+          consume: async () => ok({ sessionId: id<'Session'>(0x99), verifiedAt: T0 }),
+        } as SettingsDependencies['stepUp'],
+      },
+      catalogue: new ConnectionCatalogue([ABN_LOOKUP_CONNECTION]),
+      store,
+      vault: {
+        mode: 'file',
+        refusal: () => null,
+        seal: async (_service, _market, _id, fields) => ({
+          wrappedKey: 'w',
+          wrappingKeyId: 'k',
+          fields,
+        }),
+        open: async (_service, _market, _id, { fields }) => fields,
+      },
+      live: { stateOf, refresh: async () => undefined },
+      hosted: { all: () => [market] },
+      outbox: { append: async () => undefined },
+      names: { namesOf: async () => new Map() },
+      ids: { next: <T extends string>() => id<T>(next++) },
+      tester: {
+        test: async (_service, _market, values) => {
+          asked.push(values.guid!);
+          return outcome;
+        },
+      },
+      testLimit: { take: async () => wait },
+      switches: new Map([[SERVICE, () => on]]),
+    };
+  });
+
+  const draft = (guid: string, more: object = {}) =>
+    draftConnection(deps, context, {
+      service: SERVICE,
+      values: { guid },
+      expectedVersion: store.record?.version ?? 0,
+      ...more,
+    });
+  const save = async (guid: string) => {
+    const drafted = await draft(guid);
+    if (!drafted.ok) throw new Error(drafted.error.code);
+    const applied = await applyConnectionDraft(deps, context, { draftId: drafted.value.id });
+    if (!applied.ok) throw new Error(applied.error.code);
+  };
+  const shown = async () => {
+    const view = await viewConnections(deps, context);
+    if (!view.ok) throw new Error(view.error.code);
+    return view.value.services[0]!;
+  };
+  const restore = (more: object = {}) =>
+    runConnectionCommand(deps, context, 'restore', {
+      service: SERVICE,
+      expectedVersion: store.record!.version,
+      ...more,
+    });
+
+  it('tests entered values once before they are stored, and shows it with the key in use', async () => {
+    await save(OLD);
+    expect(asked).toEqual([OLD]);
+    expect(await shown()).toMatchObject({
+      source: 'panel',
+      check: { outcome: 'working', checkedAt: T0 },
+      testable: true,
+      fields: [{ code: 'guid', hint: OLD.slice(-4) }],
+    });
+    expect(JSON.stringify(await shown())).not.toContain(OLD);
+  });
+
+  it('stores nothing the service refuses, whatever the admin accepts', async () => {
+    outcome = 'refused';
+    for (const acceptUnchecked of [false, true]) {
+      expect(await draft(OLD, { acceptUnchecked })).toEqual({
+        ok: false,
+        error: { code: 'settings.connection-refused' },
+      });
+    }
+    expect(store.rows).toEqual([]);
+    expect(store.kept).toEqual([]);
+  });
+
+  it('stores values the service did not answer about only when the admin accepts that', async () => {
+    outcome = 'no-answer';
+    expect(await draft(OLD)).toMatchObject({ error: { code: 'settings.connection-no-answer' } });
+    expect(await draft(OLD, { acceptUnchecked: 'true' })).toMatchObject({ ok: false });
+    expect(store.rows).toEqual([]);
+    expect((await draft(OLD, { acceptUnchecked: true })).ok).toBe(true);
+    expect(store.rows).toHaveLength(1);
+  });
+
+  it('does not ask about a value that has a mistake or is the one in use', async () => {
+    expect(await draft('not-a-guid')).toMatchObject({ error: { code: 'validation.failed' } });
+    expect(asked).toEqual([]);
+    await save(OLD);
+    expect(await draft(OLD)).toMatchObject({ error: { code: 'validation.failed' } });
+    expect(asked).toEqual([OLD]);
+  });
+
+  it('tests the values in use on request, and a refusal takes nothing away', async () => {
+    await save(OLD);
+    clock.advance(Temporal.Duration.from({ hours: 1 }));
+    outcome = 'refused';
+    expect(await testConnection(deps, context, { service: SERVICE })).toEqual({
+      ok: true,
+      value: { outcome: 'refused' },
+    });
+    expect(await shown()).toMatchObject({
+      source: 'panel',
+      version: 1,
+      check: { outcome: 'refused', checkedAt: T0.add({ hours: 1 }) },
+    });
+  });
+
+  it('tests the value of the server, and never takes its outcome for one saved later', async () => {
+    serverGuid = OLD;
+    expect((await shown()).check).toBeNull();
+    outcome = 'refused';
+    await testConnection(deps, context, { service: SERVICE });
+    expect(asked).toEqual([OLD]);
+    expect(await shown()).toMatchObject({ source: 'server', check: { outcome: 'refused' } });
+    outcome = 'working';
+    await save(NEW);
+    expect(await shown()).toMatchObject({ source: 'panel', check: { outcome: 'working' } });
+  });
+
+  it('has nothing to test without a value, and tests no more than the limit', async () => {
+    expect((await shown()).testable).toBe(false);
+    expect(await testConnection(deps, context, { service: SERVICE })).toMatchObject({
+      error: { code: 'settings.connection-nothing-to-test' },
+    });
+    expect(await testConnection(deps, context, { service: 'nope' })).toMatchObject({
+      error: { code: 'settings.connection-not-found' },
+    });
+    wait = 90;
+    expect(await draft(OLD)).toEqual({
+      ok: false,
+      error: { code: 'settings.connection-tests-used-up', retryAfterSeconds: 90 },
+    });
+    expect(asked).toEqual([]);
+    expect(store.rows).toEqual([]);
+  });
+
+  describe('a restore', () => {
+    beforeEach(async () => {
+      await save(OLD);
+      await save(NEW);
+      clock.advance(Temporal.Duration.from({ hours: 1 }));
+      asked.length = 0;
+    });
+
+    it('tests the set it brings back, once for the two requests of the code', async () => {
+      expect((await shown()).restorableHints).toEqual({ guid: OLD.slice(-4) });
+      const { record, rows } = store;
+      deps = {
+        ...deps,
+        settings: {
+          ...deps.settings,
+          stepUp: {
+            consume: async (_context: CallContext, actionKey: string) => {
+              // The refusal rolls the unit back; the unit of the fake does not.
+              Object.assign(store, { record, rows });
+              return { ok: false, error: { code: 'second-factor.required', actionKey } };
+            },
+          } as unknown as SettingsDependencies['stepUp'],
+        },
+      };
+      expect(await restore()).toMatchObject({ error: { code: 'second-factor.required' } });
+      expect(await restore()).toMatchObject({ error: { code: 'second-factor.required' } });
+      expect(asked).toEqual([OLD]);
+    });
+
+    it('brings back nothing the service refuses, and an unanswered one only when accepted', async () => {
+      outcome = 'refused';
+      expect(await restore({ acceptUnchecked: true })).toMatchObject({
+        error: { code: 'settings.connection-refused' },
+      });
+      outcome = 'no-answer';
+      expect(await restore()).toMatchObject({
+        error: { code: 'settings.connection-no-answer' },
+      });
+      expect(store.record!.version).toBe(2);
+      expect((await restore({ acceptUnchecked: true })).ok).toBe(true);
+      expect(asked).toEqual([OLD, OLD]);
+      expect(await shown()).toMatchObject({ version: 3, check: { outcome: 'no-answer' } });
+    });
+
+    it('is not tested when a key is taken away', async () => {
+      outcome = 'refused';
+      const removed = await runConnectionCommand(deps, context, 'remove', {
+        service: SERVICE,
+        expectedVersion: 2,
+      });
+      expect(removed.ok).toBe(true);
+      expect(asked).toEqual([]);
+    });
+  });
+
+  it('shows whether the service is in use, which no key changes', async () => {
+    expect((await shown()).inUse).toBe('off');
+    await save(OLD);
+    expect((await shown()).inUse).toBe('off');
+    on = true;
+    expect((await shown()).inUse).toBe('on');
+    deps = { ...deps, switches: new Map() };
+    expect((await shown()).inUse).toBe('always');
+  });
+});

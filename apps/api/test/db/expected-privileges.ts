@@ -290,6 +290,10 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'wrapping_key_id',
       ],
     },
+    'platform.service_connection_checks': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['checked_at', 'checked_by_account_id', 'outcome'],
+    },
     'platform.service_connection_history': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'platform.service_area_history': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'platform.service_area_fleets': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },

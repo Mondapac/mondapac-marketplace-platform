@@ -160,6 +160,8 @@ export const SETTING_TARGET_IDS = [
   'buyer-sign-in-facebook',
   // Seller sign-up open or closed (seller sign-up journey PR 0.4).
   'seller-sign-up',
+  // Whether the business register is asked (Connections PR 2).
+  'seller-register-lookup',
   // Tax settings (tax section PR 1.1).
   'tax-report-period',
   'tax-second-admin',

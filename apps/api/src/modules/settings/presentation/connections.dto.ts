@@ -1,7 +1,8 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import type { DraftedConnection } from '../application/use-cases/draft-connection.use-case';
 import type { ConnectionHistoryView } from '../application/use-cases/view-connection-history.use-case';
 import type { ConnectionsView } from '../application/use-cases/view-connections.use-case';
+import { CONNECTION_CHECK_OUTCOMES } from '../application/connection-tests';
 import { CONNECTION_CHANGE_ACTIONS } from '../domain/events';
 
 const HINT = {
@@ -21,6 +22,19 @@ export class ConnectionSubjectsBody {
   @ApiProperty() restore!: string;
   @ApiProperty() remove!: string;
   @ApiProperty() leaked!: string;
+}
+
+export class ConnectionCheckBody {
+  @ApiProperty({
+    enum: [...CONNECTION_CHECK_OUTCOMES],
+    description: 'no-answer: nothing certain about the key.',
+  })
+  outcome!: string;
+  @ApiProperty({ format: 'date-time' }) checkedAt!: string;
+}
+
+export class TestedConnectionBody {
+  @ApiProperty({ enum: [...CONNECTION_CHECK_OUTCOMES] }) outcome!: string;
 }
 
 export class ConnectionBody {
@@ -48,6 +62,22 @@ export class ConnectionBody {
     description: 'Until when the set before the last change can be restored.',
   })
   restorableUntil!: string | null;
+  @ApiProperty({
+    type: 'object',
+    additionalProperties: { type: 'string', nullable: true },
+    nullable: true,
+    description: 'The last four characters of what a restore brings back, by field.',
+  })
+  restorableHints!: Record<string, string | null> | null;
+  @ApiProperty({
+    enum: ['on', 'off', 'always'],
+    description: "Whether the service's own switch, on its page, is on. A key never moves it.",
+  })
+  inUse!: string;
+  @ApiProperty({ description: 'Whether the values in use can be tested now.' })
+  testable!: boolean;
+  @ApiProperty({ type: ConnectionCheckBody, nullable: true })
+  check!: ConnectionCheckBody | null;
   @ApiProperty({
     type: String,
     nullable: true,
@@ -99,6 +129,10 @@ export class DraftConnectionRequest {
   values!: Record<string, string>;
   @ApiProperty({ description: 'The version the admin saw; a stale edit is refused (409).' })
   expectedVersion!: number;
+  @ApiPropertyOptional({
+    description: 'true: save although the service gave no answer. Refused values are never saved.',
+  })
+  acceptUnchecked?: boolean;
 }
 
 export class DraftedConnectionBody {
@@ -113,6 +147,11 @@ export class ConnectionCommandRequest {
   expectedVersion!: number;
 }
 
+export class RestoreConnectionRequest extends ConnectionCommandRequest {
+  @ApiPropertyOptional({ description: 'true: restore although the service gave no answer.' })
+  acceptUnchecked?: boolean;
+}
+
 export class ChangedConnectionBody {
   @ApiProperty() service!: string;
   @ApiProperty() version!: number;
@@ -120,12 +159,16 @@ export class ChangedConnectionBody {
 
 export const connectionsBody = (view: ConnectionsView): ConnectionsBody => ({
   storage: view.storage,
-  services: view.services.map(({ updatedAt, restorableUntil, fields, ...service }) => ({
-    ...service,
-    fields: [...fields],
-    updatedAt: updatedAt?.toString() ?? null,
-    restorableUntil: restorableUntil?.toString() ?? null,
-  })),
+  services: view.services.map(
+    ({ updatedAt, restorableUntil, restorableHints, check, fields, ...service }) => ({
+      ...service,
+      fields: [...fields],
+      updatedAt: updatedAt?.toString() ?? null,
+      restorableUntil: restorableUntil?.toString() ?? null,
+      restorableHints: restorableHints === null ? null : { ...restorableHints },
+      check: check === null ? null : { ...check, checkedAt: check.checkedAt.toString() },
+    }),
+  ),
 });
 
 export const connectionHistoryBody = (

@@ -1284,6 +1284,11 @@ const registerLookupSchema = z.strictObject({
     .string()
     .max(32)
     .regex(/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/, 'must be a lower-case adapter token such as "abr"'),
+  /**
+   * Whether the register is asked while no admin has set the switch on Settings > Seller sign-up
+   * (Connections PR 2); off when absent. Never read while `adapter` is `none`.
+   */
+  enabled: z.boolean().optional(),
   /** The register's public search page, for the reviewer's manual check (design 7.7). */
   manualLinkTemplate: z
     .string()

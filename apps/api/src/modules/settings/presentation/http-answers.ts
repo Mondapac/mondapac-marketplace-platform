@@ -23,6 +23,11 @@ export const SETTINGS_STATUS: Readonly<Record<string, number>> = Object.freeze({
   'settings.connection-high-risk': 409,
   'settings.connection-shared-by-markets': 409,
   'settings.connections-unavailable': 503,
+  'settings.connection-refused': 409,
+  'settings.connection-no-answer': 409,
+  'settings.connection-not-testable': 409,
+  'settings.connection-nothing-to-test': 409,
+  'settings.connection-tests-used-up': 429,
   // Blocked words page (unified blocked words phase 3).
   'blocked-words.category-not-found': 404,
   'blocked-words.category-not-empty': 409,
@@ -102,6 +107,9 @@ export function refusal(
   if (error.fields !== undefined) return fail(status, error.code, { fields: error.fields });
   if (typeof error.actionKey === 'string') {
     return fail(status, error.code, { actionKey: error.actionKey });
+  }
+  if (typeof error.retryAfterSeconds === 'number') {
+    return fail(status, error.code, { retryAfterSeconds: error.retryAfterSeconds });
   }
   return fail(status, error.code);
 }

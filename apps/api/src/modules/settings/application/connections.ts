@@ -1,5 +1,12 @@
 import { err, ok, parseId } from '@mondapac/shared-kernel';
-import type { CallContext, Id, IdGenerator, Result, Temporal } from '@mondapac/shared-kernel';
+import type {
+  CallContext,
+  Id,
+  IdGenerator,
+  MarketContext,
+  Result,
+  Temporal,
+} from '@mondapac/shared-kernel';
 import {
   connectionHints,
   connectionIssues,
@@ -9,8 +16,10 @@ import {
   type ConnectionService,
   type PlainConnectionValues,
 } from '../../../platform/connections/connection-service';
+import type { ConnectionTester } from '../../../platform/connections/connection-check';
 import type {
   ConnectionAction,
+  ConnectionCheckRecord,
   ConnectionRecord,
   ConnectionStore,
   ConnectionValueRecord,
@@ -27,7 +36,14 @@ import type { OutboxWriter } from '../../../platform/events/outbox-writer';
 import { SETTINGS_CONNECTIONS_STEP_UP } from '../contracts/step-up';
 import { ConnectionChanged, ConnectionDrafted } from '../domain/audit';
 import { ConnectionChangedEvent, type ConnectionServiceCode } from '../domain/events';
+import {
+  countedTest,
+  stillCounts,
+  stoppedBy,
+  type ConnectionTestFailure,
+} from './connection-tests';
 import type { AdminNames } from './ports/admin-names';
+import type { ConnectionTestLimit } from './ports/connection-test-limit';
 import type { SettingsDependencies } from './settings-dependencies';
 import { adminAccountId, stepUpFailure, type SettingsFailure } from './settings-flow';
 
@@ -47,6 +63,10 @@ export interface ConnectionsDependencies {
   readonly outbox: OutboxWriter;
   readonly names: AdminNames;
   readonly ids: IdGenerator;
+  readonly tester: Pick<ConnectionTester, 'test'>;
+  readonly testLimit: ConnectionTestLimit;
+  /** By service: whether its own switch, on another page, is on. A service without one is always on. */
+  readonly switches: ReadonlyMap<string, (market: MarketContext) => boolean>;
 }
 
 export type ConnectionBlock =
@@ -58,6 +78,7 @@ export type ConnectionBlock =
 
 export type ConnectionFailure =
   | SettingsFailure
+  | ConnectionTestFailure
   | { readonly code: ConnectionBlock }
   | { readonly code: 'settings.connection-not-found' }
   /** The draft was used, replaced, too old, or another admin's. */
@@ -106,6 +127,13 @@ export interface ConnectionView {
   readonly updatedBy: string | null;
   /** Null: nothing to restore. */
   readonly restorableUntil: Temporal.Instant | null;
+  /** The last four characters of what a restore brings back, by field; null: nothing to restore. */
+  readonly restorableHints: Readonly<Record<string, string | null>> | null;
+  /** Whether the service itself is on: `always` when it has no switch. A key never moves it. */
+  readonly inUse: 'on' | 'off' | 'always';
+  readonly testable: boolean;
+  /** The last test of the values in use; null when they were never tested. */
+  readonly check: Pick<ConnectionCheckRecord, 'outcome' | 'checkedAt'> | null;
   /** Why nothing can be saved for it here; null when it can. A high-risk value is refused on save. */
   readonly blockedBy: ConnectionBlock | null;
   readonly subjects: Readonly<Record<ConnectionCommand, string>>;
@@ -159,8 +187,10 @@ export async function viewConnections(
     market,
     async () => {
       const records = await deps.store.list(market);
-      const values = await deps.store.values(market, records.flatMap(pointersOf));
+      const ids = records.flatMap(pointersOf);
+      const values = await deps.store.values(market, ids);
       return ok({
+        checks: await deps.store.checks(market, ids),
         records: new Map(records.map((row) => [row.service, row])),
         values: byId(values),
       });
@@ -168,7 +198,7 @@ export async function viewConnections(
     { readOnly: true },
   );
   if (!read.ok) return read;
-  const { records, values } = read.value;
+  const { records, values, checks } = read.value;
   const names = await deps.names.namesOf(
     context,
     [...records.values()].map(({ updatedBy }) => updatedBy),
@@ -179,6 +209,10 @@ export async function viewConnections(
     const state = deps.live.stateOf(market.marketId, service.code);
     const current = record?.currentValueId == null ? undefined : values.get(record.currentValueId);
     const version = record?.version ?? 0;
+    const before = restorable(record, values, now);
+    const inForce = state.source === 'server' ? null : (record?.currentValueId ?? undefined);
+    const check = checks.find((row) => row.service === service.code && row.valueId === inForce);
+    const on = deps.switches.get(service.code);
     return {
       service: service.code,
       scope: service.scope,
@@ -193,7 +227,11 @@ export async function viewConnections(
       lastAction: record?.lastAction ?? null,
       updatedAt: record?.updatedAt ?? null,
       updatedBy: record === null ? null : (names.get(record.updatedBy) ?? null),
-      restorableUntil: restorable(record, values, now)?.expiresAt ?? null,
+      restorableUntil: before?.expiresAt ?? null,
+      restorableHints: before?.hints ?? null,
+      inUse: on === undefined ? 'always' : on(market) ? 'on' : 'off',
+      testable: service.probe !== undefined && state.source !== 'none',
+      check: check === undefined ? null : { outcome: check.outcome, checkedAt: check.checkedAt },
       blockedBy: blockOf(deps, service),
       subjects: {
         restore: connectionCommandSubject('restore', service.code, version),
@@ -256,6 +294,8 @@ export interface DraftConnectionInput {
   readonly service?: unknown;
   readonly values?: unknown;
   readonly expectedVersion?: unknown;
+  /** True: go on when the service gives no answer; a refusal always stops it. */
+  readonly acceptUnchecked?: unknown;
 }
 
 export interface DraftedConnection {
@@ -270,7 +310,8 @@ const versionOf = (record: ConnectionRecord | null): number => record?.version ?
 /**
  * An admin enters values for a service. Nothing is in force yet: the whole set is sealed and waits
  * {@link CONNECTION_DRAFT_MINUTES} minutes for the code. A field left blank keeps the value the panel
- * already holds. It ends every other open draft of the service.
+ * already holds. The service is asked first: values it refuses are never stored. It ends every other
+ * open draft of the service.
  */
 export async function draftConnection(
   deps: ConnectionsDependencies,
@@ -310,6 +351,7 @@ export async function draftConnection(
   let sealed;
   const id = deps.ids.next<'ServiceConnectionValue'>();
   let values: PlainConnectionValues;
+  let outcome: ConnectionCheckRecord['outcome'] | null;
   try {
     if (current?.sealed != null) {
       saved = await deps.vault
@@ -334,6 +376,11 @@ export async function draftConnection(
     if (deps.vault.refusal(service, values) === 'high-risk') {
       return err({ code: 'settings.connection-high-risk' });
     }
+    const tested = await countedTest(deps, context, by, service, values);
+    if (!tested.ok) return tested;
+    outcome = tested.value;
+    const stop = stoppedBy(outcome, input.acceptUnchecked);
+    if (stop !== null) return err(stop);
     sealed = await deps.vault.seal(service, market.marketId, id, values);
   } catch (error) {
     if (error instanceof ConnectionVaultUnavailableError) {
@@ -358,6 +405,9 @@ export async function draftConnection(
     if (versionOf(again) !== seen) return err({ code: 'settings.conflict' });
     await deps.store.eraseExpired(market, now);
     await deps.store.addDraft(market, draft);
+    if (outcome !== null) {
+      await saveCheck(deps, market, by, { service: service.code, valueId: id, outcome });
+    }
     await audit.record(
       context,
       ConnectionDrafted.entry(id, {
@@ -366,6 +416,136 @@ export async function draftConnection(
     );
     return ok({ id, subject: connectionDraftSubject(draft), expiresAt: draft.expiresAt! });
   });
+}
+
+const saveCheck = (
+  deps: ConnectionsDependencies,
+  market: MarketContext,
+  by: Id<'Account'>,
+  check: Pick<ConnectionCheckRecord, 'service' | 'valueId' | 'outcome'>,
+): Promise<void> =>
+  deps.store.saveCheck(market, deps.ids.next<'ServiceConnectionCheck'>(), {
+    ...check,
+    checkedAt: deps.settings.clock.now(),
+    checkedBy: by,
+  });
+
+export interface TestedConnection {
+  readonly outcome: ConnectionCheckRecord['outcome'];
+}
+
+/** What the store holds of a service now, with its two sets. */
+async function readRecord(
+  deps: ConnectionsDependencies,
+  market: MarketContext,
+  service: ConnectionService,
+) {
+  return deps.settings.unitOfWork.run(
+    market,
+    async () => {
+      const record = await deps.store.find(market, service.code);
+      const ids = record === null ? [] : pointersOf(record);
+      return ok({
+        record,
+        values: byId(await deps.store.values(market, ids)),
+        checks: await deps.store.checks(market, ids),
+      });
+    },
+    { readOnly: true },
+  );
+}
+
+/** Asks the outside service whether it accepts the values in use; keeps the outcome for the page. */
+export async function testConnection(
+  deps: ConnectionsDependencies,
+  context: CallContext,
+  input: { readonly service?: unknown },
+): Promise<Result<TestedConnection, ConnectionFailure>> {
+  const { market } = context;
+  const by = adminAccountId(context);
+  if (by === null) return err({ code: 'access.denied' });
+  const service = deps.catalogue.find(input.service);
+  if (service === null) return err({ code: 'settings.connection-not-found' });
+  await deps.live.refresh();
+  const read = await readRecord(deps, market, service);
+  if (!read.ok) return read;
+  const { record, values } = read.value;
+  const current = record?.currentValueId == null ? undefined : values.get(record.currentValueId);
+  const state = deps.live.stateOf(market.marketId, service.code);
+  let plain: PlainConnectionValues;
+  if (record === null && state.source === 'server') {
+    plain = Object.fromEntries(service.fields.map(({ code }) => [code, state.values.get(code)]));
+  } else if (current?.sealed != null) {
+    const opened = await openStored(deps, market, service, current);
+    if (!opened.ok) return opened;
+    plain = opened.value;
+  } else return err({ code: 'settings.connection-nothing-to-test' });
+  const tested = await countedTest(deps, context, by, service, plain);
+  if (!tested.ok) return tested;
+  const outcome = tested.value;
+  if (outcome === null) return err({ code: 'settings.connection-not-testable' });
+  const valueId = current?.id ?? null;
+  return deps.settings.unitOfWork.run<TestedConnection, ConnectionFailure>(market, async () => {
+    await saveCheck(deps, market, by, { service: service.code, valueId, outcome });
+    return ok({ outcome });
+  });
+}
+
+async function openStored(
+  deps: ConnectionsDependencies,
+  market: MarketContext,
+  service: ConnectionService,
+  { id, sealed }: ConnectionValueRecord,
+): Promise<Result<PlainConnectionValues, ConnectionFailure>> {
+  try {
+    return ok(await deps.vault.open(service, market.marketId, id, sealed!));
+  } catch (error) {
+    // Unreadable or unavailable: either way nothing can be asked with it now.
+    if (
+      error instanceof ConnectionVaultUnavailableError ||
+      error instanceof ConnectionUnreadableError
+    ) {
+      return err({ code: 'settings.connections-unavailable' });
+    }
+    throw error;
+  }
+}
+
+/**
+ * Tests the set a restore would bring back, outside its unit. The restore is sent twice, without and
+ * with the two-step code, so an outcome of the last minutes is not asked for again.
+ */
+async function testBeforeRestore(
+  deps: ConnectionsDependencies,
+  context: CallContext,
+  by: Id<'Account'>,
+  service: ConnectionService,
+  input: ConnectionCommandInput,
+): Promise<Result<null, ConnectionFailure>> {
+  const { market } = context;
+  if (service.probe === undefined) return ok(null);
+  const read = await readRecord(deps, market, service);
+  if (!read.ok) return read;
+  const { record, values, checks } = read.value;
+  if (versionOf(record) !== input.expectedVersion) return err({ code: 'settings.conflict' });
+  const now = deps.settings.clock.now();
+  const before = restorable(record, values, now);
+  if (before === null) return err({ code: 'settings.connection-nothing-to-restore' });
+  const last = checks.find(({ valueId }) => valueId === before.id);
+  if (stillCounts(last, now, input.acceptUnchecked)) return ok(null);
+  const opened = await openStored(deps, market, service, before);
+  if (!opened.ok) return opened;
+  const tested = await countedTest(deps, context, by, service, opened.value);
+  if (!tested.ok) return tested;
+  const outcome = tested.value;
+  if (outcome === null) return ok(null);
+  const saved = await deps.settings.unitOfWork.run(market, async () => {
+    await saveCheck(deps, market, by, { service: service.code, valueId: before.id, outcome });
+    return ok(null);
+  });
+  if (!saved.ok) return saved;
+  const stop = stoppedBy(outcome, input.acceptUnchecked);
+  return stop === null ? ok(null) : err(stop);
 }
 
 export interface ChangedConnection {
@@ -508,12 +688,14 @@ export async function applyConnectionDraft(
 export interface ConnectionCommandInput {
   readonly service?: unknown;
   readonly expectedVersion?: unknown;
+  /** Only for a restore: go on when the service gives no answer. */
+  readonly acceptUnchecked?: unknown;
 }
 
 /**
  * Restore, remove, or mark as leaked, with the code given for that command, service and version.
  * - `restore` brings the set before the last change back and keeps the one it replaces until the same
- *   end, so going back and forth never makes the time longer.
+ *   end, so going back and forth never makes the time longer. The set is tested first.
  * - `remove` switches the service off; the server's own value stays ignored. It can be restored.
  * - `leaked` does the same and erases every stored set at once, so nothing can be restored.
  */
@@ -536,6 +718,10 @@ export async function runConnectionCommand(
   // Taking a key away needs no wrapping key.
   if (block !== null && (command === 'restore' || block !== 'settings.connections-no-key-store')) {
     return err({ code: block });
+  }
+  if (command === 'restore') {
+    const tested = await testBeforeRestore(deps, context, by, service, input);
+    if (!tested.ok) return tested;
   }
   const onServer = deps.live.stateOf(market.marketId, service.code).source === 'server';
   const result = await deps.settings.unitOfWork.run<ChangedConnection, ConnectionFailure>(

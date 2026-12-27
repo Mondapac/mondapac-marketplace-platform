@@ -756,6 +756,7 @@ model ServiceConnectionValue {
   currentOf  ServiceConnection[]        @relation("ServiceConnectionCurrent")
   previousOf ServiceConnection[]        @relation("ServiceConnectionPrevious")
   history    ServiceConnectionHistory[]
+  checks     ServiceConnectionCheck[]
 
   @@id([marketId, id])
   @@map("service_connection_values")
@@ -809,5 +810,28 @@ model ServiceConnectionHistory {
 
   @@id([marketId, service, version])
   @@map("service_connection_history")
+  @@schema("platform")
+}
+
+/// The last test of one set of values of an outside service (ADR-0080), overwritten by the next. One row
+/// per set, and one for the server's own value (unique index, NULLS NOT DISTINCT). Never a value or an
+/// answer of the service.
+model ServiceConnectionCheck {
+  marketId           String   @map("market_id") @db.VarChar(8)
+  tenantId           String   @map("tenant_id")
+  id                 String   @db.Uuid
+  service            String   @db.VarChar(40)
+  /// Null: the server's own value.
+  valueId            String?  @map("value_id") @db.Uuid
+  /// working | refused | no-answer (CHECK).
+  outcome            String   @db.VarChar(16)
+  checkedAt          DateTime @map("checked_at") @db.Timestamptz(6)
+  checkedByAccountId String   @map("checked_by_account_id") @db.Uuid
+
+  value ServiceConnectionValue? @relation(fields: [marketId, valueId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict, map: "service_connection_checks_value_fkey")
+
+  @@id([marketId, id])
+  @@unique([marketId, service, valueId], map: "service_connection_checks_set_key")
+  @@map("service_connection_checks")
   @@schema("platform")
 }

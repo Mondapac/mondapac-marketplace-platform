@@ -1,0 +1,108 @@
+import { Logger } from '@nestjs/common';
+import { testMarketContext } from '@mondapac/shared-kernel/testing';
+import {
+  CONNECTION_CHECK_MAX_BYTES,
+  ConnectionTester,
+  type ConnectionFetch,
+} from './connection-check';
+import type { ConnectionService } from './connection-service';
+import { ABN_LOOKUP_CONNECTION } from './services/abn-lookup';
+
+// The test of a connection against written answers (Connections PR 2). Nothing here reaches a network.
+
+const { marketId } = testMarketContext('AU', 'default');
+const GUID = '0a1b2c3d-1111-2222-3333-0123456789ab';
+const ATO = '51824753556';
+
+describe('ConnectionTester', () => {
+  let logged: unknown[][];
+  beforeEach(() => {
+    logged = [];
+    for (const level of ['log', 'warn', 'error'] as const) {
+      jest.spyOn(Logger.prototype, level).mockImplementation((...line) => void logged.push(line));
+    }
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  const testWith = (fetchImpl: ConnectionFetch, service = ABN_LOOKUP_CONNECTION, timeoutMs = 200) =>
+    new ConnectionTester(fetchImpl, timeoutMs).test(service, marketId, { guid: GUID });
+
+  describe('ABN Lookup', () => {
+    const answer = (record: object) => `callback(${JSON.stringify(record)})`;
+
+    it('asks for one public number, once, at the fixed address', async () => {
+      const calls: Parameters<ConnectionFetch>[] = [];
+      const outcome = await testWith(async (...call) => {
+        calls.push(call);
+        return new Response(answer({ Abn: ATO, Message: '' }));
+      });
+      expect(outcome).toBe('working');
+      expect(calls).toHaveLength(1);
+      const url = new URL(calls[0]![0]);
+      expect(url.origin + url.pathname).toBe('https://abr.business.gov.au/json/AbnDetails.aspx');
+      expect(Object.fromEntries(url.searchParams)).toEqual({
+        abn: ATO,
+        callback: 'callback',
+        guid: GUID,
+      });
+      expect(calls[0]![1]).toMatchObject({ method: 'GET', redirect: 'error' });
+    });
+
+    it('is refused only when the register says so about the GUID', async () => {
+      const Message = 'The GUID entered is not recognised as a Registered Party';
+      expect(await testWith(async () => new Response(answer({ Abn: '', Message })))).toBe(
+        'refused',
+      );
+    });
+
+    it.each<[string, () => Response]>([
+      ['another number', () => new Response(answer({ Abn: '34241177887', Message: '' }))],
+      ['a message about something else', () => new Response(answer({ Message: 'Try later' }))],
+      ['an error page', () => new Response('<html>GUID</html>', { status: 200 })],
+      ['a bad status', () => new Response(answer({ Abn: ATO }), { status: 503 })],
+      ['an answer that is not JSON', () => new Response('callback({)')],
+      ['nothing in it', () => new Response('callback(null)')],
+      ['an endless answer', () => new Response('x'.repeat(CONNECTION_CHECK_MAX_BYTES + 1))],
+    ])('says nothing about the key for %s', async (_name, response) => {
+      expect(await testWith(async () => response())).toBe('no-answer');
+    });
+  });
+
+  it('stops waiting, for the answer and for its body', async () => {
+    const silent: ConnectionFetch = (_url, { signal }) =>
+      new Promise((_resolve, reject) => {
+        signal.addEventListener('abort', () => reject(new Error('aborted')));
+      });
+    const slowBody: ConnectionFetch = async (_url, { signal }) =>
+      new Response(
+        new ReadableStream({
+          start(controller) {
+            signal.addEventListener('abort', () => controller.error(new Error('aborted')));
+          },
+        }),
+      );
+    expect(await testWith(silent, ABN_LOOKUP_CONNECTION, 20)).toBe('no-answer');
+    expect(await testWith(slowBody, ABN_LOOKUP_CONNECTION, 20)).toBe('no-answer');
+  });
+
+  it('never logs a value, also when the client quotes the address in its error', async () => {
+    await testWith(async (url) => Promise.reject(new Error(`failed: ${url}`)));
+    await testWith(async () => new Response(`callback({"Message":"GUID ${GUID}"})`));
+    expect(logged).toHaveLength(2);
+    expect(JSON.stringify(logged)).not.toContain(GUID);
+    expect(JSON.stringify(logged)).toContain('abn-lookup');
+  });
+
+  it('sends nothing over http, and nothing for a service that cannot be tested', async () => {
+    const fetchImpl = jest.fn();
+    const plain: ConnectionService = {
+      ...ABN_LOOKUP_CONNECTION,
+      probe: async (_values, ask) =>
+        (await ask({ url: 'http://example.com' })) ? 'working' : 'refused',
+    };
+    expect(await testWith(fetchImpl, plain)).toBe('no-answer');
+    const { probe: _probe, ...untestable } = ABN_LOOKUP_CONNECTION;
+    expect(await testWith(fetchImpl, untestable)).toBeNull();
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+});

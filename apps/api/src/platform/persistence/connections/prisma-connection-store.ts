@@ -1,10 +1,12 @@
 import { Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import { Prisma } from '../../../generated/prisma/client';
+import type { ConnectionCheckOutcome } from '../../connections/connection-check';
 import type { ConnectionScope } from '../../connections/connection-service';
 import type {
   ConnectionAction,
   ConnectionChange,
+  ConnectionCheckRecord,
   ConnectionHistoryRecord,
   ConnectionRecord,
   ConnectionStore,
@@ -29,8 +31,8 @@ const erased = (at: Temporal.Instant) => ({
 });
 
 /**
- * {@link ConnectionStore} on the three connection tables (ADR-0080; migration
- * 20261225189800_platform_service_connections). Every statement goes through `tx(market)`, so the market
+ * {@link ConnectionStore} on the four connection tables (ADR-0080; migrations
+ * 20261225189800 and 20261225189810). Every statement goes through `tx(market)`, so the market
  * guard pins it to the unit's Market. The tables are reserved to this folder
  * (scripts/check-prisma-boundaries.mjs, CONNECTION_TABLES).
  */
@@ -201,6 +203,35 @@ export class PrismaConnectionStore implements ConnectionStore {
       changedAt: instantOf(row.changedAt),
       changedBy: row.changedByAccountId as Id<'Account'>,
     }));
+  }
+
+  async checks(
+    market: MarketContext,
+    valueIds: readonly Id<'ServiceConnectionValue'>[],
+  ): Promise<readonly ConnectionCheckRecord[]> {
+    const rows = await this.prisma.tx(market).serviceConnectionCheck.findMany({
+      where: { ...scopeOf(market), OR: [{ valueId: { in: [...valueIds] } }, { valueId: null }] },
+    });
+    return rows.map((row) => ({
+      service: row.service,
+      valueId: row.valueId as Id<'ServiceConnectionValue'> | null,
+      outcome: row.outcome as ConnectionCheckOutcome,
+      checkedAt: instantOf(row.checkedAt),
+      checkedBy: row.checkedByAccountId as Id<'Account'>,
+    }));
+  }
+
+  async saveCheck(
+    market: MarketContext,
+    id: Id<'ServiceConnectionCheck'>,
+    { service, valueId, outcome, checkedAt, checkedBy }: ConnectionCheckRecord,
+  ): Promise<void> {
+    const checks = this.prisma.tx(market).serviceConnectionCheck;
+    const set = { ...scopeOf(market), service, valueId };
+    const last = { outcome, checkedAt: dateOf(checkedAt), checkedByAccountId: checkedBy };
+    // The first row of a set that two tests write at once: one is skipped, then updated.
+    await checks.createMany({ data: [{ ...set, id, ...last }], skipDuplicates: true });
+    await checks.updateMany({ where: set, data: last });
   }
 }
 

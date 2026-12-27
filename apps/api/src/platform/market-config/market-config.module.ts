@@ -5,6 +5,7 @@ import { APP_CONFIG } from '../config/config.module';
 import { BlockedContentScanSources } from '../content-filter/blocked-content-scan';
 import { ContentFilter } from '../content-filter/content-filter';
 import { LiveBlockedWords } from '../content-filter/live-blocked-words';
+import { LiveBusinessRegisterSwitch } from './business-register-switch';
 import { loadMarketConfigs } from './market-config';
 import { MarketRegistry } from './market-registry';
 import { loadServiceAreaConfig, type ServiceAreaConfig } from './service-area-config';
@@ -34,6 +35,12 @@ const SERVICE_AREA_CONFIG = Symbol('SERVICE_AREA_CONFIG');
       provide: LiveBlockedWords,
       inject: [MarketRegistry],
       useFactory: (markets: MarketRegistry) => new LiveBlockedWords(markets),
+    },
+    // Whether each Market asks its business register: settings publishes the admins' switch into it.
+    {
+      provide: LiveBusinessRegisterSwitch,
+      inject: [MarketRegistry],
+      useFactory: (markets: MarketRegistry) => new LiveBusinessRegisterSwitch(markets),
     },
     // The sources of "Scan existing content" (phase 6): modules register theirs when built.
     { provide: BlockedContentScanSources, useFactory: () => new BlockedContentScanSources() },
@@ -92,6 +99,7 @@ const SERVICE_AREA_CONFIG = Symbol('SERVICE_AREA_CONFIG');
     ServiceAreaSeeds,
     ContentFilter,
     LiveBlockedWords,
+    LiveBusinessRegisterSwitch,
     BlockedContentScanSources,
   ],
 })

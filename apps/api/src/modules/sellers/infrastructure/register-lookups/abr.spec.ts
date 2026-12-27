@@ -21,6 +21,9 @@ import {
 const ABN = '34241177887';
 const KEY = '0a1b2c3d-1111-2222-3333-0123456789ab';
 
+/** The launch Market's key; no other Market has one. */
+const keyOf = (marketId: string) => (marketId === 'AU' ? KEY : null);
+
 const RECORD = {
   Abn: ABN,
   AbnStatus: 'Active',
@@ -64,7 +67,7 @@ function answering(body: string | (() => Response | Promise<Response>)) {
     calls.push({ url, init });
     return typeof body === 'string' ? new Response(body) : body();
   };
-  return { calls, adapter: new AbrRegisterLookup({ AU: KEY }, fetchImpl, 200) };
+  return { calls, adapter: new AbrRegisterLookup(keyOf, fetchImpl, 200) };
 }
 
 describe('AbrRegisterLookup', () => {
@@ -158,7 +161,7 @@ describe('AbrRegisterLookup', () => {
       );
     for (const fetchImpl of [waiting, slowBody]) {
       logged = [];
-      const adapter = new AbrRegisterLookup({ AU: KEY }, fetchImpl, 20);
+      const adapter = new AbrRegisterLookup(keyOf, fetchImpl, 20);
       expect(await adapter.lookup(request())).toEqual({ outcome: 'unavailable' });
       expect(logged).toMatchObject([{ line: { failure: 'timeout' } }]);
     }
@@ -177,7 +180,7 @@ describe('AbrRegisterLookup', () => {
       for (const path of ['redirecting', 'dropped']) {
         const local: AbrFetch = (url, init) =>
           fetch(`http://127.0.0.1:${port}/${path}${new URL(url).search}`, init);
-        const adapter = new AbrRegisterLookup({ AU: KEY }, local);
+        const adapter = new AbrRegisterLookup(keyOf, local);
         expect(await adapter.lookup(request())).toEqual({ outcome: 'unavailable' });
       }
       expect(paths).toEqual(['/redirecting', '/dropped']);

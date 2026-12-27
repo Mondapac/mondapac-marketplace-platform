@@ -638,7 +638,7 @@
       "labelKey": "sellers.business-identifier.abn"
     },
     "registerLookup": {
-      "adapter": "none",
+      "adapter": "abr",
       "manualLinkTemplate": "https://abr.business.gov.au/ABN/View?abn={identifier}",
       "maxResultAgeDays": 30,
       "perAccountLimit": 5,

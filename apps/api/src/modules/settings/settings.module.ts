@@ -66,6 +66,8 @@ import { ReadOfferQueueBacklogLimits } from './application/use-cases/read-offer-
 import { ChangeMonthlyRevenueTargetSetting } from './application/use-cases/change-monthly-revenue-target-setting.use-case';
 import { ReadMonthlyRevenueTarget } from './application/use-cases/read-monthly-revenue-target.use-case';
 import { ViewMonthlyRevenueTargetSetting } from './application/use-cases/view-monthly-revenue-target-setting.use-case';
+import { LiveBusinessRegisterSwitch } from '../../platform/market-config/business-register-switch';
+import { FollowedBusinessRegisterSwitch } from './application/business-register-switch';
 import { MarketRegistry } from '../../platform/market-config/market-registry';
 import { SELLER_SIGN_UP_SWITCH_SOURCE } from '../../platform/market-config/seller-sign-up-switch';
 import { ViewAiSettings } from './application/use-cases/view-ai-settings.use-case';
@@ -86,7 +88,7 @@ import { ReadSellerAnswerDays } from './application/use-cases/read-seller-answer
 import { ReadStoreHoursLimits } from './application/use-cases/read-store-hours-limits.use-case';
 import {
   SettingsSellerSignUpSwitch,
-  sellerSignUpDefaultOf,
+  sellerSignUpPageOf,
   type AnswerDaysAtStart,
   type SignUpOpenAtStart,
 } from './application/seller-sign-up-switch';
@@ -178,6 +180,14 @@ import { EraseExpiredConnections } from './application/use-cases/erase-expired-c
 import { MarkConnectionLeaked } from './application/use-cases/mark-connection-leaked.use-case';
 import { RemoveConnection } from './application/use-cases/remove-connection.use-case';
 import { RestoreConnection } from './application/use-cases/restore-connection.use-case';
+import { TestConnection } from './application/use-cases/test-connection.use-case';
+import {
+  CONNECTION_TEST_LIMIT,
+  type ConnectionTestLimit,
+} from './application/ports/connection-test-limit';
+import { SubjectConnectionTestLimit } from './infrastructure/subject-connection-test-limit';
+import { SubjectRateLimits } from '../../platform/rate-limit/subject-rate-limits';
+import { ConnectionTester } from '../../platform/connections/connection-check';
 import { ViewConnectionHistory } from './application/use-cases/view-connection-history.use-case';
 import { ViewConnections } from './application/use-cases/view-connections.use-case';
 import { AdminConnectionsController } from './presentation/connections.controller';
@@ -352,14 +362,52 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         ),
     })),
     // The Seller sign-up page: with no row the Market's config value, closed when it has none.
+    {
+      provide: FollowedBusinessRegisterSwitch,
+      inject: [
+        UNIT_OF_WORK,
+        MARKET_SETTING_REPOSITORY,
+        LiveBusinessRegisterSwitch,
+        HostedMarketContexts,
+      ],
+      useFactory: (
+        unitOfWork: SettingsDependencies['unitOfWork'],
+        settings: SettingsDependencies['settings'],
+        live: LiveBusinessRegisterSwitch,
+        hosted: HostedMarketContexts,
+      ) =>
+        new FollowedBusinessRegisterSwitch(
+          { unitOfWork, settings },
+          live,
+          hosted,
+          new Logger(FollowedBusinessRegisterSwitch.name),
+        ),
+    },
     ...[ViewSellerSignUpSetting, ChangeSellerSignUpSetting].map((type): FactoryProvider => ({
       provide: type,
-      inject: [USE_CASE_GATE, MarketRegistry, ...PORTS.map(([, token]) => token)],
-      useFactory: (gate: UseCaseGate, markets: MarketRegistry, ...values: unknown[]) =>
+      inject: [
+        USE_CASE_GATE,
+        MarketRegistry,
+        LiveBusinessRegisterSwitch,
+        FollowedBusinessRegisterSwitch,
+        ...PORTS.map(([, token]) => token),
+      ],
+      useFactory: (
+        gate: UseCaseGate,
+        markets: MarketRegistry,
+        register: LiveBusinessRegisterSwitch,
+        followed: FollowedBusinessRegisterSwitch,
+        ...values: unknown[]
+      ) =>
         new type(
           gate,
           dependenciesOf(values),
-          sellerSignUpDefaultOf(signUpOpenAtStart(markets), answerDaysAtStart(markets)),
+          sellerSignUpPageOf(
+            signUpOpenAtStart(markets),
+            answerDaysAtStart(markets),
+            ({ marketId }) => register.atStart(marketId),
+          ),
+          (market) => followed.follow(market),
         ),
     })),
     // The Tax settings page (tax section PR 1.1) and what the owners of a sensitive tax change ask.
@@ -414,6 +462,13 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     // Connections (ADR-0080): the keys of outside services; the catalogue, the vault and the live
     // snapshot come from the global ConnectionsModule.
     PersistenceModule.connectionStore(),
+    SubjectRateLimits,
+    {
+      provide: CONNECTION_TEST_LIMIT,
+      inject: [SubjectRateLimits],
+      useFactory: (counters: SubjectRateLimits): ConnectionTestLimit =>
+        new SubjectConnectionTestLimit(counters),
+    },
     ...[
       ViewConnections,
       ViewConnectionHistory,
@@ -422,6 +477,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       RestoreConnection,
       RemoveConnection,
       MarkConnectionLeaked,
+      TestConnection,
     ].map((type): FactoryProvider => ({
       provide: type,
       inject: [
@@ -434,6 +490,9 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         OUTBOX_WRITER,
         SETTINGS_ADMIN_NAMES,
         ID_GENERATOR,
+        ConnectionTester,
+        CONNECTION_TEST_LIMIT,
+        LiveBusinessRegisterSwitch,
         ...PORTS.map(([, token]) => token),
       ],
       useFactory: (
@@ -446,11 +505,16 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         outbox: OutboxWriter,
         names: AdminNames,
         ids: IdGenerator,
+        tester: ConnectionTester,
+        testLimit: ConnectionTestLimit,
+        register: LiveBusinessRegisterSwitch,
         ...values: unknown[]
       ) =>
         new type(gate, {
           ...{ settings: dependenciesOf(values), catalogue, store, vault, live, hosted },
-          ...{ outbox, names, ids },
+          ...{ outbox, names, ids, tester, testLimit },
+          // A service that another page switches on or off names its switch here.
+          switches: new Map([['abn-lookup', ({ marketId }) => register.isOn(marketId)]]),
         }),
     })),
     {

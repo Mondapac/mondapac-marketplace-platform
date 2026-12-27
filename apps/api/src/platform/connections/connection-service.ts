@@ -1,4 +1,5 @@
 import type { MarketId } from '@mondapac/shared-kernel';
+import type { ConnectionProbe } from './connection-check';
 import type { AppConfig } from '../config/app-config';
 
 /**
@@ -51,6 +52,8 @@ export interface ConnectionService {
    * the service once.
    */
   readonly serverValues: (config: AppConfig, marketId: MarketId) => PlainConnectionValues | null;
+  /** How the values are tested; absent for a service that cannot be asked without a side effect. */
+  readonly probe?: ConnectionProbe;
 }
 
 const SERVICE_CODE = /^[a-z][a-z0-9-]{1,39}$/;
