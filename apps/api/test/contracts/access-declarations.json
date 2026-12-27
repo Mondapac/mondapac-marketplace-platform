@@ -1365,6 +1365,7 @@
   { "name": "payments.order-fee-facts", "rule": "system" },
   { "name": "payments.payout-account-change", "rule": "system" },
   { "name": "payments.payout-readiness", "rule": "system" },
+  { "name": "payments.platform-balance", "rule": "system" },
   { "name": "payments.read-fees", "rule": "system" },
   { "name": "payments.receive-stripe-event", "rule": "anonymous" },
   { "name": "payments.resolve-transfers", "rule": "system" },

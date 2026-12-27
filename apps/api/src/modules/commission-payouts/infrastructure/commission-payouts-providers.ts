@@ -64,6 +64,10 @@ import {
   type PayoutCursorRepository,
 } from '../application/ports/payout-cursor.repository';
 import {
+  PAYOUT_FUNDING_REPOSITORY,
+  type PayoutFundingRepository,
+} from '../application/ports/payout-funding.repository';
+import {
   PAYOUT_POLICY,
   PAYOUT_PREREQUISITES,
   SELLER_PAYOUT_ACCESS,
@@ -90,6 +94,7 @@ import {
 } from '../application/ports/seller-page-list.reader';
 import { PrismaSellerPageListReader } from './prisma-seller-page-list.reader';
 import { ConfigPayoutPolicy } from './config-payout-policy';
+import { PrismaPayoutFundingRepository } from './prisma-payout-funding.repository';
 import { PrismaPayoutCursorRepository } from './prisma-payout-cursor.repository';
 import { PrismaPayoutRepository } from './prisma-payout.repository';
 import { SellersSellerPayoutAccess } from './sellers-seller-payout-access';
@@ -242,6 +247,12 @@ export const commissionPayoutsProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): PayoutCursorRepository =>
       new PrismaPayoutCursorRepository(prisma),
+  },
+  {
+    provide: PAYOUT_FUNDING_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): PayoutFundingRepository =>
+      new PrismaPayoutFundingRepository(prisma),
   },
   {
     provide: PAYOUT_POLICY,

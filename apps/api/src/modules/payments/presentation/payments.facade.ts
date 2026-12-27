@@ -4,6 +4,7 @@ import type { DisputeOfQuery } from '../application/use-cases/dispute-of.use-cas
 import type { InstructTransfer } from '../application/use-cases/instruct-transfer.use-case';
 import type { CompareOrderCard } from '../application/use-cases/compare-order-card.use-case';
 import type { DisputesOfOrderQuery } from '../application/use-cases/disputes-of-order.use-case';
+import type { PlatformBalanceQuery } from '../application/use-cases/platform-balance.use-case';
 import type { OpenDisputeAmong } from '../application/use-cases/open-dispute-among.use-case';
 import type { PayoutReadinessQuery } from '../application/use-cases/payout-readiness.use-case';
 import type { TransferByKeyQuery } from '../application/use-cases/transfer-by-key.use-case';
@@ -20,6 +21,7 @@ export class PaymentsFacadeImplementation implements PaymentsFacade {
     private readonly orderDisputes: DisputesOfOrderQuery,
     private readonly cards: CompareOrderCard,
     private readonly openDisputes: OpenDisputeAmong,
+    private readonly balance: PlatformBalanceQuery,
   ) {}
 
   payoutReadiness(context: CallContext, sellerIds: readonly string[]) {
@@ -40,6 +42,10 @@ export class PaymentsFacadeImplementation implements PaymentsFacade {
 
   abandonTransfer(context: CallContext, instructionKey: string) {
     return this.abandon.execute(context, instructionKey);
+  }
+
+  platformBalance(context: CallContext) {
+    return this.balance.execute(context);
   }
 
   disputesOfOrder(context: CallContext, orderId: string) {

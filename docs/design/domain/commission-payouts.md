@@ -276,6 +276,7 @@ At the seller's slot, the worker instructs a transfer only when, in addition to 
 **Schedule.** A seller is due when a local slot (weekday + `HH:mm` in the seller's approved operating zone, `sellers.sellerSummaries`, non-provisional) lies in `(lastSlotAt, now]`. A missing or provisional zone skips the seller with an alert, never the Market timezone (PRC 4.3 precedent). DST (ADR-0005): a local time that does not exist is moved forward to the first valid instant; an ambiguous one takes the earlier instant. Several missed slots (downtime) produce **one** payout, not one per slot. Brisbane (no DST) and Perth sellers run at their own local time (AC "Brisbane and Perth").
 
 ### 4.7 Payout run (per Market, system worker)
+0. Read the platform's Stripe balance once (4.14, accounting 1.1). A payout it does not cover waits.
 1. Select due cursors (index on `nextSlotAt`), at most 100 sellers per batch, advisory lock per (Market, job) (brief s5 "time").
 2. **Outside any unit** (ADR-0025): read own items, holds, receivable balances; resolve terms at `now`; `PayoutPlanner` → gross `E`, netted `N = min(E, R)`, transfer `T = E − N` per seller. Sellers below minimum (with `T > 0`) only advance their cursor.
 3. Same phase: `sellers.accessStatesForPayout(system, ids)` → `PayoutAccessMapping` (default deny; any anomaly drops the whole batch, SMR M3); `payments.payoutReadiness`; `identity` second factor (ID-3); `sellers` business-id re-check (S-e). Failures record the blocking reason per seller (seller view), no payout.
@@ -337,6 +338,18 @@ At the seller's slot, the worker instructs a transfer only when, in addition to 
 - **It stops** when a hold is placed, an order changes, the limit or the payout account changes, or a part is not sent or fails: the parts not yet sent are voided, their orders are free again, and what is left is planned anew and always waits for an admin. A payout planned under a higher limit than today's is voided (`voided.limit-changed`) and planned again in parts.
 - **The seller** sees each transfer as a payout, the amount still to come and the true reason, `awaiting-approval`; never the limit or how the payout is cut.
 
+### 4.14 The platform's balance before a run (accounting 1.1, 2026-12-27)
+Stripe refuses a transfer the platform's available balance does not cover, and does not try it again. So the run reads the balance first and sends only what it covers. Code: `application/payout-funding.ts`.
+
+- **One read per run**, before anything is sent: `payments.platformBalance` (`docs/design/domain/payments.md` 4.7), for the Market's payout currency. What may be sent is the available balance minus every payout that is `INSTRUCTING`, because its money may or may not have left yet. Money on the way to the balance (`pending`) is shown and never counted.
+- **Not readable is not zero.** When the balance, its currency or the limits cannot be read, nothing is sent and an alert is raised; everything is tried again in the next run.
+- **Who is paid first when it is short:** approved payouts and sellers whose slot has come go in one queue, the earliest slot first. The first one that does not fit closes the queue, so a smaller one never overtakes it and a large one is not passed over for ever. No payout is cut to fit. One exception: a transfer an admin permitted above the limit (4.13) has no upper bound, so it waits without closing the queue. At most 100 approved payouts are read; when there are that many, no seller whose slot comes after theirs is started.
+- **What waiting means.** An `approved` payout stays `approved`. An automatic one is **not made**: the slot stays open, and so does its place in the queue (`next_slot_at` keeps the first slot it waits since). Holds, terms, readiness and amounts are worked out fresh in the run that has the money. An approved payout, split or not, is voided when the seller's bank account changed after the approval (`voided.account-changed`). A payout that needs an admin is made and shown whatever the balance is; it is checked against the balance after its approval.
+- **When Stripe refuses for lack of balance** although the read said enough: the payout ends `NOT_SENT` with `payments.transfer.insufficient-platform-balance`, its slot opens again, and no run sends anything for one hour (`refused_at`). The reconcile job makes a first call of its own only when the balance covers every `INSTRUCTING` payout; otherwise the payout waits, is fenced after the usual time and its slot opens again.
+- **Alert** `commission-payouts.payout.funding-alert` (s2, rule `money-movement-alert`), reasons `balance-short` and `balance-unreadable`, raised only when payouts wait and at most once in 4 hours for each reason. It names no seller and no amount.
+- **What people see.** The last check is stored (data 3.15) and read with `view-payout-funding` (`GET commission-payouts/admin/payout-funding`; `payout.view` and `settlement.view`); it asks Stripe nothing. A check older than 30 minutes is marked as old. The seller sees the payout as planned, without a reason: the platform's balance is not theirs to know.
+- **Known limit.** Markets that share one Stripe account and currency share its balance, and one run does not see what another is sending. Stripe's refusal stays the last guard; nobody is paid twice or too much.
+
 ## 5. Authorisation (ADR-0018, ID 5.2)
 
 ### 5.1 Permission catalogue (`modules/commission-payouts/contracts/permissions.ts`, registered with `registerPermissions('commission-payouts', CATALOGUE)` in `commission-payouts.module.ts`)
@@ -361,6 +374,7 @@ Protected = admin second factor with recent confirmation (`identity.hasRecentCon
 |---|---|---|
 | `view-earnings`, `view-seller-order-commission` (batch ≤ 100, BFF for ORD-02/03), `list-transactions`, `view-statement`, `view-own-payout-terms` | `permissions: [earnings.view]` | `sellerId` from `ActorContext` only; ids from input filtered by it; not-found byte-identical for another seller or Market (ID 5.2) |
 | `view-settlement`, `view-seller-ledger`, `list-payouts`, `list-holds`, `list-negative-balances`, `list-awaiting-approval` | `permissions: [settlement.view]` | Market from context; reads audited (`commission-payouts.financial-history.viewed`, ids only) |
+| `view-payout-funding` (accounting 1.1) | `permissions: [payout.view, settlement.view]` | Market from context; platform amounts only, no seller |
 | `set-market-rate`, `set-seller-rate`, `end-seller-rate` | `permissions: [commission-rate.edit]` | Seller id looked up in the context's Market (`sellers.sellerSummaries`, anonymous pair); unknown → `seller-not-found` |
 | `set-market-payout-terms`, `set-seller-payout-terms`, `end-seller-payout-terms` | `permissions: [payout-terms.edit]` | As above |
 | `place-hold` / `release-hold` | `permissions: [payout-hold.place]` / `[payout-hold.release]` | Sub-order ids validated against C-P's own assessments of the context's Market |

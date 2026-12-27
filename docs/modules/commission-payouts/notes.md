@@ -162,8 +162,22 @@ split rules of `domain/payout.ts`. Migrations `20261225188310` and `202612251883
   approved: no role is seeded with it, and without it the approval answers 403
   `commission-payouts.payout.above-limit-not-allowed`.
 - Deploy every API node and worker before the admin panel: the panel reads `split` and `parts`.
-- Not in it: the expiry of an approval (accounting 1.6), the check of the platform's balance before a
-  run (1.1), and `FE-20261226-approval-names-bank-account`.
+- Not in it: the expiry of an approval (accounting 1.6) and `FE-20261226-approval-names-bank-account`.
+
+## The platform's balance before a payout run (accounting 1.1, 2026-12-27)
+
+Design: `docs/design/domain/commission-payouts.md` 4.14. Code: `application/payout-funding.ts`, used by
+`payout-run-flow.ts` (every 15 minutes) and `payout-reconcile-flow.ts`. Migration `20261225190700`.
+
+- The queue is by slot, not by when a payout was made or approved. An automatic payout without money is
+  not made; look at `payout_schedule_cursors.next_slot_at` in the past to see who waits.
+- After an alert `balance-short`: the money is usually on its way (`pending`). Nothing has to be done by
+  hand; the run pays when the balance is enough. If the pending amount does not cover it either, add money to the
+  platform's Stripe balance.
+- After `balance-unreadable`: check the Stripe key and Stripe's status. No payout is sent until it reads.
+- Deploy every API node and worker before the admin panel. A worker of the old version sends without
+  the check; Stripe's refusal is then the guard, as before.
+- Not in it: a payout that waits for money gives the seller no reason, only "planned".
 
 ## Review in System requests (Admin Inbox, area money)
 

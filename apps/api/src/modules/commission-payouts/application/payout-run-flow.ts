@@ -3,7 +3,9 @@ import { err, ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, MarketContext, Result } from '@mondapac/shared-kernel';
 import { PayoutAlert } from '../../../platform/security-events/security-event-catalogue';
 import {
+  BALANCE_TOO_LOW,
   blockReasonOfRefusal,
+  leavesSlotOpen,
   moveTo,
   type BlockReason,
   type OutcomeCode,
@@ -23,6 +25,7 @@ import {
   PayoutFailuresUnrecordedError,
   type FailureCounts,
 } from './payout-failures';
+import { PayoutFunding } from './payout-funding';
 import {
   gateSeller,
   HOLDS_READ_LIMIT,
@@ -31,14 +34,24 @@ import {
   type SellerPlan,
 } from './payout-planning';
 import type { PayoutCursor } from './ports/payout-cursor.repository';
-import { followSplit, makePayout, stillToGo, transferLimit, type Stale } from './split-flow';
+import {
+  followSplit,
+  makePayout,
+  reopenSlot,
+  stillToGo,
+  transferLimit,
+  type Stale,
+} from './split-flow';
 
 // The payout run (package 6d; G2 4.7). Every 15 minutes, for each hosted Market:
 //   1. payouts waiting for an admin or approved are checked again (a hold or a changed amount
 //      voids them; an approved one that still passes is instructed);
 //   2. sellers whose slot has come (at most 100 per batch) are worked out: what is eligible, what
 //      the receivable takes back, and a payout, a settlement by netting, or a reason not to pay;
+//      The two go together in the order of their slots, so whoever waits longest is paid first;
 //   3. after each commit, `instructTransfer` is called for the payouts that became INSTRUCTING.
+// The platform's Stripe balance is read once, first (payout-funding.ts): a payout it does not cover
+// waits, an approved one as it is and any other one unmade, with its slot open and its place kept.
 // A seller owed more than one transfer may carry is paid in parts (see split-flow.ts).
 // Nothing calls another module inside a unit. The planner reads in a read-only unit first; the
 // write unit of a seller takes the cursor row lock before anything else, plans again and writes.
@@ -72,6 +85,8 @@ export interface RunSummary {
   readonly instructed: number;
   readonly notSent: number;
   readonly pendingAnswer: number;
+  /** Payouts that are ready and wait for the platform's own money. */
+  readonly waitingForBalance: number;
   readonly alerts: number;
   /** Sellers and waiting payouts this run could not finish because of an error. */
   readonly failed: number;
@@ -89,6 +104,7 @@ export class Tally implements FailureCounts {
   instructed = 0;
   notSent = 0;
   pendingAnswer = 0;
+  waitingForBalance = 0;
   alerts = 0;
   failed = 0;
   /** `run-failed` alerts of this run. */
@@ -107,6 +123,7 @@ export class Tally implements FailureCounts {
       instructed: this.instructed,
       notSent: this.notSent,
       pendingAnswer: this.pendingAnswer,
+      waitingForBalance: this.waitingForBalance,
       alerts: this.alerts + this.failureAlerts,
       failed: this.failed,
     };
@@ -124,41 +141,11 @@ export async function runPayouts(
   const tally = new Tally();
   const now = deps.clock.now();
 
-  await revalidateWaiting(deps, context, tally, now);
-
-  // A failed seller whose cursor could not be moved is still due: not again in this run.
-  const failed = new Set<Id<'Seller'>>();
-  for (let batch = 0; batch < MAX_BATCHES; batch += 1) {
-    if (tally.unrecorded >= MAX_UNRECORDED_FAILURES) break;
-    const due = await deps.unitOfWork.run(
-      context.market,
-      async () =>
-        ok(
-          await deps.cursors.listDue(
-            context.market,
-            now,
-            now.subtract(REEVALUATE_AFTER),
-            BATCH_SIZE,
-          ),
-        ),
-      { readOnly: true },
-    );
-    if (!due.ok || due.value.length === 0) break;
-    for (const cursor of due.value) {
-      if (tally.unrecorded >= MAX_UNRECORDED_FAILURES) break;
-      if (failed.has(cursor.sellerId)) continue;
-      try {
-        await evaluateSeller(deps, context, cursor, now, tally);
-      } catch (error) {
-        failed.add(cursor.sellerId);
-        await recordFailure(deps, context, tally, now, {
-          sellerId: cursor.sellerId,
-          cursor,
-          error,
-        });
-      }
-    }
-    if (due.value.length < BATCH_SIZE) break;
+  const funding = await PayoutFunding.open(deps, context, now);
+  try {
+    await payInOrder(deps, context, funding, tally, now);
+  } finally {
+    await saveFunding(context, funding, tally);
   }
 
   const summary = tally.summary();
@@ -170,6 +157,102 @@ export async function runPayouts(
   });
   if (tally.unrecorded > 0) throw new PayoutFailuresUnrecordedError(tally.unrecorded);
   return ok(summary);
+}
+
+/** Writes what the run found about the balance. When it cannot, the job is reported as failed. */
+async function saveFunding(
+  context: CallContext,
+  funding: PayoutFunding,
+  tally: Tally,
+): Promise<void> {
+  tally.waitingForBalance = funding.waitingCount;
+  try {
+    if (await funding.save()) tally.alerts += 1;
+  } catch (error) {
+    tally.unrecorded += 1;
+    logger.error({
+      msg: 'commission-payouts.payout-run.funding-check-failed',
+      marketId: context.market.marketId,
+      correlationId: context.correlationId,
+      err: error,
+    });
+  }
+}
+
+/** Every payout and seller of the run, the earliest slot first. */
+async function payInOrder(
+  deps: PayoutDependencies,
+  context: CallContext,
+  funding: PayoutFunding,
+  tally: Tally,
+  now: Temporal.Instant,
+): Promise<void> {
+  const waiting = await deps.unitOfWork.run(
+    context.market,
+    async () =>
+      ok({
+        unapproved: await deps.payouts.listByState(
+          context.market,
+          ['awaiting-approval'],
+          BATCH_SIZE,
+        ),
+        approved: await deps.payouts.listApprovedBySlot(context.market, BATCH_SIZE),
+      }),
+    { readOnly: true },
+  );
+  // Unread, nobody knows who waits longest: nothing new is started.
+  if (!waiting.ok) return;
+  await revalidate(deps, context, waiting.value.unapproved, funding, tally, now);
+  const approved = [...waiting.value.approved];
+  // More may be approved than were read; a seller whose slot comes after theirs waits for them.
+  const mayHoldMore = approved.length === BATCH_SIZE;
+  const payApproved = async (until: Temporal.Instant) => {
+    const after = approved.findIndex(({ slotAt }) => Temporal.Instant.compare(slotAt, until) > 0);
+    const due = approved.splice(0, after === -1 ? approved.length : after);
+    await revalidate(deps, context, due, funding, tally, now);
+  };
+
+  // A seller is looked at once in a run, also when it is still due afterwards (it waits for money,
+  // or its cursor could not be moved).
+  const seen = new Set<Id<'Seller'>>();
+  for (let batch = 0; batch < MAX_BATCHES; batch += 1) {
+    if (tally.unrecorded >= MAX_UNRECORDED_FAILURES) return;
+    // Room for the sellers of this run that may still be due: they are left out below.
+    const limit = BATCH_SIZE + funding.waitingCount + tally.notSent + tally.failed;
+    const due = await deps.unitOfWork.run(
+      context.market,
+      async () =>
+        ok(await deps.cursors.listDue(context.market, now, now.subtract(REEVALUATE_AFTER), limit)),
+      { readOnly: true },
+    );
+    if (!due.ok) return;
+    const cursors = due.value
+      .filter(({ sellerId }) => !seen.has(sellerId))
+      .slice(0, BATCH_SIZE)
+      .sort((a, b) => Temporal.Instant.compare(a.nextSlotAt ?? now, b.nextSlotAt ?? now));
+    if (cursors.length === 0) {
+      if (approved.length === 0) return;
+      // A payout that is voided here has its seller worked out again in the next pass.
+      await payApproved(now);
+      if (mayHoldMore) return;
+      continue;
+    }
+    for (const cursor of cursors) {
+      if (tally.unrecorded >= MAX_UNRECORDED_FAILURES) return;
+      await payApproved(cursor.nextSlotAt ?? now);
+      if (mayHoldMore && approved.length === 0) return;
+      seen.add(cursor.sellerId);
+      try {
+        await evaluateSeller(deps, context, cursor, funding, now, tally);
+      } catch (error) {
+        await recordFailure(deps, context, tally, now, {
+          sellerId: cursor.sellerId,
+          cursor,
+          error,
+        });
+      }
+    }
+  }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -240,11 +323,15 @@ async function sendFromRun(
   deps: PayoutDependencies,
   context: CallContext,
   payout: Payout,
+  funding: PayoutFunding,
   tally: Tally,
   now: Temporal.Instant,
 ): Promise<void> {
+  funding.spend(payout.transfer);
   try {
-    await sendWithRecheck(deps, context, payout, tally);
+    const result = await sendWithRecheck(deps, context, payout, tally);
+    if (result === 'not-sent') funding.giveBack(payout.transfer);
+    else if (result === 'balance-too-low') funding.refused(payout.transfer);
   } catch (error) {
     tally.pendingAnswer += 1;
     const { sellerId, id: payoutId } = payout;
@@ -259,6 +346,7 @@ async function evaluateSeller(
   deps: PayoutDependencies,
   context: CallContext,
   cursor: PayoutCursor,
+  funding: PayoutFunding,
   now: Temporal.Instant,
   tally: Tally,
 ): Promise<void> {
@@ -306,7 +394,9 @@ async function evaluateSeller(
     localTime: terms.value.localTime,
   };
 
-  const slot = latestSlot(schedule, zone, cursor.lastSlotAt, now);
+  const slot =
+    latestSlot(schedule, zone, cursor.lastSlotAt, now) ??
+    (await reopenedSlot(deps, market, cursor));
   if (slot === null) {
     // Nothing due: work out when the next slot is and look again then.
     await writeCursor(deps, context, cursor, now, {
@@ -387,7 +477,8 @@ async function evaluateSeller(
   }
 
   // The write unit: the cursor lock first, then the same plan again from the committed state.
-  const created = await deps.unitOfWork.run<Payout, Stale>(market, async () => {
+  let transfer = 0n;
+  const created = await deps.unitOfWork.run<Payout | null, Stale>(market, async () => {
     const locked = await deps.cursors.lock(market, sellerId);
     if (locked === null || !locked.lastSlotAt.equals(cursor.lastSlotAt)) {
       return err({ code: 'stale' } as const);
@@ -415,7 +506,22 @@ async function evaluateSeller(
       slotAt: slot,
       now,
       limit,
+      covers: (amount) => funding.covers(amount),
     });
+    if (payout === null) {
+      // No money for it: the slot stays open. The seller's place in the queue is the first slot it
+      // waits since, also when a later one has come meanwhile.
+      transfer = fresh.plan.transfer;
+      const since = locked.nextSlotAt ?? slot;
+      const waits = {
+        lastSlotAt: locked.lastSlotAt,
+        nextSlotAt: Temporal.Instant.compare(since, slot) < 0 ? since : slot,
+        zone,
+        blockReason: null,
+      };
+      await deps.cursors.save(market, sellerId, { ...waits, evaluatedAt: now }, now);
+      return ok(null);
+    }
     // The slot of a split stays open until its last part is on its way.
     const split = payout.split !== null;
     await deps.cursors.save(
@@ -437,11 +543,36 @@ async function evaluateSeller(
     return;
   }
   const payout = created.value;
+  if (payout === null) {
+    // Made only when the limit is known (above).
+    funding.wait(transfer, limit ?? transfer);
+    return;
+  }
   if (payout.state === 'settled-by-netting') tally.settledByNetting += 1;
   else tally.created += 1;
   // Sent now, not after the other sellers: the window between the checks and the send is the
   // re-check's own (design 4.7 step 5).
-  if (payout.state === 'instructing') await sendFromRun(deps, context, payout, tally, now);
+  if (payout.state === 'instructing') {
+    await sendFromRun(deps, context, payout, funding, tally, now);
+  }
+}
+
+/**
+ * The slot this cursor answered last, when its payout was not sent for a reason that is not the
+ * seller's own and none was made since: it is still to be paid.
+ */
+async function reopenedSlot(
+  deps: PayoutDependencies,
+  market: MarketContext,
+  cursor: PayoutCursor,
+): Promise<Temporal.Instant | null> {
+  const newest = await deps.unitOfWork.run(
+    market,
+    async () => ok(await deps.payouts.findNewest(market, cursor.sellerId)),
+    { readOnly: true },
+  );
+  if (!newest.ok || newest.value === null || !leavesSlotOpen(newest.value)) return null;
+  return newest.value.slotAt.equals(cursor.lastSlotAt) ? newest.value.slotAt : null;
 }
 
 interface CursorWrite {
@@ -494,31 +625,20 @@ async function writeCursor(
 }
 
 // ---------------------------------------------------------------------------------------------
-// Payouts that wait: an admin's approval, then the checks at execution
+// Payouts that wait: for an admin's approval, or approved and for the checks at execution
 
-async function revalidateWaiting(
+async function revalidate(
   deps: PayoutDependencies,
   context: CallContext,
+  waiting: readonly Payout[],
+  funding: PayoutFunding,
   tally: Tally,
   now: Temporal.Instant,
 ): Promise<void> {
-  const market = context.market;
-  // Each state in a read of its own, the approved first: payouts nobody approves never keep the
-  // approved ones waiting.
-  const waiting = await deps.unitOfWork.run(
-    market,
-    async () =>
-      ok([
-        ...(await deps.payouts.listByState(market, ['approved'], BATCH_SIZE)),
-        ...(await deps.payouts.listByState(market, ['awaiting-approval'], BATCH_SIZE)),
-      ]),
-    { readOnly: true },
-  );
-  if (!waiting.ok) return;
-  for (const payout of waiting.value) {
+  for (const payout of waiting) {
     if (tally.unrecorded >= MAX_UNRECORDED_FAILURES) return;
     try {
-      await revalidateOne(deps, context, payout, tally, now);
+      await revalidateOne(deps, context, payout, funding, tally, now);
     } catch (error) {
       // Checked again in every run, so a failure that lasts alerts in one run of each hour.
       const waited = now.epochMilliseconds - payout.stateChangedAt.epochMilliseconds;
@@ -533,6 +653,7 @@ async function revalidateOne(
   deps: PayoutDependencies,
   context: CallContext,
   payout: Payout,
+  funding: PayoutFunding,
   tally: Tally,
   now: Temporal.Instant,
 ): Promise<void> {
@@ -543,9 +664,10 @@ async function revalidateOne(
     payout.state === 'approved'
       ? await gateSeller(deps, context, payout.sellerId)
       : ({ kind: 'open' } as const);
-  // The parts of a split go over days: the approval was for the payout account of that moment.
+  // An approved payout may wait, for the part before it or for money: the approval was for the
+  // payout account of that moment.
   const accountChanged =
-    payout.split !== null && payout.approval !== null
+    payout.approval !== null
       ? await deps.payments.accountChangedSince(
           context,
           payout.sellerId,
@@ -556,6 +678,7 @@ async function revalidateOne(
     tally.skipped += 1;
     return;
   }
+  const covered = funding.covers(payout.transfer);
   let remade = false;
   const outcome = await deps.unitOfWork.run<Payout, Stale>(market, async () => {
     const locked = await deps.cursors.lock(market, payout.sellerId);
@@ -572,7 +695,7 @@ async function revalidateOne(
     const next =
       reason !== null
         ? moveTo(current.payout, 'voided', now, { outcomeCode: reason })
-        : current.payout.state === 'approved'
+        : current.payout.state === 'approved' && covered
           ? moveTo(current.payout, 'instructing', now, { instructingAt: now })
           : null;
     if (next === null) return ok(current.payout);
@@ -590,8 +713,9 @@ async function revalidateOne(
   if (remade) tally.created += 1;
   if (outcome.value.state === 'voided') tally.voided += 1;
   if (outcome.value.state === 'instructing') {
-    await sendFromRun(deps, context, outcome.value, tally, now);
+    await sendFromRun(deps, context, outcome.value, funding, tally, now);
   }
+  if (outcome.value.state === 'approved') funding.wait(payout.transfer, limit);
   if (
     outcome.value.state === 'awaiting-approval' &&
     isLongWaiting(outcome.value, now) &&
@@ -632,6 +756,7 @@ async function remake(
     slotAt: voided.slotAt,
     now,
     limit,
+    covers: () => false,
     byAdmin: true,
   });
   return true;
@@ -642,7 +767,7 @@ interface WaitingChecks {
   readonly gate: GateAnswer;
   /** The Market's limit per transfer now. */
   readonly limit: bigint;
-  /** The payout account changed after a split was approved. */
+  /** The payout account changed after the approval. */
   readonly accountChanged: boolean;
   readonly at: Temporal.Instant;
 }
@@ -745,6 +870,9 @@ async function raiseApprovalAlert(
 
 const KEY_REUSED = 'idempotency.key-reused';
 
+/** `balance-too-low`: not sent, because Stripe said the platform's balance does not cover it. */
+export type SendResult = 'instructed' | 'not-sent' | 'balance-too-low' | 'unknown';
+
 /**
  * Design 4.7 step 5: the seller is asked about again, after the unit that made the payout
  * INSTRUCTING has committed and right before the call. Anything but a clear yes (a seller
@@ -757,7 +885,7 @@ export async function sendWithRecheck(
   context: CallContext,
   payout: Payout,
   tally: Tally | null,
-): Promise<'instructed' | 'not-sent' | 'unknown'> {
+): Promise<SendResult> {
   const eligible = await deps.access.eligible(context, [payout.sellerId]);
   if (eligible !== 'unavailable' && eligible.size === 1 && eligible.get(payout.sellerId) === true) {
     return sendTransfer(deps, context, payout, tally);
@@ -782,6 +910,7 @@ export async function sendWithRecheck(
     if (!(await deps.payouts.change(market, current, next))) return err({ code: 'stale' } as const);
     const followed = await followSplit(deps, context, next, now);
     if (!followed.ok) return followed;
+    if (next.state === 'not-sent') await reopenSlot(deps, market, next, now);
     return ok(next.state === 'instructed' ? ('instructed' as const) : ('not-sent' as const));
   });
   if (!done.ok) return 'unknown';
@@ -803,7 +932,7 @@ export async function sendTransfer(
   context: CallContext,
   payout: Payout,
   tally: Tally | null,
-): Promise<'instructed' | 'not-sent' | 'unknown'> {
+): Promise<SendResult> {
   const answer = await deps.payments.instruct(context, {
     instructionKey: payout.id,
     sellerId: payout.sellerId,
@@ -830,7 +959,7 @@ export async function sendTransfer(
     return 'unknown';
   }
   const now = deps.clock.now();
-  const done = await deps.unitOfWork.run<'instructed' | 'not-sent', Stale>(market, async () => {
+  const done = await deps.unitOfWork.run<SendResult, Stale>(market, async () => {
     const locked = await deps.cursors.lock(market, payout.sellerId);
     const current = await deps.payouts.find(market, payout.id);
     if (locked === null || current === null || current.state !== 'instructing') {
@@ -848,7 +977,9 @@ export async function sendTransfer(
     if (!(await deps.payouts.change(market, current, next))) return err({ code: 'stale' } as const);
     // The seller is told why, when the refusal is something they can act on; anything else goes to
     // the operators, also an amount above the limit, which no payout should have reached.
-    const reason = blockReasonOfRefusal(answer.code);
+    // The platform's balance is not the seller's matter: the slot reopens and nothing is shown.
+    const short = answer.code === BALANCE_TOO_LOW;
+    const reason = short ? null : blockReasonOfRefusal(answer.code);
     await deps.cursors.save(
       market,
       payout.sellerId,
@@ -863,13 +994,15 @@ export async function sendTransfer(
     );
     const followed = await followSplit(deps, context, next, now);
     if (!followed.ok) return followed;
+    await reopenSlot(deps, market, next, now);
+    // A balance that is too low has an alert of its own, with the check of the run.
     if (reason === 'payouts-paused' || answer.code === 'payments.transfer.amount-out-of-range') {
       await deps.securityEvents.record(
         context,
         PayoutAlert.event({ payload: { sellerId: payout.sellerId, reason: 'transfer-refused' } }),
       );
     }
-    return ok('not-sent' as const);
+    return ok(short ? ('balance-too-low' as const) : ('not-sent' as const));
   });
   if (!done.ok) return 'unknown';
   if (tally !== null) {

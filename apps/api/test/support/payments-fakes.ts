@@ -61,6 +61,7 @@ import type {
   TransferLimits,
 } from '../../src/modules/payments/application/ports/payments-policy';
 import type {
+  PlatformBalance,
   StripeTransferGateway,
   TransferCreateAnswer,
   TransferReadFailure,
@@ -1314,5 +1315,13 @@ export class FakeTransferGateway implements StripeTransferGateway {
   readTransfer(transferId: string) {
     this.reads.push(transferId);
     return Promise.resolve(this.readAnswer);
+  }
+  readonly balances: string[] = [];
+  balanceAnswer: Result<PlatformBalance, TransferReadFailure> = err({
+    code: 'payment.provider-unavailable',
+  });
+  readBalance(currency: string) {
+    this.balances.push(currency);
+    return Promise.resolve(this.balanceAnswer);
   }
 }

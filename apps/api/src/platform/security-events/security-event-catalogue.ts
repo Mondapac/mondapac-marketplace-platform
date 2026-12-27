@@ -287,6 +287,19 @@ export const PayoutAlert = defineSecurityEvent({
 });
 
 /**
+ * Payouts that are ready wait for the platform's own money at Stripe (accounting 1.1): the balance
+ * does not cover them, or it could not be read and nothing is sent. About the platform and no one
+ * seller; the amounts are on the admin's Payouts page.
+ */
+export const PayoutFundingAlert = defineSecurityEvent({
+  type: 'commission-payouts.payout.funding-alert',
+  severity: 's2',
+  targetType: null,
+  ip: false,
+  payload: { reason: eventField.enumOf(['balance-short', 'balance-unreadable'] as const) },
+});
+
+/**
  * The live read of a connected account before a transfer failed (package 6c, HP-1 condition 2):
  * the transfer was not made and nothing else changed. This is the counter behind
  * `payments_live_check_failures_total{market}`: Kazem's rule counts these per Market.
@@ -343,6 +356,7 @@ export const RECORDED_SECURITY_EVENTS: ReadonlyMap<string, SecurityEventDefiniti
       LiveCheckFailed,
       DisputeOrderMismatch,
       PayoutAlert,
+      PayoutFundingAlert,
       CarrierWebhookSignatureFailed,
       AdminBulkPiiReveal,
     ] as readonly SecurityEventDefinition[]

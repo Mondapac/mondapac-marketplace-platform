@@ -14,6 +14,7 @@ import type {
   PayoutPrerequisites,
   SellerPayoutAccess,
 } from './ports/payout-gateways';
+import type { PayoutFundingRepository } from './ports/payout-funding.repository';
 import type { PayoutHoldRepository } from './ports/payout-hold.repository';
 import type { PayoutRepository } from './ports/payout.repository';
 import type { AdminNames } from './ports/admin-names';
@@ -25,6 +26,8 @@ export interface PayoutDependencies {
   readonly unitOfWork: UnitOfWork;
   readonly payouts: PayoutRepository;
   readonly cursors: PayoutCursorRepository;
+  /** What the last run found about the platform's Stripe balance. */
+  readonly funding: PayoutFundingRepository;
   readonly ledger: LedgerRepository;
   readonly anchors: EligibilityAnchorRepository;
   readonly holds: PayoutHoldRepository;

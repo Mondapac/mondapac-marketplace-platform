@@ -1,6 +1,11 @@
 import { err, ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
-import { blockReasonOfRefusal, type BlockReason, type Payout } from '../domain/payout';
+import {
+  BALANCE_TOO_LOW,
+  blockReasonOfRefusal,
+  type BlockReason,
+  type Payout,
+} from '../domain/payout';
 import { listedState, type ListedState } from '../domain/admin-payout-list';
 import { sellerVisibleHoldReason, type SellerVisibleHoldReason } from '../domain/payout-hold';
 import { isKnownZone, latestSlot, nextSlotAfter } from '../domain/payout-schedule';
@@ -88,8 +93,9 @@ export async function viewNextPayout(
         localTime: terms.value.terms.localTime,
       };
       const due = cursor === null ? null : latestSlot(schedule, zone, cursor.lastSlotAt, now);
-      const slotAt =
-        due !== null ? (cursor?.nextSlotAt ?? now) : nextSlotAfter(schedule, zone, now);
+      // A slot that has come and waits (for money, say) is looked at from now on.
+      const next = due !== null ? (cursor?.nextSlotAt ?? now) : nextSlotAfter(schedule, zone, now);
+      const slotAt = next !== null && Temporal.Instant.compare(next, now) < 0 ? now : next;
       if (live !== null) {
         // A payout in several transfers: what is still to come of it, and never how it is cut.
         const { payouts } = await stillToGo(deps, market, live, []);
@@ -174,8 +180,11 @@ export const ownView = (payout: Payout): OwnPayoutView => ({
   slotAt: payout.slotAt,
   createdAt: payout.createdAt,
   updatedAt: payout.stateChangedAt,
+  // The platform's own balance is not the seller's matter, and the slot is paid again by itself.
   reason:
-    payout.state === 'not-sent' && payout.outcomeCode !== null
+    payout.state === 'not-sent' &&
+    payout.outcomeCode !== null &&
+    payout.outcomeCode !== BALANCE_TOO_LOW
       ? blockReasonOfRefusal(payout.outcomeCode)
       : null,
 });

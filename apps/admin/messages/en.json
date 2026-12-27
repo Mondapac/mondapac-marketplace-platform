@@ -19085,6 +19085,12 @@
       "line": "Transfers sent today: {total} of {level} alert level.",
       "over": "Above the alert level"
     },
+    "funding": {
+      "short": "{count, plural, one {# payout waits} other {# payouts wait}} for money in Stripe: {waiting}. {count, plural, one {It goes} other {They go}} by {count, plural, one {itself} other {themselves}} when the balance is enough, the longest waiting first.",
+      "amounts": "Available in Stripe: {available}. Needed: {needed}. On the way: {pending}. Checked {time}.",
+      "unreadable": "The balance in Stripe could not be read, so no payout is sent. {count, plural, one {# payout waits} other {# payouts wait}}: {waiting}. It is tried again every 15 minutes. Last tried {time}.",
+      "stale": "The payout run has not checked again since then. Tell the technical team."
+    },
     "footnote": "Amounts are what is transferred to the seller, after any amount kept against what the seller owes.",
     "loading": "Loading payouts",
     "error": {
@@ -19138,6 +19144,7 @@
     },
     "outcome": {
       "payout-unwound": "Stopped before sending. Nothing was sent.",
+      "balance-too-low": "Not enough money in Stripe. Nothing was sent; the payout is made again.",
       "transfer-failed": "The transfer failed after it was created.",
       "transfer-refused": "The transfer was refused.",
       "voided-hold": "Cancelled because a hold was placed.",

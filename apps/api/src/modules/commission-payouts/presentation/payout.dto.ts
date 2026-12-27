@@ -1,4 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
+import type { PayoutFundingView } from '../application/payout-funding';
+import { FUNDING_OUTCOMES } from '../application/ports/payout-funding.repository';
 import type { ApprovedPayoutView } from '../application/use-cases/approve-payout.use-case';
 import type {
   AdminPayoutListPage,
@@ -449,4 +451,53 @@ export const ownPayoutHoldsBody = (views: readonly OwnHeldView[]): OwnPayoutHold
     reason: view.reason,
     availableFrom: view.availableFrom === null ? null : instant(view.availableFrom),
   })),
+});
+
+class PayoutFundingCheckBody {
+  @ApiProperty({ format: 'date-time', description: 'When the balance was read, or tried.' })
+  checkedAt!: string;
+  @ApiProperty({ description: 'False when no run has checked for 30 minutes.' }) current!: boolean;
+  @ApiProperty({ enum: FUNDING_OUTCOMES }) outcome!: string;
+  @ApiProperty({
+    type: MoneyBody,
+    nullable: true,
+    description: 'What transfers could use. Null when it could not be read; may be below zero.',
+  })
+  available!: MoneyBody | null;
+  @ApiProperty({
+    type: MoneyBody,
+    nullable: true,
+    description: 'What Stripe had not made available yet. Null when it could not be read.',
+  })
+  pending!: MoneyBody | null;
+  @ApiProperty({ type: MoneyBody, description: 'What the run sent or wanted to send.' })
+  needed!: MoneyBody;
+  @ApiProperty({ type: MoneyBody, description: 'Of that, what waits for money.' })
+  waiting!: MoneyBody;
+  @ApiProperty() waitingCount!: number;
+}
+
+export class PayoutFundingBody {
+  @ApiProperty({
+    type: PayoutFundingCheckBody,
+    nullable: true,
+    description: 'The last check; null before the first payout run.',
+  })
+  check!: PayoutFundingCheckBody | null;
+}
+
+export const payoutFundingBody = (view: PayoutFundingView | null): PayoutFundingBody => ({
+  check:
+    view === null
+      ? null
+      : {
+          checkedAt: view.checkedAt.toString(),
+          current: view.current,
+          outcome: view.outcome,
+          available: view.available === null ? null : money(view.available),
+          pending: view.pending === null ? null : money(view.pending),
+          needed: money(view.needed),
+          waiting: money(view.waiting),
+          waitingCount: view.waitingCount,
+        },
 });

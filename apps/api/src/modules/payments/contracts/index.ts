@@ -39,6 +39,7 @@ export type {
   InstructTransferRequest,
   PayoutReadiness,
   PaymentsFacade,
+  PlatformBalanceResult,
   TransferByKeyResult,
   TransferRefusalCode,
   TransferState,

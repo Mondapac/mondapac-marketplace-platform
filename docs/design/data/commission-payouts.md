@@ -25,6 +25,7 @@ ADR-0009 patterns: **V2** (effective-dated, no overlap) for rate and terms recor
 | `payouts`, `payout_items`, `payout_state_history` | `Payout` (PD8) | Live; V4; V4 | W5 / 5 |
 | `bank_payout_observations` | `payments.payout-paid/-failed.v1` observations (`bankPayoutId`) | Live, observed | W5 / 5 |
 | `assessment_reversals` | Cumulative reversals of an assessment (D 4.8; TX-data 10.2) | V4 | W6 / 6 |
+| `payout_funding_checks` | `SELECT, INSERT, UPDATE` (every column but `market_id`, `currency`, `tenant_id`) |
 | `dispute_cases`, `dispute_case_seller_orders` | `DisputeCase` and its per-sub-order attribution (11.1 L10) | Live | W6 / 6 |
 | `recovery_actions` | `RecoveryAction` (D 4.11) | Live | W6 / 6 |
 | `statement_sequences`, `payout_statements`, `payout_statement_lines` | `PayoutStatement`, `StatementSequence` (PD10) | V3 | W7 / 7 (gated) |
@@ -339,6 +340,22 @@ payout or a permit exists.
 DESC)`): one row per permit an admin gave; append-only for every role, the newest of a key counts. A key can
 have more than one when the bank account or the limit changed before the approval, so the key is not the
 primary key. It holds the keyed hash of the bank account, never its number.
+
+### 3.15 `payout_funding_checks` (accounting 1.1; migration 20261225190700)
+
+Domain: D 4.14. What the last payout run found about the platform's Stripe balance. One row per
+`(market_id, currency)`, overwritten by each run; it is a state, not a history (each alert is a security event).
+
+| Column | Rule |
+|---|---|
+| `checked_at`, `outcome` | `enough`, `short` (payouts wait) or `unreadable` |
+| `available_minor`, `pending_minor` | NULL exactly when `unreadable`: unknown is never zero. May be negative |
+| `needed_minor`, `waiting_minor`, `waiting_count` | sent plus waiting; waiting alone. Not checked against the available amount: Stripe may refuse what the balance seemed to cover |
+| `refused_at` | the last refusal for lack of balance; no run sends within an hour of it |
+| `short_alerted_at`, `unreadable_alerted_at` | when each alert was last raised; one time per kind, so one kind does not silence the other |
+
+No foreign key and no index beside the key: it is read and written by key. No DELETE or TRUNCATE, for the
+owner too. The down drops the table: the next run writes it again, and only the pause and alert times are lost.
 
 ## 4. What is never stored
 

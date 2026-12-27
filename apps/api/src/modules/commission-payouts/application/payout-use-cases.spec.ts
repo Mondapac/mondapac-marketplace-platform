@@ -16,6 +16,8 @@ import {
 } from '../../../../test/support/commission-payouts-dispute-fakes';
 import {
   FixedPayoutPolicy,
+  MARKET_CURRENCIES,
+  MemoryPayoutFunding,
   MemoryPayouts,
   NetLedger,
   ScriptedAccess,
@@ -169,6 +171,7 @@ describe.each([['AU'], ['ZZ']] as const)('payouts in market %s', (code) => {
   let access: ScriptedAccess;
   let prerequisites: ScriptedPrerequisites;
   let payments: ScriptedPayments;
+  let funding: MemoryPayoutFunding;
   let security: RecordingSecurityEvents;
   let names: FakeSellerNames;
   let labels: FakeOrderLabels;
@@ -184,7 +187,11 @@ describe.each([['AU'], ['ZZ']] as const)('payouts in market %s', (code) => {
     ledger = new NetLedger();
     access = new ScriptedAccess();
     prerequisites = new ScriptedPrerequisites();
-    payments = new ScriptedPayments();
+    payments = new ScriptedPayments(
+      (m) => MARKET_CURRENCIES[m.marketId]!,
+      () => clock.now(),
+    );
+    funding = new MemoryPayoutFunding();
     payments.instructAnswer = { kind: 'accepted', transferExecutionId: TRANSFER };
     security = new RecordingSecurityEvents();
     names = new FakeSellerNames();
@@ -195,6 +202,7 @@ describe.each([['AU'], ['ZZ']] as const)('payouts in market %s', (code) => {
       unitOfWork: new FakeUnitOfWork(),
       payouts,
       cursors: stores.cursors,
+      funding,
       ledger: ledger.asRepository(),
       anchors: stores.anchors,
       holds: stores.holds,

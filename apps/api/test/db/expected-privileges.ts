@@ -911,6 +911,21 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       ],
     },
     'commission_payouts.payout_items': { table: ['INSERT', 'SELECT'], columnUpdate: ['freed_at'] },
+    'commission_payouts.payout_funding_checks': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'available_minor',
+        'checked_at',
+        'needed_minor',
+        'outcome',
+        'pending_minor',
+        'refused_at',
+        'short_alerted_at',
+        'unreadable_alerted_at',
+        'waiting_count',
+        'waiting_minor',
+      ],
+    },
     'commission_payouts.payout_schedule_cursors': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: [

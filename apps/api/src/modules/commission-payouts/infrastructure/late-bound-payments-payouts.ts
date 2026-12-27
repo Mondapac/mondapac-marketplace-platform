@@ -4,6 +4,7 @@ import type {
   InstructAnswer,
   PaymentsPayouts,
   PermitAnswer,
+  PlatformBalance,
   TransferLookup,
 } from '../application/ports/payout-gateways';
 
@@ -47,6 +48,12 @@ export class LateBoundPaymentsPayouts implements PaymentsPayouts {
     return this.#bound === null
       ? Promise.resolve('unavailable')
       : this.#bound.abandon(context, instructionKey);
+  }
+
+  platformBalance(context: CallContext): Promise<PlatformBalance | 'unavailable'> {
+    return this.#bound === null
+      ? Promise.resolve('unavailable')
+      : this.#bound.platformBalance(context);
   }
 
   permitAboveLimit(

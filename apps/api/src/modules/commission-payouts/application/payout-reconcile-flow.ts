@@ -3,7 +3,7 @@ import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import type { EventDelivery } from '../../../platform/events/event-delivery';
 import { PayoutAlert } from '../../../platform/security-events/security-event-catalogue';
-import { moveTo, type Payout } from '../domain/payout';
+import { BALANCE_TOO_LOW, moveTo, type Payout } from '../domain/payout';
 import type { PayoutDependencies } from './payout-dependencies';
 import {
   alertFailure,
@@ -11,8 +11,9 @@ import {
   PayoutFailuresUnrecordedError,
   type FailureCounts,
 } from './payout-failures';
+import { coversInstructing } from './payout-funding';
 import { sendWithRecheck } from './payout-run-flow';
-import { followSplit, type Stale } from './split-flow';
+import { followSplit, reopenSlot, type Stale } from './split-flow';
 import type { TransferLookup } from './ports/payout-gateways';
 import type { VoidedPart } from './ports/payout.repository';
 
@@ -130,6 +131,7 @@ async function settleInUnit(
       if (!(await step(moveTo(payout, 'not-sent', now, { outcomeCode: settlement.code })))) {
         return err({ code: 'stale' } as const);
       }
+      await reopenSlot(deps, market, payout, now);
       return ok(payout.state);
     }
     case 'fenced': {
@@ -225,6 +227,9 @@ async function settleOpen(
     return;
   }
   const byKey = new Map(lookups.map((lookup) => [lookup.instructionKey, lookup]));
+  // Read at most once in a pass, and only when a first call is to be made here.
+  let covered: Promise<boolean> | null = null;
+  const covers = () => (covered ??= coversInstructing(deps, context));
   counts.asked = open.value.length;
 
   for (const payout of open.value) {
@@ -234,7 +239,7 @@ async function settleOpen(
       continue;
     }
     try {
-      await reconcileOne(deps, context, payout, lookup, sendTimeout, counts);
+      await reconcileOne(deps, context, payout, lookup, sendTimeout, covers, counts);
     } catch (error) {
       await recordFailure(deps, context, counts, payout, error);
     }
@@ -388,6 +393,7 @@ async function reconcileOne(
   payout: Payout,
   lookup: TransferLookup,
   sendTimeout: Temporal.Duration,
+  covers: () => Promise<boolean>,
   counts: Counts,
 ): Promise<void> {
   const now = deps.clock.now();
@@ -424,7 +430,7 @@ async function reconcileOne(
   if (lookup.state === 'refused') {
     const state = await settle(deps, context, payout, {
       kind: 'not-sent',
-      code: 'transfer-refused',
+      code: lookup.balanceTooLow === true ? BALANCE_TOO_LOW : 'transfer-refused',
     });
     if (state === 'not-sent') counts.notSent += 1;
     return;
@@ -463,10 +469,15 @@ async function reconcileOne(
   }
 
   if (lookup.state === 'none' && !timedOut) {
-    // payments never saw the key: the first call is still ours to make.
+    // payments never saw the key: the first call is still ours to make, when the platform's
+    // balance covers it. If it does not until the timeout, the key is fenced and the slot reopens.
+    if (!(await covers())) {
+      counts.waiting += 1;
+      return;
+    }
     const result = await sendWithRecheck(deps, context, payout, null);
     if (result === 'instructed') counts.instructed += 1;
-    else if (result === 'not-sent') counts.notSent += 1;
+    else if (result === 'not-sent' || result === 'balance-too-low') counts.notSent += 1;
     else counts.waiting += 1;
     return;
   }

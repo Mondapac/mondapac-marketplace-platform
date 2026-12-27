@@ -512,6 +512,31 @@ model CommissionPayoutsPayoutItem {
   @@schema("commission_payouts")
 }
 
+/// What the last payout run found about the platform's Stripe balance, one row per Market and currency
+/// (accounting 1.1). Overwritten by each run; never deleted.
+model CommissionPayoutsPayoutFundingCheck {
+  marketId            String    @map("market_id") @db.VarChar(8)
+  currency            String    @db.Char(3)
+  tenantId            String    @map("tenant_id")
+  checkedAt           DateTime  @map("checked_at") @db.Timestamptz(6)
+  /// enough, short or unreadable (CHECK).
+  outcome             String
+  /// Null exactly when the balance could not be read; below zero when the platform owes Stripe.
+  availableMinor      BigInt?   @map("available_minor")
+  pendingMinor        BigInt?   @map("pending_minor")
+  neededMinor         BigInt    @map("needed_minor")
+  waitingMinor        BigInt    @map("waiting_minor")
+  waitingCount        Int       @map("waiting_count")
+  /// When Stripe last refused a transfer for lack of balance: the runs after it pause.
+  refusedAt           DateTime? @map("refused_at") @db.Timestamptz(6)
+  shortAlertedAt      DateTime? @map("short_alerted_at") @db.Timestamptz(6)
+  unreadableAlertedAt DateTime? @map("unreadable_alerted_at") @db.Timestamptz(6)
+
+  @@id([marketId, currency])
+  @@map("payout_funding_checks")
+  @@schema("commission_payouts")
+}
+
 /// One row per seller (package 6d; G2 3.6, 4.7): where the seller is in the payout schedule, and
 /// the seller's money lock. Every unit that can move a seller's money locks this row first (a
 /// version bump), so a payout and a hold placement run one after the other. Created with the

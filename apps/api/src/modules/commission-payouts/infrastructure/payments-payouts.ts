@@ -10,6 +10,7 @@ import type {
   InstructAnswer,
   PaymentsPayouts,
   PermitAnswer,
+  PlatformBalance,
   TransferLookup,
 } from '../application/ports/payout-gateways';
 
@@ -99,7 +100,20 @@ export class PaymentsFacadePayouts implements PaymentsPayouts {
       transferExecutionId: row.transferExecutionId,
       amountMinor: row.amount?.amount ?? null,
       currency: row.amount?.currency ?? null,
+      balanceTooLow: row.balanceTooLow,
     }));
+  }
+
+  async platformBalance(context: CallContext): Promise<PlatformBalance | 'unavailable'> {
+    const result = await this.payments.platformBalance(context);
+    if (!result.ok) return 'unavailable';
+    const { available, pending, readAt } = result.value;
+    return {
+      currency: available.currency,
+      availableMinor: available.amount,
+      pendingMinor: pending.amount,
+      readAt,
+    };
   }
 
   async abandon(

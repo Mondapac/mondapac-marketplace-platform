@@ -635,6 +635,8 @@ export interface TransferView {
   readonly transferExecutionId: string | null;
   readonly amount: Money | null;
   readonly reversed: Money | null;
+  /** For `refused`: whether Stripe said the platform's balance was too low. */
+  readonly balanceTooLow: boolean;
 }
 
 export type TransferByKeyFailure = AccessDenied | { readonly code: 'validation.failed' };
@@ -667,6 +669,7 @@ export async function transferByKey(
           transferExecutionId: null,
           amount: null,
           reversed: null,
+          balanceTooLow: false,
         };
       }
       return {
@@ -678,6 +681,8 @@ export async function transferByKey(
             ? null
             : money(row.amountMinor, row.currency),
         reversed: row.currency === null ? null : money(row.reversedMinor, row.currency),
+        balanceTooLow:
+          row.state === 'refused' && row.failureCode === 'insufficient-platform-balance',
       };
     }),
   );

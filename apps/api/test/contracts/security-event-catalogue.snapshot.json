@@ -25,6 +25,17 @@
       }
     },
     {
+      "type": "commission-payouts.payout.funding-alert",
+      "owner": "commission-payouts",
+      "severity": "s2",
+      "targetType": null,
+      "targetRequired": false,
+      "ip": false,
+      "payload": {
+        "reason": "enumOf(balance-short|balance-unreadable)"
+      }
+    },
+    {
       "type": "customers.pii-reveal.bulk",
       "owner": "customers",
       "severity": "s2",

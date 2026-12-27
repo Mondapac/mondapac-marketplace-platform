@@ -2,6 +2,9 @@
 
 export const VIEW_PERMISSION = 'commission-payouts.payout.view';
 export const APPROVE_PERMISSION = 'commission-payouts.payout.approve';
+/** GET commission-payouts/admin/payout-funding: needs {@link VIEW_PERMISSION} and this one. */
+export const FUNDING_PERMISSION = 'commission-payouts.settlement.view';
+
 export const PAYOUT_STATES = [
   'pending',
   'awaiting-approval',
@@ -21,6 +24,22 @@ export interface PayoutMoney {
   /** Minor units, as a string. */
   readonly amountMinor: string;
   readonly currency: string;
+}
+
+/** The platform's Stripe balance as the last payout run found it. */
+export interface PayoutFunding {
+  readonly check: {
+    readonly checkedAt: string;
+    /** False when no run has checked lately. */
+    readonly current: boolean;
+    readonly outcome: 'enough' | 'short' | 'unreadable';
+    /** Null: could not be read. */
+    readonly available: PayoutMoney | null;
+    readonly pending: PayoutMoney | null;
+    readonly needed: PayoutMoney;
+    readonly waiting: PayoutMoney;
+    readonly waitingCount: number;
+  } | null;
 }
 
 /** What an admin checked before one transfer goes above the limit, in the order offered. */

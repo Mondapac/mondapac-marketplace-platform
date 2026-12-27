@@ -343,6 +343,31 @@ export class PrismaPayoutRepository implements PayoutRepository {
     return rows.map(toPayout);
   }
 
+  async listApprovedBySlot(market: MarketContext, limit: number) {
+    const rows = await this.prisma.tx(market).commissionPayoutsPayout.findMany({
+      where: { marketId: market.marketId, state: 'approved' },
+      orderBy: [{ slotAt: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+      take: limit,
+    });
+    return rows.map(toPayout);
+  }
+
+  async findNewest(market: MarketContext, sellerId: Id<'Seller'>) {
+    const row = await this.prisma.tx(market).commissionPayoutsPayout.findFirst({
+      where: { marketId: market.marketId, sellerId },
+      orderBy: NEWEST_FIRST,
+    });
+    return row === null ? null : toPayout(row);
+  }
+
+  async sumInstructing(market: MarketContext, currency: string) {
+    const sum = await this.prisma.tx(market).commissionPayoutsPayout.aggregate({
+      where: { marketId: market.marketId, state: 'instructing', currency },
+      _sum: { transferMinor: true },
+    });
+    return sum._sum.transferMinor ?? 0n;
+  }
+
   async list(
     market: MarketContext,
     filter: { readonly state: PayoutState | null },

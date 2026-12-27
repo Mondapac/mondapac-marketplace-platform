@@ -94,6 +94,15 @@ export interface PayoutRepository {
     limit: number,
   ): Promise<readonly Payout[]>;
 
+  /** Approved payouts in the order they are paid: the earliest slot first, then the earliest made. */
+  listApprovedBySlot(market: MarketContext, limit: number): Promise<readonly Payout[]>;
+
+  /** The seller's payout made last, whatever its state. */
+  findNewest(market: MarketContext, sellerId: Id<'Seller'>): Promise<Payout | null>;
+
+  /** The sum of `transfer` of the payouts being sent: money the platform's balance may still hold. */
+  sumInstructing(market: MarketContext, currency: string): Promise<bigint>;
+
   /** The Market's payouts newest first, all or one state. */
   list(
     market: MarketContext,

@@ -93,6 +93,7 @@ import {
 import { PayoutAccountChangeOf } from './application/use-cases/payout-account-change.use-case';
 import { SamePayoutAccount } from './application/use-cases/same-payout-account.use-case';
 import { ReadFees } from './application/use-cases/read-fees.use-case';
+import { PlatformBalanceQuery } from './application/use-cases/platform-balance.use-case';
 import { ResolveTransfers } from './application/use-cases/resolve-transfers.use-case';
 import { SyncPayoutSchedules } from './application/use-cases/sync-payout-schedules.use-case';
 import { TransferByKeyQuery } from './application/use-cases/transfer-by-key.use-case';
@@ -279,6 +280,7 @@ function listUseCaseProvider<U>(type: ListUseCaseClass<U>): FactoryProvider<U> {
     useCaseProvider(InstructTransfer),
     useCaseProvider(TransferByKeyQuery),
     useCaseProvider(AbandonTransfer),
+    useCaseProvider(PlatformBalanceQuery),
     useCaseProvider(ResolveTransfers),
     useCaseProvider(DisputesOfOrderQuery),
     useCaseProvider(CompareOrderCard),
@@ -411,6 +413,7 @@ function listUseCaseProvider<U>(type: ListUseCaseClass<U>): FactoryProvider<U> {
         DisputesOfOrderQuery,
         CompareOrderCard,
         OpenDisputeAmong,
+        PlatformBalanceQuery,
       ],
       useFactory: (
         readiness: PayoutReadinessQuery,
@@ -421,6 +424,7 @@ function listUseCaseProvider<U>(type: ListUseCaseClass<U>): FactoryProvider<U> {
         orderDisputes: DisputesOfOrderQuery,
         cards: CompareOrderCard,
         openDisputes: OpenDisputeAmong,
+        balance: PlatformBalanceQuery,
       ) =>
         new PaymentsFacadeImplementation(
           readiness,
@@ -431,6 +435,7 @@ function listUseCaseProvider<U>(type: ListUseCaseClass<U>): FactoryProvider<U> {
           orderDisputes,
           cards,
           openDisputes,
+          balance,
         ),
     },
     {

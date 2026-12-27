@@ -1,0 +1,712 @@
+import { parseId, Temporal } from '@mondapac/shared-kernel';
+import type { Id, Result } from '@mondapac/shared-kernel';
+import {
+  FixedClock,
+  SequenceIdGenerator,
+  testAuthenticatedActor,
+  testCallContext,
+  testMarketContext,
+} from '@mondapac/shared-kernel/testing';
+import { payoutStores } from '../../../../test/support/commission-payouts-fakes';
+import {
+  FakeAdminNames,
+  FakeOrderLabels,
+  FakeSellerNames,
+  RecordingSecurityEvents,
+} from '../../../../test/support/commission-payouts-dispute-fakes';
+import {
+  FixedPayoutPolicy,
+  MARKET_CURRENCIES,
+  MemoryPayoutFunding,
+  MemoryPayouts,
+  NetLedger,
+  ScriptedAccess,
+  ScriptedPayments,
+  ScriptedPrerequisites,
+} from '../../../../test/support/commission-payouts-payout-fakes';
+import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
+import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
+import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
+import { loadMarketConfigs } from '../../../platform/market-config/market-config';
+import { MarketRegistry } from '../../../platform/market-config/market-registry';
+import { approve, BALANCE_TOO_LOW, openPayout, type Payout } from '../domain/payout';
+import { ConfigCommissionPolicy } from '../infrastructure/config-commission-policy';
+import { ConfigPayoutTermsPolicy } from '../infrastructure/config-payout-terms-policy';
+import type { PayoutDependencies } from './payout-dependencies';
+import { ownView, viewNextPayout } from './payout-seller-flow';
+import { ReconcileInstructions } from './use-cases/reconcile-instructions.use-case';
+import { RunPayouts } from './use-cases/run-payouts.use-case';
+import { ViewPayoutFunding } from './use-cases/view-payout-funding.use-case';
+
+// The platform's Stripe balance and the payouts (accounting 1.1; design 4.14), on both Market
+// fixtures. The balance is read once in a run; what it does not cover waits in the order of the
+// slots, nothing is cut, and what cannot be read sends nothing.
+
+const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
+const T0 = Temporal.Instant.from('2026-10-14T10:00:00Z');
+const id = <T extends string>(n: number): Id<T> => {
+  const parsed = parseId(`01990000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`);
+  if (!parsed.ok) throw new Error('bad id');
+  return parsed.value as Id<T>;
+};
+const ADMIN = id<'Account'>(0xad);
+const seller = (n: number) => id<'Seller'>(0x50 + n);
+const LIMIT = 500_000n;
+const FIXTURES = {
+  AU: { zone: 'Australia/Sydney', currency: 'AUD', runAt: '2026-10-20T00:00:00Z' },
+  ZZ: { zone: 'Asia/Tokyo', currency: 'JPY', runAt: '2026-10-15T06:00:00Z' },
+} as const;
+
+const must = <T>(result: Result<T, unknown>): T => {
+  if (!result.ok) throw new Error(`expected ok, got ${JSON.stringify(result.error)}`);
+  return result.value;
+};
+
+describe.each([['AU'], ['ZZ']] as const)('the platform balance in market %s', (code) => {
+  const fixture = FIXTURES[code];
+  const market = testMarketContext(code, 'default');
+  const clock = new FixedClock(T0);
+  const gate = createUseCaseGate(markets, { check: () => Promise.resolve({ allowed: true }) });
+  const system = testCallContext(market, 'system', 'cpf-system-abcd');
+
+  let stores: ReturnType<typeof payoutStores>;
+  let payouts: MemoryPayouts;
+  let ledger: NetLedger;
+  let access: ScriptedAccess;
+  let payments: ScriptedPayments;
+  let funding: MemoryPayoutFunding;
+  let security: RecordingSecurityEvents;
+  let deps: PayoutDependencies;
+  let numbers: number;
+
+  beforeEach(() => {
+    clock.set(Temporal.Instant.from(fixture.runAt));
+    numbers = 0x1000;
+    stores = payoutStores(new ConfigPayoutTermsPolicy(markets));
+    payouts = new MemoryPayouts();
+    ledger = new NetLedger();
+    access = new ScriptedAccess();
+    payments = new ScriptedPayments(
+      (m) => MARKET_CURRENCIES[m.marketId]!,
+      () => clock.now(),
+    );
+    const instruct = payments.instruct.bind(payments);
+    payments.instruct = async (context, request) => {
+      const answer = await instruct(context, request);
+      return answer !== 'unavailable' && answer.kind === 'accepted'
+        ? { kind: 'accepted', transferExecutionId: id<'TransferExecution'>((numbers += 1)) }
+        : answer;
+    };
+    funding = new MemoryPayoutFunding();
+    security = new RecordingSecurityEvents();
+    deps = {
+      unitOfWork: new FakeUnitOfWork(),
+      payouts,
+      cursors: stores.cursors,
+      funding,
+      ledger: ledger.asRepository(),
+      anchors: stores.anchors,
+      holds: stores.holds,
+      terms: stores.terms,
+      policy: new ConfigCommissionPolicy(markets),
+      payoutPolicy: new FixedPayoutPolicy(
+        { AU: 'Australia/Sydney', ZZ: 'Asia/Tokyo' },
+        MARKET_CURRENCIES,
+        LIMIT,
+      ),
+      access,
+      prerequisites: new ScriptedPrerequisites(),
+      payments,
+      sellerNames: new FakeSellerNames(),
+      orderLabels: new FakeOrderLabels(),
+      adminNames: new FakeAdminNames(),
+      securityEvents: security,
+      stepUp: stores.stepUp,
+      audit: { record: () => Promise.resolve() },
+      ids: new SequenceIdGenerator(clock),
+      clock,
+    };
+  });
+
+  // --- fixtures ---------------------------------------------------------------------------------
+
+  const addOrder = async (sellerId: Id<'Seller'>, net: bigint) => {
+    const sellerOrderId = id<'SellerOrder'>((numbers += 1));
+    ledger.set(sellerId, sellerOrderId, net);
+    await stores.anchors.insertIfAbsent(market, {
+      sellerOrderId,
+      orderId: id<'Order'>(0x101),
+      sellerId,
+      deliveredAt: T0,
+      source: 'carrier',
+      holdDaysApplied: 7,
+      eligibleAt: T0,
+      recordedAt: T0,
+    });
+    return sellerOrderId;
+  };
+  /** A seller paid before, whose payouts go by themselves (or wait for an admin), owed `net`. */
+  const addSeller = async (n: number, net: bigint, approvalMode: 'AUTO' | 'MANUAL' = 'AUTO') => {
+    const sellerId = seller(n);
+    access.eligibleSellers.add(sellerId);
+    access.zonesBySeller.set(sellerId, { zone: fixture.zone, provisional: false });
+    payments.ready.add(sellerId);
+    await stores.cursors.ensure(market, sellerId, T0);
+    setTerms(sellerId, approvalMode);
+    const prior = await addOrder(sellerId, 10_000n);
+    const items = [{ sellerOrderId: prior, amount: 10_000n }];
+    const paid = openPayout({
+      id: id<'Payout'>((numbers += 1)),
+      sellerId,
+      currency: fixture.currency,
+      items,
+      netted: 0n,
+      approvalMode: 'AUTO',
+      firstPayout: false,
+      minimum: 1n,
+      slotAt: T0,
+      now: T0,
+    });
+    const transferExecutionId = id<'TransferExecution'>((numbers += 1));
+    await payouts.insert(market, { ...paid, state: 'paid', transferExecutionId }, items);
+    await addOrder(sellerId, net);
+    return sellerId;
+  };
+  const setTerms = (sellerId: Id<'Seller'>, approvalMode: 'AUTO' | 'MANUAL') =>
+    stores.termsOverrides.rows.set(`${market.marketId}:${sellerId}`, {
+      sellerId,
+      override: {
+        weekdays: null,
+        localTime: null,
+        holdDaysCarrier: null,
+        holdDaysSellerClick: null,
+        minimumMinor: null,
+        approvalMode,
+      },
+      version: 1,
+      updatedAt: T0,
+      updatedBy: ADMIN,
+    });
+  const later = (duration: Temporal.DurationLike) =>
+    clock.advance(Temporal.Duration.from(duration));
+  const run = async () => must(await new RunPayouts(gate, deps).execute(system, {}));
+  const nextRun = async () => {
+    later({ minutes: 15 });
+    return run();
+  };
+  const reconcile = async () =>
+    must(await new ReconcileInstructions(gate, deps).execute(system, {}));
+  const has = (availableMinor: bigint, pendingMinor = 0n) => {
+    payments.balance = { availableMinor, pendingMinor };
+  };
+  /** The seller's payouts since the paid one, the oldest first. */
+  const made = (n: number): Payout[] =>
+    [...payouts.rows.values()]
+      .filter((row) => row.sellerId === seller(n) && !row.createdAt.equals(T0))
+      .sort((a, b) => (a.id < b.id ? -1 : 1));
+  const states = (n: number) => made(n).map((row) => row.state);
+  const sentTo = () => payments.instructed.map(({ sellerId }) => sellerId);
+  const approveOnly = async (n: number) => {
+    const payout = made(n).at(-1)!;
+    const approved = must(approve(payout, payout.transfer, ADMIN, clock.now()));
+    expect(await payouts.change(market, payout, approved)).toBe(true);
+    return approved;
+  };
+  const check = () => funding.rows.get(`${market.marketId}:${fixture.currency}`)!;
+  const fundingAlerts = () =>
+    security.events
+      .filter((event) => event.type === 'commission-payouts.payout.funding-alert')
+      .map((event) => (event.payload as { reason: string }).reason);
+  const cursor = async (n: number) => (await stores.cursors.find(market, seller(n)))!;
+
+  // --- enough -----------------------------------------------------------------------------------
+
+  it('reads the balance once, sends what it covers to the last unit, and alerts nobody', async () => {
+    await addSeller(1, 30_000n);
+    await addSeller(2, 20_000n);
+    has(50_000n, 7_000n);
+    expect(await run()).toMatchObject({ instructed: 2, waitingForBalance: 0, alerts: 0 });
+    expect(payments.balanceReads).toBe(1);
+    expect(check()).toMatchObject({
+      outcome: 'enough',
+      availableMinor: 50_000n,
+      pendingMinor: 7_000n,
+      neededMinor: 50_000n,
+      waitingMinor: 0n,
+      waitingCount: 0,
+    });
+    expect(fundingAlerts()).toEqual([]);
+  });
+
+  // --- short ------------------------------------------------------------------------------------
+
+  it('leaves a payout the balance does not cover unmade, and pays it when the money is there', async () => {
+    await addSeller(1, 30_000n);
+    has(29_999n);
+    const before = await cursor(1);
+    expect(await run()).toMatchObject({ created: 0, waitingForBalance: 1, alerts: 1 });
+    expect(payments.instructed).toEqual([]);
+    expect(states(1)).toEqual([]);
+    expect(check()).toMatchObject({
+      outcome: 'short',
+      availableMinor: 29_999n,
+      neededMinor: 30_000n,
+      waitingMinor: 30_000n,
+      waitingCount: 1,
+    });
+    // The slot is not answered, so nothing is lost and the seller keeps its place.
+    expect((await cursor(1)).lastSlotAt.equals(before.lastSlotAt)).toBe(true);
+    expect((await cursor(1)).blockReason).toBeNull();
+
+    has(30_000n);
+    expect(await nextRun()).toMatchObject({ created: 1, instructed: 1, waitingForBalance: 0 });
+    expect(states(1)).toEqual(['instructed']);
+    expect(check().outcome).toBe('enough');
+    await nextRun();
+    expect(payments.instructed).toHaveLength(1);
+  });
+
+  it('is a queue: a smaller payout behind one that does not fit never overtakes it', async () => {
+    await addSeller(1, 40_000n);
+    await addSeller(2, 60_000n);
+    await addSeller(3, 5_000n);
+    has(70_000n);
+    await run();
+    expect(sentTo()).toEqual([seller(1)]);
+    expect(check()).toMatchObject({
+      neededMinor: 105_000n,
+      waitingMinor: 65_000n,
+      waitingCount: 2,
+    });
+    // The money that comes in goes to the one that waits, not to the one it would fit first.
+    has(20_000n);
+    await nextRun();
+    expect(sentTo()).toEqual([seller(1)]);
+    has(65_000n);
+    await nextRun();
+    expect(sentTo()).toEqual([seller(1), seller(2), seller(3)]);
+  });
+
+  it('keeps an approved payout approved, and puts it in the queue by its slot', async () => {
+    await addSeller(1, 30_000n, 'MANUAL');
+    await run();
+    const approved = await approveOnly(1);
+    has(0n);
+    expect(await nextRun()).toMatchObject({ waitingForBalance: 1, instructed: 0 });
+    expect(made(1)).toMatchObject([{ state: 'approved', version: approved.version }]);
+
+    // A seller whose slot comes a week later waits behind it, also when only that one would fit.
+    later({ hours: 7 * 24 });
+    await addSeller(2, 20_000n);
+    has(25_000n);
+    await run();
+    expect(payments.instructed).toEqual([]);
+    expect(check()).toMatchObject({ waitingCount: 2, waitingMinor: 50_000n });
+    has(50_000n);
+    await nextRun();
+    expect(sentTo()).toEqual([seller(1), seller(2)]);
+  });
+
+  it('puts a seller who has waited since an earlier slot before a payout approved for a later one', async () => {
+    await addSeller(1, 30_000n);
+    has(0n);
+    await run();
+    later({ hours: 7 * 24 });
+    await addSeller(2, 20_000n, 'MANUAL');
+    await stores.cursors.save(
+      market,
+      seller(2),
+      { ...(await cursor(2)), lastSlotAt: (await cursor(1)).nextSlotAt!, evaluatedAt: T0 },
+      clock.now(),
+    );
+    await run();
+    await approveOnly(2);
+    has(30_000n);
+    await nextRun();
+    expect(sentTo()).toEqual([seller(1)]);
+    expect(states(2)).toEqual(['approved']);
+  });
+
+  it('does not let a permitted transfer above the limit hold everyone else', async () => {
+    await addSeller(1, 600_000n, 'MANUAL');
+    // Made as the run makes it, then approved with a reason.
+    await run();
+    const part = made(1)[0]!;
+    await payouts.change(market, part, {
+      ...must(approve(part, part.transfer, ADMIN, clock.now())),
+      aboveLimitReason: 'order-checked',
+    });
+    await addSeller(2, 20_000n);
+    has(100_000n);
+    await nextRun();
+    expect(sentTo()).toEqual([seller(2)]);
+    expect(states(1)).toEqual(['approved']);
+    expect(check()).toMatchObject({ outcome: 'short', waitingMinor: 600_000n, waitingCount: 1 });
+  });
+
+  it('takes off what is being sent and has no answer yet', async () => {
+    await addSeller(1, 30_000n);
+    has(50_000n);
+    payments.instructAnswer = 'unavailable';
+    await run();
+    expect(states(1)).toEqual(['instructing']);
+    payments.instructAnswer = { kind: 'accepted', transferExecutionId: '' };
+    await addSeller(2, 30_000n);
+    expect(await nextRun()).toMatchObject({ instructed: 0, waitingForBalance: 1 });
+    expect(states(2)).toEqual([]);
+  });
+
+  it('gives the money of a payout refused for the seller to the next one', async () => {
+    await addSeller(1, 30_000n);
+    await addSeller(2, 30_000n);
+    has(30_000n);
+    const instruct = payments.instruct.bind(payments);
+    payments.instruct = (context, request) =>
+      request.sellerId === seller(1)
+        ? Promise.resolve({ kind: 'refused', code: 'payments.transfer.cooling-off' })
+        : instruct(context, request);
+    expect(await run()).toMatchObject({ notSent: 1, instructed: 1, waitingForBalance: 0 });
+    // Refused for a reason of the seller's: the slot is answered as before.
+    await nextRun();
+    expect(made(1)).toHaveLength(1);
+  });
+
+  it('checks a waiting payout again before it goes: terms, holds and amounts of that day', async () => {
+    await addSeller(1, 30_000n);
+    has(0n);
+    await run();
+    setTerms(seller(1), 'MANUAL');
+    has(100_000n);
+    await nextRun();
+    expect(states(1)).toEqual(['awaiting-approval']);
+    expect(payments.instructed).toEqual([]);
+  });
+
+  it('voids an approved payout that waited when the payout account changed since', async () => {
+    await addSeller(1, 30_000n, 'MANUAL');
+    await run();
+    await approveOnly(1);
+    has(0n);
+    await nextRun();
+    later({ hours: 1 });
+    payments.accountChanges.set(seller(1), clock.now());
+    has(100_000n);
+    await nextRun();
+    expect(made(1)[0]).toMatchObject({ state: 'voided', outcomeCode: 'voided.account-changed' });
+    expect(payments.instructed).toEqual([]);
+  });
+
+  it('starts no new payout past the approved ones it has not read', async () => {
+    for (let n = 0; n < 101; n += 1) {
+      const sellerId = id<'Seller'>(0x9000 + n);
+      const items = [{ sellerOrderId: id<'SellerOrder'>(0xa000 + n), amount: 10_000n }];
+      const payout = openPayout({
+        id: id<'Payout'>(0xb000 + n),
+        sellerId,
+        currency: fixture.currency,
+        items,
+        netted: 0n,
+        approvalMode: 'MANUAL',
+        firstPayout: false,
+        minimum: 1n,
+        slotAt: T0,
+        now: T0,
+      });
+      await payouts.insert(market, must(approve(payout, 10_000n, ADMIN, T0)), items);
+      ledger.set(sellerId, items[0]!.sellerOrderId, 10_000n);
+      access.eligibleSellers.add(sellerId);
+      payments.ready.add(sellerId);
+      await stores.cursors.ensure(market, sellerId, T0);
+      const at = clock.now();
+      await stores.cursors.save(
+        market,
+        sellerId,
+        {
+          ...(await stores.cursors.find(market, sellerId))!,
+          nextSlotAt: at.add({ hours: 24 }),
+          evaluatedAt: at,
+        },
+        at,
+      );
+    }
+    await addSeller(1, 20_000n);
+    expect(await run()).toMatchObject({ instructed: 100, evaluated: 0 });
+    expect(await nextRun()).toMatchObject({ instructed: 2, evaluated: 1 });
+  });
+
+  // --- unreadable -------------------------------------------------------------------------------
+
+  it.each([['no answer'], ['another currency'], ['an error']])(
+    'sends nothing on %s, and says so instead of zero',
+    async (what) => {
+      await addSeller(1, 30_000n);
+      await addSeller(2, 30_000n, 'MANUAL');
+      await run();
+      expect(sentTo()).toEqual([seller(1)]);
+      await approveOnly(2);
+      await addSeller(3, 10_000n);
+      const read = payments.platformBalance.bind(payments);
+      payments.platformBalance = async (context) => {
+        if (what === 'an error') throw new Error('no connection');
+        const balance = await read(context);
+        return what === 'no answer' || balance === 'unavailable'
+          ? 'unavailable'
+          : { ...balance, currency: 'NZD' };
+      };
+      expect(await nextRun()).toMatchObject({ instructed: 0, waitingForBalance: 2, alerts: 1 });
+      expect(sentTo()).toEqual([seller(1)]);
+      expect(states(2)).toEqual(['approved']);
+      expect(check()).toMatchObject({
+        outcome: 'unreadable',
+        availableMinor: null,
+        pendingMinor: null,
+        waitingCount: 2,
+      });
+      expect(fundingAlerts()).toEqual(['balance-unreadable']);
+    },
+  );
+
+  it('still settles by netting and asks for approvals while the balance cannot be read', async () => {
+    await addSeller(1, 30_000n, 'MANUAL');
+    payments.balance = 'unavailable';
+    expect(await run()).toMatchObject({ created: 1, waitingForBalance: 0, alerts: 0 });
+    expect(states(1)).toEqual(['awaiting-approval']);
+    expect(fundingAlerts()).toEqual([]);
+    expect(check()).toMatchObject({ outcome: 'unreadable', waitingCount: 0 });
+  });
+
+  // --- alerts -----------------------------------------------------------------------------------
+
+  it('alerts once in four hours for each kind of trouble, also when the kinds alternate', async () => {
+    await addSeller(1, 30_000n);
+    has(0n);
+    await run();
+    payments.balance = 'unavailable';
+    await nextRun();
+    has(0n);
+    await nextRun();
+    payments.balance = 'unavailable';
+    await nextRun();
+    expect(fundingAlerts()).toEqual(['balance-short', 'balance-unreadable']);
+    has(0n);
+    later({ hours: 3 });
+    await nextRun();
+    expect(fundingAlerts()).toEqual(['balance-short', 'balance-unreadable', 'balance-short']);
+  });
+
+  it('reports the job as failed when the check cannot be written', async () => {
+    await addSeller(1, 30_000n);
+    has(0n);
+    funding.save = () => Promise.reject(new Error('no connection'));
+    await expect(run()).rejects.toThrow('raised no alert');
+  });
+
+  // --- refused by Stripe all the same -----------------------------------------------------------
+
+  it('stops the run at a refusal for lack of balance, pauses an hour, and pays the same slot then', async () => {
+    await addSeller(1, 30_000n);
+    await addSeller(2, 20_000n);
+    has(100_000n);
+    payments.instructAnswer = { kind: 'refused', code: BALANCE_TOO_LOW };
+    expect(await run()).toMatchObject({ notSent: 1, instructed: 0, waitingForBalance: 2 });
+    expect(sentTo()).toEqual([seller(1)]);
+    expect(made(1)).toMatchObject([{ state: 'not-sent', outcomeCode: BALANCE_TOO_LOW }]);
+    expect((await cursor(1)).blockReason).toBeNull();
+    expect(fundingAlerts()).toEqual(['balance-short']);
+    // No alert of the seller's kind beside it.
+    expect(security.events.map((event) => event.type)).toEqual([
+      'commission-payouts.payout.funding-alert',
+    ]);
+
+    payments.instructAnswer = { kind: 'accepted', transferExecutionId: '' };
+    await nextRun();
+    await nextRun();
+    await nextRun();
+    expect(sentTo()).toEqual([seller(1)]);
+    await nextRun();
+    // In the queue as before, each once.
+    expect(sentTo()).toEqual([seller(1), seller(1), seller(2)]);
+    expect(states(1)).toEqual(['not-sent', 'instructed']);
+    expect(made(1)[1]!.slotAt.equals(made(1)[0]!.slotAt)).toBe(true);
+    await nextRun();
+    expect(payments.instructed).toHaveLength(3);
+  });
+
+  it('learns of such a refusal from the reconcile job as well', async () => {
+    await addSeller(1, 30_000n);
+    payments.instructAnswer = 'unavailable';
+    await run();
+    const payout = made(1)[0]!;
+    payments.transfers.set(payout.id, {
+      instructionKey: payout.id,
+      state: 'refused',
+      transferExecutionId: null,
+      amountMinor: payout.transfer,
+      currency: payout.currency,
+      balanceTooLow: true,
+    });
+    await reconcile();
+    expect(made(1)).toMatchObject([{ state: 'not-sent', outcomeCode: BALANCE_TOO_LOW }]);
+    expect(check().refusedAt?.equals(clock.now())).toBe(true);
+    payments.instructAnswer = { kind: 'accepted', transferExecutionId: '' };
+    await nextRun();
+    expect(payments.instructed).toHaveLength(1);
+    later({ hours: 1 });
+    await run();
+    expect(states(1)).toEqual(['not-sent', 'instructed']);
+  });
+
+  // --- the reconcile job's own first call -------------------------------------------------------
+
+  it.each([['too low'], ['unreadable']])(
+    'does not make the first call itself while the balance is %s, and reopens the slot',
+    async (what) => {
+      await addSeller(1, 30_000n);
+      payments.instructAnswer = 'unavailable';
+      await run();
+      payments.instructAnswer = { kind: 'accepted', transferExecutionId: '' };
+      payments.instructed.length = 0;
+      if (what === 'too low') has(29_999n);
+      else payments.balance = 'unavailable';
+      later({ minutes: 1 });
+      expect(await reconcile()).toMatchObject({ waiting: 1, instructed: 0 });
+      expect(payments.instructed).toEqual([]);
+      // Past the timeout the key is given up, and after the quarantine the payout is closed.
+      later({ minutes: 5 });
+      await reconcile();
+      later({ minutes: 15 });
+      payments.abandonAnswer = { kind: 'still-abandoned' };
+      await reconcile();
+      expect(made(1)).toMatchObject([{ state: 'not-sent', outcomeCode: 'payout-unwound' }]);
+      has(30_000n);
+      await nextRun();
+      expect(states(1)).toEqual(['not-sent', 'instructed']);
+      expect(payments.instructed).toHaveLength(1);
+    },
+  );
+
+  it('makes that call when the balance covers everything being sent', async () => {
+    await addSeller(1, 30_000n);
+    payments.instructAnswer = 'unavailable';
+    await run();
+    payments.instructAnswer = { kind: 'accepted', transferExecutionId: '' };
+    has(30_000n);
+    later({ minutes: 1 });
+    expect(await reconcile()).toMatchObject({ instructed: 1 });
+  });
+
+  it('leaves a stopped split to an admin when its part is refused for lack of balance', async () => {
+    const sellerId = await addSeller(1, 400_000n, 'MANUAL');
+    await addOrder(sellerId, 300_000n);
+    await run();
+    const parts = made(1);
+    expect(parts).toHaveLength(2);
+    for (const part of parts) {
+      const approval = {
+        approvedBy: ADMIN,
+        approvedAt: clock.now(),
+        approvedTransfer: part.transfer,
+      };
+      const state = part.split!.partNo === 1 ? ('approved' as const) : part.state;
+      await payouts.change(market, part, { ...part, state, approval, version: part.version + 1 });
+    }
+    payments.instructAnswer = { kind: 'refused', code: BALANCE_TOO_LOW };
+    await nextRun();
+    expect(states(1)).toEqual(['not-sent', 'voided']);
+  });
+
+  // --- what people see --------------------------------------------------------------------------
+
+  const adminWith = (...keys: string[]) => {
+    const context = testCallContext(
+      market,
+      testAuthenticatedActor(market, {
+        population: 'admin',
+        accountId: ADMIN,
+        sessionId: id<'Session'>(0x61),
+        sellerId: null,
+      }),
+      'cpf-admin-abcd',
+    );
+    const own = createUseCaseGate(markets, {
+      check: (_context, { rule }) =>
+        Promise.resolve(
+          rule.kind === 'permissions' && rule.allOf.every((key) => keys.includes(key))
+            ? { allowed: true }
+            : { allowed: false, denial: { code: 'access.denied' } },
+        ),
+    });
+    return new ViewPayoutFunding(own, deps).execute(context);
+  };
+  const BOTH = ['commission-payouts.payout.view', 'commission-payouts.settlement.view'];
+
+  it('shows an admin who may see settlements the last check, and when it is old', async () => {
+    expect(await adminWith(...BOTH)).toEqual({ ok: true, value: null });
+    await addSeller(1, 30_000n);
+    has(-200n, 7_000n);
+    await run();
+    const reads = payments.balanceReads;
+    const { currency } = fixture;
+    expect(must(await adminWith(...BOTH))).toMatchObject({
+      current: true,
+      outcome: 'short',
+      available: { amountMinor: -200n, currency },
+      pending: { amountMinor: 7_000n, currency },
+      needed: { amountMinor: 30_000n, currency },
+      waiting: { amountMinor: 30_000n, currency },
+      waitingCount: 1,
+    });
+    later({ minutes: 31 });
+    expect(must(await adminWith(...BOTH))).toMatchObject({ current: false });
+    // Reading the page asks Stripe nothing.
+    expect(payments.balanceReads).toBe(reads);
+    payments.balance = 'unavailable';
+    await run();
+    expect(must(await adminWith(...BOTH))).toMatchObject({ available: null, pending: null });
+  });
+
+  it.each([[[BOTH[0]!]], [[BOTH[1]!]], [[]]])('refuses an admin with only %j', async (keys) => {
+    expect(await adminWith(...keys)).toEqual({ ok: false, error: { code: 'access.denied' } });
+  });
+
+  it('tells the seller nothing about the balance', async () => {
+    await addSeller(1, 30_000n);
+    payments.instructAnswer = { kind: 'refused', code: BALANCE_TOO_LOW };
+    await run();
+    expect(ownView(made(1)[0]!)).toMatchObject({ status: 'not-sent', reason: null });
+    const context = testCallContext(
+      market,
+      testAuthenticatedActor(market, {
+        population: 'seller',
+        accountId: id<'Account'>(0xa1),
+        sessionId: id<'Session'>(0x62),
+        sellerId: seller(1),
+      }),
+      'cpf-seller-abcd',
+    );
+    expect(must(await viewNextPayout(deps, context))).toMatchObject({
+      estimatedAmount: { amountMinor: 30_000n },
+      blockReason: null,
+    });
+  });
+
+  it('shows a seller who waits for money a time that is not past', async () => {
+    await addSeller(1, 30_000n);
+    has(0n);
+    await run();
+    later({ hours: 5 });
+    const context = testCallContext(
+      market,
+      testAuthenticatedActor(market, {
+        population: 'seller',
+        accountId: id<'Account'>(0xa1),
+        sessionId: id<'Session'>(0x62),
+        sellerId: seller(1),
+      }),
+      'cpf-seller-abcd',
+    );
+    const next = must(await viewNextPayout(deps, context));
+    expect(next.slotAt?.equals(clock.now())).toBe(true);
+    expect(next.blockReason).toBeNull();
+  });
+});
