@@ -193,6 +193,7 @@ describe.each(TEST_MARKETS)('the Connections page in market %s', (code) => {
       testLimit: { take: () => Promise.reject(new Error('not tested here')) },
       switches: new Map(),
       markets,
+      startedAt: T0,
     };
   };
 
@@ -505,6 +506,20 @@ describe.each(TEST_MARKETS)('the Connections page in market %s', (code) => {
     expect(await draft(full, 1)).toMatchObject(refused('settings.connections-no-key-store'));
     expect(await confirmed('restore')).toMatchObject(refused('settings.connections-no-key-store'));
     expect((await confirmed('leaked')).ok).toBe(true);
+  });
+
+  it('offers a service only where the Market uses it, but takes a stored key away anywhere', async () => {
+    await save(1);
+    build({ service: { ...SERVICE, usedIn: ({ code: used }) => used !== code } });
+    expect(await draft({ guid: GUID(2), word: WORD }, 1)).toMatchObject(
+      refused('settings.connection-not-found'),
+    );
+    prove('restore:abn-lookup:1');
+    expect(await run('restore', 1)).toMatchObject(refused('settings.connection-not-found'));
+    // Still on the page, because a key is stored.
+    expect((await confirmed('leaked')).ok).toBe(true);
+    store.records.clear();
+    expect((await view()).services).toEqual([]);
   });
 
   it('refuses a high-risk value where the wrapping key is a file', async () => {

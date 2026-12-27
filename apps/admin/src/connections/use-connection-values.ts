@@ -1,5 +1,5 @@
 import { useTranslations } from 'next-intl';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { callApi, type ApiFailure } from '../api/client.ts';
 import { isStepUpCancelled, useGuardedCall } from '../step-up/step-up.tsx';
 import { connectionProblemOf, waitMinutes } from './errors.ts';
@@ -53,10 +53,22 @@ export function useConnectionValues({
   const guarded = useGuardedCall();
   const problemOf = useConnectionProblem(connection.service);
   const [values, setValues] = useState<Readonly<Record<string, string>>>({});
-  const [fieldErrors, setFieldErrors] = useState<Readonly<Record<string, string>>>({});
+  // `seen` changes with each refusal, so the focus moves once and not again while the admin types.
+  const [{ fieldErrors, seen }, setErrors] = useState<{
+    readonly fieldErrors: Readonly<Record<string, string>>;
+    readonly seen: number;
+  }>({ fieldErrors: {}, seen: 0 });
+  const element = useRef<HTMLFormElement>(null);
+  const setFieldErrors = (fieldErrors: Readonly<Record<string, string>>) =>
+    setErrors((current) => ({ fieldErrors, seen: current.seen + 1 }));
   const [problem, setProblem] = useState<ConnectionProblem | null>(null);
   const [pending, setPending] = useState(false);
   const draft = useRef<DraftedConnection | null>(null);
+
+  // The first wrong field takes the focus, so its error is read out.
+  useEffect(() => {
+    element.current?.querySelector<HTMLInputElement>('input[aria-invalid="true"]')?.focus();
+  }, [seen]);
 
   function reset() {
     draft.current = null;
@@ -68,7 +80,12 @@ export function useConnectionValues({
   function change(field: string, value: string) {
     draft.current = null;
     setValues((current) => ({ ...current, [field]: value }));
-    setFieldErrors(({ [field]: _gone, ...rest }) => rest);
+    setErrors((current) => ({
+      fieldErrors: Object.fromEntries(
+        Object.entries(current.fieldErrors).filter(([code]) => code !== field),
+      ),
+      seen: current.seen,
+    }));
     setProblem(null);
   }
 
@@ -144,7 +161,7 @@ export function useConnectionValues({
     }
   }
 
-  return { values, fieldErrors, problem, pending, change, reset, save };
+  return { element, values, fieldErrors, problem, pending, change, reset, save };
 }
 
 export type ConnectionValuesForm = ReturnType<typeof useConnectionValues>;

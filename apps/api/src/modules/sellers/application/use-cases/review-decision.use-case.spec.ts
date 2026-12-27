@@ -808,6 +808,23 @@ describe.each(['AU', 'ZZ'] as const)('the reviewer decision in Market %s', (code
         error: { code: 'review.register-negative' },
       });
       expect(decider.calls).toHaveLength(0);
+
+      // Switching the lookup off, or taking its key away, does not make the business active again.
+      policy.set(code, { kind: 'none' });
+      await expect(approve().execute(admin(), { sellerId, revisionId })).resolves.toEqual({
+        ok: false,
+        error: { code: 'review.register-negative' },
+      });
+      expect(decider.calls).toHaveLength(0);
+    });
+
+    it('takes an active result of before for nothing once the lookup is off', async () => {
+      activeCheck(sellerId);
+      policy.set(code, { kind: 'none' });
+      await expect(approve().execute(admin(), { sellerId, revisionId })).resolves.toEqual({
+        ok: false,
+        error: { code: 'review.manual-register-check-required' },
+      });
     });
 
     it('refuses when another seller of the Market holds the identifier (AC 21)', async () => {

@@ -20,8 +20,11 @@ import {
   CONNECTION_FETCH,
   type ConnectionFetch,
 } from '../src/platform/connections/connection-check';
+import { ConnectionCatalogue } from '../src/platform/connections/connection-service';
 import { CONNECTION_STORE } from '../src/platform/connections/connection-store';
 import { CONNECTIONS, type Connections } from '../src/platform/connections/connections';
+import { CONNECTION_SERVICES } from '../src/platform/connections/services';
+import { ABN_LOOKUP_CONNECTION } from '../src/platform/connections/services/abn-lookup';
 import { PLATFORM_TENANT_ID } from '../src/platform/market-context/tenant';
 import { UNIT_OF_WORK, type UnitOfWork } from '../src/platform/unit-of-work/unit-of-work';
 import { fakeHashOf, IdentityFakes } from './support/identity-fakes';
@@ -113,6 +116,15 @@ describe.each(TEST_MARKETS)('connections over HTTP in market %s', (code) => {
           .useValue(current(() => clock))
           .overrideProvider(UNIT_OF_WORK)
           .useValue(rollingBack)
+          // ABN Lookup belongs to AU; here it stands for any service, in both Markets.
+          .overrideProvider(ConnectionCatalogue)
+          .useValue(
+            new ConnectionCatalogue(
+              CONNECTION_SERVICES.map((service) =>
+                service === ABN_LOOKUP_CONNECTION ? { ...service, usedIn: () => true } : service,
+              ),
+            ),
+          )
           .overrideProvider(CONNECTION_FETCH)
           .useValue(outside)
           .overrideProvider(CONNECTION_STORE)

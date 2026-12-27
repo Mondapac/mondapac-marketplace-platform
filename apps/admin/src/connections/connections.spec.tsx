@@ -94,13 +94,12 @@ const refused = (code: string, status = 409, details?: object) =>
   ({ ok: false, failure: { status, code, ...(details ? { details } : {}) } }) as never;
 /** What the API answers: reads with `now`, and the first draft or test with `post`. */
 const answers = (now: Connection, ...post: unknown[]) =>
-  call.mockImplementation((async (method: string, path: string) => {
+  call.mockImplementation(((method: string, path: string) => {
     if (method === 'GET') {
-      return path === BASE
-        ? { ok: true, status: 200, body: { storage: 'file', services: [now] } }
-        : { ok: true, status: 200, body: { changes: CHANGES } };
+      const body = path === BASE ? { storage: 'file', services: [now] } : { changes: CHANGES };
+      return Promise.resolve({ ok: true, status: 200, body });
     }
-    return post.shift();
+    return Promise.resolve(post.shift());
   }) as never);
 const posts = () => call.mock.calls.filter(([method]) => method === 'POST');
 const press = (name: string, inside: HTMLElement = document.body) =>
@@ -124,8 +123,16 @@ describe('the list', () => {
     wrap(<ConnectionsList connections={[connection]} canManage={canManage} />);
 
   it('has the words of every service it knows, and leaves out one it does not', () => {
-    for (const { code } of CONNECTION_SERVICES) {
-      expect(messages.connections.service).toHaveProperty(code);
+    for (const service of CONNECTION_SERVICES) {
+      const words = messages.connections.service[service.code];
+      expect(Object.keys(words)).toEqual(
+        expect.arrayContaining(['name', 'about', 'without', 'get-key', 'cancel-key', 'field']),
+      );
+      if ('switchHref' in service) {
+        expect(Object.keys(words)).toEqual(
+          expect.arrayContaining(['switch', 'switch-page', 'on-without-key']),
+        );
+      }
     }
     expect(connectionsOf({ services: [EMPTY, { ...EMPTY, service: 'new-one' }] })).toEqual([EMPTY]);
     expect(connectionsOf({})).toBeNull();
@@ -204,6 +211,10 @@ describe('a service without a key', () => {
     mount();
     expect(screen.queryByRole('button', { name: 'Test connection' })).toBeNull();
     expect(guid().type).toBe('password');
+    press('Show');
+    expect(guid().type).toBe('text');
+    press('Hide');
+    expect(guid().type).toBe('password');
     fireEvent.change(guid(), { target: { value: GUID } });
     press('Test and save');
     await expectToast('Key saved.');
@@ -227,6 +238,7 @@ describe('a service without a key', () => {
     mount();
     press('Test and save');
     expect(await screen.findByText('Enter the Authentication GUID.')).toBeTruthy();
+    expect(document.activeElement).toBe(guid());
     expect(posts()).toEqual([]);
     fireEvent.change(guid(), { target: { value: GUID } });
     press('Test and save');
@@ -327,7 +339,7 @@ describe('a service with a key', () => {
     const input = within(dialog).getByLabelText<HTMLInputElement>('New Authentication GUID');
     fireEvent.change(input, { target: { value: GUID } });
     press('Test and save', dialog);
-    await waitFor(() => expect(input.disabled).toBe(false));
+    await waitFor(() => expect(input.readOnly).toBe(false));
     expect(guarded).toHaveBeenCalledTimes(1);
     expect(input.value).toBe(GUID);
     press('Cancel', dialog);
@@ -386,12 +398,83 @@ describe('a service with a key', () => {
     expect(guid()).toBeTruthy();
   });
 
+  it('says of a key of the server that a developer deletes it', async () => {
+    answers({ ...EMPTY, version: 1, reason: 'removed', lastAction: 'leaked' });
+    guarded.mockResolvedValueOnce({ ok: true, status: 200, body: {} });
+    mount({ ...EMPTY, source: 'server', reason: null });
+    press('Remove key');
+    const dialog = screen.getByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('radio', { name: 'It leaked' }));
+    expect(within(dialog).getByText(/ask a developer to delete it from the server/)).toBeTruthy();
+    press('Remove key', dialog);
+    await expectToast(
+      'Key no longer used here. Cancel it at the service, and ask a developer to delete it from the server.',
+    );
+  });
+
+  it('deletes a leaked previous key when none is in use', async () => {
+    answers({ ...EMPTY, version: 4, reason: 'removed', lastAction: 'leaked' });
+    guarded.mockResolvedValueOnce({ ok: true, status: 200, body: {} });
+    mount({ ...SAVED, ...{ source: 'none', reason: 'removed', lastAction: 'removed' } });
+    expect(screen.queryByRole('button', { name: 'Remove key' })).toBeNull();
+    press('Delete now');
+    const dialog = screen.getByRole('dialog', { name: 'Delete the previous ABN Lookup key?' });
+    expect(within(dialog).queryByRole('radio')).toBeNull();
+    expect(guarded).not.toHaveBeenCalled();
+    press('Delete now', dialog);
+    await expectToast('Key deleted. Cancel it at the service too.');
+    expect(guarded.mock.calls[0]?.[1]).toBe(`${BASE}/abn-lookup/leaked`);
+  });
+
+  it('can remove a key the server cannot read', () => {
+    mount({ ...SAVED, source: 'none', reason: 'unreadable', check: null });
+    expect(screen.getByText("Key can't be read")).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Remove key' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Delete now' })).toBeNull();
+  });
+
+  it('judges nothing while the server still loads the key', () => {
+    mount({ ...SAVED, source: 'none', reason: 'starting', check: null, restorableUntil: null });
+    expect(screen.getByText('Not checked')).toBeTruthy();
+    expect(screen.getByText(/still loading this key/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Test and save' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Remove key' })).toBeNull();
+  });
+
+  it('gives the focus to the heading when a change took the button away', async () => {
+    answers({ ...EMPTY, version: 3, reason: 'removed' });
+    guarded.mockResolvedValueOnce({ ok: true, status: 200, body: {} });
+    mount(SAVED);
+    screen.getByRole('button', { name: 'Remove key' }).focus();
+    press('Remove key');
+    press('Remove key', screen.getByRole('dialog'));
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Key' })),
+    );
+  });
+
+  it.each([
+    ['off', SAVED, 'Saving a key does not turn this on.'],
+    ['on', EMPTY, /^On, but nothing is checked until you add a key/],
+  ] as const)('says what the switch means here: %s', (inUse, connection, text) => {
+    mount({ ...connection, inUse });
+    expect(screen.getByText(text)).toBeTruthy();
+  });
+
+  it('adds no words to a switch that is on with a key', () => {
+    mount({ ...SAVED, inUse: 'on' });
+    expect(screen.queryByText('Saving a key does not turn this on.')).toBeNull();
+    expect(screen.queryByText(/nothing is checked until/)).toBeNull();
+  });
+
   it('reminds the admin to cancel a leaked key at the service', () => {
     mount({ ...EMPTY, version: 3, reason: 'removed', lastAction: 'leaked' });
     expect(screen.getByText('This key was marked as leaked')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Open ABN Lookup' }).getAttribute('href')).toMatch(
-      /^https:\/\/abr\.business\.gov\.au\//,
-    );
+    expect(
+      screen
+        .getByRole('link', { name: /^Cancel the key at ABN Lookup ?\(opens in a new tab\)$/ })
+        .getAttribute('href'),
+    ).toMatch(/^https:\/\/abr\.business\.gov\.au\//);
   });
 });
 
@@ -472,9 +555,9 @@ describe('the keys of buyer sign-in', () => {
     expect(screen.getByText(WARNING)).toBeTruthy();
   });
 
-  it('says that a method which is on uses the key as soon as it is saved', () => {
+  it('says that a method which is on appears as soon as the key is saved', () => {
     mount({ ...NONE, inUse: 'on' });
-    expect(screen.getByText(/used as soon as you save it/)).toBeTruthy();
+    expect(screen.getByText(/They see it as soon as the key is saved/)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Buyer sign-in' }).getAttribute('href')).toBe(
       '/settings/buyer-sign-in#setting-buyer-sign-in-facebook',
     );

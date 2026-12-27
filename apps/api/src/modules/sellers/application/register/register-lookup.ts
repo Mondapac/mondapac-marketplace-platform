@@ -255,7 +255,7 @@ export async function reserveLookupQuota(
 }
 
 /** Reserves one call of the Market's daily budget; logs the 80% alert when this call reaches it. */
-async function reserveMarketBudget(
+export async function reserveMarketBudget(
   deps: Pick<RegisterLookupDependencies, 'unitOfWork' | 'counters' | 'counterKeys' | 'clock'>,
   context: CallContext,
   settings: ConfiguredLookup,
@@ -532,8 +532,8 @@ export async function lockedFile(
 }
 
 /**
- * Whether the stored answer must outlive the one of `run`: it is a definite negative, which only a
- * reviewer or another number moves, or it was stored after this call began. Read in the unit that
+ * Whether the stored answer must outlive the one of a seller's `run`: it is a definite negative,
+ * which the seller moves only with another number, or it was stored after this call began. Read in the unit that
  * holds the file's row, so no other answer can come in between.
  */
 export async function storedAnswerStays(

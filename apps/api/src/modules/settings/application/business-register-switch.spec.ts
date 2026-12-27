@@ -59,6 +59,14 @@ describe('FollowedBusinessRegisterSwitch', () => {
     expect(now()).toEqual({ AU: false, ZZ: false });
   });
 
+  it('never lets a slower, older read win over a newer one', async () => {
+    stored.set('AU/seller-register-lookup', 'on');
+    const older = followed.follow(AU);
+    stored.set('AU/seller-register-lookup', 'off');
+    await Promise.all([followed.follow(AU), older]);
+    expect(now().AU).toBe(false);
+  });
+
   it('is off for a stored value it does not know', async () => {
     stored.set('ZZ/seller-register-lookup', 'yes');
     await followed.follow(ZZ);

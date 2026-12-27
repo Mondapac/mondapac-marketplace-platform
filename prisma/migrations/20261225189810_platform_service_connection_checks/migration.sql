@@ -26,8 +26,8 @@ ALTER TABLE "platform"."service_connection_checks"
   ADD CONSTRAINT "service_connection_checks_service_check" CHECK ("service" ~ '^[a-z][a-z0-9-]{1,39}$'),
   ADD CONSTRAINT "service_connection_checks_outcome_check" CHECK (
     "outcome" IN ('working', 'refused', 'no-answer')),
-  ADD CONSTRAINT "service_connection_checks_value_fkey" FOREIGN KEY ("market_id", "value_id")
-    REFERENCES "platform"."service_connection_values" ("market_id", "id")
+  ADD CONSTRAINT "service_connection_checks_value_id_fkey" FOREIGN KEY ("market_id", "service", "value_id")
+    REFERENCES "platform"."service_connection_values" ("market_id", "service", "id")
     ON DELETE RESTRICT ON UPDATE RESTRICT;
 
 -- One row per set, and one for the server's own value.

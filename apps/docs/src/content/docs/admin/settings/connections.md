@@ -55,6 +55,8 @@ Google and Facebook sign-in have their switches in **Settings**, **Buyer sign-in
 - **Google** is on from the start. So when you save its first key, buyers soon see **Continue with Google**. If you don't want that yet, turn the method off first.
 - **Facebook** is off by default. It stays off until you turn it on.
 
+The other way round works too: a service can be on without a key. Then it does nothing until you add one, and it starts when the key is saved.
+
 ## What each status means
 
 | Status | Meaning |
@@ -62,7 +64,7 @@ Google and Facebook sign-in have their switches in **Settings**, **Buyer sign-in
 | **Not set** | There is no key |
 | **Working** | The last test went well |
 | **Key refused** | The service refused the key in the last test |
-| **Not checked** | The key was never tested, or the service did not answer. **Last check** says which |
+| **Not checked** | The key was never tested, or the service did not answer. **Last check** says which. It also shows for a moment after the server starts |
 | **Key can't be read** | The server cannot open the saved key, so the service is not used |
 
 **From server** beside a status means that a developer set the key on the server. A key you save here takes its place.
@@ -83,7 +85,9 @@ Select **Replace key**, paste the new one and select **Test and save**. The key 
    - **It leaked**: this key and the previous one are deleted at once, and nothing can be restored.
 3. Enter your two-step code.
 
-Without a key the service is off. For ABN Lookup this means that reviewers check each ABN by hand. For Google and Facebook the button disappears from the site, and buyers log in with their email.
+You removed a key and learn later that it leaked? Select **Delete now** beside the previous key. A key that a developer set on the server cannot be deleted here: the panel stops using it, and a developer deletes it.
+
+Without a key the service does nothing, also when the switch is on. For ABN Lookup this means that reviewers check each ABN by hand. For Google and Facebook the button disappears from the site, and buyers log in with their email.
 
 If a key leaked, also cancel it at the service. Deleting it here does not stop somebody else from using it.
 

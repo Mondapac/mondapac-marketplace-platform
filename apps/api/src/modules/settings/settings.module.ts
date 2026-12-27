@@ -519,7 +519,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         const signIn = (context: CallContext) => signInMethodsNow(settings, context);
         return new type(gate, {
           ...{ settings, catalogue, store, vault, live, hosted, markets },
-          ...{ outbox, names, ids, tester, testLimit },
+          ...{ outbox, names, ids, tester, testLimit, startedAt: settings.clock.now() },
           // A service that another page switches on or off names its switch here.
           switches: new Map<string, (context: CallContext) => boolean | Promise<boolean>>([
             ['google-sign-in', async (context) => (await signIn(context)).google],

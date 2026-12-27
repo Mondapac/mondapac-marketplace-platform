@@ -62,6 +62,12 @@ export interface ConnectionService {
    * needs none.
    */
   readonly callbackAddress?: (market: MarketConfig) => string | null;
+  /**
+   * Whether the Market's own configuration names this service (its register, a courier it uses). Not
+   * used: the panel does not offer it there, but a key stored before can still be taken away. Absent:
+   * every Market uses it.
+   */
+  readonly usedIn?: (market: MarketConfig) => boolean;
   /** How the values are tested; absent for a service that cannot be asked without a side effect. */
   readonly probe?: ConnectionProbe;
 }

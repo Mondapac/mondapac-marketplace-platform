@@ -51,7 +51,7 @@ export function ConnectionsList({
         )
       }
     >
-      <div className="rounded-lg border border-line bg-surface">
+      <div className="relative overflow-x-auto rounded-lg border border-line bg-surface">
         <table className={CARD_TABLE.table}>
           <caption className="sr-only">{t('title')}</caption>
           <thead className={CARD_TABLE.head}>

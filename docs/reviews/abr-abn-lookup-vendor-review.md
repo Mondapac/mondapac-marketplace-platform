@@ -58,7 +58,7 @@ Office's own ABN), at most 10 times an hour for one admin and 30 for one Market.
    above all the "not found" texts.
 3. Check that no proxy, trace or access log of the stack keeps outbound addresses with their query.
 4. A reviewer must be able to clear a wrong "not found" (Hassan). Built in seller sign-up PR 2.1b: "Ask the register again" on the seller page of the admin panel.
-5. The log lines `no-access-key` and `key-refused` reach an operator, and someone owns the register's
+5. The log lines `connections.not-opened` and `key-refused` reach an operator, and someone owns the register's
    notices about withdrawn data. The way to delete a name is built (PR 2.2).
 6. Turn the switch off once and check that a save asks nothing.
 

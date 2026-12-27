@@ -2,7 +2,11 @@ export const adminDaily = [
   {
     label: 'Sellers',
     icon: 'store',
-    items: ['admin/sellers/gst-status-and-buying', 'admin/sellers/registered-business-name'],
+    items: [
+      'admin/sellers/gst-checks',
+      'admin/sellers/gst-status-and-buying',
+      'admin/sellers/registered-business-name',
+    ],
   },
   {
     label: 'Analytics',

@@ -129,6 +129,7 @@ export function ReplaceDialog({
       }
     >
       <form
+        ref={form.element}
         id="replace-connection"
         className="flex flex-col gap-4"
         noValidate
@@ -167,7 +168,7 @@ export function ReplaceDialog({
                     : undefined
               }
               value={form.values[field.code] ?? ''}
-              disabled={form.pending}
+              readOnly={form.pending}
               error={
                 error === undefined
                   ? undefined
@@ -351,52 +352,64 @@ export function RemoveDialog({
   onOutdated,
 }: CommandDialogProps) {
   const t = useTranslations('connections');
-  const [how, setHow] = useState<'remove' | 'leaked'>('remove');
+  // Only the previous key is left: all there is to say is that it leaked.
+  const onlyPrevious = connection.source === 'none' && connection.reason !== 'unreadable';
+  // A key of the server was never in the panel, so there is nothing here to bring back or delete.
+  const fromServer = connection.source === 'server';
+  const [how, setHow] = useState<'remove' | 'leaked'>(onlyPrevious ? 'leaked' : 'remove');
   const name = t(`service.${connection.service}.name`);
   const { send, pending, problem } = useConnectionCommand(
     connection,
     csrfToken,
     async () => {
       await onDone();
-      toast.success(t(`remove.done-${how}`));
+      toast.success(
+        t(how === 'leaked' && fromServer ? 'remove.done-leaked-server' : `remove.done-${how}`),
+      );
     },
     onOutdated,
   );
-  // A key of the server was never in the panel, so there is nothing here to bring back.
-  const fromServer = connection.source === 'server';
   return (
     <ConfirmAction
       open
       level={2}
-      title={t('remove.title', { service: name })}
+      title={t(onlyPrevious ? 'remove.previous-title' : 'remove.title', { service: name })}
       rowName={name}
       body={
         <div className="flex flex-col gap-3">
-          <p className="m-0">{t(`service.${connection.service}.without`)}</p>
-          <RadioGroup
-            legend={t('remove.why')}
-            name="how"
-            value={how}
-            disabled={pending}
-            onChange={(value) => setHow(value === 'leaked' ? 'leaked' : 'remove')}
-            options={[
-              {
-                value: 'remove',
-                label: t('remove.plain'),
-                help: t(fromServer ? 'remove.plain-server' : 'remove.plain-help'),
-              },
-              {
-                value: 'leaked',
-                label: t('remove.leaked'),
-                help: t('remove.leaked-help', { service: name }),
-              },
-            ]}
-          />
-          {how === 'leaked' ? <ProviderLink service={connection.service} /> : null}
+          <p className="m-0">
+            {onlyPrevious
+              ? t('remove.previous-body', { service: name })
+              : t(`service.${connection.service}.without`)}
+          </p>
+          {onlyPrevious ? null : (
+            <RadioGroup
+              legend={t('remove.why')}
+              name="how"
+              value={how}
+              disabled={pending}
+              onChange={(value) => setHow(value === 'leaked' ? 'leaked' : 'remove')}
+              options={[
+                {
+                  value: 'remove',
+                  label: t('remove.plain'),
+                  help: t(fromServer ? 'remove.plain-server' : 'remove.plain-help'),
+                },
+                {
+                  value: 'leaked',
+                  label: t('remove.leaked'),
+                  help: t(fromServer ? 'remove.leaked-server' : 'remove.leaked-help', {
+                    service: name,
+                  }),
+                },
+              ]}
+            />
+          )}
+          {how === 'leaked' ? <ProviderLink service={connection.service} to="cancel-key" /> : null}
         </div>
       }
       stepUpNote={t('code-next')}
-      confirmLabel={t('remove.confirm')}
+      confirmLabel={t(onlyPrevious ? 'remove.previous-confirm' : 'remove.confirm')}
       cancelLabel={t('cancel')}
       pending={pending}
       error={problem?.text ?? null}
@@ -406,8 +419,14 @@ export function RemoveDialog({
   );
 }
 
-/** Opens the provider's own site, where a key is made and cancelled. */
-export function ProviderLink({ service }: { readonly service: string }) {
+/** Opens the provider's own site in a new tab, to get a key or to cancel one. */
+export function ProviderLink({
+  service,
+  to,
+}: {
+  readonly service: string;
+  readonly to: 'get-key' | 'cancel-key';
+}) {
   const t = useTranslations('connections');
   return (
     <a
@@ -416,7 +435,7 @@ export function ProviderLink({ service }: { readonly service: string }) {
       target="_blank"
       rel="noreferrer"
     >
-      {t('open-provider', { service: t(`service.${service}.name`) })}
+      {t(`service.${service}.${to}`)} <span className="sr-only">{t('new-tab')}</span>
     </a>
   );
 }
