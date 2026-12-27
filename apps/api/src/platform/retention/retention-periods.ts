@@ -14,6 +14,8 @@ export interface RetentionValues {
     readonly unfinishedMonths: number;
     readonly rejectedMonths: number;
   };
+  /** An address on the waiting list of areas without sellers, from the day it was confirmed. */
+  readonly 'area-waiting-list': { readonly months: number };
   /** The one-way mark of a deleted customer's address, from the deletion. */
   readonly 'email-mark': { readonly days: number };
   readonly 'sign-in-records': { readonly days: number };
@@ -36,6 +38,13 @@ export interface RetentionPeriods {
     context: CallContext,
     rule: R,
   ): Promise<RetentionValues[R] | null>;
+
+  /**
+   * Whether the records of the rule must stay although something else is about to delete them with it, for
+   * the system actor. True: on hold, or that cannot be read. A Market with no period holds nothing. Asked
+   * like {@link toDeleteBy}: before every batch, never inside a unit.
+   */
+  mustKeep(context: CallContext, rule: RetentionRule): Promise<boolean>;
 
   /**
    * The period in force whatever is on hold, for reads and for an expiry that is stored. A null value:

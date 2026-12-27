@@ -72,8 +72,14 @@ export interface OwnCommissionPreview {
   readonly commissionBase: bigint;
   /** `commissionBase × rate`, rounded the way the ledger rounds. */
   readonly commission: bigint;
+  /** The tax on the commission in force now, or null: none. */
+  readonly commissionTaxRateBps: number | null;
+  /** True when that tax is inside the rate, not added to it. False without a tax. */
+  readonly commissionTaxIncluded: boolean;
+  /** That tax on this commission, rounded the way the ledger rounds; 0 without one. */
+  readonly commissionTax: bigint;
   /**
-   * `amount − commission`: what the ledger credits the seller for a line of that amount (it
+   * `amount − commission − commissionTax`: what the ledger credits the seller for a line of that amount (it
    * includes the tax the seller owes when the amount includes tax).
    */
   readonly sellerReceives: bigint;
@@ -112,6 +118,14 @@ export interface PaidSellerOrder {
    */
   readonly shipping: bigint;
   readonly paidAt: Temporal.Instant;
+  /**
+   * The tax on the commission that ordering froze at placement; null: none. Required, so that a caller
+   * can never leave it out and lose the tax by accident.
+   */
+  readonly commissionTax: {
+    readonly rateBps: number;
+    readonly method: 'on-top' | 'included';
+  } | null;
   readonly lines: readonly PaidLine[];
 }
 
@@ -264,6 +278,8 @@ export interface SellerOrderDelivered {
   readonly orderId: Id<'Order'>;
   readonly sellerOrderId: Id<'SellerOrder'>;
   readonly sellerId: Id<'Seller'>;
+  /** When the buyer placed the order: the hold days in force then are the ones that apply. */
+  readonly orderedAt: Temporal.Instant;
   readonly deliveredAt: Temporal.Instant;
   readonly source: DeliverySource;
 }
@@ -308,6 +324,16 @@ export interface CommissionPayoutsFacade {
       readonly taxRateBps: number;
     },
   ): Promise<Result<OwnCommissionPreview, CommissionPayoutsFailure>>;
+
+  /** The same for up to 100 amounts in one reading, in their order: every line at the same rates. */
+  ownCommissionsOn(
+    context: CallContext,
+    request: {
+      readonly amounts: readonly bigint[];
+      readonly taxInclusive: boolean;
+      readonly taxRateBps: number;
+    },
+  ): Promise<Result<readonly OwnCommissionPreview[], CommissionPayoutsFailure>>;
 
   /**
    * Writes the ledger rows of a paid seller order (system actor only). Idempotent: a seller order

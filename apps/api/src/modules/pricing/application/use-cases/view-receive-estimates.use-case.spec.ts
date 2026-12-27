@@ -32,6 +32,8 @@ const policies = new ConfigPricingPolicyProvider(markets);
 class FakeOwnCommission implements OwnCommissionSource {
   taxRateBps: number | 'no-category' | null = 0;
   failCommission = false;
+  /** The tax on the commission, on top of it; null = none. */
+  commissionTaxBps: number | null = null;
   readonly calls: { amounts: readonly bigint[]; taxInclusive: boolean; taxRateBps: number }[] = [];
   readonly taxAsked: Id<'Offer'>[] = [];
 
@@ -52,7 +54,14 @@ class FakeOwnCommission implements OwnCommissionSource {
       amounts.map((amount) => {
         const base = taxInclusive ? (amount * 10000n) / BigInt(10000 + taxRateBps) : amount;
         const commission = (base * 1500n + 5000n) / 10000n;
-        return { commission, sellerReceives: amount - commission };
+        const commissionTax =
+          this.commissionTaxBps === null
+            ? 0n
+            : (commission * BigInt(this.commissionTaxBps) + 5000n) / 10000n;
+        return {
+          ...{ commission, commissionTaxRateBps: this.commissionTaxBps, commissionTax },
+          sellerReceives: amount - commission - commissionTax,
+        };
       }),
     );
   }
@@ -124,10 +133,35 @@ describe.each(['AU', 'ZZ'] as const)('pricing.view-receive-estimates in market %
     expect(ownCommission.taxAsked).toEqual([offerId]);
   });
 
-  it('never answers the rate', async () => {
+  it('answers the tax on the commission when one applies, and none before', async () => {
+    const { view, v1, ownCommission } = setup();
+    const lineOf = async () => {
+      const answer = await view(`${v1}:1590`);
+      if (!answer.ok) throw new Error('refused');
+      return answer.value;
+    };
+    const before = await lineOf();
+    expect(before.lines[0]).toMatchObject({
+      commissionTaxRateBps: null,
+      commissionTaxMinor: '0',
+    });
+    ownCommission.commissionTaxBps = 1000;
+    const after = await lineOf();
+    const [line] = after.lines;
+    expect(line!.commissionTaxRateBps).toBe(1000);
+    expect(BigInt(line!.commissionTaxMinor)).toBeGreaterThan(0n);
+    expect(
+      BigInt(line!.commissionMinor) +
+        BigInt(line!.commissionTaxMinor) +
+        BigInt(line!.youReceiveMinor),
+    ).toBe(1590n);
+  });
+
+  it('never answers the rate of the commission; the rate of its tax is public', async () => {
     const { view, v1 } = setup();
     const answer = await view(`${v1}:1000`);
-    expect(JSON.stringify(answer)).not.toMatch(/rate|bps/i);
+    const text = JSON.stringify(answer).replaceAll('"commissionTaxRateBps":null', '');
+    expect(text).not.toMatch(/rate|bps/i);
   });
 
   it.each([

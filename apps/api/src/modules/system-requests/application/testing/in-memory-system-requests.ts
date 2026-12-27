@@ -180,6 +180,19 @@ export class InMemoryRequests implements RequestRepository {
     );
   }
 
+  findOpenChange(market: MarketContext, subjectKind: string, subjectRef: string, changeId: string) {
+    const found = this.rows.findLast(
+      (row) =>
+        row.market === market.marketId &&
+        row.subjectKind === subjectKind &&
+        row.subjectRef === subjectRef &&
+        row.mode === 'review' &&
+        row.status === 'open' &&
+        row.after.id === changeId,
+    );
+    return Promise.resolve(found === undefined ? null : this.plain(found));
+  }
+
   release(market: MarketContext, newer: Id<'SystemRequest'>) {
     const at = this.index(market, newer);
     if (at < 0 || this.rows[at]!.status !== 'reverted') {

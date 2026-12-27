@@ -157,6 +157,7 @@ function moveOf(mailId: string, texts: MailTexts): KeyMove {
 /** Mails made after the parts: no translation of them was ever one text. */
 const NEVER_ONE_TEXT: readonly string[] = [
   'notifications.points-ending',
+  'notifications.terms-change',
   'notifications.credit-settled',
 ];
 

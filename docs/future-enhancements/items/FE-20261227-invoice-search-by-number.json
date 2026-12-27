@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261227-invoice-search-by-number",
+  "area": "admin",
+  "title": "Search the Invoices list by invoice number",
+  "desc": "Sales > Invoices has the column Invoice number (tax PR 3.1), but the search does not take one: every seller has the same numbers. Accept a number together with the store, or show all sellers' documents of that number.",
+  "src": "tax PR 3.1",
+  "date": "2026-12-27",
+  "trig": "After invoices are switched on",
+  "prio": "پایین",
+  "status": "موکول"
+}

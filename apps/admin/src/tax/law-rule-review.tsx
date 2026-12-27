@@ -50,7 +50,14 @@ export function LawRuleReview({
   // Records are deleted for good: said as a warning, not in passing. A mark that exists keeps its end.
   const shorter = differs(-1);
   const deletes = shorter && rule.rule !== 'email-mark';
-  const effect = t(`rule.${rule.rule}.${shorter ? 'effect-shorter' : 'effect'}`);
+  // Each choice of these two rules does something else to sellers or buyers.
+  const choice =
+    rule.rule === 'seller-terms-acceptance'
+      ? `effect-${after.whenNew}`
+      : rule.rule === 'buyer-terms-notice'
+        ? `effect-${after.whenTermsChange}`
+        : 'effect';
+  const effect = t(`rule.${rule.rule}.${shorter ? 'effect-shorter' : choice}`);
   const heldAtStart =
     rule.hold?.held === true &&
     (rule.hold.until === null || Date.parse(rule.hold.until) > Date.parse(startsAt ?? page.now));

@@ -59,6 +59,21 @@ const show = (
 ) => render(wrap(<DocumentsCard order={detail} documents={documents} zone={zone} />));
 
 describe('documents card', () => {
+  it('links the invoice that was issued for a seller, and announces none before', () => {
+    const issued = row('AUD', { documentNumber: 'INV-000012' });
+    const other = row('AUD', { documentId: 'b2', reference: 'MP-7K3D-9QXA-2' });
+    show(order(), { confirmations: [issued, other], creditNotes: [] });
+    const links = screen.getAllByRole('link', { name: /^View invoice/ });
+    expect(
+      links.map((link) => [link.getAttribute('aria-label'), link.getAttribute('href')]),
+    ).toEqual([
+      [
+        'View invoice INV-000012 of MP-7K3D-9QXA-1',
+        `/orders/${ORDER}/invoices#${issued.sellerOrderId}`,
+      ],
+    ]);
+  });
+
   it.each([
     ['AUD', 'Australia/Brisbane', '13 Oct 2026, 11:05 am AEST', '$4.00'],
     ['NZD', 'Pacific/Auckland', '13 Oct 2026, 2:05 pm NZDT', 'NZD 4.00'],

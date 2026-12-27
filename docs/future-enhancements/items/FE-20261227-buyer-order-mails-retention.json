@@ -3,7 +3,7 @@
   "area": "infra",
   "title": "مدت نگهداری رکورد ایمیل‌های سفارش خریدار",
   "desc": "جدول notifications.buyer_order_mails برای هر ایمیل سفارش یک ردیف نگه می‌دارد و هنوز مدت نگهداری ندارد. یک پاک‌سازی دوره‌ای، بر پایهٔ مهلت اعتراض بانک‌ها، ردیف‌های قدیمی را حذف کند.",
-  "src": "Accounting PR 3.1؛ docs/design/data/commission-payouts.md 3.18",
+  "src": "Accounting PR 3.1؛ docs/design/data/commission-payouts.md 3.20",
   "date": "2026-12-27",
   "trig": "پیش از یک میلیون ایمیل سفارش یا هنگام تعیین مدت نگهداری سوابق پرداخت",
   "prio": "پایین",

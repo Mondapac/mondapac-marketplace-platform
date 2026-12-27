@@ -8,6 +8,10 @@ import {
 } from '../../src/modules/reporting/application/backfill-history';
 import { FactRecorder } from '../../src/modules/reporting/application/fact-recorder';
 import type {
+  BackfillHistory,
+  BackfillKind,
+} from '../../src/modules/reporting/application/ports/backfill-progress-store';
+import type {
   ReportSources,
   SellerOrderSourceRef,
   SourceWindow,
@@ -506,6 +510,45 @@ describe.each(TEST_MARKETS)('reporting reconcile in market %s (database)', (code
         progress: new PrismaBackfillProgressStore(db.service, () => Temporal.Now.instant()),
         facts: new PrismaFactStore(db.service, () => Temporal.Now.instant()),
       };
+    });
+
+    it('says of a history whether every pass is finished, and whether a fact failed', async () => {
+      const ask = (kinds: readonly BackfillKind[], target = market) =>
+        db.unitOfWork.run<BackfillHistory, never>(target, async () =>
+          ok(await backfill.progress.historyOf(target, kinds)),
+        );
+      const row = (kind: BackfillKind, finished: boolean, failed: number) =>
+        owner.query(
+          `INSERT INTO reporting.backfill_progress (market_id, tenant_id, kind, until, pages,
+             failed_facts, started_at, updated_at, finished_at)
+           VALUES ($1, $2, $3, $4, 1, $5, $4, $4, $6)`,
+          [
+            market.marketId,
+            market.tenantId,
+            kind,
+            new Date(T0.epochMilliseconds),
+            failed,
+            finished ? new Date(T0.epochMilliseconds) : null,
+          ],
+        );
+      const kinds = ['tax-sales', 'tax-refunds'] as const;
+      // A pass that never started has no row: that is not "finished".
+      expect(await ask(kinds)).toEqual(ok('running'));
+      await row('tax-sales', true, 0);
+      expect(await ask(kinds)).toEqual(ok('running'));
+      await row('tax-refunds', false, 0);
+      expect(await ask(kinds)).toEqual(ok('running'));
+      await owner.query(
+        `UPDATE reporting.backfill_progress SET finished_at = updated_at
+          WHERE market_id = $1 AND kind = 'tax-refunds'`,
+        [market.marketId],
+      );
+      expect(await ask(kinds)).toEqual(ok('complete'));
+      expect(await ask(kinds, other)).toEqual(ok('running'));
+      // Of a pass nobody asked about.
+      await row('refunds', true, 2);
+      expect(await ask(kinds)).toEqual(ok('complete'));
+      expect(await ask([...kinds, 'refunds'])).toEqual(ok('failed'));
     });
 
     it('goes on from the saved cursor run after run, up to the instant it started', async () => {

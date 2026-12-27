@@ -32,7 +32,7 @@ export interface SellerPlan {
  */
 export function settlementOf(
   nets: readonly SellerOrderNet[],
-  position: SellerPayoutPosition,
+  position: Pick<SellerPayoutPosition, 'takenAmounts' | 'nettedTotal' | 'lateTransfers'>,
   currency: string,
 ): { readonly receivable: bigint; readonly credit: bigint } {
   let owed = position.lateTransfers.get(currency) ?? 0n;
@@ -110,9 +110,10 @@ export type GateAnswer =
 
 /**
  * The checks that must pass before money goes to the seller (design 4.6): the seller may sell
- * (approved, not suspended), Stripe can pay the seller's account, and the prerequisites that have
- * a source. Every answer comes from another module, so none of this runs inside a unit; an answer
- * that is not a clear one is `unavailable` and nothing is decided on it.
+ * (approved, not suspended), Stripe can pay the seller's account, the seller owner is protected by a
+ * second factor, and the register confirms the business number. Every answer comes from another
+ * module, so none of this runs inside a unit; an answer that is not a clear one is `unavailable` and
+ * nothing is decided on it.
  */
 export async function gateSeller(
   deps: PayoutDependencies,
@@ -128,11 +129,16 @@ export async function gateSeller(
   if (ready.get(sellerId) !== true) return { kind: 'blocked', reason: 'account-not-ready' };
 
   const prerequisites = await deps.prerequisites.check(context, sellerId);
-  if (prerequisites === 'unavailable') return { kind: 'unavailable' };
-  if (prerequisites === 'second-factor-required') {
-    return { kind: 'blocked', reason: 'second-factor-required' };
+  switch (prerequisites) {
+    case 'ok':
+      return { kind: 'open' };
+    case 'second-factor-required':
+    case 'business-id-recheck':
+      return { kind: 'blocked', reason: prerequisites };
+    default:
+      // `unavailable`, and any answer this code does not know: only a clear `ok` opens the gate.
+      return { kind: 'unavailable' };
   }
-  return { kind: 'open' };
 }
 
 /** The start of "today" in the Market's zone, for the day's total against the alert level. */

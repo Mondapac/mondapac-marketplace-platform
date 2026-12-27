@@ -57,6 +57,7 @@ const NOTICE: OrderNotice = {
   orderId: ORDER,
   reference: REFERENCE,
   accountId: ACCOUNT,
+  placedAt: Temporal.Instant.from('2026-10-17T10:00:00Z'),
   sellerOrders: [
     {
       sellerOrderId: id<'SellerOrder'>(0x21),

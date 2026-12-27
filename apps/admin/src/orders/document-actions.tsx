@@ -1,6 +1,6 @@
 'use client';
 
-import { BackLink, Button } from '@mondapac/ui';
+import { BackLink, Button, PageHeader } from '@mondapac/ui';
 import { useEffect } from 'react';
 
 /**
@@ -34,6 +34,7 @@ export function DocumentActions({
   printLabel,
   pdfLabel,
   fileName,
+  title,
 }: {
   readonly backHref: string;
   readonly backLabel: string;
@@ -41,6 +42,8 @@ export function DocumentActions({
   readonly pdfLabel: string;
   /** The PDF's file name without the extension (`order-confirmation-MP-7K3D-9QXA`). */
   readonly fileName: string;
+  /** The page's own title, when the document does not carry it: it takes the buttons beside it. */
+  readonly title?: string;
 }) {
   useEffect(() => {
     const url = new URL(window.location.href);
@@ -71,17 +74,29 @@ export function DocumentActions({
       after();
     };
   }, []);
+  const buttons = (
+    <>
+      <Button variant="secondary" onClick={() => printAs(null)}>
+        {printLabel}
+      </Button>
+      <Button variant="secondary" onClick={() => printAs(fileName)}>
+        {pdfLabel}
+      </Button>
+    </>
+  );
+  const back = <BackLink href={backHref} label={backLabel} />;
+  if (title !== undefined) {
+    return (
+      <div className="flex flex-col gap-3 print:hidden">
+        {back}
+        <PageHeader title={title} actions={buttons} />
+      </div>
+    );
+  }
   return (
     <div className="flex flex-wrap items-center gap-3 print:hidden">
-      <BackLink href={backHref} label={backLabel} />
-      <div className="ms-auto flex flex-wrap gap-2">
-        <Button variant="secondary" onClick={() => printAs(null)}>
-          {printLabel}
-        </Button>
-        <Button variant="secondary" onClick={() => printAs(fileName)}>
-          {pdfLabel}
-        </Button>
-      </div>
+      {back}
+      <div className="ms-auto flex flex-wrap gap-2">{buttons}</div>
     </div>
   );
 }

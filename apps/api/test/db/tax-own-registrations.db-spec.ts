@@ -16,6 +16,7 @@ import type { TaxDependencies } from '../../src/modules/tax/application/tax-depe
 import { CreateOwnRegistration } from '../../src/modules/tax/application/use-cases/create-own-registration.use-case';
 import { DiscardOwnRegistration } from '../../src/modules/tax/application/use-cases/discard-own-registration.use-case';
 import { ListOwnRegistrations } from '../../src/modules/tax/application/use-cases/list-own-registrations.use-case';
+import { ReadOwnRegistrations } from '../../src/modules/tax/application/use-cases/read-own-registrations.use-case';
 import { ReadOwnTaxStatus } from '../../src/modules/tax/application/use-cases/read-own-tax-status.use-case';
 import { RecordOwnRegistration } from '../../src/modules/tax/application/use-cases/record-own-registration.use-case';
 import { WithdrawOwnRegistration } from '../../src/modules/tax/application/use-cases/withdraw-own-registration.use-case';
@@ -175,6 +176,7 @@ describe.each(TEST_MARKETS)('the own registration of Mondapac in market %s (data
   const status = async (context = system) => {
     const read = await new OwnTaxStatusFacadeImplementation(
       new ReadOwnTaxStatus(gate, deps),
+      new ReadOwnRegistrations(gate, deps),
     ).ownTaxStatus(context);
     if (!read.ok) throw new Error(read.error.code);
     return read.value;

@@ -13,18 +13,14 @@ import { parseOrderId, viewAnyOrder, type ReadFailure } from './read-flow';
 
 // The order document of a paid order (tax step 4), for the customer (own orders), the seller (own
 // seller orders) and an admin, each through the same read as its order page, so ownership is the
-// page's. It holds ids, codes, money and instants only: no address, name or email. Switched on, `tax.invoice.enabled` asks for a numbered tax invoice that cannot be issued
-// yet (no gap-free numbering, AG-11): the document fails closed instead of carrying no number.
+// page's. It holds ids, codes, money and instants only: no address, name or email. It is an order
+// confirmation, never an invoice: those are issued apart (invoicing-flow.ts).
 
 export type DocumentFailure =
   | ReadFailure
   | FulfilmentFailure
   /** The order is not paid: there is nothing to document yet. */
-  | { readonly code: 'ordering.document-not-available' }
-  /** `tax.invoice.enabled` is on, but invoice numbering is not built (AG-11). */
-  | { readonly code: 'ordering.invoice-numbering-unavailable' };
-
-const NUMBERING: DocumentFailure = { code: 'ordering.invoice-numbering-unavailable' };
+  | { readonly code: 'ordering.document-not-available' };
 
 /** The customer's own paid order (the same read as the order page, without the address). */
 export async function ownOrderDocument(
@@ -33,7 +29,6 @@ export async function ownOrderDocument(
   accountId: Id<'Account'>,
   input: { readonly orderId: unknown },
 ): Promise<Result<OrderDocumentView, DocumentFailure>> {
-  if (deps.policy.invoicesEnabled(context.market)) return err(NUMBERING);
   const orderId = parseOrderId(input?.orderId);
   if (!orderId.ok) return orderId;
   const read = await deps.unitOfWork.run<OrderState, ReadFailure>(
@@ -55,7 +50,6 @@ export async function anyOrderDocument(
   context: CallContext,
   input: { readonly orderId: unknown },
 ): Promise<Result<OrderDocumentView, DocumentFailure>> {
-  if (deps.policy.invoicesEnabled(context.market)) return err(NUMBERING);
   const read = await viewAnyOrder(deps, context, input);
   if (!read.ok) return read;
   const document = orderDocument(read.value);
@@ -68,7 +62,6 @@ export async function ownSellerOrderDocument(
   context: CallContext,
   input: { readonly sellerOrderId: unknown },
 ): Promise<Result<OrderDocumentView, DocumentFailure>> {
-  if (deps.policy.invoicesEnabled(context.market)) return err(NUMBERING);
   const read = await viewSellerOrder(deps, context, input);
   return read.ok ? ok(sellerOrderDocument(read.value)) : read;
 }

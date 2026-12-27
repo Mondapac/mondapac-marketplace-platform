@@ -18,7 +18,6 @@ import {
   OrderAcceptanceHoursChanged,
   ReviewsTeamGroupChanged,
   StoreHoursBusyStepsChanged,
-  TaxSellerThresholdChanged,
   type NUMBER_SETTING_TARGET_IDS,
   type TEXT_SETTING_TARGET_IDS,
   type SETTING_TARGET_IDS,
@@ -70,7 +69,6 @@ import {
   SELLER_SIGN_UP_CODE,
   SETTING_DEFINITIONS,
   TAX_CONTROL_CODES,
-  TAX_SELLER_THRESHOLD_CODE,
   targetOf,
   AI_DESCRIPTION_WRITER_CODE,
   OFFER_REVIEW_CODES,
@@ -187,12 +185,6 @@ export function changeEntry(
     return MonthlyRevenueTargetChanged.entry('monthly-revenue-target', {
       before: { target: targetOf(was) },
       after: { target: targetOf(next), version },
-    });
-  }
-  if (definition.code === TAX_SELLER_THRESHOLD_CODE) {
-    return TaxSellerThresholdChanged.entry('tax-seller-threshold', {
-      before: { threshold: targetOf(was) },
-      after: { threshold: targetOf(next), version },
     });
   }
   if (TEXT_VALUE_CODES.includes(definition.code) || FOOD_TEXT_CODES.includes(definition.code)) {

@@ -56,14 +56,11 @@ Sometimes we cannot name a day. Then the page shows none, and we email you when 
 **Your seller account** lists what you can already do. Customers cannot see your store while you wait. After we approve your store, each product still needs our review before customers can see it.
 
 - <i class="i-shield-check"></i> **Turn on two-step sign-in.** You need it later to connect your bank account. See [Your profile, security and sessions](/seller/settings/profile-and-security/).
-
-:::note[Off by default]
-The three steps below are built but switched off. Until we switch them on, the page and the menu do not show them.
-:::
-
 - <i class="i-package"></i> **Prepare your first products,** up to 20. You send them for review after we approve your store. See [Add a product](/seller/catalogue/add-a-product/).
 - <i class="i-clock"></i> **Set your opening hours.** See [Store hours](/seller/settings/store-hours/).
 - <i class="i-store"></i> **Add your logo and a short text** for your store page. See [Store profile](/seller/settings/store-profile/).
+
+If your application is not finished, or we reject it, we do not keep all this for ever. We delete an unfinished application 6 months after you last worked on it, and a rejected one after 12 months, with its drafts, photos and your account. An application that waits for our answer is never deleted. You can sign up again with the same email address.
 
 A step that is done has a tick. The same pages are in the menu: **Products**, **Opening hours** and **Store profile**. The rest of the menu comes when you are approved.
 

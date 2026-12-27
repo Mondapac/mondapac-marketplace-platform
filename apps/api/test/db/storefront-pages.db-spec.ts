@@ -1,10 +1,9 @@
 import { canonicalJson, ok, Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
-import { anonymousActor } from '@mondapac/shared-kernel/contexts';
 import { FixedClock, testCallContext } from '@mondapac/shared-kernel/testing';
 import { Client } from 'pg';
 import type { PageRecord } from '../../src/modules/storefront/application/ports/page.repository';
-import { ViewLegalPageVersion } from '../../src/modules/storefront/application/use-cases/view-legal-page-version.use-case';
+import { ViewLegalPageVersionSystem } from '../../src/modules/storefront/application/use-cases/view-legal-page-version-system.use-case';
 import { PrismaPageRepository } from '../../src/modules/storefront/infrastructure/prisma-page.repository';
 import { createUseCaseGate } from '../../src/platform/authz/use-case-gate';
 import { sha256ContentHash } from '../../src/platform/hashing/content-hash';
@@ -274,13 +273,14 @@ describe.each(TEST_MARKETS)('storefront page store in market %s (database)', (co
 
   it('hashes the published legal page from its stored row, for its own Market', async () => {
     const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
-    const view = new ViewLegalPageVersion(
+    const view = new ViewLegalPageVersionSystem(
       createUseCaseGate(markets, { check: () => Promise.resolve({ allowed: true }) }),
       { unitOfWork: db.unitOfWork, pages, clock: new FixedClock(T0.add({ hours: 1 })) } as never,
     );
-    const read = async (target: MarketContext) => {
-      const answer = await view.execute(testCallContext(target, anonymousActor(target)), {
+    const read = async (target: MarketContext, at?: Temporal.Instant) => {
+      const answer = await view.execute(testCallContext(target, 'system'), {
         key: 'seller-terms',
+        ...(at === undefined ? {} : { at }),
       });
       if (!answer.ok) throw new Error('refused');
       return answer.value;
@@ -321,6 +321,13 @@ describe.each(TEST_MARKETS)('storefront page store in market %s (database)', (co
       textHash: sha256ContentHash(new TextEncoder().encode(canonical.value)),
     });
     expect(await read(other)).toEqual(elsewhere);
+
+    // What people read at an instant stays the answer after the next version.
+    const secondId = await draft(stored!.id, 2);
+    await value(market, () => pages.publishDraft(market, stored!.id, secondId, stamp(3)));
+    const versionAt = async (minutes: number) =>
+      (await read(market, T0.add({ minutes })))?.versionNo ?? null;
+    expect(await Promise.all([59, 60, 179, 180].map(versionAt))).toEqual([null, 1, 1, 2]);
   });
 
   it('answers the address of the landing pages buyers can open, in their own Market', async () => {

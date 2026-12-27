@@ -32,6 +32,14 @@ export interface SellerAcceptanceRepository {
     versionNo: number,
   ): Promise<SellerAcceptanceRecord | null>;
 
+  /** Of these sellers, those that accepted one version of a document. At most 100 ids. */
+  acceptedBy(
+    market: MarketContext,
+    sellerIds: readonly Id<'Seller'>[],
+    document: SellerDocument,
+    versionNo: number,
+  ): Promise<ReadonlySet<Id<'Seller'>>>;
+
   /** Those of `ids` that are this seller's. */
   findByIds(
     market: MarketContext,

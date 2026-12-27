@@ -5,16 +5,22 @@ import type {
   AdminConsentChange,
   AdminConsentHistoryRequest,
   AdminConsentState,
+  AdminCustomerConsent,
   CustomerConsentFailure,
 } from '../contracts/customer-consent.facade';
 import { kindsOf, MARKETING_CHANNELS, type MarketingChannel } from '../domain/marketing-consent';
 import type { LegalDependencies } from './legal-dependencies';
+import type { BuyerTermsRepository } from './ports/buyer-terms.repository';
 
 // The admin's reads of one customer's marketing consent (customers management phase 2b): the
 // current state of every channel and the history of changes with their source. Read only. A
 // platform admin not acting as anyone; the gate checks `legal.customer-consent.view`.
 
 type Dependencies = Pick<LegalDependencies, 'unitOfWork' | 'consents'>;
+
+export interface AdminConsentDependencies extends Dependencies {
+  readonly buyerTerms: BuyerTermsRepository;
+}
 
 /** The largest page an admin's read answers (an export reads 10,000 and one more). */
 const MAX_WINDOW = 10_001;
@@ -23,10 +29,10 @@ const isChannel = (value: string): value is MarketingChannel =>
   (MARKETING_CHANNELS as readonly string[]).includes(value);
 
 export async function readAdminCustomerConsent(
-  deps: Dependencies,
+  deps: AdminConsentDependencies,
   context: CallContext,
   accountId: Id<'Account'>,
-): Promise<Result<{ readonly channels: readonly AdminConsentState[] }, CustomerConsentFailure>> {
+): Promise<Result<AdminCustomerConsent, CustomerConsentFailure>> {
   if (!isPlatformAdminActor(context.actor)) return err({ code: 'access.denied' });
   const read = await deps.unitOfWork.run(
     context.market,
@@ -44,12 +50,23 @@ export async function readAdminCustomerConsent(
           changedAt: record?.changedAt.toString() ?? null,
         });
       }
-      return ok(states);
+      const terms = await deps.buyerTerms.latestOf(context.market, accountId);
+      return ok({
+        channels: states,
+        terms:
+          terms === null
+            ? null
+            : {
+                versionNo: terms.versionNo,
+                act: terms.act,
+                acceptedAt: terms.acceptedAt.toString(),
+              },
+      });
     },
     { readOnly: true },
   );
   if (!read.ok) return err({ code: 'access.unavailable' });
-  return ok({ channels: read.value });
+  return ok(read.value);
 }
 
 export async function readAdminConsentHistory(

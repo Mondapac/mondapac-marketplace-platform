@@ -36,8 +36,6 @@ const waiting: TaxProposal[] = [
 ];
 const settings: TaxSettings = {
   settings: [
-    row('tax-seller-threshold', zz ? 'EUR:4000000' : 'AUD:7500000'),
-    row('tax-seller-warning-percent', '80'),
     row('tax-report-period', 'quarter'),
     row('tax-difference-days', '14'),
     row('tax-second-admin', variant === 'waiting' ? 'on' : 'off'),

@@ -8,10 +8,14 @@ import {
 } from '../domain/payout';
 import { listedState, type ListedState } from '../domain/admin-payout-list';
 import { sellerVisibleHoldReason, type SellerVisibleHoldReason } from '../domain/payout-hold';
-import { isKnownZone, latestSlot, nextSlotAfter } from '../domain/payout-schedule';
+import { isKnownZone, nextDatedSlot, UnusablePayoutTermsError } from '../domain/payout-schedule';
+import type { DatedPayoutTerms } from '../domain/payout-settings';
+import type { PayoutTerms } from '../domain/payout-terms';
+import type { PayoutCursor } from './ports/payout-cursor.repository';
 import type { MoneyView } from './payout-admin-flow';
 import type { PayoutDependencies } from './payout-dependencies';
 import { planSeller } from './payout-planning';
+import { reopenedSlot, waitingSlot } from './payout-slot';
 import { stillToGo } from './split-flow';
 import { sellerIdOf } from './rate-flow';
 
@@ -56,7 +60,34 @@ const LASTING_REASONS: readonly BlockReason[] = [
   'cooling-off',
   'payouts-paused',
   'second-factor-required',
+  'business-id-recheck',
 ];
+
+/** When the next payout is looked at, and its terms; null: no usable schedule or terms. */
+function slotsOf(
+  dated: DatedPayoutTerms,
+  zone: string,
+  cursor: PayoutCursor | null,
+  reopened: Temporal.Instant | null,
+  now: Temporal.Instant,
+): { readonly slotAt: Temporal.Instant; readonly terms: PayoutTerms } | null {
+  try {
+    const waiting = cursor === null ? null : waitingSlot(dated, zone, cursor, reopened, now);
+    if (waiting === null) {
+      const slotAt = nextDatedSlot(dated, zone, now);
+      const terms = dated.at(slotAt);
+      return terms === null ? null : { slotAt, terms };
+    }
+    const terms = dated.atWaited(waiting.place, waiting.slot);
+    if (terms === null) return null;
+    // A slot that has come and waits (for money, say, or again after a refusal) is looked at from now on.
+    const at = cursor?.nextSlotAt ?? now;
+    return { slotAt: Temporal.Instant.compare(at, now) > 0 ? at : now, terms };
+  } catch (error) {
+    if (error instanceof UnusablePayoutTermsError) return null;
+    throw error;
+  }
+}
 
 /** The signed-in seller's estimated next payout. An estimate, not a promise. */
 export async function viewNextPayout(
@@ -79,8 +110,8 @@ export async function viewNextPayout(
   return deps.unitOfWork.run<NextPayoutView, SellerPayoutFailure>(
     market,
     async () => {
-      const terms = await deps.terms.resolve(market, sellerId);
-      if (!terms.ok) return err({ code: 'commission-payouts.terms-unavailable' } as const);
+      const dated = await deps.terms.read(market, sellerId);
+      if (dated === null) return err({ code: 'commission-payouts.terms-unavailable' } as const);
       const [live, cursor] = [
         await deps.payouts.findLive(market, sellerId),
         await deps.cursors.find(market, sellerId),
@@ -88,17 +119,10 @@ export async function viewNextPayout(
       if (zone === null) {
         return ok({ slotAt: null, zone: null, estimatedAmount: null, blockReason: 'zone-missing' });
       }
-      const schedule = {
-        weekdays: terms.value.terms.weekdays,
-        localTime: terms.value.terms.localTime,
-      };
-      const due = cursor === null ? null : latestSlot(schedule, zone, cursor.lastSlotAt, now);
-      // A slot that has come and waits (for money, say, or again after a refusal) is looked at from
-      // now on.
-      const at = cursor?.nextSlotAt ?? null;
-      const waits = due !== null || (at !== null && Temporal.Instant.compare(at, now) <= 0);
-      const next = waits ? (at ?? now) : nextSlotAfter(schedule, zone, now);
-      const slotAt = next !== null && Temporal.Instant.compare(next, now) < 0 ? now : next;
+      const reopened = cursor === null ? null : await reopenedSlot(deps, market, cursor);
+      const slots = slotsOf(dated, zone, cursor, reopened, now);
+      if (slots === null) return err({ code: 'commission-payouts.terms-unavailable' } as const);
+      const { slotAt, terms } = slots;
       if (live !== null) {
         // A payout in several transfers: what is still to come of it, and never how it is cut.
         const { payouts } = await stillToGo(deps, market, live, []);
@@ -115,7 +139,7 @@ export async function viewNextPayout(
         market,
         sellerId,
         settings.currency,
-        terms.value.terms.minimumMinor,
+        terms.minimumMinor,
         Temporal.Instant.compare(slotAt, now) > 0 ? slotAt : now,
       );
       const stored = cursor?.blockReason ?? null;

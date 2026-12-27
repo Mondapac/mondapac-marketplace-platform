@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261227-invoice-switch-in-panel",
+  "area": "admin",
+  "title": "Switch numbered invoices on and off in the panel",
+  "desc": "tax.invoice.enabled is a value of the Market file, so opening invoices needs a release beside the adviser's topic. Move it to Settings > Tax with a reason and a two-step code, and show it in the readiness list.",
+  "src": "tax PR 3.1",
+  "date": "2026-12-27",
+  "trig": "When invoices are first switched on",
+  "prio": "متوسط",
+  "status": "موکول"
+}

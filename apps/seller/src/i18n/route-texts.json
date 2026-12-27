@@ -112,7 +112,9 @@
     "identity.common",
     "order-alerts",
     "push",
+    "seller-terms",
     "sellers.address",
+    "sellers.submit",
     "sessions",
     "stock"
   ],

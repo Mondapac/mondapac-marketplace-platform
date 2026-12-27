@@ -22,10 +22,13 @@ import type {
   PayoutHoldRecord,
   PayoutHoldRepository,
 } from '../../src/modules/commission-payouts/application/ports/payout-hold.repository';
-import type {
-  PayoutTermsOverrideRecord,
-  PayoutTermsRepository,
-} from '../../src/modules/commission-payouts/application/ports/payout-terms.repository';
+import type { SellerSettingRepository } from '../../src/modules/commission-payouts/application/ports/seller-setting.repository';
+import {
+  PAYOUT_SETTINGS,
+  type DatedPayoutNumbers,
+  type PayoutSetting,
+} from '../../src/modules/commission-payouts/domain/payout-settings';
+import type { SellerSettingVersion } from '../../src/modules/commission-payouts/domain/seller-setting';
 import type { PayoutTermsPolicy } from '../../src/modules/commission-payouts/application/ports/payout-terms-policy';
 import type {
   CommissionRewardRepository,
@@ -46,27 +49,153 @@ import { PayoutTermsResolver } from '../../src/modules/commission-payouts/applic
 
 const key = (market: MarketContext, id: string) => `${market.marketId}:${id}`;
 
-export class MemoryTermsOverrides implements PayoutTermsRepository {
-  readonly rows = new Map<string, PayoutTermsOverrideRecord>();
-  find(market: MarketContext, sellerId: Id<'Seller'>) {
-    return Promise.resolve(this.rows.get(key(market, sellerId)) ?? null);
+type SellerVersion = SellerSettingVersion & { readonly marketId: string };
+
+/** The sellers' own dated values in memory, by Market; the table's checks are in the database tests. */
+export class MemorySellerSettings implements SellerSettingRepository {
+  rows: SellerVersion[] = [];
+  readonly starts = new Set<string>();
+  /** Thrown by the next write, as the database would. */
+  refusal: Error | null = null;
+  #next = 0;
+
+  /** Values in force from always, or from an instant on, as a test needs them. */
+  put(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    numbers: Partial<Record<PayoutSetting, number | null>>,
+    startsAt: Temporal.Instant | null = null,
+  ) {
+    for (const [setting, number] of Object.entries(numbers) as [PayoutSetting, number | null][]) {
+      const last = this.#of(market, sellerId)
+        .filter((row) => row.setting === setting && row.cancelled === null)
+        .at(-1);
+      if (startsAt !== null && last === undefined) this.put(market, sellerId, { [setting]: null });
+      const follows = this.#of(market, sellerId)
+        .filter((row) => row.setting === setting && row.cancelled === null)
+        .at(-1);
+      this.#next += 1;
+      this.rows.push({
+        marketId: market.marketId,
+        id: `01990000-0000-7000-8000-${String(this.#next).padStart(12, '0')}` as Id<'SellerSettingVersion'>,
+        ...{ sellerId, setting, number, startsAt },
+        noticeHours: startsAt === null ? null : 0,
+        supersedesId: startsAt === null ? null : follows!.id,
+        createdAt: startsAt ?? Temporal.Instant.fromEpochMilliseconds(0),
+        ...{ scheduledBy: null, reason: null, cancelled: null },
+      });
+    }
   }
-  insert(market: MarketContext, record: PayoutTermsOverrideRecord) {
-    if (this.rows.has(key(market, record.sellerId))) return Promise.resolve(false);
-    this.rows.set(key(market, record.sellerId), record);
+
+  #of(market: MarketContext, sellerId: Id<'Seller'>) {
+    return this.rows.filter((row) => row.marketId === market.marketId && row.sellerId === sellerId);
+  }
+  numbersOf(market: MarketContext, sellerId: Id<'Seller'>) {
+    const live = this.#of(market, sellerId).filter(({ cancelled }) => cancelled === null);
+    return Promise.resolve(
+      Object.fromEntries(
+        PAYOUT_SETTINGS.map((setting) => [
+          setting,
+          live
+            .filter((row) => row.setting === setting)
+            .map(({ startsAt, number }) => ({ startsAt, value: number })),
+        ]),
+      ) as unknown as DatedPayoutNumbers<number | null>,
+    );
+  }
+  live(market: MarketContext, sellerId: Id<'Seller'>) {
+    return Promise.resolve(
+      this.#of(market, sellerId).filter(({ cancelled }) => cancelled === null),
+    );
+  }
+  history(market: MarketContext, sellerId: Id<'Seller'>, limit: number) {
+    const decided = this.#of(market, sellerId).filter(({ startsAt }) => startsAt !== null);
+    return Promise.resolve(decided.reverse().slice(0, limit));
+  }
+  find(market: MarketContext, id: Id<'SellerSettingVersion'>) {
+    return Promise.resolve(
+      this.rows.find((row) => row.marketId === market.marketId && row.id === id) ?? null,
+    );
+  }
+  add(market: MarketContext, versions: readonly SellerSettingVersion[]) {
+    if (this.refusal !== null) return Promise.reject(this.refusal);
+    this.rows.push(...versions.map((version) => ({ ...version, marketId: market.marketId })));
+    return Promise.resolve();
+  }
+  cancel(
+    market: MarketContext,
+    id: Id<'SellerSettingVersion'>,
+    cancelled: NonNullable<SellerSettingVersion['cancelled']>,
+  ) {
+    if (this.refusal !== null) return Promise.reject(this.refusal);
+    const row = this.rows.find((other) => other.marketId === market.marketId && other.id === id);
+    if (row === undefined || row.cancelled !== null) return Promise.resolve(false);
+    this.rows = this.rows.map((other) => (other === row ? { ...row, cancelled } : other));
     return Promise.resolve(true);
   }
-  replace(market: MarketContext, record: PayoutTermsOverrideRecord, expectedVersion: number) {
-    const stored = this.rows.get(key(market, record.sellerId));
-    if (stored === undefined || stored.version !== expectedVersion) return Promise.resolve(false);
-    this.rows.set(key(market, record.sellerId), record);
-    return Promise.resolve(true);
+  startedUnrecorded(market: MarketContext, now: Temporal.Instant, limit: number) {
+    const started = this.rows.filter(
+      ({ marketId, id, startsAt, cancelled }) =>
+        marketId === market.marketId &&
+        startsAt !== null &&
+        cancelled === null &&
+        !this.starts.has(id) &&
+        Temporal.Instant.compare(startsAt, now) <= 0,
+    );
+    return Promise.resolve(started.slice(0, limit));
   }
-  remove(market: MarketContext, sellerId: Id<'Seller'>, expectedVersion: number) {
-    const stored = this.rows.get(key(market, sellerId));
-    if (stored === undefined || stored.version !== expectedVersion) return Promise.resolve(false);
-    this.rows.delete(key(market, sellerId));
-    return Promise.resolve(true);
+  recordStart(_market: MarketContext, id: Id<'SellerSettingVersion'>) {
+    const first = !this.starts.has(id);
+    this.starts.add(id);
+    return Promise.resolve(first);
+  }
+  recent(market: MarketContext, since: Temporal.Instant) {
+    const late = (at: Temporal.Instant) => Temporal.Instant.compare(at, since) >= 0;
+    return Promise.resolve(
+      this.rows.filter(
+        ({ marketId, startsAt, cancelled }) =>
+          marketId === market.marketId &&
+          startsAt !== null &&
+          (cancelled === null ? late(startsAt) : late(cancelled.at)),
+      ),
+    );
+  }
+  waiting(market: MarketContext, setting: PayoutSetting, now: Temporal.Instant) {
+    return Promise.resolve(
+      this.rows
+        .filter(
+          (row) =>
+            row.marketId === market.marketId &&
+            row.setting === setting &&
+            row.cancelled === null &&
+            row.startsAt !== null &&
+            Temporal.Instant.compare(row.startsAt, now) > 0,
+        )
+        .sort((a, b) => a.sellerId.localeCompare(b.sellerId))
+        .map((version) => ({
+          version,
+          before: this.rows.find(({ id }) => id === version.supersedesId)?.number ?? null,
+        })),
+    );
+  }
+
+  keepingOwn(market: MarketContext, setting: PayoutSetting, at: Temporal.Instant) {
+    const sellers = new Set(
+      this.rows.filter(({ marketId }) => marketId === market.marketId).map((row) => row.sellerId),
+    );
+    const keeps = [...sellers].filter((sellerId) => {
+      const live = this.#of(market, sellerId).filter(
+        (row) => row.setting === setting && row.cancelled === null,
+      );
+      const then = live
+        .filter(({ startsAt }) => startsAt === null || Temporal.Instant.compare(startsAt, at) <= 0)
+        .at(-1);
+      const later = live.filter(
+        ({ startsAt }) => startsAt !== null && Temporal.Instant.compare(startsAt, at) > 0,
+      );
+      return typeof then?.number === 'number' && later.every(({ number }) => number !== null);
+    });
+    return Promise.resolve(new Set(keeps));
   }
 }
 
@@ -149,13 +278,20 @@ export class MemoryCursors implements PayoutCursorRepository {
     due.sort((a, b) => (at(a) === at(b) ? 0 : at(a) - at(b)));
     return Promise.resolve(due.slice(0, limit));
   }
-  invalidate(market: MarketContext, sellerId: Id<'Seller'>, now: Temporal.Instant) {
-    const row = this.rows.get(key(market, sellerId));
-    if (row !== undefined) {
-      this.rows.set(key(market, sellerId), {
+  lookAgainAt(
+    market: MarketContext,
+    sellerId: Id<'Seller'> | null,
+    startsAt: Temporal.Instant,
+    now: Temporal.Instant,
+  ) {
+    for (const [at, row] of this.rows) {
+      if (!at.startsWith(`${market.marketId}:`)) continue;
+      if (sellerId !== null && row.sellerId !== sellerId) continue;
+      const isLater =
+        row.nextSlotAt !== null && Temporal.Instant.compare(row.nextSlotAt, startsAt) > 0;
+      this.rows.set(at, {
         ...row,
-        nextSlotAt: null,
-        evaluatedAt: null,
+        nextSlotAt: isLater ? startsAt : row.nextSlotAt,
         updatedAt: now,
         version: row.version + 1,
       });
@@ -450,13 +586,22 @@ export class MemoryRewards implements CommissionRewardRepository {
   }
 }
 
-/** The Market's dated commission values: empty until a test puts a version in. */
+/** The Market's dated commission and payout values: empty until a test puts a version in. */
 export class MemoryMarketCommission implements Pick<
   MarketCommissionRepository,
-  'versions' | 'disputeLeadDays'
+  'versions' | 'payoutNumbers' | 'disputeLeadDays'
 > {
   stored: StoredMarketCommission = { generalRate: [], exclusiveRule: [] };
+  payout: Partial<Record<PayoutSetting, readonly DatedValue<number>[]>> = {};
   leadDays: readonly DatedValue<number>[] = [];
+
+  payoutNumbers() {
+    return Promise.resolve(
+      Object.fromEntries(
+        PAYOUT_SETTINGS.map((setting) => [setting, this.payout[setting] ?? []]),
+      ) as unknown as DatedPayoutNumbers<number>,
+    );
+  }
 
   versions(): Promise<StoredMarketCommission> {
     return Promise.resolve(this.stored);
@@ -467,10 +612,12 @@ export class MemoryMarketCommission implements Pick<
 }
 
 export function payoutStores(policy: PayoutTermsPolicy) {
-  const termsOverrides = new MemoryTermsOverrides();
+  const sellerSettings = new MemorySellerSettings();
+  const marketNumbers = new MemoryMarketCommission();
   return {
-    termsOverrides,
-    terms: new PayoutTermsResolver(policy, termsOverrides),
+    sellerSettings,
+    marketNumbers,
+    terms: new PayoutTermsResolver(policy, marketNumbers, sellerSettings),
     anchors: new MemoryAnchors(),
     holds: new MemoryHolds(),
     disputes: new MemoryDisputeDecisions(),

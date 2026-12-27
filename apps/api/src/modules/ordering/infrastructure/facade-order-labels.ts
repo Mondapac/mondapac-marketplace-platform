@@ -107,6 +107,13 @@ export class FacadeOrderLabels implements OrderLabels {
     return customers;
   }
 
+  async maySeeCustomer(context: CallContext, accountId: Id<'Account'>): Promise<boolean> {
+    const answer = await this.identity.customerAccountSummaries(context, [accountId]);
+    if (answer.ok) return true;
+    if (answer.error.code === 'access.denied') return false;
+    throw new Error(`identity.customerAccountSummaries: ${answer.error.code}`);
+  }
+
   async customerAccountsMatching(
     context: CallContext,
     term: string,

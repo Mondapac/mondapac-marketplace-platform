@@ -4,6 +4,10 @@ import type {
   CommissionPreviewReader,
   MarketCommissionRepository,
 } from '../../src/modules/commission-payouts/application/ports/market-commission.repository';
+import {
+  PAYOUT_SETTINGS,
+  type DatedPayoutNumbers,
+} from '../../src/modules/commission-payouts/domain/payout-settings';
 import type {
   CommissionedSales,
   MarketCommissionVersion,
@@ -20,6 +24,21 @@ export class MemoryCommissionVersions implements MarketCommissionRepository {
 
   versions(): never {
     throw new Error('not used here');
+  }
+  payoutNumbers() {
+    const live = this.rows.filter(({ cancelled }) => cancelled === null);
+    return Promise.resolve(
+      Object.fromEntries(
+        PAYOUT_SETTINGS.map((setting) => [
+          setting,
+          live.flatMap(({ setting: other, value, startsAt }) =>
+            other === setting && value !== null && 'number' in value
+              ? [{ startsAt, value: value.number }]
+              : [],
+          ),
+        ]),
+      ) as unknown as DatedPayoutNumbers<number>,
+    );
   }
   disputeLeadDays(): never {
     throw new Error('not used here');

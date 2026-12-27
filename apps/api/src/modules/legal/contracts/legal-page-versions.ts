@@ -19,13 +19,23 @@ export interface LegalPageVersions {
   publishedVersion(context: CallContext, pageKey: string): Promise<LegalPageVersion | null>;
 }
 
+/** The same, and what people read before. */
+export interface LegalPageVersionHistory extends LegalPageVersions {
+  /** The version people read at `at`, for an acceptance recorded some time after it. The system only. */
+  versionReadAt(
+    context: CallContext,
+    pageKey: string,
+    at: Temporal.Instant,
+  ): Promise<LegalPageVersion | null>;
+}
+
 /**
  * The binding of {@link LegalPageVersions}. Storefront owns the pages and imports sellers, which
  * asks legal for the acceptance, so legal cannot import storefront (a module cycle): storefront
  * registers itself here at start-up. Until it has, a read throws.
  */
-export interface LegalPageVersionsRegistry extends LegalPageVersions {
-  register(source: LegalPageVersions): void;
+export interface LegalPageVersionsRegistry extends LegalPageVersionHistory {
+  register(source: LegalPageVersionHistory): void;
 }
 
 /** Nest token of the {@link LegalPageVersionsRegistry}, provided and exported by `LegalModule`. */

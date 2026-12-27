@@ -39,6 +39,8 @@ function paidFacts(record: SellerOrderRecord) {
     // fee (what the buyer paid, or the platform gave as free delivery) is not the seller's money.
     shipping: record.sellerOrder.deliveryQuote === null ? record.sellerOrder.shipping : 0n,
     paidAt: record.confirmedAt,
+    // Frozen at placement: null on every order placed without it, whatever applies today.
+    commissionTax: record.commissionTax,
     lines: record.lines.map((line) => ({
       orderLineId: line.id,
       // What the seller is paid for the line: after the seller's share of its discount (package

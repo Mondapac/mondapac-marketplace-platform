@@ -662,10 +662,12 @@ describe.each(['AU', 'ZZ'] as const)('admin Sales list exports in market %s', (c
       total: money(2000n),
       tax: null,
       shipping: money(0n),
+      documentNumber: null,
     };
     const confirmation: DocumentListRecord = {
       ...base,
       kind: 'order-confirmation',
+      documentNumber: 'INV-000012',
       documentId: base.sellerOrderId,
       refundId: null,
       refundReason: null,
@@ -680,18 +682,18 @@ describe.each(['AU', 'ZZ'] as const)('admin Sales list exports in market %s', (c
     documents.records = [confirmation, credit];
 
     const confirmations = await exportDocuments.execute(context, {
-      columns: 'documentId,refundId,reason,tax',
+      columns: 'documentId,refundId,reason,documentNumber,tax',
     });
     if (!confirmations.ok) throw new Error(confirmations.error.code);
     expect(confirmations.value.filename).toMatch(/^order-confirmations-\d{4}-\d{2}-\d{2}\.csv$/);
     expect(await linesOf(confirmations.value.chunks)).toEqual([
-      'Order ID,Tax,Tax currency',
-      `${base.orderId},,`,
+      'Order ID,Invoice number,Tax,Tax currency',
+      `${base.orderId},INV-000012,,`,
     ]);
 
     const notes = await exportDocuments.execute(context, {
       kind: 'credit-note',
-      columns: 'documentId,refundId,reason',
+      columns: 'documentId,refundId,reason,documentNumber',
     });
     if (!notes.ok) throw new Error(notes.error.code);
     expect(notes.value.filename).toMatch(/^credit-notes-/);

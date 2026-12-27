@@ -592,6 +592,11 @@ describe('AdminNotifications commission notice', () => {
       'general-rate',
       /A new value is in force in Commission and payouts: the general rate/,
     ],
+    [
+      'started',
+      'payout-hold-carrier',
+      /in force in Commission and payouts: the hold after courier/,
+    ],
     ['scheduled', 'dispute-lead-days', /is scheduled: the seller’s dispute deadline\./],
   ] as const)('says that a change is %s and links to the page', async (decision, setting, name) => {
     const item = notice(NEW, { kind: 'admin.commission-change', params: { decision, setting } });
@@ -608,6 +613,30 @@ describe('AdminNotifications commission notice', () => {
     const link = await screen.findByRole('link', { name });
     expect(link.getAttribute('href')).toBe('/settings/commission-payouts');
   });
+
+  it.each([
+    ['scheduled', /^A change of one seller’s payout terms is scheduled: the payout days\./],
+    ['cancelled', /^A change of one seller’s payout terms was cancelled .*: the payout days\./],
+  ] as const)(
+    'says that a change for one seller is %s and links to the seller',
+    async (decision, name) => {
+      const sellerId = '0190a000-0000-7000-8000-000000000001';
+      const params = { decision, setting: 'payout-days', sellerId };
+      const item = notice(NEW, { kind: 'admin.seller-setting-change', params });
+      counts = [{ unread: 1, newest: item }];
+      call.mockImplementation((method, path) =>
+        Promise.resolve(
+          path.endsWith('/unread-count') || method === 'POST'
+            ? answer(path, method)
+            : { ok: true as const, status: 200, body: { items: [item], next: null } },
+        ),
+      );
+      mount();
+      fireEvent.click(await screen.findByRole('button', { name: 'Notifications, 1 unread' }));
+      const link = await screen.findByRole('link', { name });
+      expect(link.getAttribute('href')).toBe(`/sellers/${sellerId}`);
+    },
+  );
 
   it('shows the bell to an admin who may change the commission', () => {
     expect(showsNoticeBell(['commission-payouts.market-commission.manage'])).toBe(true);

@@ -305,6 +305,17 @@ export interface IdentityFacade {
   ): Promise<Result<string | null, AccessDenied>>;
 
   /**
+   * The name on a customer account, for the `system` caller only (tax 3.1: the invoice of an order
+   * big enough that the law asks who bought). `null` when the account is not a customer account of the
+   * Market or has no name. Personal data: the caller seals it into the invoice and never logs it. A
+   * fault throws, so that a job tries again.
+   */
+  customerNameOf(
+    context: CallContext,
+    accountId: Id<'Account'>,
+  ): Promise<Result<string | null, AccessDenied>>;
+
+  /**
    * The addresses of the Offer review queue backlog mail (slice 8b), for the `system` caller
    * only: admins of the context's Market who hold `catalog.product.approve`, are active, have a
    * verified email and an active second factor; at most 50, by account id. `access.unavailable`

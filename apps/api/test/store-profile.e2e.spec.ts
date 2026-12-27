@@ -17,6 +17,7 @@ import { StoreProfileSave } from '../src/modules/sellers/application/use-cases/s
 import { StoreProfileSaveAbout } from '../src/modules/sellers/application/use-cases/store-profile-save-about.use-case';
 import { IdentityFakes } from './support/identity-fakes';
 import { SharedTestApps } from './support/shared-test-app';
+import { noApplicationSent } from './support/no-application-sent';
 import { panelHeaders, TEST_MARKETS } from './support/test-config';
 
 // The seller's store profile over HTTP (sellers design 3.7; slice 12 part 2): the real guards, the
@@ -731,6 +732,7 @@ describe('the seller store profile over HTTP (integration)', () => {
         await http().delete('/sellers/store-profile/banner').set(visitor),
         await http().get(`/sellers/store-profile/images/${IMAGE_ID}/small`).set(visitor),
       ];
+      const undo = code === 'AU' ? noApplicationSent(app) : () => undefined;
       const sellers = [
         await http().get('/sellers/store-profile').set(own),
         await putAbout(own, aboutBody),
@@ -739,10 +741,11 @@ describe('the seller store profile over HTTP (integration)', () => {
         await http().delete('/sellers/store-profile/logo').set(own),
         await http().get(`/sellers/store-profile/images/${IMAGE_ID}/small`).set(own),
       ];
+      undo();
 
       for (const answer of visitors) expect(answer.status).toBe(401);
       // AU requires approval, so a just-registered seller is pending and the gate refuses it
-      // (403) before the use case reads anything.
+      // (403), or the drafting contract does, because it sent no application.
       // ZZ approves at once, so the gate admits the seller and the use case runs. This suite has no
       // database for sellers' repositories, so the run fails closed with the exact answer below
       // (503, the code of the step that could not read); the admitted path is proved on PostgreSQL

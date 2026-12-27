@@ -6,6 +6,7 @@ import { pageMetadata, seoDescription } from '../../../../../../src/seo/metadata
 import {
   loadAccount,
   loadAccountOrder,
+  loadOrderInvoices,
   loadUpcomingCashback,
 } from '../../../../../../src/storefront/source.ts';
 
@@ -31,12 +32,23 @@ export async function generateMetadata({ params }: Props) {
 
 export default async function OrderDetailsPage({ params }: Props) {
   const { id } = await params;
-  const [order, cashback] = await Promise.all([loadOrder(id), loadUpcomingCashback(id)]);
+  const [order, cashback, invoices] = await Promise.all([
+    loadOrder(id),
+    loadUpcomingCashback(id),
+    loadOrderInvoices(id),
+  ]);
   if (order === 'sample') {
     const account = await loadAccount();
     if (!account.orders.some((o) => o.reference === id)) notFound();
     return <OrderDetails reference={id} />;
   }
   if (order === null) notFound();
-  return <OrderDetails reference={id} order={order} upcomingCashback={cashback} />;
+  return (
+    <OrderDetails
+      reference={id}
+      order={order}
+      upcomingCashback={cashback}
+      invoices={invoices?.length ?? 0}
+    />
+  );
 }

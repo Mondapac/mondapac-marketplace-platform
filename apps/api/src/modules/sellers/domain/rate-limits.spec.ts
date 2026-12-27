@@ -27,8 +27,8 @@ const reservation = (kind: RateReservation['kind'], count: number): RateReservat
 });
 
 describe('sellers rate limits', () => {
-  it('lists the 13 kinds of the migration, sorted (the lock order)', () => {
-    expect(RATE_COUNTER_KINDS).toHaveLength(15);
+  it('lists the 18 kinds of the migration, sorted (the lock order)', () => {
+    expect(RATE_COUNTER_KINDS).toHaveLength(18);
     expect([...RATE_COUNTER_KINDS].sort()).toEqual([...RATE_COUNTER_KINDS]);
   });
 

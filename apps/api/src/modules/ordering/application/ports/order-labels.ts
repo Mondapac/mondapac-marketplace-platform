@@ -54,6 +54,11 @@ export interface OrderLabels {
     accountIds: readonly Id<'Account'>[],
   ): Promise<ReadonlyMap<Id<'Account'>, OrderCustomer>>;
   /**
+   * Whether the caller may see customers (`identity.customer-account.view`), also when this account was
+   * erased: the same lookup, whose refusal differs from an answer without the account.
+   */
+  maySeeCustomer(context: CallContext, accountId: Id<'Account'>): Promise<boolean>;
+  /**
    * identity's `searchCustomerAccounts` (`identity.customer-account.view`): the customer accounts
    * whose name contains `term`. An admin without the key gets no accounts and `capped: false`
    * (the search then reaches store names only), not an error. PERSONAL DATA: the term is never

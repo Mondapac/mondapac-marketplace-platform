@@ -14,6 +14,7 @@ import {
   type CommissionPayoutsFacade,
 } from '../src/modules/commission-payouts';
 import { MARKET_COMMISSION_REPOSITORY } from '../src/modules/commission-payouts/application/ports/market-commission.repository';
+import { COMMISSION_TAX_RULES } from '../src/modules/commission-payouts/application/ports/commission-tax';
 import { SELLER_RATE_REPOSITORY } from '../src/modules/commission-payouts/application/ports/seller-rate.repository';
 import { OWN_COMMISSION_SOURCE } from '../src/modules/pricing/application/ports/own-commission';
 import { FacadeOwnCommission } from '../src/modules/pricing/infrastructure/facade-own-commission';
@@ -26,6 +27,7 @@ import { CLOCK } from '../src/platform/clock/clock.module';
 import { OUTBOX_WRITER } from '../src/platform/events/outbox-writer';
 import { PLATFORM_TENANT_ID } from '../src/platform/market-context/tenant';
 import { UNIT_OF_WORK } from '../src/platform/unit-of-work/unit-of-work';
+import { FakeCommissionTax } from './support/fake-commission-tax';
 import { fakeHashOf, IdentityFakes } from './support/identity-fakes';
 import {
   FakeOfferSellUnits,
@@ -69,6 +71,7 @@ describe('seller receive estimates over HTTP (offer page PR 4)', () => {
   let clock: FixedClock;
   let series: InMemoryPriceSeries;
   let offers: FakeOfferSellUnits;
+  let commissionTax: FakeCommissionTax;
   // What catalog and tax answer for the Offer: its category and that category's rate.
   let category: string | null;
   let taxRateBps: number | null;
@@ -106,6 +109,8 @@ describe('seller receive estimates over HTTP (offer page PR 4)', () => {
           .useValue({ findMany: () => Promise.resolve([]) })
           .overrideProvider(MARKET_COMMISSION_REPOSITORY)
           .useValue({ versions: () => Promise.resolve({ generalRate: [], exclusiveRule: [] }) })
+          .overrideProvider(COMMISSION_TAX_RULES)
+          .useValue(commissionTax)
           .overrideProvider(OWN_COMMISSION_SOURCE)
           .useFactory({
             factory: (payouts: CommissionPayoutsFacade) =>
@@ -220,6 +225,7 @@ describe('seller receive estimates over HTTP (offer page PR 4)', () => {
     clock = new FixedClock(START);
     series = new InMemoryPriceSeries();
     offers = new FakeOfferSellUnits();
+    commissionTax = new FakeCommissionTax();
     category = 'standard';
     taxRateBps = 1000;
   });
@@ -256,15 +262,41 @@ describe('seller receive estimates over HTTP (offer page PR 4)', () => {
             variantId: VARIANT,
             priceMinor: '2200',
             commissionMinor: expected.commission,
+            commissionTaxRateBps: null,
+            commissionTaxMinor: '0',
             youReceiveMinor: String(2200 - Number(expected.commission)),
           },
         ],
       });
-      expect(JSON.stringify(answer.body)).not.toMatch(/rate|bps/i);
+      // The tax on the commission has a public rate of its own; the seller's commission rate stays out.
+      const text = JSON.stringify(answer.body).replaceAll('"commissionTaxRateBps":null', '');
+      expect(text).not.toMatch(/rate|bps/i);
       expect(logLines.find((l) => l.msg === 'pricing.view-receive-estimates-route')).toMatchObject({
         outcome: 'ok',
         marketId: code,
       });
+    });
+
+    it('takes the tax on the commission off too, and answers nothing when it cannot be read', async () => {
+      commissionTax.terms = { rateBps: 1000, method: 'on-top' };
+      await boot();
+      await seeded(code);
+      const { commission } = EXPECTED[code]!;
+      const tax = String(Math.round(Number(commission) / 10));
+
+      const answer = await get(code, sessionOf(code));
+      expect(answer.body).toMatchObject({
+        lines: [
+          {
+            commissionMinor: commission,
+            commissionTaxRateBps: 1000,
+            commissionTaxMinor: tax,
+            youReceiveMinor: String(2200 - Number(commission) - Number(tax)),
+          },
+        ],
+      });
+      commissionTax.down = true;
+      expect((await get(code, sessionOf(code))).status).toBe(503);
     });
 
     it('refuses without a session (401), bad lines and unknown keys (400) and an unknown Offer (404)', async () => {

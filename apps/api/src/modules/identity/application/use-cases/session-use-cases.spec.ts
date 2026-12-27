@@ -200,6 +200,7 @@ describe.each(TEST_MARKETS)('session use cases in market %s', (code) => {
         confirmSellerSecondFactor: undefined as never,
         contactEmailOf: undefined as never,
         customerLanguageOf: undefined as never,
+        customerNameOf: undefined as never,
         offerReviewAlertRecipients: undefined as never,
         seoIndexingAlertRecipients: undefined as never,
         mailTextAlert: undefined as never,

@@ -33,7 +33,8 @@ Orders that are already paid keep their price.
 Open **Details** beside a size. The tab **Price** shows:
 
 - <i class="i-wallet"></i> **Customer pays:** the price, or the special price while it runs.
-- <i class="i-receipt"></i> **Platform commission:** the most that Mondapac can keep of this sale.
+- <i class="i-receipt"></i> **Commission:** the most that Mondapac can keep of this sale.
+- <i class="i-receipt"></i> **GST on commission:** off by default. You see this line only once Mondapac adds GST to its commission. See [Earnings](/seller/accounting/earnings/).
 - <i class="i-check"></i> **You receive (est.):** what is left for you. The final amount is on your payout statement.
 
 If other businesses sell the same size, you may also see the **Typical price**. It is only information. You can save a price above or below it.

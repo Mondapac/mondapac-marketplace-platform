@@ -39,6 +39,10 @@ const markets = {
     limits: { requiredMinor: 9000, buyerDetailsMinor: 50000 },
   },
 };
+const WARNING_VALUES = {
+  ...{ thresholdMinor: 7500000, warnFromPercent: 80 },
+  ...{ refunds: 'not-subtracted', projectionDays: 90 },
+};
 const pageOf = (patch: Partial<LawRules> = {}, market: keyof typeof markets = 'AU'): LawRules => ({
   now: NOW,
   currency: markets[market].currency,
@@ -102,6 +106,49 @@ const pageOf = (patch: Partial<LawRules> = {}, market: keyof typeof markets = 'A
         ...starting,
         values: { maxMessages: 2, perDays: 7, quietFrom: 1200, quietUntil: 540 },
       },
+      lastId: null,
+      hold: null,
+    },
+    {
+      rule: 'commission-tax',
+      fields: [{ name: 'commissionTax', options: ['on-top', 'included'] }],
+      inForce: { ...starting, values: { commissionTax: 'on-top' } },
+      lastId: null,
+      hold: null,
+    },
+    {
+      rule: 'seller-registration-warning',
+      fields: [
+        { name: 'thresholdMinor', min: 1, max: 1_000_000_000 },
+        { name: 'warnFromPercent', min: 50, max: 100 },
+        { name: 'refunds', options: ['not-subtracted', 'subtracted'] },
+        { name: 'projectionDays', min: 30, max: 365 },
+      ],
+      inForce: { ...starting, values: WARNING_VALUES },
+      lastId: null,
+      hold: null,
+    },
+    {
+      rule: 'seller-terms-acceptance',
+      fields: [
+        { name: 'whenNew', options: ['not-asked', 'remind-only', 'stop-sales'] },
+        { name: 'acceptDays', min: 30, max: 365 },
+        { name: 'reminderDays', min: 1, max: 29 },
+      ],
+      inForce: {
+        ...starting,
+        values: { whenNew: 'not-asked', acceptDays: 30, reminderDays: 7 },
+      },
+      lastId: null,
+      hold: null,
+    },
+    {
+      rule: 'buyer-terms-notice',
+      fields: [
+        { name: 'whenTermsChange', options: ['not-told', 'email'] },
+        { name: 'noticeDays', min: 14, max: 90 },
+      ],
+      inForce: { ...starting, values: { whenTermsChange: 'not-told', noticeDays: 14 } },
       lastId: null,
       hold: null,
     },
@@ -203,7 +250,9 @@ describe('the Rules page', () => {
     expect(screen.getByText('Most messages: 2 messages')).toBeTruthy();
     expect(screen.getByText('Quiet hours start: 8:00 pm')).toBeTruthy();
     expect(screen.getByText('Quiet hours end: 9:00 am')).toBeTruthy();
-    expect(screen.getAllByText('Starting value')).toHaveLength(7);
+    expect(screen.getByText('When a new version is published: Ask nobody')).toBeTruthy();
+    expect(screen.getByText('Days to accept: 30 days')).toBeTruthy();
+    expect(screen.getAllByText('Starting value')).toHaveLength(11);
     expect(screen.getByText('No rule has been changed yet.')).toBeTruthy();
     cleanup();
     mount(pageOf({}, 'ZZ'));
@@ -230,7 +279,7 @@ describe('the Rules page', () => {
         inForce: { ...row.inForce, values: null, unreadable: true },
       })),
     });
-    expect(screen.getAllByText('Not readable')).toHaveLength(7);
+    expect(screen.getAllByText('Not readable')).toHaveLength(11);
     expect(screen.getByText(/cannot be read, so nothing uses it now/)).toBeTruthy();
   });
 
@@ -348,6 +397,82 @@ describe('the Rules page', () => {
     ).toBeTruthy();
     expect(screen.getByText(/Earlier orders keep their GST/)).toBeTruthy();
     expect(sentTo(PREVIEW)[0]?.[2]).toMatchObject({ values: { taxableAmount: 'reduces' } });
+  });
+
+  it('changes how GST is worked out on the commission', async () => {
+    mount();
+    press('Change GST on commission');
+    expect(screen.getByRole<HTMLInputElement>('radio', { name: /Added to the/ }).checked).toBe(
+      true,
+    );
+    expect(screen.getByText(/the seller pays 16\.50/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('radio', { name: /Inside the commission/ }));
+    type('Start day', '2027-03-01');
+    call.mockResolvedValueOnce(
+      ok(
+        preview({
+          ...{ rule: 'commission-tax', noticeHours: 72 },
+          ...{ before: { commissionTax: 'on-top' }, after: { commissionTax: 'included' } },
+        }),
+      ),
+    );
+    press('Check change');
+    expect(
+      await screen.findByText(/: “Inside the commission” instead of “Added to the commission”/),
+    ).toBeTruthy();
+    expect(screen.getByText(/Earlier orders keep theirs/)).toBeTruthy();
+    expect(sentTo(PREVIEW)[0]?.[2]).toMatchObject({ values: { commissionTax: 'included' } });
+  });
+
+  it('changes the seller warning: an amount, a share, a choice and days in one form', async () => {
+    mount();
+    expect(screen.getByText('Warn from: 80%')).toBeTruthy();
+    expect(screen.getByText('Days used to estimate the next 12 months: 90 days')).toBeTruthy();
+    press('Change Warning near the GST registration limit');
+    type('Warn from (% of the limit)', '49');
+    type('Start day', '2027-03-01');
+    press('Check change');
+    expect(screen.getByText('Enter a value from 50% to 100%.')).toBeTruthy();
+    expect(call).not.toHaveBeenCalled();
+    type('Warn from (% of the limit)', '90');
+    fireEvent.click(screen.getByRole('radio', { name: /^Taken off/ }));
+    const after = { ...WARNING_VALUES, warnFromPercent: 90, refunds: 'subtracted' };
+    call.mockResolvedValueOnce(
+      ok(
+        preview({
+          ...{ rule: 'seller-registration-warning', noticeHours: 72 },
+          ...{ before: WARNING_VALUES, after },
+        }),
+      ),
+    );
+    press('Check change');
+    expect(await screen.findByText('Warn from: from 80% to 90%.')).toBeTruthy();
+    expect(screen.getByText(/No email is sent/)).toBeTruthy();
+    expect(sentTo(PREVIEW)[0]?.[2]).toMatchObject({ values: after });
+  });
+
+  it('says what each choice about new Terms of use does to buyers', async () => {
+    for (const [after, text] of [
+      ['email', /announced by email to registered buyers/],
+      ['not-told', /Buyers get no email about a new version/],
+    ] as const) {
+      mount();
+      press('Change Tell buyers about new Terms of use');
+      fireEvent.click(screen.getByRole('radio', { name: /Send an email/ }));
+      type('Start day', '2027-03-01');
+      call.mockResolvedValueOnce(
+        ok(
+          preview({
+            ...{ rule: 'buyer-terms-notice', noticeHours: 72 },
+            before: { whenTermsChange: 'not-told', noticeDays: 14 },
+            after: { whenTermsChange: after, noticeDays: 14 },
+          }),
+        ),
+      );
+      press('Check change');
+      expect(await screen.findByText(text)).toBeTruthy();
+      cleanup();
+    }
   });
 
   it('asks for a choice where the Market has no rule yet', () => {

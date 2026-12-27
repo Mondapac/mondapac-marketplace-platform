@@ -28,6 +28,7 @@ import {
   CERTIFICATE_EXPIRING,
   COMMISSION_RATE_CHANGED,
   DISPUTE_DEADLINE_CHANGED,
+  PAYOUT_SETTING_CHANGED,
   EXCLUSIVE_COMMISSION_CHANGED,
   IMAGE_TAKEN_DOWN,
   ISSUER_REQUEST_ANSWERED,
@@ -125,6 +126,7 @@ function lookOf(notice: ListedNotice): Look {
       return { icon: 'key', tone: 'neutral', category: 'account' };
     case COMMISSION_RATE_CHANGED:
     case EXCLUSIVE_COMMISSION_CHANGED:
+    case PAYOUT_SETTING_CHANGED:
       return {
         icon: 'wallet',
         // Only what costs the seller more is told before it starts.
@@ -188,6 +190,7 @@ function hrefOf(notice: ListedNotice): string | null {
     case COMMISSION_RATE_CHANGED:
     case EXCLUSIVE_COMMISSION_CHANGED:
     case DISPUTE_DEADLINE_CHANGED:
+    case PAYOUT_SETTING_CHANGED:
       return '/earnings';
     case ACCESS_CHANGED:
       return '/';
@@ -279,6 +282,23 @@ export function SellerNotifications({
       );
     // ICU select keys take no hyphen: an enum value is passed with `_` for `-`. Every enum
     // falls back to `other`, so a value this panel does not know yet still reads.
+    /** Any payout term but the smallest payout: the bell does not know the currency. */
+    const payoutWords = (setting = '', value = 0): string => {
+      if (setting === 'payout-days') {
+        // A bitmask, bit 0 is Monday; 1 January 2024 was one.
+        const days = [0, 1, 2, 3, 4, 5, 6].filter((bit) => (value & (1 << bit)) !== 0);
+        const name = (bit: number) =>
+          format.dateTime(Date.UTC(2024, 0, 1 + bit), { weekday: 'long', timeZone: 'UTC' });
+        return format.list(days.map(name), { type: 'conjunction' });
+      }
+      if (setting === 'payout-time') {
+        const two = (part: number) => String(part).padStart(2, '0');
+        return ltr(`${two(Math.floor(value / 60))}:${two(value % 60)}`, locale);
+      }
+      return setting === 'payout-approval'
+        ? t('payout-term.approval', { by: value === 1 ? 'us' : 'nobody' })
+        : t('payout-term.hold', { days: value });
+    };
     const key = (value: string | undefined) => (value ?? 'other').replaceAll('-', '_');
     switch (notice.kind) {
       case ORDER_PAID: {
@@ -343,6 +363,22 @@ export function SellerNotifications({
           moment: key(p.moment),
           day: dayOf(p.startsOn),
         });
+      case PAYOUT_SETTING_CHANGED:
+        return p.setting === 'payout-minimum'
+          ? t.rich('kind.smallest-payout-changed', {
+              strong,
+              moment: key(p.moment),
+              day: dayOf(p.startsOn),
+              way: (p.to ?? 0) > (p.from ?? 0) ? 'higher' : 'lower',
+            })
+          : t.rich('kind.payout-setting-changed', {
+              strong,
+              moment: key(p.moment),
+              day: dayOf(p.startsOn),
+              term: t('payout-term.name', { setting: key(p.setting) }),
+              from: payoutWords(p.setting, p.from),
+              to: payoutWords(p.setting, p.to),
+            });
       case DISPUTE_DEADLINE_CHANGED:
         return t.rich('kind.dispute-deadline-changed', {
           strong,

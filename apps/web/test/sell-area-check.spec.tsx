@@ -60,7 +60,7 @@ describe('the postcode check', () => {
     type('2000');
     await press();
     expect(said()).toContain(text);
-    expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Create your account' })).toBeNull();
   });
 
   it('says "could not check" when the call itself fails', async () => {

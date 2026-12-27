@@ -75,11 +75,10 @@ describe('the admin queues', () => {
     expect(queueRowHref('payments.failed-webhooks')).toBe(
       '/work-queue?view=all&queue=payments.failed-webhooks',
     );
-    // FE-121: these four have no list yet.
+    // FE-121: these three have no list yet.
     expect(ADMIN_QUEUES.filter((queue) => queue.href === null).map((queue) => queue.key)).toEqual([
       'catalog.claims-without-certificate',
       'payments.failed-webhooks',
-      'commission-payouts.payout-holds',
       'certification.product-certificates',
     ]);
   });

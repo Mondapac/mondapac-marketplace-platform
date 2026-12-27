@@ -125,6 +125,7 @@ describe.each([['AU'], ['ZZ']] as const)('publishing plans in market %s', (code)
         },
       },
       review: {
+        closeReview: () => Promise.reject(new Error('not used')),
         openReview: (_context, change) => {
           reviews.push(change);
           return Promise.resolve(

@@ -65,12 +65,21 @@ export interface AreaSwitchRow {
   readonly postcodes: readonly string[];
   readonly postcodeCount: number;
   readonly sellerCount: number;
+  /** People on the waiting list in this area; absent from an API of before the list. */
+  readonly waitingCount?: number;
+}
+
+/** People on the waiting list in postcodes that no area lists, and where most of them are. */
+export interface WaitingOutside {
+  readonly count: number;
+  readonly postcodes: readonly { readonly postcode: string; readonly count: number }[];
 }
 
 export interface AreaSwitches {
   /** True when the admin holds `sellers.service-area.manage`: the switches can be used. */
   readonly canManage: boolean;
   readonly areas: readonly AreaSwitchRow[];
+  readonly waitingOutside?: WaitingOutside;
   /** The regions an area may name in this Market (phase 3), for the Add area form. */
   readonly regions?: readonly string[];
   /** The city fleets an area may list (phase 5), for the Add area form. */

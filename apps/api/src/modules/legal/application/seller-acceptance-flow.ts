@@ -1,13 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { err, ok } from '@mondapac/shared-kernel';
-import type {
-  CallContext,
-  Clock,
-  ContentHash,
-  Id,
-  IdGenerator,
-  Result,
-} from '@mondapac/shared-kernel';
+import type { CallContext, Clock, Id, IdGenerator, Result } from '@mondapac/shared-kernel';
 import { sha256ContentHash } from '../../../platform/hashing/content-hash';
 import { isActingAs, isPlatformAdminActor } from '../../../platform/authz';
 import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
@@ -71,14 +64,13 @@ const acceptanceOf = (record: SellerAcceptanceRecord): SellerAcceptance => ({
   acceptedBy: record.accountId,
 });
 
-/** The published Seller terms, asked outside any unit: storefront reads them in its own. */
-async function publishedTerms(
+/** The published Seller terms, null when there are none, asked outside any unit: storefront reads them in its own. */
+async function readTerms(
   deps: SellerAcceptanceDependencies,
   context: CallContext,
-): Promise<Result<LegalPageVersion, TermsUnavailable>> {
+): Promise<Result<LegalPageVersion | null, TermsUnavailable>> {
   try {
-    const version = await deps.pages.publishedVersion(context, SELLER_TERMS_PAGE);
-    return version === null ? err({ code: 'terms.unavailable' }) : ok(version);
+    return ok(await deps.pages.publishedVersion(context, SELLER_TERMS_PAGE));
   } catch (error) {
     logger.error({
       msg: 'legal.seller-terms.unreadable',
@@ -88,6 +80,16 @@ async function publishedTerms(
     });
     return err({ code: 'terms.unavailable' });
   }
+}
+
+/** The published Seller terms; none is as unavailable as unreadable ones to who wants to accept. */
+async function publishedTerms(
+  deps: SellerAcceptanceDependencies,
+  context: CallContext,
+): Promise<Result<LegalPageVersion, TermsUnavailable>> {
+  const terms = await readTerms(deps, context);
+  if (!terms.ok) return terms;
+  return terms.value === null ? err({ code: 'terms.unavailable' }) : ok(terms.value);
 }
 
 export async function viewSellerDocuments(
@@ -104,66 +106,50 @@ export async function viewSellerDocuments(
   });
 }
 
-export async function acceptSellerDocuments(
+const invalid = (path: string) => ({ path, code: 'invalid' });
+const outdated = (document: SellerDocument, currentVersionNo: number) =>
+  err({ code: 'terms.outdated', document, currentVersionNo } as const);
+
+type Member = NonNullable<ReturnType<typeof memberOf>>;
+
+/** A document on show now, with what a record of it holds. */
+type Shown = Pick<SellerAcceptanceRecord, 'document' | 'versionNo' | 'pageVersionId' | 'textHash'>;
+
+const shownTerms = (terms: LegalPageVersion): Shown => ({
+  document: 'seller-terms',
+  versionNo: terms.versionNo,
+  pageVersionId: terms.versionId,
+  textHash: terms.textHash,
+});
+
+/** Records every document for the member's seller, or none, and answers their acceptances in order. */
+function record(
   deps: SellerAcceptanceDependencies,
   context: CallContext,
-  shown: AcceptedVersions,
-): Promise<Result<SellerAcceptances, AcceptSellerDocumentsFailure>> {
-  const member = memberOf(context);
-  if (member === null) return err({ code: 'access.denied' });
-  const shownTerms = parseVersionNo(shown.sellerTerms);
-  const shownStatement = parseVersionNo(shown.licenceStatement);
-  if (shownTerms === null || shownStatement === null) {
-    const fields = [
-      ...(shownTerms === null ? [{ path: 'sellerTerms', code: 'invalid' }] : []),
-      ...(shownStatement === null ? [{ path: 'licenceStatement', code: 'invalid' }] : []),
-    ];
-    return err({ code: 'validation.failed', fields });
-  }
-  const terms = await publishedTerms(deps, context);
-  if (!terms.ok) return terms;
-  const outdated = (document: SellerDocument, currentVersionNo: number) =>
-    err({ code: 'terms.outdated', document, currentVersionNo } as const);
-  if (shownTerms !== terms.value.versionNo) {
-    return outdated('seller-terms', terms.value.versionNo);
-  }
-  if (shownStatement !== LICENCE_STATEMENT.versionNo) {
-    return outdated('licence-statement', LICENCE_STATEMENT.versionNo);
-  }
-
+  member: Member,
+  documents: readonly Shown[],
+): Promise<Result<readonly SellerAcceptance[], TermsUnavailable>> {
   const { market, correlationId } = context;
   const { acceptances, ids, clock, unitOfWork } = deps;
-  const statementHash = sha256ContentHash(new TextEncoder().encode(LICENCE_STATEMENT.text));
-  return unitOfWork.run<SellerAcceptances, TermsUnavailable>(market, async () => {
+  return unitOfWork.run<readonly SellerAcceptance[], TermsUnavailable>(market, async () => {
     const acceptedAt = clock.now();
-    const record = (
-      document: SellerDocument,
-      versionNo: number,
-      pageVersionId: Id<'StorefrontPageVersion'> | null,
-      textHash: ContentHash,
-    ): SellerAcceptanceRecord => ({
+    const wanted = documents.map((shown): SellerAcceptanceRecord => ({
       id: ids.next<'SellerAcceptance'>(),
       ...member,
-      document,
-      versionNo,
-      pageVersionId,
-      textHash,
+      ...shown,
       acceptedAt,
       correlationId,
-    });
-    const now = {
-      sellerTerms: record('seller-terms', shownTerms, terms.value.versionId, terms.value.textHash),
-      licenceStatement: record('licence-statement', shownStatement, null, statementHash),
-    };
-    await acceptances.add(market, [now.sellerTerms, now.licenceStatement]);
+    }));
+    await acceptances.add(market, wanted);
     // The first acceptance of a version stands, whichever of a double click or a second tab wrote
     // it. It must be of the text on show now: a version whose text changed proves nothing.
-    const standing = async (wanted: SellerAcceptanceRecord) => {
-      const { document, versionNo } = wanted;
+    const standing: SellerAcceptance[] = [];
+    for (const { document, versionNo, textHash, pageVersionId } of wanted) {
       const found = await acceptances.find(market, member.sellerId, document, versionNo);
       if (found === null) throw new Error(`accept-seller-documents: no ${document} was recorded`);
-      if (found.textHash === wanted.textHash && found.pageVersionId === wanted.pageVersionId) {
-        return acceptanceOf(found);
+      if (found.textHash === textHash && found.pageVersionId === pageVersionId) {
+        standing.push(acceptanceOf(found));
+        continue;
       }
       logger.error({
         msg: 'legal.seller-acceptance.text-changed',
@@ -173,14 +159,90 @@ export async function acceptSellerDocuments(
         marketId: market.marketId,
         correlationId,
       });
-      return null;
-    };
-    const sellerTerms = await standing(now.sellerTerms);
-    const licenceStatement = await standing(now.licenceStatement);
-    return sellerTerms === null || licenceStatement === null
-      ? err({ code: 'terms.unavailable' })
-      : ok({ sellerTerms, licenceStatement });
+      return err({ code: 'terms.unavailable' });
+    }
+    return ok(standing);
   });
+}
+
+export async function acceptSellerDocuments(
+  deps: SellerAcceptanceDependencies,
+  context: CallContext,
+  shown: AcceptedVersions,
+): Promise<Result<SellerAcceptances, AcceptSellerDocumentsFailure>> {
+  const member = memberOf(context);
+  if (member === null) return err({ code: 'access.denied' });
+  const termsNo = parseVersionNo(shown.sellerTerms);
+  const statementNo = parseVersionNo(shown.licenceStatement);
+  if (termsNo === null || statementNo === null) {
+    const fields = [
+      ...(termsNo === null ? [invalid('sellerTerms')] : []),
+      ...(statementNo === null ? [invalid('licenceStatement')] : []),
+    ];
+    return err({ code: 'validation.failed', fields });
+  }
+  const terms = await publishedTerms(deps, context);
+  if (!terms.ok) return terms;
+  if (termsNo !== terms.value.versionNo) return outdated('seller-terms', terms.value.versionNo);
+  if (statementNo !== LICENCE_STATEMENT.versionNo) {
+    return outdated('licence-statement', LICENCE_STATEMENT.versionNo);
+  }
+  const recorded = await record(deps, context, member, [
+    shownTerms(terms.value),
+    {
+      document: 'licence-statement',
+      versionNo: statementNo,
+      pageVersionId: null,
+      textHash: sha256ContentHash(new TextEncoder().encode(LICENCE_STATEMENT.text)),
+    },
+  ]);
+  if (!recorded.ok) return recorded;
+  const [sellerTerms, licenceStatement] = recorded.value;
+  return ok({ sellerTerms: sellerTerms!, licenceStatement: licenceStatement! });
+}
+
+/** The Seller terms alone, by a seller that is approved already. */
+export async function acceptSellerTerms(
+  deps: SellerAcceptanceDependencies,
+  context: CallContext,
+  shown: Pick<AcceptedVersions, 'sellerTerms'>,
+): Promise<Result<SellerAcceptance, AcceptSellerDocumentsFailure>> {
+  const member = memberOf(context);
+  if (member === null) return err({ code: 'access.denied' });
+  const versionNo = parseVersionNo(shown.sellerTerms);
+  if (versionNo === null)
+    return err({ code: 'validation.failed', fields: [invalid('sellerTerms')] });
+  const terms = await publishedTerms(deps, context);
+  if (!terms.ok) return terms;
+  if (versionNo !== terms.value.versionNo) return outdated('seller-terms', terms.value.versionNo);
+  const recorded = await record(deps, context, member, [shownTerms(terms.value)]);
+  return recorded.ok ? ok(recorded.value[0]!) : recorded;
+}
+
+export async function sellerTermsAcceptedBy(
+  deps: SellerAcceptanceDependencies,
+  context: CallContext,
+  sellerIds: readonly Id<'Seller'>[],
+): Promise<
+  Result<
+    { readonly versionNo: number; readonly accepted: ReadonlySet<Id<'Seller'>> } | null,
+    Denied | TermsUnavailable
+  >
+> {
+  const { actor, market } = context;
+  if (actor.kind !== 'system') return err({ code: 'access.denied' });
+  const terms = await readTerms(deps, context);
+  if (!terms.ok || terms.value === null) return terms.ok ? ok(null) : terms;
+  const { versionNo } = terms.value;
+  return deps.unitOfWork.run(
+    market,
+    async () =>
+      ok({
+        versionNo,
+        accepted: await deps.acceptances.acceptedBy(market, sellerIds, 'seller-terms', versionNo),
+      }),
+    { readOnly: true },
+  );
 }
 
 export async function readSellerAcceptance(

@@ -546,6 +546,8 @@ describe('relay of the Sellers super list (list 15)', () => {
     'dashboard/admin/seller-map/coverage',
     'dashboard/admin/seller-map/postcodes/list',
     'dashboard/admin/seller-map/postcodes/export',
+    'reporting/admin/tax-report/sellers/list',
+    'reporting/admin/tax-report/sellers/export',
   ])('relays %s as a same-origin POST with its body, and nothing else', async (path) => {
     const fetchImpl = upstreamOk();
     const body = JSON.stringify({ view: 'awaiting-review', q: 'al', page: 2, pageSize: 50 });
@@ -5405,10 +5407,15 @@ describe('relay of the wallet and step-up routes', () => {
     ['GET', `commission-payouts/admin/payouts/${id}`],
     ['POST', `commission-payouts/admin/payouts/${id}/approve`],
     ['GET', `commission-payouts/admin/sellers/${id}/payout-terms`],
-    ['PUT', `commission-payouts/admin/sellers/${id}/payout-terms`],
+    ['POST', `commission-payouts/admin/sellers/${id}/payout-terms/preview`],
+    ['POST', `commission-payouts/admin/sellers/${id}/payout-terms/versions`],
+    ['POST', `commission-payouts/admin/sellers/${id}/payout-terms/versions/${id}/cancel`],
     ['GET', `commission-payouts/admin/sellers/${id}/payout-holds`],
     ['POST', `commission-payouts/admin/sellers/${id}/payout-holds`],
     ['POST', `commission-payouts/admin/payout-holds/${id}/release`],
+    ['GET', 'commission-payouts/admin/held-money'],
+    ['POST', `payments/admin/connected-accounts/${id}/check`],
+    ['POST', `payments/admin/connected-accounts/${id}/remind`],
   ])('relays the payout route %s %s', async (method, path) => {
     const { response, upstream } = await run(
       method,
@@ -5417,6 +5424,32 @@ describe('relay of the wallet and step-up routes', () => {
     );
     expect(response.status).toBe(200);
     expect(upstream.mock.calls[0]?.[0]).toBe(`http://api.test/${path}`);
+  });
+
+  it('passes the Held money query, and refuses a bad seller id or export value', async () => {
+    const list = 'commission-payouts/admin/held-money';
+    const query = `view=over-14-days&q=Halal+Corner&sellerId=${id}&reason=account-not-ready&scope=seller&minAmount=5000&sort=amount&direction=desc&page=2&pageSize=50&paging=pages`;
+    const ok = await run('GET', `${list}?${query}&x=1`, readHeaders);
+    expect(ok.upstream.mock.calls[0]?.[0]).toBe(`http://api.test/${list}?${query}`);
+    const keys = Array.from({ length: 200 }, (_, n) => `${n % 2 ? 'hold' : 'seller'}:${id}`);
+    const file = await run(
+      'GET',
+      `${list}/export?format=csv&columns=order,placed-by&ids=${keys.join(',')}`,
+      readHeaders,
+    );
+    expect(new URL(file.upstream.mock.calls[0]?.[0] as string).searchParams.get('ids')).toBe(
+      keys.join(','),
+    );
+    for (const bad of [
+      `${list}?sellerId=x`,
+      `${list}/export?format=csv&ids=${id}`,
+      `${list}/export?format=csv&ids=${[...keys, keys[0]].join(',')}`,
+      `${list}/export?format=csv&reason=other`,
+    ]) {
+      const refused = await run('GET', bad, readHeaders);
+      expect(refused.response.status).toBe(400);
+      expect(refused.upstream).not.toHaveBeenCalled();
+    }
   });
 
   it('passes a payout list query only in the shape the API issues', async () => {
@@ -5511,24 +5544,7 @@ describe('relay of the wallet and step-up routes', () => {
     }
   });
 
-  it('passes the version and reason of removing payout terms, and nothing else', async () => {
-    const ok = await run(
-      'DELETE',
-      `commission-payouts/admin/sellers/${id}/payout-terms?expectedVersion=3&reasonCode=policy&x=1`,
-    );
-    expect(ok.upstream.mock.calls[0]?.[0]).toBe(
-      `http://api.test/commission-payouts/admin/sellers/${id}/payout-terms?expectedVersion=3&reasonCode=policy`,
-    );
-    const bad = await run(
-      'DELETE',
-      `commission-payouts/admin/sellers/${id}/payout-terms?expectedVersion=3.5&reasonCode=because`,
-    );
-    expect(bad.upstream.mock.calls[0]?.[0]).toBe(
-      `http://api.test/commission-payouts/admin/sellers/${id}/payout-terms`,
-    );
-  });
-
-  it('passes the note for reviewers of the two DELETEs that carry one, and only up to 500 characters', async () => {
+  it('passes the note for reviewers of removing a commission rate, and only up to 500 characters', async () => {
     const note = encodeURIComponent('Back to default & done\nnext line');
     // The relay re-encodes the query, a space as "+", which the API reads as a space.
     const sent = 'Back+to+default+%26+done%0Anext+line';
@@ -5538,13 +5554,6 @@ describe('relay of the wallet and step-up routes', () => {
     );
     expect(rate.upstream.mock.calls[0]?.[0]).toBe(
       `http://api.test/commission-payouts/admin/sellers/${id}/commission-rate?note=${sent}`,
-    );
-    const terms = await run(
-      'DELETE',
-      `commission-payouts/admin/sellers/${id}/payout-terms?expectedVersion=3&reasonCode=policy&note=${note}`,
-    );
-    expect(terms.upstream.mock.calls[0]?.[0]).toBe(
-      `http://api.test/commission-payouts/admin/sellers/${id}/payout-terms?expectedVersion=3&reasonCode=policy&note=${sent}`,
     );
     const long = await run(
       'DELETE',
@@ -7494,6 +7503,37 @@ describe('relay of the dashboard report download', () => {
 
   it('is a read: no other method reaches it', async () => {
     expect((await get('?period=7d&format=csv', 'POST')).url).toBeUndefined();
+  });
+});
+
+describe('relay of the tax report and its file', () => {
+  const REPORT = 'reporting/admin/tax-report';
+  const send = async (path: string, method = 'GET') => {
+    const upstream = upstreamOk();
+    const response = await relay(
+      config,
+      new Request(`http://admin.localhost:3002/api/${path}`, { method, headers: sameOrigin }),
+      path.split('?')[0]?.split('/') ?? [],
+      upstream,
+    );
+    return { status: response.status, url: upstream.mock.calls[0]?.[0] as string | undefined };
+  };
+
+  it.each([
+    REPORT,
+    `${REPORT}?period=last-quarter`,
+    `${REPORT}?period=custom&from=2026-09-01&to=2026-11-23`,
+    `${REPORT}/export?period=quarter&format=xlsx`,
+  ])('relays GET %s', async (path) => {
+    expect(await send(path)).toEqual({ status: 200, url: `http://api.test/${path}` });
+  });
+
+  it.each([
+    `${REPORT}?period=30d`,
+    `${REPORT}?period=custom&from=2026-9-1&to=2026-11-23`,
+    `${REPORT}/export?period=month&format=pdf`,
+  ])('refuses GET %s instead of reading the default', async (path) => {
+    expect(await send(path)).toEqual({ status: 400, url: undefined });
   });
 });
 

@@ -114,6 +114,7 @@ export function exportLabels(labels: OrderLabels): {
     // A missing store name still leaves the Seller ID cell: advisory, as on the page.
     storeNamesOf: (context, ids) => labels.storeNamesOf(context, ids),
     customersOf: (context, ids) => remember(labels.customersOf(context, ids)),
+    maySeeCustomer: (context, accountId) => labels.maySeeCustomer(context, accountId),
     customerAccountsMatching: (context, term) =>
       once(customers, term, () => labels.customerAccountsMatching(context, term)),
     sellersMatching: (context, term) =>

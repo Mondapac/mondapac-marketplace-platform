@@ -123,13 +123,13 @@ Design: G2 section 3.6 (state machine), 4.5 to 4.7 (planning, gate, run), 11 (re
 - The table guards: `instructing_at` and `abandoned_at` are written once, the transfer id only with
   instructing to instructed, and a payout can only be inserted as pending, awaiting-approval,
   instructing or settled-by-netting.
-- Against a non-test Stripe key the unwired prerequisites adapter answers `unavailable`: the run pays
-  nothing until a real second-factor / business-id adapter exists.
+- Two prerequisites are read for every seller before anything is made or sent: see "The two payout
+  prerequisites" below.
 
 **Open items** (also in the pull request)
 
-1. No facade for the owner's second factor or the business-id re-check; the adapter answers ok in
-   test mode (closed against the live provider). Hard gate before live money.
+1. (closed, accounting 1.7) The owner's second factor and the business-id re-check are real: see
+   "The two payout prerequisites" below.
 2. (closed, accounting 0.4) `lastBankChangeAt` comes from payments; `bankChangeKnown` is false when
    payments does not answer or the admin may not see payout accounts.
 3. Readiness shown to the seller comes from the cursor's last evaluation.
@@ -242,7 +242,7 @@ Rules: docs/design/domain/commission-payouts.md 4.9b; tables: docs/design/data/c
 
 ## Review in System requests (Admin Inbox, area money)
 
-A seller's own commission rate and payout terms still change at once; where the Market reviews
+A seller's own commission rate still changes at once (payout terms are dated since commission settings PR 3, domain 4.17); where the Market reviews
 area money (on by default, high risk) the change also opens a System request in the same unit and
 needs the admin's `note` (body field, or the `note` query on the DELETE routes; 400 on `note`
 without one). The answer adds `request: {id, number}` (null when nothing was opened). A rejected or
@@ -410,25 +410,31 @@ The ledger can hold the tax on Mondapac's commission: `commission-tax` (a debit)
 (a credit), at most one per commission row, with the tax rate and the commission it applies to. $100.00 of
 sales without GST: $15.00 commission and $1.50 tax, $16.50 taken.
 
-- **Nothing writes them.** The writer is PR 3.4 and waits for the tax adviser. `READ_ONLY_KINDS` in
-  `domain/ledger.ts` names both, and `PrismaLedgerRepository.append`, the only place that inserts ledger
-  rows, refuses them. `test/contracts/commission-tax-not-written.contract.spec.ts` proves both and lists the
-  files that may name the kinds. There is no setting that lifts it.
+- **Who writes them.** `ledger-flow.ts` alone, beside the commission (below). `test/contracts/commission-tax-written-once.contract.spec.ts`
+  holds the one insert, the writer and the files that may name the kinds.
 - **Balance** = the old formula − `commissionTax` + `refundedCommissionTax` (new fields of the ledger's
   `totals`, `'0'` today). Net per seller order, payouts, the dispute cap (`sellerShareOf`), the lists, the
   filters, the export and both panels follow. The panels show the two tiles only once there is such a row,
   and read an answer without the fields as 0.
 - **Reporting** gets both kinds through `LEDGER_REPORT_KINDS`: they lower a seller's net earnings and never
   touch Mondapac's net revenue or the readiness check.
-- **A refund does not reverse the tax yet**: `recordRefund` writes what it wrote. PR 3.4 writes the row and
-  its reversal together.
-- **Left for PR 3.4:** `ORIGINAL_OF` in `recordRefund` (the cap of a reversal) needs the new pair; amount =
-  base × rate and "a tax row stands beside its commission" are the domain's to keep, the database checks
-  neither; the seller dashboard's help on net earnings should name the tax; the growth figures of
-  reporting's ledger tables double their commission part.
+- The database checks neither amount = base × rate nor that a tax row stands beside its commission: the domain keeps both.
 - **Release:** migrations, then every API and worker node, then both panels. All of them run this version
   before 3.4 writes the first row; after that row nobody goes back to a version before 3.3 (it would skip the
   kind and pay the seller too much), and the down of the migration refuses.
+
+## Tax on the commission: the writer (tax section PR 3.4, ADR-0073 note of 2026-12-27)
+
+- The order's frozen terms come with the paid facts (`PaidSellerOrder.commissionTax`; null: no tax, for good). Today's status, topics,
+  rate and rule are never read here.
+- Every `commission` row gets its `commission-tax` row in the same posting, after rewards, also at 0. On top: the
+  commission stays and the tax is added. Included: the two rows add up to the commission that would have been taken.
+- A refund writes `refund-commission-tax` beside `refund-commission`, cumulatively from the stored row, so the parts add up to the
+  original to the last cent. The base of a row is never under its amount (the CHECK): a commission of 0.00 keeps 0.
+- `ownCommissionsOn` (up to 100 amounts, one reading) and `ownCommissionOn` add the tax in force now to a preview; when it cannot be
+  read they answer `commission-payouts.rate-unavailable`.
+- **Release:** migrations, then every API and worker node, then both panels. Record Mondapac's registration only after every node runs
+  this version: an older one posts an order with frozen terms without its tax rows, and nothing adds them later.
 
 ## Extra points a seller pays for (marketing plan PR 6.8, ADR-0081, 2026-12-26)
 
@@ -503,6 +509,39 @@ docs/design/data/commission-payouts.md 6.3.
 - **Export.** At most 10,000 rows, found by reading 10,001 ids and never by a count. The rows are read in chunks of 500.
 - **Release:** the index of migration 20261225188910 first, then the API, then the admin panel.
 
+## The two payout prerequisites (accounting 1.7, 2026-12-27; design 4.6 conditions 5 and 6)
+
+`IdentitySellersPayoutPrerequisites` asks two restricted contracts, first the owner, then the business number:
+
+- **Second factor** (`SELLER_OWNER_SECOND_FACTOR`, identity): every active owner has an active, verified account
+  of that Market with an ACTIVE factor. No owner found is a no.
+- **Business number** (`SELLER_BUSINESS_RECHECK`, sellers): the register said "active" about the number of the
+  APPROVED revision, at most two rounds of the monthly check ago (`2 x maxResultAgeDays`, never over 60 days).
+  A stored definite negative is a no at any age. It reads stored answers only and never calls the register.
+
+| Answer | What the run does |
+| --- | --- |
+| Both yes | Goes on |
+| A clear no | Holds the seller (`second-factor-required`, `business-id-recheck`); voids an approved payout that was not sent |
+| A refused call or no answer about the seller | Skips the seller, error log `commission-payouts.prerequisites-unavailable`; an approved payout stays |
+| A read that throws, a corrupt row | The same, and PayoutAlert `run-failed` |
+| The Market has no register | Holds with a live Stripe key; goes on with a test key, where no money moves |
+
+- With a live Stripe key a third check comes first: Mondapac's own tax status must be known (`OwnTaxStatusPrerequisite`,
+  ADR-0073 decision 6.3); else the seller is skipped. The wiring of all three is tested together.
+- When a clear no voids an approved payout, the reason is kept on the seller's cursor: a seller does not see a voided
+  payout, so the next payout says what to do.
+- A register answer dated more than five minutes ahead of now does not count.
+- The checks are real with a test key as well: on a test stack the owner needs two-step sign-in to be paid.
+- They are not repeated between the instruction and the send of the same run, nor by the reconcile's first send.
+- A difference in the business name does not hold a payout: a person judged it at the approval.
+- **Before live payouts in Australia:** the register adapter (`registerLookup.adapter` is `none` in
+  `config/markets/AU.json`), its key, and the monthly check (tax PR 1.2, #2618). Without them every Australian
+  seller is held with `business-id-recheck`. An admin's manual check of the register does not count.
+- Deferred: FE-20261227-payout-name-mismatch-alert, FE-20261227-monthly-check-approved-number,
+  FE-20261227-unavailable-sellers-queue, FE-20261227-payout-wait-after-factor-reset,
+  FE-20261227-voided-payout-cursor-details.
+
 ## Links and menu counters of the accounting pages (accounting PR 0.3, 2026-12-27)
 
 - **Stripe Dashboard link of a case.** `GET commission-payouts/admin/disputes/:id` answers `providerMode` (`test` or
@@ -516,9 +555,49 @@ docs/design/data/commission-payouts.md 6.3.
   "Payout account": there it is the seller's own.
 - **Release:** API before the admin panel; without the field the panel opens the test Dashboard, as before.
 
+## Payout terms as dated settings (commission settings PR 3, 2026-12-27)
+
+Meaning: `docs/design/domain/commission-payouts.md` 4.17; tables: `docs/design/data/commission-payouts.md` 3.18; ADR-0077.
+
+- **Before the migration:** decide every open request of the kind `commission-payouts.payout-terms` in System requests. One from
+  before the dated terms can afterwards only be approved: a reject answers that the subject is gone.
+- **During the migration:** no backup and no long report. It takes short exclusive locks, and gives up after its lock timeout
+  instead of stopping checkout. After such a failure: `prisma migrate resolve --rolled-back 20261225191050_payout_terms_versions`, then deploy again.
+- **After it, a step of its own:** make sure that no API or worker node of the release before is running. Only then release the admin
+  panel, because its first change must meet new nodes only.
+- **Release:** the migration, then every API and worker node, then the admin panel. Nobody changes payout terms until all of them run
+  it: a node of the release before reads the Market file and the old table. Its own save of a seller's terms is refused by the
+  database in between. From the first change on, only roll forward.
+- **Hold days follow the order's day.** An order placed before the release is anchored with the first values, which are the ones it had.
+- **Reading the hold days elsewhere:** through `PayoutTermsResolver.read(market, sellerId)` and `.holdDaysAt(order.createdAt)`, never from the
+  Market file or `payout_terms_overrides`.
+
+## Held money (accounting PR 2.2, 2026-12-27)
+
+`GET commission-payouts/admin/held-money` and `/export` (key `commission-payouts.settlement.view`) list everything that
+stops money on its way to a seller. Two kinds of rows: an active payout hold, and a seller whose schedule cursor holds a block
+reason the last run wrote. No amount is stored: `PrismaHeldMoneyReader` works them out from the ledger as the payout run does.
+
+- **Each order is counted in one row**, so rows add up: the oldest hold on the order, else the oldest hold over the
+  seller, else the blocked seller. A hold whose money another row carries says so (`alsoStopped`).
+- **A blocked seller** counts only what is due now (delivered and past its hold days) less what it owes; at 0 or less there is
+  no row. A hold over a whole seller counts every open order, delivered or not, less what the seller owes (late transfers included), never below 0.
+  A seller the run calls paused because of a hold has only the hold's row. `not-eligible` is left out: a suspension has its hold.
+- **Since** is the placement of a hold, or the moment the oldest due order became payable.
+- **Limits:** 5,000 holds and 5,000 blocked sellers are read, the rest is said (`capped`); an export then refuses.
+  Filters, sort and pages run in memory, because the amount is not in the database.
+- **The hold days are never worked out here.** They are in the eligibility anchor. The minimum comes from `PayoutTermsResolver`, in
+  one place (`held-money-flow.ts`).
+- **The state of the Stripe account** comes from payments through the port `PayoutAccountStates`, as the reading admin and outside
+  the unit of work. Payments imports nothing of this module; the disputes binding sets the port. Without the key or on a
+  fault the column is empty and the list stands.
+- **Release** is the existing route, with a reason and a fresh two-step code. Nothing moves in bulk.
+- **Export:** counts only in the audit row; a store name that a sheet would run as a formula is made inert.
+- **Release order:** migration, every API and worker node, then the panel.
+
 ## Evidence pack, owner, notes and totals of disputes (accounting PR 3.1, 2026-12-27)
 
-Design: docs/design/domain/commission-payouts.md 4.10; tables: docs/design/data/commission-payouts.md 3.18; page for admins:
+Design: docs/design/domain/commission-payouts.md 4.10; tables: docs/design/data/commission-payouts.md 3.20; page for admins:
 apps/docs, "Payment disputes".
 
 - **Keys:** `dispute.follow-up` and `dispute.evidence` are in no default role except the Platform Administrator's. Give them to the

@@ -55,7 +55,7 @@ export function Tile({
 }: {
   readonly label: string;
   readonly children: ReactNode;
-  readonly hint?: string | undefined;
+  readonly hint?: ReactNode;
 }) {
   return (
     <div className="flex min-w-0 flex-col items-start gap-0.5 rounded-md border border-line bg-muted p-3">

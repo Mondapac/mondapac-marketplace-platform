@@ -18,9 +18,9 @@ export interface RangeField {
 }
 
 /** What the address asks for: a preset, or a custom range (the days as typed, possibly empty). */
-export type KpiSelection =
-  | { readonly id: KpiPeriod }
-  | { readonly id: 'custom'; readonly from: string; readonly to: string };
+export type PeriodSelection<P extends string> =
+  { readonly id: P } | { readonly id: 'custom'; readonly from: string; readonly to: string };
+export type KpiSelection = PeriodSelection<KpiPeriod>;
 
 const DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
 
@@ -105,16 +105,16 @@ export function selectionOf(params: SearchParams, fallback: KpiPeriod): KpiSelec
 }
 
 /** The address of a selection on the home page. */
-export function selectionHref(selection: KpiSelection): string {
-  if (selection.id !== 'custom') return `/?period=${selection.id}`;
+export function selectionHref(selection: PeriodSelection<string>): string {
+  if (!('from' in selection)) return `/?period=${selection.id}`;
   const query = new URLSearchParams({ period: 'custom', from: selection.from, to: selection.to });
   return `/?${query.toString()}`;
 }
 
 /** The period part of an API query (`dashboard/admin/kpis`, `reporting/admin/daily/export`). */
-export function periodQuery(selection: KpiSelection): URLSearchParams {
+export function periodQuery(selection: PeriodSelection<string>): URLSearchParams {
   const params = new URLSearchParams({ period: selection.id });
-  if (selection.id === 'custom') {
+  if ('from' in selection) {
     params.set('from', selection.from);
     params.set('to', selection.to);
   }
@@ -125,7 +125,10 @@ export function periodQuery(selection: KpiSelection): URLSearchParams {
 export const COSTS_TO_CHECK_PATH = '/delivery-costs?tab=cost-over-cap';
 
 /** The query of the daily report download for the shown period or range. */
-export function dailyExportQuery(selection: KpiSelection, format: 'csv' | 'xlsx'): string {
+export function dailyExportQuery(
+  selection: PeriodSelection<string>,
+  format: 'csv' | 'xlsx',
+): string {
   const params = periodQuery(selection);
   params.set('format', format);
   return params.toString();

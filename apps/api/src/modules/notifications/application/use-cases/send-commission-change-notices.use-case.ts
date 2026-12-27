@@ -13,9 +13,11 @@ import type { IdentityFacade } from '../../../identity';
 import type { ApprovedSellersReader } from '../../../sellers';
 import {
   NOTICES_PER_SELLER,
+  PAYOUT_SETTING_CODES,
   SELLER_COMMISSION_RATE_CHANGED,
   SELLER_DISPUTE_DEADLINE_CHANGED,
   SELLER_EXCLUSIVE_COMMISSION_CHANGED,
+  SELLER_PAYOUT_SETTING_CHANGED,
 } from '../../domain/in-app-notice';
 import { isNoticeDue, nextNoticeTry, type NoticeRecord } from '../../domain/points-change-notice';
 import { commissionChangeMail } from '../commission-change-mail';
@@ -81,10 +83,11 @@ const sameMoment = (a: CommissionAnnouncement, b: CommissionAnnouncement) =>
 /**
  * `notifications.send-commission-change-notices` (ADR-0077, commission settings PR 2; rule `system`, run
  * by the job `notifications.commission-change-notices` for each hosted Market): tells every approved
- * seller what changes in the Market's commission. Something worse is told in the panel and by email as
- * soon as it is scheduled, and until it starts to a seller approved meanwhile; its cancellation to those
- * who were told; anything else in the panel once it is in force. The general rate is not told to a
- * seller with a rate of its own. An account notice, not marketing: no consent or weekly limit.
+ * seller what changes in the Market's commission and payout terms, and one seller what changes in its own
+ * terms. Something worse is told in the panel and by email as soon as it is scheduled, and until it starts
+ * to a seller approved meanwhile; its cancellation to those who were told; anything else in the panel once
+ * it is in force. A value of the Market is not told to a seller whose own value holds. An account notice,
+ * not marketing: no consent or weekly limit.
  *
  * The first attempt writes the notice of the panel with the seller's row, so it is written once. The row
  * closes after the mail: one that did not leave is tried again, later each time, and a crash between the
@@ -151,9 +154,13 @@ export class SendCommissionChangeNotices extends UseCase<
     const { market } = context;
     let after: Id<'Seller'> | null = null;
     while (!this.#isOver(run)) {
-      const page: readonly Id<'Seller'>[] = answer(
-        await sellers.approvedSellers(context, { after, limit: COMMISSION_NOTICE_PAGE_SIZE }),
-      );
+      // The terms of one seller are told whatever its state is: it may still have money to be paid.
+      const page: readonly Id<'Seller'>[] =
+        change.sellerId === null
+          ? answer(
+              await sellers.approvedSellers(context, { after, limit: COMMISSION_NOTICE_PAGE_SIZE }),
+            )
+          : [change.sellerId];
       const read = answer(
         await unitOfWork.run(
           market,
@@ -172,13 +179,13 @@ export class SendCommissionChangeNotices extends UseCase<
       const due = page.filter(
         (id) => isNoticeDue(own.get(id), clock.now()) && (told === null || told.has(id)),
       );
-      // Who was told of a change hears of its cancellation, whatever rate they have now.
-      const ownRate =
-        due.length === 0 || change.setting !== 'general-rate' || change.moment === 'cancelled'
+      // Who was told of a change hears of its cancellation, whatever values they have now.
+      const untouched =
+        due.length === 0 || change.sellerId !== null || change.moment === 'cancelled'
           ? new Set<Id<'Seller'>>()
-          : answer(await commission.sellersWithOwnRate(context, due));
+          : answer(await commission.untouchedSellers(context, change, due));
       for (const sellerId of due) {
-        if (ownRate.has(sellerId)) continue;
+        if (untouched.has(sellerId)) continue;
         if (this.#isOver(run)) return;
         // Cancelled or started meanwhile: nobody else is told of this moment.
         const now = answer(await commission.dueAnnouncements(context));
@@ -253,6 +260,17 @@ export class SendCommissionChangeNotices extends UseCase<
       const change = after.leadDays > before.leadDays ? 'earlier' : 'later';
       const { startsOn } = params;
       return { ...notice, kind: SELLER_DISPUTE_DEADLINE_CHANGED, params: { change, startsOn } };
+    }
+    const payout = PAYOUT_SETTING_CODES.find((code) => code === setting);
+    if (payout !== undefined) {
+      if (before === null || after === null || !('number' in before) || !('number' in after)) {
+        throw new RunFailed('commission.no-number');
+      }
+      return {
+        ...notice,
+        kind: SELLER_PAYOUT_SETTING_CHANGED,
+        params: { ...params, setting: payout, from: before.number, to: after.number },
+      };
     }
     if (before === null || after === null || !('rateBps' in before) || !('rateBps' in after)) {
       throw new RunFailed('commission.no-rate');

@@ -3,17 +3,21 @@
 import { Banner, Button, Card, DataList } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { createContext, useContext, useState, type ReactNode } from 'react';
+import { isPayoutSetting, usePayoutWords } from '../commission-settings/payout-numbers.tsx';
+import { formatInstant } from '../shared/format.ts';
 import { listText, numberFormat } from '../shared/intl.ts';
 import { formatMinor } from '../wallet/money.ts';
 import { useRoleNames } from './role-names.ts';
 
 type Values = Readonly<Record<string, unknown>>;
 
+const PAYOUT_TERMS = 'commission-payouts.payout-terms';
+
 /** How the panel words one field of one kind; a field the registry lacks is shown by its value. */
 type FieldKind = 'percent-bps' | 'text' | 'role-ref';
 
 /** A field title the registry words instead of the field's own name (`field.<title>`). */
-type FieldTitle = 'role';
+type FieldTitle = 'role' | 'setting' | 'value' | 'start';
 
 /**
  * The per-kind renderer registry: which fields hold something that needs more than its raw value
@@ -38,7 +42,11 @@ const REGISTRY: Readonly<
   'commission-payouts.commission-rate': {
     rateBps: { kind: 'percent-bps', empty: 'market-default' },
   },
-  'commission-payouts.payout-terms': {},
+  [PAYOUT_TERMS]: {
+    setting: { title: 'setting' },
+    value: { title: 'value' },
+    startsAt: { title: 'start' },
+  },
   'wallet.market-status': {},
   'memberships.plan-publish': {},
   'memberships.program-status': {},
@@ -193,6 +201,28 @@ function Value({
   return <code className="break-all text-xs">{JSON.stringify(value)}</code>;
 }
 
+/** One payout term of a seller in words; any other request, and an older one, as it is. */
+function useWorded(kind: string, currency: string): (values: Values) => Values {
+  const t = useTranslations('commission-settings.setting');
+  const terms = useTranslations('payouts.seller.terms');
+  const locale = useLocale();
+  const words = usePayoutWords(currency);
+  return (values) => {
+    const { setting, number, startsAt } = values;
+    if (kind !== PAYOUT_TERMS || typeof setting !== 'string' || !isPayoutSetting(setting)) {
+      return values;
+    }
+    if (number !== null && (typeof number !== 'number' || values['currency'] !== currency)) {
+      return values;
+    }
+    return {
+      setting: t(`${setting}.name`),
+      value: number === null ? terms('general') : words(setting, number),
+      ...(typeof startsAt === 'string' ? { startsAt: formatInstant(startsAt, locale) } : {}),
+    };
+  };
+}
+
 /**
  * The "What changed" card: Before (the value a reject restores) and After (live now) side by
  * side, aligned by field; a changed field has a marker and the words "changed" for screen
@@ -202,9 +232,8 @@ function Value({
  */
 export function ChangeDiff({
   kind,
-  before,
-  after,
   history,
+  ...stored
 }: {
   readonly kind: string;
   readonly before: Values | null;
@@ -216,6 +245,10 @@ export function ChangeDiff({
   const [showSame, setShowSame] = useState(false);
   const roleNames = useRoleNames(kind);
   const title = useFieldTitle(kind);
+  const currency = stored.after?.['currency'];
+  const worded = useWorded(kind, typeof currency === 'string' ? currency : '');
+  const before = stored.before === null ? null : worded(stored.before);
+  const after = stored.after === null ? null : worded(stored.after);
   if (before === null || after === null) {
     return (
       <Card title={t('title')}>
@@ -225,7 +258,9 @@ export function ChangeDiff({
   }
   const keys = diffKeys(before, after);
   const changed = keys.filter((key) => !sameValue(before[key], after[key]));
-  const same = keys.filter((key) => sameValue(before[key], after[key]));
+  // A payout term's numbers say nothing without the term they are of.
+  const always = (key: string) => kind === PAYOUT_TERMS && key === 'setting';
+  const same = keys.filter((key) => sameValue(before[key], after[key]) && !always(key));
   const row = (key: string, isChanged: boolean) => (
     <li
       key={key}
@@ -264,7 +299,8 @@ export function ChangeDiff({
           </span>
         </div>
         <ul className="divide-y divide-line-row">
-          {changed.map((key) => row(key, true))}
+          {keys.filter(always).map((key) => row(key, changed.includes(key)))}
+          {changed.filter((key) => !always(key)).map((key) => row(key, true))}
           {changed.length === 0 ? (
             <li className="px-4 py-3 text-sm text-fg-muted">{t('no-changes')}</li>
           ) : null}

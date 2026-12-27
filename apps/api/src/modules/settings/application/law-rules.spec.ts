@@ -399,6 +399,27 @@ describe.each(TEST_MARKETS)('the law and tax rules in market %s', (code) => {
     expect(await read()).toBe('reduces');
   });
 
+  it('changes how the tax on the commission is worked out, from its day on', async () => {
+    const system = testCallContext(market, 'system', 'law-rules-job-0003');
+    const read = async () => {
+      const answer = await facade().lawRule(system, 'commission-tax');
+      return answer.ok ? answer.value?.values.commissionTax : answer.error.code;
+    };
+    // The adviser's answer: on top of the commission.
+    expect(await read()).toBe('on-top');
+    await scheduled({
+      ...{ rule: 'commission-tax', values: { commissionTax: 'included' }, followsId: null },
+      ...{ startsNow: false, startsOn: day(10) },
+    });
+    expect(entries.at(-1)).toMatchObject({
+      before: { values: [], choices: ['on-top'] },
+      after: { rule: 'commission-tax', values: [], choices: ['included'] },
+    });
+    expect(await read()).toBe('on-top');
+    clock.set(rules.rows.at(-1)!.startsAt);
+    expect(await read()).toBe('included');
+  });
+
   it('refuses bad input, the value in force, and a change the admin did not see', async () => {
     for (const [input, path, issue] of [
       [month(otherMonth, { rule: 'gst-rate' }), 'rule', 'value'],
@@ -849,6 +870,8 @@ describe.each(TEST_MARKETS)('the law and tax rules in market %s', (code) => {
 
       expect(await coded('hold', 0)).toMatchObject({ value: { effectiveAt: T0 } });
       expect(await deleteBy()).toBeNull();
+      expect(await periods().mustKeep(system, 'sign-in-records')).toBe(true);
+      expect(await periods().mustKeep(system, 'behaviour')).toBe(false);
       // Reads and stored ends go on with the period.
       expect(await periods().inForce(system, 'sign-in-records')).toEqual(ok({ days: kept }));
       expect((await ruleOf('sign-in-records')).hold).toEqual({ held: true, until: null, seq: 1 });
@@ -866,6 +889,7 @@ describe.each(TEST_MARKETS)('the law and tax rules in market %s', (code) => {
       expect(await deleteBy()).toBeNull();
       clock.set(until);
       expect(await deleteBy()).toEqual({ days: kept });
+      expect(await periods().mustKeep(system, 'sign-in-records')).toBe(false);
       expect((await ruleOf('sign-in-records')).hold).toEqual({ held: false, until: null, seq: 2 });
       expect((await view()).holds).toMatchObject([
         { held: false, decidedBy: 'Sara', reason: REASON },
@@ -884,6 +908,19 @@ describe.each(TEST_MARKETS)('the law and tax rules in market %s', (code) => {
         },
       ]);
       expect(JSON.stringify(entries)).not.toContain(REASON);
+    });
+
+    it('holds a rule the Market has no period for, which a clean-up alone cannot tell', async () => {
+      const none = { ...starting, 'tax-status-evidence': null };
+      deps = { ...deps, marketOf: () => ({ starting: none, currency, timeZone }) };
+      const asked = async () => [
+        await periods().toDeleteBy(system, 'tax-status-evidence'),
+        await periods().mustKeep(system, 'tax-status-evidence'),
+      ];
+      expect(await asked()).toEqual([null, false]);
+      codes = ['settings.law-rule.hold tax-status-evidence:0:hold'];
+      expect((await decide(true, 0, { rule: 'tax-status-evidence' })).ok).toBe(true);
+      expect(await asked()).toEqual([null, true]);
     });
 
     it('takes a hold decision only with its own code, and only on what the admin saw', async () => {
@@ -918,14 +955,15 @@ describe.each(TEST_MARKETS)('the law and tax rules in market %s', (code) => {
       const both = async () => [
         await periods().toDeleteBy(system, 'sign-in-records'),
         await periods().inForce(system, 'sign-in-records'),
+        await periods().mustKeep(system, 'sign-in-records'),
       ];
       const refused = err({ code: 'access.unavailable' });
       await scheduled(signIns(kept + 1, null));
-      expect(await both()).toEqual([{ days: kept + 1 }, ok({ days: kept + 1 })]);
+      expect(await both()).toEqual([{ days: kept + 1 }, ok({ days: kept + 1 }), false]);
       rules.rows = rules.rows.map((row) => ({ ...row, values: null }));
-      expect(await both()).toEqual([null, refused]);
+      expect(await both()).toEqual([null, refused, true]);
       rules.down = true;
-      expect(await both()).toEqual([null, refused]);
+      expect(await both()).toEqual([null, refused, true]);
       // What to delete is for jobs only.
       expect(await periods().toDeleteBy(ADMIN, 'sign-in-records')).toBeNull();
     });

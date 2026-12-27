@@ -11,7 +11,6 @@ export const COMMISSION_PAYOUTS_STATUS: Readonly<Record<string, number>> = Objec
   'commission-payouts.seller-not-found': 404,
   'commission-payouts.rate-not-set': 404,
   'commission-payouts.rate-unavailable': 503,
-  'commission-payouts.terms-not-set': 404,
   'commission-payouts.terms-unavailable': 503,
   'commission-payouts.version-conflict': 409,
   'commission-payouts.seller-order-not-found': 404,
@@ -28,6 +27,7 @@ export const COMMISSION_PAYOUTS_STATUS: Readonly<Record<string, number>> = Objec
   'commission-payouts.dispute.owner-not-allowed': 409,
   'commission-payouts.customer-erased': 409,
   'commission-payouts.unavailable': 503,
+  'commission-payouts.held-money-row-not-found': 404,
   'commission-payouts.payout-not-found': 404,
   'commission-payouts.payout-order-not-found': 404,
   'commission-payouts.payout.not-awaiting-approval': 409,
@@ -38,6 +38,11 @@ export const COMMISSION_PAYOUTS_STATUS: Readonly<Record<string, number>> = Objec
   'commission-payouts.market-commission-not-found': 404,
   'commission-payouts.market-commission-pending': 409,
   'commission-payouts.market-commission-started': 409,
+  'commission-payouts.seller-changes-pending': 409,
+  'commission-payouts.seller-setting-not-found': 404,
+  'commission-payouts.seller-setting-pending': 409,
+  'commission-payouts.seller-setting-started': 409,
+  'commission-payouts.market-change-pending': 409,
   'commission-payouts.money-difference-not-found': 404,
   'commission-payouts.money-difference.not-open': 409,
   'commission-payouts.search-unavailable': 503,
@@ -101,6 +106,10 @@ export function refusal(
     return fail(500, 'internal');
   }
   if (error.fields !== undefined) return fail(status, error.code, { fields: error.fields });
+  // Whose waiting changes stand in the way, the first few by name.
+  if (Array.isArray(error.sellers)) {
+    return fail(status, error.code, { sellers: error.sellers, total: error.total });
+  }
   // An export over the cap says the cap and, when it was counted, how many rows matched.
   if (typeof error.max === 'number') {
     return fail(status, error.code, {

@@ -36,4 +36,7 @@
 - Published page versions are protected from a content change in code only:
   `FE-20261225-storefront-published-version-content-guard`.
 - Open before the first real seller: a lawyer checks the Seller terms and the licence sentence.
-  Asking approved sellers to accept a new version: `FE-20261225-legal-seller-terms-reaccept`.
+- **A new version (lawyer's answer 10, 27 Dec 2026).** `sellerTermsAcceptedBy` (system) answers the published version and
+  which of the given sellers accepted exactly it; null when none is published. `acceptSellerTerms` records the terms alone,
+  for an approved seller, with the same owner key and the same `terms.outdated`. `sellers` asks, reminds and stops:
+  `docs/modules/sellers/notes.md`, "New Seller terms". Every published version counts as new.

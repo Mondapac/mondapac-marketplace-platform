@@ -42,10 +42,21 @@ const CULTURE_DEMOTE_PORT_FILE = '^src/modules/sellers/contracts/culture-demote\
 // so notifications cannot take these from assistant's index.ts without a cycle.
 const ASSISTANT_ADMIN_NOTICE_CONTRACT_FILE =
   '^src/modules/assistant/contracts/admin-notice\\.contract\\.ts$';
-// sellers' tax-registration contract: importable by tax's adapter and provider file only (rule
+// sellers' tax-registration contract: importable by tax's and by reporting's one adapter only (rule
 // seller-tax-registration-contract-is-for-tax; ADR-0073 decision 2.1).
 const SELLER_TAX_REGISTRATION_CONTRACT_FILE =
   '^src/modules/sellers/contracts/seller-tax-registration\\.contract\\.ts$';
+// The two payout conditions other modules answer (commission-payouts design 4.6, conditions 5 and 6):
+// importable by the payout adapter and its provider file only.
+const OWNER_SECOND_FACTOR_CONTRACT_FILE =
+  '^src/modules/identity/contracts/seller-owner-second-factor\\.contract\\.ts$';
+const BUSINESS_RECHECK_CONTRACT_FILE =
+  '^src/modules/sellers/contracts/seller-business-recheck\\.contract\\.ts$';
+const PAYOUT_PREREQUISITE_READERS = [
+  '^src/modules/commission-payouts/infrastructure/identity-sellers-payout-prerequisites\\.ts$',
+  '^src/modules/commission-payouts/infrastructure/commission-payouts-providers\\.ts$',
+  '\\.spec\\.ts$',
+];
 
 // tax's adviser topics: may the platform's money be used for this yet (ADR-0073 decision 4)? Only the
 // readers below import it (rule tax-topics-contract-is-for-its-readers), each in its Nest module, its
@@ -60,15 +71,27 @@ const TAX_TOPICS_READERS = [
   '^src/modules/marketing/infrastructure/(marketing-providers|config-marketing-policy)\\.ts$',
   '^src/modules/memberships/memberships\\.module\\.ts$',
   '^src/modules/memberships/infrastructure/(memberships-providers|config-market-facts)\\.ts$',
+  '^src/modules/ordering/infrastructure/(ordering-providers|topics-invoice-gate)\\.ts$',
   '^src/modules/promotions/infrastructure/(promotions-providers|config-promotions-policy)\\.ts$',
   '^src/modules/sellers/seller-tax-topics\\.module\\.ts$',
+  '^src/modules/reporting/reporting\\.module\\.ts$',
+  '^src/modules/reporting/infrastructure/(own-tax-providers|facade-own-tax-sources)\\.ts$',
 ];
 
-// tax's answer whether Mondapac itself is registered (ADR-0073 decision 6). Only the payout run's
-// provider file and adapter import it (rule own-tax-status-contract-is-for-its-readers).
+// tax's answer whether Mondapac itself is registered (ADR-0073 decision 6). Only the payout run and
+// the tax report, each by a provider file and adapter, import it (rule own-tax-status-contract-is-for-its-readers).
 const OWN_TAX_STATUS_CONTRACT_FILE = '^src/modules/tax/contracts/own-tax-status\\.contract\\.ts$';
 const OWN_TAX_STATUS_READERS = [
   '^src/modules/commission-payouts/infrastructure/(commission-payouts-providers|own-tax-status-prerequisite)\\.ts$',
+  // Analytics > Tax: which days count as registered, under a protected key of its own.
+  '^src/modules/reporting/infrastructure/(own-tax-providers|facade-own-tax-sources)\\.ts$',
+];
+
+// tax's rule for the tax on Mondapac's commission (ADR-0073 decision 7). Only the seller ledger's provider
+// file and adapter import it (rule commission-tax-contract-is-for-the-ledger).
+const COMMISSION_TAX_CONTRACT_FILE = '^src/modules/tax/contracts/commission-tax\\.contract\\.ts$';
+const COMMISSION_TAX_READERS = [
+  '^src/modules/commission-payouts/infrastructure/(commission-payouts-providers|facade-commission-tax)\\.ts$',
 ];
 
 const MARKET_EXEMPTION_FILE = '^src/platform/market-context/no-market-context\\.decorator\\.ts$';
@@ -698,8 +721,11 @@ module.exports = {
           CULTURE_DEMOTE_PORT_FILE,
           ASSISTANT_ADMIN_NOTICE_CONTRACT_FILE,
           SELLER_TAX_REGISTRATION_CONTRACT_FILE,
+          OWNER_SECOND_FACTOR_CONTRACT_FILE,
+          BUSINESS_RECHECK_CONTRACT_FILE,
           TAX_TOPICS_CONTRACT_FILE,
           OWN_TAX_STATUS_CONTRACT_FILE,
+          COMMISSION_TAX_CONTRACT_FILE,
         ],
       },
     },
@@ -787,7 +813,8 @@ module.exports = {
     {
       name: 'seller-tax-registration-contract-is-for-tax',
       comment:
-        "Only sellers and tax's adapter and provider file import sellers' tax-registration contract " +
+        "Only sellers, tax's adapter and provider file, and reporting's adapter and provider file of " +
+        "the seller's own registration warning import sellers' tax-registration contract " +
         '(SELLER_TAX_REGISTRATION: is this seller registered, and by which period). Every other ' +
         'module asks tax for a tax and never judges who is registered (ADR-0073 decision 2.1). ' +
         "sellers' barrels do not export it.",
@@ -798,10 +825,42 @@ module.exports = {
           '^src/modules/sellers/(?!(?:contracts/)?index\\.ts$)',
           '^src/modules/tax/infrastructure/sellers-registrations\\.ts$',
           '^src/modules/tax/infrastructure/tax-providers\\.ts$',
+          '^src/modules/reporting/infrastructure/facade-registration-warning-sources\\.ts$',
+          '^src/modules/reporting/infrastructure/registration-warning-providers\\.ts$',
           '\\.spec\\.ts$',
         ],
       },
       to: { path: SELLER_TAX_REGISTRATION_CONTRACT_FILE },
+    },
+    {
+      name: 'seller-business-recheck-contract-is-for-payouts',
+      comment:
+        "Only sellers and the payout adapter of commission-payouts (with its provider file) import sellers's " +
+        'answer whether the register confirms a business number ' +
+        '(commission-payouts design 4.6). No barrel exports it and no controller reaches it.',
+      severity: 'error',
+      from: {
+        pathNot: [
+          '^src/modules/sellers/(?!(?:contracts/)?index\\.ts$)',
+          ...PAYOUT_PREREQUISITE_READERS,
+        ],
+      },
+      to: { path: BUSINESS_RECHECK_CONTRACT_FILE },
+    },
+    {
+      name: 'seller-owner-second-factor-contract-is-for-payouts',
+      comment:
+        "Only identity and the payout adapter of commission-payouts (with its provider file) import identity's " +
+        'answer whether the owner of a store has a second factor ' +
+        '(commission-payouts design 4.6). No barrel exports it and no controller reaches it.',
+      severity: 'error',
+      from: {
+        pathNot: [
+          '^src/modules/identity/(?!(?:contracts/)?index\\.ts$)',
+          ...PAYOUT_PREREQUISITE_READERS,
+        ],
+      },
+      to: { path: OWNER_SECOND_FACTOR_CONTRACT_FILE },
     },
     {
       name: 'tax-is-only-for-its-callers',
@@ -821,6 +880,7 @@ module.exports = {
           '^src/modules/index\\.ts$',
           ...TAX_TOPICS_READERS,
           ...OWN_TAX_STATUS_READERS,
+          ...COMMISSION_TAX_READERS,
         ],
       },
       to: { path: '^src/modules/tax/' },
@@ -840,6 +900,22 @@ module.exports = {
         ],
       },
       to: { path: OWN_TAX_STATUS_CONTRACT_FILE },
+    },
+    {
+      name: 'commission-tax-contract-is-for-the-ledger',
+      comment:
+        "Only tax itself and commission-payouts' adapter import the tax on Mondapac's commission " +
+        '(COMMISSION_TAX_FACADE and its rule): the ledger is the one place that charges it ' +
+        "(ADR-0073 decision 7). Checkout freezes `TaxAnswer.commission`. tax's barrels do not export it.",
+      severity: 'error',
+      from: {
+        pathNot: [
+          '^src/modules/tax/(?!(?:contracts/)?index\\.ts$)',
+          ...COMMISSION_TAX_READERS,
+          '\\.spec\\.ts$',
+        ],
+      },
+      to: { path: COMMISSION_TAX_CONTRACT_FILE },
     },
     {
       name: 'tax-topics-contract-is-for-its-readers',
