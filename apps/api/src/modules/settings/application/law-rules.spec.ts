@@ -524,7 +524,7 @@ describe.each(TEST_MARKETS)('the law and tax rules in market %s', (code) => {
       ...{ rule: 'sign-in-records', values: { days }, followsId: null },
       ...(startsOn === null ? { startsNow: true } : { startsNow: false, startsOn }),
     });
-    const kept = starting['sign-in-records']!.days!;
+    const kept = starting['sign-in-records']!.days;
     const decide = (held: boolean, seq: number, more: object = {}) =>
       new DecideLawRuleHold(gate, deps).execute(ADMIN, {
         ...{ rule: 'sign-in-records', held, seq, reason: REASON, ...more },
