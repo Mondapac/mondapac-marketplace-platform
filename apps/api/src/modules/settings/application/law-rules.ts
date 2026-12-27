@@ -19,6 +19,7 @@ import { LawRuleCancelled, LawRuleHoldDecided, LawRuleScheduled } from '../domai
 import { TAX_SECOND_ADMIN_CODE } from '../domain/definitions';
 import { LawRuleRiskDecided } from '../domain/events';
 import {
+  cancelNoticeHours,
   dayAfter,
   hasStarted,
   inForceAt,
@@ -40,6 +41,7 @@ import {
   type LawRule,
   type LawRuleField,
   type LawRuleHold,
+  type LawRuleValues,
   type LawRuleVersion,
 } from '../domain/law-rules';
 import { secondAdminRequired } from '../domain/tax-control';
@@ -58,7 +60,7 @@ export interface LawRuleMarket {
   readonly currency: string;
   readonly timeZone: string;
   /** The values until a first version starts; null: the Market has none. */
-  readonly starting: Readonly<Record<LawRule, AnyLawRuleValues | null>>;
+  readonly starting: { readonly [R in LawRule]: LawRuleValues[R] | null };
 }
 
 export interface LawRuleDependencies {
@@ -175,6 +177,10 @@ function noticeOver(
   return noticeHours(last === null ? starting : last.values, after);
 }
 
+/** The version a change follows, or null: the starting value. */
+const followedBy = (versions: readonly LawRuleVersion[], version: LawRuleVersion) =>
+  versions.find(({ id }) => id === version.followsId) ?? null;
+
 /**
  * The notice that not letting a change start needs: cancelling a longer retention takes as much away as
  * shortening it. 0 where nothing readable would be lost, or nothing readable would come back.
@@ -184,13 +190,8 @@ function cancelNotice(
   version: LawRuleVersion,
   starting: AnyLawRuleValues | null,
 ): number {
-  const back =
-    version.followsId === null
-      ? starting
-      : (versions.find(({ id }) => id === version.followsId)?.values ?? null);
-  return version.values === null || back === null
-    ? 0
-    : LAW_RULES[version.rule].noticeHours(version.values, back);
+  const back = followedBy(versions, version);
+  return cancelNoticeHours(version.rule, version.values, back === null ? starting : back.values);
 }
 
 /** Whether cancelling concerns the other admins too: it takes something away, or nobody can read whether it does. */
@@ -410,7 +411,6 @@ async function prepareChange(
   const before = last === null ? starting[rule] : last.values;
   if (before !== null && sameValues(rule, before, after)) return invalid('values', 'unchanged');
   const noticeHours = noticeOver(rule, last, starting[rule], after);
-  const cancelNoticeHours = before === null ? 0 : LAW_RULES[rule].noticeHours(after, before);
 
   let startsAt: Temporal.Instant | null = null;
   if (input.startsNow === true) {
@@ -425,7 +425,8 @@ async function prepareChange(
   }
   const ready = notBefore(noticeHours, last, now);
   const change = {
-    ...{ rule, before, after, startsAt, noticeHours, cancelNoticeHours },
+    ...{ rule, before, after, startsAt, noticeHours },
+    cancelNoticeHours: cancelNoticeHours(rule, after, before),
     tooEarly: Temporal.Instant.compare(startsAt ?? now, ready) < 0,
     earliestDay: dayAfter(ready, timeZone).toString(),
   };
@@ -539,8 +540,14 @@ async function write<T>(
   }
 }
 
-const auditValues = (rule: LawRule, values: AnyLawRuleValues | null) =>
-  values === null ? [] : LAW_RULES[rule].fields.map(({ name }) => values[name]!);
+/** The rule's numbers and its choices, each in the order of its fields. */
+const auditValues = (rule: LawRule, values: AnyLawRuleValues | null) => {
+  const all = values === null ? [] : LAW_RULES[rule].fields.map(({ name }) => values[name]);
+  return {
+    values: all.filter((value) => typeof value === 'number'),
+    choices: all.filter((value) => typeof value === 'string'),
+  };
+};
 
 const approved = (rule: LawRule, { sessionId, verifiedAt }: ConsumedStepUp) => ({
   rule,
@@ -612,9 +619,9 @@ export function scheduleLawRuleChange(
     await audit.record(
       context,
       LawRuleScheduled.entry(id, {
-        before: { values: auditValues(rule, before), followedVersionId: followsId },
+        before: { ...auditValues(rule, before), followedVersionId: followsId },
         after: {
-          values: auditValues(rule, after),
+          ...auditValues(rule, after),
           startsAt,
           startsNow: shown.startsAt === null,
           noticeHours,
@@ -660,12 +667,15 @@ export function cancelLawRuleChange(
     await audit.record(
       context,
       LawRuleCancelled.entry(version.id, {
-        before: { values: auditValues(version.rule, version.values), startsAt: version.startsAt },
+        before: { ...auditValues(version.rule, version.values), startsAt: version.startsAt },
         after: approved(version.rule, spent.value),
       }),
     );
-    if (risky) {
-      const { rule } = version;
+    // Whoever was told that it is coming is told that it is not.
+    const { rule, values } = version;
+    const told =
+      values !== null && noticeOver(rule, followedBy(versions, version), starting, values) > 0;
+    if (risky || told) {
       await tellAdmins(deps, context, { id: version.id, rule, decision: 'cancelled' }, now);
     }
     return ok({ id: version.id });

@@ -87,6 +87,7 @@ import { REVIEW_QUEUE_REPOSITORY } from './application/ports/review-queue.reposi
 import { SELLER_ACTIVITY } from './application/ports/seller-activity';
 import { GOODS_GROUPS } from './application/ports/goods-groups';
 import { SELLER_CATALOGUE } from './application/ports/seller-catalogue';
+import { GENERAL_COMMISSION } from './application/ports/general-commission';
 import { SELLER_COMMISSION } from './application/ports/seller-commission';
 import {
   FIRST_ORDER_SETTINGS_REPOSITORY,
@@ -291,6 +292,8 @@ import {
   StoreFollowGiftController,
   SellerPromotionsController,
 } from './presentation/promotions.controller';
+import { SettingsModule } from '../settings';
+import { WAS_PRICE_RULES } from './application/ports/was-price-rules';
 import {
   POPUP_OFFERS,
   SITE_OFFERS,
@@ -332,7 +335,9 @@ const PORTS: readonly [keyof PromotionsDependencies, InjectionToken][] = [
   ['redemptions', REDEMPTION_REPOSITORY],
   ['sellerActivity', SELLER_ACTIVITY],
   ['priceHistory', PRICE_HISTORY],
+  ['wasPriceRules', WAS_PRICE_RULES],
   ['sellerCommission', SELLER_COMMISSION],
+  ['generalCommission', GENERAL_COMMISSION],
   ['sellerCatalogue', SELLER_CATALOGUE],
   ['goodsGroups', GOODS_GROUPS],
   ['productNames', PRODUCT_NAMES],
@@ -613,6 +618,7 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
     LoyaltyModule,
     PricingModule,
     SellersModule,
+    SettingsModule,
     StorefrontModule,
     TaxModule,
     WalletModule,

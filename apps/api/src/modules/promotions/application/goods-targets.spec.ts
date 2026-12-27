@@ -12,6 +12,7 @@ import {
   FakeBatchCodeCrypto,
   FakeFlashSales,
   FakePriceHistory,
+  FakeWasPriceRules,
   FakeSellerActivity,
   FakeSellerCatalogue,
   FakeProductNames,
@@ -48,6 +49,7 @@ import { QuoteDiscounts } from './use-cases/quote-discounts.use-case';
 import { QuoteOwnDiscounts } from './use-cases/quote-own-discounts.use-case';
 import { RedeemDiscounts } from './use-cases/redeem-discounts.use-case';
 import { SetCoFundingOptIn } from './use-cases/set-co-funding-opt-in.use-case';
+import { FakeTaxTopics, taxAnsweredIn } from '../../../../test/support/fake-tax-topics';
 
 // Marketing plan PR 2.1: a promotion aimed at a category, a brand or a collection, from the write
 // to the redemption, on both Market fixtures. Which products are in the group is another module's
@@ -75,7 +77,8 @@ const BEST_SELLERS = id<'StorefrontShowcase'>(0x5c02);
 
 describe.each([['AU'], ['ZZ']] as const)('promotions for goods groups in market %s', (code) => {
   const market = testMarketContext(code, 'default');
-  const policy = new ConfigPromotionsPolicy(markets);
+  const taxAnswered = taxAnsweredIn(market.marketId);
+  const policy = new ConfigPromotionsPolicy(markets, new FakeTaxTopics());
   const settings = policy.settings(market)!;
   const { currency } = settings;
   const gate = createUseCaseGate(markets, { check: () => Promise.resolve({ allowed: true }) });
@@ -133,7 +136,9 @@ describe.each([['AU'], ['ZZ']] as const)('promotions for goods groups in market 
       flashSales: new FakeFlashSales(),
       sellerActivity: activity,
       priceHistory: new FakePriceHistory(),
+      wasPriceRules: new FakeWasPriceRules(),
       sellerCommission: new FakeSellerCommission(),
+      generalCommission: { rateBps: () => Promise.resolve(1500) },
       sellerCatalogue: new FakeSellerCatalogue(),
       productNames: new FakeProductNames(),
       ...phase3,
@@ -155,7 +160,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions for goods groups in market 
     funding: 'PLATFORM',
     startsAt: T0.subtract({ hours: 24 }).toString(),
     budgetMinor: '100000',
-    testMode: !settings.rules.gstRulingConfirmed,
+    testMode: !taxAnswered,
     reward: { kind: 'PERCENT', bps: 1000 },
     ...extra,
   });

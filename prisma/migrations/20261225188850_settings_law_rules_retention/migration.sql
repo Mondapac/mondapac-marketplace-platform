@@ -72,8 +72,9 @@ GRANT SELECT, INSERT ON TABLE "settings"."law_rule_holds" TO "mondapac_app";
 ALTER TABLE "settings"."law_rule_versions"
   DROP CONSTRAINT "law_rule_versions_rule_check",
   ADD CONSTRAINT "law_rule_versions_rule_check" CHECK (
-    "rule" IN ('behaviour', 'diet-reports', 'email-mark', 'invoice-limits', 'seller-applications',
-      'sign-in-records', 'tax-status-evidence', 'tax-year', 'unverified-accounts')) NOT VALID,
+    "rule" IN ('behaviour', 'diet-reports', 'email-mark', 'invoice-limits', 'marketing-mail', 'plan-notice',
+      'platform-discount-tax', 'points-notice', 'seller-applications', 'sign-in-records',
+      'tax-status-evidence', 'tax-year', 'unverified-accounts', 'was-price')) NOT VALID,
   ADD CONSTRAINT "law_rule_versions_seller_applications_check" CHECK (
     CASE WHEN "rule" <> 'seller-applications' THEN true
       WHEN jsonb_typeof("values") <> 'object' THEN false

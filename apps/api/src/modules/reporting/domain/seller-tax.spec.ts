@@ -22,10 +22,18 @@ describe.each(TEST_MARKETS)("a seller's tax in market %s", (code) => {
   const zone = code === 'AU' ? 'Australia/Brisbane' : 'Asia/Tokyo';
   const taxed: SellerTaxLine =
     code === 'AU'
-      ? { goods: { amount: 1100n, tax: 100n }, rateBps: 1000 }
-      : { goods: { amount: 1150n, tax: 150n }, rateBps: 1500 };
-  const free: SellerTaxLine = { goods: { amount: 333n, tax: 0n }, rateBps: 0 };
-  const unsaved: SellerTaxLine = { goods: { amount: 70n, tax: 0n }, rateBps: null };
+      ? { goods: { amount: 1100n, tax: 100n }, rateBps: 1000, platformDiscount: 0n }
+      : { goods: { amount: 1150n, tax: 150n }, rateBps: 1500, platformDiscount: 0n };
+  const free: SellerTaxLine = {
+    goods: { amount: 333n, tax: 0n },
+    rateBps: 0,
+    platformDiscount: 0n,
+  };
+  const unsaved: SellerTaxLine = {
+    goods: { amount: 70n, tax: 0n },
+    rateBps: null,
+    platformDiscount: 0n,
+  };
 
   const documentOf = (lines: readonly SellerTaxLine[]): SellerTaxDocument => ({
     kind: 'sale',
@@ -83,6 +91,21 @@ describe.each(TEST_MARKETS)("a seller's tax in market %s", (code) => {
         unrecorded: 70n,
       });
     }
+  });
+
+  it('counts what Mondapac paid of a discount as part of what the seller sold', () => {
+    // The adviser's example: $33.00 with $8.00 paid by Mondapac is a sale of $33.00 with $3.00 of GST.
+    // The synthetic Market: the same price with 15 % of 3300 added on top.
+    const paid: SellerTaxLine =
+      code === 'AU'
+        ? { goods: { amount: 2500n, tax: 300n }, rateBps: 1000, platformDiscount: 800n }
+        : { goods: { amount: 2995n, tax: 495n }, rateBps: 1500, platformDiscount: 800n };
+    const sold = code === 'AU' ? 3300n : 3795n;
+    expect(factOf(true, [paid])).toMatchObject({ taxable: sold, tax: paid.goods.tax });
+    const freeOfTax: SellerTaxLine = { ...free, platformDiscount: 67n };
+    expect(factOf(true, [freeOfTax])).toMatchObject({ taxFree: 400n, tax: 0n });
+    expect(factOf(false, [freeOfTax])).toMatchObject({ unregistered: 400n, tax: 0n });
+    expect(() => factOf(true, [{ ...paid, platformDiscount: -1n }])).toThrow(RangeError);
   });
 
   it('refuses lines that do not add up to the document', () => {

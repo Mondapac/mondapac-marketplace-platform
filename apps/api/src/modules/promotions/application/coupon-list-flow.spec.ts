@@ -8,11 +8,12 @@ import {
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
-import type { MemoryCoupons } from '../../../../test/support/promotions-fakes';
 import {
+  type MemoryCoupons,
   FakeBatchCodeCrypto,
   FakeFlashSales,
   FakePriceHistory,
+  FakeWasPriceRules,
   FakeProductNames,
   FakeSellerActivity,
   FakeSellerCatalogue,
@@ -41,13 +42,14 @@ import { cancelCoupon } from './coupon-flow';
 import { giveGiftCoupon } from './gift-coupon-flow';
 import { countCouponList, exportCouponList, listCouponPage } from './coupon-list-flow';
 import type { CouponListDependencies } from './promotions-dependencies';
+import { FakeTaxTopics, taxAnsweredIn } from '../../../../test/support/fake-tax-topics';
 
 // The admin list of coupons in both Market fixtures: what a row is, the tabs and filters over both
 // halves (promotions and personal coupons), the pages where they meet, and who sees what. The
 // queries of the personal half are in the database test.
 
 const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
-const policy = withRoomyGiftLimits(new ConfigPromotionsPolicy(markets));
+const policy = withRoomyGiftLimits(new ConfigPromotionsPolicy(markets, new FakeTaxTopics()));
 const T0 = Temporal.Instant.from('2026-10-25T10:00:00Z');
 const DAY = { hours: 24 };
 const id = <T extends string>(n: number): Id<T> => {
@@ -64,9 +66,9 @@ const GROUP = id<'Promotion'>(0x903);
 
 describe.each([['AU'], ['ZZ']] as const)('the list of coupons in market %s', (code) => {
   const market = testMarketContext(code, 'default');
+  const taxAnswered = taxAnsweredIn(market.marketId);
   const settings = policy.settings(market)!;
   const { currency } = settings;
-  const { gstRulingConfirmed } = settings.rules;
   const as = (population: 'admin' | 'customer', accountId: Id<'Account'>) =>
     testCallContext(
       market,
@@ -115,7 +117,9 @@ describe.each([['AU'], ['ZZ']] as const)('the list of coupons in market %s', (co
       flashSales: new FakeFlashSales(),
       sellerActivity: new FakeSellerActivity(),
       priceHistory: new FakePriceHistory(),
+      wasPriceRules: new FakeWasPriceRules(),
       sellerCommission: new FakeSellerCommission(),
+      generalCommission: { rateBps: () => Promise.resolve(1500) },
       sellerCatalogue: new FakeSellerCatalogue(),
       productNames: new FakeProductNames(),
       ...phase3,
@@ -175,7 +179,7 @@ describe.each([['AU'], ['ZZ']] as const)('the list of coupons in market %s', (co
       code: null,
       startsAt: T0.subtract(DAY),
       endsAt: null,
-      testMode: !gstRulingConfirmed,
+      testMode: !taxAnswered,
       specialCampaign: false,
       reward: { kind: 'FIXED', amount: 2000n },
       capMinor: null,
@@ -260,7 +264,7 @@ describe.each([['AU'], ['ZZ']] as const)('the list of coupons in market %s', (co
       reward: { kind: 'FIXED', amount: 700n },
       personal: { customerAccountId: OWNER, source: 'GIFT', state: 'ready', apologyReason: null },
       currency,
-      testMode: !gstRulingConfirmed,
+      testMode: !taxAnswered,
     });
   });
 
@@ -300,7 +304,7 @@ describe.each([['AU'], ['ZZ']] as const)('the list of coupons in market %s', (co
     expect(await idsOf({ customer: OTHER, kind: 'CODE' })).toEqual([]);
     expect(await idsOf({ q: 'spring' })).toEqual([PUBLIC]);
     expect(await idsOf({ q: 'secret gift' })).toHaveLength(4);
-    const mode = gstRulingConfirmed ? 'real' : 'test';
+    const mode = taxAnswered ? 'real' : 'test';
     expect(await idsOf({ mode })).toHaveLength(6);
     expect(await idsOf({ mode: mode === 'test' ? 'real' : 'test' })).toEqual([]);
   });

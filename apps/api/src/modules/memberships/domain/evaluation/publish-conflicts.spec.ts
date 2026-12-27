@@ -27,14 +27,7 @@ const free = (amountMinor: number) =>
 const check = (
   plans: CandidatePlan[],
   { on = false, ruling = false, planId = null as string | null, audience = 'buyer' as const } = {},
-) =>
-  publishConflicts(
-    plans,
-    audience,
-    { currency: 'AUD' },
-    { on, gstRulingConfirmed: ruling },
-    planId,
-  );
+) => publishConflicts(plans, audience, { currency: 'AUD' }, { on, taxConfirmed: ruling }, planId);
 const blocking = (conflicts: ReturnType<typeof check>) =>
   conflicts.filter((conflict) => conflict.blocking).map(({ code, planId }) => [code, planId]);
 
@@ -76,7 +69,7 @@ describe('publishConflicts', () => {
       [plan(1, { content: photos })],
       'seller',
       { currency: 'AUD' },
-      { on: true, gstRulingConfirmed: false },
+      { on: true, taxConfirmed: false },
       null,
     );
     expect(sellers).toEqual([]);

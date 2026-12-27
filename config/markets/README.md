@@ -147,6 +147,8 @@ while the assistant is off.
   started first.
   `defaultRateBps` (AU 1000) is the rate of a line in no category, such as a delivery. Without the
   section tax is unavailable and checkout fails closed. The AU values wait for the tax adviser.
+  `adviserLetterRetentionDays` (optional): how long a letter of the tax adviser is kept after its last
+  answer ended, 365 to 7305 days (AU 1827, five years). Left out, letters are kept for good.
 
 Payment, carrier, certification-issuer and legal-entity settings are added by the modules
 that own them, after their readiness gates (ADR-0013).
@@ -193,6 +195,8 @@ but cannot take seller addresses. It starts with what slices 1 and 2 need; later
 - `taxRegistrationGate` (optional; ADR-0073 decision 3): `enforced` says whether a seller whose GST status is not settled is
   closed for buying. **Left out, it is ON.** AU and ZZ say `false`. What must be true first:
   docs/modules/sellers/notes.md, "Closed for buying until the GST status is settled".
+  `difference` says what a later difference with the register does to a settled seller after its deadline (decision 3.8):
+  `warn` (also when left out; AU and ZZ, the lawyer's answer of 26 Dec 2026) or `close`.
 - `storeHours` (required; ADR-0064 decision 10): the limits of a store's opening hours and status:
   `periodsPerDayMax` periods a day, `specialDaysMax` special days up to `daysAheadMax` days ahead, the
   longest busy time or pause `pauseMaxMinutes` (AU 4320, three days), the extra minutes a busy store
@@ -397,7 +401,8 @@ for all; the kinds a customer already chose are respected either way (marketing 
 works. The server also needs its Web Push keys (`WEB_PUSH_VAPID_*`).
 `marketingMail`: the daily quiet hours of every marketing mail, `quietFrom` and `quietUntil`, `HH:mm`
 in the Market's time zone (AU 20:00 to 09:00; the window may pass midnight). None leaves in them, and
-a Market without this section sends no marketing mail at all (marketing plan PR 5.3).
+a Market without this section sends no marketing mail at all (marketing plan PR 5.3). **A starting value only**
+(ADR-0076), like `promotions.wasPrice`: once an admin changed the rule on Settings > Rules, it is not read.
 `sellerMissingDetailsPage`: the seller panel's Products page the "Email sellers" mail of the
 attributes report links to (same URL rules; the mail adds `?filter=missing-details`). A Market
 without it sends no such mail (attributes package A4-4).

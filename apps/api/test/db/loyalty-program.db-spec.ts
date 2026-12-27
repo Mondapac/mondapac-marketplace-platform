@@ -15,6 +15,7 @@ import {
   renameProgram,
   viewProgram,
 } from '../../src/modules/loyalty/application/program-flow';
+import { LAW_RULES, type LawRuleNumberField } from '../../src/modules/settings/domain/law-rules';
 import { ConfigLoyaltyPolicy } from '../../src/modules/loyalty/infrastructure/config-loyalty-policy';
 import { PrismaActivityRepository } from '../../src/modules/loyalty/infrastructure/prisma-activity.repository';
 import { PrismaPointsRepository } from '../../src/modules/loyalty/infrastructure/prisma-points.repository';
@@ -29,6 +30,7 @@ import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from '../suppo
 import { createPersistence, marketOf, type Persistence } from './persistence-support';
 import { ownerTestDatabaseUrl, testDatabaseUrl } from './test-database';
 import { truncateRefusal } from './truncate-support';
+import { FakeTaxTopics } from '../support/fake-tax-topics';
 
 // The points program as the application role (marketing PR 6.2): versions, one cancellation and the
 // name on the real tables, two admins at once, and the checks, triggers and grants. The rows are
@@ -46,7 +48,7 @@ const GOLD = '01990000-0000-7000-8000-000000000001' as Id<'MembershipPlan'>;
 describe.each(TEST_MARKETS)('the points program with the settings of market %s', (code) => {
   const market = testMarketContext(`${code}_PROG`, PLATFORM_TENANT_ID);
   const { marketId } = market;
-  const policy = new ConfigLoyaltyPolicy(markets);
+  const policy = new ConfigLoyaltyPolicy(markets, new FakeTaxTopics());
   const settings = policy.program(marketOf(code))!;
   const unit = 10n ** BigInt(minorUnitExponent(settings.currency));
   const clock = new FixedClock(T0);
@@ -112,7 +114,15 @@ describe.each(TEST_MARKETS)('the points program with the settings of market %s',
         memberLevels: () => Promise.resolve(null),
         adminNames: () => Promise.resolve(new Map()),
       },
-      policy: { program: () => ({ ...settings, lossNoticeOn: true }) },
+      policy: {
+        program: () => ({ ...settings, lossNoticeOn: true }),
+        taxConfirmed: () => Promise.resolve(true),
+      },
+      // The shortest notice the rule allows: the table takes it.
+      notice: {
+        days: () =>
+          Promise.resolve((LAW_RULES['points-notice'].fields[0] as LawRuleNumberField).min),
+      },
       stepUp: {
         consume: () =>
           Promise.resolve({
@@ -224,7 +234,9 @@ describe.each(TEST_MARKETS)('the points program with the settings of market %s',
       };
       return `INSERT INTO loyalty.program_versions (${Object.keys(row).join()}) VALUES (${Object.values(row).join()})`;
     };
-    const early = T0.add({ hours: 24 * 60 - 1 }).toString();
+    // The least the rule `points-notice` allows.
+    const least = (LAW_RULES['points-notice'].fields[0] as LawRuleNumberField).min;
+    const early = T0.add({ hours: 24 * least - 1 }).toString();
     await refused(version({ worse: 'true', effective_from: `'${early}'` }), CHECK);
     await refused(version({ rewards: `'{}'` }), CHECK);
     await refused(version({ expiry_months: '0' }), CHECK);

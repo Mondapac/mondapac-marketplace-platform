@@ -1472,9 +1472,12 @@ const sellersSchema = z
      * Whether an approved seller without a settled tax registration is closed for buying (ADR-0073
      * decision 3.4). LEFT OUT MEANS ON: only an explicit `enforced: false` lets such a seller sell.
      * Before it is switched on, an admin settles the missing and the unsettled answers (Settings >
-     * Tax settings counts them).
+     * Tax settings counts them). `difference` says what a later difference with the register does to
+     * a settled seller after its deadline (decision 3.8): `warn`, also when left out, or `close`.
      */
-    taxRegistrationGate: z.strictObject({ enforced: z.boolean() }).optional(),
+    taxRegistrationGate: z
+      .strictObject({ enforced: z.boolean(), difference: z.enum(['warn', 'close']).optional() })
+      .optional(),
     /** Required: a Market never defaults its limits of store hours (ADR-0064 decision 10). */
     storeHours: storeHoursLimitsSchema,
     /** Required, possibly empty: a Market without a checked calendar says so. */
@@ -2310,7 +2313,9 @@ const marketSchema = z
       })
       .optional(),
     /**
-     * Commission settings (Phase 5 package 5), owned by commission-payouts. `defaultRateBps`: the
+     * Commission settings (Phase 5 package 5), owned by commission-payouts. `defaultRateBps` and
+     * `exclusiveCustomer` are only the FIRST values (ADR-0077): once an admin changed one, the dated
+     * versions in the database hold and an edit here has no effect on it. `defaultRateBps`: the
      * Market's commission rate in basis points (AU 1500 = 15 %), 0 to 3000; an admin may set a
      * separate rate per seller. `provisionalTaxRateBps`: the tax rate taken out of a tax-inclusive
      * line before commission (AU GST 1000) until the tax module gives each line's tax. Without
@@ -2503,11 +2508,10 @@ const marketSchema = z
      * active fewer days than this, or a discount above this share, needs approval before the
      * promotion goes live (AU 30 days, 50 %). `wasPrice`: a struck-through earlier price is
      * allowed only if the product sold at that price on at least `minDaysAtPrice` of the last
-     * `windowDays` days (AU 28 of 90). `maxActivePromotionsPerSeller`: the most promotions one seller
-     * may have active or waiting for approval at once (AU 50), which also bounds what a quote reads. `gstRulingConfirmed`: false until the tax adviser has
-     * ruled on platform-funded discounts; until then a platform-funded or co-funded promotion can
-     * be created and applied in test mode only. The same answer opens the points of a purchase
-     * (`loyalty`), so it must cover them before this is set. `giftWithPurchase` (absent means off): gifts with
+     * `windowDays` days (AU 28 of 90); a starting value only (ADR-0076). `maxActivePromotionsPerSeller`: the most promotions one seller
+     * may have active or waiting for approval at once (AU 50), which also bounds what a quote reads. What the
+     * tax adviser has not answered yet is not here: an admin records the answers in the panel
+     * (`tax`, ADR-0073 decision 4). `giftWithPurchase` (absent means off): gifts with
      * purchase may be made and are given; off also stops the ones that exist. `shopCustomerGroups`
      * and `nearExpirySale` (absent means off) are the same switch for a seller's discounts for its new
      * and returning customers, and for its flash sales with a use-by or best-before date; before
@@ -2550,10 +2554,9 @@ const marketSchema = z
         newSellerDays: z.number().int().min(0).max(365),
         priorApprovalDiscountBps: z.number().int().min(1).max(10000),
         wasPrice: z.strictObject({
-          windowDays: z.number().int().min(1).max(365),
+          windowDays: z.number().int().min(30).max(365),
           minDaysAtPrice: z.number().int().min(1).max(365),
         }),
-        gstRulingConfirmed: z.boolean(),
         giftWithPurchase: z.boolean().optional(),
         shopCustomerGroups: z.boolean().optional(),
         nearExpirySale: z.boolean().optional(),
@@ -2661,7 +2664,7 @@ const marketSchema = z
     /**
      * The points program (marketing plan section 10), owned by `loyalty`. `enabled` (PR 6.1): a paid
      * order earns points; off (false or absent) it earns none, also not later. It needs
-     * `promotions.gstRulingConfirmed` as well. Rates, rewards and the program's name are never here: an
+     * the adviser topic `gifts-and-credit` as well. Rates, rewards and the program's name are never here: an
      * admin sets them (PR 6.2), within `maxRewardMinor`, the most money one reward gives (AU A$20),
      * and `maxReturnBps`, the most of a purchase the points give back (AU 10%). A free delivery and a
      * month of a plan have no price, so they cost at least `minDeliveryPoints` and `minPlanMonthPoints`
@@ -2785,8 +2788,14 @@ const marketSchema = z
      * `invoice.limitsMinor`: from which order total, in minor units with tax, a document is needed at
      * all (`required`) and must name the buyer (`buyerDetails`); the Tax settings page shows them.
      * `yearStartMonth`: the month the Market's tax year starts in.
+     * `platformDiscountEffect`: whether a discount the platform pays lowers the amount a seller's sale
+     * is taxed on, by the Market's tax adviser (ADR-0073, addendum of 26 Dec 2026); it applies until the
+     * rule `platform-discount-tax` has a version in force. Absent: no rule, and an order with such a
+     * discount is not placed.
      * `sellerThresholdMinor`: the yearly sales at which a seller must register, in minor units of the
      * Market's currency; where an admin's setting starts from. Absent: the Market has none.
+     * `adviserLetterRetentionDays`: how many days a letter of the tax adviser is kept after the last
+     * answer it proves was replaced or withdrawn (ADR-0073 decision 10.4). Absent: letters are kept.
      */
     tax: z
       .strictObject({
@@ -2808,7 +2817,9 @@ const marketSchema = z
           })
           .optional(),
         yearStartMonth: z.number().int().min(1).max(12).optional(),
+        platformDiscountEffect: z.enum(['does-not-reduce', 'reduces']).optional(),
         sellerThresholdMinor: z.number().int().min(1).optional(),
+        adviserLetterRetentionDays: z.number().int().min(365).max(7305).optional(),
       })
       .optional(),
     /**
@@ -2863,7 +2874,8 @@ const marketSchema = z
         /**
          * The daily quiet hours of every marketing mail (marketing plan PR 5.3), `HH:mm` in the
          * Market's time zone; the window may pass midnight. No marketing mail leaves from
-         * `quietFrom` until `quietUntil`. Without this section the Market sends none at all.
+         * `quietFrom` until `quietUntil`. Without this section the Market sends none at all. A
+         * starting value only (ADR-0076).
          */
         marketingMail: z
           .strictObject({ quietFrom: clockTime, quietUntil: clockTime })

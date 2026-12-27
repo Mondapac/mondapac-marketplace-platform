@@ -12,6 +12,7 @@ import {
   FakeBatchCodeCrypto,
   FakeFlashSales,
   FakePriceHistory,
+  FakeWasPriceRules,
   FakeSellerActivity,
   FakeSellerCatalogue,
   FakeSellerCommission,
@@ -48,6 +49,7 @@ import { ResumeOwnPromotion } from './use-cases/resume-own-promotion.use-case';
 import { SetPromotionsStatus } from './use-cases/set-promotions-status.use-case';
 import { ViewOwnPromotion } from './use-cases/view-own-promotion.use-case';
 import { ViewOwnPromotionFormOptions } from './use-cases/view-own-promotion-form-options.use-case';
+import { FakeTaxTopics } from '../../../../test/support/fake-tax-topics';
 
 // The seller's own promotions (marketing plan PR 0.6) in memory on both Market fixtures (AU: new
 // seller under 30 days, review above 50%, maximum 70%; ZZ: 14 days, 40%): the super list, one
@@ -68,7 +70,7 @@ const at = (hours: number) => T0.add({ hours }).toString();
 describe.each([['AU'], ['ZZ']] as const)("a seller's own promotions in market %s", (code) => {
   const market = testMarketContext(code, 'default');
   const rules = markets.get(market.marketId).promotions!;
-  const policy = new ConfigPromotionsPolicy(markets);
+  const policy = new ConfigPromotionsPolicy(markets, new FakeTaxTopics());
   const settings = policy.settings(market)!;
 
   let clock: FixedClock;
@@ -124,7 +126,9 @@ describe.each([['AU'], ['ZZ']] as const)("a seller's own promotions in market %s
       flashSales: new FakeFlashSales(),
       sellerActivity: activity,
       priceHistory: new FakePriceHistory(),
+      wasPriceRules: new FakeWasPriceRules(),
       sellerCommission: commission,
+      generalCommission: { rateBps: () => Promise.resolve(1500) },
       sellerCatalogue: new FakeSellerCatalogue(),
       ...phase3Fakes(),
       stepUp: new FakeStepUp(() => clock.now()),

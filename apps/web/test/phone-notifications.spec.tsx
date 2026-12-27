@@ -31,6 +31,7 @@ const NOT_FOUND = { status: 404, body: { code: 'notifications.push-device-not-fo
 
 type Answer = { status: number; body?: unknown };
 let answers: Record<string, Answer>;
+let marketing: unknown;
 let calls: { method: string; path: string; body: unknown; token?: string }[];
 let api: { publicKey: string | null; devices: string[] };
 
@@ -98,7 +99,13 @@ function answerOf(method: string, path: string): Answer {
   if (method === 'GET' && path === PATH) {
     return {
       status: 200,
-      body: { ...api, limit: 10, granted: true, devices: api.devices.map((id) => ({ id })) },
+      body: {
+        ...api,
+        limit: 10,
+        granted: true,
+        marketing,
+        devices: api.devices.map((id) => ({ id })),
+      },
     };
   }
   if (method === 'POST' && path === `${PATH}/devices`) {
@@ -123,6 +130,10 @@ beforeEach(() => {
   subscription = null;
   closed.mockClear();
   api = { publicKey: KEY, devices: [] };
+  marketing = {
+    ...{ perWindow: 1, windowDays: 14, timeZone: 'Australia/Brisbane' },
+    quiet: { from: '20:30', until: '08:00' },
+  };
   answers = {
     'GET identity/customer/session': {
       status: 200,
@@ -195,10 +206,23 @@ describe('notifications on this device', () => {
     expect(writes()).toEqual([]);
   });
 
+  it('promise the limits in force, and none that the API does not name', async () => {
+    open();
+    const limits =
+      /at most 1 marketing message in 14 days, emails included, and none from 8:30 pm to 8 am \(Brisbane time\)/i;
+    expect((await card()).getByText(limits)).toBeTruthy();
+    for (const absent of [undefined, null, { perWindow: 2, windowDays: 7 }]) {
+      cleanup();
+      marketing = absent;
+      open();
+      expect((await card()).getByText(words['body-plain'])).toBeTruthy();
+    }
+  });
+
   it('go on only by the switch: permission first, then the consent with its words', async () => {
     open();
     expect((await toggle()).checked).toBe(false);
-    expect((await card()).getByText(words.body)).toBeTruthy();
+    expect((await card()).getByText(/We send at most 1 marketing message/)).toBeTruthy();
     // Not the only way any more.
     expect(screen.queryByText(ONLY_EMAIL)).toBeNull();
     expect([writes(), order]).toEqual([[], []]);

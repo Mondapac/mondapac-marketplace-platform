@@ -72,8 +72,8 @@ ALTER TABLE "settings"."law_rule_versions"
   DROP CONSTRAINT "law_rule_versions_rule_check",
   ADD CONSTRAINT "law_rule_versions_rule_check" CHECK (
     "rule" IN ('area-waiting-list', 'behaviour', 'diet-reports', 'email-mark', 'invoice-limits',
-      'seller-applications', 'sign-in-records', 'tax-status-evidence', 'tax-year',
-      'unverified-accounts')) NOT VALID,
+      'marketing-mail', 'plan-notice', 'platform-discount-tax', 'points-notice', 'seller-applications',
+      'sign-in-records', 'tax-status-evidence', 'tax-year', 'unverified-accounts', 'was-price')) NOT VALID,
   ADD CONSTRAINT "law_rule_versions_area_waiting_list_check" CHECK (
     CASE WHEN "rule" <> 'area-waiting-list' THEN true
       WHEN jsonb_typeof("values") <> 'object' THEN false

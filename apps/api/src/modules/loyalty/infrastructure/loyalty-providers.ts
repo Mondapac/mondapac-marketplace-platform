@@ -5,6 +5,9 @@ import { MarketRegistry } from '../../../platform/market-config/market-registry'
 import { ExceljsSheetWriter, SHEET_WRITER, type SheetWriter } from '../../../platform/list-export';
 import { PrismaService } from '../../../platform/persistence/prisma.service';
 import { PROGRAM_POLICY } from '../application/ports/loyalty-policy';
+import { NOTICE_PERIOD, type NoticePeriod } from '../application/ports/notice-period';
+import { SETTINGS_FACADE, type SettingsFacade } from '../../settings';
+import { FacadeNoticePeriod } from './facade-notice-period';
 import { ACTIVITY_REPOSITORY } from '../application/ports/activity.repository';
 import { BUYER_PAST } from '../application/ports/buyer-past';
 import { BUYER_PLANS } from '../application/ports/buyer-plans';
@@ -16,6 +19,10 @@ import { PROGRAM_PEERS } from '../application/ports/program-peers';
 import { PROGRAM_REPOSITORY } from '../application/ports/program.repository';
 import { REDEMPTION_REPOSITORY } from '../application/ports/redemption.repository';
 import { REWARD_MAKERS } from '../application/ports/reward-makers';
+import {
+  ADVISER_TOPICS_FACADE,
+  type AdviserTopicsFacade,
+} from '../../tax/contracts/adviser-topics.contract';
 import { ConfigLoyaltyPolicy } from './config-loyalty-policy';
 import { LateBoundBuyerPast } from './late-bound-buyer-past';
 import { LateBoundBuyerPlans } from './late-bound-buyer-plans';
@@ -43,9 +50,15 @@ export const loyaltyInfrastructure: readonly FactoryProvider[] = [
     useFactory: (prisma: PrismaService) => new PrismaProgramRepository(prisma),
   },
   {
+    provide: NOTICE_PERIOD,
+    inject: [SETTINGS_FACADE],
+    useFactory: (settings: SettingsFacade): NoticePeriod => new FacadeNoticePeriod(settings),
+  },
+  {
     provide: PROGRAM_POLICY,
-    inject: [MarketRegistry],
-    useFactory: (markets: MarketRegistry) => new ConfigLoyaltyPolicy(markets),
+    inject: [MarketRegistry, ADVISER_TOPICS_FACADE],
+    useFactory: (markets: MarketRegistry, tax: AdviserTopicsFacade) =>
+      new ConfigLoyaltyPolicy(markets, tax),
   },
   {
     provide: REDEMPTION_REPOSITORY,

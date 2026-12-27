@@ -13,6 +13,8 @@ import { HoldCommissionRewards } from '../../src/modules/commission-payouts/appl
 import { RecordSellerOrderPaid } from '../../src/modules/commission-payouts/application/use-cases/record-seller-order-paid.use-case';
 import { SettleRewardHolds } from '../../src/modules/commission-payouts/application/use-cases/settle-reward-holds.use-case';
 import { StaleRewardHolds } from '../../src/modules/commission-payouts/application/use-cases/stale-reward-holds.use-case';
+import { MarketCommissionReader } from '../../src/modules/commission-payouts/application/market-commission-reader';
+import { PrismaMarketCommissionRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-market-commission.repository';
 import { ConfigCommissionPolicy } from '../../src/modules/commission-payouts/infrastructure/config-commission-policy';
 import { PrismaCommissionRewardRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-commission-reward.repository';
 import { PrismaLedgerRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-ledger.repository';
@@ -68,6 +70,7 @@ import {
   FakeShipToCipher,
   FakeStoreSchedules,
   FakeTax,
+  FakePlatformDiscountTax,
   FakeTaxCategories,
   MemoryPickupCodes,
   NO_AUDIT,
@@ -83,6 +86,7 @@ import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from '../suppo
 import { dbChangeTrail } from './change-trail-support';
 import { createPersistence, marketOf, type Persistence } from './persistence-support';
 import { checkoutCreditTestDatabaseUrl } from './test-database';
+import { FakeTaxTopics } from '../support/fake-tax-topics';
 
 // Marketing 3.1b part 3: a checkout paid partly with store credit, from the buyer's session to the
 // paid or cancelled order, on the real order store and the real wallet. The hold crosses two modules,
@@ -238,6 +242,7 @@ describe.each(TEST_MARKETS)('store credit at checkout in market %s (database)', 
       commissionRewards: new FakeCommissionRewards(),
       tax: new FakeTax(),
       taxCategories: new FakeTaxCategories(code === 'AU' ? 'taxable' : 'zz_standard'),
+      platformDiscountTax: new FakePlatformDiscountTax(),
       products: new FakeOrderProducts(),
       promotions: new FakePromotions(),
       outbox: {
@@ -381,14 +386,19 @@ describe.each(TEST_MARKETS)('store credit at checkout in market %s (database)', 
 
   it('holds a shop’s commission reward as commission-payouts keeps it, down to the ledger', async () => {
     const ledger = new PrismaLedgerRepository(db.service);
-    const policy = new ConfigCommissionPolicy(markets);
+    const policy = new ConfigCommissionPolicy(markets, new FakeTaxTopics());
     const cp = {
       unitOfWork: db.unitOfWork,
       rates: new PrismaSellerRateRepository(db.service),
+      marketCommission: new MarketCommissionReader(
+        policy,
+        new PrismaMarketCommissionRepository(db.service),
+      ),
       ledger,
       rewards: new PrismaCommissionRewardRepository(db.service),
       policy: {
-        settings: (at: MarketContext) => ({ ...policy.settings(at)!, rewardsAllowed: true }),
+        settings: (at: MarketContext) => policy.settings(at),
+        rewardsOpen: () => Promise.resolve(true),
       },
       audit: { record: () => Promise.resolve() },
       outbox: { append: () => Promise.resolve() },

@@ -255,13 +255,7 @@ describe('the Account & security tab', () => {
       within(index)
         .getAllByRole('link')
         .map((link) => link.textContent),
-    ).toEqual([
-      'Active sessions',
-      'Recent sign-ins',
-      'Addresses',
-      'Privacy',
-      'Deletion request',
-    ]);
+    ).toEqual(['Active sessions', 'Recent sign-ins', 'Addresses', 'Privacy', 'Deletion request']);
     expect(screen.queryByLabelText('Jump to')).toBeNull();
     expect(await screen.findByText('Indooroopilly, Australia')).toBeTruthy();
     expect(screen.getByText('Newmarket, New Zealand')).toBeTruthy();
@@ -444,11 +438,7 @@ describe('the Account & security tab', () => {
     await screen.findByRole('heading', { name: 'Deletion request' });
     await waitFor(() => expect(screen.queryByRole('heading', { name: title })).toBeNull());
     expect(screen.queryByText(/could not be loaded/)).toBeNull();
-    if (
-      title === 'Active sessions' ||
-      title === 'Recent sign-ins' ||
-      title === 'Addresses'
-    ) {
+    if (title === 'Active sessions' || title === 'Recent sign-ins' || title === 'Addresses') {
       const index = screen.getByRole('navigation', { name: 'On this page' });
       expect(within(index).queryByRole('link', { name: title })).toBeNull();
     }

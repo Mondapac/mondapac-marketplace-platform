@@ -1,8 +1,10 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { SettingToggle } from '../account/setting-toggle.tsx';
+import { formatClock } from '../format/clock.ts';
+import { zoneLabel } from '../checkout/schedule.ts';
 import { Icon } from '../icons/icon.tsx';
 import { useStore } from '../shell/store-context.tsx';
 import { readPushView, type PushView } from './push-api.ts';
@@ -142,7 +144,10 @@ function reasonOf(phone: PhoneNotifications) {
  */
 export function PhoneNotificationsCard({ phone }: { readonly phone: PhoneNotifications }) {
   const t = useTranslations('account.settings.phone');
+  const locale = useLocale();
   const { here, outcome, view } = phone;
+  const { marketing } = view;
+  const clock = (time: string) => formatClock(time, locale, time);
   const reason = reasonOf(phone);
   const others = view.devices.filter((id) => id !== here).length;
   const done = outcome === 'on' || outcome === 'off' || outcome === 'all-off' ? outcome : null;
@@ -159,7 +164,17 @@ export function PhoneNotificationsCard({ phone }: { readonly phone: PhoneNotific
       <div>
         <SettingToggle
           title={t('offers')}
-          body={t('body')}
+          body={
+            marketing === null
+              ? t('body-plain')
+              : t('body', {
+                  count: marketing.perWindow,
+                  days: marketing.windowDays,
+                  from: clock(marketing.quiet.from),
+                  until: clock(marketing.quiet.until),
+                  zone: zoneLabel(marketing.timeZone, locale),
+                })
+          }
           on={here !== null}
           // One that is on can always be turned off.
           locked={reason !== null && here === null}

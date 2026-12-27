@@ -152,7 +152,6 @@
     "newSellerDays": 30,
     "priorApprovalDiscountBps": 5000,
     "wasPrice": { "windowDays": 90, "minDaysAtPrice": 28 },
-    "gstRulingConfirmed": false,
     "maxActivePromotionsPerSeller": 50,
     "batchCodes": {
       "codeLength": 12,
@@ -273,7 +272,9 @@
     "refundCredit": { "enabled": true },
     "invoice": { "enabled": false, "limitsMinor": { "required": 8250, "buyerDetails": 100000 } },
     "yearStartMonth": 7,
-    "sellerThresholdMinor": 7500000
+    "platformDiscountEffect": "does-not-reduce",
+    "sellerThresholdMinor": 7500000,
+    "adviserLetterRetentionDays": 1827
   },
   "notifications": {
     "supportEmail": "support@mondapac.com.au",
@@ -515,7 +516,7 @@
       "listPage": "https://storefront.au.mondapac.test/sell/waiting-list",
       "signUpPage": "https://storefront.au.mondapac.test/sell"
     },
-    "taxRegistrationGate": { "enforced": false },
+    "taxRegistrationGate": { "enforced": false, "difference": "warn" },
     "storeHours": {
       "periodsPerDayMax": 4,
       "specialDaysMax": 60,

@@ -26,8 +26,9 @@ ALTER TABLE "settings"."law_rule_versions"
   DROP CONSTRAINT "law_rule_versions_area_waiting_list_check",
   DROP CONSTRAINT "law_rule_versions_rule_check",
   ADD CONSTRAINT "law_rule_versions_rule_check" CHECK (
-    "rule" IN ('behaviour', 'diet-reports', 'email-mark', 'invoice-limits', 'seller-applications',
-      'sign-in-records', 'tax-status-evidence', 'tax-year', 'unverified-accounts'));
+    "rule" IN ('behaviour', 'diet-reports', 'email-mark', 'invoice-limits', 'marketing-mail',
+      'plan-notice', 'platform-discount-tax', 'points-notice', 'seller-applications',
+      'sign-in-records', 'tax-status-evidence', 'tax-year', 'unverified-accounts', 'was-price'));
 
 DELETE FROM "sellers"."rate_counters"
   WHERE "kind" IN ('waiting.address', 'waiting.market', 'waiting.origin');

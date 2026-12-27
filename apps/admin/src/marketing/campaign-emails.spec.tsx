@@ -183,7 +183,9 @@ describe('the emails of a campaign', () => {
     expect(screen.getAllByText('Offers · Regulars').length).toBeGreaterThan(0);
     expect(screen.getAllByText('1,204').length).toBeGreaterThan(0);
     expect(screen.getAllByText('60 left out to compare').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('3 already had two emails this week').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('3 already had the most messages allowed').length).toBeGreaterThan(
+      0,
+    );
     expect(screen.queryByText(/refused by the mail service/)).toBeNull();
     expect(screen.getByText(/5% of the customers get nothing/)).toBeTruthy();
     expect(menuItems()).toEqual(['Read']);
@@ -500,7 +502,9 @@ describe('the phone notifications of a campaign', () => {
     } as const;
     answers(ok(read({ pushMode: 'live', emails: [sent] })));
     await show();
-    expect(screen.getAllByText('3 already had two messages this week').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('3 already had the most messages allowed').length).toBeGreaterThan(
+      0,
+    );
   });
 
   it('shows its second person the title and the text', async () => {

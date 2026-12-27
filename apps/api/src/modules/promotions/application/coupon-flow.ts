@@ -21,6 +21,7 @@ import {
   MAX_USES_PER_CODE,
   platformExposure,
   type PromotionRecord,
+  taxAllowsType,
 } from '../domain/promotion';
 import {
   ownLimitOf,
@@ -191,7 +192,11 @@ export function couponRefusal(
     if (promotion.reward.kind !== 'FIXED') return invalid('amountMinor', 'not-allowed');
     if (terms.amountMinor > promotion.reward.amount) return invalid('amountMinor', 'too-much');
   }
-  if (promotion.funding !== 'SELLER' && !settings.rules.gstRulingConfirmed && !promotion.testMode) {
+  if (
+    promotion.funding !== 'SELLER' &&
+    !taxAllowsType(settings.rules, promotion.type) &&
+    !promotion.testMode
+  ) {
     return { code: 'promotions.tax-ruling-pending' };
   }
   return null;
@@ -447,7 +452,7 @@ export const isInUse = (
   promotion.status === 'ACTIVE' &&
   promotion.startsAt.epochMilliseconds <= now.epochMilliseconds &&
   isOpenAt(promotion.hours, now) &&
-  (promotion.funding === 'SELLER' || settings.rules.gstRulingConfirmed);
+  (promotion.funding === 'SELLER' || taxAllowsType(settings.rules, promotion.type));
 
 /** Good for some goods or some shops only. */
 export const isLimited = (promotion: PromotionRecord): boolean =>

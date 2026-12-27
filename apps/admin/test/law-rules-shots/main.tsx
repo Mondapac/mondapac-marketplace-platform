@@ -152,12 +152,63 @@ const page: LawRules = {
       inForce: { ...starting, values: { years: 2 } },
       ...{ lastId: null, hold: free },
     },
+    {
+      rule: 'platform-discount-tax',
+      fields: [{ name: 'taxableAmount', options: ['does-not-reduce', 'reduces'] }],
+      inForce: { ...starting, values: { taxableAmount: 'does-not-reduce' } },
+      ...{ lastId: null, hold: null },
+    },
+    {
+      rule: 'was-price',
+      fields: [
+        { name: 'windowDays', min: 30, max: 365 },
+        { name: 'minDaysAtPrice', min: 1, max: 365 },
+      ],
+      inForce: { ...starting, values: { windowDays: 90, minDaysAtPrice: 28 } },
+      lastId: null,
+      hold: null,
+    },
+    {
+      rule: 'marketing-mail',
+      fields: [
+        { name: 'maxMessages', min: 1, max: 2 },
+        { name: 'perDays', min: 1, max: 30 },
+        { name: 'quietFrom', min: 0, max: 1439 },
+        { name: 'quietUntil', min: 0, max: 1439 },
+      ],
+      inForce: {
+        ...starting,
+        values: { maxMessages: 2, perDays: 7, quietFrom: 1200, quietUntil: 540 },
+      },
+      lastId: null,
+      hold: null,
+    },
+    {
+      rule: 'points-notice',
+      fields: [{ name: 'days', min: 30, max: 365 }],
+      inForce: { ...starting, values: zz ? null : { days: 60 } },
+      lastId: null,
+      hold: null,
+    },
+    {
+      rule: 'plan-notice',
+      fields: [{ name: 'days', min: 14, max: 365 }],
+      inForce: { ...starting, values: { days: 30 } },
+      lastId: null,
+      hold: null,
+    },
   ],
   versions: history,
   holds: history.length > 0 ? holds : [],
 };
 const early = variant === 'early';
 const deleting = variant === 'deletes';
+const discount: LawRulePreview = {
+  ...{ rule: 'platform-discount-tax', noticeHours: 72, cancelNoticeHours: 0 },
+  ...{ tooEarly: false, earliestDay: '2026-12-31', deletes: null },
+  ...{ before: { taxableAmount: 'does-not-reduce' }, after: { taxableAmount: 'reduces' } },
+  ...{ startsAt: '2027-01-31T14:00:00Z', subject: 'platform-discount-tax:abc' },
+};
 const preview: LawRulePreview = {
   rule: deleting ? 'behaviour' : 'invoice-limits',
   before: deleting
@@ -175,10 +226,17 @@ const preview: LawRulePreview = {
   subject: 'invoice-limits:abc',
 };
 
-window.fetch = (url) =>
+window.fetch = (url, init) =>
   Promise.resolve(
     String(url instanceof Request ? url.url : url).includes('/preview')
-      ? new Response(JSON.stringify(preview), { status: 200 })
+      ? new Response(
+          JSON.stringify(
+            typeof init?.body === 'string' && init.body.includes('taxableAmount')
+              ? discount
+              : preview,
+          ),
+          { status: 200 },
+        )
       : new Response(JSON.stringify({ code: 'settings.conflict' }), { status: 409 }),
   );
 

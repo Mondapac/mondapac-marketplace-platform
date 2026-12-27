@@ -1,7 +1,7 @@
 import { Temporal } from '@mondapac/shared-kernel';
 import type { Id } from '@mondapac/shared-kernel';
 
-// Law and tax rules (ADR-0076): numbers a law or an adviser sets, changed by an admin from a date on
+// Law and tax rules (ADR-0076): numbers and choices a law or an adviser sets, changed by an admin from a date on
 // without a release. A version holds a whole rule; "in force" is worked out, never stored. Only what
 // the code can really do is a rule here: a new way to calculate comes with the change that builds it.
 
@@ -32,16 +32,49 @@ export interface LawRuleValues extends RetentionRuleValues {
   };
   /** The month (1 to 12) the Market's tax year starts in. */
   readonly 'tax-year': { readonly startMonth: number };
+  /**
+   * What a discount the platform pays does to the amount a seller's sale is taxed on. It counts for new
+   * orders: each order keeps the answer it was placed under.
+   */
+  readonly 'platform-discount-tax': { readonly taxableAmount: 'does-not-reduce' | 'reduces' };
+  /** An earlier price may be shown only when the unit really sold at it on enough days. */
+  readonly 'was-price': {
+    /** How many days back the sales are counted. */
+    readonly windowDays: number;
+    readonly minDaysAtPrice: number;
+  };
+  /** Marketing mails and phone notifications together, to one customer. */
+  readonly 'marketing-mail': {
+    readonly maxMessages: number;
+    readonly perDays: number;
+    /** Nothing leaves from here until `quietUntil`, minutes after midnight in the Market's zone. */
+    readonly quietFrom: number;
+    readonly quietUntil: number;
+  };
+  /** How many days before a worse points program starts its customers are told. */
+  readonly 'points-notice': { readonly days: number };
+  /** How many days before a worse membership plan starts its members are told. */
+  readonly 'plan-notice': { readonly days: number };
 }
 export type LawRule = keyof LawRuleValues;
+/** Every option of every choice: a list of its own, because the audit needs it literal. */
+export const LAW_RULE_OPTIONS = ['does-not-reduce', 'reduces'] as const;
+export type LawRuleOption = (typeof LAW_RULE_OPTIONS)[number];
 /** The values of a rule whose name is only known at run time. */
-export type AnyLawRuleValues = Readonly<Record<string, number>>;
+export type AnyLawRuleValues = Readonly<Record<string, number | LawRuleOption>>;
 
-export interface LawRuleField {
+/** A whole number within its limits. */
+export interface LawRuleNumberField {
   readonly name: string;
   readonly min: number;
   readonly max: number;
 }
+/** One of the ways the code can work: never free text. */
+export interface LawRuleChoiceField {
+  readonly name: string;
+  readonly options: readonly LawRuleOption[];
+}
+export type LawRuleField = LawRuleNumberField | LawRuleChoiceField;
 
 /** A risky change starts this long after it is decided, so that a mistake can be cancelled. */
 export const RISKY_NOTICE_HOURS = 72;
@@ -56,7 +89,35 @@ export interface LawRuleDefinition {
   readonly noticeHours: (before: AnyLawRuleValues | null, after: AnyLawRuleValues) => number;
   /** The longest of them: what a change needs when what it replaces cannot be read. */
   readonly mostNoticeHours: number;
+  /** Cancelling never needs notice here, so that a mistake is stopped until the last minute. */
+  readonly cancelFree?: true;
 }
+
+/** The notice that giving up a change needs: `after` never starts, and `back` goes on. */
+export function cancelNoticeHours(
+  rule: LawRule,
+  after: AnyLawRuleValues | null,
+  back: AnyLawRuleValues | null,
+): number {
+  const { cancelFree, noticeHours } = LAW_RULES[rule];
+  return cancelFree === true || after === null || back === null ? 0 : noticeHours(after, back);
+}
+
+const MINUTES_A_DAY = 24 * 60;
+
+/** Whether a minute that was quiet is not any more. The end of the window is not quiet. */
+function lessQuiet(before: AnyLawRuleValues, after: AnyLawRuleValues): boolean {
+  const isQuiet = (values: AnyLawRuleValues, minute: number) => {
+    const [from, until] = [Number(values.quietFrom), Number(values.quietUntil)];
+    return from <= until ? minute >= from && minute < until : minute >= from || minute < until;
+  };
+  return Array.from({ length: MINUTES_A_DAY }, (_, minute) => minute).some(
+    (minute) => isQuiet(before, minute) && !isQuiet(after, minute),
+  );
+}
+
+const fewerDays = (before: AnyLawRuleValues | null, after: AnyLawRuleValues): number =>
+  before !== null && after.days! < before.days! ? RISKY_NOTICE_HOURS : 0;
 
 /**
  * The notice of a retention period: long when any of its values gets shorter. Without a period every
@@ -138,6 +199,61 @@ export const LAW_RULES: Readonly<Record<LawRule, LawRuleDefinition>> = {
     fields: [{ name: 'years', min: 1, max: 10 }],
     ...RETENTION_NOTICE,
   },
+  'platform-discount-tax': {
+    fields: [{ name: 'taxableAmount', options: ['does-not-reduce', 'reduces'] }],
+    // Either way sellers owe another GST, and an order placed under a mistake keeps it.
+    noticeHours: () => RISKY_NOTICE_HOURS,
+    mostNoticeHours: RISKY_NOTICE_HOURS,
+    cancelFree: true,
+  },
+  'was-price': {
+    fields: [
+      // The history of prices answers for 366 days at most.
+      { name: 'windowDays', min: 30, max: 365 },
+      { name: 'minDaysAtPrice', min: 1, max: 365 },
+    ],
+    misfit: ({ windowDays, minDaysAtPrice }) =>
+      minDaysAtPrice! > windowDays! ? 'minDaysAtPrice' : null,
+    // Earlier prices that could not be shown before: fewer days, a longer window (more days to find
+    // them in) and a shorter one (sales of a month ago no longer weigh). A first rule allows them all.
+    noticeHours: (before, after) =>
+      before === null ||
+      after.windowDays !== before.windowDays ||
+      after.minDaysAtPrice! < before.minDaysAtPrice!
+        ? RISKY_NOTICE_HOURS
+        : 0,
+    mostNoticeHours: RISKY_NOTICE_HOURS,
+  },
+  'marketing-mail': {
+    fields: [
+      // Two, because `notifications` keeps the instants of a customer's last two mails, for 30 days.
+      { name: 'maxMessages', min: 1, max: 2 },
+      { name: 'perDays', min: 1, max: 30 },
+      { name: 'quietFrom', min: 0, max: MINUTES_A_DAY - 1 },
+      { name: 'quietUntil', min: 0, max: MINUTES_A_DAY - 1 },
+    ],
+    // The same time twice says neither "never quiet" nor "always".
+    misfit: ({ quietFrom, quietUntil }) => (quietFrom === quietUntil ? 'quietUntil' : null),
+    // A Market without the rule sends no marketing mail: a first one starts it.
+    noticeHours: (before, after) =>
+      before === null ||
+      after.maxMessages! > before.maxMessages! ||
+      after.perDays! < before.perDays! ||
+      lessQuiet(before, after)
+        ? RISKY_NOTICE_HOURS
+        : 0,
+    mostNoticeHours: RISKY_NOTICE_HOURS,
+  },
+  'points-notice': {
+    fields: [{ name: 'days', min: 30, max: 365 }],
+    noticeHours: fewerDays,
+    mostNoticeHours: RISKY_NOTICE_HOURS,
+  },
+  'plan-notice': {
+    fields: [{ name: 'days', min: 14, max: 365 }],
+    noticeHours: fewerDays,
+    mostNoticeHours: RISKY_NOTICE_HOURS,
+  },
 };
 /** The rules in the page's order: a list of its own, because audit and events need it literal. */
 export const LAW_RULE_NAMES = [
@@ -151,6 +267,11 @@ export const LAW_RULE_NAMES = [
   'unverified-accounts',
   'behaviour',
   'diet-reports',
+  'platform-discount-tax',
+  'was-price',
+  'marketing-mail',
+  'points-notice',
+  'plan-notice',
 ] as const satisfies readonly LawRule[];
 /** The rules records are deleted by: only these can be put on hold. */
 export const RETENTION_RULE_NAMES = [
@@ -175,18 +296,25 @@ export interface FieldIssue {
   readonly code: string;
 }
 
-/** Every field at fault, or none: exactly the rule's fields, whole numbers within their limits. */
+const fits = (field: LawRuleField, value: unknown): boolean =>
+  'options' in field
+    ? field.options.some((option) => option === value)
+    : typeof value === 'number' &&
+      Number.isInteger(value) &&
+      value >= field.min &&
+      value <= field.max;
+
+/** Every field at fault, or none: exactly the rule's fields, each within its limits or options. */
 export function lawRuleIssues(rule: LawRule, raw: unknown): readonly FieldIssue[] {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
     return [{ path: 'values', code: 'type' }];
   }
   const { fields, misfit } = LAW_RULES[rule];
   const values = raw as Record<string, unknown>;
-  const issues = fields.flatMap(({ name, min, max }) => {
-    const value = Object.hasOwn(values, name) ? values[name] : undefined;
-    const fits =
-      typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max;
-    return fits ? [] : [{ path: `values.${name}`, code: 'range' }];
+  const issues = fields.flatMap((field) => {
+    const { name } = field;
+    if (fits(field, Object.hasOwn(values, name) ? values[name] : undefined)) return [];
+    return [{ path: `values.${name}`, code: 'options' in field ? 'value' : 'range' }];
   });
   if (Object.keys(values).length > fields.length) issues.push({ path: 'values', code: 'type' });
   if (issues.length > 0) return issues;

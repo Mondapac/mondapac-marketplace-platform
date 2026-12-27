@@ -16,7 +16,10 @@ import type { EngagementDependencies } from './engagement-dependencies';
 // search text. A platform admin not acting as anyone; the gate checks
 // `engagement.customer-behaviour.view`.
 
-type Dependencies = Pick<EngagementDependencies, 'unitOfWork' | 'events' | 'settings' | 'clock' | 'retention'>;
+type Dependencies = Pick<
+  EngagementDependencies,
+  'unitOfWork' | 'events' | 'settings' | 'clock' | 'retention'
+>;
 
 /** From when on an account's behaviour is kept now; null: that cannot be told, so nothing is shown. */
 async function keptSince(

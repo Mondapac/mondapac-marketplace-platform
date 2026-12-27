@@ -903,9 +903,9 @@ describe.each(TEST_MARKETS)(
       const definition = await owner.query<{ body: string }>(
         `SELECT pg_get_functiondef('catalog.product_diet_reports_guard'::regproc) AS body`,
       );
-      expect(definition.rows[0]!.body).toContain(
-        `now() - interval '${LAW_RULES['diet-reports'].fields[0]!.min} year'`,
-      );
+      const years = LAW_RULES['diet-reports'].fields[0]!;
+      const least = 'min' in years ? years.min : null;
+      expect(definition.rows[0]!.body).toContain(`now() - interval '${least} year'`);
     });
 
     it('the table refuses any other change: only erasure and the purge pass its guard', async () => {

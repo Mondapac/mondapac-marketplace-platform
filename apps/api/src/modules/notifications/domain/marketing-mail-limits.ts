@@ -1,15 +1,16 @@
 import { Temporal } from '@mondapac/shared-kernel';
 
-// The limits of every marketing mail (marketing plan PR 5.3): at most two a week to one customer,
-// all kinds together, and none in the Market's quiet hours. Order mails are not marketing.
+// The limits of every marketing mail (marketing plan PR 5.3): so many in so many days to one
+// customer, all kinds together, and none in the Market's quiet hours. The numbers are the law and tax
+// rule `marketing-mail` (ADR-0076). Order mails are not marketing.
 
-/** Marketing mails one customer gets at most within {@link MARKETING_MAIL_WINDOW_DAYS} days. */
-export const MARKETING_MAILS_PER_WINDOW = 2;
-export const MARKETING_MAIL_WINDOW_DAYS = 7;
-/** The slots of a customer are kept this many days after their last marketing mail. */
+/**
+ * The slots of a customer are kept this many days after their last marketing mail: the longest
+ * window the rule allows (facade-marketing-mail-rules.spec), so no mail inside one is forgotten.
+ */
 export const MARKETING_MAIL_SLOT_RETENTION_DAYS = 30;
 
-const WINDOW_MS = MARKETING_MAIL_WINDOW_DAYS * 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** The instants of a customer's last two marketing mails; `previous` is never after `latest`. */
 export interface MarketingMailSlots {
@@ -23,18 +24,28 @@ export interface QuietHours {
   readonly until: string;
 }
 
+export interface MarketingMailLimits {
+  /** Marketing messages one customer gets at most within `windowDays`: 1 or 2, as many as are kept. */
+  readonly perWindow: number;
+  readonly windowDays: number;
+  readonly quiet: QuietHours;
+}
+
 /**
- * The slots after one more mail at `now`, or null when the week is full: with two slots kept, a
- * third mail has to wait until the older one is a week old. A clock that is a little behind
+ * The slots after one more mail at `now`, or null when the window is full: with two allowed, a
+ * third mail has to wait until the older one has left the window; with one, a second waits for the
+ * latest. A clock that is a little behind
  * another node's never puts the new mail before the last one.
  */
 export function withOneMore(
   slots: MarketingMailSlots | null,
   now: Temporal.Instant,
+  { perWindow, windowDays }: Pick<MarketingMailLimits, 'perWindow' | 'windowDays'>,
 ): MarketingMailSlots | null {
   if (slots === null) return { previous: null, latest: now };
   const { previous, latest } = slots;
-  if (previous !== null && now.epochMilliseconds - previous.epochMilliseconds < WINDOW_MS) {
+  const oldest = perWindow > 1 ? previous : latest;
+  if (oldest !== null && now.epochMilliseconds - oldest.epochMilliseconds < windowDays * DAY_MS) {
     return null;
   }
   return { previous: latest, latest: Temporal.Instant.compare(now, latest) < 0 ? latest : now };

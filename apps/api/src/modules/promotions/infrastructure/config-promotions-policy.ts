@@ -1,14 +1,27 @@
-import type { MarketContext } from '@mondapac/shared-kernel';
+import type { CallContext, MarketContext } from '@mondapac/shared-kernel';
 import type { MarketRegistry } from '../../../platform/market-config/market-registry';
+import type { AdviserTopicsFacade } from '../../tax/contracts/adviser-topics.contract';
 import type {
   FirstOrderSettings,
   PromotionsPolicy,
   PromotionsSettings,
 } from '../application/ports/promotions-policy';
+import type { PromotionTaxTopic } from '../domain/promotion';
+
+const TOPICS: readonly PromotionTaxTopic[] = ['platform-discounts', 'gifts-and-credit'];
 
 /** The Market's promotions settings from Market config; none configured means unavailable. */
 export class ConfigPromotionsPolicy implements PromotionsPolicy {
-  constructor(private readonly markets: MarketRegistry) {}
+  constructor(
+    private readonly markets: MarketRegistry,
+    private readonly tax: AdviserTopicsFacade,
+  ) {}
+
+  async openTopics(context: CallContext): Promise<ReadonlySet<PromotionTaxTopic>> {
+    const read = await this.tax.openTopics(context, TOPICS);
+    if (!read.ok) throw new Error(`tax topics: ${read.error.code}`);
+    return new Set(TOPICS.filter((topic) => read.value.has(topic)));
+  }
 
   settings(market: MarketContext): PromotionsSettings | null {
     const config = this.markets.get(market.marketId);
@@ -36,7 +49,6 @@ export class ConfigPromotionsPolicy implements PromotionsPolicy {
         priorApprovalDiscountBps: promotions.priorApprovalDiscountBps,
         newSellerDays: promotions.newSellerDays,
         platformBudgetStepUpMinor: BigInt(promotions.platformBudgetStepUpMinor),
-        gstRulingConfirmed: promotions.gstRulingConfirmed,
         giftWithPurchase: promotions.giftWithPurchase ?? false,
         shopCustomerGroups: promotions.shopCustomerGroups ?? false,
         nearExpirySale: promotions.nearExpirySale ?? false,
@@ -63,7 +75,6 @@ export class ConfigPromotionsPolicy implements PromotionsPolicy {
       lineDiscountCapBps: promotions.lineDiscountCapBps,
       freeShippingThresholdMinor: BigInt(promotions.freeShippingThresholdMinor),
       maxActivePromotionsPerSeller: promotions.maxActivePromotionsPerSeller,
-      wasPrice: promotions.wasPrice,
       batchCodes: promotions.batchCodes ?? null,
       apologyLimits:
         promotions.apologyCoupons === undefined
@@ -92,13 +103,7 @@ export class ConfigPromotionsPolicy implements PromotionsPolicy {
               paymentFeeBps: promotions.referral.costCheck.paymentFeeBps,
               paymentFeeFixedMinor: BigInt(promotions.referral.costCheck.paymentFeeFixedMinor),
             },
-      standardCommission:
-        config.commissionPayouts === undefined
-          ? null
-          : {
-              rateBps: config.commissionPayouts.defaultRateBps,
-              taxRateBps: config.commissionPayouts.provisionalTaxRateBps,
-            },
+      provisionalTaxRateBps: config.commissionPayouts?.provisionalTaxRateBps ?? null,
     };
   }
 }

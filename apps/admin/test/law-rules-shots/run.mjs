@@ -37,6 +37,11 @@ const check = async (page) => {
   await page.getByRole('button', { name: 'Check change' }).click();
   await page.getByText('What changes').waitFor();
 };
+const choice = async (page) => {
+  await page.getByRole('button', { name: 'Change GST when Mondapac pays a discount' }).click();
+  await page.getByRole('radio', { name: /after Mondapac/ }).check();
+  await page.getByLabel('Start day').fill('2027-02-01');
+};
 const menu = (item) => async (page) => {
   await page
     .getByRole('button', { name: /^Actions for/ })
@@ -61,8 +66,27 @@ const shots = [
       await page.getByLabel('Tax invoice needed from (AUD)').fill('x');
     },
   ],
+  [
+    'messages',
+    'new',
+    async (page) => {
+      await page.getByRole('button', { name: 'Change Marketing messages to buyers' }).click();
+      await page.getByRole('button', { name: 'Check change' }).click();
+      await page.getByLabel('Quiet hours end').fill('20:00');
+    },
+  ],
   ['check', 'new', check],
   ['early', 'early', check],
+  ['choice', 'new', choice],
+  [
+    'choice-check',
+    'new',
+    async (page) => {
+      await choice(page);
+      await page.getByRole('button', { name: 'Check change' }).click();
+      await page.getByText('What changes').waitFor();
+    },
+  ],
   [
     'conflict',
     'new',

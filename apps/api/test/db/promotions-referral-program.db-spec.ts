@@ -55,8 +55,10 @@ import { MarketRegistry } from '../../src/platform/market-config/market-registry
 import { PrismaOutboxWriterFactory } from '../../src/platform/persistence/outbox/prisma-outbox-writer';
 import type { UnitOfWork } from '../../src/platform/unit-of-work/unit-of-work';
 import {
+  everyTaxTopicOpen,
   FakeFlashSales,
   FakePriceHistory,
+  FakeWasPriceRules,
   FakeProductNames,
   FakeSellerActivity,
   FakeSellerCatalogue,
@@ -81,6 +83,7 @@ import {
   referralProgramOwnerTestDatabaseUrl,
   referralProgramTestDatabaseUrl,
 } from './test-database';
+import { FakeTaxTopics } from '../support/fake-tax-topics';
 
 // Marketing PR 3.3 on the real stores in both Market fixtures: what the database itself refuses for
 // every role, admins and deliveries that race, and the queries of the admin list. Rows are never deleted.
@@ -95,7 +98,7 @@ const CLEAR = { address: 'different', phone: 'different', card: 'different' } as
 describe.each(TEST_MARKETS)('the referral program in market %s (database)', (code) => {
   const market = marketOf(code);
   const mk = market.marketId;
-  const own = new ConfigPromotionsPolicy(markets);
+  const own = new ConfigPromotionsPolicy(markets, new FakeTaxTopics());
   const { currency } = own.settings(market)!;
   const clock = new FixedClock(Temporal.Instant.from('2026-10-10T10:00:00Z'));
   const ids = new UuidV7IdGenerator(clock);
@@ -157,17 +160,17 @@ describe.each(TEST_MARKETS)('the referral program in market %s (database)', (cod
       thresholds: new PrismaShippingThresholdRepository(db.service),
       freeShipping: new PrismaFreeShippingModeRepository(db.service),
       policy: {
-        settings: (m) => {
-          const found = own.settings(m);
-          return found && { ...found, rules: { ...found.rules, gstRulingConfirmed: true } };
-        },
+        openTopics: everyTaxTopicOpen,
+        settings: (m) => own.settings(m),
       },
       batchCodes: new PrismaBatchCodeRepository(db.service),
       codeCrypto: new CryptoBatchCodeCrypto(TEST_CODE_PEPPER),
       flashSales: new FakeFlashSales(),
       sellerActivity: new FakeSellerActivity(),
       priceHistory: new FakePriceHistory(),
+      wasPriceRules: new FakeWasPriceRules(),
       sellerCommission: new FakeSellerCommission(),
+      generalCommission: { rateBps: () => Promise.resolve(1500) },
       sellerCatalogue: new FakeSellerCatalogue(),
       productNames: new FakeProductNames(),
       ...facts,

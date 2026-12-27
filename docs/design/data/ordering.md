@@ -180,6 +180,7 @@ The identity tables with the module name changed (ID-data 3.1, 3.8): `outbox_typ
 | `items_gross_total_minor` | `bigint` | no | Σ line `tax_gross_minor` (D 4.4) |
 | `fees_gross_total_minor` | `bigint` | no | Σ charge `tax_gross_minor` |
 | `tax_total_minor` | `bigint` | no | Σ line and charge `tax_minor` (display) |
+| `platform_discount_tax` | `text` | yes | The rule the order was taxed under when it holds a discount on goods that the platform pays: `does-not-reduce` or `reduces` (CHECK `orders_platform_discount_tax_check`); null without such a discount and on orders placed before the column. Frozen, no UPDATE grant (ADR-0073, addendum of 2026-12-26) |
 | `payable_total_minor` | `bigint` | no | CHECK `payable_total_minor = items_gross_total_minor + fees_gross_total_minor AND payable_total_minor >= 1 AND tax_total_minor <= payable_total_minor` |
 | `delivery_address_ciphertext` | `text` | no | **Personal, encrypted** (5): recipient name, address lines, postcode, region, phone as one JSON value, under the customer's subject key. CHECK O7 with bound 16384 (SL-data 4.5 rule). As built (customers package 2, PR #406): column `ship_to_ciphertext`, nullable for orders placed before it, field label `ordering.order.ship-to`; the recipient-view permission and audit row are not built yet |
 | `delivery_zone` | `text` | no | O9. The address's zone from the Market's region → zone map (PL-2) |
@@ -324,7 +325,7 @@ One row per charge of a sub-order. Phase 5 has one kind, the flat shipping fee (
 | `order_lines_tax_untaxed_check`: `tax_treatment = 'rated' OR (tax_minor = 0 AND tax_rate = 0)` | `free` and `seller-not-registered` carry rate `"0"` and no tax (TX 2.2, 4.3; TD M1(a)) | Refused on charges (10.2) |
 | `order_lines_tax_rated_rate_check`: `tax_treatment <> 'rated' OR tax_rate > 0` | A rated line has a rate (TX 2.1) | Refused on charges (10.2) |
 | `order_lines_tax_period_check` | TX 4.4 (see the column) | Refused on charges (10.2) |
-| `order_lines_tax_base_check` (**confirmed**, X3; TX 4.3 base rule): `(tax_inclusive AND tax_gross_minor = line_total_minor) OR (NOT tax_inclusive AND tax_net_minor = line_total_minor)` | The tax answer was computed on this line's frozen amount and basis. A backstop against storing another line's answer. Holds while the discount is 0; it gains the discount when `promotions` arrives (TX 14) | Same form on charges: refused (10.2) |
+| `order_lines_tax_base_check` (**confirmed**, X3; TX 4.3 base rule): `(tax_inclusive AND tax_gross_minor = line_total_minor) OR (NOT tax_inclusive AND tax_net_minor = line_total_minor)` | The tax answer was computed on this line's frozen amount and basis. A backstop against storing another line's answer. Holds while the discount is 0; with one, the amount is the line less the seller's share of it only (ADR-0073, addendum) | Same form on charges: refused (10.2) |
 | Grant: `UPDATE` on the six counters only | Snapshot never changes (PD1, PD5) | `quantity` update refused `42501` |
 
 - Unique `order_lines_market_id_seller_order_id_offer_id_variant_id_key`: one line per sell unit per sub-order (cart lines are unique per sell unit). Its prefix serves "the lines of a sub-order" (every operation, detail).

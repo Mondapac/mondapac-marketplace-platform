@@ -14,7 +14,7 @@ sources:
 
 Some numbers are not ours to choose: a law or the tax adviser sets them. They stand together on one page. You change a number here, choose the day it starts, and the platform uses it from that day on.
 
-- <i class="i-layout"></i> **Where:** in the menu of the admin panel, open **Settings**, then **Rules** under **Money & tax**.
+- <i class="i-layout"></i> **Where:** in the menu of the admin panel, open **Settings**, then **Rules** under **Law & tax**.
 - <i class="i-users"></i> **Who can use it:** Platform Administrators. Every change needs a reason and a two-step code. A role with **Law and tax rules: view** can read the page.
 
 ## The rules
@@ -31,18 +31,40 @@ Some numbers are not ours to choose: a law or the tax adviser sets them. They st
 | **How long accounts without a verified email are kept** | How many days an account waits for its email to be verified | Yes. After that the account is deleted |
 | **How long browsing history is kept** | How long we keep what a buyer looked at and searched: months for signed-in buyers, days for guests | Yes |
 | **How long reports of a wrong diet label are kept** | How many years we keep what buyers reported about a diet label | Yes |
+| **GST when Mondapac pays a discount** | Whether the seller's sale is taxed on the price before or after Mondapac's discount | Not yet for real orders. Discounts that Mondapac pays stay closed until the tax adviser has answered the last questions |
+| **Earlier prices of discounts** | How far back we look, and on how many of those days the item must have sold at the earlier price before a shop may cross it out | Yes, on product pages, in search and on the lists of shops |
+| **Marketing messages to buyers** | How many marketing emails and phone notifications together one buyer gets, within how many days, and the hours in which none leaves | Yes. Emails about an order or an account do not count |
+| **Notice before points get worse** | How many days before a worse points program starts, buyers are told | Yes, when a program is published |
+| **Notice before a plan gets worse** | How many days after you publish it a worse membership plan of buyers or sellers may start | Yes, when a plan is published. Nothing tells the members automatically yet, so tell them yourself |
 
-**Starting value** means that nobody has changed the rule yet. Tax rates are on the page **Tax rates**, under **Money & tax**. Commission is not a rule of law, so it is not here.
+**Starting value** means that nobody has changed the rule yet. Tax rates are on the page **Tax rates**, under **Law & tax**. Commission is not a rule of law, so it is not here.
+
+## GST when Mondapac pays a discount
+
+An item costs $33.00 with GST in the price. Mondapac pays a discount of $8.00, so the buyer pays $25.00.
+
+| Choice | GST on the sale |
+| --- | --- |
+| **On the price before Mondapac's discount** (the starting value: the tax adviser's answer) | $3.00 |
+| **On the price after Mondapac's discount** | $2.27 |
+
+The same goes for coupons bought with points, and for Mondapac's part of a shared discount. Where prices include GST, the buyer pays the same either way. In a market that adds tax on top of the price, the total of the buyer changes too. A discount that the seller pays always lowers the GST.
+
+With the first choice the seller has more GST to pay. Change it only on written tax advice. The adviser has not answered yet for free delivery that Mondapac pays and for cashback, and this rule does not decide them: the GST of a delivery is counted on what the buyer pays for it.
+
+Every order keeps the choice it was placed under, also when it is refunded later.
 
 ## Change a rule
 
 1. Select **Change** in the row of the rule.
-2. Write the new values. Choose a day, or **As soon as I confirm it**.
+2. Write the new values or make your choice. Choose a day, or **As soon as I confirm it**.
 3. Select **Check change**. You see the old and the new value, the start and what the change does. Nothing is saved yet.
-4. Write a reason, for example the law or the letter of the adviser. Select **Schedule**.
+4. Write a reason, for example the law or the letter of the adviser. Select **Schedule**, or **Change now** when it starts at once.
 5. Enter your two-step code. It works only for the change you just saw.
 
-A change starts at 00:00 in the time of the market. What was decided before that moment stays as it was.
+A change starts at 00:00 in the time of the market. What was decided before that moment stays as it was. For example, a points program that buyers were already told about keeps its start, also when you change the days of notice.
+
+The most marketing messages are 1 or 2. The platform remembers the last two messages of each buyer, so it cannot count more. A new rule for earlier prices shows on the site within about a minute of its start.
 
 ## When a change has to wait
 
@@ -50,6 +72,10 @@ A change starts at 00:00 in the time of the market. What was decided before that
 | --- | --- |
 | Keeps any record for a shorter time | 30 days after you decide it |
 | Raises a tax invoice limit | 3 days after you decide it |
+| Changes the GST when Mondapac pays a discount | 3 days after you decide it |
+| Lets more earlier prices show: fewer days sold at the price, or another number of days looked back | 3 days after you decide it |
+| Allows more marketing messages, counts them over fewer days, or makes any quiet hour not quiet | 3 days after you decide it |
+| Gives fewer days of notice for points or plans | 3 days after you decide it |
 | Anything else | At once |
 
 If the day you chose is too early, the window offers the first possible day. The admins who can change rules get a notice, so that somebody can stop a mistake in time.
@@ -74,7 +100,7 @@ A hold does not stop what a person asks for. If a buyer deletes their account, t
 
 ## Cancel a change
 
-Open the menu of the change in the list **Changes** and select **Cancel change…**. This works until one minute before the start. If two changes of one rule are waiting, cancel the later one first. If cancelling takes something away, such as a longer time to keep files, it needs the same notice as in the table above. The admins get a notice of that too. After the start you cannot cancel it: schedule another change.
+Open the menu of the change in the list **Changes** and select **Cancel change…**. This works until one minute before the start. If two changes of one rule are waiting, cancel the later one first. If cancelling takes something away, such as a longer time to keep files, it needs the same notice as in the table above. The admins get a notice of that too. After the start you cannot cancel it: schedule another change. A wrong choice for the GST of a discount then stays for at least 3 days, and the orders of those days keep it.
 
 ## Example
 

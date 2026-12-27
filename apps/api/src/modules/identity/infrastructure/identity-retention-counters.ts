@@ -27,12 +27,10 @@ export const identityRetentionCountersProvider: FactoryProvider = {
         market,
         async () =>
           ok(
-            await prisma
-              .tx(market)
-              .identitySignInRecord.count({
-                where: { marketId: market.marketId, occurredAt },
-                take,
-              }),
+            await prisma.tx(market).identitySignInRecord.count({
+              where: { marketId: market.marketId, occurredAt },
+              take,
+            }),
           ),
         { readOnly: true },
       );

@@ -63,7 +63,7 @@ export interface PublishFindings {
   readonly conflicts: readonly PublishConflict[];
   readonly changes: readonly VersionChange[];
   readonly members: PlanMembers;
-  /** Something is worse for members: they are told 30 days before. */
+  /** Something is worse for members: they are told first. */
   readonly noticeNeeded: boolean;
   readonly secondPerson: boolean;
   /** The new version is not worse than any version a member holds. */
@@ -76,8 +76,10 @@ export async function findingsOf(
   market: MarketContext,
   { program, plan, plans }: PlanOfProgram,
   content: DraftContent,
+  /** `marketFacts.taxConfirmed`, asked before the unit. */
+  taxConfirmed: boolean,
 ): Promise<PublishFindings> {
-  const { currency, gstRulingConfirmed } = deps.marketFacts.of(market);
+  const { currency } = deps.marketFacts.of(market);
   const on = program.status === 'on';
   const changes = versionChanges(plan.live === null ? null : contentOf(plan.live), content);
   const { members, versionIds } = await deps.members.onPlan(market, plan.id);
@@ -89,7 +91,7 @@ export async function findingsOf(
       candidatesWith(plans, plan.id, content),
       program.audience,
       { currency },
-      { on, gstRulingConfirmed },
+      { on, taxConfirmed },
       plan.id,
     ),
     changes,
@@ -112,6 +114,8 @@ export interface PublishCheckView extends PublishFindings {
   readonly draftIsOld: boolean;
   /** When a change that is worse for members may start, if it is approved now; null: at once. */
   readonly earliestStart: Temporal.Instant | null;
+  /** How many days before such a change members are told. */
+  readonly noticeDays: number;
   readonly timeZone: string;
   /** Whether System requests reviews this publish in the Market. */
   readonly reviewed: boolean;
@@ -128,6 +132,9 @@ export async function checkPublish(
   if (planId === null) return invalid({ path: 'planId', code: 'type' });
   const { market } = context;
   const policy = await deps.review.areaPolicy(context, MEMBERSHIPS_REVIEW_AREA);
+  const noticeDays = await deps.notice.days(context);
+  if (noticeDays === null) return err({ code: 'memberships.unavailable' });
+  const taxConfirmed = await deps.marketFacts.taxConfirmed(context).catch(() => false);
   const now = deps.clock.now();
   return deps.unitOfWork.run<PublishCheckView, MembershipsFailure>(
     market,
@@ -136,14 +143,17 @@ export async function checkPublish(
       if (found === null) return err({ code: 'memberships.not-found' });
       const { plan, program } = found;
       if (plan.draft === null) return invalid({ path: 'draftVersion', code: 'no-draft' });
-      const findings = await findingsOf(deps, market, found, contentOf(plan.draft));
+      const findings = await findingsOf(deps, market, found, contentOf(plan.draft), taxConfirmed);
       const [openSchedule = null] = await deps.schedules.openOf(market, [planId]);
       return ok({
         ...findings,
         draftVersion: plan.draft.revision,
         baseNumber: plan.live?.number ?? null,
         draftIsOld: (plan.draft.basedOnNumber ?? 0) < (plan.live?.number ?? 0),
-        earliestStart: findings.noticeNeeded ? earliestAfterNotice(now, program.timeZone) : null,
+        earliestStart: findings.noticeNeeded
+          ? earliestAfterNotice(now, program.timeZone, noticeDays)
+          : null,
+        noticeDays,
         timeZone: program.timeZone,
         reviewed: findings.secondPerson && policy.enabled,
         openSchedule,
@@ -195,6 +205,10 @@ export async function publishPlan(
     return invalid(...fields);
   }
   const { market } = context;
+  // Before the unit: settings answers in its own.
+  const noticeDays = await deps.notice.days(context);
+  if (noticeDays === null) return err({ code: 'memberships.unavailable' });
+  const taxConfirmed = await deps.marketFacts.taxConfirmed(context).catch(() => false);
   const result = await deps.unitOfWork.run<PublishPlanResult, MembershipsFailure>(
     market,
     async () => {
@@ -222,7 +236,7 @@ export async function publishPlan(
         return err({ code: 'memberships.schedule-open' });
       }
       const content = contentOf(draft);
-      const findings = await findingsOf(deps, market, found, content);
+      const findings = await findingsOf(deps, market, found, content, taxConfirmed);
       if (findings.conflicts.some((conflict) => conflict.blocking)) {
         return err({ code: 'memberships.plan-conflicts', conflicts: findings.conflicts });
       }
@@ -230,7 +244,10 @@ export async function publishPlan(
       if (findings.changes.length === 0) issues.push({ path: 'draftVersion', code: 'unchanged' });
       if (
         findings.noticeNeeded &&
-        Temporal.Instant.compare(startsAt ?? now, earliestAfterNotice(now, program.timeZone)) < 0
+        Temporal.Instant.compare(
+          startsAt ?? now,
+          earliestAfterNotice(now, program.timeZone, noticeDays),
+        ) < 0
       ) {
         issues.push({ path: 'startsAt', code: 'notice' });
       }
@@ -290,6 +307,7 @@ export async function publishPlan(
           endsAt,
           reason,
           appliesToMembers: applies,
+          noticeDays,
           state: startsAt === null ? 'live' : 'scheduled',
           outcome: null,
           publishedNumber,
