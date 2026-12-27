@@ -38,6 +38,9 @@ const settle = (work: () => void) =>
   });
 const press = (name: string) =>
   settle(() => void fireEvent.click(screen.getByRole('button', { name })));
+const never = () => {
+  throw new Error('the area did not open');
+};
 const email = () => screen.getByLabelText('Email');
 const type = (value: string) => fireEvent.change(email(), { target: { value } });
 
@@ -45,9 +48,7 @@ describe('the text a person agrees to', () => {
   it('is the text of its version: a new promise needs a new version here and in sellers', () => {
     expect([AREA_WAITING_CONSENT_VERSION, messages.sell.waiting.consent]).toEqual([
       'area-waiting-1',
-      "We'll email you once, when Mondapac opens to sellers in your area. We use your address only " +
-        'for that, and delete it after the email, or if your area stays closed for long. You can ' +
-        'leave the list at any time. <privacy>Privacy</privacy>',
+      "We'll email you a link to confirm your address. Then we'll email you once, when Mondapac opens to sellers in your area. We use your address only for that. We delete it after that email, if you don't confirm within 48 hours, or if your area stays closed for a long time. You can leave the list at any time with the link in our first email. <privacy>Privacy policy</privacy>",
     ]);
   });
 });
@@ -74,8 +75,10 @@ describe('the form under "not yet"', () => {
 
   it('sends the address once and says to look in the mailbox', async () => {
     const join = vi.fn((): Promise<AreaWaitingAnswer> => Promise.resolve({ kind: 'sent' }));
-    show(<AreaWaitingForm postcode="4500" join={join} />);
-    expect(screen.getByRole('link', { name: 'Privacy' }).getAttribute('href')).toBe('/privacy');
+    show(<AreaWaitingForm postcode="4500" join={join} onOpen={never} />);
+    expect(screen.getByRole('link', { name: 'Privacy policy' }).getAttribute('href')).toBe(
+      '/privacy',
+    );
     type(' amina@example.test ');
     await press('Email me when you open');
     expect(join.mock.calls).toEqual([[{ email: 'amina@example.test', postcode: '4500' }]]);
@@ -89,9 +92,13 @@ describe('the form under "not yet"', () => {
     const join = vi.fn((): Promise<AreaWaitingAnswer> =>
       Promise.resolve({ kind: 'invalid', email: 'format' }),
     );
-    show(<AreaWaitingForm postcode="4500" join={join} />);
+    show(<AreaWaitingForm postcode="4500" join={join} onOpen={never} />);
     await press('Email me when you open');
     expect(join).not.toHaveBeenCalled();
+    const first = screen.getByRole('alert');
+    await press('Email me when you open');
+    // A new alert on each attempt, so it is read out again.
+    expect(screen.getByRole('alert')).not.toBe(first);
     expect(document.body.textContent).toContain('Enter your email address.');
     type('amina');
     expect(document.body.textContent).not.toContain('Enter your email address.');
@@ -105,18 +112,20 @@ describe('the form under "not yet"', () => {
     ['throttled', 'Too many requests today'],
     ['failed', "We couldn't save this"],
   ] as const)('keeps the address and says so when the answer is %s', async (kind, text) => {
-    show(<AreaWaitingForm postcode="4500" join={() => Promise.resolve({ kind })} />);
+    show(<AreaWaitingForm postcode="4500" join={() => Promise.resolve({ kind })} onOpen={never} />);
     type('amina@example.test');
     await press('Email me when you open');
     expect(screen.getByRole('alert').textContent).toContain(text);
     expect((email() as HTMLInputElement).value).toBe('amina@example.test');
   });
 
-  it('says that the area opened meanwhile', async () => {
-    show(<AreaWaitingForm postcode="4500" join={() => Promise.resolve({ kind: 'open' })} />);
+  it('gives way to the sign-up when the area opened meanwhile', async () => {
+    const onOpen = vi.fn();
+    const join = () => Promise.resolve({ kind: 'open' } as const);
+    show(<AreaWaitingForm postcode="4500" join={join} onOpen={onOpen} />);
     type('amina@example.test');
     await press('Email me when you open');
-    expect(document.body.textContent).toContain('We take new stores in 4500 now');
+    expect(onOpen).toHaveBeenCalledTimes(1);
   });
 });
 

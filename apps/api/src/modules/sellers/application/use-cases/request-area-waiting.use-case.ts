@@ -4,7 +4,11 @@ import type { CallContext, Clock, IdGenerator, Result } from '@mondapac/shared-k
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { OutboxWriter } from '../../../../platform/events/outbox-writer';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
-import { isAreaWaitingConsentVersion, parseWaitingEmail } from '../../domain/area-waiting';
+import {
+  isAreaWaitingConsentVersion,
+  mailboxOf,
+  parseWaitingEmail,
+} from '../../domain/area-waiting';
 import { AreaWaitingRequested } from '../../domain/events';
 import {
   budgetAlertCount,
@@ -97,6 +101,10 @@ export class RequestAreaWaiting extends UseCase<
     const { market } = context;
     if (this.deps.waitingPolicy.pagesOf(market) === null)
       return err({ code: 'sellers.unavailable' });
+    // The form shows only while sellers can sign up; so is the route, or a script could send its mails
+    // from a Market that is not open yet. The links of mails sent before go on working.
+    if (!(await this.deps.waitingPolicy.signUpOpen(context)))
+      return err({ code: 'sellers.unavailable' });
     const { consentVersion } = input;
     const email = parseWaitingEmail(input.email);
     const place = await placeOfPostcode(this.deps, context, input.postcode);
@@ -115,8 +123,13 @@ export class RequestAreaWaiting extends UseCase<
       return err({ code: 'validation.failed', fields });
     if (place.value.answer === 'open') return ok('open');
 
-    const emailIndex = this.deps.waitingSecrets.emailIndexOf(market, email.value);
-    const allowed = await this.#reserve(context, input.origin, emailIndex);
+    const { waitingSecrets } = this.deps;
+    const emailIndex = waitingSecrets.emailIndexOf(market, email.value);
+    const allowed = await this.#reserve(
+      context,
+      input.origin,
+      waitingSecrets.emailIndexOf(market, mailboxOf(email.value)),
+    );
     if (!allowed.ok) return allowed;
     if (allowed.value === 'address-had-its-mails') return ok('accepted');
 
@@ -150,7 +163,7 @@ export class RequestAreaWaiting extends UseCase<
   async #reserve(
     context: CallContext,
     origin: string,
-    emailIndex: Uint8Array,
+    mailboxIndex: Uint8Array,
   ): Promise<Result<'go' | 'address-had-its-mails', RequestAreaWaitingFailure>> {
     const { market } = context;
     const { unitOfWork, counters, counterKeys, clock } = this.deps;
@@ -183,7 +196,7 @@ export class RequestAreaWaiting extends UseCase<
     if (!place.value.verdict.allowed) {
       return refused('origin', place.value.verdict.retryAfterSeconds);
     }
-    const address = await count(WAITING_ADDRESS_LIMITS, Buffer.from(emailIndex).toString('hex'));
+    const address = await count(WAITING_ADDRESS_LIMITS, Buffer.from(mailboxIndex).toString('hex'));
     if (!address.ok) return address;
     if (!address.value.verdict.allowed) return ok('address-had-its-mails');
     const all = await count(WAITING_MARKET_LIMITS, market.marketId);

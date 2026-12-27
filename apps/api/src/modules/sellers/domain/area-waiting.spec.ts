@@ -2,10 +2,12 @@ import { Temporal } from '@mondapac/shared-kernel';
 import {
   confirmedBefore,
   isAreaWaitingConsentVersion,
+  mailboxOf,
   MAIL_ATTEMPTS_MAX,
   nextMailTry,
   parseWaitingEmail,
   unconfirmedBefore,
+  type WaitingEmail,
 } from './area-waiting';
 
 const NOW = Temporal.Instant.from('2028-02-29T10:00:00Z');
@@ -35,6 +37,15 @@ describe('the rules of the waiting list', () => {
     ['a'.repeat(100_000), 'format'],
   ])('refuses %j', (typed, error) => {
     expect(parseWaitingEmail(typed)).toEqual({ ok: false, error });
+  });
+
+  it.each([
+    ['amina+shop@example.com', 'amina@example.com'],
+    ['amina+a+b@example.com', 'amina@example.com'],
+    ['+a@example.com', '+a@example.com'],
+    ['amina@example.com', 'amina@example.com'],
+  ])('counts %s as the mailbox %s', (email, mailbox) => {
+    expect(mailboxOf(email as WaitingEmail)).toBe(mailbox);
   });
 
   it('knows only the texts that were shown', () => {

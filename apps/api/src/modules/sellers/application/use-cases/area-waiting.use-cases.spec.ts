@@ -260,6 +260,27 @@ describe.each(TEST_MARKETS)('the waiting list of closed areas in market %s', (co
       expect(await t.ask()).toEqual({ ok: false, error: { code: 'sellers.unavailable' } });
     });
 
+    it('takes nobody while sellers cannot sign up, but the links of earlier mails work', async () => {
+      const t = setUp(code);
+      await t.ask();
+      const token = t.tokenOf(t.store.rows[0]!.id);
+      t.state.signUpOpen = false;
+      expect(await t.ask()).toEqual({ ok: false, error: { code: 'sellers.unavailable' } });
+      expect(t.store.rows).toHaveLength(1);
+      expect(t.counters.total('waiting.origin')).toBe(1);
+      expect(await t.confirm(token)).toMatchObject({ value: { state: 'on-list' } });
+      expect(await t.leave(token)).toEqual({ ok: true, value: { left: true } });
+    });
+
+    it('counts the tags of one mailbox together, and keeps the address as it was typed', async () => {
+      const t = setUp(code);
+      for (let n = 0; n < 5; n += 1)
+        await t.ask({ email: `canary+${n}@example.test`, origin: `192.0.2.${n}` });
+      expect(t.store.rows.map(({ email }) => email)).toEqual(
+        [0, 1, 2].map((n) => `canary+${n}@example.test`),
+      );
+    });
+
     it('mails one address three times a day and says nothing about it', async () => {
       const t = setUp(code);
       for (let n = 0; n < 5; n += 1)

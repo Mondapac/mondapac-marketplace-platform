@@ -1,5 +1,6 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
+import { SELLER_SIGN_UP_SWITCH } from '../src/platform/market-config/seller-sign-up-switch';
 import { MemoryRateLimitCounters } from './support/memory-rate-limit-counters';
 import { createTestApp } from './support/test-app';
 
@@ -16,15 +17,25 @@ const GOOD = {
 
 describe('the waiting list of closed areas over HTTP', () => {
   const counters = new MemoryRateLimitCounters();
+  const signUp = { open: true };
   let app: NestExpressApplication;
   let logLines: Awaited<ReturnType<typeof createTestApp>>['logLines'];
   const post = (path: string, body: object, market = 'ZZ') =>
     request(app.getHttpServer()).post(`${PATH}${path}`).set({ 'x-market-id': market }).send(body);
 
   beforeAll(async () => {
-    ({ app, logLines } = await createTestApp({ rateLimitCounters: counters }));
+    ({ app, logLines } = await createTestApp({
+      rateLimitCounters: counters,
+      override: (builder) =>
+        builder
+          .overrideProvider(SELLER_SIGN_UP_SWITCH)
+          .useValue({ isOpen: () => Promise.resolve(signUp.open) }),
+    }));
   });
-  beforeEach(() => counters.reset());
+  beforeEach(() => {
+    counters.reset();
+    signUp.open = true;
+  });
   afterAll(() => app.close());
 
   it.each([
@@ -45,6 +56,12 @@ describe('the waiting list of closed areas over HTTP', () => {
     const response = await post('', { ...GOOD, postcode }, market);
     expect(response.status).toBe(503);
     expect(response.body).toMatchObject({ code: 'sellers.unavailable' });
+  });
+
+  it('takes nobody while seller sign-up is closed, whatever was typed', async () => {
+    signUp.open = false;
+    for (const body of [GOOD, { ...GOOD, postcode: '1000001' }, {}])
+      expect((await post('', body)).body).toMatchObject({ code: 'sellers.unavailable' });
   });
 
   it.each([

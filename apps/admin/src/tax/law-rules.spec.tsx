@@ -461,7 +461,7 @@ describe('the Rules page', () => {
 
     it('says that a shorter period deletes only after the hold, unless the hold ends before', async () => {
       const looks = [
-        [null, /nothing is deleted while the hold is on. After it, 12 of the records/],
+        [null, /their clean-up deletes nothing while the hold is on. After it, 12 of the records/],
         [LATER, /^On its first day it deletes 12/],
       ] as const;
       for (const [until, words] of looks) {

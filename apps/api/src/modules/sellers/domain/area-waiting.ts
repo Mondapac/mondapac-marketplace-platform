@@ -45,6 +45,10 @@ export function parseWaitingEmail(raw: unknown): Result<WaitingEmail, 'required'
     : err('format');
 }
 
+/** The address without a `+tag`: every tag of an address reaches one mailbox, so they share its cap. */
+export const mailboxOf = (email: WaitingEmail): WaitingEmail =>
+  email.replace(/^([^+@]+)\+[^@]*/, '$1') as WaitingEmail;
+
 /** The waits after each failed try of the one mail; after the last try the row goes without a mail. */
 const MAIL_RETRY_MINUTES = [15, 60, 6 * 60, 24 * 60, 72 * 60] as const;
 export const MAIL_ATTEMPTS_MAX = MAIL_RETRY_MINUTES.length + 1;

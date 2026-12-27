@@ -27145,9 +27145,9 @@
       "deletes": "On its first day it deletes {count, plural, =0 {none} other {{number}}} of the records there now.",
       "deletes-more": "On its first day it deletes more than {number} of the records there now.",
       "deletes-unknown": "How many of the records there now it deletes is not known.",
-      "held": "These records are on legal hold, so nothing is deleted while the hold is on. After it, {count, plural, =0 {none of the records there now are deleted.} one {1 of the records there now is deleted for good, because it is older than the new time.} other {{number} of the records there now are deleted for good, because they are older than the new time.}}",
-      "held-more": "These records are on legal hold, so nothing is deleted while the hold is on. After it, more than {number} of the records there now are deleted for good, because they are older than the new time.",
-      "held-unknown": "These records are on legal hold, so nothing is deleted while the hold is on. How many are deleted for good after it is not known.",
+      "held": "These records are on legal hold, so their clean-up deletes nothing while the hold is on. After it, {count, plural, =0 {none of the records there now are deleted.} one {1 of the records there now is deleted for good, because it is older than the new time.} other {{number} of the records there now are deleted for good, because they are older than the new time.}}",
+      "held-more": "These records are on legal hold, so their clean-up deletes nothing while the hold is on. After it, more than {number} of the records there now are deleted for good, because they are older than the new time.",
+      "held-unknown": "These records are on legal hold, so their clean-up deletes nothing while the hold is on. How many are deleted for good after it is not known.",
       "privacy-first": "Check the Privacy page. If it says how long this is kept, change it first, and start the longer time after it.",
       "final-notice": "After you schedule it, it cannot be edited. Cancelling it would take something away too, so you can cancel it only until {days, plural, one {# day} other {# days}} before it starts."
     },
@@ -27265,7 +27265,7 @@
         "delivery-off": "Buyers in this area can no longer get delivery. Orders already placed are not changed."
       },
       "counts": "This area has {postcodes, plural, one {# postcode} other {# postcodes}} and {sellers, plural, one {# seller} other {# sellers}}.",
-      "waiting": "{count, plural, one {# person on the waiting list gets} other {# people on the waiting list get}} one email that this area is open, starting within about 10 minutes. Then we delete their addresses. While seller sign-up is closed for the whole Market, the emails wait.",
+      "waiting": "{count, plural, one {# person on the waiting list gets one email that this area is open. Then we delete their address.} other {# people on the waiting list each get one email that this area is open. Then we delete their addresses.}} Sending starts within about 10 minutes. If seller sign-up is closed for the whole Market, emails wait until it opens.",
       "code-asked": "You will be asked for your authenticator code.",
       "cancel": "Cancel",
       "saving": "Saving…",
@@ -27461,7 +27461,7 @@
       "unavailable": "Free delivery amounts can't be loaded right now. Reload the page to try again."
     },
     "waiting": {
-      "in-area": "{count} waiting",
+      "in-area": "{count} on waiting list",
       "outside-title": "Waiting outside every area",
       "outside": "{count, plural, one {# person waits} other {# people wait}} for Mondapac in postcodes that no area has. They get one email when an area with their postcode opens to sellers.",
       "postcode": "{postcode} ({count})",

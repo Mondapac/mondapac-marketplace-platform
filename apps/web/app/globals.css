@@ -12339,6 +12339,8 @@ button.login {
   margin-top: 6px;
   padding-top: 14px;
   border-top: 1px solid var(--sf-line);
+  /* A long address in "We've sent a link to …" breaks instead of widening the page. */
+  overflow-wrap: anywhere;
 }
 .sg-wait h3 {
   font-size: calc(16px * var(--fs));
@@ -12357,6 +12359,8 @@ button.login {
 }
 .sg-wait .btn {
   min-height: 48px;
+  border: 1.5px solid var(--sf-teal);
+  color: var(--sf-teal);
 }
 .sg-area-row {
   display: flex;

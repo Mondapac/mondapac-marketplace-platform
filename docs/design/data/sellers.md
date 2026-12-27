@@ -625,9 +625,10 @@ People who asked for one email when Mondapac takes sellers at their postcode. No
 - Unique `(market_id, email_index)` where confirmed: one place per address. Unconfirmed rows may repeat, so a request never tells or
   changes what another person did with the address. Confirming deletes the older confirmed row in the same unit.
 - Indexes: `(market_id, created_at)` for the 48-hour clean-up; `(market_id, postcode)` where confirmed for the counts and the mails. The
-  yearly clean-up by `confirmed_at` reads the confirmed rows of the Market: at most some thousands (500 requests a day), once an hour.
+  clean-up by `confirmed_at` has no index and reads the confirmed rows of the Market once an hour. We expect 10³ to 10⁴; the caps allow
+  about 183,000 in 12 months. Above about 50,000 add a partial `(market_id, confirmed_at)`.
 - Grants: SELECT, INSERT, DELETE, and UPDATE of `confirmed_at`, `mail_attempts` and `next_mail_at` only.
-- Every delete destroys the key of the row (`platform.subject_keys` keeps the destroyed key's row, as for every subject).
+- Every delete destroys the key of the row (`platform.subject_keys` keeps the destroyed key's row, as for every subject: at most 183,000 a year in a Market).
 
 ## 4. Encryption at rest and the keyed index
 

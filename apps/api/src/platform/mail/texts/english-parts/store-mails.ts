@@ -269,7 +269,7 @@ export const MAIL_PARTS = {
         paragraph(
           'one-email',
           'Why they got it, and what happens to the address',
-          "You asked us for this email, and it's the only one we'll send about it. Your address is no longer on the waiting list.",
+          "You asked us for this email. We won't email you about the waiting list again. Your address is no longer on it.",
         ),
       ),
       footerLine,

@@ -282,7 +282,7 @@ export function ServiceAreaNamesPanel({
                           <span className="text-fg-muted sm:sr-only">{t('col.sellers')}: </span>
                           {sw === null ? '-' : sw.sellerCount}
                           {(sw?.waitingCount ?? 0) > 0 ? (
-                            <div className="text-fg-muted">
+                            <div className="whitespace-nowrap text-fg-muted">
                               {t('waiting.in-area', { count: sw!.waitingCount! })}
                             </div>
                           ) : null}

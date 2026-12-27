@@ -253,7 +253,9 @@ that postcode. Then the row goes. Table: data design 3.16. Security conditions: 
   the postcode nor the token is logged.
 - **Nobody learns whether an address is known.** Every request makes a new unconfirmed row and one mail; a row that exists stays until
   the new one is confirmed. Over the cap of an address the answer is still `accepted`, and no mail goes out.
-- **Caps** per 24 hours, counted in this order, each in its own unit: 10 a place, 3 an address, 500 a Market (alert at 80%).
+- **Caps** per 24 hours, counted in this order, each in its own unit: 10 a place, 3 a mailbox (`+tags` count together), 500 a Market (alert
+  at 80%). Accepted (Hassan): on a day when the Market's 500 are used up, a mailbox with three requests that day gets `accepted` where
+  another gets 429. That shows requests of the day, never who is on the list.
 - **Confirming needs a press.** Mail scanners open links, so opening the page only reads. The token is `w1.<id>.<HMAC>`, always the same for a
   row and not stored; the Market is in the HMAC. The same link leaves the list. A link that is over, used up or invented answers `gone`.
 - **What a person agreed to** is stored as a version (`AREA_WAITING_CONSENT_VERSIONS`). The words are `sell.waiting.consent` of the buyer
@@ -270,7 +272,8 @@ that postcode. Then the row goes. Table: data design 3.16. Security conditions: 
 - **Admins see numbers, never addresses:** `GET sellers/admin/service-areas/switches` answers `waitingCount` for each area, as the areas are drawn now, and
   `waitingOutside` with the ten postcodes most people wait in outside every area. The window that turns an area's sign-up on says how many
   people get the mail.
-- **Off** in a Market without `sellers.areaWaitingList`. In AU the form shows only while seller sign-up is open.
+- **Off** in a Market without `sellers.areaWaitingList`, and while the Market's seller sign-up is closed: no form, and a request answers
+  503. The links of mails sent before go on working, so a person can always leave.
 - Before sign-up opens to the public: the Privacy policy names the list (FE-20261226-privacy-names-the-seller-waiting-list).
 - Not built: the same mail for a seller who signed up already and waits as `outside-service-area`
   (FE-20261226-area-open-mail-for-signed-up-sellers).

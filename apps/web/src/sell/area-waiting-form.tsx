@@ -24,48 +24,55 @@ const privacyLink = (chunks: ReactNode) => <Link href="/privacy">{chunks}</Link>
  */
 export function AreaWaitingForm({
   postcode,
+  onOpen,
   join = joinAreaWaiting,
 }: {
   readonly postcode: string;
+  /** The area opened since the check: there is nothing to wait for. */
+  readonly onOpen: () => void;
   readonly join?: (input: { email: string; postcode: string }) => Promise<AreaWaitingAnswer>;
 }) {
   const t = useTranslations('sell.waiting');
   const id = useId();
   const [email, setEmail] = useState('');
   const [answer, setAnswer] = useState<AreaWaitingAnswer | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [pending, startTransition] = useTransition();
   const form = useRef<HTMLFormElement>(null);
   const done = useRef<HTMLHeadingElement>(null);
 
   const kind = answer?.kind;
   useEffect(() => {
-    if (kind === 'sent' || kind === 'open') done.current?.focus({ preventScroll: true });
+    if (kind === 'sent') done.current?.focus({ preventScroll: true });
     if (kind === 'invalid') form.current?.querySelector('input')?.focus();
   }, [kind, answer]);
 
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (pending) return;
+    setAttempt((count) => count + 1);
     if (email.trim() === '') {
       setAnswer({ kind: 'invalid', email: 'required' });
       return;
     }
+    // Taken away first, so that the same failure is read out again.
+    setAnswer(null);
     startTransition(async () => {
-      setAnswer(
-        await join({ email: email.trim(), postcode }).catch((): AreaWaitingAnswer => ({
-          kind: 'failed',
-        })),
-      );
+      const next = await join({ email: email.trim(), postcode }).catch((): AreaWaitingAnswer => ({
+        kind: 'failed',
+      }));
+      if (next.kind === 'open') onOpen();
+      else setAnswer(next);
     });
   };
 
-  if (kind === 'sent' || kind === 'open') {
+  if (kind === 'sent') {
     return (
       <div className="sg-area-f sg-wait">
         <h3 ref={done} tabIndex={-1}>
-          {kind === 'sent' ? t('sent-title') : t('title', { postcode })}
+          {t('sent-title')}
         </h3>
-        <p>{kind === 'sent' ? t('sent', { email: email.trim() }) : t('opened', { postcode })}</p>
+        <p>{t('sent', { email: email.trim() })}</p>
       </div>
     );
   }
@@ -92,9 +99,22 @@ export function AreaWaitingForm({
         }}
         error={answer?.kind === 'invalid' ? t(answer.email) : undefined}
       />
-      <p className="sg-wait-say">{t.rich('consent', { privacy: privacyLink })}</p>
+      {/* New on each attempt: the focus may already be in the field. */}
+      {answer?.kind === 'invalid' ? (
+        <span key={attempt} role="alert" className="sr-only">
+          {t(answer.email)}
+        </span>
+      ) : null}
+      <p id={`${id}-consent`} className="sg-wait-say">
+        {t.rich('consent', { privacy: privacyLink })}
+      </p>
       {kind === 'throttled' || kind === 'failed' ? <p role="alert">{t(kind)}</p> : null}
-      <button className="btn ghost" type="submit" aria-disabled={pending}>
+      <button
+        className="btn ghost"
+        type="submit"
+        aria-disabled={pending}
+        aria-describedby={`${id}-consent`}
+      >
         {pending ? t('pending') : t('submit')}
       </button>
     </form>

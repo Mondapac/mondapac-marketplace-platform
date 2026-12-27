@@ -43,6 +43,7 @@ export function SellerAreaCheck({
   const t = useTranslations('sell.area');
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
+  const answer = useRef<HTMLDivElement>(null);
   const asked = useRef(0);
   const [postcode, setPostcode] = useState('');
   const [shown, setShown] = useState<Shown>({ kind: 'idle' });
@@ -106,7 +107,7 @@ export function SellerAreaCheck({
             {error ?? t('hint')}
           </small>
         </div>
-        <div className="sg-area-st" role="status">
+        <div className="sg-area-st" role="status" ref={answer} tabIndex={-1}>
           {shown.kind === 'open' ? (
             <p className="yes">
               {t('open', { postcode: shown.postcode })}{' '}
@@ -122,7 +123,14 @@ export function SellerAreaCheck({
         </div>
       </form>
       {shown.kind === 'not-yet' ? (
-        <AreaWaitingForm key={shown.postcode} postcode={shown.postcode} />
+        <AreaWaitingForm
+          key={shown.postcode}
+          postcode={shown.postcode}
+          onOpen={() => {
+            setShown({ kind: 'open', postcode: shown.postcode });
+            answer.current?.focus({ preventScroll: true });
+          }}
+        />
       ) : null}
     </div>
   );

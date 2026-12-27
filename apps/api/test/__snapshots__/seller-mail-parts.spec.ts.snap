@@ -1066,7 +1066,7 @@ C
 
 exports[`store.area-open is what the seller got before, byte by byte 1`] = `
 {
-  "htmlSha256": "3208ca099259df27767b1455a0ec5045c029269584f0569a718e6aed7d2e854c",
+  "htmlSha256": "aba80d3ba6c3d697f2b263d36e0e717d035c0c8475c10ec8933a78540a87d9c3",
   "subject": "Mondapac is open to sellers in postcode 4119",
   "text": "MONDAPAC
 --------------------------------------------
@@ -1078,7 +1078,7 @@ Mondapac now takes sellers in postcode 4119. You can sign up and set up your sto
 Sign up to sell:
 https://storefront.au.mondapac.test/sell
 
-You asked us for this email, and it's the only one we'll send about it. Your address is no longer on the waiting list.
+You asked us for this email. We won't email you about the waiting list again. Your address is no longer on it.
 
 --------------------------------------------
 This is an automatic message from Mondapac. Replies are not read.

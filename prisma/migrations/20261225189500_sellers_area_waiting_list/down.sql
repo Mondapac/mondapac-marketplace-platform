@@ -1,10 +1,12 @@
 -- Reverses 20261225189500_sellers_area_waiting_list. Refused once the law rule was decided: that is the
--- record of a legal decision. Everybody on the list is forgotten; the keys of their rows stay, unused.
+-- record of a legal decision. Everybody on the list is forgotten, and the
+-- keys of their addresses are destroyed.
 SET lock_timeout = '5s';
 SET statement_timeout = '60s';
 
 BEGIN;
-LOCK TABLE "settings"."law_rule_versions", "settings"."law_rule_holds" IN ACCESS EXCLUSIVE MODE;
+LOCK TABLE "settings"."law_rule_versions", "settings"."law_rule_holds", "sellers"."rate_counters",
+  "sellers"."area_waiting_entries" IN ACCESS EXCLUSIVE MODE;
 
 DO $$
 BEGIN
@@ -37,6 +39,9 @@ ALTER TABLE "sellers"."rate_counters"
     'slug-check.account.day', 'slug-check.account.minute', 'store-image.account.day',
     'store-image.account.minute', 'submit.file', 'withdraw.file'));
 
+-- As every delete of a row does: without its key an address in a backup says nothing.
+UPDATE "platform"."subject_keys" SET "wrapped_key" = NULL, "destroyed_at" = now()
+  WHERE "destroyed_at" IS NULL AND "subject_id" IN (SELECT "id" FROM "sellers"."area_waiting_entries");
 DROP TABLE "sellers"."area_waiting_entries";
 
 COMMIT;
