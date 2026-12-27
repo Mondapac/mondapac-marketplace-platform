@@ -151,11 +151,7 @@ import { AdminMarketCommissionController } from './presentation/market-commissio
 import { marketCommissionStartsJob } from './presentation/jobs/market-commission-starts.job';
 import { generalRateFacade } from './infrastructure/general-rate-facade';
 import { ViewGeneralCommissionRate } from './application/use-cases/view-general-commission-rate.use-case';
-import {
-  COMMISSION_POLICY,
-  type CommissionPolicy,
-  type CommissionRewardTax,
-} from './application/ports/commission-policy';
+import { COMMISSION_POLICY, type CommissionRewardTax } from './application/ports/commission-policy';
 import { ELIGIBILITY_ANCHOR_REPOSITORY } from './application/ports/eligibility-anchor.repository';
 import { PAYOUT_HOLD_REPOSITORY } from './application/ports/payout-hold.repository';
 import { PAYOUT_TERMS_REPOSITORY } from './application/ports/payout-terms.repository';
