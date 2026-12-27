@@ -11,7 +11,10 @@ import type {
   SettlementDecision,
   SettlementRequestRecord,
 } from '../../src/modules/wallet/application/ports/credit-settlement.repository';
-import { COUNTED_SETTLEMENT_STATUSES } from '../../src/modules/wallet/domain/credit-settlement';
+import {
+  COUNTED_SETTLEMENT_STATUSES,
+  paymentReferenceKey,
+} from '../../src/modules/wallet/domain/credit-settlement';
 import type {
   MarketSettingRecord,
   MarketSettingRepository,
@@ -541,7 +544,9 @@ export class MemoryCreditSettlements implements CreditSettlementRepository {
   paymentReferenceUsed(_m: MarketContext, reference: string) {
     return Promise.resolve(
       this.#standing().some(
-        (row) => row.paymentReference?.toLowerCase() === reference.toLowerCase(),
+        (row) =>
+          row.paymentReference !== null &&
+          paymentReferenceKey(row.paymentReference) === paymentReferenceKey(reference),
       ),
     );
   }

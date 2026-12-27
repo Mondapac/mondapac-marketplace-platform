@@ -448,7 +448,7 @@ export async function executeAccountDeletions(
         logResume(request, first.value);
       }
 
-      if (request.status === 'pending') {
+      if (!erasedBefore) {
         // The buyer is told of a settlement by email first: the address goes with the account.
         const settled = await deps.settlement.lastSettledAt(context, request.accountId);
         if (!settled.ok) {
@@ -459,14 +459,25 @@ export async function executeAccountDeletions(
           settled.value !== null &&
           Temporal.Instant.compare(settled.value.add({ hours: SETTLED_WAIT_HOURS }), startedAt) > 0
         ) {
-          blocked += 1;
-          logger.log({
-            msg: 'customers.account-deletion.waits-for-settlement-mail',
-            requestId: request.id,
-            marketId: market.marketId,
-            correlationId: context.correlationId,
-          });
-          continue;
+          const verdict = await whatToDo(request);
+          if (verdict === 'unknown') {
+            failed += 1;
+            continue;
+          }
+          if (verdict === 'release') {
+            if (request.status === 'executing') {
+              await releaseClaim(deps, market, request, request.claimedAt);
+            }
+            blocked += 1;
+            logger.log({
+              msg: 'customers.account-deletion.waits-for-settlement-mail',
+              requestId: request.id,
+              marketId: market.marketId,
+              correlationId: context.correlationId,
+            });
+            continue;
+          }
+          erasedBefore = true;
         }
       }
 

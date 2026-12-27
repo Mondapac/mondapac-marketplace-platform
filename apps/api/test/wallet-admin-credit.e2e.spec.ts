@@ -536,6 +536,7 @@ describe.each(TEST_MARKETS)('admin credit over HTTP in market %s', (code) => {
       issueCap: 5000n,
       dailyCap: 50000n,
       usedToday: 1200n,
+      settlementWaits: true,
     });
     const summary = await send('get', `/wallet/admin/customers/${CUSTOMER}`, session);
     expect(summary.status).toBe(200);
@@ -555,6 +556,7 @@ describe.each(TEST_MARKETS)('admin credit over HTTP in market %s', (code) => {
       issueCap: '5000',
       dailyCap: '50000',
       usedToday: '1200',
+      settlementWaits: true,
     });
     expect(calls).toEqual([
       { name: 'list', input: { status: 'decided', cursor: 'abc', limit: 5 } },

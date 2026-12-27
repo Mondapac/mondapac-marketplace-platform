@@ -287,7 +287,6 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
       IssueAdminCredit,
       ApproveAdminCredit,
       RejectAdminCredit,
-      ViewCustomerWallet,
       ViewCustomerHistory,
       ExpireAdminCreditRequests,
     ].map((type) => useCaseProvider(type as UseCaseClass<unknown>)),
@@ -331,17 +330,21 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
       useFactory: (gate: UseCaseGate, repository: WalletLimitRepository, ...values: unknown[]) =>
         new AnnounceWalletLimits(gate, { ...dependenciesOf(values), repository }),
     },
-    ...[SettleCredit, ApproveSettlement, RejectSettlement, ExpireSettlements].map(
-      (type): FactoryProvider => ({
-        provide: type,
-        inject: [USE_CASE_GATE, CREDIT_SETTLEMENT_REPOSITORY, ...PORTS.map(([, token]) => token)],
-        useFactory: (
-          gate: UseCaseGate,
-          settlements: CreditSettlementRepository,
-          ...values: unknown[]
-        ) => new type(gate, { ...dependenciesOf(values), settlements }),
-      }),
-    ),
+    ...[
+      SettleCredit,
+      ApproveSettlement,
+      RejectSettlement,
+      ExpireSettlements,
+      ViewCustomerWallet,
+    ].map((type): FactoryProvider => ({
+      provide: type,
+      inject: [USE_CASE_GATE, CREDIT_SETTLEMENT_REPOSITORY, ...PORTS.map(([, token]) => token)],
+      useFactory: (
+        gate: UseCaseGate,
+        settlements: CreditSettlementRepository,
+        ...values: unknown[]
+      ) => new type(gate, { ...dependenciesOf(values), settlements }),
+    })),
     {
       provide: ListWaitingSettlements,
       inject: [

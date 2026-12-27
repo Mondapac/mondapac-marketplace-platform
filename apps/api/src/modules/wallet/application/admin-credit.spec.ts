@@ -39,6 +39,7 @@ import {
   issueAdminCredit,
   journalKeyOf,
   viewCustomerWallet,
+  type CustomerWalletDependencies,
 } from './admin-credit-flow';
 import {
   CREDIT_ROW_KEYS,
@@ -112,7 +113,7 @@ describe.each([['AU'], ['ZZ']] as const)('admin credit issuance in market %s', (
   let customers: FakeCustomerDirectory;
   let people: FakeCreditPeople;
   let audit: RecordingAudit;
-  let deps: AdminCreditDependencies;
+  let deps: CustomerWalletDependencies;
   let review = new RecordingReview();
   let seq = 0;
   let stepUpAnswer: Awaited<ReturnType<AdminCreditDependencies['stepUp']['consume']>> | null;
@@ -175,6 +176,7 @@ describe.each([['AU'], ['ZZ']] as const)('admin credit issuance in market %s', (
       ids: new SequenceIdGenerator(clock),
       clock,
       credits,
+      settlements: { hasPending: () => Promise.resolve(false) },
       outbox,
       trail: unusedChangeTrail,
       identity: customers,
@@ -912,6 +914,7 @@ describe.each([['AU'], ['ZZ']] as const)('admin credit issuance in market %s', (
           issueCap,
           dailyCap,
           usedToday: 0n,
+          settlementWaits: false,
         },
       });
       await issue(issueCap);

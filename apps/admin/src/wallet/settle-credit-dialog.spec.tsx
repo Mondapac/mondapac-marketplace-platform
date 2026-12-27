@@ -35,6 +35,7 @@ const AUD: CustomerWallet = {
   issueCap: '50000',
   dailyCap: '200000',
   usedToday: '0',
+  settlementWaits: false,
 };
 const FIXTURES = [
   { name: 'AU / AUD', wallet: AUD, promo: '$5.00', refund: '$12.00', all: 'Settle $17.00' },
@@ -64,7 +65,11 @@ beforeEach(() => {
   wallet = AUD;
   answers = [];
   call.mockImplementation((method) =>
-    Promise.resolve((method === 'GET' ? ok(wallet) : (answers.shift() ?? ok({}, 201))) as never),
+    Promise.resolve(
+      (method === 'GET'
+        ? ok(wallet)
+        : (answers.shift() ?? ok({ status: 'settled' }, 201))) as never,
+    ),
   );
 });
 afterEach(() => {
@@ -308,13 +313,42 @@ describe('settling the store credit of a customer', () => {
       expect(screen.getByText(/^Nothing is settled yet/)).toBeTruthy();
       expect(screen.getByText(/^It expires 3 Jan/)).toBeTruthy();
       expect(document.activeElement?.contains(title)).toBe(true);
-      expect(
-        screen.getByRole('link', { name: 'See the settlements that wait' }).getAttribute('href'),
-      ).toBe('/store-credit/settlements');
+      expect(screen.getByRole('link', { name: 'See settlements' }).getAttribute('href')).toBe(
+        '/store-credit/settlements',
+      );
       expect(screen.queryByRole('button', { name: /settle/i })).toBeNull();
       fireEvent.click(screen.getByRole('button', { name: 'Close' }));
       expect(onClose).toHaveBeenCalled();
     });
+
+    it('offers no second one while the first waits', async () => {
+      wallet = { ...AUD, settlementWaits: true };
+      await open();
+      expect(screen.getByText(/already waits for a second admin/)).toBeTruthy();
+      expect(screen.getByRole('link', { name: 'See settlements' })).toBeTruthy();
+      expect(screen.queryByRole('checkbox')).toBeNull();
+    });
+
+    it.each([
+      ['rejected', /A second admin rejected this settlement/],
+      ['expired', /expired before a second admin decided/],
+    ])(
+      'does not call it settled when a retry finds it %s, and the next try is a new request',
+      async (status, text) => {
+        await open();
+        complete();
+        answers = [refused(503, 'network'), ok({ ...PENDING, status }, 201)];
+        fireEvent.click(settle());
+        await screen.findByText(/never settled twice/);
+        fireEvent.click(settle());
+        expect(await screen.findByText(text)).toBeTruthy();
+        expect(onSettled).not.toHaveBeenCalled();
+        fireEvent.click(settle());
+        await waitFor(() => expect(onSettled).toHaveBeenCalled());
+        expect(bodyOf(1).idempotencyKey).toBe(bodyOf(0).idempotencyKey);
+        expect(bodyOf(2).idempotencyKey).not.toBe(bodyOf(1).idempotencyKey);
+      },
+    );
 
     it.each([
       ['wallet.settlement-pending', /already waits for a second admin/],

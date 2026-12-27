@@ -470,12 +470,24 @@ export async function approveSettlement(
     return err({ code: 'validation.failed', fields: [{ path: 'settlementId', code: 'format' }] });
   }
   const now = deps.clock.now();
+  // The customer again, before the unit (units do not nest); the customer of a request never
+  // changes. A disabled account gets no email, so nobody would tell the customer that the credit is
+  // gone: the request stays pending, to be rejected or to expire, and no code is spent.
+  const asked = await deps.unitOfWork.run<SettlementRequestRecord | null, SettleCreditFailure>(
+    context.market,
+    async () => ok(await deps.settlements.find(context.market, id)),
+    { readOnly: true },
+  );
+  if (!asked.ok) return asked;
+  const seen = asked.value;
+  if (seen === null) return err({ code: 'wallet.settlement-not-found' });
+  if (seen.status === 'pending') {
+    const unknownCustomer = await customerCheck(deps, context, seen.customerAccountId);
+    if (unknownCustomer !== null) return err(unknownCustomer);
+  }
   const attempt = () =>
     deps.unitOfWork.run<CreditSettlementView, SettleCreditFailure>(context.market, async () => {
-      const seen = await deps.settlements.find(context.market, id);
-      if (seen === null) return err({ code: 'wallet.settlement-not-found' });
-      // The balance before the request, the order in which a settlement takes them. The customer
-      // still exists: an account with credit is never deleted.
+      // The balance before the request, the order in which a settlement takes them.
       const wallet = await deps.wallet.findWallet(context.market, seen.customerAccountId);
       const balance =
         wallet === null ? null : await deps.wallet.lockBalance(context.market, wallet.id);

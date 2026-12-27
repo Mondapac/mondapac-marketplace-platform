@@ -85,6 +85,7 @@ export function callApi(method: string, path: string) {
       accountStatus: 'active',
       issueCap: '50000',
       dailyCap: '200000',
+      settlementWaits: false,
       ...parts,
     },
   });

@@ -35,6 +35,7 @@ const AUD: CustomerWallet = {
   issueCap: '50000',
   dailyCap: '200000',
   usedToday: '0',
+  settlementWaits: false,
 };
 const JPY: CustomerWallet = {
   ...AUD,

@@ -43,7 +43,7 @@ export function walletProblemOf(failure: ApiFailure, context: WalletContext): st
     }
     if (
       context === 'settle-decide' &&
-      ['balance-changed', 'approver-is-requester'].includes(named)
+      ['balance-changed', 'approver-is-requester', 'customer-not-found'].includes(named)
     ) {
       return `${named}-settle-decide`;
     }

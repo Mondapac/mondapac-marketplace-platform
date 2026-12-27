@@ -91,6 +91,7 @@ async function ask(kind: 'Approve…' | 'Reject…', amount = '$617.00') {
   fireEvent.click(await screen.findByRole('menuitem', { name: kind }));
   return screen.findByRole('dialog');
 }
+const listTop = () => document.querySelector('[tabindex="-1"]');
 const button = (name: string) => screen.getByRole<HTMLButtonElement>('button', { name });
 const typeId = () => fireEvent.change(screen.getByRole('textbox'), { target: { value: shown() } });
 /** The short id the dialog asks for. */
@@ -100,7 +101,7 @@ describe('the settlements that wait for a second admin', () => {
   it('shows what the second admin decides about', async () => {
     show();
     const row = (await screen.findByText('SUP-1042')).closest('tr')!;
-    for (const text of ['$617.00', '$612.00 paid back to the customer', 're_3Nx9', 'Ada']) {
+    for (const text of ['$617.00', '$612.00 reported as paid back', 're_3Nx9', 'Ada']) {
       expect(within(row).getByText(text)).toBeTruthy();
     }
     expect(within(row).getByRole('link', { name: 'Sara Ahmadi' }).getAttribute('href')).toBe(
@@ -131,6 +132,8 @@ describe('the settlements that wait for a second admin', () => {
       ['POST', `wallet/admin/settlements/${ID}/approve`, undefined, 'csrf'],
     ]);
     expect(reads()).toHaveLength(2);
+    // The row that had the focus is gone: it goes to the list, not to the page.
+    await waitFor(() => expect(document.activeElement).toBe(listTop()));
   });
 
   it('asks another question when the customer gives the money up, or has none', async () => {
@@ -170,11 +173,20 @@ describe('the settlements that wait for a second admin', () => {
     expect(screen.queryByRole('button', { name: /^Actions for/ })).toBeNull();
   });
 
+  it('says why there is nothing to select for an admin who may only look', async () => {
+    entries = [{ ...ROW, canDecide: false }];
+    show();
+    expect(
+      await screen.findByText(/You can see these settlements but not decide them/),
+    ).toBeTruthy();
+  });
+
   it.each([
-    ['wallet.balance-changed', 409, /Reject it and ask for a new settlement/],
+    ['wallet.balance-changed', 409, /Reject it with the reason/],
     ['wallet.settlement-decided', 409, /Someone already decided this settlement/],
     ['wallet.settlement-expired', 409, /The credit is still in the wallet/],
     ['wallet.approver-is-requester', 403, /You asked for this settlement/],
+    ['wallet.customer-not-found', 404, /account is disabled or gone/],
     ['access.denied', 403, /You cannot decide settlements/],
     ['network', 0, /Check whether the settlement is still in the list/],
   ])('says why after %s, and reads the rows again', async (code, status, text) => {
@@ -186,6 +198,7 @@ describe('the settlements that wait for a second admin', () => {
     expect(await screen.findByText(text)).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
     await waitFor(() => expect(reads()).toHaveLength(2));
+    await waitFor(() => expect(document.activeElement).toBe(listTop()));
   });
 
   it('keeps the dialog when the two-step code is cancelled', async () => {

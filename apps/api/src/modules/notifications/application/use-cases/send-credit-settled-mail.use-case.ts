@@ -96,7 +96,8 @@ export class SendCreditSettledMail extends UseCase<
       : to === null
         ? 'credit-settled-mail.skipped'
         : 'credit-settled-mail.sent';
-    this.#logger.log({
+    // Skipped: the credit is gone and the customer was not told (disabled, or never verified).
+    this.#logger[code === 'credit-settled-mail.skipped' ? 'warn' : 'log']({
       msg: `notifications.${code}`,
       settlementId: input.settlementId,
       eventId: input.delivery.eventId,

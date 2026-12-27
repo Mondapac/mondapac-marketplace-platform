@@ -82,6 +82,8 @@ export interface CustomerWallet {
   readonly issueCap: string;
   readonly dailyCap: string;
   readonly usedToday: string;
+  /** A settlement of all this credit already waits for a second admin. */
+  readonly settlementWaits: boolean;
 }
 
 export type CreditStatus = 'granted' | 'pending' | 'approved' | 'rejected' | 'expired';

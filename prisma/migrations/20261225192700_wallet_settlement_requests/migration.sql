@@ -11,6 +11,10 @@
 SET lock_timeout = '5s';
 SET statement_timeout = '60s';
 
+-- First: no settlement of an old node runs beside the copy below, and none holds this table while it
+-- waits for `accounts`, which the foreign key locks (a deadlock).
+LOCK TABLE "wallet"."credit_settlements" IN SHARE ROW EXCLUSIVE MODE;
+
 -- CreateTable
 CREATE TABLE "wallet"."credit_settlement_requests" (
     "id" UUID NOT NULL,
@@ -70,7 +74,7 @@ ALTER TABLE "wallet"."credit_settlement_requests"
   ADD CONSTRAINT "credit_settlement_requests_refund_outcome_check" CHECK (("refund_minor" > 0) = ("refund_outcome" IS NOT NULL) AND ("refund_outcome" IS NULL OR "refund_outcome" IN ('paid-back', 'given-up'))),
   -- As on `credit_settlements`: never a card or a bank account number.
   ADD CONSTRAINT "credit_settlement_requests_payment_reference_check" CHECK ((COALESCE("refund_outcome", '') = 'paid-back') = ("payment_reference" IS NOT NULL) AND ("payment_reference" IS NULL OR ("payment_reference" ~ '^[A-Za-z0-9][A-Za-z0-9._#/-]{2,63}$' AND "payment_reference" ~ '[A-Za-z]' AND "payment_reference" !~ '([0-9][._#/-]*){12}'))),
-  ADD CONSTRAINT "credit_settlement_requests_payment_reference_key_check" CHECK ("payment_reference_key" IS NOT DISTINCT FROM lower("payment_reference")),
+  ADD CONSTRAINT "credit_settlement_requests_payment_reference_key_check" CHECK ("payment_reference_key" IS NOT DISTINCT FROM regexp_replace(lower("payment_reference"), '[^a-z0-9]', '', 'g')),
   ADD CONSTRAINT "credit_settlement_requests_ticket_ref_check" CHECK ("ticket_ref" ~ '^[A-Za-z0-9][A-Za-z0-9._#/-]{0,63}$' AND "ticket_ref" !~ '([0-9][._#/-]*){12}'),
   ADD CONSTRAINT "credit_settlement_requests_status_check" CHECK ("status" IN ('settled', 'pending', 'approved', 'rejected', 'expired')),
   ADD CONSTRAINT "credit_settlement_requests_approval_reason_check" CHECK (("status" = 'settled') = ("approval_reason" IS NULL) AND ("approval_reason" IS NULL OR "approval_reason" IN ('issue-cap', 'daily-cap'))),
@@ -84,14 +88,16 @@ ALTER TABLE "wallet"."credit_settlement_requests"
   ADD CONSTRAINT "credit_settlement_requests_fingerprint_check" CHECK ("fingerprint" ~ '^[0-9a-f]{64}$');
 
 -- The settlements of the release before, all of them done at once. Their day is the UTC day: only
--- the day of the migration itself is ever counted. A payment named twice stops the migration.
+-- the day of the migration itself is ever counted, and in Brisbane a settlement before 10 am of that
+-- day is not. A payment named twice stops the migration.
 INSERT INTO "wallet"."credit_settlement_requests" (
   "id", "market_id", "tenant_id", "wallet_account_id", "customer_account_id", "currency",
   "promo_minor", "refund_minor", "refund_outcome", "payment_reference", "payment_reference_key",
   "ticket_ref", "status", "requested_by_account_id", "requested_at", "local_day",
   "idempotency_key", "fingerprint")
 SELECT s."id", s."market_id", s."tenant_id", s."wallet_account_id", s."customer_account_id", s."currency",
-       s."promo_minor", s."refund_minor", s."refund_outcome", s."payment_reference", lower(s."payment_reference"),
+       s."promo_minor", s."refund_minor", s."refund_outcome", s."payment_reference",
+       regexp_replace(lower(s."payment_reference"), '[^a-z0-9]', '', 'g'),
        s."ticket_ref", 'settled', s."settled_by_account_id", s."settled_at", (s."settled_at" AT TIME ZONE 'UTC')::date,
        s."idempotency_key", s."fingerprint"
   FROM "wallet"."credit_settlements" s;
@@ -183,7 +189,8 @@ CREATE CONSTRAINT TRIGGER "credit_settlements_request_check" AFTER INSERT ON "wa
 -- Written once and decided once; nothing is ever deleted.
 GRANT SELECT, INSERT, UPDATE ("status", "decided_by_account_id", "decided_at", "decision_reason_code") ON TABLE "wallet"."credit_settlement_requests" TO "mondapac_app";
 
--- As 20261025130000 wrote it, and a posting is refused once its journal is committed.
+-- As 20261025130000 wrote it, and a posting is refused once its journal is committed. It compares
+-- transaction ids, so a wallet unit must not write a journal inside a savepoint (as the hold lots).
 CREATE OR REPLACE FUNCTION "wallet"."guard_posting_insert"() RETURNS trigger LANGUAGE plpgsql
   SECURITY INVOKER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE

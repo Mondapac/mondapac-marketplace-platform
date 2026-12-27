@@ -1016,7 +1016,7 @@ describe.each(TEST_MARKETS)('admin credit in market %s (database)', (code) => {
              wallet_account_id, customer_account_id, currency, promo_minor, refund_minor,
              refund_outcome, payment_reference, payment_reference_key, ticket_ref, status,
              requested_by_account_id, requested_at, local_day, idempotency_key, fingerprint)
-             VALUES ($1, $2, 'default', $3, $4, $5, $6, $7, $8, $9, lower($9), 'SUP-1', 'settled',
+             VALUES ($1, $2, 'default', $3, $4, $5, $6, $7, $8, $9, regexp_replace(lower($9), '[^a-z0-9]', '', 'g'), 'SUP-1', 'settled',
              $10, now(), current_date, $11, $12))
            INSERT INTO wallet.credit_settlements (id, market_id, tenant_id, wallet_account_id,
            customer_account_id, currency, promo_minor, refund_minor, refund_outcome,

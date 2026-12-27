@@ -4,6 +4,9 @@
 SET lock_timeout = '5s';
 SET statement_timeout = '60s';
 
+-- Before the look: a request that is being written is waited for and seen.
+LOCK TABLE "wallet"."credit_settlement_requests" IN ACCESS EXCLUSIVE MODE;
+
 DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM "wallet"."credit_settlement_requests" WHERE "status" <> 'settled') THEN

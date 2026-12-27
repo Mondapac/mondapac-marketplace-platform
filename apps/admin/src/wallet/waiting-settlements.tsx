@@ -82,8 +82,18 @@ export function WaitingSettlementsList({
     void load();
   }, [load]);
 
-  // One task later than the dialog that closed: it gives the focus back to its opener first.
-  const focusTop = () => setTimeout(() => top.current?.focus(), 0);
+  // After a decision or a refusal the focus goes to the list: the row that opened the dialog may be
+  // gone once the rows are read again. One task later than the dialog, which gives the focus back to
+  // its opener in a timeout of its own.
+  const focusTop = useRef(false);
+  useEffect(() => {
+    if (ask !== null || !focusTop.current) return;
+    const timer = setTimeout(() => {
+      focusTop.current = false;
+      top.current?.focus();
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [ask]);
   const money = (minor: string, row: CreditSettlement) => formatMinor(minor, row.currency, locale);
 
   const columns: readonly SuperColumn<WaitingSettlement>[] = [
@@ -92,7 +102,7 @@ export function WaitingSettlementsList({
       header: tl('col.customer'),
       primary: true,
       cell: (row) => (
-        <span className="flex flex-col wrap-anywhere">
+        <span className="flex flex-col wrap-anywhere lg:min-w-48">
           {canOpenCustomers ? (
             <a
               className="font-semibold text-link underline"
@@ -127,7 +137,7 @@ export function WaitingSettlementsList({
         row.refundOutcome === null ? (
           tl('none')
         ) : (
-          <span className="flex flex-col wrap-anywhere">
+          <span className="flex flex-col wrap-anywhere lg:min-w-48">
             <span>{ts(`outcome.${row.refundOutcome}`, { amount: money(row.refund, row) })}</span>
             {row.paymentReference === null ? null : (
               <bdi className="text-sm text-fg-muted">{row.paymentReference}</bdi>
@@ -175,25 +185,32 @@ export function WaitingSettlementsList({
         }))
       : [];
 
+  const refused = notice === null ? null : <Banner tone="critical">{t(`error.${notice}`)}</Banner>;
   if (failed) {
     return (
-      <LoadError
-        className="flex flex-col items-start gap-3"
-        message={t('load-failed')}
-        retryLabel={t('retry')}
-        onRetry={() => {
-          setFailed(false);
-          void load();
-        }}
-      />
+      <div ref={top} tabIndex={-1} className="flex flex-col gap-4 outline-none">
+        {refused}
+        <LoadError
+          className="flex flex-col items-start gap-3"
+          message={t('load-failed')}
+          retryLabel={t('retry')}
+          onRetry={() => {
+            setFailed(false);
+            void load();
+          }}
+        />
+      </div>
     );
   }
   const rows = answer?.entries ?? [];
   return (
     <div ref={top} tabIndex={-1} className="flex flex-col gap-4 outline-none">
-      {notice === null ? null : <Banner tone="critical">{t(`error.${notice}`)}</Banner>}
+      {refused}
       {rows.length === 0 ? null : <p>{ts('intro')}</p>}
       {rows.some((row) => row.own) ? <Banner tone="info">{ts('own')}</Banner> : null}
+      {rows.some((row) => !row.own && !row.canDecide) ? (
+        <Banner tone="info">{ts('view-only')}</Banner>
+      ) : null}
       {rows.length > 0 && answer?.names === 'unavailable' ? (
         <p className="text-sm text-fg-muted">{tl('search.unavailable')}</p>
       ) : null}
@@ -224,14 +241,14 @@ export function WaitingSettlementsList({
           onDone={() => {
             setAsk(null);
             toast.success(ts(`notice.${ask.kind}`));
+            focusTop.current = true;
             void load();
-            focusTop();
           }}
           onFailed={(key) => {
             setAsk(null);
             setNotice(key);
+            focusTop.current = true;
             void load();
-            focusTop();
           }}
         />
       )}
@@ -325,6 +342,7 @@ function DecideDialog({
           </div>
         }
         rowName={reference}
+        stepUpNote={ts('approve.step-up-note')}
         confirmLabel={ts('reject.confirm')}
         cancelLabel={t('cancel')}
         pending={pending}
@@ -345,6 +363,10 @@ function DecideDialog({
           <DataList
             missing={tl('none')}
             rows={[
+              {
+                label: tl('col.requested-by'),
+                value: <bdi>{row.requestedByName ?? shortId(row.requestedBy)}</bdi>,
+              },
               { label: ts('col.ticket'), value: <bdi>{row.ticketRef}</bdi> },
               { label: t('settle.promo'), value: money(row.promo) },
               ...(row.refundOutcome === null

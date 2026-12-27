@@ -66,7 +66,7 @@ An account cannot be deleted while its wallet holds store credit. The customer s
    - **Credit from refunds** is the customer's own money. Choose **I have paid it back to the customer** and write the **Payment reference**, or choose **The customer gives it up**. Then they lose that money.
 5. Write the **Support ticket**, tick that the customer agreed, select **Settle** and enter your two-step code.
 
-When the amount is above your limit, the button says **Ask to settle** and the window answers **Sent for approval**. Nothing is settled until a second admin approves it. The limits are the two for [giving credit](/admin/settings/customer-wallet/): one for the credit from refunds, one for all you settle in a day. The window can also answer this when the amount is small, because your earlier settlements of the day count.
+When the amount is above your limit, the button says **Ask to settle** and the window answers **Sent for approval**. Nothing is settled until a second admin approves it. Until then the credit stays in the wallet and the customer can still spend it. The limits are the two for [giving credit](/admin/settings/customer-wallet/): one for the credit from refunds, one for all you settle in a day. The window can also answer this when the amount is small, because your earlier settlements of the day count.
 
 The customer sees **Store credit settled with you** in their activity. They also get an email with the amounts. A deletion that was waiting for the credit goes on by itself once its waiting period is over, but never within 24 hours of settling, so that the email still arrives. If your own attempt to delete the account was refused, start it again after settling. If the customer gets new credit before that, such as cashback, settle again.
 
@@ -126,7 +126,8 @@ An order of Omar arrived two days late. Sara opens **Store credit**, selects **G
 | A customer shows as eight letters and numbers | Your role may not see names, or the name could not be loaded | Reload the page. The whole ID is in **Details…** |
 | "Some credit is set aside for an order." | An open order holds part of the credit | Finish or cancel that order, then settle the rest |
 | "The balance changed, so nothing was settled." | The customer got or used credit in the meantime | Check the new amounts with the customer. If you already paid money back, compare it with the new amount. Then confirm again |
-| "The customer's balance changed after this was asked for" | The customer got or used credit while the settlement waited | Reject the settlement. The first admin asks again with the new amounts |
+| "The customer's balance changed after this was asked for" | The customer got or used credit while the settlement waited | Reject the settlement with the reason **Wrong details** and tell the admin who asked. They ask again with the new amounts |
+| "This customer's account is disabled or gone, so nothing was settled." | The customer would not get the email about it | Reject the settlement, or enable the account first |
 | "This payment reference was already used for another settlement." | One payment can be named only once | Check the reference in your payment service |
 | "A settlement for this customer already waits for a second admin." | Somebody asked for it already | Open **See settlements** on the page **Store credit** |
 | "This customer's wallet is not active" | The wallet was frozen or closed | Ask a Platform Administrator |

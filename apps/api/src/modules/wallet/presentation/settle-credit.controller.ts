@@ -175,7 +175,10 @@ export class AdminSettleCreditController {
     ...ERROR,
     description: `${FORBIDDEN} or wallet.approver-is-requester`,
   })
-  @ApiNotFoundResponse({ ...ERROR, description: 'wallet.settlement-not-found or wallet.disabled' })
+  @ApiNotFoundResponse({
+    ...ERROR,
+    description: 'wallet.settlement-not-found, wallet.customer-not-found or wallet.disabled',
+  })
   @ApiConflictResponse({
     ...ERROR,
     description:

@@ -9,6 +9,7 @@ import type {
 import type { ApprovalReason } from '../domain/admin-credit';
 import {
   COUNTED_SETTLEMENT_STATUSES,
+  paymentReferenceKey,
   type RefundOutcome,
   type SettlementRejectReason,
   type SettlementStatus,
@@ -109,7 +110,7 @@ export class PrismaCreditSettlementRepository implements CreditSettlementReposit
     const row = await this.prisma.tx(market).walletCreditSettlementRequest.findFirst({
       where: {
         marketId: market.marketId,
-        paymentReferenceKey: paymentReference.toLowerCase(),
+        paymentReferenceKey: paymentReferenceKey(paymentReference),
         status: { in: [...COUNTED_SETTLEMENT_STATUSES] },
       },
       select: { id: true },
@@ -139,7 +140,8 @@ export class PrismaCreditSettlementRepository implements CreditSettlementReposit
         ...rest,
         marketId: market.marketId,
         tenantId: market.tenantId,
-        paymentReferenceKey: request.paymentReference?.toLowerCase() ?? null,
+        paymentReferenceKey:
+          request.paymentReference === null ? null : paymentReferenceKey(request.paymentReference),
         requestedByAccountId: requestedBy,
         requestedAt: toDate(requestedAt),
         localDay: dayDate(localDay),

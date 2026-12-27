@@ -124,13 +124,15 @@ export function SettleCreditDialog({
       ? null
       : !known
         ? 'currency'
-        : wallet.held !== '0'
-          ? 'held'
-          : wallet.available === '0'
-            ? 'nothing'
-            : wallet.accountStatus === 'active'
-              ? null
-              : 'account';
+        : wallet.settlementWaits
+          ? 'waits'
+          : wallet.held !== '0'
+            ? 'held'
+            : wallet.available === '0'
+              ? 'nothing'
+              : wallet.accountStatus === 'active'
+                ? null
+                : 'account';
   const canSettle = wallet !== null && stopped === null && waiting === null;
   // Surely above a cap. The admin's other settlements of the day count too, and the API knows them:
   // it decides, and may answer "waits" where this says nothing.
@@ -186,8 +188,14 @@ export function SettleCreditDialog({
     busy.current = false;
     setPending(false);
     if (result.ok) {
-      if (result.body.status === 'pending') setWaiting(result.body);
-      else onSettled();
+      const { status } = result.body;
+      if (status === 'pending') setWaiting(result.body);
+      else if (status === 'rejected' || status === 'expired') {
+        // The answer of an earlier press was lost, and that request came to nothing meanwhile. The
+        // next one is a new request.
+        key.current = null;
+        alertOf(`settlement-was-${status}`);
+      } else onSettled();
       return;
     }
     if (isStepUpCancelled(result)) return;
@@ -293,6 +301,12 @@ export function SettleCreditDialog({
             {stopped === null ? null : (
               <Banner tone={stopped === 'nothing' ? 'info' : 'attention'}>
                 {t(`settle.stopped.${stopped}`)}
+                {stopped === 'waits' ? (
+                  <>
+                    {' '}
+                    <SettlementsLink />
+                  </>
+                ) : null}
               </Banner>
             )}
           </>
@@ -402,10 +416,17 @@ function SettlementWaits({
         </p>
       )}
       <p>
-        <a className="font-medium text-link underline" href={SETTLEMENTS_HREF}>
-          {t('settle.waits.link')}
-        </a>
+        <SettlementsLink />
       </p>
     </div>
+  );
+}
+
+function SettlementsLink() {
+  const t = useTranslations('wallet');
+  return (
+    <a className="font-medium text-link underline" href={SETTLEMENTS_HREF}>
+      {t('settlements.open')}
+    </a>
   );
 }

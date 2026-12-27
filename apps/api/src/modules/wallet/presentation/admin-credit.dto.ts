@@ -143,6 +143,11 @@ export class CustomerWalletBody {
     description: 'Minor units the calling admin counted today (granted, pending, approved).',
   })
   usedToday!: string;
+  @ApiProperty({
+    description:
+      'A settlement of all this credit waits for a second admin: no other can be asked for.',
+  })
+  settlementWaits!: boolean;
 }
 
 const instant = (value: { toString(): string } | null): string | null =>
@@ -202,4 +207,5 @@ export const customerWalletBody = (view: CustomerWalletSummary): CustomerWalletB
   issueCap: view.issueCap.toString(),
   dailyCap: view.dailyCap.toString(),
   usedToday: view.usedToday.toString(),
+  settlementWaits: view.settlementWaits,
 });

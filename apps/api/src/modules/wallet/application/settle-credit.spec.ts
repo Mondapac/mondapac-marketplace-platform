@@ -61,6 +61,7 @@ describe.each([['AU'], ['ZZ']] as const)("settling a customer's credit in market
   const market = testMarketContext(code, 'default');
   const currency = markets.get(market.marketId).defaultCurrency;
   let clock: FixedClock;
+  let customers: FakeCustomerDirectory;
   let allowed: boolean;
   let gate: ReturnType<typeof createUseCaseGate>;
   let wallet: MemoryWallet;
@@ -125,7 +126,7 @@ describe.each([['AU'], ['ZZ']] as const)("settling a customer's credit in market
     // High on purpose: the cases about the caps set their own.
     limits = { adminIssueCapMinor: 1_000_000n, adminDailyCapMinor: 1_000_000n };
     proven = true;
-    const customers = new FakeCustomerDirectory();
+    customers = new FakeCustomerDirectory();
     customers.add(CUSTOMER, market.marketId);
     customers.add(FOREIGN, code === 'AU' ? 'ZZ' : 'AU');
     deps = {
@@ -507,6 +508,20 @@ describe.each([['AU'], ['ZZ']] as const)("settling a customer's credit in market
       });
     });
 
+    it('approves nothing for a disabled customer, who would get no email; rejecting still works', async () => {
+      const filed = await pending();
+      customers.add(CUSTOMER, market.marketId, 'customer', 'disabled');
+      subjects = [];
+      expect(await approve(filed.id)).toEqual({
+        ok: false,
+        error: { code: 'wallet.customer-not-found' },
+      });
+      expect(subjects).toEqual([]);
+      expect(balance().available).toBe(101n);
+      expect(outbox.events).toHaveLength(0);
+      expect(await reject(filed.id)).toMatchObject({ ok: true, value: { status: 'rejected' } });
+    });
+
     it('checks everything again when it is approved: new credit, a hold, the switch, the code', async () => {
       const filed = await pending();
       proven = false;
@@ -553,7 +568,7 @@ describe.each([['AU'], ['ZZ']] as const)("settling a customer's credit in market
       ).toMatchObject({ ok: true, value: { status: 'pending' } });
     });
 
-    it('takes a payment once, in any case, and answers the same request again', async () => {
+    it('takes a payment once, in any case and punctuation, and answers the same request again', async () => {
       const filed = await pending();
       expect(
         await settle({ refund: '101', refundOutcome: 'paid-back', paymentReference: 'Re_Abc1' }),
@@ -564,7 +579,7 @@ describe.each([['AU'], ['ZZ']] as const)("settling a customer's credit in market
         await settle({
           refund: '5',
           refundOutcome: 'paid-back',
-          paymentReference: 're_ABC1',
+          paymentReference: 're-ABC1.',
           ...LATER,
         }),
       ).toEqual({ ok: false, error: { code: 'wallet.payment-reference-used' } });

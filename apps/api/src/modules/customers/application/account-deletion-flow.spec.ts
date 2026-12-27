@@ -1024,6 +1024,24 @@ describe.each(TEST_MARKET_IDS)('buyer account deletion flow in market %s', (code
       expect(await run()).toEqual(ok({ completed: 1, blocked: 0, failed: 0 }));
     });
 
+    it('waits for that day too when an earlier run stopped after its claim, but not once the account is erased', async () => {
+      await resumable();
+      facades.settledAt = ok(clock.now().subtract({ hours: 1 }));
+      facades.exists = err({ code: 'access.denied' });
+      expect(await run()).toEqual(ok({ completed: 0, blocked: 0, failed: 1 }));
+      expect(rowsOf()[0]?.status).toBe('executing');
+      facades.exists = ok({ exists: false });
+      expect(await run()).toEqual(ok({ completed: 1, blocked: 0, failed: 0 }));
+    });
+
+    it('hands the claim back when it has to wait and the account still exists', async () => {
+      await resumable();
+      facades.settledAt = ok(clock.now().subtract({ hours: 1 }));
+      expect(await run()).toEqual(ok({ completed: 0, blocked: 1, failed: 0 }));
+      expect(rowsOf()[0]).toMatchObject({ status: 'pending', claimedAt: null });
+      expect(facades.calls.some((c) => c.startsWith('identity.erase'))).toBe(false);
+    });
+
     it('a cancelled request is never executed', async () => {
       await due();
       await cancel();

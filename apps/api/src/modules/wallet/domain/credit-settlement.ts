@@ -35,6 +35,13 @@ const ACCOUNT_NUMBER = /([0-9][._#/-]*){12}/;
 export const isTicketRef = (value: unknown): value is string =>
   typeof value === 'string' && TICKET_REF.test(value) && !ACCOUNT_NUMBER.test(value);
 
+/**
+ * What tells two payment references apart: letters and digits, in lower case, so that a comma or a
+ * dash more is the same payment. A CHECK of the table writes the same rule.
+ */
+export const paymentReferenceKey = (reference: string): string =>
+  reference.toLowerCase().replace(/[^a-z0-9]/g, '');
+
 /** A payment's reference has a letter and no long number: never a card or a bank account. */
 export const isPaymentReference = (value: unknown): value is string =>
   typeof value === 'string' &&
