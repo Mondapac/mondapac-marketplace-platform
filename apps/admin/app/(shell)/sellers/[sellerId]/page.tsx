@@ -72,6 +72,7 @@ import {
   ownerPath,
   type SellerOwnerRead,
 } from '../../../../src/sellers/owner-types.ts';
+import { RegisterNameCard } from '../../../../src/sellers/register-name-card.tsx';
 import { RegisterNowCard } from '../../../../src/sellers/register-now-card.tsx';
 import {
   registerCheckPath,
@@ -496,10 +497,9 @@ export default async function SellerReviewPage({
       const tax = showTax ? await loadTaxRegistration(sellerId) : null;
       // Not approved and nothing waiting (withdrawn, rejected): the saved number can differ from
       // the one of the application shown, so its register state has a card of its own.
+      const registerCheck = await loadRegisterCheck(sellerId, permissionKeys);
       const registerNow =
-        showCultures || result.body.current.status === 'pending'
-          ? null
-          : await loadRegisterNow(sellerId, permissionKeys);
+        showCultures || result.body.current.status === 'pending' ? null : askable(registerCheck);
       panel = (
         <div className="flex flex-col gap-6">
           <ReviewView
@@ -521,6 +521,13 @@ export default async function SellerReviewPage({
               zone={localZone(gate.session.timezone, gate.session.marketTimezone)}
             />
           )}
+          {registerCheck?.registerNameStored === true ? (
+            <RegisterNameCard
+              sellerId={sellerId}
+              csrfToken={csrfToken}
+              waiting={result.body.current.status === 'pending'}
+            />
+          ) : null}
           {showTax ? (
             <TaxRegistrationCard
               sellerId={sellerId}
@@ -812,10 +819,11 @@ export default async function SellerReviewPage({
   if (result.kind === 'not-found') return message('not-found');
   if (result.kind === 'conflict') {
     // Nothing submitted yet: the page shows where the seller stands instead of a dead end.
-    const [progress, registerNow] = await Promise.all([
+    const [progress, registerCheck] = await Promise.all([
       loadProgress(sellerId, gate.session.permissionKeys),
-      loadRegisterNow(sellerId, gate.session.permissionKeys),
+      loadRegisterCheck(sellerId, gate.session.permissionKeys),
     ]);
+    const registerNow = askable(registerCheck);
     const zone = localZone(gate.session.timezone, gate.session.marketTimezone);
     return progress === null
       ? message('no-revision')
@@ -830,26 +838,33 @@ export default async function SellerReviewPage({
                 zone={zone}
               />
             )}
+            {registerCheck?.registerNameStored === true ? (
+              <RegisterNameCard
+                sellerId={sellerId}
+                csrfToken={gate.session.csrfToken}
+                waiting={false}
+              />
+            ) : null}
           </div>,
         );
   }
   return message('unavailable');
 }
 
-/**
- * The register state of the number the seller has saved, or null when there is nothing to ask again:
- * the role may not, the Market has no lookup, no number is saved, or it cannot be read.
- */
-async function loadRegisterNow(
+/** Where the seller's saved number stands; null when the role may not see it or it cannot be read. */
+async function loadRegisterCheck(
   sellerId: string,
   permissionKeys: readonly string[],
 ): Promise<RegisterCheckRead | null> {
   if (!permissionKeys.includes(CHECK_PERMISSION)) return null;
   const read = await serverGet<RegisterCheckRead>(registerCheckPath(sellerId));
   if (read.kind === 'signed-out') redirect('/session-ended');
-  if (read.kind !== 'ok') return null;
-  return read.body.lookup === 'configured' && read.body.identifierSaved ? read.body : null;
+  return read.kind === 'ok' ? read.body : null;
 }
+
+/** The check when the register can be asked again: the Market has a lookup and a number is saved. */
+const askable = (check: RegisterCheckRead | null): RegisterCheckRead | null =>
+  check?.lookup === 'configured' && check.identifierSaved ? check : null;
 
 /** Where a seller with no submission stands, or null when the role cannot see it or it fails. */
 async function loadProgress(

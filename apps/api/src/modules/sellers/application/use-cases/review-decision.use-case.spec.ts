@@ -154,6 +154,7 @@ const CONFIGURED: RegisterLookupSettings = {
   perOriginLimit: 30,
   marketDailyBudget: 1000,
   legalSuffixes: [],
+  showsRegisteredName: false,
 };
 
 const CONTENT: BusinessFileContent = {
@@ -288,6 +289,7 @@ describe.each(['AU', 'ZZ'] as const)('the reviewer decision in Market %s', (code
         serviceAreaCode: 'area-1',
         addressTimezone: 'Australia/Brisbane',
         identifierIndex: index,
+        businessNameFromRegister: false,
         taxRegistration,
       },
       contentHash: sealed.value.contentHash,

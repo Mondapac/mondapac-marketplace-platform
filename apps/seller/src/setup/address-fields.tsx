@@ -28,7 +28,8 @@ function widthOf({ fields, regionField, postcodeField }: AddressFormat, index: n
   }
   const key = fields[index]?.key;
   const short = key === postcodeField || key === regionField;
-  return short ? 'col-span-1 md:col-span-2' : 'col-span-2';
+  // On the narrowest phones half a row cuts the text of a select off.
+  return short ? 'col-span-2 min-[22.5rem]:col-span-1 md:col-span-2' : 'col-span-2';
 }
 
 /**

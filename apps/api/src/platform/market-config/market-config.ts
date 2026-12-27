@@ -1300,6 +1300,12 @@ const registerLookupSchema = z.strictObject({
   perOriginLimit: z.number().int().min(1).max(10000),
   /** Lookups a whole Market may make per 24 hours (the register's quota). */
   marketDailyBudget: z.number().int().min(1).max(1000000),
+  /**
+   * Whether the Seller Owner is shown the name the register holds and may confirm it (ADR-0071
+   * decision 3.2). Absent means no. True only once someone checked that the register is public and that
+   * its terms allow it; the reviewers' lookup does not depend on it.
+   */
+  showRegisteredName: z.boolean().optional(),
   /** Legal suffixes dropped from business names before they are compared (design 3.4). */
   legalSuffixes: z
     .array(legalSuffixSchema)

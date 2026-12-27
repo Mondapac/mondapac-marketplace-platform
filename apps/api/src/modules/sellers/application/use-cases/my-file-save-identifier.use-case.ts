@@ -32,13 +32,21 @@ import {
 import type { BusinessIdentifierSchemes } from '../ports/business-identifier-scheme';
 import type { IdentifierIndex } from '../ports/identifier-index';
 import {
+  registerNameOffer,
+  showsRegisterName,
+  type RegisterName,
+  type RegisterNameDependencies,
+} from '../register/register-name';
+import {
+  askAndCompare,
   lookupDue,
   lookupPlanOf,
+  recordResult,
   reserveLookupQuota,
-  runLookup,
   sellerResultOf,
   type LookupLimitReached,
   type LookupPlan,
+  type LookupRun,
   type QuotaVerdict,
   type RegisterLookupDependencies,
 } from '../register/register-lookup';
@@ -70,10 +78,16 @@ export interface MyFileSaveIdentifierInput {
  * A saved identifier and what the register said about it, as the seller may see it (design 7.7,
  * brief s5): `matched`, `not-matched` (one message for not found and cancelled) or
  * `could-not-be-checked`; null when the Market has no register lookup, the value was cleared, or
- * the file holds no result. Never a register value or a mismatch flag.
+ * the file holds no result. Never a mismatch flag, and of the register's values only `registerName`.
  */
 export interface IdentifierSaved extends DraftSaved {
   readonly registerResult: SellerRegisterResult | null;
+  /**
+   * The registered name and the kind of entity, for "Is this your business?" (ADR-0071 decision 3), in
+   * a Market that shows it, when this save asked the register and the number is active; null otherwise.
+   * The Owner confirms it with `my-file.confirm-register-name`.
+   */
+  readonly registerName: RegisterName | null;
 }
 
 export type MyFileSaveIdentifierFailure =
@@ -88,7 +102,8 @@ export type MyFileSaveIdentifierFailure =
   | FileNotFound
   | DraftConflict;
 
-export interface MyFileSaveIdentifierDependencies extends RegisterLookupDependencies {
+export interface MyFileSaveIdentifierDependencies
+  extends RegisterLookupDependencies, RegisterNameDependencies {
   readonly unitOfWork: UnitOfWork;
   readonly files: SellerFileRepository;
   readonly revisions: BusinessFileRevisionRepository;
@@ -123,7 +138,8 @@ export interface MyFileSaveIdentifierDependencies extends RegisterLookupDependen
  * save and before the call; the account limit refuses the save (`lookup.limit`) and creates no
  * result; the call is made outside any unit; the answer is kept per file and value, and the
  * seller sees only `matched`, `not-matched` or `could-not-be-checked`. A Market with the `none`
- * adapter reserves nothing and calls nothing. A seller-side write is not offered in acting-as;
+ * adapter reserves nothing and calls nothing. In a Market that shows it, the answer also carries the
+ * registered name, which is not stored (`registerNameOffer`). A seller-side write is not offered in acting-as;
  * the session has no acting-as flag yet (see the slice 4a note in the data design).
  *
  * A save that changes the identifier withdraws the pending submission, if any, in the same unit
@@ -312,38 +328,50 @@ export class MyFileSaveIdentifier extends UseCase<
     if (!saved.ok) return saved;
 
     if (plan === null || parsed === null || index === null) {
-      return ok({ ...saved.value, registerResult: null });
+      return ok({ ...saved.value, registerResult: null, registerName: null });
     }
     let check: RegisterCheck | null = existing;
+    let registerName: RegisterName | null = null;
     if (due !== null) {
       const by = { kind: 'seller', accountId: owner.accountId } as const;
-      check =
-        verdict === 'go'
-          ? await runLookup(this.deps, context, due, {
-              sellerId: owner.sellerId,
-              scheme: parsed.value.scheme,
-              identifier: parsed.value.value,
-              index,
-              file: snapshot,
-              snapshotAt,
-              by,
-            })
-          : // A spent Market budget writes no result row: the state stays as it was and the
-            // next save tries again (counted and logged by the quota reservation).
-            existing;
+      // A spent Market budget writes no result row: the state stays as it was and the next save
+      // tries again (counted and logged by the quota reservation).
+      if (verdict === 'go') {
+        const run: LookupRun = {
+          sellerId: owner.sellerId,
+          scheme: parsed.value.scheme,
+          identifier: parsed.value.value,
+          index,
+          file: snapshot,
+          snapshotAt,
+          by,
+        };
+        const answer = await askAndCompare(this.deps, context, due, run);
+        // Nothing to ask when the name already is the register's.
+        const offer =
+          showsRegisterName(context, due) && !snapshot.state.draft.businessNameFromRegister
+            ? await registerNameOffer(this.deps, context, owner.sellerId, answer)
+            : null;
+        check = await recordResult(this.deps, context, run, answer, offer?.hash ?? null);
+        registerName = offer?.shown ?? null;
+      }
       // A result that could not be stored is not claimed: the file stays "not performed" and a
       // reviewer checks the number (AC 32); the seller is told it could not be checked.
-      if (check === null) return ok({ ...saved.value, registerResult: 'could-not-be-checked' });
+      if (check === null)
+        return ok({ ...saved.value, registerResult: 'could-not-be-checked', registerName: null });
     }
+    const registerResult = sellerResultOf(
+      check,
+      clock.now(),
+      plan.settings,
+      changedAt,
+      snapshot.state.version,
+    );
     return ok({
       ...saved.value,
-      registerResult: sellerResultOf(
-        check,
-        clock.now(),
-        plan.settings,
-        changedAt,
-        snapshot.state.version,
-      ),
+      registerResult,
+      // A name is shown only with the answer it belongs to (the file did not change meanwhile).
+      registerName: registerResult === 'matched' ? registerName : null,
     });
   }
 }

@@ -121,8 +121,14 @@ export interface ReviewRevisionView {
    * never a refusal. A claim is allowed only through a certificate, so the reviewer looks.
    */
   readonly storeNameClaimWords: readonly string[];
+  /**
+   * The business name was filled in from the register and confirmed by the Owner (ADR-0071 decision
+   * 3.7): "filled from the register", never "matches", and no proof of control.
+   */
+  readonly businessNameFromRegister: boolean;
   readonly content: {
     readonly storeName: string;
+    /** Empty once the register withdrew the name and an admin deleted it. */
     readonly businessName: string;
     readonly phone: string;
     readonly contactEmail: string | null;
@@ -575,6 +581,7 @@ export class ReviewRead extends UseCase<ReviewReadInput, ReviewView, ReviewReadF
         checkedAt: revision.register.checkedAt,
       },
       storeNameClaimWords: this.#claimWordsIn(market, opened.value.storeName),
+      businessNameFromRegister: revision.businessNameFromRegister,
       content: contentView(opened.value, scheme),
     };
   }
@@ -697,9 +704,10 @@ export function maskRevision(revision: ReviewRevisionView): ReviewRevisionView {
     taxRegistration: revision.taxRegistration,
     registerAtSubmission: revision.registerAtSubmission,
     storeNameClaimWords: revision.storeNameClaimWords,
+    businessNameFromRegister: revision.businessNameFromRegister,
     content: {
       storeName: content.storeName,
-      businessName: `${content.businessName.slice(0, 1)}${DOTS}`,
+      businessName: content.businessName === '' ? '' : `${content.businessName.slice(0, 1)}${DOTS}`,
       phone: tail(content.phone, 3),
       contactEmail:
         email === null ? null : at < 0 ? DOTS : `${email.slice(0, 1)}${DOTS}${email.slice(at)}`,

@@ -135,6 +135,58 @@ describe('MarketConfigRegisterLookupPolicy', () => {
     });
   });
 
+  it('asks for the key on every request: one that is registered later works without a restart', () => {
+    let keyed = false;
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const policy = new MarketConfigRegisterLookupPolicy(
+      registryHosting([synthetic]),
+      availableRegisterAdapterCodes({ nodeEnv: 'test', nodeEnvExplicit: true }),
+      () => keyed,
+    );
+    const market = testMarketContext(synthetic, 'default');
+    expect(policy.settingsOf(market)).toEqual({ kind: 'none' });
+    keyed = true;
+    expect(policy.settingsOf(market)).toMatchObject({ kind: 'configured', adapter: 'fake' });
+    keyed = false;
+    expect(policy.settingsOf(market)).toEqual({ kind: 'none' });
+    // Said at the start only, never once per request.
+    expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
+  });
+
+  it('shows the registered name only where the Market says so; the launch Market does not', () => {
+    const shown = (id: 'AU' | 'ZZ', sellers: object) => {
+      const base = configs.get(id)!;
+      const registry = new MarketRegistry(
+        new Map([
+          [
+            id,
+            {
+              ...base,
+              sellers: {
+                ...base.sellers!,
+                registerLookup: {
+                  ...configs.get(synthetic)!.sellers!.registerLookup,
+                  showRegisteredName: undefined,
+                  ...sellers,
+                },
+              },
+            },
+          ],
+        ]) as never,
+      );
+      const settings = new MarketConfigRegisterLookupPolicy(
+        registry,
+        availableRegisterAdapterCodes({ nodeEnv: 'test', nodeEnvExplicit: true }),
+      ).settingsOf(testMarketContext(id, 'default'));
+      return settings.kind === 'configured' ? settings.showsRegisteredName : settings.kind;
+    };
+    expect(shown(synthetic, {})).toBe(false);
+    expect(shown(synthetic, { showRegisteredName: false })).toBe(false);
+    expect(shown(synthetic, { showRegisteredName: true })).toBe(true);
+    expect(configs.get(launch)!.sellers!.registerLookup.showRegisteredName).toBe(false);
+  });
+
   it('gives a hosted Market with no sellers section no register', () => {
     const bare = new Map(
       [...configs].map(([id, config]) => [id, { ...config, sellers: undefined }]),

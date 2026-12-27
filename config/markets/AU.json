@@ -644,6 +644,7 @@
       "perAccountLimit": 5,
       "perOriginLimit": 30,
       "marketDailyBudget": 1000,
+      "showRegisteredName": false,
       "legalSuffixes": ["pty ltd", "pty limited", "limited", "ltd"]
     },
     "address": {

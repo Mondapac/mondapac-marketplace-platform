@@ -30,6 +30,7 @@ import type { Sealed, SealedField } from '../../domain/sealed';
 import type { SellerFile } from '../../domain/seller-file';
 import type { AccessUnavailable, RequestThrottled } from '../draft/draft-support';
 import type {
+  BusinessEntityKind,
   BusinessRegisterLookup,
   BusinessRegisterLookups,
   RegisterAnswer,
@@ -405,12 +406,17 @@ async function askRegister(
 
 /**
  * One answer of the register and how it differs from the draft. Of the register's values only the
- * indirect-tax registration is kept (ADR-0073 decision 3.1).
+ * indirect-tax registration is kept (ADR-0073 decision 3.1). `registered` is there for the Owner's
+ * confirmation only (ADR-0071 decision 3): nothing here writes or logs it.
  */
 export interface ComparedAnswer {
   readonly outcome: RegisterAnswer['outcome'];
   readonly mismatches: readonly RegisterMismatch[];
   readonly tax: RegisterTaxAnswer;
+  readonly registered: {
+    readonly businessName: string;
+    readonly entityKind: BusinessEntityKind | null;
+  } | null;
 }
 
 /** The registration part of an active answer. A date the register wrote badly is left out. */
@@ -436,13 +442,22 @@ export async function askAndCompare(
 ): Promise<ComparedAnswer> {
   const answer = await askRegister(plan, context, run);
   if (answer.outcome !== 'active') {
-    return { outcome: answer.outcome, mismatches: [], tax: NO_REGISTER_TAX_ANSWER };
+    return {
+      outcome: answer.outcome,
+      mismatches: [],
+      tax: NO_REGISTER_TAX_ANSWER,
+      registered: null,
+    };
   }
   const draft = await draftValuesOf(deps, context, run.sellerId, run.file);
   return {
     outcome: 'active',
     mismatches: compareWithRegister(answer.values, draft, plan.settings.legalSuffixes),
     tax: taxAnswerOf(answer.values),
+    registered:
+      answer.values.businessName === null
+        ? null
+        : { businessName: answer.values.businessName, entityKind: answer.values.entityKind },
   };
 }
 
@@ -474,8 +489,9 @@ export async function writeResult(
   deps: Pick<RegisterLookupDependencies, 'files' | 'registerChecks'>,
   market: MarketContext,
   run: Pick<LookupRun, 'sellerId' | 'index' | 'by' | 'file' | 'snapshotAt'>,
-  answer: ComparedAnswer,
+  answer: Omit<ComparedAnswer, 'registered'>,
   now: Temporal.Instant,
+  shownNameHash: Uint8Array | null = null,
 ): Promise<RegisterCheck> {
   let checkedAt = now;
   if (answer.outcome === 'active') {
@@ -497,6 +513,7 @@ export async function writeResult(
     // The version the comparison read, never the latest one: a result is current only for
     // the draft it was compared against (Hassan M1 residual).
     comparedFileVersion: run.file.state.version,
+    shownNameHash: answer.outcome === 'active' ? shownNameHash : null,
   });
 }
 
@@ -525,14 +542,15 @@ export async function recordResult(
   deps: RegisterLookupDependencies,
   context: CallContext,
   run: Pick<LookupRun, 'sellerId' | 'index' | 'by' | 'file' | 'snapshotAt'>,
-  answer: ComparedAnswer,
+  answer: Omit<ComparedAnswer, 'registered'>,
+  shownNameHash: Uint8Array | null = null,
 ): Promise<RegisterCheck | null> {
   const { market } = context;
   const { outcome, mismatches } = answer;
   try {
     const now = deps.clock.now();
     const stored = await deps.unitOfWork.run(market, async () =>
-      ok(await writeResult(deps, market, run, answer, now)),
+      ok(await writeResult(deps, market, run, answer, now, shownNameHash)),
     );
     if (!stored.ok) return null;
     logger.log({

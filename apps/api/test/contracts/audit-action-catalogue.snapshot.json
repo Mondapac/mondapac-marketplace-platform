@@ -6005,6 +6005,17 @@
     }
   },
   {
+    "action": "sellers.register.name-removed",
+    "targetType": "sellers.seller",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "revisions": "integer",
+      "submissionWithdrawn": "boolean"
+    }
+  },
+  {
     "action": "sellers.register.relookup-requested",
     "targetType": "sellers.seller",
     "targetId": "id",

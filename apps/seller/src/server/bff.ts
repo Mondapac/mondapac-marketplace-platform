@@ -299,6 +299,7 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'sellers/my-file/slug-check',
     'sellers/my-file/submit',
     'sellers/my-file/withdraw',
+    'sellers/my-file/register-name/confirm',
     // Ask for another set of business activities; nothing changes until an admin approves.
     'sellers/own-activity-requests',
     'inventory/seller/sources',

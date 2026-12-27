@@ -645,6 +645,10 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'sellers.business_file_revisions': {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: [
+        // The one change of a content: without a name the register withdrew (a trigger holds it).
+        'business_name_from_register',
+        'content_ciphertext',
+        'content_hash',
         'decided_at',
         'decided_by_account_id',
         'identity_decision_id',

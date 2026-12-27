@@ -3090,7 +3090,11 @@
         "body": "Try again in a moment."
       },
       "not-given": "Not given",
-      "outside-area": "Outside every area now"
+      "outside-area": "Outside every area now",
+      "business-name": {
+        "from-register": "Filled from the register",
+        "deleted": "Deleted, because the register withdrew it"
+      }
     },
     "decision": {
       "title": "Decision",
@@ -4310,6 +4314,29 @@
       },
       "status-from": "{status} from {date}",
       "change-before": "Before: {status}"
+    },
+    "register-name": {
+      "title": "Name from the register",
+      "body": "The seller confirmed the business name the register holds. That doesn't prove that they control the business. If the register withdraws the name, delete it here.",
+      "delete": "Delete the registered name",
+      "done": "The registered name was deleted.",
+      "done-withdrawn": "The registered name was deleted, and the application went back to the seller.",
+      "confirm": {
+        "title": "Delete the registered name?",
+        "body": "The name is deleted from the seller's details and from every application that holds it. A name the seller typed stays. You can't undo this.",
+        "waiting": "The application that waits for a decision goes back to the seller, who enters a name and sends it again.",
+        "cancel": "Cancel"
+      },
+      "error": {
+        "gone": "No name from the register is stored for this seller any more.",
+        "in-progress": "A decision on this application is being settled. Try again in a minute.",
+        "changed": "The seller changed their details meanwhile. Try again.",
+        "not-found": "This seller no longer exists.",
+        "denied": "You don't have access to delete this name.",
+        "csrf": "Your session could not be checked. Reload the page and try again.",
+        "unavailable": "The name could not be deleted. Try again later.",
+        "unknown": "Something went wrong. Try again."
+      }
     }
   },
   "certificates": {

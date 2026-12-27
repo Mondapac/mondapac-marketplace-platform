@@ -49,6 +49,7 @@ import { SendAiAccessNotice } from './application/use-cases/send-ai-access-notic
 import { aiAccessNoticeSubscriptions } from './presentation/subscribers/ai-access-notice.subscriptions';
 import { MAIL_TRANSPORT } from '../../platform/mail/mail-transport';
 import { MAIL_TEXTS } from '../../platform/mail/texts/mail-texts-in-force';
+import { REGISTER_NAME_HASHER } from './application/ports/register-name-hasher';
 import { REVISION_CONTENT_SEALER } from './application/ports/revision-content-sealer';
 import { SELLER_HEALTH_POLICY } from './application/ports/seller-health-policy';
 import { SELLER_HEALTH_REQUEST_STORE } from './application/ports/seller-health-request.store';
@@ -183,6 +184,7 @@ import { MyFileCheckSlug } from './application/use-cases/my-file-check-slug.use-
 import { MyFileDocumentsRead } from './application/use-cases/my-file-documents-read.use-case';
 import { MyFileRead } from './application/use-cases/my-file-read.use-case';
 import { MyFileSaveAddress } from './application/use-cases/my-file-save-address.use-case';
+import { MyFileConfirmRegisterName } from './application/use-cases/my-file-confirm-register-name.use-case';
 import { MyFileSaveIdentifier } from './application/use-cases/my-file-save-identifier.use-case';
 import { MyFileSaveSlug } from './application/use-cases/my-file-save-slug.use-case';
 import { MyFileSaveTaxRegistration } from './application/use-cases/my-file-save-tax-registration.use-case';
@@ -202,6 +204,7 @@ import { ReviewRead } from './application/use-cases/review-read.use-case';
 import { DraftProgressRead } from './application/use-cases/draft-progress-read.use-case';
 import { ReviewRegisterCheckRead } from './application/use-cases/review-register-check-read.use-case';
 import { TAX_CONTROLS } from './application/ports/tax-controls';
+import { ReviewRemoveRegisterName } from './application/use-cases/review-remove-register-name.use-case';
 import { ReviewRegisterRelookup } from './application/use-cases/review-register-relookup.use-case';
 import { PurgeExpired } from './application/use-cases/purge-expired.use-case';
 import { SweepOrphanStoreImageFiles } from './application/use-cases/sweep-orphan-store-image-files.use-case';
@@ -528,6 +531,7 @@ const PORT = {
   registerChecks: REGISTER_CHECK_REPOSITORY,
   registerLookups: BUSINESS_REGISTER_LOOKUPS,
   registerPolicy: REGISTER_LOOKUP_POLICY,
+  nameHasher: REGISTER_NAME_HASHER,
   taxProfiles: TAX_PROFILE_REPOSITORY,
   taxRecords: TAX_REGISTRATION_STORE,
   taxControls: TAX_CONTROLS,
@@ -1238,6 +1242,8 @@ const REVIEW_DECISION_PORTS = {
     // Slice 4a: the save also asks the Market's register (design 7.7); the reviewer reads the
     // state of a file's current identifier (no call, no decryption).
     useCaseProvider(MyFileSaveIdentifier, {
+      nameHasher: true,
+      contentFilter: true,
       unitOfWork: true,
       files: true,
       revisions: true,
@@ -1245,6 +1251,26 @@ const REVIEW_DECISION_PORTS = {
       policy: true,
       identifierSchemes: true,
       identifierIndex: true,
+      cipher: true,
+      counters: true,
+      counterKeys: true,
+      registerChecks: true,
+      registerLookups: true,
+      registerPolicy: true,
+      taxProfiles: true,
+      addressFormats: true,
+      clock: true,
+    }),
+    // Seller sign-up PR 2.2 (ADR-0071 decision 3): the Owner confirms the registered name.
+    useCaseProvider(MyFileConfirmRegisterName, {
+      nameHasher: true,
+      contentFilter: true,
+      unitOfWork: true,
+      files: true,
+      revisions: true,
+      outbox: true,
+      policy: true,
+      identifierSchemes: true,
       cipher: true,
       counters: true,
       counterKeys: true,
@@ -1341,6 +1367,7 @@ const REVIEW_DECISION_PORTS = {
     useCaseProvider(ReviewRegisterCheckRead, {
       unitOfWork: true,
       files: true,
+      revisions: true,
       registerChecks: true,
       registerPolicy: true,
       clock: true,
@@ -1361,6 +1388,18 @@ const REVIEW_DECISION_PORTS = {
       addressFormats: true,
       identifierSchemes: true,
       cipher: true,
+      audit: true,
+      clock: true,
+    }),
+    // Seller sign-up PR 2.2: a registered name is deleted when the register withdraws it.
+    useCaseProvider(ReviewRemoveRegisterName, {
+      unitOfWork: true,
+      files: true,
+      revisions: true,
+      registerChecks: true,
+      sealer: true,
+      policy: true,
+      outbox: true,
       audit: true,
       clock: true,
     }),
@@ -1811,7 +1850,12 @@ const REVIEW_DECISION_PORTS = {
     }),
     // The postcode check of the public sell page (rule `anonymous`), through OnboardingAreaController.
     useCaseProvider(OnboardingArea, { addressFormats: true, areas: true }),
-    useCaseProvider(FormDescriptorsRead, { addressFormats: true, zones: true, policy: true }),
+    useCaseProvider(FormDescriptorsRead, {
+      addressFormats: true,
+      zones: true,
+      policy: true,
+      registerPolicy: true,
+    }),
     useCaseProvider(SellerSummariesSystem, {
       unitOfWork: true,
       files: true,
