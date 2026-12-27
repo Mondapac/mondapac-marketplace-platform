@@ -49,6 +49,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'sellers/store-settings/order-alerts/history',
     // The store's opening hours and special days (ADR-0064): read again after a stale save.
     'sellers/store-hours',
+    // The store's GST status and the owner's newest report about it (tax section PR 4.1).
+    'sellers/own-tax-registration',
     // What the store is doing now: open, busy, paused or closed for days (ADR-0064).
     'sellers/store-status',
     // The store's business activities and its change requests (sellers, business activities v2).
@@ -300,6 +302,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'sellers/my-file/submit',
     'sellers/my-file/withdraw',
     'sellers/my-file/register-name/confirm',
+    // Report a change of the GST status, and take an open report back (its id is in the body).
+    'sellers/own-tax-registration/report',
+    'sellers/own-tax-registration/report/withdraw',
     // Ask for another set of business activities; nothing changes until an admin approves.
     'sellers/own-activity-requests',
     'inventory/seller/sources',

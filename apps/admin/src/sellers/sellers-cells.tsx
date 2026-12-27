@@ -96,6 +96,7 @@ export function TaxCheckCell({
   }
   return (
     <span className="flex flex-col items-start gap-1">
+      {check.problem === 'reported' ? <Badge tone="info">{t('problem.reported')}</Badge> : null}
       <span>{seller}</span>
       <span>{t('register-says', { answer: answer(check.registerSays) })}</span>
       {check.settleBy === null ? null : (

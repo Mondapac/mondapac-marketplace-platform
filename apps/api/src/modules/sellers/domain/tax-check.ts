@@ -9,6 +9,8 @@ export const TAX_CHECK_PROBLEMS = [
   'differs',
   /** The register does not know the business number, or says that it is cancelled. */
   'not-active',
+  /** The seller reported its registration itself (PR 4.1), and an admin has to look at it. */
+  'reported',
 ] as const;
 export type TaxCheckProblem = (typeof TAX_CHECK_PROBLEMS)[number];
 
@@ -25,7 +27,7 @@ export interface OpenTaxCheck {
   readonly registerSays: boolean | null;
   /** When the check was opened. */
   readonly since: Temporal.Instant;
-  /** The day the difference is to be settled by; null for a number that is not active. */
+  /** The day the difference is to be settled by; null without one. */
   readonly settleBy: Temporal.Instant | null;
 }
 
@@ -38,11 +40,13 @@ export interface TaxCheckFacts {
     readonly deadline: Temporal.Instant;
   } | null;
   readonly negativeSince: Temporal.Instant | null;
+  /** When the seller sent the report that is still open. */
+  readonly reportedAt: Temporal.Instant | null;
 }
 
-/** The open check of a seller, or null. A number that is not active comes before a difference. */
+/** The open check of a seller, or null. A number that is not active comes first, then a report. */
 export function openTaxCheckOf(facts: TaxCheckFacts): OpenTaxCheck | null {
-  const { sellerId, registered, difference, negativeSince } = facts;
+  const { sellerId, registered, difference, negativeSince, reportedAt } = facts;
   if (negativeSince !== null) {
     return {
       sellerId,
@@ -51,6 +55,16 @@ export function openTaxCheckOf(facts: TaxCheckFacts): OpenTaxCheck | null {
       registerSays: null,
       since: negativeSince,
       settleBy: null,
+    };
+  }
+  if (reportedAt !== null) {
+    return {
+      sellerId,
+      problem: 'reported',
+      registered,
+      registerSays: difference === null || registered === null ? null : !registered,
+      since: reportedAt,
+      settleBy: difference?.deadline ?? null,
     };
   }
   if (difference === null || registered === null) return null;
@@ -71,7 +85,7 @@ export const matchesTaxCheckFilter = (check: OpenTaxCheck, filter: TaxCheckFilte
 export const isTaxCheckOverdue = (check: OpenTaxCheck, now: Temporal.Instant): boolean =>
   check.settleBy !== null && now.epochMilliseconds >= check.settleBy.epochMilliseconds;
 
-/** The order of work: a number that is not active first, then the soonest day; the oldest breaks a tie. */
+/** The order of work: what has no day first, then the soonest day; the oldest breaks a tie. */
 export function compareTaxChecks(a: OpenTaxCheck, b: OpenTaxCheck): number {
   const due = (check: OpenTaxCheck) => check.settleBy?.epochMilliseconds ?? -Infinity;
   const [dueA, dueB] = [due(a), due(b)];

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261227-tax-report-outcome-mail",
+  "area": "content",
+  "title": "Tell the seller by email what became of its GST report",
+  "desc": "The outcome of a report (accepted, or not accepted with a reason) shows only on the GST status page (tax section PR 4.1). Send the owner one mail and a panel notice when an admin settles or turns down a report. Its words need john's approval.",
+  "src": "Tax section PR 4.1",
+  "date": "2026-12-27",
+  "trig": "When the first sellers send reports",
+  "prio": "متوسط",
+  "status": "موکول"
+}

@@ -626,6 +626,10 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     },
     'sellers.tax_registration_drafts': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     'sellers.tax_registration_changes': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'sellers.tax_reports': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['closed_at', 'refusal', 'status', 'version'],
+    },
     'sellers.tax_evidence_files': {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: ['change_id', 'purged_at'],

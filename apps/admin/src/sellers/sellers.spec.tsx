@@ -582,6 +582,7 @@ describe('Sellers list: open tax checks', () => {
         settleBy: null,
       },
     },
+    { ...row(4), taxCheck: { ...check, problem: 'reported', registerSays: null, settleBy: null } },
   ];
   const queue = { initialFilters: { taxCheck: 'open' }, canSeeTaxChecks: true };
   const rowOf = (name: string) => screen.getByText(name).closest('tr')!;
@@ -609,6 +610,7 @@ describe('Sellers list: open tax checks', () => {
     expect(third.getByText('Business number not active')).toBeTruthy();
     expect(third.getByText('Seller: Registered')).toBeTruthy();
     expect(third.queryByText(/^Settle by/u)).toBeNull();
+    expect(within(rowOf('Store 4')).getByText('Seller sent a report')).toBeTruthy();
     // A row opens the card where the check is settled.
     expect(screen.getByRole('link', { name: 'Store 1' }).getAttribute('href')).toBe(
       `/sellers/${id(1)}?tab=business#gst`,

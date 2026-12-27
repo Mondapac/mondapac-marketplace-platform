@@ -108,6 +108,7 @@
   ],
   "(shell)/settings": [
     "confirm-remove",
+    "gst-status",
     "identity.common",
     "order-alerts",
     "push",

@@ -7,6 +7,8 @@ import { openTaxCheckOf, type OpenTaxCheck } from '../domain/tax-check';
 import { standingsInForce, type ApprovedFileRow } from './prisma-tax-registration.store';
 
 const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
+const toInstantOrNull = (date: Date | undefined): Temporal.Instant | null =>
+  date === undefined ? null : Temporal.Instant.fromEpochMilliseconds(date.getTime());
 /** How many sellers one statement names. */
 const BATCH = 500;
 /**
@@ -46,7 +48,18 @@ export class PrismaTaxCheckReader implements TaxCheckReader {
     for (const row of negative) {
       negativesOf.set(row.sellerId, [...(negativesOf.get(row.sellerId) ?? []), row]);
     }
-    const ids = [...new Set([...differing.map((row) => row.sellerId), ...negativesOf.keys()])];
+    const reports = await tx.sellersTaxReport.findMany({
+      where: { marketId, ...among, status: 'open' },
+      select: { sellerId: true, createdAt: true },
+    });
+    const reportedAt = new Map(reports.map((row) => [row.sellerId, row.createdAt]));
+    const ids = [
+      ...new Set([
+        ...differing.map((row) => row.sellerId),
+        ...negativesOf.keys(),
+        ...reportedAt.keys(),
+      ]),
+    ];
     const open: OpenTaxCheck[] = [];
     for (let start = 0; start < ids.length; start += BATCH) {
       const files: ApprovedFileRow[] = await tx.sellersSellerFile.findMany({
@@ -76,6 +89,7 @@ export class PrismaTaxCheckReader implements TaxCheckReader {
             mark === undefined
               ? null
               : Temporal.Instant.fromEpochMilliseconds(mark.definiteNegativeAt!.getTime()),
+          reportedAt: toInstantOrNull(reportedAt.get(file.sellerId)),
         });
         if (check !== null) open.push(check);
       }

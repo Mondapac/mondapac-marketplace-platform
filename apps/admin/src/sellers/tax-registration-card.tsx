@@ -20,6 +20,7 @@ import { partsText } from '../shared/intl.ts';
 import { useInstant } from '../shared/panel-zone.tsx';
 import { TaxEvidenceDownload } from './tax-evidence.tsx';
 import { TaxRegistrationDialog } from './tax-registration-dialog.tsx';
+import { TaxReportNotice } from './tax-report.tsx';
 import {
   lastInstantOf,
   sellerToday,
@@ -32,6 +33,7 @@ import {
   type TaxAnswer,
   type TaxBuying,
   type TaxCheck,
+  type TaxOpenReport,
   type TaxRegistration,
   type TaxState,
 } from './tax-registration-types.ts';
@@ -111,6 +113,17 @@ export function TaxRegistrationCard({
     from: current?.from ?? null,
     differs: current?.state === 'differs',
   });
+  /** The dialog filled in with what the seller reported; the evidence is still asked for. */
+  const reported = ({ registered, effectiveFrom, status }: TaxOpenReport): TaxSubject => {
+    const from = { registered, from: effectiveFrom };
+    if (status === 'matched' && answer !== null) {
+      return { ...about('correct', answer), periodId: answer.periodId, reported: from };
+    }
+    const kind =
+      answer === null ? 'first' : answer.registered === registered ? 'confirm' : 'change';
+    return { ...about(kind, answer), reported: from };
+  };
+  const report = view?.report ?? null;
   const buttons =
     view === null || !canManage || (!approved && answer === null) ? null : (
       <div className="flex flex-wrap gap-2">
@@ -153,6 +166,15 @@ export function TaxRegistrationCard({
         )}
         <Buying buying={view?.buying ?? null} />
         {view === null ? null : <InactiveNumber view={view} />}
+        {report === null ? null : (
+          <TaxReportNotice
+            sellerId={sellerId}
+            report={report}
+            csrfToken={csrfToken}
+            onChanged={() => router.refresh()}
+            {...(canManage ? { onReview: () => setEditing(reported(report)) } : {})}
+          />
+        )}
         {view === null ? (
           <LoadError message={t('unavailable')} retryLabel={t('retry')} className="p-0" />
         ) : answer === null ? (
@@ -184,7 +206,18 @@ export function TaxRegistrationCard({
         <TaxRegistrationDialog
           key={`${editing.kind}:${editing.periodId}`}
           sellerId={sellerId}
-          subject={editing}
+          subject={
+            report?.status === 'open'
+              ? {
+                  ...editing,
+                  reportId: report.id,
+                  // A correction of an older period leaves the report open.
+                  ...(editing.kind === 'correct' && editing.periodId !== answer?.periodId
+                    ? {}
+                    : { openReport: report.registered }),
+                }
+              : editing
+          }
           today={sellerToday(view.zone ?? 'UTC')}
           csrfToken={csrfToken}
           onClose={() => setEditing(null)}

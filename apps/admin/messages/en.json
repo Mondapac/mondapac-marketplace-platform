@@ -2770,7 +2770,8 @@
           "none": "No answer"
         },
         "problem": {
-          "not-active": "Business number not active"
+          "not-active": "Business number not active",
+          "reported": "Seller sent a report"
         },
         "settle-by": "Settle by {day}",
         "overdue": "Overdue"
@@ -2849,6 +2850,7 @@
         "outside-area-yes": "Only outside the area",
         "tax-check": {
           "open": "Any open check",
+          "reported": "Report from the seller",
           "differs": "Different answer in the register",
           "not-active": "Business number not active"
         },
@@ -4315,7 +4317,8 @@
         "confirm-differs": "The answer \"{status}\" counts as confirmed, even though the business register differs.",
         "orders": "{count, plural, =0 {No paid orders were placed in the changed time.} one {# paid order was placed in the changed time. It stays as it is.} other {# paid orders were placed in the changed time. They stay as they are.}}",
         "old-stays": "The old entry stays in the list, marked as corrected.",
-        "register-differs": "After this change, the business register still gives a different answer for today's status."
+        "register-differs": "After this change, the business register still gives a different answer for today's status.",
+        "closes-report": "This also closes the seller's open report as not accepted."
       },
       "code-note": "You'll be asked for a code from your authenticator app.",
       "cancel": "Cancel",
@@ -4372,10 +4375,33 @@
         "unavailable": "The service can't be reached. Try again later.",
         "unknown": "Something went wrong. Try again.",
         "file-protected": "This PDF has a password. Save it without one and add it again.",
-        "second-admin-no-step": "A second admin is required for tax changes, and this page has no second step yet. Nothing was saved. While that rule is on, a seller's GST details cannot be changed here."
+        "second-admin-no-step": "A second admin is required for tax changes, and this page has no second step yet. Nothing was saved. While that rule is on, a seller's GST details cannot be changed here.",
+        "report-closed": "This report is not open anymore. Reload the page to see what happened to it."
       },
       "status-from": "{status} from {date}",
-      "change-before": "Before: {status}"
+      "change-before": "Before: {status}",
+      "report": {
+        "title": "The seller sent a GST report",
+        "says": "It says: {status}. Sent {sent}.",
+        "says-from": "It says: {status} from {date}. Sent {sent}.",
+        "body": "The report changes nothing by itself. If the seller emailed a document that shows it, review it and add the document as evidence. If not, turn it down.",
+        "body-other": "The report changes nothing by itself. A Platform Administrator has to settle it.",
+        "review": "Review report",
+        "turn-down": "Turn down",
+        "turned-down": "Report turned down",
+        "dialog": "Turn down the seller's report",
+        "dialog-body": "The GST status stays as it is. The seller reads the reason in the seller panel and can send a new report.",
+        "why": "Reason",
+        "why-missing": "Choose a reason.",
+        "refusal": {
+          "no-document": "No document arrived",
+          "document-unclear": "The document doesn't show it clearly",
+          "other-status": "The document shows a different status"
+        },
+        "matched-title": "The seller gave an earlier start date",
+        "matched-body": "The business register agreed with this report, so the status counts from the day it agreed. If a document shows the earlier date, fix the start date. Placed orders stay as they are.",
+        "fix": "Fix start date"
+      }
     },
     "register-name": {
       "title": "Name from the register",
