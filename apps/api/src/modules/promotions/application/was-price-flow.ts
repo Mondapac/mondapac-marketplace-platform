@@ -31,12 +31,11 @@ export async function soldLongEnoughAt(
   settings: PromotionsSettings,
   questions: readonly WasPriceQuestion[],
 ): Promise<readonly boolean[]> {
+  const to = deps.clock.now();
   const no = questions.map(() => false);
   if (questions.length === 0) return no;
   const rule = settings.wasPrice;
   try {
-    const to = deps.clock.now();
-    const from = to.subtract({ hours: rule.windowDays * 24 });
     const days = await deps.priceHistory.daysSoldAtPrice(
       context,
       questions.map(({ unit: { offerId, variantId }, price }) => ({
@@ -44,13 +43,14 @@ export async function soldLongEnoughAt(
         price,
       })),
       rule.windowDays,
-      from,
+      to.subtract({ hours: rule.windowDays * 24 }),
     );
     const open = (index: number) => wasPriceEligible(days[index]?.days ?? null, rule);
     const sellerIds = [
       ...new Set(questions.filter((_, index) => open(index)).map(({ unit }) => unit.sellerId)),
     ].sort();
     if (sellerIds.length === 0) return no;
+    const from = to.subtract({ hours: rule.windowDays * 24 });
     const sales = await deps.unitOfWork.run<ReadonlyMap<Id<'Seller'>, readonly SaleRun[]>, never>(
       context.market,
       async () => {

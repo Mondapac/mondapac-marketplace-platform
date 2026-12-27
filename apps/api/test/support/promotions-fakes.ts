@@ -827,16 +827,16 @@ export class FakePriceHistory implements PriceHistory {
   during: readonly TimeSpan[] = [{ from: Temporal.Instant.fromEpochMilliseconds(0), to: null }];
   /** How many asks each call held. */
   readonly asked: number[] = [];
-  /** The start of the window each call named. */
-  readonly from: Temporal.Instant[] = [];
+  /** The window each call named. */
+  readonly windows: { readonly windowDays: number; readonly from: Temporal.Instant }[] = [];
   daysSoldAtPrice(
     _context: CallContext,
     asks: readonly unknown[],
-    _windowDays: number,
+    windowDays: number,
     from: Temporal.Instant,
   ) {
     this.asked.push(asks.length);
-    this.from.push(from);
+    this.windows.push({ windowDays, from });
     return Promise.resolve(
       asks.map(() => (this.days === null ? null : { days: this.days, during: this.during })),
     );
