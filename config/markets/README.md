@@ -471,9 +471,10 @@ is required; no value has a default. The review checks and reasons are table-sha
 ## `shipping` section (optional)
 
 Owned by `shipping` (SHP-02/03, `docs/modules/shipping/carrier-mondapac-drive.md`). Two keys,
-`realTimeCarrier` and `fleets`; a Market without it, or without both carrier secrets in the Region Stack
-(`MONDAPAC_DRIVE_API_KEY`, `MONDAPAC_DRIVE_WEBHOOK_SECRET`), has no real-time carrier and every
-seller ships as in SHP-01.
+`realTimeCarrier` and `fleets`; a Market without it, with
+`realTimeCarrier.enabled: false`, or without both carrier secrets (admin panel, Settings > Connections, or
+`MONDAPAC_DRIVE_API_KEY` and `MONDAPAC_DRIVE_WEBHOOK_SECRET` on the server), has no real-time carrier and
+every seller ships as in SHP-01.
 
 - `fleets` (optional, delivery models package 3): the fleets a Market lists, by fleet code
   (`mondapac_drive`, `uber_direct`, `zoom2u`, `doordash_drive`, `auspost`; `fake_test` is for tests and is not
@@ -484,6 +485,7 @@ seller ships as in SHP-01.
   `prohibitedClasses` and the adapter's own non-secret `settings`. A fleet that is absent or
   `enabled: false` is OFF in that Market. With no `fleets`, `realTimeCarrier` declares Mondapac
   Drive alone. Listing a fleet is a launch decision: AU lists none here yet and Brisbane stays OFF.
+- `enabled` (required): the Market switch; ship `false`. Saving the carrier's keys never moves it.
 - `carrier` (required): `mondapac-drive`, the only carrier.
 - `displayName` (required, 1 to 60 letters, digits, spaces and `.&'-`): the carrier name the
   customer and the seller see on the shipment (AU "Mondapac Drive").

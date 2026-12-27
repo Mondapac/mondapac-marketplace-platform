@@ -76,6 +76,7 @@ describe.each(TEST_MARKETS)('the keys of the couriers in market %s', (code) => {
           ...real,
           shipping: {
             ...shipping,
+            realTimeCarrier: { ...shipping.realTimeCarrier!, enabled: true },
             uberDirect: { ...shipping.uberDirect!, enabled: true },
             zoom2u: { ...shipping.zoom2u!, enabled: true },
             doordashDrive: { ...shipping.doordashDrive!, enabled: true },
@@ -128,6 +129,40 @@ describe.each(TEST_MARKETS)('the keys of the couriers in market %s', (code) => {
     page.gone = true;
     expect([drive.apiKey(marketId), drive.config(marketId)]).toEqual([null, null]);
     for (const policy of [uber, zoom, doorDash, post]) expect(policy.settings(marketId)).toBeNull();
+  });
+
+  it('start no courier that the Market switched off', () => {
+    const off = { enabled: false };
+    const { realTimeCarrier, uberDirect, zoom2u, doordashDrive, auspost } = shipping;
+    const switchedOff = new MarketRegistry(
+      new Map([
+        [
+          marketId,
+          {
+            ...real,
+            shipping: {
+              ...shipping,
+              realTimeCarrier: { ...realTimeCarrier!, ...off },
+              uberDirect: { ...uberDirect!, ...off },
+              zoom2u: { ...zoom2u!, ...off },
+              doordashDrive: { ...doordashDrive!, ...off },
+              auspost: { ...auspost!, ...off },
+            },
+          } as MarketConfig,
+        ],
+      ]),
+    );
+    const areas = new FixedServiceAreaReader({} as never);
+    const drive = new ConfigCarrierPolicy(switchedOff, areas, keysOf('mondapac-drive'));
+    expect([drive.config(marketId), drive.driveCapabilities(marketId)]).toEqual([null, null]);
+    for (const policy of [
+      new ConfigUberDirectPolicy(switchedOff, keysOf('uber-direct')),
+      new ConfigZoom2uPolicy(switchedOff, keysOf('zoom2u')),
+      new ConfigDoorDashDrivePolicy(switchedOff, keysOf('doordash-drive')),
+      new ConfigAusPostPolicy(switchedOff, keysOf('auspost')),
+    ]) {
+      expect(policy.settings(marketId)).toBeNull();
+    }
   });
 
   it('never use a token of the keys before a change', async () => {

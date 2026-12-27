@@ -1563,6 +1563,13 @@
     }
   },
   {
+    "type": "sellers.tax-registration-differs.v1",
+    "aggregateType": "tax-registration-difference",
+    "fields": {
+      "sellerId": "id"
+    }
+  },
+  {
     "type": "sellers.blog-access-changed.v1",
     "aggregateType": "seller-blog-access",
     "fields": {
@@ -1856,7 +1863,7 @@
     "type": "settings.connection-changed.v1",
     "aggregateType": "service-connection",
     "fields": {
-      "service": "enumOf(abn-lookup)",
+      "service": "enumOf(abn-lookup|mondapac-drive|uber-direct|zoom2u|doordash-drive|auspost)",
       "action": "enumOf(saved|replaced|restored|removed|leaked)"
     }
   },

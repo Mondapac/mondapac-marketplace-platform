@@ -650,6 +650,9 @@ export const TaxSettingApplied = defineAuditAction({
   },
 });
 
+/** What the last test of the values said; `not-tested` also where no values are in force. */
+const CONNECTION_TESTS = ['working', 'refused', 'no-answer', 'not-tested'] as const;
+
 export const CONNECTION_TARGET = 'settings.connection';
 export const CONNECTION_DRAFT_TARGET = 'settings.connection-draft';
 
@@ -661,6 +664,7 @@ export const ConnectionDrafted = defineAuditAction({
   after: {
     service: auditField.enumOf(CONNECTION_SERVICE_CODES),
     seenVersion: auditField.integer(),
+    test: auditField.enumOf(CONNECTION_TESTS),
   },
 });
 
@@ -675,6 +679,7 @@ export const ConnectionChanged = defineAuditAction({
     action: auditField.enumOf(CONNECTION_CHANGE_ACTIONS),
     version: auditField.integer(),
     set: auditField.boolean(),
+    test: auditField.enumOf(CONNECTION_TESTS),
     stepUpSessionId: auditField.id(),
     stepUpVerifiedAt: auditField.instant(),
   },

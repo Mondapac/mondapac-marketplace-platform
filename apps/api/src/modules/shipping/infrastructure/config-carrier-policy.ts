@@ -33,7 +33,7 @@ export type RealTimeCarrierConfig = NonNullable<
 >;
 
 /**
- * The real-time carrier of a Market from `shipping.realTimeCarrier`, on only when the
+ * The real-time carrier of a Market from `shipping.realTimeCarrier`, on only when it says so and the
  * carrier's API key and webhook secret are set too, in the panel or on the server (fail closed).
  * They are asked for on every call; nothing of a key is kept.
  */
@@ -47,7 +47,7 @@ export class ConfigCarrierPolicy implements CarrierPolicy {
   /** The raw section, for the adapter: null when the carrier is off for the Market. */
   config(marketId: MarketId): RealTimeCarrierConfig | null {
     const settings = this.markets.get(marketId).shipping?.realTimeCarrier;
-    return settings === undefined || this.keysOf(marketId) === null ? null : settings;
+    return settings?.enabled !== true || this.keysOf(marketId) === null ? null : settings;
   }
 
   /** The API key for one call, or null when the carrier has none in the Market. */
@@ -57,7 +57,7 @@ export class ConfigCarrierPolicy implements CarrierPolicy {
 
   /**
    * What Mondapac Drive declares for the Market, or null when it is off: no `realTimeCarrier`
-   * settings, or no key or webhook secret. An explicit `shipping.fleets.mondapac_drive` entry
+   * settings or `enabled: false` there, or no key or webhook secret. An explicit `shipping.fleets.mondapac_drive` entry
    * refines the declaration (and `enabled: false` switches the fleet off); without one, the legacy
    * `realTimeCarrier` declares every method over its service areas and its parcel temperature.
    */

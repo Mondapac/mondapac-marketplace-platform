@@ -18,10 +18,15 @@ import { PLATFORM_TENANT_ID } from '../../../platform/market-context/tenant';
 import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
 import type { WorkQueueCountDependencies } from '../../../platform/work-queue/count-work-queue';
 import type { WorkQueueCountQuery } from '../../../platform/work-queue/work-queue-count';
-import { SELLERS_BUSINESS_ACTIVITY_MANAGE, SELLERS_SELLER_VIEW } from '../contracts/permissions';
+import {
+  SELLERS_BUSINESS_ACTIVITY_MANAGE,
+  SELLERS_SELLER_VIEW,
+  SELLERS_TAX_REGISTRATION_VIEW,
+} from '../contracts/permissions';
 import type { SellersWorkQueueCountReader } from './ports/work-queue-count.reader';
 import { CountActivityChangeRequests } from './use-cases/count-activity-change-requests.use-case';
 import { CountSellerApplications } from './use-cases/count-seller-applications.use-case';
+import { CountTaxChecks } from './use-cases/count-tax-checks.use-case';
 import { CountUnhealthySellers } from './use-cases/count-unhealthy-sellers.use-case';
 
 // The sellers counts of the dashboard's work queue (dashboards upgrade, phase 1), on both Market
@@ -70,6 +75,10 @@ const counts: SellersWorkQueueCountReader = {
     reads.push({ method: 'activityChangeRequests', market: m, times: [now, staleBefore] });
     return failing ? Promise.reject(new Error('down')) : Promise.resolve(COUNT);
   },
+  taxChecks: (m, now, staleBefore) => {
+    reads.push({ method: 'taxChecks', market: m, times: [now, staleBefore] });
+    return failing ? Promise.reject(new Error('down')) : Promise.resolve(COUNT);
+  },
 };
 const USE_CASES = [
   {
@@ -86,6 +95,11 @@ const USE_CASES = [
     method: 'activityChangeRequests',
     make: (deps: Deps) => new CountActivityChangeRequests(gate, deps),
     key: SELLERS_BUSINESS_ACTIVITY_MANAGE.key,
+  },
+  {
+    method: 'taxChecks',
+    make: (deps: Deps) => new CountTaxChecks(gate, deps),
+    key: SELLERS_TAX_REGISTRATION_VIEW.key,
   },
 ];
 

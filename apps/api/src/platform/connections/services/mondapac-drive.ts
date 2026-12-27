@@ -34,6 +34,7 @@ export const MONDAPAC_DRIVE_CONNECTION: ConnectionService = {
     values['webhook-secret'] === values['api-key']
       ? [{ path: 'webhook-secret', code: 'same-as-key' }]
       : [],
+  usedIn: ({ shipping }) => shipping?.realTimeCarrier !== undefined,
   highRisk: true,
   serverValues: ({ mondapacDrive }, marketId) => {
     const apiKey = ownValue(mondapacDrive.apiKeys, marketId);

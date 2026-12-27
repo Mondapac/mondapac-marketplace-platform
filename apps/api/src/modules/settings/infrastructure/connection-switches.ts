@@ -23,10 +23,10 @@ export function connectionSwitches(
     ['abn-lookup', ({ marketId }) => register.isOn(marketId)],
     [
       'mondapac-drive',
-      // On with its section, unless its own fleet entry says off.
+      // Its section says it, unless its own fleet entry says off.
       courier(
         ({ realTimeCarrier, fleets }) =>
-          realTimeCarrier !== undefined && fleets?.mondapac_drive?.enabled !== false,
+          realTimeCarrier?.enabled === true && fleets?.mondapac_drive?.enabled !== false,
       ),
     ],
     ['uber-direct', courier(({ uberDirect }) => uberDirect?.enabled === true)],

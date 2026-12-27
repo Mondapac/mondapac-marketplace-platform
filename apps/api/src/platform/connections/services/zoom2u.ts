@@ -21,6 +21,7 @@ export const ZOOM2U_CONNECTION: ConnectionService = {
   code: 'zoom2u',
   scope: 'market',
   fields: [{ code: 'api-key', kind: 'secret', pattern: /^[A-Za-z0-9._~+/-]{20,500}$/ }],
+  usedIn: ({ shipping }) => shipping?.zoom2u !== undefined,
   highRisk: true,
   serverValues: ({ zoom2u }, marketId) => {
     const apiKey = ownValue(zoom2u.apiKeys, marketId);

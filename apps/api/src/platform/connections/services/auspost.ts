@@ -51,6 +51,7 @@ export const AUSPOST_CONNECTION: ConnectionService = {
     { code: 'api-password', kind: 'password', pattern: SECRET },
     { code: 'account-number', kind: 'identifier', pattern: /^[A-Za-z0-9]{6,20}$/ },
   ],
+  usedIn: ({ shipping }) => shipping?.auspost !== undefined,
   highRisk: true,
   serverValues: ({ auspost }, marketId) => {
     const apiKey = ownValue(auspost.apiKeys, marketId);

@@ -81,12 +81,30 @@ export interface SellerListPage {
   readonly healthUnavailable?: boolean;
 }
 
+/** The values of the tax check filter: any open check, or one kind of it. */
+export const TAX_CHECK_FILTERS = ['open', 'differs', 'not-active'] as const;
+
+/** What the business register and the seller disagree on, for an admin who may see tax details. */
+export interface SellerTaxCheck {
+  readonly problem: string;
+  /** The seller's own answer; null when it gave none. */
+  readonly registered: boolean | null;
+  /** The register's answer; null when it gave none. */
+  readonly registerSays: boolean | null;
+  readonly since: string;
+  /** Null when no day is set. */
+  readonly settleBy: string | null;
+  readonly overdue: boolean;
+}
+
 /** One row of the super list: the row of the older list plus what the caller may do with it. */
 export interface SellerSuperRow extends SellerRow {
   readonly actions: readonly string[];
   /** The seller's main business activity (null: none), and how many it carries in all. */
   readonly mainActivityId?: string | null;
   readonly activityCount?: number;
+  /** Null: nothing is open, or the admin may not see tax details. An older API leaves it out. */
+  readonly taxCheck?: SellerTaxCheck | null;
 }
 
 /** The answer of POST `sellers/admin/sellers/list` (super list 15). */

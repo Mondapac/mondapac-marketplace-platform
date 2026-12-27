@@ -28,6 +28,12 @@ export interface SellersWorkQueueFacade {
     context: CallContext,
     query: WorkQueueCountQuery,
   ): Promise<Result<WorkQueueCount, AccessDenied>>;
+
+  /** The approved sellers the business register contradicts (tax section PR 1.2). */
+  taxChecks(
+    context: CallContext,
+    query: WorkQueueCountQuery,
+  ): Promise<Result<WorkQueueCount, AccessDenied>>;
 }
 
 /** Nest token of the {@link SellersWorkQueueFacade}, provided and exported by `SellersModule`. */

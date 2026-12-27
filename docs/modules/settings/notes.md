@@ -606,10 +606,31 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
   service and the outcome only. `POST .../<service>/test` tests the key in use; a draft and a restore are tested first.
 - **Outcomes:** `working`, `refused`, `no-answer`. A refused key is never stored (409 `settings.connection-refused`). With no
   answer nothing is stored either (409 `settings.connection-no-answer`), unless the request says `acceptUnchecked: true`.
-- **Limits:** 10 tests an hour for one admin and service, 30 for one Market and service; they do not use up the sellers'
+- **Limits:** 10 tests an hour for one admin and service, 30 for one Market and service, counted apart for "Test
+  connection" and for saving or restoring, so that the button never blocks a new key. They do not use up the sellers'
   register budget. A test that failed counts too.
 - `platform.service_connection_checks` holds the last outcome of each set, and one of the server's own value. No value, no
   answer of the service.
 - **Check ABNs automatically** is the runtime setting `seller-register-lookup` with a two-step code, on the Seller sign-up
   page. API and worker follow it (`FollowedBusinessRegisterSwitch`, 15 s). Its start value is
   `sellers.registerLookup.enabled` of the Market file.
+- **Which Markets:** a service says in `usedIn` whether a Market's configuration names it (ABN Lookup: the adapter `abr`).
+  Elsewhere it is not offered, but a stored key can still be removed or marked as leaked.
+- The last test of the server's own value counts only since this process started, because the value may be another one now.
+- The audit rows `drafted` and `changed` say in `test` whether the values passed a test, had no answer, or were not tested.
+
+### The couriers and the double webhook secret (PR 6, 2026-12-27)
+
+- **Services:** `mondapac-drive`, `uber-direct`, `zoom2u`, `doordash-drive`, `auspost`. One set for each Market, all high risk:
+  the `file` driver of a pilot refuses them (409 `settings.connection-high-risk`, and `blockedBy` says it before).
+  `shipping` reads them through `courier-keys.ts` at each use; the hosts and the DoorDash token are in `platform/couriers`, shared
+  with the probes. A client that caches a token keeps it by the `revision` of the keys, so a change drops it.
+- **All couriers are off by default.** The switch is in the Market file (`enabled`; Mondapac Drive has one too since this PR).
+  Saving keys starts nothing: `connection-switches.spec` and `courier-keys.spec` prove it. A switch in the panel is the next PR.
+- **Tests of the keys** ask for a record that does not exist. "Not found" would also be the answer of a service that does not look at the key,
+  so the same question with a wrong key must be refused, else the outcome is `no-answer`.
+- **A field with `webhook: true`** counts for 24 hours more after a replace, a restore or the first save (ADR-0080 decision 6.4).
+  Read it only through `CONNECTIONS.signedWith`; the comparison is the adapter's (constant time). Not read yet or not
+  readable: the webhook answers 503, so the courier sends the event again.
+- `platform.service_connection_events` holds the time of the first event of each secret, one of the server's own too. Each process
+  writes it in its next round (15 s), at most once; a write that fails is tried again.

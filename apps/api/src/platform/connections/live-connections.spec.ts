@@ -323,7 +323,7 @@ describe.each(TEST_MARKETS)('LiveConnections in market %s', (code) => {
       await write(SIGNED, 'saved', 'panel-key-1');
       await live.refresh();
       expect([signed('panel-key-1'), signed(SERVER), signed('other')]).toEqual([true, true, false]);
-      clock.advance({ hours: 1 });
+      clock.advance(Temporal.Duration.from({ hours: 1 }));
       await write(SIGNED, 'replaced', 'panel-key-2');
       await live.refresh();
       // Two changes in one day: only the last two count.
@@ -333,10 +333,10 @@ describe.each(TEST_MARKETS)('LiveConnections in market %s', (code) => {
       expect(live.stateOf(market.marketId, 'signed')).toMatchObject({
         overlapUntil: T0.add({ hours: 25 }),
       });
-      clock.advance({ hours: 23, minutes: 59 });
+      clock.advance(Temporal.Duration.from({ hours: 23, minutes: 59 }));
       expect(signed('panel-key-1')).toBe(true);
       // No round in between: the end holds by itself.
-      clock.advance({ minutes: 1 });
+      clock.advance(Temporal.Duration.from({ minutes: 1 }));
       expect([signed('panel-key-2'), signed('panel-key-1')]).toEqual([true, false]);
       expect(live.stateOf(market.marketId, 'signed')).toMatchObject({ overlapUntil: null });
       // Nor in a process that starts after it.
@@ -396,9 +396,9 @@ describe.each(TEST_MARKETS)('LiveConnections in market %s', (code) => {
       expect(signed(SERVER)).toBe(true);
       await live.refresh();
       expect(save).not.toHaveBeenCalled();
-      clock.advance({ minutes: 5 });
+      clock.advance(Temporal.Duration.from({ minutes: 5 }));
       expect(signed('panel-key-1')).toBe(true);
-      clock.advance({ minutes: 5 });
+      clock.advance(Temporal.Duration.from({ minutes: 5 }));
       expect(signed('panel-key-1')).toBe(true);
       // The database is down for a round: written in the next one, with its own time.
       store.down = true;

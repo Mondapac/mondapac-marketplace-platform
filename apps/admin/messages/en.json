@@ -173,6 +173,7 @@
     "mega-menus": "Mega menus",
     "footer": "Footer",
     "seller-requests": "Seller requests",
+    "tax-checks": "GST checks",
     "blog": "Blog",
     "settings": "Settings",
     "group": {
@@ -2110,6 +2111,7 @@
       "sellers": {
         "applications": "Seller applications",
         "health-queue": "Sellers needing a look",
+        "tax-checks": "GST checks",
         "activity-requests": "Business activity change requests"
       },
       "reviews": {
@@ -2749,11 +2751,27 @@
         "activity": "Business activity",
         "submitted": "Submitted",
         "due": "Answer due",
+        "tax-check": "GST check",
         "changed": "Last change",
         "seller-id": "Seller ID",
         "actions": "Actions"
       },
       "late": "Late",
+      "tax-check": {
+        "none": "None open",
+        "seller-says": "Seller: {answer}",
+        "register-says": "Register: {answer}",
+        "answer": {
+          "registered": "Registered",
+          "not-registered": "Not registered",
+          "none": "No answer"
+        },
+        "problem": {
+          "not-active": "Business number not active"
+        },
+        "settle-by": "Settle by {day}",
+        "overdue": "Overdue"
+      },
       "health": {
         "band": {
           "healthy": "Healthy",
@@ -2788,6 +2806,9 @@
         "not-approved": "No sellers have been turned down.",
         "approved": "No approved sellers yet.",
         "suspended": "No suspended sellers.",
+        "tax-checks": "No open GST checks",
+        "tax-checks-help": "A seller is listed here when the business register gives a different GST answer, or when the business number is not active.",
+        "show-all": "Show all sellers",
         "no-match": "No seller matches",
         "no-match-help": "Change or clear the search and filters to see more sellers."
       },
@@ -2807,6 +2828,7 @@
         "name": {
           "kind": "Submission",
           "outsideArea": "Outside the service area",
+          "taxCheck": "GST check",
           "areaCode": "Service area",
           "activityId": "Business activity",
           "mapStatus": "Map status",
@@ -2822,6 +2844,11 @@
           "identity-change": "Change request"
         },
         "outside-area-yes": "Only outside the area",
+        "tax-check": {
+          "open": "Any open check",
+          "differs": "Different answer in the register",
+          "not-active": "Business number not active"
+        },
         "activity-none": "No business activity",
         "map-status": {
           "any": "Any status",
@@ -2856,11 +2883,16 @@
         "order": "Order",
         "field": {
           "queue": "List order",
-          "name": "Store name"
+          "name": "Store name",
+          "tax-due": "Urgency"
         },
         "due": {
           "first": "Answer due soonest first",
           "second": "Answer due latest first"
+        },
+        "settle": {
+          "first": "Most urgent first",
+          "second": "Least urgent first"
         },
         "newest": {
           "first": "Newest first",
@@ -3034,7 +3066,7 @@
       },
       "register": {
         "title": "Business register",
-        "none": "This market has no register lookup. A reviewer records a manual check.",
+        "none": "Automatic register checks are off. A reviewer records a manual check.",
         "state": "Register check",
         "checked": "Last checked",
         "mismatches": "Differences",
@@ -4199,6 +4231,11 @@
         "other": "A Platform Administrator has to settle this.",
         "until-other": "A Platform Administrator has to settle this by {date}.",
         "late-other": "This was due by {date}. A Platform Administrator has to settle this."
+      },
+      "not-active": {
+        "title": "Business number not active",
+        "not-found": "The business register doesn't know this number. Ask the seller by email what happened to it.",
+        "cancelled": "The business register says that this number was cancelled. Ask the seller by email what happened to it."
       },
       "checked": {
         "done": "The register was checked.",
@@ -11550,7 +11587,8 @@
       }
     },
     "sub": {
-      "back": "Back to Settings"
+      "back": "Back to Settings",
+      "back-to": "Back to {page}"
     },
     "menu": {
       "label": "Settings menu",
@@ -43574,7 +43612,8 @@
     "cancel": "Cancel",
     "show": "Show",
     "hide": "Hide",
-    "open-provider": "Open {service}",
+    "new-tab": "(opens in a new tab)",
+    "starting": "The server is still loading this key. Reload the page in a moment.",
     "unreadable": "This server can't read the saved key, so {service} is not used. Enter the key again. If it happens again, ask a developer.",
     "high-risk-service": "This server can't keep the keys of {service}, because they reach real customers. They can only be set on the server.",
     "webhook": {
@@ -43584,7 +43623,7 @@
     },
     "leaked": {
       "title": "This key was marked as leaked",
-      "body": "It is deleted here. Cancel it at {service} too, then add a new one."
+      "body": "It is no longer used here. Cancel it at {service} too, then add a new one."
     },
     "replace": {
       "open": "Replace key",
@@ -43613,9 +43652,14 @@
       "plain-server": "The server's key stays ignored until you save a key here.",
       "leaked": "It leaked",
       "leaked-help": "Deletes this key and the previous one now. Then cancel the key at {service} too.",
+      "leaked-server": "The panel stops using this key now. Cancel it at {service}, and ask a developer to delete it from the server.",
+      "previous-title": "Delete the previous {service} key?",
+      "previous-body": "Do this if the key leaked. It can't be restored after this. Then cancel the key at {service} too.",
+      "previous-confirm": "Delete now",
       "confirm": "Remove key",
       "done-remove": "Key removed.",
-      "done-leaked": "Key deleted. Cancel it at the service too."
+      "done-leaked": "Key deleted. Cancel it at the service too.",
+      "done-leaked-server": "Key no longer used here. Cancel it at the service, and ask a developer to delete it from the server."
     },
     "history": {
       "title": "History",
@@ -43667,6 +43711,9 @@
         "without": "Without a key, reviewers check each ABN by hand.",
         "switch": "Check ABNs automatically",
         "switch-page": "Seller sign-up",
+        "on-without-key": "On, but nothing is checked until you add a key. Checks start when it is saved.",
+        "get-key": "Get a GUID from ABN Lookup",
+        "cancel-key": "Cancel the key at ABN Lookup",
         "field": {
           "guid": {
             "label": "Authentication GUID",
@@ -43682,6 +43729,7 @@
         "without": "Without its keys, no order goes to Mondapac Drive, and deliveries on their way are no longer updated.",
         "switch": "Mondapac Drive deliveries",
         "switch-page": "Delivery fleets",
+        "on-without-key": "On, but no order goes to Mondapac Drive until you add its keys. Bookings start when they are saved.",
         "field": {
           "api-key": {
             "label": "API key",
@@ -43703,6 +43751,9 @@
         "without": "Without its keys, no order goes to Uber Direct, and deliveries on their way are no longer updated.",
         "switch": "Uber Direct deliveries",
         "switch-page": "Delivery fleets",
+        "on-without-key": "On, but no order goes to Uber Direct until you add its keys. Bookings start when they are saved.",
+        "get-key": "Get the keys from Uber Direct",
+        "cancel-key": "Cancel the keys at Uber Direct",
         "field": {
           "customer-id": {
             "label": "Customer ID",
@@ -43736,6 +43787,9 @@
         "without": "Without its keys, no order goes to Zoom2u, and deliveries on their way are no longer updated.",
         "switch": "Zoom2u deliveries",
         "switch-page": "Delivery fleets",
+        "on-without-key": "On, but no order goes to Zoom2u until you add its key. Bookings start when it is saved.",
+        "get-key": "Get the key from Zoom2u",
+        "cancel-key": "Cancel the key at Zoom2u",
         "field": {
           "api-key": {
             "label": "API key",
@@ -43751,6 +43805,9 @@
         "without": "Without its keys, no order goes to DoorDash Drive, and deliveries on their way are no longer updated.",
         "switch": "DoorDash Drive deliveries",
         "switch-page": "Delivery fleets",
+        "on-without-key": "On, but no order goes to DoorDash Drive until you add its keys. Bookings start when they are saved.",
+        "get-key": "Get the keys from DoorDash",
+        "cancel-key": "Cancel the keys at DoorDash",
         "field": {
           "developer-id": {
             "label": "Developer ID",
@@ -43778,6 +43835,9 @@
         "without": "Without its keys, no order goes to Australia Post, and deliveries on their way are no longer updated.",
         "switch": "Australia Post deliveries",
         "switch-page": "Delivery fleets",
+        "on-without-key": "On, but no order goes to Australia Post until you add its keys. Bookings start when they are saved.",
+        "get-key": "Get the keys from Australia Post",
+        "cancel-key": "Cancel the keys at Australia Post",
         "field": {
           "api-key": {
             "label": "API key",

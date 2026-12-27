@@ -23,7 +23,7 @@ import {
 import { MondapacDriveCarrier, QUOTE_CACHE_MS } from './mondapac-drive-carrier';
 import { FixedServiceAreaReader } from '../../../platform/market-config/service-area-reader';
 import { fixedWebhookSecrets } from './courier-keys';
-import { courierKeys } from '../../../../test/support/courier-keys';
+import { courierKeys, marketsWithDriveOn } from '../../../../test/support/courier-keys';
 
 // The Mondapac Drive adapter against a fake Drive server on loopback, on both Market fixtures
 // (AU: Mondapac Drive on demand; ZZ: "Zed Courier", chilled and scheduled). The fake speaks
@@ -31,7 +31,7 @@ import { courierKeys } from '../../../../test/support/courier-keys';
 // once per merchant and `externalReference` (201, then 200 with the same delivery), cancels with
 // the `cancelled` event, and checks the bearer key and `x-market-id` of every call.
 
-const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
+const markets = marketsWithDriveOn();
 const areas = loadServiceAreas(TEST_SERVICE_AREA_CONFIG_DIRS, TEST_MARKET_IDS);
 const T0 = Temporal.Instant.from('2026-10-24T10:00:00Z');
 const KEY = 'drive_test_key_0123456789abcdef';

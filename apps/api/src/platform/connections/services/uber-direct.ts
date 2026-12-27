@@ -68,6 +68,7 @@ export const UBER_DIRECT_CONNECTION: ConnectionService = {
     values['webhook-secret'] === values['client-secret']
       ? [{ path: 'webhook-secret', code: 'same-as-key' }]
       : [],
+  usedIn: ({ shipping }) => shipping?.uberDirect !== undefined,
   highRisk: true,
   serverValues: ({ uberDirect }, marketId) => {
     const customerId = ownValue(uberDirect.customerIds, marketId);

@@ -512,13 +512,15 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         register: LiveBusinessRegisterSwitch,
         markets: MarketRegistry,
         ...values: unknown[]
-      ) =>
-        new type(gate, {
-          ...{ settings: dependenciesOf(values), catalogue, store, vault, live, hosted },
-          ...{ outbox, names, ids, tester, testLimit },
+      ) => {
+        const settings = dependenciesOf(values);
+        return new type(gate, {
+          ...{ settings, catalogue, store, vault, live, hosted, markets },
+          ...{ outbox, names, ids, tester, testLimit, startedAt: settings.clock.now() },
           // A service that another page switches on or off names its switch here.
           switches: connectionSwitches(markets, register),
-        }),
+        });
+      },
     })),
     {
       provide: EraseExpiredConnections,

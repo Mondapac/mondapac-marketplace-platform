@@ -25,8 +25,8 @@ ALTER TABLE "platform"."service_connection_events"
   ADD CONSTRAINT "service_connection_events_tenant_id_check" CHECK ("tenant_id" ~ '^[a-z][a-z0-9-]{1,31}$'),
   ADD CONSTRAINT "service_connection_events_service_check" CHECK ("service" ~ '^[a-z][a-z0-9-]{1,39}$'),
   ADD CONSTRAINT "service_connection_events_field_check" CHECK ("field" ~ '^[a-z][a-z0-9-]{0,39}$'),
-  ADD CONSTRAINT "service_connection_events_value_fkey" FOREIGN KEY ("market_id", "value_id")
-    REFERENCES "platform"."service_connection_values" ("market_id", "id")
+  ADD CONSTRAINT "service_connection_events_value_id_fkey" FOREIGN KEY ("market_id", "service", "value_id")
+    REFERENCES "platform"."service_connection_values" ("market_id", "service", "id")
     ON DELETE RESTRICT ON UPDATE RESTRICT;
 
 -- One row per set and field, and one per field for the server's own value. Several servers may see the

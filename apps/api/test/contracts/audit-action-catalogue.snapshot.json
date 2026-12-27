@@ -8846,10 +8846,11 @@
     },
     "after": {
       "action": "enumOf(saved|replaced|restored|removed|leaked)",
-      "service": "enumOf(abn-lookup)",
+      "service": "enumOf(abn-lookup|mondapac-drive|uber-direct|zoom2u|doordash-drive|auspost)",
       "set": "boolean",
       "stepUpSessionId": "id",
       "stepUpVerifiedAt": "instant",
+      "test": "enumOf(working|refused|no-answer|not-tested)",
       "version": "integer"
     }
   },
@@ -8861,7 +8862,8 @@
     "before": null,
     "after": {
       "seenVersion": "integer",
-      "service": "enumOf(abn-lookup)"
+      "service": "enumOf(abn-lookup|mondapac-drive|uber-direct|zoom2u|doordash-drive|auspost)",
+      "test": "enumOf(working|refused|no-answer|not-tested)"
     }
   }
 ]

@@ -45,7 +45,8 @@ back to a browser; ADR-0052 decision 9 (a new key needs a restart). CLAUDE.md R7
    opens nothing on another.
 2. **A pilot on one computer:** 32 random bytes in a file outside the database (`file`), made on that computer and
    never copied with the data. Development and test only. Whoever reads that computer's files has the keys, so
-   this driver refuses high-risk values. The stand-in of personal data is not used: its key is in the public repository.
+   this driver refuses high-risk values. The keys of the couriers are high risk: they book
+   for money and reach buyers' addresses. The stand-in of personal data is not used: its key is in the public repository.
 3. **Default:** `none`. Nothing can be saved, and the environment counts as before.
 
 ### 4. Whole site or one Market
@@ -72,8 +73,20 @@ the whole stack (FE-20261227-connections-stack-permission).
 3. Values that were replaced, removed or never confirmed are erased from the row within an hour after their time. The
    row stays: who, when, and the last four characters. The old bytes, still sealed, stay in the table's files until the next
    vacuum, in the write-ahead log and in backups until those expire, so a leaked key is always revoked at the provider too.
-4. A webhook secret needs two values that count at the same time while the provider changes over. The set kept for a restore
-   must not be used for that, because it can be a removed one (FE-20261227-connections-two-webhook-secrets).
+4. A webhook secret needs two values that count at the same time while the provider changes over. For a field declared
+   `webhook`, the secret before the last change therefore counts for 24 hours after it, in the signature check only and
+   through one method of the port (`signedWith`), which takes a comparison and gives no value out. Which one that is follows
+   from the last action:
+   - `replaced` or `restored`: the set kept for the restore, until its end. Replacing means "both work"; the panel says so and
+     sends an admin whose secret leaked to **Remove key**.
+   - the first save: the server's own secret, for 24 hours.
+   - `removed` or `leaked`: none. The kept set can be the one that was taken away, so the action is read, never only the set.
+
+   After two changes in a day only the last two count. A second field in the set was considered and not taken: an admin
+   would have to copy the old secret into it, which the panel cannot show, and a forgotten one would count forever.
+   No secret of a service may equal another of its values, now or within those 24 hours.
+5. The time of the first event that came signed with a secret is kept (`service_connection_events`), so the page can say
+   "Waiting for first event": no test can check a webhook secret. Of the event itself nothing is kept.
 
 ### 7. Who, and what is seen
 1. Two protected permissions, `settings.connections.view` and `settings.connections.manage`. No role but Platform

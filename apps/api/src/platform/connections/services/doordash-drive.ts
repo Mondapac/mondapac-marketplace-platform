@@ -45,6 +45,7 @@ export const DOORDASH_DRIVE_CONNECTION: ConnectionService = {
       ? []
       : [{ path: 'signing-secret', code: 'format' }];
   },
+  usedIn: ({ shipping }) => shipping?.doordashDrive !== undefined,
   highRisk: true,
   serverValues: ({ doordashDrive }, marketId) => {
     const developerId = ownValue(doordashDrive.developerIds, marketId);

@@ -138,6 +138,7 @@ describe.each(TEST_MARKETS)('the Connections page in market %s', (code) => {
   let codes: string[];
   let keysDown: boolean;
   let deps: ConnectionsDependencies;
+  let live: LiveConnections;
 
   const build = (
     options: { service?: ConnectionService; mode?: 'none' | 'file' | 'kms'; both?: boolean } = {},
@@ -157,7 +158,7 @@ describe.each(TEST_MARKETS)('the Connections page in market %s', (code) => {
     const unitOfWork = new RollingBack(store);
     const catalogue = new ConnectionCatalogue([service]);
     const hosted = { all: () => (both ? [market, second] : [market]) };
-    const live = new LiveConnections({
+    live = new LiveConnections({
       ...{ catalogue, store, vault, unitOfWork, hosted, config: {} as AppConfig },
       ...{ clock, ids: new SequenceIdGenerator(clock) },
     });
@@ -193,6 +194,8 @@ describe.each(TEST_MARKETS)('the Connections page in market %s', (code) => {
       tester: { test: () => Promise.reject(new Error('not tested here')) },
       testLimit: { take: () => Promise.reject(new Error('not tested here')) },
       switches: new Map(),
+      markets,
+      startedAt: T0,
     };
   };
 
@@ -507,6 +510,20 @@ describe.each(TEST_MARKETS)('the Connections page in market %s', (code) => {
     expect((await confirmed('leaked')).ok).toBe(true);
   });
 
+  it('offers a service only where the Market uses it, but takes a stored key away anywhere', async () => {
+    await save(1);
+    build({ service: { ...SERVICE, usedIn: ({ code: used }) => used !== code } });
+    expect(await draft({ guid: GUID(2), word: WORD }, 1)).toMatchObject(
+      refused('settings.connection-not-found'),
+    );
+    prove('restore:abn-lookup:1');
+    expect(await run('restore', 1)).toMatchObject(refused('settings.connection-not-found'));
+    // Still on the page, because a key is stored.
+    expect((await confirmed('leaked')).ok).toBe(true);
+    store.records.clear();
+    expect((await view()).services).toEqual([]);
+  });
+
   it('refuses a high-risk value where the wrapping key is a file', async () => {
     const live = { guid: GUID(1), word: 'live-word' };
     expect(await draft(live)).toMatchObject(refused('settings.connection-high-risk'));
@@ -654,7 +671,7 @@ describe.each(TEST_MARKETS)('the Connections page in market %s', (code) => {
       expect(await apply(made.id)).toMatchObject({ ok: true });
     };
     const signed = (secret: string) =>
-      deps.live.signedWith(market.marketId, 'abn-lookup', 'hook', (one) => one === secret);
+      live.signedWith(market.marketId, 'abn-lookup', 'hook', (one) => one === secret);
     const hook = async () => (await row()).fields[1]!;
 
     it('says how long the old secret counts, and when the first event came', async () => {

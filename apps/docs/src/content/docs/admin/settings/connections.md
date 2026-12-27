@@ -1,6 +1,6 @@
 ---
 title: Keys of outside services
-description: Add, test, replace or remove the key of an outside service, such as ABN Lookup.
+description: Add, test, replace or remove the keys of outside services, such as ABN Lookup and the couriers.
 reviewed: 2026-12-27
 covers:
   - admin:/settings/connections
@@ -10,6 +10,7 @@ sources:
   - apps/admin/src/connections/connection-panel.tsx
   - apps/admin/src/connections/connection-dialogs.tsx
   - apps/api/src/modules/settings/application/connections.ts
+  - apps/api/src/platform/connections/services/couriers.spec.ts
 ---
 
 Some features ask an outside service for information. The service gives us a key, so that it knows who asks. On this page you save that key yourself. No developer and no restart is needed.
@@ -22,6 +23,21 @@ Some features ask an outside service for information. The service gives us a key
 | Service | What it does | Where you get the key |
 | --- | --- | --- |
 | **ABN Lookup** | Checks a seller's ABN and business name in the Australian Business Register | Register with ABN Lookup. The **Authentication GUID** comes by email |
+| **Mondapac Drive** | Books drivers of Mondapac Drive and follows their deliveries | The API key of our merchant account and the webhook secret, both in Mondapac Drive |
+| **Uber Direct** | Books Uber couriers and follows their deliveries | Uber Direct, **Management**, **Developer**: customer ID, client ID and client secret. The webhook signing key is shown when you add a webhook there |
+| **Zoom2u** | Books Zoom2u couriers and follows their deliveries | Zoom2u gives an API key with a business account |
+| **DoorDash Drive** | Books DoorDash couriers and follows their deliveries | DoorDash Developer Portal, **Credentials**: create an access key and copy its three values. The signing secret is shown once |
+| **Australia Post** | Books parcels and follows them | Australia Post sends the API key and password after you register for its shipping API. The account number is that of our business account |
+
+A service shows only in the countries that use it.
+
+:::note
+**Every courier is off by default.** You can save its keys before that; no order goes to it. Today a developer switches a courier on for a country.
+:::
+
+:::note
+The keys of couriers reach real customers. A trial installation on one computer cannot keep them, and says so before you type anything. There they can only be set on the server.
+:::
 
 ## Add a key
 
@@ -36,7 +52,9 @@ A key that the service refuses is not saved. If the service does not answer, not
 
 ## Saving a key does not switch anything on
 
-Each service has its own switch. For ABN Lookup it is **Check ABNs automatically** in **Settings**, **Seller sign-up**. It is off until you turn it on. The column **On or off** shows it.
+Each service has its own switch. For ABN Lookup it is **Check ABNs automatically** in **Settings**, **Seller sign-up**. It is off until you turn it on. The column **On or off** shows it. For a courier the column shows whether a developer switched it on; **Delivery fleets** in **Settings** shows the same.
+
+The other way round works too: a service can be on without a key. Then nothing is checked until you add one, and the checks start when it is saved.
 
 ## What each status means
 
@@ -45,12 +63,28 @@ Each service has its own switch. For ABN Lookup it is **Check ABNs automatically
 | **Not set** | There is no key |
 | **Working** | The last test went well |
 | **Key refused** | The service refused the key in the last test |
-| **Not checked** | The key was never tested, or the service did not answer. **Last check** says which |
+| **Not checked** | The key was never tested, or the service did not answer. **Last check** says which. It also shows for a moment after the server starts |
+| **Waiting for first event** | The keys work, but no message signed with the webhook secret has come yet. See the next part |
 | **Key can't be read** | The server cannot open the saved key, so the service is not used |
 
 **From server** beside a status means that a developer set the key on the server. A key you save here takes its place.
 
 **Test connection** asks the service again with the key in use. It changes nothing.
+
+## Couriers that send us messages
+
+Mondapac Drive and Uber Direct send us a message when a delivery moves. They sign it with the **webhook secret**, so that nobody else can write to us in their name. A test cannot check this secret. That is why the page says **Waiting for first event** until the first signed message comes, and then shows its time.
+
+Give the courier this address, with the address of our API in front. **AU** is the country:
+
+| Courier | Address |
+| --- | --- |
+| Mondapac Drive | `/shipping/carriers/mondapac-drive/webhook/AU` |
+| Uber Direct | `/shipping/carriers/uber-direct/webhook/AU` |
+
+When you replace the webhook secret, **the old one still counts for 24 hours**. So no message is lost while you change it at the courier too. The page shows until when. If you replace it twice in one day, only the last two count.
+
+The old one stops at once when you select **Remove key**. So if a secret leaked, do not replace it: select **Remove key**, **It leaked**, and then add a new one.
 
 ## Replace a key
 
@@ -64,7 +98,9 @@ Select **Replace key**, paste the new one and select **Test and save**. The key 
    - **It leaked**: this key and the previous one are deleted at once, and nothing can be restored.
 3. Enter your two-step code.
 
-Without a key the service is off. For ABN Lookup this means that reviewers check each ABN by hand.
+You removed a key and learn later that it leaked? Select **Delete now** beside the previous key. A key that a developer set on the server cannot be deleted here: the panel stops using it, and a developer deletes it.
+
+Without a key nothing is checked, also when the switch is on. For ABN Lookup this means that reviewers check each ABN by hand. For a courier it means that no order goes to it, and that deliveries on their way are no longer updated.
 
 If a key leaked, also cancel it at the service. Deleting it here does not stop somebody else from using it.
 
@@ -84,4 +120,7 @@ On Monday you register with ABN Lookup and get a GUID that ends in **89cd**. You
 | "ABN Lookup did not answer, so we could not test the key" | The service is down, or our server cannot reach it | Try again later, or select **Save without a test** |
 | "Someone changed this first" | Another admin saved a change while your page was open | Look at what is saved now, then try again |
 | "Too many tests" | There is a limit for tests in one hour | Wait for the time the message names |
+| "This server can't keep the keys of Uber Direct" | It is a trial installation, and these keys reach real customers | Ask a developer to set them on the server |
+| "This value is or was another key of this service" | The new webhook secret equals another key of this courier, or the reverse | Make a new secret at the courier |
+| The page keeps saying **Waiting for first event** | No delivery moved yet, or the courier has another secret or address | Compare the secret and the address at the courier, or send a test message there |
 | "This server isn't set up to keep keys yet" | The encryption key of the server is missing | Ask a developer to set it |
