@@ -59,10 +59,6 @@ export interface TaxSettings {
   readonly settings: readonly TaxSetting[];
   readonly currency: string;
   readonly yearStartMonth: number | null;
-  readonly invoiceLimits: {
-    readonly requiredMinor: number;
-    readonly buyerDetailsMinor: number;
-  } | null;
   readonly proposals: readonly TaxProposal[];
   /** How many admins count as one of two; null when it could not be read. */
   readonly secondAdmins: number | null;

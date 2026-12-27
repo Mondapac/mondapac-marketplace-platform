@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-money-limit-change-mail",
+  "area": "admin",
+  "title": "Mail to the admins about a waiting change of a money limit",
+  "desc": "A change of a money limit (store credit, delivery, promotions) that waits for its start or for a second admin is announced in the panel only. An admin who does not open the panel within 72 hours cannot stop a change that was made with a stolen session. Send a mail as well.",
+  "src": "docs/adr/0078-dated-limits-one-mechanism-each-module-its-own-values.md (security review of commission settings PR 6)",
+  "date": "2026-12-26",
+  "trig": "Before real sales with store credit, or when the admin mails are next extended",
+  "prio": "پایین",
+  "status": "موکول"
+}

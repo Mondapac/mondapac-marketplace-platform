@@ -1,3 +1,5 @@
+import type { PlatformDiscountTaxRule } from '../../src/modules/ordering/application/ports/platform-discount-tax-rule';
+import type { PlatformDiscountTax } from '../../src/modules/ordering/domain/discounts';
 import type { StoreSchedules } from '../../src/modules/ordering/application/ports/store-schedules';
 import { FacadeStoreSchedules } from '../../src/modules/ordering/infrastructure/facade-store-schedules';
 import type { StoreSchedule, StoreScheduleAnswer } from '../../src/modules/sellers';
@@ -332,6 +334,7 @@ export class FakeOrderWallet implements Pick<
   | 'releaseHold'
   | 'returnCredit'
   | 'ownSpendableCredit'
+  | 'ownSpendConfirmLimit'
   | 'holdOwnCredit'
   | 'releaseOwnCredit'
   | 'ownPromoCreditSpent'
@@ -344,6 +347,15 @@ export class FakeOrderWallet implements Pick<
     return Promise.resolve(
       this.promoSpent === null ? err({ code: 'wallet.disabled' }) : ok(this.promoSpent),
     );
+  }
+
+  /** Above this much in a day the buyer confirms again; null: the number could not be read. */
+  confirmAbove: Money | null = { amount: 20000n, currency: 'AUD' };
+
+  ownSpendConfirmLimit(): Promise<Result<Money, WalletFailure>> {
+    return this.confirmAbove === null
+      ? Promise.reject(new Error('connection lost'))
+      : Promise.resolve(ok(this.confirmAbove));
   }
 
   /** What the buyer may spend (null: no hold is possible); holds and releases move it. */
@@ -2598,6 +2610,17 @@ export class FakeLabels implements OrderLabels {
  * The tax category of each Offer bought, as checkout reads it from catalog: `byOffer` first, then
  * `fallback` (a category code of the Market under test), a switch to fail, and the asked ids.
  */
+/** The Market's rule on the tax of discounts the platform pays; `fail` is a rule that cannot be read. */
+export class FakePlatformDiscountTax implements PlatformDiscountTaxRule {
+  rule: PlatformDiscountTax = 'does-not-reduce';
+  fail = false;
+  calls = 0;
+  inForce(): Promise<PlatformDiscountTax> {
+    this.calls += 1;
+    return this.fail ? Promise.reject(new Error('no rule')) : Promise.resolve(this.rule);
+  }
+}
+
 export class FakeTaxCategories implements OrderTaxCategories {
   readonly byOffer = new Map<Id<'Offer'>, string>();
   /** Offers the catalog does not know (no published revision): absent from the answer. */

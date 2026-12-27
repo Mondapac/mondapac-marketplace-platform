@@ -1,3 +1,4 @@
+import type { PlatformDiscountTax } from '../domain/discounts';
 import { money, Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketContext, MarketId } from '@mondapac/shared-kernel';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
@@ -83,6 +84,7 @@ interface OrderRow {
   readonly taxStrategyId: string | null;
   readonly platformRegistered: boolean | null;
   readonly platformRegistrationPeriodId: string | null;
+  readonly platformDiscountTax: string | null;
   readonly shipToCiphertext: string | null;
   readonly reference: string;
   readonly sellerOrders: readonly {
@@ -280,6 +282,9 @@ function toOrder(row: OrderRow): OrderState {
     platformRegistered: row.platformRegistered,
     platformRegistrationPeriodId:
       row.platformRegistrationPeriodId as Id<'TaxOwnRegistration'> | null,
+    ...(row.platformDiscountTax === null
+      ? {}
+      : { platformDiscountTax: row.platformDiscountTax as PlatformDiscountTax }),
     shipToSealed: row.shipToCiphertext,
     sellerOrders,
     lines,
@@ -441,6 +446,7 @@ export class PrismaOrderRepository implements OrderRepository {
           taxStrategyId: order.taxStrategyId,
           platformRegistered: order.platformRegistered,
           platformRegistrationPeriodId: order.platformRegistrationPeriodId,
+          platformDiscountTax: order.platformDiscountTax ?? null,
           shipToCiphertext: order.shipToSealed,
         },
       ],

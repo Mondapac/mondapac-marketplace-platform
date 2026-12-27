@@ -6,6 +6,7 @@
 //
 // EMAIL_PREVIEW_DIR=<dir> writes each laid-out mail (.html and .txt) there, for review in a
 // browser or a mail client.
+import { commissionChangeMails } from './support/commission-change-samples';
 import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { Temporal } from '@mondapac/shared-kernel';
@@ -173,6 +174,7 @@ function noticeSamples(): Sample[] {
     sellerOrderDisputedMail({ reference }, NO_EDITED_TEXTS),
     firstProductLiveMail({ productName: tea, panelUrl }, NO_EDITED_TEXTS),
     noProductYetMail({ panelUrl }, NO_EDITED_TEXTS),
+    ...Object.values(commissionChangeMails(panelUrl)),
     offerQueueBacklogMail(
       { reason: 'both', limits: { count: 50, hours: 24 }, count: 51, hours: 30, marketId: 'AU' },
       NO_EDITED_TEXTS,

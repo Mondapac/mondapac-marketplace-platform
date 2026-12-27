@@ -665,6 +665,11 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
   // AI Gateway G6e2: the relay's claim index of settings.outbox (the in-house rollback notice).
   'settings.outbox_market_id_event_id_unpublished_idx':
     'CREATE INDEX outbox_market_id_event_id_unpublished_idx ON settings.outbox USING btree (market_id, event_id) WHERE (published_at IS NULL)',
+  // ADR-0076: the live versions of a rule are one chain, and no two start together.
+  'settings.law_rule_versions_live_follows_key':
+    'CREATE UNIQUE INDEX law_rule_versions_live_follows_key ON settings.law_rule_versions USING btree (market_id, rule, follows_id) NULLS NOT DISTINCT WHERE (cancelled_at IS NULL)',
+  'settings.law_rule_versions_live_starts_at_key':
+    'CREATE UNIQUE INDEX law_rule_versions_live_starts_at_key ON settings.law_rule_versions USING btree (market_id, rule, starts_at) WHERE (cancelled_at IS NULL)',
   // Tax section PR 1.1: one open proposal per Market and protected tax setting.
   'settings.tax_setting_proposals_open_key':
     "CREATE UNIQUE INDEX tax_setting_proposals_open_key ON settings.tax_setting_proposals USING btree (market_id, code) WHERE ((state)::text = 'open'::text)",
@@ -786,6 +791,8 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
     'CREATE INDEX journals_market_id_hold_id_idx ON wallet.journals USING btree (market_id, hold_id) WHERE (hold_id IS NOT NULL)',
   'wallet.journals_market_id_lot_id_idx':
     'CREATE INDEX journals_market_id_lot_id_idx ON wallet.journals USING btree (market_id, lot_id) WHERE (lot_id IS NOT NULL)',
+  'wallet.limit_versions_chain_key':
+    'CREATE UNIQUE INDEX limit_versions_chain_key ON wallet.limit_versions USING btree (market_id, setting, supersedes_id) NULLS NOT DISTINCT WHERE (cancelled_at IS NULL)',
   'wallet.lots_market_id_expires_at_id_idx':
     "CREATE INDEX lots_market_id_expires_at_id_idx ON wallet.lots USING btree (market_id, expires_at, id) WHERE ((source = 'promo'::text) AND (remaining_minor > 0))",
   // Reviews: public list pages read published reviews only (newest first, optionally by rating).

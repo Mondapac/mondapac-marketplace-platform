@@ -44,7 +44,6 @@ const settings: TaxSettings = {
   ],
   currency: zz ? 'EUR' : 'AUD',
   yearStartMonth: zz ? 1 : 7,
-  invoiceLimits: zz ? null : { requiredMinor: 8250, buyerDetailsMinor: 100000 },
   proposals: variant === 'waiting' ? waiting : variant === 'approve' ? [proposal] : [],
   secondAdmins: variant === 'few' ? 1 : 2,
 };

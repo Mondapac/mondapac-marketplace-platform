@@ -27,6 +27,7 @@ import {
 import type { AuditWriter } from '../../src/platform/audit/audit-writer';
 import { createUseCaseGate } from '../../src/platform/authz/use-case-gate';
 import { NO_PERMISSION_KEYS } from '../../src/platform/events/outbox-writer';
+import { PrismaApprovedSellersReader } from '../../src/modules/sellers/infrastructure/prisma-approved-sellers.reader';
 import { PersistenceModule } from '../../src/platform/persistence/persistence.module';
 import { loadMarketConfigs } from '../../src/platform/market-config/market-config';
 import { MarketRegistry } from '../../src/platform/market-config/market-registry';
@@ -363,6 +364,17 @@ describe.each(TEST_MARKETS)('the seller minimum order in market %s', (code) => {
     expect(names.has(draft)).toBe(false);
     expect(names.has(foreign)).toBe(false);
     expect((await inUnit(() => profiles.listApprovedStoreNames(market, 1))).size).toBe(1);
+
+    // The same sellers as ids, page by page in id order.
+    const reader = new PrismaApprovedSellersReader(db.service);
+    const pages: Id<'Seller'>[] = [];
+    let page: readonly Id<'Seller'>[];
+    do {
+      const after = pages.at(-1) ?? null;
+      page = await inUnit(() => reader.page(market, { after, limit: 2 }));
+      pages.push(...page);
+    } while (page.length === 2);
+    expect(pages).toEqual([...names.keys()]);
   });
 
   it('sellerSummaries carries minimumOrder: null, Money, or no key; a stored currency of another Market has no key', async () => {

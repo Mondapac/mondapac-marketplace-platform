@@ -71,7 +71,6 @@ const SETTINGS: TaxSettings = {
   ],
   currency: 'AUD',
   yearStartMonth: 7,
-  invoiceLimits: null,
   proposals: [],
   secondAdmins: 2,
 };

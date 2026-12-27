@@ -122,4 +122,3 @@ admin:/settings/storefront/site-search
 admin:/settings/storefront/social-media
 admin:/settings/support
 admin:/settings/tax/rates
-admin:/settings/wallet

@@ -56,8 +56,7 @@ export function OwnRegistrationSection({
   readonly onReload: () => void;
 }) {
   const t = useTranslations('tax-settings.own');
-  const errors = useTranslations('tax.error');
-  const { dayText, stepText, nameOf } = useOwnWords();
+  const { dayText, errorOf, stepText, nameOf } = useOwnWords();
 
   const body = (own: OwnRegistrations) => {
     const { draft, periods, history, status } = own;
@@ -98,7 +97,7 @@ export function OwnRegistrationSection({
               <p className="m-0 text-sm text-fg-muted">{stepText(draft.prepared)}</p>
               <p className="m-0 text-sm text-fg-muted">{t('prepared-about')}</p>
               {canManage && draft.blockedBy !== null ? (
-                <p className="m-0 text-sm text-fg-muted">{errors(blockedText(draft.blockedBy))}</p>
+                <p className="m-0 text-sm text-fg-muted">{errorOf(blockedText(draft.blockedBy))}</p>
               ) : null}
             </div>
             {canManage ? (
@@ -137,7 +136,7 @@ export function OwnRegistrationSection({
                   ) : null}
                   {canManage && index === 0 && draft === null && period.blockedBy !== null ? (
                     <p className="m-0 text-sm text-fg-muted">
-                      {errors(blockedText(period.blockedBy))}
+                      {errorOf(blockedText(period.blockedBy))}
                     </p>
                   ) : null}
                 </div>

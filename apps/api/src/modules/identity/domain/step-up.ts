@@ -27,6 +27,8 @@ export const STEP_UP_ACTION_KEYS = [
   'certification.type.self-approve',
   'commission-payouts.commission-rate.edit',
   'commission-payouts.dispute.attribute',
+  'commission-payouts.market-commission.cancel',
+  'commission-payouts.market-commission.schedule',
   'commission-payouts.payout-hold.place',
   'commission-payouts.payout-hold.release',
   'commission-payouts.payout-terms.edit',
@@ -85,6 +87,8 @@ export const STEP_UP_ACTION_KEYS = [
   'settings.business-details.change',
   'settings.content.change',
   'settings.food-data.change',
+  'settings.law-rule.cancel',
+  'settings.law-rule.schedule',
   'settings.offer-review-emergency-stop.change',
   'settings.offer-review.change',
   'settings.order-acceptance.change',
@@ -108,6 +112,9 @@ export const STEP_UP_ACTION_KEYS = [
   'wallet.credit.approve',
   'wallet.credit.issue',
   'wallet.credit.spend',
+  'wallet.limit.approve',
+  'wallet.limit.cancel',
+  'wallet.limit.change',
   'wallet.settings.change',
 ] as const;
 

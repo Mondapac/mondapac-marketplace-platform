@@ -1,3 +1,4 @@
+import { PLATFORM_DISCOUNT_TAX } from '../../src/modules/ordering/domain/discounts';
 import { money, ok, Temporal } from '@mondapac/shared-kernel';
 import { testReference } from '../support/ordering-fakes';
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
@@ -1110,6 +1111,24 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
     expect(await insertSeller(0, 'threshold')).toBe(CHECK);
     expect(await insertSeller(500, 'membership')).toBe(CHECK);
     expect(await insertSeller(500, '')).toBe(CHECK);
+  });
+
+  it('keeps the rule the tax of a discount the platform pays was worked out under', async () => {
+    const stored = async (order: OrderState) => {
+      await value(market, () => repository.insert(market, order));
+      return (await value(market, () => repository.findById(market, order.id)))
+        ?.platformDiscountTax;
+    };
+    for (const rule of PLATFORM_DISCOUNT_TAX) {
+      expect(await stored({ ...newOrder(), platformDiscountTax: rule })).toBe(rule);
+    }
+    const plain = newOrder();
+    expect(await stored(plain)).toBeUndefined();
+    await expect(
+      owner.query(`UPDATE ordering.orders SET platform_discount_tax = 'maybe' WHERE id = $1`, [
+        plain.id,
+      ]),
+    ).rejects.toMatchObject({ code: CHECK });
   });
 
   it("lists the Market's expired unpaid orders for the safety sweep, oldest expiry first (package T2)", async () => {

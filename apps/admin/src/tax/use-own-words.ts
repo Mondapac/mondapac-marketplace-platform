@@ -4,8 +4,13 @@ import type { AnswerStep } from './answers-types.ts';
 import { ownStatusOf, type OwnPeriod } from './own-registration-types.ts';
 import { marketDay } from './rates.ts';
 
-/** Refusals whose words in `tax.error` speak of the tax rates. */
-const OWN_WORDS: ReadonlySet<string> = new Set(['invalid', 'changed', 'start-invalid']);
+/** Refusals whose words in `tax.error` speak of the tax rates or the rules. */
+const OWN_WORDS: ReadonlySet<string> = new Set([
+  'invalid',
+  'changed',
+  'start-invalid',
+  'second-admin-no-step',
+]);
 
 /** The words the parts of Mondapac's own registration share. */
 export function useOwnWords() {
