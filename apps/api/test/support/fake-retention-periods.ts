@@ -37,6 +37,10 @@ export class FakeRetentionPeriods implements RetentionPeriods {
     return Promise.resolve(this.down || this.held.has(rule) ? null : this.values[rule]);
   }
 
+  mustKeep(_context: CallContext, rule: RetentionRule): Promise<boolean> {
+    return Promise.resolve(this.down || this.held.has(rule));
+  }
+
   inForce<R extends RetentionRule>(_context: CallContext, rule: R) {
     return Promise.resolve(
       this.down

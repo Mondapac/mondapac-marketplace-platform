@@ -28087,9 +28087,9 @@
       "seller-applications": {
         "name": "How long applications of sellers are kept",
         "records": "Applications of sellers never approved",
-        "about": "The file of a seller who was never approved, counted from the last work on it. Its clean-up is switched off on this platform now, so nothing is deleted yet.",
-        "effect": "Files are kept longer once the clean-up is switched on.",
-        "effect-shorter": "Once the clean-up is switched on, files older than this are deleted for good. This cannot be undone.",
+        "about": "The file of a seller who was never approved, counted from the last work on it. After that, the file, its product drafts and the account are deleted. A file whose GST answer an admin confirmed is kept.",
+        "effect": "A longer time keeps files that are not deleted yet.",
+        "effect-shorter": "From the start, files older than this are deleted for good. This cannot be undone.",
         "too-early": "Keeping applications for a shorter time needs {days, plural, one {# day} other {# days}} of notice. The earliest it can start is {day}."
       },
       "area-waiting-list": {
@@ -28443,7 +28443,6 @@
       "about": "A hold stops the clean-up of all records of one kind. While it is on, the clean-up deletes none of them, whatever the rule says. Use it when a court, an authority or a dispute needs them. What a person asks to have deleted is still deleted.",
       "on": "The clean-up deletes nothing.",
       "off": "The clean-up follows the rule.",
-      "off-clean-up": "The clean-up is switched off on this platform, so nothing is deleted.",
       "ending": "The hold ends on {at}. The clean-up deletes nothing before that.",
       "history": "Legal hold decisions",
       "ending-word": "Ending",
@@ -28460,7 +28459,6 @@
       "keep-done": "{name}: the hold stays on.",
       "end-title": "End the legal hold: {name}?",
       "end-body": "The clean-up starts again 30 days from now. It then deletes everything the rule no longer keeps, for good. Until then you can put the hold back.",
-      "end-body-clean-up": "The hold ends 30 days from now. The clean-up of these records is switched off on this platform. If it is switched on after the hold ends, it deletes everything the rule no longer keeps, for good.",
       "end-confirm": "End hold",
       "end-done": "{name}: the hold ends in 30 days.",
       "reason-help": "Say why, for example which case or which letter it follows. Do not write personal details.",

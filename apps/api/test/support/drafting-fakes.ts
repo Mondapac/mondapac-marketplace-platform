@@ -12,7 +12,7 @@ import type { AccessState } from '../../src/modules/sellers/domain/seller-status
 export class FakeDrafting {
   /** What `identity` says; null: it does not know the seller. */
   access: AccessState | null = 'approved';
-  /** The stack's switch (`SELLER_DRAFTING_BEFORE_APPROVAL`). */
+  /** The switch of the Market and the stack. */
   on = true;
   /** The revision sent last, or null when the seller never submitted. */
   latest: Pick<BusinessFileRevision, 'kind' | 'status' | 'operatingTimezone'> | null = null;
@@ -32,7 +32,7 @@ export class FakeDrafting {
         return Promise.resolve(this.access);
       },
     } as unknown as SellerAccessReader,
-    draftingSwitch: Object.defineProperty({ on: true }, 'on', { get: () => this.on }),
+    draftingSwitch: { isOpenIn: () => this.on },
     revisions: {
       findApproved: () =>
         this.revisionsDown

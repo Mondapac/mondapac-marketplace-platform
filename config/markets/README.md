@@ -189,9 +189,10 @@ but cannot take seller addresses. It starts with what slices 1 and 2 need; later
   last days the next 12 months are worked out from). Left out, nobody is told. **A starting value only**, as above.
 - `applicationRetention` (optional; ADR-0071): how many whole months without any work the application of a seller
   that was never approved is kept: `unfinishedMonths` and `rejectedMonths`, each 1 to 84 (AU 6 and 12). A starting
-  value only, as above. `purge` says whether `sellers.purge-abandoned-files` deletes them after that. **It is
-  `false` in every Market.** What must be true first: docs/modules/sellers/notes.md, "The purge of abandoned
-  applications".
+  value only, as above. `purge` says whether `sellers.purge-abandoned-files` deletes them after that, for good.
+  **It is `true` in AU and ZZ.** It also opens drafting before approval: without the clean-up nothing would ever
+  delete what a seller that is never approved saved. What must be true before another Market sets it:
+  docs/modules/sellers/notes.md, "The purge of abandoned applications".
 - `areaWaitingList` (optional; seller sign-up journey PR 1.4): the storefront pages the mails of the sellers' waiting
   list open, `listPage` (`/sell/waiting-list`) and `signUpPage` (`/sell`), whole URLs of the Market's storefront
   origin. Left out, the Market has no waiting list and its routes answer 503. How long an address is kept is the

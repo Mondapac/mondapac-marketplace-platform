@@ -382,6 +382,7 @@
       "listPage": "https://storefront.zz.test/sell/waiting-list",
       "signUpPage": "https://storefront.zz.test/sell"
     },
+    "applicationRetention": { "unfinishedMonths": 4, "rejectedMonths": 9, "purge": true },
     "taxRegistrationGate": { "enforced": false, "difference": "warn" },
     "storeHours": {
       "periodsPerDayMax": 4,

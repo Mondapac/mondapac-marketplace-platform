@@ -66,7 +66,7 @@ describe('loadAppConfig', () => {
       aiKillSwitch: false,
       storefrontIndexing: { ceiling: 'off', sampleData: true },
       seedJobsOff: [],
-      sellerDraftingBeforeApproval: false,
+      sellerDraftingBeforeApproval: true,
       fakeTestFleetWebhookSecret: null,
       assistantModels: {
         apiKeys: {},
@@ -289,28 +289,24 @@ describe('loadAppConfig', () => {
   });
 
   describe('drafting before approval (SELLER_DRAFTING_BEFORE_APPROVAL, ADR-0071)', () => {
-    const on = { HOSTED_MARKETS: 'AU', SELLER_DRAFTING_BEFORE_APPROVAL: 'on' };
+    const value = (more: Record<string, string>) =>
+      loadAppConfig({ HOSTED_MARKETS: 'AU', ...more }).sellerDraftingBeforeApproval;
 
-    it('is off when unset or off, and on only when asked for in development and test', () => {
-      expect(loadAppConfig({ HOSTED_MARKETS: 'AU' }).sellerDraftingBeforeApproval).toBe(false);
-      expect(
-        loadAppConfig({ ...on, SELLER_DRAFTING_BEFORE_APPROVAL: 'off' })
-          .sellerDraftingBeforeApproval,
-      ).toBe(false);
-      for (const NODE_ENV of ['development', 'test']) {
-        expect(loadAppConfig({ ...on, NODE_ENV }).sellerDraftingBeforeApproval).toBe(true);
+    it('is left to the Market unless it is off, in every environment', () => {
+      for (const env of [{}, { NODE_ENV: 'test' }, { NODE_ENV: 'development' }] as Record<
+        string,
+        string
+      >[]) {
+        expect(value(env)).toBe(true);
+        expect(value({ ...env, SELLER_DRAFTING_BEFORE_APPROVAL: 'on' })).toBe(true);
+        expect(value({ ...env, SELLER_DRAFTING_BEFORE_APPROVAL: 'off' })).toBe(false);
       }
     });
 
-    it('fails boot in production, without an explicit NODE_ENV and on any other value', () => {
-      const refused = /SELLER_DRAFTING_BEFORE_APPROVAL: refused unless NODE_ENV/;
-      expect(() => loadAppConfig({ ...on, NODE_ENV: 'production', CLAMD_HOST: 'clamav' })).toThrow(
-        refused,
+    it('fails boot on any other value', () => {
+      expect(() => value({ SELLER_DRAFTING_BEFORE_APPROVAL: 'yes' })).toThrow(
+        /SELLER_DRAFTING_BEFORE_APPROVAL/,
       );
-      expect(() => loadAppConfig(on)).toThrow(refused);
-      expect(() =>
-        loadAppConfig({ ...on, NODE_ENV: 'test', SELLER_DRAFTING_BEFORE_APPROVAL: 'yes' }),
-      ).toThrow(/SELLER_DRAFTING_BEFORE_APPROVAL/);
     });
   });
 

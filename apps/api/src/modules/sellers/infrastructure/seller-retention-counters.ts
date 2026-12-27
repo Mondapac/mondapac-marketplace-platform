@@ -50,7 +50,7 @@ export function registerSellerRetentionCounters(deps: {
     );
     return counted.ok ? counted.value : null;
   });
-  // Which applications are due depends on what identity, catalog and pricing say of each: not counted.
+  // Which applications are due depends on what identity, catalog, pricing and certification say of each: not counted.
   counters.register('seller-applications', ({ market }) =>
     Promise.resolve(
       markets.get(market.marketId).sellers?.applicationRetention?.purge === true ? null : 0,

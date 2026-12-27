@@ -198,6 +198,7 @@ import {
   type TaxReasonCipher,
   type TaxRegistrationStore,
 } from '../application/ports/tax-registration.store';
+import { MarketDraftingSwitch } from './market-drafting-switch';
 import { MarketConfigBuyingGatePolicy } from './market-config-buying-gate-policy';
 import { PrismaBuyingGateReader } from './prisma-buying-gate.reader';
 import { PrismaBuyingGateStateRepository } from './prisma-buying-gate-states.repository';
@@ -492,10 +493,9 @@ export const sellerProviders: readonly FactoryProvider[] = [
   },
   {
     provide: DRAFTING_SWITCH,
-    inject: [APP_CONFIG],
-    useFactory: (config: AppConfig): DraftingSwitch => ({
-      on: config.sellerDraftingBeforeApproval,
-    }),
+    inject: [MarketRegistry, APP_CONFIG],
+    useFactory: (markets: MarketRegistry, config: AppConfig): DraftingSwitch =>
+      new MarketDraftingSwitch(markets, config.sellerDraftingBeforeApproval),
   },
   {
     // The local stand-in of the sellers stack secret refuses production (data design 4.4; K1).

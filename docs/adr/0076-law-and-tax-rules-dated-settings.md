@@ -71,7 +71,8 @@ in Market configuration).
 1. How long records are kept is a rule each: `tax-status-evidence`, `seller-applications`, `area-waiting-list`, `email-mark`, `sign-in-records`,
    `unverified-accounts`, `behaviour`, `diet-reports`. The clean-ups ask through a port in `platform/`, because `identity`
    imports no module, and again before every batch.
-2. A **legal hold** on one of them stops its clean-up and leaves the rule alone. Only the statement, file or account
+2. A **legal hold** on one of them stops its clean-up and leaves the rule alone. A clean-up that would take such records
+   with it keeps what holds them (an application with GST evidence). Only the statement, file or account
    that is being deleted at that moment still goes. Its end starts 30 days after it is
    decided, like a shorter period. Decisions are rows that are only added; anything unreadable counts as on hold.
 3. A hold is about the clean-ups. What a person asks to have erased is erased.

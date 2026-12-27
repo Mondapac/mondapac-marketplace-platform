@@ -449,8 +449,8 @@ const envSchema = z.object({
   // Only `anthropic-api`; refused (boot fails) unless NODE_ENV is explicitly development or test.
   AI_TEST_ROUTES: z.string().max(100).optional(),
   // Drafting before approval (ADR-0071 decision 2): a seller whose application was sent may prepare
-  // its hours, store description and logo while it waits. Off unless `on`; refused (boot fails)
-  // unless NODE_ENV is explicitly development or test, until the purge also covers these drafts.
+  // its first products, hours, store description and logo while it waits, in every Market whose purge of
+  // abandoned applications is on. `off` closes that on the whole stack.
   SELLER_DRAFTING_BEFORE_APPROVAL: z.enum(['on', 'off']).optional(),
   // Social sign-in: the Google OAuth client of this stack (Google Cloud console, "Web
   // application"). Both or neither; unset: Google sign-in is off in every Market. The secret is a
@@ -654,8 +654,8 @@ export interface AppConfig {
    */
   readonly seedJobsOff: readonly string[];
   /**
-   * `SELLER_DRAFTING_BEFORE_APPROVAL` (ADR-0071 decision 2): whether a waiting seller may prepare its
-   * store. Development and test only; false in production and when unset.
+   * `SELLER_DRAFTING_BEFORE_APPROVAL` (ADR-0071 decision 2): false only when it is `off`, which
+   * closes drafting for waiting sellers on this stack. Else the Market's purge decides.
    */
   readonly sellerDraftingBeforeApproval: boolean;
   /**
@@ -1528,16 +1528,6 @@ export function loadAppConfig(env: Record<string, string | undefined>): AppConfi
   issues.push(...seedJobsOff.issues);
   if (
     parsed.success &&
-    parsed.data.SELLER_DRAFTING_BEFORE_APPROVAL === 'on' &&
-    env.NODE_ENV !== 'development' &&
-    env.NODE_ENV !== 'test'
-  ) {
-    issues.push(
-      'SELLER_DRAFTING_BEFORE_APPROVAL: refused unless NODE_ENV is explicitly development or test (ADR-0071; first: a retention period for the purge of these drafts)',
-    );
-  }
-  if (
-    parsed.success &&
     parsed.data.FAKE_TEST_FLEET_WEBHOOK_SECRET !== undefined &&
     env.NODE_ENV !== 'development' &&
     env.NODE_ENV !== 'test'
@@ -1593,7 +1583,7 @@ export function loadAppConfig(env: Record<string, string | undefined>): AppConfi
       sampleData: parsed.data.STOREFRONT_SAMPLE_DATA === 'on',
     }),
     seedJobsOff: Object.freeze([...seedJobsOff.names]),
-    sellerDraftingBeforeApproval: parsed.data.SELLER_DRAFTING_BEFORE_APPROVAL === 'on',
+    sellerDraftingBeforeApproval: parsed.data.SELLER_DRAFTING_BEFORE_APPROVAL !== 'off',
     fakeTestFleetWebhookSecret: parsed.data.FAKE_TEST_FLEET_WEBHOOK_SECRET ?? null,
     marketConfigDirs: Object.freeze([path.resolve(parsed.data.MARKET_CONFIG_DIR)]),
     serviceAreaConfigDirs: Object.freeze([path.resolve(parsed.data.SERVICE_AREA_CONFIG_DIR)]),

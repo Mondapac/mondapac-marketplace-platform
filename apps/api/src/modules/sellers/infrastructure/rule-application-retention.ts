@@ -13,15 +13,18 @@ import type {
 export class RuleApplicationRetention implements ApplicationRetentionPolicy {
   constructor(
     private readonly markets: MarketRegistry,
-    private readonly periods: Pick<RetentionPeriods, 'toDeleteBy'>,
+    private readonly periods: Pick<RetentionPeriods, 'toDeleteBy' | 'mustKeep'>,
   ) {}
 
   async retentionOf(context: CallContext): Promise<ApplicationRetention | null> {
     const { sellers } = this.markets.get(context.market.marketId);
     if (sellers?.applicationRetention?.purge !== true) return null;
     const kept = await this.periods.toDeleteBy(context, 'seller-applications');
-    return kept === null
-      ? null
-      : { unfinished: kept.unfinishedMonths, rejected: kept.rejectedMonths };
+    if (kept === null) return null;
+    return {
+      unfinished: kept.unfinishedMonths,
+      rejected: kept.rejectedMonths,
+      evidenceHeld: await this.periods.mustKeep(context, 'tax-status-evidence'),
+    };
   }
 }

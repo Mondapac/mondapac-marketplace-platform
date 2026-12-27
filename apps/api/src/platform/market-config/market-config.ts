@@ -1453,8 +1453,8 @@ const sellersSchema = z
      * (sellers design 8.4; ADR-0071), until the law and tax rule `seller-applications` (ADR-0076) has a
      * version in force. `unfinishedMonths`: never sent, withdrawn, or sent back for changes.
      * `rejectedMonths`: finally rejected. 1 to 84, the limits of the rule.
-     * `purge` switches `sellers.purge-abandoned-files` on, which deletes them for good; it stays off
-     * until its conditions are met (docs/modules/sellers/notes.md). Left out: no period and no purge.
+     * `purge` switches `sellers.purge-abandoned-files` on, which deletes them for good, and with it
+     * drafting before approval (conditions: docs/modules/sellers/notes.md). Left out: no period and neither.
      */
     applicationRetention: z
       .strictObject({

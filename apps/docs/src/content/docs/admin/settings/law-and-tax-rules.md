@@ -25,7 +25,7 @@ Some numbers are not ours to choose: a law or the tax adviser sets them. They st
 | **Tax invoice limits** | From which order total a tax invoice is needed, and from which total it names the buyer | The second limit, once [invoices](/admin/accounting/invoices-of-an-order/) are switched on. The first one changes nothing: every sale gets an invoice |
 | **First month of the tax year** | The month the tax year starts in | Shown in **Tax settings**. The tax reports are not built |
 | **How long GST evidence is kept** | How many days we keep the files a seller sent as proof of a GST status, after the period they prove | Yes. Older files are deleted for good |
-| **How long applications of sellers are kept** | How many months we keep the file of a seller who was never approved: one number for unfinished applications, one for rejected ones | Not yet. This clean-up is switched off, so nothing is deleted |
+| **How long applications of sellers are kept** | How many months we keep the file of a seller who was never approved: one number for unfinished applications, one for rejected ones. Counted from the last work on it | Yes. After that the file, its product drafts, photos and certificates, and the account are deleted for good. A file whose GST answer an admin confirmed is kept |
 | **How long the seller waiting list is kept** | How many months we keep the email address of a person who asked to hear when their area opens to sellers, counted from the day they confirmed it. It goes sooner when the area opens or the person leaves | Yes, once seller sign-up is open |
 | **How long the email mark of a deleted account is kept** | How many days we remember, in a form nobody can read back, that an address had an account. It stops a second welcome reward | Yes, for accounts deleted from the start of the rule on |
 | **How long sign-in records are kept** | How many days we keep when and from where an account signed in | Yes |
@@ -138,6 +138,8 @@ A court, an authority or a dispute can need records that the platform would soon
 3. Select **Put on hold** and enter your two-step code.
 
 To end it, turn the switch off, write a reason and enter your code. The clean-up starts again 30 days later. Until then the switch says **Ending** and nothing is deleted. To keep the hold, turn the switch on and confirm. The other admins who can change rules get a notice of each decision. Every decision stays in the list below the switches.
+
+A hold on GST evidence also keeps the applications of sellers that have such files, because deleting the application would delete the files too.
 
 A hold does not stop what a person asks for. If a buyer deletes their account, their details are still deleted.
 

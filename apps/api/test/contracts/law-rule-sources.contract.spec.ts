@@ -17,7 +17,8 @@ const STARTING_KEYS = new RegExp(
 );
 /** Where the key is declared, where it becomes a starting value, and pages that show the rule in force. */
 const MAY_NAME = [
-  // These two read its `purge` switch only.
+  // These three read its `purge` switch only.
+  'modules/sellers/infrastructure/market-drafting-switch.ts',
   'modules/sellers/infrastructure/rule-application-retention.ts',
   'modules/sellers/infrastructure/seller-retention-counters.ts',
   'modules/settings/application/tax-settings.ts',
