@@ -812,6 +812,7 @@
   { "name": "identity.seller-access-of-system", "rule": "system" },
   { "name": "identity.seller-last-activity", "rule": "system" },
   { "name": "identity.seller-member-accounts", "rule": "system" },
+  { "name": "identity.seller-owners-second-factor", "rule": "system" },
   { "name": "identity.seller-sign-ups-started-since", "rule": "system" },
   { "name": "identity.send-credit-confirmation-mail", "rule": "system" },
   { "name": "identity.send-email-change-requested-mail", "rule": "system" },
@@ -1627,6 +1628,7 @@
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"
   },
+  { "name": "sellers.business-recheck", "rule": "system" },
   { "name": "sellers.carrier-pickup", "rule": "system" },
   { "name": "sellers.close-decision", "rule": "system" },
   { "name": "sellers.create-seller-file", "rule": "system" },

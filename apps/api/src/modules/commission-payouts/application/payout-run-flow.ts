@@ -710,6 +710,8 @@ async function whyVoid(
         return 'voided.account-not-ready';
       case 'second-factor-required':
         return 'voided.second-factor';
+      case 'business-id-recheck':
+        return 'voided.business-id-recheck';
       default:
         return 'voided.access';
     }

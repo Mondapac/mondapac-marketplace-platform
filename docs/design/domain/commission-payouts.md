@@ -266,8 +266,8 @@ At the seller's slot, the worker instructs a transfer only when, in addition to 
 | # | Condition | Source | On failure |
 |---|---|---|---|
 | 4 | The connected account can receive transfers, and the VER-10 waiting period after an account change has passed | `payments.payoutReadiness(system, ids)` (`{ready}` only, SMR item 1; P-e); `payments` refuses an instruction during the waiting period (definite code `payments.transfer.cooling-off`, Ali PC) | No payout; money stays held (Q3); seller sees `payout.blocked.account-not-ready` |
-| 5 | The Seller Owner has an active second factor (ADR-0018 decision 5) | `identity` facade (ID-3, new) | `payout.blocked.second-factor-required` |
-| 6 | The business identifier re-check before payouts are enabled is done | `sellers` facade (S-e, new). Ruled (Ali Q-A6): a `sellers` fact, not Stripe KYC; a missing answer = `false` (blocks) | `payout.blocked.business-id-recheck` |
+| 5 | Every active Seller Owner has an active second factor (ADR-0018 decision 5); no owner found = blocks | `identity` contract `SELLER_OWNER_SECOND_FACTOR` (ID-3, built in accounting 1.7) | `payout.blocked.second-factor-required` |
+| 6 | The business identifier re-check before payouts are enabled is done | `sellers` contract `SELLER_BUSINESS_RECHECK` (S-e, built in accounting 1.7): the register's latest answer about the approved number is "active", at most `min(2 x maxResultAgeDays, 60 days)` old, and nothing definite speaks against it. Ruled (Ali Q-A6): a `sellers` fact, not Stripe KYC. A missing answer skips the seller with an error log, a failed read also alerts; a Market without a register blocks with a live key | `payout.blocked.business-id-recheck` |
 | 7 | Transfer amount > 0 and ≥ the terms' `minimumAmount`, else money accumulates (Hadi; AC "minimum") | `PayoutPlanner` | `below-minimum`; cursor advances, items stay |
 | 8 | The seller's access state is `approved` (synchronous batch call, no cache, error = do not instruct; Ali G1-r5) and no `SELLER_SUSPENDED` hold, re-checked inside the write unit (SMR M3) | `sellers.accessStatesForPayout` (restricted file `sellers.payout-access.ts`) + own holds | Whole batch not instructed |
 | 9 | MANUAL: an admin approved this payout with this amount | `Payout.approval` | Stays `AWAITING_APPROVAL`; alert after `manualApprovalAlertHours` |
@@ -408,8 +408,8 @@ Proposal: seller side, `earnings.view` to Store Manager and Bookkeeper (Seller O
 | P-i | `payments` | `dailyTotalsOf(system, {from, to})`: `payments`' own facts (captured, refunded, transferred, reversed, fees, dispute withdrawals); C-P computes the instants and maps the facts to its chart of accounts | Ruled, Ali PC |
 | S-c | `sellers` | `accessStatesForPayout` (restricted file; SMR item 2) | Approved SMR |
 | — | `sellers` | `sellerSummaries` (zone, provisional flag; display name for admin lists) | Exists |
-| S-e | `sellers` | Business-identifier re-check done before payouts: `payoutPrerequisitesOf(system, ids)` → `{businessIdRechecked: boolean}`; a missing answer = `false` | **New; sellers mini-review** (Ali Q-A6: a `sellers` fact) |
-| ID-3 | `identity` | `sellerOwnerSecondFactorActive(system, sellerIds)` → boolean per seller (no personal data) | **New; identity mini-review (Mohammad → Hassan → Ali), before C-P slice 5** |
+| S-e | `sellers` | Business-identifier re-check done before payouts: `businessRechecksOf(system, ids)` → `done`, `not-done` or `no-register` per seller; a missing answer never pays | Built (accounting 1.7; Ali Q-A6: a `sellers` fact) |
+| ID-3 | `identity` | `ownersSecured(system, sellerIds)` → boolean per seller (no personal data) | Built (accounting 1.7) |
 | — | `identity` | `seller-access-suspended.v1`, `-reinstated.v1` | Exists |
 | — | `platform` | `MarketConfig.legalEntity` (PL-1), `commissionPayouts` config section (new key, shared-file PR), `Clock`, outbox/inbox, scheduler, advisory lock, audit writer, permission registry | PL-1 pending; section key new |
 

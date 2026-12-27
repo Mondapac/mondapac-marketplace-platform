@@ -58,7 +58,8 @@ const taxColumns = ({ registered, registeredFrom }: RegisterTaxAnswer) => ({
   registerRegisteredFrom: registeredFrom === null ? null : fromLocalDate(registeredFrom),
 });
 
-function checkOf(row: Row): RegisterCheck {
+/** The stored row as the domain knows it; a row that breaks the rules throws. */
+export function registerCheckOf(row: Row): RegisterCheck {
   // The CHECK keeps it >= 1; a value outside it is a fault of the data, never a version to trust.
   if (!Number.isSafeInteger(row.comparedFileVersion) || row.comparedFileVersion < 1) {
     throw new StoredRegisterCheckError('compared_file_version');
@@ -90,7 +91,7 @@ function checkOf(row: Row): RegisterCheck {
   };
 }
 
-const COLUMNS = {
+export const REGISTER_CHECK_COLUMNS = {
   outcome: true,
   mismatches: true,
   definiteNegativeAt: true,
@@ -136,9 +137,9 @@ export class PrismaRegisterCheckRepository implements RegisterCheckRepository {
           identifierIndex: Uint8Array.from(index),
         },
       },
-      select: COLUMNS,
+      select: REGISTER_CHECK_COLUMNS,
     });
-    return row === null ? null : checkOf(row);
+    return row === null ? null : registerCheckOf(row);
   }
 
   async record(
@@ -205,9 +206,9 @@ export class PrismaRegisterCheckRepository implements RegisterCheckRepository {
     }
     const stored = await transaction.sellersRegisterCheck.findUniqueOrThrow({
       where: { marketId: market.marketId, marketId_sellerId_identifierIndex: key },
-      select: COLUMNS,
+      select: REGISTER_CHECK_COLUMNS,
     });
-    return checkOf(stored);
+    return registerCheckOf(stored);
   }
 
   async log(
@@ -243,7 +244,7 @@ export class PrismaRegisterCheckRepository implements RegisterCheckRepository {
       take: limit,
     });
     return rows.map((row) => {
-      const { outcome, checkedBy } = checkOf({
+      const { outcome, checkedBy } = registerCheckOf({
         ...row,
         mismatches: [],
         definiteNegativeAt: null,

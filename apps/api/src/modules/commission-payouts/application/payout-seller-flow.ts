@@ -51,6 +51,7 @@ const LASTING_REASONS: readonly BlockReason[] = [
   'cooling-off',
   'payouts-paused',
   'second-factor-required',
+  'business-id-recheck',
 ];
 
 /** The signed-in seller's estimated next payout. An estimate, not a promise. */

@@ -1,7 +1,7 @@
 ---
 title: Earnings
 description: Follow your money from the sale to the payout.
-reviewed: 2026-12-26
+reviewed: 2026-12-27
 covers:
   - seller:/earnings
 sources:
@@ -82,4 +82,5 @@ Your own commission is on the page of each offer. If tax is added to the commiss
 | "Your payout is waiting for a check by Mondapac."                   | We check the first payout of every store, and large payouts | Wait. We contact you if we need something                                   |
 | "You changed your bank account recently."                           | Payouts wait for a time after a change, to protect you | Wait until the day shown. If you did not change it, contact Mondapac at once     |
 | "The store owner needs two-step sign-in on before payouts can be sent." | The owner's account is not protected yet         | The owner turns it on under [Security](/seller/settings/profile-and-security/)     |
+| "We are checking your business number again before we send your payout." | We look up your ABN in the business register regularly, and we have no recent answer that it is active | Check that your ABN is active in the business register. If this takes more than a few days, contact Mondapac |
 | A payout with the status **Failed**                                 | The bank did not accept it                           | We contact you. Check your bank account on Stripe                                  |

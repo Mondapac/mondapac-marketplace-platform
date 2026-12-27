@@ -44,6 +44,7 @@ const BLOCK_REASONS = [
   'payouts-paused',
   'zone-missing',
   'second-factor-required',
+  'business-id-recheck',
 ] as const;
 
 const dayLabel = (day: string, locale: string): string =>

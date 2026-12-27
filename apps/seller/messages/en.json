@@ -353,6 +353,7 @@
           "payouts-paused": "Payouts paused",
           "zone-missing": "Store time zone not set",
           "second-factor-required": "Two-step sign-in needed",
+          "business-id-recheck": "Business number being checked",
           "unknown": "Not on its way yet"
         }
       },
@@ -6712,6 +6713,7 @@
         "payouts-paused": "Payouts are paused for your store. Contact support if you need help.",
         "zone-missing": "Your store's time zone is not set, so payouts cannot be scheduled yet.",
         "second-factor-required": "The store owner needs two-step sign-in on before payouts can be sent.",
+        "business-id-recheck": "We are checking your business number again before we send your payout. Contact support if this takes more than a few days.",
         "unknown": "Your next payout is not on its way yet."
       },
       "block-short": {
@@ -6721,7 +6723,8 @@
         "cooling-off": "Bank account changed recently",
         "payouts-paused": "Payouts paused",
         "zone-missing": "Store time zone not set",
-        "second-factor-required": "Two-step sign-in needed"
+        "second-factor-required": "Two-step sign-in needed",
+        "business-id-recheck": "Business number being checked"
       }
     },
     "held": {

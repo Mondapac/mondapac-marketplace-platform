@@ -116,13 +116,13 @@ Design: G2 section 3.6 (state machine), 4.5 to 4.7 (planning, gate, run), 11 (re
 - The table guards: `instructing_at` and `abandoned_at` are written once, the transfer id only with
   instructing to instructed, and a payout can only be inserted as pending, awaiting-approval,
   instructing or settled-by-netting.
-- Against a non-test Stripe key the unwired prerequisites adapter answers `unavailable`: the run pays
-  nothing until a real second-factor / business-id adapter exists.
+- Two prerequisites are read for every seller before anything is made or sent: see "The two payout
+  prerequisites" below.
 
 **Open items** (also in the pull request)
 
-1. No facade for the owner's second factor or the business-id re-check; the adapter answers ok in
-   test mode (closed against the live provider). Hard gate before live money.
+1. (closed, accounting 1.7) The owner's second factor and the business-id re-check are real: see
+   "The two payout prerequisites" below.
 2. (closed, accounting 0.4) `lastBankChangeAt` comes from payments; `bankChangeKnown` is false when
    payments does not answer or the admin may not see payout accounts.
 3. Readiness shown to the seller comes from the cursor's last evaluation.
@@ -393,3 +393,30 @@ Every accounting list, badge and payout-run read was measured on large synthetic
 added, `dispute_cases (market_id, order_id)`: the seller filter, the store search and the order search
 of the Disputes list use it. The numbers, the indexes not added and the size at which to measure again:
 docs/design/data/commission-payouts.md 6.3.
+
+## The two payout prerequisites (accounting 1.7, 2026-12-27; design 4.6 conditions 5 and 6)
+
+`IdentitySellersPayoutPrerequisites` asks two restricted contracts, first the owner, then the business number:
+
+- **Second factor** (`SELLER_OWNER_SECOND_FACTOR`, identity): every active owner has an active, verified account
+  of that Market with an ACTIVE factor. No owner found is a no.
+- **Business number** (`SELLER_BUSINESS_RECHECK`, sellers): the register said "active" about the number of the
+  APPROVED revision, at most two rounds of the monthly check ago (`2 x maxResultAgeDays`, never over 60 days).
+  A stored definite negative is a no at any age. It reads stored answers only and never calls the register.
+
+| Answer | What the run does |
+| --- | --- |
+| Both yes | Goes on |
+| A clear no | Holds the seller (`second-factor-required`, `business-id-recheck`); voids an approved payout that was not sent |
+| A refused call or no answer about the seller | Skips the seller, error log `commission-payouts.prerequisites-unavailable`; an approved payout stays |
+| A read that throws, a corrupt row | The same, and PayoutAlert `run-failed` |
+| The Market has no register | Holds with a live Stripe key; goes on with a test key, where no money moves |
+
+- The checks are real with a test key as well: on a test stack the owner needs two-step sign-in to be paid.
+- They are not repeated between the instruction and the send of the same run, nor by the reconcile's first send.
+- A difference in the business name does not hold a payout: a person judged it at the approval.
+- **Before live payouts in Australia:** the register adapter (`registerLookup.adapter` is `none` in
+  `config/markets/AU.json`), its key, and the monthly check (tax PR 1.2, #2618). Without them every Australian
+  seller is held with `business-id-recheck`. An admin's manual check of the register does not count.
+- Deferred: FE-20261227-payout-name-mismatch-alert, FE-20261227-monthly-check-approved-number,
+  FE-20261227-unavailable-sellers-queue, FE-20261227-payout-wait-after-factor-reset.

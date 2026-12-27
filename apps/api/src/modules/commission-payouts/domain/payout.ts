@@ -97,6 +97,7 @@ export const OUTCOME_CODES = [
   'voided.access',
   'voided.account-not-ready',
   'voided.second-factor',
+  'voided.business-id-recheck',
   /** The Market's limit per transfer is not the one the split (or the approval) was made for. */
   'voided.limit-changed',
   /** The seller's payout account changed after the approval of a split. */
@@ -399,6 +400,7 @@ export const BLOCK_REASONS = [
   'payouts-paused',
   'zone-missing',
   'second-factor-required',
+  'business-id-recheck',
 ] as const;
 export type BlockReason = (typeof BLOCK_REASONS)[number];
 

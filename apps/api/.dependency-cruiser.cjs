@@ -46,6 +46,17 @@ const ASSISTANT_ADMIN_NOTICE_CONTRACT_FILE =
 // seller-tax-registration-contract-is-for-tax; ADR-0073 decision 2.1).
 const SELLER_TAX_REGISTRATION_CONTRACT_FILE =
   '^src/modules/sellers/contracts/seller-tax-registration\\.contract\\.ts$';
+// The two payout conditions other modules answer (commission-payouts design 4.6, conditions 5 and 6):
+// importable by the payout adapter and its provider file only.
+const OWNER_SECOND_FACTOR_CONTRACT_FILE =
+  '^src/modules/identity/contracts/seller-owner-second-factor\\.contract\\.ts$';
+const BUSINESS_RECHECK_CONTRACT_FILE =
+  '^src/modules/sellers/contracts/seller-business-recheck\\.contract\\.ts$';
+const PAYOUT_PREREQUISITE_READERS = [
+  '^src/modules/commission-payouts/infrastructure/identity-sellers-payout-prerequisites\\.ts$',
+  '^src/modules/commission-payouts/infrastructure/commission-payouts-providers\\.ts$',
+  '\\.spec\\.ts$',
+];
 
 // tax's adviser topics: may the platform's money be used for this yet (ADR-0073 decision 4)? Only the
 // readers below import it (rule tax-topics-contract-is-for-its-readers), each in its Nest module, its
@@ -691,6 +702,8 @@ module.exports = {
           CULTURE_DEMOTE_PORT_FILE,
           ASSISTANT_ADMIN_NOTICE_CONTRACT_FILE,
           SELLER_TAX_REGISTRATION_CONTRACT_FILE,
+          OWNER_SECOND_FACTOR_CONTRACT_FILE,
+          BUSINESS_RECHECK_CONTRACT_FILE,
           TAX_TOPICS_CONTRACT_FILE,
         ],
       },
@@ -794,6 +807,36 @@ module.exports = {
         ],
       },
       to: { path: SELLER_TAX_REGISTRATION_CONTRACT_FILE },
+    },
+    {
+      name: 'seller-business-recheck-contract-is-for-payouts',
+      comment:
+        "Only sellers and the payout adapter of commission-payouts (with its provider file) import sellers's " +
+        'answer whether the register confirms a business number ' +
+        '(commission-payouts design 4.6). No barrel exports it and no controller reaches it.',
+      severity: 'error',
+      from: {
+        pathNot: [
+          '^src/modules/sellers/(?!(?:contracts/)?index\\.ts$)',
+          ...PAYOUT_PREREQUISITE_READERS,
+        ],
+      },
+      to: { path: BUSINESS_RECHECK_CONTRACT_FILE },
+    },
+    {
+      name: 'seller-owner-second-factor-contract-is-for-payouts',
+      comment:
+        "Only identity and the payout adapter of commission-payouts (with its provider file) import identity's " +
+        'answer whether the owner of a store has a second factor ' +
+        '(commission-payouts design 4.6). No barrel exports it and no controller reaches it.',
+      severity: 'error',
+      from: {
+        pathNot: [
+          '^src/modules/identity/(?!(?:contracts/)?index\\.ts$)',
+          ...PAYOUT_PREREQUISITE_READERS,
+        ],
+      },
+      to: { path: OWNER_SECOND_FACTOR_CONTRACT_FILE },
     },
     {
       name: 'tax-is-only-for-its-callers',

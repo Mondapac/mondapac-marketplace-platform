@@ -30,17 +30,16 @@ export interface SellerPayoutAccess {
 export const SELLER_PAYOUT_ACCESS = Symbol('COMMISSION_PAYOUTS_SELLER_PAYOUT_ACCESS');
 
 /**
- * The checks of design 4.6 whose source does not exist yet: the seller owner's second factor and
- * the business-identifier re-check. No facade answers them today, so the bound adapter says
- * `ok` and this is an open item (see the pull request). When a facade exists the adapter answers
- * `second-factor-required` and the run holds the payout with that block reason.
+ * Conditions 5 and 6 of design 4.6: every owner of the seller has an active second factor (`identity`),
+ * and the business register confirmed the seller's number not long ago (`sellers`). The first that fails
+ * is the block reason. A failed read throws, so that the run alerts instead of skipping in silence.
  */
 export interface PayoutPrerequisites {
-  check(
-    context: CallContext,
-    sellerId: Id<'Seller'>,
-  ): Promise<'ok' | 'second-factor-required' | 'unavailable'>;
+  check(context: CallContext, sellerId: Id<'Seller'>): Promise<PrerequisiteAnswer>;
 }
+
+export type PrerequisiteAnswer =
+  'ok' | 'second-factor-required' | 'business-id-recheck' | 'unavailable';
 
 export const PAYOUT_PREREQUISITES = Symbol('COMMISSION_PAYOUTS_PAYOUT_PREREQUISITES');
 

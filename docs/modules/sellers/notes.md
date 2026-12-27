@@ -603,3 +603,11 @@ the first time and was first approved. Only for reporting's sign-up funnel: ids 
 - **Release.** The migration first (the sweep reads its table even while the switch is off), then API and worker, then both panels; the switch goes on only when
   every node and both panels run decision 3.8. **The words of the warning need john's approval before the release**, because no switch holds them back. A local Market copy
   under `.local/` is written again when the API starts; a copy made by hand that lacks the setting has the rule ON.
+
+## The business number before a payout (accounting 1.7, 2026-12-27)
+
+- `SELLER_BUSINESS_RECHECK.businessRechecksOf` (rule `system`, only for the payout run) reads the stored register answers
+  about the number of the APPROVED revision; it asks the register nothing. Rules: `domain/business-recheck.ts`.
+- An "active" answer counts for two rounds of the monthly check, 60 days at most, so a seller is not held on the days
+  the monthly check needs to get round. A definite negative counts at any age until a later "active".
+- `no-register` when the Market has no register; the payout side decides what that means.
