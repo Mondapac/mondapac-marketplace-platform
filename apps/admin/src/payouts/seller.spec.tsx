@@ -108,7 +108,7 @@ describe("the card of a seller's payout terms", () => {
     expect(dialog().queryByRole('button', { name: /Cancel/ })).toBeNull();
     press('Close');
     press('History');
-    expect(dialog().getByText('History of this seller’s payout terms')).toBeTruthy();
+    expect(dialog().getByText('This seller’s payout history')).toBeTruthy();
     expect(plain(screen.getByRole('dialog').textContent)).toContain('21 days, from 27 Jan 2027');
   });
 });

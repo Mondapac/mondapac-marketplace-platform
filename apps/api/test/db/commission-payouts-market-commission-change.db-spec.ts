@@ -273,11 +273,17 @@ describe.each(TEST_MARKETS)('a change of the commission in market %s (database)'
       );
     await sql.query('BEGIN');
     await lock(low);
-    const moving = inUnit(() => cursors.lookAgainAt(market, null, now.add({ hours: 1 }), now));
+    let attempts = 0;
+    const moving = inUnit(() => {
+      attempts += 1;
+      return cursors.lookAgainAt(market, null, now.add({ hours: 1 }), now);
+    });
     await new Promise((resolve) => setTimeout(resolve, 300));
     await lock(high);
     await sql.query('COMMIT');
     await moving;
+    // The unit of work would retry a deadlock and hide it.
+    expect(attempts).toBe(1);
     for (const sellerId of [low, high]) {
       expect(await inUnit(() => cursors.find(market, sellerId))).toMatchObject({ version: 3 });
     }

@@ -45,12 +45,15 @@ export interface SellerSettingRepository {
     limit: number,
   ): Promise<readonly SellerSettingVersion[]>;
 
-  /** Every waiting change of one setting: uncancelled, with a start after `now`; by seller. */
+  /**
+   * Every waiting change of one setting: uncancelled, with a start after `now`; by seller, each with the
+   * number it follows.
+   */
   waiting(
     market: MarketContext,
     setting: PayoutSetting,
     now: Temporal.Instant,
-  ): Promise<readonly SellerSettingVersion[]>;
+  ): Promise<readonly { readonly version: SellerSettingVersion; readonly before: number | null }[]>;
 
   /** Records that a version started; false when another run did. */
   recordStart(

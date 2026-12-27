@@ -21,6 +21,9 @@ const toInstant = (at: Date): Temporal.Instant =>
   Temporal.Instant.fromEpochMilliseconds(at.getTime());
 const toDate = (at: Temporal.Instant): Date => new Date(at.epochMilliseconds);
 
+/** Versions read by id in one statement. */
+const FOLLOWED_BATCH = 1_000;
+
 function toVersion(row: Row): SellerSettingVersion {
   const { setting, cancelledAt, cancelledBy, cancelReason } = row;
   if (!isPayoutSetting(setting)) throw new Error('commission-payouts.seller-setting-invalid');
@@ -153,7 +156,21 @@ export class PrismaSellerSettingRepository implements SellerSettingRepository {
       },
       orderBy: { sellerId: 'asc' },
     });
-    return rows.map(toVersion);
+    const followed = rows.flatMap(({ supersedesId }) =>
+      supersedesId === null ? [] : [supersedesId],
+    );
+    const numbers = new Map<string, number | null>();
+    for (let i = 0; i < followed.length; i += FOLLOWED_BATCH) {
+      const found = await this.prisma.tx(market).commissionPayoutsSellerSettingVersion.findMany({
+        where: { marketId: market.marketId, id: { in: followed.slice(i, i + FOLLOWED_BATCH) } },
+        select: { id: true, number: true },
+      });
+      for (const { id, number } of found) numbers.set(id, number === null ? null : Number(number));
+    }
+    return rows.map((row) => ({
+      version: toVersion(row),
+      before: numbers.get(row.supersedesId ?? '') ?? null,
+    }));
   }
 
   async recordStart(market: MarketContext, id: Id<'SellerSettingVersion'>, at: Temporal.Instant) {

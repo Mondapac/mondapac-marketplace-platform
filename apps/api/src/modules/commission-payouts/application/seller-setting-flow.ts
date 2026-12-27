@@ -514,6 +514,7 @@ async function reviewWhatStays(
     },
     note: reason,
     risk: 'high',
+    kept: true,
   });
   return review.ok ? ok(null) : review;
 }

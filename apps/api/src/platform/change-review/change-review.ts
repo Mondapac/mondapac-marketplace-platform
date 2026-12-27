@@ -43,9 +43,18 @@ export interface AppliedChange {
   readonly subjectKind: string;
   /** Which item of the kind changed (a setting code, a role id, ...); `[A-Za-z0-9._:-]`, 128 at most. */
   readonly subjectRef: string;
-  /** The values before and after the change (see `isChangeReviewValues`; never a secret). */
+  /**
+   * The values before and after the change (see `isChangeReviewValues`; never a secret). A module that
+   * cancels changes puts the change's `id` in `after`: {@link SystemRequestRecorder.closeReview} finds it by that.
+   */
   readonly before: ChangeReviewValues;
   readonly after: ChangeReviewValues;
+  /**
+   * The admin did not make this change: they cancelled a later one, and this value stays. They can neither
+   * decide the request nor withdraw it, because a withdrawal would undo what others decided. It is stored
+   * as `keptValue` in `after`, a name no module may use for a field of its own.
+   */
+  readonly kept?: true;
   /**
    * The admin's note from the save dialog, as received: checked here (1 to 500 characters), and
    * only when the area is reviewed in the Market (pass whatever the request carried, even none).

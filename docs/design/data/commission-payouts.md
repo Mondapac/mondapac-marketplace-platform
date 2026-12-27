@@ -396,13 +396,13 @@ One row per decision about a Market's commission value. Nothing here is in force
 - `notice_hours`: 0, 72 or 720, the wait the change needed; a CHECK holds that the start is at least that far from `created_at`. It is the
   proof of the wait, because what is worse for a seller also depends on the Market's changes.
 - Unique: one first version per Market, seller and setting; one uncancelled follower per version. The foreign key of `supersedes_id`
-  holds the Market, the seller and the setting. Index (`market_id`, `starts_at`) serves the jobs that look for starts.
+  holds the Market, the seller and the setting. Index (`market_id`, `starts_at`) serves the jobs that look for starts and the read of every waiting change of a setting.
 - **Backfill in the migration:** every value of `payout_terms_overrides` became a first version (in force from always), before the triggers exist,
   so these have no follower. The old table stays as history; the application lost its right to write it, so a node of the
   release before cannot change terms that nobody reads: its save fails.
 - `seller_setting_starts`: as `market_commission_starts` (3.16).
 - **Lock of a general change of the payout day or time:** it moves the cursors of all sellers of the Market forward, so it first locks
-  them in seller-id order (named statement `commission-payouts.lock-payout-cursors`), the order of 5.1. Two such changes, or one and a hold, wait and never deadlock.
+  them in seller-id order (named statement `commission-payouts.lock-payout-cursors`), the order of 5.1. Two such changes, or one and a hold, wait for each other. A cursor added in the same moment is the one exception; the unit of work retries it.
   Look again near 50,000 sellers.
 - The migration changes `market_commission_versions` last: every checkout reads that table and waits for the end of the transaction.
 - The migration back is refused once an admin decided anything with it.

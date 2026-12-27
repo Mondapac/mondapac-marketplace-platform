@@ -71,11 +71,11 @@ If one number is better and another is worse, the longer wait counts. If the day
 A seller can have payout terms of their own. Open the seller's page, then the tab **Money** and the card **Payout terms**. A value with the badge **Own value** belongs to this seller. The others are the general values of this page.
 
 1. Select **Change** in the row of the term.
-2. Turn on **Own value for this seller** and write the value. Turn it off to give the seller the general value again.
+2. Write the value for this seller. If the seller already has a value of their own, you can turn off **Own value for this seller** to give them the general value again.
 3. Select **Check change**. You see what the seller gets, also when a change of the general value is already planned.
 4. Write a reason, select **Schedule** and enter your code.
 
-The waiting times and the email are the same as above. The change also opens a request in **System requests**, where another admin looks at it. If they reject it before it starts, it is cancelled. If you cancel the change yourself, its request is closed. This needs the permission to edit payout terms.
+The waiting times and the email are the same as above. The change also opens a request in **System requests**, where another admin looks at it. If they reject it before it starts, it is cancelled. If you cancel the change yourself, its request is closed. When the cancelled change was already approved, a new request asks another admin to look at the value that stays. You cannot decide or withdraw that one. This needs the permission to edit payout terms.
 
 ## Cancel a change
 
@@ -94,6 +94,6 @@ Today is 27 December and the general rate is 15%. You select **Change**, write 1
 | "Somebody else changed this meanwhile" | Another admin scheduled or cancelled a change while your window was open | Select **Show latest values** and start again |
 | "This change has started, or starts within 2 minutes" | It is too late to cancel | Schedule another change |
 | "A change of the general value is waiting…" on a seller's page | What the seller gets depends on a change that can still be cancelled | Cancel that change first, or wait until it starts |
-| "A planned change of 2 sellers would start with less notice…" | You change a general payout term, and a change for one seller that already waits would then be worse for that seller than was checked | Cancel the change of that seller on the seller's page, under **Money**, or wait until it starts |
+| "2 sellers have a planned change that would get too little notice…" | You change a general payout term, and a change for one seller that already waits would then be worse for that seller than was checked | Cancel the change of that seller on the seller's page, under **Money**, or wait until it starts |
 | "This change starts in a few minutes" in **System requests** | It can no longer be cancelled, and it is not in force yet | Reject the request again after the start |
 | "The commission in force cannot be read" | The stored value is damaged. Checkout stops instead of guessing a rate | Tell a developer at once |

@@ -505,7 +505,7 @@ describe('the payout terms of all sellers', () => {
       fail(409, 'commission-payouts.seller-changes-pending', { sellers, total: 3 }),
     );
     press('Check change');
-    await screen.findByText(/A planned change of 3 sellers would start with less notice/);
+    await screen.findByText(/3 sellers have a planned change that would get too little notice/);
     expect(sent(PREVIEWS)[0]![2]).toMatchObject({ value: { number: 1 } });
     const links = dialog().getAllByRole('link');
     expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
@@ -513,7 +513,7 @@ describe('the payout terms of all sellers', () => {
       ['Seller 2', '/sellers/s2'],
     ]);
     // Seen from the bottom of the dialog: the focus is on the message.
-    expect(document.activeElement?.textContent).toContain('A planned change of 3 sellers');
+    expect(document.activeElement?.textContent).toContain('3 sellers have a planned change');
   });
 
   it('reads what is typed in the units of the setting and of the currency', () => {

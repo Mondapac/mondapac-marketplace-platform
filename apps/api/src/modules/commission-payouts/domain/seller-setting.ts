@@ -32,25 +32,39 @@ export interface SellerSettingVersion {
   } | null;
 }
 
+type Numbers = { readonly before: number | null; readonly after: number | null };
+
+/** What a change does along this course of the Market's value, and the hours its strictest reading needs. */
+function judge(
+  setting: PayoutSetting,
+  numbers: Numbers,
+  startsAt: Temporal.Instant,
+  market: readonly DatedValue<number>[],
+  now: Temporal.Instant,
+) {
+  const steps = effectiveSteps({ ...numbers, startsAt, general: market });
+  const direction = sellerChangeDirection(setting, steps);
+  // A waiting change of the Market can still be cancelled: what the change does without it counts too.
+  const withoutIt = sellerChangeDirection(
+    setting,
+    effectiveSteps({ ...numbers, startsAt: now, general: market }),
+  );
+  return { steps, direction, needs: noticeHoursOf(strictest([direction, withoutIt])) };
+}
+
 /**
  * What a change does to a seller, or null when that depends on a waiting change of the Market's value: it
  * is judged with that change, and must be no gentler without it, because it can still be cancelled.
  */
 export function judgeSellerChange(
   setting: PayoutSetting,
-  numbers: { readonly before: number | null; readonly after: number | null },
+  numbers: Numbers,
   startsAt: Temporal.Instant,
   market: readonly DatedValue<number>[],
   now: Temporal.Instant,
 ): { readonly steps: readonly EffectiveStep[]; readonly direction: ChangeDirection } | null {
-  const steps = effectiveSteps({ ...numbers, startsAt, general: market });
-  const direction = sellerChangeDirection(setting, steps);
-  const withoutIt = sellerChangeDirection(
-    setting,
-    effectiveSteps({ ...numbers, startsAt: now, general: market }),
-  );
-  const strict = strictest([direction, withoutIt]);
-  return noticeHoursOf(strict) > noticeHoursOf(direction) ? null : { steps, direction };
+  const { steps, direction, needs } = judge(setting, numbers, startsAt, market, now);
+  return needs > noticeHoursOf(direction) ? null : { steps, direction };
 }
 
 /**
@@ -64,6 +78,7 @@ export function wouldNeedMore(
   now: Temporal.Instant,
 ): boolean {
   if (startsAt === null) return false;
-  const judged = judgeSellerChange(setting, { before, after: number }, startsAt, market, now);
-  return judged === null || noticeHoursOf(judged.direction) > (noticeHours ?? 0);
+  return (
+    judge(setting, { before, after: number }, startsAt, market, now).needs > (noticeHours ?? 0)
+  );
 }

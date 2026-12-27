@@ -38,6 +38,7 @@ import {
 import { RequestApproved, RequestCommented, RequestOpened, RequestReverted } from '../domain/audit';
 import {
   actionsFor,
+  isKeptValue,
   checkText,
   isChangeValues,
   isOverdue,
@@ -356,6 +357,7 @@ export async function recordAppliedChange(
   }
   const admin = signedInAdmin(context);
   if (admin === null) return err({ code: 'access.denied' });
+  if ('keptValue' in change.after) throw new TypeError('system-requests: keptValue is reserved');
   if (sameValues(change.before, change.after)) return ok(null);
   // The note is asked for only where the change is reviewed: an area that is off opens nothing.
   if (!(await policyInUnit(deps, context, change.area)).enabled) return ok(null);
@@ -368,7 +370,7 @@ export async function recordAppliedChange(
       subjectKind: change.subjectKind,
       subjectRef: change.subjectRef,
       before: change.before,
-      after: change.after,
+      after: change.kept === true ? { ...change.after, keptValue: true } : change.after,
       note: note.text,
       ...(change.risk === undefined ? {} : { risk: change.risk }),
     }),
@@ -936,7 +938,8 @@ type DecisionRefusal =
   | 'system-requests.own-request'
   | 'system-requests.own-subject'
   | 'system-requests.not-author'
-  | 'system-requests.not-reviewer';
+  | 'system-requests.not-reviewer'
+  | 'system-requests.revert-not-permitted';
 
 /**
  * Refuses a decision after the use-case gate admitted the caller: the author approving or
@@ -1039,6 +1042,10 @@ export async function decidable(
   if (kind === 'withdraw' && !own) {
     return refuseDecision(context, 'system-requests.not-author', kind, id);
   }
+  // The value others decided stays because its author cancelled a later change: only another admin undoes it.
+  if (kind === 'withdraw' && isKeptValue(request)) {
+    return refuseDecision(context, 'system-requests.revert-not-permitted', kind, id);
+  }
   if (kind !== 'withdraw' && own) {
     return refuseDecision(context, 'system-requests.own-request', kind, id);
   }
@@ -1046,12 +1053,7 @@ export async function decidable(
     const reverter = deps.reverters.find(request.subjectKind)?.hooks;
     if (
       reverter?.isInterested !== undefined &&
-      (await reverter.isInterested(context, {
-        requestId: request.id,
-        subjectRef: request.subjectRef,
-        before: request.before,
-        after: request.after,
-      }))
+      (await reverter.isInterested(context, revertRequestOf(request)))
     ) {
       return refuseDecision(context, 'system-requests.own-subject', kind, id);
     }
@@ -1180,12 +1182,11 @@ async function askCheck(
   return answer === 'ok' ? ok(null) : err({ code: 'system-requests.revert-not-permitted' });
 }
 
-const revertRequestOf = (request: SystemRequest): RevertRequest => ({
-  requestId: request.id,
-  subjectRef: request.subjectRef,
-  before: request.before,
-  after: request.after,
-});
+/** The request as the owning module filed it, without the mark of a value that stays. */
+function revertRequestOf({ id, subjectRef, before, after }: SystemRequest): RevertRequest {
+  const filed = Object.entries(after).filter(([field]) => field !== 'keptValue');
+  return { requestId: id, subjectRef, before, after: Object.fromEntries(filed) };
+}
 
 /**
  * A first look at the request before an approval: the open proposal (approval mode) with its

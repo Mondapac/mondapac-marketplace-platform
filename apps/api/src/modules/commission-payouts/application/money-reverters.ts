@@ -172,6 +172,20 @@ export class PayoutTermsReverter implements SystemChangeReverter {
     return oneSellerImpact(splitSubject(request.subjectRef));
   }
 
+  /**
+   * Whoever scheduled the value does not decide on it, also when another admin's cancel opened the request:
+   * the value that stays is then still their own.
+   */
+  async isInterested(context: CallContext, request: RevertRequest): Promise<boolean> {
+    const id = parseId(readReviewedSetting(request.after)?.versionId ?? '');
+    if (!id.ok) return false;
+    const version = await this.deps.sellerSettings.find(
+      context.market,
+      id.value as Id<'SellerSettingVersion'>,
+    );
+    return version !== null && version.scheduledBy === adminOf(context);
+  }
+
   /** Before the unit: whoever takes a term back must be allowed to change one. Fails closed. */
   async check(context: CallContext): Promise<'ok' | 'not-permitted'> {
     try {

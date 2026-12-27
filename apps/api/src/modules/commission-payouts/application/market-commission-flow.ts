@@ -454,11 +454,8 @@ async function sellersHeldUp(
   if (numbers === null) throw new Error('commission-payouts.terms-unavailable');
   const course = [...numbers.general[setting], { startsAt, value: after.number }];
   const held: Id<'Seller'>[] = [];
-  for (const version of waiting) {
-    const { sellerId, supersedesId } = version;
-    const follows =
-      supersedesId === null ? null : await deps.sellerSettings.find(market, supersedesId);
-    if (wouldNeedMore(version, follows?.number ?? null, course, now)) held.push(sellerId);
+  for (const { version, before } of waiting) {
+    if (wouldNeedMore(version, before, course, now)) held.push(version.sellerId);
   }
   return held;
 }

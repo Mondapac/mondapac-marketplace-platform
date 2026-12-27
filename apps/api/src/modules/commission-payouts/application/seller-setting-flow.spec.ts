@@ -22,6 +22,7 @@ import {
   TEST_MARKETS,
 } from '../../../../test/support/test-config';
 import type { AuthorisationCheck } from '../../../platform/authz';
+import type { RevertRequest } from '../../../platform/change-review/change-review';
 import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
@@ -501,6 +502,20 @@ describe.each(TEST_MARKETS)("a seller's own payout terms in market %s", (code) =
       expect(await check(() => Promise.reject(new Error('down')))).toBe('not-permitted');
       const rule = { kind: 'permissions', allOf: [COMMISSION_PAYOUTS_PAYOUT_TERMS_EDIT.key] };
       expect(asked).toEqual([rule, rule]);
+    });
+
+    it('is not decided by whoever scheduled the value, whoever opened the request', async () => {
+      await scheduled({ setting: 'payout-approval', number: 1, startsOn: null });
+      const { after, before, subjectRef } = review.opened[0]!;
+      const request = { requestId: REQUEST, after, before, subjectRef } as RevertRequest;
+      const reverter = new PayoutTermsReverter(deps);
+      const { accountId } = admin.actor as { readonly accountId: Id<'Account'> };
+      expect(await reverter.isInterested(admin, request)).toBe(true);
+      stores.sellerSettings.rows = stores.sellerSettings.rows.map((row) =>
+        row.scheduledBy === accountId ? { ...row, scheduledBy: id<'Account'>(99) } : row,
+      );
+      expect(await reverter.isInterested(admin, request)).toBe(false);
+      expect(await reverter.isInterested(admin, { ...request, after: {} })).toBe(false);
     });
 
     it('takes back a value that a withdrawn later change restored', async () => {

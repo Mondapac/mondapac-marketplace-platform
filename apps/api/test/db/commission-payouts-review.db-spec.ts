@@ -307,7 +307,7 @@ describe.each(TEST_MARKETS)('money reviews in market %s (database)', (code) => {
     await cancel(restored!.id);
     const [kept] = await open();
     expect(kept).toMatchObject({
-      ...{ before: { number: null }, after: { number: 30, id: started.id } },
+      ...{ before: { number: null }, after: { number: 30, id: started.id, keptValue: true } },
       note: 'Scheduled by mistake.',
     });
 

@@ -171,7 +171,11 @@ export class MemorySellerSettings implements SellerSettingRepository {
             row.startsAt !== null &&
             Temporal.Instant.compare(row.startsAt, now) > 0,
         )
-        .sort((a, b) => a.sellerId.localeCompare(b.sellerId)),
+        .sort((a, b) => a.sellerId.localeCompare(b.sellerId))
+        .map((version) => ({
+          version,
+          before: this.rows.find(({ id }) => id === version.supersedesId)?.number ?? null,
+        })),
     );
   }
 

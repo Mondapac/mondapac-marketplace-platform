@@ -950,6 +950,29 @@ describe.each([['AU'], ['ZZ']] as const)('system requests in market %s', (code) 
       expect(subjects.get(market.marketId, 'list-paging')).toEqual({ size: 25 });
     });
 
+    it('does not let an author withdraw a value that only stays because they cancelled another', async () => {
+      const opened = await change(
+        ...([MAKER, 'list-paging', { size: 25 }, { size: 50 }, { kept: true }] as const),
+      );
+      const view = await useCase(ViewSystemRequest).execute(admin(MAKER), { requestId: opened.id });
+      expect(view.ok && view.value.actions).toEqual(['open', 'copy-link']);
+      const input = { requestId: opened.id, reason: 'Back to 25' };
+      expect(await useCase(WithdrawSystemRequest).execute(admin(MAKER), input)).toEqual({
+        ok: false,
+        error: { code: 'system-requests.revert-not-permitted' },
+      });
+      expect(subjects.get(market.marketId, 'list-paging')).toEqual({ size: 50 });
+      expect(await requests.find(market, opened.id)).toMatchObject({ status: 'open' });
+      // Another admin of the area may still restore the value before.
+      expect(await useCase(RejectSystemRequest).execute(admin(CHECKER), input)).toMatchObject({
+        ok: true,
+        value: { decision: 'rejected' },
+      });
+      await expect(
+        change(MAKER, 'list-paging', { size: 25 }, { size: 50, keptValue: true }),
+      ).rejects.toThrow('reserved');
+    });
+
     it('finds no request of another Market', async () => {
       const opened = await change(MAKER, 'list-paging', { size: 25 }, { size: 50 });
       expect(

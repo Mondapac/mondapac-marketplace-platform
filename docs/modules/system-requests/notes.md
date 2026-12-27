@@ -121,7 +121,9 @@ unit, so a reverter can keep a counted guard (identity's last Platform Administr
 - **A change that its own module cancels** (`SystemRequestRecorder.closeReview`): the module names the change (`changeId`, the
   `id` in the stored after) in its own unit. The open request is closed as `withdrawn` when its author cancelled and as
   `rejected` when somebody else did, and requests it had replaced are free again. The answer false means that nothing was open,
-  so the module decides whether the value that stays needs a request of its own.
+  so the module decides whether the value that stays needs a request of its own. It opens that one with `kept`
+  (stored as `keptValue` in the after): its author did not make the change, so they cannot withdraw it; a withdrawal
+  would undo what others had approved. Another admin approves it or, by a reject, restores the value before.
 - **wallet** (area money): kind `wallet.market-status` (subject `wallet-settings`, values
   `{status, reason}`). The switch takes `note` and answers `request`. A revert is audited as
   `wallet.market-status.reverted` (with the request id, no step-up of its own); going back to `off`

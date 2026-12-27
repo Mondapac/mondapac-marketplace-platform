@@ -19358,7 +19358,7 @@
           "seller-not-found": "This seller no longer exists.",
           "terms-unavailable": "The payout terms in force cannot be read, so nothing was saved. Tell a developer."
         },
-        "history-title": "History of this seller’s payout terms",
+        "history-title": "This seller’s payout history",
         "history-empty": "No change has been made for this seller."
       },
       "holds": {
@@ -27392,8 +27392,8 @@
         "review": "Check the hold when the seller marks it delivered",
         "who": "It applies to orders placed from the start. Orders placed before it keep their days.",
         "notice": "A longer hold can start 30 days from now at the earliest, a shorter one 3 days from now.",
-        "one-change": "Hold when the seller marks it delivered for this seller",
-        "one-review": "Check the hold when the seller marks it delivered for this seller"
+        "one-change": "This seller’s hold when they mark it delivered",
+        "one-review": "Check this seller’s hold when they mark it delivered"
       },
       "payout-approval": {
         "name": "Approval of payouts",
@@ -27594,7 +27594,7 @@
       "denied": "You do not have permission to do this.",
       "unavailable": "The commission settings cannot be reached now. Nothing was saved. Try again soon.",
       "unknown": "Something went wrong. Nothing was saved. Try again.",
-      "seller-changes": "A planned change of {total, plural, one {# seller} other {# sellers}} would start with less notice than this change makes necessary. Cancel that first on the seller’s page, under Money, or wait until it starts.",
+      "seller-changes": "{total, plural, one {# seller has a planned change that would get too little notice. Cancel it first on the seller’s page, under Money, or wait until it starts.} other {# sellers have a planned change that would get too little notice. Cancel those first on each seller’s page, under Money, or wait until they start.}}",
       "seller-unnamed": "Seller {number}"
     }
   },
