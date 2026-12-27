@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-commission-change-cycle-limit",
+  "area": "admin",
+  "title": "Limit how often one setting can be scheduled and cancelled",
+  "desc": "An admin can schedule and cancel a change that is worse for sellers again and again, and sellers get two emails each time. Every step needs a two-step code and alerts the other admins, but there is no limit per day.",
+  "src": "docs/design/domain/commission-payouts.md 4.14",
+  "date": "2026-12-26",
+  "trig": "Sellers complain about repeated mails, or more admins get the permission",
+  "prio": "پایین",
+  "status": "موکول"
+}

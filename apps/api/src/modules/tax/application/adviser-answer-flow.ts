@@ -316,13 +316,21 @@ async function seenAnswer(
   return record.status === status ? ok(record) : err({ code: 'tax.adviser-answer-state' });
 }
 
+/** Why a two-step code was not taken. */
+export type CodeRefusal =
+  | { readonly code: 'access.denied' | 'access.unavailable' }
+  | {
+      readonly code: 'second-factor.required' | 'second-factor.enrolment-required';
+      readonly actionKey: string;
+    };
+
 /** Spends the two-step code given for this version of the row, in the open unit. */
-async function spendCode(
-  deps: AdviserDependencies,
+export async function spendCode(
+  deps: Pick<AdviserDependencies, 'stepUp'>,
   context: CallContext,
   actionKey: string,
-  record: AnswerRecord,
-): Promise<Result<ConsumedStepUp, AdviserFailure>> {
+  record: Parameters<typeof versionSubject>[0],
+): Promise<Result<ConsumedStepUp, CodeRefusal>> {
   const spent = await deps.stepUp.consume(context, actionKey, versionSubject(record));
   if (spent.ok) return spent;
   const { error } = spent;
@@ -335,7 +343,8 @@ async function spendCode(
   return err({ code: error.code === 'access.unavailable' ? error.code : 'access.denied' });
 }
 
-const approved = (spent: ConsumedStepUp, decision: 'single-admin' | 'second-admin') => ({
+/** Who approved, as the audit says it. */
+export const approved = (spent: ConsumedStepUp, decision: 'single-admin' | 'second-admin') => ({
   decision,
   reasonGiven: true,
   stepUpSessionId: spent.sessionId,

@@ -251,6 +251,19 @@ describe('the terms', () => {
     expect(call.mock.calls.some(([, path]) => path.endsWith('/preview'))).toBe(false);
   });
 
+  it('never shows a normal commission it cannot read as 0 %, and publishes no lower one then', () => {
+    page('rewards', { program: { ...PROGRAM, maxRateBps: null } });
+    expect(screen.queryByText(/normal commission is/)).toBeNull();
+    expect(screen.getAllByText(/^The normal commission can’t be read/).length).toBeGreaterThan(0);
+    fireEvent.change(screen.getAllByRole('textbox', { name: 'Commission (%)' })[0]!, {
+      target: { value: '0' },
+    });
+    fireEvent.click(button('Publish changes'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getAllByText(/Reload the page, or tell a developer/).length).toBeGreaterThan(0);
+    expect(call.mock.calls.some(([, path]) => path.endsWith('/preview'))).toBe(false);
+  });
+
   it('says that rewards wait for the tax ruling, and shows the older versions', () => {
     page('rewards', { program: { ...PROGRAM, rewardsAllowed: false } });
     expect(screen.getByText(/^We are waiting for a tax ruling/)).toBeTruthy();
