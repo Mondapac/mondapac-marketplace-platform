@@ -8815,6 +8815,17 @@
         ],
         "related": []
       },
+      "settings-seller-terms": {
+        "title": "Seller terms",
+        "about": "The terms between you and Mondapac, and where the store owner accepts a new version.",
+        "good": [
+          "You can read the terms here at any time. They are available in English only.",
+          "When we ask you to accept a new version, the email and the notice on the Dashboard name the last day.",
+          "Only the store owner can accept the terms.",
+          "If your sales stop because a new version was not accepted, they open again as soon as the owner accepts it. Orders you already have go on as usual, and you are still paid for them."
+        ],
+        "related": []
+      },
       "settings-gst": {
         "title": "GST status",
         "about": "The GST status we use for your store, and how to tell us that it changed.",

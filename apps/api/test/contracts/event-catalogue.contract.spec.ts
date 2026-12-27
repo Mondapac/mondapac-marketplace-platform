@@ -459,10 +459,10 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'sellers.recheck-cultures-on-certificate-expired',
       'sellers.recheck-cultures-on-certificate-revoked',
       'sellers.recheck-cultures-on-issuer-deactivated',
-      // Lawyer's answer 10: a new version of the Seller terms waits for the seller.
-      'sellers.terms-mail',
       // Tax section PR 1.2: the business register gives another answer than the seller.
       'sellers.tax-difference-mail',
+      // Lawyer's answer 10: a new version of the Seller terms waits for the seller.
+      'sellers.terms-mail',
       // Footer management phase 1: the published footer's words go to translation.
       // Brands upgrade PR 2.2: sliders, showcases and brand page menus follow a merge and its Undo.
       'storefront.move-brand-references',

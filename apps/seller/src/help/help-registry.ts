@@ -68,6 +68,7 @@ export const HELP_REGISTRY: HelpRegistry = {
       route: '/settings/certificates/[certificateId]/review',
       slug: 'settings-certificates-certificateId-review',
     },
+    { route: '/settings/seller-terms', slug: 'settings-seller-terms' },
     { route: '/settings/gst', slug: 'settings-gst' },
     { route: '/settings/team', slug: 'settings-team' },
     { route: '/account-setup', slug: 'account-setup' },
