@@ -859,6 +859,9 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
   // Reporting: the orders whose net revenue a later read can still settle (net revenue, PR 2.1).
   'reporting.order_net_revenue_market_id_order_id_unsettled_idx':
     "CREATE INDEX order_net_revenue_market_id_order_id_unsettled_idx ON reporting.order_net_revenue USING btree (market_id, order_id) WHERE ((status)::text = ANY ((ARRAY['waiting'::character varying, 'disputed'::character varying, 'unknown'::character varying])::text[]))",
+  // Hidden for a check of a shop's dispute (the lawyer's answer 15): the reviews whose check is due.
+  'reviews.product_reviews_check_due_idx':
+    'CREATE INDEX product_reviews_check_due_idx ON reviews.product_reviews USING btree (market_id, check_due_at) WHERE (check_due_at IS NOT NULL)',
   // The admin dashboard's review counts (dashboards v2, phase 2) read the Market's published reviews by time.
   'reviews.product_reviews_market_published_idx':
     "CREATE INDEX product_reviews_market_published_idx ON reviews.product_reviews USING btree (market_id, published_at) WHERE (status = 'published'::text)",

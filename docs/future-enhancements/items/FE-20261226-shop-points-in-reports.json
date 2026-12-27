@@ -2,7 +2,7 @@
   "id": "FE-20261226-shop-points-in-reports",
   "area": "users",
   "title": "Extra points shops pay for in the reports",
-  "desc": "Net revenue, a seller's net earnings and the seller's reports leave out the four ledger kinds of the extra points a shop pays for, and their tax. Mondapac's income from them and the cost for the shop have to show.",
+  "desc": "Net revenue, a seller's net earnings and the seller's reports leave out the four ledger kinds of the extra points a shop pays for, and their tax. Mondapac's income from them and the cost for the shop have to show. Mondapac's own GST data (reporting.own-tax-supplies, tax PR 2.2) must count the tax on the points too, and the help text of \"Other\" in a payout's orders (admin, seller, docs) must name them.",
   "src": "marketing PR 6.8, ADR-0081",
   "date": "2026-12-26",
   "trig": "before the gate of the extra points opens",
