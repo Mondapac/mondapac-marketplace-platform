@@ -3,6 +3,7 @@ import type { Id, MarketId, PendingEvent, Population, Result } from '@mondapac/s
 import type { EmailAddress } from './email-address';
 import type { StorefrontAppearance } from './storefront-appearance';
 import type { PASSWORD_CHANGE_CAUSES } from './events';
+import type { PageLanguage } from './page-language';
 import {
   AccountDisabled,
   AccountDisabledV2,
@@ -20,6 +21,7 @@ import {
   AccountPasswordChanged,
   CustomerAccountRegistered,
   SignUpRepeated,
+  SignUpRepeatedV2,
 } from './events';
 
 /** Why a password was replaced: a reset link, or the holder's own change (identity design 3.7). */
@@ -416,8 +418,10 @@ export class Account {
     readonly now: Temporal.Instant;
     readonly noticeHours: number;
     readonly mailAllowed: boolean;
+    /** The language of the page, for the notice's mail; null or absent for the Market's. */
+    readonly language?: PageLanguage | null;
   }): SignUpAgainOutcome {
-    const { passwordHash, now, noticeHours, mailAllowed } = input;
+    const { passwordHash, now, noticeHours, mailAllowed, language = null } = input;
     const state = this.#state;
     if (state.emailVerifiedAt === null) {
       const name =
@@ -444,7 +448,7 @@ export class Account {
     ) {
       return 'unchanged';
     }
-    this.change({ existingAccountNoticeAt: now }, now, 'verified-notice');
+    this.change({ existingAccountNoticeAt: now }, now, 'verified-notice', language);
     return 'verified-notice';
   }
 
@@ -878,16 +882,17 @@ export class Account {
     fields: Partial<AccountState>,
     now: Temporal.Instant,
     cause: 'unverified-replaced' | 'verified-notice',
+    language: PageLanguage | null = null,
   ): void {
     const version = this.#state.version + 1;
     this.#state = Object.freeze({ ...this.#state, ...fields, version });
+    const accountId = this.#state.id;
+    const step = { aggregateId: accountId, aggregateVersion: version, occurredAt: now };
     this.#events.push(
-      SignUpRepeated.record({
-        aggregateId: this.#state.id,
-        aggregateVersion: version,
-        occurredAt: now,
-        payload: { accountId: this.#state.id, cause },
-      }),
+      // Only the notice is a mail of its own: the other cause is mailed by its link request.
+      language === null || cause !== 'verified-notice'
+        ? SignUpRepeated.record({ ...step, payload: { accountId, cause } })
+        : SignUpRepeatedV2.record({ ...step, payload: { accountId, cause, language } }),
     );
   }
 }

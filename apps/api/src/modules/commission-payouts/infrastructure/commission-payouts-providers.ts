@@ -75,6 +75,8 @@ import {
   PAYOUT_CURSOR_REPOSITORY,
   type PayoutCursorRepository,
 } from '../application/ports/payout-cursor.repository';
+import { PROVIDER_MODE } from '../application/ports/provider-mode';
+import type { ProviderMode } from '../domain/provider-mode';
 import {
   PAYOUT_POLICY,
   PAYOUT_PREREQUISITES,
@@ -308,5 +310,11 @@ export const commissionPayoutsProviders: readonly FactoryProvider[] = [
         businesses,
         isLiveStripeKey(config.stripeSecretKey),
       ),
+  },
+  {
+    provide: PROVIDER_MODE,
+    inject: [APP_CONFIG],
+    useFactory: (config: AppConfig): ProviderMode =>
+      isLiveStripeKey(config.stripeSecretKey) ? 'live' : 'test',
   },
 ];

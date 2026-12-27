@@ -1019,6 +1019,7 @@ permission keys only; no actor (ADR-0018 decision 4).
 | `identity.account-role-changed.v1` | role-assignment | `accountId`, `scope`, `sellerId` or null, `previousRoleId`, `roleId` |
 | `identity.role-created.v1`, `identity.role-updated.v1`, `identity.role-deleted.v1` | role | `roleId`, `scope`, `sellerId` or null, `addedKeys`, `removedKeys` (R5) |
 | `identity.one-time-link-requested.v1` | one-time-link | `linkId`, `accountId`, `purpose` |
+| `identity.one-time-link-requested.v2`, `identity.sign-up-repeated.v2` (cause `verified-notice` only), `identity.email-sign-in-code-requested.v2` | as `v1` | **Δ 2026-12-27 (email texts plan 1.4)** The fields of `v1` and `language`, the page's language that the mail is asked in. Recorded in the place of `v1` when the request names a language (docs/modules/notifications/mail-texts.md) |
 | `identity.invitation-issued.v1` (also at a re-send), `-accepted.v1`, `-revoked.v1` | invitation | `invitationId`, `kind`, `sellerId` or null; `accountId` on accepted |
 | `identity.account-display-name-changed.v1` | account | `accountId`, `population` (never the name) |
 | `identity.account-password-changed.v1`, `identity.second-factor-changed.v1`, `identity.sign-up-repeated.v1` | account, second-factor | `accountId`; a `cause` or `change` code (`change` includes `locked`, which sends the HF2 alert) |

@@ -29,6 +29,9 @@ import {
   ADMIN_MAIL_TEXT_CHANGED,
   ADMIN_ORDER_CREDIT_STUCK,
   ADMIN_WALLET_BOOKS_MISMATCH,
+  ADMIN_WALLET_LIMIT_CHANGED,
+  type WALLET_LIMIT_NEWS_CODES,
+  type WALLET_LIMIT_SETTING_CODES,
   ADMIN_EMAIL_CODE_CAP,
   ADMIN_CANCELS_HELD,
   type CANCELS_HELD_CAUSE_CODES,
@@ -141,6 +144,11 @@ export type AdminReviewItem =
       readonly mismatches: number;
     }
   | {
+      readonly kind: typeof ADMIN_WALLET_LIMIT_CHANGED;
+      readonly setting: (typeof WALLET_LIMIT_SETTING_CODES)[number];
+      readonly news: (typeof WALLET_LIMIT_NEWS_CODES)[number];
+    }
+  | {
       readonly kind: typeof ADMIN_EMAIL_CODE_CAP;
       readonly share: (typeof EMAIL_CODE_CAP_SHARE_CODES)[number];
       readonly level: (typeof EMAIL_CODE_CAP_LEVEL_CODES)[number];
@@ -224,6 +232,8 @@ function paramsOf(item: AdminReviewItem): Readonly<Record<string, string | numbe
       return { textId: item.textId, action: item.action };
     case ADMIN_WALLET_BOOKS_MISMATCH:
       return { mismatches: item.mismatches };
+    case ADMIN_WALLET_LIMIT_CHANGED:
+      return { setting: item.setting, news: item.news };
     case ADMIN_EMAIL_CODE_CAP:
       return { share: item.share, level: item.level };
     case ADMIN_CANCELS_HELD:
@@ -252,6 +262,7 @@ function paramsOf(item: AdminReviewItem): Readonly<Record<string, string | numbe
  * `settings.law-rule-risk-decided.v1`,
  * `languages.language-turned-off.v1`, `storefront.page-schedule-alert.v1`, `storefront.slider-alert.v1`,
  * `marketing.campaign-budget-alert.v1`, `wallet.books-mismatched.v1`,
+ * `wallet.limit-changed.v1`,
  * `identity.email-code-cap-alerted.v1` and
  * `ordering.automatic-cancels-held.v1`, `ordering.order-credit-stuck.v1`. A product revision makes a notice only while it is still
  * pending (a seller revision may publish at once, and a platform one is the admins' own); this is
