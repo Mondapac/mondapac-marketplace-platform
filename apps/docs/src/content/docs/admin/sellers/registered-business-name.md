@@ -18,7 +18,7 @@ offByDefault:
 While a seller signs up, the page can show the business that the official register holds under the seller's business number. The seller answers "Is this your business?". After a yes, Mondapac fills in the business name.
 
 - <i class="i-layout"></i> **Where:** open **Sellers**, select a seller and open **Business details**.
-- <i class="i-users"></i> **Who can use it:** admins who may review seller applications.
+- <i class="i-users"></i> **Who can use it:** admins who may review seller applications. To delete a name you also need the right to approve sellers.
 
 ## Read where the name came from
 
@@ -32,8 +32,10 @@ A seller who typed another name has no such mark. If the names differ, the regis
 
 The register can tell Mondapac to delete data that it withdraws. Then:
 
-1. Open the seller and go to **Name from the register**. You see this part only while such a name is stored.
-2. Select **Delete the registered name** and confirm.
+1. If the seller is approved, ask them for their business name first and keep it with the case.
+2. Open the seller and go to **Name from the register**. You see this part only while such a name is stored.
+3. Select **Delete the registered name** and confirm. If the page knows the name, you type it first.
+4. If an application was waiting, tell the seller to enter a name and send it again. Mondapac doesn't email them about it.
 
 What happens:
 
@@ -42,7 +44,7 @@ What happens:
 - A name that the seller typed stays.
 - The activity record says that a name was deleted and by whom, never which name.
 
-After that, the application shows "Deleted, because the register withdrew it". A seller who is already approved has no business name until they can send a new one. That part is not built yet, so ask the seller for the name and keep it with the case.
+After that, the application shows "Deleted, because the register withdrew it". A seller who is already approved has no business name until they can send a new one. That part is not built yet.
 
 ## If something goes wrong
 

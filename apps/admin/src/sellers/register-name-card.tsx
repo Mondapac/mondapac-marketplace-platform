@@ -33,11 +33,14 @@ export function RegisterNameCard({
   sellerId,
   csrfToken,
   waiting,
+  name,
 }: {
   readonly sellerId: string;
   readonly csrfToken: string;
   /** An application waits for a decision: it goes back to the seller, because it holds the name. */
   readonly waiting: boolean;
+  /** The name, typed to confirm; null when only an older application or a draft holds one. */
+  readonly name: string | null;
 }) {
   const t = useTranslations('sellers.register-name');
   const router = useRouter();
@@ -93,15 +96,16 @@ export function RegisterNameCard({
       </ActionRow>
       <ConfirmAction
         open={open}
-        level={2}
-        title={t('confirm.title')}
+        level={name === null ? 2 : 3}
+        title={name === null ? t('confirm.title') : t('confirm.title-named', { name })}
         body={
           <>
             <p>{t('confirm.body')}</p>
             {waiting ? <p className="mt-2">{t('confirm.waiting')}</p> : null}
           </>
         }
-        rowName=""
+        rowName={name ?? ''}
+        typeLabel={t('confirm.type')}
         confirmLabel={t('delete')}
         cancelLabel={t('confirm.cancel')}
         pending={pending}

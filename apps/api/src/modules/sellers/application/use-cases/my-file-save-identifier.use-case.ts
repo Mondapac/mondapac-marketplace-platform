@@ -352,7 +352,7 @@ export class MyFileSaveIdentifier extends UseCase<
           showsRegisterName(context, due) && !snapshot.state.draft.businessNameFromRegister
             ? await registerNameOffer(this.deps, context, owner.sellerId, answer)
             : null;
-        check = await recordResult(this.deps, context, run, answer, offer?.hash ?? null);
+        check = await recordResult(this.deps, context, run, answer, offer?.hash ?? null, true);
         registerName = offer?.shown ?? null;
       }
       // A result that could not be stored is not claimed: the file stays "not performed" and a

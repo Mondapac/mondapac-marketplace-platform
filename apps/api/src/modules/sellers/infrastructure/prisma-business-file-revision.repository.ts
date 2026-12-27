@@ -493,11 +493,12 @@ export class PrismaBusinessFileRevisionRepository implements BusinessFileRevisio
     const rows = await this.prisma.tx(market).sellersBusinessFileRevision.findMany({
       where: { marketId: market.marketId, sellerId, businessNameFromRegister: true },
       orderBy: { revisionNo: 'asc' },
-      select: { id: true, contentCiphertext: true },
+      select: { id: true, contentCiphertext: true, contentHash: true },
     });
     return rows.map((row) => ({
       id: row.id as Id<'BusinessFileRevision'>,
       sealed: row.contentCiphertext as SealedRevisionContent,
+      contentHash: row.contentHash as ContentHash,
     }));
   }
 

@@ -2,7 +2,7 @@
 
 import { Button } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type Ref } from 'react';
 import type { RegisterName } from './types.ts';
 
 /**
@@ -11,6 +11,7 @@ import type { RegisterName } from './types.ts';
  * or the name. Nothing is preselected, and the seller can always type the name instead.
  */
 export function RegisterNameBox({
+  ref,
   shown,
   changed,
   identifierLabel,
@@ -20,6 +21,8 @@ export function RegisterNameBox({
   onChangeNumber,
   onNameDiffers,
 }: {
+  /** The question itself, which takes the focus when the seller has to read it. */
+  readonly ref: Ref<HTMLDivElement>;
   readonly shown: RegisterName;
   /** The register answered another name than the one the seller said yes to. */
   readonly changed: boolean;
@@ -34,19 +37,28 @@ export function RegisterNameBox({
   const labelId = useId();
   const [saidNo, setSaidNo] = useState(false);
   const choices = useRef<HTMLDivElement>(null);
-  // "No" goes away with the press: its two choices take the focus.
+  // The pressed button goes away with the press: the first of the new choices takes the focus.
+  const answered = useRef(false);
   useEffect(() => {
-    if (saidNo) choices.current?.querySelector('button')?.focus();
+    if (answered.current) choices.current?.querySelector('button')?.focus();
   }, [saidNo]);
+  const answer = (no: boolean) => {
+    answered.current = true;
+    setSaidNo(no);
+  };
   return (
     <div
+      ref={ref}
+      tabIndex={-1}
       role="group"
       aria-labelledby={labelId}
       className="mt-3 flex flex-col gap-3 rounded-md border border-line bg-subtle p-4"
     >
       <div id={labelId} className="flex flex-col gap-0.5">
         <span className="text-sm text-fg-muted">{t('title')}</span>
-        <bdi className="font-semibold break-words text-fg">{shown.name}</bdi>
+        <span className="font-semibold break-words text-fg">
+          <bdi>{shown.name}</bdi>
+        </span>
         {shown.entityKind === 'individual' ? (
           <span className="text-sm text-fg-muted">{t('individual')}</span>
         ) : null}
@@ -56,7 +68,15 @@ export function RegisterNameBox({
       <div ref={choices} className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
         {saidNo ? (
           <>
-            <Button variant="secondary" softDisabled={disabled} onClick={onChangeNumber}>
+            <Button
+              variant="secondary"
+              softDisabled={disabled}
+              onClick={() => {
+                setSaidNo(false);
+                answered.current = false;
+                onChangeNumber();
+              }}
+            >
               {t('change-number', { identifierLabel })}
             </Button>
             <Button
@@ -67,6 +87,9 @@ export function RegisterNameBox({
               onClick={onNameDiffers}
             >
               {t('name-differs', { identifierLabel })}
+            </Button>
+            <Button variant="quiet" softDisabled={disabled} onClick={() => answer(false)}>
+              {t('back')}
             </Button>
           </>
         ) : (
@@ -79,7 +102,7 @@ export function RegisterNameBox({
             >
               {t('yes')}
             </Button>
-            <Button variant="secondary" softDisabled={disabled} onClick={() => setSaidNo(true)}>
+            <Button variant="secondary" softDisabled={disabled} onClick={() => answer(true)}>
               {t('no')}
             </Button>
           </>

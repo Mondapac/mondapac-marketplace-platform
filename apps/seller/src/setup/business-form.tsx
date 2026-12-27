@@ -118,6 +118,25 @@ export function BusinessForm({
   const [offer, setOffer] = useState<{ shown: RegisterName; changed: boolean } | null>(null);
   const [note, setNote] = useState<NameNote>(null);
   const [confirming, setConfirming] = useState(false);
+  /** Yes was the last answer: a line in place of the question says what it did. */
+  const [justFilled, setJustFilled] = useState(false);
+  const questionRef = useRef<HTMLDivElement>(null);
+  const filledRef = useRef<HTMLParagraphElement>(null);
+  /** What the seller has to read next takes the focus, once it is on the page. */
+  const [attend, setAttend] = useState<{
+    to: 'question' | 'question-or-name' | 'filled' | 'problem';
+  } | null>(null);
+  useEffect(() => {
+    if (attend === null) return;
+    const find = (selector: string) => formRef.current?.querySelector<HTMLElement>(selector);
+    const target = {
+      question: () => questionRef.current,
+      'question-or-name': () => questionRef.current ?? find('input[name="businessName"]'),
+      filled: () => filledRef.current,
+      problem: () => find('[data-form-problem]'),
+    }[attend.to]();
+    target?.focus();
+  }, [attend]);
   /** Save was pressed while the number was on its way: it goes on once the answer is here. */
   const [queued, setQueued] = useState(false);
 
@@ -175,6 +194,7 @@ export function BusinessForm({
       const name = body.registerName ?? null;
       setRegisterResult(result);
       setOffer(name === null ? null : { shown: name, changed: false });
+      setJustFilled(false);
       if (registered !== null) {
         // The register's name went with its number, on the server too. A typed one stays.
         const without = (now: typeof values) =>
@@ -223,9 +243,14 @@ export function BusinessForm({
       return confirmName(shown, true);
     }
     setConfirming(false);
-    if (asked === null && !refused) return;
+    if (asked === null && !refused) {
+      // The reason is at the top of the page, out of sight on a phone.
+      setAttend({ to: 'problem' });
+      return;
+    }
     if (asked?.result === 'shown' && asked.registerName !== null) {
       setOffer({ shown: asked.registerName, changed: asked.registerName.name !== shown.name });
+      setAttend({ to: 'question' });
       return;
     }
     setOffer(null);
@@ -235,10 +260,14 @@ export function BusinessForm({
       setSavedValues((now) => ({ ...now, businessName: name }));
       setRegistered(name);
       setNote(null);
-    } else {
-      if (asked?.result === 'not-matched') setRegisterResult('not-matched');
-      setNote('type-it');
+      clear('businessName');
+      // Not the field: there is nothing to type, and a phone would open its keyboard.
+      setJustFilled(true);
+      setAttend({ to: 'filled' });
+      return;
     }
+    if (asked?.result === 'not-matched') setRegisterResult('not-matched');
+    setNote('type-it');
     // The question went away with the button that has the focus.
     focusOn('businessName');
   }
@@ -320,7 +349,10 @@ export function BusinessForm({
         ...(phoneGiven ? {} : { phone: 'sellers.error.phone.required' }),
       },
     );
-    if (saved && (await invite.join()) && !stay) goOn();
+    if (!saved || !(await invite.join())) return;
+    if (!stay) goOn();
+    // Why the page stays: the question that nobody read yet, or the name that went with its number.
+    else setAttend({ to: removed ? 'question-or-name' : 'question' });
   }
 
   const identifierError = fieldError('identifier');
@@ -330,7 +362,7 @@ export function BusinessForm({
       <FieldStatus tone="checking">{t('sellers.number.status.checking')}</FieldStatus>
     ) : identifierError === undefined && result !== null ? (
       <FieldStatus tone={RESULT[result].tone}>
-        {t(RESULT[result].key)}
+        {t(showsName && result === 'matched' ? 'sellers.register-name.found' : RESULT[result].key)}
         {result === 'not-matched' ? ` ${t('sellers.number.status.not-matched-next')}` : null}
       </FieldStatus>
     ) : undefined;
@@ -444,6 +476,7 @@ export function BusinessForm({
                 <div aria-live="polite">
                   {offer !== null && identifier === savedIdentifier ? (
                     <RegisterNameBox
+                      ref={questionRef}
                       key={offer.shown.name}
                       shown={offer.shown}
                       changed={offer.changed}
@@ -451,16 +484,20 @@ export function BusinessForm({
                       disabled={pending || sendingAlone}
                       confirming={confirming}
                       onYes={() => void confirmName(offer.shown)}
-                      onChangeNumber={() => {
-                        setOffer(null);
-                        focusOn('identifier');
-                      }}
+                      onChangeNumber={() => focusOn('identifier')}
                       onNameDiffers={() => {
                         setOffer(null);
                         setNote('type-differs');
                         focusOn('businessName');
                       }}
                     />
+                  ) : justFilled && registered !== null && values.businessName === registered ? (
+                    <p ref={filledRef} tabIndex={-1} className="mt-3 text-sm break-words text-fg">
+                      {t.rich('sellers.register-name.filled-in', {
+                        name: registered,
+                        b: (chunks) => <bdi className="font-semibold">{chunks}</bdi>,
+                      })}
+                    </p>
                   ) : null}
                 </div>
               </div>

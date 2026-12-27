@@ -404,7 +404,11 @@ export class InMemoryRevisions implements BusinessFileRevisionRepository, Snapsh
         .filter(([key]) => key.startsWith(`${market.marketId}|${sellerId}|`))
         .map(([, row]) => row)
         .filter(({ revision }) => revision.businessNameFromRegister)
-        .map(({ revision, sealed }) => ({ id: revision.id, sealed: sealed.ciphertext })),
+        .map(({ revision, sealed }) => ({
+          id: revision.id,
+          sealed: sealed.ciphertext,
+          contentHash: revision.contentHash,
+        })),
     );
   }
 

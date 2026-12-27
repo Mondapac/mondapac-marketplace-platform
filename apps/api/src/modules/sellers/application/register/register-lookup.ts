@@ -517,6 +517,38 @@ export async function writeResult(
   });
 }
 
+/** The file as it is now, its row locked for the rest of the open unit; null when it keeps changing. */
+export async function lockedFile(
+  deps: Pick<RegisterLookupDependencies, 'files'>,
+  market: MarketContext,
+  sellerId: Id<'Seller'>,
+): Promise<SellerFile | null> {
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const file = await deps.files.findById(market, sellerId);
+    if (file === null) return null;
+    if (await deps.files.hold(market, file)) return file;
+  }
+  return null;
+}
+
+/**
+ * Whether the stored answer must outlive the one of `run`: it is a definite negative, which only a
+ * reviewer or another number moves, or it was stored after this call began. Read in the unit that
+ * holds the file's row, so no other answer can come in between.
+ */
+export async function storedAnswerStays(
+  deps: Pick<RegisterLookupDependencies, 'registerChecks'>,
+  market: MarketContext,
+  run: Pick<LookupRun, 'sellerId' | 'index' | 'snapshotAt'>,
+): Promise<boolean> {
+  const stored = await deps.registerChecks.find(market, run.sellerId, run.index);
+  if (stored === null) return false;
+  return (
+    stored.definiteNegativeAt !== null ||
+    Temporal.Instant.compare(stored.checkedAt, run.snapshotAt) > 0
+  );
+}
+
 /** Keeps one answer in the log, in the open unit: also one that does not replace the stored result. */
 export function logAnswer(
   deps: Pick<RegisterLookupDependencies, 'registerChecks'>,
@@ -536,7 +568,8 @@ export function logAnswer(
 
 /**
  * Records an outcome that needed no call (the Market budget is spent: `unavailable`), or the
- * answer of a call, in a unit of its own (`writeResult`). Null when it could not be stored.
+ * answer of a call, in a unit of its own (`writeResult`). Null when it could not be stored, or, with
+ * `onlyIfNewest`, when the stored answer stays (`storedAnswerStays`): this one is then only logged.
  */
 export async function recordResult(
   deps: RegisterLookupDependencies,
@@ -544,15 +577,24 @@ export async function recordResult(
   run: Pick<LookupRun, 'sellerId' | 'index' | 'by' | 'file' | 'snapshotAt'>,
   answer: Omit<ComparedAnswer, 'registered'>,
   shownNameHash: Uint8Array | null = null,
+  onlyIfNewest = false,
 ): Promise<RegisterCheck | null> {
   const { market } = context;
   const { outcome, mismatches } = answer;
   try {
     const now = deps.clock.now();
-    const stored = await deps.unitOfWork.run(market, async () =>
-      ok(await writeResult(deps, market, run, answer, now, shownNameHash)),
-    );
-    if (!stored.ok) return null;
+    const stored = await deps.unitOfWork.run(market, async () => {
+      if (
+        onlyIfNewest &&
+        ((await lockedFile(deps, market, run.sellerId)) === null ||
+          (await storedAnswerStays(deps, market, run)))
+      ) {
+        await logAnswer(deps, market, run, answer, now);
+        return ok(null);
+      }
+      return ok(await writeResult(deps, market, run, answer, now, shownNameHash));
+    });
+    if (!stored.ok || stored.value === null) return null;
     logger.log({
       msg: 'sellers.register-lookup',
       outcome,
