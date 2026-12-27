@@ -30,6 +30,7 @@ import {
 } from './customer-sign-up.dto';
 import { splitSignUpSource } from './sign-up-source.request';
 import { RoutePopulation } from '../../../platform/call-context/route-population.decorator';
+import { splitPageLanguage } from './page-language.request';
 
 const FIELDS = ['email', 'password'] as const;
 
@@ -179,7 +180,9 @@ export class CustomerSignUpController {
     if (request.is('application/json') !== 'application/json') {
       return fail(415, 'request.body-unsupported');
     }
-    const split = splitSignUpSource(body, request);
+    const page = splitPageLanguage(body);
+    if (!page.ok) return fail(400, 'validation.failed', { fields: page.fields });
+    const split = splitSignUpSource(page.rest, request);
     if (!split.ok) return fail(400, 'validation.failed', { fields: split.fields });
     const input = parseSignUpBody(split.rest);
     if (Array.isArray(input)) return fail(400, 'validation.failed', { fields: input });
@@ -192,6 +195,7 @@ export class CustomerSignUpController {
       ...(input as RegisterCustomerRequest),
       origin,
       signUpSource: split.signUpSource,
+      language: page.language,
     });
     if (result.ok) return result.value;
     const error = result.error;

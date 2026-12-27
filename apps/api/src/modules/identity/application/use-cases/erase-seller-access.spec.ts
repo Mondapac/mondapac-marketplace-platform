@@ -28,6 +28,7 @@ import { EraseSellerAccess } from './erase-seller-access.use-case';
 import { FindAccessDecisionsByBasis } from './find-access-decisions-by-basis.use-case';
 import { ListRegisteredSellers } from './list-registered-sellers.use-case';
 import { SellerAccessOfSystem } from './seller-access-of-system.use-case';
+import { SellerMemberAccounts } from './seller-member-accounts.use-case';
 
 // The erasure of a seller that was never approved (sellers design 8.4, R-9; Hassan M7; seller
 // sign-up journey 0.6a), in memory and through the sellers-only contract, for both Market
@@ -93,6 +94,10 @@ describe.each(TEST_MARKETS)('EraseSellerAccess in market %s (sellers R-9)', (cod
     };
     return new SellerAccessContractImplementation({
       sellerLastActivity: notUsed(),
+      sellerMemberAccounts: new SellerMemberAccounts(gate, {
+        unitOfWork,
+        memberships: fakes.membershipRepository,
+      }),
       eraseSellerAccess: new EraseSellerAccess(gate, {
         ...reads,
         accounts: fakes.accountRepository,
@@ -289,9 +294,12 @@ describe.each(TEST_MARKETS)('EraseSellerAccess in market %s (sellers R-9)', (cod
     await decided('rejected');
     await invitation(SELLER, 'canary.invitee@seller.example');
     await invitation(NEIGHBOUR, 'invitee@neighbour.example');
+    const members = () => contract().sellerMemberAccounts(system, SELLER);
+    expect(await members()).toEqual({ ok: true, value: [OWNER, STAFF] });
 
     expect(await erase()).toEqual(erased);
 
+    expect(await members()).toEqual({ ok: true, value: [] });
     expect([...fakes.accounts.keys()]).toEqual([NEIGHBOUR_OWNER]);
     expect(fakes.subjectKeys.get(STAFF)).toBe('destroyed');
     expect([...fakes.invitations.values()].map((i) => i.sellerId)).toEqual([NEIGHBOUR]);
