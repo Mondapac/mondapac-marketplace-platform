@@ -612,7 +612,7 @@
   {
     "name": "shipping.buyer-map-key",
     "rule": "anonymous",
-    "reason": "The buyer site's server asks which public (pk.) Mapbox token and style its Deliver to map uses, before sign-in: the site hands both to every visitor's browser. A secret token cannot be saved in this service, the admin panel's token is not in the answer, and nothing about the caller is read or stored."
+    "reason": "The buyer site's server asks which public (pk.) Mapbox token and style its Deliver to map uses, before sign-in: the site hands both to every visitor's browser. A secret token cannot be saved in this service, the admin panel's token is not in the answer, the country the address search looks in is public, and nothing about the caller is read or stored."
   },
   {
     "name": "shipping.delivery-area",
@@ -623,6 +623,11 @@
     "name": "shipping.delivery-area-map",
     "rule": "anonymous",
     "reason": "The buyer site's Deliver to map draws the outline of the areas the Market delivers to, before sign-in: area code, names and a shape built from public postal-area data (config/service-area-boundaries), only for areas open for delivery; nothing about a seller, an address or the caller is read or stored."
+  },
+  {
+    "name": "shipping.find-delivery-suburb",
+    "rule": "anonymous",
+    "reason": "A guest who moves the pin under Deliver to asks which suburb it is in, before sign-in. The answer never has a street. Each client and this process have limits, the token of the search never leaves the API, and the place of the pin is neither stored nor logged."
   },
   {
     "name": "shipping.receive-carrier-webhook",
@@ -638,6 +643,11 @@
     "name": "shipping.receive-uber-webhook",
     "rule": "anonymous",
     "reason": "Uber Direct's status webhook: the caller is Uber, which holds no session. The use case answers not-found while the fleet is off for the Market or has no webhook secret there (the same answer, so an unsigned caller cannot tell the configuration apart) and refuses anything without a valid hex HMAC-SHA256 of the raw body (x-uber-signature) under the Market's webhook secret; each event is taken once by its id, the booking is found by Uber's delivery id within the Market and fleet, and it only moves a seller order's carrier delivery forward."
+  },
+  {
+    "name": "shipping.search-delivery-places",
+    "rule": "anonymous",
+    "reason": "A guest searches a suburb or an address under Deliver to, before sign-in, as every shop's address box offers. Each search is paid for, so each client and this process have limits; the token of the search never leaves the API, and what was typed is neither stored nor logged."
   },
   {
     "name": "storefront.redeem-popup-preview",

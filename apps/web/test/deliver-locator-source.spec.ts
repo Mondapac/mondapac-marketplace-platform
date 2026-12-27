@@ -127,6 +127,22 @@ describe('the street map of the Deliver to modal', () => {
     expect((await maps())[0]).toBeNull();
   });
 
+  it('keeps the search through one failed read, and forgets it once the API says it is off', async () => {
+    const { loadDeliveryLocator } = await import('../src/storefront/source.ts');
+    const live = async () => (await loadDeliveryLocator()).live === true;
+    state.answer = { kind: 'failed' };
+    expect(await live()).toBe(false);
+    state.answer = panel();
+    expect(await live()).toBe(true);
+    state.answer = { kind: 'failed' };
+    expect(await live()).toBe(true);
+    state.live = false;
+    state.answer = panel();
+    expect(await live()).toBe(false);
+    state.answer = { kind: 'failed' };
+    expect(await live()).toBe(false);
+  });
+
   it('shares one short read, also a failed one, and asks nothing for a prefetch', async () => {
     state.answer = { kind: 'failed' };
     await maps();

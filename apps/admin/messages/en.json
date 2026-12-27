@@ -43684,6 +43684,7 @@
       "no-answer": "{service} did not answer, so we could not test the key. Nothing was changed.",
       "tests-used-up": "Too many tests. Try again in {minutes, plural, one {# minute} other {# minutes}}.",
       "nothing-to-restore": "The previous key was already deleted.",
+      "used-elsewhere": "Mapbox maps and Mapbox address search can't share a token. Nothing was changed.",
       "too-late": "The key you entered was not saved in time. Press the button again.",
       "high-risk": "This server can't keep a key that moves real money or reaches real customers. Use a test key.",
       "no-key-store": "This server isn't set up to keep keys yet. Ask a developer to set the encryption key.",
@@ -43758,7 +43759,7 @@
       "mapbox-search": {
         "name": "Mapbox address search",
         "about": "Finds the address while a buyer or a seller types it.",
-        "without": "Without a token, buyers and sellers type the whole address.",
+        "without": "Without a token, buyers can't search or move the pin under Deliver to, and its map has no streets. In address forms, buyers and sellers type the whole address.",
         "get-key": "Get the token from Mapbox",
         "cancel-key": "Delete the token at Mapbox",
         "field": {

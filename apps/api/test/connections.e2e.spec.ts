@@ -399,14 +399,17 @@ describe.each(TEST_MARKETS)('connections over HTTP in market %s', (code) => {
 
   it('keeps the token of the address search to itself, and apart from the tokens of the maps', async () => {
     const { headers, session } = sessionOf(ADMIN, 5);
-    const save = async (service: string, values: object) => {
-      const drafted = await call('post', `/${service}/drafts`, headers, {
-        ...{ values, expectedVersion: 0 },
-      });
-      if (drafted.status !== 201) return drafted.body as object;
+    const enter = (service: string, values: object, expectedVersion: number) =>
+      call('post', `/${service}/drafts`, headers, { values, expectedVersion });
+    const apply = async (drafted: request.Response) => {
       const draft = drafted.body as { id: string; subject: string };
       prove(session, draft.subject);
-      return (await call('post', `/drafts/${draft.id}/apply`, headers)).status;
+      const applied = await call('post', `/drafts/${draft.id}/apply`, headers);
+      return applied.status === 200 ? 200 : (applied.body as object);
+    };
+    const save = async (service: string, values: object, expectedVersion = 0) => {
+      const drafted = await enter(service, values, expectedVersion);
+      return drafted.status === 201 ? apply(drafted) : (drafted.body as object);
     };
     const country = async () => {
       const answer = await request(app.getHttpServer())
@@ -436,8 +439,22 @@ describe.each(TEST_MARKETS)('connections over HTTP in market %s', (code) => {
     );
     const own = app.get(MarketRegistry).get(marketOf().marketId).customers?.address?.countryCode;
     expect(await country()).toBe(own?.toLowerCase() ?? null);
+    // Two sets entered while neither is in force: the second one stops when it is applied.
+    const next = `pk.next-${'n'.repeat(30)}`;
+    const [first, second] = [
+      await enter('mapbox-search', { token: next }, 1),
+      await enter('mapbox-maps', { 'site-token': next }, 1),
+    ];
+    expect([first.status, second.status]).toEqual([201, 201]);
+    expect(await apply(first)).toBe(200);
+    expect(await apply(second)).toEqual(used('site-token'));
+    // A restore, too: meanwhile a map took the token of before.
+    expect(await save('mapbox-maps', { 'site-token': token }, 1)).toBe(200);
+    prove(session, 'restore:mapbox-search:2');
+    const restored = await call('post', '/mapbox-search/restore', headers, { expectedVersion: 2 });
+    expect(restored.body).toEqual(used('token'));
     const said = inspect([answers, logLines, fakes.audits, fakes.events], { depth: 20 });
-    expect(said).not.toContain(token);
+    expect([said.includes(token), said.includes(next)]).toEqual([false, false]);
   });
 
   it('asks for a session, the CSRF token and the protected permission', async () => {

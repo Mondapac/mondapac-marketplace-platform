@@ -1,6 +1,6 @@
 import 'server-only';
 import { PROXY_READ_TIMEOUT_MS, apiGetWith } from '../storefront/api.ts';
-import type { StorefrontApiConfig } from '../storefront/config.ts';
+import { storefrontHostFor, type StorefrontApiConfig } from '../storefront/config.ts';
 import type { KeepRule } from '../storefront/page-read-cache.ts';
 import { mapConfig, parseMapConfig, type MapConfig } from './map-config.ts';
 
@@ -47,21 +47,28 @@ const read = (config: StorefrontApiConfig, incoming: Headers) =>
     timeoutMs: PROXY_READ_TIMEOUT_MS,
   });
 
+/** The last country the API named, by Market: one slow answer must not switch the search off. */
+const lastCountry = new Map<string, string | null>();
+
 /**
- * The country (lower case) the API searches addresses in for this request's Market, or null: no search,
- * no API, or no answer. It comes with the map's token, so a page asks once for both.
+ * The country (lower case) the API searches addresses in for this request's Market, or null: no search
+ * or no API. Without an answer it is the last one the API gave: a search then says that it failed, where
+ * "off" would tell a buyer that their address does not exist. It comes with the map's token, so a page
+ * asks once for both.
  */
 export async function readSearchCountryWith(
   config: StorefrontApiConfig | null,
   incoming: Headers,
 ): Promise<string | null> {
   if (config === null) return null;
+  const market = storefrontHostFor(config, incoming.get('host'))?.marketId;
+  if (market === undefined) return null;
   const answer = await read(config, incoming);
-  const country =
-    answer.kind === 'ok'
-      ? (answer.body as { readonly searchCountry?: unknown } | null)?.searchCountry
-      : null;
-  return typeof country === 'string' && COUNTRY.test(country) ? country : null;
+  if (answer.kind !== 'ok') return lastCountry.get(market) ?? null;
+  const said = (answer.body as { readonly searchCountry?: unknown } | null)?.searchCountry;
+  const country = typeof said === 'string' && COUNTRY.test(said) ? said : null;
+  lastCountry.set(market, country);
+  return country;
 }
 
 /**

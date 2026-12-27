@@ -64,12 +64,12 @@ A new token is on the maps within about half a minute. A page that is already op
 This token stays on our server. No browser, no buyer and no seller ever sees it, and this page shows only its last four characters.
 
 - Make a token for the search alone. It may start with **pk.** or **sk.** The token of a map is refused here, because everybody can read that one.
-- Do **not** set **URL restrictions** on it. The search is asked by our server, not by a web page.
+- Do **not** set **URL restrictions** on it. The search is asked by our server, not by a web page. **Test and save** cannot see this, so search for an address under **Deliver to** once after you saved.
 - Every search costs money at Mapbox. Set a usage alert in your Mapbox account first. We also limit how often one person can search.
 
-The search looks only in the country of your market. Mapbox gets the text that was typed and, on the map, the place of the pin. It never learns who asked.
+The search looks only in the country of your market. Mapbox gets what is typed, a buyer's saved or guessed suburb, and the place of the pin, or of the device if the buyer shares it. It never gets a name or an account.
 
-Without a token everything still works: buyers and sellers type the whole address.
+Without a token, buyers can't search or move the pin under **Deliver to**, and its map has no streets. In address forms, buyers and sellers type the whole address.
 
 ## What each status means
 
@@ -99,7 +99,7 @@ Select **Replace key**, paste the new one and select **Test and save**. The key 
 
 You removed a key and learn later that it leaked? Select **Delete now** beside the previous key. A key that a developer set on the server cannot be deleted here: the panel stops using it, and a developer deletes it.
 
-Without a key nothing is checked, also when the switch is on. For ABN Lookup this means that reviewers check each ABN by hand. For Mapbox maps it means that the maps are drawn without streets, and for Mapbox address search that people type the whole address.
+Without a key nothing is checked, also when the switch is on. For ABN Lookup this means that reviewers check each ABN by hand. For Mapbox maps it means that the maps are drawn without streets, and for Mapbox address search that people type the whole address and that **Deliver to** has no search and no streets.
 
 If a key leaked, also cancel it at the service. Deleting it here does not stop somebody else from using it.
 
@@ -115,11 +115,11 @@ On Monday you register with ABN Lookup and get a GUID that ends in **89cd**. You
 
 | What you see | Why | What to do |
 | --- | --- | --- |
-| "Key refused. Nothing was saved." | The service does not know this key | Compare it with the email of the service and paste it again |
+| "Key refused. Nothing was saved." | The service does not know this key | Copy it again from the service (for ABN Lookup, from its email) and paste it again |
 | "ABN Lookup did not answer, so we could not test the key" | The service is down, or our server cannot reach it | Try again later, or select **Save without a test** |
 | "Mapbox refused at least one of the two tokens" | One of the two tokens is not valid. Mapbox does not say which address it allows, and we do not say which of the two it was | Copy both again from Mapbox |
-| "Mapbox maps and Mapbox address search can't share a token" | The token you pasted is already used for the other service | Make another token in Mapbox |
-| The map has no streets after you saved a token | The token does not allow the address of this site | Add the address to the token in Mapbox |
+| "Mapbox maps and Mapbox address search can't share a token" | The token you pasted, or want to restore, is already used for the other service | Make another token in Mapbox |
+| The map has no streets after you saved a token | The token does not allow the address of this site. Or Mapbox address search has no token: **Deliver to** needs both | Add the address to the token in Mapbox, or add a search token |
 | "Someone changed this first" | Another admin saved a change while your page was open | Look at what is saved now, then try again |
 | "Too many tests" | There is a limit for tests in one hour | Wait for the time the message names |
 | "This server isn't set up to keep keys yet" | The encryption key of the server is missing | Ask a developer to set it |

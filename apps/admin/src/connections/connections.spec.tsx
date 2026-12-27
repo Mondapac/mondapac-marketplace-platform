@@ -451,6 +451,18 @@ describe('a service with a key', () => {
     expect(guid()).toBeTruthy();
   });
 
+  it('says that the previous key is in use elsewhere, and changes nothing', async () => {
+    const fields = [{ path: 'values.token', code: 'used-elsewhere' }];
+    guarded.mockResolvedValueOnce(refused('validation.failed', 400, { fields }));
+    mount({ ...SAVED, service: 'mapbox-search' });
+    press('Restore');
+    const dialog = screen.getByRole('dialog');
+    press('Restore key', dialog);
+    expect(
+      await within(dialog).findByText(/can't share a token\. Nothing was changed\./),
+    ).toBeTruthy();
+  });
+
   it('says of a key of the server that a developer deletes it', async () => {
     answers({ ...EMPTY, version: 1, reason: 'removed', lastAction: 'leaked' });
     guarded.mockResolvedValueOnce({ ok: true, status: 200, body: {} });

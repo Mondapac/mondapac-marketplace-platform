@@ -20,7 +20,13 @@ const BY_CODE: Readonly<Record<string, string>> = {
 };
 
 /** The message key (under `connections.error`) for a failed call or a `blockedBy` code. */
-export function connectionProblemOf({ code, status }: Pick<ApiFailure, 'code' | 'status'>): string {
+export function connectionProblemOf({
+  code,
+  status,
+  details,
+}: Pick<ApiFailure, 'code' | 'status'> & Partial<Pick<ApiFailure, 'details'>>): string {
+  // A restore has no fields to mark, so it says this as a whole.
+  if (details?.fields?.some((field) => field.code === 'used-elsewhere')) return 'used-elsewhere';
   const named = BY_CODE[code];
   if (named !== undefined) return named;
   if (status === 429) return 'throttled';
