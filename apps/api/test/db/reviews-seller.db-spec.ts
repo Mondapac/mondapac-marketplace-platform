@@ -7,6 +7,7 @@ import {
 } from '@mondapac/shared-kernel/testing';
 import { Client } from 'pg';
 import type { ReviewsDependencies } from '../../src/modules/reviews/application/reviews-dependencies';
+import { moderateReview } from '../../src/modules/reviews/application/moderation-flow';
 import { ViewSellerReviewStats } from '../../src/modules/reviews/application/use-cases/view-seller-review-stats.use-case';
 import { ListReplyTemplates } from '../../src/modules/reviews/application/use-cases/list-reply-templates.use-case';
 import { CreateReplyTemplate } from '../../src/modules/reviews/application/use-cases/create-reply-template.use-case';
@@ -16,6 +17,7 @@ import { EditReviewReply } from '../../src/modules/reviews/application/use-cases
 import { ListSellerReviews } from '../../src/modules/reviews/application/use-cases/list-seller-reviews.use-case';
 import { ReplyToReview } from '../../src/modules/reviews/application/use-cases/reply-to-review.use-case';
 import { ReportReview } from '../../src/modules/reviews/application/use-cases/report-review.use-case';
+import { MODERATOR_ACTIONS } from '../../src/modules/reviews/domain/moderation';
 import { ConfigReviewsPolicy } from '../../src/modules/reviews/infrastructure/config-reviews-policy';
 import { NO_TEAM_ACCOUNTS } from '../../src/modules/reviews/application/ports/reviews-settings-source';
 import { PrismaReviewRepository } from '../../src/modules/reviews/infrastructure/prisma-review.repository';
@@ -63,6 +65,16 @@ describe.each(TEST_MARKETS)('seller reviews in market %s (database)', (code) => 
       sellerId: seller,
     }),
     'reviews-seller-db-1',
+  );
+  const adminCtx = testCallContext(
+    market,
+    testAuthenticatedActor(market, {
+      population: 'admin',
+      accountId: ids.next<'Account'>(),
+      sessionId: ids.next<'Session'>(),
+      sellerId: null,
+    }),
+    'reviews-seller-db-2',
   );
 
   let db: Persistence;
@@ -183,6 +195,97 @@ describe.each(TEST_MARKETS)('seller reviews in market %s (database)', (code) => 
     );
     expect(events.map((event) => event.type)).toEqual(['reviews.review-reported.v1']);
     expect(Object.keys(events[0]!.payload as object).sort()).toEqual(['reportId', 'reviewId']);
+  });
+
+  it('hides a review about illness that the shop disputes until a person has checked it', async () => {
+    const report = (reviewId: string, reasonCode: string) =>
+      new ReportReview(gate, deps).execute(sellerCtx, { reviewId, reasonCode });
+    const review = await insertReview(seller);
+    await owner.query('UPDATE reviews.product_reviews SET body = $2 WHERE id = $1', [
+      review,
+      code === 'AU' ? 'It made me sick' : 'It zzsick me',
+    ]);
+    const stored = async () =>
+      (
+        await rows(
+          `SELECT r.status, r.check_due_at, p.reason_code, p.status AS report_status
+             FROM reviews.product_reviews r JOIN reviews.review_reports p ON p.review_id = r.id
+            WHERE r.id = $1`,
+          [review],
+        )
+      )[0]!;
+    // An earlier report of the same member does not stand in the way of the dispute.
+    expect(await report(review, 'abusive')).toEqual(ok({ reported: true, hidden: false }));
+    expect(await stored()).toMatchObject({ status: 'published', check_due_at: null });
+    const answers = await Promise.all([
+      report(review, 'illness-disputed'),
+      report(review, 'illness-disputed'),
+    ]);
+    expect(answers).toEqual([
+      ok({ reported: true, hidden: true }),
+      ok({ reported: true, hidden: true }),
+    ]);
+    expect(await stored()).toMatchObject({
+      status: 'held',
+      check_due_at: new Date(clock.now().add({ hours: 48 }).epochMilliseconds),
+      reason_code: 'illness-disputed',
+      report_status: 'open',
+    });
+    const holds = `SELECT count(*)::int AS n FROM reviews.moderation_actions
+                    WHERE review_id = $1 AND reason_code = 'illness-disputed'`;
+    expect((await rows(holds, [review]))[0]).toEqual({ n: 1 });
+
+    const moderate = (action: string, reasonCode: string) =>
+      moderateReview(deps, adminCtx, { reviewId: review, action, reasonCode }, MODERATOR_ACTIONS);
+    // The log is read by time, and the hold came first.
+    clock.advance(Temporal.Duration.from({ minutes: 1 }));
+    expect((await moderate('publish', 'checked-ok')).ok).toBe(true);
+    expect(await stored()).toMatchObject({
+      status: 'published',
+      check_due_at: null,
+      report_status: 'dismissed',
+    });
+    expect(await report(review, 'illness-disputed')).toEqual(ok({ reported: true, hidden: false }));
+    expect(await stored()).toMatchObject({ status: 'published', check_due_at: null });
+  });
+
+  it("holds the daily limit of a shop's disputes when they are sent at once", async () => {
+    const shop = ids.next<'Seller'>();
+    const context = testCallContext(
+      market,
+      testAuthenticatedActor(market, {
+        population: 'seller',
+        accountId: member,
+        sessionId: ids.next<'Session'>(),
+        sellerId: shop,
+      }),
+      'reviews-seller-db-3',
+    );
+    const limit = markets.get(market.marketId).reviews!.maxDisputedHoldsPerSellerPerDay;
+    const reviews: Id<'ProductReview'>[] = [];
+    for (let i = 0; i <= limit; i += 1) reviews.push(await insertReview(shop));
+    await owner.query('UPDATE reviews.product_reviews SET body = $2 WHERE seller_id = $1', [
+      shop,
+      code === 'AU' ? 'It made me sick' : 'It zzsick me',
+    ]);
+    const answers = await Promise.all(
+      reviews.map((reviewId) =>
+        new ReportReview(gate, deps).execute(context, { reviewId, reasonCode: 'illness-disputed' }),
+      ),
+    );
+    expect(answers.every((answer) => answer.ok)).toBe(true);
+    const held = `SELECT count(*)::int AS n FROM reviews.product_reviews
+                   WHERE seller_id = $1 AND status = 'held'`;
+    expect((await rows(held, [shop]))[0]).toEqual({ n: limit });
+  });
+
+  it('keeps a time to check by on a held review only', async () => {
+    const review = await insertReview(seller);
+    await expect(
+      owner.query('UPDATE reviews.product_reviews SET check_due_at = now() WHERE id = $1', [
+        review,
+      ]),
+    ).rejects.toMatchObject({ constraint: 'product_reviews_check_due_at_check' });
   });
 
   it("answers not-found for another shop's review without writing", async () => {

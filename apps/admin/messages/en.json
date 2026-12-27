@@ -2115,6 +2115,7 @@
         "activity-requests": "Business activity change requests"
       },
       "reviews": {
+        "disputed": "Reviews about illness that a seller disputes",
         "held": "Reviews held for a moderator",
         "reported": "Reviews with an open report"
       },
@@ -22478,6 +22479,7 @@
       "irrelevant": "Not relevant",
       "not-a-purchase": "Not a purchase",
       "extortion": "Extortion",
+      "illness-disputed": "Illness disputed by the seller",
       "fake": "Fake review",
       "incentivised": "Paid or rewarded",
       "spam": "Spam",
@@ -22512,6 +22514,11 @@
       }
     },
     "submitted": "Submitted {date}",
+    "disputed": {
+      "title": "The seller disputes this review",
+      "due": "It says a product made someone sick, and the seller says this is not true. Buyers cannot see it until you decide. Check it by {date}. To show it again, choose Publish.",
+      "overdue": "It says a product made someone sick, and the seller says this is not true. Buyers cannot see it until you decide. The check was due by {date}. To show it again, choose Publish."
+    },
     "product": "Product",
     "seller": "Seller",
     "signals": "Automatic checks",
@@ -22543,7 +22550,8 @@
     "history-line": "{date}: {action} by {who} ({reason})",
     "who": {
       "moderator": "a moderator",
-      "system-or-author": "the system or the buyer"
+      "system-or-author": "the system or the buyer",
+      "dispute": "the system, after the seller disputed it"
     },
     "history-action": {
       "auto-hold": "Held for review",
@@ -22578,9 +22586,11 @@
       "defamatory": "Defamatory",
       "not-against-policy": "Not against policy",
       "duplicate": "Duplicate report",
+      "illness-disputed": "Illness disputed by the seller",
       "auto-check": "automatic check",
       "submitted": "submitted",
       "author": "the buyer",
+      "author-same-text": "the same words",
       "photo-added": "Photo added",
       "photo-removed": "Photo taken off"
     },
@@ -22600,6 +22610,8 @@
       "row-name": "the {rating}-star review {text}",
       "none": "None",
       "not-edited": "Not edited",
+      "check-by": "Disputed: check by {date}",
+      "check-was-due": "Disputed: overdue since {date}",
       "col": {
         "review": "Review",
         "rating": "Rating",
@@ -34038,7 +34050,8 @@
         "about": "Reviews waiting for a person, reviews a shop has reported, and reviews already hidden or removed.",
         "good": [
           "A review is moderated as a whole: its text is never edited.",
-          "A true negative review is never hidden."
+          "A true negative review is never hidden.",
+          "A review about illness that the seller disputes is hidden only until you decide. Choose Publish to show it again when it breaks no rule."
         ],
         "related": [
           {
@@ -37968,6 +37981,14 @@
     "reviews-seller-report": {
       "label": "Sellers can report a review",
       "help": "A report sends the review to the moderators. A seller never hides or deletes a review."
+    },
+    "reviews-hide-disputed-illness": {
+      "label": "Hide a disputed review about illness until it is checked",
+      "help": "Applies only when the review says a product made someone sick and the seller says this is not true. When off, the review stays up while a moderator checks it. The Review policy says it is hidden, so change the policy first."
+    },
+    "reviews-disputed-illness-check-hours": {
+      "label": "Hours to check a disputed review",
+      "help": "After this time the review counts as overdue in Needs action. It stays hidden until a moderator decides. {min} to {max}."
     },
     "reviews-team-group": {
       "label": "Team group",

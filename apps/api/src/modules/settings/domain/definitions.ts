@@ -302,6 +302,13 @@ export const REVIEWS_REPLY_EDIT_WINDOW_CODE = 'reviews-reply-edit-window-days';
 export const REVIEWS_REPLY_MAX_CODE = 'reviews-reply-max-length';
 /** Whether a store may report a review to the moderators. */
 export const REVIEWS_SELLER_REPORT_CODE = 'reviews-seller-report';
+/**
+ * The lawyer's answer 15 (26 December 2026): whether a review that describes an illness, which the
+ * store says is not true, is hidden until a person has checked it, and in how many hours the check
+ * is due (1 to 168). Off: such a report is like any other, and the review stays.
+ */
+export const REVIEWS_HIDE_DISPUTED_ILLNESS_CODE = 'reviews-hide-disputed-illness';
+export const REVIEWS_DISPUTED_ILLNESS_HOURS_CODE = 'reviews-disputed-illness-check-hours';
 export const REVIEWS_ON_OFF_VALUES = ['on', 'off'] as const;
 
 // Reviews v2 phase 0, PR 1b (settings proposal section 2.2 and 2.3).
@@ -411,6 +418,7 @@ export const REVIEWS_BOUNDS = {
   [REVIEWS_BUYER_REPORT_THRESHOLD_CODE]: { min: 1, max: 10 },
   [REVIEWS_QUICK_TAGS_MAX_CODE]: { min: 1, max: 8 },
   [REVIEWS_PHOTOS_MAX_CODE]: { min: 1, max: 3 },
+  [REVIEWS_DISPUTED_ILLNESS_HOURS_CODE]: { min: 1, max: 168 },
 } as const satisfies Readonly<Record<string, IntegerBounds>>;
 
 /** Every code of the Reviews page's tabs, as the page shows and saves them (not the stop). */
@@ -452,6 +460,8 @@ export const REVIEWS_CODES: readonly string[] = Object.freeze([
   ...REVIEWS_QUICK_TAGS.map(reviewsQuickTagCode),
   REVIEWS_PHOTOS_CODE,
   REVIEWS_PHOTOS_MAX_CODE,
+  REVIEWS_HIDE_DISPUTED_ILLNESS_CODE,
+  REVIEWS_DISPUTED_ILLNESS_HOURS_CODE,
 ]);
 
 /** Every reviews code the facade answers, the emergency stop included. */
@@ -2271,6 +2281,22 @@ export const SETTING_DEFINITIONS: readonly SettingDefinition[] = Object.freeze([
     defaultValue: 'on',
     safeValue,
   })),
+  // A disputed illness. Reviews fail closed on an unreadable store, so the safe values keep the defaults.
+  {
+    code: REVIEWS_HIDE_DISPUTED_ILLNESS_CODE,
+    label: 'Hide a disputed illness review until it is checked',
+    values: REVIEWS_ON_OFF_VALUES,
+    defaultValue: 'on',
+    safeValue: 'on',
+  },
+  {
+    code: REVIEWS_DISPUTED_ILLNESS_HOURS_CODE,
+    label: 'Disputed illness review: hours to check it',
+    values: [] as readonly string[],
+    integer: REVIEWS_BOUNDS[REVIEWS_DISPUTED_ILLNESS_HOURS_CODE],
+    defaultValue: '48',
+    safeValue: '48',
+  },
   // Phase 3: buyer reports. Reviews fail closed on an unreadable store, so the safe values only
   // keep today's defaults: two buyers, every reason offered.
   {

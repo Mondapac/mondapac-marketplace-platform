@@ -1309,7 +1309,7 @@
     "honest": {
       "title": "We do not hide honest reviews",
       "p1": "We publish reviews as buyers write them, good or bad. We never change the words of a review.",
-      "p2": "We never hide or remove a review because it is negative, and a seller cannot ask us to. Sellers cannot hide, change or delete a review.",
+      "p2": "We never hide or remove a review because it is negative, and a seller cannot ask us to. Sellers cannot hide, change or delete a review. One thing is different for illness: if a review says a product made someone sick and the seller tells us this is not true, we hide it while a person checks it. See What sellers can do.",
       "p3": "The number of stars never decides whether a review is published or checked."
     },
     "incentives": {
@@ -1347,14 +1347,14 @@
     "sellers": {
       "title": "What sellers can do",
       "p1": "A seller can post one public reply under a review, shown with its date. Replies are checked for contact details, links and abusive words, like reviews.",
-      "p2": "A seller can report a review that breaks these rules. A report does not hide the review: a person checks it first.",
-      "p4": "Not in use yet: if a review says a product made someone sick and the seller tells us this is not true, we will hide it until a person has checked it. Until this starts, the review stays up while we check.",
+      "p2": "A seller can report a review that breaks these rules. A report does not hide the review: a person checks it first. The one exception is a review about illness.",
+      "p4": "If a review says a product made someone sick and the seller tells us this is not true, we hide it until a person on our team has checked it. We tell the buyer who wrote it. If the review breaks no rule, we show it again, and the seller cannot have the same words hidden a second time.",
       "p3": "Sellers do not see your email address, phone number or delivery address through reviews."
     },
     "report": {
       "title": "Reporting a review",
       "p1": "If you are signed in, you can report a review that you think breaks this policy: for example, it shares personal information, it is abusive, it is not about the product, or it seems fake.",
-      "p2": "The review stays up while we look. Our team checks reported reviews against this policy and acts only when a rule is broken."
+      "p2": "The review stays up while we look, except a review about illness that the seller says is not true (see What sellers can do). Our team checks reported reviews against this policy and acts only when a rule is broken."
     },
     "helpful": {
       "title": "Helpful votes and the order of reviews",
@@ -3340,6 +3340,7 @@
     "badge": {
       "published": "Published",
       "held": "Being checked",
+      "held-disputed": "Being checked",
       "hidden": "Hidden",
       "removed": "Removed",
       "restored": "Visible again",
@@ -3349,6 +3350,7 @@
     "text": {
       "published": "Your review of {product} was checked and is now visible to other shoppers.",
       "held": "Your review of {product} is being checked before it is shown. This usually takes a day or two.",
+      "held-disputed": "The seller disagrees with what your review of {product} says about illness. Other shoppers cannot see the review while a person on our team checks it. We will tell you here what we decide.",
       "hidden": "We hid your review of {product}.",
       "removed": "We removed your review of {product}.",
       "restored": "Your review of {product} is visible again.",

@@ -53,6 +53,9 @@ describe('the admin queues against the API', () => {
 
   it('opens the held and reported review queues on their moderation tabs', () => {
     const href = (key: string) => ADMIN_QUEUES.find((queue) => queue.key === key)?.href;
+    expect(href('reviews.disputed')).toBe(
+      '/reviews/moderation?view=held&reportReason=illness-disputed',
+    );
     expect(href('reviews.held')).toBe('/reviews/moderation?view=held');
     expect(href('reviews.reported')).toBe('/reviews/moderation?view=reported');
   });

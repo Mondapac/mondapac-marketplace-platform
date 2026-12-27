@@ -128,6 +128,8 @@ export const SETTING_TARGET_IDS = [
   'reviews-quick-tag-damaged',
   'reviews-quick-tag-not-fresh',
   'reviews-photos',
+  // The lawyer's answer 15.
+  'reviews-hide-disputed-illness',
   // The footer's social media switches (footer pages, phase 4).
   'social-instagram-enabled',
   'social-facebook-enabled',
@@ -249,6 +251,8 @@ export const NUMBER_SETTING_TARGET_IDS = [
   'reviews-quick-tags-max',
   // Reviews v2 phase 6.
   'reviews-photos-max',
+  // The lawyer's answer 15.
+  'reviews-disputed-illness-check-hours',
   // Agents (ADR-0045 decision 9, phase 2 B1).
   'agents-default-rate-bps',
   'agents-max-rate-bps',

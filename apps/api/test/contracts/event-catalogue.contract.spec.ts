@@ -260,6 +260,8 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'notifications.answer-soon-push',
       // The email to a customer whose store credit was settled.
       'notifications.credit-settled-mail',
+      // The lawyer's answer 15: a review hidden until a shop's dispute of it is checked.
+      'notifications.customer-review-disputed-notice',
       'notifications.customer-review-notice',
       'notifications.first-product-live-mail',
       'notifications.item-unavailable-refund-mail',

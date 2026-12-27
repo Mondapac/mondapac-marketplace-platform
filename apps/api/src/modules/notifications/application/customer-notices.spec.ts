@@ -20,6 +20,7 @@ import type { OrderingFacade } from '../../ordering';
 import {
   CUSTOMER_NOTICE_KINDS,
   CUSTOMER_REVIEW_HELD,
+  CUSTOMER_REVIEW_HELD_DISPUTED,
   CUSTOMER_REVIEW_HELPFUL,
   CUSTOMER_REVIEW_HIDDEN,
   CUSTOMER_REVIEW_PUBLISHED,
@@ -171,7 +172,8 @@ class CountingIds implements IdGenerator {
 describe("the buyer notice codes match reviews' event, both ways", () => {
   it('has one kind per update, and the helpful notice of its own job', () => {
     expect(CUSTOMER_NOTICE_KINDS.filter((kind) => kind !== CUSTOMER_REVIEW_HELPFUL)).toHaveLength(
-      AUTHOR_REVIEW_UPDATES.length,
+      // And the shop's dispute, which is an event of its own.
+      AUTHOR_REVIEW_UPDATES.length + 1,
     );
   });
 
@@ -265,6 +267,7 @@ describe.each([['AU'], ['ZZ']] as const)('buyer review notices in market %s', (c
     it.each([
       ['published', CUSTOMER_REVIEW_PUBLISHED],
       ['held', CUSTOMER_REVIEW_HELD],
+      ['held-disputed', CUSTOMER_REVIEW_HELD_DISPUTED],
       ['restored', CUSTOMER_REVIEW_RESTORED],
       ['seller-replied', CUSTOMER_REVIEW_REPLIED],
     ] as const)('writes one %s notice for the author, ids only', async (update, kind) => {

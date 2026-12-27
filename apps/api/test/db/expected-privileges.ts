@@ -1060,6 +1060,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'account_id',
         'anonymous',
         'body',
+        'check_due_at',
         'created_at',
         'deleted_at',
         'edited_at',
@@ -1086,7 +1087,10 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['body', 'edited_at', 'status'],
     },
-    'reviews.review_reports': { table: ['INSERT', 'SELECT'], columnUpdate: ['status'] },
+    'reviews.review_reports': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['reason_code', 'status'],
+    },
     'reviews.rating_summaries': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: [

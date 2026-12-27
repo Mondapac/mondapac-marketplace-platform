@@ -17,6 +17,12 @@ export interface ReviewsWorkQueueFacade {
     query: WorkQueueCountQuery,
   ): Promise<Result<WorkQueueCount, AccessDenied>>;
 
+  /** Reviews hidden while a shop disputes an illness (`reviews.moderation.queue`, platform admins). */
+  moderationDisputed(
+    context: CallContext,
+    query: WorkQueueCountQuery,
+  ): Promise<Result<WorkQueueCount, AccessDenied>>;
+
   /** Reviews held for a moderator (`reviews.moderation.queue`, platform admins). */
   moderationHeld(
     context: CallContext,

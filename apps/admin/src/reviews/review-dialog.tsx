@@ -207,6 +207,16 @@ export function ReviewDialog({
       {state === 'ready' && detail !== null ? (
         <div className="flex flex-col gap-4">
           {problem === null ? null : <Banner tone="critical">{t(`error.${problem}`)}</Banner>}
+          {detail.checkDueAt ? (
+            <Banner
+              tone={Date.parse(detail.checkDueAt) < Date.now() ? 'critical' : 'attention'}
+              title={t('disputed.title')}
+            >
+              {t(Date.parse(detail.checkDueAt) < Date.now() ? 'disputed.overdue' : 'disputed.due', {
+                date: when(detail.checkDueAt),
+              })}
+            </Banner>
+          ) : null}
           <div className="flex flex-wrap items-center gap-3">
             <Stars rating={detail.rating} />
             <StatusBadge status={detail.status} />
@@ -273,7 +283,13 @@ export function ReviewDialog({
                 <li key={`${h.at}-${index}`}>
                   {t('history-line', {
                     date: when(h.at),
-                    who: t(h.byModerator ? 'who.moderator' : 'who.system-or-author'),
+                    who: t(
+                      h.byModerator
+                        ? 'who.moderator'
+                        : h.reasonCode === 'illness-disputed'
+                          ? 'who.dispute'
+                          : 'who.system-or-author',
+                    ),
                     action: labelOr(t, `history-action.${h.action}`, h.action),
                     reason: labelOr(t, `reason.${h.reasonCode}`, h.reasonCode),
                   })}

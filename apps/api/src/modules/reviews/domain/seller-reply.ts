@@ -1,11 +1,13 @@
 import { parsePlainText } from '@mondapac/shared-kernel';
 import type { Temporal } from '@mondapac/shared-kernel';
+import { ILLNESS_DISPUTED } from './disputed-illness';
 import { isWithinEditWindow, type FieldProblem, type Validated } from './rules';
 
 // The pure rules of the seller's side of reviews (buyer reviews and ratings package 4; owner
 // decision N6 and design section 5.2). One public reply per review, editable for a Market-set
 // number of days (the design proposes 7). The seller never hides or removes a review: it can only
-// report it, with a reason from a closed list. No number here is a Market's: lengths and windows
+// report it, with a reason from a closed list. One reason, `illness-disputed`, has the platform hide
+// the review until a person has checked it (disputed-illness.ts). No number here is a Market's: lengths and windows
 // are passed in from Market config.
 
 export const SELLER_REPORT_REASONS = [
@@ -14,6 +16,7 @@ export const SELLER_REPORT_REASONS = [
   'irrelevant',
   'not-a-purchase',
   'extortion',
+  ILLNESS_DISPUTED,
 ] as const;
 export type SellerReportReason = (typeof SELLER_REPORT_REASONS)[number];
 

@@ -606,11 +606,13 @@ describe.each(TEST_MARKETS)('dashboard seller tasks in market %s (database)', (c
     const before = {
       held: await read(() => reviews.moderationHeld(market, stale)),
       reported: await read(() => reviews.moderationReported(market, stale)),
+      disputed: await read(() => reviews.moderationDisputed(market, NOW)),
     };
     const review = async (
       status: string,
       at: Temporal.Instant,
       reports: readonly ('open' | 'dismissed')[] = [],
+      checkDueAt: Temporal.Instant | null = null,
     ) => {
       const reviewId = ids.next<'ProductReview'>();
       await write(async () => {
@@ -628,6 +630,7 @@ describe.each(TEST_MARKETS)('dashboard seller tasks in market %s (database)', (c
             anonymous: false,
             status,
             createdAt: date(at),
+            checkDueAt: checkDueAt === null ? null : date(checkDueAt),
             publishedAt: status === 'published' ? date(at) : null,
             lastPurchaseAt: date(at),
           },
@@ -655,7 +658,15 @@ describe.each(TEST_MARKETS)('dashboard seller tasks in market %s (database)', (c
     await review('published', NOW.subtract({ hours: 1 }), ['open']); // fresh
     await review('published', stale.subtract({ hours: 9 }), ['dismissed']); // no open report
     await review('removed', stale.subtract({ hours: 9 }), ['open']); // already actioned
+    // Disputed by the shop: a queue of its own, by the time each is to be checked by.
+    await review('held', stale.subtract({ hours: 9 }), ['open'], NOW.subtract({ hours: 1 }));
+    await review('held', stale.subtract({ hours: 9 }), ['open'], NOW.add({ hours: 1 }));
 
+    const disputed = await read(() => reviews.moderationDisputed(market, NOW));
+    expect([
+      disputed.count - before.disputed.count,
+      disputed.overdue - before.disputed.overdue,
+    ]).toEqual([2, 1]);
     const held = await read(() => reviews.moderationHeld(market, stale));
     expect([held.count - before.held.count, held.overdue - before.held.overdue]).toEqual([2, 1]);
     const reported = await read(() => reviews.moderationReported(market, stale));

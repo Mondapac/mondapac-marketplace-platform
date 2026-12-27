@@ -23,6 +23,7 @@ import type {
   StoredStarSummary,
 } from '../application/ports/review.repository';
 import { escapeLikeTerm } from '../../../platform/text/like-escape';
+import { ILLNESS_DISPUTED } from '../domain/disputed-illness';
 import {
   EMPTY_MODERATION_FILTER,
   MODERATION_LIST_VIEWS,
@@ -128,6 +129,7 @@ interface ReviewRow {
   readonly deletedAt: Date | null;
   readonly lastPurchaseAt: Date;
   readonly tags: string[];
+  readonly checkDueAt: Date | null;
 }
 
 const toReview = (row: ReviewRow): ProductReviewRecord => ({
@@ -149,6 +151,7 @@ const toReview = (row: ReviewRow): ProductReviewRecord => ({
   deletedAt: fromNullable(row.deletedAt),
   lastPurchaseAt: fromDate(row.lastPurchaseAt),
   tags: row.tags,
+  checkDueAt: fromNullable(row.checkDueAt),
 });
 
 const reviewColumns = (record: ProductReviewRecord) => ({
@@ -168,6 +171,8 @@ const reviewColumns = (record: ProductReviewRecord) => ({
   deletedAt: record.deletedAt === null ? null : toDate(record.deletedAt),
   lastPurchaseAt: toDate(record.lastPurchaseAt),
   tags: [...record.tags],
+  // Only a held review waits for a check (CHECK `product_reviews_check_due_at_check`).
+  checkDueAt: record.status === 'held' && record.checkDueAt ? toDate(record.checkDueAt) : null,
 });
 
 const toRating = (row: {
@@ -580,12 +585,41 @@ export class PrismaReviewRepository implements ReviewRepository {
     market: MarketContext,
     reviewId: Id<'ProductReview'>,
     status: 'actioned' | 'dismissed',
+    reasonCode?: string,
   ) {
     const result = await this.prisma.tx(market).reviewsReport.updateMany({
-      where: { marketId: market.marketId, reviewId, status: { in: ['open', 'waiting'] } },
+      where: {
+        marketId: market.marketId,
+        reviewId,
+        status: { in: ['open', 'waiting'] },
+        ...(reasonCode === undefined ? {} : { reasonCode }),
+      },
       data: { status },
     });
     return result.count;
+  }
+
+  async lockSellerDisputes(market: MarketContext, sellerId: Id<'Seller'>) {
+    // The module's own advisory lock, keyed by the shop's id: no account has the same UUID.
+    await this.prisma.namedQuery(market, 'reviews.lock-account', { accountId: sellerId });
+  }
+
+  async countDisputedSince(market: MarketContext, sellerId: Id<'Seller'>, since: Temporal.Instant) {
+    // No index of its own: asked last, only for a dispute that passed every other guard.
+    return this.prisma.tx(market).reviewsProductReview.count({
+      where: {
+        marketId: market.marketId,
+        sellerId,
+        moderationActions: {
+          some: {
+            marketId: market.marketId,
+            action: 'hold',
+            reasonCode: ILLNESS_DISPUTED,
+            createdAt: { gte: toDate(since) },
+          },
+        },
+      },
+    });
   }
 
   async wasDeletedAfterModeration(market: MarketContext, reviewId: Id<'ProductReview'>) {
@@ -1150,6 +1184,20 @@ export class PrismaReviewRepository implements ReviewRepository {
       skipDuplicates: true,
     });
     return created.count > 0;
+  }
+
+  async reopenReport(
+    market: MarketContext,
+    report: Pick<NewReportRecord, 'reviewId' | 'reporterAccountId' | 'reasonCode'>,
+  ) {
+    await this.prisma.tx(market).reviewsReport.updateMany({
+      where: {
+        marketId: market.marketId,
+        reviewId: report.reviewId,
+        reporterAccountId: report.reporterAccountId,
+      },
+      data: { reasonCode: report.reasonCode, status: 'open' },
+    });
   }
 
   // ---- buyer reports (reviews v2 phase 3) ----------------------------------------------------

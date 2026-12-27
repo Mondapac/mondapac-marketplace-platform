@@ -1228,8 +1228,7 @@ until an admin records the tax adviser's answer. This PR changes neither. The re
   - A clause about something that is not built or is switched off says "not in use yet" or "when it is
     switched on". Whoever switches it on changes the text in the same change, and also the published page.
     Not in use: invoices in the seller's name, the stop of sales 30 days after new Seller terms, the 30 and
-    60 day steps without a payout account, the warning about a GST status, taking back store credit after fraud, hiding a disputed sickness
-    review.
+    60 day steps without a payout account, the warning about a GST status, taking back store credit after fraud.
   - Periods come from the software: 7 and 14 days (`commissionPayouts.payoutTerms`), 730 days
     (`identity.erasedEmailMarkDays`), 90 days (the default wait of account deletion). `file-page-seeds.spec.ts`
     fails when one changes alone. The admin can set another wait in Settings › Account deletion: change the
