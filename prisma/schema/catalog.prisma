@@ -1059,8 +1059,8 @@ model CatalogOfferSellUnit {
 }
 
 /// The history of an Offer (V4; data design 3.14): one row per Offer change, with a snapshot of
-/// the Offer after it. Insert-only (CA3): SELECT and INSERT for the application, and triggers
-/// refuse UPDATE, DELETE and TRUNCATE for every role. A tag-only change has no row here.
+/// the Offer after it. Insert-only (CA3): triggers refuse UPDATE and TRUNCATE for every role, and a
+/// DELETE except for a seller of `purged_sellers`. A tag-only change has no row here.
 model CatalogOfferHistory {
   id                   String       @id @db.Uuid
   marketId             String       @map("market_id") @db.VarChar(8)
@@ -3405,5 +3405,21 @@ model CatalogProductLink {
   /// The foreign key to the linked product, read when that product is checked.
   @@index([marketId, linkedProductId])
   @@map("product_links")
+  @@schema("catalog")
+}
+
+/// A seller whose application was purged before it was ever approved (sellers design 8.4; data design
+/// 10.1). The only thing that lets the history of an Offer be deleted, and only of this seller's Offers.
+/// Insert-only; the guard refuses a seller with anything but discarded drafts. The CHECKs, the triggers
+/// and the grants are hand-written.
+model CatalogPurgedSeller {
+  sellerId     String   @id @map("seller_id") @db.Uuid
+  marketId     String   @map("market_id") @db.VarChar(8)
+  tenantId     String   @map("tenant_id")
+  purgedAt     DateTime @map("purged_at") @db.Timestamptz(6)
+  /// sellers' event id, for tracing.
+  causeEventId String   @map("cause_event_id") @db.Uuid
+
+  @@map("purged_sellers")
   @@schema("catalog")
 }

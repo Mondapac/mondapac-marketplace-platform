@@ -186,6 +186,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'tax/admin/adviser-answers',
     // The Tax settings page (settings) and the three counts of its readiness list (catalog, sellers).
     'settings/admin/tax',
+    // The law and tax rules (settings), read again after a change (protected key).
+    'settings/admin/law-rules',
     'catalog/admin/category-tax/readiness',
     'catalog/admin/product-tax-differences/readiness',
     // The tax categories "Correct tax" offers (protected key `catalog.tax-category.override`).
@@ -344,6 +346,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'shipping/admin/delivery-settings/history',
     'shipping/admin/fleet-selection/history',
     'wallet/admin/settings/history',
+    // The dated limits and times of the wallet, and their latest changes.
+    'wallet/admin/limits',
+    'wallet/admin/limits/history',
     // The promotions settings page (promotions): the Market switch, the first-order discount and
     // free delivery (its switch, amounts and service areas), read again after a save.
     'promotions/admin/settings',
@@ -965,6 +970,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'tax/admin/adviser-letters',
     // Propose another value for a tax control (settings; protected key, with a reason).
     'settings/admin/tax/proposals',
+    // A change of a law and tax rule: what it does, and scheduling it with a two-step code.
+    'settings/admin/law-rules/preview',
+    'settings/admin/law-rules/versions',
     // One base64 picture for a site logo slot (storefront Appearance): the body cap of this path
     // is the larger image one.
     'storefront/admin/appearance/logo/images',
@@ -997,6 +1005,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'storefront/admin/pages',
     // Admin store credit (wallet), behind a fresh two-step code.
     'wallet/admin/credits',
+    // Another value for a limit or time of the wallet; the code opens this one change only.
+    'wallet/admin/limits',
     // A fresh two-step code for one admin action (identity).
     'identity/admin/step-up/verify',
     // A new blog post, as a draft (blog).
@@ -1440,6 +1450,7 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     // Approve a proposed tax control with a two-step code for it, or withdraw it (settings).
     'settings/admin/tax/proposals/:id/approve',
     'settings/admin/tax/proposals/:id/withdraw',
+    'settings/admin/law-rules/versions/:id/cancel',
     // Send a blog post's draft for review (blog); the backend's automatic checks may refuse.
     'blog/admin/posts/:id/submit',
     // Duplicate a blog post in this Market as a new draft, a full copy (blog upgrade 5.1).
@@ -1506,6 +1517,9 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     // Approve or reject another admin's credit request (wallet), behind a two-step code.
     'wallet/admin/credit-requests/:id/approve',
     'wallet/admin/credit-requests/:id/reject',
+    // Approve or cancel a change of a limit of the wallet, behind a code for that change.
+    'wallet/admin/limits/:id/approve',
+    'wallet/admin/limits/:id/cancel',
     // Who bears a lost chargeback, per seller order (commission-payouts), behind a two-step code.
     'commission-payouts/admin/disputes/:id/seller-orders/:id/decision',
     // Approve a seller payout that waits (commission-payouts), behind a two-step code; the body

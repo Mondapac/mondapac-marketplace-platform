@@ -246,6 +246,32 @@ describe('customer sign-in with an emailed code over HTTP (integration)', () => 
       expect(toKnown!.text.replace(first, 'CODE')).toBe(toNew!.text.replace(second, 'CODE'));
     });
 
+    it('takes the language of the page, alike for an address with and without an account', async () => {
+      await boot();
+      seed(code);
+      const ask = (email: string, language: unknown) =>
+        http()
+          .post('/identity/customer/email-code')
+          .set({ 'x-market-id': code })
+          .send({ email, language });
+      const known = await ask(EXISTING, 'fa');
+      const unknown = await ask(NEW, 'fa');
+      expect([known.status, unknown.status]).toEqual([202, 202]);
+      expect(known.body).toEqual(unknown.body);
+      expect(fakes.events.map(({ type, payload }) => [type, Object.keys(payload).sort()])).toEqual([
+        ['identity.email-sign-in-code-requested.v2', ['codeId', 'language']],
+        ['identity.email-sign-in-code-requested.v2', ['codeId', 'language']],
+      ]);
+      for (const language of ['fr', 'fa-IR', '', 1, null]) {
+        const refused = await ask(NEW, language);
+        expect(refused.status).toBe(400);
+        expect(refused.body).toMatchObject({
+          code: 'validation.failed',
+          details: { fields: [{ path: 'language', code: 'invalid' }] },
+        });
+      }
+    });
+
     it('signs an existing account in with the right code, in the browser that asked', async () => {
       await boot();
       const accountId = seed(code);
@@ -646,6 +672,27 @@ describe('customer sign-in with an emailed code over HTTP (integration)', () => 
         expect(codes()).toBe(before + 1);
       },
     );
+
+    it.each([
+      ['email-code', { email: NEW }],
+      ['password-reset-email', { email: NEW }],
+      ['sign-up', { email: NEW, password: PASSWORD }],
+      ['verification-email', { email: NEW }],
+    ])('takes the language of the page at %s, and only one of the list', async (path, body) => {
+      await boot();
+      const ask = (language: unknown) =>
+        http()
+          .post(`/identity/customer/${path}`)
+          .set('x-market-id', code)
+          .send({ ...body, language });
+      expect((await ask('fa')).status).toBe(202);
+      const refused = await ask('xx');
+      expect(refused.status).toBe(400);
+      expect(refused.body).toMatchObject({
+        code: 'validation.failed',
+        details: { fields: [{ path: 'language', code: 'invalid' }] },
+      });
+    });
 
     it('gives the address its count back when a cap held its code', async () => {
       await boot({ withoutRouteLimit: true });

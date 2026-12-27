@@ -476,7 +476,7 @@ describe('Analytics > Finance', () => {
     page(answer());
     expect(
       within(card('Dispute rate')).getByRole('link', { name: 'Dispute rate' }).getAttribute('href'),
-    ).toBe('/disputes');
+    ).toBe('/disputes?view=all');
   });
 
   it('shows amounts in the currency of the Market', () => {

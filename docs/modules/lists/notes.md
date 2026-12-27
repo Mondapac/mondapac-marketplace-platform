@@ -133,6 +133,12 @@ true`), `sort`, `direction`. Search text and the deep-link subject are never sav
 - The Ledger page of every seller (accounting PR 2.3) saves the same document as list 27 under its own key,
   `admin.commission-payouts.ledger`; the seller and the search are not saved.
 
+## The purge of an abandoned seller application
+
+`SELLER_LIST_ERASER` deletes the saved filters and column choices of one seller: the rows of the store and, for
+account-scoped lists such as `seller.ordering.orders`, those of the accounts it is given. Its only caller is
+`sellers.erase-purged-access` (sellers design 8.4), before `identity` erases the accounts.
+
 ## Not here yet
 
 - The switch of the panels to the generic `/lists/*` routes.

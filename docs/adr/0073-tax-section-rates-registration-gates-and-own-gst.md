@@ -6,6 +6,8 @@ tax comes from its catalogue category; a seller's answer is compared with the AB
 confirms sensitive changes with a two-step code and a reason; Mondapac's GST and the sellers' GST are
 reported apart. Every rule marked **assumption** waits for the registered tax adviser's written answer.
 This is architecture, not tax advice. Reviewed by Ali, Mohammad and Hassan.
+**Superseded in part by:** ADR-0076 (2026-12-26; decision 6.2: the invoice limits are a law and tax rule an admin
+changes, the Market file holds their starting value).
 **Amends:** ADR-0007 decisions 5, 6 and 7; ADR-0022 decision 6; ADR-0039 decisions 2, 3, 4 and 6; ADR-0067
 decision 7; ADR-0071 decision 4 (a difference holds the approval; a later change needs the register or an admin).
 **Amended:** 2026-12-26, on the lawyer's answer that the project owner confirmed as final (question 26: "We only
@@ -354,11 +356,16 @@ The tax adviser answered questions 16 and 27; the owner confirmed the answers as
 2. **It also holds** for points turned into a coupon that Mondapac pays for, and for Mondapac's part of a discount shared with
    the seller. A discount the seller pays lowers the taxable amount, as before.
 3. **Where prices exclude tax**, the tax added on top is worked out on the same amount.
-4. **One place.** `ledgerLineAmount` (`ordering`, `domain/discounts.ts`) gives what the seller is paid for a line
-   before commission; checkout taxes it and the ledger books it. `tax` still computes on the amount
-   it is given. A Market whose own adviser answers otherwise needs its own rule there before its
-   topic `platform-discounts` opens.
-5. **Placed orders keep their frozen tax**; nothing is recomputed. No real order has a discount on goods
+4. **A setting, not a constant** (owner, 2026-12-26: a change of the law must need no code). Each Market has a rule:
+   `does-not-reduce` (this answer, the first value) or `reduces`. `ordering` holds both calculations
+   (`taxableLineAmount`, `domain/discounts.ts`) and asks a port for the rule in force, only when an order has such a
+   discount. No answer is no order. `tax` still computes on the amount it is given.
+   The rule is `platform-discount-tax` of the law and tax rules (ADR-0076): an admin changes it under Settings > Tax >
+   Rules with a reason, a start and a two-step code, 72 hours ahead, whichever way it goes. It starts from
+   `tax.platformDiscountEffect` of the Market file. The topic `platform-discounts` stays the lock.
+   The seller's pay and Mondapac's commission do not depend on the rule.
+5. **Placed orders keep their frozen tax and the rule it was worked out under** (`orders.platform_discount_tax`); nothing is
+   recomputed, and a change of the rule counts for new orders only. No real order has a discount on goods
    that Mondapac paid, because the lock was never open.
 6. **Not answered, so not changed:**
    - free delivery that Mondapac pays (GST $0.00 or $0.90 on a $9.90 delivery): a delivery is still taxed on what the buyer pays;

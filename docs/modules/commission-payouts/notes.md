@@ -410,3 +410,16 @@ docs/design/data/commission-payouts.md 6.3.
   matching stores are refused (`too-broad`), not listed in part.
 - **Export.** At most 10,000 rows, found by reading 10,001 ids and never by a count. The rows are read in chunks of 500.
 - **Release:** the index of migration 20261225188910 first, then the API, then the admin panel.
+
+## Links and menu counters of the accounting pages (accounting PR 0.3, 2026-12-27)
+
+- **Stripe Dashboard link of a case.** `GET commission-payouts/admin/disputes/:id` answers `providerMode` (`test` or
+  `live`), from the platform's Stripe key (`PROVIDER_MODE`, the same rule as the payout prerequisites). The panel builds
+  the link from it and never guesses. The key itself is never answered. Whoever moves the key out of the environment
+  binds `PROVIDER_MODE` and the payout prerequisites to the new place together.
+- **Menu counters** of Payouts, Disputes and Store credit come from the work queue's one read (dashboard notes).
+- **Links open what they count:** `/disputes?view=needs-response&due=next-24-hours` and
+  `/payout-accounts?status=restricted`. `due` takes the values of the panel's Evidence due filter.
+- **One name:** the panel calls the page and the thing "Seller accounts" and "Seller account". The seller panel keeps
+  "Payout account": there it is the seller's own.
+- **Release:** API before the admin panel; without the field the panel opens the test Dashboard, as before.
