@@ -8,18 +8,14 @@ import {
 } from '../domain/payout';
 import { listedState, type ListedState } from '../domain/admin-payout-list';
 import { sellerVisibleHoldReason, type SellerVisibleHoldReason } from '../domain/payout-hold';
-import {
-  isKnownZone,
-  latestDatedSlot,
-  nextDatedSlot,
-  UnusablePayoutTermsError,
-} from '../domain/payout-schedule';
+import { isKnownZone, nextDatedSlot, UnusablePayoutTermsError } from '../domain/payout-schedule';
 import type { DatedPayoutTerms } from '../domain/payout-settings';
 import type { PayoutTerms } from '../domain/payout-terms';
 import type { PayoutCursor } from './ports/payout-cursor.repository';
 import type { MoneyView } from './payout-admin-flow';
 import type { PayoutDependencies } from './payout-dependencies';
 import { planSeller } from './payout-planning';
+import { reopenedSlot, waitingSlot } from './payout-slot';
 import { stillToGo } from './split-flow';
 import { sellerIdOf } from './rate-flow';
 
@@ -71,25 +67,21 @@ function slotsOf(
   dated: DatedPayoutTerms,
   zone: string,
   cursor: PayoutCursor | null,
+  reopened: Temporal.Instant | null,
   now: Temporal.Instant,
 ): { readonly slotAt: Temporal.Instant; readonly terms: PayoutTerms } | null {
   try {
-    const due = cursor === null ? null : latestDatedSlot(dated, zone, cursor.lastSlotAt, now);
-    const at = cursor?.nextSlotAt ?? null;
-    // The run also looks when other days or another time start: that is no slot.
-    const looksAtStart =
-      at !== null && dated.nextScheduleStart(at.subtract({ milliseconds: 1 }))?.equals(at) === true;
-    const cameUp = at !== null && !looksAtStart && Temporal.Instant.compare(at, now) <= 0;
-    if (cursor === null || (due === null && !cameUp)) {
+    const waiting = cursor === null ? null : waitingSlot(dated, zone, cursor, reopened, now);
+    if (waiting === null) {
       const slotAt = nextDatedSlot(dated, zone, now);
       const terms = dated.at(slotAt);
       return terms === null ? null : { slotAt, terms };
     }
-    // A slot that has come and waits (for money, say, or again after a refusal) is looked at from now on.
-    const place = due === null ? at! : nextDatedSlot(dated, zone, cursor.lastSlotAt);
-    const terms = dated.atWaited(place, due ?? cursor.lastSlotAt);
+    const terms = dated.atWaited(waiting.place, waiting.slot);
     if (terms === null) return null;
-    return { slotAt: at !== null && Temporal.Instant.compare(at, now) > 0 ? at : now, terms };
+    // A slot that has come and waits (for money, say, or again after a refusal) is looked at from now on.
+    const at = cursor?.nextSlotAt ?? now;
+    return { slotAt: Temporal.Instant.compare(at, now) > 0 ? at : now, terms };
   } catch (error) {
     if (error instanceof UnusablePayoutTermsError) return null;
     throw error;
@@ -126,7 +118,8 @@ export async function viewNextPayout(
       if (zone === null) {
         return ok({ slotAt: null, zone: null, estimatedAmount: null, blockReason: 'zone-missing' });
       }
-      const slots = slotsOf(dated, zone, cursor, now);
+      const reopened = cursor === null ? null : await reopenedSlot(deps, market, cursor);
+      const slots = slotsOf(dated, zone, cursor, reopened, now);
       if (slots === null) return err({ code: 'commission-payouts.terms-unavailable' } as const);
       const { slotAt, terms } = slots;
       if (live !== null) {

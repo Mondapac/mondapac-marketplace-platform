@@ -658,6 +658,42 @@ describe.each([['AU'], ['ZZ']] as const)('the platform balance in market %s', (c
       expect(states(1)).toEqual(['not-sent', 'awaiting-approval']);
     });
 
+    it('judges a slot that opened again by its own minimum when the next slot has come too', async () => {
+      await addSeller(1, 30_000n);
+      payments.instructAnswer = { kind: 'refused', code: BALANCE_TOO_LOW };
+      await run();
+      put({ 'payout-minimum': 40_000 }, clock.now().add(DAY));
+      payments.instructAnswer = { kind: 'accepted', transferExecutionId: '' };
+      later({ hours: 8 * 24 });
+      expect(await estimate()).toMatchObject({ slotAt: clock.now(), blockReason: null });
+      expect(await run()).toMatchObject({ instructed: 1 });
+    });
+
+    it('shows when a slot that opened again and is held back is looked at', async () => {
+      await addSeller(1, 30_000n);
+      payments.instructAnswer = { kind: 'refused', code: BALANCE_TOO_LOW };
+      await run();
+      payments.ready.clear();
+      later({ hours: 1 });
+      await run();
+      expect((await estimate()).slotAt).toEqual(clock.now().add({ hours: 1 }));
+    });
+
+    it('closes a slot that opened again when nothing is due for it, and pays nothing between slots', async () => {
+      await addSeller(1, 30_000n);
+      payments.instructAnswer = { kind: 'refused', code: BALANCE_TOO_LOW };
+      await run();
+      payments.instructAnswer = { kind: 'accepted', transferExecutionId: '' };
+      put({ 'payout-minimum': 40_000 }, clock.now().add(DAY));
+      const [[order]] = [[...payouts.itemRows.values()].at(-1)!];
+      ledger.set(seller(1), order!.sellerOrderId, 1_000n);
+      later({ hours: 1 });
+      expect(await run()).toMatchObject({ created: 0, blocked: 1 });
+      await addOrder(seller(1), 20_000n);
+      await termsMove(seller(1));
+      expect(await nextRun()).toMatchObject({ created: 0, blocked: 0 });
+    });
+
     it('does not take the start of other payout days for a slot', async () => {
       await addSeller(1, 30_000n);
       await run();
@@ -705,6 +741,27 @@ describe.each([['AU'], ['ZZ']] as const)('the platform balance in market %s', (c
     access.zones = (context, ids) =>
       ids[0] === all.at(-1) ? zones(context, ids) : Promise.resolve('unavailable');
     expect(await run()).toMatchObject({ skipped: 100, instructed: 1 });
+  });
+
+  it('keeps the place of a seller whose old payout ends at the turn of another seller', async () => {
+    const waited = await addSeller(3, 30_000n, 'MANUAL');
+    await run();
+    const { slotAt } = await approveOnly(3);
+    has(0n);
+    later({ hours: 1 });
+    await run();
+    clock.set(slotAt.add({ hours: 7 * 24 }));
+    setTerms(waited, 'AUTO');
+    for (const n of [1, 3, 4]) {
+      if (n !== 3) await addSeller(n, 30_000n);
+      const row = { ...(await cursor(n)), lastSlotAt: slotAt, nextSlotAt: clock.now() };
+      // Set anew, so that the run takes them in this order.
+      stores.cursors.rows.delete(`${market.marketId}:${seller(n)}`);
+      stores.cursors.rows.set(`${market.marketId}:${seller(n)}`, row);
+    }
+    has(60_000n);
+    expect(await run()).toMatchObject({ voided: 1, skipped: 0, instructed: 2 });
+    expect(sentTo()).toEqual([seller(1), waited]);
   });
 
   it.each([['amount-changed'], ['account-changed']])(
