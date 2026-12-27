@@ -1,6 +1,11 @@
 // Public contracts of the tax module (ADR-0008): the facade interface and the permission keys.
 // Other modules may import only what this file exports, through ../index.ts.
 export { TAX_AUDIT_ACTIONS } from '../domain/audit';
+export {
+  LateBoundUsualCommission,
+  TAX_USUAL_COMMISSION,
+  type UsualCommission,
+} from './usual-commission.contract';
 export { TAX_PERMISSIONS, TAX_STRATEGY_MANAGE, TAX_STRATEGY_VIEW } from './permissions';
 export {
   TAX_RATE_VERSION_CANCEL_STEP_UP,

@@ -256,6 +256,7 @@ describe.each(TEST_MARKETS)('customer-group discounts at checkout in market %s (
       sellerActivity: activity,
       priceHistory: new FakePriceHistory(),
       sellerCommission: new FakeSellerCommission(),
+      generalCommission: { rateBps: () => Promise.resolve(1500) },
       sellerCatalogue: new FakeSellerCatalogue(),
       productNames: new FakeProductNames(),
       ...phase3Fakes(),
