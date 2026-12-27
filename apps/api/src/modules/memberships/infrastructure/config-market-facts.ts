@@ -1,21 +1,28 @@
-import type { MarketContext } from '@mondapac/shared-kernel';
+import type { CallContext, MarketContext } from '@mondapac/shared-kernel';
 import type { MarketRegistry } from '../../../platform/market-config/market-registry';
+import {
+  topicsAreOpen,
+  type AdviserTopicsFacade,
+} from '../../tax/contracts/adviser-topics.contract';
 import type { MarketFacts } from '../application/ports/market-facts';
 
 /** {@link MarketFacts} from Market configuration. */
 export class ConfigMarketFacts implements MarketFacts {
-  constructor(private readonly markets: MarketRegistry) {}
+  constructor(
+    private readonly markets: MarketRegistry,
+    private readonly tax: AdviserTopicsFacade,
+  ) {}
+
+  taxConfirmed(context: CallContext): Promise<boolean> {
+    return topicsAreOpen(this.tax, context, ['platform-discounts', 'gifts-and-credit']);
+  }
 
   of(market: MarketContext) {
-    const { timezone, defaultCurrency, defaultLocale, promotions } = this.markets.get(
-      market.marketId,
-    );
+    const { timezone, defaultCurrency, defaultLocale } = this.markets.get(market.marketId);
     return {
       timeZone: timezone,
       currency: defaultCurrency,
       defaultLocale,
-      // The Market's one flag for it; a Market without promotions has no ruling.
-      gstRulingConfirmed: promotions?.gstRulingConfirmed ?? false,
     };
   }
 }

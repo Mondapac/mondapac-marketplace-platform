@@ -367,7 +367,7 @@ export const programBody = (view: ProgramView): ProgramBody => ({
   activitiesGiven: view.activitiesGiven,
   earliestWorseStart: view.earliestWorseStart.toString(),
   enabled: view.settings.enabled,
-  taxConfirmed: view.settings.taxConfirmed,
+  taxConfirmed: view.taxConfirmed,
 });
 
 export const programHistoryBody = ({ items, next }: ProgramVersions): ProgramHistoryBody => ({

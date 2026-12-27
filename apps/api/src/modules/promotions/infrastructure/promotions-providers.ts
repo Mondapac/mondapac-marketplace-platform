@@ -122,6 +122,10 @@ import {
   type FreeShippingModeRepository,
   type ShippingThresholdRepository,
 } from '../application/ports/settings.repository';
+import {
+  ADVISER_TOPICS_FACADE,
+  type AdviserTopicsFacade,
+} from '../../tax/contracts/adviser-topics.contract';
 import { ConfigPromotionsPolicy } from './config-promotions-policy';
 import { FacadeWalletCredit } from './facade-wallet-credit';
 import {
@@ -251,8 +255,9 @@ export const promotionsProviders: readonly FactoryProvider[] = [
   },
   {
     provide: PROMOTIONS_POLICY,
-    inject: [MarketRegistry],
-    useFactory: (markets: MarketRegistry): PromotionsPolicy => new ConfigPromotionsPolicy(markets),
+    inject: [MarketRegistry, ADVISER_TOPICS_FACADE],
+    useFactory: (markets: MarketRegistry, tax: AdviserTopicsFacade): PromotionsPolicy =>
+      new ConfigPromotionsPolicy(markets, tax),
   },
   {
     provide: BATCH_CODE_REPOSITORY,

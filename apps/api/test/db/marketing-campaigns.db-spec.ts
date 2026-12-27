@@ -65,6 +65,7 @@ import {
   type Persistence,
 } from './persistence-support';
 import { testDatabaseUrl } from './test-database';
+import { FakeTaxTopics } from '../support/fake-tax-topics';
 
 // Marketing campaigns as the application role in both Market fixtures: the tables' own guards and
 // every use case on the real stores. Promotions are a fake port: its own spec covers the facade.
@@ -174,7 +175,7 @@ describe.each(TEST_MARKETS)('marketing campaigns in market %s (database)', (code
       offers,
       content,
       zones: { codesOf: () => Promise.resolve(zones) },
-      policy: new ConfigMarketingPolicy(markets),
+      policy: new ConfigMarketingPolicy(markets, new FakeTaxTopics()),
       stepUp,
       audit: {
         record: (_context, entry) => {
@@ -680,7 +681,7 @@ describe.each(TEST_MARKETS)('marketing campaigns in market %s (database)', (code
 
   /** Turns `marketing.campaignDisplay` on for the use cases made after it. */
   const showByCampaignDates = () => {
-    const policy = new ConfigMarketingPolicy(markets);
+    const policy = new ConfigMarketingPolicy(markets, new FakeTaxTopics());
     deps = {
       ...deps,
       policy: {
