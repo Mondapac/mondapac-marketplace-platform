@@ -264,7 +264,13 @@ export function CommissionChangeDialog({
         {tooEarly ? null : (
           <>
             <Banner tone="info">
-              {t(worseForSellers ? 'review.told-now' : 'review.told-later')}
+              {t(
+                preview.setting === 'dispute-lead-days'
+                  ? 'review.told-no-days'
+                  : worseForSellers
+                    ? 'review.told-now'
+                    : 'review.told-later',
+              )}
             </Banner>
             <ReasonField
               value={reason}
@@ -289,9 +295,9 @@ function Line({ label, children }: { readonly label: string; readonly children: 
   );
 }
 
-/** How many sellers the change touches. */
+/** How many sellers the change touches and, for their deadline, which way it goes. */
 function SellersOfChange({
-  preview: { setting, sellers },
+  preview: { setting, sellers, before, after },
 }: {
   readonly preview: CommissionPreview;
 }) {
@@ -301,6 +307,9 @@ function SellersOfChange({
       {sellers === null
         ? t('sellers-unknown')
         : t(`sellers-${setting}`, { touched: sellers.touched, all: sellers.all })}
+      {after.leadDays === undefined
+        ? null
+        : ` ${t(after.leadDays > (before?.leadDays ?? 0) ? 'less-time' : 'more-time')}`}
     </p>
   );
 }

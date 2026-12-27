@@ -380,7 +380,10 @@ One row per decision about a Market's commission value. Nothing here is in force
   change of a set value for every role, the owner included.
 - Nullable for now. The release before does not write it, so a case it stores while both run has none and is read with the
   first value of the setting. The backfill and `NOT NULL` come in a later release (`FE-20261227-dispute-lead-days-not-null`):
-  the guard lets a null become a value.
+  the guard lets a null become a value. A case is also stored without lead days when the setting is damaged, so that its money is
+  held all the same: that path needs a safe value of its own (the Market file's) before `NOT NULL`, else the insert and the hold fail.
+- Do not change the lead days until every server runs this release, and roll forward after the first change: the release before cannot
+  read a version of a setting it does not know, so its settings page and its notices to sellers stop. Its checkout goes on.
 - The migration gave every AU case 3, the value the Market file always had. The seller task counts cases grouped by
   (`evidence_due_by`, `seller_lead_days`) and works out the deadline of each group; no new index, a seller has few open disputes.
 - The migration back is refused once a version of `dispute-lead-days` exists: the older code would show other dates.

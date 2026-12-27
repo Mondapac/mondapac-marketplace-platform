@@ -22,7 +22,7 @@ This page shows the commission that sellers pay now, the deadline a seller gets 
 | --- | --- | --- |
 | **General rate** | The share of a sale, without GST, for sellers who have no rate of their own | 0% to 30% |
 | **Seller's exclusive customers** | The lower commission on sales to customers a seller brought to Mondapac: how much off the rate, the lowest rate, and for how many months | 0.01% to 100% off, not below 0% to 30%, 1 to 60 months |
-| **Seller's deadline**, under **Disputes** | How many days before the bank's own date a seller has to contact you about a disputed payment | 1 to 14 days |
+| **Seller's deadline**, under **Disputes** | How many days before the bank's own date a seller has to contact you about a disputed payment. More days give sellers less time | 1 to 14 days |
 
 **Starting value** means that nobody has changed the setting yet.
 
@@ -50,7 +50,7 @@ If one number is better and another is worse, the longer wait counts. If the day
 
 - An order keeps the commission it was placed with.
 - New terms for exclusive customers are for customers who join after the start. Customers that sellers already have keep the terms they joined with.
-- A new seller's deadline is for disputes opened from the start. Open disputes keep the deadline they have. The notice says that sellers get more or less time, never the number of days, because it would tell them the bank's date.
+- A new deadline is for disputes opened from the start. Open disputes keep the deadline they have. The notice says that sellers get more or less time, never the number of days, because it would tell them the bank's date.
 - Do not clear a seller's own rate while a higher general rate waits. That seller has not been told about the rise.
 - Every admin who can change the commission, you included, gets a notice when a change is scheduled, cancelled or in force.
 

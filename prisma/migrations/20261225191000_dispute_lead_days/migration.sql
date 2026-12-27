@@ -8,25 +8,7 @@ SET statement_timeout = '60s';
 BEGIN;
 
 -- AlterTable
-ALTER TABLE "commission_payouts"."market_commission_versions" ADD COLUMN "lead_days" INTEGER;
 ALTER TABLE "commission_payouts"."dispute_cases" ADD COLUMN "seller_lead_days" INTEGER;
-
--- Hand-written: the value CHECK as a whole, with the new setting. Every comparison with NULL is guarded.
-ALTER TABLE "commission_payouts"."market_commission_versions"
-  DROP CONSTRAINT "market_commission_versions_value_check",
-  ADD CONSTRAINT "market_commission_versions_value_check" CHECK (
-    CASE "setting"
-      WHEN 'general-rate' THEN "rate_bps" IS NOT NULL AND "rate_bps" BETWEEN 0 AND 3000
-        AND num_nonnulls("reduction_bps", "floor_bps", "months", "lead_days") = 0
-      WHEN 'exclusive-customer' THEN "rate_bps" IS NULL AND "lead_days" IS NULL
-        AND (num_nonnulls("reduction_bps", "floor_bps", "months") = 0
-          OR (num_nonnulls("reduction_bps", "floor_bps", "months") = 3
-            AND "reduction_bps" BETWEEN 1 AND 10000 AND "floor_bps" BETWEEN 0 AND 3000
-            AND "months" BETWEEN 1 AND 60))
-      WHEN 'dispute-lead-days' THEN "lead_days" IS NOT NULL AND "lead_days" BETWEEN 1 AND 14
-        AND num_nonnulls("rate_bps", "reduction_bps", "floor_bps", "months") = 0
-      ELSE false
-    END);
 
 -- Hand-written: the disputes so far. Until now the deadline was worked out with the value of the Market file:
 -- 3 days in AU, the only Market with disputes. A dispute the release before this one stores while both run has
@@ -75,5 +57,25 @@ BEGIN
   END IF;
   RETURN NEW;
 END; $$;
+
+-- The settings come last: every checkout reads this table, so it is locked only when nothing is left to wait for.
+ALTER TABLE "commission_payouts"."market_commission_versions" ADD COLUMN "lead_days" INTEGER;
+
+-- Hand-written: the value CHECK as a whole, with the new setting. Every comparison with NULL is guarded.
+ALTER TABLE "commission_payouts"."market_commission_versions"
+  DROP CONSTRAINT "market_commission_versions_value_check",
+  ADD CONSTRAINT "market_commission_versions_value_check" CHECK (
+    CASE "setting"
+      WHEN 'general-rate' THEN "rate_bps" IS NOT NULL AND "rate_bps" BETWEEN 0 AND 3000
+        AND num_nonnulls("reduction_bps", "floor_bps", "months", "lead_days") = 0
+      WHEN 'exclusive-customer' THEN "rate_bps" IS NULL AND "lead_days" IS NULL
+        AND (num_nonnulls("reduction_bps", "floor_bps", "months") = 0
+          OR (num_nonnulls("reduction_bps", "floor_bps", "months") = 3
+            AND "reduction_bps" BETWEEN 1 AND 10000 AND "floor_bps" BETWEEN 0 AND 3000
+            AND "months" BETWEEN 1 AND 60))
+      WHEN 'dispute-lead-days' THEN "lead_days" IS NOT NULL AND "lead_days" BETWEEN 1 AND 14
+        AND num_nonnulls("rate_bps", "reduction_bps", "floor_bps", "months") = 0
+      ELSE false
+    END);
 
 COMMIT;

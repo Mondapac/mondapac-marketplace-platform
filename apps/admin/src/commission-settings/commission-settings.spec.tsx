@@ -157,7 +157,7 @@ describe('the page', () => {
     );
     const disputes = within(screen.getByRole('table', { name: 'Disputes' }));
     expect(disputes.getAllByRole('row')).toHaveLength(2);
-    expect(rowOf("Seller's deadline")).toMatch(/3 days before the bank’s dateStarting valueNone/);
+    expect(rowOf("Seller's deadline")).toMatch(/3 days before the bank's dateStarting valueNone/);
     expect(rowOf('Sellers with their own rate')).toContain('14 sellers');
     expect(rowOf('Rates by plan')).toContain('Not in use');
     expect(rowOf('Referral rewards')).toContain('Waits for the tax adviser');
@@ -317,11 +317,19 @@ describe('a change', () => {
         value: { leadDays: 5 },
       });
       const text = plain(screen.getByRole('dialog').textContent);
-      expect(text).toContain('5 days before the bank’s date');
+      expect(text).toContain("5 days before the bank's date");
       expect(text).toContain('Applies to all 200 sellers.');
       expect(text).toContain('Open disputes keep the deadline they have.');
-      expect(text).toContain('Sellers are told in their panel on the day it starts.');
+      expect(text).toContain('Sellers get less time to contact us about a new dispute.');
+      expect(text).toContain('on the day it starts, but not the number of days.');
       expect(dialog().queryByRole('table')).toBeNull();
+    });
+
+    it('says that fewer days give sellers more time, also when they cannot be counted', async () => {
+      mount();
+      await open({ ...shown, after: { leadDays: 1 }, sellers: null }, '1');
+      await screen.findByRole('button', { name: 'Schedule' });
+      expect(dialog().getByText(/could not be counted now\. Sellers get more time/)).toBeTruthy();
     });
 
     it('offers the next day without a word about a notice when midnight is too near', async () => {

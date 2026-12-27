@@ -26938,7 +26938,7 @@
     "exclusive-value": "{off} off the rate, not below {floor}, {months}",
     "months": "{count, plural, one {# month} other {# months}}",
     "days": "{count, plural, one {# day} other {# days}}",
-    "lead-days-value": "{days} before the bank’s date",
+    "lead-days-value": "{days} before the bank's date",
     "unknown-admin": "Unknown admin",
     "change-button": "Change",
     "change-label": "Change {name}",
@@ -26977,9 +26977,9 @@
       },
       "dispute-lead-days": {
         "name": "Seller's deadline",
-        "about": "When a customer disputes a payment, the seller has to contact us this long before the bank’s own date.",
+        "about": "When a customer disputes a payment, the seller has to contact us this many days before the bank's date (“Evidence due” on the dispute).",
         "change": "Change the seller's deadline",
-        "review": "Check the new seller's deadline",
+        "review": "Check the new deadline for sellers",
         "who": "It applies to disputes opened from the start. Open disputes keep the deadline they have."
       }
     },
@@ -27001,8 +27001,8 @@
         "help": "Counted from the day the customer joins."
       },
       "leadDays": {
-        "label": "Days before the bank’s date",
-        "help": "More days give sellers less time and Mondapac more time to answer the bank."
+        "label": "Days before the bank's date",
+        "help": "With more days, sellers have less time to contact us, and we have more time to answer the bank."
       }
     },
     "value-invalid": "Enter a value from {min} to {max}.",
@@ -27029,6 +27029,7 @@
       "final": "After you schedule it, it cannot be edited. You can cancel it until 2 minutes before it starts.",
       "told-now": "Sellers are told by email and in their panel when you schedule it.",
       "told-later": "Sellers are told in their panel on the day it starts.",
+      "told-no-days": "Sellers are told in their panel on the day it starts, but not the number of days.",
       "reason-help": "Only admins see it. Do not write personal details.",
       "code-note": "Next, you will be asked for your two-step code. It works for this change only."
     },
@@ -27038,6 +27039,8 @@
       "sellers-exclusive-customer": "Applies to all {all, plural, one {# seller} other {# sellers}}, for customers who join from the start.",
       "sellers-dispute-lead-days": "Applies to all {all, plural, one {# seller} other {# sellers}}.",
       "sellers-unknown": "The sellers could not be counted now.",
+      "less-time": "Sellers get less time to contact us about a new dispute.",
+      "more-time": "Sellers get more time to contact us about a new dispute.",
       "col": {
         "sales": "Sales, without GST",
         "now": "Commission now",

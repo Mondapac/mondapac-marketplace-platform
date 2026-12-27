@@ -1159,6 +1159,8 @@ describe.each([['AU'], ['ZZ']] as const)('dispute effects in market %s', (code) 
         expect(logged).toHaveBeenCalledWith(
           expect.objectContaining({ msg: 'commission-payouts.dispute-lead-days-unreadable' }),
         );
+        // The seller still sees both disputes, this one without a deadline.
+        expect(await deadlines()).toEqual([ownDeadline('Pacific/Auckland').toString(), undefined]);
         logged.mockRestore();
       });
     });

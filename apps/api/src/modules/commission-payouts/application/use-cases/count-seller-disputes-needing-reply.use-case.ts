@@ -62,7 +62,7 @@ export class CountSellerDisputesNeedingReply extends UseCase<
       async (counts, sellerId, zone: string) => {
         const found = await counts.sellerDisputesNeedingReply(context.market, sellerId);
         const first = found.some(({ leadDays }) => leadDays === null)
-          ? await firstLeadDays(this.deps, context.market)
+          ? await firstLeadDays(this.deps, context)
           : null;
         let count = 0;
         let overdue = 0;

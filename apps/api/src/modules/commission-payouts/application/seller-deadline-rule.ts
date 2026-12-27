@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import type { CallContext, Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
+import type { CallContext, Id, Temporal } from '@mondapac/shared-kernel';
 import { valueAt } from '../domain/market-commission';
 import { isKnownZone } from '../domain/payout-schedule';
 import type { MarketCommissionReader } from './market-commission-reader';
@@ -27,19 +27,13 @@ export async function sellerDeadlineZone(
   return found === undefined || found.provisional || !isKnownZone(found.zone) ? 'UTC' : found.zone;
 }
 
-/**
- * The lead days a new dispute keeps for good: those in force when it was opened (ADR-0077). In the open
- * unit that stores the case. Null when the Market has none, and when a stored value is damaged: the case
- * must still hold the money. A database that fails fails the unit all the same, and it runs again.
- */
-export async function leadDaysOfNewDispute(
+/** The dated lead days; null when the Market has none, or, with a line in the log, when they are damaged. */
+async function readable(
   { marketCommission }: Pick<SellerDeadlineDependencies, 'marketCommission'>,
   { market, correlationId }: CallContext,
-  openedAt: Temporal.Instant,
-): Promise<number | null> {
+): ReturnType<MarketCommissionReader['disputeLeadDays']> {
   try {
-    const versions = await marketCommission.disputeLeadDays(market);
-    return versions === null ? null : valueAt(versions, openedAt);
+    return await marketCommission.disputeLeadDays(market);
   } catch (error) {
     logger.error({
       msg: 'commission-payouts.dispute-lead-days-unreadable',
@@ -52,13 +46,28 @@ export async function leadDaysOfNewDispute(
 }
 
 /**
- * What a case without lead days of its own has: the Market's first value. Only the release before this
- * one stored such cases, and the value could not be changed yet. In an open unit.
+ * The lead days a new dispute keeps for good: those in force when it was opened (ADR-0077). In the open
+ * unit that stores the case. Null when the Market has none, and when a stored value is damaged: the case
+ * must still hold the money. A database that fails fails the unit all the same, and it runs again.
+ */
+export async function leadDaysOfNewDispute(
+  deps: Pick<SellerDeadlineDependencies, 'marketCommission'>,
+  context: CallContext,
+  openedAt: Temporal.Instant,
+): Promise<number | null> {
+  const versions = await readable(deps, context);
+  return versions === null ? null : valueAt(versions, openedAt);
+}
+
+/**
+ * What a case without lead days of its own has: the Market's first value. Such a case was stored by the
+ * release before this one, when the value could not be changed yet, or while the setting was damaged.
+ * Null while it still is: the dispute is shown without a deadline. The last read of an open unit.
  */
 export async function firstLeadDays(
-  { marketCommission }: Pick<SellerDeadlineDependencies, 'marketCommission'>,
-  market: MarketContext,
+  deps: Pick<SellerDeadlineDependencies, 'marketCommission'>,
+  context: CallContext,
 ): Promise<number | null> {
-  const versions = await marketCommission.disputeLeadDays(market);
+  const versions = await readable(deps, context);
   return versions?.find(({ startsAt }) => startsAt === null)?.value ?? null;
 }

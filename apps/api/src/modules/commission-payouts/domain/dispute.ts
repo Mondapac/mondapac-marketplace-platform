@@ -68,8 +68,8 @@ export interface DisputeCase {
   readonly closedAt: Temporal.Instant | null;
   /**
    * Whole days before the bank's date that a seller's own deadline falls, kept from the first sight on:
-   * a later change of the setting never moves a date a seller was given. Null: stored before the
-   * setting could change, or a Market without one.
+   * a later change of the setting never moves a date a seller was given. Null: stored by the
+   * release before this one, a Market without the setting, or a setting that could not be read.
    */
   readonly sellerLeadDays: number | null;
   readonly bucket: DisputeBucket;

@@ -4,7 +4,7 @@ SET lock_timeout = '5s';
 SET statement_timeout = '60s';
 
 BEGIN;
-LOCK TABLE "commission_payouts"."market_commission_versions", "commission_payouts"."dispute_cases" IN ACCESS EXCLUSIVE MODE;
+LOCK TABLE "commission_payouts"."dispute_cases", "commission_payouts"."market_commission_versions" IN ACCESS EXCLUSIVE MODE;
 
 DO $$
 BEGIN

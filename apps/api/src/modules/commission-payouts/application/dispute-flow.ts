@@ -869,7 +869,7 @@ export async function listOwnDisputes(
       const caseById = new Map(cases.map((c) => [c.disputeId as string, c]));
       const decisions = await deps.disputes.decisionsForSeller(context.market, sellerId);
       const first = cases.some((c) => c.sellerLeadDays === null)
-        ? await firstLeadDays(deps, context.market)
+        ? await firstLeadDays(deps, context)
         : null;
       const views: OwnDisputeRead[] = [];
       for (const hold of holds) {
