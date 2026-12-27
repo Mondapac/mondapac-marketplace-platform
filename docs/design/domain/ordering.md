@@ -401,7 +401,7 @@ Sent from ordering's own handlers through `platform/mail` (outside `runOnce`, PE
 
 | Email | Trigger | Recipient (resolved at send time; never in an event or a log) | Content |
 |---|---|---|---|
-| Order confirmation (label "Order confirmation", not "Tax invoice"; the tax agent confirms) | `order-paid` | The customer's verified email: `identity.customerContactOf` (ID-1) | Order reference, totals, an authenticated link with only the order id (no personal data in the URL) |
+| Order confirmation (label "Order confirmation", not "Tax invoice"; it ends with "This is not a tax invoice.", the tax adviser's answer of 2026-12-26) | `order-paid` | The customer's verified email: `identity.customerContactOf` (ID-1) | Order reference, totals, an authenticated link with only the order id (no personal data in the URL) |
 | New order (seller) | `order-paid`, per seller | `identity.sellerOrderRecipients(sellerId)` (ID-2): the Seller Owner plus holders of `ordering.seller-order.view` with a verified email | Order reference and a panel link only. **No customer personal data in the mail** (stricter than brief s5; owner informed, Ali G2 section 5) |
 | Refund | `order-line-refunded` | Customer (ID-1) | Amount refunded, order reference, link |
 | Shipped | — | Sent by `shipping` after `ordering` accepts its command (Ali G1-r8) | — |
