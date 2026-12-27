@@ -103,6 +103,7 @@ describe.each(TEST_MARKETS)("a seller's own payout terms in market %s", (code) =
       rates: {} as never,
       ledger: {} as never,
       marketCommission: {} as never,
+      commissionTax: {} as never,
       versions: new MemoryCommissionVersions(),
       preview: new MemoryPreview(),
       policy,

@@ -140,6 +140,7 @@ const pageOf = (patch: Partial<LawRules> = {}, market: keyof typeof markets = 'A
         values: { whenNew: 'not-asked', acceptDays: 30, reminderDays: 7 },
       },
       lastId: null,
+      hold: null,
     },
     {
       rule: 'buyer-terms-notice',
@@ -149,6 +150,7 @@ const pageOf = (patch: Partial<LawRules> = {}, market: keyof typeof markets = 'A
       ],
       inForce: { ...starting, values: { whenTermsChange: 'not-told', noticeDays: 14 } },
       lastId: null,
+      hold: null,
     },
   ],
   ...{ versions: [], holds: [], secondAdminRequired: false, proposals: [] },

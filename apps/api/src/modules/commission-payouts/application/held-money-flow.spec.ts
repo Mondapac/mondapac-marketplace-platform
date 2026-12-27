@@ -127,7 +127,7 @@ describe.each([['AU'], ['ZZ']] as const)('the Held money list in market %s', (co
       },
       policy: { settings: () => ({ currency }) as never, firstValues: () => null },
       terms: {
-        resolve: () => Promise.resolve(ok({ terms: { minimumMinor: 5000n } } as never)),
+        read: () => Promise.resolve({ at: () => ({ minimumMinor: 5000n }) } as never),
       } as never,
       sellerNames: names,
       storeSearch: stores,

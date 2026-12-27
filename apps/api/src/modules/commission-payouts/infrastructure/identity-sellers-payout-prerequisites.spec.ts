@@ -77,7 +77,10 @@ describe.each(['AU', 'ZZ'])('the payout prerequisites in market %s', (code) => {
   describe('as the module provides it', () => {
     const provider = commissionPayoutsProviders.find((one) => one.provide === PAYOUT_PREREQUISITES);
     const provided = (stripeSecretKey: string, status: OwnTaxStatus = 'registered') => {
-      const tax: OwnTaxStatusFacade = { ownTaxStatus: () => Promise.resolve(ok(status)) };
+      const tax: OwnTaxStatusFacade = {
+        ownTaxStatus: () => Promise.resolve(ok(status)),
+        ownRegistrations: () => Promise.reject(new Error('not asked here')),
+      };
       return provider!.useFactory(
         owners,
         businesses,

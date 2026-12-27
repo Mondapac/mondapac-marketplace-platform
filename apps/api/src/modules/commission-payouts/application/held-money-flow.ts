@@ -431,8 +431,8 @@ export async function listHeldMoney(
       const minimums = new Map<string, bigint>();
       for (const row of shown) {
         if (row.reason !== 'below-minimum') continue;
-        const terms = await deps.terms.resolve(market, row.sellerId);
-        if (terms.ok) minimums.set(row.sellerId, terms.value.terms.minimumMinor);
+        const terms = (await deps.terms.read(market, row.sellerId))?.at(now);
+        if (terms) minimums.set(row.sellerId, terms.minimumMinor);
       }
       return ok({ ...rows, minimums, shown });
     },
