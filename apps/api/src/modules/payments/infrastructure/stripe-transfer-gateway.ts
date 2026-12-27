@@ -169,7 +169,10 @@ export class StripeTransferApiGateway implements StripeTransferGateway {
         headers: { Authorization: `Bearer ${this.secretKey}` },
         signal: timeout.signal,
       });
-      if (response.status >= 500 || response.status === 429) return err(UNAVAILABLE);
+      // A key that Stripe no longer takes says nothing about the transfer.
+      if (response.status >= 500 || response.status === 429 || response.status === 401) {
+        return err(UNAVAILABLE);
+      }
       if (response.status >= 400) return err(REJECTED);
       return ok(await response.json());
     } catch {

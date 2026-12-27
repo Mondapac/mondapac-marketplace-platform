@@ -124,6 +124,8 @@ the whole stack (FE-20261227-connections-stack-permission).
    sellers' accounts, transfers. Without a key, or with one that Stripe no longer takes (401;
    for a payment or refund also 403), they answer "unavailable", never "refused": a refund waits and is sent again with the same
    idempotency key when there is a key. That lasts 23 hours (Stripe forgets idempotency keys after 24); then a person must act.
+   Sending a transfer is the exception: without a usable key it was not made, so that payout is refused and runs again. A failed
+   payment event is tried 12 times, about 3.5 hours.
    Only the adapters that call Stripe may import the module (boundary rule `stripe-keys-only-in-the-stripe-adapters`).
 5. **The buyer site asks the API** (`GET /checkout/card-form`, anonymous) for the two public values, so both sides use one
    account at all times. Its own environment counts only while the API says that it knows none (`unknown`). After an admin took the keys
