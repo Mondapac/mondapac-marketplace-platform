@@ -435,3 +435,10 @@ export function blockReasonOfRefusal(code: string): BlockReason {
       return 'payouts-paused';
   }
 }
+
+/**
+ * What the last payout run found: every payout could go (`enough`), some wait for money (`short`),
+ * or the platform's balance could not be read (`unreadable`), and then nothing was sent.
+ */
+export const FUNDING_OUTCOMES = ['enough', 'short', 'unreadable'] as const;
+export type FundingOutcome = (typeof FUNDING_OUTCOMES)[number];

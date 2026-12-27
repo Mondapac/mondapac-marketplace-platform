@@ -178,6 +178,7 @@ describe.each([['AU'], ['ZZ']] as const)('the buyer referral reward in market %s
       sellerActivity: new FakeSellerActivity(),
       priceHistory: new FakePriceHistory(),
       sellerCommission: new FakeSellerCommission(),
+      generalCommission: { rateBps: () => Promise.resolve(1500) },
       sellerCatalogue: new FakeSellerCatalogue(),
       productNames: new FakeProductNames(),
       ...p3,

@@ -1,6 +1,4 @@
 import { ApiProperty } from '@nestjs/swagger';
-import type { PayoutFundingView } from '../application/payout-funding';
-import { FUNDING_OUTCOMES } from '../application/ports/payout-funding.repository';
 import type { ApprovedPayoutView } from '../application/use-cases/approve-payout.use-case';
 import type {
   AdminPayoutListPage,
@@ -11,11 +9,13 @@ import { PAYOUT_LIST_VIEWS, PAYOUT_ROW_ACTIONS } from '../domain/admin-payout-li
 import type { OwnHeldView } from '../application/use-cases/list-own-payout-holds.use-case';
 import type { OwnPayoutView } from '../application/use-cases/list-own-payouts.use-case';
 import type { NextPayoutView } from '../application/use-cases/view-next-payout.use-case';
+import type { PayoutFundingView } from '../application/use-cases/view-payout-funding.use-case';
 import type { PayoutDetailView } from '../application/use-cases/view-payout.use-case';
 import {
   ABOVE_LIMIT_REASONS,
   APPROVAL_REASONS,
   BLOCK_REASONS,
+  FUNDING_OUTCOMES,
   PAYOUT_STATES,
 } from '../domain/payout';
 import { OWN_PAYOUT_ROW_ACTIONS } from '../domain/own-payout-list';

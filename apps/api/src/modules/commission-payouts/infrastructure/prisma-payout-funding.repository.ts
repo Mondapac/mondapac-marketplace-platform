@@ -3,9 +3,9 @@ import type { MarketContext } from '@mondapac/shared-kernel';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import type {
   FundingCheckUpdate,
-  FundingOutcome,
   PayoutFundingRepository,
 } from '../application/ports/payout-funding.repository';
+import type { FundingOutcome } from '../domain/payout';
 
 const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
 const dateOrNull = (instant: Temporal.Instant | null): Date | null =>

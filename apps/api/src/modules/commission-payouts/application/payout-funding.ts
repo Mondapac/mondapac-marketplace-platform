@@ -3,7 +3,8 @@ import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { PayoutFundingAlert } from '../../../platform/security-events/security-event-catalogue';
 import type { PayoutDependencies } from './payout-dependencies';
 import type { MoneyView, PayoutFailure } from './payout-admin-flow';
-import type { FundingCheck, FundingOutcome } from './ports/payout-funding.repository';
+import type { FundingOutcome } from '../domain/payout';
+import type { FundingCheck } from './ports/payout-funding.repository';
 import type { PlatformBalance } from './ports/payout-gateways';
 
 // The platform's Stripe balance and the payouts of one run (accounting 1.1; design 4.14). Stripe

@@ -1,11 +1,5 @@
 import type { MarketContext, Temporal } from '@mondapac/shared-kernel';
-
-/**
- * What the last payout run found: every payout could go (`enough`), some wait for money (`short`),
- * or the platform's balance could not be read (`unreadable`), and then nothing was sent.
- */
-export const FUNDING_OUTCOMES = ['enough', 'short', 'unreadable'] as const;
-export type FundingOutcome = (typeof FUNDING_OUTCOMES)[number];
+import type { FundingOutcome } from '../../domain/payout';
 
 /** The platform's Stripe balance against what the last run wanted to send, minor units. */
 export interface FundingCheck {
