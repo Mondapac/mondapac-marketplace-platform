@@ -7,8 +7,13 @@ import {
   validateReportReason,
 } from '../domain/seller-reply';
 import { computeSellerStats, STATS_LOOKBACK_DAYS, type SellerStats } from '../domain/seller-stats';
+import {
+  ILLNESS_DISPUTED,
+  mentionsIllness,
+  wasLetStandAfterDispute,
+} from '../domain/disputed-illness';
 import { checkText } from '../domain/text-checks';
-import { textRulesWithWords } from './write-flow';
+import { logStatus, textRulesWithWords } from './write-flow';
 import { isActingAs } from './caller';
 import type { ReviewsFailure } from './failures';
 import { activeSettings } from './market-switch';
@@ -17,13 +22,18 @@ import type {
   ReplyRecord,
   SellerReviewCursor,
 } from './ports/review.repository';
-import { recordAuthorUpdate, recordReported } from './review-events';
+import {
+  recordAuthorDispute,
+  recordAuthorUpdate,
+  recordHeld,
+  recordReported,
+} from './review-events';
 import type { ReviewsDependencies } from './reviews-dependencies';
 
 // The seller's side of reviews (buyer reviews and ratings package 4; owner decision N6, design 5.2
 // and 6). A shop lists its own published reviews, writes ONE public reply to each, edits it for a
 // Market-set number of days and reports a review with a reason code. It never hides or removes a
-// review. A seller never sees the buyer: only the order reference. The text of a review or a reply
+// review; a dispute of an illness has the platform hide it until a person has checked it. A seller never sees the buyer: only the order reference. The text of a review or a reply
 // is never logged, audited, evented or put in a failure.
 
 const denied = err({ code: 'access.denied' } as const);
@@ -280,16 +290,24 @@ export async function writeReply(
 
 // ---- report -----------------------------------------------------------------------------------
 
+/** What a report answers: whether it hid the review until a person has checked it. */
+export interface ReportedReview {
+  readonly reported: true;
+  readonly hidden: boolean;
+}
+
 /**
  * The shop reports a review to the moderators with a reason code. Idempotent per account: a
  * second report of the same review by the same member answers the same. The review stays as it
- * is until a moderator decides; the shop cannot hide it.
+ * is until a moderator decides, but for one reason: a published review that describes an illness
+ * which the shop says is not true is hidden until a moderator has checked it (the lawyer's answer
+ * 15; the guards are in `domain/disputed-illness.ts`).
  */
 export async function reportReview(
   deps: ReviewsDependencies,
   context: CallContext,
   input: { readonly reviewId?: unknown; readonly reasonCode?: unknown },
-): Promise<Result<{ readonly reported: true }, ReviewsFailure>> {
+): Promise<Result<ReportedReview, ReviewsFailure>> {
   const seller = writingSeller(context);
   if (seller === null) return denied;
   const switched = await activeSettings(deps, context, 'write');
@@ -307,24 +325,73 @@ export async function reportReview(
     });
   }
   const now = deps.clock.now();
-  return deps.unitOfWork.run<{ readonly reported: true }, ReviewsFailure>(
-    context.market,
-    async () => {
-      const found = await deps.reviews.findSellerReview(context.market, seller.sellerId, reviewId);
-      if (found === null || found.review.status === 'deleted-by-author') {
-        return err({ code: 'reviews.not-found' });
-      }
-      const reportId = deps.ids.next<'ReviewReport'>();
-      const inserted = await deps.reviews.insertReportIfAbsent(context.market, {
-        id: reportId,
-        reviewId,
-        reporterAccountId: seller.accountId,
-        reasonCode: reason.value,
-        createdAt: now,
-      });
+  const settings = switched.value;
+  return deps.unitOfWork.run<ReportedReview, ReviewsFailure>(context.market, async () => {
+    const disputed = reason.value === ILLNESS_DISPUTED;
+    // The lock first: a second dispute, or a moderator, waits here and then reads what this one did.
+    const published =
+      disputed &&
+      (await deps.reviews.lockPublishedReviewOf(context.market, seller.sellerId, reviewId));
+    const found = await deps.reviews.findSellerReview(context.market, seller.sellerId, reviewId);
+    if (found === null || found.review.status === 'deleted-by-author') {
+      return err({ code: 'reviews.not-found' });
+    }
+    const hides =
+      published &&
+      settings.hideDisputedIllness &&
+      mentionsIllness(found.review, settings.illnessTerms) &&
+      !(await isLetStand(deps, context, reviewId));
+    const report = {
+      id: deps.ids.next<'ReviewReport'>(),
+      reviewId,
+      reporterAccountId: seller.accountId,
+      reasonCode: reason.value,
+      createdAt: now,
+    };
+    const inserted = await deps.reviews.insertReportIfAbsent(context.market, report);
+    if (hides) {
+      if (!inserted) await deps.reviews.reopenReport(context.market, report);
+      await holdDisputed(deps, context, found.review, settings.disputedIllnessCheckHours, now);
+    } else if (inserted) {
       // A second report by the same account changes nothing, so it makes no second notice.
-      if (inserted) await recordReported(deps, context, reviewId, reportId, now);
-      return ok({ reported: true } as const);
-    },
+      await recordReported(deps, context, reviewId, report.id, now);
+    }
+    const waits = disputed && found.review.status === 'held' && Boolean(found.review.checkDueAt);
+    return ok({ reported: true, hidden: hides || waits });
+  });
+}
+
+const isLetStand = async (
+  deps: ReviewsDependencies,
+  context: CallContext,
+  reviewId: Id<'ProductReview'>,
+): Promise<boolean> =>
+  wasLetStandAfterDispute(
+    (await deps.reviews.findForModeration(context.market, reviewId))?.history ?? [],
+  );
+
+/** Hides a published review until a moderator has checked it; the admins and the author are told. */
+async function holdDisputed(
+  deps: ReviewsDependencies,
+  context: CallContext,
+  review: ProductReviewRecord,
+  hours: number,
+  now: Temporal.Instant,
+): Promise<void> {
+  const held: ProductReviewRecord = { ...review, status: 'held', checkDueAt: now.add({ hours }) };
+  if ((await deps.reviews.saveProductReview(context.market, held, 'published')) === 'stale') {
+    throw new Error('reviews: a locked published review was changed by another unit');
+  }
+  await deps.reviews.appendModerationAction(
+    context.market,
+    logStatus(deps, held, 'hold', ILLNESS_DISPUTED, review.status, held.status, now),
+  );
+  // One notice for the admins: the held review, not the report beside it.
+  await recordHeld(deps, context, held, now);
+  await recordAuthorDispute(deps, context, held, now);
+  await deps.reviews.rebuildSummaries(
+    context.market,
+    { products: [held.productId], sellers: [] },
+    now,
   );
 }

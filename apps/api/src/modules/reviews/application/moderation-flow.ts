@@ -80,6 +80,8 @@ export interface ModerationReviewView {
    * "Blocked word · Political"); a category no longer known is left out.
    */
   readonly blockedWordCategories: readonly string[];
+  /** Hidden because the shop disputes an illness: a moderator has to check it by then; else null. */
+  readonly checkDueAt: Temporal.Instant | null;
 }
 
 export interface ModerationDetailView extends ModerationReviewView {
@@ -138,6 +140,7 @@ const reviewViewOf = (
   openReports,
   signalCodes,
   blockedWordCategories,
+  checkDueAt: review.checkDueAt ?? null,
 });
 
 const allowedFor = (detail: ModerationDetailRecord): readonly ModeratorAction[] => {
@@ -146,7 +149,9 @@ const allowedFor = (detail: ModerationDetailRecord): readonly ModeratorAction[] 
     if (statusAfter(action, detail.review.status) !== null) actions.push(action);
   }
   const reportable = ['published', 'held', 'hidden'].includes(detail.review.status);
-  if (reportable && detail.openReports.length > 0) actions.push('dismiss-reports');
+  // A disputed review is answered by showing, hiding or removing it, not by closing the report.
+  const disputed = Boolean(detail.review.checkDueAt);
+  if (reportable && detail.openReports.length > 0 && !disputed) actions.push('dismiss-reports');
   return actions;
 };
 
@@ -318,9 +323,10 @@ export async function moderateReview(
     const detail = await deps.reviews.findForModeration(context.market, id.value);
     if (detail === null) return err({ code: 'reviews.not-found' } as const);
     const review = detail.review;
+    const disputed = Boolean(review.checkDueAt);
     const next = statusAfter(action, review.status);
     if (next === null) return err({ code: 'reviews.not-moderatable' } as const);
-    if (action === 'dismiss-reports' && detail.openReports.length === 0) {
+    if (action === 'dismiss-reports' && (detail.openReports.length === 0 || disputed)) {
       return err({ code: 'reviews.not-moderatable' } as const);
     }
 
@@ -339,9 +345,11 @@ export async function moderateReview(
       const changed: ProductReviewRecord = {
         ...review,
         status: next,
+        checkDueAt: null,
         publishedAt:
           next === 'published'
-            ? action === 'publish'
+            ? // A review that a dispute hid was public before: it goes back where it stood.
+              action === 'publish' && !disputed
               ? now
               : (review.publishedAt ?? now)
             : review.publishedAt,
@@ -364,6 +372,9 @@ export async function moderateReview(
       });
       if (action === 'hide' || action === 'remove') {
         await deps.reviews.closeOpenReports(context.market, review.id, 'actioned');
+      } else if (disputed) {
+        // The person who lets it stand has answered the dispute.
+        await deps.reviews.closeOpenReports(context.market, review.id, 'dismissed');
       }
       // Reviews v2 phase 6: a removed review is never shown again, so its photos go (a hidden one
       // keeps them: it may be restored).
@@ -371,16 +382,19 @@ export async function moderateReview(
         await deps.photos.markDeleting(context.market, { reviewId: review.id }, now);
       }
       // Package 4b: the seller hears when a review becomes visible or leaves (ids only).
-      if (action === 'publish') await recordPublished(deps, context, changed, now);
-      else if (action === 'restore') {
+      // One that a dispute hid is shown again, never posted anew.
+      const shownAgain = action === 'restore' || (action === 'publish' && disputed);
+      if (shownAgain) {
         await recordModerated(deps, context, changed, actionId, 'restored', now);
+      } else if (action === 'publish') {
+        await recordPublished(deps, context, changed, now);
       } else if (review.status === 'published' && (action === 'hide' || action === 'remove')) {
         await recordModerated(deps, context, changed, actionId, 'hidden', now);
       }
       // Reviews v2 phase 5: the author hears it too, with the reason of a hide or a removal.
-      if (action === 'publish') await recordAuthorUpdate(deps, context, changed, 'published', now);
-      else if (action === 'restore') {
-        await recordAuthorUpdate(deps, context, changed, 'restored', now);
+      if (shownAgain) await recordAuthorUpdate(deps, context, changed, 'restored', now);
+      else if (action === 'publish') {
+        await recordAuthorUpdate(deps, context, changed, 'published', now);
       } else if (action === 'hide' || action === 'remove') {
         await recordAuthorUpdate(
           deps,

@@ -41,6 +41,11 @@ export interface ProductReviewRecord {
   readonly lastPurchaseAt: Temporal.Instant;
   /** Quick tag codes the buyer tapped (reviews v2 phase 3), in the list's order. */
   readonly tags: readonly string[];
+  /**
+   * Set while a shop's dispute of an illness keeps the review hidden (status `held`): a moderator
+   * has to check it by then. Kept only on a held review; the store clears it with any other status.
+   */
+  readonly checkDueAt?: Temporal.Instant | null;
 }
 
 /** A published review as the public list reads it: with the random id the public sees. */
@@ -409,6 +414,15 @@ export interface ReviewRepository {
     market: MarketContext,
     reviewId: Id<'ProductReview'>,
   ): Promise<ModerationDetailRecord | null>;
+
+  /**
+   * Gives the account's own report of a review another reason and opens it again: one account has
+   * one report per review, and a dispute of an illness counts also after an earlier report.
+   */
+  reopenReport(
+    market: MarketContext,
+    report: Pick<NewReportRecord, 'reviewId' | 'reporterAccountId' | 'reasonCode'>,
+  ): Promise<void>;
 
   /**
    * Marks the open and waiting reports of a review `actioned` or `dismissed` (the reports table

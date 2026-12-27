@@ -1,7 +1,7 @@
 ---
 title: Reviews
 description: Read what customers wrote, answer in public, and report a review that breaks the rules.
-reviewed: 2026-12-26
+reviewed: 2026-12-27
 covers:
   - seller:/reviews
 sources:
@@ -45,7 +45,15 @@ You cannot remove a review yourself, and a low rating is no reason to report one
 2. Choose the reason, for example **It shows personal information** or **It threatens a bad review unless I give something**.
 3. Select **Send report**.
 
-A person at Mondapac reads every report. Nothing changes on the page until then.
+A person at Mondapac reads every report. The review stays on the page until then, with one exception.
+
+### A review that says your product made someone sick
+
+If this is not true, choose the reason **It says my product made someone sick, and that is not true**. When the review is about illness, Mondapac hides it until a person has checked it, usually within two days, and tells the customer.
+
+- If the review breaks no rule, Mondapac shows it again. The same review is then not hidden a second time, unless the customer changes it.
+- If the review is not about illness, it stays on the page while a person reads your report.
+- Always tell Mondapac the truth. The person who checks sees the review, your report and the history.
 
 ## Example: two stars for crushed boxes
 
@@ -57,5 +65,5 @@ A customer gives 2 stars: "Two boxes were crushed." Nadia answers: "Thank you fo
 | --------------------------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------- |
 | "Reviews are not switched on yet"                   | Mondapac has not opened reviews                      | Wait. They appear here when they are on                             |
 | "it can no longer be edited"                        | The time for changes is over                         | Contact Mondapac if something in it must go                         |
-| A review disappeared                                | Mondapac hid it because it broke the rules           | Nothing. A notification tells you when this happens                 |
+| A review disappeared                                | Mondapac hid it: it broke the rules, or is checked   | Nothing. A notification tells you when this happens                 |
 | "Shown from … answers"                              | Too few customers have answered yet                  | Wait for more orders                                                |

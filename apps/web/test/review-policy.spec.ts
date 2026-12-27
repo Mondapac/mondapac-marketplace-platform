@@ -38,11 +38,14 @@ describe('review policy words', () => {
     expect(policy.incentives!.p1).toMatch(/do not give credit, discounts or other rewards/);
   });
 
-  it('says the hiding of a disputed sickness review is not in use yet', () => {
-    // The change that builds it removes these words and moves this test to the new behaviour.
-    expect(policy.sellers!.p4).toMatch(/^Not in use yet: .* made someone sick/);
-    expect(policy.sellers!.p4).toMatch(/Until this starts, the review stays up/);
+  it('says that only a disputed review about illness is hidden while a person checks it', () => {
+    expect(policy.sellers!.p4).toMatch(/made someone sick .* we hide it until a person/);
+    expect(policy.sellers!.p4).toMatch(/If the review breaks no rule, we show it again/);
     expect(policy.sellers!.p2).toMatch(/A report does not hide the review/);
+    // Every other promise about hiding names the exception.
+    for (const text of [policy.honest!.p2, policy.sellers!.p2, policy.report!.p2])
+      expect(text).toMatch(/about illness/);
+    expect(JSON.stringify(policy)).not.toMatch(/not in use yet/i);
   });
 
   it('never makes a halal claim: certificates are reviewed by the platform', () => {

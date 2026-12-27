@@ -372,6 +372,14 @@ export function workQueueSources(owners: WorkQueueOwners): readonly WorkQueueSou
       count: (context, query) => commissionPayouts.payoutHolds(context, query),
     },
     {
+      key: 'reviews.disputed',
+      panel: 'admin',
+      level: 'today',
+      requires: [REVIEWS_MODERATION_QUEUE.key],
+      live: false,
+      count: (context, query) => reviews.moderationDisputed(context, query),
+    },
+    {
       key: 'reviews.held',
       panel: 'admin',
       level: 'today',

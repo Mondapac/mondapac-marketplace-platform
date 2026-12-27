@@ -89,7 +89,7 @@ describe.each(TEST_MARKETS)('reviews seller task statements in market %s', (code
       overdue: 1,
       oldestAt: Temporal.Instant.from(OLDEST.toISOString()),
     });
-    const where = { marketId: market.marketId, status: 'held' };
+    const where = { marketId: market.marketId, status: 'held', checkDueAt: null };
     expect(calls).toEqual([
       { op: 'aggregate', args: { where, _count: { _all: true }, _min: { createdAt: true } } },
       {
@@ -127,8 +127,47 @@ describe.each(TEST_MARKETS)('reviews reported task statements in market %s', (co
       where: {
         marketId: market.marketId,
         status: { in: ['published', 'held', 'hidden'] },
+        checkDueAt: null,
         reports: { some: { status: 'open' } },
       },
+    });
+  });
+
+  it('counts the disputed reviews apart, overdue once their own time has passed', async () => {
+    const calls: Record<string, unknown>[] = [];
+    let total = 2;
+    const prisma = {
+      tx: () => ({
+        reviewsProductReview: {
+          count: (args: Record<string, unknown>) => {
+            calls.push(args);
+            return Promise.resolve(total === 0 ? 0 : 3 - calls.length);
+          },
+          findFirst: () =>
+            Promise.resolve(total === 0 ? null : { moderationActions: [{ createdAt: OLDEST }] }),
+        },
+      }),
+    } as unknown as PrismaService;
+    const reader = new PrismaReviewsWorkQueueCountReader(prisma);
+    expect(await reader.moderationDisputed(market, STALE)).toEqual({
+      count: 2,
+      overdue: 1,
+      oldestAt: Temporal.Instant.from(OLDEST.toISOString()),
+    });
+    expect(calls).toEqual([
+      { where: { marketId: market.marketId, checkDueAt: { not: null } } },
+      {
+        where: {
+          marketId: market.marketId,
+          checkDueAt: { lt: new Date(STALE.epochMilliseconds) },
+        },
+      },
+    ]);
+    total = 0;
+    expect(await reader.moderationDisputed(market, STALE)).toEqual({
+      count: 0,
+      overdue: 0,
+      oldestAt: null,
     });
   });
 });

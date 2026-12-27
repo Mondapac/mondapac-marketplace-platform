@@ -121,7 +121,9 @@ export class MemoryReviews implements ReviewRepository {
   ): Promise<'saved' | 'stale'> {
     const stored = this.productReviews.get(record.id);
     if (stored === undefined || stored.status !== expectedStatus) return Promise.resolve('stale');
-    this.productReviews.set(record.id, record);
+    // As the store: only a held review keeps the time to check it by.
+    const checkDueAt = record.status === 'held' ? (record.checkDueAt ?? null) : null;
+    this.productReviews.set(record.id, { ...record, checkDueAt });
     return Promise.resolve('saved');
   }
   /** The order of lock and count calls, to show the lock comes first. */
@@ -571,6 +573,20 @@ export class MemoryReviews implements ReviewRepository {
     this.sellerReports.push(report);
     this.reportStatus.set(report.id, report.status ?? 'open');
     return Promise.resolve(true);
+  }
+  reopenReport(
+    _m: MarketContext,
+    report: Pick<NewReportRecord, 'reviewId' | 'reporterAccountId' | 'reasonCode'>,
+  ) {
+    const index = this.sellerReports.findIndex(
+      (r) => r.reviewId === report.reviewId && r.reporterAccountId === report.reporterAccountId,
+    );
+    if (index >= 0) {
+      const row = { ...this.sellerReports[index]!, reasonCode: report.reasonCode };
+      this.sellerReports[index] = row;
+      this.reportStatus.set(row.id, 'open');
+    }
+    return Promise.resolve();
   }
   /** The status of each report row by id (`sellerReports` holds the buyers' reports too). */
   readonly reportStatus = new Map<string, 'waiting' | 'open' | 'dismissed' | 'actioned'>();

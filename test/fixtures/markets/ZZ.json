@@ -57,6 +57,7 @@
     "pageSize": 2,
     "summaryRebuildMinutes": 720,
     "maxHelpfulVotesPerAccountPerDay": 3,
+    "illnessTerms": ["zzsick", "zz got ill"],
     "autoChecks": {
       "blockedTerms": ["zork", "blarg"],
       "repeatedCharRun": 5,

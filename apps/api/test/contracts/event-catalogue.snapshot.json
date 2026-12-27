@@ -1454,6 +1454,15 @@
     }
   },
   {
+    "type": "reviews.review-disputed-for-author.v1",
+    "aggregateType": "review-author-dispute",
+    "fields": {
+      "reviewId": "id",
+      "productId": "id",
+      "accountId": "id"
+    }
+  },
+  {
     "type": "reviews.review-update-for-author.v1",
     "aggregateType": "review-author-update",
     "fields": {

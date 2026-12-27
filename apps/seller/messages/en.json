@@ -5628,17 +5628,20 @@
     },
     "report": {
       "action": "Report",
-      "intro": "Tell the platform why this review breaks the rules. A person reviews every report; nothing changes on the page until then.",
+      "intro": "Tell the platform why this review breaks the rules. A person reads every report, and the review stays on the page until then. Only a review about illness can be hidden while we check it.",
       "reason-label": "Reason",
       "reason": {
         "personal-information": "It shows personal information",
         "abusive": "It is abusive",
         "irrelevant": "It is not about the product or the service",
         "not-a-purchase": "The customer did not buy this",
-        "extortion": "It threatens a bad review unless I give something"
+        "extortion": "It threatens a bad review unless I give something",
+        "illness-disputed": "It says my product made someone sick, and that is not true"
       },
       "send": "Send report",
+      "illness-note": "We hide a review about illness until a person at Mondapac has checked it, and we tell the customer. If it breaks no rule, we show it again, and it stays.",
       "sent": "Report sent",
+      "sent-hidden": "Report sent. The review is hidden until we have checked it.",
       "sent-badge": "Reported",
       "title": "Report \"{name}\"?"
     },

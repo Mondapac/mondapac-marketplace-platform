@@ -128,6 +128,7 @@ interface ReviewRow {
   readonly deletedAt: Date | null;
   readonly lastPurchaseAt: Date;
   readonly tags: string[];
+  readonly checkDueAt: Date | null;
 }
 
 const toReview = (row: ReviewRow): ProductReviewRecord => ({
@@ -149,6 +150,7 @@ const toReview = (row: ReviewRow): ProductReviewRecord => ({
   deletedAt: fromNullable(row.deletedAt),
   lastPurchaseAt: fromDate(row.lastPurchaseAt),
   tags: row.tags,
+  checkDueAt: fromNullable(row.checkDueAt),
 });
 
 const reviewColumns = (record: ProductReviewRecord) => ({
@@ -168,6 +170,8 @@ const reviewColumns = (record: ProductReviewRecord) => ({
   deletedAt: record.deletedAt === null ? null : toDate(record.deletedAt),
   lastPurchaseAt: toDate(record.lastPurchaseAt),
   tags: [...record.tags],
+  // Only a held review waits for a check (CHECK `product_reviews_check_due_held`).
+  checkDueAt: record.status === 'held' && record.checkDueAt ? toDate(record.checkDueAt) : null,
 });
 
 const toRating = (row: {
@@ -1150,6 +1154,20 @@ export class PrismaReviewRepository implements ReviewRepository {
       skipDuplicates: true,
     });
     return created.count > 0;
+  }
+
+  async reopenReport(
+    market: MarketContext,
+    report: Pick<NewReportRecord, 'reviewId' | 'reporterAccountId' | 'reasonCode'>,
+  ) {
+    await this.prisma.tx(market).reviewsReport.updateMany({
+      where: {
+        marketId: market.marketId,
+        reviewId: report.reviewId,
+        reporterAccountId: report.reporterAccountId,
+      },
+      data: { reasonCode: report.reasonCode, status: 'open' },
+    });
   }
 
   // ---- buyer reports (reviews v2 phase 3) ----------------------------------------------------

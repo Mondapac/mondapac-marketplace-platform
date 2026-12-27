@@ -45,6 +45,8 @@ review rules an admin may change are live Market settings of the settings module
   moderation goes on.
 - `reviews-product-reviews` / `reviews-seller-ratings` off refuse that write only;
   `reviews-seller-reply` / `reviews-seller-report` off refuse the store's reply or report.
+- `reviews-hide-disputed-illness` (on) and `reviews-disputed-illness-check-hours` (48, 1 to 168): see
+  "A disputed review about illness" below. Off, such a dispute is an ordinary report.
 - `reviews-publish-mode`: `publish-clean` (today's rule), `hold-text` (every review with a title or
   text is held), `hold-all`; an edit is held the same way. Never by stars.
 - `reviews-check-*` off: that text signal is not raised on a buyer's review; a store's reply still
@@ -170,9 +172,8 @@ fixtures and the DB specs, on both Market fixtures (AU and ZZ); nothing is seede
 
 ## Privacy and moderation notes (after the Opus review)
 
-- **A disputed "made me sick" review** (lawyer answer 15, 26 Dec 2026): it must be hidden until a person has
-  checked it. Not built: a report never hides a review today, and the Review policy says "Not in use yet"
-  (`sellers.p4`). See `FE-20261226-reviews-hide-disputed-sickness`.
+- **A disputed "made me sick" review** (lawyer answer 15, 26 Dec 2026) is hidden until a person has checked it:
+  see "A disputed review about illness".
 - The moderation log never holds the author's account id (`actor_account_id` is null for submits,
   edits, deletes and automatic holds; only moderators, package 2, are recorded by id), so deleting
   the account (`detachAuthor`) removes every link (N11).
@@ -441,6 +442,28 @@ unreadable.
   least 10 answers (compared with the stored summary before the rebuild, so once per crossing). The limits are constants in
   `domain/seller-overlap.ts`; see the FE register for making them settings.
 - Same-address signal: not built; it must be an asynchronous system-actor check, see FE-20261206-reviews-same-address-as-seller-signal.
+
+## A disputed review about illness (lawyer answer 15, 27 Dec 2026)
+
+A published review that says a product made someone sick, and that the shop reports with the reason
+`illness-disputed`, is hidden (`held`) until a moderator has checked it. Every other report leaves the review up.
+
+- **Against misuse** (`domain/disputed-illness.ts`): the title or text has to hold one of the Market's illness
+  words (`reviews.illnessTerms` in `config/markets/<Market>.json`; none = nothing is hidden); the shop never
+  decides; a text that a moderator let stand after a dispute is not hidden again, by any member of the shop,
+  until its author changes it. A shop that disputes without such a word makes an ordinary report.
+- **It cannot be forgotten**: `product_reviews.check_due_at` (now plus the hours of the setting; only on a held
+  review, by a CHECK constraint) feeds the admin task `reviews.disputed`, overdue once the time has passed.
+  Nothing publishes or removes the review by itself. The admins get the `review-held` notice.
+- **The buyer is told**: event `reviews.review-disputed-for-author.v1` becomes the notice
+  `customer.review-held-disputed`; the decision comes as `restored`, `hidden` or `removed`.
+- **The moderator** shows it again (`publish`: the report is closed as dismissed, the first publication time
+  stays, the shop hears `review-restored`), hides or removes it for a reason of the policy. "Dismiss reports"
+  is not offered, because it would leave the review hidden with nobody to check it.
+- The report answers `{ reported, hidden }`. Log, audit and events carry ids and codes, never the text.
+- Migration `20261225191600_reviews_disputed_illness_check`. Release: every API node first, then the panels and
+  the site. The Review policy text (`sellers.p4`) promises this: a published copy of the page is changed
+  together with the switch.
 
 ## Reviews v2 phase 5, PR 1 (6 Dec 2026): the buyer's notices
 

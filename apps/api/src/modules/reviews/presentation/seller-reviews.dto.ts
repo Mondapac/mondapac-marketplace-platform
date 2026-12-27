@@ -52,6 +52,10 @@ export class ReportRequest {
 
 export class ReportedBody {
   @ApiProperty({ enum: [true] }) reported!: true;
+  @ApiProperty({
+    description: 'Whether the review is hidden now, until a person at Mondapac has checked it.',
+  })
+  hidden!: boolean;
 }
 
 const replyBody = (reply: SellerReplyView): SellerReplyBody => ({

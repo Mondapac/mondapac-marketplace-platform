@@ -110,6 +110,7 @@ describe('the bound work-queue sources', () => {
     },
     reviews: {
       sellerUnanswered: record('reviews.sellerUnanswered'),
+      moderationDisputed: record('reviews.moderationDisputed'),
       moderationHeld: record('reviews.moderationHeld'),
       moderationReported: record('reviews.moderationReported'),
     },
@@ -288,6 +289,13 @@ describe('the bound work-queue sources', () => {
         panel: 'admin',
         level: 'today',
         requires: [COMMISSION_PAYOUTS_SETTLEMENT_VIEW.key],
+        live: false,
+      },
+      {
+        key: 'reviews.disputed',
+        panel: 'admin',
+        level: 'today',
+        requires: [REVIEWS_MODERATION_QUEUE.key],
         live: false,
       },
       {
@@ -495,6 +503,7 @@ describe('the bound work-queue sources', () => {
       'pricing.priceHolds',
       'payments.restrictedAccounts',
       'commissionPayouts.payoutHolds',
+      'reviews.moderationDisputed',
       'reviews.moderationHeld',
       'reviews.moderationReported',
       'sellers.unhealthySellers',

@@ -22,7 +22,7 @@ export const ReviewPublished = defineEvent({
   },
 });
 
-/** The automatic checks held a review for an admin. */
+/** The automatic checks, or a shop's dispute of an illness, held a review for an admin. */
 export const ReviewHeld = defineEvent({
   type: 'reviews.review-held.v1',
   aggregateType: 'review-hold',
@@ -141,6 +141,22 @@ export const ReviewUpdateForAuthor = defineEvent({
   },
 });
 
+/**
+ * The shop said that an illness the buyer's review describes is not true, so the review is hidden
+ * until a person has checked it (the lawyer's answer 15); the buyer is told. An event of its own:
+ * the updates of `review-update-for-author.v1` are a closed list. What the person decides then
+ * comes as one of those updates. Ids only, and no seller id, as there.
+ */
+export const ReviewDisputedForAuthor = defineEvent({
+  type: 'reviews.review-disputed-for-author.v1',
+  aggregateType: 'review-author-dispute',
+  payload: {
+    reviewId: eventField.id(),
+    productId: eventField.id(),
+    accountId: eventField.id(),
+  },
+});
+
 /** Every event reviews publishes, registered with the event catalogue by `ReviewsModule`. */
 export const REVIEWS_EVENTS: readonly EventDefinition[] = [
   ReviewPublished,
@@ -151,4 +167,5 @@ export const REVIEWS_EVENTS: readonly EventDefinition[] = [
   DeliveryProblemFlagged,
   SellerReviewAlertRaised,
   ReviewUpdateForAuthor,
+  ReviewDisputedForAuthor,
 ];

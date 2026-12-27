@@ -2418,6 +2418,12 @@ const marketSchema = z
          * default 200). A soft limit, like the daily limit of reviews; removing a vote never counts.
          */
         maxHelpfulVotesPerAccountPerDay: z.number().int().min(1).max(1000).default(200),
+        /**
+         * The words that say a product made someone sick, in the languages buyers write (whole words
+         * or phrases, matched like `blockedTerms`). A store's report that this is not true hides
+         * only a review that holds one. None: no review is hidden that way.
+         */
+        illnessTerms: z.array(z.string().trim().min(2).max(64)).max(500).default([]),
         autoChecks: z.strictObject({
           blockedTerms: z.array(z.string().trim().min(2).max(64)).max(1000),
           repeatedCharRun: z.number().int().min(4).max(100),

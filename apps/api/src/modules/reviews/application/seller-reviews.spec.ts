@@ -41,6 +41,8 @@ import { CreateReplyTemplate } from './use-cases/create-reply-template.use-case'
 import { EditReplyTemplate } from './use-cases/edit-reply-template.use-case';
 import { DeleteReplyTemplate } from './use-cases/delete-reply-template.use-case';
 import { ReplyToReview } from './use-cases/reply-to-review.use-case';
+import { MODERATOR_ACTIONS } from '../domain/moderation';
+import { moderateReview } from './moderation-flow';
 import { ReportReview } from './use-cases/report-review.use-case';
 
 // The seller's side of reviews (package 4) in memory on both Market fixtures: the shop lists only
@@ -58,6 +60,7 @@ const id = <T extends string>(n: number): Id<T> => {
 const SELLER = id<'Seller'>(0x5e1);
 const OTHER_SELLER = id<'Seller'>(0x5e2);
 const MEMBER = id<'Account'>(0xa1);
+const OTHER_MEMBER = id<'Account'>(0xa2);
 const BUYER = id<'Account'>(0xb1);
 
 describe.each([['AU'], ['ZZ']] as const)('seller reviews in market %s', (code) => {
@@ -71,12 +74,12 @@ describe.each([['AU'], ['ZZ']] as const)('seller reviews in market %s', (code) =
   let offers: FakeOffers;
   let gate: ReturnType<typeof createUseCaseGate>;
 
-  const sellerCtx = (sellerId = SELLER): CallContext =>
+  const sellerCtx = (sellerId = SELLER, accountId = MEMBER): CallContext =>
     testCallContext(
       market,
       testAuthenticatedActor(market, {
         population: 'seller',
-        accountId: MEMBER,
+        accountId,
         sessionId: id<'Session'>(0x61),
         sellerId,
       }),
@@ -482,6 +485,127 @@ describe.each([['AU'], ['ZZ']] as const)('seller reviews in market %s', (code) =
       const result = await report(foreign.id);
       expect(result.ok ? null : result.error.code).toBe('reviews.not-found');
       expect(reviews.sellerReports).toHaveLength(0);
+    });
+  });
+
+  describe("a review about illness that the shop disputes (the lawyer's answer 15)", () => {
+    const sickText: string = code === 'AU' ? 'This gave me food poisoning' : 'It zzsick me';
+    const sickReview = () => addReview({ body: sickText });
+    const dispute = async (reviewId: Id<'ProductReview'>, ctx = sellerCtx()) => {
+      const result = await report(reviewId, 'illness-disputed', ctx);
+      if (!result.ok) throw new Error(result.error.code);
+      return result.value.hidden;
+    };
+    const adminCtx = () =>
+      testCallContext(
+        market,
+        testAuthenticatedActor(market, {
+          population: 'admin',
+          accountId: id<'Account'>(0xad),
+          sessionId: id<'Session'>(0x63),
+          sellerId: null,
+        }),
+        'seller-reviews-admin',
+      );
+    const statusOf = (reviewId: Id<'ProductReview'>) => reviews.productReviews.get(reviewId)!;
+    const moderate = (reviewId: Id<'ProductReview'>, action: string, reasonCode: string) =>
+      moderateReview(deps, adminCtx(), { reviewId, action, reasonCode }, MODERATOR_ACTIONS);
+
+    it('hides it, sets a time to check it by, and tells the admins and the buyer', async () => {
+      const review = sickReview();
+      expect(await dispute(review.id)).toBe(true);
+      const held = statusOf(review.id);
+      expect(held.status).toBe('held');
+      expect(held.checkDueAt?.toString()).toBe(clock.now().add({ hours: 48 }).toString());
+      expect(outbox.types).toEqual([
+        'reviews.review-held.v1',
+        'reviews.review-disputed-for-author.v1',
+      ]);
+      expect(outbox.appended[1]!.payload).toEqual({
+        reviewId: review.id,
+        productId: review.productId,
+        accountId: BUYER,
+      });
+      expect(JSON.stringify(outbox.appended)).not.toContain(sickText);
+      const { history } = (await reviews.findForModeration(market, review.id))!;
+      expect(history.at(-1)).toMatchObject({ action: 'hold', reasonCode: 'illness-disputed' });
+      // A second dispute changes nothing: the time does not move and nobody hears it twice.
+      clock.advance(Temporal.Duration.from({ hours: 5 }));
+      expect(await dispute(review.id)).toBe(true);
+      expect(statusOf(review.id).checkDueAt).toEqual(held.checkDueAt);
+      expect(outbox.types).toHaveLength(2);
+    });
+
+    it.each(['abusive', 'extortion'])('leaves it up when it is reported as %s', async (reason) => {
+      const review = sickReview();
+      const result = await report(review.id, reason);
+      expect(result).toEqual({ ok: true, value: { reported: true, hidden: false } });
+      expect(statusOf(review.id).status).toBe('published');
+    });
+
+    it('leaves a review up that says nothing about illness: only a report', async () => {
+      const review = addReview();
+      expect(await dispute(review.id)).toBe(false);
+      expect(statusOf(review.id).status).toBe('published');
+      expect(outbox.types).toEqual(['reviews.review-reported.v1']);
+    });
+
+    it('leaves it up while the setting is off, and takes the hours of the setting', async () => {
+      const setting = new MemoryReviewsSetting();
+      setting.status('on');
+      setting.set('reviews-hide-disputed-illness', 'off');
+      deps = { ...deps, settings: setting };
+      const review = sickReview();
+      expect(await dispute(review.id)).toBe(false);
+      expect(statusOf(review.id).status).toBe('published');
+      setting
+        .set('reviews-hide-disputed-illness', 'on')
+        .set('reviews-disputed-illness-check-hours', '6');
+      expect(await dispute(review.id)).toBe(true);
+      expect(statusOf(review.id).checkDueAt).toEqual(clock.now().add({ hours: 6 }));
+    });
+
+    it('is hidden after an earlier report for another reason, which then says the dispute', async () => {
+      const review = sickReview();
+      await report(review.id, 'abusive');
+      expect(await dispute(review.id)).toBe(true);
+      expect(reviews.sellerReports).toHaveLength(1);
+      expect(reviews.sellerReports[0]!.reasonCode).toBe('illness-disputed');
+    });
+
+    it('goes back where it stood when a person lets it stand, and is not hidden again', async () => {
+      const review = sickReview();
+      await dispute(review.id);
+      const closed: unknown[] = [];
+      reviews.closeOpenReports = (_market, reviewId, status) => {
+        closed.push([reviewId, status]);
+        return Promise.resolve(1);
+      };
+      clock.advance(Temporal.Duration.from({ hours: 3 }));
+      expect((await moderate(review.id, 'dismiss-reports', 'not-against-policy')).ok).toBe(false);
+      expect((await moderate(review.id, 'publish', 'checked-ok')).ok).toBe(true);
+      const shown = statusOf(review.id);
+      expect(shown).toMatchObject({ status: 'published', checkDueAt: null });
+      expect(shown.publishedAt).toEqual(review.publishedAt);
+      expect(closed).toEqual([[review.id, 'dismissed']]);
+      expect(outbox.appended.at(-1)!.payload).toMatchObject({ update: 'restored' });
+      expect(await dispute(review.id)).toBe(false);
+      expect(await dispute(review.id, sellerCtx(SELLER, OTHER_MEMBER))).toBe(false);
+      expect(statusOf(review.id).status).toBe('published');
+    });
+
+    it('is no longer waiting once a person hides it for a reason of the policy', async () => {
+      const review = sickReview();
+      await dispute(review.id);
+      expect((await moderate(review.id, 'hide', 'extortion')).ok).toBe(true);
+      expect(statusOf(review.id)).toMatchObject({ status: 'hidden', checkDueAt: null });
+    });
+
+    it("answers not-found for another shop's review and hides nothing", async () => {
+      const foreign = addReview({ sellerId: OTHER_SELLER, body: sickText });
+      const result = await report(foreign.id, 'illness-disputed');
+      expect(result.ok ? null : result.error.code).toBe('reviews.not-found');
+      expect(statusOf(foreign.id).status).toBe('published');
     });
   });
 

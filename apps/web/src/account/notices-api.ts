@@ -7,6 +7,7 @@ import { call, isRecord, type ApiResult } from './customer-api.ts';
 export const NOTICE_KINDS = [
   'customer.review-published',
   'customer.review-held',
+  'customer.review-held-disputed',
   'customer.review-hidden',
   'customer.review-removed',
   'customer.review-restored',
