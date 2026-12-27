@@ -214,7 +214,7 @@ describe('SellerNotifications of a commission change', () => {
   it.each([
     [
       'order-disputed',
-      /^A buyer disputed the payment of an order with their bank\. The money is on hold\./,
+      /^A buyer disputed the payment of an order with their bank\. The money is on hold\. Contact us about this order$/,
     ],
     [
       'order-dispute-reminder',
