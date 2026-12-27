@@ -701,12 +701,14 @@ describe.each(TEST_MARKETS)('payouts in market %s (database)', (code) => {
         [3, 'approved', 'system', false],
         [5, 'instructing', 'system', false],
       ]);
-      expect(
-        await value(market, () => payouts.listFenced(market, waiting.sellerId, waiting.slotAt)),
-      ).toEqual([waiting.id]);
-      expect(
-        await value(market, () => payouts.listFenced(market, waiting.sellerId, at(1))),
-      ).toEqual([]);
+      const fencedOf = (of = market) =>
+        value(of, () => payouts.listFenced(of, waiting.sellerId, 100));
+      const lost = { id: waiting.id, slotAt: waiting.slotAt, endedAt: at(4) };
+      expect(await fencedOf()).toEqual([{ ...lost, posted: false }]);
+      expect(await fencedOf(other)).toEqual([]);
+      const ended = (await value(market, () => payouts.find(market, waiting.id)))!;
+      await value(market, () => payouts.postLateTransfer(market, ended, randomUUID(), at(9)));
+      expect(await fencedOf()).toEqual([{ ...lost, posted: true }]);
     });
 
     it('is written by the database only: the application cannot add, change or remove a step', async () => {

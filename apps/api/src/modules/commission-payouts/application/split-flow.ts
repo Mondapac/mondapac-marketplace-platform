@@ -159,7 +159,10 @@ export async function followSplit(
   return answerSlot(deps, market, payout, now, payout.state !== 'voided');
 }
 
-/** The seller is looked at again in the next run, past the split's slot when it is `answered`. */
+/**
+ * The seller is looked at again in the next run. An `answered` split has answered every slot that had
+ * come when it was planned.
+ */
 async function answerSlot(
   deps: PayoutDependencies,
   market: MarketContext,
@@ -173,7 +176,7 @@ async function answerSlot(
     market,
     payout.sellerId,
     {
-      lastSlotAt: answered ? later(cursor.lastSlotAt, payout.slotAt) : cursor.lastSlotAt,
+      lastSlotAt: answered ? later(cursor.lastSlotAt, payout.createdAt) : cursor.lastSlotAt,
       nextSlotAt: now,
       zone: cursor.zone,
       blockReason: cursor.blockReason === 'awaiting-approval' ? null : cursor.blockReason,

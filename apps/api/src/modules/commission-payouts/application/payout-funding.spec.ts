@@ -747,6 +747,10 @@ describe.each([['AU'], ['ZZ']] as const)('the platform balance in market %s', (c
     setTerms(sellerId, 'AUTO');
     later({ hours: 7 * 24 });
     await run();
+    expect(security.events.at(-1)).toMatchObject({
+      type: 'commission-payouts.payout.alert',
+      payload: { sellerId, reason: 'transfer-unmatched' },
+    });
     later({ hours: 1 });
     await run();
     expect(states(1)).toEqual(['not-sent', 'voided']);
@@ -757,6 +761,47 @@ describe.each([['AU'], ['ZZ']] as const)('the platform balance in market %s', (c
     later({ hours: 1 });
     await run();
     expect(states(1)).toEqual(['not-sent', 'voided', 'settled-by-netting']);
+    expect(payments.instructed).toHaveLength(1);
+  });
+
+  it('does not send an approved payout while the transfer of the one before it is in doubt', async () => {
+    const sellerId = await addSeller(1, 30_000n);
+    payments.instructAnswer = 'unavailable';
+    await run();
+    payments.instructAnswer = { kind: 'accepted', transferExecutionId: '' };
+    payments.instructed.length = 0;
+    const lost = made(1)[0]!;
+    const ended = {
+      ...lost,
+      state: 'not-sent' as const,
+      outcomeCode: 'payout-unwound',
+      version: lost.version + 1,
+    };
+    await payouts.change(market, lost, ended);
+    setTerms(sellerId, 'MANUAL');
+    has(100_000n);
+    await stores.cursors.invalidate(market, sellerId, clock.now());
+    await nextRun();
+    await approveOnly(1);
+    const found = (state: 'executed' | 'failed') =>
+      payments.transfers.set(lost.id, {
+        instructionKey: lost.id,
+        state,
+        transferExecutionId: null,
+        amountMinor: lost.transfer,
+        currency: lost.currency,
+      });
+    found('executed');
+    // It waits for an answer, not for money, so it is not in the queue for it.
+    expect(await nextRun()).toMatchObject({ instructed: 0, waitingForBalance: 0 });
+    payments.lookupUnavailable = true;
+    expect(await nextRun()).toMatchObject({ instructed: 0, skipped: 1 });
+    payments.lookupUnavailable = false;
+    expect(states(1)).toEqual(['not-sent', 'approved']);
+    // The transfer failed after all: nothing was sent, and the approval stands.
+    found('failed');
+    await nextRun();
+    expect(states(1)).toEqual(['not-sent', 'instructed']);
     expect(payments.instructed).toHaveLength(1);
   });
 
@@ -779,6 +824,23 @@ describe.each([['AU'], ['ZZ']] as const)('the platform balance in market %s', (c
       { state: 'awaiting-approval', slotAt },
       { state: 'queued', slotAt },
     ]);
+  });
+
+  it('asks an admin at the next slot, not at once, when parts planned after missed slots are refused', async () => {
+    const sellerId = await addSeller(1, 600_000n, 'MANUAL');
+    later({ hours: 21 * 24 });
+    await run();
+    const [part] = made(1);
+    const [approved] = must(approveSplit([part!], 600_000n, 'order-checked', ADMIN, clock.now()));
+    await payouts.change(market, part!, approved!);
+    payments.instructAnswer = { kind: 'refused', code: 'payments.transfer.cooling-off' };
+    has(1_000_000n);
+    await nextRun();
+    await nextRun();
+    expect(states(1)).toEqual(['not-sent']);
+    clock.set((await stores.cursors.find(market, sellerId))!.nextSlotAt!);
+    await run();
+    expect(states(1)).toEqual(['not-sent', 'awaiting-approval']);
   });
 
   // --- an approval that was not used -----------------------------------------------------------

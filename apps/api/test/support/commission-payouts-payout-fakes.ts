@@ -272,11 +272,15 @@ export class MemoryPayouts implements PayoutRepository {
       this.newestFirst(this.of(market, sellerId), { limit: 1, after: null })[0] ?? null,
     );
   }
-  listFenced(market: MarketContext, sellerId: Id<'Seller'>, slotAt: Temporal.Instant) {
+  listFenced(market: MarketContext, sellerId: Id<'Seller'>, limit: number) {
+    const fenced = this.of(market, sellerId).filter((row) => row.outcomeCode === 'payout-unwound');
     return Promise.resolve(
-      this.of(market, sellerId)
-        .filter((row) => row.outcomeCode === 'payout-unwound' && row.slotAt.equals(slotAt))
-        .map((row) => row.id),
+      this.newestFirst(fenced, { limit, after: null }).map((row) => ({
+        id: row.id,
+        slotAt: row.slotAt,
+        endedAt: row.stateChangedAt,
+        posted: this.lateRows.has(key(market, row.id)),
+      })),
     );
   }
   listHistory(market: MarketContext, payoutId: Id<'Payout'>) {

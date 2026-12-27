@@ -40,6 +40,15 @@ export interface LateTransfer {
   readonly postedAt: Temporal.Instant;
 }
 
+/** A payout given up as not sent after its key was fenced. */
+export interface FencedPayout {
+  readonly id: Id<'Payout'>;
+  readonly slotAt: Temporal.Instant;
+  readonly endedAt: Temporal.Instant;
+  /** Its transfer arrived after all and is posted as money the seller owes. */
+  readonly posted: boolean;
+}
+
 /** One state a payout entered, as the database recorded it. */
 export interface PayoutStep {
   readonly state: PayoutState;
@@ -148,12 +157,12 @@ export interface PayoutRepository {
   /** The seller's payout made last, whatever its state. */
   findNewest(market: MarketContext, sellerId: Id<'Seller'>): Promise<Payout | null>;
 
-  /** The seller's payouts made for this slot whose key was fenced (`payout-unwound`). */
+  /** The seller's payouts whose key was fenced (`payout-unwound`), the newest first. */
   listFenced(
     market: MarketContext,
     sellerId: Id<'Seller'>,
-    slotAt: Temporal.Instant,
-  ): Promise<readonly Id<'Payout'>[]>;
+    limit: number,
+  ): Promise<readonly FencedPayout[]>;
 
   /** What the payout went through, the first state first. The database writes it, never the app. */
   listHistory(market: MarketContext, payoutId: Id<'Payout'>): Promise<readonly PayoutStep[]>;

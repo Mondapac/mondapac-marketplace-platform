@@ -478,7 +478,8 @@ describe.each([['AU'], ['ZZ']] as const)('a payout in several transfers in marke
       expect((await cursor()).lastSlotAt.equals(slot)).toBe(false);
       await nextRun();
       expect(states()).toEqual(['paid', 'paid', 'instructed']);
-      expect((await cursor()).lastSlotAt.equals(slot)).toBe(true);
+      // Every slot that had come when the parts were planned is answered.
+      expect((await cursor()).lastSlotAt.equals(parts[0]!.createdAt)).toBe(true);
       expect(payments.instructed.map((call) => call.instructionKey)).toEqual(
         parts.map((part) => part.id),
       );

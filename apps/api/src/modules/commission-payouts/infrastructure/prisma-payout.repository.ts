@@ -450,18 +450,29 @@ export class PrismaPayoutRepository implements PayoutRepository {
     return row === null ? null : toPayout(row);
   }
 
-  async listFenced(market: MarketContext, sellerId: Id<'Seller'>, slotAt: Temporal.Instant) {
+  async listFenced(market: MarketContext, sellerId: Id<'Seller'>, limit: number) {
     const rows = await this.prisma.tx(market).commissionPayoutsPayout.findMany({
       where: {
         marketId: market.marketId,
         sellerId,
-        slotAt: toDate(slotAt),
         state: 'not-sent',
         outcomeCode: 'payout-unwound',
       },
-      select: { id: true },
+      orderBy: NEWEST_FIRST,
+      take: limit,
+      select: {
+        id: true,
+        slotAt: true,
+        stateChangedAt: true,
+        postings: { where: { kind: 'transfer-after-abandon' }, select: { kind: true } },
+      },
     });
-    return rows.map((row) => row.id as Id<'Payout'>);
+    return rows.map((row) => ({
+      id: row.id as Id<'Payout'>,
+      slotAt: toInstant(row.slotAt),
+      endedAt: toInstant(row.stateChangedAt),
+      posted: row.postings.length > 0,
+    }));
   }
 
   async listHistory(market: MarketContext, payoutId: Id<'Payout'>) {
