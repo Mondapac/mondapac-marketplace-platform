@@ -7,6 +7,7 @@ import {
   KPI_ORDERS_PERMISSION,
   KPI_CAMPAIGNS_PERMISSION,
   KPI_FRIEND_REFERRALS_PERMISSION,
+  KPI_POINTS_PERMISSION,
   KPI_PROMOTIONS_PERMISSION,
   KPI_POPUPS_PERMISSION,
   KPI_REVIEWS_PERMISSION,
@@ -145,6 +146,7 @@ export const ANALYTICS_PAGES: readonly AnalyticsPage[] = [
       'shop-referrals': {
         allOf: [money, KPI_PROMOTIONS_PERMISSION, KPI_SHOP_REFERRALS_PERMISSION],
       },
+      'points-program': { allOf: [money, KPI_PROMOTIONS_PERMISSION, KPI_POINTS_PERMISSION] },
     },
     highlight: 'discount-cost',
     ready: true,

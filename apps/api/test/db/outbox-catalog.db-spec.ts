@@ -698,6 +698,10 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
   // purge read the files that were never approved by (last_changed_at, seller_id).
   'sellers.seller_files_market_id_last_changed_at_seller_id_unapproved_idx':
     'CREATE INDEX seller_files_market_id_last_changed_at_seller_id_unapproved_idx ON sellers.seller_files USING btree (market_id, last_changed_at, seller_id) WHERE (approved_revision_id IS NULL)',
+  // docs/design/data/sellers.md 10.2 (seller sign-up PR 0.6b): purged sellers whose access identity
+  // has not erased yet.
+  'sellers.purged_applications_market_id_purged_at_open_idx':
+    'CREATE INDEX purged_applications_market_id_purged_at_open_idx ON sellers.purged_applications USING btree (market_id, purged_at) WHERE (access_erased_at IS NULL)',
   // docs/design/data/sellers.md A11, 3.13 (slice 7a-decide): the decisions in flight for the
   // reconciliation job, one open flag per seller and code, and the open flags for the admin list.
   'sellers.seller_files_market_id_decision_intent_since_idx':

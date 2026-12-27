@@ -694,7 +694,7 @@ describe.each(TEST_MARKETS)('sellers business file revisions in market %s', (cod
       }
       await expect(
         sql.query('DELETE FROM sellers.business_file_revisions WHERE id = $1', [id]),
-      ).rejects.toMatchObject({ code: '42501' });
+      ).rejects.toMatchObject({ code: '23001' });
     });
 
     it('lets the application delete a shop slug (slice 5: a never-public held row is released)', async () => {

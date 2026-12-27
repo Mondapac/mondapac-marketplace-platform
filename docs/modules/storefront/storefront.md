@@ -1044,8 +1044,8 @@ second person approves it, and it must not be approved before the list at the en
 - **Rollback**: pause the form first; an older API still serves it but refuses to resume it.
 - **Before a sign-up form is approved**: bot control at the edge (`FE-20261129-edge-waf-bot-control`); the
   hourly cap of code mails sized for the traffic; the Privacy policy names the source and the comparison
-  group, for accounts made anywhere on the site (**still to be written**, by the lawyer; no starting text has
-  it); the Cookie policy names the two notes in the browser (the AU starting text does; a page published
+  group, for accounts made anywhere on the site (the AU starting text does since 26 Dec 2026, section 4 "How
+  you joined"; it must be published first); the Cookie policy names the two notes in the browser (the AU starting text does; a page published
   earlier must be changed by hand). Source totals leave out browsers without a letter, so compare by arm. A test that a used-up popup share leaves checkout sign-in
   working is in `customer-email-code.e2e.spec.ts`.
 
@@ -1192,11 +1192,10 @@ false until the tax adviser answers in writing. This PR changes neither. The res
 - The two pages link to each other. The link on `/cookies` shows only once the policy is published;
   the link back is built into the route, so an edit of the text cannot lose it. It is not in the
   footer: an admin can add it there or in a menu (information page "Cookie policy").
-- AU has a starting text (`config/storefront-page-seeds/AU.json`). It is a draft for the lawyer, not
-  an approved text: it was drafted with AI from the code's own list of cookies, and ADR-0019 R10
+- AU has a starting text (`config/storefront-page-seeds/AU.json`). It was drafted with AI from the code's own list of cookies, and ADR-0019 R10
   leaves legal texts to people. The first line, `{{DRAFT ...}}`, and the other gap keep
-  Publish refused until a person removes them. That line proves nothing by itself: the admin who
-  publishes must hold the lawyer's written approval. The second admin rule applies as for every
+  Publish refused until a person removes them. The owner decided on 27 Dec 2026 that no lawyer's
+  approval is needed; the page goes live only on the owner's own word. The second admin rule applies as for every
   legal page.
 - A new cookie of the buyer site needs a line in the policy and its name in the list of
   `apps/web/test/cookie-policy.spec.tsx`, which checks the AU starting text. A published page is not changed by that file: an admin
@@ -1217,10 +1216,34 @@ false until the tax adviser answers in writing. This PR changes neither. The res
   answers the template's empty defaults until a version is published, so the route stays
   "coming soon".
 - The company details (MONDA PAC PTY LTD, ABN 66 703 524 752, U 10 80 Hornibrook Esp, Clontarf QLD 4019; ABR extract of 9 Dec 2026) are written into the seeds and into the AU mail layout `companyLine`. Other gaps a person must fill are written
-  `{{Tax invoice issuer}}` and so on (minimum age is 18 and the privacy email is support@mondapac.com.au, john 9 Dec). Publishing any page whose switched-on modules
+  `{{Fee details}}` and so on (minimum age is 18 and the privacy email is support@mondapac.com.au, john 9 Dec). Publishing any page whose switched-on modules
   still hold a `{{...}}` gap is refused with `validation.failed`, field code `placeholder` (path
   `slots.<slot>[i]`); the admin panel says so. With the second-person rule above, a legal page goes
-  live only after a lawyer's review, the company details and a second admin.
+  live only once its gaps are filled, the owner says so and a second admin publishes it.
+- **After the advisers' answers (26 Dec 2026).** The drafts of `terms`, `privacy` and `seller-terms` follow the
+  final answers of the lawyer (3, 5, 7, 8, 10, 17, 18, 21, 22, 23, 26, 27, 32) and the tax adviser (9, 12), and the
+  Review policy follows lawyer 15. For every change of them:
+  - The line `{{DRAFT ... then remove this line.}}` at the top is itself a gap, so no legal page can be
+    published before a person has removed it.
+  - A clause about something that is not built or is switched off says "not in use yet" or "when it is
+    switched on". Whoever switches it on changes the text in the same change, and also the published page.
+    Not in use: invoices in the seller's name, the stop of sales 30 days after new Seller terms, the 30 and
+    60 day steps without a payout account, the warning about a GST status, taking back store credit after fraud, hiding a disputed sickness
+    review.
+  - Periods come from the software: 7 and 14 days (`commissionPayouts.payoutTerms`), 730 days
+    (`identity.erasedEmailMarkDays`), 90 days (the default wait of account deletion). `file-page-seeds.spec.ts`
+    fails when one changes alone. The admin can set another wait in Settings › Account deletion: change the
+    published Privacy policy first.
+  - **Owner decision (27 Dec 2026)**: the drafts are approved, no further approval of a lawyer is needed, and
+    the team fills the gaps. All gaps of the three drafts are filled except the names and countries of Zoom2u
+    and of the email and hosting providers. The chosen values that a person may want to change: coupon stays
+    used when the buyer cancels a paid order (support gives a new one by hand when the seller or we cancel),
+    7 years for history, $20 million and $10 million insurance, the loss with a courier we booked is ours, money after day 90 stays held. The DRAFT line stays until the owner
+    says to publish.
+  - Countries come from the companies' own pages, read on 26 Dec 2026: Stripe
+    (stripe.com/en-nz/legal/privacy-center), Mapbox (mapbox.com/legal/privacy), Google
+    (policies.google.com/privacy/frameworks). Uber (uber.com/au/en/legal/collection-notice)
+    and DoorDash (help.doordash.com, Consumer Privacy Policy AUS). Read them again before publishing.
 - Help pages (footer pages phase 2, 8 Dec 2026): the same file holds AU starting texts of `help`
   (topics list and 11 questions in the `faq` slot), `help-delivery`, `help-returns` and
   `help-contact`. They have no gap and are not legal pages, so one admin publishes each: open it in

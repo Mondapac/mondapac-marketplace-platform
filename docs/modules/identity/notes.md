@@ -362,7 +362,8 @@ The buyer site's Create account form is live (CUS-01, `ux.md` F1, A2 to A4):
 - **How long.** `identity.erasedEmailMarkDays` of the Market (AU 730 days; a proposal of Hassan), cut
   back to the start of that month: the exact instant would lead to the erased account through its
   audit row. The hourly `identity.purge-expired` deletes the rest. **Before the first real erasure** a
-  lawyer confirms the period and the privacy notice names the mark.
+  lawyer confirms the period and the privacy notice names the mark. The lawyer agreed to the 730 days (26 Dec 2026) and
+  the AU starting text names the mark (section 8). **Still open**: the Delete account page must name it too.
 - **Who asks.** `IDENTITY_FACADE.ownAccountReturned(context)`: the session's own account, yes or no.
   `access.unavailable` when no key is set, or a kept mark was made with a key that is no longer set: no
   reward then. The customer is never told that an earlier account existed. A later loyalty module asks
@@ -442,9 +443,9 @@ The buyer site's Create account form is live (CUS-01, `ux.md` F1, A2 to A4):
 
 ## Erasing a seller that was never approved (sellers R-9, seller sign-up journey 0.6a)
 
-- `SellerAccessContract.eraseSellerAccess(context, sellerId)`, for the system actor only. **Nothing
-  calls it yet**, and it cannot be undone. The purge of `sellers` (0.6b) will, from its handler of
-  `sellers.seller-file-purged.v1`, once the retention period is decided.
+- `SellerAccessContract.eraseSellerAccess(context, sellerId)`, for the system actor only; it
+  cannot be undone. The purge of `sellers` (0.6b) calls it from its handler of
+  `sellers.seller-file-purged.v1`. No Market has a retention period yet, so nothing is purged.
 - Refused `seller-access.not-erasable` unless the seller is `pending` or `rejected` and no decision
   shows an approval, ever. An unknown, unregistered or other Market's seller is `seller.unknown`.
   Safe to call twice (`seller-access.already-erased`). An error thrown means nothing was erased.
@@ -454,17 +455,18 @@ The buyer site's Create account form is live (CUS-01, `ux.md` F1, A2 to A4):
 - Kept: the `seller_access` row (`erased_at` set) and its decisions, as ids and codes, their reasons
   unreadable; the step-up rules and team access steps of the seller (ids and switches only); the
   sign-in records until their own retention ends; the audit rows.
-- **For 0.6b.** `identity` knows neither the period nor the activity on the file, and a seller that
+- `sellerLastActivity(context, sellerIds)`, system only: the state of each seller and when it last
+  changed, a member joined or an invitation was made. The purge counts that as work on the application.
+- **What `sellers` checks.** `identity` knows neither the period nor the activity on the file, and a seller that
   applied again is `pending`, so still erasable here: `sellers` checks both and deletes the file in
   its own unit first. What is sealed under the seller's key is unreadable afterwards, so nothing
   that must survive may be sealed under it. No event is published.
-- **For 0.6b, the time between the two units.** The erasure comes later, from an at-least-once
+- **The time between the two units.** The erasure comes later, from an at-least-once
   handler, and until then the seller is registered and can sign in, and
   `backfill-seller-files.use-case.ts` makes a new file for a registered seller without one. A
-  delayed event could then erase a new application. So `sellers` needs a lasting "purged" mark,
-  written with the deletion of the file, that stops the backfill, a new file and a submission
-  until the erasure answered. Treat `seller.unknown` and `already-erased` both as done (Hassan M1,
-  Mojtaba L2).
+  delayed event could then erase a new application. So `sellers` writes a lasting mark
+  (`sellers.purged_applications`) with the deletion of the file, and the database refuses a new file for a
+  marked seller. `seller.unknown` and `already-erased` both count as done (Hassan M1, Mojtaba L2).
 - A new read of `identity.seller_access` for "registered" sellers must also filter
   `erased_at IS NULL`; in the domain `SellerAccess.isRegistered` covers both.
 - Migration `20261225185400_identity_seller_access_erased`: one nullable column and a CHECK. Its
@@ -496,8 +498,8 @@ The buyer site's Create account form is live (CUS-01, `ux.md` F1, A2 to A4):
   of the site and the API must not keep the query.
 - Before a site sends the fields: every API node runs this version. An older one refuses the unknown body fields, and a
   flow cookie with a part that reaches an older node ends in "expired". So: migration, all API nodes and the worker, then the site.
-- Before the popup is switched on: the privacy policy names the place and the group (lawyer's text), and the cookie page
-  names the group.
+- Before the popup is switched on: the privacy policy names the place and the group, and the cookie page
+  names the group. Both AU starting texts do (privacy: section 4, "How you joined"); they must be published first.
 
 ## Safer sending of emailed codes (guest sign-up PR 0.1, 2026-12-25)
 

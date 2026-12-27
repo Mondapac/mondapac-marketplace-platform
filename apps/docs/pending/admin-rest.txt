@@ -3,7 +3,6 @@
 admin:/analytics/catalogue
 admin:/analytics/delivery-costs
 admin:/analytics/finance
-admin:/analytics/marketing
 admin:/analytics/orders
 admin:/analytics/sales
 admin:/analytics/seller-map
@@ -125,5 +124,3 @@ admin:/settings/support
 admin:/settings/tax
 admin:/settings/tax/rates
 admin:/settings/wallet
-admin:/wallet/credit-requests
-admin:/wallet/credits

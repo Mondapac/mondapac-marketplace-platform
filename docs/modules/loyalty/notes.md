@@ -357,7 +357,27 @@ the server decides. One press keeps its `requestKey` until what is asked changes
 column to choose (not shown at first, because the eight others just fit 1280 px), a filter, two columns of the
 file and a tile. `/points-program/report` warns from the level on, and so does the program page.
 
-Not here: points that end soon and members by level (6.7 and 6.9).
+Points that end soon are under "The end of unused points", members by level under "Figures for Analytics".
+
+## Figures for Analytics (PR 6.9)
+
+`LOYALTY_REPORT_FACADE.pointsFigures` (`loyalty.view-points-figures`, the caller's own context, rule
+`loyalty.program.view`) answers the card of the points program on Analytics > Marketing: null in a Market
+without a program, else sums, each with how many buyers it is of, so that reporting can hold back those of 1
+to 4. No buyer is named and nothing is stored.
+
+- **The same sums as the report.** What is owed, its money and `passed` come from `liabilityAt`, which the report
+  uses too, and `given` and `used` from the read behind its months, over the period asked for. `used` is net
+  of points that went back, so it can be below zero in a period; reporting shows that as zero. Its `buyers` are
+  those with points used after what went back.
+- **End soon**: the usable points of open accounts whose written `ends_at` is still to come. Null while nothing
+  ends (`lifeOf`). A purchase takes the end off at once. For up to an hour a written end
+  can be out of date after the months of the program change or its switch went off and on.
+- **Members by level**: the ledger has no levels. The ids of the members (open accounts with an entry) go to
+  `MembershipsFacade.adminBuyerCounts` under the admin's own rights, and only counts come back, for clubs that are on. Null without
+  `memberships.member.view`, when it fails, and above 20,000 members (FE-20261226-points-levels-many-members).
+- **Cost**, measured with 20,000 members and 400,000 entries of one year, all inside the period: the sums of the
+  entries 65 ms, the slowest other read 31 ms (up to about 280 ms for a long period in which few points were used), the ids about 100 ms, the levels about 115 ms, of the 1.5 s a card has.
 
 ## The end of unused points (PR 6.7)
 

@@ -259,7 +259,7 @@ describe.each(TEST_MARKETS)(
         await sqlState(sql, 'DELETE FROM sellers.seller_activity_change_requests WHERE id = $1', [
           id,
         ]),
-      ).toBe('42501');
+      ).toBe('23001');
       expect(
         await sqlState(
           sql,

@@ -1440,12 +1440,28 @@ const sellersSchema = z
      */
     taxEvidenceRetentionDays: z.number().int().min(365).max(7305).optional(),
     /**
+     * How long the application of a seller that was never approved is kept after its last change
+     * (sellers design 8.4; ADR-0071), before `sellers.purge-abandoned-files` deletes it for good.
+     * `unfinishedDays`: never sent, withdrawn, or sent back for changes. `rejectedDays`: finally
+     * rejected. A kind left out is never purged, and so is everything while the section is left out:
+     * the periods are a legal decision (docs/modules/sellers/notes.md). 30 days to 10 years.
+     */
+    applicationRetention: z
+      .strictObject({
+        unfinishedDays: z.number().int().min(30).max(3653).optional(),
+        rejectedDays: z.number().int().min(30).max(3653).optional(),
+      })
+      .optional(),
+    /**
      * Whether an approved seller without a settled tax registration is closed for buying (ADR-0073
      * decision 3.4). LEFT OUT MEANS ON: only an explicit `enforced: false` lets such a seller sell.
      * Before it is switched on, an admin settles the missing and the unsettled answers (Settings >
-     * Tax settings counts them).
+     * Tax settings counts them). `difference` says what a later difference with the register does to
+     * a settled seller after its deadline (decision 3.8): `warn`, also when left out, or `close`.
      */
-    taxRegistrationGate: z.strictObject({ enforced: z.boolean() }).optional(),
+    taxRegistrationGate: z
+      .strictObject({ enforced: z.boolean(), difference: z.enum(['warn', 'close']).optional() })
+      .optional(),
     /** Required: a Market never defaults its limits of store hours (ADR-0064 decision 10). */
     storeHours: storeHoursLimitsSchema,
     /** Required, possibly empty: a Market without a checked calendar says so. */

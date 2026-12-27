@@ -802,6 +802,14 @@ export class IdentityFakes {
       }
       return Promise.resolve(counts);
     },
+    lastActivityOf: (market, sellerIds) =>
+      Promise.resolve(
+        [...this.sellerAccess.values()].flatMap((a) =>
+          a.marketId === market.marketId && isRegisteredSeller(a) && sellerIds.includes(a.sellerId)
+            ? [{ sellerId: a.sellerId, state: a.state, lastActivityAt: a.stateChangedAt }]
+            : [],
+        ),
+      ),
     statesNotRejected: (market) =>
       Promise.resolve(
         [...this.sellerAccess.values()].flatMap((a) =>

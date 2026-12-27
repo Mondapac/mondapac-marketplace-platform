@@ -209,8 +209,7 @@
       "marketing": "Marketing analytics",
       "finance": "Finance analytics"
     },
-    "wallet-credits": "Issue credit",
-    "wallet-requests": "Credit approvals",
+    "store-credit": "Store credit",
     "disputes": "Disputes",
     "products": "Products",
     "payouts": "Payouts",
@@ -1108,6 +1107,45 @@
           "about": "Needs review by an admin"
         },
         "refunds-not-counted": "Older orders are still being read, so coupons given back by refunds are still in the rewards."
+      },
+      "points": {
+        "title": "Points program",
+        "action": "View members",
+        "definition": "Points given and points used count in the period. Points used can come from an earlier period, so they can be more than those given. The figures under Now are as of today, whatever the period, and are those of the points report: points customers can use, and those in rewards that are being made. Waiting points are not in it. The money is what they are worth at the best reward in force.",
+        "off": "The points program is off in this Market, so no points are given. The figures are those from before.",
+        "ending-held": "Hidden so that a few customers cannot be worked out.",
+        "off-few": "The points program is off in this Market, and it has fewer than {minimum} members.",
+        "none": "No customer has points yet.",
+        "too-few": "Shown once the program has {minimum} or more members.",
+        "held-back": "Shown for {minimum} or more customers.",
+        "given": "Given",
+        "used": "Used",
+        "of-given": "{share} of given",
+        "now": "Now",
+        "unused": "points not used yet",
+        "owed": "About {amount} owed to customers",
+        "no-price": "No reward in force gives money, so points have no price.",
+        "report": "Open the points report",
+        "level": {
+          "passed": "At or above the warning level",
+          "under": "Under the warning level"
+        },
+        "pending": {
+          "label": "Waiting points",
+          "about": "Not owed yet, from orders that can still be returned"
+        },
+        "ending": {
+          "label": "End within {days, plural, one {# day} other {# days}}",
+          "about": "{count, plural, one {# member} other {# members}}"
+        },
+        "members": {
+          "label": "Members",
+          "about": "Customers with points, now or before",
+          "by-level": "Members by level",
+          "level": "{level} {count, number}",
+          "club-level": "{club}, {level} {count, number}",
+          "none": "No level {count, number}"
+        }
       }
     },
     "seller-map": {
@@ -4108,6 +4146,7 @@
         "closed": "Buyers can't buy from this seller",
         "meanwhile": "The seller stays approved: it can prepare products, send its orders and get paid. Buyers are not told why.",
         "closes": "After that, buyers can't buy from this seller.",
+        "open": "This difference does not stop buyers. The seller sees a warning on its Dashboard.",
         "off": "The rule that closes a store for buying is off in this market. If it were on, buyers couldn't buy from this seller.",
         "reason": {
           "no-answer": "There is no GST answer yet.",
@@ -15730,7 +15769,7 @@
         "not-verified": "Email not verified",
         "deletion-pending": "Deletion pending",
         "joined": "Joined {date}",
-        "issue-credit": "Issue wallet credit",
+        "issue-credit": "Give store credit",
         "view-wallet": "View wallet",
         "more": "More actions",
         "delete": "Delete account…",
@@ -15785,7 +15824,7 @@
         "wallet": {
           "title": "Wallet history",
           "empty": "No wallet activity",
-          "open": "Open the wallet page",
+          "open": "Open store credit",
           "page": "Page {page}",
           "col": {
             "date": "Date",
@@ -18453,20 +18492,20 @@
       }
     },
     "credit": {
-      "title": "Issue credit",
-      "intro": "Give a customer store credit. Larger amounts need a second admin to approve.",
-      "choose": {
-        "title": "Choose a customer",
-        "body": "Find the customer by their sign-in address, then come back with Issue credit.",
-        "action": "Find a customer",
-        "invalid": "That customer link is not valid. Find the customer again."
-      },
-      "form-title": "Issue credit",
+      "title": "Give credit",
+      "title-for": "Give credit to {name}",
+      "balance-title": "Customer's balance",
+      "close": "Close",
+      "invalid-link": "That customer link is not valid. Choose the customer.",
+      "customer-id": "Customer account ID",
+      "customer-id-help": "The full ID. You cannot see customer names, so there is no search here.",
+      "customer-id-error": "Type a full customer account ID.",
+      "show-balance": "Show balance",
       "available": "Available",
       "held": "On hold",
       "balance-cap": "Balance limit",
       "room": "Room left before the limit",
-      "used-today": "Issued today by you",
+      "used-today": "Given today by you",
       "used-today-value": "{used} of {cap}",
       "issue-cap": "Second admin needed",
       "issue-cap-value": "Over {cap} needs a second admin",
@@ -18503,13 +18542,17 @@
       "note-help": "Only admins see this. The customer is not told.",
       "note-counter": "{count}/{max}",
       "note-error": "The note has characters that are not allowed.",
-      "submit": "Issue credit",
+      "submit": "Give credit",
       "check-fields": "Check the highlighted fields and try again."
     },
     "result": {
       "granted": {
-        "title": "Credit issued",
+        "title": "Credit given",
         "body": "{amount} was added to the customer's wallet now."
+      },
+      "refused": {
+        "title": "Credit not given",
+        "body": "This request for {amount} was rejected or expired meanwhile. Nothing was added to the wallet. Give again starts a new one."
       },
       "pending": {
         "title": "Sent for approval",
@@ -18524,12 +18567,13 @@
       },
       "amount": "Amount",
       "reason": "Reason",
-      "reference": "Reference id",
+      "reference": "Reference ID",
       "time": "Time",
-      "open-approvals": "Open approvals"
+      "show-pending": "Show pending",
+      "again": "Give again"
     },
     "list": {
-      "title": "Credit approvals",
+      "title": "Store credit",
       "views-label": "Credit request views",
       "view": {
         "pending": "Pending",
@@ -18565,11 +18609,17 @@
       },
       "search": {
         "label": "Search",
-        "placeholder": "Request ID or customer ID",
-        "help": "A full request ID or customer account ID.",
-        "not-id": "That is not an ID. Type a full request ID or customer account ID."
+        "placeholder": "Customer, or request ID",
+        "help": "Part of a customer's name, a whole email address, or a full request or customer ID.",
+        "short": "Type at least 2 characters.",
+        "hidden": "You cannot see customer names. Search by a full request ID or customer account ID.",
+        "unavailable": "Customer names could not be loaded. IDs are shown instead.",
+        "capped": "Many customers match, so some requests may be missing. Type more of the name, or the whole email address."
       },
       "chip-id": "Request or customer ID is {text}",
+      "chip-customer": "Customer matches {text}",
+      "customer-with-email": "{name} ({email})",
+      "customer-by-id": "customer {id}",
       "filter": {
         "title": "Filter credit requests",
         "name": {
@@ -18626,7 +18676,7 @@
       "empty": {
         "pending": "No credit requests are waiting.",
         "decided": "No decided requests yet.",
-        "granted": "No credit has been issued yet.",
+        "granted": "No credit has been given yet.",
         "all": "No credit requests yet.",
         "no-match": "No credit requests match",
         "no-match-help": "Try other filters or clear them."
@@ -18653,17 +18703,19 @@
         "for": "Actions for {name}",
         "open": "Details…",
         "approve": "Approve…",
-        "reject": "Reject…"
+        "reject": "Reject…",
+        "give": "Give credit…",
+        "balance": "Customer's balance…"
       },
       "approve": {
-        "title": "Approve {amount} for customer {customer}?",
-        "body": "{amount} will be added to customer {customer}'s wallet now. You cannot undo this.",
+        "title": "Approve {amount} for {customer}?",
+        "body": "{amount} will be added to the wallet of {customer} now. You cannot undo this.",
         "type-to-confirm": "Type the request ID {id} to confirm",
         "step-up-note": "Approving adds the credit to the customer's wallet. Next, you will be asked for your two-step code.",
         "confirm": "Approve credit"
       },
       "reject": {
-        "title": "Reject {amount} for customer {customer}?",
+        "title": "Reject {amount} for {customer}?",
         "body": "No credit will be added. Your reason is recorded with the decision.",
         "reason": "Reason",
         "reason-placeholder": "Choose a reason",
@@ -18679,6 +18731,9 @@
       "details": {
         "title": "Credit request",
         "title-named": "Credit request {id}",
+        "customer": "Customer",
+        "customer-id": "Customer account ID",
+        "requested-by": "Requested by",
         "close": "Close",
         "note": "Note",
         "approval-reason": "Why it needed approval",
@@ -18711,11 +18766,11 @@
       "validation-issue": "Check the details and try again.",
       "validation-decide": "Choose a reason.",
       "denied-settings": "You do not have permission to change the wallet.",
-      "denied-issue": "You cannot issue credit. Your account may lack permission, or you may be acting as a seller.",
+      "denied-issue": "You cannot give credit. Your account may lack permission, or you may be acting as a seller.",
       "denied-decide": "You do not have permission to decide credit requests.",
       "session": "Your session needs refreshing. Reload the page and try again.",
       "save-failed": "We could not save the change. Try again.",
-      "unavailable-issue": "We could not complete this. Nothing was issued if you see no confirmation; try again, and the same request will not be issued twice.",
+      "unavailable-issue": "We could not complete this. Nothing was issued if you see no confirmation; try again, and the same request will not be issued twice. Do not reload the page first.",
       "unavailable-decide": "We could not complete this. Try again.",
       "unknown": "Something went wrong. Try again, or ask the team if it keeps happening.",
       "cap-exceeded-decide": "The customer's wallet no longer has room for this amount.",
@@ -31754,7 +31809,7 @@
       },
       "analytics-marketing": {
         "title": "Marketing analytics",
-        "about": "What discounts cost in a period and who paid for them, how many new buyers came and came back, how much campaign links and codes sold, which discounts running now sell the most, how coupons are used, and what invites of buyers and sellers brought.",
+        "about": "What discounts cost in a period and who paid for them, how many new buyers came and came back, how much campaign links and codes sold, which discounts running now sell the most, how coupons are used, what invites of buyers and sellers brought, and how the points program does.",
         "good": [
           "Marketing cost counts the discounts of orders paid in the period that still stand, with GST. Store credit taken with points counts on the day it is given. Every cost is in one row only.",
           "Discounts given back by cancelled orders and by refunds are shown on their own lines and are not in the total.",
@@ -31764,7 +31819,8 @@
           "Near limit means a discount used 80% or more of its budget.",
           "Coupons counts codes and personal coupons used in orders paid in the period. The figures under Now are as of today, whatever the period.",
           "Referrals shows friends invited by buyers and shops referred by sellers. Each part needs access to its own page and is left out while it is off with nothing to show.",
-          "An amount or share from fewer than 5 orders, buyers or rewards is not shown. Referrals still shows its small counts.",
+          "The points program shows points given and used in the period, and what is owed now. It needs access to the points program and is left out while the program is off with nothing to show.",
+          "An amount, share or sum of points from fewer than 5 orders, buyers or rewards is not shown. Referrals still shows its small counts.",
           "The page needs access to both sales figures and promotions management."
         ],
         "related": [
@@ -32322,34 +32378,23 @@
           }
         ]
       },
-      "wallet-credits": {
-        "title": "Issue credit",
-        "about": "Give a customer store credit.",
+      "store-credit": {
+        "title": "Store credit",
+        "about": "Give a customer store credit, and see every credit an admin gave or asked for.",
         "good": [
-          "Credit above the per-credit or daily limit waits for a second admin in Credit approvals."
-        ],
-        "related": [
-          {
-            "label": "Credit approvals",
-            "href": "/wallet/credit-requests"
-          },
-          {
-            "label": "Customer wallet",
-            "href": "/settings/wallet"
-          }
-        ]
-      },
-      "wallet-credit-requests": {
-        "title": "Credit approvals",
-        "about": "Credit above an admin's limit waits here for a second admin to approve or reject it.",
-        "good": [
+          "Find a request by part of the customer's name, a whole email address, or a full ID.",
+          "Credit above the per-credit or daily limit waits under Pending for a second admin to approve or reject it.",
           "You cannot approve credit you asked for yourself.",
           "Dates and times are in your time zone ({zone}). Change it in My profile."
         ],
         "related": [
           {
-            "label": "Issue credit",
-            "href": "/wallet/credits"
+            "label": "Customers",
+            "href": "/customers"
+          },
+          {
+            "label": "Customer wallet",
+            "href": "/settings/wallet"
           }
         ]
       },
@@ -33399,12 +33444,8 @@
         "good": [],
         "related": [
           {
-            "label": "Issue credit",
-            "href": "/wallet/credits"
-          },
-          {
-            "label": "Credit approvals",
-            "href": "/wallet/credit-requests"
+            "label": "Store credit",
+            "href": "/store-credit"
           }
         ]
       },
@@ -41624,11 +41665,6 @@
         "apology": "Create a promotion with many different codes and a fixed amount under New coupons, then come back.",
         "apology-test": "Create a promotion with many different codes and a fixed amount under New coupons, in test mode, then come back."
       },
-      "customer": {
-        "label": "Customer",
-        "choose": "Search by name or email",
-        "failed": "The customers could not be loaded."
-      },
       "order": {
         "label": "Order",
         "help": "Paid orders of this customer, newest first. To find an order older than the latest 100, type its full number.",
@@ -41926,6 +41962,11 @@
       }
     },
     "detail": "{reward} · {source}, given {when}"
+  },
+  "customer-select": {
+    "label": "Customer",
+    "choose": "Search by name or email",
+    "failed": "The customers could not be loaded."
   },
   "campaigns": {
     "new": "New campaign",

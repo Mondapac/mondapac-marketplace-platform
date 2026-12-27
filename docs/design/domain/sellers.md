@@ -310,7 +310,7 @@ Validated at boot with the rest of the file; added by slices 2 to 5 (11.2).
 | `reviewChecks` | Codes and translation keys of the reviewer's named checks, which are required, and `manual-register-check` | A smaller list | 3.1, 7.3 |
 | `rejectReasons` | Codes and translation keys of the prepared reasons (brief s7) | Its own | Bulk reject, identity change |
 | `approvalRequired` | `true`: the checked-in default that seeds the ADR-0026 store; once seeded, the store is the source of truth and a change here no longer changes a live Market (14.1) | `false` | 7.3, AC 12, AC 19. The safe value (`true`) is in `sellers`' code, not here (ADR-0026 decision 5) |
-| `fileRetention` | Waits for counsel (16.1 item 3); two values: never-submitted drafts and finally rejected files | A short duration | 8.4 |
+| `applicationRetention` (once named `fileRetention`) | Not set: waits for counsel (16.1 item 3); two values, `unfinishedDays` and `rejectedDays`, each 30 to 3653; one left out keeps that kind for good | Not set; the tests give their own | 8.4 |
 | `minimumOrderMax` | Hadi sets it (18 decision 3) | Its own value, in its own currency | `my-store-settings.save-minimum-order`, `seller.change-minimum-order` |
 
 ### 4.2 Strategies, selected by configuration
@@ -736,19 +736,46 @@ Errors carry codes and field paths only. Every response with decrypted business 
 never in browser storage or a service-worker cache (Hassan, UX Open 4).
 
 ### 8.4 Retention of abandoned and rejected files (brief s5; mechanism here)
-A daily job per Market (`sellers.purge-abandoned-files`) finds files whose seller never got an
-approved revision and whose last change is older than `fileRetention`; it skips a file with a
-pending revision or a decision intent, and every seller that `identity.sellerAccessOf` reports
-`approved` or `suspended` (14.3 Q-M5). It deletes the file's rows
-and releases a held slug, in bounded batches, and publishes `sellers.seller-file-purged.v1`. It
-does not destroy the key: the key is shared with `identity`'s reason text and is `identity`'s to
-destroy. Closing the account and the `SellerAccess`, and destroying the key, need `identity`'s
-side (R-9), called from `sellers`' own handler of `seller-file-purged` (at least once; 14.3 Q-M6) and a cross-module decision (14.2). The delete unit re-validates, under the root's version, that there is
-no pending revision, no intent and `last_changed_at` is before the cutoff, so a concurrent "submit
-again" wins; `identity`'s erasure use case sits in the sellers-only contract file and refuses unless
-the state is `pending` or `rejected` and no `approved` decision ever existed (Hassan M7). The period
-waits for counsel (16.1 item 3); the slice waits for both, and must merge before seller sign-up is
-open in a deployed environment (Hassan L11).
+**Built in seller sign-up PR 0.6b (2026-12-26); switched off.** `sellers.purge-abandoned-files` runs every six
+hours per Market and does nothing in a Market without `sellers.applicationRetention`. No Market has it:
+the period is counsel's (16.1 item 3).
+
+**Who may be purged.** A file with no approved revision, no decision intent, no pending or superseded
+revision and nothing an admin recorded that no role may delete (data design 10.2), whose seller
+`identity` reports `pending` (kept `unfinishedDays`) or `rejected` (kept `rejectedDays`). Every other
+answer keeps the file: `approved`, `suspended`, unknown, or a state that does not exist yet. A seller with
+anything beyond a draft in `catalog` or `pricing` is kept too, with a warning.
+
+**What counts as work** (ADR-0071). The period starts at the last work of the seller: the file, hours, status,
+order alerts, requested activities and cultures, store text and pictures; asked of `identity`
+(`sellerLastActivity`), a change of its state (so a rejection or a new application), a member that joined or an
+invitation; and, asked through the late-bound port `SellerDraftWork`, product drafts, their photos and prices. A module that cannot answer ends the
+run; nobody is purged on a guess.
+
+**One seller, one unit.** It claims the file at the version it was selected with, checks all of the above that
+`sellers` holds again under that lock, writes the lasting mark `sellers.purged_applications`, deletes every row,
+writes the audit row and publishes `sellers.seller-file-purged.v1`. A submission or a save that was faster
+wins, and the file stays. One gap of milliseconds is accepted: a re-application of a rejected file past its period
+changes `identity` first, and if the purge claims the file before the submission does, the submission fails.
+The database holds the same line on its own: it refuses the mark for a file that is
+approved, waiting or being decided, refuses the application's deletes without the mark, and refuses a new
+file for a marked seller, so neither the backfill nor a late `seller-registered` event brings it back.
+
+**The rest follows from the event**, at least once, in any order, each handler safe to repeat:
+
+| Subscriber | What it deletes |
+|---|---|
+| `sellers.erase-purged-access` | R-9: accounts, memberships, invitations and both keys in `identity`; then `access_erased_at` in the mark |
+| `sellers.erase-purged-acceptances` | The accepted Seller terms and statements in `legal` |
+| `catalog.purge-seller-drafts` | Draft content, photos and their files, the Offer's SKUs; what an earlier discard left |
+| `pricing.purge-seller-prices` | Price series, regular price records and first-price checks |
+
+Each handler checks the lasting mark and never relies on the event alone: `catalog` and `pricing` ask through the
+system-only contract `SELLER_PURGE_MARK`. `pricing` and `legal` keep a mark of their own, without which the
+database refuses their deletes. `identity` refuses again unless the state is `pending` or `rejected`
+and no `approved` decision ever existed (Hassan M7). Each run logs an error when an access is not erased a day
+after its purge. **Before a Market gets a period:** every API and worker node runs this version, and the
+open items in `docs/modules/sellers/notes.md`, "The purge of abandoned applications", are settled.
 
 ## 9. Audit
 
@@ -828,7 +855,7 @@ A). Sizes as in ID 12.1: S, M, L, XL.
 | 15 | Settings page: "approval required" on the ADR-0026 store: the setting declaration, `SellerMarketPolicy` on the platform reader, `market-settings.read` and `market-settings.change` (setting code as input, Ali F5) | M | ADR-0026 (accepted) and its platform store, whichever slice lands it first (11.2). **Merge condition (Ali F4, Medium):** identity's ADR-0026 alignment (its mini-review): IdentityMarketPolicy on the platform reader with code sellers.approval-required, and the decision-10 subscriber for the senior-admin mail. It merges in the same release as slice 15 or earlier; the settings change use case is not exposed before it | AC 19 on AU and ZZ; `true` on a missing row; a read error aborts the deciding unit (Hassan L7); stale version refused; unknown setting code refused; refused in acting-as; protected key; the step-up on a change to `false` (Hassan L8); no value in the platform event or the mail |
 | 16 | AI switch and its port implementation; switch-on mail | S | `platform/ai` part 1 (declares the port); before or with the first model-calling slice (ADR-0019 decision 8) | AC 29; R2, R8; L6, L8 |
 | 17 | Panel screens: one frontend PR per row of `ux.md` 8.2 | XL in all | Figma and F0 (ADR-0017); each after its backend slice | Frontend track; UX Open 4 and 5 |
-| 18 | Retention purge | M | Counsel's period; ADR 14.2; R-9 | Erasure completeness; M7 |
+| 18 | Retention purge (**built**, seller sign-up PR 0.6b; no period set) | M | Counsel's period; ADR 14.2; R-9 | Erasure completeness; M7 |
 | 19 | `business-history.read` and page P2-H | S | 10 | AC 26 (each read audited) |
 | 20 | Minimum order per seller (mini-review 2026-10-07, 18): the `StoreProfile` value and its migration, `my-store-settings.save-minimum-order`, the admin use case and its mail, the value in `my-store-profile.read`, `minimumOrder` on `sellerSummaries`, audit; S7 "Settings" card in a slice-17 frontend PR | S | 1; R-8 not needed (`N` = deny); before `cart` slice 4 | AU and ZZ (another currency): wrong currency, zero, negative, non-integer, non-safe-integer, string and above-bound amounts refused; stale version refused; refused in acting-as; absent for a non-approved seller and on a currency mismatch; no value in logs beyond the audit row |
 
@@ -920,7 +947,7 @@ has the measured pace of identity's slices.
 - Four kinds: `first` (an approved seller without a period), `change` (a new period from now or an earlier day after the last start), `correct` (a wrong period is replaced; it stays, marked) and `confirm` (the seller's answer is right although the register differs, or cannot say). Each needs 1 to 5 evidence files, a reason of 10 to 500 characters and a two-step code.
 - **Draft first.** `POST …/tax-registration/drafts` checks the values, counts the seller's paid orders in the time whose answer changes (`ordering`'s `countPlacedIn`) and stores them. The code is given for `<draft id>:<profile version>` and spent inside the unit that applies the draft. Another change of the profile makes the draft stale.
 - **Placed orders never change.** Only their number is shown and kept.
-- **Standing.** Per period and business number: the register's match or an admin's confirmation settles it. "Not checked" never does. The first difference stores a deadline (14 days) that only a match or an admin clears. The same register answer again does not reopen a confirmed one; a different one that came later does, and holds an application again. A prepared change is `conflict.stale` once the register was asked again. PR 0.6 reads it to open or close paths; here it only shows and holds an application.
+- **Standing.** Per period and business number: the register's match or an admin's confirmation settles it. "Not checked" never does. The first difference stores a deadline (14 days) that only a match or an admin clears. The same register answer again does not reopen a confirmed one; a different one that came later does, and holds an application again. A prepared change is `conflict.stale` once the register was asked again. PR 0.6 closes a seller whose answer was never settled; a later difference warns, or closes at the deadline where the Market says so (decision 3.8).
 - **Sign-up.** While the register gives another answer than the application, `review.approve` is `review.tax-registration-differs`. It runs the same rule as `register.taxHold` of `review.read`. A confirmation before the approval is kept under the revision's id, which the first period then takes.
 - **Evidence.** PDF or picture, 5 MiB, scanned first (no scanner, no upload). A picture is decoded and written again. Sealed under the seller's key in private storage; served only as an attachment, audited first. Unused files go after a day, used ones after `sellers.taxEvidenceRetentionDays` of the Market.
 - Permissions `sellers.tax-registration.view` and `.manage` are protected; refused in an acting-as session.
@@ -1069,7 +1096,7 @@ owner and, where marked, a mini-review of the identity brief (ADR-0013 decision 
 | R-6 | A paged list of seller ids by access state, with `origin` and a count per state, under `identity.seller-access.view` (also the backfill's id paging, as the system actor) | 7.8 | 1 (id paging), 6 | Accepted |
 | R-7 | The way out of the final `rejected` state: an admin use case "allow one more application" (raises the limit by one for that seller), permission `identity.seller-access.approve`, audited, with a mail | 3.3; ID 14.1-8 | 7b | Accepted (16.2 item 1); before slice 7b |
 | R-8 | Allow-list entries of 6.2 (`N` = allow) added to the checked-in list in their slices | ID 5.2 | 2, 3, 5 | Accepted; Hassan reviews each entry |
-| R-9 | An `identity` use case for 14.2, in the sellers-only contract file: close a never-approved seller's accounts and `SellerAccess` and destroy the seller's key; refused unless the state is `pending` or `rejected` and no `approved` decision ever existed (Hassan M7) | 8.4 | 18 | Built on `identity`'s side (seller sign-up journey 0.6a, 2026-12-25): `eraseSellerAccess` in the sellers-only contract file. The `SellerAccess` row stays, marked, because decisions are append-only. Nothing calls it before the purge (0.6b) |
+| R-9 | An `identity` use case for 14.2, in the sellers-only contract file: close a never-approved seller's accounts and `SellerAccess` and destroy the seller's key; refused unless the state is `pending` or `rejected` and no `approved` decision ever existed (Hassan M7) | 8.4 | 18 | Built on `identity`'s side (seller sign-up journey 0.6a, 2026-12-25): `eraseSellerAccess` in the sellers-only contract file. The `SellerAccess` row stays, marked, because decisions are append-only. Called by `sellers.erase-purged-access` since 0.6b |
 | R-10 | Keep `sellers.business-identity.edit` owner-only if the Phase 2 narrowing of R11 is ever lifted | 6.1 | — | Decided: the narrowing stays until permission declarations get an owner-only attribute that the registry enforces; a change-log row in the identity brief; no work |
 | R-11 | Display names of admin accounts by id, for "last changed by" on settings and review checks (Reza 10) | 14.3 | 7a-read | Accepted (admins only) |
 | R-12 | Accept the four changes `ux.md` 1.4 makes to the approved identity UX (words "Awaiting review" and "Details needed"; `sellers` steps on S1; single approve and reject move from P1 to the review page; D3 and D4 modes) | 14.3 | 5 | Jafar accepted for design with conditions (16.4.3); the identity owner's acceptance is still needed |

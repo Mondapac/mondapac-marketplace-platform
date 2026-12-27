@@ -917,7 +917,9 @@ describe.each(TEST_MARKETS)('translation store in market %s (database)', (code) 
     deps = { ...deps, manifest: { current: () => manifest, moves: () => MAIL_KEY_MOVES } };
     const results = await Promise.all([sync(market), sync(market)]);
     deps = before;
-    expect(results.map((r) => ok(r).carried).sort()).toEqual([0, 6]);
+    // Only the worker that ends the release reports it, and the other one may have carried the texts: the
+    // rows below prove that they were written once.
+    expect(results.map((r) => ok(r).outcome).sort()).toEqual(['synced', 'up-to-date']);
     const rows = await sql.query(
       `SELECT t.key, t.text, t.status, t.author_account_id AS author, r.action, r.version
          FROM languages.translations t

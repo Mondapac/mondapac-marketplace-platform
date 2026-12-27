@@ -692,3 +692,19 @@ every state but off.
 `wallet.count-credit-requests` (`wallet.credit.view`, platform admins only) counts the credit
 requests a second admin can still decide, through the new `WalletWorkQueueFacade`. A request past
 its expiry that the sweep has not closed yet is left out. The count carries no amount and no person.
+
+## One Store credit page in the admin panel (accounting PR 0.5, 26 Dec 2026)
+
+- `/store-credit` (Accounting, `wallet.credit.view`) replaces Issue credit and Credit approvals. The old addresses
+  redirect for good and keep `?customer=`, `?view=` and `?status=`. The list is the page; **Give credit** is a dialog
+  from the button, a row's menu or `?customer=<account id>`. A link never fills in an amount.
+- Two permissions of two modules, each used alone: names in the list and the search by name need
+  `identity.customer-account.view`; the customer dropdown of the dialog and the link to the customer need
+  `customers.customers.view`. Without the second, the dialog takes a full account id.
+- `viewCustomerWallet` answers `customerName` and `customerEmail` too (null when not allowed or not known), so the
+  dialog says who gets the credit; without them it shows the whole id.
+- The idempotency keys live in the page, not in the dialog, one per credit whose answer was lost: closing the dialog after a lost answer and sending the
+  same credit again is the same request.
+- Fixed with it: a Status filter that the chosen tab does not hold made the API refuse the list (`outside-view`).
+  The filter offers only the tab's statuses, and changing the tab drops a status the new one does not hold.
+- Not here: what the platform owes in credit, expiry totals and taking credit back (accounting PR 2.6).

@@ -635,8 +635,24 @@ export const TaxEvidenceDownloaded = defineAuditAction({
   after: { ...TAX_EVIDENCE_SNAPSHOT, changeId: auditField.optional(auditField.id()) },
 });
 
+/**
+ * The purge deleted an application that was never approved (design 8.4; seller sign-up PR 0.6b): why,
+ * the last work on it and the period that had passed. The seller's id is the only thing left of it here.
+ */
+export const SellerFilePurgedAudit = defineAuditAction({
+  action: 'sellers.seller-file.purged',
+  targetType: SELLER_TARGET,
+  actors: ['system'],
+  after: {
+    reason: auditField.enumOf(['unfinished', 'rejected']),
+    lastWorkAt: auditField.instant(),
+    keptDays: auditField.integer(),
+  },
+});
+
 /** Every audited action of sellers, for its module's registration. */
 export const SELLERS_AUDIT_ACTIONS: readonly AuditActionDefinition[] = Object.freeze([
+  SellerFilePurgedAudit,
   BusinessDetailsViewed,
   ManualRegisterCheckRecorded,
   ChangesRequested,

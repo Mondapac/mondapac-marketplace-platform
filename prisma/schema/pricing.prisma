@@ -87,6 +87,8 @@ model PricingPriceSeries {
   @@unique([marketId, id, currency])
   /// The Variant-removed handler (D 6.4).
   @@index([marketId, productId, variantId])
+  /// The purge of abandoned applications (seller sign-up PR 0.6b).
+  @@index([marketId, sellerId])
   @@map("price_series")
   @@schema("pricing")
 }
@@ -348,6 +350,8 @@ model PricingCostSeries {
   @@unique([marketId, id, currency])
   /// The Variant-removed handler (D 6.4).
   @@index([marketId, productId, variantId])
+  /// The purge of abandoned applications (seller sign-up PR 0.6b).
+  @@index([marketId, sellerId])
   @@map("cost_series")
   @@schema("pricing")
 }
@@ -414,8 +418,26 @@ model PricingFirstPriceCheck {
   recheckAmountMinor          BigInt?                   @map("recheck_amount_minor")
   record                      PricingRegularPriceRecord @relation(fields: [marketId, seriesId, recordId], references: [marketId, seriesId, id], onDelete: Restrict, onUpdate: Restrict)
 
+  /// The purge of abandoned applications (seller sign-up PR 0.6b).
+  @@index([marketId, sellerId])
   /// The re-check's lookup is the hand-written partial index on (market, product, variant) of the
   /// checks still waiting for a reference.
   @@map("first_price_checks")
+  @@schema("pricing")
+}
+
+/// A seller whose application was purged before it was ever approved (sellers design 8.4; seller
+/// sign-up PR 0.6b). The only thing that lets a regular price record, a first-price check or a series
+/// be deleted, and only those of this seller. Insert-only; the guard refuses a seller that has a
+/// special price, a cost, or a regular record with an anchor or a status other than accepted. The CHECKs, the triggers and the grants are hand-written.
+model PricingPurgedSeller {
+  sellerId     String   @id @map("seller_id") @db.Uuid
+  marketId     String   @map("market_id") @db.VarChar(8)
+  tenantId     String   @map("tenant_id")
+  purgedAt     DateTime @map("purged_at") @db.Timestamptz(6)
+  /// sellers' event id, for tracing.
+  causeEventId String   @map("cause_event_id") @db.Uuid
+
+  @@map("purged_sellers")
   @@schema("pricing")
 }

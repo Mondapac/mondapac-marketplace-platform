@@ -188,9 +188,9 @@ describe.each(TEST_MARKETS)('store profile content in market %s', (code) => {
         await expect(
           app.query('UPDATE sellers.store_profile_revisions SET content_schema_version = 2'),
         ).rejects.toThrow(/permission denied/);
-        await expect(app.query('DELETE FROM sellers.store_profile_revisions')).rejects.toThrow(
-          /permission denied/,
-        );
+        await expect(
+          app.query('DELETE FROM sellers.store_profile_revisions'),
+        ).rejects.toMatchObject({ code: '23001' });
       } finally {
         await app.end();
       }

@@ -25,8 +25,11 @@
   `{ placements, layout }`, and of the statement over its UTF-8 bytes. It covers the text the admin
   wrote, not its translations, so the review step shows the source text at the tick. A page that
   shows a translation there also needs the language and the hash of the served text in the record.
-- Triggers refuse UPDATE and TRUNCATE for every role. DELETE has no grant; the purge of abandoned
-  applications (PR 0.6b) adds it.
+- Triggers refuse UPDATE and TRUNCATE for every role. DELETE is granted for one use case,
+  `legal.erase-seller-acceptances` (system only): the purge of an application that was never approved (PR 0.6b).
+  **The control is the caller:** `sellers.erase-purged-acceptances`, the only one (a test pins it), checks the
+  lasting mark of `sellers` first. The use case then writes `legal.purged_sellers` (insert-only); a trigger
+  refuses the application's DELETE without that row, and another a new acceptance after it.
 - `sellers` asks for the acceptance when the application is sent (PR 0.5b), before its own unit of
   work, and keeps both ids in the revision. The revision's author is the member who sent it; a second
   owner may send on the first one's acceptance. See `docs/modules/sellers/notes.md`.

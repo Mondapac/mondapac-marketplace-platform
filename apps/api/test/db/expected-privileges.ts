@@ -468,7 +468,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     },
     'sellers.outbox': { table: ['INSERT', 'SELECT'], columnUpdate: ['published_at'] },
     'sellers.inbox': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
-    'sellers.seller_files': { table: ['INSERT', 'SELECT', 'UPDATE'], columnUpdate: [] },
+    'sellers.seller_files': { table: ['DELETE', 'INSERT', 'SELECT', 'UPDATE'], columnUpdate: [] },
     // ADR-0040 decision 4 (package 4a): a seller's activity set is replaced as a whole (delete, then
     // insert); the change log is insert-only.
     'sellers.seller_business_activities': {
@@ -477,13 +477,16 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     },
     // BUG-012 step 2: a seller's own request for activities; a save replaces the row's values.
     'sellers.seller_activity_requests': {
-      table: ['INSERT', 'SELECT'],
+      table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: ['extra_activity_ids', 'main_activity_id', 'requested_at', 'requested_by'],
     },
-    'sellers.seller_business_activity_changes': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'sellers.seller_business_activity_changes': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: [],
+    },
     // Business activities v2 phase 3: a seller's change request; only its decision columns change.
     'sellers.seller_activity_change_requests': {
-      table: ['INSERT', 'SELECT'],
+      table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: ['decided_at', 'decided_by', 'decision_reason', 'status', 'version'],
     },
     // Offer approval slice 4 (ADR-0051 decision 4): the Offer review flag change log is insert-only.
@@ -491,7 +494,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // Multi-culture package 2 (ADR-0047 decision 3): a membership is never deleted; a request, a
     // decision and a new request after a rejection update only these columns.
     'sellers.seller_cultures': {
-      table: ['INSERT', 'SELECT'],
+      table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: [
         'decided_at',
         'decided_by',
@@ -505,7 +508,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     },
     // Order alerts of a shop (panel sound phase 1): never deleted; a save updates only the choices.
     'sellers.seller_order_alerts': {
-      table: ['INSERT', 'SELECT'],
+      table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: [
         'phone_notifications',
         'repeat_until_answered',
@@ -516,14 +519,21 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'volume',
       ],
     },
+    // The lasting mark of a purged application (seller sign-up PR 0.6b), as pricing.purged_sellers. The
+    // DELETE of the sellers and pricing tables that carry a `_delete_only_when_purged` or `_no_delete`
+    // trigger works for a marked seller only.
+    'sellers.purged_applications': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['access_erased_at'],
+    },
     // A store's hours (ADR-0064): its row stays; a save replaces the periods and special days.
     'sellers.store_hours': {
-      table: ['INSERT', 'SELECT'],
+      table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: ['hours_version', 'updated_at', 'updated_by_account_id', 'version'],
     },
-    // The status of a store (ADR-0064): history, never deleted; only its end is written later.
+    // The status of a store (ADR-0064): history; only its end is written later.
     'sellers.store_status_periods': {
-      table: ['INSERT', 'SELECT'],
+      table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: ['ended_at', 'ended_by_account_id'],
     },
     'sellers.store_hours_periods': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
@@ -532,9 +542,15 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: [],
     },
-    'sellers.seller_admin_settings': { table: ['INSERT', 'SELECT', 'UPDATE'], columnUpdate: [] },
-    'sellers.seller_tax_profiles': { table: ['INSERT', 'SELECT', 'UPDATE'], columnUpdate: [] },
-    'sellers.store_profiles': { table: ['INSERT', 'SELECT', 'UPDATE'], columnUpdate: [] },
+    'sellers.seller_admin_settings': {
+      table: ['DELETE', 'INSERT', 'SELECT', 'UPDATE'],
+      columnUpdate: [],
+    },
+    'sellers.seller_tax_profiles': {
+      table: ['DELETE', 'INSERT', 'SELECT', 'UPDATE'],
+      columnUpdate: [],
+    },
+    'sellers.store_profiles': { table: ['DELETE', 'INSERT', 'SELECT', 'UPDATE'], columnUpdate: [] },
     // docs/design/data/sellers.md section 8 (slice 2): a slug and its holder never change, only
     // its state; DELETE arrived in slice 5 (Q-M21, section 22: a never-public held row is
     // released by the seller before approval, by an admin, or by the purge); rate counters are
@@ -559,14 +575,14 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // Tax section PR 0.5 (ADR-0073 decisions 3.1 and 10): the register's answers and the admins'
     // changes are insert-only; a draft is written once and deleted; a standing moves with each check;
     // an evidence file gets its change and, after its retention period, the instant it was removed.
-    'sellers.register_check_log': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'sellers.register_check_log': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     // The sweep of the buying gate (tax section PR 0.6) writes one row per seller and moves it.
     'sellers.buying_gate_states': {
-      table: ['INSERT', 'SELECT'],
+      table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: ['changed_at', 'closed_reason', 'version'],
     },
     'sellers.tax_registration_standings': {
-      table: ['INSERT', 'SELECT'],
+      table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: [
         'confirmed_against',
         'deadline_at',
@@ -604,7 +620,10 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'sellers.rate_counters': { table: ['DELETE', 'INSERT', 'SELECT', 'UPDATE'], columnUpdate: [] },
     // docs/design/data/sellers.md section 8 (slice 4a): the latest register result per file and
     // value is written and rewritten; DELETE arrives with the purge of slice 18.
-    'sellers.register_checks': { table: ['INSERT', 'SELECT', 'UPDATE'], columnUpdate: [] },
+    'sellers.register_checks': {
+      table: ['DELETE', 'INSERT', 'SELECT', 'UPDATE'],
+      columnUpdate: [],
+    },
     // docs/design/data/sellers.md sections 3.3, 3.6, 3.13 (slice 7a-decide): a review check is
     // recorded again in place; a claim is inserted or released, never changed; a flag is raised
     // and later cleared, its other columns fixed.
@@ -618,13 +637,13 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'sellers.change_request_marks': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'sellers.identifier_claims': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     'sellers.admin_flags': {
-      table: ['INSERT', 'SELECT'],
+      table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: ['cleared_at', 'cleared_by_account_id'],
     },
     // docs/design/data/sellers.md section 8 (slice 5, section 22): a revision's content never
-    // changes by privilege; only the status columns do. DELETE arrives with the purge (18).
+    // changes by privilege; only the status columns do. DELETE is the purge's (18).
     'sellers.business_file_revisions': {
-      table: ['INSERT', 'SELECT'],
+      table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: [
         'decided_at',
         'decided_by_account_id',
@@ -640,7 +659,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // docs/design/data/sellers.md 3.8 (slice 12 part 2): a store profile revision is insert-only; the
     // current logo or banner row of a kind is replaced by deleting it and inserting the new one,
     // and its renditions go by the foreign key cascade.
-    'sellers.store_profile_revisions': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'sellers.store_profile_revisions': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     'sellers.store_images': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     'sellers.store_image_renditions': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // docs/design/data/inventory.md section 7 (slice 1): the inbox gets DELETE with the prune job;
@@ -2370,9 +2389,11 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       columnUpdate: ['changed_at', 'granted', 'kinds', 'source', 'wording'],
     },
     'legal.marketing_consent_changes': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
-    // Seller sign-up journey PR 0.5a: a seller's acceptances, append-only (no update for any role,
-    // reject_mutation triggers).
-    'legal.seller_acceptances': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // The mark without which no acceptance is deleted (seller sign-up PR 0.6b).
+    'legal.purged_sellers': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // Seller sign-up journey PR 0.5a: a seller's acceptances (no update for any role, reject_mutation
+    // triggers; DELETE only for a marked seller).
+    'legal.seller_acceptances': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     // Customers phase 2b, part 4: legal's outbox (consent changed), as every module's outbox.
     'legal.outbox': { table: ['INSERT', 'SELECT'], columnUpdate: ['published_at'] },
     // Engagement (personalization 1a): behaviour events are inserted and deleted (retention purge,
@@ -3566,12 +3587,13 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // tombstones are insert-only; the refusal counters are purged.
     'pricing.outbox': { table: ['INSERT', 'SELECT'], columnUpdate: ['published_at'] },
     'pricing.inbox': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'pricing.purged_sellers': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'pricing.price_series': {
-      table: ['INSERT', 'SELECT'],
+      table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: ['retire_cause', 'retired_at', 'version'],
     },
     'pricing.regular_price_records': {
-      table: ['INSERT', 'SELECT'],
+      table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: [
         'decided_at',
         'decided_by_account_id',
@@ -3625,7 +3647,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // R4 first-price checks (offer approval slice 3): insert-only, except the one re-check and
     // the review reason it may change. No DELETE (triggers refuse it too).
     'pricing.first_price_checks': {
-      table: ['INSERT', 'SELECT'],
+      table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: [
         'post_review_reason',
         'recheck_amount_minor',

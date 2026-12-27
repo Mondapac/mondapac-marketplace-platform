@@ -3503,6 +3503,8 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
 };
 /** Free text typed in a list's search box: 1 to 80 characters. */
 const SEARCH_TEXT = /^[\s\S]{1,80}$/;
+/** The Store credit search: 2 to 80 characters of a customer's name or email, or an id. */
+const CREDIT_SEARCH_TEXT = /^[^\p{Cc}]{2,80}$/u;
 /** The filters of a Changes view and its export (attributes and categories, revision history). */
 const ATTRIBUTE_CHANGE_SHAPES: Readonly<Record<string, RegExp>> = {
   group: /^(settings|added|removed|changed|translations)$/,
@@ -4454,8 +4456,8 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     status: /^(pending|decided|granted|approved|rejected|expired)$/,
     reason: /^(goodwill|service-recovery|promotion|correction)$/,
     approvalReason: /^(issue-cap|daily-cap)$/,
-    // A request id or a customer account id, exact.
-    q: UUID,
+    // A request or customer account id, or a customer's name or email (the API judges it).
+    q: CREDIT_SEARCH_TEXT,
     // An admin account id, or `me` for the caller.
     requestedBy:
       /^(me|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$/,
@@ -4516,8 +4518,8 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     status: /^(pending|decided|granted|approved|rejected|expired)$/,
     reason: /^(goodwill|service-recovery|promotion|correction)$/,
     approvalReason: /^(issue-cap|daily-cap)$/,
-    // A request id or a customer account id, exact.
-    q: UUID,
+    // A request or customer account id, or a customer's name or email (the API judges it).
+    q: CREDIT_SEARCH_TEXT,
     // An admin account id, or `me` for the caller.
     requestedBy:
       /^(me|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$/,
@@ -5825,6 +5827,8 @@ const SCOPE_KEYS: ReadonlySet<string> = new Set([
   'commission-payouts/admin/sellers/:id/payout-holds:sellerOrderId',
   'commission-payouts/admin/sellers/:id/payout-holds/export:sellerOrderId',
   'customers/admin/deletion-requests:q',
+  // One customer's credits by name: a search the list cannot take is never the whole Market's.
+  'wallet/admin/credit-requests:q',
 ]);
 
 /** The path with each UUID segment named `:id`, the way the route tables are keyed. */

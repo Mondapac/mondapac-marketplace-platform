@@ -63,7 +63,7 @@ manual admin deletion.
 
 - **Setting.** One row per Market version in `customers.account_deletion_settings` (insert-only,
   the application role has SELECT and INSERT only, like `assistant.settings`): `enabled`
-  (built-in default false) and `waitingPeriodDays` (default 30, allowed 7 to 90). Version 0 is the
+  (built-in default false) and `waitingPeriodDays` (default 90 since 26 Dec 2026, before that 30; allowed 7 to 90). Version 0 is the
   built-in defaults. Each row also keeps the admin account, the time and the `reason`.
 - **Admin routes** (population `admin`, `no-store`): `GET` and `PUT
   customers/admin/account-deletion-settings`. View needs `customers.account-deletion-settings.view`
@@ -1151,7 +1151,8 @@ group is described in docs/modules/promotions/notes.md.
 - **Export.** The audit row of a Customers export names the group the list was narrowed to.
 - **Erasure.** Both fact tables cascade from the customer's directory row.
 - **Privacy notice.** It must say that the delivery area and the categories of orders are kept for a
-  year for offers (with the texts of PR 5.1 or 5.3, before the first group with one is used).
+  year for offers. The AU starting text says so since 26 Dec 2026 (section 4, "Customer groups"); publish it
+  before the first group with one is used.
 - **Deploy.** An older API node shows a group with conditions as a manual one with no members, and its
   discount reaches nobody. Keep the mixed time short.
 - Not built (register): `FE-20261225-audience-groups-in-popups`,

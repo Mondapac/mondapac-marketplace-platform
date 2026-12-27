@@ -198,6 +198,17 @@ export const SellerBuyingGateChanged = defineEvent({
 });
 
 /**
+ * The application of a seller that was never approved was purged (sellers design 8.4; seller sign-up
+ * PR 0.6b): the file and everything `sellers` held of it is gone for good. Whoever holds a draft, a
+ * price, an acceptance or an account of this seller deletes it now. The seller id only.
+ */
+export const SellerFilePurged = defineEvent({
+  type: 'sellers.seller-file-purged.v1',
+  aggregateType: 'seller-file',
+  payload: { sellerId: eventField.id() },
+});
+
+/**
  * Every event sellers publishes, declared with `defineEvent` and registered with the event
  * catalogue by `SellersModule`. Each new type changes the catalogue snapshot
  * (`apps/api/test/contracts/event-catalogue.snapshot.json`).
@@ -217,4 +228,5 @@ export const SELLERS_EVENTS: readonly EventDefinition[] = [
   SellerCultureStatusChanged,
   HandledAllergensChangedEvent,
   SellerBuyingGateChanged,
+  SellerFilePurged,
 ];

@@ -47,6 +47,7 @@ describe.each(TEST_MARKETS)('reporting event worker in market %s', (code) => {
         quantity: 2,
         goods: { amount: 2200n, tax: 200n },
         taxRateBps: 1000,
+        platformDiscount: 0n,
       },
     ],
     shipping: { amount: 550n, tax: 50n },
@@ -138,12 +139,19 @@ describe.each(TEST_MARKETS)('reporting event worker in market %s', (code) => {
     const order: SellerOrderReportFacts = {
       ...fact(3, T0),
       lines: [
-        { offerId: known, quantity: 1, goods: { amount: 1100n, tax: 100n }, taxRateBps: 1000 },
+        {
+          offerId: known,
+          quantity: 1,
+          goods: { amount: 1100n, tax: 100n },
+          taxRateBps: 1000,
+          platformDiscount: 0n,
+        },
         {
           offerId: id<'Offer'>(8),
           quantity: 3,
           goods: { amount: 3300n, tax: 300n },
           taxRateBps: 1000,
+          platformDiscount: 0n,
         },
       ],
     };
@@ -167,7 +175,13 @@ describe.each(TEST_MARKETS)('reporting event worker in market %s', (code) => {
       shipping: { amount: 550n, tax: 50n },
       refundedAt: T0,
       lines: [
-        { offerId: known, quantity: 1, goods: { amount: 1100n, tax: 100n }, taxRateBps: 1000 },
+        {
+          offerId: known,
+          quantity: 1,
+          goods: { amount: 1100n, tax: 100n },
+          taxRateBps: 1000,
+          platformDiscount: 0n,
+        },
       ],
       sellerRegistered: false,
     };
@@ -182,16 +196,16 @@ describe.each(TEST_MARKETS)('reporting event worker in market %s', (code) => {
       sellerRegistered: true,
       sellerZone: 'Pacific/Auckland',
       lines: [
-        { goods: { amount: 1100n, tax: 100n }, rateBps: 1000 },
-        { goods: { amount: 3300n, tax: 300n }, rateBps: 1000 },
+        { goods: { amount: 1100n, tax: 100n }, rateBps: 1000, platformDiscount: 0n },
+        { goods: { amount: 3300n, tax: 300n }, rateBps: 1000, platformDiscount: 0n },
       ],
     });
     expect(refunded.tax).toEqual({
       sellerRegistered: false,
       sellerZone: null,
       lines: [
-        { goods: { amount: 1100n, tax: 100n }, rateBps: 1000 },
-        { goods: { amount: 1100n, tax: 100n }, rateBps: null },
+        { goods: { amount: 1100n, tax: 100n }, rateBps: 1000, platformDiscount: 0n },
+        { goods: { amount: 1100n, tax: 100n }, rateBps: null, platformDiscount: 0n },
       ],
     });
   });

@@ -74,6 +74,13 @@ export interface SellerIdsByStatePage {
   readonly rejectedLimitReached: number;
 }
 
+/** One seller of `sellerLastActivity`: a state and an instant, never a person. */
+export interface SellerLastActivityEntry {
+  readonly sellerId: Id<'Seller'>;
+  readonly state: SellerAccessState;
+  readonly lastActivityAt: Temporal.Instant;
+}
+
 /** One seller of `sellerAccessStates`: never a rejected one, never a reason. */
 export interface SellerAccessStateEntry {
   readonly sellerId: Id<'Seller'>;
@@ -403,6 +410,16 @@ export interface SellerAccessContract {
       AccessDenied | FacadeValidationFailed | AccessDecisionsUnavailable
     >
   >;
+
+  /**
+   * The state of up to 100 registered sellers and when something last happened to each here: the change
+   * of its state (so a rejection or a new application), a member that joined, or an invitation. For the
+   * purge of abandoned applications only (sellers design 8.4). Rule `system`; a failed read rejects.
+   */
+  sellerLastActivity(
+    context: CallContext,
+    sellerIds: readonly Id<'Seller'>[],
+  ): Promise<Result<readonly SellerLastActivityEntry[], AccessDenied | FacadeValidationFailed>>;
 
   /**
    * Erases a seller that was never approved (sellers design 8.4, 14.2 and R-9; Hassan M7), for the
