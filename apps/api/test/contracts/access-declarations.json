@@ -1859,7 +1859,6 @@
     "whenSellerNotApproved": "deny"
   },
   { "name": "shipping.book-carrier-delivery", "rule": "system" },
-  { "name": "shipping.buyer-map-key", "rule": "anonymous" },
   { "name": "shipping.cancel-carrier-delivery", "rule": "system" },
   { "name": "shipping.carrier-shipment", "rule": "system" },
   {
@@ -1913,6 +1912,7 @@
     "rule": "own-resources",
     "whenSellerNotApproved": "allow"
   },
+  { "name": "shipping.view-buyer-map-key", "rule": "anonymous" },
   {
     "name": "shipping.view-seller-address-search",
     "rule": "own-resources",

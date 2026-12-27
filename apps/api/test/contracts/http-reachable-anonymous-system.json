@@ -610,11 +610,6 @@
     "reason": "The buyer site's product pages read how they bring more products (loading style, products per load, automatic loads, page cap) for any visitor, signed in or not: the numbers are public by nature, the answer is the same for every caller and nothing about a person is read or stored. An unreadable store answers the numbered pages."
   },
   {
-    "name": "shipping.buyer-map-key",
-    "rule": "anonymous",
-    "reason": "The buyer site's server asks which public (pk.) Mapbox token and style its Deliver to map uses, before sign-in: the site hands both to every visitor's browser. A secret token cannot be saved in this service, the admin panel's token is not in the answer, the country the address search looks in is public, and nothing about the caller is read or stored."
-  },
-  {
     "name": "shipping.delivery-area",
     "rule": "anonymous",
     "reason": "The buyer site asks whether the Market delivers to a postcode before sign-in (cart, checkout, Deliver to): the answer is the public ServiceArea configuration; nothing about a person is read or stored."
@@ -648,6 +643,11 @@
     "name": "shipping.search-delivery-places",
     "rule": "anonymous",
     "reason": "A guest searches a suburb or an address under Deliver to, before sign-in, as every shop's address box offers. Each search is paid for, so each client and this process have limits; the token of the search never leaves the API, and what was typed is neither stored nor logged."
+  },
+  {
+    "name": "shipping.view-buyer-map-key",
+    "rule": "anonymous",
+    "reason": "The buyer site's server asks which public (pk.) Mapbox token and style its Deliver to map uses, before sign-in: the site hands both to every visitor's browser. A secret token cannot be saved in this service, the admin panel's token is not in the answer, the country the address search looks in is public, and nothing about the caller is read or stored."
   },
   {
     "name": "storefront.redeem-popup-preview",

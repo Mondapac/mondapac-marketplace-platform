@@ -11,14 +11,14 @@ export interface DeliverToSetup {
 }
 
 /**
- * `shipping.buyer-map-key`: the public Mapbox token and style of the buyer site's Deliver to map, as
+ * `shipping.view-buyer-map-key`: the public Mapbox token and style of the buyer site's Deliver to map, as
  * saved on Settings > Connections (ADR-0080). The site hands this token to every visitor's browser
  * anyway, so anyone may ask; no other key is ever part of the answer. With it comes whether the address
  * search works, and in which country.
  */
 export class ViewBuyerMapKey extends UseCase<Record<string, never>, DeliverToSetup, never> {
   static override readonly access: AccessDeclaration = {
-    name: 'shipping.buyer-map-key',
+    name: 'shipping.view-buyer-map-key',
     rule: { kind: 'anonymous' },
   };
 
