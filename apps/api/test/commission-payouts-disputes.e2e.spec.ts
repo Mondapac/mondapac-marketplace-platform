@@ -3,6 +3,14 @@ import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { Id } from '@mondapac/shared-kernel';
 import { FixedClock, testCallContext, testMarketContext } from '@mondapac/shared-kernel/testing';
 import request from 'supertest';
+import { AddDisputeNote } from '../src/modules/commission-payouts/application/use-cases/add-dispute-note.use-case';
+import { ListDisputeOwnerCandidates } from '../src/modules/commission-payouts/application/use-cases/list-dispute-owner-candidates.use-case';
+import { OpenDisputeEvidence } from '../src/modules/commission-payouts/application/use-cases/open-dispute-evidence.use-case';
+import { RecordSellerAnswer } from '../src/modules/commission-payouts/application/use-cases/record-seller-answer.use-case';
+import { RemindDisputeSeller } from '../src/modules/commission-payouts/application/use-cases/remind-dispute-seller.use-case';
+import { SetDisputeOwner } from '../src/modules/commission-payouts/application/use-cases/set-dispute-owner.use-case';
+import { ViewDisputeCaseWork } from '../src/modules/commission-payouts/application/use-cases/view-dispute-case-work.use-case';
+import { ViewDisputeTotals } from '../src/modules/commission-payouts/application/use-cases/view-dispute-totals.use-case';
 import { DecideDispute } from '../src/modules/commission-payouts/application/use-cases/decide-dispute.use-case';
 import { ExportDisputes } from '../src/modules/commission-payouts/application/use-cases/export-disputes.use-case';
 import { ListDisputes } from '../src/modules/commission-payouts/application/use-cases/list-disputes.use-case';
@@ -80,7 +88,23 @@ describe.each(TEST_MARKETS)('disputes over HTTP in market %s', (code) => {
           .overrideProvider(DecideDispute)
           .useValue(stub('decide-dispute'))
           .overrideProvider(ListOwnDisputes)
-          .useValue(stub('own-disputes')),
+          .useValue(stub('own-disputes'))
+          .overrideProvider(AddDisputeNote)
+          .useValue(stub('add-dispute-note'))
+          .overrideProvider(ListDisputeOwnerCandidates)
+          .useValue(stub('list-dispute-owner-candidates'))
+          .overrideProvider(OpenDisputeEvidence)
+          .useValue(stub('open-dispute-evidence'))
+          .overrideProvider(RecordSellerAnswer)
+          .useValue(stub('record-seller-answer'))
+          .overrideProvider(RemindDisputeSeller)
+          .useValue(stub('remind-dispute-seller'))
+          .overrideProvider(SetDisputeOwner)
+          .useValue(stub('set-dispute-owner'))
+          .overrideProvider(ViewDisputeCaseWork)
+          .useValue(stub('view-dispute-case-work'))
+          .overrideProvider(ViewDisputeTotals)
+          .useValue(stub('view-dispute-totals')),
     }));
     await app.get(SeedRoles).execute(testCallContext(marketOf(), 'system', 'cp-seed-0001'), {});
     const ownerRole = [...fakes.roles.values()].find(
@@ -217,6 +241,7 @@ describe.each(TEST_MARKETS)('disputes over HTTP in market %s', (code) => {
         openedAt: START,
         updatedAt: START,
         actions: ['open'],
+        owner: { accountId: ADMIN, name: 'Dana Ali' },
       },
     ],
     counts: {
@@ -337,6 +362,7 @@ describe.each(TEST_MARKETS)('disputes over HTTP in market %s', (code) => {
           openedAt: START.toString(),
           updatedAt: START.toString(),
           actions: ['open'],
+          owner: { accountId: ADMIN, name: 'Dana Ali' },
         },
       ],
       total: null,
@@ -645,5 +671,180 @@ describe.each(TEST_MARKETS)('disputes over HTTP in market %s', (code) => {
     expect(JSON.stringify(response.body)).not.toMatch(/dp_|evidence|product_/i);
     next = err({ code: 'access.denied' });
     expect((await call('get', 'seller', OWN, seller())).status).toBe(403);
+  });
+
+  describe('the work on a case (accounting PR 3.1)', () => {
+    const PART = `${ONE}/seller-orders/${SELLER_ORDER}`;
+    const amountOf = (amount: bigint) => ({ amount, currency });
+    const NOTE = id<'DisputeNote'>(0xd101);
+    /** Every route that changes something or opens the pack, with a right body and its input. */
+    const WRITES = [
+      ['put', `${ONE}/owner`, { owner: 'me', version: 0 }, 'set-dispute-owner', { version: 1 }],
+      ['post', `${ONE}/notes`, { body: 'Hello' }, 'add-dispute-note', { noteId: NOTE }],
+      ['post', `${PART}/answer`, { body: 'Hello' }, 'record-seller-answer', { noteId: NOTE }],
+      ['post', `${PART}/reminder`, {}, 'remind-dispute-seller', { remindedAt: START }],
+    ] as const;
+
+    it('passes the ids and the body of each change on, and answers with no-store', async () => {
+      await boot();
+      for (const [method, path, payload, name, value] of WRITES) {
+        calls = [];
+        next = ok(value);
+        const response = await call(method, 'admin', path, admin(), payload);
+        expect([name, response.status]).toEqual([name, method === 'put' ? 200 : 201]);
+        expect(response.headers['cache-control']).toBe('no-store');
+        expect(response.body).toEqual(JSON.parse(JSON.stringify(value)));
+        expect(calls).toEqual([
+          {
+            name,
+            input: {
+              disputeId: DISPUTE,
+              ...(path.startsWith(PART) ? { sellerOrderId: SELLER_ORDER } : {}),
+              ...payload,
+            },
+          },
+        ]);
+      }
+    });
+
+    it('refuses an unknown field, a missing CSRF token and a seller session before the use case', async () => {
+      await boot();
+      next = ok({});
+      const routes = [...WRITES, ['post', `${ONE}/evidence-pack`, {}] as const];
+      for (const [method, path, payload] of routes) {
+        const extra = await call(method, 'admin', path, admin(), { ...payload, extra: 1 });
+        expect([path, extra.status]).toEqual([path, 400]);
+        const { cookie } = admin();
+        expect((await call(method, 'admin', path, { cookie }, payload)).status).toBe(403);
+        const other = await call(method, 'seller', path, seller(), payload);
+        expect(other.status).toBeGreaterThanOrEqual(401);
+        expect(other.status).toBeLessThanOrEqual(403);
+      }
+      expect(calls).toEqual([]);
+    });
+
+    it('answers the totals, the owners to choose from and the work with exactly their fields', async () => {
+      await boot();
+      next = ok({
+        period: '90d',
+        won: 3,
+        lost: 1,
+        winRateBps: 7500,
+        amountLost: [amountOf(2000n)],
+      });
+      const path = '/commission-payouts/admin/dispute-totals?period=90d';
+      const totals = await call('get', 'admin', path, admin());
+      expect(totals.status).toBe(200);
+      expect(totals.body).toEqual({
+        period: '90d',
+        won: 3,
+        lost: 1,
+        winRateBps: 7500,
+        amountLost: [{ amountMinor: '2000', currency }],
+      });
+
+      const owner = { accountId: ADMIN, name: 'Dana Ali', isYou: true };
+      next = ok([{ ...owner, email: 'dana@example.com' }]);
+      const owners = await call(
+        'get',
+        'admin',
+        '/commission-payouts/admin/dispute-owners',
+        admin(),
+      );
+      expect(owners.body).toEqual({ admins: [owner] });
+
+      next = ok({
+        disputeId: DISPUTE,
+        canFollowUp: true,
+        canOpenEvidence: false,
+        owner: { ...owner, version: 2 },
+        notes: null,
+        evidence: {
+          order: { state: 'ready', paidAt: START },
+          delivery: null,
+          emails: { state: 'no-record', count: 0, lastSentAt: null },
+          answers: [],
+        },
+      });
+      const work = await call('get', 'admin', `${ONE}/work`, admin());
+      expect(work.status).toBe(200);
+      expect(work.body).toMatchObject({
+        owner: { accountId: ADMIN, version: 2 },
+        notes: null,
+        evidence: { order: { paidAt: START.toString() }, emails: { state: 'no-record' } },
+      });
+      expect(calls.map((entry) => entry.input)).toEqual([
+        { period: '90d' },
+        {},
+        { disputeId: DISPUTE },
+      ]);
+    });
+
+    it('opens the pack by POST only, and tells a throttled admin when to try again', async () => {
+      await boot();
+      const path = `${ONE}/evidence-pack`;
+      expect((await call('get', 'admin', path, admin())).status).toBe(404);
+      next = ok({
+        preparedAt: START,
+        dispute: {
+          disputeId: DISPUTE,
+          providerDisputeId: 'dp_1',
+          reason: 'fraudulent',
+          amount: amountOf(2000n),
+          openedAt: START,
+          evidenceDueBy: null,
+        },
+        receipt: {
+          orderId: ORDER,
+          reference: 'MP-7K3D-9QXA',
+          placedAt: START,
+          paidAt: START,
+          total: amountOf(2000n),
+          tax: null,
+          storeCredit: amountOf(0n),
+          cardAmount: amountOf(2000n),
+          parts: [],
+          refunds: [],
+        },
+        buyer: null,
+        deliveries: [],
+        emails: [],
+        sellerAnswers: [],
+        gaps: ['buyer'],
+      });
+      const pack = await call('post', 'admin', path, admin(), {});
+      expect(pack.status).toBe(200);
+      expect(pack.headers['cache-control']).toBe('no-store');
+      expect(pack.body).toMatchObject({ buyer: null, gaps: ['buyer'] });
+      expect(calls).toEqual([{ name: 'open-dispute-evidence', input: { disputeId: DISPUTE } }]);
+
+      next = err({ code: 'request.throttled', retryAfterSeconds: 90 });
+      const throttled = await call('post', 'admin', path, admin(), {});
+      expect(throttled.status).toBe(429);
+      expect(throttled.headers['retry-after']).toBe('90');
+    });
+
+    it('gives each refusal its status', async () => {
+      await boot();
+      const run = () => call('post', 'admin', `${PART}/reminder`, admin(), {});
+      for (const [code, status] of [
+        ['access.denied', 403],
+        ['commission-payouts.dispute-not-found', 404],
+        ['commission-payouts.seller-order-not-found', 404],
+        ['commission-payouts.version-conflict', 409],
+        ['commission-payouts.customer-erased', 409],
+        ['commission-payouts.dispute.closed', 409],
+        ['commission-payouts.dispute.owner-not-allowed', 409],
+        ['commission-payouts.dispute.reminded-recently', 409],
+        ['commission-payouts.dispute.reminder-not-needed', 409],
+        ['commission-payouts.unavailable', 503],
+        ['access.unavailable', 503],
+      ] as const) {
+        next = err({ code });
+        const response = await run();
+        expect([code, response.status]).toEqual([code, status]);
+        expect((response.body as { code: string }).code).toBe(code);
+      }
+    });
   });
 });
