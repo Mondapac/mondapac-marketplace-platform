@@ -852,6 +852,11 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['cancel_reason', 'cancelled_at', 'cancelled_by'],
     },
+    // Its start is recorded once and stays.
+    'commission_payouts.market_commission_starts': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [],
+    },
     // Marketing 3.6: a commission reward is given once and cancelled once (triggers), its counter
     // moves with the movements, which are insert-only; a source closes and a hold settles once.
     'commission_payouts.commission_reward_sources': {
@@ -2742,6 +2747,11 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // Marketing PR 6.2: one row per buyer and version of the points program; only the attempts and the
     // sent instant are updated; deleted by retention after 500 days.
     'notifications.points_change_notices': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: ['attempts', 'next_try_at', 'sent_at'],
+    },
+    // Commission settings PR 2 (ADR-0077): one row per seller, change and moment, the same way.
+    'notifications.commission_change_notices': {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: ['attempts', 'next_try_at', 'sent_at'],
     },

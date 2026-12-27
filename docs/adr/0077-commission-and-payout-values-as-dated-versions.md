@@ -68,6 +68,8 @@ project files). Reviewed on the pull request that carries this text (reviewers l
 
 ## Consequences
 - This PR changes nothing that anybody sees: no row exists and nothing writes one. PR 2 adds the page and the first writer.
+- PR 2 is built: `docs/design/domain/commission-payouts.md` 4.14. It decides 366 days as the furthest start and 2 minutes before
+  the start as the last moment to cancel, one more than the database asks for.
 - `rates` costs one more small read for each checkout. The table grows by a row for each decision.
 - PR 3 and PR 4 add their Market settings (payout terms, dispute days) as new values of `setting`. Each new column must be null in
   every other setting, so the value check is written again as a whole. The read then asks for the settings it needs.
