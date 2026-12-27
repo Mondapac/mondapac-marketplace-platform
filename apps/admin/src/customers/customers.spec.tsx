@@ -1029,6 +1029,8 @@ describe('settling the store credit from the customer page', () => {
     availablePromo: '2500',
     availableRefund: '0',
     held: '0',
+    issueCap: '50000',
+    dailyCap: '200000',
   };
   const show = async (keys: readonly string[], body: object = wallet) => {
     routePage();

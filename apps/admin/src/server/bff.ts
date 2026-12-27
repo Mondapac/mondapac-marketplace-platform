@@ -217,6 +217,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // `limit`). The export of the list as a file: the chosen ids or the list's own query.
     'wallet/admin/credit-requests',
     'wallet/admin/credit-requests/export',
+    // The settlements of store credit that wait for a second admin (wallet), oldest first, no query.
+    'wallet/admin/settlements/waiting',
     // The payment dispute cases (commission-payouts; the Disputes super list), read-only list
     // (query: `view` or the older `filter`, `status`, `money`, `q`, `search`, the filters, `sort`,
     // `direction`, `page`, `pageSize`, or `cursor` and `limit`); one case is read by the page
@@ -1530,6 +1532,9 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'wallet/admin/credit-requests/:id/reject',
     // Settle a customer's store credit before the account is deleted (wallet), behind a two-step code.
     'wallet/admin/customers/:id/settlements',
+    // A second admin's decision on a settlement above the caps, behind a code for that decision.
+    'wallet/admin/settlements/:id/approve',
+    'wallet/admin/settlements/:id/reject',
     // Approve or cancel a change of a limit of the wallet, behind a code for that change.
     'wallet/admin/limits/:id/approve',
     'wallet/admin/limits/:id/cancel',

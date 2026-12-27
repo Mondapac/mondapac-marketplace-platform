@@ -79,6 +79,7 @@ async function open() {
         customerId={ID}
         customerName="Sara Ahmadi"
         csrfToken="csrf"
+        zone="Australia/Brisbane"
         onClose={onClose}
         onSettled={onSettled}
       />
@@ -273,5 +274,57 @@ describe('settling the store credit of a customer', () => {
     ];
     fireEvent.click(settle());
     expect(await screen.findByText('Enter a ticket reference such as SUP-1042.')).toBeTruthy();
+  });
+
+  describe('above the limit for one admin', () => {
+    const PENDING = { status: 'pending', expiresAt: '2027-01-03T02:00:00Z' };
+
+    it.each([
+      { ...AUD, issueCap: '1199' },
+      { ...AUD, dailyCap: '1699' },
+    ])('says before sending that a second admin is needed: %o', async (over) => {
+      wallet = over;
+      await open();
+      expect(screen.getByText(/A second admin must approve it/)).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Ask to settle $17.00' })).toBeTruthy();
+    });
+
+    it('says nothing about a second admin at the limit itself', async () => {
+      wallet = { ...AUD, issueCap: '1200', dailyCap: '1700' };
+      await open();
+      expect(screen.queryByText(/second admin/)).toBeNull();
+      expect(settle()).toBeTruthy();
+    });
+
+    // Also when the panel did not expect it: the settlements of the day count, and only the API
+    // knows them.
+    it('says that nothing is settled yet, and where it waits', async () => {
+      await open();
+      complete();
+      answers = [ok(PENDING, 201)];
+      fireEvent.click(settle());
+      const title = await screen.findByText('Sent for approval');
+      expect(onSettled).not.toHaveBeenCalled();
+      expect(screen.getByText(/^Nothing is settled yet/)).toBeTruthy();
+      expect(screen.getByText(/^It expires 3 Jan/)).toBeTruthy();
+      expect(document.activeElement?.contains(title)).toBe(true);
+      expect(
+        screen.getByRole('link', { name: 'See the settlements that wait' }).getAttribute('href'),
+      ).toBe('/store-credit/settlements');
+      expect(screen.queryByRole('button', { name: /settle/i })).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+      expect(onClose).toHaveBeenCalled();
+    });
+
+    it.each([
+      ['wallet.settlement-pending', /already waits for a second admin/],
+      ['wallet.payment-reference-used', /already used for another settlement/],
+    ])('explains %s', async (code, text) => {
+      await open();
+      complete();
+      answers = [refused(409, code)];
+      fireEvent.click(settle());
+      expect(await screen.findByText(text)).toBeTruthy();
+    });
   });
 });
