@@ -12,11 +12,11 @@ import { ListOwnPayoutHolds } from '../src/modules/commission-payouts/applicatio
 import { ExportOwnPayouts } from '../src/modules/commission-payouts/application/use-cases/export-own-payouts.use-case';
 import { ListPayoutOrders } from '../src/modules/commission-payouts/application/use-cases/list-payout-orders.use-case';
 import { ExportPayoutOrders } from '../src/modules/commission-payouts/application/use-cases/export-payout-orders.use-case';
-import { DownloadPayoutStatement } from '../src/modules/commission-payouts/application/use-cases/download-payout-statement.use-case';
+import { ExportPayoutStatement } from '../src/modules/commission-payouts/application/use-cases/export-payout-statement.use-case';
 import { ViewOwnPayout } from '../src/modules/commission-payouts/application/use-cases/view-own-payout.use-case';
 import { ListOwnPayoutOrders } from '../src/modules/commission-payouts/application/use-cases/list-own-payout-orders.use-case';
 import { ExportOwnPayoutOrders } from '../src/modules/commission-payouts/application/use-cases/export-own-payout-orders.use-case';
-import { DownloadOwnPayoutStatement } from '../src/modules/commission-payouts/application/use-cases/download-own-payout-statement.use-case';
+import { ExportOwnPayoutStatement } from '../src/modules/commission-payouts/application/use-cases/export-own-payout-statement.use-case';
 import { ListOwnPayouts } from '../src/modules/commission-payouts/application/use-cases/list-own-payouts.use-case';
 import { ListPayouts } from '../src/modules/commission-payouts/application/use-cases/list-payouts.use-case';
 import { ExportPayouts } from '../src/modules/commission-payouts/application/use-cases/export-payouts.use-case';
@@ -149,7 +149,7 @@ it('maps every refusal code of the commission-payouts routes to its exact status
 });
 
 it('asks an admin for the ledger key too before it shows what each order gave a payout', () => {
-  for (const useCase of [ListPayoutOrders, ExportPayoutOrders, DownloadPayoutStatement]) {
+  for (const useCase of [ListPayoutOrders, ExportPayoutOrders, ExportPayoutStatement]) {
     expect(useCase.access.rule).toEqual({
       kind: 'permissions',
       allOf: ['commission-payouts.payout.view', 'commission-payouts.settlement.view'],
@@ -303,7 +303,7 @@ describe.each(TEST_MARKETS)('commission and ledger over HTTP in market %s', (cod
           .useValue(stub('payout-orders'))
           .overrideProvider(ExportPayoutOrders)
           .useValue(stub('export-payout-orders'))
-          .overrideProvider(DownloadPayoutStatement)
+          .overrideProvider(ExportPayoutStatement)
           .useValue(stub('payout-statement'))
           .overrideProvider(ViewOwnPayout)
           .useValue(stub('own-payout'))
@@ -311,7 +311,7 @@ describe.each(TEST_MARKETS)('commission and ledger over HTTP in market %s', (cod
           .useValue(stub('own-payout-orders'))
           .overrideProvider(ExportOwnPayoutOrders)
           .useValue(stub('export-own-payout-orders'))
-          .overrideProvider(DownloadOwnPayoutStatement)
+          .overrideProvider(ExportOwnPayoutStatement)
           .useValue(stub('own-payout-statement'))
           .overrideProvider(ListOwnPayoutHolds)
           .useValue(stub('own-payout-holds')),

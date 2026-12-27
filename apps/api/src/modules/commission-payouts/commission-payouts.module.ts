@@ -96,11 +96,11 @@ import { ViewNextPayout } from './application/use-cases/view-next-payout.use-cas
 import { ViewPayout } from './application/use-cases/view-payout.use-case';
 import { ListPayoutOrders } from './application/use-cases/list-payout-orders.use-case';
 import { ExportPayoutOrders } from './application/use-cases/export-payout-orders.use-case';
-import { DownloadPayoutStatement } from './application/use-cases/download-payout-statement.use-case';
+import { ExportPayoutStatement } from './application/use-cases/export-payout-statement.use-case';
 import { ViewOwnPayout } from './application/use-cases/view-own-payout.use-case';
 import { ListOwnPayoutOrders } from './application/use-cases/list-own-payout-orders.use-case';
 import { ExportOwnPayoutOrders } from './application/use-cases/export-own-payout-orders.use-case';
-import { DownloadOwnPayoutStatement } from './application/use-cases/download-own-payout-statement.use-case';
+import { ExportOwnPayoutStatement } from './application/use-cases/export-own-payout-statement.use-case';
 import { PAYOUT_ORDER_READER } from './application/ports/payout-order.reader';
 import type { PayoutOrdersDependencies } from './application/payout-orders-flow';
 import { LateBoundPaymentsPayouts } from './infrastructure/late-bound-payments-payouts';
@@ -839,11 +839,11 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     ...[
       ListPayoutOrders,
       ExportPayoutOrders,
-      DownloadPayoutStatement,
+      ExportPayoutStatement,
       ViewOwnPayout,
       ListOwnPayoutOrders,
       ExportOwnPayoutOrders,
-      DownloadOwnPayoutStatement,
+      ExportOwnPayoutStatement,
     ].map((type) => payoutOrdersUseCaseProvider(type as PayoutOrdersUseCaseClass<unknown>)),
     ...[ListPayouts, ExportPayouts].map((type) =>
       payoutListUseCaseProvider(type as PayoutListUseCaseClass<unknown>),

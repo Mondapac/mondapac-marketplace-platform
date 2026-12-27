@@ -397,12 +397,12 @@
   },
   { "name": "commission-payouts.delivery-credits", "rule": "system" },
   {
-    "name": "commission-payouts.download-own-payout-statement",
+    "name": "commission-payouts.export-own-payout-orders",
     "rule": "permissions",
     "whenSellerNotApproved": "allow"
   },
   {
-    "name": "commission-payouts.export-own-payout-orders",
+    "name": "commission-payouts.export-own-payout-statement",
     "rule": "permissions",
     "whenSellerNotApproved": "allow"
   },

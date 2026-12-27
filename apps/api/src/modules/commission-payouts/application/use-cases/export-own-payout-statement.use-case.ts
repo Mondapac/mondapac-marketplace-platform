@@ -10,14 +10,14 @@ import {
 
 type Input = Readonly<Record<string, unknown>>;
 
-/** `commission-payouts.download-own-payout-statement`: the signed-in seller downloads the statement of its payout. */
-export class DownloadOwnPayoutStatement extends UseCase<
+/** `commission-payouts.export-own-payout-statement`: the signed-in seller downloads the statement of its payout. */
+export class ExportOwnPayoutStatement extends UseCase<
   Input,
   ExportFile,
   PayoutOrdersExportFailure
 > {
   static override readonly access: AccessDeclaration = {
-    name: 'commission-payouts.download-own-payout-statement',
+    name: 'commission-payouts.export-own-payout-statement',
     rule: { kind: 'permissions', allOf: [COMMISSION_PAYOUTS_EARNINGS_VIEW.key] },
     whenSellerNotApproved: 'allow',
   };

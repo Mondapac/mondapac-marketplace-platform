@@ -21,8 +21,8 @@ import {
 } from '../../../platform/call-context/route-population.decorator';
 import { EXPORT_FORMATS } from '../../../platform/list-export';
 import { LIST_PAGING_MODES } from '../../../platform/list-query';
-import { DownloadOwnPayoutStatement } from '../application/use-cases/download-own-payout-statement.use-case';
-import { DownloadPayoutStatement } from '../application/use-cases/download-payout-statement.use-case';
+import { ExportOwnPayoutStatement } from '../application/use-cases/export-own-payout-statement.use-case';
+import { ExportPayoutStatement } from '../application/use-cases/export-payout-statement.use-case';
 import { ExportOwnPayoutOrders } from '../application/use-cases/export-own-payout-orders.use-case';
 import { ExportPayoutOrders } from '../application/use-cases/export-payout-orders.use-case';
 import { ListOwnPayoutOrders } from '../application/use-cases/list-own-payout-orders.use-case';
@@ -173,7 +173,7 @@ export class AdminPayoutOrdersController {
   constructor(
     private readonly list: ListPayoutOrders,
     private readonly exportOrders: ExportPayoutOrders,
-    private readonly statement: DownloadPayoutStatement,
+    private readonly statement: ExportPayoutStatement,
   ) {}
 
   @Get('orders')
@@ -211,7 +211,7 @@ export class AdminPayoutOrdersController {
     @Res() response: Response,
   ): Promise<void> {
     const result = await this.statement.execute(context, { ...query, payoutId });
-    const msg = 'commission-payouts.download-payout-statement-route';
+    const msg = 'commission-payouts.export-payout-statement-route';
     await sendExport(response, result, context, this.#logger, msg);
   }
 }
@@ -232,7 +232,7 @@ export class SellerPayoutOrdersController {
     private readonly view: ViewOwnPayout,
     private readonly list: ListOwnPayoutOrders,
     private readonly exportOrders: ExportOwnPayoutOrders,
-    private readonly statement: DownloadOwnPayoutStatement,
+    private readonly statement: ExportOwnPayoutStatement,
   ) {}
 
   @Get()
@@ -287,7 +287,7 @@ export class SellerPayoutOrdersController {
     @Res() response: Response,
   ): Promise<void> {
     const result = await this.statement.execute(context, { ...query, payoutId });
-    const msg = 'commission-payouts.download-own-payout-statement-route';
+    const msg = 'commission-payouts.export-own-payout-statement-route';
     await sendExport(response, result, context, this.#logger, msg);
   }
 }

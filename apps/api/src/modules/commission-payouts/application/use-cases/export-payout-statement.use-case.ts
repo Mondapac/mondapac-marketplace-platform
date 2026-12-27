@@ -13,10 +13,10 @@ import {
 
 type Input = Readonly<Record<string, unknown>>;
 
-/** `commission-payouts.download-payout-statement`: an admin downloads the statement of a payout. */
-export class DownloadPayoutStatement extends UseCase<Input, ExportFile, PayoutOrdersExportFailure> {
+/** `commission-payouts.export-payout-statement`: an admin downloads the statement of a payout. */
+export class ExportPayoutStatement extends UseCase<Input, ExportFile, PayoutOrdersExportFailure> {
   static override readonly access: AccessDeclaration = {
-    name: 'commission-payouts.download-payout-statement',
+    name: 'commission-payouts.export-payout-statement',
     // The commission, its rate and the refunds are the seller's ledger.
     rule: {
       kind: 'permissions',
