@@ -196,7 +196,8 @@
       "catalogue": "Catalogue",
       "customers": "Customers",
       "marketing": "Marketing",
-      "finance": "Finance"
+      "finance": "Finance",
+      "tax": "Tax"
     },
     "analytics-palette": {
       "sales": "Sales analytics",
@@ -207,7 +208,8 @@
       "catalogue": "Catalogue analytics",
       "customers": "Customer analytics",
       "marketing": "Marketing analytics",
-      "finance": "Finance analytics"
+      "finance": "Finance analytics",
+      "tax": "Tax analytics"
     },
     "store-credit": "Store credit",
     "disputes": "Disputes",
@@ -1461,6 +1463,231 @@
       "trail": "Where this list is",
       "map": "Seller map",
       "note": "Distances are as of now. Sales are of the chosen period and of every business activity."
+    },
+    "tax": {
+      "choose": "Choose a period of up to 13 months to see the report.",
+      "period": {
+        "label": "Period",
+        "quarter": "This quarter",
+        "last-quarter": "Last quarter",
+        "month": "This month",
+        "last-month": "Last month",
+        "custom": "Custom"
+      },
+      "export": {
+        "title": "Export Mondapac’s GST",
+        "csv-help": "The rows of Mondapac’s GST, as plain text.",
+        "xlsx-help": "The rows of Mondapac’s GST, as an Excel workbook.",
+        "no-figure": "There are no figures to export."
+      },
+      "history": {
+        "running": {
+          "title": "Older orders are still being read",
+          "body": "The figures show once every order is read. Come back in a while."
+        },
+        "failed": {
+          "title": "Some older orders could not be read",
+          "body": "The figures stay hidden, because they would be too low. Tell the technical team."
+        }
+      },
+      "own": {
+        "title": "Mondapac’s GST",
+        "scope": "Owed by Mondapac",
+        "registered-since": "Registered for GST since {day}.",
+        "counted": "GST counted from {from} to {to}.",
+        "not-registered": "Mondapac is not registered for GST, so it owes none.",
+        "collected": "GST collected",
+        "paid": "GST paid on costs",
+        "to-pay": "GST to pay",
+        "refund-due": "GST refund due",
+        "so-far": "So far (incomplete)",
+        "total-so-far": "{label} so far (incomplete)",
+        "caption": "Mondapac’s GST, row by row",
+        "col": {
+          "item": "Item",
+          "net": "Amount without GST",
+          "tax": "GST"
+        },
+        "row": {
+          "commission": "Commission, after refunds",
+          "delivery": "Delivery charged, after refunds",
+          "courier-invoices": "Courier invoices",
+          "fees": "Card and dispute fees"
+        },
+        "row-missing": "{count, plural, one {# record without saved GST is left out} other {# records without saved GST are left out}}",
+        "waits": "Waiting for tax adviser",
+        "unknown-tax": "Unknown",
+        "note": "Estimate from platform records only. Costs such as rent are not included. Not a BAS and not tax advice.",
+        "missing": {
+          "title": "These figures are incomplete",
+          "waiting": "{count, plural, one {# item is} other {# items are}} waiting for the tax adviser.",
+          "documents": "{count, plural, one {# record has} other {# records have}} no saved GST.",
+          "fees": "The card fees of {count, plural, one {# order} other {# orders}} are not known yet.",
+          "currencies": "{count, plural, one {# fee was} other {# fees were}} taken in another currency."
+        },
+        "not-set": {
+          "title": "Mondapac’s GST status is not set",
+          "body": "No figure can be shown until it is recorded.",
+          "action": "Open Tax settings"
+        },
+        "income": {
+          "of-limit": "{income} of {limit} in the last 12 months",
+          "no-limit": "{income} in the last 12 months",
+          "about": "Commission and delivery, without GST, from {from} to {to}.",
+          "refunded": "{amount} was refunded and is not taken off.",
+          "near": "Close to the {limit} GST limit. Talk to your tax adviser.",
+          "over": "Over the {limit} GST limit. Talk to your tax adviser."
+        }
+      },
+      "sellers": {
+        "title": "Sellers’ GST",
+        "scope": "Owed by each seller, not by Mondapac",
+        "on-sales": "Sellers’ GST on sales",
+        "refunded": "Sellers’ GST refunded",
+        "net": "Sellers’ net GST",
+        "without-tax": "Orders and refunds without saved GST",
+        "of-documents": "Of {count, plural, one {# order or refund} other {# orders and refunds}}",
+        "so-far": "So far (incomplete)",
+        "unknown": "Unknown",
+        "names-hidden": "You don’t have access to the figures of each seller.",
+        "note": "Based on the GST saved on each order. Not a BAS and not tax advice."
+      }
+    },
+    "tax-sellers": {
+      "title": "Sellers’ GST",
+      "tabs": "GST status views",
+      "tab": {
+        "all": "All",
+        "registered": "Registered",
+        "not-registered": "Not registered",
+        "unknown": "Unknown status"
+      },
+      "search": {
+        "label": "Search sellers",
+        "placeholder": "Search by store name",
+        "invalid": "Type a store name."
+      },
+      "filter": {
+        "title": "Filter sellers",
+        "tax-record": "Saved GST"
+      },
+      "sort": {
+        "by": "Sort by",
+        "order": "Order",
+        "field": {
+          "sales": "Sales",
+          "name": "Seller",
+          "tax": "GST on sales",
+          "refunds": "Refunds",
+          "net": "Net GST"
+        },
+        "sales": {
+          "first": "Highest first",
+          "second": "Lowest first"
+        },
+        "name": {
+          "first": "A to Z",
+          "second": "Z to A"
+        },
+        "tax": {
+          "first": "Highest first",
+          "second": "Lowest first"
+        },
+        "refunds": {
+          "first": "Highest first",
+          "second": "Lowest first"
+        },
+        "net": {
+          "first": "Highest first",
+          "second": "Lowest first"
+        }
+      },
+      "sorted": "Sorted by {field}, {order}",
+      "col": {
+        "name": "Seller",
+        "status": "GST status",
+        "sales": "Sales",
+        "taxable": "Taxable",
+        "tax-free": "GST-free",
+        "tax": "GST on sales",
+        "refunds": "Refunds",
+        "refunded-tax": "GST refunded",
+        "net": "Net GST",
+        "without-tax": "Without saved GST",
+        "unregistered": "Sold while not registered",
+        "unrecorded": "Sales without saved GST"
+      },
+      "chip-search": "Search: {text}",
+      "loading": "Loading sellers",
+      "match": "{count, plural, one {# seller matches} other {# sellers match}}",
+      "range": "{from}–{to} of {total}",
+      "too-many": "More than {limit} sellers match. Add a search to see the rest.",
+      "row-name": "{name}",
+      "error": {
+        "unavailable": "Sellers can't be loaded right now. Try again in a minute.",
+        "refused": "The search or a filter cannot be used. Change it and try again."
+      },
+      "empty": {
+        "title": "No sellers in this view",
+        "body": "No seller sold anything in this period.",
+        "no-match": "No sellers match",
+        "no-match-help": "Change the search or the filters, or clear them.",
+        "view-registered": "No seller sold anything while registered for GST.",
+        "view-not-registered": "No seller sold anything while not registered for GST.",
+        "view-unknown": "Every sale has a known GST status."
+      },
+      "select": {
+        "page": "Select all sellers on this page",
+        "page-short": "Select all on this page",
+        "row": "Select {name}"
+      },
+      "selection": {
+        "selected": "{count, plural, one {# seller selected} other {# sellers selected}}",
+        "all": "{count, plural, one {The # matching seller is selected} other {All # matching sellers are selected}}",
+        "all-open": "All matching sellers are selected",
+        "select-all": "Select all {count, number} matching",
+        "select-all-open": "Select all matching",
+        "clear": "Clear selection"
+      },
+      "actions": {
+        "header": "Actions",
+        "for": "Actions for {name}"
+      },
+      "bulk": {
+        "button": "Bulk action",
+        "selected": "{count, plural, one {# seller selected} other {# sellers selected}}",
+        "all-open": "All matching sellers selected",
+        "export": "Export…"
+      },
+      "export": {
+        "title": "Export sellers",
+        "body": "The file holds every seller the current view, search and filters match, with its sales, refunds and GST in the period.",
+        "body-selected": "{count, plural, one {The file holds the # seller you ticked} other {The file holds the # sellers you ticked}}, with sales, refunds and GST in the period.",
+        "legend": "File format",
+        "csv": "CSV",
+        "csv-help": "Plain text. Opens in any spreadsheet or tool.",
+        "xlsx": "XLSX",
+        "xlsx-help": "An Excel workbook. Every cell is plain text, so nothing runs as a formula.",
+        "confirm": "Export",
+        "cancel": "Cancel",
+        "pending": "Preparing the file",
+        "done": "File downloaded",
+        "too-large": "More than {max} sellers match. Narrow the filter and export again.",
+        "unavailable": "The file could not be made. Try again in a moment."
+      },
+      "retry": "Try again",
+      "tax-record": {
+        "complete": "All saved",
+        "missing": "Some not saved"
+      },
+      "status": {
+        "registered": "Registered",
+        "not-registered": "Not registered",
+        "unknown": "Unknown"
+      },
+      "no-name": "Name not available",
+      "not-applicable": "Not applicable",
+      "unknown": "Unknown"
     }
   },
   "home": {
@@ -2039,6 +2266,20 @@
         "what": "Dispute rate",
         "none": "No paid seller orders",
         "of": "{disputes} of {count, plural, one {# order} other {# orders}}"
+      },
+      "tax": {
+        "what": "GST to pay",
+        "refund": "GST refund due",
+        "income": "Income, last 12 months",
+        "not-set": "GST status not set",
+        "not-registered": "Not registered for GST",
+        "running": "Older orders are still being read",
+        "failed": "Some older orders could not be read",
+        "waits": "Waiting for tax adviser",
+        "incomplete": "So far (incomplete)",
+        "limit": "Of the {limit} GST limit",
+        "near": "Near the {limit} GST limit",
+        "over": "Over the {limit} GST limit"
       }
     }
   },
@@ -27383,8 +27624,8 @@
     "section": "Settings",
     "period": {
       "label": "Report period",
-      "help": "The period of the tax reports. The reports are not built yet.",
-      "help-year": "The period of the tax reports. The tax year starts in {month}. The reports are not built yet.",
+      "help": "The period of the tax reports.",
+      "help-year": "The period of the tax reports. The tax year starts in {month}.",
       "month": "Month",
       "quarter": "Quarter"
     },
@@ -27701,8 +27942,8 @@
       },
       "tax-year": {
         "name": "First month of the tax year",
-        "about": "Shown in Tax settings. The tax reports that will use it are not built yet.",
-        "effect": "Tax settings shows the new month. The tax reports that will use it are not built yet.",
+        "about": "The tax year shown in Tax settings and used by the quarters of the tax reports.",
+        "effect": "Tax settings shows the new month, and the quarters of the tax reports start from it.",
         "too-early": "This change needs {days, plural, one {# day} other {# days}} of notice. The earliest it can start is {day}."
       },
       "tax-status-evidence": {

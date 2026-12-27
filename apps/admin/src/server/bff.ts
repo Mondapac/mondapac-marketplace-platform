@@ -535,6 +535,11 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // reporting.marketplace-report.export, judged by the API).
     'reporting/admin/delivery-report',
     'reporting/admin/delivery-report/export',
+    // Analytics > Tax: Mondapac's own GST with the totals of the sellers' GST, and the file of the
+    // first (reporting; query `period`, `from`, `to`, the file also `format`; keys
+    // reporting.tax-report.view and reporting.tax-report.export, judged by the API).
+    'reporting/admin/tax-report',
+    'reporting/admin/tax-report/export',
     // The Deliveries list of the same page and its file (reporting; query: see QUERY_KEYS; key
     // ordering.order.view, the costs also shipping.carrier-delivery.view, judged by the API).
     'reporting/admin/deliveries',
@@ -916,6 +921,10 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'dashboard/admin/seller-map/coverage',
     'dashboard/admin/seller-map/postcodes/list',
     'dashboard/admin/seller-map/postcodes/export',
+    // The GST of each seller, and its file: a searched store name is in the body, never in a URL
+    // (reporting; key reporting.tax-report-sellers.view).
+    'reporting/admin/tax-report/sellers/list',
+    'reporting/admin/tax-report/sellers/export',
     // The names of one service area, set or restored (sellers, ADR-0041).
     'sellers/admin/service-areas/names',
     // A new service area (step-up), and the Add/Edit area form's Check, which writes nothing
@@ -3149,6 +3158,8 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
   'catalog/admin/saved-filters': ['listKey'],
   'catalog/admin/category-tree/export': ['format', 'status', 'q'],
   'reporting/admin/daily/export': ['period', 'from', 'to', 'format'],
+  'reporting/admin/tax-report': ['period', 'from', 'to'],
+  'reporting/admin/tax-report/export': ['period', 'from', 'to', 'format'],
   'reporting/admin/delivery-report': ['period', 'from', 'to'],
   'reporting/admin/delivery-report/export': ['breakdown', 'period', 'from', 'to', 'format'],
   // The Deliveries list: its filter and the paging of either List paging mode (the API refuses the
@@ -3878,6 +3889,12 @@ const MAIL_TEXT_SHAPES = {
   sort: /^(recipient|name|topic|subject|changed)$/,
   direction: /^(asc|desc)$/,
 } as const;
+
+const TAX_PERIOD_VALUES = {
+  period: /^(quarter|last-quarter|month|last-month|custom)$/,
+  from: /^\d{4}-\d{2}-\d{2}$/,
+  to: /^\d{4}-\d{2}-\d{2}$/,
+};
 
 const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> = {
   'promotions/admin/reviews/list': {
@@ -5067,6 +5084,8 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     to: /^\d{4}-\d{2}-\d{2}$/,
     format: /^(csv|xlsx)$/,
   },
+  'reporting/admin/tax-report': TAX_PERIOD_VALUES,
+  'reporting/admin/tax-report/export': { ...TAX_PERIOD_VALUES, format: /^(csv|xlsx)$/ },
   'reporting/admin/delivery-report': {
     period: /^(today|7d|30d|month|custom)$/,
     from: /^\d{4}-\d{2}-\d{2}$/,
@@ -5976,6 +5995,9 @@ const STRICT_QUERY_TARGETS: ReadonlySet<string> = new Set([
   'engagement/admin/block-stats',
   // A bad period or day refuses: the file is never the default period when a range was asked.
   'reporting/admin/daily/export',
+  // The same for the tax report and its file.
+  'reporting/admin/tax-report',
+  'reporting/admin/tax-report/export',
   // The same for the delivery cost report and its file.
   'reporting/admin/delivery-report',
   'reporting/admin/delivery-report/export',

@@ -32,4 +32,12 @@ export interface SellerTaxReader {
   ): Promise<readonly SellerTaxDay[]>;
 }
 
+/** The passes that bring in what the reader reads, for the time before these facts were recorded. */
+export const SELLER_TAX_BACKFILL_KINDS = [
+  'seller-orders',
+  'refunds',
+  'tax-sales',
+  'tax-refunds',
+] as const;
+
 export const SELLER_TAX_READER = Symbol('reporting.SellerTaxReader');

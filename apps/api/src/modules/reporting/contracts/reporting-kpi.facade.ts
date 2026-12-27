@@ -42,6 +42,7 @@ import type { SellerSignUpsAnswer } from '../application/use-cases/view-marketpl
 import type { ActiveSellersAnswer } from '../application/use-cases/view-marketplace-active-sellers.use-case';
 import type { ViewersWhoPaidAnswer } from '../application/use-cases/view-marketplace-viewers-who-paid.use-case';
 import type { TopCategoryAnswer } from '../application/use-cases/view-marketplace-top-category.use-case';
+import type { OwnTaxAnswer } from '../application/use-cases/view-marketplace-own-tax.use-case';
 import type { DeliveryResultAnswer } from '../application/use-cases/view-marketplace-delivery-result.use-case';
 import type { PaidOrdersAnswer } from '../application/use-cases/view-marketplace-paid-orders.use-case';
 import type { TodayOrdersAnswer } from '../application/use-cases/view-marketplace-today-orders.use-case';
@@ -125,6 +126,7 @@ export type {
   ViewersWhoPaidAnswer,
   TopCategoryAnswer,
   DeliveryResultAnswer,
+  OwnTaxAnswer,
   PaidOrdersAnswer,
   SellerOrdersAnswer,
   SellerSalesAnswer,
@@ -413,6 +415,12 @@ export interface ReportingKpiFacade {
     context: CallContext,
     input: KpiPeriodInput,
   ): Promise<Result<PaidOrdersAnswer, KpiFailure>>;
+
+  /** Mondapac's own tax, as Analytics > Tax says it. Key `reporting.tax-report.view` (protected). */
+  marketplaceOwnTax(
+    context: CallContext,
+    input: KpiPeriodInput,
+  ): Promise<Result<OwnTaxAnswer, KpiFailure>>;
 
   // The dashboard's "Today so far" (dashboard v3, PR 2): the Market's day up to now against the same
   // weekday last week up to the same local time; no percentage below five paid seller orders on

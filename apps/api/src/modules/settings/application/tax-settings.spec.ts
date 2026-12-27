@@ -42,6 +42,7 @@ import { ChangeTaxSettings } from './use-cases/change-tax-settings.use-case';
 import { ProposeTaxSetting } from './use-cases/propose-tax-setting.use-case';
 import { ReadTaxDifferenceDays } from './use-cases/read-tax-difference-days.use-case';
 import { ReadTaxDifferenceDaysSystem } from './use-cases/read-tax-difference-days-system.use-case';
+import { ReadTaxReportPeriod } from './use-cases/read-tax-report-period.use-case';
 import { ReadTaxSecondAdmin } from './use-cases/read-tax-second-admin.use-case';
 import { ViewTaxSettings } from './use-cases/view-tax-settings.use-case';
 import { WithdrawTaxProposal } from './use-cases/withdraw-tax-proposal.use-case';
@@ -224,6 +225,7 @@ describe.each(TEST_MARKETS)('the Tax settings page in market %s', (code) => {
         days: new ReadTaxDifferenceDays(gate, deps),
         daysSystem: new ReadTaxDifferenceDaysSystem(gate, deps),
         secondAdmin: new ReadTaxSecondAdmin(gate, deps),
+        reportPeriod: new ReadTaxReportPeriod(gate, deps),
       },
     ]) as SettingsFacadeImplementation;
 
@@ -257,6 +259,7 @@ describe.each(TEST_MARKETS)('the Tax settings page in market %s', (code) => {
     ).toMatchObject({ ok: true });
     expect(store.locked).toEqual(['tax']);
     expect(await valueOf('tax-report-period')).toBe('month');
+    expect(await facade().taxReportPeriod(by(SARA))).toBe('month');
     for (const [setting, value] of [
       ['tax-report-period', 'year'],
       // The controls are not saved here: they need a proposal and a code.

@@ -111,6 +111,7 @@ import { ApproveTaxProposal } from './application/use-cases/approve-tax-proposal
 import { WithdrawTaxProposal } from './application/use-cases/withdraw-tax-proposal.use-case';
 import { ReadTaxDifferenceDays } from './application/use-cases/read-tax-difference-days.use-case';
 import { ReadTaxDifferenceDaysSystem } from './application/use-cases/read-tax-difference-days-system.use-case';
+import { ReadTaxReportPeriod } from './application/use-cases/read-tax-report-period.use-case';
 import { ReadTaxSecondAdmin } from './application/use-cases/read-tax-second-admin.use-case';
 import type { TaxMarketFacts } from './application/tax-settings';
 import {
@@ -484,14 +485,17 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           marketOf: ({ market }) => lawRuleMarketOf(markets, market.marketId),
         }),
     })),
-    ...[ReadTaxDifferenceDays, ReadTaxDifferenceDaysSystem, ReadTaxSecondAdmin].map(
-      (type): FactoryProvider => ({
-        provide: type,
-        inject: [USE_CASE_GATE, SECOND_ADMINS, ...PORTS.map(([, token]) => token)],
-        useFactory: (gate: UseCaseGate, secondAdmins: SecondAdmins, ...values: unknown[]) =>
-          new type(gate, { settings: dependenciesOf(values), secondAdmins }),
-      }),
-    ),
+    ...[
+      ReadTaxDifferenceDays,
+      ReadTaxDifferenceDaysSystem,
+      ReadTaxReportPeriod,
+      ReadTaxSecondAdmin,
+    ].map((type): FactoryProvider => ({
+      provide: type,
+      inject: [USE_CASE_GATE, SECOND_ADMINS, ...PORTS.map(([, token]) => token)],
+      useFactory: (gate: UseCaseGate, secondAdmins: SecondAdmins, ...values: unknown[]) =>
+        new type(gate, { settings: dependenciesOf(values), secondAdmins }),
+    })),
     // The platform port every clean-up asks, bound by RetentionModule.register.
     {
       provide: RETENTION_PERIODS_SOURCE,
@@ -892,6 +896,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         ReadSignInMethods,
         ReadTaxDifferenceDays,
         ReadTaxDifferenceDaysSystem,
+        ReadTaxReportPeriod,
         ReadTaxSecondAdmin,
         ReadLawRule,
         ReadLawRuleSystem,
@@ -918,6 +923,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         signInMethods: ReadSignInMethods,
         taxDays: ReadTaxDifferenceDays,
         taxDaysSystem: ReadTaxDifferenceDaysSystem,
+        taxReportPeriod: ReadTaxReportPeriod,
         taxSecondAdmin: ReadTaxSecondAdmin,
         lawRule: ReadLawRule,
         lawRuleSystem: ReadLawRuleSystem,
@@ -946,6 +952,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           {
             days: taxDays,
             daysSystem: taxDaysSystem,
+            reportPeriod: taxReportPeriod,
             secondAdmin: taxSecondAdmin,
             lawRule,
             lawRuleSystem,

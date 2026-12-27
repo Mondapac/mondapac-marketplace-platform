@@ -27,11 +27,10 @@ import {
   earliestFrom,
   selectionHref,
   validateRange,
-  type KpiSelection,
+  type PeriodSelection,
   type RangeField,
 } from './kpi-range.ts';
-import { longDay, PERIOD_KEY } from './kpi-format.ts';
-import { isKpiPeriod, type KpiPeriodId } from './kpi-types.ts';
+import { longDay } from './kpi-format.ts';
 
 /** The message of one refused field of the range, in words (never the API's own path). */
 function useFieldError(fields: readonly RangeField[], today: string, to: string) {
@@ -64,7 +63,7 @@ function ReportExport({
   zone,
   today,
 }: {
-  readonly selection: KpiSelection;
+  readonly selection: PeriodSelection<string>;
   readonly zone: string;
   readonly today: string;
 }) {
@@ -73,7 +72,7 @@ function ReportExport({
   const [busy, setBusy] = useState(false);
   if (hidden) return null;
   const invalid =
-    selection.id === 'custom' &&
+    'from' in selection &&
     validateRange({ from: selection.from, to: selection.to, today }).length > 0;
 
   async function start(format: 'csv' | 'xlsx') {
@@ -219,7 +218,7 @@ function RangeForm({
  * today) and shows what is wrong under the field. Until the server answers, the new choice shows
  * as checked and the figures are dimmed and marked busy, so a click never looks dead.
  */
-export function PeriodSwitch({
+export function PeriodSwitch<P extends string>({
   title,
   label,
   options,
@@ -236,8 +235,9 @@ export function PeriodSwitch({
 }: {
   readonly title: string;
   readonly label: string;
-  readonly options: readonly PeriodOption[];
-  readonly selection: KpiSelection;
+  /** The page's presets, and `custom` last. */
+  readonly options: readonly (PeriodOption & { readonly id: P | 'custom' })[];
+  readonly selection: PeriodSelection<P>;
   /** The Market's day now (`YYYY-MM-DD`): the last day a range may end on. */
   readonly today: string;
   /** The IANA zone the file's times are written in. */
@@ -247,7 +247,7 @@ export function PeriodSwitch({
   /** The session holds the three keys of the export. */
   readonly canExport: boolean;
   /** The address of a selection; the home page's by default. */
-  readonly hrefOf?: (selection: KpiSelection) => string;
+  readonly hrefOf?: (selection: PeriodSelection<P>) => string;
   /** The page's own Export button, in place of the daily report's. */
   readonly exportMenu?: ReactNode;
   /** Between the title row and the pickers: the page's tabs. */
@@ -258,30 +258,29 @@ export function PeriodSwitch({
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
-  const [shown, setShown] = useOptimistic<KpiPeriodId>(selection.id);
-  const [editing, setEditing] = useState(selection.id === 'custom');
+  const [shown, setShown] = useOptimistic<string>(selection.id);
+  const [editing, setEditing] = useState('from' in selection);
   const [range, setRange] = useState({
-    from: selection.id === 'custom' ? selection.from : '',
-    to: selection.id === 'custom' ? selection.to : today,
+    from: 'from' in selection ? selection.from : '',
+    to: 'from' in selection ? selection.to : today,
   });
   const [attempts, setAttempts] = useState(0);
   const [problems, setProblems] = useState<readonly RangeField[]>(fields);
 
-  const tp = useTranslations('dashboard.kpis.period');
   const t = useTranslations('dashboard.kpis.range');
   const locale = useLocale();
   // A refused range in the address shows no figures, so there is nothing to say is "shown".
   const refused =
-    selection.id === 'custom' &&
+    'from' in selection &&
     validateRange({ from: selection.from, to: selection.to, today }).length > 0;
   const showing = refused
     ? null
-    : selection.id === 'custom'
+    : 'from' in selection
       ? t('days', {
           from: longDay(selection.from, locale),
           to: longDay(selection.to, locale),
         })
-      : tp(PERIOD_KEY[selection.id] as 'today');
+      : (options.find(({ id }) => id === selection.id)?.label ?? null);
 
   const apply = () => {
     const found = validateRange({ ...range, today });
@@ -290,7 +289,7 @@ export function PeriodSwitch({
       setAttempts((n) => n + 1);
       return;
     }
-    if (selection.id === 'custom' && selection.from === range.from && selection.to === range.to) {
+    if ('from' in selection && selection.from === range.from && selection.to === range.to) {
       // Nothing changed: close the form, the figures already are this range.
       setEditing(false);
       return;
@@ -318,12 +317,13 @@ export function PeriodSwitch({
                   setEditing(true);
                   return;
                 }
-                if (!isKpiPeriod(id)) return;
+                const preset = options.find((option) => option.id === id)?.id;
+                if (preset === undefined || preset === 'custom') return;
                 setEditing(false);
                 setProblems([]);
                 start(() => {
-                  setShown(id);
-                  router.replace(hrefOf({ id }), { scroll: false });
+                  setShown(preset);
+                  router.replace(hrefOf({ id: preset }), { scroll: false });
                 });
               }}
             />

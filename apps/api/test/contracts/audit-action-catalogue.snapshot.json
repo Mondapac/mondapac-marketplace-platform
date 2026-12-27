@@ -5740,6 +5740,21 @@
     }
   },
   {
+    "action": "reporting.own-tax-report.exported",
+    "targetType": "reporting.marketplace-report",
+    "targetId": "enumOf(own-tax)",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "days": "integer",
+      "format": "enumOf(csv|xlsx)",
+      "period": "enumOf(quarter-to-date|last-quarter|month-to-date|last-month|custom)",
+      "rangeEnd": "instant",
+      "rangeStart": "instant",
+      "rowCount": "integer"
+    }
+  },
+  {
     "action": "reporting.seller-daily.exported",
     "targetType": "reporting.seller-report",
     "targetId": "id",
@@ -5766,6 +5781,22 @@
       "goal": "money",
       "monthStart": "instant",
       "version": "integer"
+    }
+  },
+  {
+    "action": "reporting.seller-tax-report.exported",
+    "targetType": "reporting.marketplace-report",
+    "targetId": "enumOf(seller-tax)",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "days": "integer",
+      "format": "enumOf(csv|xlsx)",
+      "period": "enumOf(quarter-to-date|last-quarter|month-to-date|last-month|custom)",
+      "rangeEnd": "instant",
+      "rangeStart": "instant",
+      "rowCount": "integer",
+      "selection": "enumOf(chosen-rows|filter)"
     }
   },
   {

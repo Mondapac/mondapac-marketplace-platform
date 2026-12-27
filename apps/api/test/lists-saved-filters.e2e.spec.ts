@@ -318,6 +318,19 @@ const PHASE4_LISTS = [
     },
   },
   {
+    listKey: 'admin.reporting.seller-tax',
+    viewKey: 'reporting.tax-report-sellers.view',
+    shareKey: 'sellers.saved-filter.share',
+    payload: {
+      v: 1,
+      view: 'not-registered',
+      q: 'noor',
+      filters: { taxRecord: 'missing' },
+      sort: 'tax',
+      direction: 'desc',
+    },
+  },
+  {
     listKey: 'admin.dashboard.seller-map-postcodes',
     viewKey: 'sellers.business-details.view',
     shareKey: 'sellers.saved-filter.share',

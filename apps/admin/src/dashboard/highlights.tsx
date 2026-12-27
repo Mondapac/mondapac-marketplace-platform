@@ -19,7 +19,7 @@ import {
 } from './kpi-format.ts';
 import { Slot, useRange, type CardProps } from './kpi-parts.tsx';
 import { failedCard, historyMissing, joined } from './kpi-phase2.tsx';
-import type { KpiSelection } from './kpi-range.ts';
+import type { KpiSelection, PeriodSelection } from './kpi-range.ts';
 import type { AdminKpis, AnalyticsHighlights, KpiDelta } from './kpi-types.ts';
 
 // "Analytics highlights": one figure of each Analytics page, always the same one, and the way to
@@ -35,6 +35,7 @@ const FIELD = {
   customers: 'customers',
   marketing: 'marketing',
   finance: 'finance',
+  tax: 'tax',
 } as const satisfies Readonly<Record<HighlightPageId, keyof AnalyticsHighlights>>;
 
 /** What a tile says. Without a figure, `words` say why: never a zero, never a dash. */
@@ -73,7 +74,10 @@ function useChange() {
 
 type Contents = {
   readonly [Id in HighlightPageId]: (
-    kpis: Extract<AnalyticsHighlights[(typeof FIELD)[Id]], { readonly status: 'ok' }>['kpis'],
+    kpis: Extract<
+      NonNullable<AnalyticsHighlights[(typeof FIELD)[Id]]>,
+      { readonly status: 'ok' }
+    >['kpis'],
     value: AdminKpis,
   ) => TileContent;
 };
@@ -234,6 +238,40 @@ function useContents(sellers: SellerCountsSource): Contents {
               </Plain>
             ),
           },
+    tax: (k) => {
+      if (k.status === 'unknown') return { words: t('tax.not-set'), what: t('tax.what') };
+      const what = t(k.status === 'registered' ? 'tax.what' : 'tax.income');
+      if (k.history === 'running' || k.history === 'failed') {
+        return { words: t(`tax.${k.history}`), what };
+      }
+      if (k.status === 'not-registered') {
+        if (k.income === null) return { words: t('tax.not-registered'), what };
+        const state = k.limitState ?? 'below';
+        return {
+          figure: kpiMoney(k.income, locale),
+          what,
+          ...(k.limit === null
+            ? {}
+            : {
+                foot:
+                  state === 'below' ? (
+                    <Plain>{t('tax.limit', { limit: kpiMoney(k.limit, locale) })}</Plain>
+                  ) : (
+                    <span className="text-xs font-medium text-critical-fg">
+                      {t(`tax.${state}`, { limit: kpiMoney(k.limit, locale) })}
+                    </span>
+                  ),
+              }),
+        };
+      }
+      if (k.toPay === null) return { words: t('tax.waits'), what };
+      const isRefund = k.toPay.amountMinor.startsWith('-');
+      return {
+        figure: kpiMoney({ ...k.toPay, amountMinor: k.toPay.amountMinor.replace('-', '') }, locale),
+        what: isRefund ? t('tax.refund') : what,
+        ...(k.incomplete ? { foot: <Plain>{t('tax.incomplete')}</Plain> } : {}),
+      };
+    },
   };
 }
 
@@ -263,10 +301,13 @@ const SPANS: Readonly<Record<number, readonly (keyof typeof SPAN)[]>> = {
   6: [4, 4, 4, 4, 4, 4],
   7: [3, 3, 3, 3, 4, 4, 4],
   8: [3, 3, 3, 3, 3, 3, 3, 3],
+  9: [4, 4, 4, 4, 4, 4, 4, 4, 4],
 };
 
 interface TileProps {
   readonly page: AnalyticsPage;
+  /** What the tile opens its page on, when not the shown period. */
+  readonly opensOn?: PeriodSelection<string>;
   readonly children: ReactNode;
 }
 
@@ -284,7 +325,7 @@ function Tiles({
         aria-label={t('dashboard.highlights.title')}
         className="grid flex-1 auto-rows-fr grid-cols-2 gap-3 @xl:grid-cols-12"
       >
-        {tiles.map(({ page, children }, index) => (
+        {tiles.map(({ page, children, opensOn }, index) => (
           <li
             key={page.id}
             data-highlight={page.id}
@@ -294,7 +335,7 @@ function Tiles({
           >
             <span className="flex items-center justify-between gap-2 text-sm font-medium">
               <a
-                href={analyticsHref(page.id, selection)}
+                href={analyticsHref(page.id, opensOn ?? selection)}
                 aria-label={t(`nav.analytics-palette.${page.id}`)}
                 className="min-w-0 break-words text-link underline after:absolute after:inset-0 after:rounded-lg"
               >
@@ -392,7 +433,12 @@ export function AnalyticsHighlightsCard({
         if (result.kind === 'error') return failedCard(frame);
         const tiles = pages.flatMap((page) => {
           const children = tileOf(page.id, result.value);
-          return children === null ? [] : [{ page, children }];
+          if (children === null) return [];
+          // The Tax page has periods of its own: it opens on the very days of the figure.
+          const days = result.value.period?.current;
+          return page.id === 'tax' && days !== undefined
+            ? [{ page, children, opensOn: { id: 'custom', from: days.from, to: days.to } }]
+            : [{ page, children }];
         });
         if (tiles.length === 0) return null;
         return (

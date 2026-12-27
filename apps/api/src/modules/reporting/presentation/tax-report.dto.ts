@@ -1,0 +1,279 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { LIST_PAGING_MODES } from '../../../platform/list-query';
+import type { SellerTaxPage } from '../application/use-cases/list-seller-tax.use-case';
+import type { TaxReportAnswer } from '../application/use-cases/view-tax-report.use-case';
+import { OWN_TAX_ROWS, type OwnTaxReport } from '../domain/own-tax-report';
+import { SELLER_TAX_STATUSES } from '../domain/seller-tax';
+import {
+  SELLER_TAX_RECORDS,
+  SELLER_TAX_SORTS,
+  SELLER_TAX_VIEWS,
+  type SellerTaxFigures,
+} from '../domain/seller-tax-list';
+import { TAX_PERIOD_IDS } from '../domain/tax-period';
+
+// The bodies of `reporting/admin/tax-report`. Every amount is a decimal string of minor units of the
+// body's `currency` (an integer may not fit a JSON number).
+
+const PERIOD_IDS = [...TAX_PERIOD_IDS, 'custom'];
+const HISTORY = ['complete', 'running', 'failed'];
+
+export class TaxReportRangeBody {
+  @ApiProperty({ example: '2026-10-01' }) from!: string;
+  @ApiProperty({ example: '2026-12-27', description: 'Inclusive.' }) to!: string;
+}
+
+export class TaxReportPeriodBody extends TaxReportRangeBody {
+  @ApiProperty({ enum: PERIOD_IDS }) id!: string;
+}
+
+export class OwnTaxRowBody {
+  @ApiProperty({ enum: OWN_TAX_ROWS }) id!: string;
+  @ApiProperty({ description: 'Without tax, after refunds; a cost is negative.' }) net!: string;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Null: it waits for the tax adviser, or no document has a tax on record.',
+  })
+  tax!: string | null;
+  @ApiProperty() waitsForAdviser!: boolean;
+  @ApiProperty({ description: 'Documents without a tax on record: in neither amount.' })
+  missing!: number;
+}
+
+export class OwnTaxTotalsBody {
+  @ApiProperty() collected!: string;
+  @ApiProperty() paid!: string;
+  @ApiProperty({ description: 'Negative: a refund is due.' }) toPay!: string;
+}
+
+export class OwnTaxFiguresBody {
+  @ApiProperty({ description: 'The day the first counted registration started.' }) since!: string;
+  @ApiProperty({
+    type: [TaxReportRangeBody],
+    nullable: true,
+    description: 'The days that count, when they are not the whole period.',
+  })
+  counted!: TaxReportRangeBody[] | null;
+  @ApiProperty({ type: [OwnTaxRowBody] }) rows!: OwnTaxRowBody[];
+  @ApiProperty({ type: OwnTaxTotalsBody, nullable: true }) totals!: OwnTaxTotalsBody | null;
+  @ApiProperty({ description: 'Something is left out: the totals are "so far".' })
+  incomplete!: boolean;
+  @ApiProperty({ description: 'Rows that wait for the tax adviser.' }) waiting!: number;
+  @ApiProperty() ordersWithUnknownFees!: number;
+  @ApiProperty() feesInOtherCurrencies!: number;
+}
+
+export class OwnIncomeBody {
+  @ApiProperty({ type: TaxReportRangeBody, description: 'The 12 months until today.' })
+  days!: TaxReportRangeBody;
+  @ApiProperty({ description: 'Commission and delivery without tax, before refunds.' })
+  income!: string;
+  @ApiProperty({ description: 'Refunded of it; not taken off.' }) refunded!: string;
+  @ApiProperty({ type: String, nullable: true }) limit!: string | null;
+  @ApiProperty({ enum: ['below', 'near', 'over'], nullable: true }) state!: string | null;
+}
+
+export class OwnTaxReportBody {
+  @ApiProperty({
+    enum: ['registered', 'not-registered', 'unknown'],
+    description: 'Registered on any day of the period, else the status at its end.',
+  })
+  status!: string;
+  @ApiProperty({
+    enum: HISTORY,
+    nullable: true,
+    description: 'No figure while not `complete`; null with an `unknown` status.',
+  })
+  history!: string | null;
+  @ApiProperty({ type: OwnTaxFiguresBody, nullable: true, description: 'While registered.' })
+  figures!: OwnTaxFiguresBody | null;
+  @ApiProperty({ type: OwnIncomeBody, nullable: true, description: 'While not registered.' })
+  income!: OwnIncomeBody | null;
+}
+
+export class SellerTaxFiguresBody {
+  @ApiProperty({ description: 'Tax included; what the seller was paid for the goods.' })
+  sales!: string;
+  @ApiProperty() taxable!: string;
+  @ApiProperty() taxFree!: string;
+  @ApiProperty({ description: 'Sold while the seller was not registered.' }) unregistered!: string;
+  @ApiProperty({ description: 'Of documents without a saved tax.' }) unrecorded!: string;
+  @ApiProperty() tax!: string;
+  @ApiProperty({ description: 'Refunded goods, tax included, positive.' }) refunds!: string;
+  @ApiProperty() refundedTax!: string;
+  @ApiProperty({ description: 'Negative when more was refunded than sold.' }) netTax!: string;
+  @ApiProperty({ description: 'Orders and refunds.' }) documents!: number;
+  @ApiProperty() withoutTax!: number;
+  @ApiProperty({
+    enum: ['complete', 'partial', 'unknown', 'not-registered'],
+    description: '`unknown`: no document has a saved tax, so the tax amounts say nothing.',
+  })
+  known!: string;
+}
+
+export class SellerTaxTotalsBody {
+  @ApiProperty({ enum: HISTORY }) history!: string;
+  @ApiProperty({ type: SellerTaxFiguresBody, nullable: true })
+  totals!: SellerTaxFiguresBody | null;
+}
+
+export class TaxReportBody {
+  @ApiProperty({ type: TaxReportPeriodBody }) period!: TaxReportPeriodBody;
+  @ApiProperty({ description: 'ISO 4217 code of every amount.' }) currency!: string;
+  @ApiProperty({ example: '2026-12-27', description: "The Market's day of the figures." })
+  today!: string;
+  @ApiProperty() generatedAt!: string;
+  @ApiProperty({ type: OwnTaxReportBody, description: 'What Mondapac owes.' })
+  own!: OwnTaxReportBody;
+  @ApiProperty({
+    type: SellerTaxTotalsBody,
+    description: 'What the sellers owe, each for itself. Never to be added to `own`.',
+  })
+  sellers!: SellerTaxTotalsBody;
+}
+
+export class SellerTaxSelectionRequest {
+  @ApiPropertyOptional({ enum: PERIOD_IDS, description: 'Absent: as in the Tax settings.' })
+  period?: string;
+  @ApiPropertyOptional({ description: 'First day of a custom range (YYYY-MM-DD).' }) from?: string;
+  @ApiPropertyOptional({ description: 'Last day, inclusive; at most 13 months.' }) to?: string;
+  @ApiPropertyOptional({ enum: SELLER_TAX_VIEWS }) view?: string;
+  @ApiPropertyOptional({ maxLength: 100, description: "A part of the store's name." }) q?: string;
+  @ApiPropertyOptional({ enum: SELLER_TAX_RECORDS }) taxRecord?: string;
+  @ApiPropertyOptional({ enum: SELLER_TAX_SORTS }) sort?: string;
+  @ApiPropertyOptional({ enum: ['asc', 'desc'] }) direction?: string;
+}
+
+export class SellerTaxListRequest extends SellerTaxSelectionRequest {
+  @ApiPropertyOptional({ minimum: 1 }) page?: number;
+  @ApiPropertyOptional({ minimum: 1, maximum: 100 }) pageSize?: number;
+  @ApiPropertyOptional({ enum: LIST_PAGING_MODES }) paging?: string;
+}
+
+export class SellerTaxExportRequest extends SellerTaxSelectionRequest {
+  @ApiPropertyOptional({ enum: ['csv', 'xlsx'] }) format?: string;
+  @ApiPropertyOptional({
+    type: [String],
+    maxItems: 200,
+    description: 'The rows ticked one by one; absent: every one of the filter.',
+  })
+  ids?: string[];
+}
+
+export class SellerTaxRowBody extends SellerTaxFiguresBody {
+  @ApiProperty({ description: '`<seller>:<status>`' }) id!: string;
+  @ApiProperty() sellerId!: string;
+  @ApiProperty({ type: String, nullable: true, description: 'Null: not known.' })
+  name!: string | null;
+  @ApiProperty({
+    enum: SELLER_TAX_STATUSES,
+    description: 'As frozen on the orders; a seller whose status changed has two rows.',
+  })
+  status!: string;
+}
+
+export class SellerTaxListBody {
+  @ApiProperty({ type: [SellerTaxRowBody] }) items!: SellerTaxRowBody[];
+  @ApiProperty({ type: Number, nullable: true }) total!: number | null;
+  @ApiProperty() page!: number;
+  @ApiProperty() pageSize!: number;
+  @ApiProperty({ enum: LIST_PAGING_MODES }) paging!: string;
+  @ApiProperty() hasNext!: boolean;
+  @ApiProperty({ type: TaxReportPeriodBody }) period!: TaxReportPeriodBody;
+  @ApiProperty() currency!: string;
+  @ApiProperty({ enum: HISTORY, description: 'No rows while not `complete`.' }) history!: string;
+}
+
+const periodBody = ({ id, range }: TaxReportAnswer['period']): TaxReportPeriodBody => ({
+  id,
+  from: range.from,
+  to: range.to,
+});
+
+function ownBody(own: OwnTaxReport): OwnTaxReportBody {
+  const none = { history: null, figures: null, income: null };
+  if (own.status === 'unknown') return { ...none, status: own.status };
+  const { status, history } = own;
+  if (history !== 'complete') return { ...none, status, history };
+  if (status === 'not-registered') {
+    const { income, days } = own;
+    return {
+      status,
+      history,
+      figures: null,
+      income: {
+        days: { ...days },
+        income: income.income.toString(),
+        refunded: income.refunded.toString(),
+        limit: income.limit?.toString() ?? null,
+        state: income.state,
+      },
+    };
+  }
+  const { rows, totals, ...counts } = own.figures;
+  return {
+    status,
+    history,
+    income: null,
+    figures: {
+      ...counts,
+      since: own.since,
+      counted: own.counted?.map((range) => ({ ...range })) ?? null,
+      rows: rows.map((row) => ({
+        ...row,
+        net: row.net.toString(),
+        tax: row.tax?.toString() ?? null,
+      })),
+      totals:
+        totals === null
+          ? null
+          : {
+              collected: totals.collected.toString(),
+              paid: totals.paid.toString(),
+              toPay: totals.toPay.toString(),
+            },
+    },
+  };
+}
+
+const figuresBody = (figures: SellerTaxFigures): SellerTaxFiguresBody => ({
+  sales: figures.sales.toString(),
+  taxable: figures.taxable.toString(),
+  taxFree: figures.taxFree.toString(),
+  unregistered: figures.unregistered.toString(),
+  unrecorded: figures.unrecorded.toString(),
+  tax: figures.tax.toString(),
+  refunds: figures.refunds.toString(),
+  refundedTax: figures.refundedTax.toString(),
+  netTax: figures.netTax.toString(),
+  documents: figures.documents,
+  withoutTax: figures.withoutTax,
+  known: figures.known,
+});
+
+export const taxReportBody = (answer: TaxReportAnswer): TaxReportBody => ({
+  period: periodBody(answer.period),
+  currency: answer.currency,
+  today: answer.today,
+  generatedAt: answer.generatedAt.toString(),
+  own: ownBody(answer.own),
+  sellers: {
+    history: answer.sellers.history,
+    totals: answer.sellers.history === 'complete' ? figuresBody(answer.sellers.totals) : null,
+  },
+});
+
+export const sellerTaxListBody = (answer: SellerTaxPage): SellerTaxListBody => ({
+  ...answer.page,
+  items: answer.page.items.map((row) => ({
+    id: row.id,
+    sellerId: row.sellerId,
+    name: row.name,
+    status: row.status,
+    ...figuresBody(row),
+  })),
+  period: periodBody(answer.period),
+  currency: answer.currency,
+  history: answer.history,
+});

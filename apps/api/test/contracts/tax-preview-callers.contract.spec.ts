@@ -59,6 +59,7 @@ describe('who may ask which adviser topics are open (ADR-0073 decision 4)', () =
       'modules/marketing/infrastructure/marketing-providers.ts',
       'modules/memberships/infrastructure/memberships-providers.ts',
       'modules/promotions/infrastructure/promotions-providers.ts',
+      'modules/reporting/infrastructure/own-tax-providers.ts',
       'modules/sellers/seller-tax-topics.module.ts',
     ]);
   });
@@ -72,12 +73,17 @@ describe("who may read Mondapac's own tax status (ADR-0073 decision 6)", () => {
   const outside = (pattern: RegExp) =>
     naming(pattern).filter((file) => !file.startsWith('modules/tax/'));
 
-  it('is the payout run only; checkout reads it in the tax answer', () => {
+  it('is the payout run and the tax report; checkout reads it in the tax answer', () => {
     expect(outside(/OWN_TAX_STATUS_FACADE/)).toEqual([
       'modules/commission-payouts/infrastructure/commission-payouts-providers.ts',
+      'modules/reporting/infrastructure/own-tax-providers.ts',
     ]);
     expect(outside(/\.ownTaxStatus\(/)).toEqual([
       'modules/commission-payouts/infrastructure/own-tax-status-prerequisite.ts',
+    ]);
+    // The periods with their days, for the report of Mondapac's own GST.
+    expect(outside(/\.ownRegistrations\(/)).toEqual([
+      'modules/reporting/infrastructure/facade-own-tax-sources.ts',
     ]);
   });
 

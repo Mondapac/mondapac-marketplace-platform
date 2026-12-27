@@ -59,7 +59,8 @@ export type KpiSectionName =
   | 'highlight-catalogue'
   | 'highlight-customers'
   | 'highlight-marketing'
-  | 'highlight-finance';
+  | 'highlight-finance'
+  | 'highlight-tax';
 
 /** The keys that open the two sections; the card is asked for when the session holds either. */
 export const KPI_ORDERS_PERMISSION = 'ordering.order.view';
@@ -1000,6 +1001,17 @@ export interface AnalyticsHighlights {
     readonly disputeRateBp: number | null;
     readonly previousDisputeRateBp: number | null;
     readonly change: KpiDelta;
+  }> | null;
+  /** Mondapac's own GST of the period; its income of 12 months while it is not registered. */
+  readonly tax?: KpiSection<{
+    readonly status: 'registered' | 'not-registered' | 'unknown';
+    readonly history: 'complete' | 'running' | 'failed' | null;
+    /** Negative: a refund is due. Null when every row waits for the tax adviser. */
+    readonly toPay: KpiMoney | null;
+    readonly incomplete: boolean;
+    readonly income: KpiMoney | null;
+    readonly limit: KpiMoney | null;
+    readonly limitState: 'below' | 'near' | 'over' | null;
   }> | null;
 }
 
