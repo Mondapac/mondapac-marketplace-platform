@@ -26,7 +26,7 @@ export interface AutomaticMailTimes extends AutomaticMailHours {
   readonly version: number;
   /**
    * An agreement, last order or coupon end before this instant is passed over: see
-   * {@link notBeforeOf}. Null while the start never changed.
+   * {@link notBeforeOf}. Null while no change needed one.
    */
   readonly notBefore: Temporal.Instant | null;
 }

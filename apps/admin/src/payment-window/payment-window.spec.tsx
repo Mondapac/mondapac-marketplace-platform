@@ -118,6 +118,13 @@ describe('the payment time limit page', () => {
     call.mockResolvedValueOnce({ ok: false, failure: { status: 0, code: 'network' } } as never);
     await act(() => fireEvent.click(screen.getByRole('button', { name: 'Reload latest' })));
     expect(screen.getByText(/^The payment time limit could not be loaded/)).toBeTruthy();
+    // The next failed save says its own problem again.
+    call.mockResolvedValueOnce({
+      ok: false,
+      failure: { status: 409, code: 'conflict.retry' },
+    } as never);
+    await save();
+    expect(screen.getByText(/Another admin changed this setting first/)).toBeTruthy();
     call.mockResolvedValueOnce({ ok: true, body: setting({ minutes: 50, version: 1 }) } as never);
     await act(() => fireEvent.click(screen.getByRole('button', { name: 'Reload latest' })));
     await waitFor(() => expect(minutes().value).toBe('50'));

@@ -87,12 +87,13 @@ export function PaymentWindowPanel({
   }
 
   async function save() {
-    setTried(true);
     if (busy.current || !dirty) return;
+    setTried(true);
     if (minutes === null || why === null) return setRefused((n) => n + 1);
     busy.current = true;
     setPending(true);
     setProblem(null);
+    setReloadFailed(false);
     const result = await guarded<PaymentWindow>(
       'PUT',
       PAYMENT_WINDOW_PATH,

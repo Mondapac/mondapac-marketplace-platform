@@ -273,7 +273,7 @@
       "reason": "Why are you changing it?",
       "reason-help": "Admins see it on this page. At least 10 characters.",
       "effect": "The new time counts only for customers whose moment is still to come, so nobody gets a late email or the same one twice.",
-      "skipped": "{message, select, coupon {If you change the earliest hour, customers} other {Customers}} who are between the old and the new time when you save, or whose email is still waiting, get no email of this kind this time. Changing it back does not bring it back.",
+      "skipped": "{message, select, coupon {If you change the earliest hour, customers} other {Customers}} who are between the old and the new time when you save, or whose email is still waiting, get no email of this kind this time.{message, select, coupon { If you change only the latest hour, coupons that are or were too close to their end get none.} other {}} Changing it back does not bring it back.",
       "save": "Save",
       "cancel": "Cancel",
       "done": "The new time of {name} is saved",

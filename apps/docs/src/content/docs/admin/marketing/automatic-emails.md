@@ -57,7 +57,7 @@ Only customers whose moment is still to come. This has two good effects: an earl
 
 The cost is that some customers get no email of this kind once: those who are between the old and the new time when you save, and those whose email is due but still waiting, for example for the end of the night. For example, you change **It has been a while** from 60 to 30 days. A customer who ordered 45 days ago gets none, and a customer who ordered 20 days ago gets it in 10 days.
 
-If you change only the latest hour of **Coupon ends soon**, nobody who would get the email loses it. A coupon that was already too close to its end stays without one.
+If you change only the latest hour of **Coupon ends soon**: with a smaller number, a coupon that was already too close to its end stays without an email. With a larger number, a coupon that is now too close to its end gets none, also when its email was still waiting.
 
 Changing the time back does not bring those customers back. So choose the time with care, do not change it often, and do it in the daytime.
 
