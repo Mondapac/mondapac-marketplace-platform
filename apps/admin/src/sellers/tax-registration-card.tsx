@@ -114,10 +114,14 @@ export function TaxRegistrationCard({
     differs: current?.state === 'differs',
   });
   /** The dialog filled in with what the seller reported; the evidence is still asked for. */
-  const reported = ({ registered, effectiveFrom }: TaxOpenReport): TaxSubject => {
+  const reported = ({ registered, effectiveFrom, status }: TaxOpenReport): TaxSubject => {
+    const from = { registered, from: effectiveFrom };
+    if (status === 'matched' && answer !== null) {
+      return { ...about('correct', answer), periodId: answer.periodId, reported: from };
+    }
     const kind =
       answer === null ? 'first' : answer.registered === registered ? 'confirm' : 'change';
-    return { ...about(kind, answer), reported: { registered, from: effectiveFrom } };
+    return { ...about(kind, answer), reported: from };
   };
   const report = view?.report ?? null;
   const buttons =
@@ -202,7 +206,11 @@ export function TaxRegistrationCard({
         <TaxRegistrationDialog
           key={`${editing.kind}:${editing.periodId}`}
           sellerId={sellerId}
-          subject={editing}
+          subject={
+            report?.status === 'open' && editing.kind !== 'correct'
+              ? { ...editing, openReport: report.registered }
+              : editing
+          }
           today={sellerToday(view.zone ?? 'UTC')}
           csrfToken={csrfToken}
           onClose={() => setEditing(null)}

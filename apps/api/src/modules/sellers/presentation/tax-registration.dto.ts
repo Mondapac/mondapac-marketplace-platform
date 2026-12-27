@@ -97,6 +97,13 @@ export class TaxOpenReportBody {
   @ApiProperty({ ...DATE, nullable: true, description: 'Null: the answer in force is right.' })
   effectiveFrom!: string | null;
   @ApiProperty(INSTANT) createdAt!: string;
+  @ApiProperty({
+    enum: ['open', 'matched'],
+    description:
+      '`matched`: the register agreed and the period runs from then; `effectiveFrom` is an earlier ' +
+      'day that nobody has decided about.',
+  })
+  status!: string;
 }
 
 export class TaxReportTurnDownRequest {
@@ -160,6 +167,7 @@ export function taxRegistrationBody(view: TaxRegistrationView): TaxRegistrationB
             registered: view.report.registered,
             effectiveFrom: text(view.report.effectiveFromLocal),
             createdAt: view.report.createdAt.toString(),
+            status: view.report.status,
           },
     buying: view.buying,
     periods: view.periods.map((period) => ({

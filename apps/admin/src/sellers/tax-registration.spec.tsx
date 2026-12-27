@@ -575,7 +575,8 @@ describe('a report the seller sent (tax section PR 4.1)', () => {
     registered: true,
     effectiveFrom: '2026-12-20',
     createdAt: '2026-12-26T03:00:00Z',
-  };
+    status: 'open',
+  } as const;
 
   it('says what the seller reported, and gives a reader no way to settle it', () => {
     mount(view({ report }), false);
@@ -593,6 +594,36 @@ describe('a report the seller sent (tax section PR 4.1)', () => {
     fireEvent.click(dialog.getByRole('button', { name: 'Next' }));
     expect(dialog.getByText('Add at least one file.')).toBeTruthy();
     expect(call).not.toHaveBeenCalled();
+  });
+
+  it('says before the save that another answer closes the report as not accepted', async () => {
+    call.mockResolvedValue(
+      ok({
+        draftId: id(60),
+        subject: 's',
+        expiresAt: '',
+        ordersAffected: 0,
+        registerDiffers: true,
+      }),
+    );
+    mount(view({ report }));
+    // The only "Confirm with evidence" of this card is in the notice of the difference.
+    press('Confirm with evidence');
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: REASON } });
+    call.mockResolvedValueOnce(ok({ id: id(50), mediaType: 'application/pdf', byteSize: 1000 }));
+    await addFile();
+    await screen.findByText(/letter\.pdf/);
+    press('Next');
+    expect(await screen.findByText(/closes the seller's open report as not accepted/)).toBeTruthy();
+  });
+
+  it('offers to fix the start when the register agreed from a later day', () => {
+    const current = answer({ registered: true, from: '2026-12-26', state: 'settled' });
+    mount(view({ answer: current, report: { ...report, status: 'matched' } }));
+    expect(screen.queryByRole('button', { name: 'Turn down' })).toBeNull();
+    press('Fix start date');
+    const dialog = within(screen.getByRole('dialog', { name: 'Fix GST status' }));
+    expect(dialog.getByLabelText<HTMLInputElement>('Start date').value).toBe('2026-12-20');
   });
 
   it('confirms the answer in force, or records the first one, as the seller reported it', () => {

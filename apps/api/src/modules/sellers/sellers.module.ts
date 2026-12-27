@@ -806,7 +806,6 @@ const REGISTER_RELOOKUP_PORTS = {
   clock: true,
   outbox: true,
   ids: true,
-  flags: true,
 } as const;
 
 /** The ports of the reviewer's approve and reject (slice 7a-decide). */

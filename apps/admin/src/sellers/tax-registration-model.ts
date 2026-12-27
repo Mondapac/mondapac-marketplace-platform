@@ -22,6 +22,8 @@ export interface TaxSubject {
   readonly from: string | null;
   /** The register gives a different answer; a confirmation says so. */
   readonly differs: boolean;
+  /** What the seller's open report says; absent when none is open. */
+  readonly openReport?: boolean;
   /** The seller's own report the change starts from. */
   readonly reported?: { readonly registered: boolean; readonly from: string | null };
 }
@@ -39,7 +41,7 @@ export const startForm = (subject: TaxSubject): TaxForm => ({
     subject.reported?.registered ??
     (subject.kind === 'change' ? !subject.registered : subject.registered),
   start: subject.kind === 'correct' || subject.reported?.from != null ? 'earlier' : 'now',
-  from: (subject.kind === 'correct' ? subject.from : subject.reported?.from) ?? '',
+  from: subject.reported?.from ?? (subject.kind === 'correct' ? subject.from : null) ?? '',
   reason: '',
 });
 

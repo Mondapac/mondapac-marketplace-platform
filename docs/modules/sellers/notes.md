@@ -634,9 +634,10 @@ the first time and was first approved. Only for reporting's sign-up funnel: ids 
 - **No effect by itself.** `sellers.tax_reports` holds what the seller said. It takes effect in two ways only: a register answer that says the same
   (`applyMatchedReport`, on the seller's own request, "Check ABN now" and the monthly job alike), or an admin's change with evidence.
 - **Never back-dated by the register.** A match starts the period now, whatever day the seller gave: an earlier day touches orders that were
-  placed, which is an admin's decision (2.7).
+  placed, which is an admin's decision (2.7). Until an admin records it, the GST card keeps showing the earlier day ("Fix start date"); it is not
+  in GST checks (FE-20261227-tax-earlier-start-in-checks). A seller approved without an answer gets its first period from an admin only (2.6).
 - **How a report ends.** `matched`, `recorded` (an admin recorded the same answer), `turned-down` (a reason from a closed list, or `other-status`
-  when an admin recorded another answer), `withdrawn`. Turning down changes no money, so it asks for no two-step code.
+  when an admin recorded another answer), `withdrawn`. An admin's change ends only a report sent before its draft. Turning down changes no money, so it asks for no two-step code.
 - **Limits.** One open report (unique partial index), three in 24 hours, and one register call inside the Market's daily budget. The report is
   stored before the call and stands whatever becomes of it.
 - **GST checks** has the problem `reported`: after `not-active`, before `differs`.

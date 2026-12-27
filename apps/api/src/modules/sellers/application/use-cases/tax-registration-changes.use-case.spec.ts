@@ -441,6 +441,47 @@ describe.each(['AU', 'ZZ'] as const)('an admin change of a tax registration in %
       expect((await t.read(sellerId)).report).toBeNull();
     });
 
+    it('stays open when it was sent after the admin made the draft', async () => {
+      const { t, sellerId, report, latest, closed } = await reported(true);
+      const none = { status: 'withdrawn', refusal: null } as const;
+      const draft = await t.prepared(sellerId, { kind: 'change', registered: true });
+      await t.taxRecords.closeReport(t.market, report, none, NOW);
+      const createdAt = NOW.add({ minutes: 1 });
+      await t.taxRecords.addReport(t.market, {
+        ...report,
+        id: t.ids.next<'TaxReport'>(),
+        createdAt,
+      });
+      expect((await t.apply(sellerId, draft.draftId)).ok).toBe(true);
+      expect((await latest())?.status).toBe('open');
+      expect(closed()).toEqual([]);
+    });
+
+    it('shows an earlier day the register`s match left undecided, until an admin records it', async () => {
+      const { t, sellerId, report, latest } = await reported(false);
+      await t.taxRecords.closeReport(
+        t.market,
+        { ...report, id: (await latest())!.id },
+        { status: 'matched', refusal: null },
+        NOW,
+      );
+      // The period in force started before the report's day, or the report has none: nothing to decide.
+      expect((await t.read(sellerId)).report).toBeNull();
+      const from = (await t.periodsOf(sellerId))[0]!.effectiveFromLocal;
+      const earlier = {
+        ...report,
+        id: t.ids.next<'TaxReport'>(),
+        effectiveFromLocal: from.subtract({ days: 3 }),
+        createdAt: NOW.add({ minutes: 1 }),
+      };
+      await t.taxRecords.addReport(t.market, earlier);
+      await t.taxRecords.closeReport(t.market, earlier, { status: 'matched', refusal: null }, NOW);
+      expect((await t.read(sellerId)).report).toMatchObject({ id: earlier.id, status: 'matched' });
+      const fix = await t.prepared(sellerId, { kind: 'change', registered: true });
+      expect((await t.apply(sellerId, fix.draftId)).ok).toBe(true);
+      expect((await t.read(sellerId)).report).toBeNull();
+    });
+
     it('is turned down when the admin records the other answer, and stays for a past period', async () => {
       const { t, sellerId, periodId, latest } = await reported(true);
       await t.differs(sellerId, periodId);

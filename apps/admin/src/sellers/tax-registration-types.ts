@@ -105,6 +105,11 @@ export interface TaxOpenReport {
   /** `YYYY-MM-DD`; null when the seller says that the answer in force is right. */
   readonly effectiveFrom: string | null;
   readonly createdAt: string;
+  /**
+   * `matched`: the register agreed and the status runs from then; `effectiveFrom` is an earlier day
+   * nobody has decided about.
+   */
+  readonly status: 'open' | 'matched';
 }
 
 export interface TaxRegistration {

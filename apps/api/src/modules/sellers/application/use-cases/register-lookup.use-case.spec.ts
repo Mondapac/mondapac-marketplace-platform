@@ -25,7 +25,6 @@ import {
   InMemoryRevisions,
   InMemorySlugs,
   RecordingOutbox,
-  InMemoryFlags,
 } from '../../../../../test/support/sellers-submit-fakes';
 import { InMemoryTaxRegistrations } from '../../../../../test/support/sellers-tax-registration-fakes';
 import { createUseCaseGate } from '../../../../platform/authz/use-case-gate';
@@ -308,7 +307,6 @@ function setUp(code: 'AU' | 'ZZ', options: Options = {}) {
     revisions,
     taxRecords: new InMemoryTaxRegistrations(taxProfiles),
     taxControls: new FakeTaxControls(),
-    flags: new InMemoryFlags(),
     addressFormats: formats,
     identifierSchemes,
     cipher,
@@ -351,7 +349,6 @@ function setUp(code: 'AU' | 'ZZ', options: Options = {}) {
     relookupDeps,
     relookup: new ReviewRegisterRelookup(gate, relookupDeps),
     taxCheck: new TaxRegistrationCheck(gate, relookupDeps),
-    flags: relookupDeps.flags,
     ownTax: new OwnTaxRegistrationRead(gate, relookupDeps),
     report: new OwnTaxReportCreate(gate, relookupDeps),
     withdrawReport: new OwnTaxReportWithdraw(gate, relookupDeps),
@@ -1774,17 +1771,30 @@ describe.each(['AU', 'ZZ'] as const)('the register lookup in %s', (code) => {
           );
         });
 
-        it('gives a seller without an answer its first period and clears the flag', async () => {
+        it('leaves the first period of a seller without an answer to an admin', async () => {
           const r = await reporting(saying(true));
           r.t.taxProfiles.addEmpty(market(code), r.owner.sellerId);
-          await r.t.flags.raise(market(code), {
-            sellerId: r.owner.sellerId,
-            code: 'tax-registration-missing',
-          });
-          expect((await r.own()).answer).toBeNull();
-          await r.report(YES);
-          expect(await r.periods()).toHaveLength(1);
-          expect(r.t.flags.open.size).toBe(0);
+          expect(await r.report(YES)).toMatchObject({ ok: true, value: { status: 'open' } });
+          expect(r.t.fake.calls).toHaveLength(1);
+          expect(await r.periods()).toHaveLength(0);
+        });
+
+        it('stands when what became of it cannot be read, and is refused in an acting-as session', async () => {
+          const r = await reporting(saying(false));
+          const actor = {
+            ...r.owner.context.actor,
+            actingAs: { adminAccountId: r.owner.accountId },
+          };
+          const acting = { ...r.owner.context, actor } as unknown as typeof r.owner.context;
+          expect(await r.report(YES, acting)).toEqual(err({ code: 'access.denied' }));
+          const latest = r.t.taxRecords.latestReport.bind(r.t.taxRecords);
+          let reads = 0;
+          r.t.taxRecords.latestReport = (...args) => {
+            reads += 1;
+            return reads < 3 ? latest(...args) : Promise.reject(new Error('down'));
+          };
+          expect(await r.report(YES)).toMatchObject({ ok: true, value: { status: 'open' } });
+          expect(reads).toBeGreaterThanOrEqual(2);
         });
 
         it('is one at a time, three a day, and can be taken back', async () => {

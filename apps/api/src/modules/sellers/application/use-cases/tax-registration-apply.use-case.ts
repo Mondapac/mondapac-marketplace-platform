@@ -213,9 +213,12 @@ export class TaxRegistrationApply extends UseCase<
       }
     }
 
-    // The answer in force is what an open report is about, so the change is the admin's answer to it.
+    // The answer in force is what an open report is about, so the change is the admin's answer to it. One
+    // sent after the draft was made stays open: the admin has not seen it.
     const report = inForce === periodId ? await openReportOf(taxRecords, market, sellerId) : null;
-    if (report !== null) {
+    const seenReport =
+      report !== null && report.createdAt.epochMilliseconds <= draft.createdAt.epochMilliseconds;
+    if (seenReport) {
       const closing =
         report.registered === draft.registered
           ? ({ status: 'recorded', refusal: null } as const)

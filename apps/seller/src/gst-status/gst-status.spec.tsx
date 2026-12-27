@@ -167,6 +167,26 @@ describe('the GST status page of the store owner (tax section PR 4.1)', () => {
     );
   });
 
+  it('explains a report the register accepted from a later day than the seller gave', () => {
+    const closedAt = open.createdAt;
+    const answer = { ...settled, registered: true, from: '2026-12-27' };
+    show({ answer, report: { ...open, status: 'matched', closedAt } });
+    expect(screen.getByText(copy.report.about['matched-later'])).toBeTruthy();
+    expect(screen.getByRole('link')).toBeTruthy();
+    cleanup();
+    show({ answer: { ...answer, from: '2026-12-20' }, report: { ...open, status: 'matched' } });
+    expect(screen.getByText(copy.report.about.matched)).toBeTruthy();
+    expect(screen.queryByRole('link')).toBeNull();
+  });
+
+  it('gives the address while nothing is confirmed, and says that a date has passed', () => {
+    show({ answer: { ...settled, state: 'not-checked' } });
+    expect(screen.getByRole('link', { name: /help@example\.com/ })).toBeTruthy();
+    cleanup();
+    show({ answer: { ...settled, state: 'differs', settleBy: '2020-01-08T05:00:00Z' } });
+    expect(screen.getByText(/It had to be settled by 7 Jan 2020/)).toBeTruthy();
+  });
+
   it.each(['no-document', 'document-unclear', 'other-status'] as const)(
     'says why a report was not accepted and offers a new one: %s',
     (refusal) => {

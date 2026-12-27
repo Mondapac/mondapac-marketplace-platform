@@ -7,6 +7,9 @@ export interface ReportForm {
   readonly from: string;
 }
 
+/** The first day the API takes. */
+export const EARLIEST_DAY = '1970-01-01';
+
 export const EMPTY_REPORT: ReportForm = { registered: null, from: '' };
 
 /** A changed status names the day it changed; the status in force, or a first "no", has no day. */
@@ -27,6 +30,7 @@ export function reportErrorsOf(
   }
   if (!asksDate(current, form.registered)) return {};
   if (!/^\d{4}-\d{2}-\d{2}$/.test(form.from)) return { from: 'date-missing' };
+  if (form.from < EARLIEST_DAY) return { from: 'date-wrong' };
   return form.from > today ? { from: 'date-future' } : {};
 }
 

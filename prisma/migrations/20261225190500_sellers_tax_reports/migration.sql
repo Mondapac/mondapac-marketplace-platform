@@ -1,5 +1,6 @@
 -- Tax section PR 4.1 (ADR-0073 decision 2.6): an approved seller reports a change of its own
--- indirect-tax registration. A new, empty table; no existing table is read or changed.
+-- indirect-tax registration. A new, empty table. Its foreign key locks
+-- sellers.seller_tax_profiles for a moment; no existing row is read or changed.
 SET lock_timeout = '5s';
 SET statement_timeout = '60s';
 

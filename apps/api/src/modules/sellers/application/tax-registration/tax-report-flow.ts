@@ -1,23 +1,16 @@
-import type {
-  CallContext,
-  Id,
-  IdGenerator,
-  MarketContext,
-  Result,
-  Temporal,
-} from '@mondapac/shared-kernel';
-import { err, ok } from '@mondapac/shared-kernel';
+import type { CallContext, Id, IdGenerator, MarketContext, Result } from '@mondapac/shared-kernel';
+import { err, ok, Temporal } from '@mondapac/shared-kernel';
 import type { AuditWriter } from '../../../../platform/audit/audit-writer';
 import type { OutboxWriter } from '../../../../platform/events/outbox-writer';
 import { TaxReportClosed } from '../../domain/audit';
 import type { IdentifierIndexKey } from '../../domain/business-identifier';
+import type { TaxRegistrationPeriod } from '../../domain/tax-registration';
 import type { TaxReport, TaxReportClosing } from '../../domain/tax-report';
 import type {
   AccessUnavailable,
   RequestThrottled,
   SellersUnavailable,
 } from '../draft/draft-support';
-import type { AdminFlagRepository } from '../ports/admin-flag.repository';
 import type { BusinessFileRevisionRepository } from '../ports/business-file-revision.repository';
 import type { TaxProfileRepository } from '../ports/tax-profile.repository';
 import type { TaxRegistrationStore } from '../ports/tax-registration.store';
@@ -26,7 +19,8 @@ import { taxProfileAggregateId } from './tax-profile-events';
 import { sameIndex } from './tax-standing';
 
 // What the use cases of a seller's own report share (ADR-0073 decision 2.6; tax section PR 4.1). Every
-// function runs in the open unit of its caller, under the seller file's lock.
+// function runs in the open unit of its caller. Sending, matching and an admin's change hold the seller
+// file's lock; taking back and turning down do not, and the version of the report decides who was first.
 
 export type TaxReportFailure =
   | { readonly code: 'access.denied' }
@@ -80,7 +74,6 @@ export interface MatchReportDependencies {
   readonly taxRecords: TaxRegistrationStore;
   readonly taxProfiles: TaxProfileRepository;
   readonly revisions: BusinessFileRevisionRepository;
-  readonly flags: AdminFlagRepository;
   readonly audit: AuditWriter;
   readonly outbox: OutboxWriter;
   readonly ids: IdGenerator;
@@ -89,7 +82,8 @@ export interface MatchReportDependencies {
 /**
  * The register has just answered about `index`: an open report that says the same takes effect. A
  * changed answer becomes a new period from this moment, never from an earlier day: what a past day
- * means for the orders placed since is an admin's decision (ADR-0073 decision 2.7). The standing of the
+ * means for the orders placed since is an admin's decision (ADR-0073 decision 2.7), and the admin card
+ * keeps showing the earlier day ({@link earlierStartOf}). The standing of the
  * period is written by the check itself, right after. Any other report stays open for an admin, also
  * when the periods do not allow the change. False: another unit wrote first.
  */
@@ -109,12 +103,12 @@ export async function applyMatchedReport(
   // The register was asked about another number than the approved one.
   if (approved === null || !sameIndex(approved.identifierIndex, index)) return true;
   const profile = await deps.taxProfiles.findBySellerId(market, sellerId);
-  if (profile === null) return true;
+  // A seller approved without an answer gets its first period from an admin, with evidence (2.6).
+  if (profile === null || profile.periods.length === 0) return true;
   let periodId: Id<'TaxRegistrationPeriod'> | null = null;
   if (profile.asOf(now)?.registeredForIndirectTax !== report.registered) {
-    const kind = profile.periods.length === 0 ? 'first' : 'change';
     const amended = profile.amend({
-      kind,
+      kind: 'change',
       periodId: deps.ids.next<'TaxRegistrationPeriod'>(),
       targetPeriodId: null,
       registeredForIndirectTax: report.registered,
@@ -127,17 +121,27 @@ export async function applyMatchedReport(
     if (!amended.ok) return true;
     if (!(await deps.taxProfiles.save(market, profile))) return false;
     await deps.outbox.append(context, profile.pendingEventsOf(taxProfileAggregateId(sellerId)));
-    if (kind === 'first') {
-      await deps.flags.clear(market, {
-        sellerId,
-        code: 'tax-registration-missing',
-        accountId: report.accountId,
-        now,
-      });
-    }
     periodId = amended.value.id;
   }
   return endReport(deps, context, report, { status: 'matched', refusal: null }, now, periodId);
+}
+
+/**
+ * The matched report whose day is before the period the register's answer started: nobody has decided about
+ * the days between. Null once an admin recorded the period in force, or when the days agree.
+ */
+export function earlierStartOf(
+  report: TaxReport | null,
+  period: TaxRegistrationPeriod | null,
+): TaxReport | null {
+  return report?.status === 'matched' &&
+    report.effectiveFromLocal !== null &&
+    period !== null &&
+    period.recordedBy.kind === 'seller' &&
+    period.registeredForIndirectTax === report.registered &&
+    Temporal.PlainDate.compare(report.effectiveFromLocal, period.effectiveFromLocal) < 0
+    ? report
+    : null;
 }
 
 /** A closed body: an object with no other key than `keys`. */

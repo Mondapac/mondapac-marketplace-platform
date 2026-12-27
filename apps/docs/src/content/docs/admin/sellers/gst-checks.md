@@ -55,7 +55,7 @@ The most urgent seller comes first: one without a date, such as a business numbe
 
 ## Settle a report from a seller
 
-The owner of a store reports a change in **Settings**, **GST status** of the seller panel. If the register shows the same status, the report is settled at once and you do not see it. Every other report waits for you.
+The owner of a store reports a change in **Settings**, **GST status** of the seller panel. If the register shows the same status, the report is settled at once. Every other report waits for you, and so does the first status of a seller who never gave one.
 
 1. Select the seller. **GST** says "The seller sent a GST report", with the status and the date the seller gave.
 2. Look for the document in the email of the seller.
@@ -63,7 +63,9 @@ The owner of a store reports a change in **Settings**, **GST status** of the sel
    - **The document shows it:** select **Review report**. The status and the date are filled in. Add the reason and the document, and save with your two-step code.
    - **There is no document, or it shows something else:** select **Turn down** and choose a reason. The seller reads the reason on its page **GST status** and can send a new report.
 
-If you record another status than the seller reported, the report ends too, and the seller reads that we recorded a different status.
+If you record another status than the seller reported, the report ends too, and the seller reads that our check showed a different status. A report the seller sends while you are recording stays open.
+
+When the register agrees with a report, the new status counts from the day it agreed. If the seller gave an earlier date, **GST** says "The seller gave an earlier start date". If a document shows that date, select **Fix start date**. This is not in the list of GST checks: you see it when you open the seller.
 
 ## A business number that is not active
 

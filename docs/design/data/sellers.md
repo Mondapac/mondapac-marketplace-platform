@@ -41,6 +41,7 @@ audit log. **V3** is not used (no snapshot of another module's record).
 | `sellers.store_profiles` | `StoreProfile` root and its published pointer | V1 owner record | Slice 1; pointer FK in 12 |
 | `sellers.shop_slugs` | `ShopSlug` | None: held or retired | Slice 2 |
 | `sellers.tax_registration_periods` | `TaxRegistrationPeriod` | V2 | Slice 3 |
+| `sellers.tax_reports` | `TaxReport`, what an approved seller says about its own registration | None: one open row per seller, closed rows are kept | Tax section 4.1 |
 | `sellers.register_checks` | `RegisterCheck`, one per file and identifier value | None: current result per value | Slice 4a |
 | `sellers.rate_counters` | Lookup quotas and rate limits (D 6.5, 7.7): per account, admin, origin, seller file and Market | None: transient counters | Slice 2 |
 | `sellers.business_file_revisions` | `BusinessFileRevision` | V1 revision | Slice 5 |
@@ -355,6 +356,7 @@ An admin's change of a registration (tax section PR 0.5) adds five tables, all u
 | `tax_registration_drafts` | The change a two-step code covers, with the profile version, the standing's version and the time of the last register check the admin saw: 30 minutes, one use, then deleted | `SELECT, INSERT, DELETE` |
 | `tax_registration_changes` | What was done: kind, periods, orders in the changed time, the reason sealed under the seller's key, the account. Never updated or deleted, for any role | `SELECT, INSERT` |
 | `tax_evidence_files` | One row per file: object key, sealed data key, hash, type, size. A row a change names is never deleted; only `purged_at` is set once, when its retention ends | `SELECT, INSERT, DELETE`, `UPDATE (change_id, purged_at)` |
+| `tax_reports` | What an approved seller says about its own registration (tax section 4.1): the answer, the day it gave, how it ended. No effect by itself. One open row per seller (`tax_reports_one_open_key`). Kept with the file: only approved sellers have rows, so the purge of abandoned applications never meets one, and it holds no direct identifier | `SELECT, INSERT`, `UPDATE (status, refusal, closed_at, version)` |
 | `buying_gate_states` (PR 0.6) | Per approved seller the reason the last sweep saw, or none, to know when to tell `search`. No direct identifier, but `not-registered` with a seller id says something of a sole trader: an erasure must clear `closed_reason` or drop the row | `SELECT, INSERT`, `UPDATE` of the state columns |
 
 - Half-open ranges: a period that ends at the instant the next one starts is accepted; an overlap
@@ -858,6 +860,7 @@ Aligned with D 11.1 as revised at G2 (slices P1 and P2, 7a-read, 7a-decide, 7a-a
 | 20 | Tax section 0.5 (D 11.11) | `sellers_tax_registration_evidence`, `sellers_tax_registration_validate` | `register_check_log`, `tax_registration_standings`, `tax_registration_drafts`, `tax_registration_changes`, `tax_evidence_files`; three nullable columns on `register_checks` (the answer counts only while `register_answer_at` is the time of the check, because an older node replaces a check without them) and two on `tax_registration_periods`; the no-overlap rule counts only periods that are not replaced; triggers that keep a replaced or started period, a change and its files; the grants of 3.7. No backfill. The second migration validates the CHECKs of the two existing tables. Down loses the changes, the evidence rows and the corrected periods |
 | 21 | Sign-up 1.5 | `sellers_setup_step_times` | Three nullable `timestamptz(6)` columns on `seller_files` (3.1), no default, no data change, no grant change |
 | 22 | Sign-up 2.4a (D 11.12) | `sellers_review_due_at` | One nullable `timestamptz(6)` column on `business_file_revisions` and one CHECK (`NOT VALID`, then validated); no backfill (null = no time was promised), no grant change, no index. Down loses the promised times |
+| 23 | Tax section 4.1 | `sellers_tax_reports` | `tax_reports` with its CHECKs, its partial unique index for the open row and its grants. No change to another table, no data change. Down drops the table and the reports in it |
 | — | Conditional | `sellers_area_open_notice` | The two columns of 3.1, only if the owner or Hadi accepts the "area open" mail (D 10), in the slice that builds it |
 
 No migration: P1, 4b, 7a-auto, 7b, 8, 9, 13, 15, 16, 17 and 19.
@@ -1116,6 +1119,7 @@ Erasure either clears `approved_revision_id` in the same unit that destroys the 
 | Store profile revisions | Kept (each was published; ADR-0009 decision 7) |
 | `register_check_log` | Kept with the file: it shows what the register answered and when. Refuses UPDATE and TRUNCATE for every role; goes with an abandoned file (10.2) |
 | `tax_evidence_files` | Unused after 24.5 hours; with a change, the Market's retention period after the period ended, then only the row stays |
+| `tax_reports` | As long as the seller file; an approved seller is kept |
 | Old `register_checks` rows of values no longer used | Kept: a sticky negative must survive for its value. Bounded by the quota |
 
 ## 11. Volume and jobs

@@ -37,7 +37,7 @@ import {
   taxUnavailable,
   type TaxChangeFailure,
 } from '../tax-registration/tax-change-flow';
-import { openReportOf } from '../tax-registration/tax-report-flow';
+import { earlierStartOf } from '../tax-registration/tax-report-flow';
 import { firstPeriodIdOf, taxHoldOf } from '../tax-registration/tax-standing';
 
 export interface TaxRegistrationReadInput {
@@ -123,10 +123,13 @@ export interface TaxRegistrationView {
   /** The seller's zone, in which a date is read; null before anything was sent in. */
   readonly zone: string | null;
   readonly answer: TaxAnswerView | null;
-  /** What the seller reported and nobody has settled; null when nothing waits. */
+  /**
+   * What the seller reported and nobody has settled, or a report the register agreed with whose day is
+   * before the period it started; null when nothing waits.
+   */
   readonly report: Pick<
     TaxReport,
-    'id' | 'registered' | 'effectiveFromLocal' | 'createdAt' | 'version'
+    'id' | 'registered' | 'effectiveFromLocal' | 'createdAt' | 'version' | 'status'
   > | null;
   /** Null for a seller that is not approved. */
   readonly buying: TaxBuyingView | null;
@@ -332,12 +335,13 @@ export class TaxRegistrationRead extends UseCase<
       sellerId,
       changes.map((change) => change.id),
     );
+    const latest = await taxRecords.latestReport(market, sellerId);
     return ok({
       sellerId,
       stage: approved !== null ? 'approved' : pending !== null ? 'application' : 'none',
       zone: revision?.operatingTimezone ?? null,
       answer,
-      report: await openReportOf(taxRecords, market, sellerId),
+      report: latest?.status === 'open' ? latest : earlierStartOf(latest, period),
       buying:
         approved === null
           ? null

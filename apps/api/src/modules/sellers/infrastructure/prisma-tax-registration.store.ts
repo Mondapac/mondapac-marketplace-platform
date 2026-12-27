@@ -381,7 +381,12 @@ export class PrismaTaxRegistrationStore implements TaxRegistrationStore {
   async latestReport(market: MarketContext, sellerId: Id<'Seller'>): Promise<TaxReport | null> {
     const row = await this.prisma.tx(market).sellersTaxReport.findFirst({
       where: { marketId: market.marketId, sellerId },
-      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      // An open one first, whatever the clocks of two nodes say.
+      orderBy: [
+        { closedAt: { sort: 'desc', nulls: 'first' } },
+        { createdAt: 'desc' },
+        { id: 'desc' },
+      ],
     });
     if (row === null) return null;
     return {

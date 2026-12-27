@@ -57,6 +57,7 @@ const cases = {
     },
   ],
   report: ['?v=report', async () => {}],
+  'report-matched': ['?v=report-matched', async () => {}],
   'report-read': ['?v=report&read', async () => {}],
   'report-review': ['?v=report', (page) => button(page, 'Review report').click()],
   'report-turn-down': ['?v=report', (page) => button(page, 'Turn down').click()],

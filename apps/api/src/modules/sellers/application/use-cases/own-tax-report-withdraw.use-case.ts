@@ -9,6 +9,7 @@ import { reserveRateLimits, sellerActorOf } from '../draft/draft-support';
 import type { RateCounterKeys } from '../ports/rate-counter-keys';
 import type { RateCounterRepository } from '../ports/rate-counter.repository';
 import type { TaxRegistrationStore } from '../ports/tax-registration.store';
+import { isActingAs } from '../service-areas/area-editor';
 import { logOutcome, taxUnavailable } from '../tax-registration/tax-change-flow';
 import {
   closedBody,
@@ -64,7 +65,7 @@ export class OwnTaxReportWithdraw extends UseCase<
     body: unknown,
   ): Promise<Result<void, TaxReportFailure>> {
     const owner = sellerActorOf(context);
-    if (owner === null) return err({ code: 'access.denied' });
+    if (owner === null || isActingAs(context.actor)) return err({ code: 'access.denied' });
     const reserved = await reserveRateLimits(this.deps, context, SAVE_LIMITS, owner.accountId);
     if (!reserved.ok) return reserved;
     const raw = closedBody(body, ['reportId', 'version']);

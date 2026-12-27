@@ -24,7 +24,6 @@ import type {
   SellersUnavailable,
 } from '../draft/draft-support';
 import type { FileNotFound } from '../draft/draft-view';
-import type { AdminFlagRepository } from '../ports/admin-flag.repository';
 import type { BusinessFileRevisionRepository } from '../ports/business-file-revision.repository';
 import type {
   BusinessIdentifierScheme,
@@ -83,7 +82,6 @@ export interface RegisterRelookupDependencies extends RegisterLookupDependencies
   readonly revisions: BusinessFileRevisionRepository;
   readonly taxRecords: TaxRegistrationStore;
   readonly taxControls: TaxControls;
-  readonly flags: AdminFlagRepository;
   readonly audit: AuditWriter;
   readonly outbox: OutboxWriter;
   readonly ids: IdGenerator;

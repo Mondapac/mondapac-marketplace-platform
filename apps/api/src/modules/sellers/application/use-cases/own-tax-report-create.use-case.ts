@@ -7,6 +7,7 @@ import { SAVE_LIMITS } from '../../domain/rate-limits';
 import { standingFor, standingStateOf } from '../../domain/tax-registration-standing';
 import { TAX_REPORTS_PER_DAY, checkTaxReport, type TaxReport } from '../../domain/tax-report';
 import { reserveRateLimits, sellerActorOf } from '../draft/draft-support';
+import { isActingAs } from '../service-areas/area-editor';
 import { reserveMarketBudget } from '../register/register-lookup';
 import {
   askAboutTarget,
@@ -102,7 +103,7 @@ export class OwnTaxReportCreate extends UseCase<
     body: unknown,
   ): Promise<Result<OwnTaxReportView, TaxReportFailure>> {
     const owner = sellerActorOf(context);
-    if (owner === null) return err({ code: 'access.denied' });
+    if (owner === null || isActingAs(context.actor)) return err({ code: 'access.denied' });
     const { sellerId, accountId } = owner;
     const reserved = await reserveRateLimits(this.deps, context, SAVE_LIMITS, accountId);
     if (!reserved.ok) return reserved;
@@ -114,15 +115,23 @@ export class OwnTaxReportCreate extends UseCase<
       );
       if (!sent.ok) return sent;
       await this.askRegister(context, sellerId, accountId);
-      const { market } = context;
-      const now = await this.deps.unitOfWork.run(
+      return ok(ownReportView((await this.reread(context, sellerId)) ?? sent.value));
+    } catch (error) {
+      return taxUnavailable(context, 'report-failed', error);
+    }
+  }
+
+  /** What became of the report; null when that cannot be read: it is stored all the same. */
+  private async reread({ market }: CallContext, sellerId: Id<'Seller'>): Promise<TaxReport | null> {
+    try {
+      const read = await this.deps.unitOfWork.run(
         market,
         async () => ok(await this.deps.taxRecords.latestReport(market, sellerId)),
         { readOnly: true },
       );
-      return ok(ownReportView((now.ok ? now.value : null) ?? sent.value));
-    } catch (error) {
-      return taxUnavailable(context, 'report-failed', error);
+      return read.ok ? read.value : null;
+    } catch {
+      return null;
     }
   }
 

@@ -39,9 +39,10 @@ export function TaxReportNotice({
   const locale = useLocale();
   const instant = useInstant();
   const [turning, setTurning] = useState(false);
+  const matched = report.status === 'matched';
   const said = status(report.registered ? 'registered' : 'not-registered');
   return (
-    <Banner tone="attention" title={t('title')}>
+    <Banner tone="attention" title={t(matched ? 'matched-title' : 'title')}>
       <p className="m-0">
         {report.effectiveFrom === null
           ? t('says', { status: said, sent: instant(report.createdAt) })
@@ -51,15 +52,19 @@ export function TaxReportNotice({
               sent: instant(report.createdAt),
             })}
       </p>
-      <p className="m-0">{t(onReview === undefined ? 'body-other' : 'body')}</p>
+      <p className="m-0">
+        {t(matched ? 'matched-body' : onReview === undefined ? 'body-other' : 'body')}
+      </p>
       {onReview === undefined ? null : (
         <div className="mt-3 flex flex-wrap gap-2">
           <Button variant="secondary" onClick={onReview}>
-            {t('review')}
+            {t(matched ? 'fix' : 'review')}
           </Button>
-          <Button variant="secondary" onClick={() => setTurning(true)}>
-            {t('turn-down')}
-          </Button>
+          {matched ? null : (
+            <Button variant="secondary" onClick={() => setTurning(true)}>
+              {t('turn-down')}
+            </Button>
+          )}
         </div>
       )}
       {turning ? (
