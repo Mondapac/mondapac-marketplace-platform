@@ -28,11 +28,9 @@ import type { AreaWaitingEntryId } from '../ports/area-waiting';
 import type { RateCounter, RateCounterRepository } from '../ports/rate-counter.repository';
 import type { DraftServiceArea } from '../ports/seller-market-formats';
 import { InMemoryAreaWaitingStore } from '../testing/in-memory-area-waiting-store';
-import {
-  ConfirmAreaWaiting,
-  LeaveAreaWaiting,
-  ViewAreaWaiting,
-} from './area-waiting-link.use-case';
+import { ConfirmAreaWaiting } from './confirm-area-waiting.use-case';
+import { LeaveAreaWaiting } from './leave-area-waiting.use-case';
+import { ViewAreaWaiting } from './view-area-waiting.use-case';
 import { NotifyOpenedAreas } from './notify-opened-areas.use-case';
 import { PurgeAreaWaiting } from './purge-area-waiting.use-case';
 import { RequestAreaWaiting } from './request-area-waiting.use-case';

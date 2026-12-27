@@ -469,11 +469,9 @@ import {
   AREA_WAITING_STORE,
   type AreaWaitingStore,
 } from './application/ports/area-waiting';
-import {
-  ConfirmAreaWaiting,
-  LeaveAreaWaiting,
-  ViewAreaWaiting,
-} from './application/use-cases/area-waiting-link.use-case';
+import { ConfirmAreaWaiting } from './application/use-cases/confirm-area-waiting.use-case';
+import { LeaveAreaWaiting } from './application/use-cases/leave-area-waiting.use-case';
+import { ViewAreaWaiting } from './application/use-cases/view-area-waiting.use-case';
 import { NotifyOpenedAreas } from './application/use-cases/notify-opened-areas.use-case';
 import { PurgeAreaWaiting } from './application/use-cases/purge-area-waiting.use-case';
 import { RequestAreaWaiting } from './application/use-cases/request-area-waiting.use-case';

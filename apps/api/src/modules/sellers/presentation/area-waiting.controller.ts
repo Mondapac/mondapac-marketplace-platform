@@ -30,11 +30,9 @@ import { RoutePopulation } from '../../../platform/call-context/route-population
 import { clientAddressFrom } from '../../../platform/http/client-address';
 import { clientOriginOf } from '../../../platform/rate-limit/client-origin';
 import { RateLimit } from '../../../platform/rate-limit/rate-limit.decorator';
-import {
-  ConfirmAreaWaiting,
-  LeaveAreaWaiting,
-  ViewAreaWaiting,
-} from '../application/use-cases/area-waiting-link.use-case';
+import { ConfirmAreaWaiting } from '../application/use-cases/confirm-area-waiting.use-case';
+import { LeaveAreaWaiting } from '../application/use-cases/leave-area-waiting.use-case';
+import { ViewAreaWaiting } from '../application/use-cases/view-area-waiting.use-case';
 import { RequestAreaWaiting } from '../application/use-cases/request-area-waiting.use-case';
 import { AREA_WAITING_CONSENT_VERSIONS } from '../domain/area-waiting';
 import { SellersErrorBody } from './my-file.dto';
