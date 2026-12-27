@@ -91,7 +91,7 @@ export function ownTaxExportRows(
       ? []
       : [
           line(
-            'Tax charged on deliveries while not registered (in no total)',
+            'Tax charged on deliveries while not registered or not known (in no total)',
             null,
             charged,
             'ask the tax adviser',

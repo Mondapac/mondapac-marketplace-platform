@@ -48,11 +48,16 @@ export async function selectSellerTax(
   const read = await readSellerTax(deps, context, scope.period.range, scope.currency);
   if (read.history !== 'complete') return ok({ ...scope, history: read.history, rows: [] });
   // A search or an order by name without every name would hide or misplace sellers: it is refused.
-  const names =
-    filter.q !== null || sort === 'name'
-      ? await deps.labels.approvedStoreNames(context)
-      : new Map<string, string>();
-  if (names === null) return err({ code: 'access.unavailable' });
+  const names = new Map<Id<'Seller'>, string>();
+  if (filter.q !== null || sort === 'name') {
+    const approved = await deps.labels.approvedStoreNames(context);
+    if (approved === null) return err({ code: 'access.unavailable' });
+    // A seller without an approved name is shown, so also found, by the name on its file.
+    const others = distinct(read.rows).filter((id) => !approved.has(id));
+    for (const source of [approved, await deps.labels.storeNames(context, others)]) {
+      for (const [id, name] of source) names.set(id, name);
+    }
+  }
   return ok({
     ...scope,
     history: read.history,

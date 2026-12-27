@@ -2,6 +2,7 @@ import { parseMarketDay } from './facts';
 import type { OwnTaxCostGroup, OwnTaxSupplyGroup } from './own-tax';
 import { ownTaxExportRows, OWN_TAX_HEADER } from './own-tax-export';
 import {
+  hasFiguresWhileNotRegistered,
   OWN_TAX_TOPICS,
   ownIncomeOf,
   ownTaxFigures,
@@ -176,6 +177,39 @@ describe('the figures of Mondapac`s own tax', () => {
     expect(figures({ supplies: [supply({})] }).deliveryTaxWhileNotRegistered).toBe(0n);
   });
 
+  it('says so too of a sale without a status, but only outside the registered days', () => {
+    const unknown = supply({
+      supply: 'delivery',
+      status: 'unknown',
+      items: 2,
+      net: 500n,
+      tax: 50n,
+    });
+    const inside = { ...unknown, items: 1, net: 300n, tax: 30n };
+    // Partly registered: 30 counts, and the other 20 is in no row.
+    expect(figures({ supplies: [unknown], suppliesWhileRegistered: [inside] })).toMatchObject({
+      ...{ deliveryTaxWhileNotRegistered: 20n, incomplete: true, totals: { collected: 30n } },
+    });
+    // Not registered on any day.
+    expect(figures({ supplies: [unknown] }).deliveryTaxWhileNotRegistered).toBe(50n);
+    expect(hasFiguresWhileNotRegistered([unknown])).toBe(true);
+    const refund = supply({ supply: 'commission-refund', status: 'unknown' });
+    expect(hasFiguresWhileNotRegistered([refund])).toBe(true);
+    expect(figures({ supplies: [refund] }).rows[0]).toMatchObject({ tax: null, missing: 1 });
+    expect(hasFiguresWhileNotRegistered([supply({ status: 'not-registered', tax: 0n })])).toBe(
+      false,
+    );
+  });
+
+  it('claims no refund while a sale has no tax on record', () => {
+    const costs = [cost({ amount: 4_400n, tax: 400n })];
+    const supplies = [supply({}), supply({ taxRecorded: false, tax: 0n })];
+    expect(figures({ supplies, costs }).totals).toEqual({
+      ...{ collected: 100n, paid: 400n, toPay: null },
+    });
+    expect(figures({ supplies: [supply({})], costs }).totals?.toPay).toBe(-300n);
+  });
+
   it('warns of unknown fees and of fees in another currency, which are in no amount', () => {
     const answer = figures({ ordersWithUnknownFees: 2, costs: [cost({ currency: 'XXX' })] });
     expect(answer).toMatchObject({
@@ -274,7 +308,7 @@ describe('the file of Mondapac`s own tax', () => {
     const taxes = new Map(rows.map((line) => [line[0], line[5]]));
     expect(Object.fromEntries(taxes)).toMatchObject({
       'Commission, after refunds': -20,
-      'Tax charged on deliveries while not registered (in no total)': 30,
+      'Tax charged on deliveries while not registered or not known (in no total)': 30,
     });
     expect(rows.at(-1)?.slice(1, 3)).toEqual([range.from, range.to]);
   });

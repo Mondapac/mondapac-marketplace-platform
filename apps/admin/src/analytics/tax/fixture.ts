@@ -26,9 +26,9 @@ export const REFUND_FIGURES: OwnTaxFigures = {
   counted: [{ from: '2026-11-01', to: '2026-12-27' }],
   rows: OWN_FIGURES.rows.map((row) =>
     row.id === 'fees'
-      ? { ...row, tax: '0', net: '0' }
+      ? { ...row, tax: '0', net: '0', missing: 3 }
       : row.id === 'delivery'
-        ? { ...row, tax: '-306000', missing: 3 }
+        ? { ...row, net: '-3060000', tax: '-306000' }
         : row,
   ),
   totals: { collected: '306000', paid: '312000', toPay: '-6000' },

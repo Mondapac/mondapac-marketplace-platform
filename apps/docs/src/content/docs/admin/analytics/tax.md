@@ -32,7 +32,7 @@ What this card shows depends on Mondapac's own GST status, which is recorded in 
 | Status | What you see |
 | --- | --- |
 | Registered | The GST collected, the GST paid on costs, and what is left to pay |
-| Not registered | The income of the last 12 months beside the limit at which Mondapac must register. A warning shows when it comes close. When the period also holds refunds of orders from while Mondapac was registered, their GST is below it |
+| Not registered | The income of the last 12 months beside the limit at which Mondapac must register. A warning shows when it comes close. When the period also holds refunds of orders from while Mondapac was registered, or from when its status was not recorded, they are below it |
 | Not set | No figure, and a link to **Tax settings** |
 
 While Mondapac is registered, the table has these rows:
@@ -44,13 +44,13 @@ While Mondapac is registered, the table has these rows:
 | **Courier invoices** | The invoices of the couriers. Their GST is claimed back |
 | **Card and dispute fees** | What Stripe kept for card payments and disputes. Its GST is claimed back |
 
-**GST to pay** is the GST of the first two rows less the GST of the last two. When costs hold more GST than sales, the page says **GST refund due**. When nothing is known of the sales or of the costs, or when a refund would come out while a row is still unknown, the page says **Unknown** instead of an amount.
+**GST to pay** is the GST of the first two rows less the GST of the last two. When costs hold more GST than sales, the page says **GST refund due**. When nothing is known of the sales or of the costs, or when a refund would come out while GST of some sales is still unknown, the page says **Unknown** instead of an amount.
 
 For example, a quarter with $6,120.00 GST on commission and $1,840.00 on delivery collected $7,960.00. Courier invoices and card fees held $3,839.60. The GST to pay is $4,120.40.
 
 A sale counts on the day it was paid. A refund counts on the day it was made, also when the sale was in an earlier period. An invoice counts on its own date. So the amounts can differ from **Net revenue** on the Finance page.
 
-GST that was charged on deliveries while Mondapac was not registered has its own line and is in no total. Ask your tax adviser what to do with it. In the income of 12 months it counts as income.
+GST that was charged on deliveries while Mondapac was not registered, or while its status was not recorded, has its own line and is in no total. Ask your tax adviser what to do with it. In the income of 12 months it counts as income.
 
 ## Sellers' GST
 

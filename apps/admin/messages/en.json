@@ -1525,7 +1525,7 @@
           "documents": "{count, plural, one {# record has} other {# records have}} no saved GST.",
           "fees": "The card fees of {count, plural, one {# order} other {# orders}} are not known yet.",
           "currencies": "{count, plural, one {# fee was} other {# fees were}} taken in another currency.",
-          "charged": "GST of {amount} was charged on deliveries while Mondapac was not registered. Ask your tax adviser."
+          "charged": "GST of {amount} was charged on deliveries while Mondapac was not registered, or its status is not known. Ask your tax adviser."
         },
         "not-set": {
           "title": "Mondapac’s GST status is not set",
@@ -1539,7 +1539,7 @@
           "refunded": "{amount} was refunded and is not taken off.",
           "near": "Close to the {limit} GST limit. Talk to your tax adviser.",
           "over": "Over the {limit} GST limit. Talk to your tax adviser.",
-          "still-counts": "This period also holds amounts of orders from while Mondapac was registered.",
+          "still-counts": "This period also holds refunds of orders from while Mondapac was registered, or from when its status is not known.",
           "note": "Estimate from platform records only. Not tax advice. Your tax adviser confirms which income counts toward the limit."
         }
       },

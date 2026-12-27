@@ -56,7 +56,7 @@ export class OwnTaxTotalsBody {
     type: String,
     nullable: true,
     description:
-      'Negative: a refund is due. Null while a side is not known, or while a refund would come out with a row still unknown.',
+      'Negative: a refund is due. Null while a side is not known, or while a refund would come out with a row still unknown or a sale without its tax.',
   })
   toPay!: string | null;
 }
@@ -83,7 +83,7 @@ export class OwnTaxFiguresBody {
   @ApiProperty() feesInOtherCurrencies!: number;
   @ApiProperty({
     description:
-      'Tax saved on deliveries of orders placed while Mondapac was not registered, less refunds: in no total.',
+      'Tax saved on deliveries of orders placed while Mondapac was not registered, or nobody knows it, less refunds: in no total.',
   })
   deliveryTaxWhileNotRegistered!: string;
 }

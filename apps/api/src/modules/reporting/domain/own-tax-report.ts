@@ -85,7 +85,7 @@ export interface OwnTaxTotals {
   readonly paid: bigint | null;
   /**
    * Below zero: a refund is due. Null while a side is not known, and while a refund would come out with
-   * a row still unknown: Mondapac would claim back what it may owe.
+   * a row still unknown or a sale without its tax: Mondapac would claim back what it may owe.
    */
   readonly toPay: bigint | null;
 }
@@ -103,8 +103,8 @@ export interface OwnTaxFigures {
   /** Fees taken in another currency: they are not in the amounts. */
   readonly feesInOtherCurrencies: number;
   /**
-   * The tax saved on deliveries of orders placed while Mondapac was not registered, less what refunds gave
-   * back: whether it is owed is a question for the adviser, so it is in no total.
+   * The tax saved on deliveries of orders placed while Mondapac was not registered, or nobody knows it,
+   * less what refunds gave back: whether it is owed is a question for the adviser, so it is in no total.
    */
   readonly deliveryTaxWhileNotRegistered: bigint;
 }
@@ -141,19 +141,39 @@ function countedSupplies(input: OwnTaxInput): readonly OwnTaxSupplyGroup[] {
   ];
 }
 
-const deliveryTaxWhileNotRegistered = (supplies: readonly OwnTaxSupplyGroup[]): bigint =>
-  supplies.reduce((all, { supply, status, tax }) => {
-    if (status !== 'not-registered') return all;
-    return supply === 'delivery' ? all + tax : supply === 'delivery-refund' ? all - tax : all;
-  }, 0n);
+/**
+ * The saved delivery tax that no row counts: of orders placed while Mondapac was not registered, less
+ * what refunds gave back, and of sales without a status outside the registered days.
+ */
+const deliveryTaxWhileNotRegistered = (
+  supplies: readonly OwnTaxSupplyGroup[],
+  whileRegistered: readonly OwnTaxSupplyGroup[],
+): bigint => {
+  const taxOf = (
+    groups: readonly OwnTaxSupplyGroup[],
+    supply: OwnTaxSupply,
+    status: OwnTaxSupplyGroup['status'],
+  ) =>
+    groups.reduce(
+      (all, group) => (group.supply === supply && group.status === status ? all + group.tax : all),
+      0n,
+    );
+  return (
+    taxOf(supplies, 'delivery', 'not-registered') -
+    taxOf(supplies, 'delivery-refund', 'not-registered') +
+    taxOf(supplies, 'delivery', 'unknown') -
+    taxOf(whileRegistered, 'delivery', 'unknown')
+  );
+};
 
 /**
  * Whether a range in which Mondapac was not registered has figures all the same: refunds of orders from
- * while it was, or a delivery tax that was charged.
+ * while it was, or of orders nobody knows it of, or a delivery tax that was charged.
  */
 export const hasFiguresWhileNotRegistered = (supplies: readonly OwnTaxSupplyGroup[]): boolean =>
-  supplies.some(({ status }) => status === 'registered') ||
-  deliveryTaxWhileNotRegistered(supplies) !== 0n;
+  supplies.some(
+    ({ status, supply }) => status === 'registered' || (status === 'unknown' && isRefund(supply)),
+  ) || deliveryTaxWhileNotRegistered(supplies, []) !== 0n;
 
 /**
  * The table and its totals. For a range without a registered day, `suppliesWhileRegistered` and `costs`
@@ -202,7 +222,7 @@ export function ownTaxFigures(input: OwnTaxInput): OwnTaxFigures {
     bought('courier-invoices'),
     bought('fees'),
   ];
-  const charged = deliveryTaxWhileNotRegistered(input.supplies);
+  const charged = deliveryTaxWhileNotRegistered(input.supplies, input.suppliesWhileRegistered);
   const waiting = rows.filter(({ waitsForAdviser }) => waitsForAdviser).length;
   const feesInOtherCurrencies = costs.reduce(
     (all, group) => all + (group.currency === currency ? 0 : group.documents),
@@ -234,7 +254,13 @@ function ownTaxTotals(rows: readonly OwnTaxRow[]): OwnTaxTotals | null {
   if (collected === null && costs === null) return null;
   const paid = costs === null ? null : -costs;
   const toPay = collected === null || paid === null ? null : collected - paid;
-  const isUnsure = toPay !== null && toPay < 0n && rows.some(({ tax }) => tax === null);
+  const isUnsure =
+    toPay !== null &&
+    toPay < 0n &&
+    rows.some(
+      ({ id, tax, missing }) =>
+        tax === null || (missing > 0 && (id === 'commission' || id === 'delivery')),
+    );
   return { collected, paid, toPay: isUnsure ? null : toPay };
 }
 
