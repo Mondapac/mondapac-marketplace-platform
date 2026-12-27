@@ -243,10 +243,29 @@ export async function bookCarrierDelivery(
   const { market } = context;
   const dropoffArea = await serviceAreaOrUnreadable(deps, context, dropoff.stop.postcode);
   if (dropoffArea === UNREADABLE) return err(UNAVAILABLE);
-  // With no fleet on for the Market nothing is read; the pickup is read below.
+  // No fleet can take the order now. One that was asked before and never answered may hold a booking all
+  // the same, whatever it can take now: then nobody may send a second courier.
+  const noCarrier = async (): Promise<Result<'no-carrier' | 'unknown', typeof UNAVAILABLE>> => {
+    const asked = await deps.unitOfWork.run(
+      market,
+      async () => ok(await deps.bookings.findAttempt(market, sellerOrderId)),
+      { readOnly: true },
+    );
+    if (!asked.ok) return err(UNAVAILABLE);
+    if (asked.value === null) {
+      log(context, 'shipping.carrier-booking', { outcome: 'no-carrier', sellerOrderId });
+      return ok('no-carrier');
+    }
+    log(context, 'shipping.carrier-booking', {
+      outcome: 'unknown',
+      fleet: asked.value,
+      sellerOrderId,
+    });
+    return ok('unknown');
+  };
+  // With no fleet on for the Market nothing else is read; the pickup is read below.
   if (!deps.fleets.all().some((gateway) => gateway.capabilities(market) !== null)) {
-    log(context, 'shipping.carrier-booking', { outcome: 'no-carrier', sellerOrderId });
-    return ok('no-carrier');
+    return noCarrier();
   }
   const existing = await deps.unitOfWork.run(
     market,
@@ -295,23 +314,7 @@ export async function bookCarrierDelivery(
   const capable = await capableFleets(deps, context, need, limits);
   if (capable === UNREADABLE) return err(UNAVAILABLE);
   if (capable.length === 0) {
-    // A fleet that was asked before and never answered may hold a booking, whatever it can take now.
-    const asked = await deps.unitOfWork.run(
-      market,
-      async () => ok(await deps.bookings.findAttempt(market, sellerOrderId)),
-      { readOnly: true },
-    );
-    if (!asked.ok) return err(UNAVAILABLE);
-    if (asked.value !== null) {
-      log(context, 'shipping.carrier-booking', {
-        outcome: 'unknown',
-        fleet: asked.value,
-        sellerOrderId,
-      });
-      return ok('unknown');
-    }
-    log(context, 'shipping.carrier-booking', { outcome: 'no-carrier', sellerOrderId });
-    return ok('no-carrier');
+    return noCarrier();
   }
 
   // The old booking is closed first: a failed delivery is dropped at its fleet (a fleet that says
