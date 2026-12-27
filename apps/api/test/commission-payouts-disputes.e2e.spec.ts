@@ -724,6 +724,7 @@ describe.each(TEST_MARKETS)('disputes over HTTP in market %s', (code) => {
           reason: 'no-key',
           lastRunAt: null,
           daysMissing: 31,
+          daysLost: 0,
           truncated: false,
           openCount: 1,
           openAmounts: [money(5n)],
@@ -792,19 +793,27 @@ describe.each(TEST_MARKETS)('disputes over HTTP in market %s', (code) => {
         const answer = await response;
         return [answer.status, (answer.body as { code: string }).code];
       };
-      expect(await refused(call('post', 'admin', CLOSE, session, reason))).toEqual([
-        403,
-        'second-factor.required',
-      ]);
-      prove('commission-payouts.money-check.close');
       expect(
         await refused(call('post', 'admin', CLOSE, { cookie: session.cookie }, reason)),
       ).toEqual([403, 'request.csrf']);
       expect(
         await refused(call('post', 'admin', CLOSE, session, { ...reason, note: 'x' })),
       ).toEqual([400, 'validation.failed']);
+      // The code is for this one difference: the use case checks it and names what it is asked for.
+      const actionKey = 'commission-payouts.money-check.close';
+      next = err({ code: 'second-factor.required', actionKey, subject: DIFFERENCE });
+      const asked = await call('post', 'admin', CLOSE, session, reason);
+      expect([asked.status, asked.body]).toEqual([
+        403,
+        {
+          statusCode: 403,
+          code: 'second-factor.required',
+          details: { actionKey, subject: DIFFERENCE },
+        },
+      ]);
+      calls.length = 0;
+      next = ok({ differenceId: DIFFERENCE, reason: 'expected', closedAt: START });
       // Who may read is the use cases' own rule: their gate is tested in admin-money-check-flow.spec.
-      expect(calls).toEqual([]);
       const closed = await call('post', 'admin', CLOSE, session, reason);
       expect([closed.status, closed.body]).toEqual([
         200,
@@ -819,7 +828,6 @@ describe.each(TEST_MARKETS)('disputes over HTTP in market %s', (code) => {
         ['access.denied', 403],
       ] as const) {
         next = err({ code: code_ });
-        prove('commission-payouts.money-check.close');
         expect(await refused(call('post', 'admin', CLOSE, session, reason))).toEqual([
           status,
           code_,

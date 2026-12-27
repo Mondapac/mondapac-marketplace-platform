@@ -90,7 +90,11 @@ export function DifferencesTable({
       corner: true,
       cell: (row) => <StatusBadge status={row.status} />,
     },
-    { id: 'check', header: tl('col.check'), cell: (row) => text.check(row.check) },
+    {
+      id: 'check',
+      header: tl('col.check'),
+      cell: (row) => <span className="whitespace-nowrap">{text.check(row.check)}</span>,
+    },
     {
       id: 'amount',
       header: tl('col.amount'),

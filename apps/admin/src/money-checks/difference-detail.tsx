@@ -90,7 +90,9 @@ export function DifferenceDetailView({
       <span className="flex flex-wrap items-baseline gap-x-2">
         <span className="font-medium tabular-nums">{money(value)}</span>
         {value.state === null ? null : (
-          <span className="text-sm text-fg-muted">{t('detail.state', { state: value.state })}</span>
+          <span className="text-sm text-fg-muted">
+            {t('detail.state', { state: text.state(value.state) })}
+          </span>
         )}
       </span>
     );

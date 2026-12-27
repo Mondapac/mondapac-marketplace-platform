@@ -48,6 +48,7 @@ const check = (over: Partial<MoneyCheck> = {}): MoneyCheck => ({
   reason: null,
   lastRunAt: '2026-12-26T17:10:00.000Z',
   daysMissing: 0,
+  daysLost: 0,
   truncated: false,
   openCount: 0,
   openAmounts: [],
@@ -172,8 +173,8 @@ describe('Money checks: the checks', () => {
         check({
           check: 'stripe-fees',
           state: 'days-missing',
-          reason: 'out-of-time',
           daysMissing: 2,
+          daysLost: 1,
         }),
         check({ check: 'seller-ledger', state: 'not-run', reason: 'not-started', lastRunAt: null }),
         check({ check: 'store-credit', truncated: true }),
@@ -183,21 +184,23 @@ describe('Money checks: the checks', () => {
     const rows = within(checksTable()).getAllByRole('row').slice(1);
     const cells = rows.map((entry) => entry.textContent ?? '');
     expect(cells.filter((text) => text.includes('Match'))).toHaveLength(1);
-    expect(cells[0]).toContain('Orders with Stripe charges');
+    expect(cells[0]).toContain('Paid orders with the money Stripe charged');
     expect(cells[0]).toContain('Match');
     expect(cells[1]).toContain('1 difference, $22.50');
     expect(cells[2]).toContain('Not run');
     expect(cells[2]).toContain('Stripe did not answer');
     expect(cells[3]).toContain('2 days not checked');
+    expect(cells[3]).toContain('We try them again every hour');
+    expect(cells[3]).toContain('1 of them is too old');
     expect(cells[4]).toContain('Never');
     expect(cells[4]).toContain('Not run');
     expect(cells[5]).toContain('more differences than the list holds');
     expect(cells[6]).toContain('Not run');
     expect(
       within(checksTable())
-        .getByRole('link', { name: '1 difference, $22.50' })
+        .getByRole('link', { name: 'Show Refunds: 1 difference, $22.50' })
         .getAttribute('href'),
-    ).toBe('/money-checks?check=refunds');
+    ).toBe('/money-checks?check=refunds#money-differences');
   });
 
   it('shows open differences also beside a check that did not run, in every currency', () => {
@@ -347,6 +350,9 @@ describe('Money checks: closing a difference', () => {
     expect(
       within(dialog).getByText(/It changes no amount and releases no payout hold/),
     ).toBeTruthy();
+    expect(within(dialog).getByText(/You cannot open it again/)).toBeTruthy();
+    // The amount and the seller, to see that it is the right one.
+    expect(within(dialog).getByText(`$22.50, ${STORE}`)).toBeTruthy();
     fireEvent.change(within(dialog).getByLabelText('Reason'), { target: { value: 'expected' } });
     const before = listUrls().length;
     fireEvent.click(submit);
@@ -420,7 +426,7 @@ describe('Money checks: one difference', () => {
     show(detail());
     expect(screen.getByRole('heading', { level: 1, name: 'Missing at Stripe' })).toBeTruthy();
     expect(screen.getByText('Not there')).toBeTruthy();
-    expect(screen.getByText('State: paid')).toBeTruthy();
+    expect(screen.getByText('State: Paid')).toBeTruthy();
     expect(screen.getByText('tr_1AbCdEf')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Payout 00000020' }).getAttribute('href')).toBe(
       `/payouts/${id(20)}`,

@@ -27,9 +27,9 @@ Every night Mondapac compares its own records with Stripe, and its own books wit
 | **Refunds** | Our refunds with the refunds at Stripe |
 | **Seller transfers** | Payouts to sellers with the transfers at Stripe |
 | **Stripe fees** | The fees we stored with the fees Stripe took |
-| **Seller ledger** | What each payout took for its orders with the seller ledger and the main journal |
-| **Store credit** | Every wallet balance with the credit book |
-| **Commission rewards** | What each reward gave with its entries |
+| **Seller ledger** | What each payout took for its orders with the seller's balance and our main books |
+| **Store credit** | Every wallet balance with the credit history |
+| **Commission rewards** | What each reward gave with its records |
 
 The work starts at three o'clock at night, in the time zone of the market. The first four checks read Stripe in test mode only. With live keys they say **Not run**.
 
@@ -40,7 +40,7 @@ The work starts at three o'clock at night, in the time zone of the market. The f
 | **Match** | Last night's check ran and nothing is open |
 | **1 difference, $22.50** | One difference is open, and how much money it is about. Select it to see only the differences of that check |
 | **Not run** | Last night has no answer. The reason is below it. This never means that the money agrees |
-| **2 days not checked** | Last night's check ran, but older days have no answer yet |
+| **2 days not checked** | Last night's check ran, but older days have no answer. We try them again every hour for a month. After that a day is too old for the check: compare it by hand in the Stripe Dashboard. The check then does not say **Match** again |
 
 A check that did not run is tried again every hour.
 
@@ -59,7 +59,7 @@ Close a difference when you know the cause and nothing more will change.
 
 1. Select **Close difference**. In the list, it is **Close…** in the **Actions** menu of the row.
 2. Choose the **Reason**.
-3. Select **Close difference** and enter your two-step code.
+3. Select **Close difference** and enter your two-step code. The code opens this one difference only.
 
 Closing changes no amount. You cannot open the difference again, and we do not report the same two figures again. If the figures change, you get a new difference.
 

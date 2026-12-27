@@ -21,9 +21,12 @@ export class WalletCreditBooks implements CreditBooks {
   ): Promise<BookAnswer | 'unavailable'> {
     const result = await this.wallet.compareBooks(context, { deadline });
     if (!result.ok) return 'unavailable';
-    const { currency, mismatches, journalsRead, complete } = result.value;
+    const { currency, mismatches, journalsRead, complete, stopped } = result.value;
     // Nothing found in a part of the books says nothing about the rest.
-    if (!complete && mismatches.length === 0) return { state: 'not-run', reason: 'too-many' };
+    if (!complete && mismatches.length === 0) {
+      const reason = stopped === 'unreadable' ? 'books-unavailable' : (stopped ?? 'too-many');
+      return { state: 'not-run', reason };
+    }
     // Amounts without a currency cannot be stored: the Market has no wallet settings any more.
     if (currency === null) {
       return mismatches.length === 0

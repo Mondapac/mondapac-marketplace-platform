@@ -20,7 +20,7 @@ import type { BookAnswer, BookPage } from './ports/money-books';
 // book, and what each commission reward has given with its entries. Stripe is not asked, so they are a
 // job of their own: a silent Stripe never keeps them from running. They correct and hold nothing.
 
-/** No page is read after this: the job's lock ends at ten minutes. */
+/** No page is read after this: the job's lock ends at ten minutes. Each check gets its share of it. */
 const READ_FOR = Temporal.Duration.from({ minutes: 8 });
 /** Rows read by one statement. */
 export const BOOK_PAGE = 1000;
@@ -169,14 +169,20 @@ export async function checkBooks(
     fresh: 0,
     failed: 0,
   };
-  const pass: Pass = { deps, context, night, zone, deadline: now.add(READ_FOR), summary };
+  const end = now.add(READ_FOR);
   const coverage = await deps.unitOfWork.run<Coverage, never>(
     market,
     async () => ok(await deps.moneyChecks.coverage(market)),
     { readOnly: true },
   );
   if (!coverage.ok) return err({ code: 'commission-payouts.money-books-failed' });
-  for (const check of dueBooks(night, coverage.value)) {
+  const due = dueBooks(night, coverage.value);
+  for (const [index, check] of due.entries()) {
+    // One long book never takes the time of the others; what a short one leaves goes to the next.
+    const from = deps.clock.now();
+    const left = Math.max(0, end.epochMilliseconds - from.epochMilliseconds);
+    const deadline = from.add({ milliseconds: Math.floor(left / (due.length - index)) });
+    const pass: Pass = { deps, context, night, zone, deadline, summary };
     try {
       await checkBook(pass, check);
     } catch (failure) {

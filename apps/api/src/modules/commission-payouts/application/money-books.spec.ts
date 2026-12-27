@@ -48,7 +48,7 @@ describe.each([['AU'], ['ZZ']] as const)('the nightly book checks in market %s',
     security = new RecordingSecurityEvents();
     ledger = () => EMPTY;
     asked = [];
-    credit = { currency, mismatches: [], journalsRead: 4, complete: true };
+    credit = { currency, mismatches: [], journalsRead: 4, complete: true, stopped: null };
     const books: MoneyBooksReader = {
       payouts: async (target, after, page, limit) => {
         expect([target.marketId, page, limit]).toEqual([code, BOOK_PAGE, MOST_FAULTS + 1]);
@@ -171,6 +171,17 @@ describe.each([['AU'], ['ZZ']] as const)('the nightly book checks in market %s',
     expect(last('seller-ledger')).toEqual({ state: 'not-run', reason: 'out-of-time' });
   });
 
+  it('gives each book its share of the time, so that a long one never stops the others', async () => {
+    ledger = () => {
+      clock.advance(Temporal.Duration.from({ seconds: 50 }));
+      return { read: BOOK_PAGE, last: id(0x10), differences: [] };
+    };
+    await pass();
+    expect(last('seller-ledger')).toEqual({ state: 'not-run', reason: 'out-of-time' });
+    expect(last('store-credit')).toMatchObject({ state: 'done' });
+    expect(last('commission-rewards')).toMatchObject({ state: 'done' });
+  });
+
   it('stops at too many differences and says so, keeping the ones of before', async () => {
     ledger = () => pageOf(wrong(0xffff));
     await pass();
@@ -190,6 +201,7 @@ describe.each([['AU'], ['ZZ']] as const)('the nightly book checks in market %s',
       currency,
       journalsRead: 9,
       complete: true,
+      stopped: null,
       mismatches: [
         { check: 'lots-vs-available', subject: account, expected: 107n, actual: 100n },
         { check: 'journal-unbalanced', subject: id(0x78), expected: 0n, actual: -5n },
@@ -211,9 +223,15 @@ describe.each([['AU'], ['ZZ']] as const)('the nightly book checks in market %s',
 
     // Read in part with nothing found, and no wallet settings: neither is "agrees".
     nextNight();
-    credit = { currency, mismatches: [], journalsRead: 9, complete: false };
-    await pass();
-    expect(last('store-credit')).toEqual({ state: 'not-run', reason: 'too-many' });
+    for (const [stopped, reason] of [
+      ['too-many', 'too-many'],
+      ['out-of-time', 'out-of-time'],
+      ['unreadable', 'books-unavailable'],
+    ] as const) {
+      credit = { currency, mismatches: [], journalsRead: 9, complete: false, stopped };
+      await pass();
+      expect(last('store-credit')).toEqual({ state: 'not-run', reason });
+    }
     expect(checks.live(market)).toHaveLength(2);
     nextNight();
     deps = { ...deps, credit: new LateBoundCreditBooks() };

@@ -40,15 +40,17 @@ class MoneyCheckBody {
   @ApiProperty({
     enum: ['ran', 'days-missing', 'not-run'],
     description:
-      'ran: last night has an answer. days-missing: it has, but older days of the last month ' +
-      'have none yet. not-run: last night has none; never read it as agreement.',
+      'ran: last night has an answer. days-missing: it has, but older days have none. ' +
+      ' not-run: last night has none; never read it as agreement.',
   })
   state!: string;
   @ApiProperty({ nullable: true, type: String, description: 'Why it has no answer; else null.' })
   reason!: string | null;
   @ApiProperty({ nullable: true, type: String, format: 'date-time' }) lastRunAt!: string | null;
   @ApiProperty() daysMissing!: number;
-  @ApiProperty({ description: 'The last answer named more differences than are stored.' })
+  @ApiProperty({ description: 'Of daysMissing: too old to be compared by the checks any more.' })
+  daysLost!: number;
+  @ApiProperty({ description: 'An answer that counts named more differences than are stored.' })
   truncated!: boolean;
   @ApiProperty() openCount!: number;
   @ApiProperty({

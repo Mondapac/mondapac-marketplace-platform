@@ -7,12 +7,6 @@
 -- validated at once. Nothing to backfill.
 SET lock_timeout = '5s';
 
-ALTER TABLE "commission_payouts"."money_check_runs"
-  DROP CONSTRAINT "money_check_runs_check_name_check",
-  ADD CONSTRAINT "money_check_runs_check_name_check" CHECK ("check_name" IN
-    ('seller-transfers', 'buyer-payments', 'refunds', 'stripe-fees',
-     'seller-ledger', 'store-credit', 'commission-rewards'));
-
 ALTER TABLE "commission_payouts"."money_check_differences"
   DROP CONSTRAINT "money_check_differences_check_name_check",
   DROP CONSTRAINT "money_check_differences_kind_check",
@@ -37,8 +31,10 @@ ALTER TABLE "commission_payouts"."money_check_differences"
     END),
   ADD CONSTRAINT "money_check_differences_subject_type_check" CHECK (
     CASE "check_name"
-      WHEN 'seller-ledger' THEN "subject_type" IN ('payout', 'seller-order')
-      WHEN 'store-credit' THEN "subject_type" IN ('wallet-account', 'wallet-journal')
+      WHEN 'seller-ledger' THEN
+        "subject_type" = CASE "kind" WHEN 'order-paid' THEN 'seller-order' ELSE 'payout' END
+      WHEN 'store-credit' THEN
+        "subject_type" = CASE "kind" WHEN 'credit-journal' THEN 'wallet-journal' ELSE 'wallet-account' END
       WHEN 'commission-rewards' THEN "subject_type" = 'commission-reward'
       ELSE "subject_type" IN ('order', 'refund', 'payout', 'fee', 'stripe-object')
     END),
@@ -53,12 +49,14 @@ ALTER TABLE "commission_payouts"."money_check_differences"
         AND ("stripe_minor" IS NULL OR "stripe_minor" >= 0)))
     AND ("ours_currency" IS NULL OR "ours_currency" ~ '^[A-Z]{3}$')
     AND ("stripe_currency" IS NULL OR "stripe_currency" ~ '^[A-Z]{3}$')),
-  -- What each kind says, and that the two sides really differ in it.
+  -- What each kind says, and that the two sides really differ in it. A credit entry without a single
+  -- posting is wrong with zero on both sides.
   ADD CONSTRAINT "money_check_differences_kind_sides_check" CHECK (
     CASE
       WHEN "check_name" IN ('seller-ledger', 'store-credit', 'commission-rewards') THEN
         "ours_minor" IS NOT NULL AND "stripe_minor" IS NOT NULL
-        AND "ours_minor" <> "stripe_minor" AND "ours_currency" = "stripe_currency"
+        AND ("ours_minor" <> "stripe_minor" OR "kind" = 'credit-journal')
+        AND "ours_currency" = "stripe_currency"
         AND "ours_state" IS NULL AND "stripe_state" IS NULL AND "provider_ref" IS NULL
       WHEN "kind" = 'only-at-stripe' THEN "ours_minor" IS NULL AND "stripe_minor" IS NOT NULL
         AND "provider_ref" IS NOT NULL
@@ -82,6 +80,14 @@ ALTER TABLE "commission_payouts"."money_check_differences"
     AND ("closed_at" IS NULL OR "closed_at" >= "found_at")
     AND ("close_reason" IS NULL OR "close_reason" IN
       ('books-corrected', 'stripe-corrected', 'money-recovered', 'expected', 'test-data')));
+
+-- After the differences: a night writes its differences before its run, so the two never wait for each
+-- other in a circle.
+ALTER TABLE "commission_payouts"."money_check_runs"
+  DROP CONSTRAINT "money_check_runs_check_name_check",
+  ADD CONSTRAINT "money_check_runs_check_name_check" CHECK ("check_name" IN
+    ('seller-transfers', 'buyer-payments', 'refunds', 'stripe-fees',
+     'seller-ledger', 'store-credit', 'commission-rewards'));
 
 -- The list of the page Money checks, newest first.
 CREATE INDEX "money_check_differences_market_id_found_at_id_idx"

@@ -1,5 +1,5 @@
-import { ok } from '@mondapac/shared-kernel';
-import type { CallContext, Temporal } from '@mondapac/shared-kernel';
+import { ok, Temporal } from '@mondapac/shared-kernel';
+import type { CallContext } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { CreditBooksReport } from '../../contracts/wallet-money-check.facade';
 import { compareBooks } from '../reconcile-flow';
@@ -33,11 +33,16 @@ export class CompareWalletBooks extends UseCase<
     const report = await compareBooks(this.deps, context, deadline);
     if (!report.ok) return report;
     const { mismatches, journalsRead, complete, readError } = report.value;
+    const late = Temporal.Instant.compare(this.deps.clock.now(), deadline) >= 0;
+    const why: CreditBooksReport['stopped'] =
+      readError !== null ? 'unreadable' : late ? 'out-of-time' : 'too-many';
+    const whole = complete && readError === null;
     return ok({
       currency: this.deps.policy.settings(context.market)?.currency ?? null,
       mismatches,
       journalsRead,
-      complete: complete && readError === null,
+      complete: whole,
+      stopped: whole ? null : why,
     });
   }
 }

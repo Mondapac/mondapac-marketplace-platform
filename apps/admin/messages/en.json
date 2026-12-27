@@ -19159,6 +19159,7 @@
     "today": "Today, {time}",
     "error": {
       "checks": "The checks could not be loaded. Try again.",
+      "checks-stale": "The checks could not be refreshed. They may be out of date.",
       "unavailable": "This difference could not be loaded. Try again."
     },
     "col": {
@@ -19170,7 +19171,7 @@
     "check": {
       "buyer-payments": {
         "name": "Buyer payments",
-        "compares": "Orders with Stripe charges"
+        "compares": "Paid orders with the money Stripe charged"
       },
       "refunds": {
         "name": "Refunds",
@@ -19186,15 +19187,15 @@
       },
       "seller-ledger": {
         "name": "Seller ledger",
-        "compares": "Ledger with the main journal"
+        "compares": "Seller balances and payouts with our main books"
       },
       "store-credit": {
         "name": "Store credit",
-        "compares": "Balances with the credit book"
+        "compares": "Wallet balances with the credit history"
       },
       "commission-rewards": {
         "name": "Commission rewards",
-        "compares": "Rewards given with their entries"
+        "compares": "Rewards given with their records"
       },
       "unknown": {
         "name": "Unknown check",
@@ -19207,17 +19208,44 @@
       "differences": "{count, plural, one {# difference} other {# differences}}",
       "differences-amount": "{count, plural, one {# difference} other {# differences}}, {amount}",
       "days-missing": "{count, plural, one {# day not checked} other {# days not checked}}",
-      "truncated": "There were more differences than the list holds."
+      "truncated": "There were more differences than the list holds.",
+      "missing-note": "Older days are still waiting. We try them again every hour.",
+      "lost-note": "{count, plural, one {# of them is} other {# of them are}} too old for this check. Compare by hand in the Stripe Dashboard.",
+      "show": "Show {check}: {result}"
     },
     "not-run": {
-      "no-key": "No Stripe key is set.",
+      "no-key": "No Stripe key is set. Tell support.",
       "live-mode": "The checks read Stripe in test mode only.",
       "provider-unavailable": "Stripe did not answer. We try again every hour.",
       "books-unavailable": "Our own records could not be read. We try again every hour.",
-      "too-many": "There was too much to compare in one night.",
+      "too-many": "There was too much to compare in one night. Tell support.",
       "out-of-time": "The night was too short. We go on in the next hour.",
       "not-started": "Last night's check has not run.",
-      "unknown": "The reason is not known."
+      "unknown": "The reason is not known. Tell support."
+    },
+    "state": {
+      "none": "None",
+      "pending": "Pending",
+      "reserved": "Reserved",
+      "authorised": "Authorised",
+      "captured": "Paid",
+      "succeeded": "Succeeded",
+      "failed": "Failed",
+      "voided": "Voided",
+      "canceled": "Cancelled",
+      "sending": "Being sent",
+      "executed": "Sent",
+      "refused": "Refused",
+      "abandoned": "Given up",
+      "awaiting-approval": "Waiting for approval",
+      "queued": "Queued",
+      "approved": "Approved",
+      "instructing": "Being sent",
+      "instructed": "Sent to Stripe",
+      "paid": "Paid",
+      "not-sent": "Not sent",
+      "settled-by-netting": "Settled without a transfer",
+      "unknown": "Unknown"
     },
     "status": {
       "open": "Open",
@@ -19326,7 +19354,7 @@
       "cleared": "Cleared",
       "close": "Close difference",
       "holds": "Payouts on hold",
-      "holds-note": "This difference stopped the payouts of these sellers. Closing it does not start them again. Release the hold on the seller's page.",
+      "holds-note": "These payout holds came from this difference. Closing it does not release a hold. Release it on the seller's page.",
       "held": "On hold",
       "released": "Released {when}",
       "closed": "Closed",
@@ -19343,6 +19371,7 @@
       "done-button": "Done",
       "submit": "Close difference",
       "effect": "Closing says that you know the cause. It changes no amount and releases no payout hold. We will not report the same two figures again.",
+      "final": "You cannot open it again. If the figures change, you get a new difference.",
       "reason": {
         "books-corrected": "Our records were corrected",
         "stripe-corrected": "It was corrected at Stripe",
@@ -19426,6 +19455,7 @@
         "closed": "No closed differences",
         "cleared": "No cleared differences",
         "all": "No differences yet",
+        "open-help": "A check that did not run is not covered. See Result above.",
         "no-match": "No differences match",
         "no-match-help": "Try other filters or clear them."
       },

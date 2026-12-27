@@ -29,6 +29,7 @@ import type { StepUpActionDeclaration } from '../../src/platform/authz';
 const ENFORCED_INSIDE_THE_FLOW = [
   'identity.second-factor.manage', // second-factor remove and recovery-codes use cases
   'commission-payouts.payout.approve', // approvePayout: every one, for that payout, total and reason only
+  'commission-payouts.money-check.close', // closeMoneyDifference: every one, for that difference only
   'payments.payout-account.change', // the payout-account flow asks for a code in its request
   'blog.post.self-approve', // approvePost spends the code only when the approver wrote or sent the post
   'catalog.category-tax.change', // setCategoryTaxRule: always; CategoryMove: when inherited tax changes

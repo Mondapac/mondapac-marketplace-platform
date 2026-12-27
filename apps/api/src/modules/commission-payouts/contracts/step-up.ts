@@ -8,7 +8,8 @@ import type { StepUpActionDeclaration } from '../../../platform/authz';
  * lost chargeback, closing a difference of a money check, or approving a payout. Guarded on the routes with `@RequiresStepUp`;
  * the guard refuses an acting-as session. Approving a payout binds a subject instead (the payout,
  * the total and the reason above the limit, accounting 0.4): a code given for one amount never opens
- * another, and the use case, which alone knows the subject, checks and spends it. The keys are those of the protected permissions.
+ * another, and the use case, which alone knows the subject, checks and spends it. Closing a difference
+ * binds that difference (accounting 1.4). The keys are those of the protected permissions.
  */
 export const COMMISSION_PAYOUTS_STEP_UP_ACTIONS: readonly StepUpActionDeclaration[] = [
   {
@@ -46,6 +47,7 @@ export const COMMISSION_PAYOUTS_STEP_UP_ACTIONS: readonly StepUpActionDeclaratio
     defaultRequired: true,
     locked: true,
     audience: 'admin',
+    subjectBound: true,
   },
   {
     key: 'commission-payouts.payout.approve',

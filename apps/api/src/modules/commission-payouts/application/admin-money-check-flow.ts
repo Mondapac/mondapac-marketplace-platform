@@ -38,8 +38,10 @@ import {
   coverageKey,
   DAYS_BACK,
   isBookCheck,
+  lostDays,
   MONEY_CHECKS,
   nightOf,
+  type Coverage,
   type MoneyCheckName,
   type MoneyCloseReason,
   type NotRunReason,
@@ -47,6 +49,7 @@ import {
 import { decimalOf } from './admin-payout-list-flow';
 import type { AdminMoneyCheckReader, RunGroup } from './ports/admin-money-check.reader';
 import type { AdminNames } from './ports/admin-names';
+import type { MoneyCheckRepository } from './ports/money-check.repository';
 import type { PayoutHoldRecord, PayoutHoldRepository } from './ports/payout-hold.repository';
 import type { PayoutPolicy } from './ports/payout-gateways';
 import type { SellerNames } from './ports/seller-names';
@@ -62,6 +65,7 @@ const logger = new Logger('AdminMoneyChecks');
 export interface AdminMoneyCheckDependencies {
   readonly unitOfWork: UnitOfWork;
   readonly list: AdminMoneyCheckReader;
+  readonly moneyChecks: Pick<MoneyCheckRepository, 'coverage' | 'firstDay'>;
   readonly holds: Pick<PayoutHoldRepository, 'listBySource'>;
   readonly payoutPolicy: Pick<PayoutPolicy, 'marketTimeZone'>;
   readonly sellerNames: SellerNames;
@@ -98,7 +102,7 @@ export const RUN_WAIT = Temporal.Duration.from({ hours: 2 });
 export const SUMMED_AT_MOST = 1000;
 
 /**
- * `ran`: last night's check has an answer. `days-missing`: it has, but older days have none yet.
+ * `ran`: last night's check has an answer. `days-missing`: it has, but older days have none.
  * `not-run`: last night has none, whatever an earlier night said.
  */
 export type MoneyCheckRunState = 'ran' | 'days-missing' | 'not-run';
@@ -110,9 +114,11 @@ export interface MoneyCheckView {
   readonly reason: NotRunReason | 'not-started' | null;
   /** When it last had an answer. */
   readonly lastRunAt: Temporal.Instant | null;
-  /** Days of the last month nobody compared with Stripe yet. */
+  /** Days nobody compared with Stripe: those of the last month, and {@link daysLost}. */
   readonly daysMissing: number;
-  /** The last answer named more differences than are stored. */
+  /** Of them, the days too old to be asked for again: only a person can still compare them. */
+  readonly daysLost: number;
+  /** The answer that counts for some day named more differences than are stored. */
   readonly truncated: boolean;
   readonly openCount: number;
   /** The money the open ones are about, one sum per currency; null when there are too many. */
@@ -128,6 +134,19 @@ const latest = (groups: readonly RunGroup[]): RunGroup | null =>
         : found,
     null,
   );
+
+/**
+ * Whether an answer that counts today named more differences than are stored: for a book the last
+ * one, for a check with Stripe the last one of each day. A later answer for an older day says
+ * nothing about a newer day.
+ */
+function isTruncated(answers: readonly RunGroup[], check: MoneyCheckName): boolean {
+  if (isBookCheck(check)) return latest(answers)?.truncated ?? false;
+  const days = new Set(answers.map(({ day }) => day.toString()));
+  return [...days].some(
+    (day) => latest(answers.filter((run) => run.day.toString() === day))?.truncated === true,
+  );
+}
 
 function sumsOf(differences: readonly ListedDifference[]) {
   const sums = new Map<string, bigint>();
@@ -156,6 +175,8 @@ export async function viewMoneyChecks(
       readonly runs: readonly RunGroup[];
       readonly counts: ReadonlyMap<MoneyCheckName, number>;
       readonly open: readonly ListedDifference[];
+      readonly coverage: Coverage;
+      readonly firstDay: Temporal.PlainDate | null;
     },
     never
   >(
@@ -165,18 +186,21 @@ export async function viewMoneyChecks(
         runs: await deps.list.runsSince(market, oldest),
         counts: await deps.list.countOpenByCheck(market),
         open: await deps.list.open(market, SUMMED_AT_MOST + 1),
+        coverage: await deps.moneyChecks.coverage(market),
+        firstDay: await deps.moneyChecks.firstDay(market),
       }),
     { readOnly: true },
   );
   if (!read.ok) return read;
-  const { runs, counts, open } = read.value;
+  const { runs, counts, open, coverage, firstDay } = read.value;
   const answeredDays = new Set(
     runs.filter(({ notRun }) => notRun === null).map(({ check, day }) => coverageKey(check, day)),
   );
   return ok(
     MONEY_CHECKS.map((check): MoneyCheckView => {
       const own = runs.filter((run) => run.check === check);
-      const answered = latest(own.filter(({ notRun }) => notRun === null));
+      const answers = own.filter(({ notRun }) => notRun === null);
+      const answered = latest(answers);
       const ranTonight = own.some(
         (run) =>
           run.notRun === null &&
@@ -184,7 +208,10 @@ export async function viewMoneyChecks(
           Temporal.Instant.compare(run.startedAt, night.begins) >= 0,
       );
       let daysMissing = 0;
+      let daysLost = 0;
       if (!isBookCheck(check)) {
+        if (firstDay !== null) daysLost = lostDays(check, night, firstDay, coverage);
+        daysMissing = daysLost;
         for (let back = 0; back < DAYS_BACK; back += 1) {
           const day = night.newestDay.subtract({ days: back });
           if (!answeredDays.has(coverageKey(check, day))) daysMissing += 1;
@@ -198,7 +225,8 @@ export async function viewMoneyChecks(
         reason: ranTonight ? null : failedLast,
         lastRunAt: answered?.finishedAt ?? null,
         daysMissing,
-        truncated: answered?.truncated ?? false,
+        daysLost,
+        truncated: isTruncated(answers, check),
         openCount: counts.get(check) ?? 0,
         openAmounts:
           open.length > SUMMED_AT_MOST ? null : sumsOf(open.filter((row) => row.check === check)),
@@ -635,7 +663,7 @@ export async function closeMoneyDifference(
       if (statusOf(found) !== 'open') {
         return err({ code: 'commission-payouts.money-difference.not-open' });
       }
-      const spent = await spendStepUp(deps, context, COMMISSION_PAYOUTS_MONEY_CHECK_CLOSE.key);
+      const spent = await spendStepUp(deps, context, COMMISSION_PAYOUTS_MONEY_CHECK_CLOSE.key, id);
       if (!spent.ok) return spent;
       const closed = await deps.list.close(market, id, { at, by: actor.accountId, reason });
       if (!closed) return err({ code: 'commission-payouts.money-difference.not-open' });

@@ -6,6 +6,7 @@ import {
   CHECKS,
   CLOSE_REASONS,
   KINDS,
+  STATES,
   STATUSES,
   SUBJECT_TYPES,
   type DifferenceRow,
@@ -21,6 +22,7 @@ export function useDifferenceText() {
     check: (check: string) => t(`check.${known(check, CHECKS)}.name` as 'check.refunds.name'),
     kind: (kind: string) => t(`kind.${known(kind, KINDS)}` as 'kind.amount'),
     status: (status: string) => t(`status.${known(status, STATUSES)}` as 'status.open'),
+    state: (state: string) => t(`state.${known(state, STATES)}` as 'state.paid'),
     reason: (reason: string) =>
       t(`close.reason.${known(reason, CLOSE_REASONS)}` as 'close.reason.expected'),
     /** What it is about, by the short id: "Payout 000000A1"; an id of Stripe in full. */

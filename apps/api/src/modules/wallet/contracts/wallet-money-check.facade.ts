@@ -31,6 +31,8 @@ export interface CreditBooksReport {
   readonly journalsRead: number;
   /** False when a part of the books was left unread, or could not be read. */
   readonly complete: boolean;
+  /** Why it is not complete: there was too much, the deadline passed, or a read failed. */
+  readonly stopped: 'too-many' | 'out-of-time' | 'unreadable' | null;
 }
 
 /**

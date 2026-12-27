@@ -33,7 +33,7 @@ import { loadMarketConfigs } from '../../../platform/market-config/market-config
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import {
   DAYS_BACK,
-  MONEY_CHECKS,
+  STRIPE_CHECKS,
   dayWindow,
   judgePayout,
   nightOf,
@@ -404,12 +404,12 @@ describe.each([['AU'], ['ZZ']] as const)('the nightly money check in market %s',
 
     it('goes on past one day that is always silent', async () => {
       const silent = { state: 'not-run', reason: 'provider-unavailable' } as const;
-      for (const check of MONEY_CHECKS) source.answer(check, silent, startOf(1));
+      for (const check of STRIPE_CHECKS) source.answer(check, silent, startOf(1));
       expect(must(await pass())).toMatchObject({ daysCompared: DAYS_BACK - 1, checksNotRun: 4 });
     });
 
     it.each(['no-key', 'live-mode'] as const)('stops at the first day with %s', async (reason) => {
-      for (const check of MONEY_CHECKS) source.answer(check, { state: 'not-run', reason });
+      for (const check of STRIPE_CHECKS) source.answer(check, { state: 'not-run', reason });
       must(await pass());
       expect(source.asked).toHaveLength(1);
       expect(checks.runs).toHaveLength(4);
@@ -431,14 +431,14 @@ describe.each([['AU'], ['ZZ']] as const)('the nightly money check in market %s',
 
     it('stops after two silent days, tells once a night, and never says "agrees"', async () => {
       const silent = { state: 'not-run', reason: 'provider-unavailable' } as const;
-      for (const check of MONEY_CHECKS) source.answer(check, silent);
+      for (const check of STRIPE_CHECKS) source.answer(check, silent);
       for (let hours = 0; hours < 3; hours += 1) {
         expect(must(await pass())).toMatchObject({ daysCompared: 0, checksNotRun: 8 });
         clock.advance(HOUR);
       }
       expect(source.asked).toHaveLength(6);
       expect(checks.runs.every(({ outcome }) => outcome.state === 'not-run')).toBe(true);
-      expect(alerts()).toEqual(MONEY_CHECKS.map((check) => `${check}: not-run`));
+      expect(alerts()).toEqual(STRIPE_CHECKS.map((check) => `${check}: not-run`));
       nextNight();
       must(await pass());
       expect(alerts()).toHaveLength(8);

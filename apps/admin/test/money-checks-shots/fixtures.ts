@@ -11,6 +11,7 @@ const check = (name: string, over: Partial<MoneyCheck> = {}): MoneyCheck => ({
   reason: null,
   lastRunAt: at(1),
   daysMissing: 0,
+  daysLost: 0,
   truncated: false,
   openCount: 0,
   openAmounts: [],
@@ -24,7 +25,7 @@ export const checks: readonly MoneyCheck[] = [
     openCount: 3,
     openAmounts: [{ amountMinor: '184030', currency: 'AUD' }],
   }),
-  check('stripe-fees', { state: 'days-missing', reason: 'out-of-time', daysMissing: 2 }),
+  check('stripe-fees', { state: 'days-missing', daysMissing: 2, openCount: 2, openAmounts: null }),
   check('seller-ledger'),
   check('store-credit', {
     state: 'not-run',

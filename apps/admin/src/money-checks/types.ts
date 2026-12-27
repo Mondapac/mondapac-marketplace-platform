@@ -44,12 +44,39 @@ export interface MoneyCheck {
   readonly reason: string | null;
   readonly lastRunAt: string | null;
   readonly daysMissing: number;
+  /** Of them, too old for the check to ask for again. */
+  readonly daysLost: number;
   /** The last answer named more differences than are stored. */
   readonly truncated: boolean;
   readonly openCount: number;
   /** The money of the open differences, per currency; null when there are too many to add up. */
   readonly openAmounts: readonly CheckMoney[] | null;
 }
+
+/** The states of a payment, a refund, a transfer or a payout, on either side. */
+export const STATES = [
+  'none',
+  'pending',
+  'reserved',
+  'authorised',
+  'captured',
+  'succeeded',
+  'failed',
+  'voided',
+  'canceled',
+  'sending',
+  'executed',
+  'refused',
+  'abandoned',
+  'awaiting-approval',
+  'queued',
+  'approved',
+  'instructing',
+  'instructed',
+  'paid',
+  'not-sent',
+  'settled-by-netting',
+] as const;
 
 export const STATUSES = ['open', 'cleared', 'closed'] as const;
 

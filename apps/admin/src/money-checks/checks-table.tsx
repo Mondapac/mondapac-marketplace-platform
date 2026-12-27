@@ -40,27 +40,54 @@ export function ChecksTable({
       ? t('today', { time: then.time })
       : shortInstantInZone(iso, locale, zone, true);
   };
+  /** Why there is no plain answer: below the result, and on a phone below the name of the check. */
+  const notes = (check: MoneyCheck) => {
+    const ran = check.state === 'ran';
+    const missing = check.state === 'days-missing';
+    return (
+      <>
+        {ran || missing || check.reason === null ? null : (
+          <span className="text-sm text-fg-muted">
+            {t(`not-run.${known(check.reason, NOT_RUN_REASONS)}` as 'not-run.no-key')}
+          </span>
+        )}
+        {missing && check.daysMissing > check.daysLost ? (
+          <span className="text-sm text-fg-muted">{t('result.missing-note')}</span>
+        ) : null}
+        {missing && check.daysLost > 0 ? (
+          <span className="text-sm text-fg-muted">
+            {t('result.lost-note', { count: check.daysLost })}
+          </span>
+        ) : null}
+        {check.truncated ? (
+          <span className="text-sm text-fg-muted">{t('result.truncated')}</span>
+        ) : null}
+      </>
+    );
+  };
   const result = (check: MoneyCheck) => {
     const ran = check.state === 'ran';
     const missing = check.state === 'days-missing';
     const money = (check.openAmounts ?? []).map(({ amountMinor, currency }) =>
       formatMinor(amountMinor, currency, locale),
     );
+    const open =
+      money.length === 0
+        ? t('result.differences', { count: check.openCount })
+        : t('result.differences-amount', {
+            count: check.openCount,
+            amount: listText(money, locale),
+          });
     return (
       <span className="flex flex-col items-start gap-1 lg:whitespace-normal">
         {check.openCount > 0 ? (
           <a
-            href={`/money-checks?check=${encodeURIComponent(check.check)}`}
-            className="underline decoration-transparent hover:decoration-current"
+            // The list is below the checks: the link goes to it, not to the top of the page again.
+            href={`/money-checks?check=${encodeURIComponent(check.check)}#money-differences`}
+            aria-label={t('result.show', { check: text.check(check.check), result: open })}
+            className="inline-flex min-h-6 items-center text-critical-fg underline"
           >
-            <Badge tone="critical">
-              {money.length === 0
-                ? t('result.differences', { count: check.openCount })
-                : t('result.differences-amount', {
-                    count: check.openCount,
-                    amount: listText(money, locale),
-                  })}
-            </Badge>
+            <Badge tone="critical">{open}</Badge>
           </a>
         ) : null}
         {ran && check.openCount === 0 && !check.truncated ? (
@@ -70,14 +97,7 @@ export function ChecksTable({
         {missing ? (
           <Badge tone="attention">{t('result.days-missing', { count: check.daysMissing })}</Badge>
         ) : null}
-        {ran || check.reason === null ? null : (
-          <span className="text-sm text-fg-muted">
-            {t(`not-run.${known(check.reason, NOT_RUN_REASONS)}` as 'not-run.no-key')}
-          </span>
-        )}
-        {check.truncated ? (
-          <span className="text-sm text-fg-muted">{t('result.truncated')}</span>
-        ) : null}
+        <span className="flex flex-col gap-1 max-lg:hidden">{notes(check)}</span>
       </span>
     );
   };
@@ -91,7 +111,12 @@ export function ChecksTable({
       id: 'check',
       header: t('col.check'),
       primary: true,
-      cell: (row) => <span className="font-medium">{text.check(row.check)}</span>,
+      cell: (row) => (
+        <>
+          <span className="font-medium">{text.check(row.check)}</span>
+          <span className="mt-1 flex flex-col gap-1 empty:hidden lg:hidden">{notes(row)}</span>
+        </>
+      ),
     },
     {
       id: 'compares',
@@ -112,7 +137,7 @@ export function ChecksTable({
           <span className="whitespace-nowrap">{when(row.lastRunAt)}</span>
         ),
     },
-    { id: 'result', header: t('col.result'), cell: result },
+    { id: 'result', header: t('col.result'), corner: true, cell: result },
   ];
   return (
     <SuperTable<MoneyCheck>

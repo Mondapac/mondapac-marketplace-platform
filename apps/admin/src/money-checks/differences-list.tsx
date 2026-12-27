@@ -395,7 +395,13 @@ export function DifferencesList({
       size="compact"
       icon={filtered ? 'search' : 'shield-check'}
       title={filtered ? t('empty.no-match') : t(`empty.${query.view}`)}
-      body={filtered ? t('empty.no-match-help') : undefined}
+      body={
+        filtered
+          ? t('empty.no-match-help')
+          : query.view === 'open'
+            ? t('empty.open-help')
+            : undefined
+      }
       action={
         filtered ? (
           <Button variant="secondary" onClick={clearAll}>

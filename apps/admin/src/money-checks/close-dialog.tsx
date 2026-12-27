@@ -1,9 +1,10 @@
 'use client';
 
 import { Banner, Button, Dialog, Select } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import { isStepUpCancelled, useGuardedCall } from '../step-up/step-up.tsx';
+import { formatMinor } from '../wallet/money.ts';
 import { CLOSE_REASONS, type CloseReason, type DifferenceRow } from './types.ts';
 import { useDifferenceText } from './use-difference-text.ts';
 
@@ -31,6 +32,7 @@ export function CloseDialog({
 }) {
   const t = useTranslations('money-checks.close');
   const text = useDifferenceText();
+  const locale = useLocale();
   const guarded = useGuardedCall();
   const [reason, setReason] = useState<CloseReason | ''>('');
   const [problem, setProblem] = useState<'not-open' | 'not-found' | 'unknown' | null>(null);
@@ -44,6 +46,14 @@ export function CloseDialog({
     setReason('');
     setProblem(null);
   }, [id]);
+
+  // The amount and the seller, so that the right row is closed from the list.
+  const about = [
+    difference?.amount
+      ? formatMinor(difference.amount.amountMinor, difference.amount.currency, locale)
+      : null,
+    difference?.seller?.storeName ?? null,
+  ].filter((part) => part !== null);
 
   // Closed or cleared meanwhile, or not there any more: asking again cannot work.
   const over = problem === 'not-open' || problem === 'not-found';
@@ -111,6 +121,12 @@ export function CloseDialog({
             <span className="font-medium">{text.kind(difference.kind)}</span>
             <br />
             {text.check(difference.check)}, {text.subject(difference)}
+            {about.length === 0 ? null : (
+              <>
+                <br />
+                <bdi>{about.join(', ')}</bdi>
+              </>
+            )}
           </p>
           {problem === null ? null : <Banner tone="critical">{t(`error.${problem}`)}</Banner>}
           {over ? null : (
@@ -127,7 +143,9 @@ export function CloseDialog({
                 ]}
                 onChange={(event) => setReason(event.target.value as CloseReason | '')}
               />
-              <Banner tone="info">{t('effect')}</Banner>
+              <Banner tone="info">
+                {t('effect')} {t('final')}
+              </Banner>
             </>
           )}
         </div>

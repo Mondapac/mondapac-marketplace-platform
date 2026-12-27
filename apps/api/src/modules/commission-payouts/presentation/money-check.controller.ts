@@ -29,7 +29,6 @@ import {
 } from '@nestjs/swagger';
 import type { CallContext } from '@mondapac/shared-kernel';
 import type { Request, Response } from 'express';
-import { RequiresStepUp } from '../../../platform/authz';
 import { Call } from '../../../platform/call-context/call-context.decorator';
 import { CSRF_HEADER } from '../../../platform/call-context/csrf';
 import {
@@ -239,12 +238,11 @@ export class AdminMoneyChecksController {
 
   @Post('differences/:differenceId/close')
   @HttpCode(200)
-  @RequiresStepUp('commission-payouts.money-check.close')
   @ApiOperation({
     summary: 'Close an open difference with a reason (admin)',
     description:
-      'Needs commission-payouts.money-check.close (protected) and a fresh two-step proof for it ' +
-      '(403 second-factor.required without one). It says that the cause is known: no book ' +
+      'Needs commission-payouts.money-check.close (protected) and a fresh two-step proof given for ' +
+      'this difference (403 second-factor.required without one, details.subject names it). It says that the cause is known: no book ' +
       'changes, no payout hold is released, and the same two figures are not told again. ' +
       'Audited with the reason.',
   })

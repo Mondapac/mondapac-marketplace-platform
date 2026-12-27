@@ -194,7 +194,7 @@ The journal of payout money, as built. One row is one balanced posting; there is
 
 No new table. The closed lists of 3.3b grow: `check_name` by `seller-ledger`, `store-credit` and `commission-rewards`; each has kinds and subjects of its own (CHECK, by check). For them `ours_` is the first book the check names and `stripe_` the second.
 
-- **Sides of a book check** (CHECK): both present, one currency, two different amounts, no state and no `provider_ref`. They may be below zero, because a wrong book of ours can be; an amount of Stripe's never is.
+- **Sides of a book check** (CHECK): both present, one currency, two different amounts (a `credit-journal` may have the same two: an entry without postings is wrong with zero on both sides), no state and no `provider_ref`. The kind fixes the subject type. They may be below zero, because a wrong book of ours can be; an amount of Stripe's never is.
 - **Closing:** `close_reason` is one of `books-corrected`, `stripe-corrected`, `money-recovered`, `expected`, `test-data`. The application may now UPDATE `closed_at`, `closed_by` and `close_reason`; the guard of 3.3b lets them be set once, all together, and the use case closes only a row that is neither gone nor closed.
 - **Index** `(market_id, found_at DESC, id DESC)` for the list of the page. The table is as new as accounting 1.3, so the CHECKs are validated at once and the index is built in the migration.
 - **Down** refuses once a row of a book check or a closed difference is stored.

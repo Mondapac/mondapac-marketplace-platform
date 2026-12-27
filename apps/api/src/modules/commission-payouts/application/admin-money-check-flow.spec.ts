@@ -27,7 +27,7 @@ import {
   type MoneyDifferenceFilter,
   type MoneyDifferenceSort,
 } from '../domain/admin-money-check-list';
-import { DAYS_BACK, MONEY_CHECKS, type MoneyCheckName } from '../domain/money-check';
+import { coverageKey, DAYS_BACK, MONEY_CHECKS, type MoneyCheckName } from '../domain/money-check';
 import {
   closeMoneyDifference,
   exportMoneyDifferences,
@@ -226,6 +226,22 @@ describe.each([['AU'], ['ZZ']] as const)('the page Money checks in market %s', (
     deps = {
       unitOfWork: unit,
       list,
+      moneyChecks: {
+        // As the store answers: every day of every run, also those older than the page reads.
+        coverage: () =>
+          Promise.resolve(
+            new Map(
+              list.runs
+                .filter(({ notRun }) => notRun === null)
+                .map((run) => [coverageKey(run.check, run.day), run.startedAt]),
+            ),
+          ),
+        firstDay: () =>
+          Promise.resolve(
+            list.runs.map(({ day }) => day).sort((a, b) => Temporal.PlainDate.compare(a, b))[0] ??
+              null,
+          ),
+      },
       holds,
       payoutPolicy: new FixedPayoutPolicy(ZONES, CURRENCIES),
       sellerNames: names,
@@ -305,6 +321,7 @@ describe.each([['AU'], ['ZZ']] as const)('the page Money checks in market %s', (
         reason: null,
         lastRunAt: NOW.subtract({ hours: 5 }).add({ minutes: 1 }),
         daysMissing: 0,
+        daysLost: 0,
         truncated: false,
         openCount: 0,
         openAmounts: [],
@@ -321,6 +338,37 @@ describe.each([['AU'], ['ZZ']] as const)('the page Money checks in market %s', (
         reason: null,
         daysMissing: 2,
       });
+    });
+
+    it('never forgets a day that got too old to be asked for without an answer', async () => {
+      const older = (back: number, over: Partial<RunGroup> = {}) =>
+        ran('refunds', { day: NEWEST.subtract({ days: back }), ...over });
+      list.runs = [...allDays('refunds'), older(33), older(32, { notRun: 'no-key' }), older(31)];
+      expect((await checks()).get('refunds')).toMatchObject({
+        state: 'days-missing',
+        daysMissing: 1,
+        daysLost: 1,
+      });
+      // The first run of all was that long ago for this check only: a book has no days.
+      list.runs.push(ran('store-credit'));
+      expect((await checks()).get('store-credit')).toMatchObject({ state: 'ran', daysLost: 0 });
+    });
+
+    it('says that there was more than it holds, whichever day was looked at last', async () => {
+      const [newest, second, ...rest] = allDays('refunds');
+      const later = { finishedAt: newest!.finishedAt.add({ minutes: 5 }) };
+      list.runs = [{ ...newest!, truncated: true }, { ...second!, ...later }, ...rest];
+      expect((await checks()).get('refunds')).toMatchObject({ state: 'ran', truncated: true });
+      // A later answer for the same day counts instead of it.
+      list.runs.push({ ...newest!, ...later });
+      expect((await checks()).get('refunds')).toMatchObject({ truncated: false });
+      // A book is read whole every night: only the last night counts.
+      const before = { day: NEWEST.subtract({ days: 1 }), truncated: true };
+      list.runs = [
+        ran('store-credit', { ...before, finishedAt: NOW.subtract({ hours: 29 }) }),
+        ran('store-credit'),
+      ];
+      expect((await checks()).get('store-credit')).toMatchObject({ truncated: false });
     });
 
     it('is not run when only an earlier night has an answer, with the reason of last night', async () => {
@@ -539,7 +587,9 @@ describe.each([['AU'], ['ZZ']] as const)('the page Money checks in market %s', (
       expect(await closing(row.id)).toEqual(
         ok({ differenceId: row.id, reason: 'books-corrected', closedAt: NOW }),
       );
+      // The code was given for this difference and opens no other.
       expect(stepUp.spent).toEqual(['commission-payouts.money-check.close']);
+      expect(stepUp.subjects).toEqual([row.id]);
       expect(list.rows[0]).toEqual({
         ...row,
         closedAt: NOW,
@@ -588,7 +638,7 @@ describe.each([['AU'], ['ZZ']] as const)('the page Money checks in market %s', (
       const required = { code: 'second-factor.required', actionKey: 'x' } as const;
       const allowing = deps;
       deps = { ...deps, stepUp: { consume: () => Promise.resolve(err(required)) } };
-      expect(await closing(row.id)).toEqual(err(required));
+      expect(await closing(row.id)).toEqual(err({ ...required, subject: row.id }));
       deps = allowing;
       list.raced = true;
       expect(await closing(row.id)).toEqual(

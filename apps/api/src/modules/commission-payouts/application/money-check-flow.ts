@@ -5,7 +5,7 @@ import { MAX_UNIT_TIMEOUT_MS } from '../../../platform/unit-of-work/unit-of-work
 import {
   dayWindow,
   dueDays,
-  hasLostDay,
+  lostDays as countLostDays,
   isPayoutKind,
   nightOf,
   SILENT_DAYS,
@@ -397,7 +397,7 @@ export async function checkMoney(
   const lostDays = new Set(
     firstDay === null
       ? []
-      : STRIPE_CHECKS.filter((check) => hasLostDay(check, night, firstDay, coverage)),
+      : STRIPE_CHECKS.filter((check) => countLostDays(check, night, firstDay, coverage) > 0),
   );
 
   const lastStart = startedAt.add(START_DAYS_FOR);

@@ -342,6 +342,7 @@ const ADMIN_MONEY_CHECK_PORTS: readonly [
 ][] = [
   ['unitOfWork', UNIT_OF_WORK],
   ['list', ADMIN_MONEY_CHECK_READER],
+  ['moneyChecks', MONEY_CHECK_REPOSITORY],
   ['holds', PAYOUT_HOLD_REPOSITORY],
   ['payoutPolicy', PAYOUT_POLICY],
   ['sellerNames', SELLER_NAMES],

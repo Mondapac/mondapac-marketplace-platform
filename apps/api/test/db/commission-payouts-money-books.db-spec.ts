@@ -410,6 +410,10 @@ describe.each(TEST_MARKETS)('money books in market %s (database)', (code) => {
         closed: before.closed + 1,
       });
 
+      // Of two admins at the same moment one closes it, and the other is told that it is not open.
+      const raced = stored[2]!.id;
+      expect((await Promise.all([close(raced), close(raced)])).sort()).toEqual([false, true]);
+
       // One that has gone by itself cannot be closed any more.
       const gone = stored[1]!.id;
       const [live] = await value(market, () =>
@@ -417,9 +421,9 @@ describe.each(TEST_MARKETS)('money books in market %s (database)', (code) => {
       );
       await value(market, () => checks.markGone(market, [live!], at));
       expect(await close(gone)).toBe(false);
-      expect(idsOf(await page({ status: 'closed' }))).toEqual([id]);
+      expect(idsOf(await page({ status: 'closed' }))).toEqual([raced, id]);
       expect(idsOf(await page({ status: 'cleared' }))).toEqual([gone]);
-      expect(idsOf(await page({ status: 'open' }))).toEqual(idsOf(stored).slice(2).reverse());
+      expect(idsOf(await page({ status: 'open' }))).toEqual(idsOf(stored).slice(3).reverse());
       // The CHECK says what a reason may be; the row that was closed stays as it is.
       await expect(
         sql.query(

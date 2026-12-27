@@ -219,19 +219,20 @@ export const dueBooks = (night: Night, coverage: Coverage): readonly BookCheckNa
     return answered === undefined || Temporal.Instant.compare(answered, night.begins) < 0;
   });
 
-/** Whether a check has a day between its first one and those still asked for that never got an answer. */
-export function hasLostDay(
+/** How many days between a check's first one and those still asked for never got an answer. */
+export function lostDays(
   check: StripeCheckName,
   night: Night,
   firstDay: Temporal.PlainDate,
   coverage: Coverage,
-): boolean {
+): number {
   const oldestAsked = night.newestDay.subtract({ days: DAYS_BACK - 1 });
+  let lost = 0;
   for (let day = firstDay; Temporal.PlainDate.compare(day, oldestAsked) < 0;) {
-    if (!coverage.has(coverageKey(check, day))) return true;
+    if (!coverage.has(coverageKey(check, day))) lost += 1;
     day = day.add({ days: 1 });
   }
-  return false;
+  return lost;
 }
 
 // ---------------------------------------------------------------------------------------------
