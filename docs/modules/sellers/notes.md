@@ -618,7 +618,8 @@ the first time and was first approved. Only for reporting's sign-up funnel: ids 
   rule or an acceptance opens the seller at once, without the job. It does not depend on the switch of the GST gate. `approved` stays
   true, so payouts and orders go on. The sweep of the buying gate tells `search`.
 - **Only a seller that was told is stopped.** The mail that asks stamps `told_at` in the unit that marks its delivery; without it nothing
-  reminds or stops, and after two days the seller is asked again with all its days. The admin's card says so. An approved seller without
+  reminds or stops, and after two days the seller is asked again with all its days. A mail that would leave on a later day than the request
+  (in the seller's zone) is not sent, because the days would be short: the same second request follows. The admin's card says so. An approved seller without
   an owner to mail is never stopped, and leaves one closed row every two days.
 - **A newer version** replaces an open request with fresh days, but a request that already stopped the seller hands its past `due_at` on.
 - **Faults.** The rule cannot be read: a request of a buyer does not stop anybody (logged), the system twin gets `sellers.unavailable`, and

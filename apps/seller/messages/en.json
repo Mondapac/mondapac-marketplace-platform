@@ -561,14 +561,14 @@
       "asked-body": "We published a new version of the Seller terms. The store owner needs to read and accept it.",
       "asked-body-stops": "We published a new version of the Seller terms. The store owner needs to read and accept it. If the owner has not accepted it by the end of that day, buyers can't buy from your store until it is accepted.",
       "stopped": "Buyers can't buy from your store: Seller terms not accepted",
-      "stopped-body": "The new Seller terms were not accepted in time. They stop buyers from buying until the store owner accepts them.",
+      "stopped-body": "The new Seller terms were not accepted in time. Buyers can't buy from your store until the store owner accepts them.",
       "still": "Orders you already have go on as usual, and you are still paid for them.",
       "ask-owner": "Only the store owner can accept the terms. Please ask them to sign in and do it.",
       "open": "Read and accept",
       "owner": {
         "asked-body": "We published a new version of the Seller terms. Please read and accept it.",
         "asked-body-stops": "We published a new version of the Seller terms. Please read and accept it. If you have not accepted it by the end of that day, buyers can't buy from your store until you do.",
-        "stopped-body": "You did not accept the new Seller terms in time. They stop buyers from buying until you accept them."
+        "stopped-body": "You did not accept the new Seller terms in time. Buyers can't buy from your store until you accept them."
       },
       "go-to-accept": "Go to accept"
     },

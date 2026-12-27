@@ -43,15 +43,15 @@ export function TermsNoticeBanner({
         <p className="m-0">
           {t(
             `${isOwner ? 'owner.' : ''}${
-              stopped ? 'stopped-body' : asked.stops ? 'asked-body-stops' : 'asked-body'
+              stopped ? 'stopped-body' : asked.stops && !late ? 'asked-body-stops' : 'asked-body'
             }`,
           )}
         </p>
-        {stopped || asked.stops ? <p className="m-0">{t('still')}</p> : null}
+        {stopped || (asked.stops && !late) ? <p className="m-0">{t('still')}</p> : null}
         {!isOwner ? (
           <p className="m-0">{t('ask-owner')}</p>
         ) : onTermsPage ? (
-          <p className="m-0">
+          <p className="m-0 -mb-2">
             {/* The text between is long, also for an owner who has read it already. */}
             <a
               className="inline-flex min-h-11 items-center font-medium text-link underline"
@@ -61,7 +61,7 @@ export function TermsNoticeBanner({
             </a>
           </p>
         ) : (
-          <p className="m-0">
+          <p className="m-0 -mb-2">
             <Link
               className="inline-flex min-h-11 items-center font-medium text-link underline"
               href={SELLER_TERMS_HREF}

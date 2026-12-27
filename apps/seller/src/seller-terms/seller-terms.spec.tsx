@@ -64,6 +64,10 @@ describe('the notice of new Seller terms', () => {
     const late = Date.parse(asked.dueAt);
     rerender(wrap(<TermsNoticeBanner asked={reminder} isOwner now={late} />));
     expect(notice()).toContain(copy.notice['asked-late']);
+    // The day is over but sales go on (nobody was told in time): nothing speaks of "that day".
+    rerender(wrap(<TermsNoticeBanner asked={asked} isOwner now={late} />));
+    expect(notice()).toContain(copy.notice.owner['asked-body']);
+    expect(notice()).not.toContain('that day');
   });
 
   it('says that buyers cannot buy, and tells everyone but the owner whom to ask', () => {

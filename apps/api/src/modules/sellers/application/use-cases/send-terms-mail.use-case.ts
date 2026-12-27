@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { err, ok, parseId } from '@mondapac/shared-kernel';
-import type { CallContext, Clock, Id, Result } from '@mondapac/shared-kernel';
+import type { CallContext, Clock, Id, Result, Temporal } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { EventDelivery } from '../../../../platform/events/event-delivery';
 import type { MailTransport } from '../../../../platform/mail/mail-transport';
@@ -132,8 +132,13 @@ export class SendTermsMail extends UseCase<
 
     const stops = request.stops && whenNew === 'stop-sales';
     const state = stateOf(input.notice, stops, isOverdue(request, deps.clock.now()));
-    // Asked so late that its days are over: the job asks again.
-    const tooLate = state === 'asked-while-stopped' && request.toldAt === null;
+    // Told on a later day than it was asked, the seller would not have all its days: the job asks again.
+    const dayOf = (at: Temporal.Instant) =>
+      at.toZonedDateTimeISO(request.timeZone).toPlainDate().toString();
+    const tooLate =
+      input.notice === 'asked' &&
+      request.toldAt === null &&
+      dayOf(deps.clock.now()) !== dayOf(request.askedAt);
     if (state === null || tooLate) return 'notice.out-of-date';
 
     const to = await deps.contacts.emailOf(context, sellerId.value);

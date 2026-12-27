@@ -141,7 +141,8 @@ describe.each(TEST_MARKETS)('requests to accept the Seller terms in %s (database
     await inUnit(() => requests.add(market, old));
     let replaced!: () => void;
     const inPlace = new Promise<void>((done) => (replaced = done));
-    const next = requestOf(sellerId, { versionNo: 5 });
+    // A second later: two ids of one instant have no order.
+    const next = requestOf(sellerId, { versionNo: 5, askedAt: NOW.add({ seconds: 1 }) });
     const job = inUnit(async () => {
       await requests.end(market, old, 'closed', NOW);
       await requests.add(market, next);
@@ -149,7 +150,10 @@ describe.each(TEST_MARKETS)('requests to accept the Seller terms in %s (database
       // Held open until the acceptance waits for the old row.
       for (let tries = 0; tries < 200; tries += 1) {
         const { rows } = await owner.query<{ waits: boolean }>(
-          `SELECT EXISTS (SELECT 1 FROM pg_locks WHERE NOT granted AND locktype = 'transactionid') AS waits`,
+          `SELECT EXISTS (
+             SELECT 1 FROM pg_locks JOIN pg_stat_activity USING (pid)
+             WHERE datname = current_database() AND NOT granted AND locktype = 'transactionid'
+           ) AS waits`,
         );
         if (rows[0]!.waits) return;
         await new Promise((done) => setTimeout(done, 25));

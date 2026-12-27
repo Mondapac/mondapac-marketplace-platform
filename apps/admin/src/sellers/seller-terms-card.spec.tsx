@@ -42,6 +42,9 @@ describe('the new Seller terms of a seller', () => {
     cleanup();
     show({ state: 'asked', request: { ...request, told: false }, accepted: null });
     expect(screen.getByText(/has not gone out yet.*sales do not stop/)).toBeTruthy();
+    cleanup();
+    show({ state: 'asked', request: { ...request, told: false }, accepted: null }, late);
+    expect(screen.getByText(/^The last day was 31 Jan 2027.*Sales go on/)).toBeTruthy();
   });
 
   it('says that sales have stopped, and what the seller accepted before', () => {

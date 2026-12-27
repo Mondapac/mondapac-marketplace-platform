@@ -309,6 +309,17 @@ describe.each([
     expect(requests.rows[1]!.toldAt).toEqual(clock.now());
   });
 
+  it('does not tell a seller on a later day than it was asked: its days would be short', async () => {
+    approve();
+    await run();
+    clock.set(clock.now().add({ hours: 24 }));
+    expect(await deliver()).toEqual([]);
+    expect(requests.rows[0]!.toldAt).toBeNull();
+    clock.set(clock.now().add({ hours: 24 }));
+    expect(await run()).toEqual({ ...NOTHING, asked: 1 });
+    expect(await deliver()).toHaveLength(1);
+  });
+
   it('sends nothing to a seller that accepted between the run and the mail', async () => {
     const sellerId = approve();
     await run();

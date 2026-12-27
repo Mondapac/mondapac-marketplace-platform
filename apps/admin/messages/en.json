@@ -4140,6 +4140,7 @@
       "stopped": "Buyers can't buy from this seller. The last day to accept was {date}. Selling starts again as soon as the store owner accepts.",
       "accepted": "Accepted version {version} on {date}.",
       "late": "The last day was {date}. The seller has not accepted yet. Its sales go on.",
+      "late-not-told": "The last day was {date}. Sales go on, because the store owner has not been emailed.",
       "not-told": "The email to the store owner has not gone out yet. Until it has, sales do not stop. If this stays, check that the store has an owner."
     },
     "tax": {

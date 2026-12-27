@@ -30,8 +30,10 @@ export function SellerTermsCard({
       : dayInZone(new Date(Date.parse(request.dueAt) - 1).toISOString(), locale, request.timeZone);
   const after = (asked: NonNullable<SellerTermsState['request']>): string => {
     if (view?.state === 'stopped') return t('stopped', { date: lastDay });
+    const late = Date.parse(asked.dueAt) <= now;
+    if (asked.stops && late && !asked.told) return t('late-not-told', { date: lastDay });
     if (asked.stops) return t('stops', { date: lastDay });
-    return t(Date.parse(asked.dueAt) <= now ? 'late' : 'reminder', { date: lastDay });
+    return t(late ? 'late' : 'reminder', { date: lastDay });
   };
   return (
     <Card title={t('title')}>
