@@ -56,6 +56,10 @@ const cases = {
       await button(page, /^Changes by admins/).click();
     },
   ],
+  report: ['?v=report', async () => {}],
+  'report-read': ['?v=report&read', async () => {}],
+  'report-review': ['?v=report', (page) => button(page, 'Review report').click()],
+  'report-turn-down': ['?v=report', (page) => button(page, 'Turn down').click()],
   none: ['?v=none', async () => {}],
   application: ['?v=application', async () => {}],
   'no-lookup': ['?v=no-lookup', async () => {}],

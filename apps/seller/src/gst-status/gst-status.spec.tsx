@@ -84,11 +84,11 @@ describe('the GST status page of the store owner (tax section PR 4.1)', () => {
     show();
     send();
     expect(screen.getByText(copy.field.choose)).toBeTruthy();
-    choose(copy['not-registered']);
+    choose(copy.form.no);
     expect(screen.queryByLabelText(copy.form.ended)).toBeNull();
     send();
     expect(screen.getByText(copy.field.unchanged)).toBeTruthy();
-    choose(copy.registered);
+    choose(copy.form.yes);
     send();
     expect(screen.getByText(copy.field['date-missing'])).toBeTruthy();
     fireEvent.change(screen.getByLabelText(copy.form.started), { target: { value: '2026-12-28' } });
@@ -100,7 +100,7 @@ describe('the GST status page of the store owner (tax section PR 4.1)', () => {
   it('sends a changed status with its day, and reads the page again', async () => {
     mocks.callApi.mockResolvedValue({ ok: true, status: 200, body: open });
     show();
-    choose(copy.registered);
+    choose(copy.form.yes);
     fireEvent.change(screen.getByLabelText(copy.form.started), { target: { value: '2026-12-20' } });
     send();
     await waitFor(() => expect(mocks.refresh).toHaveBeenCalledOnce());
@@ -115,7 +115,7 @@ describe('the GST status page of the store owner (tax section PR 4.1)', () => {
   it('sends the status in force without a day while it is not confirmed', async () => {
     mocks.callApi.mockResolvedValue({ ok: true, status: 200, body: open });
     show({ answer: { ...settled, state: 'not-checked' } });
-    choose(copy['not-registered']);
+    choose(copy.form.no);
     send();
     await waitFor(() => expect(mocks.callApi).toHaveBeenCalled());
     expect(mocks.callApi.mock.calls[0]?.[2]).toEqual({ registered: false });
@@ -133,7 +133,7 @@ describe('the GST status page of the store owner (tax section PR 4.1)', () => {
   ])('says what stopped a report: %j', async (answer, text, reload) => {
     mocks.callApi.mockResolvedValue(answer);
     show();
-    choose(copy.registered);
+    choose(copy.form.yes);
     fireEvent.change(screen.getByLabelText(copy.form.started), { target: { value: '1999-01-01' } });
     send();
     expect(await screen.findByText(text)).toBeTruthy();
@@ -142,9 +142,14 @@ describe('the GST status page of the store owner (tax section PR 4.1)', () => {
 
   it('shows an open report instead of the form, and takes it back only after a question', async () => {
     mocks.callApi.mockResolvedValue({ ok: true, status: 204, body: null });
-    show({ report: open });
+    show({
+      answer: { ...settled, state: 'differs', settleBy: '2027-01-08T05:00:00Z' },
+      report: open,
+    });
     expect(screen.getByText('Registered for GST from 20 Dec 2026')).toBeTruthy();
     expect(screen.queryByRole('button', { name: copy.form.send })).toBeNull();
+    // No text points at a form that is not there.
+    expect(document.body.textContent).not.toMatch(/below/);
     expect(screen.getByRole('link').getAttribute('href')).toBe(
       'mailto:help@example.com?subject=GST%20status%20of%20my%20store',
     );

@@ -6380,7 +6380,8 @@
     "current": {
       "title": "Your GST status",
       "status": "Status we use",
-      "none": "We don't have your GST status yet. Tell us below."
+      "none": "We don't have your GST status yet. Tell us below.",
+      "none-waiting": "We don't have a confirmed GST status yet. We are checking your report."
     },
     "since": {
       "registered": "Registered for GST since {date}",
@@ -6395,7 +6396,9 @@
       "settled": "If this changes, tell us below.",
       "differs": "The business register shows a different status. Tell us below which one is right.",
       "differs-by": "The business register shows a different status. Tell us below which one is right, and settle it by {date}.",
-      "not-checked": "We haven't confirmed this status yet. You can send it again below, or email us a document that shows it."
+      "not-checked": "We haven't confirmed this status yet. You can send it again below, or email us a document that shows it.",
+      "waiting": "You told us which status is right. We are checking your report.",
+      "waiting-by": "The business register shows a different status. We are checking your report. This has to be settled by {date}, so email your document soon."
     },
     "report": {
       "title": "Your last report",
@@ -6424,12 +6427,14 @@
     },
     "form": {
       "title": "Report a change",
-      "description": "Nothing changes until the business register shows the same status, or we have checked a document you email us. The new status then counts from that day. Orders you already have stay as they are.",
+      "description": "Nothing changes until the business register shows the same status, or we have checked a document you email us. Orders you already have stay as they are.",
       "question": "What is your GST status now?",
       "started": "Date your GST registration started",
       "ended": "Date your GST registration ended",
       "date-help": "Today or an earlier date.",
-      "send": "Send report"
+      "send": "Send report",
+      "yes": "Registered",
+      "no": "Not registered"
     },
     "field": {
       "choose": "Choose your GST status.",
@@ -8450,7 +8455,7 @@
         "about": "The GST status we use for your store, and how to tell us that it changed.",
         "good": [
           "A report changes nothing by itself. Your status changes when the business register shows the same status, or when we have checked a document you emailed us.",
-          "Your new status counts from the day we confirm it. Orders you already have stay as they are.",
+          "When the business register shows your new status, it counts from that moment. When we check a document, it counts from the day we record. Orders you already have stay as they are.",
           "You can have one open report at a time. Take it back if you made a mistake.",
           "Mondapac doesn't decide whether you must register for GST. Ask your tax adviser."
         ],

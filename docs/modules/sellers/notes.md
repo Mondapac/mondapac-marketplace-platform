@@ -484,7 +484,7 @@ Panel only: no API change, no migration.
   corrected period: make the first correction only when every node runs this version. A register check that an older
   node stores leaves the register's answer unknown until the next check. A roll back after a correction
   loses the changes and their evidence.
-- **Not here.** The seller cannot answer again in their own panel (PR 4.1): they send the evidence and an admin records it.
+- **The seller's side** is PR 4.1 below: a report without effect. The evidence still comes by email and an admin records it.
 - Tax section PR 1.1: the days of a new deadline come from the setting `tax-difference-days`, read before the unit; a
   stored deadline never moves, and an unreadable setting gives 0 days. While "Second admin required" is on, a draft
   and its change are refused with `tax.second-admin-no-step`. `GET sellers/admin/tax/readiness` counts the approved
@@ -626,3 +626,20 @@ the first time and was first approved. Only for reporting's sign-up funnel: ids 
 - **Release.** The migration first (the sweep reads its table even while the switch is off), then API and worker, then both panels; the switch goes on only when
   every node and both panels run decision 3.8. The words of the warning on the Dashboard are approved (john, 26 Dec 2026). A local Market copy
   under `.local/` is written again when the API starts; a copy made by hand that lacks the setting has the rule ON.
+
+## The seller reports a change of its GST status (tax section PR 4.1, ADR-0073 decision 2.6, 2026-12-27)
+
+- **Page.** Seller panel, Settings, GST status (`/settings/gst`): the answer in force, its state, and one report. Seller Owner only
+  (`sellers.business-identity.edit`), approved sellers only. `GET sellers/own-tax-registration`, `POST .../report`, `POST .../report/withdraw`.
+- **No effect by itself.** `sellers.tax_reports` holds what the seller said. It takes effect in two ways only: a register answer that says the same
+  (`applyMatchedReport`, on the seller's own request, "Check ABN now" and the monthly job alike), or an admin's change with evidence.
+- **Never back-dated by the register.** A match starts the period now, whatever day the seller gave: an earlier day touches orders that were
+  placed, which is an admin's decision (2.7).
+- **How a report ends.** `matched`, `recorded` (an admin recorded the same answer), `turned-down` (a reason from a closed list, or `other-status`
+  when an admin recorded another answer), `withdrawn`. Turning down changes no money, so it asks for no two-step code.
+- **Limits.** One open report (unique partial index), three in 24 hours, and one register call inside the Market's daily budget. The report is
+  stored before the call and stands whatever becomes of it.
+- **GST checks** has the problem `reported`: after `not-active`, before `differs`.
+- **Audit.** `sellers.tax-report.sent` and `.closed`: ids, the answer and the outcome, never a number or a text.
+- **Not here.** Attaching the document (FE-20261227-tax-report-document) and a message about the outcome (FE-20261227-tax-report-outcome-mail).
+- **Release.** Migration, then API and worker, then both panels.

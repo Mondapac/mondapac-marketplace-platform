@@ -6,6 +6,7 @@ sources:
   - apps/admin/messages/en.json#sellers.tax
   - apps/admin/messages/en.json#tax-settings.readiness
   - apps/admin/src/sellers/tax-registration-card.tsx
+  - apps/admin/src/sellers/tax-report.tsx
   - apps/admin/src/tax/readiness-section.tsx
   - apps/api/src/modules/sellers/domain/buying-gate.ts
 offByDefault:
@@ -44,6 +45,8 @@ A status that was settled can differ from the register at a later check. The pla
 Whether such a difference only warns or closes the store at the date is a rule of the market. In Australia it only warns. Australia has no register lookup yet, so no difference is found there for now.
 
 Two kinds of store stay closed while the rule is on, whatever the register shows: one whose status was never settled, and one that is not registered for GST. The sellers of these stores see that reason instead of the warning. While the rule is off, they get the warning too if the register differs.
+
+The seller can also tell us about a change itself. **GST** then says "The seller sent a GST report". See [GST checks](/admin/sellers/gst-checks/).
 
 ## What the rule stops
 

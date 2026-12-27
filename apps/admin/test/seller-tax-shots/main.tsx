@@ -157,6 +157,16 @@ const views: Record<string, TaxRegistration | null> = {
     ...base,
     buying: { enforced: true, reason: null },
   },
+  report: {
+    ...base,
+    report: {
+      id: id(70),
+      version: 1,
+      registered: true,
+      effectiveFrom: '2026-12-20',
+      createdAt: '2026-12-26T03:00:00Z',
+    },
+  },
   failed: null,
 };
 const flags = new URLSearchParams(location.search);

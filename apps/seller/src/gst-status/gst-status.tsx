@@ -123,6 +123,15 @@ export function GstStatus({
     router.refresh();
   }
 
+  /** What the state means for the seller; with an open report there is no form below to point at. */
+  const about = ({ state, settleBy }: GstAnswer): string => {
+    if (state === 'differs' && settleBy !== null) {
+      const date = formatInstant(settleBy, locale, zone);
+      return t(open === null ? 'state-about.differs-by' : 'state-about.waiting-by', { date });
+    }
+    return t(`state-about.${open === null ? state : 'waiting'}`);
+  };
+
   return (
     <SettingsPage
       title={t('title')}
@@ -133,24 +142,20 @@ export function GstStatus({
       <SettingsSection title={t('current.title')}>
         <SettingRow label={t('current.status')} settingId="gst-status" plain>
           {answer === null ? (
-            <p className="m-0">{t('current.none')}</p>
+            <p className="m-0 text-fg">
+              {t(open === null ? 'current.none' : 'current.none-waiting')}
+            </p>
           ) : (
             <>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="font-medium">
+                <span className="font-medium text-fg">
                   {t(answer.registered ? 'since.registered' : 'since.not-registered', {
                     date: formatDay(answer.from, locale),
                   })}
                 </span>
                 <Badge tone={STATE_TONE[answer.state]}>{t(`state.${answer.state}`)}</Badge>
               </div>
-              <p className="mt-2 mb-0 text-fg-secondary">
-                {answer.state === 'differs' && answer.settleBy !== null
-                  ? t('state-about.differs-by', {
-                      date: formatInstant(answer.settleBy, locale, zone),
-                    })
-                  : t(`state-about.${answer.state}`)}
-              </p>
+              <p className="mt-2 mb-0 text-fg-secondary">{about(answer)}</p>
             </>
           )}
         </SettingRow>
@@ -203,14 +208,14 @@ function LastReport({
   const line = (label: string, value: ReactNode) => (
     <div className="flex flex-wrap gap-x-2">
       <dt className="text-fg-muted">{label}</dt>
-      <dd className="m-0">{value}</dd>
+      <dd className="m-0 text-fg">{value}</dd>
     </div>
   );
   return (
     <SettingsSection title={t('report.title')}>
       <SettingRow label={t('report.answer')} plain>
         <div className="flex flex-wrap items-center gap-2">
-          <span className="font-medium">
+          <span className="font-medium text-fg">
             {effectiveFrom === null
               ? said
               : t('report.from', { status: said, date: formatDay(effectiveFrom, locale) })}
@@ -299,8 +304,8 @@ function Form({
         legend={t('form.question')}
         value={form.registered === null ? '' : form.registered ? 'yes' : 'no'}
         options={[
-          { value: 'yes', label: t('registered') },
-          { value: 'no', label: t('not-registered') },
+          { value: 'yes', label: t('form.yes') },
+          { value: 'no', label: t('form.no') },
         ]}
         onChange={(value) => {
           setForm({ registered: value === 'yes', from: '' });
