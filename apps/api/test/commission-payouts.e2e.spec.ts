@@ -171,6 +171,13 @@ it('maps every refusal code of the commission-payouts routes to its exact status
     'batch.too-large': 413,
     'second-factor.required': 403,
     'second-factor.enrolment-required': 403,
+    // The work on a dispute case (accounting PR 3.1).
+    'commission-payouts.customer-erased': 409,
+    'commission-payouts.dispute.closed': 409,
+    'commission-payouts.dispute.owner-not-allowed': 409,
+    'commission-payouts.dispute.reminded-recently': 409,
+    'commission-payouts.dispute.reminder-not-needed': 409,
+    'request.throttled': 429,
   });
 });
 
