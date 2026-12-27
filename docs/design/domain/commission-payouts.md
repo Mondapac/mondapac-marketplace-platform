@@ -343,7 +343,7 @@ At the seller's slot, the worker instructs a transfer only when, in addition to 
 - **The seller** sees each transfer as a payout, the amount still to come and the true reason, `awaiting-approval`; never the limit or how the payout is cut.
 
 ### 4.14 A transfer that went out after its payout was given up (accounting 1.2, 2026-12-27)
-A payout becomes `NOT_SENT` only after `payments` has fenced its key. If Stripe made the transfer all the same, `payments` records a fence breach and sends `transfer-executed.v1`. The orders of the payout are free again by then and may have been paid a second time, so the money is posted as a debt of the seller.
+A payout becomes `NOT_SENT` only after `payments` has fenced its key. If Stripe made the transfer all the same, `payments` records a fence breach and sends `payments.transfer-changed.v1`, its one event for every change of a transfer (as built; 6.4 names three). The orders of the payout are free again by then and may have been paid a second time, so the money is posted as a debt of the seller.
 
 - **What is posted.** The handler asks `payments` for the stored transfer (`transferOf`; nothing in the event is trusted) and checks key, seller, amount and currency; anything else is `transfer-unmatched`, an alert and no posting. A match is posted once as `transfer-after-abandon`, with the alert of the same name. The payout stays `NOT_SENT`: its state is final.
 - **Money taken back.** `payments` reports one growing reversed amount. The difference to what is posted is a `late-transfer-returned` row, so an event that is delivered twice, late or out of order posts nothing twice.
@@ -355,7 +355,8 @@ A payout becomes `NOT_SENT` only after `payments` has fenced its key. If Stripe 
 **Before live payouts to sellers open** (all of them):
 1. Every API and worker node runs this version. An older node does not keep a late transfer back.
 2. There is a posted way to pay out a seller's credit (FE-20261227-pay-out-seller-credit).
-3. The nightly check (accounting 1.3) finds a transfer that `payments` holds as executed for a `NOT_SENT` payout without a posting. The reconcile job does not look at `NOT_SENT` payouts, so a late event that ended in the dead letters is posted only when it is replayed. Until the check runs, whoever clears dead letters replays every `transfer-executed`, `transfer-reversed` and `transfer-failed` one.
+3. The nightly check (accounting 1.3) finds a transfer that `payments` holds as executed for a `NOT_SENT` payout without a posting. The reconcile job does not look at `NOT_SENT` payouts, so a late event that ended in the dead letters is posted only when it is replayed. Until the check runs, whoever clears dead letters replays every `payments.transfer-changed.v1`.
+4. The payout run asks again whether the payout account changed before it nets a late transfer (FE-20261227-recheck-account-change-before-netting). Today a change that becomes known after the last event of the transfer places no hold.
 
 ## 5. Authorisation (ADR-0018, ID 5.2)
 

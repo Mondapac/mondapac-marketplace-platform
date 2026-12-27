@@ -332,6 +332,11 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
     'CREATE INDEX payout_items_market_id_seller_id_unfreed_idx ON commission_payouts.payout_items USING btree (market_id, seller_id) WHERE (freed_at IS NULL)',
   'commission_payouts.payout_items_market_id_seller_order_id_unfreed_key':
     'CREATE UNIQUE INDEX payout_items_market_id_seller_order_id_unfreed_key ON commission_payouts.payout_items USING btree (market_id, seller_order_id) WHERE (freed_at IS NULL)',
+  // Accounting 1.2: what a seller owes from late transfers, and one posting for each transfer.
+  'commission_payouts.payout_postings_market_id_seller_id_late_idx':
+    "CREATE INDEX payout_postings_market_id_seller_id_late_idx ON commission_payouts.payout_postings USING btree (market_id, seller_id) INCLUDE (currency, receivable_minor) WHERE (kind = ANY (ARRAY['transfer-after-abandon'::text, 'late-transfer-returned'::text]))",
+  'commission_payouts.payout_postings_market_id_transfer_execution_id_key':
+    "CREATE UNIQUE INDEX payout_postings_market_id_transfer_execution_id_key ON commission_payouts.payout_postings USING btree (market_id, transfer_execution_id) WHERE (kind = ANY (ARRAY['transfer-settled'::text, 'transfer-after-abandon'::text]))",
   'commission_payouts.payouts_market_id_open_idx':
     "CREATE INDEX payouts_market_id_open_idx ON commission_payouts.payouts USING btree (market_id, state, state_changed_at, id) WHERE (state = ANY (ARRAY['pending'::text, 'awaiting-approval'::text, 'approved'::text, 'instructing'::text, 'instructed'::text]))",
   'commission_payouts.payouts_market_id_seller_id_live_key':

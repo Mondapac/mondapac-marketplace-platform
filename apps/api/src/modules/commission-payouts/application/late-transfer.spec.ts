@@ -289,6 +289,27 @@ describe.each([['AU'], ['ZZ']] as const)('a late transfer in market %s', (code) 
     });
   });
 
+  it('names the whole credit of the seller, which can be more than this transfer', async () => {
+    const lost2 = id<'Payout'>(0x903);
+    const late2 = id<'TransferExecution'>(0xe03);
+    await owe(ORDER_2, AMOUNT);
+    await store(lost2, 'not-sent');
+    paymentsHolds();
+    paymentsHolds({ instructionKey: lost2 }, late2);
+    await deliver();
+    await deliver(late2);
+    await run();
+    paymentsHolds({ reversedMinor: AMOUNT });
+    await deliver();
+    expect((await view())!.sellerCredit).toEqual(amount(AMOUNT));
+    paymentsHolds({ instructionKey: lost2, reversedMinor: AMOUNT }, late2);
+    await deliver(late2);
+    expect(await view()).toMatchObject({
+      returned: amount(AMOUNT),
+      sellerCredit: amount(2n * AMOUNT),
+    });
+  });
+
   it('holds every payout for a review when the payout account changed after the lost send', async () => {
     payments.accountChanges.set(SELLER, T0.add({ hours: 1 }));
     paymentsHolds();
