@@ -155,8 +155,9 @@ describe('MarketConfigRegisterLookupPolicy', () => {
   });
 
   it('shows the registered name only where the Market says so; the launch Market does not', () => {
+    const configOf = (id: string) => [...configs].find(([market]) => market === id)![1];
     const shown = (id: 'AU' | 'ZZ', sellers: object) => {
-      const base = configs.get(id)!;
+      const base = configOf(id);
       const registry = new MarketRegistry(
         new Map([
           [
@@ -166,7 +167,7 @@ describe('MarketConfigRegisterLookupPolicy', () => {
               sellers: {
                 ...base.sellers!,
                 registerLookup: {
-                  ...configs.get(synthetic)!.sellers!.registerLookup,
+                  ...configOf(synthetic).sellers!.registerLookup,
                   showRegisteredName: undefined,
                   ...sellers,
                 },
@@ -184,7 +185,7 @@ describe('MarketConfigRegisterLookupPolicy', () => {
     expect(shown(synthetic, {})).toBe(false);
     expect(shown(synthetic, { showRegisteredName: false })).toBe(false);
     expect(shown(synthetic, { showRegisteredName: true })).toBe(true);
-    expect(configs.get(launch)!.sellers!.registerLookup.showRegisteredName).toBe(false);
+    expect(configOf(launch).sellers!.registerLookup.showRegisteredName).toBe(false);
   });
 
   it('gives a hosted Market with no sellers section no register', () => {
