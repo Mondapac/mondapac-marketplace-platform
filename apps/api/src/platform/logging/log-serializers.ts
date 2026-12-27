@@ -50,12 +50,16 @@ const CONNECTIONS_WORDS = ['drafts', 'apply', 'history', 'restore', 'remove', 'l
 function loggedPath(url: string): string {
   // Path only: query strings can carry tokens (password reset, verification).
   const path = url.split('?', 1)[0]!;
-  const at = path.toLowerCase().indexOf(CONNECTIONS_PATH);
+  // Also an address typed badly: encoded letters and slashes, or a slash too many.
+  const plain = path
+    .replace(/%([0-9a-f]{2})/giu, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)))
+    .replace(/\/{2,}/gu, '/');
+  const at = plain.toLowerCase().indexOf(CONNECTIONS_PATH);
   if (at < 0) return path;
   const end = at + CONNECTIONS_PATH.length;
-  const rest = path.slice(end).split('/');
+  const rest = plain.slice(end).split('/');
   return (
-    path.slice(0, end) +
+    plain.slice(0, end) +
     rest.map((part) => (part === '' || CONNECTIONS_WORDS.includes(part) ? part : '-')).join('/')
   );
 }
