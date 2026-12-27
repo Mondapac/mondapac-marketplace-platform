@@ -39,7 +39,7 @@ import { RunPayouts } from './use-cases/run-payouts.use-case';
 import { ViewPayout } from './use-cases/view-payout.use-case';
 import { FakeTaxTopics } from '../../../../test/support/fake-tax-topics';
 
-// A transfer that arrives after its payout was given up as not sent (accounting 1.2; design 4.14),
+// A transfer that arrives after its payout was given up as not sent (accounting 1.2; design 4.11a),
 // on both Market fixtures: it is posted once, the next payouts keep it back, what Stripe takes back
 // is owed no longer, and anything that does not agree is an alert and no money.
 

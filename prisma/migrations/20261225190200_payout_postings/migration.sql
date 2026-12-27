@@ -1,5 +1,5 @@
 -- The journal of payout money (accounting 1.2; docs/design/data/commission-payouts.md 3.3a,
--- docs/design/domain/commission-payouts.md 4.2 and 4.14). One balanced row for each time the money
+-- docs/design/domain/commission-payouts.md 4.2 and 4.11a). One balanced row for each time the money
 -- of a payout moves between the accounts: owed to the seller (payable), sent to Stripe and not
 -- confirmed yet (in transit), owed by the seller (receivable) and the platform's Stripe balance
 -- (cash). A debit is positive, a credit negative, and a row adds up to zero.

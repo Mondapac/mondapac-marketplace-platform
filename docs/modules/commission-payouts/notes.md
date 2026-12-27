@@ -412,7 +412,7 @@ docs/design/data/commission-payouts.md 6.3.
 
 ## Late transfers and the journal of payout money (accounting 1.2, 2026-12-27)
 
-Rules: docs/design/domain/commission-payouts.md 4.14; table: docs/design/data/commission-payouts.md 3.3a.
+Rules: docs/design/domain/commission-payouts.md 4.11a; table: docs/design/data/commission-payouts.md 3.3a.
 
 - **Release:** run the migration while no payout run is due (it holds payout writes; 34.6 s for 500,000 payouts), then
   every API and worker node, then the admin panel. The panel reads `lateTransfer`, which an older API does not send.

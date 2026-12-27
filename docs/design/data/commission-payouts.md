@@ -154,7 +154,7 @@ Unique **`journal_transactions_market_id_source_kind_source_id_kind_key`** (PD1:
 
 **Indexes:** `journal_entries_market_id_seller_id_account_idx (market_id, seller_id, account) INCLUDE (side, amount_minor) WHERE seller_id IS NOT NULL` (balances by aggregation; index-only); `journal_entries_market_id_seller_id_posted_at_id_idx (market_id, seller_id, posted_at, id) WHERE seller_id IS NOT NULL` (PAY-08 transactions, keyset); `journal_entries_market_id_seller_order_id_conditional_idx (market_id, seller_order_id) INCLUDE (side, amount_minor) WHERE account = 'seller-conditional'` (PD15 conditional per sub-order; not measured).
 
-### 3.3a `payout_postings` (accounting 1.2; D 4.2, 4.14; migration 20261225190200)
+### 3.3a `payout_postings` (accounting 1.2; D 4.2, 4.11a; migration 20261225190200)
 
 The journal of payout money, as built. One row is one balanced posting; there is no header and no entry table, because only four accounts take part.
 
@@ -168,7 +168,7 @@ The journal of payout money, as built. One row is one balanced posting; there is
 
 - **Who writes.** Triggers on `payouts` write the rows of its states, in the same statement (`payouts_write_posting`), so no code path moves a payout without its row. The application inserts only the two late kinds. Insert only: UPDATE, DELETE and TRUNCATE are refused for the owner too.
 - **The insert guard** compares every row with its payout (state, amounts, transfer) and locks the payout, so two returns of one transfer come one after the other. Returns never pass the transfer's amount.
-- **Not a balance.** The sum of `receivable_minor` is only what payouts and late transfers did to the seller's debt. Refunds and disputes are not posted yet, so what a seller owes is `settlementOf` (D 4.14), never this sum.
+- **Not a balance.** The sum of `receivable_minor` is only what payouts and late transfers did to the seller's debt. Refunds and disputes are not posted yet, so what a seller owes is `settlementOf` (D 4.11a), never this sum.
 - **Migration.** Fills the rows of stored payouts through the same guard: 34.6 s for 500,000 payouts (measured). Payout writes wait meanwhile and may hit the API's lock timeout, so run it while no payout run is due.
 
 ### 3.4 `commission_assessments` (W2; D 2.1, 3.3, 4.3; TX-data 10.2; PD5)
@@ -424,7 +424,7 @@ the code back first. The older code does not know a slot that opened again: that
 | Approve (admin) | Payout version + approval columns → history |
 | Instruct result / reconcile / abandon | Payout version → items freed (`not-sent`, `failed`) → transaction (`payout-unwound`) |
 | `transfer-executed` | Payout version → items `paid` → `transfer-settled` → statement job later |
-| Late transfer (D 4.14) | **Cursor** → payout (`FOR NO KEY UPDATE`, taken by the insert guard) → posting → hold |
+| Late transfer (D 4.11a) | **Cursor** → payout (`FOR NO KEY UPDATE`, taken by the insert guard) → posting → hold |
 | Attribution / recovery | Cursor → attribution or action row → transaction |
 
 **The cursor replaces `serializable` (11.1 L15).** Every unit that can block a seller's money (hold placement) and the payout unit lock the same row first. Under READ COMMITTED a statement after the lock sees every committed hold: if the hold unit commits first, the payout unit's re-read sees the hold; if the payout unit locks first, the hold unit waits and then finds the payout `instructing`, the case D 3.5 already describes ("it left; the alert says so"). This is the same outcome `serializable` would give, without retries on serialization failures, and it matches D 4.7's residual window exactly (Hassan Q-S2).
