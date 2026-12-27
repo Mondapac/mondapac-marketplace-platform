@@ -60,6 +60,7 @@ import {
   SessionAuthenticator,
 } from './application/access/session-authenticator';
 import { ACCESS_DECISION_REPOSITORY } from './application/ports/access-decision.repository';
+import { REAPPLY_ALLOWANCE_REPOSITORY } from './application/ports/reapply-allowance.repository';
 import { ACCESS_REVIEWERS, ADMIN_KEY_HOLDERS } from './application/ports/access-reviewers';
 import {
   ACCOUNT_REPOSITORY,
@@ -106,12 +107,14 @@ import { AcceptSellerInvitation } from './application/use-cases/accept-seller-in
 import { ApproveSellerAccess } from './application/use-cases/approve-seller-access.use-case';
 import { InviteSeller } from './application/use-cases/invite-seller.use-case';
 import { ReapplySellerAccess } from './application/use-cases/reapply-seller-access.use-case';
+import { AllowSellerReapply } from './application/use-cases/allow-seller-reapply.use-case';
 import { ReinstateSellerAccess } from './application/use-cases/reinstate-seller-access.use-case';
 import { RejectSellerAccess } from './application/use-cases/reject-seller-access.use-case';
 import { FindAccessDecisionsByBasis } from './application/use-cases/find-access-decisions-by-basis.use-case';
 import { ListSellerAccessDecisions } from './application/use-cases/list-seller-access-decisions.use-case';
 import { ResendSellerInvitation } from './application/use-cases/resend-seller-invitation.use-case';
 import { RevokeSellerInvitation } from './application/use-cases/revoke-seller-invitation.use-case';
+import { SendReapplyAllowedMail } from './application/use-cases/send-reapply-allowed-mail.use-case';
 import { SendSellerAccessMail } from './application/use-cases/send-seller-access-mail.use-case';
 import { SuspendSellerAccess } from './application/use-cases/suspend-seller-access.use-case';
 import { AssignAdminRole } from './application/use-cases/assign-admin-role.use-case';
@@ -451,6 +454,7 @@ const PORT = {
   invitations: INVITATION_REPOSITORY,
   sellerAccess: SELLER_ACCESS_REPOSITORY,
   decisions: ACCESS_DECISION_REPOSITORY,
+  reapplyAllowances: REAPPLY_ALLOWANCE_REPOSITORY,
   reviewers: ACCESS_REVIEWERS,
   keyHolders: ADMIN_KEY_HOLDERS,
   memberships: SELLER_MEMBERSHIP_REPOSITORY,
@@ -1486,6 +1490,7 @@ function useCaseProvider<D, U>(
       invitations: true,
       factors: true,
       records: true,
+      reapplyAllowances: true,
       decisions: true,
       audit: true,
     }),
@@ -2683,6 +2688,31 @@ function useCaseProvider<D, U>(
       clock: true,
       ids: true,
     }),
+    // Sellers design R-7: the way out of the re-application limit, and its mail.
+    useCaseProvider(AllowSellerReapply, {
+      unitOfWork: true,
+      sellerAccess: true,
+      reapplyAllowances: true,
+      accounts: true,
+      grants: true,
+      effectiveKeys: true,
+      policy: true,
+      outbox: true,
+      audit: true,
+      clock: true,
+      ids: true,
+    }),
+    useCaseProvider(SendReapplyAllowedMail, {
+      unitOfWork: true,
+      sellerAccess: true,
+      memberships: true,
+      grants: true,
+      accounts: true,
+      targets: true,
+      composer: true,
+      transport: true,
+      policy: true,
+    }),
     useCaseProvider(ReapplySellerAccess, {
       unitOfWork: true,
       sellerAccess: true,
@@ -3137,6 +3167,7 @@ function useCaseProvider<D, U>(
         SendEmailSignInCodeMail,
         SendCreditConfirmationMail,
         SendSellerSignUpCodeMail,
+        SendReapplyAllowedMail,
       ],
       (
         sendLinkMail: SendLinkMail,
@@ -3152,6 +3183,7 @@ function useCaseProvider<D, U>(
         sendEmailSignInCodeMail: SendEmailSignInCodeMail,
         sendCreditConfirmationMail: SendCreditConfirmationMail,
         sendSellerSignUpCodeMail: SendSellerSignUpCodeMail,
+        sendReapplyAllowedMail: SendReapplyAllowedMail,
       ) =>
         identityMailSubscriptions(
           sendLinkMail,
@@ -3167,6 +3199,7 @@ function useCaseProvider<D, U>(
           sendEmailSignInCodeMail,
           sendCreditConfirmationMail,
           sendSellerSignUpCodeMail,
+          sendReapplyAllowedMail,
         ),
     ),
     // Counts for the languages Turn off impact line (language module build phase 10).

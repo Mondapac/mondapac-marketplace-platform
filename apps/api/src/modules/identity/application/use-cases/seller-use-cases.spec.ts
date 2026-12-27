@@ -73,6 +73,7 @@ import { SendSellerSignUpCodeMail } from './send-seller-sign-up-code-mail.use-ca
 import { SendWelcomeMail } from './send-welcome-mail.use-case';
 import { SendInvitationMail } from './send-invitation-mail.use-case';
 import { SendSecondFactorMail } from './send-second-factor-mail.use-case';
+import { SendReapplyAllowedMail } from './send-reapply-allowed-mail.use-case';
 import { SendSellerAccessMail } from './send-seller-access-mail.use-case';
 import { RandomPrefixedTokens } from '../../infrastructure/second-factor/second-factor-tokens';
 import { SignInSeller } from './sign-in-seller.use-case';
@@ -216,6 +217,12 @@ function setUp(signUpOpen = true) {
         sellerSignUps: fakes.sellerSignUpRepository,
         sellerSignUpSecrets: new HmacSellerSignUpSecrets(new Uint8Array(32)),
         clock,
+      }),
+      new SendReapplyAllowedMail(gate, {
+        ...mailDeps,
+        sellerAccess: fakes.sellerAccessRepository,
+        memberships: fakes.membershipRepository,
+        grants: fakes.grantReader,
       }),
     ),
     seed: new SeedRoles(gate, {
@@ -1470,6 +1477,7 @@ describe.each(TEST_MARKETS)('seller account and limited sign-in in market %s (sl
         ['identity.seller-rejected-mail', 'identity.seller-access-rejected.v1'],
         ['identity.seller-suspended-mail', 'identity.seller-access-suspended.v1'],
         ['identity.seller-reinstated-mail', 'identity.seller-access-reinstated.v1'],
+        ['identity.seller-reapply-allowed-mail', 'identity.seller-access-reapply-allowed.v1'],
         ['identity.link-mail', 'identity.one-time-link-requested.v1'],
         ['identity.existing-account-mail', 'identity.sign-up-repeated.v1'],
         ['identity.welcome-mail', 'identity.seller-registered.v1'],

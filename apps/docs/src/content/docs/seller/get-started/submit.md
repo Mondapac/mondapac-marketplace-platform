@@ -1,7 +1,7 @@
 ---
 title: Submit your application
 description: Check your details, send them to us, and see what happens next.
-reviewed: 2026-12-26
+reviewed: 2026-12-27
 covers:
   - seller:/account-setup/review
 sources:
@@ -100,4 +100,4 @@ Two days after Karim sends his application, he gets an email. The page says "1 t
 | "Your business number did not match the official register"                | The ABN is wrong                                 | Correct it in the step **Your business**                         |
 | "We updated the terms while this page was open."                         | There is a new version of the Seller terms       | Read them again and tick the boxes                               |
 | "You can't send your application right now because the Seller terms aren't available." | The terms could not be loaded       | Your details are saved. Try again later                          |
-| "You've used all your new applications"                                  | It was refused too often                         | Contact us if you have questions                                 |
+| "You've used all your new applications"                                  | It was refused too often                         | Contact us. We can allow one more application, and then we email you |

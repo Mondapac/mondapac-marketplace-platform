@@ -179,9 +179,10 @@ export type IdentityMail =
   | {
       /**
        * E4 approved, E7 reinstated (identity design 3.3, 9; slice 9): to the Seller Owner, with a
-       * button to the seller sign-in page. No reason, no token.
+       * button to the seller sign-in page. No reason, no token. `seller-reapply-allowed`: one more
+       * application (sellers design R-7, E23), the same shape.
        */
-      readonly template: 'seller-approved' | 'seller-reinstated';
+      readonly template: 'seller-approved' | 'seller-reinstated' | 'seller-reapply-allowed';
       readonly population: 'seller';
       /** The seller sign-in page. */
       readonly url: string;

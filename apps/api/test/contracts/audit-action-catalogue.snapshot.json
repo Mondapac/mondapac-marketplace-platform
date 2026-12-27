@@ -3135,6 +3135,17 @@
     }
   },
   {
+    "action": "identity.seller-access.reapply-allowed",
+    "targetType": "identity.seller-access",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "allowanceId": "id",
+      "reapplyCount": "integer"
+    }
+  },
+  {
     "action": "identity.seller-access.reapplied",
     "targetType": "identity.seller-access",
     "targetId": "id",

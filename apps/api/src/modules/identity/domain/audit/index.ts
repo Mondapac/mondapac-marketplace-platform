@@ -833,6 +833,22 @@ export const SellerAccessReappliedAudit = defineAuditAction({
 });
 
 /**
+ * An admin allowed a seller past the re-application limit one more application (sellers design
+ * R-7). Target: the seller access record. `after.allowanceId` names the allowance, which holds the
+ * reason encrypted under the seller's key: the reason is never in a row (R5). `reapplyCount`
+ * is how many re-applications it has used.
+ */
+export const SellerAccessReapplyAllowedAudit = defineAuditAction({
+  action: 'identity.seller-access.reapply-allowed',
+  targetType: 'identity.seller-access',
+  actors: ['authenticated'],
+  after: {
+    allowanceId: auditField.id(),
+    reapplyCount: auditField.integer(),
+  },
+});
+
+/**
  * A seller that was never approved was erased (sellers design R-9): its accounts and invitations
  * deleted, its key and theirs destroyed. Target: the seller access record, whose id stays
  * meaningless afterwards. Written by the system actor; the state it was in and counts only.
@@ -1003,5 +1019,6 @@ export const IDENTITY_AUDIT_ACTIONS: readonly AuditActionDefinition[] = Object.f
   SellerAccessSuspendedAudit,
   SellerAccessReinstatedAudit,
   SellerAccessReappliedAudit,
+  SellerAccessReapplyAllowedAudit,
   SellerAccessErasedAudit,
 ]);

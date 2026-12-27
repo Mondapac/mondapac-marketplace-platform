@@ -28,6 +28,8 @@ export interface SellerProgress {
   readonly missing: readonly string[];
   readonly steps: readonly ProgressStep[];
   readonly submitted: boolean;
+  /** A rejected seller: false once its applications are used up. Null in every other state. */
+  readonly mayApplyAgain?: boolean | null;
   readonly createdAt: string;
   readonly lastChangedAt: string;
 }

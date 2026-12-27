@@ -1086,7 +1086,7 @@ run twice and at once: the second runner's claim changes no row.
 | `marketing.seller_sources`, `marketing.seller_referrals` | Ids, codes and times, no text a person typed: which shop's link a sign-up came from. The id names nobody once `identity` erased the access. They stay because the referring shop's own figures count them. A referral of a shop that was never approved carries no reward and is closed by its hourly check 365 days after the shop joined |
 | `identity.seller_sign_up_journeys` | Times and ids; gone after 35 days by its own job |
 | `catalog`: the master of a photo an admin took down | The evidence of the takedown, never served; a takedown on a draft of a never-approved seller is the only case |
-| `identity`: the marked `seller_access` row and its decisions | Ids and codes; the key of the reasons is destroyed (R-9) |
+| `identity`: the marked `seller_access` row, its decisions and its `reapply_allowances` | Ids and codes; the key of the reasons is destroyed (R-9) |
 | Backups | The data counts as erased once backup retention has passed (ADR-0009 decision 6) |
 
 The `identity` side (closing the accounts and `SellerAccess`, destroying the key) is not lost if the

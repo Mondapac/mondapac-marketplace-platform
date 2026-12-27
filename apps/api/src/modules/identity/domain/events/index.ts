@@ -563,6 +563,20 @@ export const SellerAccessReapplied = defineEvent({
 });
 
 /**
+ * An admin allowed a seller past the re-application limit one more application (sellers design
+ * R-7). The seller is still rejected. The reason is never in the event: the allowance named here
+ * holds it, encrypted. Its mail handler tells the Seller Owner (E23).
+ */
+export const SellerAccessReapplyAllowed = defineEvent({
+  type: 'identity.seller-access-reapply-allowed.v1',
+  aggregateType: 'seller-access',
+  payload: {
+    sellerId: eventField.id(),
+    allowanceId: eventField.id(),
+  },
+});
+
+/**
  * Every event identity publishes, declared with `defineEvent` (platform persistence design
  * 5.3; identity design 8.2) and registered with the event catalogue by `IdentityModule`. Each
  * new type changes the catalogue snapshot (`apps/api/test/contracts/event-catalogue.snapshot.json`).
@@ -599,6 +613,7 @@ export const IDENTITY_EVENTS: readonly EventDefinition[] = [
   SellerAccessSuspended,
   SellerAccessReinstated,
   SellerAccessReapplied,
+  SellerAccessReapplyAllowed,
   // Agents phase 2 B1: an agent account's and an agent invitation's events.
   AccountEmailVerifiedV2,
   AccountEmailChangeRequestedV2,

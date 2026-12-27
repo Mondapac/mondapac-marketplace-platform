@@ -489,6 +489,15 @@ export const MAILS = {
       sentWhen: 'when a suspended seller account is active again',
     },
   ),
+  'identity.mail.seller-reapply-allowed.seller': sellerTyped(
+    PANEL_ACCOUNT_MAILS['identity.mail.seller-reapply-allowed.seller'],
+    {
+      name: 'One more application allowed',
+      topic: 'account',
+      paragraphs: 'fixed',
+      sentWhen: 'when an admin lets a refused seller submit the application once more',
+    },
+  ),
   'sellers.application-receipt': seller({
     name: 'Application received',
     topic: 'account',

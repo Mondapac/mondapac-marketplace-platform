@@ -12,6 +12,7 @@ const scenario = new URLSearchParams(window.location.search).get('s') ?? 'approv
 const SELLER = '0190a000-0000-7000-8000-000000000001';
 const suspended = scenario === 'suspended';
 const pending = scenario === 'pending';
+const rejected = scenario === 'rejected';
 // scenario `tab-<name>`: that tab open with a card of it; `tab-money` is also the one with the save bar.
 const tab = scenario.startsWith('tab-overview')
   ? 'overview'
@@ -83,12 +84,21 @@ createRoot(document.getElementById('root')!).render(
       <SellerHeader
         sellerId={SELLER}
         storeName="Cedar Lane Halal Meats"
-        accessLabel={suspended ? 'Suspended' : pending ? 'Under review' : 'Approved'}
-        accessTone={suspended ? 'critical' : pending ? 'attention' : 'success'}
-        access={suspended ? 'suspended' : pending ? 'pending' : 'approved'}
+        accessLabel={
+          rejected
+            ? 'Not approved'
+            : suspended
+              ? 'Suspended'
+              : pending
+                ? 'Under review'
+                : 'Approved'
+        }
+        accessTone={suspended || rejected ? 'critical' : pending ? 'attention' : 'success'}
+        access={rejected ? 'rejected' : suspended ? 'suspended' : pending ? 'pending' : 'approved'}
         storeUrl="https://shop.example.test/s/cedar-lane"
         canSeeOrders
         canSuspend
+        canAllowReapply={rejected}
         canResetOwner
         canRecalculate
         csrfToken="csrf"

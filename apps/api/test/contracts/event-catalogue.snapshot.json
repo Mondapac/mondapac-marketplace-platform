@@ -1010,6 +1010,14 @@
     }
   },
   {
+    "type": "identity.seller-access-reapply-allowed.v1",
+    "aggregateType": "seller-access",
+    "fields": {
+      "sellerId": "id",
+      "allowanceId": "id"
+    }
+  },
+  {
     "type": "identity.seller-access-reapplied.v1",
     "aggregateType": "seller-access",
     "fields": {

@@ -21,6 +21,8 @@ export interface SellerAccountRecord {
   readonly state: SellerAccessStateCode;
   readonly stateChangedAt: Temporal.Instant;
   readonly reapplyCount: number;
+  /** An admin allowed one more application (R-7), not used yet. */
+  readonly extraReapply: boolean;
   readonly owner: SellerOwnerSummary | null;
 }
 
@@ -78,7 +80,8 @@ export type SellerStateCounts = Readonly<Record<SellerAccessStateCode, number>>;
 
 /**
  * The Market's re-apply limit as a filter on rejected sellers: `reapplyLimitReached` true keeps
- * those whose count of re-applications is at or above `limit`, false those below it.
+ * those whose count of re-applications is at or above `limit` and that hold no extra
+ * application an admin allowed (R-7), false the others.
  */
 export interface ReapplyFilter {
   readonly limit: number;
@@ -139,14 +142,15 @@ export interface SellerAccountReader {
 
   /**
    * The registered sellers among at most 100 ids, each with its state and the last thing that happened to
-   * it here: the change of its state, a member that joined, or an invitation. An unknown one is absent.
+   * it here: the change of its state, a member that joined, an invitation, or one more application
+   * that was allowed (R-7). An unknown one is absent.
    */
   lastActivityOf(
     market: MarketContext,
     sellerIds: readonly Id<'Seller'>[],
   ): Promise<SellerActivityRecord[]>;
 
-  /** Registered rejected sellers whose count of re-applications is at or above `limit`. */
+  /** Registered rejected sellers whose count of re-applications is at or above `limit`, without an extra one (R-7). */
   rejectedAtLimit(market: MarketContext, limit: number): Promise<number>;
 
   /**

@@ -28,6 +28,7 @@ import { AccessDecision, type AccessDecisionKind } from '../../domain/access-dec
 import { CheckedInRoleSeed } from '../../infrastructure/seed/checked-in-role-seed';
 import { AccountAuthorisationCheck } from '../access/account-authorisation-check';
 import type { AccessDecisionRepository } from '../ports/access-decision.repository';
+import type { ReapplyAllowanceRepository } from '../ports/reapply-allowance.repository';
 import { AdminSellerOwnerRead } from './admin-seller-owner-read.use-case';
 import { SeedRoles } from './seed-roles.use-case';
 
@@ -84,6 +85,14 @@ function setUp() {
     wasEverApproved: (m, id) => fakes.decisionRepository.wasEverApproved(m, id),
     findByBasis: (m, basisIds) => fakes.decisionRepository.findByBasis(m, basisIds),
   };
+  const allowances: ReapplyAllowanceRepository & { fail: Error | null } = {
+    fail: null,
+    add: (m, a) => fakes.reapplyAllowanceRepository.add(m, a),
+    listOf: (m, id, limit) =>
+      allowances.fail !== null
+        ? Promise.reject(allowances.fail)
+        : fakes.reapplyAllowanceRepository.listOf(m, id, limit),
+  };
   const read = new AdminSellerOwnerRead(gate, {
     unitOfWork,
     accounts: fakes.accountRepository,
@@ -94,6 +103,7 @@ function setUp() {
     factors: fakes.factorRepository,
     records: fakes.recordRepository,
     decisions,
+    reapplyAllowances: allowances,
     audit: fakes.audit,
   });
   const seed = new SeedRoles(gate, {
@@ -105,7 +115,7 @@ function setUp() {
     ids,
     audit: fakes.audit,
   });
-  return { fakes, units, decisions, read, seed };
+  return { fakes, units, decisions, allowances, read, seed };
 }
 
 type Setup = ReturnType<typeof setUp>;
@@ -269,11 +279,40 @@ describe.each(TEST_MARKETS)(
           },
           invitation: null,
           suspensions: { entries: [], truncated: false },
+          reapplyAllowances: [],
         },
       });
       expect(s.fakes.audits).toHaveLength(0);
       expect(s.units.every((opts) => opts?.readOnly === true)).toBe(true);
       expect(logged()).not.toContain(OWNER_EMAIL);
+    });
+
+    it('answers the extra applications with their notes, newest first; a failed read is null', async () => {
+      const s = setUp();
+      await seeded(s);
+      for (const [n, by] of [
+        [1, ADMIN],
+        [2, uuid<'Account'>(0x999)],
+      ] as const) {
+        await s.fakes.reapplyAllowanceRepository.add(market, {
+          id: uuid<'ReapplyAllowance'>(0x5000 + n),
+          sellerId: SELLER,
+          reason: `${REASON} ${n}`,
+          allowedByAccountId: by,
+          allowedAt: START.add({ hours: n }),
+        });
+      }
+      const result = await s.read.execute(admin, { sellerId: SELLER, reveal: false });
+      expect(result.ok && result.value.reapplyAllowances).toEqual([
+        { allowedAt: START.add({ hours: 2 }), allowedBy: null, reason: `${REASON} 2` },
+        { allowedAt: START.add({ hours: 1 }), allowedBy: 'Ada Admin', reason: `${REASON} 1` },
+      ]);
+      expect(logged()).not.toContain(REASON);
+
+      s.allowances.fail = new Error('down');
+      const failed = await s.read.execute(admin, { sellerId: SELLER, reveal: false });
+      expect(failed.ok && failed.value).toMatchObject({ reapplyAllowances: null });
+      expect(failed.ok && failed.value.owner).not.toBeNull();
     });
 
     it('reveals the address only on request, with one audit row written in the same unit', async () => {

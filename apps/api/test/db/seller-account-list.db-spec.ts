@@ -131,13 +131,14 @@ describe.each(TEST_MARKETS)('the admin seller list in market %s (database, slice
       origin?: 'self' | 'invitation';
       registered?: boolean;
       reapplyCount?: number;
+      extra?: boolean;
     } = {},
   ): Promise<Id<'Seller'>> {
     const id = newId<'Seller'>();
     await sql.query(
       `INSERT INTO identity.seller_access (seller_id, market_id, tenant_id, origin, state,
-       state_changed_at, reapply_count, registered_at, version, created_at)
-       VALUES ($1, $2, 'default', $3, $4, $5, $7, $6, 1, $5)`,
+       state_changed_at, reapply_count, registered_at, version, created_at, extra_reapply)
+       VALUES ($1, $2, 'default', $3, $4, $5, $7, $6, 1, $5, $8)`,
       [
         id,
         options.marketCode ?? code,
@@ -146,6 +147,7 @@ describe.each(TEST_MARKETS)('the admin seller list in market %s (database, slice
         CREATED,
         options.registered === false ? null : CREATED,
         options.reapplyCount ?? 0,
+        options.extra ?? false,
       ],
     );
     return id;
@@ -447,6 +449,9 @@ describe.each(TEST_MARKETS)('the admin seller list in market %s (database, slice
     const base = await read(null, 0);
     const open = await seller('rejected', { reapplyCount: 0 });
     const spent = await seller('rejected', { reapplyCount: 99 });
+    // Sellers design R-7: one more application was allowed; then it was used as well.
+    const allowed = await seller('rejected', { reapplyCount: 99, extra: true });
+    const usedUp = await seller('rejected', { reapplyCount: 100 });
     await seller('rejected', { reapplyCount: 99, marketCode: otherCode });
     await seller('approved', { reapplyCount: 99 });
 
@@ -454,18 +459,27 @@ describe.each(TEST_MARKETS)('the admin seller list in market %s (database, slice
     const reached = await read(true);
     const notReached = await read(false);
 
-    expect(all.sellerIds).toEqual(expect.arrayContaining([open, spent]));
-    expect(reached.sellerIds).toContain(spent);
-    expect(reached.sellerIds).not.toContain(open);
-    expect(notReached.sellerIds).toContain(open);
-    expect(notReached.sellerIds).not.toContain(spent);
+    expect(all.sellerIds).toEqual(expect.arrayContaining([open, spent, allowed, usedUp]));
+    for (const [has, lacks] of [
+      [reached, notReached],
+      [notReached, reached],
+    ] as const) {
+      const expected = has === reached ? [spent, usedUp] : [open, allowed];
+      expect(has.sellerIds).toEqual(expect.arrayContaining(expected));
+      for (const id of expected) expect(lacks.sellerIds).not.toContain(id);
+    }
     expect(reached.sellerIds.length + notReached.sellerIds.length).toBe(all.sellerIds.length);
-    expect(reached.rejectedLimitReached).toBe(base.rejectedLimitReached + 1);
-    const summaries = await contract.sellerAccountSummaries(as(viewer.id), [open, spent]);
+    expect(reached.rejectedLimitReached).toBe(base.rejectedLimitReached + 2);
+    const summaries = await contract.sellerAccountSummaries(as(viewer.id), [
+      open,
+      spent,
+      allowed,
+      usedUp,
+    ]);
     if (!summaries.ok) throw new Error(summaries.error.code);
     expect(
       Object.fromEntries(summaries.value.map((each) => [each.sellerId, each.reapplyLimitReached])),
-    ).toEqual({ [open]: false, [spent]: true });
+    ).toEqual({ [open]: false, [spent]: true, [allowed]: false, [usedUp]: true });
   });
 
   it('lists a pending invitation whose mail expired, as expired, with its re-send hint (Sajad 1)', async () => {

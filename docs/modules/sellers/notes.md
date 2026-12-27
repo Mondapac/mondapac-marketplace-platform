@@ -434,6 +434,21 @@ Panel only: no API change, no migration.
 - **The button** is in the admin panel since PR 2.4b. It goes live only after the seller panel that shows the marks
   (PR 2.5): the mail says "sign in to see what to change".
 
+## One more application past the limit (R-7; seller sign-up PR 2.3b, 2026-12-27)
+
+- **What it is.** `POST identity/admin/sellers/:sellerId/allow-reapply` with a reason, key `identity.seller-access.approve`.
+  Only for a rejected seller with no re-application left. The seller stays rejected; the owner is mailed and submits
+  through the usual step. `mayApplyAgain` follows at once in the seller's file, the lists and the progress read.
+- **One at a time.** `seller_access.extra_reapply` is a flag, so a second click, or a second admin, gets
+  `seller-access.wrong-state` and never adds two. Every change of state ends it; an approval also resets the count.
+- **The reason is for admins.** Sealed in `identity.reapply_allowances`, shown on Owner & security, never in the mail,
+  the event, the audit row or a log.
+- **The mail is `identity`'s** (ux.md 7, API needs 3): it knows the event and the owner's address. It is skipped when the
+  seller applied again before it was sent.
+- **The purge.** An allowance counts as activity, so a seller that was just given a chance is not purged.
+- **Release.** Migration, API and worker, then the admin panel. Deploy the worker with the API: an older one has no
+  subscription and sends no mail. Rolling back is safe; an open extra application is then ignored.
+
 ## The seller fixes only what was asked (ADR-0071 decision 1; seller sign-up PR 2.5, 2026-12-26)
 
 - **`changed`.** Each entry of `changesRequested.changes` in `GET /sellers/my-file` says whether the draft now holds

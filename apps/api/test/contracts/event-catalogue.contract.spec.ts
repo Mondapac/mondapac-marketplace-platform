@@ -183,6 +183,8 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'identity.password-changed-mail',
       'identity.second-factor-mail',
       'identity.seller-approved-mail',
+      // Sellers design R-7: one more application was allowed.
+      'identity.seller-reapply-allowed-mail',
       'identity.seller-reinstated-mail',
       'identity.seller-rejected-mail',
       // Seller sign-up with an emailed code (ADR-0071 decision 6): the code mail.
@@ -683,6 +685,9 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'search.index-reinstated-seller',
     ]);
     expect(subscriptions.subscribersOf('identity.seller-access-reapplied.v1')).toEqual([]);
+    expect(subscriptions.subscribersOf('identity.seller-access-reapply-allowed.v1')).toEqual([
+      'identity.seller-reapply-allowed-mail',
+    ]);
     expect(subscriptions.sealed).toBe(true);
   });
 

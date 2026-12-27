@@ -1241,6 +1241,12 @@ describe('relay allowlist for seller decisions', () => {
     expect((await call('POST', `identity/admin/sellers/${ID}/suspend/extra`)).status).toBe(404);
   });
 
+  it('relays one more application as POST for a seller UUID only (sellers R-7)', async () => {
+    expect((await call('POST', `identity/admin/sellers/${ID}/allow-reapply`)).status).toBe(200);
+    expect((await call('POST', 'identity/admin/sellers/nope/allow-reapply')).status).toBe(404);
+    expect((await call('PUT', `identity/admin/sellers/${ID}/allow-reapply`)).status).toBe(404);
+  });
+
   it('relays the category-proposals switch as PUT for a seller UUID only (C9-0)', async () => {
     expect((await call('PUT', `sellers/admin/${ID}/category-proposals`)).status).toBe(200);
     expect((await call('PUT', 'sellers/admin/nope/category-proposals')).status).toBe(404);

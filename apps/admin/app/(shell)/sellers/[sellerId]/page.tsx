@@ -455,6 +455,9 @@ export default async function SellerReviewPage({
         storeUrl={storeUrlOf(panelConfig().storefrontOrigin ?? null, slug)}
         canSeeOrders={permissionKeys.includes(ORDERS_VIEW_PERMISSION)}
         canSuspend={permissionKeys.includes(SUSPEND_PERMISSION)}
+        canAllowReapply={
+          permissionKeys.includes(DECIDE_PERMISSION) && progress?.mayApplyAgain === false
+        }
         canResetOwner={permissionKeys.includes(OWNER_RESET_PERMISSION)}
         canRecalculate={permissionKeys.includes(HEALTH_RECALCULATE_PERMISSION)}
         csrfToken={csrfToken}

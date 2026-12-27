@@ -165,6 +165,8 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     },
     // docs/design/data/identity.md section 7 (slice 9; H6): a decision is append-only by privilege.
     'identity.access_decisions': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // Sellers design R-7: one more application, append-only as the decisions.
+    'identity.reapply_allowances': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Social sign-in: a provider identity is written once; it goes with its account (cascade).
     'identity.external_identities': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Customers admin email change (Hassan M1): one notice per confirmed change, written once and

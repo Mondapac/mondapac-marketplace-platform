@@ -3260,6 +3260,20 @@
         "unknown": "Something went wrong. Try again."
       }
     },
+    "reapply": {
+      "action": "Allow one more application",
+      "title": "Allow one more application?",
+      "body": "The owner can submit again and is emailed.",
+      "reason": "Note for other admins",
+      "reason-help": "Say why this seller gets one more chance. The seller never sees this note.",
+      "confirm": "Allow",
+      "done": "The seller can apply once more. The owner is emailed.",
+      "error": {
+        "reason-required": "Say why this seller may apply once more.",
+        "wrong-state": "This seller can already apply again, or its status changed after the page was opened.",
+        "denied": "Your role can't allow one more application."
+      }
+    },
     "orphaned": {
       "title": "Sellers without an owner",
       "loading": "Loading sellers...",
@@ -4037,6 +4051,11 @@
         "by-system": "by the system",
         "an-admin": "an admin",
         "truncated": "Only the latest decisions are shown."
+      },
+      "allowances": {
+        "title": "Extra applications",
+        "by": "Allowed by {name}",
+        "erased": "The note was erased."
       }
     },
     "store-hours": {
