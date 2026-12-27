@@ -32,6 +32,7 @@ const VIEW_ONLY = [
   'identity.mail.invitation.admin',
   'identity.mail.second-factor-changed.admin',
   'notifications.mail-text-changed',
+  'notifications.email-sending-test',
 ];
 
 /** The edit that writes every editable part as the default has it. */
@@ -158,6 +159,7 @@ describe('an edited mail text', () => {
       'identity.mail.seller-sign-up-code.seller',
       'identity.mail.sign-in-code.customer',
       'identity.mail.staff-invitation.seller',
+      'notifications.email-sending-test',
       'notifications.mail-text-changed',
     ]);
   });

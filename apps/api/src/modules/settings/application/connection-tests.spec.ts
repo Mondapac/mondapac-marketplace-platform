@@ -164,6 +164,7 @@ describe.each(['AU', 'ZZ'])('testing a connection in market %s', (code) => {
       },
       live: { stateOf, refresh: () => Promise.resolve() },
       hosted: { all: () => [market] },
+      isServerReady: () => true,
       outbox: { append: () => Promise.resolve() },
       names: { namesOf: () => Promise.resolve(new Map()) },
       ids: { next: <T extends string>() => id<T>(next++) },
@@ -236,6 +237,17 @@ describe.each(['AU', 'ZZ'])('testing a connection in market %s', (code) => {
     expect(store.rows).toEqual([]);
     expect((await draft(OLD, { acceptUnchecked: true })).ok).toBe(true);
     expect(store.rows).toHaveLength(1);
+  });
+
+  it('never stores an unanswered value of a service that takes tested ones only', async () => {
+    const service = { ...ABN_LOOKUP_CONNECTION, usedIn: () => true, mustWork: true as const };
+    deps = { ...deps, catalogue: new ConnectionCatalogue([service]) };
+    outcome = 'no-answer';
+    expect((await shown()).mustWork).toBe(true);
+    expect(await draft(OLD, { acceptUnchecked: true })).toMatchObject({
+      error: { code: 'settings.connection-no-answer' },
+    });
+    expect(store.rows).toEqual([]);
   });
 
   it('does not ask about a value that has a mistake or is the one in use', async () => {

@@ -198,6 +198,13 @@ import {
   type ConnectionStore,
 } from '../../platform/connections/connection-store';
 import { ConnectionVault } from '../../platform/connections/connection-vault';
+import { ViewMailSending } from './application/use-cases/view-mail-sending.use-case';
+import { ChangeMailSending } from './application/use-cases/change-mail-sending.use-case';
+import { FollowedMailSendingSwitch, MAIL_SENDING_CONNECTION } from './application/mail-sending';
+import { AdminEmailSendingController } from './presentation/email-sending.controller';
+import { LiveMailSendingSwitch } from '../../platform/mail/live-mail-sending-switch';
+import type { AppConfig } from '../../platform/config/app-config';
+import { APP_CONFIG } from '../../platform/config/config.module';
 import { LiveConnections } from '../../platform/connections/live-connections';
 import { seedBlockedWordsJob } from './presentation/jobs/seed-blocked-words.job';
 import { CachedBlockedWords } from './infrastructure/cached-blocked-words';
@@ -280,6 +287,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     AdminSettingsController,
     AdminTaxSettingsController,
     AdminConnectionsController,
+    AdminEmailSendingController,
     AdminBlockedWordsController,
     SellerSettingsController,
     PublicSettingsController,
@@ -493,6 +501,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         ConnectionTester,
         CONNECTION_TEST_LIMIT,
         LiveBusinessRegisterSwitch,
+        LiveMailSendingSwitch,
+        APP_CONFIG,
         MarketRegistry,
         ...PORTS.map(([, token]) => token),
       ],
@@ -509,6 +519,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         tester: ConnectionTester,
         testLimit: ConnectionTestLimit,
         register: LiveBusinessRegisterSwitch,
+        mailSending: LiveMailSendingSwitch,
+        config: AppConfig,
         markets: MarketRegistry,
         ...values: unknown[]
       ) => {
@@ -517,9 +529,58 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           ...{ settings, catalogue, store, vault, live, hosted, markets },
           ...{ outbox, names, ids, tester, testLimit, startedAt: settings.clock.now() },
           // A service that another page switches on or off names its switch here.
-          switches: new Map([['abn-lookup', ({ marketId }) => register.isOn(marketId)]]),
+          switches: new Map([
+            ['abn-lookup', ({ marketId }) => register.isOn(marketId)],
+            [MAIL_SENDING_CONNECTION, ({ marketId }) => mailSending.isOn(marketId)],
+          ]),
+          isServerReady: ({ isServerReady }) => isServerReady?.(config) ?? true,
         });
       },
+    })),
+    {
+      provide: FollowedMailSendingSwitch,
+      inject: [
+        UNIT_OF_WORK,
+        MARKET_SETTING_REPOSITORY,
+        LiveMailSendingSwitch,
+        HostedMarketContexts,
+      ],
+      useFactory: (
+        unitOfWork: SettingsDependencies['unitOfWork'],
+        settings: SettingsDependencies['settings'],
+        live: LiveMailSendingSwitch,
+        hosted: HostedMarketContexts,
+      ) =>
+        new FollowedMailSendingSwitch(
+          { unitOfWork, settings },
+          live,
+          hosted,
+          new Logger(FollowedMailSendingSwitch.name),
+        ),
+    },
+    ...[ViewMailSending, ChangeMailSending].map((type): FactoryProvider => ({
+      provide: type,
+      inject: [
+        USE_CASE_GATE,
+        CONNECTION_STORE,
+        LiveConnections,
+        APP_CONFIG,
+        FollowedMailSendingSwitch,
+        ...PORTS.map(([, token]) => token),
+      ],
+      useFactory: (
+        gate: UseCaseGate,
+        store: ConnectionStore,
+        live: LiveConnections,
+        config: AppConfig,
+        followed: FollowedMailSendingSwitch,
+        ...values: unknown[]
+      ) =>
+        new type(gate, {
+          settings: dependenciesOf(values),
+          ...{ store, live, isServerReady: config.mailSes !== null },
+          followed: (market) => followed.follow(market),
+        }),
     })),
     {
       provide: EraseExpiredConnections,

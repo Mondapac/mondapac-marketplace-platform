@@ -289,6 +289,7 @@ export async function sendCampaignPushSample(
         text: mail.text,
         family: mail.family,
         marketId: market.marketId,
+        whenBlocked: 'fail',
       });
     } catch (error) {
       if (error instanceof MailSendError) return 'not-sent';

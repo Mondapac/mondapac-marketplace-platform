@@ -79,6 +79,9 @@ export const SETTINGS_BUSINESS_DETAILS_STEP_UP = 'settings.business-details.chan
 /** Opening or closing seller sign-up (`PUT settings/admin/seller-sign-up`). */
 export const SETTINGS_SELLER_SIGN_UP_STEP_UP = 'settings.seller-sign-up.change';
 
+/** Starting or stopping email through Amazon SES (`PUT settings/admin/email-sending`). */
+export const SETTINGS_MAIL_SENDING_STEP_UP = 'settings.mail-sending.change';
+
 /**
  * Any change of the Buyer sign-in page (`PUT settings/admin/sign-in-methods`): it opens or closes
  * a way into every buyer's account.
@@ -173,6 +176,8 @@ export const SETTINGS_STEP_UP_ACTIONS: readonly StepUpActionDeclaration[] = [
     audience: 'admin',
     subjectBound: true,
   },
+  // Email sending (Connections PR 9): every change of the switch.
+  { key: SETTINGS_MAIL_SENDING_STEP_UP, defaultRequired: true, locked: true, audience: 'admin' },
   // Connections (ADR-0080): every change, for its own draft or command only.
   {
     key: SETTINGS_CONNECTIONS_STEP_UP,

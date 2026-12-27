@@ -138,6 +138,7 @@ describe.each(TEST_MARKETS)('the Connections page in market %s', (code) => {
   let codes: string[];
   let keysDown: boolean;
   let deps: ConnectionsDependencies;
+  let serverReady: boolean;
 
   const build = (
     options: { service?: ConnectionService; mode?: 'none' | 'file' | 'kms'; both?: boolean } = {},
@@ -180,6 +181,7 @@ describe.each(TEST_MARKETS)('the Connections page in market %s', (code) => {
         },
       },
       ...{ catalogue, store, vault, live, hosted },
+      isServerReady: () => serverReady,
       outbox: {
         append: (_context, added) => {
           events.push(...added);
@@ -205,6 +207,7 @@ describe.each(TEST_MARKETS)('the Connections page in market %s', (code) => {
     logged = [];
     codes = [];
     keysDown = false;
+    serverReady = true;
     for (const level of ['log', 'warn', 'error'] as const) {
       jest
         .spyOn(Logger.prototype, level)
@@ -307,6 +310,13 @@ describe.each(TEST_MARKETS)('the Connections page in market %s', (code) => {
         refused('settings.connection-draft-not-found'),
       );
     }
+  });
+
+  it('takes no key while the server lacks what the service needs, and says so on the page', async () => {
+    serverReady = false;
+    const blockedBy = 'settings.connection-server-not-ready';
+    expect(await row()).toMatchObject({ blockedBy });
+    expect(await draft({ guid: GUID(1), word: WORD })).toMatchObject(refused(blockedBy));
   });
 
   it('refuses a draft and a command made against an older version', async () => {

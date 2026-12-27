@@ -62,11 +62,12 @@ export async function countedTest(
 
 /** Why the outcome stops a save or a restore, or null. */
 export function stoppedBy(
+  service: Pick<ConnectionService, 'mustWork'>,
   outcome: ConnectionCheckOutcome | null,
   acceptUnchecked: unknown,
 ): ConnectionTestFailure | null {
   if (outcome === 'refused') return { code: 'settings.connection-refused' };
-  if (outcome === 'no-answer' && acceptUnchecked !== true) {
+  if (outcome === 'no-answer' && (acceptUnchecked !== true || service.mustWork === true)) {
     return { code: 'settings.connection-no-answer' };
   }
   return null;
@@ -74,11 +75,12 @@ export function stoppedBy(
 
 /** Whether an earlier outcome is new enough, and good enough, to go on without asking again. */
 export const stillCounts = (
+  service: Pick<ConnectionService, 'mustWork'>,
   check: ConnectionCheckRecord | undefined,
   now: Temporal.Instant,
   acceptUnchecked: unknown,
 ): boolean =>
   check !== undefined &&
-  stoppedBy(check.outcome, acceptUnchecked) === null &&
+  stoppedBy(service, check.outcome, acceptUnchecked) === null &&
   check.checkedAt.add({ minutes: CONNECTION_TEST_FRESH_MINUTES }).epochMilliseconds >
     now.epochMilliseconds;

@@ -61,8 +61,9 @@ import { CONNECTION_SERVICES } from './services';
     },
     {
       provide: ConnectionTester,
-      inject: [CONNECTION_FETCH],
-      useFactory: (fetchImpl: ConnectionFetch) => new ConnectionTester(fetchImpl),
+      inject: [CONNECTION_FETCH, APP_CONFIG],
+      useFactory: (fetchImpl: ConnectionFetch, config: AppConfig) =>
+        new ConnectionTester(fetchImpl, config),
     },
     { provide: CONNECTIONS, useExisting: LiveConnections },
   ],

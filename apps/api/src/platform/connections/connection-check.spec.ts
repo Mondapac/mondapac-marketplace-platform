@@ -1,3 +1,4 @@
+import { testAppConfig } from '../../../test/support/test-config';
 import { Logger } from '@nestjs/common';
 import { testMarketContext } from '@mondapac/shared-kernel/testing';
 import {
@@ -25,7 +26,9 @@ describe('ConnectionTester', () => {
   afterEach(() => jest.restoreAllMocks());
 
   const testWith = (fetchImpl: ConnectionFetch, service = ABN_LOOKUP_CONNECTION, timeoutMs = 200) =>
-    new ConnectionTester(fetchImpl, timeoutMs).test(service, marketId, { guid: GUID });
+    new ConnectionTester(fetchImpl, testAppConfig(), timeoutMs).test(service, marketId, {
+      guid: GUID,
+    });
 
   describe('ABN Lookup', () => {
     const answer = (record: object) => `callback(${JSON.stringify(record)})`;

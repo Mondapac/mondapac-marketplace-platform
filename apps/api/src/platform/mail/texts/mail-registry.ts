@@ -839,6 +839,16 @@ export const MAILS = {
     name: 'Email text changed',
     sentWhen: 'to the admins who may publish email texts, when one of them changes a text',
   }),
+  'notifications.email-sending-test': typed(
+    NOTIFICATION_MAILS['notifications.email-sending-test'],
+    {
+      name: 'Test of email sending',
+      recipient: 'admin',
+      topic: 'operations',
+      access: 'view-only',
+      sentWhen: 'to an admin who presses Send test email in Settings, Email sending',
+    },
+  ),
   'notifications.support-message': typed(NOTIFICATION_MAILS['notifications.support-message'], {
     name: 'Message to support',
     recipient: 'support',
@@ -869,6 +879,43 @@ export type MailId = RegisteredMailId | keyof typeof OUTSIDE_MAILS;
 
 /** The definition of a mail as the common type, whatever its id. */
 export const mailDefinition = (id: RegisteredMailId): MailDefinition => MAILS[id];
+
+const OUTSIDE_RECIPIENTS: Readonly<Record<keyof typeof OUTSIDE_MAILS, MailRecipient>> = {
+  'notifications.campaign-email': 'customer',
+  'notifications.campaign-push-sample': 'admin',
+  'security.alert': 'support',
+};
+
+/** Who a mail goes to; it changes nothing of the mail and says who misses it when it bounces. */
+export const mailRecipientOf = (id: MailId): MailRecipient =>
+  Object.hasOwn(OUTSIDE_RECIPIENTS, id)
+    ? OUTSIDE_RECIPIENTS[id as keyof typeof OUTSIDE_MAILS]
+    : mailDefinition(id as RegisteredMailId).recipient;
+
+/**
+ * The mails that somebody asks for and waits for: a code or a link without which they cannot go on. An
+ * address that bounced gets these again after a day, all others only after half a year.
+ */
+export const AWAITED_MAILS: ReadonlySet<MailId> = new Set<MailId>([
+  'identity.mail.confirm-email.customer',
+  'identity.mail.sign-in-code.customer',
+  'identity.mail.credit-confirmation-code.customer',
+  'identity.mail.reset-password.customer',
+  'identity.mail.confirm-email-change.customer',
+  'identity.mail.confirm-email.seller',
+  'identity.mail.seller-sign-up-code.seller',
+  'identity.mail.reset-password.seller',
+  'identity.mail.confirm-second-factor-reset.seller',
+  'identity.mail.reset-password.admin',
+]);
+
+const OFFERING_TOPICS: readonly MailTopic[] = ['cart', 'reviews', 'offers'];
+
+/** A mail that nobody asked for and nobody misses: marketing, cart reminders and review requests. */
+export const isOfferingMail = (id: MailId, family: MailFamily): boolean =>
+  family === 'marketing' ||
+  (Object.hasOwn(MAILS, id) &&
+    OFFERING_TOPICS.includes(mailDefinition(id as RegisteredMailId).topic));
 
 /** An id put together at run time, checked: null when no mail has it. */
 export const registeredMailId = (id: string): RegisteredMailId | null =>

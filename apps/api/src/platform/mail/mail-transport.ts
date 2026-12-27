@@ -52,6 +52,12 @@ export interface MailMessage {
   readonly marketingTopic?: MarketingTopic;
   /** The language of the text when it is not the Market's: `lang` and direction of the HTML part. */
   readonly language?: string;
+  /**
+   * `fail`: a send to a blocked address throws `mail.recipient-blocked`, because the sender says so to
+   * somebody who waits (a test, the contact form). Marketing always does. Absent: the mail is left out
+   * and the send resolves, so nothing is tried again.
+   */
+  readonly whenBlocked?: 'fail';
 }
 
 /**
@@ -64,7 +70,9 @@ export type MailSendFailure =
   | 'mail.transport-unconfigured'
   | 'mail.transport-unreachable'
   | 'mail.transport-timeout'
-  | 'mail.transport-refused';
+  | 'mail.transport-refused'
+  /** The address bounced or complained (`mail-blocks.ts`): nothing was sent. */
+  | 'mail.recipient-blocked';
 
 /** A failed send. The event dispatcher retries the delivery after its back-off (P 6.4). */
 export class MailSendError extends Error {
@@ -75,7 +83,10 @@ export class MailSendError extends Error {
 }
 
 /** What an adapter sends: the laid-out mail. */
-export interface OutgoingMail {
+export interface OutgoingMail extends Pick<
+  MailMessage,
+  'mail' | 'marketId' | 'family' | 'whenBlocked'
+> {
   readonly to: string;
   readonly from: { readonly address: string; readonly name: string };
   readonly subject: string;

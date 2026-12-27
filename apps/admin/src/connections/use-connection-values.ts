@@ -17,6 +17,15 @@ export interface ConnectionProblem {
   readonly text: string;
 }
 
+/** The settings a developer must set for this service first, by name; empty when it needs none. */
+export const serverSettingsOf = (
+  t: ReturnType<typeof useTranslations<'connections'>>,
+  service: string,
+): string => {
+  const key = `service.${service}.server-settings`;
+  return t.has(key) ? t(key) : '';
+};
+
 /** Words a failed call of one service; a signed-out admin goes to the sign-in page. */
 export function useConnectionProblem(service: string): (failure: ApiFailure) => ConnectionProblem {
   const t = useTranslations('connections');
@@ -28,6 +37,7 @@ export function useConnectionProblem(service: string): (failure: ApiFailure) => 
       text: t(`error.${code}`, {
         service: t(`service.${service}.name`),
         minutes: waitMinutes(failure),
+        settings: serverSettingsOf(t, service),
       }),
     };
   };

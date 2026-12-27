@@ -32,6 +32,14 @@ const MARKET_SECRET = `[A-Z][A-Z0-9_]{1,7}=${WEBHOOK_SECRET}`;
 const API_KEY = '[A-Za-z0-9_-]{20,500}';
 const HMAC_KEY = /^[A-Za-z0-9_+/=.-]{32,200}$/;
 const HMAC_KEY_MESSAGE = 'must be 32 to 200 characters of A-Z a-z 0-9 _ + / = . -';
+/** Exactly 32 random bytes as base64, such as `openssl rand -base64 32` prints. */
+const RANDOM_KEY = /^[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=$/;
+const RANDOM_KEY_MESSAGE = 'must be 32 random bytes as base64 (openssl rand -base64 32)';
+/** The AWS regions mail may be sent from; another one needs a data-residency decision first. */
+const SES_REGIONS = ['ap-southeast-2'] as const;
+const SES_TOPIC_ARN = new RegExp(
+  `^arn:aws:sns:(${SES_REGIONS.join('|')}):(\\d{12}):[A-Za-z0-9_-]{1,256}$`,
+);
 const BEDROCK_KEY = '[A-Za-z0-9+/=_-]{20,2000}';
 /** The in-house route's key: at least 32 characters, so a short shared secret is refused. */
 const IN_HOUSE_KEY = '[A-Za-z0-9+/=_-]{32,500}';
@@ -167,6 +175,25 @@ const envSchema = z.object({
   MAIL_CATCHER_URL: z
     .url({ protocol: /^https?$/, error: 'must be an http(s) URL such as http://localhost:8025' })
     .optional(),
+  // Email through Amazon SES (docs/security/runbooks/amazon-ses.md): the SNS topic that tells us
+  // of bounces and complaints, which also pins the AWS account and the region, the configuration set
+  // that publishes to it, and the keys of the one-way marks of blocked addresses. All or none; without
+  // them an Amazon SES key is refused in the panel. The access key itself is kept on the Connections page.
+  MAIL_SES_EVENTS_TOPIC_ARN: z
+    .string()
+    .regex(
+      SES_TOPIC_ARN,
+      `must be an SNS topic ARN of ${SES_REGIONS.join(' or ')} such as arn:aws:sns:ap-southeast-2:111122223333:mail-events`,
+    )
+    .optional(),
+  MAIL_SES_CONFIGURATION_SET: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{1,64}$/, 'must be 1 to 64 characters of A-Z a-z 0-9 _ -')
+    .optional(),
+  MAIL_BLOCK_HMAC_KEY_K1: z.string().regex(RANDOM_KEY, RANDOM_KEY_MESSAGE).optional(),
+  MAIL_BLOCK_HMAC_KEY_K2: z.string().regex(RANDOM_KEY, RANDOM_KEY_MESSAGE).optional(),
+  MAIL_BLOCK_HMAC_KEY_K3: z.string().regex(RANDOM_KEY, RANDOM_KEY_MESSAGE).optional(),
+  MAIL_BLOCK_HMAC_CURRENT_VERSION: z.coerce.number().int().min(1).max(3).optional(),
   // Object storage (file storage pilot F2). OBJECT_STORE_DRIVER picks the backend: `disk` (a
   // folder on the server, OBJECT_STORE_DIR) or `s3` (Amazon S3 or an S3-compatible server). Unset
   // with OBJECT_STORE_DIR set means `disk` (the earlier behaviour); unset with no directory means
@@ -717,6 +744,11 @@ export interface AppConfig {
    */
   readonly mailCatcherUrl: string | null;
   /**
+   * What this server knows of Amazon SES, or null: then no mail is sent through it, whatever the panel
+   * holds. Holds the keys of the marks of blocked addresses: never log this object whole.
+   */
+  readonly mailSes: MailSesConfig | null;
+  /**
    * The chosen object store backend (`OBJECT_STORE_DRIVER`), or null: then storing a file fails
    * with "unavailable". The `s3` variant holds a secret when keys are set: never log this object
    * whole; read by `platform/storage/` alone.
@@ -959,6 +991,52 @@ function parseKeyRing(
   }
   const currentVersion = named ?? (set.length === 0 ? null : Math.max(...set));
   return { value: { keys, currentVersion }, issues };
+}
+
+/** The server's own part of sending through Amazon SES; the access key is a connection (ADR-0080). */
+export interface MailSesConfig {
+  readonly region: string;
+  /** The AWS account the topic belongs to: the only one whose key and events are accepted. */
+  readonly accountId: string;
+  readonly eventsTopicArn: string;
+  readonly configurationSet: string;
+  readonly blockKeys: Readonly<{
+    keys: Readonly<Record<number, string>>;
+    currentVersion: number;
+  }>;
+}
+
+function mailSesSettings(
+  topicArn: string | undefined,
+  configurationSet: string | undefined,
+  ring: { readonly keys: Record<number, string>; readonly currentVersion: number | null },
+): { readonly config: MailSesConfig | null; readonly issues: string[] } {
+  const { keys, currentVersion } = ring;
+  if (topicArn === undefined && configurationSet === undefined && currentVersion === null) {
+    return { config: null, issues: [] };
+  }
+  const [, region, accountId] = SES_TOPIC_ARN.exec(topicArn ?? '') ?? [];
+  if (
+    topicArn === undefined ||
+    region === undefined ||
+    accountId === undefined ||
+    configurationSet === undefined ||
+    currentVersion === null
+  ) {
+    return {
+      config: null,
+      issues: [
+        'MAIL_SES_EVENTS_TOPIC_ARN, MAIL_SES_CONFIGURATION_SET, MAIL_BLOCK_HMAC_KEY_K1: set all of them or none',
+      ],
+    };
+  }
+  return {
+    config: {
+      ...{ region, accountId, eventsTopicArn: topicArn, configurationSet },
+      blockKeys: { keys, currentVersion },
+    },
+    issues: [],
+  };
 }
 
 export type ObjectStoreConfig =
@@ -1458,6 +1536,26 @@ export function loadAppConfig(env: Record<string, string | undefined>): AppConfi
       )
     : { value: { keys: {}, currentVersion: null }, issues: [] };
   issues.push(...emailMarkHmac.issues);
+  const mailBlockHmac = parsed.success
+    ? parseKeyRing(
+        'MAIL_BLOCK_HMAC',
+        [
+          [1, parsed.data.MAIL_BLOCK_HMAC_KEY_K1],
+          [2, parsed.data.MAIL_BLOCK_HMAC_KEY_K2],
+          [3, parsed.data.MAIL_BLOCK_HMAC_KEY_K3],
+        ],
+        parsed.data.MAIL_BLOCK_HMAC_CURRENT_VERSION,
+      )
+    : { value: { keys: {}, currentVersion: null }, issues: [] };
+  issues.push(...mailBlockHmac.issues);
+  const mailSes = parsed.success
+    ? mailSesSettings(
+        parsed.data.MAIL_SES_EVENTS_TOPIC_ARN,
+        parsed.data.MAIL_SES_CONFIGURATION_SET,
+        mailBlockHmac.value,
+      )
+    : { config: null, issues: [] };
+  issues.push(...mailSes.issues);
   const driveKeys = parsed.success
     ? parseMarketValues(
         parsed.data.MONDAPAC_DRIVE_API_KEY,
@@ -1671,6 +1769,7 @@ export function loadAppConfig(env: Record<string, string | undefined>): AppConfi
     databasePoolMax: parsed.data.DATABASE_POOL_MAX,
     rateLimitStore: Object.freeze(rateLimitStore.config),
     mailCatcherUrl: parsed.data.MAIL_CATCHER_URL ?? null,
+    mailSes: mailSes.config === null ? null : Object.freeze(mailSes.config),
     objectStore: objectStore.config,
     keyWrapper: Object.freeze(keyWrapper.config),
     connectionKeyWrapper: Object.freeze(connectionKeyWrapper.config),

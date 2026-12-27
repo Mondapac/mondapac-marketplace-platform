@@ -1,6 +1,6 @@
 ---
 title: Keys of outside services
-description: Add, test, replace or remove the key of an outside service, such as ABN Lookup.
+description: Add, test, replace or remove the key of an outside service, such as ABN Lookup or Amazon SES.
 reviewed: 2026-12-27
 covers:
   - admin:/settings/connections
@@ -22,6 +22,7 @@ Some features ask an outside service for information. The service gives us a key
 | Service | What it does | Where you get the key |
 | --- | --- | --- |
 | **ABN Lookup** | Checks a seller's ABN and business name in the Australian Business Register | Register with ABN Lookup. The **Authentication GUID** comes by email |
+| **Amazon SES** | Sends the emails of the site from Sydney. It takes two values: **Access key ID** and **Secret access key** | A developer creates an access key in AWS for a user that can only send email |
 
 ## Add a key
 
@@ -30,13 +31,13 @@ Some features ask an outside service for information. The service gives us a key
 3. Select **Test and save**. We ask the service one question with the key.
 4. Enter your two-step code. The key is saved, and used from then on.
 
-A key that the service refuses is not saved. If the service does not answer, nothing is saved either, and you can choose **Save without a test**.
+A key that the service refuses is not saved. If the service does not answer, nothing is saved either, and for ABN Lookup you can choose **Save without a test**. An Amazon SES key is saved only after a test that worked.
 
 **Nobody can see a saved key again**, you included. The page shows only its last four characters.
 
 ## Saving a key does not switch anything on
 
-Each service has its own switch. For ABN Lookup it is **Check ABNs automatically** in **Settings**, **Seller sign-up**. It is off until you turn it on. The column **On or off** shows it.
+Each service has its own switch. For ABN Lookup it is **Check ABNs automatically** in **Settings**, **Seller sign-up**. For Amazon SES it is **Send email through Amazon SES** in [Email sending](/admin/settings/email-sending/). Both are off until you turn them on. The column **On or off** shows it.
 
 The other way round works too: a service can be on without a key. Then nothing is checked until you add one, and the checks start when it is saved.
 
@@ -68,7 +69,7 @@ Select **Replace key**, paste the new one and select **Test and save**. The key 
 
 You removed a key and learn later that it leaked? Select **Delete now** beside the previous key. A key that a developer set on the server cannot be deleted here: the panel stops using it, and a developer deletes it.
 
-Without a key nothing is checked, also when the switch is on. For ABN Lookup this means that reviewers check each ABN by hand.
+Without a key nothing is checked, also when the switch is on. For ABN Lookup this means that reviewers check each ABN by hand. For Amazon SES it means that **no email goes out** while its switch is on: no sign-in codes, no password links and no order emails. Turn the switch off first.
 
 If a key leaked, also cancel it at the service. Deleting it here does not stop somebody else from using it.
 

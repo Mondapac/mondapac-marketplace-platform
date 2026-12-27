@@ -440,6 +440,11 @@
     "reason": "The buyer site asks for permission to remember a campaign link only where links are counted: one boolean of the request's Market configuration; nothing is stored and nothing else is returned."
   },
   {
+    "name": "notifications.receive-mail-event",
+    "rule": "anonymous",
+    "reason": "The bounces and complaints of Amazon SES: the caller is Amazon SNS, which holds no session. The use case takes only a message of our own topic with a valid signature (version 2, RSA with SHA-256) by a certificate fetched from Amazon's own address, at most two hours old; it stores a one-way mark of the address our own mail went to, and nothing else."
+  },
+  {
     "name": "notifications.send-support-message",
     "rule": "anonymous",
     "reason": "The storefront contact form (/help/contact) is for any shopper, signed in or not; it mails the support team only, stores nothing, takes the storefront origin only and is rate-limited per origin."

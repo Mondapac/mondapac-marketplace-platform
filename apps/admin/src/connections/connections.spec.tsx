@@ -39,6 +39,7 @@ const EMPTY: Connection = {
   inUse: 'off',
   testable: false,
   check: null,
+  mustWork: false,
   blockedBy: null,
   subjects: { restore: 's-restore', remove: 's-remove', leaked: 's-leaked' },
 };
@@ -223,6 +224,32 @@ describe('a service without a key', () => {
       expectedVersion: 0,
       acceptUnchecked: true,
     });
+  });
+
+  it('offers no save without a test where only a tested key is saved', async () => {
+    answers(EMPTY, refused('settings.connection-no-answer'));
+    mount({ ...EMPTY, mustWork: true });
+    fireEvent.change(guid(), { target: { value: GUID } });
+    press('Test and save');
+    expect(await screen.findByText(/did not answer/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Save without a test' })).toBeNull();
+  });
+
+  it('names the settings a developer must set before Amazon SES can take a key', () => {
+    mount({
+      ...EMPTY,
+      service: 'amazon-ses',
+      fields: [
+        { code: 'access-key-id', kind: 'secret', hint: null },
+        { code: 'secret-access-key', kind: 'password', hint: null },
+      ],
+      mustWork: true,
+      blockedBy: 'settings.connection-server-not-ready',
+    });
+    expect(
+      screen.getByText(/isn't set up for Amazon SES yet.*MAIL_BLOCK_HMAC_KEY_K1/),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Test and save' })).toBeNull();
   });
 
   it('keeps the form when the code is cancelled, and asks again for the same draft', async () => {

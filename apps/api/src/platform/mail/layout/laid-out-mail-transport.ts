@@ -171,6 +171,10 @@ export class LaidOutMailTransport implements MailTransport {
     }
     const { text, html } = layOut(message, await this.settingsOf(message));
     await this.adapter.send({
+      mail: message.mail,
+      marketId: message.marketId,
+      family: message.family,
+      ...(message.whenBlocked === undefined ? {} : { whenBlocked: message.whenBlocked }),
       to: message.to,
       from: message.from,
       subject: message.subject,

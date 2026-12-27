@@ -41,7 +41,8 @@ export function ConnectionProblemBanner({
   readonly problem: ConnectionProblem | null;
   readonly goOnLabel: string;
   readonly pending: boolean;
-  readonly onGoOn: () => void;
+  /** Absent where only a tested key is saved. */
+  readonly onGoOn: (() => void) | undefined;
 }) {
   if (problem === null) return null;
   const unanswered = problem.code === 'no-answer';
@@ -49,7 +50,7 @@ export function ConnectionProblemBanner({
     <Banner tone={unanswered ? 'attention' : 'critical'}>
       <div className="flex flex-col items-start gap-3">
         <p>{problem.text}</p>
-        {unanswered ? (
+        {unanswered && onGoOn !== undefined ? (
           <Button size="sm" variant="secondary" disabled={pending} onClick={onGoOn}>
             {goOnLabel}
           </Button>
@@ -113,7 +114,7 @@ export function ReplaceDialog({
           problem={form.problem}
           goOnLabel={t('save-unchecked')}
           pending={form.pending}
-          onGoOn={() => void form.save(true)}
+          onGoOn={connection.mustWork ? undefined : () => void form.save(true)}
         />
         {connection.fields.map((field) => {
           const error = form.fieldErrors[field.code];
@@ -250,7 +251,7 @@ export function RestoreDialog({
           problem={problem}
           goOnLabel={t('restore.unchecked')}
           pending={pending}
-          onGoOn={() => void send('restore', true)}
+          onGoOn={connection.mustWork ? undefined : () => void send('restore', true)}
         />
         <p className="m-0 text-sm text-fg-muted">{t('code-next')}</p>
       </div>

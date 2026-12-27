@@ -3,6 +3,7 @@ import type { AppConfig } from '../config/app-config';
 import type { Clock } from '@mondapac/shared-kernel';
 import { CLOCK } from '../clock/clock.module';
 import { APP_CONFIG } from '../config/config.module';
+import { CONNECTIONS, type Connections } from '../connections/connections';
 import { MarketRegistry } from '../market-config/market-registry';
 import { MarketContextFactory } from '../market-context/market-context.factory';
 import {
@@ -18,8 +19,13 @@ import {
   mailSenderIdentity,
   type MailCompanySource,
 } from './layout/laid-out-mail-transport';
+import { LiveMailSendingSwitch } from './live-mail-sending-switch';
+import { MAIL_BLOCKS, type MailBlocks } from './mail-blocks';
 import { MAIL_PREVIEWER, MAIL_TRANSPORT, type MailAdapter } from './mail-transport';
 import { MailpitHttpTransport, UnconfiguredMailTransport } from './mailpit-http-transport';
+import { sesKeyOf } from './ses/ses-key';
+import { SesMailAdapter } from './ses/ses-mail-adapter';
+import { SwitchedMailAdapter } from './switched-mail-adapter';
 import {
   MAIL_TEXT_STORE,
   MAIL_TEXTS,
@@ -65,15 +71,20 @@ export function mailTransportFor(config: AppConfig): MailAdapter {
  * Global: exports the ports' tokens only (identity design 9; ADR-0023, note on ADR-0008).
  * `app.module.ts` passes the module that provides and exports `MAIL_COMPANY_DETAILS` (settings'
  * Business details, footer management phase 4) and the one that provides `MAIL_TEXT_STORE`
- * (notifications' edited texts, ADR-0075), so `platform/` imports no module.
+ * (notifications' edited texts, ADR-0075) and the one that provides `MAIL_BLOCKS` (notifications'
+ * blocked addresses), so `platform/` imports no module.
  */
 @Module({})
 export class MailModule {
-  static register(companyDetailsProvider: Type, mailTextStoreProvider: Type): DynamicModule {
+  static register(
+    companyDetailsProvider: Type,
+    mailTextStoreProvider: Type,
+    mailBlocksProvider: Type,
+  ): DynamicModule {
     return {
       module: MailModule,
       global: true,
-      imports: [companyDetailsProvider, mailTextStoreProvider],
+      imports: [companyDetailsProvider, mailTextStoreProvider, mailBlocksProvider],
       providers: [
         {
           // One read of the Business details per Market a minute, however many mails go out; the
@@ -112,11 +123,31 @@ export class MailModule {
         },
         {
           provide: MAIL_TRANSPORT,
-          inject: [APP_CONFIG, MarketRegistry, COMPANY_SOURCE],
+          inject: [
+            APP_CONFIG,
+            MarketRegistry,
+            COMPANY_SOURCE,
+            CONNECTIONS,
+            LiveMailSendingSwitch,
+            MAIL_BLOCKS,
+          ],
           // Every mail is laid out by the email standard before the adapter sends it.
-          useFactory: (config: AppConfig, markets: MarketRegistry, company: MailCompanySource) =>
-            new LaidOutMailTransport(mailTransportFor(config), (message) =>
-              mailLayoutSettings(markets, message, company),
+          useFactory: (
+            config: AppConfig,
+            markets: MarketRegistry,
+            company: MailCompanySource,
+            connections: Connections,
+            live: LiveMailSendingSwitch,
+            blocks: MailBlocks,
+          ) =>
+            new LaidOutMailTransport(
+              new SwitchedMailAdapter(
+                mailTransportFor(config),
+                new SesMailAdapter(config.mailSes, (marketId) => sesKeyOf(connections, marketId)),
+                live,
+                blocks,
+              ),
+              (message) => mailLayoutSettings(markets, message, company),
             ),
         },
         {

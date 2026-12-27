@@ -627,6 +627,7 @@ const SAMPLES = [
   'ordering.order.confirmation',
   '2027',
   'abn-lookup',
+  'amazon-ses',
 ];
 
 /** Every way to fill the run-time parts of a path with the sample values. */

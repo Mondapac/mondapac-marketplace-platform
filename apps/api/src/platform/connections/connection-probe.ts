@@ -1,4 +1,5 @@
 import type { MarketId } from '@mondapac/shared-kernel';
+import type { AppConfig } from '../config/app-config';
 
 /**
  * What a test of a connection found:
@@ -31,4 +32,6 @@ export type ConnectionProbe = (
   values: Readonly<Record<string, string>>,
   ask: ConnectionAsk,
   marketId: MarketId,
+  /** For what this server was set up with beside the values, such as the account a key must be of. */
+  config: AppConfig,
 ) => Promise<ConnectionCheckOutcome>;

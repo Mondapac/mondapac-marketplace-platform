@@ -597,6 +597,28 @@ describe('AdminNotifications connection notice', () => {
   });
 });
 
+describe('AdminNotifications email delivery notice', () => {
+  it.each([
+    ['staff-address', 'email to a colleague'],
+    ['account-list', "Amazon's own block list"],
+    ['events-stopped', 'Bounces and complaints'],
+  ] as const)('says what is wrong (%s), and links to Email sending', async (problem, words) => {
+    const item = notice(NEW, { kind: 'admin.mail-delivery-problem', params: { problem } });
+    counts = [{ unread: 1, newest: item }];
+    call.mockImplementation((method, path) =>
+      Promise.resolve(
+        path.endsWith('/unread-count') || method === 'POST'
+          ? answer(path, method)
+          : { ok: true as const, status: 200, body: { items: [item], next: null } },
+      ),
+    );
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'Notifications, 1 unread' }));
+    const row = (await screen.findByText(words)).closest('li')!;
+    expect(row.querySelector('a')?.getAttribute('href')).toBe('/settings/email-sending');
+  });
+});
+
 describe('AdminNotifications in-house rollback notice', () => {
   it('words the task, stage and reason and links to the AI models settings', async () => {
     const items = [

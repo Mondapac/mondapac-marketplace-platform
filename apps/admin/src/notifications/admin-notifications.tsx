@@ -21,6 +21,7 @@ import { callApi } from '../api/client.ts';
 import { BUYER_SIGN_IN_HREF } from '../buyer-sign-in/types.ts';
 import { connectionService } from '../connections/services.ts';
 import { connectionHref, CONNECTIONS_HREF } from '../connections/types.ts';
+import { EMAIL_SENDING_HREF } from '../email-sending/types.ts';
 import { emailOfTextHref, EMAILS_HREF } from '../mail-texts/types.ts';
 import { languageName } from '../shared/intl.ts';
 import { usePanelFormat } from '../shared/use-panel-format.ts';
@@ -31,6 +32,7 @@ import {
   CONNECTION_CHANGED,
   DELIVERY_FALLBACK_OVER_CAP,
   LANGUAGE_TURNED_OFF,
+  MAIL_DELIVERY_PROBLEM,
   MAIL_TEXT_CHANGED,
   OFFER_QUEUE_BACKLOG,
   PAGE_SCHEDULE_ALERT,
@@ -182,6 +184,7 @@ function hrefOf(notice: AdminNotice): string | null {
     const known = connectionService(notice.params.service ?? '');
     return known === undefined ? CONNECTIONS_HREF : connectionHref(known.code);
   }
+  if (notice.kind === MAIL_DELIVERY_PROBLEM) return EMAIL_SENDING_HREF;
   if (notice.kind === MAIL_TEXT_CHANGED) return emailOfTextHref(notice.params.textId);
   if (notice.kind === CANCELS_HELD) {
     const { cause, sellerId } = notice.params;
@@ -353,6 +356,12 @@ export function AdminNotifications({
           // ICU select keys take no dash.
           service: (notice.params.service ?? 'other').replaceAll('-', '_'),
           action: notice.params.action ?? 'other',
+        });
+      case MAIL_DELIVERY_PROBLEM:
+        return t.rich('kind.mail-delivery-problem', {
+          strong,
+          // ICU select keys take no dash.
+          problem: (notice.params.problem ?? 'other').replaceAll('-', '_'),
         });
       case MAIL_TEXT_CHANGED:
         return t.rich('kind.mail-text-changed', {

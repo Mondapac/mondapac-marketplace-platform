@@ -458,6 +458,7 @@ const OUTCOMES = [
   'not-ready',
   'sender-unconfigured',
   'limit',
+  'blocked',
   'not-sent',
   'unknown',
 ] as const satisfies readonly TestOutcome[];
@@ -472,7 +473,7 @@ export class TestedMailBody {
   @ApiProperty({
     enum: OUTCOMES,
     description:
-      'problems: see `problems`. not-ready: the email has no typed parts yet. sender-unconfigured: a marketing email, and Business details or the support address are missing. limit: see `retryAt`. unknown: the mail server did not answer in time, so it may still arrive.',
+      'problems: see `problems`. not-ready: the email has no typed parts yet. sender-unconfigured: a marketing email, and Business details or the support address are missing. limit: see `retryAt`. blocked: your own address bounced before (Settings, Email sending). unknown: the mail server did not answer in time, so it may still arrive.',
   })
   outcome!: TestOutcome;
   @ApiProperty({ type: [MailTextIssueBody] })

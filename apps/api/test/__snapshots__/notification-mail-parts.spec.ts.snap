@@ -1,5 +1,28 @@
 // Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
 
+exports[`email-sending-test is what the reader got before, byte by byte 1`] = `
+{
+  "htmlSha256": "a676ca9a5d29bd57fe152d05b8bfb819e12899ac3834d6c8aa4d69839a5ee305",
+  "subject": "[Test] Email through Amazon SES",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Email through Amazon SES works
+
+An admin asked for this test in Settings, Email sending. It was sent through Amazon SES.
+
+Market: AU
+
+You get this email because the test was sent with your admin account.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
 exports[`first-product-live is what the reader got before, byte by byte 1`] = `
 {
   "htmlSha256": "ce28087a4c2dce85babe71d5ed5b272000c5e4aa40a4ad37dd81b0e5a61de275",

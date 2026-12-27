@@ -49,6 +49,7 @@ describe('loadAppConfig', () => {
       databasePoolMax: 10,
       rateLimitStore: { store: 'postgres' },
       mailCatcherUrl: null,
+      mailSes: null,
       objectStore: null,
       keyWrapper: { driver: 'local' },
       connectionKeyWrapper: { driver: 'none' },
@@ -1017,6 +1018,46 @@ describe('loadAppConfig', () => {
       const message = (error as InvalidConfigError).message;
       expect(message).toMatch(/CLIENT_ADDRESS_KEYS key "panel": the keyId is listed twice/);
       expect(message).not.toContain(SECRET);
+    });
+  });
+
+  describe('Amazon SES', () => {
+    const KEY = Buffer.alloc(32, 7).toString('base64');
+    const SES = {
+      HOSTED_MARKETS: 'AU',
+      MAIL_SES_EVENTS_TOPIC_ARN: 'arn:aws:sns:ap-southeast-2:111122223333:mail-events',
+      MAIL_SES_CONFIGURATION_SET: 'mondapac',
+      MAIL_BLOCK_HMAC_KEY_K1: KEY,
+    };
+
+    it('takes the account and the region from the topic', () => {
+      expect(loadAppConfig(SES).mailSes).toEqual({
+        region: 'ap-southeast-2',
+        accountId: '111122223333',
+        eventsTopicArn: SES.MAIL_SES_EVENTS_TOPIC_ARN,
+        configurationSet: 'mondapac',
+        blockKeys: { keys: { 1: KEY }, currentVersion: 1 },
+      });
+    });
+
+    it.each(['MAIL_SES_EVENTS_TOPIC_ARN', 'MAIL_SES_CONFIGURATION_SET', 'MAIL_BLOCK_HMAC_KEY_K1'])(
+      'refuses the others without %s',
+      (name) => {
+        expect(() => loadAppConfig({ ...SES, [name]: undefined })).toThrow(
+          /set all of them or none/,
+        );
+      },
+    );
+
+    it.each([
+      ['MAIL_SES_EVENTS_TOPIC_ARN', 'arn:aws:sns:us-east-1:111122223333:mail-events'],
+      ['MAIL_SES_EVENTS_TOPIC_ARN', 'arn:aws:sqs:ap-southeast-2:111122223333:mail-events'],
+      ['MAIL_SES_CONFIGURATION_SET', 'a b'],
+      ['MAIL_BLOCK_HMAC_KEY_K1', 'dev-only-replace-me-0123456789abcdef'],
+      ['MAIL_BLOCK_HMAC_KEY_K1', Buffer.alloc(31, 7).toString('base64')],
+      ['MAIL_BLOCK_HMAC_CURRENT_VERSION', '2'],
+    ])('refuses %s=%s', (name, value) => {
+      expect(() => loadAppConfig({ ...SES, [name]: value })).toThrow(new RegExp(name));
     });
   });
 

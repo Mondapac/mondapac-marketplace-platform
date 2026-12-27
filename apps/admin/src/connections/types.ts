@@ -45,6 +45,8 @@ export interface Connection {
   readonly inUse: 'on' | 'off' | 'always';
   readonly testable: boolean;
   readonly check: { readonly outcome: CheckOutcome; readonly checkedAt: string } | null;
+  /** Only a key that the service accepted is saved: there is no "save without a test". */
+  readonly mustWork: boolean;
   /** Why nothing can be saved here, as an error code; null when it can. */
   readonly blockedBy: string | null;
   readonly subjects: Readonly<Record<Command, string>>;

@@ -114,7 +114,9 @@
       "mega-menu-enabled-words": "header, bar, navigation, turn on",
       "mega-menu-default": "Default mega menu",
       "seller-register-lookup": "Check ABNs automatically",
-      "seller-register-lookup-words": "ABN, ABN Lookup, business register, business number, automatic check, on, off"
+      "seller-register-lookup-words": "ABN, ABN Lookup, business register, business number, automatic check, on, off",
+      "mail-sending-ses": "Send email through Amazon SES",
+      "mail-sending-ses-words": "email, mail, Amazon SES, AWS, sending, on, off"
     },
     "empty-hint": "Check the spelling or try a shorter word.",
     "page": {
@@ -497,6 +499,7 @@
         "not-ready": "Not sent: this email cannot be tested yet",
         "sender-unconfigured": "Not sent: the business details that marketing emails need are not filled in",
         "limit": "Not sent: you have used the tests of this hour",
+        "blocked": "Not sent: emails to your address bounced before. See Settings, Email sending",
         "not-sent": "Not sent: the mail server refused it or could not be reached",
         "unknown": "Not certain: the mail server did not answer in time, so the test may still arrive"
       },
@@ -11503,7 +11506,8 @@
         "seo": "SEO",
         "site-search": "Site search",
         "mega-menu": "Mega menu",
-        "connections": "Connections"
+        "connections": "Connections",
+        "email-sending": "Email sending"
       },
       "words": {
         "assistant": "Smart assistant,chat,buyer assistant",
@@ -11538,7 +11542,8 @@
         "mega-menu": "header, bar, navigation, topics, default menu",
         "tax-settings": "GST,ABN,BAS,invoice,accountant,tax,second admin",
         "tax-rates": "GST,tax rate,tax version",
-        "connections": "integrations,API keys,keys,secrets,outside services,ABN Lookup,GUID,test connection",
+        "connections": "integrations,API keys,keys,secrets,outside services,ABN Lookup,GUID,Amazon SES,AWS,access key,test connection",
+        "email-sending": "email,mail,Amazon SES,AWS,sender,bounce,spam complaint,blocked address,test email",
         "tax-answers": "GST,tax adviser,accountant,letter,question list"
       },
       "about": {
@@ -11583,7 +11588,8 @@
         "seo": "How the buyer site appears in search results and when a link is shared: names, descriptions, the share picture, the site icon and page templates",
         "site-search": "What the search of the buyer site offers: the popular words and categories",
         "mega-menu": "The bar of topics under the header: on or off, and the default menu.",
-        "connections": "Keys of the outside services the platform uses"
+        "connections": "Keys of the outside services the platform uses",
+        "email-sending": "Send email through Amazon SES, and addresses that get no email"
       }
     },
     "sub": {
@@ -17959,7 +17965,8 @@
       "slider-alert": "{alert, select, ending_soon {A slide of a <strong>slider</strong> on the site ends within 3 days} link_broken {A slide of a <strong>slider</strong> on the site has a link that no longer opens, so buyers do not see it} no_phone_picture {A slide of a published <strong>slider</strong> has no phone picture} no_live_slide {A page shows a <strong>slider</strong> that has no slide to show now} other {A <strong>slider</strong> needs your attention}}",
       "campaign-budget-alert": "{alert, select, near_limit {A <strong>campaign</strong> has used 80% of its budget} used_up {A <strong>campaign</strong> has used its whole budget and its promotions are paused} other {A <strong>campaign</strong> needs your attention}}",
       "wallet-books-mismatch": "The daily check found {mismatches, plural, =0 {places} one {<strong># place</strong>} other {<strong># places</strong>}} where <strong>store credit records</strong> do not match. No money was moved. Ask a developer to look before you change the wallet",
-      "connection-changed": "The key of {service, select, abn_lookup {<strong>ABN Lookup</strong>} other {<strong>an outside service</strong>}} was {action, select, saved {saved} replaced {replaced} restored {put back to the one before} removed {removed} leaked {marked as leaked and erased} other {changed}}. If nobody in your team meant it, check who can change connections",
+      "connection-changed": "The key of {service, select, abn_lookup {<strong>ABN Lookup</strong>} amazon_ses {<strong>Amazon SES</strong>} other {<strong>an outside service</strong>}} was {action, select, saved {saved} replaced {replaced} restored {put back to the one before} removed {removed} leaked {marked as leaked and erased} other {changed}}. If nobody in your team meant it, check who can change connections",
+      "mail-delivery-problem": "{problem, select, staff_address {An <strong>email to a colleague</strong> bounced or was marked as spam. Check the email addresses in Admin team} account_list {<strong>Amazon's own block list</strong> stopped an email. Ask a developer to switch that list off} other {<strong>Bounces and complaints</strong> no longer reach us from Amazon. Ask a developer to connect them again}}",
       "mail-text-changed": "{action, select, reset {An <strong>email</strong> went back to its default text} all_reset {<strong>All edited emails</strong> went back to their default text} other {A new <strong>email text</strong> was published}}. The email sent to you says who did it. If nobody in your team meant it, check who can publish email texts",
       "email-code-cap": "{state, select, half {Half of this hour's <strong>log-in code emails</strong> are used. If the shop is not busy, someone may be asking for codes on purpose} most {80% of this hour's <strong>log-in code emails</strong> are used. If they run out, buyers cannot log in or sign up with an emailed code for up to an hour} reached {This hour's <strong>log-in code emails</strong> are used up. For up to an hour, buyers cannot log in or sign up with an emailed code. Passwords and other sign-in methods still work} popup {The <strong>sign-up popup</strong> used its share of this hour's code emails and sends no more for up to an hour. Log-in and checkout still send codes} other {Check the <strong>log-in code emails</strong>}}",
       "cancels-held": "{cause, select, store_hours {The <strong>opening hours</strong> of a store cannot be read, so its seller cannot accept orders} acceptance_rules {The <strong>order acceptance</strong> settings cannot be read, so sellers cannot accept orders} other {Sellers <strong>cannot accept orders</strong>}}. Unanswered orders are not cancelled until this is fixed. Ask a developer to look",
@@ -18262,6 +18269,9 @@
         },
         "connections": {
           "change": "change the key of an outside service"
+        },
+        "mail-sending": {
+          "change": "change how email is sent"
         }
       },
       "assistant": {
@@ -34749,9 +34759,26 @@
           }
         ]
       },
+      "settings-email-sending": {
+        "title": "Email sending",
+        "about": "Whether this market's email goes out through Amazon SES, a test email, and the addresses that get no email.",
+        "good": [
+          "The switch can go on only when the server is set up and the last test of the key worked.",
+          "If the key is removed while this is on, no email goes out. It never goes back to the old way by itself.",
+          "The test goes to your own address only. You can send five an hour.",
+          "After a bounce we send nothing for 180 days. After a spam complaint we stop marketing, cart reminders and review requests.",
+          "We keep a one-way mark of a blocked address, never the address itself."
+        ],
+        "related": [
+          {
+            "label": "Connections",
+            "href": "/settings/connections"
+          }
+        ]
+      },
       "settings-connections": {
         "title": "Connections",
-        "about": "The keys of the outside services the platform uses, such as ABN Lookup, and whether each one works.",
+        "about": "The keys of the outside services the platform uses, such as ABN Lookup and Amazon SES, and whether each one works.",
         "good": [
           "A saved key is never shown again, only its last four characters.",
           "A new key is tested before it is saved. If it is refused, the old one keeps working.",
@@ -35902,7 +35929,8 @@
       "slider-alert": "A slider on the site needs attention",
       "campaign-budget-alert": "A campaign is near or at its budget",
       "mail-text-changed": "The text of an email was changed",
-      "connection-changed": "The key of an outside service was changed"
+      "connection-changed": "The key of an outside service was changed",
+      "mail-delivery-problem": "Something is wrong with email sending"
     }
   },
   "emergency-stop": {
@@ -43542,6 +43570,87 @@
       }
     }
   },
+  "email-sending": {
+    "title": "Email sending",
+    "permission-view": "Connections: view",
+    "load-failed": "Couldn't load this setting.",
+    "saved": "Saved.",
+    "on": "On",
+    "off": "Off",
+    "view-only": {
+      "title": "View only",
+      "body": "You can see this setting but not change it."
+    },
+    "section": "Amazon SES",
+    "intro": "How the emails of this market go out: sign-in codes, order emails and marketing.",
+    "label": "Send email through Amazon SES",
+    "help": "When off, email goes out as it did before. Changing this asks for your two-step code.",
+    "open-connection": "Open Amazon SES connection",
+    "review-section": "Review",
+    "missing": {
+      "server": "This server isn't set up for Amazon SES yet. Ask a developer to set MAIL_SES_EVENTS_TOPIC_ARN, MAIL_SES_CONFIGURATION_SET and MAIL_BLOCK_HMAC_KEY_K1.",
+      "key": "Add the Amazon SES key first.",
+      "key-not-working": "The last test of the Amazon SES key did not work. Test it again first."
+    },
+    "stopped": {
+      "title": "Email may not be going out",
+      "server": "This server isn't set up for Amazon SES any more. Switch this off, or ask a developer.",
+      "key": "The Amazon SES key is gone, so no email goes out. Add a key, or switch this off.",
+      "key-not-working": "The last test of the Amazon SES key did not work. Test the key, or switch this off."
+    },
+    "test": {
+      "title": "Test",
+      "about": "Sends one email through Amazon SES to your own address, also while the switch is off.",
+      "send": "Send test email",
+      "sending": "Sending…",
+      "outcome": {
+        "sent": "Amazon SES accepted the test. Check your inbox.",
+        "not-set-up": "Not sent. Check the key, the sender domain and the sending limits in AWS.",
+        "refused": "Not sent. Amazon SES refused this email. Check that the sender address is verified in AWS.",
+        "blocked": "Not sent. Emails to your address bounced before. Look your address up below.",
+        "not-reached": "Not sent. Amazon SES could not be reached or is busy. Try again in a minute.",
+        "unknown": "Amazon SES did not answer in time. The test may still arrive."
+      }
+    },
+    "blocked": {
+      "title": "Addresses that get no email",
+      "about": "When an email bounces or someone marks it as spam, we stop sending to that address. We keep no list of addresses, so look one up by typing it.",
+      "address": "Email address",
+      "address-help": "The whole address.",
+      "look-up": "Look up",
+      "looking-up": "Looking…",
+      "required": "Enter an email address.",
+      "invalid": "This doesn't look like an email address. Check it and try again.",
+      "none": "Nothing is stopped. This address gets every email.",
+      "found": "Some emails to this address are stopped",
+      "reason": {
+        "bounce": "Bounced on {at}. No email goes out for 180 days. Sign-in codes and password links stop for one day only.",
+        "complaint": "Marked as spam on {at}. It gets no marketing, cart reminders or review requests. Other emails still go."
+      },
+      "release": "Send again",
+      "released": "This address gets email again.",
+      "confirm": {
+        "title": "Send email to this address again?",
+        "body": "Do this when the person says the mailbox works or asks for our email. If it bounces or is marked as spam again, we stop again. Amazon may still refuse an address on its own list.",
+        "yes": "Send again",
+        "no": "Cancel"
+      }
+    },
+    "error": {
+      "invalid": "This value isn't allowed.",
+      "conflict": "Someone changed this setting. Reload the page and try again.",
+      "not-ready": "Email can't go out through Amazon SES yet. Reload the page to see what is missing.",
+      "no-address": "Your own email address is not confirmed yet, so the test has nowhere to go. Confirm it first.",
+      "limit": "You have used all your tries for this hour. Try again later.",
+      "no-block-key": "This server isn't set up to keep blocked addresses, so none is stopped. Ask a developer to set MAIL_BLOCK_HMAC_KEY_K1.",
+      "denied": "You don't have permission to do this.",
+      "acting-as": "You can't do this while acting as someone else.",
+      "csrf": "Your session expired. Reload the page.",
+      "throttled": "Too many attempts. Wait a moment and try again.",
+      "unavailable": "The service isn't available right now. Try again.",
+      "unknown": "Something went wrong. Try again."
+    }
+  },
   "connections": {
     "title": "Connections",
     "permission-view": "Connections: view",
@@ -43681,6 +43790,7 @@
       "too-late": "The key you entered was not saved in time. Press the button again.",
       "high-risk": "This server can't keep a key that moves real money or reaches real customers. Use a test key.",
       "no-key-store": "This server isn't set up to keep keys yet. Ask a developer to set the encryption key.",
+      "server-not-ready": "This server isn't set up for {service} yet. Ask a developer to set {settings}.",
       "shared-by-markets": "Several markets share this key, so it can only be set on the server.",
       "denied": "You don't have permission to change connections.",
       "acting-as": "You can't change connections while acting as someone else.",
@@ -43705,6 +43815,31 @@
             "new": "New Authentication GUID",
             "help": "You get it by email after you register with ABN Lookup.",
             "placeholder": "Paste the GUID"
+          }
+        }
+      },
+      "amazon-ses": {
+        "name": "Amazon SES",
+        "about": "Sends the site's email from Amazon's servers in Sydney.",
+        "without": "Without a key, no email can go out through Amazon SES. If that is switched on, sign-in codes, password links and order emails stop.",
+        "switch": "Send email through Amazon SES",
+        "switch-page": "Email sending",
+        "on-without-key": "On, but no email goes out until you add a key.",
+        "get-key": "Create an access key in AWS",
+        "cancel-key": "Delete the access key in AWS",
+        "server-settings": "MAIL_SES_EVENTS_TOPIC_ARN, MAIL_SES_CONFIGURATION_SET and MAIL_BLOCK_HMAC_KEY_K1",
+        "field": {
+          "access-key-id": {
+            "label": "Access key ID",
+            "new": "New access key ID",
+            "help": "Use a key of an AWS user that can only send email.",
+            "placeholder": "AKIA…"
+          },
+          "secret-access-key": {
+            "label": "Secret access key",
+            "new": "New secret access key",
+            "help": "AWS shows it once, when you create the key.",
+            "placeholder": "Paste the secret"
           }
         }
       }

@@ -115,6 +115,7 @@ import {
   CONNECTIONS_MANAGE_PERMISSION,
   CONNECTIONS_VIEW_PERMISSION,
 } from '../connections/types.ts';
+import { EMAIL_SENDING_CODE, EMAIL_SENDING_HREF } from '../email-sending/types.ts';
 import {
   BUSINESS_DETAILS_HREF,
   BUSINESS_DETAILS_MANAGE_PERMISSION,
@@ -563,6 +564,15 @@ export const settingsGroups: readonly SettingsGroup[] = [
         view: [CONNECTIONS_VIEW_PERMISSION],
         manage: [CONNECTIONS_MANAGE_PERMISSION],
       },
+      {
+        id: 'email-sending',
+        labelKey: 'settings.hub.link.email-sending',
+        descriptionKey: 'settings.hub.about.email-sending',
+        keywordsKey: 'settings.hub.words.email-sending',
+        href: EMAIL_SENDING_HREF,
+        view: [CONNECTIONS_VIEW_PERMISSION],
+        manage: [CONNECTIONS_MANAGE_PERMISSION],
+      },
     ],
   },
   {
@@ -710,6 +720,12 @@ export const settingEntries: readonly PaletteSettingSpec[] = [
     pageId: 'seller-sign-up',
     labelKey: 'palette.setting.seller-register-lookup',
     keywordsKey: 'palette.setting.seller-register-lookup-words',
+  },
+  {
+    id: EMAIL_SENDING_CODE,
+    pageId: 'email-sending',
+    labelKey: 'palette.setting.mail-sending-ses',
+    keywordsKey: 'palette.setting.mail-sending-ses-words',
   },
   {
     id: 'support-email',

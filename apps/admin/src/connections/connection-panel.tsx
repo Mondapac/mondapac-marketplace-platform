@@ -40,7 +40,11 @@ import {
   type Connection,
   type ConnectionChange,
 } from './types.ts';
-import { useConnectionProblem, useConnectionValues } from './use-connection-values.ts';
+import {
+  serverSettingsOf,
+  useConnectionProblem,
+  useConnectionValues,
+} from './use-connection-values.ts';
 
 const ACTIONS_ROW = 'flex flex-wrap gap-3 px-5 py-4';
 /** A block, so it wraps under its label instead of beside it. */
@@ -184,7 +188,10 @@ export function ConnectionPanel({
     ),
     blocked === null ? null : (
       <Banner key="blocked" tone="attention">
-        {t(`error.${blocked}`, { service: name })}
+        {t(`error.${blocked}`, {
+          service: name,
+          settings: serverSettingsOf(t, connection.service),
+        })}
       </Banner>
     ),
     reason === 'starting' ? (
@@ -340,7 +347,7 @@ export function ConnectionPanel({
                 problem={form.problem}
                 goOnLabel={t('save-unchecked')}
                 pending={form.pending}
-                onGoOn={() => void form.save(true)}
+                onGoOn={connection.mustWork ? undefined : () => void form.save(true)}
               />
               <Button type="submit" loading={form.pending} loadingLabel={t('testing')}>
                 {t('test-and-save')}

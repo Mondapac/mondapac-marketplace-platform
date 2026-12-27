@@ -76,6 +76,8 @@ export class ConnectionBody {
   inUse!: string;
   @ApiProperty({ description: 'Whether the values in use can be tested now.' })
   testable!: boolean;
+  @ApiProperty({ description: 'true: only values the service answered to can be saved.' })
+  mustWork!: boolean;
   @ApiProperty({ type: ConnectionCheckBody, nullable: true })
   check!: ConnectionCheckBody | null;
   @ApiProperty({
@@ -83,7 +85,7 @@ export class ConnectionBody {
     nullable: true,
     description:
       'Why nothing can be saved here: settings.connections-no-key-store, ' +
-      'settings.connection-shared-by-markets, or null.',
+      'settings.connection-shared-by-markets, settings.connection-server-not-ready, or null.',
   })
   blockedBy!: string | null;
   @ApiProperty({

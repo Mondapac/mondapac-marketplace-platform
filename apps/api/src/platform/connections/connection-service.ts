@@ -59,6 +59,13 @@ export interface ConnectionService {
    * every Market uses it.
    */
   readonly usedIn?: (market: MarketConfig) => boolean;
+  /**
+   * Whether this server was set up for the service; `false`: nothing can be saved for it here. Absent:
+   * the service needs nothing beside its values.
+   */
+  readonly isServerReady?: (config: AppConfig) => boolean;
+  /** Only values that the service answered to may be saved or restored, never unchecked ones. */
+  readonly mustWork?: true;
   /** How the values are tested; absent for a service that cannot be asked without a side effect. */
   readonly probe?: ConnectionProbe;
 }
@@ -81,7 +88,8 @@ export class ConnectionCatalogue {
         map.has(service.code) ||
         fields.length === 0 ||
         new Set(fields).size !== fields.length ||
-        !fields.every((code) => FIELD_CODE.test(code))
+        !fields.every((code) => FIELD_CODE.test(code)) ||
+        (service.mustWork === true && service.probe === undefined)
       ) {
         throw new Error(`The connection "${service.code}" is not declared well`);
       }

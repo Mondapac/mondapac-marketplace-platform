@@ -18,6 +18,11 @@ export const CONNECTION_SERVICES = [
     switchHref: '/settings/seller-sign-up#setting-seller-register-lookup',
     providerUrl: 'https://abr.business.gov.au/Tools/WebServices',
   },
+  {
+    code: 'amazon-ses',
+    switchHref: '/settings/email-sending#setting-mail-sending-ses',
+    providerUrl: 'https://console.aws.amazon.com/iam/home#/users',
+  },
 ] as const satisfies readonly ConnectionServiceInfo[];
 
 export const connectionService = (code: string): ConnectionServiceInfo | undefined =>

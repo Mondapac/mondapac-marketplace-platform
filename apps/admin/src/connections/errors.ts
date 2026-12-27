@@ -12,6 +12,7 @@ const BY_CODE: Readonly<Record<string, string>> = {
   'settings.connection-draft-not-found': 'too-late',
   'settings.connection-high-risk': 'high-risk',
   'settings.connections-no-key-store': 'no-key-store',
+  'settings.connection-server-not-ready': 'server-not-ready',
   'settings.connection-shared-by-markets': 'shared-by-markets',
   'access.denied': 'denied',
   'access.acting-as-refused': 'acting-as',

@@ -618,3 +618,13 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
   Elsewhere it is not offered, but a stored key can still be removed or marked as leaked.
 - The last test of the server's own value counts only since this process started, because the value may be another one now.
 - The audit rows `drafted` and `changed` say in `test` whether the values passed a test, had no answer, or were not tested.
+
+### Amazon SES and the Email sending page (PR 9, 2026-12-27)
+
+- Connection `amazon-ses` (whole site, `highRisk`, `mustWork`): `acceptUnchecked` never counts for it, and without the server's
+  `MAIL_SES_*` settings no key can be saved (`settings.connection-server-not-ready`). Its test asks STS whose key it is.
+- Switch `mail-sending-ses` of a Market, off by default: `GET` and `PUT /settings/admin/email-sending`, step-up
+  `settings.mail-sending.change`. On is refused with 409 `settings.mail-sending-not-ready` while something is missing
+  (`server`, `key`, `key-not-working`); off always works. API and worker follow it within 15 seconds.
+- `settings.connection-changed.v1` took the new service code in place: the event was not released yet.
+- The rest: [email-sending.md](../notifications/email-sending.md), [the runbook](../../security/runbooks/amazon-ses.md).
