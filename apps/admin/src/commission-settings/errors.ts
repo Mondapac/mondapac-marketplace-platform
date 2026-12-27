@@ -4,6 +4,7 @@ const BY_CODE: Readonly<Record<string, string>> = {
   'validation.failed': 'invalid',
   'commission-payouts.version-conflict': 'changed',
   'commission-payouts.market-commission-pending': 'pending',
+  'commission-payouts.seller-changes-pending': 'seller-changes',
   'commission-payouts.market-commission-not-found': 'not-found',
   'commission-payouts.market-commission-started': 'started',
   'commission-payouts.rate-unavailable': 'rate-unavailable',

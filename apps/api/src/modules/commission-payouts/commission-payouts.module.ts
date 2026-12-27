@@ -179,6 +179,7 @@ import {
   type MarketCommissionReader,
 } from './application/market-commission-reader';
 import type { MarketCommissionDependencies } from './application/market-commission-flow';
+import type { AnnouncementDependencies } from './application/market-commission-announcements';
 import {
   COMMISSION_PREVIEW_READER,
   MARKET_COMMISSION_REPOSITORY,
@@ -190,7 +191,10 @@ import { ScheduleMarketCommission } from './application/use-cases/schedule-marke
 import { CancelMarketCommission } from './application/use-cases/cancel-market-commission.use-case';
 import { RecordMarketCommissionStarts } from './application/use-cases/record-market-commission-starts.use-case';
 import { DueCommissionAnnouncements } from './application/use-cases/due-commission-announcements.use-case';
-import { SellersWithOwnRate } from './application/use-cases/sellers-with-own-rate.use-case';
+import { UntouchedSellers } from './application/use-cases/untouched-sellers.use-case';
+import { PreviewSellerSetting } from './application/use-cases/preview-seller-setting.use-case';
+import { ScheduleSellerSetting } from './application/use-cases/schedule-seller-setting.use-case';
+import { CancelSellerSetting } from './application/use-cases/cancel-seller-setting.use-case';
 import {
   COMMISSION_ANNOUNCEMENTS_FACADE,
   type CommissionAnnouncementsFacade,
@@ -202,7 +206,8 @@ import { ViewGeneralCommissionRate } from './application/use-cases/view-general-
 import { COMMISSION_POLICY, type CommissionRewardTax } from './application/ports/commission-policy';
 import { ELIGIBILITY_ANCHOR_REPOSITORY } from './application/ports/eligibility-anchor.repository';
 import { PAYOUT_HOLD_REPOSITORY } from './application/ports/payout-hold.repository';
-import { PAYOUT_TERMS_REPOSITORY } from './application/ports/payout-terms.repository';
+import { SELLER_SETTING_REPOSITORY } from './application/ports/seller-setting.repository';
+import { PAYOUT_TERMS_POLICY } from './application/ports/payout-terms-policy';
 import { LEDGER_REPOSITORY } from './application/ports/ledger.repository';
 import { SELLER_DIRECTORY } from './application/ports/seller-directory';
 import { SELLER_RATE_REPOSITORY } from './application/ports/seller-rate.repository';
@@ -219,7 +224,6 @@ import {
   type CommissionPayoutsRewardsFacade,
 } from './contracts/commission-payouts-rewards.facade';
 import { ClearCommissionRate } from './application/use-cases/clear-commission-rate.use-case';
-import { ClearSellerPayoutTerms } from './application/use-cases/clear-seller-payout-terms.use-case';
 import { CommissionRates } from './application/use-cases/commission-rates.use-case';
 import { OwnCommissionOn } from './application/use-cases/own-commission-on.use-case';
 import { ListSellerPayoutHolds } from './application/use-cases/list-seller-payout-holds.use-case';
@@ -238,7 +242,6 @@ import { RecordSellerPoints } from './application/use-cases/record-seller-points
 import { SellerOrderPayoutAnchorQuery } from './application/use-cases/seller-order-payout-anchor.use-case';
 import { ReleasePayoutHold } from './application/use-cases/release-payout-hold.use-case';
 import { SetCommissionRate } from './application/use-cases/set-commission-rate.use-case';
-import { SetSellerPayoutTerms } from './application/use-cases/set-seller-payout-terms.use-case';
 import { ViewCommissionRate } from './application/use-cases/view-commission-rate.use-case';
 import { ViewSellerPayoutTerms } from './application/use-cases/view-seller-payout-terms.use-case';
 import { ViewOwnExclusiveCommission } from './application/use-cases/view-own-exclusive-commission.use-case';
@@ -270,10 +273,8 @@ import {
   SellerLedgerController,
 } from './presentation/commission-payouts.controller';
 import { SellerExclusiveCommissionController } from './presentation/exclusive-commission.controller';
-import {
-  AdminPayoutHoldsController,
-  AdminPayoutTermsController,
-} from './presentation/payout-terms.controller';
+import { AdminPayoutHoldsController } from './presentation/payout-holds.controller';
+import { AdminPayoutTermsController } from './presentation/payout-terms.controller';
 import { sellerAccessSubscriptions } from './presentation/subscribers/seller-access.subscriptions';
 import { CommissionPayoutsFacadeImplementation } from './presentation/commission-payouts.facade';
 import { createSystemChangeRegistrar, SYSTEM_REQUEST_RECORDER } from '../system-requests';
@@ -296,14 +297,16 @@ const PORTS: readonly [keyof CommissionPayoutsDependencies, InjectionToken][] = 
   ['policy', COMMISSION_POLICY],
   ['marketCommission', MARKET_COMMISSION_READER],
   ['commissionTax', COMMISSION_TAX_RULES],
-  ['termsOverrides', PAYOUT_TERMS_REPOSITORY],
+  ['sellerSettings', SELLER_SETTING_REPOSITORY],
   ['terms', PAYOUT_TERMS_RESOLVER],
   ['anchors', ELIGIBILITY_ANCHOR_REPOSITORY],
   ['holds', PAYOUT_HOLD_REPOSITORY],
   ['disputes', DISPUTE_REPOSITORY],
   ['sellers', SELLER_DIRECTORY],
+  ['names', ADMIN_NAMES],
   ['cursors', PAYOUT_CURSOR_REPOSITORY],
   ['outbox', OUTBOX_WRITER],
+  ['authorisation', AUTHORISATION_CHECK],
   ['stepUp', STEP_UP_CONSUMER],
   ['audit', AUDIT_WRITER],
   ['review', SYSTEM_REQUEST_RECORDER],
@@ -659,18 +662,26 @@ function disputeUseCaseProvider<U>(type: DisputeUseCaseClass<U>): FactoryProvide
 
 type MarketCommissionUseCaseClass<U> = new (
   gate: UseCaseGate,
-  deps: MarketCommissionDependencies,
+  deps: MarketCommissionDependencies & AnnouncementDependencies,
 ) => U;
 
 /** The ports of the Market's commission as a setting (ADR-0077). */
-const MARKET_COMMISSION_PORTS: readonly [keyof MarketCommissionDependencies, InjectionToken][] = [
+const MARKET_COMMISSION_PORTS: readonly [
+  keyof (MarketCommissionDependencies & AnnouncementDependencies),
+  InjectionToken,
+][] = [
   ['unitOfWork', UNIT_OF_WORK],
   ['versions', MARKET_COMMISSION_REPOSITORY],
   ['policy', COMMISSION_POLICY],
+  ['payoutTerms', PAYOUT_TERMS_POLICY],
+  ['terms', PAYOUT_TERMS_RESOLVER],
+  ['sellerSettings', SELLER_SETTING_REPOSITORY],
+  ['cursors', PAYOUT_CURSOR_REPOSITORY],
   ['preview', COMMISSION_PREVIEW_READER],
   ['safety', SAFETY_LIMITS],
   ['sellers', SELLER_DIRECTORY],
   ['names', ADMIN_NAMES],
+  ['storeNames', SELLER_NAMES],
   ['stepUp', STEP_UP_CONSUMER],
   ['audit', AUDIT_WRITER],
   ['outbox', OUTBOX_WRITER],
@@ -687,7 +698,7 @@ function marketCommissionProvider<U>(type: MarketCommissionUseCaseClass<U>): Fac
         gate,
         Object.fromEntries(
           MARKET_COMMISSION_PORTS.map(([name], index) => [name, values[index]]),
-        ) as unknown as MarketCommissionDependencies,
+        ) as unknown as MarketCommissionDependencies & AnnouncementDependencies,
       ),
   };
 }
@@ -981,8 +992,9 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       SetCommissionRate,
       ClearCommissionRate,
       ViewSellerPayoutTerms,
-      SetSellerPayoutTerms,
-      ClearSellerPayoutTerms,
+      PreviewSellerSetting,
+      ScheduleSellerSetting,
+      CancelSellerSetting,
       PlacePayoutHold,
       ReleasePayoutHold,
       ViewOwnLedger,
@@ -1002,17 +1014,18 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       CancelMarketCommission,
       RecordMarketCommissionStarts,
       DueCommissionAnnouncements,
-      SellersWithOwnRate,
+      UntouchedSellers,
     ].map((type) => marketCommissionProvider(type as MarketCommissionUseCaseClass<unknown>)),
     {
       provide: COMMISSION_ANNOUNCEMENTS_FACADE,
-      inject: [DueCommissionAnnouncements, SellersWithOwnRate],
+      inject: [DueCommissionAnnouncements, UntouchedSellers],
       useFactory: (
         due: DueCommissionAnnouncements,
-        ownRate: SellersWithOwnRate,
+        untouched: UntouchedSellers,
       ): CommissionAnnouncementsFacade => ({
         dueAnnouncements: (context) => due.execute(context, {}),
-        sellersWithOwnRate: (context, sellerIds) => ownRate.execute(context, { sellerIds }),
+        untouchedSellers: (context, change, sellerIds) =>
+          untouched.execute(context, { change, sellerIds }),
       }),
     },
     ...[

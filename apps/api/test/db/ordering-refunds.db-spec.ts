@@ -68,7 +68,7 @@ import { ConfigPayoutTermsPolicy } from '../../src/modules/commission-payouts/in
 import { PrismaEligibilityAnchorRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-eligibility-anchor.repository';
 import { PrismaPayoutHoldRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-payout-hold.repository';
 import { PrismaPayoutCursorRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-payout-cursor.repository';
-import { PrismaPayoutTermsRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-payout-terms.repository';
+import { PrismaSellerSettingRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-seller-setting.repository';
 import { ConfigCommissionPolicy } from '../../src/modules/commission-payouts/infrastructure/config-commission-policy';
 import { PrismaCommissionRewardRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-commission-reward.repository';
 import { PrismaLedgerRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-ledger.repository';
@@ -3983,7 +3983,8 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
     beforeEach(() => {
       announced = [];
       ledger = new PrismaLedgerRepository(db.service);
-      const termsOverrides = new PrismaPayoutTermsRepository(db.service);
+      const sellerSettings = new PrismaSellerSettingRepository(db.service);
+      const marketNumbers = new PrismaMarketCommissionRepository(db.service);
       const ledgerDeps: CommissionPayoutsDependencies = {
         unitOfWork: db.unitOfWork,
         rates: new PrismaSellerRateRepository(db.service),
@@ -3993,10 +3994,14 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
         commissionTax: new FakeCommissionTax(),
         marketCommission: new MarketCommissionReader(
           new ConfigCommissionPolicy(markets, new FakeTaxTopics()),
-          new PrismaMarketCommissionRepository(db.service),
+          marketNumbers,
         ),
-        termsOverrides,
-        terms: new PayoutTermsResolver(new ConfigPayoutTermsPolicy(markets), termsOverrides),
+        sellerSettings,
+        terms: new PayoutTermsResolver(
+          new ConfigPayoutTermsPolicy(markets),
+          marketNumbers,
+          sellerSettings,
+        ),
         anchors: new PrismaEligibilityAnchorRepository(db.service),
         holds: new PrismaPayoutHoldRepository(db.service),
         disputes: { decisionsForSeller: () => Promise.resolve([]) },
@@ -4010,10 +4015,13 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
             return Promise.resolve();
           },
         },
+        authorisation: { check: () => Promise.reject(new Error('not used')) },
         stepUp: { consume: () => Promise.reject(new Error('not used')) },
+        names: { namesOf: () => Promise.reject(new Error('not used')) },
         audit,
         review: {
           openReview: () => Promise.reject(new Error('not used')),
+          closeReview: () => Promise.reject(new Error('not used')),
           areaPolicy: () => Promise.reject(new Error('not used')),
         },
         ids,

@@ -701,6 +701,24 @@ export const MAILS = {
       sentWhen: 'when a change for exclusive customers the seller was told about is cancelled',
     },
   ),
+  'notifications.seller-payout-terms-change': sellerTyped(
+    NOTIFICATION_MAILS['notifications.seller-payout-terms-change'],
+    {
+      name: 'Payout terms change',
+      topic: 'account',
+      paragraphs: 'fixed',
+      sentWhen: "30 days or more before one of the seller's payout terms gets worse",
+    },
+  ),
+  'notifications.seller-payout-terms-kept': sellerTyped(
+    NOTIFICATION_MAILS['notifications.seller-payout-terms-kept'],
+    {
+      name: 'Payout terms change cancelled',
+      topic: 'account',
+      paragraphs: 'fixed',
+      sentWhen: 'when a payout terms change the seller was told about is cancelled',
+    },
+  ),
   'catalog.brand-proposal.approved': sellerTyped(CATALOG_MAILS['catalog.brand-proposal.approved'], {
     name: 'Brand approved',
     topic: 'products',

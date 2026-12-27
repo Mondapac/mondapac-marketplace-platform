@@ -256,6 +256,8 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'notifications.admin-seller-file-notice',
       'notifications.admin-seller-refund-limit-notice',
       'notifications.admin-seller-review-alert-notice',
+      // Commission settings PR 3: a decision about one seller's payout terms.
+      'notifications.admin-seller-setting-notice',
       // Slider PR 4.2: a slider on the site that needs attention rings the bell.
       'notifications.admin-slider-alert-notice',
       'notifications.admin-system-request-overdue-notice',

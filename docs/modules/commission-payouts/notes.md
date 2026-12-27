@@ -242,7 +242,7 @@ Rules: docs/design/domain/commission-payouts.md 4.9b; tables: docs/design/data/c
 
 ## Review in System requests (Admin Inbox, area money)
 
-A seller's own commission rate and payout terms still change at once; where the Market reviews
+A seller's own commission rate still changes at once (payout terms are dated since commission settings PR 3, domain 4.17); where the Market reviews
 area money (on by default, high risk) the change also opens a System request in the same unit and
 needs the admin's `note` (body field, or the `note` query on the DELETE routes; 400 on `note`
 without one). The answer adds `request: {id, number}` (null when nothing was opened). A rejected or
@@ -521,3 +521,20 @@ docs/design/data/commission-payouts.md 6.3.
 - **One name:** the panel calls the page and the thing "Seller accounts" and "Seller account". The seller panel keeps
   "Payout account": there it is the seller's own.
 - **Release:** API before the admin panel; without the field the panel opens the test Dashboard, as before.
+
+## Payout terms as dated settings (commission settings PR 3, 2026-12-27)
+
+Meaning: `docs/design/domain/commission-payouts.md` 4.17; tables: `docs/design/data/commission-payouts.md` 3.18; ADR-0077.
+
+- **Before the migration:** decide every open request of the kind `commission-payouts.payout-terms` in System requests. One from
+  before the dated terms can afterwards only be approved: a reject answers that the subject is gone.
+- **During the migration:** no backup and no long report. It takes short exclusive locks, and gives up after its lock timeout
+  instead of stopping checkout. After such a failure: `prisma migrate resolve --rolled-back 20261225191050_payout_terms_versions`, then deploy again.
+- **After it, a step of its own:** make sure that no API or worker node of the release before is running. Only then release the admin
+  panel, because its first change must meet new nodes only.
+- **Release:** the migration, then every API and worker node, then the admin panel. Nobody changes payout terms until all of them run
+  it: a node of the release before reads the Market file and the old table. Its own save of a seller's terms is refused by the
+  database in between. From the first change on, only roll forward.
+- **Hold days follow the order's day.** An order placed before the release is anchored with the first values, which are the ones it had.
+- **Reading the hold days elsewhere:** through `PayoutTermsResolver.read(market, sellerId)` and `.holdDaysAt(order.createdAt)`, never from the
+  Market file or `payout_terms_overrides`.

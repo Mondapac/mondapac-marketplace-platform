@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261227-next-run-counts-schedule-starts",
+  "area": "admin",
+  "title": "Dashboard: leave starts of payout days out of the next payout run",
+  "desc": "The stored next look of a seller can be the start of other payout days or another time, not a payout slot. The dashboard's Money to sellers then shows that moment as the next run and counts the shops moved to it. Tell the two apart (a mark on the cursor).",
+  "src": "docs/design/domain/commission-payouts.md 4.17 (review of PR 2640, Ali)",
+  "date": "2026-12-27",
+  "trig": "An admin is misled by the next run after a change of the payout days",
+  "prio": "پایین",
+  "status": "موکول"
+}

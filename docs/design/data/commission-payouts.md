@@ -25,7 +25,7 @@ ADR-0009 patterns: **V2** (effective-dated, no overlap) for rate and terms recor
 | `payouts`, `payout_items`, `payout_state_history` | `Payout` (PD8) | Live; V4; V4 | W5 / 5 |
 | `bank_payout_observations` | `payments.payout-paid/-failed.v1` observations (`bankPayoutId`) | Live, observed | W5 / 5 |
 | `assessment_reversals` | Cumulative reversals of an assessment (D 4.8; TX-data 10.2) | V4 | W6 / 6 |
-| `payout_funding_checks` | The platform's Stripe balance as the last payout run found it (3.17) | Live, one row per Market and currency | `20261225190700` |
+| `payout_funding_checks` | The platform's Stripe balance as the last payout run found it (3.19) | Live, one row per Market and currency | `20261225190700` |
 | `dispute_cases`, `dispute_case_seller_orders` | `DisputeCase` and its per-sub-order attribution (11.1 L10) | Live | W6 / 6 |
 | `recovery_actions` | `RecoveryAction` (D 4.11) | Live | W6 / 6 |
 | `statement_sequences`, `payout_statements`, `payout_statement_lines` | `PayoutStatement`, `StatementSequence` (PD10) | V3 | W7 / 7 (gated) |
@@ -402,14 +402,15 @@ DESC)`): one row per permit an admin gave; append-only for every role, the newes
 have more than one when the bank account or the limit changed before the approval, so the key is not the
 primary key. It holds the keyed hash of the bank account, never its number.
 
-### 3.15 `market_commission_versions` (ADR-0077; migration 20261225188900; `lead_days` with 20261225191000)
+### 3.15 `market_commission_versions` (ADR-0077; migration 20261225188900; `lead_days` with 20261225191000; `number` with 20261225191050)
 One row per decision about a Market's commission value. Nothing here is in force by a status: the version with the latest start not after an instant holds at that instant.
 
 | Column | Meaning |
 |---|---|
-| `setting` | `general-rate`, `exclusive-customer` or `dispute-lead-days`; a CHECK ties each to its own value columns |
+| `setting` | `general-rate`, `exclusive-customer`, `dispute-lead-days` or one of the six `payout-*` settings; a CHECK ties each to its own value columns |
 | `rate_bps` | general rate, 0 to 3000 |
 | `reduction_bps`, `floor_bps`, `months` | the exclusive rule: all three, or none (no lower commission) |
+| `number` | the value of a `payout-*` setting: weekday bitmask, minute of the day, minor units, days, or 0 and 1; limits per setting (domain 4.17). The Market's cap of the smallest payout is checked by the application |
 | `lead_days` | whole days before the bank's date that a seller's dispute deadline falls, 1 to 14 |
 | `starts_at`, `supersedes_id`, `scheduled_by`, `reason` | all four, or none in the first version (the Market file's value, copied by the first change) |
 | `cancelled_at`, `cancelled_by`, `cancel_reason` | all three, or none; only before the start |
@@ -436,7 +437,39 @@ One row per decision about a Market's commission value. Nothing here is in force
 
   So it pays once the ledger is much longer than 30 days, and costs 62 MB per million rows. Measure again on real data.
 
-### 3.17 `payout_funding_checks` (accounting 1.1; migration 20261225190700)
+### 3.17 `dispute_cases.seller_lead_days` (commission settings PR 4; migration 20261225191000)
+- The lead days a dispute was opened with, 1 to 14. The days and not a date: the bank can move its own date, and the seller's zone
+  belongs to `sellers`. Set on the first insert; the application has no right to update it, and the guard of the table refuses a
+  change of a set value for every role, the owner included.
+- Nullable for now. The release before does not write it, so a case it stores while both run has none and is read with the
+  first value of the setting. The backfill and `NOT NULL` come in a later release (`FE-20261227-dispute-lead-days-not-null`):
+  the guard lets a null become a value. A case is also stored without lead days when the setting is damaged, so that its money is
+  held all the same: that path needs a safe value of its own (the Market file's) before `NOT NULL`, else the insert and the hold fail.
+- Do not change the lead days until every server runs this release, and roll forward after the first change: the release before cannot
+  read a version of a setting it does not know, so its settings page and its notices to sellers stop. Its checkout goes on.
+- The migration gave every AU case 3, the value the Market file always had. The seller task counts cases grouped by
+  (`evidence_due_by`, `seller_lead_days`) and works out the deadline of each group; no new index, a seller has few open disputes.
+- The migration back is refused once a version of `dispute-lead-days` exists: the older code would show other dates.
+
+### 3.18 `seller_setting_versions`, `seller_setting_starts` (commission settings PR 3; migration 20261225191050)
+- One row per decision about one setting of one seller, with the columns, triggers and rights of 3.15 and `seller_id`. `number` null:
+  the Market's value holds from then on. Own table, because a first version is one per seller and setting, and a foreign key
+  with a null seller would not be checked (ADR-0077).
+- `notice_hours`: 0, 72 or 720, the wait the change needed; a CHECK holds that the start is at least that far from `created_at`. It is the
+  proof of the wait, because what is worse for a seller also depends on the Market's changes.
+- Unique: one first version per Market, seller and setting; one uncancelled follower per version. The foreign key of `supersedes_id`
+  holds the Market, the seller and the setting. Index (`market_id`, `starts_at`) serves the jobs that look for starts and the read of every waiting change of a setting.
+- **Backfill in the migration:** every value of `payout_terms_overrides` became a first version (in force from always), before the triggers exist,
+  so these have no follower. The old table stays as history; the application lost its right to write it, so a node of the
+  release before cannot change terms that nobody reads: its save fails.
+- `seller_setting_starts`: as `market_commission_starts` (3.16).
+- **Lock of a general change of the payout day or time:** it moves the cursors of all sellers of the Market forward, so it first locks
+  them in seller-id order (named statement `commission-payouts.lock-payout-cursors`), the order of 5.1. Two such changes, or one and a hold, wait for each other. A cursor added in the same moment is the one exception; the unit of work retries it.
+  Look again near 50,000 sellers.
+- The migration changes `market_commission_versions` last: every checkout reads that table and waits for the end of the transaction.
+- The migration back is refused once an admin decided anything with it.
+
+### 3.19 `payout_funding_checks` (accounting 1.1; migration 20261225190700)
 
 Domain: D 4.15. What the last payout run found about the platform's Stripe balance. One row per
 `(market_id, currency)`, overwritten by each run; it is a state, not a history (each alert is a security event).
@@ -452,20 +485,6 @@ Domain: D 4.15. What the last payout run found about the platform's Stripe balan
 No foreign key and no index beside the key: it is read and written by key. No DELETE or TRUNCATE, for the
 owner too. The down drops the table: the next run writes it again, and only the pause and alert times are lost. Roll
 the code back first. The older code does not know a slot that opened again: that seller is paid at the next slot.
-
-### 3.18 `dispute_cases.seller_lead_days` (commission settings PR 4; migration 20261225191000)
-- The lead days a dispute was opened with, 1 to 14. The days and not a date: the bank can move its own date, and the seller's zone
-  belongs to `sellers`. Set on the first insert; the application has no right to update it, and the guard of the table refuses a
-  change of a set value for every role, the owner included.
-- Nullable for now. The release before does not write it, so a case it stores while both run has none and is read with the
-  first value of the setting. The backfill and `NOT NULL` come in a later release (`FE-20261227-dispute-lead-days-not-null`):
-  the guard lets a null become a value. A case is also stored without lead days when the setting is damaged, so that its money is
-  held all the same: that path needs a safe value of its own (the Market file's) before `NOT NULL`, else the insert and the hold fail.
-- Do not change the lead days until every server runs this release, and roll forward after the first change: the release before cannot
-  read a version of a setting it does not know, so its settings page and its notices to sellers stop. Its checkout goes on.
-- The migration gave every AU case 3, the value the Market file always had. The seller task counts cases grouped by
-  (`evidence_due_by`, `seller_lead_days`) and works out the deadline of each group; no new index, a seller has few open disputes.
-- The migration back is refused once a version of `dispute-lead-days` exists: the older code would show other dates.
 
 ## 4. What is never stored
 

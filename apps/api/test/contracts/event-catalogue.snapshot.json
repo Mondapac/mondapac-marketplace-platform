@@ -173,8 +173,8 @@
     "type": "catalog.offer-listing-changed.v1",
     "aggregateType": "offer",
     "fields": {
-      "listed": "boolean",
-      "offerId": "id"
+      "offerId": "id",
+      "listed": "boolean"
     }
   },
   {
@@ -202,53 +202,53 @@
     "aggregateType": "offer-sell-unit",
     "fields": {
       "offerId": "id",
-      "selling": "boolean",
-      "variantId": "id"
+      "variantId": "id",
+      "selling": "boolean"
     }
   },
   {
     "type": "catalog.offer-tag-added.v1",
     "aggregateType": "offer",
     "fields": {
-      "basis": "optional(enumOf(seller|manufacturer))",
       "offerId": "id",
-      "tagId": "id"
+      "tagId": "id",
+      "basis": "optional(enumOf(seller|manufacturer))"
     }
   },
   {
     "type": "catalog.offer-tag-basis-switched.v1",
     "aggregateType": "offer",
     "fields": {
-      "basis": "optional(enumOf(seller|manufacturer))",
       "offerId": "id",
-      "tagId": "id"
+      "tagId": "id",
+      "basis": "optional(enumOf(seller|manufacturer))"
     }
   },
   {
     "type": "catalog.offer-tag-removed.v1",
     "aggregateType": "offer",
     "fields": {
-      "basis": "optional(enumOf(seller|manufacturer))",
       "offerId": "id",
-      "tagId": "id"
+      "tagId": "id",
+      "basis": "optional(enumOf(seller|manufacturer))"
     }
   },
   {
     "type": "catalog.offer-tag-restored.v1",
     "aggregateType": "offer",
     "fields": {
-      "basis": "optional(enumOf(seller|manufacturer))",
       "offerId": "id",
-      "tagId": "id"
+      "tagId": "id",
+      "basis": "optional(enumOf(seller|manufacturer))"
     }
   },
   {
     "type": "catalog.offer-tag-suspended.v1",
     "aggregateType": "offer",
     "fields": {
-      "basis": "optional(enumOf(seller|manufacturer))",
       "offerId": "id",
-      "tagId": "id"
+      "tagId": "id",
+      "basis": "optional(enumOf(seller|manufacturer))"
     }
   },
   {
@@ -372,12 +372,12 @@
     "type": "catalog.product-type-changed.v1",
     "aggregateType": "product",
     "fields": {
-      "fromTypeCode": "enumOf(simple)",
       "productId": "id",
-      "publishedRevisionId": "optional(id)",
       "scope": "enumOf(platform|seller)",
+      "fromTypeCode": "enumOf(simple)",
       "toTypeCode": "enumOf(configurable)",
-      "variantId": "id"
+      "variantId": "id",
+      "publishedRevisionId": "optional(id)"
     }
   },
   {
@@ -469,8 +469,8 @@
     "aggregateType": "issuer-request",
     "fields": {
       "issuerRequestId": "id",
-      "outcome": "enumOf(issuer-added|not-accepted)",
-      "sellerId": "id"
+      "sellerId": "id",
+      "outcome": "enumOf(issuer-added|not-accepted)"
     }
   },
   {
@@ -630,7 +630,17 @@
     "aggregateType": "market-commission-version",
     "fields": {
       "versionId": "id",
-      "setting": "enumOf(general-rate|exclusive-customer|dispute-lead-days)",
+      "setting": "enumOf(general-rate|exclusive-customer|payout-days|payout-time|payout-minimum|payout-hold-carrier|payout-hold-seller-click|payout-approval|dispute-lead-days)",
+      "decision": "enumOf(scheduled|cancelled|started)"
+    }
+  },
+  {
+    "type": "commission-payouts.seller-setting-decided.v1",
+    "aggregateType": "seller-setting-version",
+    "fields": {
+      "versionId": "id",
+      "sellerId": "id",
+      "setting": "enumOf(payout-days|payout-time|payout-minimum|payout-hold-carrier|payout-hold-seller-click|payout-approval)",
       "decision": "enumOf(scheduled|cancelled|started)"
     }
   },
@@ -1195,8 +1205,8 @@
     "type": "marketing.campaign-budget-alert.v1",
     "aggregateType": "campaign-budget-alert",
     "fields": {
-      "alert": "enumOf(near-limit|used-up)",
-      "campaignId": "id"
+      "campaignId": "id",
+      "alert": "enumOf(near-limit|used-up)"
     }
   },
   {
@@ -1727,8 +1737,8 @@
     "aggregateType": "platform-category",
     "fields": {
       "categoryId": "id",
-      "checkedIds": "listOf(id)",
-      "mergedIntoId": "id"
+      "mergedIntoId": "id",
+      "checkedIds": "listOf(id)"
     }
   },
   {
@@ -1829,8 +1839,8 @@
     "type": "storefront.page-schedule-alert.v1",
     "aggregateType": "page",
     "fields": {
-      "alert": "enumOf(late|publish-failed|return-time-passed|revert-skipped|revert-failed)",
-      "scheduleId": "id"
+      "scheduleId": "id",
+      "alert": "enumOf(late|publish-failed|return-time-passed|revert-skipped|revert-failed)"
     }
   },
   {
@@ -1862,8 +1872,8 @@
     "type": "storefront.slider-alert.v1",
     "aggregateType": "slider-alert",
     "fields": {
-      "alert": "enumOf(no-live-slide|link-broken|ending-soon|no-phone-picture)",
-      "sliderId": "id"
+      "sliderId": "id",
+      "alert": "enumOf(no-live-slide|link-broken|ending-soon|no-phone-picture)"
     }
   },
   {
@@ -1916,8 +1926,8 @@
     "type": "wallet.limit-changed.v1",
     "aggregateType": "wallet-limit-version",
     "fields": {
-      "news": "enumOf(waiting|scheduled|changed|cancelled|started)",
-      "setting": "enumOf(balance-cap|promo-expiry-months|admin-issue-cap|admin-daily-cap|request-expiry-days|expiring-soon-days|spend-confirm-above)"
+      "setting": "enumOf(balance-cap|promo-expiry-months|admin-issue-cap|admin-daily-cap|request-expiry-days|expiring-soon-days|spend-confirm-above)",
+      "news": "enumOf(waiting|scheduled|changed|cancelled|started)"
     }
   },
   {

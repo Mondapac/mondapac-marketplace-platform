@@ -2,6 +2,8 @@
 // ADR-0077). Rates are basis points, amounts minor units as text. Reading needs the view key, every
 // change the protected manage key and a two-step code given for exactly that change.
 
+import type { PayoutSettingCode } from './payout-numbers.tsx';
+
 export const COMMISSION_VIEW_PERMISSION = 'commission-payouts.market-commission.view';
 export const COMMISSION_MANAGE_PERMISSION = 'commission-payouts.market-commission.manage';
 export const COMMISSION_HREF = '/settings/commission-payouts';
@@ -11,8 +13,10 @@ export const COMMISSION_VERSIONS_PATH = `${COMMISSION_PATH}/versions`;
 export const COMMISSION_SCHEDULE_ACTION = 'commission-payouts.market-commission.schedule';
 export const COMMISSION_CANCEL_ACTION = 'commission-payouts.market-commission.cancel';
 
-export type CommissionSettingCode = 'general-rate' | 'exclusive-customer' | 'dispute-lead-days';
-export type CommissionFieldName = 'rateBps' | 'reductionBps' | 'floorBps' | 'months' | 'leadDays';
+export type CommissionSettingCode =
+  'general-rate' | 'exclusive-customer' | 'dispute-lead-days' | PayoutSettingCode;
+export type CommissionFieldName =
+  'rateBps' | 'reductionBps' | 'floorBps' | 'months' | 'leadDays' | 'number';
 /** Every number of a setting by its name; null: no lower commission. */
 export type CommissionValue = Readonly<Partial<Record<CommissionFieldName, number>>> | null;
 

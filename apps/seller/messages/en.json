@@ -6142,8 +6142,15 @@
       "food-facts-confirmation-due": "Are the <strong>food facts</strong> of a product still correct? Please check them",
       "commission-rate-changed": "{moment, select, scheduled {From {day}, your <strong>commission</strong> changes from {from} to {to}} cancelled {The <strong>commission</strong> change on {day} is cancelled. It stays {from}} started {Your <strong>commission</strong> is now {to}. It was {from}} other {Your <strong>commission</strong> changed}}",
       "exclusive-commission-changed": "{moment, select, scheduled {From {day}, the <strong>commission for new exclusive customers</strong> changes. Your exclusive customers of today keep their terms} cancelled {The change of the <strong>commission for exclusive customers</strong> on {day} is cancelled} started {The <strong>terms for new exclusive customers</strong> are better now} other {The <strong>commission for exclusive customers</strong> changed}}",
+      "payout-setting-changed": "{moment, select, scheduled {From {day}, new <strong>{term}</strong>: {to} instead of {from}} cancelled {The change of your <strong>{term}</strong> on {day} is cancelled. It stays: {from}} started {New <strong>{term}</strong> since {day}: {to} instead of {from}} other {Your <strong>{term}</strong> changed}}",
+      "smallest-payout-changed": "{moment, select, scheduled {From {day}, your <strong>smallest payout</strong> is {way, select, higher {higher} other {lower}}} cancelled {The change of your <strong>smallest payout</strong> on {day} is cancelled. It stays as it is} started {Your <strong>smallest payout</strong> is {way, select, higher {higher} other {lower}} since {day}} other {Your <strong>smallest payout</strong> changed}}",
       "dispute-deadline-changed": "The <strong>time to contact us about a disputed payment</strong> {change, select, earlier {is shorter} later {is longer} other {changed}} for disputes opened from {day}. Open disputes keep the date they have",
       "other": "You have a new notification"
+    },
+    "payout-term": {
+      "name": "{setting, select, payout_days {payout days} payout_time {payout time} payout_hold_carrier {hold after a courier delivery} payout_hold_seller_click {hold after you mark an order as delivered} payout_approval {approval of payouts} other {payout terms}}",
+      "hold": "{days, plural, one {# day} other {# days}}",
+      "approval": "{by, select, us {we approve each payout} other {automatic}}"
     },
     "category": {
       "orders": "Orders",

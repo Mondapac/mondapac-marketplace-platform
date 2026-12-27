@@ -73,9 +73,11 @@ If refunds are larger than your sales, the balance goes below zero. The page the
 - <i class="i-arrow-left"></i> **Refund in progress:** it is held until the refund is finished.
 - <i class="i-alert-circle"></i> **Payment disputed:** the customer has questioned the payment with their bank. Select **Contact us** before the time shown, and send anything that can help, such as proof of delivery.
 
-## When Mondapac changes the commission
+## When Mondapac changes the commission or your payouts
 
 If a change costs you more, we tell the store owner by email and your team in the panel at least 30 days before it starts. If it is better for you, you see it in <i class="i-bell"></i> **Notifications** on the day it starts. An order always keeps the commission it was placed with. If your store has its own agreed rate, a change of the general rate does not touch it.
+
+The same is true for your payouts: the payout days and time, the smallest payout, how long your money is held, and whether we check each payout. We tell you at least 30 days before you are paid on fewer days, from a higher smallest payout, or after a longer hold. A new holding period is only for orders placed after it starts. Other changes, such as another payout time, you see in **Notifications** when they start.
 
 ## Give the numbers to your accountant
 

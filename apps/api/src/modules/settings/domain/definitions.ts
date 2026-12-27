@@ -1423,6 +1423,7 @@ export const ADMIN_ALERT_KINDS = [
   'campaign-budget-alert',
   'mail-text-changed',
   'commission-change',
+  'seller-setting-change',
   'law-rule-risk',
   'wallet-limit-changed',
 ] as const;

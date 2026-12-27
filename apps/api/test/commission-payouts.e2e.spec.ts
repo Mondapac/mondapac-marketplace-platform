@@ -5,7 +5,8 @@ import { FixedClock, testCallContext, testMarketContext } from '@mondapac/shared
 import request from 'supertest';
 import { ClearCommissionRate } from '../src/modules/commission-payouts/application/use-cases/clear-commission-rate.use-case';
 import { SetCommissionRate } from '../src/modules/commission-payouts/application/use-cases/set-commission-rate.use-case';
-import { ClearSellerPayoutTerms } from '../src/modules/commission-payouts/application/use-cases/clear-seller-payout-terms.use-case';
+import { CancelSellerSetting } from '../src/modules/commission-payouts/application/use-cases/cancel-seller-setting.use-case';
+import { PreviewSellerSetting } from '../src/modules/commission-payouts/application/use-cases/preview-seller-setting.use-case';
 import { ListSellerPayoutHolds } from '../src/modules/commission-payouts/application/use-cases/list-seller-payout-holds.use-case';
 import { ApprovePayout } from '../src/modules/commission-payouts/application/use-cases/approve-payout.use-case';
 import { ListOwnPayoutHolds } from '../src/modules/commission-payouts/application/use-cases/list-own-payout-holds.use-case';
@@ -25,7 +26,7 @@ import { ViewPayoutFunding } from '../src/modules/commission-payouts/application
 import { ViewPayout } from '../src/modules/commission-payouts/application/use-cases/view-payout.use-case';
 import { PlacePayoutHold } from '../src/modules/commission-payouts/application/use-cases/place-payout-hold.use-case';
 import { ReleasePayoutHold } from '../src/modules/commission-payouts/application/use-cases/release-payout-hold.use-case';
-import { SetSellerPayoutTerms } from '../src/modules/commission-payouts/application/use-cases/set-seller-payout-terms.use-case';
+import { ScheduleSellerSetting } from '../src/modules/commission-payouts/application/use-cases/schedule-seller-setting.use-case';
 import { ViewSellerPayoutTerms } from '../src/modules/commission-payouts/application/use-cases/view-seller-payout-terms.use-case';
 import { COMMISSION_PAYOUTS_STEP_UP_ACTIONS } from '../src/modules/commission-payouts/contracts/step-up';
 import {
@@ -133,9 +134,9 @@ it('maps every refusal code of the commission-payouts routes to its exact status
   expect(COMMISSION_PAYOUTS_STATUS).toEqual({
     'validation.failed': 400,
     'commission-payouts.seller-not-found': 404,
+    'commission-payouts.seller-changes-pending': 409,
     'commission-payouts.rate-not-set': 404,
     'commission-payouts.rate-unavailable': 503,
-    'commission-payouts.terms-not-set': 404,
     'commission-payouts.terms-unavailable': 503,
     'commission-payouts.version-conflict': 409,
     'commission-payouts.seller-order-not-found': 404,
@@ -150,6 +151,10 @@ it('maps every refusal code of the commission-payouts routes to its exact status
     'commission-payouts.market-commission-not-found': 404,
     'commission-payouts.market-commission-pending': 409,
     'commission-payouts.market-commission-started': 409,
+    'commission-payouts.seller-setting-not-found': 404,
+    'commission-payouts.seller-setting-pending': 409,
+    'commission-payouts.seller-setting-started': 409,
+    'commission-payouts.market-change-pending': 409,
     'commission-payouts.payout-not-found': 404,
     'commission-payouts.payout-order-not-found': 404,
     'commission-payouts.payout.not-awaiting-approval': 409,
@@ -222,6 +227,8 @@ it('declares the payout terms view as unprotected and every change (the commissi
       defaultRequired: true,
       locked: true,
       audience: 'admin',
+      // The code is given for one seller, one change with its start, or the change to cancel.
+      subjectBound: true,
     },
     {
       key: 'commission-payouts.payout-hold.place',
@@ -317,10 +324,12 @@ describe.each(TEST_MARKETS)('commission and ledger over HTTP in market %s', (cod
           .useValue(stub('own-exclusive-commission'))
           .overrideProvider(ViewSellerPayoutTerms)
           .useValue(stub('view-terms'))
-          .overrideProvider(SetSellerPayoutTerms)
-          .useValue(stub('set-terms'))
-          .overrideProvider(ClearSellerPayoutTerms)
-          .useValue(stub('clear-terms'))
+          .overrideProvider(PreviewSellerSetting)
+          .useValue(stub('preview-terms'))
+          .overrideProvider(ScheduleSellerSetting)
+          .useValue(stub('schedule-terms'))
+          .overrideProvider(CancelSellerSetting)
+          .useValue(stub('cancel-terms'))
           .overrideProvider(ListSellerPayoutHolds)
           .useValue(stub('list-holds'))
           .overrideProvider(PlacePayoutHold)
@@ -471,7 +480,6 @@ describe.each(TEST_MARKETS)('commission and ledger over HTTP in market %s', (cod
   const proveAll = () =>
     [
       'commission-payouts.commission-rate.edit',
-      'commission-payouts.payout-terms.edit',
       'commission-payouts.payout-hold.place',
       'commission-payouts.payout-hold.release',
       'commission-payouts.payout.approve',
@@ -962,28 +970,51 @@ describe.each(TEST_MARKETS)('commission and ledger over HTTP in market %s', (cod
     const HOLDS = `/commission-payouts/admin/sellers/${SELLER}/payout-holds`;
     const HOLD = id<'PayoutHold'>(0xa501);
     const RELEASE = `/commission-payouts/admin/payout-holds/${HOLD}/release`;
+    const VERSION = id<'SellerSettingVersion'>(0xa701);
+    const reason = 'Asked for by the seller';
+    const CANCEL = `${TERMS}/versions/${VERSION}/cancel`;
+    const change = {
+      setting: 'payout-hold-carrier',
+      number: 9,
+      startsOn: null,
+      followsId: null,
+    };
     const terms = {
       sellerId: SELLER,
-      effective: {
-        weekdays: ['TUE'],
-        localTime: '10:00',
-        holdDaysCarrier: 9,
-        holdDaysSellerClick: 14,
-        minimumMinor: 5000n,
-        approvalMode: 'AUTO',
-        firstPayoutManual: true,
-      },
-      source: 'seller',
-      override: {
-        weekdays: null,
-        localTime: null,
-        holdDaysCarrier: 9,
-        holdDaysSellerClick: null,
-        minimumMinor: null,
-        approvalMode: null,
-      },
-      version: 2,
-      request: null,
+      now: START,
+      currency,
+      timeZone: 'Australia/Brisbane',
+      settings: [
+        {
+          setting: 'payout-minimum',
+          range: { min: 1, max: 100000 },
+          own: 7500,
+          market: 5000,
+          since: START,
+          versionId: VERSION,
+          next: {
+            id: VERSION,
+            number: null,
+            startsAt: START.add({ hours: 72 }),
+            cancellable: true,
+            sellerTold: false,
+          },
+          marketNext: { number: 6000, startsAt: START.add({ hours: 720 }) },
+        },
+      ],
+      versions: [
+        {
+          id: VERSION,
+          setting: 'payout-minimum',
+          number: 7500,
+          startsAt: START,
+          state: 'cancelled',
+          reason,
+          scheduledAt: START,
+          scheduledBy: 'Ada Admin',
+          cancelled: { at: START, by: null, reason },
+        },
+      ],
     };
     const hold = {
       holdId: HOLD,
@@ -997,68 +1028,82 @@ describe.each(TEST_MARKETS)('commission and ledger over HTTP in market %s', (cod
       releaseReason: null,
     };
 
-    it('reads, sets and removes terms, passing the version and turning money into a string', async () => {
+    it('reads the terms of a seller with instants as text, no-store', async () => {
       await boot();
       next = ok(terms);
-      const session = admin();
-      proveAll();
-
-      const read = await call('get', 'admin', TERMS, session);
+      const read = await call('get', 'admin', TERMS, admin());
       expect(read.status).toBe(200);
       expect(read.headers['cache-control']).toBe('no-store');
-      expect(read.body).toMatchObject({
-        source: 'seller',
-        version: 2,
-        effective: { minimumMinor: '5000', holdDaysCarrier: 9 },
-        override: { holdDaysCarrier: 9, minimumMinor: null },
+      const at = START.toString();
+      const [{ range, ...setting }] = terms.settings as [(typeof terms.settings)[0]];
+      expect(read.body).toEqual({
+        ...terms,
+        now: at,
+        settings: [
+          {
+            ...setting,
+            ...range,
+            since: at,
+            next: { ...setting.next, startsAt: START.add({ hours: 72 }).toString() },
+            marketNext: { number: 6000, startsAt: START.add({ hours: 720 }).toString() },
+          },
+        ],
+        versions: [
+          {
+            ...terms.versions[0],
+            startsAt: at,
+            scheduledAt: at,
+            cancelled: { at, by: null, reason },
+          },
+        ],
       });
-      next = ok({ ...terms, request: { id: REQUEST, number: 8 } });
-      const set = await call('put', 'admin', TERMS, session, {
-        holdDaysCarrier: 9,
-        expectedVersion: 1,
-        reasonCode: 'correction',
-        note: 'Seller asked',
+      expect(calls).toEqual([{ name: 'view-terms', input: { sellerId: SELLER } }]);
+    });
+
+    it('previews, schedules and cancels a change, the seller and the change from the path', async () => {
+      await boot();
+      const session = admin();
+      next = ok({
+        ...{ sellerId: SELLER, setting: change.setting, before: null, after: 9 },
+        steps: [{ startsAt: START, before: 7, after: 9 }],
+        ...{ direction: 'worse', noticeHours: 720, startsAt: START, earliestDay: '2026-11-14' },
+        ...{ tooEarly: true, atOnce: false, subject: 'schedule:payout-hold-carrier:ab' },
+        ...{ currency, timeZone: 'Australia/Brisbane' },
       });
-      expect(set.status).toBe(200);
-      expect(set.body).toMatchObject({ version: 2, request: { id: REQUEST, number: 8 } });
-      next = ok({ ...terms, request: { id: REQUEST, number: 9 } });
-      const removed = await call(
-        'delete',
-        'admin',
-        `${TERMS}?expectedVersion=2&reasonCode=policy&note=Back%20to%20market`,
-        session,
-      );
-      expect(removed.status).toBe(200);
-      expect(removed.body).toMatchObject({ request: { id: REQUEST, number: 9 } });
-      next = ok(terms);
-      expect((await call('delete', 'admin', TERMS, session)).status).toBe(200);
+      const preview = await call('post', 'admin', `${TERMS}/preview`, session, change);
+      expect(preview.status).toBe(200);
+      expect(preview.headers['cache-control']).toBe('no-store');
+      expect(preview.body).toEqual({
+        ...{ setting: change.setting, before: null, after: 9 },
+        steps: [{ startsAt: START.toString(), before: 7, after: 9 }],
+        ...{ direction: 'worse', noticeHours: 720, startsAt: START.toString() },
+        ...{ earliestDay: '2026-11-14', tooEarly: true, atOnce: false },
+        ...{ subject: 'schedule:payout-hold-carrier:ab', currency, timeZone: 'Australia/Brisbane' },
+      });
+      next = ok({ id: VERSION, request: { id: REQUEST, number: 8 } });
+      const scheduled = await call('post', 'admin', `${TERMS}/versions`, session, {
+        ...change,
+        reason,
+      });
+      expect(scheduled.status).toBe(201);
+      expect(scheduled.body).toEqual({ id: VERSION, request: { id: REQUEST, number: 8 } });
+      next = ok({ id: VERSION });
+      const cancelled = await call('post', 'admin', CANCEL, session, { reason });
+      expect(cancelled.status).toBe(200);
+      expect(cancelled.body).toEqual({ id: VERSION });
       expect(calls).toEqual([
-        { name: 'view-terms', input: { sellerId: SELLER } },
-        {
-          name: 'set-terms',
-          input: {
-            sellerId: SELLER,
-            terms: { holdDaysCarrier: 9 },
-            expectedVersion: 1,
-            reasonCode: 'correction',
-            note: 'Seller asked',
-          },
-        },
-        {
-          name: 'clear-terms',
-          input: {
-            sellerId: SELLER,
-            expectedVersion: 2,
-            reasonCode: 'policy',
-            note: 'Back to market',
-          },
-        },
-        // A missing version reaches the use case as an invalid one, which it refuses.
-        {
-          name: 'clear-terms',
-          input: { sellerId: SELLER, expectedVersion: -1, reasonCode: undefined },
-        },
+        { name: 'preview-terms', input: { ...change, sellerId: SELLER } },
+        { name: 'schedule-terms', input: { ...change, reason, sellerId: SELLER } },
+        { name: 'cancel-terms', input: { reason, sellerId: SELLER, versionId: VERSION } },
       ]);
+    });
+
+    it('treats a seller session on the terms routes as not signed in', async () => {
+      await boot();
+      next = ok(terms);
+      // The use case sees no one (its gate then refuses).
+      expect((await call('get', 'admin', TERMS, seller())).status).toBe(200);
+      expect(actors).toEqual(['anonymous']);
     });
 
     it('refuses a terms or hold write without CSRF, and with a stray field', async () => {
@@ -1067,21 +1112,24 @@ describe.each(TEST_MARKETS)('commission and ledger over HTTP in market %s', (cod
       proveAll();
       const noCsrf = { cookie: session.cookie };
 
-      expect((await call('put', 'admin', TERMS, noCsrf, { holdDaysCarrier: 9 })).status).toBe(403);
-      expect((await call('delete', 'admin', `${TERMS}?expectedVersion=1`, noCsrf)).status).toBe(
-        403,
-      );
+      for (const [path, body] of [
+        [`${TERMS}/preview`, change],
+        [`${TERMS}/versions`, { ...change, reason }],
+        [CANCEL, { reason }],
+      ] as const) {
+        expect((await call('post', 'admin', path, noCsrf, body)).status).toBe(403);
+        const stray = await call('post', 'admin', path, session, { ...body, sellerId: SELLER });
+        expect(stray.status).toBe(400);
+        expect(stray.body).toMatchObject({
+          details: { fields: [{ path: 'sellerId', code: 'unknown-field' }] },
+        });
+      }
       expect((await call('post', 'admin', HOLDS, noCsrf, { reason: 'admin-review' })).status).toBe(
         403,
       );
       expect((await call('post', 'admin', RELEASE, noCsrf, { reason: 'resolved' })).status).toBe(
         403,
       );
-      const stray = await call('put', 'admin', TERMS, session, { holdDays: 9 });
-      expect(stray.status).toBe(400);
-      expect(stray.body).toMatchObject({
-        details: { fields: [{ path: 'holdDays', code: 'unknown-field' }] },
-      });
       expect(
         (await call('post', 'admin', HOLDS, session, { reason: 'admin-review', placedBy: 'x' }))
           .status,
@@ -1146,18 +1194,18 @@ describe.each(TEST_MARKETS)('commission and ledger over HTTP in market %s', (cod
       await boot();
       const session = admin();
       proveAll();
+      const schedule = () =>
+        call('post', 'admin', `${TERMS}/versions`, session, { ...change, reason });
+      const cancel = () => call('post', 'admin', CANCEL, session, { reason });
       const cases: [string, number, () => ReturnType<typeof call>][] = [
-        [
-          'commission-payouts.version-conflict',
-          409,
-          () => call('put', 'admin', TERMS, session, { holdDaysCarrier: 9 }),
-        ],
+        ['commission-payouts.version-conflict', 409, schedule],
+        ['commission-payouts.seller-setting-pending', 409, schedule],
+        ['commission-payouts.market-change-pending', 409, schedule],
+        ['commission-payouts.seller-not-found', 404, schedule],
+        ['second-factor.required', 403, schedule],
+        ['commission-payouts.seller-setting-not-found', 404, cancel],
+        ['commission-payouts.seller-setting-started', 409, cancel],
         ['commission-payouts.terms-unavailable', 503, () => call('get', 'admin', TERMS, session)],
-        [
-          'commission-payouts.terms-not-set',
-          404,
-          () => call('delete', 'admin', `${TERMS}?expectedVersion=1`, session),
-        ],
         [
           'commission-payouts.seller-order-not-found',
           404,
@@ -1189,18 +1237,6 @@ describe.each(TEST_MARKETS)('commission and ledger over HTTP in market %s', (cod
     const GUARDED: [string, 'put' | 'delete' | 'post', () => string, object | undefined][] = [
       ['commission-payouts.commission-rate.edit', 'put', () => RATE, { rateBps: 1200 }],
       ['commission-payouts.commission-rate.edit', 'delete', () => RATE, undefined],
-      [
-        'commission-payouts.payout-terms.edit',
-        'put',
-        () => TERMS,
-        { holdDaysCarrier: 9, reasonCode: 'policy' },
-      ],
-      [
-        'commission-payouts.payout-terms.edit',
-        'delete',
-        () => `${TERMS}?expectedVersion=1&reasonCode=policy`,
-        undefined,
-      ],
       ['commission-payouts.payout-hold.place', 'post', () => HOLDS, { reason: 'admin-review' }],
       ['commission-payouts.payout-hold.release', 'post', () => RELEASE, { reason: 'resolved' }],
       ['commission-payouts.payout.approve', 'post', () => APPROVE, { amountMinor: '12500' }],
@@ -1212,7 +1248,7 @@ describe.each(TEST_MARKETS)('commission and ledger over HTTP in market %s', (cod
       'answers second-factor.required to %s (%s) without a fresh proof, and a proof of another action does not do',
       async (action, method, path, body) => {
         await boot();
-        next = action.includes('rate') ? ok(rate) : action.includes('terms') ? ok(terms) : ok(hold);
+        next = action.includes('rate') ? ok(rate) : ok(hold);
         const session = admin();
         const refused = await call(method, 'admin', path(), session, body);
         expect(refused.status).toBe(403);

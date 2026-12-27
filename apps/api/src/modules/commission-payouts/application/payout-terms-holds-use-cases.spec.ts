@@ -27,31 +27,25 @@ import { MarketRegistry } from '../../../platform/market-config/market-registry'
 import {
   COMMISSION_PAYOUTS_PAYOUT_HOLD_PLACE,
   COMMISSION_PAYOUTS_PAYOUT_HOLD_RELEASE,
-  COMMISSION_PAYOUTS_PAYOUT_TERMS_EDIT,
 } from '../contracts/permissions';
 import { COMMISSION_PAYOUTS_AUDIT_ACTIONS } from '../domain/audit';
 import { ConfigCommissionPolicy } from '../infrastructure/config-commission-policy';
 import { ConfigPayoutTermsPolicy } from '../infrastructure/config-payout-terms-policy';
 import type { CommissionPayoutsDependencies } from './commission-payouts-dependencies';
-import { PAYOUT_TERMS_SUBJECT_KIND } from './money-review';
-import { PayoutTermsReverter } from './money-reverters';
 import type { LedgerRepository } from './ports/ledger.repository';
 import type { SellerRateRepository } from './ports/seller-rate.repository';
-import { ClearSellerPayoutTerms } from './use-cases/clear-seller-payout-terms.use-case';
 import { ListSellerPayoutHolds } from './use-cases/list-seller-payout-holds.use-case';
 import { NoteSellerReinstated } from './use-cases/note-seller-reinstated.use-case';
 import { PlacePayoutHold } from './use-cases/place-payout-hold.use-case';
 import { PlaceSellerSuspendedHold } from './use-cases/place-seller-suspended-hold.use-case';
 import { RecordSellerOrderDelivered } from './use-cases/record-seller-order-delivered.use-case';
 import { ReleasePayoutHold } from './use-cases/release-payout-hold.use-case';
-import { SetSellerPayoutTerms } from './use-cases/set-seller-payout-terms.use-case';
-import { ViewSellerPayoutTerms } from './use-cases/view-seller-payout-terms.use-case';
 import { FakeTaxTopics } from '../../../../test/support/fake-tax-topics';
 import { FakeCommissionTax } from '../../../../test/support/fake-commission-tax';
 
-// Package 6b on both Market fixtures (AU: AUD, hold 7/14 days; ZZ: JPY, hold 10/21 days): the
-// payout terms override with its version, the holds an admin places and releases, the system hold
-// from identity's suspension event, and the eligibility anchor.
+// Package 6b on both Market fixtures (AU: AUD, hold 7/14 days; ZZ: JPY, hold 10/21 days): the holds an
+// admin places and releases, the system hold from identity's suspension event, and the eligibility anchor.
+// The payout terms themselves are in seller-setting-flow.spec.ts.
 
 const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
 const T0 = Temporal.Instant.from('2026-10-14T10:00:00Z');
@@ -132,10 +126,12 @@ describe.each([['AU'], ['ZZ']] as const)('payout terms and holds in market %s', 
         new MemoryMarketCommission(),
       ),
       ...stores,
+      authorisation: { check: () => Promise.resolve({ allowed: true }) },
       sellers: {
         exists: (_c: CallContext, sellerId: Id<'Seller'>) =>
           Promise.resolve(sellerId === SELLER_A || sellerId === SELLER_B),
       },
+      names: { namesOf: () => Promise.resolve(new Map()) },
       audit,
       review,
       ids: new SequenceIdGenerator(clock),
@@ -146,356 +142,6 @@ describe.each([['AU'], ['ZZ']] as const)('payout terms and holds in market %s', 
   beforeEach(() => {
     audit = new RecordingAudit();
     build(new ConfigPayoutTermsPolicy(markets));
-  });
-
-  const view = (sellerId: unknown, context = admin) =>
-    new ViewSellerPayoutTerms(gate, deps).execute(context, { sellerId });
-  const set = (
-    sellerId: unknown,
-    terms: unknown,
-    expectedVersion: unknown = null,
-    context = admin,
-    reasonCode: unknown = 'correction',
-  ) =>
-    new SetSellerPayoutTerms(gate, deps).execute(context, {
-      sellerId,
-      terms,
-      expectedVersion,
-      reasonCode,
-    });
-  const clear = (
-    sellerId: unknown,
-    expectedVersion: unknown,
-    context = admin,
-    reasonCode: unknown = 'policy',
-  ) =>
-    new ClearSellerPayoutTerms(gate, deps).execute(context, {
-      sellerId,
-      expectedVersion,
-      reasonCode,
-    });
-
-  describe('payout terms', () => {
-    it('answers the Market terms for a seller without an override', async () => {
-      const result = await view(SELLER_A);
-      expect(result).toMatchObject({
-        ok: true,
-        value: { sellerId: SELLER_A, source: 'market', override: null, version: null },
-      });
-      if (!result.ok) throw new Error('unreachable');
-      expect(result.value.effective).toMatchObject({
-        holdDaysCarrier: marketTerms.holdDaysCarrier,
-        holdDaysSellerClick: marketTerms.holdDaysSellerClick,
-        approvalMode: marketTerms.approvalMode,
-        firstPayoutManual: marketTerms.firstPayoutManual,
-      });
-    });
-
-    it('sets an override over the Market terms, bumps the version and audits before and after', async () => {
-      const first = await set(SELLER_A, { holdDaysCarrier: 9, minimumMinor: 7000 });
-      expect(first).toMatchObject({ ok: true, value: { source: 'seller', version: 1 } });
-      if (!first.ok) throw new Error('unreachable');
-      expect(first.value.effective).toMatchObject({
-        holdDaysCarrier: 9,
-        holdDaysSellerClick: marketTerms.holdDaysSellerClick,
-        minimumMinor: 7000n,
-      });
-      const second = await set(SELLER_A, { holdDaysCarrier: 12 }, 1);
-      expect(second).toMatchObject({ ok: true, value: { version: 2 } });
-      expect(audit.entries.map((e) => [e.action, e.targetId, e.before, e.after])).toMatchObject([
-        [
-          'commission-payouts.payout-terms.set',
-          SELLER_A,
-          { holdDaysCarrier: null, version: null },
-          { holdDaysCarrier: 9, minimumMinor: 7000, version: 1, reasonCode: 'correction' },
-        ],
-        [
-          'commission-payouts.payout-terms.set',
-          SELLER_A,
-          { holdDaysCarrier: 9, version: 1 },
-          { holdDaysCarrier: 12, minimumMinor: null, version: 2, reasonCode: 'correction' },
-        ],
-      ]);
-      expect(stores.termsOverrides.rows.size).toBe(1);
-    });
-
-    it('spends the step-up proof exactly once per set and per clear, and none on a refusal', async () => {
-      const spent = stores.stepUp.spent;
-      expect((await set(SELLER_A, { holdDaysCarrier: 9 })).ok).toBe(true);
-      expect(spent).toEqual([COMMISSION_PAYOUTS_PAYOUT_TERMS_EDIT.key]);
-      expect((await clear(SELLER_A, 1)).ok).toBe(true);
-      expect(spent).toEqual(Array(2).fill(COMMISSION_PAYOUTS_PAYOUT_TERMS_EDIT.key));
-      // Refused before the unit: no reason code, and a caller who is not an admin.
-      expect((await set(SELLER_A, { holdDaysCarrier: 9 }, null, admin, 'because')).ok).toBe(false);
-      expect((await set(SELLER_A, { holdDaysCarrier: 9 }, null, sellerA)).ok).toBe(false);
-      expect((await clear(SELLER_A, 1, sellerA)).ok).toBe(false);
-      expect(spent).toHaveLength(2);
-    });
-
-    it('requires a reason code from the closed list on a change and a removal, and audits it', async () => {
-      for (const reasonCode of [undefined, null, '', 'because', 'POLICY', 7]) {
-        const refused = {
-          ok: false,
-          error: { code: 'validation.failed', fields: [{ path: 'reasonCode', code: 'format' }] },
-        };
-        expect(
-          await new SetSellerPayoutTerms(gate, deps).execute(admin, {
-            sellerId: SELLER_A,
-            terms: { holdDaysCarrier: 9 },
-            expectedVersion: null,
-            reasonCode,
-          }),
-        ).toMatchObject(refused);
-        expect(
-          await new ClearSellerPayoutTerms(gate, deps).execute(admin, {
-            sellerId: SELLER_A,
-            expectedVersion: 1,
-            reasonCode,
-          }),
-        ).toMatchObject(refused);
-      }
-      expect(stores.termsOverrides.rows.size).toBe(0);
-      expect(audit.entries).toEqual([]);
-      for (const reasonCode of ['seller-request', 'risk-review', 'correction', 'policy']) {
-        const version = stores.termsOverrides.rows.size === 0 ? null : 1;
-        expect(
-          await set(SELLER_A, { holdDaysCarrier: 9 }, version, admin, reasonCode),
-        ).toMatchObject({
-          ok: true,
-        });
-        expect(audit.entries.at(-1)).toMatchObject({ after: { reasonCode } });
-        await clear(SELLER_A, 1, admin, reasonCode);
-        expect(audit.entries.at(-1)).toMatchObject({ after: { reasonCode } });
-      }
-    });
-
-    it('refuses a minimum above the Market cap and accepts one at the cap', async () => {
-      const cap = marketTerms.minimumMinorCap;
-      expect(await set(SELLER_A, { minimumMinor: cap + 1 })).toMatchObject({
-        ok: false,
-        error: { code: 'validation.failed', fields: [{ path: 'minimumMinor', code: 'range' }] },
-      });
-      expect(stores.termsOverrides.rows.size).toBe(0);
-      expect(await set(SELLER_A, { minimumMinor: cap })).toMatchObject({
-        ok: true,
-        value: { effective: { minimumMinor: BigInt(cap) } },
-      });
-    });
-
-    it('treats a stored minimum above the cap as terms-unavailable (fail closed on read)', async () => {
-      stores.termsOverrides.rows.set(`${market.marketId}:${SELLER_A}`, {
-        sellerId: SELLER_A,
-        override: {
-          weekdays: null,
-          localTime: null,
-          holdDaysCarrier: null,
-          holdDaysSellerClick: null,
-          minimumMinor: BigInt(marketTerms.minimumMinorCap) + 1n,
-          approvalMode: null,
-        },
-        version: 1,
-        updatedAt: T0,
-        updatedBy: ADMIN,
-      });
-      expect(await view(SELLER_A)).toEqual(err({ code: 'commission-payouts.terms-unavailable' }));
-    });
-
-    it('refuses a stale or missing version and leaves the override alone', async () => {
-      await set(SELLER_A, { holdDaysCarrier: 9 });
-      const conflict = err({ code: 'commission-payouts.version-conflict' });
-      expect(await set(SELLER_A, { holdDaysCarrier: 10 }, null)).toEqual(conflict);
-      expect(await set(SELLER_A, { holdDaysCarrier: 10 }, 5)).toEqual(conflict);
-      expect(await clear(SELLER_A, 5)).toEqual(conflict);
-      expect(await set(SELLER_B, { holdDaysCarrier: 10 }, 1)).toEqual(conflict);
-      expect(stores.termsOverrides.rows.get(`${market.marketId}:${SELLER_A}`)?.version).toBe(1);
-      expect(audit.entries).toHaveLength(1);
-    });
-
-    it('refuses hold days outside the 7 to 60 bounds and malformed input', async () => {
-      for (const days of [6, 61, 0, -1, 7.5, '9']) {
-        expect(await set(SELLER_A, { holdDaysCarrier: days })).toMatchObject({
-          ok: false,
-          error: { code: 'validation.failed' },
-        });
-        expect(await set(SELLER_A, { holdDaysSellerClick: days })).toMatchObject({
-          ok: false,
-          error: { code: 'validation.failed' },
-        });
-      }
-      expect(await set(SELLER_A, { holdDaysCarrier: 7 })).toMatchObject({ ok: true });
-      expect(await set(SELLER_A, { holdDaysCarrier: 60 }, 1)).toMatchObject({ ok: true });
-      expect(await set('nope', {}, 'x')).toMatchObject({
-        ok: false,
-        error: {
-          code: 'validation.failed',
-          fields: expect.arrayContaining([
-            { path: 'sellerId', code: 'format' },
-            { path: 'expectedVersion', code: 'range' },
-          ]) as unknown,
-        },
-      });
-      expect(await set(SELLER_A, { unknownField: 1 }, 2)).toMatchObject({ ok: false });
-    });
-
-    it('removes the override back to the Market terms, audited; nothing to remove is terms-not-set', async () => {
-      expect(await clear(SELLER_A, 1)).toEqual(err({ code: 'commission-payouts.terms-not-set' }));
-      await set(SELLER_A, { holdDaysCarrier: 9 });
-      expect(await clear(SELLER_A, 1)).toMatchObject({
-        ok: true,
-        value: { source: 'market', override: null, version: null },
-      });
-      expect(stores.termsOverrides.rows.size).toBe(0);
-      expect(audit.entries.at(-1)).toMatchObject({
-        action: 'commission-payouts.payout-terms.clear',
-        before: { holdDaysCarrier: 9, version: 1 },
-        after: { version: null, reasonCode: 'policy' },
-      });
-    });
-
-    it('finds only a seller of the context Market: unknown is byte-identical not-found', async () => {
-      const notFound = err({ code: 'commission-payouts.seller-not-found' });
-      expect(await view(GHOST)).toEqual(notFound);
-      expect(await set(GHOST, { holdDaysCarrier: 9 })).toEqual(notFound);
-      expect(await clear(GHOST, 1)).toEqual(notFound);
-      expect(audit.entries).toEqual([]);
-    });
-
-    it('refuses every caller but an admin', async () => {
-      for (const other of [sellerA, system]) {
-        expect(await view(SELLER_A, other)).toMatchObject({ ok: false });
-        expect(await set(SELLER_A, {}, null, other)).toMatchObject({ ok: false });
-        expect(await clear(SELLER_A, 1, other)).toMatchObject({ ok: false });
-      }
-      expect(await view(SELLER_A, sellerA)).toEqual(err({ code: 'access.denied' }));
-      expect(stores.termsOverrides.rows.size).toBe(0);
-    });
-
-    it('fails closed: a Market without terms, or a stored override out of bounds, is unavailable', async () => {
-      build({ marketTerms: () => null });
-      const unavailable = err({ code: 'commission-payouts.terms-unavailable' });
-      expect(await view(SELLER_A)).toEqual(unavailable);
-      // An err result commits nothing in the real unit of work (the fake does not roll back).
-      expect(await set(SELLER_A, { holdDaysCarrier: 9 })).toEqual(unavailable);
-      expect(audit.entries).toEqual([]);
-
-      build(new ConfigPayoutTermsPolicy(markets));
-      stores.termsOverrides.rows.set(`${market.marketId}:${SELLER_A}`, {
-        sellerId: SELLER_A,
-        override: {
-          weekdays: null,
-          localTime: null,
-          holdDaysCarrier: 3,
-          holdDaysSellerClick: null,
-          minimumMinor: null,
-          approvalMode: null,
-        },
-        version: 1,
-        updatedAt: T0,
-        updatedBy: ADMIN,
-      });
-      expect(await view(SELLER_A)).toEqual(unavailable);
-    });
-  });
-
-  describe('payout terms review in System requests (area money)', () => {
-    const revert = (before: unknown, after: unknown) =>
-      new PayoutTermsReverter(deps).revert(admin, {
-        requestId: id<'SystemRequest'>(0x5e1),
-        subjectRef: SELLER_A,
-        before: { terms: before } as Record<string, null>,
-        after: { terms: after } as Record<string, null>,
-      });
-    const values = (override: Record<string, unknown>) => ({
-      weekdays: null,
-      localTime: null,
-      holdDaysCarrier: null,
-      holdDaysSellerClick: null,
-      minimumMinor: null,
-      approvalMode: null,
-      ...override,
-    });
-
-    it('opens a review of a set and of a removal with the terms before and after and the note', async () => {
-      review.review('money', 'high');
-      const first = await new SetSellerPayoutTerms(gate, deps).execute(admin, {
-        sellerId: SELLER_A,
-        terms: { holdDaysCarrier: 9, minimumMinor: 7000, weekdays: ['FRI', 'MON'] },
-        expectedVersion: null,
-        reasonCode: 'correction',
-        note: 'Seller asked',
-      });
-      expect(first).toMatchObject({ ok: true, value: { version: 1, request: { number: 1 } } });
-      const removed = await new ClearSellerPayoutTerms(gate, deps).execute(admin, {
-        sellerId: SELLER_A,
-        expectedVersion: 1,
-        reasonCode: 'policy',
-        note: 'Back to the Market',
-      });
-      expect(removed).toMatchObject({ ok: true, value: { request: { number: 2 } } });
-      const nine = values({ holdDaysCarrier: 9, minimumMinor: 7000, weekdays: ['MON', 'FRI'] });
-      expect(review.opened.map((o) => [o.subjectKind, o.before, o.after, o.note, o.risk])).toEqual([
-        [PAYOUT_TERMS_SUBJECT_KIND, { terms: null }, { terms: nine }, 'Seller asked', 'high'],
-        [PAYOUT_TERMS_SUBJECT_KIND, { terms: nine }, { terms: null }, 'Back to the Market', 'high'],
-      ]);
-    });
-
-    it('refuses a change without a note where money is reviewed, and opens nothing where not', async () => {
-      expect(await set(SELLER_A, { holdDaysCarrier: 9 })).toMatchObject({
-        ok: true,
-        value: { request: null },
-      });
-      review.review('money');
-      expect(await set(SELLER_A, { holdDaysCarrier: 10 }, 1)).toMatchObject({
-        ok: false,
-        error: { code: 'validation.failed', fields: [{ path: 'note' }] },
-      });
-      expect(review.opened).toHaveLength(0);
-    });
-
-    it('restores the override before as a new version, or removes it, and reschedules', async () => {
-      await set(SELLER_A, { holdDaysCarrier: 9 });
-      await set(SELLER_A, { holdDaysCarrier: 12 }, 1);
-      audit.entries.length = 0;
-      const outbox = stores.outbox as unknown as { events: unknown[] };
-      const announced = outbox.events.length;
-      expect(await revert(values({ holdDaysCarrier: 9 }), values({ holdDaysCarrier: 12 }))).toBe(
-        'reverted',
-      );
-      expect(await view(SELLER_A)).toMatchObject({
-        ok: true,
-        value: { version: 3, override: { holdDaysCarrier: 9 } },
-      });
-      expect(await revert(null, values({ holdDaysCarrier: 9 }))).toBe('reverted');
-      expect(await view(SELLER_A)).toMatchObject({
-        ok: true,
-        value: { source: 'market', version: null },
-      });
-      const REQUEST = id<'SystemRequest'>(0x5e1);
-      expect(audit.entries.map((e) => [e.action, e.before, e.after])).toMatchObject([
-        [
-          'commission-payouts.payout-terms.reverted',
-          { holdDaysCarrier: 12, version: 2 },
-          { holdDaysCarrier: 9, version: 3, requestId: REQUEST },
-        ],
-        [
-          'commission-payouts.payout-terms.reverted',
-          { holdDaysCarrier: 9, version: 3 },
-          { holdDaysCarrier: null, version: null, requestId: REQUEST },
-        ],
-      ]);
-      // Each restore works the seller's schedule out again, as an admin's change does.
-      expect(outbox.events.length).toBe(announced + 2);
-      expect(review.opened).toHaveLength(0);
-    });
-
-    it('answers changed-since when the terms moved on, and gone for terms the bounds refuse', async () => {
-      await set(SELLER_A, { holdDaysCarrier: 9 });
-      expect(await revert(null, values({ holdDaysCarrier: 12 }))).toBe('changed-since');
-      expect(await revert(values({ holdDaysCarrier: 999 }), values({ holdDaysCarrier: 9 }))).toBe(
-        'gone',
-      );
-      expect(await view(SELLER_A)).toMatchObject({ ok: true, value: { version: 1 } });
-    });
   });
 
   describe('holds placed by an admin', () => {
@@ -684,6 +330,7 @@ describe.each([['AU'], ['ZZ']] as const)('payout terms and holds in market %s', 
   });
 
   describe('the eligibility anchor', () => {
+    const ORDERED = Temporal.Instant.from('2026-10-05T01:00:00Z');
     const DELIVERED = Temporal.Instant.from('2026-10-10T03:30:00Z');
     const delivered = (
       source: 'carrier' | 'seller-click',
@@ -694,6 +341,7 @@ describe.each([['AU'], ['ZZ']] as const)('payout terms and holds in market %s', 
         orderId: ORDER,
         sellerOrderId: SELLER_ORDER,
         sellerId: SELLER_A,
+        orderedAt: ORDERED,
         deliveredAt: DELIVERED,
         source,
         ...overrides,
@@ -720,16 +368,39 @@ describe.each([['AU'], ['ZZ']] as const)('payout terms and holds in market %s', 
       expect(marketTerms.holdDaysSellerClick).toBeGreaterThan(marketTerms.holdDaysCarrier);
     });
 
-    it("uses the seller's override, frozen at the time of the delivery", async () => {
-      await set(SELLER_A, { holdDaysCarrier: 20 });
+    it('holds for the days that were in force when the order was placed', async () => {
+      const days = { 'payout-hold-carrier': 20 } as const;
+      // Both the Market's and the seller's days changed after the order and before its delivery.
+      stores.marketNumbers.payout = {
+        'payout-hold-carrier': [
+          { startsAt: null, value: 9 },
+          { startsAt: ORDERED.add({ hours: 1 }), value: 30 },
+        ],
+      };
+      stores.sellerSettings.put(market, SELLER_A, days, ORDERED.add({ hours: 2 }));
+      await delivered('carrier');
+      expect(anchor()).toMatchObject({
+        holdDaysApplied: 9,
+        eligibleAt: DELIVERED.add({ hours: 9 * 24 }),
+      });
+    });
+
+    it("uses the seller's own days from their start on, and an anchor does not move", async () => {
+      stores.sellerSettings.put(market, SELLER_A, { 'payout-hold-carrier': 20 }, ORDERED);
       await delivered('carrier');
       expect(anchor()).toMatchObject({ holdDaysApplied: 20 });
-      // A later change of the terms does not move an anchor that is set.
-      await set(SELLER_A, { holdDaysCarrier: 30 }, 1);
       expect(await delivered('carrier', { deliveredAt: DELIVERED.add({ hours: 5 }) })).toEqual(
         ok('already-anchored'),
       );
       expect(anchor()).toMatchObject({ holdDaysApplied: 20, deliveredAt: DELIVERED });
+    });
+
+    it('anchors nothing on a damaged value, however good the others are', async () => {
+      stores.sellerSettings.put(market, SELLER_A, { 'payout-hold-seller-click': 3 });
+      expect(await delivered('carrier')).toEqual(
+        err({ code: 'commission-payouts.terms-unavailable' }),
+      );
+      expect(stores.anchors.rows.size).toBe(0);
     });
 
     it('is set once: a later carrier confirmation does not change a seller-click anchor', async () => {
@@ -750,6 +421,9 @@ describe.each([['AU'], ['ZZ']] as const)('payout terms and holds in market %s', 
 
     it('refuses a malformed fact and every caller but the system', async () => {
       expect(await delivered('carrier', { deliveredAt: '2026-10-10' })).toEqual(
+        err({ code: 'validation.failed' }),
+      );
+      expect(await delivered('carrier', { orderedAt: undefined })).toEqual(
         err({ code: 'validation.failed' }),
       );
       expect(await delivered('other' as never)).toEqual(err({ code: 'validation.failed' }));

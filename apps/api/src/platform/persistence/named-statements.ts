@@ -96,6 +96,9 @@ export function isApprovedStatement(request: RawStatementRequest, market: Market
         FLEET_CODE.test(values[2])
       );
     }
+    if (sql === LOCK_PAYOUT_CURSORS_TEXT) {
+      return values.length === 2 && values[0] === market.marketId && values[1] === market.tenantId;
+    }
     if (sql === LOCK_SERVICE_AREA_SET_SHARED_TEXT || sql === LOCK_SERVICE_AREA_SET_TEXT) {
       return values.length === 2 && values[0] === market.marketId && values[1] === market.tenantId;
     }
@@ -330,6 +333,11 @@ export interface LockedSellerOrder {
   readonly locked: true;
 }
 
+/** The answer of `commission-payouts.lock-payout-cursors`: how many rows are locked until the unit ends. */
+export interface LockedPayoutCursors {
+  readonly locked: number;
+}
+
 /** The answer of `commission-payouts.lock-seller-rewards`: the lock is held until the unit ends. */
 export interface LockedSellerRewards {
   readonly locked: true;
@@ -531,6 +539,17 @@ export interface NamedStatements {
   readonly 'commission-payouts.lock-seller-order': {
     readonly params: { readonly sellerOrderId: string };
     readonly row: LockedSellerOrder;
+  };
+  /**
+   * Takes `FOR UPDATE` on every payout schedule cursor of the unit's Market and tenant, in ascending
+   * seller id order (commission-payouts; ADR-0077): another payout day or time of the Market moves them
+   * all, and a dispute sync locks several sellers' cursors in the same order, so neither waits for the
+   * other in a circle. Always one row, with the number of cursors; a wait past `lock_timeout` (55P03)
+   * ends the unit as a conflict.
+   */
+  readonly 'commission-payouts.lock-payout-cursors': {
+    readonly params: Readonly<Record<string, never>>;
+    readonly row: LockedPayoutCursors;
   };
   /**
    * Takes a transaction-scoped advisory lock on one seller's lower-rate periods in the unit's Market
@@ -1099,6 +1118,34 @@ const LOCK_SELLER_ORDER_TEXT = lockSellerOrderStatement(
   { marketId: 'XX', tenantId: 'x' } as MarketContext,
   '',
 ).sql;
+
+/** The statement of `commission-payouts.lock-payout-cursors`: Market, then tenant. */
+export function lockPayoutCursorsStatement(market: MarketContext): Prisma.Sql {
+  return Prisma.sql`
+    SELECT count(*)::int4 AS locked
+      FROM (SELECT c.seller_id
+              FROM "commission_payouts"."payout_schedule_cursors" AS c
+             WHERE c.market_id = ${market.marketId}
+               AND c.tenant_id = ${market.tenantId}
+             ORDER BY c.seller_id
+               FOR UPDATE OF c) AS cursors`;
+}
+
+async function lockPayoutCursors(
+  runner: RawRunner,
+  market: MarketContext,
+): Promise<LockedPayoutCursors[]> {
+  const rows = (await runner.query(lockPayoutCursorsStatement(market))) as { locked: number }[];
+  if (rows.length !== 1 || !Number.isInteger(rows[0]!.locked)) {
+    throw new NamedStatementRefusedError('commission-payouts.lock-payout-cursors', 'rows-missing');
+  }
+  return [{ locked: rows[0]!.locked }];
+}
+
+const LOCK_PAYOUT_CURSORS_TEXT = lockPayoutCursorsStatement({
+  marketId: 'XX',
+  tenantId: 'x',
+} as MarketContext).sql;
 
 /** The advisory-lock class of `commission-payouts.lock-seller-rewards`. */
 export const COMMISSION_PAYOUTS_SELLER_REWARDS_LOCK_CLASS = 1715;
@@ -2161,6 +2208,8 @@ export async function runNamedStatement<K extends NamedStatementName>(
         market,
         params as NamedStatementParams<'commission-payouts.lock-seller-order'>,
       );
+    case 'commission-payouts.lock-payout-cursors':
+      return await lockPayoutCursors(runner, market);
     case 'commission-payouts.lock-seller-rewards':
       return await lockSellerRewards(
         runner,

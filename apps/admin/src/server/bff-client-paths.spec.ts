@@ -190,8 +190,6 @@ describe('every path the wallet, dispute, review moderation, account deletion, s
         'GET commission-payouts/admin/payouts/:id',
         'POST commission-payouts/admin/payouts/:id/approve',
         'GET commission-payouts/admin/sellers/:id/payout-terms',
-        'PUT commission-payouts/admin/sellers/:id/payout-terms',
-        'DELETE commission-payouts/admin/sellers/:id/payout-terms',
         'GET commission-payouts/admin/sellers/:id/payout-holds',
         'POST commission-payouts/admin/sellers/:id/payout-holds',
         'POST commission-payouts/admin/payout-holds/:id/release',

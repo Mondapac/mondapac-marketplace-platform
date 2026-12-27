@@ -8,7 +8,11 @@ import {
   testCallContext,
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
-import { AllowingStepUp } from '../../../../test/support/commission-payouts-fakes';
+import {
+  AllowingStepUp,
+  MemoryCursors,
+  MemorySellerSettings,
+} from '../../../../test/support/commission-payouts-fakes';
 import { RecordingCpOutbox } from '../../../../test/support/commission-payouts-dispute-fakes';
 import {
   MemoryCommissionVersions,
@@ -28,17 +32,26 @@ import {
   MARKET_COMMISSION_SCHEDULE_STEP_UP,
 } from '../contracts/step-up';
 import { COMMISSION_PAYOUTS_AUDIT_ACTIONS } from '../domain/audit';
+import { firstPayoutNumbers } from '../domain/payout-settings';
+import {
+  fieldsOf,
+  MARKET_COMMISSION_SETTINGS,
+  type MarketCommissionSetting,
+} from '../domain/market-commission-change';
 import { ConfigCommissionPolicy } from '../infrastructure/config-commission-policy';
+import { ConfigPayoutTermsPolicy } from '../infrastructure/config-payout-terms-policy';
 import { ConfigSafetyLimits } from '../infrastructure/config-safety-limits';
+import type { AnnouncementDependencies } from './market-commission-announcements';
 import { ADVISER_TOPICS } from '../../tax/contracts/adviser-topics.contract';
 import { FakeTaxTopics } from '../../../../test/support/fake-tax-topics';
 import type { MarketCommissionDependencies } from './market-commission-flow';
+import { PayoutTermsResolver } from './payout-terms-resolver';
 import { CancelMarketCommission } from './use-cases/cancel-market-commission.use-case';
 import { DueCommissionAnnouncements } from './use-cases/due-commission-announcements.use-case';
 import { PreviewMarketCommission } from './use-cases/preview-market-commission.use-case';
 import { RecordMarketCommissionStarts } from './use-cases/record-market-commission-starts.use-case';
 import { ScheduleMarketCommission } from './use-cases/schedule-market-commission.use-case';
-import { SellersWithOwnRate } from './use-cases/sellers-with-own-rate.use-case';
+import { UntouchedSellers } from './use-cases/untouched-sellers.use-case';
 import { ViewMarketCommission } from './use-cases/view-market-commission.use-case';
 
 // The Market's commission as an admin's setting on both Market fixtures (ADR-0077): preview, schedule,
@@ -68,6 +81,7 @@ describe.each(TEST_MARKETS)('the commission of market %s as a setting', (code) =
   const { timeZone, currency } = policy.settings(market)!;
   const rate = first.generalRateBps;
   const rule = first.exclusiveRule!;
+  const terms = firstPayoutNumbers(markets.get(market.marketId).commissionPayouts!.payoutTerms!)!;
   const gate = createUseCaseGate(markets, {
     check: () => Promise.resolve({ allowed: true }),
   });
@@ -97,7 +111,9 @@ describe.each(TEST_MARKETS)('the commission of market %s as a setting', (code) =
   let audit: AuditEntry[];
   let outbox: RecordingCpOutbox;
   let stepUp: AllowingStepUp;
-  let deps: MarketCommissionDependencies;
+  let sellerSettings: MemorySellerSettings;
+  let cursors: MemoryCursors;
+  let deps: MarketCommissionDependencies & AnnouncementDependencies;
 
   beforeEach(() => {
     jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
@@ -108,7 +124,12 @@ describe.each(TEST_MARKETS)('the commission of market %s as a setting', (code) =
     audit = [];
     outbox = new RecordingCpOutbox();
     stepUp = new AllowingStepUp();
+    sellerSettings = new MemorySellerSettings();
+    cursors = new MemoryCursors();
+    const payoutTerms = new ConfigPayoutTermsPolicy(markets);
     deps = {
+      ...{ payoutTerms, sellerSettings, cursors },
+      terms: new PayoutTermsResolver(payoutTerms, versions, sellerSettings),
       unitOfWork: new FakeUnitOfWork(),
       versions,
       policy,
@@ -116,6 +137,10 @@ describe.each(TEST_MARKETS)('the commission of market %s as a setting', (code) =
       safety: new ConfigSafetyLimits(markets),
       sellers: { approved: () => Promise.resolve(new Set([SELLER_A, SELLER_B, SELLER_C])) },
       names: { namesOf: () => Promise.resolve(new Map([[ADMIN as string, 'Sara']])) },
+      storeNames: {
+        storeNames: (_context, ids) =>
+          Promise.resolve(new Map(ids.map((id) => [id, 'Green Shop']))),
+      },
       stepUp,
       audit: {
         record: (_context: CallContext, entry: AuditEntry) => {
@@ -186,6 +211,12 @@ describe.each(TEST_MARKETS)('the commission of market %s as a setting', (code) =
         next: null,
       },
       { setting: 'exclusive-customer', value: rule, since: null, versionId: null, next: null },
+      { setting: 'payout-days', value: { number: terms['payout-days'] }, next: null },
+      { setting: 'payout-time' },
+      { setting: 'payout-minimum', value: { number: terms['payout-minimum'] } },
+      { setting: 'payout-hold-carrier', value: { number: terms['payout-hold-carrier'] } },
+      { setting: 'payout-hold-seller-click' },
+      { setting: 'payout-approval' },
       { setting: 'dispute-lead-days', value: { leadDays: first.disputeLeadDays }, next: null },
     ]);
     expect(shown).toMatchObject({ currency, timeZone, versions: [], sellersWithOwnRate: 1 });
@@ -209,10 +240,35 @@ describe.each(TEST_MARKETS)('the commission of market %s as a setting', (code) =
       sellers: { touched: 2, all: 3 },
       sales: { days: 30, standard: { lines: 4, base: 100_000n } },
     });
-    const standard = shown.value.sales!.standard!;
-    expect(standard.after - standard.now).toBe(1_000n);
+    const { after, now } = shown.value.sales!.standard!;
+    expect(after - now).toBe(1_000n);
     expect(preview.asked).toEqual([{ currency, since: T0.subtract({ hours: 720 }).toString() }]);
     expect([versions.rows, audit, outbox.events, stepUp.spent]).toEqual([[], [], [], []]);
+  });
+
+  it('does not shorten the wait a seller, or another admin, was promised for one seller', async () => {
+    // The seller's automatic payouts change nothing while the Market pays automatically, so they waited
+    // for nothing; with an approval in the Market they would need 72 hours.
+    const manual = terms['payout-approval'];
+    const start = midnight(dayIn(2));
+    const own = { 'payout-approval': 0 };
+    sellerSettings.put(market, SELLER_A, own, start);
+    const waiting = sellerSettings.rows.at(-1)!;
+    const toManual = { setting: 'payout-approval', value: { number: 1 }, startsOn: null };
+    if (manual === 1) return expect(await show(toManual)).toEqual(invalid('value', 'unchanged'));
+    const refused = err({
+      code: 'commission-payouts.seller-changes-pending',
+      sellers: [{ id: SELLER_A, name: 'Green Shop' }],
+      total: 1,
+    });
+    expect(await show(toManual)).toEqual(refused);
+    expect(await schedule(toManual)).toEqual(refused);
+    expect(versions.rows).toEqual([]);
+    // Cancelled, it stands in nobody's way.
+    await sellerSettings.cancel(market, waiting.id, { at: T0, by: ADMIN, reason: REASON });
+    const done = await schedule(toManual);
+    if (!done.ok) throw new Error(JSON.stringify(done.error));
+    expect(done).toEqual(ok({ id: versions.rows.at(-1)!.id }));
   });
 
   it('says that sellers cannot be counted instead of a number', async () => {
@@ -278,6 +334,27 @@ describe.each(TEST_MARKETS)('the commission of market %s as a setting', (code) =
     expect(subjects.every((subject) => /^general-rate:[0-9a-f]{64}$/.test(subject))).toBe(true);
   });
 
+  it('names every field of every setting in the subject of the code', async () => {
+    const subjectOf = async (setting: MarketCommissionSetting, value: object) => {
+      const shown = await show({ setting, value });
+      return shown.ok ? shown.value.subject : null;
+    };
+    for (const setting of MARKET_COMMISSION_SETTINGS) {
+      const fields = fieldsOf(setting, 100_000);
+      const low = Object.fromEntries(fields.map(({ name, min }) => [name, min + 1]));
+      for (const { name, max } of fields) {
+        // The value in force is no change and has no subject; at least two others have one each.
+        const numbers = max === 1 ? [0, 1] : [max - 2, max - 1, max];
+        const subjects = await Promise.all(
+          numbers.map((number) => subjectOf(setting, { ...low, [name]: number })),
+        );
+        const given = subjects.filter((subject) => subject !== null);
+        expect(given.length).toBeGreaterThanOrEqual(numbers.length - 1);
+        expect(new Set(given).size).toBe(given.length);
+      }
+    }
+  });
+
   it('starts what is worse after 30 days and anything else after 72 hours, at the earliest', async () => {
     const early = invalid('startsOn', 'notice');
     expect(await schedule({ startsOn: dayIn(30) })).toEqual(early);
@@ -334,7 +411,8 @@ describe.each(TEST_MARKETS)('the commission of market %s as a setting', (code) =
       expect(audit).toMatchObject([
         { before: { leadDays: days }, after: { leadDays: days + 2, worseForSellers: false } },
       ]);
-      expect((await viewed()).settings[2]).toMatchObject({ next: { sellersTold: false } });
+      const shown = (await viewed()).settings.find((row) => row.setting === 'dispute-lead-days');
+      expect(shown).toMatchObject({ next: { sellersTold: false } });
       expect(await due()).toEqual([]);
       clock.set(midnight(dayIn(1)));
       expect(await due()).toEqual([[versionId, 'dispute-lead-days', 'started']]);
@@ -407,7 +485,13 @@ describe.each(TEST_MARKETS)('the commission of market %s as a setting', (code) =
       err({ code: 'commission-payouts.market-commission-started' }),
     );
     expect(await viewed()).toMatchObject({
-      settings: [{ next: { id: again, cancellable: false, sellersTold: true } }, {}, {}],
+      settings: expect.arrayContaining([
+        expect.objectContaining({
+          next: expect.objectContaining({
+            ...{ id: again, cancellable: false, sellersTold: true },
+          }) as unknown,
+        }),
+      ]) as unknown,
       versions: [
         { id: again, state: 'scheduled', scheduledBy: 'Sara', cancelled: null },
         { id: versionId, state: 'cancelled', cancelled: { by: 'Sara', reason: REASON } },
@@ -512,11 +596,104 @@ describe.each(TEST_MARKETS)('the commission of market %s as a setting', (code) =
     expect(await viewed()).toMatchObject({ rewardsAllowed: false });
   });
 
-  it('answers which of some sellers have a rate of their own, to the system only', async () => {
+  it('answers which of some sellers a change does not reach, to the system only', async () => {
     preview.ownRate = [SELLER_B, SELLER_C];
-    const ask = (context: CallContext) =>
-      new SellersWithOwnRate(gate, deps).execute(context, { sellerIds: [SELLER_A, SELLER_B] });
-    expect(await ask(system)).toEqual(ok(new Set([SELLER_B])));
-    expect(await ask(admin)).toMatchObject({ ok: false });
+    const startsAt = midnight(dayIn(40));
+    const asking = (setting: MarketCommissionSetting, context: CallContext) =>
+      new UntouchedSellers(gate, deps).execute(context, {
+        ...{ change: { setting, startsAt }, sellerIds: [SELLER_A, SELLER_B] },
+      });
+    expect(await asking('general-rate', system)).toEqual(ok(new Set([SELLER_B])));
+    expect(await asking('exclusive-customer', system)).toEqual(ok(new Set()));
+    sellerSettings.put(market, SELLER_A, { 'payout-hold-carrier': 20 });
+    // Its own days end after the Market's change starts: then the change does reach it.
+    sellerSettings.put(market, SELLER_B, { 'payout-hold-carrier': 20 });
+    sellerSettings.put(
+      market,
+      SELLER_B,
+      { 'payout-hold-carrier': null },
+      startsAt.add({ hours: 24 }),
+    );
+    expect(await asking('payout-hold-carrier', system)).toEqual(ok(new Set([SELLER_A])));
+    expect(await asking('payout-minimum', system)).toEqual(ok(new Set()));
+    expect(await asking('general-rate', admin)).toMatchObject({ ok: false });
+  });
+
+  describe('the payout terms', () => {
+    const hold = terms['payout-hold-carrier'];
+    const payout = (setting: string, number: number, over: object = {}) => ({
+      ...{ setting, value: { number } },
+      ...over,
+    });
+
+    it('wait 30 days when worse for sellers, 72 hours for a shorter hold, and else not at all', async () => {
+      const early = invalid('startsOn', 'notice');
+      const longer = payout('payout-hold-carrier', hold + 1);
+      expect(await schedule({ ...longer, startsOn: dayIn(30) })).toEqual(early);
+      expect(await schedule({ ...longer, startsOn: null })).toEqual(early);
+      expect(await schedule({ ...longer, startsOn: dayIn(31) })).toMatchObject({ ok: true });
+      const shorter = payout('payout-hold-seller-click', terms['payout-hold-seller-click'] - 1);
+      expect(await schedule({ ...shorter, startsOn: dayIn(3) })).toEqual(early);
+      expect(await schedule({ ...shorter, startsOn: dayIn(4) })).toMatchObject({ ok: true });
+      const lower = payout('payout-minimum', terms['payout-minimum'] - 1, { startsOn: null });
+      expect(await show(lower)).toMatchObject({
+        ok: true,
+        value: { direction: 'neutral', atOnce: true, noticeHours: 0, tooEarly: false, sales: null },
+      });
+      const versionId = await scheduled(lower);
+      expect(versions.rows.at(-1)).toMatchObject({
+        id: versionId,
+        value: { number: terms['payout-minimum'] - 1 },
+      });
+    });
+
+    it('treat a payout day less as worse, even with another day in its place', async () => {
+      const shown = await show(payout('payout-days', 0b1000000, { startsOn: dayIn(40) }));
+      expect(shown).toMatchObject({ ok: true, value: { direction: 'worse' } });
+      const more = await show(payout('payout-days', 0b1111111, { startsOn: null }));
+      expect(more).toMatchObject({ ok: true, value: { direction: 'neutral', atOnce: true } });
+    });
+
+    it('refuse a hold outside 7 to 60 days and a minimum above the cap of the Market', async () => {
+      const outside = invalid('value.number', 'range');
+      for (const days of [6, 61]) {
+        expect(await schedule(payout('payout-hold-carrier', days))).toEqual(outside);
+      }
+      const cap = markets.get(market.marketId).commissionPayouts!.payoutTerms!.minimumMinorCap;
+      expect(await schedule(payout('payout-minimum', cap + 1))).toEqual(outside);
+      expect(await show(payout('payout-minimum', cap))).toMatchObject({ ok: true });
+    });
+
+    it('make every seller be looked at again no later than a new day or time starts', async () => {
+      await cursors.ensure(market, SELLER_A, T0);
+      const later = midnight(dayIn(60));
+      const update = { lastSlotAt: T0, zone: timeZone, blockReason: null, evaluatedAt: T0 };
+      await cursors.save(market, SELLER_A, { ...update, nextSlotAt: later }, T0);
+      await scheduled(payout('payout-minimum', terms['payout-minimum'] + 1));
+      expect(await cursors.find(market, SELLER_A)).toMatchObject({ nextSlotAt: later, version: 1 });
+      await scheduled(payout('payout-time', terms['payout-time'] + 1));
+      expect(await cursors.find(market, SELLER_A)).toMatchObject({
+        ...{ nextSlotAt: midnight(dayIn(40)), version: 2 },
+      });
+    });
+
+    it('are told to sellers like the commission: ahead when worse, else once in force', async () => {
+      const worse = await scheduled(payout('payout-hold-carrier', hold + 7));
+      const better = await scheduled(
+        payout('payout-hold-seller-click', terms['payout-hold-seller-click'] - 1),
+      );
+      const result = await new DueCommissionAnnouncements(gate, deps).execute(system, {});
+      expect(result).toMatchObject({
+        ok: true,
+        value: [
+          {
+            ...{ versionId: worse, sellerId: null, moment: 'scheduled', currency, later: null },
+            ...{ before: { number: hold }, after: { number: hold + 7 } },
+          },
+        ],
+      });
+      clock.set(midnight(dayIn(40)));
+      expect(await due()).toEqual([[better, 'payout-hold-seller-click', 'started']]);
+    });
   });
 });

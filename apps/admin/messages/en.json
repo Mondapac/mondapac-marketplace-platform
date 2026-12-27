@@ -3689,7 +3689,6 @@
         "sales": "Sales to date",
         "commission": "Commission",
         "payout-days": "Payout days",
-        "payout-time": "At {time}",
         "holds": "Payout holds",
         "holds-none": "None"
       },
@@ -18352,7 +18351,8 @@
       "campaign-budget-alert": "{alert, select, near_limit {A <strong>campaign</strong> has used 80% of its budget} used_up {A <strong>campaign</strong> has used its whole budget and its promotions are paused} other {A <strong>campaign</strong> needs your attention}}",
       "wallet-books-mismatch": "The daily check found {mismatches, plural, =0 {places} one {<strong># place</strong>} other {<strong># places</strong>}} where <strong>store credit records</strong> do not match. No money was moved. Ask a developer to look before you change the wallet",
       "mail-text-changed": "{action, select, reset {An <strong>email</strong> went back to its default text} all_reset {<strong>All edited emails</strong> went back to their default text} other {A new <strong>email text</strong> was published}}. The email sent to you says who did it. If nobody in your team meant it, check who can publish email texts",
-      "commission-change": "{decision, select, cancelled {A change in Commission and payouts was <strong>cancelled</strong> before it started} started {A <strong>new value</strong> is in force in Commission and payouts} other {A change in <strong>Commission and payouts</strong> is scheduled}}: {setting, select, general_rate {the general rate} exclusive_customer {sellers’ exclusive customers} dispute_lead_days {the seller’s dispute deadline} other {a setting}}. Check that it is right",
+      "commission-change": "{decision, select, cancelled {A change in Commission and payouts was <strong>cancelled</strong> before it started} started {A <strong>new value</strong> is in force in Commission and payouts} other {A change in <strong>Commission and payouts</strong> is scheduled}}: {setting, select, general_rate {the general rate} exclusive_customer {sellers’ exclusive customers} payout_days {the payout days} payout_time {the payout time} payout_minimum {the smallest payout} payout_hold_carrier {the hold after courier delivery} payout_hold_seller_click {the hold when the seller marks it delivered} payout_approval {the approval of payouts} dispute_lead_days {the seller’s dispute deadline} other {a setting}}. Check that it is right",
+      "seller-setting-change": "{decision, select, cancelled {A change of <strong>one seller’s</strong> payout terms was <strong>cancelled</strong> before it started} other {A change of <strong>one seller’s payout terms</strong> is scheduled}}: {setting, select, payout_days {the payout days} payout_time {the payout time} payout_minimum {the smallest payout} payout_hold_carrier {the hold after courier delivery} payout_hold_seller_click {the hold when the seller marks it delivered} payout_approval {the approval of payouts} other {a setting}}. Check that it is right",
       "law-rule-risk": "{decision, select, cancelled {A change of a <strong>rule</strong> was cancelled before it started} hold_placed {Records are on <strong>legal hold</strong> and are not cleaned up} hold_ended {The <strong>legal hold</strong> on a rule ends in 30 days} proposed {A change of a <strong>rule</strong> waits for a second admin} other {A change of a <strong>rule</strong> that needs notice is scheduled}}: {rule, select, invoice_limits {the tax invoice limits} tax_year {the first month of the tax year} tax_status_evidence {how long GST evidence is kept} seller_applications {how long applications of sellers are kept} area_waiting_list {how long the seller waiting list is kept} email_mark {how long the email mark of a deleted account is kept} sign_in_records {how long sign-in records are kept} unverified_accounts {how long accounts without a verified email are kept} behaviour {how long browsing history is kept} diet_reports {how long reports of a wrong diet label are kept} platform_discount_tax {GST when Mondapac pays a discount} commission_tax {GST on commission} was_price {when an earlier price may be shown} marketing_mail {the limits on marketing messages} points_notice {the notice of a change of points} plan_notice {the notice of a change of a membership plan} seller_registration_warning {the warning near the GST registration limit} other {a law or tax rule}}. Check that it is right",
       "wallet-limit-changed": "<strong>Customer wallet</strong>: {news, select, waiting {a change needs a second admin} scheduled {a change is scheduled} changed {a limit or time changed} cancelled {a change was cancelled} started {a scheduled change is now in force} other {a limit or time changed}} ({setting, select, balance_cap {the most credit a customer can hold} promo_expiry_months {how long promotional credit lasts} admin_issue_cap {the most credit an admin gives alone} admin_daily_cap {the most credit an admin gives in a day} request_expiry_days {the time to decide a credit request} expiring_soon_days {when credit shows as expiring soon} spend_confirm_above {when a customer confirms spending credit} other {a limit or time}}). If nobody in your team meant it, open Customer wallet and look at its history",
       "email-code-cap": "{state, select, half {Half of this hour's <strong>log-in code emails</strong> are used. If the shop is not busy, someone may be asking for codes on purpose} most {80% of this hour's <strong>log-in code emails</strong> are used. If they run out, buyers cannot log in or sign up with an emailed code for up to an hour} reached {This hour's <strong>log-in code emails</strong> are used up. For up to an hour, buyers cannot log in or sign up with an emailed code. Passwords and other sign-in methods still work} popup {The <strong>sign-up popup</strong> used its share of this hour's code emails and sends no more for up to an hour. Log-in and checkout still send codes} other {Check the <strong>log-in code emails</strong>}}",
@@ -20316,88 +20316,44 @@
     "seller": {
       "terms": {
         "title": "Payout terms",
-        "schedule": "Schedule",
-        "seller-time": ", seller's time",
-        "hold-carrier": "Hold after courier delivery",
-        "hold-click": "Hold after the seller marks delivered",
-        "minimum": "Minimum payout",
-        "minor-units": "{amount} (minor units)",
-        "approval": "Approval",
-        "first-payout": "First payout",
-        "first-manual": "Waits for an admin",
-        "first-auto": "Sent automatically",
-        "own": "Set for this seller",
-        "days": "{count, plural, one {# day} other {# days}}",
-        "mode": {
-          "AUTO": "Automatic",
-          "MANUAL": "Manual"
-        },
-        "day": {
-          "MON": "Monday",
-          "TUE": "Tuesday",
-          "WED": "Wednesday",
-          "THU": "Thursday",
-          "FRI": "Friday",
-          "SAT": "Saturday",
-          "SUN": "Sunday"
-        },
-        "day-short": {
-          "MON": "Mon",
-          "TUE": "Tue",
-          "WED": "Wed",
-          "THU": "Thu",
-          "FRI": "Fri",
-          "SAT": "Sat",
-          "SUN": "Sun"
-        },
-        "note-market": "Every value comes from the Market default. Editing needs a fresh authenticator code and is recorded in the audit log.",
-        "note-seller": "Values without a badge come from the Market default. Editing needs a fresh authenticator code and is recorded in the audit log.",
-        "edit": "Edit for this seller",
-        "remove": "Back to Market default",
-        "edit-title": "Edit payout terms",
-        "edit-intro": "Tick a value to set it for this seller. A value that is not ticked follows the Market default.",
-        "own-field": "Set {field} for this seller",
-        "days-group": "Payout days",
-        "time": "Time of day",
-        "time-help": "24-hour time in the seller's own time zone, such as 10:00.",
-        "hold-help": "Whole days, {min} to {max}.",
-        "minimum-in": "Minimum payout ({currency})",
-        "minimum-help": "A smaller payout carries over to the next one.",
-        "minimum-no-currency": "The currency is not known on this page, so the minimum cannot be edited here.",
-        "reason": {
-          "label": "Reason",
-          "placeholder": "Choose a reason",
-          "seller-request": "The seller asked",
-          "risk-review": "Risk review",
-          "correction": "Correction",
-          "policy": "Policy"
-        },
-        "cancel": "Cancel",
-        "save": "Save terms",
-        "remove-title": "Back to the Market default",
-        "remove-body": "This seller's own payout terms are removed. The seller follows the Market default from the next payout.",
-        "remove-yes": "Remove seller terms",
-        "done": {
-          "saved": "Payout terms saved.",
-          "removed": "The seller is back on the Market default."
-        },
+        "about": "What holds for this seller. A value without a badge is the general one.",
+        "general-page": "See the general values",
+        "own": "Own value",
+        "general": "The general value",
+        "general-now": "The general value ({value})",
+        "general-next": "General value: {value}, from {at}",
+        "same": "This is already the value. Enter a different one.",
+        "own-switch": "Own value for this seller",
+        "own-switch-help": "Turn off to use the general value again (now {value}).",
+        "early-worse": "This is worse for the seller, so it needs {days, plural, one {# day} other {# days}} of notice. The earliest it can start is {day}.",
+        "early-better": "This is better for the seller and a risk for Mondapac, so it waits {days, plural, one {# day} other {# days}}: another admin can stop a mistake. The earliest it can start is {day}.",
+        "waits-worse": "This is worse for the seller, so it needs {days, plural, one {# day} other {# days}} of notice.",
+        "waits-better": "This is better for the seller and a risk for Mondapac, so it waits {days, plural, one {# day} other {# days}}: another admin can stop a mistake.",
+        "steps": "Compared with the general value and its planned change",
+        "step": "From {at}: {after} for this seller, {before} without this change",
+        "told-now": "The seller is told by email and in their panel when you schedule it.",
+        "told-later": "The seller is told in their panel when it starts.",
+        "reason-help": "Only admins see it, also in System requests, where another admin looks at this change. Do not write personal details.",
+        "cancel-body": "{value} is set to start on {at}. If you cancel, it will not start. Then this stays in force: {now}.",
+        "cancel-told": "The seller was told about this change. They get an email and a notice that it is cancelled.",
         "error": {
-          "days": "Choose at least one day.",
-          "time": "Enter a time such as 10:00.",
-          "hold-days": "Enter whole days from {min} to {max}.",
-          "minimum": "Enter an amount such as 50.00.",
-          "none": "Tick at least one value to set for this seller.",
-          "reason": "Choose a reason.",
-          "seller-not-found": "This seller no longer exists.",
-          "version-conflict": "These terms changed while you were editing. They are shown again; review and try again.",
-          "terms-not-set": "This seller already follows the Market default.",
-          "validation": "The terms were refused. Check the values and try again.",
+          "invalid": "The change was refused. Check the fields and try again.",
+          "start-invalid": "Choose a start day after today, within a year.",
+          "changed": "Somebody else changed this meanwhile. Nothing was saved. Look at it again.",
+          "pending": "A change of this setting already waits. Cancel it first, or wait until it starts.",
+          "not-found": "This change no longer exists.",
+          "started": "This change has started, or starts within 2 minutes, so it cannot be cancelled. Schedule another change instead.",
           "throttled": "Too many attempts. Wait a moment and try again.",
-          "session": "Your session expired. Reload the page and try again.",
-          "denied": "You cannot change payout terms. Your account may lack permission, or you may be acting as a seller.",
-          "unavailable": "The terms could not be saved. Try again.",
-          "unknown": "The terms could not be saved. Try again."
-        }
+          "csrf": "Your session needs a refresh. Reload the page and try again.",
+          "denied": "You cannot change payout terms. Your role may not allow it, or you may be acting as a seller.",
+          "unavailable": "The payout terms cannot be reached now. Nothing was saved. Try again soon.",
+          "unknown": "Something went wrong. Nothing was saved. Try again.",
+          "general-pending": "A change of the general value is waiting, and what this would do to the seller depends on it. Cancel that one first, or wait until it starts.",
+          "seller-not-found": "This seller no longer exists.",
+          "terms-unavailable": "The payout terms in force cannot be read, so nothing was saved. Tell a developer."
+        },
+        "history-title": "This seller’s payout history",
+        "history-empty": "No change has been made for this seller."
       },
       "holds": {
         "title": "Payout holds",
@@ -28640,6 +28596,8 @@
     "reload-failed": "The page could not be read again. Reload it to see how it is now.",
     "read-only": "You can see the commission settings. Changing them needs the permission to manage them.",
     "commission": "Commission",
+    "payouts": "Payouts to sellers",
+    "payouts-about": "Used for every seller without their own value. To change one seller, open the seller’s page, then Money.",
     "disputes": "Disputes",
     "starting": "Starting value",
     "no-next": "None",
@@ -28655,7 +28613,7 @@
     "view-button": "View",
     "view-label": "View the next change: {name}",
     "close": "Close",
-    "reload": "Show it as it is now",
+    "reload": "Show latest values",
     "col": {
       "setting": "Setting",
       "in-force": "In force",
@@ -28684,6 +28642,66 @@
         "change": "Change the terms for exclusive customers",
         "review": "Check the new terms for exclusive customers",
         "who": "It applies to customers who join from the start. Customers sellers already have keep the terms they joined with."
+      },
+      "payout-days": {
+        "name": "Payout days",
+        "about": "The days of the week on which sellers are paid.",
+        "change": "Change payout days",
+        "review": "Check payout days",
+        "who": "It applies to payouts made from the start.",
+        "notice": "Taking a day away can start 30 days from now at the earliest. Adding days can start at once.",
+        "one-change": "Payout days for this seller",
+        "one-review": "Check payout days for this seller"
+      },
+      "payout-time": {
+        "name": "Payout time",
+        "about": "The time of day, on the seller’s own clock.",
+        "change": "Change payout time",
+        "review": "Check payout time",
+        "who": "It applies to payouts made from the start.",
+        "notice": "It can start at once.",
+        "one-change": "Payout time for this seller",
+        "one-review": "Check payout time for this seller"
+      },
+      "payout-minimum": {
+        "name": "Smallest payout",
+        "about": "Less than this is not paid out: it is added to the next payout.",
+        "change": "Change smallest payout",
+        "review": "Check smallest payout",
+        "who": "It applies to payouts made from the start.",
+        "notice": "A higher amount can start 30 days from now at the earliest. A lower one can start at once.",
+        "one-change": "Smallest payout for this seller",
+        "one-review": "Check smallest payout for this seller"
+      },
+      "payout-hold-carrier": {
+        "name": "Hold after courier delivery",
+        "about": "How long the money of an order is held after a courier delivered it.",
+        "change": "Change the hold after courier delivery",
+        "review": "Check the hold after courier delivery",
+        "who": "It applies to orders placed from the start. Orders placed before it keep their days.",
+        "notice": "A longer hold can start 30 days from now at the earliest, a shorter one 3 days from now.",
+        "one-change": "Hold after courier delivery for this seller",
+        "one-review": "Check the hold after courier delivery for this seller"
+      },
+      "payout-hold-seller-click": {
+        "name": "Hold when the seller marks it delivered",
+        "about": "How long the money is held when only the seller says that the order was delivered.",
+        "change": "Change the hold when the seller marks it delivered",
+        "review": "Check the hold when the seller marks it delivered",
+        "who": "It applies to orders placed from the start. Orders placed before it keep their days.",
+        "notice": "A longer hold can start 30 days from now at the earliest, a shorter one 3 days from now.",
+        "one-change": "This seller’s hold when they mark it delivered",
+        "one-review": "Check this seller’s hold when they mark it delivered"
+      },
+      "payout-approval": {
+        "name": "Approval of payouts",
+        "about": "Whether an admin approves each payout before it is sent.",
+        "change": "Change the approval of payouts",
+        "review": "Check the approval of payouts",
+        "who": "It applies to payouts made from the start.",
+        "notice": "Approval by an admin can start at once. Automatic payouts can start 3 days from now at the earliest.",
+        "one-change": "Approval of payouts for this seller",
+        "one-review": "Check the approval of payouts for this seller"
       },
       "dispute-lead-days": {
         "name": "Seller's deadline",
@@ -28714,6 +28732,48 @@
         "label": "Days before the bank's date",
         "help": "With more days, sellers have less time to contact us, and we have more time to answer the bank."
       }
+    },
+    "payout": {
+      "every-day": "Every day",
+      "time": "{time}, seller’s time",
+      "by-admin": "An admin approves each payout",
+      "automatic": "Automatic",
+      "days-required": "Choose at least one day.",
+      "time-invalid": "Enter a time such as 10:00.",
+      "field": {
+        "payout-days": {
+          "label": "Payout days",
+          "help": "Sellers are paid on each day you choose."
+        },
+        "payout-time": {
+          "label": "Payout time",
+          "help": "On the clock of the seller’s own place."
+        },
+        "payout-minimum": {
+          "label": "Smallest payout ({currency})",
+          "help": "What a seller earned below this waits for the next payout day."
+        },
+        "payout-hold-carrier": {
+          "label": "Days to hold",
+          "help": "Counted from the courier’s delivery, in whole days."
+        },
+        "payout-hold-seller-click": {
+          "label": "Days to hold",
+          "help": "Counted from when the seller marks the order delivered, in whole days."
+        },
+        "payout-approval": {
+          "label": "An admin approves each payout",
+          "help": "With approval, a payout waits until an admin approves it."
+        }
+      }
+    },
+    "start": {
+      "label": "Start",
+      "soon": "As soon as allowed",
+      "day": "On a day I choose",
+      "at-once": "At once, within 2 minutes",
+      "waits-worse": "This is worse for sellers, so it needs {days, plural, one {# day} other {# days}} of notice.",
+      "waits-better": "This pays sellers sooner or without a check, so it waits {days, plural, one {# day} other {# days}}: another admin can stop a mistake."
     },
     "value-invalid": "Enter a value from {min} to {max}.",
     "day-required": "Choose the start day.",
@@ -28747,6 +28807,7 @@
       "title": "With the sales of the last {days} days",
       "sellers-general-rate": "{touched} of {all, plural, one {# seller pays} other {# sellers pay}} this rate.",
       "sellers-exclusive-customer": "Applies to all {all, plural, one {# seller} other {# sellers}}, for customers who join from the start.",
+      "sellers-payout": "This applies to {touched} of {all, plural, one {# seller} other {# sellers}}.",
       "sellers-dispute-lead-days": "Applies to all {all, plural, one {# seller} other {# sellers}}.",
       "sellers-unknown": "The sellers could not be counted now.",
       "less-time": "Sellers get less time to contact us about a new dispute.",
@@ -28760,7 +28821,8 @@
       "exclusive": "Exclusive customers",
       "note-general-rate": "Before refunds. Sellers with their own rate are not in these sums.",
       "note-exclusive-customer": "Before refunds, as if all exclusive customers had the new terms. In fact only new ones get them.",
-      "rewarded": "Sales of {base} with a referral reward are not in these sums either."
+      "rewarded": "Sales of {base} with a referral reward are not in these sums either.",
+      "sellers-payout-others": "The others have their own value."
     },
     "view": {
       "title": "Next change: {name}",
@@ -28772,7 +28834,7 @@
     },
     "cancel": {
       "title": "Cancel the change: {name}?",
-      "body": "{value} would have started on {at}. It will never start: {now} stays in force.",
+      "body": "{value} is set to start on {at}. If you cancel, it will not start, and {now} stays in force.",
       "told": "Sellers were told about this change. They get an email and a notice that it is cancelled.",
       "keep": "Keep change",
       "confirm": "Cancel change",
@@ -28829,7 +28891,9 @@
       "csrf": "Your session needs a refresh. Reload the page and try again.",
       "denied": "You do not have permission to do this.",
       "unavailable": "The commission settings cannot be reached now. Nothing was saved. Try again soon.",
-      "unknown": "Something went wrong. Nothing was saved. Try again."
+      "unknown": "Something went wrong. Nothing was saved. Try again.",
+      "seller-changes": "{total, plural, one {# seller has a planned change that would get too little notice. Cancel it first on the seller’s page, under Money, or wait until it starts.} other {# sellers have a planned change that would get too little notice. Cancel those first on each seller’s page, under Money, or wait until they start.}}",
+      "seller-unnamed": "Seller {number}"
     }
   },
   "law-rules": {
@@ -31320,6 +31384,7 @@
     },
     "refusal": {
       "changed-since": "The value was changed again after this request, so it was not reverted and nothing was put back. Review the newer request instead.",
+      "change-starting": "This change starts in a few minutes, so it cannot be cancelled anymore. Nothing was changed. Reject the request again after it has started.",
       "subject-gone": "The item this change was about no longer exists, so there is nothing to put back. You can approve the request to close it.",
       "revert-not-permitted": "You are not allowed to make the change that reverting would make, so nothing was reverted. The request is still open. Ask an admin with that permission, or approve it. If it changes the tax of a category, move the category on its own page with a two-step code.",
       "own": "You made this change, so you cannot approve or reject it. Another admin must review it.",
@@ -31401,7 +31466,10 @@
       "show-unchanged": "{count, plural, one {# unchanged field} other {# unchanged fields}}",
       "hide-unchanged": "Hide unchanged fields",
       "field": {
-        "role": "Role"
+        "role": "Role",
+        "setting": "Setting",
+        "value": "Value",
+        "start": "Starts"
       }
     },
     "activity": {
@@ -38027,6 +38095,7 @@
       "campaign-budget-alert": "A campaign is near or at its budget",
       "mail-text-changed": "The text of an email was changed",
       "commission-change": "A setting in Commission and payouts was changed",
+      "seller-setting-change": "The payout terms of one seller were changed",
       "law-rule-risk": "A risky change of a law or tax rule was scheduled",
       "wallet-limit-changed": "A store credit limit or time changed"
     }

@@ -1,6 +1,7 @@
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import type {
   AppliedChange,
+  CancelledChange,
   ProposedChange,
   ProposeFailure,
   RecordedRequest,
@@ -9,7 +10,12 @@ import type {
   SystemRequestRecorder,
 } from '../contracts/recorder';
 import type { PolicyArea, Risk } from '../domain/areas';
-import { areaPolicyOf, recordAppliedChange, recordProposedChange } from './request-flow';
+import {
+  areaPolicyOf,
+  closeCancelledChange,
+  recordAppliedChange,
+  recordProposedChange,
+} from './request-flow';
 import type { SystemRequestsDependencies } from './system-requests-dependencies';
 
 /**
@@ -29,6 +35,10 @@ export class SystemRequestRecorderImplementation
     change: AppliedChange,
   ): Promise<Result<RecordedRequest | null, RecordFailure>> {
     return recordAppliedChange(this.deps, context, change);
+  }
+
+  closeReview(context: CallContext, change: CancelledChange): Promise<boolean> {
+    return closeCancelledChange(this.deps, context, change);
   }
 
   proposeChange(

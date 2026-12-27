@@ -414,7 +414,16 @@
   ],
   "(shell)/settings/fleets": ["confirm-remove", "fleets"],
   "(shell)/settings/wallet": ["limits", "settings.danger", "wallet"],
-  "(shell)/system-requests": ["identity.members.role", "identity.role", "system-requests"],
+  "(shell)/system-requests": [
+    "commission-settings.days",
+    "commission-settings.payout",
+    "commission-settings.setting",
+    "commission-settings.value-invalid",
+    "identity.members.role",
+    "identity.role",
+    "payouts.seller.terms",
+    "system-requests"
+  ],
   "(shell)/seller-referral": [
     "bulk-decide",
     "catalog.queue.bulk",
@@ -484,6 +493,7 @@
     "catalog.products.saved",
     "categories.close-guard",
     "commission",
+    "commission-settings",
     "confirm-remove",
     "customers.cancel",
     "customers.changed",
@@ -544,7 +554,9 @@
     "sellers",
     "settings.bar",
     "settings.drawer",
-    "settings.leave"
+    "settings.leave",
+    "tax.decision",
+    "tax.unavailable"
   ],
   "(shell)/settings/ai-models": ["ai-models", "confirm-remove", "setting-history"],
   "(shell)/settings/assistant": ["settings.assistant"],
