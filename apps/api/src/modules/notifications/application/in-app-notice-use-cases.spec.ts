@@ -23,6 +23,7 @@ import {
   AI_IN_HOUSE_ROLLBACK_REASONS,
   AI_IN_HOUSE_ROLLBACK_STAGES,
   AI_IN_HOUSE_ROLLBACK_TASKS,
+  LAW_RULE_NAMES,
 } from '../../settings';
 import type { CatalogFacade } from '../../catalog';
 import { CODE_CAP_LEVELS, EMAIL_CODE_CAP_SHARES } from '../../identity';
@@ -48,6 +49,8 @@ import {
   EMAIL_CODE_CAP_LEVEL_CODES,
   EMAIL_CODE_CAP_SHARE_CODES,
   LANGUAGE_CODES,
+  LAW_RULE_CODES,
+  ADMIN_LAW_RULE_RISK,
   ADMIN_PRICE_HOLD_OPENED,
   ADMIN_SELLER_REINSTATED_HOLD_REMAINS,
   ADMIN_PRODUCT_REVISION_SUBMITTED,
@@ -324,6 +327,11 @@ describe('parseNoticeParams', () => {
       { cap: 'weekly' },
     ],
     [
+      'a law rule notice with an unknown rule',
+      ADMIN_LAW_RULE_RISK,
+      { rule: 'gst-rate', decision: 'scheduled' },
+    ],
+    [
       'an in-house rollback notice with an unknown reason',
       ADMIN_AI_IN_HOUSE_ROLLED_BACK,
       { task: 'write', stage: 'percent', reason: 'slow' },
@@ -344,6 +352,12 @@ describe('the in-house rollback codes', () => {
     expect([...AI_IN_HOUSE_ROLLBACK_REASON_CODES].sort()).toEqual(
       [...AI_IN_HOUSE_ROLLBACK_REASONS].sort(),
     );
+  });
+});
+
+describe('the rule codes of the risky law rule notice', () => {
+  it("match settings' rules (ADR-0076)", () => {
+    expect(LAW_RULE_CODES).toEqual(LAW_RULE_NAMES);
   });
 });
 
@@ -857,6 +871,7 @@ describe.each([['AU'], ['ZZ']] as const)('in-app notices in market %s', (code) =
         textId: id(0x76),
         action: 'published',
       },
+      lawRule: { kind: ADMIN_LAW_RULE_RISK, rule: 'tax-status-evidence', decision: 'scheduled' },
       walletLimit: {
         kind: ADMIN_WALLET_LIMIT_CHANGED,
         setting: 'admin-issue-cap',
@@ -881,6 +896,7 @@ describe.each([['AU'], ['ZZ']] as const)('in-app notices in market %s', (code) =
         'settings.order-acceptance.view',
         'settings.sign-in-methods.view',
         'notifications.mail-text.publish',
+        'settings.law-rules.manage',
         'wallet.settings.view',
       ]);
       adminKeys.set(ADMIN_PRICES, ['pricing.price-hold.decide']);
@@ -967,6 +983,13 @@ describe.each([['AU'], ['ZZ']] as const)('in-app notices in market %s', (code) =
           sellerId: null,
           kind: ADMIN_MAIL_TEXT_CHANGED,
           params: { textId: id(0x76), action: 'published' },
+          m: code,
+        },
+        {
+          audience: 'admin',
+          sellerId: null,
+          kind: ADMIN_LAW_RULE_RISK,
+          params: { rule: 'tax-status-evidence', decision: 'scheduled' },
           m: code,
         },
         {
@@ -1154,6 +1177,7 @@ describe.each([['AU'], ['ZZ']] as const)('in-app notices in market %s', (code) =
         const all = await list(admin(ADMIN_ALL));
         expect(all.ok && all.value.items.map((item) => item.kind)).toEqual([
           ADMIN_WALLET_LIMIT_CHANGED,
+          ADMIN_LAW_RULE_RISK,
           ADMIN_MAIL_TEXT_CHANGED,
           ADMIN_EMAIL_CODE_CAP,
           ADMIN_CANCELS_HELD,
@@ -1191,7 +1215,7 @@ describe.each([['AU'], ['ZZ']] as const)('in-app notices in market %s', (code) =
       it('reads per admin: one admin marking all leaves the others unread', async () => {
         expect(await mark(admin(ADMIN_PRICES), { all: true })).toEqual(ok({ marked: 1 }));
         const all = await count(admin(ADMIN_ALL));
-        expect(all.ok && all.value.unread).toBe(11);
+        expect(all.ok && all.value.unread).toBe(12);
         expect(all.ok && all.value.newest?.kind).toBe(ADMIN_WALLET_LIMIT_CHANGED);
 
         const certificate = notices.rows.find(

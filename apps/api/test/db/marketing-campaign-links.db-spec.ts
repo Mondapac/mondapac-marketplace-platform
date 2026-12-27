@@ -53,6 +53,7 @@ import {
   type Persistence,
 } from './persistence-support';
 import { testDatabaseUrl } from './test-database';
+import { FakeTaxTopics } from '../support/fake-tax-topics';
 
 // Campaign links, partner codes and where an order came from (marketing plan PR 4.3), as the
 // application role in both Market fixtures. Promotions are a fake port.
@@ -104,7 +105,7 @@ describe.each(TEST_MARKETS)('campaign links in market %s (database)', (code) => 
     offers = new Map();
     audited = [];
     counting = true;
-    const real = new ConfigMarketingPolicy(markets);
+    const real = new ConfigMarketingPolicy(markets, new FakeTaxTopics());
     const policy: MarketingPolicy = {
       settings: (context) => {
         const settings = real.settings(context);

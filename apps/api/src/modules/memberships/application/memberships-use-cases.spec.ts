@@ -35,6 +35,7 @@ import { GrantOverride } from './use-cases/grant-override.use-case';
 import { ListOpenOverrides } from './use-cases/list-open-overrides.use-case';
 import { ViewPlans } from './use-cases/view-plans.use-case';
 import { ViewSellerMembership } from './use-cases/view-seller-membership.use-case';
+import { FakeTaxTopics } from '../../../../test/support/fake-tax-topics';
 
 // Membership M1 in memory on both Market fixtures (seller assistant build phase M): a senior admin
 // sets what a plan gives with a fresh two-step code, puts a seller on a plan with a reason, gives a
@@ -224,7 +225,7 @@ describe.each([['AU'], ['ZZ']] as const)('membership M1 in market %s', (code) =>
       planBuilder: new InMemoryPlanBuilder(),
       members: new InMemoryMembers(),
       purchases: new PurchaseLedger(),
-      marketFacts: new ConfigMarketFacts(markets),
+      marketFacts: new ConfigMarketFacts(markets, new FakeTaxTopics()),
       sellers: {
         storeNames: (_context, ids) =>
           Promise.resolve(

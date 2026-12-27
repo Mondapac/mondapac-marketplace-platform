@@ -1435,10 +1435,11 @@ const sellersSchema = z
     minimumOrderMax: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
     /**
      * How many days the evidence files of a tax registration change are kept after the period they
-     * prove has ended (ADR-0073 decision 10.4). Left out: the Market has no retention period and
-     * keeps them. 1 to 20 years.
+     * prove has ended (ADR-0073 decision 10.4), until the law and tax rule `tax-status-evidence` (ADR-0076)
+     * has a version in force. Left out: no starting value, and the files are kept. 5 to 20 years, the
+     * limits of the rule.
      */
-    taxEvidenceRetentionDays: z.number().int().min(365).max(7305).optional(),
+    taxEvidenceRetentionDays: z.number().int().min(1827).max(7305).optional(),
     /**
      * How long the application of a seller that was never approved is kept after its last change
      * (sellers design 8.4; ADR-0071), before `sellers.purge-abandoned-files` deletes it for good.
@@ -2497,10 +2498,9 @@ const marketSchema = z
      * promotion goes live (AU 30 days, 50 %). `wasPrice`: a struck-through earlier price is
      * allowed only if the product sold at that price on at least `minDaysAtPrice` of the last
      * `windowDays` days (AU 28 of 90). `maxActivePromotionsPerSeller`: the most promotions one seller
-     * may have active or waiting for approval at once (AU 50), which also bounds what a quote reads. `gstRulingConfirmed`: false until the tax adviser has
-     * ruled on platform-funded discounts; until then a platform-funded or co-funded promotion can
-     * be created and applied in test mode only. The same answer opens the points of a purchase
-     * (`loyalty`), so it must cover them before this is set. `giftWithPurchase` (absent means off): gifts with
+     * may have active or waiting for approval at once (AU 50), which also bounds what a quote reads. What the
+     * tax adviser has not answered yet is not here: an admin records the answers in the panel
+     * (`tax`, ADR-0073 decision 4). `giftWithPurchase` (absent means off): gifts with
      * purchase may be made and are given; off also stops the ones that exist. `shopCustomerGroups`
      * and `nearExpirySale` (absent means off) are the same switch for a seller's discounts for its new
      * and returning customers, and for its flash sales with a use-by or best-before date; before
@@ -2546,7 +2546,6 @@ const marketSchema = z
           windowDays: z.number().int().min(1).max(365),
           minDaysAtPrice: z.number().int().min(1).max(365),
         }),
-        gstRulingConfirmed: z.boolean(),
         giftWithPurchase: z.boolean().optional(),
         shopCustomerGroups: z.boolean().optional(),
         nearExpirySale: z.boolean().optional(),
@@ -2654,7 +2653,7 @@ const marketSchema = z
     /**
      * The points program (marketing plan section 10), owned by `loyalty`. `enabled` (PR 6.1): a paid
      * order earns points; off (false or absent) it earns none, also not later. It needs
-     * `promotions.gstRulingConfirmed` as well. Rates, rewards and the program's name are never here: an
+     * the adviser topic `gifts-and-credit` as well. Rates, rewards and the program's name are never here: an
      * admin sets them (PR 6.2), within `maxRewardMinor`, the most money one reward gives (AU A$20),
      * and `maxReturnBps`, the most of a purchase the points give back (AU 10%). A free delivery and a
      * month of a plan have no price, so they cost at least `minDeliveryPoints` and `minPlanMonthPoints`
@@ -2780,6 +2779,8 @@ const marketSchema = z
      * `yearStartMonth`: the month the Market's tax year starts in.
      * `sellerThresholdMinor`: the yearly sales at which a seller must register, in minor units of the
      * Market's currency; where an admin's setting starts from. Absent: the Market has none.
+     * `adviserLetterRetentionDays`: how many days a letter of the tax adviser is kept after the last
+     * answer it proves was replaced or withdrawn (ADR-0073 decision 10.4). Absent: letters are kept.
      */
     tax: z
       .strictObject({
@@ -2802,6 +2803,7 @@ const marketSchema = z
           .optional(),
         yearStartMonth: z.number().int().min(1).max(12).optional(),
         sellerThresholdMinor: z.number().int().min(1).optional(),
+        adviserLetterRetentionDays: z.number().int().min(365).max(7305).optional(),
       })
       .optional(),
     /**
