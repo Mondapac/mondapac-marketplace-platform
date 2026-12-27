@@ -1,4 +1,4 @@
-import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
+import type { CallContext, Id, Result, Temporal, TimeSpan } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
 import type { DraftingEligibility } from '../domain/drafting';
 import type { AdminSellerName, SellerSummary } from '../domain/seller-summary';
@@ -18,6 +18,12 @@ import type {
 
 /** At most this many ids per call of a bulk read (seller map); a caller with more asks again. */
 export const MAX_BULK_SELLER_IDS = 5000;
+
+/** At most this many sellers per call of {@link SellersFacade.sellingSpansOf}; more is refused whole. */
+export const MAX_SELLING_SPANS_SELLERS = 200;
+
+/** For each seller, when it could sell: ascending and apart, the last one open while it still can. */
+export type SellingSpansMap = ReadonlyMap<Id<'Seller'>, readonly TimeSpan[]>;
 
 /** One answer per distinct requested seller (ADR-0064 decision 8). */
 export type StoreSchedulesMap = ReadonlyMap<Id<'Seller'>, StoreScheduleAnswer>;
@@ -727,6 +733,23 @@ export interface SellersFacade {
   ): Promise<
     Result<StoreSchedulesMap, AccessDenied | SellersValidationFailed | SellersUnavailable>
   >;
+
+  /**
+   * When each of up to {@link MAX_SELLING_SPANS_SELLERS} sellers could sell since `from`, for
+   * promotions' was-price rule: approved (so not suspended), and the store neither paused nor closed
+   * for days, by a closing or by a special day without an opening. A busy store sells, and so does one
+   * that is outside the opening hours of a normal day. While the Market's switch of store hours is off,
+   * pauses and closed days count for nothing, as for orders. A seller that is not known here (never
+   * approved, another Market's, an unknown zone, or more than 200 breaks since `from`) is absent: the
+   * caller treats it as "not known". A failed read is `sellers.unavailable` for the whole call. Two use
+   * cases behind this method, as for `sellerSummaries`. Not exposed over HTTP, and never shown to a
+   * buyer: a gap can be a suspension.
+   */
+  sellingSpansOf(
+    context: CallContext,
+    sellerIds: readonly Id<'Seller'>[],
+    from: Temporal.Instant,
+  ): Promise<Result<SellingSpansMap, AccessDenied | SellersValidationFailed | SellersUnavailable>>;
 
   /**
    * `storeBreaksOf` (seller map PR 3): which stores are paused or closed for days now, for up to

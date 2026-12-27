@@ -48,6 +48,8 @@ export const HELP_REGISTRY: HelpRegistry = {
     { route: '/refunds', slug: 'refunds' },
     { route: '/disputes', slug: 'disputes' },
     { route: '/disputes/[disputeId]', slug: 'disputes-disputeId' },
+    { route: '/money-checks', slug: 'money-checks' },
+    { route: '/money-checks/[differenceId]', slug: 'money-checks-differenceId' },
     { route: '/memberships/programs', slug: 'memberships-programs' },
     { route: '/memberships/programs/[programId]', slug: 'memberships-programs-programId' },
     {
@@ -64,6 +66,8 @@ export const HELP_REGISTRY: HelpRegistry = {
     { route: '/payout-accounts', slug: 'payout-accounts' },
     { route: '/payout-accounts/[sellerId]', slug: 'payout-accounts-sellerId' },
     { route: '/store-credit', slug: 'store-credit' },
+    { route: '/store-credit/settlements', slug: 'store-credit' },
+    { route: '/ledger', slug: 'ledger' },
     { route: '/catalog/products', slug: 'catalog-products' },
     { route: '/catalog/products/new', slug: 'catalog-products-new' },
     { route: '/catalog/products/[id]/edit', slug: 'catalog-products-id-edit' },

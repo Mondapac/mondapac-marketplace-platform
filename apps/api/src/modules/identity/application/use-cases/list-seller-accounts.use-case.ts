@@ -449,7 +449,12 @@ function sellerRow(
     reapplyLimitReached:
       reapplyLimit === null
         ? null
-        : SellerAccess.reapplyLimitReached(seller.state, seller.reapplyCount, reapplyLimit),
+        : SellerAccess.reapplyLimitReached(
+            seller.state,
+            seller.reapplyCount,
+            reapplyLimit,
+            seller.extraReapply,
+          ),
     owner: { accountId: owner.accountId, email: owner.email, displayName: owner.displayName },
     actions: {
       approve: hint('approve'),

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261227-was-price-counts-buying-gate-days",
+  "area": "catalog",
+  "title": "نشمردن روزهای بسته بودن خرید به خاطر ثبت مالیاتی در قیمت «قبلی»",
+  "desc": "قیمت «قبلی» روزهایی را که خرید از فروشنده به خاطر نبود ثبت مالیاتی معتبر بسته بوده (ADR-0073) هنوز می‌شمارد، چون تاریخچه این بسته بودن نگه داشته نمی‌شود. تاریخچه را ذخیره کنید و در sellingSpansOf کم کنید.",
+  "src": "docs/modules/promotions/notes.md (PriceHistory)",
+  "date": "2026-12-27",
+  "trig": "پیش از روشن کردن sellers.taxRegistrationGate.enforced",
+  "prio": "پایین",
+  "status": "موکول"
+}

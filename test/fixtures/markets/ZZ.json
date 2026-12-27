@@ -57,6 +57,8 @@
     "pageSize": 2,
     "summaryRebuildMinutes": 720,
     "maxHelpfulVotesPerAccountPerDay": 3,
+    "maxDisputedHoldsPerSellerPerDay": 2,
+    "illnessTerms": ["zzsick", "zz got ill"],
     "autoChecks": {
       "blockedTerms": ["zork", "blarg"],
       "repeatedCharRun": 5,
@@ -419,6 +421,7 @@
       "perAccountLimit": 2,
       "perOriginLimit": 3,
       "marketDailyBudget": 20,
+      "showRegisteredName": true,
       "legalSuffixes": ["kk", "zz ltd"]
     },
     "address": {

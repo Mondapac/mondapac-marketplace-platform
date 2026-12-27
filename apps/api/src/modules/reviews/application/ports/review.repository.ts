@@ -41,6 +41,11 @@ export interface ProductReviewRecord {
   readonly lastPurchaseAt: Temporal.Instant;
   /** Quick tag codes the buyer tapped (reviews v2 phase 3), in the list's order. */
   readonly tags: readonly string[];
+  /**
+   * Set while a shop's dispute of an illness keeps the review hidden (status `held`): a moderator
+   * has to check it by then. Kept only on a held review; the store clears it with any other status.
+   */
+  readonly checkDueAt?: Temporal.Instant | null;
 }
 
 /** A published review as the public list reads it: with the random id the public sees. */
@@ -411,13 +416,36 @@ export interface ReviewRepository {
   ): Promise<ModerationDetailRecord | null>;
 
   /**
+   * Gives the account's own report of a review another reason and opens it again: one account has
+   * one report per review, and a dispute of an illness counts also after an earlier report.
+   */
+  reopenReport(
+    market: MarketContext,
+    report: Pick<NewReportRecord, 'reviewId' | 'reporterAccountId' | 'reasonCode'>,
+  ): Promise<void>;
+
+  /**
    * Marks the open and waiting reports of a review `actioned` or `dismissed` (the reports table
-   * keeps no text). Returns how many changed.
+   * keeps no text), or only those with one reason. Returns how many changed.
    */
   closeOpenReports(
     market: MarketContext,
     reviewId: Id<'ProductReview'>,
     status: 'actioned' | 'dismissed',
+    reasonCode?: string,
+  ): Promise<number>;
+
+  /**
+   * Makes the disputes of one shop wait for each other until the unit ends, so that the count below
+   * holds also when they are sent at once. Call it after the review's own lock, before the count.
+   */
+  lockSellerDisputes(market: MarketContext, sellerId: Id<'Seller'>): Promise<void>;
+
+  /** How many of the shop's reviews a dispute of an illness hid since then (the daily limit). */
+  countDisputedSince(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    since: Temporal.Instant,
   ): Promise<number>;
 
   // ---- the seller's side (package 4) ---------------------------------------------------------

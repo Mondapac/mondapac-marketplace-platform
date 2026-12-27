@@ -7,6 +7,7 @@ import type { PayoutHoldView } from '../application/use-cases/place-payout-hold.
 import type { PayoutTermsView } from '../application/use-cases/view-seller-payout-terms.use-case';
 import type { LedgerView } from '../application/use-cases/view-own-ledger.use-case';
 import type { SellerHoldPage } from '../application/use-cases/list-seller-payout-holds.use-case';
+import type { MarketLedgerPage } from '../application/use-cases/view-market-ledger.use-case';
 import type { SellerLedgerPage } from '../application/use-cases/view-seller-ledger.use-case';
 import { HOLD_ROW_ACTIONS, LEDGER_ROW_ACTIONS } from '../domain/seller-page-lists';
 
@@ -231,6 +232,68 @@ export const sellerLedgerListBody = (view: SellerLedgerPage): SellerLedgerListBo
     pageSize: view.pageSize,
   };
 };
+
+class MarketLedgerRowBody {
+  @ApiProperty({ format: 'uuid' }) entryId!: string;
+  @ApiProperty({ format: 'uuid' }) sellerId!: string;
+  @ApiProperty({ nullable: true, type: String }) storeName!: string | null;
+  @ApiProperty({ format: 'uuid' }) orderId!: string;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'MP-7K3D-9QXA; null without ordering.order.view or when it cannot be read.',
+  })
+  orderReference!: string | null;
+  @ApiProperty({ format: 'uuid' }) sellerOrderId!: string;
+  @ApiProperty({ nullable: true, type: String, description: 'MP-7K3D-9QXA-2, as above.' })
+  sellerOrderReference!: string | null;
+  @ApiProperty({ format: 'uuid', nullable: true, type: String }) orderLineId!: string | null;
+  @ApiProperty({
+    description: `One of ${LEDGER_KINDS.join(', ')}; a newer version may write another one.`,
+  })
+  kind!: string;
+  @ApiProperty({
+    enum: ['credit', 'debit'],
+    nullable: true,
+    type: String,
+    description: 'Null for a kind this version does not know.',
+  })
+  direction!: string | null;
+  @ApiProperty({ description: 'Minor units, never negative.' }) amount!: string;
+  @ApiProperty({ description: 'ISO 4217.' }) currency!: string;
+  @ApiProperty({ nullable: true, type: Number }) rateBps!: number | null;
+  @ApiProperty({ nullable: true, type: String }) baseAmount!: string | null;
+  @ApiProperty({ nullable: true, type: String }) rewardAmount!: string | null;
+  @ApiProperty({ format: 'uuid', nullable: true, type: String }) sourceId!: string | null;
+  @ApiProperty({ format: 'date-time' }) occurredAt!: string;
+  @ApiProperty({ format: 'date-time' }) recordedAt!: string;
+}
+
+export class MarketLedgerListBody {
+  @ApiProperty({ type: [MarketLedgerRowBody], description: 'In the order of the sort.' })
+  entries!: MarketLedgerRowBody[];
+  @ApiProperty({ nullable: true, type: String }) nextCursor!: string | null;
+  @ApiProperty({
+    nullable: true,
+    type: Number,
+    description: 'Page numbers only; null with Previous/Next.',
+  })
+  total!: number | null;
+  @ApiProperty({ nullable: true, type: Number }) page!: number | null;
+  @ApiProperty() pageSize!: number;
+}
+
+export const marketLedgerListBody = (view: MarketLedgerPage): MarketLedgerListBody => ({
+  ...view,
+  entries: view.entries.map((entry) => ({
+    ...entry,
+    amount: entry.amount.toString(),
+    baseAmount: entry.baseAmount === null ? null : entry.baseAmount.toString(),
+    rewardAmount: entry.rewardAmount === null ? null : entry.rewardAmount.toString(),
+    occurredAt: entry.occurredAt.toString(),
+    recordedAt: entry.recordedAt.toString(),
+  })),
+});
 
 class PayoutTermsValuesBody {
   @ApiProperty({ enum: PAYOUT_WEEKDAYS, isArray: true }) weekdays!: string[];

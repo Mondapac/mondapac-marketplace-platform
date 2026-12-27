@@ -103,10 +103,25 @@ export const COMMISSION_PAYOUTS_PAYOUT_APPROVE = definePermission('commission-pa
   protected: true,
 });
 
+/** See the page Money checks: what each nightly check said, and the differences it found. */
+export const COMMISSION_PAYOUTS_MONEY_CHECK_VIEW = definePermission('commission-payouts', {
+  key: 'commission-payouts.money-check.view',
+  scope: 'platform',
+  protected: false,
+});
+
+/** Close a difference of a money check with a reason: it is then not told again. */
+export const COMMISSION_PAYOUTS_MONEY_CHECK_CLOSE = definePermission('commission-payouts', {
+  key: 'commission-payouts.money-check.close',
+  scope: 'platform',
+  protected: true,
+});
+
 /**
- * Share a saved filter of the Payouts or Disputes list with every admin of the Market (and manage
+ * Share a saved filter of the Payouts, Disputes or Money checks list with every admin of the Market (and manage
  * one that somebody else shared). Unprotected; also needs the list's view key
- * (`commission-payouts.payout.view` or `commission-payouts.dispute.view`).
+ * (`commission-payouts.payout.view`, `commission-payouts.dispute.view` or
+ * `commission-payouts.money-check.view`).
  */
 export const COMMISSION_PAYOUTS_SAVED_FILTER_SHARE = definePermission('commission-payouts', {
   key: 'commission-payouts.saved-filter.share',
@@ -139,6 +154,8 @@ export const COMMISSION_PAYOUTS_PERMISSIONS = declarePermissions('commission-pay
   COMMISSION_PAYOUTS_DISPUTE_ATTRIBUTE,
   COMMISSION_PAYOUTS_PAYOUT_VIEW,
   COMMISSION_PAYOUTS_PAYOUT_APPROVE,
+  COMMISSION_PAYOUTS_MONEY_CHECK_VIEW,
+  COMMISSION_PAYOUTS_MONEY_CHECK_CLOSE,
   COMMISSION_PAYOUTS_SAVED_FILTER_SHARE,
   COMMISSION_PAYOUTS_OWN_SAVED_FILTER_SHARE,
 ]);

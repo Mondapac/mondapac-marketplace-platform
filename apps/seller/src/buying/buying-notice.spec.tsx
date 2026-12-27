@@ -55,6 +55,21 @@ describe('the notice of a store closed for buying (tax section PR 0.6)', () => {
     expect(screen.getByRole('status').textContent).not.toMatch(/still buy/);
   });
 
+  it('takes the owner to the GST status page, and nobody else', () => {
+    const notice = { state: 'closed', reason: 'no-answer' } as const;
+    show(notice);
+    expect(screen.queryByRole('link', { name: copy.page })).toBeNull();
+    cleanup();
+    render(
+      <NextIntlClientProvider locale="en-AU" messages={messages}>
+        <BuyingNoticeBanner notice={notice} zone={null} supportEmail="" canReport />
+      </NextIntlClientProvider>,
+    );
+    expect(screen.getByRole('link', { name: copy.page }).getAttribute('href')).toBe(
+      '/settings/gst',
+    );
+  });
+
   it('shows nothing for an open store or an answer it does not know', () => {
     const none = { reason: null, settleBy: null, overdue: false };
     for (const body of [

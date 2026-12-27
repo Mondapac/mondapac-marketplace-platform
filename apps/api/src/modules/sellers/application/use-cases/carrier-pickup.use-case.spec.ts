@@ -103,6 +103,7 @@ describe.each(['AU', 'ZZ'] as const)('carrierPickup in Market %s', (code) => {
           serviceAreaCode: 'area-1',
           addressTimezone: 'Australia/Brisbane',
           identifierIndex: index,
+          businessNameFromRegister: false,
           taxRegistration: null,
         },
         contentHash: sealed.value.contentHash,

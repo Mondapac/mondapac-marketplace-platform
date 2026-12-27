@@ -379,7 +379,7 @@ before (`na` while that period had under 5 reviews). Counts only, read live from
 (nothing is stored in reporting): no text, author, product or seller. A review hidden or removed
 later stops counting; one published again counts in the window of its last publication. The card
 is built in the phase 2 cards PR. Reviews waiting in moderation and unanswered reviews are not in
-this section; since reviews v2 phase 7 they are the work-queue rows `reviews.held` and
+this section; since reviews v2 phase 7 they are the work-queue rows `reviews.disputed`, `reviews.held` and
 `reviews.reported` (FE-20261125-dashboards-reviews-moderation-backlog, done).
 
 ### Zero-result searches (dashboards v2, phase 2)
@@ -902,15 +902,16 @@ Payouts, Disputes and Store credit (Accounting) show their own queue the same wa
 
 ## Reviews moderation queues (reviews v2 phase 7, PR 2, 7 Dec 2026)
 
-Two admin work-queue rows, both level `today`, key `reviews.moderation.queue` (platform admins
+Three admin work-queue rows, all level `today`, key `reviews.moderation.queue` (platform admins
 only; an acting-as session is refused), counts only (no text, buyer or seller):
 
 | Key                | Counts                                                                                          | Overdue                                         | Opens                               |
 | ------------------ | ----------------------------------------------------------------------------------------------- | ----------------------------------------------- | ----------------------------------- |
+| `reviews.disputed` | Reviews hidden because the shop disputes an illness (`check_due_at` set); the two rows below leave them out. | Its own time to be checked by has passed. | `/reviews/moderation?view=held&reportReason=illness-disputed` |
 | `reviews.held`     | Reviews in status `held` (the moderation list's Held tab).                                      | Held since before the age limit (48 h).         | `/reviews/moderation?view=held`     |
 | `reviews.reported` | Reviews with at least one open report, once each (the Reported tab: published, held or hidden). | Its oldest open report is older than the limit. | `/reviews/moderation?view=reported` |
 
-- The moderation page reads `?view=held|reported` (anything else opens All).
+- The moderation page reads `?view=held|reported` (anything else opens All) and `?reportReason=<code>`.
 - Growth (Mojtaba, DB): no new index. Held is a market-wide count on the (market, seller, status)
   index and the open-report count reads the market's report rows; both stay small because a held
   review or an open report is a short-lived state. Revisit with a partial index
@@ -1167,3 +1168,8 @@ counts and hides is in `docs/modules/reporting/notes.md`, "The result card".
 `GET dashboard/admin/kpis?sections=seller-sign-ups` answers `sellerSignUps`, read only when named, so the dashboard itself does
 not pay for it. Null without `sellers.seller.view` or `identity.seller-access.view`. Definitions: docs/modules/reporting/notes.md,
 "The seller sign-up funnel".
+
+## The queue of money differences (accounting 1.4, 2026-12-27)
+
+`commission-payouts.money-differences` (level today, key `commission-payouts.money-check.view`) counts the open differences
+of the nightly money checks. The admin menu shows the same number beside Money checks.

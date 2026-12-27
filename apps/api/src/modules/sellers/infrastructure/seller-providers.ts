@@ -229,6 +229,8 @@ import {
 import { FacadeTermsAcceptancePolicy } from './facade-terms-acceptance-policy';
 import { PrismaTermsRequestRepository } from './prisma-terms-request.repository';
 import { PrismaTaxEvidenceRepository } from './prisma-tax-evidence.repository';
+import { TAX_CHECK_READER, type TaxCheckReader } from '../application/ports/tax-check.reader';
+import { PrismaTaxCheckReader } from './prisma-tax-check.reader';
 import { PrismaTaxRegistrationStore } from './prisma-tax-registration.store';
 import { SubjectKeyTaxEvidenceVault, SubjectKeyTaxReasonCipher } from './subject-key-tax-evidence';
 import { ScanningTaxEvidenceIntake } from './tax-evidence-intake';
@@ -409,10 +411,18 @@ import {
   type BusinessFileRevisionRepository,
 } from '../application/ports/business-file-revision.repository';
 import {
+  REGISTER_NAME_HASHER,
+  type RegisterNameHasher,
+} from '../application/ports/register-name-hasher';
+import {
   REVISION_CONTENT_SEALER,
   type RevisionContentSealer,
 } from '../application/ports/revision-content-sealer';
 import { PrismaBusinessFileRevisionRepository } from './prisma-business-file-revision.repository';
+import {
+  SELLER_APPROVED_SPANS_SOURCE,
+  type SellerApprovedSpansSource,
+} from '../application/ports/seller-approved-spans';
 import {
   SELLER_ACCESS_READER,
   type SellerAccessReader,
@@ -426,6 +436,7 @@ import {
 import { REVIEWER_NOTIFIER, type ReviewerNotifier } from '../application/ports/reviewer-notifier';
 import {
   IdentitySellerAccess,
+  IdentitySellerApprovedSpans,
   IdentitySellerAccessEraser,
   IdentitySellerStanding,
   IdentitySellerAccessStates,
@@ -445,6 +456,7 @@ import {
   type SellerMailPolicy,
   type SellerOwnerContact,
 } from '../application/ports/ai-access-notice.ports';
+import { SubjectKeyRegisterNameHasher } from './subject-key-register-name-hasher';
 import { SubjectKeyRevisionContentSealer } from './subject-key-revision-content-sealer';
 
 /** One adapter serves both Market-format ports; a token of its own lets them share it. */
@@ -462,11 +474,13 @@ const SELLERS_SECRET = Symbol('SELLERS_SECRET');
 export const sellerProviders: readonly FactoryProvider[] = [
   {
     provide: SELLERS_WORK_QUEUE_COUNT_READER,
-    inject: [PrismaService, SELLER_HEALTH_STORE],
+    inject: [PrismaService, SELLER_HEALTH_STORE, TAX_CHECK_READER],
     useFactory: (
       prisma: PrismaService,
       healthStore: SellerHealthStore,
-    ): SellersWorkQueueCountReader => new PrismaSellersWorkQueueCountReader(prisma, healthStore),
+      taxChecks: TaxCheckReader,
+    ): SellersWorkQueueCountReader =>
+      new PrismaSellersWorkQueueCountReader(prisma, healthStore, taxChecks),
   },
   {
     provide: SELLER_FILE_REPOSITORY,
@@ -539,6 +553,12 @@ export const sellerProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): TaxRegistrationStore =>
       new PrismaTaxRegistrationStore(prisma),
+  },
+  // Tax section PR 1.2: the monthly register check and its queue.
+  {
+    provide: TAX_CHECK_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): TaxCheckReader => new PrismaTaxCheckReader(prisma),
   },
   {
     provide: TAX_EVIDENCE_REPOSITORY,
@@ -708,6 +728,12 @@ export const sellerProviders: readonly FactoryProvider[] = [
       new SubjectKeyRevisionContentSealer(keys),
   },
   {
+    provide: REGISTER_NAME_HASHER,
+    inject: [SUBJECT_KEY_SERVICE],
+    useFactory: (keys: SubjectKeyService): RegisterNameHasher =>
+      new SubjectKeyRegisterNameHasher(keys),
+  },
+  {
     provide: SELLER_MARKET_POLICY,
     inject: [MarketRegistry],
     useFactory: (markets: MarketRegistry): SellerMarketPolicy =>
@@ -786,6 +812,12 @@ export const sellerProviders: readonly FactoryProvider[] = [
     inject: [SELLER_ACCESS_CONTRACT],
     useFactory: (identity: SellerAccessContract): SellerAccessReader =>
       new IdentitySellerAccess(identity),
+  },
+  {
+    provide: SELLER_APPROVED_SPANS_SOURCE,
+    inject: [SELLER_ACCESS_CONTRACT],
+    useFactory: (identity: SellerAccessContract): SellerApprovedSpansSource =>
+      new IdentitySellerApprovedSpans(identity),
   },
   {
     // Seller operations P-E: names and roles of the team members a minimum-order history names.

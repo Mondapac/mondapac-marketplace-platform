@@ -213,6 +213,17 @@ export const SellerTermsNoticeDue = defineEvent({
 });
 
 /**
+ * A check of the business register opened a difference with the tax answer of an approved seller
+ * (ADR-0073 decisions 3.3 and 3.8; tax section PR 1.2). The seller id only: neither answer is in it. Its
+ * own aggregate id at version 1. Consumer: `sellers` itself, for the mail to the seller.
+ */
+export const TaxRegistrationDiffers = defineEvent({
+  type: 'sellers.tax-registration-differs.v1',
+  aggregateType: 'tax-registration-difference',
+  payload: { sellerId: eventField.id() },
+});
+
+/**
  * The application of a seller that was never approved was purged (sellers design 8.4; seller sign-up
  * PR 0.6b): the file and everything `sellers` held of it is gone for good. Whoever holds a draft, a
  * price, an acceptance or an account of this seller deletes it now. The seller id only.
@@ -255,6 +266,7 @@ export const SELLERS_EVENTS: readonly EventDefinition[] = [
   HandledAllergensChangedEvent,
   SellerBuyingGateChanged,
   SellerTermsNoticeDue,
+  TaxRegistrationDiffers,
   SellerFilePurged,
   AreaWaitingRequested,
 ];

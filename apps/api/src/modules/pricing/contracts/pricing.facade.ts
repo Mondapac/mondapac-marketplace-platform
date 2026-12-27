@@ -21,8 +21,8 @@ export interface PriceDaysAsk {
   readonly key: PriceKey;
   readonly price: Money;
   /**
-   * Only the time in these spans counts: when buyers could buy the unit (catalog's `onSaleSpans`
-   * and inventory's `inStockSpans`). Pricing does not know it, so the caller must say it. Ascending
+   * Only the time in these spans counts: when buyers could buy the unit (catalog's `onSaleSpans`,
+   * inventory's `inStockSpans` and sellers' `sellingSpansOf`). Pricing does not know it, so the caller must say it. Ascending
    * and apart, at most {@link MAX_PRICE_DAYS_SPANS}.
    */
   readonly during: readonly TimeSpan[];
@@ -92,7 +92,7 @@ export interface PricingFacade {
    * force count (accepted or approved regular records, specials in force below the regular): a
    * pending, rejected or never-effective record never does, and no Cost is read. A retired
    * series counts until its retirement. `null` when the key has no series in the context's
-   * Market (another Market's key alike); the caller treats `null` as "not eligible". Two use
+   * Market (another Market's key alike) or more than 200 prices in the window; the caller treats `null` as "not eligible". Two use
    * cases behind this method, as for `effectivePrices`. Not exposed over HTTP.
    */
   daysAtPrice(

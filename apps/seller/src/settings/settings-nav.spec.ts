@@ -19,6 +19,7 @@ describe('seller settings map', () => {
             '/settings/stock-locations',
             '/settings/order-alerts',
             '/settings/certificates',
+            '/settings/gst',
             '/settings/seller-terms',
           ],
         ],
@@ -72,6 +73,7 @@ describe('seller settings map', () => {
     expect(manage('store-hours')).toEqual(['sellers.store-hours.manage']);
     expect(view('certificates')).toEqual(['certification.own-certificate.view']);
     expect(manage('certificates')).toEqual(['certification.own-certificate.manage']);
+    expect(view('gst-status')).toEqual(['sellers.business-identity.edit']);
     expect(view('seller-terms')).toEqual(['legal.seller-terms.accept']);
     expect(manage('seller-terms')).toEqual(['legal.seller-terms.accept']);
     expect(settingsViewKeys).toHaveLength(8);

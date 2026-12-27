@@ -30,7 +30,7 @@ export type { Id, IdGenerator } from './id';
 export { Temporal } from './time';
 export type { Clock } from './time';
 
-export { intersectSpans, spansOn } from './time-span';
+export { intersectSpans, spansOn, spansOutside } from './time-span';
 export type { OnOffStep, TimeSpan } from './time-span';
 
 export { mintMarketContext, parseMarketId, parseTenantId } from './market-context';

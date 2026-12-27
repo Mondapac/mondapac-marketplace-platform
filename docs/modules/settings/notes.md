@@ -322,6 +322,8 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
 - Reviews v2 phase 3 (quick tags): `reviews-quick-tags` (on/off, safe off), the number
   `reviews-quick-tags-max` (1 to 8, default 3) and `reviews-quick-tag-<tag>` for the eight grocery
   tags (default and safe on). On the General tab, section "Quick tags".
+- Lawyer answer 15 (27 Dec 2026): `reviews-hide-disputed-illness` (on/off, default and safe on) and the number
+  `reviews-disputed-illness-check-hours` (1 to 168, default 48). On the Sellers tab, under the seller report switch.
 
 ## Footer social media and ABN (footer pages, phase 4)
 

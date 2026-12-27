@@ -1019,6 +1019,62 @@ describe('the wallet tile', () => {
   });
 });
 
+describe('settling the store credit from the customer page', () => {
+  const KEYS = [VIEW, 'wallet.credit.view', 'wallet.credit.settle'];
+  const wallet = {
+    currency: 'AUD',
+    marketStatus: 'active',
+    accountStatus: 'active',
+    available: '2500',
+    availablePromo: '2500',
+    availableRefund: '0',
+    held: '0',
+    issueCap: '50000',
+    dailyCap: '200000',
+  };
+  const show = async (keys: readonly string[], body: object = wallet) => {
+    routePage();
+    const base = call.getMockImplementation()!;
+    call.mockImplementation((method, path, ...rest) =>
+      path === `wallet/admin/customers/${ID}`
+        ? Promise.resolve(ok(body) as ApiResult<never>)
+        : path === `wallet/admin/customers/${ID}/settlements`
+          ? Promise.resolve(ok({}, 201) as ApiResult<never>)
+          : base(method, path, ...rest),
+    );
+    render(wrap(<CustomerPage {...pageProps} permissionKeys={keys} />));
+    await screen.findByRole('heading', { name: 'Sara Ahmadi' });
+    await screen.findByText('Wallet balance');
+    await act(async () => Promise.resolve());
+  };
+
+  it('offers it in the menu, and shows an empty wallet afterwards', async () => {
+    await show(KEYS);
+    fireEvent.click(await screen.findByRole('button', { name: 'More actions' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Settle store credit…' }));
+    const dialog = await screen.findByRole('dialog', { name: /^Settle the store credit of/ });
+    fireEvent.change(await within(dialog).findByLabelText('Support ticket'), {
+      target: { value: 'SUP-1042' },
+    });
+    fireEvent.click(within(dialog).getByRole('checkbox'));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Settle $25.00' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: /^Settle the store credit of/ })).toBeNull(),
+    );
+    expect(await screen.findByText('$0.00')).toBeTruthy();
+  });
+
+  it.each([
+    ['without the permission', KEYS.slice(0, 2), wallet],
+    ['with nothing to settle', KEYS, { ...wallet, available: '0', availablePromo: '0' }],
+  ])('does not offer it %s', async (_name, keys, body) => {
+    await show(keys, body);
+    const more = screen.queryByRole('button', { name: 'More actions' });
+    if (more !== null) fireEvent.click(more);
+    expect(screen.queryByRole('menuitem', { name: 'Settle store credit…' })).toBeNull();
+  });
+});
+
 describe('the points on the customers', () => {
   const POINTS = 'loyalty.member.view';
   const showColumn = async () => {

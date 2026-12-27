@@ -13,6 +13,7 @@ import { SELLER_ACTIVITY_AREA_IDS, SELLER_ACTIVITY_VIEWS } from '../../domain/se
 import { ACTIVITY_REQUEST_VIEWS } from '../../domain/seller-activity-change-request';
 import { SELLER_HEALTH_METRICS } from '../../domain/seller-health';
 import { MAP_STATUSES } from '../../domain/seller-map';
+import { TAX_CHECK_FILTERS } from '../../domain/tax-check';
 import {
   AREA_CODE,
   isStateTab,
@@ -58,7 +59,7 @@ const HEALTH_QUEUE: ListDefinition = {
 
 /**
  * The rules of the Sellers list route that tie a filter or an order to a tab: `kind` belongs to
- * Awaiting review, `outsideArea` to Incomplete, the filters of the seller map to All, `areaCode` to the tabs read from the seller files,
+ * Awaiting review, `outsideArea` to Incomplete, the filters of the seller map and `taxCheck` to All, `areaCode` to the tabs read from the seller files,
  * and a state tab is listed by `identity` newest first only (sort `queue`, direction `desc`).
  */
 function sellerListProblems(payload: ClosedListPayload): readonly Problem[] {
@@ -80,7 +81,10 @@ function sellerListProblems(payload: ClosedListPayload): readonly Problem[] {
   if (filters['reason'] !== undefined && filters['mapStatus'] !== 'not-selling') {
     problems.push({ path: 'payload.filters.reason', code: 'needs-status' });
   }
-  for (const key of ['mapStatus', 'reason', 'region', 'selection', 'period']) {
+  if (payload.sort === 'tax-due' && filters['taxCheck'] === undefined) {
+    problems.push({ path: 'payload.sort', code: 'needs-tax-check' });
+  }
+  for (const key of ['mapStatus', 'reason', 'region', 'selection', 'period', 'taxCheck']) {
     if (filters[key] !== undefined && tab !== 'all') {
       problems.push({ path: `payload.filters.${key}`, code: 'outside-view' });
     }
@@ -124,8 +128,10 @@ const SELLER_LIST: ListDefinition = {
       ['region', { kind: 'text', pattern: MAP_REGION }],
       ['selection', { kind: 'word', values: ['outside-areas', 'not-on-map'] }],
       ['period', { kind: 'text', pattern: MAP_PERIOD }],
+      // The list route checks `sellers.tax-registration.view` when the filter opens.
+      ['taxCheck', { kind: 'word', values: TAX_CHECK_FILTERS }],
     ],
-    sorts: ['queue', 'name'],
+    sorts: ['queue', 'name', 'tax-due'],
     check: sellerListProblems,
   }),
 };

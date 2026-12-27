@@ -54,6 +54,8 @@ import {
   BODY_MIN_CODE,
   CHOICE_VALUES,
   CUSTOMER_GROUPS_PATH,
+  DISPUTED_ILLNESS_HOURS_CODE,
+  HIDE_DISPUTED_ILLNESS_CODE,
   isChoiceCode,
   LENGTH_PAIRS,
   PICKUP_ORDERS_CODE,
@@ -542,6 +544,8 @@ export function ReviewsSettingsPanel({
         </SettingsSection>
         <SettingsSection title={t(`${P}.section.reports`)}>
           {switchRow(SELLER_REPORT_CODE)}
+          {switchRow(HIDE_DISPUTED_ILLNESS_CODE)}
+          {numberRow(DISPUTED_ILLNESS_HOURS_CODE)}
         </SettingsSection>
         <SettingsSection
           title={t(`${P}.section.questions`)}

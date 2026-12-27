@@ -1,15 +1,18 @@
 import { BackLink, LoadError, PageHeader } from '@mondapac/ui';
-import { notFound, redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
+import { headers } from 'next/headers';
+import { notFound, redirect } from 'next/navigation';
+import { SETTLEMENT_VIEW_PERMISSION } from '../../../../src/commission/types.ts';
 import { PayoutDetailView } from '../../../../src/payouts/payout-detail.tsx';
 import {
   APPROVE_PERMISSION,
   VIEW_PERMISSION,
   type PayoutDetail,
 } from '../../../../src/payouts/types.ts';
-import { ORDER_VIEW_PERMISSION } from '../../../../src/sales/order-name.tsx';
 import { SELLER_VIEW_PERMISSION } from '../../../../src/offer-review/standing.ts';
 import { AdminShell } from '../../../../src/server/admin-shell.tsx';
+import { panelHostFor } from '../../../../src/server/bff.ts';
+import { panelConfig } from '../../../../src/server/config.ts';
 import { serverGet } from '../../../../src/server/server-fetch.ts';
 import { requireSession } from '../../../../src/server/session.ts';
 import { localZone } from '../../../../src/shared/format.ts';
@@ -55,7 +58,10 @@ export default async function PayoutPage({
       </div>,
     );
   if (!session.permissionKeys.includes(VIEW_PERMISSION)) return message('no-access');
-  const result = await serverGet<PayoutDetail>(`commission-payouts/admin/payouts/${payoutId}`);
+  const [result, setting] = await Promise.all([
+    serverGet<PayoutDetail>(`commission-payouts/admin/payouts/${payoutId}`),
+    serverGet<{ readonly listPaging: string }>('settings/admin/list-paging'),
+  ]);
   if (result.kind === 'signed-out') redirect('/session-ended');
   if (result.kind === 'forbidden') return message('no-access');
   if (result.kind === 'not-found') return message('not-found');
@@ -68,14 +74,19 @@ export default async function PayoutPage({
       </div>,
     );
   }
+  const paging =
+    setting.kind === 'ok' && setting.body.listPaging === 'pages' ? 'pages' : 'prev-next';
+  const marketId = panelHostFor(panelConfig(), (await headers()).get('host'))?.marketId ?? '';
   return shell(
     <PayoutDetailView
       initial={result.body}
       zone={localZone(session.timezone, session.marketTimezone)}
       canApprove={session.permissionKeys.includes(APPROVE_PERMISSION)}
-      canOpenOrders={session.permissionKeys.includes(ORDER_VIEW_PERMISSION)}
+      canSeeOrders={session.permissionKeys.includes(SETTLEMENT_VIEW_PERMISSION)}
       canOpenSellers={session.permissionKeys.includes(SELLER_VIEW_PERMISSION)}
       accountId={session.accountId}
+      marketId={marketId}
+      paging={paging}
       csrfToken={session.csrfToken}
     />,
   );

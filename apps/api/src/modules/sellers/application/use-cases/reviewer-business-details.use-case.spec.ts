@@ -111,6 +111,7 @@ describe.each(['AU', 'ZZ'] as const)('reviewerBusinessDetails in Market %s', (co
           serviceAreaCode: 'area-1',
           addressTimezone: 'Australia/Brisbane',
           identifierIndex: index,
+          businessNameFromRegister: false,
           taxRegistration: null,
         },
         contentHash: sealed.value.contentHash,

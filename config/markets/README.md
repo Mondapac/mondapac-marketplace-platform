@@ -262,7 +262,9 @@ but cannot take seller addresses. It starts with what slices 1 and 2 need; later
   24 h), `perOriginLimit` (lookups per client address per 24 h) and `marketDailyBudget` (lookups
   per Market per 24 h) are whole numbers; `legalSuffixes` are dropped from business names before
   they are compared (the list may be empty). With `none` the numbers are unused but still
-  validated. The reviewer limit and the re-check interval of design 4.1 join with the slices that
+  validated. `showRegisteredName` (optional, missing means `false`; AU `false`) lets the Seller
+  Owner see the registered name of their own number and confirm it as the business name (ADR-0071 decision 3). It is
+  a switch of its own: neither the adapter nor its key turns it on. The reviewer limit and the re-check interval of design 4.1 join with the slices that
   use them.
 - `reservedWords` (required; sellers slice 2b): `slugs` are whole shop slugs that are never held (site
   routes, platform names) and `claimWords` are the words a seller may not claim (certification

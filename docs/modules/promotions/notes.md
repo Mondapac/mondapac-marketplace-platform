@@ -91,19 +91,20 @@ shipping. Wallet credit is payment, not a discount, and is not here.
   the adapter answers "unknown", which the approval rule treats as a new seller. Until a later
   package replaces it, every seller promotion goes to the review queue.
 - `PriceHistory` (days a product sold at a price) is built: `FacadePriceHistory` asks `catalog` when the
-  unit was on sale (`onSaleSpans`: published, listed, its switch on) and `inventory` when it was in stock
-  (`inStockSpans`), then `pricing` for the time at the price inside both. So a day on which buyers could not
+  unit was on sale (`onSaleSpans`: published, listed, its switch on), `inventory` when it was in stock
+  (`inStockSpans`) and `sellers` when its seller could sell (`sellingSpansOf`: approved, the shop neither
+  paused nor closed for days), then `pricing` for the time at the price inside all three. So a day on which buyers could not
   buy the unit is no day at its earlier price; part days add up. A unit never on sale in the window, a refusal
-  or a fault of any of the three is "unknown", and the was-price check answers "not eligible". The time of a
+  or a fault of any of the four is "unknown", and the was-price check answers "not eligible". The time of a
   sale is taken off inside the same spans only.
   An Offer published again after a take-down keeps the days it was on sale before; an Offer moved to another
   product counts from the move. Days from before migration 20261225189700 on which a unit was switched off or
   out of stock for a while are not rebuilt and still count, for at most one window.
-  A unit whose switch, Offer or stock changed more than 200 times in the window is "unknown" too, so one
-  seller cannot make buyers' pages load without end. Price records have no such cap yet
-  (FE-20261227-was-price-caps-price-records).
-  Not taken out: the days the whole shop was closed or its seller suspended
-  (FE-20261227-was-price-counts-closed-shop-days).
+  A unit whose switch, Offer, stock or price changed more than 200 times in the window, or whose shop had
+  more than 200 breaks in it, is "unknown" too, so one seller cannot make buyers' pages load without end.
+  Not taken out: the hours of a normal day in which the shop is shut, on purpose (the price is still offered),
+  and the time a seller without a valid tax registration could not be bought from (ADR-0073; the gate is off,
+  FE-20261227-was-price-counts-buying-gate-days).
 
 ## Security review changes
 

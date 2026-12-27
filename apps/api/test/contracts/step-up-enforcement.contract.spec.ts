@@ -31,6 +31,7 @@ const ENFORCED_INSIDE_THE_FLOW = [
   'commission-payouts.market-commission.schedule', // scheduleMarketCommission: every one, for that value, start and predecessor only
   'commission-payouts.market-commission.cancel', // cancelMarketCommission: every one, for that version only
   'commission-payouts.payout.approve', // approvePayout: every one, for that payout, total and reason only
+  'commission-payouts.money-check.close', // closeMoneyDifference: every one, for that difference only
   'payments.payout-account.change', // the payout-account flow asks for a code in its request
   'blog.post.self-approve', // approvePost spends the code only when the approver wrote or sent the post
   'catalog.category-tax.change', // setCategoryTaxRule: always; CategoryMove: when inherited tax changes
@@ -80,6 +81,7 @@ const ENFORCED_INSIDE_THE_FLOW = [
   'wallet.limit.change', // changeLimit: every one, for that amount over that change only
   'wallet.limit.approve', // approveLimit: every one, for that change only
   'wallet.limit.cancel', // cancelLimit: every one, for that change only
+  'wallet.credit.settle', // settle, approve and reject of a settlement: every one, for that customer or that settlement only
   'wallet.credit.spend', // a buyer action (ADR-0066): IdentityFacade.creditSpendCheck, no decorator opens it
 ];
 

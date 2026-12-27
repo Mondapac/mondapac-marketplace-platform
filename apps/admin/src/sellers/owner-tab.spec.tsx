@@ -152,4 +152,32 @@ describe('OwnerTab', () => {
     mount(null);
     expect(screen.getByText(/could not be loaded/)).toBeTruthy();
   });
+
+  it('lists the extra applications with the note as inert text, and no card without any', () => {
+    mount({
+      ...OWNED,
+      state: 'rejected',
+      reapplyAllowances: [
+        {
+          allowedAt: '2026-12-26T01:00:00Z',
+          allowedBy: 'Ada Admin',
+          reason: 'Phoned <b>us</b>\nwith the new licence',
+        },
+        { allowedAt: '2026-12-20T01:00:00Z', allowedBy: null, reason: null },
+      ],
+    });
+    expect(screen.getByRole('heading', { name: 'Extra applications' })).toBeTruthy();
+    expect(screen.getByText('Allowed by Ada Admin')).toBeTruthy();
+    expect(screen.getByText(/Phoned <b>us<\/b>/)).toBeTruthy();
+    expect(screen.getByText('Allowed by an admin')).toBeTruthy();
+    expect(screen.getByText('The note was erased.')).toBeTruthy();
+    for (const reapplyAllowances of [[], undefined]) {
+      cleanup();
+      mount({ ...OWNED, ...(reapplyAllowances === undefined ? {} : { reapplyAllowances }) });
+      expect(screen.queryByRole('heading', { name: 'Extra applications' })).toBeNull();
+    }
+    cleanup();
+    mount({ ...OWNED, reapplyAllowances: null });
+    expect(screen.getByRole('heading', { name: 'Extra applications' })).toBeTruthy();
+  });
 });

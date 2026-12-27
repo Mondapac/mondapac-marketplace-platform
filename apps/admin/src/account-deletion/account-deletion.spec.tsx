@@ -553,6 +553,64 @@ describe('BuyerDeletion', () => {
     expect(call).not.toHaveBeenCalled();
   });
 
+  it('offers to settle the store credit that blocks the deletion, until it was settled', async () => {
+    const onSettleCredit = vi.fn();
+    const page = (creditSettled: number, settle: (() => void) | undefined) =>
+      wrap(
+        <BuyerDeletion
+          accountId={ACCOUNT}
+          waitingPeriodDays={90}
+          csrfToken="csrf"
+          onSettleCredit={settle}
+          creditSettled={creditSettled}
+        />,
+      );
+    call.mockResolvedValueOnce(
+      refused(409, 'customers.account-deletion-blocked', {
+        blockers: [{ code: 'open-orders', count: 1 }, { code: 'wallet-balance' }],
+      }),
+    );
+    const view = render(page(0, onSettleCredit));
+    const dialog = open();
+    fill(dialog);
+    confirm(dialog);
+    fireEvent.click(await screen.findByRole('button', { name: 'Settle store credit…' }));
+    expect(onSettleCredit).toHaveBeenCalledTimes(1);
+    view.rerender(page(0, undefined));
+    expect(screen.queryByRole('button', { name: 'Settle store credit…' })).toBeNull();
+    expect(screen.getByText(/An admin who can settle store credit/)).toBeTruthy();
+    view.rerender(page(1, onSettleCredit));
+    const alert = screen.getByRole('alert');
+    expect(alert.textContent).toContain('1 open order');
+    expect(alert.textContent).not.toContain('wallet balance');
+    expect(screen.queryByRole('button', { name: 'Settle store credit…' })).toBeNull();
+  });
+
+  it('says that the account is not deleted yet when only the credit was in the way', async () => {
+    const page = (creditSettled: number) =>
+      wrap(
+        <BuyerDeletion
+          accountId={ACCOUNT}
+          waitingPeriodDays={90}
+          csrfToken="csrf"
+          creditSettled={creditSettled}
+        />,
+      );
+    call.mockResolvedValueOnce(
+      refused(409, 'customers.account-deletion-blocked', {
+        blockers: [{ code: 'wallet-balance' }],
+      }),
+    );
+    const view = render(page(0));
+    const dialog = open();
+    fill(dialog);
+    confirm(dialog);
+    await screen.findByRole('alert');
+    view.rerender(page(1));
+    const notice = screen.getByText(/The account is not deleted yet/);
+    expect(document.activeElement?.contains(notice)).toBe(true);
+  });
+
   it('requests the deletion, shows the date, a pending badge and a cancel button', async () => {
     call.mockResolvedValueOnce(ok(made, 201));
     mount();

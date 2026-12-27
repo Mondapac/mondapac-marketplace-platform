@@ -46,6 +46,7 @@ is V4: the platform audit log, plus two append-only tables of this schema.
 | `identity.sign_in_challenges` | `SignInChallenge` | None | Slice 7 |
 | `identity.invitations` | `Invitation` | None | Slice 7 (first admin); used by 8b, 9 and 11 |
 | `identity.access_decisions` | `AccessDecision` | V4 append-only | Slice 9 |
+| `identity.reapply_allowances` | One more application (sellers R-7) | V4 append-only | Seller sign-up PR 2.3b |
 | `platform.audit_log` (changed) | The `ANONYMOUS` actor type (section 6) | V4, existing | Slice 6 |
 
 Every table is Market-scoped: all of them carry `market_id` and `tenant_id`, the two platform
@@ -437,6 +438,7 @@ rows (the requeue routine) and one for pruning delivered rows.
 | `state` | `text` | no | CHECK `pending`, `approved`, `rejected`, `suspended` (D 3.3) |
 | `state_changed_at` | `timestamptz(6)` | no | Returned by `sellerAccessOf` |
 | `reapply_count` | `smallint` | no | CHECK `>= 0`; the limit is Market policy |
+| `extra_reapply` | `boolean` | no | Default `false`. An admin allowed one more application past the limit (sellers R-7; 3.17) and it is not used yet. Every change of state sets it back to `false`. CHECK `seller_access_extra_reapply_check`: `true` only while `rejected` |
 | `registered_at` | `timestamptz(6)` | yes | When `identity.seller-registered.v1` was recorded (M4, confirmed). NULL means the 7-day purge may still delete the row |
 | `erased_at` | `timestamptz(6)` | yes | When a seller that was never approved was erased (sellers R-9; migration `20261225185400`). The row stays because `access_decisions` is append-only and points at it (RESTRICT); it holds ids, codes and instants only. CHECK `seller_access_erased_check`: set only with `registered_at` set and `state` `pending` or `rejected` |
 | `version`, `created_at` | | no | C5 |
@@ -640,8 +642,8 @@ subject key (D 11.3); `basis_id uuid` nullable (C4; the submission id of `seller
   of the brief as far as a constraint can carry it. "Non-empty" is the domain's.
 - Append-only by privilege: `INSERT` and `SELECT` only (H6). The tamper-evident trace is the audit
   row, which holds the decision id (D 10.1). Destroying the seller's key makes every reason
-  unreadable while the rows stay. No other decision kind: "allow another application" is not in
-  Phase 2 (M8).
+  unreadable while the rows stay. No other decision kind: "allow one more application" is not a
+  decision and has its own table (3.17).
 - Status page and admin screens (latest decision of a seller): `(market_id, seller_id,
   decided_at)`, `access_decisions_market_id_seller_id_decided_at_idx`. Ties on `decided_at` are
   broken by `id` (UUID v7, so creation order): the latest is the greatest id (Mohammad ask 2,
@@ -716,6 +718,19 @@ What makes a Google One Tap credential and the confirm step work once. Columns: 
 Rows are added and deleted, never changed (no UPDATE grant). In PostgreSQL and not in Redis: the mark must commit or
 roll back with the session. One table for both, because both are a hash that works once and ends.
 
+### 3.17 `identity.reapply_allowances` (sellers R-7, seller sign-up PR 2.3b, 27 Dec 2026)
+
+Who allowed a seller past the re-application limit one more application, when and why. Columns: `id`, `market_id`,
+`tenant_id`, `seller_id` (FK to `seller_access`, RESTRICT), `reason_ciphertext` (sealed with the seller's subject key,
+as in 3.11), `allowed_by_account_id` (C4), `allowed_at`. Index `(market_id, seller_id, allowed_at)`: the list on the
+admin seller page, the last activity the purge of abandoned applications asks for, and the RESTRICT check.
+
+- A table of its own and not a fifth kind in `access_decisions`: the seller stays `rejected`, so "the latest decision"
+  must stay the rejection with its reason, and a node of the release before would meet a kind it does not know.
+- Whether an extra application is open is the flag `seller_access.extra_reapply` (3.9), not a count of these rows: the
+  lists filter on it beside `reapply_count`, on one row and without a comparison of two columns.
+- Append-only by privilege. The rows of an erased seller stay with its decisions; the key of the reasons is destroyed.
+
 ## 4. What is never stored
 
 | Never in the database | Instead |
@@ -728,7 +743,7 @@ roll back with the session. One table for both, because both are a hash that wor
 | A client address anywhere but `sign_in_records.origin` (full address, 90 days: H3) | Keyed hashes in throttle keys (the IPv4 address or the IPv6 /64, HF3). No address on sessions, links, invitations or audit rows. No raw User-Agent anywhere; the only device data is the coarse `<browser>.<system>` label on `sessions.device` and `sign_in_records.device` (fixed lists, pattern CHECK) |
 | The throttle secret | Stack configuration: 32 random bytes, required at boot, never logged (H4) |
 | Roles, permission keys or seller state on a session | Read on every request (R4) |
-| The reject or suspend reason in clear, or outside `access_decisions` | Ciphertext; the decision id in audit rows and events |
+| The reject or suspend reason in clear, or outside `access_decisions`; the reason of one more application in clear, or outside `reapply_allowances` | Ciphertext; the decision id in audit rows and events |
 | Personal data in `outbox`, `event_delivery`, `inbox` | Ids, codes and permission keys (P 5.3) |
 | An invited address after the invitation was accepted or revoked | NULL by CHECK (3.10) |
 
@@ -846,6 +861,7 @@ function and gets no grant.
 | `identity.inbox` | `SELECT, INSERT` | `DELETE` arrives with the prune job |
 | `identity.sign_in_records` | `SELECT, INSERT, DELETE` | Append-only with retention |
 | `identity.access_decisions` | `SELECT, INSERT` | Append-only |
+| `identity.reapply_allowances` | `SELECT, INSERT` | Append-only |
 | `identity.external_identities` | `SELECT, INSERT` | Written once; removed only by the cascade from its account |
 | `identity.sign_up_sources` | `SELECT, INSERT, DELETE`, `UPDATE (source, arm, created_day)` | Replaced or removed when an unconfirmed account is signed up again; deleted by the roll-up and the purge |
 | `identity.seller_sign_up_journeys` | `SELECT, INSERT, DELETE`, `UPDATE (request_id, email_proven_at, seller_id, had_account)` | When it started is written once; deleted by the purge |
@@ -980,7 +996,7 @@ measured; at these row counts every table is far below the point where partition
 | `outbox` | A few events per account plus admin actions: 10⁵ to 10⁶ a year | Kept (P 6.5); pruning or partitioning is decided at 10⁶ rows |
 | `event_delivery`, `inbox` | The mail-causing events times their subscribers | The platform prune job, before the first deployed environment (P 7) |
 | `subject_keys` | Accounts plus sellers plus one tombstone per purged sign-up | None in Phase 2 (A7; revisited before the first deployed environment); sign-up is rate-limited per origin |
-| `seller_access`, memberships, roles, keys, assignments, `access_decisions` | 10² to 10⁴ | None needed |
+| `seller_access`, memberships, roles, keys, assignments, `access_decisions`, `reapply_allowances` | 10² to 10⁴ | None needed |
 
 | Job (PN4) | Per hosted Market, each statement with `market_id` at the top level |
 |---|---|

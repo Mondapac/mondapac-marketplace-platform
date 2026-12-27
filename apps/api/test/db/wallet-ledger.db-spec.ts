@@ -1566,9 +1566,12 @@ describe.each(TEST_MARKETS)('wallet ledger in market %s (database)', (code) => {
         holdLot(bk, hold, w.lot, 10n),
       ];
       expect(await probe(place)).toBe('allowed');
-      // The hold row written inside a savepoint carries the subtransaction id, not the
-      // transaction's, so the "same transaction" test fails closed.
-      expect(await probe([['SAVEPOINT unit', []], ...place])).toBe(RESTRICT);
+      // A row written inside a savepoint carries the subtransaction id, not the transaction's, so
+      // the "same transaction" test fails closed: for the journal of a posting, and for the hold.
+      expect(await probe([['SAVEPOINT unit', []], ...place])).toBe(CHECK);
+      expect(await probe([...place.slice(0, 3), ['SAVEPOINT unit', []], ...place.slice(3)])).toBe(
+        RESTRICT,
+      );
       expect(await probe([...place.slice(0, 4), ['SAVEPOINT unit', []], place[4]!])).toBe(
         'allowed',
       );

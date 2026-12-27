@@ -1037,6 +1037,14 @@
     }
   },
   {
+    "type": "identity.seller-access-reapply-allowed.v1",
+    "aggregateType": "seller-access",
+    "fields": {
+      "sellerId": "id",
+      "allowanceId": "id"
+    }
+  },
+  {
     "type": "identity.seller-access-reapplied.v1",
     "aggregateType": "seller-access",
     "fields": {
@@ -1490,6 +1498,15 @@
     }
   },
   {
+    "type": "reviews.review-disputed-for-author.v1",
+    "aggregateType": "review-author-dispute",
+    "fields": {
+      "reviewId": "id",
+      "productId": "id",
+      "accountId": "id"
+    }
+  },
+  {
     "type": "reviews.review-update-for-author.v1",
     "aggregateType": "review-author-update",
     "fields": {
@@ -1610,6 +1627,13 @@
   {
     "type": "sellers.tax-registration-recorded.v1",
     "aggregateType": "seller-tax-profile",
+    "fields": {
+      "sellerId": "id"
+    }
+  },
+  {
+    "type": "sellers.tax-registration-differs.v1",
+    "aggregateType": "tax-registration-difference",
     "fields": {
       "sellerId": "id"
     }
@@ -1879,6 +1903,13 @@
     "aggregateType": "wallet-reconcile",
     "fields": {
       "mismatches": "integer"
+    }
+  },
+  {
+    "type": "wallet.credit-settled.v1",
+    "aggregateType": "credit-settlement",
+    "fields": {
+      "settlementId": "id"
     }
   },
   {

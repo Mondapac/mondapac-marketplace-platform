@@ -172,6 +172,7 @@
     "mega-menus": "Mega menus",
     "footer": "Footer",
     "seller-requests": "Seller requests",
+    "tax-checks": "GST checks",
     "blog": "Blog",
     "settings": "Settings",
     "group": {
@@ -213,7 +214,9 @@
       "tax": "Tax analytics"
     },
     "store-credit": "Store credit",
+    "ledger": "Ledger",
     "disputes": "Disputes",
+    "money-checks": "Money checks",
     "products": "Products",
     "payouts": "Payouts",
     "attributes": "Attributes",
@@ -2340,7 +2343,8 @@
         "disputes-due": "Disputes with a reply due within 24 hours",
         "failed-payouts": "Failed payouts (last 7 days)",
         "payout-holds": "Active payout holds",
-        "payouts-to-approve": "Payouts waiting for approval"
+        "payouts-to-approve": "Payouts waiting for approval",
+        "money-differences": "Open differences from the money checks"
       },
       "ordering": {
         "late-deliveries": "Orders past their delivery promise",
@@ -2358,9 +2362,11 @@
       "sellers": {
         "applications": "Seller applications",
         "health-queue": "Sellers needing a look",
+        "tax-checks": "GST checks",
         "activity-requests": "Business activity change requests"
       },
       "reviews": {
+        "disputed": "Reviews about illness that a seller disputes",
         "held": "Reviews held for a moderator",
         "reported": "Reviews with an open report"
       },
@@ -2380,7 +2386,7 @@
         "seller-referrals": "Seller referrals to review"
       },
       "wallet": {
-        "credit-requests": "Wallet credit requests to decide"
+        "credit-requests": "Store credit requests and settlements to decide"
       },
       "customers": {
         "deletion-requests": "Account deletion requests"
@@ -2997,11 +3003,28 @@
         "activity": "Business activity",
         "submitted": "Submitted",
         "due": "Answer due",
+        "tax-check": "GST check",
         "changed": "Last change",
         "seller-id": "Seller ID",
         "actions": "Actions"
       },
       "late": "Late",
+      "tax-check": {
+        "none": "None open",
+        "seller-says": "Seller: {answer}",
+        "register-says": "Register: {answer}",
+        "answer": {
+          "registered": "Registered",
+          "not-registered": "Not registered",
+          "none": "No answer"
+        },
+        "problem": {
+          "not-active": "Business number not active",
+          "reported": "Seller sent a report"
+        },
+        "settle-by": "Settle by {day}",
+        "overdue": "Overdue"
+      },
       "health": {
         "band": {
           "healthy": "Healthy",
@@ -3036,6 +3059,9 @@
         "not-approved": "No sellers have been turned down.",
         "approved": "No approved sellers yet.",
         "suspended": "No suspended sellers.",
+        "tax-checks": "No open GST checks",
+        "tax-checks-help": "A seller is listed here when the business register gives a different GST answer, or when the business number is not active.",
+        "show-all": "Show all sellers",
         "no-match": "No seller matches",
         "no-match-help": "Change or clear the search and filters to see more sellers."
       },
@@ -3055,6 +3081,7 @@
         "name": {
           "kind": "Submission",
           "outsideArea": "Outside the service area",
+          "taxCheck": "GST check",
           "areaCode": "Service area",
           "activityId": "Business activity",
           "mapStatus": "Map status",
@@ -3070,6 +3097,12 @@
           "identity-change": "Change request"
         },
         "outside-area-yes": "Only outside the area",
+        "tax-check": {
+          "open": "Any open check",
+          "reported": "Report from the seller",
+          "differs": "Different answer in the register",
+          "not-active": "Business number not active"
+        },
         "activity-none": "No business activity",
         "map-status": {
           "any": "Any status",
@@ -3104,11 +3137,16 @@
         "order": "Order",
         "field": {
           "queue": "List order",
-          "name": "Store name"
+          "name": "Store name",
+          "tax-due": "Urgency"
         },
         "due": {
           "first": "Answer due soonest first",
           "second": "Answer due latest first"
+        },
+        "settle": {
+          "first": "Most urgent first",
+          "second": "Least urgent first"
         },
         "newest": {
           "first": "Newest first",
@@ -3340,7 +3378,11 @@
         "body": "Try again in a moment."
       },
       "not-given": "Not given",
-      "outside-area": "Outside every area now"
+      "outside-area": "Outside every area now",
+      "business-name": {
+        "from-register": "Filled from the register",
+        "deleted": "Deleted, because the register withdrew it"
+      }
     },
     "decision": {
       "title": "Decision",
@@ -3508,6 +3550,21 @@
         "invalid": "Check the values and try again.",
         "unavailable": "The change could not be sent. Try again later.",
         "unknown": "Something went wrong. Try again."
+      }
+    },
+    "reapply": {
+      "action": "Allow one more application",
+      "title": "Allow one more application?",
+      "body": "The owner can submit again and is emailed.",
+      "reason": "Note for other admins",
+      "reason-help": "Say why this seller gets one more chance. The seller never sees this note.",
+      "confirm": "Allow",
+      "done": "The seller can apply once more. The owner is emailed.",
+      "error": {
+        "reason-required": "Say why this seller may apply once more.",
+        "reason-invalid": "Write a note of 1 to 2000 characters, without control or direction-formatting characters.",
+        "wrong-state": "This seller can already apply again, or its status changed after the page was opened.",
+        "denied": "Your role can't allow one more application."
       }
     },
     "orphaned": {
@@ -4287,6 +4344,11 @@
         "by-system": "by the system",
         "an-admin": "an admin",
         "truncated": "Only the latest decisions are shown."
+      },
+      "allowances": {
+        "title": "Extra applications",
+        "by": "Allowed by {name}",
+        "erased": "The note was erased."
       }
     },
     "store-hours": {
@@ -4462,6 +4524,11 @@
         "until-other": "A Platform Administrator has to settle this by {date}.",
         "late-other": "This was due by {date}. A Platform Administrator has to settle this."
       },
+      "not-active": {
+        "title": "Business number not active",
+        "not-found": "The business register doesn't know this number. Ask the seller by email what happened to it.",
+        "cancelled": "The business register says that this number was cancelled. Ask the seller by email what happened to it."
+      },
       "checked": {
         "done": "The register was checked.",
         "unavailable": "The register couldn't be reached. The last result stays. Try again later."
@@ -4517,7 +4584,8 @@
         "confirm-differs": "The answer \"{status}\" counts as confirmed, even though the business register differs.",
         "orders": "{count, plural, =0 {No paid orders were placed in the changed time.} one {# paid order was placed in the changed time. It stays as it is.} other {# paid orders were placed in the changed time. They stay as they are.}}",
         "old-stays": "The old entry stays in the list, marked as corrected.",
-        "register-differs": "After this change, the business register still gives a different answer for today's status."
+        "register-differs": "After this change, the business register still gives a different answer for today's status.",
+        "closes-report": "This also closes the seller's open report as not accepted."
       },
       "code-note": "You'll be asked for a code from your authenticator app.",
       "cancel": "Cancel",
@@ -4574,10 +4642,58 @@
         "unavailable": "The service can't be reached. Try again later.",
         "unknown": "Something went wrong. Try again.",
         "file-protected": "This PDF has a password. Save it without one and add it again.",
-        "second-admin-no-step": "A second admin is required for tax changes, and this page has no second step yet. Nothing was saved. While that rule is on, a seller's GST details cannot be changed here."
+        "second-admin-no-step": "A second admin is required for tax changes, and this page has no second step yet. Nothing was saved. While that rule is on, a seller's GST details cannot be changed here.",
+        "report-closed": "This report is not open anymore. Reload the page to see what happened to it."
       },
       "status-from": "{status} from {date}",
-      "change-before": "Before: {status}"
+      "change-before": "Before: {status}",
+      "report": {
+        "title": "The seller sent a GST report",
+        "says": "It says: {status}. Sent {sent}.",
+        "says-from": "It says: {status} from {date}. Sent {sent}.",
+        "body": "The report changes nothing by itself. If the seller emailed a document that shows it, review it and add the document as evidence. If not, turn it down.",
+        "body-other": "The report changes nothing by itself. A Platform Administrator has to settle it.",
+        "review": "Review report",
+        "turn-down": "Turn down",
+        "turned-down": "Report turned down",
+        "dialog": "Turn down the seller's report",
+        "dialog-body": "The GST status stays as it is. The seller reads the reason in the seller panel and can send a new report.",
+        "why": "Reason",
+        "why-missing": "Choose a reason.",
+        "refusal": {
+          "no-document": "No document arrived",
+          "document-unclear": "The document doesn't show it clearly",
+          "other-status": "The document shows a different status"
+        },
+        "matched-title": "The seller gave an earlier start date",
+        "matched-body": "The business register agreed with this report, so the status counts from the day it agreed. If a document shows the earlier date, fix the start date. Placed orders stay as they are.",
+        "fix": "Fix start date"
+      }
+    },
+    "register-name": {
+      "title": "Name from the register",
+      "body": "The seller confirmed the business name the register holds. That doesn't prove that they control the business. If the register withdraws the name, delete it here.",
+      "delete": "Delete the registered name",
+      "done": "The registered name was deleted.",
+      "done-withdrawn": "The registered name was deleted, and the application went back to the seller.",
+      "confirm": {
+        "title": "Delete the registered name?",
+        "title-named": "Delete the registered name “{name}”?",
+        "type": "Type the name to confirm",
+        "body": "The name is deleted from the seller's details and from every application that holds it. A name the seller typed stays. You can't undo this. An approved seller is left with no business name and can't add one yet: ask them for the name first and keep it with the case.",
+        "waiting": "The application that waits for a decision goes back to the seller, who enters a name and sends it again. Mondapac doesn't email them about this, so tell them what to do.",
+        "cancel": "Cancel"
+      },
+      "error": {
+        "gone": "No name from the register is stored for this seller any more.",
+        "in-progress": "A decision on this application is being settled. Try again in a minute.",
+        "changed": "The seller changed their details meanwhile. Try again.",
+        "not-found": "This seller no longer exists.",
+        "denied": "You don't have access to delete this name.",
+        "csrf": "Your session could not be checked. Reload the page and try again.",
+        "unavailable": "The name could not be deleted. Try again later.",
+        "unknown": "Something went wrong. Try again."
+      }
     }
   },
   "certificates": {
@@ -16113,7 +16229,8 @@
         "sign-out": "Sign out everywhere…",
         "edit-email": "Edit email…",
         "change-pending-email": "Change pending email…",
-        "email-pending": "Pending new email"
+        "email-pending": "Pending new email",
+        "settle-credit": "Settle store credit…"
       },
       "overview": {
         "figures": "Customer figures",
@@ -16174,13 +16291,16 @@
             "expiry": "Expired",
             "reversal": "Reversed",
             "hold": "Held",
-            "release": "Released"
+            "release": "Released",
+            "settle": "Settled"
           },
           "reason": {
             "goodwill": "Goodwill",
             "service-recovery": "Service recovery",
             "promotion": "Promotion",
-            "correction": "Correction"
+            "correction": "Correction",
+            "credit-given-up": "Given up by the customer",
+            "credit-paid-back": "Paid back to the customer"
           }
         },
         "credits": {
@@ -16463,7 +16583,8 @@
       "deleted": {
         "title": "Account deleted",
         "body": "This customer’s account was deleted on {date}. Nothing else about it is kept."
-      }
+      },
+      "settled": "Store credit settled. The balance is now zero."
     },
     "groups": {
       "title": "Customer groups",
@@ -17858,7 +17979,10 @@
       "pending-on": "The account will be deleted on {date}. You can cancel the request until then.",
       "pending-undated": "The account will be deleted after the waiting period. You can cancel the request until then.",
       "executing": "The account is being deleted now. The request can't be cancelled.",
-      "cancel-request": "Cancel deletion request…"
+      "cancel-request": "Cancel deletion request…",
+      "settle-credit": "Settle store credit…",
+      "settle-credit-who": "An admin who can settle store credit can clear the balance.",
+      "credit-settled": "Store credit settled. The account is not deleted yet. To delete it, start the deletion again."
     },
     "error": {
       "invalid": "Enter a reason of 1 to 500 characters, without < or >.",
@@ -18566,6 +18690,9 @@
         "market-commission": {
           "schedule": "schedule this commission change",
           "cancel": "cancel this commission change"
+        },
+        "money-check": {
+          "close": "close a money difference"
         }
       },
       "tax": {
@@ -18588,7 +18715,8 @@
         },
         "credit": {
           "issue": "issue store credit",
-          "approve": "decide a credit request"
+          "approve": "decide a credit request",
+          "settle": "settle a customer's store credit"
         },
         "limit": {
           "change": "change this store credit limit or time",
@@ -19137,7 +19265,27 @@
       "unavailable-decide": "We could not complete this. Try again.",
       "unknown": "Something went wrong. Try again, or ask the team if it keeps happening.",
       "cap-exceeded-decide": "The customer's wallet no longer has room for this amount.",
-      "currency-unsupported": "This wallet's currency is not supported here, so credit cannot be issued."
+      "currency-unsupported": "This wallet's currency is not supported here, so credit cannot be issued.",
+      "balance-changed": "The balance changed, so nothing was settled. Check the new amounts. If you already paid money back, compare it with the new amount before you confirm again.",
+      "credit-held": "Some credit is set aside for an order, so nothing was settled.",
+      "settlement-pending": "A settlement for this customer already waits for a second admin.",
+      "payment-reference-used": "This payment reference was already used for another settlement. Check the reference.",
+      "settlement-not-found": "This settlement no longer exists.",
+      "settlement-decided": "Someone already decided this settlement.",
+      "settlement-expired": "This settlement expired, so it can no longer be decided. The credit is still in the wallet.",
+      "settlement-was-rejected": "A second admin rejected this settlement, so nothing was settled. Ask them why before you ask again.",
+      "settlement-was-expired": "This settlement expired before a second admin decided, so nothing was settled. You can ask again.",
+      "customer-not-found-settle": "This customer's account is disabled or gone, so nothing was settled. They would not get the email about it. Enable the account first.",
+      "customer-not-found-settle-decide": "This customer's account is disabled or gone, so nothing was settled. They would not get the email about it. Reject the settlement, or enable the account first.",
+      "balance-changed-settle-decide": "The customer's balance changed after this was asked for, so nothing was settled. Reject it with the reason “Wrong details” and tell the admin who asked to ask again.",
+      "approver-is-requester-settle-decide": "You asked for this settlement. A different admin has to decide it.",
+      "account-not-active-settle": "This customer's wallet is not active, so nothing was settled. Ask a Platform Administrator.",
+      "validation-settle": "Check the details and try again.",
+      "denied-settle": "You cannot settle store credit. Your account may lack permission, or you may be acting as a seller.",
+      "unavailable-settle": "We could not confirm this. Select Settle again: the same credit is never settled twice.",
+      "validation-settle-decide": "Choose a reason.",
+      "denied-settle-decide": "You cannot decide settlements. Your account may lack permission, or you may be acting as a seller.",
+      "unavailable-settle-decide": "We could not confirm this. Check whether the settlement is still in the list, then try again."
     },
     "queue": {
       "tab": {},
@@ -19165,11 +19313,11 @@
         },
         "admin-issue-cap": {
           "name": "Most credit an admin gives alone, each time",
-          "help": "A larger credit needs a second admin. At zero, every credit does."
+          "help": "A larger credit needs a second admin, and so does settling more credit from refunds. At zero, every one does."
         },
         "admin-daily-cap": {
           "name": "Most credit an admin gives alone, each day",
-          "help": "Anything over it that day needs a second admin."
+          "help": "Anything over it that day needs a second admin. Settled credit is counted on its own, with the same limit."
         },
         "request-expiry-days": {
           "name": "Time to decide a credit request",
@@ -19183,6 +19331,103 @@
           "name": "Confirm spending above",
           "help": "A customer who spends more store credit than this in 24 hours confirms it with a code. At zero, every time. Counts only where customers can pay with store credit."
         }
+      }
+    },
+    "settle": {
+      "title": "Settle the store credit of {name}",
+      "body": "This removes all of this customer's store credit for good. Use it only when they want their account deleted and cannot spend the credit. No money is sent from here.",
+      "over-cap": "This is above the limit for one admin. A second admin must approve it. Until then the credit stays in the wallet and the customer can still spend it.",
+      "promo": "Promotional credit (given up)",
+      "refund": "Credit from refunds",
+      "outcome": {
+        "legend": "What happens to the {amount} from refunds?",
+        "note": "This is the customer's own money.",
+        "paid-back": "I have paid it back to the customer",
+        "paid-back-help": "I sent {amount} outside this page. I will enter the payment reference.",
+        "given-up": "The customer gives it up",
+        "given-up-help": "The customer loses {amount} of their own money. Nothing is paid back."
+      },
+      "reference": {
+        "label": "Payment reference",
+        "help": "The reference of the payment you made. Never a card or bank account number, a name, phone or email."
+      },
+      "ticket": {
+        "label": "Support ticket",
+        "help": "The ticket where the customer agreed. Example: SUP-1042. No name, phone or email."
+      },
+      "agreed": "The customer agreed to this in the ticket, and I understand it can't be undone.",
+      "agreed-given-up": "The customer agreed in the ticket to give up {amount} of their own money, and I understand it can't be undone.",
+      "confirm": "Settle {amount}",
+      "ask": "Ask to settle {amount}",
+      "waits": {
+        "title": "Sent for approval",
+        "body": "Nothing is settled yet. Another admin must check it and approve it.",
+        "expires": "It expires {when} if nobody decides."
+      },
+      "error": {
+        "outcome": "Choose whether the money was paid back or the customer gives it up.",
+        "reference": "Enter 3 to 64 letters, numbers or . _ # / - with at least one letter, such as re_3Nx9. Never a card or account number.",
+        "ticket": "Enter a ticket reference such as SUP-1042."
+      },
+      "stopped": {
+        "waits": "A settlement for this customer already waits for a second admin.",
+        "held": "Some credit is set aside for an order. Finish or cancel that order first, then settle the rest.",
+        "nothing": "There is no store credit left to settle.",
+        "account": "This customer's wallet is not active, so it cannot be settled here. Ask a Platform Administrator.",
+        "currency": "This wallet's currency is not supported here, so it cannot be settled. Ask a Platform Administrator."
+      }
+    },
+    "settlements": {
+      "title": "Settlements to approve",
+      "intro": "An admin asked to remove all the store credit of each of these customers, so that their account can be deleted. Nothing is removed until a second admin approves it.",
+      "row-name": "settlement of {amount} for {customer}",
+      "own": "You asked for one or more of these. A different admin has to decide them.",
+      "view-only": "You can see these settlements but not decide them. That needs the permission to approve store credit.",
+      "empty": "No settlements are waiting.",
+      "more": "More settlements are waiting. They show here once these are decided.",
+      "waiting": "{count, plural, one {# settlement of store credit waits} other {# settlements of store credit wait}} for a second admin.",
+      "waiting-more": "More than {count} settlements of store credit wait for a second admin.",
+      "open": "See settlements",
+      "col": {
+        "total": "Credit to remove",
+        "refund": "Credit from refunds",
+        "ticket": "Support ticket",
+        "expires": "Expires"
+      },
+      "outcome": {
+        "paid-back": "{amount} reported as paid back",
+        "given-up": "{amount} given up by the customer"
+      },
+      "approval-reason": {
+        "issue-cap": "The credit from refunds is above the limit for one admin",
+        "daily-cap": "Above the daily limit of the admin who asked"
+      },
+      "approve": {
+        "title": "Approve the settlement of {amount} for {customer}?",
+        "body": "All of this customer's store credit will be removed now. You cannot undo this.",
+        "check": "Before you approve, open the ticket and check that the customer agreed.",
+        "check-paid-back": "Before you approve, open the ticket and check that the customer agreed. Then find the payment and check that {amount} really went to this customer.",
+        "check-given-up": "Before you approve, open the ticket and check that the customer agreed to give up {amount} of their own money.",
+        "type-to-confirm": "Type the settlement ID {id} to confirm",
+        "step-up-note": "Next, you will be asked for your two-step code.",
+        "confirm": "Approve settlement"
+      },
+      "reject": {
+        "title": "Reject the settlement of {amount} for {customer}?",
+        "body": "The credit stays in the customer's wallet. Your reason is recorded with the decision.",
+        "paid-back": "The admin who asked says this money was already paid back. If that is true, the customer now has it twice: tell that admin.",
+        "confirm": "Reject settlement"
+      },
+      "reject-reason": {
+        "no-agreement": "The customer did not agree",
+        "payment-not-found": "The payment was not found",
+        "wrong-details": "Wrong details",
+        "duplicate": "Duplicate",
+        "policy": "Against policy"
+      },
+      "notice": {
+        "approve": "Settlement approved. The store credit was removed.",
+        "reject": "Settlement rejected. The store credit stays in the wallet."
       }
     }
   },
@@ -19479,6 +19724,397 @@
     "empty": {},
     "col": {}
   },
+  "ledger": {
+    "title": "Ledger",
+    "footnote": "Every ledger row of every seller. Read only.",
+    "no-access": "You do not have access to the ledger.",
+    "back-home": "Back to the dashboard",
+    "kind-unknown": "Unknown kind: {kind}",
+    "direction-unknown": "Credit or debit not known",
+    "unnamed": "Seller {id}",
+    "order-ref": "Order {id}",
+    "col": {
+      "seller": "Seller"
+    },
+    "search": {
+      "label": "Search",
+      "placeholder": "Store name, order reference or ID",
+      "placeholder-store": "Store name or ID",
+      "help": "A store name (2 characters or more), an order reference such as MP-7K3D-9QXA, or a full order ID or seller order ID.",
+      "help-store": "A store name (2 characters or more), or a full order ID or seller order ID.",
+      "too-short": "Type at least {min} characters, an order reference, or a full order ID or seller order ID.",
+      "too-short-store": "Type at least {min} characters, or a full order ID or seller order ID."
+    },
+    "chip-id": "Order or seller order ID is {text}",
+    "chip-reference": "Order reference is {text}",
+    "chip-store": "Store contains \"{text}\"",
+    "chip-seller": "Seller is {name}",
+    "filter-seller": "Seller",
+    "actions": {
+      "open-order": "Open order",
+      "open-seller": "Open seller",
+      "only-seller": "Show only this seller"
+    },
+    "all-dates": "Showing all dates, newest first. For page numbers and other sorts, filter by date, show one seller, or search a full order reference or ID.",
+    "error": {
+      "too-broad": "The search matched too many stores. Type more of the store name.",
+      "search-unavailable": "The search can't be run right now. Try again, or clear the search."
+    },
+    "empty": {
+      "none": "No ledger rows yet",
+      "none-help": "They appear when orders are paid.",
+      "dates-help": "Only rows from the chosen dates are searched.",
+      "show-all-dates": "Show all dates",
+      "narrow": "Choose dates, one seller or one order",
+      "narrow-help": "A search by store name, or a filter by kind or amount, needs a date filter, one seller or one order.",
+      "last-30-days": "Show the last 30 days"
+    }
+  },
+  "money-checks": {
+    "title": "Money checks",
+    "checks": "Checks",
+    "differences": "Differences",
+    "no-access-title": "No access",
+    "no-access": "You do not have access to the money checks.",
+    "not-found-title": "Difference not found",
+    "not-found": "This difference does not exist, or it belongs to another market.",
+    "back-home": "Back to the dashboard",
+    "you": "You",
+    "another-admin": "Another admin ({id})",
+    "unnamed": "Seller {id}",
+    "no-seller": "No seller",
+    "no-stripe-object": "None",
+    "not-closed": "Not closed",
+    "no-amount": "No single amount",
+    "never-run": "Never",
+    "today": "Today, {time}",
+    "error": {
+      "checks": "The checks could not be loaded. Try again.",
+      "checks-stale": "The checks could not be refreshed. They may be out of date.",
+      "unavailable": "This difference could not be loaded. Try again."
+    },
+    "col": {
+      "check": "Check",
+      "compares": "Compares",
+      "last-run": "Last run",
+      "result": "Result"
+    },
+    "check": {
+      "buyer-payments": {
+        "name": "Buyer payments",
+        "compares": "Paid orders with the money Stripe charged"
+      },
+      "refunds": {
+        "name": "Refunds",
+        "compares": "Our refunds with Stripe refunds"
+      },
+      "seller-transfers": {
+        "name": "Seller transfers",
+        "compares": "Payouts with Stripe transfers"
+      },
+      "stripe-fees": {
+        "name": "Stripe fees",
+        "compares": "Stored fees with Stripe fees"
+      },
+      "seller-ledger": {
+        "name": "Seller ledger",
+        "compares": "Seller balances and payouts with our main books"
+      },
+      "store-credit": {
+        "name": "Store credit",
+        "compares": "Wallet balances with the credit history"
+      },
+      "commission-rewards": {
+        "name": "Commission rewards",
+        "compares": "Rewards given with their records"
+      },
+      "unknown": {
+        "name": "Unknown check",
+        "compares": "-"
+      }
+    },
+    "result": {
+      "match": "Match",
+      "not-run": "Not run",
+      "differences": "{count, plural, one {# difference} other {# differences}}",
+      "differences-amount": "{count, plural, one {# difference} other {# differences}}, {amount}",
+      "days-missing": "{count, plural, one {# day not checked} other {# days not checked}}",
+      "truncated": "There were more differences than the list holds.",
+      "missing-note": "Older days are still waiting. We try them again every hour.",
+      "lost-note": "{count, plural, one {# of them is} other {# of them are}} too old for this check. Compare by hand in the Stripe Dashboard.",
+      "show": "Show {check}: {result}"
+    },
+    "not-run": {
+      "no-key": "No Stripe key is set. Tell support.",
+      "live-mode": "The checks read Stripe in test mode only.",
+      "provider-unavailable": "Stripe did not answer. We try again every hour.",
+      "books-unavailable": "Our own records could not be read. We try again every hour.",
+      "too-many": "There was too much to compare in one night. Tell support.",
+      "out-of-time": "The night was too short. We go on in the next hour.",
+      "not-started": "Last night's check has not run.",
+      "unknown": "The reason is not known. Tell support."
+    },
+    "state": {
+      "none": "None",
+      "pending": "Pending",
+      "reserved": "Reserved",
+      "authorised": "Authorised",
+      "captured": "Paid",
+      "succeeded": "Succeeded",
+      "failed": "Failed",
+      "voided": "Voided",
+      "canceled": "Cancelled",
+      "sending": "Being sent",
+      "executed": "Sent",
+      "refused": "Refused",
+      "abandoned": "Given up",
+      "awaiting-approval": "Waiting for approval",
+      "queued": "Queued",
+      "approved": "Approved",
+      "instructing": "Being sent",
+      "instructed": "Sent to Stripe",
+      "paid": "Paid",
+      "not-sent": "Not sent",
+      "settled-by-netting": "Settled without a transfer",
+      "unknown": "Unknown"
+    },
+    "status": {
+      "open": "Open",
+      "cleared": "Cleared",
+      "closed": "Closed",
+      "unknown": "Unknown"
+    },
+    "kind": {
+      "only-at-stripe": "Only at Stripe",
+      "only-here": "Missing at Stripe",
+      "amount": "Different amounts",
+      "currency": "Different currencies",
+      "state": "Different states",
+      "account": "Sent to another account",
+      "reversed": "Taken back at Stripe",
+      "market": "Belongs to another market",
+      "reference": "Different reference",
+      "unreadable": "Stripe record not readable",
+      "payout-state": "Payout and transfer differ",
+      "payout-amount": "Payout and transfer amounts differ",
+      "payout-reversed": "Transfer taken back",
+      "order-paid": "Order paid out differs from the ledger",
+      "journal-payable": "Payout differs from the journal",
+      "journal-transit": "Money in transit differs",
+      "journal-cash": "Cash paid out differs",
+      "credit-postings": "Balance differs from the credit book",
+      "credit-lots": "Balance differs from its credits",
+      "credit-held": "Held credit differs",
+      "credit-holds-account": "Total held credit differs",
+      "credit-journal": "Credit entry does not add up",
+      "reward-entries": "Reward differs from its entries",
+      "unknown": "Difference"
+    },
+    "subject": {
+      "order": "Order {id}",
+      "refund": "Refund {id}",
+      "payout": "Payout {id}",
+      "fee": "Fee {id}",
+      "stripe-object": "Stripe {id}",
+      "seller-order": "Seller order {id}",
+      "wallet-account": "Wallet {id}",
+      "wallet-journal": "Credit entry {id}",
+      "commission-reward": "Commission reward {id}",
+      "unknown": "Record {id}"
+    },
+    "side": {
+      "stripe": {
+        "ours": "Our record",
+        "other": "Stripe"
+      },
+      "payout": {
+        "ours": "Payout",
+        "other": "Transfer at Stripe"
+      },
+      "journal": {
+        "ours": "Payout",
+        "other": "Main journal"
+      },
+      "order-paid": {
+        "ours": "Seller ledger",
+        "other": "Paid out"
+      },
+      "credit-postings": {
+        "ours": "Balance",
+        "other": "Credit book"
+      },
+      "credit-lots": {
+        "ours": "Balance",
+        "other": "Credits left"
+      },
+      "credit-held": {
+        "ours": "Held balance",
+        "other": "Open holds"
+      },
+      "credit-holds-account": {
+        "ours": "Open holds",
+        "other": "Credit book"
+      },
+      "credit-journal": {
+        "ours": "Should add up to",
+        "other": "Adds up to"
+      },
+      "reward-entries": {
+        "ours": "Reward given",
+        "other": "Its entries"
+      },
+      "unknown": {
+        "ours": "First record",
+        "other": "Second record"
+      }
+    },
+    "detail": {
+      "page-title": "Difference",
+      "records": "The two records",
+      "not-there": "Not there",
+      "state": "State: {state}",
+      "amount": "Difference",
+      "summary": "Summary",
+      "check": "Check",
+      "about": "About",
+      "order": "Order",
+      "stripe-object": "Stripe ID",
+      "seller": "Seller",
+      "found": "Found",
+      "last-found": "Last seen",
+      "cleared": "Cleared",
+      "close": "Close difference",
+      "holds": "Payouts on hold",
+      "holds-note": "These payout holds came from this difference. Closing it does not release a hold. Release it on the seller's page.",
+      "held": "On hold",
+      "released": "Released {when}",
+      "closed": "Closed",
+      "reason": "Reason",
+      "closed-by": "Closed by",
+      "closed-at": "Closed on"
+    },
+    "close": {
+      "title": "Close this difference?",
+      "reason-label": "Reason",
+      "placeholder": "Choose a reason",
+      "help": "Choose a reason.",
+      "cancel": "Cancel",
+      "done-button": "Done",
+      "submit": "Close difference",
+      "effect": "Closing says that you know the cause. It changes no amount and releases no payout hold. We will not report the same two figures again.",
+      "final": "You cannot open it again. If the figures change, you get a new difference.",
+      "reason": {
+        "books-corrected": "Our records were corrected",
+        "stripe-corrected": "It was corrected at Stripe",
+        "money-recovered": "The money was recovered",
+        "expected": "Expected, nothing is wrong",
+        "test-data": "Test data",
+        "unknown": "Other"
+      },
+      "done": "Difference closed.",
+      "done-stale": "Difference closed. The page could not refresh; reload it to see the latest.",
+      "error": {
+        "not-open": "This difference is no longer open. The page shows the latest.",
+        "not-found": "This difference no longer exists.",
+        "unknown": "The difference could not be closed. Try again."
+      }
+    },
+    "list": {
+      "views": "Filter by status",
+      "loading": "Loading differences",
+      "view": {
+        "open": "Open",
+        "closed": "Closed",
+        "cleared": "Cleared",
+        "all": "All"
+      },
+      "col": {
+        "what": "Difference",
+        "status": "Status",
+        "check": "Check",
+        "amount": "Amount",
+        "found": "Found",
+        "seller": "Seller",
+        "stripe-object": "Stripe ID",
+        "last-found": "Last seen",
+        "close-reason": "Closed because",
+        "actions": "Actions"
+      },
+      "row-name": "{kind}, {subject}",
+      "search": {
+        "label": "Search",
+        "placeholder": "Store name or ID",
+        "help": "A store name (2 characters or more), or a full ID: of an order, a payout or a refund, or one from Stripe such as tr_1Abc.",
+        "too-short": "Type at least {min} characters, or a full ID."
+      },
+      "chip-id": "ID is {text}",
+      "chip-store": "Store contains \"{text}\"",
+      "chip-seller": "Seller is {name}",
+      "search-capped": "The search matched too many stores, so not every difference of them is listed. Type more of the store name.",
+      "filter": {
+        "title": "Filter differences",
+        "name": {
+          "check": "Check",
+          "found": "Found"
+        }
+      },
+      "sort": {
+        "by": "Sort by",
+        "order": "Order",
+        "field": {
+          "found": "Found",
+          "last-found": "Last seen"
+        },
+        "found": {
+          "first": "Newest first",
+          "second": "Oldest first"
+        },
+        "last-found": {
+          "first": "Most recent first",
+          "second": "Least recent first"
+        }
+      },
+      "sorted": "Sorted by {field}: {order}",
+      "match": "{count, plural, one {# difference matches} other {# differences match}}",
+      "range": "{from}–{to} of {total} differences",
+      "error": {
+        "unavailable": "The differences could not be loaded.",
+        "refused": "This search can't be run. Change the text or the filters, or clear them."
+      },
+      "empty": {
+        "open": "No open differences",
+        "closed": "No closed differences",
+        "cleared": "No cleared differences",
+        "all": "No differences yet",
+        "open-help": "A check that did not run is not covered. See Result above.",
+        "no-match": "No differences match",
+        "no-match-help": "Try other filters or clear them."
+      },
+      "select": {
+        "page": "Select all differences on this page",
+        "page-short": "Select all on this page",
+        "row": "Select {name}"
+      },
+      "selection": {
+        "selected": "{count, plural, one {# difference selected} other {# differences selected}}",
+        "all": "{count, plural, one {The # matching difference is selected} other {All # matching differences are selected}}",
+        "all-open": "All matching differences are selected",
+        "select-all": "Select all {count, number} matching",
+        "select-all-open": "Select all matching",
+        "clear": "Clear selection"
+      },
+      "bulk": {
+        "button": "Bulk action",
+        "selected": "{count, plural, one {# difference selected} other {# differences selected}}",
+        "all-open": "All matching differences selected"
+      },
+      "actions": {
+        "for": "Actions for {name}",
+        "open": "Open difference",
+        "close": "Close…"
+      }
+    }
+  },
   "payouts": {
     "title": "Payouts",
     "no-access-title": "No access",
@@ -19490,6 +20126,15 @@
     "today": {
       "line": "Transfers sent today: {total} of {level} alert level.",
       "over": "Above the alert level"
+    },
+    "funding": {
+      "short-title": "{count, plural, one {# payout is} other {# payouts are}} waiting for money in Stripe: {waiting}",
+      "short": "Payouts are sent automatically, longest waiting first, once the balance covers them.",
+      "amounts": "At the last check, {time}: {available} available, {needed} needed for all payouts due, {pending} not yet available.",
+      "unreadable-title": "Stripe balance could not be read. {count, plural, one {# payout is} other {# payouts are}} waiting: {waiting}",
+      "unreadable": "Nothing is sent until the balance can be read. Last tried {time}.",
+      "next-try": "The next try is within 15 minutes.",
+      "stale": "There has been no new check since then. Tell the technical team."
     },
     "footnote": "Amounts are what is transferred to the seller, after any amount kept against what the seller owes.",
     "loading": "Loading payouts",
@@ -19532,7 +20177,7 @@
       "title": "Summary",
       "seller": "Seller",
       "state": "State",
-      "gross": "Seller orders taken",
+      "gross": "Net of all orders",
       "netted": "Kept against what the seller owes",
       "transfer": "Transfer",
       "part": "Part",
@@ -19544,6 +20189,7 @@
     },
     "outcome": {
       "payout-unwound": "Stopped before sending. Nothing was sent.",
+      "balance-too-low": "Not enough money in Stripe. Nothing was sent; the payout is made again.",
       "transfer-failed": "The transfer failed after it was created.",
       "transfer-refused": "The transfer was refused.",
       "voided-hold": "Cancelled because a hold was placed.",
@@ -19553,6 +20199,7 @@
       "voided-second-factor": "Cancelled because the owner's second step could not be confirmed.",
       "voided-limit-changed": "Cancelled because the limit per transfer changed. It is planned again.",
       "voided-account-changed": "Cancelled because the seller account changed after the approval.",
+      "voided-approval-expired": "Cancelled because it was not sent before the approval ended. It is planned again.",
       "voided-split-stopped": "Cancelled because an earlier part was not sent. What is left is planned again.",
       "refused": "Refused by payments ({code})."
     },
@@ -19579,16 +20226,26 @@
       "amount-part": "Approved for this part",
       "total": "Total approved",
       "queued": "This part is approved together with part 1.",
-      "above-limit-reason": "Checked before going above the limit"
+      "above-limit-reason": "Checked before going above the limit",
+      "lasts": "This approval lasts until the seller's next payout day, but never less than 24 hours. If the payout is not sent by then, it must be approved again."
     },
-    "items": {
-      "title": "Seller orders in this payout",
-      "note": "Each line is the seller's net amount for one order when it was taken.",
-      "none": "No seller orders.",
-      "order": "Seller order {id}",
-      "col": {
-        "order": "Order",
-        "share": "Seller's share"
+    "history": {
+      "title": "History",
+      "none": "Nothing is recorded yet.",
+      "approved-by": "Approved by <bdi>{name}</bdi>",
+      "step": {
+        "pending": "Planned",
+        "awaiting-approval": "Planned, waiting for approval",
+        "queued": "Planned, waiting for the part before it",
+        "approved": "The part before it was paid, so this part is next",
+        "instructing": "Sending started",
+        "instructed": "Sent to Stripe",
+        "paid": "Paid",
+        "failed": "Failed",
+        "not-sent": "Not sent",
+        "voided": "Cancelled",
+        "settled-by-netting": "Settled against what the seller owes",
+        "unknown": "Unknown step"
       }
     },
     "approve": {
@@ -20071,6 +20728,17 @@
     "tab": {},
     "empty": {},
     "col": {},
+    "late": {
+      "title": "The transfer arrived after this payout was stopped",
+      "arrived": "{amount} was sent after all. We found out on {when}.",
+      "kept-back": "We get this money back by taking it off the seller's payouts. Do not reverse the transfer in Stripe.",
+      "account-changed": "The seller's payout account changed after we asked for this transfer, so all payouts to this seller are on hold. Find out who got the money before you release the hold. After the release, the money is taken off the seller's payouts.",
+      "account-changed-returned": "The seller's payout account changed after we asked for this transfer, so all payouts to this seller are still on hold. Check the account change before you release the hold.",
+      "returned": "Stripe took back {amount} of it. We do not take that part off the seller's payouts.",
+      "returned-all": "Stripe took all of it back, so the seller owes nothing for it.",
+      "owed": "We owe this seller {amount} in total, not only for this payout, because payouts kept back too much. Do not pay it by hand: it is set against anything the seller owes later.",
+      "outcome": "Stopped as not sent, but the transfer went out after all."
+    },
     "parts": {
       "title": "Parts of this payout",
       "note": "The seller is owed more than one transfer may carry, so the payout goes in parts, one after the other, oldest orders first. One approval covers all parts.",
@@ -20084,6 +20752,146 @@
         "orders": "Orders",
         "transfer": "Transfer"
       }
+    },
+    "orders": {
+      "title": "Orders in this payout",
+      "no-access": "You don't have access to the orders of this payout.",
+      "loading": "Loading orders",
+      "tabs": "Order views",
+      "tab": {
+        "all": "All",
+        "refunded": "With refunds",
+        "other": "With other lines"
+      },
+      "order": "Seller order {id}",
+      "unknown": "Not known",
+      "rate-range": "{from} to {to}",
+      "with-other": "Includes other: {amount}",
+      "col": {
+        "order": "Order",
+        "sales": "Sales",
+        "delivery": "Delivery",
+        "commission": "Commission",
+        "rate": "Commission rate",
+        "refunds": "Refunds",
+        "net": "Net",
+        "other": "Other",
+        "paid": "Paid on",
+        "order-id": "Order ID"
+      },
+      "search": {
+        "label": "Search orders",
+        "placeholder": "Order reference or ID"
+      },
+      "chip-search": "Search: {text}",
+      "filter": {
+        "title": "Filter orders",
+        "name": {
+          "paid": "Paid on",
+          "minAmount": "Net at least",
+          "maxAmount": "Net at most"
+        }
+      },
+      "sort": {
+        "by": "Sort by",
+        "order": "Order",
+        "field": {
+          "paid": "Paid on",
+          "net": "Net",
+          "sales": "Sales",
+          "commission": "Commission",
+          "refunds": "Refunds"
+        },
+        "date": {
+          "first": "Newest first",
+          "second": "Oldest first"
+        },
+        "amount": {
+          "first": "Highest first",
+          "second": "Lowest first"
+        },
+        "charge": {
+          "first": "Largest first",
+          "second": "Smallest first"
+        }
+      },
+      "sorted": "Sorted by {field}, {order}",
+      "match": "{count, plural, one {# order matches} other {# orders match}}",
+      "range": "{from}–{to} of {total}",
+      "too-many": "More than {limit} orders match. Add a search or a filter to see the rest.",
+      "error": {
+        "unavailable": "The orders could not be loaded. Check your connection and try again.",
+        "refused": "The search or filter cannot be used. Type a whole order reference or ID, or change the filter."
+      },
+      "empty": {
+        "title": "No orders here",
+        "body": "No order of this payout is in this view.",
+        "no-match": "No orders match",
+        "no-match-help": "Change the search or the filters, or clear them."
+      },
+      "select": {
+        "page": "Select all orders on this page",
+        "page-short": "Select all on this page",
+        "row": "Select {name}"
+      },
+      "selection": {
+        "selected": "{count, plural, one {# order selected} other {# orders selected}}",
+        "all": "{count, plural, one {The # matching order is selected} other {All # matching orders are selected}}",
+        "all-open": "All matching orders are selected",
+        "select-all": "Select all {count, number} matching",
+        "select-all-open": "Select all matching",
+        "clear": "Clear selection"
+      },
+      "bulk": {
+        "button": "Bulk action",
+        "selected": "{count, plural, one {# order selected} other {# orders selected}}",
+        "all-open": "All matching orders selected",
+        "export": "Export…"
+      },
+      "actions": {
+        "header": "Actions",
+        "for": "Actions for {name}",
+        "open-order": "Open order"
+      },
+      "export": {
+        "title": "Export orders",
+        "body": "The file holds every order the current view, search and filters match, in the list’s order.",
+        "body-selected": "{count, plural, one {The file holds the selected order.} other {The file holds the # selected orders.}}",
+        "legend": "File format",
+        "csv": "CSV",
+        "csv-help": "Plain text. Opens in any spreadsheet or tool.",
+        "xlsx": "XLSX",
+        "xlsx-help": "An Excel workbook. Every cell is plain text, so nothing runs as a formula.",
+        "confirm": "Export",
+        "cancel": "Cancel",
+        "pending": "Preparing the file",
+        "done": "File downloaded",
+        "too-large": "More than {max} orders match. Narrow the filter and export again, or download the statement, which holds every order.",
+        "unavailable": "The file could not be made. Try again in a moment."
+      },
+      "totals": {
+        "title": "Totals of the whole payout",
+        "net": "Net of all orders",
+        "netted": "Kept against what the seller owes",
+        "transfer": "Transfer",
+        "without-parts": "{count, plural, one {# order shows only its net amount: its sales and charges are not in the sums above.} other {# orders show only their net amounts: their sales and charges are not in the sums above.}}"
+      }
+    },
+    "statement": {
+      "button": "Download statement",
+      "title": "Download statement",
+      "body": "One file with every order in this payout, the totals, what was kept and the amount transferred. It is not a tax invoice.",
+      "legend": "File format",
+      "csv": "CSV",
+      "csv-help": "Plain text. Opens in any spreadsheet or tool.",
+      "xlsx": "XLSX",
+      "xlsx-help": "An Excel workbook with the same rows.",
+      "confirm": "Download",
+      "cancel": "Cancel",
+      "pending": "Preparing the statement",
+      "done": "Statement downloaded",
+      "denied": "You don't have access to this statement.",
+      "failed": "The statement could not be made. Try again in a moment."
     }
   },
   "security": {
@@ -22245,6 +23053,7 @@
       "irrelevant": "Not relevant",
       "not-a-purchase": "Not a purchase",
       "extortion": "Extortion",
+      "illness-disputed": "Illness disputed by the seller",
       "fake": "Fake review",
       "incentivised": "Paid or rewarded",
       "spam": "Spam",
@@ -22279,6 +23088,11 @@
       }
     },
     "submitted": "Submitted {date}",
+    "disputed": {
+      "title": "The seller disputes this review",
+      "due": "It says a product made someone sick, and the seller says this is not true. Buyers cannot see it until you decide. Check it by {date}. To show it again, choose Publish.",
+      "overdue": "It says a product made someone sick, and the seller says this is not true. Buyers cannot see it until you decide. The check was due by {date}. To show it again, choose Publish."
+    },
     "product": "Product",
     "seller": "Seller",
     "signals": "Automatic checks",
@@ -22310,7 +23124,8 @@
     "history-line": "{date}: {action} by {who} ({reason})",
     "who": {
       "moderator": "a moderator",
-      "system-or-author": "the system or the buyer"
+      "system-or-author": "the system or the buyer",
+      "dispute": "the system, after the seller disputed it"
     },
     "history-action": {
       "auto-hold": "Held for review",
@@ -22345,9 +23160,11 @@
       "defamatory": "Defamatory",
       "not-against-policy": "Not against policy",
       "duplicate": "Duplicate report",
+      "illness-disputed": "Illness disputed by the seller",
       "auto-check": "automatic check",
       "submitted": "submitted",
       "author": "the buyer",
+      "author-same-text": "the same words",
       "photo-added": "Photo added",
       "photo-removed": "Photo taken off"
     },
@@ -22367,6 +23184,8 @@
       "row-name": "the {rating}-star review {text}",
       "none": "None",
       "not-edited": "Not edited",
+      "check-by": "Disputed: check by {date}",
+      "check-was-due": "Disputed: overdue since {date}",
       "col": {
         "review": "Review",
         "rating": "Rating",
@@ -33775,6 +34594,46 @@
           }
         ]
       },
+      "money-checks": {
+        "title": "Money checks",
+        "about": "Every night we compare our records with Stripe and our own books with each other. The first table says what each check found last. Below it is every difference.",
+        "good": [
+          "Match means that last night's check ran and found nothing. A check that did not run never says Match.",
+          "Nothing is corrected by itself. Find the cause, then close the difference with a reason.",
+          "A difference in a seller transfer stops the payouts of that seller until you release the hold on the seller's page.",
+          "Cleared means that both records agree again.",
+          "Dates and times are in your time zone ({zone}). Change it in My profile."
+        ],
+        "related": [
+          {
+            "label": "Payouts",
+            "href": "/payouts"
+          },
+          {
+            "label": "Refunds",
+            "href": "/refunds"
+          },
+          {
+            "label": "Disputes",
+            "href": "/disputes"
+          }
+        ]
+      },
+      "money-checks-differenceId": {
+        "title": "Difference",
+        "about": "The two records that do not agree, what they are about, and the payout holds this difference placed.",
+        "good": [
+          "Closing changes no amount and releases no hold. We will not report the same two figures again.",
+          "If the figures change, you get a new difference.",
+          "You need your two-step code to close a difference."
+        ],
+        "related": [
+          {
+            "label": "Money checks",
+            "href": "/money-checks"
+          }
+        ]
+      },
       "payouts": {
         "title": "Payouts",
         "about": "The money sent to sellers.",
@@ -33798,10 +34657,12 @@
       },
       "payouts-payoutId": {
         "title": "Payout",
-        "about": "One payout: the orders in it, what was kept back, and its Stripe status.",
+        "about": "One payout: what each order in it gave, what was kept back, and its Stripe status.",
         "good": [
           "A seller's first payout waits here for an admin when the Market requires it.",
           "A payout above the limit per transfer goes in parts, one after the other. You approve the total once, on part 1.",
+          "The commission rate of an order is the one stored with it when the customer paid, not today's rate.",
+          "Other is disputes, cashback the seller funded and tax on the commission.",
           "Amounts are what is transferred to the seller, after any amount kept against what the seller owes.",
           "Dispute and refund holds end by themselves. Holds an admin placed, and a suspended seller's hold, are released only by an admin.",
           "Dates and times are in your time zone ({zone}). Change it in My profile."
@@ -33864,6 +34725,31 @@
           {
             "label": "Customer wallet",
             "href": "/settings/wallet"
+          }
+        ]
+      },
+      "ledger": {
+        "title": "Ledger",
+        "about": "Every ledger row of every seller: sales, commission, refunds, disputes and cashback. Rows are only read here, never changed or deleted.",
+        "good": [
+          "The list opens on the last 30 days. Remove that filter to see all dates.",
+          "Find rows by part of a store name, an order reference, or a full order ID or seller order ID.",
+          "Page numbers and other sorts work with a date filter, one seller or one order. Without one, the list shows the newest rows first.",
+          "Use Bulk action to export the rows you select, or all matching rows, as CSV or XLSX.",
+          "Dates and times are in your time zone ({zone}). Change it in My profile."
+        ],
+        "related": [
+          {
+            "label": "Payouts",
+            "href": "/payouts"
+          },
+          {
+            "label": "Disputes",
+            "href": "/disputes"
+          },
+          {
+            "label": "Sellers",
+            "href": "/sellers"
           }
         ]
       },
@@ -34167,7 +35053,8 @@
         "about": "Reviews waiting for a person, reviews a shop has reported, and reviews already hidden or removed.",
         "good": [
           "A review is moderated as a whole: its text is never edited.",
-          "A true negative review is never hidden."
+          "A true negative review is never hidden.",
+          "A review about illness that the seller disputes is hidden only until you decide. Choose Publish to show it again when it breaks no rule."
         ],
         "related": [
           {
@@ -38101,6 +38988,14 @@
     "reviews-seller-report": {
       "label": "Sellers can report a review",
       "help": "A report sends the review to the moderators. A seller never hides or deletes a review."
+    },
+    "reviews-hide-disputed-illness": {
+      "label": "Hide a disputed review about illness until it is checked",
+      "help": "Applies only when the review says a product made someone sick and the seller says this is not true. When off, the review stays up while a moderator checks it. The Review policy says it is hidden, so change the policy first."
+    },
+    "reviews-disputed-illness-check-hours": {
+      "label": "Hours to check a disputed review",
+      "help": "After this time the review counts as overdue in Needs action. It stays hidden until a moderator decides. {min} to {max}."
     },
     "reviews-team-group": {
       "label": "Team group",

@@ -121,7 +121,9 @@ export class MemoryReviews implements ReviewRepository {
   ): Promise<'saved' | 'stale'> {
     const stored = this.productReviews.get(record.id);
     if (stored === undefined || stored.status !== expectedStatus) return Promise.resolve('stale');
-    this.productReviews.set(record.id, record);
+    // As the store: only a held review keeps the time to check it by.
+    const checkDueAt = record.status === 'held' ? (record.checkDueAt ?? null) : null;
+    this.productReviews.set(record.id, { ...record, checkDueAt });
     return Promise.resolve('saved');
   }
   /** The order of lock and count calls, to show the lock comes first. */
@@ -572,6 +574,20 @@ export class MemoryReviews implements ReviewRepository {
     this.reportStatus.set(report.id, report.status ?? 'open');
     return Promise.resolve(true);
   }
+  reopenReport(
+    _m: MarketContext,
+    report: Pick<NewReportRecord, 'reviewId' | 'reporterAccountId' | 'reasonCode'>,
+  ) {
+    const index = this.sellerReports.findIndex(
+      (r) => r.reviewId === report.reviewId && r.reporterAccountId === report.reporterAccountId,
+    );
+    if (index >= 0) {
+      const row = { ...this.sellerReports[index]!, reasonCode: report.reasonCode };
+      this.sellerReports[index] = row;
+      this.reportStatus.set(row.id, 'open');
+    }
+    return Promise.resolve();
+  }
   /** The status of each report row by id (`sellerReports` holds the buyers' reports too). */
   readonly reportStatus = new Map<string, 'waiting' | 'open' | 'dismissed' | 'actioned'>();
   lockPublishedReview(_m: MarketContext, reviewId: Id<'ProductReview'>) {
@@ -827,14 +843,32 @@ export class MemoryReviews implements ReviewRepository {
         })),
     });
   }
+  lockSellerDisputes() {
+    return Promise.resolve();
+  }
+  countDisputedSince(_m: MarketContext, sellerId: Id<'Seller'>, since: Temporal.Instant) {
+    const disputed = this.actions.filter(
+      (a) =>
+        a.action === 'hold' &&
+        a.reasonCode === 'illness-disputed' &&
+        Temporal.Instant.compare(a.at, since) >= 0 &&
+        this.productReviews.get(a.reviewId)?.sellerId === sellerId,
+    );
+    return Promise.resolve(new Set(disputed.map((a) => a.reviewId)).size);
+  }
   closeOpenReports(
     _m: MarketContext,
     reviewId: Id<'ProductReview'>,
     status: 'actioned' | 'dismissed',
+    reasonCode?: string,
   ) {
     let changed = 0;
     for (const r of this.reports) {
-      if (r.reviewId === reviewId && r.status === 'open') {
+      if (
+        r.reviewId === reviewId &&
+        r.status === 'open' &&
+        (reasonCode === undefined || r.reasonCode === reasonCode)
+      ) {
         r.status = status;
         changed += 1;
       }

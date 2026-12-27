@@ -7,6 +7,7 @@ import type {
   PendingEvent,
   Result,
 } from '@mondapac/shared-kernel';
+import { isSpecialPriced, specialEnd } from '../../src/modules/pricing/domain/special-price';
 import type { AuditWriter } from '../../src/platform/audit/audit-writer';
 import type { OutboxWriter } from '../../src/platform/events/outbox-writer';
 import type { UnitOfWork, UnitOfWorkOptions } from '../../src/platform/unit-of-work/unit-of-work';
@@ -230,6 +231,32 @@ export class InMemoryPriceSeries implements PriceSeriesRepository {
       keys.flatMap((key) => {
         const state = this.rows.get(keyOf(market, key));
         return state === undefined ? [] : [PriceSeries.restore(state)];
+      }),
+    );
+  }
+
+  findInForceSince(
+    market: MarketContext,
+    keys: readonly PriceSeriesKey[],
+    since: Temporal.Instant,
+    max: number | null,
+  ) {
+    const past = (at: Temporal.Instant | null) =>
+      at === null || Temporal.Instant.compare(at, since) > 0;
+    return Promise.resolve(
+      keys.flatMap((key) => {
+        const state = this.rows.get(keyOf(market, key));
+        if (state === undefined) return [];
+        const regular = state.regular.filter(
+          (record) =>
+            (record.status === 'ACCEPTED' || record.status === 'APPROVED') &&
+            past(record.effectiveTo),
+        );
+        const specials = state.specials.filter(
+          (record) => isSpecialPriced(record) && past(specialEnd(record)),
+        );
+        const tooMany = max !== null && Math.max(regular.length, specials.length) > max;
+        return tooMany ? [] : [{ ...state, regular, specials }];
       }),
     );
   }

@@ -81,6 +81,7 @@ export const seller = [
       'team',
       'certificates',
       'seller-terms',
+      'gst-status',
       'profile-and-security',
     ]),
   },

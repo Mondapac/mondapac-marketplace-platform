@@ -135,6 +135,7 @@ describe('the audit key list', () => {
       'identity.platform-roles.change',
       'wallet.credit.approve',
       'wallet.credit.issue',
+      'wallet.credit.settle',
       'wallet.settings.change',
       'wallet.limit.change',
       'wallet.limit.approve',

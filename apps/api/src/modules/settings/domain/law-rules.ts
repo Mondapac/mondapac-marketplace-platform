@@ -315,7 +315,8 @@ export const LAW_RULES: Readonly<Record<LawRule, LawRuleDefinition>> = {
       { name: 'projectionDays', min: 30, max: 365 },
     ],
     // Sellers read these numbers as the law's: a mistake either way is stopped before one sees it.
-    noticeHours: () => RISKY_NOTICE_HOURS,    mostNoticeHours: RISKY_NOTICE_HOURS,
+    noticeHours: () => RISKY_NOTICE_HOURS,
+    mostNoticeHours: RISKY_NOTICE_HOURS,
     cancelFree: true,
   },
   'seller-terms-acceptance': {

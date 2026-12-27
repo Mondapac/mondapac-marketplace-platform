@@ -111,6 +111,7 @@ function setUp(options: { readonly openGate?: boolean } = {}) {
       return fakes.decisionRepository.historyOf(m, id, limit);
     },
     wasEverApproved: (m, id) => fakes.decisionRepository.wasEverApproved(m, id),
+    stepsOf: (m, ids) => fakes.decisionRepository.stepsOf(m, ids),
     findByBasis: (m, basisIds) => {
       decisions.reads += 1;
       if (decisions.fail !== null) return Promise.reject(decisions.fail);
@@ -135,6 +136,8 @@ function setUp(options: { readonly openGate?: boolean } = {}) {
       sellerMemberAccounts: notUsed(),
       sellerAccessOf: notUsed(),
       sellerAccessOfSystem: notUsed(),
+      sellerApprovedSpans: notUsed(),
+      sellerApprovedSpansSystem: notUsed(),
       sellerAccountSummaries: notUsed(),
       sellerIdsByState: notUsed(),
       sellerAccessStates: notUsed(),

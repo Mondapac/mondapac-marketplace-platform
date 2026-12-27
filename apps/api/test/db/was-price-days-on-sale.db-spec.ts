@@ -43,7 +43,7 @@ import { ownerTestDatabaseUrl, testDatabaseUrl } from './test-database';
 // When a sell unit could be bought, on PostgreSQL for both Market fixtures (migration
 // 20261225189700_was_price_days_on_sale): the triggers that write the switch and stock histories as
 // the application role, the two readers behind `onSaleSpans` and `inStockSpans`, and promotions'
-// `PriceHistory` over the three real facades.
+// `PriceHistory` over the real facades of the unit.
 
 const T0 = Temporal.Instant.from('2026-10-01T00:00:00Z');
 const after = (days: number) => T0.add({ hours: days * 24 });
@@ -494,19 +494,31 @@ describe.each(TEST_MARKETS)('the days a sell unit was on sale in market %s (data
           inStockSpans: new InStockSpansQuery(gate, inStock),
           inStockSpansSystem: new InStockSpansSystemQuery(gate, inStock),
         } as never),
+        // The seller's own part is test/db/seller-store-hours.db-spec.ts: here its shop was shut 2 days.
+        {
+          sellingSpansOf: (_context, sellers) => {
+            expect(sellers).toEqual([o.sellerId]);
+            const open = [
+              { from: after(0), to: after(22) },
+              { from: after(24), to: null },
+            ];
+            return Promise.resolve(ok(new Map([[sellers[0]!, open]])));
+          },
+        },
       );
       const price = amountOf(fixture, fixture.base);
       const [answer] = await history.daysSoldAtPrice(
         testCallContext(market, kind),
-        [{ unit: key, price }],
+        [{ unit: { ...key, sellerId: o.sellerId as Id<'Seller'> }, price }],
         60,
         after(0),
       );
-      // 0 to 10 and 20 to 30 before it ran out, 45 to 60 after it came back.
-      expect(answer?.days).toBe(35);
+      // 0 to 10 and 20 to 30 before it ran out, 45 to 60 after it came back, less 22 to 24.
+      expect(answer?.days).toBe(33);
       expect(inDays(answer?.during)).toEqual([
         [0, 10],
-        [20, 30],
+        [20, 22],
+        [24, 30],
         [45, null],
       ]);
     },

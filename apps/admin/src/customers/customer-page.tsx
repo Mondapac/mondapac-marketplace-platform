@@ -13,6 +13,7 @@ import {
   SkeletonRows,
   Tabs,
   tabIdOf,
+  toast,
   useMediaQuery,
   type MenuItem,
   PageHeader,
@@ -36,6 +37,7 @@ import {
 import { OrdersList } from '../orders/orders-list.tsx';
 import { digitsText, numberFormat } from '../shared/intl.ts';
 import { formatMinor } from '../wallet/money.ts';
+import { SettleCreditDialog } from '../wallet/settle-credit-dialog.tsx';
 import { RecentActivity } from './customer-activity.tsx';
 import { CustomerEditDialog } from './customer-edit.tsx';
 import {
@@ -62,6 +64,7 @@ import {
   CUSTOMER_TAB_HELP,
   EMAIL_CHANGE,
   WALLET_ISSUE,
+  WALLET_SETTLE,
   WALLET_VIEW,
   averageMinor,
   tabsFor,
@@ -176,6 +179,9 @@ export function CustomerPage({
   >(null);
   const [points, setPoints] = useState<PointsMember | null | 'failed' | 'off'>(null);
   const [statusTarget, setStatusTarget] = useState<StatusTarget | null>(null);
+  const [settling, setSettling] = useState(false);
+  // Bumped when the store credit was settled: what was read about it before is out of date.
+  const [creditSettled, setCreditSettled] = useState(0);
   const [deleteSignal, setDeleteSignal] = useState(0);
   const [pendingDeletion, setPendingDeletion] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -357,6 +363,7 @@ export function CustomerPage({
     keys.has(WALLET_VIEW) && wallet !== null && wallet !== 'failed' && wallet !== 'off'
       ? wallet
       : null;
+  const canSettle = keys.has(WALLET_SETTLE) && walletShown !== null;
   const walletTile = keys.has(WALLET_VIEW);
   const pointsTile = keys.has(POINTS_MEMBER_VIEW);
 
@@ -409,6 +416,15 @@ export function CustomerPage({
             id: 'sign-out',
             label: t('header.sign-out'),
             onSelect: () => setSecurityAction('sign-out'),
+          },
+        ]
+      : []),
+    ...(canSettle && walletShown.available !== '0'
+      ? [
+          {
+            id: 'settle-credit',
+            label: t('header.settle-credit'),
+            onSelect: () => setSettling(true),
           },
         ]
       : []),
@@ -492,6 +508,8 @@ export function CustomerPage({
             onPendingChange={pendingChanged}
             existing={customer.deletionRequest ?? null}
             zone={zone}
+            onSettleCredit={canSettle ? () => setSettling(true) : undefined}
+            creditSettled={creditSettled}
           />
         ) : null}
       </Card>
@@ -744,6 +762,7 @@ export function CustomerPage({
           />
         ) : (
           <CustomerMoney
+            key={creditSettled}
             customer={customer}
             adminAccountId={adminAccountId}
             marketId={marketId}
@@ -755,6 +774,21 @@ export function CustomerPage({
           />
         )}
       </div>
+      {!settling || walletShown === null ? null : (
+        <SettleCreditDialog
+          customerId={accountId}
+          customerName={title}
+          csrfToken={csrfToken}
+          zone={zone}
+          onClose={() => setSettling(false)}
+          onSettled={() => {
+            setSettling(false);
+            setWallet({ ...walletShown, available: '0' });
+            setCreditSettled((value) => value + 1);
+            toast.success(t('settled'));
+          }}
+        />
+      )}
       <CustomerEditDialog
         open={editing}
         accountId={accountId}

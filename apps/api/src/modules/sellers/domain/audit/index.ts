@@ -88,6 +88,17 @@ export const RegisterRelookupRequested = defineAuditAction({
 });
 
 /**
+ * An admin deleted the business name that came from the register, on the register's notice (ADR-0071
+ * decision 3): from how many submissions, and whether a waiting one was withdrawn. Never the name.
+ */
+export const RegisterNameRemoved = defineAuditAction({
+  action: 'sellers.register.name-removed',
+  targetType: SELLER_TARGET,
+  actors: ['authenticated'],
+  after: { revisions: auditField.integer(), submissionWithdrawn: auditField.boolean() },
+});
+
+/**
  * A seller's minimum order was set, changed or cleared (design 9, 18 decision 8): the amount
  * before and after, absent meaning "no minimum". Not personal data.
  */
@@ -619,6 +630,34 @@ export const TaxRegistrationChanged = defineAuditAction({
   },
 });
 
+/** A seller reported its own tax registration, which changes nothing yet (ADR-0073 decision 2.6). */
+export const TaxReportSent = defineAuditAction({
+  action: 'sellers.tax-report.sent',
+  targetType: SELLER_TARGET,
+  actors: ['authenticated'],
+  after: { reportId: auditField.id(), registered: auditField.boolean() },
+});
+
+/**
+ * A report ended: the register agreed (`matched`, by whoever asked it, the monthly job included), an
+ * admin recorded or turned it down, or the seller took it back.
+ */
+export const TaxReportClosed = defineAuditAction({
+  action: 'sellers.tax-report.closed',
+  targetType: SELLER_TARGET,
+  actors: ['authenticated', 'system'],
+  after: {
+    reportId: auditField.id(),
+    registered: auditField.boolean(),
+    outcome: auditField.enumOf(['matched', 'recorded', 'turned-down', 'withdrawn'] as const),
+    refusal: auditField.optional(
+      auditField.enumOf(['no-document', 'document-unclear', 'other-status'] as const),
+    ),
+    /** The period the register's agreement wrote; absent when it only settled the one in force. */
+    periodId: auditField.optional(auditField.id()),
+  },
+});
+
 const TAX_EVIDENCE_SNAPSHOT = {
   evidenceId: auditField.id(),
   fileType: auditField.enumOf(['pdf', 'jpeg']),
@@ -671,6 +710,7 @@ export const SELLERS_AUDIT_ACTIONS: readonly AuditActionDefinition[] = Object.fr
   ManualRegisterCheckRecorded,
   ChangesRequested,
   RegisterRelookupRequested,
+  RegisterNameRemoved,
   MinimumOrderChanged,
   HandledAllergensChanged,
   OrderAlertsChanged,
@@ -690,6 +730,8 @@ export const SELLERS_AUDIT_ACTIONS: readonly AuditActionDefinition[] = Object.fr
   OfferReviewFullReviewChanged,
   OfferReviewStopChanged,
   TaxRegistrationChanged,
+  TaxReportSent,
+  TaxReportClosed,
   TaxEvidenceUploaded,
   TaxEvidenceRemoved,
   TaxEvidenceDownloaded,

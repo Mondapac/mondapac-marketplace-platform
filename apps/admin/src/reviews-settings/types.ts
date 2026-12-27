@@ -27,6 +27,9 @@ export const SELLER_REPLY_CODE = 'reviews-seller-reply';
 export const REPLY_EDIT_WINDOW_CODE = 'reviews-reply-edit-window-days';
 export const REPLY_MAX_CODE = 'reviews-reply-max-length';
 export const SELLER_REPORT_CODE = 'reviews-seller-report';
+/** The lawyer's answer 15: a disputed review about illness is hidden until it is checked. */
+export const HIDE_DISPUTED_ILLNESS_CODE = 'reviews-hide-disputed-illness';
+export const DISPUTED_ILLNESS_HOURS_CODE = 'reviews-disputed-illness-check-hours';
 // PR 1b: review content, who may review, the seller rating questions and the Team group.
 export const TITLE_MODE_CODE = 'reviews-title-mode';
 export const TEXT_MODE_CODE = 'reviews-text-mode';
@@ -111,6 +114,7 @@ export const SWITCH_CODES = [
   ...CHECK_CODES,
   SELLER_REPLY_CODE,
   SELLER_REPORT_CODE,
+  HIDE_DISPUTED_ILLNESS_CODE,
   REFUNDED_ORDERS_CODE,
   PICKUP_ORDERS_CODE,
   ANONYMOUS_CODE,
@@ -140,6 +144,7 @@ export const NUMBER_BOUNDS = {
   [BUYER_REPORT_THRESHOLD_CODE]: { min: 1, max: 10 },
   [QUICK_TAGS_MAX_CODE]: { min: 1, max: 8 },
   [PHOTOS_MAX_CODE]: { min: 1, max: 3 },
+  [DISPUTED_ILLNESS_HOURS_CODE]: { min: 1, max: 168 },
 } as const satisfies Readonly<Record<string, { min: number; max: number }>>;
 export type NumberCode = keyof typeof NUMBER_BOUNDS;
 export const NUMBER_CODES = Object.keys(NUMBER_BOUNDS) as readonly NumberCode[];
@@ -175,6 +180,8 @@ export const FORM_CODES = [
   REPLY_EDIT_WINDOW_CODE,
   REPLY_MAX_CODE,
   SELLER_REPORT_CODE,
+  HIDE_DISPUTED_ILLNESS_CODE,
+  DISPUTED_ILLNESS_HOURS_CODE,
   AS_DESCRIBED_CODE,
   ARRIVED_OK_CODE,
   ...ARRIVED_REASON_CODES,
@@ -236,6 +243,8 @@ export const TAB_OF: Readonly<Record<FormCode, Exclude<Tab, 'history'>>> = {
   [REPLY_EDIT_WINDOW_CODE]: 'sellers',
   [REPLY_MAX_CODE]: 'sellers',
   [SELLER_REPORT_CODE]: 'sellers',
+  [HIDE_DISPUTED_ILLNESS_CODE]: 'sellers',
+  [DISPUTED_ILLNESS_HOURS_CODE]: 'sellers',
   [AS_DESCRIBED_CODE]: 'sellers',
   [ARRIVED_OK_CODE]: 'sellers',
   ...(Object.fromEntries(ARRIVED_REASON_CODES.map((code) => [code, 'sellers'])) as Record<

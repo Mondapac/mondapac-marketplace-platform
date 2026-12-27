@@ -235,6 +235,12 @@ export interface SubmissionSnapshot extends SubmissionPlace {
   /** The submitted identifier's keyed index, or null when the Market asks for none and none was given. */
   readonly identifierIndex: IdentifierIndexKey | null;
   /**
+   * The business name was filled in from the register and confirmed by the Owner (ADR-0071 decision
+   * 3.7): the reviewer reads "filled from the register", never "matches", and nothing is approved
+   * because of it. False again once the name was deleted on the register's notice.
+   */
+  readonly businessNameFromRegister: boolean;
+  /**
    * The answer to the indirect-tax question with the zone its date is read in, in clear so that the
    * approval can write the first tax period without opening the content (ADR-0071 decision 4).
    * Null only in a revision written before the question existed.
@@ -291,6 +297,7 @@ export function evaluateSubmission(
       identifier !== null && identifier.scheme === requirements.identifierScheme
         ? identifier.index
         : null,
+    businessNameFromRegister: draft.businessNameFromRegister,
     taxRegistration: { ...answer, zone },
   });
 }

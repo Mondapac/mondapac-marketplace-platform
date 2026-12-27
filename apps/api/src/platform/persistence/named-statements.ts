@@ -150,6 +150,17 @@ export function isApprovedStatement(request: RawStatementRequest, market: Market
         withinLimit(values[6], MAX_WALLET_MISMATCHES)
       );
     }
+    if (sql === PAYOUT_BOOK_FAULTS_TEXT || sql === REWARD_BOOK_FAULTS_TEXT) {
+      const scoped = values.slice(0, 2).concat(values.slice(4, -1));
+      return (
+        values.length === (sql === PAYOUT_BOOK_FAULTS_TEXT ? 11 : 7) &&
+        scoped.every((value, n) => value === (n % 2 === 0 ? market.marketId : market.tenantId)) &&
+        typeof values[2] === 'string' &&
+        UUID.test(values[2]) &&
+        withinLimit(values[3], MAX_BOOK_FAULTS_PAGE) &&
+        withinLimit(values.at(-1), MAX_BOOK_FAULTS)
+      );
+    }
     if (sql === OWN_TAX_SUPPLIES_TEXT) {
       const [currency, from, to] = values.slice(2) as unknown[];
       if (!isCurrency(currency) || !isDay(from) || !isDay(to)) return false;
@@ -351,6 +362,46 @@ export const MAX_WALLET_MISMATCHES = 101;
 
 /** The most journals one `wallet.unbalanced-journals` call reads. */
 export const MAX_WALLET_JOURNAL_PAGE = 10_000;
+
+/** The most payouts or rewards one `commission-payouts.*-book-faults` call reads. */
+export const MAX_BOOK_FAULTS_PAGE = 5000;
+/** The most faults one of those calls answers. */
+export const MAX_BOOK_FAULTS = 501;
+
+/**
+ * One row of `commission-payouts.payout-book-faults`. Every row says where the page ended (`lastId`
+ * null: no payout was left); `fault` is null on the one row of a page without a fault.
+ */
+export interface PayoutBookFault {
+  readonly lastId: string | null;
+  readonly read: number;
+  readonly fault: {
+    readonly kind: 'order-paid' | 'journal-payable' | 'journal-transit' | 'journal-cash';
+    /** The payout, or the seller order of `order-paid`. */
+    readonly subjectId: string;
+    readonly sellerId: string;
+    readonly currency: string;
+    /** What the ledger says (`order-paid`), or what the payout and its orders say. */
+    readonly expected: bigint;
+    /** What the payout took for the order, or what the journal says. */
+    readonly actual: bigint;
+  } | null;
+}
+
+/** One row of `commission-payouts.reward-book-faults`, read like {@link PayoutBookFault}. */
+export interface RewardBookFault {
+  readonly lastId: string | null;
+  readonly read: number;
+  readonly fault: {
+    readonly rewardId: string;
+    readonly sellerId: string;
+    readonly currency: string;
+    /** What the reward says it has given. */
+    readonly taken: bigint;
+    /** The sum of its entries. */
+    readonly entries: bigint;
+  } | null;
+}
 
 /** One place where a Market's wallet books disagree (`wallet.balance-mismatches`). */
 export interface WalletBalanceMismatch {
@@ -686,6 +737,29 @@ export interface NamedStatements {
     readonly params: { readonly after: string; readonly page: number; readonly limit: number };
     readonly row: WalletUnbalancedJournal;
   };
+
+  /**
+   * A page of payouts by id after `after`, compared with the seller ledger and with the journal of
+   * payout money, in one snapshot, at most `limit` faults (accounting 1.4):
+   * - `order-paid`: a payout took for a seller order what the seller ledger never said it was worth;
+   * - `journal-payable`, `-transit`, `-cash`: an account of the journal does not say what the
+   *   payout's orders and its state say.
+   * Reads only; takes no lock.
+   */
+  readonly 'commission-payouts.payout-book-faults': {
+    readonly params: { readonly after: string; readonly page: number; readonly limit: number };
+    readonly row: PayoutBookFault;
+  };
+
+  /**
+   * A page of commission rewards by id after `after` whose counter of what was given is not the sum
+   * of their entries, at most `limit` (accounting 1.4). Reads only; takes no lock.
+   */
+  readonly 'commission-payouts.reward-book-faults': {
+    readonly params: { readonly after: string; readonly page: number; readonly limit: number };
+    readonly row: RewardBookFault;
+  };
+
   /**
    * Adds up what Mondapac itself supplied on the Market days `from` to `to`, both included, in one
    * currency: the commission, the deliveries and what refunds gave back of each, by Mondapac's own
@@ -1712,6 +1786,228 @@ const WALLET_UNBALANCED_JOURNALS_TEXT = walletUnbalancedJournalsStatement(
   1,
 ).sql;
 
+/** The statement of `commission-payouts.payout-book-faults`: the page, then its two comparisons. */
+export function payoutBookFaultsStatement(
+  market: MarketContext,
+  after: string,
+  page: number,
+  limit: number,
+): Prisma.Sql {
+  const { marketId, tenantId } = market;
+  // A payout's money left the ledger in the four states that count; the late kinds of the journal
+  // are a debt of the seller, not the payout's own money.
+  return Prisma.sql`
+    WITH page AS (
+      SELECT p.id, p.seller_id, p.currency, p.state, p.transfer_minor,
+             p.state IN ('instructing', 'instructed', 'paid', 'settled-by-netting') AS counted
+        FROM "commission_payouts"."payouts" AS p
+       WHERE p.market_id = ${marketId} AND p.tenant_id = ${tenantId} AND p.id > ${after}::uuid
+       ORDER BY p.id
+       LIMIT ${page}::int4
+    ), items AS (
+      SELECT i.payout_id, i.seller_order_id, i.amount_minor, g.seller_id, g.currency
+        FROM page AS g
+        JOIN "commission_payouts"."payout_items" AS i
+          ON i.market_id = ${marketId} AND i.tenant_id = ${tenantId} AND i.payout_id = g.id
+       WHERE g.counted AND i.freed_at IS NULL
+    ), taken AS (
+      SELECT i.payout_id, SUM(i.amount_minor) AS total FROM items AS i GROUP BY i.payout_id
+    ), posted AS (
+      SELECT j.payout_id, SUM(j.payable_minor) AS payable, SUM(j.in_transit_minor) AS in_transit,
+             SUM(j.cash_minor) AS cash
+        FROM page AS g
+        JOIN "commission_payouts"."payout_postings" AS j
+          ON j.market_id = ${marketId} AND j.tenant_id = ${tenantId} AND j.payout_id = g.id
+       WHERE j.kind IN ('payout-instructed', 'payout-netting', 'payout-unwound', 'transfer-settled')
+       GROUP BY j.payout_id
+    ), worth AS (
+      SELECT i.payout_id, i.seller_order_id,
+             SUM(CASE WHEN l.kind IN ('commission', 'refund-sale', 'refund-shipping', 'dispute-debit',
+                                      'cashback-seller', 'commission-tax', 'seller-points',
+                                      'seller-points-tax')
+                      THEN -l.amount ELSE l.amount END)
+               OVER (PARTITION BY i.payout_id, i.seller_order_id ORDER BY l.recorded_at) AS total
+        FROM items AS i
+        JOIN "commission_payouts"."ledger_entries" AS l
+          ON l.market_id = ${marketId} AND l.tenant_id = ${tenantId}
+         AND l.seller_order_id = i.seller_order_id AND l.seller_id = i.seller_id
+         AND l.currency = i.currency
+    ), orders AS (
+      SELECT i.seller_order_id, i.seller_id, i.currency, i.amount_minor,
+             COALESCE(MAX(w.total), 0) AS most,
+             COALESCE(BOOL_OR(w.total = i.amount_minor), false) AS said
+        FROM items AS i
+        LEFT JOIN worth AS w
+          ON w.payout_id = i.payout_id AND w.seller_order_id = i.seller_order_id
+       GROUP BY i.payout_id, i.seller_order_id, i.seller_id, i.currency, i.amount_minor
+    ), books AS (
+      SELECT g.id, g.seller_id, g.currency,
+             COALESCE(t.total, 0) AS payable, COALESCE(j.payable, 0) AS posted_payable,
+             CASE WHEN g.state IN ('instructing', 'instructed') THEN g.transfer_minor ELSE 0 END
+               AS in_transit, -COALESCE(j.in_transit, 0) AS posted_in_transit,
+             CASE WHEN g.state = 'paid' THEN g.transfer_minor ELSE 0 END AS cash,
+             -COALESCE(j.cash, 0) AS posted_cash
+        FROM page AS g
+        LEFT JOIN taken AS t ON t.payout_id = g.id
+        LEFT JOIN posted AS j ON j.payout_id = g.id
+    ), faults AS (
+      SELECT 'order-paid' AS kind, o.seller_order_id AS subject_id, o.seller_id, o.currency,
+             o.most AS expected, o.amount_minor AS actual
+        FROM orders AS o WHERE NOT o.said
+      UNION ALL
+      SELECT 'journal-payable', b.id, b.seller_id, b.currency, b.payable, b.posted_payable
+        FROM books AS b WHERE b.payable <> b.posted_payable
+      UNION ALL
+      SELECT 'journal-transit', b.id, b.seller_id, b.currency, b.in_transit, b.posted_in_transit
+        FROM books AS b WHERE b.in_transit <> b.posted_in_transit
+      UNION ALL
+      SELECT 'journal-cash', b.id, b.seller_id, b.currency, b.cash, b.posted_cash
+        FROM books AS b WHERE b.cash <> b.posted_cash
+    )
+    SELECT (SELECT g.id::text FROM page AS g ORDER BY g.id DESC LIMIT 1) AS last_id,
+           (SELECT COUNT(*)::int4 FROM page) AS read,
+           f.kind, f.subject_id::text AS subject_id, f.seller_id::text AS seller_id, f.currency,
+           f.expected::text AS expected, f.actual::text AS actual
+      FROM (SELECT 1) AS one
+      LEFT JOIN faults AS f ON true
+     ORDER BY f.kind, f.subject_id
+     LIMIT ${limit}::int4`;
+}
+
+/** The statement of `commission-payouts.reward-book-faults`: the page, then the sum of its entries. */
+export function rewardBookFaultsStatement(
+  market: MarketContext,
+  after: string,
+  page: number,
+  limit: number,
+): Prisma.Sql {
+  const { marketId, tenantId } = market;
+  return Prisma.sql`
+    WITH page AS (
+      SELECT r.id, r.seller_id, r.currency, r.taken_minor
+        FROM "commission_payouts"."commission_rewards" AS r
+       WHERE r.market_id = ${marketId} AND r.tenant_id = ${tenantId} AND r.id > ${after}::uuid
+       ORDER BY r.id
+       LIMIT ${page}::int4
+    ), given AS (
+      SELECT e.reward_id,
+             SUM(CASE WHEN e.kind = 'HOLD' THEN e.amount ELSE -e.amount END) AS total
+        FROM page AS g
+        JOIN "commission_payouts"."commission_reward_entries" AS e
+          ON e.market_id = ${marketId} AND e.tenant_id = ${tenantId} AND e.reward_id = g.id
+       GROUP BY e.reward_id
+    ), faults AS (
+      SELECT g.id, g.seller_id, g.currency, g.taken_minor, COALESCE(s.total, 0) AS total
+        FROM page AS g
+        LEFT JOIN given AS s ON s.reward_id = g.id
+       WHERE g.taken_minor <> COALESCE(s.total, 0)
+    )
+    SELECT (SELECT g.id::text FROM page AS g ORDER BY g.id DESC LIMIT 1) AS last_id,
+           (SELECT COUNT(*)::int4 FROM page) AS read,
+           f.id::text AS reward_id, f.seller_id::text AS seller_id, f.currency,
+           f.taken_minor::text AS taken, f.total::text AS entries
+      FROM (SELECT 1) AS one
+      LEFT JOIN faults AS f ON true
+     ORDER BY f.id
+     LIMIT ${limit}::int4`;
+}
+
+function assertBookFaultsPage(
+  name: 'commission-payouts.payout-book-faults' | 'commission-payouts.reward-book-faults',
+  params: { readonly after: string; readonly page: number; readonly limit: number },
+): void {
+  if (typeof params.after !== 'string' || !UUID.test(params.after)) {
+    throw new NamedStatementRefusedError(name, 'ids-malformed');
+  }
+  if (
+    !withinLimit(params.page, MAX_BOOK_FAULTS_PAGE) ||
+    !withinLimit(params.limit, MAX_BOOK_FAULTS)
+  ) {
+    throw new RangeError(`${name}: page or limit out of range`);
+  }
+}
+
+async function payoutBookFaults(
+  runner: RawRunner,
+  market: MarketContext,
+  params: NamedStatementParams<'commission-payouts.payout-book-faults'>,
+): Promise<PayoutBookFault[]> {
+  assertBookFaultsPage('commission-payouts.payout-book-faults', params);
+  const rows = (await runner.query(
+    payoutBookFaultsStatement(market, params.after, params.page, params.limit),
+  )) as {
+    last_id: string | null;
+    read: number;
+    kind: NonNullable<PayoutBookFault['fault']>['kind'] | null;
+    subject_id: string;
+    seller_id: string;
+    currency: string;
+    expected: string;
+    actual: string;
+  }[];
+  return rows.map((row) => ({
+    lastId: row.last_id,
+    read: row.read,
+    fault:
+      row.kind === null
+        ? null
+        : {
+            kind: row.kind,
+            subjectId: row.subject_id,
+            sellerId: row.seller_id,
+            currency: row.currency,
+            expected: BigInt(row.expected),
+            actual: BigInt(row.actual),
+          },
+  }));
+}
+
+async function rewardBookFaults(
+  runner: RawRunner,
+  market: MarketContext,
+  params: NamedStatementParams<'commission-payouts.reward-book-faults'>,
+): Promise<RewardBookFault[]> {
+  assertBookFaultsPage('commission-payouts.reward-book-faults', params);
+  const rows = (await runner.query(
+    rewardBookFaultsStatement(market, params.after, params.page, params.limit),
+  )) as {
+    last_id: string | null;
+    read: number;
+    reward_id: string | null;
+    seller_id: string;
+    currency: string;
+    taken: string;
+    entries: string;
+  }[];
+  return rows.map((row) => ({
+    lastId: row.last_id,
+    read: row.read,
+    fault:
+      row.reward_id === null
+        ? null
+        : {
+            rewardId: row.reward_id,
+            sellerId: row.seller_id,
+            currency: row.currency,
+            taken: BigInt(row.taken),
+            entries: BigInt(row.entries),
+          },
+  }));
+}
+
+const PAYOUT_BOOK_FAULTS_TEXT = payoutBookFaultsStatement(
+  { marketId: 'XX', tenantId: 'x' } as MarketContext,
+  '',
+  1,
+  1,
+).sql;
+const REWARD_BOOK_FAULTS_TEXT = rewardBookFaultsStatement(
+  { marketId: 'XX', tenantId: 'x' } as MarketContext,
+  '',
+  1,
+  1,
+).sql;
+
 /**
  * The statement of `reporting.own-tax-supplies`. The tax on a commission is a ledger row of its own,
  * whose base is the commission it taxes, posted with it: a seller order's commission of the period has
@@ -1960,6 +2256,18 @@ export async function runNamedStatement<K extends NamedStatementName>(
         runner,
         market,
         params as NamedStatementParams<'wallet.unbalanced-journals'>,
+      );
+    case 'commission-payouts.payout-book-faults':
+      return await payoutBookFaults(
+        runner,
+        market,
+        params as NamedStatementParams<'commission-payouts.payout-book-faults'>,
+      );
+    case 'commission-payouts.reward-book-faults':
+      return await rewardBookFaults(
+        runner,
+        market,
+        params as NamedStatementParams<'commission-payouts.reward-book-faults'>,
       );
     default:
       throw new Error('Unknown named statement');

@@ -835,6 +835,7 @@ describe.each(TEST_MARKETS)('purge of abandoned applications in market %s (datab
     'tax_registration_changes',
     'tax_registration_drafts',
     'tax_registration_periods',
+    'tax_reports',
     'terms_requests',
   ];
 
@@ -1498,6 +1499,14 @@ describe.each(TEST_MARKETS)('purge of abandoned applications in market %s (datab
     );
     expect(await purged()).toBe(false);
     await owner.query('DELETE FROM identity.invitations WHERE id = $1', [invitation]);
+    // One more application that an admin allowed (R-7).
+    await owner.query(
+      `INSERT INTO identity.reapply_allowances (id, market_id, tenant_id, seller_id, reason_ciphertext, allowed_by_account_id, allowed_at)
+       VALUES ($1, $2, 'default', $3, 'sealed', $1, $4)`,
+      [invitation, code, sellerId, now],
+    );
+    expect(await purged()).toBe(false);
+    await owner.query('DELETE FROM identity.reapply_allowances WHERE id = $1', [invitation]);
     expect(await purged()).toBe(true);
     await settle();
   });

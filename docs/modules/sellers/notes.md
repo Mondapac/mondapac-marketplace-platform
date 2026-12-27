@@ -140,6 +140,21 @@ optional `locale`. The list `GET sellers/stores` does not carry it.
   about 0.4 s. A closing that has passed keeps its open row but costs no read of hours. No screen of the map shows opening hours. `storeSchedulesOf`
   keeps its 100 ids.
 
+## When a seller could sell (`sellingSpansOf`, 2026-12-27)
+
+- **Read.** `SellersFacade.sellingSpansOf(context, sellerIds, from)`, up to 200 ids: the time since `from` in
+  which the seller was approved and its store neither paused nor closed for days. For promotions' was-price
+  rule only; contract only, no HTTP route, and never shown to a buyer, as a gap can be a suspension.
+- **Sources.** `identity.sellerApprovedSpansOf` for the approval; `store_status_periods` for pauses and
+  closings, each until it was ended; closed special days. Busy time and the hours outside a normal day do
+  not count as a break. Dates are read in the zone approved now. While the Market's switch is off no
+  break counts, also not one from a time when it was on.
+- **Absent, so "not known":** no approved file or zone, an unknown zone, more than 200 pauses and closings since
+  `from`. The others of the call are answered.
+- **Special days are history now.** A save of the opening hours replaces the special days from the store's
+  yesterday on and leaves older ones as they are. Those lost in saves before this change are not rebuilt: such a
+  day counts as open, for at most one window. A closed day taken away on that same day counts as open too.
+
 ## Opening hours on the admin seller page (seller panel upgrade PR 1.7, 2026-12-25)
 
 - **HTTP.** `GET /sellers/admin/:sellerId/store-hours` (`sellers.view-store-hours`, key
@@ -308,7 +323,7 @@ that postcode. Then the row goes. Table: data design 3.16. Security conditions: 
   "The warning is not in use yet" out of the Seller terms (FE-20261226-seller-terms-gst-warning-line) and "not in use yet"
   out of the two help pages about the GST status.
 - An `active` answer now also tells `entityKind` (`individual` or `organisation`) and
-  `indirectTaxRegisteredFrom`, for PR 2.2 and the GST comparison. Nothing stores or shows them yet.
+  `indirectTaxRegisteredFrom`, for PR 2.2 (below) and the GST comparison.
 - Only "No records found" (the text of the register's Exceptions page) means "not found", because
   that result is sticky. Another text, another number in the answer (a replaced ABN), a refused key,
   a missing field and any unknown shape are `unavailable`: a person checks.
@@ -316,6 +331,34 @@ that postcode. Then the row goes. Table: data design 3.16. Security conditions: 
   and needs an operator. The request's address holds the key and is never logged.
 - The fixtures are written, not recorded. What to try with a real key before AU is switched on:
   `docs/reviews/abr-abn-lookup-vendor-review.md`.
+
+## Confirm the register name (ADR-0071 decision 3; seller sign-up PR 2.2, 2026-12-27)
+
+- **Off by default.** The switch is Market configuration, `sellers.registerLookup.showRegisteredName`: AU `false`,
+  missing means no. It is separate from the adapter and from the key. While it is off, or the Market has no key, the
+  seller types the name as before and a reviewer checks by hand.
+- **The key is asked on every request.** `MarketConfigRegisterLookupPolicy.settingsOf` asks `registerAccessKeyed` each
+  time, so a key that is registered later works without a restart once its source is a live one. Today the source is
+  still `ABR_LOOKUP_GUID`, read at boot. Nothing else in `sellers` depends on when the key arrives.
+- **Shown.** `my-file.save-identifier` answers `registerName` (name and kind of entity) for an active number, to the
+  Seller Owner only, never in an acting-as session. A name the field would refuse (too long, a blocked word) is not
+  shown. The name is stored nowhere at that point: `register_checks.shown_name_hash` keeps a keyed hash of it.
+- **Confirmed.** `POST /sellers/my-file/register-name/confirm` carries the version of the file, never a name. The
+  server asks the register again (the quotas of a save) and writes the name only if the number and the version are the
+  ones it was shown for and the hash is of the same name. Another name is shown and asked again. The answer is stored
+  for the new version, so the submission does not ask a third time.
+- **Where the name came from** is a flag on the draft and on the submitted revision. It ends when the seller types
+  another name, and the name itself goes when the number changes or is cleared. The reviewer reads "Filled from the
+  register"; it is no proof of control, and no automatic approval may use it (domain design 7.3).
+- **Deleting it.** `POST /sellers/admin/:sellerId/register-name/remove` (`sellers.seller-file.review` and `identity.seller-access.approve`) is for a notice
+  of the register that it withdraws the data: the name goes from the draft and every revision, approved ones too; a
+  waiting submission that holds it is withdrawn. A trigger lets only this change of a revision's content through.
+  Audited as `sellers.register.name-removed`, without the name. An approved seller then has a blank business name
+  until identity changes exist (FE-20261227-approved-seller-new-name-after-register-withdrawal).
+- **Before the switch goes on:** every API and worker node runs this version. An older node that saves the general
+  details or clears the number does not know the flag. `down.sql` forgets which names came from the register.
+- **In the panel** the number is saved when the seller leaves its field (only where names are shown and no submission
+  waits), because the question has to come before the name is typed.
 
 ## A reviewer asks the register again (seller sign-up PR 2.1b, 2026-12-25)
 
@@ -458,6 +501,9 @@ Panel only: no API change, no migration.
   worker and API node before a new worker starts, unless they all run main of 2026-12-27 (`0cf94e27`) or later. An older node has no subscriber for
   the event: the application would be gone and its drafts, prices, certificates or accounts would stay.
 - **A stack without a worker** purges nothing, so it keeps `SELLER_DRAFTING_BEFORE_APPROVAL=off` (`docker-compose.prod.yml`).
+- **Still open:** the gap between the purge asking `identity` for the last activity and its delete:
+  an invitation, or one more application (R-7), that an admin records in between is lost with the file, and the
+  owner may already have the mail (Hassan, PR 2652).
 - **Watch** `sellers.purge-abandoned-applications.access-not-erased` (an access that `identity` has not erased a day
   after the purge), `.seller-failed`, `.beyond-draft`, and `sellers.purged-access.not-erasable`.
 - **A new table that names a seller** joins the purge in the same PR, or data design 10.3 says why it stays.
@@ -476,6 +522,21 @@ Panel only: no API change, no migration.
   `identity.seller-access.view`. Its count is in `counts`, no longer in `stateCounts`.
 - **The button** is in the admin panel since PR 2.4b. It goes live only after the seller panel that shows the marks
   (PR 2.5): the mail says "sign in to see what to change".
+
+## One more application past the limit (R-7; seller sign-up PR 2.3b, 2026-12-27)
+
+- **What it is.** `POST identity/admin/sellers/:sellerId/allow-reapply` with a reason, key `identity.seller-access.approve`.
+  Only for a rejected seller with no re-application left. The seller stays rejected; the owner is mailed and submits
+  through the usual step. `mayApplyAgain` follows at once in the seller's file, the lists and the progress read.
+- **One at a time.** `seller_access.extra_reapply` is a flag, so a second click, or a second admin, gets
+  `seller-access.wrong-state` and never adds two. Every change of state ends it; an approval also resets the count.
+- **The reason is for admins.** Sealed in `identity.reapply_allowances`, shown on Owner & security, never in the mail,
+  the event, the audit row or a log.
+- **The mail is `identity`'s** (ux.md 7, API needs 3): it knows the event and the owner's address. It is skipped when the
+  seller applied again before it was sent.
+- **The purge.** An allowance counts as activity, so a seller that was just given a chance is not purged.
+- **Release.** Migration, API and worker, then the admin panel. Deploy the worker with the API: an older one has no
+  subscription and sends no mail. Rolling back is safe; an open extra application is then ignored.
 
 ## The seller fixes only what was asked (ADR-0071 decision 1; seller sign-up PR 2.5, 2026-12-26)
 
@@ -527,11 +588,34 @@ Panel only: no API change, no migration.
   corrected period: make the first correction only when every node runs this version. A register check that an older
   node stores leaves the register's answer unknown until the next check. A roll back after a correction
   loses the changes and their evidence.
-- **Not here.** The seller cannot answer again in their own panel (PR 4.1): they send the evidence and an admin records it.
+- **The seller's side** is PR 4.1 below: a report without effect. The evidence still comes by email and an admin records it.
 - Tax section PR 1.1: the days of a new deadline come from the setting `tax-difference-days`, read before the unit; a
   stored deadline never moves, and an unreadable setting gives 0 days. While "Second admin required" is on, a draft
   and its change are refused with `tax.second-admin-no-step`. `GET sellers/admin/tax/readiness` counts the approved
   sellers without a settled answer (key `sellers.tax-registration.view`), counts only.
+
+## The monthly check of the business number (tax section PR 1.2, ADR-0073 decision 3.3, 2026-12-27)
+
+- **The job.** `sellers.recheck-registers`, every hour in every Market, asks the register again about approved sellers without an
+  answer for `registerLookup.maxResultAgeDays` (30). It is slice 11 of the sellers design (domain 7.7), with a task list of its own in place of
+  an admin flag. Without an adapter or its key it does nothing (`stopped: 'no-register'`), so AU does nothing today.
+- **Spread and budget** (`domain/register-recheck.ts`). Each run takes an even part of the month's work. The job uses at most half of
+  `marketDailyBudget` (Hassan, L7), counted from `register_check_log`, and every call also passes the Market's counter. A Market with more sellers
+  than that share can cover logs `sellers.recheck-registers.budget-too-small`: raise the budget then.
+- **No guess.** An unanswered call changes nothing and is tried again after 24 hours. Three in a row end the run. A register that answers without
+  a GST status is "not checked", never a difference. The job writes to the check log as `job`, and to no audit log: no person acted.
+- **One path for every check.** The job and the admin's "Check ABN now" both go through `askAboutTarget` (`register-relookup.ts`). A check
+  that opens a difference for an approved seller writes `sellers.tax-registration-differs.v1` in the same unit, and
+  `send-tax-difference-mail` tells the owner once, unless the difference is settled by then.
+- **GST checks in the Inbox** is the Sellers list with `taxCheck=open` (`domain/tax-check.ts`, `PrismaTaxCheckReader`): a difference, or a
+  business number the register calls cancelled or unknown (`not-active`, which has no deadline and no mail). Rows, filter, sort `tax-due`, counts
+  and export columns need `sellers.tax-registration.view`; without it the row field is null and the filter is refused.
+- **Order.** Never asked, then the oldest answer, then sellers that got no answer in this round, so a number the register never answers for does
+  not take the turn of the others. A seller that cannot be asked (no readable number) is logged and passed over, and costs no call.
+- **For the slice that lets an approved seller change its number:** the job asks about the number of the draft, equal to the approved one only while
+  the draft is frozen. Switch it to the approved number there.
+- **Only the number in force counts:** a mark or a standing of an earlier number is left out.
+- **Release.** API and worker, then the admin panel. No migration. The mail's words need john's approval before AU gets its key.
 
 ## The four setup steps (ADR-0071; seller sign-up PR 1.5, 2026-12-26)
 
@@ -644,7 +728,7 @@ the first time and was first approved. Only for reporting's sign-up funnel: ids 
   of the lists until the six-hourly rebuild. A closed shop also holds referral rewards for an admin's review
   (`SHOP_NOT_SELLING`) and gets no first-days mails (FE-20261226-buying-closed-first-days-mail).
 - **Release.** The migration first (the sweep reads its table even while the switch is off), then API and worker, then both panels; the switch goes on only when
-  every node and both panels run decision 3.8. The owner approved the words of the warning on 26 Dec 2026; no switch holds them back. A local Market copy
+  every node and both panels run decision 3.8. The words of the warning are approved by john (26 Dec 2026); no switch holds them back. A local Market copy
   under `.local/` is written again when the API starts; a copy made by hand that lacks the setting has the rule ON.
 
 ## New Seller terms (lawyer's answer 10, 2026-12-27)
@@ -674,3 +758,21 @@ the first time and was first approved. Only for reporting's sign-up funnel: ids 
 - **Before the rule asks anybody:** john approves the mails (`sellers.seller-terms.*`). Before `stop-sales`: publish the Seller terms without
   "The stop of sales is not in use yet." (section 12 of the seed), and let sellers accept that version.
 - **Release.** Migration, API and worker on every node, then both panels.
+
+## The seller reports a change of its GST status (tax section PR 4.1, ADR-0073 decision 2.6, 2026-12-27)
+
+- **Page.** Seller panel, Settings, GST status (`/settings/gst`): the answer in force, its state, and one report. Seller Owner only
+  (`sellers.business-identity.edit`), approved sellers only. `GET sellers/own-tax-registration`, `POST .../report`, `POST .../report/withdraw`.
+- **No effect by itself.** `sellers.tax_reports` holds what the seller said. It takes effect in two ways only: a register answer that says the same
+  (`applyMatchedReport`, on the seller's own request, "Check ABN now" and the monthly job alike), or an admin's change with evidence.
+- **Never back-dated by the register.** A match starts the period now, whatever day the seller gave: an earlier day touches orders that were
+  placed, which is an admin's decision (2.7). Until an admin records it, the GST card keeps showing the earlier day ("Fix start date"); it is not
+  in GST checks (FE-20261227-tax-earlier-start-in-checks). A seller approved without an answer gets its first period from an admin only (2.6).
+- **How a report ends.** `matched`, `recorded` (an admin recorded the same answer), `turned-down` (a reason from a closed list, or `other-status`
+  when an admin recorded another answer), `withdrawn`. An admin's draft names the open report the page showed (`reportId`); another one is `conflict.stale`, and one sent after the draft stays open. A newer report never hides a matched one whose earlier day waits for an admin. Turning down changes no money, so it asks for no two-step code.
+- **Limits.** One open report (unique partial index), three in 24 hours, and one register call inside the Market's daily budget. The report is
+  stored before the call and stands whatever becomes of it.
+- **GST checks** has the problem `reported`: after `not-active`, before `differs`.
+- **Audit.** `sellers.tax-report.sent` and `.closed`: ids, the answer and the outcome, never a number or a text.
+- **Not here.** Attaching the document (FE-20261227-tax-report-document) and a message about the outcome (FE-20261227-tax-report-outcome-mail).
+- **Release.** Migration, then API and worker, then both panels.

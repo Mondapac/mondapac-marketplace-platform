@@ -233,6 +233,7 @@ type Problem = 'failed' | 'unavailable' | null;
 export function AccountDeleteScreen() {
   const t = useTranslations('account.delete');
   const title = t('title');
+  const supportEmail = useSupportEmail();
   const { source } = useAccount();
   const router = useRouter();
   const deletion = useDeletion(source.live);
@@ -364,7 +365,9 @@ export function AccountDeleteScreen() {
                 {blockers.map((blocker) => (
                   <li key={blocker.code}>
                     {blocker.code === 'wallet-balance' ? (
-                      t('blocked-wallet')
+                      <>
+                        {t('blocked-wallet')} <a href={`mailto:${supportEmail}`}>{supportEmail}</a>
+                      </>
                     ) : (
                       <>
                         {t(blocker.code === 'open-orders' ? 'blocked-orders' : 'blocked-refunds', {

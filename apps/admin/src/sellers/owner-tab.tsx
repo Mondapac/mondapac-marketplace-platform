@@ -25,8 +25,8 @@ function Fact({ label, children }: { readonly label: string; readonly children: 
 /**
  * The Owner & security tab of the admin seller page (seller page v2, phase 7): the owner (name,
  * address masked until "Show email", address confirmed, last sign-in, two-step sign-in), the reset
- * of the owner's two-step sign-in, the owner invitation while there is no owner, and the
- * suspension history. "Show email" and "Hide email" are plain links to this page, so a reveal is
+ * of the owner's two-step sign-in, the owner invitation while there is no owner, the suspension
+ * history, and the extra applications an admin allowed (with the note for admins). "Show email" and "Hide email" are plain links to this page, so a reveal is
  * one explicit request, audited by the API, and gone on the next visit.
  */
 export function OwnerTab({
@@ -62,7 +62,7 @@ export function OwnerTab({
       </Card>
     );
   }
-  const { owner, invitation, suspensions } = read;
+  const { owner, invitation, suspensions, reapplyAllowances: allowances } = read;
 
   return (
     <div className="flex flex-col gap-6">
@@ -166,6 +166,32 @@ export function OwnerTab({
           <p className="text-sm text-fg-muted">{t('suspensions.truncated')}</p>
         ) : null}
       </Card>
+
+      {allowances === undefined || allowances?.length === 0 ? null : (
+        <Card title={t('allowances.title')}>
+          {allowances === null ? (
+            <p className="text-fg-muted">{t('unavailable')}</p>
+          ) : (
+            <ul className="divide-y divide-line">
+              {allowances.map((entry) => (
+                <li key={entry.allowedAt} className="flex flex-col gap-1 py-3">
+                  <span className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                    <span className="text-fg">
+                      {t('allowances.by', {
+                        name: entry.allowedBy ?? t('suspensions.an-admin'),
+                      })}
+                    </span>
+                    <span className="text-sm text-fg-muted">{when(entry.allowedAt)}</span>
+                  </span>
+                  <p className="break-words whitespace-pre-line text-fg-secondary">
+                    {entry.reason === null ? t('allowances.erased') : <bdi>{entry.reason}</bdi>}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      )}
 
       {canResetOwner ? (
         <OwnerResetDialog

@@ -121,7 +121,7 @@ Files in this folder: `tokens.json`, `html/00-components.html` (all parts), `htm
 | S5 | Lead | The platform's first paragraph |
 | S6 | Modules | 0 to 3 content modules (C4 to C9), in the order the text gives them |
 | S7 | Action | At most one button (C10) with its note |
-| S8 | Small print | Account line, "ignore this", in that order (C11) |
+| S8 | Small print | Account line, "ignore this", "This is not a tax invoice" (order confirmations), in that order (C11) |
 | S9 | Footer | Navy band (C12): reverse logo, platform footer line, support, company line; marketing variant adds consent and unsubscribe |
 
 No hero banner, no illustration, no social icons, no tagline.
@@ -155,7 +155,7 @@ Marketing. Seller and admin mails use the same skeleton with the Account pill, n
 | C8 | Count tile | "Items in your cart: N" | Orange tint, number 800 34/40 navy, the next line beside it |
 | C9 | Notice | conditions, warnings, "never share", "other sellers go on as before" | Tinted card with 4 px bar: info (navy), security (amber), success (green), error (red) |
 | C10 | Button | "View your order", "Confirm email", "Choose a new password"… | 48 px, 13×28, radius 10, 800 16/22. Primary: orange #FE7002, **navy** label (never white). Secondary: white, navy border |
-| C11 | Small print | account line, ignore line, "requested on {time}" details | 13/20 muted |
+| C11 | Small print | account line, ignore line, "not a tax invoice" line, "requested on {time}" details | 13/20 muted |
 | C12 | Footer | all | Navy #00255C band, reverse logo 120 px, white 12/19 text, company line #B8C4D6 |
 
 ## 5. Mapping rules: platform text → components
@@ -174,7 +174,7 @@ design question for Mondapac Marketing, not a reason to invent a new layout.
    straight away" → C9 security.
 9. Conditions and side facts ("If a seller cannot…", "If your order has other sellers…",
    "From now on this part can no longer be cancelled…") → C9 info.
-10. Account line and "ignore this" → C11. Platform footer line → C12.
+10. Account line, "ignore this" and "This is not a tax invoice" → C11. Platform footer line → C12.
 11. Optional lines the platform leaves out (e.g. no tracking number) → leave the row out.
 
 ## 6. Tokens

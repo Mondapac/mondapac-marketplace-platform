@@ -16,8 +16,10 @@ import {
 import type { ApprovalMode } from '../domain/payout-terms';
 import { COMMISSION_PAYOUTS_PAYOUT_APPROVE } from '../contracts/permissions';
 import type { PayoutDependencies } from './payout-dependencies';
+import { viewLateTransfer, type LateTransferView } from './late-transfer-flow';
 import { startOfMarketDay } from './payout-planning';
-import type { PayoutWithItems } from './ports/payout.repository';
+import type { MoneyView } from './money-view';
+import type { PayoutStep, PayoutWithItems } from './ports/payout.repository';
 import { transferLimit } from './split-flow';
 import { isActingAs, spendStepUp, type StepUpFailure } from './step-up';
 
@@ -46,10 +48,7 @@ export type PayoutFailure =
   | { readonly code: 'commission-payouts.search-unavailable' }
   | StepUpFailure;
 
-export interface MoneyView {
-  readonly amountMinor: bigint;
-  readonly currency: string;
-}
+export type { MoneyView };
 
 export interface PayoutRowView {
   readonly payoutId: Id<'Payout'>;
@@ -93,6 +92,9 @@ export interface PayoutPartView {
   readonly aboveLimitReason: AboveLimitReason | null;
 }
 
+/** A payout can hold over 10,000 seller orders: the detail never carries them all. */
+export const PAYOUT_DETAIL_ITEMS = 100;
+
 export interface PayoutDetailView extends PayoutRowView {
   readonly approval: {
     readonly approvedBy: Id<'Account'>;
@@ -101,6 +103,12 @@ export interface PayoutDetailView extends PayoutRowView {
     readonly approvedAt: Temporal.Instant;
     readonly approvedTransfer: MoneyView;
   } | null;
+  /** The seller orders in the payout. */
+  readonly orderCount: number;
+  /**
+   * The first {@link PAYOUT_DETAIL_ITEMS} of them, for a panel older than the orders list
+   * (`payout-orders-flow`), which reads any number a page at a time.
+   */
   readonly items: readonly {
     readonly sellerOrderId: Id<'SellerOrder'>;
     /** The order and its reference; null when the admin may not see orders or they cannot be read. */
@@ -116,6 +124,16 @@ export interface PayoutDetailView extends PayoutRowView {
   readonly bankChangeKnown: boolean;
   /** Every part of the split, in the order they are paid; empty for a payout of one transfer. */
   readonly parts: readonly PayoutPartView[];
+  /** Every state the payout went through, the first one first. */
+  readonly history: readonly {
+    readonly state: PayoutState;
+    readonly at: Temporal.Instant;
+    /** The admin who approved, and their display name when it can be read; null for the system. */
+    readonly admin: { readonly accountId: Id<'Account'>; readonly name: string | null } | null;
+    readonly outcomeCode: string | null;
+  }[];
+  /** The transfer that arrived after this payout was given up as not sent; null for every other. */
+  readonly lateTransfer: LateTransferView | null;
   readonly limits: {
     /** The most one transfer may be (Market config). */
     readonly perTransfer: MoneyView;
@@ -190,6 +208,8 @@ export async function viewPayout(
       readonly blockReason: BlockReason | null;
       readonly evaluated: boolean;
       readonly today: bigint;
+      readonly lateTransfer: LateTransferView | null;
+      readonly history: readonly PayoutStep[];
     },
     PayoutFailure
   >(
@@ -214,17 +234,23 @@ export async function viewPayout(
         blockReason: cursor?.blockReason ?? null,
         evaluated: cursor?.evaluatedAt != null,
         today,
+        lateTransfer: await viewLateTransfer(deps, market, stored.payout),
+        history: await deps.payouts.listHistory(market, payoutId),
       });
     },
     { readOnly: true },
   );
   if (!found.ok) return found;
-  const { payout, items, parts, blockReason, evaluated, today } = found.value;
+  const { payout, items, parts, blockReason, evaluated, today, lateTransfer, history } =
+    found.value;
+  const approvers = [payout.approval?.approvedBy, ...history.map(({ admin }) => admin)];
   const [names, bankChange, labels, admins] = await Promise.all([
     storeNames(deps, context, [payout]),
     deps.payments.lastAccountChange(context, payout.sellerId),
-    deps.orderLabels.labelsOf(context, { sellerOrderIds: items.map((i) => i.sellerOrderId) }),
-    deps.adminNames.namesOf(context, payout.approval === null ? [] : [payout.approval.approvedBy]),
+    deps.orderLabels.labelsOf(context, {
+      sellerOrderIds: items.slice(0, PAYOUT_DETAIL_ITEMS).map((i) => i.sellerOrderId),
+    }),
+    deps.adminNames.namesOf(context, [...new Set(approvers.filter((admin) => admin != null))]),
   ]);
   const currency = payout.currency;
   return ok({
@@ -238,7 +264,8 @@ export async function viewPayout(
             approvedAt: payout.approval.approvedAt,
             approvedTransfer: moneyOf(payout.approval.approvedTransfer, currency),
           },
-    items: items.map((item) => ({
+    orderCount: items.length,
+    items: items.slice(0, PAYOUT_DETAIL_ITEMS).map((item) => ({
       sellerOrderId: item.sellerOrderId,
       orderId: labels.sellerOrders.get(item.sellerOrderId)?.orderId ?? null,
       reference: labels.sellerOrders.get(item.sellerOrderId)?.reference ?? null,
@@ -260,6 +287,13 @@ export async function viewPayout(
       aboveLimit: isAboveLimit(part),
       aboveLimitReason: part.aboveLimitReason,
     })),
+    history: history.map(({ state, at, admin, code }) => ({
+      state,
+      at,
+      admin: admin === null ? null : { accountId: admin, name: admins.get(admin) ?? null },
+      outcomeCode: code,
+    })),
+    lateTransfer,
     limits:
       limits === null || limits.currency !== currency
         ? null

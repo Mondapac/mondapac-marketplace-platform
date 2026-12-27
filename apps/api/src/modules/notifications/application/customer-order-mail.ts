@@ -1,8 +1,8 @@
 // The order emails to the customer (Phase 6 package 1, owner decision Q10): which one is sent and the
 // values it gets. Their texts are typed parts in platform/mail/texts/parts/order-mails.ts. Every
 // value is HTML-escaped by the layout, and text a person entered is flattened to one line first. The
-// label of the first mail is "Order confirmation", never "Tax invoice" (the tax adviser has not
-// confirmed the wording).
+// label of the first mail is "Order confirmation", never "Tax invoice", and it ends with "This is not a
+// tax invoice." (the tax adviser's answer of 26 Dec 2026).
 import type { Money } from '@mondapac/shared-kernel';
 import type { FollowedTexts } from '../../../platform/mail/texts/compose-mail';
 import type { TypedMailId } from '../../../platform/mail/texts/mail-registry';

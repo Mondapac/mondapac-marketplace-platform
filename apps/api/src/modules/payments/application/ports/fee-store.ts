@@ -70,6 +70,20 @@ export interface FeeStore {
   /** The fees of these orders, oldest first. */
   chargesOfOrders(market: MarketContext, orderIds: readonly string[]): Promise<FeeCharge[]>;
 
+  /** The fees with these ids of ours or of Stripe's balance transactions. */
+  chargesNamed(
+    market: MarketContext,
+    names: { readonly ids: readonly string[]; readonly providerRefs: readonly string[] },
+  ): Promise<FeeCharge[]>;
+
+  /** The fees Stripe took in `[from, to)`, by that time and then by id, after `after`. */
+  chargesIn(
+    market: MarketContext,
+    window: { readonly from: Temporal.Instant; readonly to: Temporal.Instant },
+    after: { readonly at: Temporal.Instant; readonly id: string } | null,
+    limit: number,
+  ): Promise<FeeCharge[]>;
+
   /** The reads of these orders, in no order. */
   readsOfOrders(market: MarketContext, orderIds: readonly string[]): Promise<FeeRead[]>;
 

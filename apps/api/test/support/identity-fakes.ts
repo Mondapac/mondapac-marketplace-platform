@@ -124,6 +124,13 @@ import {
   type AccessDecisionRepository,
   type StoredAccessDecision,
 } from '../../src/modules/identity/application/ports/access-decision.repository';
+import { REAPPLY_ALLOWANCE_REASON } from '../../src/modules/identity/infrastructure/sellers/prisma-reapply-allowance.repository';
+import {
+  REAPPLY_ALLOWANCE_REPOSITORY,
+  type ReapplyAllowance,
+  type ReapplyAllowanceRepository,
+  type StoredReapplyAllowance,
+} from '../../src/modules/identity/application/ports/reapply-allowance.repository';
 import { ACCESS_DECISION_REASON } from '../../src/modules/identity/infrastructure/sellers/prisma-access-decision.repository';
 import type { AccessDecisionState } from '../../src/modules/identity/domain/access-decision';
 import {
@@ -320,6 +327,11 @@ export class IdentityFakes {
     string,
     { readonly state: Omit<AccessDecisionState, 'reason'>; readonly cipher: string | null }
   >();
+  /** One more application (sellers design R-7), as stored: the reason only as the ciphertext. */
+  readonly reapplyAllowances: (Omit<ReapplyAllowance, 'reason'> & {
+    readonly marketId: string;
+    readonly cipher: string;
+  })[] = [];
   /** Subject keys created and destroyed, by subject id (accounts and sellers). */
   readonly subjectKeys = new Map<string, 'live' | 'destroyed'>();
   /** Every account whose credential lock was taken, in order (N1). */
@@ -427,6 +439,7 @@ export class IdentityFakes {
     this.stepUpProofs.clear();
     this.stepUpSubjects.clear();
     this.decisions.clear();
+    this.reapplyAllowances.length = 0;
     this.credentialLocks.length = 0;
     this.sellerLocks.length = 0;
     this.mails.length = 0;
@@ -727,6 +740,7 @@ export class IdentityFakes {
       state: state.state,
       stateChangedAt: state.stateChangedAt,
       reapplyCount: state.reapplyCount,
+      extraReapply: state.extraReapply ?? false,
       owner:
         owner === null
           ? null
@@ -779,7 +793,8 @@ export class IdentityFakes {
               isRegisteredSeller(a) &&
               a.state === query.state &&
               (query.reapply === null ||
-                a.reapplyCount >= query.reapply.limit === query.reapply.reapplyLimitReached) &&
+                (a.reapplyCount >= query.reapply.limit && a.extraReapply !== true) ===
+                  query.reapply.reapplyLimitReached) &&
               (query.before === null || a.sellerId < query.before),
           )
           .map((a) => a.sellerId)
@@ -793,7 +808,8 @@ export class IdentityFakes {
             a.marketId === market.marketId &&
             isRegisteredSeller(a) &&
             a.state === 'rejected' &&
-            a.reapplyCount >= limit,
+            a.reapplyCount >= limit &&
+            a.extraReapply !== true,
         ).length,
       ),
     stateCounts: (market) => {
@@ -1026,6 +1042,23 @@ export class IdentityFakes {
       for (const row of rows) read.push(await this.readDecision(market, row));
       return read;
     },
+    stepsOf: (market, sellerIds) =>
+      Promise.resolve(
+        [...this.decisions.values()]
+          .filter(
+            ({ state }) => state.marketId === market.marketId && sellerIds.includes(state.sellerId),
+          )
+          .sort(
+            (a, b) =>
+              Temporal.Instant.compare(a.state.decidedAt, b.state.decidedAt) ||
+              (a.state.id < b.state.id ? -1 : 1),
+          )
+          .map(({ state: { sellerId, decision, decidedAt } }) => ({
+            sellerId,
+            decision,
+            decidedAt,
+          })),
+      ),
     findByBasis: (market, basisIds) =>
       Promise.resolve(
         [...this.decisions.values()]
@@ -1043,6 +1076,37 @@ export class IdentityFakes {
             decidedAt: state.decidedAt,
           })),
       ),
+  };
+
+  readonly reapplyAllowanceRepository: ReapplyAllowanceRepository = {
+    add: async (market, { reason, ...allowance }) => {
+      const sealed = await this.subjectKeyService.encrypt(
+        market,
+        allowance.sellerId,
+        REAPPLY_ALLOWANCE_REASON,
+        reason,
+      );
+      if (!sealed.ok) throw new Error('reapply-allowance: no key');
+      this.reapplyAllowances.push({
+        ...allowance,
+        marketId: market.marketId,
+        cipher: sealed.value,
+      });
+    },
+    listOf: async (market, sellerId, limit) => {
+      const read: StoredReapplyAllowance[] = [];
+      for (const { cipher, marketId, ...row } of [...this.reapplyAllowances].reverse()) {
+        if (marketId !== market.marketId || row.sellerId !== sellerId) continue;
+        const opened = await this.subjectKeyService.decrypt(
+          market,
+          sellerId,
+          REAPPLY_ALLOWANCE_REASON,
+          cipher,
+        );
+        read.push({ ...row, reason: opened.ok ? opened.value : null });
+      }
+      return read.slice(0, limit);
+    },
   };
 
   private async readDecision(
@@ -2895,6 +2959,8 @@ export class IdentityFakes {
       .useValue(this.sellerAccountReader)
       .overrideProvider(ACCESS_DECISION_REPOSITORY)
       .useValue(this.decisionRepository)
+      .overrideProvider(REAPPLY_ALLOWANCE_REPOSITORY)
+      .useValue(this.reapplyAllowanceRepository)
       .overrideProvider(SELLER_MEMBERSHIP_REPOSITORY)
       .useValue(this.membershipRepository)
       .overrideProvider(TEAM_ACCESS_REPOSITORY)

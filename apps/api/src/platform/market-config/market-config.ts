@@ -1308,6 +1308,12 @@ const registerLookupSchema = z.strictObject({
   perOriginLimit: z.number().int().min(1).max(10000),
   /** Lookups a whole Market may make per 24 hours (the register's quota). */
   marketDailyBudget: z.number().int().min(1).max(1000000),
+  /**
+   * Whether the Seller Owner is shown the name the register holds and may confirm it (ADR-0071
+   * decision 3.2). Absent means no. True only once someone checked that the register is public and that
+   * its terms allow it; the reviewers' lookup does not depend on it.
+   */
+  showRegisteredName: z.boolean().optional(),
   /** Legal suffixes dropped from business names before they are compared (design 3.4). */
   legalSuffixes: z
     .array(legalSuffixSchema)
@@ -2440,6 +2446,17 @@ const marketSchema = z
          * default 200). A soft limit, like the daily limit of reviews; removing a vote never counts.
          */
         maxHelpfulVotesPerAccountPerDay: z.number().int().min(1).max(1000).default(200),
+        /**
+         * The words that say a product made someone sick, in the languages buyers write (whole words
+         * or phrases, matched like `blockedTerms`). A store's report that this is not true hides
+         * only a review that holds one. None: no review is hidden that way.
+         */
+        illnessTerms: z.array(z.string().trim().min(2).max(64)).max(500).default([]),
+        /**
+         * How many reviews the disputes of one store may hide in 24 hours, so that a store cannot
+         * empty its page in a minute; a dispute beyond it is an ordinary report.
+         */
+        maxDisputedHoldsPerSellerPerDay: z.number().int().min(1).max(100).default(5),
         autoChecks: z.strictObject({
           blockedTerms: z.array(z.string().trim().min(2).max(64)).max(1000),
           repeatedCharRun: z.number().int().min(4).max(100),

@@ -41,6 +41,7 @@ audit log. **V3** is not used (no snapshot of another module's record).
 | `sellers.store_profiles` | `StoreProfile` root and its published pointer | V1 owner record | Slice 1; pointer FK in 12 |
 | `sellers.shop_slugs` | `ShopSlug` | None: held or retired | Slice 2 |
 | `sellers.tax_registration_periods` | `TaxRegistrationPeriod` | V2 | Slice 3 |
+| `sellers.tax_reports` | `TaxReport`, what an approved seller says about its own registration | None: one open row per seller, closed rows are kept | Tax section 4.1 |
 | `sellers.register_checks` | `RegisterCheck`, one per file and identifier value | None: current result per value | Slice 4a |
 | `sellers.rate_counters` | Lookup quotas and rate limits (D 6.5, 7.7): per account, admin, origin, seller file and Market | None: transient counters | Slice 2 |
 | `sellers.business_file_revisions` | `BusinessFileRevision` | V1 revision | Slice 5 |
@@ -170,6 +171,9 @@ encrypted column under S4.
 - **Implemented in slice 2b** (migration `20261008130000_sellers_file_details`, 2026-10-08): the
   slice-2 rows above, their CHECKs and `(market_id, store_name_key)`; constraint names in 18.
 
+- `business_name_from_register` (`boolean`, no, default false; sign-up 2.2): the draft name is the register's.
+  CHECK `seller_files_register_name_check`: only beside a name and an `identifier_index`, so clearing either ends it.
+
 ### 3.2 `sellers.business_file_revisions` (slice 5; V1)
 
 | Column | Type | Null | Notes |
@@ -219,9 +223,13 @@ encrypted column under S4.
 - The latest rejected identity change that `my-file.read` returns (D 3.1, Jafar 5) is the highest
   `revision_no` of the seller when its status is `rejected`: one backward probe of the unique
   `(market_id, seller_id, revision_no)`. No dismissal column.
+- `business_name_from_register` (`boolean`, no, default false; sign-up 2.2): the submitted name is the register's,
+  confirmed by the Owner. CHECK `business_file_revisions_register_name_check`: only beside an `identifier_index`.
 - Content never changes **by privilege**: the application holds `UPDATE` only on the status
-  columns (section 8), so `content_ciphertext`, `content_hash`, `identifier_index` and the
-  snapshot columns refuse with `42501`. That is the database half of "content never changes" (D
+  columns (section 8), so `identifier_index` and the snapshot columns refuse with `42501`. One
+  exception (sign-up 2.2): when the register withdraws a name, `content_ciphertext`, `content_hash` and
+  `business_name_from_register` may change together, once, on a revision that is not pending and holds such a
+  name; the trigger `business_file_revisions_content_immutable` refuses every other change with `23001`, to every role. That is the database half of "content never changes" (D
   2.1).
 
 ### 3.3 `sellers.review_checks` (slice 7a-read)
@@ -256,6 +264,11 @@ N's `identifier_index`), also a primary key probe, so a re-lookup after submissi
 negative stays sticky (D 3.4, Hassan L3); `checked_at` older than `maxResultAge` (30 days) counts
 as `not-performed`. Each new value adds a row; the per-account quota (3.11: 5 new values per 24 h)
 bounds them.
+
+- `shown_name_hash` (`bytea`, null; sign-up 2.2): HMAC-SHA-256 under the seller's subject key (purpose
+  `sellers.register-check.shown-name`) of a registered name that was shown and is not confirmed yet. CHECK of 32
+  bytes. Replaced by the next answer, forgotten by the confirmation, by `review.remove-register-name` when that finds a stored
+  name, and by the purge. Never the name: a seller with only a hash holds nothing the register could withdraw.
 
 ### 3.5 `sellers.shop_slugs` (slice 2)
 
@@ -355,6 +368,7 @@ An admin's change of a registration (tax section PR 0.5) adds five tables, all u
 | `tax_registration_drafts` | The change a two-step code covers, with the profile version, the standing's version and the time of the last register check the admin saw: 30 minutes, one use, then deleted | `SELECT, INSERT, DELETE` |
 | `tax_registration_changes` | What was done: kind, periods, orders in the changed time, the reason sealed under the seller's key, the account. Never updated or deleted, for any role | `SELECT, INSERT` |
 | `tax_evidence_files` | One row per file: object key, sealed data key, hash, type, size. A row a change names is never deleted; only `purged_at` is set once, when its retention ends | `SELECT, INSERT, DELETE`, `UPDATE (change_id, purged_at)` |
+| `tax_reports` | What an approved seller says about its own registration (tax section 4.1): the answer, the day it gave, how it ended. No effect by itself. One open row per seller (`tax_reports_one_open_key`). Kept with the file: only approved sellers have rows, so the purge of abandoned applications never meets one, and it holds no direct identifier | `SELECT, INSERT`, `UPDATE (status, refusal, closed_at, version)` |
 | `buying_gate_states` (PR 0.6) | Per approved seller the reason the last sweep saw, or none, to know when to tell `search`. No direct identifier, but `not-registered` with a seller id says something of a sole trader: an erasure must clear `closed_reason` or drop the row | `SELECT, INSERT`, `UPDATE` of the state columns |
 | `terms_requests` (lawyer's answer 10, 2026-12-27) | One row per request to accept a new version of the Seller terms, one open per seller: version, last day, whether sales stop, when it was told and how it ended. Approved sellers only, so the purge never meets one. Kept with the seller's acceptances as proof that it was asked; no direct identifier, so an erasure leaves it | `SELECT, INSERT`, `UPDATE` of the stamps, `stops` and `version`; no `DELETE` |
 
@@ -585,7 +599,7 @@ FK is RESTRICT. A store that never saved has no row and follows the Market's hou
 | `updated_at`, `updated_by_account_id` | `timestamptz(6)`, `uuid` | no | Plain id, no FK (C4) |
 | `store_hours_periods`: PK plus `(start_day, start_minute)` | | | No row: the store follows the Market's week |
 | `start_day`, `start_minute`, `length_minutes` | `smallint` | no | CHECK 1 to 7, 0 to 1439, 1 to 1440; a period past midnight stays with its start day |
-| `store_special_days`: PK plus `(local_date)` | | | Replaces the week's entry of that date |
+| `store_special_days`: PK plus `(local_date)` | | | Replaces the week's entry of that date. Past dates stay as history, at most one row a date |
 | `local_date` | `date` | no | A date in the store's own zone, never an instant |
 | `closed` | `boolean` | no | True: no period below it |
 | `label` | `text` | yes | Public; CHECK 1 to 60 characters |
@@ -601,8 +615,11 @@ FK is RESTRICT. A store that never saved has no row and follows the Market's hou
 
 - Overlap spans rows, midnight and the turn of the week, so no constraint holds it: the save checks it
   under the row lock of `store_hours`.
-- A save deletes and inserts the hours whole; the row counts are small (`sellers.storeHours` limits).
-  Yesterday's special day stays one more day, because its evening may still run.
+- A save replaces the week, and the special days from the store's yesterday on; the row counts are small
+  (`sellers.storeHours` limits). Yesterday's own is written again, because its evening may still run. Older
+  special days stay as history for `sellingSpansOf`, at most one row a date, until the file is purged.
+- The partial index `(market_id, seller_id, last_date) WHERE kind = 'closed'` (migration
+  `20261225192800_was_price_window_indexes`) bounds the read of past closings; past pauses use `created_at`.
 - Two partial unique indexes allow one open (`ended_at IS NULL`) busy or paused row and one open closing
   a store. A row that ran out keeps `ended_at` null until the next change; readers test the time.
 - The file purge deletes these rows before their file, children first (10.2).
@@ -840,7 +857,7 @@ its `DELETE` works only for a purged seller (10.2). It also covers `register_che
 | `contact_detail_history` | `SELECT, INSERT` | With the purge, when built (slice 10) | V4 append-only |
 | `seller_order_alerts` | `SELECT, INSERT`, `UPDATE (tone, volume, repeat_until_answered, phone_notifications, version, updated_at, updated_by_account_id)` | 18 | A save changes only the choices |
 | `store_hours` | `SELECT, INSERT`, `UPDATE (version, hours_version, updated_at, updated_by_account_id)` | 18 | The lock row of a store; deleted only by the purge |
-| `store_hours_periods`, `store_special_days`, `store_special_day_periods` | `SELECT, INSERT, DELETE` | none | A save replaces the hours whole; no row is updated |
+| `store_hours_periods`, `store_special_days`, `store_special_day_periods` | `SELECT, INSERT, DELETE` | none | A save replaces the week, and the special days from the store's yesterday on; no row is updated |
 | `store_status_periods` | `SELECT, INSERT`, `UPDATE (ended_at, ended_by_account_id)` | 18 | History of the status; deleted only by the purge |
 | `purged_applications` | `SELECT, INSERT`, `UPDATE (access_erased_at)` | Never | The lasting mark of a purge (10.2) |
 | `rate_counters` | `SELECT, INSERT, UPDATE, DELETE` | 2 | Counters; `UPDATE` also serves the guarded release of the two `reviewer-notice` kinds (3.11); purged after 48 hours |
@@ -883,6 +900,7 @@ Aligned with D 11.1 as revised at G2 (slices P1 and P2, 7a-read, 7a-decide, 7a-a
 | 20 | Tax section 0.5 (D 11.11) | `sellers_tax_registration_evidence`, `sellers_tax_registration_validate` | `register_check_log`, `tax_registration_standings`, `tax_registration_drafts`, `tax_registration_changes`, `tax_evidence_files`; three nullable columns on `register_checks` (the answer counts only while `register_answer_at` is the time of the check, because an older node replaces a check without them) and two on `tax_registration_periods`; the no-overlap rule counts only periods that are not replaced; triggers that keep a replaced or started period, a change and its files; the grants of 3.7. No backfill. The second migration validates the CHECKs of the two existing tables. Down loses the changes, the evidence rows and the corrected periods |
 | 21 | Sign-up 1.5 | `sellers_setup_step_times` | Three nullable `timestamptz(6)` columns on `seller_files` (3.1), no default, no data change, no grant change |
 | 22 | Sign-up 2.4a (D 11.12) | `sellers_review_due_at` | One nullable `timestamptz(6)` column on `business_file_revisions` and one CHECK (`NOT VALID`, then validated); no backfill (null = no time was promised), no grant change, no index. Down loses the promised times |
+| 23 | Tax section 4.1 | `sellers_tax_reports` | `tax_reports` with its CHECKs, its partial unique index for the open row and its grants. No change to another table, no data change. Down drops the table and the reports in it |
 | — | Conditional | `sellers_area_open_notice` | The two columns of 3.1, only if the owner or Hadi accepts the "area open" mail (D 10), in the slice that builds it |
 
 No migration: P1, 4b, 7a-auto, 7b, 8, 9, 13, 15, 16, 17 and 19.
@@ -1042,6 +1060,9 @@ The use case then asks `identity`, `catalog`, `pricing` and `certification`, out
 for the one seller just before its unit. A run reads at most 100 pages, purges at most 50 sellers and stops
 after 200 faults, which are counted apart: neither kept nor broken files hide the ones behind them.
 
+`review.remove-register-name` also moves `last_changed_at`: an abandoned file whose registered name an admin deletes is
+kept for one more period. Accepted, because the seller has to be able to enter a name again.
+
 ### 10.2 What one purge deletes (one unit per seller, re-validated under the root version)
 
 **Re-validation first (Hassan M7).** The unit's first statement claims the root:
@@ -1113,7 +1134,7 @@ run twice and at once: the second runner's claim changes no row.
 | `marketing.seller_sources`, `marketing.seller_referrals` | Ids, codes and times, no text a person typed: which shop's link a sign-up came from. The id names nobody once `identity` erased the access. They stay because the referring shop's own figures count them. A referral of a shop that was never approved carries no reward and is closed by its hourly check 365 days after the shop joined |
 | `identity.seller_sign_up_journeys` | Times and ids; gone after 35 days by its own job |
 | `catalog`: the master of a photo an admin took down | The evidence of the takedown, never served; a takedown on a draft of a never-approved seller is the only case |
-| `identity`: the marked `seller_access` row and its decisions | Ids and codes; the key of the reasons is destroyed (R-9) |
+| `identity`: the marked `seller_access` row, its decisions and its `reapply_allowances` | Ids and codes; the key of the reasons is destroyed (R-9) |
 | `area_waiting_entries` | Not a row of the seller: an address without an account, joined to no seller. It has its own end: 48 hours, the one mail, or the rule `area-waiting-list` (3.16) |
 | Backups | The data counts as erased once backup retention has passed (ADR-0009 decision 6) |
 
@@ -1142,6 +1163,7 @@ Erasure either clears `approved_revision_id` in the same unit that destroys the 
 | Store profile revisions | Kept (each was published; ADR-0009 decision 7) |
 | `register_check_log` | Kept with the file: it shows what the register answered and when. Refuses UPDATE and TRUNCATE for every role; goes with an abandoned file (10.2) |
 | `tax_evidence_files` | Unused after 24.5 hours; with a change, the Market's retention period after the period ended, then only the row stays |
+| `tax_reports` | As long as the seller file; an approved seller is kept |
 | Old `register_checks` rows of values no longer used | Kept: a sticky negative must survive for its value. Bounded by the quota |
 
 ## 11. Volume and jobs
@@ -1973,3 +1995,15 @@ are plain values read through catalog's `culturesByIds` / `activeCultures`.
 - These consumers are registered in `SellerStoreProfileModule`, not in `SellersModule`, because
   importing certification and catalog event definitions into the sellers module graph would close
   an import cycle.
+
+## The registered name: migration `20261225189400_sellers_register_name_confirmed` (2026-12-27; sign-up 2.2)
+
+- Three columns (3.1, 3.2, 3.4), three CHECKs, the trigger of 3.2 and `UPDATE` on
+  three columns of `business_file_revisions` for `mondapac_app`. The defaults are constant, so no table is rewritten.
+- No index: a name is looked for by seller only, through the unique `(market_id, seller_id, revision_no)`.
+- One transaction (`BEGIN` to `COMMIT`, also `down.sql`), so a lock timeout leaves nothing behind.
+- Order: migrate, then API and worker. The Market switch goes on only when no older node is left. Once it was on, do
+  not go back to an older release: older code cannot clear a marked name (the CHECK refuses), leaves the mark beside
+  a typed one and submits without it. Switch the Market value off and fix forward.
+- `down.sql` drops all of it. Names stay; which of them came from the register is lost, so on a stack where the switch
+  was on, delete those names first (`review.remove-register-name`) if the register's agreement still asks for it.

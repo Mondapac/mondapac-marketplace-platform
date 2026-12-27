@@ -165,6 +165,8 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     },
     // docs/design/data/identity.md section 7 (slice 9; H6): a decision is append-only by privilege.
     'identity.access_decisions': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // Sellers design R-7: one more application, append-only as the decisions.
+    'identity.reapply_allowances': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Social sign-in: a provider identity is written once; it goes with its account (cascade).
     'identity.external_identities': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Customers admin email change (Hassan M1): one notice per confirmed change, written once and
@@ -637,6 +639,10 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     },
     'sellers.tax_registration_drafts': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     'sellers.tax_registration_changes': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'sellers.tax_reports': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['closed_at', 'refusal', 'status', 'version'],
+    },
     'sellers.tax_evidence_files': {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: ['change_id', 'purged_at'],
@@ -690,6 +696,10 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'sellers.business_file_revisions': {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: [
+        // The one change of a content: without a name the register withdrew (a trigger holds it).
+        'business_name_from_register',
+        'content_ciphertext',
+        'content_hash',
         'decided_at',
         'decided_by_account_id',
         'identity_decision_id',
@@ -968,6 +978,39 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       ],
     },
     'commission_payouts.payout_items': { table: ['INSERT', 'SELECT'], columnUpdate: ['freed_at'] },
+    'commission_payouts.payout_funding_checks': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'available_minor',
+        'checked_at',
+        'needed_minor',
+        'outcome',
+        'pending_minor',
+        'refused_at',
+        'short_alerted_at',
+        'unreadable_alerted_at',
+        'waiting_count',
+        'waiting_minor',
+      ],
+    },
+    // The journal of payout money (accounting 1.2): added to and read only.
+    'commission_payouts.payout_postings': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // What a payout went through (accounting 1.6): triggers write it, the application reads it.
+    'commission_payouts.payout_state_history': { table: ['SELECT'], columnUpdate: [] },
+    // The nightly money check (accounting 1.3): a run is added; a difference is added, and of it
+    // only when it was seen, or that it is gone, moves.
+    'commission_payouts.money_check_runs': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'commission_payouts.money_check_differences': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'close_reason',
+        'closed_at',
+        'closed_by',
+        'gone_at',
+        'last_day',
+        'last_found_at',
+      ],
+    },
     'commission_payouts.payout_schedule_cursors': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: [
@@ -988,6 +1031,13 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'wallet.hold_lots': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Marketing 3.1a: what a return gave back of a captured hold, lot by lot: insert-only too.
     'wallet.hold_returns': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // The settlement of a customer's credit as it was asked for: decided once, never deleted.
+    'wallet.credit_settlement_requests': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['decided_at', 'decided_by_account_id', 'decision_reason_code', 'status'],
+    },
+    // The settlement that was carried out: insert-only, like the journals.
+    'wallet.credit_settlements': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'wallet.accounts': { table: ['INSERT', 'SELECT'], columnUpdate: ['status'] },
     'wallet.lots': { table: ['INSERT', 'SELECT'], columnUpdate: ['remaining_minor'] },
     'wallet.holds': { table: ['INSERT', 'SELECT'], columnUpdate: ['resolved_at', 'status'] },
@@ -1040,6 +1090,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'account_id',
         'anonymous',
         'body',
+        'check_due_at',
         'created_at',
         'deleted_at',
         'edited_at',
@@ -1066,7 +1117,10 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['body', 'edited_at', 'status'],
     },
-    'reviews.review_reports': { table: ['INSERT', 'SELECT'], columnUpdate: ['status'] },
+    'reviews.review_reports': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['reason_code', 'status'],
+    },
     'reviews.rating_summaries': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: [
@@ -3870,5 +3924,9 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // Exclusion constraints on `=` of ids (sellers tax registration periods; V2 records later).
     btree_gist: 'extensions',
   },
-  securityDefinerFunctions: {},
+  securityDefinerFunctions: {
+    'commission_payouts.payouts_write_history()':
+      'A trigger that records what a payout went through; the application must not be able to write it. ' +
+      'Decision: Ali (CTO) and Hassan (security), 2026-12-27, docs/design/data/commission-payouts.md 3.7.',
+  },
 };

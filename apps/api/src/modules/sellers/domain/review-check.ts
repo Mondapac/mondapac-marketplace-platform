@@ -1,7 +1,12 @@
 import { err, ok, Temporal } from '@mondapac/shared-kernel';
 import type { Id, Result } from '@mondapac/shared-kernel';
 import type { RegisterSnapshot } from './business-file-revision';
-import { isFresh, type RegisterCheck } from './register-check';
+import {
+  isFresh,
+  type RegisterCheck,
+  type RegisterStaleReason,
+  type RegisterState,
+} from './register-check';
 
 // The review checks of a revision and the register guard of an approval (sellers design 2.1, 3.1,
 // 3.4, 7.3; data design 3.3; slice 7a-decide). Pure rules: the register is named only by Market
@@ -95,6 +100,57 @@ export interface RegisterGuardInput {
   readonly now: Temporal.Instant;
 }
 
+/** What a pending submission says about the register result it was sent with. */
+export interface SubmittedRegister {
+  /** What the submission recorded of the register (revision N's snapshot). */
+  readonly snapshot: RegisterSnapshot;
+  /** When revision N was submitted. */
+  readonly submittedAt: Temporal.Instant;
+}
+
+/**
+ * Whether an `active` result was judged against the content of pending revision N: the very result
+ * the submission relied on (same instant as the snapshot), or one obtained after the submission.
+ */
+function judgedAgainstSubmission(
+  check: RegisterCheck,
+  { snapshot, submittedAt }: SubmittedRegister,
+): boolean {
+  return (
+    (snapshot.outcome === 'active' &&
+      snapshot.checkedAt !== null &&
+      snapshot.checkedAt.equals(check.checkedAt)) ||
+    Temporal.Instant.compare(check.checkedAt, submittedAt) >= 0
+  );
+}
+
+/** A register state with the reason of a `stale` one. */
+export interface RegisterStanding {
+  readonly state: RegisterState;
+  readonly staleReason: RegisterStaleReason | null;
+}
+
+/**
+ * Where a result stands for the reviewer of pending revision N. The submission itself raises the
+ * file's version and `lastChangedAt`, so `registerStateOf` with those of the file would call the
+ * result it was sent with out of date. The draft is frozen to N's content, so the submission is
+ * the measure here, as it is in `registerGuard`: the page and the decision agree.
+ */
+export function registerStandingOfPending(
+  check: RegisterCheck | null,
+  submitted: SubmittedRegister,
+  now: Temporal.Instant,
+  maxResultAgeDays: number,
+): RegisterStanding {
+  if (check === null) return { state: 'not-performed', staleReason: null };
+  if (check.definiteNegativeAt !== null) return { state: 'negative', staleReason: null };
+  if (check.outcome !== 'active') return { state: 'unavailable', staleReason: null };
+  if (!isFresh(check, now, maxResultAgeDays)) return { state: 'stale', staleReason: 'aged' };
+  return judgedAgainstSubmission(check, submitted)
+    ? { state: 'active', staleReason: null }
+    : { state: 'stale', staleReason: 'draft-changed' };
+}
+
 /**
  * The register guard of every approval (design 3.4; 7.3 unit 1). Read on the server, never from
  * the page (Hassan L3), and fail closed:
@@ -135,10 +191,7 @@ export function registerGuard(input: RegisterGuardInput): Result<void, RegisterG
     maxAge !== null &&
     check !== null &&
     check.outcome === 'active' &&
-    ((snapshot.outcome === 'active' &&
-      snapshot.checkedAt !== null &&
-      snapshot.checkedAt.equals(check.checkedAt)) ||
-      Temporal.Instant.compare(check.checkedAt, input.submittedAt) >= 0) &&
+    judgedAgainstSubmission(check, { snapshot, submittedAt: input.submittedAt }) &&
     isFresh(check, input.now, maxAge)
   ) {
     return ok(undefined);

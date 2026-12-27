@@ -21,7 +21,7 @@ const SINCE = Temporal.Instant.from('2026-09-01T00:00:00Z');
 describe.each(['AU', 'ZZ'] as const)('promotions facade reads in market %s', (code) => {
   const context = testCallContext(testMarketContext(code, 'default'), 'anonymous');
   const sellerId = id<'Seller'>(1);
-  const unit = { offerId: id<'Offer'>(2), variantId: id<'Variant'>(3) };
+  const unit = { sellerId, offerId: id<'Offer'>(2), variantId: id<'Variant'>(3) };
   const price = money(1999n, code === 'AU' ? 'AUD' : 'JPY');
 
   describe('FacadeSellerActivity', () => {
@@ -79,7 +79,12 @@ describe.each(['AU', 'ZZ'] as const)('promotions facade reads in market %s', (co
 
   describe('FacadePriceHistory', () => {
     const FROM = SINCE.subtract({ hours: 24 });
-    const other = { offerId: id<'Offer'>(4), variantId: id<'Variant'>(5) };
+    const other = {
+      sellerId: id<'Seller'>(6),
+      offerId: id<'Offer'>(4),
+      variantId: id<'Variant'>(5),
+    };
+    const keyOf = ({ offerId, variantId }: typeof unit) => ({ offerId, variantId });
     const day = (n: number) => SINCE.add({ hours: n * 24 });
     const ALWAYS: readonly TimeSpan[] = [{ from: SINCE, to: null }];
     type Spans = readonly (readonly [typeof unit, readonly TimeSpan[]])[];
@@ -91,14 +96,27 @@ describe.each(['AU', 'ZZ'] as const)('promotions facade reads in market %s', (co
       (...units: Spans): InventoryFacade['inStockSpans'] =>
       () =>
         Promise.resolve(ok(new Map(units.map(([key, spans]) => [sellUnitKeyOf(key), spans]))));
+    const selling =
+      (
+        ...sellers: readonly (readonly [Id<'Seller'>, readonly TimeSpan[]])[]
+      ): SellersFacade['sellingSpansOf'] =>
+      () =>
+        Promise.resolve(ok(new Map(sellers)));
     const over = (
       daysAtPrice: PricingFacade['daysAtPrice'],
       onSaleSpans = onSale([unit, ALWAYS]),
       inStockSpans = inStock([unit, ALWAYS]),
-    ) => new FacadePriceHistory({ daysAtPrice }, { onSaleSpans }, { inStockSpans });
+      sellingSpansOf = selling([sellerId, ALWAYS], [other.sellerId, ALWAYS]),
+    ) =>
+      new FacadePriceHistory(
+        { daysAtPrice },
+        { onSaleSpans },
+        { inStockSpans },
+        { sellingSpansOf },
+      );
     const ask = { unit, price };
 
-    it('asks catalog and inventory, then pricing, once for the whole list, in order', async () => {
+    it('asks catalog, inventory and sellers, then pricing, once for the whole list, in order', async () => {
       const calls: unknown[] = [];
       const reads = over(
         (...args) => {
@@ -113,20 +131,25 @@ describe.each(['AU', 'ZZ'] as const)('promotions facade reads in market %s', (co
           calls.push(args);
           return inStock([unit, ALWAYS])(...args);
         },
+        (...args) => {
+          calls.push(args);
+          return selling([sellerId, ALWAYS])(...args);
+        },
       );
       expect(await reads.daysSoldAtPrice(context, [ask, ask], 90, FROM)).toEqual([
         { days: 28, during: ALWAYS },
         null,
       ]);
-      const asked = { key: unit, price, during: ALWAYS };
+      const asked = { key: keyOf(unit), price, during: ALWAYS };
       expect(calls).toEqual([
         [context, [unit], FROM],
         [context, [unit], FROM],
+        [context, [sellerId], FROM],
         [context, [asked, asked], 90],
       ]);
     });
 
-    it('counts only the time the unit was both on sale and in stock', async () => {
+    it('counts only the time the unit was on sale and in stock and its seller could sell', async () => {
       const asked: unknown[] = [];
       const reads = over(
         (_ctx, asks) => {
@@ -141,9 +164,17 @@ describe.each(['AU', 'ZZ'] as const)('promotions facade reads in market %s', (co
           ],
         ]),
         inStock([unit, [{ from: day(5), to: day(24) }]]),
+        selling([
+          sellerId,
+          [
+            { from: day(0), to: day(6) },
+            { from: day(8), to: null },
+          ],
+        ]),
       );
       const during = [
-        { from: day(5), to: day(10) },
+        { from: day(5), to: day(6) },
+        { from: day(8), to: day(10) },
         { from: day(20), to: day(24) },
       ];
       expect(await reads.daysSoldAtPrice(context, [ask], 90, FROM)).toEqual([{ days: 9, during }]);
@@ -167,7 +198,7 @@ describe.each(['AU', 'ZZ'] as const)('promotions facade reads in market %s', (co
           FROM,
         ),
       ).toEqual([null, null, { days: 28, during: ALWAYS }]);
-      expect(calls).toEqual([[{ key: unit, price, during: ALWAYS }]]);
+      expect(calls).toEqual([[{ key: keyOf(unit), price, during: ALWAYS }]]);
       // Nothing was ever on sale, or the history is too cut up to ask: pricing is not asked.
       const cutUp = Array.from({ length: MAX_PRICE_DAYS_SPANS + 1 }, (_, n) => ({
         from: SINCE.add({ minutes: 2 * n }),
@@ -177,11 +208,14 @@ describe.each(['AU', 'ZZ'] as const)('promotions facade reads in market %s', (co
         const reads = over(daysAtPrice, onSale([unit, spans]));
         expect(await reads.daysSoldAtPrice(context, [ask], 90, FROM)).toEqual([null]);
       }
+      // Another seller's days are nobody's proof, and a seller not in the answer is not known.
+      const elsewhere = over(daysAtPrice, undefined, undefined, selling([other.sellerId, ALWAYS]));
+      expect(await elsewhere.daysSoldAtPrice(context, [ask], 90, FROM)).toEqual([null]);
       expect(await over(daysAtPrice).daysSoldAtPrice(context, [], 90, FROM)).toEqual([]);
       expect(calls).toHaveLength(1);
     });
 
-    it('answers null for every ask on a refusal and a fault of any of the three', async () => {
+    it('answers null for every ask on a refusal and a fault of any of the four', async () => {
       const refusal = () =>
         Promise.resolve(err({ code: 'validation.failed' as const, fields: [] }));
       const down = () => Promise.reject(new Error('down'));
@@ -193,6 +227,8 @@ describe.each(['AU', 'ZZ'] as const)('promotions facade reads in market %s', (co
         over(days, down),
         over(days, undefined, refusal),
         over(days, undefined, down),
+        over(days, undefined, undefined, refusal),
+        over(days, undefined, undefined, down),
       ]) {
         expect(await reads.daysSoldAtPrice(context, [ask, ask], 90, FROM)).toEqual([null, null]);
       }

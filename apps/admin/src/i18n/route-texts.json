@@ -74,6 +74,7 @@
     "promotions.test-help",
     "promotions.type"
   ],
+  "(shell)/ledger": ["commission.ledger", "customers.seller-picker", "ledger", "orders.reference"],
   "(shell)/account": ["profile", "security", "sessions", "settings.bar", "settings.leave"],
   "(shell)/content": [
     "catalog.import",
@@ -276,6 +277,7 @@
     "settings.leave"
   ],
   "(shell)/price-holds": ["pricing"],
+  "(shell)/money-checks": ["money-checks", "orders.reference"],
   "(shell)/catalog/tags": ["bulk-decide", "confirm-remove", "tags"],
   "(shell)/certificates": [
     "certificates.file-download",
@@ -593,7 +595,15 @@
     "reviews-moderation.report-reason",
     "reviews-moderation.stars",
     "reviews-moderation.status",
-    "shipments"
+    "shipments",
+    "wallet.cancel",
+    "wallet.credit",
+    "wallet.error",
+    "wallet.load-failed",
+    "wallet.loading",
+    "wallet.retry",
+    "wallet.settle",
+    "wallet.settlements"
   ],
   "(shell)/settings/admin-alerts": [
     "admin-alerts-settings",

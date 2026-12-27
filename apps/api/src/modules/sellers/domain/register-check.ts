@@ -65,6 +65,11 @@ export interface RegisterCheck {
    * still at this version.
    */
   readonly comparedFileVersion: number;
+  /**
+   * The keyed hash of the registered name that was shown to the Owner with this answer and is not
+   * confirmed (ADR-0071 decision 3.4); null when none was shown. Never the name.
+   */
+  readonly shownNameHash?: Uint8Array | null;
 }
 
 const isNegative = (outcome: RegisterOutcome): boolean =>

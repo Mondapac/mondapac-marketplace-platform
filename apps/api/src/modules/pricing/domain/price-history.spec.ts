@@ -1,7 +1,7 @@
 import { money, Temporal } from '@mondapac/shared-kernel';
 import { SequenceIdGenerator } from '@mondapac/shared-kernel/testing';
 import { daysAtPrice } from './price-history';
-import type { PriceSeries } from './price-series';
+import { effectivePriceAt, type PriceSeries } from './price-series';
 import {
   PRICING_FIXTURES,
   amountOf,
@@ -157,5 +157,39 @@ describe.each(PRICING_FIXTURES)('daysAtPrice in market $code', (fixture) => {
     t.setRegular(base);
     t.at(100);
     expect(t.days(t.series, base, 10, 100)).toBe(90);
+  });
+
+  it('agrees with the price asked at every moment, over a long history and any window', () => {
+    const t = setUp();
+    const low = (base * 95n) / 100n;
+    for (let n = 0; n < 40; n += 1) {
+      t.at(n * 3);
+      t.setRegular([base, raised, base + 1n][n % 3]!);
+      if (n % 4 === 1) t.setSpecial([low, discounted][n % 8 === 1 ? 0 : 1]!, n * 3 + 1, n * 3 + 5);
+      if (n % 16 === 5) {
+        t.at(n * 3 + 2);
+        const withdrawn = t.series.withdrawSpecialPrice(t.after(n * 3 + 2));
+        expect(withdrawn.ok).toBe(true);
+      }
+    }
+    for (const [from, to] of [
+      [0, 130],
+      [31, 97],
+      [60, 61],
+    ] as const) {
+      for (const minor of [base, raised, base + 1n, low, discounted]) {
+        let expected = 0;
+        for (let day = from; day < to; day += 1) {
+          if (effectivePriceAt(t.series.state, t.after(day))?.amount.amount === minor)
+            expected += 1;
+        }
+        expect([from, to, minor, t.days(t.series, minor, from, to)]).toEqual([
+          from,
+          to,
+          minor,
+          expected,
+        ]);
+      }
+    }
   });
 });
