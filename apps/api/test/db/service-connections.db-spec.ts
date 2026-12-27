@@ -75,7 +75,11 @@ describe.each(TEST_MARKETS)('connections in market %s (database)', (code) => {
   const change = async (
     action: ConnectionAction,
     currentValueId: Id<'ServiceConnectionValue'> | null,
-    options: { version?: number; previous?: Id<'ServiceConnectionValue'> | null } = {},
+    options: {
+      version?: number;
+      previous?: Id<'ServiceConnectionValue'> | null;
+      confirmed?: Id<'ServiceConnectionValue'> | null;
+    } = {},
   ) => {
     const before = await inUnit(() => store.find(market, service));
     const previousValueId =
@@ -86,6 +90,10 @@ describe.each(TEST_MARKETS)('connections in market %s (database)', (code) => {
           ...{ id: before?.id ?? ids.next<'ServiceConnection'>(), service, scope: 'market' },
           version: options.version ?? (before?.version ?? 0) + 1,
           ...{ lastAction: action, currentValueId, previousValueId, updatedAt: T0 },
+          confirmedValueId:
+            options.confirmed === undefined
+              ? (before?.confirmedValueId ?? null)
+              : options.confirmed,
           updatedBy: ADMIN,
         },
         previousExpiresAt: previousValueId === null ? null : T0.add({ hours: 24 }),
@@ -131,6 +139,44 @@ describe.each(TEST_MARKETS)('connections in market %s (database)', (code) => {
     expect(await inUnit(() => store.history(market, service, 1))).toHaveLength(1);
   });
 
+  it('confirms the account of the set in force only, and only by a confirmation', async () => {
+    const first = await addDraft();
+    // No set is confirmed by being saved.
+    await expect(change('saved', first, { confirmed: first })).rejects.toThrow();
+    await change('saved', first);
+    const second = await addDraft({ seenVersion: 1 });
+    await change('replaced', second);
+    const update = (set: string, sqlstate: string) =>
+      refused(
+        app,
+        `UPDATE ${CONNECTIONS} SET version = version + 1, ${set}
+         WHERE market_id = $1 AND service = $2`,
+        [market.marketId, service],
+        sqlstate,
+      );
+    // Not beside another change, not without a set or for another one, and no set moves with it.
+    await update("last_action = 'restored', confirmed_value_id = current_value_id", RESTRICT);
+    await update("last_action = 'confirmed'", CHECK);
+    await update("last_action = 'confirmed', confirmed_value_id = previous_value_id", CHECK);
+    await update(
+      `last_action = 'confirmed', confirmed_value_id = previous_value_id,
+       current_value_id = previous_value_id, previous_value_id = current_value_id`,
+      RESTRICT,
+    );
+    await change('confirmed', second, { previous: first, confirmed: second });
+    const third = await addDraft({ seenVersion: 3 });
+    await change('replaced', third);
+    // Restoring the confirmed set needs no second confirmation.
+    await change('restored', second);
+    expect(await inUnit(() => store.find(market, service))).toMatchObject({
+      ...{ version: 5, currentValueId: second, confirmedValueId: second },
+    });
+    const history = await inUnit(() => store.history(market, service, 10));
+    expect(history.map(({ action }) => action)).toEqual([
+      ...['restored', 'replaced', 'confirmed', 'replaced', 'saved'],
+    ]);
+  });
+
   it('keeps one open draft per service', async () => {
     const first = await addDraft();
     const second = await addDraft();
@@ -144,6 +190,7 @@ describe.each(TEST_MARKETS)('connections in market %s (database)', (code) => {
     const record = {
       ...{ id: ids.next<'ServiceConnection'>(), service, scope: 'market' as const, version: 1 },
       ...{ lastAction: 'saved' as const, currentValueId: first, previousValueId: null },
+      confirmedValueId: null,
       ...{ updatedAt: T0, updatedBy: ADMIN },
     };
     const answer = await db.unitOfWork.run<never, { readonly code: 'lost' }>(market, async () => {

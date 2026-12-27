@@ -11501,7 +11501,7 @@
         "mega-menu": "header, bar, navigation, topics, default menu",
         "tax-settings": "GST,ABN,BAS,invoice,accountant,tax,second admin",
         "tax-rates": "GST,tax rate,tax version",
-        "connections": "integrations,API keys,keys,secrets,outside services,ABN Lookup,GUID,test connection",
+        "connections": "integrations,API keys,keys,secrets,outside services,ABN Lookup,GUID,AI,Claude,Bedrock,Anthropic,test connection",
         "tax-answers": "GST,tax adviser,accountant,letter,question list"
       },
       "about": {
@@ -11581,7 +11581,7 @@
         "spend-today": "Spend today",
         "spend-month": "Spend this month",
         "not-measured": "Recorded once buyers have chatted",
-        "not-configured": "The assistant is switched on, but buyers do not see it yet: the server is missing the model API key. Buyers also need a model chosen for the chat task type in the AI Gateway settings.",
+        "not-configured": "The assistant is switched on, but buyers do not see it yet: it has no model key that can be used. An admin adds or confirms one in Settings, Connections. Buyers also need a model chosen for the chat task type in the AI Gateway settings.",
         "conversations-today": "Conversations today",
         "last-auto-off": "Last automatic switch-off",
         "cost-per-conversation": "Average cost per conversation",
@@ -17921,7 +17921,7 @@
       "slider-alert": "{alert, select, ending_soon {A slide of a <strong>slider</strong> on the site ends within 3 days} link_broken {A slide of a <strong>slider</strong> on the site has a link that no longer opens, so buyers do not see it} no_phone_picture {A slide of a published <strong>slider</strong> has no phone picture} no_live_slide {A page shows a <strong>slider</strong> that has no slide to show now} other {A <strong>slider</strong> needs your attention}}",
       "campaign-budget-alert": "{alert, select, near_limit {A <strong>campaign</strong> has used 80% of its budget} used_up {A <strong>campaign</strong> has used its whole budget and its promotions are paused} other {A <strong>campaign</strong> needs your attention}}",
       "wallet-books-mismatch": "The daily check found {mismatches, plural, =0 {places} one {<strong># place</strong>} other {<strong># places</strong>}} where <strong>store credit records</strong> do not match. No money was moved. Ask a developer to look before you change the wallet",
-      "connection-changed": "The key of {service, select, abn_lookup {<strong>ABN Lookup</strong>} other {<strong>an outside service</strong>}} was {action, select, saved {saved} replaced {replaced} restored {put back to the one before} removed {removed} leaked {marked as leaked and erased} other {changed}}. If nobody in your team meant it, check who can change connections",
+      "connection-changed": "The key of {service, select, abn_lookup {<strong>ABN Lookup</strong>} claude_bedrock {<strong>Claude on Amazon Bedrock</strong>} claude_anthropic {<strong>Claude at Anthropic</strong>} mondapac_intelligence {<strong>Mondapac Intelligence</strong>} other {<strong>an outside service</strong>}} was {action, select, saved {saved} replaced {replaced} restored {put back to the one before} removed {removed} leaked {marked as leaked and erased} confirmed {confirmed as our own} other {changed}}. If nobody in your team meant it, check who can change connections",
       "mail-text-changed": "{action, select, reset {An <strong>email</strong> went back to its default text} all_reset {<strong>All edited emails</strong> went back to their default text} other {A new <strong>email text</strong> was published}}. The email sent to you says who did it. If nobody in your team meant it, check who can publish email texts",
       "email-code-cap": "{state, select, half {Half of this hour's <strong>log-in code emails</strong> are used. If the shop is not busy, someone may be asking for codes on purpose} most {80% of this hour's <strong>log-in code emails</strong> are used. If they run out, buyers cannot log in or sign up with an emailed code for up to an hour} reached {This hour's <strong>log-in code emails</strong> are used up. For up to an hour, buyers cannot log in or sign up with an emailed code. Passwords and other sign-in methods still work} popup {The <strong>sign-up popup</strong> used its share of this hour's code emails and sends no more for up to an hour. Log-in and checkout still send codes} other {Check the <strong>log-in code emails</strong>}}",
       "cancels-held": "{cause, select, store_hours {The <strong>opening hours</strong> of a store cannot be read, so its seller cannot accept orders} acceptance_rules {The <strong>order acceptance</strong> settings cannot be read, so sellers cannot accept orders} other {Sellers <strong>cannot accept orders</strong>}}. Unanswered orders are not cancelled until this is fixed. Ask a developer to look",
@@ -43523,6 +43523,8 @@
     "status": {
       "not-set": "Not set",
       "unreadable": "Key can't be read",
+      "not-offered": "Not used here",
+      "not-confirmed": "Confirm the account",
       "not-checked": "Not checked",
       "working": "Working",
       "refused": "Key refused"
@@ -43536,6 +43538,7 @@
     "in-use-help": "Saving a key does not turn this on.",
     "check": {
       "never": "Never",
+      "no-test": "Can't be tested here yet",
       "working": "{at}. {service} answered.",
       "refused": "{at}. {service} refused the key.",
       "no-answer": "{at}. {service} did not answer."
@@ -43557,12 +43560,14 @@
     "previous-help": "Kept until {at}, then deleted.",
     "test-connection": "Test connection",
     "testing": "Testing…",
+    "saving": "Saving…",
     "test": {
       "working": "{service} answered. The key works.",
       "refused": "{service} refused the key. It is still saved. Replace it with a new one.",
       "no-answer": "{service} did not answer, so we don't know if the key works. Try again later."
     },
     "test-and-save": "Test and save",
+    "save": "Save",
     "save-unchecked": "Save without a test",
     "code-next": "Next, we ask for your two-step code.",
     "cancel": "Cancel",
@@ -43570,6 +43575,18 @@
     "hide": "Hide",
     "open-provider": "Open {service}",
     "unreadable": "This server can't read the saved key, so {service} is not used. Enter the key again. If it happens again, ask a developer.",
+    "account": {
+      "title": "Confirm the account",
+      "body": "The key is saved, but {service} can't use it until you confirm whose account it belongs to.",
+      "open": "Confirm account",
+      "dialog": "Confirm the account of the {service} key?",
+      "which": "This is about the key that ends in {hint}.",
+      "which-plain": "This is about the saved key.",
+      "confirm": "Confirm account",
+      "required": "Check where the key was made, then tick the box.",
+      "done": "Account confirmed.",
+      "next": "Next, we ask for your two-step code. After that, you confirm whose account the key belongs to."
+    },
     "leaked": {
       "title": "This key was marked as leaked",
       "body": "It is deleted here. Cancel it at {service} too, then add a new one."
@@ -43579,14 +43596,17 @@
       "title": "Replace the {service} key",
       "body": "The key in use works until the new one is saved.",
       "server": "The server's key is used until the new one is saved. After that, only the key saved here counts.",
+      "account": "The new key is not used until you confirm whose account it belongs to. Until then, this service is off.",
       "blank": "Leave blank to keep the saved one."
     },
     "restore": {
       "open": "Restore",
       "title": "Restore the previous {service} key?",
-      "body": "The key that ends in {before} replaces the key that ends in {now}. We test it first.",
-      "body-removed": "The key that ends in {before} is used again. We test it first.",
-      "body-plain": "The previous key is used again. We test it first.",
+      "body": "The key that ends in {before} replaces the key that ends in {now}.",
+      "body-removed": "The key that ends in {before} is used again.",
+      "body-plain": "The previous key is used again.",
+      "test-first": "We test it first.",
+      "account": "If its account was never confirmed, confirm it after that. Until then, this service is off.",
       "confirm": "Restore key",
       "unchecked": "Restore without a test",
       "done": "Key restored."
@@ -43617,7 +43637,8 @@
         "replaced": "Key replaced",
         "restored": "Previous key restored",
         "removed": "Key removed",
-        "leaked": "Key marked as leaked"
+        "leaked": "Key marked as leaked",
+        "confirmed": "Account confirmed"
       }
     },
     "field-error": {
@@ -43638,6 +43659,7 @@
       "high-risk": "This server can't keep a key that moves real money or reaches real customers. Use a test key.",
       "no-key-store": "This server isn't set up to keep keys yet. Ask a developer to set the encryption key.",
       "shared-by-markets": "Several markets share this key, so it can only be set on the server.",
+      "not-offered": "This server doesn't use {service}, so no key can be saved for it.",
       "denied": "You don't have permission to change connections.",
       "acting-as": "You can't change connections while acting as someone else.",
       "csrf": "Your session expired. Reload the page.",
@@ -43658,6 +43680,57 @@
             "new": "New Authentication GUID",
             "help": "You get it by email after you register with ABN Lookup.",
             "placeholder": "Paste the GUID"
+          }
+        }
+      },
+      "claude-bedrock": {
+        "name": "Claude on Amazon Bedrock",
+        "about": "Lets AI features use Claude on Amazon's servers in Sydney.",
+        "without": "Without a key, AI features can't use Claude in Sydney.",
+        "switch": "AI features",
+        "switch-page": "AI Gateway",
+        "account": "This key was made in Mondapac's own AWS account.",
+        "account-why": "Whether Amazon keeps text is set for each account. With a key of another account, Amazon could keep what customers write.",
+        "field": {
+          "api-key": {
+            "label": "Bedrock API key",
+            "new": "New Bedrock API key",
+            "help": "It is made in Mondapac's AWS account.",
+            "placeholder": "Paste the key"
+          }
+        }
+      },
+      "claude-anthropic": {
+        "name": "Claude at Anthropic",
+        "about": "Lets this test server use Claude at Anthropic. For invented text only, never what customers write.",
+        "without": "Without a key, this test server can't use Claude at Anthropic.",
+        "switch": "AI features",
+        "switch-page": "AI Gateway",
+        "account": "This key was made in Mondapac's own Anthropic account.",
+        "account-why": "With a key of another account, someone else could see how we use it and would pay for it.",
+        "field": {
+          "api-key": {
+            "label": "Anthropic API key",
+            "new": "New Anthropic API key",
+            "help": "It is made in Mondapac's Anthropic account.",
+            "placeholder": "Paste the key"
+          }
+        }
+      },
+      "mondapac-intelligence": {
+        "name": "Mondapac Intelligence",
+        "about": "Lets AI features use Mondapac's own model.",
+        "without": "Without a key, AI features can't use Mondapac's own model.",
+        "switch": "AI features",
+        "switch-page": "AI Gateway",
+        "account": "This key was made for Mondapac's own model server.",
+        "account-why": "With a key of another server, what customers write could leave Mondapac.",
+        "field": {
+          "api-key": {
+            "label": "Model server key",
+            "new": "New model server key",
+            "help": "You get it from the team that runs the model.",
+            "placeholder": "Paste the key"
           }
         }
       }

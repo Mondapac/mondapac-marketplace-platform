@@ -8,8 +8,8 @@ export interface ConnectionServiceInfo {
    * `switch-page` text); absent for a service that is always on. A key never moves the switch.
    */
   readonly switchHref?: string;
-  /** Where a key is made and cancelled, at the provider. */
-  readonly providerUrl: string;
+  /** Where a key is made and cancelled, at the provider; absent for a service of our own. */
+  readonly providerUrl?: string;
 }
 
 export const CONNECTION_SERVICES = [
@@ -18,6 +18,17 @@ export const CONNECTION_SERVICES = [
     switchHref: '/settings/seller-sign-up#setting-seller-register-lookup',
     providerUrl: 'https://abr.business.gov.au/Tools/WebServices',
   },
+  {
+    code: 'claude-bedrock',
+    switchHref: '/settings/ai-gateway',
+    providerUrl: 'https://ap-southeast-2.console.aws.amazon.com/bedrock/home?region=ap-southeast-2',
+  },
+  {
+    code: 'claude-anthropic',
+    switchHref: '/settings/ai-gateway',
+    providerUrl: 'https://platform.claude.com/settings/keys',
+  },
+  { code: 'mondapac-intelligence', switchHref: '/settings/ai-gateway' },
 ] as const satisfies readonly ConnectionServiceInfo[];
 
 export const connectionService = (code: string): ConnectionServiceInfo | undefined =>

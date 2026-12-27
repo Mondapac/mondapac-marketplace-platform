@@ -30,6 +30,8 @@ const EMPTY: Connection = {
   version: 0,
   source: 'none',
   reason: 'not-set',
+  accountConfirmed: null,
+  needsAccount: false,
   fields: [{ code: 'guid', kind: 'secret', hint: null }],
   lastAction: null,
   updatedAt: null,
@@ -37,10 +39,11 @@ const EMPTY: Connection = {
   restorableUntil: null,
   restorableHints: null,
   inUse: 'off',
+  tested: true,
   testable: false,
   check: null,
   blockedBy: null,
-  subjects: { restore: 's-restore', remove: 's-remove', leaked: 's-leaked' },
+  subjects: { restore: 's-restore', remove: 's-remove', leaked: 's-leaked', confirm: 's-confirm' },
 };
 const SAVED: Connection = {
   ...EMPTY,
@@ -125,6 +128,8 @@ describe('the list', () => {
   it('has the words of every service it knows, and leaves out one it does not', () => {
     for (const { code } of CONNECTION_SERVICES) {
       expect(messages.connections.service).toHaveProperty(code);
+      // The notice in the bell; ICU select keys take no dash.
+      expect(JSON.stringify(messages)).toContain(`${code.replaceAll('-', '_')} {<strong>`);
     }
     expect(connectionsOf({ services: [EMPTY, { ...EMPTY, service: 'new-one' }] })).toEqual([EMPTY]);
     expect(connectionsOf({})).toBeNull();
@@ -345,11 +350,92 @@ describe('a service with a key', () => {
     expect(guid()).toBeTruthy();
   });
 
+  it('takes away the key of a service that this server does not use, and nothing else', () => {
+    mount({
+      ...{ ...SAVED, source: 'none', reason: 'not-offered', testable: false },
+      ...{ blockedBy: 'settings.connection-not-offered', restorableUntil: null },
+    });
+    expect(screen.getByText('Not used here')).toBeTruthy();
+    expect(screen.getByText(/doesn't use ABN Lookup, so no key can be saved/)).toBeTruthy();
+    expect(screen.getAllByRole('button').map(({ textContent }) => textContent)).toEqual([
+      'Remove key',
+    ]);
+  });
+
   it('reminds the admin to cancel a leaked key at the service', () => {
     mount({ ...EMPTY, version: 3, reason: 'removed', lastAction: 'leaked' });
     expect(screen.getByText('This key was marked as leaked')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Open ABN Lookup' }).getAttribute('href')).toMatch(
       /^https:\/\/abr\.business\.gov\.au\//,
     );
+  });
+});
+
+describe('a service whose account an admin confirms', () => {
+  const AI: Connection = {
+    ...SAVED,
+    service: 'claude-bedrock',
+    fields: [{ code: 'api-key', kind: 'secret', hint: '41c7' }],
+    restorableHints: { 'api-key': '8d02' },
+    needsAccount: true,
+    accountConfirmed: false,
+  };
+
+  it('says that the key waits, and confirms it only with the box ticked and a two-step code', async () => {
+    answers({ ...AI, version: 3, accountConfirmed: true });
+    guarded.mockResolvedValueOnce({ ok: true, status: 200, body: {} });
+    mount(AI);
+    expect(screen.getAllByText('Confirm the account')).toHaveLength(2);
+    expect(screen.getByText(/can't use it until you confirm whose account/)).toBeTruthy();
+    press('Confirm account');
+    const dialog = screen.getByRole('dialog', {
+      name: 'Confirm the account of the Claude on Amazon Bedrock key?',
+    });
+    expect(within(dialog).getByText('This is about the key that ends in 41c7.')).toBeTruthy();
+    press('Confirm account', dialog);
+    expect(within(dialog).getByRole('alert').textContent).toMatch(/tick the box/);
+    expect(guarded).not.toHaveBeenCalled();
+    fireEvent.click(
+      within(dialog).getByRole('checkbox', {
+        name: "This key was made in Mondapac's own AWS account.",
+      }),
+    );
+    press('Confirm account', dialog);
+    await expectToast('Account confirmed.');
+    expect(guarded).toHaveBeenCalledWith(
+      'POST',
+      `${BASE}/claude-bedrock/confirm`,
+      { expectedVersion: 2 },
+      'csrf',
+      { actionKey: 'settings.connections.change', subject: 's-confirm' },
+    );
+    expect(screen.getByText('Working')).toBeTruthy();
+    expect(screen.queryByText('Confirm the account')).toBeNull();
+  });
+
+  it('says before a replacement and a restore that the service stops until then', () => {
+    mount({ ...AI, accountConfirmed: true });
+    press('Replace key');
+    expect(screen.getByText(/not used until you confirm whose account/)).toBeTruthy();
+    press('Cancel', screen.getByRole('dialog'));
+    press('Restore');
+    expect(screen.getByText(/If its account was never confirmed/)).toBeTruthy();
+  });
+
+  it('shows the waiting key without a button to an admin who may only look', () => {
+    mount(AI, false);
+    expect(screen.getAllByText('Confirm the account')).toHaveLength(2);
+    expect(screen.queryAllByRole('button')).toEqual([]);
+  });
+
+  it('promises no test where there is none, and links to no provider for our own model', () => {
+    const OWN = { ...EMPTY, service: 'mondapac-intelligence', tested: false, needsAccount: true };
+    mount({ ...OWN, fields: [{ code: 'api-key', kind: 'secret', hint: null }] });
+    expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Test and save' })).toBeNull();
+    expect(screen.getByText(/After that, you confirm whose account/)).toBeTruthy();
+    expect(screen.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
+      '/settings/ai-gateway',
+    ]);
   });
 });

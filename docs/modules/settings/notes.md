@@ -613,3 +613,20 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
 - **Check ABNs automatically** is the runtime setting `seller-register-lookup` with a two-step code, on the Seller sign-up
   page. API and worker follow it (`FollowedBusinessRegisterSwitch`, 15 s). Its start value is
   `sellers.registerLookup.enabled` of the Market file.
+
+### The AI keys and the confirmation of an account (PR 4, 2026-12-27)
+
+- Services `claude-bedrock`, `claude-anthropic`, `mondapac-intelligence` (`services/ai-routes.ts`), one key per Market. The model
+  entry point asks for the key at each call (`ROUTE_CONNECTIONS` in `platform/ai/model-gateway.ts`).
+- **AI stays off.** A key lifts none of the router's conditions; `model-choices.spec` proves it on the checked-in catalogue.
+- **`accountConfirmation`** on a service: a new set answers `none`, reason `unconfirmed`, until `POST .../<service>/confirm`
+  (subject `confirm:<service>:<version>`, action `confirmed`). It is `service_connections.confirmed_value_id`; it counts while it
+  equals the current set. The page shows such a set as `source: panel` with `accountConfirmed: false`.
+- **`offered`** on a service: false hides it here and refuses every change but remove and leaked
+  (`settings.connection-not-offered`). `claude-anthropic` is offered only where `AI_TEST_ROUTES` names its route.
+- **Tests:** Anthropic lists one model name; Bedrock counts the tokens of one word. Neither runs a model. 401 is refused; anything
+  else than the expected answer says nothing about the key. Our own model has no test yet
+  (FE-20261227-connections-in-house-key-test); `tested: false` tells the page not to promise one.
+- **On or off** of the three is computed (`AiModelChoices.routeInUse`): no emergency stop, a capability that is on, and a
+  usable route of that kind among its models. It says Off until the first route is really used.
+- The pilot's `file` driver keeps only the Anthropic test key; the other two are high risk and need `kms`.

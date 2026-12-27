@@ -271,6 +271,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'platform.service_connections': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: [
+        'confirmed_value_id',
         'current_value_id',
         'last_action',
         'previous_value_id',

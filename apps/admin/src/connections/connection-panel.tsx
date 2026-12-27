@@ -18,6 +18,7 @@ import { callApi } from '../api/client.ts';
 import { useInstant } from '../shared/panel-zone.tsx';
 import { useSettingsChrome } from '../settings/settings-chrome.ts';
 import {
+  ConfirmAccountDialog,
   ConnectionProblemBanner,
   hintOf,
   inputTypeOf,
@@ -70,7 +71,7 @@ export function ConnectionPanel({
   const problemOf = useConnectionProblem(initial.service);
   const [connection, setConnection] = useState(initial);
   const [history, setHistory] = useState(initialHistory);
-  const [open, setOpen] = useState<'replace' | 'restore' | 'remove' | null>(null);
+  const [open, setOpen] = useState<'replace' | 'restore' | 'remove' | 'confirm' | null>(null);
   const [testing, setTesting] = useState(false);
   const [notice, setNotice] = useState<{
     readonly tone: 'attention' | 'critical';
@@ -139,7 +140,8 @@ export function ConnectionPanel({
   }
 
   const { source } = connection;
-  const has = source !== 'none';
+  // A key of a service that this server does not use can still be taken away.
+  const has = source !== 'none' || connection.reason === 'not-offered';
   const canEnter = canManage && connection.blockedBy === null;
   const blocked =
     connection.blockedBy === null
@@ -163,6 +165,18 @@ export function ConnectionPanel({
         {t(`error.${blocked}`, { service: name })}
       </Banner>
     ),
+    connection.accountConfirmed === false && blocked === null ? (
+      <Banner key="account" tone="attention" title={t('account.title')}>
+        <div className="flex flex-col items-start gap-3">
+          <p>{t('account.body', { service: name })}</p>
+          {canManage ? (
+            <Button size="sm" variant="secondary" onClick={() => setOpen('confirm')}>
+              {t('account.open')}
+            </Button>
+          ) : null}
+        </div>
+      </Banner>
+    ) : null,
     connection.reason === 'unreadable' || connection.reason === 'starting' ? (
       <Banner key="unreadable" tone="critical">
         {t('unreadable', { service: name })}
@@ -226,6 +240,8 @@ export function ConnectionPanel({
           />
         ) : open === 'restore' ? (
           <RestoreDialog {...dialog} onClose={closeDialog} onDone={done} />
+        ) : open === 'confirm' ? (
+          <ConfirmAccountDialog {...dialog} onClose={closeDialog} onDone={done} />
         ) : open === 'remove' ? (
           <RemoveDialog {...dialog} onClose={closeDialog} onDone={done} />
         ) : null
@@ -302,10 +318,16 @@ export function ConnectionPanel({
                 pending={form.pending}
                 onGoOn={() => void form.save(true)}
               />
-              <Button type="submit" loading={form.pending} loadingLabel={t('testing')}>
-                {t('test-and-save')}
+              <Button
+                type="submit"
+                loading={form.pending}
+                loadingLabel={t(connection.tested ? 'testing' : 'saving')}
+              >
+                {t(connection.tested ? 'test-and-save' : 'save')}
               </Button>
-              <p className="m-0 text-sm text-fg-muted">{t('code-next')}</p>
+              <p className="m-0 text-sm text-fg-muted">
+                {t(connection.needsAccount ? 'account.next' : 'code-next')}
+              </p>
               {connection.lastAction === 'leaked' ? null : (
                 <ProviderLink service={connection.service} />
               )}

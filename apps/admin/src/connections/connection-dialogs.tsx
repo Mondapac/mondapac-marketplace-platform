@@ -1,8 +1,17 @@
 'use client';
 
-import { Banner, Button, ConfirmAction, Dialog, RadioGroup, TextField, toast } from '@mondapac/ui';
+import {
+  Banner,
+  Button,
+  CheckboxRow,
+  ConfirmAction,
+  Dialog,
+  RadioGroup,
+  TextField,
+  toast,
+} from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { isStepUpCancelled, useGuardedCall } from '../step-up/step-up.tsx';
 import { useInstant } from '../shared/panel-zone.tsx';
 import { connectionService } from './services.ts';
@@ -89,9 +98,9 @@ export function ReplaceDialog({
             type="submit"
             form="replace-connection"
             loading={form.pending}
-            loadingLabel={t('testing')}
+            loadingLabel={t(connection.tested ? 'testing' : 'saving')}
           >
-            {t('test-and-save')}
+            {t(connection.tested ? 'test-and-save' : 'save')}
           </Button>
         </>
       }
@@ -108,6 +117,7 @@ export function ReplaceDialog({
         <p className="m-0">
           {t(connection.source === 'panel' ? 'replace.body' : 'replace.server')}
         </p>
+        {connection.needsAccount ? <p className="m-0">{t('replace.account')}</p> : null}
         <ConnectionProblemBanner
           problem={form.problem}
           goOnLabel={t('save-unchecked')}
@@ -144,7 +154,7 @@ export function ReplaceDialog({
   );
 }
 
-/** Sends restore, remove or leaked, with the two-step code of that command. */
+/** Sends restore, remove, leaked or confirm, with the two-step code of that command. */
 function useConnectionCommand(
   connection: Connection,
   csrfToken: string,
@@ -229,7 +239,7 @@ export function RestoreDialog({
           </Button>
           <Button
             loading={pending}
-            loadingLabel={t('testing')}
+            loadingLabel={t(connection.tested ? 'testing' : 'saving')}
             onClick={() => void send('restore')}
           >
             {t('restore.confirm')}
@@ -244,13 +254,94 @@ export function RestoreDialog({
             : before !== null
               ? t('restore.body-removed', { before })
               : t('restore.body-plain')}
+          {connection.tested ? ` ${t('restore.test-first')}` : null}
         </p>
+        {connection.needsAccount ? <p className="m-0">{t('restore.account')}</p> : null}
         <ConnectionProblemBanner
           problem={problem}
           goOnLabel={t('restore.unchecked')}
           pending={pending}
           onGoOn={() => void send('restore', true)}
         />
+        <p className="m-0 text-sm text-fg-muted">{t('code-next')}</p>
+      </div>
+    </Dialog>
+  );
+}
+
+/** The admin says that the saved key belongs to Mondapac's own account; from then on it is used. */
+export function ConfirmAccountDialog({
+  connection,
+  csrfToken,
+  onClose,
+  onDone,
+  onOutdated,
+}: CommandDialogProps) {
+  const t = useTranslations('connections');
+  const [sure, setSure] = useState(false);
+  const [asked, setAsked] = useState(false);
+  const errorId = useId();
+  const words = `service.${connection.service}`;
+  const { send, pending, problem } = useConnectionCommand(
+    connection,
+    csrfToken,
+    async () => {
+      await onDone();
+      toast.success(t('account.done'));
+    },
+    onOutdated,
+  );
+  const hint = connection.fields.find((field) => field.hint)?.hint ?? null;
+  const missing = asked && !sure;
+  return (
+    <Dialog
+      open
+      title={t('account.dialog', { service: t(`${words}.name`) })}
+      onClose={() => {
+        if (!pending) onClose();
+      }}
+      actions={
+        <>
+          <Button variant="secondary" onClick={onClose} disabled={pending}>
+            {t('cancel')}
+          </Button>
+          <Button
+            loading={pending}
+            loadingLabel={t('saving')}
+            onClick={() => {
+              setAsked(true);
+              if (sure) void send('confirm');
+            }}
+          >
+            {t('account.confirm')}
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-3">
+        <p className="m-0">
+          {hint === null ? t('account.which-plain') : t('account.which', { hint })}
+        </p>
+        <p className="m-0">{t(`${words}.account-why`)}</p>
+        <ConnectionProblemBanner
+          problem={problem}
+          goOnLabel=""
+          pending={pending}
+          onGoOn={() => undefined}
+        />
+        <CheckboxRow
+          label={t(`${words}.account`)}
+          checked={sure}
+          disabled={pending}
+          aria-invalid={missing}
+          describedBy={missing ? errorId : undefined}
+          onChange={(event) => setSure(event.target.checked)}
+        />
+        {missing ? (
+          <p id={errorId} role="alert" className="m-0 text-sm text-critical-fg">
+            {t('account.required')}
+          </p>
+        ) : null}
         <p className="m-0 text-sm text-fg-muted">{t('code-next')}</p>
       </div>
     </Dialog>
@@ -320,13 +411,15 @@ export function RemoveDialog({
   );
 }
 
-/** Opens the provider's own site, where a key is made and cancelled. */
+/** Opens the provider's own site, where a key is made and cancelled; nothing for our own service. */
 export function ProviderLink({ service }: { readonly service: string }) {
   const t = useTranslations('connections');
+  const href = connectionService(service)?.providerUrl;
+  if (href === undefined) return null;
   return (
     <a
       className="self-start text-sm font-medium text-link underline focus-visible:outline-2 focus-visible:outline-focus"
-      href={connectionService(service)?.providerUrl}
+      href={href}
       target="_blank"
       rel="noreferrer"
     >

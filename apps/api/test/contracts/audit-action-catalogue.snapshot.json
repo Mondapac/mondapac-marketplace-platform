@@ -8845,8 +8845,8 @@
       "version": "integer"
     },
     "after": {
-      "action": "enumOf(saved|replaced|restored|removed|leaked)",
-      "service": "enumOf(abn-lookup)",
+      "action": "enumOf(saved|replaced|restored|removed|leaked|confirmed)",
+      "service": "enumOf(abn-lookup|claude-bedrock|claude-anthropic|mondapac-intelligence)",
       "set": "boolean",
       "stepUpSessionId": "id",
       "stepUpVerifiedAt": "instant",
@@ -8861,7 +8861,7 @@
     "before": null,
     "after": {
       "seenVersion": "integer",
-      "service": "enumOf(abn-lookup)"
+      "service": "enumOf(abn-lookup|claude-bedrock|claude-anthropic|mondapac-intelligence)"
     }
   }
 ]

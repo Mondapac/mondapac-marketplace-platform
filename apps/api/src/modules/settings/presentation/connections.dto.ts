@@ -22,6 +22,7 @@ export class ConnectionSubjectsBody {
   @ApiProperty() restore!: string;
   @ApiProperty() remove!: string;
   @ApiProperty() leaked!: string;
+  @ApiProperty() confirm!: string;
 }
 
 export class ConnectionCheckBody {
@@ -49,8 +50,21 @@ export class ConnectionBody {
     description: 'Where the values in use come from. The server counts only while version is 0.',
   })
   source!: string;
-  @ApiProperty({ enum: ['not-set', 'removed', 'unreadable', 'starting'], nullable: true })
+  @ApiProperty({
+    enum: ['not-set', 'removed', 'unreadable', 'starting', 'not-offered'],
+    nullable: true,
+  })
   reason!: string | null;
+  @ApiProperty({
+    type: Boolean,
+    nullable: true,
+    description:
+      "Whether an admin confirmed that the key in force belongs to Mondapac's own account; until " +
+      'then the service cannot use it. Null: nothing to confirm.',
+  })
+  accountConfirmed!: boolean | null;
+  @ApiProperty({ description: 'Whether a new key needs that confirmation.' })
+  needsAccount!: boolean;
   @ApiProperty({ type: [ConnectionFieldBody] }) fields!: ConnectionFieldBody[];
   @ApiProperty({ enum: [...CONNECTION_CHANGE_ACTIONS], nullable: true }) lastAction!: string | null;
   @ApiProperty({ type: String, format: 'date-time', nullable: true }) updatedAt!: string | null;
@@ -74,6 +88,8 @@ export class ConnectionBody {
     description: "Whether the service's own switch, on its page, is on. A key never moves it.",
   })
   inUse!: string;
+  @ApiProperty({ description: 'Whether entered values are tested before they are saved.' })
+  tested!: boolean;
   @ApiProperty({ description: 'Whether the values in use can be tested now.' })
   testable!: boolean;
   @ApiProperty({ type: ConnectionCheckBody, nullable: true })
@@ -83,7 +99,7 @@ export class ConnectionBody {
     nullable: true,
     description:
       'Why nothing can be saved here: settings.connections-no-key-store, ' +
-      'settings.connection-shared-by-markets, or null.',
+      'settings.connection-shared-by-markets, settings.connection-not-offered, or null.',
   })
   blockedBy!: string | null;
   @ApiProperty({

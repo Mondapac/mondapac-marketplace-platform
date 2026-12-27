@@ -1,6 +1,6 @@
 ---
 title: Keys of outside services
-description: Add, test, replace or remove the key of an outside service, such as ABN Lookup.
+description: Add, test, replace or remove the key of an outside service, such as ABN Lookup or Claude.
 reviewed: 2026-12-27
 covers:
   - admin:/settings/connections
@@ -10,6 +10,7 @@ sources:
   - apps/admin/src/connections/connection-panel.tsx
   - apps/admin/src/connections/connection-dialogs.tsx
   - apps/api/src/modules/settings/application/connections.ts
+  - apps/api/src/platform/connections/services/ai-routes.ts
 ---
 
 Some features ask an outside service for information. The service gives us a key, so that it knows who asks. On this page you save that key yourself. No developer and no restart is needed.
@@ -22,6 +23,9 @@ Some features ask an outside service for information. The service gives us a key
 | Service | What it does | Where you get the key |
 | --- | --- | --- |
 | **ABN Lookup** | Checks a seller's ABN and business name in the Australian Business Register | Register with ABN Lookup. The **Authentication GUID** comes by email |
+| **Claude on Amazon Bedrock** | Lets AI features use Claude on Amazon's servers in Sydney | In Mondapac's AWS account |
+| **Claude at Anthropic** | The same, straight from Anthropic, with invented text only. You see it on test servers, never on the live site | In Mondapac's Anthropic account |
+| **Mondapac Intelligence** | Lets AI features use Mondapac's own model | From the team that runs the model |
 
 ## Add a key
 
@@ -30,13 +34,26 @@ Some features ask an outside service for information. The service gives us a key
 3. Select **Test and save**. We ask the service one question with the key.
 4. Enter your two-step code. The key is saved, and used from then on.
 
+The key of **Mondapac Intelligence** can't be tested yet, so its button says **Save**.
+
 A key that the service refuses is not saved. If the service does not answer, nothing is saved either, and you can choose **Save without a test**.
 
 **Nobody can see a saved key again**, you included. The page shows only its last four characters.
 
+## AI keys: confirm the account
+
+A saved AI key is not used yet. The rules on keeping and using what customers write belong to one account, and a key does not show whose account it is. So we ask you.
+
+1. Look up where the key was made. It must be Mondapac's own account.
+2. Open the service. At the top it says **Confirm the account**.
+3. Select **Confirm account**, tick the box and select **Confirm account** again.
+4. Enter your two-step code.
+
+Every new AI key needs this again. **From the moment you save a new key, the old one stops**, and the service is off until you confirm the new one. If you are not sure whose key it is, don't confirm it. Remove it.
+
 ## Saving a key does not switch anything on
 
-Each service has its own switch. For ABN Lookup it is **Check ABNs automatically** in **Settings**, **Seller sign-up**. It is off until you turn it on. The column **On or off** shows it.
+Each service has its own switch. For ABN Lookup it is **Check ABNs automatically** in **Settings**, **Seller sign-up**. It is off until you turn it on. AI features have their switches in **Settings**, **AI Gateway**, and all of them are off today. An AI key also doesn't change the other conditions for using AI. The column **On or off** shows it.
 
 ## What each status means
 
@@ -46,6 +63,8 @@ Each service has its own switch. For ABN Lookup it is **Check ABNs automatically
 | **Working** | The last test went well |
 | **Key refused** | The service refused the key in the last test |
 | **Not checked** | The key was never tested, or the service did not answer. **Last check** says which |
+| **Confirm the account** | An AI key is saved and waits for you. It is not used yet |
+| **Not used here** | This server may not use the service. You can only remove the key |
 | **Key can't be read** | The server cannot open the saved key, so the service is not used |
 
 **From server** beside a status means that a developer set the key on the server. A key you save here takes its place.
@@ -54,7 +73,7 @@ Each service has its own switch. For ABN Lookup it is **Check ABNs automatically
 
 ## Replace a key
 
-Select **Replace key**, paste the new one and select **Test and save**. The key in use works until the new one is saved. The previous key is kept for 24 hours. In that time you can go back to it with **Restore**.
+Select **Replace key**, paste the new one and select **Test and save**. The key in use works until the new one is saved. After an AI key, confirm the account of the new one. The previous key is kept for 24 hours. In that time you can go back to it with **Restore**.
 
 ## Remove a key
 
@@ -84,4 +103,5 @@ On Monday you register with ABN Lookup and get a GUID that ends in **89cd**. You
 | "ABN Lookup did not answer, so we could not test the key" | The service is down, or our server cannot reach it | Try again later, or select **Save without a test** |
 | "Someone changed this first" | Another admin saved a change while your page was open | Look at what is saved now, then try again |
 | "Too many tests" | There is a limit for tests in one hour | Wait for the time the message names |
+| "This server can't keep a key that moves real money or reaches real customers" | A test computer keeps test keys only. The keys of Claude on Amazon Bedrock and Mondapac Intelligence are for the live site | Save it on the live site |
 | "This server isn't set up to keep keys yet" | The encryption key of the server is missing | Ask a developer to set it |

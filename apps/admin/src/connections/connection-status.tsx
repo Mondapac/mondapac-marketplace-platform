@@ -5,21 +5,32 @@ import { useTranslations } from 'next-intl';
 import { useInstant } from '../shared/panel-zone.tsx';
 import type { Connection } from './types.ts';
 
-type Status = 'not-set' | 'unreadable' | 'not-checked' | 'working' | 'refused';
+type Status =
+  | 'not-set'
+  | 'unreadable'
+  | 'not-offered'
+  | 'not-confirmed'
+  | 'not-checked'
+  | 'working'
+  | 'refused';
 
 const TONES: Readonly<Record<Status, BadgeProps['tone']>> = {
   'not-set': 'neutral',
   unreadable: 'critical',
+  'not-offered': 'neutral',
+  'not-confirmed': 'attention',
   'not-checked': 'neutral',
   working: 'success',
   refused: 'critical',
 };
 
 /** No answer says nothing about the key, so it reads as not checked, never as refused. */
-export function connectionStatus({ source, reason, check }: Connection): Status {
+export function connectionStatus({ source, reason, check, accountConfirmed }: Connection): Status {
   if (source === 'none') {
+    if (reason === 'not-offered') return reason;
     return reason === 'unreadable' || reason === 'starting' ? 'unreadable' : 'not-set';
   }
+  if (check?.outcome !== 'refused' && accountConfirmed === false) return 'not-confirmed';
   return check === null || check.outcome === 'no-answer' ? 'not-checked' : check.outcome;
 }
 
@@ -39,8 +50,8 @@ export function ConnectionStatus({ connection }: { readonly connection: Connecti
 export function useLastCheck(): (connection: Connection, name: string) => string {
   const t = useTranslations('connections');
   const instant = useInstant();
-  return ({ check }, name) =>
+  return ({ check, tested }, name) =>
     check === null
-      ? t('check.never')
+      ? t(tested ? 'check.never' : 'check.no-test')
       : t(`check.${check.outcome}`, { at: instant(check.checkedAt), service: name });
 }

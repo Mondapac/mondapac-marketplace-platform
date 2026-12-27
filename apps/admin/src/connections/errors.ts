@@ -9,6 +9,8 @@ const BY_CODE: Readonly<Record<string, string>> = {
   'settings.connection-nothing-to-test': 'conflict',
   'settings.connection-nothing-to-restore': 'nothing-to-restore',
   'settings.connection-nothing-to-remove': 'conflict',
+  'settings.connection-nothing-to-confirm': 'conflict',
+  'settings.connection-not-offered': 'not-offered',
   'settings.connection-draft-not-found': 'too-late',
   'settings.connection-high-risk': 'high-risk',
   'settings.connections-no-key-store': 'no-key-store',

@@ -15,6 +15,7 @@ import { RandomSessionTokens } from '../src/modules/identity/infrastructure/sess
 import { EraseExpiredConnections } from '../src/modules/settings/application/use-cases/erase-expired-connections.use-case';
 import { SETTINGS_CONNECTIONS_STEP_UP } from '../src/modules/settings/contracts/step-up';
 import { csrfTokenFor } from '../src/platform/call-context/csrf';
+import { ModelGateway } from '../src/platform/ai/model-gateway';
 import { CLOCK } from '../src/platform/clock/clock.module';
 import {
   CONNECTION_FETCH,
@@ -49,6 +50,9 @@ const [FIRST, SECOND] = [
 /** A key pasted into the wrong field, or in a form the service does not take. */
 const WRONG = 'canary-7f3e-not-a-guid';
 
+/** Stands in for a key of an AI route; the provider is a stand-in too. */
+const AI_KEY = 'canary-ai-key-0123456789-e2e-41c7';
+
 const keyFile = path.join(mkdtempSync(path.join(tmpdir(), 'connections-')), 'key.txt');
 const wrappingKey = randomBytes(32).toString('base64url');
 writeFileSync(keyFile, wrappingKey, { mode: 0o600 });
@@ -66,7 +70,11 @@ describe.each(TEST_MARKETS)('connections over HTTP in market %s', (code) => {
   /** The outside service: the GUIDs it was asked about, and what it says. */
   let asked: (string | null)[];
   let register: 'working' | 'refused' | 'down';
-  const outside: ConnectionFetch = (url) => {
+  const outside: ConnectionFetch = (url, { headers }) => {
+    if (new URL(url).host === 'api.anthropic.com') {
+      asked.push(headers['x-api-key'] ?? null);
+      return Promise.resolve(new Response(JSON.stringify({ data: [] })));
+    }
     asked.push(new URL(url).searchParams.get('guid'));
     // An error of the client can quote the address, and the address holds the key.
     if (register === 'down') return Promise.reject(new Error(`no route to ${url}`));
@@ -103,6 +111,7 @@ describe.each(TEST_MARKETS)('connections over HTTP in market %s', (code) => {
         NODE_ENV: 'test',
         CONNECTION_KEY_WRAPPER: 'file',
         CONNECTION_KEY_FILE: keyFile,
+        AI_TEST_ROUTES: 'anthropic-api',
       },
       override: (builder) =>
         fakes
@@ -239,6 +248,9 @@ describe.each(TEST_MARKETS)('connections over HTTP in market %s', (code) => {
           fields: [{ code: 'guid', kind: 'secret', hint: '89cd' }],
           restorableUntil: START.add({ hours: 24 }).toString(),
         },
+        { service: 'claude-bedrock', source: 'none', reason: 'not-set' },
+        { service: 'claude-anthropic', source: 'none', reason: 'not-set' },
+        { service: 'mondapac-intelligence', source: 'none', reason: 'not-set' },
       ],
     });
     // A test of the key in use, a refused key, and a service that is down.
@@ -310,6 +322,57 @@ describe.each(TEST_MARKETS)('connections over HTTP in market %s', (code) => {
     }
   });
 
+  it('keeps an AI key unused until its account is confirmed, switches nothing on, and shows it nowhere', async () => {
+    const { headers, session } = sessionOf(ADMIN, 4);
+    const models = app.get(ModelGateway);
+    const callable = () => models.callable(marketOf().marketId, 'anthropic-api');
+    const draft = (service: string, value: string, expectedVersion = 0) =>
+      call('post', `/${service}/drafts`, headers, {
+        values: { 'api-key': value },
+        expectedVersion,
+      });
+    const row = async () => {
+      const page = await call('get', '', headers);
+      return (page.body as { services: Record<string, unknown>[] }).services.find(
+        ({ service }) => service === 'claude-anthropic',
+      )!;
+    };
+    expect(callable()).toBe(false);
+    const drafted = await draft('claude-anthropic', AI_KEY);
+    expect(drafted.status).toBe(201);
+    expect(asked).toEqual([AI_KEY]);
+    const { id: draftId, subject } = drafted.body as { id: string; subject: string };
+    prove(session, subject);
+    expect((await call('post', `/drafts/${draftId}/apply`, headers)).status).toBe(200);
+    expect(await row()).toMatchObject({
+      ...{ source: 'panel', needsAccount: true, accountConfirmed: false, inUse: 'off' },
+      fields: [{ code: 'api-key', kind: 'secret', hint: AI_KEY.slice(-4) }],
+    });
+    expect(callable()).toBe(false);
+
+    const confirm = () =>
+      call('post', '/claude-anthropic/confirm', headers, { expectedVersion: 1 });
+    expect((await confirm()).status).toBe(403);
+    prove(session, ((await row()).subjects as { confirm: string }).confirm);
+    expect((await confirm()).body).toEqual({ service: 'claude-anthropic', version: 2 });
+    expect(callable()).toBe(true);
+    // The AI features have their own switches, and a key moves none of them.
+    expect(await row()).toMatchObject({ accountConfirmed: true, inUse: 'off' });
+
+    // A live route's key is not kept in a pilot's file.
+    const live = await draft('claude-bedrock', `${AI_KEY}-live`);
+    expect([live.status, live.body]).toMatchObject([
+      409,
+      { code: 'settings.connection-high-risk' },
+    ]);
+    const seen = {
+      ...{ answers, logLines, audits: fakes.audits, events: fakes.events, mails: fakes.mails },
+      stored: [store.sets, store.records, store.changes, store.kept],
+    };
+    const text = inspect(seen, { depth: 20, maxStringLength: null, maxArrayLength: null });
+    expect(text).not.toContain(AI_KEY);
+  });
+
   it('asks for a session, the CSRF token and the protected permission', async () => {
     const draft = { values: { guid: FIRST }, expectedVersion: 0 };
     expect((await call('get', '', {})).status).toBe(401);
@@ -323,6 +386,7 @@ describe.each(TEST_MARKETS)('connections over HTTP in market %s', (code) => {
       await call('post', '/abn-lookup/drafts', viewer, draft),
       await call('post', '/abn-lookup/leaked', viewer, { expectedVersion: 0 }),
       await call('post', '/abn-lookup/test', viewer),
+      await call('post', '/claude-anthropic/confirm', viewer, { expectedVersion: 0 }),
       await call('post', `/drafts/${id(1)}/apply`, viewer),
     ]) {
       expect([answer.status, (answer.body as { code: string }).code]).toEqual([

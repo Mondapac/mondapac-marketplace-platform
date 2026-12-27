@@ -29,12 +29,13 @@ const marketCode = z.string().transform((value, context) => {
 
 const WEBHOOK_SECRET = 'whsec_[A-Za-z0-9+/=_]{8,200}';
 const MARKET_SECRET = `[A-Z][A-Z0-9_]{1,7}=${WEBHOOK_SECRET}`;
-const API_KEY = '[A-Za-z0-9_-]{20,500}';
+/** Also the pattern of the key when it is entered on the Connections page (ADR-0080), as the next two. */
+export const API_KEY = '[A-Za-z0-9_-]{20,500}';
 const HMAC_KEY = /^[A-Za-z0-9_+/=.-]{32,200}$/;
 const HMAC_KEY_MESSAGE = 'must be 32 to 200 characters of A-Z a-z 0-9 _ + / = . -';
-const BEDROCK_KEY = '[A-Za-z0-9+/=_-]{20,2000}';
+export const BEDROCK_KEY = '[A-Za-z0-9+/=_-]{20,2000}';
 /** The in-house route's key: at least 32 characters, so a short shared secret is refused. */
-const IN_HOUSE_KEY = '[A-Za-z0-9+/=_-]{32,500}';
+export const IN_HOUSE_KEY = '[A-Za-z0-9+/=_-]{32,500}';
 const MARKET_VALUE = (value: string): string => `[A-Z][A-Z0-9_]{1,7}=${value}`;
 /** A carrier key or webhook secret: long enough to be guessed by no one, in a URL-safe alphabet. */
 const CARRIER_SECRET = '[A-Za-z0-9_-]{24,200}';

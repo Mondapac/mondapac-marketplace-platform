@@ -29,6 +29,8 @@ import {
   type ConnectionVault,
   type ConnectionVaultMode,
 } from '../../../platform/connections/connection-vault';
+import type { AppConfig } from '../../../platform/config/app-config';
+import type { ConnectionOffReason } from '../../../platform/connections/connections';
 import type { LiveConnections } from '../../../platform/connections/live-connections';
 import type { HostedMarketContexts } from '../../../platform/languages/hosted-market-contexts';
 import type { OutboxWriter } from '../../../platform/events/outbox-writer';
@@ -52,6 +54,12 @@ import { adminAccountId, stepUpFailure, type SettingsFailure } from './settings-
 // No answer, audit row, event or log of this file holds a value: only the last four characters that the
 // service allows.
 
+/** Whether a service is on in the Market now, by the setting that another page owns. */
+export type ConnectionSwitch = (
+  market: MarketContext,
+  context: CallContext,
+) => boolean | Promise<boolean>;
+
 export interface ConnectionsDependencies extends ConnectionTestDependencies {
   readonly settings: Pick<SettingsDependencies, 'unitOfWork' | 'audit' | 'clock' | 'stepUp'>;
   readonly catalogue: ConnectionCatalogue;
@@ -63,7 +71,8 @@ export interface ConnectionsDependencies extends ConnectionTestDependencies {
   readonly names: AdminNames;
   readonly ids: IdGenerator;
   /** By service: whether its own switch, on another page, is on. A service without one is always on. */
-  readonly switches: ReadonlyMap<string, (market: MarketContext) => boolean>;
+  readonly switches: ReadonlyMap<string, ConnectionSwitch>;
+  readonly config: AppConfig;
 }
 
 export type ConnectionBlock =
@@ -71,7 +80,9 @@ export type ConnectionBlock =
   | 'settings.connections-no-key-store'
   | 'settings.connection-high-risk'
   /** One set for every Market, and this stack hosts more than one (ADR-0080 decision 4). */
-  | 'settings.connection-shared-by-markets';
+  | 'settings.connection-shared-by-markets'
+  /** This server may not use the service at all; a key it still holds can only be taken away. */
+  | 'settings.connection-not-offered';
 
 export type ConnectionFailure =
   | SettingsFailure
@@ -82,6 +93,8 @@ export type ConnectionFailure =
   | { readonly code: 'settings.connection-draft-not-found' }
   | { readonly code: 'settings.connection-nothing-to-restore' }
   | { readonly code: 'settings.connection-nothing-to-remove' }
+  /** No set of the panel in force waits for its account to be confirmed. */
+  | { readonly code: 'settings.connection-nothing-to-confirm' }
   /** The key service did not answer; nothing was changed. */
   | { readonly code: 'settings.connections-unavailable' };
 
@@ -92,7 +105,7 @@ export const CONNECTION_RESTORE_HOURS = 24;
 export const CONNECTION_HISTORY_ROWS = 50;
 
 /** What an admin can do without entering a value; each has its own step-up subject. */
-export const CONNECTION_COMMANDS = ['restore', 'remove', 'leaked'] as const;
+export const CONNECTION_COMMANDS = ['restore', 'remove', 'leaked', 'confirm'] as const;
 export type ConnectionCommand = (typeof CONNECTION_COMMANDS)[number];
 
 export const connectionDraftSubject = (
@@ -113,7 +126,14 @@ export interface ConnectionView {
   /** Where the values this server uses come from. */
   readonly source: 'panel' | 'server' | 'none';
   /** Why there are none; null otherwise. */
-  readonly reason: 'not-set' | 'removed' | 'unreadable' | 'starting' | null;
+  readonly reason: Exclude<ConnectionOffReason, 'unconfirmed'> | null;
+  /**
+   * Whether the account of the set in force was confirmed; until then the service cannot use it. Null:
+   * nothing to confirm, because the service does not ask for it or the panel holds no set.
+   */
+  readonly accountConfirmed: boolean | null;
+  /** Whether a new set needs that confirmation before the service can use it. */
+  readonly needsAccount: boolean;
   readonly fields: readonly {
     readonly code: string;
     readonly kind: ConnectionFieldKind;
@@ -128,6 +148,9 @@ export interface ConnectionView {
   readonly restorableHints: Readonly<Record<string, string | null>> | null;
   /** Whether the service itself is on: `always` when it has no switch. A key never moves it. */
   readonly inUse: 'on' | 'off' | 'always';
+  /** Whether entered values are tested before they are saved. */
+  readonly tested: boolean;
+  /** Whether the values in use can be tested now. */
   readonly testable: boolean;
   /** The last test of the values in use; null when they were never tested. */
   readonly check: Pick<ConnectionCheckRecord, 'outcome' | 'checkedAt'> | null;
@@ -166,13 +189,17 @@ function blockOf(
   deps: ConnectionsDependencies,
   service: ConnectionService,
 ): ConnectionBlock | null {
+  if (service.offered?.(deps.config) === false) return 'settings.connection-not-offered';
   if (service.scope === 'site' && deps.hosted.all().length > 1) {
     return 'settings.connection-shared-by-markets';
   }
   return deps.vault.mode === 'none' ? 'settings.connections-no-key-store' : null;
 }
 
-/** An admin reads the page: every declared service and what this server uses for it right now. */
+/**
+ * An admin reads the page: every declared service and what this server uses for it right now. One that
+ * is not offered here is left out, unless the panel still holds a set of it to take away.
+ */
 export async function viewConnections(
   deps: ConnectionsDependencies,
   context: CallContext,
@@ -201,7 +228,14 @@ export async function viewConnections(
     [...records.values()].map(({ updatedBy }) => updatedBy),
   );
   const now = deps.settings.clock.now();
-  const services = deps.catalogue.list().map((service): ConnectionView => {
+  const inUse = new Map<string, boolean>();
+  for (const [code, isOn] of deps.switches) inUse.set(code, await isOn(market, context));
+  const shown = deps.catalogue.list().filter((service) => {
+    if (service.offered?.(deps.config) !== false) return true;
+    const record = records.get(service.code);
+    return record !== undefined && pointersOf(record).some((id) => values.get(id)?.sealed != null);
+  });
+  const services = shown.map((service): ConnectionView => {
     const record = records.get(service.code) ?? null;
     const state = deps.live.stateOf(market.marketId, service.code);
     const current = record?.currentValueId == null ? undefined : values.get(record.currentValueId);
@@ -209,13 +243,20 @@ export async function viewConnections(
     const before = restorable(record, values, now);
     const inForce = state.source === 'server' ? null : (record?.currentValueId ?? undefined);
     const check = checks.find((row) => row.service === service.code && row.valueId === inForce);
-    const on = deps.switches.get(service.code);
+    const on = inUse.get(service.code);
+    const waits = state.source === 'none' && state.reason === 'unconfirmed';
+    const accountConfirmed =
+      service.accountConfirmation === true && record?.currentValueId != null
+        ? record.confirmedValueId === record.currentValueId
+        : null;
     return {
       service: service.code,
       scope: service.scope,
       version,
-      source: state.source,
-      reason: state.source === 'none' ? state.reason : null,
+      source: waits ? 'panel' : state.source,
+      reason: state.source === 'none' && state.reason !== 'unconfirmed' ? state.reason : null,
+      accountConfirmed,
+      needsAccount: service.accountConfirmation === true,
       fields: service.fields.map(({ code, kind }) => ({
         code,
         kind,
@@ -226,14 +267,16 @@ export async function viewConnections(
       updatedBy: record === null ? null : (names.get(record.updatedBy) ?? null),
       restorableUntil: before?.expiresAt ?? null,
       restorableHints: before?.hints ?? null,
-      inUse: on === undefined ? 'always' : on(market) ? 'on' : 'off',
-      testable: service.probe !== undefined && state.source !== 'none',
+      inUse: on === undefined ? 'always' : on ? 'on' : 'off',
+      tested: service.probe !== undefined,
+      testable: service.probe !== undefined && (state.source !== 'none' || waits),
       check: check === undefined ? null : { outcome: check.outcome, checkedAt: check.checkedAt },
       blockedBy: blockOf(deps, service),
       subjects: {
         restore: connectionCommandSubject('restore', service.code, version),
         remove: connectionCommandSubject('remove', service.code, version),
         leaked: connectionCommandSubject('leaked', service.code, version),
+        confirm: connectionCommandSubject('confirm', service.code, version),
       },
     };
   });
@@ -464,6 +507,9 @@ export async function testConnection(
   if (by === null) return err({ code: 'access.denied' });
   const service = deps.catalogue.find(input.service);
   if (service === null) return err({ code: 'settings.connection-not-found' });
+  if (service.offered?.(deps.config) === false) {
+    return err({ code: 'settings.connection-not-offered' });
+  }
   await deps.live.refresh();
   const read = await readRecord(deps, market, service);
   if (!read.ok) return read;
@@ -584,6 +630,8 @@ async function applyStep(
     lastAction: step.action,
     currentValueId: step.currentValueId,
     previousValueId: step.previousValueId,
+    confirmedValueId:
+      step.action === 'confirmed' ? step.currentValueId : (record?.confirmedValueId ?? null),
     updatedAt: now,
     updatedBy: by,
   };
@@ -694,11 +742,13 @@ export interface ConnectionCommandInput {
 }
 
 /**
- * Restore, remove, or mark as leaked, with the code given for that command, service and version.
+ * Restore, remove, mark as leaked or confirm the account, with the code given for that command, service and version.
  * - `restore` brings the set before the last change back and keeps the one it replaces until the same
  *   end, so going back and forth never makes the time longer. The set is tested first.
  * - `remove` switches the service off; the server's own value stays ignored. It can be restored.
  * - `leaked` does the same and erases every stored set at once, so nothing can be restored.
+ * - `confirm` says that the set in force belongs to Mondapac's own account at the provider (ADR-0080
+ *   decision 8). It moves no set and switches nothing on; the set can be used from then on.
  */
 export async function runConnectionCommand(
   deps: ConnectionsDependencies,
@@ -716,9 +766,11 @@ export async function runConnectionCommand(
     return invalid('expectedVersion', 'type');
   }
   // Nothing stands in the way of taking a key away, not even a missing wrapping key.
-  if (command === 'restore') {
+  if (command === 'restore' || command === 'confirm') {
     const block = blockOf(deps, service);
     if (block !== null) return err({ code: block });
+  }
+  if (command === 'restore') {
     const tested = await testBeforeRestore(deps, context, by, service, input);
     if (!tested.ok) return tested;
   }
@@ -743,6 +795,22 @@ export async function runConnectionCommand(
           currentValueId: before.id,
           previousValueId: currentValueId,
           previousExpiresAt: currentValueId === null ? null : before.expiresAt,
+        };
+      } else if (command === 'confirm') {
+        if (
+          service.accountConfirmation !== true ||
+          currentValueId === null ||
+          record?.confirmedValueId === currentValueId
+        ) {
+          return err({ code: 'settings.connection-nothing-to-confirm' });
+        }
+        // The set before it keeps its end, or stays gone when that has passed.
+        const kept = record?.previousValueId ?? null;
+        step = {
+          action: 'confirmed',
+          currentValueId,
+          previousValueId: kept,
+          previousExpiresAt: kept === null ? null : (values.get(kept)?.expiresAt ?? now),
         };
       } else {
         // A leaked key is taken out as long as it is stored, also when its restore time has passed.

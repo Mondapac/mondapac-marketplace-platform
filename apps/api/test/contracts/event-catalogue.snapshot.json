@@ -1856,8 +1856,8 @@
     "type": "settings.connection-changed.v1",
     "aggregateType": "service-connection",
     "fields": {
-      "service": "enumOf(abn-lookup)",
-      "action": "enumOf(saved|replaced|restored|removed|leaked)"
+      "service": "enumOf(abn-lookup|claude-bedrock|claude-anthropic|mondapac-intelligence)",
+      "action": "enumOf(saved|replaced|restored|removed|leaked|confirmed)"
     }
   },
   {
