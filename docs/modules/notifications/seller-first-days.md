@@ -26,6 +26,13 @@ still waits for the seller to submit its offer.
 - **Content:** the mails `seller-first-product-live` and `seller-no-product-yet` ([mail-texts.md](mail-texts.md)), family
   `account`, English only. No subject or log line holds an address or a product name.
 
+## The payout account is not finished (accounting PR 2.2)
+
+The subscriber `notifications.payout-account-reminder-mail` on `payments.payout-account-reminder-requested.v1` sends one
+mail to the Seller Owner because an admin asked. It uses no record of its own: payments keeps one reminder per seller and
+day. The owner's address and the approval are read at the send; a seller who is no longer approved gets nothing. Closed for
+buying is no reason to skip, because the seller may still be owed money. The mail names no amount, no bank or Stripe detail and no admin.
+
 ## Data
 
 `notifications.seller_first_days`: key `(market_id, seller_id)`; `tenant_id`, `approved_at`,

@@ -66,3 +66,20 @@ above `maxTransferAmount`, and compares the live bank account with the one in th
 `PAYMENTS_TRANSFER_PERMIT_FACADE` also answers when a seller last changed the payout account
 (`payments.last-payout-account-change`, permission `payments.connected-account.view`). Only
 commission-payouts imports it (`test/payments-transfer-permit-importers.spec.ts`).
+
+## Check now and Remind seller (accounting PR 2.2, 2026-12-27)
+
+Two admin routes on one seller's account, both with `payments.connected-account.view` and
+`payments.connected-account.follow-up`, platform admins only, never in a Login-as-Seller session.
+
+- **`POST payments/admin/connected-accounts/:sellerId/check`** reads the account at Stripe, outside the unit of work, and stores it
+  as a webhook would (`application/store-account-read.ts` serves both). A read under 30 seconds old, or a newer one that was stored
+  meanwhile, is answered as `recent` and writes nothing. A bank change it finds is recorded with `detected_by = live-check`
+  and starts the waiting time. The answer of Stripe must name the same account, Market and seller. `bankCompared: false`:
+  the read has no bank account to compare, or the hash key is missing (which also raises the usual alert).
+- **`POST .../remind`** stores one row in `payments.payout_account_reminders` and publishes
+  `payments.payout-account-reminder-requested.v1` (ids only) in the same unit. Notifications sends the mail. One reminder per
+  seller and day of the Market, by a unique key. A seller without an account can be reminded too. Only an approved
+  seller with something to finish gets one (`domain/account-follow-up.ts`).
+- **Limits per hour:** 60 checks an admin and 20 a seller; 30 reminders an admin and 20 a seller. Limits that cannot be read refuse.
+- **`PAYMENTS_ACCOUNT_FOLLOW_UP_FACADE`** answers the state per seller for the Held money list, at most 100 ids a call.

@@ -4,6 +4,8 @@ export const adminRest = [
     icon: 'wallet',
     items: [
       'admin/accounting/find-the-order',
+      'admin/accounting/held-money',
+      'admin/accounting/seller-accounts',
       'admin/accounting/store-credit',
       'admin/accounting/saved-filters',
     ],

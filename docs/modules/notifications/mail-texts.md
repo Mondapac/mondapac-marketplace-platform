@@ -110,16 +110,16 @@ The five mails of `sellers` (PR 2.4) are composed in `sellers/application/seller
 - An activity is always shown as a fact, and a reason always as plain paragraphs, one per line. Before, an activity whose name ended in a full stop
   was shown as a sentence, and a reason with words such as "do not share" as a security notice. The plain text is the same.
 
-The eight mails of `notifications` to sellers, admins and support (PR 2.2) are composed in `notifications/application/seller-mails.ts`
-(four) and `admin-mails.ts` (the two alerts, the contact form and the mail about a changed text):
+The nine mails of `notifications` to sellers, admins and support (PR 2.2) are composed in `notifications/application/seller-mails.ts`
+(five) and `admin-mails.ts` (the two alerts, the contact form and the mail about a changed text):
 
 - Locked (`condition`): the dispute mail's subject, heading and what is on hold, that a new order is paid, that buyers can only order what is in
   stock, where the store stands and what follows our review (`seller-no-product-yet`), what we email and how often, why an admin gets an
-  alert, and that support answers a shopper at the address in the mail (a reply to the mail itself reaches nobody). Locked (`safety`): "If you did not expect this change" of `seo-indexing-changed`.
+  alert, that we never ask for bank details by email (`seller-payout-account-reminder`), and that support answers a shopper at the address in the mail (a reply to the mail itself reaches nobody). Locked (`safety`): "If you did not expect this change" of `seo-indexing-changed`.
 - `{headline}` and `{summary}` of the two alerts, `{state}` ("on" or "off") and `{about}` of the contact form ("Refund, order MP-…") are English
   phrases of the code. The editor shows them with their sample.
 - `paragraphs: 'fixed'`: `seller-order-disputed` and `seo-indexing-changed`. A paragraph beside the hold or the warning could undo it.
-- Marked `keep`: the opening of `seller-first-product-live` and `support-message`, and the next step of `seller-no-product-yet`.
+- Marked `keep`: the opening of `seller-first-product-live`, `seller-payout-account-reminder` and `support-message`, and the next step of `seller-no-product-yet`.
 - The message of the contact form is the shopper's own text: locked, a paragraph for each line, and no added paragraph can stand beside it.
 - The layout no longer reads what a person typed (a product name, the name and the message of the contact form). Before, a line
   "Label: link" could become our button, "Label: value" a fact, and what followed a line `--` in a message was cut off, also in the plain

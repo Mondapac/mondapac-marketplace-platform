@@ -393,3 +393,25 @@ Every accounting list, badge and payout-run read was measured on large synthetic
 added, `dispute_cases (market_id, order_id)`: the seller filter, the store search and the order search
 of the Disputes list use it. The numbers, the indexes not added and the size at which to measure again:
 docs/design/data/commission-payouts.md 6.3.
+
+## Held money (accounting PR 2.2, 2026-12-27)
+
+`GET commission-payouts/admin/held-money` and `/export` (key `commission-payouts.settlement.view`) list everything that
+stops money on its way to a seller. Two kinds of rows: an active payout hold, and a seller whose schedule cursor holds a block
+reason the last run wrote. No amount is stored: `PrismaHeldMoneyReader` works them out from the ledger as the payout run does.
+
+- **Each order is counted in one row**, so rows add up: the oldest hold on the order, else the oldest hold over the
+  seller, else the blocked seller. A hold whose money another row carries says so (`alsoStopped`).
+- **A blocked seller** counts only what is due now (delivered and past its hold days) less what it owes; at 0 or less there is
+  no row. A seller the run calls paused because of a hold has only the hold's row. `not-eligible` is left out: a suspension has its hold.
+- **Since** is the placement of a hold, or the moment the oldest due order became payable.
+- **Limits:** 5,000 holds and 5,000 blocked sellers are read, the rest is said (`capped`); an export then refuses.
+  Filters, sort and pages run in memory, because the amount is not in the database.
+- **The hold days are never worked out here.** They are in the eligibility anchor. The minimum comes from `PayoutTermsResolver`, in
+  one place (`held-money-flow.ts`).
+- **The state of the Stripe account** comes from payments through the port `PayoutAccountStates`, as the reading admin and outside
+  the unit of work. Payments imports nothing of this module; the disputes binding sets the port. Without the key or on a
+  fault the column is empty and the list stands.
+- **Release** is the existing route, with a reason and a fresh two-step code. Nothing moves in bulk.
+- **Export:** counts only in the audit row; a store name that a sheet would run as a formula is made inert.
+- **Release order:** migration, every API and worker node, then the panel.
