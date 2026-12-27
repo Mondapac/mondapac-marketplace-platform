@@ -175,6 +175,7 @@ function setUp(options: { readonly reapplyLimit?: null } = {}) {
     contract: new SellerAccessContractImplementation({
       eraseSellerAccess: notUsed(),
       sellerLastActivity: notUsed(),
+      sellerMemberAccounts: notUsed(),
       sellerAccessOf: notUsed(),
       sellerAccessOfSystem: notUsed(),
       sellerAccountSummaries: notUsed(),

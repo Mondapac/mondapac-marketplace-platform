@@ -4,6 +4,7 @@
 import type { RingGroup } from '@mondapac/ui';
 import type { PlatformLanguageCode } from '@mondapac/ui/languages';
 import type { PushService } from '../alerts-settings/push-delivery-types.ts';
+import type { LawRuleCode } from '../tax/law-rules-types.ts';
 import { ALERT_KINDS, type AdminAlertsInForce, type AlertKind } from '../alerts-settings/types.ts';
 
 export const CERTIFICATE_SUBMITTED = 'admin.seller-certificate-submitted';
@@ -19,6 +20,7 @@ export const SELLER_REFUND_LIMIT_REACHED = 'admin.seller-refund-limit-reached';
 export const ASSISTANT_SPEND_CAP_REACHED = 'admin.assistant-spend-cap-reached';
 export const OFFER_QUEUE_BACKLOG = 'admin.offer-queue-backlog';
 export const AI_IN_HOUSE_ROLLED_BACK = 'admin.ai-in-house-rolled-back';
+export const LAW_RULE_RISK = 'admin.law-rule-risk';
 export const LANGUAGE_TURNED_OFF = 'admin.language-turned-off';
 export const PAGE_SCHEDULE_ALERT = 'admin.page-schedule-alert';
 export const SLIDER_ALERT = 'admin.slider-alert';
@@ -94,6 +96,7 @@ export const NOTICES_PERMISSIONS: readonly string[] = [
   'ordering.order.refund',
   'assistant.settings.view',
   'settings.ai-models.manage',
+  'settings.law-rules.manage',
   'languages.language.manage',
   'storefront.page.publish',
   'marketing.campaign.view',
@@ -189,6 +192,10 @@ export interface AdminNoticeParams {
   /** admin.order-credit-stuck: the order, and what waits (the credit of a refund, or the payment). */
   readonly orderId?: string;
   readonly step?: 'refund' | 'payment';
+  /** admin.law-rule-risk: the rule whose risky change was scheduled. */
+  readonly rule?: LawRuleCode;
+  /** admin.law-rule-risk: whether that change was scheduled or cancelled. */
+  readonly decision?: 'scheduled' | 'cancelled';
   /** admin.language-turned-off: the buyer language a senior admin turned off. */
   readonly language?: PlatformLanguageCode;
 }

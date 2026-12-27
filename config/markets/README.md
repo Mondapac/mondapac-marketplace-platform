@@ -178,8 +178,9 @@ but cannot take seller addresses. It starts with what slices 1 and 2 need; later
   number of minor units of the Market's `defaultCurrency` (AU 100000 = AUD 1,000.00). The use case
   checks it; a seller's minimum is also > 0.
 - `taxEvidenceRetentionDays` (optional; ADR-0073 decision 10.4): how long the evidence files of a
-  seller's tax registration are kept after the period they prove has ended, 365 to 7305 days (AU 1827,
-  five years). Left out, they are kept for good.
+  seller's tax registration are kept after the period they prove has ended, 1827 to 7305 days (AU 1827,
+  five years). Left out, they are kept for good. **A starting value only** (ADR-0076), like `tax.invoice.limitsMinor`
+  and `tax.yearStartMonth`: once an admin changed the rule on Settings > Rules, this line is not read.
 - `applicationRetention` (optional; ADR-0071): after how many days without any work the application of a seller
   that was never approved is deleted for good: `unfinishedDays` and `rejectedDays`, each 30 to 3653. **Left out,
   nothing is deleted**, and one of the two left out keeps that kind. No Market has it: the period waits for a
