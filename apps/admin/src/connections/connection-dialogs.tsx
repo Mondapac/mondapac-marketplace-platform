@@ -1,10 +1,11 @@
 'use client';
 
 import { Banner, Button, ConfirmAction, Dialog, RadioGroup, TextField, toast } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { isStepUpCancelled, useGuardedCall } from '../step-up/step-up.tsx';
 import { useInstant } from '../shared/panel-zone.tsx';
+import { refusedWhyKey, sentences } from './errors.ts';
 import { connectionService } from './services.ts';
 import {
   connectionPath,
@@ -34,11 +35,14 @@ export const inputTypeOf = ({ kind }: ConnectionField) =>
 /** What stopped a save or a restore, with the way on when only the test had no answer. */
 export function ConnectionProblemBanner({
   problem,
+  mustAnswer,
   goOnLabel,
   pending,
   onGoOn,
 }: {
   readonly problem: ConnectionProblem | null;
+  /** The service must answer first: there is no way on without it. */
+  readonly mustAnswer: boolean;
   readonly goOnLabel: string;
   readonly pending: boolean;
   readonly onGoOn: () => void;
@@ -49,7 +53,7 @@ export function ConnectionProblemBanner({
     <Banner tone={unanswered ? 'attention' : 'critical'}>
       <div className="flex flex-col items-start gap-3">
         <p>{problem.text}</p>
-        {unanswered ? (
+        {unanswered && !mustAnswer ? (
           <Button size="sm" variant="secondary" disabled={pending} onClick={onGoOn}>
             {goOnLabel}
           </Button>
@@ -68,13 +72,16 @@ function WebhookNote({
   readonly text: 'replace.webhook' | 'restore.webhook';
 }) {
   const t = useTranslations('connections');
+  const locale = useLocale();
   const words = `service.${connection.service}`;
-  const field = connection.fields.find(({ webhook, set }) => webhook && set);
-  if (field === undefined) return null;
+  const secrets = connection.fields.filter(({ webhook, set }) => webhook && set);
+  if (secrets.length === 0) return null;
   return (
     <p className="m-0">
       {t(text, {
-        field: t(`${words}.field.${field.code}.inline`),
+        field: new Intl.ListFormat(locale, { type: 'disjunction' }).format(
+          secrets.map(({ code }) => t(`${words}.field.${code}.inline`)),
+        ),
         service: t(`${words}.name`),
       })}
     </p>
@@ -112,9 +119,9 @@ export function ReplaceDialog({
             type="submit"
             form="replace-connection"
             loading={form.pending}
-            loadingLabel={t('testing')}
+            loadingLabel={t(connection.tested ? 'testing' : 'saving')}
           >
-            {t('test-and-save')}
+            {t(connection.tested ? 'test-and-save' : 'save')}
           </Button>
         </>
       }
@@ -135,12 +142,14 @@ export function ReplaceDialog({
         <WebhookNote connection={connection} text="replace.webhook" />
         <ConnectionProblemBanner
           problem={form.problem}
+          mustAnswer={connection.mustAnswer}
           goOnLabel={t('save-unchecked')}
           pending={form.pending}
           onGoOn={() => void form.save(true)}
         />
         {connection.fields.map((field) => {
           const error = form.fieldErrors[field.code];
+          const why = refusedWhyKey(error, connection.service);
           return (
             <TextField
               key={field.code}
@@ -164,10 +173,13 @@ export function ReplaceDialog({
               error={
                 error === undefined
                   ? undefined
-                  : t(`field-error.${error}`, {
-                      keys,
-                      field: t(`${words}.field.${field.code}.label`),
-                    })
+                  : sentences(
+                      t(`field-error.${error}`, {
+                        keys,
+                        field: t(`${words}.field.${field.code}.label`),
+                      }),
+                      why === null ? null : t(why),
+                    )
               }
               announceError
               onChange={(event) => form.change(field.code, event.target.value)}
@@ -298,7 +310,7 @@ export function RestoreDialog({
           </Button>
           <Button
             loading={pending}
-            loadingLabel={t('testing')}
+            loadingLabel={t(connection.tested ? 'testing' : 'saving')}
             onClick={() => void send('restore')}
           >
             {t('restore.confirm', { keys })}
@@ -313,10 +325,12 @@ export function RestoreDialog({
             : before !== null
               ? t('restore.body-removed', { before })
               : t('restore.body-plain', { keys })}
+          {connection.tested ? ` ${t('restore.test-first', { keys })}` : null}
         </p>
         <WebhookNote connection={connection} text="restore.webhook" />
         <ConnectionProblemBanner
           problem={problem}
+          mustAnswer={connection.mustAnswer}
           goOnLabel={t('restore.unchecked')}
           pending={pending}
           onGoOn={() => void send('restore', true)}

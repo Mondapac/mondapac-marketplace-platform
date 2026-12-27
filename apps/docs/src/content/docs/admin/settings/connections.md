@@ -1,6 +1,6 @@
 ---
 title: Keys of outside services
-description: Add, test, replace or remove the keys of outside services, such as ABN Lookup and the couriers.
+description: Add, test, replace or remove the keys of outside services, such as ABN Lookup, Stripe and the couriers.
 reviewed: 2026-12-27
 covers:
   - admin:/settings/connections
@@ -11,6 +11,8 @@ sources:
   - apps/admin/src/connections/connection-dialogs.tsx
   - apps/api/src/modules/settings/application/connections.ts
   - apps/api/src/platform/connections/services/couriers.spec.ts
+  - apps/api/src/platform/connections/services/stripe.ts
+  - apps/api/src/platform/connections/services/stripe.spec.ts
 ---
 
 Some features ask an outside service for information. The service gives us a key, so that it knows who asks. On this page you save that key yourself. No developer and no restart is needed.
@@ -23,6 +25,8 @@ Some features ask an outside service for information. The service gives us a key
 | Service | What it does | Where you get the key |
 | --- | --- | --- |
 | **ABN Lookup** | Checks a seller's ABN and business name in the Australian Business Register | Register with ABN Lookup. The **Authentication GUID** comes by email |
+| **Stripe** | Takes card payments, refunds them and pays sellers. Test mode only | Stripe, **Developers**, **API keys**: secret key and publishable key. Stripe, **Settings**, **Payment methods**: the payment method configuration |
+| **Stripe webhooks** | Prove that a message about a payment or a seller's account comes from Stripe | Stripe, **Webhooks**: the signing secret of each of the two endpoints |
 | **Mondapac Drive** | Books drivers of Mondapac Drive and follows their deliveries | The API key of our merchant account and the webhook secret, both in Mondapac Drive |
 | **Uber Direct** | Books Uber couriers and follows their deliveries | Uber Direct, **Management**, **Developer**: customer ID, client ID and client secret. The webhook signing key is shown when you add a webhook there |
 | **Zoom2u** | Books Zoom2u couriers and follows their deliveries | Zoom2u gives an API key with a business account |
@@ -50,9 +54,32 @@ A key that the service refuses is not saved. If the service does not answer, not
 
 **Nobody can see a saved key again**, you included. The page shows only its last four characters.
 
+## Stripe
+
+**Only test keys are accepted.** A test key starts with `sk_test_` or `pk_test_`. No real money moves with it. Live keys come later, after the security test of the platform, and with extra protection.
+
+The three values of Stripe belong together: the secret key, the publishable key and the payment method configuration. They must come from Mondapac's own Stripe account:
+
+- We ask Stripe which account the secret key belongs to. If it is another account, the key is refused.
+- We also check that the payment method configuration belongs to that account and is in use.
+- We cannot check the publishable key. After you change it, make one test payment on the buyer site.
+
+If Stripe does not answer, nothing is saved. There is no **Save without a test** for Stripe.
+
+A new key is used from the next payment on, also on the checkout page of the buyer site. If you remove the keys, buyers cannot pay by card: the checkout page says so and keeps their cart. Refunds and payouts wait until there is a key again.
+
+**Stripe webhooks** has two signing secrets, because Stripe sends us messages from two places. Make both endpoints in Stripe with the same address:
+
+| Endpoint in Stripe | What it tells us | Address |
+| --- | --- | --- |
+| Your own account | A payment was approved, failed or is disputed | `/payments/stripe/webhook/AU` |
+| Connected accounts | A seller's payout account is ready or needs something | `/payments/stripe/webhook/AU` |
+
+Each endpoint has a different secret. If you paste the same one twice, the page says so. Stripe can keep the old secret of an endpoint for some time when you replace it: choose 24 hours there, the same as here.
+
 ## Saving a key does not switch anything on
 
-Each service has its own switch. For ABN Lookup it is **Check ABNs automatically** in **Settings**, **Seller sign-up**. It is off until you turn it on. The column **On or off** shows it. For a courier the column shows whether a developer switched it on; **Delivery fleets** in **Settings** shows the same.
+Each service has its own switch, except Stripe, which is always on. For ABN Lookup it is **Check ABNs automatically** in **Settings**, **Seller sign-up**. It is off until you turn it on. The column **On or off** shows it. For a courier the column shows whether a developer switched it on; **Delivery fleets** in **Settings** shows the same.
 
 The other way round works too: a service can be on without a key. Then nothing is checked until you add one, and the checks start when it is saved.
 
@@ -71,18 +98,19 @@ The other way round works too: a service can be on without a key. Then nothing i
 
 **Test connection** asks the service again with the key in use. It changes nothing.
 
-## Couriers that send us messages
+## Services that send us messages
 
-Mondapac Drive and Uber Direct send us a message when a delivery moves. They sign it with the **webhook secret**, so that nobody else can write to us in their name. A test cannot check this secret. That is why the page says **Waiting for first message** until the first signed message comes, and then shows its time. A secret that a developer set on the server has no such status.
+Mondapac Drive and Uber Direct send us a message when a delivery moves, and Stripe when a payment does. They sign it with the **webhook secret**, so that nobody else can write to us in their name. A test cannot check this secret. That is why the page says **Waiting for first message** until the first signed message comes, and then shows its time. A secret that a developer set on the server has no such status.
 
-Give the courier this address. Ask a developer for the start of it (the address of our API). **AU** is the country:
+Give the service this address. Ask a developer for the start of it (the address of our API). **AU** is the country:
 
-| Courier | Address |
+| Service | Address |
 | --- | --- |
 | Mondapac Drive | `/shipping/carriers/mondapac-drive/webhook/AU` |
 | Uber Direct | `/shipping/carriers/uber-direct/webhook/AU` |
+| Stripe, both endpoints | `/payments/stripe/webhook/AU` |
 
-When you replace the webhook secret, **the old one still counts for 24 hours**. So no message is lost while you change it at the courier too. The page shows until when. If you replace it twice in one day, only the last two count. If you replace another key and leave the secret blank, nothing changes for the secret.
+When you replace the webhook secret, **the old one still counts for 24 hours**. So no message is lost while you change it at the service too. The page shows until when. If you replace it twice in one day, only the last two count. If you replace another key and leave the secret blank, nothing changes for the secret.
 
 The same is true for **Restore**: the secret you leave still counts for 24 hours. The old one stops at once when you select **Remove keys**. So if a secret leaked, do not replace it: select **Remove keys**, **A key leaked**, and then add new ones.
 
@@ -102,7 +130,7 @@ Select **Replace key**, paste the new one and select **Test and save**. The key 
 
 You removed a key and learn later that it leaked? Select **Delete now** beside the previous key. A key that a developer set on the server cannot be deleted here: the panel stops using it, and a developer deletes it.
 
-Without a key nothing is checked, also when the switch is on. For ABN Lookup this means that reviewers check each ABN by hand. For a courier it means that no order goes to it, and that deliveries on their way are no longer updated.
+Without a key nothing is checked, also when the switch is on. For ABN Lookup this means that reviewers check each ABN by hand. For a courier it means that no order goes to it, and that deliveries on their way are no longer updated. For Stripe it means that nobody can pay by card.
 
 If a key leaked, also cancel it at the service. Deleting it here does not stop somebody else from using it.
 
@@ -120,6 +148,8 @@ On Monday you register with ABN Lookup and get a GUID that ends in **89cd**. You
 | --- | --- | --- |
 | "Key refused. Nothing was saved." | The service does not know this key | Compare it with the email of the service and paste it again |
 | "ABN Lookup did not answer, so we could not test the key" | The service is down, or our server cannot reach it | Try again later, or select **Save without a test** |
+| "Check that all three are from Mondapac's own Stripe account" | The key is of another Stripe account or is not a test key, or the payment method configuration is not in use | Sign in to the right account in Stripe, switch to test mode and copy the three values again |
+| "The server does not know which Stripe account is ours" | The account ID is missing on the server | Ask a developer to set it |
 | "Someone changed this first" | Another admin saved a change while your page was open | Look at what is saved now, then try again |
 | "Too many tests" | There is a limit for tests in one hour | Wait for the time the message names |
 | "You can't save the Uber Direct keys from this page" | It is a trial installation, and these keys can book real deliveries | Ask a developer to set them on the server |

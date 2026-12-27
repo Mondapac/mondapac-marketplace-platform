@@ -1,5 +1,6 @@
 import { err, ok } from '@mondapac/shared-kernel';
 import type { Result } from '@mondapac/shared-kernel';
+import { stripeKeyNow, type StripeKeySource } from '../../../platform/stripe/stripe-keys';
 import type {
   StripeTransferGateway,
   TransferCreateAnswer,
@@ -47,10 +48,15 @@ const text = (value: unknown): string | null => (typeof value === 'string' ? val
  */
 export class StripeTransferApiGateway implements StripeTransferGateway {
   constructor(
-    private readonly secretKey: string | null,
+    private readonly keySource: StripeKeySource,
     private readonly requestFn: TransferRequestFn = (url, init) => fetch(url, init),
     private readonly timeoutMs: number = STRIPE_TRANSFER_TIMEOUT_MS,
   ) {}
+
+  /** The key that counts now; a saved one can be replaced or taken away at any time. */
+  private get secretKey(): string | null {
+    return stripeKeyNow(this.keySource);
+  }
 
   available(): boolean {
     return this.secretKey !== null;

@@ -66,3 +66,10 @@ above `maxTransferAmount`, and compares the live bank account with the one in th
 `PAYMENTS_TRANSFER_PERMIT_FACADE` also answers when a seller last changed the payout account
 (`payments.last-payout-account-change`, permission `payments.connected-account.view`). Only
 commission-payouts imports it (`test/payments-transfer-permit-importers.spec.ts`).
+
+## Where the Stripe keys come from (Connections PR 7, 2026-12-27)
+
+The gateways of payments and ordering take a function, not a key, and ask it at each call: the Connections page of the admin
+panel first, else the server's environment (ADR-0080 decision 9, `platform/stripe/stripe-keys.ts`). The webhook signature goes
+through `CONNECTIONS.signedWith`, so for 24 hours after a change the secret before it counts too. A Market without a secret, or
+whose keys are not read yet after a start, answers 503 and Stripe sends the event again. Only test-mode keys exist on both paths.

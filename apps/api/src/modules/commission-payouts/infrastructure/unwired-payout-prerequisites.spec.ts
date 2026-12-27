@@ -9,12 +9,15 @@ describe('the unwired payout prerequisites', () => {
   afterEach(() => warn.mockRestore());
 
   it('says ok in test mode, as the brief allows', async () => {
-    await expect(new UnwiredPayoutPrerequisites(false).check()).resolves.toBe('ok');
+    await expect(new UnwiredPayoutPrerequisites(() => false).check()).resolves.toBe('ok');
     expect(warn).not.toHaveBeenCalled();
   });
 
-  it('fails closed against the live provider, and says so once at construction', async () => {
-    const adapter = new UnwiredPayoutPrerequisites(true);
+  it('fails closed from the run the provider is live, and says so once', async () => {
+    let live = false;
+    const adapter = new UnwiredPayoutPrerequisites(() => live);
+    await expect(adapter.check()).resolves.toBe('ok');
+    live = true;
     await expect(adapter.check()).resolves.toBe('unavailable');
     await expect(adapter.check()).resolves.toBe('unavailable');
     expect(warn).toHaveBeenCalledTimes(1);

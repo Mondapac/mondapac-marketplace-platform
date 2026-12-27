@@ -1,5 +1,6 @@
 import { Logger } from '@nestjs/common';
 import type { Clock, MarketId } from '@mondapac/shared-kernel';
+import type { AppConfig } from '../config/app-config';
 import type { MarketRegistry } from '../market-config/market-registry';
 import type { ConnectionCheckOutcome, ConnectionRequest } from './connection-probe';
 import type { ConnectionService, PlainConnectionValues } from './connection-service';
@@ -53,6 +54,7 @@ export class ConnectionTester {
     private readonly fetchImpl: ConnectionFetch,
     private readonly markets: Pick<MarketRegistry, 'get'>,
     private readonly clock: Clock,
+    private readonly config: Pick<AppConfig, 'stripeAccountId'>,
     private readonly timeoutMs: number = CONNECTION_CHECK_TIMEOUT_MS,
   ) {}
 
@@ -68,6 +70,7 @@ export class ConnectionTester {
       outcome = await service.probe(values, (request) => this.#ask(request), marketId, {
         market: this.markets.get(marketId),
         now: this.clock.now(),
+        stripeAccountId: this.config.stripeAccountId,
       });
     } catch {
       outcome = 'no-answer';

@@ -31,6 +31,7 @@ describe('ConnectionTester', () => {
       fetchImpl,
       { get: () => ({}) as MarketConfig },
       new FixedClock(Temporal.Instant.from('2026-12-27T01:00:00Z')),
+      { stripeAccountId: null },
       timeoutMs,
     ).test(service, marketId, { guid: GUID });
 

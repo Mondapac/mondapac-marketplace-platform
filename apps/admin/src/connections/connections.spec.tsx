@@ -39,7 +39,9 @@ const EMPTY: Connection = {
   restorableUntil: null,
   restorableHints: null,
   inUse: 'off',
+  tested: true,
   testable: false,
+  mustAnswer: false,
   check: null,
   blockedBy: null,
   subjects: { restore: 's-restore', remove: 's-remove', leaked: 's-leaked' },
@@ -55,7 +57,9 @@ const SAVED: Connection = {
   updatedBy: 'Ada Admin',
   restorableUntil: '2026-12-28T09:12:00Z',
   restorableHints: { guid: '8d02' },
+  tested: true,
   testable: true,
+  mustAnswer: false,
   check: { outcome: 'working', checkedAt: '2026-12-27T09:12:00Z' },
 };
 const CHANGES: readonly ConnectionChange[] = [
@@ -585,6 +589,84 @@ describe('a service with a key', () => {
       press('Test and save', dialog);
       expect(
         await within(dialog).findByText(/was just before, another key of this service/),
+      ).toBeTruthy();
+    });
+  });
+
+  describe('Stripe', () => {
+    const secret = { ...PLAIN, optional: false, value: null };
+    const STRIPE: Connection = {
+      ...SAVED,
+      service: 'stripe',
+      scope: 'site',
+      inUse: 'always',
+      mustAnswer: true,
+      fields: [
+        { ...secret, code: 'secret-key', kind: 'secret', hint: '6789' },
+        { ...secret, code: 'publishable-key', kind: 'public', hint: '6789', value: 'pk_test_x' },
+        {
+          ...{ ...secret, code: 'payment-method-configuration', kind: 'public', hint: '6789' },
+          value: 'pmc_x',
+        },
+      ],
+    };
+    const HOOKS: Connection = {
+      ...SAVED,
+      ...{
+        service: 'stripe-webhooks',
+        inUse: 'always',
+        tested: false,
+        testable: false,
+        check: null,
+      },
+      fields: (['platform-secret', 'connect-secret'] as const).map((code) => ({
+        ...{ ...secret, code, kind: 'secret', hint: 'aaaa', webhook: true },
+      })),
+    };
+    const enterSecret = (dialog: HTMLElement) =>
+      fireEvent.change(within(dialog).getByLabelText('New secret key'), {
+        target: { value: 'sk_test_canary0123456789' },
+      });
+
+    it('says that the refused key can be of another account', async () => {
+      answers(STRIPE, refused('settings.connection-refused'));
+      mount(STRIPE);
+      press('Replace keys');
+      const dialog = screen.getByRole('dialog');
+      enterSecret(dialog);
+      press('Test and save', dialog);
+      expect(await within(dialog).findByText(/from Mondapac's own Stripe account/)).toBeTruthy();
+    });
+
+    it('offers no way around the test when Stripe does not answer', async () => {
+      answers(STRIPE, refused('settings.connection-no-answer'));
+      mount(STRIPE);
+      press('Replace keys');
+      const dialog = screen.getByRole('dialog');
+      enterSecret(dialog);
+      press('Test and save', dialog);
+      expect(await within(dialog).findByText(/did not answer, so we could not test/)).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Save without a test' })).toBeNull();
+    });
+
+    it('asks for the account on the server before anything is typed', () => {
+      mount({
+        ...{ ...STRIPE, source: 'none', reason: 'not-set', version: 0 },
+        blockedBy: 'settings.connection-account-not-set',
+      });
+      expect(screen.getByText(/does not know which Stripe account is ours/)).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Test and save' })).toBeNull();
+    });
+
+    it('promises no test of the webhook secrets, and names both in the note', () => {
+      mount(HOOKS);
+      press('Replace keys');
+      const dialog = screen.getByRole('dialog');
+      expect(within(dialog).getByRole('button', { name: 'Save' })).toBeTruthy();
+      expect(
+        within(dialog).getByText(
+          /If you change the payments signing secret or seller accounts signing secret, the old one/,
+        ),
       ).toBeTruthy();
     });
   });

@@ -184,6 +184,8 @@ describe.each(TEST_MARKETS)('LiveConnections in market %s', (code) => {
     await live.refresh();
     expect(seen('shared')).toBe('panel:site-key');
     expect(seen('shared', other)).toBe('panel:site-key');
+    expect(live.siteStateOf('shared')).toEqual(live.stateOf(market.marketId, 'shared'));
+    expect(() => live.siteStateOf('one')).toThrow('not a connection of the whole site');
   });
 
   it('keeps what it holds while the database is down, and is off when it never read it', async () => {

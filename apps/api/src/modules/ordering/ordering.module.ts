@@ -238,6 +238,9 @@ import { SellerViewOrderDocument } from './application/use-cases/seller-view-ord
 import { SellerViewOrderDocuments } from './application/use-cases/seller-view-order-documents.use-case';
 import { DeliveryQuotes } from './application/use-cases/delivery-quotes.use-case';
 import { PayByCard } from './application/use-cases/pay-by-card.use-case';
+import { ViewCardForm } from './application/use-cases/view-card-form.use-case';
+import { CARD_FORM_KEYS, type CardFormKeys } from './application/ports/card-form-keys';
+import { CardFormController } from './presentation/card-form.controller';
 import { CheckoutSummaryOf } from './application/use-cases/checkout-summary.use-case';
 import { ViewOrder } from './application/use-cases/view-order.use-case';
 import { ViewPickupAddresses } from './application/use-cases/view-pickup-addresses.use-case';
@@ -698,6 +701,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
   ],
   controllers: [
     OrdersController,
+    CardFormController,
     AdminOrdersController,
     AdminRefundLimitsController,
     AdminCustomerRefundsController,
@@ -757,6 +761,11 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     ),
     SubjectRateLimits,
     ...orderingProviders,
+    {
+      provide: ViewCardForm,
+      inject: [USE_CASE_GATE, CARD_FORM_KEYS],
+      useFactory: (gate: UseCaseGate, keys: CardFormKeys) => new ViewCardForm(gate, keys),
+    },
     ...[
       PayByCard,
       CheckoutSummaryOf,

@@ -1,5 +1,6 @@
 import { err, ok } from '@mondapac/shared-kernel';
 import type { Result } from '@mondapac/shared-kernel';
+import { stripeKeyNow, type StripeKeySource } from '../../../platform/stripe/stripe-keys';
 import type {
   CheckoutGateway,
   CardPaymentAnswer,
@@ -90,11 +91,16 @@ const PAYMENT_METHOD_CONFIGURATION = /^pmc_[A-Za-z0-9]{8,64}$/;
 
 export class StripeCheckoutGateway implements CheckoutGateway {
   constructor(
-    private readonly secretKey: string | null,
-    private readonly paymentMethodConfiguration: string | null,
+    private readonly keySource: StripeKeySource,
+    private readonly configurationSource: StripeKeySource,
     private readonly fetchFn: StripeFetch = (url, init) => fetch(url, init),
     private readonly timeoutMs: number = STRIPE_TIMEOUT_MS,
   ) {}
+
+  /** The key that counts now; a saved one can be replaced or taken away at any time. */
+  private get secretKey(): string | null {
+    return stripeKeyNow(this.keySource);
+  }
 
   async capture(paymentIntentId: string, idempotencyKey: string) {
     return this.intentCall(paymentIntentId, 'capture', idempotencyKey);
@@ -197,7 +203,8 @@ export class StripeCheckoutGateway implements CheckoutGateway {
     request: PayByCardRequest,
   ): Promise<Result<CardPaymentAnswer, CardPaymentFailure>> {
     if (this.secretKey === null || !this.secretKey.startsWith('sk_test_')) return err(REJECTED);
-    if (!PAYMENT_METHOD_CONFIGURATION.test(this.paymentMethodConfiguration ?? '')) {
+    const configuration = stripeKeyNow(this.configurationSource);
+    if (configuration === null || !PAYMENT_METHOD_CONFIGURATION.test(configuration)) {
       return err(UNAVAILABLE);
     }
     if (!CONFIRMATION_TOKEN.test(request.confirmationToken) || request.amount <= 0n) {
@@ -209,7 +216,7 @@ export class StripeCheckoutGateway implements CheckoutGateway {
     form.set('capture_method', 'manual');
     form.set('confirm', 'true');
     form.set('confirmation_token', request.confirmationToken);
-    form.set('payment_method_configuration', this.paymentMethodConfiguration as string);
+    form.set('payment_method_configuration', configuration);
     form.set('automatic_payment_methods[enabled]', 'true');
     form.set('return_url', request.returnUrl);
     form.set('metadata[order_id]', request.orderId);

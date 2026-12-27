@@ -4,7 +4,10 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { Temporal } from '@mondapac/shared-kernel';
 import { FixedClock } from '@mondapac/shared-kernel/testing';
-import { StripeWebhookSignature } from '../src/modules/payments/infrastructure/stripe-webhook-signature';
+import {
+  fixedSigningSecrets,
+  StripeWebhookSignature,
+} from '../src/modules/payments/infrastructure/stripe-webhook-signature';
 
 import {
   matchClaimTerms,
@@ -437,7 +440,7 @@ describe('the ops-data orders pack: Stripe test mode and the replayed webhook', 
     );
     const header = answer.out.trim();
     const verifier = new StripeWebhookSignature(
-      { AU: secret },
+      fixedSigningSecrets({ AU: secret }),
       new FixedClock(Temporal.Instant.fromEpochMilliseconds(at * 1000)),
     );
     expect(verifier.verify('AU', Buffer.from(body), header)).toBe('platform');

@@ -323,9 +323,11 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
                 ? 'loading'
                 : notice?.kind === 'stock-changed'
                   ? 'stock'
-                  : stripeKey !== null && stripeCard.state !== 'ready'
-                    ? 'card'
-                    : null;
+                  : customer && source.card.kind === 'off' && !byCredit
+                    ? 'card-off'
+                    : stripeKey !== null && stripeCard.state !== 'ready'
+                      ? 'card'
+                      : null;
 
   /** The sign-in details changed lately: the credit goes off and the card stays open. */
   const creditLocked = (until: string | null) => {

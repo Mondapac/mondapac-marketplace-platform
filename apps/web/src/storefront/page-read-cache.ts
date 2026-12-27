@@ -18,6 +18,7 @@
 //   in bytes too (500 x 256 KB at most).
 // - The delivery area map (public Market configuration, the same for every buyer) is kept too: the
 //   shell names the open areas on every page.
+// - The public keys of the card fields (the same for every buyer of the Market) are kept as well.
 // - A body is kept as its JSON text and each hit parses a fresh copy, so a caller cannot change
 //   what the next one reads.
 // No server-only marker: the proxy imports it too, and it holds no secret.
@@ -44,6 +45,9 @@ export const keepStoreAnswer: KeepRule = (answer) =>
 
 /** The open delivery areas, which the shell and several pages name: any good answer. */
 export const keepAreaMapAnswer: KeepRule = (answer) => answer.kind === 'ok';
+
+/** The card fields' public keys, which every page's document reads: any good answer. */
+export const keepCardFormAnswer: KeepRule = (answer) => answer.kind === 'ok';
 
 /** The brand page's read: found (or merged, with where it went), or the brand's own not-found. */
 export const keepBrandAnswer: KeepRule = (answer) =>

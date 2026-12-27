@@ -17959,7 +17959,7 @@
       "slider-alert": "{alert, select, ending_soon {A slide of a <strong>slider</strong> on the site ends within 3 days} link_broken {A slide of a <strong>slider</strong> on the site has a link that no longer opens, so buyers do not see it} no_phone_picture {A slide of a published <strong>slider</strong> has no phone picture} no_live_slide {A page shows a <strong>slider</strong> that has no slide to show now} other {A <strong>slider</strong> needs your attention}}",
       "campaign-budget-alert": "{alert, select, near_limit {A <strong>campaign</strong> has used 80% of its budget} used_up {A <strong>campaign</strong> has used its whole budget and its promotions are paused} other {A <strong>campaign</strong> needs your attention}}",
       "wallet-books-mismatch": "The daily check found {mismatches, plural, =0 {places} one {<strong># place</strong>} other {<strong># places</strong>}} where <strong>store credit records</strong> do not match. No money was moved. Ask a developer to look before you change the wallet",
-      "connection-changed": "A key of {service, select, abn_lookup {<strong>ABN Lookup</strong>} mondapac_drive {<strong>Mondapac Drive</strong>} uber_direct {<strong>Uber Direct</strong>} zoom2u {<strong>Zoom2u</strong>} doordash_drive {<strong>DoorDash Drive</strong>} auspost {<strong>Australia Post</strong>} other {<strong>an outside service</strong>}} was {action, select, saved {saved} replaced {replaced} restored {put back to the one before} removed {removed} leaked {marked as leaked and erased} other {changed}}. If nobody in your team meant it, check who can change connections",
+      "connection-changed": "A key of {service, select, abn_lookup {<strong>ABN Lookup</strong>} stripe {<strong>Stripe</strong>} stripe_webhooks {<strong>Stripe webhooks</strong>} mondapac_drive {<strong>Mondapac Drive</strong>} uber_direct {<strong>Uber Direct</strong>} zoom2u {<strong>Zoom2u</strong>} doordash_drive {<strong>DoorDash Drive</strong>} auspost {<strong>Australia Post</strong>} other {<strong>an outside service</strong>}} was {action, select, saved {saved} replaced {replaced} restored {put back to the one before} removed {removed} leaked {marked as leaked and erased} other {changed}}. If nobody in your team meant it, check who can change connections",
       "mail-text-changed": "{action, select, reset {An <strong>email</strong> went back to its default text} all_reset {<strong>All edited emails</strong> went back to their default text} other {A new <strong>email text</strong> was published}}. The email sent to you says who did it. If nobody in your team meant it, check who can publish email texts",
       "email-code-cap": "{state, select, half {Half of this hour's <strong>log-in code emails</strong> are used. If the shop is not busy, someone may be asking for codes on purpose} most {80% of this hour's <strong>log-in code emails</strong> are used. If they run out, buyers cannot log in or sign up with an emailed code for up to an hour} reached {This hour's <strong>log-in code emails</strong> are used up. For up to an hour, buyers cannot log in or sign up with an emailed code. Passwords and other sign-in methods still work} popup {The <strong>sign-up popup</strong> used its share of this hour's code emails and sends no more for up to an hour. Log-in and checkout still send codes} other {Check the <strong>log-in code emails</strong>}}",
       "cancels-held": "{cause, select, store_hours {The <strong>opening hours</strong> of a store cannot be read, so its seller cannot accept orders} acceptance_rules {The <strong>order acceptance</strong> settings cannot be read, so sellers cannot accept orders} other {Sellers <strong>cannot accept orders</strong>}}. Unanswered orders are not cancelled until this is fixed. Ask a developer to look",
@@ -43607,6 +43607,8 @@
       "no-answer": "{service} did not answer, so we don't know if the {keys, plural, one {key works} other {keys work}}. Try again later."
     },
     "test-and-save": "Test and save",
+    "save": "Save",
+    "saving": "Saving…",
     "save-unchecked": "Save without a test",
     "code-next": "Next, we ask for your two-step code.",
     "cancel": "Cancel",
@@ -43636,9 +43638,10 @@
     "restore": {
       "open": "Restore",
       "title": "Restore the previous {service} {keys, plural, one {key} other {keys}}?",
-      "body": "The key that ends in {before} replaces the key that ends in {now}. We test it first.",
-      "body-removed": "The key that ends in {before} is used again. We test it first.",
-      "body-plain": "The previous {keys, plural, one {key is} other {keys are}} used again. We test {keys, plural, one {it} other {them}} first.",
+      "body": "The key that ends in {before} replaces the key that ends in {now}.",
+      "body-removed": "The key that ends in {before} is used again.",
+      "body-plain": "The previous {keys, plural, one {key is} other {keys are}} used again.",
+      "test-first": "We test {keys, plural, one {it} other {them}} first.",
       "confirm": "Restore {keys, plural, one {key} other {keys}}",
       "unchecked": "Restore without a test",
       "done": "{keys, plural, one {Key} other {Keys}} restored.",
@@ -43698,6 +43701,7 @@
       "high-risk": "This server can't keep a key that moves real money or reaches real customers. Use a test key.",
       "no-key-store": "This server isn't set up to keep keys yet. Ask a developer to set the encryption key.",
       "shared-by-markets": "Several markets share this key, so it can only be set on the server.",
+      "account-not-set": "The server does not know which {service} account is ours, so {keys, plural, one {the key} other {the keys}} can't be saved here. Ask a developer to set the account ID on the server.",
       "denied": "You don't have permission to change connections.",
       "acting-as": "You can't change connections while acting as someone else.",
       "csrf": "Your session expired. Reload the page.",
@@ -43721,6 +43725,59 @@
             "new": "New Authentication GUID",
             "help": "You get it by email after you register with ABN Lookup.",
             "placeholder": "Paste the GUID"
+          }
+        }
+      },
+      "stripe": {
+        "name": "Stripe",
+        "about": "Takes card payments, refunds them and pays sellers. Test mode only: no real money moves.",
+        "without": "Without its keys, buyers can't pay by card, and refunds and payouts wait.",
+        "on-without-key": "Always on, but no card is taken until you add its keys.",
+        "get-key": "Get the keys from Stripe",
+        "cancel-key": "Cancel the keys at Stripe",
+        "refused-why": "Check that all three are from Mondapac's own Stripe account, in test mode.",
+        "field": {
+          "secret-key": {
+            "label": "Secret key",
+            "new": "New secret key",
+            "help": "In Stripe, open Developers, then API keys. It starts with sk_test_. Live keys are not accepted yet.",
+            "placeholder": "Paste the secret key"
+          },
+          "publishable-key": {
+            "label": "Publishable key",
+            "new": "New publishable key",
+            "help": "On the same page. It starts with pk_test_. The checkout page shows it to every buyer’s browser. We can’t test it, so check it with a test payment.",
+            "placeholder": "Paste the publishable key"
+          },
+          "payment-method-configuration": {
+            "label": "Payment method configuration",
+            "new": "New payment method configuration",
+            "help": "In Stripe, open Settings, then Payment methods. It starts with pmc_. Choose the one that allows only cards, Apple Pay and Google Pay.",
+            "placeholder": "Paste the configuration ID"
+          }
+        }
+      },
+      "stripe-webhooks": {
+        "name": "Stripe webhooks",
+        "about": "Prove that a message about a payment or a seller’s account really comes from Stripe.",
+        "without": "Without its secrets, messages from Stripe are refused, and payments are not confirmed. Stripe sends them again for up to three days.",
+        "on-without-key": "Always on, but every message is refused until you add its secrets.",
+        "get-key": "Get the secrets from Stripe",
+        "cancel-key": "Replace the secrets at Stripe",
+        "field": {
+          "platform-secret": {
+            "label": "Payments signing secret",
+            "new": "New payments signing secret",
+            "help": "In Stripe, open Webhooks, then the endpoint for your own account. It starts with whsec_.",
+            "placeholder": "Paste the signing secret",
+            "inline": "payments signing secret"
+          },
+          "connect-secret": {
+            "label": "Seller accounts signing secret",
+            "new": "New seller accounts signing secret",
+            "help": "On the same page, open the endpoint for connected accounts. Its secret is a different one.",
+            "placeholder": "Paste the signing secret",
+            "inline": "seller accounts signing secret"
           }
         }
       },

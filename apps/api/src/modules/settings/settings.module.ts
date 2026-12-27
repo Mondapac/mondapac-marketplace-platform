@@ -16,6 +16,8 @@ import {
   type UseCaseGate,
 } from '../../platform/authz';
 import { SETTINGS_STEP_UP_ACTIONS } from './contracts/step-up';
+import { APP_CONFIG } from '../../platform/config/config.module';
+import type { AppConfig } from '../../platform/config/app-config';
 import { CLOCK } from '../../platform/clock/clock.module';
 import { ListsModule, registerLists } from '../lists';
 import { SETTINGS_LISTS } from './application/content-list-definitions';
@@ -495,6 +497,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         CONNECTION_TEST_LIMIT,
         LiveBusinessRegisterSwitch,
         MarketRegistry,
+        APP_CONFIG,
         ...PORTS.map(([, token]) => token),
       ],
       useFactory: (
@@ -511,12 +514,13 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         testLimit: ConnectionTestLimit,
         register: LiveBusinessRegisterSwitch,
         markets: MarketRegistry,
+        config: AppConfig,
         ...values: unknown[]
       ) => {
         const settings = dependenciesOf(values);
         return new type(gate, {
           ...{ settings, catalogue, store, vault, live, hosted, markets },
-          ...{ outbox, names, ids, tester, testLimit, startedAt: settings.clock.now() },
+          ...{ outbox, names, ids, tester, testLimit, startedAt: settings.clock.now(), config },
           // A service that another page switches on or off names its switch here.
           switches: connectionSwitches(markets, register),
         });

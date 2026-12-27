@@ -36,6 +36,9 @@ export type ConnectionState =
 export interface Connections {
   stateOf(marketId: MarketId, service: string): ConnectionState;
 
+  /** The same for a service whose one set is for the whole site; throws for one that is per Market. */
+  siteStateOf(service: string): ConnectionState;
+
   /**
    * Whether an event of the service is signed with a secret that counts now: the one in force, or the
    * one before it for 24 hours. `matches` compares in constant time and is asked about each. A match

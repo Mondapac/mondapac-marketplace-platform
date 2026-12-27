@@ -10,6 +10,8 @@ export interface ConnectionServiceInfo {
   readonly switchHref?: string;
   /** The page of the switch only shows it; a developer moves it, and the words say so (`switch-help`). */
   readonly developerSwitch?: true;
+  /** The server also refuses values for a reason of its own; the words say which (`refused-why`). */
+  readonly refusedWhy?: true;
   /** Where a key is made and cancelled, at the provider; absent for a service of our own. */
   readonly providerUrl?: string;
 }
@@ -20,6 +22,8 @@ export const CONNECTION_SERVICES = [
     switchHref: '/settings/seller-sign-up#setting-seller-register-lookup',
     providerUrl: 'https://abr.business.gov.au/Tools/WebServices',
   },
+  { code: 'stripe', refusedWhy: true, providerUrl: 'https://dashboard.stripe.com/test/apikeys' },
+  { code: 'stripe-webhooks', providerUrl: 'https://dashboard.stripe.com/test/webhooks' },
   { code: 'mondapac-drive', switchHref: '/settings/fleets', developerSwitch: true },
   {
     code: 'uber-direct',

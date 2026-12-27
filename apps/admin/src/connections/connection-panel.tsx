@@ -31,7 +31,7 @@ import {
 } from './connection-dialogs.tsx';
 import { ConnectionStatus, useLastCheck } from './connection-status.tsx';
 import { ConnectionInUse } from './connections-list.tsx';
-import { connectionProblemOf } from './errors.ts';
+import { connectionProblemOf, refusedWhyKey, sentences } from './errors.ts';
 import { connectionService } from './services.ts';
 import {
   connectionChangesOf,
@@ -145,9 +145,13 @@ export function ConnectionPanel({
       const { outcome } = answer.body;
       if (outcome === 'working') toast.success(t('test.working', { keys, service: name }));
       else {
+        const why = refusedWhyKey(outcome, connection.service);
         setNotice({
           tone: outcome === 'refused' ? 'critical' : 'attention',
-          text: t(`test.${outcome}`, { keys, service: name }),
+          text: sentences(
+            t(`test.${outcome}`, { keys, service: name }),
+            why === null ? null : t(why),
+          ),
         });
       }
     } else {
@@ -332,6 +336,7 @@ export function ConnectionPanel({
           >
             {connection.fields.map((field, index) => {
               const error = form.fieldErrors[field.code];
+              const why = refusedWhyKey(error, connection.service);
               const label = t(`${words}.field.${field.code}.label`);
               return (
                 <SettingRow
@@ -351,7 +356,10 @@ export function ConnectionPanel({
                   error={
                     error === undefined
                       ? undefined
-                      : t(`field-error.${error}`, { keys, field: label })
+                      : sentences(
+                          t(`field-error.${error}`, { keys, field: label }),
+                          why === null ? null : t(why),
+                        )
                   }
                 >
                   <SettingInput
@@ -372,12 +380,17 @@ export function ConnectionPanel({
             <div className="flex flex-col items-start gap-3 border-b border-line-row px-5 py-4">
               <ConnectionProblemBanner
                 problem={form.problem}
+                mustAnswer={connection.mustAnswer}
                 goOnLabel={t('save-unchecked')}
                 pending={form.pending}
                 onGoOn={() => void form.save(true)}
               />
-              <Button type="submit" loading={form.pending} loadingLabel={t('testing')}>
-                {t('test-and-save')}
+              <Button
+                type="submit"
+                loading={form.pending}
+                loadingLabel={t(connection.tested ? 'testing' : 'saving')}
+              >
+                {t(connection.tested ? 'test-and-save' : 'save')}
               </Button>
               <p className="m-0 text-sm text-fg-muted">{t('code-next')}</p>
             </div>

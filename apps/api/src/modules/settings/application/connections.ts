@@ -33,6 +33,7 @@ import {
 } from '../../../platform/connections/connection-vault';
 import type { ConnectionValues } from '../../../platform/connections/connection-values';
 import type { LiveConnections } from '../../../platform/connections/live-connections';
+import type { AppConfig } from '../../../platform/config/app-config';
 import type { MarketRegistry } from '../../../platform/market-config/market-registry';
 import type { HostedMarketContexts } from '../../../platform/languages/hosted-market-contexts';
 import type { OutboxWriter } from '../../../platform/events/outbox-writer';
@@ -67,6 +68,7 @@ export interface ConnectionsDependencies extends ConnectionTestDependencies {
   readonly names: AdminNames;
   readonly ids: IdGenerator;
   readonly markets: Pick<MarketRegistry, 'get'>;
+  readonly config: AppConfig;
   /**
    * When this process read its environment. The last test of a server's value counts only from then on:
    * before it the value may have been another one.
@@ -81,7 +83,9 @@ export type ConnectionBlock =
   | 'settings.connections-no-key-store'
   | 'settings.connection-high-risk'
   /** One set for every Market, and this stack hosts more than one (ADR-0080 decision 4). */
-  | 'settings.connection-shared-by-markets';
+  | 'settings.connection-shared-by-markets'
+  /** This server is not told which account at the service is ours. */
+  | 'settings.connection-account-not-set';
 
 export type ConnectionFailure =
   | SettingsFailure
@@ -150,7 +154,12 @@ export interface ConnectionView {
   readonly restorableHints: Readonly<Record<string, string | null>> | null;
   /** Whether the service itself is on: `always` when it has no switch. A key never moves it. */
   readonly inUse: 'on' | 'off' | 'always';
+  /** Whether entered values are tested before they are saved. */
+  readonly tested: boolean;
+  /** Whether the values in use can be tested now. */
   readonly testable: boolean;
+  /** Nothing is saved or restored for it unless the service answers the test. */
+  readonly mustAnswer: boolean;
   /** The last test of the values in use; null when they were never tested. */
   readonly check: Pick<ConnectionCheckRecord, 'outcome' | 'checkedAt'> | null;
   /** Why nothing can be saved for it here; null when it can. A high-risk value is refused on save. */
@@ -191,6 +200,7 @@ function blockOf(
   if (service.scope === 'site' && deps.hosted.all().length > 1) {
     return 'settings.connection-shared-by-markets';
   }
+  if (service.canSave?.(deps.config) === false) return 'settings.connection-account-not-set';
   if (deps.vault.mode === 'none') return 'settings.connections-no-key-store';
   return deps.vault.mode === 'file' && service.highRisk === true
     ? 'settings.connection-high-risk'
@@ -289,7 +299,9 @@ export async function viewConnections(
       restorableUntil: before?.expiresAt ?? null,
       restorableHints: before?.hints ?? null,
       inUse: on === undefined ? 'always' : on(market) ? 'on' : 'off',
+      tested: service.probe !== undefined,
       testable: service.probe !== undefined && state.source !== 'none',
+      mustAnswer: service.mustAnswer === true,
       check: check === undefined ? null : { outcome: check.outcome, checkedAt: check.checkedAt },
       blockedBy: blockOf(deps, service),
       subjects: {
@@ -444,7 +456,7 @@ export async function draftConnection(
     const tested = await countedTest(deps, context, by, service, values, 'save');
     if (!tested.ok) return tested;
     outcome = tested.value;
-    const stop = stoppedBy(outcome, input.acceptUnchecked);
+    const stop = stoppedBy(outcome, input.acceptUnchecked, service);
     if (stop !== null) return err(stop);
     sealed = await deps.vault.seal(service, market.marketId, id, values);
   } catch (error) {
@@ -616,7 +628,7 @@ async function testBeforeRestore(
   const before = restorable(record, values, now);
   if (before === null) return err({ code: 'settings.connection-nothing-to-restore' });
   const last = checks.find(({ valueId }) => valueId === before.id);
-  if (stillCounts(last, now, input.acceptUnchecked)) return ok(null);
+  if (stillCounts(last, now, input.acceptUnchecked, service)) return ok(null);
   const opened = await openStored(deps, market, service, before);
   if (!opened.ok) return opened;
   const tested = await countedTest(deps, context, by, service, opened.value, 'save');
@@ -628,7 +640,7 @@ async function testBeforeRestore(
     return ok(null);
   });
   if (!saved.ok) return saved;
-  const stop = stoppedBy(outcome, input.acceptUnchecked);
+  const stop = stoppedBy(outcome, input.acceptUnchecked, service);
   return stop === null ? ok(null) : err(stop);
 }
 

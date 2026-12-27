@@ -27,6 +27,7 @@ export type PayBlock =
   | 'offline'
   | 'stock'
   | 'card'
+  | 'card-off'
   /** A card payment's outcome is not known yet (BUG-041): Pay waits a moment. */
   | 'checking'
   | null;
@@ -182,6 +183,13 @@ function CardFields({ card }: { readonly card: CardForm }) {
           <Icon name="info" />
           <span>{t('card-sample')}</span>
         </p>
+      </div>
+    );
+  if (card.setup.kind === 'off')
+    return (
+      <div className="dwarn2" role="status">
+        <Icon name="info" />
+        <p>{t('card-off')}</p>
       </div>
     );
   return (

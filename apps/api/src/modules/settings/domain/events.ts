@@ -54,6 +54,8 @@ export const BlockedWordsChanged = defineEvent({
 /** The outside services of the Connections page (ADR-0080); connections.spec checks the catalogue. */
 export const CONNECTION_SERVICE_CODES = [
   'abn-lookup',
+  'stripe',
+  'stripe-webhooks',
   'mondapac-drive',
   'uber-direct',
   'zoom2u',

@@ -54,6 +54,8 @@ describe('loadAppConfig', () => {
       connectionKeyWrapper: { driver: 'none' },
       malwareScanner: null,
       stripeSecretKey: null,
+      stripeAccountId: null,
+      stripePublishableKey: null,
       stripePaymentMethodConfiguration: null,
       stripeWebhookSecrets: {},
       stripeConnectWebhookSecrets: {},
@@ -1046,6 +1048,23 @@ describe('loadAppConfig', () => {
       expect(() =>
         loadAppConfig({ HOSTED_MARKETS: 'AU', STRIPE_PAYMENT_METHOD_CONFIGURATION: value }),
       ).toThrow(/STRIPE_PAYMENT_METHOD_CONFIGURATION/);
+    }
+  });
+
+  it("takes the platform's Stripe account and a test-mode publishable key, and nothing else", () => {
+    const config = loadAppConfig({
+      ...{ HOSTED_MARKETS: 'AU', STRIPE_ACCOUNT_ID: 'acct_spec0123456789' },
+      STRIPE_TEST_PUBLISHABLE_KEY: 'pk_test_spec0123456789',
+    });
+    expect(config.stripeAccountId).toBe('acct_spec0123456789');
+    expect(config.stripePublishableKey).toBe('pk_test_spec0123456789');
+    for (const [name, value] of [
+      ['STRIPE_ACCOUNT_ID', 'acct_'],
+      ['STRIPE_ACCOUNT_ID', 'spec0123456789'],
+      ['STRIPE_TEST_PUBLISHABLE_KEY', 'pk_live_spec0123456789'],
+      ['STRIPE_TEST_PUBLISHABLE_KEY', 'sk_test_spec0123456789'],
+    ] as const) {
+      expect(() => loadAppConfig({ HOSTED_MARKETS: 'AU', [name]: value })).toThrow(name);
     }
   });
 

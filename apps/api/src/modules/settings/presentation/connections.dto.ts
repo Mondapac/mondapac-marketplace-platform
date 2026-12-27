@@ -99,8 +99,16 @@ export class ConnectionBody {
     description: "Whether the service's own switch, on its page, is on. A key never moves it.",
   })
   inUse!: string;
+  @ApiProperty({ description: 'Whether entered values are tested before they are saved.' })
+  tested!: boolean;
   @ApiProperty({ description: 'Whether the values in use can be tested now.' })
   testable!: boolean;
+  @ApiProperty({
+    description:
+      'True: nothing is saved or restored for it without an answer of the service to the test; ' +
+      '`acceptUnchecked` has no effect.',
+  })
+  mustAnswer!: boolean;
   @ApiProperty({ type: ConnectionCheckBody, nullable: true })
   check!: ConnectionCheckBody | null;
   @ApiProperty({
@@ -108,7 +116,8 @@ export class ConnectionBody {
     nullable: true,
     description:
       'Why nothing can be saved here: settings.connections-no-key-store, ' +
-      'settings.connection-high-risk, settings.connection-shared-by-markets, or null.',
+      'settings.connection-high-risk, settings.connection-shared-by-markets, ' +
+      'settings.connection-account-not-set, or null.',
   })
   blockedBy!: string | null;
   @ApiProperty({

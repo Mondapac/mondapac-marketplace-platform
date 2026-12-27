@@ -1863,7 +1863,7 @@
     "type": "settings.connection-changed.v1",
     "aggregateType": "service-connection",
     "fields": {
-      "service": "enumOf(abn-lookup|mondapac-drive|uber-direct|zoom2u|doordash-drive|auspost)",
+      "service": "enumOf(abn-lookup|stripe|stripe-webhooks|mondapac-drive|uber-direct|zoom2u|doordash-drive|auspost)",
       "action": "enumOf(saved|replaced|restored|removed|leaked)"
     }
   },

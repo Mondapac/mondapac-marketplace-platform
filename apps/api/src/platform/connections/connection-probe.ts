@@ -31,6 +31,8 @@ export type ConnectionAsk = (
 export interface ConnectionProbeContext {
   readonly market: MarketConfig;
   readonly now: Temporal.Instant;
+  /** The platform's own Stripe account; null: this server is not told which one it is. */
+  readonly stripeAccountId: string | null;
 }
 
 /**

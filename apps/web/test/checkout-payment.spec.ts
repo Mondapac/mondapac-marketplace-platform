@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { payOrder } from '../src/checkout/actions.ts';
-import { parseCardSetup } from '../src/storefront/config.ts';
+import { cardSetupOf, parseCardSetup } from '../src/storefront/config.ts';
 
 const aud = (amount: number) => ({ amount, currency: 'AUD' });
 
@@ -113,6 +113,39 @@ describe('card setup (STRIPE_TEST_PUBLISHABLE_KEY, STRIPE_PAYMENT_METHOD_CONFIGU
       publishableKey: 'pk_test_51AbcDEF',
       paymentMethodConfiguration: PMC,
     });
+  });
+
+  it("takes the API's keys over this site's own, and a key taken away there is off", () => {
+    const own = parseCardSetup('pk_test_51Own000', PMC);
+    const sample = parseCardSetup(undefined, undefined);
+    const ok = (body: unknown) => ({ kind: 'ok' as const, body });
+    const saved = {
+      publishableKey: 'pk_test_51Saved0',
+      paymentMethodConfiguration: 'pmc_Saved000',
+    };
+    expect(cardSetupOf(ok({ state: 'ready', ...saved }), own)).toEqual({
+      kind: 'stripe',
+      ...saved,
+    });
+    expect(cardSetupOf(ok({ state: 'unknown' }), own)).toBe(own);
+    expect(cardSetupOf(ok({ state: 'unknown' }), sample)).toBe(sample);
+    expect(cardSetupOf(ok({ state: 'off' }), own)).toEqual({ kind: 'off' });
+    // A live key never reaches the buyer's browser, whatever the API says.
+    for (const body of [
+      { state: 'ready', ...saved, publishableKey: 'pk_live_51Saved0' },
+      { state: 'ready', publishableKey: saved.publishableKey },
+      { state: 'later' },
+      null,
+    ])
+      expect(cardSetupOf(ok(body), own)).toEqual({ kind: 'off' });
+  });
+
+  it("keeps this site's own keys while the API does not answer, and never the sample", () => {
+    const own = parseCardSetup('pk_test_51Own000', PMC);
+    const sample = parseCardSetup(undefined, undefined);
+    expect(cardSetupOf({ kind: 'failed' }, own)).toBe(own);
+    expect(cardSetupOf({ kind: 'failed' }, sample)).toEqual({ kind: 'off' });
+    expect(cardSetupOf({ kind: 'off' }, sample)).toBe(sample);
   });
 
   it('stops start-up on a live key or anything else: Stripe stays in test mode', () => {

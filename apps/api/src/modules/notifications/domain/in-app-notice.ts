@@ -272,6 +272,8 @@ export const ADMIN_CONNECTION_CHANGED = 'admin.connection-changed';
 /** settings' codes; settings' connections.spec checks they match its event. */
 export const CONNECTION_SERVICE_CODES = [
   'abn-lookup',
+  'stripe',
+  'stripe-webhooks',
   'mondapac-drive',
   'uber-direct',
   'zoom2u',

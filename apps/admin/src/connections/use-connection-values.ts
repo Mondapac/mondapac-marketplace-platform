@@ -2,7 +2,7 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import { callApi, type ApiFailure } from '../api/client.ts';
 import { isStepUpCancelled, useGuardedCall } from '../step-up/step-up.tsx';
-import { connectionProblemOf, waitMinutes } from './errors.ts';
+import { connectionProblemOf, refusedWhyKey, sentences, waitMinutes } from './errors.ts';
 import {
   applyDraftPath,
   connectionPath,
@@ -26,14 +26,13 @@ export function useConnectionProblem(
   return (failure) => {
     if (failure.status === 401) window.location.assign('/session-ended');
     const code = connectionProblemOf(failure);
-    return {
-      code,
-      text: t(`error.${code}`, {
-        keys,
-        service: t(`service.${connection.service}.name`),
-        minutes: waitMinutes(failure),
-      }),
-    };
+    const text = t(`error.${code}`, {
+      keys,
+      service: t(`service.${connection.service}.name`),
+      minutes: waitMinutes(failure),
+    });
+    const why = refusedWhyKey(code, connection.service);
+    return { code, text: sentences(text, why === null ? null : t(why)) };
   };
 }
 
