@@ -117,6 +117,8 @@ Recommendation A.
 Forbidden: editing a record; a `validFrom` in the past; ending the Market record; a plan-scope write (no writer until SUB).
 
 ### 3.2 Payout terms change effect on open items
+**As built (ADR-0077, PR 3; wins over the text below).** Hold days are those in force when the order was **placed**, whatever happens later: a change, shorter or longer, never reaches an order placed before its start, delivered or not. There is no pull-forward job. To keep the money of orders already placed longer, place a payout hold with a reason (3.5). Payout days, payout time, the smallest payout and the approval are those in force at the payout's slot.
+
 A terms change never touches the journal. When the new record lowers `holdDays` for a seller, the `apply-terms-pull-forward` job (11) recomputes every open item of that seller (scope seller) or of every seller without a seller record (scope Market) as `eligibleAt := min(eligibleAt, anchorAt + newHoldDays)`. An increase changes nothing already frozen; it applies only to items anchored after the new record's `validFrom` (PT: "may bring money forward, never delay it; delaying needs an explicit hold with a reason"). Schedule, minimum and approval mode are read at run time (4.6), so their change applies at the next slot.
 
 ### 3.3 CommissionAssessment
@@ -134,7 +136,7 @@ A charge assessment (flat fee) goes straight to `POSTED` (no commission, no tax 
 |---|---|---|
 | (none) → `UNANCHORED` | Assessment posted, units not yet all delivered | — |
 | (none) → `MATURING` (kind `recall`; Ali CP-R1; C-P slice 6) | `transfer-recalled` posted (4.11) | Same unit as the posting, unique `recoveryActionId`; `anchorAt = eligibleAt = ` the posting instant, `holdDaysApplied = 0`; `ELIGIBLE` at once by the read-time rule below, so holds (the report's `ADMIN_REVIEW`) and 4.6 decide when it is paid. Every later row applies unchanged (`IN_PAYOUT`, `PAID`, freed with `eligibleAt` unchanged after `VOIDED`/`NOT_SENT`/`FAILED`); a recall item is never reversed by a refund (it has no assessment) |
-| `UNANCHORED` → `MATURING` | Delivery facts show `delivered ≥ b` for the line (charge: first delivery of the sub-order) | `anchorAt = deliveredAt` of that mark; terms resolved **at `anchorAt`'s processing time** (`now`); `eligibleAt = anchorAt + holdDays` (calendar days as an exact duration of 24 h × n from the instant; ADR-0005: an elapsed duration, not a local-date rule, so no zone is needed); `termsRecordId`, `holdDaysApplied` stored |
+| `UNANCHORED` → `MATURING` | Delivery facts show `delivered ≥ b` for the line (charge: first delivery of the sub-order) | `anchorAt = deliveredAt` of that mark; terms resolved **at the instant the order was placed** (`createdAt`, carried by the delivery fact; as built, PR 3), so a longer hold never reaches an order that waits for its delivery: use a payout hold; `eligibleAt = anchorAt + holdDays` (calendar days as an exact duration of 24 h × n from the instant; ADR-0005: an elapsed duration, not a local-date rule, so no zone is needed); `termsRecordId`, `holdDaysApplied` stored |
 | `MATURING` stays (L3, replaces the earlier `MATURING → UNANCHORED` row) | `seller-order-delivery-corrected.v1`: delivered count fell below `b` | The item keeps `anchorAt`/`eligibleAt` (strictly "only earlier", database guard PD6). In the same unit (cursor first, 9) the system places a `DELIVERY_CORRECTED` hold on the sub-order. At the re-delivery that covers `b` again, `anchorAt` moves to that mark and the hold gets `releaseDueAt = re-delivery + holdDays` (terms then in force); the system releases it at `releaseDueAt`. The delay is an explicit hold with a reason, as PT requires; `eligibleAt` itself never moves later |
 | `MATURING` → `ELIGIBLE` | Derived at read time: `now ≥ eligibleAt` | — |
 | `MATURING`/`ELIGIBLE` → `IN_PAYOUT` | Taken by a `Payout` in its creating unit | Item version check; one live payout per item |
@@ -246,6 +248,8 @@ Platform net margin = `commission-revenue` − `provider-fees` − `refund-loss`
 - Conservation: for each sub-order, `seller-conditional` reaches 0 exactly when every unit is invoiced or refunded and the fee is invoiced or refunded (property test, 13).
 
 ### 4.4 PayoutTerms (PAY-10, PAY-11, PAY-12)
+**As built (ADR-0077, PR 3): see 4.15**, which wins over the points below where they differ: no boot seed, one dated value for each setting, and hold days apart for a courier's delivery and for the seller's own mark.
+
 - Fields and resolver as 2.1 and 2.2. The Market default's first value comes from Market config (`commissionPayouts.initialPayoutTerms`: AU `{weekdays: [TUE], localTime: "10:00", holdDays: 7, minimumAmount: {amount: 5000, currency: "AUD"}, approvalMode: "AUTO"}`, i.e. Tuesday 10:00 in the seller's own zone, hold 7 days, minimum A$50, AUTO (values listed by Ali PC "Values for Hadi"; closes Q-H2 once Hadi's confirmation is recorded, which Hadi G2 decisions 2026-10-08 does not yet contain); ZZ carries its own values in its own currency), seeded like the rate. Values never in code and never an AU branch (brief s6): the same keys exist for every hosted Market, both fixtures carry them, no core default (Ali Q-A4).
 - Bounds: `MIN_HOLD_DAYS = 7` (Ali G1-r1), `MAX_HOLD_DAYS = 60` (Ali PC; `payments` G2 found no Stripe limit for funds on the platform balance, 4.6 there, so 60 is our policy), both platform-wide code constants in the declaration and database CHECKs (not Market values); `minimumAmountCap` per Market in Market config (a Money bound cannot be a code constant across currencies). Checked on write **and on read**: a stored record outside the bounds is unreadable, the resolver answers `TermsUnavailable`, nothing is anchored or paid, and an alert fires (SMR M4 precedent).
 - Who: admin with `commission-payouts.payout-terms.edit` (protected), both scopes, expected version, reason code, audit with before/after, event `payout-terms-changed.v1`; the seller is told with the reason code through the in-panel notice (until the notifications module, brief s8 risk row). The seller reads only their own effective terms (`earnings.view`).
@@ -286,6 +290,8 @@ At the seller's slot, the worker instructs a transfer only when, in addition to 
 6. Advance cursors.
 
 **An error at one seller (2026-12-26).** It never stops the run. The run logs it, raises the security event `commission-payouts.payout.alert` with the reason `run-failed` (an S2 alert of the rule `money-movement-alert`; at most 10 in one run, so that a fault all sellers share does not hide other money alerts) and goes on with the next seller. The log names every seller. The seller's slot stays open and is looked at again an hour later; a waiting payout stays as it is and is checked in every run, with one alert in each hour since its last change of state. Nothing is paid twice: a payout made before the error is live and keeps every other one out (L13), and an error while sending counts as an unknown answer, so the payout stays `INSTRUCTING` for the reconcile job, which asks by key. When an alert cannot be written the job ends as failed after the other sellers; after five of them the run stops, because the fault is not a seller's. The reconcile job (11) does the same per payout, with the reason `reconcile-failed` (in one pass of each hour since the payout's last change of state; a pass with a failure it raised no alert about ends as failed): the payout keeps its state and is asked about again under the same key in the next pass. An error while the key of a voided permit is given up stops neither the other keys nor the settling, and the job ends as failed.
+
+**Schedule and unusable terms as built (PR 3).** The stored next slot of a seller is never later than the next start of another payout day or time, and scheduling such a change moves it there, so a run looks again when the change starts. Each slot is judged with the terms in force at that slot. A seller whose terms cannot be used (a damaged row, a value outside the limits) is not paid on others: the run raises the alert with the reason `terms-unavailable`, at most one an hour for each seller, and goes on.
 
 **Residual window (documented for Hassan, M3):** between step 3's access read and step 5's call, a suspension can land. It is closed by: the in-unit `SELLER_SUSPENDED` re-check (step 4) for any event already consumed, serialised with hold placement by the cursor lock (L15); the window left is event latency plus the seconds between commit and call. A suspension landing inside it does not stop that transfer; the hold stops every later one, and the transfer can be reversed (4.11). Measured in the slice-5 test with a fake clock and a delayed event. **Hassan (Q-S2/HL4):** the cursor lock is accepted in place of `serializable`; with the step-5 re-check the remaining window is the milliseconds between that call and `instructTransfer`. The delayed-event test stays.
 
@@ -363,9 +369,39 @@ At the seller's slot, the worker instructs a transfer only when, in addition to 
   the first insert), so a change never moves a date a seller was given. The page of the admin is the only place that names the
   number: a seller who knew it could work out the bank's date. Checkout reads the two rate settings only, so a damaged row of
   another setting never stops it; a damaged value here leaves the case without lead days, and its money is held all the same.
-- **Before the next settings use this flow:** payout terms (PR 3) need a comparison of their own for "worse for sellers" and
-  their own encoding in the step-up subject; the preview of sales and the mail are written for the two rate settings. A
-  seller's own rate (PR 5) that is cleared while a rise waits must count 30 days too: until then an admin should not clear one.
+- **Before a seller's own rate uses this flow (PR 5):** one that is cleared while a rise of the general rate waits must count
+  30 days too: until then an admin should not clear one.
+
+### 4.15 Payout terms as dated settings (commission settings PR 3, ADR-0077)
+**As built.** The Market's on Settings › Commission and payouts, through the routes of 4.14; one seller's on the seller's page,
+`commission-payouts/admin/sellers/:id/payout-terms` (read, `preview`, `versions`, `versions/:id/cancel`). Code:
+`domain/payout-settings.ts`, `seller-setting-flow.ts`, `payout-terms-resolver.ts`.
+
+| Setting | Number | Limits | Up | Down |
+|---|---|---|---|---|
+| `payout-days` | weekday bitmask, bit 0 is Monday | 1 to 127 | neutral when days are only added | worse as soon as one day is taken away |
+| `payout-time` | minute of the seller's own day | 0 to 1439 | neutral | neutral |
+| `payout-minimum` | minor units | 1 to the Market's cap | worse | neutral |
+| `payout-hold-carrier`, `payout-hold-seller-click` | days of 24 hours | 7 to 60 | worse | better |
+| `payout-approval` | 1: an admin approves each payout | 0 or 1 | neutral | better |
+
+- **Wait:** worse 30 days, better 72 hours (paid earlier or unchecked: another admin can stop a mistake), neutral none. A change
+  that waits for nothing can start at once: two minutes later, the time the database asks for. A chosen day starts at midnight of
+  the Market.
+- **One seller:** a value of its own, another one, or none, which gives the general value back. The server judges what the seller
+  really gets, at the start and at every later start of the general value that is already scheduled, and the strictest counts.
+  A change that depends on a waiting change of the general value which can still be cancelled is refused:
+  `commission-payouts.market-change-pending`.
+- **Known limit:** a change of the general value that is scheduled **after** a waiting change of one seller is not judged against it.
+  The seller is then told when it starts.
+- **Bound to what was seen:** the two-step code names the seller, the setting, both values, the start, what it follows and what the
+  seller gets at each step. The order of the checks and the refusal of an acting-as session are those of 4.14.
+- **Reviewed:** every change for one seller opens a System request in the same unit (area money, high risk). A reject before the
+  start cancels it; after the start it is a new version with the waits above.
+- **Told:** who hears what: `docs/modules/notifications/commission-change-notices.md`. Admins who may edit payout terms get
+  `admin.seller-setting-change`; audit and security event for schedule, cancel, start and revert.
+- **Read:** `PayoutTermsResolver` reads the seller's and the Market's versions once in the caller's unit and answers for an instant.
+  Unusable terms answer nothing at all: no order is anchored and nothing is paid on them.
 
 ## 5. Authorisation (ADR-0018, ID 5.2)
 

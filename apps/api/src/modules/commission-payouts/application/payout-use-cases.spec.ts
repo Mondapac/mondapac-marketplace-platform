@@ -35,7 +35,6 @@ import { openPayout, type Payout, type PayoutItem } from '../domain/payout';
 import { latestSlot } from '../domain/payout-schedule';
 import { UnwiredPayoutPrerequisites } from '../infrastructure/unwired-payout-prerequisites';
 import { spendStepUp } from './step-up';
-import type { PayoutTermsOverrideRecord } from './ports/payout-terms.repository';
 import { ConfigCommissionPolicy } from '../infrastructure/config-commission-policy';
 import { ConfigPayoutTermsPolicy } from '../infrastructure/config-payout-terms-policy';
 import type { PayoutDependencies } from './payout-dependencies';
@@ -248,21 +247,7 @@ describe.each([['AU'], ['ZZ']] as const)('payouts in market %s', (code) => {
   };
   /** Terms that pay at once (AUTO) and a payout of an earlier slot that was paid. */
   const makeAuto = async (taken: bigint, netNow: bigint = taken, sellerId = SELLER_A) => {
-    const record: PayoutTermsOverrideRecord = {
-      sellerId,
-      override: {
-        weekdays: null,
-        localTime: null,
-        holdDaysCarrier: null,
-        holdDaysSellerClick: null,
-        minimumMinor: null,
-        approvalMode: 'AUTO',
-      },
-      version: 1,
-      updatedAt: T0,
-      updatedBy: ADMIN,
-    };
-    stores.termsOverrides.rows.set(`${market.marketId}:${sellerId}`, record);
+    stores.sellerSettings.put(market, sellerId, { 'payout-approval': 0 });
     ledger.set(sellerId, PRIOR_ORDER, netNow);
     const items: PayoutItem[] = [{ sellerOrderId: PRIOR_ORDER, amount: taken }];
     const base = openPayout({
@@ -433,10 +418,10 @@ describe.each([['AU'], ['ZZ']] as const)('payouts in market %s', (code) => {
       await addSeller();
       // Melbourne moves its clocks on Sunday 4 October 2026 (02:00 to 03:00).
       access.zonesBySeller.set(SELLER_A, { zone: 'Australia/Melbourne', provisional: false });
-      const terms = must(await stores.terms.resolve(market, SELLER_A)).terms;
+      const terms = (await stores.terms.read(market, SELLER_A))!.at(clock.now())!;
       const nextSlotFrom = async (at: string) => {
         clock.set(Temporal.Instant.from(at));
-        await stores.cursors.invalidate(market, SELLER_A, clock.now());
+        await stores.cursors.lookAgainAt(market, SELLER_A, clock.now(), clock.now());
         await run();
         return (await cursor()).nextSlotAt!;
       };
@@ -454,12 +439,72 @@ describe.each([['AU'], ['ZZ']] as const)('payouts in market %s', (code) => {
       expect(local(after).offsetNanoseconds).toBe(11 * 3600e9);
     });
 
+    it('makes a payout with the terms of its slot, whatever changed since', async () => {
+      await addSeller();
+      await makeAuto(10000n);
+      await addOrder(ORDER_1, 20000n);
+      const slot = Temporal.Instant.from(fixture.slot);
+      const larger = { 'payout-minimum': 30000 };
+      stores.sellerSettings.put(market, SELLER_A, larger, slot.add({ seconds: 1 }));
+      expect(await run()).toMatchObject({ created: 1 });
+      expect(only().slotAt).toEqual(slot);
+    });
+
+    it('holds a new minimum from the very slot it starts at', async () => {
+      await addSeller();
+      await makeAuto(10000n);
+      await addOrder(ORDER_1, 20000n);
+      const larger = { 'payout-minimum': 30000 };
+      stores.sellerSettings.put(market, SELLER_A, larger, Temporal.Instant.from(fixture.slot));
+      expect(await run()).toMatchObject({ created: 0, blocked: 1 });
+      expect((await cursor()).blockReason).toBe('below-minimum');
+    });
+
+    it('lets an admin approve a payout from the moment that is asked for', async () => {
+      await addSeller();
+      await makeAuto(10000n);
+      await addOrder(ORDER_1, 20000n);
+      const slot = Temporal.Instant.from(fixture.slot);
+      const manual = { 'payout-approval': 1 };
+      stores.sellerSettings.put(market, SELLER_A, manual, slot.add({ seconds: 1 }));
+      await run();
+      expect(only().state).toBe('awaiting-approval');
+      expect(payments.instructed).toEqual([]);
+    });
+
+    it('looks again when another payout time starts, not at a slot worked out before it', async () => {
+      await addSeller();
+      const slot = Temporal.Instant.from(fixture.slot);
+      clock.set(slot.subtract({ hours: 20 }));
+      const start = slot.subtract({ hours: 2 });
+      const mask = 127;
+      stores.sellerSettings.put(market, SELLER_A, { 'payout-days': mask }, start);
+      await run();
+      expect((await cursor()).nextSlotAt).toEqual(start);
+      clock.set(start);
+      await run();
+      expect((await cursor()).nextSlotAt).toEqual(slot);
+    });
+
+    it('pays nothing on unusable terms and alerts, once an hour, and never uses the file instead', async () => {
+      await addSeller();
+      await makeAuto(10000n);
+      await addOrder(ORDER_1, 20000n);
+      stores.sellerSettings.put(market, SELLER_A, { 'payout-hold-carrier': 3 });
+      expect(await run()).toMatchObject({ created: 0, failed: 1, alerts: 1 });
+      expect(payouts.rows.size).toBe(1);
+      expect(security.events.at(-1)).toMatchObject({
+        payload: { sellerId: SELLER_A, reason: 'terms-unavailable' },
+      });
+      expect(await run()).toMatchObject({ evaluated: 0 });
+    });
+
     it('makes one payout for several missed slots, at the latest one', async () => {
       await addSeller();
       await addOrder(ORDER_1, 20000n);
       clock.set(Temporal.Instant.from(fixture.runAt).add({ hours: 384 }));
       await run();
-      const terms = must(await stores.terms.resolve(market, SELLER_A)).terms;
+      const terms = (await stores.terms.read(market, SELLER_A))!.at(clock.now())!;
       const latest = latestSlot(
         { weekdays: terms.weekdays, localTime: terms.localTime },
         fixture.zone,
@@ -1070,11 +1115,7 @@ describe.each([['AU'], ['ZZ']] as const)('payouts in market %s', (code) => {
     it('voids an approved payout whose receivable grew since the approval', async () => {
       await addSeller();
       await makeAuto(10000n);
-      const key = `${market.marketId}:${SELLER_A}`;
-      stores.termsOverrides.rows.set(key, {
-        ...stores.termsOverrides.rows.get(key)!,
-        override: { ...stores.termsOverrides.rows.get(key)!.override, approvalMode: 'MANUAL' },
-      });
+      stores.sellerSettings.put(market, SELLER_A, { 'payout-approval': 1 }, T0);
       await addOrder(ORDER_1, 20000n);
       await run();
       const payout = only();

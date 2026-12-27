@@ -5269,7 +5269,9 @@ describe('relay of the wallet and step-up routes', () => {
     ['GET', `commission-payouts/admin/payouts/${id}`],
     ['POST', `commission-payouts/admin/payouts/${id}/approve`],
     ['GET', `commission-payouts/admin/sellers/${id}/payout-terms`],
-    ['PUT', `commission-payouts/admin/sellers/${id}/payout-terms`],
+    ['POST', `commission-payouts/admin/sellers/${id}/payout-terms/preview`],
+    ['POST', `commission-payouts/admin/sellers/${id}/payout-terms/versions`],
+    ['POST', `commission-payouts/admin/sellers/${id}/payout-terms/versions/${id}/cancel`],
     ['GET', `commission-payouts/admin/sellers/${id}/payout-holds`],
     ['POST', `commission-payouts/admin/sellers/${id}/payout-holds`],
     ['POST', `commission-payouts/admin/payout-holds/${id}/release`],
@@ -5375,24 +5377,7 @@ describe('relay of the wallet and step-up routes', () => {
     }
   });
 
-  it('passes the version and reason of removing payout terms, and nothing else', async () => {
-    const ok = await run(
-      'DELETE',
-      `commission-payouts/admin/sellers/${id}/payout-terms?expectedVersion=3&reasonCode=policy&x=1`,
-    );
-    expect(ok.upstream.mock.calls[0]?.[0]).toBe(
-      `http://api.test/commission-payouts/admin/sellers/${id}/payout-terms?expectedVersion=3&reasonCode=policy`,
-    );
-    const bad = await run(
-      'DELETE',
-      `commission-payouts/admin/sellers/${id}/payout-terms?expectedVersion=3.5&reasonCode=because`,
-    );
-    expect(bad.upstream.mock.calls[0]?.[0]).toBe(
-      `http://api.test/commission-payouts/admin/sellers/${id}/payout-terms`,
-    );
-  });
-
-  it('passes the note for reviewers of the two DELETEs that carry one, and only up to 500 characters', async () => {
+  it('passes the note for reviewers of removing a commission rate, and only up to 500 characters', async () => {
     const note = encodeURIComponent('Back to default & done\nnext line');
     // The relay re-encodes the query, a space as "+", which the API reads as a space.
     const sent = 'Back+to+default+%26+done%0Anext+line';
@@ -5402,13 +5387,6 @@ describe('relay of the wallet and step-up routes', () => {
     );
     expect(rate.upstream.mock.calls[0]?.[0]).toBe(
       `http://api.test/commission-payouts/admin/sellers/${id}/commission-rate?note=${sent}`,
-    );
-    const terms = await run(
-      'DELETE',
-      `commission-payouts/admin/sellers/${id}/payout-terms?expectedVersion=3&reasonCode=policy&note=${note}`,
-    );
-    expect(terms.upstream.mock.calls[0]?.[0]).toBe(
-      `http://api.test/commission-payouts/admin/sellers/${id}/payout-terms?expectedVersion=3&reasonCode=policy&note=${sent}`,
     );
     const long = await run(
       'DELETE',

@@ -131,3 +131,36 @@ describe('role names in people requests', () => {
     expect(fetcher).not.toHaveBeenCalled();
   });
 });
+
+describe('one payout term of a seller', () => {
+  const shown = (before: Values, after: Values) => {
+    const { container } = render(
+      <NextIntlClientProvider locale="en-AU" messages={messages}>
+        <ChangeDiff
+          kind="commission-payouts.payout-terms"
+          before={before}
+          after={after}
+          history={false}
+        />
+      </NextIntlClientProvider>,
+    );
+    return (container.textContent ?? '').replace(/[\u2066-\u2069\u200e]/g, '');
+  };
+
+  it('says the setting, the values and the start in words', () => {
+    const term = { setting: 'payout-minimum', currency: 'AUD' };
+    const text = shown(
+      { ...term, number: null },
+      { ...term, number: 9000, startsAt: '2027-03-01T00:00:00Z', id: 'v1' },
+    );
+    expect(text).toContain('The general value');
+    expect(text).toContain('$90.00');
+    expect(text).toMatch(/Starts.*2027/);
+    expect(text).not.toMatch(/9000|v1|Number/);
+  });
+
+  it('shows a request from before the dated terms as it was stored', () => {
+    const text = shown({ holdDaysCarrier: 7 }, { holdDaysCarrier: 14 });
+    expect(text).toContain('Hold days carrier');
+  });
+});

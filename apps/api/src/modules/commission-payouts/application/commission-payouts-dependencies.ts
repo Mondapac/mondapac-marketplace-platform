@@ -12,7 +12,8 @@ import type { DisputeRepository } from './ports/dispute.repository';
 import type { EligibilityAnchorRepository } from './ports/eligibility-anchor.repository';
 import type { PayoutCursorRepository } from './ports/payout-cursor.repository';
 import type { PayoutHoldRepository } from './ports/payout-hold.repository';
-import type { PayoutTermsRepository } from './ports/payout-terms.repository';
+import type { SellerSettingRepository } from './ports/seller-setting.repository';
+import type { AdminNames } from './ports/admin-names';
 import type { LedgerRepository } from './ports/ledger.repository';
 import type { SellerDirectory } from './ports/seller-directory';
 import type { SellerRateRepository } from './ports/seller-rate.repository';
@@ -27,15 +28,16 @@ export interface CommissionPayoutsDependencies {
   readonly policy: CommissionPolicy & CommissionRewardTax;
   /** The Market's general rate and exclusive rule, dated (ADR-0077). Inside an open unit. */
   readonly marketCommission: MarketCommissionReader;
-  /** A seller's own payout terms (package 6b). */
-  readonly termsOverrides: PayoutTermsRepository;
-  /** The effective payout terms: the Market's with the seller's override over them. */
+  /** A seller's own payout terms, dated (ADR-0077). */
+  readonly sellerSettings: SellerSettingRepository;
+  /** The payout terms through time: the seller's own values over the Market's. */
   readonly terms: PayoutTermsResolver;
   readonly anchors: EligibilityAnchorRepository;
   readonly holds: PayoutHoldRepository;
   /** The lost-chargeback decisions of a seller, for the payout anchor (Hassan L-6). */
   readonly disputes: Pick<DisputeRepository, 'decisionsForSeller'>;
   readonly sellers: SellerDirectory;
+  readonly names: AdminNames;
   /** The payout schedule cursors: created with a seller's first anchor, reset by a terms change. */
   readonly cursors: PayoutCursorRepository;
   readonly outbox: OutboxWriter;

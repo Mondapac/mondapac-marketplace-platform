@@ -1,3 +1,4 @@
+import { GENERAL_TERMS } from '../payout-terms-sample.ts';
 import { NextIntlClientProvider } from 'next-intl';
 import { createRoot } from 'react-dom/client';
 import messages from '../../messages/en.json';
@@ -48,18 +49,13 @@ const overviewData = {
   money: { currency: 'AUD', sales: '1842000', commission: '147400' },
   terms: {
     sellerId: SELLER,
-    source: 'market' as const,
-    effective: {
-      weekdays: ['MON', 'THU'],
-      localTime: '10:00',
-      holdDaysCarrier: 7,
-      holdDaysSellerClick: 14,
-      minimumMinor: '1000',
-      approvalMode: 'AUTO',
-      firstPayoutManual: false,
-    },
-    override: null,
-    version: null,
+    now: '2026-12-27T02:00:00Z',
+    currency: 'AUD',
+    timeZone: 'Australia/Brisbane',
+    settings: GENERAL_TERMS.map((term) =>
+      term.setting === 'payout-days' ? { ...term, own: 0b1001 } : term,
+    ),
+    versions: [],
   },
   activeHolds: 1,
   rate: { sellerId: SELLER, rateBps: 800, source: 'seller' as const, marketRateBps: 1000 },

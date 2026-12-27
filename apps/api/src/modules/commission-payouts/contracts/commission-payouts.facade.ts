@@ -245,6 +245,8 @@ export interface SellerOrderDelivered {
   readonly orderId: Id<'Order'>;
   readonly sellerOrderId: Id<'SellerOrder'>;
   readonly sellerId: Id<'Seller'>;
+  /** When the buyer placed the order: the hold days in force then are the ones that apply. */
+  readonly orderedAt: Temporal.Instant;
   readonly deliveredAt: Temporal.Instant;
   readonly source: DeliverySource;
 }

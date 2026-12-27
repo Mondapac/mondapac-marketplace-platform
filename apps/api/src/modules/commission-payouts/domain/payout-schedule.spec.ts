@@ -1,11 +1,15 @@
 import { Temporal } from '@mondapac/shared-kernel';
 import {
   isKnownZone,
+  latestDatedSlot,
   latestSlot,
+  nextDatedSlot,
+  nextLookAt,
   nextSlotAfter,
+  type ScheduleTerms,
   slotOnDate,
   slotsBetween,
-  type ScheduleTerms,
+  UnusablePayoutTermsError,
 } from './payout-schedule';
 
 // The schedule is pure, so its rules are worked examples (the zones the platform sells in, and the
@@ -250,5 +254,59 @@ describe('properties over generated terms, zones and windows', () => {
         String,
       ),
     ).toEqual(slots.map(String));
+  });
+});
+
+describe('payout days and a time that change', () => {
+  const at = (iso: string) => Temporal.Instant.from(iso);
+  // 2027-03-02 is a Tuesday. The new schedule starts at midnight of Thursday 4 March.
+  const START = at('2027-03-04T00:00:00Z');
+  const dated = (
+    before: ScheduleTerms | null,
+    after: ScheduleTerms | null,
+    start: Temporal.Instant = START,
+  ) => ({
+    at: (instant: Temporal.Instant) =>
+      Temporal.Instant.compare(instant, start) < 0 ? before : after,
+    nextScheduleStart: (instant: Temporal.Instant) =>
+      Temporal.Instant.compare(start, instant) > 0 ? start : null,
+  });
+  const TUESDAY: ScheduleTerms = { weekdays: ['TUE'], localTime: '10:00' };
+  const FRIDAY: ScheduleTerms = { weekdays: ['FRI'], localTime: '09:00' };
+  const change = dated(TUESDAY, FRIDAY);
+
+  it('gives each slot to the schedule in force at that slot', () => {
+    const from = at('2027-02-24T00:00:00Z');
+    const latest = (upTo: string) => latestDatedSlot(change, 'UTC', from, at(upTo))?.toString();
+    expect(latest('2027-03-02T09:59:00Z')).toBeUndefined();
+    expect(latest('2027-03-03T00:00:00Z')).toBe('2027-03-02T10:00:00Z');
+    // Seen after the change, the missed Tuesday still counts, and Friday replaces it once it came.
+    expect(latest('2027-03-04T12:00:00Z')).toBe('2027-03-02T10:00:00Z');
+    expect(latest('2027-03-05T09:00:00Z')).toBe('2027-03-05T09:00:00Z');
+    // The Tuesday after the change belongs to nobody.
+    expect(latest('2027-03-09T12:00:00Z')).toBe('2027-03-05T09:00:00Z');
+  });
+
+  it('finds the next slot over a change, and looks again when the change starts', () => {
+    const after = at('2027-03-02T10:00:00Z');
+    expect(nextDatedSlot(change, 'UTC', after)).toEqual(at('2027-03-05T09:00:00Z'));
+    expect(nextLookAt(change, 'UTC', after)).toEqual(START);
+    expect(nextLookAt(change, 'UTC', at('2027-03-01T00:00:00Z'))).toEqual(after);
+    expect(nextLookAt(change, 'UTC', START)).toEqual(at('2027-03-05T09:00:00Z'));
+  });
+
+  it('counts a slot at the very start of the new schedule once', () => {
+    const atMidnight = dated(TUESDAY, { weekdays: ['THU'], localTime: '00:00' });
+    const before = START.subtract({ hours: 1 });
+    expect(nextDatedSlot(atMidnight, 'UTC', before)).toEqual(START);
+    expect(latestDatedSlot(atMidnight, 'UTC', before, START)).toEqual(START);
+    expect(latestDatedSlot(atMidnight, 'UTC', START, START.add({ hours: 1 }))).toBeNull();
+  });
+
+  it('never guesses when terms on the way are unusable', () => {
+    const from = at('2027-03-01T00:00:00Z');
+    expect(() =>
+      latestDatedSlot(dated(TUESDAY, null), 'UTC', from, START.add({ hours: 1 })),
+    ).toThrow(UnusablePayoutTermsError);
   });
 });

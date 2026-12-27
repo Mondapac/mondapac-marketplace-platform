@@ -12,10 +12,12 @@ import {
 } from '../domain/payout';
 import {
   isKnownZone,
-  latestSlot,
-  nextSlotAfter,
-  type ScheduleTerms,
+  latestDatedSlot,
+  nextLookAt,
+  UnusablePayoutTermsError,
 } from '../domain/payout-schedule';
+import type { DatedPayoutTerms } from '../domain/payout-settings';
+import type { PayoutTerms } from '../domain/payout-terms';
 import type { PayoutDependencies } from './payout-dependencies';
 import {
   alertFailure,
@@ -151,10 +153,12 @@ export async function runPayouts(
         await evaluateSeller(deps, context, cursor, now, tally);
       } catch (error) {
         failed.add(cursor.sellerId);
+        const unusable = error instanceof UnusablePayoutTermsError;
         await recordFailure(deps, context, tally, now, {
           sellerId: cursor.sellerId,
           cursor,
           error,
+          ...(unusable ? { reason: 'terms-unavailable' as const } : {}),
         });
       }
     }
@@ -182,6 +186,8 @@ interface SellerFailure {
   /** The cursor as the run read it: moved to the next look, unless it moved since. */
   readonly cursor?: PayoutCursor;
   readonly error: unknown;
+  /** What the alert says; without it that the run failed. */
+  readonly reason?: 'terms-unavailable';
   /** False when an earlier run has alerted about the same failure and it is too soon for another. */
   readonly alert?: boolean;
 }
@@ -195,7 +201,7 @@ async function recordFailure(
   context: CallContext,
   tally: Tally,
   now: Temporal.Instant,
-  { sellerId, payoutId, cursor, error, alert = true }: SellerFailure,
+  { sellerId, payoutId, cursor, error, alert = true, reason }: SellerFailure,
 ): Promise<void> {
   const market = context.market;
   const about = {
@@ -212,7 +218,7 @@ async function recordFailure(
     (await alertFailure(deps, context, logger, tally, {
       sellerId,
       payoutId,
-      reason: 'run-failed',
+      reason: reason ?? 'run-failed',
     }));
   if (cursor === undefined) return;
   try {
@@ -255,6 +261,21 @@ async function sendFromRun(
 // ---------------------------------------------------------------------------------------------
 // One seller
 
+/**
+ * The terms a payout for `slot` is made with: those in force at the slot, so a change never reaches one
+ * that was already due. Only approval by an admin also counts from now on: it stops a payout, and stopping
+ * must not wait for the next slot. No terms, or a value outside its limits: nothing is paid (fail closed).
+ */
+function termsOfSlot(
+  dated: DatedPayoutTerms,
+  slot: Temporal.Instant,
+  now: Temporal.Instant,
+): PayoutTerms | null {
+  const [then, today] = [dated.at(slot), dated.at(now)];
+  if (then === null || today === null) return null;
+  return today.approvalMode === 'MANUAL' ? { ...then, approvalMode: 'MANUAL' } : then;
+}
+
 async function evaluateSeller(
   deps: PayoutDependencies,
   context: CallContext,
@@ -267,18 +288,17 @@ async function evaluateSeller(
   tally.evaluated += 1;
 
   const settings = deps.policy.settings(market);
-  const terms = await deps.unitOfWork.run(
+  const read = await deps.unitOfWork.run(
     market,
-    async () => {
-      const resolved = await deps.terms.resolve(market, sellerId);
-      return resolved.ok ? ok(resolved.value.terms) : resolved;
-    },
+    async () => ok(await deps.terms.read(market, sellerId)),
     { readOnly: true },
   );
-  if (!terms.ok || settings === null) {
+  if (!read.ok || settings === null) {
     tally.skipped += 1;
     return;
   }
+  const dated = read.value;
+  if (dated === null) throw new UnusablePayoutTermsError();
 
   // The zone is the seller's own approved operating zone: a missing or draft one means no payout
   // and an alert, never the Market's zone (ADR-0005).
@@ -301,22 +321,21 @@ async function evaluateSeller(
     return;
   }
   const zone = found.zone;
-  const schedule: ScheduleTerms = {
-    weekdays: terms.value.weekdays,
-    localTime: terms.value.localTime,
-  };
 
-  const slot = latestSlot(schedule, zone, cursor.lastSlotAt, now);
+  const slot = latestDatedSlot(dated, zone, cursor.lastSlotAt, now);
   if (slot === null) {
     // Nothing due: work out when the next slot is and look again then.
     await writeCursor(deps, context, cursor, now, {
       lastSlotAt: cursor.lastSlotAt,
-      nextSlotAt: nextSlotAfter(schedule, zone, now),
+      nextSlotAt: nextLookAt(dated, zone, now),
       zone,
       blockReason: cursor.blockReason === 'zone-missing' ? null : cursor.blockReason,
     });
     return;
   }
+
+  const terms = termsOfSlot(dated, slot, now);
+  if (terms === null) throw new UnusablePayoutTermsError();
 
   const holdOpen = async (blockReason: BlockReason | null): Promise<void> => {
     tally.blocked += blockReason === null ? 0 : 1;
@@ -331,7 +350,7 @@ async function evaluateSeller(
     tally.blocked += blockReason === null ? 0 : 1;
     await writeCursor(deps, context, cursor, now, {
       lastSlotAt: slot,
-      nextSlotAt: nextSlotAfter(schedule, zone, now),
+      nextSlotAt: nextLookAt(dated, zone, now),
       zone,
       blockReason,
     });
@@ -352,7 +371,7 @@ async function evaluateSeller(
         market,
         sellerId,
         settings.currency,
-        terms.value.minimumMinor,
+        terms.minimumMinor,
         now,
       );
       return ok({ live: null, plan });
@@ -389,7 +408,7 @@ async function evaluateSeller(
   // The write unit: the cursor lock first, then the same plan again from the committed state.
   const created = await deps.unitOfWork.run<Payout, Stale>(market, async () => {
     const locked = await deps.cursors.lock(market, sellerId);
-    if (locked === null || !locked.lastSlotAt.equals(cursor.lastSlotAt)) {
+    if (locked === null || movedSince(cursor, locked)) {
       return err({ code: 'stale' } as const);
     }
     if ((await deps.payouts.findLive(market, sellerId)) !== null) {
@@ -400,7 +419,7 @@ async function evaluateSeller(
       market,
       sellerId,
       settings.currency,
-      terms.value.minimumMinor,
+      terms.minimumMinor,
       now,
     );
     const settles = fresh.plan.eligible > 0n && fresh.plan.transfer === 0n;
@@ -411,7 +430,7 @@ async function evaluateSeller(
       sellerId,
       currency: settings.currency,
       plan: fresh,
-      terms: terms.value,
+      terms,
       slotAt: slot,
       now,
       limit,
@@ -423,7 +442,7 @@ async function evaluateSeller(
       sellerId,
       {
         lastSlotAt: split ? locked.lastSlotAt : slot,
-        nextSlotAt: split ? now.add(RETRY_AFTER) : nextSlotAfter(schedule, zone, now),
+        nextSlotAt: split ? now.add(RETRY_AFTER) : nextLookAt(dated, zone, now),
         zone,
         blockReason: payout.state === 'awaiting-approval' ? 'awaiting-approval' : null,
         evaluatedAt: now,
@@ -443,6 +462,13 @@ async function evaluateSeller(
   // re-check's own (design 4.7 step 5).
   if (payout.state === 'instructing') await sendFromRun(deps, context, payout, tally, now);
 }
+
+/**
+ * Whether anybody else locked the cursor since it was read (a payout, or a change of the payout days): what
+ * was worked out from it may be wrong then, and the next run works it out again.
+ */
+const movedSince = (read: PayoutCursor, locked: PayoutCursor): boolean =>
+  locked.version !== read.version + 1 || !locked.lastSlotAt.equals(read.lastSlotAt);
 
 interface CursorWrite {
   readonly lastSlotAt: Temporal.Instant;
@@ -466,7 +492,7 @@ async function writeCursor(
   const market = context.market;
   const done = await deps.unitOfWork.run<boolean, Stale>(market, async () => {
     const locked = await deps.cursors.lock(market, read.sellerId);
-    if (locked === null || !locked.lastSlotAt.equals(read.lastSlotAt)) {
+    if (locked === null || movedSince(read, locked)) {
       return err({ code: 'stale' } as const);
     }
     await deps.cursors.save(
@@ -613,14 +639,16 @@ async function remake(
   limit: bigint,
   now: Temporal.Instant,
 ): Promise<boolean> {
-  const terms = await deps.terms.resolve(market, voided.sellerId);
-  if (!terms.ok) return false;
+  const dated = await deps.terms.read(market, voided.sellerId);
+  if (dated === null) return false;
+  const terms = termsOfSlot(dated, voided.slotAt, now);
+  if (terms === null) return false;
   const plan = await planSeller(
     deps,
     market,
     voided.sellerId,
     voided.currency,
-    terms.value.terms.minimumMinor,
+    terms.minimumMinor,
     now,
   );
   if (plan.plan.transfer === 0n || plan.plan.belowMinimum) return false;
@@ -628,7 +656,7 @@ async function remake(
     sellerId: voided.sellerId,
     currency: voided.currency,
     plan,
-    terms: terms.value.terms,
+    terms,
     slotAt: voided.slotAt,
     now,
     limit,

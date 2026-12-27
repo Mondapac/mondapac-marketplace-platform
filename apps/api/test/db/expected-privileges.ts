@@ -853,25 +853,18 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: [],
     },
-    // Package 6b: the inbox is appended to; a seller's payout terms override is set, changed and
-    // removed (back to the Market's terms); an eligibility anchor is written once (a trigger
+    // Package 6b: the inbox is appended to; the payout terms overrides of a
+    // seller are history, copied to seller_setting_versions; an eligibility anchor is written once (a trigger
     // refuses UPDATE and DELETE); a payout hold is inserted and released (a trigger allows only the
     // three release columns, once, and refuses DELETE).
     'commission_payouts.inbox': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
-    'commission_payouts.payout_terms_overrides': {
-      table: ['DELETE', 'INSERT', 'SELECT'],
-      columnUpdate: [
-        'approval_mode',
-        'hold_days_carrier',
-        'hold_days_seller_click',
-        'local_minute',
-        'minimum_minor',
-        'schedule_weekdays',
-        'updated_at',
-        'updated_by',
-        'version',
-      ],
+    'commission_payouts.payout_terms_overrides': { table: ['SELECT'], columnUpdate: [] },
+    // ADR-0077: a seller's own payout term is a version, inserted and only ever cancelled.
+    'commission_payouts.seller_setting_versions': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['cancel_reason', 'cancelled_at', 'cancelled_by'],
     },
+    'commission_payouts.seller_setting_starts': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'commission_payouts.eligibility_anchors': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'commission_payouts.payout_holds': {
       table: ['INSERT', 'SELECT'],

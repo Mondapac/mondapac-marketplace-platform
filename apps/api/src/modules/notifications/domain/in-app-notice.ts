@@ -85,7 +85,7 @@ export const SELLER_BRAND_PROPOSAL_REOPENED = 'seller.brand-proposal-reopened';
 export const SELLER_ACCESS_CHANGED = 'seller.access-changed';
 /** A payment of the seller's order was disputed; its money is on hold (package 8b). Ids only. */
 export const SELLER_ORDER_DISPUTED = 'seller.order-disputed';
-/** The seller's payout terms were set or cleared by an admin (package 6d). No ids, no amounts. */
+/** The seller's payout terms were set or cleared by an admin (package 6d); not written any more (ADR-0077). */
 export const SELLER_PAYOUT_TERMS_CHANGED = 'seller.payout-terms-changed';
 
 /**
@@ -95,6 +95,20 @@ export const SELLER_PAYOUT_TERMS_CHANGED = 'seller.payout-terms-changed';
 export const SELLER_COMMISSION_RATE_CHANGED = 'seller.commission-rate-changed';
 /** The lower commission for sellers' exclusive customers changes (ADR-0077): the day it starts. */
 export const SELLER_EXCLUSIVE_COMMISSION_CHANGED = 'seller.exclusive-commission-changed';
+/**
+ * One of the payout terms changes, the Market's or the seller's own (ADR-0077, PR 3): the setting, its
+ * numbers before and after, and the day it starts.
+ */
+export const SELLER_PAYOUT_SETTING_CHANGED = 'seller.payout-setting-changed';
+/** commission-payouts' codes; in-app-notice-use-cases.spec checks they match. */
+export const PAYOUT_SETTING_CODES = [
+  'payout-days',
+  'payout-time',
+  'payout-minimum',
+  'payout-hold-carrier',
+  'payout-hold-seller-click',
+  'payout-approval',
+] as const;
 /**
  * Sellers have more or less time to help with a new disputed payment (ADR-0077): the day it starts and
  * which way it goes. Never the number of days: with it a seller could work out the bank's own date.
@@ -182,6 +196,7 @@ export type SellerNoticeKind =
   | typeof SELLER_PAYOUT_TERMS_CHANGED
   | typeof SELLER_COMMISSION_RATE_CHANGED
   | typeof SELLER_EXCLUSIVE_COMMISSION_CHANGED
+  | typeof SELLER_PAYOUT_SETTING_CHANGED
   | typeof SELLER_DISPUTE_DEADLINE_CHANGED
   | typeof SELLER_REVIEW_POSTED
   | typeof SELLER_REVIEW_HIDDEN
@@ -212,6 +227,7 @@ export const SELLER_NOTICE_KINDS: readonly SellerNoticeKind[] = [
   SELLER_PAYOUT_TERMS_CHANGED,
   SELLER_COMMISSION_RATE_CHANGED,
   SELLER_EXCLUSIVE_COMMISSION_CHANGED,
+  SELLER_PAYOUT_SETTING_CHANGED,
   SELLER_DISPUTE_DEADLINE_CHANGED,
   SELLER_REVIEW_POSTED,
   SELLER_REVIEW_HIDDEN,
@@ -430,9 +446,12 @@ export const ADMIN_COMMISSION_CHANGE = 'admin.commission-change';
 export const COMMISSION_SETTING_CODES = [
   'general-rate',
   'exclusive-customer',
+  ...PAYOUT_SETTING_CODES,
   'dispute-lead-days',
 ] as const;
 export const COMMISSION_DECISION_CODES = ['scheduled', 'cancelled', 'started'] as const;
+/** The same for the terms of one seller (ADR-0077, PR 3), to every admin who may change them. */
+export const ADMIN_SELLER_SETTING_CHANGE = 'admin.seller-setting-change';
 
 /** A review waits in the held tab of the moderation queue (buyer reviews, package 4b). */
 export const ADMIN_REVIEW_HELD = 'admin.review-held';
@@ -612,6 +631,7 @@ export type AdminNoticeKind =
   | typeof ADMIN_PUSH_DELIVERY_FAILING
   | typeof ADMIN_MAIL_TEXT_CHANGED
   | typeof ADMIN_COMMISSION_CHANGE
+  | typeof ADMIN_SELLER_SETTING_CHANGE
   | typeof ADMIN_LAW_RULE_RISK
   | AdminSystemRequestOverdueKind;
 export const ADMIN_NOTICE_KINDS: readonly AdminNoticeKind[] = [
@@ -641,6 +661,7 @@ export const ADMIN_NOTICE_KINDS: readonly AdminNoticeKind[] = [
   ADMIN_PUSH_DELIVERY_FAILING,
   ADMIN_MAIL_TEXT_CHANGED,
   ADMIN_COMMISSION_CHANGE,
+  ADMIN_SELLER_SETTING_CHANGE,
   ADMIN_LAW_RULE_RISK,
   ...SYSTEM_REQUEST_AREAS.map((area) => ADMIN_SYSTEM_REQUEST_OVERDUE_KINDS[area]),
 ];
@@ -747,6 +768,11 @@ const PARAM_SHAPES: Readonly<
     enums: { moment: COMMISSION_CHANGE_MOMENTS },
     counts: ['startsOn'],
   },
+  [SELLER_PAYOUT_SETTING_CHANGED]: {
+    ids: [],
+    enums: { setting: PAYOUT_SETTING_CODES, moment: COMMISSION_CHANGE_MOMENTS },
+    counts: ['from', 'to', 'startsOn'],
+  },
   [SELLER_DISPUTE_DEADLINE_CHANGED]: {
     ids: [],
     enums: { change: DISPUTE_DEADLINE_CHANGES },
@@ -821,6 +847,10 @@ const PARAM_SHAPES: Readonly<
   [ADMIN_COMMISSION_CHANGE]: {
     ids: [],
     enums: { setting: COMMISSION_SETTING_CODES, decision: COMMISSION_DECISION_CODES },
+  },
+  [ADMIN_SELLER_SETTING_CHANGE]: {
+    ids: ['sellerId'],
+    enums: { setting: PAYOUT_SETTING_CODES, decision: COMMISSION_DECISION_CODES },
   },
   [ADMIN_MAIL_TEXT_CHANGED]: {
     ids: ['textId'],

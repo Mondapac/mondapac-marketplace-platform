@@ -353,6 +353,7 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
       sellers: {
         exists: (_c: CallContext, sellerId: Id<'Seller'>) => Promise.resolve(known.has(sellerId)),
       },
+      names: { namesOf: () => Promise.resolve(new Map()) },
       audit,
       review,
       ids: new SequenceIdGenerator(clock),

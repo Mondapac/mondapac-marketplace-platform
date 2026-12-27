@@ -11,7 +11,9 @@ import { StepUpProvider } from '../step-up/step-up.tsx';
 import { CommissionPanel } from './commission-panel.tsx';
 import { commissionProblemOf, isOutdated } from './errors.ts';
 import type { CommissionPage, CommissionPreview, CommissionSetting } from './types.ts';
+import { PAYOUT_SETTINGS, typedPayout } from './payout-numbers.tsx';
 import { typedValue } from './values.ts';
+import { GENERAL_TERMS } from '../../test/payout-terms-sample.ts';
 
 const call = vi.mocked(callApi);
 const ok = <T,>(body: T) => ({ ok: true as const, status: 200, body });
@@ -48,6 +50,14 @@ const DEADLINE: CommissionSetting = {
   versionId: null,
   next: null,
 };
+const PAYOUTS: readonly CommissionSetting[] = GENERAL_TERMS.map(
+  ({ setting, min, max, market }) => ({
+    setting,
+    fields: [{ name: 'number', min, max, higherIsWorse: null }],
+    value: { number: market },
+    ...{ since: null, versionId: null, next: null },
+  }),
+);
 const NEXT = {
   id: 'v2',
   value: { rateBps: 1600 },
@@ -59,7 +69,7 @@ const PAGE: CommissionPage = {
   now: '2026-12-27T02:00:00Z',
   currency: 'AUD',
   timeZone: 'Australia/Brisbane',
-  settings: [GENERAL, EXCLUSIVE, DEADLINE],
+  settings: [GENERAL, EXCLUSIVE, ...PAYOUTS, DEADLINE],
   versions: [],
   sellersWithOwnRate: 14,
   rewardsAllowed: false,
@@ -417,5 +427,77 @@ describe('the words of a typed number and of a failure', () => {
     expect(commissionProblemOf({ code, status })).toBe(problem);
     expect(isOutdated(problem)).toBe(outdated);
     expect(messages['commission-settings'].error).toHaveProperty(problem);
+  });
+});
+
+describe('the payout terms of all sellers', () => {
+  it('shows them in words in a table of their own', () => {
+    mount();
+    const table = within(screen.getByRole('table', { name: 'Payouts to sellers' }));
+    expect(table.getAllByRole('row')).toHaveLength(1 + PAYOUT_SETTINGS.length);
+    expect(rowOf('Payout days')).toContain('TuesdayStarting value');
+    expect(rowOf('Payout time')).toContain('10:00, seller’s time');
+    expect(rowOf('Smallest payout')).toContain('$50.00');
+    expect(rowOf('Hold after courier delivery')).toContain('7 days');
+    expect(rowOf('Approval of payouts')).toContain('Automatic');
+  });
+
+  it('changes the days, as soon as that may: checked again for the first day it can start on', async () => {
+    mount();
+    press('Change Payout days');
+    fireEvent.click(dialog().getByRole('checkbox', { name: 'Tuesday' }));
+    press('Check change');
+    expect(dialog().getByText('Choose at least one day.')).toBeTruthy();
+    fireEvent.click(dialog().getByRole('checkbox', { name: 'Friday' }));
+    const shown: CommissionPreview = {
+      ...PREVIEW,
+      ...{ setting: 'payout-days', before: { number: 2 }, after: { number: 16 }, sales: null },
+    };
+    call.mockResolvedValueOnce(ok({ ...shown, tooEarly: true }));
+    call.mockResolvedValueOnce(ok(shown));
+    press('Check change');
+    await screen.findByText(/needs 30 days of notice/);
+    const change = { setting: 'payout-days', value: { number: 16 }, followsId: null };
+    expect(sent(PREVIEWS).map((args) => args[2])).toEqual([
+      { ...change, startsOn: null },
+      { ...change, startsOn: '2027-01-27' },
+    ]);
+    expect(plain(screen.getByRole('dialog').textContent)).toContain(
+      'Reaches 186 of 200 sellers. The others keep a value of their own.',
+    );
+    type(/^Reason/, 'One payout day for all');
+    call.mockResolvedValueOnce(ok({ id: 'v3' }));
+    call.mockResolvedValueOnce(ok(PAGE));
+    press('Schedule');
+    await waitFor(() => expect(sent(VERSIONS)).toHaveLength(1));
+    expect(sent(VERSIONS)[0]![2]).toMatchObject({ ...change, startsOn: '2027-01-27' });
+  });
+
+  it('starts at once, or on a chosen day, when it has to wait for nothing', async () => {
+    mount();
+    press('Change Payout time');
+    type(/^Payout time/, '09:30');
+    const shown: CommissionPreview = {
+      ...PREVIEW,
+      ...{ setting: 'payout-time', before: { number: 600 }, after: { number: 570 } },
+      ...{ worseForSellers: false, noticeHours: 0, sales: null },
+    };
+    call.mockResolvedValueOnce(ok(shown));
+    press('Check change');
+    await screen.findByText('At once, within 2 minutes');
+    press('Back');
+    fireEvent.change(dialog().getByLabelText(/^Start$/), { target: { value: 'day' } });
+    press('Check change');
+    expect(dialog().getByText('Choose the start day.')).toBeTruthy();
+    expect(sent(PREVIEWS)).toHaveLength(1);
+  });
+
+  it('reads what is typed in the units of the setting and of the currency', () => {
+    const range = { min: 1, max: 100_000 };
+    expect(typedPayout('payout-minimum', range, '50,25', 'AUD')).toBe(5025);
+    expect(typedPayout('payout-minimum', range, '5000', 'JPY')).toBe(5000);
+    expect(typedPayout('payout-minimum', range, '1000.01', 'AUD')).toBeNull();
+    expect(typedPayout('payout-time', { min: 0, max: 1439 }, '24:00', 'AUD')).toBeNull();
+    expect(typedPayout('payout-hold-carrier', { min: 7, max: 60 }, '7.5', 'AUD')).toBeNull();
   });
 });

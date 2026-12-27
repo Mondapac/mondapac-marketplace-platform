@@ -30,6 +30,7 @@ const ENFORCED_INSIDE_THE_FLOW = [
   'identity.second-factor.manage', // second-factor remove and recovery-codes use cases
   'commission-payouts.market-commission.schedule', // scheduleMarketCommission: every one, for that value, start and predecessor only
   'commission-payouts.market-commission.cancel', // cancelMarketCommission: every one, for that version only
+  'commission-payouts.payout-terms.edit', // scheduleSellerSetting and cancelSellerSetting: every one, for that seller's change only
   'commission-payouts.payout.approve', // approvePayout: every one, for that payout, total and reason only
   'payments.payout-account.change', // the payout-account flow asks for a code in its request
   'blog.post.self-approve', // approvePost spends the code only when the approver wrote or sent the post

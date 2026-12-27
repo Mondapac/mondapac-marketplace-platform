@@ -3,17 +3,23 @@ import { money, ok, Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketContext, Result } from '@mondapac/shared-kernel';
 import { testAuthenticatedActor, testCallContext } from '@mondapac/shared-kernel/testing';
 import { Client } from 'pg';
+import type { AnnouncementDependencies } from '../../src/modules/commission-payouts/application/market-commission-announcements';
 import type { MarketCommissionDependencies } from '../../src/modules/commission-payouts/application/market-commission-flow';
+import { PayoutTermsResolver } from '../../src/modules/commission-payouts/application/payout-terms-resolver';
 import { CancelMarketCommission } from '../../src/modules/commission-payouts/application/use-cases/cancel-market-commission.use-case';
 import { RecordMarketCommissionStarts } from '../../src/modules/commission-payouts/application/use-cases/record-market-commission-starts.use-case';
 import { ScheduleMarketCommission } from '../../src/modules/commission-payouts/application/use-cases/schedule-market-commission.use-case';
 import { ViewMarketCommission } from '../../src/modules/commission-payouts/application/use-cases/view-market-commission.use-case';
 import type { LedgerEntry } from '../../src/modules/commission-payouts/domain/ledger';
+import { MARKET_COMMISSION_SETTINGS } from '../../src/modules/commission-payouts/domain/market-commission-change';
 import { ConfigCommissionPolicy } from '../../src/modules/commission-payouts/infrastructure/config-commission-policy';
 import { ConfigSafetyLimits } from '../../src/modules/commission-payouts/infrastructure/config-safety-limits';
 import { PrismaCommissionPreviewReader } from '../../src/modules/commission-payouts/infrastructure/prisma-commission-preview.reader';
 import { PrismaLedgerRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-ledger.repository';
+import { ConfigPayoutTermsPolicy } from '../../src/modules/commission-payouts/infrastructure/config-payout-terms-policy';
 import { PrismaMarketCommissionRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-market-commission.repository';
+import { PrismaPayoutCursorRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-payout-cursor.repository';
+import { PrismaSellerSettingRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-seller-setting.repository';
 import { createUseCaseGate } from '../../src/platform/authz/use-case-gate';
 import { FakeTaxTopics } from '../support/fake-tax-topics';
 import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
@@ -64,7 +70,7 @@ describe.each(TEST_MARKETS)('a change of the commission in market %s (database)'
   let db: Persistence;
   let versions: PrismaMarketCommissionRepository;
   let preview: PrismaCommissionPreviewReader;
-  let deps: MarketCommissionDependencies;
+  let deps: MarketCommissionDependencies & AnnouncementDependencies;
   let sql: Client;
   let owner: Client;
 
@@ -88,10 +94,16 @@ describe.each(TEST_MARKETS)('a change of the commission in market %s (database)'
     db = createPersistence();
     versions = new PrismaMarketCommissionRepository(db.service);
     preview = new PrismaCommissionPreviewReader(db.service);
+    const payoutTerms = new ConfigPayoutTermsPolicy(markets);
+    const sellerSettings = new PrismaSellerSettingRepository(db.service);
     deps = {
       unitOfWork: db.unitOfWork,
       versions,
       policy,
+      payoutTerms,
+      sellerSettings,
+      terms: new PayoutTermsResolver(payoutTerms, versions, sellerSettings),
+      cursors: new PrismaPayoutCursorRepository(db.service),
       preview,
       safety: new ConfigSafetyLimits(markets),
       sellers: { approved: () => Promise.resolve(new Set()) },
@@ -162,8 +174,9 @@ describe.each(TEST_MARKETS)('a change of the commission in market %s (database)'
     expect(await view()).toMatchObject({
       settings: [
         { versionId: copy.id, next: { id, cancellable: true } },
-        { versionId: null },
-        { versionId: null },
+        ...Array.from({ length: MARKET_COMMISSION_SETTINGS.length - 1 }, () => ({
+          versionId: null,
+        })),
       ],
       versions: [{ id, state: 'scheduled' }],
     });

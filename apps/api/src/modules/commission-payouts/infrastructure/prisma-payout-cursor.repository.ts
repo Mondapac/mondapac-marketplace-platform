@@ -122,15 +122,22 @@ export class PrismaPayoutCursorRepository implements PayoutCursorRepository {
     return rows.map(toCursor);
   }
 
-  async invalidate(market: MarketContext, sellerId: Id<'Seller'>, now: Temporal.Instant) {
-    await this.prisma.tx(market).commissionPayoutsPayoutScheduleCursor.updateMany({
-      where: { marketId: market.marketId, sellerId },
-      data: {
-        nextSlotAt: null,
-        evaluatedAt: null,
-        updatedAt: toDate(now),
-        version: { increment: 1 },
-      },
+  async lookAgainAt(
+    market: MarketContext,
+    sellerId: Id<'Seller'> | null,
+    startsAt: Temporal.Instant,
+    now: Temporal.Instant,
+  ) {
+    const cursors = this.prisma.tx(market).commissionPayoutsPayoutScheduleCursor;
+    const where = { marketId: market.marketId, ...(sellerId === null ? {} : { sellerId }) };
+    // Two statements: only the second one sees what a run wrote while the first waited for its lock.
+    await cursors.updateMany({
+      where,
+      data: { version: { increment: 1 }, updatedAt: toDate(now) },
+    });
+    await cursors.updateMany({
+      where: { ...where, nextSlotAt: { gt: toDate(startsAt) } },
+      data: { nextSlotAt: toDate(startsAt) },
     });
   }
 }

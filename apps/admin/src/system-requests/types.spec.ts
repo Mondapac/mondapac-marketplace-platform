@@ -167,6 +167,11 @@ describe('display rules', () => {
       subjectHref('commission-payouts.commission-rate', '0190a000-0000-7000-8000-000000000001'),
     ).toBe('/sellers/0190a000-0000-7000-8000-000000000001');
     expect(subjectHref('commission-payouts.commission-rate', 'not-an-id')).toBeNull();
+    const seller = '0190a000-0000-7000-8000-000000000001';
+    for (const ref of [seller, `${seller}:payout-time`]) {
+      expect(subjectHref('commission-payouts.payout-terms', ref)).toBe(`/sellers/${seller}`);
+    }
+    expect(subjectHref('commission-payouts.payout-terms', `${seller}:../x`)).toBeNull();
     expect(subjectHref('loyalty.points-correction', '0190a000-0000-7000-8000-000000000001')).toBe(
       '/points-program/members/0190a000-0000-7000-8000-000000000001',
     );

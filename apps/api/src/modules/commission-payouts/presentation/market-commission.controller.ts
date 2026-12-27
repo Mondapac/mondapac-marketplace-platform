@@ -140,7 +140,7 @@ export class AdminMarketCommissionController {
       'Needs commission-payouts.market-commission.manage (protected), a reason and a fresh two-step code ' +
       "given for the preview's `subject` (action commission-payouts.market-commission.schedule); " +
       'refused in an acting-as session. What is worse for sellers starts 30 days later at the ' +
-      'earliest and they are told; what is better, 72 hours later; the lead days of disputes, the next day. Audited.',
+      'earliest and they are told; what is better 72 hours later; anything else at once. Audited.',
   })
   @ApiHeader(CSRF)
   @ApiBody({ type: ScheduleMarketCommissionRequest })

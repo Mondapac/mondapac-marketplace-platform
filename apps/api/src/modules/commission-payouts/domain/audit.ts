@@ -1,5 +1,6 @@
 import { auditField, defineAuditAction } from '@mondapac/shared-kernel';
 import { MARKET_COMMISSION_SETTINGS } from './market-commission-change';
+import { PAYOUT_SETTINGS } from './payout-settings';
 import { TERMS_CHANGE_REASONS } from './payout-terms';
 import { HOLD_REASONS, RELEASE_REASONS } from './payout-hold';
 import type { RewardCloseReason, RewardSourcePart } from './commission-reward';
@@ -293,6 +294,8 @@ const commissionValue = {
   reductionBps: auditField.optional(auditField.integer()),
   floorBps: auditField.optional(auditField.integer()),
   months: auditField.optional(auditField.integer()),
+  /** The one number of a payout setting (domain/payout-settings.ts). */
+  number: auditField.optional(auditField.integer()),
   leadDays: auditField.optional(auditField.integer()),
 };
 /** An admin decided with a two-step code given for exactly this change; the reason stays in the row. */
@@ -339,6 +342,81 @@ export const MarketCommissionStarted = defineAuditAction({
   },
 });
 
+/** The audit target type of one dated version of a seller's own payout term (ADR-0077). */
+export const SELLER_SETTING_VERSION_TARGET = 'commission-payouts.seller-setting-version';
+
+/** One seller's setting as audited; no number: the Market's value. */
+const sellerSetting = {
+  sellerId: auditField.id(),
+  setting: auditField.enumOf(PAYOUT_SETTINGS),
+  number: auditField.optional(auditField.integer()),
+};
+const sellerSettingDecision = {
+  reasonGiven: auditField.boolean(),
+  stepUpSessionId: auditField.id(),
+  stepUpVerifiedAt: auditField.instant(),
+};
+
+/** An admin scheduled another payout term for one seller; `worseForSeller`: the seller is told ahead. */
+export const SellerSettingScheduled = defineAuditAction({
+  action: 'commission-payouts.seller-setting.schedule',
+  targetType: SELLER_SETTING_VERSION_TARGET,
+  actors: ['authenticated'],
+  before: {
+    number: auditField.optional(auditField.integer()),
+    supersedesId: auditField.id(),
+  },
+  after: {
+    ...sellerSetting,
+    ...sellerSettingDecision,
+    startsAt: auditField.instant(),
+    noticeHours: auditField.integer(),
+    worseForSeller: auditField.boolean(),
+  },
+});
+
+/** An admin cancelled a seller's scheduled payout term before its start. */
+export const SellerSettingCancelled = defineAuditAction({
+  action: 'commission-payouts.seller-setting.cancel',
+  targetType: SELLER_SETTING_VERSION_TARGET,
+  actors: ['authenticated'],
+  before: {
+    number: auditField.optional(auditField.integer()),
+    startsAt: auditField.instant(),
+  },
+  after: {
+    sellerId: auditField.id(),
+    setting: auditField.enumOf(PAYOUT_SETTINGS),
+    ...sellerSettingDecision,
+  },
+});
+
+/** A seller's scheduled payout term came into force; written by a job shortly after its start. */
+export const SellerSettingStarted = defineAuditAction({
+  action: 'commission-payouts.seller-setting.start',
+  targetType: SELLER_SETTING_VERSION_TARGET,
+  actors: ['system'],
+  after: { ...sellerSetting, startsAt: auditField.instant() },
+});
+
+/**
+ * A reviewer rejected, or its author withdrew, a seller's payout term in Admin Inbox › System requests:
+ * before its start it was cancelled (`cancelled`), after it the value before was scheduled again, with
+ * the wait any change has. The target is the version that was cancelled or added.
+ */
+export const SellerSettingReverted = defineAuditAction({
+  action: 'commission-payouts.seller-setting.reverted',
+  targetType: SELLER_SETTING_VERSION_TARGET,
+  actors: ['authenticated'],
+  before: { number: auditField.optional(auditField.integer()) },
+  after: {
+    ...sellerSetting,
+    cancelled: auditField.boolean(),
+    startsAt: auditField.instant(),
+    requestId: auditField.id(),
+  },
+});
+
 export const COMMISSION_PAYOUTS_AUDIT_ACTIONS = [
   CommissionRateSet,
   CommissionRateCleared,
@@ -357,4 +435,8 @@ export const COMMISSION_PAYOUTS_AUDIT_ACTIONS = [
   MarketCommissionScheduled,
   MarketCommissionCancelled,
   MarketCommissionStarted,
+  SellerSettingScheduled,
+  SellerSettingCancelled,
+  SellerSettingStarted,
+  SellerSettingReverted,
 ] as const;

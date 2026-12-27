@@ -64,9 +64,9 @@ import {
   type PayoutTermsPolicy,
 } from '../application/ports/payout-terms-policy';
 import {
-  PAYOUT_TERMS_REPOSITORY,
-  type PayoutTermsRepository,
-} from '../application/ports/payout-terms.repository';
+  SELLER_SETTING_REPOSITORY,
+  type SellerSettingRepository,
+} from '../application/ports/seller-setting.repository';
 import { PAYOUT_TERMS_RESOLVER, PayoutTermsResolver } from '../application/payout-terms-resolver';
 import {
   DISPUTE_REPOSITORY,
@@ -123,7 +123,7 @@ import { ConfigCommissionPolicy } from './config-commission-policy';
 import { ConfigPayoutTermsPolicy } from './config-payout-terms-policy';
 import { PrismaEligibilityAnchorRepository } from './prisma-eligibility-anchor.repository';
 import { PrismaPayoutHoldRepository } from './prisma-payout-hold.repository';
-import { PrismaPayoutTermsRepository } from './prisma-payout-terms.repository';
+import { PrismaSellerSettingRepository } from './prisma-seller-setting.repository';
 import { PrismaMarketCommissionRepository } from './prisma-market-commission.repository';
 import { PrismaLedgerRepository } from './prisma-ledger.repository';
 import { PrismaSellerRateRepository } from './prisma-seller-rate.repository';
@@ -203,10 +203,10 @@ export const commissionPayoutsProviders: readonly FactoryProvider[] = [
       new MarketCommissionReader(policy, stored),
   },
   {
-    provide: PAYOUT_TERMS_REPOSITORY,
+    provide: SELLER_SETTING_REPOSITORY,
     inject: [PrismaService],
-    useFactory: (prisma: PrismaService): PayoutTermsRepository =>
-      new PrismaPayoutTermsRepository(prisma),
+    useFactory: (prisma: PrismaService): SellerSettingRepository =>
+      new PrismaSellerSettingRepository(prisma),
   },
   {
     provide: ELIGIBILITY_ANCHOR_REPOSITORY,
@@ -228,9 +228,12 @@ export const commissionPayoutsProviders: readonly FactoryProvider[] = [
   },
   {
     provide: PAYOUT_TERMS_RESOLVER,
-    inject: [PAYOUT_TERMS_POLICY, PAYOUT_TERMS_REPOSITORY],
-    useFactory: (policy: PayoutTermsPolicy, overrides: PayoutTermsRepository) =>
-      new PayoutTermsResolver(policy, overrides),
+    inject: [PAYOUT_TERMS_POLICY, MARKET_COMMISSION_REPOSITORY, SELLER_SETTING_REPOSITORY],
+    useFactory: (
+      policy: PayoutTermsPolicy,
+      market: MarketCommissionRepository,
+      sellers: SellerSettingRepository,
+    ) => new PayoutTermsResolver(policy, market, sellers),
   },
   {
     provide: DISPUTE_REPOSITORY,

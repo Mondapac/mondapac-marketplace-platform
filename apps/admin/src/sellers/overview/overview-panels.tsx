@@ -3,6 +3,10 @@
 import { Badge, Card, type BadgeTone } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
+import {
+  usePayoutWords,
+  type PayoutSettingCode,
+} from '../../commission-settings/payout-numbers.tsx';
 import { formatMoney } from '../../pricing/format.ts';
 import { useInstant } from '../../shared/panel-zone.tsx';
 import { HEALTH_METRICS, type HealthBand, type SellerHealthRead } from '../health-types.ts';
@@ -11,12 +15,11 @@ import {
   initialsOf,
   percentOfBps,
   trendPoints,
-  weekdaysOf,
   type AttentionItem,
 } from './overview-model.ts';
 import type { OverviewData } from './overview-types.ts';
 import type { SellerProgress } from '../progress-types.ts';
-import { dateFormat, listText } from '../../shared/intl.ts';
+import { dateFormat } from '../../shared/intl.ts';
 
 const BAND_TONE: Record<HealthBand, BadgeTone> = {
   healthy: 'success',
@@ -260,7 +263,13 @@ export function MoneyTiles({
   const t = useTranslations('sellers.overview.money');
   const locale = useLocale();
   const money = data.money;
-  const effective = data.terms?.effective;
+  const payoutWords = usePayoutWords(data.terms?.currency ?? '');
+  /** A payout term in words: the seller's own value, else the general one. */
+  const termText = (setting: PayoutSettingCode) => {
+    const term = data.terms?.settings.find((row) => row.setting === setting);
+    return term === undefined ? undefined : payoutWords(setting, term.own ?? term.market);
+  };
+  const payoutDays = termText('payout-days');
   const tiles: ReactNode[] = [];
   if (money !== null) {
     tiles.push(
@@ -276,13 +285,13 @@ export function MoneyTiles({
       />,
     );
   }
-  if (effective !== undefined) {
+  if (payoutDays !== undefined) {
     tiles.push(
       <Tile
         key="days"
         label={t('payout-days')}
-        value={listText(weekdaysOf(effective.weekdays, locale), locale)}
-        hint={t('payout-time', { time: effective.localTime })}
+        value={payoutDays}
+        hint={termText('payout-time')}
       />,
     );
   }

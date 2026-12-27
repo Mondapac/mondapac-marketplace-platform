@@ -20,7 +20,7 @@
       "targetRequired": false,
       "ip": false,
       "payload": {
-        "reason": "enumOf(zone-missing|approval-waiting|transfer-refused|transfer-unmatched|part-waiting|run-failed|reconcile-failed)",
+        "reason": "enumOf(zone-missing|approval-waiting|transfer-refused|transfer-unmatched|part-waiting|run-failed|terms-unavailable|reconcile-failed)",
         "sellerId": "id"
       }
     },
@@ -216,6 +216,22 @@
     },
     {
       "action": "commission-payouts.market-commission.start",
+      "severity": "s2"
+    },
+    {
+      "action": "commission-payouts.seller-setting.cancel",
+      "severity": "s2"
+    },
+    {
+      "action": "commission-payouts.seller-setting.reverted",
+      "severity": "s2"
+    },
+    {
+      "action": "commission-payouts.seller-setting.schedule",
+      "severity": "s2"
+    },
+    {
+      "action": "commission-payouts.seller-setting.start",
       "severity": "s2"
     },
     {

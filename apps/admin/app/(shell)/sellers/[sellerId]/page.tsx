@@ -754,8 +754,6 @@ export default async function SellerReviewPage({
             <SaveGroup kind="own" {...groupText('own')}>
               <PayoutTermsCard
                 initial={terms}
-                // The terms answer carries minor units only; the Market currency is the ledger's.
-                currency={commission.kind === 'ok' ? commission.ledger.currency : null}
                 canEdit={permissionKeys.includes(TERMS_EDIT_PERMISSION)}
                 csrfToken={csrfToken}
               />

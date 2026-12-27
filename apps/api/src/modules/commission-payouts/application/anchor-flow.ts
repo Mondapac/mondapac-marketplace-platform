@@ -7,7 +7,8 @@ import type { CommissionPayoutsDependencies } from './commission-payouts-depende
 // The eligibility anchor (package 6b; G2 2.4, 4.5): when a seller order is delivered, ordering
 // sends the delivery facts (the instant and who confirmed it) and this module freezes the instant
 // the money becomes eligible: delivered_at + the carrier hold when the carrier confirmed the
-// delivery, else + the seller-click hold. Written once; a repeat or a later fact changes nothing.
+// delivery, else + the seller-click hold. The days are those in force when the order was PLACED (ADR-0077):
+// a change of the hold never reaches an order that was already there. Written once; a repeat or a later fact changes nothing.
 
 export type AnchorFailure =
   | { readonly code: 'access.denied' }
@@ -34,6 +35,7 @@ export async function recordSellerOrderDelivered(
     !sellerOrderId.ok ||
     sellerId === null ||
     !sellerId.ok ||
+    !(input.orderedAt instanceof Temporal.Instant) ||
     !(input.deliveredAt instanceof Temporal.Instant) ||
     !ANCHOR_SOURCES.includes(input.source)
   ) {
@@ -43,9 +45,9 @@ export async function recordSellerOrderDelivered(
   return deps.unitOfWork.run<'anchored' | 'already-anchored', AnchorFailure>(
     context.market,
     async () => {
-      const resolved = await deps.terms.resolve(context.market, sellerId.value);
-      if (!resolved.ok) return resolved;
-      const holdDays = holdDaysFor(input.source, resolved.value.terms);
+      const terms = (await deps.terms.read(context.market, sellerId.value))?.at(input.orderedAt);
+      if (terms == null) return err({ code: 'commission-payouts.terms-unavailable' });
+      const holdDays = holdDaysFor(input.source, terms);
       const inserted = await deps.anchors.insertIfAbsent(context.market, {
         sellerOrderId: sellerOrderId.value,
         orderId: orderId.value,

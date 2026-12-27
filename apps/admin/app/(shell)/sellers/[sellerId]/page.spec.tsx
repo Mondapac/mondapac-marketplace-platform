@@ -152,10 +152,8 @@ vi.mock('../../../../src/server/config.ts', () => ({
 }));
 vi.mock('../../../../src/server/bff.ts', () => ({ panelHostFor: () => ({ marketId: 'AU' }) }));
 vi.mock('../../../../src/payouts/terms-card.tsx', () => ({
-  PayoutTermsCard: ({ currency, canEdit }: { currency: string | null; canEdit: boolean }) => (
-    <section data-currency={String(currency)} data-can-edit={String(canEdit)}>
-      payout terms card
-    </section>
+  PayoutTermsCard: ({ canEdit }: { canEdit: boolean }) => (
+    <section data-can-edit={String(canEdit)}>payout terms card</section>
   ),
 }));
 vi.mock('../../../../src/payouts/holds-card.tsx', () => ({
@@ -498,7 +496,7 @@ describe('admin seller page: payout terms and holds', () => {
     expect(paths.some((path) => path.includes('payout-holds'))).toBe(false);
   });
 
-  it('shows the terms to a holder of the view key, with the ledger currency, and whether they may edit', async () => {
+  it('shows the terms to a holder of the view key, and whether they may edit', async () => {
     mocks.session.mockResolvedValue({
       kind: 'ok',
       session: session([
@@ -509,7 +507,6 @@ describe('admin seller page: payout terms and holds', () => {
     });
     const { container } = await show('money');
     expect(screen.getByText('payout terms card')).toBeTruthy();
-    expect(container.querySelector('[data-currency]')?.getAttribute('data-currency')).toBe('AUD');
     expect(container.querySelector('[data-can-edit]')?.getAttribute('data-can-edit')).toBe('false');
   });
 

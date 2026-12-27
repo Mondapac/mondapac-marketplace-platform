@@ -340,14 +340,15 @@ DESC)`): one row per permit an admin gave; append-only for every role, the newes
 have more than one when the bank account or the limit changed before the approval, so the key is not the
 primary key. It holds the keyed hash of the bank account, never its number.
 
-### 3.15 `market_commission_versions` (ADR-0077; migration 20261225188900; `lead_days` with 20261225191000)
+### 3.15 `market_commission_versions` (ADR-0077; migration 20261225188900; `lead_days` with 20261225191000; `number` with 20261225191050)
 One row per decision about a Market's commission value. Nothing here is in force by a status: the version with the latest start not after an instant holds at that instant.
 
 | Column | Meaning |
 |---|---|
-| `setting` | `general-rate`, `exclusive-customer` or `dispute-lead-days`; a CHECK ties each to its own value columns |
+| `setting` | `general-rate`, `exclusive-customer`, `dispute-lead-days` or one of the six `payout-*` settings; a CHECK ties each to its own value columns |
 | `rate_bps` | general rate, 0 to 3000 |
 | `reduction_bps`, `floor_bps`, `months` | the exclusive rule: all three, or none (no lower commission) |
+| `number` | the value of a `payout-*` setting: weekday bitmask, minute of the day, minor units, days, or 0 and 1; limits per setting (domain 4.15). The Market's cap of the smallest payout is checked by the application |
 | `lead_days` | whole days before the bank's date that a seller's dispute deadline falls, 1 to 14 |
 | `starts_at`, `supersedes_id`, `scheduled_by`, `reason` | all four, or none in the first version (the Market file's value, copied by the first change) |
 | `cancelled_at`, `cancelled_by`, `cancel_reason` | all three, or none; only before the start |
@@ -387,6 +388,21 @@ One row per decision about a Market's commission value. Nothing here is in force
 - The migration gave every AU case 3, the value the Market file always had. The seller task counts cases grouped by
   (`evidence_due_by`, `seller_lead_days`) and works out the deadline of each group; no new index, a seller has few open disputes.
 - The migration back is refused once a version of `dispute-lead-days` exists: the older code would show other dates.
+
+### 3.18 `seller_setting_versions`, `seller_setting_starts` (commission settings PR 3; migration 20261225191050)
+- One row per decision about one setting of one seller, with the columns, triggers and rights of 3.15 and `seller_id`. `number` null:
+  the Market's value holds from then on. Own table, because a first version is one per seller and setting, and a foreign key
+  with a null seller would not be checked (ADR-0077).
+- `notice_hours`: 0, 72 or 720, the wait the change needed; a CHECK holds that the start is at least that far from `created_at`. It is the
+  proof of the wait, because what is worse for a seller also depends on the Market's changes.
+- Unique: one first version per Market, seller and setting; one uncancelled follower per version. The foreign key of `supersedes_id`
+  holds the Market, the seller and the setting. Index (`market_id`, `starts_at`) serves the jobs that look for starts.
+- **Backfill in the migration:** every value of `payout_terms_overrides` became a first version (in force from always), before the triggers exist,
+  so these have no follower. The old table stays as history; the application lost its right to write it, so a node of the
+  release before cannot change terms that nobody reads: its save fails.
+- `seller_setting_starts`: as `market_commission_starts` (3.16).
+- The migration changes `market_commission_versions` last: every checkout reads that table and waits for the end of the transaction.
+- The migration back is refused once an admin decided anything with it.
 
 ## 4. What is never stored
 

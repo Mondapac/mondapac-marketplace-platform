@@ -167,7 +167,7 @@ split rules of `domain/payout.ts`. Migrations `20261225188310` and `202612251883
 
 ## Review in System requests (Admin Inbox, area money)
 
-A seller's own commission rate and payout terms still change at once; where the Market reviews
+A seller's own commission rate still changes at once (payout terms are dated since commission settings PR 3, domain 4.15); where the Market reviews
 area money (on by default, high risk) the change also opens a System request in the same unit and
 needs the admin's `note` (body field, or the `note` query on the DELETE routes; 400 on `note`
 without one). The answer adds `request: {id, number}` (null when nothing was opened). A rejected or
@@ -394,3 +394,14 @@ Every accounting list, badge and payout-run read was measured on large synthetic
 added, `dispute_cases (market_id, order_id)`: the seller filter, the store search and the order search
 of the Disputes list use it. The numbers, the indexes not added and the size at which to measure again:
 docs/design/data/commission-payouts.md 6.3.
+
+## Payout terms as dated settings (commission settings PR 3, 2026-12-27)
+
+Meaning: `docs/design/domain/commission-payouts.md` 4.15; tables: `docs/design/data/commission-payouts.md` 3.18; ADR-0077.
+
+- **Release:** the migration, then every API and worker node, then the admin panel. Nobody changes payout terms until all of them run
+  it: a node of the release before reads the Market file and the old table. Its own save of a seller's terms is refused by the
+  database in between. From the first change on, only roll forward.
+- **Hold days follow the order's day.** An order placed before the release is anchored with the first values, which are the ones it had.
+- **Reading the hold days elsewhere:** through `PayoutTermsResolver.read(market, sellerId)` and `.at(order.createdAt)`, never from the
+  Market file or `payout_terms_overrides`.

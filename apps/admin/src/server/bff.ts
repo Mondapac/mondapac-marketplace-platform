@@ -1529,6 +1529,11 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     // Approve a seller payout that waits (commission-payouts), behind a two-step code; the body
     // echoes the transfer amount the admin saw.
     'commission-payouts/admin/payouts/:id/approve',
+    // A change of one seller's payout terms (commission-payouts): what it does, scheduling it and
+    // cancelling it before its start, the last two behind a two-step code.
+    'commission-payouts/admin/sellers/:id/payout-terms/preview',
+    'commission-payouts/admin/sellers/:id/payout-terms/versions',
+    'commission-payouts/admin/sellers/:id/payout-terms/versions/:id/cancel',
     // Place a hold on a seller, and release one (commission-payouts), behind a two-step code.
     'commission-payouts/admin/sellers/:id/payout-holds',
     'commission-payouts/admin/payout-holds/:id/release',
@@ -1633,8 +1638,6 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'shipping/admin/fleet-selection/models/:id',
     // The seller's own commission rate (commission-payouts), set from the seller review page.
     'commission-payouts/admin/sellers/:id/commission-rate',
-    // The seller's own payout terms (commission-payouts), behind a two-step code.
-    'commission-payouts/admin/sellers/:id/payout-terms',
     // A storefront slide's whole draft (storefront).
     'storefront/admin/slides/:id',
     // A storefront popup's whole draft (storefront).
@@ -1704,8 +1707,6 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     // Remove a blog post's schedule; the version stays approved (blog).
     'blog/admin/posts/:id/schedule',
     'commission-payouts/admin/sellers/:id/commission-rate',
-    // Back to the Market's payout terms; the version and reason code are in the query.
-    'commission-payouts/admin/sellers/:id/payout-terms',
     // Cancel a pending buyer deletion request (customers), behind a two-step code.
     'customers/admin/deletion-requests/:id',
     // Cancel a customer's pending sign-in email change (customers, phase 2b), behind a two-step code.
@@ -5759,11 +5760,6 @@ const DELETE_QUERY_KEYS_WITH_ID: Readonly<Record<string, Readonly<Record<string,
   'ordering/admin/refund-limits/sellers/:id': { expectedVersion: /^[0-9]{1,9}$/ },
   // The note for the reviewers (System requests), 1 to 500 characters; the API checks it too.
   'commission-payouts/admin/sellers/:id/commission-rate': { note: NOTE_SHAPE },
-  'commission-payouts/admin/sellers/:id/payout-terms': {
-    expectedVersion: /^[0-9]{1,9}$/,
-    reasonCode: /^(seller-request|risk-review|correction|policy)$/,
-    note: NOTE_SHAPE,
-  },
 };
 /**
  * DELETE queries of the {@link PAGE_ROUTES}. A value of the wrong shape refuses the request (400):

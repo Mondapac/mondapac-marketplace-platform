@@ -2,12 +2,15 @@ import { NextIntlClientProvider } from 'next-intl';
 import { createRoot } from 'react-dom/client';
 import messages from '../../messages/en.json';
 import '../../app/globals.css';
+import { GENERAL_TERMS } from '../payout-terms-sample.ts';
 import { CommissionPanel } from '../../src/commission-settings/commission-panel.tsx';
 import type { CommissionPage, CommissionPreview } from '../../src/commission-settings/types.ts';
+import { PayoutTermsCard } from '../../src/payouts/terms-card.tsx';
+import type { SellerTermPreview } from '../../src/payouts/seller-types.ts';
 import { StepUpProvider } from '../../src/step-up/step-up.tsx';
 
 // A throwaway page: Commission and payouts with a mocked relay. `?v=` picks the case: open, read (no
-// manage key), pending (a change waits), early (the start is too near).
+// manage key), pending (a change waits), early (the start is too near), seller (the card on a seller's page).
 const variant = new URLSearchParams(location.search).get('v') ?? 'open';
 const pending = variant === 'pending' || variant === 'read';
 const value = { rateBps: 1600 };
@@ -37,6 +40,12 @@ const page: CommissionPage = {
       versionId: null,
       next: null,
     },
+    ...GENERAL_TERMS.map(({ setting, min, max, market }) => ({
+      setting,
+      fields: [{ name: 'number' as const, min, max, higherIsWorse: null }],
+      value: { number: market },
+      ...{ since: null, versionId: null, next: null },
+    })),
     {
       setting: 'dispute-lead-days',
       fields: [{ name: 'leadDays', min: 1, max: 14, higherIsWorse: null }],
@@ -118,16 +127,64 @@ const deadline: CommissionPreview = {
   sales: null,
 };
 
-window.fetch = (_input, init) => {
-  const lead = typeof init?.body === 'string' && init.body.includes('leadDays');
-  return Promise.resolve(new Response(JSON.stringify(lead ? deadline : preview), { status: 200 }));
+const payoutDays: CommissionPreview = {
+  ...preview,
+  ...{ setting: 'payout-days', before: { number: 2 }, after: { number: 16 }, sales: null },
 };
+const sellerPreview: SellerTermPreview = {
+  ...{ setting: 'payout-hold-carrier', before: null, after: 21 },
+  steps: [
+    { startsAt, before: 7, after: 21 },
+    { startsAt: '2027-03-31T14:00:00Z', before: 9, after: 21 },
+  ],
+  ...{ direction: 'worse', noticeHours: 720, startsAt, earliestDay: '2027-01-27' },
+  ...{ tooEarly: false, subject: 's' },
+};
+
+window.fetch = (input, init) => {
+  const body = typeof init?.body === 'string' ? init.body : '';
+  const url = input instanceof Request ? input.url : input.toString();
+  const answer = url.includes('/sellers/')
+    ? sellerPreview
+    : body.includes('leadDays')
+      ? deadline
+      : body.includes('payout-days')
+        ? payoutDays
+        : preview;
+  // What has to wait cannot start at once: the dialog then asks for its first day.
+  const tooEarly = answer !== deadline && body.includes('"startsOn":null');
+  return Promise.resolve(
+    new Response(JSON.stringify(tooEarly ? { ...answer, tooEarly } : answer), { status: 200 }),
+  );
+};
+
+/** The card on the page of a seller: one own value, one change that waits. */
+const seller = (
+  <PayoutTermsCard
+    canEdit
+    csrfToken="tok"
+    initial={{
+      ...{ sellerId: 's1', now: page.now, currency: 'AUD', timeZone: page.timeZone, versions: [] },
+      settings: GENERAL_TERMS.map((term) => ({
+        ...term,
+        ...(term.setting === 'payout-minimum' ? { own: 9000 } : {}),
+        ...(term.setting === 'payout-hold-seller-click'
+          ? { next: { id: 'n1', number: 30, startsAt, cancellable: true, sellerTold: true } }
+          : {}),
+      })),
+    }}
+  />
+);
 
 createRoot(document.getElementById('root')!).render(
   <NextIntlClientProvider locale="en-AU" timeZone="Australia/Brisbane" messages={messages}>
     <StepUpProvider>
       <div className="p-4">
-        <CommissionPanel initial={page} canManage={variant !== 'read'} csrfToken="tok" />
+        {variant === 'seller' ? (
+          seller
+        ) : (
+          <CommissionPanel initial={page} canManage={variant !== 'read'} csrfToken="tok" />
+        )}
       </div>
     </StepUpProvider>
   </NextIntlClientProvider>,

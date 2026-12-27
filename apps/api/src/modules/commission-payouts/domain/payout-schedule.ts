@@ -115,3 +115,82 @@ export function nextSlotAfter(
   }
   throw new RangeError('nextSlotAfter: no slot found within a week');
 }
+
+/** The payout days and time through time (see `DatedPayoutTerms`). */
+export interface DatedSchedule {
+  /** Null: the terms in force then are unusable. */
+  at(instant: Temporal.Instant): ScheduleTerms | null;
+  /** When other days or another time start next, after an instant. */
+  nextScheduleStart(after: Temporal.Instant): Temporal.Instant | null;
+}
+
+/** The days and time in force at an instant; a schedule is never guessed. */
+function scheduleAt(dated: DatedSchedule, instant: Temporal.Instant): ScheduleTerms {
+  const terms = dated.at(instant);
+  if (terms === null) throw new UnusablePayoutTermsError();
+  return terms;
+}
+
+export class UnusablePayoutTermsError extends Error {
+  constructor() {
+    super('commission-payouts.terms-unavailable');
+    this.name = 'UnusablePayoutTermsError';
+  }
+}
+
+const A_MOMENT = { milliseconds: 1 } as const;
+
+/**
+ * {@link latestSlot} over days and times that changed meanwhile: each slot belongs to the schedule in
+ * force at that very slot, the new one from its start on.
+ */
+export function latestDatedSlot(
+  dated: DatedSchedule,
+  zone: string,
+  after: Temporal.Instant,
+  upTo: Temporal.Instant,
+): Temporal.Instant | null {
+  let found: Temporal.Instant | null = null;
+  let from = after;
+  for (;;) {
+    const until = dated.nextScheduleStart(from);
+    const last = until === null || Temporal.Instant.compare(until, upTo) > 0;
+    const end = last ? upTo : until.subtract(A_MOMENT);
+    // A slot at the very start of a schedule is its own first slot.
+    const open = from === after ? after : from.subtract(A_MOMENT);
+    found = latestSlot(scheduleAt(dated, from), zone, open, end) ?? found;
+    if (last) return found;
+    from = until;
+  }
+}
+
+/** {@link nextSlotAfter} over days and times that are going to change. */
+export function nextDatedSlot(
+  dated: DatedSchedule,
+  zone: string,
+  after: Temporal.Instant,
+): Temporal.Instant {
+  let from = after;
+  let open = after;
+  for (;;) {
+    const slot = nextSlotAfter(scheduleAt(dated, from), zone, open);
+    const until = dated.nextScheduleStart(from);
+    if (until === null || Temporal.Instant.compare(slot, until) < 0) return slot;
+    from = until;
+    open = until.subtract(A_MOMENT);
+  }
+}
+
+/**
+ * When a seller has to be looked at again: at the next slot, or when other days or another time start if
+ * that is sooner. Until then a change can still be cancelled, so nothing is worked out past its start.
+ */
+export function nextLookAt(
+  dated: DatedSchedule,
+  zone: string,
+  after: Temporal.Instant,
+): Temporal.Instant {
+  const slot = nextDatedSlot(dated, zone, after);
+  const start = dated.nextScheduleStart(after);
+  return start !== null && Temporal.Instant.compare(start, slot) < 0 ? start : slot;
+}

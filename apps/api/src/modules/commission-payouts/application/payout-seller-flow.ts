@@ -3,7 +3,7 @@ import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import { blockReasonOfRefusal, type BlockReason, type Payout } from '../domain/payout';
 import { listedState, type ListedState } from '../domain/admin-payout-list';
 import { sellerVisibleHoldReason, type SellerVisibleHoldReason } from '../domain/payout-hold';
-import { isKnownZone, latestSlot, nextSlotAfter } from '../domain/payout-schedule';
+import { isKnownZone, latestDatedSlot, nextDatedSlot } from '../domain/payout-schedule';
 import type { MoneyView } from './payout-admin-flow';
 import type { PayoutDependencies } from './payout-dependencies';
 import { planSeller } from './payout-planning';
@@ -74,8 +74,10 @@ export async function viewNextPayout(
   return deps.unitOfWork.run<NextPayoutView, SellerPayoutFailure>(
     market,
     async () => {
-      const terms = await deps.terms.resolve(market, sellerId);
-      if (!terms.ok) return err({ code: 'commission-payouts.terms-unavailable' } as const);
+      const dated = await deps.terms.read(market, sellerId);
+      if (dated === null || dated.at(now) === null) {
+        return err({ code: 'commission-payouts.terms-unavailable' } as const);
+      }
       const [live, cursor] = [
         await deps.payouts.findLive(market, sellerId),
         await deps.cursors.find(market, sellerId),
@@ -83,13 +85,10 @@ export async function viewNextPayout(
       if (zone === null) {
         return ok({ slotAt: null, zone: null, estimatedAmount: null, blockReason: 'zone-missing' });
       }
-      const schedule = {
-        weekdays: terms.value.terms.weekdays,
-        localTime: terms.value.terms.localTime,
-      };
-      const due = cursor === null ? null : latestSlot(schedule, zone, cursor.lastSlotAt, now);
-      const slotAt =
-        due !== null ? (cursor?.nextSlotAt ?? now) : nextSlotAfter(schedule, zone, now);
+      const due = cursor === null ? null : latestDatedSlot(dated, zone, cursor.lastSlotAt, now);
+      const slotAt = due !== null ? (cursor?.nextSlotAt ?? now) : nextDatedSlot(dated, zone, now);
+      const terms = dated.at(due ?? slotAt);
+      if (terms === null) return err({ code: 'commission-payouts.terms-unavailable' } as const);
       if (live !== null) {
         // A payout in several transfers: what is still to come of it, and never how it is cut.
         const { payouts } = await stillToGo(deps, market, live, []);
@@ -106,7 +105,7 @@ export async function viewNextPayout(
         market,
         sellerId,
         settings.currency,
-        terms.value.terms.minimumMinor,
+        terms.minimumMinor,
         Temporal.Instant.compare(slotAt, now) > 0 ? slotAt : now,
       );
       const stored = cursor?.blockReason ?? null;

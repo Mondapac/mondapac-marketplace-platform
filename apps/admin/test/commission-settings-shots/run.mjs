@@ -44,6 +44,21 @@ const deadline = async (page) => {
   await press(page, 'Check change');
   await page.getByRole('button', { name: 'Schedule' }).waitFor();
 };
+/** The first step of other payout days for all sellers, checked. */
+const days = async (page) => {
+  await press(page, 'Change Payout days');
+  await page.getByRole('checkbox', { name: 'Tuesday' }).uncheck();
+  await page.getByRole('checkbox', { name: 'Friday' }).check();
+  await press(page, 'Check change');
+  await page.getByRole('button', { name: 'Schedule' }).waitFor();
+};
+const CARD_CHANGE = 'Change Hold after courier delivery';
+const sellerHold = async (page) => {
+  await press(page, CARD_CHANGE);
+  await page.getByLabel(/^Days to hold/).fill('21');
+  await press(page, 'Check change');
+  await page.getByRole('button', { name: 'Schedule' }).waitFor();
+};
 /** Each picture: its name, the case of main.tsx and what is opened first. */
 const shots = [
   ['open', 'open'],
@@ -65,6 +80,13 @@ const shots = [
     },
   ],
   ['history', 'pending', (page) => press(page, 'History')],
+  ['days', 'open', (page) => press(page, 'Change Payout days')],
+  ['days-review', 'open', days],
+  ['minimum', 'open', (page) => press(page, 'Change Smallest payout')],
+  ['seller', 'seller'],
+  ['seller-change', 'seller', (page) => press(page, CARD_CHANGE)],
+  ['seller-own', 'seller', (page) => press(page, 'Change Smallest payout')],
+  ['seller-review', 'seller', sellerHold],
 ];
 const wanted = process.argv[3]?.split(',');
 for (const [name, variant, act] of shots) {
@@ -86,7 +108,7 @@ for (const [name, variant, act] of shots) {
       (s) => globalThis.document.documentElement.setAttribute('data-theme', s),
       scheme,
     );
-    await page.getByRole('heading', { name: 'Commission and payouts', level: 1 }).waitFor();
+    await page.getByRole('heading', { name: /^(Commission and payouts|Payout terms)$/ }).waitFor();
     await act?.(page);
     await page.waitForTimeout(150);
     const over = await page.evaluate(

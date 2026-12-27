@@ -48,6 +48,8 @@ project files). Reviewed on the pull request that carries this text (reviewers l
    order is written, gives the goods back and answers "try again". Nothing has been charged at that point.
 2. The exclusive rule: the day the customer **joined** the seller. A seller keeps what it was promised for that customer. The
    seller's savings page shows the rule for a customer who joins now.
+   The days a seller's money is held: the instant the order was **placed** (PR 3). Payout days, payout time, the smallest
+   payout and the approval: the instant of the payout's slot.
 3. A seller's own rate has no `validUntil`: the general rate does not touch it. This ends with PR 5, when own rates become dated.
 
 ### 4. Other modules ask, through one narrow facade
@@ -77,5 +79,9 @@ project files). Reviewed on the pull request that carries this text (reviewers l
   `versions` reads the two rate settings only, so that no other setting can stop a checkout.
 - A **seller's** dated values (own terms, own rate) get a table of their own with the same rules, never a `seller_id` here: the first
   version is one per Market, and a foreign key with a null seller would not be checked.
+- PR 3 is built (4.15): six payout settings of the Market in `market_commission_versions.number`, and the same six for one seller in
+  `seller_setting_versions`, where a version without a number gives the seller the Market's value back. The sellers' own terms of
+  before became first versions in the migration. Release: the migration, every API and worker node, and the panel; an admin changes
+  payout terms only after that. From the first change on, only roll forward.
 - A migration back is refused once a version exists: it would lose the decisions.
 - After the first change, the value in the Market file is only history for that Market. The page has to say which of the two holds.

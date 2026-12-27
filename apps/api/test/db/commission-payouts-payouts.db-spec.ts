@@ -46,7 +46,8 @@ import { PrismaEligibilityAnchorRepository } from '../../src/modules/commission-
 import { PrismaLedgerRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-ledger.repository';
 import { PrismaPayoutCursorRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-payout-cursor.repository';
 import { PrismaPayoutHoldRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-payout-hold.repository';
-import { PrismaPayoutTermsRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-payout-terms.repository';
+import { PrismaMarketCommissionRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-market-commission.repository';
+import { PrismaSellerSettingRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-seller-setting.repository';
 import type { VoidedPart } from '../../src/modules/commission-payouts/application/ports/payout.repository';
 import { PrismaPayoutRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-payout.repository';
 import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
@@ -101,7 +102,7 @@ describe.each(TEST_MARKETS)('payouts in market %s (database)', (code) => {
   let anchors: PrismaEligibilityAnchorRepository;
   let holds: PrismaPayoutHoldRepository;
   let ledger: PrismaLedgerRepository;
-  let termsRepository: PrismaPayoutTermsRepository;
+  let sellerSettings: PrismaSellerSettingRepository;
 
   beforeAll(async () => {
     db = createPersistence({ databaseUrl: payoutRunTestDatabaseUrl() });
@@ -110,7 +111,7 @@ describe.each(TEST_MARKETS)('payouts in market %s (database)', (code) => {
     anchors = new PrismaEligibilityAnchorRepository(db.service);
     holds = new PrismaPayoutHoldRepository(db.service);
     ledger = new PrismaLedgerRepository(db.service);
-    termsRepository = new PrismaPayoutTermsRepository(db.service);
+    sellerSettings = new PrismaSellerSettingRepository(db.service);
     sql = new Client({ connectionString: payoutRunTestDatabaseUrl() });
     owner = new Client({ connectionString: payoutRunOwnerTestDatabaseUrl() });
     await sql.connect();
@@ -1112,9 +1113,16 @@ describe.each(TEST_MARKETS)('payouts in market %s (database)', (code) => {
       expect(
         await value(other, () => cursors.listDue(other, now, now.subtract({ hours: 1 }), 500)),
       ).not.toContainEqual(expect.objectContaining({ sellerId: due }));
-      await value(market, () => cursors.invalidate(market, notYet, now));
+      // New payout days start now: nobody is looked at later than that, and the lock of the cursor moved.
+      const seen = await value(market, () => cursors.find(market, notYet));
+      await value(market, () => cursors.lookAgainAt(market, notYet, now, now));
       const again = await value(market, () => cursors.find(market, notYet));
-      expect(again).toMatchObject({ nextSlotAt: null, evaluatedAt: null });
+      expect(again).toMatchObject({ nextSlotAt: now, version: seen!.version + 1 });
+      // A later start leaves an earlier slot as it is.
+      await value(market, () => cursors.lookAgainAt(market, notYet, now.add({ hours: 1 }), now));
+      expect(await value(market, () => cursors.find(market, notYet))).toMatchObject({
+        nextSlotAt: now,
+      });
       expect(
         (
           await value(market, () => cursors.listDue(market, now, now.subtract({ hours: 1 }), 500))
@@ -1287,7 +1295,11 @@ describe.each(TEST_MARKETS)('payouts in market %s (database)', (code) => {
         ledger,
         anchors,
         holds,
-        terms: new PayoutTermsResolver(new ConfigPayoutTermsPolicy(markets), termsRepository),
+        terms: new PayoutTermsResolver(
+          new ConfigPayoutTermsPolicy(markets),
+          new PrismaMarketCommissionRepository(db.service),
+          sellerSettings,
+        ),
         policy: new ConfigCommissionPolicy(markets, new FakeTaxTopics()),
         payoutPolicy: new FixedPayoutPolicy(
           { AU: 'Australia/Sydney', ZZ: 'Asia/Tokyo' },
