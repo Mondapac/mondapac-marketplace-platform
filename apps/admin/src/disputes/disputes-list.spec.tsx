@@ -564,7 +564,7 @@ describe('Disputes list: queries and export', () => {
     expect(Object.fromEntries(url.searchParams)).toEqual({
       ids: DISPUTE,
       format: 'csv',
-      columns: 'evidence-due,reason,owner',
+      columns: 'evidence-due,owner,reason',
     });
   });
 });

@@ -444,6 +444,19 @@ describe('evidence pack', () => {
     ]);
   });
 
+  it('prints in the light theme, and gives the dark one back', async () => {
+    call.mockResolvedValue(ok(pack));
+    const root = document.documentElement;
+    root.setAttribute('data-theme', 'dark');
+    open();
+    await screen.findByText('Lamb shoulder');
+    fireEvent(window, new Event('beforeprint'));
+    expect(root.getAttribute('data-theme')).toBe('light');
+    fireEvent(window, new Event('afterprint'));
+    expect(root.getAttribute('data-theme')).toBe('dark');
+    root.removeAttribute('data-theme');
+  });
+
   it('offers no retry when the admin opened too many records', async () => {
     call.mockResolvedValue(refused(429, 'request.throttled'));
     open();

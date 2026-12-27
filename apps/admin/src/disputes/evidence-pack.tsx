@@ -169,7 +169,7 @@ function Pack({
   const gaps = EVIDENCE_GAPS.filter((gap) => gap !== 'buyer-hidden' && pack.gaps.includes(gap));
   const address = buyer?.address ?? null;
   const headCell = 'py-1 font-medium';
-  const numberCell = 'py-1 text-end rtl:text-start tabular-nums';
+  const numberCell = 'py-1 ps-3 text-end rtl:text-start tabular-nums';
 
   return (
     <article className="print-only-document mx-auto flex w-full max-w-4xl flex-col gap-4">
@@ -226,7 +226,10 @@ function Pack({
             <h3 className="break-after-avoid font-medium wrap-anywhere">
               <bdi>{storeOf(store)}</bdi>
               {store.storeName === null ? null : (
-                <span className="font-normal text-fg-muted"> · {store.reference}</span>
+                <span className="font-normal whitespace-nowrap text-fg-muted">
+                  {' '}
+                  · {store.reference}
+                </span>
               )}
             </h3>
             <div className="overflow-x-auto">
@@ -234,9 +237,15 @@ function Pack({
                 <thead>
                   <tr className="text-fg-muted">
                     <th className={`${headCell} text-start`}>{t('table.item')}</th>
-                    <th className={`${headCell} text-end rtl:text-start`}>{t('table.quantity')}</th>
-                    <th className={`${headCell} text-end rtl:text-start`}>{t('table.price')}</th>
-                    <th className={`${headCell} text-end rtl:text-start`}>{t('table.amount')}</th>
+                    <th className={`${headCell} ps-3 text-end rtl:text-start`}>
+                      {t('table.quantity')}
+                    </th>
+                    <th className={`${headCell} ps-3 text-end rtl:text-start`}>
+                      {t('table.price')}
+                    </th>
+                    <th className={`${headCell} ps-3 text-end rtl:text-start`}>
+                      {t('table.amount')}
+                    </th>
                   </tr>
                 </thead>
                 <tbody>

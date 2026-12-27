@@ -50,6 +50,27 @@ export function DocumentActions({
     window.history.replaceState(window.history.state, '', url);
     printAs(fileName);
   }, [fileName]);
+  useEffect(() => {
+    // Paper is white and browsers leave backgrounds out: the dark theme's light text could not be
+    // read, so the page prints in the light theme and comes back after.
+    const root = window.document.documentElement;
+    let theme: string | null = null;
+    const before = () => {
+      theme ??= root.getAttribute('data-theme');
+      root.setAttribute('data-theme', 'light');
+    };
+    const after = () => {
+      if (theme !== null) root.setAttribute('data-theme', theme);
+      theme = null;
+    };
+    window.addEventListener('beforeprint', before);
+    window.addEventListener('afterprint', after);
+    return () => {
+      window.removeEventListener('beforeprint', before);
+      window.removeEventListener('afterprint', after);
+      after();
+    };
+  }, []);
   return (
     <div className="flex flex-wrap items-center gap-3 print:hidden">
       <BackLink href={backHref} label={backLabel} />
