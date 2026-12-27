@@ -55,6 +55,7 @@ const FAILED: Readonly<Record<MailSendError['code'], CampaignMailOutcome>> = {
   'mail.transport-unreachable': 'not-sent',
   'mail.transport-refused': 'refused',
   'mail.transport-timeout': 'unknown',
+  'mail.recipient-blocked': 'no-address',
 };
 
 /** Sends to one customer, in their language when the email is written in it, with its footer. */

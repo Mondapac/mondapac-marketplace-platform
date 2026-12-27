@@ -1,4 +1,5 @@
 import type { ConnectionService } from '../connection-service';
+import { AMAZON_SES_CONNECTION } from './amazon-ses';
 import { ABN_LOOKUP_CONNECTION } from './abn-lookup';
 import {
   CLAUDE_ANTHROPIC_CONNECTION,
@@ -33,4 +34,5 @@ export const CONNECTION_SERVICES: readonly ConnectionService[] = [
   ZOOM2U_CONNECTION,
   DOORDASH_DRIVE_CONNECTION,
   AUSPOST_CONNECTION,
+  AMAZON_SES_CONNECTION,
 ];

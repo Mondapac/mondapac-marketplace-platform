@@ -2706,6 +2706,13 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: ['latest_at', 'previous_at', 'version'],
     },
+    // Connections PR 9: an address that bounced or complained, as a one-way mark. Its last event moves
+    // on, an admin releases it, and retention deletes it (180 days after the bounce or the release; an open
+    // complaint 24 months).
+    'notifications.mail_blocks': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: ['last_event_at', 'released_at', 'released_by_account_id'],
+    },
     // Marketing PR 5.4: an automatic email, taken before its send; its state and instant change; it is
     // deleted when it surely did not leave and by retention (30 days). A switch is never deleted.
     'notifications.automatic_mails': {

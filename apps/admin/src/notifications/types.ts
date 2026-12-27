@@ -30,6 +30,7 @@ export const CONNECTION_CHANGED = 'admin.connection-changed';
 export const EMAIL_CODE_CAP = 'admin.email-code-cap';
 export const CANCELS_HELD = 'admin.cancels-held';
 export const ORDER_CREDIT_STUCK = 'admin.order-credit-stuck';
+export const MAIL_DELIVERY_PROBLEM = 'admin.mail-delivery-problem';
 export const PUSH_DELIVERY_FAILING = 'admin.push-delivery-failing';
 
 /** The areas of a system request; one overdue-reminder kind per area. */
@@ -175,6 +176,8 @@ export interface AdminNoticeParams {
    * admin.connection-changed (with `action`): the outside service.
    */
   readonly service?: PushService | ConnectionServiceCode;
+  /** admin.mail-delivery-problem: what went wrong with email through Amazon SES. */
+  readonly problem?: 'staff-address' | 'account-list' | 'events-stopped';
   /** admin.page-schedule-alert: the page (its editor's address). */
   readonly pageId?: string;
   /** admin.slider-alert (with `alert`): the slider that needs you (its editor's address). */

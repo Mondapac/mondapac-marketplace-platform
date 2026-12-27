@@ -342,6 +342,79 @@ describe('a service without a key', () => {
     });
   });
 
+  it('offers no save without a test where only a tested key is saved', async () => {
+    answers(EMPTY, refused('settings.connection-no-answer'));
+    mount({ ...EMPTY, mustAnswer: true });
+    fireEvent.change(guid(), { target: { value: GUID } });
+    press('Test and save');
+    expect(await screen.findByText(/did not answer/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Save without a test' })).toBeNull();
+  });
+
+  it('blames no single value when a service refuses two', async () => {
+    answers(EMPTY, refused('settings.connection-refused'));
+    mount({
+      ...EMPTY,
+      service: 'amazon-ses',
+      fields: [
+        {
+          code: 'access-key-id',
+          kind: 'identifier',
+          hint: null,
+          value: null,
+          optional: false,
+          ...PLAIN,
+        },
+        {
+          code: 'secret-access-key',
+          kind: 'password',
+          hint: null,
+          value: null,
+          optional: false,
+          ...PLAIN,
+        },
+      ],
+      mustAnswer: true,
+    });
+    for (const label of ['Access key ID', 'Secret access key']) {
+      fireEvent.change(screen.getByLabelText(label), { target: { value: 'x' } });
+    }
+    press('Test and save');
+    expect(await screen.findByText(/Check both values/)).toBeTruthy();
+    expect(document.querySelector('[aria-invalid="true"]')).toBeNull();
+  });
+
+  it('names the settings a developer must set before Amazon SES can take a key', () => {
+    mount({
+      ...EMPTY,
+      service: 'amazon-ses',
+      fields: [
+        {
+          code: 'access-key-id',
+          kind: 'secret',
+          hint: null,
+          value: null,
+          optional: false,
+          ...PLAIN,
+        },
+        {
+          code: 'secret-access-key',
+          kind: 'password',
+          hint: null,
+          value: null,
+          optional: false,
+          ...PLAIN,
+        },
+      ],
+      mustAnswer: true,
+      blockedBy: 'settings.connection-server-not-ready',
+    });
+    expect(
+      screen.getByText(/isn't set up for Amazon SES yet.*MAIL_BLOCK_HMAC_KEY_K1/),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Test and save' })).toBeNull();
+  });
+
   it('keeps the form when the code is cancelled, and asks again for the same draft', async () => {
     answers(SAVED, DRAFT);
     guarded.mockResolvedValue(refused('step-up.cancelled', 0));
@@ -455,7 +528,7 @@ describe('a service with a key', () => {
 
   it.each([
     ['remove', "I don't need it", 'Key removed.'],
-    ['leaked', 'It leaked', 'Key deleted. Cancel it at the service too.'],
+    ['leaked', 'It leaked', 'Key deleted. Cancel it at ABN Lookup too.'],
   ])('asks before it takes the key away (%s)', async (command, choice, said) => {
     answers({ ...EMPTY, version: 3, reason: 'removed' });
     guarded.mockResolvedValueOnce({ ok: true, status: 200, body: {} });
@@ -510,7 +583,7 @@ describe('a service with a key', () => {
     expect(within(dialog).getByText(/ask a developer to delete it from the server/)).toBeTruthy();
     press('Remove key', dialog);
     await expectToast(
-      'Key no longer used here. Cancel it at the service, and ask a developer to delete it from the server.',
+      'Key no longer used here. Cancel it at ABN Lookup, and ask a developer to delete it from the server.',
     );
   });
 
@@ -524,7 +597,7 @@ describe('a service with a key', () => {
     expect(within(dialog).queryByRole('radio')).toBeNull();
     expect(guarded).not.toHaveBeenCalled();
     press('Delete now', dialog);
-    await expectToast('Key deleted. Cancel it at the service too.');
+    await expectToast('Key deleted. Cancel it at ABN Lookup too.');
     expect(guarded.mock.calls[0]?.[1]).toBe(`${BASE}/abn-lookup/leaked`);
   });
 
@@ -1026,7 +1099,7 @@ describe('a service whose account an admin confirms', () => {
     const dialog = screen.getByRole('dialog');
     fireEvent.click(within(dialog).getByRole('radio', { name: 'It leaked' }));
     press('Remove key', dialog);
-    await expectToast('Key deleted. Cancel it at the service too.');
+    await expectToast('Key deleted. Cancel it at Amazon Bedrock too.');
     expect(push).toHaveBeenCalledWith('/settings/connections');
     expect(screen.queryByText(/This page may be out of date/)).toBeNull();
   });

@@ -25,6 +25,7 @@ export const adminRest = [
     items: [
       'admin/settings/adviser-answers',
       'admin/settings/connections',
+      'admin/settings/email-sending',
       'admin/settings/emails',
       'admin/settings/email-text',
     ],

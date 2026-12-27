@@ -162,6 +162,8 @@ export const SETTING_TARGET_IDS = [
   'seller-sign-up',
   // Whether the business register is asked (Connections PR 2).
   'seller-register-lookup',
+  // Whether email goes out through Amazon SES (Connections PR 9).
+  'mail-sending-ses',
   // Tax settings (tax section PR 1.1).
   'tax-report-period',
   'tax-second-admin',

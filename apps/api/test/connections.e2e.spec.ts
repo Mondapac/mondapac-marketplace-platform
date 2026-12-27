@@ -27,6 +27,7 @@ import { CONNECTIONS, type Connections } from '../src/platform/connections/conne
 import { CONNECTION_SERVICES } from '../src/platform/connections/services';
 import { ABN_LOOKUP_CONNECTION } from '../src/platform/connections/services/abn-lookup';
 import { MarketRegistry } from '../src/platform/market-config/market-registry';
+import { SettingsModule } from '../src/modules/settings/settings.module';
 import { HostedMarketContexts } from '../src/platform/languages/hosted-market-contexts';
 import { MONDAPAC_DRIVE_CONNECTION } from '../src/platform/connections/services/mondapac-drive';
 import { PLATFORM_TENANT_ID } from '../src/platform/market-context/tenant';
@@ -292,6 +293,10 @@ describe.each(TEST_MARKETS)('connections over HTTP in market %s', (code) => {
         { service: 'zoom2u', source: 'none' },
         { service: 'doordash-drive', source: 'none' },
         { service: 'auspost', source: 'none' },
+        {
+          ...{ service: 'amazon-ses', source: 'none', mustAnswer: true },
+          blockedBy: 'settings.connection-high-risk',
+        },
       ],
     });
     // A test of the key in use, a refused key, and a service that is down.
@@ -379,7 +384,9 @@ describe.each(TEST_MARKETS)('connections over HTTP in market %s', (code) => {
   it('refuses a key for the whole site while the stack hosts two Markets, and repeats none of it', async () => {
     const { headers } = sessionOf(ADMIN, 4);
     const both = TEST_MARKETS.map((one) => testMarketContext(one, PLATFORM_TENANT_ID));
-    const hosted = jest.spyOn(app.get(HostedMarketContexts), 'all').mockReturnValue(both);
+    // Several modules have one of their own; this is the one the connections ask.
+    const asks = app.select(SettingsModule).get(HostedMarketContexts, { strict: true });
+    const hosted = jest.spyOn(asks, 'all').mockReturnValue(both);
     for (const [service, values] of [
       ['google-sign-in', { 'client-id': SITE_ID, 'client-secret': SITE_SECRET }],
       ['facebook-sign-in', { 'app-id': '1234567890123456', 'app-secret': 'ab'.repeat(16) }],

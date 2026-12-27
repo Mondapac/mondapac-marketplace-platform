@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto';
 import { Temporal } from '@mondapac/shared-kernel';
 import { testMarketContext } from '@mondapac/shared-kernel/testing';
 import {
+  emailSendingTestMail,
   mailTextChangedMail,
   offerQueueBacklogMail,
   seoIndexingChangedMail,
@@ -95,6 +96,7 @@ function mails(): Readonly<Record<string, EnglishMail>> {
       { indexing: 'off', version: 12, marketId: 'ZZ' },
       NONE,
     ),
+    'email-sending-test': emailSendingTestMail('AU'),
     'mail-text-changed:published': mailTextChangedMail({ ...change, action: 'published' }),
     'mail-text-changed:reset': mailTextChangedMail({
       ...change,

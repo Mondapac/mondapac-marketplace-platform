@@ -1,6 +1,6 @@
 ---
 title: Keys of outside services
-description: Add, test, replace or remove the keys of outside services, such as Google and Facebook sign-in, Claude, Stripe and the couriers.
+description: Add, test, replace or remove the keys of outside services, such as Google and Facebook sign-in, Claude, Stripe, the couriers and Amazon SES.
 reviewed: 2026-12-27
 covers:
   - admin:/settings/connections
@@ -42,6 +42,7 @@ Some features ask an outside service for information. The service gives us a key
 | **Zoom2u**                   | Books Zoom2u couriers and follows their deliveries                                                                            | Zoom2u gives an API key with a business account                                                                                                     |
 | **DoorDash Drive**           | Books DoorDash couriers and follows their deliveries                                                                          | DoorDash Developer Portal, **Credentials**: create an access key and copy its three values. The signing secret is shown once                        |
 | **Australia Post**           | Books parcels and follows them                                                                                                | Australia Post sends the API key and password after you register for its shipping API. The account number is that of our business account           |
+| **Amazon SES** | Sends the emails of the site from Sydney. It takes two values: **Access key ID** and **Secret access key** | A developer creates an access key in AWS for a user that can only send email |
 
 A service shows only in the countries that use it.
 
@@ -50,7 +51,7 @@ A service shows only in the countries that use it.
 :::
 
 :::note
-The keys of couriers can book real deliveries. You can't save them from this page on a trial installation on one computer, and the page says so before you type anything. There a developer sets them on the server.
+The keys of couriers can book real deliveries. You can't save them from this page on a trial installation on one computer, and the page says so before you type anything. There a developer sets them on the server. The key of Amazon SES can send real email: it can be saved only on the live site.
 :::
 
 ## Add a key
@@ -62,7 +63,7 @@ The keys of couriers can book real deliveries. You can't save them from this pag
 
 The key of **Mondapac Intelligence** can't be tested yet, so its button says **Save**.
 
-A key that the service refuses is not saved. If the service does not answer, nothing is saved either, and you can choose **Save without a test** (not for Stripe).
+A key that the service refuses is not saved. If the service does not answer, nothing is saved either, and you can choose **Save without a test** (not for Stripe or Amazon SES).
 
 **Nobody can see a saved key again**, you included. The page shows only its last four characters. The **Client ID** of Google, the **App ID** of Facebook and the token of a Mapbox map are not secret, so the page shows them in full, with a **Copy** button.
 
@@ -91,7 +92,7 @@ A test version of the platform needs its own Google client and its own Facebook 
 
 ## Keys and on/off switches
 
-Saving a key moves no switch. Each service has its own. For ABN Lookup it is **Check ABNs automatically** in **Settings**, **Seller sign-up**. It is off until you turn it on. AI features have their switches in **Settings**, **AI Gateway**, and all of them are off today. An AI key also doesn't change the other conditions for using AI. The column **On or off** shows it. The two Mapbox services and Stripe have no switch: they say **Always on**.
+Saving a key moves no switch. Each service has its own. For ABN Lookup it is **Check ABNs automatically** in **Settings**, **Seller sign-up**. It is off until you turn it on. AI features have their switches in **Settings**, **AI Gateway**, and all of them are off today. An AI key also doesn't change the other conditions for using AI. The column **On or off** shows it. The two Mapbox services and Stripe have no switch: they say **Always on**. For Amazon SES it is **Send email through Amazon SES** in [Email sending](/admin/settings/email-sending/), off until you turn it on.
 
 Google and Facebook sign-in have their switches in **Settings**, **Buyer sign-in**:
 
@@ -205,7 +206,7 @@ Select **Replace key**, paste the new one and select **Test and save**. The key 
 
 You removed a key and learn later that it leaked? Select **Delete now** beside the previous key. A key that a developer set on the server cannot be deleted here: the panel stops using it, and a developer deletes it.
 
-Without a key the service does nothing, also when the switch is on. For ABN Lookup this means that reviewers check each ABN by hand. For Google and Facebook the button disappears from the site, and buyers log in with their email. The Mapbox maps are drawn without streets. Without Mapbox address search people type the whole address, and **Deliver to** has no search and no streets. Without the keys of a courier no order goes to it, and deliveries on their way are no longer updated. Without the keys of Stripe nobody can pay by card, and without those of Stripe webhooks payments are not confirmed.
+Without a key the service does nothing, also when the switch is on. For ABN Lookup this means that reviewers check each ABN by hand. For Google and Facebook the button disappears from the site, and buyers log in with their email. The Mapbox maps are drawn without streets. Without Mapbox address search people type the whole address, and **Deliver to** has no search and no streets. Without the keys of a courier no order goes to it, and deliveries on their way are no longer updated. Without the keys of Stripe nobody can pay by card, and without those of Stripe webhooks payments are not confirmed. Without a key for Amazon SES **no email goes out** while its switch is on: no sign-in codes, no password links and no order emails.
 
 If a key leaked, also cancel it at the service. For **Mondapac Intelligence**, ask the team that runs the model to cancel it. Deleting it here does not stop somebody else from using it.
 

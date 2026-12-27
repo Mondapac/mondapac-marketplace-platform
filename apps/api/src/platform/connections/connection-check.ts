@@ -54,7 +54,7 @@ export class ConnectionTester {
     private readonly fetchImpl: ConnectionFetch,
     private readonly markets: Pick<MarketRegistry, 'get'>,
     private readonly clock: Clock,
-    private readonly config: Pick<AppConfig, 'stripeAccountId'>,
+    private readonly config: Pick<AppConfig, 'stripeAccountId' | 'mailSes'>,
     private readonly timeoutMs: number = CONNECTION_CHECK_TIMEOUT_MS,
   ) {}
 
@@ -71,6 +71,7 @@ export class ConnectionTester {
         market: this.markets.get(marketId),
         now: this.clock.now(),
         stripeAccountId: this.config.stripeAccountId,
+        mailSes: this.config.mailSes,
       });
     } catch {
       outcome = 'no-answer';

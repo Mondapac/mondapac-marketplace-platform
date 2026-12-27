@@ -42,6 +42,14 @@ export function isCarrierWebhookPath(url: string | undefined): boolean {
   return CARRIER_WEBHOOK_PATH.test(path);
 }
 
+/** Where Amazon SNS brings the bounces and complaints of one Market: signed too, sent as text/plain. */
+const MAIL_EVENTS_PATH = /^\/notifications\/mail-events\/ses\/[A-Z][A-Z0-9_]{1,7}$/;
+
+/** True for a request that brings mail events, query string ignored. */
+export function isMailEventsPath(url: string | undefined): boolean {
+  return MAIL_EVENTS_PATH.test((url ?? '').split('?', 1)[0] ?? '');
+}
+
 /** A base64 photo of 4 MiB is 5.6 million characters; the rest is the JSON around it. */
 export const PRODUCT_IMAGE_BODY_LIMIT = '5800kb';
 /** One site logo picture of at most 2 MiB as base64 (about 2.8 MB), plus the closed body. */
@@ -673,11 +681,14 @@ export function configureApp(app: NestExpressApplication): void {
   // JSON only, at most 64 KiB, objects and arrays only. No CORS middleware until origins exist.
   // inflate: false - a compressed body is refused with 415, never decompressed (Hassan L1).
   // The Stripe webhook alone gets its body as raw bytes, because its signature is computed over
-  // the exact bytes (Phase 5 package 2); so does a carrier's status webhook (SHP-03). Same limit
+  // the exact bytes (Phase 5 package 2); so do a carrier's status webhook (SHP-03) and the mail events. Same limit
   // and no decompression; the JSON parser then skips that request, since this parser has already
   // read it.
   app.useBodyParser('raw', {
-    type: (request) => isStripeWebhookPath(request.url) || isCarrierWebhookPath(request.url),
+    type: (request) =>
+      isStripeWebhookPath(request.url) ||
+      isCarrierWebhookPath(request.url) ||
+      isMailEventsPath(request.url),
     limit: '64kb',
     inflate: false,
   });

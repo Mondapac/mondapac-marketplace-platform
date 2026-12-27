@@ -346,6 +346,13 @@ describe.each(TEST_MARKETS)('the Connections page in market %s', (code) => {
     }
   });
 
+  it('takes no key while the server lacks what the service needs, and says so on the page', async () => {
+    build({ service: { ...SERVICE, isServerReady: () => false } });
+    const blockedBy = 'settings.connection-server-not-ready';
+    expect(await row()).toMatchObject({ blockedBy });
+    expect(await draft({ guid: GUID(1), word: WORD })).toMatchObject(refused(blockedBy));
+  });
+
   it('refuses a draft and a command made against an older version', async () => {
     const made = await drafted({ guid: GUID(1), word: WORD });
     // Another admin's change comes in between and ends the draft.

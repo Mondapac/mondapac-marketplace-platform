@@ -51,6 +51,7 @@ describe.each(TEST_MARKET_IDS)('Stripe in market %s', (code) => {
         market: {} as MarketConfig,
         now: Temporal.Instant.from('2026-12-27T01:00:00Z'),
         stripeAccountId,
+        mailSes: null,
       },
     );
   };

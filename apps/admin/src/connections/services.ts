@@ -86,6 +86,11 @@ export const CONNECTION_SERVICES = [
     developerSwitch: true,
     providerUrl: 'https://developers.auspost.com.au/',
   },
+  {
+    code: 'amazon-ses',
+    switchHref: '/settings/email-sending#setting-mail-sending-ses',
+    providerUrl: 'https://console.aws.amazon.com/iam/home#/users',
+  },
 ] as const satisfies readonly ConnectionServiceInfo[];
 
 /** For texts that say where to cancel a key: `yes` for our own model server. */

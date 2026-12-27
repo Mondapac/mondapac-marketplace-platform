@@ -18,6 +18,15 @@ export interface ConnectionProblem {
   readonly text: string;
 }
 
+/** The settings a developer must set for this service first, by name; empty when it needs none. */
+export const serverSettingsOf = (
+  t: ReturnType<typeof useTranslations<'connections'>>,
+  service: string,
+): string => {
+  const key = `service.${service}.server-settings`;
+  return t.has(key) ? t(key) : '';
+};
+
 /** Words a failed call of one service; a signed-out admin goes to the sign-in page. */
 export function useConnectionProblem(
   connection: Pick<Connection, 'service' | 'fields' | 'mustAnswer'>,
@@ -36,6 +45,7 @@ export function useConnectionProblem(
       keys,
       service: t(`service.${service}.name`),
       minutes: waitMinutes(failure),
+      settings: serverSettingsOf(t, service),
     });
     const why = refusedWhyKey(code, service);
     return { code, text: sentences(text, why === null ? null : t(why)) };

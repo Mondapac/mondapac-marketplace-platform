@@ -519,3 +519,30 @@ model NotificationsOutbox {
   @@map("outbox")
   @@schema("notifications")
 }
+
+/// An address that gets no mail through Amazon SES: it bounced for good, or its owner marked a mail as
+/// spam (Connections PR 9). Holds a keyed one-way mark and never the address, an account or a mail id.
+model NotificationsMailBlock {
+  marketId            String    @map("market_id") @db.VarChar(8)
+  id                  String    @db.Uuid
+  tenantId            String    @map("tenant_id")
+  /// Which `MAIL_BLOCK_HMAC_KEY_K<n>` made the mark.
+  keyVersion          Int       @map("key_version") @db.SmallInt
+  /// HMAC-SHA-256 of the purpose, the Market and the normalised address.
+  addressMark         Bytes     @map("address_mark")
+  /// `bounce` or `complaint` (CHECK).
+  reason              String    @db.VarChar(16)
+  /// When Amazon told us last; an older event changes nothing.
+  lastEventAt         DateTime  @map("last_event_at") @db.Timestamptz(6)
+  /// Set when an admin lets mail go to the address again; a later event of a later mail blocks it anew.
+  releasedAt          DateTime? @map("released_at") @db.Timestamptz(6)
+  /// The admin who did (a plain id, no foreign key).
+  releasedByAccountId String?   @map("released_by_account_id") @db.Uuid
+  createdAt           DateTime  @map("created_at") @db.Timestamptz(6)
+
+  @@id([marketId, id])
+  @@unique([marketId, addressMark, reason])
+  @@index([marketId, lastEventAt])
+  @@map("mail_blocks")
+  @@schema("notifications")
+}

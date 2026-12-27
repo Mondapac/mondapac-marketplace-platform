@@ -51,6 +51,7 @@ import {
   type ConnectionField,
 } from './types.ts';
 import {
+  serverSettingsOf,
   useConnectionProblem,
   useConnectionValues,
   useFieldErrorText,
@@ -219,7 +220,10 @@ export function ConnectionPanel({
         ? t(`${words}.on-without-callback`)
         : waits
           ? t('account.waits')
-          : connection.inUse === 'always' || has || reason === 'starting'
+          : connection.inUse === 'always' ||
+              has ||
+              connection.blockedBy !== null ||
+              reason === 'starting'
             ? undefined
             : t(`${words}.on-without-key`);
   const { pinnedField, switchHref } = connectionService(connection.service) ?? {};
@@ -253,6 +257,7 @@ export function ConnectionPanel({
           {
             keys,
             service: name,
+            settings: serverSettingsOf(t, connection.service),
           },
         )}
       </Banner>

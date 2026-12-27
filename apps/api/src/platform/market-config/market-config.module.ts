@@ -5,6 +5,7 @@ import { APP_CONFIG } from '../config/config.module';
 import { BlockedContentScanSources } from '../content-filter/blocked-content-scan';
 import { ContentFilter } from '../content-filter/content-filter';
 import { LiveBlockedWords } from '../content-filter/live-blocked-words';
+import { LiveMailSendingSwitch } from '../mail/live-mail-sending-switch';
 import { LiveBusinessRegisterSwitch } from './business-register-switch';
 import { loadMarketConfigs } from './market-config';
 import { MarketRegistry } from './market-registry';
@@ -42,6 +43,8 @@ const SERVICE_AREA_CONFIG = Symbol('SERVICE_AREA_CONFIG');
       inject: [MarketRegistry],
       useFactory: (markets: MarketRegistry) => new LiveBusinessRegisterSwitch(markets),
     },
+    // Whether each Market's email goes out through Amazon SES: the same, asked by the mail adapter.
+    LiveMailSendingSwitch,
     // The sources of "Scan existing content" (phase 6): modules register theirs when built.
     { provide: BlockedContentScanSources, useFactory: () => new BlockedContentScanSources() },
     {
@@ -100,6 +103,7 @@ const SERVICE_AREA_CONFIG = Symbol('SERVICE_AREA_CONFIG');
     ContentFilter,
     LiveBlockedWords,
     LiveBusinessRegisterSwitch,
+    LiveMailSendingSwitch,
     BlockedContentScanSources,
   ],
 })

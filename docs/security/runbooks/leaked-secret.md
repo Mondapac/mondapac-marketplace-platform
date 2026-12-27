@@ -35,7 +35,8 @@ Names only, set as server environment secrets, never in the repository:
 | `GOOGLE_SIGN_IN_CLIENT_SECRET` | Buyer sign-in with Google | Google Cloud, Google Auth Platform, Clients: add a new secret, then delete the old one |
 | `FACEBOOK_SIGN_IN_APP_SECRET` | Buyer sign-in with Facebook | Meta for Developers, the app, App settings, Basic: Reset. Keep the App ID, or every Facebook link breaks |
 | `CONNECTION_KEY_FILE` (pilot), `CONNECTION_KEY_KMS_KEY_ARN` (stacks) | Opens every key saved in the panel | See "A key saved in the admin panel" |
-| Database credentials, session and encryption secrets, email and SMS provider keys | `<confirm env names in the deployment config; no host chosen yet>` | Provider or host secret store |
+| Database credentials, session and encryption secrets, SMS provider keys | `<confirm env names in the deployment config; no host chosen yet>` | Provider or host secret store |
+| Amazon SES access key; `MAIL_BLOCK_HMAC_KEY_K1` to `_K3` | Sends the site's email (kept only in Settings > Connections); marks of blocked addresses | [amazon-ses.md](amazon-ses.md): "A leaked access key", "The keys of the marks" |
 
 ## Human steps
 

@@ -11,6 +11,12 @@ import {
 } from '@mondapac/panel-server/signer';
 import { CONNECTION_SERVICES } from '../connections/services.ts';
 import { connectionPath, CONNECTIONS_PATH } from '../connections/types.ts';
+import {
+  BLOCKED_ADDRESS_PATH,
+  EMAIL_SENDING_PATH,
+  EMAIL_TEST_PATH,
+  RELEASE_ADDRESS_PATH,
+} from '../email-sending/types.ts';
 import type { PanelConfig, PanelHost } from './config.ts';
 
 /**
@@ -568,6 +574,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // The Connections page and the changes of each service it knows (settings; keys
     // settings.connections.view / .manage).
     CONNECTIONS_PATH,
+    // The switch of email through Amazon SES (settings; keys settings.connections.view / .manage).
+    EMAIL_SENDING_PATH,
     ...CONNECTION_SERVICES.map(({ code }) => connectionPath(code, 'history')),
     // The Buyer sign-in page (settings; keys settings.sign-in-methods.view / .manage).
     'settings/admin/sign-in-methods',
@@ -719,6 +727,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'settings/admin/business-details',
     // The Seller sign-up switch (settings; keys settings.seller-sign-up.view / .manage).
     'settings/admin/seller-sign-up',
+    // The switch of email through Amazon SES; a fresh two-step code (key settings.connections.manage).
+    EMAIL_SENDING_PATH,
     // The storefront Product listings tab (settings): every changed setting with its
     // `expectedVersion`, all or nothing; protected key settings.storefront-listing.manage.
     'settings/admin/storefront-listing',
@@ -770,6 +780,11 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
   ]),
   DELETE: new Set([]),
   POST: new Set([
+    // Email sending: a test to the admin's own address (protected key settings.connections.manage), and
+    // one blocked address looked up or released (protected key notifications.mail-block.manage).
+    EMAIL_TEST_PATH,
+    BLOCKED_ADDRESS_PATH,
+    RELEASE_ADDRESS_PATH,
     // A key of an outside service (settings; protected key settings.connections.manage): tested,
     // entered as a draft, brought back, taken away, its account confirmed. Each change but the test and the draft asks for a
     // fresh two-step code; a draft is put in force by its id (see ALLOWED_WITH_ID).

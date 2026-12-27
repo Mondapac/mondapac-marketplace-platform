@@ -207,6 +207,11 @@ import {
   type ConnectionStore,
 } from '../../platform/connections/connection-store';
 import { ConnectionVault } from '../../platform/connections/connection-vault';
+import { ViewMailSending } from './application/use-cases/view-mail-sending.use-case';
+import { ChangeMailSending } from './application/use-cases/change-mail-sending.use-case';
+import { FollowedMailSendingSwitch, MAIL_SENDING_CONNECTION } from './application/mail-sending';
+import { AdminEmailSendingController } from './presentation/email-sending.controller';
+import { LiveMailSendingSwitch } from '../../platform/mail/live-mail-sending-switch';
 import { LiveConnections } from '../../platform/connections/live-connections';
 import { seedBlockedWordsJob } from './presentation/jobs/seed-blocked-words.job';
 import { CachedBlockedWords } from './infrastructure/cached-blocked-words';
@@ -289,6 +294,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     AdminSettingsController,
     AdminTaxSettingsController,
     AdminConnectionsController,
+    AdminEmailSendingController,
     AdminBlockedWordsController,
     SellerSettingsController,
     PublicSettingsController,
@@ -503,6 +509,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         ConnectionTester,
         CONNECTION_TEST_LIMIT,
         LiveBusinessRegisterSwitch,
+        LiveMailSendingSwitch,
         APP_CONFIG,
         AI_GATEWAY_CONTROLS,
         AiModelChoices,
@@ -522,6 +529,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         tester: ConnectionTester,
         testLimit: ConnectionTestLimit,
         register: LiveBusinessRegisterSwitch,
+        mailSending: LiveMailSendingSwitch,
         config: AppConfig,
         ai: AiGatewayControls,
         choices: AiModelChoices,
@@ -548,6 +556,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
             ['claude-bedrock', reached('bedrock-mantle')],
             ['claude-anthropic', reached('anthropic-api')],
             ['mondapac-intelligence', reached('in-house-http')],
+            [MAIL_SENDING_CONNECTION, ({ market }) => mailSending.isOn(market.marketId)],
             ...[...connectionSwitches(markets, register)].map(
               ([service, isOn]): [string, ConnectionSwitch] => [
                 service,
@@ -557,6 +566,51 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           ]),
         });
       },
+    })),
+    {
+      provide: FollowedMailSendingSwitch,
+      inject: [
+        UNIT_OF_WORK,
+        MARKET_SETTING_REPOSITORY,
+        LiveMailSendingSwitch,
+        HostedMarketContexts,
+      ],
+      useFactory: (
+        unitOfWork: SettingsDependencies['unitOfWork'],
+        settings: SettingsDependencies['settings'],
+        live: LiveMailSendingSwitch,
+        hosted: HostedMarketContexts,
+      ) =>
+        new FollowedMailSendingSwitch(
+          { unitOfWork, settings },
+          live,
+          hosted,
+          new Logger(FollowedMailSendingSwitch.name),
+        ),
+    },
+    ...[ViewMailSending, ChangeMailSending].map((type): FactoryProvider => ({
+      provide: type,
+      inject: [
+        USE_CASE_GATE,
+        CONNECTION_STORE,
+        LiveConnections,
+        APP_CONFIG,
+        FollowedMailSendingSwitch,
+        ...PORTS.map(([, token]) => token),
+      ],
+      useFactory: (
+        gate: UseCaseGate,
+        store: ConnectionStore,
+        live: LiveConnections,
+        config: AppConfig,
+        followed: FollowedMailSendingSwitch,
+        ...values: unknown[]
+      ) =>
+        new type(gate, {
+          settings: dependenciesOf(values),
+          ...{ store, live, isServerReady: config.mailSes !== null },
+          followed: (market) => followed.follow(market),
+        }),
     })),
     {
       provide: EraseExpiredConnections,

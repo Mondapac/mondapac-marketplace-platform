@@ -286,6 +286,7 @@ export const CONNECTION_SERVICE_CODES = [
   'zoom2u',
   'doordash-drive',
   'auspost',
+  'amazon-ses',
 ] as const;
 export const CONNECTION_ACTION_CODES = [
   'saved',
@@ -507,6 +508,17 @@ export const ADMIN_OFFER_QUEUE_BACKLOG = 'admin.offer-queue-backlog';
  */
 export const ADMIN_PUSH_DELIVERY_FAILING = 'admin.push-delivery-failing';
 
+/**
+ * Something is wrong with the email through Amazon SES (Connections PR 9), at most once an hour each:
+ * - `staff-address`: a mail to one of our own people bounced or was marked as spam;
+ * - `account-list`: Amazon's own list of the account stopped a mail, so it must be switched off there;
+ * - `events-stopped`: Amazon was told to send us no more bounces and complaints.
+ * No address and no person.
+ */
+export const ADMIN_MAIL_DELIVERY_PROBLEM = 'admin.mail-delivery-problem';
+export const MAIL_DELIVERY_PROBLEMS = ['staff-address', 'account-list', 'events-stopped'] as const;
+export type MailDeliveryProblem = (typeof MAIL_DELIVERY_PROBLEMS)[number];
+
 export const PLATFORM_IMPORT_OUTCOMES = ['completed', 'stopped'] as const;
 export const CERTIFICATE_SUBMISSIONS = ['initial', 'resubmission', 'renewal'] as const;
 export const SELLER_FILE_KINDS = ['onboarding', 'identity-change'] as const;
@@ -569,6 +581,7 @@ export type AdminNoticeKind =
   | typeof ADMIN_ORDER_CREDIT_STUCK
   | typeof ADMIN_OFFER_QUEUE_BACKLOG
   | typeof ADMIN_PUSH_DELIVERY_FAILING
+  | typeof ADMIN_MAIL_DELIVERY_PROBLEM
   | typeof ADMIN_MAIL_TEXT_CHANGED
   | typeof ADMIN_CONNECTION_CHANGED
   | AdminSystemRequestOverdueKind;
@@ -596,6 +609,7 @@ export const ADMIN_NOTICE_KINDS: readonly AdminNoticeKind[] = [
   ADMIN_ORDER_CREDIT_STUCK,
   ADMIN_OFFER_QUEUE_BACKLOG,
   ADMIN_PUSH_DELIVERY_FAILING,
+  ADMIN_MAIL_DELIVERY_PROBLEM,
   ADMIN_MAIL_TEXT_CHANGED,
   ADMIN_CONNECTION_CHANGED,
   ...SYSTEM_REQUEST_AREAS.map((area) => ADMIN_SYSTEM_REQUEST_OVERDUE_KINDS[area]),
@@ -773,6 +787,7 @@ const PARAM_SHAPES: Readonly<
     ids: [],
     enums: { service: PUSH_SERVICES, reason: PUSH_DELIVERY_REASONS },
   },
+  [ADMIN_MAIL_DELIVERY_PROBLEM]: { ids: [], enums: { problem: MAIL_DELIVERY_PROBLEMS } },
 };
 
 /**
