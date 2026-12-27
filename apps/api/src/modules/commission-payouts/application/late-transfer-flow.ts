@@ -9,7 +9,7 @@ import type { PayoutDependencies } from './payout-dependencies';
 import { settlementOf } from './payout-planning';
 import type { TransferEventFailure, TransferEventOutcome } from './transfer-event';
 
-// A transfer that no payout owns (accounting 1.2; docs/design/domain/commission-payouts.md 4.14).
+// A transfer that no payout owns (accounting 1.2; docs/design/domain/commission-payouts.md 4.11a).
 // payments fences a send whose answer never came, and the payout ends as NOT_SENT: its seller
 // orders are free and are paid again. When the transfer turns out to have been made after all, the
 // seller has that money twice. The payout stays NOT_SENT; the transfer is posted to the journal as
