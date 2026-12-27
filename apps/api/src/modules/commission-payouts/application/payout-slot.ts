@@ -7,7 +7,7 @@ import type { PayoutDependencies } from './payout-dependencies';
 import type { PayoutCursor } from './ports/payout-cursor.repository';
 
 // Which slot of a seller waits for a payout. The run and the seller's own page both ask here, so the
-// page never shows other terms or another reason than the run will use.
+// page shows the terms the run will use. Only the run also asks payments about lost transfers.
 
 /**
  * The slot the seller's newest payout was for, when that payout ended unpaid and left it open

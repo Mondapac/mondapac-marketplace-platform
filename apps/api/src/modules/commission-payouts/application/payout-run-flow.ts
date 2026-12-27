@@ -910,7 +910,8 @@ async function remake(
   // The terms it was made with: they were right for its slot, and an admin decides in any case.
   const terms = {
     minimumMinor: voided.minimum,
-    approvalMode: voided.approvalMode,
+    // The reason an admin was asked stays; that one is asked follows from `byAdmin` below.
+    approvalMode: voided.approvalReason === 'terms' ? ('MANUAL' as const) : ('AUTO' as const),
     firstPayoutManual: voided.approvalReason === 'first-payout',
   };
   const plan = await planSeller(
