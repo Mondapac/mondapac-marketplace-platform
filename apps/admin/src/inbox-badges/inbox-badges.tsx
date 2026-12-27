@@ -31,7 +31,7 @@ const FOCUS_GAP_MS = 10_000;
 
 /**
  * Keeps the counters of the Inbox menu items fresh (seller requests, certification, catalogue
- * requests, pricing, offer reviews, diet reviews): when the shell loads, when the window gets focus and then
+ * requests, pricing, offer reviews, diet reviews) and of Orders, Shipments and Accounting: when the shell loads, when the window gets focus and then
  * every 60 seconds while the tab is visible. Each read is made only when the session holds the
  * key of its queue, and a failed read clears that item's badge: the menu never shows an error.
  * System requests keep their own badge (system-requests/nav-badge.tsx).
@@ -71,7 +71,10 @@ export function InboxNavBadges({
               label:
                 source === 'work-queue'
                   ? words.current('queues', { count: badge.count })
-                  : words.current('label', { waiting: badge.count, overdue: badge.overdue }),
+                  : words.current(source === 'disputes' ? 'disputes' : 'label', {
+                      waiting: badge.count,
+                      overdue: badge.overdue,
+                    }),
             },
       );
     };
