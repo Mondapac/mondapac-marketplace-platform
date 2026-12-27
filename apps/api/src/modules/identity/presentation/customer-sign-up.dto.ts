@@ -1,6 +1,8 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { EMAIL_CODE_SOURCES, type EmailCodeSource } from '../domain/email-sign-in-code';
 import { SIGN_UP_ARMS, type SignUpArm } from '../domain/sign-up-source';
+import { PAGE_LANGUAGES, type PageLanguage } from '../domain/page-language';
+import { PAGE_LANGUAGE_DESCRIPTION } from './page-language.request';
 
 /** The body of a customer sign-up (identity design 6.5, 6.7; `ux.md` A2: email and password). */
 export class CustomerSignUpRequest {
@@ -35,6 +37,9 @@ export class CustomerSignUpRequest {
     description: 'The browser’s group of the sign-up popup’s comparison test; absent when in none',
   })
   arm?: SignUpArm;
+
+  @ApiPropertyOptional({ enum: PAGE_LANGUAGES, description: PAGE_LANGUAGE_DESCRIPTION })
+  language?: PageLanguage;
 }
 
 /** The answer for every address, whether or not it already has an account (AC 21). */

@@ -23,7 +23,7 @@ import {
 } from '../src/platform/mail/texts/mail-registry';
 import { loadMarketConfigs } from '../src/platform/market-config/market-config';
 import { MarketRegistry } from '../src/platform/market-config/market-registry';
-import { NO_EDITED_MAIL_TEXTS } from './support/mail-texts';
+import { NO_EDITED_MAIL_TEXTS, NO_MAIL_TRANSLATIONS } from './support/mail-texts';
 import {
   TEST_LOCALE_CONFIG_DIRS,
   TEST_MARKET_CONFIG_DIRS,
@@ -39,6 +39,7 @@ const composer = new CatalogueMailComposer(
   new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS)),
   loadLocaleCatalogues(TEST_LOCALE_CONFIG_DIRS),
   NO_EDITED_MAIL_TEXTS,
+  NO_MAIL_TRANSLATIONS,
 );
 
 const link = { url: `${PANEL}/page#ml1_TOKEN`, lifetimeMinutes: 1440 } as const;

@@ -1,3 +1,4 @@
+import { PLATFORM_DISCOUNT_TAX_RULE } from './application/ports/platform-discount-tax-rule';
 import { Module, type FactoryProvider, type InjectionToken } from '@nestjs/common';
 import { SubjectRateLimits } from '../../platform/rate-limit/subject-rate-limits';
 import { registerEvents } from '../../platform/events/event-catalogue';
@@ -430,6 +431,7 @@ const PORTS: readonly [keyof OrderingDependencies, InjectionToken][] = [
   ['commissionRewards', COMMISSION_PAYOUTS_REWARDS_FACADE],
   ['tax', TAX_FACADE],
   ['taxCategories', ORDER_TAX_CATEGORIES],
+  ['platformDiscountTax', PLATFORM_DISCOUNT_TAX_RULE],
   ['products', ORDER_PRODUCTS],
   ['promotions', PROMOTIONS_FACADE],
   ['wallet', WALLET_FACADE],

@@ -20,6 +20,10 @@ import {
   ONE_TIME_LINK_REPOSITORY,
   type OneTimeLinkRepository,
 } from '../../application/ports/one-time-link.repository';
+import {
+  MAIL_TRANSLATIONS,
+  type MailTranslations,
+} from '../../../../platform/languages/mail-translations';
 import { CatalogueMailComposer } from '../mail/mail-catalogue';
 import { MarketConfigIdentityPolicy } from '../market-config-identity-policy';
 import { PrismaOneTimeLinkRepository } from './prisma-one-time-link.repository';
@@ -49,11 +53,13 @@ export const linkProviders: readonly FactoryProvider[] = [
   },
   {
     provide: IDENTITY_MAIL_COMPOSER,
-    inject: [MarketRegistry, LocaleCatalogues, MAIL_TEXTS],
+    inject: [MarketRegistry, LocaleCatalogues, MAIL_TEXTS, MAIL_TRANSLATIONS],
     useFactory: (
       markets: MarketRegistry,
       catalogues: LocaleCatalogues,
       mailTexts: MailTextsReader,
-    ): IdentityMailComposer => new CatalogueMailComposer(markets, catalogues, mailTexts),
+      translations: MailTranslations,
+    ): IdentityMailComposer =>
+      new CatalogueMailComposer(markets, catalogues, mailTexts, translations),
   },
 ];

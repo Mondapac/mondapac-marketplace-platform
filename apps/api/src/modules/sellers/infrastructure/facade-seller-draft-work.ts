@@ -1,7 +1,7 @@
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import type { DraftWork, SellerDraftWork } from '../application/ports/abandoned-applications';
 
-/** What `catalog` and `pricing` offer for the purge: each the same one question. */
+/** What `catalog`, `pricing` and `certification` offer for the purge: each the same one question. */
 export interface SellerDraftWorkFacade {
   sellerDraftWork(
     context: CallContext,

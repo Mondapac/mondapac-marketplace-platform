@@ -4,10 +4,13 @@ export const VIEW_PERMISSION = 'commission-payouts.dispute.view';
 export const ATTRIBUTE_PERMISSION = 'commission-payouts.dispute.attribute';
 
 /**
- * Where a case is opened in Stripe's Dashboard. Test mode only for now: the live base is chosen
- * when the platform goes live. The base is the one place to change.
+ * Where a case is opened in Stripe's Dashboard. Stripe keeps live and test cases on separate pages;
+ * the API says which mode the platform runs in (`providerMode`).
  */
-export const STRIPE_DASHBOARD_DISPUTES = 'https://dashboard.stripe.com/test/disputes/';
+export const stripeDisputeHref = (
+  detail: Pick<DisputeDetail, 'providerDisputeId' | 'providerMode'>,
+): string =>
+  `https://dashboard.stripe.com/${detail.providerMode === 'live' ? '' : 'test/'}disputes/${encodeURIComponent(detail.providerDisputeId)}`;
 
 export const BUCKETS = [
   'needs-response',
@@ -86,6 +89,8 @@ export interface DisputeDetail {
   readonly orderId: string;
   readonly orderReference: string | null;
   readonly providerDisputeId: string;
+  /** The mode of Stripe the platform runs in; an API from before accounting PR 0.3 sends none. */
+  readonly providerMode?: 'test' | 'live';
   readonly amount: DisputeMoney;
   readonly status: string;
   readonly inquiry: boolean;

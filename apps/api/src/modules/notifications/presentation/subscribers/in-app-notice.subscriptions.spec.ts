@@ -13,6 +13,7 @@ import {
   ADMIN_ASSISTANT_SPEND_CAP_NOTICE_SUBSCRIBER,
   ADMIN_AI_IN_HOUSE_ROLLBACK_NOTICE_SUBSCRIBER,
   ADMIN_LANGUAGE_TURNED_OFF_NOTICE_SUBSCRIBER,
+  ADMIN_LAW_RULE_RISK_NOTICE_SUBSCRIBER,
   ADMIN_PAGE_SCHEDULE_NOTICE_SUBSCRIBER,
   inAppNoticeSubscriptions,
   SELLER_NOTICE_SUBSCRIBERS,
@@ -307,6 +308,30 @@ describe('the in-house rollback notice subscription (G6e2)', () => {
     expect(found).toHaveLength(1);
     await found[0]!.handle({ payload: { language: 'fa' } } as never, delivery, context);
     expect(items).toEqual([{ kind: 'admin.language-turned-off', language: 'fa' }]);
+  });
+
+  it('turns a risky law rule change into one admin notice carrying the rule and the decision only', async () => {
+    const items: unknown[] = [];
+    const all = inAppNoticeSubscriptions(
+      {} as RecordSellerOrderNotices,
+      {
+        execute: (_context: unknown, input: { item: unknown }) => {
+          items.push(input.item);
+          return Promise.resolve(ok({ code: 'notices.recorded', notices: 1 }));
+        },
+      } as unknown as RecordAdminReviewNotice,
+      {} as RecordSellerNotice,
+    );
+    const found = all.filter((item) => item.name === ADMIN_LAW_RULE_RISK_NOTICE_SUBSCRIBER);
+    expect(found).toHaveLength(1);
+    await found[0]!.handle(
+      { payload: { rule: 'tax-year', decision: 'cancelled' } } as never,
+      delivery,
+      context,
+    );
+    expect(items).toEqual([
+      { kind: 'admin.law-rule-risk', rule: 'tax-year', decision: 'cancelled' },
+    ]);
   });
 
   it('turns a page schedule alert into one admin notice: the page id and the alert only', async () => {

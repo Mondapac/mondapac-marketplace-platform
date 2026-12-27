@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-law-rules-second-admin",
+  "area": "admin",
+  "title": "A second step for law and tax rules",
+  "desc": "While \"Second admin required\" is on, no law or tax rule can be scheduled, and no change whose cancellation takes something away can be cancelled, because the page has no step for another admin. Let another admin see and approve the change.",
+  "src": "ADR-0076 decision 2.3",
+  "date": "2026-12-26",
+  "trig": "Before \"Second admin required\" is turned on",
+  "prio": "پایین",
+  "status": "موکول"
+}

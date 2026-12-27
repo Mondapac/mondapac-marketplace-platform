@@ -46,6 +46,7 @@ import { LANGUAGES_LANGUAGE_MANAGE } from '../../languages';
 import { STOREFRONT_PAGE_PUBLISH, STOREFRONT_SLIDE_EDIT } from '../../storefront';
 import {
   SETTINGS_AI_MODELS_MANAGE,
+  SETTINGS_LAW_RULES_MANAGE,
   SETTINGS_ORDER_ACCEPTANCE_VIEW,
   SETTINGS_ORDER_ALERTS_VIEW,
   SETTINGS_SIGN_IN_METHODS_VIEW,
@@ -63,11 +64,13 @@ import {
   ADMIN_ASSISTANT_SPEND_CAP_REACHED,
   ADMIN_AI_IN_HOUSE_ROLLED_BACK,
   ADMIN_LANGUAGE_TURNED_OFF,
+  ADMIN_LAW_RULE_RISK,
   ADMIN_PAGE_SCHEDULE_ALERT,
   ADMIN_CAMPAIGN_BUDGET_ALERT,
   ADMIN_MAIL_TEXT_CHANGED,
   ADMIN_ORDER_CREDIT_STUCK,
   ADMIN_WALLET_BOOKS_MISMATCH,
+  ADMIN_WALLET_LIMIT_CHANGED,
   ADMIN_EMAIL_CODE_CAP,
   ADMIN_CANCELS_HELD,
   ADMIN_SLIDER_ALERT,
@@ -309,6 +312,11 @@ const ADMIN_KIND_ACCESS: Readonly<Record<AdminNoticeKind, AccessDeclaration>> = 
     name: 'notifications.see-admin-language-turned-off-notices',
     rule: { kind: 'permissions', allOf: [LANGUAGES_LANGUAGE_MANAGE.key] },
   },
+  // The admins who may cancel a change of a law and tax rule see at once that a risky one waits.
+  [ADMIN_LAW_RULE_RISK]: {
+    name: 'notifications.see-admin-law-rule-risk-notices',
+    rule: { kind: 'permissions', allOf: [SETTINGS_LAW_RULES_MANAGE.key] },
+  },
   // The admins who edit slides see that a slider buyers see needs them (slider PR 4.2).
   [ADMIN_SLIDER_ALERT]: {
     name: 'notifications.see-admin-slider-alert-notices',
@@ -326,6 +334,11 @@ const ADMIN_KIND_ACCESS: Readonly<Record<AdminNoticeKind, AccessDeclaration>> = 
   // The admins who see the wallet switch of the Market see that its books disagree.
   [ADMIN_WALLET_BOOKS_MISMATCH]: {
     name: 'notifications.see-admin-wallet-books-notices',
+    rule: { kind: 'permissions', allOf: [WALLET_SETTINGS_VIEW.key] },
+  },
+  // The admins who see the wallet's numbers see that one changes (commission and money settings, PR 6).
+  [ADMIN_WALLET_LIMIT_CHANGED]: {
+    name: 'notifications.see-admin-wallet-limit-notices',
     rule: { kind: 'permissions', allOf: [WALLET_SETTINGS_VIEW.key] },
   },
   // The admins who see how buyers log in see that the emailed codes run out.
