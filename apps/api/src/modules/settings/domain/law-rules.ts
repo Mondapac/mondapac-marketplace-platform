@@ -37,6 +37,11 @@ export interface LawRuleValues extends RetentionRuleValues {
    * orders: each order keeps the answer it was placed under.
    */
   readonly 'platform-discount-tax': { readonly taxableAmount: 'does-not-reduce' | 'reduces' };
+  /**
+   * Whether the tax on Mondapac's commission is added to the commission or is inside it. It counts for
+   * new orders, once Mondapac is registered: each order keeps the answer it was placed under.
+   */
+  readonly 'commission-tax': { readonly commissionTax: 'on-top' | 'included' };
   /** An earlier price may be shown only when the unit really sold at it on enough days. */
   readonly 'was-price': {
     /** How many days back the sales are counted. */
@@ -58,7 +63,7 @@ export interface LawRuleValues extends RetentionRuleValues {
 }
 export type LawRule = keyof LawRuleValues;
 /** Every option of every choice: a list of its own, because the audit needs it literal. */
-export const LAW_RULE_OPTIONS = ['does-not-reduce', 'reduces'] as const;
+export const LAW_RULE_OPTIONS = ['does-not-reduce', 'reduces', 'on-top', 'included'] as const;
 export type LawRuleOption = (typeof LAW_RULE_OPTIONS)[number];
 /** The values of a rule whose name is only known at run time. */
 export type AnyLawRuleValues = Readonly<Record<string, number | LawRuleOption>>;
@@ -206,6 +211,13 @@ export const LAW_RULES: Readonly<Record<LawRule, LawRuleDefinition>> = {
     mostNoticeHours: RISKY_NOTICE_HOURS,
     cancelFree: true,
   },
+  'commission-tax': {
+    fields: [{ name: 'commissionTax', options: ['on-top', 'included'] }],
+    // It changes what every seller is paid, and an order placed under a mistake keeps it.
+    noticeHours: () => RISKY_NOTICE_HOURS,
+    mostNoticeHours: RISKY_NOTICE_HOURS,
+    cancelFree: true,
+  },
   'was-price': {
     fields: [
       // The history of prices answers for 366 days at most.
@@ -268,6 +280,7 @@ export const LAW_RULE_NAMES = [
   'behaviour',
   'diet-reports',
   'platform-discount-tax',
+  'commission-tax',
   'was-price',
   'marketing-mail',
   'points-notice',

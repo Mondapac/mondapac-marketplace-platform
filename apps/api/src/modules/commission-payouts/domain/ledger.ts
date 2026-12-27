@@ -21,8 +21,8 @@ import type { Id, Money, Temporal } from '@mondapac/shared-kernel';
  *
  * `commission-tax` (debit) is the tax on the platform's own commission, added on top of it, and
  * `refund-commission-tax` (credit) what a refund gives back of it (ADR-0073 decision 7): at most
- * one row per commission row, with the tax rate and the commission it applies to. Read everywhere,
- * written nowhere yet ({@link READ_ONLY_KINDS}).
+ * one row per commission row, with the tax rate and the commission it applies to. Only an order that
+ * froze the tax when it was placed has them.
  *
  * `seller-points` (debit, ADR-0081) is what a seller pays the platform for the extra points it gave a
  * buyer, once they are final; `seller-points-tax` (debit) the tax on top of it, with the tax rate and
@@ -65,20 +65,6 @@ export const LEDGER_KINDS: readonly LedgerKind[] = [
   'refund-seller-points',
   'refund-seller-points-tax',
 ];
-
-/**
- * The kinds the ledger reads but nothing may write yet (ADR-0073 decision 11): the tax on the
- * commission waits for the tax adviser's answer. The slice that writes them empties this list.
- */
-export const READ_ONLY_KINDS: readonly LedgerKind[] = ['commission-tax', 'refund-commission-tax'];
-
-/** Refuses a row of a {@link READ_ONLY_KINDS} kind before anything is written (a programming error). */
-export function assertWritable(entries: readonly Pick<LedgerEntry, 'kind'>[]): void {
-  const refused = entries.find((entry) => READ_ONLY_KINDS.includes(entry.kind));
-  if (refused !== undefined) {
-    throw new RangeError(`commission-payouts: nothing writes a ${refused.kind} row yet (ADR-0073)`);
-  }
-}
 
 /** The kinds written when a seller order is paid; they carry no source id. */
 export const ORIGINAL_KINDS: readonly LedgerKind[] = [

@@ -13,6 +13,7 @@ import {
 import { useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
 import { callApi, type ApiFailure } from '../api/client.ts';
+import { commissionRows } from '../price/commission-rows.ts';
 import { minorOf } from '../price/money.ts';
 import { useCampaignWords } from './campaign-terms.tsx';
 import { pricedUnitsOf, useCampaignOffers, type PricedUnit } from './own-units.ts';
@@ -223,10 +224,10 @@ export function PayoutSampleCard({
               rows={[
                 { label: t('row.price'), value: money(sale.priceMinor) },
                 { label: t('row.you-pay'), value: minus(sale.sellerFundedMinor) },
-                {
-                  label: t('row.commission', { rate: percent(sale.commissionRateBps) }),
-                  value: minus(sale.commissionMinor),
-                },
+                ...commissionRows(sale).map((row) => ({
+                  label: t(`row.${row.key}`, { rate: percent(row.rateBps) }),
+                  value: minus(row.minor),
+                })),
                 {
                   label: t('row.receive'),
                   value: money(sale.sellerReceivesMinor),

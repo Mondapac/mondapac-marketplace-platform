@@ -79,16 +79,22 @@ function totalItems(
   const disputes = BigInt(totals.disputeDebits) - BigInt(totals.disputeReinstated);
   const { commissionTax = '0', refundedCommissionTax = '0' } = totals;
   const { sellerPoints = '0', sellerPointsTax = '0' } = totals;
+  // Beside the commission it belongs to, and only once there is any.
+  const taxed = commissionTax !== '0' || refundedCommissionTax !== '0';
+  const tax = (id: 'commission-tax' | 'refunded-commission-tax', amount: string) =>
+    taxed ? [{ id, label: t(`totals.${id}`), value: money(amount) }] : [];
   return [
     { id: 'sales', label: t('totals.sales'), value: money(totals.sales) },
     { id: 'shipping', label: t('totals.shipping'), value: money(totals.shipping) },
     { id: 'commission', label: t('totals.commission'), value: money(totals.commission) },
+    ...tax('commission-tax', commissionTax),
     { id: 'refunds', label: t('totals.refunds'), value: money(refunds.toString()) },
     {
       id: 'refunded-commission',
       label: t('totals.refunded-commission'),
       value: money(totals.refundedCommission),
     },
+    ...tax('refunded-commission-tax', refundedCommissionTax),
     ...(totals.disputeDebits === '0' && totals.disputeReinstated === '0'
       ? []
       : [{ id: 'disputes', label: t('totals.disputes'), value: money(disputes.toString()) }]),
@@ -99,20 +105,6 @@ function totalItems(
             id: 'seller-cashback',
             label: t('totals.seller-cashback'),
             value: money(totals.sellerCashback),
-          },
-        ]),
-    ...(commissionTax === '0' && refundedCommissionTax === '0'
-      ? []
-      : [
-          {
-            id: 'commission-tax',
-            label: t('totals.commission-tax'),
-            value: money(commissionTax),
-          },
-          {
-            id: 'refunded-commission-tax',
-            label: t('totals.refunded-commission-tax'),
-            value: money(refundedCommissionTax),
           },
         ]),
     ...(sellerPoints === '0' && sellerPointsTax === '0'

@@ -30,6 +30,7 @@ export type LawRuleCode =
   | 'invoice-limits'
   | 'tax-year'
   | 'platform-discount-tax'
+  | 'commission-tax'
   | 'was-price'
   | 'marketing-mail'
   | 'points-notice'

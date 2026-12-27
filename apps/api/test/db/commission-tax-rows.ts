@@ -4,7 +4,7 @@ import type { LedgerEntry } from '../../src/modules/commission-payouts/domain/le
 
 /**
  * Puts the tax rows of a commission into the seller ledger with plain SQL (ADR-0073 decision 11):
- * the readers are tested on real rows, while the application itself cannot write either kind.
+ * a reader's test needs a row without the whole posting it belongs to.
  */
 export async function insertCommissionTaxRows(
   sql: Client,

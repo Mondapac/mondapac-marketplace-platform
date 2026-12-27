@@ -72,6 +72,11 @@ describe('the law and tax rules', () => {
         { path: 'values.taxableAmount', code: 'value' },
       ]);
     }
+    for (const commissionTax of ['on-top', 'included'] as const) {
+      expect(lawRuleValues('commission-tax', { commissionTax })).toEqual({ commissionTax });
+    }
+    // An option of another rule is none of this one's.
+    expect(lawRuleValues('commission-tax', { commissionTax: 'reduces' })).toBeNull();
   });
 
   it('asks notice of a change that takes something away, or that orders keep', () => {
@@ -99,6 +104,11 @@ describe('the law and tax rules', () => {
     expect(discount({ taxableAmount: 'does-not-reduce' }, 'reduces')).toBe(RISKY_NOTICE_HOURS);
     expect(discount({ taxableAmount: 'reduces' }, 'does-not-reduce')).toBe(RISKY_NOTICE_HOURS);
     expect(discount(null, 'reduces')).toBe(RISKY_NOTICE_HOURS);
+    const commission = (before: AnyLawRuleValues | null, commissionTax: LawRuleOption) =>
+      LAW_RULES['commission-tax'].noticeHours(before, { commissionTax });
+    expect(commission({ commissionTax: 'on-top' }, 'included')).toBe(RISKY_NOTICE_HOURS);
+    expect(commission({ commissionTax: 'included' }, 'on-top')).toBe(RISKY_NOTICE_HOURS);
+    expect(commission(null, 'on-top')).toBe(RISKY_NOTICE_HOURS);
   });
 
   it('takes the limits of consumers only when they fit together', () => {

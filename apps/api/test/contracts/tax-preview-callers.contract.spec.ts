@@ -81,6 +81,13 @@ describe("who may read Mondapac's own tax status (ADR-0073 decision 6)", () => {
     ]);
   });
 
+  it("is the seller ledger's adapter only, for the tax on the commission (decision 7)", () => {
+    expect(outside(/COMMISSION_TAX_FACADE|commission-tax\.contract/)).toEqual([
+      'modules/commission-payouts/infrastructure/commission-payouts-providers.ts',
+      'modules/commission-payouts/infrastructure/facade-commission-tax.ts',
+    ]);
+  });
+
   it('asks one module of ordering for the number of placed orders', () => {
     expect(outside(/\bTAX_PLACED_ORDERS\b/)).toEqual([
       'modules/ordering/placed-orders-binding.module.ts',

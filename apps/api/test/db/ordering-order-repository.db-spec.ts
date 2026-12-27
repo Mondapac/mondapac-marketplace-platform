@@ -1131,6 +1131,49 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
     ).rejects.toMatchObject({ code: CHECK });
   });
 
+  it('keeps the tax on the commission as placed, whole and only of a registered Mondapac', async () => {
+    const registered = () => ({
+      ...newOrder(),
+      platformRegistered: true,
+      platformRegistrationPeriodId: ids.next<'TaxOwnRegistration'>(),
+    });
+    for (const commissionTax of [
+      { rateBps: 1000, method: 'on-top' as const },
+      { rateBps: 0, method: 'included' as const },
+    ]) {
+      const order: OrderState = { ...registered(), commissionTax };
+      await value(market, () => repository.insert(market, order));
+      expect(await value(market, () => repository.findById(market, order.id))).toEqual(order);
+    }
+    const plain = registered();
+    await value(market, () => repository.insert(market, plain));
+    expect(
+      (await value(market, () => repository.findById(market, plain.id)))?.commissionTax,
+    ).toBeUndefined();
+    const refused = (client: Client, set: string, id: string) =>
+      client.query(`UPDATE ordering.orders SET ${set} WHERE id = $1`, [id]).then(
+        () => 'allowed',
+        (error: { code?: string }) => error.code,
+      );
+    const both = (rateBps: number, method: string) =>
+      `commission_tax_rate_bps = ${rateBps}, commission_tax_method = '${method}'`;
+    for (const set of [
+      'commission_tax_rate_bps = 1000',
+      "commission_tax_method = 'on-top'",
+      both(1000, 'other'),
+      both(-1, 'on-top'),
+      both(5001, 'on-top'),
+    ]) {
+      expect(await refused(owner, set, plain.id)).toBe(CHECK);
+    }
+    // Never on an order placed while Mondapac was not registered, or unknown.
+    const unknown = newOrder();
+    await value(market, () => repository.insert(market, unknown));
+    expect(await refused(owner, both(1000, 'on-top'), unknown.id)).toBe(CHECK);
+    // The application cannot add one to a placed order.
+    expect(await refused(sql, both(1000, 'on-top'), plain.id)).toBe('42501');
+  });
+
   it("lists the Market's expired unpaid orders for the safety sweep, oldest expiry first (package T2)", async () => {
     // Older than any other order of the file, so they lead the list.
     const at = T0.subtract({ hours: 24 * 300 });
@@ -1621,6 +1664,22 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
 
     expect(after.some((r) => r.sellerOrder.id === seller.id)).toBe(false);
     expect(read?.sellerOrder.inventoryRecordedAt?.toString()).toBe(T0.add({ hours: 2 }).toString());
+  });
+
+  it('hands the frozen tax on the commission to the ledger, and null without one', async () => {
+    const paid = await paidOrder();
+    const seller = paid.sellerOrders[0]!;
+    const terms = async () => {
+      const queued = await value(market, () => repository.findUnrecordedLedger(market, 500));
+      return queued.find((r) => r.sellerOrder.id === seller.id)?.commissionTax;
+    };
+    expect(await terms()).toBeNull();
+    await owner.query(
+      `UPDATE ordering.orders SET platform_registered = true, platform_registration_period_id = $2,
+         commission_tax_rate_bps = 1000, commission_tax_method = 'included' WHERE id = $1`,
+      [paid.id, ids.next()],
+    );
+    expect(await terms()).toEqual({ rateBps: 1000, method: 'included' });
   });
 
   it('queues paid seller orders for the ledger once and marks them recorded', async () => {

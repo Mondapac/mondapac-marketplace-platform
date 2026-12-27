@@ -1,7 +1,7 @@
 ---
 title: Law and tax rules
 description: Change a number that a law or the tax adviser sets, from a day you choose, without a new release.
-reviewed: 2026-12-26
+reviewed: 2026-12-27
 covers:
   - admin:/settings/tax/rules
 sources:
@@ -33,6 +33,7 @@ Some numbers are not ours to choose: a law or the tax adviser sets them. They st
 | **How long browsing history is kept** | How long we keep what a buyer looked at and searched: months for signed-in buyers, days for guests | Yes |
 | **How long reports of a wrong diet label are kept** | How many years we keep what buyers reported about a diet label | Yes |
 | **GST when Mondapac pays a discount** | Whether the seller's sale is taxed on the price before or after Mondapac's discount | Not yet for real orders. Discounts that Mondapac pays stay closed until the tax adviser has answered the last questions |
+| **GST on commission** | Whether GST is added to the commission a seller pays, or is inside it | Off by default. It starts with the first order placed while Mondapac is registered for GST |
 | **Earlier prices of discounts** | How far back we look, and on how many of those days the item must have sold at the earlier price before a shop may cross it out | Yes, on product pages, in search and on the lists of shops |
 | **Marketing messages to buyers** | How many marketing emails and phone notifications together one buyer gets, within how many days, and the hours in which none leaves | Yes. Emails about an order or an account do not count |
 | **Notice before points get worse** | How many days before a worse points program starts, buyers are told | Yes, when a program is published |
@@ -55,6 +56,25 @@ With the first choice the seller has more GST to pay. Change it only on written 
 
 Every order keeps the choice it was placed under, also when it is refunded later.
 
+## GST on commission
+
+A sale is $100.00 before GST, the commission is 15% and GST is 10%.
+
+| Choice | The seller pays | Mondapac keeps |
+| --- | --- | --- |
+| **Added to the commission** (the starting value: the tax adviser's answer) | $15.00 commission and $1.50 GST, $16.50 in all | $15.00 |
+| **Inside the commission** | $15.00 in all, with $1.36 GST in it | $13.64 |
+
+It is the same for a seller who is not registered for GST. When a reward lowers the commission, the GST is counted on the lower commission. Each commission in the ledger is rounded by itself.
+
+GST on commission is off by default. An order gets it only when all three are true at the moment it is placed:
+
+- Mondapac's own status is **Registered**, on the page [Tax settings](/admin/settings/tax-settings/).
+- **Mondapac's own GST registration** is confirmed in [Adviser answers](/admin/settings/adviser-answers/).
+- **GST on commission** is confirmed there too.
+
+The rate is **Tax on Mondapac's commission** on the page **Tax rates**. An order placed without GST on its commission never gets it later. A refund gives back the GST together with the commission.
+
 ## Change a rule
 
 1. Select **Change** in the row of the rule.
@@ -74,6 +94,7 @@ The most marketing messages are 1 or 2. The platform remembers the last two mess
 | Keeps any record for a shorter time | 30 days after you decide it |
 | Raises a tax invoice limit | 3 days after you decide it |
 | Changes the GST when Mondapac pays a discount | 3 days after you decide it |
+| Changes how GST on commission is worked out | 3 days after you decide it |
 | Lets more earlier prices show: fewer days sold at the price, or another number of days looked back | 3 days after you decide it |
 | Allows more marketing messages, counts them over fewer days, or makes any quiet hour not quiet | 3 days after you decide it |
 | Gives fewer days of notice for points or plans | 3 days after you decide it |
@@ -101,7 +122,7 @@ A hold does not stop what a person asks for. If a buyer deletes their account, t
 
 ## Cancel a change
 
-Open the menu of the change in the list **Changes** and select **Cancel change…**. This works until one minute before the start. If two changes of one rule are waiting, cancel the later one first. If cancelling takes something away, such as a longer time to keep files, it needs the same notice as in the table above. The admins get a notice of that too. After the start you cannot cancel it: schedule another change. A wrong choice for the GST of a discount then stays for at least 3 days, and the orders of those days keep it.
+Open the menu of the change in the list **Changes** and select **Cancel change…**. This works until one minute before the start. If two changes of one rule are waiting, cancel the later one first. If cancelling takes something away, such as a longer time to keep files, it needs the same notice as in the table above. The admins get a notice of that too. After the start you cannot cancel it: schedule another change. A wrong choice for the GST of a discount or of the commission then stays for at least 3 days, and the orders of those days keep it.
 
 ## When a second admin is required
 

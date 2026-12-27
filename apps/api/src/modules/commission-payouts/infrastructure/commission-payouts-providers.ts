@@ -125,6 +125,12 @@ import {
   OWN_TAX_STATUS_FACADE,
   type OwnTaxStatusFacade,
 } from '../../tax/contracts/own-tax-status.contract';
+import {
+  COMMISSION_TAX_FACADE,
+  type CommissionTaxFacade,
+} from '../../tax/contracts/commission-tax.contract';
+import { COMMISSION_TAX_RULES, type CommissionTaxRules } from '../application/ports/commission-tax';
+import { FacadeCommissionTax } from './facade-commission-tax';
 import { OwnTaxStatusPrerequisite } from './own-tax-status-prerequisite';
 import { ConfigCommissionPolicy } from './config-commission-policy';
 import { ConfigPayoutTermsPolicy } from './config-payout-terms-policy';
@@ -308,6 +314,11 @@ export const commissionPayoutsProviders: readonly FactoryProvider[] = [
     inject: [SELLERS_FACADE],
     useFactory: (sellers: SellersFacade): SellerPayoutAccess =>
       new SellersSellerPayoutAccess(sellers),
+  },
+  {
+    provide: COMMISSION_TAX_RULES,
+    inject: [COMMISSION_TAX_FACADE],
+    useFactory: (tax: CommissionTaxFacade): CommissionTaxRules => new FacadeCommissionTax(tax),
   },
   {
     provide: PAYOUT_PREREQUISITES,

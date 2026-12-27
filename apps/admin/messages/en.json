@@ -12012,10 +12012,10 @@
         "refunded-commission": "Commission returned",
         "disputes": "Disputes",
         "seller-cashback": "Cashback to exclusive customers",
-        "commission-tax": "Tax on commission",
-        "refunded-commission-tax": "Tax on commission returned",
+        "commission-tax": "GST on commission",
+        "refunded-commission-tax": "GST on commission returned",
         "seller-points": "Extra points for buyers",
-        "seller-points-tax": "Tax on extra points"
+        "seller-points-tax": "GST on extra points"
       },
       "kind": {
         "sale": "Sale",
@@ -12028,12 +12028,12 @@
         "dispute-reinstate": "Dispute reinstated",
         "cashback-seller": "Cashback to exclusive customers",
         "refund-cashback-seller": "Cashback returned",
-        "commission-tax": "Tax on commission",
-        "refund-commission-tax": "Tax on commission returned",
+        "commission-tax": "GST on commission",
+        "refund-commission-tax": "GST on commission returned",
         "seller-points": "Extra points for buyers",
-        "seller-points-tax": "Tax on extra points",
+        "seller-points-tax": "GST on extra points",
         "refund-seller-points": "Extra points returned",
-        "refund-seller-points-tax": "Tax on extra points returned"
+        "refund-seller-points-tax": "GST on extra points returned"
       },
       "empty": "No ledger rows yet. They appear when this seller's orders are paid.",
       "unavailable": "The commission details could not be loaded.",
@@ -17905,7 +17905,7 @@
       "wallet-books-mismatch": "The daily check found {mismatches, plural, =0 {places} one {<strong># place</strong>} other {<strong># places</strong>}} where <strong>store credit records</strong> do not match. No money was moved. Ask a developer to look before you change the wallet",
       "mail-text-changed": "{action, select, reset {An <strong>email</strong> went back to its default text} all_reset {<strong>All edited emails</strong> went back to their default text} other {A new <strong>email text</strong> was published}}. The email sent to you says who did it. If nobody in your team meant it, check who can publish email texts",
       "commission-change": "{decision, select, cancelled {A change in Commission and payouts was <strong>cancelled</strong> before it started} started {A <strong>new value</strong> is in force in Commission and payouts} other {A change in <strong>Commission and payouts</strong> is scheduled}}: {setting, select, general_rate {the general rate} exclusive_customer {sellers’ exclusive customers} dispute_lead_days {the seller’s dispute deadline} other {a setting}}. Check that it is right",
-      "law-rule-risk": "{decision, select, cancelled {A change of a <strong>rule</strong> was cancelled before it started} hold_placed {Records are on <strong>legal hold</strong> and are not cleaned up} hold_ended {The <strong>legal hold</strong> on a rule ends in 30 days} proposed {A change of a <strong>rule</strong> waits for a second admin} other {A change of a <strong>rule</strong> that needs notice is scheduled}}: {rule, select, invoice_limits {the tax invoice limits} tax_year {the first month of the tax year} tax_status_evidence {how long GST evidence is kept} seller_applications {how long applications of sellers are kept} area_waiting_list {how long the seller waiting list is kept} email_mark {how long the email mark of a deleted account is kept} sign_in_records {how long sign-in records are kept} unverified_accounts {how long accounts without a verified email are kept} behaviour {how long browsing history is kept} diet_reports {how long reports of a wrong diet label are kept} platform_discount_tax {GST when Mondapac pays a discount} was_price {when an earlier price may be shown} marketing_mail {the limits on marketing messages} points_notice {the notice of a change of points} plan_notice {the notice of a change of a membership plan} other {a law or tax rule}}. Check that it is right",
+      "law-rule-risk": "{decision, select, cancelled {A change of a <strong>rule</strong> was cancelled before it started} hold_placed {Records are on <strong>legal hold</strong> and are not cleaned up} hold_ended {The <strong>legal hold</strong> on a rule ends in 30 days} proposed {A change of a <strong>rule</strong> waits for a second admin} other {A change of a <strong>rule</strong> that needs notice is scheduled}}: {rule, select, invoice_limits {the tax invoice limits} tax_year {the first month of the tax year} tax_status_evidence {how long GST evidence is kept} seller_applications {how long applications of sellers are kept} area_waiting_list {how long the seller waiting list is kept} email_mark {how long the email mark of a deleted account is kept} sign_in_records {how long sign-in records are kept} unverified_accounts {how long accounts without a verified email are kept} behaviour {how long browsing history is kept} diet_reports {how long reports of a wrong diet label are kept} platform_discount_tax {GST when Mondapac pays a discount} commission_tax {GST on commission} was_price {when an earlier price may be shown} marketing_mail {the limits on marketing messages} points_notice {the notice of a change of points} plan_notice {the notice of a change of a membership plan} other {a law or tax rule}}. Check that it is right",
       "wallet-limit-changed": "<strong>Customer wallet</strong>: {news, select, waiting {a change needs a second admin} scheduled {a change is scheduled} changed {a limit or time changed} cancelled {a change was cancelled} started {a scheduled change is now in force} other {a limit or time changed}} ({setting, select, balance_cap {the most credit a customer can hold} promo_expiry_months {how long promotional credit lasts} admin_issue_cap {the most credit an admin gives alone} admin_daily_cap {the most credit an admin gives in a day} request_expiry_days {the time to decide a credit request} expiring_soon_days {when credit shows as expiring soon} spend_confirm_above {when a customer confirms spending credit} other {a limit or time}}). If nobody in your team meant it, open Customer wallet and look at its history",
       "email-code-cap": "{state, select, half {Half of this hour's <strong>log-in code emails</strong> are used. If the shop is not busy, someone may be asking for codes on purpose} most {80% of this hour's <strong>log-in code emails</strong> are used. If they run out, buyers cannot log in or sign up with an emailed code for up to an hour} reached {This hour's <strong>log-in code emails</strong> are used up. For up to an hour, buyers cannot log in or sign up with an emailed code. Passwords and other sign-in methods still work} popup {The <strong>sign-up popup</strong> used its share of this hour's code emails and sends no more for up to an hour. Log-in and checkout still send codes} other {Check the <strong>log-in code emails</strong>}}",
       "cancels-held": "{cause, select, store_hours {The <strong>opening hours</strong> of a store cannot be read, so its seller cannot accept orders} acceptance_rules {The <strong>order acceptance</strong> settings cannot be read, so sellers cannot accept orders} other {Sellers <strong>cannot accept orders</strong>}}. Unanswered orders are not cancelled until this is fixed. Ask a developer to look",
@@ -26731,7 +26731,7 @@
       "rate": "{name} (%)",
       "rate-invalid": "Enter a rate from 0 to 50, with up to 2 decimals.",
       "delivery-help": "The tax on a delivery that Mondapac books.",
-      "commission-help": "The tax rate on the commission, not the commission itself. Nothing uses it yet.",
+      "commission-help": "The tax rate on the commission, not the commission itself. Used only while Mondapac is registered for GST.",
       "default-help": "Used only when a product has no tax category.",
       "start": "Start",
       "start-day": "On a day",
@@ -26906,11 +26906,11 @@
       "seller-points": "Extra points that shops pay for"
     },
     "unlocks": {
-      "own-registration": "Nothing yet. GST on commission will need it.",
+      "own-registration": "GST on commission, once Mondapac is registered and the GST on commission question below is also answered.",
       "unregistered-sellers": "Buying from sellers who are not registered for GST. Until then their stores stay closed, where that rule is on.",
       "tax-invoice": "Nothing yet. Numbered tax invoices will need it.",
       "adjustment-document": "Nothing yet. Numbered refund documents will need it.",
-      "commission": "Lower commission as a reward for sellers, also for inviting other sellers.",
+      "commission": "Lower commission as a reward for sellers, also for inviting other sellers. With Mondapac's own GST registration, also GST on commission.",
       "delivery": "Nothing yet. The tax rate for delivery stays the one in Tax rates.",
       "platform-discounts": "Discounts, coupons and free delivery that Mondapac pays, also when they are a reward for points.",
       "gifts-and-credit": "Cashback, referral rewards and points turned into store credit. Gifts, and points turned into a coupon, free delivery or a membership, also need Discounts Mondapac pays.",
@@ -27358,7 +27358,7 @@
         "orders-none": "They keep the status they have.",
         "new-orders": "New orders",
         "effect": {
-          "registered": "GST on commission does not start with this alone: it is not built yet.",
+          "registered": "From this date, new orders get GST on commission, if the tax adviser's answers on Mondapac's own registration and on GST on commission are confirmed. Sellers then receive less.",
           "not-registered": "The GST on delivery stays as it is now."
         },
         "reason-short": "Write at least {min} characters.",
@@ -27833,6 +27833,12 @@
         "effect": "Orders placed after it starts use the new choice. Earlier orders keep their GST, also when they are refunded.",
         "too-early": "This change needs {days, plural, one {# day} other {# days}} of notice, so that a mistake can be stopped before it affects orders. The earliest it can start is {day}."
       },
+      "commission-tax": {
+        "name": "GST on commission",
+        "about": "How GST is worked out on the commission sellers pay. Not used until Mondapac is registered for GST and the tax adviser has confirmed both Mondapac's registration and GST on commission.",
+        "effect": "Orders placed after it starts use the new choice. Earlier orders keep theirs, also when they are refunded.",
+        "too-early": "This change needs {days, plural, one {# day} other {# days}} of notice, so that a mistake can be stopped before it affects orders. The earliest it can start is {day}."
+      },
       "was-price": {
         "name": "Earlier prices of discounts",
         "about": "Shops, search and product pages cross out an earlier price only when the item sold at it on enough days.",
@@ -27925,6 +27931,19 @@
         "option-help": {
           "does-not-reduce": "More GST for the seller to pay.",
           "reduces": "Less GST for the seller to pay."
+        }
+      },
+      "commissionTax": {
+        "name": "GST and the commission",
+        "label": "GST and the commission",
+        "help": "The starting value is the tax adviser's answer. Change it only on written tax advice.",
+        "option": {
+          "on-top": "Added to the commission",
+          "included": "Inside the commission"
+        },
+        "option-help": {
+          "on-top": "On a commission of 15.00 with 10% GST, the seller pays 16.50.",
+          "included": "On a commission of 15.00, the seller pays 15.00, and Mondapac pays the GST out of it."
         }
       },
       "windowDays": {

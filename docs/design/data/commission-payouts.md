@@ -297,21 +297,21 @@ refund (key `market_id, refund_id`); insert-only by trigger and grant. No payout
 
 ### 3.13 Tax on the commission (ADR-0073; migrations 20261225185990, 20261225185995)
 
-Two kinds of `ledger_entries` the readers know and nothing writes yet. No new column, index or grant.
+Two kinds of `ledger_entries`, written since tax section PR 3.4 beside the commission of an order that froze a tax on it. No new column, index or grant.
 
 | Rule | `commission-tax` (debit) | `refund-commission-tax` (credit) |
 |---|---|---|
 | `order_line_id` | the line of its commission | the same line |
 | `source_id` | null | the refund |
 | `rate_bps` | the tax rate, 0 to 5000 (tax's own bound, not the commission's 3000) | the same |
-| `base_amount` | the commission really taken | the part of it given back |
+| `base_amount` | what the tax was worked out on: the commission really taken, less its tax with the method `included`; never under `amount` | the part of the commission given back, raised to `amount` when rounding makes the tax larger |
 | `amount` | 0 to the base | 0 to the base |
 
 The five CHECKs that name the kinds changed together, with the kind, base and amounts CHECKs of
 `reporting.ledger_entries` and `reporting.daily_ledger`: `NOT VALID` in the first migration, validated in the
 second. The down refuses while a row of either kind exists. `standard_rate_bps`, `saved_amount` and
 `reward_amount` are always null on both kinds (the existing CHECKs). The database ties neither the amount to
-the rate nor the row to its commission: the writer (PR 3.4) must.
+the rate nor the row to its commission: `commission-payouts` keeps both. So `amount` is not always `base_amount` × rate: a refund's row is what is left of the stored tax.
 
 ### 3.14 Payouts above the limit per transfer (accounting 0.4; migrations 20261225188310, 20261225188320)
 

@@ -75,7 +75,15 @@ Under **Payout history**, tick the payouts, or none for the whole list, then sel
 
 One jar in the order arrived broken, and Mondapac refunds the customer $20.00. The ledger adds a refund of − $20.00 and gives back the commission on it, $2.00. You keep $72.00.
 
-Your own commission is on the page of each offer. If tax is added to the commission, the ledger shows it as its own line, **Tax on commission**. After an order is ready you cannot refund it yourself: contact Mondapac.
+Your own commission is on the page of each offer. See the next part for GST on it. After an order is ready you cannot refund it yourself: contact Mondapac.
+
+## GST on the commission
+
+This is off by default. It starts on the day Mondapac is registered for GST, and only for orders placed from then on.
+
+GST is then added to the commission, also when your store is not registered for GST. With 15% commission on a sale of $100.00 before GST, the commission is $15.00 and the GST on it is $1.50, so $16.50 is taken. The ledger shows two lines, **Commission** and **GST on commission**. When a customer is refunded, you get back both: **Commission returned** and **GST on commission returned**.
+
+You see it before you sell, too: in **What you receive** on the page of an offer, and in the sample sales of your discounts and of Mondapac's campaigns, as two lines, for example **Commission (15%)** and **GST on commission (10%)**.
 
 ## If something goes wrong
 

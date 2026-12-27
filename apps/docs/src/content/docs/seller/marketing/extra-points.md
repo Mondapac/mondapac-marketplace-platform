@@ -32,7 +32,7 @@ It counts for orders placed after you save. A store has one setting: you cannot 
 
 ## What you pay, and when
 
-- You pay **when the order can no longer be returned**, not when it is placed. The amount is taken from your payouts, usually the one for that order, but not always, and tax is added on top. In **Earnings** you see it as **Extra points for buyers** and **Tax on extra points**.
+- You pay **when the order can no longer be returned**, not when it is placed. The amount is taken from your payouts, usually the one for that order, but not always, and tax is added on top. In **Earnings** you see it as **Extra points for buyers** and **GST on extra points**.
 - If you refund goods before that, you pay nothing for their points. If you refund them later, you get back what you paid for them.
 - **Points that a buyer never uses are not paid back.**
 - You keep the price you saved with. When Mondapac changes the price, the page shows both prices. The new one counts for you once you save again.

@@ -1953,6 +1953,11 @@
   { "name": "tax.purge-adviser-letters", "rule": "system" },
   { "name": "tax.read-open-topics", "rule": "anonymous" },
   { "name": "tax.read-open-topics-for-system", "rule": "system" },
+  {
+    "name": "tax.read-commission-tax-terms",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "allow"
+  },
   { "name": "tax.read-own-tax-status", "rule": "system" },
   { "name": "tax.reverse-refund-tax", "rule": "anonymous" },
   { "name": "tax.reverse-refund-tax-for-system", "rule": "system" },

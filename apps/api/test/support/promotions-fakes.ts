@@ -862,6 +862,8 @@ export class FakeSellerCommission implements SellerCommission {
   readonly offerTaxBps = new Map<Id<'Offer'>, number>();
   readonly taxAsked: (Id<'Offer'> | null)[] = [];
   readonly asked: { amount: bigint; taxInclusive: boolean; taxRateBps: number }[] = [];
+  /** The tax on the commission, on top of it; null = none. */
+  commissionTaxBps: number | null = null;
   lineTaxRate(_context: CallContext, offerId: Id<'Offer'> | null) {
     this.taxAsked.push(offerId);
     if (offerId === null) {
@@ -879,11 +881,15 @@ export class FakeSellerCommission implements SellerCommission {
     // The ledger's rule (`lineCommission`): tax off an inclusive amount at the line's own rate.
     const base = taxInclusive ? half(amount * 10000n, 10000n + BigInt(taxRateBps)) : amount;
     const commission = half(base * BigInt(this.rate), 10000n);
+    const tax = half(commission * BigInt(this.commissionTaxBps ?? 0), 10000n);
     return Promise.resolve({
       rateBps: this.rate,
       commissionBase: base,
       commission,
-      sellerReceives: amount - commission,
+      commissionTaxRateBps: this.commissionTaxBps,
+      commissionTaxIncluded: false,
+      commissionTax: tax,
+      sellerReceives: amount - commission - tax,
     });
   }
 }

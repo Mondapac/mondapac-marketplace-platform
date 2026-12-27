@@ -13,7 +13,7 @@ const STARTING_KEYS = new RegExp(
     ...['platformDiscountEffect', 'marketingMail'],
   ].join(
     '|',
-  )})\\b|\\bpromotions\\??\\.wasPrice\\b|\\bwasPrice\\??\\.(?:windowDays|minDaysAtPrice)\\b`,
+  )})\\b|\\btax\\??\\.commissionTaxMethod\\b|\\bpromotions\\??\\.wasPrice\\b|\\bwasPrice\\??\\.(?:windowDays|minDaysAtPrice)\\b`,
 );
 /** Where the key is declared, where it becomes a starting value, and pages that show the rule in force. */
 const MAY_NAME = [

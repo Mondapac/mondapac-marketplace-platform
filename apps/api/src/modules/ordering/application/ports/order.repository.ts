@@ -1,6 +1,7 @@
 import type { OpenSellerOrder } from '../../domain/open-between';
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
 import type {
+  CommissionTax,
   Fulfilment,
   OrderLine,
   OrderState,
@@ -139,6 +140,8 @@ export interface SellerOrderRecord {
   readonly shipToSealed: string | null;
   readonly currency: string;
   readonly confirmedAt: Temporal.Instant;
+  /** The tax on the commission the order froze; null: none. */
+  readonly commissionTax: CommissionTax | null;
   readonly lines: readonly OrderLine[];
 }
 

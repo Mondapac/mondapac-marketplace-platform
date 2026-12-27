@@ -35,4 +35,4 @@ For example, a reward gives $5 for 500 points, so 100 points are worth $1.00. A 
 
 ## When the shop pays
 
-The shop pays when the order can no longer be returned. The amount and the tax on top are two lines in the ledger of the shop, **Extra points for buyers** and **Tax on extra points**. A later refund gives back the share of the refunded goods. Points that a buyer never uses are not paid back.
+The shop pays when the order can no longer be returned. The amount and the tax on top are two lines in the ledger of the shop, **Extra points for buyers** and **GST on extra points**. A later refund gives back the share of the refunded goods. Points that a buyer never uses are not paid back.
