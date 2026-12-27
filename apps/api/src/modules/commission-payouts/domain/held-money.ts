@@ -17,6 +17,7 @@ export const BLOCKED_REASONS = [
   'below-minimum',
   'payouts-paused',
   'second-factor-required',
+  'business-id-recheck',
   'cooling-off',
 ] as const satisfies readonly BlockReason[];
 export type BlockedReason = (typeof BLOCKED_REASONS)[number];

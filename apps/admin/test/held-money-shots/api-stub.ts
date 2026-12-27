@@ -27,6 +27,7 @@ const kinds: readonly (readonly [string, object])[] = [
   ['zone-missing', {}],
   ['payouts-paused', {}],
   ['second-factor-required', {}],
+  ['business-id-recheck', {}],
 ];
 const blocked = new Set([
   'account-not-ready',
@@ -35,6 +36,7 @@ const blocked = new Set([
   'zone-missing',
   'payouts-paused',
   'second-factor-required',
+  'business-id-recheck',
 ]);
 const items = kinds.map(([reason, more], n) => {
   const held = !blocked.has(reason);

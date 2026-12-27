@@ -41,6 +41,7 @@ A blocked seller leaves the list after the next payout run that can pay. Until t
 | **Below the minimum** | Nothing. It is paid when it reaches the minimum the row shows |
 | **Payouts paused** | Open the seller and look at the payout settings |
 | **Two-step sign-in needed** | The store owner must turn on two-step sign-in in the seller panel |
+| **Business number being checked** | Open the seller and check that the business number is right. The next answer of the business register ends it. A check by hand does not count |
 | **Bank change waiting period** | Nothing. It ends on the date in the row |
 | **Payment disputed** | Open the dispute. The hold ends with the dispute |
 | **Refund in progress** | Nothing, or open the order. The hold ends with the refund |

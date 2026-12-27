@@ -502,6 +502,7 @@ export const HELD_REASON_LABELS: Readonly<Record<HeldReason, string>> = Object.f
   'below-minimum': 'Below the minimum',
   'payouts-paused': 'Payouts paused',
   'second-factor-required': 'Two-step sign-in needed',
+  'business-id-recheck': 'Business number being checked',
   'cooling-off': 'Bank change waiting period',
   dispute: 'Payment disputed',
   'refund-pending': 'Refund in progress',

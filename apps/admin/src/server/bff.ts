@@ -3590,7 +3590,7 @@ const HELD_MONEY_SHAPES: Readonly<Record<string, RegExp>> = {
   q: /^[^\u0000-\u001f\u007f]{1,80}$/u,
   sellerId: UUID,
   reason:
-    /^(account-not-ready|zone-missing|below-minimum|payouts-paused|second-factor-required|cooling-off|dispute|refund-pending|admin-review|bank-change|seller-suspended)$/,
+    /^(account-not-ready|zone-missing|below-minimum|payouts-paused|second-factor-required|business-id-recheck|cooling-off|dispute|refund-pending|admin-review|bank-change|seller-suspended)$/,
   scope: /^(seller|order)$/,
   from: ISO_INSTANT,
   to: ISO_INSTANT,

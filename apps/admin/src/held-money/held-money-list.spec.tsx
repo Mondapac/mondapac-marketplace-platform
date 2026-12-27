@@ -215,6 +215,12 @@ describe('the Held money list', () => {
       null,
     ],
     [
+      'the register has not confirmed the business number',
+      row({ reason: 'business-id-recheck', account: null }),
+      'Waits for the business register.',
+      null,
+    ],
+    [
       'no time zone',
       row({ reason: 'zone-missing', account: null }),
       'Open seller',

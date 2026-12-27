@@ -33,6 +33,7 @@ export const REASONS = [
   'below-minimum',
   'payouts-paused',
   'second-factor-required',
+  'business-id-recheck',
   'cooling-off',
   'dispute',
   'refund-pending',

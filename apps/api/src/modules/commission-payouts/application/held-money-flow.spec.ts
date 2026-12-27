@@ -30,6 +30,8 @@ import {
   type HeldMoneyDependencies,
   type HeldMoneyPage,
 } from './held-money-flow';
+import { BLOCKED_REASONS } from '../domain/held-money';
+import { BLOCK_REASONS } from '../domain/payout';
 import type { PayoutAccountState } from './ports/payout-account-states';
 
 // The admin Held money list (accounting PR 2.2) and its export, on both Market fixtures: AU in AUD
@@ -219,6 +221,12 @@ describe.each([['AU'], ['ZZ']] as const)('the Held money list in market %s', (co
       [`hold:${more.id}`, 0n, false],
     ]);
     expect(page.totalAmount.amountMinor).toBe(600n);
+  });
+
+  it('knows every reason a run can block a seller for', () => {
+    // A reason that is not listed would hide the seller's money from the page. Payouts that wait
+    // for approval are on the Payouts page.
+    expect([...BLOCKED_REASONS, 'awaiting-approval'].sort()).toEqual([...BLOCK_REASONS].sort());
   });
 
   it('leaves out a blocked seller who has nothing due, or owes as much', async () => {

@@ -23,6 +23,7 @@ const TONE: Readonly<Record<Reason, BadgeTone>> = {
   'below-minimum': 'neutral',
   'payouts-paused': 'attention',
   'second-factor-required': 'attention',
+  'business-id-recheck': 'attention',
   'cooling-off': 'attention',
   dispute: 'critical',
   'refund-pending': 'neutral',
@@ -111,6 +112,12 @@ function NextStep({
         minimum: formatMinor(minimum.amountMinor, minimum.currency, locale),
       });
     }
+    case 'business-id-recheck':
+      return (
+        <>
+          {t('business-id')} {openSeller()}
+        </>
+      );
     case 'second-factor-required':
       return t('second-factor');
     case 'cooling-off':
