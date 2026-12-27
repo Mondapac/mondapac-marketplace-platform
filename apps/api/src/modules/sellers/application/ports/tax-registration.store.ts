@@ -117,6 +117,8 @@ export interface TaxRegistrationStore {
   addReport(market: MarketContext, report: TaxReport): Promise<void>;
   /** The seller's newest report, open or closed; an open one is always the newest. */
   latestReport(market: MarketContext, sellerId: Id<'Seller'>): Promise<TaxReport | null>;
+  /** The newest report the register agreed with, whatever the seller reported afterwards. */
+  latestMatchedReport(market: MarketContext, sellerId: Id<'Seller'>): Promise<TaxReport | null>;
   /** How many reports the seller made after `since`. */
   reportsSince(
     market: MarketContext,

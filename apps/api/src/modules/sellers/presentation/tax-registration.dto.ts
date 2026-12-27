@@ -226,6 +226,17 @@ export class TaxRegistrationDraftRequest {
 
   @ApiProperty({ type: [String], minItems: 1, maxItems: 5, description: "This admin's uploads." })
   evidenceIds!: readonly string[];
+
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    required: false,
+    nullable: true,
+    description:
+      "The seller's open report the page showed; null or left out when it showed none. Another one " +
+      'open now is `conflict.stale`.',
+  })
+  reportId?: string | null;
 }
 
 export class TaxRegistrationDraftBody {

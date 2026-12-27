@@ -207,8 +207,15 @@ export function TaxRegistrationCard({
           key={`${editing.kind}:${editing.periodId}`}
           sellerId={sellerId}
           subject={
-            report?.status === 'open' && editing.kind !== 'correct'
-              ? { ...editing, openReport: report.registered }
+            report?.status === 'open'
+              ? {
+                  ...editing,
+                  reportId: report.id,
+                  // A correction of an older period leaves the report open.
+                  ...(editing.kind === 'correct' && editing.periodId !== answer?.periodId
+                    ? {}
+                    : { openReport: report.registered }),
+                }
               : editing
           }
           today={sellerToday(view.zone ?? 'UTC')}

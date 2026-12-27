@@ -6420,7 +6420,8 @@
         "matched": "The business register shows the same status.",
         "recorded": "We checked your document.",
         "withdrawn": "You took this report back, so nothing changed.",
-        "matched-later": "The business register shows the same status. We use it from the date under Your GST status, not from the date you gave. If it should start earlier, email us a document."
+        "matched-later": "The business register shows the same status. We use it from the date under Your GST status, not from the date you gave. If it should start earlier, email us a document.",
+        "recorded-later": "We checked your document. We use this status from the date under Your GST status, not from the date you gave. If it should start earlier, email us a document."
       },
       "refusal": {
         "no-document": "We didn't get a document that shows this status. Your status stays as it is. You can email the document and send a new report.",

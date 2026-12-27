@@ -637,7 +637,7 @@ the first time and was first approved. Only for reporting's sign-up funnel: ids 
   placed, which is an admin's decision (2.7). Until an admin records it, the GST card keeps showing the earlier day ("Fix start date"); it is not
   in GST checks (FE-20261227-tax-earlier-start-in-checks). A seller approved without an answer gets its first period from an admin only (2.6).
 - **How a report ends.** `matched`, `recorded` (an admin recorded the same answer), `turned-down` (a reason from a closed list, or `other-status`
-  when an admin recorded another answer), `withdrawn`. An admin's change ends only a report sent before its draft. Turning down changes no money, so it asks for no two-step code.
+  when an admin recorded another answer), `withdrawn`. An admin's draft names the open report the page showed (`reportId`); another one is `conflict.stale`, and one sent after the draft stays open. A newer report never hides a matched one whose earlier day waits for an admin. Turning down changes no money, so it asks for no two-step code.
 - **Limits.** One open report (unique partial index), three in 24 hours, and one register call inside the Market's daily budget. The report is
   stored before the call and stands whatever becomes of it.
 - **GST checks** has the problem `reported`: after `not-active`, before `differs`.

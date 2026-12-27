@@ -137,6 +137,11 @@ export class InMemoryTaxRegistrations implements TaxRegistrationStore, Snapshott
     return Promise.resolve(this.#reportsOf(market, sellerId).at(-1) ?? null);
   }
 
+  latestMatchedReport(market: MarketContext, sellerId: Id<'Seller'>) {
+    const matched = this.#reportsOf(market, sellerId).filter((row) => row.status === 'matched');
+    return Promise.resolve(matched.at(-1) ?? null);
+  }
+
   reportsSince(market: MarketContext, sellerId: Id<'Seller'>, since: Temporal.Instant) {
     return Promise.resolve(
       this.#reportsOf(market, sellerId).filter(

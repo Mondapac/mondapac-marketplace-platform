@@ -174,6 +174,9 @@ describe('the GST status page of the store owner (tax section PR 4.1)', () => {
     expect(screen.getByText(copy.report.about['matched-later'])).toBeTruthy();
     expect(screen.getByRole('link')).toBeTruthy();
     cleanup();
+    show({ answer, report: { ...open, status: 'recorded', closedAt } });
+    expect(screen.getByText(copy.report.about['recorded-later'])).toBeTruthy();
+    cleanup();
     show({ answer: { ...answer, from: '2026-12-20' }, report: { ...open, status: 'matched' } });
     expect(screen.getByText(copy.report.about.matched)).toBeTruthy();
     expect(screen.queryByRole('link')).toBeNull();

@@ -266,7 +266,9 @@ function setUp(code: 'AU' | 'ZZ') {
   /** Prepared with one file; the code is given for the subject the answer names. */
   const prepared = async (sellerId: Id<'Seller'>, body: object) => {
     const evidenceIds = [await upload(sellerId)];
-    const draft = await prepare(sellerId, { reason: REASON, evidenceIds, ...body });
+    const latest = await taxRecords.latestReport(market, sellerId);
+    const reportId = latest?.status === 'open' ? latest.id : null;
+    const draft = await prepare(sellerId, { reason: REASON, evidenceIds, reportId, ...body });
     if (!draft.ok) throw new Error(draft.error.code);
     codes.add(draft.value.subject);
     return { ...draft.value, evidenceIds };
@@ -457,6 +459,21 @@ describe.each(['AU', 'ZZ'] as const)('an admin change of a tax registration in %
       expect(closed()).toEqual([]);
     });
 
+    it('stops a change prepared by an admin who has not seen it', async () => {
+      const { t, sellerId, report, latest } = await reported(true);
+      const evidenceIds = [await t.upload(sellerId)];
+      const body = { kind: 'change', registered: true, reason: REASON, evidenceIds };
+      const stale = { ok: false, error: { code: 'conflict.stale' } };
+      expect(await t.prepare(sellerId, body)).toEqual(stale);
+      const other = { ...body, reportId: t.ids.next<'TaxReport'>() };
+      expect(await t.prepare(sellerId, other)).toEqual(stale);
+      expect(await t.prepare(sellerId, { ...body, reportId: 'x' })).toMatchObject({
+        error: { fields: [{ path: 'reportId', code: 'format' }] },
+      });
+      expect((await t.prepare(sellerId, { ...body, reportId: report.id })).ok).toBe(true);
+      expect((await latest())?.status).toBe('open');
+    });
+
     it('shows an earlier day the register`s match left undecided, until an admin records it', async () => {
       const { t, sellerId, report, latest } = await reported(false);
       await t.taxRecords.closeReport(
@@ -476,6 +493,17 @@ describe.each(['AU', 'ZZ'] as const)('an admin change of a tax registration in %
       };
       await t.taxRecords.addReport(t.market, earlier);
       await t.taxRecords.closeReport(t.market, earlier, { status: 'matched', refusal: null }, NOW);
+      expect((await t.read(sellerId)).report).toMatchObject({ id: earlier.id, status: 'matched' });
+      // Another report the seller takes back does not hide it.
+      const later = { ...report, id: t.ids.next<'TaxReport'>(), registered: false };
+      await t.taxRecords.addReport(t.market, later);
+      expect((await t.read(sellerId)).report).toMatchObject({ id: later.id, status: 'open' });
+      await t.taxRecords.closeReport(
+        t.market,
+        later,
+        { status: 'withdrawn', refusal: null },
+        NOW.add({ minutes: 2 }),
+      );
       expect((await t.read(sellerId)).report).toMatchObject({ id: earlier.id, status: 'matched' });
       const fix = await t.prepared(sellerId, { kind: 'change', registered: true });
       expect((await t.apply(sellerId, fix.draftId)).ok).toBe(true);

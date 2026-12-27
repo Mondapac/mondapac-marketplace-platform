@@ -1793,7 +1793,12 @@ describe.each(['AU', 'ZZ'] as const)('the register lookup in %s', (code) => {
             reads += 1;
             return reads < 3 ? latest(...args) : Promise.reject(new Error('down'));
           };
-          expect(await r.report(YES)).toMatchObject({ ok: true, value: { status: 'open' } });
+          const sent = await r.report(YES);
+          expect(sent).toMatchObject({ ok: true, value: { status: 'open' } });
+          const body = { reportId: sent.ok ? sent.value.id : '', version: 1 };
+          expect(await r.t.withdrawReport.execute(acting, { body })).toEqual(
+            err({ code: 'access.denied' }),
+          );
           expect(reads).toBeGreaterThanOrEqual(2);
         });
 

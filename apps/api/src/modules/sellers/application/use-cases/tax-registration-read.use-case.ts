@@ -341,7 +341,10 @@ export class TaxRegistrationRead extends UseCase<
       stage: approved !== null ? 'approved' : pending !== null ? 'application' : 'none',
       zone: revision?.operatingTimezone ?? null,
       answer,
-      report: latest?.status === 'open' ? latest : earlierStartOf(latest, period),
+      report:
+        latest?.status === 'open'
+          ? latest
+          : earlierStartOf(await taxRecords.latestMatchedReport(market, sellerId), period),
       buying:
         approved === null
           ? null

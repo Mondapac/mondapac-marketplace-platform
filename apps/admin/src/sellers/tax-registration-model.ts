@@ -22,7 +22,9 @@ export interface TaxSubject {
   readonly from: string | null;
   /** The register gives a different answer; a confirmation says so. */
   readonly differs: boolean;
-  /** What the seller's open report says; absent when none is open. */
+  /** The seller's open report the page shows, sent with the draft; the API refuses another one. */
+  readonly reportId?: string | null;
+  /** What the seller's open report says; absent when the change does not end one. */
   readonly openReport?: boolean;
   /** The seller's own report the change starts from. */
   readonly reported?: { readonly registered: boolean; readonly from: string | null };
@@ -93,6 +95,7 @@ export function draftBodyOf(
     ...(dated ? { effectiveFrom: form.from } : {}),
     reason: form.reason.trim(),
     evidenceIds,
+    reportId: subject.reportId ?? null,
   };
 }
 

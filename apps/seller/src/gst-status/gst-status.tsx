@@ -109,6 +109,8 @@ export function GstStatus({
   ): ReportErrors {
     const { field, key, reload } = reportProblemOf(result.failure);
     if (key !== undefined) setProblem({ at, key });
+    // Its form goes away: the focus follows to the report that is open.
+    if (key === 'open-exists') acted.current = true;
     if (reload) router.refresh();
     return field ?? {};
   }
@@ -148,9 +150,9 @@ export function GstStatus({
     return t(`state-about.${open === null ? state : 'waiting'}`);
   };
 
-  // The register started the new status at its answer; the seller gave an earlier day.
+  // The status in force starts after the day the seller gave.
   const later =
-    report?.status === 'matched' &&
+    (report?.status === 'matched' || report?.status === 'recorded') &&
     report.effectiveFrom !== null &&
     answer?.registered === report.registered &&
     report.effectiveFrom < answer.from;
@@ -211,7 +213,9 @@ export function GstStatus({
               inForm || report === null ? (
                 <>
                   {banner}
-                  {problem?.key === 'too-many' ? mail : null}
+                  {problem?.key === 'too-many' && answer?.state === 'settled' && !reportMails
+                    ? mail
+                    : null}
                 </>
               ) : null
             }
@@ -294,7 +298,7 @@ function LastReport({
             refusal !== null
               ? `report.refusal.${refusal}`
               : later
-                ? 'report.about.matched-later'
+                ? `report.about.${status}-later`
                 : `report.about.${status}`,
           )}
         </p>

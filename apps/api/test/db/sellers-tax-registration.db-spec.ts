@@ -221,7 +221,18 @@ describe.each(TEST_MARKETS)('sellers tax registration changes in market %s (data
     });
     await inUnit(() => store.addReport(market, second));
     expect((await latest())?.id).toBe(second.id);
+    const matched = () => inUnit(() => store.latestMatchedReport(market, sellerId));
+    expect(await matched()).toBeNull();
     expect(await inUnit(() => store.reportsSince(market, sellerId, NOW))).toBe(1);
+
+    // A match stays findable below a newer report, and an open one is the latest even when a slow clock
+    // dates it earlier.
+    const agreed = { status: 'matched', refusal: null } as const;
+    await inUnit(() => store.closeReport(market, second, agreed, NOW.add({ minutes: 2 })));
+    const third = reportOf({ createdAt: NOW.subtract({ minutes: 1 }) });
+    await inUnit(() => store.addReport(market, third));
+    expect((await latest())?.id).toBe(third.id);
+    expect((await matched())?.id).toBe(second.id);
 
     await expect(
       sql.query('DELETE FROM sellers.tax_reports WHERE id = $1', [first.id]),
