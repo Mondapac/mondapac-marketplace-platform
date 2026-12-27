@@ -1166,6 +1166,77 @@ describe.each(TEST_MARKETS)('purge of abandoned applications in market %s (datab
     ).toEqual({ ok: true, value: { code: 'beyond-draft' } });
   });
 
+  it.each(['seller_certifications', 'issuer_requests'])(
+    'a new row of %s and the purge wait for each other, and none is left behind',
+    async (table) => {
+      const [first, second] = [
+        new Client({ connectionString: sellerPurgeTestDatabaseUrl() }),
+        new Client({ connectionString: sellerPurgeTestDatabaseUrl() }),
+      ];
+      await Promise.all([first.connect(), second.connect()]);
+      const [columns, values] =
+        table === 'issuer_requests'
+          ? ['typed_name_ciphertext, state', `'${ENVELOPE}', 'open'`]
+          : ['status, status_changed_at, last_changed_at', `'draft', now(), now()`];
+      const add = (client: Client, sellerId: string) =>
+        client.query(
+          `INSERT INTO certification.${table}
+             (id, market_id, tenant_id, seller_id, type_id, version, created_at, ${columns})
+           VALUES ($1, $2, 'default', $3, $4, 1, now(), ${values})`,
+          [v7(), code, sellerId, typeId],
+        );
+      const mark = (client: Client, sellerId: string) =>
+        client.query(
+          `INSERT INTO certification.purged_sellers (seller_id, market_id, tenant_id, purged_at, cause_event_id)
+           VALUES ($1, $2, 'default', now(), $3)`,
+          [sellerId, code, v7()],
+        );
+      /** Resolves once a connection waits for the lock of the sellers' marks. */
+      const waits = async (client: Client) => {
+        const { rows: own } = await client.query<{ pid: number }>('SELECT pg_backend_pid() AS pid');
+        return async () => {
+          for (;;) {
+            const { rows } = await owner.query(
+              `SELECT 1 FROM pg_locks WHERE pid = $1 AND locktype = 'advisory' AND NOT granted`,
+              [own[0]!.pid],
+            );
+            if (rows.length > 0) return;
+            await new Promise((resolve) => setTimeout(resolve, 10));
+          }
+        };
+      };
+      try {
+        const blocked = await waits(second);
+        // The row first: the mark waits for it, and the statement after the mark sees and deletes it.
+        const early = v7();
+        await first.query('BEGIN');
+        await add(first, early);
+        await second.query('BEGIN');
+        const marked = mark(second, early);
+        await blocked();
+        await first.query('COMMIT');
+        await marked;
+        const deleted = await second.query(
+          `DELETE FROM certification.${table} WHERE market_id = $1 AND seller_id = $2`,
+          [code, early],
+        );
+        expect(deleted.rowCount).toBe(1);
+        await second.query('COMMIT');
+
+        // The mark first: the row waits for it and is then refused.
+        const late = v7();
+        await first.query('BEGIN');
+        await mark(first, late);
+        const refused = expect(add(second, late)).rejects.toMatchObject({ code: '23001' });
+        await blocked();
+        await first.query('COMMIT');
+        await refused;
+      } finally {
+        await Promise.all([first.end(), second.end()]);
+      }
+    },
+  );
+
   it('has a reviewed answer for every table of sellers that names a seller', async () => {
     const { rows } = await owner.query<{ name: string }>(
       `SELECT DISTINCT c.table_name AS name FROM information_schema.columns c

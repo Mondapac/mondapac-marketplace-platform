@@ -78,8 +78,9 @@ export class PrismaSellerDraftCertificates implements SellerDraftCertificates {
       ],
       skipDuplicates: true,
     });
-    // The roots first, as every writer of a certificate does: a submit or an upload that was faster is
-    // seen below, a later one finds its version gone. The pointer goes before the submission it names.
+    // The roots first: a submit or an upload that was faster is seen below, a later one finds its version
+    // gone. An upload locks the quota before the root, so the two can deadlock; the unit is then tried
+    // again. The pointer goes before the submission it names.
     await tx.certificationSellerCertification.updateMany({
       where: own,
       data: { pendingSubmissionId: null, version: { increment: 1 } },

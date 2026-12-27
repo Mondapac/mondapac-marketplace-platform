@@ -1274,7 +1274,9 @@ never approved, everything here goes too. The handler `certification.purge-selle
    `cause_event_id`; no foreign key). `purged_sellers_never_approved` refuses it (`23001`, every role) for a seller
    with a certificate that was ever approved: a pointer, a status `approved`, `expired` or `revoked`, or an
    `approved` decision. Only an approved seller can have one, because an approval needs approved zones (3.2 rule 5 of D).
-2. **The roots**: `version + 1` and `pending_submission_id = NULL`, which every writer of a certificate meets.
+2. **The roots**: `version + 1` and `pending_submission_id = NULL`, which every writer of a certificate meets. An
+   upload locks the quota first and the deletion of a draft its links, so the purge can deadlock with either
+   (`40P01`); the unit is tried again.
 3. **The rows**, children first: draft answers and links, history, submission answers and links, checks, scope
    readings, confirmations, decisions, `certificate_number_index`, submissions, certificates; the links and rows of
    `issuer_requests`; `document_index`, `uploaded_documents`, `seller_draft_quotas`.
@@ -1286,10 +1288,16 @@ seller's files as this Market's. The handler is safe to repeat.
 **No row after the purge.** The mark takes an advisory lock of the seller, exclusive; the `AFTER INSERT` trigger
 `<t>_never_after_purge` on `seller_certifications` and `issuer_requests` takes it shared and refuses (`23001`) once the mark is
 there. So either the purge waits for a new row and deletes it, or the row is refused. A file or a submission needs one of those two parents.
+The lock is one per seller to the commit: an import or a backfill of certificates for thousands of sellers must work in batches.
 
 **Before the purge** `sellers` asks `certification.seller-draft-work`: the last `last_changed_at` of a certificate,
 `created_at` or `answered_at` of a request (an admin's decision counts as well), and `beyondDraft` for a certificate
-that was ever approved, which keeps the seller. Both read by `(market_id, seller_id)`.
+that was ever approved, which keeps the seller. Both read by `(market_id, seller_id)`. Two accepted limits: a review check
+or a scope reading alone does not count (it does not move `last_changed_at`; a confirmation and a decision do), and
+work in the moment between this question and the mark goes with the application, as in `catalog` and `pricing`.
+
+**Lost with the purge:** the keyed index rows, so the duplicate hint no longer links a declined certificate to a new
+seller who presents it again after the retention period.
 
 **Stays:** `purged_sellers`; ids in `outbox`, `inbox` and `platform.audit_log`; keyed rate counters (48 hours).
 When evidence gets an Object Lock (9.1 of D), a locked object of a purged seller stays until its lock ends, unreadable
