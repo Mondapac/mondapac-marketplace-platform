@@ -1086,7 +1086,7 @@ describe.each([['AU'], ['ZZ']] as const)('dispute effects in market %s', (code) 
       expect(await answer()).toEqual(none);
       publish({ version: 4 });
       await sync();
-      deps = { ...deps, policy: { settings: () => null } };
+      deps = { ...deps, policy: { settings: () => null, firstValues: () => null } };
       expect(await answer()).toEqual(none);
     });
 
