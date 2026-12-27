@@ -843,6 +843,9 @@ export class MemoryReviews implements ReviewRepository {
         })),
     });
   }
+  lockSellerDisputes() {
+    return Promise.resolve();
+  }
   countDisputedSince(_m: MarketContext, sellerId: Id<'Seller'>, since: Temporal.Instant) {
     const disputed = this.actions.filter(
       (a) =>

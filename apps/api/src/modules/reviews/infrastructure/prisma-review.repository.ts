@@ -599,8 +599,13 @@ export class PrismaReviewRepository implements ReviewRepository {
     return result.count;
   }
 
+  async lockSellerDisputes(market: MarketContext, sellerId: Id<'Seller'>) {
+    // The module's own advisory lock, keyed by the shop's id: no account has the same UUID.
+    await this.prisma.namedQuery(market, 'reviews.lock-account', { accountId: sellerId });
+  }
+
   async countDisputedSince(market: MarketContext, sellerId: Id<'Seller'>, since: Temporal.Instant) {
-    // Over the shop's own reviews (market, seller), each with its few log rows.
+    // No index of its own: asked last, only for a dispute that passed every other guard.
     return this.prisma.tx(market).reviewsProductReview.count({
       where: {
         marketId: market.marketId,

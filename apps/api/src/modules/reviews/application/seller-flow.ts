@@ -337,11 +337,13 @@ export async function reportReview(
       settings.hideDisputedIllness &&
       mentionsIllness(found.review, settings.illnessTerms) &&
       !(await isLetStand(deps, context, reviewId)) &&
-      (await deps.reviews.countDisputedSince(
-        context.market,
+      (await isUnderDailyLimit(
+        deps,
+        context,
         seller.sellerId,
-        now.subtract({ hours: 24 }),
-      )) < settings.maxDisputedHoldsPerSellerPerDay;
+        settings.maxDisputedHoldsPerSellerPerDay,
+        now,
+      ));
     const report = {
       id: deps.ids.next<'ReviewReport'>(),
       reviewId,
@@ -360,6 +362,19 @@ export async function reportReview(
     const waits = disputed && found.review.status === 'held' && Boolean(found.review.checkDueAt);
     return ok({ reported: true, hidden: hides || waits });
   });
+}
+
+/** Whether the shop's disputes hid fewer reviews than the limit in the last 24 hours. */
+async function isUnderDailyLimit(
+  deps: ReviewsDependencies,
+  context: CallContext,
+  sellerId: Id<'Seller'>,
+  limit: number,
+  now: Temporal.Instant,
+): Promise<boolean> {
+  await deps.reviews.lockSellerDisputes(context.market, sellerId);
+  const since = now.subtract({ hours: 24 });
+  return (await deps.reviews.countDisputedSince(context.market, sellerId, since)) < limit;
 }
 
 const isLetStand = async (

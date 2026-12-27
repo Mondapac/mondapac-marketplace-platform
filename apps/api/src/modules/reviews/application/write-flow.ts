@@ -391,6 +391,8 @@ export async function submitProductReview(
       const log = await deps.reviews.findForModeration(context.market, existing.id);
       const disputed =
         settings.hideDisputedIllness &&
+        // Another shop's review now: that shop has disputed nothing.
+        fresh.sellerId === existing.sellerId &&
         mentionsIllness(fresh, settings.illnessTerms) &&
         disputeState(log?.history ?? []) === 'waiting';
       const revived: ProductReviewRecord = {

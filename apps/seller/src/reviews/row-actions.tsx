@@ -232,7 +232,7 @@ export function useReviewRowActions(
               }))}
             />
             {/* Always there, so that a screen reader announces the note when the reason brings it. */}
-            <p role="status" className="text-sm text-fg-muted empty:hidden">
+            <p role="status" className="text-sm text-fg-muted empty:sr-only">
               {reason === 'illness-disputed' ? t('report.illness-note') : null}
             </p>
           </div>

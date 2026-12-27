@@ -468,8 +468,8 @@ A published review that says a product made someone sick, and that the shop repo
 - The report answers `{ reported, hidden }`. Log, audit and events carry ids and codes, never the text.
 - Migration `20261225191600_reviews_disputed_illness_check`. Release: the migration, then every API node
   **and the worker** (an old worker drops the new event, so the buyer would not be told), then the panels and the
-  site. An API rolled back after disputes exist refuses to publish, hide or delete those reviews (the CHECK): run
-  `down.sql`, or as the migrator set `check_due_at` to NULL. The Review policy text (`sellers.p4`) promises this: a published copy of the page is changed
+  site. An API rolled back after disputes exist refuses to publish, hide or delete those reviews (the CHECK): as the
+  migrator, set `check_due_at` to NULL on them. The Review policy text (`sellers.p4`) promises this: a published copy of the page is changed
   together with the switch.
 
 ## Reviews v2 phase 5, PR 1 (6 Dec 2026): the buyer's notices

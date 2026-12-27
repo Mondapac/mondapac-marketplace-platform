@@ -435,6 +435,12 @@ export interface ReviewRepository {
     reasonCode?: string,
   ): Promise<number>;
 
+  /**
+   * Makes the disputes of one shop wait for each other until the unit ends, so that the count below
+   * holds also when they are sent at once. Call it after the review's own lock, before the count.
+   */
+  lockSellerDisputes(market: MarketContext, sellerId: Id<'Seller'>): Promise<void>;
+
   /** How many of the shop's reviews a dispute of an illness hid since then (the daily limit). */
   countDisputedSince(
     market: MarketContext,

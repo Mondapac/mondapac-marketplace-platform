@@ -249,6 +249,36 @@ describe.each(TEST_MARKETS)('seller reviews in market %s (database)', (code) => 
     expect(await stored()).toMatchObject({ status: 'published', check_due_at: null });
   });
 
+  it("holds the daily limit of a shop's disputes when they are sent at once", async () => {
+    const shop = ids.next<'Seller'>();
+    const context = testCallContext(
+      market,
+      testAuthenticatedActor(market, {
+        population: 'seller',
+        accountId: member,
+        sessionId: ids.next<'Session'>(),
+        sellerId: shop,
+      }),
+      'reviews-seller-db-3',
+    );
+    const limit = markets.get(market.marketId).reviews!.maxDisputedHoldsPerSellerPerDay;
+    const reviews: Id<'ProductReview'>[] = [];
+    for (let i = 0; i <= limit; i += 1) reviews.push(await insertReview(shop));
+    await owner.query('UPDATE reviews.product_reviews SET body = $2 WHERE seller_id = $1', [
+      shop,
+      code === 'AU' ? 'It made me sick' : 'It zzsick me',
+    ]);
+    const answers = await Promise.all(
+      reviews.map((reviewId) =>
+        new ReportReview(gate, deps).execute(context, { reviewId, reasonCode: 'illness-disputed' }),
+      ),
+    );
+    expect(answers.every((answer) => answer.ok)).toBe(true);
+    const held = `SELECT count(*)::int AS n FROM reviews.product_reviews
+                   WHERE seller_id = $1 AND status = 'held'`;
+    expect((await rows(held, [shop]))[0]).toEqual({ n: limit });
+  });
+
   it('keeps a time to check by on a held review only', async () => {
     const review = await insertReview(seller);
     await expect(

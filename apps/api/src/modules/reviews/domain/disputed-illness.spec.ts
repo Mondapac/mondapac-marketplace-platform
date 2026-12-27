@@ -96,6 +96,8 @@ describe("Australia's words", () => {
     'Sick of this shop, always late and rude',
     'Sick and tired of missing items',
     'This sauce is sick!',
+    'We are getting sick of this shop',
+    'Got sick of waiting',
     'Took it to the hospital for mum, arrived stale',
     'Rude driver, cold food, never again',
   ])('leaves "%s" alone', (body) => {
