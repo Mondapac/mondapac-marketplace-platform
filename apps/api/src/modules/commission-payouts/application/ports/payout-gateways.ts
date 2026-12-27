@@ -62,6 +62,8 @@ export interface TransferLookup {
   readonly currency: string | null;
   /** True on a `refused` one that Stripe refused because the platform's balance was too low. */
   readonly balanceTooLow?: boolean;
+  /** What Stripe has reported as taken back of it so far. */
+  readonly reversedMinor: bigint;
 }
 
 /** A transfer payments stores, found by its own id. */

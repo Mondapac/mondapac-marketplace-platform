@@ -76,6 +76,15 @@ const orderButton = (text = 'View your order'): readonly MailPart[] => [
   },
 ];
 
+/** The tax adviser's answer (26 Dec 2026): an order confirmation is never a tax invoice, and says so. */
+const notATaxInvoice: MailPart = {
+  id: 'not-a-tax-invoice',
+  type: 'small-print',
+  name: 'Not a tax invoice',
+  text: 'This is not a tax invoice.',
+  lock: 'condition',
+};
+
 const SAMPLES = {
   reference: 'MP-24F7-K9Q2',
   orderUrl: 'https://www.mondapac.com.au/account/orders/sample',
@@ -96,6 +105,7 @@ const confirmation = (...middle: readonly MailPart[]): MailTexts =>
       reference,
       items,
       ...orderButton(),
+      notATaxInvoice,
     ],
     { items: SAMPLE_ITEMS },
   );

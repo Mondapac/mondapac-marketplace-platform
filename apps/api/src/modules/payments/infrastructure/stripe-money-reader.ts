@@ -1,0 +1,328 @@
+import type { Temporal } from '@mondapac/shared-kernel';
+import type {
+  MovementPage,
+  StripeMoneyReader,
+  StripeMovement,
+  StripeRead,
+  StripeSilence,
+} from '../application/ports/stripe-money-reader';
+import type {
+  MoneyCheckName,
+  StripeChargeFact,
+  StripeRefundFact,
+  StripeTransferFact,
+} from '../domain/money-check';
+import { INSTRUCTION_KEY } from '../domain/transfer';
+import { STRIPE_READ_TIMEOUT_MS, type StripeGet } from './stripe-intent-reader';
+
+const STRIPE_API = 'https://api.stripe.com';
+/** The key must say it is a test key before anything is asked with it. */
+const TEST_KEY = /^(sk|rk)_test_/;
+const PAGE = 100;
+
+const TXN_ID = /^txn_[A-Za-z0-9_]{1,200}$/;
+const CHARGE_ID = /^(ch|py)_[A-Za-z0-9_]{1,200}$/;
+const INTENT_ID = /^pi_[A-Za-z0-9_]{1,200}$/;
+const REFUND_ID = /^(re|pyr)_[A-Za-z0-9_]{1,200}$/;
+const TRANSFER_ID = /^tr_[A-Za-z0-9_]{1,200}$/;
+const ACCOUNT_ID = /^acct_[A-Za-z0-9_]{1,200}$/;
+const CURRENCY = /^[a-z]{3}$/;
+
+const CHARGE_TYPES = ['charge', 'payment'];
+const REFUND_TYPES = ['refund', 'payment_refund', 'refund_failure', 'payment_failure_refund'];
+const TRANSFER_TYPES = ['transfer', 'transfer_refund', 'transfer_cancel', 'transfer_failure'];
+/**
+ * Movements between the platform, its bank and Stripe itself. Stripe's own bills are not in our
+ * books yet (FE-20261224-stripe-fees-outside-charge-and-dispute). A type that is in no list here is
+ * reported.
+ */
+const OTHER_TYPES = [
+  'payout',
+  'payout_cancel',
+  'payout_failure',
+  'payout_minimum_balance_hold',
+  'payout_minimum_balance_release',
+  'topup',
+  'topup_reversal',
+  'stripe_fee',
+  'stripe_fx_fee',
+  'tax_fee',
+  'reserve_transaction',
+  'reserved_funds',
+];
+
+type Json = Record<string, unknown>;
+const isObject = (value: unknown): value is Json =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+const minor = (value: unknown): bigint | null =>
+  typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? BigInt(value) : null;
+const currencyOf = (value: unknown): string | null =>
+  typeof value === 'string' && CURRENCY.test(value) ? value.toUpperCase() : null;
+const matching = (pattern: RegExp, value: unknown): string | null =>
+  typeof value === 'string' && pattern.test(value) ? value : null;
+/** Our own tags are short; anything longer was not written by us. */
+const tag = (metadata: unknown, name: string): string | null => {
+  const value = isObject(metadata) ? metadata[name] : null;
+  return typeof value === 'string' && value !== '' && value.length <= 128 ? value : null;
+};
+/** The Market an object is tagged for: its own tag, or the one of its PaymentIntent. */
+const marketTagOf = (body: Json): string | null =>
+  tag(body.metadata, 'market_id') ??
+  (isObject(body.payment_intent) ? tag(body.payment_intent.metadata, 'market_id') : null);
+const intentOf = (body: Json): string | null =>
+  matching(INTENT_ID, isObject(body.payment_intent) ? body.payment_intent.id : body.payment_intent);
+
+/** Thrown while a body is read: the object, or one inside it, is of live mode. */
+class LiveMode extends Error {}
+
+/** Refunds and balance transactions do not say their mode; everything that says it must be test. */
+function requireTestMode(body: Json): void {
+  if (body.livemode !== undefined && body.livemode !== false) throw new LiveMode();
+  if (isObject(body.payment_intent)) requireTestMode(body.payment_intent);
+}
+
+function toCharge(body: unknown): StripeChargeFact | null {
+  if (!isObject(body) || body.object !== 'charge') return null;
+  requireTestMode(body);
+  const id = matching(CHARGE_ID, body.id);
+  const capturedMinor = minor(body.amount_captured);
+  const currency = currencyOf(body.currency);
+  if (id === null || capturedMinor === null || currency === null) return null;
+  return {
+    id,
+    paymentIntentId: intentOf(body),
+    marketTag: marketTagOf(body),
+    capturedMinor,
+    currency,
+  };
+}
+
+const REFUND_STATES: Readonly<Record<string, StripeRefundFact['state']>> = {
+  pending: 'pending',
+  requires_action: 'pending',
+  succeeded: 'succeeded',
+  failed: 'failed',
+  canceled: 'failed',
+};
+
+function toRefund(body: unknown): StripeRefundFact | null {
+  if (!isObject(body) || body.object !== 'refund') return null;
+  requireTestMode(body);
+  const id = matching(REFUND_ID, body.id);
+  const amountMinor = minor(body.amount);
+  const currency = currencyOf(body.currency);
+  const state = typeof body.status === 'string' ? REFUND_STATES[body.status] : undefined;
+  if (id === null || amountMinor === null || currency === null || state === undefined) return null;
+  return {
+    id,
+    state,
+    refundTag: tag(body.metadata, 'refund_id'),
+    marketTag: marketTagOf(body),
+    amountMinor,
+    currency,
+  };
+}
+
+function toTransfer(body: unknown): StripeTransferFact | null {
+  if (!isObject(body) || body.object !== 'transfer') return null;
+  requireTestMode(body);
+  const id = matching(TRANSFER_ID, body.id);
+  const destination = matching(ACCOUNT_ID, body.destination);
+  const amountMinor = minor(body.amount);
+  const amountReversedMinor = minor(body.amount_reversed);
+  const currency = matching(CURRENCY, body.currency);
+  if (
+    id === null ||
+    destination === null ||
+    amountMinor === null ||
+    amountReversedMinor === null ||
+    currency === null
+  ) {
+    return null;
+  }
+  return {
+    id,
+    destination,
+    amountMinor,
+    amountReversedMinor,
+    currency,
+    // What is not a key of ours was not written by us.
+    key: matching(INSTRUCTION_KEY, tag(body.metadata, 'mp_key')),
+    marketId: tag(body.metadata, 'market_id'),
+  };
+}
+
+function causeOf(type: unknown, source: unknown): StripeMovement['cause'] {
+  const kind = String(type);
+  if (OTHER_TYPES.includes(kind)) return { kind: 'other' };
+  if (CHARGE_TYPES.includes(kind)) {
+    const charge = toCharge(source);
+    if (charge !== null) return { kind: 'charge', charge };
+  }
+  if (REFUND_TYPES.includes(kind)) {
+    const refund = toRefund(source);
+    if (refund !== null) return { kind: 'refund', refund };
+  }
+  // Money that came back is told by the transfer itself, with all that was taken back so far.
+  if (TRANSFER_TYPES.includes(kind)) {
+    const transfer = toTransfer(source);
+    if (transfer !== null) return { kind: 'transfer', transfer };
+  }
+  if (kind === 'adjustment' && isObject(source) && source.object === 'dispute') {
+    requireTestMode(source);
+    return { kind: 'dispute' };
+  }
+  return { kind: 'unreadable' };
+}
+
+/** The check a movement of this type belongs to besides the fees. */
+const checkOf = (type: string): readonly MoneyCheckName[] => {
+  if (CHARGE_TYPES.includes(type)) return ['buyer-payments'];
+  if (REFUND_TYPES.includes(type)) return ['refunds'];
+  return TRANSFER_TYPES.includes(type) ? ['seller-transfers'] : [];
+};
+
+/** One balance transaction with its source; null when it has no usable id. */
+function toMovement(body: unknown): StripeMovement | null {
+  if (!isObject(body) || body.object !== 'balance_transaction') return null;
+  const id = matching(TXN_ID, body.id);
+  if (id === null) return null;
+  const cause = causeOf(body.type, body.source);
+  const unknown = (): StripeMovement => ({
+    id,
+    cause: { kind: 'unreadable' },
+    fee: null,
+    unreadableFor: [...checkOf(String(body.type)), 'stripe-fees'],
+  });
+  if (cause.kind === 'other') return { id, cause, fee: null, unreadableFor: [] };
+  if (cause.kind === 'unreadable') return unknown();
+  const feeMinor = minor(body.fee);
+  const currency = currencyOf(body.currency);
+  if (feeMinor === null || currency === null) return unknown();
+  const marketTag = isObject(body.source) ? marketTagOf(body.source) : null;
+  return { id, cause, fee: { id, marketTag, feeMinor, currency }, unreadableFor: [] };
+}
+
+/**
+ * {@link StripeMoneyReader} over Stripe's REST API with `fetch` (no SDK), one GET at a time and
+ * never retried here. Every body is narrowed at once to the fields the check compares; it, the key
+ * and Stripe's error texts never reach a log, an error or a row. Any answer that is not a 200 or
+ * Stripe's own `resource_missing` is a silence: it says nothing about the money. No redirect is
+ * followed.
+ */
+export class StripeMoneyApiReader implements StripeMoneyReader {
+  constructor(
+    private readonly secretKey: string | null,
+    private readonly fetchFn: StripeGet = (url, init) => fetch(url, init),
+    private readonly timeoutMs: number = STRIPE_READ_TIMEOUT_MS,
+  ) {}
+
+  async movements(
+    { from, to }: { readonly from: Temporal.Instant; readonly to: Temporal.Instant },
+    after: string | null,
+  ): Promise<MovementPage> {
+    const query = new URLSearchParams({
+      'created[gte]': seconds(from),
+      'created[lt]': seconds(to),
+      limit: String(PAGE),
+      'expand[]': 'data.source.payment_intent',
+    });
+    if (after !== null) query.set('starting_after', after);
+    const read = await this.read(`/v1/balance_transactions?${query.toString()}`, (body) => {
+      if (!isObject(body) || !Array.isArray(body.data) || typeof body.has_more !== 'boolean') {
+        return null;
+      }
+      const movements: StripeMovement[] = [];
+      for (const item of body.data as unknown[]) {
+        const movement = toMovement(item);
+        if (movement === null) return null;
+        movements.push(movement);
+      }
+      const last = movements.at(-1);
+      // "There is more" on an empty page cannot be followed: the day is not known in full.
+      if (body.has_more && last === undefined) return null;
+      return { movements, next: body.has_more ? last!.id : null };
+    });
+    if (read.kind === 'found') return { kind: 'page', ...read.value };
+    return read.kind === 'silent' ? read : { kind: 'silent', reason: 'provider-unavailable' };
+  }
+
+  async charge(ref: string): Promise<StripeRead<StripeChargeFact>> {
+    if (CHARGE_ID.test(ref)) {
+      return this.read(`/v1/charges/${ref}?expand[]=payment_intent`, toCharge);
+    }
+    if (!INTENT_ID.test(ref)) return { kind: 'unreadable' };
+    const read = await this.read(
+      `/v1/payment_intents/${ref}?expand[]=latest_charge`,
+      (body): { readonly charge: StripeChargeFact | null } | null => {
+        if (!isObject(body) || body.object !== 'payment_intent' || body.id !== ref) return null;
+        requireTestMode(body);
+        if (body.latest_charge === null) return { charge: null };
+        const charge = toCharge(body.latest_charge);
+        if (charge === null) return null;
+        return {
+          charge: {
+            ...charge,
+            paymentIntentId: ref,
+            marketTag: charge.marketTag ?? tag(body.metadata, 'market_id'),
+          },
+        };
+      },
+    );
+    if (read.kind !== 'found') return read;
+    const { charge } = read.value;
+    // A payment that was never captured moved no money.
+    return charge === null || charge.capturedMinor === 0n
+      ? { kind: 'missing' }
+      : { kind: 'found', value: charge };
+  }
+
+  refund(ref: string): Promise<StripeRead<StripeRefundFact>> {
+    if (!REFUND_ID.test(ref)) return Promise.resolve({ kind: 'unreadable' });
+    return this.read(`/v1/refunds/${ref}?expand[]=payment_intent`, toRefund);
+  }
+
+  transfer(ref: string): Promise<StripeRead<StripeTransferFact>> {
+    if (!TRANSFER_ID.test(ref)) return Promise.resolve({ kind: 'unreadable' });
+    return this.read(`/v1/transfers/${ref}`, toTransfer);
+  }
+
+  movement(ref: string): Promise<StripeRead<StripeMovement>> {
+    if (!TXN_ID.test(ref)) return Promise.resolve({ kind: 'unreadable' });
+    return this.read(`/v1/balance_transactions/${ref}?expand[]=source.payment_intent`, toMovement);
+  }
+
+  private async read<T>(path: string, narrow: (body: unknown) => T | null): Promise<StripeRead<T>> {
+    if (this.secretKey === null) return silent('no-key');
+    if (!TEST_KEY.test(this.secretKey)) return silent('live-mode');
+    const timeout = new AbortController();
+    const timer = setTimeout(() => timeout.abort(), this.timeoutMs);
+    try {
+      const response = await this.fetchFn(`${STRIPE_API}${path}`, {
+        method: 'GET',
+        headers: { Authorization: `Bearer ${this.secretKey}` },
+        signal: timeout.signal,
+        redirect: 'error',
+      });
+      if (response.status === 404) {
+        return isMissing(await response.json())
+          ? { kind: 'missing' }
+          : silent('provider-unavailable');
+      }
+      if (response.status !== 200) return silent('provider-unavailable');
+      const value = narrow(await response.json());
+      return value === null ? { kind: 'unreadable' } : { kind: 'found', value };
+    } catch (failure) {
+      return silent(failure instanceof LiveMode ? 'live-mode' : 'provider-unavailable');
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+}
+
+/** Stripe's own word that the object does not exist; a wrong path or a proxy answers 404 as well. */
+const isMissing = (body: unknown): boolean =>
+  isObject(body) && isObject(body.error) && body.error.code === 'resource_missing';
+const silent = (reason: StripeSilence) => ({ kind: 'silent' as const, reason });
+const seconds = (instant: Temporal.Instant): string =>
+  String(Math.floor(instant.epochMilliseconds / 1000));

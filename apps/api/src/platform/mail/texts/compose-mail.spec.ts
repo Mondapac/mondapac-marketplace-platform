@@ -504,3 +504,15 @@ describe.each(ALL_TEXTS)('the parts of %s (state %s)', (_id, _state, texts) => {
     }
   });
 });
+
+it.each(['', '-accepted', '-awaiting'])(
+  'keeps "This is not a tax invoice." at the end of the order confirmation%s, out of an admin\'s reach',
+  (state) => {
+    const mail = `notifications.order-confirmation${state}` as keyof typeof TYPED_MAILS;
+    expect((TYPED_MAILS[mail] as MailTexts).parts.at(-1)).toMatchObject({
+      id: 'not-a-tax-invoice',
+      text: 'This is not a tax invoice.',
+      lock: 'condition',
+    });
+  },
+);

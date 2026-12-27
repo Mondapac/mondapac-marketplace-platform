@@ -394,7 +394,11 @@ describe.each([['AU'], ['ZZ']] as const)('order emails in market %s', (code) => 
       expect(mail.to).toBe(CUSTOMER_EMAIL);
       expect(mail.from).toEqual({ address: sender.fromAddress, name: sender.fromName });
       expect(mail.subject).toBe('Order confirmation');
-      expect(`${mail.subject}\n${mail.text}`).not.toMatch(/tax invoice/i);
+      // The tax adviser's answer: the mail never calls itself a tax invoice, and says that it is none.
+      expect(mail.subject).not.toMatch(/tax invoice/i);
+      expect(mail.text.trimEnd().endsWith('\n\nThis is not a tax invoice.')).toBe(true);
+      expect(mail.text.match(/tax invoice/gi)).toHaveLength(1);
+      expect(mail.document?.smallPrint).toEqual(['This is not a tax invoice.']);
       const page = markets.get(market.marketId).notifications?.customerOrderPage;
       expect(page).toBeDefined();
       expect(mail.text).toContain(`${page}/${ORDER}`);

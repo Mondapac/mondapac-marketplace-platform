@@ -960,6 +960,20 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'commission_payouts.payout_postings': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // What a payout went through (accounting 1.6): triggers write it, the application reads it.
     'commission_payouts.payout_state_history': { table: ['SELECT'], columnUpdate: [] },
+    // The nightly money check (accounting 1.3): a run is added; a difference is added, and of it
+    // only when it was seen, or that it is gone, moves.
+    'commission_payouts.money_check_runs': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'commission_payouts.money_check_differences': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'close_reason',
+        'closed_at',
+        'closed_by',
+        'gone_at',
+        'last_day',
+        'last_found_at',
+      ],
+    },
     'commission_payouts.payout_schedule_cursors': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: [
@@ -1922,6 +1936,20 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       ],
     },
     'tax.adviser_letters': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: ['purged_at'] },
+    // Tax: a period of Mondapac's own registration is inserted or removed as a draft, recorded and ended.
+    'tax.own_registrations': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: [
+        'ended_at',
+        'ended_by',
+        'record_reason',
+        'recorded_at',
+        'recorded_by',
+        'status',
+        'version',
+        'withdraw_reason',
+      ],
+    },
     // Tax: the row an admin's write locks first, so the changes of one Market's versions serialise.
     'tax.rate_locks': { table: ['INSERT', 'SELECT'], columnUpdate: ['touched_at'] },
     // Tax: a rate version is inserted, changed or removed as a draft, scheduled and cancelled; a

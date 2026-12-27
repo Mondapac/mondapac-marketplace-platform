@@ -4995,6 +4995,33 @@ describe('relay of the wallet and step-up routes', () => {
     }
   });
 
+  it('passes the money checks query and its export in shape, dropping the rest', async () => {
+    const base = 'commission-payouts/admin/money-checks/differences';
+    const list = await run(
+      'GET',
+      `${base}?view=closed&check=store-credit&q=tr_1AbCdEf&sort=last-found&direction=asc&page=2&pageSize=50&x=1`,
+      readHeaders,
+    );
+    expect(list.upstream.mock.calls[0]?.[0]).toBe(
+      `http://api.test/${base}?view=closed&check=store-credit&q=tr_1AbCdEf&sort=last-found&direction=asc&page=2&pageSize=50`,
+    );
+    const dropped = await run(
+      'GET',
+      `${base}?view=gone&check=stripe-events&q=a%27b&sort=amount&cursor=1`,
+      readHeaders,
+    );
+    expect(dropped.upstream.mock.calls[0]?.[0]).toBe(`http://api.test/${base}`);
+    const ids = Array.from({ length: 200 }, () => id).join(',');
+    const file = await run('GET', `${base}/export?format=csv&ids=${ids}`, readHeaders);
+    expect(file.upstream.mock.calls[0]?.[0]).toContain(`ids=${encodeURIComponent(ids)}`);
+    // A malformed value refuses the file instead of widening it.
+    for (const query of ['check=nope', 'sellerId=nope', `ids=${ids},${id}`, 'ids=x', 'view=gone']) {
+      const wide = await run('GET', `${base}/export?format=csv&${query}`, readHeaders);
+      expect([query, wide.response.status]).toEqual([query, 400]);
+      expect(wide.upstream).not.toHaveBeenCalled();
+    }
+  });
+
   it('passes the Disputes super list query and its export in shape, dropping the rest', async () => {
     const list = await run(
       'GET',
@@ -7846,6 +7873,23 @@ describe('relay of the language publish gate (languages, phase 10)', () => {
     expect(await post(letters, large)).toBe(200);
     expect(await post(letters, JSON.stringify({ file: 'A'.repeat(7_300 * 1024) }))).toBe(413);
     expect(await post(answers, large)).toBe(413);
+  });
+
+  it("relays Mondapac's own GST registration and its three steps (tax PR 1.8)", async () => {
+    const id = '0190a000-0000-7000-8000-000000000001';
+    const own = 'tax/admin/own-registrations';
+    const upstream = upstreamOk();
+    const post = async (target: string) =>
+      (await relay(config, send(target, '{}'), path(target), upstream)).status;
+    for (const target of [
+      own,
+      ...['discard', 'record', 'withdraw'].map((s) => `${own}/${id}/${s}`),
+    ]) {
+      expect(await post(target)).toBe(200);
+    }
+    for (const target of [`${own}/${id}`, `${own}/nope/record`, `${own}/${id}/edit`]) {
+      expect(await post(target)).toBe(404);
+    }
   });
 
   it('lets the evidence of a GST change carry 5 MiB as base64, and its draft 16 KB', async () => {

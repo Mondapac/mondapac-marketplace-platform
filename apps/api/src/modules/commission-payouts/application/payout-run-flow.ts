@@ -367,8 +367,8 @@ async function sendFromRun(
 // One seller
 
 /**
- * The terms a payout for `slot` is made with: those in force at the slot, so a change never reaches one
- * that was already due. A payout that waited keeps the place of its first unpaid slot, and a minimum that
+ * The terms a payout for `slot` is made with: those in force at the slot, so a change after the slot never
+ * reaches it. A payout that waited keeps the place of its first unpaid slot, and a minimum that
  * went up meanwhile does not count against it. Only approval by an admin also counts from now on: it stops a
  * payout, and stopping must not wait for the next slot. No terms, or a value outside its limits: nothing is
  * paid (fail closed).

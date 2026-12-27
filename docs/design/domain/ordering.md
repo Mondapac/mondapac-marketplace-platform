@@ -401,7 +401,7 @@ Sent from ordering's own handlers through `platform/mail` (outside `runOnce`, PE
 
 | Email | Trigger | Recipient (resolved at send time; never in an event or a log) | Content |
 |---|---|---|---|
-| Order confirmation (label "Order confirmation", not "Tax invoice"; the tax agent confirms) | `order-paid` | The customer's verified email: `identity.customerContactOf` (ID-1) | Order reference, totals, an authenticated link with only the order id (no personal data in the URL) |
+| Order confirmation (label "Order confirmation", not "Tax invoice"; it ends with "This is not a tax invoice.", the tax adviser's answer of 2026-12-26) | `order-paid` | The customer's verified email: `identity.customerContactOf` (ID-1) | Order reference, totals, an authenticated link with only the order id (no personal data in the URL) |
 | New order (seller) | `order-paid`, per seller | `identity.sellerOrderRecipients(sellerId)` (ID-2): the Seller Owner plus holders of `ordering.seller-order.view` with a verified email | Order reference and a panel link only. **No customer personal data in the mail** (stricter than brief s5; owner informed, Ali G2 section 5) |
 | Refund | `order-line-refunded` | Customer (ID-1) | Amount refunded, order reference, link |
 | Shipped | — | Sent by `shipping` after `ordering` accepts its command (Ali G1-r8) | — |
@@ -739,7 +739,7 @@ Correctness of expiry and `CLOSED` never depends on a job: both are evaluated ag
 - Payments G2: P-1 to P-9 (P-7 the fenced `abandonRefund`, without which the payments G2 cannot pass; P-8 decline cap) and the condition of ADR-0035 decision 4 (manual capture for cards and Apple/Google Pay in Stripe AU; authorisation life well above the step budget). OD-data P1: whether outcome events carry `orderId`.
 - C-P G2: CP-1 and the T2 shape; `financialFactsOf`; `commissionTax`, `reverseCommissionTax`, PD8; unknown-registration behaviour; whether it needs `seller-order-shipped`.
 - Shipping G2 (tier B): SH-1, the port of 6.3 with `accepted`/`unknown` only (F9), the stored intent.
-- Tax agent items: AG-16 (which invoice carries the flat fee), AG-9 (placement-time versus invoice-time registration), AG-11 (one or two number series; OD-data X4), AG-12 (retention), the "Order confirmation" label.
+- Tax agent items: AG-16 (which invoice carries the flat fee), AG-9 (placement-time versus invoice-time registration), AG-11 (one or two number series; OD-data X4), AG-12 (retention). The "Order confirmation" label is answered (2026-12-26: it ends with "This is not a tax invoice.").
 - Mini-reviews: sellers SMR thread (S-2, S-3, ST1, batch `taxProfileOf`) before slice 2; inventory (IP-1 to IP-4); cart (CR-1); catalog (CF-1); certification (CE-1, Hassan required); identity (ID-1, ID-2, Hassan required); platform (PL-1 `legalEntity` and the reserved tax key with tax PL1; PL-2 region → zone and ServiceArea; PL-3 keyed hash per subject; PL-4 the elevation PR under ADR-0038).
 
 ## 16. Follow-ups (none in this document's PR)

@@ -1,5 +1,5 @@
 import { err, ok, Temporal } from '@mondapac/shared-kernel';
-import type { CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
+import type { CallContext, Id, MarketContext, Result } from '@mondapac/shared-kernel';
 import {
   FixedClock,
   testAuthenticatedActor,
@@ -20,6 +20,7 @@ import {
   ViewOwnCommissionRewards,
   viewOwnCommissionRewards,
 } from '../../src/modules/commission-payouts/application/use-cases/view-own-commission-rewards.use-case';
+import type { BookPage } from '../../src/modules/commission-payouts/application/ports/money-books';
 import type {
   CommissionRewardGrant,
   RewardedSellerOrder,
@@ -28,6 +29,7 @@ import { MarketCommissionReader } from '../../src/modules/commission-payouts/app
 import { PrismaMarketCommissionRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-market-commission.repository';
 import { ConfigCommissionPolicy } from '../../src/modules/commission-payouts/infrastructure/config-commission-policy';
 import { PrismaCommissionRewardRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-commission-reward.repository';
+import { PrismaMoneyBooksReader } from '../../src/modules/commission-payouts/infrastructure/prisma-money-books.reader';
 import { PrismaLedgerReportReader } from '../../src/modules/commission-payouts/infrastructure/prisma-ledger-report.reader';
 import { PrismaLedgerRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-ledger.repository';
 import { PrismaSellerRateRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-seller-rate.repository';
@@ -251,6 +253,61 @@ describe.each(TEST_MARKETS)('commission rewards in market %s (database)', (code)
       () => 'allowed',
       (error: { code?: string }) => error.code,
     );
+
+  it('the nightly check finds the reward whose counter is not the sum of its entries', async () => {
+    const books = new PrismaMoneyBooksReader(db.service);
+    const find = async (page: number) => {
+      const found = [];
+      let after: string | null = null;
+      for (;;) {
+        const from: string | null = after;
+        // Not read only: a named statement needs a transaction (ADR-0025).
+        const answer: Result<BookPage, never> = await db.unitOfWork.run<BookPage, never>(
+          market,
+          async () => ok(await books.rewards(market, from, page, 501)),
+        );
+        if (!answer.ok) throw new Error('unit failed');
+        found.push(...answer.value.differences);
+        if (answer.value.read < page) return found;
+        after = answer.value.last;
+      }
+    };
+    const sellerId = ids.next<'Seller'>();
+    const [good, bad] = [sourceOf(), sourceOf()];
+    for (const source of [good, bad]) await grant(source, amountFor(sellerId, 900n));
+    const order = orderOf(sellerId);
+    expect(await hold(order)).toMatchObject({ ok: true });
+    expect(await find(1000)).toEqual([]);
+
+    const [reward] = await rewardsOf(bad);
+    const add = (minor: number) =>
+      sql.query(
+        `UPDATE commission_payouts.commission_rewards SET taken_minor = taken_minor + $2
+          WHERE id = $1`,
+        [reward!.id, minor],
+      );
+    await add(7);
+    try {
+      // The same answer however the book is cut into pages.
+      for (const page of [2, 1000]) {
+        expect(await find(page)).toEqual([
+          {
+            check: 'commission-rewards',
+            kind: 'reward-entries',
+            subjectType: 'commission-reward',
+            subjectRef: reward!.id,
+            providerRef: null,
+            sellerIds: [sellerId],
+            orderId: null,
+            ours: { amountMinor: reward!.takenMinor + 7n, currency, state: null },
+            stripe: { amountMinor: reward!.takenMinor, currency, state: null },
+          },
+        ]);
+      }
+    } finally {
+      await add(-7);
+    }
+  });
 
   it('gives each part once, a lower rate after the last one, and audits only what is new', async () => {
     const sellerId = ids.next<'Seller'>();

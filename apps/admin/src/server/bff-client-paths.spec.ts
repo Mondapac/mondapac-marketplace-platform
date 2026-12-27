@@ -30,6 +30,9 @@ const files = [
   ...readdirSync(path.join(src, 'disputes'))
     .filter((name) => /\.tsx?$/.test(name) && !name.includes('.spec.'))
     .map((name) => path.join(src, 'disputes', name)),
+  ...readdirSync(path.join(src, 'money-checks'))
+    .filter((name) => /\.tsx?$/.test(name) && !name.includes('.spec.'))
+    .map((name) => path.join(src, 'money-checks', name)),
   ...readdirSync(path.join(src, 'reviews'))
     .filter((name) => /\.tsx?$/.test(name) && !name.includes('.spec.'))
     .map((name) => path.join(src, 'reviews', name)),
@@ -168,6 +171,11 @@ describe('every path the wallet, dispute, review moderation, account deletion, s
         'POST reviews/admin/moderation/:id/photos/:id/remove',
         'GET commission-payouts/admin/disputes/:id',
         'POST commission-payouts/admin/disputes/:id/seller-orders/:id/decision',
+        // Accounting 1.4: the money checks and the differences they found.
+        'GET commission-payouts/admin/money-checks',
+        'GET commission-payouts/admin/money-checks/differences',
+        'GET commission-payouts/admin/money-checks/differences/:id',
+        'POST commission-payouts/admin/money-checks/differences/:id/close',
         'GET commission-payouts/admin/payouts',
         'GET commission-payouts/admin/payouts/:id',
         'POST commission-payouts/admin/payouts/:id/approve',

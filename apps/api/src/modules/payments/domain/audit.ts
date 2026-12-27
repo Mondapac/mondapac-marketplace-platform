@@ -51,8 +51,11 @@ export const PayoutPauseFailed = defineAuditAction({
 /** The audit target type of a transfer execution; the target id is its id. */
 export const TRANSFER_EXECUTION_TARGET = 'payments.transfer-execution';
 
-/** How the transfer was found to exist: the send's own answer, a lookup by key, or the webhook. */
-export const TRANSFER_PATHS = ['send', 'lookup', 'webhook'] as const;
+/**
+ * How the transfer was found to exist: the send's own answer, a lookup by key, the webhook, or the
+ * nightly comparison with Stripe when the webhook never came.
+ */
+export const TRANSFER_PATHS = ['send', 'lookup', 'webhook', 'money-check'] as const;
 
 /** Stripe created the transfer (package 6c). Ids only: no amount, account or key. */
 export const TransferExecuted = defineAuditAction({
@@ -65,6 +68,14 @@ export const TransferExecuted = defineAuditAction({
 /** A transfer was found for a key that had been abandoned: the fence was breached (3.5). */
 export const TransferFenceBreached = defineAuditAction({
   action: 'payments.transfer.fence-breached',
+  targetType: TRANSFER_EXECUTION_TARGET,
+  actors: ['system'],
+  after: { sellerId: auditField.id(), path: auditField.enumOf(TRANSFER_PATHS) },
+});
+
+/** Stripe took back a part of a transfer, or more of it than was known. Ids only, no amount. */
+export const TransferReversalRecorded = defineAuditAction({
+  action: 'payments.transfer.reversal-recorded',
   targetType: TRANSFER_EXECUTION_TARGET,
   actors: ['system'],
   after: { sellerId: auditField.id(), path: auditField.enumOf(TRANSFER_PATHS) },
@@ -127,6 +138,7 @@ export const PAYMENTS_AUDIT_ACTIONS = [
   PayoutPauseFailed,
   TransferExecuted,
   TransferFenceBreached,
+  TransferReversalRecorded,
   TransferAbandoned,
   TransferPermitGranted,
   CustomerPaymentsExported,
