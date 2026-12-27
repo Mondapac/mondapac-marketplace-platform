@@ -8,12 +8,9 @@ import type { FacadeValidationFailed } from './seller-access.contract';
 // adapter of commission-payouts import it, and `contracts/index.ts` does not export it, because
 // "this shop's owner has no second factor" is a list of easy targets.
 
-/** The most sellers one call may name. */
-export const MAX_SECOND_FACTOR_SELLER_IDS = 100;
-
 export interface SellerOwnerSecondFactorReader {
   /**
-   * Per distinct requested seller, whether every owner has an active second factor on an active,
+   * At most 100 sellers a call. Per distinct requested seller, whether every owner has an active second factor on an active,
    * verified account. No owner, an unknown id and another Market's id are `false`. Rule `system`. Never
    * an account, a name or a date. A read that fails throws: the caller must not take it for an answer.
    * Not exposed over HTTP.

@@ -1,4 +1,4 @@
-import type { Temporal } from '@mondapac/shared-kernel';
+import { Temporal } from '@mondapac/shared-kernel';
 import { isFresh, type RegisterCheck } from './register-check';
 
 // Whether the business number of an approved seller counts as checked again before money is paid out
@@ -18,6 +18,8 @@ export type BusinessRecheck = 'done' | 'not-done' | 'no-register';
 const RECHECK_ROUNDS = 2;
 /** The longest an answer counts, whatever a Market configures. */
 export const MAX_RECHECK_AGE_DAYS = 60;
+/** How far the clocks of two nodes may differ: an answer dated later than this from now proves nothing. */
+const CLOCK_TOLERANCE_MINUTES = 5;
 
 /**
  * `check` is the latest answer about the number of the approved revision, null when nobody asked.
@@ -33,6 +35,8 @@ export function businessRecheckOf(
   if (check !== null && check.definiteNegativeAt !== null) return 'not-done';
   if (maxResultAgeDays === null) return 'no-register';
   if (check === null || check.outcome !== 'active') return 'not-done';
+  const latest = now.add({ minutes: CLOCK_TOLERANCE_MINUTES });
+  if (Temporal.Instant.compare(check.checkedAt, latest) > 0) return 'not-done';
   const days = Math.min(maxResultAgeDays * RECHECK_ROUNDS, MAX_RECHECK_AGE_DAYS);
   return isFresh(check, now, days) ? 'done' : 'not-done';
 }

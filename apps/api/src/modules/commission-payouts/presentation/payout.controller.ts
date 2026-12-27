@@ -390,7 +390,7 @@ export class SellerPayoutsController {
     description:
       'When the next payout is looked at (in the seller zone), an estimate of the amount, and the ' +
       'reason when it is not on its way: below-minimum, awaiting-approval, account-not-ready, ' +
-      'cooling-off, payouts-paused, zone-missing or second-factor-required.',
+      'cooling-off, payouts-paused, zone-missing, second-factor-required or business-id-recheck.',
   })
   @ApiOkResponse({ type: NextPayoutBody })
   @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })

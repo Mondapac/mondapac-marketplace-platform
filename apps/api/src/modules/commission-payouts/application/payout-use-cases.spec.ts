@@ -1079,6 +1079,9 @@ describe.each([['AU'], ['ZZ']] as const)('payouts in market %s', (code) => {
       await run();
       expect(only()).toMatchObject({ state: 'voided', outcomeCode });
       expect(payments.instructed).toEqual([]);
+      expect(
+        must(await new ViewNextPayout(gate, deps).execute(sellerCtx, undefined)).blockReason,
+      ).toBe(answer);
     });
 
     it('keeps an approved payout waiting while the prerequisites cannot be read, and alerts on a fault', async () => {

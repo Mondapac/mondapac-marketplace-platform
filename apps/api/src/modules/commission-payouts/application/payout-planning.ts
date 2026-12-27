@@ -93,9 +93,10 @@ export type GateAnswer =
 
 /**
  * The checks that must pass before money goes to the seller (design 4.6): the seller may sell
- * (approved, not suspended), Stripe can pay the seller's account, and the seller owner is protected by a
- * second factor and the register confirms the business number. Every answer comes from another module, so none of this runs inside a unit; an answer
- * that is not a clear one is `unavailable` and nothing is decided on it.
+ * (approved, not suspended), Stripe can pay the seller's account, the seller owner is protected by a
+ * second factor, and the register confirms the business number. Every answer comes from another
+ * module, so none of this runs inside a unit; an answer that is not a clear one is `unavailable` and
+ * nothing is decided on it.
  */
 export async function gateSeller(
   deps: PayoutDependencies,

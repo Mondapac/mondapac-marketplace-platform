@@ -35,6 +35,12 @@ describe('businessRecheckOf', () => {
     expect(businessRecheckOf(answer('active', 15), NOW, 7)).toBe('not-done');
   });
 
+  it('does not count an answer dated in the future, but forgives a small clock difference', () => {
+    const at = (minutes: number) => ({ ...answer('active', 0), checkedAt: NOW.add({ minutes }) });
+    expect(businessRecheckOf(at(5), NOW, 30)).toBe('done');
+    expect(businessRecheckOf(at(6), NOW, 30)).toBe('not-done');
+  });
+
   it('never lets a Market stretch the window past 60 days', () => {
     expect(businessRecheckOf(answer('active', 60), NOW, 365)).toBe('done');
     expect(businessRecheckOf(answer('active', 61), NOW, 365)).toBe('not-done');

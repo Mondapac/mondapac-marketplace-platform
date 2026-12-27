@@ -412,6 +412,9 @@ docs/design/data/commission-payouts.md 6.3.
 | A read that throws, a corrupt row | The same, and PayoutAlert `run-failed` |
 | The Market has no register | Holds with a live Stripe key; goes on with a test key, where no money moves |
 
+- When a clear no voids an approved payout, the reason is kept on the seller's cursor: a seller does not see a voided
+  payout, so the next payout says what to do.
+- A register answer dated more than five minutes ahead of now does not count.
 - The checks are real with a test key as well: on a test stack the owner needs two-step sign-in to be paid.
 - They are not repeated between the instruction and the send of the same run, nor by the reconcile's first send.
 - A difference in the business name does not hold a payout: a person judged it at the approval.

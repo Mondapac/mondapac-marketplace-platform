@@ -33,12 +33,16 @@ If you stop halfway, open the page again and select **Continue on Stripe**.
 
 ## Keep your payouts coming
 
-Two things are checked before every payout, also when your account is **Enabled**:
+We check these before every payout, also when your account is **Enabled**:
 
 - <i class="i-shield-check"></i> **Two-step verification** is on for the owner of the store. If a store has more than one owner, each of them needs it.
-- <i class="i-briefcase"></i> **Your ABN is active** in the business register. We look it up again regularly; you do not need to send anything.
+- <i class="i-briefcase"></i> **Your ABN is active** in the business register. You do not need to send anything.
 
-If one of them is missing, your money stays in your balance and [Earnings](/seller/accounting/earnings/) says why. It goes out with a later payout, once the check passes.
+If a check does not pass, your money stays in your balance and [Earnings](/seller/accounting/earnings/) says why. It goes out with a later payout, once the check passes.
+
+:::note[Off by default]
+The check of your ABN is built but switched off. Until we connect the business register, only two-step verification is checked.
+:::
 
 ## What the status means
 

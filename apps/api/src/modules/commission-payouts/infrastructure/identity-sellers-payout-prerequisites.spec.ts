@@ -7,6 +7,11 @@ import type {
   BusinessRecheck,
   SellerBusinessRecheckReader,
 } from '../../sellers/contracts/seller-business-recheck.contract';
+import {
+  PAYOUT_PREREQUISITES,
+  type PayoutPrerequisites,
+} from '../application/ports/payout-gateways';
+import { commissionPayoutsProviders } from './commission-payouts-providers';
 import { IdentitySellersPayoutPrerequisites } from './identity-sellers-payout-prerequisites';
 
 const SELLER = '01928a3c-0000-7000-8000-0000000000b1' as Id<'Seller'>;
@@ -66,6 +71,15 @@ describe.each(['AU', 'ZZ'])('the payout prerequisites in market %s', (code) => {
       owners.ownersSecured.mockRejectedValueOnce(new Error('down'));
       await expect(check(live)).rejects.toThrow('down');
     });
+  });
+
+  it('is what the module provides, and takes live from the configured Stripe key', async () => {
+    const provider = commissionPayoutsProviders.find((one) => one.provide === PAYOUT_PREREQUISITES);
+    const provided = (stripeSecretKey: string) =>
+      provider!.useFactory(owners, businesses, { stripeSecretKey }) as PayoutPrerequisites;
+    answer('no-register');
+    await expect(provided('sk_live_x').check(context, SELLER)).resolves.toBe('business-id-recheck');
+    await expect(provided('sk_test_x').check(context, SELLER)).resolves.toBe('ok');
   });
 
   it('holds the payout of a Market without a register with a live key, and not with a test key', async () => {
