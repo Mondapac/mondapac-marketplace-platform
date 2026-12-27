@@ -50,6 +50,13 @@ export interface LawRuleValues {
     /** How many days before the end it is reminded. */
     readonly reminderDays: number;
   };
+  /** What happens when a new version of the buyers' Terms of use is published. */
+  readonly 'buyer-terms-notice': {
+    /** Nobody is told, or every customer gets one email. Nobody is asked to accept again. */
+    readonly whenTermsChange: 'not-told' | 'email';
+    /** Full days between a customer's email and the day the new version applies from. */
+    readonly noticeDays: number;
+  };
 }
 export type LawRule = keyof LawRuleValues;
 /** Every option of every choice: a list of its own, because the audit needs it literal. */
@@ -59,6 +66,8 @@ export const LAW_RULE_OPTIONS = [
   'not-asked',
   'remind-only',
   'stop-sales',
+  'not-told',
+  'email',
 ] as const;
 export type LawRuleOption = (typeof LAW_RULE_OPTIONS)[number];
 /** The values of a rule whose name is only known at run time. */
@@ -233,6 +242,21 @@ export const LAW_RULES: Readonly<Record<LawRule, LawRuleDefinition>> = {
     mostNoticeHours: RISKY_NOTICE_HOURS,
     cancelFree: true,
   },
+  'buyer-terms-notice': {
+    fields: [
+      { name: 'whenTermsChange', options: ['not-told', 'email'] },
+      // The Terms of use promise at least 14 days.
+      { name: 'noticeDays', min: 14, max: 90 },
+    ],
+    // Mails to every customer cannot be called back; fewer days tell them later.
+    noticeHours: (before, after) =>
+      (after.whenTermsChange === 'email' && before?.whenTermsChange !== 'email') ||
+      (before !== null && after.noticeDays! < before.noticeDays!)
+        ? RISKY_NOTICE_HOURS
+        : 0,
+    mostNoticeHours: RISKY_NOTICE_HOURS,
+    cancelFree: true,
+  },
 };
 /** The rules in the page's order: a list of its own, because audit and events need it literal. */
 export const LAW_RULE_NAMES = [
@@ -245,6 +269,7 @@ export const LAW_RULE_NAMES = [
   'points-notice',
   'plan-notice',
   'seller-terms-acceptance',
+  'buyer-terms-notice',
 ] as const satisfies readonly LawRule[];
 
 export const isLawRule = (name: unknown): name is LawRule =>

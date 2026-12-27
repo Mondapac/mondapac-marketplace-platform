@@ -85,6 +85,7 @@ describe.each([['AU'], ['ZZ']] as const)('seller acceptance in market %s', (code
         readFails
           ? Promise.reject(new Error('database down'))
           : Promise.resolve(key === 'seller-terms' ? published : null),
+      versionReadAt: () => Promise.reject(new Error('not asked here')),
     });
     const gate = createUseCaseGate(markets, {
       check: () => Promise.resolve(allowed ? { allowed } : { allowed, reason: 'permission' }),
@@ -321,7 +322,9 @@ describe.each([['AU'], ['ZZ']] as const)('seller acceptance in market %s', (code
   it('takes one source for the page versions, and fails without one', async () => {
     const pages = new PageVersionsRegistry();
     await expect(pages.publishedVersion(owner, 'seller-terms')).rejects.toThrow('no source');
-    pages.register({ publishedVersion: () => Promise.resolve(null) });
-    expect(() => pages.register({ publishedVersion: () => Promise.resolve(null) })).toThrow();
+    await expect(pages.versionReadAt(owner, 'seller-terms', T0)).rejects.toThrow('no source');
+    const none = () => Promise.resolve(null);
+    pages.register({ publishedVersion: none, versionReadAt: none });
+    expect(() => pages.register({ publishedVersion: none, versionReadAt: none })).toThrow();
   });
 });

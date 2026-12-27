@@ -56,6 +56,8 @@ export interface OrderNotice {
   /** The order's reference as people see it (`MP-7K3D-9QXA`): what the emails quote. */
   readonly reference: string;
   readonly accountId: Id<'Account'>;
+  /** When the customer placed it, which can be before the payment. */
+  readonly placedAt: Temporal.Instant;
   readonly sellerOrders: readonly {
     readonly sellerOrderId: Id<'SellerOrder'>;
     /** The seller order's reference (`MP-7K3D-9QXA-2`): what the seller's emails quote. */

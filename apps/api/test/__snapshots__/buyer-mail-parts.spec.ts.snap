@@ -4572,6 +4572,136 @@ C
 }
 `;
 
+exports[`terms-change in English is what the buyer got before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "Read the Terms of use",
+        "url": "https://www.mondapac.com.au/terms",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "We have published a new version of our Terms of use. It applies from 26 February 2027.",
+      },
+      {
+        "kind": "paragraph",
+        "text": "You don't need to do anything. Orders you placed before we published it are not affected. Any order you place from now on is under the new version.",
+      },
+      {
+        "kind": "notice",
+        "text": "If you don't agree with the new version, you can delete your account before that day.",
+        "tone": "info",
+      },
+    ],
+    "body": "We have new Terms of use
+
+We have published a new version of our Terms of use. It applies from 26 February 2027.
+
+You don't need to do anything. Orders you placed before we published it are not affected. Any order you place from now on is under the new version.
+
+If you don't agree with the new version, you can delete your account before that day.
+
+Read the Terms of use:
+https://www.mondapac.com.au/terms",
+    "family": "account",
+    "footerLine": null,
+    "heading": "We have new Terms of use",
+    "marketingFooter": null,
+    "preheader": "We have published a new version of our Terms of use.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "6e18d3635009b92b8d09069f6afdd18f9ef7d843d5cb68a901fb731ede54b189",
+  "subject": "Mondapac has new Terms of use",
+  "text": "MONDAPAC
+--------------------------------------------
+
+We have new Terms of use
+
+We have published a new version of our Terms of use. It applies from 26 February 2027.
+
+You don't need to do anything. Orders you placed before we published it are not affected. Any order you place from now on is under the new version.
+
+If you don't agree with the new version, you can delete your account before that day.
+
+Read the Terms of use:
+https://www.mondapac.com.au/terms
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`terms-change in Persian is pinned, right to left and wholly from the translated parts 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "خواندن شرایط استفاده",
+        "url": "https://www.mondapac.com.au/terms",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "نسخهٔ تازه‌ای از شرایط استفاده را منتشر کرده‌ایم. این نسخه از 26 February 2027 اجرا می‌شود.",
+      },
+      {
+        "kind": "paragraph",
+        "text": "لازم نیست کاری انجام دهید. سفارش‌هایی که پیش از انتشار آن ثبت کرده‌اید تغییر نمی‌کنند. هر سفارشی که از این پس ثبت کنید زیر نسخهٔ تازه است.",
+      },
+      {
+        "kind": "notice",
+        "text": "اگر با نسخهٔ تازه موافق نیستید، می‌توانید پیش از آن روز حساب خود را حذف کنید.",
+        "tone": "info",
+      },
+    ],
+    "body": "شرایط استفادهٔ ما تازه شده است
+
+نسخهٔ تازه‌ای از شرایط استفاده را منتشر کرده‌ایم. این نسخه از 26 February 2027 اجرا می‌شود.
+
+لازم نیست کاری انجام دهید. سفارش‌هایی که پیش از انتشار آن ثبت کرده‌اید تغییر نمی‌کنند. هر سفارشی که از این پس ثبت کنید زیر نسخهٔ تازه است.
+
+اگر با نسخهٔ تازه موافق نیستید، می‌توانید پیش از آن روز حساب خود را حذف کنید.
+
+خواندن شرایط استفاده:
+https://www.mondapac.com.au/terms",
+    "family": "account",
+    "footerLine": null,
+    "heading": "شرایط استفادهٔ ما تازه شده است",
+    "marketingFooter": null,
+    "preheader": "نسخهٔ تازه‌ای از شرایط استفاده را منتشر کرده‌ایم.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "3adc0cc910d7dacfbe7e18c2c4d04e2a283f6a7668764659c77ccef0bac674a5",
+  "subject": "شرایط استفادهٔ تازهٔ Mondapac",
+  "text": "MONDAPAC
+--------------------------------------------
+
+شرایط استفادهٔ ما تازه شده است
+
+نسخهٔ تازه‌ای از شرایط استفاده را منتشر کرده‌ایم. این نسخه از 26 February 2027 اجرا می‌شود.
+
+لازم نیست کاری انجام دهید. سفارش‌هایی که پیش از انتشار آن ثبت کرده‌اید تغییر نمی‌کنند. هر سفارشی که از این پس ثبت کنید زیر نسخهٔ تازه است.
+
+اگر با نسخهٔ تازه موافق نیستید، می‌توانید پیش از آن روز حساب خود را حذف کنید.
+
+خواندن شرایط استفاده:
+https://www.mondapac.com.au/terms
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
 exports[`welcome in English is what the buyer got before, byte by byte 1`] = `
 {
   "document": {

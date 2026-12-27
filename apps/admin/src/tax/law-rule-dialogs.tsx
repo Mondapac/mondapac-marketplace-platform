@@ -313,8 +313,13 @@ export function LawRuleChangeDialog({
   const deletes =
     rule.rule === 'tax-status-evidence' &&
     (before === null || after.retentionDays! < before.retentionDays!);
-  // Each choice of this rule does something else to sellers.
-  const choice = rule.rule === 'seller-terms-acceptance' ? `effect-${after.whenNew}` : 'effect';
+  // Each choice of these two rules does something else to sellers or buyers.
+  const choice =
+    rule.rule === 'seller-terms-acceptance'
+      ? `effect-${after.whenNew}`
+      : rule.rule === 'buyer-terms-notice'
+        ? `effect-${after.whenTermsChange}`
+        : 'effect';
   const effect = t(`rule.${rule.rule}.${deletes ? 'effect-shorter' : choice}`);
   const reviewKey = (field: LawRuleField) =>
     before === null

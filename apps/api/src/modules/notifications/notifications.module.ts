@@ -45,7 +45,7 @@ import { createSystemChangeRegistrar, SYSTEM_REQUEST_RECORDER } from '../system-
 import { LOYALTY_ENDING_FACADE, LOYALTY_NOTICE_FACADE, LoyaltyModule } from '../loyalty';
 import { LANGUAGES_FACADE } from '../languages';
 import { CHANGE_ACTOR_SOURCE, CHANGE_TRAIL } from '../../platform/audit/change-trail';
-import { LEGAL_FACADE, LegalModule } from '../legal';
+import { BUYER_TERMS_FACADE, LEGAL_FACADE, LegalModule } from '../legal';
 import {
   CAMPAIGN_MAIL_REGISTRY,
   CAMPAIGN_PUSH_REGISTRY,
@@ -106,10 +106,16 @@ import { SwitchAutomaticMail } from './application/use-cases/switch-automatic-ma
 import { ViewAutomaticMails } from './application/use-cases/view-automatic-mails.use-case';
 import { AdminAutomaticMailsController } from './presentation/admin-automatic-mails.controller';
 import { POINTS_CHANGE_NOTICE_REPOSITORY } from './application/ports/points-change-notice.repository';
+import { TERMS_NOTICE_REPOSITORY } from './application/ports/terms-notice.repository';
 import {
   SendPointsChangeNotices,
   type PointsChangeNoticeDependencies,
 } from './application/use-cases/send-points-change-notices.use-case';
+import {
+  SendTermsNotices,
+  type TermsNoticeDependencies,
+} from './application/use-cases/send-terms-notices.use-case';
+import { sendTermsNoticesJob } from './presentation/jobs/send-terms-notices.job';
 import { sendPointsChangeNoticesJob } from './presentation/jobs/send-points-change-notices.job';
 import { POINTS_END_REMINDER_REPOSITORY } from './application/ports/points-end-reminder.repository';
 import {
@@ -409,6 +415,32 @@ const pointsChangeProvider: FactoryProvider<SendPointsChangeNotices> = {
       Object.fromEntries(
         POINTS_CHANGE_PORTS.map(([name], index) => [name, values[index]]),
       ) as unknown as PointsChangeNoticeDependencies,
+    ),
+};
+
+const TERMS_NOTICE_PORTS: readonly [keyof TermsNoticeDependencies, InjectionToken][] = [
+  ['unitOfWork', UNIT_OF_WORK],
+  ['legal', BUYER_TERMS_FACADE],
+  ['settings', SETTINGS_FACADE],
+  ['notices', TERMS_NOTICE_REPOSITORY],
+  ['identity', IDENTITY_FACADE],
+  ['languages', LANGUAGES_FACADE],
+  ['transport', MAIL_TRANSPORT],
+  ['mailTexts', MAIL_TEXTS],
+  ['policy', NOTIFICATIONS_POLICY],
+  ['clock', CLOCK],
+];
+
+/** The mail about a new version of the Terms of use (lawyer's answer 24). */
+const termsNoticeProvider: FactoryProvider<SendTermsNotices> = {
+  provide: SendTermsNotices,
+  inject: [USE_CASE_GATE, ...TERMS_NOTICE_PORTS.map(([, token]) => token)],
+  useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
+    new SendTermsNotices(
+      gate,
+      Object.fromEntries(
+        TERMS_NOTICE_PORTS.map(([name], index) => [name, values[index]]),
+      ) as unknown as TermsNoticeDependencies,
     ),
 };
 
@@ -973,6 +1005,7 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
     cartReminderProvider,
     automaticMailProvider,
     pointsChangeProvider,
+    termsNoticeProvider,
     pointsEndProvider,
     automaticMailAdminProvider(ViewAutomaticMails),
     automaticMailAdminProvider(SwitchAutomaticMail),
@@ -1179,6 +1212,7 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
         SendNoProductReminders,
         SendPointsChangeNotices,
         SendPointsEndReminders,
+        SendTermsNotices,
         FollowMailText,
       ],
       (
@@ -1194,6 +1228,7 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
         noProduct: SendNoProductReminders,
         pointsChanges: SendPointsChangeNotices,
         pointsEnd: SendPointsEndReminders,
+        termsNotices: SendTermsNotices,
         followTexts: FollowMailText,
       ) => [
         purgeExpiredNoticesJob(purge),
@@ -1208,6 +1243,7 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
         sellerFirstDaysJob(noProduct),
         sendPointsChangeNoticesJob(pointsChanges),
         sendPointsEndRemindersJob(pointsEnd),
+        sendTermsNoticesJob(termsNotices),
         followMailTextsJob(followTexts),
       ],
     ),

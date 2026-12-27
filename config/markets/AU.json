@@ -283,6 +283,7 @@
     "sellerMissingDetailsPage": "https://seller.au.mondapac.test/products",
     "oneClickUnsubscribeUrl": "https://api.au.mondapac.test/notifications/unsubscribe/AU",
     "pointsPage": "https://storefront.au.mondapac.test/account/rewards",
+    "termsPage": "https://storefront.au.mondapac.test/terms",
     "emailKinds": { "enabled": false },
     "customerPush": { "enabled": false },
     "marketingMail": { "quietFrom": "20:00", "quietUntil": "09:00" },

@@ -13,6 +13,7 @@ import {
   STATE_PARTS as STORE_STATES,
 } from './english-parts/store-mails';
 import { MAIL_PARTS as AUTOMATIC_MAILS } from './parts/automatic-mails';
+import { MAIL_PARTS as LEGAL_MAILS } from './parts/legal-mails';
 import { MAIL_PARTS as ORDER_MAILS } from './parts/order-mails';
 import { MAIL_PARTS as POINTS_MAILS } from './parts/points-mails';
 import { MAIL_PARTS as REMINDER_MAILS } from './parts/reminder-mails';
@@ -278,6 +279,11 @@ export const MAILS = {
     sentWhen: 'about 30 days and 7 days before unused points end',
   }),
   // ---- customers: account and security ----
+  'notifications.terms-change': typed(LEGAL_MAILS['notifications.terms-change'], {
+    name: 'New Terms of use',
+    topic: 'account',
+    sentWhen: 'after a new version of the Terms of use is published, when the rule for it says so',
+  }),
   'identity.mail.confirm-email.customer': typed(
     ACCOUNT_MAILS['identity.mail.confirm-email.customer'],
     {
@@ -898,6 +904,7 @@ export const TRANSLATED_MAILS = {
   ...REMINDER_MAILS,
   ...AUTOMATIC_MAILS,
   ...POINTS_MAILS,
+  ...LEGAL_MAILS,
   ...ACCOUNT_MAILS,
 } as const;
 /** The mails that have typed parts and always say the same, with them. */

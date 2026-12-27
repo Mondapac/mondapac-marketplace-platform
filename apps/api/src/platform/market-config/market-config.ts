@@ -2846,6 +2846,11 @@ const marketSchema = z
          */
         pointsPage: pageUrl.optional(),
         /**
+         * The storefront's Terms of use, public: the link of the mail about a new version. The rule
+         * `buyer-terms-notice` (ADR-0076) exists only in a Market that has it.
+         */
+        termsPage: pageUrl.optional(),
+        /**
          * Whether a customer chooses the kinds of marketing email in Settings (marketing plan
          * PR 5.1; read by `legal`). Off or absent: one choice for all kinds. Kinds a customer
          * already chose are respected either way.

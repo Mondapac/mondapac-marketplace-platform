@@ -22,6 +22,10 @@ import {
   type ReviewRequestRepository,
 } from '../application/ports/review-request.repository';
 import {
+  TERMS_NOTICE_REPOSITORY,
+  type TermsNoticeRepository,
+} from '../application/ports/terms-notice.repository';
+import {
   POINTS_CHANGE_NOTICE_REPOSITORY,
   type PointsChangeNoticeRepository,
 } from '../application/ports/points-change-notice.repository';
@@ -30,6 +34,7 @@ import {
   type PointsEndReminderRepository,
 } from '../application/ports/points-end-reminder.repository';
 import { PrismaPointsEndReminderRepository } from './prisma-points-end-reminder.repository';
+import { PrismaTermsNoticeRepository } from './prisma-terms-notice.repository';
 import { PrismaPointsChangeNoticeRepository } from './prisma-points-change-notice.repository';
 import {
   AUTOMATIC_MAIL_REPOSITORY,
@@ -167,6 +172,12 @@ export const notificationsProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): PointsChangeNoticeRepository =>
       new PrismaPointsChangeNoticeRepository(prisma),
+  },
+  {
+    provide: TERMS_NOTICE_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): TermsNoticeRepository =>
+      new PrismaTermsNoticeRepository(prisma),
   },
   {
     provide: POINTS_END_REMINDER_REPOSITORY,

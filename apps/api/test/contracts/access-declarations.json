@@ -528,6 +528,7 @@
   },
   { "name": "customers.reconcile-customer-read-models", "rule": "system" },
   { "name": "customers.reconcile-seller-customers", "rule": "system" },
+  { "name": "customers.record-buyer-terms", "rule": "system" },
   { "name": "customers.record-customer-timeline", "rule": "system" },
   {
     "name": "customers.remove-food-preferences",
@@ -941,11 +942,13 @@
     "rule": "permissions",
     "whenSellerNotApproved": "allow"
   },
+  { "name": "legal.buyer-terms-change", "rule": "system" },
   { "name": "legal.erase-seller-acceptances", "rule": "system" },
   { "name": "legal.marketing-email-consent-of", "rule": "system" },
   { "name": "legal.marketing-push-consent-of", "rule": "system" },
   { "name": "legal.read-marketing-email-audience", "rule": "system" },
   { "name": "legal.read-marketing-push-audience", "rule": "system" },
+  { "name": "legal.record-buyer-terms", "rule": "system" },
   { "name": "legal.read-new-marketing-email-agreements", "rule": "system" },
   {
     "name": "legal.set-email-preferences",
@@ -1215,6 +1218,7 @@
   { "name": "notifications.send-seller-new-order-mail", "rule": "system" },
   { "name": "notifications.send-seller-order-disputed-mail", "rule": "system" },
   { "name": "notifications.send-seo-indexing-changed-mail", "rule": "system" },
+  { "name": "notifications.send-terms-notices", "rule": "system" },
   { "name": "notifications.send-support-message", "rule": "anonymous" },
   {
     "name": "notifications.stop-own-customer-push",

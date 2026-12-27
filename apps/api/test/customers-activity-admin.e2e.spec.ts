@@ -15,6 +15,8 @@ import {
   InMemoryPersonalizationSettings,
 } from '../src/modules/engagement/application/testing/in-memory-engagement';
 import { MARKETING_CONSENT_REPOSITORY } from '../src/modules/legal/application/ports/marketing-consent.repository';
+import { BUYER_TERMS_REPOSITORY } from '../src/modules/legal/application/ports/buyer-terms.repository';
+import { InMemoryBuyerTerms } from '../src/modules/legal/application/testing/in-memory-buyer-terms';
 import { InMemoryMarketingConsents } from '../src/modules/legal/application/testing/in-memory-marketing-consents';
 import { CONVERSATION_REPOSITORY } from '../src/modules/assistant/application/ports/conversation.repository';
 import { MemoryConversations } from '../src/modules/assistant/application/testing/assistant-fakes';
@@ -253,6 +255,8 @@ describe.each(TEST_MARKETS)('customer page activity sections over HTTP in market
           .useValue(settings)
           .overrideProvider(MARKETING_CONSENT_REPOSITORY)
           .useValue(consents)
+          .overrideProvider(BUYER_TERMS_REPOSITORY)
+          .useValue(new InMemoryBuyerTerms())
           .overrideProvider(CONVERSATION_REPOSITORY)
           .useValue(conversations),
     }));

@@ -141,3 +141,5 @@ G1/G2 brief. Package 1b of that plan includes customers package 4 (consent recor
   accounts whose first agreement to marketing email falls in a window of 31 days at most and that
   agree to the kind now. One that had agreed before, withdrew and agrees again is not in it. Email
   only, through `marketing_consents_granted_changed_at_idx`; ids only.
+
+The Terms version a buyer accepted and the email about a new one: `buyer-terms.md`.

@@ -361,6 +361,25 @@ describe('the Account & security tab', () => {
     expect(within(list).getByText('Not granted')).toBeTruthy();
   });
 
+  it('shows the Terms version the buyer accepted, and nothing when an older API does not say', async () => {
+    const at = '2026-12-20T02:00:00Z';
+    for (const [terms, text] of [
+      [{ versionNo: 4, act: 'sign-up', acceptedAt: at }, /^Accepted version 4 when signing up, /],
+      [{ versionNo: 5, act: 'order', acceptedAt: at }, /^Accepted version 5 with an order, /],
+      [null, 'No accepted version recorded yet.'],
+      [undefined, null],
+    ] as const) {
+      route((_method, path) =>
+        path === `${BASE}/consent` ? ok({ channels: [], terms }) : undefined,
+      );
+      render(security());
+      expect(await screen.findByText('No consent channels.')).toBeTruthy();
+      if (text === null) expect(screen.queryByText('Terms of use')).toBeNull();
+      else expect(screen.getByText(text)).toBeTruthy();
+      cleanup();
+    }
+  });
+
   it('shows the tab with the page key alone, and not without any section key', () => {
     expect(tabsFor(new Set(['customers.customers.view']))).toContain('security');
     expect(tabsFor(new Set())).not.toContain('security');

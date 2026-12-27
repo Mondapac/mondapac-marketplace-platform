@@ -129,6 +129,10 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'commission-payouts.release-cancelled-rewards',
       // Phase 5 package 8b: dispute effects from payments' dispute events.
       'commission-payouts.sync-dispute',
+      // Lawyer 24: the version of the Terms a buyer signs up with, or orders under, is kept.
+      'customers.buyer-terms-order-paid',
+      'customers.buyer-terms-registered',
+      'customers.buyer-terms-signed-up-again',
       // Customers admin email change (Hassan L2): a requested deletion cancels a pending sign-in email change.
       'customers.email-change-on-admin-deletion',
       'customers.email-change-on-deletion',
@@ -444,6 +448,7 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'storefront.sync-slider-texts',
     ]);
     expect(subscriptions.subscribersOf('ordering.order-paid.v1')).toEqual([
+      'customers.buyer-terms-order-paid',
       'customers.read-model-order-paid',
       'customers.seller-customers-order-paid',
       'customers.timeline-order-paid',
@@ -531,6 +536,7 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'identity.seller-sign-up-code-mail',
     ]);
     expect(subscriptions.subscribersOf('identity.sign-up-repeated.v1')).toEqual([
+      'customers.buyer-terms-signed-up-again',
       'identity.existing-account-mail',
     ]);
     expect(subscriptions.subscribersOf('identity.account-password-changed.v1')).toEqual([
