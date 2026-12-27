@@ -106,6 +106,11 @@ import {
 import { SEO_EDIT_PERMISSION, SEO_VIEW_PERMISSION } from '../seo/types.ts';
 import { SUPPORT_MANAGE_PERMISSION, SUPPORT_VIEW_PERMISSION } from './types.ts';
 import {
+  CONNECTIONS_HREF,
+  CONNECTIONS_MANAGE_PERMISSION,
+  CONNECTIONS_VIEW_PERMISSION,
+} from '../connections/types.ts';
+import {
   BUSINESS_DETAILS_HREF,
   BUSINESS_DETAILS_MANAGE_PERMISSION,
   BUSINESS_DETAILS_VIEW_PERMISSION,
@@ -531,6 +536,22 @@ export const settingsGroups: readonly SettingsGroup[] = [
     ],
   },
   {
+    id: 'integrations',
+    labelKey: 'settings.hub.group.integrations',
+    icon: 'link',
+    links: [
+      {
+        id: 'connections',
+        labelKey: 'settings.hub.link.connections',
+        descriptionKey: 'settings.hub.about.connections',
+        keywordsKey: 'settings.hub.words.connections',
+        href: CONNECTIONS_HREF,
+        view: [CONNECTIONS_VIEW_PERMISSION],
+        manage: [CONNECTIONS_MANAGE_PERMISSION],
+      },
+    ],
+  },
+  {
     id: 'privacy',
     labelKey: 'settings.hub.group.privacy',
     icon: 'shield-check',
@@ -669,6 +690,12 @@ export const settingEntries: readonly PaletteSettingSpec[] = [
     pageId: 'buyer-sign-in',
     labelKey: 'palette.setting.buyer-sign-in-facebook',
     keywordsKey: 'palette.setting.buyer-sign-in-facebook-words',
+  },
+  {
+    id: 'seller-register-lookup',
+    pageId: 'seller-sign-up',
+    labelKey: 'palette.setting.seller-register-lookup',
+    keywordsKey: 'palette.setting.seller-register-lookup-words',
   },
   {
     id: 'support-email',

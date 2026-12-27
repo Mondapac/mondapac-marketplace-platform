@@ -1,0 +1,355 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { NextIntlClientProvider } from 'next-intl';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import messages from '../../messages/en.json';
+
+const guarded = vi.hoisted(() => vi.fn());
+vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
+vi.mock('../step-up/step-up.tsx', () => ({
+  useGuardedCall: () => guarded,
+  isStepUpCancelled: (result: { ok: boolean; failure?: { code: string } }) =>
+    !result.ok && result.failure?.code === 'step-up.cancelled',
+}));
+
+import { expectToast } from '../../test/toast-spy.ts';
+import { callApi } from '../api/client.ts';
+import { ConnectionPanel } from './connection-panel.tsx';
+import { ConnectionsList } from './connections-list.tsx';
+import { CONNECTION_SERVICES } from './services.ts';
+import { connectionsOf, type Connection, type ConnectionChange } from './types.ts';
+
+// Settings › Integrations › Connections. The keys here are invented.
+
+const call = vi.mocked(callApi);
+const GUID = '0a1b2c3d-1111-2222-3333-0123456741c7';
+const BASE = 'settings/admin/connections';
+const EMPTY: Connection = {
+  service: 'abn-lookup',
+  scope: 'market',
+  version: 0,
+  source: 'none',
+  reason: 'not-set',
+  fields: [{ code: 'guid', kind: 'secret', hint: null }],
+  lastAction: null,
+  updatedAt: null,
+  updatedBy: null,
+  restorableUntil: null,
+  restorableHints: null,
+  inUse: 'off',
+  testable: false,
+  check: null,
+  blockedBy: null,
+  subjects: { restore: 's-restore', remove: 's-remove', leaked: 's-leaked' },
+};
+const SAVED: Connection = {
+  ...EMPTY,
+  version: 2,
+  source: 'panel',
+  reason: null,
+  fields: [{ code: 'guid', kind: 'secret', hint: '41c7' }],
+  lastAction: 'replaced',
+  updatedAt: '2026-12-27T09:12:00Z',
+  updatedBy: 'Ada Admin',
+  restorableUntil: '2026-12-28T09:12:00Z',
+  restorableHints: { guid: '8d02' },
+  testable: true,
+  check: { outcome: 'working', checkedAt: '2026-12-27T09:12:00Z' },
+};
+const CHANGES: readonly ConnectionChange[] = [
+  {
+    version: 2,
+    action: 'replaced',
+    hints: { guid: '41c7' },
+    changedAt: '2026-12-27T09:12:00Z',
+    changedBy: 'Ada Admin',
+  },
+  {
+    version: 1,
+    action: 'removed',
+    hints: null,
+    changedAt: '2026-12-26T09:12:00Z',
+    changedBy: null,
+  },
+];
+
+const wrap = (node: React.ReactNode) =>
+  render(
+    <NextIntlClientProvider locale="en-AU" messages={messages}>
+      {node}
+    </NextIntlClientProvider>,
+  );
+const mount = (initial: Connection = EMPTY, canManage = true) =>
+  wrap(
+    <ConnectionPanel
+      initial={initial}
+      initialHistory={CHANGES}
+      marketName="Australia"
+      canManage={canManage}
+      csrfToken="csrf"
+    />,
+  );
+const refused = (code: string, status = 409, details?: object) =>
+  ({ ok: false, failure: { status, code, ...(details ? { details } : {}) } }) as never;
+/** What the API answers: reads with `now`, and the first draft or test with `post`. */
+const answers = (now: Connection, ...post: unknown[]) =>
+  call.mockImplementation((async (method: string, path: string) => {
+    if (method === 'GET') {
+      return path === BASE
+        ? { ok: true, status: 200, body: { storage: 'file', services: [now] } }
+        : { ok: true, status: 200, body: { changes: CHANGES } };
+    }
+    return post.shift();
+  }) as never);
+const posts = () => call.mock.calls.filter(([method]) => method === 'POST');
+const press = (name: string, inside: HTMLElement = document.body) =>
+  fireEvent.click(within(inside).getByRole('button', { name }));
+const guid = () => screen.getByLabelText<HTMLInputElement>('Authentication GUID');
+const DRAFT = { ok: true, status: 201, body: { id: 'd-1', subject: 'd-1:0' } };
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
+    this.setAttribute('open', '');
+  };
+  HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) {
+    this.removeAttribute('open');
+  };
+});
+afterEach(cleanup);
+
+describe('the list', () => {
+  const list = (connection: Connection, canManage = true) =>
+    wrap(<ConnectionsList connections={[connection]} canManage={canManage} />);
+
+  it('has the words of every service it knows, and leaves out one it does not', () => {
+    for (const { code } of CONNECTION_SERVICES) {
+      expect(messages.connections.service).toHaveProperty(code);
+    }
+    expect(connectionsOf({ services: [EMPTY, { ...EMPTY, service: 'new-one' }] })).toEqual([EMPTY]);
+    expect(connectionsOf({})).toBeNull();
+  });
+
+  it.each<[string, Partial<Connection>]>([
+    ['Working', {}],
+    ['Key refused', { check: { outcome: 'refused', checkedAt: '2026-12-27T09:12:00Z' } }],
+    ['Not checked', { check: { outcome: 'no-answer', checkedAt: '2026-12-27T09:12:00Z' } }],
+    ['Not checked', { check: null }],
+    ['Not set', { source: 'none', reason: 'removed', check: null }],
+    ["Key can't be read", { source: 'none', reason: 'unreadable', check: null }],
+  ])('says %s', (status, change) => {
+    list({ ...SAVED, ...change });
+    expect(screen.getByText(status)).toBeTruthy();
+  });
+
+  it('links to the service and to the page with its switch, and names a key of the server', () => {
+    list({ ...SAVED, source: 'server', inUse: 'on' }, false);
+    expect(screen.getByRole('link', { name: 'ABN Lookup' }).getAttribute('href')).toBe(
+      '/settings/connections/abn-lookup',
+    );
+    expect(screen.getByRole('link', { name: 'Seller sign-up' }).getAttribute('href')).toContain(
+      '/settings/seller-sign-up',
+    );
+    expect(screen.getByText('On')).toBeTruthy();
+    expect(screen.getByText('From server')).toBeTruthy();
+    expect(screen.getByText('View only')).toBeTruthy();
+  });
+});
+
+describe('a service without a key', () => {
+  it('tests and saves it with the code of the draft, and keeps nothing of it on the page', async () => {
+    answers(SAVED, DRAFT);
+    guarded.mockResolvedValueOnce({ ok: true, status: 200, body: {} });
+    mount();
+    expect(screen.queryByRole('button', { name: 'Test connection' })).toBeNull();
+    expect(guid().type).toBe('password');
+    fireEvent.change(guid(), { target: { value: GUID } });
+    press('Test and save');
+    await expectToast('Key saved.');
+    expect(posts()).toEqual([
+      ['POST', `${BASE}/abn-lookup/drafts`, { values: { guid: GUID }, expectedVersion: 0 }, 'csrf'],
+    ]);
+    expect(guarded).toHaveBeenCalledWith('POST', `${BASE}/drafts/d-1/apply`, {}, 'csrf', {
+      actionKey: 'settings.connections.change',
+      subject: 'd-1:0',
+    });
+    expect(screen.getAllByText('Ends in 41c7').length).toBeGreaterThan(0);
+    expect(document.body.innerHTML).not.toContain(GUID);
+  });
+
+  it('asks nothing for an empty field, and says what is wrong with a refused one', async () => {
+    answers(
+      EMPTY,
+      refused('settings.connection-refused'),
+      refused('validation.failed', 400, { fields: [{ path: 'values.guid', code: 'format' }] }),
+    );
+    mount();
+    press('Test and save');
+    expect(await screen.findByText('Enter the Authentication GUID.')).toBeTruthy();
+    expect(posts()).toEqual([]);
+    fireEvent.change(guid(), { target: { value: GUID } });
+    press('Test and save');
+    expect(await screen.findByText(/^Key refused\. Nothing was saved\./)).toBeTruthy();
+    expect(guid().value).toBe(GUID);
+    press('Test and save');
+    expect(await screen.findByText(/doesn't look like a valid/)).toBeTruthy();
+    expect(guarded).not.toHaveBeenCalled();
+  });
+
+  it('saves without a test only when the service did not answer and the admin says so', async () => {
+    answers(SAVED, refused('settings.connection-no-answer'), DRAFT);
+    guarded.mockResolvedValueOnce({ ok: true, status: 200, body: {} });
+    mount();
+    fireEvent.change(guid(), { target: { value: GUID } });
+    press('Test and save');
+    expect(await screen.findByText(/did not answer, so we could not test/)).toBeTruthy();
+    press('Save without a test');
+    await waitFor(() => expect(guarded).toHaveBeenCalled());
+    expect(posts()[1]![2]).toEqual({
+      values: { guid: GUID },
+      expectedVersion: 0,
+      acceptUnchecked: true,
+    });
+  });
+
+  it('keeps the form when the code is cancelled, and asks again for the same draft', async () => {
+    answers(SAVED, DRAFT);
+    guarded.mockResolvedValue(refused('step-up.cancelled', 0));
+    mount();
+    fireEvent.change(guid(), { target: { value: GUID } });
+    press('Test and save');
+    await waitFor(() => expect(guarded).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(guid().disabled).toBe(false));
+    expect(guid().value).toBe(GUID);
+    press('Test and save');
+    await waitFor(() => expect(guarded).toHaveBeenCalledTimes(2));
+    expect(posts()).toHaveLength(1);
+  });
+
+  it('shows what is saved now when another admin was first', async () => {
+    answers(SAVED, refused('settings.conflict'));
+    mount();
+    fireEvent.change(guid(), { target: { value: GUID } });
+    press('Test and save');
+    expect(await screen.findByText(/Someone changed this first/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Replace key' })).toBeTruthy();
+    expect(document.body.innerHTML).not.toContain(GUID);
+  });
+
+  it('has no form where this server keeps no keys', () => {
+    mount({ ...EMPTY, blockedBy: 'settings.connections-no-key-store' });
+    expect(screen.getByText(/isn't set up to keep keys yet/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Test and save' })).toBeNull();
+  });
+});
+
+describe('a service with a key', () => {
+  it('shows its last characters, who saved it, the previous one and the history', () => {
+    mount(SAVED);
+    expect(screen.getByText(/by Ada Admin$/)).toBeTruthy();
+    expect(screen.getByText('Previous key, ends in 8d02')).toBeTruthy();
+    expect(screen.getByText('Key replaced')).toBeTruthy();
+    expect(screen.getByText('Key removed')).toBeTruthy();
+    expect(screen.queryByLabelText('Authentication GUID')).toBeNull();
+  });
+
+  it('can only be read without the manage key', () => {
+    mount(SAVED, false);
+    expect(screen.getByText('View only')).toBeTruthy();
+    expect(screen.queryAllByRole('button')).toEqual([]);
+  });
+
+  it.each([
+    ['refused', /refused the key\. It is still saved/],
+    ['no-answer', /don't know if the key works/],
+  ])('tests the key in use: %s', async (outcome, text) => {
+    answers(SAVED, { ok: true, status: 200, body: { outcome } });
+    mount(SAVED);
+    press('Test connection');
+    expect(await screen.findByText(text)).toBeTruthy();
+    expect(posts()).toEqual([['POST', `${BASE}/abn-lookup/test`, {}, 'csrf']]);
+  });
+
+  it('says how long to wait after too many tests', async () => {
+    answers(SAVED, refused('settings.connection-tests-used-up', 429, { retryAfterSeconds: 90 }));
+    mount(SAVED);
+    press('Test connection');
+    expect(await screen.findByText('Too many tests. Try again in 2 minutes.')).toBeTruthy();
+  });
+
+  it('replaces it in a dialog that stays open when the code is cancelled', async () => {
+    answers(SAVED, DRAFT);
+    guarded.mockResolvedValueOnce(refused('step-up.cancelled', 0));
+    mount(SAVED);
+    press('Replace key');
+    const dialog = screen.getByRole('dialog', { name: 'Replace the ABN Lookup key' });
+    const input = within(dialog).getByLabelText<HTMLInputElement>('New Authentication GUID');
+    fireEvent.change(input, { target: { value: GUID } });
+    press('Test and save', dialog);
+    await waitFor(() => expect(input.disabled).toBe(false));
+    expect(guarded).toHaveBeenCalledTimes(1);
+    expect(input.value).toBe(GUID);
+    press('Cancel', dialog);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    press('Replace key');
+    expect(screen.getByLabelText<HTMLInputElement>('New Authentication GUID').value).toBe('');
+  });
+
+  it('restores the previous one, also without a test when the service did not answer', async () => {
+    answers({ ...SAVED, version: 3 });
+    guarded
+      .mockResolvedValueOnce(refused('settings.connection-no-answer'))
+      .mockResolvedValueOnce({ ok: true, status: 200, body: {} });
+    mount(SAVED);
+    press('Restore');
+    const dialog = screen.getByRole('dialog');
+    expect(
+      within(dialog).getByText(/ends in 8d02 replaces the key that ends in 41c7/),
+    ).toBeTruthy();
+    press('Restore key', dialog);
+    fireEvent.click(await within(dialog).findByRole('button', { name: 'Restore without a test' }));
+    await expectToast('Key restored.');
+    const step = { actionKey: 'settings.connections.change', subject: 's-restore' };
+    expect(guarded.mock.calls).toEqual([
+      ['POST', `${BASE}/abn-lookup/restore`, { expectedVersion: 2 }, 'csrf', step],
+      [
+        'POST',
+        `${BASE}/abn-lookup/restore`,
+        { expectedVersion: 2, acceptUnchecked: true },
+        'csrf',
+        step,
+      ],
+    ]);
+  });
+
+  it.each([
+    ['remove', "I don't need it", 'Key removed.'],
+    ['leaked', 'It leaked', 'Key deleted. Cancel it at the service too.'],
+  ])('asks before it takes the key away (%s)', async (command, choice, said) => {
+    answers({ ...EMPTY, version: 3, reason: 'removed' });
+    guarded.mockResolvedValueOnce({ ok: true, status: 200, body: {} });
+    mount(SAVED);
+    press('Remove key');
+    expect(guarded).not.toHaveBeenCalled();
+    const dialog = screen.getByRole('dialog', { name: 'Remove the ABN Lookup key?' });
+    fireEvent.click(within(dialog).getByRole('radio', { name: choice }));
+    press('Remove key', dialog);
+    await expectToast(said);
+    expect(guarded).toHaveBeenCalledWith(
+      'POST',
+      `${BASE}/abn-lookup/${command}`,
+      { expectedVersion: 2 },
+      'csrf',
+      { actionKey: 'settings.connections.change', subject: `s-${command}` },
+    );
+    expect(guid()).toBeTruthy();
+  });
+
+  it('reminds the admin to cancel a leaked key at the service', () => {
+    mount({ ...EMPTY, version: 3, reason: 'removed', lastAction: 'leaked' });
+    expect(screen.getByText('This key was marked as leaked')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Open ABN Lookup' }).getAttribute('href')).toMatch(
+      /^https:\/\/abr\.business\.gov\.au\//,
+    );
+  });
+});

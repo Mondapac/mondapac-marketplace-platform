@@ -538,6 +538,7 @@
   "(shell)/settings/ai-gateway": ["ai-gateway", "setting-history"],
   "(shell)/settings/promotions": ["promotions.unavailable", "promotionsSettings"],
   "(shell)/certificates/issuers": ["certificates.issuers"],
+  "(shell)/settings/connections": ["connections"],
   "(shell)/customers/[accountId]": [
     "account-deletion.buyer",
     "account-deletion.cancel",

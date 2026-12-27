@@ -1,0 +1,78 @@
+// Answers, keys and addresses of Settings › Integrations › Connections (apps/api settings module,
+// ADR-0080): the keys of outside services. No answer holds a key, only its last four characters.
+
+import { connectionService } from './services.ts';
+
+export const CONNECTIONS_VIEW_PERMISSION = 'settings.connections.view';
+/** Protected: every change asks for a fresh two-step code. */
+export const CONNECTIONS_MANAGE_PERMISSION = 'settings.connections.manage';
+export const CONNECTIONS_STEP_UP = 'settings.connections.change';
+
+export const CONNECTIONS_PATH = 'settings/admin/connections';
+export const connectionPath = (service: string, action: 'history' | 'test' | 'drafts' | Command) =>
+  `${CONNECTIONS_PATH}/${service}/${action}`;
+export const applyDraftPath = (draftId: string) =>
+  `${CONNECTIONS_PATH}/drafts/${encodeURIComponent(draftId)}/apply`;
+
+export const CONNECTIONS_HREF = '/settings/connections';
+export const connectionHref = (service: string) => `${CONNECTIONS_HREF}/${service}`;
+
+/** What an admin does without entering a value. */
+export type Command = 'restore' | 'remove' | 'leaked';
+export type CheckOutcome = 'working' | 'refused' | 'no-answer';
+type Hints = Readonly<Record<string, string | null>>;
+
+export interface ConnectionField {
+  readonly code: string;
+  readonly kind: 'secret' | 'identifier' | 'password';
+  readonly hint: string | null;
+}
+
+export interface Connection {
+  readonly service: string;
+  readonly scope: 'site' | 'market';
+  /** 0 until the panel held it once. */
+  readonly version: number;
+  /** Where the values in use come from; `server` is the server's own environment. */
+  readonly source: 'panel' | 'server' | 'none';
+  readonly reason: 'not-set' | 'removed' | 'unreadable' | 'starting' | null;
+  readonly fields: readonly ConnectionField[];
+  readonly lastAction: 'saved' | 'replaced' | 'restored' | 'removed' | 'leaked' | null;
+  readonly updatedAt: string | null;
+  readonly updatedBy: string | null;
+  readonly restorableUntil: string | null;
+  readonly restorableHints: Hints | null;
+  readonly inUse: 'on' | 'off' | 'always';
+  readonly testable: boolean;
+  readonly check: { readonly outcome: CheckOutcome; readonly checkedAt: string } | null;
+  /** Why nothing can be saved here, as an error code; null when it can. */
+  readonly blockedBy: string | null;
+  readonly subjects: Readonly<Record<Command, string>>;
+}
+
+export interface ConnectionChange {
+  readonly version: number;
+  readonly action: NonNullable<Connection['lastAction']>;
+  readonly hints: Hints | null;
+  readonly changedAt: string;
+  readonly changedBy: string | null;
+}
+
+export interface DraftedConnection {
+  readonly id: string;
+  readonly subject: string;
+}
+
+/** The services of an answer this page has words for, in page order; null when it is not readable. */
+export function connectionsOf(body: unknown): readonly Connection[] | null {
+  const services = (body as { services?: unknown } | null)?.services;
+  if (!Array.isArray(services)) return null;
+  return (services as Connection[]).filter(
+    ({ service }) => connectionService(service) !== undefined,
+  );
+}
+
+export function connectionChangesOf(body: unknown): readonly ConnectionChange[] | null {
+  const changes = (body as { changes?: unknown } | null)?.changes;
+  return Array.isArray(changes) ? (changes as ConnectionChange[]) : null;
+}

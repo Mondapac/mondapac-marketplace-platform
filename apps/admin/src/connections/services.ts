@@ -1,0 +1,24 @@
+// The outside services the Connections page knows, in page order. A new service is one entry here and
+// its words under `connections.service.<code>` in the messages; its fields come from the API.
+
+export interface ConnectionServiceInfo {
+  readonly code: string;
+  /**
+   * The page with the switch that turns the service on or off (its name is the service's
+   * `switch-page` text); absent for a service that is always on. A key never moves the switch.
+   */
+  readonly switchHref?: string;
+  /** Where a key is made and cancelled, at the provider. */
+  readonly providerUrl: string;
+}
+
+export const CONNECTION_SERVICES = [
+  {
+    code: 'abn-lookup',
+    switchHref: '/settings/seller-sign-up#setting-seller-register-lookup',
+    providerUrl: 'https://abr.business.gov.au/Tools/WebServices',
+  },
+] as const satisfies readonly ConnectionServiceInfo[];
+
+export const connectionService = (code: string): ConnectionServiceInfo | undefined =>
+  CONNECTION_SERVICES.find((service) => service.code === code);

@@ -112,7 +112,9 @@
       "type-approval-rule-words": "certificate, type, approve, single admin, activate, halal",
       "mega-menu-enabled": "Show the mega menu in the header",
       "mega-menu-enabled-words": "header, bar, navigation, turn on",
-      "mega-menu-default": "Default mega menu"
+      "mega-menu-default": "Default mega menu",
+      "seller-register-lookup": "Check ABNs automatically",
+      "seller-register-lookup-words": "ABN, ABN Lookup, business register, business number, automatic check, on, off"
     },
     "empty-hint": "Check the spelling or try a shorter word.",
     "page": {
@@ -11417,7 +11419,8 @@
         "messages": "Messages",
         "ai": "AI",
         "privacy": "Privacy & data",
-        "people": "Team & access"
+        "people": "Team & access",
+        "integrations": "Integrations"
       },
       "link": {
         "support": "Support contact",
@@ -11459,7 +11462,8 @@
         "photo-studio": "Photo studio",
         "seo": "SEO",
         "site-search": "Site search",
-        "mega-menu": "Mega menu"
+        "mega-menu": "Mega menu",
+        "connections": "Connections"
       },
       "words": {
         "assistant": "Smart assistant,chat,buyer assistant",
@@ -11493,7 +11497,8 @@
         "site-search": "search,popular searches,suggested searches,search words,no results,search panel",
         "mega-menu": "header, bar, navigation, topics, default menu",
         "tax-settings": "GST,ABN,BAS,invoice,accountant,tax,second admin",
-        "tax-rates": "GST,tax rate,tax version"
+        "tax-rates": "GST,tax rate,tax version",
+        "connections": "integrations,API keys,keys,secrets,outside services,ABN Lookup,GUID,test connection"
       },
       "about": {
         "support": "The help address customers and sellers see",
@@ -11535,7 +11540,8 @@
         "photo-studio": "Turn the photo studio on or off, set how product photos look, and switch the cutout engine",
         "seo": "How the buyer site appears in search results and when a link is shared: names, descriptions, the share picture, the site icon and page templates",
         "site-search": "What the search of the buyer site offers: the popular words and categories",
-        "mega-menu": "The bar of topics under the header: on or off, and the default menu."
+        "mega-menu": "The bar of topics under the header: on or off, and the default menu.",
+        "connections": "Keys of the outside services the platform uses"
       }
     },
     "sub": {
@@ -28130,6 +28136,16 @@
       "label": "Business days to answer an application",
       "help": "Sellers are given an answer date, based on this number, when they send their application.",
       "invalid": "Enter a whole number from {min} to {max}."
+    },
+    "register": {
+      "section": "ABN checks",
+      "intro": "Sellers never wait for this check.",
+      "label": "Check ABNs automatically",
+      "help": "Asks ABN Lookup about each seller's ABN. When off, reviewers check each ABN by hand.",
+      "on": "On",
+      "off": "Off",
+      "no-key": "The ABN Lookup key is not set, so nothing is checked yet.",
+      "open-connection": "Open ABN Lookup connection"
     }
   },
   "variants": {
@@ -34289,6 +34305,39 @@
           {
             "label": "Customer groups",
             "href": "/customers/groups"
+          }
+        ]
+      },
+      "settings-connections": {
+        "title": "Connections",
+        "about": "The keys of the outside services the platform uses, such as ABN Lookup, and whether each one works.",
+        "good": [
+          "A saved key is never shown again, only its last four characters.",
+          "A new key is tested before it is saved. If it is refused, the old one keeps working.",
+          "Saving a key does not turn the service on. Its switch is on the page named in the list.",
+          "Every change asks for a fresh two-step code, and the other admins who can see this page get a notice.",
+          "\"From server\" means the key is set on the server. Once you save a key here, only the one saved here counts."
+        ],
+        "related": [
+          {
+            "label": "Seller sign-up",
+            "href": "/settings/seller-sign-up"
+          }
+        ]
+      },
+      "settings-connections-service": {
+        "title": "One connection",
+        "about": "Add, test, replace, restore or remove the key of one outside service.",
+        "good": [
+          "Test connection asks the service one harmless question. It changes nothing.",
+          "\"Did not answer\" does not mean the key is wrong. Try again later.",
+          "After you replace or remove a key, you can restore the previous one for 24 hours.",
+          "If a key leaked, choose Remove key, then \"It leaked\". Cancel the key at the service too."
+        ],
+        "related": [
+          {
+            "label": "Connections",
+            "href": "/settings/connections"
           }
         ]
       }
@@ -43049,6 +43098,165 @@
         "title": "Amounts by seller are not used now",
         "body": "Free delivery is earned on the whole order, so the amount of the buyer’s area applies. You can still prepare the sellers.",
         "action": "Open amounts by area"
+      }
+    }
+  },
+  "connections": {
+    "title": "Connections",
+    "permission-view": "Connections: view",
+    "load-failed": "The connections could not be loaded.",
+    "reload-failed": "This page may be out of date. Reload it to see what is saved now.",
+    "changed-by-someone": "Someone changed this first. The page now shows what is saved. Check it, then try again.",
+    "view-only": {
+      "title": "View only",
+      "body": "You can see these connections but not change them."
+    },
+    "column": {
+      "service": "Service",
+      "status": "Status",
+      "last-check": "Last check",
+      "in-use": "On or off"
+    },
+    "status": {
+      "not-set": "Not set",
+      "unreadable": "Key can't be read",
+      "not-checked": "Not checked",
+      "working": "Working",
+      "refused": "Key refused"
+    },
+    "from-server": "From server",
+    "in-use": {
+      "on": "On",
+      "off": "Off",
+      "always": "Always on"
+    },
+    "in-use-help": "Saving a key does not turn this on.",
+    "check": {
+      "never": "Never",
+      "working": "{at}. {service} answered.",
+      "refused": "{at}. {service} refused the key.",
+      "no-answer": "{at}. {service} did not answer."
+    },
+    "section": {
+      "key": "Key",
+      "keys": "Keys"
+    },
+    "market": "Market",
+    "ends-in": "Ends in {hint}",
+    "on-server": "Set on the server",
+    "saved-hidden": "Saved, never shown",
+    "saved": "Saved",
+    "saved-by": "{at} by {who}",
+    "someone": "An admin",
+    "saved-toast": "Key saved.",
+    "previous": "Previous key",
+    "previous-hint": "Previous key, ends in {hint}",
+    "previous-help": "Kept until {at}, then deleted.",
+    "test-connection": "Test connection",
+    "testing": "Testing…",
+    "test": {
+      "working": "{service} answered. The key works.",
+      "refused": "{service} refused the key. It is still saved. Replace it with a new one.",
+      "no-answer": "{service} did not answer, so we don't know if the key works. Try again later."
+    },
+    "test-and-save": "Test and save",
+    "save-unchecked": "Save without a test",
+    "code-next": "Next, we ask for your two-step code.",
+    "cancel": "Cancel",
+    "show": "Show",
+    "hide": "Hide",
+    "open-provider": "Open {service}",
+    "unreadable": "This server can't read the saved key, so {service} is not used. Enter the key again. If it happens again, ask a developer.",
+    "leaked": {
+      "title": "This key was marked as leaked",
+      "body": "It is deleted here. Cancel it at {service} too, then add a new one."
+    },
+    "replace": {
+      "open": "Replace key",
+      "title": "Replace the {service} key",
+      "body": "The key in use works until the new one is saved.",
+      "server": "The server's key is used until the new one is saved. After that, only the key saved here counts.",
+      "blank": "Leave blank to keep the saved one."
+    },
+    "restore": {
+      "open": "Restore",
+      "title": "Restore the previous {service} key?",
+      "body": "The key that ends in {before} replaces the key that ends in {now}. We test it first.",
+      "body-removed": "The key that ends in {before} is used again. We test it first.",
+      "body-plain": "The previous key is used again. We test it first.",
+      "confirm": "Restore key",
+      "unchecked": "Restore without a test",
+      "done": "Key restored."
+    },
+    "remove": {
+      "open": "Remove key",
+      "title": "Remove the {service} key?",
+      "why": "What happened?",
+      "plain": "I don't need it",
+      "plain-help": "The key can be restored for 24 hours.",
+      "plain-server": "The server's key stays ignored until you save a key here.",
+      "leaked": "It leaked",
+      "leaked-help": "Deletes this key and the previous one now. Then cancel the key at {service} too.",
+      "confirm": "Remove key",
+      "done-remove": "Key removed.",
+      "done-leaked": "Key deleted. Cancel it at the service too."
+    },
+    "history": {
+      "title": "History",
+      "when": "When",
+      "who": "Who",
+      "what": "What",
+      "empty": "No changes yet.",
+      "failed": "The history could not be loaded.",
+      "retry": "Try again",
+      "action": {
+        "saved": "Key added",
+        "replaced": "Key replaced",
+        "restored": "Previous key restored",
+        "removed": "Key removed",
+        "leaked": "Key marked as leaked"
+      }
+    },
+    "field-error": {
+      "required": "Enter the {field}.",
+      "format": "This doesn't look like a valid {field}. Check it and try again.",
+      "too-long": "This is too long for a {field}.",
+      "unchanged": "This key is already saved.",
+      "refused": "Key refused. Nothing was saved. Check the {field} and try again."
+    },
+    "error": {
+      "invalid": "This change isn't allowed. Check what you entered.",
+      "conflict": "Someone changed this first. Check what is saved now, then try again.",
+      "refused": "{service} refused the key. Nothing was changed.",
+      "no-answer": "{service} did not answer, so we could not test the key. Nothing was changed.",
+      "tests-used-up": "Too many tests. Try again in {minutes, plural, one {# minute} other {# minutes}}.",
+      "nothing-to-restore": "The previous key was already deleted.",
+      "too-late": "The key you entered was not saved in time. Press the button again.",
+      "high-risk": "This server can't keep a key that moves real money or reaches real customers. Use a test key.",
+      "no-key-store": "This server isn't set up to keep keys yet. Ask a developer to set the encryption key.",
+      "shared-by-markets": "Several markets share this key, so it can only be set on the server.",
+      "denied": "You don't have permission to change connections.",
+      "acting-as": "You can't change connections while acting as someone else.",
+      "csrf": "Your session expired. Reload the page.",
+      "throttled": "Too many attempts. Wait a moment and try again.",
+      "unavailable": "The service isn't available right now. Try again.",
+      "unknown": "Something went wrong. Try again."
+    },
+    "service": {
+      "abn-lookup": {
+        "name": "ABN Lookup",
+        "about": "Checks a seller's ABN and business name in the Australian Business Register.",
+        "without": "Without a key, reviewers check each ABN by hand.",
+        "switch": "Check ABNs automatically",
+        "switch-page": "Seller sign-up",
+        "field": {
+          "guid": {
+            "label": "Authentication GUID",
+            "new": "New Authentication GUID",
+            "help": "You get it by email after you register with ABN Lookup.",
+            "placeholder": "Paste the GUID"
+          }
+        }
       }
     }
   }

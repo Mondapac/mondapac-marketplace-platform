@@ -163,6 +163,8 @@ export const HELP_REGISTRY: HelpRegistry = {
     { route: '/settings/admin-alerts', slug: 'settings-admin-alerts' },
     { route: '/settings/offer-review', slug: 'settings-offer-review' },
     { route: '/settings/food-data', slug: 'settings-food-data' },
+    { route: '/settings/connections', slug: 'settings-connections' },
+    { route: '/settings/connections/[service]', slug: 'settings-connections-service' },
     { route: '/settings/buyer-sign-in', slug: 'settings-buyer-sign-in' },
     { route: '/settings/emergency-stop', slug: 'settings-emergency-stop' },
     { route: '/settings/photo-studio', slug: 'settings-photo-studio' },
