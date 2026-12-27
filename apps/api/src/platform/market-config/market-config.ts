@@ -4,6 +4,7 @@ import {
   intlLocale,
   isLanguageCode,
   MEASURE_BASE_UNITS,
+  minorUnitExponent,
   MEASURE_UNITS,
   measureUnit,
   parseMarketId,
@@ -491,8 +492,11 @@ const identitySchema = z
       account: throttleCounterSchema,
       origin: throttleCounterSchema,
     }),
-    /** Sign-in records are deleted this many days after the attempt (H3: 90). */
-    signInRecordRetentionDays: z.number().int().min(1).max(3650),
+    /**
+     * Sign-in records are deleted this many days after the attempt (H3: 90). This and the two periods
+     * below are the starting values of law rules (ADR-0076), with the limits of the rules.
+     */
+    signInRecordRetentionDays: z.number().int().min(30).max(730),
     /**
      * How long the one-way mark of an erased customer's address is kept, so that the same person
      * gets no second welcome or friend reward (marketing 3.2, R22). It ends at the start of the
@@ -1442,15 +1446,17 @@ const sellersSchema = z
     taxEvidenceRetentionDays: z.number().int().min(1827).max(7305).optional(),
     /**
      * How long the application of a seller that was never approved is kept after its last change
-     * (sellers design 8.4; ADR-0071), before `sellers.purge-abandoned-files` deletes it for good.
-     * `unfinishedDays`: never sent, withdrawn, or sent back for changes. `rejectedDays`: finally
-     * rejected. A kind left out is never purged, and so is everything while the section is left out:
-     * the periods are a legal decision (docs/modules/sellers/notes.md). 30 days to 10 years.
+     * (sellers design 8.4; ADR-0071), until the law and tax rule `seller-applications` (ADR-0076) has a
+     * version in force. `unfinishedMonths`: never sent, withdrawn, or sent back for changes.
+     * `rejectedMonths`: finally rejected. 1 to 84, the limits of the rule.
+     * `purge` switches `sellers.purge-abandoned-files` on, which deletes them for good; it stays off
+     * until its conditions are met (docs/modules/sellers/notes.md). Left out: no period and no purge.
      */
     applicationRetention: z
       .strictObject({
-        unfinishedDays: z.number().int().min(30).max(3653).optional(),
-        rejectedDays: z.number().int().min(30).max(3653).optional(),
+        unfinishedMonths: z.number().int().min(1).max(84),
+        rejectedMonths: z.number().int().min(1).max(84),
+        purge: z.boolean(),
       })
       .optional(),
     /**
@@ -2341,9 +2347,13 @@ const marketSchema = z
      * second approval (AU 50000); read from package 2. `adminRequestExpiryDays`: an admin credit
      * request above either cap that no second admin decided expires after this many calendar days
      * in the Market's time zone (AU 7). `expiringSoonDays`: promo credit expiring
-     * within this many days is shown as expiring soon. Without this section the Market has no wallet
-     * settings and the wallet fails closed. Whether the wallet is on is not config: an admin sets
-     * it at runtime (`wallet.market_settings`), off by default.
+     * within this many days is shown as expiring soon. These six and `confirmAboveMinor` are the
+     * starting values: an admin changes them in the panel (Settings, Customer wallet), and from the
+     * first change of a value on, the file is not read for it. The maximums here are the hard
+     * limits of `modules/wallet/domain/wallet-limits.ts`, so a file cannot pass them either.
+     * Without this section the Market has no wallet settings and the wallet fails closed. Whether
+     * the wallet is on is not config: an admin sets it at runtime (`wallet.market_settings`), off
+     * by default.
      * `spendAtCheckout`: paying with store credit (marketing 3.1). `minimumCardMinor`: when the
      * credit does not cover the whole order, the card pays at least this much, because the payment
      * provider refuses a smaller charge (AU 50). `confirmAboveMinor`: credit above this much within 24
@@ -2354,12 +2364,12 @@ const marketSchema = z
      */
     wallet: z
       .strictObject({
-        balanceCapMinor: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
-        promoExpiryMonths: z.number().int().min(1).max(60),
-        adminIssueCapMinor: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
-        adminDailyCapMinor: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
-        adminRequestExpiryDays: z.number().int().min(1).max(90),
-        expiringSoonDays: z.number().int().min(1).max(365),
+        balanceCapMinor: z.number().int().min(1).max(200_000),
+        promoExpiryMonths: z.number().int().min(3).max(60),
+        adminIssueCapMinor: z.number().int().min(1).max(50_000),
+        adminDailyCapMinor: z.number().int().min(1).max(200_000),
+        adminRequestExpiryDays: z.number().int().min(1).max(30),
+        expiringSoonDays: z.number().int().min(1).max(90),
         spendAtCheckout: z
           .strictObject({
             enabled: z.boolean().refine((enabled) => !enabled, {
@@ -2367,7 +2377,7 @@ const marketSchema = z
                 'Store credit at checkout cannot be switched on before a full try with Stripe in test mode',
             }),
             minimumCardMinor: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
-            confirmAboveMinor: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
+            confirmAboveMinor: z.number().int().min(1).max(100_000),
           })
           .optional(),
       })
@@ -2493,7 +2503,7 @@ const marketSchema = z
      * active fewer days than this, or a discount above this share, needs approval before the
      * promotion goes live (AU 30 days, 50 %). `wasPrice`: a struck-through earlier price is
      * allowed only if the product sold at that price on at least `minDaysAtPrice` of the last
-     * `windowDays` days (AU 28 of 90). `maxActivePromotionsPerSeller`: the most promotions one seller
+     * `windowDays` days (AU 28 of 90); a starting value only (ADR-0076). `maxActivePromotionsPerSeller`: the most promotions one seller
      * may have active or waiting for approval at once (AU 50), which also bounds what a quote reads. What the
      * tax adviser has not answered yet is not here: an admin records the answers in the panel
      * (`tax`, ADR-0073 decision 4). `giftWithPurchase` (absent means off): gifts with
@@ -2539,7 +2549,7 @@ const marketSchema = z
         newSellerDays: z.number().int().min(0).max(365),
         priorApprovalDiscountBps: z.number().int().min(1).max(10000),
         wasPrice: z.strictObject({
-          windowDays: z.number().int().min(1).max(365),
+          windowDays: z.number().int().min(30).max(365),
           minDaysAtPrice: z.number().int().min(1).max(365),
         }),
         giftWithPurchase: z.boolean().optional(),
@@ -2659,6 +2669,10 @@ const marketSchema = z
      * `corrections` (PR 6.6), in points, given and taken both counted up: what one admin may give or
      * take by hand alone, per buyer and month (AU 2,000) and in all of a month (AU 20,000). More waits
      * for a second admin, up to `maxPoints` in one correction (AU 50,000). Without it nobody corrects.
+     * `shopPoints` (PR 6.8): a shop gives extra points on its own goods and pays for them, at most
+     * `maxPerMajor` for each major unit (AU 5). `startPricePer100Minor`: what it pays for 100 points
+     * until an admin sets a price (AU A$1.00, tax not included). Off or absent, no shop gives any; on,
+     * it still needs the answers of the tax adviser (ADR-0081).
      * Without this section the admin side is unavailable.
      */
     loyalty: z
@@ -2680,6 +2694,13 @@ const marketSchema = z
               buyerMonthPoints <= staffMonthPoints && buyerMonthPoints <= maxPoints,
             'buyerMonthPoints must be at most staffMonthPoints and maxPoints',
           )
+          .optional(),
+        shopPoints: z
+          .strictObject({
+            enabled: z.boolean(),
+            maxPerMajor: z.number().int().min(1).max(100),
+            startPricePer100Minor: z.number().int().min(1).max(10_000),
+          })
           .optional(),
       })
       .optional(),
@@ -2859,7 +2880,8 @@ const marketSchema = z
         /**
          * The daily quiet hours of every marketing mail (marketing plan PR 5.3), `HH:mm` in the
          * Market's time zone; the window may pass midnight. No marketing mail leaves from
-         * `quietFrom` until `quietUntil`. Without this section the Market sends none at all.
+         * `quietFrom` until `quietUntil`. Without this section the Market sends none at all. A
+         * starting value only (ADR-0076).
          */
         marketingMail: z
           .strictObject({ quietFrom: clockTime, quietUntil: clockTime })
@@ -3078,6 +3100,20 @@ const marketSchema = z
         code: 'custom',
         message: `tax.categoryRatesBps names ${code}, which is not in catalog.taxCategories`,
         path: ['tax', 'categoryRatesBps', code],
+      });
+    }
+  })
+  .superRefine((market, context) => {
+    // The most points a shop can give cost it at most half of the goods (loyalty `highestPriceFor`).
+    const shops = market.loyalty?.shopPoints;
+    if (shops === undefined) return;
+    const half = (50 * 10 ** minorUnitExponent(market.defaultCurrency)) / shops.maxPerMajor;
+    if (shops.startPricePer100Minor > half) {
+      context.addIssue({
+        code: 'custom',
+        message:
+          'loyalty.shopPoints.startPricePer100Minor costs a shop more than half of its goods',
+        path: ['loyalty', 'shopPoints', 'startPricePer100Minor'],
       });
     }
   })

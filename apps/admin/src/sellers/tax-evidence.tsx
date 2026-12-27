@@ -200,7 +200,7 @@ export function TaxEvidenceDownload({
       }
       saveFile(
         new Blob([await response.arrayBuffer()], { type: 'application/octet-stream' }),
-        `gst-evidence-${n}.${pdf ? 'pdf' : 'jpg'}`,
+        `tax-status-evidence-${n}.${pdf ? 'pdf' : 'jpg'}`,
       );
     } catch {
       setFailure('unavailable');

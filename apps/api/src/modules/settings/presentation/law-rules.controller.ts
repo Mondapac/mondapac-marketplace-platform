@@ -24,6 +24,7 @@ import {
   RoutePopulation,
 } from '../../../platform/call-context/route-population.decorator';
 import { CancelLawRuleChange } from '../application/use-cases/cancel-law-rule-change.use-case';
+import { DecideLawRuleHold } from '../application/use-cases/decide-law-rule-hold.use-case';
 import { PreviewLawRuleChange } from '../application/use-cases/preview-law-rule-change.use-case';
 import { ScheduleLawRuleChange } from '../application/use-cases/schedule-law-rule-change.use-case';
 import { ViewLawRules } from '../application/use-cases/view-law-rules.use-case';
@@ -31,6 +32,9 @@ import { closedBody, refusal } from './http-answers';
 import {
   CancelLawRuleRequest,
   LawRuleChangeRequest,
+  LawRuleHoldRefBody,
+  lawRuleHoldRefBody,
+  LawRuleHoldRequest,
   LawRulePreviewBody,
   lawRulePreviewBody,
   LawRulesBody,
@@ -71,6 +75,7 @@ export class AdminLawRulesController {
     private readonly previewChange: PreviewLawRuleChange,
     private readonly scheduleChange: ScheduleLawRuleChange,
     private readonly cancelChange: CancelLawRuleChange,
+    private readonly decideHold: DecideLawRuleHold,
   ) {}
 
   @Get()
@@ -101,7 +106,7 @@ export class AdminLawRulesController {
     description:
       'Needs settings.law-rules.manage (protected); refused in an acting-as session. Stores ' +
       'nothing. Answers the first day the change may start on and the `subject` its two-step code ' +
-      'is asked for.',
+      'is asked for, and how many of the records there now a shorter period deletes.',
   })
   @ApiHeader(CSRF)
   @ApiBody({ type: LawRuleChangeRequest })
@@ -191,6 +196,39 @@ export class AdminLawRulesController {
       context,
       closedBody(request, body, ['reason']),
       () => this.cancelChange.execute(context, { versionId, reason: body.reason }),
+    );
+  }
+
+  @Post('holds')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({
+    summary: 'Stop the clean-up of a retention rule, or end that stop (admin)',
+    description:
+      'Needs settings.law-rules.manage (protected), a reason and a fresh two-step code given for ' +
+      '`<rule>:<seq>:hold` or `<rule>:<seq>:release` (action settings.law-rule.hold); refused in an ' +
+      'acting-as session. A stop counts at once, its end after 30 days. It never stops the ' +
+      'deletion a person asked for. Audited.',
+  })
+  @ApiHeader(CSRF)
+  @ApiBody({ type: LawRuleHoldRequest })
+  @ApiCreatedResponse({ type: LawRuleHoldRefBody })
+  @ApiBadRequestResponse(INVALID)
+  @ApiUnauthorizedResponse(UNAUTHORIZED)
+  @ApiForbiddenResponse(CODE_DENIED)
+  @ApiConflictResponse(CONFLICT)
+  @ApiServiceUnavailableResponse(UNAVAILABLE)
+  async hold(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Body() body: Record<string, unknown>,
+  ): Promise<LawRuleHoldRefBody> {
+    return lawRuleHoldRefBody(
+      await this.#answer(
+        'settings.decide-law-rule-hold-route',
+        context,
+        closedBody(request, body, ['rule', 'held', 'seq', 'reason']),
+        () => this.decideHold.execute(context, body),
+      ),
     );
   }
 

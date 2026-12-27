@@ -777,6 +777,32 @@ describe.each(['AU', 'ZZ'] as const)('an admin change of a tax registration in %
       expect(t.store.objects.size).toBe(1);
     });
 
+    it.each([null, 2557])(
+      'stops at the next expired file when the days become %p',
+      async (days) => {
+        const t = setUp(code);
+        const { sellerId } = await t.seller(true);
+        const evidenceIds = [await t.upload(sellerId), await t.upload(sellerId)];
+        const { draftId } = await t.prepared(sellerId, {
+          ...{ kind: 'change', registered: true, evidenceIds },
+        });
+        await t.apply(sellerId, draftId);
+        t.taxEvidence.ended = [...t.taxEvidence.rows.values()].filter((row) => row.changeId);
+        expect(t.taxEvidence.ended).toHaveLength(2);
+        const discard = t.store.delete.bind(t.store);
+        jest.spyOn(t.store, 'delete').mockImplementation((key) => {
+          t.deps.taxEvidencePolicy.retentionDays = () => Promise.resolve(days);
+          return discard(key);
+        });
+        const system = testCallContext(t.market, 'system', 'purge-0003');
+        expect(await new PurgeTaxEvidence(t.gate, t.deps).execute(system)).toMatchObject({
+          value: { expired: 1, failed: 0 },
+        });
+        const left = [...t.store.objects.keys()];
+        expect(evidenceIds.filter((id) => left.some((key) => key.endsWith(id)))).toHaveLength(1);
+      },
+    );
+
     it('purges old drafts, unused files and expired ones, and goes on after a failure', async () => {
       const t = setUp(code);
       const { sellerId } = await t.seller(true);

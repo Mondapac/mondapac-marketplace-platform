@@ -134,8 +134,8 @@ describe.each(TEST_MARKETS)('purge of abandoned applications in market %s (datab
     areaFor: () => Promise.resolve({ code: 'test-area', sellerOnboardingEnabled: true }),
     lookup: () => Promise.resolve(() => ({ code: 'test-area', sellerOnboardingEnabled: true })),
   };
-  const PERIODS: ApplicationRetention = { unfinished: 180, rejected: 365 };
-  let retention: ApplicationRetention = PERIODS;
+  const PERIODS: ApplicationRetention = { unfinished: 6, rejected: 12 };
+  let retention: ApplicationRetention | null = PERIODS;
   let app: NestExpressApplication;
   let sql: Client;
   let owner: Client;
@@ -186,7 +186,7 @@ describe.each(TEST_MARKETS)('purge of abandoned applications in market %s (datab
           .overrideProvider(CLOCK)
           .useValue(clock)
           .overrideProvider(APPLICATION_RETENTION_POLICY)
-          .useValue({ retentionOf: () => retention })
+          .useValue({ retentionOf: () => Promise.resolve(retention) })
           .overrideProvider(MAIL_TRANSPORT)
           .useValue(transport)
           .overrideProvider(OBJECT_STORE)
@@ -912,8 +912,9 @@ describe.each(TEST_MARKETS)('purge of abandoned applications in market %s (datab
     // No period, or not yet over it: nothing changes at all.
     pass(179);
     expect(await purge()).toMatchObject({ unfinished: 0, rejected: 0 });
-    pass(2);
-    retention = { unfinished: null, rejected: null };
+    // Six months are 184 days at most.
+    pass(6);
+    retention = null;
     expect(await purge()).toMatchObject({ unfinished: 0, rejected: 0, kept: 0 });
     expect(await rowsOf(sellerId)).toEqual(before);
 
@@ -962,7 +963,7 @@ describe.each(TEST_MARKETS)('purge of abandoned applications in market %s (datab
       `SELECT after FROM platform.audit_log WHERE action = 'sellers.seller-file.purged' AND target_id = $1`,
       [sellerId],
     );
-    expect(audits).toMatchObject([{ after: { reason: 'unfinished', keptDays: 180 } }]);
+    expect(audits).toMatchObject([{ after: { reason: 'unfinished', keptMonths: 6 } }]);
     expect(JSON.stringify(audits)).not.toMatch(/canary|noor/i);
 
     // Again, in any order: nothing more happens, and nothing brings the file back.

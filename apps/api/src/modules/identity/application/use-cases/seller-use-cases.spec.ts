@@ -284,7 +284,7 @@ function setUp(signUpOpen = true) {
       memberships: fakes.membershipRepository,
       assignments: fakes.assignmentRepository,
       sellerAccess: fakes.sellerAccessRepository,
-      policy,
+      retention: fakes.retention,
       clock,
     }),
   };
@@ -374,7 +374,10 @@ describe('the checked-in role seed (identity design 5.6)', () => {
     // `legal.seller-acceptance.view` is left out: only the review page shows the record, and the
     // Viewer cannot open it (seller sign-up journey PR 2.4b).
     // `notifications.mail-text.view` is left out for the 40-key cap too (FE-20261226-viewer-role-email-texts).
+    // `commission-payouts.market-commission.view` is left out as finance data and for the 40-key cap: the
+    // sums behind a change of the commission (commission settings PR 2).
     const DECRYPTING_VIEW_KEYS = [
+      'commission-payouts.market-commission.view',
       'notifications.mail-text.view',
       'legal.seller-acceptance.view',
       'shipping.courier-invoice.view',
@@ -1506,7 +1509,7 @@ describe.each(TEST_MARKETS)('seller account and limited sign-in in market %s (sl
       await signUp(s);
       const owner = account(s).id;
       const sellerId = sellerOf(s).sellerId;
-      const days = policy.unverifiedAccountRetentionDays(market);
+      const days = s.fakes.retention.values['unverified-accounts']!.days;
 
       s.clock.advance(Temporal.Duration.from({ hours: days * 24 + 1 }));
       await expect(s.purge.execute(system, {})).resolves.toEqual({
@@ -1527,7 +1530,7 @@ describe.each(TEST_MARKETS)('seller account and limited sign-in in market %s (sl
     it('never touches a registered seller', async () => {
       const s = setUp();
       await registered(s);
-      const days = policy.unverifiedAccountRetentionDays(market);
+      const days = s.fakes.retention.values['unverified-accounts']!.days;
 
       s.clock.advance(Temporal.Duration.from({ hours: days * 24 + 1 }));
       await expect(s.purge.execute(system, {})).resolves.toEqual({

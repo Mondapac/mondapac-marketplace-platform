@@ -124,6 +124,13 @@ import { ScheduleLawRuleChange } from './application/use-cases/schedule-law-rule
 import { CancelLawRuleChange } from './application/use-cases/cancel-law-rule-change.use-case';
 import { ReadLawRule } from './application/use-cases/read-law-rule.use-case';
 import { ReadLawRuleSystem } from './application/use-cases/read-law-rule-system.use-case';
+import { DecideLawRuleHold } from './application/use-cases/decide-law-rule-hold.use-case';
+import { ReadRetentionRule } from './application/use-cases/read-retention-rule.use-case';
+import { SettingsRetentionPeriods } from './infrastructure/settings-retention-periods';
+import {
+  RETENTION_PERIODS_SOURCE,
+  RetentionCounters,
+} from '../../platform/retention/retention-periods';
 import { AdminLawRulesController } from './presentation/law-rules.controller';
 import { SECOND_ADMINS, type SecondAdmins } from './application/ports/second-admins';
 import {
@@ -401,53 +408,63 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         }),
     })),
     // The law and tax rules (ADR-0076) and what the modules that apply them read.
-    ...[ViewLawRules, PreviewLawRuleChange, ScheduleLawRuleChange, CancelLawRuleChange].map(
-      (type): FactoryProvider => ({
-        provide: type,
-        inject: [
-          USE_CASE_GATE,
-          MarketRegistry,
-          LAW_RULE_REPOSITORY,
-          SETTINGS_ADMIN_NAMES,
-          OUTBOX_WRITER,
-          ID_GENERATOR,
-          ...PORTS.map(([, token]) => token),
-        ],
-        useFactory: (
-          gate: UseCaseGate,
-          markets: MarketRegistry,
-          rules: LawRuleRepository,
-          names: AdminNames,
-          outbox: OutboxWriter,
-          ids: IdGenerator,
-          ...values: unknown[]
-        ) =>
-          new type(gate, {
-            settings: dependenciesOf(values),
-            rules,
-            names,
-            outbox,
-            ids,
-            marketOf: ({ market }) => lawRuleMarketOf(markets, market.marketId),
-          }),
-      }),
-    ),
-    ...[ReadLawRule, ReadLawRuleSystem].map((type): FactoryProvider => ({
+    ...[
+      ViewLawRules,
+      PreviewLawRuleChange,
+      ScheduleLawRuleChange,
+      CancelLawRuleChange,
+      DecideLawRuleHold,
+    ].map((type): FactoryProvider => ({
       provide: type,
       inject: [
         USE_CASE_GATE,
         MarketRegistry,
         LAW_RULE_REPOSITORY,
+        SETTINGS_ADMIN_NAMES,
+        OUTBOX_WRITER,
+        ID_GENERATOR,
+        RetentionCounters,
         ...PORTS.map(([, token]) => token),
       ],
       useFactory: (
         gate: UseCaseGate,
         markets: MarketRegistry,
         rules: LawRuleRepository,
+        names: AdminNames,
+        outbox: OutboxWriter,
+        ids: IdGenerator,
+        counters: RetentionCounters,
         ...values: unknown[]
       ) =>
         new type(gate, {
           settings: dependenciesOf(values),
+          rules,
+          names,
+          outbox,
+          ids,
+          counters,
+          marketOf: ({ market }) => lawRuleMarketOf(markets, market.marketId),
+        }),
+    })),
+    ...[ReadLawRule, ReadLawRuleSystem, ReadRetentionRule].map((type): FactoryProvider => ({
+      provide: type,
+      inject: [
+        USE_CASE_GATE,
+        MarketRegistry,
+        LAW_RULE_REPOSITORY,
+        // Nothing of identity's: its clean-ups read their periods through these.
+        UNIT_OF_WORK,
+        CLOCK,
+      ],
+      useFactory: (
+        gate: UseCaseGate,
+        markets: MarketRegistry,
+        rules: LawRuleRepository,
+        unitOfWork: SettingsDependencies['unitOfWork'],
+        clock: SettingsDependencies['clock'],
+      ) =>
+        new type(gate, {
+          settings: { unitOfWork, clock },
           rules,
           marketOf: ({ market }) => lawRuleMarketOf(markets, market.marketId),
         }),
@@ -460,6 +477,16 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           new type(gate, { settings: dependenciesOf(values), secondAdmins }),
       }),
     ),
+    // The platform port every clean-up asks, bound by RetentionModule.register.
+    {
+      provide: RETENTION_PERIODS_SOURCE,
+      inject: [ReadRetentionRule, ReadLawRule, ReadLawRuleSystem],
+      useFactory: (
+        toDelete: ReadRetentionRule,
+        inForce: ReadLawRule,
+        inForceSystem: ReadLawRuleSystem,
+      ) => new SettingsRetentionPeriods({ toDelete, inForce, inForceSystem }),
+    },
     // The platform port identity asks, bound by SellerSignUpSwitchModule.register.
     {
       provide: SELLER_SIGN_UP_SWITCH_SOURCE,
@@ -917,6 +944,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     AI_IN_HOUSE_ROLLBACK_NOTICES,
     MAIL_COMPANY_DETAILS,
     SELLER_SIGN_UP_SWITCH_SOURCE,
+    RETENTION_PERIODS_SOURCE,
   ],
 })
 export class SettingsModule {}

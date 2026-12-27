@@ -1,3 +1,4 @@
+import { FakeRetentionPeriods } from '../../../../test/support/fake-retention-periods';
 import { parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
 import {
@@ -70,6 +71,7 @@ describe.each([['AU'], ['ZZ']] as const)(
         settings,
         guestTokens: new FakeEngagementGuestTokens(),
         ids: new SequenceIdGenerator(clock),
+        retention: new FakeRetentionPeriods(),
         clock,
         follows: new InMemoryStoreFollows(),
         stores: new FakePublishedStores(),

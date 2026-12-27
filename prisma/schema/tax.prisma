@@ -121,3 +121,41 @@ model TaxAdviserLetter {
   @@map("adviser_letters")
   @@schema("tax")
 }
+
+/// A period of Mondapac's own registration for the Market's indirect tax (ADR-0073 decision 6): from
+/// `starts_at` until the next recorded one starts. `status` is `draft`, `recorded`, `replaced` (by its
+/// correction) or `withdrawn`; from recording on a trigger lets nothing change but the end. Without a
+/// recorded period in force the status is unknown. Orders name a period by a plain id.
+model TaxOwnRegistration {
+  id             String               @id @db.Uuid
+  marketId       String               @map("market_id") @db.VarChar(8)
+  tenantId       String               @map("tenant_id")
+  status         String
+  /// 1 a draft, 2 recorded, 3 ended; a two-step code opens one version of the row.
+  version        Int
+  registered     Boolean
+  /// The day the admin named, the zone that turned it into `starts_at`, and that moment.
+  startsOn       DateTime             @map("starts_on") @db.Date
+  timeZone       String               @map("time_zone")
+  startsAt       DateTime             @map("starts_at") @db.Timestamptz(6)
+  /// The recorded period it corrects. Null: a new period after the last one.
+  replacesId     String?              @map("replaces_id") @db.Uuid
+  replaces       TaxOwnRegistration?  @relation("replaces", fields: [marketId, replacesId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+  corrections    TaxOwnRegistration[] @relation("replaces")
+  /// The paid orders of the time it changes, counted when it was prepared.
+  ordersAffected Int                  @map("orders_affected")
+  createdAt      DateTime             @map("created_at") @db.Timestamptz(6)
+  createdBy      String               @map("created_by") @db.Uuid
+  recordedAt     DateTime?            @map("recorded_at") @db.Timestamptz(6)
+  recordedBy     String?              @map("recorded_by") @db.Uuid
+  recordReason   String?              @map("record_reason")
+  endedAt        DateTime?            @map("ended_at") @db.Timestamptz(6)
+  endedBy        String?              @map("ended_by") @db.Uuid
+  /// Only of a withdrawal; a replaced period has its successor's `record_reason`.
+  withdrawReason String?              @map("withdraw_reason")
+
+  @@unique([marketId, id])
+  @@index([marketId, replacesId])
+  @@map("own_registrations")
+  @@schema("tax")
+}

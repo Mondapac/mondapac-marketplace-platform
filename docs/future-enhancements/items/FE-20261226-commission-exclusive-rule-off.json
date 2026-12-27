@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-commission-exclusive-rule-off",
+  "area": "admin",
+  "title": "Turn off the lower commission for exclusive customers",
+  "desc": "Commission and payouts can change the terms for new exclusive customers but not end them. The database already allows a version without the rule; the page, the texts and the notice to sellers are missing.",
+  "src": "docs/design/domain/commission-payouts.md 4.14",
+  "date": "2026-12-26",
+  "trig": "Mondapac wants to end the lower commission",
+  "prio": "پایین",
+  "status": "موکول"
+}

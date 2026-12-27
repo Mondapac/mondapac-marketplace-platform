@@ -26,6 +26,7 @@ import {
 } from '../../ordering';
 import {
   COMMISSION_PAYOUTS_EARNINGS_VIEW,
+  COMMISSION_PAYOUTS_MARKET_COMMISSION_MANAGE,
   COMMISSION_PAYOUTS_PAYOUT_HOLD_RELEASE,
 } from '../../commission-payouts';
 import { REVIEWS_MODERATION_QUEUE, REVIEWS_SELLER_VIEW } from '../../reviews';
@@ -70,6 +71,7 @@ import {
   ADMIN_MAIL_TEXT_CHANGED,
   ADMIN_ORDER_CREDIT_STUCK,
   ADMIN_WALLET_BOOKS_MISMATCH,
+  ADMIN_WALLET_LIMIT_CHANGED,
   ADMIN_EMAIL_CODE_CAP,
   ADMIN_CANCELS_HELD,
   ADMIN_SLIDER_ALERT,
@@ -99,6 +101,9 @@ import {
   SELLER_ORDER_DISPUTED,
   SELLER_ORDER_PAID,
   SELLER_PAYOUT_TERMS_CHANGED,
+  SELLER_COMMISSION_RATE_CHANGED,
+  SELLER_EXCLUSIVE_COMMISSION_CHANGED,
+  ADMIN_COMMISSION_CHANGE,
   SELLER_REVIEW_POSTED,
   SELLER_REVIEW_HIDDEN,
   SELLER_REVIEW_RESTORED,
@@ -174,11 +179,14 @@ const SELLER_KIND_ACCESS: Readonly<Record<SellerNoticeKind, AccessDeclaration>> 
   const certificate = seeing('certificate', CERTIFICATION_OWN_CERTIFICATE_VIEW.key);
   const catalog = seeing('catalog', CATALOG_OWN_PRODUCT_VIEW.key);
   const reviews = seeing('review', REVIEWS_SELLER_VIEW.key);
+  const earnings = seeing('earnings', COMMISSION_PAYOUTS_EARNINGS_VIEW.key);
   return {
     [SELLER_ORDER_PAID]: order,
     [SELLER_ORDER_ANSWER_SOON]: order,
     [SELLER_ORDER_DISPUTED]: order,
-    [SELLER_PAYOUT_TERMS_CHANGED]: seeing('earnings', COMMISSION_PAYOUTS_EARNINGS_VIEW.key),
+    [SELLER_PAYOUT_TERMS_CHANGED]: earnings,
+    [SELLER_COMMISSION_RATE_CHANGED]: earnings,
+    [SELLER_EXCLUSIVE_COMMISSION_CHANGED]: earnings,
     [SELLER_REVIEW_POSTED]: reviews,
     [SELLER_REVIEW_HIDDEN]: reviews,
     [SELLER_REVIEW_RESTORED]: reviews,
@@ -261,6 +269,10 @@ const ADMIN_KIND_ACCESS: Readonly<Record<AdminNoticeKind, AccessDeclaration>> = 
     'review-policy',
     SYSTEM_REQUESTS_PEOPLE_REVIEW.key,
   ),
+  [ADMIN_COMMISSION_CHANGE]: {
+    name: 'notifications.see-admin-commission-change-notices',
+    rule: { kind: 'permissions', allOf: [COMMISSION_PAYOUTS_MARKET_COMMISSION_MANAGE.key] },
+  },
   [ADMIN_SELLER_CERTIFICATE_SUBMITTED]: {
     name: 'notifications.see-admin-certificate-notices',
     rule: { kind: 'permissions', allOf: [CERTIFICATION_SELLER_CERTIFICATE_REVIEW.key] },
@@ -333,6 +345,11 @@ const ADMIN_KIND_ACCESS: Readonly<Record<AdminNoticeKind, AccessDeclaration>> = 
   // The admins who see the wallet switch of the Market see that its books disagree.
   [ADMIN_WALLET_BOOKS_MISMATCH]: {
     name: 'notifications.see-admin-wallet-books-notices',
+    rule: { kind: 'permissions', allOf: [WALLET_SETTINGS_VIEW.key] },
+  },
+  // The admins who see the wallet's numbers see that one changes (commission and money settings, PR 6).
+  [ADMIN_WALLET_LIMIT_CHANGED]: {
+    name: 'notifications.see-admin-wallet-limit-notices',
     rule: { kind: 'permissions', allOf: [WALLET_SETTINGS_VIEW.key] },
   },
   // The admins who see how buyers log in see that the emailed codes run out.

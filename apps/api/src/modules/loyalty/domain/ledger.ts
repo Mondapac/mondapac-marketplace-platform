@@ -1,7 +1,8 @@
 import { Temporal } from '@mondapac/shared-kernel';
 import type { Id } from '@mondapac/shared-kernel';
 import type { ActivityAward, AwardState } from './activities';
-import { keptPoints, type GivenAt, type OrderPoints } from './order-points';
+import { keptPoints, type GivenAt, type OrderPoints, type OrderPointsState } from './order-points';
+import type { ShopPoints } from './shop-points';
 
 // The ledger of points (R19). Every change of an account is one entry; the account always equals its
 // last entry. The database holds the same rules with checks and triggers.
@@ -51,7 +52,7 @@ export interface PointEntry {
   readonly availableAfter: bigint;
   /** Tells entries of one kind and source apart, so the same fact is never written twice. */
   readonly sourceStep: bigint;
-  /** Null, with no redemption, award, correction or invite either: the account itself. */
+  /** Null, with no redemption, award, correction, invite or shop either: the account itself. */
   readonly purchase: PurchaseSource | null;
   /** Of a SPEND only: what the points were turned into. */
   readonly redemptionId: Id<'LoyaltyRedemption'> | null;
@@ -61,6 +62,8 @@ export interface PointEntry {
   readonly correctionId: Id<'LoyaltyPointCorrection'> | null;
   /** Of a PENDING and its FINAL: one side of a rewarded invite. */
   readonly invite: InviteSource | null;
+  /** Of a PENDING, FINAL or REVERSAL a shop pays for: the part of the order they came with. */
+  readonly shopPart: Id<'SellerOrder'> | null;
 }
 
 interface Change {
@@ -74,6 +77,7 @@ interface Change {
   readonly awardId?: Id<'LoyaltyActivityAward'>;
   readonly correctionId?: Id<'LoyaltyPointCorrection'>;
   readonly invite?: InviteSource;
+  readonly shopPart?: Id<'SellerOrder'>;
 }
 
 export interface Movement {
@@ -112,6 +116,7 @@ function append({ account, entries }: Movement, change: Change): Movement {
         awardId: change.awardId ?? null,
         correctionId: change.correctionId ?? null,
         invite: change.invite ?? null,
+        shopPart: change.shopPart ?? null,
       },
     ],
   };
@@ -179,10 +184,56 @@ export function reversedBy(
   return disputeLost ? given : given - keptPoints(given, goods, refundedGoods);
 }
 
+interface Held {
+  readonly given: bigint;
+  readonly reversed: bigint;
+  readonly state: OrderPointsState;
+  readonly settledAt: Temporal.Instant | null;
+}
+
+/**
+ * Takes back what is `due` in all and makes the rest final when nothing can come back any more.
+ * Repeating it with the same or older facts changes nothing, and what was taken back never returns by
+ * itself.
+ */
+function bringInLine<T extends Held>(
+  before: Movement,
+  held: T,
+  due: bigint,
+  final: boolean,
+  source: Pick<Change, 'purchase' | 'shopPart'>,
+  now: Temporal.Instant,
+): Movement & { readonly held: T } {
+  if (held.state === 'ENDED' || before.account.closedAt !== null) return { ...before, held };
+  const waiting = held.state === 'WAITING';
+  const reversed = due > held.reversed ? due : held.reversed;
+  const taken = reversed - held.reversed;
+  const left = held.given - reversed;
+
+  let movement = before;
+  if (taken > 0n) {
+    const reversal: Change = {
+      kind: 'REVERSAL',
+      ...(waiting ? { pending: -taken } : { available: -taken }),
+      step: reversed,
+      ...source,
+    };
+    movement = waiting ? append(movement, reversal) : takeBack(movement, reversal, held.settledAt);
+  }
+  if (!waiting) return { ...movement, held: { ...held, reversed } };
+  if (left === 0n) {
+    return { ...movement, held: { ...held, reversed, state: 'ENDED', settledAt: now } };
+  }
+  if (!final) return { ...movement, held: { ...held, reversed } };
+  return {
+    ...append(movement, { kind: 'FINAL', pending: -left, available: left, step: 0n, ...source }),
+    held: { ...held, reversed, state: 'FINAL', settledAt: now },
+  };
+}
+
 /**
  * Brings a part's points in line with what is known: takes back the refunded share, and makes the
- * rest final when nothing can come back any more. Repeating it with the same or older facts changes
- * nothing, and what was taken back never returns by itself.
+ * rest final when nothing can come back any more.
  */
 export function settleOrderPoints(
   account: PointsAccount,
@@ -190,39 +241,54 @@ export function settleOrderPoints(
   facts: PartFacts,
   now: Temporal.Instant,
 ): Settlement {
-  const unchanged = { account, part, entries: [] };
-  if (part.state === 'ENDED' || account.closedAt !== null) return unchanged;
-  const waiting = part.state === 'WAITING';
-  const due = reversedBy(part, facts);
-  const reversed = due > part.reversed ? due : part.reversed;
-  const taken = reversed - part.reversed;
-  const left = part.given - reversed;
-  const purchase = sourceOf(part);
+  if (part.state === 'ENDED' || account.closedAt !== null) return { account, part, entries: [] };
+  const { held, ...movement } = bringInLine(
+    { account, entries: [] },
+    part,
+    reversedBy(part, facts),
+    facts.final === true,
+    { purchase: sourceOf(part) },
+    now,
+  );
+  const checkAt =
+    held.state !== 'WAITING' ? null : facts.final === true ? part.checkAt : facts.final.checkAt;
+  return { ...movement, part: { ...held, checkAt } };
+}
 
-  let movement: Movement = { account, entries: [] };
-  if (taken > 0n) {
-    const reversal: Change = {
-      kind: 'REVERSAL',
-      ...(waiting ? { pending: -taken } : { available: -taken }),
-      step: reversed,
-      purchase,
-    };
-    movement = waiting ? append(movement, reversal) : takeBack(movement, reversal, part.settledAt);
-  }
-  if (!waiting) return { ...movement, part: { ...part, reversed } };
-  if (left === 0n) {
-    return {
-      ...movement,
-      part: { ...part, reversed, state: 'ENDED', checkAt: null, settledAt: now },
-    };
-  }
-  if (facts.final !== true) {
-    return { ...movement, part: { ...part, reversed, checkAt: facts.final.checkAt } };
-  }
-  return {
-    ...append(movement, { kind: 'FINAL', pending: -left, available: left, step: 0n, purchase }),
-    part: { ...part, reversed, state: 'FINAL', checkAt: null, settledAt: now },
-  };
+/** The extra points of shops go in as pending, after what `before` wrote. */
+export const giveShopPoints = (before: Movement, all: readonly ShopPoints[]): Movement =>
+  all.reduce(
+    (movement, { sellerOrderId, given }) =>
+      append(movement, { kind: 'PENDING', pending: given, step: 0n, shopPart: sellerOrderId }),
+    before,
+  );
+
+/** How many of a shop's extra points have to be gone, all in all; with its part they all go. */
+export const shopPointsDue = (
+  shop: Pick<ShopPoints, 'given' | 'goods'>,
+  partState: OrderPointsState,
+  facts: Pick<PartFacts, 'disputeLost' | 'refundedGoods'>,
+): bigint => (partState === 'ENDED' ? shop.given : reversedBy(shop, facts));
+
+/** Brings a shop's extra points in line with their part and with the refunds of their own goods. */
+export function settleShopPoints(
+  before: Movement,
+  shop: ShopPoints,
+  partState: OrderPointsState,
+  facts: Pick<PartFacts, 'disputeLost' | 'refundedGoods'>,
+  now: Temporal.Instant,
+): Movement & { readonly shop: ShopPoints } {
+  const due = shopPointsDue(shop, partState, facts);
+  if (partState === 'WAITING' && due <= shop.reversed) return { ...before, shop };
+  const { held, ...movement } = bringInLine(
+    before,
+    shop,
+    due,
+    partState === 'FINAL',
+    { shopPart: shop.sellerOrderId },
+    now,
+  );
+  return { ...movement, shop: held };
 }
 
 /** The points of activities and missions go in as pending, after what `before` wrote. */

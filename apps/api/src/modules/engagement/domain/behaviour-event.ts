@@ -22,11 +22,6 @@ export const MAX_SEARCH_QUERY_LENGTH = 200;
 /** The most distinct products (and the most distinct categories) a recent-views read answers. */
 export const RECENT_VIEWS_LIMIT = 50;
 
-/** How long a signed-in customer's behaviour is kept (owner decision 4). */
-export const ACCOUNT_RETENTION = { months: 12 } as const;
-/** How long a guest's behaviour is kept, and the life of the guest token (owner decision 4). */
-export const GUEST_RETENTION = { days: 30 } as const;
-
 /** One event as recorded: the kind and the ids (or search text) that kind carries. */
 export type BehaviourFacts =
   | {
@@ -150,16 +145,25 @@ export function readBehaviour(
   }
 }
 
+/** How long behaviour is kept: the law rule `behaviour` (ADR-0076). */
+export interface BehaviourRetention {
+  readonly accountMonths: number;
+  readonly guestDays: number;
+}
+
 /**
  * The retention edges at `now`: a signed-in customer's events before `account` and a guest's
  * before `guest` are past their retention. Months are counted on the UTC calendar.
  */
-export function retentionEdges(now: Temporal.Instant): {
+export function retentionEdges(
+  { accountMonths, guestDays }: BehaviourRetention,
+  now: Temporal.Instant,
+): {
   readonly account: Temporal.Instant;
   readonly guest: Temporal.Instant;
 } {
   return {
-    account: now.toZonedDateTimeISO('UTC').subtract(ACCOUNT_RETENTION).toInstant(),
-    guest: now.toZonedDateTimeISO('UTC').subtract(GUEST_RETENTION).toInstant(),
+    account: now.toZonedDateTimeISO('UTC').subtract({ months: accountMonths }).toInstant(),
+    guest: now.toZonedDateTimeISO('UTC').subtract({ days: guestDays }).toInstant(),
   };
 }

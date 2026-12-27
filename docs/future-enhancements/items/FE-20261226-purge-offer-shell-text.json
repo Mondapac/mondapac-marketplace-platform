@@ -5,7 +5,7 @@
   "desc": "Built: the purge overwrites the SKU and the condition text of the deleted Offers and deletes their history, under the mark catalog.purged_sellers (docs/design/data/catalog.md 10.1).",
   "src": "docs/design/data/sellers.md 10.3 (seller sign-up PR 0.6b)",
   "date": "2026-12-26",
-  "trig": "Before a Market gets a retention period (sellers.applicationRetention)",
+  "trig": "Before a Market switches that clean-up on (sellers.applicationRetention.purge)",
   "prio": "پایین",
   "status": "انجام‌شد"
 }

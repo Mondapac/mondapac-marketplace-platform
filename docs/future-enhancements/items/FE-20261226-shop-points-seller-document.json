@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-shop-points-seller-document",
+  "area": "users",
+  "title": "Document for the extra points a shop pays for",
+  "desc": "The tax adviser still has to say which document a shop gets for the charge, whether it changes the GST of the shop's own sale, and what holds for points never spent. Then build the document and put the topic seller-points of the tax module in place of ClosedShopPointsGate.",
+  "src": "marketing PR 6.8, tax question 29",
+  "date": "2026-12-26",
+  "trig": "the adviser's answer",
+  "prio": "بالا",
+  "status": "موکول"
+}

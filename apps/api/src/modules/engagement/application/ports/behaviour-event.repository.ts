@@ -123,15 +123,20 @@ export interface BehaviourEventRepository {
   /** Deletes every event of one account in the Market; answers how many went. */
   deleteForAccount(market: MarketContext, accountId: Id<'Account'>): Promise<number>;
 
-  /**
-   * Deletes the events past their retention: an account's before `accountBefore`, a guest's
-   * before `guestBefore`. Answers how many of each went.
-   */
-  purgeBefore(
+  /** When the oldest event of the Market's accounts, or of its guests, happened; null: before `before` none. */
+  oldestBefore(
     market: MarketContext,
-    accountBefore: Temporal.Instant,
-    guestBefore: Temporal.Instant,
-  ): Promise<{ readonly accountEvents: number; readonly guestEvents: number }>;
+    of: 'account' | 'guest',
+    before: Temporal.Instant,
+  ): Promise<Temporal.Instant | null>;
+
+  /** Deletes the events of accounts, or of guests, from `from` until just before `to`; answers how many. */
+  purgeBetween(
+    market: MarketContext,
+    of: 'account' | 'guest',
+    from: Temporal.Instant,
+    to: Temporal.Instant,
+  ): Promise<number>;
 }
 
 export const BEHAVIOUR_EVENT_REPOSITORY = Symbol('BEHAVIOUR_EVENT_REPOSITORY');

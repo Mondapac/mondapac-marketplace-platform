@@ -32,16 +32,6 @@ export const DIET_REPORTS_PER_DAY = 20;
 export const DIET_REPORT_WINDOW_HOURS = 24;
 
 /**
- * How long a report is kept (owner decision 2026-12-20, FE-20261220-diet-report-retention-erasure):
- * the purge job deletes a report two years after it was made. Account erasure does not wait: it
- * removes the account id from the account's reports at once and keeps the reason codes, so the
- * product's history stays without the buyer.
- */
-// The table's guard holds the same period (migration 20261220150000): change both in a new
-// migration (catalog-diet-reports.db-spec.ts pins them together).
-export const DIET_REPORT_RETENTION_YEARS = 2;
-
-/**
  * The abuse signal (FE-20261220-diet-report-abuse-signal): an account that made at least this many
  * reports in the last {@link FREQUENT_REPORTER_WINDOW_DAYS} days counts as a frequent reporter in
  * the admin's view of a row. The admin sees how many of a row's reports came from such accounts,
@@ -56,7 +46,8 @@ export function isDietReportReason(value: unknown): value is DietReportReason {
 
 /**
  * One stored report. The row never changes, with two exceptions the table's guard allows: account
- * erasure removes its account id, and the purge deletes it after {@link DIET_REPORT_RETENTION_YEARS}.
+ * erasure removes its account id at once (the reason stays, without the buyer), and the purge deletes it
+ * after the years of the law rule `diet-reports` (ADR-0076).
  */
 export interface DietReport {
   readonly id: Id<'DietReport'>;

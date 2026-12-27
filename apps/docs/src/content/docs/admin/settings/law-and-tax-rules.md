@@ -9,6 +9,7 @@ sources:
   - apps/admin/src/tax/law-rules-panel.tsx
   - apps/admin/src/tax/law-rule-dialogs.tsx
   - apps/api/src/modules/settings/domain/law-rules.ts
+  - apps/api/src/platform/retention/retention-periods.ts
 ---
 
 Some numbers are not ours to choose: a law or the tax adviser sets them. They stand together on one page. You change a number here, choose the day it starts, and the platform uses it from that day on.
@@ -23,7 +24,17 @@ Some numbers are not ours to choose: a law or the tax adviser sets them. They st
 | **Tax invoice limits** | From which order total a tax invoice is needed, and from which total it names the buyer | Not yet. Tax invoices are not built |
 | **First month of the tax year** | The month the tax year starts in | Shown in **Tax settings**. The tax reports are not built |
 | **How long GST evidence is kept** | How many days we keep the files a seller sent as proof of a GST status, after the period they prove | Yes. Older files are deleted for good |
+| **How long applications of sellers are kept** | How many months we keep the file of a seller who was never approved: one number for unfinished applications, one for rejected ones | Not yet. This clean-up is switched off, so nothing is deleted |
+| **How long the email mark of a deleted account is kept** | How many days we remember, in a form nobody can read back, that an address had an account. It stops a second welcome reward | Yes, for accounts deleted from the start of the rule on |
+| **How long sign-in records are kept** | How many days we keep when and from where an account signed in | Yes |
+| **How long accounts without a verified email are kept** | How many days an account waits for its email to be verified | Yes. After that the account is deleted |
+| **How long browsing history is kept** | How long we keep what a buyer looked at and searched: months for signed-in buyers, days for guests | Yes |
+| **How long reports of a wrong diet label are kept** | How many years we keep what buyers reported about a diet label | Yes |
 | **GST when Mondapac pays a discount** | Whether the seller's sale is taxed on the price before or after Mondapac's discount | Not yet for real orders. Discounts that Mondapac pays stay closed until the tax adviser has answered the last questions |
+| **Earlier prices of discounts** | How far back we look, and on how many of those days the item must have sold at the earlier price before a shop may cross it out | Yes, on product pages, in search and on the lists of shops |
+| **Marketing messages to buyers** | How many marketing emails and phone notifications together one buyer gets, within how many days, and the hours in which none leaves | Yes. Emails about an order or an account do not count |
+| **Notice before points get worse** | How many days before a worse points program starts, buyers are told | Yes, when a program is published |
+| **Notice before a plan gets worse** | How many days after you publish it a worse membership plan of buyers or sellers may start | Yes, when a plan is published. Nothing tells the members automatically yet, so tell them yourself |
 
 **Starting value** means that nobody has changed the rule yet. Tax rates are on the page **Tax rates**, under **Law & tax**. Commission is not a rule of law, so it is not here.
 
@@ -50,18 +61,41 @@ Every order keeps the choice it was placed under, also when it is refunded later
 4. Write a reason, for example the law or the letter of the adviser. Select **Schedule**, or **Change now** when it starts at once.
 5. Enter your two-step code. It works only for the change you just saw.
 
-A change starts at 00:00 in the time of the market. What was decided before that moment stays as it was.
+A change starts at 00:00 in the time of the market. What was decided before that moment stays as it was. For example, a points program that buyers were already told about keeps its start, also when you change the days of notice.
+
+The most marketing messages are 1 or 2. The platform remembers the last two messages of each buyer, so it cannot count more. A new rule for earlier prices shows on the site within about a minute of its start.
 
 ## When a change has to wait
 
 | The change | It can start |
 | --- | --- |
-| Keeps GST evidence for a shorter time | 30 days after you decide it |
+| Keeps any record for a shorter time | 30 days after you decide it |
 | Raises a tax invoice limit | 3 days after you decide it |
 | Changes the GST when Mondapac pays a discount | 3 days after you decide it |
+| Lets more earlier prices show: fewer days sold at the price, or another number of days looked back | 3 days after you decide it |
+| Allows more marketing messages, counts them over fewer days, or makes any quiet hour not quiet | 3 days after you decide it |
+| Gives fewer days of notice for points or plans | 3 days after you decide it |
 | Anything else | At once |
 
 If the day you chose is too early, the window offers the first possible day. The admins who can change rules get a notice, so that somebody can stop a mistake in time.
+
+## Shorter or longer: what to look at
+
+A shorter time deletes records for good. The window tells you how many of the records there now it deletes on its first day. It counts up to 10,000. If it cannot count them in time, it says so: ask a developer before you go on.
+
+Before a longer time, check the **Privacy** page. If it says how long this is kept, change it first, and start the longer time after it.
+
+## Legal hold
+
+A court, an authority or a dispute can need records that the platform would soon delete. Put them on legal hold: their clean-up stops, whatever the rule says. A hold covers all records of that kind, not one person or one case.
+
+1. Under **Legal hold**, turn on the switch of the records. A window opens. The switch changes only after you confirm.
+2. Write a reason, for example the number of the case. Do not write personal details.
+3. Select **Put on hold** and enter your two-step code.
+
+To end it, turn the switch off, write a reason and enter your code. The clean-up starts again 30 days later. Until then the switch says **Ending** and nothing is deleted. To keep the hold, turn the switch on and confirm. The other admins who can change rules get a notice of each decision. Every decision stays in the list below the switches.
+
+A hold does not stop what a person asks for. If a buyer deletes their account, their details are still deleted.
 
 ## Cancel a change
 
@@ -76,5 +110,5 @@ A new law raises the total from which an invoice names the buyer from $1,000 to 
 | What you see | Why | What to do |
 | --- | --- | --- |
 | "Another admin changed this setting" | Somebody scheduled a change while your window was open | Select **Show it as it is now** and enter the change again |
-| **Not readable** in the column **In force** | The stored rule is damaged. Nothing uses it, and no file is deleted | Schedule a change of that rule with the right values, and tell a developer |
+| **Not readable** in the column **In force** | The stored rule is damaged. Nothing uses it, and its clean-up deletes nothing | Schedule a change of that rule with the right values, and tell a developer |
 | "While that is on, rules cannot be changed" | **Second admin required** is on in **Tax settings**, and this page has no step for a second admin | Turn it off there, with the second admin |

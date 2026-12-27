@@ -33,11 +33,20 @@ import {
 } from './application/ports/activity.repository';
 import { BUYER_PAST } from './application/ports/buyer-past';
 import { POINTS_REPOSITORY, type PointsRepository } from './application/ports/points.repository';
+import { SHOP_POINTS_GATE, type ShopPointsGate } from './application/ports/shop-points-gate';
+import {
+  SHOP_POINTS_REPOSITORY,
+  type ShopPointsRepository,
+} from './application/ports/shop-points.repository';
 import { EarnOrderPoints } from './application/use-cases/earn-order-points.use-case';
 import { SettleDuePoints } from './application/use-cases/settle-due-points.use-case';
 import { SettleOrderPoints } from './application/use-cases/settle-order-points.use-case';
 import { SweepPoints } from './application/use-cases/sweep-points.use-case';
-import { PROGRAM_POLICY, type LoyaltyPolicy } from './application/ports/loyalty-policy';
+import {
+  PROGRAM_POLICY,
+  type LoyaltyPolicy,
+  type ShopPointsPolicy,
+} from './application/ports/loyalty-policy';
 import { FacadeBuyerPast } from './infrastructure/facade-buyer-past';
 import { FacadePurchasePeers } from './infrastructure/facade-purchase-peers';
 import type { LateBoundBuyerPast } from './infrastructure/late-bound-buyer-past';
@@ -71,6 +80,8 @@ const PURCHASE_POINTS_DEPENDENCIES = Symbol('PURCHASE_POINTS_DEPENDENCIES');
         UNIT_OF_WORK,
         POINTS_REPOSITORY,
         ACTIVITY_REPOSITORY,
+        SHOP_POINTS_REPOSITORY,
+        SHOP_POINTS_GATE,
         ID_GENERATOR,
         CLOCK,
         PROGRAM_POLICY,
@@ -86,9 +97,11 @@ const PURCHASE_POINTS_DEPENDENCIES = Symbol('PURCHASE_POINTS_DEPENDENCIES');
         unitOfWork: UnitOfWork,
         points: PointsRepository,
         activities: ActivityRepository,
+        shopPoints: ShopPointsRepository,
+        shopGate: ShopPointsGate,
         ids: IdGenerator,
         clock: Clock,
-        policy: LoyaltyPolicy,
+        policy: LoyaltyPolicy & ShopPointsPolicy,
         ordering: OrderingPurchasesFacade,
         payouts: CommissionPayoutsFacade,
         identity: IdentityFacade,
@@ -100,6 +113,8 @@ const PURCHASE_POINTS_DEPENDENCIES = Symbol('PURCHASE_POINTS_DEPENDENCIES');
         unitOfWork,
         points,
         activities,
+        shopPoints,
+        shopGate,
         ids,
         clock,
         policy,
@@ -110,6 +125,7 @@ const PURCHASE_POINTS_DEPENDENCIES = Symbol('PURCHASE_POINTS_DEPENDENCIES');
           memberships,
           {
             offerPrimaryCategories: (context, ids) => catalog.offerPrimaryCategories(context, ids),
+            offerSellUnits: (context, ids) => catalog.offerSellUnits(context, ids),
             categoryTree: (context) => index.categoryTree(context),
           },
           customers,

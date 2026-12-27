@@ -575,6 +575,36 @@ describe('AdminNotifications email text notice', () => {
   });
 });
 
+describe('AdminNotifications commission notice', () => {
+  it.each([
+    ['scheduled', 'general-rate', /A change of the commission is scheduled: the general rate\./],
+    [
+      'cancelled',
+      'exclusive-customer',
+      /cancelled before it started: sellers’ exclusive customers/,
+    ],
+    ['started', 'general-rate', /A new commission is in force: the general rate/],
+  ] as const)('says that a change is %s and links to the page', async (decision, setting, name) => {
+    const item = notice(NEW, { kind: 'admin.commission-change', params: { decision, setting } });
+    counts = [{ unread: 1, newest: item }];
+    call.mockImplementation((method, path) =>
+      Promise.resolve(
+        path.endsWith('/unread-count') || method === 'POST'
+          ? answer(path, method)
+          : { ok: true as const, status: 200, body: { items: [item], next: null } },
+      ),
+    );
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'Notifications, 1 unread' }));
+    const link = await screen.findByRole('link', { name });
+    expect(link.getAttribute('href')).toBe('/settings/commission-payouts');
+  });
+
+  it('shows the bell to an admin who may change the commission', () => {
+    expect(showsNoticeBell(['commission-payouts.market-commission.manage'])).toBe(true);
+  });
+});
+
 describe('AdminNotifications in-house rollback notice', () => {
   it('words the task, stage and reason and links to the AI models settings', async () => {
     const items = [
@@ -864,6 +894,39 @@ describe('AdminNotifications log-in code notice', () => {
 });
 
 describe('AdminNotifications wallet notice', () => {
+  it('says which number of the wallet changed and how, and links to its page', async () => {
+    const items = [
+      ['admin-issue-cap', 'waiting', /a change needs a second admin.*an admin gives alone/],
+      ['promo-expiry-months', 'started', /now in force.*how long promotional credit lasts/],
+      ['not-known-yet', 'cancelled', /a change was cancelled.*a limit or time/],
+    ] as const;
+    call.mockImplementation((method, path) =>
+      Promise.resolve(
+        path.endsWith('/unread-count') || method === 'POST'
+          ? answer(path, method)
+          : {
+              ok: true as const,
+              status: 200,
+              body: {
+                items: items.map(([setting, news]) =>
+                  notice(setting, {
+                    kind: 'admin.wallet-limit-changed',
+                    params: { setting, news },
+                  }),
+                ),
+                next: null,
+              },
+            },
+      ),
+    );
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: /^Notifications/ }));
+    for (const [, , name] of items) {
+      const link = await screen.findByRole('link', { name });
+      expect(link.getAttribute('href')).toBe('/settings/wallet');
+    }
+  });
+
   it('says how many store credit records disagree and links to the wallet settings', async () => {
     const items = [1, 2].map((mismatches) =>
       notice(`w${mismatches}`, { kind: 'admin.wallet-books-mismatch', params: { mismatches } }),
@@ -928,6 +991,10 @@ describe('AdminNotifications risky rule change', () => {
         kind: 'admin.law-rule-risk',
         params: { rule: 'later-rule' as never, decision: 'cancelled' },
       }),
+      notice(OLD, {
+        kind: 'admin.law-rule-risk',
+        params: { rule: 'sign-in-records' as never, decision: 'hold-ended' as never },
+      }),
     ];
     counts = [{ unread: 2, newest: items[0]! }];
     call.mockImplementation((method, path) =>
@@ -939,13 +1006,15 @@ describe('AdminNotifications risky rule change', () => {
     );
     mount();
     fireEvent.click(await screen.findByRole('button', { name: 'Notifications, 2 unread' }));
-    const links = await screen.findAllByRole('link', { name: /A change of a rule/ });
+    const links = await screen.findAllByRole('link', { name: /A change of a rule|legal hold/ });
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      '/settings/tax/rules',
       '/settings/tax/rules',
       '/settings/tax/rules',
     ]);
     expect(links[0]!.textContent).toMatch(/needs notice is scheduled: how long GST evidence/);
     expect(links[1]!.textContent).toMatch(/was cancelled before it started: a law or tax rule/);
+    expect(links[2]!.textContent).toMatch(/ends in 30 days: how long sign-in records are kept/);
     expect(showsNoticeBell(['settings.law-rules.manage'])).toBe(true);
   });
 });

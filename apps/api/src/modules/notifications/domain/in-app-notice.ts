@@ -88,6 +88,16 @@ export const SELLER_ORDER_DISPUTED = 'seller.order-disputed';
 /** The seller's payout terms were set or cleared by an admin (package 6d). No ids, no amounts. */
 export const SELLER_PAYOUT_TERMS_CHANGED = 'seller.payout-terms-changed';
 
+/**
+ * The Market's general commission rate changes (ADR-0077): the rates in basis points and the day it
+ * starts as a number (20270301). Only to sellers without a rate of their own. No reason: it stays in the log.
+ */
+export const SELLER_COMMISSION_RATE_CHANGED = 'seller.commission-rate-changed';
+/** The lower commission for sellers' exclusive customers changes (ADR-0077): the day it starts. */
+export const SELLER_EXCLUSIVE_COMMISSION_CHANGED = 'seller.exclusive-commission-changed';
+/** Something worse is planned, that plan was cancelled, or something better is in force. */
+export const COMMISSION_CHANGE_MOMENTS = ['scheduled', 'cancelled', 'started'] as const;
+
 /** A buyer's review of the seller's product became visible (buyer reviews, package 4b). */
 export const SELLER_REVIEW_POSTED = 'seller.review-posted';
 /** An admin hid or removed a review of the seller's product. No reason: it stays in the log. */
@@ -164,6 +174,8 @@ export type SellerNoticeKind =
   | typeof SELLER_ORDER_ANSWER_SOON
   | typeof SELLER_ORDER_DISPUTED
   | typeof SELLER_PAYOUT_TERMS_CHANGED
+  | typeof SELLER_COMMISSION_RATE_CHANGED
+  | typeof SELLER_EXCLUSIVE_COMMISSION_CHANGED
   | typeof SELLER_REVIEW_POSTED
   | typeof SELLER_REVIEW_HIDDEN
   | typeof SELLER_REVIEW_RESTORED
@@ -191,6 +203,8 @@ export const SELLER_NOTICE_KINDS: readonly SellerNoticeKind[] = [
   SELLER_ORDER_ANSWER_SOON,
   SELLER_ORDER_DISPUTED,
   SELLER_PAYOUT_TERMS_CHANGED,
+  SELLER_COMMISSION_RATE_CHANGED,
+  SELLER_EXCLUSIVE_COMMISSION_CHANGED,
   SELLER_REVIEW_POSTED,
   SELLER_REVIEW_HIDDEN,
   SELLER_REVIEW_RESTORED,
@@ -275,12 +289,22 @@ export const ADMIN_LANGUAGE_TURNED_OFF = 'admin.language-turned-off';
  */
 export const ADMIN_LAW_RULE_RISK = 'admin.law-rule-risk';
 /** settings' rules; in-app-notice-use-cases.spec checks they match its event. */
-export const LAW_RULE_DECISIONS = ['scheduled', 'cancelled'] as const;
+export const LAW_RULE_DECISIONS = ['scheduled', 'cancelled', 'hold-placed', 'hold-ended'] as const;
 export const LAW_RULE_CODES = [
   'invoice-limits',
   'tax-year',
   'tax-status-evidence',
+  'seller-applications',
+  'email-mark',
+  'sign-in-records',
+  'unverified-accounts',
+  'behaviour',
+  'diet-reports',
   'platform-discount-tax',
+  'was-price',
+  'marketing-mail',
+  'points-notice',
+  'plan-notice',
 ] as const;
 /** languages' registry codes; in-app-notice-use-cases.spec checks they match languages' event. */
 export const LANGUAGE_CODES = [
@@ -352,6 +376,30 @@ export const EMAIL_CODE_CAP_LEVEL_CODES = ['half', 'most', 'reached'] as const;
 export const ADMIN_WALLET_BOOKS_MISMATCH = 'admin.wallet-books-mismatch';
 
 /**
+ * One of the store credit numbers (the most a customer may hold, the caps of an admin's credit, …) was
+ * changed, will change, waits for a second admin, or its change was cancelled (commission, payouts and
+ * money settings, PR 6). Codes only: never an amount, a reason or an admin.
+ */
+export const ADMIN_WALLET_LIMIT_CHANGED = 'admin.wallet-limit-changed';
+/** wallet's codes; in-app-notice-use-cases.spec checks they match wallet's event. */
+export const WALLET_LIMIT_SETTING_CODES = [
+  'balance-cap',
+  'promo-expiry-months',
+  'admin-issue-cap',
+  'admin-daily-cap',
+  'request-expiry-days',
+  'expiring-soon-days',
+  'spend-confirm-above',
+] as const;
+export const WALLET_LIMIT_NEWS_CODES = [
+  'waiting',
+  'scheduled',
+  'changed',
+  'cancelled',
+  'started',
+] as const;
+
+/**
  * The automatic cancels of unanswered orders stand still because sellers cannot answer: a store's
  * opening hours, or the Market's order acceptance rules, cannot be read. At most one a day per store
  * and one per Market for the rules. The seller id and the cause only.
@@ -373,6 +421,16 @@ export const ORDER_CREDIT_STEP_CODES = ['refund', 'payment'] as const;
  * it. No word of it and nobody's name: the email's history has both. `all-reset` is every email at once.
  */
 export const ADMIN_MAIL_TEXT_CHANGED = 'admin.mail-text-changed';
+
+/**
+ * A change of the Market's commission was scheduled, was cancelled or came into force (ADR-0077): the
+ * alert to every admin who may change it, so another one can stop it before its start. The setting and
+ * what happened only; the values, the reason and the admin are on the page's history.
+ */
+export const ADMIN_COMMISSION_CHANGE = 'admin.commission-change';
+/** commission-payouts' codes; in-app-notice-use-cases.spec checks they match its event. */
+export const COMMISSION_SETTING_CODES = ['general-rate', 'exclusive-customer'] as const;
+export const COMMISSION_DECISION_CODES = ['scheduled', 'cancelled', 'started'] as const;
 
 /** A review waits in the held tab of the moderation queue (buyer reviews, package 4b). */
 export const ADMIN_REVIEW_HELD = 'admin.review-held';
@@ -544,12 +602,14 @@ export type AdminNoticeKind =
   | typeof ADMIN_SLIDER_ALERT
   | typeof ADMIN_CAMPAIGN_BUDGET_ALERT
   | typeof ADMIN_WALLET_BOOKS_MISMATCH
+  | typeof ADMIN_WALLET_LIMIT_CHANGED
   | typeof ADMIN_EMAIL_CODE_CAP
   | typeof ADMIN_CANCELS_HELD
   | typeof ADMIN_ORDER_CREDIT_STUCK
   | typeof ADMIN_OFFER_QUEUE_BACKLOG
   | typeof ADMIN_PUSH_DELIVERY_FAILING
   | typeof ADMIN_MAIL_TEXT_CHANGED
+  | typeof ADMIN_COMMISSION_CHANGE
   | typeof ADMIN_LAW_RULE_RISK
   | AdminSystemRequestOverdueKind;
 export const ADMIN_NOTICE_KINDS: readonly AdminNoticeKind[] = [
@@ -571,12 +631,14 @@ export const ADMIN_NOTICE_KINDS: readonly AdminNoticeKind[] = [
   ADMIN_SLIDER_ALERT,
   ADMIN_CAMPAIGN_BUDGET_ALERT,
   ADMIN_WALLET_BOOKS_MISMATCH,
+  ADMIN_WALLET_LIMIT_CHANGED,
   ADMIN_EMAIL_CODE_CAP,
   ADMIN_CANCELS_HELD,
   ADMIN_ORDER_CREDIT_STUCK,
   ADMIN_OFFER_QUEUE_BACKLOG,
   ADMIN_PUSH_DELIVERY_FAILING,
   ADMIN_MAIL_TEXT_CHANGED,
+  ADMIN_COMMISSION_CHANGE,
   ADMIN_LAW_RULE_RISK,
   ...SYSTEM_REQUEST_AREAS.map((area) => ADMIN_SYSTEM_REQUEST_OVERDUE_KINDS[area]),
 ];
@@ -673,6 +735,16 @@ const PARAM_SHAPES: Readonly<
   [SELLER_ORDER_ANSWER_SOON]: { ids: ['sellerOrderId'], enums: {} },
   [SELLER_ORDER_DISPUTED]: { ids: ['sellerOrderId', 'orderId'], enums: {} },
   [SELLER_PAYOUT_TERMS_CHANGED]: { ids: [], enums: {} },
+  [SELLER_COMMISSION_RATE_CHANGED]: {
+    ids: [],
+    enums: { moment: COMMISSION_CHANGE_MOMENTS },
+    counts: ['fromBps', 'toBps', 'startsOn'],
+  },
+  [SELLER_EXCLUSIVE_COMMISSION_CHANGED]: {
+    ids: [],
+    enums: { moment: COMMISSION_CHANGE_MOMENTS },
+    counts: ['startsOn'],
+  },
   [SELLER_REVIEW_POSTED]: { ids: ['reviewId', 'productId'], enums: {}, counts: ['rating'] },
   [SELLER_REVIEW_HIDDEN]: { ids: ['reviewId', 'productId'], enums: {} },
   [SELLER_REVIEW_RESTORED]: { ids: ['reviewId', 'productId'], enums: {} },
@@ -731,9 +803,17 @@ const PARAM_SHAPES: Readonly<
     enums: { alert: CAMPAIGN_BUDGET_ALERT_CODES },
   },
   [ADMIN_WALLET_BOOKS_MISMATCH]: { ids: [], enums: {}, counts: ['mismatches'] },
+  [ADMIN_WALLET_LIMIT_CHANGED]: {
+    ids: [],
+    enums: { setting: WALLET_LIMIT_SETTING_CODES, news: WALLET_LIMIT_NEWS_CODES },
+  },
   [ADMIN_EMAIL_CODE_CAP]: {
     ids: [],
     enums: { share: EMAIL_CODE_CAP_SHARE_CODES, level: EMAIL_CODE_CAP_LEVEL_CODES },
+  },
+  [ADMIN_COMMISSION_CHANGE]: {
+    ids: [],
+    enums: { setting: COMMISSION_SETTING_CODES, decision: COMMISSION_DECISION_CODES },
   },
   [ADMIN_MAIL_TEXT_CHANGED]: {
     ids: ['textId'],

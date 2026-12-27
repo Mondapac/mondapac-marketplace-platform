@@ -292,6 +292,8 @@ import {
   StoreFollowGiftController,
   SellerPromotionsController,
 } from './presentation/promotions.controller';
+import { SettingsModule } from '../settings';
+import { WAS_PRICE_RULES } from './application/ports/was-price-rules';
 import {
   POPUP_OFFERS,
   SITE_OFFERS,
@@ -333,6 +335,7 @@ const PORTS: readonly [keyof PromotionsDependencies, InjectionToken][] = [
   ['redemptions', REDEMPTION_REPOSITORY],
   ['sellerActivity', SELLER_ACTIVITY],
   ['priceHistory', PRICE_HISTORY],
+  ['wasPriceRules', WAS_PRICE_RULES],
   ['sellerCommission', SELLER_COMMISSION],
   ['generalCommission', GENERAL_COMMISSION],
   ['sellerCatalogue', SELLER_CATALOGUE],
@@ -615,6 +618,7 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
     LoyaltyModule,
     PricingModule,
     SellersModule,
+    SettingsModule,
     StorefrontModule,
     TaxModule,
     WalletModule,

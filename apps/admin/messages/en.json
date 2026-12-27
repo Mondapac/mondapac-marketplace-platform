@@ -245,14 +245,14 @@
   "automatic-emails": {
     "title": "Automatic emails",
     "card": "Emails that go out by themselves",
-    "help": "They go only to customers who agreed to offers by email, at most two marketing emails a week together with your campaigns, and never at night. For each email, {part} of the customers are left out, so that its effect can be measured later. Switching one on also reaches the customers who are already inside its time.",
+    "help": "They go only to customers who agreed to offers by email, within the limit of marketing messages, which counts your campaigns too, and never in quiet hours (both are under Settings > Law & tax > Rules). For each email, {part} of the customers are left out, so that its effect can be measured later. Switching one on also reaches the customers who are already inside its time.",
     "mode-off": "Automatic emails are switched off for this market. You can set the switches now, but nothing is sent. The setting of the market is not on this page.",
     "sender": "Nothing is sent until the business name, number and address are filled in under Settings, General, Business details, and there is a support email address.",
     "mode-test": "Automatic emails are being tried. They go to test accounts only, never to customers.",
     "view-only": "You can see this page, but not change it.",
     "no-access": "You do not have access to this page.",
     "unavailable": "The automatic emails could not be read. Try again.",
-    "weekly-limit": "{count, number} not sent: two emails in that week already",
+    "weekly-limit": "{count, number} not sent: the customer already had the most marketing messages allowed",
     "on": "On",
     "off": "Off",
     "changed": "{who}, {when}",
@@ -11403,6 +11403,7 @@
         "ship-to-retention": "Order address retention",
         "delivery": "Delivery rules",
         "fleets": "Delivery fleets",
+        "commission-payouts": "Commission and payouts",
         "wallet": "Customer wallet",
         "tax-settings": "Tax settings",
         "tax-rates": "Tax rates",
@@ -11442,7 +11443,9 @@
         "assistant": "Smart assistant,chat,buyer assistant",
         "seller-assistant": "seller assistant,AI,chat,price list,quota",
         "ship-to-retention": "Delivery address retention,privacy,personal data",
+        "wallet": "Store credit,gift credit,credit cap,balance cap,credit expiry,promotional credit",
         "refund-limits": "Seller refund caps,refund cap",
+        "commission-payouts": "commission,rate,fee,take rate,exclusive customers,payout,transfer limit",
         "lists": "Lists,pagination,page numbers",
         "business-details": "Company,legal name,trading name,ABN,address,business address,footer,copyright",
         "seller-sign-up": "Registration,register,new sellers,open,closed,sign up,application,answer,review time,business days",
@@ -11471,7 +11474,7 @@
         "mega-menu": "header, bar, navigation, topics, default menu",
         "tax-settings": "GST,ABN,BAS,invoice,accountant,tax,second admin",
         "tax-rates": "GST,tax rate,tax version",
-        "law-rules": "law,legal,tax invoice,tax year,GST evidence,retention,limits",
+        "law-rules": "law,legal,tax invoice,tax year,GST evidence,retention,limits,legal hold,how long,clean-up,delete,sign-in records,discount,earlier price,was price,marketing,emails,notifications,quiet hours,points,membership,plan,notice",
         "tax-answers": "GST,tax adviser,accountant,letter,question list"
       },
       "about": {
@@ -11484,9 +11487,10 @@
         "fleets": "How a fleet is picked for each order",
         "tax-settings": "What is open before real sales, and the tax settings",
         "tax-rates": "The tax rates in force, and the ones that start later",
+        "commission-payouts": "What Mondapac keeps of each sale, and when a change starts",
         "law-rules": "The numbers the law sets, and when a change of them starts",
         "tax-answers": "What the tax adviser confirmed, and what it opens",
-        "wallet": "Store credit for customers, on or off",
+        "wallet": "Store credit on or off, and its limits and times",
         "refund-limits": "How much a seller may refund in 24 hours",
         "promotions": "Discount switch, first-order discount and free delivery",
         "free-delivery-areas": "The order amount for free delivery in each area",
@@ -11771,6 +11775,8 @@
     },
     "view-only": {
       "title": "View only",
+      "title-partly": "Partly view only",
+      "body-partly": "Your role can change the limits and times on this page, but not the other settings. An admin who manages roles can give you access.",
       "body": "Your role can see these settings but not change them. An admin who manages roles can give you access."
     },
     "last-changed": {
@@ -12007,7 +12013,9 @@
         "disputes": "Disputes",
         "seller-cashback": "Cashback to exclusive customers",
         "commission-tax": "Tax on commission",
-        "refunded-commission-tax": "Tax on commission returned"
+        "refunded-commission-tax": "Tax on commission returned",
+        "seller-points": "Extra points for buyers",
+        "seller-points-tax": "Tax on extra points"
       },
       "kind": {
         "sale": "Sale",
@@ -12021,7 +12029,11 @@
         "cashback-seller": "Cashback to exclusive customers",
         "refund-cashback-seller": "Cashback returned",
         "commission-tax": "Tax on commission",
-        "refund-commission-tax": "Tax on commission returned"
+        "refund-commission-tax": "Tax on commission returned",
+        "seller-points": "Extra points for buyers",
+        "seller-points-tax": "Tax on extra points",
+        "refund-seller-points": "Extra points returned",
+        "refund-seller-points-tax": "Tax on extra points returned"
       },
       "empty": "No ledger rows yet. They appear when this seller's orders are paid.",
       "unavailable": "The commission details could not be loaded.",
@@ -16524,7 +16536,7 @@
       },
       "section": {
         "sessions": "Active sessions",
-        "sign-ins": "Sign-ins, last 90 days",
+        "sign-ins": "Recent sign-ins",
         "addresses": "Addresses",
         "privacy": "Privacy",
         "deletion": "Deletion request"
@@ -16669,7 +16681,7 @@
         }
       },
       "sign-ins": {
-        "subtitle": "Sign-in attempts of the last 90 days. The full IP address is shown only per row, and every reveal is recorded.",
+        "subtitle": "Sign-in attempts that are still kept. The full IP address is shown only per row, and every reveal is recorded.",
         "views": "Sign-in results",
         "view": {
           "all": "All sign-ins",
@@ -16677,7 +16689,7 @@
         },
         "caption": "Sign-ins",
         "loading": "Loading sign-ins…",
-        "empty": "No sign-ins in the last 90 days.",
+        "empty": "No sign-ins are kept for this customer.",
         "empty-filtered": "No sign-ins match",
         "sorted": "Sorted by time, {order}",
         "match": "{count, plural, one {# sign-in} other {# sign-ins}}",
@@ -16819,10 +16831,10 @@
         }
       },
       "additions": {
-        "title": "Added to cart in the last 12 months",
-        "subtitle": "Each time the customer added an item to a cart. Nothing is kept while personalization is off.",
+        "title": "Added to cart",
+        "subtitle": "Each time the customer added an item to a cart, as long as it is kept. Nothing is kept while personalization is off.",
         "caption": "Add-to-cart history",
-        "empty": "Nothing added to a cart in the last 12 months.",
+        "empty": "Nothing added to a cart is kept.",
         "export-title": "Export add-to-cart history",
         "col": {
           "offer": "Offer",
@@ -16836,7 +16848,7 @@
         "on": "On",
         "off": "Off",
         "changed": "Changed {time}",
-        "window": "The last 12 months. Search text is never shown.",
+        "window": "All that is still kept. Search text is never shown.",
         "figures": "Behaviour figures",
         "figure": {
           "productViews": "Product views",
@@ -17892,7 +17904,9 @@
       "campaign-budget-alert": "{alert, select, near_limit {A <strong>campaign</strong> has used 80% of its budget} used_up {A <strong>campaign</strong> has used its whole budget and its promotions are paused} other {A <strong>campaign</strong> needs your attention}}",
       "wallet-books-mismatch": "The daily check found {mismatches, plural, =0 {places} one {<strong># place</strong>} other {<strong># places</strong>}} where <strong>store credit records</strong> do not match. No money was moved. Ask a developer to look before you change the wallet",
       "mail-text-changed": "{action, select, reset {An <strong>email</strong> went back to its default text} all_reset {<strong>All edited emails</strong> went back to their default text} other {A new <strong>email text</strong> was published}}. The email sent to you says who did it. If nobody in your team meant it, check who can publish email texts",
-      "law-rule-risk": "{decision, select, cancelled {A change of a <strong>rule</strong> was cancelled before it started} other {A change of a <strong>rule</strong> that needs notice is scheduled}}: {rule, select, invoice_limits {the tax invoice limits} tax_year {the first month of the tax year} tax_status_evidence {how long GST evidence is kept} platform_discount_tax {GST when Mondapac pays a discount} other {a law or tax rule}}. Check that it is right",
+      "commission-change": "{decision, select, cancelled {A change of the commission was <strong>cancelled</strong> before it started} started {A new <strong>commission</strong> is in force} other {A change of the <strong>commission</strong> is scheduled}}: {setting, select, general_rate {the general rate} exclusive_customer {sellers’ exclusive customers} other {a commission setting}}. Check that it is right",
+      "law-rule-risk": "{decision, select, cancelled {A change of a <strong>rule</strong> was cancelled before it started} hold_placed {Records are on <strong>legal hold</strong> and are not cleaned up} hold_ended {The <strong>legal hold</strong> on a rule ends in 30 days} other {A change of a <strong>rule</strong> that needs notice is scheduled}}: {rule, select, invoice_limits {the tax invoice limits} tax_year {the first month of the tax year} tax_status_evidence {how long GST evidence is kept} seller_applications {how long applications of sellers are kept} email_mark {how long the email mark of a deleted account is kept} sign_in_records {how long sign-in records are kept} unverified_accounts {how long accounts without a verified email are kept} behaviour {how long browsing history is kept} diet_reports {how long reports of a wrong diet label are kept} platform_discount_tax {GST when Mondapac pays a discount} was_price {when an earlier price may be shown} marketing_mail {the limits on marketing messages} points_notice {the notice of a change of points} plan_notice {the notice of a change of a membership plan} other {a law or tax rule}}. Check that it is right",
+      "wallet-limit-changed": "<strong>Customer wallet</strong>: {news, select, waiting {a change needs a second admin} scheduled {a change is scheduled} changed {a limit or time changed} cancelled {a change was cancelled} started {a scheduled change is now in force} other {a limit or time changed}} ({setting, select, balance_cap {the most credit a customer can hold} promo_expiry_months {how long promotional credit lasts} admin_issue_cap {the most credit an admin gives alone} admin_daily_cap {the most credit an admin gives in a day} request_expiry_days {the time to decide a credit request} expiring_soon_days {when credit shows as expiring soon} spend_confirm_above {when a customer confirms spending credit} other {a limit or time}}). If nobody in your team meant it, open Customer wallet and look at its history",
       "email-code-cap": "{state, select, half {Half of this hour's <strong>log-in code emails</strong> are used. If the shop is not busy, someone may be asking for codes on purpose} most {80% of this hour's <strong>log-in code emails</strong> are used. If they run out, buyers cannot log in or sign up with an emailed code for up to an hour} reached {This hour's <strong>log-in code emails</strong> are used up. For up to an hour, buyers cannot log in or sign up with an emailed code. Passwords and other sign-in methods still work} popup {The <strong>sign-up popup</strong> used its share of this hour's code emails and sends no more for up to an hour. Log-in and checkout still send codes} other {Check the <strong>log-in code emails</strong>}}",
       "cancels-held": "{cause, select, store_hours {The <strong>opening hours</strong> of a store cannot be read, so its seller cannot accept orders} acceptance_rules {The <strong>order acceptance</strong> settings cannot be read, so sellers cannot accept orders} other {Sellers <strong>cannot accept orders</strong>}}. Unanswered orders are not cancelled until this is fixed. Ask a developer to look",
       "order-credit-stuck": "{step, select, payment {<strong>An order paid with store credit</strong> is not finished yet: the credit or the card payment could not be taken. We keep trying. Open the order to check it} other {The <strong>store credit part of a refund</strong> could not be given back yet, for example because the buyer closed their account. We keep trying. Open the order to see the refund}}",
@@ -17902,6 +17916,7 @@
     "category": {
       "certificates": "Certificates",
       "emails": "Emails",
+      "commission": "Commission",
       "sign-in": "Buyer sign-in",
       "products": "Products",
       "sellers": "Sellers",
@@ -18194,7 +18209,8 @@
         },
         "law-rule": {
           "schedule": "schedule this rule change",
-          "cancel": "cancel this rule change"
+          "cancel": "cancel this rule change",
+          "hold": "decide about this legal hold"
         }
       },
       "assistant": {
@@ -18221,12 +18237,20 @@
         },
         "commission-rate": {
           "edit": "change a commission rate"
+        },
+        "market-commission": {
+          "schedule": "schedule this commission change",
+          "cancel": "cancel this commission change"
         }
       },
       "tax": {
         "adviser-answer": {
           "record": "record an answer of the tax adviser",
           "withdraw": "withdraw an answer of the tax adviser"
+        },
+        "own-registration": {
+          "record": "record Mondapac's GST status",
+          "withdraw": "withdraw Mondapac's GST status"
         },
         "rate-version": {
           "schedule": "schedule a tax rate version",
@@ -18240,6 +18264,11 @@
         "credit": {
           "issue": "issue store credit",
           "approve": "decide a credit request"
+        },
+        "limit": {
+          "change": "change this store credit limit or time",
+          "approve": "approve this change of a store credit limit or time",
+          "cancel": "cancel this change of a store credit limit or time"
         }
       },
       "ordering": {
@@ -18796,6 +18825,40 @@
       "approve-dialog": {},
       "reject-dialog": {},
       "notice": {}
+    },
+    "limits": {
+      "title": "Limits and times",
+      "description": "The numbers behind store credit in this Market. Some changes start 72 hours after they are confirmed, so there is time to cancel a mistake.",
+      "setting": {
+        "balance-cap": {
+          "name": "Most credit one customer can hold",
+          "help": "New credit that would go over it is refused. A customer who has more keeps it."
+        },
+        "promo-expiry-months": {
+          "name": "Promotional credit lasts",
+          "help": "For credit given after the change. Credit a customer already has keeps its date."
+        },
+        "admin-issue-cap": {
+          "name": "Most credit an admin gives alone, each time",
+          "help": "A larger credit needs a second admin. At zero, every credit does."
+        },
+        "admin-daily-cap": {
+          "name": "Most credit an admin gives alone, each day",
+          "help": "Anything over it that day needs a second admin."
+        },
+        "request-expiry-days": {
+          "name": "Time to decide a credit request",
+          "help": "After it, the request expires and no credit is given."
+        },
+        "expiring-soon-days": {
+          "name": "Show credit as expiring soon",
+          "help": "How long before the end a customer sees that credit is about to expire."
+        },
+        "spend-confirm-above": {
+          "name": "Confirm spending above",
+          "help": "A customer who spends more store credit than this in 24 hours confirms it with a code. At zero, every time. Counts only where customers can pay with store credit."
+        }
+      }
     }
   },
   "disputes": {
@@ -26328,7 +26391,7 @@
         "changes": "Changes from version {number}",
         "members": "{count, plural, =0 {Nobody is on this plan now.} other {{audience, select, buyer {{count, plural, one {# member is on this plan. They keep their terms to the end of their period.} other {# members are on this plan. They keep their terms to the end of their period.}}} other {{count, plural, one {# seller is on this plan and gets the new version when it starts.} other {# sellers are on this plan and get the new version when it starts.}}}}}}",
         "members-default": "{count, plural, =0 {Everyone without another plan is on this plan and gets the new version when it starts.} other {{count, plural, one {# member} other {# members}} and everyone without another plan are on this plan. Everyone without another plan gets the new version when it starts.}}",
-        "notice": "Part of this is worse for {audience, select, buyer {members} other {sellers}}, so it can start on {when} at the earliest: 30 days from now. Mondapac does not tell them automatically yet, so send them the change yourself.",
+        "notice": "Part of this is worse for {audience, select, buyer {members} other {sellers}}, so it can start on {when} at the earliest: {days, plural, one {# day} other {# days}} from now. Mondapac does not tell them automatically yet, so send them the change yourself.",
         "when": "When",
         "now": "Now",
         "later": "At a set time",
@@ -26340,7 +26403,7 @@
         "time-error": {
           "too-soon": "Choose a later time.",
           "too-far": "Choose a time in the next 400 days.",
-          "notice": "Members need 30 days' notice. Choose a later time.",
+          "notice": "Members need {days, plural, one {# day} other {# days}} of notice. Choose a later time.",
           "not-a-local-time": "The clocks skip this time on that day. Choose another.",
           "format": "Choose a date and time."
         },
@@ -26791,7 +26854,12 @@
       "answer-not-found": "This answer no longer exists.",
       "answer-changed": "Another admin recorded, discarded or withdrew this answer meanwhile. Nothing was saved.",
       "answer-prepared": "An answer to this topic is prepared already. Record it or discard it first.",
-      "letter-not-found": "This letter is no longer stored. Choose the file again."
+      "letter-not-found": "This letter is no longer stored. Choose the file again.",
+      "own-changed": "Another admin recorded, discarded or withdrew this status meanwhile. Nothing was saved.",
+      "own-prepared": "A change is prepared already. Record it or discard it first.",
+      "own-not-after-previous": "Choose a day after the first day of the status before it.",
+      "own-not-before-next": "Choose a day before the first day of the status after it.",
+      "own-unchanged": "The status before or after it says the same, so nothing would change. Choose the other status, or correct that one."
     }
   },
   "tax-answers": {
@@ -26832,7 +26900,8 @@
       "platform-discounts": "Discounts Mondapac pays",
       "gifts-and-credit": "Gifts, cashback and points",
       "costs": "Mondapac's own costs",
-      "accounting-method": "Rounding and accounting method"
+      "accounting-method": "Rounding and accounting method",
+      "seller-points": "Extra points that shops pay for"
     },
     "unlocks": {
       "own-registration": "Nothing yet. GST on commission will need it.",
@@ -26844,7 +26913,8 @@
       "platform-discounts": "Discounts, coupons and free delivery that Mondapac pays, also when they are a reward for points.",
       "gifts-and-credit": "Cashback, referral rewards and points turned into store credit. Gifts, and points turned into a coupon, free delivery or a membership, also need Discounts Mondapac pays.",
       "costs": "Nothing yet. Reports of net revenue will need it.",
-      "accounting-method": "Nothing yet. GST reports will need it."
+      "accounting-method": "Nothing yet. GST reports will need it.",
+      "seller-points": "Nothing yet. Extra loyalty points that a shop gives and pays for will need it."
     },
     "state": {
       "waiting": "Waiting",
@@ -27130,6 +27200,24 @@
             "ask": "Is it correct to round GST on each order line, and on each commission entry?",
             "example": "Three lines of $10.05 each: rounded per line $0.91 three times, $2.73 in total. Rounded on the total of $30.15 it is $2.74. We round each line."
           }
+        ],
+        "seller-points": [
+          {
+            "ask": "Which document does a shop get for the extra points it pays Mondapac for?",
+            "example": "A shop gives 80 extra points on an order and pays $0.80 plus $0.08 GST, taken from its payout. Is it a line on the weekly tax invoice for commission, or a document of its own?"
+          },
+          {
+            "ask": "Does what the shop pays for the points change the GST on its own sale?",
+            "example": "The goods cost $80.00 and are taxable, so GST on the sale is $7.27. The shop pays $0.80 for the points. Does GST on the sale stay $7.27?"
+          },
+          {
+            "ask": "Is anything corrected when a buyer never uses the points?",
+            "example": "The shop paid $0.88 for 80 points. They end after 12 months without being used, and the shop gets nothing back. Does the $0.08 of GST stay as it is?"
+          },
+          {
+            "ask": "Which day decides the GST rate on what the shop pays?",
+            "example": "The buyer pays on 28 June and the points become final on 14 July. The shop is charged on 14 July. We use the rate of the day the buyer pays."
+          }
         ]
       }
     }
@@ -27143,17 +27231,24 @@
     "saved": "Tax settings saved.",
     "readiness": {
       "title": "Before real sales",
-      "about": "This list is not complete yet. Mondapac's own GST registration and tax invoices will be added to it.",
+      "about": "This list is not complete yet. Tax invoices will be added to it.",
       "open": "{count, plural, one {Not ready for real sales. # check below is open.} other {Not ready for real sales. # checks below are open.}}",
       "unknown": "Some checks could not be read, so this page cannot say that tax is ready.",
       "none": "The checks below are done. That does not mean tax is ready for real sales: more checks will be added.",
       "state-open": "Needs you",
       "state-done": "Done",
       "state-unknown": "Not known",
-      "unread": "This count could not be read.",
-      "no-access": "Your role cannot see this count. It needs: {permission}.",
+      "unread": "This check could not be read.",
+      "no-access": "Your role cannot see this check. It needs: {permission}.",
       "read-again": "Try again",
       "read-again-for": "Try again: {name}",
+      "registration": {
+        "name": "Mondapac's GST registration",
+        "open": "Unknown. GST on commission and real payouts wait for this.",
+        "done": "Recorded. New orders take the status of their day.",
+        "link": "Open registration",
+        "permission": "Mondapac's GST registration: view"
+      },
       "buying": {
         "name": "Sellers closed for buying",
         "open": "{count, plural, one {{open} of {total} approved seller. Open the seller to see why.} other {{open} of {total} approved sellers. Open a seller to see why.}}",
@@ -27189,6 +27284,125 @@
         "done": "All {total} topics are confirmed.",
         "link": "Open adviser answers",
         "permission": "Tax adviser's answers: view"
+      }
+    },
+    "own": {
+      "title": "Mondapac's GST registration",
+      "about": "Whether Mondapac itself is registered for GST, and from which day. This is not a seller's registration.",
+      "now": "Status now",
+      "status": {
+        "unknown": "Unknown",
+        "registered": "Registered",
+        "not-registered": "Not registered"
+      },
+      "unknown-about": "No status is recorded. GST on commission and real payouts wait for it. This is not the same as not registered.",
+      "unknown-until": "No status holds yet. The first one starts on {day}. Until then it is unknown, which is not the same as not registered. Real payouts wait for it.",
+      "since": "Since {day}.",
+      "from": {
+        "registered": "Registered from {day}",
+        "not-registered": "Not registered from {day}"
+      },
+      "by-at": "{name}, {at}",
+      "unknown-admin": "Unknown admin",
+      "prepare-first": "Enter the status",
+      "prepare": "Enter a change",
+      "prepared": "Prepared",
+      "prepared-about": "Nothing has changed yet. It counts once it is recorded.",
+      "record-open": "Record",
+      "discard-open": "Discard",
+      "periods": "Recorded statuses",
+      "in-force": "In force",
+      "upcoming": "Not started",
+      "correct": "Correct",
+      "correct-label": "Correct: {name}",
+      "withdraw-open": "Withdraw",
+      "withdraw-label": "Withdraw: {name}",
+      "reason-label": "Reason:",
+      "reason": "Reason",
+      "history": "{count, plural, one {# earlier record} other {# earlier records}}",
+      "ended": {
+        "replaced": "Corrected",
+        "withdrawn": "Withdrawn"
+      },
+      "unread": "Mondapac's GST registration could not be read.",
+      "no-access": "Your role cannot see Mondapac's GST registration.",
+      "read-again": "Try again",
+      "moved-title": "This has changed",
+      "moved-body": "Another admin recorded, discarded or withdrew it meanwhile. The page shows how it is now.",
+      "moved-ok": "OK",
+      "form": {
+        "title": "Mondapac's GST status",
+        "title-correct": "Correct a recorded status",
+        "about": "Enter only what is confirmed, also when the day is ahead. Nothing changes yet: next, you confirm it with a reason and your two-step code.",
+        "about-correct": "This replaces \"{name}\". The old record stays in the list of earlier records.",
+        "status": "Status from that day",
+        "status-required": "Choose the status.",
+        "registered-help": "The tax office has registered Mondapac for GST from that day.",
+        "not-registered-help": "Mondapac is known not to be registered. No GST is added to commission.",
+        "day": "First day",
+        "day-help": "It starts at midnight on the Market's clock. It can be in the past, or up to a year ahead.",
+        "day-required": "Enter the first day.",
+        "same": "Change the status or the day first.",
+        "save": "Continue",
+        "saved": "Prepared. Nothing has changed yet."
+      },
+      "decision": {
+        "happens": "What changes",
+        "back-unknown": "\"{name}\" no longer counts. The status is then unknown.",
+        "back-before": "\"{name}\" no longer counts. \"{before}\" holds again.",
+        "replaces": "It replaces \"{name}\".",
+        "orders": "Orders already placed",
+        "orders-some": "{count, plural, one {{figure} paid order falls in the time this changes. It keeps the status it has.} other {{figure} paid orders fall in the time this changes. They keep the status they have.}}",
+        "orders-none": "They keep the status they have.",
+        "new-orders": "New orders",
+        "effect": {
+          "registered": "GST on commission does not start with this alone: it is not built yet.",
+          "not-registered": "The GST on delivery stays as it is now."
+        },
+        "reason-short": "Write at least {min} characters.",
+        "reason-long": "Write at most {max} characters.",
+        "code-note": "Next, you will be asked for your two-step code. It works for this change only.",
+        "reload": "Show it as it is now",
+        "never-unknown": "\"{name}\" will not start. The status stays unknown.",
+        "never-before": "\"{name}\" will not start. \"{before}\" stays.",
+        "orders-unread": "They keep the status they have. How many fall in the time this changes could not be counted, so this cannot be confirmed now. Load the page again.",
+        "new-from": "Orders placed from {day} get this status.",
+        "payouts": "Payouts",
+        "payouts-go": "Real payouts no longer wait for this status.",
+        "payouts-wait": "Real payouts wait until {day}.",
+        "payouts-stop": "Real payouts to sellers stop until a status is recorded.",
+        "payouts-stop-until": "Real payouts to sellers stop until {day}.",
+        "new-from-until": "Orders placed from {day} until {next} get this status.",
+        "new-now": "New orders get this status.",
+        "new-now-until": "New orders get this status until {next}.",
+        "new-none": "New orders are not affected: a later status holds now."
+      },
+      "record": {
+        "title": "Record this status?",
+        "reason-help": "Say why, for example which letter of the tax office it follows. Do not write personal details.",
+        "confirm": "Record status",
+        "back": "Back",
+        "done": "Mondapac's GST status is recorded."
+      },
+      "withdraw": {
+        "title": "Withdraw this status?",
+        "reason-help": "Say why it was wrong. Do not write personal details.",
+        "confirm": "Withdraw status",
+        "back": "Back",
+        "done": "The status is withdrawn."
+      },
+      "discard": {
+        "title": "Discard the prepared status?",
+        "body": "\"{name}\" is deleted. It changed nothing. This cannot be undone.",
+        "confirm": "Discard",
+        "keep": "Keep",
+        "done": "Prepared status discarded."
+      },
+      "error": {
+        "invalid": "The status was refused. Check the fields and try again.",
+        "changed": "The status was changed meanwhile. Nothing was saved. Look at it again before you confirm.",
+        "start-invalid": "Choose a first day from the year 2000 up to a year ahead.",
+        "second-admin-no-step": "A status cannot be withdrawn while a second admin is required. Correct it instead."
       }
     },
     "section": "Settings",
@@ -27284,6 +27498,185 @@
       "done": "The change is in force."
     }
   },
+  "commission-settings": {
+    "title": "Commission and payouts",
+    "permission-view": "Commission settings: view",
+    "unavailable": "The commission settings could not be loaded. Try again.",
+    "reload-failed": "The page could not be read again. Reload it to see how it is now.",
+    "read-only": "You can see the commission settings. Changing them needs the permission to manage them.",
+    "commission": "Commission",
+    "starting": "Starting value",
+    "no-next": "None",
+    "next-from": "{value}, from {at}",
+    "no-lower": "No lower commission",
+    "exclusive-value": "{off} off the rate, not below {floor}, {months}",
+    "months": "{count, plural, one {# month} other {# months}}",
+    "unknown-admin": "Unknown admin",
+    "change-button": "Change",
+    "change-label": "Change {name}",
+    "view-button": "View",
+    "view-label": "View the next change: {name}",
+    "close": "Close",
+    "reload": "Show it as it is now",
+    "col": {
+      "setting": "Setting",
+      "in-force": "In force",
+      "since": "Since",
+      "next": "Next change",
+      "starts": "Starts",
+      "actions": "Actions"
+    },
+    "state": {
+      "scheduled": "Scheduled",
+      "in-force": "In force",
+      "ended": "Ended",
+      "cancelled": "Cancelled"
+    },
+    "setting": {
+      "general-rate": {
+        "name": "General rate",
+        "about": "Taken from each sale of a seller who has no rate of their own.",
+        "change": "Change the general rate",
+        "review": "Check the new general rate",
+        "who": "It applies to orders placed from the start. Orders placed before it keep their rate."
+      },
+      "exclusive-customer": {
+        "name": "Seller's exclusive customers",
+        "about": "A lower commission on sales to customers a seller brought to Mondapac.",
+        "change": "Change the terms for exclusive customers",
+        "review": "Check the new terms for exclusive customers",
+        "who": "It applies to customers who join from the start. Customers sellers already have keep the terms they joined with."
+      }
+    },
+    "field": {
+      "rateBps": {
+        "label": "New rate (%)",
+        "help": "The share of a sale, without GST, that Mondapac keeps."
+      },
+      "reductionBps": {
+        "label": "Off the rate (%)",
+        "help": "50% off a rate of 15% makes 7.5%."
+      },
+      "floorBps": {
+        "label": "Not below (%)",
+        "help": "The commission never goes under this rate."
+      },
+      "months": {
+        "label": "For how many months",
+        "help": "Counted from the day the customer joins."
+      }
+    },
+    "value-invalid": "Enter a value from {min} to {max}.",
+    "day-required": "Choose the start day.",
+    "day-past": "Choose a day after today.",
+    "done-scheduled": "{name}: the change is scheduled.",
+    "change": {
+      "now": "In force now",
+      "check": "Check change",
+      "same": "These are already the values. Change at least one.",
+      "day": "Start day",
+      "day-help": "It starts at 00:00, {place} time.",
+      "notice": "A change that costs sellers more can start 30 days from now at the earliest. One that is better for them can start 3 days from now at the earliest."
+    },
+    "review": {
+      "new": "New value",
+      "back": "Back",
+      "confirm": "Schedule",
+      "use-earliest": "Start on {day}",
+      "early-worse": "This costs sellers more, so it needs {days, plural, one {# day} other {# days}} of notice. The earliest it can start is {day}.",
+      "early-better": "A change that is better for sellers needs {days, plural, one {# day} other {# days}} of notice, so that another admin can stop a mistake. The earliest it can start is {day}.",
+      "final": "After you schedule it, it cannot be edited. You can cancel it until 2 minutes before it starts.",
+      "told-now": "Sellers are told by email and in their panel when you schedule it.",
+      "told-later": "Sellers are told in their panel on the day it starts.",
+      "reason-help": "Only admins see it. Do not write personal details.",
+      "code-note": "Next, you will be asked for your two-step code. It works for this change only."
+    },
+    "sales": {
+      "title": "With the sales of the last {days} days",
+      "sellers-general-rate": "{touched} of {all, plural, one {# seller pays} other {# sellers pay}} this rate.",
+      "sellers-exclusive-customer": "Applies to all {all, plural, one {# seller} other {# sellers}}, for customers who join from the start.",
+      "sellers-unknown": "The sellers could not be counted now.",
+      "col": {
+        "sales": "Sales, without GST",
+        "now": "Commission now",
+        "after": "With the change"
+      },
+      "standard": "Ordinary sales",
+      "exclusive": "Exclusive customers",
+      "note-general-rate": "Before refunds. Sellers with their own rate are not in these sums.",
+      "note-exclusive-customer": "Before refunds, as if all exclusive customers had the new terms. In fact only new ones get them.",
+      "rewarded": "Sales of {base} with a referral reward are not in these sums either."
+    },
+    "view": {
+      "title": "Next change: {name}",
+      "scheduled": "Scheduled by",
+      "by-at": "{name}, {at}",
+      "reason": "Reason",
+      "cancel": "Cancel change…",
+      "one": "One change can wait at a time. To schedule another, cancel this one or wait until it starts."
+    },
+    "cancel": {
+      "title": "Cancel the change: {name}?",
+      "body": "{value} would have started on {at}. It will never start: {now} stays in force.",
+      "told": "Sellers were told about this change. They get an email and a notice that it is cancelled.",
+      "keep": "Keep change",
+      "confirm": "Cancel change",
+      "reason-help": "Say why it should not start. Do not write personal details.",
+      "done": "{name}: the change is cancelled."
+    },
+    "history": {
+      "open": "History",
+      "title": "History of the commission",
+      "empty": "No change yet",
+      "empty-body": "The starting values are in force.",
+      "what": "{value}, from {at}. Reason: “{reason}”.",
+      "cancelled": "Cancelled by {name}, {at}. Reason: “{reason}”."
+    },
+    "other": {
+      "title": "Other rates in use",
+      "col": {
+        "source": "Source",
+        "now": "Now",
+        "set-in": "Set in"
+      },
+      "own-rate": "Sellers with their own rate",
+      "own-rate-now": "{count, plural, =0 {None} one {# seller} other {# sellers}}",
+      "own-rate-page": "Sellers",
+      "plans": "Rates by plan",
+      "plans-now": "Not in use",
+      "plans-page": "Membership plans",
+      "referral": "Referral rewards",
+      "referral-now": "In use",
+      "referral-waits": "Waits for the tax adviser",
+      "referral-page": "Seller referral"
+    },
+    "safety": {
+      "title": "Safety limits of payouts",
+      "about": "They protect the money of sellers. They change with a new release only.",
+      "largest-transfer": "Largest single transfer",
+      "daily-alert": "Daily transfer alert",
+      "bank-wait": "Wait after a bank account change",
+      "first-payout": "A new seller's first payout",
+      "none": "Not set",
+      "hours": "{count, plural, one {# hour} other {# hours}}",
+      "by-admin": "Approved by an admin",
+      "automatic": "Automatic"
+    },
+    "error": {
+      "invalid": "The change was refused. Check the fields and try again.",
+      "start-invalid": "Choose a start day after today, within a year.",
+      "changed": "Somebody else changed this meanwhile. Nothing was saved. Look at it again.",
+      "pending": "A change of this setting already waits. Cancel it first, or wait until it starts.",
+      "not-found": "This change no longer exists.",
+      "started": "This change has started, or starts within 2 minutes, so it cannot be cancelled. Schedule another change instead.",
+      "rate-unavailable": "The commission in force cannot be read, so nothing was saved. Tell a developer.",
+      "throttled": "Too many attempts. Wait a moment and try again.",
+      "csrf": "Your session needs a refresh. Reload the page and try again.",
+      "denied": "You do not have permission to do this.",
+      "unavailable": "The commission settings cannot be reached now. Nothing was saved. Try again soon.",
+      "unknown": "Something went wrong. Nothing was saved. Try again."
+    }
+  },
   "law-rules": {
     "title": "Rules",
     "permission-view": "Law and tax rules: view",
@@ -27299,6 +27692,8 @@
     "later": "{count, plural, one {# more change after it.} other {# more changes after it.}}",
     "named": "{name}: {value}",
     "days": "{count, plural, one {{number} day} other {{number} days}}",
+    "months": "{count, plural, one {{number} month} other {{number} months}}",
+    "years": "{count, plural, one {{number} year} other {{number} years}}",
     "unknown-admin": "Unknown admin",
     "by-at": "{name}, {at}",
     "change-button": "Change",
@@ -27317,6 +27712,9 @@
       "value": "Value",
       "starts": "Starts",
       "changed-by": "Changed by",
+      "hold": "Legal hold",
+      "from": "Takes effect",
+      "reason": "Reason",
       "actions": "Actions"
     },
     "state": {
@@ -27344,16 +27742,89 @@
       },
       "tax-status-evidence": {
         "name": "How long GST evidence is kept",
+        "records": "GST evidence",
         "about": "Files sellers send as proof of their GST status, counted from the end of the period they prove.",
         "effect": "A longer time keeps files that are not deleted yet.",
         "effect-shorter": "From the start, files older than this are deleted for good. This cannot be undone.",
         "too-early": "Keeping evidence for a shorter time needs {days, plural, one {# day} other {# days}} of notice. The earliest it can start is {day}."
+      },
+      "seller-applications": {
+        "name": "How long applications of sellers are kept",
+        "records": "Applications of sellers never approved",
+        "about": "The file of a seller who was never approved, counted from the last work on it. Its clean-up is switched off on this platform now, so nothing is deleted yet.",
+        "effect": "Files are kept longer once the clean-up is switched on.",
+        "effect-shorter": "Once the clean-up is switched on, files older than this are deleted for good. This cannot be undone.",
+        "too-early": "Keeping applications for a shorter time needs {days, plural, one {# day} other {# days}} of notice. The earliest it can start is {day}."
+      },
+      "email-mark": {
+        "name": "How long the email mark of a deleted account is kept",
+        "records": "Email marks of deleted accounts",
+        "about": "A one-way mark of the address of a buyer who deleted their account, so that the same person gets no second welcome reward.",
+        "effect": "It is used for accounts deleted from the start on. Marks that exist keep their own end.",
+        "effect-shorter": "It is used for accounts deleted from the start on. Marks that exist keep their own end. After that end, the same person can get a welcome reward again.",
+        "too-early": "Keeping email marks for a shorter time needs {days, plural, one {# day} other {# days}} of notice. The earliest it can start is {day}."
+      },
+      "sign-in-records": {
+        "name": "How long sign-in records are kept",
+        "records": "Sign-in records",
+        "about": "When and from where an account signed in, or tried to.",
+        "effect": "A longer time keeps records that are not deleted yet.",
+        "effect-shorter": "From the start, sign-in records older than this are deleted for good. This cannot be undone.",
+        "too-early": "Keeping sign-in records for a shorter time needs {days, plural, one {# day} other {# days}} of notice. The earliest it can start is {day}."
+      },
+      "unverified-accounts": {
+        "name": "How long accounts without a verified email are kept",
+        "records": "Accounts without a verified email",
+        "about": "Accounts whose email was never verified, counted from the last sign-up with that email.",
+        "effect": "A longer time keeps accounts that are not deleted yet.",
+        "effect-shorter": "From the start, unverified accounts older than this are deleted for good. This cannot be undone.",
+        "too-early": "Keeping unverified accounts for a shorter time needs {days, plural, one {# day} other {# days}} of notice. The earliest it can start is {day}."
+      },
+      "behaviour": {
+        "name": "How long browsing history is kept",
+        "records": "Browsing history",
+        "about": "What a buyer looked at, searched and added to the cart.",
+        "effect": "A longer time keeps history that is not deleted yet. Reports reach further back only as new history is kept.",
+        "effect-shorter": "From the start, browsing history older than this is deleted for good. This cannot be undone. Reports then reach back only that far.",
+        "too-early": "Keeping browsing history for a shorter time needs {days, plural, one {# day} other {# days}} of notice. The earliest it can start is {day}."
+      },
+      "diet-reports": {
+        "name": "How long reports of a wrong diet label are kept",
+        "records": "Reports of a wrong diet label",
+        "about": "What buyers reported about a diet label, counted from the day of the report.",
+        "effect": "A longer time keeps reports that are not deleted yet.",
+        "effect-shorter": "From the start, reports older than this are deleted for good. This cannot be undone.",
+        "too-early": "Keeping reports for a shorter time needs {days, plural, one {# day} other {# days}} of notice. The earliest it can start is {day}."
       },
       "platform-discount-tax": {
         "name": "GST when Mondapac pays a discount",
         "about": "For discounts and coupons on goods where Mondapac pays all or part. It does not change discounts the seller pays, or delivery.",
         "effect": "Orders placed after it starts use the new choice. Earlier orders keep their GST, also when they are refunded.",
         "too-early": "This change needs {days, plural, one {# day} other {# days}} of notice, so that a mistake can be stopped before it affects orders. The earliest it can start is {day}."
+      },
+      "was-price": {
+        "name": "Earlier prices of discounts",
+        "about": "Shops, search and product pages cross out an earlier price only when the item sold at it on enough days.",
+        "effect": "It counts for every price already on sale, within about a minute of the start. Earlier prices that no longer qualify disappear, and the discount itself stays.",
+        "too-early": "This change can let more earlier prices show, so it needs {days, plural, one {# day} other {# days}} of notice. A mistake can be cancelled in that time. The earliest it can start is {day}."
+      },
+      "marketing-mail": {
+        "name": "Marketing messages to buyers",
+        "about": "Marketing emails and phone notifications together. Emails about an order or an account do not count.",
+        "effect": "It counts from the start, also for campaigns already scheduled. A message that is due in quiet hours waits until they end.",
+        "too-early": "More messages, a shorter counting period, or sending in hours that are quiet now needs {days, plural, one {# day} other {# days}} of notice, so that a mistake can be cancelled. The earliest it can start is {day}."
+      },
+      "points-notice": {
+        "name": "Notice before points get worse",
+        "about": "Buyers are told this long before a worse points program starts.",
+        "effect": "It counts for programs published after the start. Buyers already told of a change keep its day.",
+        "too-early": "Fewer days of notice can start {days, plural, one {# day} other {# days}} from now at the earliest, so that a mistake can be cancelled. The earliest it can start is {day}."
+      },
+      "plan-notice": {
+        "name": "Notice before a plan gets worse",
+        "about": "A worse membership plan of buyers or sellers starts at least this long after you publish it. Nothing tells the members automatically yet.",
+        "effect": "It counts for plan versions published after the start. A version already scheduled keeps its day.",
+        "too-early": "Fewer days of notice can start {days, plural, one {# day} other {# days}} from now at the earliest, so that a mistake can be cancelled. The earliest it can start is {day}."
       }
     },
     "field": {
@@ -27377,6 +27848,36 @@
         "label": "Keep for (days)",
         "help": "5 years is 1827 days, and 7 years is 2557 days."
       },
+      "unfinishedMonths": {
+        "name": "Unfinished applications",
+        "label": "Keep unfinished applications for (months)",
+        "help": "Never sent, or sent back and not finished."
+      },
+      "rejectedMonths": {
+        "name": "Rejected applications",
+        "label": "Keep rejected applications for (months)",
+        "help": "Counted from the last work on the application."
+      },
+      "keptDays": {
+        "name": "Keep for",
+        "label": "Keep for (days)",
+        "help": "A year is 365 days."
+      },
+      "accountMonths": {
+        "name": "Signed-in buyers",
+        "label": "Keep for signed-in buyers (months)",
+        "help": "Whole months."
+      },
+      "guestDays": {
+        "name": "Guests",
+        "label": "Keep for guests (days)",
+        "help": "The cookie that connects the visits of a guest lives for 30 days at most, whatever is set here."
+      },
+      "years": {
+        "name": "Keep for",
+        "label": "Keep for (years)",
+        "help": "Whole years."
+      },
       "taxableAmount": {
         "name": "GST on the seller's sale",
         "label": "GST on the seller's sale",
@@ -27389,12 +27890,51 @@
           "does-not-reduce": "More GST for the seller to pay.",
           "reduces": "Less GST for the seller to pay."
         }
+      },
+      "windowDays": {
+        "name": "Days looked back",
+        "label": "Days looked back",
+        "help": "How far back the sales at the earlier price are counted."
+      },
+      "minDaysAtPrice": {
+        "name": "Days sold at the price",
+        "label": "Days sold at the price",
+        "help": "On at least this many of those days the item was sold at the earlier price or more."
+      },
+      "maxMessages": {
+        "name": "Most messages",
+        "label": "Most messages to one buyer",
+        "help": "1 or 2. The platform remembers the last two messages of a buyer, so it cannot count more."
+      },
+      "perDays": {
+        "name": "Counted over",
+        "label": "Counted over (days)",
+        "help": "The limit is for any period of this many days."
+      },
+      "quietFrom": {
+        "name": "Quiet hours start",
+        "label": "Quiet hours start",
+        "help": "No marketing message leaves from this time, {place} time."
+      },
+      "quietUntil": {
+        "name": "Quiet hours end",
+        "label": "Quiet hours end",
+        "help": "Messages leave again from this time. If it is earlier than the start, it means the next day."
+      },
+      "days": {
+        "name": "Notice",
+        "label": "Notice (days)",
+        "help": "A change that takes something away starts this many days after it is published, or later."
       }
     },
+    "messages": "{count, plural, one {{number} message} other {{number} messages}}",
     "month-required": "Choose a month",
     "option-required": "Choose one of these.",
+    "time-required": "Choose a time.",
+    "time-same": "This cannot be the same as \"{name}\".",
     "value-invalid": "Enter a value from {min} to {max}.",
     "value-order": "This cannot be less than \"{name}\".",
+    "value-above": "This cannot be more than \"{name}\".",
     "day-required": "Choose the start day.",
     "day-past": "Choose a day after today.",
     "done-now": "{name}: the change is in force.",
@@ -27426,7 +27966,42 @@
       "back": "Back",
       "confirm": "Schedule",
       "confirm-now": "Change now",
+      "deletes": "On its first day it deletes {count, plural, =0 {none} other {{number}}} of the records there now.",
+      "deletes-more": "On its first day it deletes more than {number} of the records there now.",
+      "deletes-unknown": "How many of the records there now it deletes is not known.",
+      "held": "These records are on legal hold, so their clean-up deletes nothing while the hold is on. After it, {count, plural, =0 {none of the records there now are deleted.} one {1 of the records there now is deleted for good, because it is older than the new time.} other {{number} of the records there now are deleted for good, because they are older than the new time.}}",
+      "held-more": "These records are on legal hold, so their clean-up deletes nothing while the hold is on. After it, more than {number} of the records there now are deleted for good, because they are older than the new time.",
+      "held-unknown": "These records are on legal hold, so their clean-up deletes nothing while the hold is on. How many are deleted for good after it is not known.",
+      "privacy-first": "Check the Privacy page. If it says how long this is kept, change it first, and start the longer time after it.",
       "final-notice": "After you schedule it, it cannot be edited. Cancelling it would take something away too, so you can cancel it only until {days, plural, one {# day} other {# days}} before it starts."
+    },
+    "hold": {
+      "title": "Legal hold",
+      "about": "A hold stops the clean-up of all records of one kind. While it is on, the clean-up deletes none of them, whatever the rule says. Use it when a court, an authority or a dispute needs them. What a person asks to have deleted is still deleted.",
+      "on": "The clean-up deletes nothing.",
+      "off": "The clean-up follows the rule.",
+      "off-clean-up": "The clean-up is switched off on this platform, so nothing is deleted.",
+      "ending": "The hold ends on {at}. The clean-up deletes nothing before that.",
+      "history": "Legal hold decisions",
+      "ending-word": "Ending",
+      "end-cancelled": "End cancelled",
+      "placed": "Placed",
+      "ended": "Ended",
+      "place-title": "Put on legal hold: {name}?",
+      "place-body": "The clean-up of these records stops at once. It stays stopped until somebody ends the hold.",
+      "place-confirm": "Put on hold",
+      "place-done": "{name}: on legal hold.",
+      "keep-title": "Keep the legal hold: {name}?",
+      "keep-body": "The planned end on {at} is cancelled. The clean-up stays stopped until somebody ends the hold.",
+      "keep-confirm": "Keep the hold",
+      "keep-done": "{name}: the hold stays on.",
+      "end-title": "End the legal hold: {name}?",
+      "end-body": "The clean-up starts again 30 days from now. It then deletes everything the rule no longer keeps, for good. Until then you can put the hold back.",
+      "end-body-clean-up": "The hold ends 30 days from now. The clean-up of these records is switched off on this platform. If it is switched on after the hold ends, it deletes everything the rule no longer keeps, for good.",
+      "end-confirm": "End hold",
+      "end-done": "{name}: the hold ends in 30 days.",
+      "reason-help": "Say why, for example which case or which letter it follows. Do not write personal details.",
+      "code-note": "Next, you will be asked for your two-step code. It works for this decision only."
     },
     "cancel": {
       "title": "Cancel the change: {name}?",
@@ -33772,6 +34347,7 @@
         "good": [
           "A change starts on a day and is never edited. Until one minute before its start you can cancel it. If cancelling takes something away, it needs the same notice.",
           "Raising an invoice limit needs 3 days' notice. Keeping GST evidence for a shorter time needs 30 days' notice.",
+          "A change that protects buyers less needs 3 days' notice: looser earlier prices, more marketing messages, sending in hours that are quiet now or fewer days of notice.",
           "The admins who can change rules get a notice when such a change is scheduled.",
           "While a second admin is required for tax changes, rules cannot be changed."
         ],
@@ -33828,6 +34404,7 @@
           "A count that cannot be read is never shown as done.",
           "The two protected settings are changed with a reason and a two-step code.",
           "While a second admin is required, the admin who prepares a change cannot approve it.",
+          "Mondapac's GST registration has a start day. Until a status is recorded it is unknown, which is not the same as not registered.",
           "Invoice limits and the first month of the tax year are on the Rules page."
         ],
         "related": [
@@ -33851,8 +34428,13 @@
       },
       "settings-wallet": {
         "title": "Customer wallet",
-        "about": "Controls store credit for every customer in this Market.",
-        "good": [],
+        "about": "Controls store credit for every customer in this Market: whether it can be used, and its limits and times.",
+        "good": [
+          "A higher limit, and any change of how long promotional credit lasts, starts 72 hours after it is confirmed. A lower limit is in force at once.",
+          "A higher limit for what an admin gives alone also needs a second Platform Administrator. The 72 hours start with that approval.",
+          "Every change needs a reason and a code from your authenticator app. All admins who can see this page get a notification.",
+          "Until a scheduled change starts, a Platform Administrator can cancel it: use View in its row."
+        ],
         "related": [
           {
             "label": "Store credit",
@@ -33868,6 +34450,27 @@
           {
             "label": "Refunds",
             "href": "/refunds"
+          }
+        ]
+      },
+      "settings-commission-payouts": {
+        "title": "Commission and payouts",
+        "about": "What Mondapac keeps of each sale in this Market, and every change with its start.",
+        "good": [
+          "A change that costs sellers more starts 30 days after you schedule it, at the earliest. Sellers are told by email and in their panel on the day you schedule it.",
+          "A change that is better for sellers starts 3 days after you schedule it, at the earliest. Sellers are told in their panel when it starts.",
+          "A change is never edited. You can cancel it until 2 minutes before it starts. One change of each setting can wait at a time.",
+          "Orders keep the commission they were placed with.",
+          "Every admin who can change the commission gets a notice of every change, you included."
+        ],
+        "related": [
+          {
+            "label": "Seller refund limits",
+            "href": "/settings/refund-limits"
+          },
+          {
+            "label": "Payouts",
+            "href": "/payouts"
           }
         ]
       },
@@ -34458,7 +35061,7 @@
         "about": "The draft of a plan: its names, who it is for, the ways in, the benefits and how long a membership lasts. Review shows all of it on one page.",
         "good": [
           "Save draft saves every tab at once. Publish takes the saved draft live, now or at a set time.",
-          "A change that is worse for members can start 30 days ahead at the earliest.",
+          "A change that is worse for members starts only after a notice. Its length is under Settings > Law & tax > Rules.",
           "Versions compares any two versions, or makes an older one the draft.",
           "The estimate on Review uses only the numbers you type."
         ],
@@ -34591,7 +35194,7 @@
         "about": "Three emails that go to a customer by themselves: a welcome, a coupon that ends soon, and a reminder after a while without an order.",
         "good": [
           "They go only to customers who agreed to offers by email.",
-          "A customer gets at most two marketing emails a week, campaigns included, and none at night.",
+          "A customer never gets more marketing messages than the limit, campaigns included, and none in quiet hours. Both are under Settings > Law & tax > Rules.",
           "A small part of the customers is left out of each email, so that its effect can be measured later.",
           "Switching one on asks for a two-step code. Switching one off does not."
         ],
@@ -34784,7 +35387,7 @@
           "Earning holds the points for every 1.00 of goods: a column for each plan of the buyers’ club, a row for each order amount.",
           "Rewards holds what buyers get for points: a coupon, store credit, a free delivery or some months of a higher plan.",
           "Rates, rewards, other ways to earn and how long points last are published together as one version, with a two-step code.",
-          "The server decides whether a change takes something away: a lower rate, a dearer or smaller reward, or a shorter life. Such a change starts 60 days or more later, so buyers can use their points first.",
+          "The server decides whether a change takes something away: a lower rate, a dearer or smaller reward, or a shorter life. Such a change starts only after a notice, so buyers can use their points first. Its length is under Settings > Law & tax > Rules.",
           "Taking something from the other ways to earn starts on the first day of a month. Their monthly budget is the most points they give to all buyers.",
           "Only one change can wait at a time. You can cancel it until it starts.",
           "The cost check shows what the points give back of a purchase, before you publish."
@@ -35979,7 +36582,9 @@
       "slider-alert": "A slider on the site needs attention",
       "campaign-budget-alert": "A campaign is near or at its budget",
       "mail-text-changed": "The text of an email was changed",
-      "law-rule-risk": "A risky change of a law or tax rule was scheduled"
+      "commission-change": "The commission for sellers was changed",
+      "law-rule-risk": "A risky change of a law or tax rule was scheduled",
+      "wallet-limit-changed": "A store credit limit or time changed"
     }
   },
   "emergency-stop": {
@@ -40858,7 +41463,8 @@
         "percent": "Commission (%)",
         "months": "For how many months",
         "cap": "Most it can save ({currency})",
-        "cap-help": "Leave it empty for no limit. We advise a limit."
+        "cap-help": "Leave it empty for no limit. We advise a limit.",
+        "help-unavailable": "The normal commission can’t be read right now, so a lower one can’t be set."
       },
       "amount": {
         "on": "Amount off commission",
@@ -40889,7 +41495,8 @@
         "percent": "Enter a percentage from 0 to {rate}, like 10 or 7.5.",
         "months": "Enter a number of months from 1 to 24.",
         "goal-days": "Enter a number of days from 7 to 365.",
-        "yearly-limit": "Enter a number from 1 to 100."
+        "yearly-limit": "Enter a number from 1 to 100.",
+        "rate-unavailable": "The normal commission can’t be read right now. Reload the page, or tell a developer."
       }
     },
     "cost": {
@@ -41296,7 +41903,7 @@
     "reload": "Load again",
     "review": "Review and publish",
     "first-summary": "Not published yet",
-    "applies": "A better change can start at once. Lower rates, dearer rewards and points that end sooner start 60 days or more later.",
+    "applies": "A better change can start at once. Lower rates, dearer rewards and points that end sooner start {days, plural, one {# day} other {# days}} or more later.",
     "applies-better": "A better change can start at once. Rates and rewards cannot get worse yet: the email that tells buyers is not ready.",
     "off": "The program is off in this Market, so buyers earn nothing yet.",
     "tax": "We are waiting for a tax ruling, so buyers earn nothing yet.",
@@ -41319,6 +41926,26 @@
       "label-help": "Up to 30 letters, digits and spaces.",
       "wrong": "Use 1 to 30 letters, digits, spaces and ’ & . - only.",
       "done": "The points are now called {name}"
+    },
+    "shop-price": {
+      "title": "Extra points from shops",
+      "open": "Shops can give extra points",
+      "closed": "Not open to shops yet",
+      "change": "Change the price",
+      "price": "Shop price of 100 points",
+      "worth": "Worth to a buyer, up to",
+      "no-money": "No reward gives money",
+      "loss": "The points are worth more to a buyer than a shop pays for them. Mondapac pays the difference.",
+      "help": "A shop can give extra points on its products. It pays when an order can no longer be returned, out of its payouts. The price is without tax.",
+      "cancel": "Cancel",
+      "save": "Save price",
+      "reload": "Load again",
+      "changed": "Another admin changed the price. Load it again to see it.",
+      "label": "Price of 100 points ({currency}), without tax",
+      "label-help": "At most {most}.",
+      "wrong": "Enter an amount above zero, at most {most}.",
+      "from-now": "The new price is for shops that save their extra points from now on. A shop that already gives them keeps its price until it saves again. You need your two-step code.",
+      "done": "Price saved"
     },
     "earning": {
       "rates": "Points for purchases",
@@ -41414,7 +42041,7 @@
       "remove": "Remove {reward}",
       "remove-title": "Remove {reward}?",
       "remove-draft": "Buyers do not have this reward now, so they do not notice.",
-      "remove-body": "This takes something away from buyers, so it can only start 60 days or more after you publish it.",
+      "remove-body": "This takes something away from buyers, so it can only start {days, plural, one {# day} other {# days}} or more after you publish it.",
       "remove-refused": "Buyers have this reward now, so you cannot publish without it yet: the email that tells them is not ready.",
       "remove-yes": "Remove reward",
       "remove-no": "Keep it"
@@ -41477,7 +42104,7 @@
       "reward-too-much": "One reward can give at most {most}.",
       "return-too-high": "The points would give back more than {percent}% of a purchase. Lower the rates, or raise the points of the money rewards.",
       "held-points-too-high": "Buyers still hold points from higher rates. With these rewards those points would give back more than {percent}% of what they paid. Raise the points of the money rewards.",
-      "notice": "Buyers must be told 60 days before. Choose a later day.",
+      "notice": "Buyers must be told {days, plural, one {# day} other {# days}} before. Choose a later day.",
       "too-soon": "Choose a day after today.",
       "too-far": "Choose a day within 400 days.",
       "format": "Enter a day.",
@@ -41499,7 +42126,7 @@
       "unchanged": "This is the same as what is in force now.",
       "losses": "This takes something away from buyers",
       "notice": "Buyers with points get an email first. Until the start they can use their points as before.",
-      "refused": "You cannot publish this yet: the email that tells buyers 60 days before is not ready. Keep these as they are, or make them better.",
+      "refused": "You cannot publish this yet: the email that tells buyers {days, plural, one {# day} other {# days}} before is not ready. Keep these as they are, or make them better.",
       "start": "Start",
       "now": "Now",
       "now-help": "New orders earn with it at once.",
@@ -41776,6 +42403,11 @@
           "NEW_SHOP": "New store",
           "NEW_CATEGORY": "New category"
         },
+        "invite": {
+          "referrer": "Invited a friend",
+          "friend": "Joined by an invite"
+        },
+        "shop": "Extra points from the store",
         "a-way": "Another way to earn",
         "reward": {
           "COUPON": "Used for a coupon",
@@ -42675,7 +43307,7 @@
     },
     "emails": {
       "title": "Emails",
-      "help": "One email to the customers who agreed to it. Nobody gets more than two marketing emails in seven days, and none at night. {part} of the customers get nothing, so you can compare later.",
+      "help": "One email to the customers who agreed to it. Nobody gets more marketing messages than the limit allows, and none in quiet hours (Settings > Law & tax > Rules). {part} of the customers get nothing, so you can compare later.",
       "mode-off": "Sending is switched off in this market. You can write drafts, but nothing is sent.",
       "mode-test": "Sending is in test mode. Only the test accounts of the staff are counted and get an email.",
       "waiting": "An email needs the approval of a second admin, not of the one who wrote or scheduled it. To approve, open its Actions menu and choose Read and approve.",
@@ -42796,7 +43428,7 @@
         "body": "{count, plural, one {It goes to about # customer who agreed.} other {It goes to about # customers who agreed.}}",
         "test": "{count, plural, one {Test mode: it goes to # test account of the staff.} other {Test mode: it goes to # test accounts of the staff.}}",
         "at": "Send on",
-        "zone": "Time in {zone}. In the evening and at night no marketing email is sent.",
+        "zone": "Time in {zone}. In quiet hours no marketing email is sent.",
         "code": "A fresh sign-in code is needed.",
         "approval": "A fresh sign-in code is needed. If this email and others sent around the same days go to more than {above} customers, a second admin must approve it.",
         "action": "Schedule email"
@@ -42806,7 +43438,7 @@
         "title": "Approve “{name}”?",
         "body": "Read the email and check who gets it. After your approval it goes out at its time. A fresh sign-in code is needed.",
         "action": "Approve email",
-        "body-now": "Read the email and check who gets it. Its time has passed, so sending starts soon after you approve, but never at night. A fresh sign-in code is needed."
+        "body-now": "Read the email and check who gets it. Its time has passed, so sending starts soon after you approve, but never in quiet hours. A fresh sign-in code is needed."
       },
       "view": {
         "open": "Read",
@@ -42837,7 +43469,7 @@
       },
       "result": {
         "heldOut": "{count, number} left out to compare",
-        "weeklyLimit": "{count, number} already had two emails this week",
+        "weeklyLimit": "{count, number} already had the most messages allowed",
         "noConsent": "{count, number} no longer agree",
         "noAddress": "{count, number} without a confirmed address",
         "failed": "{count, number} refused by the mail service",
@@ -42882,7 +43514,7 @@
       },
       "push": {
         "title": "Emails and phone notifications",
-        "help": "One email or phone notification to the customers who agreed to it. Nobody gets more than two marketing messages in seven days, emails and notifications together, and none at night. {part} of the customers get nothing, so you can compare later.",
+        "help": "One email or phone notification to the customers who agreed to it. Nobody gets more marketing messages than the limit allows, emails and notifications together, and none in quiet hours (Settings > Law & tax > Rules). {part} of the customers get nothing, so you can compare later.",
         "mode-test": "Sending is in test mode. Only the test accounts of the staff are counted and get a notification.",
         "waiting": "A message needs the approval of a second admin, not of the one who wrote or scheduled it. To approve, open its Actions menu and choose Read and approve.",
         "empty": "No emails or notifications yet",
@@ -42925,12 +43557,12 @@
         "sample-help": "By email to your own address, with the title, the text and the page.",
         "schedule": {
           "approval": "A fresh sign-in code is needed. If this notification and other messages sent around the same days go to more than {above} customers, a second admin must approve it.",
-          "zone": "Time in {zone}. In the evening and at night no marketing message is sent.",
+          "zone": "Time in {zone}. In quiet hours no marketing message is sent.",
           "action": "Schedule notification"
         },
         "approve": {
           "body": "Read the notification and check who gets it. After your approval it goes out at its time. A fresh sign-in code is needed.",
-          "body-now": "Read the notification and check who gets it. Its time has passed, so sending starts soon after you approve, but never at night. A fresh sign-in code is needed.",
+          "body-now": "Read the notification and check who gets it. Its time has passed, so sending starts soon after you approve, but never in quiet hours. A fresh sign-in code is needed.",
           "action": "Approve notification"
         },
         "stop": {
@@ -42940,7 +43572,7 @@
           "body": "This cannot be undone. The draft of this notification and its texts are gone."
         },
         "result": {
-          "weeklyLimit": "{count, number} already had two messages this week",
+          "weeklyLimit": "{count, number} already had the most messages allowed",
           "noAddress": "{count, number} without a device any more",
           "failed": "{count, number} refused by the notification service"
         },
@@ -43617,6 +44249,122 @@
         "body": "Free delivery is earned on the whole order, so the amount of the buyer’s area applies. You can still prepare the sellers.",
         "action": "Open amounts by area"
       }
+    }
+  },
+  "limits": {
+    "loading": "Loading the limits",
+    "load-failed": "The limits and times could not be loaded.",
+    "col": {
+      "setting": "Setting",
+      "now": "In force",
+      "since": "Since",
+      "next": "Next change",
+      "actions": "Actions"
+    },
+    "view-only": "Your role can see these limits and times but not change them.",
+    "moved-title": "This changed meanwhile",
+    "moved-body": "Another admin changed it, or the change has started. Nothing you typed here was saved. The table shows how it is now.",
+    "starting-value": "Starting value",
+    "none": "None",
+    "next": "{amount} from <when></when>",
+    "needs-approval": "Needs a second admin",
+    "change-button": "Change",
+    "change-of": "Change: {name}",
+    "pending-button": "View",
+    "pending-of": "View the next change: {name}",
+    "unit": {
+      "days": "{count, plural, one {# day} other {# days}}",
+      "months": "{count, plural, one {# month} other {# months}}",
+      "points": "{count, plural, one {# point} other {# points}}",
+      "count": "{count, number}"
+    },
+    "close": "Close",
+    "reload": "Load again",
+    "reason": "Reason",
+    "reason-help": "Other admins see it in the history.",
+    "reason-short": "Write at least {min} characters.",
+    "reason-long": "Write at most {max} characters.",
+    "code-note": "Next, a code from your authenticator app. It works for this change only.",
+    "change": {
+      "title": "Change: {name}",
+      "field": {
+        "money": "New amount ({currency})",
+        "days": "New number of days",
+        "months": "New number of months",
+        "points": "New number of points",
+        "bps": "New rate (%)",
+        "count": "New number"
+      },
+      "range": "From {min} to {max}.",
+      "amount": {
+        "required": "Enter the new value.",
+        "format": "Enter a number, for example 25.",
+        "range": "Enter a value from {min} to {max}.",
+        "unchanged": "This is the value in force. Enter another one.",
+        "currency": "The currency of this Market cannot be shown, so nothing can be changed."
+      },
+      "effect": {
+        "at-once": "This change is in force at once.",
+        "waits": "This change starts {hours} hours after you confirm it. Until then an admin who can change these can cancel it.",
+        "second-admin": "A second Platform Administrator has to approve this change. It starts {hours} hours after the approval."
+      },
+      "continue": "Continue",
+      "confirm": {
+        "at-once": "Change now",
+        "waits": "Schedule change",
+        "second-admin": "Ask for approval"
+      },
+      "done": {
+        "at-once": "Changed: {name}",
+        "waits": "Change scheduled: {name}",
+        "second-admin": "Waits for a second admin: {name}"
+      }
+    },
+    "pending": {
+      "title": "Next change: {name}",
+      "new": "New value",
+      "starts": "Starts",
+      "starts-after-approval": "{hours} hours after a second admin approves it",
+      "asked": "Asked for by",
+      "who-when": "{who}, {when}",
+      "approved": "Approved by",
+      "approve": "Approve",
+      "approve-done": "Approved: {name}",
+      "cancel": "Cancel this change",
+      "cancel-title": "Cancel the change: {name}?",
+      "cancel-body": "The value stays {amount}. To try again, an admin has to ask for a new change.",
+      "cancel-reason": "Reason for cancelling",
+      "cancel-done": "Change cancelled: {name}",
+      "back": "Back"
+    },
+    "history": {
+      "open": "View history",
+      "title": "History of limits and times",
+      "empty-body": "When an admin changes a limit or a time, the change shows up here.",
+      "approved": "Approved by {who}, {when}",
+      "starts": "Starts {when}",
+      "started": "In force from {when}",
+      "cancelled": "Cancelled by {who}, {when}. Reason: {reason}",
+      "state": {
+        "cancelled": "Cancelled",
+        "waiting": "Needs a second admin",
+        "scheduled": "Scheduled"
+      }
+    },
+    "error": {
+      "invalid": "The change was refused. Check the value and the reason, then try again.",
+      "changed": "Another admin changed this meanwhile. Nothing was saved. Load again to see it.",
+      "started": "This change has started, or starts within a minute, so it cannot be cancelled. Make a new change instead.",
+      "reload-failed": "The latest values could not be loaded. Nothing was saved. Try to load them again.",
+      "approver-unknown": "Who may approve this could not be checked just now, so it cannot be approved yet. Try again shortly.",
+      "second-admin-required": "You asked for this change, so another Platform Administrator has to approve it.",
+      "second-admin-waiting": "A second admin is needed. You or the admin who asked do not count yet: a Platform Administrator counts 3 days after getting the role, and needs two-step codes switched on.",
+      "second-admin-missing": "This change needs a second admin, and fewer than two Platform Administrators count. An admin counts 3 days after getting the role, and needs two-step codes switched on.",
+      "unavailable": "This is not available right now. Nothing was saved. Try again shortly.",
+      "denied": "Your role cannot do this.",
+      "throttled": "Too many attempts. Wait a moment and try again.",
+      "csrf": "Your session needs a refresh. Reload the page and try again.",
+      "unknown": "Something went wrong. Try again."
     }
   }
 }

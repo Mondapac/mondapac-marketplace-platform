@@ -4,11 +4,13 @@ import type {
   LawRulesView,
   LawRuleVersionView,
 } from '../application/use-cases/view-law-rules.use-case';
+import type { LawRuleHoldRef } from '../application/use-cases/decide-law-rule-hold.use-case';
 import {
   LAW_RULE_NAMES,
   LAW_RULE_OPTIONS,
   MAX_REASON_LENGTH,
   MIN_REASON_LENGTH,
+  RETENTION_RULE_NAMES,
 } from '../domain/law-rules';
 
 // Bodies of the law and tax rules routes (ADR-0076). Values are whole numbers or one of a field's
@@ -18,6 +20,7 @@ import {
 type LawRuleValuesBody = Record<string, number | string>;
 
 const RULE = { enum: [...LAW_RULE_NAMES] };
+const RETENTION_RULE = { enum: [...RETENTION_RULE_NAMES] };
 const VALUES = {
   type: Object,
   additionalProperties: { oneOf: [{ type: 'number' }, { type: 'string' }] },
@@ -54,12 +57,24 @@ export class LawRuleInForceBody {
   @ApiProperty(NULLABLE_TIME) since!: string | null;
 }
 
+export class LawRuleHoldStateBody {
+  @ApiProperty({ description: 'Its clean-up deletes nothing.' }) held!: boolean;
+  @ApiProperty({ ...NULLABLE_TIME, description: 'When the hold ends; null: no end is decided.' })
+  until!: string | null;
+  @ApiProperty({ description: 'The number of its last decision; send it back.' }) seq!: number;
+}
+
 export class LawRuleBody {
   @ApiProperty(RULE) rule!: string;
   @ApiProperty({ type: [LawRuleFieldBody] }) fields!: LawRuleFieldBody[];
   @ApiProperty({ type: LawRuleInForceBody }) inForce!: LawRuleInForceBody;
   @ApiProperty({ ...NULLABLE_ID, description: 'What a new change follows; send it back.' })
   lastId!: string | null;
+  @ApiProperty({
+    ...{ type: LawRuleHoldStateBody, nullable: true },
+    description: 'The legal hold of a retention rule; null: a rule nothing is deleted by.',
+  })
+  hold!: LawRuleHoldStateBody | null;
 }
 
 export class LawRuleCancelledBody {
@@ -86,6 +101,16 @@ export class LawRuleVersionBody {
   cancellable!: boolean;
 }
 
+export class LawRuleHoldBody {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty(RETENTION_RULE) rule!: string;
+  @ApiProperty({ description: 'True: a hold. False: its end.' }) held!: boolean;
+  @ApiProperty({ format: 'date-time' }) effectiveAt!: string;
+  @ApiProperty() reason!: string;
+  @ApiProperty({ format: 'date-time' }) decidedAt!: string;
+  @ApiProperty(NAME) decidedBy!: string | null;
+}
+
 export class LawRulesBody {
   @ApiProperty({ format: 'date-time' }) now!: string;
   @ApiProperty({ description: 'ISO 4217, the currency of every amount.' }) currency!: string;
@@ -93,6 +118,8 @@ export class LawRulesBody {
   @ApiProperty({ type: [LawRuleBody] }) rules!: LawRuleBody[];
   @ApiProperty({ type: [LawRuleVersionBody], description: 'The latest 200, newest first.' })
   versions!: LawRuleVersionBody[];
+  @ApiProperty({ type: [LawRuleHoldBody], description: 'The latest 200, newest first.' })
+  holds!: LawRuleHoldBody[];
 }
 
 export class LawRuleChangeRequest {
@@ -117,6 +144,25 @@ export class CancelLawRuleRequest {
   @ApiProperty(REASON) reason!: string;
 }
 
+export class LawRuleHoldRequest {
+  @ApiProperty(RETENTION_RULE) rule!: string;
+  @ApiProperty({ description: 'True: stop its clean-up at once. False: end that stop in 30 days.' })
+  held!: boolean;
+  @ApiProperty({ description: 'The `hold.seq` the admin saw.' }) seq!: number;
+  @ApiProperty(REASON) reason!: string;
+}
+
+export class LawRuleHoldRefBody {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({ format: 'date-time' }) effectiveAt!: string;
+}
+
+export class LawRuleDeletesBody {
+  @ApiProperty({ type: Number, nullable: true, description: 'Null: not known.' })
+  count!: number | null;
+  @ApiProperty({ description: 'There are more than `count`.' }) more!: boolean;
+}
+
 export class LawRulePreviewBody {
   @ApiProperty(RULE) rule!: string;
   @ApiProperty({ ...NULLABLE_VALUES, description: 'What it takes over from.' })
@@ -133,6 +179,13 @@ export class LawRulePreviewBody {
   tooEarly!: boolean;
   @ApiProperty({ example: '2027-07-01' }) earliestDay!: string;
   @ApiProperty({ description: 'What the two-step code is asked for.' }) subject!: string;
+  @ApiProperty({
+    ...{ type: LawRuleDeletesBody, nullable: true },
+    description:
+      'The records there now that it deletes on its first day; null: it deletes nothing that is ' +
+      'there now.',
+  })
+  deletes!: LawRuleDeletesBody | null;
 }
 
 export class LawRuleVersionRef {
@@ -153,12 +206,23 @@ export const lawRulesBody = (view: LawRulesView): LawRulesBody => ({
   now: view.now.toString(),
   currency: view.currency,
   timeZone: view.timeZone,
-  rules: view.rules.map(({ inForce, fields, ...rule }) => ({
+  rules: view.rules.map(({ inForce, fields, hold, ...rule }) => ({
     ...rule,
+    hold: hold === null ? null : { ...hold, until: hold.until?.toString() ?? null },
     fields: [...fields],
     inForce: { ...inForce, since: inForce.since?.toString() ?? null },
   })),
   versions: view.versions.map(versionBody),
+  holds: view.holds.map((hold) => ({
+    ...hold,
+    effectiveAt: hold.effectiveAt.toString(),
+    decidedAt: hold.decidedAt.toString(),
+  })),
+});
+
+export const lawRuleHoldRefBody = ({ id, effectiveAt }: LawRuleHoldRef): LawRuleHoldRefBody => ({
+  id,
+  effectiveAt: effectiveAt.toString(),
 });
 
 export const lawRulePreviewBody = (preview: LawRuleChangePreview): LawRulePreviewBody => ({
@@ -171,4 +235,5 @@ export const lawRulePreviewBody = (preview: LawRuleChangePreview): LawRulePrevie
   tooEarly: preview.tooEarly,
   earliestDay: preview.earliestDay,
   subject: preview.subject,
+  deletes: preview.deletes === null ? null : { ...preview.deletes },
 });

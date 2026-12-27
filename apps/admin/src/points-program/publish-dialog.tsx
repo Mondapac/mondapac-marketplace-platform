@@ -120,7 +120,7 @@ export function PublishDialog({
                         after={draft.rewards}
                         words={words}
                       />
-                      <p>{t(refused ? 'refused' : 'notice')}</p>
+                      <p>{refused ? t('refused', { days: program.noticeDays }) : t('notice')}</p>
                     </>
                   ) : null}
                   {monthly ? (

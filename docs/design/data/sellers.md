@@ -1009,8 +1009,9 @@ seller_files WHERE market_id = $1
 ORDER BY last_changed_at, seller_id LIMIT 100
 ```
 
-served by the partial index of A4. The Market configuration `sellers.applicationRetention` waits for counsel
-(D 16.1 item 3); without a value the job reads and deletes nothing, and its absence is never read as zero.
+served by the partial index of A4. The months are the law rule `seller-applications` (ADR-0076) and are read again
+before each seller. Until a Market sets `sellers.applicationRetention.purge` the job reads and deletes nothing, and so it does
+without a rule, on legal hold, and when either cannot be read.
 The use case then asks `identity`, `catalog`, `pricing` and `certification`, outside any unit (D 8.4): for the page, and again
 for the one seller just before its unit. A run reads at most 100 pages, purges at most 50 sellers and stops
 after 200 faults, which are counted apart: neither kept nor broken files hide the ones behind them.

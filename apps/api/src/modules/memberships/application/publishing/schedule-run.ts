@@ -88,7 +88,7 @@ export async function runSchedule(
         findings.noticeNeeded &&
         Temporal.Instant.compare(
           schedule.startsAt,
-          earliestAfterNotice(schedule.createdAt, program.timeZone),
+          earliestAfterNotice(schedule.createdAt, program.timeZone, schedule.noticeDays),
         ) < 0;
       if (
         plan.retiredAt !== null ||
