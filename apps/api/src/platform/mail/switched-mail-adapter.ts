@@ -27,14 +27,14 @@ export class SwitchedMailAdapter implements MailAdapter {
     private readonly ses: MailAdapter,
     private readonly live: Pick<LiveMailSendingSwitch, 'stateOf'>,
     private readonly blocks: MailBlocks,
-    /** Whether this server is set up for Amazon SES; without it the switch cannot be on. */
+    /** Whether this server is set up for Amazon SES; without it an unread switch counts as off. */
     private readonly sesSetUp: boolean,
     private readonly deadlineMs: number = MAIL_BLOCKS_DEADLINE_MS,
   ) {}
 
   async send(mail: OutgoingMail): Promise<void> {
     if (mail.route !== 'amazon-ses') {
-      const on = this.sesSetUp ? this.live.stateOf(mail.marketId) : false;
+      const on = this.live.stateOf(mail.marketId) ?? (this.sesSetUp ? null : false);
       if (on === null) {
         this.#logger.error({ msg: 'mail.switch-not-read', marketId: mail.marketId });
         throw new MailSendError('mail.transport-unreachable');

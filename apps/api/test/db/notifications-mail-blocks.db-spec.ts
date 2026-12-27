@@ -149,7 +149,7 @@ describe.each(TEST_MARKETS)('blocked mail addresses in market %s (database)', (c
     const old = code === TEST_MARKETS[0] ? -30_000 : -40_000;
     await record(old, { reason: 'complaint' });
     await release(old + 100);
-    const before = { endedBefore: hours(old + 50), complaintsBefore: hours(old - 50) };
+    const before = { endedBefore: hours(old + 50), complaintsBefore: hours(old + 50) };
     expect(await unit(() => blocks.purge(market, before, 100))).toBe(0);
     expect(await record(old + 60, { reason: 'complaint', sentAt: hours(old + 1) })).toBe(false);
     expect(await open()).toEqual([]);

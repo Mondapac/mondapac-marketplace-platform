@@ -91,6 +91,10 @@ describe('SwitchedMailAdapter', () => {
     setUp = false;
     await send(ORDER);
     expect(went).toEqual(['before']);
+    // The switch is the Market's: on also where one server lost its settings, and then no way back.
+    live.publish(AU, true);
+    await send(ORDER);
+    expect(went).toEqual(['before', 'ses']);
   });
 
   it('leaves out a mail to a blocked address, and fails one that is marketing or asks for it', async () => {
