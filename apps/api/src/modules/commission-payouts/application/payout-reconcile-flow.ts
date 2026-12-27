@@ -436,6 +436,7 @@ async function reconcileOne(
       code: lookup.balanceTooLow === true ? BALANCE_TOO_LOW : 'transfer-refused',
     });
     if (state === 'not-sent') counts.notSent += 1;
+    if (lookup.balanceTooLow === true) counts.balanceTooLow = true;
     return;
   }
   const since = payout.instructingAt ?? payout.stateChangedAt;

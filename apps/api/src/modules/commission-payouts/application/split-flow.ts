@@ -185,8 +185,9 @@ async function answerSlot(
 }
 
 /**
- * After a payout ended unpaid: when its slot still waits for a payout, the seller keeps its place in the queue and is worked out again in the next run. Call it in the same unit as the
- * write. A refusal for lack of balance is noted, so that the next runs pause.
+ * After a payout ended unpaid: when its slot still waits for a payout, the seller keeps its place
+ * in the queue and is worked out again in the next run. Call it in the same unit as the write. A
+ * refusal for lack of balance is noted, so that the next runs pause.
  */
 export async function reopenSlot(
   deps: PayoutDependencies,

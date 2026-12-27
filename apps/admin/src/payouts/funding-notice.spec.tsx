@@ -75,9 +75,9 @@ afterEach(() => {
 describe('payouts that wait for money in Stripe', () => {
   it('says how many wait and what is there, needed and on the way', async () => {
     await show([VIEW, BALANCE], found(short));
-    expect(page()).toContain('2 payouts wait for money in Stripe: $1,900.00.');
+    expect(page()).toContain('2 payouts are waiting for money in Stripe: $1,900.00');
     expect(page()).toContain(
-      'Available in Stripe: $1,200.00. Needed: $3,100.00. On the way: $4,500.00.',
+      '$1,200.00 available, $3,100.00 needed for all payouts due, $4,500.00 not yet available.',
     );
     expect(page()).toContain('10:15');
     expect(page()).not.toContain('Tell the technical team');
@@ -88,15 +88,20 @@ describe('payouts that wait for money in Stripe', () => {
       [VIEW, BALANCE],
       found({ ...short, outcome: 'unreadable', available: null, pending: null, waitingCount: 1 }),
     );
-    expect(page()).toContain('The balance in Stripe could not be read, so no payout is sent.');
-    expect(page()).toContain('1 payout waits');
+    expect(page()).toContain('Stripe balance could not be read. 1 payout is waiting');
+    expect(page()).toContain('Nothing is sent until the balance can be read.');
+    expect(page()).toContain('The next try is within 15 minutes.');
     expect(page()).not.toContain('$0');
-    expect(page()).not.toContain('Available in Stripe');
+    expect(page()).not.toContain('available,');
   });
 
   it('says when the last check is old', async () => {
-    await show([VIEW, BALANCE], found({ ...short, current: false }));
-    expect(page()).toContain('The payout run has not checked again since then.');
+    await show(
+      [VIEW, BALANCE],
+      found({ ...short, current: false, outcome: 'unreadable', available: null, pending: null }),
+    );
+    expect(page()).toContain('There has been no new check since then.');
+    expect(page()).not.toContain('The next try'); // Nobody knows that there will be one.
   });
 
   it.each([

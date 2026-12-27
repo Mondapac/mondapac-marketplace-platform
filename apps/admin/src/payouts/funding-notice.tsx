@@ -22,14 +22,17 @@ export function FundingNotice({
   const money = (value: PayoutMoney) => formatMinor(value.amountMinor, value.currency, locale);
   const waiting = { count: check.waitingCount, waiting: money(check.waiting) };
   const { available, pending } = check;
+  const unread = available === null || pending === null;
   return (
-    <Banner tone="attention">
-      {available === null || pending === null ? (
-        <p>{t('unreadable', { ...waiting, time })}</p>
+    <Banner tone="attention" title={t(unread ? 'unreadable-title' : 'short-title', waiting)}>
+      {unread ? (
+        <p>
+          {t('unreadable', { time })} {check.current ? t('next-try') : null}
+        </p>
       ) : (
         <>
-          <p>{t('short', waiting)}</p>
-          <p>
+          <p>{t('short')}</p>
+          <p className="mt-1">
             {t('amounts', {
               available: money(available),
               needed: money(check.needed),
@@ -39,7 +42,7 @@ export function FundingNotice({
           </p>
         </>
       )}
-      {check.current ? null : <p>{t('stale')}</p>}
+      {check.current ? null : <p className="mt-1">{t('stale')}</p>}
     </Banner>
   );
 }

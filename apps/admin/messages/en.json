@@ -19086,10 +19086,13 @@
       "over": "Above the alert level"
     },
     "funding": {
-      "short": "{count, plural, one {# payout waits} other {# payouts wait}} for money in Stripe: {waiting}. {count, plural, one {It goes} other {They go}} by {count, plural, one {itself} other {themselves}} when the balance is enough, the longest waiting first.",
-      "amounts": "Available in Stripe: {available}. Needed: {needed}. On the way: {pending}. Checked {time}.",
-      "unreadable": "The balance in Stripe could not be read, so no payout is sent. {count, plural, one {# payout waits} other {# payouts wait}}: {waiting}. It is tried again every 15 minutes. Last tried {time}.",
-      "stale": "The payout run has not checked again since then. Tell the technical team."
+      "short-title": "{count, plural, one {# payout is} other {# payouts are}} waiting for money in Stripe: {waiting}",
+      "short": "Payouts are sent automatically, longest waiting first, once the balance covers them.",
+      "amounts": "At the last check, {time}: {available} available, {needed} needed for all payouts due, {pending} not yet available.",
+      "unreadable-title": "Stripe balance could not be read. {count, plural, one {# payout is} other {# payouts are}} waiting: {waiting}",
+      "unreadable": "Nothing is sent until the balance can be read. Last tried {time}.",
+      "next-try": "The next try is within 15 minutes.",
+      "stale": "There has been no new check since then. Tell the technical team."
     },
     "footnote": "Amounts are what is transferred to the seller, after any amount kept against what the seller owes.",
     "loading": "Loading payouts",

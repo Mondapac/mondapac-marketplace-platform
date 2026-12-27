@@ -775,6 +775,26 @@ describe.each([['AU'], ['ZZ']] as const)('the platform balance in market %s', (c
     expect(payments.instructed).toHaveLength(1);
   });
 
+  it('makes no other first call in a pass that learns of a refusal by lookup', async () => {
+    for (const n of [1, 2, 3]) await addSeller(n, 30_000n);
+    payments.instructAnswer = 'unavailable';
+    await run();
+    payments.instructed.length = 0;
+    const refused = made(2)[0]!;
+    payments.transfers.set(refused.id, {
+      instructionKey: refused.id,
+      state: 'refused',
+      transferExecutionId: null,
+      amountMinor: refused.transfer,
+      currency: refused.currency,
+      balanceTooLow: true,
+    });
+    later({ minutes: 1 });
+    await reconcile();
+    // The first call was made before the refusal was known, the third one is not.
+    expect(sentTo()).toEqual([seller(1)]);
+  });
+
   it('leaves a stopped split to an admin when its part is refused for lack of balance', async () => {
     const sellerId = await addSeller(1, 400_000n, 'MANUAL');
     await addOrder(sellerId, 300_000n);
