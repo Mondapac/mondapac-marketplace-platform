@@ -379,6 +379,16 @@ export const adminNav: NavConfig = {
       anyOf: ['commission-payouts.dispute.view'],
     },
     {
+      // Accounting 1.4: the nightly checks of the books; the badge counts the open differences.
+      id: 'money-checks',
+      icon: 'clipboard',
+      labelKey: 'nav.money-checks',
+      href: '/money-checks',
+      group: 'accounting',
+      anyOf: ['commission-payouts.money-check.view'],
+      badgeSource: 'money-checks',
+    },
+    {
       id: 'store-credit',
       icon: 'receipt',
       labelKey: 'nav.store-credit',

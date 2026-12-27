@@ -36,7 +36,7 @@ export const ISSUER_REQUESTS_PERMISSION = 'certification.issuer.view';
 
 /**
  * The keys that open a work-queue read for the badges: one per queue behind a badge (the Inbox
- * items, and Shipments under Sales).
+ * items, Shipments under Sales and Money checks under Accounting).
  */
 export const INBOX_QUEUE_KEYS = [
   'sellers.seller.view',
@@ -44,6 +44,7 @@ export const INBOX_QUEUE_KEYS = [
   'catalog.product.view',
   'pricing.price-hold.view',
   'ordering.order.view',
+  'commission-payouts.money-check.view',
 ] as const;
 
 /** The `badgeSource` of each Inbox menu item that has a counter (nav.ts). */
@@ -57,6 +58,7 @@ export const INBOX_BADGE_SOURCES = [
   'inbox-diet-reviews',
   'shipments',
   'orders',
+  'money-checks',
 ] as const;
 
 /** The work-queue keys behind each badge; a badge adds up its keys. */
@@ -65,6 +67,7 @@ const QUEUES: Readonly<Record<string, readonly string[]>> = {
   'inbox-certificates': ['certification.seller-certificates'],
   'inbox-review-queue': ['catalog.pending-revisions', 'catalog.pending-offers'],
   'inbox-price-holds': ['pricing.price-holds'],
+  'money-checks': ['commission-payouts.money-differences'],
 };
 
 export interface InboxBadge {

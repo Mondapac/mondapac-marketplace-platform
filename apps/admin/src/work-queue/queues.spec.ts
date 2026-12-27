@@ -18,7 +18,7 @@ describe('the admin queues against the API', () => {
       .filter((match) => match[2] === 'admin')
       .map((match) => `${match[1]}:${match[3]}`);
     expect(bound.length).toBeGreaterThan(0);
-    const levelOf = (index: number) => (index < 6 ? 'critical' : index < 25 ? 'today' : 'review');
+    const levelOf = (index: number) => (index < 6 ? 'critical' : index < 26 ? 'today' : 'review');
     expect(ADMIN_QUEUES.map((queue, index) => `${queue.key}:${levelOf(index)}`)).toEqual(bound);
   });
 

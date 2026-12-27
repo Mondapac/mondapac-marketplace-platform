@@ -4988,6 +4988,27 @@ describe('relay of the wallet and step-up routes', () => {
     }
   });
 
+  it('passes the money checks query and its export in shape, dropping the rest', async () => {
+    const base = 'commission-payouts/admin/money-checks/differences';
+    const list = await run(
+      'GET',
+      `${base}?view=closed&check=store-credit&q=tr_1AbCdEf&sort=last-found&direction=asc&page=2&pageSize=50&x=1`,
+      readHeaders,
+    );
+    expect(list.upstream.mock.calls[0]?.[0]).toBe(
+      `http://api.test/${base}?view=closed&check=store-credit&q=tr_1AbCdEf&sort=last-found&direction=asc&page=2&pageSize=50`,
+    );
+    const dropped = await run(
+      'GET',
+      `${base}?view=gone&check=stripe-events&q=a%27b&sort=amount&cursor=1`,
+      readHeaders,
+    );
+    expect(dropped.upstream.mock.calls[0]?.[0]).toBe(`http://api.test/${base}`);
+    const wide = await run('GET', `${base}/export?format=csv&check=nope`, readHeaders);
+    expect(wide.response.status).toBe(400);
+    expect(wide.upstream).not.toHaveBeenCalled();
+  });
+
   it('passes the Disputes super list query and its export in shape, dropping the rest', async () => {
     const list = await run(
       'GET',
@@ -7185,6 +7206,7 @@ describe('relay of the phase 4 money and account exports (strict queries)', () =
   it.each([
     'commission-payouts/admin/payouts/export',
     'commission-payouts/admin/disputes/export',
+    'commission-payouts/admin/money-checks/differences/export',
     'wallet/admin/credit-requests/export',
     'customers/admin/deletion-requests/export',
     'blog/admin/posts/export',

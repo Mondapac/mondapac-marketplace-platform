@@ -96,6 +96,13 @@ export const ADMIN_QUEUES: readonly AdminQueue[] = [
     signal: 'age',
   },
   {
+    // What the nightly money checks found and nobody has closed yet.
+    key: 'commission-payouts.money-differences',
+    requires: 'commission-payouts.money-check.view',
+    href: '/money-checks',
+    signal: 'age',
+  },
+  {
     // These payouts are not sent until an admin approves them.
     key: 'commission-payouts.payouts-to-approve',
     requires: 'commission-payouts.payout.view',
