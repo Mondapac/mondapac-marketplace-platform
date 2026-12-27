@@ -30,6 +30,7 @@ import { ApproveAdminCredit } from '../../src/modules/wallet/application/use-cas
 import { ExpireAdminCreditRequests } from '../../src/modules/wallet/application/use-cases/expire-admin-credit-requests.use-case';
 import { IssueAdminCredit } from '../../src/modules/wallet/application/use-cases/issue-admin-credit.use-case';
 import { RejectAdminCredit } from '../../src/modules/wallet/application/use-cases/reject-admin-credit.use-case';
+import { SettleCredit } from '../../src/modules/wallet/application/use-cases/settle-credit.use-case';
 import { ViewCustomerWallet } from '../../src/modules/wallet/application/use-cases/view-customer-wallet.use-case';
 import { localDayOf } from '../../src/modules/wallet/domain/admin-credit';
 import { loadMarketConfigs } from '../../src/platform/market-config/market-config';
@@ -849,6 +850,195 @@ describe.each(TEST_MARKETS)('admin credit in market %s (database)', (code) => {
         await code_(owner.query(`TRUNCATE wallet.admin_credit_requests, wallet.admin_credit_days`)),
       ).toBe(RESTRICT);
       expect(await code_(sql.query(`DELETE FROM wallet.admin_credit_days`))).toBe(NO_PRIVILEGE);
+    });
+  });
+
+  describe("settling a customer's credit before their account is deleted", () => {
+    const SETTLE = 'wallet.credit.settle';
+    const facade = () => app.get<WalletFacade>(WALLET_FACADE, { strict: false });
+    const asSystem = () => testCallContext(market, 'system', `db-settle-${randomUUID()}`);
+    const credit = async (customer: Id<'Account'>, source: 'promo' | 'refund', minor: bigint) => {
+      const given = await facade().grantCredit(asSystem(), {
+        customerAccountId: customer,
+        source,
+        amount: amount(minor),
+        reasonCode: 'goodwill',
+        idempotencyKey: `db-settle-grant-${randomUUID()}`,
+      });
+      if (!given.ok) throw new Error(given.error.code);
+    };
+    const settle = (
+      context: CallContext,
+      customer: Id<'Account'>,
+      promo: bigint,
+      refund: bigint,
+      more: Record<string, unknown> = {},
+    ) =>
+      app.get(SettleCredit).execute(context, {
+        customerAccountId: customer,
+        promo: promo.toString(),
+        refund: refund.toString(),
+        currency,
+        ticketRef: 'SUP-1042',
+        customerAgreed: true,
+        idempotencyKey: `db-settle-${randomUUID()}`,
+        ...more,
+      });
+    /** What each kind of account got from the settlement journals of a customer. */
+    const movedTo = async (customer: Id<'Account'>) =>
+      Object.fromEntries(
+        (
+          await sql.query<{ kind: string; total: string }>(
+            `SELECT a.kind, sum(p.amount_minor)::text AS total FROM wallet.journals j
+               JOIN wallet.accounts w ON w.market_id = j.market_id AND w.id = j.wallet_account_id
+               JOIN wallet.postings p ON p.market_id = j.market_id AND p.journal_id = j.id
+               JOIN wallet.accounts a ON a.market_id = p.market_id AND a.id = p.account_id
+              WHERE j.market_id = $1 AND j.kind = 'settle' AND w.customer_account_id = $2
+              GROUP BY a.kind`,
+            [code, customer],
+          )
+        ).rows.map(({ kind, total }) => [kind, total]),
+      );
+
+    it('empties the wallet to the right accounts with one proof, and answers a repeat the same', async () => {
+      const context = await sessionOf(await administrator());
+      const customer = await customerAccount();
+      await credit(customer, 'promo', 5n);
+      await credit(customer, 'promo', 7n);
+      await credit(customer, 'refund', 20n);
+      const more = {
+        refundOutcome: 'paid-back',
+        paymentReference: 're_3Nx9',
+        idempotencyKey: `db-settle-${randomUUID()}`,
+      };
+      expect(await settle(context, customer, 12n, 20n, more)).toEqual({
+        ok: false,
+        error: { code: 'second-factor.required', actionKey: SETTLE },
+      });
+      await prove(context, SETTLE);
+      const settled = await settle(context, customer, 12n, 20n, more);
+      expect(settled).toMatchObject({ ok: true, value: { promo: 12n, refund: 20n } });
+      if (!settled.ok) return;
+      expect(await proofs(context)).toBe(0);
+      expect(plain(await settle(context, customer, 12n, 20n, more))).toEqual(
+        // Stored to the millisecond, as every instant of the wallet.
+        plain({
+          ok: true,
+          value: { ...settled.value, settledAt: settled.value.settledAt.round('millisecond') },
+        }),
+      );
+      expect(await movedTo(customer)).toEqual({
+        credit_liability: '-32',
+        breakage_income: '12',
+        refund_clearing: '20',
+      });
+      const left = await facade().balanceOf(asSystem(), customer);
+      expect(left).toMatchObject({
+        ok: true,
+        value: { available: amount(0n), held: amount(0n) },
+      });
+      const audits = await auditsOf(settled.value.id);
+      expect(audits.map((a) => a.action)).toEqual(['wallet.customer-credit.settled']);
+      expect(JSON.stringify(audits)).not.toContain('re_3Nx9');
+      // New credit after it is a new balance, settled by a new request.
+      await credit(customer, 'promo', 3n);
+      await prove(context, SETTLE);
+      expect(await settle(context, customer, 3n, 0n)).toMatchObject({ ok: true });
+    });
+
+    it('settles once when two admins press at the same moment', async () => {
+      const contexts = [
+        await sessionOf(await administrator()),
+        await sessionOf(await administrator()),
+      ];
+      const customer = await customerAccount();
+      await credit(customer, 'promo', 9n);
+      for (const context of contexts) await prove(context, SETTLE);
+      const answers = await Promise.all(contexts.map((c) => settle(c, customer, 9n, 0n)));
+      expect(answers.map((a) => (a.ok ? 'settled' : a.error.code)).sort()).toEqual([
+        'settled',
+        'wallet.balance-changed',
+      ]);
+      expect(await movedTo(customer)).toEqual({ credit_liability: '-9', breakage_income: '9' });
+    });
+
+    it('refuses at commit a settlement whose journals do not add up, and any change of one', async () => {
+      const context = await sessionOf(await administrator());
+      const customer = await customerAccount();
+      await credit(customer, 'refund', 9n);
+      const { rows } = await sql.query<{ id: string }>(
+        `SELECT id FROM wallet.accounts WHERE market_id = $1 AND customer_account_id = $2`,
+        [code, customer],
+      );
+      const insert = (
+        columns: {
+          promo?: number;
+          refund?: number;
+          outcome?: string | null;
+          reference?: string | null;
+          customer?: string;
+          ticket?: string;
+        } = {},
+      ) =>
+        sql.query(
+          `INSERT INTO wallet.credit_settlements (id, market_id, tenant_id, wallet_account_id,
+           customer_account_id, currency, promo_minor, refund_minor, refund_outcome,
+           payment_reference, ticket_ref, settled_by_account_id, settled_at, idempotency_key,
+           fingerprint)
+           VALUES ($1, $2, 'default', $3, $4, $5, $6, $7, $8, $9, $13, $10, now(), $11, $12)`,
+          [
+            newId(),
+            code,
+            rows[0]!.id,
+            columns.customer ?? customer,
+            currency,
+            columns.promo ?? 0,
+            columns.refund ?? 9,
+            columns.outcome === undefined ? 'given-up' : columns.outcome,
+            columns.reference ?? null,
+            newId(),
+            `db-settle-${randomUUID()}`,
+            'a'.repeat(64),
+            columns.ticket ?? 'SUP-1',
+          ],
+        );
+      // Immediate CHECKs name themselves; the row alone would fail only at commit.
+      await expect(insert({ ticket: 'SUP-0640-0012-3456' })).rejects.toMatchObject({
+        constraint: 'credit_settlements_ticket_ref_check',
+      });
+      // The row alone: no credit left the wallet.
+      expect(await code_(insert())).toBe(CHECK);
+      expect(await code_(insert({ customer: newId() }))).toBe(CHECK);
+      expect(await code_(insert({ refund: 0, outcome: null }))).toBe(CHECK);
+      expect(await code_(insert({ outcome: null }))).toBe(CHECK);
+      expect(await code_(insert({ promo: 9, refund: 0 }))).toBe(CHECK);
+      expect(await code_(insert({ outcome: 'paid-back' }))).toBe(CHECK);
+      expect(await code_(insert({ outcome: 'paid-back', reference: 'BSB064-000/12345678' }))).toBe(
+        CHECK,
+      );
+
+      await prove(context, SETTLE);
+      const done = await settle(context, customer, 0n, 9n, { refundOutcome: 'given-up' });
+      if (!done.ok) throw new Error(done.error.code);
+      // A journal added to it later, or one of a settlement without naming it.
+      const journal = (settlementId: string | null) =>
+        sql.query(
+          `INSERT INTO wallet.journals (id, market_id, tenant_id, kind, idempotency_key,
+           fingerprint, actor_kind, reason_code, wallet_account_id, lot_id, settlement_id, result,
+           created_at)
+           SELECT $1, l.market_id, 'default', 'settle', $3, 'fp', 'system', 'credit-given-up',
+                  l.wallet_account_id, l.id, $4, '{}', now()
+             FROM wallet.lots l WHERE l.market_id = $2 AND l.wallet_account_id = $5`,
+          [newId(), code, `db-settle-${randomUUID()}`, settlementId, rows[0]!.id],
+        );
+      expect(await code_(journal(null))).toBe(CHECK);
+      expect(await code_(journal(done.value.id))).toBe(CHECK);
+      const update = `UPDATE wallet.credit_settlements SET ticket_ref = 'x' WHERE id = $1`;
+      const remove = `DELETE FROM wallet.credit_settlements WHERE id = $1`;
+      for (const change of [update, remove]) {
+        expect(await code_(sql.query(change, [done.value.id]))).toBe(NO_PRIVILEGE);
+        expect(await code_(owner.query(change, [done.value.id]))).toBe(RESTRICT);
+      }
     });
   });
 });

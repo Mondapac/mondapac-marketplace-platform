@@ -135,6 +135,7 @@ export const PANEL_SENSITIVE_PREFIXES: Readonly<
       'wallet.reason.',
       'wallet.result.',
       'wallet.settings.',
+      'wallet.settle.',
     ],
     deletes: [
       'account-deletion.buyer.',

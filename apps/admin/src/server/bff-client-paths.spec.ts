@@ -163,6 +163,7 @@ describe('every path the wallet, dispute, review moderation, account deletion, s
         'GET wallet/admin/credit-requests',
         'POST wallet/admin/credit-requests/:id/approve',
         'POST wallet/admin/credit-requests/:id/reject',
+        'POST wallet/admin/customers/:id/settlements',
         'GET commission-payouts/admin/disputes',
         'GET commission-payouts/admin/ledger',
         'GET reviews/admin/moderation/list',

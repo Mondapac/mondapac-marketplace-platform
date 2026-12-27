@@ -55,6 +55,8 @@ it('maps every refusal code of the wallet routes to its exact status', () => {
     'wallet.credit-request-decided': 409,
     'wallet.credit-request-expired': 409,
     'wallet.approver-is-requester': 403,
+    'wallet.balance-changed': 409,
+    'wallet.credit-held': 409,
     'batch.too-large': 413,
     'limit.not-found': 404,
     'conflict.stale': 409,

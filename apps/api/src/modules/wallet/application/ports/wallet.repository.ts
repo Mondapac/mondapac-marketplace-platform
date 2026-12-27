@@ -13,6 +13,7 @@ export type JournalKind =
   | 'expire'
   | 'clawback'
   | 'return'
+  | 'settle'
   | 'reverse';
 
 export interface WalletAccountRecord {
@@ -39,8 +40,10 @@ export interface NewJournal {
   readonly kind: JournalKind;
   /** The hold of a hold, capture, release or return journal; null otherwise. */
   readonly holdId: Id<'WalletHold'> | null;
-  /** The lot an `expire` or `clawback` journal takes credit from; null for every other kind. */
+  /** The lot an `expire`, `clawback` or `settle` journal takes credit from; null for every other kind. */
   readonly lotId: Id<'WalletLot'> | null;
+  /** The settlement of a `settle` journal, and of no other kind. */
+  readonly settlementId?: Id<'WalletCreditSettlement'>;
   readonly idempotencyKey: string;
   readonly fingerprint: string;
   readonly actor: { readonly kind: 'system' | 'admin' | 'customer'; readonly id: string | null };

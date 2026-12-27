@@ -904,6 +904,8 @@ describe.each([['AU'], ['ZZ']] as const)('admin credit issuance in market %s', (
           marketStatus: 'active',
           accountStatus: 'none',
           available: 0n,
+          availablePromo: 0n,
+          availableRefund: 0n,
           held: 0n,
           balanceCap,
           roomUnderCap: balanceCap,
@@ -919,6 +921,8 @@ describe.each([['AU'], ['ZZ']] as const)('admin credit issuance in market %s', (
         value: {
           accountStatus: 'active',
           available: issueCap,
+          availablePromo: issueCap,
+          availableRefund: 0n,
           roomUnderCap: balanceCap - issueCap,
           usedToday: issueCap + issueCap + 1n,
         },

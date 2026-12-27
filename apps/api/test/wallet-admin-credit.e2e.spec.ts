@@ -9,6 +9,7 @@ import { ApproveAdminCredit } from '../src/modules/wallet/application/use-cases/
 import { IssueAdminCredit } from '../src/modules/wallet/application/use-cases/issue-admin-credit.use-case';
 import { ListAdminCreditRequests } from '../src/modules/wallet/application/use-cases/list-admin-credit-requests.use-case';
 import { RejectAdminCredit } from '../src/modules/wallet/application/use-cases/reject-admin-credit.use-case';
+import { SettleCredit } from '../src/modules/wallet/application/use-cases/settle-credit.use-case';
 import { ViewCustomerWallet } from '../src/modules/wallet/application/use-cases/view-customer-wallet.use-case';
 import type { AccountState } from '../src/modules/identity/domain/account';
 import { openSession } from '../src/modules/identity/domain/session';
@@ -72,7 +73,9 @@ describe.each(TEST_MARKETS)('admin credit over HTTP in market %s', (code) => {
           .overrideProvider(ExportAdminCreditRequests)
           .useValue(stub('export'))
           .overrideProvider(ViewCustomerWallet)
-          .useValue(stub('customer')),
+          .useValue(stub('customer'))
+          .overrideProvider(SettleCredit)
+          .useValue(stub('settle')),
     }));
     for (const [accountId, population, label] of [
       [CUSTOMER, 'customer', 'shopper'],
@@ -270,6 +273,64 @@ describe.each(TEST_MARKETS)('admin credit over HTTP in market %s', (code) => {
     expect(calls).toEqual([]);
   });
 
+  it("settles a customer's credit with a proof of its own action and a closed body", async () => {
+    await boot();
+    const session = sessionOf('admin');
+    const path = `/wallet/admin/customers/${CUSTOMER}/settlements`;
+    const body = {
+      promo: '300',
+      refund: '700',
+      currency,
+      refundOutcome: 'paid-back',
+      paymentReference: 're_3Nx9',
+      ticketRef: 'SUP-1042',
+      customerAgreed: true,
+      idempotencyKey: 'settle-key-0001',
+    };
+    prove('wallet.credit.issue');
+    expect((await send('post', path, session, body)).body).toEqual({
+      statusCode: 403,
+      code: 'second-factor.required',
+      details: { actionKey: 'wallet.credit.settle' },
+    });
+    prove('wallet.credit.settle');
+    expect((await send('post', path, { cookie: session.cookie }, body)).status).toBe(403);
+    const stray = await send('post', path, session, { ...body, customerAccountId: ADMIN });
+    expect(stray.body).toMatchObject({
+      details: { fields: [{ path: 'customerAccountId', code: 'unknown-field' }] },
+    });
+    const shopper = await send('post', path, sessionOf('customer'), body, 'customer');
+    expect([401, 403, 404]).toContain(shopper.status);
+    expect(calls).toEqual([]);
+
+    const settled = {
+      id: REQUEST,
+      customerAccountId: CUSTOMER,
+      currency,
+      refundOutcome: 'paid-back',
+      paymentReference: 're_3Nx9',
+      ticketRef: 'SUP-1042',
+      settledBy: ADMIN,
+    };
+    next = ok({ ...settled, promo: 300n, refund: 700n, settledAt: START });
+    const created = await send('post', path, session, body);
+    expect(created.status).toBe(201);
+    expect(created.headers['cache-control']).toBe('no-store');
+    expect(created.body).toEqual({
+      ...settled,
+      promo: '300',
+      refund: '700',
+      settledAt: START.toString(),
+    });
+    expect(calls).toEqual([{ name: 'settle', input: { customerAccountId: CUSTOMER, ...body } }]);
+    for (const refused of ['wallet.balance-changed', 'wallet.credit-held']) {
+      next = err({ code: refused });
+      const answer = await send('post', path, session, body);
+      expect(answer.status).toBe(409);
+      expect(answer.body).toMatchObject({ code: refused });
+    }
+  });
+
   it('approves and rejects with a proof of wallet.credit.approve', async () => {
     await boot();
     const session = sessionOf('admin');
@@ -387,6 +448,8 @@ describe.each(TEST_MARKETS)('admin credit over HTTP in market %s', (code) => {
       marketStatus: 'active',
       accountStatus: 'none',
       available: 0n,
+      availablePromo: 0n,
+      availableRefund: 0n,
       held: 0n,
       balanceCap: 50000n,
       roomUnderCap: 50000n,
@@ -404,6 +467,8 @@ describe.each(TEST_MARKETS)('admin credit over HTTP in market %s', (code) => {
       marketStatus: 'active',
       accountStatus: 'none',
       available: '0',
+      availablePromo: '0',
+      availableRefund: '0',
       held: '0',
       balanceCap: '50000',
       roomUnderCap: '50000',

@@ -1537,6 +1537,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     // Approve or reject another admin's credit request (wallet), behind a two-step code.
     'wallet/admin/credit-requests/:id/approve',
     'wallet/admin/credit-requests/:id/reject',
+    // Settle a customer's store credit before the account is deleted (wallet), behind a two-step code.
+    'wallet/admin/customers/:id/settlements',
     // Approve or cancel a change of a limit of the wallet, behind a code for that change.
     'wallet/admin/limits/:id/approve',
     'wallet/admin/limits/:id/cancel',

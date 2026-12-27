@@ -28,6 +28,9 @@ export const WALLET_STATUS: Readonly<Record<string, number>> = Object.freeze({
   'wallet.credit-request-decided': 409,
   'wallet.credit-request-expired': 409,
   'wallet.approver-is-requester': 403,
+  // The settlement of a customer's credit before their account is deleted.
+  'wallet.balance-changed': 409,
+  'wallet.credit-held': 409,
   // The wallet's numbers (commission, payouts and money settings, PR 6).
   ...LIMIT_STATUS,
   // The super list export (list 24).

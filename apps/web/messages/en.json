@@ -826,7 +826,7 @@
       "blocked": "You can't delete your account while you have an open order, refund or wallet balance.",
       "blocked-orders": "{count, plural, one {# open order} other {# open orders}}",
       "blocked-refunds": "{count, plural, one {# refund waiting} other {# refunds waiting}}",
-      "blocked-wallet": "Your wallet balance isn't zero. Use it first, or contact support.",
+      "blocked-wallet": "You still have store credit. Use it first, or contact us and we will settle it with you:",
       "view-orders": "View orders",
       "failed": "We could not send your request. Try again in a moment.",
       "unavailable": "This option isn't available right now.",
@@ -1218,7 +1218,8 @@
         "credit-used": "Store credit used",
         "credit-returned": "Store credit returned from an order",
         "credit-expired": "Store credit expired",
-        "credit-taken-back": "Cashback taken back after a refund"
+        "credit-taken-back": "Cashback taken back after a refund",
+        "credit-settled": "Store credit settled with you"
       }
     },
     "invite": {

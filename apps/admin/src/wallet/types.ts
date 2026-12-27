@@ -15,6 +15,7 @@ export const WALLET_LIMIT_ACTIONS = {
 } as const;
 export const CREDIT_VIEW = 'wallet.credit.view';
 export const CREDIT_ISSUE = 'wallet.credit.issue';
+export const CREDIT_SETTLE = 'wallet.credit.settle';
 export const CREDIT_APPROVE = 'wallet.credit.approve';
 
 export const WALLET_STATES = ['off', 'active', 'paused', 'frozen'] as const;
@@ -38,6 +39,9 @@ export const REJECT_REASONS = [
   'wrong-customer',
   'policy',
 ] as const;
+/** What became of credit from refunds when a customer's credit is settled. */
+export const REFUND_OUTCOMES = ['paid-back', 'given-up'] as const;
+export type RefundOutcome = (typeof REFUND_OUTCOMES)[number];
 export const NOTE_MAX = 500;
 
 export interface WalletSettings {
@@ -59,6 +63,9 @@ export interface CustomerWallet {
   readonly marketStatus: WalletState;
   readonly accountStatus: 'none' | 'active' | 'frozen' | 'closed';
   readonly available: string;
+  /** The two parts of `available`. */
+  readonly availablePromo: string;
+  readonly availableRefund: string;
   readonly held: string;
   readonly balanceCap: string;
   readonly roomUnderCap: string;

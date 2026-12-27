@@ -7,6 +7,10 @@ import type {
 } from '../../src/modules/wallet/application/ports/admin-credit.repository';
 import { COUNTED_STATUSES } from '../../src/modules/wallet/domain/admin-credit';
 import type {
+  CreditSettlementRecord,
+  CreditSettlementRepository,
+} from '../../src/modules/wallet/application/ports/credit-settlement.repository';
+import type {
   MarketSettingRecord,
   MarketSettingRepository,
 } from '../../src/modules/wallet/application/ports/market-setting.repository';
@@ -498,5 +502,21 @@ export class FakeCustomerDirectory {
       entry.population === 'customer' &&
       entry.status === 'active';
     return Promise.resolve({ ok: true, value: usable ? { accountId } : null });
+  }
+}
+
+/** `wallet.credit_settlements` in memory: insert-only, a key is used once. */
+export class MemoryCreditSettlements implements CreditSettlementRepository {
+  readonly rows: CreditSettlementRecord[] = [];
+
+  findByKey(_m: MarketContext, key: string) {
+    return Promise.resolve(this.rows.find((row) => row.idempotencyKey === key) ?? null);
+  }
+  add(_m: MarketContext, settlement: CreditSettlementRecord) {
+    if (this.rows.some((row) => row.idempotencyKey === settlement.idempotencyKey)) {
+      throw new Error('duplicate idempotency key');
+    }
+    this.rows.push(settlement);
+    return Promise.resolve();
   }
 }

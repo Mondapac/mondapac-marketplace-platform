@@ -813,6 +813,9 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
     'CREATE INDEX journals_market_id_lot_id_idx ON wallet.journals USING btree (market_id, lot_id) WHERE (lot_id IS NOT NULL)',
   'wallet.limit_versions_chain_key':
     'CREATE UNIQUE INDEX limit_versions_chain_key ON wallet.limit_versions USING btree (market_id, setting, supersedes_id) NULLS NOT DISTINCT WHERE (cancelled_at IS NULL)',
+  // The journals of one settlement, for its commit-time check.
+  'wallet.journals_market_id_settlement_id_idx':
+    'CREATE INDEX journals_market_id_settlement_id_idx ON wallet.journals USING btree (market_id, settlement_id) WHERE (settlement_id IS NOT NULL)',
   'wallet.lots_market_id_expires_at_id_idx':
     "CREATE INDEX lots_market_id_expires_at_id_idx ON wallet.lots USING btree (market_id, expires_at, id) WHERE ((source = 'promo'::text) AND (remaining_minor > 0))",
   // Reviews: public list pages read published reviews only (newest first, optionally by rating).

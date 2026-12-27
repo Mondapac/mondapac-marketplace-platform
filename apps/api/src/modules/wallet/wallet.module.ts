@@ -46,6 +46,10 @@ import {
   type PointsCreditReader,
 } from './application/ports/admin-credit-report.reader';
 import { ADMIN_CREDIT_REPOSITORY } from './application/ports/admin-credit.repository';
+import {
+  CREDIT_SETTLEMENT_REPOSITORY,
+  type CreditSettlementRepository,
+} from './application/ports/credit-settlement.repository';
 import { CREDIT_PEOPLE } from './application/ports/credit-people';
 import { MARKET_SETTING_REPOSITORY } from './application/ports/market-setting.repository';
 import { WALLET_LIMITS_READER, WALLET_POLICY } from './application/ports/wallet-policy';
@@ -88,6 +92,7 @@ import { OwnSpendConfirmLimit } from './application/use-cases/own-spend-confirm-
 import { OwnSpendableCredit } from './application/use-cases/own-spendable-credit.use-case';
 import { ReleaseOwnCredit } from './application/use-cases/release-own-credit.use-case';
 import { OwnBalanceOf } from './application/use-cases/own-balance-of.use-case';
+import { SettleCredit } from './application/use-cases/settle-credit.use-case';
 import { IssueAdminCredit } from './application/use-cases/issue-admin-credit.use-case';
 import { ListAdminCreditRequests } from './application/use-cases/list-admin-credit-requests.use-case';
 import { PlaceHold } from './application/use-cases/place-hold.use-case';
@@ -119,6 +124,7 @@ import { walletProviders } from './infrastructure/wallet-providers';
 import { expireAdminCreditRequestsJob } from './presentation/jobs/expire-admin-credit-requests.job';
 import { expireWalletCreditJob } from './presentation/jobs/expire-wallet-credit.job';
 import { reconcileWalletJob } from './presentation/jobs/reconcile-wallet.job';
+import { AdminSettleCreditController } from './presentation/settle-credit.controller';
 import { AdminWalletCreditController } from './presentation/admin-credit.controller';
 import { AdminWalletController, CustomerWalletController } from './presentation/wallet.controller';
 import { WalletFacadeImplementation } from './presentation/wallet.facade';
@@ -220,6 +226,7 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
   controllers: [
     AdminWalletController,
     AdminWalletCreditController,
+    AdminSettleCreditController,
     AdminWalletLimitsController,
     CustomerWalletController,
   ],
@@ -319,6 +326,15 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
       inject: [USE_CASE_GATE, WALLET_LIMIT_REPOSITORY, ...PORTS.map(([, token]) => token)],
       useFactory: (gate: UseCaseGate, repository: WalletLimitRepository, ...values: unknown[]) =>
         new AnnounceWalletLimits(gate, { ...dependenciesOf(values), repository }),
+    },
+    {
+      provide: SettleCredit,
+      inject: [USE_CASE_GATE, CREDIT_SETTLEMENT_REPOSITORY, ...PORTS.map(([, token]) => token)],
+      useFactory: (
+        gate: UseCaseGate,
+        settlements: CreditSettlementRepository,
+        ...values: unknown[]
+      ) => new SettleCredit(gate, { ...dependenciesOf(values), settlements }),
     },
     {
       provide: CreditApproveProbe,

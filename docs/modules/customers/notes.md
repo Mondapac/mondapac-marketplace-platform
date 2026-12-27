@@ -231,7 +231,7 @@ admin deletes a buyer's account for them, from a support ticket.
   Market's account, alike); blockers as 5b (open orders, pending refunds, wallet balance; 409 with
   the typed list, 503 when a module cannot answer); one serializable unit: one open request per
   account (409), proof spent, insert at `now + waitingPeriodDays` of the setting in force (version
-  0 means 30), audit, event; then `identity.endCustomerSessionsForAdmin` ends every buyer session
+  0 means 90), audit, event; then `identity.endCustomerSessionsForAdmin` ends every buyer session
   (a failure is retried once, then logged at warn with ids only; the request stays). The Market's self-service switch does not apply.
 - **Cancel.** Whoever made the request, `pending` only; `executing` is 409 in-progress, a closed or
   unknown request 404, as the buyer's cancel. The buyer can still cancel an admin request.

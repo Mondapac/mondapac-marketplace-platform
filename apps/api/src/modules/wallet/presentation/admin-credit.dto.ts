@@ -127,6 +127,10 @@ export class CustomerWalletBody {
   @ApiProperty({ enum: [...WALLET_STATUSES] }) marketStatus!: string;
   @ApiProperty({ enum: ['active', 'frozen', 'closed', 'none'] }) accountStatus!: string;
   @ApiProperty({ description: 'Minor units.' }) available!: string;
+  @ApiProperty({ description: 'Minor units of `available` that are promotional credit.' })
+  availablePromo!: string;
+  @ApiProperty({ description: 'Minor units of `available` that came from refunds.' })
+  availableRefund!: string;
   @ApiProperty({ description: 'Minor units.' }) held!: string;
   @ApiProperty({ description: 'Minor units.' }) balanceCap!: string;
   @ApiProperty({ description: 'Minor units that may still be granted before the cap.' })
@@ -190,6 +194,8 @@ export const customerWalletBody = (view: CustomerWalletSummary): CustomerWalletB
   marketStatus: view.marketStatus,
   accountStatus: view.accountStatus,
   available: view.available.toString(),
+  availablePromo: view.availablePromo.toString(),
+  availableRefund: view.availableRefund.toString(),
   held: view.held.toString(),
   balanceCap: view.balanceCap.toString(),
   roomUnderCap: view.roomUnderCap.toString(),
