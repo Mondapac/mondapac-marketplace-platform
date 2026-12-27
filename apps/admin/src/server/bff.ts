@@ -2932,8 +2932,9 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'sort',
     'direction',
   ],
-  // The view, search, filters and page mode of the Disputes super list (the API validates them).
+  // The period of the totals above the Disputes list.
   'commission-payouts/admin/dispute-totals': ['period'],
+  // The view, search, filters and page mode of the Disputes super list (the API validates them).
   'commission-payouts/admin/disputes': [
     'view',
     'filter',
