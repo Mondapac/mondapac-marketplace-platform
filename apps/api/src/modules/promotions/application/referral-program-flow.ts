@@ -289,6 +289,7 @@ export async function previewReferralProgram(
   const points = await deps.invitePoints.now(context);
   if (!points.known && asksForPoints(input)) return err({ code: 'promotions.unavailable' });
   const read = readReferralTerms(input, limits, priceOf(points));
+  const commissionRateBps = await deps.generalCommission.rateBps(context);
   const { market } = context;
   return deps.unitOfWork.run<ReferralPreview, PromotionsFailure>(
     market,
@@ -321,7 +322,7 @@ export async function previewReferralProgram(
           draft,
           mostFirstOrderCosts(firstOrder, settings.referralOrderMargin?.exampleOrderMinor ?? null),
           settings.referralOrderMargin,
-          settings.standardCommission?.rateBps ?? null,
+          commissionRateBps,
         ),
         usedInMonthMinor,
         couponEndsSoon: coupons.endsSoon,

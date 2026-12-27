@@ -92,13 +92,7 @@ export class ConfigPromotionsPolicy implements PromotionsPolicy {
               paymentFeeBps: promotions.referral.costCheck.paymentFeeBps,
               paymentFeeFixedMinor: BigInt(promotions.referral.costCheck.paymentFeeFixedMinor),
             },
-      standardCommission:
-        config.commissionPayouts === undefined
-          ? null
-          : {
-              rateBps: config.commissionPayouts.defaultRateBps,
-              taxRateBps: config.commissionPayouts.provisionalTaxRateBps,
-            },
+      provisionalTaxRateBps: config.commissionPayouts?.provisionalTaxRateBps ?? null,
     };
   }
 }
