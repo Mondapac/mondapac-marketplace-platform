@@ -99,6 +99,6 @@ export class PrismaAdminCreditReportReader implements AdminCreditReportReader {
       market,
       rows.map(({ id }) => id),
     );
-    return rows.map((row) => toReport(row, taken.get(row.id)?.total ?? 0n));
+    return rows.map((row) => toReport(row, taken.get(row.id) ?? 0n));
   }
 }

@@ -1312,7 +1312,7 @@ describe('Store credit: taking back a wrong credit', () => {
     const dialog = await open();
     expect(document.activeElement?.textContent).toBe('Cancel');
     await screen.findByLabelText('Amount (AUD)');
-    expect(dialog.textContent).toContain('The first record stays');
+    expect(dialog.textContent).toContain('The record of the credit stays');
     expect(dialog.textContent).toContain('Settle store credit');
     for (const part of ['Given$50.00', 'Taken back before$5.00', 'Left$30.00']) {
       expect(dialog.textContent).toContain(part);
@@ -1367,6 +1367,9 @@ describe('Store credit: taking back a wrong credit', () => {
     post = () => ok({ status: 'pending', expiresAt: '2026-11-24T01:00:00Z' });
     press('Ask to take back $20.01');
     const title = await screen.findByText('Sent for approval');
+    expect(
+      screen.getByRole('dialog', { name: `Take-back from customer ${customer(1)}` }),
+    ).toBeTruthy();
     expect(screen.getByText(/^Nothing is taken back yet/)).toBeTruthy();
     expect(screen.getByText(/^It expires 24 Nov/)).toBeTruthy();
     expect(document.activeElement?.contains(title)).toBe(true);

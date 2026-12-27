@@ -170,8 +170,8 @@ export function settlementApprovalNeeded(input: {
 
 /** What a take-back is measured against. */
 export interface TakeBackLimits {
-  /** What one admin alone already took back of this credit, whoever it was. */
-  readonly takenAlone: bigint;
+  /** What was already taken back of this credit, by any admin, with or without a second one. */
+  readonly takenBack: bigint;
   /** What the admin settled and took back that day. */
   readonly usedToday: bigint;
   readonly issueCap: bigint;
@@ -180,21 +180,21 @@ export interface TakeBackLimits {
 
 /**
  * Whether a take-back needs a second admin. The customer did not agree to it, so the per-issue cap is on
- * the amount, together with what was taken back of the same credit without a second admin: a
+ * the amount, together with all that was taken back of the same credit before: a
  * credit is not taken back in small parts past the cap. The admin's day is the one of settlements.
  */
 export function takeBackApprovalNeeded(
   amount: bigint,
-  { takenAlone, usedToday, issueCap, dailyCap }: TakeBackLimits,
+  { takenBack, usedToday, issueCap, dailyCap }: TakeBackLimits,
 ): ApprovalReason | null {
-  if (takenAlone + amount > issueCap) return 'issue-cap';
+  if (takenBack + amount > issueCap) return 'issue-cap';
   if (usedToday + amount > dailyCap) return 'daily-cap';
   return null;
 }
 
 /** The most that goes without a second admin now; the rule of {@link takeBackApprovalNeeded}. */
 export function takeBackAlone(limits: TakeBackLimits): bigint {
-  const credit = limits.issueCap - limits.takenAlone;
+  const credit = limits.issueCap - limits.takenBack;
   const day = limits.dailyCap - limits.usedToday;
   const least = credit < day ? credit : day;
   return least > 0n ? least : 0n;

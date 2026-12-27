@@ -46,7 +46,7 @@ type Load =
 
 /**
  * Takes back a wrong credit that an admin gave, up to what is left of that very credit. The dialog
- * is its own confirmation: whose credit, what was given, what is left, and that the first record
+ * is its own confirmation: whose credit, what was given, what is left, and that the record
  * stays. The figures are read when it opens and again when the API says they changed. Above the
  * limit of one admin the API keeps it as a request: the dialog then says that nothing moved yet.
  */
@@ -137,7 +137,8 @@ export function TakeBackDialog({
     return valid ? undefined : t('take-back.amount-error.left', { left: money(credit!.left) });
   };
   const right = (field: Field) => {
-    const { [field]: _fixed, ...left } = wrong;
+    const left = { ...wrong };
+    delete left[field];
     setWrong(left);
     if (Object.keys(left).length === 0) setProblem((now) => (now === 'check' ? null : now));
   };
@@ -228,7 +229,7 @@ export function TakeBackDialog({
     <Dialog
       open
       size="form"
-      title={t('take-back.title', { customer })}
+      title={t(waiting === null ? 'take-back.title' : 'take-back.title-waits', { customer })}
       initialFocus={cancel}
       onClose={() => (pending ? undefined : onClose(waiting !== null))}
       actions={
@@ -331,6 +332,15 @@ export function TakeBackDialog({
                 right('amount');
               }}
             />
+            {/* Next to the amount that causes it, where a phone shows both. Always there, so that a
+                screen reader hears the text when it comes; a Banner would be a second live region. */}
+            <div role="status" className="empty:hidden">
+              {overLimit ? (
+                <p className="rounded-md border border-attention-bg bg-attention-bg px-4 py-3 text-sm text-attention-fg">
+                  {t('take-back.over-limit')}
+                </p>
+              ) : null}
+            </div>
             <Select
               name="reasonCode"
               label={t('credit.reason-label')}
@@ -363,9 +373,6 @@ export function TakeBackDialog({
                 right('ticket');
               }}
             />
-            <div role="status">
-              {overLimit ? <Banner tone="attention">{t('take-back.over-limit')}</Banner> : null}
-            </div>
           </form>
         )}
       </div>

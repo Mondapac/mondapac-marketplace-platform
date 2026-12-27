@@ -795,7 +795,8 @@ Both had to be in before refund credit is granted or credit can be spent at chec
 
 **The figures.** `wallet.view-credit-summary` (`GET /wallet/admin/credit-summary`, `wallet.credit.view`): what customers hold,
 what of it ends within 30 days, and the credit requests a second admin can still decide. One read-only unit. `owed` holds credit
-on hold for orders, and expired credit that the sweep has not written off yet.
+on hold for orders, and expired credit that the sweep has not written off yet. `owed` adds up every balance (51 ms with 300,000 wallets):
+near a million wallets, cache it for a moment or keep a running total; an index on the amounts would not help.
 
 **Taking back.** `wallet.take-back-credit` (`POST /wallet/admin/credit-requests/:id/take-back`) takes all or a part of what is left of
 one credit an admin gave. Never credit that was spent, is held for an order or has expired, and never cashback, rewards or points credit.
@@ -818,6 +819,7 @@ one credit an admin gave. Never credit that was spent, is held for an order or h
 - Emptying a wallet before an account is deleted is a settlement, never this: only a settlement has the customer's agreement and the email.
 
 **Release**, in this order: migrations `20261225193200` and `20261225193210`, every worker, every API node, then the panel. The panel must come last: an API node
-of the release before would show and approve a take-back as a settlement. **Before going back to the older release, decide every
+of the release before would show a take-back as a settlement, or fail to load the queue when it has no ticket, and the database refuses its approval. **Before going back to the older release, decide every
 pending take-back** (`SELECT count(*) FROM wallet.credit_settlement_requests WHERE kind = 'take-back' AND status = 'pending'` must be 0).
+Wait too until `wallet.outbox` is drained: an older worker knows no subscriber for `wallet.admin-credit-taken-back.v1`, and Net revenue would keep the credit.
 `down.sql` refuses while a take-back exists.

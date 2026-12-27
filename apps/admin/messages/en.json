@@ -18840,7 +18840,7 @@
       "denied-settle-decide": "You cannot decide these requests. Your account may lack permission, or you may be acting as a seller.",
       "unavailable-settle-decide": "We could not confirm this. Check whether the request is still in the list, then try again.",
       "balance-changed-take-back": "The credit left has changed, so nothing was taken back. Check the new amount.",
-      "balance-changed-take-back-decide": "The credit left has changed after this was asked for, so nothing was taken back. Reject it with the reason “Wrong details” and tell the admin who asked to ask again.",
+      "balance-changed-take-back-decide": "The credit left changed after this was asked for, so nothing was taken back. Reject it with the reason “Wrong details” and tell the admin who asked to ask again.",
       "account-not-active-take-back": "This customer's wallet is closed, so nothing was taken back. Ask a Platform Administrator.",
       "validation-take-back": "Check the details and try again.",
       "denied-take-back": "You cannot take back credit. Your account may lack permission, or you may be acting as a seller.",
@@ -18942,7 +18942,7 @@
       }
     },
     "settlements": {
-      "title": "Store credit to approve",
+      "title": "Store credit to remove",
       "intro": "Each request removes store credit from a customer. Nothing is removed until a second admin approves it.",
       "row-name": {
         "settle": "settlement of {amount} for {customer}",
@@ -19002,10 +19002,11 @@
         "take-back": "Take-back"
       },
       "take-back": {
+        "credit-id": "Credit request ID",
         "approve": {
           "title": "Approve taking back {amount} from {customer}?",
           "body": "This credit leaves the customer's wallet now.",
-          "check": "Before you approve, check that this credit was given by mistake.",
+          "check": "Before you approve, find this credit in Store credit by its request ID and check that the reason is right.",
           "type-to-confirm": "Type the request ID {id} to confirm",
           "confirm": "Approve take-back"
         },
@@ -19045,7 +19046,8 @@
     },
     "take-back": {
       "title": "Take back credit from {customer}?",
-      "body": "This credit leaves the customer's wallet. The first record stays, and a new line shows what was taken back.",
+      "title-waits": "Take-back from {customer}",
+      "body": "This credit leaves the customer's wallet. The record of the credit stays, and a new line shows what was taken back.",
       "not-for-deletion": "To empty a wallet before an account is deleted, use “Settle store credit” on the customer's page.",
       "given": "Given",
       "taken-before": "Taken back before",

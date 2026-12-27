@@ -209,7 +209,7 @@ describe('the settlements that wait for a second admin', () => {
       expect(dialog.textContent).toContain(
         'Approve taking back $60.00 from Sara Ahmadi (sara@example.test)?',
       );
-      for (const text of ['Ada', 'Wrong customer', '$90.00', '$75.00']) {
+      for (const text of ['Ada', 'Wrong customer', '$90.00', '$10.00', '$75.00', '00000000c4ed']) {
         expect(dialog.textContent).toContain(text);
       }
       expect(dialog.textContent).not.toContain('agreed');
@@ -243,7 +243,7 @@ describe('the settlements that wait for a second admin', () => {
       const id = /request ID (\S+) to confirm/.exec(dialog.textContent ?? '')![1]!;
       fireEvent.change(screen.getByRole('textbox'), { target: { value: id } });
       fireEvent.click(button('Approve take-back'));
-      expect(await screen.findByText(/The credit left has changed/)).toBeTruthy();
+      expect(await screen.findByText(/The credit left changed after/)).toBeTruthy();
     });
   });
 

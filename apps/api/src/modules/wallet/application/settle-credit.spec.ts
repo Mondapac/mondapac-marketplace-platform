@@ -818,8 +818,11 @@ describe.each([['AU'], ['ZZ']] as const)("settling a customer's credit in market
         'wallet.admin-credit-taken-back.v1',
         'wallet.admin-credit-taken-back.v1',
       ]);
-      // What two admins agreed on does not use up what one may take.
-      expect(await view(credit)).toMatchObject({ value: { takenBack: 101n, alone: 40n } });
+      // What a second admin approved counts too: nothing more of this credit goes by one admin.
+      expect(await view(credit)).toMatchObject({ value: { takenBack: 101n, alone: 0n } });
+      expect(await takeBack(credit, 1n)).toMatchObject({
+        value: { status: 'pending', approvalReason: 'issue-cap' },
+      });
     });
 
     it("counts the admin's day together with what they settled", async () => {
@@ -879,6 +882,26 @@ describe.each([['AU'], ['ZZ']] as const)("settling a customer's credit in market
       });
       expect(subjects).toEqual([]);
       expect(settlements.requests[0]!.status).toBe('pending');
+    });
+
+    it('takes nothing when the credit ended while the request waited, and keeps the code', async () => {
+      const credit = await give(200n);
+      const filed = await takeBack(credit, 200n);
+      if (!filed.ok || filed.value.expiresAt === null) throw new Error('not filed');
+      // The last moment to decide; the credit ended just before it.
+      clock.set(filed.value.expiresAt.subtract({ seconds: 1 }));
+      const [lot] = [...wallet.lots.values()];
+      wallet.lots.set(lot!.id, {
+        ...lot!,
+        expiresAt: filed.value.expiresAt.subtract({ seconds: 2 }),
+      });
+      subjects = [];
+      expect(await approveIt(filed.value.id, 'take-back')).toEqual({
+        ok: false,
+        error: { code: 'wallet.balance-changed' },
+      });
+      expect(subjects).toEqual([]);
+      expect(clawbacks()).toHaveLength(0);
     });
 
     it('answers the same request again, also once nothing is left, and refuses another with its key', async () => {

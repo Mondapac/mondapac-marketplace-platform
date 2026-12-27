@@ -196,7 +196,7 @@ export class PrismaAdminCreditListReader implements AdminCreditListReader {
             credit.id,
             {
               left: leftOf({ remaining: lot.remainingMinor, expiresAt }, now),
-              takenBack: takenBack.get(credit.id)?.total ?? 0n,
+              takenBack: takenBack.get(credit.id) ?? 0n,
               requestWaits: waits.has(lot.walletAccountId),
             },
           ] as const,

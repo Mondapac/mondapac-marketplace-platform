@@ -161,7 +161,9 @@ describe('Store credit page', () => {
   it('says how many settlements wait for a second admin, with the way to them', async () => {
     answer({ kind: 'ok', body: { entries: [{}, {}], more: false } });
     await show(search());
-    expect(screen.getByText(/^2 requests to remove store credit wait for a second admin/)).toBeTruthy();
+    expect(
+      screen.getByText(/^2 requests to remove store credit wait for a second admin/),
+    ).toBeTruthy();
     expect(screen.getByRole('link', { name: 'See requests' }).getAttribute('href')).toBe(
       '/store-credit/settlements',
     );

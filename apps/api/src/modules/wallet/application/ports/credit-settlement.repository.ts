@@ -57,13 +57,6 @@ export type SettledCredit = Pick<
   'id' | 'customerAccountId' | 'currency' | 'promoMinor' | 'refundMinor' | 'refundOutcome'
 >;
 
-/** What was taken back of one admin credit. */
-export interface TakenBack {
-  readonly total: bigint;
-  /** The part that no second admin saw. */
-  readonly alone: bigint;
-}
-
 /** Runs inside the caller's unit. The database checks at commit that rows and journals agree. */
 export interface CreditSettlementRepository {
   findByKey(market: MarketContext, idempotencyKey: string): Promise<SettlementRequestRecord | null>;
@@ -82,7 +75,7 @@ export interface CreditSettlementRepository {
   /** Both parts of what the admin settled, or asked to settle, that day. */
   countedOnDay(market: MarketContext, admin: Id<'Account'>, localDay: string): Promise<bigint>;
   /** What was taken back of this credit so far; a pending request does not count. */
-  takenBack(market: MarketContext, credit: Id<'WalletCreditRequest'>): Promise<TakenBack>;
+  takenBack(market: MarketContext, credit: Id<'WalletCreditRequest'>): Promise<bigint>;
   /** A new row: `settled` or `pending`. */
   create(market: MarketContext, request: SettlementRequestRecord): Promise<void>;
   /** Decides a pending row; false when it is no longer pending. */

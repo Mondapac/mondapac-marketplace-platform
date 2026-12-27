@@ -44,7 +44,7 @@ const steps = {
     await page.getByRole('menu').waitFor();
   },
   details: async (page) => {
-    await page.getByRole('button', { name: FIRST }).first().click();
+    await page.getByRole('button', { name: FIRST }).nth(2).click();
     await page.getByRole('menuitem', { name: 'Details…' }).click();
     await page.getByRole('dialog', { name: /^Credit request/ }).waitFor();
   },

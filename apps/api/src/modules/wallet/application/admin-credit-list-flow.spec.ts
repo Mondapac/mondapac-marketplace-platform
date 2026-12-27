@@ -236,7 +236,7 @@ describe.each([['AU'], ['ZZ']] as const)('the admin Credit requests list in mark
       const now = clock.now();
       expect(reader.asked).toEqual([{ now, soon: now.add({ hours: 720 }) }]);
       expect(await read(false)).toEqual({ ok: false, error: { code: 'wallet.unavailable' } });
-      expect(await read(true, testCallContext(market, 'system', 'x'))).toEqual({
+      expect(await read(true, testCallContext(market, 'system'))).toEqual({
         ok: false,
         error: { code: 'access.denied' },
       });

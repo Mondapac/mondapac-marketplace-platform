@@ -88,12 +88,12 @@ describe.each(TEST_MARKETS)('admin credit in market %s (database)', (code) => {
   let owner: Client;
   let logs: jest.SpyInstance[];
 
-  const setSwitch = (status: 'active' | 'paused') =>
+  const setSwitch = (status: 'active' | 'paused', marketCode: string = code) =>
     owner.query(
       `INSERT INTO wallet.market_settings (market_id, tenant_id, status, reason_code, updated_at, updated_by_account_id)
        VALUES ($1, 'default', $2, $3, now(), $4)
        ON CONFLICT (market_id) DO UPDATE SET status = EXCLUDED.status, reason_code = EXCLUDED.reason_code`,
-      [code, status, status === 'paused' ? 'maintenance' : null, newId()],
+      [marketCode, status, status === 'paused' ? 'maintenance' : null, newId()],
     );
 
   beforeAll(async () => {
@@ -120,9 +120,9 @@ describe.each(TEST_MARKETS)('admin credit in market %s (database)', (code) => {
   afterEach(() => logs.forEach((spy) => spy.mockRestore()));
 
   const units = () => app.get<UnitOfWork>(UNIT_OF_WORK);
-  const inUnit = <T>(work: () => Promise<T>): Promise<T> =>
+  const inUnit = <T>(work: () => Promise<T>, of = market): Promise<T> =>
     units()
-      .run(market, async () => ok(await work()))
+      .run(of, async () => ok(await work()))
       .then((result) => {
         if (!result.ok) throw new Error('unit refused');
         return result.value;
@@ -134,70 +134,72 @@ describe.each(TEST_MARKETS)('admin credit in market %s (database)', (code) => {
     );
 
   /** A Platform Administrator with an active factor (no secret needed: proofs are stored). */
-  async function administrator(): Promise<Id<'Account'>> {
+  async function administrator(marketCode: string = code): Promise<Id<'Account'>> {
     const accountId = newId<'Account'>();
     const email = `Admin.${accountId}@Admin.example`;
     await sql.query(
       `INSERT INTO identity.accounts (id, market_id, tenant_id, population, email,
        email_normalized, display_name, status, email_verified_at, signed_up_at, version, created_at)
        VALUES ($1, $2, 'default', 'admin', $3, $4, 'Admin', 'active', $5, $5, 1, $5)`,
-      [accountId, code, email, email.toLowerCase(), CREATED],
+      [accountId, marketCode, email, email.toLowerCase(), CREATED],
     );
     await sql.query(
       `INSERT INTO identity.password_credentials
          (market_id, tenant_id, account_id, password_hash, changed_at)
        VALUES ($1, 'default', $2, $3, $4)`,
-      [code, accountId, PASSWORD_HASH, CREATED],
+      [marketCode, accountId, PASSWORD_HASH, CREATED],
     );
     const { rows } = await sql.query<{ id: string }>(
       `SELECT id FROM identity.roles WHERE market_id = $1 AND scope = 'platform'
        AND seed_code = 'platform-administrator'`,
-      [code],
+      [marketCode],
     );
     await sql.query(
       `INSERT INTO identity.role_assignments (id, market_id, tenant_id, account_id, role_id,
        assigned_by_account_id, assigned_at, version)
        VALUES ($1, $2, 'default', $3, $4, NULL, $5, 1)`,
-      [newId(), code, accountId, rows[0]!.id, CREATED],
+      [newId(), marketCode, accountId, rows[0]!.id, CREATED],
     );
     const factorId = newId<'SecondFactor'>();
     await sql.query(
       `INSERT INTO identity.second_factors (id, market_id, tenant_id, account_id, state,
        secret_ciphertext, pending_secret_ciphertext, last_accepted_step, activated_at,
        created_at, version) VALUES ($1, $2, 'default', $3, 'active', $4, NULL, NULL, $5, $5, 1)`,
-      [factorId, code, accountId, randomBytes(48).toString('base64'), CREATED],
+      [factorId, marketCode, accountId, randomBytes(48).toString('base64'), CREATED],
     );
     for (let position = 1; position <= 10; position += 1) {
       await sql.query(
         `INSERT INTO identity.recovery_codes (market_id, tenant_id, second_factor_id, position,
          code_hash) VALUES ($1, 'default', $2, $3, $4)`,
-        [code, factorId, position, randomBytes(32)],
+        [marketCode, factorId, position, randomBytes(32)],
       );
     }
     return accountId;
   }
 
   /** A signed-in admin session of the account, as the call context the guards would mint. */
-  async function sessionOf(accountId: Id<'Account'>): Promise<CallContext> {
+  async function sessionOf(accountId: Id<'Account'>, of = market): Promise<CallContext> {
     const sessionId = newId<'Session'>();
-    await inUnit(() =>
-      app.get<SessionRepository>(SESSION_REPOSITORY).add(
-        market,
-        openSession({
-          id: sessionId,
-          marketId: market.marketId,
-          accountId,
-          population: 'admin',
-          transport: 'cookie',
-          lifetime: { idleTimeoutSeconds: 3600, absoluteLifetimeSeconds: 7200 },
-          now: Temporal.Now.instant(),
-        }),
-        new Uint8Array(randomBytes(32)),
-      ),
+    await inUnit(
+      () =>
+        app.get<SessionRepository>(SESSION_REPOSITORY).add(
+          of,
+          openSession({
+            id: sessionId,
+            marketId: of.marketId,
+            accountId,
+            population: 'admin',
+            transport: 'cookie',
+            lifetime: { idleTimeoutSeconds: 3600, absoluteLifetimeSeconds: 7200 },
+            now: Temporal.Now.instant(),
+          }),
+          new Uint8Array(randomBytes(32)),
+        ),
+      of,
     );
     return testCallContext(
-      market,
-      testAuthenticatedActor(market, { population: 'admin', accountId, sessionId, sellerId: null }),
+      of,
+      testAuthenticatedActor(of, { population: 'admin', accountId, sessionId, sellerId: null }),
       `db-admin-credit-${randomUUID()}`,
     );
   }
@@ -1460,6 +1462,60 @@ describe.each(TEST_MARKETS)('admin credit in market %s (database)', (code) => {
       expect(await takeBack(context, wrong, 11n)).toMatchObject({
         error: { code: 'wallet.balance-changed' },
       });
+    });
+
+    it('is not opened by a code for a settlement, nor a settlement by a code for a take-back', async () => {
+      const customer = await customerAccount();
+      const credit = await given(customer, 9n);
+      const settlement = {
+        customerAccountId: customer,
+        promo: '9',
+        refund: '0',
+        currency,
+        ticketRef: 'SUP-1042',
+        customerAgreed: true,
+        idempotencyKey: `db-settle-${randomUUID()}`,
+      };
+      const key = `db-take-back-${randomUUID()}`;
+      const settling = (context: CallContext) => app.get(SettleCredit).execute(context, settlement);
+      const taking = (context: CallContext) => ask(context, credit, 9n, key);
+      for (const [wanted, other] of [
+        [settling, taking],
+        [taking, settling],
+      ] as const) {
+        const context = await sessionOf(await administrator());
+        const refused = await wanted(context);
+        if (refused.ok || !('subject' in refused.error)) throw new Error('no subject');
+        await prove(context, SETTLE, refused.error.subject);
+        expect(await other(context)).toMatchObject({
+          ok: false,
+          error: { code: 'second-factor.required' },
+        });
+        // The code is still there, for what it was given for.
+        expect(await proofs(context)).toBe(1);
+        expect(await view(context, credit)).toMatchObject({ takenBack: 0n, left: 9n });
+      }
+    });
+
+    it('is not found from another Market', async () => {
+      const credit = await given(await customerAccount(), 9n);
+      const other = marketOf(code === 'AU' ? 'ZZ' : 'AU');
+      await app.get(SeedRoles).execute(testCallContext(other, 'system'), {});
+      await setSwitch('active', other.marketId);
+      const context = await sessionOf(await administrator(other.marketId), other);
+      const missing = { ok: false, error: { code: 'wallet.credit-request-not-found' } };
+      expect(
+        await app.get(ViewTakeBack).execute(context, { creditRequestId: credit }),
+      ).toMatchObject(missing);
+      expect(
+        await app.get(TakeBackCredit).execute(context, {
+          creditRequestId: credit,
+          amount: '9',
+          currency: markets.get(other.marketId).defaultCurrency,
+          reasonCode: 'wrong-customer',
+          idempotencyKey: `db-take-back-${randomUUID()}`,
+        }),
+      ).toMatchObject(missing);
     });
 
     it('takes no more than was given when two admins press at the same moment', async () => {

@@ -142,7 +142,7 @@ export class PrismaCreditSettlementRepository implements CreditSettlementReposit
 
   async takenBack(market: MarketContext, credit: Id<'WalletCreditRequest'>) {
     const sums = await takenBackOf(this.prisma.tx(market), market, [credit]);
-    return sums.get(credit) ?? { total: 0n, alone: 0n };
+    return sums.get(credit) ?? 0n;
   }
 
   async create(market: MarketContext, request: SettlementRequestRecord) {

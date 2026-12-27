@@ -120,7 +120,7 @@ export async function takeBackCredit(
       }
       const limits = await deps.limits.inForceAt(market, now);
       const approvalReason = takeBackApprovalNeeded(amount, {
-        takenAlone: (await deps.settlements.takenBack(market, creditId)).alone,
+        takenBack: await deps.settlements.takenBack(market, creditId),
         usedToday: await deps.settlements.countedOnDay(market, admin, localDay),
         issueCap: limits.adminIssueCapMinor,
         dailyCap: limits.adminDailyCapMinor,
@@ -237,16 +237,16 @@ export async function viewTakeBack(
       if (credit === null || wallet === null || lot === null) {
         return err({ code: 'wallet.credit-request-not-found' });
       }
-      const taken = await deps.settlements.takenBack(market, creditId);
+      const takenBack = await deps.settlements.takenBack(market, creditId);
       const limits = await deps.limits.inForceAt(market, now);
       return ok({
         creditRequestId: creditId,
         currency: credit.currency,
         amount: credit.amountMinor,
-        takenBack: taken.total,
+        takenBack,
         left: leftOf(lot, now),
         alone: takeBackAlone({
-          takenAlone: taken.alone,
+          takenBack,
           usedToday: await deps.settlements.countedOnDay(
             market,
             admin,

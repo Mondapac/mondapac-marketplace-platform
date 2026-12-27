@@ -129,7 +129,7 @@ export function WaitingSettlementsList({
       id: 'type',
       header: ts('col.type'),
       cell: (row) => (
-        <span className="flex flex-col">
+        <span className="flex flex-col lg:min-w-36">
           <span>{ts(`type.${row.kind}`)}</span>
           {row.takeBackReason === null ? null : (
             <span className="text-sm text-fg-muted">
@@ -401,6 +401,10 @@ function DecideDialog({
               ...(takeBack
                 ? [
                     {
+                      label: ts('take-back.credit-id'),
+                      value: <bdi className="wrap-anywhere">{row.creditRequestId}</bdi>,
+                    },
+                    {
                       label: t('credit.reason-label'),
                       value: wordFor(t, 'take-back.reason', row.takeBackReason),
                     },
@@ -408,6 +412,14 @@ function DecideDialog({
                       ? []
                       : [
                           { label: t('take-back.given'), value: money(row.credit.given) },
+                          ...(row.credit.takenBack === '0'
+                            ? []
+                            : [
+                                {
+                                  label: t('take-back.taken-before'),
+                                  value: money(row.credit.takenBack),
+                                },
+                              ]),
                           { label: t('take-back.left'), value: money(row.credit.left) },
                         ]),
                   ]

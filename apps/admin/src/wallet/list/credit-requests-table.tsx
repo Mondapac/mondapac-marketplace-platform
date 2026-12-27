@@ -161,7 +161,7 @@ export function CreditRequestsTable({
         <span className="flex flex-col tabular-nums">
           <span className="font-medium">{formatMinor(row.amount, row.currency, locale)}</span>
           {row.takenBack === '0' ? null : (
-            <span className="text-sm font-normal text-fg-muted">
+            <span className="text-sm font-normal whitespace-nowrap text-fg-muted">
               {tl('taken-back', { amount: formatMinor(row.takenBack, row.currency, locale) })}
             </span>
           )}

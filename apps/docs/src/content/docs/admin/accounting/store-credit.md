@@ -35,7 +35,7 @@ Store credit is money in a customer's wallet at Mondapac. You give it, for examp
 | --- | --- |
 | **We owe customers** | All store credit customers have not spent yet, whoever gave it, with the credit that is on hold for an order. Credit that ended a moment ago can still be counted until the next clean-up |
 | **Expires in 30 days** | The part of it that ends in the next 30 days if nobody spends it |
-| **Waiting for approval** | Credit admins asked to give that a second admin has not decided yet. It is not part of the first figure. Select the number of requests to see them |
+| **Waiting for approval** | Credit admins asked to give that a second admin has not decided yet. It is not part of the first figure. Select the figure to see the requests |
 
 The figures are for the whole Market and do not follow the filters of the list. When one shows **Couldn't load**, reload the page.
 
@@ -70,7 +70,7 @@ Use this when a credit went to the wrong customer, had the wrong amount, was giv
 4. Choose the **Reason**. A **Support ticket** is optional. Never write a name, a phone number or an email in it.
 5. Select **Take back** and enter your two-step code.
 
-The credit leaves the wallet at once. Nothing is deleted: the first record stays, the row says how much was taken back, and **Details…** shows **Taken back** and **Left**.
+The credit leaves the wallet at once. Nothing is deleted: the record of the credit stays, the row says how much was taken back, and **Details…** shows **Taken back** and **Left**.
 
 - **What you cannot take back:** credit the customer spent, credit on hold for an order, credit that ended, and credit an admin did not give, such as cashback.
 - **Above your limit:** the button says **Ask to take back**, and a second admin must approve. Until then the customer can still spend the credit. The limits are the two for [giving credit](/admin/settings/customer-wallet/). Several parts of one credit count together, so splitting it does not avoid the second admin. Your settlements of the day count too.
@@ -107,7 +107,7 @@ Never write a card or bank account number, a name, a phone number or an email in
 
 ## Approve or reject a settlement or a take-back
 
-While a request waits, **Store credit** shows a message with the number and the link **See requests**. The page **Store credit to approve** lists them, the oldest first. The column **Type** says whether it is a **Settlement** or a **Take-back**.
+While a request waits, **Store credit** shows a message with the number and the link **See requests**. The page **Store credit to remove** lists them, the oldest first. The column **Type** says whether it is a **Settlement** or a **Take-back**.
 
 For a settlement:
 
@@ -116,7 +116,7 @@ For a settlement:
 3. To approve, open the **Actions** menu, select **Approve…**, type the settlement ID the window shows, select **Approve settlement** and enter your two-step code. The credit is removed at once, and the customer gets the email.
 4. To reject, select **Reject…**, choose a reason, select **Reject settlement** and enter your code. The credit stays in the wallet. If the money was already paid back, the customer now has it twice, so tell the admin who asked.
 
-For a take-back, open **Approve…** and check that the credit was given by mistake: the window shows who asked, the reason, what was given and what is left. Then type the request ID, select **Approve take-back** and enter your code. To say no, use **Reject…**.
+For a take-back, open **Approve…**. The window shows who asked, the reason, the credit request ID, what was given and what is left. Find the credit by that ID in **Store credit** and check that the reason is right. Then type the request ID, select **Approve take-back** and enter your code. To say no, use **Reject…**.
 
 You cannot decide a request you made yourself. One that nobody decides in time expires, and the credit stays.
 
