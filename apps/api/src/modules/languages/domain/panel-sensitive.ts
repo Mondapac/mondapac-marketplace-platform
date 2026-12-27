@@ -147,6 +147,7 @@ export const PANEL_SENSITIVE_PREFIXES: Readonly<
       'catalog.version.photos.take-down',
       'dashboard.kpis.target.editor.clear',
       'law-rules.',
+      'sellers.register-name.confirm.',
       'ship-to-retention.',
     ],
   },
