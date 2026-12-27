@@ -43,6 +43,8 @@ export function BuyerDeletion({
   onPendingChange,
   existing,
   zone,
+  onSettleCredit,
+  creditSettled = 0,
 }: {
   readonly accountId: string;
   /** The Market's waiting period, when the admin may read the setting; else null (no number). */
@@ -62,6 +64,10 @@ export function BuyerDeletion({
   readonly existing?: ExistingDeletion | null;
   /** The zone dates are shown in (the admin's); without it, the browser's. */
   readonly zone?: string;
+  /** Opens the settlement of the store credit that blocks the deletion; none: no button. */
+  readonly onSettleCredit?: (() => void) | undefined;
+  /** Each new value says that the credit was settled: the blockers shown are out of date. */
+  readonly creditSettled?: number;
 }) {
   const t = useTranslations('account-deletion');
   const locale = useLocale();
@@ -94,6 +100,10 @@ export function BuyerDeletion({
   useEffect(() => {
     onPendingChange?.(requestId === null ? null : { requestId });
   }, [requestId, onPendingChange]);
+
+  useEffect(() => {
+    if (creditSettled > 0) setNotice((now) => (now?.kind === 'blocked' ? null : now));
+  }, [creditSettled]);
 
   function openDialog() {
     setNotice(null);
@@ -188,6 +198,12 @@ export function BuyerDeletion({
                   return line === null ? [] : [<li key={blocker.code}>{line}</li>];
                 })}
               </ul>
+              {onSettleCredit !== undefined &&
+              notice.blockers.some((blocker) => blocker.code === 'wallet-balance') ? (
+                <Button variant="secondary" className="mt-3" onClick={onSettleCredit}>
+                  {t('buyer.settle-credit')}
+                </Button>
+              ) : null}
             </Banner>
           ) : (
             <Banner tone="critical">

@@ -936,6 +936,8 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'wallet.hold_lots': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Marketing 3.1a: what a return gave back of a captured hold, lot by lot: insert-only too.
     'wallet.hold_returns': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // A customer's credit settled before the account is deleted: insert-only, like the journals.
+    'wallet.credit_settlements': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'wallet.accounts': { table: ['INSERT', 'SELECT'], columnUpdate: ['status'] },
     'wallet.lots': { table: ['INSERT', 'SELECT'], columnUpdate: ['remaining_minor'] },
     'wallet.holds': { table: ['INSERT', 'SELECT'], columnUpdate: ['resolved_at', 'status'] },

@@ -18,6 +18,7 @@ const KINDS: Readonly<Record<string, CreditMovementKind>> = {
   return: 'returned',
   expire: 'expired',
   clawback: 'taken-back',
+  settle: 'settled',
 };
 
 /**

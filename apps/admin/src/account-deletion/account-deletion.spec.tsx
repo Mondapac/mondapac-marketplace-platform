@@ -553,6 +553,36 @@ describe('BuyerDeletion', () => {
     expect(call).not.toHaveBeenCalled();
   });
 
+  it('offers to settle the store credit that blocks the deletion, until it was settled', async () => {
+    const onSettleCredit = vi.fn();
+    const page = (creditSettled: number, settle: (() => void) | undefined) =>
+      wrap(
+        <BuyerDeletion
+          accountId={ACCOUNT}
+          waitingPeriodDays={90}
+          csrfToken="csrf"
+          onSettleCredit={settle}
+          creditSettled={creditSettled}
+        />,
+      );
+    call.mockResolvedValueOnce(
+      refused(409, 'customers.account-deletion-blocked', {
+        blockers: [{ code: 'wallet-balance' }],
+      }),
+    );
+    const view = render(page(0, onSettleCredit));
+    const dialog = open();
+    fill(dialog);
+    confirm(dialog);
+    fireEvent.click(await screen.findByRole('button', { name: 'Settle store credit…' }));
+    expect(onSettleCredit).toHaveBeenCalledTimes(1);
+    view.rerender(page(0, undefined));
+    expect(screen.queryByRole('button', { name: 'Settle store credit…' })).toBeNull();
+    expect(screen.getByRole('alert')).toBeTruthy();
+    view.rerender(page(1, onSettleCredit));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('requests the deletion, shows the date, a pending badge and a cancel button', async () => {
     call.mockResolvedValueOnce(ok(made, 201));
     mount();

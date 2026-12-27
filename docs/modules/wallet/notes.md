@@ -708,3 +708,24 @@ its expiry that the sweep has not closed yet is left out. The count carries no a
 - Fixed with it: a Status filter that the chosen tab does not hold made the API refuse the list (`outside-view`).
   The filter offers only the tab's statuses, and changing the tab drops a status the new one does not hold.
 - Not here: what the platform owes in credit, expiry totals and taking credit back (accounting PR 2.6).
+
+## Settling a customer's credit before the account is deleted (27 Dec 2026)
+
+Any credit blocks the deletion of a buyer's account (customers, blocker `wallet-balance`), and the Privacy policy
+says support settles it with the buyer. `wallet.settle-credit` (`POST /wallet/admin/customers/:id/settlements`)
+does that: one admin, permission and step-up action `wallet.credit.settle`, a support ticket and the customer's
+agreement.
+
+- All or nothing. The admin sends the promo and refund amounts the screen showed; if the wallet holds anything else,
+  or credit is held for an order, nothing is settled (`wallet.balance-changed`, `wallet.credit-held`).
+- Promo credit is given up: `breakage_income`. Refund credit is the customer's own money: paid back outside the
+  wallet (`refund_clearing`, with the payment reference) or given up (`breakage_income`). No money moves here.
+- `wallet.credit_settlements` is insert-only, one row per settlement; each lot gets one journal of kind `settle`
+  that names it. A deferred check at commit compares the sum of the journals with the row. `down.sql` refuses while a
+  settlement exists.
+- It works while the Market wallet is active, paused or frozen, not when it is off. A frozen customer wallet is refused.
+- A pending deletion that was blocked goes on by itself: its job retries. New credit before then (points, cashback)
+  blocks it again, and is settled again.
+- The payment reference must hold a letter and no run of 12 digits, so that no card or account number is stored.
+- Not here: taking back credit after fraud (FE-20261226-store-credit-take-back-fraud), and an email to the buyer.
+- Release: migration, then every API node, then the panel and the site.

@@ -105,6 +105,7 @@ export const STEP_UP_ACTION_KEYS = [
   'tax.rate-version.schedule',
   'wallet.credit.approve',
   'wallet.credit.issue',
+  'wallet.credit.settle',
   'wallet.credit.spend',
   'wallet.settings.change',
 ] as const;

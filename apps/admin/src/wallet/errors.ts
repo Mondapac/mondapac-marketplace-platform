@@ -1,7 +1,7 @@
 import type { ApiFailure } from '../api/client.ts';
 
 /** The screens a refusal is shown on; a few codes read differently on each. */
-export type WalletContext = 'settings' | 'issue' | 'decide';
+export type WalletContext = 'settings' | 'issue' | 'decide' | 'settle';
 
 const COMMON: Readonly<Record<string, string>> = {
   'wallet.cannot-turn-off-with-history': 'cannot-turn-off-with-history',
@@ -16,6 +16,8 @@ const COMMON: Readonly<Record<string, string>> = {
   'wallet.credit-request-decided': 'request-decided',
   'wallet.credit-request-expired': 'request-expired',
   'wallet.credit-request-not-found': 'request-not-found',
+  'wallet.balance-changed': 'balance-changed',
+  'wallet.credit-held': 'credit-held',
   'idempotency.key-reused': 'key-reused',
   'validation.failed': 'validation',
   'access.denied': 'denied',
@@ -31,6 +33,7 @@ export function walletProblemOf(failure: ApiFailure, context: WalletContext): st
       return 'not-active';
     }
     if (context === 'decide' && named === 'cap-exceeded') return 'cap-exceeded-decide';
+    if (context === 'settle' && named === 'account-not-active') return `${named}-settle`;
     return named;
   }
   if (

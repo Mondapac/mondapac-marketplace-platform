@@ -11,6 +11,7 @@ import type { StepUpActionDeclaration } from '../../../platform/authz';
 export const WALLET_STEP_UP_ACTIONS: readonly StepUpActionDeclaration[] = [
   { key: 'wallet.credit.approve', defaultRequired: true, locked: true, audience: 'admin' },
   { key: 'wallet.credit.issue', defaultRequired: true, locked: true, audience: 'admin' },
+  { key: 'wallet.credit.settle', defaultRequired: true, locked: true, audience: 'admin' },
   { key: 'wallet.credit.spend', defaultRequired: true, locked: true, audience: 'customer' },
   { key: 'wallet.settings.change', defaultRequired: true, locked: true, audience: 'admin' },
 ];
@@ -28,3 +29,9 @@ export const WALLET_CREDIT_ISSUE_STEP_UP = 'wallet.credit.issue';
  * and spent in `ApproveAdminCredit` and `RejectAdminCredit` in the unit that decides it.
  */
 export const WALLET_CREDIT_APPROVE_STEP_UP = 'wallet.credit.approve';
+
+/**
+ * Settling a customer's credit before their account is deleted: guarded on
+ * `POST /wallet/admin/customers/:customerAccountId/settlements` and spent in `SettleCredit`.
+ */
+export const WALLET_CREDIT_SETTLE_STEP_UP = 'wallet.credit.settle';

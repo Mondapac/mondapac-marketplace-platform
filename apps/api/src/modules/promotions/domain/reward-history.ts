@@ -14,6 +14,7 @@ export const REWARD_EVENT_KINDS = [
   'credit-returned',
   'credit-expired',
   'credit-taken-back',
+  'credit-settled',
 ] as const;
 export type RewardEventKind = (typeof REWARD_EVENT_KINDS)[number];
 

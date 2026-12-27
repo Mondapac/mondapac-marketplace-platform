@@ -15778,7 +15778,8 @@
         "sign-out": "Sign out everywhere…",
         "edit-email": "Edit email…",
         "change-pending-email": "Change pending email…",
-        "email-pending": "Pending new email"
+        "email-pending": "Pending new email",
+        "settle-credit": "Settle store credit…"
       },
       "overview": {
         "figures": "Customer figures",
@@ -15839,13 +15840,16 @@
             "expiry": "Expired",
             "reversal": "Reversed",
             "hold": "Held",
-            "release": "Released"
+            "release": "Released",
+            "settle": "Settled"
           },
           "reason": {
             "goodwill": "Goodwill",
             "service-recovery": "Service recovery",
             "promotion": "Promotion",
-            "correction": "Correction"
+            "correction": "Correction",
+            "credit-given-up": "Given up by the customer",
+            "credit-paid-back": "Paid back to the customer"
           }
         },
         "credits": {
@@ -16128,7 +16132,8 @@
       "deleted": {
         "title": "Account deleted",
         "body": "This customer’s account was deleted on {date}. Nothing else about it is kept."
-      }
+      },
+      "settled": "Store credit settled. The balance is now zero."
     },
     "groups": {
       "title": "Customer groups",
@@ -17517,7 +17522,8 @@
       "pending-on": "The account will be deleted on {date}. You can cancel the request until then.",
       "pending-undated": "The account will be deleted after the waiting period. You can cancel the request until then.",
       "executing": "The account is being deleted now. The request can't be cancelled.",
-      "cancel-request": "Cancel deletion request…"
+      "cancel-request": "Cancel deletion request…",
+      "settle-credit": "Settle store credit…"
     },
     "error": {
       "invalid": "Enter a reason of 1 to 500 characters, without < or >.",
@@ -18228,7 +18234,8 @@
         },
         "credit": {
           "issue": "issue store credit",
-          "approve": "decide a credit request"
+          "approve": "decide a credit request",
+          "settle": "settle a customer's store credit"
         }
       },
       "ordering": {
@@ -18772,7 +18779,13 @@
       "unavailable-decide": "We could not complete this. Try again.",
       "unknown": "Something went wrong. Try again, or ask the team if it keeps happening.",
       "cap-exceeded-decide": "The customer's wallet no longer has room for this amount.",
-      "currency-unsupported": "This wallet's currency is not supported here, so credit cannot be issued."
+      "currency-unsupported": "This wallet's currency is not supported here, so credit cannot be issued.",
+      "balance-changed": "The balance changed, so nothing was settled. Check the new amounts and confirm again.",
+      "credit-held": "Some credit is set aside for an order, so nothing was settled.",
+      "account-not-active-settle": "This customer's wallet is not active, so nothing was settled.",
+      "validation-settle": "Check the details and try again.",
+      "denied-settle": "You cannot settle store credit. Your account may lack permission, or you may be acting as a seller.",
+      "unavailable-settle": "We could not complete this. Try again: the same credit is never settled twice."
     },
     "queue": {
       "tab": {},
@@ -18785,6 +18798,40 @@
       "approve-dialog": {},
       "reject-dialog": {},
       "notice": {}
+    },
+    "settle": {
+      "title": "Settle the store credit of {name}",
+      "body": "For a customer who wants their account deleted and cannot spend this credit. All of it is removed for good. No money is sent from here.",
+      "promo": "Promotional credit",
+      "refund": "Credit from refunds",
+      "outcome": {
+        "label": "What happened to the credit from refunds?",
+        "help": "This is the customer's own money. Pay it back first, then record it here.",
+        "placeholder": "Choose what happened",
+        "paid-back": "Paid back to the customer",
+        "given-up": "The customer gave it up"
+      },
+      "reference": {
+        "label": "Payment reference",
+        "help": "The reference of the payment you made. Never a card or bank account number."
+      },
+      "ticket": {
+        "label": "Support ticket",
+        "help": "The ticket where the customer agreed. Example: SUP-1042."
+      },
+      "agreed": "The customer agreed to this in the ticket, and I understand it can't be undone.",
+      "confirm": "Settle {amount}",
+      "error": {
+        "outcome": "Choose what happened to the credit from refunds.",
+        "reference": "Enter a payment reference with a letter in it, such as re_3Nx9. Never an account number.",
+        "ticket": "Enter a ticket reference such as SUP-1042."
+      },
+      "stopped": {
+        "held": "Some credit is set aside for an order. Finish or cancel that order first, then settle the rest.",
+        "nothing": "There is no store credit left to settle.",
+        "account": "This customer's wallet is not active, so it cannot be settled here.",
+        "currency": "This wallet's currency is not supported here, so it cannot be settled."
+      }
     }
   },
   "disputes": {

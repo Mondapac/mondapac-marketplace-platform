@@ -4253,6 +4253,7 @@ describe('relay of the wallet and step-up routes', () => {
     ['GET', `wallet/admin/customers/${id}`],
     ['POST', `wallet/admin/credit-requests/${id}/approve`],
     ['POST', `wallet/admin/credit-requests/${id}/reject`],
+    ['POST', `wallet/admin/customers/${id}/settlements`],
     ['GET', 'customers/admin/account-deletion-settings'],
     ['PUT', 'customers/admin/account-deletion-settings'],
     ['GET', 'customers/admin/deletion-requests'],
@@ -4410,6 +4411,8 @@ describe('relay of the wallet and step-up routes', () => {
     ['POST', 'wallet/admin/credit-requests/not-a-uuid/approve'],
     ['POST', `wallet/admin/credit-requests/${id}/delete`],
     ['GET', `wallet/admin/customers/${id}/extra`],
+    ['GET', `wallet/admin/customers/${id}/settlements`],
+    ['POST', 'wallet/admin/customers/not-a-uuid/settlements'],
     ['GET', 'wallet/me'],
     ['DELETE', 'customers/admin/account-deletion-settings'],
     ['POST', 'customers/admin/account-deletion-settings'],
@@ -4834,6 +4837,7 @@ describe('relay of the wallet and step-up routes', () => {
       'identity/admin/step-up/verify',
       'wallet/admin/credits',
       `wallet/admin/credit-requests/${id}/approve`,
+      `wallet/admin/customers/${id}/settlements`,
     ]) {
       const { response, upstream } = await run('POST', path, {
         ...sameOrigin,

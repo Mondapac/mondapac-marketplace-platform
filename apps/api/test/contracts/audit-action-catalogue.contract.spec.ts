@@ -302,6 +302,9 @@ const MONEY_FIELD_ALLOW_LIST: readonly string[] = [
   // Marketing 3.1a: the credit an order gave back to its customer, and the part that had expired.
   'wallet.order-credit.returned.after.amount',
   'wallet.order-credit.returned.after.expired',
+  // The credit a customer had left, settled before the account is deleted.
+  'wallet.customer-credit.settled.after.promo',
+  'wallet.customer-credit.settled.after.refund',
 ];
 
 /** Every field of every action, as `<action>.<side>.<field>` with its kind. */

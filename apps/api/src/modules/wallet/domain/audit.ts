@@ -4,6 +4,7 @@ import {
   ADMIN_CREDIT_REJECT_REASONS,
   APPROVAL_REASONS,
 } from './admin-credit';
+import { REFUND_OUTCOMES } from './credit-settlement';
 import { RETURN_REASONS } from './return-reasons';
 import { WALLET_STATUS_REASONS, WALLET_STATUSES } from './wallet-status';
 
@@ -152,6 +153,27 @@ export const OrderCreditReturned = defineAuditAction({
   },
 });
 
+/** The audit target type of a settlement of a customer's credit; the target id is its id. */
+export const CREDIT_SETTLEMENT_TARGET = 'wallet.credit-settlement';
+
+/**
+ * An admin settled all the credit a customer had left, with the customer's agreement. The ticket
+ * and the payment reference stay on the settlement: an audit field holds no free text. A part of
+ * zero is left out.
+ */
+export const CustomerCreditSettled = defineAuditAction({
+  action: 'wallet.customer-credit.settled',
+  targetType: CREDIT_SETTLEMENT_TARGET,
+  actors: ['authenticated'],
+  after: {
+    customerAccountId: auditField.id(),
+    promo: auditField.optional(auditField.money()),
+    refund: auditField.optional(auditField.money()),
+    refundOutcome: auditField.optional(auditField.enumOf(REFUND_OUTCOMES)),
+    ...stepUp,
+  },
+});
+
 export const WALLET_AUDIT_ACTIONS = [
   WalletStatusChanged,
   WalletStatusReverted,
@@ -161,4 +183,5 @@ export const WALLET_AUDIT_ACTIONS = [
   AdminCreditRejected,
   AdminCreditExpired,
   OrderCreditReturned,
+  CustomerCreditSettled,
 ] as const;
