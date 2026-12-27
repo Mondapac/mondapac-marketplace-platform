@@ -47,7 +47,7 @@ describe('settings map', () => {
           ],
         ],
         ['buyers', ['/settings/buyer-sign-in']],
-        ['money', ['/settings/wallet', '/settings/refund-limits']],
+        ['money', ['/settings/commission-payouts', '/settings/wallet', '/settings/refund-limits']],
         [
           'law',
           ['/settings/tax', '/settings/tax/rates', '/settings/tax/rules', '/settings/tax/answers'],
@@ -147,6 +147,7 @@ describe('settings map', () => {
     expect(keys('tax-settings')).toEqual(['settings.tax.view']);
     expect(keys('law-rules')).toEqual(['settings.law-rules.view']);
     expect(keys('tax-rates')).toEqual(['tax.strategy.view']);
+    expect(keys('commission-payouts')).toEqual(['commission-payouts.market-commission.view']);
     expect(keys('tax-answers')).toEqual(['tax.adviser-answer.view']);
     expect(keys('refund-limits')).toEqual(['ordering.refund-limits.view']);
     expect(keys('promotions')).toEqual(['promotions.settings.view']);
@@ -179,7 +180,7 @@ describe('settings map', () => {
     expect(keys('buyer-sign-in')).toEqual(['settings.sign-in-methods.view']);
     // One view key per link, repeats included: update this total with every new Settings page.
     expect(keys('mega-menu')).toEqual(['storefront.mega-menu.read']);
-    expect(settingsViewKeys).toHaveLength(44);
+    expect(settingsViewKeys).toHaveLength(45);
   });
 
   it('finds a link with its group, and nothing for an unknown id', () => {
@@ -202,7 +203,7 @@ describe('visibleSettings', () => {
       ['food', ['food-data']],
       ['storefront', ['appearance', 'seo', 'mega-menu', 'social-media', 'site-search']],
       ['buyers', ['buyer-sign-in']],
-      ['money', ['wallet', 'refund-limits']],
+      ['money', ['commission-payouts', 'wallet', 'refund-limits']],
       ['law', ['tax-settings', 'tax-rates', 'law-rules', 'tax-answers']],
       ['marketing', ['promotions', 'free-delivery-areas']],
       ['messages', ['emails']],

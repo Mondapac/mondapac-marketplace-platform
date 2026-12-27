@@ -11404,6 +11404,7 @@
         "ship-to-retention": "Order address retention",
         "delivery": "Delivery rules",
         "fleets": "Delivery fleets",
+        "commission-payouts": "Commission and payouts",
         "wallet": "Customer wallet",
         "tax-settings": "Tax settings",
         "tax-rates": "Tax rates",
@@ -11445,6 +11446,7 @@
         "ship-to-retention": "Delivery address retention,privacy,personal data",
         "wallet": "Store credit,gift credit,credit cap,balance cap,credit expiry,promotional credit",
         "refund-limits": "Seller refund caps,refund cap",
+        "commission-payouts": "commission,rate,fee,take rate,exclusive customers,payout,transfer limit",
         "lists": "Lists,pagination,page numbers",
         "business-details": "Company,legal name,trading name,ABN,address,business address,footer,copyright",
         "seller-sign-up": "Registration,register,new sellers,open,closed,sign up,application,answer,review time,business days",
@@ -11486,6 +11488,7 @@
         "fleets": "How a fleet is picked for each order",
         "tax-settings": "What is open before real sales, and the tax settings",
         "tax-rates": "The tax rates in force, and the ones that start later",
+        "commission-payouts": "What Mondapac keeps of each sale, and when a change starts",
         "law-rules": "The numbers the law sets, and when a change of them starts",
         "tax-answers": "What the tax adviser confirmed, and what it opens",
         "wallet": "Store credit on or off, and its limits and times",
@@ -17896,6 +17899,7 @@
       "campaign-budget-alert": "{alert, select, near_limit {A <strong>campaign</strong> has used 80% of its budget} used_up {A <strong>campaign</strong> has used its whole budget and its promotions are paused} other {A <strong>campaign</strong> needs your attention}}",
       "wallet-books-mismatch": "The daily check found {mismatches, plural, =0 {places} one {<strong># place</strong>} other {<strong># places</strong>}} where <strong>store credit records</strong> do not match. No money was moved. Ask a developer to look before you change the wallet",
       "mail-text-changed": "{action, select, reset {An <strong>email</strong> went back to its default text} all_reset {<strong>All edited emails</strong> went back to their default text} other {A new <strong>email text</strong> was published}}. The email sent to you says who did it. If nobody in your team meant it, check who can publish email texts",
+      "commission-change": "{decision, select, cancelled {A change of the commission was <strong>cancelled</strong> before it started} started {A new <strong>commission</strong> is in force} other {A change of the <strong>commission</strong> is scheduled}}: {setting, select, general_rate {the general rate} exclusive_customer {sellers’ exclusive customers} other {a commission setting}}. Check that it is right",
       "law-rule-risk": "{decision, select, cancelled {A change of a <strong>rule</strong> was cancelled before it started} other {A change of a <strong>rule</strong> that needs notice is scheduled}}: {rule, select, invoice_limits {the tax invoice limits} tax_year {the first month of the tax year} tax_status_evidence {how long GST evidence is kept} platform_discount_tax {GST when Mondapac pays a discount} other {a law or tax rule}}. Check that it is right",
       "wallet-limit-changed": "<strong>Customer wallet</strong>: {news, select, waiting {a change needs a second admin} scheduled {a change is scheduled} changed {a limit or time changed} cancelled {a change was cancelled} started {a scheduled change is now in force} other {a limit or time changed}} ({setting, select, balance_cap {the most credit a customer can hold} promo_expiry_months {how long promotional credit lasts} admin_issue_cap {the most credit an admin gives alone} admin_daily_cap {the most credit an admin gives in a day} request_expiry_days {the time to decide a credit request} expiring_soon_days {when credit shows as expiring soon} spend_confirm_above {when a customer confirms spending credit} other {a limit or time}}). If nobody in your team meant it, open Customer wallet and look at its history",
       "email-code-cap": "{state, select, half {Half of this hour's <strong>log-in code emails</strong> are used. If the shop is not busy, someone may be asking for codes on purpose} most {80% of this hour's <strong>log-in code emails</strong> are used. If they run out, buyers cannot log in or sign up with an emailed code for up to an hour} reached {This hour's <strong>log-in code emails</strong> are used up. For up to an hour, buyers cannot log in or sign up with an emailed code. Passwords and other sign-in methods still work} popup {The <strong>sign-up popup</strong> used its share of this hour's code emails and sends no more for up to an hour. Log-in and checkout still send codes} other {Check the <strong>log-in code emails</strong>}}",
@@ -17907,6 +17911,7 @@
     "category": {
       "certificates": "Certificates",
       "emails": "Emails",
+      "commission": "Commission",
       "sign-in": "Buyer sign-in",
       "products": "Products",
       "sellers": "Sellers",
@@ -18226,6 +18231,10 @@
         },
         "commission-rate": {
           "edit": "change a commission rate"
+        },
+        "market-commission": {
+          "schedule": "schedule this commission change",
+          "cancel": "cancel this commission change"
         }
       },
       "tax": {
@@ -27374,6 +27383,185 @@
       "done": "The change is in force."
     }
   },
+  "commission-settings": {
+    "title": "Commission and payouts",
+    "permission-view": "Commission settings: view",
+    "unavailable": "The commission settings could not be loaded. Try again.",
+    "reload-failed": "The page could not be read again. Reload it to see how it is now.",
+    "read-only": "You can see the commission settings. Changing them needs the permission to manage them.",
+    "commission": "Commission",
+    "starting": "Starting value",
+    "no-next": "None",
+    "next-from": "{value}, from {at}",
+    "no-lower": "No lower commission",
+    "exclusive-value": "{off} off the rate, not below {floor}, {months}",
+    "months": "{count, plural, one {# month} other {# months}}",
+    "unknown-admin": "Unknown admin",
+    "change-button": "Change",
+    "change-label": "Change {name}",
+    "view-button": "View",
+    "view-label": "View the next change: {name}",
+    "close": "Close",
+    "reload": "Show it as it is now",
+    "col": {
+      "setting": "Setting",
+      "in-force": "In force",
+      "since": "Since",
+      "next": "Next change",
+      "starts": "Starts",
+      "actions": "Actions"
+    },
+    "state": {
+      "scheduled": "Scheduled",
+      "in-force": "In force",
+      "ended": "Ended",
+      "cancelled": "Cancelled"
+    },
+    "setting": {
+      "general-rate": {
+        "name": "General rate",
+        "about": "Taken from each sale of a seller who has no rate of their own.",
+        "change": "Change the general rate",
+        "review": "Check the new general rate",
+        "who": "It applies to orders placed from the start. Orders placed before it keep their rate."
+      },
+      "exclusive-customer": {
+        "name": "Seller's exclusive customers",
+        "about": "A lower commission on sales to customers a seller brought to Mondapac.",
+        "change": "Change the terms for exclusive customers",
+        "review": "Check the new terms for exclusive customers",
+        "who": "It applies to customers who join from the start. Customers sellers already have keep the terms they joined with."
+      }
+    },
+    "field": {
+      "rateBps": {
+        "label": "New rate (%)",
+        "help": "The share of a sale, without GST, that Mondapac keeps."
+      },
+      "reductionBps": {
+        "label": "Off the rate (%)",
+        "help": "50% off a rate of 15% makes 7.5%."
+      },
+      "floorBps": {
+        "label": "Not below (%)",
+        "help": "The commission never goes under this rate."
+      },
+      "months": {
+        "label": "For how many months",
+        "help": "Counted from the day the customer joins."
+      }
+    },
+    "value-invalid": "Enter a value from {min} to {max}.",
+    "day-required": "Choose the start day.",
+    "day-past": "Choose a day after today.",
+    "done-scheduled": "{name}: the change is scheduled.",
+    "change": {
+      "now": "In force now",
+      "check": "Check change",
+      "same": "These are already the values. Change at least one.",
+      "day": "Start day",
+      "day-help": "It starts at 00:00, {place} time.",
+      "notice": "A change that costs sellers more can start 30 days from now at the earliest. One that is better for them can start 3 days from now at the earliest."
+    },
+    "review": {
+      "new": "New value",
+      "back": "Back",
+      "confirm": "Schedule",
+      "use-earliest": "Start on {day}",
+      "early-worse": "This costs sellers more, so it needs {days, plural, one {# day} other {# days}} of notice. The earliest it can start is {day}.",
+      "early-better": "A change that is better for sellers needs {days, plural, one {# day} other {# days}} of notice, so that another admin can stop a mistake. The earliest it can start is {day}.",
+      "final": "After you schedule it, it cannot be edited. You can cancel it until 2 minutes before it starts.",
+      "told-now": "Sellers are told by email and in their panel when you schedule it.",
+      "told-later": "Sellers are told in their panel on the day it starts.",
+      "reason-help": "Only admins see it. Do not write personal details.",
+      "code-note": "Next, you will be asked for your two-step code. It works for this change only."
+    },
+    "sales": {
+      "title": "With the sales of the last {days} days",
+      "sellers-general-rate": "{touched} of {all, plural, one {# seller pays} other {# sellers pay}} this rate.",
+      "sellers-exclusive-customer": "Applies to all {all, plural, one {# seller} other {# sellers}}, for customers who join from the start.",
+      "sellers-unknown": "The sellers could not be counted now.",
+      "col": {
+        "sales": "Sales, without GST",
+        "now": "Commission now",
+        "after": "With the change"
+      },
+      "standard": "Ordinary sales",
+      "exclusive": "Exclusive customers",
+      "note-general-rate": "Before refunds. Sellers with their own rate are not in these sums.",
+      "note-exclusive-customer": "Before refunds, as if all exclusive customers had the new terms. In fact only new ones get them.",
+      "rewarded": "Sales of {base} with a referral reward are not in these sums either."
+    },
+    "view": {
+      "title": "Next change: {name}",
+      "scheduled": "Scheduled by",
+      "by-at": "{name}, {at}",
+      "reason": "Reason",
+      "cancel": "Cancel change…",
+      "one": "One change can wait at a time. To schedule another, cancel this one or wait until it starts."
+    },
+    "cancel": {
+      "title": "Cancel the change: {name}?",
+      "body": "{value} would have started on {at}. It will never start: {now} stays in force.",
+      "told": "Sellers were told about this change. They get an email and a notice that it is cancelled.",
+      "keep": "Keep change",
+      "confirm": "Cancel change",
+      "reason-help": "Say why it should not start. Do not write personal details.",
+      "done": "{name}: the change is cancelled."
+    },
+    "history": {
+      "open": "History",
+      "title": "History of the commission",
+      "empty": "No change yet",
+      "empty-body": "The starting values are in force.",
+      "what": "{value}, from {at}. Reason: “{reason}”.",
+      "cancelled": "Cancelled by {name}, {at}. Reason: “{reason}”."
+    },
+    "other": {
+      "title": "Other rates in use",
+      "col": {
+        "source": "Source",
+        "now": "Now",
+        "set-in": "Set in"
+      },
+      "own-rate": "Sellers with their own rate",
+      "own-rate-now": "{count, plural, =0 {None} one {# seller} other {# sellers}}",
+      "own-rate-page": "Sellers",
+      "plans": "Rates by plan",
+      "plans-now": "Not in use",
+      "plans-page": "Membership plans",
+      "referral": "Referral rewards",
+      "referral-now": "In use",
+      "referral-waits": "Waits for the tax adviser",
+      "referral-page": "Seller referral"
+    },
+    "safety": {
+      "title": "Safety limits of payouts",
+      "about": "They protect the money of sellers. They change with a new release only.",
+      "largest-transfer": "Largest single transfer",
+      "daily-alert": "Daily transfer alert",
+      "bank-wait": "Wait after a bank account change",
+      "first-payout": "A new seller's first payout",
+      "none": "Not set",
+      "hours": "{count, plural, one {# hour} other {# hours}}",
+      "by-admin": "Approved by an admin",
+      "automatic": "Automatic"
+    },
+    "error": {
+      "invalid": "The change was refused. Check the fields and try again.",
+      "start-invalid": "Choose a start day after today, within a year.",
+      "changed": "Somebody else changed this meanwhile. Nothing was saved. Look at it again.",
+      "pending": "A change of this setting already waits. Cancel it first, or wait until it starts.",
+      "not-found": "This change no longer exists.",
+      "started": "This change has started, or starts within 2 minutes, so it cannot be cancelled. Schedule another change instead.",
+      "rate-unavailable": "The commission in force cannot be read, so nothing was saved. Tell a developer.",
+      "throttled": "Too many attempts. Wait a moment and try again.",
+      "csrf": "Your session needs a refresh. Reload the page and try again.",
+      "denied": "You do not have permission to do this.",
+      "unavailable": "The commission settings cannot be reached now. Nothing was saved. Try again soon.",
+      "unknown": "Something went wrong. Nothing was saved. Try again."
+    }
+  },
   "law-rules": {
     "title": "Rules",
     "permission-view": "Law and tax rules: view",
@@ -33991,6 +34179,27 @@
           }
         ]
       },
+      "settings-commission-payouts": {
+        "title": "Commission and payouts",
+        "about": "What Mondapac keeps of each sale in this Market, and every change with its start.",
+        "good": [
+          "A change that costs sellers more starts 30 days after you schedule it, at the earliest. Sellers are told by email and in their panel on the day you schedule it.",
+          "A change that is better for sellers starts 3 days after you schedule it, at the earliest. Sellers are told in their panel when it starts.",
+          "A change is never edited. You can cancel it until 2 minutes before it starts. One change of each setting can wait at a time.",
+          "Orders keep the commission they were placed with.",
+          "Every admin who can change the commission gets a notice of every change, you included."
+        ],
+        "related": [
+          {
+            "label": "Seller refund limits",
+            "href": "/settings/refund-limits"
+          },
+          {
+            "label": "Payouts",
+            "href": "/payouts"
+          }
+        ]
+      },
       "settings-promotions": {
         "title": "Promotion rules",
         "about": "Whether discounts reach carts in this Market, the first-order discount and the free-delivery threshold per zone.",
@@ -36099,6 +36308,7 @@
       "slider-alert": "A slider on the site needs attention",
       "campaign-budget-alert": "A campaign is near or at its budget",
       "mail-text-changed": "The text of an email was changed",
+      "commission-change": "The commission for sellers was changed",
       "law-rule-risk": "A risky change of a law or tax rule was scheduled",
       "wallet-limit-changed": "A store credit limit or time changed"
     }
@@ -40979,7 +41189,8 @@
         "percent": "Commission (%)",
         "months": "For how many months",
         "cap": "Most it can save ({currency})",
-        "cap-help": "Leave it empty for no limit. We advise a limit."
+        "cap-help": "Leave it empty for no limit. We advise a limit.",
+        "help-unavailable": "The normal commission can’t be read right now, so a lower one can’t be set."
       },
       "amount": {
         "on": "Amount off commission",
@@ -41010,7 +41221,8 @@
         "percent": "Enter a percentage from 0 to {rate}, like 10 or 7.5.",
         "months": "Enter a number of months from 1 to 24.",
         "goal-days": "Enter a number of days from 7 to 365.",
-        "yearly-limit": "Enter a number from 1 to 100."
+        "yearly-limit": "Enter a number from 1 to 100.",
+        "rate-unavailable": "The normal commission can’t be read right now. Reload the page, or tell a developer."
       }
     },
     "cost": {
