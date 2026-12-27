@@ -224,6 +224,7 @@ function setUp(code: 'AU' | 'ZZ') {
         serviceAreaCode: 'area-1',
         addressTimezone: 'Australia/Brisbane',
         identifierIndex: INDEX,
+        businessNameFromRegister: false,
         taxRegistration: answer,
       },
       contentHash: sealed.value.contentHash,

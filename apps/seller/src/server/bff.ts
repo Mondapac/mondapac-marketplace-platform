@@ -301,6 +301,7 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'sellers/my-file/slug-check',
     'sellers/my-file/submit',
     'sellers/my-file/withdraw',
+    'sellers/my-file/register-name/confirm',
     // Report a change of the GST status, and take an open report back (its id is in the body).
     'sellers/own-tax-registration/report',
     'sellers/own-tax-registration/report/withdraw',

@@ -88,6 +88,17 @@ export const RegisterRelookupRequested = defineAuditAction({
 });
 
 /**
+ * An admin deleted the business name that came from the register, on the register's notice (ADR-0071
+ * decision 3): from how many submissions, and whether a waiting one was withdrawn. Never the name.
+ */
+export const RegisterNameRemoved = defineAuditAction({
+  action: 'sellers.register.name-removed',
+  targetType: SELLER_TARGET,
+  actors: ['authenticated'],
+  after: { revisions: auditField.integer(), submissionWithdrawn: auditField.boolean() },
+});
+
+/**
  * A seller's minimum order was set, changed or cleared (design 9, 18 decision 8): the amount
  * before and after, absent meaning "no minimum". Not personal data.
  */
@@ -685,6 +696,7 @@ export const SELLERS_AUDIT_ACTIONS: readonly AuditActionDefinition[] = Object.fr
   ManualRegisterCheckRecorded,
   ChangesRequested,
   RegisterRelookupRequested,
+  RegisterNameRemoved,
   MinimumOrderChanged,
   HandledAllergensChanged,
   OrderAlertsChanged,

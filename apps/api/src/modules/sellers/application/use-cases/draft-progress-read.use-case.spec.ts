@@ -210,6 +210,7 @@ describe.each(['AU', 'ZZ'] as const)('draft-progress.read in Market %s', (code) 
           serviceAreaCode: 'area-1',
           addressTimezone: 'Australia/Brisbane',
           identifierIndex: null,
+          businessNameFromRegister: false,
           taxRegistration: null,
         },
         contentHash: `hmac-sha256:${'0'.repeat(64)}` as never,

@@ -16,6 +16,7 @@ import {
 } from '../../domain/register-check';
 import type { AccessUnavailable } from '../draft/draft-support';
 import type { FileNotFound } from '../draft/draft-view';
+import type { BusinessFileRevisionRepository } from '../ports/business-file-revision.repository';
 import type { RegisterCheckRepository } from '../ports/register-check.repository';
 import type { RegisterLookupPolicy } from '../ports/register-lookup-policy';
 import type { SellerFileRepository } from '../ports/seller-file.repository';
@@ -49,6 +50,11 @@ export interface ReviewRegisterCheckView {
   readonly checkedBy: RegisterCheckerKind | null;
   /** A definite negative closes the submission (AC 31). */
   readonly blocksSubmit: boolean;
+  /**
+   * Whether the file or one of its submissions holds a business name that came from the register, so
+   * that the reviewer can delete it on the register's notice (`review.remove-register-name`).
+   */
+  readonly registerNameStored: boolean;
   /** Approval is blocked on this state until a manual register check is recorded (AC 32). */
   readonly blocksApproval: boolean;
 }
@@ -58,6 +64,7 @@ export type ReviewRegisterCheckReadFailure = FileNotFound | AccessUnavailable;
 export interface ReviewRegisterCheckReadDependencies {
   readonly unitOfWork: UnitOfWork;
   readonly files: SellerFileRepository;
+  readonly revisions: BusinessFileRevisionRepository;
   readonly registerChecks: RegisterCheckRepository;
   readonly registerPolicy: RegisterLookupPolicy;
   readonly clock: Clock;
@@ -113,7 +120,7 @@ export class ReviewRegisterCheckRead extends UseCase<
     if (parsed === null || !parsed.ok) return err({ code: 'file.not-found' });
     const sellerId = parsed.value;
     const { market } = context;
-    const { unitOfWork, files, registerChecks, registerPolicy, clock } = this.deps;
+    const { unitOfWork, files, revisions, registerChecks, registerPolicy, clock } = this.deps;
     const settings = registerPolicy.settingsOf(market);
 
     try {
@@ -127,7 +134,11 @@ export class ReviewRegisterCheckRead extends UseCase<
             settings.kind === 'configured' && index !== null
               ? await registerChecks.find(market, sellerId, index)
               : null;
+          const registerNameStored =
+            file.state.draft.businessNameFromRegister ||
+            (await revisions.findWithRegisterName(market, sellerId)).length > 0;
           return ok({
+            registerNameStored,
             identifierSaved: index !== null,
             check,
             changedAt: file.state.lastChangedAt,
@@ -138,7 +149,7 @@ export class ReviewRegisterCheckRead extends UseCase<
       );
       if (!read.ok) return err({ code: 'access.unavailable' });
       if (read.value === null) return err({ code: 'file.not-found' });
-      const { identifierSaved, check, changedAt, fileVersion } = read.value;
+      const { identifierSaved, registerNameStored, check, changedAt, fileVersion } = read.value;
       const now = clock.now();
       const state =
         settings.kind === 'configured'
@@ -147,6 +158,7 @@ export class ReviewRegisterCheckRead extends UseCase<
       return ok({
         lookup: settings.kind === 'configured' ? 'configured' : 'none',
         identifierSaved,
+        registerNameStored,
         state,
         mismatches: state === 'active' && check !== null ? check.mismatches : [],
         staleReason:

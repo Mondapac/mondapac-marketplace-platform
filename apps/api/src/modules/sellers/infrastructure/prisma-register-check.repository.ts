@@ -43,6 +43,7 @@ interface Row {
   readonly registerRegistered: boolean | null;
   readonly registerRegisteredFrom: Date | null;
   readonly registerAnswerAt: Date | null;
+  readonly shownNameHash: Uint8Array | null;
 }
 
 const taxOf = (
@@ -87,6 +88,8 @@ function checkOf(row: Row): RegisterCheck {
       row.registerAnswerAt?.getTime() === row.checkedAt.getTime()
         ? taxOf(row)
         : NO_REGISTER_TAX_ANSWER,
+    // Used only for the file version of this answer, so what an older node left behind does no harm.
+    shownNameHash: row.shownNameHash === null ? null : new Uint8Array(row.shownNameHash),
   };
 }
 
@@ -101,6 +104,7 @@ const COLUMNS = {
   registerRegistered: true,
   registerRegisteredFrom: true,
   registerAnswerAt: true,
+  shownNameHash: true,
 } as const;
 
 /**
@@ -164,6 +168,7 @@ export class PrismaRegisterCheckRepository implements RegisterCheckRepository {
       comparedFileVersion: write.comparedFileVersion,
       ...taxColumns(write.tax ?? NO_REGISTER_TAX_ANSWER),
       registerAnswerAt: at,
+      shownNameHash: write.shownNameHash == null ? null : Uint8Array.from(write.shownNameHash),
     };
     // Only a row at this version or an older one is replaced (L1): the latest answer of the
     // newest version wins, whatever the order in which the writers commit.
@@ -210,6 +215,13 @@ export class PrismaRegisterCheckRepository implements RegisterCheckRepository {
     return checkOf(stored);
   }
 
+  async forgetShownNames(market: MarketContext, sellerId: Id<'Seller'>): Promise<void> {
+    await this.prisma.tx(market).sellersRegisterCheck.updateMany({
+      where: { marketId: market.marketId, sellerId, shownNameHash: { not: null } },
+      data: { shownNameHash: null },
+    });
+  }
+
   async log(
     market: MarketContext,
     sellerId: Id<'Seller'>,
@@ -249,6 +261,7 @@ export class PrismaRegisterCheckRepository implements RegisterCheckRepository {
         definiteNegativeAt: null,
         comparedFileVersion: 1,
         registerAnswerAt: null,
+        shownNameHash: null,
       });
       return {
         index: identifierIndexKeyOf(row.identifierIndex),

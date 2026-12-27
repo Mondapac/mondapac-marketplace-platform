@@ -31,7 +31,7 @@ import type { TaxEvidenceRepository } from '../ports/tax-evidence';
 import type { TaxControls } from '../ports/tax-controls';
 import type { TaxProfileRepository } from '../ports/tax-profile.repository';
 import type { TaxRegistrationDraft, TaxRegistrationStore } from '../ports/tax-registration.store';
-import { lockedFile } from '../register/register-relookup';
+import { lockedFile } from '../register/register-lookup';
 import { stepUpFailure } from '../service-areas/area-editor';
 import {
   adminOnSeller,

@@ -8,10 +8,9 @@ import { standingFor, standingStateOf } from '../../domain/tax-registration-stan
 import { TAX_REPORTS_PER_DAY, checkTaxReport, type TaxReport } from '../../domain/tax-report';
 import { reserveRateLimits, sellerActorOf } from '../draft/draft-support';
 import { isActingAs } from '../service-areas/area-editor';
-import { reserveMarketBudget } from '../register/register-lookup';
+import { lockedFile, reserveMarketBudget } from '../register/register-lookup';
 import {
   askAboutTarget,
-  lockedFile,
   openTarget,
   relookupTargetOf,
   type RegisterRelookupDependencies,

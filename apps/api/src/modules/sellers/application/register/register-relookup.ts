@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { Temporal, err, ok, parseId } from '@mondapac/shared-kernel';
-import type { CallContext, Id, IdGenerator, MarketContext, Result } from '@mondapac/shared-kernel';
+import type { CallContext, Id, IdGenerator, Result } from '@mondapac/shared-kernel';
 import type { TaxControls } from '../ports/tax-controls';
 import type { AuditWriter } from '../../../../platform/audit/audit-writer';
 import type { OutboxWriter } from '../../../../platform/events/outbox-writer';
@@ -42,6 +42,7 @@ import {
   type LookupPlan,
   type LookupRun,
   type RegisterLookupDependencies,
+  lockedFile,
 } from './register-lookup';
 
 const logger = new Logger('SellersRegisterRelookup');
@@ -330,20 +331,6 @@ export async function askAboutTarget(
     notStored(context, run, 'failed');
     return unavailable(context, 'failed', error);
   }
-}
-
-/** The file as it is now, its row locked for the rest of the open unit; null when it keeps changing. */
-export async function lockedFile(
-  deps: Pick<RegisterRelookupDependencies, 'files'>,
-  market: MarketContext,
-  sellerId: Id<'Seller'>,
-): Promise<SellerFile | null> {
-  for (let attempt = 0; attempt < 3; attempt += 1) {
-    const file = await deps.files.findById(market, sellerId);
-    if (file === null) return null;
-    if (await deps.files.hold(market, file)) return file;
-  }
-  return null;
 }
 
 /** The number was opened and sent but nothing was written: the log says who and for whom. */

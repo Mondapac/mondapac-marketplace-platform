@@ -14,6 +14,8 @@ import {
   InMemoryRegisterChecks,
   InMemoryTaxProfiles,
   validIdentifiers,
+  FakeRegisterNameHasher,
+  NOTHING_BLOCKED,
 } from '../../../../../test/support/sellers-register-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../../test/support/test-config';
 import {
@@ -94,6 +96,7 @@ const SETTINGS = {
     perOriginLimit: 30,
     marketDailyBudget: 1000,
     legalSuffixes: ['pty ltd', 'limited'],
+    showsRegisteredName: false,
   },
   ZZ: {
     kind: 'configured',
@@ -103,6 +106,7 @@ const SETTINGS = {
     perOriginLimit: 3,
     marketDailyBudget: 50,
     legalSuffixes: ['kk'],
+    showsRegisteredName: false,
   },
 } as const satisfies Record<string, RegisterLookupSettings>;
 
@@ -364,6 +368,8 @@ function setUp(code: 'AU' | 'ZZ', options: Options = {}) {
     fake,
     identifierIndex,
     saveIdentifier: new MyFileSaveIdentifier(gate, {
+      nameHasher: new FakeRegisterNameHasher(),
+      contentFilter: NOTHING_BLOCKED,
       ...common,
       files,
       policy,
@@ -400,6 +406,7 @@ function setUp(code: 'AU' | 'ZZ', options: Options = {}) {
     review: new ReviewRegisterCheckRead(gate, {
       unitOfWork,
       files,
+      revisions,
       registerChecks,
       registerPolicy,
       clock,
@@ -1164,6 +1171,7 @@ describe.each(['AU', 'ZZ'] as const)('the register lookup in %s', (code) => {
       new ReviewRegisterCheckRead(createUseCaseGate(markets, strict), {
         unitOfWork: { run: (_market, work) => work(), runOnce: noRunOnce },
         files: t.files,
+        revisions: t.revisions,
         registerChecks: t.registerChecks,
         registerPolicy: new FixedRegisterLookupPolicy({ [code]: SETTINGS[code] }),
         clock: t.clock,
@@ -1244,6 +1252,7 @@ describe.each(['AU', 'ZZ'] as const)('the register lookup in %s', (code) => {
         ok: true,
         value: {
           lookup: 'configured',
+          registerNameStored: false,
           identifierSaved: false,
           state: 'not-performed',
           mismatches: [],
@@ -1262,6 +1271,7 @@ describe.each(['AU', 'ZZ'] as const)('the register lookup in %s', (code) => {
         ok: true,
         value: {
           lookup: 'configured',
+          registerNameStored: false,
           identifierSaved: true,
           state: 'active',
           mismatches: [],

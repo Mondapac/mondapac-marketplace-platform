@@ -1508,7 +1508,8 @@
         "show-all": "Show all",
         "show-all-of": "Show all: {title}"
       },
-      "zone": "{place} time"
+      "zone": "{place} time",
+      "not-matched-next": "You can't send your application until this is fixed. Change your {identifierLabel} below."
     },
     "edit-warning": {
       "banner": "Your application is waiting for review. If you change anything, it is withdrawn and you'll need to send it again.",
@@ -1623,6 +1624,25 @@
         "no-name": "Your store name",
         "later": "You add your logo and a short text later."
       }
+    },
+    "register-name": {
+      "title": "Registered to",
+      "question": "Is this your business?",
+      "individual": "This is a sole trader, so the register holds a person's name.",
+      "yes": "Yes, this is my business",
+      "no": "No",
+      "changed": "The register shows another name now. Check it again.",
+      "what-differs": "What is different?",
+      "change-number": "Change {identifierLabel}",
+      "name-differs": "The {identifierLabel} is right, the name is different",
+      "back": "Back to the question",
+      "found": "Found in the official register",
+      "filled": "Filled from the official register",
+      "filled-in": "Business name filled in: <b>{name}</b>",
+      "type-differs": "Enter the name of your business. A reviewer will compare it with the register.",
+      "type-it": "We couldn't fill in the name. Enter it yourself, and a reviewer will check it.",
+      "removed": "The name went with the number you changed. Enter the name of your business.",
+      "unanswered": "Answer the question about your business, or enter its name."
     }
   },
   "catalog": {

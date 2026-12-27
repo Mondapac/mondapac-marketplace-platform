@@ -272,7 +272,7 @@ Owner decision of 2026-12-24: after payment the buyer of a pickup order sees the
   "The warning is not in use yet" out of the Seller terms (FE-20261226-seller-terms-gst-warning-line) and "not in use yet"
   out of the two help pages about the GST status.
 - An `active` answer now also tells `entityKind` (`individual` or `organisation`) and
-  `indirectTaxRegisteredFrom`, for PR 2.2 and the GST comparison. Nothing stores or shows them yet.
+  `indirectTaxRegisteredFrom`, for PR 2.2 (below) and the GST comparison.
 - Only "No records found" (the text of the register's Exceptions page) means "not found", because
   that result is sticky. Another text, another number in the answer (a replaced ABN), a refused key,
   a missing field and any unknown shape are `unavailable`: a person checks.
@@ -280,6 +280,34 @@ Owner decision of 2026-12-24: after payment the buyer of a pickup order sees the
   and needs an operator. The request's address holds the key and is never logged.
 - The fixtures are written, not recorded. What to try with a real key before AU is switched on:
   `docs/reviews/abr-abn-lookup-vendor-review.md`.
+
+## Confirm the register name (ADR-0071 decision 3; seller sign-up PR 2.2, 2026-12-27)
+
+- **Off by default.** The switch is Market configuration, `sellers.registerLookup.showRegisteredName`: AU `false`,
+  missing means no. It is separate from the adapter and from the key. While it is off, or the Market has no key, the
+  seller types the name as before and a reviewer checks by hand.
+- **The key is asked on every request.** `MarketConfigRegisterLookupPolicy.settingsOf` asks `registerAccessKeyed` each
+  time, so a key that is registered later works without a restart once its source is a live one. Today the source is
+  still `ABR_LOOKUP_GUID`, read at boot. Nothing else in `sellers` depends on when the key arrives.
+- **Shown.** `my-file.save-identifier` answers `registerName` (name and kind of entity) for an active number, to the
+  Seller Owner only, never in an acting-as session. A name the field would refuse (too long, a blocked word) is not
+  shown. The name is stored nowhere at that point: `register_checks.shown_name_hash` keeps a keyed hash of it.
+- **Confirmed.** `POST /sellers/my-file/register-name/confirm` carries the version of the file, never a name. The
+  server asks the register again (the quotas of a save) and writes the name only if the number and the version are the
+  ones it was shown for and the hash is of the same name. Another name is shown and asked again. The answer is stored
+  for the new version, so the submission does not ask a third time.
+- **Where the name came from** is a flag on the draft and on the submitted revision. It ends when the seller types
+  another name, and the name itself goes when the number changes or is cleared. The reviewer reads "Filled from the
+  register"; it is no proof of control, and no automatic approval may use it (domain design 7.3).
+- **Deleting it.** `POST /sellers/admin/:sellerId/register-name/remove` (`sellers.seller-file.review` and `identity.seller-access.approve`) is for a notice
+  of the register that it withdraws the data: the name goes from the draft and every revision, approved ones too; a
+  waiting submission that holds it is withdrawn. A trigger lets only this change of a revision's content through.
+  Audited as `sellers.register.name-removed`, without the name. An approved seller then has a blank business name
+  until identity changes exist (FE-20261227-approved-seller-new-name-after-register-withdrawal).
+- **Before the switch goes on:** every API and worker node runs this version. An older node that saves the general
+  details or clears the number does not know the flag. `down.sql` forgets which names came from the register.
+- **In the panel** the number is saved when the seller leaves its field (only where names are shown and no submission
+  waits), because the question has to come before the name is typed.
 
 ## A reviewer asks the register again (seller sign-up PR 2.1b, 2026-12-25)
 
@@ -624,7 +652,7 @@ the first time and was first approved. Only for reporting's sign-up funnel: ids 
   of the lists until the six-hourly rebuild. A closed shop also holds referral rewards for an admin's review
   (`SHOP_NOT_SELLING`) and gets no first-days mails (FE-20261226-buying-closed-first-days-mail).
 - **Release.** The migration first (the sweep reads its table even while the switch is off), then API and worker, then both panels; the switch goes on only when
-  every node and both panels run decision 3.8. The words of the warning on the Dashboard are approved (john, 26 Dec 2026). A local Market copy
+  every node and both panels run decision 3.8. The words of the warning are approved by john (26 Dec 2026); no switch holds them back. A local Market copy
   under `.local/` is written again when the API starts; a copy made by hand that lacks the setting has the rule ON.
 
 ## The seller reports a change of its GST status (tax section PR 4.1, ADR-0073 decision 2.6, 2026-12-27)

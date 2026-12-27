@@ -14,7 +14,8 @@ import { NONE_REGISTER_ADAPTER } from './register-lookups/none';
  * check (Hassan L3): every hosted Market that has a `sellers` section must name `none` or an
  * adapter this environment has, or it throws {@link UnknownRegisterLookupAdapterError} and the
  * Region Stack does not start. An adapter that needs an access key the Market was not given is
- * `none` for that Market, with one warning at start-up: today's manual check stays. A Market
+ * `none` for that Market for as long as the key is missing, with one warning at start-up: today's
+ * manual check stays. A Market
  * never reads another Market's values, and a Market with no `sellers` section has no register
  * (`none`).
  */
@@ -24,7 +25,7 @@ export class MarketConfigRegisterLookupPolicy implements RegisterLookupPolicy {
   constructor(
     markets: MarketRegistry,
     availableAdapters: ReadonlySet<string>,
-    keyed: (adapter: string, marketId: string) => boolean = () => true,
+    private readonly keyed: (adapter: string, marketId: string) => boolean = () => true,
   ) {
     for (const marketId of markets.hostedMarketIds()) {
       const lookup = markets.get(marketId).sellers?.registerLookup;
@@ -41,8 +42,6 @@ export class MarketConfigRegisterLookupPolicy implements RegisterLookupPolicy {
           adapter: lookup.adapter,
           marketId,
         });
-        this.#byMarket.set(marketId, { kind: 'none' });
-        continue;
       }
       this.#byMarket.set(marketId, {
         kind: 'configured',
@@ -52,6 +51,7 @@ export class MarketConfigRegisterLookupPolicy implements RegisterLookupPolicy {
         perOriginLimit: lookup.perOriginLimit,
         marketDailyBudget: lookup.marketDailyBudget,
         legalSuffixes: Object.freeze([...lookup.legalSuffixes]),
+        showsRegisteredName: lookup.showRegisteredName === true,
       });
     }
   }
@@ -59,6 +59,10 @@ export class MarketConfigRegisterLookupPolicy implements RegisterLookupPolicy {
   settingsOf(market: MarketContext): RegisterLookupSettings {
     const settings = this.#byMarket.get(market.marketId);
     if (settings === undefined) throw new Error(`Market "${market.marketId}" is not hosted here`);
+    // Asked each time: a key that is registered later works without a restart.
+    if (settings.kind === 'configured' && !this.keyed(settings.adapter, market.marketId)) {
+      return { kind: 'none' };
+    }
     return settings;
   }
 }

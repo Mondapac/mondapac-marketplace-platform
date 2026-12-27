@@ -30,6 +30,7 @@ import { MyFileActivitiesRead } from '../application/use-cases/my-file-activitie
 import { MyFileActivitiesSave } from '../application/use-cases/my-file-activities-save.use-case';
 import { MyFileCheckSlug } from '../application/use-cases/my-file-check-slug.use-case';
 import { MyFileDocumentsRead } from '../application/use-cases/my-file-documents-read.use-case';
+import { MyFileConfirmRegisterName } from '../application/use-cases/my-file-confirm-register-name.use-case';
 import { MyFileRead } from '../application/use-cases/my-file-read.use-case';
 import { MyFileSaveAddress } from '../application/use-cases/my-file-save-address.use-case';
 import { MyFileSaveIdentifier } from '../application/use-cases/my-file-save-identifier.use-case';
@@ -46,6 +47,7 @@ import {
   parseAddressBody,
   parseGeneralBody,
   parseIdentifierCheckBody,
+  parseConfirmRegisterNameBody,
   parseIdentifierSaveBody,
   parseEmptyBody,
   parseSlugBody,
@@ -58,12 +60,14 @@ import {
   AddressSavedBody,
   CheckIdentifierRequest,
   CheckSlugRequest,
+  ConfirmRegisterNameRequest,
   DraftSavedBody,
   FormDescriptorsBody,
   IdentifierCheckBody,
   IdentifierSavedBody,
   MyFileBody,
   MyFileDocumentsBody,
+  RegisterNameConfirmedBody,
   SaveAddressRequest,
   SaveGeneralRequest,
   SaveIdentifierRequest,
@@ -114,6 +118,7 @@ export class MyFileController {
     private readonly saveTaxRegistration: MyFileSaveTaxRegistration,
     private readonly checkSlug: MyFileCheckSlug,
     private readonly saveIdentifier: MyFileSaveIdentifier,
+    private readonly confirmRegisterName: MyFileConfirmRegisterName,
     private readonly validateIdentifier: MyFileValidateIdentifier,
     private readonly formDescriptors: FormDescriptorsRead,
     private readonly readDocuments: MyFileDocumentsRead,
@@ -552,8 +557,8 @@ export class MyFileController {
       "The business number in the Market's scheme (the scheme is the Market's, never sent). " +
       'Format and checksum are checked. In a Market with a register lookup, a number that is new ' +
       'to the file (or whose result is older than the maximum age) is also asked of the official ' +
-      'register, and the answer says matched, not-matched or could-not-be-checked (never a ' +
-      'register value). A reached daily limit of new numbers refuses the save (lookup.limit). An ' +
+      'register, and the answer says matched, not-matched or could-not-be-checked. In a Market ' +
+      'that shows it, registerName holds the registered name, to be confirmed. A reached daily limit of new numbers refuses the save (lookup.limit). An ' +
       'absent, null or blank value clears it. Saving the same number again changes nothing. ' +
       'Refused on a file with an approved revision. Counted against the save limit. The body is ' +
       'never logged.',
@@ -606,6 +611,61 @@ export class MyFileController {
     const input = { ...shaped, origin: clientOriginOf(clientAddressFrom(request)) };
     const result = await this.saveIdentifier.execute(context, input);
     return this.settle('sellers.my-file-save-identifier', context, response, result, 'saved');
+  }
+
+  @Post('register-name/confirm')
+  @RequiresStepUp('sellers.store-terms.change')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Confirm that the registered business is yours',
+    description:
+      'The answer Yes to "Is this your business?". The body holds the version of the file the page ' +
+      'shows, never a name. The register is asked again; its name is written to the draft only when ' +
+      'the number and the version are unchanged and it is still the name that was shown, otherwise ' +
+      'the new name comes back to be confirmed. Counted against the save limit and the limits of a ' +
+      'number that is checked. The Seller Owner only; refused in an acting-as session. Withdraws a ' +
+      'pending submission, as every edit does. Only in a Market that shows the name.',
+  })
+  @ApiHeader({ name: CSRF_HEADER, required: true, description: 'The CSRF token of the session' })
+  @ApiBody({ type: ConfirmRegisterNameRequest })
+  @ApiOkResponse({ type: RegisterNameConfirmedBody })
+  @ApiBadRequestResponse({
+    type: SellersErrorBody,
+    description: 'validation.failed (details.fields)',
+  })
+  @ApiUnauthorizedResponse({
+    type: SellersErrorBody,
+    description: 'session.invalid or access.unauthenticated',
+  })
+  @ApiForbiddenResponse({ type: SellersErrorBody, description: 'request.csrf or access.denied' })
+  @ApiNotFoundResponse({ type: SellersErrorBody, description: 'file.not-found' })
+  @ApiConflictResponse({
+    type: SellersErrorBody,
+    description:
+      'register-name.not-shown (the Market does not show it), file.incomplete (no number saved), ' +
+      'file.change-request-required, file.decision-in-progress or conflict.stale',
+  })
+  @ApiUnsupportedMediaTypeResponse({ type: SellersErrorBody, description: 'Not application/json' })
+  @ApiTooManyRequestsResponse({
+    type: SellersErrorBody,
+    description: 'request.throttled or lookup.limit (details.retryAfterSeconds, Retry-After)',
+  })
+  @ApiServiceUnavailableResponse({
+    type: SellersErrorBody,
+    description: 'sellers.unavailable or access.unavailable',
+  })
+  async postConfirmRegisterName(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Body() body: unknown,
+  ): Promise<RegisterNameConfirmedBody> {
+    response.setHeader('Cache-Control', NO_STORE);
+    const msg = 'sellers.my-file-confirm-register-name';
+    const shaped = this.shapeOf(msg, context, request, body, parseConfirmRegisterNameBody);
+    const input = { ...shaped, origin: clientOriginOf(clientAddressFrom(request)) };
+    const result = await this.confirmRegisterName.execute(context, input);
+    return this.settle(msg, context, response, result, result.ok ? result.value.result : '');
   }
 
   @Post('identifier-check')

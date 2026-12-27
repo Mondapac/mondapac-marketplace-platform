@@ -68,6 +68,7 @@ const SETTINGS: Record<string, RegisterLookupSettings> = {
     perOriginLimit: 30,
     marketDailyBudget: 1000,
     legalSuffixes: [],
+    showsRegisteredName: false,
   },
   ZZ: {
     kind: 'configured',
@@ -77,6 +78,7 @@ const SETTINGS: Record<string, RegisterLookupSettings> = {
     perOriginLimit: 30,
     marketDailyBudget: 1000,
     legalSuffixes: [],
+    showsRegisteredName: false,
   },
 };
 
@@ -201,6 +203,7 @@ describe.each(['AU', 'ZZ'] as const)('review.read in Market %s', (code) => {
           serviceAreaCode: 'area-1',
           addressTimezone: 'Australia/Brisbane',
           identifierIndex: index,
+          businessNameFromRegister: false,
           taxRegistration: null,
         },
         contentHash: sealed.value.contentHash,
@@ -554,6 +557,7 @@ describe.each(['AU', 'ZZ'] as const)('review.read in Market %s', (code) => {
         'operatingTimezone',
         'registerAtSubmission',
         'storeNameClaimWords',
+        'businessNameFromRegister',
         'content',
         'taxRegistration',
       ].sort(),

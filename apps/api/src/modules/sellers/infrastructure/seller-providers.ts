@@ -374,6 +374,10 @@ import {
   type BusinessFileRevisionRepository,
 } from '../application/ports/business-file-revision.repository';
 import {
+  REGISTER_NAME_HASHER,
+  type RegisterNameHasher,
+} from '../application/ports/register-name-hasher';
+import {
   REVISION_CONTENT_SEALER,
   type RevisionContentSealer,
 } from '../application/ports/revision-content-sealer';
@@ -410,6 +414,7 @@ import {
   type SellerMailPolicy,
   type SellerOwnerContact,
 } from '../application/ports/ai-access-notice.ports';
+import { SubjectKeyRegisterNameHasher } from './subject-key-register-name-hasher';
 import { SubjectKeyRevisionContentSealer } from './subject-key-revision-content-sealer';
 
 /** One adapter serves both Market-format ports; a token of its own lets them share it. */
@@ -623,6 +628,12 @@ export const sellerProviders: readonly FactoryProvider[] = [
     inject: [SUBJECT_KEY_SERVICE],
     useFactory: (keys: SubjectKeyService): RevisionContentSealer =>
       new SubjectKeyRevisionContentSealer(keys),
+  },
+  {
+    provide: REGISTER_NAME_HASHER,
+    inject: [SUBJECT_KEY_SERVICE],
+    useFactory: (keys: SubjectKeyService): RegisterNameHasher =>
+      new SubjectKeyRegisterNameHasher(keys),
   },
   {
     provide: SELLER_MARKET_POLICY,

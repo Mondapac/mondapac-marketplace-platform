@@ -24,10 +24,15 @@ import {
 } from '../../../platform/call-context/route-population.decorator';
 import { ReviewRegisterCheckRead } from '../application/use-cases/review-register-check-read.use-case';
 import { ReviewRegisterRelookup } from '../application/use-cases/review-register-relookup.use-case';
+import { ReviewRemoveRegisterName } from '../application/use-cases/review-remove-register-name.use-case';
 import { errorOf, fail } from './my-file.answer';
 import { parseEmptyBody, type FieldProblem } from './my-file.body';
 import { SellersErrorBody } from './my-file.dto';
-import { RegisterRelookupBody, ReviewRegisterCheckBody } from './review-register-check.dto';
+import {
+  RegisterNameRemovedBody,
+  RegisterRelookupBody,
+  ReviewRegisterCheckBody,
+} from './review-register-check.dto';
 
 /**
  * The register state of a seller's file for a reviewer (sellers design 6.2, 7.7; slice 4a). A
@@ -49,6 +54,7 @@ export class ReviewRegisterCheckController {
   constructor(
     private readonly read: ReviewRegisterCheckRead,
     private readonly relookup: ReviewRegisterRelookup,
+    private readonly removeRegisterName: ReviewRemoveRegisterName,
   ) {}
 
   @Get(':sellerId/register-check')
@@ -152,6 +158,60 @@ export class ReviewRegisterCheckController {
     }
     const result = await this.relookup.execute(context, { sellerId });
     this.logRelookup(context, result.ok ? result.value.answer : result.error.code);
+    if (!result.ok) throw errorOf(result.error, response);
+    return result.value;
+  }
+
+  @Post(':sellerId/register-name/remove')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Delete the registered name (reviewer)',
+    description:
+      'For a notice of the official register that it withdraws the data: deletes the business name that ' +
+      'came from the register from the draft and from every submission of this seller, approved or ' +
+      'not. A waiting application that holds it is withdrawn, and the seller enters a name again. A ' +
+      'name the seller typed is not touched. Audited, without the name. The body is empty. Needs ' +
+      'sellers.seller-file.review and identity.seller-access.approve.',
+  })
+  @ApiParam({ name: 'sellerId', description: 'The seller id (UUID).' })
+  @ApiHeader({ name: CSRF_HEADER, required: true, description: 'The CSRF token of the session' })
+  @ApiOkResponse({ type: RegisterNameRemovedBody })
+  @ApiBadRequestResponse({
+    type: SellersErrorBody,
+    description: 'validation.failed (a body with fields)',
+  })
+  @ApiUnauthorizedResponse({
+    type: SellersErrorBody,
+    description: 'session.invalid or access.unauthenticated',
+  })
+  @ApiForbiddenResponse({
+    type: SellersErrorBody,
+    description: 'request.csrf or access.denied (also an acting-as session)',
+  })
+  @ApiNotFoundResponse({
+    type: SellersErrorBody,
+    description: 'file.not-found (also for an id of another Market or a malformed id)',
+  })
+  @ApiConflictResponse({
+    type: SellersErrorBody,
+    description: 'review.no-register-name, file.decision-in-progress or conflict.stale',
+  })
+  @ApiUnsupportedMediaTypeResponse({ type: SellersErrorBody, description: 'Not application/json' })
+  @ApiServiceUnavailableResponse({ type: SellersErrorBody, description: 'sellers.unavailable' })
+  async removeName(
+    @Call() context: CallContext,
+    @Param('sellerId') sellerId: string,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Body() body: unknown,
+  ): Promise<RegisterNameRemovedBody> {
+    response.setHeader('Cache-Control', 'no-store');
+    if (request.is('application/json') !== 'application/json') {
+      throw fail(415, 'request.body-unsupported');
+    }
+    const shape: Record<string, never> | readonly FieldProblem[] = parseEmptyBody(body);
+    if (Array.isArray(shape)) throw fail(400, 'validation.failed', { fields: shape });
+    const result = await this.removeRegisterName.execute(context, { sellerId });
     if (!result.ok) throw errorOf(result.error, response);
     return result.value;
   }
