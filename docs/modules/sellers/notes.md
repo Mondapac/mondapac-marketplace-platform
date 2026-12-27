@@ -518,6 +518,29 @@ Panel only: no API change, no migration.
   and its change are refused with `tax.second-admin-no-step`. `GET sellers/admin/tax/readiness` counts the approved
   sellers without a settled answer (key `sellers.tax-registration.view`), counts only.
 
+## The monthly check of the business number (tax section PR 1.2, ADR-0073 decision 3.3, 2026-12-27)
+
+- **The job.** `sellers.recheck-registers`, every hour in every Market, asks the register again about approved sellers without an
+  answer for `registerLookup.maxResultAgeDays` (30). It is slice 11 of the sellers design (domain 7.7), with a task list of its own in place of
+  an admin flag. Without an adapter or its key it does nothing (`stopped: 'no-register'`), so AU does nothing today.
+- **Spread and budget** (`domain/register-recheck.ts`). Each run takes an even part of the month's work. The job uses at most half of
+  `marketDailyBudget` (Hassan, L7), counted from `register_check_log`, and every call also passes the Market's counter. A Market with more sellers
+  than that share can cover logs `sellers.recheck-registers.budget-too-small`: raise the budget then.
+- **No guess.** An unanswered call changes nothing and is tried again after 24 hours. Three in a row end the run. A register that answers without
+  a GST status is "not checked", never a difference. The job writes to the check log as `job`, and to no audit log: no person acted.
+- **One path for every check.** The job and the admin's "Check ABN now" both go through `askAboutTarget` (`register-relookup.ts`). A check
+  that opens a difference for an approved seller writes `sellers.tax-registration-differs.v1` in the same unit, and
+  `send-tax-difference-mail` tells the owner once, unless the difference is settled by then.
+- **GST checks in the Inbox** is the Sellers list with `taxCheck=open` (`domain/tax-check.ts`, `PrismaTaxCheckReader`): a difference, or a
+  business number the register calls cancelled or unknown (`not-active`, which has no deadline and no mail). Rows, filter, sort `tax-due`, counts
+  and export columns need `sellers.tax-registration.view`; without it the row field is null and the filter is refused.
+- **Order.** Never asked, then the oldest answer, then sellers that got no answer in this round, so a number the register never answers for does
+  not take the turn of the others. A seller that cannot be asked (no readable number) is logged and passed over, and costs no call.
+- **For the slice that lets an approved seller change its number:** the job asks about the number of the draft, equal to the approved one only while
+  the draft is frozen. Switch it to the approved number there.
+- **Only the number in force counts:** a mark or a standing of an earlier number is left out.
+- **Release.** API and worker, then the admin panel. No migration. The mail's words need john's approval before AU gets its key.
+
 ## The four setup steps (ADR-0071; seller sign-up PR 1.5, 2026-12-26)
 
 - **Screens:** `ux.md` 3.1b. The panel's steps are in `apps/seller/src/setup/steps.ts`; the API knows only the three
