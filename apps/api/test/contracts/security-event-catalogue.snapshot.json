@@ -354,6 +354,14 @@
       "severity": "s2"
     },
     {
+      "action": "tax.own-registration.record",
+      "severity": "s2"
+    },
+    {
+      "action": "tax.own-registration.withdraw",
+      "severity": "s2"
+    },
+    {
       "action": "tax.rate-version.cancel",
       "severity": "s2"
     },

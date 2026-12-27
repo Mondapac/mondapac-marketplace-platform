@@ -177,3 +177,17 @@ sale and refund".
   2026-12-26. No code of `tax` changed: it computes on the amount `ordering` gives it.
 - **For PR 3.1 (tax invoices):** such a line's GST is more than one eleventh of what the buyer paid ($3.00 on $25.00). Ask the adviser
   how the invoice shows it, for example with Mondapac's part of the price on a line of its own.
+
+## Mondapac's own GST status (tax section PR 1.8, ADR-0073 decision 6, 27 Dec 2026)
+
+- **Table.** `tax.own_registrations`: dated periods, registered or not registered; no period in force means unknown. At most
+  one draft per Market. No migration or seed writes a period, and it is never a setting.
+- **Changes.** Prepare without a code; record and withdraw with a reason and a two-step code. The orders a decision
+  touches are counted again at each decision; when they cannot be counted, the decision is refused (`tax.unavailable`).
+  Audit rows, logs and events never hold the reason. No event is published.
+- **Orders.** Checkout freezes Mondapac's status, period and version on the order. A later correction changes no order.
+- **Payouts.** Real payouts wait while the status is unknown (`OwnTaxStatusPrerequisite`); test payouts go on.
+- **Delivery.** The GST on delivery is the version's rate in all three states (ADR-0073, note of 27 December 2026).
+- **Release.** Migrations first, then every API and worker node, then the admin panel. Record the first status only when
+  every node is new: an old node would place orders without it. After that, rolling back the order columns is refused.
+- **For PR 3.4:** freeze the commission's rate beside the status; `own-registration` and `commission` must both be open.

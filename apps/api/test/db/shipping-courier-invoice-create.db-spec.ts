@@ -232,6 +232,8 @@ describe.each(TEST_MARKETS)('adding a courier invoice in market %s (database)', 
       cancelledAt: null,
       version: 1,
       taxStrategyId: null,
+      platformRegistered: null,
+      platformRegistrationPeriodId: null,
       shipToSealed: null,
       sellerOrders,
       lines: sellerOrders.map((part) => ({

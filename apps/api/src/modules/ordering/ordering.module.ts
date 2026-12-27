@@ -174,6 +174,7 @@ import { CancelPayment } from './application/use-cases/cancel-payment.use-case';
 import { ConfirmPayment } from './application/use-cases/confirm-payment.use-case';
 import { OwnOpenOrdersBetween } from './application/use-cases/own-open-orders-between.use-case';
 import { SellerHealthCountsQuery } from './application/use-cases/seller-health-counts.use-case';
+import { OrdersPlacedIn } from './application/use-cases/orders-placed-in.use-case';
 import { SellerOrdersPlacedIn } from './application/use-cases/seller-orders-placed-in.use-case';
 import { MyDeliveredSellerOrders } from './application/use-cases/my-delivered-seller-orders.use-case';
 import { SellerOrderCustomerNames } from './application/use-cases/seller-order-customer-names.use-case';
@@ -821,6 +822,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       MyDeliveredSellerOrders,
       SellerHealthCountsQuery,
       SellerOrdersPlacedIn,
+      OrdersPlacedIn,
       OwnOpenOrdersBetween,
       BookAcceptedCarrierDelivery,
       BookReadyCarrierDelivery,
@@ -1842,6 +1844,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     ORDERING_ORDER_LABELS_FACADE,
     ORDERING_PURCHASES_FACADE,
     ORDERING_REPORTING_FACADE,
+    // For `OrderingPlacedOrdersModule` only; the entry point does not export the class.
+    OrdersPlacedIn,
   ],
 })
 export class OrderingModule {}
