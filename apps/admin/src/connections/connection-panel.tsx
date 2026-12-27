@@ -193,6 +193,8 @@ export function ConnectionPanel({
     await reload();
   };
 
+  // Never saved here, and the apps that use the service may hold keys this page cannot see.
+  const usesOwnServer = connection.lastAction === null && t.has(`${words}.not-set`);
   return (
     <SettingsPage
       title={name}
@@ -234,7 +236,7 @@ export function ConnectionPanel({
     >
       <SettingsSection
         title={t(connection.fields.length > 1 ? 'section.keys' : 'section.key')}
-        description={has ? t(`${words}.about`) : t(`${words}.without`)}
+        description={t(`${words}.${has ? 'about' : usesOwnServer ? 'not-set' : 'without'}`)}
       >
         {market}
         {has ? (

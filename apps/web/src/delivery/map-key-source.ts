@@ -1,0 +1,56 @@
+import 'server-only';
+import { PROXY_READ_TIMEOUT_MS, apiGetWith } from '../storefront/api.ts';
+import type { StorefrontApiConfig } from '../storefront/config.ts';
+import type { KeepRule } from '../storefront/page-read-cache.ts';
+import { mapConfig, parseMapConfig, type MapConfig } from './map-config.ts';
+
+const MAP_KEY = 'shipping/map-key';
+/** A failure is kept too: it means "off", and a slow API then holds up a page only once in a while. */
+const keep: KeepRule = () => true;
+
+/** The site's own configuration; a malformed one (start-up already refused it) reads as none. */
+function ownMap(): MapConfig | null {
+  try {
+    return mapConfig();
+  } catch {
+    return null;
+  }
+}
+
+/** The map an answer of the API gives, checked as the site's own configuration is. */
+function savedMap(body: unknown): MapConfig | null {
+  const { token, style } = (body ?? {}) as { readonly token?: unknown; readonly style?: unknown };
+  if (typeof token !== 'string' || token === '' || typeof style !== 'string') return null;
+  try {
+    return parseMapConfig({
+      MAPBOX_MAP_TOKEN: token,
+      MAPBOX_MAP_STYLE: style,
+      // The token of the address search stays on this server, also when an admin pasted it here.
+      MAPBOX_SEARCH_TOKEN: process.env['MAPBOX_SEARCH_TOKEN'],
+    });
+  } catch {
+    console.log(JSON.stringify({ msg: 'storefront.map-key.refused' }));
+    return null;
+  }
+}
+
+/**
+ * The Deliver to map's token and style for this request, or null for no street map: the ones an admin
+ * saved on Settings > Connections (ADR-0080). Only while nothing was ever saved there, and without an
+ * API, are they the site's own (MAPBOX_MAP_*). After a token was taken away, and when the API does not
+ * answer, there is none. The proxy (the page's policy) and the page share one read.
+ */
+export async function readMapConfigWith(
+  config: StorefrontApiConfig | null,
+  incoming: Headers,
+): Promise<MapConfig | null> {
+  if (config === null) return ownMap();
+  const read = await apiGetWith<unknown>(config, incoming, MAP_KEY, Date.now, {
+    share: keep,
+    timeoutMs: PROXY_READ_TIMEOUT_MS,
+  });
+  if (read.kind !== 'ok') return null;
+  const state = (read.body as { readonly state?: unknown } | null)?.state;
+  if (state === 'server') return ownMap();
+  return state === 'panel' ? savedMap(read.body) : null;
+}

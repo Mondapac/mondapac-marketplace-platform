@@ -129,6 +129,14 @@ import { DeliveryReportCostsQuery } from './application/use-cases/delivery-repor
 import { CarrierShipmentQuery } from './application/use-cases/carrier-shipment.use-case';
 import { DeliveryArea } from './application/use-cases/delivery-area.use-case';
 import { DeliveryAreaMap } from './application/use-cases/delivery-area-map.use-case';
+import { ViewBuyerMapKey } from './application/use-cases/view-buyer-map-key.use-case';
+import {
+  BUYER_MAP_KEY_SOURCE,
+  type BuyerMapKeySource,
+} from './application/ports/buyer-map-key-source';
+import { ConnectionBuyerMapKeySource } from './infrastructure/connection-buyer-map-key-source';
+import { BuyerMapKeyController } from './presentation/buyer-map-key.controller';
+import { CONNECTIONS, type Connections } from '../../platform/connections/connections';
 import { PickupAvailability } from './application/use-cases/pickup-availability.use-case';
 import { PollFleetStatus } from './application/use-cases/poll-fleet-status.use-case';
 import { ReceiveFakeTestWebhook } from './application/use-cases/receive-fake-test-webhook.use-case';
@@ -295,6 +303,7 @@ function invoiceUseCaseProvider<U>(
   controllers: [
     DeliveryAreaController,
     DeliveryAreaMapController,
+    BuyerMapKeyController,
     CarrierWebhookController,
     UberWebhookController,
     FakeTestWebhookController,
@@ -355,6 +364,16 @@ function invoiceUseCaseProvider<U>(
     registerJobsFrom('shipping', [PollFleetStatus], (poll: PollFleetStatus) => [
       pollFleetStatusJob(poll),
     ]),
+    {
+      provide: BUYER_MAP_KEY_SOURCE,
+      inject: [CONNECTIONS],
+      useFactory: (connections: Connections) => new ConnectionBuyerMapKeySource(connections),
+    },
+    {
+      provide: ViewBuyerMapKey,
+      inject: [USE_CASE_GATE, BUYER_MAP_KEY_SOURCE],
+      useFactory: (gate: UseCaseGate, keys: BuyerMapKeySource) => new ViewBuyerMapKey(gate, keys),
+    },
     ...[
       DeliveryArea,
       DeliveryAreaMap,

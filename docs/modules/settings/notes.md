@@ -613,3 +613,17 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
 - **Check ABNs automatically** is the runtime setting `seller-register-lookup` with a two-step code, on the Seller sign-up
   page. API and worker follow it (`FollowedBusinessRegisterSwitch`, 15 s). Its start value is
   `sellers.registerLookup.enabled` of the Market file.
+
+### Mapbox maps (PR 5a, 2026-12-27)
+
+- Service `mapbox-maps`, for the whole site: a public token for the buyer site, one for the admin panel, and three styles with a
+  standard value. Every field is `public` (shown whole). An `sk.` token does not fit the form. The test asks Mapbox's Tokens API
+  about each token; it does not say whether a token allows our addresses.
+- The API holds no Mapbox token of its own: `MAPBOX_MAP_*` and `PANEL_MAPBOX_*` live with the site and the panel. So the page says
+  "Not set" while the server's tokens are in use, and its text says that they may be.
+- `GET shipping/map-key` (anonymous, the site token and style only) and `GET dashboard/admin/seller-map/street-map` (the keys of the
+  seller map, the panel token and styles). Both answer `panel`, `server` (nothing was ever saved: use your own environment) or
+  `off` (taken away, unreadable, not read yet, or the Market's `mapboxEnabled` is off). A read that fails is `off` too.
+- The site's proxy and page share one read for 8 seconds. The panel's proxy reads once and hands the page the answer.
+- A site token equal to `MAPBOX_SEARCH_TOKEN` is not sent to a browser (log `storefront.map-key.refused`).
+- **Release:** the API first, then the site and the panel. The other way round the maps are plain until the API follows.

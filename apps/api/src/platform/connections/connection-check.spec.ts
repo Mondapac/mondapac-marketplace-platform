@@ -7,6 +7,7 @@ import {
 } from './connection-check';
 import type { ConnectionService } from './connection-service';
 import { ABN_LOOKUP_CONNECTION } from './services/abn-lookup';
+import { MAPBOX_MAPS_CONNECTION } from './services/mapbox-maps';
 
 // The test of a connection against written answers (Connections PR 2). Nothing here reaches a network.
 
@@ -65,6 +66,40 @@ describe('ConnectionTester', () => {
       ['an endless answer', () => new Response('x'.repeat(CONNECTION_CHECK_MAX_BYTES + 1))],
     ])('says nothing about the key for %s', async (_name, response) => {
       expect(await testWith(() => Promise.resolve(response()))).toBe('no-answer');
+    });
+  });
+
+  describe('Mapbox maps', () => {
+    /** What the service answers about each token, and which tokens it was asked about. */
+    const testTokens = async (codes: Record<string, string>, panel = 'pk.panel') => {
+      const asked: string[] = [];
+      const outcome = await new ConnectionTester((url) => {
+        const { origin, pathname, searchParams } = new URL(url);
+        expect(origin + pathname).toBe('https://api.mapbox.com/tokens/v2');
+        const token = searchParams.get('access_token')!;
+        asked.push(token);
+        return Promise.resolve(new Response(codes[token]));
+      }, 200).test(MAPBOX_MAPS_CONNECTION, marketId, {
+        'site-token': 'pk.site',
+        'panel-token': panel,
+      });
+      return [outcome, asked];
+    };
+    const [valid, revoked] = ['{"code":"TokenValid"}', '{"code":"TokenRevoked"}'];
+
+    it('works when both tokens are valid, and asks once for a token used twice', async () => {
+      const both = { 'pk.site': valid, 'pk.panel': valid };
+      expect(await testTokens(both)).toEqual(['working', ['pk.site', 'pk.panel']]);
+      expect(await testTokens(both, 'pk.site')).toEqual(['working', ['pk.site']]);
+    });
+
+    it.each([
+      ['refused', valid, revoked],
+      ['refused', 'nonsense', revoked],
+      ['no-answer', valid, '{"code":"SomethingNew"}'],
+      ['no-answer', 'null', valid],
+    ])('is %s for %s and %s', async (outcome, site, panel) => {
+      expect((await testTokens({ 'pk.site': site, 'pk.panel': panel }))[0]).toBe(outcome);
     });
   });
 

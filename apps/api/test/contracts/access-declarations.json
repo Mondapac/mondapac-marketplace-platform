@@ -1857,6 +1857,7 @@
     "whenSellerNotApproved": "deny"
   },
   { "name": "shipping.book-carrier-delivery", "rule": "system" },
+  { "name": "shipping.buyer-map-key", "rule": "anonymous" },
   { "name": "shipping.cancel-carrier-delivery", "rule": "system" },
   { "name": "shipping.carrier-shipment", "rule": "system" },
   {

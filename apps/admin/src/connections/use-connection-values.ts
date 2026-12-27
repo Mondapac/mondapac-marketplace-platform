@@ -86,9 +86,10 @@ export function useConnectionValues({
       return;
     }
     const found = problemOf(failure);
-    if (found.code === 'refused') {
-      const entered = connection.fields.find(({ code }) => values[code] !== undefined);
-      setFieldErrors({ [(entered ?? connection.fields[0]!).code]: 'refused' });
+    const entered = connection.fields.filter(({ code }) => values[code] !== undefined);
+    // The service does not say which of several values it refused.
+    if (found.code === 'refused' && entered.length < 2) {
+      setFieldErrors({ [(entered[0] ?? connection.fields[0]!).code]: 'refused' });
       return;
     }
     setProblem(found);

@@ -62,7 +62,7 @@ import { sampleDeliveryOptions } from './sample-delivery-options.ts';
 import { SAMPLE_DELIVERY_LOCATOR } from './sample-delivery.ts';
 import { openAreaNames } from '../delivery/open-areas.ts';
 import { lookupIsLive, placesDeps } from '../delivery/places-server.ts';
-import { mapConfig } from '../delivery/map-config.ts';
+import { readMapConfigWith } from '../delivery/map-key-source.ts';
 import { sampleProduct } from './sample-product.ts';
 import { sampleSeller } from './sample-seller.ts';
 import { SAMPLE_SELLER_SIGN_UP } from './sample-seller-sign-up.ts';
@@ -407,8 +407,9 @@ function samplePayment(request: PayRequest): PayAnswer {
  * says "No match") instead of presenting made-up places as real.
  */
 export async function loadDeliveryLocator(): Promise<DeliveryLocatorSource> {
-  const live = lookupIsLive(placesDeps(), await headers());
-  const map = live ? mapConfig() : null;
+  const incoming = await headers();
+  const live = lookupIsLive(placesDeps(), incoming);
+  const map = live ? await readMapConfigWith(storefrontApiConfig(), incoming) : null;
   // With the API, the outline is the real ServiceArea one, fetched by the modal when it opens
   // (FE-098); the sample shape is never shown next to real answers.
   const base: DeliveryLocatorSource =

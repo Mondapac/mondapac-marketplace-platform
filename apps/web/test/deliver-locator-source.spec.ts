@@ -1,68 +1,143 @@
+import { NextRequest } from 'next/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type * as MapConfigModule from '../src/delivery/map-config.ts';
+import type { ApiRead } from '../src/storefront/api.ts';
 
-// How the Deliver to modal's source and the policy see the map configuration (ADR-0048): the map
-// reaches the modal only with a live lookup and a token, and a malformed configuration reads as
-// off for the Content-Security-Policy.
+// Which street map the Deliver to modal and the page's policy get (ADR-0048, ADR-0080): the token an
+// admin saved; the site's own only while none was ever saved; none after one was taken away or while
+// the API does not say. The policy and the page always agree.
 
+const OWN = { token: `pk.own-${'o'.repeat(30)}`, style: 'mapbox://styles/mapbox/streets-v12' };
+const SAVED = { token: `pk.saved-${'s'.repeat(30)}`, style: 'mapbox://styles/a/b' };
+const API = {
+  apiBaseUrl: 'https://api.shop.example',
+  hosts: [{ origin: 'https://shop.example', host: 'shop.example', marketId: 'AU' }],
+  clientAddressKey: null,
+};
 const state = vi.hoisted(() => ({
   live: true,
-  map: null as { token: string; style: string } | null,
+  api: true,
+  answer: { kind: 'failed' } as ApiRead<unknown>,
+  options: [] as unknown[],
 }));
 
-vi.mock('next/headers', () => ({ headers: () => Promise.resolve(new Headers()) }));
+vi.mock('next/headers', () => ({
+  headers: () => Promise.resolve(new Headers({ host: 'shop.example' })),
+}));
+vi.mock('next-intl/server', () => ({
+  getLocale: () => Promise.resolve('en'),
+  getTranslations: () => Promise.resolve(() => ''),
+}));
 vi.mock('../src/delivery/places-server.ts', () => ({
   placesDeps: () => ({}),
   lookupIsLive: () => state.live,
 }));
-vi.mock('../src/delivery/map-config.ts', async (actual) => ({
-  ...(await actual<typeof MapConfigModule>()),
-  mapConfig: () => state.map,
+vi.mock('../src/storefront/config.ts', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  storefrontApiConfig: () => (state.api ? API : null),
 }));
-
-const MAP = { token: 'pk.eyJ1IjoibW9uZGFwYWMifQ.not-a-real-token', style: 'mapbox://styles/a/b' };
-
-describe('the Deliver to source', () => {
-  beforeEach(() => {
-    state.live = true;
-    state.map = null;
-  });
-
-  it('hands the map to the modal only with a live lookup and a token', async () => {
-    const { loadDeliveryLocator } = await import('../src/storefront/source.ts');
-    state.map = MAP;
-    expect((await loadDeliveryLocator()).map).toEqual(MAP);
-    state.map = null;
-    expect((await loadDeliveryLocator()).map).toBeUndefined();
-    state.live = false;
-    state.map = MAP;
-    expect((await loadDeliveryLocator()).map).toBeUndefined();
-  });
+vi.mock('../src/storefront/api.ts', async (importOriginal) => {
+  const answer = (path: string, options: unknown) => {
+    if (path !== 'shipping/map-key') return Promise.resolve({ kind: 'failed' });
+    state.options.push(options);
+    return Promise.resolve(state.answer);
+  };
+  return {
+    ...(await importOriginal<object>()),
+    apiGet: (path: string, options: unknown) => answer(path, options),
+    apiGetWith: (
+      _config: unknown,
+      _headers: unknown,
+      path: string,
+      _now: unknown,
+      options: unknown,
+    ) => answer(path, options),
+  };
 });
 
-describe('the policy switch', () => {
-  afterEach(() => {
-    vi.unstubAllEnvs();
-    vi.resetModules();
+/** The map the modal gets, and whether the policy of the page reaches Mapbox. */
+async function maps(headers: Record<string, string> = {}) {
+  const { loadDeliveryLocator } = await import('../src/storefront/source.ts');
+  const { proxy } = await import('../proxy.ts');
+  const response = await proxy(new NextRequest('http://shop.example/', { headers }));
+  const policy = response.headers.get('content-security-policy') ?? '';
+  return [(await loadDeliveryLocator()).map ?? null, policy.includes('https://api.mapbox.com')];
+}
+
+beforeEach(() => {
+  vi.resetModules();
+  Object.assign(state, { live: true, api: true, options: [] });
+  vi.stubEnv('MAPBOX_MAP_TOKEN', OWN.token);
+  vi.stubEnv('MAPBOX_MAP_STYLE', '');
+  vi.stubEnv('MAPBOX_SEARCH_TOKEN', '');
+});
+afterEach(() => vi.unstubAllEnvs());
+
+describe('the street map of the Deliver to modal', () => {
+  const panel = (more: object = {}) => ({
+    kind: 'ok' as const,
+    body: { state: 'panel', ...SAVED, ...more },
+  });
+  const ok = (state: string) => ({
+    kind: 'ok' as const,
+    body: { state, token: null, style: null },
   });
 
-  async function fresh() {
-    vi.resetModules();
-    vi.doUnmock('../src/delivery/map-config.ts');
-    return import('../src/delivery/map-config.ts');
-  }
+  it.each<[string, ApiRead<unknown>, object | null]>([
+    ['the saved token', panel(), SAVED],
+    ["the site's own token while none was ever saved", ok('server'), OWN],
+    ['none after the token was taken away', ok('off'), null],
+    ['none for a state it does not know', ok('later'), null],
+    ['none while the API does not answer', { kind: 'failed' }, null],
+    ['none for an answer without a body', { kind: 'ok', body: null }, null],
+    ['none for a secret token', panel({ token: `sk.${'s'.repeat(40)}` }), null],
+    ['none for an answer without a token', panel({ token: null }), null],
+    ['none for a style that is not one', panel({ style: 'https://evil.example/' }), null],
+  ])('is %s', async (_name, answer, map) => {
+    state.answer = answer;
+    expect(await maps()).toEqual([map, map !== null]);
+  });
 
-  it('is off without a token and on with a valid one', async () => {
+  it('never sends the token of the address search to a browser, and does not log it', async () => {
+    vi.stubEnv('MAPBOX_SEARCH_TOKEN', SAVED.token);
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    state.answer = panel();
+    expect(await maps()).toEqual([null, false]);
+    expect(JSON.stringify(log.mock.calls)).toContain('storefront.map-key.refused');
+    expect(JSON.stringify(log.mock.calls)).not.toContain(SAVED.token);
+    log.mockRestore();
+  });
+
+  it('is off, and the policy strict, without a token of either', async () => {
     vi.stubEnv('MAPBOX_MAP_TOKEN', '');
-    expect((await fresh()).mapIsOn()).toBe(false);
-    vi.stubEnv('MAPBOX_MAP_TOKEN', MAP.token);
-    expect((await fresh()).mapIsOn()).toBe(true);
+    state.answer = ok('server');
+    expect(await maps()).toEqual([null, false]);
+    vi.resetModules();
+    vi.stubEnv('MAPBOX_MAP_TOKEN', 'sk.eyJ1Ijoic2VjcmV0In0.abcdefghijklmnop');
+    expect(await maps()).toEqual([null, false]);
   });
 
-  it('reads a malformed configuration as off, so the policy stays strict', async () => {
-    vi.stubEnv('MAPBOX_MAP_TOKEN', 'sk.eyJ1Ijoic2VjcmV0In0.abcdefghijklmnop');
-    const config = await fresh();
-    expect(() => config.mapConfig()).toThrow(/never sk/);
-    expect(config.mapIsOn()).toBe(false);
+  it("is the site's own without an API", async () => {
+    state.api = false;
+    expect(await maps()).toEqual([OWN, true]);
+    expect(state.options).toEqual([]);
+  });
+
+  it('is not handed out without a live address lookup', async () => {
+    state.answer = panel();
+    state.live = false;
+    expect((await maps())[0]).toBeNull();
+  });
+
+  it('shares one short read, also a failed one, and asks nothing for a prefetch', async () => {
+    state.answer = { kind: 'failed' };
+    await maps();
+    for (const options of state.options) {
+      const { share } = options as { share: (answer: ApiRead<unknown>) => boolean };
+      expect(share({ kind: 'failed' })).toBe(true);
+      expect(options).toMatchObject({ timeoutMs: expect.any(Number) as number });
+    }
+    state.options = [];
+    await maps({ 'next-router-prefetch': '1' });
+    expect(state.options).toHaveLength(1);
   });
 });

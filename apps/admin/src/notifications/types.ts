@@ -173,7 +173,7 @@ export interface AdminNoticeParams {
    * admin.push-delivery-failing (with `reason`): the push service that takes no notifications;
    * admin.connection-changed (with `action`): the outside service.
    */
-  readonly service?: PushService | 'abn-lookup';
+  readonly service?: PushService | 'abn-lookup' | 'mapbox-maps';
   /** admin.page-schedule-alert: the page (its editor's address). */
   readonly pageId?: string;
   /** admin.slider-alert (with `alert`): the slider that needs you (its editor's address). */

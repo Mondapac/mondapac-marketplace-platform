@@ -270,7 +270,7 @@ export const AI_IN_HOUSE_ROLLBACK_REASON_CODES = ['errors', 'guard'] as const;
  */
 export const ADMIN_CONNECTION_CHANGED = 'admin.connection-changed';
 /** settings' codes; settings' connections.spec checks they match its event. */
-export const CONNECTION_SERVICE_CODES = ['abn-lookup'] as const;
+export const CONNECTION_SERVICE_CODES = ['abn-lookup', 'mapbox-maps'] as const;
 export const CONNECTION_ACTION_CODES = [
   'saved',
   'replaced',

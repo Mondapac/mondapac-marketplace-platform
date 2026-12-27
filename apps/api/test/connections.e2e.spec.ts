@@ -22,6 +22,7 @@ import {
 } from '../src/platform/connections/connection-check';
 import { CONNECTION_STORE } from '../src/platform/connections/connection-store';
 import { CONNECTIONS, type Connections } from '../src/platform/connections/connections';
+import { MarketRegistry } from '../src/platform/market-config/market-registry';
 import { PLATFORM_TENANT_ID } from '../src/platform/market-context/tenant';
 import { UNIT_OF_WORK, type UnitOfWork } from '../src/platform/unit-of-work/unit-of-work';
 import { fakeHashOf, IdentityFakes } from './support/identity-fakes';
@@ -67,6 +68,9 @@ describe.each(TEST_MARKETS)('connections over HTTP in market %s', (code) => {
   let asked: (string | null)[];
   let register: 'working' | 'refused' | 'down';
   const outside: ConnectionFetch = (url) => {
+    if (url.startsWith('https://api.mapbox.com/tokens/v2?')) {
+      return Promise.resolve(new Response('{"code":"TokenValid"}'));
+    }
     asked.push(new URL(url).searchParams.get('guid'));
     // An error of the client can quote the address, and the address holds the key.
     if (register === 'down') return Promise.reject(new Error(`no route to ${url}`));
@@ -101,6 +105,8 @@ describe.each(TEST_MARKETS)('connections over HTTP in market %s', (code) => {
       panelOrigins: true,
       env: {
         NODE_ENV: 'test',
+        // One Market: a service for the whole site cannot be saved where two share it.
+        HOSTED_MARKETS: code,
         CONNECTION_KEY_WRAPPER: 'file',
         CONNECTION_KEY_FILE: keyFile,
       },
@@ -239,6 +245,7 @@ describe.each(TEST_MARKETS)('connections over HTTP in market %s', (code) => {
           fields: [{ code: 'guid', kind: 'secret', hint: '89cd', value: null, optional: false }],
           restorableUntil: START.add({ hours: 24 }).toString(),
         },
+        { service: 'mapbox-maps', source: 'none' },
       ],
     });
     // A test of the key in use, a refused key, and a service that is down.
@@ -308,6 +315,69 @@ describe.each(TEST_MARKETS)('connections over HTTP in market %s', (code) => {
         expect([place, text.includes(secret)]).toEqual([place, false]);
       }
     }
+  });
+
+  it('gives the site and the panel their own public map token, and none once it is taken away', async () => {
+    const { headers, session } = sessionOf(ADMIN, 4);
+    const [site, panel] = [`pk.site-${'s'.repeat(30)}`, `pk.panel-${'p'.repeat(30)}`];
+    // The site's server asks without a session.
+    const maps = async () => {
+      const get = (at: string, more: Record<string, string>) =>
+        request(app.getHttpServer())
+          .get(at)
+          .set({ 'x-market-id': code, ...more });
+      const forSite = await get('/shipping/map-key', {});
+      expect([forSite.status, forSite.headers['cache-control']]).toEqual([200, 'no-store']);
+      const admin = { ...panelHeaders(code, 'admin'), cookie: headers.cookie! };
+      const forPanel = await get('/dashboard/admin/seller-map/street-map', admin);
+      expect([forPanel.status, forPanel.headers['cache-control']]).toEqual([200, 'no-store']);
+      return [forSite.body, forPanel.body] as unknown[];
+    };
+    const none = { token: null, style: null };
+    const noStyles = { token: null, lightStyle: null, darkStyle: null };
+    const drawn = app.get(MarketRegistry).get(marketOf().marketId).sellerMap?.mapboxEnabled;
+    // Nothing was ever saved: each uses what its own server holds.
+    expect(await maps()).toEqual([
+      { state: 'server', ...none },
+      { state: drawn ? 'server' : 'off', ...noStyles },
+    ]);
+
+    const values = { 'site-token': site, 'panel-token': panel };
+    for (const secret of [`sk.${'s'.repeat(40)}`, `pk.${'s'.repeat(30)} x`]) {
+      const wrong = { values: { ...values, 'site-token': secret }, expectedVersion: 0 };
+      const refused = await call('post', '/mapbox-maps/drafts', headers, wrong);
+      expect([refused.status, refused.text.includes(secret)]).toEqual([400, false]);
+    }
+    const drafted = await call('post', '/mapbox-maps/drafts', headers, {
+      values,
+      expectedVersion: 0,
+    });
+    expect(drafted.status).toBe(201);
+    const draft = drafted.body as { id: string; subject: string };
+    prove(session, draft.subject);
+    expect((await call('post', `/drafts/${draft.id}/apply`, headers)).status).toBe(200);
+    expect(await maps()).toEqual([
+      { state: 'panel', token: site, style: 'mapbox://styles/mapbox/streets-v12' },
+      drawn
+        ? {
+            ...{ state: 'panel', token: panel },
+            lightStyle: 'mapbox://styles/mapbox/light-v11',
+            darkStyle: 'mapbox://styles/mapbox/dark-v11',
+          }
+        : { state: 'off', ...noStyles },
+    ]);
+
+    const page = await call('get', '', headers);
+    const [, row] = (page.body as { services: { subjects: { leaked: string } }[] }).services;
+    prove(session, row!.subjects.leaked);
+    const leaked = await call('post', '/mapbox-maps/leaked', headers, { expectedVersion: 1 });
+    expect(leaked.status).toBe(200);
+    expect(await maps()).toEqual([
+      { state: 'off', ...none },
+      { state: 'off', ...noStyles },
+    ]);
+    const written = inspect([logLines, fakes.audits, fakes.events], { depth: 20 });
+    expect([written.includes(site), written.includes(panel)]).toEqual([false, false]);
   });
 
   it('asks for a session, the CSRF token and the protected permission', async () => {

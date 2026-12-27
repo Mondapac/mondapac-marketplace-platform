@@ -4,8 +4,8 @@ import {
   DEFAULT_LIGHT_STYLE,
   MAP_WORKER_PATH,
   SELLER_MAP_PATH,
+  isStreetMapPath,
   parseSellerMapConfig,
-  reachesMapbox,
 } from './seller-map-config.ts';
 
 const TOKEN = `pk.${'a'.repeat(40)}`;
@@ -49,10 +49,8 @@ describe('the Mapbox configuration of the seller map', () => {
     }
   });
 
-  it('opens Mapbox for the exact page and the worker alone, and only with a valid token', () => {
-    const on = { PANEL_MAPBOX_TOKEN: TOKEN };
-    expect(reachesMapbox(SELLER_MAP_PATH, on)).toBe(true);
-    expect(reachesMapbox(MAP_WORKER_PATH, on)).toBe(true);
+  it('may open Mapbox for the exact page and the worker alone', () => {
+    expect([SELLER_MAP_PATH, MAP_WORKER_PATH].every(isStreetMapPath)).toBe(true);
     for (const path of [
       '/',
       '/analytics',
@@ -63,11 +61,7 @@ describe('the Mapbox configuration of the seller map', () => {
       '/vendor/other.js',
       '/sellers',
     ]) {
-      expect(reachesMapbox(path, on)).toBe(false);
+      expect(isStreetMapPath(path)).toBe(false);
     }
-    expect(reachesMapbox(SELLER_MAP_PATH, {})).toBe(false);
-    expect(reachesMapbox(SELLER_MAP_PATH, { PANEL_MAPBOX_TOKEN: `sk.${'a'.repeat(40)}` })).toBe(
-      false,
-    );
   });
 });

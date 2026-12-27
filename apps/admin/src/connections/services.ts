@@ -18,6 +18,10 @@ export const CONNECTION_SERVICES = [
     switchHref: '/settings/seller-sign-up#setting-seller-register-lookup',
     providerUrl: 'https://abr.business.gov.au/Tools/WebServices',
   },
+  {
+    code: 'mapbox-maps',
+    providerUrl: 'https://console.mapbox.com/account/access-tokens/',
+  },
 ] as const satisfies readonly ConnectionServiceInfo[];
 
 export const connectionService = (code: string): ConnectionServiceInfo | undefined =>
