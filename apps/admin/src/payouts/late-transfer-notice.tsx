@@ -28,14 +28,15 @@ export function LateTransferNotice({
   };
   return (
     <Banner tone="attention" title={t('title')}>
-      <div className="flex flex-col gap-1">
+      <div className="mt-1 flex flex-col gap-1">
         <p>{t('arrived', arrived)}</p>
-        {all ? null : <p>{t('kept-back')}</p>}
+        {all ? null : <p>{t(late.accountUnderReview ? 'account-changed' : 'kept-back')}</p>}
+        {all && late.accountUnderReview ? <p>{t('account-changed-returned')}</p> : null}
         {returned === 0n ? null : (
           <p>{all ? t('returned-all') : t('returned', { amount: money(late.returned) })}</p>
         )}
-        {BigInt(late.owedToSeller.amountMinor) === 0n ? null : (
-          <p>{t('owed', { amount: money(late.owedToSeller) })}</p>
+        {BigInt(late.sellerCredit.amountMinor) === 0n ? null : (
+          <p>{t('owed', { amount: money(late.sellerCredit) })}</p>
         )}
       </div>
     </Banner>

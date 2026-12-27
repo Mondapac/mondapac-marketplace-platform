@@ -135,8 +135,11 @@ async function postLate(
       postedAt: now,
     };
     await alert(deps, context, payout.sellerId, 'transfer-after-abandon');
-    if (accountChanged) await holdForReview(deps, context, payout.sellerId, transfer.id, now);
     posted = true;
+  }
+  // Also when the change became known only after the transfer was posted, while money is still out.
+  if (accountChanged && (posted || transfer.reversed < late.amount)) {
+    await holdForReview(deps, context, payout.sellerId, transfer.id, now);
   }
   const returned = transfer.reversed - late.returned;
   if (returned > 0n) {
@@ -238,8 +241,16 @@ export interface LateTransferView {
   readonly postedAt: Temporal.Instant;
   /** What Stripe took back of it. */
   readonly returned: MoneyView;
-  /** Of what was taken back, what payouts had already kept back: the platform owes it to the seller. */
-  readonly owedToSeller: MoneyView;
+  /**
+   * What the platform owes this seller in total, because payouts kept back more than the seller
+   * owes now. One figure for the seller, not for this transfer; zero while none of it was taken back.
+   */
+  readonly sellerCredit: MoneyView;
+  /**
+   * The seller's payout account changed after this transfer was asked for, and the hold placed for
+   * that is still active: the money may not have reached the seller.
+   */
+  readonly accountUnderReview: boolean;
 }
 
 /** Reads the late transfer of a payout inside the caller's open unit; null when there is none. */
@@ -252,11 +263,13 @@ export async function viewLateTransfer(
   const late = await deps.payouts.findLateTransfer(market, payout.id);
   if (late === null) return null;
   const credit = late.returned > 0n ? await creditOf(deps, market, payout) : 0n;
+  const holds = await deps.holds.listBySource(market, 'admin-review', late.transferExecutionId);
   const { currency } = payout;
   return {
     amount: { amountMinor: late.amount, currency },
     postedAt: late.postedAt,
     returned: { amountMinor: late.returned, currency },
-    owedToSeller: { amountMinor: credit < late.returned ? credit : late.returned, currency },
+    sellerCredit: { amountMinor: credit, currency },
+    accountUnderReview: holds.some((hold) => hold.releasedAt === null),
   };
 }

@@ -41,6 +41,9 @@ const ALL = [
   'detail',
   'filters-open',
   'chips',
+  'late',
+  'late-account',
+  'late-credit',
 ];
 // ONLY=filters-open,chips retakes just those states; WIDTHS=1280,375 just those widths.
 const only = process.env.ONLY ? process.env.ONLY.split(',') : ALL.slice(0, 7);
@@ -60,7 +63,7 @@ for (const scheme of ['light', 'dark']) {
         deviceScaleFactor: 2,
       });
       const page = await ctx.newPage();
-      await page.goto(`http://127.0.0.1:${port}/${name === 'detail' ? '?detail' : ''}`);
+      await page.goto(`http://127.0.0.1:${port}/${/^(detail|late)/.test(name) ? `?${name}` : ''}`);
       await page.evaluate(
         (s) => globalThis.document.documentElement.setAttribute('data-theme', s),
         scheme,

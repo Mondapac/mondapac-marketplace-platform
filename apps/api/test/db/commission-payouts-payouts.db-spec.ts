@@ -583,26 +583,47 @@ describe.each(TEST_MARKETS)('payouts in market %s (database)', (code) => {
       );
     });
 
-    it('puts two returns at the same time one after the other, within the transfer', async () => {
+    it('counts a transfer once, late or settled, in either order', async () => {
+      const transfer = randomUUID();
+      expect(await post(await lost(), { transfer_execution_id: transfer })).toBe('allowed');
+      const second = await sent();
+      const holds = moveTo(second, 'instructed', at(1), { transferExecutionId: transfer });
+      await change(second, holds);
+      await expect(change(holds, moveTo(holds, 'paid', at(2)))).rejects.toThrow();
+      expect(await journal(second.id)).toHaveLength(1);
+    });
+
+    it('makes a second return wait for the first, and counts it', async () => {
       const payout = await lost();
       const transfer = randomUUID();
       await post(payout, { transfer_execution_id: transfer });
-      const back = (seq: number) => ({
+      const back = (seq: number, amount: number) => ({
         kind: 'late-transfer-returned',
         seq,
-        receivable_minor: -10000,
-        cash_minor: 10000,
+        receivable_minor: -amount,
+        cash_minor: amount,
         transfer_execution_id: transfer,
       });
       const second = new Client({ connectionString: payoutRunTestDatabaseUrl() });
       await second.connect();
       try {
+        const pid = (await second.query<{ pid: number }>('SELECT pg_backend_pid() AS pid')).rows[0]!
+          .pid;
         await sql.query('BEGIN');
-        expect(await post(payout, back(1))).toBe('allowed');
-        const waiting = post(payout, back(2), second);
+        expect(await post(payout, back(1, 10000))).toBe('allowed');
+        const waiting = post(payout, back(2, 8000), second);
+        const blocked = async () =>
+          (
+            await owner.query<{ blocked: boolean }>(
+              'SELECT cardinality(pg_blocking_pids($1)) > 0 AS blocked',
+              [pid],
+            )
+          ).rows[0]!.blocked;
+        while (!(await blocked())) await new Promise((resolve) => setTimeout(resolve, 10));
         await sql.query('COMMIT');
-        // It sees the first one: 20,000 is more than the 18,000 that arrived.
-        expect(await waiting).toBe(RESTRICT);
+        // Without the wait it would not see the first one and be refused as out of turn.
+        expect(await waiting).toBe('allowed');
+        expect(await post(payout, back(3, 1))).toBe(RESTRICT);
       } finally {
         await second.end();
       }

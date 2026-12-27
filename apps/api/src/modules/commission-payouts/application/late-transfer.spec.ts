@@ -260,7 +260,7 @@ describe.each([['AU'], ['ZZ']] as const)('a late transfer in market %s', (code) 
     expect(await deliver()).toEqual(ok('unchanged'));
     expect(await late()).toMatchObject({ returned: AMOUNT, returns: 2 });
     expect(reasons()).toEqual(['transfer-after-abandon']);
-    expect(await view()).toMatchObject({ returned: amount(AMOUNT), owedToSeller: amount(0n) });
+    expect(await view()).toMatchObject({ returned: amount(AMOUNT), sellerCredit: amount(0n) });
 
     await run();
     expect(others()).toMatchObject([{ gross: AMOUNT, netted: 0n, transfer: AMOUNT }]);
@@ -284,7 +284,8 @@ describe.each([['AU'], ['ZZ']] as const)('a late transfer in market %s', (code) 
       amount: amount(AMOUNT),
       postedAt: (await late())!.postedAt,
       returned: amount(15_000n),
-      owedToSeller: amount(15_000n),
+      sellerCredit: amount(15_000n),
+      accountUnderReview: false,
     });
   });
 
@@ -300,8 +301,32 @@ describe.each([['AU'], ['ZZ']] as const)('a late transfer in market %s', (code) 
     expect(entries).toMatchObject([
       { action: 'commission-payouts.payout-hold.place', after: { reason: 'admin-review' } },
     ]);
+    expect((await view())!.accountUnderReview).toBe(true);
     await run();
     expect(others()).toHaveLength(0);
+  });
+
+  it('places the hold also when the account change is known only at a later event, and once', async () => {
+    const held = async () =>
+      (await stores.holds.listForSeller(market, SELLER, { activeOnly: false, limit: 9 })).length;
+    paymentsHolds();
+    await deliver();
+    expect(await held()).toBe(0);
+    payments.accountChanges.set(SELLER, T0.add({ hours: 1 }));
+    await deliver();
+    await deliver();
+    expect(await held()).toBe(1);
+  });
+
+  it('places no hold for a later account change once all of the transfer was taken back', async () => {
+    paymentsHolds();
+    await deliver();
+    payments.accountChanges.set(SELLER, T0.add({ hours: 1 }));
+    paymentsHolds({ reversedMinor: AMOUNT });
+    await deliver();
+    expect(
+      await stores.holds.listForSeller(market, SELLER, { activeOnly: false, limit: 9 }),
+    ).toHaveLength(0);
   });
 
   it('voids an approved payout whose amount the late transfer changed, and plans it again', async () => {
@@ -320,6 +345,9 @@ describe.each([['AU'], ['ZZ']] as const)('a late transfer in market %s', (code) 
     await run();
     expect((await payouts.find(market, waiting.id))!.state).toBe('voided');
     expect(payments.instructed).toHaveLength(0);
+    clock.advance(Temporal.Duration.from({ hours: 24 * 7 }));
+    await run();
+    expect(others()[1]).toMatchObject({ gross: 29_000n, netted: AMOUNT, transfer: 9000n });
   });
 
   it('takes a part of a split payout like any other payout', async () => {

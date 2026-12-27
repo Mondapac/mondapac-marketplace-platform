@@ -5,10 +5,11 @@ import '../../app/globals.css';
 import { PayoutDetailView } from '../../src/payouts/payout-detail.tsx';
 import { PayoutsList } from '../../src/payouts/payouts-list.tsx';
 import { StepUpProvider } from '../../src/step-up/step-up.tsx';
-import { splitPayout } from './api-stub.ts';
+import { latePayouts, splitPayout } from './api-stub.ts';
 
-// `?detail` shows one payout that goes in parts, otherwise the list.
-const detail = window.location.search === '?detail';
+// `?detail` shows one payout that goes in parts, `?late…` one whose transfer went out late, else the list.
+const { search } = window.location;
+const detail = search === '?detail' ? splitPayout : latePayouts[search];
 
 createRoot(document.getElementById('root')!).render(
   <NextIntlClientProvider locale="en-AU" messages={messages}>
@@ -16,7 +17,7 @@ createRoot(document.getElementById('root')!).render(
       <main className="mx-auto max-w-7xl p-4 md:p-6">
         {detail ? (
           <PayoutDetailView
-            initial={splitPayout}
+            initial={detail}
             zone="Australia/Brisbane"
             canApprove
             canOpenOrders

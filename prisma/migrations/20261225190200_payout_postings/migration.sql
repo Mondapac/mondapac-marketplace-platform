@@ -9,7 +9,9 @@
 -- seller after its payout ended as not sent, and money of it that Stripe took back.
 --
 -- One transaction. New payouts and changes of a payout wait while the stored payouts are read into
--- the journal (seconds: one row or two for each payout). Reads go on.
+-- the journal: one row or two for each payout, about 35 seconds for 500,000 paid ones (measured). A
+-- payout write that waits longer than the API's lock timeout fails and is tried again, so run this
+-- while no payout run is due. Reads go on.
 --
 -- RELEASE GATE: live seller payouts stay closed until every API and worker node runs the version of
 -- this migration. A node before it does not take a late transfer off the next payout.
@@ -244,12 +246,13 @@ END; $$;
 -- What a seller owes from late transfers, read with every payout plan; the rows are few.
 CREATE INDEX "payout_postings_market_id_seller_id_late_idx"
   ON "commission_payouts"."payout_postings" ("market_id", "seller_id")
-  INCLUDE ("receivable_minor")
+  INCLUDE ("currency", "receivable_minor")
   WHERE "kind" IN ('transfer-after-abandon', 'late-transfer-returned');
--- One late transfer is one debt, whatever payout it is posted to.
-CREATE UNIQUE INDEX "payout_postings_market_id_late_transfer_key"
+-- One transfer leaves the platform once: settled by the payout that holds it, or late for the one that
+-- was given up, never both and never twice.
+CREATE UNIQUE INDEX "payout_postings_market_id_transfer_execution_id_key"
   ON "commission_payouts"."payout_postings" ("market_id", "transfer_execution_id")
-  WHERE "kind" = 'transfer-after-abandon';
+  WHERE "kind" IN ('transfer-settled', 'transfer-after-abandon');
 
 -- Grants: a posting is added and read, never changed.
 GRANT SELECT, INSERT ON TABLE "commission_payouts"."payout_postings" TO "mondapac_app";

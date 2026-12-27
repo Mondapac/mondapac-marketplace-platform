@@ -83,8 +83,10 @@ export interface LateTransfer {
   readonly postedAt: string;
   /** What Stripe took back of it. */
   readonly returned: PayoutMoney;
-  /** What payouts had already kept back of the returned part: the platform owes it to the seller. */
-  readonly owedToSeller: PayoutMoney;
+  /** What the platform owes this seller in total because payouts kept back too much. */
+  readonly sellerCredit: PayoutMoney;
+  /** The payout account changed after the transfer was sent for, and the hold for that is active. */
+  readonly accountUnderReview: boolean;
 }
 
 export interface PayoutDetail extends PayoutRow {

@@ -546,7 +546,7 @@ describe('payout detail', () => {
   });
 
   it('says that a transfer arrived after the payout was stopped, and what happens with it', () => {
-    const late = (returned: string, owedToSeller: string) =>
+    const late = (returned: string, credit: string, accountUnderReview = false) =>
       detail({
         state: 'not-sent',
         outcomeCode: 'payout-unwound',
@@ -554,7 +554,8 @@ describe('payout detail', () => {
           amount: aud('31000'),
           postedAt: '2026-10-29T03:00:00.000Z',
           returned: aud(returned),
-          owedToSeller: aud(owedToSeller),
+          sellerCredit: aud(credit),
+          accountUnderReview,
         },
       });
     mount(detail());
@@ -563,21 +564,32 @@ describe('payout detail', () => {
 
     mount(late('0', '0'));
     expect(screen.getByText('The transfer arrived after this payout was stopped')).toBeTruthy();
-    expect(screen.getByText(/^\$310\.00 reached the seller's account/)).toBeTruthy();
-    expect(screen.getByText(/Do not reverse the transfer at Stripe/)).toBeTruthy();
+    expect(screen.getByText(/^\$310\.00 was sent after all/)).toBeTruthy();
+    expect(screen.getByText(/Do not reverse the transfer in Stripe/)).toBeTruthy();
     expect(screen.queryByText('Stopped before sending. Nothing was sent.')).toBeNull();
     expect(screen.queryByText(/^Stripe took/)).toBeNull();
     cleanup();
 
+    mount(late('0', '0', true));
+    expect(screen.getByText(/^The seller's payout account changed/)).toBeTruthy();
+    expect(screen.queryByText(/Do not reverse/)).toBeNull();
+    cleanup();
+
     mount(late('10000', '4000'));
     expect(screen.getByText(/^Stripe took back \$100\.00 of it/)).toBeTruthy();
-    expect(screen.getByText(/^\$40\.00 of it had already been taken off/)).toBeTruthy();
+    expect(screen.getByText(/^We owe this seller \$40\.00 in total/)).toBeTruthy();
     cleanup();
 
     mount(late('31000', '0'));
     expect(screen.getByText(/^Stripe took all of it back/)).toBeTruthy();
     expect(screen.queryByText(/Do not reverse/)).toBeNull();
-    expect(screen.queryByText(/We owe this/)).toBeNull();
+    expect(screen.queryByText(/^We owe this/)).toBeNull();
+    expect(screen.queryByText(/still on hold/)).toBeNull();
+    cleanup();
+
+    mount(late('31000', '0', true));
+    expect(screen.getByText(/^Stripe took all of it back/)).toBeTruthy();
+    expect(screen.getByText(/still on hold\. Check the account change/)).toBeTruthy();
   });
 
   it('reads the payout again after an approval and says so', async () => {

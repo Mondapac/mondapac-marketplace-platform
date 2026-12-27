@@ -126,15 +126,15 @@ Design: G2 section 3.6 (state machine), 4.5 to 4.7 (planning, gate, run), 11 (re
 2. (closed, accounting 0.4) `lastBankChangeAt` comes from payments; `bankChangeKnown` is false when
    payments does not answer or the admin may not see payout accounts.
 3. Readiness shown to the seller comes from the cursor's last evaluation.
-4. No payable / in-transit journal accounts, so no daily reconciliation yet. Before live money.
+4. (accounting 1.2) Payable, in-transit, receivable and cash of payouts are posted in `payout_postings`.
+   The daily check is accounting 1.3. Before live money.
 5. No approval expiry.
 6. (closed, accounting 0.4) A payout above `maxTransferAmount` goes in parts: see below.
 7. (closed) Dispute decisions and holds now take the cursor lock.
 8. (closed) A net increase after approval now voids the approved payout; after an item was taken
    (not approved) it is still ignored: the seller is paid less, never more.
-9. `transfer-after-abandon` posting is not built: a late transfer for a NOT_SENT payout is retried to
-   dead-letter and alerts. Before live money.
-10. NOT_SENT or VOIDED money is proposed again (by design); safe only with 9.
+9. (closed, accounting 1.2) A late transfer for a NOT_SENT payout is posted and kept back: see below.
+10. NOT_SENT or VOIDED money is proposed again (by design); safe since 9 is closed.
 11. Acting-as is tested on the helper and by the exact 401 in the e2e.
 12. Access check uses `sellers.sellingEligibility` per seller instead of `accessStatesForPayout` +
     `PayoutAccessMapping` (not built); the batch "any anomaly drops the batch" rule is applied
@@ -393,3 +393,15 @@ Every accounting list, badge and payout-run read was measured on large synthetic
 added, `dispute_cases (market_id, order_id)`: the seller filter, the store search and the order search
 of the Disputes list use it. The numbers, the indexes not added and the size at which to measure again:
 docs/design/data/commission-payouts.md 6.3.
+
+## Late transfers and the journal of payout money (accounting 1.2, 2026-12-27)
+
+Rules: docs/design/domain/commission-payouts.md 4.14; table: docs/design/data/commission-payouts.md 3.3a.
+
+- **Release:** run the migration while no payout run is due (it holds payout writes; 34.6 s for 500,000 payouts), then
+  every API and worker node, then the admin panel. The panel reads `lateTransfer`, which an older API does not send.
+- **Gates before live payouts to sellers:** every node on this version; a posted way to pay out a seller's credit;
+  the nightly check of accounting 1.3; dead-lettered transfer events replayed, never dropped.
+- **Alerts:** `transfer-after-abandon` (a late transfer was posted) and `seller-owed` (payouts kept back more than the
+  seller owes). They name the seller, not the payout: FE-20261227-payout-alert-names-payout.
+- A hold for a changed payout account is released by an admin on the seller's payouts, like any other hold.

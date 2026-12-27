@@ -192,9 +192,16 @@ export class LateTransferBody {
   @ApiProperty({
     type: MoneyBody,
     description:
-      'What payouts had already kept back of the part that was taken back: owed to the seller.',
+      'What the platform owes this seller in total because payouts kept back too much; one figure ' +
+      'for the seller, not for this transfer.',
   })
-  owedToSeller!: MoneyBody;
+  sellerCredit!: MoneyBody;
+  @ApiProperty({
+    description:
+      'The payout account changed after this transfer was asked for, and the hold for that is ' +
+      'still active.',
+  })
+  accountUnderReview!: boolean;
 }
 
 export class PayoutDetailBody extends PayoutRowBody {
@@ -321,7 +328,8 @@ export const payoutDetailBody = (view: PayoutDetailView): PayoutDetailBody => ({
           amount: money(view.lateTransfer.amount),
           postedAt: instant(view.lateTransfer.postedAt),
           returned: money(view.lateTransfer.returned),
-          owedToSeller: money(view.lateTransfer.owedToSeller),
+          sellerCredit: money(view.lateTransfer.sellerCredit),
+          accountUnderReview: view.lateTransfer.accountUnderReview,
         },
   limits:
     view.limits === null

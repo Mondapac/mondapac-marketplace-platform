@@ -19667,12 +19667,14 @@
     "col": {},
     "late": {
       "title": "The transfer arrived after this payout was stopped",
-      "arrived": "{amount} reached the seller's account. We found out on {when}.",
-      "kept-back": "The seller now owes this money, and it is taken off the next payouts. Do not reverse the transfer at Stripe.",
-      "returned": "Stripe took back {amount} of it. The seller does not owe that part.",
+      "arrived": "{amount} was sent after all. We found out on {when}.",
+      "kept-back": "We get this money back by taking it off the seller's payouts. Do not reverse the transfer in Stripe.",
+      "account-changed": "The seller's payout account changed after we asked for this transfer, so all payouts to this seller are on hold. Find out who got the money before you release the hold. After the release, the money is taken off the seller's payouts.",
+      "account-changed-returned": "The seller's payout account changed after we asked for this transfer, so all payouts to this seller are still on hold. Check the account change before you release the hold.",
+      "returned": "Stripe took back {amount} of it. We do not take that part off the seller's payouts.",
       "returned-all": "Stripe took all of it back, so the seller owes nothing for it.",
-      "owed": "{amount} of it had already been taken off a payout. We owe this to the seller, and it is not paid automatically.",
-      "outcome": "Stopped before sending, but the transfer arrived later."
+      "owed": "We owe this seller {amount} in total, not only for this payout, because payouts kept back too much. Do not pay it by hand: it is set against anything the seller owes later.",
+      "outcome": "Stopped as not sent, but the transfer went out after all."
     },
     "parts": {
       "title": "Parts of this payout",

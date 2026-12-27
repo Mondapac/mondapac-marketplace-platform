@@ -153,6 +153,23 @@ Unique **`journal_transactions_market_id_source_kind_source_id_kind_key`** (PD1:
 
 **Indexes:** `journal_entries_market_id_seller_id_account_idx (market_id, seller_id, account) INCLUDE (side, amount_minor) WHERE seller_id IS NOT NULL` (balances by aggregation; index-only); `journal_entries_market_id_seller_id_posted_at_id_idx (market_id, seller_id, posted_at, id) WHERE seller_id IS NOT NULL` (PAY-08 transactions, keyset); `journal_entries_market_id_seller_order_id_conditional_idx (market_id, seller_order_id) INCLUDE (side, amount_minor) WHERE account = 'seller-conditional'` (PD15 conditional per sub-order; not measured).
 
+### 3.3a `payout_postings` (accounting 1.2; D 4.2, 4.14; migration 20261225190200)
+
+The journal of payout money, as built. One row is one balanced posting; there is no header and no entry table, because only four accounts take part.
+
+| Column | Type | Rule |
+|---|---|---|
+| `market_id`, `payout_id`, `kind`, `seq` | | PK. `seq` is 1; only `late-transfer-returned` goes on (2, 3, …), without gaps |
+| `tenant_id`, `seller_id`, `currency` | | Copies of the payout; FK `(market_id, payout_id, seller_id, currency)` and the insert guard |
+| `payable_minor`, `in_transit_minor`, `receivable_minor`, `cash_minor` | `bigint` | Debit positive, credit negative; the sum is 0 (CHECK); each kind has its accounts and directions (CHECK) |
+| `transfer_execution_id` | `uuid` | payments' transfer (identifier, no FK); set exactly on `transfer-settled`, `transfer-after-abandon`, `late-transfer-returned` |
+| `posted_at` | `timestamptz` | For a state of the payout: the instant of that state |
+
+- **Who writes.** Triggers on `payouts` write the rows of its states, in the same statement (`payouts_write_posting`), so no code path moves a payout without its row. The application inserts only the two late kinds. Insert only: UPDATE, DELETE and TRUNCATE are refused for the owner too.
+- **The insert guard** compares every row with its payout (state, amounts, transfer) and locks the payout, so two returns of one transfer come one after the other. Returns never pass the transfer's amount.
+- **Not a balance.** The sum of `receivable_minor` is only what payouts and late transfers did to the seller's debt. Refunds and disputes are not posted yet, so what a seller owes is `settlementOf` (D 4.14), never this sum.
+- **Migration.** Fills the rows of stored payouts through the same guard: 34.6 s for 500,000 payouts (measured). Payout writes wait meanwhile and may hit the API's lock timeout, so run it while no payout run is due.
+
 ### 3.4 `commission_assessments` (W2; D 2.1, 3.3, 4.3; TX-data 10.2; PD5)
 
 | Column | Type | Null | Notes |
@@ -371,6 +388,7 @@ primary key. It holds the keyed hash of the bank account, never its number.
 | Approve (admin) | Payout version + approval columns → history |
 | Instruct result / reconcile / abandon | Payout version → items freed (`not-sent`, `failed`) → transaction (`payout-unwound`) |
 | `transfer-executed` | Payout version → items `paid` → `transfer-settled` → statement job later |
+| Late transfer (D 4.14) | **Cursor** → payout (`FOR NO KEY UPDATE`, taken by the insert guard) → posting → hold |
 | Attribution / recovery | Cursor → attribution or action row → transaction |
 
 **The cursor replaces `serializable` (11.1 L15).** Every unit that can block a seller's money (hold placement) and the payout unit lock the same row first. Under READ COMMITTED a statement after the lock sees every committed hold: if the hold unit commits first, the payout unit's re-read sees the hold; if the payout unit locks first, the hold unit waits and then finds the payout `instructing`, the case D 3.5 already describes ("it left; the alert says so"). This is the same outcome `serializable` would give, without retries on serialization failures, and it matches D 4.7's residual window exactly (Hassan Q-S2).
@@ -381,6 +399,7 @@ primary key. It holds the keyed hash of the bank account, never its number.
 |---|---|
 | Journal balanced, insert-only; no posting twice | Deferred trigger + header count + `reject_mutation` + grants; unique source key (3.3, measured) |
 | No unit or fee portion assessed twice; rate copy = the record | EXCLUDEs and uniques; rate FK (3.4, measured) |
+| Every movement of payout money has one balanced posting; one transfer leaves the platform once (settled or late) | Triggers on `payouts`, insert guard, CHECKs, partial unique (3.3a, tested) |
 | No part of an assessment reversed twice; reversals ≤ originals; counters true | EXCLUDEs, CHECKs, reversal FK, deferred trigger (3.5, measured) |
 | Rates and terms: no overlap, forward-only, bounds, never edited | EXCLUDE, CHECKs, guard, column grant (3.2, measured) |
 | `eligible_at` only earlier; hold ≥ 7 frozen | Guard trigger + anchor CHECK (3.6, measured) |
@@ -401,6 +420,7 @@ primary key. It holds the keyed hash of the bank account, never its number.
 | Market record never ended; no gap in the Market series | Scope is on the parent row | Use case |
 | Payout conditions 4 to 9 (readiness, second factor, business-id, access) | Other modules' facts | Payout run (D 4.6, 4.7) |
 | Recovery ≤ unreversed transfer and ≤ receivable | payments' and the journal's figures | `command-transfer-reversal` use case |
+| A late transfer happened and how much of it was taken back | payments' facts | `transferOf` in the use case; the database holds it within the payout's amount |
 | Item amount = Σ its assessment's share − unpaid reversals | Cross-table arithmetic | Repository + property test (D 13) |
 | `seller-payable` = Σ amounts of the seller's unpaid items (`unanchored`, `maturing`; `sale` and `recall`; Ali CP-R1) | Cross-table arithmetic between the journal and `settlement_items` | The `daily-reconciliation` job (D 11): per Market and seller, the `seller-payable` balance from `journal_entries` against `SUM(amount_minor)` of unpaid items, alert on any difference; query and plan in the slice 6 PR (specified, not measured; slice 6 migration) |
 | Postings follow D 4.2's debit/credit pattern per kind | A per-kind account matrix in SQL would duplicate `PostingFactory` | `PostingFactory` tests; the database proves balance only |
@@ -423,6 +443,8 @@ primary key. It holds the keyed hash of the bank account, never its number.
 | `reconcile-instructions`, approval list, worker pass | `payouts_market_id_open_idx` | — |
 | Daily reconciliation per account and day (PD15) | `journal_transactions_market_id_posted_at_idx` + the line key | — |
 | Conditional per sub-order (PD15) | `journal_entries_..._conditional_idx` | — |
+| Late transfers of one seller (each payout plan) | `payout_postings_market_id_seller_id_late_idx` (partial, `INCLUDE (currency, receivable_minor)`) | few rows |
+| One transfer leaves once (rule) | `payout_postings_market_id_transfer_execution_id_key` (partial unique) | — |
 | `retry-commission-tax` | `commission_assessments_..._awaiting_idx` | — |
 
 Index sizes at 3.1 × 10⁶ entries: heap 427 MB, balance index 118 MB, list index 172 MB, line key 208 MB.
@@ -480,7 +502,7 @@ Under platform.md 10.2: hand-written in each `migration.sql`, block `-- Grants (
 | `inbox` | `SELECT, INSERT` |
 | `commission_rate_series`, `payout_terms_series` | `SELECT, INSERT, UPDATE (version)` |
 | `commission_rate_records`, `payout_terms_records` | `SELECT, INSERT, UPDATE (valid_to, ended_at)` |
-| `journal_transactions`, `journal_entries`, `assessment_reversals`, `payout_items`, `payout_state_history`, `provider_fees`, `payout_statements`, `payout_statement_lines` | `SELECT, INSERT` |
+| `journal_transactions`, `journal_entries`, `assessment_reversals`, `payout_items`, `payout_state_history`, `provider_fees`, `payout_statements`, `payout_statement_lines`, `payout_postings` | `SELECT, INSERT` |
 | `commission_assessments` | `SELECT, INSERT, UPDATE (state, tax_rule_set_id, tax_rate, supplier_registered, legal_entity_registration_valid_from, tax_evaluated_at, commission_tax_minor, seller_share_minor, units_reversed, gross_reversed_minor, commission_reversed_minor, commission_tax_reversed_minor, seller_share_reversed_minor, version)` |
 | `settlement_items` | `SELECT, INSERT, UPDATE (amount_minor, state, anchor_at, eligible_at, hold_days_applied, terms_record_id, payout_id, version)` |
 | `payout_schedule_cursors` | `SELECT, INSERT, UPDATE (last_slot_at, next_slot_at, zone, updated_at, version)` |
