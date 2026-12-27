@@ -127,7 +127,7 @@ describe.each(TEST_MARKETS)('the Connections page in market %s', (code) => {
       'connections-abcd',
     );
     const actor = { ...context.actor, actingAs: { adminAccountId: TOM } };
-    return actingAs ? ({ ...context, actor } as CallContext) : context;
+    return actingAs ? { ...context, actor } : context;
   };
 
   let clock: FixedClock;
@@ -432,14 +432,14 @@ describe.each(TEST_MARKETS)('the Connections page in market %s', (code) => {
 
   it('takes the lock of the service before it reads what it decides on', async () => {
     const order: string[] = [];
-    const { lock, find } = store;
+    const [lock, find] = [store.lock.bind(store), store.find.bind(store)];
     jest.spyOn(store, 'lock').mockImplementation((...args) => {
       order.push(`lock ${args[1]}`);
-      return lock.apply(store, args);
+      return lock(...args);
     });
     jest.spyOn(store, 'find').mockImplementation((...args) => {
       order.push('find');
-      return find.apply(store, args);
+      return find(...args);
     });
     await save(1);
     // The first read is outside the unit that writes: only to open the set in force.
