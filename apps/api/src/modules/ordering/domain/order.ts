@@ -1,3 +1,4 @@
+import type { PlatformDiscountTax } from './discounts';
 import { Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketId, Money } from '@mondapac/shared-kernel';
 import type { BuyerFirst } from './buyer-first';
@@ -56,7 +57,7 @@ export interface OrderLine {
    * the seller's share lowers what the seller is paid for the line, the platform's share comes out
    * of the platform's commission. `discountAmount` = seller share + platform share, at most
    * `lineAmount`; all 0 on a line with no discount and on lines placed before discounts existed.
-   * The line's tax is the tax of `lineAmount - discountSellerShare` (ADR-0073, addendum).
+   * The line's tax is the tax of its `taxableLineAmount` under the order's `platformDiscountTax`.
    */
   readonly discountAmount: bigint;
   readonly discountSellerShare: bigint;
@@ -332,6 +333,11 @@ export interface OrderState {
    * built-in one (and on orders placed before tax was recorded).
    */
   readonly taxStrategyId: Id<'TaxStrategy'> | null;
+  /**
+   * The rule the tax was worked out under when the platform pays a discount on goods of the order,
+   * frozen at placement; absent without such a discount.
+   */
+  readonly platformDiscountTax?: PlatformDiscountTax;
   /**
    * The {@link ShipTo} sealed under the customer account's subject key, written once at
    * checkout; null on orders placed before the address was recorded. Erasing the account makes it

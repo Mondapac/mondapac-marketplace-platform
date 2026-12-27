@@ -141,8 +141,9 @@ export function DisputeRateCard({ source, allowed }: CardProps) {
     icon: 'shield-check' as const,
     tile: 'slate' as const,
     scope: t('disputes.scope'),
-    // The key that shows the figure also opens the list.
-    href: '/disputes',
+    // The key that shows the figure also opens the list. Its views go by stage, not by the report's
+    // period, so the link opens every case and not only those that wait for evidence.
+    href: '/disputes?view=all',
   };
   return (
     <Slot

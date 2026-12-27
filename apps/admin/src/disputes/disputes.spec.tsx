@@ -10,7 +10,7 @@ import { callApi } from '../api/client.ts';
 import { StepUpProvider } from '../step-up/step-up.tsx';
 import { DisputeDetailView } from './dispute-detail.tsx';
 import { evidenceDue, reasonText } from './evidence.ts';
-import { STRIPE_DASHBOARD_DISPUTES, type DisputeDetail } from './types.ts';
+import { type DisputeDetail } from './types.ts';
 import { expectToast } from '../../test/toast-spy.ts';
 
 const call = vi.mocked(callApi);
@@ -122,6 +122,16 @@ describe('evidence deadline', () => {
 });
 
 describe('dispute detail', () => {
+  it('opens the case in the mode of Stripe the server names, never a guess of the browser', () => {
+    const href = () =>
+      screen.getByRole('link', { name: /Open in Stripe Dashboard/ }).getAttribute('href');
+    mountDetail(detail({ providerMode: 'live' }));
+    expect(href()).toBe('https://dashboard.stripe.com/disputes/dp_1ABC');
+    cleanup();
+    mountDetail(detail({ providerMode: 'test' }));
+    expect(href()).toBe('https://dashboard.stripe.com/test/disputes/dp_1ABC');
+  });
+
   it('shows the summary, the Stripe link, the seller part and the timeline', () => {
     mountDetail(detail());
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
@@ -129,7 +139,6 @@ describe('dispute detail', () => {
     expect(screen.getByText('$125.00')).toBeTruthy();
     expect(screen.getByText('Taken by bank')).toBeTruthy();
     const link = screen.getByRole('link', { name: /Open in Stripe Dashboard/ });
-    expect(link.getAttribute('href')).toBe(`${STRIPE_DASHBOARD_DISPUTES}dp_1ABC`);
     expect(link.getAttribute('href')).toBe('https://dashboard.stripe.com/test/disputes/dp_1ABC');
     expect(link.getAttribute('target')).toBe('_blank');
     expect(link.getAttribute('rel')).toBe('noopener noreferrer');

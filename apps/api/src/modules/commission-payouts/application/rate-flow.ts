@@ -286,6 +286,8 @@ export async function readCommissionRates(
   }
   const settings = deps.policy.settings(context.market);
   if (settings === null) return err({ code: 'commission-payouts.rate-unavailable' });
+  // Without the answer the normal rate counts: a fault never keeps a buyer from paying.
+  const rewardsOpen = await deps.policy.rewardsOpen(context).catch(() => false);
   return deps.unitOfWork.run<CommissionRateMap, RatesFailure>(
     context.market,
     async () => {
@@ -303,9 +305,7 @@ export async function readCommissionRates(
           : null;
       const own = ids.length === 0 ? [] : await deps.rates.findMany(context.market, ids);
       const bySeller = new Map(own.map((row) => [row.sellerId, row.rateBps]));
-      const live = settings.rewardsAllowed
-        ? await deps.rewards.liveOf(context.market, ids, now)
-        : [];
+      const live = rewardsOpen ? await deps.rewards.liveOf(context.market, ids, now) : [];
       return ok(
         new Map(
           ids.map((id): [Id<'Seller'>, CommissionRate] => {

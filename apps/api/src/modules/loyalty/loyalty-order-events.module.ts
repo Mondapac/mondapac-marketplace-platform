@@ -4,7 +4,6 @@ import { USE_CASE_GATE, type UseCaseGate } from '../../platform/authz';
 import { CLOCK } from '../../platform/clock/clock.module';
 import { registerSubscriptionsFrom } from '../../platform/events/event-subscriptions';
 import { ID_GENERATOR } from '../../platform/ids/ids.module';
-import { MarketRegistry } from '../../platform/market-config/market-registry';
 import { registerJobsFrom } from '../../platform/scheduler/job-registry';
 import { UNIT_OF_WORK, type UnitOfWork } from '../../platform/unit-of-work/unit-of-work';
 import {
@@ -38,7 +37,7 @@ import { EarnOrderPoints } from './application/use-cases/earn-order-points.use-c
 import { SettleDuePoints } from './application/use-cases/settle-due-points.use-case';
 import { SettleOrderPoints } from './application/use-cases/settle-order-points.use-case';
 import { SweepPoints } from './application/use-cases/sweep-points.use-case';
-import { ConfigLoyaltyPolicy } from './infrastructure/config-loyalty-policy';
+import { PROGRAM_POLICY, type LoyaltyPolicy } from './application/ports/loyalty-policy';
 import { FacadeBuyerPast } from './infrastructure/facade-buyer-past';
 import { FacadePurchasePeers } from './infrastructure/facade-purchase-peers';
 import type { LateBoundBuyerPast } from './infrastructure/late-bound-buyer-past';
@@ -74,7 +73,7 @@ const PURCHASE_POINTS_DEPENDENCIES = Symbol('PURCHASE_POINTS_DEPENDENCIES');
         ACTIVITY_REPOSITORY,
         ID_GENERATOR,
         CLOCK,
-        MarketRegistry,
+        PROGRAM_POLICY,
         ORDERING_PURCHASES_FACADE,
         COMMISSION_PAYOUTS_FACADE,
         IDENTITY_FACADE,
@@ -89,7 +88,7 @@ const PURCHASE_POINTS_DEPENDENCIES = Symbol('PURCHASE_POINTS_DEPENDENCIES');
         activities: ActivityRepository,
         ids: IdGenerator,
         clock: Clock,
-        markets: MarketRegistry,
+        policy: LoyaltyPolicy,
         ordering: OrderingPurchasesFacade,
         payouts: CommissionPayoutsFacade,
         identity: IdentityFacade,
@@ -103,7 +102,7 @@ const PURCHASE_POINTS_DEPENDENCIES = Symbol('PURCHASE_POINTS_DEPENDENCIES');
         activities,
         ids,
         clock,
-        policy: new ConfigLoyaltyPolicy(markets),
+        policy,
         peers: new FacadePurchasePeers(
           ordering,
           payouts,

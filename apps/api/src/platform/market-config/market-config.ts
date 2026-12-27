@@ -1441,10 +1441,11 @@ const sellersSchema = z
     minimumOrderMax: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
     /**
      * How many days the evidence files of a tax registration change are kept after the period they
-     * prove has ended (ADR-0073 decision 10.4). Left out: the Market has no retention period and
-     * keeps them. 1 to 20 years.
+     * prove has ended (ADR-0073 decision 10.4), until the law and tax rule `tax-status-evidence` (ADR-0076)
+     * has a version in force. Left out: no starting value, and the files are kept. 5 to 20 years, the
+     * limits of the rule.
      */
-    taxEvidenceRetentionDays: z.number().int().min(365).max(7305).optional(),
+    taxEvidenceRetentionDays: z.number().int().min(1827).max(7305).optional(),
     /**
      * How long the application of a seller that was never approved is kept after its last change
      * (sellers design 8.4; ADR-0071), before `sellers.purge-abandoned-files` deletes it for good.
@@ -2346,9 +2347,13 @@ const marketSchema = z
      * second approval (AU 50000); read from package 2. `adminRequestExpiryDays`: an admin credit
      * request above either cap that no second admin decided expires after this many calendar days
      * in the Market's time zone (AU 7). `expiringSoonDays`: promo credit expiring
-     * within this many days is shown as expiring soon. Without this section the Market has no wallet
-     * settings and the wallet fails closed. Whether the wallet is on is not config: an admin sets
-     * it at runtime (`wallet.market_settings`), off by default.
+     * within this many days is shown as expiring soon. These six and `confirmAboveMinor` are the
+     * starting values: an admin changes them in the panel (Settings, Customer wallet), and from the
+     * first change of a value on, the file is not read for it. The maximums here are the hard
+     * limits of `modules/wallet/domain/wallet-limits.ts`, so a file cannot pass them either.
+     * Without this section the Market has no wallet settings and the wallet fails closed. Whether
+     * the wallet is on is not config: an admin sets it at runtime (`wallet.market_settings`), off
+     * by default.
      * `spendAtCheckout`: paying with store credit (marketing 3.1). `minimumCardMinor`: when the
      * credit does not cover the whole order, the card pays at least this much, because the payment
      * provider refuses a smaller charge (AU 50). `confirmAboveMinor`: credit above this much within 24
@@ -2359,12 +2364,12 @@ const marketSchema = z
      */
     wallet: z
       .strictObject({
-        balanceCapMinor: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
-        promoExpiryMonths: z.number().int().min(1).max(60),
-        adminIssueCapMinor: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
-        adminDailyCapMinor: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
-        adminRequestExpiryDays: z.number().int().min(1).max(90),
-        expiringSoonDays: z.number().int().min(1).max(365),
+        balanceCapMinor: z.number().int().min(1).max(200_000),
+        promoExpiryMonths: z.number().int().min(3).max(60),
+        adminIssueCapMinor: z.number().int().min(1).max(50_000),
+        adminDailyCapMinor: z.number().int().min(1).max(200_000),
+        adminRequestExpiryDays: z.number().int().min(1).max(30),
+        expiringSoonDays: z.number().int().min(1).max(90),
         spendAtCheckout: z
           .strictObject({
             enabled: z.boolean().refine((enabled) => !enabled, {
@@ -2372,7 +2377,7 @@ const marketSchema = z
                 'Store credit at checkout cannot be switched on before a full try with Stripe in test mode',
             }),
             minimumCardMinor: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
-            confirmAboveMinor: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
+            confirmAboveMinor: z.number().int().min(1).max(100_000),
           })
           .optional(),
       })
@@ -2499,10 +2504,9 @@ const marketSchema = z
      * promotion goes live (AU 30 days, 50 %). `wasPrice`: a struck-through earlier price is
      * allowed only if the product sold at that price on at least `minDaysAtPrice` of the last
      * `windowDays` days (AU 28 of 90). `maxActivePromotionsPerSeller`: the most promotions one seller
-     * may have active or waiting for approval at once (AU 50), which also bounds what a quote reads. `gstRulingConfirmed`: false until the tax adviser has
-     * ruled on platform-funded discounts; until then a platform-funded or co-funded promotion can
-     * be created and applied in test mode only. The same answer opens the points of a purchase
-     * (`loyalty`), so it must cover them before this is set. `giftWithPurchase` (absent means off): gifts with
+     * may have active or waiting for approval at once (AU 50), which also bounds what a quote reads. What the
+     * tax adviser has not answered yet is not here: an admin records the answers in the panel
+     * (`tax`, ADR-0073 decision 4). `giftWithPurchase` (absent means off): gifts with
      * purchase may be made and are given; off also stops the ones that exist. `shopCustomerGroups`
      * and `nearExpirySale` (absent means off) are the same switch for a seller's discounts for its new
      * and returning customers, and for its flash sales with a use-by or best-before date; before
@@ -2548,7 +2552,6 @@ const marketSchema = z
           windowDays: z.number().int().min(1).max(365),
           minDaysAtPrice: z.number().int().min(1).max(365),
         }),
-        gstRulingConfirmed: z.boolean(),
         giftWithPurchase: z.boolean().optional(),
         shopCustomerGroups: z.boolean().optional(),
         nearExpirySale: z.boolean().optional(),
@@ -2656,7 +2659,7 @@ const marketSchema = z
     /**
      * The points program (marketing plan section 10), owned by `loyalty`. `enabled` (PR 6.1): a paid
      * order earns points; off (false or absent) it earns none, also not later. It needs
-     * `promotions.gstRulingConfirmed` as well. Rates, rewards and the program's name are never here: an
+     * the adviser topic `gifts-and-credit` as well. Rates, rewards and the program's name are never here: an
      * admin sets them (PR 6.2), within `maxRewardMinor`, the most money one reward gives (AU A$20),
      * and `maxReturnBps`, the most of a purchase the points give back (AU 10%). A free delivery and a
      * month of a plan have no price, so they cost at least `minDeliveryPoints` and `minPlanMonthPoints`
@@ -2780,8 +2783,14 @@ const marketSchema = z
      * `invoice.limitsMinor`: from which order total, in minor units with tax, a document is needed at
      * all (`required`) and must name the buyer (`buyerDetails`); the Tax settings page shows them.
      * `yearStartMonth`: the month the Market's tax year starts in.
+     * `platformDiscountEffect`: whether a discount the platform pays lowers the amount a seller's sale
+     * is taxed on, by the Market's tax adviser (ADR-0073, addendum of 26 Dec 2026); it applies until the
+     * rule `platform-discount-tax` has a version in force. Absent: no rule, and an order with such a
+     * discount is not placed.
      * `sellerThresholdMinor`: the yearly sales at which a seller must register, in minor units of the
      * Market's currency; where an admin's setting starts from. Absent: the Market has none.
+     * `adviserLetterRetentionDays`: how many days a letter of the tax adviser is kept after the last
+     * answer it proves was replaced or withdrawn (ADR-0073 decision 10.4). Absent: letters are kept.
      */
     tax: z
       .strictObject({
@@ -2803,7 +2812,9 @@ const marketSchema = z
           })
           .optional(),
         yearStartMonth: z.number().int().min(1).max(12).optional(),
+        platformDiscountEffect: z.enum(['does-not-reduce', 'reduces']).optional(),
         sellerThresholdMinor: z.number().int().min(1).optional(),
+        adviserLetterRetentionDays: z.number().int().min(365).max(7305).optional(),
       })
       .optional(),
     /**

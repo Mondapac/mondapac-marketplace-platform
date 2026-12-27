@@ -16,12 +16,14 @@ import type { EventDelivery } from '../../../platform/events/event-delivery';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import { CAMPAIGN_BUDGET_ALERTS } from '../../marketing/domain/events';
+import { WALLET_LIMIT_NEWS, WALLET_LIMIT_SETTINGS } from '../../wallet';
 import { SPEND_CAPS } from '../../assistant/contracts/admin-notice.contract';
 import { SUPPORTED_LANGUAGE_CODES } from '../../languages';
 import {
   AI_IN_HOUSE_ROLLBACK_REASONS,
   AI_IN_HOUSE_ROLLBACK_STAGES,
   AI_IN_HOUSE_ROLLBACK_TASKS,
+  LAW_RULE_NAMES,
 } from '../../settings';
 import type { CatalogFacade } from '../../catalog';
 import { CODE_CAP_LEVELS, EMAIL_CODE_CAP_SHARES } from '../../identity';
@@ -31,6 +33,9 @@ import {
   ADMIN_DELIVERY_FALLBACK_OVER_CAP,
   ADMIN_CANCELS_HELD,
   ADMIN_MAIL_TEXT_CHANGED,
+  ADMIN_WALLET_LIMIT_CHANGED,
+  WALLET_LIMIT_NEWS_CODES,
+  WALLET_LIMIT_SETTING_CODES,
   ADMIN_EMAIL_CODE_CAP,
   ADMIN_SELLER_REFUND_LIMIT_REACHED,
   ADMIN_ASSISTANT_SPEND_CAP_REACHED,
@@ -44,6 +49,8 @@ import {
   EMAIL_CODE_CAP_LEVEL_CODES,
   EMAIL_CODE_CAP_SHARE_CODES,
   LANGUAGE_CODES,
+  LAW_RULE_CODES,
+  ADMIN_LAW_RULE_RISK,
   ADMIN_PRICE_HOLD_OPENED,
   ADMIN_SELLER_REINSTATED_HOLD_REMAINS,
   ADMIN_PRODUCT_REVISION_SUBMITTED,
@@ -310,9 +317,19 @@ describe('parseNoticeParams', () => {
       { textId: id(1), action: 'gone' },
     ],
     [
+      'a store credit number notice with an unknown number',
+      ADMIN_WALLET_LIMIT_CHANGED,
+      { setting: 'spend-at-checkout', news: 'changed' },
+    ],
+    [
       'a spend cap notice with an unknown cap',
       ADMIN_ASSISTANT_SPEND_CAP_REACHED,
       { cap: 'weekly' },
+    ],
+    [
+      'a law rule notice with an unknown rule',
+      ADMIN_LAW_RULE_RISK,
+      { rule: 'gst-rate', decision: 'scheduled' },
     ],
     [
       'an in-house rollback notice with an unknown reason',
@@ -338,6 +355,12 @@ describe('the in-house rollback codes', () => {
   });
 });
 
+describe('the rule codes of the risky law rule notice', () => {
+  it("match settings' rules (ADR-0076)", () => {
+    expect(LAW_RULE_CODES).toEqual(LAW_RULE_NAMES);
+  });
+});
+
 describe('the language codes of the turn-off notice', () => {
   it("match languages' registry, both ways (ADR-0057)", () => {
     expect([...LANGUAGE_CODES].sort()).toEqual([...SUPPORTED_LANGUAGE_CODES].sort());
@@ -354,6 +377,13 @@ describe('the codes of the mailed codes cap', () => {
   it("match the codes of identity's event, both ways (guest sign-up 0.1)", () => {
     expect(EMAIL_CODE_CAP_SHARE_CODES).toEqual(EMAIL_CODE_CAP_SHARES);
     expect(EMAIL_CODE_CAP_LEVEL_CODES).toEqual(CODE_CAP_LEVELS);
+  });
+});
+
+describe("the codes of the wallet's numbers", () => {
+  it("match the codes of wallet's event, both ways", () => {
+    expect(WALLET_LIMIT_SETTING_CODES).toEqual(WALLET_LIMIT_SETTINGS);
+    expect(WALLET_LIMIT_NEWS_CODES).toEqual(WALLET_LIMIT_NEWS);
   });
 });
 
@@ -841,6 +871,12 @@ describe.each([['AU'], ['ZZ']] as const)('in-app notices in market %s', (code) =
         textId: id(0x76),
         action: 'published',
       },
+      lawRule: { kind: ADMIN_LAW_RULE_RISK, rule: 'tax-status-evidence', decision: 'scheduled' },
+      walletLimit: {
+        kind: ADMIN_WALLET_LIMIT_CHANGED,
+        setting: 'admin-issue-cap',
+        news: 'waiting',
+      },
     };
     const review = (item: AdminReviewItem, eventNo = nextEvent++) =>
       new RecordAdminReviewNotice(gate, deps).execute(system, {
@@ -860,6 +896,8 @@ describe.each([['AU'], ['ZZ']] as const)('in-app notices in market %s', (code) =
         'settings.order-acceptance.view',
         'settings.sign-in-methods.view',
         'notifications.mail-text.publish',
+        'settings.law-rules.manage',
+        'wallet.settings.view',
       ]);
       adminKeys.set(ADMIN_PRICES, ['pricing.price-hold.decide']);
     });
@@ -945,6 +983,20 @@ describe.each([['AU'], ['ZZ']] as const)('in-app notices in market %s', (code) =
           sellerId: null,
           kind: ADMIN_MAIL_TEXT_CHANGED,
           params: { textId: id(0x76), action: 'published' },
+          m: code,
+        },
+        {
+          audience: 'admin',
+          sellerId: null,
+          kind: ADMIN_LAW_RULE_RISK,
+          params: { rule: 'tax-status-evidence', decision: 'scheduled' },
+          m: code,
+        },
+        {
+          audience: 'admin',
+          sellerId: null,
+          kind: ADMIN_WALLET_LIMIT_CHANGED,
+          params: { setting: 'admin-issue-cap', news: 'waiting' },
           m: code,
         },
       ]);
@@ -1124,6 +1176,8 @@ describe.each([['AU'], ['ZZ']] as const)('in-app notices in market %s', (code) =
       it('shows an admin each kind only while they hold its permission', async () => {
         const all = await list(admin(ADMIN_ALL));
         expect(all.ok && all.value.items.map((item) => item.kind)).toEqual([
+          ADMIN_WALLET_LIMIT_CHANGED,
+          ADMIN_LAW_RULE_RISK,
           ADMIN_MAIL_TEXT_CHANGED,
           ADMIN_EMAIL_CODE_CAP,
           ADMIN_CANCELS_HELD,
@@ -1161,8 +1215,8 @@ describe.each([['AU'], ['ZZ']] as const)('in-app notices in market %s', (code) =
       it('reads per admin: one admin marking all leaves the others unread', async () => {
         expect(await mark(admin(ADMIN_PRICES), { all: true })).toEqual(ok({ marked: 1 }));
         const all = await count(admin(ADMIN_ALL));
-        expect(all.ok && all.value.unread).toBe(10);
-        expect(all.ok && all.value.newest?.kind).toBe(ADMIN_MAIL_TEXT_CHANGED);
+        expect(all.ok && all.value.unread).toBe(12);
+        expect(all.ok && all.value.newest?.kind).toBe(ADMIN_WALLET_LIMIT_CHANGED);
 
         const certificate = notices.rows.find(
           (row) => row.kind === ADMIN_SELLER_CERTIFICATE_SUBMITTED,
