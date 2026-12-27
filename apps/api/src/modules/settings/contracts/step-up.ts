@@ -99,6 +99,10 @@ export const SETTINGS_TAX_CONTROL_STEP_UP = 'settings.tax-control.change';
 export const SETTINGS_LAW_RULE_SCHEDULE_STEP_UP = 'settings.law-rule.schedule';
 /** Cancelling a scheduled change of a rule before its start (ADR-0076), for that change only. */
 export const SETTINGS_LAW_RULE_CANCEL_STEP_UP = 'settings.law-rule.cancel';
+/** Stopping the clean-up of a retention rule or ending that stop (ADR-0076): that rule, that way, once. */
+export const SETTINGS_LAW_RULE_HOLD_STEP_UP = 'settings.law-rule.hold';
+/** Approving what another admin proposed for a rule (ADR-0076): that proposal only. */
+export const SETTINGS_LAW_RULE_APPROVE_STEP_UP = 'settings.law-rule.approve';
 
 /**
  * The step-up actions settings owns (Hassan, PR 2b). Both are admin actions: a platform admin
@@ -184,6 +188,20 @@ export const SETTINGS_STEP_UP_ACTIONS: readonly StepUpActionDeclaration[] = [
   },
   {
     key: SETTINGS_LAW_RULE_CANCEL_STEP_UP,
+    defaultRequired: true,
+    locked: true,
+    audience: 'admin',
+    subjectBound: true,
+  },
+  {
+    key: SETTINGS_LAW_RULE_APPROVE_STEP_UP,
+    defaultRequired: true,
+    locked: true,
+    audience: 'admin',
+    subjectBound: true,
+  },
+  {
+    key: SETTINGS_LAW_RULE_HOLD_STEP_UP,
     defaultRequired: true,
     locked: true,
     audience: 'admin',

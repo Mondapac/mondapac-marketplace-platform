@@ -10,6 +10,14 @@ import type { WorkQueueCount } from '../../../../platform/work-queue/work-queue-
 export const FAILED_PAYOUT_WINDOW_HOURS = 7 * 24;
 export const DISPUTE_DUE_WITHIN_HOURS = 24;
 
+/** How many of a seller's disputes share a bank date and lead days. */
+export interface SellerDisputeDates {
+  readonly evidenceDueBy: Temporal.Instant | null;
+  /** Null: the case has no lead days of its own (`DisputeCase.sellerLeadDays`). */
+  readonly leadDays: number | null;
+  readonly count: number;
+}
+
 export const COMMISSION_PAYOUTS_WORK_QUEUE_COUNT_READER = Symbol(
   'COMMISSION_PAYOUTS_WORK_QUEUE_COUNT_READER',
 );
@@ -52,16 +60,13 @@ export interface CommissionPayoutsWorkQueueCountReader {
    * Seller tasks (critical, live): the disputes on the seller's own orders that need a response
    * (the `needs-response` bucket), found as the admin list and the seller's dispute list find a
    * seller's disputes: through the seller's dispute holds (one per disputed seller order; active
-   * while the case is open). Overdue: the bank's date is before `passedBefore`, the cut-off of
-   * the seller's own deadline (`sellerDeadlinePassedBefore`); `oldestAt` the nearest bank date
-   * (null when no case of the queue has one), which the use case turns into the seller's deadline
-   * and never answers as it is.
+   * while the case is open). Counted per bank date and lead days, because each case keeps its own
+   * lead: the use case turns them into the seller's deadlines and never answers a bank date.
    */
   sellerDisputesNeedingReply(
     market: MarketContext,
     sellerId: Id<'Seller'>,
-    passedBefore: Temporal.Instant,
-  ): Promise<WorkQueueCount>;
+  ): Promise<readonly SellerDisputeDates[]>;
 
   /** Seller tasks (today): the seller's own active payout holds. Overdue: placed before the age limit. */
   sellerPayoutHolds(

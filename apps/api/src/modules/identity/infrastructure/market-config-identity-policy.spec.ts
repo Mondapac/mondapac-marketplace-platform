@@ -121,13 +121,9 @@ describe('MarketConfigIdentityPolicy (identity design 8.5)', () => {
     });
     expect(policy.mailThrottles(au).account.limit).toBe(3);
     expect(policy.mailThrottles(zz).account.limit).toBe(2);
-    expect(policy.signInRecordRetentionDays(au)).toBe(90);
-    expect(policy.signInRecordRetentionDays(zz)).toBe(60);
-    expect(policy.erasedEmailMarkDays(au)).toBe(730);
-    expect(policy.erasedEmailMarkDays(zz)).toBe(365);
   });
 
-  it('reads each Market its own links, retention of unverified accounts and sender (slice 3)', () => {
+  it('reads each Market its own links and sender (slice 3)', () => {
     const au = testMarketContext('AU', 'default');
     const zz = testMarketContext('ZZ', 'default');
 
@@ -139,8 +135,6 @@ describe('MarketConfigIdentityPolicy (identity design 8.5)', () => {
     // Slice 7b: the admin's enrolment link.
     expect(policy.linkLifetimeMinutes(au, 'enrol-second-factor')).toBe(60);
     expect(policy.linkLifetimeMinutes(zz, 'enrol-second-factor')).toBe(45);
-    expect(policy.unverifiedAccountRetentionDays(au)).toBe(7);
-    expect(policy.unverifiedAccountRetentionDays(zz)).toBe(5);
     expect(policy.mailSender(au)).toEqual({
       address: 'no-reply@au.mondapac.test',
       name: 'Mondapac',

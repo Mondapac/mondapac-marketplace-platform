@@ -676,6 +676,11 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
     "CREATE INDEX redemptions_held_idx ON loyalty.redemptions USING btree (market_id, check_at, id) WHERE (state = 'HELD'::text)",
   'loyalty.redemptions_made_key':
     'CREATE UNIQUE INDEX redemptions_made_key ON loyalty.redemptions USING btree (market_id, kind, made_id) WHERE (made_id IS NOT NULL)',
+  // The extra points a shop pays for (marketing PR 6.8): one charge per order, and those not posted yet.
+  'loyalty.shop_charges_charge_key':
+    "CREATE UNIQUE INDEX shop_charges_charge_key ON loyalty.shop_charges USING btree (market_id, seller_order_id) WHERE (kind = 'CHARGE'::text)",
+  'loyalty.shop_charges_open_idx':
+    'CREATE INDEX shop_charges_open_idx ON loyalty.shop_charges USING btree (market_id, id) WHERE (posted_at IS NULL)',
   // Marketing PR 6.7: the accounts whose points end soon.
   'loyalty.accounts_ending_idx':
     'CREATE INDEX accounts_ending_idx ON loyalty.accounts USING btree (market_id, account_id) WHERE ((ends_at IS NOT NULL) AND (closed_at IS NULL))',
@@ -701,6 +706,9 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
     'CREATE UNIQUE INDEX law_rule_versions_live_follows_key ON settings.law_rule_versions USING btree (market_id, rule, follows_id) NULLS NOT DISTINCT WHERE (cancelled_at IS NULL)',
   'settings.law_rule_versions_live_starts_at_key':
     'CREATE UNIQUE INDEX law_rule_versions_live_starts_at_key ON settings.law_rule_versions USING btree (market_id, rule, starts_at) WHERE (cancelled_at IS NULL)',
+  // ADR-0076: one open proposal per Market and rule.
+  'settings.law_rule_proposals_open_key':
+    "CREATE UNIQUE INDEX law_rule_proposals_open_key ON settings.law_rule_proposals USING btree (market_id, rule) WHERE ((state)::text = 'open'::text)",
   // Tax section PR 1.1: one open proposal per Market and protected tax setting.
   'settings.tax_setting_proposals_open_key':
     "CREATE UNIQUE INDEX tax_setting_proposals_open_key ON settings.tax_setting_proposals USING btree (market_id, code) WHERE ((state)::text = 'open'::text)",

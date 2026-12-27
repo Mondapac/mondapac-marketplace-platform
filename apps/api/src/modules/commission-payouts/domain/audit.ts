@@ -310,6 +310,7 @@ const commissionValue = {
   reductionBps: auditField.optional(auditField.integer()),
   floorBps: auditField.optional(auditField.integer()),
   months: auditField.optional(auditField.integer()),
+  leadDays: auditField.optional(auditField.integer()),
 };
 /** An admin decided with a two-step code given for exactly this change; the reason stays in the row. */
 const commissionDecision = {

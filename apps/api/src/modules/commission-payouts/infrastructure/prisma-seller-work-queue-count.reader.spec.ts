@@ -8,7 +8,7 @@ import { PrismaCommissionPayoutsWorkQueueCountReader } from './prisma-work-queue
 
 // The statements of the commission-payouts seller tasks (dashboards upgrade, phase 1, PR 6), held
 // to the session's seller and the caller's Market: the disputes of the seller's active dispute
-// holds that need a response (overdue past the deadline), and the seller's active holds.
+// holds that need a response, by the date and the lead days of their deadline, and the seller's active holds.
 
 const parsed = parseId<'Seller'>('01990000-0000-7000-8000-0000000000a3');
 if (!parsed.ok) throw new Error('bad id');
@@ -23,14 +23,21 @@ describe.each(TEST_MARKETS)('commission-payouts seller task statements in market
   const market = testMarketContext(code, PLATFORM_TENANT_ID);
   let calls: { table: string; op: string; args: Record<string, unknown> }[];
   let holdRefs: string[];
-  const table = (name: string, oldestField: string) => ({
+  const table = (name: string) => ({
     findMany: (args: Record<string, unknown>) => {
       calls.push({ table: name, op: 'findMany', args });
       return Promise.resolve(holdRefs.map((sourceRef) => ({ sourceRef })));
     },
     aggregate: (args: Record<string, unknown>) => {
       calls.push({ table: name, op: 'aggregate', args });
-      return Promise.resolve({ _count: { _all: 2 }, _min: { [oldestField]: OLDEST } });
+      return Promise.resolve({ _count: { _all: 2 }, _min: { placedAt: OLDEST } });
+    },
+    groupBy: (args: Record<string, unknown>) => {
+      calls.push({ table: name, op: 'groupBy', args });
+      return Promise.resolve([
+        { evidenceDueBy: OLDEST, sellerLeadDays: 3, _count: { _all: 2 } },
+        { evidenceDueBy: null, sellerLeadDays: null, _count: { _all: 1 } },
+      ]);
     },
     count: (args: Record<string, unknown>) => {
       calls.push({ table: name, op: 'count', args });
@@ -39,8 +46,8 @@ describe.each(TEST_MARKETS)('commission-payouts seller task statements in market
   });
   const prisma = {
     tx: () => ({
-      commissionPayoutsPayoutHold: table('holds', 'placedAt'),
-      commissionPayoutsDisputeCase: table('disputes', 'evidenceDueBy'),
+      commissionPayoutsPayoutHold: table('holds'),
+      commissionPayoutsDisputeCase: table('disputes'),
     }),
   } as unknown as PrismaService;
   const reader = new PrismaCommissionPayoutsWorkQueueCountReader(prisma);
@@ -52,7 +59,10 @@ describe.each(TEST_MARKETS)('commission-payouts seller task statements in market
   });
 
   it("counts the cases of the seller's dispute holds that need a response", async () => {
-    expect(await reader.sellerDisputesNeedingReply(market, SELLER, NOW)).toEqual(answered);
+    expect(await reader.sellerDisputesNeedingReply(market, SELLER)).toEqual([
+      { evidenceDueBy: answered.oldestAt, leadDays: 3, count: 2 },
+      { evidenceDueBy: null, leadDays: null, count: 1 },
+    ]);
     const where = {
       marketId: market.marketId,
       disputeId: { in: DISPUTES },
@@ -75,24 +85,15 @@ describe.each(TEST_MARKETS)('commission-payouts seller task statements in market
       },
       {
         table: 'disputes',
-        op: 'aggregate',
-        args: { where, _count: { _all: true }, _min: { evidenceDueBy: true } },
-      },
-      {
-        table: 'disputes',
-        op: 'count',
-        args: { where: { ...where, evidenceDueBy: { lt: date(NOW) } } },
+        op: 'groupBy',
+        args: { by: ['evidenceDueBy', 'sellerLeadDays'], where, _count: { _all: true } },
       },
     ]);
   });
 
   it('reads no case when the seller has no dispute hold', async () => {
     holdRefs = [];
-    expect(await reader.sellerDisputesNeedingReply(market, SELLER, NOW)).toEqual({
-      count: 0,
-      overdue: 0,
-      oldestAt: null,
-    });
+    expect(await reader.sellerDisputesNeedingReply(market, SELLER)).toEqual([]);
     expect(calls.map((c) => c.op)).toEqual(['findMany']);
   });
 

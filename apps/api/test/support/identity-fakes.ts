@@ -1,3 +1,4 @@
+import { FakeRetentionPeriods } from './fake-retention-periods';
 import {
   AGENT_ACCESS_READER,
   type AgentAccessReader,
@@ -1557,10 +1558,11 @@ export class IdentityFakes {
 
   /** Under another key ring than the usual one (version 1): a rotation, or no key at all. */
   emailMarksWith(keys: Readonly<Record<number, string>>, current: number | null): EmailMarks {
-    return new EmailMarks(new HmacEmailMarkKeys(keys, current), this.emailMarkRepository, {
-      erasedEmailMarkDays: () => 730,
-    });
+    return new EmailMarks(new HmacEmailMarkKeys(keys, current), this.emailMarkRepository);
   }
+
+  /** How long records are kept, as the law rules say (ADR-0076). */
+  readonly retention = new FakeRetentionPeriods();
 
   readonly emailMarks = this.emailMarksWith({ 1: 'email-mark-test-key-0123456789abcdef' }, 1);
 

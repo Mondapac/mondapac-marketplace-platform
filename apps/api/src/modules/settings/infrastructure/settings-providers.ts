@@ -16,6 +16,11 @@ import {
   LAW_RULE_REPOSITORY,
   type LawRuleRepository,
 } from '../application/ports/law-rule.repository';
+import {
+  LAW_RULE_PROPOSAL_REPOSITORY,
+  type LawRuleProposalRepository,
+} from '../application/ports/law-rule-proposal.repository';
+import { PrismaLawRuleProposalRepository } from './prisma-law-rule-proposal.repository';
 import { PrismaLawRuleRepository } from './prisma-law-rule.repository';
 import { PrismaTaxSettingProposalRepository } from './prisma-tax-setting-proposal.repository';
 import { PrismaMarketSettingRepository } from './prisma-market-setting.repository';
@@ -39,6 +44,12 @@ export const settingsProviders: readonly FactoryProvider[] = [
     provide: LAW_RULE_REPOSITORY,
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): LawRuleRepository => new PrismaLawRuleRepository(prisma),
+  },
+  {
+    provide: LAW_RULE_PROPOSAL_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): LawRuleProposalRepository =>
+      new PrismaLawRuleProposalRepository(prisma),
   },
   {
     provide: BLOCKED_WORD_REPOSITORY,

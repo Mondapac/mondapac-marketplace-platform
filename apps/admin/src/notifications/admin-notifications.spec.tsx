@@ -577,13 +577,22 @@ describe('AdminNotifications email text notice', () => {
 
 describe('AdminNotifications commission notice', () => {
   it.each([
-    ['scheduled', 'general-rate', /A change of the commission is scheduled: the general rate\./],
+    [
+      'scheduled',
+      'general-rate',
+      /A change in Commission and payouts is scheduled: the general rate\./,
+    ],
     [
       'cancelled',
       'exclusive-customer',
       /cancelled before it started: sellers’ exclusive customers/,
     ],
-    ['started', 'general-rate', /A new commission is in force: the general rate/],
+    [
+      'started',
+      'general-rate',
+      /A new value is in force in Commission and payouts: the general rate/,
+    ],
+    ['scheduled', 'dispute-lead-days', /is scheduled: the seller’s dispute deadline\./],
   ] as const)('says that a change is %s and links to the page', async (decision, setting, name) => {
     const item = notice(NEW, { kind: 'admin.commission-change', params: { decision, setting } });
     counts = [{ unread: 1, newest: item }];
@@ -991,6 +1000,10 @@ describe('AdminNotifications risky rule change', () => {
         kind: 'admin.law-rule-risk',
         params: { rule: 'later-rule' as never, decision: 'cancelled' },
       }),
+      notice(OLD, {
+        kind: 'admin.law-rule-risk',
+        params: { rule: 'sign-in-records' as never, decision: 'hold-ended' as never },
+      }),
     ];
     counts = [{ unread: 2, newest: items[0]! }];
     call.mockImplementation((method, path) =>
@@ -1002,13 +1015,15 @@ describe('AdminNotifications risky rule change', () => {
     );
     mount();
     fireEvent.click(await screen.findByRole('button', { name: 'Notifications, 2 unread' }));
-    const links = await screen.findAllByRole('link', { name: /A change of a rule/ });
+    const links = await screen.findAllByRole('link', { name: /A change of a rule|legal hold/ });
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      '/settings/tax/rules',
       '/settings/tax/rules',
       '/settings/tax/rules',
     ]);
     expect(links[0]!.textContent).toMatch(/needs notice is scheduled: how long GST evidence/);
     expect(links[1]!.textContent).toMatch(/was cancelled before it started: a law or tax rule/);
+    expect(links[2]!.textContent).toMatch(/ends in 30 days: how long sign-in records are kept/);
     expect(showsNoticeBell(['settings.law-rules.manage'])).toBe(true);
   });
 });

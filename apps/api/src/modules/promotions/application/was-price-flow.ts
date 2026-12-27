@@ -2,7 +2,6 @@ import { intersectSpans, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Money } from '@mondapac/shared-kernel';
 import { daysOnSaleAtMost, wasPriceEligible, type SaleRun } from '../domain/was-price';
 import type { PricedUnit } from './ports/price-history';
-import type { PromotionsSettings } from './ports/promotions-policy';
 import type { PromotionsDependencies } from './promotions-dependencies';
 
 /** The most sales of one seller read for one answer; with more, the history is "not known". */
@@ -27,14 +26,14 @@ export interface WasPriceQuestion {
 export async function soldLongEnoughAt(
   deps: PromotionsDependencies,
   context: CallContext,
-  settings: PromotionsSettings,
   questions: readonly WasPriceQuestion[],
 ): Promise<readonly boolean[]> {
   const to = deps.clock.now();
   const no = questions.map(() => false);
   if (questions.length === 0) return no;
-  const rule = settings.wasPrice;
   try {
+    const rule = await deps.wasPriceRules.inForce(context);
+    if (rule === null) return no;
     const days = await deps.priceHistory.daysSoldAtPrice(
       context,
       questions.map(({ unit: { sellerId, offerId, variantId }, price }) => ({

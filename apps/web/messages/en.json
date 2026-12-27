@@ -739,7 +739,8 @@
       "phone": {
         "title": "Notifications on this device",
         "offers": "Offers and news",
-        "body": "Get our offers, coupons and news on this phone or computer, even when the site is closed. We send at most two marketing messages a week, emails included, and none at night. Turn it off here at any time.",
+        "body": "Get our offers, coupons and news on this phone or computer, even when the site is closed. We send at most {count, plural, one {# marketing message} other {# marketing messages}} in {days, plural, one {# day} other {# days}}, emails included, and none from {from} to {until} ({zone} time). Turn it off here at any time.",
+        "body-plain": "Get our offers, coupons and news on this phone or computer, even when the site is closed. Turn it off here at any time.",
         "others": "{count, plural, one {On for # other device.} other {On for # other devices.}}",
         "all-off": "Turn off on all devices",
         "done": {
@@ -1183,7 +1184,9 @@
       "step-body": "It costs {cost}. You have {have}.",
       "step-button": "Use your points",
       "earn-product": "{count, plural, one {{name}: about # point} other {{name}: about # points}}",
-      "earn-cart": "{count, plural, one {{name}: about # point for this order} other {{name}: about # points for this order}}"
+      "earn-cart": "{count, plural, one {{name}: about # point for this order} other {{name}: about # points for this order}}",
+      "earn-product-extra": "{count, plural, one {About # of them is extra from this shop.} other {About # of them are extra from this shop.}}",
+      "earn-cart-extra": "{count, plural, one {About # of them is extra from the shops.} other {About # of them are extra from the shops.}}"
     },
     "history": {
       "loading": "Loading…",

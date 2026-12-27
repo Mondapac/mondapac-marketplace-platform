@@ -32,6 +32,10 @@ export const KIND_TONE: Readonly<Record<LedgerKind, BadgeTone>> = {
   'refund-cashback-seller': 'info',
   'commission-tax': 'attention',
   'refund-commission-tax': 'info',
+  'seller-points': 'attention',
+  'seller-points-tax': 'attention',
+  'refund-seller-points': 'info',
+  'refund-seller-points-tax': 'info',
 };
 
 /** An id as a short code; the full id is the tooltip and what a copy takes. */

@@ -160,10 +160,11 @@ sale and refund".
   `platform-discounts`: the calculation follows the adviser's answer on discounts (below), but the topic also opens free
   delivery that Mondapac pays, which the adviser did not answer. The PR that takes the topic off both lists makes sure of
   that answer, or splits the topic; a confirmed answer recorded meanwhile then opens the topic. The admin was told so when
-  recording it.
+  recording it. Also `seller-points` (ADR-0081), until the document a shop gets for its extra points is built. It never holds
+  back real payments (ADR-0073 decision 4.5).
 - **The letter is optional** (john, 26 Dec 2026): `letter_id` is null when the adviser's answer came without one.
 - **Topics nobody reads yet:** `own-registration`, `tax-invoice`, `adjustment-document`, `delivery`, `costs`,
-  `accounting-method`. Whoever builds the feature adds its reader, its line in `ConfigAdviserPolicy.switchedOn` (so the page can
+  `accounting-method`, `seller-points`. Whoever builds the feature adds its reader, its line in `ConfigAdviserPolicy.switchedOn` (so the page can
   say "In use") and the words under `tax-answers.unlocks` of the admin messages.
 - **Letters.** Same intake as the GST evidence (`src/platform/documents`): type by content, malware scan, fail closed. Job
   `tax.purge-adviser-letters` deletes a letter no answer took, and the content of one whose last answer ended longer ago

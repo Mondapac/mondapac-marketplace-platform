@@ -195,6 +195,7 @@
     "catalog.tax",
     "confirm-remove"
   ],
+  "(shell)/extra-points": ["discounts.form.products", "extra-points"],
   "(shell)/account-setup": ["referrals", "sellers"],
   "(shell)/discounts/new": ["discounts"],
   "(shell)/refer-a-seller": ["referrals"],

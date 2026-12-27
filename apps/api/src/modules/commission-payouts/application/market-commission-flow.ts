@@ -38,6 +38,7 @@ import {
   previewSales,
   sameValue,
   startOfDay,
+  touchesSales,
   type CommissionField,
   type MarketCommissionSetting,
   type MarketCommissionValue,
@@ -58,7 +59,8 @@ import type { SafetyLimits, SafetyLimitsReader } from './ports/safety-limits';
 import type { ApprovedSellers } from './ports/seller-directory';
 import { isActingAs, spendStepUp, type StepUpFailure } from './step-up';
 
-// The Market's commission as an admin's setting (ADR-0077; commission settings PR 2). An admin sees what a
+// The Market's commission, and the lead days of a seller's dispute deadline, as an admin's settings
+// (ADR-0077; commission settings PR 2 and 4). An admin sees what a
 // change does, then schedules exactly that with a reason and a two-step code given for it. Sellers are
 // told 30 days ahead of anything worse for them; anything better waits 72 hours, in which another admin
 // can stop it. An acting-as session (Login as Seller) is refused before anything is read.
@@ -114,11 +116,15 @@ function adminOf(context: CallContext): Id<'Account'> | null {
     : null;
 }
 
-const firstValue = (
-  setting: MarketCommissionSetting,
-  first: FirstCommissionValues,
-): MarketCommissionValue =>
-  setting === 'general-rate' ? { rateBps: first.generalRateBps } : first.exclusiveRule;
+const FIRST_VALUE: Readonly<
+  Record<MarketCommissionSetting, (first: FirstCommissionValues) => MarketCommissionValue>
+> = {
+  'general-rate': ({ generalRateBps }) => ({ rateBps: generalRateBps }),
+  'exclusive-customer': ({ exclusiveRule }) => exclusiveRule,
+  'dispute-lead-days': ({ disputeLeadDays }) => ({ leadDays: disputeLeadDays }),
+};
+const firstValue = (setting: MarketCommissionSetting, first: FirstCommissionValues) =>
+  FIRST_VALUE[setting](first);
 
 const ofSetting = (live: readonly MarketCommissionVersion[], setting: MarketCommissionSetting) =>
   live.filter((version) => version.setting === setting);
@@ -319,7 +325,8 @@ export interface MarketCommissionPreview extends Omit<PreparedChange, 'current' 
   readonly timeZone: string;
   /** The approved sellers it touches, of all; null when they cannot be counted now. */
   readonly sellers: { readonly touched: number; readonly all: number } | null;
-  readonly sales: SalesPreview & { readonly days: number };
+  /** Null when the setting does not touch the commission of a sale. */
+  readonly sales: (SalesPreview & { readonly days: number }) | null;
 }
 
 function versionIdOf(raw: unknown): Id<'MarketCommissionVersion'> | null {
@@ -372,13 +379,14 @@ async function prepareChange(
   const before = current === null ? firstValue(setting, first) : current.value;
   if (sameValue(setting, before, after)) return invalid('value', 'unchanged');
   const worseForSellers = isWorseForSellers(setting, before, after);
-  const noticeHours = noticeHoursOf(worseForSellers);
+  const directions = directionsOf(setting, before, after);
+  const noticeHours = noticeHoursOf(directions);
   const earliest = earliestDay(noticeHours, now, settings.timeZone).toString();
   const rule = chainAt(ofSetting(live, 'exclusive-customer'), now).current;
   const ruleNow = rule === null ? first.exclusiveRule : rule.value;
   return ok({
     ...{ setting, before, after, worseForSellers, noticeHours, startsAt, current },
-    directions: directionsOf(setting, before, after),
+    directions,
     earliestDay: earliest,
     // Days of one form compare as text.
     tooEarly: String(input.startsOn) < earliest,
@@ -387,7 +395,7 @@ async function prepareChange(
   });
 }
 
-/** What a change would do, with the sales of the last 30 days. Nothing is stored. */
+/** What a change would do, for a commission with the sales of the last 30 days. Nothing is stored. */
 export async function previewMarketCommission(
   deps: MarketCommissionDependencies,
   context: CallContext,
@@ -401,17 +409,18 @@ export async function previewMarketCommission(
   const { currency, timeZone } = settings;
   return guarded(context, async () => {
     const read = await deps.unitOfWork.run<
-      { change: PreparedChange; ownRate: readonly Id<'Seller'>[]; sales: SalesPreview },
+      { change: PreparedChange; ownRate: readonly Id<'Seller'>[]; sales: SalesPreview | null },
       MarketCommissionFailure
     >(
       market,
       async () => {
         const change = await prepareChange(deps, context, input, now);
         if (!change.ok) return change;
+        const { setting, ...values } = change.value;
+        if (!touchesSales(setting)) return ok({ change: change.value, ownRate: [], sales: null });
         const ownRate = await deps.preview.ownRateSellers(market);
         const since = now.subtract({ hours: PREVIEW_DAYS * 24 });
         const rows = await deps.preview.salesSince(market, { currency, since, ownRate });
-        const { setting, ...values } = change.value;
         return ok({ change: change.value, ownRate, sales: previewSales(setting, values, rows) });
       },
       { readOnly: true },
@@ -444,7 +453,7 @@ export async function previewMarketCommission(
                   ? [...approved].filter((id) => !own.has(id)).length
                   : approved.size,
             },
-      sales: { ...sales, days: PREVIEW_DAYS },
+      sales: sales === null ? null : { ...sales, days: PREVIEW_DAYS },
     });
   });
 }
@@ -458,6 +467,7 @@ export const auditedValue = (value: MarketCommissionValue) => ({
   reductionBps: fieldOf(value, 'reductionBps'),
   floorBps: fieldOf(value, 'floorBps'),
   months: fieldOf(value, 'months'),
+  leadDays: fieldOf(value, 'leadDays'),
 });
 
 const decidedBy = (

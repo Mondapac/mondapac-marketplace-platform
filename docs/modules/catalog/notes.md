@@ -1181,9 +1181,9 @@ before and after can be shown (`FE-20261219-revision-history-category-settings-v
   list of such accounts is FE-20261220-diet-report-reporter-list. The admin Diet review drawer
   shows a "Buyer reports" section (per reason, both signals) when a row has reports.
 - **Retention and erasure** (FE-20261220-diet-report-retention-erasure; owner decision 2026-12-20).
-  A report is kept two years (`DIET_REPORT_RETENTION_YEARS`): job `catalog.purge-diet-reports`
+  A report is kept as long as the law rule `diet-reports` says (ADR-0076; two years to start with): job `catalog.purge-diet-reports`
   (every 6 hours per Market, use case of the same name, rule `system`) deletes older reports in
-  units of 500, at most 20 units a run, edge = now minus two calendar years (UTC) and one day. The
+  units of 500, at most 20 units a run, edge = now minus that many calendar years (UTC) and one day. The
   Diet review rows stay with `buyer-report`; only their counts shrink. Account erasure: the
   customers deletion job calls `CatalogPrivacyFacade.forgetDietReporter` (use case
   `catalog.forget-diet-reporter`, rule `system`) after reviews detach the author; it sets
@@ -1207,7 +1207,7 @@ before and after can be shown (`FE-20261219-revision-history-category-settings-v
 - **Storage.** `catalog.product_diet_reports` (migration 20261220090000), unique (market, product,
   facts_hash, account), the account id of identity without a key. Since migration 20261220150000
   the row trigger `product_diet_reports_guard` refuses every UPDATE but `account_id` to NULL with
-  every other column unchanged, and every DELETE of a report younger than two years (the database's
+  every other column unchanged, and every DELETE of a report younger than one year, the least the rule allows (the database's
   clock); TRUNCATE stays refused. `mondapac_app` holds UPDATE (`account_id`) and DELETE.
 - **Storefront (DA4).** "Report a mistake" under the product page's Food and nutrition details
   (`apps/web` `src/product/food-report.tsx`): a signed-in buyer picks one of the six reasons (radio

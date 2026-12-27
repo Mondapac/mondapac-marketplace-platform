@@ -20,7 +20,7 @@ export class ViewCampaignPushReadiness extends UseCase<Input, CampaignPushReadin
     super(gate);
   }
 
-  protected handle(context: CallContext, input: Input) {
-    return Promise.resolve(ok(campaignPushReadiness(this.deps, context, input.at)));
+  protected async handle(context: CallContext, input: Input) {
+    return ok(await campaignPushReadiness(this.deps, context, input.at));
   }
 }

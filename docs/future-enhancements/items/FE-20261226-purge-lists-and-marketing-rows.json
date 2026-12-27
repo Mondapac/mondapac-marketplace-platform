@@ -5,7 +5,7 @@
   "desc": "Built: the purge deletes the saved filters and column choices of the seller's people. The marketing rows stay: ids, codes and times only (reason in docs/design/data/sellers.md 10.3).",
   "src": "docs/design/data/sellers.md 10.3 (seller sign-up PR 0.6b)",
   "date": "2026-12-26",
-  "trig": "Before a Market gets a retention period (sellers.applicationRetention)",
+  "trig": "Before a Market switches that clean-up on (sellers.applicationRetention.purge)",
   "prio": "بالا",
   "status": "انجام‌شد"
 }

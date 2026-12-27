@@ -139,7 +139,8 @@ unless the Market says otherwise (decisions 3.1 and 3.6). Reviewed by Hassan, Mo
 ### 4. A gate per adviser topic
 1. `tax` holds one record per **topic**, a closed list in code: `own-registration`,
    `unregistered-sellers`, `tax-invoice`, `adjustment-document`, `commission`, `delivery`,
-   `platform-discounts`, `gifts-and-credit`, `costs`, `accounting-method`.
+   `platform-discounts`, `gifts-and-credit`, `costs`, `accounting-method`, and since ADR-0081
+   `seller-points`, which is not among "every topic" in point 5.
 2. An answer names the adviser, their registration number, the date and the letter, and says whether the
    platform's behaviour is **confirmed** or **must change**. Only `confirmed` opens a topic: a written "no"
    is an answer too. Answers are insert-only. Withdrawing or replacing one closes the topic until a new

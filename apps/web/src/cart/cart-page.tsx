@@ -16,6 +16,7 @@ import type { FreeDelivery } from '../storefront/types.ts';
 import { useStore, type StockChange } from '../shell/store-context.tsx';
 import {
   goodsOf,
+  shopGoodsOf,
   sellerFreeOf,
   type CartGroup,
   type CartGroupLine,
@@ -155,7 +156,7 @@ export function CartPage({ guest = false }: { readonly guest?: boolean }) {
           <SummaryTotals view={view} />
           <SaveCartStrip guest={guest} />
           <CheckoutAction view={view} onCheckout={checkout} />
-          <EarnPoints goods={goodsOf(view)} place="cart" />
+          <EarnPoints goods={goodsOf(view)} shops={shopGoodsOf(view)} place="cart" />
           <TrustLines sellerCount={view.groups.length} />
         </div>
       </div>

@@ -1,3 +1,4 @@
+import { FakeRetentionPeriods } from '../support/fake-retention-periods';
 import { Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import {
@@ -80,6 +81,7 @@ describe.each(TEST_MARKETS)('behaviour store in market %s (database)', (code) =>
     stores: new FakePublishedStores(),
     outbox: new RecordingEngagementOutbox(),
     ids,
+    retention: new FakeRetentionPeriods(),
     clock,
   });
   const customer = (target: MarketContext, accountId: Id<'Account'>) =>

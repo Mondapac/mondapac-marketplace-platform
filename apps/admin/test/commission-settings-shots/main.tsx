@@ -37,6 +37,14 @@ const page: CommissionPage = {
       versionId: null,
       next: null,
     },
+    {
+      setting: 'dispute-lead-days',
+      fields: [{ name: 'leadDays', min: 1, max: 14, higherIsWorse: null }],
+      value: { leadDays: 3 },
+      since: null,
+      versionId: null,
+      next: null,
+    },
   ],
   versions: pending
     ? [
@@ -98,7 +106,22 @@ const preview: CommissionPreview = {
   },
 };
 
-window.fetch = () => Promise.resolve(new Response(JSON.stringify(preview), { status: 200 }));
+const deadline: CommissionPreview = {
+  ...preview,
+  setting: 'dispute-lead-days',
+  before: { leadDays: 3 },
+  after: { leadDays: 5 },
+  worseForSellers: false,
+  noticeHours: 0,
+  startsAt: '2026-12-27T14:00:00Z',
+  sellers: { touched: 200, all: 200 },
+  sales: null,
+};
+
+window.fetch = (_input, init) => {
+  const lead = typeof init?.body === 'string' && init.body.includes('leadDays');
+  return Promise.resolve(new Response(JSON.stringify(lead ? deadline : preview), { status: 200 }));
+};
 
 createRoot(document.getElementById('root')!).render(
   <NextIntlClientProvider locale="en-AU" timeZone="Australia/Brisbane" messages={messages}>

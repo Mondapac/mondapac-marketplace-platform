@@ -15,7 +15,7 @@ contact and the one-click unsubscribe are the same as for every marketing mail
 - **At most once:** a stage is taken in `notifications.cart_reminders` (account, cart change,
   stage) before the send. Overlapping runs send once; a failed send is not repeated (the run is
   logged as failed). Rows are deleted after 30 days.
-- **Limits:** quiet hours, an identified sender and two marketing mails a week
+- **Limits:** quiet hours, an identified sender and the most marketing messages
   (docs/modules/notifications/marketing-mail-limits.md). In quiet hours no stage is taken.
 - **Content:** a count of items and the cart page link (`notifications.cartReminders.cartPage`),
   English only (other locales fall back). No product, price or name; no address or id in logs.

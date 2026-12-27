@@ -111,6 +111,7 @@ export {
   type SellerOrderRelease,
   type SellerOrderReleaseFailure,
   type SellerOrderDelivered,
+  type SellerPointsEntry,
 } from './commission-payouts.facade';
 export {
   COMMISSION_PAYOUTS_EVENTS,

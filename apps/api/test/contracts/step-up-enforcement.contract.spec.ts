@@ -66,7 +66,9 @@ const ENFORCED_INSIDE_THE_FLOW = [
   'shipping.courier-invoice.enter-gst', // enterCourierInvoiceGst: only for a confirmed invoice, at that version only
   'shipping.courier-invoice.void', // voidCourierInvoice: only for an invoice that was confirmed
   'catalog.photo-studio.reprocess', // startPhotoStudioReprocess: only when a photo waits
+  'settings.law-rule.approve', // ApproveLawRuleProposal: every one, for that proposal only
   'settings.law-rule.cancel', // CancelLawRuleChange: every one, for that version only
+  'settings.law-rule.hold', // DecideLawRuleHold: every one, for that rule, its last decision and that way only
   'settings.law-rule.schedule', // ScheduleLawRuleChange: every one, for exactly the change previewed
   'settings.tax-control.change', // ApproveTaxProposal: every one, for that proposal at the setting's version only
   'tax.adviser-answer.record', // recordAdviserAnswer: every one, for that version of the draft only

@@ -664,7 +664,11 @@ const LAW_RULE_VALUES = {
 };
 const LAW_RULE_APPROVED = {
   rule: auditField.enumOf(LAW_RULE_NAMES),
-  decision: auditField.enumOf(['single-admin'] as const),
+  /** Whoever proposed it; the actor of the entry decided it. */
+  proposedBy: auditField.id(),
+  /** What was approved; absent: one admin decided alone. */
+  proposalId: auditField.optional(auditField.id()),
+  decision: auditField.enumOf(['single-admin', 'second-admin'] as const),
   reasonGiven: auditField.boolean(),
   stepUpSessionId: auditField.id(),
   stepUpVerifiedAt: auditField.instant(),
@@ -695,8 +699,52 @@ export const LawRuleCancelled = defineAuditAction({
   after: LAW_RULE_APPROVED,
 });
 
+export const LAW_RULE_HOLD_TARGET = 'settings.law-rule-hold';
+
+/** An admin stopped the clean-up of a retention rule (a legal hold), or ended that stop (ADR-0076). */
+export const LawRuleHoldDecided = defineAuditAction({
+  action: 'settings.law-rule-hold.decided',
+  targetType: LAW_RULE_HOLD_TARGET,
+  actors: ['authenticated'],
+  before: { held: auditField.boolean() },
+  after: { held: auditField.boolean(), effectiveAt: auditField.instant(), ...LAW_RULE_APPROVED },
+});
+
+export const LAW_RULE_PROPOSAL_TARGET = 'settings.law-rule-proposal';
+
+/** An admin proposed a change of a rule, its cancellation or the end of a hold for a second admin. */
+export const LawRuleProposed = defineAuditAction({
+  action: 'settings.law-rule-proposal.made',
+  targetType: LAW_RULE_PROPOSAL_TARGET,
+  actors: ['authenticated'],
+  after: {
+    rule: auditField.enumOf(LAW_RULE_NAMES),
+    kind: auditField.enumOf(['schedule', 'cancel', 'release'] as const),
+    ...LAW_RULE_VALUES,
+    /** The start that was asked for; absent: as soon as it is approved. */
+    startsAt: auditField.optional(auditField.instant()),
+    followsId: auditField.optional(auditField.id()),
+    /** The last decision about the hold it would end. */
+    holdSeq: auditField.optional(auditField.integer()),
+    /** What it would cancel. */
+    versionId: auditField.optional(auditField.id()),
+    reasonGiven: auditField.boolean(),
+  },
+});
+
+/** An admin withdrew a proposal: the rule stays as it is. */
+export const LawRuleProposalWithdrawn = defineAuditAction({
+  action: 'settings.law-rule-proposal.withdrawn',
+  targetType: LAW_RULE_PROPOSAL_TARGET,
+  actors: ['authenticated'],
+  after: { rule: auditField.enumOf(LAW_RULE_NAMES) },
+});
+
 export const SETTINGS_AUDIT_ACTIONS = [
   LawRuleCancelled,
+  LawRuleHoldDecided,
+  LawRuleProposalWithdrawn,
+  LawRuleProposed,
   LawRuleScheduled,
   AdminAlertsUrgentChanged,
   AiCapChanged,

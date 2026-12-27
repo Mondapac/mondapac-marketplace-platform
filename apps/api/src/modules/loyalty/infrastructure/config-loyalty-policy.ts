@@ -9,10 +9,12 @@ import type {
   LoyaltySettings,
   ProgramPolicy,
   ProgramSettings,
+  ShopPointsPolicy,
+  ShopPointsSettings,
 } from '../application/ports/loyalty-policy';
 
-/** {@link LoyaltyPolicy} and {@link ProgramPolicy} from Market config; what is not configured is off. */
-export class ConfigLoyaltyPolicy implements LoyaltyPolicy, ProgramPolicy {
+/** The policies of loyalty from Market config; what is not configured is off. */
+export class ConfigLoyaltyPolicy implements LoyaltyPolicy, ProgramPolicy, ShopPointsPolicy {
   constructor(
     private readonly markets: MarketRegistry,
     private readonly tax: AdviserTopicsFacade,
@@ -42,6 +44,18 @@ export class ConfigLoyaltyPolicy implements LoyaltyPolicy, ProgramPolicy {
       lossNoticeOn: loyalty.lossNoticeOn,
       maxReturnBps: loyalty.maxReturnBps,
       corrections: loyalty.corrections ?? null,
+    };
+  }
+
+  shopPoints(market: MarketContext): ShopPointsSettings | null {
+    const { loyalty, defaultCurrency } = this.markets.get(market.marketId);
+    if (loyalty?.shopPoints === undefined) return null;
+    const { enabled, maxPerMajor, startPricePer100Minor } = loyalty.shopPoints;
+    return {
+      enabled,
+      maxPerMajor,
+      startPricePer100: BigInt(startPricePer100Minor),
+      currency: defaultCurrency,
     };
   }
 }

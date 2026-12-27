@@ -1,3 +1,4 @@
+import { FakeRetentionPeriods } from '../../../../test/support/fake-retention-periods';
 import { parseId, Temporal } from '@mondapac/shared-kernel';
 import type { Id } from '@mondapac/shared-kernel';
 import {
@@ -104,6 +105,7 @@ describe.each([['AU'], ['ZZ']] as const)('store follows in market %s', (code) =>
       stores,
       outbox,
       ids: new SequenceIdGenerator(clock),
+      retention: new FakeRetentionPeriods(),
       clock,
     };
     const forget = new ForgetAccount(gate, deps);

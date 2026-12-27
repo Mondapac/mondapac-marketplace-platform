@@ -1138,6 +1138,13 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['cancel_reason', 'cancelled_at', 'cancelled_by'],
     },
+    // ADR-0076: a legal hold and its end are rows of their own, never changed (triggers).
+    'settings.law_rule_holds': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // ADR-0076: what waits for a second admin is closed once, never changed otherwise (triggers).
+    'settings.law_rule_proposals': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['closed_at', 'closed_by', 'state'],
+    },
     'settings.market_setting_history': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Reviews v2 phase 0 PR 1b, renamed by unified blocked words phase 2: a blocked word is added
     // and later removed (stamped), never deleted or changed otherwise (triggers refuse the rest).
@@ -2414,6 +2421,14 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'loyalty.correction_months': { table: ['INSERT', 'SELECT'], columnUpdate: ['points'] },
     'loyalty.liability_alerts': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'loyalty.redemption_switches': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // Marketing PR 6.8: prices, terms and charges are append-only; a charge is only marked as posted.
+    'loyalty.shop_prices': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'loyalty.shop_terms': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'loyalty.shop_points': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['reversed', 'settled_at', 'state'],
+    },
+    'loyalty.shop_charges': { table: ['INSERT', 'SELECT'], columnUpdate: ['posted_at'] },
     'loyalty.outbox': { table: ['INSERT', 'SELECT'], columnUpdate: ['published_at'] },
     'marketing.seller_referral_terms': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'marketing.seller_referral_links': {

@@ -212,6 +212,7 @@ describe.each(TEST_MARKETS)('dispute effects in market %s (database)', (code) =>
     outcome: null,
     reason: 'fraudulent',
     evidenceDueBy: T0.add({ hours: 24 * 7 }),
+    sellerLeadDays: 3,
     fundsWithdrawn: false,
     fundsWithdrawnAt: null,
     fundsReinstated: false,
@@ -296,6 +297,9 @@ describe.each(TEST_MARKETS)('dispute effects in market %s (database)', (code) =>
       };
       expect(await insert({})).toBe('allowed');
       expect(await insert({ amount_minor: 0 })).toBe(CHECK);
+      expect(await insert({ seller_lead_days: 0 })).toBe(CHECK);
+      expect(await insert({ seller_lead_days: 15 })).toBe(CHECK);
+      expect(await insert({ seller_lead_days: 14 })).toBe('allowed');
       expect(await insert({ status: 'maybe' })).toBe(CHECK);
       expect(await insert({ provider_dispute_id: 'x' })).toBe(CHECK);
       expect(await insert({ outcome: 'won', closed: false })).toBe(CHECK);
@@ -314,6 +318,29 @@ describe.each(TEST_MARKETS)('dispute effects in market %s (database)', (code) =>
       expect(await insert({ currency: 'aud' })).toBe(CHECK);
       expect(await insert({ market_id: 'au' })).toBe(CHECK);
       expect(await insert({ updated_at: new Date('2026-10-13T10:00:00Z') })).toBe(CHECK);
+    });
+
+    it('keeps the lead days a case was opened with, whatever a refresh or the owner says', async () => {
+      const [set, unset] = [caseOf({ sellerLeadDays: 5 }), caseOf({ sellerLeadDays: null })];
+      for (const c of [set, unset]) {
+        expect(await value(market, () => disputes.insert(market, c))).toBe(true);
+      }
+      await value(market, () => disputes.refresh(market, { ...set, sellerLeadDays: 9 }));
+      const stored = await value(market, () => disputes.find(market, set.disputeId));
+      expect(stored?.sellerLeadDays).toBe(5);
+      const update = (client: Client, id: string, days: number | null) =>
+        codeOf(
+          client.query(
+            'UPDATE commission_payouts.dispute_cases SET seller_lead_days = $2 WHERE dispute_id = $1',
+            [id, days],
+          ),
+        );
+      expect(await update(sql, unset.disputeId, 3)).toBe('42501');
+      expect(await update(owner, set.disputeId, 6)).toBe('23001');
+      expect(await update(owner, set.disputeId, null)).toBe('23001');
+      // Left open for the backfill of the cases the release before stored.
+      expect(await update(owner, unset.disputeId, 3)).toBe('allowed');
+      expect(await update(owner, unset.disputeId, 4)).toBe('23001');
     });
 
     it('moves a case snapshot one way, for the application role and the owner', async () => {

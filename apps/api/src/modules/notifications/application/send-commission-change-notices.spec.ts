@@ -240,6 +240,30 @@ describe.each(TEST_MARKETS)('what sellers of market %s hear about the commission
     expect(notices).toHaveLength(2);
   });
 
+  it.each([
+    [3, 5, 'earlier'],
+    [3, 1, 'later'],
+  ])(
+    'tells of the dispute deadline from %i to %i days in the panel only, never the days',
+    async (from, to, change) => {
+      announced = [
+        {
+          ...RATE,
+          setting: 'dispute-lead-days',
+          moment: 'started',
+          before: { leadDays: from },
+          after: { leadDays: to },
+        },
+      ];
+      expect(await run()).toMatchObject({ value: { outcomes: { sent: 0, 'panel-only': 3 } } });
+      expect(told()).toEqual([ANNA, BEN, CARA]);
+      expect(notices[0]).toMatchObject({ kind: 'seller.dispute-deadline-changed' });
+      expect(notices[0]!.params).toEqual({ change, startsOn: 20270301 });
+      expect(parseNoticeParams(notices[0]!.kind, notices[0]!.params)).toEqual(notices[0]!.params);
+      expect(mails).toEqual([]);
+    },
+  );
+
   it('stops as soon as the change is cancelled in the middle of a run', async () => {
     deps = {
       ...deps,

@@ -36,6 +36,14 @@ const check = async (page) => {
   await press(page, 'Check change');
   await page.getByRole('heading', { name: /^With the sales/ }).waitFor();
 };
+/** The same for the seller's deadline, which touches no sales. */
+const deadline = async (page) => {
+  await press(page, "Change Seller's deadline");
+  await page.getByLabel(/^Days before/).fill('5');
+  await page.getByLabel(/^Start day/).fill('2026-12-28');
+  await press(page, 'Check change');
+  await page.getByRole('button', { name: 'Schedule' }).waitFor();
+};
 /** Each picture: its name, the case of main.tsx and what is opened first. */
 const shots = [
   ['open', 'open'],
@@ -44,6 +52,8 @@ const shots = [
   ['change', 'open', (page) => press(page, 'Change General rate')],
   ['exclusive', 'open', (page) => press(page, "Change Seller's exclusive customers")],
   ['review', 'open', check],
+  ['deadline', 'open', (page) => press(page, "Change Seller's deadline")],
+  ['deadline-review', 'open', deadline],
   ['early', 'early', check],
   ['view', 'pending', (page) => press(page, /^View the next change/)],
   [

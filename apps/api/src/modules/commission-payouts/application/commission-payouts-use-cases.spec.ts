@@ -59,6 +59,7 @@ import { CommissionRates } from './use-cases/commission-rates.use-case';
 import { OwnCommissionOn } from './use-cases/own-commission-on.use-case';
 import { RecordRefund } from './use-cases/record-refund.use-case';
 import { RecordSellerCashbackReturn } from './use-cases/record-seller-cashback-return.use-case';
+import { RecordSellerPoints } from './use-cases/record-seller-points.use-case';
 import { RecordSellerCashback } from './use-cases/record-seller-cashback.use-case';
 import { SellerOrderReleaseQuery } from './use-cases/seller-order-release.use-case';
 import { SellerOrderPayoutAnchorQuery } from './use-cases/seller-order-payout-anchor.use-case';
@@ -750,7 +751,11 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
         marketCommission: new MarketCommissionReader(
           {
             settings: () => null,
-            firstValues: () => ({ generalRateBps: marketRate, exclusiveRule: null }),
+            firstValues: () => ({
+              generalRateBps: marketRate,
+              exclusiveRule: null,
+              disputeLeadDays: 3,
+            }),
           },
           versions,
         ),
@@ -1386,7 +1391,11 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
         marketCommission: new MarketCommissionReader(
           {
             settings: () => null,
-            firstValues: () => ({ generalRateBps: marketRate, exclusiveRule: null }),
+            firstValues: () => ({
+              generalRateBps: marketRate,
+              exclusiveRule: null,
+              disputeLeadDays: 3,
+            }),
           },
           versions,
         ),
@@ -1525,6 +1534,103 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
         expect(await recordCashback(cashback(), context)).toMatchObject({ ok: false });
       }
       expect(ledger.rows.some((r) => r.kind === 'cashback-seller')).toBe(false);
+    });
+  });
+
+  describe('the extra points a seller pays for (ADR-0081)', () => {
+    const CHARGE = id<'LoyaltyShopCharge'>(0xe1);
+    const entry = (over: Record<string, unknown> = {}) => ({
+      entryId: CHARGE,
+      kind: 'charge',
+      orderId: ORDER,
+      sellerOrderId: SELLER_ORDER,
+      sellerId: SELLER_A,
+      amount: 85n,
+      currency,
+      taxRateBps: 1000,
+      at: T0.add({ hours: 400 }),
+      ...over,
+    });
+    const back = (n: number, amount: bigint) =>
+      entry({ entryId: id<'LoyaltyShopCharge'>(n), kind: 'return', amount });
+    const post = (input: unknown, context: CallContext = system) =>
+      new RecordSellerPoints(gate, deps).execute(context, input as never);
+    const written = () =>
+      ledger.rows
+        .filter(({ kind }) => kind.includes('seller-points'))
+        .map(({ kind, amount, rateBps, baseAmount }) => [kind, amount.amount, rateBps, baseAmount]);
+    const totals = async () => {
+      const view = await new ViewOwnLedger(gate, deps).execute(sellerA, {});
+      if (!view.ok) throw new Error(view.error.code);
+      return view.value.totals;
+    };
+    const inconsistent = err({ code: 'commission-payouts.ledger-inconsistent' });
+
+    it('are a debit with its tax on top, once; a return gives back its share of both', async () => {
+      await record();
+      const { balance } = await totals();
+      expect(await post(entry())).toEqual(ok('recorded'));
+      expect(await post(entry())).toEqual(ok('already-recorded'));
+      // 10% of 85 is 8.5: half up.
+      expect(written()).toEqual([
+        ['seller-points', 85n, null, null],
+        ['seller-points-tax', 9n, 1000, 85n],
+      ]);
+      expect((await totals()).balance).toBe(balance - 94n);
+      expect(await post(back(0xe2, 40n))).toEqual(ok('recorded'));
+      // The tax on the 45 that are left is 5 (4.5): 4 of the 9 go back.
+      expect(written().slice(2)).toEqual([
+        ['refund-seller-points', 40n, null, null],
+        ['refund-seller-points-tax', 4n, 1000, 40n],
+      ]);
+      expect(await post(back(0xe3, 45n))).toEqual(ok('recorded'));
+      expect(await totals()).toMatchObject({ sellerPoints: 0n, sellerPointsTax: 0n, balance });
+    });
+
+    it('write no tax row where the tax is zero', async () => {
+      await record();
+      expect(await post(entry({ taxRateBps: 0 }))).toEqual(ok('recorded'));
+      expect(await post({ ...back(0xe2, 1n), taxRateBps: 0 })).toEqual(ok('recorded'));
+      expect(written().map(([kind]) => kind)).toEqual(['seller-points', 'refund-seller-points']);
+    });
+
+    it('refuse another seller or order, a second charge, more than the goods or than was charged', async () => {
+      expect(await post(entry())).toEqual(inconsistent); // not in the ledger yet
+      await record();
+      for (const wrong of [
+        entry({ sellerId: SELLER_B }),
+        entry({ orderId: id<'Order'>(0xdd) }),
+        entry({ amount: 1436n }), // its sales are 1435
+        back(0xe2, 1n), // nothing was charged
+      ]) {
+        expect(await post(wrong)).toEqual(inconsistent);
+      }
+      expect(await post(entry())).toEqual(ok('recorded'));
+      expect(await post(entry({ entryId: id<'LoyaltyShopCharge'>(0xe9) }))).toEqual(inconsistent);
+      expect(await post(back(0xe2, 86n))).toEqual(inconsistent);
+      expect(written()).toHaveLength(2);
+    });
+
+    it('refuse malformed facts, another currency, and any caller but the system', async () => {
+      await record();
+      const wrong = {
+        entryId: 'x',
+        kind: 'gift',
+        amount: 0n,
+        currency: currency === 'AUD' ? 'JPY' : 'AUD',
+        taxRateBps: 5001,
+        at: '2026-10-14T10:00:00Z',
+      };
+      for (const [path, value] of Object.entries(wrong)) {
+        const result = await post(entry({ [path]: value }));
+        expect(!result.ok && 'fields' in result.error && result.error.fields).toMatchObject([
+          { path },
+        ]);
+      }
+      for (const context of [admin, sellerA, customer]) {
+        expect(await post(entry(), context)).toMatchObject({ ok: false });
+      }
+      expect(written()).toEqual([]);
     });
   });
 
