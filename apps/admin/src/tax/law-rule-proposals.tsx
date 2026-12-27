@@ -259,11 +259,7 @@ export function LawRuleApproveDialog({
           </p>
         )}
         {proposal.kind === 'release' ? (
-          <Banner tone="attention">
-            {t(
-              proposal.rule === 'seller-applications' ? 'hold.end-body-clean-up' : 'hold.end-body',
-            )}
-          </Banner>
+          <Banner tone="attention">{t('hold.end-body')}</Banner>
         ) : null}
         {proposal.kind === 'cancel' ? (
           <div>
