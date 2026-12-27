@@ -649,4 +649,6 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
 - **An earlier try stays open:** when a courier may hold a booking (a timeout) and is then switched off, the answer is `unknown`, never
   `no-carrier`, and nobody else is asked, so no paid delivery is lost or doubled. A stored quote of a courier that is off is not used.
 - **Until the first read of the switches every courier is off**, whatever the file says.
+- **Before the first courier is turned on:** FE-20261227-carrier-unknown-not-booked, FE-20261227-carrier-book-retry-inside-call,
+  FE-20261227-couriers-off-before-first-read.
 - **On is not enough:** without keys a courier is still not offered (`courier-keys.ts`). A revert never turns one on.

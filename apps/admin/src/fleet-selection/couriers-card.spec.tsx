@@ -98,7 +98,7 @@ describe('the switches of the couriers', () => {
     guarded.mockResolvedValue({ ok: true, status: 200, body: answer(row('x', 'on', 1)) });
     vi.mocked(callApi).mockResolvedValue({
       ok: false,
-      failure: { status: 503, code: 'x', fields: [] },
+      failure: { status: 503, code: 'x' },
     });
     press('Turn on');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());

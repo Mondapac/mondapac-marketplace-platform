@@ -576,6 +576,13 @@ describe.each([
       expect(await cancel()).toEqual(ok('not-cancellable'));
     });
 
+    it('still cancels, and reads a refusal the same way, after the fleet was switched off', async () => {
+      await book();
+      drive.declared = null;
+      drive.cancelAnswer = err({ code: 'carrier.refused' });
+      expect(await cancel()).toEqual(ok('not-cancellable'));
+    });
+
     it('does not read a refusal as "still booked" from a fleet that cannot dedupe', async () => {
       drive.declared = capabilities('mondapac_drive', { idempotentBooking: false });
       await book();
