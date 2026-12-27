@@ -245,7 +245,7 @@ describe('the Account & security tab', () => {
     await sessionsShown();
     expect(headings()).toEqual([
       'Active sessions',
-      'Sign-ins, last 90 days',
+      'Recent sign-ins',
       'Addresses',
       'Privacy',
       'Deletion request',
@@ -255,13 +255,7 @@ describe('the Account & security tab', () => {
       within(index)
         .getAllByRole('link')
         .map((link) => link.textContent),
-    ).toEqual([
-      'Active sessions',
-      'Sign-ins, last 90 days',
-      'Addresses',
-      'Privacy',
-      'Deletion request',
-    ]);
+    ).toEqual(['Active sessions', 'Recent sign-ins', 'Addresses', 'Privacy', 'Deletion request']);
     expect(screen.queryByLabelText('Jump to')).toBeNull();
     expect(await screen.findByText('Indooroopilly, Australia')).toBeTruthy();
     expect(screen.getByText('Newmarket, New Zealand')).toBeTruthy();
@@ -393,7 +387,7 @@ describe('the Account & security tab', () => {
       target === `${BASE}/sign-ins` || target === `${BASE}/consent-history` ? ok(empty) : undefined,
     );
     render(security());
-    expect(await screen.findByText('No sign-ins in the last 90 days.')).toBeTruthy();
+    expect(await screen.findByText('No sign-ins are kept for this customer.')).toBeTruthy();
     expect(await screen.findByText('No consent changes yet.')).toBeTruthy();
   });
 
@@ -433,7 +427,7 @@ describe('the Account & security tab', () => {
 
   it.each([
     ['sessions', 'Active sessions', `${BASE}/sessions`],
-    ['sign-ins', 'Sign-ins, last 90 days', `${BASE}/sign-ins`],
+    ['sign-ins', 'Recent sign-ins', `${BASE}/sign-ins`],
     ['addresses', 'Addresses', `${BASE}/addresses`],
     ['consent', 'Marketing consent', `${BASE}/consent`],
     ['personalization', 'Personalisation', `${BASE}/behaviour`],
@@ -444,11 +438,7 @@ describe('the Account & security tab', () => {
     await screen.findByRole('heading', { name: 'Deletion request' });
     await waitFor(() => expect(screen.queryByRole('heading', { name: title })).toBeNull());
     expect(screen.queryByText(/could not be loaded/)).toBeNull();
-    if (
-      title === 'Active sessions' ||
-      title === 'Sign-ins, last 90 days' ||
-      title === 'Addresses'
-    ) {
+    if (title === 'Active sessions' || title === 'Recent sign-ins' || title === 'Addresses') {
       const index = screen.getByRole('navigation', { name: 'On this page' });
       expect(within(index).queryByRole('link', { name: title })).toBeNull();
     }

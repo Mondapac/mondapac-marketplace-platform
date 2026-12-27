@@ -29,6 +29,9 @@ function columnsOf(facts: BehaviourFacts) {
   }
 }
 
+const subjectOf = (of: 'account' | 'guest') =>
+  of === 'account' ? { accountId: { not: null } } : { guestHash: { not: null } };
+
 /**
  * {@link BehaviourEventRepository} on `engagement.behaviour_events`, scoped by `marketId` in every
  * `where`. Rows are inserted and deleted, never changed.
@@ -237,26 +240,31 @@ export class PrismaBehaviourEventRepository implements BehaviourEventRepository 
     return count;
   }
 
-  async purgeBefore(
+  async oldestBefore(
     market: MarketContext,
-    accountBefore: Temporal.Instant,
-    guestBefore: Temporal.Instant,
-  ) {
-    const tx = this.prisma.tx(market);
-    const accounts = await tx.engagementBehaviourEvent.deleteMany({
+    of: 'account' | 'guest',
+    before: Temporal.Instant,
+  ): Promise<Temporal.Instant | null> {
+    const row = await this.prisma.tx(market).engagementBehaviourEvent.findFirst({
+      where: { marketId: market.marketId, ...subjectOf(of), occurredAt: { lt: toDate(before) } },
+      orderBy: { occurredAt: 'asc' },
+      select: { occurredAt: true },
+    });
+    return row === null ? null : Temporal.Instant.fromEpochMilliseconds(row.occurredAt.getTime());
+  }
+
+  async purgeBetween(
+    market: MarketContext,
+    of: 'account' | 'guest',
+    from: Temporal.Instant,
+    to: Temporal.Instant,
+  ): Promise<number> {
+    const { count } = await this.prisma.tx(market).engagementBehaviourEvent.deleteMany({
       where: {
-        marketId: market.marketId,
-        accountId: { not: null },
-        occurredAt: { lt: toDate(accountBefore) },
+        ...{ marketId: market.marketId, ...subjectOf(of) },
+        occurredAt: { gte: toDate(from), lt: toDate(to) },
       },
     });
-    const guests = await tx.engagementBehaviourEvent.deleteMany({
-      where: {
-        marketId: market.marketId,
-        guestHash: { not: null },
-        occurredAt: { lt: toDate(guestBefore) },
-      },
-    });
-    return { accountEvents: accounts.count, guestEvents: guests.count };
+    return count;
   }
 }

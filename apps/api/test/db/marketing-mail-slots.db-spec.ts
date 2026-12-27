@@ -16,6 +16,7 @@ import {
   otherMarketOf,
   type Persistence,
 } from './persistence-support';
+import { NEVER_QUIET } from '../support/marketing-mail-fakes';
 import { testDatabaseUrl } from './test-database';
 
 // Marketing plan PR 5.3 on PostgreSQL, as the application role, for both Market fixtures: two
@@ -23,6 +24,8 @@ import { testDatabaseUrl } from './test-database';
 // back; the retention; and the checks of the table. The clock sits in 2031, in this file only.
 
 const NOW = Temporal.Instant.from('2031-03-01T02:00:00Z');
+
+const WEEK = { perWindow: 2, windowDays: 7, quiet: NEVER_QUIET };
 
 describe.each(TEST_MARKETS)('marketing mail slots in market %s (database)', (code) => {
   const market = marketOf(code);
@@ -57,7 +60,7 @@ describe.each(TEST_MARKETS)('marketing mail slots in market %s (database)', (cod
       clock: new FixedClock(at),
     }) as unknown as MarketingLimitDependencies;
   const take = (at: Temporal.Instant, target: MarketContext = market) =>
-    takeMarketingMailSlot(depsAt(at), testCallContext(target, 'system'), account);
+    takeMarketingMailSlot(depsAt(at), testCallContext(target, 'system'), account, WEEK);
   const purge = async (cutoff: Temporal.Instant, limit: number) => {
     const done = await db.unitOfWork.run(market, async () =>
       ok(await slots.purgeLatestBefore(market, cutoff, limit)),

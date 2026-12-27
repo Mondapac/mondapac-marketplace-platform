@@ -409,6 +409,8 @@ import { DietReviewIntake } from './application/use-cases/diet-review-intake.use
 import { FoodVerificationIntake } from './application/use-cases/food-verification-intake.use-case';
 import { SendFoodFactsReminders } from './application/use-cases/send-food-facts-reminders.use-case';
 import { sendFoodFactsRemindersJob } from './presentation/jobs/send-food-facts-reminders.job';
+import { RETENTION_PERIODS } from '../../platform/retention/retention-periods';
+import { dietReportRetentionCounterProvider } from './infrastructure/diet-report-retention-counter';
 import { PurgeDietReports } from './application/use-cases/purge-diet-reports.use-case';
 import { purgeDietReportsJob } from './presentation/jobs/purge-diet-reports.job';
 import { SELLER_DRAFTS_READER } from './application/ports/seller-drafts.reader';
@@ -1015,6 +1017,7 @@ const PORT = {
   attributeSeed: ATTRIBUTE_SEED,
   outbox: OUTBOX_WRITER,
   clock: CLOCK,
+  retention: RETENTION_PERIODS,
   ids: ID_GENERATOR,
   products: PRODUCT_REPOSITORY,
   workingCopies: WORKING_COPY_REPOSITORY,
@@ -3671,7 +3674,13 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       clock: true,
     }),
     // Retention and erasure of the buyers' diet reports (FE-20261220-diet-report-retention-erasure).
-    useCaseProvider(PurgeDietReports, { unitOfWork: true, dietReports: true, clock: true }),
+    useCaseProvider(PurgeDietReports, {
+      unitOfWork: true,
+      dietReports: true,
+      retention: true,
+      clock: true,
+    }),
+    dietReportRetentionCounterProvider,
     // Seller sign-up PR 0.6b: what the purge of abandoned applications asks and deletes.
     useCaseProvider(SellerDraftWorkQuery, { unitOfWork: true, sellerDrafts: true }),
     {

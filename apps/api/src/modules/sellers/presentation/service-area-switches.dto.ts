@@ -24,6 +24,27 @@ export class ServiceAreaSwitchRowView {
 
   @ApiProperty({ description: 'Sellers whose stored area is this area, drafts included.' })
   sellerCount!: number;
+
+  @ApiProperty({
+    description: 'People on the waiting list whose postcode is in this area; a number, never who.',
+  })
+  waitingCount!: number;
+}
+
+export class WaitingPostcodeView {
+  @ApiProperty()
+  postcode!: string;
+
+  @ApiProperty()
+  count!: number;
+}
+
+export class WaitingOutsideAreasView {
+  @ApiProperty({ description: 'People on the waiting list in postcodes that no area lists.' })
+  count!: number;
+
+  @ApiProperty({ type: [WaitingPostcodeView], description: 'The most asked-for, at most 10.' })
+  postcodes!: WaitingPostcodeView[];
 }
 
 export class ServiceAreaFleetOptionView {
@@ -43,6 +64,9 @@ export class ServiceAreaSwitchesBody {
 
   @ApiProperty({ type: [ServiceAreaSwitchRowView] })
   areas!: ServiceAreaSwitchRowView[];
+
+  @ApiProperty({ type: WaitingOutsideAreasView })
+  waitingOutside!: WaitingOutsideAreasView;
 
   @ApiProperty({ type: [String], description: 'The regions an area may name in this Market.' })
   regions!: string[];

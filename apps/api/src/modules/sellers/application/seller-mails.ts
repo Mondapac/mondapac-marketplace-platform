@@ -74,3 +74,22 @@ export const changesRequestedMail = (
   edited: EditedMailTexts,
 ): EnglishMail =>
   englishMail('sellers.changes-requested', null, { signInPage: facts.signInPage ?? '' }, edited);
+
+/**
+ * Confirms an address of the waiting list for areas that are not open (seller sign-up journey PR 1.4). It
+ * goes to an address that anybody may have typed, so it repeats nothing they typed but the postcode.
+ */
+export const areaWaitingConfirmMail = (
+  facts: {
+    readonly postcode: string;
+    /** The page that confirms the address and takes it off the list, with the entry's token. */
+    readonly link: string;
+  },
+  edited: EditedMailTexts,
+): EnglishMail => englishMail('sellers.area-waiting-confirm', null, facts, edited);
+
+/** The one mail the waiting list is for: the area takes sellers now. */
+export const areaOpenMail = (
+  facts: { readonly postcode: string; readonly signUpPage: string },
+  edited: EditedMailTexts,
+): EnglishMail => englishMail('sellers.area-open', null, facts, edited);

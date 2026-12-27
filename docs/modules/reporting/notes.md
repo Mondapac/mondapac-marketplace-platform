@@ -1598,6 +1598,36 @@ migrations, then the API and the workers, and no old worker may run on: it can l
 After any rollback of the code, once the new code runs again and no old worker does, delete the
 Market's three rows above from `backfill_progress` as the migration role.
 
+## The warning near the registration limit (tax section PR 4.2, 2026-12-27)
+
+A seller who is not registered for tax sees a notice on its dashboard when its sales come near the limit from which a
+business must register. `GET reporting/seller/registration-warning`, `ViewSellerRegistrationWarning`, key
+`ordering.seller-order.view`, the session's own seller only. It is information, never tax advice, and closes nothing.
+
+- **What is compared.** Both the last 12 months (today included, in the seller's own zone) and the next 12 at the pace of
+  the last days, as the tax adviser said. `reached`: the last 12 months are at the limit; `near`: at the share that warns;
+  `expected`: only the projection is at that share.
+- **Every number and choice is the law and tax rule** `seller-registration-warning` (ADR-0076): the limit, the share, refunds
+  and the days of the projection. No rule in a Market is no warning. Starting values: AU $75,000, 80%, refunds not taken
+  off, 90 days.
+- **Not answered by the adviser, so the cautious choice:** refunds, and orders cancelled after payment, are not taken off (a seller is warned earlier), and the
+  projection is a plain pace of the last 90 days. For a seller who started later it is its own days, 30 at least, so one good
+  first day is no year.
+- **Sales** are the four parts of `seller_tax_facts` less the saved tax, for a sale made while registered only. For another
+  status nothing is taken off: an unregistered seller has no tax in its price. Goods taxed at 0 count. Sales in another
+  currency than the Market's, sales elsewhere and Mondapac's delivery do not.
+- **Who is warned.** Everybody except a seller `sellers` knows as registered now; "unknown" is warned too. It is the one reader
+  of `SELLER_TAX_REGISTRATION` outside `tax` (ADR-0073, addendum of 27 Dec): the adapter and its provider file, nothing else.
+- **Nothing is stored and there is no admin list**: no alert row, event, list or notice, because a seller's turnover is personal
+  for a sole trader. The log has the outcome code only, not even whether there was a warning. An
+  admin signed in as the seller sees what the seller sees. Whoever sees the store's sales figures sees the notice (same key).
+- **No warning says nothing.** It does not wait for the history backfill: a missing sale only makes a warning later. When
+  the rule, the registration or the sales cannot be read, the answer is `access.unavailable`, and the page shows nothing.
+- **Index** `seller_tax_facts (market_id, seller_id, seller_day)`: one seller's year, on each opening of the dashboard.
+- Later: FE-20261227-seller-registration-warning-by-email (an email).
+- Release: both migrations, every API and worker node, then **at once** the panels: the old admin panel's Tax settings page fails
+  without the two settings this removed. Look first for a saved `tax-seller-threshold` other than the starting one.
+
 ## The seller sign-up funnel (seller sign-up PR 4.2, 2026-12-26)
 
 Analytics > Sellers shows, for the sellers who asked for a code in the period, how many reached each stage until now and

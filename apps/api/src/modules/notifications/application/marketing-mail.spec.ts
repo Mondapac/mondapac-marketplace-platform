@@ -4,8 +4,10 @@ import type { CallContext, Id } from '@mondapac/shared-kernel';
 import { FixedClock, testCallContext, testMarketContext } from '@mondapac/shared-kernel/testing';
 import {
   identifiedSender,
+  marketingRules,
   MemoryMarketingMailSlots,
   NEVER_QUIET,
+  startingQuietHours,
 } from '../../../../test/support/marketing-mail-fakes';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
@@ -88,10 +90,7 @@ describe.each([['AU'], ['ZZ']] as const)('marketing mail in market %s', (code) =
   const system = testCallContext(market, 'system');
   const anonymous = testCallContext(market, 'anonymous');
   const gate = createUseCaseGate(markets, { check: () => Promise.resolve({ allowed: true }) });
-  const base = new ConfigNotificationsPolicy(markets);
-  const policy = Object.assign(Object.create(base) as ConfigNotificationsPolicy, {
-    marketingQuietHours: () => NEVER_QUIET,
-  });
+  const policy = new ConfigNotificationsPolicy(markets);
   const tokens = new HmacUnsubscribeTokens(new Uint8Array(32).fill(3));
 
   let legal: FakeLegal;
@@ -135,6 +134,7 @@ describe.each([['AU'], ['ZZ']] as const)('marketing mail in market %s', (code) =
         },
       },
       policy,
+      rules: marketingRules(() => NEVER_QUIET),
       tokens,
       clock,
       slots,
@@ -281,22 +281,20 @@ describe.each([['AU'], ['ZZ']] as const)('marketing mail in market %s', (code) =
 
   it('sends none in the Market’s quiet hours, none in a Market without them, and none from an unnamed sender', async () => {
     legal.granted.add(`${code}|${ALICE}`);
-    const quiet = base.marketingQuietHours(market)!;
+    const quiet = startingQuietHours(markets, market);
     const local = (time: string) =>
       Temporal.PlainDate.from('2026-12-01')
         .toPlainDateTime(Temporal.PlainTime.from(time))
-        .toZonedDateTime(base.marketTimezone(market))
+        .toZonedDateTime(policy.marketTimezone(market))
         .toInstant();
-    const real = { ...deps, policy: base };
+    const real = { ...deps, rules: marketingRules(() => quiet) };
     clock.set(local(quiet.from));
     expect(await sendMarketingMail(real, system, mail())).toBe('quiet-hours');
     clock.set(local(quiet.until).subtract({ seconds: 1 }));
     expect(await sendMarketingMail(real, system, mail())).toBe('quiet-hours');
     clock.set(local(quiet.until));
-    const none = Object.assign(Object.create(base) as ConfigNotificationsPolicy, {
-      marketingQuietHours: () => null,
-    });
-    expect(await sendMarketingMail({ ...deps, policy: none }, system, mail())).toBe('quiet-hours');
+    const none = { ...deps, rules: marketingRules(() => null) };
+    expect(await sendMarketingMail(none, system, mail())).toBe('quiet-hours');
     const unnamed = { ...real, sender: { isIdentified: () => Promise.resolve(false) } };
     expect(await sendMarketingMail(unnamed, system, mail())).toBe('sender-unconfigured');
     expect(slots.rows.size).toBe(0);
@@ -306,10 +304,8 @@ describe.each([['AU'], ['ZZ']] as const)('marketing mail in market %s', (code) =
   it('asks the clock again right before the send', async () => {
     legal.granted.add(`${code}|${ALICE}`);
     let asked = 0;
-    const closing = Object.assign(Object.create(policy) as ConfigNotificationsPolicy, {
-      marketingQuietHours: () => ((asked += 1) === 1 ? NEVER_QUIET : null),
-    });
-    expect(await sendMarketingMail({ ...deps, policy: closing }, system, mail())).toBe(
+    const closing = marketingRules(() => ((asked += 1) === 1 ? NEVER_QUIET : null));
+    expect(await sendMarketingMail({ ...deps, rules: closing }, system, mail())).toBe(
       'quiet-hours',
     );
     expect(slots.rows.size).toBe(0);

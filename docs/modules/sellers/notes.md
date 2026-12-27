@@ -242,6 +242,42 @@ Owner decision of 2026-12-24: after payment the buyer of a pickup order sees the
   name is FE-20261225-sell-area-check-suburb. The benefit "You set your own delivery" was removed: in AU an
   admin sets a seller's delivery methods.
 
+## The waiting list of closed areas (seller sign-up PR 1.4, 2026-12-26)
+
+Under a "not yet" of the postcode check a visitor can leave an address and gets **one** mail when sellers are taken at
+that postcode. Then the row goes. Table: data design 3.16. Security conditions: Hassan 6 of the journey's review.
+
+- **Routes**, all rule `anonymous`, population customer, strict per-origin class `anonymous-identity`, `no-store`:
+  `POST /sellers/area-waiting-list` (`{ email, postcode, consentVersion }`, answers `accepted` or `open`), and `/link`, `/confirm`,
+  `/leave` with `{ token }`. The token is in the body and, on the site, in the URL fragment, so it reaches no log. Neither the address,
+  the postcode nor the token is logged.
+- **Nobody learns whether an address is known.** Every request makes a new unconfirmed row and one mail; a row that exists stays until
+  the new one is confirmed. Over the cap of an address the answer is still `accepted`, and no mail goes out.
+- **Caps** per 24 hours, counted in this order, each in its own unit: 10 a place, 3 a mailbox (`+tags` count together), 500 a Market (alert
+  at 80%). Accepted (Hassan): on a day when the Market's 500 are used up, a mailbox with three requests that day gets `accepted` where
+  another gets 429. That shows requests of the day, never who is on the list.
+- **Confirming needs a press.** Mail scanners open links, so opening the page only reads. The token is `w1.<id>.<HMAC>`, always the same for a
+  row and not stored; the Market is in the HMAC. The same link leaves the list. A link that is over, used up or invented answers `gone`.
+- **What a person agreed to** is stored as a version (`AREA_WAITING_CONSENT_VERSIONS`). The words are `sell.waiting.consent` of the buyer
+  site; its test pins the words to the version. They name no number of months, because the period is a setting.
+- **The mail is found by a job, not by an event** (`sellers.notify-opened-areas`, every 10 minutes). The brief named an event of the switch. The
+  job reads which waiting postcodes take sellers *now*, so it also covers a postcode added to an open area, a new area and seller sign-up
+  that opens later. It sends only while the Market's seller sign-up is open, because the mail says "you can sign up".
+- **Once.** A row is claimed (`mail_attempts`, `next_mail_at`) before its mail and deleted after it, 100 a run. A crash between the two can send a
+  second mail 15 minutes later. A mail that fails is tried six times over about four days; then the row goes with an error log
+  (`sellers.notify-opened-areas.given-up`).
+- **Clean-up** `sellers.purge-area-waiting`, every hour: unconfirmed after 48 hours; confirmed after the months of the law rule
+  `area-waiting-list` (ADR-0076; 12 to start with, 1 to 36), asked before each batch. A legal hold keeps the confirmed rows only from this
+  clean-up: unconfirmed rows still go, a person can still leave, and the row still goes after its mail.
+- **Admins see numbers, never addresses:** `GET sellers/admin/service-areas/switches` answers `waitingCount` for each area, as the areas are drawn now, and
+  `waitingOutside` with the ten postcodes most people wait in outside every area. The window that turns an area's sign-up on says how many
+  people get the mail.
+- **Off** in a Market without `sellers.areaWaitingList`, and while the Market's seller sign-up is closed: no form, and a request answers
+  503. The links of mails sent before go on working, so a person can always leave.
+- Before sign-up opens to the public: the Privacy policy names the list (FE-20261226-privacy-names-the-seller-waiting-list).
+- Not built: the same mail for a seller who signed up already and waits as `outside-service-area`
+  (FE-20261226-area-open-mail-for-signed-up-sellers).
+
 ## The choice of activities is mandatory, and the reason of a rejection (seller sign-up PR 0.2, 2026-12-25)
 
 - The draft part `activity` (the seller's own choice, `seller_activity_requests`) is mandatory for a first
@@ -401,9 +437,10 @@ Panel only: no API change, no migration.
 
 ## The purge of abandoned applications (ADR-0071; seller sign-up PR 0.6b, 2026-12-26)
 
-- **Off.** `sellers.purge-abandoned-files` runs every six hours and deletes nothing until a Market has
-  `sellers.applicationRetention` in `config/markets`. The period is a legal question (proposal: 6 months unfinished,
-  12 months rejected). Design: domain design 8.4, data design 10.
+- **Off.** `sellers.purge-abandoned-files` runs every six hours and deletes nothing until a Market sets
+  `sellers.applicationRetention.purge` to `true` in `config/markets`. How long is the law rule `seller-applications` on
+  Settings > Rules (ADR-0076): 6 months unfinished and 12 months rejected to start with, counsel's answer of 2026-12-26. It
+  is asked again before each seller, so a legal hold stops a run under way. Design: domain design 8.4, data design 10.
 - **What it covers.** Everything `sellers` holds of a seller that was never approved: the application with every
   submission and changes request, checks, tax answer and evidence, hours, status, order alerts, store text and
   pictures, activities, the store address. Then, from the event: product drafts with photos, their prices, the
@@ -411,10 +448,11 @@ Panel only: no API change, no migration.
 - **What it never touches.** A seller that is approved, suspended, waiting, being decided, unknown to `identity`,
   worked within the period, or has anything beyond a draft. The database refuses it too (data design 10.2).
 - **What stays.** Data design 10.3.
-- **Before a Market gets a period:** every API and worker node runs this version (an old node has no
+- **Before a Market is switched on:** every API and worker node runs this version (an old node has no
   subscriber, and its backfill meets the trigger); FE-20261226-purge-certificates-of-abandoned-applicants (work on a
   certificate does not count as work yet), FE-20261226-purge-lists-and-marketing-rows and
-  FE-20261226-purge-offer-shell-text; the period from counsel.
+  FE-20261226-purge-offer-shell-text; FE-20261226-purge-applications-keeps-held-evidence; and the words of the rule (`law-rules.rule.seller-applications` in the admin panel,
+  and its page in `apps/docs`), which say that the clean-up is off.
 - **Watch** `sellers.purge-abandoned-applications.access-not-erased` (an access that `identity` has not erased a day
   after the purge), `.seller-failed`, `.beyond-draft`, and `sellers.purged-access.not-erasable`.
 - **A new table that names a seller** joins the purge in the same PR, or data design 10.3 says why it stays.
@@ -601,5 +639,5 @@ the first time and was first approved. Only for reporting's sign-up funnel: ids 
   of the lists until the six-hourly rebuild. A closed shop also holds referral rewards for an admin's review
   (`SHOP_NOT_SELLING`) and gets no first-days mails (FE-20261226-buying-closed-first-days-mail).
 - **Release.** The migration first (the sweep reads its table even while the switch is off), then API and worker, then both panels; the switch goes on only when
-  every node and both panels run decision 3.8. **The words of the warning need john's approval before the release**, because no switch holds them back. A local Market copy
+  every node and both panels run decision 3.8. The owner approved the words of the warning on 26 Dec 2026; no switch holds them back. A local Market copy
   under `.local/` is written again when the API starts; a copy made by hand that lacks the setting has the rule ON.

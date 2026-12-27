@@ -20,6 +20,9 @@ export const RATE_COUNTER_KINDS = [
   'store-image.account.day',
   'store-image.account.minute',
   'submit.file',
+  'waiting.address',
+  'waiting.market',
+  'waiting.origin',
   'withdraw.file',
 ] as const;
 export type RateCounterKind = (typeof RATE_COUNTER_KINDS)[number];
@@ -111,6 +114,19 @@ export const MARKET_BUDGET_ALERT_SHARE = 0.8;
 /** The count at which the budget alert fires: the first call that reaches 80% of the budget. */
 export const budgetAlertCount = (dailyBudget: number): number =>
   Math.ceil(dailyBudget * MARKET_BUDGET_ALERT_SHARE);
+
+/**
+ * The waiting list of areas that are not open (seller sign-up journey PR 1.4; Hassan 6), each per 24 h:
+ * 10 requests from one place, 3 mails to one address, 500 mails in a Market. They bound how many mails
+ * a stranger can make Mondapac send, and to whom.
+ */
+export const WAITING_ORIGIN_LIMITS: readonly RateLimit[] = dailyLimit('waiting.origin', 10);
+export const WAITING_ADDRESS_LIMITS: readonly RateLimit[] = dailyLimit('waiting.address', 3);
+export const WAITING_MARKET_DAILY = 500;
+export const WAITING_MARKET_LIMITS: readonly RateLimit[] = dailyLimit(
+  'waiting.market',
+  WAITING_MARKET_DAILY,
+);
 
 /** A counter as the reservation unit left it: this attempt is already counted. */
 export interface RateReservation {

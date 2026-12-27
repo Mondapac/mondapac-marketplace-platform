@@ -143,7 +143,12 @@
     "invoice": { "enabled": false, "limitsMinor": { "required": 500, "buyerDetails": 20000 } },
     "yearStartMonth": 1,
     "platformDiscountEffect": "does-not-reduce",
-    "sellerThresholdMinor": 4000000
+    "sellerRegistrationWarning": {
+      "thresholdMinor": 4000000,
+      "warnFromPercent": 75,
+      "refunds": "subtracted",
+      "projectionDays": 60
+    }
   },
   "search": {
     "textSearchConfig": "simple",
@@ -370,6 +375,10 @@
   },
   "sellers": {
     "minimumOrderMax": 500000,
+    "areaWaitingList": {
+      "listPage": "https://storefront.zz.test/sell/waiting-list",
+      "signUpPage": "https://storefront.zz.test/sell"
+    },
     "taxRegistrationGate": { "enforced": false, "difference": "warn" },
     "storeHours": {
       "periodsPerDayMax": 4,

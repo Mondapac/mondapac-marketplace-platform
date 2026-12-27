@@ -115,7 +115,6 @@ describe.each(TEST_MARKETS)('the Tax settings page in market %s', (code) => {
   const market = testMarketContext(code, 'default');
   const config = markets.get(market.marketId);
   const currency = config.defaultCurrency;
-  const configured = `${currency}:${config.tax!.sellerThresholdMinor}`;
   const gate = createUseCaseGate(markets, { check: () => Promise.resolve({ allowed: true }) });
   const by = (accountId: Id<'Account'>, population: 'admin' | 'seller' = 'admin') =>
     testCallContext(
@@ -180,7 +179,6 @@ describe.each(TEST_MARKETS)('the Tax settings page in market %s', (code) => {
       factsOf: () => ({
         currency,
         yearStartMonth: config.tax!.yearStartMonth!,
-        sellerThresholdMinor: config.tax!.sellerThresholdMinor!,
       }),
       rules: { inForce: () => Promise.resolve(taxYear) } as unknown as LawRuleRepository,
     };
@@ -232,8 +230,6 @@ describe.each(TEST_MARKETS)('the Tax settings page in market %s', (code) => {
   it('starts from the Market`s configuration, one admin and 14 days', async () => {
     const page = await view();
     expect(Object.fromEntries(page.settings.map((row) => [row.code, row.value]))).toEqual({
-      'tax-seller-threshold': configured,
-      'tax-seller-warning-percent': '80',
       'tax-report-period': 'quarter',
       'tax-difference-days': '14',
       'tax-second-admin': 'off',
@@ -255,20 +251,13 @@ describe.each(TEST_MARKETS)('the Tax settings page in market %s', (code) => {
     expect((await view()).facts.yearStartMonth).toBeNull();
   });
 
-  it('saves the plain settings together, and only in the Market`s currency', async () => {
+  it('saves the report period, and never a control', async () => {
     expect(
-      await change([
-        { code: 'tax-seller-threshold', value: `${currency}:9000000`, expectedVersion: 0 },
-        { code: 'tax-seller-warning-percent', value: '75', expectedVersion: 0 },
-        { code: 'tax-report-period', value: 'month', expectedVersion: 0 },
-      ]),
+      await change([{ code: 'tax-report-period', value: 'month', expectedVersion: 0 }]),
     ).toMatchObject({ ok: true });
     expect(store.locked).toEqual(['tax']);
-    expect(await valueOf('tax-seller-threshold')).toBe(`${currency}:9000000`);
     expect(await valueOf('tax-report-period')).toBe('month');
     for (const [setting, value] of [
-      ['tax-seller-threshold', 'EUR:1'],
-      ['tax-seller-warning-percent', '49'],
       ['tax-report-period', 'year'],
       // The controls are not saved here: they need a proposal and a code.
       ['tax-second-admin', 'on'],
@@ -404,7 +393,7 @@ describe.each(TEST_MARKETS)('the Tax settings page in market %s', (code) => {
     await turnOn();
     const again = await proposed({ code: 'tax-difference-days', value: '3' });
     await new WithdrawTaxProposal(gate, deps).execute(by(SARA), { proposalId: again.id });
-    await change([{ code: 'tax-seller-threshold', value: 'none', expectedVersion: 0 }]);
+    await change([{ code: 'tax-report-period', value: 'month', expectedVersion: 0 }]);
     expect(entries.length).toBe(5);
     for (const entry of entries) {
       const action = (SETTINGS_AUDIT_ACTIONS as readonly AuditActionDefinition[]).find(

@@ -2042,15 +2042,15 @@ describe('loadMarketConfigs', () => {
         'an application kept for less than a month',
         (c: typeof SELLERS) =>
           void ((c as { applicationRetention?: unknown }).applicationRetention = {
-            unfinishedDays: 29,
+            ...{ unfinishedMonths: 0, rejectedMonths: 12, purge: false },
           }),
-        /unfinishedDays/,
+        /unfinishedMonths/,
       ],
       [
         'a retention kind nobody knows',
         (c: typeof SELLERS) =>
           void ((c as { applicationRetention?: unknown }).applicationRetention = {
-            approvedDays: 365,
+            ...{ unfinishedMonths: 6, rejectedMonths: 12, purge: false, approvedMonths: 12 },
           }),
         /applicationRetention/,
       ],

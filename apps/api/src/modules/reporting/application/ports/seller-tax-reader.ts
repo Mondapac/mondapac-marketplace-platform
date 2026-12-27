@@ -1,9 +1,10 @@
-import type { MarketContext } from '@mondapac/shared-kernel';
+import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import type { MarketDay } from '../../domain/facts';
+import type { SellerTaxDay } from '../../domain/registration-warning';
 import type { SellerTaxGroup } from '../../domain/seller-tax';
 
 /**
- * Reads the sellers' tax facts. Whoever calls it checks first that the backfill kinds `seller-orders`,
+ * Reads the sellers' tax facts. Whoever shows its figures as a report checks first that the backfill kinds `seller-orders`,
  * `refunds`, `tax-sales` and `tax-refunds` of the Market have all finished without a failed fact: until
  * then the figures are incomplete (docs/modules/reporting/notes.md).
  */
@@ -18,6 +19,17 @@ export interface SellerTaxReader {
     currency: string,
     period: { readonly from: MarketDay; readonly to: MarketDay },
   ): Promise<readonly SellerTaxGroup[]>;
+
+  /**
+   * One seller's documents whose day in its own zone is from `from` to `to`, both included, added up
+   * per day, status and kind. Runs inside the caller's unit. For that seller's own page only.
+   */
+  sellerDays(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    currency: string,
+    period: { readonly from: MarketDay; readonly to: MarketDay },
+  ): Promise<readonly SellerTaxDay[]>;
 }
 
 export const SELLER_TAX_READER = Symbol('reporting.SellerTaxReader');

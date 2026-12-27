@@ -99,6 +99,7 @@ import {
   ADDRESS_FORMATS,
   ONBOARDING_AREAS,
   SERVICE_AREAS,
+  type ServiceAreas,
   TIMEZONE_RESOLVER,
 } from './application/ports/seller-market-formats';
 import { SELLER_MARKET_POLICY } from './application/ports/seller-market-policy';
@@ -462,6 +463,24 @@ import { ReviewRegisterCheckController } from './presentation/review-register-ch
 import { SellerListController } from './presentation/seller-list.controller';
 import { ServiceAreaNamesController } from './presentation/service-area-names.controller';
 import { OnboardingArea } from './application/use-cases/onboarding-area.use-case';
+import {
+  AREA_WAITING_POLICY,
+  AREA_WAITING_SECRETS,
+  AREA_WAITING_STORE,
+  type AreaWaitingStore,
+} from './application/ports/area-waiting';
+import {
+  ConfirmAreaWaiting,
+  LeaveAreaWaiting,
+  ViewAreaWaiting,
+} from './application/use-cases/area-waiting-link.use-case';
+import { NotifyOpenedAreas } from './application/use-cases/notify-opened-areas.use-case';
+import { PurgeAreaWaiting } from './application/use-cases/purge-area-waiting.use-case';
+import { RequestAreaWaiting } from './application/use-cases/request-area-waiting.use-case';
+import { SendAreaWaitingConfirmation } from './application/use-cases/send-area-waiting-confirmation.use-case';
+import { AreaWaitingController } from './presentation/area-waiting.controller';
+import { areaWaitingJobs } from './presentation/jobs/area-waiting.jobs';
+import { areaWaitingConfirmationSubscriptions } from './presentation/subscribers/area-waiting-confirmation.subscriptions';
 import { OnboardingAreaController } from './presentation/onboarding-area.controller';
 import { PublicStoreController } from './presentation/public-store.controller';
 import { PublishedStoreList } from './application/use-cases/published-store-list.use-case';
@@ -545,6 +564,9 @@ const PORT = {
   placedOrders: SELLER_PLACED_ORDERS,
   abandoned: ABANDONED_APPLICATION_STORE,
   retention: APPLICATION_RETENTION_POLICY,
+  waiting: AREA_WAITING_STORE,
+  waitingSecrets: AREA_WAITING_SECRETS,
+  waitingPolicy: AREA_WAITING_POLICY,
   draftWork: SELLER_DRAFT_WORK,
   accessEraser: SELLER_ACCESS_ERASER,
   standings: SELLER_STANDING_READER,
@@ -854,6 +876,7 @@ const REVIEW_DECISION_PORTS = {
     OwnZoneController,
     PublicStoreController,
     OnboardingAreaController,
+    AreaWaitingController,
     PublicStoreImageController,
     StoreProfileController,
   ],
@@ -1740,6 +1763,8 @@ const REVIEW_DECISION_PORTS = {
         PORT.unitOfWork,
         PORT.serviceAreaStore,
         PORT.sellerCounts,
+        PORT.areas,
+        PORT.waiting,
         ServiceAreaManageProbe,
         PORT.serviceAreaRules,
       ],
@@ -1748,6 +1773,8 @@ const REVIEW_DECISION_PORTS = {
         unitOfWork: UnitOfWork,
         serviceAreaStore: ServiceAreaStore,
         sellerCounts: AreaSellerCounts,
+        areas: ServiceAreas,
+        waiting: AreaWaitingStore,
         manageProbe: ServiceAreaManageProbe,
         serviceAreaRules: ServiceAreaRuleSource,
       ) =>
@@ -1755,6 +1782,8 @@ const REVIEW_DECISION_PORTS = {
           unitOfWork,
           serviceAreaStore,
           sellerCounts,
+          areas,
+          waiting,
           manageProbe,
           serviceAreaRules,
         }),
@@ -1819,6 +1848,74 @@ const REVIEW_DECISION_PORTS = {
     }),
     // The postcode check of the public sell page (rule `anonymous`), through OnboardingAreaController.
     useCaseProvider(OnboardingArea, { addressFormats: true, areas: true }),
+    // The waiting list of areas that take no sellers yet (seller sign-up journey PR 1.4).
+    useCaseProvider(RequestAreaWaiting, {
+      unitOfWork: true,
+      addressFormats: true,
+      areas: true,
+      waiting: true,
+      waitingSecrets: true,
+      waitingPolicy: true,
+      counters: true,
+      counterKeys: true,
+      outbox: true,
+      ids: true,
+      clock: true,
+    }),
+    useCaseProvider(ViewAreaWaiting, {
+      unitOfWork: true,
+      waiting: true,
+      waitingSecrets: true,
+      clock: true,
+    }),
+    useCaseProvider(ConfirmAreaWaiting, {
+      unitOfWork: true,
+      waiting: true,
+      waitingSecrets: true,
+      clock: true,
+    }),
+    useCaseProvider(LeaveAreaWaiting, {
+      unitOfWork: true,
+      waiting: true,
+      waitingSecrets: true,
+      clock: true,
+    }),
+    useCaseProvider(SendAreaWaitingConfirmation, {
+      unitOfWork: true,
+      waiting: true,
+      waitingSecrets: true,
+      waitingPolicy: true,
+      transport: true,
+      mailTexts: true,
+      mailPolicy: true,
+      clock: true,
+    }),
+    useCaseProvider(NotifyOpenedAreas, {
+      unitOfWork: true,
+      areas: true,
+      waiting: true,
+      waitingPolicy: true,
+      transport: true,
+      mailTexts: true,
+      mailPolicy: true,
+      clock: true,
+    }),
+    useCaseProvider(PurgeAreaWaiting, {
+      unitOfWork: true,
+      waiting: true,
+      waitingPolicy: true,
+      clock: true,
+    }),
+    registerJobsFrom(
+      'sellers',
+      [NotifyOpenedAreas, PurgeAreaWaiting],
+      (notify: NotifyOpenedAreas, purge: PurgeAreaWaiting) => areaWaitingJobs(notify, purge),
+    ),
+    registerSubscriptionsFrom(
+      'sellers',
+      [SendAreaWaitingConfirmation],
+      (mail: SendAreaWaitingConfirmation) => areaWaitingConfirmationSubscriptions(mail),
+    ),
     useCaseProvider(FormDescriptorsRead, { addressFormats: true, zones: true, policy: true }),
     useCaseProvider(SellerSummariesSystem, {
       unitOfWork: true,

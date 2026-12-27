@@ -19,6 +19,7 @@ import {
   FakeFlashSales,
   MemoryBatchCodes,
   FakePriceHistory,
+  FakeWasPriceRules,
   FakeSellerCatalogue,
   FakeProductNames,
   FakeSellerCommission,
@@ -144,6 +145,9 @@ class RecordingAudit implements AuditWriter {
   }
 }
 
+/** The Market's starting was-price rule. */
+const WAS_PRICE = { windowDays: 90, minDaysAtPrice: 28 };
+
 describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) => {
   const market = testMarketContext(code, 'default');
   const taxAnswered = taxAnsweredIn(market.marketId);
@@ -166,6 +170,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
   let flashSales: FakeFlashSales;
   let activity: FakeSellerActivity;
   let history: FakePriceHistory;
+  let wasPriceRules: FakeWasPriceRules;
   let stepUp: FakeStepUp;
   let audit: RecordingAudit;
   let units: FakeUnitOfWork;
@@ -255,6 +260,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
     flashSales = new FakeFlashSales();
     activity = new FakeSellerActivity();
     history = new FakePriceHistory();
+    wasPriceRules = new FakeWasPriceRules();
     stepUp = new FakeStepUp(() => clock.now());
     audit = new RecordingAudit();
     units = new FakeUnitOfWork();
@@ -273,6 +279,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
       flashSales,
       sellerActivity: activity,
       priceHistory: history,
+      wasPriceRules,
       sellerCommission: new FakeSellerCommission(),
       generalCommission: { rateBps: () => Promise.resolve(1500) },
       sellerCatalogue: new FakeSellerCatalogue(),
@@ -2073,10 +2080,10 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
       const u = unit(1);
       commission().offerTaxBps.set(u.offerId, 1000);
       const input = { discountBps: 1000, priceMinor: '1000', ...u };
-      history.days = rules.wasPrice.minDaysAtPrice;
+      history.days = WAS_PRICE.minDaysAtPrice;
       const yes = await preview(input);
       expect(yes.ok && yes.value.wasPrice).toEqual({ eligible: true });
-      history.days = rules.wasPrice.minDaysAtPrice - 1;
+      history.days = WAS_PRICE.minDaysAtPrice - 1;
       const no = await preview(input);
       expect(no.ok && no.value.wasPrice).toEqual({ eligible: false });
       history.days = null;
@@ -2646,10 +2653,25 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
         make(CheckWasPrice).execute(anonymous, {
           asks: [{ ...sold(), price: { amountMinor: 10000n, currency } }],
         });
-      history.days = rules.wasPrice.minDaysAtPrice - 1;
+      history.days = WAS_PRICE.minDaysAtPrice - 1;
       expect(await ask()).toEqual({ ok: true, value: [false] });
-      history.days = rules.wasPrice.minDaysAtPrice;
+      history.days = WAS_PRICE.minDaysAtPrice;
       expect(await ask()).toEqual({ ok: true, value: [true] });
+    });
+
+    it('follows the rule in force, and says no without one', async () => {
+      await switchOn();
+      const ask = () =>
+        make(CheckWasPrice).execute(anonymous, {
+          asks: [{ ...sold(), price: { amountMinor: 10000n, currency } }],
+        });
+      history.days = 40;
+      wasPriceRules.rule = { windowDays: 365, minDaysAtPrice: 41 };
+      expect(await ask()).toEqual({ ok: true, value: [false] });
+      wasPriceRules.rule = { windowDays: 365, minDaysAtPrice: 40 };
+      expect(await ask()).toEqual({ ok: true, value: [true] });
+      wasPriceRules.rule = null;
+      expect(await ask()).toEqual({ ok: true, value: [false] });
     });
 
     it('answers a whole list in order, with one read of the history and one of each seller', async () => {
@@ -2660,7 +2682,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
         reads.push(scope.sellerId);
         return inner(market, scope, limit);
       };
-      const { minDaysAtPrice } = rules.wasPrice;
+      const { minDaysAtPrice } = WAS_PRICE;
       const days = [minDaysAtPrice, minDaysAtPrice - 1, null, minDaysAtPrice, minDaysAtPrice];
       const asked: number[] = [];
       deps = {
@@ -2724,20 +2746,20 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
       beforeEach(async () => {
         await switchOn();
         // Pricing knows nothing of the sale: to it the unit sold at its price all the time.
-        history.days = rules.wasPrice.windowDays;
+        history.days = WAS_PRICE.windowDays;
       });
 
       it('is no after a whole window on sale, and yes for a fresh sale', async () => {
         await sale();
         pass(1);
         expect(await ask()).toBe(true);
-        pass(rules.wasPrice.windowDays);
+        pass(WAS_PRICE.windowDays);
         expect(await ask()).toBe(false);
       });
 
       it('needs the minimum of days without a sale', async () => {
         await sale();
-        pass(rules.wasPrice.windowDays - rules.wasPrice.minDaysAtPrice);
+        pass(WAS_PRICE.windowDays - WAS_PRICE.minDaysAtPrice);
         expect(await ask()).toBe(true);
         pass(1);
         expect(await ask()).toBe(false);
@@ -2745,7 +2767,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
 
       it('still counts a sale that was paused and replaced a moment ago', async () => {
         const id = await sale();
-        pass(rules.wasPrice.windowDays);
+        pass(WAS_PRICE.windowDays);
         await make(PauseOwnPromotion).execute(seller(), { promotionId: id });
         await sale();
         expect(await ask()).toBe(false);
@@ -2753,7 +2775,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
 
       it('is not touched by a sale of another product', async () => {
         await sale({ productIds: [OTHER_PRODUCT] });
-        pass(rules.wasPrice.windowDays);
+        pass(WAS_PRICE.windowDays);
         expect(await ask()).toBe(true);
       });
 

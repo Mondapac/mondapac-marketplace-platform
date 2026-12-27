@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-marketing-messages-more-than-two",
+  "area": "content",
+  "title": "More than two marketing messages in the window",
+  "desc": "The rule for marketing messages allows 1 or 2, because the table keeps only the last two instants of a customer. To allow more, keep a list of instants and widen the limit of the rule.",
+  "src": "ADR-0076, docs/modules/notifications/marketing-mail-limits.md",
+  "date": "2026-12-26",
+  "trig": "When the owner wants more than two marketing messages in the window",
+  "prio": "پایین",
+  "status": "موکول"
+}

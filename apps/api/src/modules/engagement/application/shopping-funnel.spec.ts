@@ -1,3 +1,4 @@
+import { FakeRetentionPeriods } from '../../../../test/support/fake-retention-periods';
 import { parseId, Temporal } from '@mondapac/shared-kernel';
 import type { Id } from '@mondapac/shared-kernel';
 import {
@@ -101,6 +102,7 @@ describe.each([['AU'], ['ZZ']] as const)('the shopping funnel counts in market %
       stores: new FakePublishedStores(),
       outbox: new RecordingEngagementOutbox(),
       ids: new SequenceIdGenerator(clock),
+      retention: new FakeRetentionPeriods(),
       clock,
     };
     count = new CountShoppingFunnel(gate, deps);

@@ -442,7 +442,7 @@ export class IdentityFacadeImplementation implements IdentityFacade {
     context: CallContext,
     accountId: Id<'Account'>,
     requestId: Id<'AccountDeletionRequest'>,
-  ): Promise<Result<{ readonly code: 'erased' | 'already-erased' }, AccessDenied>> {
+  ): ReturnType<IdentityFacade['eraseCustomerAccount']> {
     const result = await this.useCases.eraseCustomerAccount.execute(context, {
       accountId,
       requestId,

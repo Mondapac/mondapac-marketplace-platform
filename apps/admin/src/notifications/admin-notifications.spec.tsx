@@ -991,6 +991,10 @@ describe('AdminNotifications risky rule change', () => {
         kind: 'admin.law-rule-risk',
         params: { rule: 'later-rule' as never, decision: 'cancelled' },
       }),
+      notice(OLD, {
+        kind: 'admin.law-rule-risk',
+        params: { rule: 'sign-in-records' as never, decision: 'hold-ended' as never },
+      }),
     ];
     counts = [{ unread: 2, newest: items[0]! }];
     call.mockImplementation((method, path) =>
@@ -1002,13 +1006,15 @@ describe('AdminNotifications risky rule change', () => {
     );
     mount();
     fireEvent.click(await screen.findByRole('button', { name: 'Notifications, 2 unread' }));
-    const links = await screen.findAllByRole('link', { name: /A change of a rule/ });
+    const links = await screen.findAllByRole('link', { name: /A change of a rule|legal hold/ });
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      '/settings/tax/rules',
       '/settings/tax/rules',
       '/settings/tax/rules',
     ]);
     expect(links[0]!.textContent).toMatch(/needs notice is scheduled: how long GST evidence/);
     expect(links[1]!.textContent).toMatch(/was cancelled before it started: a law or tax rule/);
+    expect(links[2]!.textContent).toMatch(/ends in 30 days: how long sign-in records are kept/);
     expect(showsNoticeBell(['settings.law-rules.manage'])).toBe(true);
   });
 });

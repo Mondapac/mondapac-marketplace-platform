@@ -8,11 +8,34 @@ export const LAW_RULES_HREF = '/settings/tax/rules';
 export const LAW_RULES_PATH = 'settings/admin/law-rules';
 export const LAW_RULES_PREVIEW_PATH = `${LAW_RULES_PATH}/preview`;
 export const LAW_RULE_VERSIONS_PATH = `${LAW_RULES_PATH}/versions`;
+export const LAW_RULE_HOLDS_PATH = `${LAW_RULES_PATH}/holds`;
+export const LAW_RULE_PROPOSALS_PATH = `${LAW_RULES_PATH}/proposals`;
 export const LAW_RULE_SCHEDULE_ACTION = 'settings.law-rule.schedule';
 export const LAW_RULE_CANCEL_ACTION = 'settings.law-rule.cancel';
 
+export const LAW_RULE_HOLD_ACTION = 'settings.law-rule.hold';
+export const LAW_RULE_APPROVE_ACTION = 'settings.law-rule.approve';
+
+/** The rules that say when records are deleted; each can be put on legal hold. */
+export type RetentionRuleCode =
+  | 'tax-status-evidence'
+  | 'seller-applications'
+  | 'area-waiting-list'
+  | 'email-mark'
+  | 'sign-in-records'
+  | 'unverified-accounts'
+  | 'behaviour'
+  | 'diet-reports';
 export type LawRuleCode =
-  'invoice-limits' | 'tax-year' | 'tax-status-evidence' | 'platform-discount-tax';
+  | 'invoice-limits'
+  | 'tax-year'
+  | 'platform-discount-tax'
+  | 'was-price'
+  | 'marketing-mail'
+  | 'points-notice'
+  | 'plan-notice'
+  | 'seller-registration-warning'
+  | RetentionRuleCode;
 /** Whole numbers (amounts in minor units of the Market's currency) or an option, by field name. */
 export type LawRuleValues = Readonly<Record<string, number | string>>;
 
@@ -28,6 +51,15 @@ export interface LawRuleChoiceField {
 }
 export type LawRuleField = LawRuleNumberField | LawRuleChoiceField;
 
+export interface LawRuleHoldState {
+  /** Its clean-up deletes nothing. */
+  readonly held: boolean;
+  /** When the hold ends; null: no end is decided. */
+  readonly until: string | null;
+  /** The number of its last decision; a new one sends it back. */
+  readonly seq: number;
+}
+
 export interface LawRule {
   readonly rule: LawRuleCode;
   readonly fields: readonly LawRuleField[];
@@ -41,6 +73,8 @@ export interface LawRule {
   };
   /** What a new change follows; null: the starting value. */
   readonly lastId: string | null;
+  /** Null: a rule nothing is deleted by. */
+  readonly hold: LawRuleHoldState | null;
 }
 
 export type LawRuleState = 'scheduled' | 'in-force' | 'ended' | 'cancelled';
@@ -60,6 +94,40 @@ export interface LawRuleVersion {
     readonly reason: string;
   } | null;
   readonly cancellable: boolean;
+  /** While a second admin is required, cancelling it waits for another admin. */
+  readonly cancelNeedsSecond: boolean;
+}
+
+/** A decision about a legal hold: placed at once, or its end 30 days later. */
+export interface LawRuleHold {
+  readonly id: string;
+  readonly rule: RetentionRuleCode;
+  readonly held: boolean;
+  readonly effectiveAt: string;
+  readonly reason: string;
+  readonly decidedAt: string;
+  readonly decidedBy: string | null;
+}
+
+/** What one admin asked for and another one approves, while a second admin is required. */
+export interface LawRuleProposal {
+  readonly id: string;
+  readonly rule: LawRuleCode;
+  /** A change, the cancellation of one, or the end of a legal hold. */
+  readonly kind: 'schedule' | 'cancel' | 'release';
+  readonly values: LawRuleValues | null;
+  /** `YYYY-MM-DD` in the Market's zone; null: as soon as it is approved. */
+  readonly startsOn: string | null;
+  readonly followsId: string | null;
+  /** The change that is cancelled. */
+  readonly versionId: string | null;
+  readonly reason: string;
+  readonly proposedAt: string;
+  readonly proposedBy: string | null;
+  /** What it was made on has changed: it can only be withdrawn. */
+  readonly stale: boolean;
+  /** The refusal this admin would get for approving it; null: none. */
+  readonly blockedBy: string | null;
 }
 
 export interface LawRules {
@@ -69,6 +137,11 @@ export interface LawRules {
   readonly rules: readonly LawRule[];
   /** Newest first. */
   readonly versions: readonly LawRuleVersion[];
+  /** Newest first. */
+  readonly holds: readonly LawRuleHold[];
+  readonly secondAdminRequired: boolean;
+  /** Oldest first, at most one of a rule. */
+  readonly proposals: readonly LawRuleProposal[];
 }
 
 export interface LawRulePreview {
@@ -84,4 +157,10 @@ export interface LawRulePreview {
   /** `YYYY-MM-DD` in the Market's zone. */
   readonly earliestDay: string;
   readonly subject: string;
+  /** The records there now that it deletes on its first day; null: none of them. */
+  readonly deletes: {
+    /** Null: not known. */
+    readonly count: number | null;
+    readonly more: boolean;
+  } | null;
 }

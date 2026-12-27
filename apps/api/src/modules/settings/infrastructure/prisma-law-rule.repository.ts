@@ -1,9 +1,17 @@
 import { Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
-import type { SettingsLawRuleVersion } from '../../../generated/prisma/client';
+import type { SettingsLawRuleHold, SettingsLawRuleVersion } from '../../../generated/prisma/client';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
+import type { RetentionRule } from '../../../platform/retention/retention-periods';
 import type { LawRuleRepository } from '../application/ports/law-rule.repository';
-import { isLawRule, lawRuleValues, type LawRule, type LawRuleVersion } from '../domain/law-rules';
+import {
+  isLawRule,
+  isRetentionRule,
+  lawRuleValues,
+  type LawRule,
+  type LawRuleHold,
+  type LawRuleVersion,
+} from '../domain/law-rules';
 
 const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
 const toInstant = (date: Date) => Temporal.Instant.fromEpochMilliseconds(date.getTime());
@@ -35,7 +43,26 @@ function versionOf(row: SettingsLawRuleVersion): LawRuleVersion | null {
 const versionsOf = (rows: readonly SettingsLawRuleVersion[]) =>
   rows.map(versionOf).filter((version) => version !== null);
 
-/** {@link LawRuleRepository} on `settings.law_rule_versions`, scoped by `marketId`. */
+/** Null for a rule this release does not know (a newer node wrote it). */
+function holdOf(row: SettingsLawRuleHold): LawRuleHold | null {
+  const { rule } = row;
+  if (!isRetentionRule(rule)) return null;
+  return {
+    id: row.id as Id<'LawRuleHold'>,
+    rule,
+    seq: row.seq,
+    held: row.held,
+    effectiveAt: toInstant(row.effectiveAt),
+    reason: row.reason,
+    decidedAt: toInstant(row.decidedAt),
+    decidedBy: row.decidedBy as Id<'Account'>,
+  };
+}
+
+const holdsOf = (rows: readonly SettingsLawRuleHold[]) =>
+  rows.map(holdOf).filter((hold) => hold !== null);
+
+/** {@link LawRuleRepository} on the two tables of the law rules, scoped by `marketId`. */
 export class PrismaLawRuleRepository implements LawRuleRepository {
   constructor(private readonly prisma: PrismaService) {}
 
@@ -108,5 +135,48 @@ export class PrismaLawRuleRepository implements LawRuleRepository {
       data: { cancelledAt: toDate(end.at), cancelledBy: end.by, cancelReason: end.reason },
     });
     return count === 1;
+  }
+
+  async lastHolds(market: MarketContext): Promise<readonly LawRuleHold[]> {
+    const rows = await this.prisma.tx(market).settingsLawRuleHold.findMany({
+      where: { marketId: market.marketId },
+      distinct: ['rule'],
+      orderBy: [{ rule: 'asc' }, { seq: 'desc' }],
+    });
+    return holdsOf(rows);
+  }
+
+  async lastHold(market: MarketContext, rule: RetentionRule): Promise<LawRuleHold | null> {
+    const row = await this.prisma.tx(market).settingsLawRuleHold.findFirst({
+      where: { marketId: market.marketId, rule },
+      orderBy: { seq: 'desc' },
+    });
+    return row === null ? null : holdOf(row);
+  }
+
+  async holdHistory(market: MarketContext, limit: number): Promise<readonly LawRuleHold[]> {
+    const rows = await this.prisma.tx(market).settingsLawRuleHold.findMany({
+      where: { marketId: market.marketId },
+      orderBy: [{ decidedAt: 'desc' }, { id: 'desc' }],
+      take: limit,
+    });
+    return holdsOf(rows);
+  }
+
+  async addHold(market: MarketContext, hold: LawRuleHold): Promise<void> {
+    await this.prisma.tx(market).settingsLawRuleHold.create({
+      data: {
+        marketId: market.marketId,
+        tenantId: market.tenantId,
+        id: hold.id,
+        rule: hold.rule,
+        seq: hold.seq,
+        held: hold.held,
+        effectiveAt: toDate(hold.effectiveAt),
+        reason: hold.reason,
+        decidedAt: toDate(hold.decidedAt),
+        decidedBy: hold.decidedBy,
+      },
+    });
   }
 }

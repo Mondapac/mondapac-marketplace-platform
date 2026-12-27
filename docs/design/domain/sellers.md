@@ -310,7 +310,7 @@ Validated at boot with the rest of the file; added by slices 2 to 5 (11.2).
 | `reviewChecks` | Codes and translation keys of the reviewer's named checks, which are required, and `manual-register-check` | A smaller list | 3.1, 7.3 |
 | `rejectReasons` | Codes and translation keys of the prepared reasons (brief s7) | Its own | Bulk reject, identity change |
 | `approvalRequired` | `true`: the checked-in default that seeds the ADR-0026 store; once seeded, the store is the source of truth and a change here no longer changes a live Market (14.1) | `false` | 7.3, AC 12, AC 19. The safe value (`true`) is in `sellers`' code, not here (ADR-0026 decision 5) |
-| `applicationRetention` (once named `fileRetention`) | Not set: waits for counsel (16.1 item 3); two values, `unfinishedDays` and `rejectedDays`, each 30 to 3653; one left out keeps that kind for good | Not set; the tests give their own | 8.4 |
+| `applicationRetention` (once named `fileRetention`) | `unfinishedMonths` 6 and `rejectedMonths` 12, the starting values of the law rule `seller-applications` (ADR-0076); `purge` `false` | Not set; the tests give their own | 8.4 |
 | `minimumOrderMax` | Hadi sets it (18 decision 3) | Its own value, in its own currency | `my-store-settings.save-minimum-order`, `seller.change-minimum-order` |
 
 ### 4.2 Strategies, selected by configuration
@@ -591,6 +591,7 @@ booleans and instants from the closed vocabulary (PP 5.3); no actor (ADR-0018 de
 | `sellers.ai-switch-changed.v1` | seller-admin-settings | `sellerId`, `enabled` | `sellers`' mail handler (10) |
 | `sellers.tax-registration-recorded.v1` | seller-tax-profile | `sellerId` only; `tax` reads `taxProfileOf` (Hassan L1) | Later `tax` |
 | (none for "approval required") | — | — | Not a `sellers` event: the change publishes the platform event `platform.market-setting.changed.v1` (Market, code, version; no actor, no value; ADR-0026 decision 3). `identity` consumes it for the senior-admin mail (14.1) |
+| `sellers.area-waiting-requested.v1` | area-waiting-entry | `entryId` | `sellers`' own mail that confirms the address (sign-up PR 1.4; `docs/modules/sellers/notes.md`) |
 | `sellers.seller-file-purged.v1` | seller-file | `sellerId` | 8.4 |
 
 ### 7.5 Events consumed (`presentation/subscribers/`, system actor, `runOnce`)
@@ -737,8 +738,9 @@ never in browser storage or a service-worker cache (Hassan, UX Open 4).
 
 ### 8.4 Retention of abandoned and rejected files (brief s5; mechanism here)
 **Built in seller sign-up PR 0.6b (2026-12-26); switched off.** `sellers.purge-abandoned-files` runs every six
-hours per Market and does nothing in a Market without `sellers.applicationRetention`. No Market has it:
-the period is counsel's (16.1 item 3).
+hours per Market and does nothing in a Market whose `sellers.applicationRetention.purge` is not `true`. It is `false` in
+every Market. The two periods, 6 and 12 months to start with, are the law rule `seller-applications` (ADR-0076), counted
+in calendar months (UTC).
 
 **Who may be purged.** A file with no approved revision, no decision intent, no pending or superseded
 revision and nothing an admin recorded that no role may delete (data design 10.2), whose seller

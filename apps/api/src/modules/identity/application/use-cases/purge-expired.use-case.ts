@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { err, ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Clock, Result } from '@mondapac/shared-kernel';
+import type { RetentionPeriods } from '../../../../platform/retention/retention-periods';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { ALL_INVITATION_KINDS, type InvitationKind } from '../../domain/invitation';
@@ -72,6 +73,7 @@ export interface PurgeExpiredDependencies {
   readonly challenges: SignInChallengeRepository;
   readonly invitations: InvitationRepository;
   readonly policy: IdentityMarketPolicy;
+  readonly retention: Pick<RetentionPeriods, 'toDeleteBy'>;
   readonly clock: Clock;
   /**
    * Customers admin email change: a pending address lapses with its link (Hassan's answer 3) and
@@ -102,8 +104,10 @@ const logger = new Logger('PurgeExpired');
  *
  * - sessions 30 days past their absolute expiry;
  * - throttle counters whose window started more than 48 hours ago and that are not blocked;
- * - sign-in records older than the Market's retention (H3: 90 days), one day of `occurred_at`
- *   per statement, from the oldest;
+ * - sign-in records older than the law rule `sign-in-records` (ADR-0076), one day of `occurred_at`
+ *   per statement, from the oldest; the rule and its hold are read again before each day;
+ * - the marks of erased accounts' addresses past the time each carries, unless the law rule
+ *   `email-mark` is on hold or cannot be read;
  * - one-time links consumed or expired for a day (slice 3);
  * - sign-in challenges past their expiry; pending invitations past their expiry; accepted and
  *   revoked invitations 30 days after the decision (slice 7); pending invitations never
@@ -186,17 +190,17 @@ export class PurgeExpired extends UseCase<
       ok(await throttles.purge(market, now.subtract({ hours: THROTTLE_KEPT_HOURS }), now)),
     );
 
-    const cutoff = now.subtract({ hours: this.deps.policy.signInRecordRetentionDays(market) * 24 });
+    const { retention } = this.deps;
     let purgedRecords = 0;
     const oldest = await unitOfWork.run(market, async () => ok(await records.oldest(market)), {
       readOnly: true,
     });
     let from = oldest.ok ? oldest.value : null;
-    for (
-      let day = 0;
-      from !== null && Temporal.Instant.compare(from, cutoff) < 0 && day < MAX_RECORD_DAYS_PER_RUN;
-      day += 1
-    ) {
+    for (let day = 0; from !== null && day < MAX_RECORD_DAYS_PER_RUN; day += 1) {
+      const kept = await retention.toDeleteBy(context, 'sign-in-records');
+      if (kept === null) break;
+      const cutoff = now.subtract({ hours: kept.days * 24 });
+      if (Temporal.Instant.compare(from, cutoff) >= 0) break;
       const dayEnd = from.add({ hours: 24 });
       const to = Temporal.Instant.compare(dayEnd, cutoff) < 0 ? dayEnd : cutoff;
       const start = from;
@@ -272,7 +276,7 @@ export class PurgeExpired extends UseCase<
           );
     const marks = this.deps.emailMarks;
     const purgedMarks =
-      marks === undefined
+      marks === undefined || (await retention.toDeleteBy(context, 'email-mark')) === null
         ? null
         : await unitOfWork.run(market, async () => ok(await marks.purgeExpired(market, now)));
     const creditConfirmations = this.deps.creditConfirmations;

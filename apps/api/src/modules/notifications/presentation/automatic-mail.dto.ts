@@ -12,7 +12,9 @@ export class AutomaticMailCountsBody {
   sent!: number;
   @ApiProperty({ description: 'Customers kept without the email, to compare with.' })
   heldOut!: number;
-  @ApiProperty({ description: 'Customers who had two marketing emails that week.' })
+  @ApiProperty({
+    description: 'Customers who already had the most marketing messages the rule in force allows.',
+  })
   weeklyLimit!: number;
   @ApiProperty({ description: 'The consent was withdrawn just before the send.' })
   noConsent!: number;

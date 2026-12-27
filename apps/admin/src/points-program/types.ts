@@ -133,6 +133,8 @@ export interface PointsProgram {
   };
   /** The first Market day (`YYYY-MM-DD`) on which such a change may start. */
   readonly earliestWorseStart: string;
+  /** How many days before such a change buyers are told. */
+  readonly noticeDays: number;
   /** Points the ways beside a purchase gave this month. */
   readonly activitiesGiven: number;
   readonly enabled: boolean;

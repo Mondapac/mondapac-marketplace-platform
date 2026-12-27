@@ -1064,6 +1064,58 @@ C
 }
 `;
 
+exports[`store.area-open is what the seller got before, byte by byte 1`] = `
+{
+  "htmlSha256": "aba80d3ba6c3d697f2b263d36e0e717d035c0c8475c10ec8933a78540a87d9c3",
+  "subject": "Mondapac is open to sellers in postcode 4119",
+  "text": "MONDAPAC
+--------------------------------------------
+
+We're open in your area
+
+Mondapac now takes sellers in postcode 4119. You can sign up and set up your store.
+
+Sign up to sell:
+https://storefront.au.mondapac.test/sell
+
+You asked us for this email. We won't email you about the waiting list again. Your address is no longer on it.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`store.area-waiting-confirm is what the seller got before, byte by byte 1`] = `
+{
+  "htmlSha256": "cc12fe36b42577bf42c8a442a937beee830c771ff7397069739598a237a6d873",
+  "subject": "Confirm your email for the Mondapac seller waiting list",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Confirm your email
+
+Someone, hopefully you, asked us to email this address when Mondapac opens to sellers in postcode 4119.
+
+Confirm your email and we'll send you one email when your area opens. We use your address only for that.
+
+Confirm your email:
+https://storefront.au.mondapac.test/sell/waiting-list#w1.x
+
+The link confirms your email for 48 hours. If you don't confirm it, we delete your address and don't email you about this again.
+
+Changed your mind later? Open the same link to take your address off the list.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
 exports[`store.changes-requested is what the seller got before, byte by byte 1`] = `
 {
   "htmlSha256": "c47333272d4ccf5144836df12e63ff4a54b9f7ab7eb936f967f875f9311048c2",

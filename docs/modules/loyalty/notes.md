@@ -88,10 +88,12 @@ unit that writes; naming the points asks for none.
 - **One version holds the whole promise:** rates, rewards and `expiry_months` (points end after so many
   months without a purchase). It is published whole and never changes. `expectedVersion` is the highest
   number, so two admins never overwrite each other; the same promise again writes nothing and asks no code.
-- **A loss needs 60 days (R20).** The server compares the draft with the version in force
+- **A loss needs notice (R20).** The days are the law and tax rule `points-notice` (ADR-0076, 30 to 365; it
+  starts with 60), read when the page is shown and when a version is published; unreadable: `loyalty.unavailable`. The server compares the draft with the version in force
   (`domain/program-losses.ts`): any lower rate at any order amount, a reward that is gone, off, dearer or
-  worse, or a shorter life. Such a version starts on a Market day at least 61 days later (one day is for
-  sending the notices). The CHECK `program_versions_notice_check` holds 60 days, whoever writes. The admin
+  worse, or a shorter life. Such a version starts on a Market day at least one day more than that later (the day is for
+  sending the notices), and keeps its start when the rule changes. The CHECK `program_versions_notice_check` holds the
+  least the rule allows, 30 days, whoever writes. The admin
   is never asked whether it is a loss. `loyalty.lossNoticeOn` (AU true) is
   the emergency stop of losses: off, one is refused (`loyalty.loss-notice-off`).
 - **Buyers are told by email** (`notifications.points-change-notices`, every 15 minutes, while the change
@@ -108,7 +110,7 @@ unit that writes; naming the points asks for none.
 - **Limits** are Market config: `loyalty.maxRewardMinor` (one reward) and `loyalty.maxReturnBps` (what the
   points of a purchase may give back, also of the points buyers hold from earlier, higher rates). A free
   delivery and a month of a plan have no price, so they cost at least `loyalty.minDeliveryPoints` and
-  `loyalty.minPlanMonthPoints`: a mistyped reward would stand for the 60 days of a loss. Every rate that was ever in force counts, also while the program was off, so a
+  `loyalty.minPlanMonthPoints`: a mistyped reward would stand for the notice of a loss. Every rate that was ever in force counts, also while the program was off, so a
   mistyped high rate keeps cheap rewards out for good: this fails safe. The cost check prices points by the reward that gives the most money
   for them; free deliveries and plan months have no fixed price and are not in it. The month's figure uses
   reporting's sales of the last 30 days and is left out when those are unknown or not for this admin.

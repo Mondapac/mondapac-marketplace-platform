@@ -171,6 +171,7 @@ model ReportingSellerTaxFact {
 
   @@id([marketId, kind, sourceId])
   @@index([marketId, sellerDay, sellerId])
+  @@index([marketId, sellerId, sellerDay])
   @@map("seller_tax_facts")
   @@schema("reporting")
 }

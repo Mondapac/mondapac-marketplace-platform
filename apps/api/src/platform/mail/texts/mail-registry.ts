@@ -534,6 +534,18 @@ export const MAILS = {
     topic: 'account',
     sentWhen: 'when an admin turns on Write with AI for a seller',
   }),
+  'sellers.area-waiting-confirm': sellerTyped(STORE_MAILS['sellers.area-waiting-confirm'], {
+    name: 'Waiting list: confirm the email',
+    topic: 'account',
+    sentWhen: 'when someone asks to hear when their area opens to sellers',
+    paragraphs: 'fixed',
+  }),
+  'sellers.area-open': sellerTyped(STORE_MAILS['sellers.area-open'], {
+    name: 'Waiting list: your area is open',
+    topic: 'account',
+    sentWhen: 'when an area on the waiting list opens to sellers',
+    paragraphs: 'fixed',
+  }),
   // ---- sellers: orders ----
   'notifications.seller-new-order': sellerTyped(
     NOTIFICATION_MAILS['notifications.seller-new-order'],
