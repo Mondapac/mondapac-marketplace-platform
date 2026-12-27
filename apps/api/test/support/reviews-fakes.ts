@@ -849,7 +849,7 @@ export class MemoryReviews implements ReviewRepository {
         a.action === 'hold' &&
         a.reasonCode === 'illness-disputed' &&
         Temporal.Instant.compare(a.at, since) >= 0 &&
-        this.productReviews.get(a.reviewId!)?.sellerId === sellerId,
+        this.productReviews.get(a.reviewId)?.sellerId === sellerId,
     );
     return Promise.resolve(new Set(disputed.map((a) => a.reviewId)).size);
   }
