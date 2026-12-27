@@ -91,7 +91,7 @@ const listRoute = (needs: string) =>
         'cashback). `paging` is pages (default, with the total) or prev-next (no total); page, ' +
         'pageSize (1 to 100, default 25), sort (paid, net, sales, commission, refunds; default ' +
         'paid) and direction (default desc) work in both. `totals`, `netted`, `transfer` and ' +
-        '`counts` cover the whole payout.',
+        '`wholeCounts` cover the whole payout; `counts` follow the date and amount filters.',
     }),
     refusals(),
     selector(),
@@ -159,7 +159,7 @@ function answer<T, B>(
   return body(result.value);
 }
 
-const ADMIN_KEY = 'commission-payouts.payout.view';
+const ADMIN_KEY = 'commission-payouts.payout.view and commission-payouts.settlement.view';
 const SELLER_KEY = "commission-payouts.earnings.view; the seller's own payouts only";
 
 /** The orders of one payout, for admins (accounting PR 2.4). Every answer is `no-store`. */

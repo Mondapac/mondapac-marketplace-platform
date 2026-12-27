@@ -148,6 +148,15 @@ it('maps every refusal code of the commission-payouts routes to its exact status
   });
 });
 
+it('asks an admin for the ledger key too before it shows what each order gave a payout', () => {
+  for (const useCase of [ListPayoutOrders, ExportPayoutOrders, DownloadPayoutStatement]) {
+    expect(useCase.access.rule).toEqual({
+      kind: 'permissions',
+      allOf: ['commission-payouts.payout.view', 'commission-payouts.settlement.view'],
+    });
+  }
+});
+
 it('declares the payout terms view as unprotected and every change (the commission rate included) as protected, each with an admin step-up action', () => {
   // The use-case gate only checks that the admin holds the key. The fresh second factor (and the
   // refusal of an acting-as session) is the route's `@RequiresStepUp` guard (H-1); the routes are
