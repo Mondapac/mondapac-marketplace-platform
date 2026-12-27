@@ -212,6 +212,8 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       // Unanswered orders are not cancelled while their sellers cannot answer.
       'notifications.admin-cancels-held-notice',
       'notifications.admin-certificate-notice',
+      // Connections (ADR-0080): the key of an outside service was changed.
+      'notifications.admin-connection-changed-notice',
       'notifications.admin-delivery-fallback-notice',
       // Guest sign-up PR 0.1: the hourly cap of mailed codes fills up.
       'notifications.admin-email-code-cap-notice',

@@ -1853,6 +1853,14 @@
     }
   },
   {
+    "type": "settings.connection-changed.v1",
+    "aggregateType": "service-connection",
+    "fields": {
+      "service": "enumOf(abn-lookup)",
+      "action": "enumOf(saved|replaced|restored|removed|leaked)"
+    }
+  },
+  {
     "type": "catalog.topic-changed.v1",
     "aggregateType": "topic",
     "fields": {

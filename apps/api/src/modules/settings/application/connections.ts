@@ -1,0 +1,592 @@
+import { err, ok, parseId } from '@mondapac/shared-kernel';
+import type { CallContext, Id, IdGenerator, Result, Temporal } from '@mondapac/shared-kernel';
+import {
+  connectionHints,
+  connectionIssues,
+  type ConnectionCatalogue,
+  type ConnectionFieldKind,
+  type ConnectionScope,
+  type ConnectionService,
+  type PlainConnectionValues,
+} from '../../../platform/connections/connection-service';
+import type {
+  ConnectionAction,
+  ConnectionRecord,
+  ConnectionStore,
+  ConnectionValueRecord,
+} from '../../../platform/connections/connection-store';
+import {
+  ConnectionUnreadableError,
+  ConnectionVaultUnavailableError,
+  type ConnectionVault,
+  type ConnectionVaultMode,
+} from '../../../platform/connections/connection-vault';
+import type { LiveConnections } from '../../../platform/connections/live-connections';
+import type { HostedMarketContexts } from '../../../platform/languages/hosted-market-contexts';
+import type { OutboxWriter } from '../../../platform/events/outbox-writer';
+import { SETTINGS_CONNECTIONS_STEP_UP } from '../contracts/step-up';
+import { ConnectionChanged, ConnectionDrafted } from '../domain/audit';
+import { ConnectionChangedEvent, type ConnectionServiceCode } from '../domain/events';
+import type { AdminNames } from './ports/admin-names';
+import type { SettingsDependencies } from './settings-dependencies';
+import { adminAccountId, stepUpFailure, type SettingsFailure } from './settings-flow';
+
+// Settings > Connections (ADR-0080): the keys of outside services. A new set of values is sealed and
+// stored as a draft first; the two-step code is given for that draft, so it covers the service, the
+// values and the version they replace. Restore, remove and "leaked" name the service and its version.
+// No answer, audit row, event or log of this file holds a value: only the last four characters that the
+// service allows.
+
+export interface ConnectionsDependencies {
+  readonly settings: Pick<SettingsDependencies, 'unitOfWork' | 'audit' | 'clock' | 'stepUp'>;
+  readonly catalogue: ConnectionCatalogue;
+  readonly store: ConnectionStore;
+  readonly vault: Pick<ConnectionVault, 'mode' | 'refusal' | 'seal' | 'open'>;
+  readonly live: Pick<LiveConnections, 'stateOf' | 'refresh'>;
+  readonly hosted: Pick<HostedMarketContexts, 'all'>;
+  readonly outbox: OutboxWriter;
+  readonly names: AdminNames;
+  readonly ids: IdGenerator;
+}
+
+export type ConnectionBlock =
+  /** This server has no wrapping key, or the one it has may not keep these values. */
+  | 'settings.connections-no-key-store'
+  | 'settings.connection-high-risk'
+  /** One set for every Market, and this stack hosts more than one (ADR-0080 decision 4). */
+  | 'settings.connection-shared-by-markets';
+
+export type ConnectionFailure =
+  | SettingsFailure
+  | { readonly code: ConnectionBlock }
+  | { readonly code: 'settings.connection-not-found' }
+  /** The draft was used, replaced, too old, or another admin's. */
+  | { readonly code: 'settings.connection-draft-not-found' }
+  | { readonly code: 'settings.connection-nothing-to-restore' }
+  | { readonly code: 'settings.connection-nothing-to-remove' }
+  /** The key service did not answer; nothing was changed. */
+  | { readonly code: 'settings.connections-unavailable' };
+
+/** How long a draft waits for its two-step code. */
+export const CONNECTION_DRAFT_MINUTES = 15;
+/** How long the set before the last change can be restored. */
+export const CONNECTION_RESTORE_HOURS = 24;
+export const CONNECTION_HISTORY_ROWS = 50;
+
+/** What an admin can do without entering a value; each has its own step-up subject. */
+export const CONNECTION_COMMANDS = ['restore', 'remove', 'leaked'] as const;
+export type ConnectionCommand = (typeof CONNECTION_COMMANDS)[number];
+
+export const connectionDraftSubject = (
+  draft: Pick<ConnectionValueRecord, 'id' | 'seenVersion'>,
+): string => `${draft.id}:${draft.seenVersion}`;
+
+export const connectionCommandSubject = (
+  command: ConnectionCommand,
+  service: string,
+  version: number,
+): string => `${command}:${service}:${version}`;
+
+export interface ConnectionView {
+  readonly service: string;
+  readonly scope: ConnectionScope;
+  /** 0 until the panel held it once. */
+  readonly version: number;
+  /** Where the values this server uses come from. */
+  readonly source: 'panel' | 'server' | 'none';
+  /** Why there are none; null otherwise. */
+  readonly reason: 'not-set' | 'removed' | 'unreadable' | 'starting' | null;
+  readonly fields: readonly {
+    readonly code: string;
+    readonly kind: ConnectionFieldKind;
+    readonly hint: string | null;
+  }[];
+  readonly lastAction: ConnectionAction | null;
+  readonly updatedAt: Temporal.Instant | null;
+  readonly updatedBy: string | null;
+  /** Null: nothing to restore. */
+  readonly restorableUntil: Temporal.Instant | null;
+  /** Why nothing can be saved for it here; null when it can. A high-risk value is refused on save. */
+  readonly blockedBy: ConnectionBlock | null;
+  readonly subjects: Readonly<Record<ConnectionCommand, string>>;
+}
+
+export interface ConnectionsView {
+  readonly storage: ConnectionVaultMode;
+  readonly services: readonly ConnectionView[];
+}
+
+type Values = ReadonlyMap<Id<'ServiceConnectionValue'>, ConnectionValueRecord>;
+
+const byId = (rows: readonly ConnectionValueRecord[]): Values =>
+  new Map(rows.map((row) => [row.id, row]));
+
+/** The set a restore would bring back now, or null. */
+function restorable(
+  record: ConnectionRecord | null,
+  values: Values,
+  now: Temporal.Instant,
+): (ConnectionValueRecord & { readonly expiresAt: Temporal.Instant }) | null {
+  const row = record?.previousValueId == null ? undefined : values.get(record.previousValueId);
+  if (row === undefined || row.sealed === null || row.expiresAt === null) return null;
+  const { expiresAt } = row;
+  return expiresAt.epochMilliseconds > now.epochMilliseconds ? { ...row, expiresAt } : null;
+}
+
+const pointersOf = (record: ConnectionRecord): readonly Id<'ServiceConnectionValue'>[] =>
+  [record.currentValueId, record.previousValueId].filter((id) => id !== null);
+
+/** Why this server keeps nothing for the service, whatever the values are. */
+function blockOf(
+  deps: ConnectionsDependencies,
+  service: ConnectionService,
+): ConnectionBlock | null {
+  if (service.scope === 'site' && deps.hosted.all().length > 1) {
+    return 'settings.connection-shared-by-markets';
+  }
+  return deps.vault.mode === 'none' ? 'settings.connections-no-key-store' : null;
+}
+
+/** An admin reads the page: every declared service and what this server uses for it right now. */
+export async function viewConnections(
+  deps: ConnectionsDependencies,
+  context: CallContext,
+): Promise<Result<ConnectionsView, SettingsFailure>> {
+  if (adminAccountId(context) === null) return err({ code: 'access.denied' });
+  const { market } = context;
+  await deps.live.refresh();
+  const read = await deps.settings.unitOfWork.run(
+    market,
+    async () => {
+      const records = await deps.store.list(market);
+      const values = await deps.store.values(market, records.flatMap(pointersOf));
+      return ok({
+        records: new Map(records.map((row) => [row.service, row])),
+        values: byId(values),
+      });
+    },
+    { readOnly: true },
+  );
+  if (!read.ok) return read;
+  const { records, values } = read.value;
+  const names = await deps.names.namesOf(
+    context,
+    [...records.values()].map(({ updatedBy }) => updatedBy),
+  );
+  const now = deps.settings.clock.now();
+  const services = deps.catalogue.list().map((service): ConnectionView => {
+    const record = records.get(service.code) ?? null;
+    const state = deps.live.stateOf(market.marketId, service.code);
+    const current = record?.currentValueId == null ? undefined : values.get(record.currentValueId);
+    const version = record?.version ?? 0;
+    return {
+      service: service.code,
+      scope: service.scope,
+      version,
+      source: state.source,
+      reason: state.source === 'none' ? state.reason : null,
+      fields: service.fields.map(({ code, kind }) => ({
+        code,
+        kind,
+        hint: current?.hints[code] ?? null,
+      })),
+      lastAction: record?.lastAction ?? null,
+      updatedAt: record?.updatedAt ?? null,
+      updatedBy: record === null ? null : (names.get(record.updatedBy) ?? null),
+      restorableUntil: restorable(record, values, now)?.expiresAt ?? null,
+      blockedBy: blockOf(deps, service),
+      subjects: {
+        restore: connectionCommandSubject('restore', service.code, version),
+        remove: connectionCommandSubject('remove', service.code, version),
+        leaked: connectionCommandSubject('leaked', service.code, version),
+      },
+    };
+  });
+  return ok({ storage: deps.vault.mode, services });
+}
+
+export interface ConnectionHistoryView {
+  readonly version: number;
+  readonly action: ConnectionAction;
+  readonly hints: Readonly<Record<string, string | null>> | null;
+  readonly changedAt: Temporal.Instant;
+  readonly changedBy: string | null;
+}
+
+/** The last changes of one service, the newest first. */
+export async function viewConnectionHistory(
+  deps: ConnectionsDependencies,
+  context: CallContext,
+  input: { readonly service?: unknown },
+): Promise<Result<readonly ConnectionHistoryView[], ConnectionFailure>> {
+  if (adminAccountId(context) === null) return err({ code: 'access.denied' });
+  const service = deps.catalogue.find(input.service);
+  if (service === null) return err({ code: 'settings.connection-not-found' });
+  const { market } = context;
+  const read = await deps.settings.unitOfWork.run(
+    market,
+    async () => ok(await deps.store.history(market, service.code, CONNECTION_HISTORY_ROWS)),
+    { readOnly: true },
+  );
+  if (!read.ok) return read;
+  const names = await deps.names.namesOf(
+    context,
+    read.value.map(({ changedBy }) => changedBy),
+  );
+  return ok(read.value.map((row) => ({ ...row, changedBy: names.get(row.changedBy) ?? null })));
+}
+
+const invalid = (path: string, code: string) =>
+  err({ code: 'validation.failed' as const, fields: [{ path, code }] });
+
+/** The entered values by field, trimmed; a field left out or blank is not in it. Null: not a set. */
+function enteredValues(service: ConnectionService, raw: unknown): Record<string, string> | null {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return null;
+  const entered: Record<string, string> = {};
+  for (const [code, value] of Object.entries(raw)) {
+    if (!service.fields.some((field) => field.code === code)) return null;
+    if (value === undefined || value === null) continue;
+    if (typeof value !== 'string') return null;
+    if (value.trim() !== '') entered[code] = value.trim();
+  }
+  return entered;
+}
+
+export interface DraftConnectionInput {
+  readonly service?: unknown;
+  readonly values?: unknown;
+  readonly expectedVersion?: unknown;
+}
+
+export interface DraftedConnection {
+  readonly id: Id<'ServiceConnectionValue'>;
+  /** What the two-step code is asked for. */
+  readonly subject: string;
+  readonly expiresAt: Temporal.Instant;
+}
+
+const versionOf = (record: ConnectionRecord | null): number => record?.version ?? 0;
+
+/**
+ * An admin enters values for a service. Nothing is in force yet: the whole set is sealed and waits
+ * {@link CONNECTION_DRAFT_MINUTES} minutes for the code. A field left blank keeps the value the panel
+ * already holds. It ends every other open draft of the service.
+ */
+export async function draftConnection(
+  deps: ConnectionsDependencies,
+  context: CallContext,
+  input: DraftConnectionInput,
+): Promise<Result<DraftedConnection, ConnectionFailure>> {
+  const { market } = context;
+  const { unitOfWork, clock, audit } = deps.settings;
+  const by = adminAccountId(context);
+  if (by === null) return err({ code: 'access.denied' });
+  const service = deps.catalogue.find(input.service);
+  if (service === null) return err({ code: 'settings.connection-not-found' });
+  const seen = input.expectedVersion;
+  if (!Number.isSafeInteger(seen) || (seen as number) < 0) {
+    return invalid('expectedVersion', 'type');
+  }
+  const block = blockOf(deps, service);
+  if (block !== null) return err({ code: block });
+  const entered = enteredValues(service, input.values);
+  if (entered === null) return invalid('values', 'value');
+
+  // The key service is asked outside a unit: first to open the set in force, then to seal the new one.
+  const read = await unitOfWork.run(
+    market,
+    async () => {
+      const record = await deps.store.find(market, service.code);
+      const id = record?.currentValueId ?? null;
+      const [current] = id === null ? [] : await deps.store.values(market, [id]);
+      return ok({ record, current });
+    },
+    { readOnly: true },
+  );
+  if (!read.ok) return read;
+  const { record, current } = read.value;
+  if (versionOf(record) !== seen) return err({ code: 'settings.conflict' });
+  let saved: PlainConnectionValues = {};
+  let sealed;
+  const id = deps.ids.next<'ServiceConnectionValue'>();
+  let values: PlainConnectionValues;
+  try {
+    if (current?.sealed != null) {
+      saved = await deps.vault
+        .open(service, market.marketId, current.id, current.sealed)
+        .catch((error: unknown) => {
+          // A set that cannot be opened is replaced whole.
+          if (error instanceof ConnectionUnreadableError) return {};
+          throw error;
+        });
+    }
+    values = { ...saved, ...entered };
+    const issues = connectionIssues(service, values);
+    if (issues.length > 0) {
+      return err({
+        code: 'validation.failed',
+        fields: issues.map(({ path, code }) => ({ path: `values.${path}`, code })),
+      });
+    }
+    if (service.fields.every(({ code }) => values[code] === saved[code])) {
+      return invalid('values', 'unchanged');
+    }
+    if (deps.vault.refusal(service, values) === 'high-risk') {
+      return err({ code: 'settings.connection-high-risk' });
+    }
+    sealed = await deps.vault.seal(service, market.marketId, id, values);
+  } catch (error) {
+    if (error instanceof ConnectionVaultUnavailableError) {
+      return err({ code: 'settings.connections-unavailable' });
+    }
+    throw error;
+  }
+  const now = clock.now();
+  const draft: ConnectionValueRecord = {
+    id,
+    service: service.code,
+    seenVersion: versionOf(record),
+    sealed,
+    hints: connectionHints(service, values),
+    createdAt: now,
+    createdBy: by,
+    appliedAt: null,
+    expiresAt: now.add({ minutes: CONNECTION_DRAFT_MINUTES }),
+  };
+  return unitOfWork.run<DraftedConnection, ConnectionFailure>(market, async () => {
+    const again = await deps.store.find(market, service.code);
+    if (versionOf(again) !== seen) return err({ code: 'settings.conflict' });
+    await deps.store.eraseExpired(market, now);
+    await deps.store.addDraft(market, draft);
+    await audit.record(
+      context,
+      ConnectionDrafted.entry(id, {
+        after: { service: service.code as ConnectionServiceCode, seenVersion: draft.seenVersion },
+      }),
+    );
+    return ok({ id, subject: connectionDraftSubject(draft), expiresAt: draft.expiresAt! });
+  });
+}
+
+export interface ChangedConnection {
+  readonly service: string;
+  readonly version: number;
+}
+
+/** The next record and the end of the set it keeps for a restore. */
+interface NextStep {
+  readonly action: ConnectionAction;
+  readonly currentValueId: Id<'ServiceConnectionValue'> | null;
+  readonly previousValueId: Id<'ServiceConnectionValue'> | null;
+  readonly previousExpiresAt: Temporal.Instant | null;
+}
+
+/**
+ * Writes one change in the open unit: the next version, the history, the audit row, the event of the
+ * bell, and the two-step code of exactly this subject, spent last. Any refusal rolls all of it back.
+ */
+async function applyStep(
+  deps: ConnectionsDependencies,
+  context: CallContext,
+  by: Id<'Account'>,
+  service: ConnectionService,
+  record: ConnectionRecord | null,
+  step: NextStep,
+  subject: string,
+): Promise<Result<ChangedConnection, ConnectionFailure>> {
+  const { market } = context;
+  const { clock, audit, stepUp } = deps.settings;
+  const now = clock.now();
+  const version = versionOf(record) + 1;
+  const next: ConnectionRecord = {
+    id: record?.id ?? deps.ids.next<'ServiceConnection'>(),
+    service: service.code,
+    scope: service.scope,
+    version,
+    lastAction: step.action,
+    currentValueId: step.currentValueId,
+    previousValueId: step.previousValueId,
+    updatedAt: now,
+    updatedBy: by,
+  };
+  const applied = await deps.store.apply(market, {
+    record: next,
+    previousExpiresAt: step.previousExpiresAt,
+  });
+  if (!applied) return err({ code: 'settings.conflict' });
+  const spent = await stepUp.consume(context, SETTINGS_CONNECTIONS_STEP_UP, subject);
+  if (!spent.ok) return err(stepUpFailure(spent.error));
+  const code = service.code as ConnectionServiceCode;
+  await audit.record(
+    context,
+    ConnectionChanged.entry(next.id, {
+      before: { version: version - 1, set: record?.currentValueId != null },
+      after: {
+        service: code,
+        action: step.action,
+        version,
+        set: next.currentValueId !== null,
+        stepUpSessionId: spent.value.sessionId,
+        stepUpVerifiedAt: spent.value.verifiedAt,
+      },
+    }),
+  );
+  await deps.outbox.append(context, [
+    ConnectionChangedEvent.record({
+      aggregateId: next.id,
+      aggregateVersion: version,
+      occurredAt: now,
+      payload: { service: code, action: step.action },
+    }),
+  ]);
+  return ok({ service: service.code, version });
+}
+
+/** Makes this server use what it just committed; the others follow within their refresh time. */
+async function followed<T, E>(
+  deps: ConnectionsDependencies,
+  result: Result<T, E>,
+): Promise<Result<T, E>> {
+  if (result.ok) await deps.live.refresh();
+  return result;
+}
+
+/** The admin who entered a draft puts it in force with the code given for it. */
+export async function applyConnectionDraft(
+  deps: ConnectionsDependencies,
+  context: CallContext,
+  input: { readonly draftId?: unknown },
+): Promise<Result<ChangedConnection, ConnectionFailure>> {
+  const { market } = context;
+  const by = adminAccountId(context);
+  if (by === null) return err({ code: 'access.denied' });
+  const id =
+    typeof input.draftId === 'string' ? parseId<'ServiceConnectionValue'>(input.draftId) : null;
+  if (id === null || !id.ok) return err({ code: 'settings.connection-draft-not-found' });
+  const result = await deps.settings.unitOfWork.run<ChangedConnection, ConnectionFailure>(
+    market,
+    async () => {
+      const now = deps.settings.clock.now();
+      const [draft] = await deps.store.values(market, [id.value]);
+      const service = deps.catalogue.find(draft?.service);
+      if (
+        draft === undefined ||
+        service === null ||
+        draft.sealed === null ||
+        draft.appliedAt !== null ||
+        draft.createdBy !== by ||
+        draft.expiresAt === null ||
+        draft.expiresAt.epochMilliseconds <= now.epochMilliseconds
+      ) {
+        return err({ code: 'settings.connection-draft-not-found' });
+      }
+      const block = blockOf(deps, service);
+      if (block !== null) return err({ code: block });
+      const record = await deps.store.find(market, service.code);
+      if (versionOf(record) !== draft.seenVersion) return err({ code: 'settings.conflict' });
+      const previousValueId = record?.currentValueId ?? null;
+      return applyStep(
+        deps,
+        context,
+        by,
+        service,
+        record,
+        {
+          action: previousValueId === null ? 'saved' : 'replaced',
+          currentValueId: draft.id,
+          previousValueId,
+          previousExpiresAt:
+            previousValueId === null ? null : now.add({ hours: CONNECTION_RESTORE_HOURS }),
+        },
+        connectionDraftSubject(draft),
+      );
+    },
+  );
+  return followed(deps, result);
+}
+
+export interface ConnectionCommandInput {
+  readonly service?: unknown;
+  readonly expectedVersion?: unknown;
+}
+
+/**
+ * Restore, remove, or mark as leaked, with the code given for that command, service and version.
+ * - `restore` brings the set before the last change back and keeps the one it replaces until the same
+ *   end, so going back and forth never makes the time longer.
+ * - `remove` switches the service off; the server's own value stays ignored. It can be restored.
+ * - `leaked` does the same and erases every stored set at once, so nothing can be restored.
+ */
+export async function runConnectionCommand(
+  deps: ConnectionsDependencies,
+  context: CallContext,
+  command: ConnectionCommand,
+  input: ConnectionCommandInput,
+): Promise<Result<ChangedConnection, ConnectionFailure>> {
+  const { market } = context;
+  const by = adminAccountId(context);
+  if (by === null) return err({ code: 'access.denied' });
+  const service = deps.catalogue.find(input.service);
+  if (service === null) return err({ code: 'settings.connection-not-found' });
+  const seen = input.expectedVersion;
+  if (!Number.isSafeInteger(seen) || (seen as number) < 0) {
+    return invalid('expectedVersion', 'type');
+  }
+  const block = blockOf(deps, service);
+  // Taking a key away needs no wrapping key.
+  if (block !== null && (command === 'restore' || block !== 'settings.connections-no-key-store')) {
+    return err({ code: block });
+  }
+  const onServer = deps.live.stateOf(market.marketId, service.code).source === 'server';
+  const result = await deps.settings.unitOfWork.run<ChangedConnection, ConnectionFailure>(
+    market,
+    async () => {
+      const now = deps.settings.clock.now();
+      const record = await deps.store.find(market, service.code);
+      if (versionOf(record) !== seen) return err({ code: 'settings.conflict' });
+      const values = byId(
+        record === null ? [] : await deps.store.values(market, pointersOf(record)),
+      );
+      const before = restorable(record, values, now);
+      const currentValueId = record?.currentValueId ?? null;
+      let step: NextStep;
+      if (command === 'restore') {
+        if (before === null) return err({ code: 'settings.connection-nothing-to-restore' });
+        step = {
+          action: 'restored',
+          currentValueId: before.id,
+          previousValueId: currentValueId,
+          previousExpiresAt: currentValueId === null ? null : before.expiresAt,
+        };
+      } else {
+        const something =
+          currentValueId !== null ||
+          (record === null && onServer) ||
+          (command === 'leaked' && before !== null);
+        if (!something) return err({ code: 'settings.connection-nothing-to-remove' });
+        const kept = command === 'remove' ? currentValueId : null;
+        step = {
+          action: command === 'remove' ? 'removed' : 'leaked',
+          currentValueId: null,
+          previousValueId: kept,
+          previousExpiresAt: kept === null ? null : now.add({ hours: CONNECTION_RESTORE_HOURS }),
+        };
+      }
+      const subject = connectionCommandSubject(command, service.code, versionOf(record));
+      return applyStep(deps, context, by, service, record, step, subject);
+    },
+  );
+  return followed(deps, result);
+}
+
+/** The hourly clean-up: takes the values out of every set whose time has passed. */
+export function eraseExpiredConnections(
+  deps: Pick<ConnectionsDependencies, 'settings' | 'store'>,
+  context: CallContext,
+): Promise<Result<{ readonly erased: number }, never>> {
+  const { market } = context;
+  const { unitOfWork, clock } = deps.settings;
+  return unitOfWork.run<{ readonly erased: number }, never>(market, async () =>
+    ok({ erased: await deps.store.eraseExpired(market, clock.now()) }),
+  );
+}

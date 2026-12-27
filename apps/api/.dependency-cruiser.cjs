@@ -402,6 +402,34 @@ module.exports = {
       },
     },
     {
+      // ADR-0080 decision 5.
+      name: 'connections-only-through-the-port',
+      comment:
+        'A module reads the keys of outside services through the port (connections.ts), in its ' +
+        'infrastructure/ or Nest module. Only settings, whose use cases own the Connections page, ' +
+        'reaches the store, the vault and the live snapshot.',
+      severity: 'error',
+      from: { path: '^src/(?:modules|verticals)/', pathNot: '^src/modules/settings/' },
+      to: {
+        path: '^src/platform/connections/',
+        pathNot: '^src/platform/connections/connections\\.ts$',
+      },
+    },
+    {
+      name: 'connections-never-in-domain-or-application',
+      comment:
+        'A key is used by the adapter that calls the service, never by a rule or a use case.',
+      severity: 'error',
+      from: {
+        path: '^src/(?:modules|verticals)/[^/]+/(?:domain|application|presentation|contracts)/',
+        pathNot: '^src/modules/settings/application/',
+      },
+      to: {
+        path: '^src/platform/connections/',
+        pathNot: '^src/platform/connections/connection-(?:service|store)\\.ts$',
+      },
+    },
+    {
       name: 'model-entry-only-from-the-allow-list',
       comment:
         'A model is called only through platform/ai (ADR-0019 R7), and only the files on ' +

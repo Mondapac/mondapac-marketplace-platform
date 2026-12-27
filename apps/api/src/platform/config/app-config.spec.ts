@@ -51,6 +51,7 @@ describe('loadAppConfig', () => {
       mailCatcherUrl: null,
       objectStore: null,
       keyWrapper: { driver: 'local' },
+      connectionKeyWrapper: { driver: 'none' },
       malwareScanner: null,
       stripeSecretKey: null,
       stripePaymentMethodConfiguration: null,
@@ -1452,6 +1453,63 @@ describe('loadAppConfig', () => {
       ],
       [
         { SUBJECT_KEY_WRAPPER: 'kms', SUBJECT_KEY_KMS_KEY_ARN: arn, AWS_ACCESS_KEY_ID: 'AKIA' },
+        'AWS_ACCESS_KEY_ID: must be unset',
+      ],
+    ])('refuses to start with %p', (env, message) => {
+      expect(() => loadAppConfig({ HOSTED_MARKETS: 'AU', ...env })).toThrow(message);
+    });
+  });
+
+  describe('connection key wrapper (ADR-0080 decision 3)', () => {
+    const arn = 'arn:aws:kms:ap-southeast-2:111122223333:key/1234abcd-12ab-34cd-56ef-1234567890ab';
+    const other =
+      'arn:aws:kms:ap-southeast-2:111122223333:key/0000abcd-12ab-34cd-56ef-1234567890ab';
+
+    it.each([
+      [{}, { driver: 'none' }],
+      [
+        { CONNECTION_KEY_WRAPPER: 'file', CONNECTION_KEY_FILE: '/keys/connection-key.txt' },
+        { driver: 'file', path: '/keys/connection-key.txt' },
+      ],
+      [
+        { CONNECTION_KEY_WRAPPER: 'kms', CONNECTION_KEY_KMS_KEY_ARN: arn },
+        { driver: 'kms', keyArn: arn, region: 'ap-southeast-2' },
+      ],
+    ])('reads %p', (env, expected) => {
+      expect(loadAppConfig({ HOSTED_MARKETS: 'AU', ...env }).connectionKeyWrapper).toEqual(
+        expected,
+      );
+    });
+
+    it.each([
+      [{ CONNECTION_KEY_WRAPPER: 'file' }, 'CONNECTION_KEY_FILE'],
+      [{ CONNECTION_KEY_FILE: '/keys/connection-key.txt' }, 'CONNECTION_KEY_FILE'],
+      [{ CONNECTION_KEY_WRAPPER: 'kms' }, 'CONNECTION_KEY_KMS_KEY_ARN'],
+      [{ CONNECTION_KEY_KMS_KEY_ARN: arn }, 'CONNECTION_KEY_KMS_KEY_ARN'],
+      [
+        {
+          CONNECTION_KEY_WRAPPER: 'kms',
+          CONNECTION_KEY_KMS_KEY_ARN: 'arn:aws:kms:ap-southeast-2:111122223333:alias/connections',
+        },
+        'not an alias',
+      ],
+      [{ CONNECTION_KEY_WRAPPER: 'vault' }, 'CONNECTION_KEY_WRAPPER'],
+      // The buyers' data and the services' keys never share one key.
+      [
+        {
+          SUBJECT_KEY_WRAPPER: 'kms',
+          SUBJECT_KEY_KMS_KEY_ARN: arn,
+          CONNECTION_KEY_WRAPPER: 'kms',
+          CONNECTION_KEY_KMS_KEY_ARN: arn,
+        },
+        'CONNECTION_KEY_KMS_KEY_ARN',
+      ],
+      [
+        {
+          CONNECTION_KEY_WRAPPER: 'kms',
+          CONNECTION_KEY_KMS_KEY_ARN: other,
+          AWS_ACCESS_KEY_ID: 'AKIA',
+        },
         'AWS_ACCESS_KEY_ID: must be unset',
       ],
     ])('refuses to start with %p', (env, message) => {

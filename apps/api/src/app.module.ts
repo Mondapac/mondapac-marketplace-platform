@@ -33,6 +33,7 @@ import { RateLimitGuard } from './platform/rate-limit/rate-limit.guard';
 import { PersistenceModule } from './platform/persistence/persistence.module';
 import { RateLimitStoreModule } from './platform/rate-limit/rate-limit-store.module';
 import { SchedulerModule } from './platform/scheduler/scheduler.module';
+import { ConnectionsModule } from './platform/connections/connections.module';
 import { SubjectKeysModule } from './platform/subject-keys/subject-keys.module';
 import { WorkerModule } from './platform/worker/worker.module';
 
@@ -81,6 +82,7 @@ export class AppModule {
         // The rate-limit counters: Redis for the high-traffic classes, PostgreSQL for the rest (ADR-0054).
         RateLimitStoreModule,
         SubjectKeysModule,
+        ConnectionsModule,
         EventsModule,
         AuditModule,
         SecurityEventsModule,

@@ -725,3 +725,89 @@ model ServiceAreaFleetSeed {
   @@map("service_area_fleet_seeds")
   @@schema("platform")
 }
+
+/// One set of values an admin entered for an outside service (ADR-0080): a draft until its two-step
+/// code is given, then in force, then kept for the restore window. The secrets are sealed under a data
+/// key of their own, wrapped by a key outside the database. Erasing empties the three key columns; the
+/// row stays. An entered set never changes (trigger).
+model ServiceConnectionValue {
+  marketId           String    @map("market_id") @db.VarChar(8)
+  tenantId           String    @map("tenant_id")
+  id                 String    @db.Uuid
+  /// The service's code in code (platform/connections/services), e.g. "abn-lookup".
+  service            String    @db.VarChar(40)
+  /// The connection's version it was entered on; another change since makes a draft stale.
+  seenVersion        Int       @map("seen_version")
+  /// Null exactly when erased (CHECK).
+  wrappedKey         String?   @map("wrapped_key")
+  wrappingKeyId      String?   @map("wrapping_key_id") @db.VarChar(256)
+  /// `{ "<field>": "v1.<sealed>" }`; null exactly when erased (CHECK).
+  sealedFields       Json?     @map("sealed_fields") @db.JsonB
+  /// `{ "<field>": "<last four characters>" | null }`: all a panel ever shows of a value.
+  hints              Json      @db.JsonB
+  createdAt          DateTime  @map("created_at") @db.Timestamptz(6)
+  createdByAccountId String    @map("created_by_account_id") @db.Uuid
+  /// Null while it is a draft.
+  appliedAt          DateTime? @map("applied_at") @db.Timestamptz(6)
+  /// The end of a draft or of the restore window; null while in force.
+  expiresAt          DateTime? @map("expires_at") @db.Timestamptz(6)
+  erasedAt           DateTime? @map("erased_at") @db.Timestamptz(6)
+
+  currentOf  ServiceConnection[]        @relation("ServiceConnectionCurrent")
+  previousOf ServiceConnection[]        @relation("ServiceConnectionPrevious")
+  history    ServiceConnectionHistory[]
+
+  @@id([marketId, id])
+  @@map("service_connection_values")
+  @@schema("platform")
+}
+
+/// What is in force for one outside service (ADR-0080). No row: the panel never held it and the server's
+/// own value counts. A row without a current value: off, and the server's value stays ignored. Each
+/// change is the next version (trigger); every server compares it with the snapshot it holds. A service
+/// every Market shares (`site`) has one row in the whole database (partial unique index).
+model ServiceConnection {
+  marketId           String   @map("market_id") @db.VarChar(8)
+  tenantId           String   @map("tenant_id")
+  service            String   @db.VarChar(40)
+  /// The aggregate id of its events and audit rows.
+  id                 String   @db.Uuid
+  /// site | market (CHECK).
+  scope              String   @db.VarChar(8)
+  version            Int
+  /// saved | replaced | restored | removed | leaked (CHECK).
+  lastAction         String   @map("last_action") @db.VarChar(16)
+  currentValueId     String?  @map("current_value_id") @db.Uuid
+  /// What a restore brings back while it is neither erased nor past its end.
+  previousValueId    String?  @map("previous_value_id") @db.Uuid
+  updatedAt          DateTime @map("updated_at") @db.Timestamptz(6)
+  updatedByAccountId String   @map("updated_by_account_id") @db.Uuid
+
+  current  ServiceConnectionValue?    @relation("ServiceConnectionCurrent", fields: [marketId, currentValueId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict, map: "service_connections_current_fkey")
+  previous ServiceConnectionValue?    @relation("ServiceConnectionPrevious", fields: [marketId, previousValueId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict, map: "service_connections_previous_fkey")
+  history  ServiceConnectionHistory[]
+
+  @@id([marketId, service])
+  @@map("service_connections")
+  @@schema("platform")
+}
+
+/// One insert-only row per change of a connection: who, when and what kind, never a value.
+model ServiceConnectionHistory {
+  marketId           String   @map("market_id") @db.VarChar(8)
+  tenantId           String   @map("tenant_id")
+  service            String   @db.VarChar(40)
+  version            Int
+  action             String   @db.VarChar(16)
+  /// The set in force after the change; null after a removal.
+  valueId            String?  @map("value_id") @db.Uuid
+  changedAt          DateTime @map("changed_at") @db.Timestamptz(6)
+  changedByAccountId String   @map("changed_by_account_id") @db.Uuid
+
+  connection ServiceConnection       @relation(fields: [marketId, service], references: [marketId, service], onDelete: Restrict, onUpdate: Restrict, map: "service_connection_history_connection_fkey")
+  value      ServiceConnectionValue? @relation(fields: [marketId, valueId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict, map: "service_connection_history_value_fkey")
+
+  @@id([marketId, service, version])
+  @@map("service_connection_history")
+  @@schema("platform")
+}

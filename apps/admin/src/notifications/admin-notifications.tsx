@@ -26,6 +26,7 @@ import {
   AI_IN_HOUSE_ROLLED_BACK,
   ASSISTANT_SPEND_CAP_REACHED,
   CERTIFICATE_SUBMITTED,
+  CONNECTION_CHANGED,
   DELIVERY_FALLBACK_OVER_CAP,
   LANGUAGE_TURNED_OFF,
   MAIL_TEXT_CHANGED,
@@ -83,6 +84,7 @@ const LOOK: Readonly<
   [ASSISTANT_SPEND_CAP_REACHED]: { icon: 'wallet', tone: 'attention', category: 'assistant' },
   [OFFER_QUEUE_BACKLOG]: { icon: 'alert-circle', tone: 'attention', category: 'offer-queue' },
   [AI_IN_HOUSE_ROLLED_BACK]: { icon: 'alert-circle', tone: 'attention', category: 'ai-models' },
+  [CONNECTION_CHANGED]: { icon: 'alert-circle', tone: 'attention', category: 'connections' },
   [LANGUAGE_TURNED_OFF]: { icon: 'alert-circle', tone: 'attention', category: 'languages' },
   [PAGE_SCHEDULE_ALERT]: { icon: 'alert-circle', tone: 'attention', category: 'pages' },
   [SLIDER_ALERT]: { icon: 'alert-circle', tone: 'attention', category: 'pages' },
@@ -338,6 +340,13 @@ export function AdminNotifications({
         return t.rich('kind.wallet-books-mismatch', {
           strong,
           mismatches: notice.params.mismatches ?? 0,
+        });
+      case CONNECTION_CHANGED:
+        return t.rich('kind.connection-changed', {
+          strong,
+          // ICU select keys take no dash.
+          service: (notice.params.service ?? 'other').replaceAll('-', '_'),
+          action: notice.params.action ?? 'other',
         });
       case MAIL_TEXT_CHANGED:
         return t.rich('kind.mail-text-changed', {

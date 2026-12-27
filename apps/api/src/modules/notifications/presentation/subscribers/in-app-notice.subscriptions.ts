@@ -47,7 +47,7 @@ import { LanguageTurnedOff } from '../../../languages';
 import { StorefrontPageScheduleAlertEvent, StorefrontSliderAlertEvent } from '../../../storefront';
 import { CampaignBudgetAlerted } from '../../../marketing';
 import { WalletBooksMismatched } from '../../../wallet';
-import { AiInHouseRolledBack } from '../../../settings';
+import { AiInHouseRolledBack, ConnectionChangedEvent } from '../../../settings';
 import { PriceHoldDecided, PriceHoldOpened } from '../../../pricing';
 import { DeliveryFallbackOverCap } from '../../../shipping';
 import { BusinessFileSubmitted, SellerActivityChangeRequestDecided } from '../../../sellers';
@@ -56,6 +56,7 @@ import {
   ADMIN_SELLER_REFUND_LIMIT_REACHED,
   ADMIN_ASSISTANT_SPEND_CAP_REACHED,
   ADMIN_AI_IN_HOUSE_ROLLED_BACK,
+  ADMIN_CONNECTION_CHANGED,
   ADMIN_LANGUAGE_TURNED_OFF,
   ADMIN_PAGE_SCHEDULE_ALERT,
   ADMIN_CAMPAIGN_BUDGET_ALERT,
@@ -121,6 +122,8 @@ export const ADMIN_ASSISTANT_SPEND_CAP_NOTICE_SUBSCRIBER =
   'notifications.admin-assistant-spend-cap-notice';
 export const ADMIN_AI_IN_HOUSE_ROLLBACK_NOTICE_SUBSCRIBER =
   'notifications.admin-ai-in-house-rollback-notice';
+export const ADMIN_CONNECTION_CHANGED_NOTICE_SUBSCRIBER =
+  'notifications.admin-connection-changed-notice';
 export const ADMIN_LANGUAGE_TURNED_OFF_NOTICE_SUBSCRIBER =
   'notifications.admin-language-turned-off-notice';
 export const ADMIN_PAGE_SCHEDULE_NOTICE_SUBSCRIBER = 'notifications.admin-page-schedule-notice';
@@ -188,6 +191,7 @@ export function inAppNoticeSubscriptions(
   const refundLimit = review(ADMIN_SELLER_REFUND_LIMIT_NOTICE_SUBSCRIBER);
   const spendCap = review(ADMIN_ASSISTANT_SPEND_CAP_NOTICE_SUBSCRIBER);
   const inHouseRollback = review(ADMIN_AI_IN_HOUSE_ROLLBACK_NOTICE_SUBSCRIBER);
+  const connectionChanged = review(ADMIN_CONNECTION_CHANGED_NOTICE_SUBSCRIBER);
   const languageTurnedOff = review(ADMIN_LANGUAGE_TURNED_OFF_NOTICE_SUBSCRIBER);
   const pageSchedule = review(ADMIN_PAGE_SCHEDULE_NOTICE_SUBSCRIBER);
   const sliderAlert = review(ADMIN_SLIDER_ALERT_NOTICE_SUBSCRIBER);
@@ -672,6 +676,20 @@ export function inAppNoticeSubscriptions(
             task: event.payload.task,
             stage: event.payload.stage,
             reason: event.payload.reason,
+          },
+          delivery,
+          context,
+        ),
+    }),
+    subscription({
+      name: ADMIN_CONNECTION_CHANGED_NOTICE_SUBSCRIBER,
+      event: ConnectionChangedEvent,
+      handle: (event, delivery, context) =>
+        connectionChanged(
+          {
+            kind: ADMIN_CONNECTION_CHANGED,
+            service: event.payload.service,
+            action: event.payload.action,
           },
           delivery,
           context,

@@ -63,6 +63,7 @@ const ENFORCED_INSIDE_THE_FLOW = [
   'shipping.courier-invoice.enter-gst', // enterCourierInvoiceGst: only for a confirmed invoice, at that version only
   'shipping.courier-invoice.void', // voidCourierInvoice: only for an invoice that was confirmed
   'catalog.photo-studio.reprocess', // startPhotoStudioReprocess: only when a photo waits
+  'settings.connections.change', // applyConnectionDraft and the restore, remove and leaked commands: every one, for that draft or service at its version only
   'settings.tax-control.change', // ApproveTaxProposal: every one, for that proposal at the setting's version only
   'tax.rate-version.schedule', // scheduleRateVersion: every one, for that version of the row only
   'tax.rate-version.cancel', // cancelRateVersion: every one, for that version of the row only

@@ -24,6 +24,9 @@ import {
   ADMIN_SLIDER_ALERT,
   ADMIN_CAMPAIGN_BUDGET_ALERT,
   ADMIN_MAIL_TEXT_CHANGED,
+  ADMIN_CONNECTION_CHANGED,
+  type CONNECTION_ACTION_CODES,
+  type CONNECTION_SERVICE_CODES,
   ADMIN_ORDER_CREDIT_STUCK,
   ADMIN_WALLET_BOOKS_MISMATCH,
   ADMIN_EMAIL_CODE_CAP,
@@ -103,6 +106,11 @@ export type AdminReviewItem =
       readonly task: (typeof AI_IN_HOUSE_ROLLBACK_TASK_CODES)[number];
       readonly stage: (typeof AI_IN_HOUSE_ROLLBACK_STAGE_CODES)[number];
       readonly reason: (typeof AI_IN_HOUSE_ROLLBACK_REASON_CODES)[number];
+    }
+  | {
+      readonly kind: typeof ADMIN_CONNECTION_CHANGED;
+      readonly service: (typeof CONNECTION_SERVICE_CODES)[number];
+      readonly action: (typeof CONNECTION_ACTION_CODES)[number];
     }
   | {
       readonly kind: typeof ADMIN_LANGUAGE_TURNED_OFF;
@@ -210,6 +218,8 @@ function paramsOf(item: AdminReviewItem): Readonly<Record<string, string | numbe
       return { sliderId: item.sliderId, alert: item.alert };
     case ADMIN_CAMPAIGN_BUDGET_ALERT:
       return { campaignId: item.campaignId, alert: item.alert };
+    case ADMIN_CONNECTION_CHANGED:
+      return { service: item.service, action: item.action };
     case ADMIN_MAIL_TEXT_CHANGED:
       return { textId: item.textId, action: item.action };
     case ADMIN_WALLET_BOOKS_MISMATCH:
@@ -239,6 +249,7 @@ function paramsOf(item: AdminReviewItem): Readonly<Record<string, string | numbe
  * `pricing.price-hold-opened.v1`, `commission-payouts.seller-reinstated-hold-remains.v1` and
  * `shipping.delivery-fallback-over-cap.v1`, `ordering.seller-refund-limit-reached.v1`,
  * `assistant.spend-cap-reached.v1`, `settings.ai-in-house-rolled-back.v1`,
+ * `settings.connection-changed.v1`,
  * `languages.language-turned-off.v1`, `storefront.page-schedule-alert.v1`, `storefront.slider-alert.v1`,
  * `marketing.campaign-budget-alert.v1`, `wallet.books-mismatched.v1`,
  * `identity.email-code-cap-alerted.v1` and

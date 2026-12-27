@@ -172,6 +172,23 @@ import { AdminBlockedWordsController } from './presentation/content-blocked-word
 import { ExceljsSheetWriter, SHEET_WRITER, type SheetWriter } from '../../platform/list-export';
 import { xlsxParser } from '../../platform/xlsx-import/isolated-xlsx-parser';
 import { SeedBlockedWords } from './application/use-cases/seed-blocked-words.use-case';
+import { ApplyConnectionDraft } from './application/use-cases/apply-connection-draft.use-case';
+import { DraftConnection } from './application/use-cases/draft-connection.use-case';
+import { EraseExpiredConnections } from './application/use-cases/erase-expired-connections.use-case';
+import { MarkConnectionLeaked } from './application/use-cases/mark-connection-leaked.use-case';
+import { RemoveConnection } from './application/use-cases/remove-connection.use-case';
+import { RestoreConnection } from './application/use-cases/restore-connection.use-case';
+import { ViewConnectionHistory } from './application/use-cases/view-connection-history.use-case';
+import { ViewConnections } from './application/use-cases/view-connections.use-case';
+import { AdminConnectionsController } from './presentation/connections.controller';
+import { eraseExpiredConnectionsJob } from './presentation/jobs/erase-expired-connections.job';
+import { ConnectionCatalogue } from '../../platform/connections/connection-service';
+import {
+  CONNECTION_STORE,
+  type ConnectionStore,
+} from '../../platform/connections/connection-store';
+import { ConnectionVault } from '../../platform/connections/connection-vault';
+import { LiveConnections } from '../../platform/connections/live-connections';
 import { seedBlockedWordsJob } from './presentation/jobs/seed-blocked-words.job';
 import { CachedBlockedWords } from './infrastructure/cached-blocked-words';
 import { LiveBlockedWords } from '../../platform/content-filter/live-blocked-words';
@@ -252,6 +269,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
   controllers: [
     AdminSettingsController,
     AdminTaxSettingsController,
+    AdminConnectionsController,
     AdminBlockedWordsController,
     SellerSettingsController,
     PublicSettingsController,
@@ -393,6 +411,54 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           new type(gate, { settings: dependenciesOf(values), secondAdmins }),
       }),
     ),
+    // Connections (ADR-0080): the keys of outside services; the catalogue, the vault and the live
+    // snapshot come from the global ConnectionsModule.
+    PersistenceModule.connectionStore(),
+    ...[
+      ViewConnections,
+      ViewConnectionHistory,
+      DraftConnection,
+      ApplyConnectionDraft,
+      RestoreConnection,
+      RemoveConnection,
+      MarkConnectionLeaked,
+    ].map((type): FactoryProvider => ({
+      provide: type,
+      inject: [
+        USE_CASE_GATE,
+        ConnectionCatalogue,
+        CONNECTION_STORE,
+        ConnectionVault,
+        LiveConnections,
+        HostedMarketContexts,
+        OUTBOX_WRITER,
+        SETTINGS_ADMIN_NAMES,
+        ID_GENERATOR,
+        ...PORTS.map(([, token]) => token),
+      ],
+      useFactory: (
+        gate: UseCaseGate,
+        catalogue: ConnectionCatalogue,
+        store: ConnectionStore,
+        vault: ConnectionVault,
+        live: LiveConnections,
+        hosted: HostedMarketContexts,
+        outbox: OutboxWriter,
+        names: AdminNames,
+        ids: IdGenerator,
+        ...values: unknown[]
+      ) =>
+        new type(gate, {
+          ...{ settings: dependenciesOf(values), catalogue, store, vault, live, hosted },
+          ...{ outbox, names, ids },
+        }),
+    })),
+    {
+      provide: EraseExpiredConnections,
+      inject: [USE_CASE_GATE, CONNECTION_STORE, ...PORTS.map(([, token]) => token)],
+      useFactory: (gate: UseCaseGate, store: ConnectionStore, ...values: unknown[]) =>
+        new EraseExpiredConnections(gate, { settings: dependenciesOf(values), store }),
+    },
     // The platform port identity asks, bound by SellerSignUpSwitchModule.register.
     {
       provide: SELLER_SIGN_UP_SWITCH_SOURCE,
@@ -621,9 +687,14 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           listChanged: (market) => terms.refresh(market),
         }),
     },
-    registerJobsFrom('settings', [SeedBlockedWords], (seed: SeedBlockedWords) => [
-      seedBlockedWordsJob(seed),
-    ]),
+    registerJobsFrom(
+      'settings',
+      [SeedBlockedWords, EraseExpiredConnections],
+      (seed: SeedBlockedWords, erase: EraseExpiredConnections) => [
+        seedBlockedWordsJob(seed),
+        eraseExpiredConnectionsJob(erase),
+      ],
+    ),
     // The External models tab (G4b) checks lists against platform/ai's catalogue; AiModule is
     // global, so its AiModelChoices reaches this module without an import (and without a cycle).
     {

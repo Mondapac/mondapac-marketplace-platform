@@ -397,7 +397,29 @@ export const SETTINGS_TAX_MANAGE = definePermission('settings', {
   protected: true,
 });
 
+/**
+ * See the Connections page: which outside services have a key, its last four characters and who changed
+ * it. Protected: it tells what the platform depends on (ADR-0080 decision 7).
+ */
+export const SETTINGS_CONNECTIONS_VIEW = definePermission('settings', {
+  key: 'settings.connections.view',
+  scope: 'platform',
+  protected: true,
+});
+
+/**
+ * Save, replace, restore and remove the keys of outside services. Protected, and each change needs a
+ * two-step code for exactly that change (`settings.connections.change`).
+ */
+export const SETTINGS_CONNECTIONS_MANAGE = definePermission('settings', {
+  key: 'settings.connections.manage',
+  scope: 'platform',
+  protected: true,
+});
+
 export const SETTINGS_PERMISSIONS = declarePermissions('settings', [
+  SETTINGS_CONNECTIONS_MANAGE,
+  SETTINGS_CONNECTIONS_VIEW,
   SETTINGS_AGENTS_MANAGE,
   SETTINGS_AGENTS_VIEW,
   SETTINGS_AI_GATEWAY_MANAGE,

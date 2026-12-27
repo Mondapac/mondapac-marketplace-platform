@@ -93,6 +93,13 @@ export const SETTINGS_SIGN_IN_METHODS_STEP_UP = 'settings.sign-in-methods.change
 export const SETTINGS_TAX_CONTROL_STEP_UP = 'settings.tax-control.change';
 
 /**
+ * Every change of a connection (ADR-0080 decision 7): the code opens one stored draft, or one command
+ * for one service at one version, and is spent in the unit of the change, so no route carries
+ * `@RequiresStepUp`.
+ */
+export const SETTINGS_CONNECTIONS_STEP_UP = 'settings.connections.change';
+
+/**
  * The step-up actions settings owns (Hassan, PR 2b). Both are admin actions: a platform admin
  * presents a fresh two-step code (`POST identity/admin/step-up/verify`) before the change, and the
  * proof is spent in the change's own unit (ADR-0018). One change can send every new Offer of the
@@ -161,6 +168,14 @@ export const SETTINGS_STEP_UP_ACTIONS: readonly StepUpActionDeclaration[] = [
   // The tax controls (tax section PR 1.1): every change, for its own proposal only.
   {
     key: SETTINGS_TAX_CONTROL_STEP_UP,
+    defaultRequired: true,
+    locked: true,
+    audience: 'admin',
+    subjectBound: true,
+  },
+  // Connections (ADR-0080): every change, for its own draft or command only.
+  {
+    key: SETTINGS_CONNECTIONS_STEP_UP,
     defaultRequired: true,
     locked: true,
     audience: 'admin',

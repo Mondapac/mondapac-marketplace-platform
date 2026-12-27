@@ -46,6 +46,7 @@ import { LANGUAGES_LANGUAGE_MANAGE } from '../../languages';
 import { STOREFRONT_PAGE_PUBLISH, STOREFRONT_SLIDE_EDIT } from '../../storefront';
 import {
   SETTINGS_AI_MODELS_MANAGE,
+  SETTINGS_CONNECTIONS_VIEW,
   SETTINGS_ORDER_ACCEPTANCE_VIEW,
   SETTINGS_ORDER_ALERTS_VIEW,
   SETTINGS_SIGN_IN_METHODS_VIEW,
@@ -66,6 +67,7 @@ import {
   ADMIN_PAGE_SCHEDULE_ALERT,
   ADMIN_CAMPAIGN_BUDGET_ALERT,
   ADMIN_MAIL_TEXT_CHANGED,
+  ADMIN_CONNECTION_CHANGED,
   ADMIN_ORDER_CREDIT_STUCK,
   ADMIN_WALLET_BOOKS_MISMATCH,
   ADMIN_EMAIL_CODE_CAP,
@@ -302,6 +304,11 @@ const ADMIN_KIND_ACCESS: Readonly<Record<AdminNoticeKind, AccessDeclaration>> = 
   [ADMIN_AI_IN_HOUSE_ROLLED_BACK]: {
     name: 'notifications.see-admin-ai-in-house-rollback-notices',
     rule: { kind: 'permissions', allOf: [SETTINGS_AI_MODELS_MANAGE.key] },
+  },
+  // The admins who see the Connections page see that a key was changed (ADR-0080).
+  [ADMIN_CONNECTION_CHANGED]: {
+    name: 'notifications.see-admin-connection-notices',
+    rule: { kind: 'permissions', allOf: [SETTINGS_CONNECTIONS_VIEW.key] },
   },
   // The admins who manage the Market's buyer languages see at once that one was turned off
   // (ADR-0057 decision 7: the alert to senior admins; the key is protected).
