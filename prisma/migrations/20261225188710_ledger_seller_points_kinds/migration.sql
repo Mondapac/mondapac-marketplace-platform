@@ -1,4 +1,4 @@
--- Marketing plan PR 6.8 (ADR-0078): the seller ledger can hold what a seller pays for the extra points it
+-- Marketing plan PR 6.8 (ADR-0081): the seller ledger can hold what a seller pays for the extra points it
 -- gives. `seller-points` and `seller-points-tax` are debits, `refund-seller-points` and
 -- `refund-seller-points-tax` credits. Nothing writes them while the points of shops are off.
 -- Every row that passed the old checks passes the new ones, so they are added NOT VALID here and

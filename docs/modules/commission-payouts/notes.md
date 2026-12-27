@@ -20,7 +20,7 @@ minor units; the kind gives the direction. `market_id` and `tenant_id` are on ev
 | `refund-commission` | credit    | yes  | refund id  | same; carries the original `rate_bps` and the base reversed    |
 | `dispute-debit`     | debit     | no   | dispute id | an admin's dispute decision: the seller repays (package 8b)      |
 | `dispute-reinstate` | credit    | no   | dispute id | the reversal of that decision after a reinstatement            |
-| `seller-points`     | debit     | no   | charge id  | extra points a seller pays for (ADR-0078; closed)              |
+| `seller-points`     | debit     | no   | charge id  | extra points a seller pays for (ADR-0081; closed)              |
 | `seller-points-tax` | debit     | no   | charge id  | the tax on top; carries the tax rate and the charge            |
 | `refund-seller-points`, `refund-seller-points-tax` | credit | no | charge id | what a later refund gives back of both |
 
@@ -356,7 +356,7 @@ sales without GST: $15.00 commission and $1.50 tax, $16.50 taken.
   before 3.4 writes the first row; after that row nobody goes back to a version before 3.3 (it would skip the
   kind and pay the seller too much), and the down of the migration refuses.
 
-## Extra points a seller pays for (marketing plan PR 6.8, ADR-0078, 2026-12-26)
+## Extra points a seller pays for (marketing plan PR 6.8, ADR-0081, 2026-12-26)
 
 `recordSellerPoints` of the facade (rule `system`, loyalty only) debits a seller order for the extra points its shop gave,
 or credits a part of it back. **Nothing calls it with real points yet**: the gate in `loyalty` is closed.

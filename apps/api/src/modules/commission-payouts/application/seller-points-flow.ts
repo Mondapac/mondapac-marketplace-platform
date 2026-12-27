@@ -5,7 +5,7 @@ import { totalsOf, type LedgerEntry, type LedgerKind } from '../domain/ledger';
 import type { CommissionPayoutsDependencies } from './commission-payouts-dependencies';
 import type { LedgerFailure } from './ledger-flow';
 
-// What a seller pays the platform for the extra points it gave a buyer (ADR-0078): a debit on the
+// What a seller pays the platform for the extra points it gave a buyer (ADR-0081): a debit on the
 // seller order the points came with, with its tax as a row of its own.
 
 /** The highest tax rate the ledger takes, as its CHECK. */

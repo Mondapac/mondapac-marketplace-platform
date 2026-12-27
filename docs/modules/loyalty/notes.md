@@ -441,7 +441,7 @@ prices them and gives them.
 - An event that is dead leaves a row in `promotions.referral_points` without entries here
   (FE-20261226-referral-points-not-given-check).
 
-## Extra points a shop pays for (PR 6.8, ADR-0078)
+## Extra points a shop pays for (PR 6.8, ADR-0081)
 
 A shop gives extra points on its own goods and pays Mondapac for them. **Closed:** `ClosedShopPointsGate` always says
 no, and `loyalty.shopPoints.enabled` is off in Australia.

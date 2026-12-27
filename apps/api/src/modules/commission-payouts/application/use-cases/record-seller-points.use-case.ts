@@ -7,7 +7,7 @@ import { recordSellerPoints } from '../seller-points-flow';
 
 /**
  * `commission-payouts.record-seller-points`: what a seller pays for the extra points it gave, or gets
- * back of it (ADR-0078). Rule `system`: only loyalty calls it, through the facade.
+ * back of it (ADR-0081). Rule `system`: only loyalty calls it, through the facade.
  */
 export class RecordSellerPoints extends UseCase<
   SellerPointsEntry,

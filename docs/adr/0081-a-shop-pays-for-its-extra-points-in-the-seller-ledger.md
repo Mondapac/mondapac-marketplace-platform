@@ -1,4 +1,4 @@
-# ADR-0078: A Shop Pays for Its Extra Points in the Seller Ledger, After They Are Final
+# ADR-0081: A Shop Pays for Its Extra Points in the Seller Ledger, After They Are Final
 
 **Status:** Accepted, 2026-12-26 (owner decisions of that day; the tax adviser's answer "Tax 29"). This is
 architecture, not tax advice.
