@@ -1786,3 +1786,29 @@ of a percentage) and the offer is not `live`, held by `budget-used-up`; `budget-
 is less than one discount, so no month pays it. Every page that follows the discount
 stops promising it until the next month. An order still takes what is left, as before. One indexed sum more
 per read of this one offer, and none while the tax ruling is open.
+
+## The limits are admin settings (commission, payouts and money settings PR 7, 27 Dec 2026)
+
+Fifteen values of the Market file (`promotions` section) are now dated limits under Settings, Promotion rules:
+the most of a line that discounts take, the seller's biggest discount and the one that needs approval, the days a
+seller is new, the referral and cashback caps, the card fee of the cost checks, and what an admin gives alone as
+apology and gift coupons. The mechanism (`platform/dated-limits`) and its reasons are in ADR-0078.
+
+- **Tables:** `promotions.limit_versions` (one row per change, a chain per setting, protected by a trigger) and
+  `promotions.limit_locks`. The hard bounds are in `domain/promotion-limits.ts`, in a CHECK and in the schema of the
+  Market file; change all three together, in a new migration. `test/promotion-limit-rules.spec.ts` compares them.
+- **Reading:** every flow asks `StoredPromotionsPolicy.inForce` once and passes the settings on. No row: the Market
+  file. A failed or damaged read makes the call fail; there is no fallback to the file, because an old, higher
+  limit is what somebody just took back.
+- **What waits:** a change that gives more, or that counts a lower cost, waits 72 hours. `cashback-seller-min-rate`
+  never waits: it gives nothing away and binds sellers only when they save. It may not pass the most cashback, now or
+  after a waiting change (`validation.failed`, field code `order`).
+- **Second admin:** raising `apology-per-order`, `staff-month` or `gift-per-customer-month` waits for another
+  Platform Administrator (`identity.settledPlatformAdmins`: the role for 3 days, with two-step codes), then 72
+  hours. Lowering is at once.
+- **What is running:** the seller's discount is cut in the quote, cashback and referral rewards when they are
+  granted. The days of a friend's first order stay those of the published referral program.
+- **Card fee of the cost checks:** `marketing` reads it through `PromotionsCampaignFacade.orderPaymentFees`; when it
+  cannot be read, the cost preview answers `marketing.unavailable` and never a cost without the fee.
+- **Not a setting here:** `platformBudgetStepUpMinor` (when a budget needs a code), the format of codes, and the
+  number of promotions a seller may have. They guard this page itself or are technical.

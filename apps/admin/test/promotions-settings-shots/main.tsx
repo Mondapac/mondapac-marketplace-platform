@@ -52,8 +52,8 @@ const asked = {
   blockedBy: null,
 };
 const LIMITS: readonly Limit[] = [
-  limit('line-discount-cap', 'bps', ['7000', '1000', '9000'], {
-    pending: { ...asked, id: 'c1', amount: '7500', startsAt: '2026-12-29T02:00:00Z' },
+  limit('line-discount-cap', 'bps', ['8000', '1000', '9000'], {
+    pending: { ...asked, id: 'c1', amount: '8500', startsAt: '2026-12-29T02:00:00Z' },
   }),
   limit('seller-max-discount', 'bps', ['7000', '500', '9000']),
   limit('approval-above-discount', 'bps', ['5000', '500', '9000'], {
@@ -63,7 +63,7 @@ const LIMITS: readonly Limit[] = [
   limit('referral-max-reward', 'money', ['2000', '100', '10000']),
   limit('referral-max-friends', 'count', ['10', '1', '100']),
   limit('referral-days', 'days', ['30', '1', '90']),
-  limit('payment-fee-rate', 'bps', ['170', '0', '1000'], { waits: 'lower' }),
+  limit('payment-fee-rate', 'bps', ['165', '0', '1000'], { waits: 'lower' }),
   limit('payment-fee-fixed', 'money', ['30', '0', '500'], { waits: 'lower' }),
   limit('cashback-max-rate', 'bps', ['1000', '100', '3000']),
   limit('cashback-max-amount', 'money', ['5000', '100', '20000']),

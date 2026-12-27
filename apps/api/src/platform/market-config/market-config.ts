@@ -2483,7 +2483,10 @@ const marketSchema = z
     /**
      * Promotions settings (promotions package T1), owned by `promotions`. All values are Market
      * config, never constants; amounts are minor units of the Market's currency. Without this
-     * section promotions are unavailable (fail closed). `lineDiscountCapBps`: the most of one
+     * section promotions are unavailable (fail closed). The limits listed in
+     * `modules/promotions/domain/promotion-limits.ts` are starting values: an admin changes them under
+     * Settings, Promotion rules, and from the first change of one on the file is not read for it. Their
+     * highest values here are the hard limits of that file. `lineDiscountCapBps`: the most of one
      * line's price that all discounts together may take (AU 80 %). `sellerMaxDiscountBps`: the
      * most a seller may give on one promotion (AU 70 %). `platformBudgetStepUpMinor`: a platform
      * budget above this needs a fresh two-step code (AU A$2,000). `freeShippingThresholdMinor`:

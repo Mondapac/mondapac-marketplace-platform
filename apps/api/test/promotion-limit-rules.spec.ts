@@ -3,6 +3,13 @@ import type { AuditEntry, Id } from '@mondapac/shared-kernel';
 import { FixedClock, testMarketContext } from '@mondapac/shared-kernel/testing';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { SellerReferralDependencies } from '../src/modules/marketing/application/seller-referral-dependencies';
+import { previewReferralTerms } from '../src/modules/marketing/application/seller-referral-admin-flow';
+import { ConfigMarketingPolicy } from '../src/modules/marketing/infrastructure/config-marketing-policy';
+import { PromotionsPaymentFees } from '../src/modules/marketing/infrastructure/promotions-payment-fees';
+import type { PromotionsDependencies } from '../src/modules/promotions/application/promotions-dependencies';
+import { ReadOrderPaymentFees } from '../src/modules/promotions/application/use-cases/read-order-payment-fees.use-case';
+import { createUseCaseGate } from '../src/platform/authz/use-case-gate';
 import { PROMOTION_LIMIT_ADMIN } from '../src/modules/promotions/application/ports/promotion-limit-admin';
 import {
   PROMOTION_LIMITS,
@@ -240,6 +247,67 @@ describe.each([['AU'], ['ZZ']] as const)('the promotion limits of market %s', (c
       const repository = limits();
       repository.failure = new Error('database down');
       await expect(policyOf(repository).inForce(market)).rejects.toThrow('down');
+    });
+  });
+});
+
+describe('the card fee in the cost check of the shop referrals', () => {
+  const market = testMarketContext('AU', 'default');
+  const context = limitAdmin('AU');
+  const fees = (repository: MemoryLimits<PromotionLimit>) => {
+    const policy = new StoredPromotionsPolicy(
+      markets,
+      repository,
+      new FakeUnitOfWork(),
+      new FixedClock(T0),
+    );
+    // Holds no key at all: the card fee is no secret.
+    const denied = { allowed: false, reason: 'permission' } as const;
+    const gate = createUseCaseGate(markets, { check: () => Promise.resolve(denied) } as never);
+    // The use case reads its policy only.
+    const read = new ReadOrderPaymentFees(gate, { policy } as unknown as PromotionsDependencies);
+    return new PromotionsPaymentFees({ orderPaymentFees: (caller) => read.execute(caller) });
+  };
+  const preview = (repository: MemoryLimits<PromotionLimit>) =>
+    previewReferralTerms(
+      {
+        policy: new ConfigMarketingPolicy(markets),
+        paymentFees: fees(repository),
+      } as unknown as SellerReferralDependencies,
+      context,
+      {
+        terms: {
+          open: true,
+          goalMinor: '100000',
+          goalDays: 30,
+          yearlyLimit: 2,
+          referrer: { rate: null, amount: { amountMinor: '5000', months: 12 } },
+          shop: { rate: { rateBps: 100, months: 3, capMinor: '900' }, amount: null },
+          shopRateStart: 'GOAL',
+        },
+      },
+    );
+
+  it('is the one an admin set, for any admin who may see that check', async () => {
+    const file = new ConfigPromotionsPolicy(markets).settings(market)!.referralOrderMargin!;
+    expect(await fees(new MemoryLimits()).now(context)).toEqual({
+      paymentFeeBps: file.paymentFeeBps,
+      paymentFeeFixedMinor: file.paymentFeeFixedMinor,
+    });
+  });
+
+  it('is counted in what is left of the sales', async () => {
+    const { ok: answered } = await preview(new MemoryLimits());
+    expect(answered).toBe(true);
+  });
+
+  it('stops the check when it cannot be read, never a cost without it', async () => {
+    const repository = new MemoryLimits<PromotionLimit>();
+    repository.failure = new Error('database down');
+    expect(await fees(repository).now(context)).toBe('unavailable');
+    expect(await preview(repository)).toEqual({
+      ok: false,
+      error: { code: 'marketing.unavailable' },
     });
   });
 });

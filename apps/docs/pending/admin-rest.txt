@@ -99,7 +99,6 @@ admin:/settings/offer-review/categories
 admin:/settings/order-acceptance
 admin:/settings/order-alerts
 admin:/settings/photo-studio
-admin:/settings/promotions
 admin:/settings/refund-limits
 admin:/settings/review-policy
 admin:/settings/reviews

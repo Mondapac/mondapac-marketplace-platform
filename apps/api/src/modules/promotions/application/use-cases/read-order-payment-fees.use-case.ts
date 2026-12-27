@@ -1,13 +1,16 @@
 import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
-import { PROMOTIONS_SETTINGS_VIEW } from '../../contracts/permissions';
 import type { OrderPaymentFees } from '../../contracts/promotions-campaign.facade';
 import type { PromotionsFailure } from '../failures';
 import { settingsInForce } from '../market-switch';
 import type { PromotionsDependencies } from '../promotions-dependencies';
 
-/** `promotions.read-order-payment-fees`: what the cost checks count for a card payment, now. */
+/**
+ * `promotions.read-order-payment-fees`: what the cost checks count for a card payment, now. It asks no
+ * key: the public price of a card payment is no secret, no route answers it, and the check of the shop
+ * referrals (marketing) has its own key, which says nothing of the promotion rules.
+ */
 export class ReadOrderPaymentFees extends UseCase<
   void,
   OrderPaymentFees | null,
@@ -15,7 +18,7 @@ export class ReadOrderPaymentFees extends UseCase<
 > {
   static override readonly access: AccessDeclaration = {
     name: 'promotions.read-order-payment-fees',
-    rule: { kind: 'permissions', allOf: [PROMOTIONS_SETTINGS_VIEW.key] },
+    rule: { kind: 'anonymous' },
   };
 
   constructor(

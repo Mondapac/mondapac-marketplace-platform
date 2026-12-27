@@ -7,6 +7,12 @@ import { SeedRoles } from '../src/modules/identity/application/use-cases/seed-ro
 import type { AccountState } from '../src/modules/identity/domain/account';
 import { openSession } from '../src/modules/identity/domain/session';
 import { RandomSessionTokens } from '../src/modules/identity/infrastructure/sessions/random-session-tokens';
+import { ApprovePromotionLimit } from '../src/modules/promotions/application/use-cases/approve-promotion-limit.use-case';
+import { CancelPromotionLimit } from '../src/modules/promotions/application/use-cases/cancel-promotion-limit.use-case';
+import { ChangePromotionLimit } from '../src/modules/promotions/application/use-cases/change-promotion-limit.use-case';
+import { ViewPromotionLimitHistory } from '../src/modules/promotions/application/use-cases/view-promotion-limit-history.use-case';
+import { ViewPromotionLimits } from '../src/modules/promotions/application/use-cases/view-promotion-limits.use-case';
+import { PROMOTION_LIMITS } from '../src/modules/promotions/domain/promotion-limits';
 import { CancelMinimumOrderLimit } from '../src/modules/sellers/application/use-cases/cancel-minimum-order-limit.use-case';
 import { ViewMinimumOrderLimitHistory } from '../src/modules/sellers/application/use-cases/view-minimum-order-limit-history.use-case';
 import { ViewDeliveryLimitHistory } from '../src/modules/shipping/application/use-cases/view-delivery-limit-history.use-case';
@@ -29,7 +35,7 @@ import { fakeHashOf, IdentityFakes } from './support/identity-fakes';
 import { createTestApp } from './support/test-app';
 import { panelHeaders, TEST_MARKETS } from './support/test-config';
 
-// The delivery-settings admin routes over HTTP: the real guards and controllers, stubbed use cases.
+// The delivery-settings admin routes, and the dated limits of every module, over HTTP: the real guards and controllers, stubbed use cases.
 // This proves the admin session, CSRF, the closed bodies, the status of each refusal, the answer
 // shape and `no-store`. The use cases have their own specs.
 
@@ -53,6 +59,7 @@ const LAST_CHANGED_BODY = {
   byDisplayName: 'Sara K.',
   byKind: 'member',
 };
+const PROMOTION_LIMITS_URL = '/promotions/admin/limits';
 const fakes = new IdentityFakes();
 const tokens = new RandomSessionTokens();
 
@@ -104,7 +111,17 @@ describe.each(TEST_MARKETS)('delivery settings over HTTP in market %s', (code) =
           .overrideProvider(ViewMinimumOrderLimitHistory)
           .useValue(stub('minimum-order-history'))
           .overrideProvider(ViewDeliveryLimitHistory)
-          .useValue(stub('limit-history')),
+          .useValue(stub('limit-history'))
+          .overrideProvider(ViewPromotionLimits)
+          .useValue(stub('promotion-limits'))
+          .overrideProvider(ChangePromotionLimit)
+          .useValue(stub('change-promotion-limit'))
+          .overrideProvider(ApprovePromotionLimit)
+          .useValue(stub('approve-promotion-limit'))
+          .overrideProvider(CancelPromotionLimit)
+          .useValue(stub('cancel-promotion-limit'))
+          .overrideProvider(ViewPromotionLimitHistory)
+          .useValue(stub('promotion-limit-history')),
     }));
     await app.get(SeedRoles).execute(testCallContext(marketOf(), 'system', 'dset-seed-0001'), {});
     const ownerRole = [...fakes.roles.values()].find(
@@ -428,6 +445,14 @@ describe.each(TEST_MARKETS)('delivery settings over HTTP in market %s', (code) =
       'cancel-minimum-order',
       'minimum-order-history',
     ],
+    [
+      PROMOTION_LIMITS_URL,
+      PROMOTION_LIMITS[0]!,
+      'promotion-limits',
+      'change-promotion-limit',
+      'cancel-promotion-limit',
+      'promotion-limit-history',
+    ],
   ])('the dated limits of %s', (url, definition, viewed, changed, cancelled, history) => {
     const change = {
       setting: definition.setting,
@@ -549,5 +574,28 @@ describe.each(TEST_MARKETS)('delivery settings over HTTP in market %s', (code) =
       });
       expect(calls.map(({ name }) => name)).toEqual([history]);
     });
+  });
+
+  it('approves a change by its id with a closed body, and passes a refusal on', async () => {
+    await boot();
+    const session = admin();
+    const url = `${PROMOTION_LIMITS_URL}/${id(0xe2)}/approve`;
+    next = ok({ id: id(0xe2), startsAt: Temporal.Instant.from('2026-10-17T10:00:00Z') });
+
+    const approved = await call('post', 'admin', url, session, {});
+
+    expect(approved.status).toBe(200);
+    expect(approved.body).toEqual({ id: id(0xe2), startsAt: '2026-10-17T10:00:00Z' });
+    expect(calls).toEqual([{ name: 'approve-promotion-limit', input: { id: id(0xe2) } }]);
+
+    calls = [];
+    expect((await call('post', 'admin', url, session, { amount: '1' })).status).toBe(400);
+    expect((await call('post', 'admin', url, { cookie: session.cookie }, {})).status).toBe(403);
+    expect(calls).toEqual([]);
+
+    next = err({ code: 'limit.second-admin-required' });
+    const own = await call('post', 'admin', url, session, {});
+    expect(own.status).toBe(409);
+    expect(own.body).toMatchObject({ code: 'limit.second-admin-required' });
   });
 });
