@@ -2,7 +2,7 @@ import type { CallContext, Money, Result } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
 import type { TaxSecondAdminRule } from '../domain/tax-control';
 import type { LawRule, LawRuleValues } from '../domain/law-rules';
-import type { CartMode } from '../domain/definitions';
+import type { CartMode, TaxReportPeriod } from '../domain/definitions';
 import type { AgentsSettings } from '../application/use-cases/read-agents-settings.use-case';
 import type { FoodDataSettings } from '../application/use-cases/read-food-data-settings.use-case';
 import type { OfferReviewPolicySettings } from '../application/use-cases/read-offer-review-policy.use-case';
@@ -49,6 +49,12 @@ export interface SettingsFacade {
    * the caller's unit; a deadline that is stored never moves with it.
    */
   taxDifferenceDays(context: CallContext): Promise<number>;
+
+  /**
+   * The period a tax report opens on (Tax settings), for an admin's own request. Never an error: one
+   * that cannot be read is the default.
+   */
+  taxReportPeriod(context: CallContext): Promise<TaxReportPeriod>;
 
   /**
    * Whether a sensitive tax change needs a second admin and who counts as one (decision 10.2), for the

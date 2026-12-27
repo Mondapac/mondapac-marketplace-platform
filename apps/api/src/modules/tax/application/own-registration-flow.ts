@@ -4,7 +4,7 @@ import type { CallContext, Id, MarketContext, Result } from '@mondapac/shared-ke
 import { reduceDatabaseError } from '../../../platform/persistence/database-error';
 import { StaleAggregateError } from '../../../platform/unit-of-work/errors';
 import { secondAdminIssue, type TaxSecondAdminIssue } from '../../settings';
-import type { OwnTaxStatus } from '../contracts/own-tax-status.contract';
+import type { OwnRegistrationSince, OwnTaxStatus } from '../contracts/own-tax-status.contract';
 import {
   TAX_OWN_REGISTRATION_RECORD_STEP_UP,
   TAX_OWN_REGISTRATION_WITHDRAW_STEP_UP,
@@ -160,6 +160,28 @@ export async function readOwnTaxStatus(
   if (!read.ok) return read;
   const { registered } = read.value;
   return ok(ownStatusOf(registered === null ? null : { registered }));
+}
+
+/** The recorded periods, oldest first; a failed read is never "none". */
+export async function readOwnRegistrations(
+  deps: Pick<TaxDependencies, 'unitOfWork' | 'ownRegistrations'>,
+  context: CallContext,
+): Promise<Result<readonly OwnRegistrationSince[], { readonly code: 'tax.unavailable' }>> {
+  const { market } = context;
+  try {
+    return await deps.unitOfWork.run<readonly OwnRegistrationSince[], never>(
+      market,
+      async () =>
+        ok(
+          recordedOf(await deps.ownRegistrations.current(market))
+            .map(({ registered, startsOn }) => ({ registered, startsOn: startsOn.toString() }))
+            .sort((a, b) => (a.startsOn < b.startsOn ? -1 : 1)),
+        ),
+      { readOnly: true },
+    );
+  } catch (error) {
+    return fault(context, 'unreadable', error, 'tax.unavailable');
+  }
 }
 
 /**

@@ -67,12 +67,10 @@ The tax office writes on 8 January that Mondapac is registered from 15 January. 
 
 | Setting | What it does |
 | --- | --- |
-| **Seller warning threshold** | The yearly sales at which a seller must register for GST. No warning is sent yet |
-| **Warn from (%)** | The share of the threshold at which the warning starts |
-| **Report period** | Month or quarter, for the tax reports. The reports are not built yet |
+| **Report period** | Month or quarter: the period **Analytics**, **Tax** opens on. Quarters follow the first month of the tax year |
 | **Tax invoice limits** | Set by law, so they are only shown |
 
-Change a setting and select **Save changes**.
+Change a setting and select **Save changes**. The yearly sales at which a seller must register for GST are a rule, on the **Rules** page.
 
 ## Protected settings
 

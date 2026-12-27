@@ -1217,6 +1217,7 @@ export const SELLER_SIGN_UP_CODES: readonly string[] = [
 /** The period a tax report opens on. */
 export const TAX_REPORT_PERIOD_CODE = 'tax-report-period';
 export const TAX_REPORT_PERIOD_VALUES = ['month', 'quarter'] as const;
+export type TaxReportPeriod = (typeof TAX_REPORT_PERIOD_VALUES)[number];
 export const TAX_PAGE_CODES: readonly string[] = Object.freeze([TAX_REPORT_PERIOD_CODE]);
 
 /**

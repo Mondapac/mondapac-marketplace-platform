@@ -3,6 +3,6 @@ export const adminDaily = [
   {
     label: 'Analytics',
     icon: 'chart',
-    items: ['admin/analytics/customers', 'admin/analytics/marketing'],
+    items: ['admin/analytics/customers', 'admin/analytics/marketing', 'admin/analytics/tax'],
   },
 ];

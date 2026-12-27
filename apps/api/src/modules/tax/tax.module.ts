@@ -45,6 +45,7 @@ import { SELLER_REGISTRATIONS } from './application/ports/seller-registrations';
 import { CreateOwnRegistration } from './application/use-cases/create-own-registration.use-case';
 import { DiscardOwnRegistration } from './application/use-cases/discard-own-registration.use-case';
 import { ListOwnRegistrations } from './application/use-cases/list-own-registrations.use-case';
+import { ReadOwnRegistrations } from './application/use-cases/read-own-registrations.use-case';
 import { ReadOwnTaxStatus } from './application/use-cases/read-own-tax-status.use-case';
 import { RecordOwnRegistration } from './application/use-cases/record-own-registration.use-case';
 import { WithdrawOwnRegistration } from './application/use-cases/withdraw-own-registration.use-case';
@@ -185,6 +186,7 @@ function useCaseProvider<U, D>(
       DiscardOwnRegistration,
       RecordOwnRegistration,
       WithdrawOwnRegistration,
+      ReadOwnRegistrations,
       ReadOwnTaxStatus,
       ReadCommissionTaxTerms,
     ].map((type) => useCaseProvider(type as UseCaseClass<unknown>, PORTS)),
@@ -213,8 +215,9 @@ function useCaseProvider<U, D>(
     },
     {
       provide: OWN_TAX_STATUS_FACADE,
-      inject: [ReadOwnTaxStatus],
-      useFactory: (read: ReadOwnTaxStatus) => new OwnTaxStatusFacadeImplementation(read),
+      inject: [ReadOwnTaxStatus, ReadOwnRegistrations],
+      useFactory: (read: ReadOwnTaxStatus, all: ReadOwnRegistrations) =>
+        new OwnTaxStatusFacadeImplementation(read, all),
     },
     {
       provide: COMMISSION_TAX_FACADE,

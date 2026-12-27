@@ -114,7 +114,10 @@ describe('the tax on the commission is written in one place', () => {
       'apps/api/src/modules/commission-payouts/domain/ledger.ts',
       'apps/api/src/modules/reporting/domain/ledger.ts',
     ]);
-    expect(naming(api, /refund-commission-tax/).filter((file) => !kindsFile(file))).toEqual([]);
+    expect(naming(api, /refund-commission-tax/).filter((file) => !kindsFile(file))).toEqual([
+      // The SELECT behind the report of Mondapac's own GST (tax PR 2.2).
+      'apps/api/src/platform/persistence/named-statements.ts',
+    ]);
     expect(naming([...packages, ...scripts], /refund-commission-tax/)).toEqual([]);
     expect(naming(migrations, /refund-commission-tax/)).toEqual([
       expect.stringMatching(/_ledger_commission_tax_kinds\/migration\.sql$/),

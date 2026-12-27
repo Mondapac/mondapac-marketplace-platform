@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import type { AnalyticsHighlights } from '../application/use-cases/view-admin-kpis.use-case';
+import type { OwnTaxAnswer } from '../../reporting';
 import type { KpiSection } from '../application/use-cases/view-admin-kpis.use-case';
 import { DeliveryCostsHistoryBody, DeltaBody, MoneyBody, money } from './kpi-values.dto';
 
@@ -101,6 +102,37 @@ export class FinanceHighlightBody {
   @ApiProperty({ type: DeltaBody }) change!: DeltaBody;
 }
 
+/** Mondapac's own tax: an amount only where Analytics > Tax shows one, else why there is none. */
+export class TaxHighlightBody {
+  @ApiProperty({ enum: ['registered', 'not-registered', 'unknown'] }) status!: string;
+  @ApiProperty({
+    enum: ['complete', 'running', 'failed'],
+    nullable: true,
+    description: 'No amount while not `complete`; null with an `unknown` status.',
+  })
+  history!: string | null;
+  @ApiProperty({
+    type: MoneyBody,
+    nullable: true,
+    description:
+      'While registered; negative: a refund is due. Null when Analytics > Tax has no total.',
+  })
+  toPay!: MoneyBody | null;
+  @ApiProperty({ description: 'Something is left out of `toPay`.' }) incomplete!: boolean;
+  @ApiProperty({
+    description: 'Rows that wait for the tax adviser; with 0 a tax is not on record.',
+  })
+  waiting!: number;
+  @ApiProperty({
+    type: MoneyBody,
+    nullable: true,
+    description: 'While not registered: the income of the last 12 months, whatever the period.',
+  })
+  income!: MoneyBody | null;
+  @ApiProperty({ type: MoneyBody, nullable: true }) limit!: MoneyBody | null;
+  @ApiProperty({ enum: ['below', 'near', 'over'], nullable: true }) limitState!: string | null;
+}
+
 export class SalesHighlightSectionBody {
   @ApiProperty(STATUS) status!: string;
   @ApiProperty({ required: false, type: SalesHighlightBody }) kpis?: SalesHighlightBody;
@@ -134,6 +166,10 @@ export class FinanceHighlightSectionBody {
   @ApiProperty(STATUS) status!: string;
   @ApiProperty({ required: false, type: FinanceHighlightBody }) kpis?: FinanceHighlightBody;
 }
+export class TaxHighlightSectionBody {
+  @ApiProperty(STATUS) status!: string;
+  @ApiProperty({ required: false, type: TaxHighlightBody }) kpis?: TaxHighlightBody;
+}
 
 /** One figure of each Analytics page; one the admin may not see, or did not ask for, is null. */
 export class AnalyticsHighlightsBody {
@@ -153,6 +189,8 @@ export class AnalyticsHighlightsBody {
   marketing!: MarketingHighlightSectionBody | null;
   @ApiProperty({ type: FinanceHighlightSectionBody, nullable: true })
   finance!: FinanceHighlightSectionBody | null;
+  @ApiProperty({ type: TaxHighlightSectionBody, nullable: true })
+  tax!: TaxHighlightSectionBody | null;
 }
 
 const sectionBody = <T, B>(
@@ -164,6 +202,36 @@ const sectionBody = <T, B>(
     ? { status: 'ok', kpis: kpis(section.value) }
     : { status: 'error' };
 };
+
+function taxBody({ highlight, currency }: OwnTaxAnswer): TaxHighlightBody {
+  const body: TaxHighlightBody = {
+    status: highlight.status,
+    history: highlight.status === 'unknown' ? null : highlight.history,
+    toPay: null,
+    incomplete: false,
+    waiting: 0,
+    income: null,
+    limit: null,
+    limitState: null,
+  };
+  if (highlight.status === 'unknown' || highlight.history !== 'complete') return body;
+  if (highlight.status === 'registered') {
+    const { totals, incomplete, waiting } = highlight.figures;
+    const toPay = totals?.toPay ?? null;
+    return {
+      ...body,
+      ...{ incomplete, waiting },
+      toPay: toPay === null ? null : money(toPay, currency),
+    };
+  }
+  const { income, limit, state } = highlight.income;
+  return {
+    ...body,
+    income: money(income, currency),
+    limit: limit === null ? null : money(limit, currency),
+    limitState: state,
+  };
+}
 
 export function analyticsHighlightsBody(
   highlights: AnalyticsHighlights | null,
@@ -232,5 +300,6 @@ export function analyticsHighlightsBody(
       previousDisputeRateBp: value.previousRateBp,
       change: { ...value.change },
     })),
+    tax: sectionBody(highlights.tax, taxBody),
   };
 }

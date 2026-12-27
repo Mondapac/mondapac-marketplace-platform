@@ -1,5 +1,5 @@
 import { permits, type IconName, type NavItem } from '@mondapac/ui';
-import { periodQuery, type KpiSelection } from '../dashboard/kpi-range.ts';
+import { periodQuery, type PeriodSelection } from '../dashboard/kpi-range.ts';
 import {
   KPI_CATALOG_PERMISSION,
   KPI_DELIVERY_COSTS_PERMISSION,
@@ -16,6 +16,7 @@ import {
   KPI_SHOP_REFERRALS_PERMISSION,
   SELLER_ACCESS_PERMISSION,
 } from '../dashboard/kpi-types.ts';
+import { TAX_REPORT_PERMISSION } from './tax/types.ts';
 
 // The pages of the Analytics section: the one list the menu, the command palette and each page's
 // own server check read, so the three always agree. A page opens when at least one of its cards
@@ -31,7 +32,8 @@ export type AnalyticsPageId =
   | 'catalogue'
   | 'customers'
   | 'marketing'
-  | 'finance';
+  | 'finance'
+  | 'tax';
 
 /** What opens a card: one key, or keys that are only enough together. */
 export type CardRule = string | { readonly allOf: readonly string[] };
@@ -162,6 +164,13 @@ export const ANALYTICS_PAGES: readonly AnalyticsPage[] = [
     highlight: 'dispute-rate',
     ready: true,
   },
+  {
+    id: 'tax',
+    icon: 'receipt',
+    cards: { report: TAX_REPORT_PERMISSION },
+    highlight: 'report',
+    ready: true,
+  },
 ];
 
 export function analyticsPage(id: AnalyticsPageId): AnalyticsPage {
@@ -221,7 +230,7 @@ export const highlightPages = (permissionKeys: readonly string[]): readonly High
   );
 
 /** The address of a page, on a period or range when one is given. */
-export const analyticsHref = (id: AnalyticsPageId, selection?: KpiSelection): string =>
+export const analyticsHref = (id: AnalyticsPageId, selection?: PeriodSelection<string>): string =>
   `/analytics/${id}${selection === undefined ? '' : `?${periodQuery(selection).toString()}`}`;
 
 /** The menu items of the pages that are built, in menu order. */

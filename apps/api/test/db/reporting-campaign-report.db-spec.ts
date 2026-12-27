@@ -31,6 +31,7 @@ import {
   otherMarketOf,
   type Persistence,
 } from './persistence-support';
+import { feeChargeOf } from '../support/fee-charge';
 
 // The report of one campaign on PostgreSQL (marketing plan PR 4.4), for both Market fixtures, as the
 // application role: which rows of reporting the orders of a campaign reach, by Market, currency and
@@ -217,7 +218,7 @@ describe.each(TEST_MARKETS)('the report of a campaign in market %s (database)', 
             },
             cashback: { value: [], readAt: NOW },
             fees: {
-              value: { state: 'read', charges: [{ amount: 200n, currency: own }] },
+              value: { state: 'read', charges: [feeChargeOf(200n, own)] },
               readAt: NOW,
             },
             disputes: { value: { disputes: [], ledger: [] }, readAt: NOW },

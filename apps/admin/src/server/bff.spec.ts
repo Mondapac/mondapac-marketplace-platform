@@ -546,6 +546,8 @@ describe('relay of the Sellers super list (list 15)', () => {
     'dashboard/admin/seller-map/coverage',
     'dashboard/admin/seller-map/postcodes/list',
     'dashboard/admin/seller-map/postcodes/export',
+    'reporting/admin/tax-report/sellers/list',
+    'reporting/admin/tax-report/sellers/export',
   ])('relays %s as a same-origin POST with its body, and nothing else', async (path) => {
     const fetchImpl = upstreamOk();
     const body = JSON.stringify({ view: 'awaiting-review', q: 'al', page: 2, pageSize: 50 });
@@ -7319,6 +7321,37 @@ describe('relay of the dashboard report download', () => {
 
   it('is a read: no other method reaches it', async () => {
     expect((await get('?period=7d&format=csv', 'POST')).url).toBeUndefined();
+  });
+});
+
+describe('relay of the tax report and its file', () => {
+  const REPORT = 'reporting/admin/tax-report';
+  const send = async (path: string, method = 'GET') => {
+    const upstream = upstreamOk();
+    const response = await relay(
+      config,
+      new Request(`http://admin.localhost:3002/api/${path}`, { method, headers: sameOrigin }),
+      path.split('?')[0]?.split('/') ?? [],
+      upstream,
+    );
+    return { status: response.status, url: upstream.mock.calls[0]?.[0] as string | undefined };
+  };
+
+  it.each([
+    REPORT,
+    `${REPORT}?period=last-quarter`,
+    `${REPORT}?period=custom&from=2026-09-01&to=2026-11-23`,
+    `${REPORT}/export?period=quarter&format=xlsx`,
+  ])('relays GET %s', async (path) => {
+    expect(await send(path)).toEqual({ status: 200, url: `http://api.test/${path}` });
+  });
+
+  it.each([
+    `${REPORT}?period=30d`,
+    `${REPORT}?period=custom&from=2026-9-1&to=2026-11-23`,
+    `${REPORT}/export?period=month&format=pdf`,
+  ])('refuses GET %s instead of reading the default', async (path) => {
+    expect(await send(path)).toEqual({ status: 400, url: undefined });
   });
 });
 

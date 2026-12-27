@@ -22,6 +22,7 @@ notes: `docs/modules/reporting/notes.md`.
 | `delivery_costs` | `(market_id, seller_order_id)` | one per paid courier seller order (delivery cost report, PR 1.3) | about 100k less the pickups |
 | `order_net_revenue` | `(market_id, order_id)` | one per paid order (net revenue, PR 2.1) | about 80k (1.2 seller orders per order) |
 | `platform_credits` | `(market_id, source, credit_id)` | one per referral reward the platform funds and credit an admin gave or a buyer took with points (net revenue, PR 2.1) | a few thousand, plus one per store credit taken with points once loyalty is on |
+| `fee_charges` | `(market_id, fee_charge_id)` | one per fee Stripe took for an order's payment or dispute (tax section, PR 2.2) | about one per order |
 | `seller_tax_facts` | `(market_id, kind, source_id)` | one per paid seller order and one per succeeded refund of goods (tax section, PR 2.1) | about 103k |
 | `seller_sign_ups` | `(market_id, sign_up_id)` | one per seller sign-up with an emailed code (seller sign-up, PR 4.2) | a few thousand; at most about 10⁶ under a flood at the hourly code cap; deleted after 14 months |
 | `discount_uses` | `(market_id, discount_key, part_id)` | one per discount and seller order it fell on (marketing plan PR 0.8) | about 50k (half of the seller orders with one discount) |
@@ -107,6 +108,13 @@ CHECKs hold what must always be true:
   `recorded_at`; nothing is deleted.
 - One row is about 350 bytes. It is written about ten times while the order is open, then rarely;
   `status` is indexed, so few of these are HOT updates, which is fine at this rate.
+
+`fee_charges` (migration `reporting_own_tax_facts`, tax section PR 2.2): the kind, the amount with its tax, the tax
+Stripe stated (null: none stated) in the currency of the balance, and the day it was charged. Insert-only. CHECKs: amount above
+0, tax from 0 to the amount. The same migration adds `shipping_tax_recorded` and `platform_status` to `seller_orders` (both or
+neither; "not recorded" only for a delivery that cost something and has a tax of 0) and `billed_amount` and `billed_tax_amount`
+to `courier_invoices` (no tax without an amount). All four are null only on a row not read again since; no index: they are
+summed over the day ranges the tables already have indexes for.
 
 `platform_credits` (same migration): a referral reward the platform funds, a credit an admin gave, or
 one a buyer took with points (source `wallet-points`, migration `reporting_points_credits`), on the day given.
@@ -203,6 +211,9 @@ All rows are small (under 200 bytes), so even 10x this volume stays under a few 
   given in it: `platform_credits (market_id, given_day)`. A writer's lock: the primary key. The
   orders a later read can still settle (the nightly check of PR 2.2): the partial
   `(market_id, order_id) WHERE status IN ('waiting', 'disputed', 'unknown')`.
+- Mondapac's own tax of a period: `reporting.own-tax-supplies` reads `ledger_entries (market_id, market_day)`,
+  `seller_orders (market_id, paid_day)` and `refunds (market_id, refund_day)`, joined to `seller_orders` by its primary key;
+  costs by `courier_invoices (market_id, issued_on)` and `fee_charges (market_id, charged_day)`.
 - Sellers' tax of a period: `seller_tax_facts (market_id, seller_day, seller_id)`, grouped by seller, status and kind. A period is
   read from the facts, not a rollup: a quarter is about 26k rows a Market. The backfill's two passes read `seller_orders` and `refunds`
   by primary key and look the page's ids up by this table's.

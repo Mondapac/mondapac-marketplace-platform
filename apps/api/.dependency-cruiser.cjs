@@ -62,13 +62,17 @@ const TAX_TOPICS_READERS = [
   '^src/modules/memberships/infrastructure/(memberships-providers|config-market-facts)\\.ts$',
   '^src/modules/promotions/infrastructure/(promotions-providers|config-promotions-policy)\\.ts$',
   '^src/modules/sellers/seller-tax-topics\\.module\\.ts$',
+  '^src/modules/reporting/reporting\\.module\\.ts$',
+  '^src/modules/reporting/infrastructure/(own-tax-providers|facade-own-tax-sources)\\.ts$',
 ];
 
-// tax's answer whether Mondapac itself is registered (ADR-0073 decision 6). Only the payout run's
-// provider file and adapter import it (rule own-tax-status-contract-is-for-its-readers).
+// tax's answer whether Mondapac itself is registered (ADR-0073 decision 6). Only the payout run and
+// the tax report, each by a provider file and adapter, import it (rule own-tax-status-contract-is-for-its-readers).
 const OWN_TAX_STATUS_CONTRACT_FILE = '^src/modules/tax/contracts/own-tax-status\\.contract\\.ts$';
 const OWN_TAX_STATUS_READERS = [
   '^src/modules/commission-payouts/infrastructure/(commission-payouts-providers|own-tax-status-prerequisite)\\.ts$',
+  // Analytics > Tax: which days count as registered, under a protected key of its own.
+  '^src/modules/reporting/infrastructure/(own-tax-providers|facade-own-tax-sources)\\.ts$',
 ];
 
 // tax's rule for the tax on Mondapac's commission (ADR-0073 decision 7). Only the seller ledger's provider

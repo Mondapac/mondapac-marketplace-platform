@@ -115,6 +115,14 @@ export function checkedBuyerFirst(
   return buyerFirst;
 }
 
+/** Mondapac's own indirect tax on one seller order, as ordering froze it at placement. */
+export interface PlatformTaxFact {
+  /** False: the tax of the delivery is not known, and `shipping.tax` is 0 only because of that. */
+  readonly shippingTaxRecorded: boolean;
+  /** Whether Mondapac itself was registered; null is unknown, never "not registered". */
+  readonly platformRegistered: boolean | null;
+}
+
 /** One seller order as reporting records it (table `reporting.seller_orders`). */
 export interface SellerOrderFact {
   readonly sellerOrderId: Id<'SellerOrder'>;
@@ -125,6 +133,8 @@ export interface SellerOrderFact {
   readonly goods: TaxedAmount;
   readonly units: number;
   readonly shipping: TaxedAmount;
+  /** What the order says of Mondapac's own tax, for the delivery and the commission it supplies. */
+  readonly platformTax: PlatformTaxFact;
   readonly paidAt: Temporal.Instant | null;
   readonly cancelledAt: Temporal.Instant | null;
   readonly shippedAt: Temporal.Instant | null;
