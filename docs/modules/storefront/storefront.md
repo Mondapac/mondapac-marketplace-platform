@@ -2083,10 +2083,10 @@ A buyer with no saved address reads one message with one button, "Add delivery a
   While an address is being saved the dialog does not close.
 - **The search and the map are those of Deliver to** (`useAddressSearch`, `DeliveryMap`, `useAreaOutline`,
   `useDeviceLocation` in `src/delivery`). Without a search token the dialog has no map and opens on manual.
-- **A pin gives a street.** `GET /api/deliver-to/address` answers the nearest street address to a point, only to
-  a browser with a session cookie and within the same limits as the search. `/api/deliver-to/suburb`, which anyone may ask,
+- **A pin gives a street.** `POST shipping/address-search/address` (of the API since Connections PR 5b) answers the nearest street address to a point, only to
+  a signed-in buyer and within the same limits as the search. `shipping/address-search/suburb`, which anyone may ask,
   still answers no street. The buyer is asked to check the number.
-- **Only a permanent answer is saved** (Mapbox's terms, `keepUrl` in `packages/panel-server`): a picked address and a pin are asked once more with `keep`
+- **Only a permanent answer is saved** (Mapbox's terms, `keepUrl` in the API's shipping module): a picked address and a pin are asked once more with `keep`
   before Save. The API stores the address, never the point. A name, a phone number and the delivery notes are
   never sent to Mapbox; the dialog says what is.
 - **Outside the delivery area** the dialog says so and offers another address; it cannot be saved from here.

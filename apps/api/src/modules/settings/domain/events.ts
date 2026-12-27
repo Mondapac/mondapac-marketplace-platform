@@ -56,6 +56,8 @@ export const CONNECTION_SERVICE_CODES = [
   'google-sign-in',
   'facebook-sign-in',
   'abn-lookup',
+  'mapbox-maps',
+  'mapbox-search',
 ] as const;
 export type ConnectionServiceCode = (typeof CONNECTION_SERVICE_CODES)[number];
 export const CONNECTION_CHANGE_ACTIONS = [

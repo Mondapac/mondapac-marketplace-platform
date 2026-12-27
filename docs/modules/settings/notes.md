@@ -633,3 +633,30 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
   answers come from the documents of the providers (FE-20261227-connections-sign-in-real-key-trial).
 - Another App ID breaks every Facebook link, because Facebook's user ids belong to one app
   (FE-20261227-connections-facebook-old-links). The page warns about it before the change.
+
+### Mapbox maps (PR 5a, 2026-12-27)
+
+- Service `mapbox-maps`, for the whole site: a public token for the buyer site, one for the admin panel, and three styles with a
+  standard value. Every field is `public` (shown whole). An `sk.` token does not fit the form. The test asks Mapbox's Tokens API
+  about each token; it does not say whether a token allows our addresses.
+- The API holds no Mapbox token of its own: `MAPBOX_MAP_*` and `PANEL_MAPBOX_*` live with the site and the panel. So the page says
+  "Not set" while the server's tokens are in use, and its text says that they may be.
+- `GET shipping/map-key` (anonymous, the site token and style only) and `GET dashboard/admin/seller-map/street-map` (the keys of the
+  seller map, the panel token and styles). Both answer `panel`, `server` (nothing was ever saved: use your own environment) or
+  `off` (taken away, unreadable, not read yet, or the Market's `mapboxEnabled` is off). A read that fails is `off` too.
+- The site's proxy and page share one read for 8 seconds. The panel's proxy reads once and hands the page the answer.
+- A site token equal to the site's own `MAPBOX_SEARCH_TOKEN` is not sent to a browser (log `storefront.map-key.refused`). Since
+  PR 5b a save compares the tokens of the maps and of the search (`apartFrom`, below).
+- **Release:** the API first, then the site and the panel. The other way round the maps are plain until the API follows.
+
+### Mapbox address search (PR 5b, 2026-12-27)
+
+- Service `mapbox-search`, for the whole site: one `secret` token (`pk.` or `sk.`). The search moved from the buyer site and the seller
+  panel into the API (`docs/modules/shipping/address-search.md`), so neither holds or gets a token.
+- The page of the design had a field for the countries. There is none: the country is that of the Market's own addresses
+  (`customers.address.countryCode`), so it cannot be set wrong.
+- `apartFrom`: this service and `mapbox-maps` may not share a value, in either direction (field code `used-elsewhere`). A map's
+  token is in every browser. Compared with what the other one uses here and now, when a set is entered,
+  applied and restored. Two changes in the same instant on both services can pass each other, and a set of the other service
+  that this server cannot open is not compared (FE-20261227-connections-apart-unreadable).
+- The server's own value is `MAPBOX_SEARCH_TOKEN` of the API (`SELLER_MAPBOX_SEARCH_TOKEN` in `.env.production`).

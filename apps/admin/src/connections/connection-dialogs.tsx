@@ -220,7 +220,7 @@ export function PublicValue({ label, value }: { readonly label: string; readonly
   }
   return (
     <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
-      <bdi dir="ltr" className="min-w-0 text-sm wrap-anywhere">
+      <bdi dir="ltr" className="min-w-0 font-mono text-sm wrap-anywhere">
         {value}
       </bdi>
       <Button
@@ -235,18 +235,18 @@ export function PublicValue({ label, value }: { readonly label: string; readonly
   );
 }
 
-/** A client id ends like every other one, so the characters of the secret name a key better. */
-const secretsFirst = (fields: Connection['fields']): Connection['fields'] =>
-  [...fields].sort((a, b) => Number(a.kind === 'public') - Number(b.kind === 'public'));
-
-/** "ends in 41c7", or nothing for a set whose characters may not be shown. */
+/**
+ * "ends in 41c7", or nothing. It is of the one value that names the set: the only one, or the only
+ * one that is a secret. With several secrets it could be of one that did not change.
+ */
 export const hintOf = (
   fields: Connection['fields'],
   hints: Readonly<Record<string, string | null>> | null,
-): string | null =>
-  secretsFirst(fields)
-    .map(({ code }) => hints?.[code] ?? null)
-    .find((hint) => hint !== null) ?? null;
+): string | null => {
+  const secrets = fields.filter(({ kind }) => kind !== 'public');
+  const [named, other] = fields.length === 1 ? fields : secrets;
+  return named === undefined || other !== undefined ? null : (hints?.[named.code] ?? null);
+};
 
 export function RestoreDialog({
   connection,
@@ -270,19 +270,11 @@ export function RestoreDialog({
   const restore = (acceptUnchecked = false) => {
     if (pinned.allows()) void send('restore', acceptUnchecked);
   };
-  const inUse = connection.source === 'panel' ? secretsFirst(connection.fields) : [];
-  // With several keys, name one that the restore changes.
-  const changed = inUse.find(
-    ({ code, hint }) =>
-      hint !== null &&
-      (connection.restorableHints?.[code] ?? null) !== null &&
-      hint !== connection.restorableHints?.[code],
-  );
-  const now = changed?.hint ?? inUse.find(({ hint }) => hint !== null)?.hint ?? null;
-  const before = hintOf(
-    changed === undefined ? connection.fields : [changed],
-    connection.restorableHints,
-  );
+  const inUse = Object.fromEntries(connection.fields.map(({ code, hint }) => [code, hint]));
+  const now = connection.source === 'panel' ? hintOf(connection.fields, inUse) : null;
+  const last = hintOf(connection.fields, connection.restorableHints);
+  // The same secret in both sets: something else changes, so it would name nothing.
+  const before = last === now ? null : last;
   return (
     <Dialog
       open

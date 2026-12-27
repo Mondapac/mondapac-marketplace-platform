@@ -129,6 +129,29 @@ import { DeliveryReportCostsQuery } from './application/use-cases/delivery-repor
 import { CarrierShipmentQuery } from './application/use-cases/carrier-shipment.use-case';
 import { DeliveryArea } from './application/use-cases/delivery-area.use-case';
 import { DeliveryAreaMap } from './application/use-cases/delivery-area-map.use-case';
+import { ViewBuyerMapKey } from './application/use-cases/view-buyer-map-key.use-case';
+import {
+  BUYER_MAP_KEY_SOURCE,
+  type BuyerMapKeySource,
+} from './application/ports/buyer-map-key-source';
+import { MarketRegistry } from '../../platform/market-config/market-registry';
+import type { AddressSearchDependencies } from './application/address-search';
+import { ADDRESS_SEARCH, type AddressSearch } from './application/ports/address-search';
+import { ADDRESS_SEARCH_LIMITS } from './application/ports/address-search-limits';
+import { FindDeliveryAddress } from './application/use-cases/find-delivery-address.use-case';
+import { FindDeliverySuburb } from './application/use-cases/find-delivery-suburb.use-case';
+import { KeepBuyerAddress } from './application/use-cases/keep-buyer-address.use-case';
+import { KeepSellerAddress } from './application/use-cases/keep-seller-address.use-case';
+import { SearchDeliveryPlaces } from './application/use-cases/search-delivery-places.use-case';
+import { SearchSellerStreets } from './application/use-cases/search-seller-streets.use-case';
+import { ViewSellerAddressSearch } from './application/use-cases/view-seller-address-search.use-case';
+import { MapboxAddressSearch } from './infrastructure/mapbox-address-search';
+import { ProcessAddressSearchLimits } from './infrastructure/process-address-search-limits';
+import { AddressSearchController } from './presentation/address-search.controller';
+import { SellerAddressSearchController } from './presentation/seller-address-search.controller';
+import { ConnectionBuyerMapKeySource } from './infrastructure/connection-buyer-map-key-source';
+import { BuyerMapKeyController } from './presentation/buyer-map-key.controller';
+import { CONNECTIONS, type Connections } from '../../platform/connections/connections';
 import { PickupAvailability } from './application/use-cases/pickup-availability.use-case';
 import { PollFleetStatus } from './application/use-cases/poll-fleet-status.use-case';
 import { ReceiveFakeTestWebhook } from './application/use-cases/receive-fake-test-webhook.use-case';
@@ -274,6 +297,19 @@ function invoiceUseCaseProvider<U>(
   };
 }
 
+/** The provider of one use case of the address search. */
+const addressSearchUseCaseProvider = <U>(
+  type: new (gate: UseCaseGate, deps: AddressSearchDependencies) => U,
+): FactoryProvider<U> => ({
+  provide: type,
+  inject: [USE_CASE_GATE, ADDRESS_SEARCH, ADDRESS_SEARCH_LIMITS],
+  useFactory: (
+    gate: UseCaseGate,
+    search: AddressSearchDependencies['search'],
+    limits: AddressSearchDependencies['limits'],
+  ) => new type(gate, { search, limits }),
+});
+
 /**
  * Shipping. The delivery area check answers whether the Market delivers to a postcode (ServiceArea
  * config). SHP-02/03, the `real_time_delivery` FulfillmentStrategy: ordering hands each paid seller
@@ -295,6 +331,9 @@ function invoiceUseCaseProvider<U>(
   controllers: [
     DeliveryAreaController,
     DeliveryAreaMapController,
+    BuyerMapKeyController,
+    AddressSearchController,
+    SellerAddressSearchController,
     CarrierWebhookController,
     UberWebhookController,
     FakeTestWebhookController,
@@ -355,6 +394,34 @@ function invoiceUseCaseProvider<U>(
     registerJobsFrom('shipping', [PollFleetStatus], (poll: PollFleetStatus) => [
       pollFleetStatusJob(poll),
     ]),
+    {
+      provide: BUYER_MAP_KEY_SOURCE,
+      inject: [CONNECTIONS],
+      useFactory: (connections: Connections) => new ConnectionBuyerMapKeySource(connections),
+    },
+    {
+      provide: ViewBuyerMapKey,
+      inject: [USE_CASE_GATE, BUYER_MAP_KEY_SOURCE, ADDRESS_SEARCH],
+      useFactory: (gate: UseCaseGate, keys: BuyerMapKeySource, search: AddressSearch) =>
+        new ViewBuyerMapKey(gate, keys, search),
+    },
+    {
+      provide: ADDRESS_SEARCH,
+      inject: [CONNECTIONS, MarketRegistry],
+      useFactory: (connections: Connections, markets: MarketRegistry) =>
+        new MapboxAddressSearch(
+          connections,
+          ({ marketId }) => markets.get(marketId).customers?.address?.countryCode,
+        ),
+    },
+    { provide: ADDRESS_SEARCH_LIMITS, useFactory: () => new ProcessAddressSearchLimits() },
+    addressSearchUseCaseProvider(SearchDeliveryPlaces),
+    addressSearchUseCaseProvider(FindDeliverySuburb),
+    addressSearchUseCaseProvider(FindDeliveryAddress),
+    addressSearchUseCaseProvider(KeepBuyerAddress),
+    addressSearchUseCaseProvider(ViewSellerAddressSearch),
+    addressSearchUseCaseProvider(SearchSellerStreets),
+    addressSearchUseCaseProvider(KeepSellerAddress),
     ...[
       DeliveryArea,
       DeliveryAreaMap,

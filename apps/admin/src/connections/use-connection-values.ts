@@ -2,7 +2,6 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import { callApi, type ApiFailure } from '../api/client.ts';
 import { isStepUpCancelled, useGuardedCall } from '../step-up/step-up.tsx';
-import { usePanelFormat } from '../shared/use-panel-format.ts';
 import { connectionProblemOf, waitMinutes } from './errors.ts';
 import { pinnedChangeOf, usePinnedField } from './pinned-field.tsx';
 import {
@@ -25,9 +24,11 @@ export function useConnectionProblem(service: string): (failure: ApiFailure) => 
   return (failure) => {
     if (failure.status === 401) window.location.assign('/session-ended');
     const code = connectionProblemOf(failure);
+    const own = `service.${service}.refused`;
     return {
       code,
-      text: t(`error.${code}`, {
+      // A service with several keys says so in its own words.
+      text: t(code === 'refused' && t.has(own) ? own : `error.${code}`, {
         service: t(`service.${service}.name`),
         minutes: waitMinutes(failure),
       }),
@@ -35,18 +36,15 @@ export function useConnectionProblem(service: string): (failure: ApiFailure) => 
   };
 }
 
-/** Words what is wrong with a field; a refused set names every value, as nobody knows which is wrong. */
+/** Words what is wrong with a field. */
 export function useFieldErrorText(connection: Connection) {
   const t = useTranslations('connections');
-  const format = usePanelFormat();
-  const label = (code: string) => t(`service.${connection.service}.field.${code}.label`);
-  return (code: string, error: string | undefined): string | undefined => {
-    if (error === undefined) return undefined;
-    const all = connection.fields.map((field) => label(field.code));
-    return error === 'refused' && all.length > 1
-      ? t('field-error.refused-several', { fields: format.list(all, { type: 'conjunction' }) })
-      : t(`field-error.${error}`, { field: label(code) });
-  };
+  return (code: string, error: string | undefined): string | undefined =>
+    error === undefined
+      ? undefined
+      : t(`field-error.${error}`, {
+          field: t(`service.${connection.service}.field.${code}.label`),
+        });
 }
 
 /**
@@ -121,9 +119,9 @@ export function useConnectionValues({
       return;
     }
     const found = problemOf(failure);
-    if (found.code === 'refused') {
-      const entered = connection.fields.find(({ code }) => values[code] !== undefined);
-      setFieldErrors({ [(entered ?? connection.fields[0]!).code]: 'refused' });
+    // The whole set was tested, saved values too: with several, which one was refused is not known.
+    if (found.code === 'refused' && connection.fields.length === 1) {
+      setFieldErrors({ [connection.fields[0]!.code]: 'refused' });
       return;
     }
     setProblem(found);

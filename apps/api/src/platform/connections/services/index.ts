@@ -2,10 +2,14 @@ import type { ConnectionService } from '../connection-service';
 import { ABN_LOOKUP_CONNECTION } from './abn-lookup';
 import { FACEBOOK_SIGN_IN_CONNECTION } from './facebook-sign-in';
 import { GOOGLE_SIGN_IN_CONNECTION } from './google-sign-in';
+import { MAPBOX_MAPS_CONNECTION } from './mapbox-maps';
+import { MAPBOX_SEARCH_CONNECTION } from './mapbox-search';
 
 /** Every service an admin may keep keys for, in the order the page lists them. */
 export const CONNECTION_SERVICES: readonly ConnectionService[] = [
   GOOGLE_SIGN_IN_CONNECTION,
   FACEBOOK_SIGN_IN_CONNECTION,
   ABN_LOOKUP_CONNECTION,
+  MAPBOX_MAPS_CONNECTION,
+  MAPBOX_SEARCH_CONNECTION,
 ];

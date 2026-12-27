@@ -65,6 +65,9 @@ them, and could not be saved again. The rest waits for a permission of the whole
    again every 15 seconds. It does not stay when the store says that it was removed, marked as leaked, or is neither the
    set in force nor the one before it.
 
+5. The buyer site and the panel ask the API for a value their own pages need (the map tokens). They use what their own
+   environment holds only while the API says that nothing was ever saved; a failed read counts as "off", never as "not set".
+
 ### 6. Going back
 1. The set before the last change can be restored for 24 hours. Restoring does not make that time longer.
 2. **Leaked** switches the service off and erases every stored set at once; nothing can be restored.

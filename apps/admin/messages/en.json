@@ -17959,7 +17959,7 @@
       "slider-alert": "{alert, select, ending_soon {A slide of a <strong>slider</strong> on the site ends within 3 days} link_broken {A slide of a <strong>slider</strong> on the site has a link that no longer opens, so buyers do not see it} no_phone_picture {A slide of a published <strong>slider</strong> has no phone picture} no_live_slide {A page shows a <strong>slider</strong> that has no slide to show now} other {A <strong>slider</strong> needs your attention}}",
       "campaign-budget-alert": "{alert, select, near_limit {A <strong>campaign</strong> has used 80% of its budget} used_up {A <strong>campaign</strong> has used its whole budget and its promotions are paused} other {A <strong>campaign</strong> needs your attention}}",
       "wallet-books-mismatch": "The daily check found {mismatches, plural, =0 {places} one {<strong># place</strong>} other {<strong># places</strong>}} where <strong>store credit records</strong> do not match. No money was moved. Ask a developer to look before you change the wallet",
-      "connection-changed": "The key of {service, select, google_sign_in {<strong>Google sign-in</strong>} facebook_sign_in {<strong>Facebook sign-in</strong>} abn_lookup {<strong>ABN Lookup</strong>} other {<strong>an outside service</strong>}} was {action, select, saved {saved} replaced {replaced} restored {put back to the one before} removed {removed} leaked {marked as leaked and erased} other {changed}}. If nobody in your team meant it, check who can change connections",
+      "connection-changed": "The key of {service, select, google_sign_in {<strong>Google sign-in</strong>} facebook_sign_in {<strong>Facebook sign-in</strong>} abn_lookup {<strong>ABN Lookup</strong>} mapbox_maps {<strong>Mapbox maps</strong>} mapbox_search {<strong>Mapbox address search</strong>} other {<strong>an outside service</strong>}} was {action, select, saved {saved} replaced {replaced} restored {put back to the one before} removed {removed} leaked {marked as leaked and erased} other {changed}}. If nobody in your team meant it, check who can change connections",
       "mail-text-changed": "{action, select, reset {An <strong>email</strong> went back to its default text} all_reset {<strong>All edited emails</strong> went back to their default text} other {A new <strong>email text</strong> was published}}. The email sent to you says who did it. If nobody in your team meant it, check who can publish email texts",
       "email-code-cap": "{state, select, half {Half of this hour's <strong>log-in code emails</strong> are used. If the shop is not busy, someone may be asking for codes on purpose} most {80% of this hour's <strong>log-in code emails</strong> are used. If they run out, buyers cannot log in or sign up with an emailed code for up to an hour} reached {This hour's <strong>log-in code emails</strong> are used up. For up to an hour, buyers cannot log in or sign up with an emailed code. Passwords and other sign-in methods still work} popup {The <strong>sign-up popup</strong> used its share of this hour's code emails and sends no more for up to an hour. Log-in and checkout still send codes} other {Check the <strong>log-in code emails</strong>}}",
       "cancels-held": "{cause, select, store_hours {The <strong>opening hours</strong> of a store cannot be read, so its seller cannot accept orders} acceptance_rules {The <strong>order acceptance</strong> settings cannot be read, so sellers cannot accept orders} other {Sellers <strong>cannot accept orders</strong>}}. Unanswered orders are not cancelled until this is fixed. Ask a developer to look",
@@ -43677,8 +43677,8 @@
       "format": "This doesn't look like a valid {field}. Check it and try again.",
       "too-long": "This is too long for a {field}.",
       "unchanged": "This key is already saved.",
+      "used-elsewhere": "Mapbox maps and Mapbox address search can't share a token. Make another one in Mapbox.",
       "refused": "Key refused. Nothing was saved. Check the {field} and try again.",
-      "refused-several": "Key refused. Nothing was saved. Check the {fields}, then try again.",
       "other-account": "Enter the {field} of the new app."
     },
     "error": {
@@ -43688,6 +43688,7 @@
       "no-answer": "{service} did not answer, so we could not test the key. Nothing was changed.",
       "tests-used-up": "Too many tests. Try again in {minutes, plural, one {# minute} other {# minutes}}.",
       "nothing-to-restore": "The previous key was already deleted.",
+      "used-elsewhere": "Mapbox maps and Mapbox address search can't share a token. Nothing was changed.",
       "too-late": "The key you entered was not saved in time. Press the button again.",
       "high-risk": "This server can't keep a key that moves real money or reaches real customers. Use a test key.",
       "no-key-store": "This server isn't set up to keep keys yet. Ask a developer to set the encryption key.",
@@ -43715,6 +43716,7 @@
         },
         "get-key": "Create a client at Google",
         "cancel-key": "Delete the client secret at Google",
+        "refused": "Google refused the key. Nothing was changed. Check the Client ID and Client secret, then try again.",
         "callback": {
           "label": "Redirect address",
           "help": "Add this address to the Google client, under Authorized redirect URIs.",
@@ -43750,6 +43752,7 @@
         },
         "get-key": "Open your app at Meta",
         "cancel-key": "Reset the App secret at Meta",
+        "refused": "Facebook refused the key. Nothing was changed. Check the App ID and App secret, then try again.",
         "pinned": {
           "replaced": {
             "warning": "This is a different Facebook app. Buyers who connected Facebook with the old app can't log in with Facebook any more, and can't connect it again. They can still log in with their email.",
@@ -43799,6 +43802,62 @@
             "new": "New Authentication GUID",
             "help": "You get it by email after you register with ABN Lookup.",
             "placeholder": "Paste the GUID"
+          }
+        }
+      },
+      "mapbox-maps": {
+        "name": "Mapbox maps",
+        "about": "Draws the streets under two maps: Deliver to on the buyer site, and Seller map in this panel.",
+        "without": "Without tokens, both maps are drawn without streets.",
+        "not-set": "No token is saved here yet. If the server has its own tokens, the maps use those. If not, they are drawn without streets.",
+        "refused": "Mapbox refused at least one of the two tokens. Nothing was changed.",
+        "get-key": "Get the tokens from Mapbox",
+        "cancel-key": "Delete the token at Mapbox",
+        "field": {
+          "site-token": {
+            "label": "Buyer site token",
+            "new": "New buyer site token",
+            "help": "A public token. It starts with pk. In Mapbox, limit it to the address of the buyer site.",
+            "placeholder": "pk."
+          },
+          "panel-token": {
+            "label": "Admin panel token",
+            "new": "New admin panel token",
+            "help": "A public token. It starts with pk. In Mapbox, limit it to the address of this panel. It can be the same token if that one allows both addresses.",
+            "placeholder": "pk."
+          },
+          "site-style": {
+            "label": "Buyer site style",
+            "new": "New buyer site style",
+            "help": "The look of the map. Leave blank for the standard one, Mapbox Streets.",
+            "placeholder": "mapbox://styles/"
+          },
+          "panel-light-style": {
+            "label": "Admin panel style, light",
+            "new": "New admin panel style, light",
+            "help": "Leave blank for the standard one, Mapbox Light.",
+            "placeholder": "mapbox://styles/"
+          },
+          "panel-dark-style": {
+            "label": "Admin panel style, dark",
+            "new": "New admin panel style, dark",
+            "help": "Leave blank for the standard one, Mapbox Dark.",
+            "placeholder": "mapbox://styles/"
+          }
+        }
+      },
+      "mapbox-search": {
+        "name": "Mapbox address search",
+        "about": "Finds the address while a buyer or a seller types it.",
+        "without": "Without a token, buyers can't search or move the pin under Deliver to, and its map has no streets. In address forms, buyers and sellers type the whole address.",
+        "get-key": "Get the token from Mapbox",
+        "cancel-key": "Delete the token at Mapbox",
+        "field": {
+          "token": {
+            "label": "Search token",
+            "new": "New search token",
+            "help": "It starts with pk. or sk. Make a token for the search alone, without URL restrictions. Don't use the token of a map.",
+            "placeholder": "Paste the token"
           }
         }
       }

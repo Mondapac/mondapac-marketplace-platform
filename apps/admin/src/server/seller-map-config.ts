@@ -1,5 +1,5 @@
-// The seller map's Mapbox configuration (ADR-0074) and where its two hosts may be reached. Pure, so
-// that the proxy (the Content-Security-Policy), the start-up check and the page agree.
+// The seller map's own Mapbox configuration (ADR-0074), used only until an admin saves a token on
+// Settings > Connections (./street-map-source.ts), and where its two hosts may be reached. Pure.
 
 /** The one page that draws a map; an exact path, never a prefix. */
 export const SELLER_MAP_PATH = '/analytics/seller-map';
@@ -47,15 +47,8 @@ export function parseSellerMapConfig(env: Env): SellerMapConfig | null {
 }
 
 /**
- * Whether the response of this path may reach Mapbox: the map's page and the worker, whose requests
- * follow the policy of its own response, and only with a valid token. A malformed configuration
- * (start-up already refused it) reads as none, so the policy stays strict.
+ * Whether the response of this path may reach Mapbox at all: the map's page and the worker, whose
+ * requests follow the policy of its own response. Whether it does, says the street map's token.
  */
-export function reachesMapbox(pathname: string, env: Env): boolean {
-  if (pathname !== SELLER_MAP_PATH && pathname !== MAP_WORKER_PATH) return false;
-  try {
-    return parseSellerMapConfig(env) !== null;
-  } catch {
-    return false;
-  }
-}
+export const isStreetMapPath = (pathname: string): boolean =>
+  pathname === SELLER_MAP_PATH || pathname === MAP_WORKER_PATH;

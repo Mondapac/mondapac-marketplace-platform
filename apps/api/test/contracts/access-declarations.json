@@ -1879,6 +1879,22 @@
   { "name": "shipping.delivery-report-costs", "rule": "system" },
   { "name": "shipping.delivery-service-areas", "rule": "system" },
   {
+    "name": "shipping.find-delivery-address",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
+  { "name": "shipping.find-delivery-suburb", "rule": "anonymous" },
+  {
+    "name": "shipping.keep-buyer-address",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
+  {
+    "name": "shipping.keep-seller-address",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "allow"
+  },
+  {
     "name": "shipping.pickup-availability",
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"
@@ -1890,6 +1906,18 @@
   { "name": "shipping.receive-fake-test-webhook", "rule": "anonymous" },
   { "name": "shipping.receive-uber-webhook", "rule": "anonymous" },
   { "name": "shipping.record-fleet-fee", "rule": "system" },
+  { "name": "shipping.search-delivery-places", "rule": "anonymous" },
+  {
+    "name": "shipping.search-seller-streets",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "allow"
+  },
+  { "name": "shipping.view-buyer-map-key", "rule": "anonymous" },
+  {
+    "name": "shipping.view-seller-address-search",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "allow"
+  },
   { "name": "storefront.check-slider-health", "rule": "system" },
   { "name": "storefront.live-showcases-to-check", "rule": "system" },
   { "name": "storefront.move-brand-references", "rule": "system" },

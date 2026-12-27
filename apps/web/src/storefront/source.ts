@@ -61,8 +61,7 @@ import { SAMPLE_CART_SOURCE, SAMPLE_CHECKOUT } from './sample-cart.ts';
 import { sampleDeliveryOptions } from './sample-delivery-options.ts';
 import { SAMPLE_DELIVERY_LOCATOR } from './sample-delivery.ts';
 import { openAreaNames } from '../delivery/open-areas.ts';
-import { lookupIsLive, placesDeps } from '../delivery/places-server.ts';
-import { mapConfig } from '../delivery/map-config.ts';
+import { readMapConfigWith, readSearchCountryWith } from '../delivery/map-key-source.ts';
 import { sampleProduct } from './sample-product.ts';
 import { sampleSeller } from './sample-seller.ts';
 import { SAMPLE_SELLER_SIGN_UP } from './sample-seller-sign-up.ts';
@@ -400,19 +399,20 @@ function samplePayment(request: PayRequest): PayAnswer {
 
 /**
  * The Deliver to modal's service area and map extent (from the launch-area config in
- * ./sample-delivery.ts until the map provider PR), and whether its address lookup is live: Mapbox
- * is configured for this host's Market (MAPBOX_SEARCH_TOKEN, MAPBOX_COUNTRIES). Otherwise the
- * stubbed lookup. The made-up addresses and suburbs of the sample are offered only without the
+ * ./sample-delivery.ts until the map provider PR), and whether its address lookup is live: the
+ * API searches addresses for this host's Market. Otherwise the stubbed lookup. The made-up addresses and suburbs of the sample are offered only without the
  * API; with it on they are left out, so the stub finds no address and names no suburb (the modal
  * says "No match") instead of presenting made-up places as real.
  */
 export async function loadDeliveryLocator(): Promise<DeliveryLocatorSource> {
-  const live = lookupIsLive(placesDeps(), await headers());
-  const map = live ? mapConfig() : null;
+  const incoming = await headers();
+  const config = storefrontApiConfig();
+  const live = (await readSearchCountryWith(config, incoming)) !== null;
+  const map = live ? await readMapConfigWith(config, incoming) : null;
   // With the API, the outline is the real ServiceArea one, fetched by the modal when it opens
   // (FE-098); the sample shape is never shown next to real answers.
   const base: DeliveryLocatorSource =
-    storefrontApiConfig() === null
+    config === null
       ? SAMPLE_DELIVERY_LOCATOR
       : {
           ...SAMPLE_DELIVERY_LOCATOR,

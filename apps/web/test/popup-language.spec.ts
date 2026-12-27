@@ -48,6 +48,8 @@ vi.mock('../src/storefront/api.ts', async (original) => ({
     site.paths.push(path);
     return Promise.resolve({ kind: 'ok', body: site.body });
   },
+  // The proxy asks for the Deliver to map's token; this preview has no map.
+  apiGetWith: () => Promise.resolve({ kind: 'failed' }),
 }));
 vi.mock('../src/storefront/config.ts', async (original) => ({
   ...(await original<object>()),

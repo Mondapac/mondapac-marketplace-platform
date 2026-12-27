@@ -191,6 +191,58 @@ describe('a service with values that are no secret', () => {
     }
   });
 
+  it('has the words of the maps, and says that the server may have tokens of its own', async () => {
+    const names = [
+      'site-token',
+      'panel-token',
+      'site-style',
+      'panel-light-style',
+      'panel-dark-style',
+    ];
+    const field = (code: string) => ({ code, kind: 'public' as const, hint: null, value: null });
+    const maps: Connection = {
+      ...EMPTY,
+      service: 'mapbox-maps',
+      inUse: 'always',
+      fields: names.map((code) => ({ ...field(code), optional: code.endsWith('style') })),
+    };
+    answers(maps, refused('settings.connection-refused'));
+    const { unmount } = mount(maps);
+    expect(screen.getByText(/If the server has its own tokens, the maps use those/)).toBeTruthy();
+    for (const label of ['Buyer site token', 'Admin panel token']) {
+      fireEvent.change(screen.getByLabelText(label), { target: { value: TOKEN } });
+    }
+    press('Test and save');
+    // One of the two was refused; which one is not known, so neither is marked.
+    expect(
+      await screen.findByText(
+        'Mapbox refused at least one of the two tokens. Nothing was changed.',
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(/^Key refused\. Nothing was saved/)).toBeNull();
+    unmount();
+    // Of several values no last four are named: they could be of one that did not change.
+    const saved = {
+      ...maps,
+      source: 'panel' as const,
+      reason: null,
+      lastAction: 'replaced' as const,
+    };
+    const both = mount({
+      ...saved,
+      restorableUntil: SAVED.restorableUntil,
+      restorableHints: { 'site-token': '8d02', 'panel-token': '9e13' },
+    });
+    expect(screen.getByText('Previous key')).toBeTruthy();
+    press('Restore');
+    expect(screen.getByText('The previous key is used again. We test it first.')).toBeTruthy();
+    both.unmount();
+    // Once it was taken away here, the server's tokens no longer count.
+    mount({ ...maps, reason: 'removed', lastAction: 'removed', version: 2 });
+    expect(screen.getByText('Without tokens, both maps are drawn without streets.')).toBeTruthy();
+    expect(screen.queryByText(/If the server has its own/)).toBeNull();
+  });
+
   it('asks for the required fields alone', async () => {
     answers(SAVED, DRAFT);
     guarded.mockResolvedValue({ ok: true, status: 200, body: {} });
@@ -398,6 +450,18 @@ describe('a service with a key', () => {
       { actionKey: 'settings.connections.change', subject: `s-${command}` },
     );
     expect(guid()).toBeTruthy();
+  });
+
+  it('says that the previous key is in use elsewhere, and changes nothing', async () => {
+    const fields = [{ path: 'values.token', code: 'used-elsewhere' }];
+    guarded.mockResolvedValueOnce(refused('validation.failed', 400, { fields }));
+    mount({ ...SAVED, service: 'mapbox-search' });
+    press('Restore');
+    const dialog = screen.getByRole('dialog');
+    press('Restore key', dialog);
+    expect(
+      await within(dialog).findByText(/can't share a token\. Nothing was changed\./),
+    ).toBeTruthy();
   });
 
   it('says of a key of the server that a developer deletes it', async () => {

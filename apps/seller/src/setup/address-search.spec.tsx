@@ -58,7 +58,7 @@ const KEPT = {
   postcode: '4119',
 };
 
-/** What the panel's search routes answer; `asked` keeps every question. */
+/** What the API's search routes answer; `asked` keeps every question. */
 const asked: string[] = [];
 let search: () => Response | Promise<Response>;
 let keep: () => Response | Promise<Response>;
@@ -70,32 +70,35 @@ beforeEach(() => {
   search = () => Response.json({ places: [EXAMPLE, { ...EXAMPLE, suburb: 'Slacks Creek' }] });
   keep = () => Response.json({ place: EXAMPLE });
   area = 'open';
-  vi.stubGlobal('fetch', (url: string, init: RequestInit) => {
-    const { q } = JSON.parse(init.body as string) as { q: string };
-    asked.push(`${url.split('/').at(-1)} ${q}`);
-    return Promise.resolve(url.endsWith('/keep') ? keep() : search());
-  });
-  call.mockImplementation(
-    (method) =>
-      Promise.resolve(
-        method === 'GET'
-          ? { ok: true, status: 200, body: { answer: area } }
-          : {
-              ok: true,
-              status: 200,
-              body: {
-                version: 4,
-                outsideServiceArea: false,
-                timezone: { operatingTimezone: 'Australia/Brisbane', timezoneSource: 'default' },
-                zoneOptions: ['Australia/Brisbane'],
-              },
+  call.mockImplementation(async (method, path, body) => {
+    if (path.startsWith('shipping/seller-address-search/')) {
+      const { q } = body as { q: string };
+      asked.push(`${path.split('/').at(-1)} ${q}`);
+      const answer = await (path.endsWith('/keep') ? keep() : search());
+      return (
+        answer.ok
+          ? { ok: true, status: 200, body: (await answer.json()) as unknown }
+          : { ok: false, failure: { status: answer.status, code: 'x' } }
+      ) as never;
+    }
+    return (
+      method === 'GET'
+        ? { ok: true, status: 200, body: { answer: area } }
+        : {
+            ok: true,
+            status: 200,
+            body: {
+              version: 4,
+              outsideServiceArea: false,
+              timezone: { operatingTimezone: 'Australia/Brisbane', timezoneSource: 'default' },
+              zoneOptions: ['Australia/Brisbane'],
             },
-      ) as never,
-  );
+          }
+    ) as never;
+  });
 });
 afterEach(() => {
   cleanup();
-  vi.unstubAllGlobals();
 });
 
 const show = (of: MyFile = file, searchOn = true) =>
@@ -125,7 +128,7 @@ describe('the address search of the setup', () => {
     expect(
       await screen.findByText(/^Filled in: 12 Example Street, Underwood QLD 4119\./),
     ).toBeTruthy();
-    expect(asked).toEqual(['search 12 exam', 'keep 12 Example Street, Underwood QLD 4119']);
+    expect(asked).toEqual(['streets 12 exam', 'keep 12 Example Street, Underwood QLD 4119']);
     expect(value('Street address')).toBe('12 Example Street');
     expect(value('State or territory')).toBe('QLD');
     expect(await screen.findByText('We take new stores in your area.')).toBeTruthy();
@@ -175,7 +178,7 @@ describe('the address search of the setup', () => {
     fireEvent.blur(box());
     fireEvent.focus(box());
     await act(() => new Promise((done) => setTimeout(done, 400)));
-    expect(asked).toEqual(['search 12 ex']);
+    expect(asked).toEqual(['streets 12 ex']);
   });
 
   it('never saves the step on Enter in the search box', () => {

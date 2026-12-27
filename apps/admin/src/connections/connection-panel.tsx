@@ -255,6 +255,8 @@ export function ConnectionPanel({
   const dialog = { connection, csrfToken, onOutdated: () => void outdated() };
   const closeDialog = () => setOpen(null);
 
+  // Never saved here, and the apps that use the service may hold keys this page cannot see.
+  const usesOwnServer = connection.lastAction === null && t.has(`${words}.not-set`);
   return (
     <SettingsPage
       title={name}
@@ -297,7 +299,9 @@ export function ConnectionPanel({
       <SettingsSection
         headingRef={heading}
         title={t(connection.fields.length > 1 ? 'section.keys' : 'section.key')}
-        description={has || reason === 'starting' ? t(`${words}.about`) : t(`${words}.without`)}
+        description={t(
+          `${words}.${has || reason === 'starting' ? 'about' : usesOwnServer ? 'not-set' : 'without'}`,
+        )}
       >
         {market}
         {address}

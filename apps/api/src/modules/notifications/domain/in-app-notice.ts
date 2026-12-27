@@ -274,6 +274,8 @@ export const CONNECTION_SERVICE_CODES = [
   'google-sign-in',
   'facebook-sign-in',
   'abn-lookup',
+  'mapbox-maps',
+  'mapbox-search',
 ] as const;
 export const CONNECTION_ACTION_CODES = [
   'saved',

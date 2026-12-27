@@ -38,8 +38,15 @@ import {
   type MapSellersFailure,
 } from '../application/use-cases/list-map-sellers.use-case';
 import { ViewMapFilters } from '../application/use-cases/view-map-filters.use-case';
+import { ViewStreetMap } from '../application/use-cases/view-street-map.use-case';
 import { invalid, sellerMapRefusal } from './seller-map.controller';
-import { MapSellersRequest, SellerMapFiltersBody, sellerMapFiltersBody } from './seller-map.dto';
+import {
+  MapSellersRequest,
+  SellerMapFiltersBody,
+  sellerMapFiltersBody,
+  SellerMapStreetMapBody,
+  sellerMapStreetMapBody,
+} from './seller-map.dto';
 import { parseMapSellersRequest } from './seller-map.request';
 
 const ERROR = { type: Object };
@@ -93,6 +100,7 @@ export class SellerMapListController {
 
   constructor(
     private readonly filters: ViewMapFilters,
+    private readonly streetMap: ViewStreetMap,
     private readonly sellers: ListMapSellers,
     private readonly file: ExportMapSellers,
   ) {}
@@ -113,6 +121,25 @@ export class SellerMapListController {
     const result = await this.filters.execute(context, {});
     if (!result.ok) throw refusal(result.error);
     return sellerMapFiltersBody(result.value);
+  }
+
+  @Get('street-map')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({
+    summary: 'The public map token and the styles of the seller map',
+    description:
+      'Needs `sellers.seller.view` and `identity.seller-access.view`. For the panel\u2019s server, which ' +
+      'writes the page\u2019s security policy from it.',
+  })
+  @ApiOkResponse({ type: SellerMapStreetMapBody })
+  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied' })
+  @ApiNotFoundResponse({ ...ERROR, description: 'seller-map.not-available: no map in this Market' })
+  @ApiServiceUnavailableResponse({ ...ERROR, description: 'access.unavailable' })
+  async getStreetMap(@Call() context: CallContext): Promise<SellerMapStreetMapBody> {
+    const result = await this.streetMap.execute(context, {});
+    if (!result.ok) throw refusal(result.error);
+    return sellerMapStreetMapBody(result.value);
   }
 
   @Post('sellers/list')

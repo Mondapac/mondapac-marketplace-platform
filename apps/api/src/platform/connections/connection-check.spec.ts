@@ -7,6 +7,8 @@ import {
 } from './connection-check';
 import type { ConnectionService } from './connection-service';
 import { ABN_LOOKUP_CONNECTION } from './services/abn-lookup';
+import { MAPBOX_MAPS_CONNECTION } from './services/mapbox-maps';
+import { MAPBOX_SEARCH_CONNECTION } from './services/mapbox-search';
 
 // The test of a connection against written answers (Connections PR 2). Nothing here reaches a network.
 
@@ -66,6 +68,52 @@ describe('ConnectionTester', () => {
     ])('says nothing about the key for %s', async (_name, response) => {
       expect(await testWith(() => Promise.resolve(response()))).toBe('no-answer');
     });
+  });
+
+  describe('Mapbox maps', () => {
+    /** What the service answers about each token, and which tokens it was asked about. */
+    const testTokens = async (codes: Record<string, string>, panel = 'pk.panel') => {
+      const asked: string[] = [];
+      const outcome = await new ConnectionTester((url) => {
+        const { origin, pathname, searchParams } = new URL(url);
+        expect(origin + pathname).toBe('https://api.mapbox.com/tokens/v2');
+        const token = searchParams.get('access_token')!;
+        asked.push(token);
+        return Promise.resolve(new Response(codes[token]));
+      }, 200).test(MAPBOX_MAPS_CONNECTION, marketId, {
+        'site-token': 'pk.site',
+        'panel-token': panel,
+      });
+      return [outcome, asked];
+    };
+    const [valid, revoked] = ['{"code":"TokenValid"}', '{"code":"TokenRevoked"}'];
+
+    it('works when both tokens are valid, and asks once for a token used twice', async () => {
+      const both = { 'pk.site': valid, 'pk.panel': valid };
+      expect(await testTokens(both)).toEqual(['working', ['pk.site', 'pk.panel']]);
+      expect(await testTokens(both, 'pk.site')).toEqual(['working', ['pk.site']]);
+    });
+
+    it.each([
+      ['refused', valid, revoked],
+      ['refused', 'nonsense', revoked],
+      ['no-answer', valid, '{"code":"SomethingNew"}'],
+      ['no-answer', 'null', valid],
+    ])('is %s for %s and %s', async (outcome, site, panel) => {
+      expect((await testTokens({ 'pk.site': site, 'pk.panel': panel }))[0]).toBe(outcome);
+    });
+  });
+
+  it('asks Mapbox about the one token of the address search, public or secret', async () => {
+    const asked: (string | null)[] = [];
+    const test = (code: string) =>
+      new ConnectionTester((url) => {
+        asked.push(new URL(url).searchParams.get('access_token'));
+        return Promise.resolve(Response.json({ code }));
+      }, 200).test(MAPBOX_SEARCH_CONNECTION, marketId, { token: 'sk.search' });
+    expect(await test('TokenValid')).toBe('working');
+    expect(await test('TokenExpired')).toBe('refused');
+    expect(asked).toEqual(['sk.search', 'sk.search']);
   });
 
   it('stops waiting, for the answer and for its body', async () => {

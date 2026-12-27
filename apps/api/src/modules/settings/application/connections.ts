@@ -8,8 +8,10 @@ import type {
   Temporal,
 } from '@mondapac/shared-kernel';
 import {
+  type ConnectionFieldIssue,
   connectionFallbacks,
   connectionHints,
+  connectionClashes,
   connectionIssues,
   type ConnectionCatalogue,
   type ConnectionFieldKind,
@@ -357,6 +359,32 @@ export interface DraftedConnection {
 const versionOf = (record: ConnectionRecord | null): number => record?.version ?? 0;
 
 /**
+ * Values the service it stays apart from uses now, wherever that one has them from. Asked whenever a set
+ * is about to come in force too, not only when it is entered: the other service may have changed since.
+ */
+async function clashesOf(
+  { catalogue, live }: ConnectionsDependencies,
+  { marketId }: MarketContext,
+  service: ConnectionService,
+  values: PlainConnectionValues,
+): Promise<readonly ConnectionFieldIssue[]> {
+  const other = service.apartFrom === undefined ? null : catalogue.find(service.apartFrom);
+  if (other === null) return [];
+  // Another server may have changed it a moment ago.
+  await live.refresh();
+  const state = live.stateOf(marketId, other.code);
+  if (state.source === 'none') return [];
+  const used = new Set(other.fields.map(({ code }) => state.values.get(code)));
+  return connectionClashes(service, values, used);
+}
+
+const refusedValues = (issues: readonly ConnectionFieldIssue[]) =>
+  err({
+    code: 'validation.failed' as const,
+    fields: issues.map(({ path, code }) => ({ path: `values.${path}`, code })),
+  });
+
+/**
  * An admin enters values for a service. Nothing is in force yet: the whole set is sealed and waits
  * {@link CONNECTION_DRAFT_MINUTES} minutes for the code. A field left blank keeps the value the panel
  * already holds. The service is asked first: values it refuses are never stored. It ends every other
@@ -412,13 +440,9 @@ export async function draftConnection(
         });
     }
     values = { ...connectionFallbacks(service), ...saved, ...entered };
-    const issues = connectionIssues(service, values);
-    if (issues.length > 0) {
-      return err({
-        code: 'validation.failed',
-        fields: issues.map(({ path, code }) => ({ path: `values.${path}`, code })),
-      });
-    }
+    const found = connectionIssues(service, values);
+    const issues = found.length > 0 ? found : await clashesOf(deps, market, service, values);
+    if (issues.length > 0) return refusedValues(issues);
     if (service.fields.every(({ code }) => values[code] === saved[code])) {
       return invalid('values', 'unchanged');
     }
@@ -565,6 +589,19 @@ async function openStored(
   }
 }
 
+/** Refuses a stored set that would share a value with the service it stays apart from. */
+async function stillApart(
+  deps: ConnectionsDependencies,
+  market: MarketContext,
+  service: ConnectionService,
+  stored: ConnectionValueRecord,
+): Promise<Result<null, ConnectionFailure>> {
+  const opened = await openStored(deps, market, service, stored);
+  if (!opened.ok) return opened;
+  const issues = await clashesOf(deps, market, service, opened.value);
+  return issues.length > 0 ? refusedValues(issues) : ok(null);
+}
+
 /**
  * Tests the set a restore would bring back, outside its unit. The restore is sent twice, without and
  * with the two-step code, so an outcome of the last minutes is not asked for again.
@@ -577,7 +614,7 @@ async function testBeforeRestore(
   input: ConnectionCommandInput,
 ): Promise<Result<null, ConnectionFailure>> {
   const { market } = context;
-  if (service.probe === undefined) return ok(null);
+  if (service.probe === undefined && service.apartFrom === undefined) return ok(null);
   const read = await readRecord(deps, market, service);
   if (!read.ok) return read;
   const { record, values, checks } = read.value;
@@ -585,6 +622,10 @@ async function testBeforeRestore(
   const now = deps.settings.clock.now();
   const before = restorable(record, values, now);
   if (before === null) return err({ code: 'settings.connection-nothing-to-restore' });
+  if (service.apartFrom !== undefined) {
+    const apart = await stillApart(deps, market, service, before);
+    if (!apart.ok) return apart;
+  }
   const last = checks.find(({ valueId }) => valueId === before.id);
   if (stillCounts(last, now, input.acceptUnchecked)) return ok(null);
   const opened = await openStored(deps, market, service, before);
@@ -710,6 +751,20 @@ export async function applyConnectionDraft(
   const id =
     typeof input.draftId === 'string' ? parseId<'ServiceConnectionValue'>(input.draftId) : null;
   if (id === null || !id.ok) return err({ code: 'settings.connection-draft-not-found' });
+  // Two drafts may hold the same value while neither is in force. Outside the unit, as the key service
+  // is asked; two changes in the same instant on both services can still pass each other.
+  const read = await deps.settings.unitOfWork.run(
+    market,
+    async () => ok((await deps.store.values(market, [id.value]))[0]),
+    { readOnly: true },
+  );
+  if (!read.ok) return read;
+  const own = read.value;
+  const its = deps.catalogue.find(own?.service);
+  if (own?.sealed != null && own.createdBy === by && its?.apartFrom !== undefined) {
+    const apart = await stillApart(deps, market, its, own);
+    if (!apart.ok) return apart;
+  }
   const result = await deps.settings.unitOfWork.run<ChangedConnection, ConnectionFailure>(
     market,
     async () => {

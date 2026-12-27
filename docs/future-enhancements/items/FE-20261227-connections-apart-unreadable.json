@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261227-connections-apart-unreadable",
+  "area": "admin",
+  "title": "Connections: compare the two Mapbox tokens also when one cannot be read",
+  "desc": "A token of Mapbox maps may not equal the one of Mapbox address search. The comparison is skipped while the other service's set cannot be opened on this server, and two changes in the same instant on both services can pass each other. Answer connections-unavailable for a stored set that cannot be opened, and take both services' locks in one order.",
+  "src": "PR 5b of the Connections page, security review (Hassan)",
+  "date": "2026-12-27",
+  "trig": "The first time a stored set cannot be read on a real server, or a third service with apartFrom",
+  "prio": "پایین",
+  "status": "موکول"
+}
