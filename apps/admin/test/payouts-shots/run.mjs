@@ -46,6 +46,8 @@ const ALL = [
   'late',
   'late-account',
   'late-credit',
+  'history',
+  'history-expired',
 ];
 // ONLY=filters-open,chips,short,unreadable retakes just those states; WIDTHS=1280,375 just those widths.
 const only = process.env.ONLY ? process.env.ONLY.split(',') : ALL.slice(0, 7);
@@ -66,7 +68,7 @@ for (const scheme of ['light', 'dark']) {
       });
       const page = await ctx.newPage();
       await page.goto(
-        `http://127.0.0.1:${port}/${/^(detail|late|short|unreadable)/.test(name) ? `?${name}` : ''}`,
+        `http://127.0.0.1:${port}/${/^(detail|late|history|short|unreadable)/.test(name) ? `?${name}` : ''}`,
       );
       await page.evaluate(
         (s) => globalThis.document.documentElement.setAttribute('data-theme', s),

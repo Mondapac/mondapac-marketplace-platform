@@ -40,6 +40,13 @@ import {
   type CommissionPolicy,
   type CommissionRewardTax,
 } from '../application/ports/commission-policy';
+import {
+  MONEY_CHECK_REPOSITORY,
+  type MoneyCheckRepository,
+} from '../application/ports/money-check.repository';
+import { MONEY_BOOKS_READER, type MoneyBooksReader } from '../application/ports/money-books';
+import { PrismaMoneyBooksReader } from './prisma-money-books.reader';
+import { PrismaMoneyCheckRepository } from './prisma-money-check.repository';
 import { LEDGER_REPOSITORY, type LedgerRepository } from '../application/ports/ledger.repository';
 import {
   COMMISSION_REWARD_REPOSITORY,
@@ -72,6 +79,11 @@ import {
   DISPUTE_REPOSITORY,
   type DisputeRepository,
 } from '../application/ports/dispute.repository';
+import {
+  ADMIN_MONEY_CHECK_READER,
+  type AdminMoneyCheckReader,
+} from '../application/ports/admin-money-check.reader';
+import { PrismaAdminMoneyCheckReader } from './prisma-admin-money-check.reader';
 import { ADMIN_NAMES, type AdminNames } from '../application/ports/admin-names';
 import { IDENTITY_FACADE, type IdentityFacade } from '../../identity';
 import { IdentityAdminNames } from './identity-admin-names';
@@ -286,6 +298,12 @@ export const commissionPayoutsProviders: readonly FactoryProvider[] = [
       new PrismaAdminDisputeListReader(prisma),
   },
   {
+    provide: ADMIN_MONEY_CHECK_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): AdminMoneyCheckReader =>
+      new PrismaAdminMoneyCheckReader(prisma),
+  },
+  {
     provide: SELLER_PAGE_LIST_READER,
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): SellerPageListReader =>
@@ -305,6 +323,17 @@ export const commissionPayoutsProviders: readonly FactoryProvider[] = [
     provide: PAYOUT_REPOSITORY,
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): PayoutRepository => new PrismaPayoutRepository(prisma),
+  },
+  {
+    provide: MONEY_CHECK_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): MoneyCheckRepository =>
+      new PrismaMoneyCheckRepository(prisma),
+  },
+  {
+    provide: MONEY_BOOKS_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): MoneyBooksReader => new PrismaMoneyBooksReader(prisma),
   },
   {
     provide: PAYOUT_CURSOR_REPOSITORY,

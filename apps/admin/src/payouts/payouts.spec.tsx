@@ -63,6 +63,7 @@ const detail = (over: Partial<PayoutDetail> = {}): PayoutDetail => ({
   lastBankChangeAt: '2026-09-01T02:00:00.000Z',
   bankChangeKnown: true,
   parts: [],
+  history: [],
   lateTransfer: null,
   limits: {
     perTransfer: aud('500000'),
@@ -543,6 +544,51 @@ describe('payout detail', () => {
     cleanup();
     mount(detail({ state: 'voided', outcomeCode: 'voided.hold' }));
     expect(screen.getByText('Cancelled because a hold was placed.')).toBeTruthy();
+  });
+
+  it('shows what the payout went through, with the time, who approved it and why it ended', () => {
+    const step = (state: string, at: string, over = {}) => ({
+      state,
+      at,
+      adminId: null,
+      adminName: null,
+      outcomeCode: null,
+      ...over,
+    });
+    mount(
+      detail({
+        state: 'voided',
+        outcomeCode: 'voided.approval-expired',
+        history: [
+          step('awaiting-approval', '2026-10-28T23:00:00.000Z'),
+          step('approved', '2026-10-29T01:00:00.000Z', {
+            adminId: '0190a000-0000-7000-8000-0000000000ad',
+            adminName: 'Dana Ali',
+          }),
+          step('voided', '2026-11-03T23:00:00.000Z', { outcomeCode: 'voided.approval-expired' }),
+        ],
+      }),
+    );
+    const card = screen.getByRole('heading', { name: 'History' }).closest('section')!;
+    const steps = within(card).getAllByRole('listitem');
+    expect(steps.map((item) => item.querySelector('time')!.dateTime)).toEqual([
+      '2026-10-28T23:00:00.000Z',
+      '2026-10-29T01:00:00.000Z',
+      '2026-11-03T23:00:00.000Z',
+    ]);
+    expect(steps[0]!.textContent).toContain('Planned, waiting for approval');
+    expect(steps[1]!.textContent).toContain('Approved by Dana Ali');
+    expect(steps[2]!.textContent).toContain(
+      'CancelledCancelled because it was not sent before the approval ended.',
+    );
+  });
+
+  it('says how long an approval lasts, only while the payout waits to be sent', () => {
+    mount(detail({ state: 'approved' }));
+    expect(screen.getByText(/^This approval lasts until/)).toBeTruthy();
+    cleanup();
+    mount(detail({ state: 'paid' }));
+    expect(screen.queryByText(/^This approval lasts until/)).toBeNull();
   });
 
   it('says that a transfer arrived after the payout was stopped, and what happens with it', () => {

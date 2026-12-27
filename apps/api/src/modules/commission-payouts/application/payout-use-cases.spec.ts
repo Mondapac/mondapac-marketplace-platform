@@ -34,7 +34,7 @@ import { loadMarketConfigs } from '../../../platform/market-config/market-config
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import { COMMISSION_PAYOUTS_AUDIT_ACTIONS } from '../domain/audit';
 import { openPayout, type Payout, type PayoutItem } from '../domain/payout';
-import { latestSlot } from '../domain/payout-schedule';
+import { latestSlot, slotsBetween } from '../domain/payout-schedule';
 import { spendStepUp } from './step-up';
 import type { PayoutTermsOverrideRecord } from './ports/payout-terms.repository';
 import { ConfigCommissionPolicy } from '../infrastructure/config-commission-policy';
@@ -461,7 +461,7 @@ describe.each([['AU'], ['ZZ']] as const)('payouts in market %s', (code) => {
       expect(local(after).offsetNanoseconds).toBe(11 * 3600e9);
     });
 
-    it('makes one payout for several missed slots, at the latest one', async () => {
+    it('makes one payout for several missed slots, in the place of the first one, and answers them all', async () => {
       await addSeller();
       await addOrder(ORDER_1, 20000n);
       clock.set(Temporal.Instant.from(fixture.runAt).add({ hours: 384 }));
@@ -474,7 +474,11 @@ describe.each([['AU'], ['ZZ']] as const)('payouts in market %s', (code) => {
         clock.now(),
       )!;
       expect(payouts.rows.size).toBe(1);
-      expect(only().slotAt.toString()).toBe(latest.toString());
+      const missed = slotsBetween(terms, fixture.zone, T0, clock.now());
+      expect(missed.length).toBeGreaterThan(1);
+      expect(only().slotAt.toString()).toBe(missed[0]!.toString());
+      const { lastSlotAt } = await cursor();
+      expect(lastSlotAt.toString()).toBe(latest.toString());
     });
 
     it('skips a seller with no approved zone, alerts once and never uses the Market zone', async () => {
@@ -1586,6 +1590,10 @@ describe.each([['AU'], ['ZZ']] as const)('payouts in market %s', (code) => {
       admins.names.set(ADMIN, 'Dana Ali');
       const named = must(await view(payoutId));
       expect(named.approval).toMatchObject({ approvedByName: 'Dana Ali' });
+      expect(named.history).toMatchObject([
+        { state: 'awaiting-approval', admin: null, outcomeCode: null },
+        { state: 'approved', admin: { accountId: ADMIN, name: 'Dana Ali' }, outcomeCode: null },
+      ]);
       expect(new Set(named.items.map((i) => i.reference)).size).toBe(101);
       expect(named.items.every((i) => i.orderId === order)).toBe(true);
     });

@@ -24,6 +24,7 @@ import type {
   LateTransfer,
   PayoutPage,
   PayoutRepository,
+  PayoutStep,
   PayoutWithItems,
   SellerPayoutPosition,
   VoidedPart,
@@ -51,6 +52,7 @@ const inMarket = (market: MarketContext, k: string) => k.startsWith(`${market.ma
 export class MemoryPayouts implements PayoutRepository {
   readonly rows = new Map<string, Payout>();
   readonly itemRows = new Map<string, readonly PayoutItem[]>();
+  readonly history = new Map<string, readonly PayoutStep[]>();
   /** The late transfers of the journal, by payout. */
   readonly lateRows = new Map<string, LateTransfer>();
   /** Counts `change` calls that lost the compare-and-set. */
@@ -73,6 +75,7 @@ export class MemoryPayouts implements PayoutRepository {
     }
     this.rows.set(key(market, payout.id), payout);
     this.itemRows.set(key(market, payout.id), items);
+    this.record(market, null, payout);
     return Promise.resolve();
   }
   find(market: MarketContext, id: Id<'Payout'>) {
@@ -168,6 +171,7 @@ export class MemoryPayouts implements PayoutRepository {
       throw new Error(`payouts: ${before.state} -> ${after.state} is refused by the guard trigger`);
     }
     this.rows.set(key(market, before.id), after);
+    if (after.state !== before.state) this.record(market, before, after);
     return Promise.resolve(true);
   }
   position(market: MarketContext, sellerId: Id<'Seller'>): Promise<SellerPayoutPosition> {
@@ -197,6 +201,50 @@ export class MemoryPayouts implements PayoutRepository {
   }
   findLateTransfer(market: MarketContext, payoutId: Id<'Payout'>) {
     return Promise.resolve(this.lateRows.get(key(market, payoutId)) ?? null);
+  }
+  lateTransfersOf(market: MarketContext, payoutIds: readonly Id<'Payout'>[]) {
+    return Promise.resolve(
+      new Map(
+        payoutIds.flatMap((id): [Id<'Payout'>, LateTransfer][] => {
+          const late = this.lateRows.get(key(market, id));
+          return late === undefined ? [] : [[id, late]];
+        }),
+      ),
+    );
+  }
+  findMany(market: MarketContext, ids: readonly Id<'Payout'>[]) {
+    return Promise.resolve(
+      ids.flatMap((id) => {
+        const row = this.rows.get(key(market, id));
+        return row === undefined ? [] : [row];
+      }),
+    );
+  }
+  /** As if the money of a payout moved whenever its state last changed. */
+  idsPostedIn(market: MarketContext, from: Temporal.Instant, to: Temporal.Instant) {
+    return Promise.resolve(
+      this.idsOf(
+        market,
+        (row) =>
+          (row.state === 'instructed' || row.state === 'paid' || row.state === 'failed') &&
+          Temporal.Instant.compare(row.stateChangedAt, from) >= 0 &&
+          Temporal.Instant.compare(row.stateChangedAt, to) < 0,
+      ),
+    );
+  }
+  idsNotSentSince(market: MarketContext, since: Temporal.Instant) {
+    return Promise.resolve(
+      this.idsOf(
+        market,
+        (row) =>
+          row.state === 'not-sent' && Temporal.Instant.compare(row.stateChangedAt, since) >= 0,
+      ),
+    );
+  }
+  private idsOf(market: MarketContext, matches: (row: Payout) => boolean) {
+    return [...this.rows.entries()]
+      .filter(([k, row]) => inMarket(market, k) && matches(row))
+      .map(([, row]) => row.id);
   }
   postLateTransfer(
     market: MarketContext,
@@ -268,6 +316,34 @@ export class MemoryPayouts implements PayoutRepository {
     return Promise.resolve(
       this.newestFirst(this.of(market, sellerId), { limit: 1, after: null })[0] ?? null,
     );
+  }
+  listFenced(market: MarketContext, sellerId: Id<'Seller'>, limit: number) {
+    const fenced = this.of(market, sellerId).filter((row) => row.outcomeCode === 'payout-unwound');
+    return Promise.resolve(
+      this.newestFirst(fenced, { limit, after: null }).map((row) => ({
+        id: row.id,
+        slotAt: row.slotAt,
+        endedAt: row.stateChangedAt,
+        posted: this.lateRows.has(key(market, row.id)),
+      })),
+    );
+  }
+  listHistory(market: MarketContext, payoutId: Id<'Payout'>) {
+    return Promise.resolve(this.history.get(key(market, payoutId)) ?? []);
+  }
+  /** What the triggers of the table do. */
+  private record(market: MarketContext, before: Payout | null, after: Payout) {
+    const approved = before?.state === 'awaiting-approval' && after.state === 'approved';
+    const k = key(market, after.id);
+    this.history.set(k, [
+      ...(this.history.get(k) ?? []),
+      {
+        state: after.state,
+        at: after.stateChangedAt,
+        admin: approved ? after.approval!.approvedBy : null,
+        code: FREEING_STATES.includes(after.state) ? after.outcomeCode : null,
+      },
+    ]);
   }
   sumInstructing(market: MarketContext, currency: string) {
     return Promise.resolve(
@@ -423,7 +499,11 @@ export class ScriptedPayments implements PaymentsPayouts {
   /** When each seller's payout account last changed. */
   readonly accountChanges = new Map<string, Temporal.Instant>();
   accountChangeUnavailable = false;
-  readonly transfers = new Map<string, TransferLookup>();
+  /** The stored transfer of a key; nothing was taken back of it unless the test says so. */
+  readonly transfers = new Map<
+    string,
+    Omit<TransferLookup, 'reversedMinor'> & { readonly reversedMinor?: bigint }
+  >();
   /** The stored transfers by their own id, for the ones no payout holds. */
   readonly stored = new Map<string, StoredTransfer>();
   unavailable = false;
@@ -476,16 +556,15 @@ export class ScriptedPayments implements PaymentsPayouts {
   lookup(_context: CallContext, instructionKeys: readonly string[]) {
     if (this.lookupUnavailable) return Promise.resolve('unavailable' as const);
     return Promise.resolve(
-      instructionKeys.map(
-        (instructionKey): TransferLookup =>
-          this.transfers.get(instructionKey) ?? {
-            instructionKey,
-            state: 'none',
-            transferExecutionId: null,
-            amountMinor: null,
-            currency: null,
-          },
-      ),
+      instructionKeys.map((instructionKey): TransferLookup => ({
+        state: 'none',
+        transferExecutionId: null,
+        amountMinor: null,
+        currency: null,
+        reversedMinor: 0n,
+        ...this.transfers.get(instructionKey),
+        instructionKey,
+      })),
     );
   }
   transferOf(_context: CallContext, transferExecutionId: string) {

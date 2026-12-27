@@ -7,12 +7,15 @@ import {
   blockReasonOfRefusal,
   leavesSlotOpen,
   moveTo,
+  splitLeavesSlotOpen,
   type BlockReason,
   type OutcomeCode,
   type Payout,
   type PayoutItem,
 } from '../domain/payout';
 import {
+  APPROVAL_HOLDS_AT_LEAST,
+  approvalEndsAt,
   isKnownZone,
   latestSlot,
   nextSlotAfter,
@@ -34,6 +37,7 @@ import {
   type SellerPlan,
 } from './payout-planning';
 import type { PayoutCursor } from './ports/payout-cursor.repository';
+import type { FencedPayout } from './ports/payout.repository';
 import {
   followSplit,
   makePayout,
@@ -72,6 +76,10 @@ export const RETRY_AFTER = Temporal.Duration.from({ hours: 1 });
 const REEVALUATE_AFTER = Temporal.Duration.from({ hours: 1 });
 /** An approval that has waited this long is an alert (raised once, in the run that crosses it). */
 export const APPROVAL_ALERT_AFTER = Temporal.Duration.from({ hours: 24 });
+/** While a seller is held for a transfer nobody has accounted for, an alert is raised this often. */
+const IN_DOUBT_ALERT_EVERY = Temporal.Duration.from({ hours: 24 });
+/** The fenced payouts of a seller that are asked about, the newest first: payments' most per call. */
+const FENCED_READ_LIMIT = 100;
 /** The cadence of the run; an alert is raised in the run whose window contains its instant. */
 export const RUN_INTERVAL = Temporal.Duration.from({ minutes: 15 });
 
@@ -342,6 +350,12 @@ async function sendFromRun(
 // ---------------------------------------------------------------------------------------------
 // One seller
 
+/** The seller's own approved operating zone; null when it is missing, a draft or not a zone. */
+const operatingZone = (
+  found: { readonly zone: string; readonly provisional: boolean } | undefined,
+): string | null =>
+  found === undefined || found.provisional || !isKnownZone(found.zone) ? null : found.zone;
+
 async function evaluateSeller(
   deps: PayoutDependencies,
   context: CallContext,
@@ -375,8 +389,8 @@ async function evaluateSeller(
     tally.skipped += 1;
     return;
   }
-  const found = zones.get(sellerId);
-  if (found === undefined || found.provisional || !isKnownZone(found.zone)) {
+  const zone = operatingZone(zones.get(sellerId));
+  if (zone === null) {
     const alerted = await writeCursor(deps, context, cursor, now, {
       lastSlotAt: cursor.lastSlotAt,
       nextSlotAt: null,
@@ -388,21 +402,25 @@ async function evaluateSeller(
     tally.blocked += 1;
     return;
   }
-  const zone = found.zone;
   const schedule: ScheduleTerms = {
     weekdays: terms.value.weekdays,
     localTime: terms.value.localTime,
   };
 
-  const reopened = await reopenedSlot(deps, context, cursor);
-  if (reopened === 'unavailable') {
+  const waits = await reopenedSlot(deps, context, cursor);
+  const fenced = await askAboutFenced(deps, context, sellerId);
+  if (waits === 'unavailable' || fenced === 'unavailable') {
     tally.skipped += 1;
     return;
   }
+  // A slot with a payout that sent its money after all is not paid again: the next slot is the first.
+  const reopened =
+    waits !== null && fenced.notClear.some(({ slotAt }) => slotAt.equals(waits)) ? null : waits;
+  const { inDoubtSince } = fenced;
   const latest = latestSlot(schedule, zone, cursor.lastSlotAt, now);
   /** The slot answered now: the newest one that has come. */
   const slot = latest ?? (reopened === null ? null : cursor.lastSlotAt);
-  if (slot === null) {
+  if (slot === null && inDoubtSince === null) {
     // Nothing due: work out when the next slot is and look again then.
     await writeCursor(deps, context, cursor, now, {
       lastSlotAt: cursor.lastSlotAt,
@@ -413,11 +431,9 @@ async function evaluateSeller(
     return;
   }
 
-  // The seller's place in the queue for money: the first slot that has not been paid.
+  // The seller's place in the queue for money: the first slot that has not been paid. The payout
+  // carries it, so whatever ends it (a refusal, an old approval), nobody overtakes the seller.
   const place = reopened ?? nextSlotAfter(schedule, zone, cursor.lastSlotAt);
-  const hasWaited =
-    reopened !== null ||
-    (cursor.nextSlotAt !== null && Temporal.Instant.compare(cursor.nextSlotAt, slot) < 0);
 
   const holdOpen = async (blockReason: BlockReason | null): Promise<void> => {
     tally.blocked += blockReason === null ? 0 : 1;
@@ -428,6 +444,14 @@ async function evaluateSeller(
       blockReason,
     });
   };
+  if (slot === null || inDoubtSince !== null) {
+    // The run asks again every hour; the seller is told nothing.
+    if (inDoubtSince !== null) {
+      const every = RETRY_AFTER.add(RUN_INTERVAL);
+      await alertInDoubt(deps, context, sellerId, inDoubtSince, now, every, tally);
+    }
+    return holdOpen(null);
+  }
   const advance = async (blockReason: BlockReason | null): Promise<void> => {
     tally.blocked += blockReason === null ? 0 : 1;
     await writeCursor(deps, context, cursor, now, {
@@ -514,8 +538,7 @@ async function evaluateSeller(
       currency: settings.currency,
       plan: fresh,
       terms: terms.value,
-      // A payout that has waited keeps its place: should Stripe refuse it, nobody overtakes it.
-      slotAt: hasWaited ? place : slot,
+      slotAt: place,
       now,
       limit,
       covers: (amount) => funding.covers(amount),
@@ -572,13 +595,71 @@ async function evaluateSeller(
   }
 }
 
+/** What payments says about the seller's payouts whose key was fenced. */
+interface FencedAnswer {
+  /** Those with a transfer after all, posted or not, and those nobody can say it of. */
+  readonly notClear: readonly FencedPayout[];
+  /** Since when a transfer that is not accounted for may exist; null when there is none. */
+  readonly inDoubtSince: Temporal.Instant | null;
+}
+
+/**
+ * Asks payments once more about every payout of the seller whose key was fenced: a transfer that
+ * shows up after the quarantine must not be paid again. Until it is posted as money the seller owes,
+ * nothing may be planned or sent for the seller. One that failed after all sent nothing.
+ */
+async function askAboutFenced(
+  deps: PayoutDependencies,
+  context: CallContext,
+  sellerId: Id<'Seller'>,
+): Promise<FencedAnswer | 'unavailable'> {
+  const read = await deps.unitOfWork.run(
+    context.market,
+    async () => ok(await deps.payouts.listFenced(context.market, sellerId, FENCED_READ_LIMIT)),
+    { readOnly: true },
+  );
+  if (!read.ok) return 'unavailable';
+  const open = read.value.filter(({ posted }) => !posted);
+  const lookups =
+    open.length === 0
+      ? []
+      : await deps.payments.lookup(
+          context,
+          open.map(({ id }) => id),
+        );
+  if (lookups === 'unavailable') return 'unavailable';
+  const states = new Map(lookups.map((lookup) => [lookup.instructionKey, lookup.state]));
+  const notClear = read.value.filter(({ id, posted }) => {
+    const state = states.get(id);
+    return posted || (state !== 'abandoned' && state !== 'refused' && state !== 'none');
+  });
+  // The newest first, so the last one has been in doubt the longest.
+  const doubtful = notClear.filter(({ id, posted }) => !posted && states.get(id) !== 'failed');
+  return { notClear, inDoubtSince: doubtful.at(-1)?.endedAt ?? null };
+}
+
+/**
+ * payments alerts once when it finds such a transfer. While the seller is held for it, the run says
+ * so again every day; `every` is how often this is asked.
+ */
+async function alertInDoubt(
+  deps: PayoutDependencies,
+  context: CallContext,
+  sellerId: Id<'Seller'>,
+  since: Temporal.Instant,
+  now: Temporal.Instant,
+  every: Temporal.Duration,
+  tally: Tally,
+): Promise<void> {
+  const waited = now.epochMilliseconds - since.epochMilliseconds;
+  const day = IN_DOUBT_ALERT_EVERY.total('milliseconds');
+  if (waited < day || waited % day >= every.total('milliseconds')) return;
+  if (await raiseAlert(deps, context, sellerId, 'transfer-unmatched')) tally.alerts += 1;
+}
+
 /**
  * The slot the seller's newest payout was for, when that payout ended unpaid and left it open
- * ({@link leavesSlotOpen}) and no later slot was answered since.
- *
- * A payout whose key was fenced is looked up once more: a transfer that shows up after the
- * quarantine must not be paid again. Then its slot is not opened again; payments has alerted, and a
- * person has until the next slot, as for every other payout that was not sent.
+ * ({@link leavesSlotOpen}, {@link splitLeavesSlotOpen}) and no later slot was answered since.
  */
 async function reopenedSlot(
   deps: PayoutDependencies,
@@ -588,26 +669,26 @@ async function reopenedSlot(
   const { market } = context;
   const found = await deps.unitOfWork.run(
     market,
-    async () => ok(await deps.payouts.findNewest(market, cursor.sellerId)),
+    async () => {
+      const newest = await deps.payouts.findNewest(market, cursor.sellerId);
+      if (
+        newest === null ||
+        Temporal.Instant.compare(newest.slotAt, cursor.lastSlotAt) > 0 ||
+        Temporal.Instant.compare(cursor.lastSlotAt, newest.createdAt) > 0
+      ) {
+        return ok(null);
+      }
+      const open =
+        newest.split === null
+          ? leavesSlotOpen(newest)
+          : splitLeavesSlotOpen(
+              (await deps.payouts.findSplit(market, newest.split.id)).map(({ payout }) => payout),
+            );
+      return ok(open ? newest.slotAt : null);
+    },
     { readOnly: true },
   );
-  if (!found.ok) return 'unavailable';
-  const newest = found.value;
-  if (
-    newest === null ||
-    !leavesSlotOpen(newest) ||
-    Temporal.Instant.compare(newest.slotAt, cursor.lastSlotAt) > 0 ||
-    Temporal.Instant.compare(cursor.lastSlotAt, newest.createdAt) > 0
-  ) {
-    return null;
-  }
-  if (newest.outcomeCode === 'payout-unwound') {
-    const lookups = await deps.payments.lookup(context, [newest.id]);
-    if (lookups === 'unavailable') return 'unavailable';
-    const state = lookups.find((lookup) => lookup.instructionKey === newest.id)?.state;
-    if (state !== 'abandoned' && state !== 'refused' && state !== 'none') return null;
-  }
-  return newest.slotAt;
+  return found.ok ? found.value : 'unavailable';
 }
 
 interface CursorWrite {
@@ -684,6 +765,34 @@ async function revalidate(
   }
 }
 
+/**
+ * Whether the approval of a payout has ended ({@link approvalEndsAt}, by the seller's schedule and
+ * zone of now). A seller without an approved zone has no next slot to wait for: past the shortest
+ * time an approval holds, it has ended too.
+ */
+async function approvalExpired(
+  deps: PayoutDependencies,
+  context: CallContext,
+  { sellerId, approval }: Payout,
+  now: Temporal.Instant,
+): Promise<boolean | 'unavailable'> {
+  if (approval === null) return false;
+  const { approvedAt } = approval;
+  if (Temporal.Instant.compare(now, approvedAt.add(APPROVAL_HOLDS_AT_LEAST)) < 0) return false;
+  const terms = await deps.unitOfWork.run(
+    context.market,
+    () => deps.terms.resolve(context.market, sellerId),
+    { readOnly: true },
+  );
+  const zones = await deps.access.zones(context, [sellerId]);
+  if (!terms.ok || zones === 'unavailable') return 'unavailable';
+  const zone = operatingZone(zones.get(sellerId));
+  return (
+    zone === null ||
+    Temporal.Instant.compare(now, approvalEndsAt(terms.value.terms, zone, approvedAt)) >= 0
+  );
+}
+
 async function revalidateOne(
   deps: PayoutDependencies,
   context: CallContext,
@@ -709,11 +818,24 @@ async function revalidateOne(
           payout.approval.approvedAt,
         )
       : false;
-  if (limit === null || gate.kind === 'unavailable' || accountChanged === 'unavailable') {
+  const expired = await approvalExpired(deps, context, payout, now);
+  // The payout may stand in for an earlier one whose transfer has shown up since.
+  const fenced =
+    payout.state === 'approved'
+      ? await askAboutFenced(deps, context, payout.sellerId)
+      : { inDoubtSince: null };
+  if (
+    limit === null ||
+    gate.kind === 'unavailable' ||
+    accountChanged === 'unavailable' ||
+    expired === 'unavailable' ||
+    fenced === 'unavailable'
+  ) {
     tally.skipped += 1;
     return;
   }
-  const covered = funding.covers(payout.transfer);
+  const { inDoubtSince } = fenced;
+  const maySend = inDoubtSince === null && funding.covers(payout.transfer);
   let remade = false;
   const outcome = await deps.unitOfWork.run<Payout, Stale>(market, async () => {
     const locked = await deps.cursors.lock(market, payout.sellerId);
@@ -725,12 +847,13 @@ async function revalidateOne(
       gate,
       limit,
       accountChanged,
+      expired,
       at: now,
     });
     const next =
       reason !== null
         ? moveTo(current.payout, 'voided', now, { outcomeCode: reason })
-        : current.payout.state === 'approved' && covered
+        : current.payout.state === 'approved' && maySend
           ? moveTo(current.payout, 'instructing', now, { instructingAt: now })
           : null;
     if (next === null) return ok(current.payout);
@@ -759,11 +882,17 @@ async function revalidateOne(
   if (outcome.value.state === 'instructing') {
     await sendFromRun(deps, context, outcome.value, funding, tally, now);
   }
-  if (outcome.value.state === 'approved') funding.wait(payout.transfer, limit);
+  if (outcome.value.state === 'approved') {
+    if (inDoubtSince === null) funding.wait(payout.transfer, limit);
+    else {
+      const { sellerId } = payout;
+      await alertInDoubt(deps, context, sellerId, inDoubtSince, now, RUN_INTERVAL, tally);
+    }
+  }
   if (
     outcome.value.state === 'awaiting-approval' &&
     isLongWaiting(outcome.value, now) &&
-    (await raiseApprovalAlert(deps, context, outcome.value))
+    (await raiseAlert(deps, context, payout.sellerId, 'approval-waiting'))
   ) {
     tally.alerts += 1;
   }
@@ -813,13 +942,15 @@ interface WaitingChecks {
   readonly limit: bigint;
   /** The payout account changed after the approval. */
   readonly accountChanged: boolean;
+  /** The approval has ended. */
+  readonly expired: boolean;
   readonly at: Temporal.Instant;
 }
 
 /**
  * Why a waiting payout must not go on, as the outcome code it is voided with, or null: a hold on
  * the seller or on one of its seller orders, a seller order worth less than when it was taken, a
- * limit per transfer it was not made for, or (once approved, at the moment it would be instructed) a
+ * limit per transfer it was not made for, an approval that has ended, or (once approved, at the moment it would be instructed) a
  * failed check. A part of a split answers for the parts after it too: the approval was for all.
  */
 async function whyVoid(
@@ -827,7 +958,7 @@ async function whyVoid(
   market: MarketContext,
   payout: Payout,
   own: readonly PayoutItem[],
-  { gate, limit, accountChanged, at }: WaitingChecks,
+  { gate, limit, accountChanged, expired, at }: WaitingChecks,
 ): Promise<OutcomeCode | null> {
   const { payouts, items } = await stillToGo(deps, market, payout, own);
   const holds = await deps.holds.listForSeller(market, payout.sellerId, {
@@ -857,6 +988,7 @@ async function whyVoid(
       : payouts.every((part) => part.transfer <= limit || part.aboveLimitReason !== null);
   if (!limitHolds) return 'voided.limit-changed';
   if (accountChanged) return 'voided.account-changed';
+  if (expired) return 'voided.approval-expired';
   if (payout.state === 'approved' && payout.approval !== null) {
     // The admin approved one amount. Plan it again: a receivable that grew (or shrank) since
     // changes what would be transferred, and then the approval no longer covers it.
@@ -896,16 +1028,14 @@ const isLongWaiting = (payout: Payout, now: Temporal.Instant): boolean => {
   );
 };
 
-async function raiseApprovalAlert(
+async function raiseAlert(
   deps: PayoutDependencies,
   context: CallContext,
-  payout: Payout,
+  sellerId: Id<'Seller'>,
+  reason: 'approval-waiting' | 'transfer-unmatched',
 ): Promise<boolean> {
   const done = await deps.unitOfWork.run<boolean, never>(context.market, async () => {
-    await deps.securityEvents.record(
-      context,
-      PayoutAlert.event({ payload: { sellerId: payout.sellerId, reason: 'approval-waiting' } }),
-    );
+    await deps.securityEvents.record(context, PayoutAlert.event({ payload: { sellerId, reason } }));
     return ok(true);
   });
   return done.ok;

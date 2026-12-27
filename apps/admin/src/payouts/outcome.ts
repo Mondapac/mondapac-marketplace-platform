@@ -10,6 +10,7 @@ const OUTCOMES = [
   'voided.business-id-recheck',
   'voided.limit-changed',
   'voided.account-changed',
+  'voided.approval-expired',
   'voided.split-stopped',
 ] as const;
 

@@ -56,8 +56,11 @@ const piecesOf = (id: string, text: string): Record<string, string> | null => {
   );
 };
 
-/** Two parts stood in one line, or English words of the code: nobody can cut a translation there. */
+/** Two parts stood in one line, English words of the code, or a part added since: nothing to cut there. */
 const LEFT_OUT: Readonly<Record<string, readonly string[]>> = {
+  'order-confirmation': ['not-a-tax-invoice'],
+  'order-confirmation-accepted': ['not-a-tax-invoice'],
+  'order-confirmation-awaiting': ['not-a-tax-invoice'],
   'order-shipped': ['tracking-number', 'tracking-link'],
   'order-ready-pickup': ['how-to-collect', 'safety'],
   'welcome-offer': ['opening', 'how-it-works'],

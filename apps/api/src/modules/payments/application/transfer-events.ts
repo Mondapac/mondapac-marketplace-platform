@@ -6,6 +6,7 @@ import type { TransferSnapshot } from './ports/transfer-gateway';
 import type { EventOutcome, PendingEvent } from './ports/stripe-event-inbox';
 import { raiseTransferAlert, recordTransferAlert } from './transfer-alerts';
 import { settleFound } from './transfer-flow';
+import { TransferReversalRecorded } from '../domain/audit';
 import { TransferChanged } from '../domain/events';
 import type { Id } from '@mondapac/shared-kernel';
 
@@ -19,19 +20,30 @@ type Applied = EventOutcome | 'retry';
  * and currency. A transfer that matches no stored row is a security event and ends `rejected`; it
  * never creates a row.
  */
-export async function applyTransferEvent(
+export const applyTransferEvent = (
   deps: PaymentsDependencies,
   context: CallContext,
   event: PendingEvent,
+): Promise<Applied> => recordStripeTransfer(deps, context, event.objectId, 'webhook');
+
+/**
+ * What a transfer event does for its transfer, also for the money check when it finds one whose
+ * event never arrived (accounting 1.3): the same fresh read, the same matching and the same record.
+ */
+export async function recordStripeTransfer(
+  deps: PaymentsDependencies,
+  context: CallContext,
+  transferId: string,
+  path: 'webhook' | 'money-check',
 ): Promise<Applied> {
   const market = context.market;
-  const read = await deps.transferGateway.readTransfer(event.objectId);
+  const read = await deps.transferGateway.readTransfer(transferId);
   if (!read.ok) {
     if (read.error.code === 'payment.provider-unavailable') return 'retry';
     return unmatched(deps, context);
   }
   const transfer = read.value;
-  if (transfer.id !== event.objectId || transfer.livemode !== false) {
+  if (transfer.id !== transferId || transfer.livemode !== false) {
     return unmatched(deps, context);
   }
   // Stripe sends every event to every endpoint: another Market's transfer is not ours to judge.
@@ -47,7 +59,7 @@ export async function applyTransferEvent(
         await recordTransferAlert(deps, context, 'transfer-unmatched', row?.sellerId ?? null);
         return ok('rejected');
       }
-      const settled = await settleFound(deps, context, row, transfer.id, 'webhook');
+      const settled = await settleFound(deps, context, row, transfer.id, path);
       if (!settled.ok) return err({ code: 'conflict' });
       if (settled.value.kind === 'anomaly') return ok('rejected');
       let changed = settled.value.kind === 'executed' || settled.value.kind === 'breached';
@@ -70,6 +82,12 @@ export async function applyTransferEvent(
             at,
           );
           if (!moved) return err({ code: 'conflict' });
+          await deps.audit.record(
+            context,
+            TransferReversalRecorded.entry(fresh.id as Id<'TransferExecution'>, {
+              after: { sellerId: fresh.sellerId as Id<'Seller'>, path },
+            }),
+          );
           await deps.outbox.append(context, [
             TransferChanged.record({
               aggregateId: fresh.id as Id<'TransferExecution'>,

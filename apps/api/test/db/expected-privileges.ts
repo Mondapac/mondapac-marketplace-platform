@@ -965,6 +965,22 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     },
     // The journal of payout money (accounting 1.2): added to and read only.
     'commission_payouts.payout_postings': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // What a payout went through (accounting 1.6): triggers write it, the application reads it.
+    'commission_payouts.payout_state_history': { table: ['SELECT'], columnUpdate: [] },
+    // The nightly money check (accounting 1.3): a run is added; a difference is added, and of it
+    // only when it was seen, or that it is gone, moves.
+    'commission_payouts.money_check_runs': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'commission_payouts.money_check_differences': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'close_reason',
+        'closed_at',
+        'closed_by',
+        'gone_at',
+        'last_day',
+        'last_found_at',
+      ],
+    },
     'commission_payouts.payout_schedule_cursors': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: [
@@ -3826,5 +3842,9 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // Exclusion constraints on `=` of ids (sellers tax registration periods; V2 records later).
     btree_gist: 'extensions',
   },
-  securityDefinerFunctions: {},
+  securityDefinerFunctions: {
+    'commission_payouts.payouts_write_history()':
+      'A trigger that records what a payout went through; the application must not be able to write it. ' +
+      'Decision: Ali (CTO) and Hassan (security), 2026-12-27, docs/design/data/commission-payouts.md 3.7.',
+  },
 };

@@ -20,13 +20,17 @@ const TRY_AGAIN = { code: 'commission-payouts.try-again' } as const;
 
 type Applied = Result<TransferEventOutcome, TransferEventFailure>;
 
-/** Runs `work` once for the delivery, in one unit. */
+/**
+ * Runs `work` once for the delivery, in one unit. Without a delivery (the nightly money check found
+ * the transfer) the journal itself is what keeps a second posting out.
+ */
 async function once(
   deps: PayoutDependencies,
   context: CallContext,
-  delivery: EventDelivery,
+  delivery: EventDelivery | null,
   work: () => Promise<Applied>,
 ): Promise<Applied> {
+  if (delivery === null) return deps.unitOfWork.run(context.market, work);
   const done = await deps.unitOfWork.runOnce<TransferEventOutcome, TransferEventFailure>(
     context.market,
     delivery,
@@ -163,13 +167,14 @@ async function postLate(
  * - Nothing was sent, or it is not known yet (refused, abandoned, reserved, sending): nothing to do.
  * - Executed, and the payout is `not-sent`: the transfer arrived late and is posted.
  * - Anything that does not agree (no such payout, another seller, amount or currency, a payout that
- *   was never sent): an alert, and nothing is posted.
+ *   was never sent): an alert, and nothing is posted. The money check, which comes without a
+ *   delivery, has its own alert: it is told `unchanged`.
  */
 export async function applyUnownedTransfer(
   deps: PayoutDependencies,
   context: CallContext,
   input: {
-    readonly delivery: EventDelivery;
+    readonly delivery: EventDelivery | null;
     readonly transferExecutionId: Id<'TransferExecution'>;
     readonly sellerId: unknown;
   },
@@ -184,7 +189,10 @@ export async function applyUnownedTransfer(
   if (transfer.state !== 'executed' && transfer.state !== 'failed') {
     return once(deps, context, delivery, () => Promise.resolve(ok('unchanged')));
   }
-  const unmatched = () => alertTransferUnmatched(deps, context, delivery, seller.value);
+  const unmatched = (): Promise<Applied> =>
+    delivery === null
+      ? Promise.resolve(ok('unchanged'))
+      : alertTransferUnmatched(deps, context, delivery, seller.value);
 
   const key = parseId<'Payout'>(transfer.instructionKey);
   if (!key.ok) return unmatched();

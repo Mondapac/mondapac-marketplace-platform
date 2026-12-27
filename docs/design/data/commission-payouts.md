@@ -64,7 +64,7 @@ ID-data C1 to C10, PRC-data P1, P5, P6, P7 and OD-data O1, O2, O3, O4, O5, O6, O
 
 | # | Convention |
 |---|---|
-| W1 | **Money** as OD-data O1 (`<name>_minor bigint`, one `currency char(3)` per row; children prove the currency by FK, O3). Journal amounts are `BETWEEN 1 AND 9007199254740991` (D 2.1: > 0); assessment and item amounts may be 0. `minimumAmountCap`, `receivableCap`, `recoveryWindowDays`, `heldFundsAlertDays`, `approvalValidityDays` are Market configuration: **no CHECK** (O13) |
+| W1 | **Money** as OD-data O1 (`<name>_minor bigint`, one `currency char(3)` per row; children prove the currency by FK, O3). Journal amounts are `BETWEEN 1 AND 9007199254740991` (D 2.1: > 0); assessment and item amounts may be 0. `minimumAmountCap`, `receivableCap`, `recoveryWindowDays`, `heldFundsAlertDays` are Market configuration: **no CHECK** (O13) |
 | W2 | **Code constants in CHECKs** (not Market values, so O13 does not forbid them): `MAX_COMMISSION_RATE = 0.30` (Ali PC) on rates and assessment rate copies; `MIN_HOLD_DAYS = 7`, `MAX_HOLD_DAYS = 60` (Ali PC) on terms and items. Lowering one later is a `NOT VALID` CHECK swap without `VALIDATE` (old rows stay legal history; 11.1 L12). A catalog test compares the CHECK text with the constants in `modules/commission-payouts/domain` |
 | W3 | **Rates** as O2: `numeric`, `scale(x) <= 6`. Compared numerically; FK equality on `numeric` is numeric (`0.150` = `0.15`) |
 | W4 | **V2 records** (rates, terms): a record row is never edited. `valid_to` and `ended_at` are written once (guard trigger; grant `UPDATE (valid_to, ended_at)` only). `valid_from >= submitted_at` (forward-only, VER-09) and `valid_to >= ended_at` (no retroactive end) are CHECKs; `submitted_at` and `ended_at` are the `Clock` instants of the unit, so the database proves "not in the past" relative to the unit's own clock reading. No overlap per series: `EXCLUDE USING gist` (`btree_gist` in schema `extensions`, PRC-data 8.3) over `tstzrange(valid_from, CASE WHEN valid_to IS NULL THEN NULL ELSE GREATEST(valid_from, valid_to) END, '[)')` (11.1 L11: `GREATEST(x, NULL)` is `x`, so the naive form gave an open record an empty range and accepted overlaps; measured and fixed) |
@@ -171,6 +171,35 @@ The journal of payout money, as built. One row is one balanced posting; there is
 - **Not a balance.** The sum of `receivable_minor` is only what payouts and late transfers did to the seller's debt. Refunds and disputes are not posted yet, so what a seller owes is `settlementOf` (D 4.11a), never this sum.
 - **Migration.** Fills the rows of stored payouts through the same guard: 34.6 s for 500,000 payouts (measured). Payout writes wait meanwhile and may hit the API's lock timeout, so run it while no payout run is due.
 
+### 3.3b `money_check_runs` and `money_check_differences` (accounting 1.3; D 4.9a; migration 20261225191200)
+
+**`money_check_runs`**: one row for each time a check looked at a day. PK `(market_id, id)`; `check_name`, `day` (Market-local), `day_from` and `day_to` (its two instants), `state` (`match`, `differences`, `not-run`), `reason_code`, `compared`, `found`, `truncated`, `started_at`, `finished_at`. A CHECK ties them: `match` has no difference, `not-run` has a reason and no numbers. Insert only, for the owner too. Index `(market_id, check_name, day, finished_at DESC)`. About 12 rows a night per Market, and up to 4 an hour while Stripe is silent.
+
+**`money_check_differences`**: PK `(market_id, id)`.
+
+| Column | Rule |
+|---|---|
+| `check_name`, `kind`, `subject_type` | Closed lists (CHECK); each kind says which sides it has and in what they differ (CHECK) |
+| `subject_ref`, `provider_ref` | Our id or Stripe's (format CHECK: no name, address or text fits) |
+| `seller_id`, `order_id` | From our own rows; identifiers, no FK |
+| `ours_minor`, `ours_currency`, `ours_state`, `stripe_minor`, `stripe_currency`, `stripe_state` | The two sides, amounts never below zero |
+| `first_day`, `last_day`, `found_at`, `last_found_at`, `gone_at` | When it was seen; `last_day` and `last_found_at` only move forward |
+| `closed_at`, `closed_by`, `close_reason` | All or none, set once; granted to the application in accounting 1.4 (3.3c) |
+
+- **The guards.** A row begins live (neither gone nor closed). Every change of what was found is refused, `gone_at` is set once, and nothing of the closing or `gone_at` changes once it is closed. DELETE and TRUNCATE are refused for the owner too.
+- **Two unique indexes**, both `NULLS NOT DISTINCT`: `..._found_key` over the subject, the kind and all values of the rows that are not gone (the same difference is one row: a live one until it is gone, and one that is back is a new row; a closed one for ever, so the same values stay silent after an admin closed them), and `..._live_key` over the subject and the kind of the live rows (neither gone nor closed). `..._market_id_last_found_at_live_idx` serves the nightly second look.
+- **Indexes for the day reads**, each built `CONCURRENTLY` in a migration of its own (20261225191210 to 191250): `payout_postings (market_id, posted_at, payout_id)`, `payments.fee_charges (market_id, provider_created_at, id)`, `payments.transfer_executions (market_id, executed_at, id) WHERE executed_at IS NOT NULL`, the unique `payments.transfer_executions (market_id, provider_transfer_ref) WHERE provider_transfer_ref IS NOT NULL` (one Stripe transfer, one row; the build fails if two rows share one, which is a fault to look at), `ordering.refunds (market_id, settled_at, id) WHERE state = 'succeeded'`. Confirmed orders already have theirs.
+- **Down** refuses once a difference is stored: what an admin decided about it is kept nowhere else. Without one it also drops the runs, the proof of which days agreed.
+
+### 3.3c The checks of our own books, and closing (accounting 1.4; D 4.9b; migration 20261225191300)
+
+No new table. The closed lists of 3.3b grow: `check_name` by `seller-ledger`, `store-credit` and `commission-rewards`; each has kinds and subjects of its own (CHECK, by check). For them `ours_` is the first book the check names and `stripe_` the second.
+
+- **Sides of a book check** (CHECK): both present, one currency, two different amounts (a `credit-journal` may have the same two: an entry without postings is wrong with zero on both sides), no state and no `provider_ref`. The kind fixes the subject type. They may be below zero, because a wrong book of ours can be; an amount of Stripe's never is.
+- **Closing:** `close_reason` is one of `books-corrected`, `stripe-corrected`, `money-recovered`, `expected`, `test-data`. The application may now UPDATE `closed_at`, `closed_by` and `close_reason`; the guard of 3.3b lets them be set once, all together, and the use case closes only a row that is neither gone nor closed.
+- **Index** `(market_id, found_at DESC, id DESC)` for the list of the page. The table is as new as accounting 1.3, so the CHECKs are validated at once and the index is built in the migration.
+- **Down** refuses once a row of a book check or a closed difference is stored.
+
 ### 3.4 `commission_assessments` (W2; D 2.1, 3.3, 4.3; TX-data 10.2; PD5)
 
 | Column | Type | Null | Notes |
@@ -252,7 +281,22 @@ Guard trigger (W6): transitions exactly as D 3.6, finals `paid`, `failed`, `not-
 
 **`payout_items`** (V4): PK `(market_id, payout_id, settlement_item_id)`; `seller_id`, `currency` proved by FK `(market_id, payout_id, seller_id, currency)` → `payouts` (measured: JPY item on an AUD payout `23503`); `amount_minor >= 1` (the item's amount when taken; equal to the item's frozen amount, repository test). The history of an item across voided and failed payouts stays here.
 
-**`payout_state_history`** (V4): `id`, `payout_id` FK, `from_state`, `to_state`, `actor_kind`, `actor_account_id` (O10), `code` (pattern), `version_after` with unique `(market_id, payout_id, version_after)`, `occurred_at`, `correlation_id`. System money movements are recorded here, not in the audit log (D 8).
+**`payout_state_history`** (as built: accounting 1.6, migration `20261225190800`; domain D 4.16). One row for each state a payout entered:
+
+| Column | Rule |
+|---|---|
+| `market_id`, `payout_id`, `version` | PK. The payout's version when it entered the state. A version without a row changed no state (the fence, the approval of a queued part) |
+| `seller_id`, `currency` | Of the payout: with the Market and the payout they are the FK to `payouts`, as for `payout_postings` |
+| `from_state`, `to_state` | `from_state` is NULL for the first state and for a backfilled step |
+| `actor_kind`, `actor_account_id` | `system`, or `admin` with the account for `awaiting-approval → approved` (O10); CHECK |
+| `code` | The payout's outcome code, only for `voided`, `not-sent`, `failed` (CHECK) |
+| `occurred_at` | The payout's own `state_changed_at` |
+| `backfilled` | Read from the stored payout by the migration, not recorded when it happened |
+
+- **Written by two triggers on `payouts`** (`payouts_write_history_insert`, `payouts_write_history_update`), whose function is `SECURITY DEFINER` with a fixed `search_path`: the application has `SELECT` only, so it can add, change or leave out no step. It is the only such function; Ali (CTO) and Hassan (security) decided it on 2026-12-27, because with an `INSERT` grant any code path could write a step by itself. Nobody may execute it (`REVOKE … FROM PUBLIC`): the triggers fire without that. There is no `correlation_id`: a trigger does not know it, and the logs of the run have it.
+- No UPDATE, DELETE or TRUNCATE, for the owner too. Read by key, in the order of `version`; no other index.
+- **Backfill** in the same transaction, under a lock that keeps payout writes out: the state a payout is in, the one it was made in, its approval and its sending. Steps whose time nobody kept are left out.
+- The down refuses once a step has been recorded. System money movements are recorded here, not in the audit log (D 8).
 
 Indexes: `payouts_market_id_open_idx (market_id, state, state_changed_at, id) WHERE state IN ('pending', 'awaiting-approval', 'approved', 'instructing')` (worker pass, approval list, `reconcile-instructions` with `transferSendTimeout` > payments' lease, Ali PC P-d); `payouts_market_id_seller_id_created_at_id_idx` (seller and admin lists, keyset).
 
@@ -553,7 +597,8 @@ Under platform.md 10.2: hand-written in each `migration.sql`, block `-- Grants (
 | `inbox` | `SELECT, INSERT` |
 | `commission_rate_series`, `payout_terms_series` | `SELECT, INSERT, UPDATE (version)` |
 | `commission_rate_records`, `payout_terms_records` | `SELECT, INSERT, UPDATE (valid_to, ended_at)` |
-| `journal_transactions`, `journal_entries`, `assessment_reversals`, `payout_items`, `payout_state_history`, `provider_fees`, `payout_statements`, `payout_statement_lines`, `payout_postings` | `SELECT, INSERT` |
+| `journal_transactions`, `journal_entries`, `assessment_reversals`, `payout_items`, `provider_fees`, `payout_statements`, `payout_statement_lines`, `payout_postings` | `SELECT, INSERT` |
+| `payout_state_history` | `SELECT` (written by triggers, 3.7) |
 | `commission_assessments` | `SELECT, INSERT, UPDATE (state, tax_rule_set_id, tax_rate, supplier_registered, legal_entity_registration_valid_from, tax_evaluated_at, commission_tax_minor, seller_share_minor, units_reversed, gross_reversed_minor, commission_reversed_minor, commission_tax_reversed_minor, seller_share_reversed_minor, version)` |
 | `settlement_items` | `SELECT, INSERT, UPDATE (amount_minor, state, anchor_at, eligible_at, hold_days_applied, terms_record_id, payout_id, version)` |
 | `payout_schedule_cursors` | `SELECT, INSERT, UPDATE (last_slot_at, next_slot_at, zone, updated_at, version)` |

@@ -20,6 +20,7 @@ import { formatMinor } from '../wallet/money.ts';
 import { ApproveDialog } from './approve-dialog.tsx';
 import { LateTransferNotice } from './late-transfer-notice.tsx';
 import { outcomeKeyOf } from './outcome.ts';
+import { PayoutHistory } from './payout-history.tsx';
 import { PayoutParts } from './payout-parts.tsx';
 import { StateBadge } from './state-badge.tsx';
 import {
@@ -88,6 +89,8 @@ export function PayoutDetailView({
     void refresh().then((ok) => setNotice(ok ? 'approved' : 'stale'));
   }
 
+  const adminName = (id: string, known: string | null) =>
+    id === accountId ? t('you') : (known ?? t('another-admin', { id: shortId(id) }));
   const outcomeKey = detail.outcomeCode === null ? null : outcomeKeyOf(detail.outcomeCode);
   const outcome =
     detail.outcomeCode === null
@@ -234,10 +237,7 @@ export function PayoutDetailView({
                   label: t('approval.by'),
                   value: (
                     <bdi title={approval.approvedBy}>
-                      {approval.approvedBy === accountId
-                        ? t('you')
-                        : (approval.approvedByName ??
-                          t('another-admin', { id: shortId(approval.approvedBy) }))}
+                      {adminName(approval.approvedBy, approval.approvedByName)}
                     </bdi>
                   ),
                 },
@@ -260,6 +260,9 @@ export function PayoutDetailView({
               ]}
             />
           )}
+          {detail.state === 'approved' ? (
+            <p className="text-sm text-fg-muted">{t('approval.lasts')}</p>
+          ) : null}
         </Card>
       </div>
       {detail.parts.length === 0 ? null : (
@@ -268,6 +271,9 @@ export function PayoutDetailView({
           <PayoutParts parts={detail.parts} currentId={detail.payoutId} />
         </Card>
       )}
+      <Card title={t('history.title')}>
+        <PayoutHistory steps={detail.history} zone={zone} adminName={adminName} outcome={outcome} />
+      </Card>
       <Card title={t('items.title')}>
         <p className="text-sm text-fg-muted">{t('items.note')}</p>
         {detail.items.length === 0 ? (

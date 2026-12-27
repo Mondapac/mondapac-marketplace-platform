@@ -283,6 +283,7 @@ describe('admin nav: daily work only', () => {
       'payouts',
       'payout-accounts',
       'disputes',
+      'money-checks',
       'store-credit',
       'membership-programs',
       'membership-plans',
@@ -374,6 +375,23 @@ describe('admin nav: Disputes', () => {
   it('is hidden without it, also with the decision key alone', () => {
     expect(ids([])).not.toContain('disputes');
     expect(ids(['commission-payouts.dispute.attribute'])).not.toContain('disputes');
+  });
+});
+
+describe('admin nav: Money checks', () => {
+  it('is there for commission-payouts.money-check.view, with the counter of open differences', () => {
+    expect(ids(['commission-payouts.money-check.view'])).toEqual([
+      'home',
+      'work-queue',
+      'money-checks',
+    ]);
+    expect(adminNav.items.find((item) => item.id === 'money-checks')).toMatchObject({
+      href: '/money-checks',
+      labelKey: 'nav.money-checks',
+      group: 'accounting',
+      badgeSource: 'money-checks',
+    });
+    expect(ids(['commission-payouts.money-check.close'])).not.toContain('money-checks');
   });
 });
 

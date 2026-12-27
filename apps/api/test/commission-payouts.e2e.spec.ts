@@ -28,6 +28,8 @@ import {
   COMMISSION_PAYOUTS_DISPUTE_VIEW,
   COMMISSION_PAYOUTS_RATE_EDIT,
   COMMISSION_PAYOUTS_PAYOUT_HOLD_PLACE,
+  COMMISSION_PAYOUTS_MONEY_CHECK_CLOSE,
+  COMMISSION_PAYOUTS_MONEY_CHECK_VIEW,
   COMMISSION_PAYOUTS_PAYOUT_APPROVE,
   COMMISSION_PAYOUTS_PAYOUT_HOLD_RELEASE,
   COMMISSION_PAYOUTS_PAYOUT_TERMS_EDIT,
@@ -146,6 +148,8 @@ it('maps every refusal code of the commission-payouts routes to its exact status
     'commission-payouts.payout.above-limit-not-allowed': 403,
     'commission-payouts.payout.account-not-ready': 409,
     'commission-payouts.search-unavailable': 503,
+    'commission-payouts.money-difference-not-found': 404,
+    'commission-payouts.money-difference.not-open': 409,
     'batch.too-large': 413,
     'second-factor.required': 403,
     'second-factor.enrolment-required': 403,
@@ -169,6 +173,8 @@ it('declares the payout terms view as unprotected and every change (the commissi
       COMMISSION_PAYOUTS_PAYOUT_APPROVE,
       COMMISSION_PAYOUTS_MARKET_COMMISSION_VIEW,
       COMMISSION_PAYOUTS_MARKET_COMMISSION_MANAGE,
+      COMMISSION_PAYOUTS_MONEY_CHECK_VIEW,
+      COMMISSION_PAYOUTS_MONEY_CHECK_CLOSE,
     ].map((p) => [p.key, p.scope, p.protected]),
   ).toEqual([
     ['commission-payouts.commission-rate.edit', 'platform', true],
@@ -182,6 +188,8 @@ it('declares the payout terms view as unprotected and every change (the commissi
     ['commission-payouts.payout.approve', 'platform', true],
     ['commission-payouts.market-commission.view', 'platform', false],
     ['commission-payouts.market-commission.manage', 'platform', true],
+    ['commission-payouts.money-check.view', 'platform', false],
+    ['commission-payouts.money-check.close', 'platform', true],
   ]);
   expect(COMMISSION_PAYOUTS_STEP_UP_ACTIONS).toEqual([
     {
@@ -213,6 +221,14 @@ it('declares the payout terms view as unprotected and every change (the commissi
       defaultRequired: true,
       locked: true,
       audience: 'admin',
+    },
+    {
+      key: 'commission-payouts.money-check.close',
+      defaultRequired: true,
+      locked: true,
+      audience: 'admin',
+      // The code is given for one difference.
+      subjectBound: true,
     },
     {
       key: 'commission-payouts.payout.approve',
@@ -1229,6 +1245,15 @@ describe.each(TEST_MARKETS)('commission and ledger over HTTP in market %s', (cod
         accountReadiness: 'ready',
         lastBankChangeAt: null,
         bankChangeKnown: false,
+        history: [
+          { state: 'awaiting-approval', at: START, admin: null, outcomeCode: null },
+          {
+            state: 'approved',
+            at: START,
+            admin: { accountId: ADMIN, name: 'Dana Ali' },
+            outcomeCode: null,
+          },
+        ],
         lateTransfer: null,
         split: { partNo: 1, partCount: 2, total: money(900000n) },
         parts: [
@@ -1265,6 +1290,10 @@ describe.each(TEST_MARKETS)('commission and ledger over HTTP in market %s', (cod
         accountReadiness: 'ready',
         lastBankChangeAt: null,
         bankChangeKnown: false,
+        history: [
+          { state: 'awaiting-approval', adminId: null, adminName: null, outcomeCode: null },
+          { state: 'approved', at: START.toString(), adminId: ADMIN, adminName: 'Dana Ali' },
+        ],
         lateTransfer: null,
         split: { partNo: 1, partCount: 2, total: { amountMinor: '900000', currency } },
         parts: [

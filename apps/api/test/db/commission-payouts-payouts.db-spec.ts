@@ -644,6 +644,93 @@ describe.each(TEST_MARKETS)('payouts in market %s (database)', (code) => {
     });
   });
 
+  // --- what a payout went through ---------------------------------------------------------------
+
+  describe('the history of a payout', () => {
+    const history = (payout: Payout, of = market) =>
+      value(of, () => payouts.listHistory(of, payout.id));
+    const at = (minutes: number) => T0.add({ minutes });
+    const step = (state: string, minutes: number, over: object = {}) => ({
+      state,
+      at: at(minutes),
+      admin: null,
+      code: null,
+      ...over,
+    });
+    const change = (from: Payout, to: Payout) =>
+      value(market, async () => {
+        expect(await payouts.change(market, from, to)).toBe(true);
+        return to;
+      });
+
+    it('records each state with its time, the admin who approved and why it ended', async () => {
+      const admin = ids.next<'Account'>();
+      const items = [item(9000n)];
+      const waiting = newPayout(ids.next<'Seller'>(), items, { mode: 'MANUAL' });
+      await store(waiting, items);
+      const approval = approve(waiting, 9000n, admin, at(1));
+      if (!approval.ok) throw new Error(approval.error.code);
+      const approved = await change(waiting, approval.value);
+      const sending = await change(
+        approved,
+        moveTo(approved, 'instructing', at(2), { instructingAt: at(2) }),
+      );
+      // The fence rewrites the row in the same state: that is not a step.
+      const fenced = await change(sending, {
+        ...sending,
+        abandonedAt: at(3),
+        version: sending.version + 1,
+      });
+      await change(fenced, moveTo(fenced, 'not-sent', at(4), { outcomeCode: 'payout-unwound' }));
+
+      expect(await history(waiting)).toEqual([
+        step('awaiting-approval', 0),
+        step('approved', 1, { admin }),
+        step('instructing', 2),
+        step('not-sent', 4, { code: 'payout-unwound' }),
+      ]);
+      expect(await history(waiting, other)).toEqual([]);
+      const { rows } = await sql.query(
+        `SELECT version, from_state, actor_kind, backfilled
+           FROM commission_payouts.payout_state_history WHERE payout_id = $1 ORDER BY version`,
+        [waiting.id],
+      );
+      expect(rows.map((row: Record<string, unknown>) => Object.values(row))).toEqual([
+        [1, null, 'system', false],
+        [2, 'awaiting-approval', 'admin', false],
+        [3, 'approved', 'system', false],
+        [5, 'instructing', 'system', false],
+      ]);
+      const fencedOf = (of = market) =>
+        value(of, () => payouts.listFenced(of, waiting.sellerId, 100));
+      const lost = { id: waiting.id, slotAt: waiting.slotAt, endedAt: at(4) };
+      expect(await fencedOf()).toEqual([{ ...lost, posted: false }]);
+      expect(await fencedOf(other)).toEqual([]);
+      const ended = (await value(market, () => payouts.find(market, waiting.id)))!;
+      await value(market, () => payouts.postLateTransfer(market, ended, randomUUID(), at(9)));
+      expect(await fencedOf()).toEqual([{ ...lost, posted: true }]);
+    });
+
+    it('is written by the database only: the application cannot add, change or remove a step', async () => {
+      const items = [item(9000n)];
+      const payout = newPayout(ids.next<'Seller'>(), items);
+      await store(payout, items);
+      const insert = `INSERT INTO commission_payouts.payout_state_history
+          (market_id, payout_id, version, tenant_id, seller_id, currency, to_state, actor_kind, occurred_at)
+        VALUES ('${market.marketId}', '${payout.id}', 9, 'default', '${payout.sellerId}', '${currency}', 'paid', 'system', now())`;
+      expect(await codeOf(sql.query(insert))).toBe(NO_PRIVILEGE);
+      for (const statement of [
+        `UPDATE commission_payouts.payout_state_history SET code = NULL WHERE payout_id = '${payout.id}'`,
+        `DELETE FROM commission_payouts.payout_state_history WHERE payout_id = '${payout.id}'`,
+        'TRUNCATE commission_payouts.payout_state_history',
+      ]) {
+        expect(await codeOf(sql.query(statement))).toBe(NO_PRIVILEGE);
+        expect(await codeOf(owner.query(statement))).toBe(RESTRICT);
+      }
+      expect(await history(payout)).toHaveLength(1);
+    });
+  });
+
   // --- the repository ---------------------------------------------------------------------------
 
   describe('the payout repository', () => {
