@@ -10,6 +10,7 @@ import type { HoldOwnCredit } from '../application/use-cases/hold-own-credit.use
 import type { OwnBalanceOf } from '../application/use-cases/own-balance-of.use-case';
 import type { OwnCreditMovements } from '../application/use-cases/own-credit-movements.use-case';
 import type { OwnPromoCreditSpent } from '../application/use-cases/own-promo-credit-spent.use-case';
+import type { OwnSpendConfirmLimit } from '../application/use-cases/own-spend-confirm-limit.use-case';
 import type { OwnSpendableCredit } from '../application/use-cases/own-spendable-credit.use-case';
 import type { PlaceHold } from '../application/use-cases/place-hold.use-case';
 import type { ReleaseHold } from '../application/use-cases/release-hold.use-case';
@@ -46,6 +47,7 @@ export class WalletFacadeImplementation implements WalletFacade {
     private readonly ownSpendable: OwnSpendableCredit,
     private readonly movements: OwnCreditMovements,
     private readonly promoSpent: OwnPromoCreditSpent,
+    private readonly confirmLimit: OwnSpendConfirmLimit,
   ) {}
 
   clawBackCredit(context: CallContext, request: ClawBackCreditRequest) {
@@ -70,6 +72,10 @@ export class WalletFacadeImplementation implements WalletFacade {
 
   ownSpendableCredit(context: CallContext) {
     return this.ownSpendable.execute(context, {});
+  }
+
+  ownSpendConfirmLimit(context: CallContext) {
+    return this.confirmLimit.execute(context, {});
   }
 
   ownCreditMovements(context: CallContext, page: CreditMovementsPage) {

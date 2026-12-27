@@ -138,6 +138,7 @@ export interface OrderingDependencies {
     | 'releaseHold'
     | 'returnCredit'
     | 'ownSpendableCredit'
+    | 'ownSpendConfirmLimit'
     | 'holdOwnCredit'
     | 'releaseOwnCredit'
   >;
