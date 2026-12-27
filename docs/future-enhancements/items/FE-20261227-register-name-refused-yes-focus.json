@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261227-register-name-refused-yes-focus",
+  "area": "seller",
+  "title": "رفتن فوکوس به خطا پس از رد شدن «Yes» در صفحهٔ نام ثبتی",
+  "desc": "در apps/seller/src/setup (use-step-save.ts و business-form.tsx)، اگر پاسخ «Yes» فقط با خطای فیلدها رد شود، فوکوس جایی نمی‌رود و کاربر صفحه‌خوان از خطا خبردار نمی‌شود. فوکوس به اولین فیلد خطادار برود، با تست. تست فوکوس برای حالت question-or-name هم وجود ندارد و همان‌جا اضافه شود.",
+  "src": "بازبینی رضا (UI/UX)، ثبت‌نام فروشنده PR 2614",
+  "date": "2026-12-27",
+  "trig": "PR بعدی در apps/seller/src/setup",
+  "prio": "پایین",
+  "status": "موکول"
+}
