@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
-// The two erasures `sellers` asks of other modules cannot be undone, and neither module can tell alone
+// The erasures `sellers` asks of other modules cannot be undone, and neither module can tell alone
 // whether the application was purged (sellers design 8.4; seller sign-up PR 0.6b, Hassan). These checks
 // read the sources, so a second caller fails here and the review sees it.
 
@@ -30,5 +30,13 @@ describe('who may erase what a seller left in another module', () => {
     expect(callers(/\baccessEraser\.erase\(/)).toEqual([
       'sellers/application/use-cases/erase-purged-seller-access.use-case.ts',
     ]);
+  });
+
+  it('is, for the lists of its people, the same handler', () => {
+    const handler = 'sellers/application/use-cases/erase-purged-seller-access.use-case.ts';
+    expect(callers(/\.eraseSeller\(/)).toEqual([handler]);
+    expect(readFileSync(path.join(MODULES, handler), 'utf8')).toMatch(
+      /isPurged\([\s\S]*\.eraseSeller\(/,
+    );
   });
 });

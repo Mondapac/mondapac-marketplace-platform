@@ -581,7 +581,7 @@ describe.each(TEST_MARKETS)('purge of abandoned applications in market %s (datab
         typeCode: 'simple',
         sellerSku,
         conditionCode: 'new',
-        description: {},
+        description: { [defaultLocale]: 'Canary condition' },
       });
       expect(created.status).toBe(201);
       return created.body as { productId: string; offerId: string; variantIds: string[] };
@@ -752,6 +752,56 @@ describe.each(TEST_MARKETS)('purge of abandoned applications in market %s (datab
     return counts;
   }
 
+  /** A saved filter and a column choice, of a list of the store and of one that names only the account. */
+  async function saveLists(sellerId: string, accountId: string) {
+    for (const [listKey, scope] of [
+      ['seller.catalog.products', sellerId],
+      ['seller.ordering.orders', null],
+    ]) {
+      const row = [v7(), code, listKey, accountId, scope, clock.now().toString()];
+      await owner.query(
+        `INSERT INTO lists.saved_filters
+           (id, market_id, tenant_id, list_key, owner_account_id, seller_id, visibility, name, payload, position, created_at, updated_at)
+         VALUES ($1, $2, 'default', $3, $4, $5, 'me', 'Canary filter', '{}', 1, $6, $6)`,
+        row,
+      );
+      await owner.query(
+        `INSERT INTO lists.column_preferences
+           (id, market_id, tenant_id, list_key, owner_account_id, seller_id, columns, created_at, updated_at)
+         VALUES ($1, $2, 'default', $3, $4, $5, '["name"]', $6, $6)`,
+        row,
+      );
+    }
+  }
+  const listRows = async (accountIds: readonly string[]) => {
+    const { rows } = await owner.query<{ n: number }>(
+      `SELECT (SELECT count(*)::int FROM lists.saved_filters WHERE owner_account_id = ANY($1::uuid[]))
+              + (SELECT count(*)::int FROM lists.column_preferences WHERE owner_account_id = ANY($1::uuid[])) AS n`,
+      [accountIds],
+    );
+    return rows[0]!.n;
+  };
+
+  /** The tables of `catalog` that still hold a text of {@link draftEverything}. */
+  async function catalogTextsOf(ids: readonly string[]): Promise<string[]> {
+    const { rows: tables } = await owner.query<{ name: string }>(
+      `SELECT table_name AS name FROM information_schema.tables
+        WHERE table_schema = 'catalog' AND table_type = 'BASE TABLE' ORDER BY 1`,
+    );
+    const { rows } = await owner.query<{ name: string }>(
+      tables
+        .map(
+          ({ name }) =>
+            `SELECT '${name}' AS name WHERE EXISTS (
+               SELECT 1 FROM catalog.${name} t
+                WHERE t::text ~* 'canary|sourdough|sku-1' AND t::text ~ $1)`,
+        )
+        .join(' UNION ALL '),
+      [ids.join('|')],
+    );
+    return rows.map((row) => row.name).sort();
+  }
+
   const clockDate = (days: number) =>
     clock
       .now()
@@ -787,10 +837,20 @@ describe.each(TEST_MARKETS)('purge of abandoned applications in market %s (datab
     'tax_registration_periods',
   ];
 
+  /** One more deleted Offer on a product: `$1` id, `$2` Market, `$3` seller, `$4` product. */
+  const newOffer = `INSERT INTO catalog.offers
+      (id, market_id, tenant_id, seller_id, product_id, seller_sku, condition_code, description, status,
+       off_sale_type_not_allowed, off_sale_product_retired, off_sale_product_not_listed,
+       off_sale_tag_suspended, off_sale_description_claim_text, off_sale_product_paused, listed,
+       deleted_at, version, created_at)
+    VALUES ($1, $2, 'default', $3, $4, 'LATE', 'new', '{}', 'deleted',
+            false, false, false, false, false, false, false, now(), 1, now())`;
+
   /** Tables whose rows of a purged seller stay, each for a reason the data design gives. */
   const LEFT_AFTER_A_PURGE = [
     'catalog.offers',
     'catalog.products',
+    'catalog.purged_sellers',
     'certification.purged_sellers',
     'legal.purged_sellers',
     'pricing.purged_sellers',
@@ -800,7 +860,15 @@ describe.each(TEST_MARKETS)('purge of abandoned applications in market %s (datab
   it('deletes everything of an application left with a changes request, in every module', async () => {
     const seller = await waitingSeller();
     const { sellerId, revisionId, slug, context, email } = seller;
-    const { productId } = await draftEverything(seller);
+    const { productId, offerId } = await draftEverything(seller);
+    expect(await catalogTextsOf([sellerId, productId, offerId])).toEqual(
+      expect.arrayContaining(['offer_history', 'offers', 'product_working_copies']),
+    );
+    const accountId = context.actor.kind === 'authenticated' ? context.actor.accountId : '';
+    // Another person's lists stay, also those that name no store.
+    const [otherSeller, otherAccount] = [v7(), v7()];
+    await saveLists(sellerId, accountId);
+    await saveLists(otherSeller, otherAccount);
     const certificateId = await draftCertificate(seller);
     const submissions = await reviewCertificate(sellerId, certificateId, 'changes-requested');
     expect(Object.values(await certificateRows(certificateId, submissions))).not.toContain(0);
@@ -874,6 +942,16 @@ describe.each(TEST_MARKETS)('purge of abandoned applications in market %s (datab
       [productId],
     );
     expect(shells).toEqual([{ status: 'discarded', deleted: true, content: 0 }]);
+    expect(await catalogTextsOf([sellerId, productId, offerId])).toEqual([]);
+    const { rows: offers } = await owner.query(
+      `SELECT seller_sku, description,
+              (SELECT count(*)::int FROM catalog.offer_history h WHERE h.offer_id = o.id) AS history
+         FROM catalog.offers o WHERE id = $1`,
+      [offerId],
+    );
+    expect(offers).toEqual([{ seller_sku: 'erased', description: {}, history: 0 }]);
+    expect(await listRows([accountId])).toBe(0);
+    expect(await listRows([otherAccount])).toBe(4);
     const { rows: marks } = await sql.query(
       `SELECT reason, access_erased_at IS NOT NULL AS erased FROM sellers.purged_applications
         WHERE market_id = $1 AND seller_id = $2`,
@@ -892,7 +970,7 @@ describe.each(TEST_MARKETS)('purge of abandoned applications in market %s (datab
     const causeEventId = v7();
     for (const again of [
       await app.get(PurgeSellerPrices).execute(system(), { sellerId, causeEventId }),
-      await app.get(PurgeSellerDrafts).execute(system(), { sellerId }),
+      await app.get(PurgeSellerDrafts).execute(system(), { sellerId, causeEventId }),
       await app.get(PurgeSellerCertificates).execute(system(), { sellerId, causeEventId }),
       await app.get(ErasePurgedSellerAcceptances).execute(system(), { sellerId }),
       await app.get(ErasePurgedSellerAccess).execute(system(), { sellerId }),
@@ -909,6 +987,10 @@ describe.each(TEST_MARKETS)('purge of abandoned applications in market %s (datab
         [v7(), code, sellerId],
       ),
     ).rejects.toMatchObject({ code: '23001' });
+    // So is an Offer.
+    await expect(sql.query(newOffer, [v7(), code, sellerId, productId])).rejects.toMatchObject({
+      code: '23001',
+    });
     // So is a certificate or a request for an issuer.
     for (const [table, columns, values] of [
       [
@@ -1011,6 +1093,7 @@ describe.each(TEST_MARKETS)('purge of abandoned applications in market %s (datab
     await approve(approved);
     const waiting = await waitingSeller();
     const draft = await waitingSeller();
+    await saveLists(approved.sellerId, approved.sellerId);
     expect((await app.get(MyFileWithdraw).execute(draft.context, {})).ok).toBe(true);
     const mark = (sellerId: string) =>
       `INSERT INTO sellers.purged_applications (seller_id, market_id, tenant_id, reason, purged_at)
@@ -1047,6 +1130,11 @@ describe.each(TEST_MARKETS)('purge of abandoned applications in market %s (datab
         [approved.sellerId],
       ),
     ).rejects.toMatchObject(refused);
+    for (const client of [sql, owner]) {
+      await expect(
+        client.query('DELETE FROM catalog.offer_history WHERE offer_id = $1', [offerId]),
+      ).rejects.toMatchObject(refused);
+    }
     // The rows of a submission, of its certificate and of a request, whatever they name.
     for (const [table, column] of [
       ['issuer_request_documents', 'seller_id'],
@@ -1076,6 +1164,7 @@ describe.each(TEST_MARKETS)('purge of abandoned applications in market %s (datab
       `UPDATE sellers.purged_applications SET reason = 'rejected'`,
       'DELETE FROM pricing.purged_sellers',
       'DELETE FROM certification.purged_sellers',
+      'DELETE FROM catalog.purged_sellers',
       'DELETE FROM legal.purged_sellers',
     ]) {
       await expect(sql.query(change)).rejects.toMatchObject({ code: '42501' });
@@ -1090,10 +1179,38 @@ describe.each(TEST_MARKETS)('purge of abandoned applications in market %s (datab
     expect(
       await app.get(PurgeSellerCertificates).execute(system(), { sellerId, causeEventId: v7() }),
     ).toEqual({ ok: true, value: { code: 'not-purged' } });
-    expect((await app.get(PurgeSellerDrafts).execute(system(), { sellerId })).ok).toBe(true);
+    expect(
+      (await app.get(PurgeSellerDrafts).execute(system(), { sellerId, causeEventId: v7() })).ok,
+    ).toBe(true);
     await app.get(ErasePurgedSellerAcceptances).execute(system(), { sellerId });
     await app.get(ErasePurgedSellerAccess).execute(system(), { sellerId });
     expect(await rowsOf(sellerId)).toEqual(rows);
+
+    // Catalog's own mark: refused while a product is a draft, and for an Offer that is not deleted, was
+    // ever submitted or published, or stands on a platform product.
+    const catalogMark = (id: string) =>
+      sql.query(
+        `INSERT INTO catalog.purged_sellers (seller_id, market_id, tenant_id, purged_at, cause_event_id)
+         VALUES ($1, $2, 'default', now(), $3)`,
+        [id, code, v7()],
+      );
+    await expect(catalogMark(sellerId)).rejects.toMatchObject(refused);
+    const { rows: own } = await owner.query<{ product_id: string }>(
+      'SELECT product_id FROM catalog.offers WHERE id = $1',
+      [offerId],
+    );
+    for (const change of ['submitted_at', 'first_published_at', null]) {
+      const other = v7();
+      const offer = v7();
+      await owner.query(newOffer, [offer, code, other, own[0]!.product_id]);
+      await owner.query(
+        change === null
+          ? `UPDATE catalog.offers SET status = 'draft', deleted_at = NULL WHERE id = $1`
+          : `UPDATE catalog.offers SET ${change} = now() WHERE id = $1`,
+        [offer],
+      );
+      await expect(catalogMark(other)).rejects.toMatchObject(refused);
+    }
 
     // Certification's own mark: refused once a certificate was approved, by its decision or its status.
     const certificationMark = (id: string) =>
@@ -1166,7 +1283,11 @@ describe.each(TEST_MARKETS)('purge of abandoned applications in market %s (datab
     ).toEqual({ ok: true, value: { code: 'beyond-draft' } });
   });
 
-  it.each(['seller_certifications', 'issuer_requests'])(
+  it.each([
+    'certification.seller_certifications',
+    'certification.issuer_requests',
+    'catalog.offers',
+  ])(
     'a new row of %s and the purge wait for each other, and none is left behind',
     async (table) => {
       const [first, second] = [
@@ -1174,20 +1295,27 @@ describe.each(TEST_MARKETS)('purge of abandoned applications in market %s (datab
         new Client({ connectionString: sellerPurgeTestDatabaseUrl() }),
       ];
       await Promise.all([first.connect(), second.connect()]);
+      const [schema] = table.split('.');
+      const { rows: products } = await owner.query<{ id: string }>(
+        'SELECT id FROM catalog.products WHERE market_id = $1 LIMIT 1',
+        [code],
+      );
       const [columns, values] =
-        table === 'issuer_requests'
+        table === 'certification.issuer_requests'
           ? ['typed_name_ciphertext, state', `'${ENVELOPE}', 'open'`]
           : ['status, status_changed_at, last_changed_at', `'draft', now(), now()`];
       const add = (client: Client, sellerId: string) =>
-        client.query(
-          `INSERT INTO certification.${table}
-             (id, market_id, tenant_id, seller_id, type_id, version, created_at, ${columns})
-           VALUES ($1, $2, 'default', $3, $4, 1, now(), ${values})`,
-          [v7(), code, sellerId, typeId],
-        );
+        table === 'catalog.offers'
+          ? client.query(newOffer, [v7(), code, sellerId, products[0]!.id])
+          : client.query(
+              `INSERT INTO ${table}
+                 (id, market_id, tenant_id, seller_id, type_id, version, created_at, ${columns})
+               VALUES ($1, $2, 'default', $3, $4, 1, now(), ${values})`,
+              [v7(), code, sellerId, typeId],
+            );
       const mark = (client: Client, sellerId: string) =>
         client.query(
-          `INSERT INTO certification.purged_sellers (seller_id, market_id, tenant_id, purged_at, cause_event_id)
+          `INSERT INTO ${schema}.purged_sellers (seller_id, market_id, tenant_id, purged_at, cause_event_id)
            VALUES ($1, $2, 'default', now(), $3)`,
           [sellerId, code, v7()],
         );
@@ -1207,7 +1335,7 @@ describe.each(TEST_MARKETS)('purge of abandoned applications in market %s (datab
       };
       try {
         const blocked = await waits(second);
-        // The row first: the mark waits for it, and the statement after the mark sees and deletes it.
+        // The row first: the mark waits for it, and the statement after the mark sees it.
         const early = v7();
         await first.query('BEGIN');
         await add(first, early);
@@ -1216,11 +1344,13 @@ describe.each(TEST_MARKETS)('purge of abandoned applications in market %s (datab
         await blocked();
         await first.query('COMMIT');
         await marked;
-        const deleted = await second.query(
-          `DELETE FROM certification.${table} WHERE market_id = $1 AND seller_id = $2`,
+        const seen = await second.query(
+          schema === 'catalog'
+            ? `UPDATE ${table} SET seller_sku = 'erased' WHERE market_id = $1 AND seller_id = $2`
+            : `DELETE FROM ${table} WHERE market_id = $1 AND seller_id = $2`,
           [code, early],
         );
-        expect(deleted.rowCount).toBe(1);
+        expect(seen.rowCount).toBe(1);
         await second.query('COMMIT');
 
         // The mark first: the row waits for it and is then refused.
@@ -1445,6 +1575,7 @@ describe.each(TEST_MARKETS)('purge of abandoned applications in market %s (datab
     await settle();
     const left = await rowsOf(sellerId);
     expect(Object.keys(left).filter((name) => !name.startsWith('identity.'))).toEqual([
+      'catalog.purged_sellers',
       'certification.purged_sellers',
       'legal.purged_sellers',
       'pricing.purged_sellers',
