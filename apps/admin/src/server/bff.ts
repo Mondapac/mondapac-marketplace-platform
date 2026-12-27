@@ -1919,6 +1919,11 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'reviews/admin/moderation/:id',
     // One seller payout (commission-payouts), read by the approve dialog.
     'commission-payouts/admin/payouts/:id',
+    // What each order gave one payout (a super list), its export and the payout's statement, both
+    // as files.
+    'commission-payouts/admin/payouts/:id/orders',
+    'commission-payouts/admin/payouts/:id/orders/export',
+    'commission-payouts/admin/payouts/:id/statement',
     // A seller's payout terms and holds (commission-payouts), read again after a change.
     'commission-payouts/admin/sellers/:id/payout-terms',
     'commission-payouts/admin/sellers/:id/payout-holds',
@@ -3546,6 +3551,17 @@ const LEDGER_FILTER_SHAPES: Readonly<Record<string, RegExp>> = {
   // The row amount in minor units.
   minAmount: /^[0-9]{1,15}$/,
   maxAmount: /^[0-9]{1,15}$/,
+};
+/** The orders of one payout: the view, the search, the filters and the sort. */
+const PAYOUT_ORDER_SHAPES: Readonly<Record<string, RegExp>> = {
+  view: /^(all|refunded|other)$/,
+  // `q` has no shape: the API refuses what is no reference or id, and never answers every order.
+  from: ISO_INSTANT,
+  to: ISO_INSTANT,
+  minAmount: /^[0-9]{1,15}$/,
+  maxAmount: /^[0-9]{1,15}$/,
+  sort: /^(paid|net|sales|commission|refunds)$/,
+  direction: /^(asc|desc)$/,
 };
 /** The filters of the seller page's payout holds list. */
 const HOLD_FILTER_SHAPES: Readonly<Record<string, RegExp>> = {
@@ -5190,6 +5206,19 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     sort: /^(created|amount|state-changed|slot)$/,
     direction: /^(asc|desc)$/,
   },
+  'commission-payouts/admin/payouts/:id/orders': {
+    ...PAYOUT_ORDER_SHAPES,
+    page: PAGE_NUMBER,
+    pageSize: /^([1-9][0-9]?|100)$/,
+    paging: /^(pages|prev-next)$/,
+  },
+  'commission-payouts/admin/payouts/:id/orders/export': {
+    ...PAYOUT_ORDER_SHAPES,
+    format: /^(csv|xlsx)$/,
+    columns: /^(paid|rate|other|order-id)(,(paid|rate|other|order-id)){0,3}$/,
+    ids: UUID_LIST_200,
+  },
+  'commission-payouts/admin/payouts/:id/statement': { format: /^(csv|xlsx)$/ },
   'commission-payouts/admin/sellers/:id/ledger': {
     ...LEDGER_FILTER_SHAPES,
     sort: /^(recorded|occurred|amount)$/,
@@ -5565,6 +5594,34 @@ const QUERY_KEYS_WITH_ID: Readonly<Record<string, readonly string[]>> = {
   // The studio version of a product photo, for the before and after view (photo studio 1d).
   'catalog/admin/products/:id/images/:id/thumb': ['version'],
   'catalog/admin/products/:id/images/:id/large': ['version'],
+  // The orders of one payout, their export and the payout's statement.
+  'commission-payouts/admin/payouts/:id/orders': [
+    'view',
+    'q',
+    'from',
+    'to',
+    'minAmount',
+    'maxAmount',
+    'sort',
+    'direction',
+    'page',
+    'pageSize',
+    'paging',
+  ],
+  'commission-payouts/admin/payouts/:id/orders/export': [
+    'format',
+    'columns',
+    'ids',
+    'view',
+    'q',
+    'from',
+    'to',
+    'minAmount',
+    'maxAmount',
+    'sort',
+    'direction',
+  ],
+  'commission-payouts/admin/payouts/:id/statement': ['format'],
   // The seller page's compact super lists (ledger 27, payout holds 28) and their exports.
   'commission-payouts/admin/sellers/:id/ledger': [
     'kind',
@@ -5787,6 +5844,7 @@ const QUERY_VALUE_MAX_FOR: Readonly<Record<string, number>> = {
   'certification/admin/issuer-requests/export:ids': 7400,
   'certification/admin/seller-certificates/export:ids': 7400,
   'commission-payouts/admin/sellers/:id/ledger/export:ids': 7400,
+  'commission-payouts/admin/payouts/:id/orders/export:ids': 7400,
   'commission-payouts/admin/sellers/:id/payout-holds/export:ids': 7400,
   'sellers/admin/:id/activity/export:ids': 7400,
   'payments/admin/connected-accounts/export:ids': 7400,
@@ -5954,6 +6012,8 @@ const STRICT_QUERY_TARGETS: ReadonlySet<string> = new Set([
   'blog/admin/taxonomy/tags/export',
   'catalog/admin/attributes/:id/changes/export',
   'catalog/admin/categories/:id/changes/export',
+  'commission-payouts/admin/payouts/:id/orders/export',
+  'commission-payouts/admin/payouts/:id/statement',
   'commission-payouts/admin/sellers/:id/ledger/export',
   'commission-payouts/admin/sellers/:id/payout-holds/export',
   'sellers/admin/:id/activity/export',

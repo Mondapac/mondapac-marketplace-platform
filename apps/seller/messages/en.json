@@ -6897,7 +6897,8 @@
         "for": "Actions for {name}",
         "copy-id": "Copy payout ID",
         "copied": "Payout ID copied",
-        "copy-failed": "Couldn't copy. Select the ID and copy it."
+        "copy-failed": "Couldn't copy. Select the ID and copy it.",
+        "open": "Open payout"
       },
       "bulk": {
         "button": "Bulk action",
@@ -6952,6 +6953,164 @@
         "title": "No payouts in this view",
         "body": "Payouts with this status appear here."
       }
+    },
+    "orders": {
+      "title": "Orders in this payout",
+      "no-access": "You don't have access to the orders of this payout.",
+      "loading": "Loading orders",
+      "tabs": "Order views",
+      "tab": {
+        "all": "All",
+        "refunded": "With refunds",
+        "other": "With other lines"
+      },
+      "order": "Order {id}",
+      "unknown": "Not known",
+      "rate-range": "{from} to {to}",
+      "with-other": "With other: {amount}",
+      "col": {
+        "order": "Order",
+        "sales": "Sales",
+        "delivery": "Delivery",
+        "commission": "Commission",
+        "rate": "Commission rate",
+        "refunds": "Refunds",
+        "net": "Net",
+        "other": "Other",
+        "paid": "Paid on",
+        "order-id": "Order ID"
+      },
+      "search": {
+        "label": "Search orders",
+        "placeholder": "Order reference or ID"
+      },
+      "chip-search": "Search: {text}",
+      "filter": {
+        "title": "Filter orders",
+        "name": {
+          "paid": "Paid on",
+          "minAmount": "Net at least",
+          "maxAmount": "Net at most"
+        }
+      },
+      "sort": {
+        "by": "Sort by",
+        "order": "Order",
+        "field": {
+          "paid": "Paid on",
+          "net": "Net",
+          "sales": "Sales",
+          "commission": "Commission",
+          "refunds": "Refunds"
+        },
+        "date": {
+          "first": "Newest first",
+          "second": "Oldest first"
+        },
+        "amount": {
+          "first": "Highest first",
+          "second": "Lowest first"
+        },
+        "charge": {
+          "first": "Largest first",
+          "second": "Smallest first"
+        }
+      },
+      "sorted": "Sorted by {field}, {order}",
+      "match": "{count, plural, one {# order matches} other {# orders match}}",
+      "range": "{from}–{to} of {total}",
+      "too-many": "More than {limit} orders match. Add a search or a filter to see the rest.",
+      "error": {
+        "unavailable": "The orders could not be loaded. Check your connection and try again.",
+        "refused": "The search or filter cannot be used. Type a whole order reference or ID, or change the filter."
+      },
+      "empty": {
+        "title": "No orders here",
+        "body": "No order of this payout is in this view.",
+        "no-match": "No orders match",
+        "no-match-help": "Change the search or the filters, or clear them."
+      },
+      "select": {
+        "page": "Select all orders on this page",
+        "page-short": "Select all on this page",
+        "row": "Select {name}"
+      },
+      "selection": {
+        "selected": "{count, plural, one {# order selected} other {# orders selected}}",
+        "all": "{count, plural, one {The # matching order is selected} other {All # matching orders are selected}}",
+        "all-open": "All matching orders are selected",
+        "select-all": "Select all {count, number} matching",
+        "select-all-open": "Select all matching",
+        "clear": "Clear selection"
+      },
+      "bulk": {
+        "button": "Bulk action",
+        "selected": "{count, plural, one {# order selected} other {# orders selected}}",
+        "all-open": "All matching orders selected",
+        "export": "Export…"
+      },
+      "actions": {
+        "header": "Actions",
+        "for": "Actions for {name}",
+        "open-order": "Open order"
+      },
+      "export": {
+        "title": "Export orders",
+        "body": "The file holds every order the current view, search and filters match, in the list’s order.",
+        "body-selected": "{count, plural, one {The file holds the selected order.} other {The file holds the # selected orders.}}",
+        "legend": "File format",
+        "csv": "CSV",
+        "csv-help": "Plain text. Opens in any spreadsheet or tool.",
+        "xlsx": "XLSX",
+        "xlsx-help": "An Excel workbook. Every cell is plain text, so nothing runs as a formula.",
+        "confirm": "Export",
+        "cancel": "Cancel",
+        "pending": "Preparing the file",
+        "done": "File downloaded",
+        "too-large": "More than {max} orders match. Narrow the filter and export again, or download the statement, which holds every order.",
+        "unavailable": "The file could not be made. Try again in a moment."
+      },
+      "totals": {
+        "title": "Totals of the whole payout",
+        "net": "Net of all orders",
+        "netted": "Kept against what you owed",
+        "transfer": "Transfer",
+        "without-parts": "{count, plural, one {# order shows only its net amount: its sales and charges are not in the sums above.} other {# orders show only their net amounts: their sales and charges are not in the sums above.}}"
+      }
+    },
+    "statement": {
+      "button": "Download statement",
+      "title": "Download statement",
+      "body": "One file with every order in this payout, the totals, what was kept and the amount transferred. It is not a tax invoice.",
+      "legend": "File format",
+      "csv": "CSV",
+      "csv-help": "Plain text. Opens in any spreadsheet or tool.",
+      "xlsx": "XLSX",
+      "xlsx-help": "An Excel workbook with the same rows.",
+      "confirm": "Download",
+      "cancel": "Cancel",
+      "pending": "Preparing the statement",
+      "done": "Statement downloaded",
+      "denied": "You don't have access to this statement.",
+      "failed": "The statement could not be made. Try again in a moment."
+    },
+    "detail": {
+      "page-title": "Payout",
+      "title": "Payout {id}",
+      "back": "Earnings",
+      "not-found-title": "Payout not found",
+      "not-found": "This payout is not in your list. Open it from your payout history.",
+      "unavailable": "The payout could not be loaded. Try again.",
+      "status": "Status",
+      "on": "Payout on",
+      "earned": "Earned",
+      "kept": "Kept against what you owed",
+      "transfer": "Transfer",
+      "orders": "Orders",
+      "part": "Part",
+      "part-of": "{no} of {count}",
+      "details": "Details",
+      "summary": "Summary"
     }
   },
   "settings": {

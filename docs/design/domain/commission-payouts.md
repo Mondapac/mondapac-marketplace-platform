@@ -337,6 +337,17 @@ At the seller's slot, the worker instructs a transfer only when, in addition to 
 - **It stops** when a hold is placed, an order changes, the limit or the payout account changes, or a part is not sent or fails: the parts not yet sent are voided, their orders are free again, and what is left is planned anew and always waits for an admin. A payout planned under a higher limit than today's is voided (`voided.limit-changed`) and planned again in parts.
 - **The seller** sees each transfer as a payout, the amount still to come and the true reason, `awaiting-approval`; never the limit or how the payout is cut.
 
+### 4.14 The orders of a payout and its statement (accounting 2.4, 2026-12-27)
+What each seller order gave a payout, for an admin and for the seller, on the payout's own page and as a file. It is worked out on every read (`domain/payout-breakdown.ts`); nothing new is stored and there is no migration.
+
+- **Which rows count.** `payout_items.amount` is what the payout took. The ledger of an order goes on afterwards (a refund, a dispute), and those rows belong to a later payout. So the rows counted are the ones that made the amount: whole moments of the ledger, oldest first, whose sum is the amount; the newest such moment up to the payout's creation, else the first after it. When no moment gives the amount, the net is shown and its parts are "Not known", never zero, and the totals say how many orders that is.
+- **Columns.** Sales; Delivery; Commission; Refunds (goods and delivery given back, less the commission returned); Other (disputes, cashback the seller funded, tax on the commission); Net. Net is the sum of the five. There is **no column for GST on the commission** until the tax adviser's written answer; such rows are inside Other.
+- **The rate** is the one stored with the order's ledger rows when it was paid, never today's (ADR-0077). Lines with several rates show a range.
+- **Size.** A payout can hold more than 10,000 orders. The ledger is read in chunks of 5,000 seller orders (the query parameter limit, 4.7); filter, sort and page are worked out in memory over the whole payout. The export of the list stops at 10,000 rows, the statement has no cap: one with orders missing would not add up.
+- **Who reads.** Admin: `payout.view`, any payout of the Market. Seller: `earnings.view`, its own payouts; another seller's, another Market's and a voided payout are the same not-found. A reference is shown, and can be searched, only to a reader who may see orders.
+- **The statement** (`payout-statement-<id>.csv` or `.xlsx`) is a plain list headed "Not a tax invoice". It is not the `PayoutStatement` document of 4.12, which stays gated on the tax adviser.
+- `items` in the admin's payout detail is kept for one release for panels of the old version, holds at most 100 rows and is deprecated.
+
 ## 5. Authorisation (ADR-0018, ID 5.2)
 
 ### 5.1 Permission catalogue (`modules/commission-payouts/contracts/permissions.ts`, registered with `registerPermissions('commission-payouts', CATALOGUE)` in `commission-payouts.module.ts`)

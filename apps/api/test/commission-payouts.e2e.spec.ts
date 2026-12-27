@@ -10,6 +10,13 @@ import { ListSellerPayoutHolds } from '../src/modules/commission-payouts/applica
 import { ApprovePayout } from '../src/modules/commission-payouts/application/use-cases/approve-payout.use-case';
 import { ListOwnPayoutHolds } from '../src/modules/commission-payouts/application/use-cases/list-own-payout-holds.use-case';
 import { ExportOwnPayouts } from '../src/modules/commission-payouts/application/use-cases/export-own-payouts.use-case';
+import { ListPayoutOrders } from '../src/modules/commission-payouts/application/use-cases/list-payout-orders.use-case';
+import { ExportPayoutOrders } from '../src/modules/commission-payouts/application/use-cases/export-payout-orders.use-case';
+import { DownloadPayoutStatement } from '../src/modules/commission-payouts/application/use-cases/download-payout-statement.use-case';
+import { ViewOwnPayout } from '../src/modules/commission-payouts/application/use-cases/view-own-payout.use-case';
+import { ListOwnPayoutOrders } from '../src/modules/commission-payouts/application/use-cases/list-own-payout-orders.use-case';
+import { ExportOwnPayoutOrders } from '../src/modules/commission-payouts/application/use-cases/export-own-payout-orders.use-case';
+import { DownloadOwnPayoutStatement } from '../src/modules/commission-payouts/application/use-cases/download-own-payout-statement.use-case';
 import { ListOwnPayouts } from '../src/modules/commission-payouts/application/use-cases/list-own-payouts.use-case';
 import { ListPayouts } from '../src/modules/commission-payouts/application/use-cases/list-payouts.use-case';
 import { ExportPayouts } from '../src/modules/commission-payouts/application/use-cases/export-payouts.use-case';
@@ -128,6 +135,7 @@ it('maps every refusal code of the commission-payouts routes to its exact status
     'commission-payouts.dispute.amount-out-of-range': 400,
     'commission-payouts.unavailable': 503,
     'commission-payouts.payout-not-found': 404,
+    'commission-payouts.payout-order-not-found': 404,
     'commission-payouts.payout.not-awaiting-approval': 409,
     'commission-payouts.payout.amount-changed': 409,
     'commission-payouts.payout.above-limit-reason-required': 409,
@@ -282,6 +290,20 @@ describe.each(TEST_MARKETS)('commission and ledger over HTTP in market %s', (cod
           .useValue(stub('own-payouts'))
           .overrideProvider(ExportOwnPayouts)
           .useValue(stub('export-own-payouts'))
+          .overrideProvider(ListPayoutOrders)
+          .useValue(stub('payout-orders'))
+          .overrideProvider(ExportPayoutOrders)
+          .useValue(stub('export-payout-orders'))
+          .overrideProvider(DownloadPayoutStatement)
+          .useValue(stub('payout-statement'))
+          .overrideProvider(ViewOwnPayout)
+          .useValue(stub('own-payout'))
+          .overrideProvider(ListOwnPayoutOrders)
+          .useValue(stub('own-payout-orders'))
+          .overrideProvider(ExportOwnPayoutOrders)
+          .useValue(stub('export-own-payout-orders'))
+          .overrideProvider(DownloadOwnPayoutStatement)
+          .useValue(stub('own-payout-statement'))
           .overrideProvider(ListOwnPayoutHolds)
           .useValue(stub('own-payout-holds')),
     }));
@@ -701,6 +723,109 @@ describe.each(TEST_MARKETS)('commission and ledger over HTTP in market %s', (cod
       { name: 'export-seller-ledger', input: { kind: 'sale', format: 'csv', sellerId: SELLER } },
       { name: 'export-seller-holds', input: { sellerId: SELLER } },
       { name: 'export-seller-ledger', input: { ids: 'x', sellerId: SELLER } },
+    ]);
+  });
+
+  it('serves the orders of one payout and its statement to an admin and to the seller', async () => {
+    await boot();
+    const PAYOUT = id<'Payout'>(0xa601);
+    const PART = id<'SellerOrder'>(0xa602);
+    const file = {
+      filename: 'payout-statement-0000a601-2026-11-03.csv',
+      contentType: 'text/csv; charset=utf-8',
+      chunks: ['\uFEFFPayout statement\r\n'],
+    };
+    const sums = {
+      sales: 16500n,
+      delivery: 1000n,
+      commission: -2250n,
+      refunds: -2250n,
+      other: 0n,
+      net: 13000n,
+    };
+    const page = {
+      currency,
+      items: [
+        {
+          sellerOrderId: PART,
+          orderId: id<'Order'>(0xa603),
+          reference: 'MP-7K3D-9QXA-1',
+          paidAt: START,
+          net: 13000n,
+          sums,
+          rate: { minBps: 1000, maxBps: 1500 },
+          actions: ['open-order'],
+        },
+        {
+          sellerOrderId: id<'SellerOrder'>(0xa604),
+          orderId: null,
+          reference: null,
+          paidAt: START,
+          net: 1n,
+          sums: null,
+          rate: null,
+          actions: [],
+        },
+      ],
+      totals: { ...sums, net: 13001n, withoutParts: 1 },
+      netted: 1n,
+      transfer: 13000n,
+      counts: { all: 2, refunded: 1, other: 0 },
+      total: 2,
+      page: 1,
+      pageSize: 25,
+      paging: 'pages',
+      hasNext: false,
+    };
+    for (const [panel, session, prefix] of [
+      ['admin', admin(), ''],
+      ['seller', seller(), 'own-'],
+    ] as const) {
+      calls.length = 0;
+      const base = `/commission-payouts/${panel}/payouts/${PAYOUT}`;
+      next = ok(page);
+      const listed = await call('get', panel, `${base}/orders?view=refunded&page=2`, session);
+      expect(listed.status).toBe(200);
+      expect(listed.headers['cache-control']).toBe('no-store');
+      expect(listed.body).toMatchObject({
+        items: [
+          {
+            reference: 'MP-7K3D-9QXA-1',
+            net: '13000',
+            parts: { sales: '16500', commission: '-2250' },
+            commissionRate: { minBps: 1000, maxBps: 1500 },
+          },
+          { reference: null, parts: null, commissionRate: null },
+        ],
+        totals: { net: '13001', withoutParts: 1 },
+        netted: '1',
+        transfer: '13000',
+      });
+      next = ok(file);
+      expect((await call('get', panel, `${base}/orders/export?ids=${PART}`, session)).status).toBe(
+        200,
+      );
+      const statement = await call('get', panel, `${base}/statement?format=csv`, session);
+      expect(statement.headers['content-disposition']).toContain(file.filename);
+      next = err({ code: 'commission-payouts.payout-not-found' });
+      expect((await call('get', panel, `${base}/orders`, session)).status).toBe(404);
+      expect(calls).toEqual([
+        { name: `${prefix}payout-orders`, input: { view: 'refunded', page: 2, payoutId: PAYOUT } },
+        { name: `export-${prefix}payout-orders`, input: { ids: PART, payoutId: PAYOUT } },
+        { name: `${prefix}payout-statement`, input: { format: 'csv', payoutId: PAYOUT } },
+        { name: `${prefix}payout-orders`, input: { payoutId: PAYOUT } },
+      ]);
+    }
+    // The routes beside it keep their names: neither is read as a payout id.
+    calls.length = 0;
+    next = err({ code: 'access.denied' });
+    await call('get', 'seller', '/commission-payouts/seller/payouts/next', seller());
+    await call('get', 'seller', '/commission-payouts/seller/payouts/export', seller());
+    await call('get', 'seller', `/commission-payouts/seller/payouts/${PAYOUT}`, seller());
+    expect(calls.map((made) => made.name)).toEqual([
+      'next-payout',
+      'export-own-payouts',
+      'own-payout',
     ]);
   });
 

@@ -1,9 +1,10 @@
 ---
 title: Earnings
 description: Follow your money from the sale to the payout.
-reviewed: 2026-12-26
+reviewed: 2026-12-27
 covers:
   - seller:/earnings
+  - seller:/earnings/payouts/[payoutId]
 sources:
   - apps/seller/messages/en.json#earnings
   - apps/seller/messages/en.json#payouts
@@ -36,6 +37,21 @@ A large payout can come in several transfers, one after the other, with your old
 - <i class="i-list-checks"></i> **Payout history:** what was sent and when.
 - <i class="i-receipt"></i> **Ledger:** every single movement, the newest first.
 
+## See which orders are in a payout
+
+Under **Payout history**, select the day of a payout. Its page shows the status, what you earned, what was kept against what you owed, and the amount that was sent. Below it is every order in the payout:
+
+| Column                          | What it is                                                                       |
+| ------------------------------- | -------------------------------------------------------------------------------- |
+| **Sales** and **Delivery**      | The goods, and the delivery fee when it is yours                                 |
+| **Commission** and its **rate** | What Mondapac kept, at the rate of the day the customer paid. A later change of your rate does not change it |
+| **Refunds**                     | What went back to the customer before this payout, less the commission returned  |
+| **Net**                         | What the order added to the payout                                               |
+
+**With other lines** shows the orders that also have a dispute, cashback you gave or tax on the commission. A refund made after the payout is not on this page: it is taken from a later payout.
+
+Select **Download statement** for one file with every order, the totals and the amount sent. It is a list for your own books, not a tax invoice.
+
 ## Read the ledger
 
 | Kind                                    | What it is                                                              | Your balance |
@@ -59,7 +75,7 @@ If refunds are larger than your sales, the balance goes below zero. The page the
 
 ## Give the numbers to your accountant
 
-Under **Payout history**, tick the payouts, or none for the whole list, then select **Bulk action** and **Export…**. Or invite your accountant to your team with the role **Bookkeeper**. See [Team and roles](/seller/settings/team/).
+Under **Payout history**, tick the payouts, or none for the whole list, then select **Bulk action** and **Export…**. For one payout with all its orders, open it and select **Download statement**. Or invite your accountant to your team with the role **Bookkeeper**. See [Team and roles](/seller/settings/team/).
 
 ## Example: one order of $100
 

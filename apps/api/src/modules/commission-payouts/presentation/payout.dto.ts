@@ -27,7 +27,7 @@ interface MoneyShape {
   readonly currency: string;
 }
 
-class MoneyBody {
+export class MoneyBody {
   @ApiProperty({ description: 'Minor units, as a string.' }) amountMinor!: string;
   @ApiProperty({ description: 'ISO 4217.' }) currency!: string;
 }
@@ -186,7 +186,13 @@ class PayoutLimitsBody {
 
 export class PayoutDetailBody extends PayoutRowBody {
   @ApiProperty({ type: PayoutApprovalBody, nullable: true }) approval!: PayoutApprovalBody | null;
-  @ApiProperty({ type: [PayoutItemBody] }) items!: PayoutItemBody[];
+  @ApiProperty({ description: 'The seller orders in the payout.' }) orderCount!: number;
+  @ApiProperty({
+    type: [PayoutItemBody],
+    deprecated: true,
+    description: 'The first 100 seller orders. Use GET payouts/{payoutId}/orders for all of them.',
+  })
+  items!: PayoutItemBody[];
   @ApiProperty({
     enum: ['ready', 'not-ready', 'unknown'],
     description: "From the seller's last payout evaluation.",
@@ -283,6 +289,7 @@ export const payoutDetailBody = (view: PayoutDetailView): PayoutDetailBody => ({
           approvedAt: instant(view.approval.approvedAt),
           approvedTransfer: money(view.approval.approvedTransfer),
         },
+  orderCount: view.orderCount,
   items: view.items.map((item) => ({
     sellerOrderId: item.sellerOrderId,
     orderId: item.orderId,
@@ -336,7 +343,7 @@ export class NextPayoutBody {
   blockReason!: string | null;
 }
 
-class OwnPayoutBody {
+export class OwnPayoutBody {
   @ApiProperty({ format: 'uuid' }) payoutId!: string;
   @ApiProperty({
     enum: ['scheduled', 'awaiting-approval', 'on-its-way', 'paid', 'not-sent', 'failed', 'settled'],
@@ -379,7 +386,7 @@ export const nextPayoutBody = (view: NextPayoutView): NextPayoutBody => ({
   blockReason: view.blockReason,
 });
 
-const ownPayoutBody = (view: OwnPayoutView): OwnPayoutBody => ({
+export const ownPayoutBody = (view: OwnPayoutView): OwnPayoutBody => ({
   payoutId: view.payoutId,
   status: view.status,
   gross: money(view.gross),

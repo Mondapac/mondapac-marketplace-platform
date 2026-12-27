@@ -89,6 +89,11 @@ import {
   type SellerPageListReader,
 } from '../application/ports/seller-page-list.reader';
 import { PrismaSellerPageListReader } from './prisma-seller-page-list.reader';
+import {
+  PAYOUT_ORDER_READER,
+  type PayoutOrderReader,
+} from '../application/ports/payout-order.reader';
+import { PrismaPayoutOrderReader } from './prisma-payout-order.reader';
 import { ConfigPayoutPolicy } from './config-payout-policy';
 import { PrismaPayoutCursorRepository } from './prisma-payout-cursor.repository';
 import { PrismaPayoutRepository } from './prisma-payout.repository';
@@ -221,6 +226,11 @@ export const commissionPayoutsProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): SellerPageListReader =>
       new PrismaSellerPageListReader(prisma),
+  },
+  {
+    provide: PAYOUT_ORDER_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): PayoutOrderReader => new PrismaPayoutOrderReader(prisma),
   },
   {
     provide: STORE_NAME_SEARCH,

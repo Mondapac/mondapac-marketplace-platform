@@ -43,6 +43,8 @@ const files = [
   ...readdirSync(path.join(src, 'payouts', 'holds'))
     .filter((name) => /\.tsx?$/.test(name) && !name.includes('.spec.'))
     .map((name) => path.join(src, 'payouts', 'holds', name)),
+  // The orders of one payout.
+  path.join(src, 'payouts', 'orders', 'payout-orders.tsx'),
   path.join(src, 'commission', 'ledger-card.tsx'),
   ...readdirSync(path.join(src, 'commission', 'ledger'))
     .filter((name) => /\.tsx?$/.test(name) && !name.includes('.spec.'))

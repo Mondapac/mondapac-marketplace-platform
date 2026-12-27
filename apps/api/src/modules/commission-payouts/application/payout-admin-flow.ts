@@ -93,6 +93,9 @@ export interface PayoutPartView {
   readonly aboveLimitReason: AboveLimitReason | null;
 }
 
+/** A payout can hold over 10,000 seller orders: the detail never carries them all. */
+export const PAYOUT_DETAIL_ITEMS = 100;
+
 export interface PayoutDetailView extends PayoutRowView {
   readonly approval: {
     readonly approvedBy: Id<'Account'>;
@@ -101,6 +104,12 @@ export interface PayoutDetailView extends PayoutRowView {
     readonly approvedAt: Temporal.Instant;
     readonly approvedTransfer: MoneyView;
   } | null;
+  /** The seller orders in the payout. */
+  readonly orderCount: number;
+  /**
+   * The first {@link PAYOUT_DETAIL_ITEMS} of them, for a panel older than the orders list
+   * (`payout-orders-flow`), which reads any number a page at a time.
+   */
   readonly items: readonly {
     readonly sellerOrderId: Id<'SellerOrder'>;
     /** The order and its reference; null when the admin may not see orders or they cannot be read. */
@@ -219,7 +228,8 @@ export async function viewPayout(
     { readOnly: true },
   );
   if (!found.ok) return found;
-  const { payout, items, parts, blockReason, evaluated, today } = found.value;
+  const { payout, parts, blockReason, evaluated, today } = found.value;
+  const items = found.value.items.slice(0, PAYOUT_DETAIL_ITEMS);
   const [names, bankChange, labels, admins] = await Promise.all([
     storeNames(deps, context, [payout]),
     deps.payments.lastAccountChange(context, payout.sellerId),
@@ -238,6 +248,7 @@ export async function viewPayout(
             approvedAt: payout.approval.approvedAt,
             approvedTransfer: moneyOf(payout.approval.approvedTransfer, currency),
           },
+    orderCount: found.value.items.length,
     items: items.map((item) => ({
       sellerOrderId: item.sellerOrderId,
       orderId: labels.sellerOrders.get(item.sellerOrderId)?.orderId ?? null,

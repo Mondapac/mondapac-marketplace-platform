@@ -26,7 +26,7 @@ interface Input {
 }
 
 /** The ids asked for, each once; null when the list is too long or holds anything but ids. */
-function idsOf<K extends string>(asked: unknown): readonly Id<K>[] | null {
+export function labelIdsOf<K extends string>(asked: unknown): readonly Id<K>[] | null {
   if (!Array.isArray(asked) || asked.length > MAX_ORDER_LABELS) return null;
   const ids = new Set<Id<K>>();
   for (const value of asked as readonly unknown[]) {
@@ -60,8 +60,8 @@ export class OrderLabelsQuery extends UseCase<Input, OrderLabelsAnswer, OrderLab
     input: Input,
   ): Promise<Result<OrderLabelsAnswer, OrderLabelsFailure>> {
     if (!isPlatformAdminActor(context.actor)) return err({ code: 'access.denied' });
-    const orderIds = idsOf<'Order'>(input?.orderIds);
-    const sellerOrderIds = idsOf<'SellerOrder'>(input?.sellerOrderIds);
+    const orderIds = labelIdsOf<'Order'>(input?.orderIds);
+    const sellerOrderIds = labelIdsOf<'SellerOrder'>(input?.sellerOrderIds);
     if (orderIds === null || sellerOrderIds === null) return err({ code: 'validation.failed' });
     if (orderIds.length + sellerOrderIds.length === 0) {
       return ok({ orders: new Map(), sellerOrders: new Map() });

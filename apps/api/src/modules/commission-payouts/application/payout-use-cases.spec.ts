@@ -1499,6 +1499,7 @@ describe.each([['AU'], ['ZZ']] as const)('payouts in market %s', (code) => {
         accountReadiness: 'ready',
         lastBankChangeAt: null,
         items: [{ sellerOrderId: ORDER_1, amount: { amountMinor: 20000n } }],
+        orderCount: 1,
       });
       expect(detail.limits).toEqual({
         perTransfer: { amountMinor: 500_000n, currency: fixture.currency },
@@ -1519,7 +1520,9 @@ describe.each([['AU'], ['ZZ']] as const)('payouts in market %s', (code) => {
       labels.onRead = admins.onRead = () => expect(unit.open).toBe(0);
       const waiting = must(await view(payoutId));
       expect(waiting.approval).toBeNull();
-      expect(waiting.items).toHaveLength(101);
+      // The answer names the first 100 orders; the orders list of the payout has them all.
+      expect(waiting.items).toHaveLength(100);
+      expect(waiting.orderCount).toBe(101);
       expect(waiting.items.every((i) => i.reference === null && i.orderId === null)).toBe(true);
       const order = id<'Order'>(0x101);
       for (const [n, sellerOrderId] of all.entries()) {
@@ -1539,7 +1542,7 @@ describe.each([['AU'], ['ZZ']] as const)('payouts in market %s', (code) => {
       admins.names.set(ADMIN, 'Dana Ali');
       const named = must(await view(payoutId));
       expect(named.approval).toMatchObject({ approvedByName: 'Dana Ali' });
-      expect(new Set(named.items.map((i) => i.reference)).size).toBe(101);
+      expect(new Set(named.items.map((i) => i.reference)).size).toBe(100);
       expect(named.items.every((i) => i.orderId === order)).toBe(true);
     });
 

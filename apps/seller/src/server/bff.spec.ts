@@ -1553,10 +1553,62 @@ describe('relay of the seller payout routes', () => {
     );
   });
 
+  it('relays the orders of a payout and its statement, and refuses a file asked for wrongly', async () => {
+    const send = async (path: string, method = 'GET') => {
+      const upstream = vi.fn<typeof fetch>(() => Promise.resolve(new Response('{}')));
+      const response = await relay(
+        config,
+        new Request(`http://seller.localhost:3001/api/${path}`, {
+          method,
+          headers: method === 'GET' ? { host: 'seller.localhost:3001' } : sameOrigin,
+          ...(method === 'GET' ? {} : { body: '{}' }),
+        }),
+        path.split('?')[0]!.split('/'),
+        upstream,
+      );
+      return { status: response.status, url: upstream.mock.calls[0]?.[0] };
+    };
+    const payout = `commission-payouts/seller/payouts/${ID}`;
+    const orders = `${payout}/orders`;
+    expect(
+      (
+        await send(
+          `${orders}?view=refunded&q=MP-7K3D&minAmount=5000&sort=net&direction=asc&page=2&pageSize=25&paging=pages&sellerId=x`,
+        )
+      ).url,
+    ).toBe(
+      `http://api.test/${orders}?view=refunded&q=MP-7K3D&minAmount=5000&sort=net&direction=asc&page=2&pageSize=25&paging=pages`,
+    );
+    // The list drops a value that is not its own shape.
+    expect((await send(`${orders}?view=lost&sort=secret`)).url).toBe(`http://api.test/${orders}`);
+    const ids = Array.from({ length: 200 }, () => ID).join(',');
+    expect((await send(`${orders}/export?format=xlsx&columns=rate,paid&ids=${ids}`)).url).toBe(
+      `http://api.test/${orders}/export?format=xlsx&columns=rate%2Cpaid&ids=${encodeURIComponent(ids)}`,
+    );
+    expect((await send(`${payout}/statement?format=csv`)).url).toBe(
+      `http://api.test/${payout}/statement?format=csv`,
+    );
+    // A file is never made for another question than the one asked.
+    for (const bad of [
+      `${orders}/export?format=xls`,
+      `${orders}/export?columns=secret`,
+      `${orders}/export?ids=${ids},${ID}`,
+      `${orders}/export?view=lost`,
+      `${orders}/export?minAmount=1.5`,
+      `${payout}/statement?format=pdf`,
+      `${payout}/statement?format=csv&format=xlsx`,
+    ]) {
+      expect(await send(bad), bad).toEqual({ status: 400, url: undefined });
+    }
+    expect((await send(`commission-payouts/seller/payouts/nope/orders`)).status).toBe(404);
+    expect((await send(orders, 'POST')).status).toBe(404);
+    expect((await send(`${payout}/statement`, 'POST')).status).toBe(404);
+  });
+
   it('does not relay the admin routes, a write or any other path under it', async () => {
     for (const path of [
       ['commission-payouts', 'admin', 'payouts'],
-      ['commission-payouts', 'seller', 'payouts', ID],
+      ['commission-payouts', 'seller', 'payouts', ID, 'items'],
       ['commission-payouts', 'seller', 'payouts', 'next', 'x'],
     ]) {
       const upstream = upstreamOk();

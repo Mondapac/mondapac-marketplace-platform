@@ -370,7 +370,6 @@ describe('Payouts list: money actions', () => {
   const detail = (over: Partial<PayoutDetail> = {}): PayoutDetail => ({
     ...row(),
     approval: null,
-    items: [],
     accountReadiness: 'ready',
     lastBankChangeAt: null,
     bankChangeKnown: true,

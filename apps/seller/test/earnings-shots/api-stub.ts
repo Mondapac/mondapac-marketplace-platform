@@ -66,9 +66,75 @@ export const emptyPage = {
   nextCursor: null,
 };
 
+const orderRow = (n: number) => {
+  const sales = 4200 + n * 1370;
+  const refunded = n % 6 === 3;
+  const commission = Math.round(sales * 0.15);
+  const refunds = refunded ? Math.round(sales * 0.4) : 0;
+  const other = n % 9 === 5 ? 250 : 0;
+  const unknown = n === 8;
+  return {
+    sellerOrderId: id(2000 + n),
+    orderId: id(3000 + n),
+    reference: unknown ? null : `MP-7K${n % 10}D-9QXA-${(n % 3) + 1}`,
+    paidAt: `2026-11-${String(28 - (n % 20)).padStart(2, '0')}T0${n % 10}:12:00Z`,
+    parts: unknown
+      ? null
+      : {
+          sales: String(sales),
+          delivery: n % 4 === 0 ? '0' : '990',
+          commission: String(-commission),
+          refunds: String(-refunds),
+          other: String(-other),
+        },
+    net: String(sales + (n % 4 === 0 ? 0 : 990) - commission - refunds - other),
+    commissionRate: unknown ? null : { minBps: n === 2 ? 750 : 1500, maxBps: 1500 },
+    actions: unknown ? [] : ['open-order'],
+  };
+};
+/** The orders of a payout: a page of 25 of 143, with refunds, another line and an unknown one. */
+export const payoutOrders = {
+  items: Array.from({ length: 25 }, (_, n) => orderRow(n)),
+  total: 143,
+  page: 1,
+  pageSize: 25,
+  paging: 'pages',
+  hasNext: true,
+  currency: 'AUD',
+  totals: {
+    sales: '412300',
+    delivery: '99000',
+    commission: '-61845',
+    refunds: '-18455',
+    other: '-1000',
+    net: '430000',
+    withoutParts: 1,
+  },
+  netted: '2000',
+  transfer: '428000',
+  counts: { all: 143, refunded: 12, other: 4 },
+};
+
+export const payout = {
+  payoutId: id(100),
+  status: 'paid',
+  gross: aud('430000'),
+  netted: aud('2000'),
+  transfer: aud('428000'),
+  slotAt: '2026-11-28T00:00:00Z',
+  createdAt: '2026-11-28T00:30:00Z',
+  updatedAt: '2026-11-28T05:00:00Z',
+  reason: null,
+  orderCount: 143,
+  part: null,
+};
+
 export function callApi(_method: string, path: string) {
   if (path.startsWith('commission-payouts/seller/payouts?')) {
     return Promise.resolve({ ok: true, status: 200, body: first });
+  }
+  if (/^commission-payouts\/seller\/payouts\/[0-9a-f-]+\/orders\?/.test(path)) {
+    return Promise.resolve({ ok: true, status: 200, body: payoutOrders });
   }
   return Promise.resolve({ ok: false, failure: { status: 404, code: 'not-found' } });
 }
