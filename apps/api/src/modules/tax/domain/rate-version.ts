@@ -234,6 +234,6 @@ export function stateOf(
 
 /** The subject of the two-step code of a change to one row at one version (ADR-0073 decision 10.1). */
 export const versionSubject = (version: {
-  readonly id: Id<'TaxStrategy' | 'TaxAdviserAnswer'>;
+  readonly id: Id<'TaxStrategy' | 'TaxAdviserAnswer' | 'TaxOwnRegistration'>;
   readonly version: number;
 }): string => `${version.id}:${version.version}`;

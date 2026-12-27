@@ -8,13 +8,14 @@ import type {
 } from '../contracts/tax.facade';
 import { computeLineTax, supplyRateFor } from '../domain/line-tax';
 import { isActingAsSession } from './acting-as';
+import { ownRegistrationAt } from './own-registration-flow';
 import { ratesInForce } from './rates-in-force';
 import type { TaxDependencies } from './tax-dependencies';
 
 // The tax of order lines under the Market's rates in force (the version that has started, else the
 // built-in rates of the Market file). Only checkout calls this, as the signed-in customer; the caller
 // freezes the answer on the order, so a later version or registration never touches a
-// placed order. Who is registered is read here, through `sellers`, outside the unit (ADR-0073 2.8).
+// placed order. Which seller is registered is read here, through `sellers`, outside the unit (ADR-0073 2.8).
 
 /** The supplier a caller named, or null when it is not one. */
 function parseSupplier(raw: unknown): TaxSupplier | null {
@@ -80,6 +81,8 @@ export async function calculateTax(
   const inForce = await ratesInForce(deps, context.market, settings, now);
   if (!inForce.ok) return inForce;
   const { versionId, rates } = inForce.value;
+  const own = await ownRegistrationAt(deps, context, now);
+  if (!own.ok) return own;
   return ok({
     strategyId: versionId,
     lines: lines.map(({ supplier, categoryCode, ...line }) =>
@@ -98,6 +101,7 @@ export async function calculateTax(
       ),
     ),
     registrations,
+    own: own.value,
   });
 }
 

@@ -113,7 +113,10 @@ export function readTermsForm(
   const side = (party: Party): CommissionReward => {
     const one = form[party];
     const bps = rateOf(one.percent);
-    if (one.rate && (bps === null || bps > (maxRateBps ?? 0))) {
+    if (one.rate && maxRateBps === null) {
+      // The normal rate cannot be read: no lower one can be judged, and none is published.
+      problems[`${party}.percent`] = 'rate-unavailable';
+    } else if (one.rate && (bps === null || bps > (maxRateBps ?? 0))) {
       problems[`${party}.percent`] = 'percent';
     }
     return {

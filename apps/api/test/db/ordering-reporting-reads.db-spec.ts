@@ -253,6 +253,8 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
       cancelledAt: null,
       version: 1,
       taxStrategyId: null,
+      platformRegistered: null,
+      platformRegistrationPeriodId: null,
       shipToSealed: null,
       sellerOrders: [
         {
