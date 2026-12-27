@@ -149,6 +149,17 @@
       }
     },
     {
+      "type": "payments.live-check.failed",
+      "owner": "payments",
+      "severity": "s3",
+      "targetType": "payments.connected-account",
+      "targetRequired": false,
+      "ip": false,
+      "payload": {
+        "reason": "enumOf(provider-unavailable)"
+      }
+    },
+    {
       "type": "payments.stripe-event.not-applied",
       "owner": "payments",
       "severity": "s2",
@@ -158,17 +169,6 @@
       "payload": {
         "kind": "enumOf(card-payment|dispute|transfer|payout-account)",
         "outcome": "enumOf(failed|rejected)"
-      }
-    },
-    {
-      "type": "payments.live-check.failed",
-      "owner": "payments",
-      "severity": "s3",
-      "targetType": "payments.connected-account",
-      "targetRequired": false,
-      "ip": false,
-      "payload": {
-        "reason": "enumOf(provider-unavailable)"
       }
     },
     {
