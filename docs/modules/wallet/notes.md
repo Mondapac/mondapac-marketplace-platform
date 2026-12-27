@@ -711,3 +711,31 @@ its expiry that the sweep has not closed yet is left out. The count carries no a
 - Fixed with it: a Status filter that the chosen tab does not hold made the API refuse the list (`outside-view`).
   The filter offers only the tab's statuses, and changing the tab drops a status the new one does not hold.
 - Not here: what the platform owes in credit, expiry totals and taking credit back (accounting PR 2.6).
+
+## The numbers of the wallet are admin settings (commission, payouts and money settings PR 6, 26 Dec 2026)
+
+Owner's request: the numbers are changed in the panel, not by a release. Seven values of the Market file (balance cap,
+promo expiry, the two caps of an admin, request expiry, "expiring soon", the confirmation limit) are now dated limits.
+Mechanism and reasons: ADR-0078. Not editable, on purpose: `minimumCardMinor` (the payment provider's limit) and
+`spendAtCheckout.enabled` (its own switch-on conditions).
+
+- **Tables.** `wallet.limit_versions`: one row per change, a chain per setting, never edited after its start, never deleted
+  (trigger). `wallet.limit_locks`: one row per Market that serialises the writes. The hard bounds, the 72 hours and the second
+  admin are in `domain/wallet-limits.ts` and in CHECKs; change both together, in a new migration.
+- **Reading.** Every flow asks `WalletLimitsReader.inForceAt(market, now)` in its own unit. No row: the file. A row outside
+  the bounds or a failed read throws, so no credit moves; there is no fallback.
+- **What waits.** Raising the balance cap, a cap of an admin or the confirmation limit, and any change of the promo expiry: 72 hours.
+  Raising a cap of an admin also needs a second Platform Administrator, because these two numbers decide when a credit needs
+  one; the 72 hours count from the approval. Both admins must have had the role for 3 days with two-step on, so one person
+  with a fresh second account cannot do it. Lowering, and the two display times, are at once.
+- **What a change does not touch.** The end date of credit already given, the expiry of a request already made, a balance
+  above a lower cap.
+- **Who hears of it.** Request, approval and cancel write an audit row, which is also a security event. Those three and the start send
+  `wallet.limit-changed.v1` (setting and news only, no amount); notifications tells every admin with `wallet.settings.view`.
+  The start has no request, so the job `wallet.announce-limits` finds it every 10 minutes and marks `announced_at`. The new
+  number counts from its start, whether or not the job ran. A start that nobody was told of for 7 days (the worker was down)
+  is no longer news and is not sent; the history shows it.
+- **Release.** API and worker nodes first, then the panel. Change no number until all of them run this version: an older node
+  reads the Market file.
+- **The page of a buyer** asks the confirmation limit through `ownSpendConfirmLimit`; checkout reads the same value.
+- The way back (`down.sql`) is refused once a change has started: it would bring back the numbers of the file unnoticed.

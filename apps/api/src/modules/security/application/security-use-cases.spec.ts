@@ -365,7 +365,7 @@ describe.each([['AU'], ['ZZ']] as const)('security alerts in market %s', (code) 
         expect.objectContaining({ to: 'hossein', channel: 'email', market: market.marketId }),
       ]);
       expect(messenger.sent[0]!.message.subject).toBe(
-        '[S1] Security alert: Several seller payout accounts changed within an hour',
+        '[S1] Security alert: Bank details changed on several seller accounts within an hour',
       );
       expect(messenger.sent[0]!.message.text).not.toContain(
         market.marketId === 'AU' ? '203.' : '203.',

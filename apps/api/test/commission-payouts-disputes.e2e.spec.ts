@@ -253,6 +253,7 @@ describe.each(TEST_MARKETS)('disputes over HTTP in market %s', (code) => {
     orderId: ORDER,
     orderReference: null,
     providerDisputeId: 'dp_1',
+    providerMode: 'test',
     amount: money(2000n),
     status: 'lost',
     inquiry: false,
@@ -454,6 +455,7 @@ describe.each(TEST_MARKETS)('disputes over HTTP in market %s', (code) => {
       disputeId: DISPUTE,
       orderReference: null,
       providerDisputeId: 'dp_1',
+      providerMode: 'test',
       bucket: 'decision-needed',
       needsReview: false,
       evidenceDueBy: null,
@@ -806,9 +808,7 @@ describe.each(TEST_MARKETS)('disputes over HTTP in market %s', (code) => {
       expect(
         await refused(call('post', 'admin', CLOSE, session, { ...reason, note: 'x' })),
       ).toEqual([400, 'validation.failed']);
-      for (const path of [CHECKS, `${CHECKS}/differences`]) {
-        expect((await call('get', 'admin', path, {})).status).toBe(401);
-      }
+      // Who may read is the use cases' own rule: their gate is tested in admin-money-check-flow.spec.
       expect(calls).toEqual([]);
       const closed = await call('post', 'admin', CLOSE, session, reason);
       expect([closed.status, closed.body]).toEqual([

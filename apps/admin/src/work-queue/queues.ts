@@ -53,7 +53,8 @@ export const ADMIN_QUEUES: readonly AdminQueue[] = [
   {
     key: 'commission-payouts.disputes-due',
     requires: 'commission-payouts.dispute.view',
-    href: '/disputes?view=needs-response',
+    // The deadline filter counts the same cases: due within 24 hours or past due.
+    href: '/disputes?view=needs-response&due=next-24-hours',
     signal: 'deadline',
   },
   {
@@ -169,7 +170,7 @@ export const ADMIN_QUEUES: readonly AdminQueue[] = [
   {
     key: 'payments.restricted-accounts',
     requires: 'payments.connected-account.view',
-    href: '/payout-accounts',
+    href: '/payout-accounts?status=restricted',
     signal: 'age',
   },
   {

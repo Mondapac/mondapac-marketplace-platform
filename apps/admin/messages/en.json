@@ -1,6 +1,7 @@
 {
   "inbox-badges": {
     "label": "{waiting} waiting for you{overdue, plural, =0 {} other {, # overdue}}",
+    "disputes": "{waiting, plural, one {# dispute} other {# disputes}} due within 24 hours{overdue, plural, =0 {} other {, # of them overdue}}",
     "queues": "{count, plural, one {# queue needs} other {# queues need}} action"
   },
   "panel": {
@@ -2105,7 +2106,7 @@
       },
       "payments": {
         "failed-webhooks": "Payment events not applied",
-        "restricted-accounts": "Payout accounts restricted"
+        "restricted-accounts": "Seller accounts restricted"
       },
       "sellers": {
         "applications": "Seller applications",
@@ -3424,7 +3425,7 @@
           "invoices": "Invoices",
           "shipments": "Shipments",
           "delivery-costs": "Deliveries",
-          "payout-account": "Payout account"
+          "payout-account": "Seller account"
         }
       }
     },
@@ -11387,7 +11388,8 @@
         "food": "Food & diet",
         "storefront": "Storefront",
         "buyers": "Buyer accounts",
-        "money": "Money & tax",
+        "money": "Money",
+        "law": "Law & tax",
         "marketing": "Marketing",
         "messages": "Messages",
         "ai": "AI",
@@ -11406,6 +11408,7 @@
         "wallet": "Customer wallet",
         "tax-settings": "Tax settings",
         "tax-rates": "Tax rates",
+        "law-rules": "Rules",
         "tax-answers": "Adviser answers",
         "refund-limits": "Seller refund limits",
         "admins": "Admins",
@@ -11441,6 +11444,7 @@
         "assistant": "Smart assistant,chat,buyer assistant",
         "seller-assistant": "seller assistant,AI,chat,price list,quota",
         "ship-to-retention": "Delivery address retention,privacy,personal data",
+        "wallet": "Store credit,gift credit,credit cap,balance cap,credit expiry,promotional credit",
         "refund-limits": "Seller refund caps,refund cap",
         "lists": "Lists,pagination,page numbers",
         "business-details": "Company,legal name,trading name,ABN,address,business address,footer,copyright",
@@ -11470,6 +11474,7 @@
         "mega-menu": "header, bar, navigation, topics, default menu",
         "tax-settings": "GST,ABN,BAS,invoice,accountant,tax,second admin",
         "tax-rates": "GST,tax rate,tax version",
+        "law-rules": "law,legal,tax invoice,tax year,GST evidence,retention,limits",
         "tax-answers": "GST,tax adviser,accountant,letter,question list"
       },
       "about": {
@@ -11482,8 +11487,9 @@
         "fleets": "How a fleet is picked for each order",
         "tax-settings": "What is open before real sales, and the tax settings",
         "tax-rates": "The tax rates in force, and the ones that start later",
+        "law-rules": "The numbers the law sets, and when a change of them starts",
         "tax-answers": "What the tax adviser confirmed, and what it opens",
-        "wallet": "Store credit for customers, on or off",
+        "wallet": "Store credit on or off, and its limits and times",
         "refund-limits": "How much a seller may refund in 24 hours",
         "promotions": "Discount switch, first-order discount and free delivery",
         "free-delivery-areas": "The order amount for free delivery in each area",
@@ -11768,6 +11774,8 @@
     },
     "view-only": {
       "title": "View only",
+      "title-partly": "Partly view only",
+      "body-partly": "Your role can change the limits and times on this page, but not the other settings. An admin who manages roles can give you access.",
       "body": "Your role can see these settings but not change them. An admin who manages roles can give you access."
     },
     "last-changed": {
@@ -15243,7 +15251,7 @@
       "title": "Seller accounts",
       "no-access": "You don't have access to seller accounts.",
       "no-access-title": "You don't have access to this page",
-      "not-found": "We couldn't find a connected account for this seller.",
+      "not-found": "We couldn't find an account for this seller.",
       "not-found-title": "Account not found",
       "back-home": "Back to dashboard",
       "tabs": "Seller accounts by status",
@@ -15273,7 +15281,7 @@
       "past-due": "Past due",
       "loading": "Loading seller accounts…",
       "error": {
-        "unavailable": "We couldn't load the connected accounts. Try again."
+        "unavailable": "We couldn't load the seller accounts. Try again."
       },
       "field": {
         "past-due": "Past due",
@@ -15287,12 +15295,12 @@
         "unknown": "Change"
       },
       "detail": {
-        "page-title": "Connected account",
+        "page-title": "Seller account",
         "title": "Account",
         "changes": "Change history",
         "no-changes": "No changes recorded.",
         "past-due": "Stripe is waiting for details that were due already. Payouts may stop until the seller adds them.",
-        "back": "Back to connected accounts",
+        "back": "Back to seller accounts",
         "past-due-title": "Requirements past due"
       },
       "list": {
@@ -17889,6 +17897,8 @@
       "campaign-budget-alert": "{alert, select, near_limit {A <strong>campaign</strong> has used 80% of its budget} used_up {A <strong>campaign</strong> has used its whole budget and its promotions are paused} other {A <strong>campaign</strong> needs your attention}}",
       "wallet-books-mismatch": "The daily check found {mismatches, plural, =0 {places} one {<strong># place</strong>} other {<strong># places</strong>}} where <strong>store credit records</strong> do not match. No money was moved. Ask a developer to look before you change the wallet",
       "mail-text-changed": "{action, select, reset {An <strong>email</strong> went back to its default text} all_reset {<strong>All edited emails</strong> went back to their default text} other {A new <strong>email text</strong> was published}}. The email sent to you says who did it. If nobody in your team meant it, check who can publish email texts",
+      "law-rule-risk": "{decision, select, cancelled {A change of a <strong>rule</strong> was cancelled before it started} other {A change of a <strong>rule</strong> that needs notice is scheduled}}: {rule, select, invoice_limits {the tax invoice limits} tax_year {the first month of the tax year} tax_status_evidence {how long GST evidence is kept} platform_discount_tax {GST when Mondapac pays a discount} other {a law or tax rule}}. Check that it is right",
+      "wallet-limit-changed": "<strong>Customer wallet</strong>: {news, select, waiting {a change needs a second admin} scheduled {a change is scheduled} changed {a limit or time changed} cancelled {a change was cancelled} started {a scheduled change is now in force} other {a limit or time changed}} ({setting, select, balance_cap {the most credit a customer can hold} promo_expiry_months {how long promotional credit lasts} admin_issue_cap {the most credit an admin gives alone} admin_daily_cap {the most credit an admin gives in a day} request_expiry_days {the time to decide a credit request} expiring_soon_days {when credit shows as expiring soon} spend_confirm_above {when a customer confirms spending credit} other {a limit or time}}). If nobody in your team meant it, open Customer wallet and look at its history",
       "email-code-cap": "{state, select, half {Half of this hour's <strong>log-in code emails</strong> are used. If the shop is not busy, someone may be asking for codes on purpose} most {80% of this hour's <strong>log-in code emails</strong> are used. If they run out, buyers cannot log in or sign up with an emailed code for up to an hour} reached {This hour's <strong>log-in code emails</strong> are used up. For up to an hour, buyers cannot log in or sign up with an emailed code. Passwords and other sign-in methods still work} popup {The <strong>sign-up popup</strong> used its share of this hour's code emails and sends no more for up to an hour. Log-in and checkout still send codes} other {Check the <strong>log-in code emails</strong>}}",
       "cancels-held": "{cause, select, store_hours {The <strong>opening hours</strong> of a store cannot be read, so its seller cannot accept orders} acceptance_rules {The <strong>order acceptance</strong> settings cannot be read, so sellers cannot accept orders} other {Sellers <strong>cannot accept orders</strong>}}. Unanswered orders are not cancelled until this is fixed. Ask a developer to look",
       "order-credit-stuck": "{step, select, payment {<strong>An order paid with store credit</strong> is not finished yet: the credit or the card payment could not be taken. We keep trying. Open the order to check it} other {The <strong>store credit part of a refund</strong> could not be given back yet, for example because the buyer closed their account. We keep trying. Open the order to see the refund}}",
@@ -17911,6 +17921,7 @@
       "offer-queue": "Offer review queue",
       "ai-models": "AI models",
       "languages": "Languages",
+      "rules": "Rules",
       "pages": "Pages",
       "phone-notifications": "Phone notifications",
       "campaigns": "Campaigns",
@@ -18186,6 +18197,10 @@
         },
         "tax-control": {
           "change": "change a tax control"
+        },
+        "law-rule": {
+          "schedule": "schedule this rule change",
+          "cancel": "cancel this rule change"
         }
       },
       "assistant": {
@@ -18234,6 +18249,11 @@
         "credit": {
           "issue": "issue store credit",
           "approve": "decide a credit request"
+        },
+        "limit": {
+          "change": "change this store credit limit or time",
+          "approve": "approve this change of a store credit limit or time",
+          "cancel": "cancel this change of a store credit limit or time"
         }
       },
       "ordering": {
@@ -18790,6 +18810,40 @@
       "approve-dialog": {},
       "reject-dialog": {},
       "notice": {}
+    },
+    "limits": {
+      "title": "Limits and times",
+      "description": "The numbers behind store credit in this Market. Some changes start 72 hours after they are confirmed, so there is time to cancel a mistake.",
+      "setting": {
+        "balance-cap": {
+          "name": "Most credit one customer can hold",
+          "help": "New credit that would go over it is refused. A customer who has more keeps it."
+        },
+        "promo-expiry-months": {
+          "name": "Promotional credit lasts",
+          "help": "For credit given after the change. Credit a customer already has keeps its date."
+        },
+        "admin-issue-cap": {
+          "name": "Most credit an admin gives alone, each time",
+          "help": "A larger credit needs a second admin. At zero, every credit does."
+        },
+        "admin-daily-cap": {
+          "name": "Most credit an admin gives alone, each day",
+          "help": "Anything over it that day needs a second admin."
+        },
+        "request-expiry-days": {
+          "name": "Time to decide a credit request",
+          "help": "After it, the request expires and no credit is given."
+        },
+        "expiring-soon-days": {
+          "name": "Show credit as expiring soon",
+          "help": "How long before the end a customer sees that credit is about to expire."
+        },
+        "spend-confirm-above": {
+          "name": "Confirm spending above",
+          "help": "A customer who spends more store credit than this in 24 hours confirms it with a code. At zero, every time. Counts only where customers can pay with store credit."
+        }
+      }
     }
   },
   "disputes": {
@@ -19470,22 +19524,22 @@
       "voided-hold": "Cancelled because a hold was placed.",
       "voided-amount-changed": "Cancelled because the amount changed.",
       "voided-access": "Cancelled because the seller can no longer be paid.",
-      "voided-account-not-ready": "Cancelled because the payout account was not ready.",
+      "voided-account-not-ready": "Cancelled because the seller account was not ready.",
       "voided-second-factor": "Cancelled because the owner's second step could not be confirmed.",
       "voided-limit-changed": "Cancelled because the limit per transfer changed. It is planned again.",
-      "voided-account-changed": "Cancelled because the payout account changed after the approval.",
+      "voided-account-changed": "Cancelled because the seller account changed after the approval.",
       "voided-split-stopped": "Cancelled because an earlier part was not sent. What is left is planned again.",
       "refused": "Refused by payments ({code})."
     },
     "account": {
-      "title": "Payout account and limits",
-      "readiness": "Payout account",
+      "title": "Seller account and limits",
+      "readiness": "Seller account",
       "ready": "Ready",
       "not-ready": "Not ready",
       "unknown": "Not checked yet",
       "bank-changed": "Bank account last changed",
       "bank-changed-none": "No change on record",
-      "bank-changed-unknown": "Not available. You may not have access to payout accounts.",
+      "bank-changed-unknown": "Not available. You may not have access to seller accounts.",
       "per-transfer": "Limit per transfer",
       "today": "Sent today",
       "today-value": "{total} of {level} alert level"
@@ -19524,13 +19578,13 @@
       "why": "Why it waits",
       "why-first-payout": "This is the seller's first payout",
       "why-terms": "The seller's terms ask for approval",
-      "account": "Payout account",
+      "account": "Seller account",
       "account-ready": "Ready",
       "account-not-ready": "Not ready",
       "account-unknown": "Not checked yet",
       "bank-changed": "Bank account last changed",
       "bank-changed-none": "No change on record",
-      "bank-changed-unknown": "Not available. You may not have access to payout accounts.",
+      "bank-changed-unknown": "Not available. You may not have access to seller accounts.",
       "gross": "Seller orders taken",
       "netted": "Kept against what the seller owes",
       "transfer": "Transfer",
@@ -19539,7 +19593,7 @@
       "limit": "Limit per transfer",
       "today": "Sent today",
       "today-value": "{total} of {level} alert level",
-      "not-ready": "The seller's payout account is not ready, so this payout cannot be sent. It cannot be approved now.",
+      "not-ready": "The seller account is not ready, so this payout cannot be sent. It cannot be approved now.",
       "above-limit": "This transfer is above the limit of {limit} per transfer. It is planned again in parts within minutes, then you can approve it.",
       "above-limit-parts": "{count, plural, one {One seller order is worth more than the limit of {limit} per transfer. An order is never split, so its part goes in one transfer above the limit. Check that order before you approve.} other {# seller orders are each worth more than the limit of {limit} per transfer. An order is never split, so each of these parts goes in one transfer above the limit. Check those orders before you approve.}}",
       "reason": {
@@ -19564,7 +19618,7 @@
         "not-found": "This payout no longer exists.",
         "reason-required": "A part is above the limit. Close and review again.",
         "above-limit-denied": "You may not send a transfer above the limit. Ask an admin who has that permission.",
-        "account-not-ready": "The seller's payout account is not ready, so this payout cannot be approved now.",
+        "account-not-ready": "The seller account is not ready, so this payout cannot be approved now.",
         "denied": "You cannot approve payouts. Your account may lack permission, or you may be acting as a seller.",
         "session": "Your session expired. Reload the page and try again.",
         "throttled": "Too many attempts. Wait a moment and try again.",
@@ -27080,7 +27134,7 @@
       "about": "For goods only. The tax on delivery is not included."
     },
     "error": {
-      "invalid": "The rates were refused. Check the fields and try again.",
+      "invalid": "The change was refused. Check the fields and try again.",
       "missing-category": "This draft has no rate for a new tax category. Edit it, then schedule it.",
       "start-invalid": "Choose a start day after today, within 10 years.",
       "changed": "The rates changed meanwhile. Nothing was saved. Look at them again before you confirm.",
@@ -27100,6 +27154,14 @@
       "second-admin-missing": "At least two Platform Administrators must count before a second admin can be required. An admin counts 3 days after getting the role, and needs two-step codes switched on.",
       "setting-changed": "Another admin changed this setting meanwhile. Nothing was saved. Look at it again.",
       "proposal-not-found": "This change no longer waits. Another admin approved, replaced or withdrew it.",
+      "values-unchanged": "These are already the values. Nothing was saved.",
+      "values-invalid": "The values were refused. Check them and try again.",
+      "start-notice": "This change now needs a later start. Go back and check it again.",
+      "rule-started": "This change has started, or starts within a minute, so it cannot be cancelled. Schedule another change instead.",
+      "rule-followed": "A later change follows this one. Cancel the later one first.",
+      "rule-change-not-found": "This change no longer exists.",
+      "second-admin-no-step": "A second admin is required for tax changes, and rules have no step for a second admin yet. While that is on, rules cannot be changed.",
+      "rule-cancel-notice": "Cancelling this change would take something away, and its start is too near for that. Schedule another change after it instead.",
       "answer-not-found": "This answer no longer exists.",
       "answer-changed": "Another admin recorded, discarded or withdrew this answer meanwhile. Nothing was saved.",
       "answer-prepared": "An answer to this topic is prepared already. Record it or discard it first.",
@@ -27522,13 +27584,6 @@
       "month": "Month",
       "quarter": "Quarter"
     },
-    "limits": {
-      "label": "Tax invoice limits",
-      "help": "Set by law, so they cannot be changed here.",
-      "none": "None are set for this Market.",
-      "required": "From {amount}, the buyer can ask for a tax invoice.",
-      "buyer": "From {amount}, the invoice names the buyer."
-    },
     "controls": {
       "title": "Protected settings",
       "about": "Each change needs a reason and a two-step code, and is saved on its own."
@@ -27601,6 +27656,168 @@
       "reason": "Reason:",
       "confirm": "Approve",
       "done": "The change is in force."
+    }
+  },
+  "law-rules": {
+    "title": "Rules",
+    "permission-view": "Law and tax rules: view",
+    "unavailable": "The rules could not be loaded. Try again.",
+    "reload-failed": "The page could not be read again. Reload it to see how it is now.",
+    "read-only": "You can see the rules. Changing them needs the permission to manage law and tax rules.",
+    "unreadable": "Not readable",
+    "unreadable-banner": "A rule in force cannot be read, so nothing uses it now. Schedule a change of that rule to correct it.",
+    "none": "No rule",
+    "starting": "Starting value",
+    "no-next": "None",
+    "from": "From {at}.",
+    "later": "{count, plural, one {# more change after it.} other {# more changes after it.}}",
+    "named": "{name}: {value}",
+    "days": "{count, plural, one {{number} day} other {{number} days}}",
+    "unknown-admin": "Unknown admin",
+    "by-at": "{name}, {at}",
+    "change-button": "Change",
+    "change-label": "Change {name}",
+    "actions-for": "Actions for {name}, {at}",
+    "history": "Changes",
+    "no-history": "No rule has been changed yet.",
+    "close": "Close",
+    "reload": "Show it as it is now",
+    "col": {
+      "rule": "Rule",
+      "in-force": "In force",
+      "since": "Since",
+      "next": "Next change",
+      "status": "Status",
+      "value": "Value",
+      "starts": "Starts",
+      "changed-by": "Changed by",
+      "actions": "Actions"
+    },
+    "state": {
+      "scheduled": "Scheduled",
+      "in-force": "In force",
+      "ended": "Ended",
+      "cancelled": "Cancelled"
+    },
+    "menu": {
+      "view": "View",
+      "cancel": "Cancel change…"
+    },
+    "rule": {
+      "invoice-limits": {
+        "name": "Tax invoice limits",
+        "about": "Order totals, with tax. Nothing uses them yet: tax invoices are not built.",
+        "effect": "Nothing uses these limits yet: tax invoices are not built.",
+        "too-early": "A higher invoice limit needs {days, plural, one {# day} other {# days}} of notice. The earliest it can start is {day}."
+      },
+      "tax-year": {
+        "name": "First month of the tax year",
+        "about": "Shown in Tax settings. The tax reports that will use it are not built yet.",
+        "effect": "Tax settings shows the new month. The tax reports that will use it are not built yet.",
+        "too-early": "This change needs {days, plural, one {# day} other {# days}} of notice. The earliest it can start is {day}."
+      },
+      "tax-status-evidence": {
+        "name": "How long GST evidence is kept",
+        "about": "Files sellers send as proof of their GST status, counted from the end of the period they prove.",
+        "effect": "A longer time keeps files that are not deleted yet.",
+        "effect-shorter": "From the start, files older than this are deleted for good. This cannot be undone.",
+        "too-early": "Keeping evidence for a shorter time needs {days, plural, one {# day} other {# days}} of notice. The earliest it can start is {day}."
+      },
+      "platform-discount-tax": {
+        "name": "GST when Mondapac pays a discount",
+        "about": "For discounts and coupons on goods where Mondapac pays all or part. It does not change discounts the seller pays, or delivery.",
+        "effect": "Orders placed after it starts use the new choice. Earlier orders keep their GST, also when they are refunded.",
+        "too-early": "This change needs {days, plural, one {# day} other {# days}} of notice, so that a mistake can be stopped before it affects orders. The earliest it can start is {day}."
+      }
+    },
+    "field": {
+      "requiredMinor": {
+        "name": "Tax invoice needed from",
+        "label": "Tax invoice needed from ({currency})",
+        "help": "From this order total, the buyer can ask for a tax invoice."
+      },
+      "buyerDetailsMinor": {
+        "name": "Buyer named from",
+        "label": "Buyer named from ({currency})",
+        "help": "From this order total, the invoice names the buyer."
+      },
+      "startMonth": {
+        "name": "First month",
+        "label": "First month",
+        "help": "The month the tax year starts in."
+      },
+      "retentionDays": {
+        "name": "Keep for",
+        "label": "Keep for (days)",
+        "help": "5 years is 1827 days, and 7 years is 2557 days."
+      },
+      "taxableAmount": {
+        "name": "GST on the seller's sale",
+        "label": "GST on the seller's sale",
+        "help": "The starting value is the tax adviser's answer. Change it only on written tax advice. Where prices include GST, the buyer pays the same either way.",
+        "option": {
+          "does-not-reduce": "On the price before Mondapac's discount",
+          "reduces": "On the price after Mondapac's discount"
+        },
+        "option-help": {
+          "does-not-reduce": "More GST for the seller to pay.",
+          "reduces": "Less GST for the seller to pay."
+        }
+      }
+    },
+    "month-required": "Choose a month",
+    "option-required": "Choose one of these.",
+    "value-invalid": "Enter a value from {min} to {max}.",
+    "value-order": "This cannot be less than \"{name}\".",
+    "day-required": "Choose the start day.",
+    "day-past": "Choose a day after today.",
+    "done-now": "{name}: the change is in force.",
+    "done-scheduled": "{name}: the change is scheduled.",
+    "change": {
+      "title": "Change {name}",
+      "check": "Check change",
+      "same": "These are already the values. Change at least one.",
+      "follows": "A change is already scheduled for {at}. This one starts after it.",
+      "start": "Start",
+      "start-day": "On a day",
+      "start-now": "As soon as I confirm it",
+      "day": "Start day",
+      "day-help": "It starts at 00:00, {place} time."
+    },
+    "review": {
+      "title": "Check the change: {name}",
+      "changes": "What changes",
+      "change": "{name}: from {from} to {to}.",
+      "change-option": "{name}: “{to}” instead of “{from}”.",
+      "first": "{name}: {to}. There was no rule before.",
+      "at-once": "As soon as you confirm",
+      "final-now": "It cannot be edited or cancelled. To correct it, schedule another change.",
+      "final-day": "After you schedule it, it cannot be edited. You can cancel it until one minute before it starts.",
+      "after-other": "Another change is scheduled first. The earliest this one can start is {day}.",
+      "use-earliest": "Start on {day}",
+      "reason-help": "Say why, for example which law or which letter of the tax adviser it follows. Do not write personal details.",
+      "code-note": "Next, you will be asked for your two-step code. It works for this change only.",
+      "back": "Back",
+      "confirm": "Schedule",
+      "confirm-now": "Change now",
+      "final-notice": "After you schedule it, it cannot be edited. Cancelling it would take something away too, so you can cancel it only until {days, plural, one {# day} other {# days}} before it starts."
+    },
+    "cancel": {
+      "title": "Cancel the change: {name}?",
+      "body": "This change would have started on {at}:",
+      "effect": "It will never start. What applies before it stays.",
+      "keep": "Keep change",
+      "confirm": "Cancel change",
+      "reason-help": "Say why it should not start. Do not write personal details.",
+      "done": "{name}: the change is cancelled."
+    },
+    "view": {
+      "scheduled": "Scheduled by",
+      "reason": "Reason",
+      "cancelled": "Cancelled by",
+      "cancel-reason": "Why it was cancelled",
+      "cancelling": "Cancelling",
+      "not-now": "Not possible now. A later change follows it, or its start is too near. Cancel the later change first, or schedule another change."
     }
   },
   "serviceAreas": {
@@ -30083,7 +30300,7 @@
       },
       "rule": {
         "admin-sign-in-after-failures": "Admin signed in after repeated failed attempts",
-        "payout-account-changes-burst": "Several seller payout accounts changed within an hour",
+        "payout-account-changes-burst": "Bank details changed on several seller accounts within an hour",
         "sign-in-failures-account": "Many failed sign-ins on one account",
         "sign-in-failures-ip": "Many failed sign-ins from one address",
         "admin-second-factor-failures": "Repeated wrong admin second-factor codes",
@@ -32402,7 +32619,7 @@
             "href": "/sellers/without-owner"
           },
           {
-            "label": "Payout accounts",
+            "label": "Seller accounts",
             "href": "/payout-accounts"
           }
         ]
@@ -32426,7 +32643,7 @@
             "href": "/sellers/without-owner"
           },
           {
-            "label": "Payout accounts",
+            "label": "Seller accounts",
             "href": "/payout-accounts"
           }
         ]
@@ -32448,7 +32665,7 @@
             "href": "/sellers/without-owner"
           },
           {
-            "label": "Payout accounts",
+            "label": "Seller accounts",
             "href": "/payout-accounts"
           }
         ]
@@ -32891,7 +33108,7 @@
       },
       "payout-accounts": {
         "title": "Seller accounts",
-        "about": "The Stripe payout accounts of the sellers. Read only.",
+        "about": "The Stripe accounts we pay the sellers through. Read only.",
         "good": ["Bank details live on Stripe; Mondapac never sees them."],
         "related": [
           {
@@ -33963,6 +34180,26 @@
           }
         ]
       },
+      "settings-tax-rules": {
+        "title": "Rules",
+        "about": "The numbers a law or your tax adviser sets for this Market, and every change with its start.",
+        "good": [
+          "A change starts on a day and is never edited. Until one minute before its start you can cancel it. If cancelling takes something away, it needs the same notice.",
+          "Raising an invoice limit needs 3 days' notice. Keeping GST evidence for a shorter time needs 30 days' notice.",
+          "The admins who can change rules get a notice when such a change is scheduled.",
+          "While a second admin is required for tax changes, rules cannot be changed."
+        ],
+        "related": [
+          {
+            "label": "Tax settings",
+            "href": "/settings/tax"
+          },
+          {
+            "label": "Tax rates",
+            "href": "/settings/tax/rates"
+          }
+        ]
+      },
       "settings-tax-answers": {
         "title": "Adviser answers",
         "about": "What the tax adviser answered on each topic, with the letter, and what each answer opens.",
@@ -34005,12 +34242,16 @@
           "A count that cannot be read is never shown as done.",
           "The two protected settings are changed with a reason and a two-step code.",
           "While a second admin is required, the admin who prepares a change cannot approve it.",
-          "Invoice limits come from the law and are only shown."
+          "Invoice limits and the first month of the tax year are on the Rules page."
         ],
         "related": [
           {
             "label": "Tax rates",
             "href": "/settings/tax/rates"
+          },
+          {
+            "label": "Rules",
+            "href": "/settings/tax/rules"
           },
           {
             "label": "Adviser answers",
@@ -34024,8 +34265,13 @@
       },
       "settings-wallet": {
         "title": "Customer wallet",
-        "about": "Controls store credit for every customer in this Market.",
-        "good": [],
+        "about": "Controls store credit for every customer in this Market: whether it can be used, and its limits and times.",
+        "good": [
+          "A higher limit, and any change of how long promotional credit lasts, starts 72 hours after it is confirmed. A lower limit is in force at once.",
+          "A higher limit for what an admin gives alone also needs a second Platform Administrator. The 72 hours start with that approval.",
+          "Every change needs a reason and a code from your authenticator app. All admins who can see this page get a notification.",
+          "Until a scheduled change starts, a Platform Administrator can cancel it: use View in its row."
+        ],
         "related": [
           {
             "label": "Store credit",
@@ -36151,7 +36397,9 @@
       "platform-import-finished": "A product import finished",
       "slider-alert": "A slider on the site needs attention",
       "campaign-budget-alert": "A campaign is near or at its budget",
-      "mail-text-changed": "The text of an email was changed"
+      "mail-text-changed": "The text of an email was changed",
+      "law-rule-risk": "A risky change of a law or tax rule was scheduled",
+      "wallet-limit-changed": "A store credit limit or time changed"
     }
   },
   "emergency-stop": {
@@ -43789,6 +44037,122 @@
         "body": "Free delivery is earned on the whole order, so the amount of the buyer’s area applies. You can still prepare the sellers.",
         "action": "Open amounts by area"
       }
+    }
+  },
+  "limits": {
+    "loading": "Loading the limits",
+    "load-failed": "The limits and times could not be loaded.",
+    "col": {
+      "setting": "Setting",
+      "now": "In force",
+      "since": "Since",
+      "next": "Next change",
+      "actions": "Actions"
+    },
+    "view-only": "Your role can see these limits and times but not change them.",
+    "moved-title": "This changed meanwhile",
+    "moved-body": "Another admin changed it, or the change has started. Nothing you typed here was saved. The table shows how it is now.",
+    "starting-value": "Starting value",
+    "none": "None",
+    "next": "{amount} from <when></when>",
+    "needs-approval": "Needs a second admin",
+    "change-button": "Change",
+    "change-of": "Change: {name}",
+    "pending-button": "View",
+    "pending-of": "View the next change: {name}",
+    "unit": {
+      "days": "{count, plural, one {# day} other {# days}}",
+      "months": "{count, plural, one {# month} other {# months}}",
+      "points": "{count, plural, one {# point} other {# points}}",
+      "count": "{count, number}"
+    },
+    "close": "Close",
+    "reload": "Load again",
+    "reason": "Reason",
+    "reason-help": "Other admins see it in the history.",
+    "reason-short": "Write at least {min} characters.",
+    "reason-long": "Write at most {max} characters.",
+    "code-note": "Next, a code from your authenticator app. It works for this change only.",
+    "change": {
+      "title": "Change: {name}",
+      "field": {
+        "money": "New amount ({currency})",
+        "days": "New number of days",
+        "months": "New number of months",
+        "points": "New number of points",
+        "bps": "New rate (%)",
+        "count": "New number"
+      },
+      "range": "From {min} to {max}.",
+      "amount": {
+        "required": "Enter the new value.",
+        "format": "Enter a number, for example 25.",
+        "range": "Enter a value from {min} to {max}.",
+        "unchanged": "This is the value in force. Enter another one.",
+        "currency": "The currency of this Market cannot be shown, so nothing can be changed."
+      },
+      "effect": {
+        "at-once": "This change is in force at once.",
+        "waits": "This change starts {hours} hours after you confirm it. Until then an admin who can change these can cancel it.",
+        "second-admin": "A second Platform Administrator has to approve this change. It starts {hours} hours after the approval."
+      },
+      "continue": "Continue",
+      "confirm": {
+        "at-once": "Change now",
+        "waits": "Schedule change",
+        "second-admin": "Ask for approval"
+      },
+      "done": {
+        "at-once": "Changed: {name}",
+        "waits": "Change scheduled: {name}",
+        "second-admin": "Waits for a second admin: {name}"
+      }
+    },
+    "pending": {
+      "title": "Next change: {name}",
+      "new": "New value",
+      "starts": "Starts",
+      "starts-after-approval": "{hours} hours after a second admin approves it",
+      "asked": "Asked for by",
+      "who-when": "{who}, {when}",
+      "approved": "Approved by",
+      "approve": "Approve",
+      "approve-done": "Approved: {name}",
+      "cancel": "Cancel this change",
+      "cancel-title": "Cancel the change: {name}?",
+      "cancel-body": "The value stays {amount}. To try again, an admin has to ask for a new change.",
+      "cancel-reason": "Reason for cancelling",
+      "cancel-done": "Change cancelled: {name}",
+      "back": "Back"
+    },
+    "history": {
+      "open": "View history",
+      "title": "History of limits and times",
+      "empty-body": "When an admin changes a limit or a time, the change shows up here.",
+      "approved": "Approved by {who}, {when}",
+      "starts": "Starts {when}",
+      "started": "In force from {when}",
+      "cancelled": "Cancelled by {who}, {when}. Reason: {reason}",
+      "state": {
+        "cancelled": "Cancelled",
+        "waiting": "Needs a second admin",
+        "scheduled": "Scheduled"
+      }
+    },
+    "error": {
+      "invalid": "The change was refused. Check the value and the reason, then try again.",
+      "changed": "Another admin changed this meanwhile. Nothing was saved. Load again to see it.",
+      "started": "This change has started, or starts within a minute, so it cannot be cancelled. Make a new change instead.",
+      "reload-failed": "The latest values could not be loaded. Nothing was saved. Try to load them again.",
+      "approver-unknown": "Who may approve this could not be checked just now, so it cannot be approved yet. Try again shortly.",
+      "second-admin-required": "You asked for this change, so another Platform Administrator has to approve it.",
+      "second-admin-waiting": "A second admin is needed. You or the admin who asked do not count yet: a Platform Administrator counts 3 days after getting the role, and needs two-step codes switched on.",
+      "second-admin-missing": "This change needs a second admin, and fewer than two Platform Administrators count. An admin counts 3 days after getting the role, and needs two-step codes switched on.",
+      "unavailable": "This is not available right now. Nothing was saved. Try again shortly.",
+      "denied": "Your role cannot do this.",
+      "throttled": "Too many attempts. Wait a moment and try again.",
+      "csrf": "Your session needs a refresh. Reload the page and try again.",
+      "unknown": "Something went wrong. Try again."
     }
   }
 }

@@ -1,6 +1,6 @@
 import { getTranslations } from 'next-intl/server';
-import { SettingsForm } from '../../../../src/wallet/settings-form.tsx';
-import { SETTINGS_MANAGE, SETTINGS_VIEW } from '../../../../src/wallet/types.ts';
+import { SettingsPanel } from '../../../../src/wallet/settings-panel.tsx';
+import { LIMITS_MANAGE, SETTINGS_MANAGE, SETTINGS_VIEW } from '../../../../src/wallet/types.ts';
 import { WalletPage } from '../../../../src/wallet/wallet-page.tsx';
 
 export async function generateMetadata() {
@@ -19,7 +19,11 @@ export default async function WalletSwitchPage() {
       permissionLabel={t('wallet.settings.permission-view')}
       stepUpNote
       body={(session, keys) => (
-        <SettingsForm canManage={keys.has(SETTINGS_MANAGE)} csrfToken={session.csrfToken} />
+        <SettingsPanel
+          canManage={keys.has(SETTINGS_MANAGE)}
+          canManageLimits={keys.has(LIMITS_MANAGE)}
+          csrfToken={session.csrfToken}
+        />
       )}
     />
   );

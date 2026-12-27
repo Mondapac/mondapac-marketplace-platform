@@ -368,8 +368,10 @@
     "whenSellerNotApproved": "allow"
   },
   { "name": "certification.platform-categories-retired", "rule": "system" },
+  { "name": "certification.purge-seller-certificates", "rule": "system" },
   { "name": "certification.seed-certification-issuers", "rule": "system" },
   { "name": "certification.seed-certification-types", "rule": "system" },
+  { "name": "certification.seller-draft-work", "rule": "system" },
   { "name": "certification.seller-valid-certificate-types", "rule": "anonymous" },
   { "name": "certification.seller-valid-certificate-types-system", "rule": "system" },
   { "name": "certification.sellers-of-issuer-system", "rule": "system" },
@@ -811,6 +813,7 @@
   { "name": "identity.seller-access-of", "rule": "anonymous" },
   { "name": "identity.seller-access-of-system", "rule": "system" },
   { "name": "identity.seller-last-activity", "rule": "system" },
+  { "name": "identity.seller-member-accounts", "rule": "system" },
   { "name": "identity.seller-sign-ups-started-since", "rule": "system" },
   { "name": "identity.send-credit-confirmation-mail", "rule": "system" },
   { "name": "identity.send-email-change-requested-mail", "rule": "system" },
@@ -1821,6 +1824,8 @@
   { "name": "settings.read-cart-mode", "rule": "anonymous" },
   { "name": "settings.read-food-data-settings", "rule": "anonymous" },
   { "name": "settings.read-food-data-settings-system", "rule": "system" },
+  { "name": "settings.read-law-rule", "rule": "anonymous" },
+  { "name": "settings.read-law-rule-system", "rule": "system" },
   {
     "name": "settings.read-list-paging",
     "rule": "own-resources",
@@ -1944,6 +1949,7 @@
   { "name": "tax.reverse-refund-tax-for-system", "rule": "system" },
   { "name": "wallet.admin-credits-by-id", "rule": "system" },
   { "name": "wallet.admin-credits-given", "rule": "system" },
+  { "name": "wallet.announce-wallet-limits", "rule": "system" },
   { "name": "wallet.balance-of", "rule": "system" },
   { "name": "wallet.capture-hold", "rule": "system" },
   { "name": "wallet.claw-back-credit", "rule": "system" },
@@ -1960,6 +1966,11 @@
   },
   {
     "name": "wallet.own-promo-credit-spent",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
+  {
+    "name": "wallet.own-spend-confirm-limit",
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"
   },

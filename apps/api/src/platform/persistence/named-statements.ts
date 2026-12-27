@@ -1210,7 +1210,13 @@ const LOCK_SERVICE_AREA_SET_TEXT = lockServiceAreaSetStatement(
 ).sql;
 
 /** The settings pages whose saves are serialised by `settings.lock-page`. */
-export const SETTINGS_LOCKED_PAGES = ['order-acceptance', 'reviews', 'agents', 'tax'] as const;
+export const SETTINGS_LOCKED_PAGES = [
+  'order-acceptance',
+  'reviews',
+  'agents',
+  'tax',
+  'law-rules',
+] as const;
 export type SettingsLockedPage = (typeof SETTINGS_LOCKED_PAGES)[number];
 
 /** The advisory-lock class of `settings.lock-page`. */

@@ -1046,7 +1046,7 @@ describe.each(TEST_MARKETS)('certification admin review in market %s (database)'
   });
 
   describe('constraints, triggers and grants of the new tables', () => {
-    it('keeps the three review tables insert-only: 42501 for the application, 23001 for the owner', async () => {
+    it('keeps the three review tables append-only for the application and the owner', async () => {
       const f = await fixture();
       const checkId = uuid7();
       await inUnit(() =>
@@ -1063,7 +1063,10 @@ describe.each(TEST_MARKETS)('certification admin review in market %s (database)'
         `UPDATE certification.submission_review_checks SET result = 'problem' WHERE id = $1`,
         `DELETE FROM certification.submission_review_checks WHERE id = $1`,
       ]) {
-        expect(await sqlState(sql, statement, [checkId])).toBe('42501');
+        // A DELETE is granted for a purged seller only: the trigger refuses it here (data design 10.4).
+        expect(await sqlState(sql, statement, [checkId])).toBe(
+          statement.startsWith('DELETE') ? '23001' : '42501',
+        );
         expect(await sqlState(owner, statement, [checkId])).toBe('23001');
       }
       for (const table of [
@@ -1102,7 +1105,9 @@ describe.each(TEST_MARKETS)('certification admin review in market %s (database)'
         `DELETE FROM certification.seller_issuer_confirmations WHERE submission_id = $1`,
       ];
       for (const statement of bySubmission) {
-        expect(await sqlState(sql, statement, [f.submissionId])).toBe('42501');
+        expect(await sqlState(sql, statement, [f.submissionId])).toBe(
+          statement.startsWith('DELETE') ? '23001' : '42501',
+        );
         expect(await sqlState(owner, statement, [f.submissionId])).toBe('23001');
       }
     });

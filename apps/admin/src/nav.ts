@@ -361,6 +361,8 @@ export const adminNav: NavConfig = {
       href: '/payouts',
       group: 'accounting',
       anyOf: ['commission-payouts.payout.view'],
+      // Payouts waiting for approval (work queue).
+      badgeSource: 'payouts',
     },
     {
       id: 'payout-accounts',
@@ -377,6 +379,8 @@ export const adminNav: NavConfig = {
       href: '/disputes',
       group: 'accounting',
       anyOf: ['commission-payouts.dispute.view'],
+      // Disputes with a reply due within 24 hours, or past due (work queue).
+      badgeSource: 'disputes',
     },
     {
       // Accounting 1.4: the nightly checks of the books; the badge counts the open differences.
@@ -395,6 +399,8 @@ export const adminNav: NavConfig = {
       href: '/store-credit',
       group: 'accounting',
       anyOf: ['wallet.credit.view'],
+      // Credit requests waiting for a second admin (work queue).
+      badgeSource: 'store-credit',
     },
     {
       id: 'membership-programs',

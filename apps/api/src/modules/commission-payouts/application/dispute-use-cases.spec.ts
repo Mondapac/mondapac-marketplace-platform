@@ -249,6 +249,7 @@ describe.each([['AU'], ['ZZ']] as const)('dispute effects in market %s', (code) 
       cursors,
       source,
       orders,
+      providerMode: 'test',
       sellerNames: names,
       orderLabels: labels,
       adminNames: admins,
@@ -906,11 +907,18 @@ describe.each([['AU'], ['ZZ']] as const)('dispute effects in market %s', (code) 
         ok: true,
         value: {
           providerDisputeId: 'dp_1',
+          providerMode: 'test',
           bucket: 'decision-needed',
           needsReview: false,
           outcome: 'lost',
         },
       });
+      // The mode comes from the deployment, not from the case.
+      expect(
+        await new ViewDispute(gate, { ...deps, providerMode: 'live' }).execute(admin, {
+          disputeId: DISPUTE,
+        }),
+      ).toMatchObject({ value: { providerMode: 'live' } });
       const rows = view.ok ? view.value.sellerOrders : [];
       const a = rows.find((r) => r.sellerOrderId === SO_A)!;
       const b = rows.find((r) => r.sellerOrderId === SO_B)!;

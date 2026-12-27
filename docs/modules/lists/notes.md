@@ -131,6 +131,12 @@ true`), `sort`, `direction`. Search text and the deep-link subject are never sav
   `commission-payouts.own-saved-filter.share` (the Seller Owner holds it with no seed change), no
   views (the status tabs are a filter). The seller panel still has to call these routes.
 
+## The purge of an abandoned seller application
+
+`SELLER_LIST_ERASER` deletes the saved filters and column choices of one seller: the rows of the store and, for
+account-scoped lists such as `seller.ordering.orders`, those of the accounts it is given. Its only caller is
+`sellers.erase-purged-access` (sellers design 8.4), before `identity` erases the accounts.
+
 ## Not here yet
 
 - The switch of the panels to the generic `/lists/*` routes.
