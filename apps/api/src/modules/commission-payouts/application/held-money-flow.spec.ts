@@ -1,4 +1,4 @@
-import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
+import { err, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id } from '@mondapac/shared-kernel';
 import {
   FixedClock,
