@@ -7,7 +7,6 @@ import {
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
-import type { MarketConfig } from '../../../platform/market-config/market-config';
 import type { ConnectionCheckOutcome } from '../../../platform/connections/connection-probe';
 import { ConnectionCatalogue } from '../../../platform/connections/connection-service';
 import type {

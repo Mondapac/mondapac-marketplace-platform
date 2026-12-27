@@ -32,7 +32,7 @@ const connectionsOf = (app: App | null | (() => App | null)): Connections => ({
     return {
       source: 'panel',
       revision: now.clientId,
-      values: new ConnectionValues({ [id!]: now.clientId, [secret!]: now.clientSecret }),
+      values: new ConnectionValues({ [id]: now.clientId, [secret]: now.clientSecret }),
     };
   },
 });
