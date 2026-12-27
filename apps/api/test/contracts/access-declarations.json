@@ -1631,12 +1631,12 @@
   { "name": "sellers.backfill-seller-files", "rule": "system" },
   { "name": "sellers.blog-access", "rule": "anonymous" },
   { "name": "sellers.blog-access-system", "rule": "system" },
+  { "name": "sellers.business-recheck", "rule": "system" },
   {
     "name": "sellers.buyer-pickup-address",
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"
   },
-  { "name": "sellers.business-recheck", "rule": "system" },
   { "name": "sellers.carrier-pickup", "rule": "system" },
   { "name": "sellers.close-decision", "rule": "system" },
   { "name": "sellers.create-seller-file", "rule": "system" },
