@@ -15062,14 +15062,15 @@
       "order": "Order",
       "seller": "Seller",
       "buyer": "Buyer",
-      "names-removed": "The names on this invoice were removed because the time the law requires us to keep them has ended.",
+      "names-removed": "The names on this document were removed because the time the law requires us to keep them has ended.",
       "with-notes-title": "Invoices and refunds",
       "note": {
         "tax-title": "Adjustment note",
         "plain-title": "Refund note",
         "number": "Note number",
         "invoice": "For invoice",
-        "explanation": "The items below were refunded. This note takes them off invoice {invoice}.",
+        "explanation": "The items below were refunded. This note lowers the total of invoice {invoice} by {amount}.",
+        "platform-paid": "Part that Mondapac had paid",
         "buyer-refunded": "Refunded to the buyer for these items",
         "delivery": "{amount} was also refunded for the delivery. Mondapac supplies the delivery, so it is not on this note."
       },
@@ -15088,7 +15089,7 @@
       "not-registered": "The seller was not registered for GST when this order was placed, so no GST was charged on these items.",
       "issued-by": "Issued by Mondapac on behalf of the seller.",
       "delivery": "The delivery ({amount}) is supplied by Mondapac and is not on this invoice.",
-      "buyer-withheld": "This invoice names the buyer. The name is hidden for your role."
+      "buyer-withheld": "The buyer's name is on this document, but it is hidden for your role."
     },
     "range": "{from} to {to} of {total}",
     "too-many": "Page numbers stop at the first {limit} orders. Narrow the filters to reach the rest, or switch List paging to Previous and next in Settings.",
@@ -32950,7 +32951,7 @@
         "good": [
           "Each seller has its own invoice and its own numbers.",
           "A seller that was not registered for GST gets an invoice without GST. It is never called a tax invoice.",
-          "An invoice never changes. Every refund of items gets a document of its own, after the invoice."
+          "An invoice never changes. Every refund of items gets a note of its own, after the invoice."
         ],
         "related": [
           {

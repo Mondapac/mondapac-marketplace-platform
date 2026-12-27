@@ -593,6 +593,7 @@ describe.each([
         shipping: null,
         state: 'succeeded',
         lossBearer: 'seller',
+        requestedAt: T0,
         lines: [
           { orderLineId: of!.id, quantity: units, unitsBefore: before, lineQuantity: 1, ...money },
         ],
@@ -700,6 +701,17 @@ describe.each([
       await planInvoices(deps, system, { orderId: order.id });
       expect((await issueNotes()).issued).toBe(0);
       await issue();
+      expect((await issueNotes()).issued).toBe(1);
+    });
+
+    it('finds the refund whose event was lost, up to two weeks back', async () => {
+      const order = await paid();
+      await issue();
+      const { id: refundId } = await refunded(order, whole);
+      notes.tasks.delete(refundId);
+      clock.set(T0.add({ hours: 14 * 24 + 1 }));
+      expect((await issueNotes()).issued).toBe(0);
+      clock.set(T0.add({ hours: 14 * 24 }));
       expect((await issueNotes()).issued).toBe(1);
     });
 

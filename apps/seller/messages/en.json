@@ -4803,14 +4803,15 @@
       "order": "Order",
       "seller": "Seller",
       "buyer": "Buyer",
-      "names-removed": "The names on this invoice were removed because the time the law requires us to keep them has ended.",
+      "names-removed": "The names on this document were removed because the time the law requires us to keep them has ended.",
       "with-notes-title": "Invoice and refunds",
       "note": {
         "tax-title": "Adjustment note",
         "plain-title": "Refund note",
         "number": "Note number",
         "invoice": "For invoice",
-        "explanation": "The items below were refunded. This note takes them off invoice {invoice}.",
+        "explanation": "The items below were refunded. This note lowers the total of invoice {invoice} by {amount}.",
+        "platform-paid": "Part that Mondapac had paid",
         "buyer-refunded": "Refunded to the buyer for these items",
         "delivery": "{amount} was also refunded for the delivery. Mondapac supplies the delivery, so it is not on this note."
       },
@@ -7917,7 +7918,7 @@
         "good": [
           "The buyer has this invoice in their account. Their copy can also show their name.",
           "The delivery is not in the sums: Mondapac supplies it.",
-          "An invoice never changes. Every refund of items gets a document of its own, after the invoice."
+          "An invoice never changes. Every refund of items gets a note of its own, after the invoice."
         ],
         "related": [
           {

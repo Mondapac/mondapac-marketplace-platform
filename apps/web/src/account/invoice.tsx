@@ -31,7 +31,12 @@ export function OrderInvoices({
   const count = invoices?.length ?? 1;
   const refunded = invoices?.some((invoice) => invoice.notes.length > 0) ?? false;
   return (
-    <AccountFrame title={t('title', { count, reference: ltr(reference, locale) })}>
+    <AccountFrame
+      title={t(refunded ? 'title-with-notes' : 'title', {
+        count,
+        reference: ltr(reference, locale),
+      })}
+    >
       <div className="ac-acts">
         <Link className="btn ghost" href={`/account/orders/${orderId}`}>
           {t('back')}
@@ -270,7 +275,7 @@ function NotePaper({ invoice, note }: { readonly invoice: Invoice; readonly note
       about={invoice}
       invoice={invoice}
     >
-      <p>{t('note.explanation', { invoice: invoice.documentNumber })}</p>
+      <p>{t('note.explanation', { invoice: invoice.documentNumber, amount: money(note.total) })}</p>
       <div className="inv-scroll">
         <table>
           <thead>
@@ -321,7 +326,7 @@ function NotePaper({ invoice, note }: { readonly invoice: Invoice; readonly note
         ) : null}
         {isPositive(note.platformPaid) ? (
           <>
-            <dt>{t('platform-paid')}</dt>
+            <dt>{t('note.platform-paid')}</dt>
             <dd>{less(note.platformPaid)}</dd>
             <dt className="tot">{t('note.buyer-refunded')}</dt>
             <dd className="tot">{money(note.buyerRefunded)}</dd>

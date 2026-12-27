@@ -87,6 +87,6 @@ it('shows the note of a refund after the invoice, under a title of the page', ()
   const [first, second] = screen.getAllByRole('article');
   expect(first!.textContent).toContain('Tax invoice');
   expect(second!.textContent).toContain('Adjustment note');
-  expect(second!.textContent).toContain('takes them off invoice INV-000012');
-  expect(second!.textContent).not.toContain('Paid by Mondapac');
+  expect(second!.textContent).toContain('lowers the total of invoice INV-000012 by $33.00');
+  expect(second!.textContent).not.toContain('Part that Mondapac had paid');
 });

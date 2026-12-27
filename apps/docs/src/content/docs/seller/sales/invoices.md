@@ -39,11 +39,12 @@ For big orders the law asks for the customer's name. It is on the customer's cop
 
 ## Refunds
 
-An invoice never changes. When items of the order are refunded, Mondapac issues a second document in your name, and you find it on the same page after the invoice.
+An invoice never changes. When items of the order are refunded, Mondapac issues a note in your name, and you find it on the same page after the invoice.
 
 - **Adjustment note:** when you were registered for GST on the day of the order. It shows the GST that is given back.
 - **Refund note:** when you were not registered. It shows no GST.
-- **Number:** separate numbers from ADJ-000001. The document also names its invoice.
+- **Number:** separate numbers from ADJ-000001. The note also names its invoice.
+- **Part that Mondapac had paid:** the note takes back the whole price of the item. **Refunded to the buyer for these items** is the part that the buyer had paid.
 - **When:** for every refund of items, also a small one, about a minute after the refund succeeded. A refund of the delivery alone has none, because Mondapac supplies the delivery.
 
 Example: a customer buys two items at $55.00 each and returns one. The adjustment note shows $55.00, with $5.00 of GST.
@@ -58,5 +59,5 @@ Select **Print or save as PDF**. To keep a file, choose **Save as PDF** in the p
 | --- | --- | --- |
 | No **View invoice** button | The invoice is not ready yet, or the order was paid before invoices began | Wait some minutes and reload the page |
 | Still no button for a new order | Your ABN is missing or not approved | Check your business details, or contact Mondapac |
-| No document for a refund | It is not ready yet, or the order has no invoice | Wait some minutes and reload the page |
+| No note for a refund | It is not ready yet, or the order has no invoice | Wait some minutes and reload the page |
 | Your old name is on an invoice | It shows your details on the day it was issued | Nothing. An invoice never changes |

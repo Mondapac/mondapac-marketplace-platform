@@ -31,11 +31,11 @@ Every order you pay has an invoice, ready about a minute after the payment. If y
 
 ## When you get a refund
 
-Your invoice stays as it is. Each refund of items has a document of its own on the same page, after the invoice it belongs to, about a minute after the refund succeeded.
+Your invoice stays as it is. Each refund of items has a note of its own on the same page, after the invoice it belongs to, about a minute after the refund succeeded.
 
 - **Adjustment note** or **Refund note:** a tax invoice gets an adjustment note, with the GST that is given back. An invoice without GST gets a refund note.
 - **Refunded to you for these items:** what you got back, when Mondapac had paid a part of the price.
-- **Delivery:** when your delivery was refunded too, the document mentions it. A refund of the delivery alone has no document here.
+- **Delivery:** when your delivery was refunded too, the note mentions it. A refund of the delivery alone has no note.
 
 ## Print or save it
 
@@ -47,5 +47,5 @@ Your invoice stays as it is. Each refund of items has a document of its own on t
 | What you see | Why | What to do |
 | --- | --- | --- |
 | No **View invoice** button | The invoice is not ready yet, or you paid before invoices began | Wait some minutes and reload the page. If it does not come, select **Get help with this order** |
-| No document for a refund | It is not ready yet, or the order has no invoice | Wait some minutes and reload the page. You see the refund itself on the page of the order |
+| No note for a refund | It is not ready yet, or the order has no invoice | Wait some minutes and reload the page. You see the refund itself on the page of the order |
 | Your name is wrong | An invoice shows your name on the day it was issued | Select **Get help with this order** |

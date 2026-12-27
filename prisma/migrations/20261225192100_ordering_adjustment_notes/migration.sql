@@ -167,7 +167,8 @@ BEGIN
   RETURN NULL;
 END; $$;
 
--- At commit a note belongs to its invoice's seller, holds exactly the lines of its refund, adds up, and
+-- At commit a note belongs to its invoice's seller, holds exactly the lines and the delivery of its
+-- succeeded refund, adds up, and
 -- the notes of an invoice never take back more than the invoice holds. A plain invoice has no tax, so
 -- its notes have none either.
 CREATE FUNCTION "ordering"."adjustment_note_matches"() RETURNS trigger LANGUAGE plpgsql
@@ -187,6 +188,9 @@ BEGIN
       AND r."order_line_id" = l."order_line_id" AND r."quantity" = l."quantity"
       AND r."tax_amount" = l."tax_amount"
       AND r."gross_amount" = l."gross_amount" - l."platform_paid_amount"
+    JOIN "ordering"."refunds" AS f
+      ON f."market_id" = n."market_id" AND f."id" = n."refund_id" AND f."state" = 'succeeded'
+      AND f."shipping_gross_amount" = n."delivery_amount"
     WHERE n."market_id" = NEW."market_id" AND n."id" = note
     GROUP BY n."market_id", n."refund_id", n."gross_amount", n."tax_amount", n."platform_paid_amount"
     HAVING sum(l."gross_amount") = n."gross_amount" AND sum(l."tax_amount") = n."tax_amount"
@@ -221,11 +225,18 @@ CREATE CONSTRAINT TRIGGER "adjustment_note_lines_match" AFTER INSERT ON "orderin
   DEFERRABLE INITIALLY DEFERRED
   FOR EACH ROW EXECUTE FUNCTION "ordering"."adjustment_note_matches"();
 
--- A task ends once: with its note, or without one when its seller order gets no invoice. Its attempts
+-- A task starts open and ends once: with its note, or without one when its seller order gets no invoice. Its attempts
 -- only grow.
 CREATE FUNCTION "ordering"."guard_adjustment_note_task"() RETURNS trigger LANGUAGE plpgsql
   SECURITY INVOKER SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
+  IF TG_OP = 'INSERT' THEN
+    IF NEW."state" = 'pending' AND NEW."attempts" = 0 THEN
+      RETURN NEW;
+    END IF;
+    RAISE EXCEPTION 'ordering.adjustment_note_tasks: a task starts open'
+      USING ERRCODE = 'restrict_violation';
+  END IF;
   IF OLD."state" = 'pending' AND NEW."attempts" >= OLD."attempts"
     AND to_jsonb(NEW) - ARRAY['state', 'attempts', 'next_attempt_at']
       = to_jsonb(OLD) - ARRAY['state', 'attempts', 'next_attempt_at']
@@ -244,7 +255,7 @@ BEGIN
   RAISE EXCEPTION 'ordering.adjustment_note_tasks: this change is not allowed'
     USING ERRCODE = 'restrict_violation';
 END; $$;
-CREATE TRIGGER "adjustment_note_tasks_guard" BEFORE UPDATE ON "ordering"."adjustment_note_tasks"
+CREATE TRIGGER "adjustment_note_tasks_guard" BEFORE INSERT OR UPDATE ON "ordering"."adjustment_note_tasks"
   FOR EACH ROW EXECUTE FUNCTION "ordering"."guard_adjustment_note_task"();
 
 -- Grants: a note and its lines are written once; nothing is ever removed.

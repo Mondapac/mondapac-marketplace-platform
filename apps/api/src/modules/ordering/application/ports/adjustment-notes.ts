@@ -21,6 +21,15 @@ export interface AdjustmentNoteRepository {
     sellerOrderId: Id<'SellerOrder'>,
     now: Temporal.Instant,
   ): Promise<number>;
+  /**
+   * The same for the refunds of the Market requested since `since`, whichever their seller order: what a
+   * lost event left out. Answers how many.
+   */
+  addMissedTasks(
+    market: MarketContext,
+    since: Temporal.Instant,
+    now: Temporal.Instant,
+  ): Promise<number>;
   /** The open tasks due at `now` whose invoice is no longer waited for, the longest due first. */
   findDueTasks(
     market: MarketContext,

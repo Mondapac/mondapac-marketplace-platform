@@ -10,6 +10,9 @@ const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMillis
 const toInstant = (date: Date): Temporal.Instant =>
   Temporal.Instant.fromEpochMilliseconds(date.getTime());
 
+/** The rest follows a minute later. A seller order never has this many refunds. */
+const MAX_NEW_TASKS = 500;
+
 const INCLUDE = { lines: { orderBy: { invoiceLine: { position: 'asc' } } } } as const;
 type NoteRow = Prisma.OrderingAdjustmentNoteGetPayload<{ include: typeof INCLUDE }>;
 
@@ -42,26 +45,36 @@ function toNote(row: NoteRow): AdjustmentNote {
 export class PrismaAdjustmentNoteRepository implements AdjustmentNoteRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  async addTasks(
+  addTasks(market: MarketContext, sellerOrderId: Id<'SellerOrder'>, now: Temporal.Instant) {
+    return this.addTasksOf(market, { sellerOrderId }, now);
+  }
+
+  addMissedTasks(market: MarketContext, since: Temporal.Instant, now: Temporal.Instant) {
+    return this.addTasksOf(market, { requestedAt: { gte: toDate(since) } }, now);
+  }
+
+  private async addTasksOf(
     market: MarketContext,
-    sellerOrderId: Id<'SellerOrder'>,
+    which: Prisma.OrderingRefundWhereInput,
     now: Temporal.Instant,
   ): Promise<number> {
     const tx = this.prisma.tx(market);
     const refunds = await tx.orderingRefund.findMany({
       where: {
+        ...which,
         marketId: market.marketId,
-        sellerOrderId,
         state: 'succeeded',
         lines: { some: {} },
         adjustmentNoteTask: { is: null },
         sellerOrder: { invoiceTask: { is: { state: { not: 'not-needed' } } } },
       },
-      select: { id: true },
+      select: { id: true, sellerOrderId: true },
+      orderBy: { id: 'asc' },
+      take: MAX_NEW_TASKS,
     });
     if (refunds.length === 0) return 0;
     const written = await tx.orderingAdjustmentNoteTask.createMany({
-      data: refunds.map(({ id }) => ({
+      data: refunds.map(({ id, sellerOrderId }) => ({
         refundId: id,
         marketId: market.marketId,
         tenantId: market.tenantId,

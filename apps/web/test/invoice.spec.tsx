@@ -112,7 +112,8 @@ describe('the invoices of an order', () => {
 
   it('puts the note of a refund after its invoice, with the GST that is given back', () => {
     show([{ ...taxInvoice, notes: [note] }]);
-    expect(screen.getByText(/Each refund has a note of its own/)).toBeTruthy();
+    expect(screen.getByText(/When items are refunded, you get a note/)).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toContain('Invoice and refunds');
     const [first, paper] = screen.getAllByRole('region');
     expect(first!.textContent).toContain('Tax invoice');
     expect(paper).toBe(screen.getByRole('region', { name: 'Adjustment note ADJ-000003' }));
@@ -135,7 +136,7 @@ describe('the invoices of an order', () => {
     show([{ ...plain, notes: [free] }]);
     const paper = screen.getByRole('region', { name: 'Refund note ADJ-000003' });
     expect(within(paper).queryByRole('columnheader', { name: 'GST' })).toBeNull();
-    expect(paper.textContent).not.toMatch(/adjustment|Paid by Mondapac/iu);
+    expect(paper.textContent).not.toMatch(/adjustment|Mondapac had paid/iu);
   });
 
   it('says so when the invoices cannot be read', () => {

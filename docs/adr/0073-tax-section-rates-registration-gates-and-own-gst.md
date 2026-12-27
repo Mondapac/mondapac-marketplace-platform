@@ -426,6 +426,7 @@ Built from the adviser's final answers 13, 14, 16 and 21. Nothing is switched on
    plain one.
 3. **Two locks:** the Market's switch and the topic `adjustment-document`. While either is closed the refunds of invoiced orders wait
    and lose nothing. A refund is planned without asking the switch: whoever has an invoice is owed its note.
+   While the switch is on, the job also finds the refunds of the last 14 days whose event was lost.
 4. **Numbers.** A second series per seller, `ADJ-000001`, without a gap, by the same triggers as the invoices.
 5. **What it holds** (the adviser left the content open, so this is our cautious choice): the title, its number and day, the number and
    day of its invoice, the same seller and buyer, the items and units with the tax that goes back, the sum and the tax in it, and one fixed

@@ -112,8 +112,9 @@ export interface InvoiceSheetLabels {
     readonly plainTitle: string;
     readonly number: string;
     readonly invoice: string;
-    /** What the note does, with the number of its invoice. */
-    readonly explanation: (invoice: string) => string;
+    /** What the note does, with the number of its invoice and the sum of the note. */
+    readonly explanation: (invoice: string, amount: string) => string;
+    readonly platformPaid: string;
     readonly buyerRefunded: string;
     readonly delivery: (amount: string) => string;
   };
@@ -276,7 +277,9 @@ export function InvoiceNoteSheet({
       locale={locale}
       heading="h2"
     >
-      <p className="text-sm">{labels.note.explanation(invoice.documentNumber)}</p>
+      <p className="text-sm">
+        {labels.note.explanation(invoice.documentNumber, money(note.total))}
+      </p>
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
@@ -333,7 +336,7 @@ export function InvoiceNoteSheet({
         ) : null}
         {isPositive(note.platformPaid) ? (
           <>
-            <dt>{labels.platformPaid}</dt>
+            <dt>{labels.note.platformPaid}</dt>
             <dd className={END}>{ltr(`−${money(note.platformPaid)}`, locale)}</dd>
             <dt className="font-semibold">{labels.note.buyerRefunded}</dt>
             <dd className={`${END} font-semibold`}>{money(note.buyerRefunded)}</dd>

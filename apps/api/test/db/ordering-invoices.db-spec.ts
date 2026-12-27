@@ -113,10 +113,12 @@ describe.each(TEST_MARKETS)('invoices in market %s (database)', (code) => {
   };
 
   /** An order of one seller with its open task: per line 3 units of 11.00 (1100), registered seller. */
-  async function due(sellerId: Id<'Seller'>, lineCount = 1) {
+  async function due(sellerId: Id<'Seller'>, lineCount = 1, platformPays = 0n) {
     const goods = 3300n;
     const tax = inclusive ? 300n : 495n;
-    const total = (inclusive ? goods : goods + tax) * BigInt(lineCount);
+    // With `platformPays` there is a delivery of 9.90 as well.
+    const shipping = platformPays > 0n ? 990n : 0n;
+    const total = ((inclusive ? goods : goods + tax) - platformPays) * BigInt(lineCount) + shipping;
     const [orderId, sellerOrderId, lineId] = [
       ids.next<'Order'>(),
       ids.next<'SellerOrder'>(),
@@ -130,9 +132,9 @@ describe.each(TEST_MARKETS)('invoices in market %s (database)', (code) => {
       quantity: 3,
       unitPrice: money(1100n, currency),
       lineAmount: goods,
-      discountAmount: 0n,
+      discountAmount: platformPays,
       discountSellerShare: 0n,
-      discountPlatformShare: 0n,
+      discountPlatformShare: platformPays,
       taxInclusive: inclusive,
       reservationLineId: ids.next<'ReservationLine'>(),
       commissionRateBps: 1500,
@@ -164,6 +166,7 @@ describe.each(TEST_MARKETS)('invoices in market %s (database)', (code) => {
       cancelledAt: null,
       version: 1,
       taxStrategyId: null,
+      ...(platformPays > 0n ? { platformDiscountTax: 'does-not-reduce' as const } : {}),
       shipToSealed: null,
       platformRegistered: null,
       platformRegistrationPeriodId: null,
@@ -173,13 +176,13 @@ describe.each(TEST_MARKETS)('invoices in market %s (database)', (code) => {
           sellerId,
           position: 1,
           subtotal: goods * BigInt(lineCount),
-          shipping: 0n,
-          discount: 0n,
+          shipping,
+          discount: platformPays * BigInt(lineCount),
           shippingDiscount: 0n,
           freeDeliveryReason: null,
-          shippingTaxRateBps: null,
-          shippingTax: null,
-          shippingTaxInclusive: null,
+          ...(shipping > 0n
+            ? { shippingTaxRateBps: 1000, shippingTax: 90n, shippingTaxInclusive: true }
+            : { shippingTaxRateBps: null, shippingTax: null, shippingTaxInclusive: null }),
           sellerRegistered: true,
           registrationPeriodId: ids.next<'TaxRegistrationPeriod'>(),
           total,
@@ -432,7 +435,10 @@ describe.each(TEST_MARKETS)('invoices in market %s (database)', (code) => {
       order: { orderId: Id<'Order'>; sellerOrderId: Id<'SellerOrder'>; lineId: Id<'OrderLine'> },
       sellerId: Id<'Seller'>,
       before = 0,
+      platformPays = 0n,
     ): Promise<Id<'Refund'>> {
+      const part = { gross: unit.gross - platformPays, tax: unit.tax };
+      const delivery = platformPays > 0n ? { gross: 990n, tax: 90n } : null;
       const id = ids.next<'Refund'>();
       const refund: Refund = {
         id,
@@ -440,9 +446,10 @@ describe.each(TEST_MARKETS)('invoices in market %s (database)', (code) => {
         sellerOrderId: order.sellerOrderId,
         sellerId,
         currency,
-        ...unit,
+        gross: part.gross + (delivery?.gross ?? 0n),
+        tax: part.tax + (delivery?.tax ?? 0n),
         credit: 0n,
-        shipping: null,
+        shipping: delivery && { ...delivery, taxRateBps: 1000, taxInclusive: true, before: 0n },
         reason: 'damaged',
         lossBearer: 'seller',
         lossReasonCode: null,
@@ -460,7 +467,7 @@ describe.each(TEST_MARKETS)('invoices in market %s (database)', (code) => {
             quantity: 1,
             lineQuantity: 3,
             unitsBefore: before,
-            ...unit,
+            ...part,
             taxRateBps: inclusive ? 1000 : 1500,
             taxInclusive: inclusive,
           },
@@ -513,6 +520,62 @@ describe.each(TEST_MARKETS)('invoices in market %s (database)', (code) => {
         lines: [{ orderLineId: order.lineId, quantity: 1, ...unit }],
       });
       expect(await inUnit(other, () => notes.listOfInvoices(other, [invoice!.id]))).toEqual([]);
+    });
+
+    it('takes back the part that the platform paid, and keeps the delivery outside the sums', async () => {
+      const sellerId = ids.next<'Seller'>();
+      const order = await due(sellerId, 1, 900n);
+      expect(await issue()).toMatchObject({ value: { issued: 1 } });
+      await refund(order, sellerId, 0, 300n);
+      await plan(order);
+      const wrong = Object.create(notes) as PrismaAdjustmentNoteRepository;
+      wrong.issue = (at: MarketContext, note: AdjustmentNote) =>
+        notes.issue(at, { ...note, delivery: 0n });
+      expect(await issueNotes({ notes: wrong })).toMatchObject({ value: { issued: 0 } });
+      clock.advance(Temporal.Duration.from({ minutes: 1 }));
+      expect(await issueNotes()).toMatchObject({ value: { issued: 1, failed: [] } });
+      const [invoice] = await inUnit(market, () => invoices.listOfOrder(market, order.orderId));
+      expect(await inUnit(market, () => notes.listOfInvoices(market, [invoice!.id]))).toMatchObject(
+        [{ ...unit, platformPaid: 300n, delivery: 990n }],
+      );
+    });
+
+    it('refuses to take back more than was invoiced', async () => {
+      const sellerId = ids.next<'Seller'>();
+      const order = await due(sellerId);
+      const small = Object.create(invoices) as PrismaInvoiceRepository;
+      const sums = { gross: 800n, tax: 0n };
+      small.issue = (at: MarketContext, invoice: Invoice) =>
+        invoices.issue(at, {
+          ...invoice,
+          ...sums,
+          lines: invoice.lines.map((line) => ({ ...line, ...sums, discount: 2500n })),
+        });
+      expect(await issueInvoices({ ...deps, invoices: small }, context)).toMatchObject({
+        value: { issued: 1 },
+      });
+      const refundId = await refund(order, sellerId);
+      await plan(order);
+      expect(await issueNotes()).toMatchObject({
+        value: { failed: [{ refundId, code: 'ordering.adjustment-note.unavailable' }] },
+      });
+      expect(await notesOf(sellerId)).toEqual([]);
+      // Out of the way of the tests that follow: it can never be issued.
+      await owner.query(
+        "UPDATE ordering.adjustment_note_tasks SET next_attempt_at = '2100-01-01' WHERE refund_id = $1",
+        [refundId],
+      );
+    });
+
+    it('plans one task when the event meets the issue of the invoice, and finds a lost event', async () => {
+      const sellerId = ids.next<'Seller'>();
+      const order = await due(sellerId);
+      await refund(order, sellerId);
+      await Promise.all([plan(order), issue(), plan(order)]);
+      expect(await issueNotes()).toMatchObject({ value: { issued: 1, failed: [] } });
+      await refund(order, sellerId, 1);
+      expect(await issueNotes()).toMatchObject({ value: { issued: 1, failed: [] } });
+      expect(await notesOf(sellerId)).toEqual(['ADJ-000001', 'ADJ-000002']);
     });
 
     it('waits for the invoice, whose unit plans the notes of the refunds before it', async () => {
@@ -584,6 +647,14 @@ describe.each(TEST_MARKETS)('invoices in market %s (database)', (code) => {
       const refused = async (text: string) => {
         await expect(owner.query(text, [refundId])).rejects.toMatchObject({ code: '23001' });
       };
+      await expect(
+        owner.query(
+          `INSERT INTO ordering.adjustment_note_tasks
+           SELECT gen_random_uuid(), market_id, tenant_id, seller_order_id, 'not-needed', 0, now(), now()
+           FROM ordering.adjustment_note_tasks WHERE refund_id = $1`,
+          [refundId],
+        ),
+      ).rejects.toMatchObject({ code: '23001' });
       const endTask =
         "UPDATE ordering.adjustment_note_tasks SET state = 'issued' WHERE refund_id = $1";
       await refused(endTask);

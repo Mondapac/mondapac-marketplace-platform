@@ -108,6 +108,14 @@ export class MemoryAdjustmentNotes implements AdjustmentNoteRepository {
     }
     return Promise.resolve(wanted.length);
   }
+  async addMissedTasks(m: MarketContext, since: Temporal.Instant, now: Temporal.Instant) {
+    let added = 0;
+    for (const { sellerOrderId, requestedAt } of this.refunds) {
+      if (Temporal.Instant.compare(requestedAt, since) < 0) continue;
+      added += await this.addTasks(m, sellerOrderId, now);
+    }
+    return added;
+  }
   findDueTasks(_m: MarketContext, now: Temporal.Instant, limit: number) {
     return Promise.resolve(
       [...this.tasks.values()]

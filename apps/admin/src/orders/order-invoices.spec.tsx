@@ -122,6 +122,8 @@ describe('the invoices of an order', () => {
     expect(screen.getAllByRole('article')[1]).toBe(sheet);
     expect(sum(sheet, 'For invoice')).toBe('INV-00001228 Dec 2026');
     expect(sum(sheet, 'Date of issue')).toBe('4 Jan 2027');
+    expect(sheet.textContent).toContain('lowers the total of invoice INV-000012 by $33.00');
+    expect(sum(sheet, 'Part that Mondapac had paid')).toBe('−$8.00');
     expect(sum(sheet, 'GST in this total')).toBe('$3.00');
     expect(sum(sheet, 'Refunded to the buyer for these items')).toBe('$25.00');
     expect(sheet.textContent).toMatch(/9\.90 was also refunded for the delivery/u);
@@ -137,7 +139,7 @@ describe('the invoices of an order', () => {
     const [named, withheld, removed] = screen.getAllByRole('article');
     expect(named!.textContent).toContain('Maryam Rahimi');
     expect(withheld!.textContent).toContain('hidden for your role');
-    expect(removed!.textContent).toContain('names on this invoice were removed');
+    expect(removed!.textContent).toContain('names on this document were removed');
     expect(removed!.textContent).toContain('INV-000012');
   });
 });

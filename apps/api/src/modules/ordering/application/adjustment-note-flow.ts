@@ -13,6 +13,9 @@ import type { AdjustmentNoteTask } from './ports/adjustment-notes';
 // order of the two events does not matter. The Market's switch is not asked here: whoever got an invoice
 // is owed the note of a later refund, and closing the topic makes the open tasks wait.
 
+/** How far back the job looks for refunds without a task: two weeks. */
+const MISSED_WITHIN_HOURS = 14 * 24;
+
 /** Why no note could be issued now. A code only: it is logged. */
 export type AdjustmentNoteRefusal =
   /** The refund does not fit the invoice: nothing is guessed. */
@@ -52,6 +55,14 @@ export async function issueAdjustmentNotes(
   context: CallContext,
 ): Promise<Result<AdjustmentNoteIssuing, never>> {
   const { market } = context;
+  if (deps.gate.isSwitchedOn(market)) {
+    // An event that was lost, or was read by a node of an older release, never costs a refund its note.
+    const now = deps.clock.now();
+    const since = now.subtract({ hours: MISSED_WITHIN_HOURS });
+    await deps.unitOfWork.run<number, never>(market, async () =>
+      ok(await deps.notes.addMissedTasks(market, since, now)),
+    );
+  }
   if (!(await deps.gate.notesAreOpen(context))) return ok({ issued: 0, failed: [], stuck: [] });
   const run = await issueDueDocuments<AdjustmentNoteTask, AdjustmentNoteRefusal>(deps, market, {
     findDue: (now, limit) => deps.notes.findDueTasks(market, now, limit),
