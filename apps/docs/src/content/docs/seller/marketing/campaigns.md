@@ -12,7 +12,7 @@ offByDefault:
   switch: Promotion rules
   where: Admin panel, Settings, Promotion rules
   before:
-    - Discounts that the platform pays for also wait for the tax ruling (gstRulingConfirmed in the Market file). Until then they run as a test only.
+    - Discounts that the platform pays for also wait for the tax adviser's answer (Admin panel, Settings, Adviser answers). Until then they run as a test only.
 ---
 
 A campaign is a discount that Mondapac runs with many stores at once, for example for Ramadan. You decide if your store takes part. In many campaigns you share the cost: you pay a part of the discount and Mondapac pays the rest.

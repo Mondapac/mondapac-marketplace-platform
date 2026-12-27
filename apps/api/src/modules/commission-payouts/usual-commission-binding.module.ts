@@ -9,7 +9,7 @@ import {
 /**
  * Gives `tax` the Market's general commission rate for "Try an amount" (ADR-0077). A module of its
  * own, registered beside the two in `modules/index.ts` and not exported from the commission-payouts
- * entry point: ordering imports both, so neither may import the other.
+ * entry point: commission-payouts imports tax for the adviser topics, so tax may not import it back.
  */
 @Module({ imports: [CommissionPayoutsModule, TaxModule] })
 export class CommissionPayoutsUsualCommissionModule implements OnModuleInit {

@@ -30,7 +30,11 @@ import {
   MARKET_COMMISSION_REPOSITORY,
   type MarketCommissionRepository,
 } from '../application/ports/market-commission.repository';
-import { COMMISSION_POLICY, type CommissionPolicy } from '../application/ports/commission-policy';
+import {
+  COMMISSION_POLICY,
+  type CommissionPolicy,
+  type CommissionRewardTax,
+} from '../application/ports/commission-policy';
 import { LEDGER_REPOSITORY, type LedgerRepository } from '../application/ports/ledger.repository';
 import {
   COMMISSION_REWARD_REPOSITORY,
@@ -106,6 +110,10 @@ import { APP_CONFIG } from '../../../platform/config/config.module';
 import type { AppConfig } from '../../../platform/config/app-config';
 import { PrismaDisputeRepository } from './prisma-dispute.repository';
 import { SellersSellerNames } from './sellers-seller-names';
+import {
+  ADVISER_TOPICS_FACADE,
+  type AdviserTopicsFacade,
+} from '../../tax/contracts/adviser-topics.contract';
 import { ConfigCommissionPolicy } from './config-commission-policy';
 import { ConfigPayoutTermsPolicy } from './config-payout-terms-policy';
 import { PrismaEligibilityAnchorRepository } from './prisma-eligibility-anchor.repository';
@@ -160,8 +168,11 @@ export const commissionPayoutsProviders: readonly FactoryProvider[] = [
   },
   {
     provide: COMMISSION_POLICY,
-    inject: [MarketRegistry],
-    useFactory: (markets: MarketRegistry): CommissionPolicy => new ConfigCommissionPolicy(markets),
+    inject: [MarketRegistry, ADVISER_TOPICS_FACADE],
+    useFactory: (
+      markets: MarketRegistry,
+      tax: AdviserTopicsFacade,
+    ): CommissionPolicy & CommissionRewardTax => new ConfigCommissionPolicy(markets, tax),
   },
   {
     provide: MARKET_COMMISSION_REPOSITORY,

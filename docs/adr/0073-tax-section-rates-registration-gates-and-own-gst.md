@@ -329,6 +329,21 @@ Ruling of Ali (cto), 2026-12-25: **yes, PR 3.3 may be built and merged before th
 - **Mondapac's status as a setting:** a default or a seeded value would be a guess about tax.
 - **Net the commission's GST out of the 15 %:** decided by the owner: it is added on top.
 
+## Note of 27 December 2026 (PR 1.7, owner decisions)
+This changes decision 4 and point 4 of the roll-out; nothing else.
+1. The old flag `promotions.gstRulingConfirmed` goes in PR 1.7 itself, not in a PR of its own: every reader moved
+   to its topic in that PR, and the recorded answer is the only lock. The owner wants legal and tax locks
+   opened in the panel by a Platform Administrator with a two-step code, never by a release. Nothing opens by
+   the removal: the flag was off in Australia and every topic starts closed.
+2. The letter is optional. An answer without one still names the adviser, the registration number and the date.
+3. A topic can be **on hold** in code: part of what it opens is not settled yet, so it stays closed although its
+   answer is confirmed. This is a safety lock of a known gap, not a second approval. Today: `platform-discounts`,
+   which also opens free delivery that Mondapac pays; the adviser did not answer that part (addendum of
+   2026-12-26, point 6). The PR that lifts the hold makes sure of an answer to it, or splits the topic. Then
+   a confirmed answer recorded meanwhile opens the topic;
+   the dialog says so before the two-step code, so the admin's own act still opens it.
+4. ADR-0067 decision 7 names the old flag; it now means the topic `commission` alone.
+
 ## Addendum, 2026-12-26: a discount Mondapac pays does not lower the seller's taxable amount
 
 The tax adviser answered questions 16 and 27; the owner confirmed the answers as final on 2026-12-26.
@@ -344,14 +359,15 @@ The tax adviser answered questions 16 and 27; the owner confirmed the answers as
    it is given. A Market whose own adviser answers otherwise needs its own rule there before its
    topic `platform-discounts` opens.
 5. **Placed orders keep their frozen tax**; nothing is recomputed. No real order has a discount on goods
-   that Mondapac paid, because `gstRulingConfirmed` was never on.
+   that Mondapac paid, because the lock was never open.
 6. **Not answered, so not changed:**
    - free delivery that Mondapac pays (GST $0.00 or $0.90 on a $9.90 delivery): a delivery is still taxed on what the buyer pays;
    - the effect of cashback on the sale at the moment it is given;
    - the effect on the sale of extra points that a seller pays Mondapac for;
    - how a tax invoice shows a GST above one eleventh of the amount paid. PR 3.1 settles it with the adviser. Checkout
      and the order page say "GST $3.00" on $25.00 of goods; a buyer can tell from it that Mondapac paid the discount. That is accepted.
-7. **This answer alone opens nothing.** `gstRulingConfirmed` and the topic `platform-discounts` also cover free
-   delivery, and `gifts-and-credit` covers cashback: they stay closed until those are answered, or until the topic is split.
+7. **This answer alone opens nothing.** The topic `platform-discounts` also covers free
+   delivery, so it is on hold (note of 27 December 2026); `gifts-and-credit` covers cashback, so it is recorded as
+   confirmed only once that is answered.
 8. **A side effect.** Cashback and referral rewards count the goods without their frozen tax. For the example that base
    is now $30.00, the price without GST, and no longer $30.73. How cashback works is not changed.

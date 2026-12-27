@@ -59,3 +59,65 @@ model TaxRateLock {
   @@map("rate_locks")
   @@schema("tax")
 }
+
+/// What the tax adviser answered on one topic (ADR-0073 decision 4). `status` is `draft`, `recorded`,
+/// `replaced` or `withdrawn`; from recording on a trigger lets nothing change but the end. A topic is
+/// open only while its recorded answer says `confirmed`.
+model TaxAdviserAnswer {
+  id             String           @id @db.Uuid
+  marketId       String           @map("market_id") @db.VarChar(8)
+  tenantId       String           @map("tenant_id")
+  /// One of the closed list in code (`tax/domain/adviser-topic.ts`).
+  topic          String
+  status         String
+  /// 1 a draft, 2 recorded, 3 ended; a two-step code opens one version of the row.
+  version        Int
+  /// `confirmed` or `must-change`.
+  verdict        String
+  answer         String
+  adviserName    String           @map("adviser_name")
+  /// The adviser's number in the Market's register of tax advisers.
+  adviserNumber  String           @map("adviser_number")
+  /// The day the adviser answered.
+  answeredOn     DateTime         @map("answered_on") @db.Date
+  /// Null: the adviser answered without a letter that is kept here.
+  letterId       String?           @map("letter_id") @db.Uuid
+  letter         TaxAdviserLetter? @relation(fields: [marketId, letterId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+  createdAt      DateTime         @map("created_at") @db.Timestamptz(6)
+  createdBy      String           @map("created_by") @db.Uuid
+  recordedAt     DateTime?        @map("recorded_at") @db.Timestamptz(6)
+  recordedBy     String?          @map("recorded_by") @db.Uuid
+  recordReason   String?          @map("record_reason")
+  endedAt        DateTime?        @map("ended_at") @db.Timestamptz(6)
+  endedBy        String?          @map("ended_by") @db.Uuid
+  /// Only of a withdrawal; a replaced answer has its successor's `record_reason`.
+  withdrawReason String?          @map("withdraw_reason")
+
+  @@index([marketId, createdAt(sort: Desc), id(sort: Desc)])
+  @@index([marketId, letterId])
+  @@map("adviser_answers")
+  @@schema("tax")
+}
+
+/// A letter of the adviser: the encrypted object in private storage, under a key of its own (the
+/// subject is the letter's id). One letter may prove several answers.
+model TaxAdviserLetter {
+  id              String             @id @db.Uuid
+  marketId        String             @map("market_id") @db.VarChar(8)
+  tenantId        String             @map("tenant_id")
+  objectKey       String             @map("object_key")
+  dataKeyEnvelope String             @map("data_key_envelope")
+  storedSha256    Bytes              @map("stored_sha256")
+  mediaType       String             @map("media_type")
+  byteSize        Int                @map("byte_size")
+  uploadedBy      String             @map("uploaded_by") @db.Uuid
+  uploadedAt      DateTime           @map("uploaded_at") @db.Timestamptz(6)
+  /// When its content was removed, after the Market's retention period.
+  purgedAt        DateTime?          @map("purged_at") @db.Timestamptz(6)
+  answers         TaxAdviserAnswer[]
+
+  @@unique([marketId, id])
+  @@index([marketId, uploadedAt])
+  @@map("adviser_letters")
+  @@schema("tax")
+}
