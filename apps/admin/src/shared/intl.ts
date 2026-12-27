@@ -74,12 +74,3 @@ export const partsText = (items: readonly string[], locale: string, sign = ' · 
   // One island in the page's direction, so that the parts keep their order inside a sentence too.
   return items.length > 1 ? phrase(parts, locale) : parts;
 };
-
-/** A country's name in the page's language (`AU` is "Australia"); an unknown code stays a code. */
-export function countryName(code: string, locale: string): string {
-  try {
-    return new Intl.DisplayNames([locale], { type: 'region' }).of(code) ?? code;
-  } catch {
-    return code;
-  }
-}

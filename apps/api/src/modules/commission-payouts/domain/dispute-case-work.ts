@@ -54,9 +54,7 @@ export const DISPUTE_TEXT_MAX = 2000;
  * break or a tab, line and paragraph separators, bidirectional marks and invisible ones. The joiners
  * U+200C and U+200D, which Persian text needs, are allowed.
  */
-const HIDDEN =
-  // eslint-disable-next-line no-control-regex
-  /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u061c\u200b\u200e\u200f\u2028-\u202e\u2060-\u2069\ufeff]/u;
+const HIDDEN = /(?![\t\n])[\p{Cc}\u061c\u200b\u200e\u200f\u2028-\u202e\u2060-\u2069\ufeff]/u;
 
 /** The text of a note or answer: trimmed, plain line breaks, 1 to {@link DISPUTE_TEXT_MAX} characters. */
 export function parseDisputeText(

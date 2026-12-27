@@ -23,7 +23,6 @@ import { SellerOrderDisputeReminded } from '../domain/events';
 import type { AdminNames } from './ports/admin-names';
 import type { CommissionPolicy } from './ports/commission-policy';
 import type {
-  BuyerOrderMails,
   DisputeCaseSources,
   DisputedOrderFacts,
   DisputedOrderPart,

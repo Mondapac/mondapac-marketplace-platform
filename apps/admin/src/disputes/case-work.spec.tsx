@@ -179,7 +179,7 @@ describe('evidence checklist', () => {
     fireEvent.click(save);
     expect(dialog.textContent).toContain('Write the text first.');
     expect(call).not.toHaveBeenCalled();
-    const field = within(dialog).getByRole('textbox') as HTMLTextAreaElement;
+    const field = within(dialog).getByRole<HTMLTextAreaElement>('textbox');
     fireEvent.change(field, { target: { value: ' Left with the buyer. ' } });
     call.mockResolvedValueOnce(refused(503, 'commission-payouts.unavailable'));
     fireEvent.click(save);

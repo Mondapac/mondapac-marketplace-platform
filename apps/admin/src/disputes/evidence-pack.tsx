@@ -1,6 +1,6 @@
 'use client';
 
-import { BackLink, LoadError, PageHeader } from '@mondapac/ui';
+import { BackLink, LoadError, PageHeader, countryName } from '@mondapac/ui';
 import { ltr } from '@mondapac/ui/format';
 import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
@@ -8,7 +8,7 @@ import { callApi } from '../api/client.ts';
 import { DocumentActions } from '../orders/document-actions.tsx';
 import { DELIVERY_METHODS } from '../orders/types.ts';
 import { formatInstantInZone } from '../shared/format.ts';
-import { countryName, listText } from '../shared/intl.ts';
+import { listText } from '../shared/intl.ts';
 import { formatMinor } from '../wallet/money.ts';
 import { EMAIL_KINDS, EVIDENCE_GAPS, type EvidencePack } from './case-types.ts';
 import type { DisputeMoney } from './types.ts';
@@ -327,7 +327,7 @@ function Pack({
                       address.line1,
                       address.line2,
                       [address.suburb, address.region, address.postcode].filter(Boolean).join(' '),
-                      countryName(address.countryCode, locale),
+                      countryName(address.countryCode),
                     ]
                       .filter(Boolean)
                       .map((line, index) => (
