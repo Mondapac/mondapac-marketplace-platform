@@ -412,6 +412,16 @@ describe.each(TEST_MARKETS)('the customer security section in market %s', (code)
       expect(requested()).toHaveLength(2);
     });
 
+    it('asks for the mail in the language the customer keeps, for support is not a page they read', async () => {
+      seed(CUSTOMER_ID, 'customer', { locale: 'fa' });
+      await expect(reset().execute(admin(), { accountId: CUSTOMER_ID })).resolves.toMatchObject({
+        ok: true,
+      });
+      expect(fakes.events).toMatchObject([
+        { type: 'identity.one-time-link-requested.v2', payload: { language: 'fa' } },
+      ]);
+    });
+
     it('sends nothing to a disabled, an unverified or a non-customer account', async () => {
       seed(CUSTOMER_ID, 'customer', { status: 'disabled' });
       seed(OTHER_CUSTOMER_ID, 'customer', { emailVerifiedAt: null });
