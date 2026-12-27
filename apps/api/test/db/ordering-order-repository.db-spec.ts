@@ -4,6 +4,7 @@ import { testReference } from '../support/ordering-fakes';
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import { FixedClock } from '@mondapac/shared-kernel/testing';
 import { Client } from 'pg';
+import { PrismaMoneyCheckReader } from '../../src/modules/ordering/infrastructure/prisma-money-check.reader';
 import { PrismaOrderRepository } from '../../src/modules/ordering/infrastructure/prisma-order.repository';
 import { markDelivered, markShipped } from '../../src/modules/ordering/domain/order';
 import type {
@@ -2367,5 +2368,49 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
       expect(after).toContain(higher);
       expect(after).not.toContain(lower);
     });
+  });
+
+  it('reads the card payments of a day, and by name, for the nightly money check', async () => {
+    const reader = new PrismaMoneyCheckReader(db.service);
+    const from = Temporal.Instant.from('2031-05-01T00:00:00Z');
+    const to = from.add({ hours: 24 });
+    const order = async (at: Temporal.Instant, over: Partial<OrderState>) => {
+      const base = newOrder(undefined, at);
+      const row = { ...base, stripePaymentIntentId: `pi_${base.id}`, ...over };
+      await value(market, () => repository.insert(market, row));
+      return row;
+    };
+    const confirmed = { status: 'confirmed', paymentState: 'captured' } as const;
+    // Placed the day before and confirmed on the day.
+    const paid = await order(from.subtract({ minutes: 5 }), { ...confirmed, confirmedAt: from });
+    const nextDay = await order(from, { ...confirmed, confirmedAt: to });
+    const taken = await order(from, { paymentState: 'captured' });
+    await order(from, {});
+
+    const ofDay = (group: 'confirmed' | 'unconfirmed', target = market) =>
+      value(target, () =>
+        reader.cardPaymentsOfDay(target, { group, window: { from, to }, after: null }),
+      );
+    expect(await ofDay('confirmed')).toEqual({
+      items: [
+        {
+          orderId: paid.id,
+          paymentIntentId: `pi_${paid.id}`,
+          paymentState: 'captured',
+          cardMinor: 2500n,
+          currency,
+        },
+      ],
+      next: null,
+    });
+    expect((await ofDay('unconfirmed')).items.map(({ orderId }) => orderId)).toEqual([taken.id]);
+    const named = (target: MarketContext) =>
+      value(target, () =>
+        reader.cardPayments(target, { ids: [paid.id], providerRefs: [`pi_${nextDay.id}`] }),
+      );
+    expect((await named(market)).map(({ orderId }) => orderId).sort()).toEqual(
+      [paid.id, nextDay.id].sort(),
+    );
+    expect(await named(other)).toEqual([]);
   });
 });

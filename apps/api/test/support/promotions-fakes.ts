@@ -5,7 +5,14 @@ import type {
 import { MemoryAccountSources } from './account-sources-fake';
 import { createHash } from 'node:crypto';
 import { err, ok, Temporal } from '@mondapac/shared-kernel';
-import type { CallContext, Id, MarketContext, Money, Result } from '@mondapac/shared-kernel';
+import type {
+  CallContext,
+  Id,
+  MarketContext,
+  Money,
+  Result,
+  TimeSpan,
+} from '@mondapac/shared-kernel';
 import type { ConsumedStepUp, StepUpProofConsumer, StepUpRefusal } from '../../src/platform/authz';
 import type {
   CatalogGroups,
@@ -107,6 +114,8 @@ import type {
   OptInRepository,
 } from '../../src/modules/promotions/application/ports/opt-in.repository';
 import type { PriceHistory } from '../../src/modules/promotions/application/ports/price-history';
+import type { WasPriceRules } from '../../src/modules/promotions/application/ports/was-price-rules';
+import type { WasPriceRule } from '../../src/modules/promotions/domain/was-price';
 import type { ProductNames } from '../../src/modules/promotions/application/ports/product-names';
 import type { SellerCatalogue } from '../../src/modules/promotions/application/ports/seller-catalogue';
 import type { SellerCommission } from '../../src/modules/promotions/application/ports/seller-commission';
@@ -816,15 +825,31 @@ export class FakeSellerActivity implements SellerActivity {
 
 export class FakePriceHistory implements PriceHistory {
   days: number | null = null;
-  /** Since when buyers could see every unit. */
-  since = Temporal.Instant.fromEpochMilliseconds(0);
+  /** When buyers could buy every unit. */
+  during: readonly TimeSpan[] = [{ from: Temporal.Instant.fromEpochMilliseconds(0), to: null }];
   /** How many asks each call held. */
   readonly asked: number[] = [];
-  daysSoldAtPrice(_context: CallContext, asks: readonly unknown[]) {
+  /** The window each call named. */
+  readonly windows: { readonly windowDays: number; readonly from: Temporal.Instant }[] = [];
+  daysSoldAtPrice(
+    _context: CallContext,
+    asks: readonly unknown[],
+    windowDays: number,
+    from: Temporal.Instant,
+  ) {
     this.asked.push(asks.length);
+    this.windows.push({ windowDays, from });
     return Promise.resolve(
-      asks.map(() => (this.days === null ? null : { days: this.days, since: this.since })),
+      asks.map(() => (this.days === null ? null : { days: this.days, during: this.during })),
     );
+  }
+}
+
+/** The Market's starting was-price rule, until a test changes it; null: none, or unreadable. */
+export class FakeWasPriceRules implements WasPriceRules {
+  rule: WasPriceRule | null = { windowDays: 90, minDaysAtPrice: 28 };
+  inForce() {
+    return Promise.resolve(this.rule);
   }
 }
 

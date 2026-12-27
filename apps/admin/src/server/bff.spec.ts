@@ -1096,7 +1096,13 @@ describe('relay allowlist for seller decisions', () => {
     expect((await send(`${ledger}?kind=cashback-seller&side=debit`)).url).toBe(
       `http://api.test/${ledger}?kind=cashback-seller&side=debit`,
     );
-    for (const kind of ['refund-cashback-seller', 'commission-tax', 'refund-commission-tax']) {
+    for (const kind of [
+      'refund-cashback-seller',
+      'commission-tax',
+      'refund-commission-tax',
+      'seller-points',
+      'refund-seller-points-tax',
+    ]) {
       expect((await send(`${ledger}?kind=${kind}`)).url).toBe(
         `http://api.test/${ledger}?kind=${kind}`,
       );
@@ -1177,6 +1183,58 @@ describe('relay allowlist for seller decisions', () => {
     },
   );
 
+  it('relays the orders of a payout and its statement, and refuses a file asked for wrongly', async () => {
+    const send = async (path: string, method = 'GET') => {
+      const upstream = vi.fn<typeof fetch>(() => Promise.resolve(new Response('{}')));
+      const response = await relay(
+        config,
+        new Request(`http://admin.localhost:3002/api/${path}`, {
+          method,
+          headers: method === 'GET' ? { host: 'admin.localhost:3002' } : sameOrigin,
+          ...(method === 'GET' ? {} : { body: '{}' }),
+        }),
+        path.split('?')[0]!.split('/'),
+        upstream,
+      );
+      return { status: response.status, url: upstream.mock.calls[0]?.[0] };
+    };
+    const payout = `commission-payouts/admin/payouts/${ID}`;
+    const orders = `${payout}/orders`;
+    expect(
+      (
+        await send(
+          `${orders}?view=refunded&q=MP-7K3D&minAmount=5000&sort=net&direction=asc&page=2&pageSize=25&paging=pages&sellerId=x`,
+        )
+      ).url,
+    ).toBe(
+      `http://api.test/${orders}?view=refunded&q=MP-7K3D&minAmount=5000&sort=net&direction=asc&page=2&pageSize=25&paging=pages`,
+    );
+    const ids = Array.from({ length: 200 }, () => ID).join(',');
+    expect((await send(`${orders}/export?format=xlsx&columns=rate,paid&ids=${ids}`)).url).toBe(
+      `http://api.test/${orders}/export?format=xlsx&columns=rate%2Cpaid&ids=${encodeURIComponent(ids)}`,
+    );
+    expect((await send(`${payout}/statement?format=csv`)).url).toBe(
+      `http://api.test/${payout}/statement?format=csv`,
+    );
+    // Neither the list nor a file answers another question than the one asked.
+    for (const bad of [
+      `${orders}?view=lost`,
+      `${orders}?q=${'x'.repeat(600)}`,
+      `${orders}/export?format=xls`,
+      `${orders}/export?columns=secret`,
+      `${orders}/export?ids=${ids},${ID}`,
+      `${orders}/export?view=lost`,
+      `${orders}/export?minAmount=1.5`,
+      `${payout}/statement?format=pdf`,
+      `${payout}/statement?format=csv&format=xlsx`,
+    ]) {
+      expect(await send(bad), bad).toEqual({ status: 400, url: undefined });
+    }
+    expect((await send(`commission-payouts/admin/payouts/nope/orders`)).status).toBe(404);
+    expect((await send(orders, 'POST')).status).toBe(404);
+    expect((await send(`${payout}/statement`, 'POST')).status).toBe(404);
+  });
+
   it('relays the GST card of a seller: its routes only, for UUIDs only', async () => {
     const base = `sellers/admin/${ID}/tax-registration`;
     const ask = (method: string, target: string) =>
@@ -1239,6 +1297,12 @@ describe('relay allowlist for seller decisions', () => {
     expect((await call('POST', 'identity/admin/sellers/nope/suspend')).status).toBe(404);
     expect((await call('PUT', `identity/admin/sellers/${ID}/suspend`)).status).toBe(404);
     expect((await call('POST', `identity/admin/sellers/${ID}/suspend/extra`)).status).toBe(404);
+  });
+
+  it('relays one more application as POST for a seller UUID only (sellers R-7)', async () => {
+    expect((await call('POST', `identity/admin/sellers/${ID}/allow-reapply`)).status).toBe(200);
+    expect((await call('POST', 'identity/admin/sellers/nope/allow-reapply')).status).toBe(404);
+    expect((await call('PUT', `identity/admin/sellers/${ID}/allow-reapply`)).status).toBe(404);
   });
 
   it('relays the category-proposals switch as PUT for a seller UUID only (C9-0)', async () => {
@@ -4254,10 +4318,14 @@ describe('relay of the wallet and step-up routes', () => {
     ['POST', 'wallet/admin/limits'],
     ['POST', `wallet/admin/limits/${id}/approve`],
     ['POST', `wallet/admin/limits/${id}/cancel`],
+    ['GET', 'wallet/admin/settlements/waiting'],
+    ['POST', `wallet/admin/settlements/${id}/approve`],
+    ['POST', `wallet/admin/settlements/${id}/reject`],
     ['POST', 'identity/admin/step-up/verify'],
     ['GET', `wallet/admin/customers/${id}`],
     ['POST', `wallet/admin/credit-requests/${id}/approve`],
     ['POST', `wallet/admin/credit-requests/${id}/reject`],
+    ['POST', `wallet/admin/customers/${id}/settlements`],
     ['GET', 'customers/admin/account-deletion-settings'],
     ['PUT', 'customers/admin/account-deletion-settings'],
     ['GET', 'customers/admin/deletion-requests'],
@@ -4417,6 +4485,8 @@ describe('relay of the wallet and step-up routes', () => {
     ['POST', 'wallet/admin/credit-requests/not-a-uuid/approve'],
     ['POST', `wallet/admin/credit-requests/${id}/delete`],
     ['GET', `wallet/admin/customers/${id}/extra`],
+    ['GET', `wallet/admin/customers/${id}/settlements`],
+    ['POST', 'wallet/admin/customers/not-a-uuid/settlements'],
     ['GET', 'wallet/me'],
     ['DELETE', 'customers/admin/account-deletion-settings'],
     ['POST', 'customers/admin/account-deletion-settings'],
@@ -4841,6 +4911,7 @@ describe('relay of the wallet and step-up routes', () => {
       'identity/admin/step-up/verify',
       'wallet/admin/credits',
       `wallet/admin/credit-requests/${id}/approve`,
+      `wallet/admin/customers/${id}/settlements`,
     ]) {
       const { response, upstream } = await run('POST', path, {
         ...sameOrigin,
@@ -4992,6 +5063,46 @@ describe('relay of the wallet and step-up routes', () => {
         if (path === '') expect(sent.upstream.mock.calls[0]?.[0]).toBe(url);
         else expect(sent.response.status).toBe(400);
       }
+    }
+  });
+
+  it('passes the money checks query and its export in shape, dropping the rest', async () => {
+    const base = 'commission-payouts/admin/money-checks/differences';
+    const list = await run(
+      'GET',
+      `${base}?view=closed&check=store-credit&q=tr_1AbCdEf&sort=last-found&direction=asc&page=2&pageSize=50&x=1`,
+      readHeaders,
+    );
+    expect(list.upstream.mock.calls[0]?.[0]).toBe(
+      `http://api.test/${base}?view=closed&check=store-credit&q=tr_1AbCdEf&sort=last-found&direction=asc&page=2&pageSize=50`,
+    );
+    const dropped = await run(
+      'GET',
+      `${base}?view=gone&check=stripe-events&sort=amount&cursor=1`,
+      readHeaders,
+    );
+    expect(dropped.upstream.mock.calls[0]?.[0]).toBe(`http://api.test/${base}`);
+    // One seller or one record: refused, never dropped, or the list would show every seller.
+    for (const query of ['sellerId=nope', 'sellerId=', 'q=a%27b', 'q=']) {
+      const refused = await run('GET', `${base}?${query}`, readHeaders);
+      expect([query, refused.response.status]).toEqual([query, 400]);
+      expect(refused.upstream).not.toHaveBeenCalled();
+    }
+    const ids = Array.from({ length: 200 }, () => id).join(',');
+    const file = await run('GET', `${base}/export?format=csv&ids=${ids}`, readHeaders);
+    expect(file.upstream.mock.calls[0]?.[0]).toContain(`ids=${encodeURIComponent(ids)}`);
+    // A malformed value refuses the file instead of widening it.
+    for (const query of [
+      'check=nope',
+      'sellerId=nope',
+      'q=a%27b',
+      `ids=${ids},${id}`,
+      'ids=x',
+      'view=gone',
+    ]) {
+      const wide = await run('GET', `${base}/export?format=csv&${query}`, readHeaders);
+      expect([query, wide.response.status]).toEqual([query, 400]);
+      expect(wide.upstream).not.toHaveBeenCalled();
     }
   });
 
@@ -7236,6 +7347,51 @@ describe('relay of the phase 4 money and account exports (strict queries)', () =
       'format=csv&sort=bogus',
       'format=pdf',
     ]) {
+      const bad = await get(`${target}?${query}`);
+      expect([query, bad.response.status]).toEqual([query, 400]);
+      expect(bad.url).toBeUndefined();
+    }
+  });
+
+  it.each([
+    'commission-payouts/admin/ledger/export',
+    'commission-payouts/admin/sellers/0190a000-0000-7000-8000-0000000000b2/ledger/export',
+  ])('%s takes every optional column of the panel', async (target) => {
+    const columns = 'occurred,order-line,rate,base,reward,source,entry-id';
+    const { response, url } = await get(`${target}?format=csv&columns=${columns}&ids=${ID}`);
+    expect(response.status).toBe(200);
+    expect(url).toContain(`columns=${encodeURIComponent(columns)}`);
+  });
+
+  it('relays the filters of the Ledger page, and never drops its seller or order', async () => {
+    const list = 'commission-payouts/admin/ledger';
+    for (const target of [list, `${list}/export`]) {
+      const { url } = await get(
+        `${target}?sellerId=${ID}&q=MP-7K3D-9QXA&search=Halal&kind=sale&side=credit&minAmount=100`,
+      );
+      expect(Object.fromEntries(new URL(url ?? '').searchParams)).toEqual({
+        sellerId: ID,
+        q: 'MP-7K3D-9QXA',
+        search: 'Halal',
+        kind: 'sale',
+        side: 'credit',
+        minAmount: '100',
+      });
+      for (const query of ['sellerId=me', 'q=everything']) {
+        const bad = await get(`${target}?${query}`);
+        expect([query, bad.response.status]).toEqual([query, 400]);
+        expect(bad.url).toBeUndefined();
+      }
+    }
+  });
+
+  it('refuses a malformed Ledger export instead of widening the file', async () => {
+    const target = 'commission-payouts/admin/ledger/export';
+    const ids = (count: number) => Array.from({ length: count }, () => ID).join(',');
+    expect((await get(`${target}?format=csv&ids=${ids(200)}`)).url).toContain(
+      `ids=${encodeURIComponent(ids(200))}`,
+    );
+    for (const query of ['ids=x', `ids=${ids(201)}`, 'kind=bogus', 'search=a', 'format=pdf']) {
       const bad = await get(`${target}?${query}`);
       expect([query, bad.response.status]).toEqual([query, 400]);
       expect(bad.url).toBeUndefined();

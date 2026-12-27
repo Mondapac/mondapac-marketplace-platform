@@ -26,6 +26,9 @@ import {
 import { IDENTITY_FACADE, type IdentityFacade } from '../../identity';
 import { PRICING_FACADE, type PricingFacade } from '../../pricing';
 import { SELLERS_FACADE, type SellersFacade } from '../../sellers';
+import { SETTINGS_FACADE, type SettingsFacade } from '../../settings';
+import { WAS_PRICE_RULES, type WasPriceRules } from '../application/ports/was-price-rules';
+import { FacadeWasPriceRules } from './facade-was-price-rules';
 import { STOREFRONT_FACADE, type StorefrontFacade } from '../../storefront';
 import { TAX_FACADE, type TaxFacade } from '../../tax';
 import { WALLET_FACADE, type WalletFacade } from '../../wallet';
@@ -79,6 +82,7 @@ import {
 } from '../application/ports/saved-code.repository';
 import type { CodeTryCounters } from '../contracts/code-tries';
 import { CUSTOMER_ACCOUNTS, type CustomerAccounts } from '../application/ports/customer-accounts';
+import { INVENTORY_FACADE, type InventoryFacade } from '../../inventory';
 import { PRICE_HISTORY, type PriceHistory } from '../application/ports/price-history';
 import {
   PROMOTION_REPOSITORY,
@@ -254,6 +258,11 @@ export const promotionsProviders: readonly FactoryProvider[] = [
       new PrismaFreeShippingModeRepository(prisma),
   },
   {
+    provide: WAS_PRICE_RULES,
+    inject: [SETTINGS_FACADE],
+    useFactory: (settings: SettingsFacade): WasPriceRules => new FacadeWasPriceRules(settings),
+  },
+  {
     provide: PROMOTIONS_POLICY,
     inject: [MarketRegistry, ADVISER_TOPICS_FACADE],
     useFactory: (markets: MarketRegistry, tax: AdviserTopicsFacade): PromotionsPolicy =>
@@ -365,9 +374,13 @@ export const promotionsProviders: readonly FactoryProvider[] = [
   },
   {
     provide: PRICE_HISTORY,
-    inject: [PRICING_FACADE, CATALOG_FACADE],
-    useFactory: (pricing: PricingFacade, catalog: CatalogFacade): PriceHistory =>
-      new FacadePriceHistory(pricing, catalog),
+    inject: [PRICING_FACADE, CATALOG_FACADE, INVENTORY_FACADE, SELLERS_FACADE],
+    useFactory: (
+      pricing: PricingFacade,
+      catalog: CatalogFacade,
+      inventory: InventoryFacade,
+      sellers: SellersFacade,
+    ): PriceHistory => new FacadePriceHistory(pricing, catalog, inventory, sellers),
   },
   {
     provide: SELLER_COMMISSION,

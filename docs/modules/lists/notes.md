@@ -107,7 +107,7 @@ true`), `sort`, `direction`. Search text and the deep-link subject are never sav
 ## Phase 4 lists (PR10)
 
 - Registered admin lists: `admin.commission-payouts.payouts` (21), `admin.commission-payouts.disputes`
-  (23), `admin.payments.connected-accounts` (22), `admin.wallet.credit-requests` (24),
+  (23), `admin.commission-payouts.money-differences` (accounting 1.4), `admin.payments.connected-accounts` (22), `admin.wallet.credit-requests` (24),
   `admin.customers.deletion-requests` (25) and `admin.blog.posts` (26). Each `viewKey` is the key
   its list use case checks; each `shareKey` is its module's `<module>.saved-filter.share`
   (customers reuses `customers.saved-filter.share`).
@@ -130,6 +130,8 @@ true`), `sort`, `direction`. Search text and the deep-link subject are never sav
   `commission-payouts.earnings.view` (as its export), share key
   `commission-payouts.own-saved-filter.share` (the Seller Owner holds it with no seed change), no
   views (the status tabs are a filter). The seller panel still has to call these routes.
+- The Ledger page of every seller (accounting PR 2.3) saves the same document as list 27 under its own key,
+  `admin.commission-payouts.ledger`; the seller and the search are not saved.
 
 ## The purge of an abandoned seller application
 

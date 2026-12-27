@@ -12,6 +12,7 @@ import type {
   PayoutCursor,
   PayoutCursorRepository,
 } from '../../src/modules/commission-payouts/application/ports/payout-cursor.repository';
+import type { DatedValue } from '../../src/modules/commission-payouts/domain/market-commission';
 import type { HoldReason } from '../../src/modules/commission-payouts/domain/payout-hold';
 import type {
   EligibilityAnchor,
@@ -143,6 +144,9 @@ export class MemoryCursors implements PayoutCursorRepository {
           : row.evaluatedAt === null ||
             row.evaluatedAt.epochMilliseconds < staleBefore.epochMilliseconds,
       );
+    // As the query: the earliest slot first, the unknown ones last.
+    const at = (row: (typeof due)[number]) => row.nextSlotAt?.epochMilliseconds ?? Infinity;
+    due.sort((a, b) => (at(a) === at(b) ? 0 : at(a) - at(b)));
     return Promise.resolve(due.slice(0, limit));
   }
   invalidate(market: MarketContext, sellerId: Id<'Seller'>, now: Temporal.Instant) {
@@ -447,11 +451,18 @@ export class MemoryRewards implements CommissionRewardRepository {
 }
 
 /** The Market's dated commission values: empty until a test puts a version in. */
-export class MemoryMarketCommission implements Pick<MarketCommissionRepository, 'versions'> {
+export class MemoryMarketCommission implements Pick<
+  MarketCommissionRepository,
+  'versions' | 'disputeLeadDays'
+> {
   stored: StoredMarketCommission = { generalRate: [], exclusiveRule: [] };
+  leadDays: readonly DatedValue<number>[] = [];
 
   versions(): Promise<StoredMarketCommission> {
     return Promise.resolve(this.stored);
+  }
+  disputeLeadDays(): Promise<readonly DatedValue<number>[]> {
+    return Promise.resolve(this.leadDays);
   }
 }
 

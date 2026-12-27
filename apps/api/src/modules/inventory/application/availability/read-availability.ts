@@ -25,6 +25,29 @@ export interface AvailabilityDependencies {
   readonly clock: Clock;
 }
 
+/** The request check of a batch of keys, whole, before any read; duplicates collapse. */
+export function parseSellUnitKeys(
+  input: unknown,
+): Result<ReadonlyMap<string, SellUnitKey>, AvailabilityFailure> {
+  if (!Array.isArray(input)) {
+    return err({ code: 'validation.failed', fields: [{ path: 'keys', code: 'type' }] });
+  }
+  if (input.length > MAX_AVAILABILITY_BATCH) return err({ code: 'batch.too-large' });
+  const keys = new Map<string, SellUnitKey>();
+  for (const raw of input as readonly unknown[]) {
+    const entry = raw as { offerId?: unknown; variantId?: unknown } | null;
+    const offerId = typeof entry?.offerId === 'string' ? parseId<'Offer'>(entry.offerId) : null;
+    const variantId =
+      typeof entry?.variantId === 'string' ? parseId<'Variant'>(entry.variantId) : null;
+    if (offerId === null || !offerId.ok || variantId === null || !variantId.ok) {
+      return err({ code: 'validation.failed', fields: [{ path: 'keys', code: 'format' }] });
+    }
+    const key = { offerId: offerId.value, variantId: variantId.value };
+    keys.set(sellUnitKeyOf(key), key);
+  }
+  return ok(keys);
+}
+
 /**
  * The read shared by the pair: the sellable count (the largest sellable of the non-retired
  * sources, design 4.1 and Q10) and the stored public status, each read once for the whole batch
@@ -36,22 +59,9 @@ export async function readAvailability(
   context: CallContext,
   input: AvailabilityInput,
 ): Promise<Result<AvailabilityMap, AvailabilityFailure>> {
-  if (!Array.isArray(input?.keys)) {
-    return err({ code: 'validation.failed', fields: [{ path: 'keys', code: 'type' }] });
-  }
-  if (input.keys.length > MAX_AVAILABILITY_BATCH) return err({ code: 'batch.too-large' });
-  const keys = new Map<string, SellUnitKey>();
-  for (const raw of input.keys as readonly unknown[]) {
-    const entry = raw as { offerId?: unknown; variantId?: unknown } | null;
-    const offerId = typeof entry?.offerId === 'string' ? parseId<'Offer'>(entry.offerId) : null;
-    const variantId =
-      typeof entry?.variantId === 'string' ? parseId<'Variant'>(entry.variantId) : null;
-    if (offerId === null || !offerId.ok || variantId === null || !variantId.ok) {
-      return err({ code: 'validation.failed', fields: [{ path: 'keys', code: 'format' }] });
-    }
-    const key = { offerId: offerId.value, variantId: variantId.value };
-    keys.set(sellUnitKeyOf(key), key);
-  }
+  const parsed = parseSellUnitKeys(input?.keys);
+  if (!parsed.ok) return parsed;
+  const keys = parsed.value;
   if (keys.size === 0) return ok(new Map());
   const { market } = context;
   return deps.unitOfWork.run<AvailabilityMap, AvailabilityFailure>(

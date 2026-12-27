@@ -29,6 +29,12 @@ const answers: Record<string, unknown> = {
   'GET notifications/me/push': {
     publicKey: 'AQID',
     limit: 10,
+    marketing: {
+      perWindow: 2,
+      windowDays: 7,
+      timeZone: 'Australia/Brisbane',
+      quiet: { from: '20:00', until: '09:00' },
+    },
     granted: devices.length > 0,
     devices,
   },

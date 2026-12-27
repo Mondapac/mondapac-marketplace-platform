@@ -93,6 +93,7 @@ model LoyaltyAccount {
   redemptions LoyaltyRedemption[]
   awards      LoyaltyActivityAward[]
   corrections LoyaltyPointCorrection[]
+  shopPoints  LoyaltyShopPoints[]
 
   @@id([marketId, accountId])
   @@map("accounts")
@@ -147,6 +148,7 @@ model LoyaltyOrderPoints {
   account        LoyaltyAccount        @relation(fields: [marketId, accountId], references: [marketId, accountId], onDelete: Restrict, onUpdate: Restrict)
   program        LoyaltyProgramVersion @relation(fields: [marketId, programVersion], references: [marketId, version], onDelete: Restrict, onUpdate: Restrict)
   entries        LoyaltyPointEntry[]
+  shopPoints     LoyaltyShopPoints?
 
   @@id([marketId, sellerOrderId])
   /// The target of the entries' foreign key: an entry of a part belongs to the part's buyer.
@@ -172,8 +174,8 @@ model LoyaltyPointEntry {
   availableDelta BigInt                  @map("available_delta")
   pendingAfter   BigInt                  @map("pending_after")
   availableAfter BigInt                  @map("available_after")
-  /// SELLER_ORDER (the part of an order) | ACTIVITY (an award) | INVITE (a rewarded referral of
-  /// promotions) | REDEMPTION (SPEND only) | CORRECTION (CORRECTION only) | ACCOUNT (EXPIRY: the
+  /// SELLER_ORDER (the part of an order) | SHOP (the extra points of its shop: a row of `shop_points`)
+  /// | ACTIVITY (an award) | INVITE (a rewarded referral of promotions) | REDEMPTION (SPEND only) | CORRECTION (CORRECTION only) | ACCOUNT (EXPIRY: the
   /// account itself)
   sourceKind     String                  @map("source_kind")
   sourceId       String                  @map("source_id") @db.Uuid
@@ -424,5 +426,108 @@ model LoyaltyOutbox {
   /// No two events of one aggregate share a version (I7); led by market_id (data design C7).
   @@unique([marketId, aggregateId, aggregateVersion])
   @@map("outbox")
+  @@schema("loyalty")
+}
+
+/// What shops pay for 100 extra points, without tax (marketing PR 6.8). Append-only: the highest version
+/// is the price now, and without one the Market's start price is.
+model LoyaltyShopPrice {
+  marketId         String   @map("market_id") @db.VarChar(8)
+  tenantId         String   @map("tenant_id")
+  /// 1, 2, 3, … within the Market.
+  version          Int
+  pricePer100Minor BigInt   @map("price_per_100_minor")
+  currency         String   @db.VarChar(3)
+  setAt            DateTime @map("set_at") @db.Timestamptz(6)
+  setByAccountId   String   @map("set_by_account_id") @db.Uuid
+
+  @@id([marketId, version])
+  @@map("shop_prices")
+  @@schema("loyalty")
+}
+
+/// The extra points a shop gives on its own goods and pays for (marketing PR 6.8, ADR-0081).
+/// Append-only: an order takes the highest version set when it was placed.
+model LoyaltyShopTerms {
+  marketId         String              @map("market_id") @db.VarChar(8)
+  tenantId         String              @map("tenant_id")
+  sellerId         String              @map("seller_id") @db.Uuid
+  /// 1, 2, 3, … within the shop.
+  version          Int
+  /// Extra points per major unit of the currency; 0: none.
+  perMajor         Int                 @map("per_major")
+  /// On these products only; empty: on everything the shop sells.
+  productIds       String[]            @map("product_ids") @db.Uuid
+  /// The price the shop agreed to.
+  pricePer100Minor BigInt              @map("price_per_100_minor")
+  currency         String              @db.VarChar(3)
+  setAt            DateTime            @map("set_at") @db.Timestamptz(6)
+  setByAccountId   String              @map("set_by_account_id") @db.Uuid
+  points           LoyaltyShopPoints[]
+
+  @@id([marketId, sellerId, version])
+  @@map("shop_terms")
+  @@schema("loyalty")
+}
+
+/// The extra points of one part of an order: given with its own points, final with them.
+model LoyaltyShopPoints {
+  marketId         String              @map("market_id") @db.VarChar(8)
+  tenantId         String              @map("tenant_id")
+  sellerOrderId    String              @map("seller_order_id") @db.Uuid
+  orderId          String              @map("order_id") @db.Uuid
+  accountId        String              @map("account_id") @db.Uuid
+  sellerId         String              @map("seller_id") @db.Uuid
+  termsVersion     Int                 @map("terms_version")
+  /// The Offers of the part they are for; empty: all of it.
+  offerIds         String[]            @map("offer_ids") @db.Uuid
+  /// What the buyer paid for those goods.
+  goodsMinor       BigInt              @map("goods_minor")
+  given            BigInt
+  /// Points taken back; 0 to `given`, only rises.
+  reversed         BigInt
+  /// WAITING | FINAL | ENDED
+  state            String
+  pricePer100Minor BigInt              @map("price_per_100_minor")
+  currency         String              @db.VarChar(3)
+  /// The tax on top of the charge, frozen when the points were given.
+  taxRateBps       Int                 @map("tax_rate_bps")
+  createdAt        DateTime            @map("created_at") @db.Timestamptz(6)
+  settledAt        DateTime?           @map("settled_at") @db.Timestamptz(6)
+  account          LoyaltyAccount      @relation(fields: [marketId, accountId], references: [marketId, accountId], onDelete: Restrict, onUpdate: Restrict)
+  part             LoyaltyOrderPoints  @relation(fields: [marketId, sellerOrderId, accountId], references: [marketId, sellerOrderId, accountId], onDelete: Restrict, onUpdate: Restrict)
+  terms            LoyaltyShopTerms    @relation(fields: [marketId, sellerId, termsVersion], references: [marketId, sellerId, version], onDelete: Restrict, onUpdate: Restrict)
+  charges          LoyaltyShopCharge[]
+
+  @@id([marketId, sellerOrderId])
+  /// Prisma needs it for the one-to-one relation to the part.
+  @@unique([marketId, sellerOrderId, accountId])
+  @@index([marketId, accountId])
+  @@map("shop_points")
+  @@schema("loyalty")
+}
+
+/// What a shop owes for its extra points that became final, or gets back when a refund took some back
+/// after that. Append-only but for `posted_at`: the seller ledger of commission-payouts has it.
+model LoyaltyShopCharge {
+  /// UUIDv7. The source of the rows in the seller ledger.
+  id            String            @db.Uuid
+  marketId      String            @map("market_id") @db.VarChar(8)
+  tenantId      String            @map("tenant_id")
+  sellerOrderId String            @map("seller_order_id") @db.Uuid
+  /// CHARGE | RETURN
+  kind          String
+  points        BigInt
+  /// Without tax.
+  amountMinor   BigInt            @map("amount_minor")
+  createdAt     DateTime          @map("created_at") @db.Timestamptz(6)
+  postedAt      DateTime?         @map("posted_at") @db.Timestamptz(6)
+  shopPoints    LoyaltyShopPoints @relation(fields: [marketId, sellerOrderId], references: [marketId, sellerOrderId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([marketId, id])
+  @@index([marketId, sellerOrderId])
+  /// The partial index of the ones not posted yet, and the unique one of the CHARGE of a part, are
+  /// hand-written in the migration.
+  @@map("shop_charges")
   @@schema("loyalty")
 }

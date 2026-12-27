@@ -32,5 +32,9 @@ export function callApi(_method: string, path: string) {
       },
     });
   }
+  // The orders of the payout have their own screens (payouts-shots).
+  if (path.startsWith('commission-payouts/admin/payouts/')) {
+    return Promise.resolve({ ok: false, failure: { status: 503, code: 'unavailable' } });
+  }
   return Promise.resolve({ ok: true, status: 200, body: { items: [] } });
 }

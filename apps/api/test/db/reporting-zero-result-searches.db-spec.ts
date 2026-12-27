@@ -1,3 +1,4 @@
+import { FakeRetentionPeriods } from '../support/fake-retention-periods';
 import { ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id } from '@mondapac/shared-kernel';
 import {
@@ -77,6 +78,7 @@ describe.each(TEST_MARKETS)('zero-result searches in market %s (database)', (cod
       stores: new FakePublishedStores(),
       outbox: new RecordingEngagementOutbox(),
       ids,
+      retention: new FakeRetentionPeriods(),
       clock,
     };
     log = new PrismaZeroResultLog(db.service);

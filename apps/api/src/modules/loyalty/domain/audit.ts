@@ -124,6 +124,29 @@ export const PointsMembersExported = defineAuditAction({
   },
 });
 
+/** An admin set what shops pay for 100 extra points, for what they save from then on. */
+export const ShopPointsPriced = defineAuditAction({
+  action: 'loyalty.shop-points.priced',
+  ...target,
+  before: { pricePer100Minor: auditField.integer() },
+  after: { version: auditField.integer(), pricePer100Minor: auditField.integer(), ...stepUp },
+});
+
+/** A shop set the extra points it gives and pays for; `products` is how many, null: all it sells. */
+export const ShopPointsSet = defineAuditAction({
+  action: 'loyalty.shop-points.set',
+  targetType: 'loyalty.shop-points',
+  targetId: auditField.id(),
+  actors: ['authenticated'],
+  before: { perMajor: auditField.integer() },
+  after: {
+    version: auditField.integer(),
+    perMajor: auditField.integer(),
+    products: auditField.optional(auditField.integer()),
+    pricePer100Minor: auditField.integer(),
+  },
+});
+
 export const LOYALTY_AUDIT_ACTIONS = [
   ProgramPublished,
   ProgramChangeCancelled,
@@ -132,4 +155,6 @@ export const LOYALTY_AUDIT_ACTIONS = [
   PointsCorrected,
   LiabilityAlertSet,
   PointsMembersExported,
+  ShopPointsPriced,
+  ShopPointsSet,
 ] as const;

@@ -1,7 +1,6 @@
 import { Temporal } from '@mondapac/shared-kernel';
 import {
   SELLER_DISPUTE_REASONS,
-  sellerDeadlinePassedBefore,
   sellerDisputeDeadline,
   sellerDisputeReasonOf,
 } from './seller-dispute';
@@ -74,16 +73,5 @@ describe("the seller's own deadline", () => {
         expect(Temporal.Instant.compare(own, bank)).toBe(-1);
         expect(own.toZonedDateTimeISO(zone).toPlainTime().toString()).toBe('23:59:59');
       }
-  });
-
-  it.each(ZONES)('has passed exactly for the dates before the cut-off in %s', (zone) => {
-    const rule = { leadDays: 3, zone };
-    for (const bank of DATES) {
-      const own = sellerDisputeDeadline(bank, rule);
-      const passed = (now: Temporal.Instant) =>
-        Temporal.Instant.compare(bank, sellerDeadlinePassedBefore(now, rule)) < 0;
-      expect(passed(own)).toBe(false);
-      expect(passed(own.add({ seconds: 1 }))).toBe(true);
-    }
   });
 });

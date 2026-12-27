@@ -68,6 +68,7 @@ const SETTINGS: Record<string, RegisterLookupSettings> = {
     perOriginLimit: 30,
     marketDailyBudget: 1000,
     legalSuffixes: [],
+    showsRegisteredName: false,
   },
   ZZ: {
     kind: 'configured',
@@ -77,6 +78,7 @@ const SETTINGS: Record<string, RegisterLookupSettings> = {
     perOriginLimit: 30,
     marketDailyBudget: 1000,
     legalSuffixes: [],
+    showsRegisteredName: false,
   },
 };
 
@@ -201,6 +203,7 @@ describe.each(['AU', 'ZZ'] as const)('review.read in Market %s', (code) => {
           serviceAreaCode: 'area-1',
           addressTimezone: 'Australia/Brisbane',
           identifierIndex: index,
+          businessNameFromRegister: false,
           taxRegistration: null,
         },
         contentHash: sealed.value.contentHash,
@@ -554,6 +557,7 @@ describe.each(['AU', 'ZZ'] as const)('review.read in Market %s', (code) => {
         'operatingTimezone',
         'registerAtSubmission',
         'storeNameClaimWords',
+        'businessNameFromRegister',
         'content',
         'taxRegistration',
       ].sort(),
@@ -718,6 +722,28 @@ describe.each(['AU', 'ZZ'] as const)('review.read in Market %s', (code) => {
 
       expect(result.ok && result.value.register).toMatchObject({
         state: 'active',
+        blocksApproval: false,
+      });
+    });
+
+    it('shows the result the submission was sent with, and its differences, as current', async () => {
+      const checkedAt = START.subtract({ minutes: 10 });
+      await addRevision('onboarding', 1, CONTENT, {
+        register: { outcome: 'active', mismatches: ['business-name'], checkedAt },
+      });
+      const by = { kind: 'reviewer', accountId: ids.next<'Account'>() } as const;
+      checks.rows.set(
+        `${market.marketId}|${sellerId}|${Buffer.from(index).toString('hex')}`,
+        // Compared at another version of the file than the one the submission left behind.
+        registerCheckAfter(null, 'active', ['business-name'], checkedAt, by, 99),
+      );
+
+      const result = await useCase().execute(admin(), { sellerId });
+
+      expect(result.ok && result.value.register).toMatchObject({
+        state: 'active',
+        staleReason: null,
+        mismatches: ['business-name'],
         blocksApproval: false,
       });
     });

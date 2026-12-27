@@ -73,6 +73,7 @@ const FIXTURES = {
       perOriginLimit: 30,
       marketDailyBudget: 1000,
       legalSuffixes: [],
+      showsRegisteredName: false,
     } satisfies ConfiguredLookup,
     address: { street: '1 Example St', postcode: '4109' },
   },
@@ -92,6 +93,7 @@ const FIXTURES = {
       perOriginLimit: 3,
       marketDailyBudget: 50,
       legalSuffixes: [],
+      showsRegisteredName: false,
     } satisfies ConfiguredLookup,
     address: { line1: 'Test Road 5', code: 'ZZ-77' },
   },
@@ -223,6 +225,7 @@ describe.each(TEST_MARKETS)('sellers business file revisions in market %s', (cod
         serviceAreaCode: fixture.area,
         addressTimezone: fixture.addressZone,
         identifierIndex: identifierIndexKeyOf(new Uint8Array(32).fill(9)),
+        businessNameFromRegister: false,
         taxRegistration: null,
       },
       contentHash: HASH(1) as never,
@@ -664,8 +667,6 @@ describe.each(TEST_MARKETS)('sellers business file revisions in market %s', (cod
         [code, id, T0.add({ minutes: 2 }).toString(), ACCOUNT],
       );
       for (const column of [
-        'content_ciphertext',
-        'content_hash',
         'content_schema_version',
         'identifier_index',
         'operating_timezone',
@@ -695,6 +696,145 @@ describe.each(TEST_MARKETS)('sellers business file revisions in market %s', (cod
       await expect(
         sql.query('DELETE FROM sellers.business_file_revisions WHERE id = $1', [id]),
       ).rejects.toMatchObject({ code: '23001' });
+    });
+
+    describe('a name that came from the register (seller sign-up 2.2)', () => {
+      const NAMED = {
+        business_name_from_register: true,
+        identifier_index: Buffer.alloc(32, 7),
+      };
+      const WITHDRAWN = {
+        status: 'withdrawn',
+        withdraw_cause: 'edited',
+        withdrawn_by_kind: 'admin',
+        withdrawn_at: T0.toString(),
+      };
+      const replace = (id: string, set: string, client = sql) =>
+        client.query(`UPDATE sellers.business_file_revisions SET ${set} WHERE id = $1`, [id]);
+      const NEW = `content_ciphertext = '${envelope(90)}', content_hash = '${HASH(2)}'`;
+      const immutable = { code: '23001' };
+
+      it('stands beside a number only, in a submission, a draft and a check', async () => {
+        await insertRaw(await newFile(), NAMED);
+        await refuses(
+          insertRaw(await newFile(), { business_name_from_register: true }),
+          'business_file_revisions_register_name_check',
+        );
+        const sellerId = await newFile();
+        await refuses(
+          sql.query(
+            `UPDATE sellers.seller_files SET business_name_from_register = true
+              WHERE market_id = $1 AND seller_id = $2`,
+            [code, sellerId],
+          ),
+          'seller_files_register_name_check',
+        );
+      });
+
+      it('replaces the content of an ended revision once, whoever asks', async () => {
+        const id = randomUUID();
+        await insertRaw(await newFile(), { ...NAMED, ...WITHDRAWN, id });
+        for (const client of [sql, owner]) {
+          // The content without the mark's end, the mark alone, and half of the content.
+          await expect(replace(id, NEW, client)).rejects.toMatchObject(immutable);
+          await expect(
+            replace(id, 'business_name_from_register = false', client),
+          ).rejects.toMatchObject(immutable);
+          await expect(
+            replace(id, `content_hash = '${HASH(2)}', business_name_from_register = false`, client),
+          ).rejects.toMatchObject(immutable);
+        }
+        await replace(id, `${NEW}, business_name_from_register = false`);
+        for (const client of [sql, owner]) {
+          await expect(replace(id, `content_hash = '${HASH(3)}'`, client)).rejects.toMatchObject(
+            immutable,
+          );
+          await expect(
+            replace(id, 'business_name_from_register = true', client),
+          ).rejects.toMatchObject(immutable);
+        }
+      });
+
+      it('never touches a waiting revision, or one whose name the seller typed', async () => {
+        const waiting = randomUUID();
+        await insertRaw(await newFile(), { ...NAMED, id: waiting });
+        const typed = randomUUID();
+        await insertRaw(await newFile(), { ...WITHDRAWN, id: typed });
+        for (const id of [waiting, typed]) {
+          await expect(
+            replace(id, `${NEW}, business_name_from_register = false`),
+          ).rejects.toMatchObject(immutable);
+        }
+      });
+
+      it('is found, replaced and forgotten through the repositories, in its own Market only', async () => {
+        const sellerId = await newFile();
+        const old = pendingRevision(sellerId, {
+          snapshot: {
+            operatingTimezone: fixture.operatingZone,
+            serviceAreaCode: fixture.area,
+            addressTimezone: fixture.addressZone,
+            identifierIndex: identifierIndexKeyOf(new Uint8Array(32).fill(9)),
+            businessNameFromRegister: true,
+            taxRegistration: null,
+          },
+        });
+        expect((await add(old)).ok).toBe(true);
+        const found = await inUnit(code, () => revisions.findWithRegisterName(market, sellerId));
+        expect(found).toEqual([{ id: old.id, sealed: envelope(80), contentHash: old.contentHash }]);
+        expect(
+          await inUnit(other, () => revisions.findWithRegisterName(marketOf(other), sellerId)),
+        ).toEqual([]);
+        const closed = withdrawn(old, 'edited', 'admin', T0.add({ minutes: 1 }));
+        if (!closed.ok) throw new Error('fixture');
+        const next = { ciphertext: envelope(90) as never, contentHash: HASH(2) as never };
+        expect(
+          await inUnit(code, async () => {
+            expect(await revisions.saveWithdrawal(market, closed.value)).toBe(true);
+            return revisions.replaceWithoutRegisterName(market, sellerId, old.id, next);
+          }),
+        ).toBe(true);
+        expect(
+          await inUnit(code, () =>
+            revisions.replaceWithoutRegisterName(market, sellerId, old.id, next),
+          ),
+        ).toBe(false);
+        expect(await inUnit(code, () => revisions.findWithRegisterName(market, sellerId))).toEqual(
+          [],
+        );
+      });
+
+      it('keeps the hash of a shown name with its answer, and forgets it', async () => {
+        const sellerId = await newFile();
+        const index = identifierIndexKeyOf(new Uint8Array(32).fill(1));
+        const hash = new Uint8Array(32).fill(5);
+        const write = (shownNameHash?: Uint8Array) => ({
+          outcome: 'active' as const,
+          mismatches: [],
+          checkedAt: T0,
+          checkedBy: { kind: 'seller', accountId: ACCOUNT } as const,
+          comparedFileVersion: 2,
+          ...(shownNameHash === undefined ? {} : { shownNameHash }),
+        });
+        const stored = async () =>
+          (await inUnit(code, () => checks.find(market, sellerId, index)))!.shownNameHash ?? null;
+        await inUnit(code, () => checks.record(market, sellerId, index, write(hash)));
+        expect([...(await stored())!]).toEqual([...hash]);
+        await inUnit(code, () => checks.forgetShownNames(market, sellerId));
+        expect(await stored()).toBeNull();
+        await inUnit(code, () => checks.record(market, sellerId, index, write(hash)));
+        // The next answer without a name ends it.
+        await inUnit(code, () => checks.record(market, sellerId, index, write()));
+        expect(await stored()).toBeNull();
+        await refuses(
+          sql.query(
+            `UPDATE sellers.register_checks SET shown_name_hash = $3
+              WHERE market_id = $1 AND seller_id = $2`,
+            [code, sellerId, Buffer.alloc(31)],
+          ),
+          'register_checks_shown_name_hash_check',
+        );
+      });
     });
 
     it('lets the application delete a shop slug (slice 5: a never-public held row is released)', async () => {

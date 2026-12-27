@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261227-wallet-seal-journal-postings",
+  "area": "admin",
+  "title": "Refuse a posting added to a committed wallet journal",
+  "desc": "The database lets a later transaction add balanced postings to a journal of any kind; no code does it. In wallet.guard_posting_insert require that the journal was written by the same transaction (xmin = pg_current_xact_id).",
+  "src": "PR 2632, review by Mojtaba (F1), 27 Dec 2026",
+  "date": "2026-12-27",
+  "trig": "With the next wallet migration",
+  "prio": "پایین",
+  "status": "انجام‌شد"
+}

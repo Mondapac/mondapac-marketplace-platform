@@ -1,3 +1,4 @@
+import { CLOSE_REASONS, MONEY_CHECKS, MONEY_DIFFERENCE_KINDS } from './money-check';
 import { auditField, defineAuditAction } from '@mondapac/shared-kernel';
 import { MARKET_COMMISSION_SETTINGS } from './market-commission-change';
 import { TERMS_CHANGE_REASONS } from './payout-terms';
@@ -169,6 +170,22 @@ export const DisputeDecided = defineAuditAction({
   },
 });
 
+/** The audit target type of a difference a money check found. */
+export const MONEY_DIFFERENCE_TARGET = 'commission-payouts.money-difference';
+
+/** An admin closed a difference of a money check (accounting 1.4): the cause is known, no book moved. */
+export const MoneyDifferenceClosed = defineAuditAction({
+  action: 'commission-payouts.money-difference.close',
+  targetType: MONEY_DIFFERENCE_TARGET,
+  actors: ['authenticated'],
+  after: {
+    check: auditField.enumOf(MONEY_CHECKS),
+    kind: auditField.enumOf(MONEY_DIFFERENCE_KINDS),
+    sellerId: auditField.optional(auditField.id()),
+    reason: auditField.enumOf(CLOSE_REASONS),
+  },
+});
+
 /** The audit target type of a payout. */
 export const PAYOUT_TARGET = 'commission-payouts.payout';
 
@@ -293,6 +310,7 @@ const commissionValue = {
   reductionBps: auditField.optional(auditField.integer()),
   floorBps: auditField.optional(auditField.integer()),
   months: auditField.optional(auditField.integer()),
+  leadDays: auditField.optional(auditField.integer()),
 };
 /** An admin decided with a two-step code given for exactly this change; the reason stays in the row. */
 const commissionDecision = {
@@ -348,6 +366,7 @@ export const COMMISSION_PAYOUTS_AUDIT_ACTIONS = [
   PayoutHoldPlaced,
   PayoutHoldReleased,
   DisputeDecided,
+  MoneyDifferenceClosed,
   PayoutApproved,
   PayoutPartReleased,
   PayoutSplitStopped,

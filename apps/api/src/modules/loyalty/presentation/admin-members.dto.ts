@@ -88,6 +88,7 @@ class PointsEntryBody {
     description: 'The points of an invite: the buyer invited (referrer) or was the friend',
   })
   invite!: string | null;
+  @ApiProperty({ description: 'Extra points a shop gave and pays for' }) shop!: boolean;
   @ApiProperty({ type: String, nullable: true, description: 'The kind of the reward' })
   reward!: string | null;
   @ApiProperty({ type: CorrectionBody, nullable: true }) correction!: CorrectionBody | null;
@@ -255,6 +256,7 @@ export const pointsMemberViewBody = (view: MemberView): PointsMemberViewBody => 
     orderId: entry.orderId,
     activity: entry.activity,
     invite: entry.invite,
+    shop: entry.shop,
     reward: entry.reward,
     correction: entry.correction && {
       id: entry.correction.id,

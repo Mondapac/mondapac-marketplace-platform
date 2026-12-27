@@ -270,6 +270,20 @@ export const MAIL_PARTS = {
     ),
     button('Sign in'),
   ),
+  'identity.mail.seller-reapply-allowed.seller': sellerNotice(
+    {
+      subject: 'You can submit your Mondapac seller application again',
+      heading: 'You can submit your application again',
+    },
+    SIGN_IN,
+    event('Mondapac has given you one more chance to submit your seller application.'),
+    beside(
+      help(
+        'Sign in to your seller panel and read the reason we gave last time. Update your details, then submit the application again.',
+      ),
+    ),
+    button('Sign in'),
+  ),
   // ---- agents ----
   'identity.mail.invitation.agent': agentRequest(
     {

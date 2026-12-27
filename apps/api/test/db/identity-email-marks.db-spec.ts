@@ -43,7 +43,6 @@ describe('identity.email_marks (database)', () => {
     new EmailMarks(
       new HmacEmailMarkKeys(keys, Math.max(...Object.keys(keys).map(Number))),
       repository,
-      { erasedEmailMarkDays: () => DAYS },
     );
 
   async function violated(statement: Promise<unknown>): Promise<string | null> {
@@ -82,7 +81,7 @@ describe('identity.email_marks (database)', () => {
       const done = await db.unitOfWork.run(
         market,
         async () => {
-          await by.markErased(market, account, NOW);
+          await by.markErased(market, account, NOW, DAYS);
           return ok(undefined);
         },
         { isolation: 'serializable' },

@@ -3,7 +3,14 @@ import { getLocale, getTranslations } from 'next-intl/server';
 import { headers } from 'next/headers';
 import { isView, type View } from '../../../src/payouts/list/payouts-list-types.ts';
 import { PayoutsList } from '../../../src/payouts/payouts-list.tsx';
-import { VIEW_PERMISSION, type PayoutDetail, type PayoutPage } from '../../../src/payouts/types.ts';
+import { FundingNotice } from '../../../src/payouts/funding-notice.tsx';
+import {
+  FUNDING_PERMISSION,
+  VIEW_PERMISSION,
+  type PayoutDetail,
+  type PayoutFunding,
+  type PayoutPage,
+} from '../../../src/payouts/types.ts';
 import { toId } from '../../../src/sales/search-route.ts';
 import { AdminShell } from '../../../src/server/admin-shell.tsx';
 import { panelHostFor } from '../../../src/server/bff.ts';
@@ -33,6 +40,13 @@ async function todayLimits(): Promise<PayoutDetail['limits']> {
     `commission-payouts/admin/payouts/${first.payoutId}`,
   );
   return detail.kind === 'ok' ? detail.body.limits : null;
+}
+
+/** The Stripe balance of the last run, for an admin who may see it; null when it cannot be read. */
+async function lastFunding(permissionKeys: readonly string[]): Promise<PayoutFunding['check']> {
+  if (!permissionKeys.includes(FUNDING_PERMISSION)) return null;
+  const read = await serverGet<PayoutFunding>('commission-payouts/admin/payout-funding');
+  return read.kind === 'ok' ? (read.body.check ?? null) : null;
 }
 
 const one = (value: string | readonly string[] | undefined): string | undefined =>
@@ -81,9 +95,10 @@ export default async function PayoutsPage({
   const sellerId = seller === undefined ? null : toId(seller);
   // List paging (settings): page numbers only when the Market says so; a value that cannot be
   // read means Previous and next.
-  const [mode, limits, host] = await Promise.all([
+  const [mode, limits, funding, host] = await Promise.all([
     serverGet<{ readonly listPaging: string }>('settings/admin/list-paging'),
     todayLimits(),
+    lastFunding(session.permissionKeys),
     headers(),
   ]);
   const paging = mode.kind === 'ok' && mode.body.listPaging === 'pages' ? 'pages' : 'prev-next';
@@ -94,6 +109,7 @@ export default async function PayoutsPage({
       <PageHeader title={title} className="mb-2" />
       <div className="flex flex-col gap-4">
         <p className="max-w-(--mp-size-form-max) text-sm text-fg-muted">{t('step-up.wait-note')}</p>
+        <FundingNotice check={funding} zone={zone} />
         {limits === null ? null : (
           <p className="text-sm text-fg-muted">
             {t('payouts.today.line', {

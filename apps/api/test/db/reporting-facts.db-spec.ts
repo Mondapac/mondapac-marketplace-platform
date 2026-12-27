@@ -137,6 +137,7 @@ describe.each(TEST_MARKETS)('reporting facts and rollups in market %s (database)
     shippedOnTime: null,
     deliveredAt: null,
     delivery: { method: 'instant', state: null },
+    platformTax: { shippingTaxRecorded: true, platformRegistered: null },
     buyerFirst: { order: null, withSeller: null },
     ...overrides,
   });

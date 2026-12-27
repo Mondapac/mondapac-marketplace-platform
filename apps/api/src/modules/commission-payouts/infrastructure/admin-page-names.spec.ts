@@ -1,7 +1,11 @@
 import { Logger } from '@nestjs/common';
 import { err, ok, parseId } from '@mondapac/shared-kernel';
 import type { Id } from '@mondapac/shared-kernel';
-import { testCallContext, testMarketContext } from '@mondapac/shared-kernel/testing';
+import {
+  testAuthenticatedActor,
+  testCallContext,
+  testMarketContext,
+} from '@mondapac/shared-kernel/testing';
 import type { IdentityFacade } from '../../identity';
 import { MAX_ORDER_LABELS, type OrderingOrderLabelsFacade } from '../../ordering';
 import { IdentityAdminNames } from './identity-admin-names';
@@ -43,6 +47,8 @@ describe.each(['AU', 'ZZ'] as const)('names of the admin pages in market %s', (c
           );
         },
         orderOfReference: () => Promise.resolve(ok(null)),
+        ownOrderLabels: () => Promise.reject(new Error('not a seller')),
+        ownOrderOfReference: () => Promise.reject(new Error('not a seller')),
         ...over,
       };
       return { labels: new OrderingOrderLabels(ordering), sizes };
@@ -77,6 +83,35 @@ describe.each(['AU', 'ZZ'] as const)('names of the admin pages in market %s', (c
       expect((await broken.labelsOf(context, { orderIds: many(1) })).orders.size).toBe(0);
       expect(warn).toHaveBeenCalledTimes(1);
       expect(JSON.stringify(warn.mock.calls)).not.toContain('7K3D');
+    });
+
+    it('asks as the seller in a seller session, for its own parts only', async () => {
+      const market = testMarketContext(code, 'default');
+      const seller = testCallContext(
+        market,
+        testAuthenticatedActor(market, {
+          population: 'seller',
+          accountId: id<'Account'>(0xa1),
+          sessionId: id<'Session'>(0x51),
+          sellerId: id<'Seller'>(0x61),
+        }),
+        'cp-names-seller',
+      );
+      const part = id<'SellerOrder'>(2);
+      const label = { orderId: id<'Order'>(1), reference: 'MP-7K3D-9QXA-2' };
+      const { labels, sizes } = facade({
+        orderOfReference: () => Promise.reject(new Error('the admin route')),
+        ownOrderLabels: () =>
+          Promise.resolve(ok({ orders: new Map(), sellerOrders: new Map([[part, label]]) })),
+        ownOrderOfReference: () => Promise.resolve(ok(label.orderId)),
+      });
+      const answer = await labels.labelsOf(seller, { sellerOrderIds: [part] });
+      expect(answer.sellerOrders.get(part)).toEqual(label);
+      expect(sizes).toEqual([]);
+      expect(await labels.orderOf(seller, 'MP-7K3D-9QXA')).toEqual({
+        kind: 'found',
+        orderId: label.orderId,
+      });
     });
 
     it('says why a reference names no order, and passes a fault on', async () => {

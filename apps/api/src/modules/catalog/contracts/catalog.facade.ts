@@ -6,6 +6,7 @@ import type {
   Result,
   StorageTemperature,
   Temporal,
+  TimeSpan,
 } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
 
@@ -29,17 +30,11 @@ export interface SellUnit {
   readonly selling: boolean;
   /** The seller's optional SKU for this sell unit, or null. */
   readonly variantSku: string | null;
-  /**
-   * Since when buyers could see this sell unit: the later of the Offer's publication and the
-   * Variant's. Null while either was never published. An Offer published again after a take-down
-   * counts from its new publication. It says nothing of pauses or stock since then.
-   */
-  readonly publishedSince: Temporal.Instant | null;
 }
 
 /**
- * What `pricing` and `inventory` may know of one Offer. Ids, codes, flags and the publication time
- * only: no price, no stock number, no Cost and no "sellable now" (AC 6). A `deleted` Offer is present with
+ * What `pricing` and `inventory` may know of one Offer. Ids, codes and flags only: no price, no
+ * stock number, no Cost and no "sellable now" (AC 6). A `deleted` Offer is present with
  * `status: 'deleted'` and no sell units.
  */
 export interface OfferSellUnits {
@@ -157,6 +152,9 @@ export interface OfferListing {
   readonly categoryId: Id<'Category'> | null;
   readonly tags: readonly OfferListingTag[];
 }
+
+/** The answer of `onSaleSpans`, keyed by {@link sellUnitKey}. */
+export type OnSaleSpansMap = ReadonlyMap<string, readonly TimeSpan[]>;
 
 /** The answer of `offerListings`, keyed by {@link sellUnitKey}. */
 export type OfferListingsMap = ReadonlyMap<string, OfferListing>;
@@ -574,6 +572,24 @@ export interface CatalogFacade {
   ): Promise<
     Result<SellUnitLabelsMap, AccessDenied | CatalogValidationFailed | CatalogBatchTooLarge>
   >;
+
+  /**
+   * When each requested (Offer, Variant), at most 200 keys, was on sale as far as catalog knows,
+   * from `from` on: the Offer listed on its present product, the Variant published and its `selling`
+   * switch on. Ascending, apart, the last one open while it still lasts. The fact behind promotions'
+   * was-price rule: a price nobody could buy at was nobody's earlier price. Stock is `inventory`'s,
+   * and a paused store or closed hours are not counted out here. A key is absent (not known,
+   * never "on sale") when it is unknown, of another Market or deleted, when its Variant is not
+   * published now or not of the Offer's present product, when its history does not agree with its
+   * present state, or when its Offer or its switch changed more than 200 times since `from`. A known
+   * key that was not on sale has an empty list. Two use cases behind it, as `offerSellUnits`.
+   * In-process only.
+   */
+  onSaleSpans(
+    context: CallContext,
+    keys: readonly SellUnitKey[],
+    from: Temporal.Instant,
+  ): Promise<Result<OnSaleSpansMap, AccessDenied | CatalogValidationFailed | CatalogBatchTooLarge>>;
 
   /**
    * The published listing of each requested (Offer, Variant), at most 200 keys, refused whole

@@ -35,6 +35,10 @@ import {
   STRIPE_INTENT_READER,
   type StripeIntentReader,
 } from '../application/ports/stripe-intent-reader';
+import {
+  STRIPE_MONEY_READER,
+  type StripeMoneyReader,
+} from '../application/ports/stripe-money-reader';
 import { STRIPE_SIGNATURE, type StripeSignature } from '../application/ports/stripe-signature';
 import {
   STRIPE_TRANSFER_GATEWAY,
@@ -65,6 +69,7 @@ import { PrismaTransferStore } from './prisma-transfer-store';
 import { StripeConnectGateway } from './stripe-connect-gateway';
 import { StripeDisputeApiReader } from './stripe-dispute-reader';
 import { StripePaymentIntentReader } from './stripe-intent-reader';
+import { StripeMoneyApiReader } from './stripe-money-reader';
 import { StripeTransferApiGateway } from './stripe-transfer-gateway';
 import { StripeWebhookSignature } from './stripe-webhook-signature';
 
@@ -96,6 +101,12 @@ export const paymentsProviders: readonly FactoryProvider[] = [
     inject: [APP_CONFIG],
     useFactory: (config: AppConfig): StripeIntentReader =>
       new StripePaymentIntentReader(config.stripeSecretKey),
+  },
+  {
+    provide: STRIPE_MONEY_READER,
+    inject: [APP_CONFIG],
+    useFactory: (config: AppConfig): StripeMoneyReader =>
+      new StripeMoneyApiReader(config.stripeSecretKey),
   },
   {
     provide: STRIPE_DISPUTE_READER,

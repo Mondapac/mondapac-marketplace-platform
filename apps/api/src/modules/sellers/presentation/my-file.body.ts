@@ -259,6 +259,19 @@ export function parseIdentifierSaveBody(
   };
 }
 
+/** The body of `POST my-file/register-name/confirm`: the version the page shows, and nothing else. */
+export function parseConfirmRegisterNameBody(
+  body: unknown,
+): { readonly expectedVersion: number } | readonly FieldProblem[] {
+  if (!isRecord(body)) return [{ path: '', code: 'type' }];
+  const problems = unknownFields(body, [EXPECTED_VERSION]);
+  const expectedVersion = optionalVersion(body, problems);
+  if (expectedVersion === undefined && problems.length === 0) {
+    problems.push({ path: EXPECTED_VERSION, code: 'required' });
+  }
+  return problems.length > 0 || expectedVersion === undefined ? problems : { expectedVersion };
+}
+
 export const TAX_REGISTRATION_FIELDS = ['registered', 'effectiveFrom', 'expectedVersion'] as const;
 
 export interface TaxRegistrationBody {

@@ -9,6 +9,7 @@ export { BEHAVIOUR_VIEW };
 export const ORDERS_VIEW = 'ordering.order.view';
 export const WALLET_VIEW = 'wallet.credit.view';
 export const WALLET_ISSUE = 'wallet.credit.issue';
+export const WALLET_SETTLE = 'wallet.credit.settle';
 export const PROMOTIONS_VIEW = 'promotions.promotion.view';
 export const BUYER_DELETE = 'customers.buyer-account.delete';
 /** Edit and cancel a customer's sign-in email change (protected: behind a two-step code). */

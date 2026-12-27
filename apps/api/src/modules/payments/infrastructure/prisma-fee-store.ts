@@ -36,6 +36,30 @@ const toRead = (row: {
   attempts: row.attempts,
 });
 
+const toCharge = (row: {
+  id: string;
+  kind: string;
+  orderId: string;
+  disputeId: string | null;
+  amountMinor: bigint;
+  taxMinor: bigint | null;
+  currency: string;
+  providerBalanceTxnRef: string;
+  chargedAt: Date;
+  recordedAt: Date;
+}): FeeCharge => ({
+  id: row.id,
+  kind: row.kind as FeeKind,
+  orderId: row.orderId,
+  disputeId: row.disputeId,
+  amountMinor: row.amountMinor,
+  taxMinor: row.taxMinor,
+  currency: row.currency,
+  providerBalanceTxnRef: row.providerBalanceTxnRef,
+  chargedAt: toInstant(row.chargedAt),
+  recordedAt: toInstant(row.recordedAt),
+});
+
 /** Stripe's fees through the unit of work's transaction. */
 export class PrismaFeeStore implements FeeStore {
   constructor(private readonly prisma: PrismaService) {}
@@ -129,18 +153,49 @@ export class PrismaFeeStore implements FeeStore {
       where: { marketId: market.marketId, orderId: { in: [...orderIds] } },
       orderBy: [{ chargedAt: 'asc' }, { id: 'asc' }],
     });
-    return rows.map((row) => ({
-      id: row.id,
-      kind: row.kind as FeeKind,
-      orderId: row.orderId,
-      disputeId: row.disputeId,
-      amountMinor: row.amountMinor,
-      taxMinor: row.taxMinor,
-      currency: row.currency,
-      providerBalanceTxnRef: row.providerBalanceTxnRef,
-      chargedAt: toInstant(row.chargedAt),
-      recordedAt: toInstant(row.recordedAt),
-    }));
+    return rows.map(toCharge);
+  }
+
+  async chargesNamed(
+    market: MarketContext,
+    {
+      ids,
+      providerRefs,
+    }: { readonly ids: readonly string[]; readonly providerRefs: readonly string[] },
+  ): Promise<FeeCharge[]> {
+    if (ids.length + providerRefs.length === 0) return [];
+    const rows = await this.prisma.tx(market).paymentsFeeCharge.findMany({
+      where: {
+        marketId: market.marketId,
+        OR: [{ id: { in: [...ids] } }, { providerBalanceTxnRef: { in: [...providerRefs] } }],
+      },
+    });
+    return rows.map(toCharge);
+  }
+
+  async chargesIn(
+    market: MarketContext,
+    { from, to }: { readonly from: Temporal.Instant; readonly to: Temporal.Instant },
+    after: { readonly at: Temporal.Instant; readonly id: string } | null,
+    limit: number,
+  ): Promise<FeeCharge[]> {
+    const rows = await this.prisma.tx(market).paymentsFeeCharge.findMany({
+      where: {
+        marketId: market.marketId,
+        chargedAt: { gte: toDate(after?.at ?? from), lt: toDate(to) },
+        ...(after === null
+          ? {}
+          : {
+              OR: [
+                { chargedAt: { gt: toDate(after.at) } },
+                { chargedAt: toDate(after.at), id: { gt: after.id } },
+              ],
+            }),
+      },
+      orderBy: [{ chargedAt: 'asc' }, { id: 'asc' }],
+      take: limit,
+    });
+    return rows.map(toCharge);
   }
 
   async readsOfOrders(market: MarketContext, orderIds: readonly string[]) {

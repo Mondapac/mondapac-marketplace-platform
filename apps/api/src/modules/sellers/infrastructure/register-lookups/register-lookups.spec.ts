@@ -84,6 +84,7 @@ describe('MarketConfigRegisterLookups', () => {
     perOriginLimit: 30,
     marketDailyBudget: 1000,
     legalSuffixes: [],
+    showsRegisteredName: false,
   };
   const fake = new FakeRegisterLookup();
   const adapters = new Map([[FAKE_REGISTER_ADAPTER, fake]]);

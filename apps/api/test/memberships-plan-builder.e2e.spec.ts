@@ -5,6 +5,7 @@ import { FixedClock, testCallContext, testMarketContext } from '@mondapac/shared
 import request from 'supertest';
 import { PLAN_BUILDER_REPOSITORY } from '../src/modules/memberships/application/ports/plan-builder.repository';
 import { MEMBERS_REPOSITORY } from '../src/modules/memberships/application/ports/members.repository';
+import { NOTICE_PERIOD } from '../src/modules/memberships/application/ports/notice-period';
 import { PLAN_SCHEDULES_REPOSITORY } from '../src/modules/memberships/application/ports/plan-schedules.repository';
 import { InMemoryMembers } from '../src/modules/memberships/application/testing/in-memory-members';
 import { InMemoryPlanSchedules } from '../src/modules/memberships/application/testing/in-memory-plan-schedules';
@@ -57,6 +58,8 @@ describe('the plan builder over HTTP (integration)', () => {
           .useValue(new InMemoryPlanBuilder())
           .overrideProvider(PLAN_SCHEDULES_REPOSITORY)
           .useValue(new InMemoryPlanSchedules())
+          .overrideProvider(NOTICE_PERIOD)
+          .useValue({ days: () => Promise.resolve(30) })
           .overrideProvider(MEMBERS_REPOSITORY)
           .useValue(new InMemoryMembers())
           .overrideProvider(SYSTEM_REQUEST_RECORDER)

@@ -22,6 +22,12 @@ export interface TaxSubject {
   readonly from: string | null;
   /** The register gives a different answer; a confirmation says so. */
   readonly differs: boolean;
+  /** The seller's open report the page shows, sent with the draft; the API refuses another one. */
+  readonly reportId?: string | null;
+  /** What the seller's open report says; absent when the change does not end one. */
+  readonly openReport?: boolean;
+  /** The seller's own report the change starts from. */
+  readonly reported?: { readonly registered: boolean; readonly from: string | null };
 }
 
 export interface TaxForm {
@@ -33,9 +39,11 @@ export interface TaxForm {
 }
 
 export const startForm = (subject: TaxSubject): TaxForm => ({
-  registered: subject.kind === 'change' ? !subject.registered : subject.registered,
-  start: subject.kind === 'correct' ? 'earlier' : 'now',
-  from: subject.kind === 'correct' ? (subject.from ?? '') : '',
+  registered:
+    subject.reported?.registered ??
+    (subject.kind === 'change' ? !subject.registered : subject.registered),
+  start: subject.kind === 'correct' || subject.reported?.from != null ? 'earlier' : 'now',
+  from: subject.reported?.from ?? (subject.kind === 'correct' ? subject.from : null) ?? '',
   reason: '',
 });
 
@@ -87,6 +95,7 @@ export function draftBodyOf(
     ...(dated ? { effectiveFrom: form.from } : {}),
     reason: form.reason.trim(),
     evidenceIds,
+    reportId: subject.reportId ?? null,
   };
 }
 
@@ -102,6 +111,7 @@ const BY_CODE: Readonly<Record<string, string>> = {
   'tax.period-exists': 'stale',
   'tax.period-not-found': 'stale',
   'conflict.stale': 'stale',
+  'tax-report.not-open': 'report-closed',
   'tax.draft-not-found': 'expired',
   'tax.period-order': 'order',
   'tax.second-admin-no-step': 'second-admin-no-step',
@@ -128,7 +138,14 @@ const BY_CODE: Readonly<Record<string, string>> = {
   'validation.failed': 'invalid',
 };
 
-const RELOAD: readonly string[] = ['stale', 'wrong-state', 'unchanged', 'in-progress', 'no-number'];
+const RELOAD: readonly string[] = [
+  'stale',
+  'report-closed',
+  'wrong-state',
+  'unchanged',
+  'in-progress',
+  'no-number',
+];
 
 export function taxProblemOf(failure: ApiFailure): TaxProblem {
   const key =

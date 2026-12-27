@@ -20,6 +20,7 @@ import {
   orderShippedMail,
 } from '../src/modules/notifications/application/customer-order-mail';
 import { pointsChangeMail } from '../src/modules/notifications/application/points-change-mail';
+import { creditSettledMail } from '../src/modules/notifications/application/credit-settled-mail';
 import { pointsEndingMail } from '../src/modules/notifications/application/points-ending-mail';
 import type { NoticeChange, NoticeReward } from '../src/modules/loyalty';
 import {
@@ -129,6 +130,21 @@ const pointsEnding = (months: number, translated: FollowedTexts | undefined) =>
     pointsName: 'Mondapoint',
     timeZone: 'Australia/Sydney',
     pointsUrl: 'https://www.mondapac.com.au/account/rewards',
+    locale: 'en-AU',
+    translated,
+    edited: NO_EDITED_TEXTS,
+  });
+
+const creditSettled = (
+  refundOutcome: 'paid-back' | 'given-up' | null,
+  translated: FollowedTexts | undefined,
+) =>
+  creditSettledMail({
+    settled: {
+      promo: refundOutcome === 'given-up' ? null : { amount: 500n, currency: 'AUD' },
+      refund: refundOutcome === null ? null : { amount: 1200n, currency: 'AUD' },
+      refundOutcome,
+    },
     locale: 'en-AU',
     translated,
     edited: NO_EDITED_TEXTS,
@@ -250,6 +266,9 @@ function mails(texts?: Record<string, string>): Readonly<Record<string, TypedMai
     'win-back': renderMail('notifications.win-back', { shopUrl }, translated, NO_EDITED_TEXTS),
     'points-change': pointsMail(ALL_CHANGES, translated),
     'points-change:one-row': pointsMail([RATE], translated),
+    'credit-settled': creditSettled('paid-back', translated),
+    'credit-settled:given-up': creditSettled('given-up', translated),
+    'credit-settled:promo-only': creditSettled(null, translated),
     'points-ending': pointsEnding(12, translated),
     'points-ending:one-month': pointsEnding(1, translated),
   };
@@ -358,6 +377,11 @@ describe.each(ENGLISH)('%s in English', (_name, mail) => {
     if (document!.actions.some(({ tracking }) => tracking)) {
       expect(typed.html).toContain('href="https://t.example/x"');
       expect(read.html).not.toContain('href="https://t.example/x"');
+    } else if (mail.mail === 'notifications.credit-settled') {
+      // Made after the parts: a read text takes its last notice for a side fact, not for a warning.
+      const last = (found: typeof document) => found!.blocks.at(-1);
+      expect(last(document)).toMatchObject({ kind: 'notice', tone: 'security' });
+      expect(last(readMailText(text, family, subject))).toMatchObject({ tone: 'info' });
     } else {
       expect(typed.html).toBe(read.html);
     }

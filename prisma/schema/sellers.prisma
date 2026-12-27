@@ -81,6 +81,9 @@ model SellersSellerFile {
   /// Slice 2. Personal; ciphertext under the seller's subject key (S4), never compared or
   /// indexed. Label sellers.seller-file.business-name.
   businessNameCiphertext         String?                               @map("business_name_ciphertext")
+  /// ADR-0071 decision 3. The name is the register's own, confirmed by the Seller Owner; true only
+  /// beside a name and an identifier (CHECK, hand-written). Where it came from, never a proof.
+  businessNameFromRegister       Boolean                               @default(false) @map("business_name_from_register")
   /// Slice 2. Personal, S4. Label sellers.seller-file.phone.
   phoneCiphertext                String?                               @map("phone_ciphertext")
   /// Slice 2. Personal, S4. Label sellers.seller-file.contact-email; never the sign-in email.
@@ -304,6 +307,7 @@ model SellersSellerTaxProfile {
   drafts     SellersTaxRegistrationDraft[]
   changes    SellersTaxRegistrationChange[]
   evidence   SellersTaxEvidenceFile[]
+  reports    SellersTaxReport[]
 
   @@unique([marketId, sellerId])
   @@map("seller_tax_profiles")
@@ -382,6 +386,9 @@ model SellersRegisterCheck {
   /// The check that answer belongs to: it counts only while this equals checked_at, because an older
   /// node replaces a check without these three columns.
   registerAnswerAt         DateTime?         @map("register_answer_at") @db.Timestamptz(6)
+  /// Personal (pseudonymous). ADR-0071 decision 3.4: HMAC under the seller's key of the registered name
+  /// that was shown and is not confirmed, 32 bytes (CHECK); NULL when none was shown. Never the name.
+  shownNameHash            Bytes?            @map("shown_name_hash")
   sellerFile               SellersSellerFile @relation(fields: [marketId, sellerId], references: [marketId, sellerId], onDelete: Restrict, onUpdate: Restrict)
 
   @@id([marketId, sellerId, identifierIndex])
@@ -554,6 +561,34 @@ model SellersTaxEvidenceFile {
   @@schema("sellers")
 }
 
+/// What an approved seller reported about its own registration (ADR-0073 decision 2.6; tax section PR
+/// 4.1). It has no effect on money: a period comes only from the register's agreement or an admin's
+/// evidenced change. One open report per seller (partial unique index), never deleted; the CHECKs and
+/// the grants are hand-written.
+model SellersTaxReport {
+  id                 String                  @id @db.Uuid
+  marketId           String                  @map("market_id") @db.VarChar(8)
+  tenantId           String                  @map("tenant_id")
+  sellerId           String                  @map("seller_id") @db.Uuid
+  registered         Boolean
+  /// The local date the seller gave; NULL when it says that the answer in force is right.
+  effectiveFromLocal DateTime?               @map("effective_from_local") @db.Date
+  effectiveZone      String                  @map("effective_zone")
+  accountId          String                  @map("account_id") @db.Uuid
+  createdAt          DateTime                @map("created_at") @db.Timestamptz(6)
+  /// open | matched | recorded | turned-down | withdrawn (CHECK).
+  status             String
+  /// no-document | document-unclear | other-status; set exactly when turned down (CHECK).
+  refusal            String?
+  closedAt           DateTime?               @map("closed_at") @db.Timestamptz(6)
+  version            Int
+  taxProfile         SellersSellerTaxProfile @relation(fields: [marketId, sellerId], references: [marketId, sellerId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([marketId, sellerId, createdAt])
+  @@map("tax_reports")
+  @@schema("sellers")
+}
+
 /// The root of a seller's public store profile (data design 3.8; V1), created empty. The
 /// published-revision pointer arrived in slice 12 part 2. The minimum order (slice 20, design 18) is
 /// four nullable columns: NULL amount and currency mean "no minimum". The CHECKs are hand-written
@@ -704,6 +739,10 @@ model SellersBusinessFileRevision {
   contentHash          String                   @map("content_hash")
   /// Personal (pseudonymous), S5: the submitted identifier's index; NULL when none was given.
   identifierIndex      Bytes?                   @map("identifier_index")
+  /// ADR-0071 decision 3.7. The draft's mark at submission. While it is true the content may be
+  /// replaced once, without the name, when the register withdraws it; the trigger
+  /// `business_file_revisions_content_immutable` refuses every other change of the content.
+  businessNameFromRegister Boolean              @default(false) @map("business_name_from_register")
   /// Clear IANA zone and ServiceArea code of the operating address at submission.
   operatingTimezone    String                   @map("operating_timezone")
   serviceAreaCode      String                   @map("service_area_code")

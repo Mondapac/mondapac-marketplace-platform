@@ -302,6 +302,13 @@ const MONEY_FIELD_ALLOW_LIST: readonly string[] = [
   // Marketing 3.1a: the credit an order gave back to its customer, and the part that had expired.
   'wallet.order-credit.returned.after.amount',
   'wallet.order-credit.returned.after.expired',
+  // The credit a customer had left, settled before the account is deleted.
+  'wallet.credit-settlement.approved.after.promo',
+  'wallet.credit-settlement.approved.after.refund',
+  'wallet.credit-settlement.requested.after.promo',
+  'wallet.credit-settlement.requested.after.refund',
+  'wallet.customer-credit.settled.after.promo',
+  'wallet.customer-credit.settled.after.refund',
 ];
 
 /** Every field of every action, as `<action>.<side>.<field>` with its kind. */
@@ -438,6 +445,7 @@ describe('audit action catalogue of the booted application (PA 3.2)', () => {
       'identity.seller-access.erased',
       'identity.seller-access.founded',
       'identity.seller-access.reapplied',
+      'identity.seller-access.reapply-allowed',
       'identity.seller-access.reinstated',
       'identity.seller-access.rejected',
       'identity.seller-access.suspended',

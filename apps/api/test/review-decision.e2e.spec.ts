@@ -276,6 +276,7 @@ describe('the reviewer decision over HTTP (integration, slice 7a-decide)', () =>
           serviceAreaCode: 'open',
           addressTimezone: 'Australia/Brisbane',
           identifierIndex: null,
+          businessNameFromRegister: false,
           taxRegistration: null,
         },
         contentHash: sealed.value.contentHash,
@@ -365,6 +366,7 @@ describe('the reviewer decision over HTTP (integration, slice 7a-decide)', () =>
       expect(document.paths[`/sellers/admin/{sellerId}/review/${path}`]).toBeDefined();
     }
     expect(document.paths['/sellers/admin/{sellerId}/register-check']).toHaveProperty('post');
+    expect(document.paths['/sellers/admin/{sellerId}/register-name/remove']).toHaveProperty('post');
     expect(document.components.schemas).toHaveProperty(['ReviewDecidedBody']);
   });
 
@@ -688,6 +690,46 @@ describe('the reviewer decision over HTTP (integration, slice 7a-decide)', () =>
         const text = await ask(allowed, 'x');
         expect(text.status).toBe(415);
         expect(execute).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('deleting the registered name (seller sign-up PR 2.2)', () => {
+      const remove = (headers: Record<string, string> | null, body: object = {}) => {
+        const call = http()
+          .post(`/sellers/admin/${SELLER}/register-name/remove`)
+          .set({ 'x-market-id': code, ...panelHeaders(code, 'admin') });
+        if (headers !== null) call.set(headers);
+        return call.send(body);
+      };
+
+      it('reaches the real use case: nothing of this seller holds such a name', async () => {
+        await boot();
+        await seeded(code);
+        const refused = await remove(sessionHeaders(code, COMPLIANCE, 5));
+        expect(refused.status).toBe(409);
+        expect(refused.headers['cache-control']).toBe('no-store');
+        expect(refused.body).toEqual({ statusCode: 409, code: 'review.no-register-name' });
+        expect(fakes.audits.filter((a) => a.action === 'sellers.register.name-removed')).toEqual(
+          [],
+        );
+      });
+
+      it('refuses a visitor, a role without the permission, a request without CSRF and any field', async () => {
+        await boot();
+        await seeded(code);
+        expect((await remove(null)).status).toBe(401);
+        for (const [n, account] of [
+          [6, VIEWER],
+          [7, MODERATOR],
+        ] as const) {
+          const denied = await remove(sessionHeaders(code, account, n));
+          expect(denied.body).toEqual({ statusCode: 403, code: 'access.denied' });
+        }
+        const allowed = sessionHeaders(code, COMPLIANCE, 8);
+        const noCsrf = await remove({ ...allowed, 'x-csrf-token': '' });
+        expect(noCsrf.body).toEqual({ statusCode: 403, code: 'request.csrf' });
+        const extra = await remove(allowed, { name: 'x' });
+        expect(extra.status).toBe(400);
       });
     });
 

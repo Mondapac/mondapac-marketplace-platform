@@ -6,9 +6,20 @@ import {
   type EmailMarkKeys,
   type EmailMarkRepository,
 } from '../ports/email-marks';
-import type { IdentityMarketPolicy } from '../ports/identity-market-policy';
 
 const logger = new Logger('EmailMarks');
+
+/**
+ * The start of the month in which the retention ends, so within it. The exact instant would tell
+ * which erasure, and so which account, the row came from (the erasure is audited).
+ */
+const expiryOf = (now: Temporal.Instant, days: number): Temporal.Instant =>
+  now
+    .add({ hours: 24 * days })
+    .toZonedDateTimeISO('UTC')
+    .with({ day: 1 })
+    .startOfDay()
+    .toInstant();
 
 /**
  * Whether a new account belongs to somebody whose earlier account was erased (marketing 3.2, R22):
@@ -19,7 +30,6 @@ export class EmailMarks {
   constructor(
     private readonly keys: EmailMarkKeys,
     private readonly marks: EmailMarkRepository,
-    private readonly policy: Pick<IdentityMarketPolicy, 'erasedEmailMarkDays'>,
   ) {}
 
   /** A customer's sign-in address changed: the former one is kept as a mark on the account. */
@@ -34,35 +44,26 @@ export class EmailMarks {
 
   /**
    * In the unit that erases the account, before its row goes: its address and its former ones stay
-   * as marks that name nobody, for the Market's retention. An address nobody confirmed leaves none,
-   * since somebody else may have typed it. Without a key there is no mark, and the erasure goes on.
+   * as marks that name nobody, for `days` (the law rule `email-mark`; it stays with the mark). An
+   * address nobody confirmed leaves none, since somebody else may have typed it. Without a key there is
+   * no mark, and without days none that counts: the erasure goes on.
    */
   async markErased(
     market: MarketContext,
     account: AccountState,
     now: Temporal.Instant,
+    days: number | null,
   ): Promise<void> {
     if (account.emailVerifiedAt === null) return;
     const mark = this.keys.current(market, account.email.normalized);
     if (mark === null) {
       logger.warn({ msg: 'identity.email-marks.no-key', marketId: market.marketId });
-    } else {
+    } else if (days !== null) {
       await this.marks.keep(market, account.id, mark);
     }
-    await this.marks.cutFrom(market, account.id, this.keys.versions, this.expiryOf(market, now));
-  }
-
-  /**
-   * The start of the month in which the retention ends, so within it. The exact instant would tell
-   * which erasure, and so which account, the row came from (the erasure is audited).
-   */
-  private expiryOf(market: MarketContext, now: Temporal.Instant): Temporal.Instant {
-    return now
-      .add({ hours: 24 * this.policy.erasedEmailMarkDays(market) })
-      .toZonedDateTimeISO('UTC')
-      .with({ day: 1 })
-      .startOfDay()
-      .toInstant();
+    // Without days the former ones end at the start of this month: they count for nothing any more.
+    const expiry = expiryOf(now, days ?? 0);
+    await this.marks.cutFrom(market, account.id, this.keys.versions, expiry);
   }
 
   /** Null when it cannot be told: no key is set, or a mark was made with one that is not. */

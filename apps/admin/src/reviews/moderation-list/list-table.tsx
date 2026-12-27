@@ -4,6 +4,7 @@ import { SuperTable, type MenuItem, type RowSelectionState, type SuperColumn } f
 import { useLocale, useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import { EmptyWord, ShortIdCell, TimeCell } from '../../sales/cells.tsx';
+import { formatInstantInZone } from '../../shared/format.ts';
 import { signalLabels } from '../label.ts';
 import { Stars } from '../stars.tsx';
 import { StatusBadge } from '../status-badge.tsx';
@@ -19,6 +20,18 @@ export function excerpt(row: Pick<ModerationListRow, 'title' | 'body'>, max = EX
   const text = [row.title, row.body].filter((part) => part !== null && part !== '').join(' - ');
   const chars = Array.from(text);
   return chars.length > max ? `${chars.slice(0, max).join('')}…` : text;
+}
+
+/** By when a review that the seller disputes is to be checked; in red once that has passed. */
+function CheckDue({ at, zone }: { readonly at: string; readonly zone: string }) {
+  const t = useTranslations('reviews-moderation.list');
+  const locale = useLocale();
+  const overdue = Date.parse(at) < Date.now();
+  return (
+    <span className={`text-sm ${overdue ? 'text-critical-fg' : 'text-fg-muted'}`}>
+      {t(overdue ? 'check-was-due' : 'check-by', { date: formatInstantInZone(at, locale, zone) })}
+    </span>
+  );
 }
 
 /**
@@ -104,7 +117,15 @@ export function ModerationTable({
       id: 'status',
       header: t('col.status'),
       corner: true,
-      cell: (row) => <StatusBadge status={row.status} />,
+      cell: (row) =>
+        row.checkDueAt ? (
+          <span className="flex flex-col items-start gap-1">
+            <StatusBadge status={row.status} />
+            <CheckDue at={row.checkDueAt} zone={zone} />
+          </span>
+        ) : (
+          <StatusBadge status={row.status} />
+        ),
     },
     {
       id: 'reports',

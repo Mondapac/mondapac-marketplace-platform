@@ -11,6 +11,7 @@ import {
   SELLER_ORIGINS,
   SellerAccessApproved,
   SellerAccessReapplied,
+  SellerAccessReapplyAllowed,
   SellerAccessRejected,
   SellerAccessReinstated,
   SellerAccessSuspended,
@@ -29,6 +30,11 @@ export interface SellerAccessState {
   readonly stateChangedAt: Temporal.Instant;
   /** Re-applications since the last approval (3.3); never negative. */
   readonly reapplyCount: number;
+  /**
+   * An admin allowed one more application past the Market's limit (sellers design R-7) and it is
+   * not used yet. Only ever true on a rejected seller: every change of state ends it.
+   */
+  readonly extraReapply?: boolean;
   /** When `seller-registered` was recorded (M4); null until the owner verified the email. */
   readonly registeredAt: Temporal.Instant | null;
   /**
@@ -97,6 +103,7 @@ export interface BasedDecisionInput extends DecisionInput {
  *   reject or suspend without one. Every other transition is `seller-access.wrong-state`.
  * - `reapply` (slice 9, behind the seller-access contract): `rejected` → `pending` while the
  *   re-applications since the last approval are fewer than the Market's limit.
+ * - `allowReapply` (sellers design R-7): the way out of that limit, one re-application at a time.
  */
 export class SellerAccess {
   #state: SellerAccessState;
@@ -333,22 +340,28 @@ export class SellerAccess {
    * says so, and the panel shows "Changes needed" or "Not approved").
    */
   canReapply(limit: number): boolean {
-    SellerAccess.checkLimit(limit);
-    return !this.isErased && this.#state.state === 'rejected' && this.#state.reapplyCount < limit;
+    const { state, reapplyCount, extraReapply } = this.#state;
+    return (
+      !this.isErased &&
+      state === 'rejected' &&
+      !SellerAccess.reapplyLimitReached(state, reapplyCount, limit, extraReapply)
+    );
   }
 
   /**
    * Whether a seller in `state` with `reapplyCount` re-applications has reached `limit` (3.3):
    * rejected, and no re-application left, so the panel shows "Not approved" rather than "Changes
    * needed" (Jafar 6). The status read and the admin seller list (slice 9b) both answer it.
+   * `extra` is the seller's `extraReapply` (R-7): one more past the limit.
    */
   static reapplyLimitReached(
     state: SellerAccessStateCode,
     reapplyCount: number,
     limit: number,
+    extra = false,
   ): boolean {
     SellerAccess.checkLimit(limit);
-    return state === 'rejected' && reapplyCount >= limit;
+    return state === 'rejected' && reapplyCount >= limit && !extra;
   }
 
   /**
@@ -373,7 +386,7 @@ export class SellerAccess {
   ): Result<void, SellerAccessWrongState | SellerAccessReapplyLimit> {
     SellerAccess.checkLimit(limit);
     if (this.isErased || this.#state.state !== 'rejected') return err(WRONG_STATE);
-    if (this.#state.reapplyCount >= limit) return err({ code: 'seller-access.reapply-limit' });
+    if (!this.canReapply(limit)) return err({ code: 'seller-access.reapply-limit' });
     this.move('pending', now, this.#state.reapplyCount + 1);
     this.#events.push(
       SellerAccessReapplied.record({
@@ -381,6 +394,39 @@ export class SellerAccess {
         aggregateVersion: this.#state.version,
         occurredAt: now,
         payload: { sellerId: this.#state.sellerId },
+      }),
+    );
+    return ok(undefined);
+  }
+
+  /**
+   * An admin allows a seller past the limit one more application (sellers design R-7): `rejected`
+   * with no re-application left, else `seller-access.wrong-state`, so a second click never adds a
+   * second one. The seller stays rejected, and only the owner's own re-application moves it on;
+   * an approval starts the count again. The reason belongs to the use case.
+   */
+  allowReapply(
+    allowanceId: Id<'ReapplyAllowance'>,
+    now: Temporal.Instant,
+    limit: number,
+  ): Result<void, SellerAccessWrongState> {
+    SellerAccess.checkLimit(limit);
+    if (this.isErased || this.#state.state !== 'rejected' || this.canReapply(limit)) {
+      return err(WRONG_STATE);
+    }
+    const next: SellerAccessState = {
+      ...this.#state,
+      extraReapply: true,
+      version: this.#state.version + 1,
+    };
+    SellerAccess.check(next);
+    this.#state = Object.freeze(next);
+    this.#events.push(
+      SellerAccessReapplyAllowed.record({
+        aggregateId: next.sellerId,
+        aggregateVersion: next.version,
+        occurredAt: now,
+        payload: { sellerId: next.sellerId, allowanceId },
       }),
     );
     return ok(undefined);
@@ -431,6 +477,7 @@ export class SellerAccess {
       state,
       stateChangedAt: now,
       reapplyCount,
+      extraReapply: false,
       version: this.#state.version + 1,
     };
     SellerAccess.check(next);

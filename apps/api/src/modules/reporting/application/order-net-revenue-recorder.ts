@@ -81,7 +81,10 @@ export class OrderNetRevenueRecorder {
           value: cashbackOf(read.cashback.value, currency),
           readAt: read.cashback.readAt,
         },
-        fees: { value: feesOf(fees.value, currency), readAt: fees.readAt },
+        fees: {
+          value: { ...feesOf(fees.value, currency), complete: fees.value.state === 'read' },
+          readAt: fees.readAt,
+        },
         lostDisputes: {
           value: lostDisputesOf(
             disputes.value.disputes,
@@ -94,6 +97,18 @@ export class OrderNetRevenueRecorder {
       });
       return { orderId, currency, paidAt, paidDay: marketDayOf(paidAt, zone) };
     });
+    // Before the orders' rows are locked, like every source row. In the currency Stripe took each fee
+    // in, with the day it was charged: for the tax of the costs, not for the order's figure.
+    await this.deps.store.putFeeCharges(
+      market,
+      reads.flatMap(({ goods, fees }) =>
+        fees.value.charges.map((charge) => ({
+          ...charge,
+          orderId: goods.value.orderId,
+          chargedDay: marketDayOf(charge.chargedAt, zone),
+        })),
+      ),
+    );
     return this.rebuild(market, orders, byOrder);
   }
 

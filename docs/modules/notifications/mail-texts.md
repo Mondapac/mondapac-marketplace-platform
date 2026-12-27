@@ -13,7 +13,7 @@ Code: `apps/api/src/platform/mail/texts/`.
 
 ## The registry (`mail-registry.ts`)
 
-`MAILS` lists the 92 mails with their id, recipient (`customer`, `seller`, `admin`, `agent`), topic, when they are
+`MAILS` lists the 93 mails with their id, recipient (`customer`, `seller`, `admin`, `agent`), topic, when they are
 sent, family, and their states when one mail says different things (for example the welcome mail
 of a seller with and without approval). Six security mails of admins and the mail that
 says that an email's text changed are `access: 'view-only'`.
@@ -98,7 +98,7 @@ The nine mails of `certification` (PR 2.4) are composed in `certification/applic
 - `{submitWhen}` of `expiry.warning` is an English phrase ("by 2026-12-17", or "now" once that day has come). `{type}` is the code of the type.
 - The reason is the Market's label of the reason code. An approval and an added issuer have no line for one.
 
-The five mails of `sellers` (PR 2.4) are composed in `sellers/application/seller-mails.ts`:
+The six mails of `sellers` (PR 2.4; `tax-difference` from tax section PR 1.2) are composed in `sellers/application/seller-mails.ts`:
 
 - `application-receipt` has two states, `first` and `again`, each edited on its own.
 - Locked (`condition`): the subject, the heading and the decision of `changes-requested` and `activity-request.*`, what we have and will do, what a change does while the seller waits, what stays saved, what the
@@ -107,8 +107,16 @@ The five mails of `sellers` (PR 2.4) are composed in `sellers/application/seller
 - `application-receipt` and `changes-requested` have `paragraphs: 'fixed'`: an added one could give a reason or promise an answer time.
   The promise itself is the locked optional part `answer-by`: code fills in the day, and it is left out without a due time.
 - `changes-requested` has no slot but its link: it never says which part needs a change or why (ADR-0071 decision 1.7).
+- `tax-difference` (the business register gives another GST answer) has three states: `warns`, `may-close` where the difference closes the store
+  for buying at the date, and `closed` where buyers cannot buy already. All its sentences are locked, and it names neither answer: both are on the seller's page after signing in. The optional part
+  `settle-by` is left out when the day is over.
 - An activity is always shown as a fact, and a reason always as plain paragraphs, one per line. Before, an activity whose name ended in a full stop
   was shown as a sentence, and a reason with words such as "do not share" as a security notice. The plain text is the same.
+
+The mail to a customer whose store credit was settled (`parts/credit-mails.ts`, `credit-settled`) is composed in
+`notifications/application/credit-settled-mail.ts`. The amounts are optional facts: the promotional credit given up, and either the refund
+credit paid back or the refund credit given up. Its last line, "If you did not agree to this…", is the security notice. The amounts are read when the
+mail is made, not from the event.
 
 The eight mails of `notifications` to sellers, admins and support (PR 2.2) are composed in `notifications/application/seller-mails.ts`
 (four) and `admin-mails.ts` (the two alerts, the contact form and the mail about a changed text):

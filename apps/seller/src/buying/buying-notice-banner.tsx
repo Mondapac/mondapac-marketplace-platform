@@ -1,6 +1,7 @@
-import { Banner } from '@mondapac/ui';
+import { Banner, LinkButton } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { formatInstant } from '../catalog/format.ts';
+import { GST_STATUS_HREF } from '../gst-status/types.ts';
 import type { BuyingNoticeView } from './types.ts';
 
 /**
@@ -12,12 +13,15 @@ export function BuyingNoticeBanner({
   notice,
   zone,
   supportEmail,
+  canReport = false,
 }: {
   readonly notice: BuyingNoticeView;
   /** The seller's own zone, in which the last day is read; null when unknown. */
   readonly zone: string | null;
   /** Empty shows no link. */
   readonly supportEmail: string;
+  /** The owner's own page about the GST status is open to this person. */
+  readonly canReport?: boolean;
 }) {
   const t = useTranslations('buying');
   const locale = useLocale();
@@ -61,6 +65,13 @@ export function BuyingNoticeBanner({
             </a>
           </p>
         )}
+        {canReport ? (
+          <div>
+            <LinkButton variant="secondary" href={GST_STATUS_HREF}>
+              {t('page')}
+            </LinkButton>
+          </div>
+        ) : null}
       </div>
     </Banner>
   );

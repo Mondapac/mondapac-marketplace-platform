@@ -698,6 +698,7 @@ export {
   type ExportDialogProps,
   type ExportFormat,
 } from './list/export-dialog.tsx';
+export { FileDownloadButton, type FileDownloadLabels } from './list/file-download-button.tsx';
 export { useRowSelection, type RowSelectionState } from './list/use-row-selection.ts';
 export {
   PageRowActions,

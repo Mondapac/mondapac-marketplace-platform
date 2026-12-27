@@ -29,7 +29,7 @@ export const needsReason = (status: WalletStatus): boolean =>
 
 /** What an operation does to the customer's money. */
 export type WalletOperation =
-  'grant' | 'hold' | 'capture' | 'release' | 'expire' | 'clawback' | 'return' | 'read';
+  'grant' | 'hold' | 'capture' | 'release' | 'expire' | 'clawback' | 'settle' | 'return' | 'read';
 
 export type StatusRefusal = 'wallet.disabled' | 'wallet.paused' | 'wallet.frozen';
 
@@ -37,10 +37,10 @@ const ALLOWED: Readonly<Record<WalletStatus, readonly WalletOperation[]>> = {
   // Credit of a refunded order is owed to the customer whatever the switch says (marketing 3.1a);
   // while the wallet is not active it cannot be spent.
   off: ['return'],
-  active: ['grant', 'hold', 'capture', 'release', 'expire', 'clawback', 'return', 'read'],
-  // A clawback only lowers what the platform owes, like an expiry.
-  paused: ['capture', 'release', 'expire', 'clawback', 'return', 'read'],
-  frozen: ['release', 'expire', 'clawback', 'return', 'read'],
+  active: ['grant', 'hold', 'capture', 'release', 'expire', 'clawback', 'settle', 'return', 'read'],
+  // A clawback and a settlement only lower what the platform owes, like an expiry.
+  paused: ['capture', 'release', 'expire', 'clawback', 'settle', 'return', 'read'],
+  frozen: ['release', 'expire', 'clawback', 'settle', 'return', 'read'],
 };
 
 /** Null when the operation may go ahead in this state, else the refusal code. */

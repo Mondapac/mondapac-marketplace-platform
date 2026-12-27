@@ -158,6 +158,7 @@ export function ControlDialog({
         {kind === 'turn-on' ? (
           <ul className="m-0 flex list-disc flex-col gap-1 ps-5">
             <li>{t('on-rates')}</li>
+            <li>{t('on-rules')}</li>
             <li>{t('on-blocked')}</li>
             <li>{t('on-counts')}</li>
           </ul>

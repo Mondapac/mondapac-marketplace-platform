@@ -27,6 +27,7 @@ import {
   ACTIVITY_REQUEST_DECIDED,
   CERTIFICATE_EXPIRING,
   COMMISSION_RATE_CHANGED,
+  DISPUTE_DEADLINE_CHANGED,
   EXCLUSIVE_COMMISSION_CHANGED,
   IMAGE_TAKEN_DOWN,
   ISSUER_REQUEST_ANSWERED,
@@ -125,6 +126,8 @@ function lookOf(notice: ListedNotice): Look {
         tone: notice.params.moment === 'scheduled' ? 'attention' : 'info',
         category: 'earnings',
       };
+    case DISPUTE_DEADLINE_CHANGED:
+      return { icon: 'wallet', tone: 'info', category: 'earnings' };
     case ACTIVITY_REQUEST_DECIDED:
       return { icon: 'store', tone: bad ? 'attention' : 'success', category: 'account' };
     case REVIEW_POSTED:
@@ -177,6 +180,7 @@ function hrefOf(notice: ListedNotice): string | null {
       return '/products';
     case COMMISSION_RATE_CHANGED:
     case EXCLUSIVE_COMMISSION_CHANGED:
+    case DISPUTE_DEADLINE_CHANGED:
       return '/earnings';
     case ACCESS_CHANGED:
       return '/';
@@ -326,6 +330,12 @@ export function SellerNotifications({
         return t.rich('kind.exclusive-commission-changed', {
           strong,
           moment: key(p.moment),
+          day: dayOf(p.startsOn),
+        });
+      case DISPUTE_DEADLINE_CHANGED:
+        return t.rich('kind.dispute-deadline-changed', {
+          strong,
+          change: key(p.change),
           day: dayOf(p.startsOn),
         });
       case ACCESS_CHANGED:

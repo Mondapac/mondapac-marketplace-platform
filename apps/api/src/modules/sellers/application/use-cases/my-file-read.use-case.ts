@@ -78,6 +78,8 @@ export interface MyFileView {
   readonly general: {
     readonly storeName: string | null;
     readonly businessName: string | null;
+    /** The name was filled in from the register (ADR-0071 decision 3.4). */
+    readonly businessNameFromRegister: boolean;
     readonly phone: string | null;
     readonly contactEmail: string | null;
   };
@@ -465,6 +467,7 @@ export class MyFileRead extends UseCase<Record<string, never>, MyFileView, MyFil
       general: {
         storeName: draft.storeName?.name ?? null,
         businessName,
+        businessNameFromRegister: draft.businessNameFromRegister,
         phone,
         contactEmail,
       },

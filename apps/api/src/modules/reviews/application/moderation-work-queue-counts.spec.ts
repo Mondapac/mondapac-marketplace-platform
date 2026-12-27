@@ -4,6 +4,7 @@ import {
   testAuthenticatedActor,
   testCallContext,
   testMarketContext,
+  FixedClock,
 } from '@mondapac/shared-kernel/testing';
 import {
   TEST_MARKET_CONFIG_DIRS,
@@ -20,6 +21,7 @@ import type { WorkQueueCountDependencies } from '../../../platform/work-queue/co
 import type { WorkQueueCountQuery } from '../../../platform/work-queue/work-queue-count';
 import { REVIEWS_MODERATION_QUEUE } from '../contracts/permissions';
 import type { ReviewsWorkQueueCountReader } from './ports/work-queue-count.reader';
+import { CountModerationDisputedReviews } from './use-cases/count-moderation-disputed-reviews.use-case';
 import { CountModerationHeldReviews } from './use-cases/count-moderation-held-reviews.use-case';
 import { CountModerationReportedReviews } from './use-cases/count-moderation-reported-reviews.use-case';
 
@@ -64,6 +66,7 @@ const counts: ReviewsWorkQueueCountReader = {
   sellerUnanswered: () => Promise.reject(new Error('not an admin queue')),
   moderationHeld: (m, staleBefore) => read('moderationHeld', m, staleBefore),
   moderationReported: (m, staleBefore) => read('moderationReported', m, staleBefore),
+  moderationDisputed: (m, now) => read('moderationDisputed', m, now),
 };
 const USE_CASES = [
   {
@@ -75,6 +78,14 @@ const USE_CASES = [
     method: 'moderationReported',
     make: (deps: Deps) => new CountModerationReportedReviews(gate, deps),
     key: REVIEWS_MODERATION_QUEUE.key,
+  },
+  {
+    // Each review has its own time to be checked by, so this one is read against the clock.
+    method: 'moderationDisputed',
+    make: (deps: Deps) =>
+      new CountModerationDisputedReviews(gate, { ...deps, clock: new FixedClock(NOW) }),
+    key: REVIEWS_MODERATION_QUEUE.key,
+    times: [NOW],
   },
 ];
 
@@ -109,13 +120,13 @@ describe.each(TEST_MARKETS)('reviews moderation work-queue counts in market %s',
     signal,
   });
 
-  describe.each(USE_CASES)('$method', ({ method, make, key }) => {
+  describe.each(USE_CASES)('$method', ({ method, make, key, times = [STALE] }) => {
     const useCase = make({ unitOfWork, counts });
 
     it("counts behind its key, with the age limit of the query, in the caller's Market", async () => {
       expect(await useCase.execute(actor('admin'), query())).toEqual(ok(COUNT));
       expect(declarations.map((d) => d.rule)).toEqual([{ kind: 'permissions', allOf: [key] }]);
-      expect(reads).toEqual([{ method, market, times: [STALE] }]);
+      expect(reads).toEqual([{ method, market, times }]);
     });
 
     it('refuses a seller and an acting-as session, before any read', async () => {

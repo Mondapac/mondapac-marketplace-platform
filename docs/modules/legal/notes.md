@@ -125,7 +125,8 @@ G1/G2 brief. Package 1b of that plan includes customers package 4 (consent recor
 
 ### Before the first real send (marketing PR 5.3)
 
-- Built: at most two marketing mails a week and none from 20:00 to 09:00 in the Market's zone
+- Built: a most of marketing messages and quiet hours, a rule the admin changes (ADR-0076; it starts with two in
+  seven days and none from 20:00 to 09:00 in the Market's zone)
   (docs/modules/notifications/marketing-mail-limits.md), and `marketingEmailAudience` (rule `system`),
   which pages the accounts that agree to a kind now, by account id on the unique key of
   `marketing_consents`. Ids only; the send asks for each account's consent again.

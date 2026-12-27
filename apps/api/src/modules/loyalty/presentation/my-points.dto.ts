@@ -129,6 +129,18 @@ class EarningRateBody {
   @ApiProperty() rate!: number;
 }
 
+class ShopEarningBody {
+  @ApiProperty({ format: 'uuid' }) sellerId!: string;
+  @ApiProperty({ description: 'Extra points for each major unit of its goods.' }) perMajor!: number;
+  @ApiProperty({
+    type: [String],
+    format: 'uuid',
+    nullable: true,
+    description: 'On these products only; null: on all it sells.',
+  })
+  productIds!: string[] | null;
+}
+
 export class MyEarningBody {
   @ApiProperty({ description: 'What the points are called.' }) name!: string;
   @ApiProperty() currency!: string;
@@ -143,6 +155,11 @@ export class MyEarningBody {
     description: 'Rising; the last row not above the goods of the whole order is its rate.',
   })
   rates!: EarningRateBody[];
+  @ApiProperty({
+    type: [ShopEarningBody],
+    description: 'Of the shops in `shops`, those that give extra points now.',
+  })
+  shops!: ShopEarningBody[];
 }
 
 export class RedeemRequestBody {
@@ -202,11 +219,22 @@ export const myPointsBody = (view: MyPoints): MyPointsBody => ({
   plans: view.plans.map(({ id, names, tone }) => ({ id, names: { ...names }, tone })),
 });
 
-export const myEarningBody = ({ name, currency, divisor, rates }: MyEarning): MyEarningBody => ({
+export const myEarningBody = ({
+  name,
+  currency,
+  divisor,
+  rates,
+  shops,
+}: MyEarning): MyEarningBody => ({
   name,
   currency,
   divisor: String(divisor),
   rates: rates.map(({ fromMinor, rate }) => ({ fromMinor: String(fromMinor), rate })),
+  shops: shops.map(({ sellerId, perMajor, productIds }) => ({
+    sellerId,
+    perMajor,
+    productIds: productIds && [...productIds],
+  })),
 });
 
 export const redemptionBody = (one: Redemption): RedemptionBody => ({

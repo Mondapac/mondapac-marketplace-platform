@@ -8,6 +8,7 @@ import { PrismaPaymentsWorkQueueCountReader } from '../../src/modules/payments/i
 import { PrismaPricingWorkQueueCountReader } from '../../src/modules/pricing/infrastructure/prisma-work-queue-count.reader';
 import { PrismaSecurityWorkQueueCountReader } from '../../src/modules/security/infrastructure/prisma-work-queue-count.reader';
 import { PrismaSellerHealthStore } from '../../src/modules/sellers/infrastructure/prisma-seller-health.store';
+import { PrismaTaxCheckReader } from '../../src/modules/sellers/infrastructure/prisma-tax-check.reader';
 import { PrismaSellersWorkQueueCountReader } from '../../src/modules/sellers/infrastructure/prisma-work-queue-count.reader';
 import {
   isWorkQueueCount,
@@ -55,6 +56,7 @@ describe.each(TEST_MARKETS)('dashboard admin queue counts in market %s (database
     const sellers = new PrismaSellersWorkQueueCountReader(
       db.service,
       new PrismaSellerHealthStore(db.service),
+      new PrismaTaxCheckReader(db.service),
     );
     claims = (now) => catalog.claimsWithoutCertificate(market, now);
     disputes = (now) => payouts.disputesDue(market, now);
@@ -87,6 +89,7 @@ describe.each(TEST_MARKETS)('dashboard admin queue counts in market %s (database
       'payments.failedWebhooks': (stale) => payments.failedWebhooks(market, NOW, stale),
       'payments.restrictedAccounts': (stale) => payments.restrictedAccounts(market, NOW, stale),
       'commissionPayouts.failedPayouts': (stale) => payouts.failedPayouts(market, NOW, stale),
+      'commissionPayouts.moneyDifferences': (stale) => payouts.moneyDifferences(market, stale),
       'commissionPayouts.payoutHolds': (stale) => payouts.payoutHolds(market, NOW, stale),
     };
   });
@@ -128,6 +131,7 @@ describe.each(TEST_MARKETS)('dashboard admin queue counts in market %s (database
     'payments.failedWebhooks',
     'payments.restrictedAccounts',
     'commissionPayouts.failedPayouts',
+    'commissionPayouts.moneyDifferences',
     'commissionPayouts.payoutHolds',
   ])('%s answers a count that holds together', async (name) => {
     const early = await read(() => readers[name]!(BEFORE_ANY));

@@ -26,8 +26,10 @@ import {
   AdminCreditRequested,
 } from '../domain/audit';
 import { AdminCreditGiven } from '../domain/events';
+import { partsOf } from '../domain/credit-settlement';
 import { refusalFor, type WalletStatus } from '../domain/wallet-status';
 import type { AdminCreditRecord } from './ports/admin-credit.repository';
+import type { CreditSettlementRepository } from './ports/credit-settlement.repository';
 import { historyOf, type HistoryInput, type HistoryView } from './customer-flow';
 import { isActingAs } from './settings-flow';
 import type { AdminCreditDependencies } from './wallet-dependencies';
@@ -135,7 +137,7 @@ export const viewOf = (row: AdminCreditRecord): AdminCreditView => ({
  * The admin who acts, or null when the caller is not an admin or acts as someone else. Reads and
  * writes alike: an acting-as session sees no customer's wallet nor the request queue (review S4).
  */
-function signedInAdmin(context: CallContext): Id<'Account'> | null {
+export function signedInAdmin(context: CallContext): Id<'Account'> | null {
   const actor = context.actor;
   if (actor.kind !== 'authenticated' || actor.population !== 'admin' || isActingAs(context)) {
     return null;
@@ -148,7 +150,7 @@ function signedInAdmin(context: CallContext): Id<'Account'> | null {
  * facade (review S1). A miss is `wallet.customer-not-found`; a refusal or a failed call fails
  * closed (`access.denied` passed on, anything else `access.unavailable`).
  */
-async function customerCheck(
+export async function customerCheck(
   deps: AdminCreditDependencies,
   context: CallContext,
   customer: Id<'Account'>,
@@ -175,7 +177,7 @@ export function issueFingerprint(fields: readonly (string | bigint)[]): string {
 }
 
 /** identity's refusal of the step-up, as these use cases answer it; anything else stays closed. */
-function stepUpFailure(refusal: StepUpRefusal): AdminCreditFailure {
+export function stepUpFailure(refusal: StepUpRefusal): AdminCreditFailure {
   if (
     refusal.code === 'second-factor.required' ||
     refusal.code === 'second-factor.enrolment-required'
@@ -650,6 +652,9 @@ export interface CustomerWalletSummary {
   /** `none` while the customer was never granted credit. */
   readonly accountStatus: 'active' | 'frozen' | 'closed' | 'none';
   readonly available: bigint;
+  /** The parts of `available`: promotional credit, and credit from refunds. */
+  readonly availablePromo: bigint;
+  readonly availableRefund: bigint;
   readonly held: bigint;
   readonly balanceCap: bigint;
   /** What may still be granted before the balance cap: cap minus available and held, at least 0. */
@@ -658,11 +663,17 @@ export interface CustomerWalletSummary {
   readonly dailyCap: bigint;
   /** What the calling admin has counted today toward the daily cap. */
   readonly usedToday: bigint;
+  /** A settlement of all of this credit waits for a second admin. */
+  readonly settlementWaits: boolean;
+}
+
+export interface CustomerWalletDependencies extends AdminCreditDependencies {
+  readonly settlements: Pick<CreditSettlementRepository, 'hasPending'>;
 }
 
 /** `ViewCustomerWallet`: a customer's balance and the caller's caps, for the issuing screen. */
 export async function viewCustomerWallet(
-  deps: AdminCreditDependencies,
+  deps: CustomerWalletDependencies,
   context: CallContext,
   input: { readonly customerAccountId: unknown },
 ): Promise<Result<CustomerWalletSummary, AdminCreditFailure>> {
@@ -688,6 +699,9 @@ export async function viewCustomerWallet(
         wallet === null
           ? { availableMinor: 0n, heldMinor: 0n }
           : await deps.wallet.readBalance(context.market, wallet.id);
+      const parts = partsOf(
+        wallet === null ? [] : await deps.wallet.lotsWithCredit(context.market, wallet.id),
+      );
       const usedToday = await deps.credits.countedOnDay(
         context.market,
         admin,
@@ -703,12 +717,16 @@ export async function viewCustomerWallet(
         marketStatus,
         accountStatus: wallet?.status ?? 'none',
         available: balance.availableMinor,
+        availablePromo: parts.promo,
+        availableRefund: parts.refund,
         held: balance.heldMinor,
         balanceCap: limits.balanceCapMinor,
         roomUnderCap: room > 0n ? room : 0n,
         issueCap: limits.adminIssueCapMinor,
         dailyCap: limits.adminDailyCapMinor,
         usedToday,
+        settlementWaits:
+          wallet !== null && (await deps.settlements.hasPending(context.market, wallet.id)),
       });
     },
     { readOnly: true },

@@ -91,6 +91,10 @@ export interface PointsEntry {
   readonly pendingAfter: string;
   readonly orderId: string | null;
   readonly activity: string | null;
+  /** Points of an invite: the buyer invited (`referrer`) or was the `friend`. An older API: absent. */
+  readonly invite?: string | null;
+  /** Extra points a store gives and pays for. An older API: absent. */
+  readonly shop?: boolean;
   readonly reward: string | null;
   readonly correction: {
     readonly id: string;

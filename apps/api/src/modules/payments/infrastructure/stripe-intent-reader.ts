@@ -16,7 +16,12 @@ const INTENT_ID = /^pi_[A-Za-z0-9_]{1,200}$/;
 /** `fetch`, narrowed to what the reader uses, so tests can pass a fake. */
 export type StripeGet = (
   url: string,
-  init: { method: 'GET'; headers: Record<string, string>; signal: AbortSignal },
+  init: {
+    method: 'GET';
+    headers: Record<string, string>;
+    signal: AbortSignal;
+    redirect?: 'error';
+  },
 ) => Promise<{ readonly status: number; json(): Promise<unknown> }>;
 
 const UNAVAILABLE: ReadFailure = Object.freeze({ code: 'payment.provider-unavailable' as const });

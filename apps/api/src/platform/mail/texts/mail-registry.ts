@@ -13,6 +13,7 @@ import {
   STATE_PARTS as STORE_STATES,
 } from './english-parts/store-mails';
 import { MAIL_PARTS as AUTOMATIC_MAILS } from './parts/automatic-mails';
+import { MAIL_PARTS as CREDIT_MAILS } from './parts/credit-mails';
 import { MAIL_PARTS as ORDER_MAILS } from './parts/order-mails';
 import { MAIL_PARTS as POINTS_MAILS } from './parts/points-mails';
 import { MAIL_PARTS as REMINDER_MAILS } from './parts/reminder-mails';
@@ -278,6 +279,13 @@ export const MAILS = {
     sentWhen: 'about 30 days and 7 days before unused points end',
   }),
   // ---- customers: account and security ----
+  'notifications.credit-settled': typed(CREDIT_MAILS['notifications.credit-settled'], {
+    name: 'Store credit settled',
+    topic: 'account',
+    paragraphs: 'fixed',
+    sentWhen:
+      'when an admin settled all the store credit of a customer before the account is deleted',
+  }),
   'identity.mail.confirm-email.customer': typed(
     ACCOUNT_MAILS['identity.mail.confirm-email.customer'],
     {
@@ -489,6 +497,15 @@ export const MAILS = {
       sentWhen: 'when a suspended seller account is active again',
     },
   ),
+  'identity.mail.seller-reapply-allowed.seller': sellerTyped(
+    PANEL_ACCOUNT_MAILS['identity.mail.seller-reapply-allowed.seller'],
+    {
+      name: 'One more application allowed',
+      topic: 'account',
+      paragraphs: 'fixed',
+      sentWhen: 'when an admin lets a refused seller submit the application once more',
+    },
+  ),
   'sellers.application-receipt': seller({
     name: 'Application received',
     topic: 'account',
@@ -504,6 +521,29 @@ export const MAILS = {
         id: 'again',
         sentWhen: 'when the application is submitted again',
         texts: STORE_STATES['sellers.application-receipt'].again,
+      },
+    ],
+  }),
+  'sellers.tax-difference': seller({
+    name: 'GST status differs from the register',
+    topic: 'account',
+    sentWhen: 'when a check of the business register shows another GST status than the seller gave',
+    paragraphs: 'fixed',
+    states: [
+      {
+        id: 'warns',
+        sentWhen: 'when buyers can still buy from the store',
+        texts: STORE_STATES['sellers.tax-difference'].warns,
+      },
+      {
+        id: 'may-close',
+        sentWhen: 'when the store closes for buying if it is not settled by the date',
+        texts: STORE_STATES['sellers.tax-difference']['may-close'],
+      },
+      {
+        id: 'closed',
+        sentWhen: 'when buyers cannot buy from the store already',
+        texts: STORE_STATES['sellers.tax-difference'].closed,
       },
     ],
   }),
@@ -896,6 +936,7 @@ export const TRANSLATED_MAILS = {
   ...REMINDER_MAILS,
   ...AUTOMATIC_MAILS,
   ...POINTS_MAILS,
+  ...CREDIT_MAILS,
   ...ACCOUNT_MAILS,
 } as const;
 /** The mails that have typed parts and always say the same, with them. */

@@ -155,7 +155,10 @@ function moveOf(mailId: string, texts: MailTexts): KeyMove {
 }
 
 /** Mails made after the parts: no translation of them was ever one text. */
-const NEVER_ONE_TEXT: readonly string[] = ['notifications.points-ending'];
+const NEVER_ONE_TEXT: readonly string[] = [
+  'notifications.points-ending',
+  'notifications.credit-settled',
+];
 
 /**
  * The moves of the translated mails that were one text. The account mails of `identity` were not: a text of

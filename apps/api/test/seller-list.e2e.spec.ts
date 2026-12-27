@@ -7,6 +7,8 @@ import { SeedRoles } from '../src/modules/identity/application/use-cases/seed-ro
 import type { AccountState } from '../src/modules/identity/domain/account';
 import { openSession } from '../src/modules/identity/domain/session';
 import { RandomSessionTokens } from '../src/modules/identity/infrastructure/sessions/random-session-tokens';
+import { TAX_CHECK_READER } from '../src/modules/sellers/application/ports/tax-check.reader';
+import type { OpenTaxCheck } from '../src/modules/sellers/domain/tax-check';
 import {
   SELLER_ACCESS_READER,
   type SellerAccessReader,
@@ -209,6 +211,20 @@ describe('admin seller list over HTTP (integration, slice 6)', () => {
   const access = new StubAccess();
   const directory = new StubDirectory(access);
   const health = new StubHealth();
+  /** The business number of the first seller is not active; its SQL is in sellers-tax-registration.db-spec.ts. */
+  const taxChecks = {
+    openChecks: (): Promise<readonly OpenTaxCheck[]> =>
+      Promise.resolve([
+        {
+          sellerId: sellerId(1),
+          problem: 'not-active',
+          registered: true,
+          registerSays: null,
+          since: START,
+          settleBy: null,
+        },
+      ]),
+  };
   const http = () => request(app.getHttpServer());
 
   async function boot(env: Record<string, string> = {}) {
@@ -227,7 +243,9 @@ describe('admin seller list over HTTP (integration, slice 6)', () => {
           .overrideProvider(SELLER_ACCOUNT_DIRECTORY)
           .useValue(directory)
           .overrideProvider(SELLER_HEALTH_STORE)
-          .useValue(health),
+          .useValue(health)
+          .overrideProvider(TAX_CHECK_READER)
+          .useValue(taxChecks),
     }));
   }
 
@@ -745,9 +763,16 @@ describe('admin seller list over HTTP (integration, slice 6)', () => {
         [sellerId(1), ['open']],
         [sellerId(2), ['open']],
       ]);
+      const checksOf = (body: unknown) =>
+        (body as { items: { taxCheck: { problem: string } | null }[] }).items.map(
+          (item) => item.taxCheck?.problem ?? null,
+        );
+      expect(checksOf(listed.body)).toEqual(['not-active', null]);
       const hidden = await route('list', sessionHeaders(code, LISTER, 42), {});
       expect(hidden.status).toBe(200);
       expect(hidden.body).toMatchObject({ stateCounts: null });
+      // Who may not see tax details reads no check at all.
+      expect(checksOf(hidden.body)).toEqual([null, null]);
       expect(
         (hidden.body as { items: { status: string; owner: unknown }[] }).items.map((item) => [
           item.status,

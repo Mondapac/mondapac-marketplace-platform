@@ -1,6 +1,7 @@
 import { err, ok } from '@mondapac/shared-kernel';
 import type { Result } from '@mondapac/shared-kernel';
 import type {
+  PlatformBalance,
   StripeTransferGateway,
   TransferCreateAnswer,
   TransferReadFailure,
@@ -153,6 +154,14 @@ export class StripeTransferApiGateway implements StripeTransferGateway {
     return snapshot === null ? err(UNAVAILABLE) : ok(snapshot);
   }
 
+  async readBalance(currency: string): Promise<Result<PlatformBalance, TransferReadFailure>> {
+    if (!CURRENCY.test(currency)) return err(REJECTED);
+    const body = await this.get('/v1/balance');
+    if (!body.ok) return body;
+    const balance = toBalance(body.value, currency.toLowerCase());
+    return balance === null ? err(UNAVAILABLE) : ok(balance);
+  }
+
   private async get(path: string): Promise<Result<unknown, TransferReadFailure>> {
     if (this.secretKey === null) return err(UNAVAILABLE);
     const timeout = new AbortController();
@@ -182,6 +191,32 @@ async function insufficientBalance(response: { json(): Promise<unknown> }): Prom
   } catch {
     return false;
   }
+}
+
+const minor = (value: unknown): bigint | null =>
+  typeof value === 'number' && Number.isSafeInteger(value) ? BigInt(value) : null;
+
+/**
+ * Stripe's balance object, narrowed to one currency; null when it is not a well-formed test-mode
+ * balance with exactly one entry for the currency in both lists. A transfer without a
+ * `source_type`, as ours, draws on the card funds only, so never more than those are available.
+ */
+function toBalance(body: unknown, currency: string): PlatformBalance | null {
+  if (!isObject(body) || body.object !== 'balance' || body.livemode !== false) return null;
+  const entry = (list: unknown): Record<string, unknown> | null => {
+    if (!Array.isArray(list)) return null;
+    const own = list.filter((item: unknown) => isObject(item) && item.currency === currency);
+    return own.length === 1 ? (own[0] as Record<string, unknown>) : null;
+  };
+  const available = entry(body.available);
+  const pending = entry(body.pending);
+  const amount = minor(available?.amount);
+  const pendingMinor = minor(pending?.amount);
+  if (available === null || amount === null || pendingMinor === null) return null;
+  if (available.source_types === undefined) return { availableMinor: amount, pendingMinor };
+  const card = isObject(available.source_types) ? minor(available.source_types.card) : null;
+  if (card === null) return null;
+  return { availableMinor: card < amount ? card : amount, pendingMinor };
 }
 
 /** Stripe's transfer object, narrowed; null when it is not a well-formed transfer. */

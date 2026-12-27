@@ -2,6 +2,7 @@ import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
 import type { BuyingGateRules } from '../../domain/buying-gate';
 import type { IdentifierIndexKey } from '../../domain/business-identifier';
 import type { TaxRegistrationPeriod } from '../../domain/tax-registration';
+import type { TaxReport, TaxReportClosing } from '../../domain/tax-report';
 import type { TaxRegistrationStanding } from '../../domain/tax-registration-standing';
 import type { SellerKeyDestroyed } from './seller-file-cipher';
 import type { Result } from '@mondapac/shared-kernel';
@@ -111,6 +112,26 @@ export interface TaxRegistrationStore {
     sellerId: Id<'Seller'>,
     limit: number,
   ): Promise<readonly ReplacedTaxPeriod[]>;
+
+  /** An open report; a second open one of the seller throws (unique). */
+  addReport(market: MarketContext, report: TaxReport): Promise<void>;
+  /** The seller's newest report, open or closed; an open one is always the newest. */
+  latestReport(market: MarketContext, sellerId: Id<'Seller'>): Promise<TaxReport | null>;
+  /** The newest report the register agreed with, whatever the seller reported afterwards. */
+  latestMatchedReport(market: MarketContext, sellerId: Id<'Seller'>): Promise<TaxReport | null>;
+  /** How many reports the seller made after `since`. */
+  reportsSince(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    since: Temporal.Instant,
+  ): Promise<number>;
+  /** Closes the open report at the version that was read; false when another unit was first. */
+  closeReport(
+    market: MarketContext,
+    report: Pick<TaxReport, 'id' | 'sellerId' | 'version'>,
+    closing: TaxReportClosing,
+    at: Temporal.Instant,
+  ): Promise<boolean>;
 }
 
 /** Seals the reason of a change under the seller's own key. */

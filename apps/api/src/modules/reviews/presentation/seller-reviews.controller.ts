@@ -489,7 +489,8 @@ export class SellerReviewsController {
     summary: 'Report a review of the shop to the moderators',
     description:
       'Needs reviews.seller.report. A reason code from a closed list; the review stays as it is ' +
-      'until a moderator decides. Repeating the report answers the same.',
+      'until a moderator decides. Only with `illness-disputed` a review that describes an illness ' +
+      'is hidden until then (`hidden`). Repeating the report answers the same.',
   })
   @ApiHeader(CSRF)
   @ApiParam({ name: 'reviewId', format: 'uuid' })

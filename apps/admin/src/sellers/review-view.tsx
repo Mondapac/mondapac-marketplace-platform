@@ -31,12 +31,25 @@ interface Row {
   readonly value: string | null;
   /** A number, an email address or a part of one hidden by dots, which always read from left to right. */
   readonly leftToRight?: true;
+  /** Said beside the value. */
+  readonly note?: string;
 }
 
-function contentRows(t: Translate, content: ReviewContent): Row[] {
+function contentRows(t: Translate, revision: ReviewRevision): Row[] {
+  const content: ReviewContent = revision.content;
   return [
     { label: t('sellers.review.field.store-name'), value: content.storeName },
-    { label: t('sellers.review.field.business-name'), value: content.businessName },
+    {
+      label: t('sellers.review.field.business-name'),
+      // Blank only after the register withdrew the name: no application is sent without one.
+      value:
+        content.businessName === ''
+          ? t('sellers.review.business-name.deleted')
+          : content.businessName,
+      ...(revision.businessNameFromRegister === true
+        ? { note: t('sellers.review.business-name.from-register') }
+        : {}),
+    },
     {
       label: t('sellers.review.field.identifier'),
       value:
@@ -78,8 +91,8 @@ function Revision({
   /** The approved revision to mark changed fields against, when shown beside a change. */
   readonly against: ReviewRevision | null;
 }) {
-  const rows = contentRows(t, revision.content);
-  const before = against === null ? null : contentRows(t, against.content);
+  const rows = contentRows(t, revision);
+  const before = against === null ? null : contentRows(t, against);
   return (
     <Card title={heading}>
       <p className="flex flex-wrap items-center gap-2 text-sm text-fg-muted">
@@ -135,6 +148,11 @@ function Revision({
                       </span>
                     ) : (
                       <bdi dir={row.leftToRight ? 'ltr' : undefined}>{row.value}</bdi>
+                    )}
+                    {row.note === undefined ? null : (
+                      <span className="ms-2">
+                        <Badge tone="neutral">{row.note}</Badge>
+                      </span>
                     )}
                     {changed ? (
                       <span className="ms-2">

@@ -6,6 +6,8 @@ export const adminRest = [
       'admin/accounting/what-waits',
       'admin/accounting/find-the-order',
       'admin/accounting/store-credit',
+      'admin/accounting/money-checks',
+      'admin/accounting/ledger',
       'admin/accounting/saved-filters',
     ],
   },
@@ -13,7 +15,7 @@ export const adminRest = [
   {
     label: 'Marketing',
     icon: 'tag',
-    items: ['admin/marketing/points-members-and-report'],
+    items: ['admin/marketing/extra-points-from-shops', 'admin/marketing/points-members-and-report'],
   },
   {
     label: 'Content',

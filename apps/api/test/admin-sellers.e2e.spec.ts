@@ -449,6 +449,39 @@ describe('admin seller routes over HTTP (integration, slice 9)', () => {
       });
     });
 
+    it('allows one more application past the limit, once, with the note kept inside (R-7)', async () => {
+      await boot();
+      await seeded(code);
+      const root = sessionOf(code, rootOf(code), 1);
+      const viewer = sessionOf(code, viewerOf(code), 2);
+      const { sellerId } = await pendingSeller(code);
+      expect((await decide(code, sellerId, 'reject')).ok).toBe(true);
+      const allow = (headers = root, body: unknown = { reason: REASON }) =>
+        adminPost(code, `sellers/${sellerId}/allow-reapply`, body, headers);
+
+      // It may still apply by itself.
+      expect((await allow()).body).toEqual({ statusCode: 409, code: 'seller-access.wrong-state' });
+      fakes.seedSellerAccess({ ...fakes.sellerAccess.get(sellerId)!, reapplyCount: 3 });
+      expect((await allow(viewer)).status).toBe(403);
+      expect((await allow(root, { reason: ' ' })).body).toMatchObject({
+        statusCode: 400,
+        code: 'seller-access.reason-required',
+      });
+      const allowed = await allow();
+      expect([allowed.status, allowed.body]).toEqual([
+        200,
+        {
+          code: 'seller-access.reapply-allowed',
+          sellerId,
+          allowanceId: expect.any(String) as string,
+        },
+      ]);
+      expect((await allow()).status).toBe(409);
+      for (const record of [logLines, fakes.audits, fakes.events, allowed.body]) {
+        expect(JSON.stringify(record)).not.toContain('licence number');
+      }
+    });
+
     it('refuses what the rules refuse, with the codes of the routes', async () => {
       await boot();
       await seeded(code);

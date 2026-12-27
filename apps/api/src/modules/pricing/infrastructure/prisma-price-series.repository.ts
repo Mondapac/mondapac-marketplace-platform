@@ -20,6 +20,7 @@ import {
 import type { PriceAmount } from '../domain/price-amount';
 import {
   PriceSeries,
+  type PriceHistoryState,
   type PriceSeriesState,
   type RegularPriceRecord,
   type HoldRejectionReason,
@@ -331,6 +332,33 @@ const RECORDS_IN_ORDER = {
   specialRecords: { orderBy: [{ submittedAt: 'asc' as const }, { id: 'asc' as const }] },
 };
 
+/** The series of these keys, one condition for each Offer. */
+function ofKeys({ marketId }: MarketContext, keys: readonly PriceSeriesKey[]) {
+  const variantsOf = new Map<string, string[]>();
+  for (const { offerId, variantId } of keys) {
+    variantsOf.set(offerId, [...(variantsOf.get(offerId) ?? []), variantId]);
+  }
+  return {
+    marketId,
+    OR: [...variantsOf].map(([offerId, variantIds]) => ({
+      offerId,
+      variantId: { in: variantIds },
+    })),
+  };
+}
+
+function bySeries<R extends { readonly seriesId: string }>(
+  rows: readonly R[],
+): ReadonlyMap<string, readonly R[]> {
+  const groups = new Map<string, R[]>();
+  for (const row of rows) {
+    const group = groups.get(row.seriesId);
+    if (group === undefined) groups.set(row.seriesId, [row]);
+    else group.push(row);
+  }
+  return groups;
+}
+
 /** The `where` of one stream for a hold-list filter (the stream's own columns; the twin of `holdMatches`). */
 function holdWhere(market: MarketContext, filter: HoldListFilter, stream: 'regular' | 'special') {
   // The Market is named inside the relation filter too: the subquery on `price_series` is then
@@ -475,22 +503,69 @@ export class PrismaPriceSeriesRepository implements PriceSeriesRepository {
     keys: readonly PriceSeriesKey[],
   ): Promise<readonly PriceSeries[]> {
     if (keys.length === 0) return [];
-    const variantsOf = new Map<string, string[]>();
-    for (const { offerId, variantId } of keys) {
-      variantsOf.set(offerId, [...(variantsOf.get(offerId) ?? []), variantId]);
-    }
     const rows = await this.prisma.tx(market).pricingPriceSeries.findMany({
-      where: {
-        marketId: market.marketId,
-        OR: [...variantsOf].map(([offerId, variantIds]) => ({
-          offerId,
-          variantId: { in: variantIds },
-        })),
-      },
+      where: ofKeys(market, keys),
       include: RECORDS_IN_ORDER,
       orderBy: { id: 'asc' },
     });
     return rows.map(seriesFromRow);
+  }
+
+  async findInForceSince(
+    market: MarketContext,
+    keys: readonly PriceSeriesKey[],
+    since: Temporal.Instant,
+    max: number | null,
+  ): Promise<readonly PriceHistoryState[]> {
+    if (keys.length === 0) return [];
+    const tx = this.prisma.tx(market);
+    const { marketId } = market;
+    const at = toDate(since);
+    const regular = {
+      status: { in: ['accepted', 'approved'] },
+      effectiveFrom: { not: null },
+      OR: [{ effectiveTo: null }, { effectiveTo: { gt: at } }],
+    };
+    const special = {
+      status: { in: ['accepted', 'approved', 'withdrawn'] },
+      effectiveFrom: { not: null },
+      endsAt: { gt: at },
+      OR: [{ withdrawnAt: null }, { withdrawnAt: { gt: at } }],
+    };
+    const series = await tx.pricingPriceSeries.findMany({
+      where: ofKeys(market, keys),
+      select: { id: true, offerId: true, variantId: true, currency: true, retiredAt: true },
+      orderBy: { id: 'asc' },
+    });
+    const ids = series.map(({ id }) => id);
+    const busy = new Set<string>();
+    if (max !== null) {
+      const by = { by: ['seriesId' as const], having: { id: { _count: { gt: max } } } };
+      const own = { marketId, seriesId: { in: ids } };
+      for (const { seriesId } of [
+        ...(await tx.pricingRegularPriceRecord.groupBy({ ...by, where: { ...own, ...regular } })),
+        ...(await tx.pricingSpecialPriceRecord.groupBy({ ...by, where: { ...own, ...special } })),
+      ]) {
+        busy.add(seriesId);
+      }
+    }
+    const own = { marketId, seriesId: { in: ids.filter((id) => !busy.has(id)) } };
+    const regularOf = bySeries(
+      await tx.pricingRegularPriceRecord.findMany({ where: { ...own, ...regular } }),
+    );
+    const specialsOf = bySeries(
+      await tx.pricingSpecialPriceRecord.findMany({ where: { ...own, ...special } }),
+    );
+    return series
+      .filter(({ id }) => !busy.has(id))
+      .map((row) => ({
+        offerId: row.offerId as Id<'Offer'>,
+        variantId: row.variantId as Id<'Variant'>,
+        currency: row.currency,
+        retiredAt: orNull(row.retiredAt),
+        regular: (regularOf.get(row.id) ?? []).map(recordFromRow),
+        specials: (specialsOf.get(row.id) ?? []).map(specialFromRow),
+      }));
   }
 
   async findByRecordId(

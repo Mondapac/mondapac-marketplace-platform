@@ -122,7 +122,24 @@ export interface OrderCashback {
 
 export interface OrderFees {
   readonly state: 'read' | 'waiting' | 'unreadable';
-  readonly charges: readonly { readonly amount: bigint; readonly currency: string }[];
+  readonly charges: readonly FeeCharge[];
+}
+
+/** The kinds of fee Stripe takes for an order, as payments reports them. */
+export const FEE_CHARGE_KINDS = ['payment-processing', 'dispute'] as const;
+export type FeeChargeKind = (typeof FEE_CHARGE_KINDS)[number];
+
+/** One fee Stripe took. It never changes. */
+export interface FeeCharge {
+  readonly feeChargeId: Id<'FeeCharge'>;
+  readonly kind: FeeChargeKind;
+  /** Minor units of `currency`, above zero, the tax included. */
+  readonly amount: bigint;
+  /** The tax Stripe stated inside it; null when it stated none: unknown, never 0. */
+  readonly tax: bigint | null;
+  /** The currency of the Stripe balance: it can differ from the Market's. */
+  readonly currency: string;
+  readonly chargedAt: Temporal.Instant;
 }
 
 export interface OrderDispute {

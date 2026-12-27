@@ -8,18 +8,29 @@ import {
   Dialog,
   Menu,
   SettingsPage,
+  SwitchRow,
   type BadgeProps,
 } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { useInstant } from '../shared/panel-zone.tsx';
-import { LawRuleCancelDialog, LawRuleChangeDialog } from './law-rule-dialogs.tsx';
+import {
+  LawRuleCancelDialog,
+  LawRuleChangeDialog,
+  LawRuleHoldDialog,
+} from './law-rule-dialogs.tsx';
+import {
+  LawRuleApproveDialog,
+  LawRuleProposals,
+  LawRuleWithdrawDialog,
+} from './law-rule-proposals.tsx';
 import { useRuleWords } from './law-rules.ts';
 import {
   LAW_RULES_PATH,
   type LawRule,
   type LawRuleCode,
+  type LawRuleHold,
   type LawRules,
   type LawRuleState,
   type LawRuleValues,
@@ -34,9 +45,22 @@ const TONES: Readonly<Record<LawRuleState, BadgeProps['tone']>> = {
   cancelled: 'neutral',
 };
 
+type HoldState = 'placed' | 'ending-word' | 'end-cancelled' | 'ended';
+const HOLD_TONES: Readonly<Record<HoldState, BadgeProps['tone']>> = {
+  placed: 'attention',
+  'ending-word': 'attention',
+  'end-cancelled': 'neutral',
+  ended: 'neutral',
+};
+/** The clean-up of seller applications is switched off on every platform until its conditions are met. */
+const offHelp = (rule: LawRuleCode, held: boolean) =>
+  held ? 'hold.on' : rule === 'seller-applications' ? 'hold.off-clean-up' : 'hold.off';
+
 type Open =
   | { readonly kind: 'change'; readonly rule: LawRuleCode }
-  | { readonly kind: 'view' | 'cancel'; readonly id: string };
+  | { readonly kind: 'hold'; readonly rule: LawRuleCode; readonly held: boolean }
+  | { readonly kind: 'view' | 'cancel'; readonly id: string }
+  | { readonly kind: 'approve' | 'withdraw'; readonly proposalId: string };
 
 /**
  * Settings, Law & tax, Rules (ADR-0076): the numbers a law or an adviser sets, what applies now, and
@@ -89,10 +113,28 @@ export function LawRulesPanel({
       .filter((version) => version.rule === rule && version.state === 'scheduled')
       .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
 
-  const changing =
-    open?.kind === 'change' ? page.rules.find(({ rule }) => rule === open.rule) : undefined;
+  /** What a decision about a hold comes to: an end is only planned, and can be taken back before its day. */
+  const stateOf = (hold: LawRuleHold): HoldState => {
+    if (hold.held) return 'placed';
+    const keptOn = page.holds.some(
+      (later) =>
+        later.rule === hold.rule &&
+        later.held &&
+        Date.parse(later.decidedAt) > Date.parse(hold.decidedAt) &&
+        Date.parse(later.decidedAt) < Date.parse(hold.effectiveAt),
+    );
+    if (keptOn) return 'end-cancelled';
+    return Date.parse(hold.effectiveAt) > Date.parse(page.now) ? 'ending-word' : 'ended';
+  };
+
+  const asked =
+    open !== null && 'rule' in open ? page.rules.find(({ rule }) => rule === open.rule) : undefined;
   const chosen =
     open !== null && 'id' in open ? page.versions.find(({ id }) => id === open.id) : undefined;
+  const waiting =
+    open !== null && 'proposalId' in open
+      ? page.proposals.find(({ id }) => id === open.proposalId)
+      : undefined;
   const unreadable = page.rules.some(({ inForce }) => inForce.unreadable);
 
   const head = 'px-4 py-3 text-start font-medium';
@@ -122,6 +164,14 @@ export function LawRulesPanel({
         banners.length === 0 ? undefined : <div className="flex flex-col gap-3">{banners}</div>
       }
     >
+      <LawRuleProposals
+        page={page}
+        canManage={canManage}
+        onOpen={(kind, proposalId) => setOpen({ kind, proposalId })}
+      />
+      {page.proposals.length === 0 ? null : (
+        <h2 className="m-0 text-lg font-semibold">{t('current')}</h2>
+      )}
       <div className={box}>
         <table className={CARD_TABLE.table}>
           <caption className="sr-only">{t('title')}</caption>
@@ -142,6 +192,9 @@ export function LawRulesPanel({
           <tbody className={CARD_TABLE.body}>
             {page.rules.map((row) => {
               const [next, ...later] = scheduledOf(row);
+              const waits = page.proposals.some(
+                ({ rule, kind }) => rule === row.rule && kind !== 'release',
+              );
               return (
                 <tr key={row.rule} className={CARD_TABLE.row}>
                   <td className={CARD_TABLE.cell}>
@@ -153,16 +206,35 @@ export function LawRulesPanel({
                   <td className={CARD_TABLE.labelled} data-label={t('col.in-force')}>
                     {valuesOf(row.rule, row.inForce.values, row.inForce.unreadable)}
                   </td>
-                  <td className={CARD_TABLE.labelled} data-label={t('col.since')}>
+                  <td
+                    className={
+                      row.inForce.since === null
+                        ? `${CARD_TABLE.cell} max-lg:hidden`
+                        : CARD_TABLE.labelled
+                    }
+                    data-label={t('col.since')}
+                  >
                     <span>
                       {row.inForce.since === null ? t('starting') : at(row.inForce.since)}
                     </span>
                   </td>
-                  <td className={CARD_TABLE.labelled} data-label={t('col.next')}>
+                  <td
+                    className={
+                      next === undefined && !waits
+                        ? `${CARD_TABLE.cell} max-lg:hidden`
+                        : CARD_TABLE.labelled
+                    }
+                    data-label={t('col.next')}
+                  >
                     {next === undefined ? (
-                      <span>{t('no-next')}</span>
+                      waits ? (
+                        <Badge tone="attention">{t('waiting.state')}</Badge>
+                      ) : (
+                        <span>{t('no-next')}</span>
+                      )
                     ) : (
                       <div>
+                        {waits ? <Badge tone="attention">{t('waiting.state')}</Badge> : null}
                         {valuesOf(row.rule, next.values, true)}
                         <p className="m-0 mt-1 text-sm text-fg-muted">
                           {t('from', { at: at(next.startsAt) })}
@@ -188,6 +260,75 @@ export function LawRulesPanel({
           </tbody>
         </table>
       </div>
+      <section aria-labelledby="law-rule-holds" className="flex flex-col gap-3">
+        <h2 id="law-rule-holds" className="m-0 text-lg font-semibold">
+          {t('hold.title')}
+        </h2>
+        <p className="m-0 max-w-prose text-fg-muted">{t('hold.about')}</p>
+        <ul
+          aria-labelledby="law-rule-holds"
+          className={`${box} m-0 flex list-none flex-col divide-y divide-line p-0`}
+        >
+          {page.rules.map(({ rule, hold }) =>
+            hold === null ? null : (
+              <li key={rule} className="px-4 py-3">
+                <SwitchRow
+                  label={t(`rule.${rule}.records`)}
+                  help={
+                    page.proposals.some((one) => one.rule === rule && one.kind === 'release')
+                      ? t('waiting.hold-end')
+                      : hold.until === null
+                        ? t(offHelp(rule, hold.held))
+                        : t('hold.ending', { at: instant(hold.until) })
+                  }
+                  // The last decision: while a hold is ending, it can be put back.
+                  checked={hold.held && hold.until === null}
+                  {...(hold.until === null ? {} : { offText: t('hold.ending-word') })}
+                  disabled={!canManage}
+                  onCheckedChange={(held) => setOpen({ kind: 'hold', rule, held })}
+                />
+              </li>
+            ),
+          )}
+        </ul>
+        {page.holds.length === 0 ? null : (
+          <div className={box}>
+            <table className={CARD_TABLE.table}>
+              <caption className="sr-only">{t('hold.history')}</caption>
+              <thead className={CARD_TABLE.head}>
+                <tr>
+                  {['rule', 'hold', 'from', 'reason', 'changed-by'].map((column) => (
+                    <th key={column} scope="col" className={head}>
+                      {t(`col.${column}`)}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className={CARD_TABLE.body}>
+                {page.holds.map((hold) => (
+                  <tr key={hold.id} className={CARD_TABLE.row}>
+                    <td className={`${CARD_TABLE.cell} font-medium text-fg`}>
+                      {t(`rule.${hold.rule}.records`)}
+                    </td>
+                    <td className={CARD_TABLE.corner}>
+                      <Badge tone={HOLD_TONES[stateOf(hold)]}>{t(`hold.${stateOf(hold)}`)}</Badge>
+                    </td>
+                    <td className={CARD_TABLE.labelled} data-label={t('col.from')}>
+                      <span>{instant(hold.effectiveAt)}</span>
+                    </td>
+                    <td className={CARD_TABLE.labelled} data-label={t('col.reason')}>
+                      <bdi className="whitespace-pre-line wrap-anywhere">{hold.reason}</bdi>
+                    </td>
+                    <td className={CARD_TABLE.labelled} data-label={t('col.changed-by')}>
+                      <bdi>{who(hold.decidedBy)}</bdi>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
       <section aria-labelledby="law-rule-history" className="flex flex-col gap-3">
         <h2 id="law-rule-history" className="m-0 text-lg font-semibold">
           {t('history')}
@@ -260,15 +401,43 @@ export function LawRulesPanel({
           </div>
         )}
       </section>
-      {changing === undefined ? null : (
+      {open?.kind === 'change' && asked !== undefined ? (
         <LawRuleChangeDialog
           page={page}
-          rule={changing}
+          rule={asked}
           csrfToken={csrfToken}
           onClose={close}
           onReload={reload}
         />
-      )}
+      ) : null}
+      {open?.kind === 'hold' && asked !== undefined ? (
+        <LawRuleHoldDialog
+          rule={asked}
+          held={open.held}
+          propose={page.secondAdminRequired && !open.held}
+          csrfToken={csrfToken}
+          onClose={close}
+          onReload={reload}
+        />
+      ) : null}
+      {open?.kind === 'approve' && waiting !== undefined ? (
+        <LawRuleApproveDialog
+          page={page}
+          proposal={waiting}
+          csrfToken={csrfToken}
+          onClose={close}
+          onReload={reload}
+        />
+      ) : null}
+      {open?.kind === 'withdraw' && waiting !== undefined ? (
+        <LawRuleWithdrawDialog
+          page={page}
+          proposal={waiting}
+          csrfToken={csrfToken}
+          onClose={close}
+          onReload={reload}
+        />
+      ) : null}
       {open?.kind === 'cancel' && chosen !== undefined ? (
         <LawRuleCancelDialog
           page={page}

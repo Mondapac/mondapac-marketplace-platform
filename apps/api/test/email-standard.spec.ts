@@ -24,6 +24,7 @@ import {
   aiAccessEnabledMail,
   applicationReceiptMail,
   changesRequestedMail,
+  taxDifferenceMail,
 } from '../src/modules/sellers/application/seller-mails';
 import { renderMail } from '../src/modules/notifications/application/typed-mail';
 import {
@@ -85,8 +86,10 @@ import {
   type TypedMailId,
 } from '../src/platform/mail/texts/mail-registry';
 import { MAIL_PARTS as AUTOMATIC_MAILS } from '../src/platform/mail/texts/parts/automatic-mails';
+import { MAIL_PARTS as CREDIT_MAILS } from '../src/platform/mail/texts/parts/credit-mails';
 import { MAIL_PARTS as POINTS_MAILS } from '../src/platform/mail/texts/parts/points-mails';
 import { loadMarketConfigs } from '../src/platform/market-config/market-config';
+import { creditSettledMail } from '../src/modules/notifications/application/credit-settled-mail';
 import { pointsEndingMail } from '../src/modules/notifications/application/points-ending-mail';
 import { pointsChangeMail } from '../src/modules/notifications/application/points-change-mail';
 import { composeEmailText } from '../src/modules/marketing/application/campaign-email-text';
@@ -205,7 +208,9 @@ function noticeSamples(): Sample[] {
 /** The customer mails with typed parts, every optional part shown; those with values of their own are below. */
 function typedSamples(): Sample[] {
   const footer = renderTemplate('marketing-footer', 'en-AU', NOTIFICATION_VALUES).text;
-  const own: readonly string[] = [...Object.keys(AUTOMATIC_MAILS), ...Object.keys(POINTS_MAILS)];
+  const own: readonly string[] = [AUTOMATIC_MAILS, CREDIT_MAILS, POINTS_MAILS].flatMap((mails) =>
+    Object.keys(mails),
+  );
   const ids = (Object.keys(TRANSLATED_MAILS) as TypedMailId[]).filter(
     (id) => id.startsWith('notifications.') && !own.includes(id),
   );
@@ -310,6 +315,20 @@ function pointsEndingSamples(): Sample[] {
     locale: 'en-AU',
   });
   return [{ name: 'notifications-points-ending', ...mail }];
+}
+
+/** The mail about store credit that was settled before the account is deleted. */
+function creditSettledSamples(): Sample[] {
+  const mail = creditSettledMail({
+    settled: {
+      promo: { amount: 500n, currency: 'AUD' },
+      refund: { amount: 1200n, currency: 'AUD' },
+      refundOutcome: 'paid-back',
+    },
+    edited: NO_EDITED_TEXTS,
+    locale: 'en-AU',
+  });
+  return [{ name: 'notifications-credit-settled', ...mail }];
 }
 
 /** The mails of identity, by name: the composer reads the edited texts first, so each comes later. */
@@ -521,6 +540,21 @@ function sellerNoticeSamples(): Sample[] {
         NO_EDITED_TEXTS,
       ),
     ),
+    ...(['warns', 'may-close', 'closed'] as const).map((buying) =>
+      account(
+        `sellers-tax-difference-${buying}`,
+        'sellers.tax-difference',
+        taxDifferenceMail(
+          {
+            buying,
+            settleBy: 'Sunday 10 January (AEST)',
+            signInPage: 'https://seller.au.mondapac.test/sign-in',
+          },
+          NO_EDITED_TEXTS,
+        ),
+        buying,
+      ),
+    ),
     account(
       'sellers-ai-access-enabled',
       'sellers.ai-access-enabled',
@@ -660,6 +694,7 @@ const LISTED: readonly LaterSample[] = [
     ...automaticSamples(),
     ...pointsChangeSamples(),
     ...pointsEndingSamples(),
+    ...creditSettledSamples(),
     ...campaignSamples(),
     ...sellerNoticeSamples(),
   ].map((sample) => [sample.name, () => Promise.resolve(sample)] as const),

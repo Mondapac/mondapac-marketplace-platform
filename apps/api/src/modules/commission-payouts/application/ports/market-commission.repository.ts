@@ -14,12 +14,16 @@ export interface StoredMarketCommission {
 
 export interface MarketCommissionRepository {
   /**
-   * Every uncancelled version of the Market, inside the caller's open unit. Throws on a row that holds
-   * no usable value: a damaged row is never read as "no version".
+   * Every uncancelled version of the two rate settings, inside the caller's open unit. Throws on a row
+   * that holds no usable value: a damaged row is never read as "no version". No other setting is read:
+   * a checkout never waits for one.
    */
   versions(market: MarketContext): Promise<StoredMarketCommission>;
 
-  /** The same rows with who decided them and why. Throws on a damaged row, as {@link versions}. */
+  /** The same for the lead days of a seller's dispute deadline. */
+  disputeLeadDays(market: MarketContext): Promise<readonly DatedValue<number>[]>;
+
+  /** Every uncancelled version of every setting, with who decided it and why. Throws on a damaged row. */
   live(market: MarketContext): Promise<readonly MarketCommissionVersion[]>;
 
   /** The newest decisions first, cancelled ones included; without the copies of the Market file. */
