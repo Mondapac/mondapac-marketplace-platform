@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261227-api-typecheck-memory",
+  "area": "infra",
+  "title": "Memory of the API type check",
+  "desc": "The type check of apps/api needs 8.9 GB (13,386 files, 2.9 million types; 27 Dec 2026) and its cap was raised from 8 to 10 GB in merge group 2. CI runners have 16 GB, so raising it again is not a lasting answer. Find what costs the most (tsc --generateTrace; the generated Prisma types are the first suspect), then split the check, for example src and test as project references. A guard that warns at 80 percent of the cap would show it before CI turns red.",
+  "src": "PR 2670 (merge group 2)",
+  "date": "2026-12-27",
+  "trig": "when the type check needs more than 9.5 GB, or with the next work on CI speed",
+  "prio": "بالا",
+  "status": "موکول"
+}
