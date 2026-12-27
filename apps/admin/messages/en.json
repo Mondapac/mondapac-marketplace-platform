@@ -2765,7 +2765,8 @@
           "none": "No answer"
         },
         "problem": {
-          "not-active": "Business number not active"
+          "not-active": "Business number not active",
+          "reported": "Seller sent a report"
         },
         "settle-by": "Settle by {day}",
         "overdue": "Overdue"
@@ -2844,6 +2845,7 @@
         "outside-area-yes": "Only outside the area",
         "tax-check": {
           "open": "Any open check",
+          "reported": "Report from the seller",
           "differs": "Different answer in the register",
           "not-active": "Business number not active"
         },
@@ -4343,10 +4345,30 @@
         "unavailable": "The service can't be reached. Try again later.",
         "unknown": "Something went wrong. Try again.",
         "file-protected": "This PDF has a password. Save it without one and add it again.",
-        "second-admin-no-step": "A second admin is required for tax changes, and this page has no second step yet. Nothing was saved. While that rule is on, a seller's GST details cannot be changed here."
+        "second-admin-no-step": "A second admin is required for tax changes, and this page has no second step yet. Nothing was saved. While that rule is on, a seller's GST details cannot be changed here.",
+        "report-closed": "This report is not open anymore. Reload the page to see what happened to it."
       },
       "status-from": "{status} from {date}",
-      "change-before": "Before: {status}"
+      "change-before": "Before: {status}",
+      "report": {
+        "title": "The seller sent a GST report",
+        "says": "It says: {status}. Sent {sent}.",
+        "says-from": "It says: {status} from {date}. Sent {sent}.",
+        "body": "The report changes nothing by itself. If the seller emailed a document that shows it, review it and add the document as evidence. If not, turn it down.",
+        "body-other": "The report changes nothing by itself. A Platform Administrator has to settle it.",
+        "review": "Review report",
+        "turn-down": "Turn down",
+        "turned-down": "Report turned down",
+        "dialog": "Turn down the seller's report",
+        "dialog-body": "The GST status stays as it is. The seller reads the reason in its panel and can send a new report.",
+        "why": "Reason",
+        "why-missing": "Choose a reason.",
+        "refusal": {
+          "no-document": "No document arrived",
+          "document-unclear": "The document doesn't show it clearly",
+          "other-status": "The documents show a different status"
+        }
+      }
     }
   },
   "certificates": {

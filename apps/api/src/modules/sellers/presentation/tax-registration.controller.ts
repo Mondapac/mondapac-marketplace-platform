@@ -46,6 +46,7 @@ import { TaxRegistrationCheck } from '../application/use-cases/tax-registration-
 import { TaxRegistrationDraftPrepare } from '../application/use-cases/tax-registration-draft.use-case';
 import { TaxReadinessRead } from '../application/use-cases/tax-readiness.use-case';
 import { TaxRegistrationRead } from '../application/use-cases/tax-registration-read.use-case';
+import { TaxReportTurnDown } from '../application/use-cases/tax-report-turn-down.use-case';
 import { errorOf, fail, type MyFileError } from './my-file.answer';
 import { parseEmptyBody } from './my-file.body';
 import { SellersErrorBody } from './my-file.dto';
@@ -61,6 +62,7 @@ import {
   taxRegistrationBody,
   TaxRegistrationDraftBody,
   TaxRegistrationDraftRequest,
+  TaxReportTurnDownRequest,
 } from './tax-registration.dto';
 
 const ERROR = { type: SellersErrorBody } as const;
@@ -96,6 +98,7 @@ const TAX_STATUS: Readonly<Record<string, number>> = {
   'tax.registration-unchanged': 409,
   'tax.effective-from-range': 409,
   'tax.second-admin-no-step': 409,
+  'tax-report.not-open': 409,
 };
 
 type Failure = { readonly code: string };
@@ -147,6 +150,7 @@ export class SellerTaxRegistrationController {
     private readonly download: TaxEvidenceDownload,
     private readonly draft: TaxRegistrationDraftPrepare,
     private readonly apply: TaxRegistrationApply,
+    private readonly turnDown: TaxReportTurnDown,
   ) {}
 
   @Get()
@@ -408,6 +412,39 @@ export class SellerTaxRegistrationController {
     const { draftId } = closed(body, ['draftId']);
     return this.#answer('apply', context, response, () =>
       this.apply.execute(context, { sellerId, draftId }),
+    );
+  }
+
+  @Post('report/turn-down')
+  @HttpCode(204)
+  @ApiOperation({
+    summary: "Turn down a seller's own report (admin)",
+    description:
+      'Ends the open report with a reason from a closed list, which the seller reads in its panel. ' +
+      'The registration does not change, so no two-step code. To accept a report, record its ' +
+      'answer with evidence. Audited. Needs the protected sellers.tax-registration.manage.',
+  })
+  @ApiHeader(CSRF)
+  @ApiParam(SELLER)
+  @ApiBody({ type: TaxReportTurnDownRequest })
+  @ApiNoContentResponse()
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse(UNAUTHENTICATED)
+  @ApiForbiddenResponse(DENIED)
+  @ApiNotFoundResponse({ ...ERROR, description: 'file.not-found' })
+  @ApiConflictResponse({ ...ERROR, description: 'tax-report.not-open or conflict.stale' })
+  @ApiUnsupportedMediaTypeResponse({ ...ERROR, description: 'Not application/json' })
+  @ApiServiceUnavailableResponse(UNAVAILABLE)
+  async turnDownReport(
+    @Call() context: CallContext,
+    @Param('sellerId') sellerId: string,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Body() body: unknown,
+  ): Promise<void> {
+    json(request);
+    await this.#answer('report-turn-down', context, response, () =>
+      this.turnDown.execute(context, { sellerId, body }),
     );
   }
 

@@ -117,7 +117,9 @@
       "order-alerts-device-words": "mute, volume, sound off, test sound, silence, ring",
       "team-members": "Team members",
       "certificates": "Certificates",
-      "certificates-words": "halal certificate, certification, renew certificate, badge"
+      "certificates-words": "halal certificate, certification, renew certificate, badge",
+      "gst-status": "GST status",
+      "gst-status-words": "tax, GST registration, registered for GST, ABN, business register"
     },
     "empty-hint": "Check the spelling or try a shorter word."
   },
@@ -533,7 +535,8 @@
     },
     "still": "Your store stays approved. You can still prepare products, send the orders you have and get paid.",
     "contact": "Email {email}",
-    "subject": "GST status of my store"
+    "subject": "GST status of my store",
+    "page": "Open GST status"
   },
   "tasks": {
     "title": "Today's tasks",
@@ -6370,6 +6373,97 @@
       "action": "Open counter screen"
     }
   },
+  "gst-status": {
+    "title": "GST status",
+    "registered": "Registered for GST",
+    "not-registered": "Not registered for GST",
+    "current": {
+      "title": "Your GST status",
+      "status": "Status we use",
+      "none": "We don't have your GST status yet. Tell us below."
+    },
+    "since": {
+      "registered": "Registered for GST since {date}",
+      "not-registered": "Not registered for GST since {date}"
+    },
+    "state": {
+      "settled": "Confirmed",
+      "differs": "Different in the business register",
+      "not-checked": "Not confirmed yet"
+    },
+    "state-about": {
+      "settled": "If this changes, tell us below.",
+      "differs": "The business register shows a different status. Tell us below which one is right.",
+      "differs-by": "The business register shows a different status. Tell us below which one is right, and settle it by {date}.",
+      "not-checked": "We haven't confirmed this status yet. You can send it again below, or email us a document that shows it."
+    },
+    "report": {
+      "title": "Your last report",
+      "answer": "You told us",
+      "from": "{status} from {date}",
+      "sent": "Sent",
+      "closed": "Closed",
+      "status": {
+        "open": "Waiting for our check",
+        "matched": "Accepted",
+        "recorded": "Accepted",
+        "turned-down": "Not accepted",
+        "withdrawn": "Taken back"
+      },
+      "about": {
+        "open": "The business register doesn't show this status yet, or we couldn't reach it. Email us a document that shows it, for example a letter from the tax office. Until we have checked it, your status stays as it is.",
+        "matched": "The business register shows the same status.",
+        "recorded": "We checked your document.",
+        "withdrawn": "You took this report back, so nothing changed."
+      },
+      "refusal": {
+        "no-document": "We didn't get a document that shows this status. Your status stays as it is. You can email the document and send a new report.",
+        "document-unclear": "The document you sent doesn't clearly show this status. Your status stays as it is. You can email another document and send a new report.",
+        "other-status": "We recorded a different status from the one you sent. If it is wrong, email us a document and send a new report."
+      }
+    },
+    "form": {
+      "title": "Report a change",
+      "description": "Nothing changes until the business register shows the same status, or we have checked a document you email us. The new status then counts from that day. Orders you already have stay as they are.",
+      "question": "What is your GST status now?",
+      "started": "Date your GST registration started",
+      "ended": "Date your GST registration ended",
+      "date-help": "Today or an earlier date.",
+      "send": "Send report"
+    },
+    "field": {
+      "choose": "Choose your GST status.",
+      "unchanged": "We already have this status, and it is confirmed.",
+      "date-missing": "Enter the date.",
+      "date-future": "Enter today or an earlier date.",
+      "date-wrong": "Check this date. Enter today or an earlier date."
+    },
+    "error": {
+      "open-exists": "You already have an open report. We loaded the newest details.",
+      "not-open": "This report was closed in the meantime. We loaded the newest details.",
+      "stale": "Your GST status changed in the meantime. We loaded the newest details. Check them and try again.",
+      "too-many": "You can send three reports in 24 hours. Try again tomorrow, or email us.",
+      "throttled": "Too many tries. Wait a minute and try again.",
+      "denied": "Only the store owner can report a GST change.",
+      "unavailable": "We couldn't send this. Try again in a moment."
+    },
+    "sent": "Report sent",
+    "sent-matched": "The business register agrees. Your GST status is confirmed.",
+    "taken-back": "Report taken back",
+    "take-back": {
+      "action": "Take report back",
+      "title": "Take this report back?",
+      "body": "We stop checking it, and your GST status stays as it is.",
+      "confirm": "Take back",
+      "cancel": "Keep report"
+    },
+    "subject": "GST status of my store",
+    "email-document": "Email a document to {email}",
+    "no-access": {
+      "title": "You don't have access to the GST status",
+      "body": "Only the store owner can see and report the GST status."
+    }
+  },
   "store-status": {
     "label": "{line}. Store status",
     "loading": "Checking the store status…",
@@ -7005,7 +7099,8 @@
         "stock-locations": "Stock locations",
         "order-alerts": "Order alerts",
         "team": "Members",
-        "certificates": "Certificates"
+        "certificates": "Certificates",
+        "gst-status": "GST status"
       }
     },
     "load-error": {
@@ -8347,6 +8442,17 @@
           "You don't need a certificate to send your seller application.",
           "Available to you lists the certificates you can apply for. Open one to see its requirements before you start.",
           "If we haven't approved an issuer for your certificate yet, you can suggest one when you add it."
+        ],
+        "related": []
+      },
+      "settings-gst": {
+        "title": "GST status",
+        "about": "The GST status we use for your store, and how to tell us that it changed.",
+        "good": [
+          "A report changes nothing by itself. Your status changes when the business register shows the same status, or when we have checked a document you emailed us.",
+          "Your new status counts from the day we confirm it. Orders you already have stay as they are.",
+          "You can have one open report at a time. Take it back if you made a mistake.",
+          "Mondapac doesn't decide whether you must register for GST. Ask your tax adviser."
         ],
         "related": []
       },

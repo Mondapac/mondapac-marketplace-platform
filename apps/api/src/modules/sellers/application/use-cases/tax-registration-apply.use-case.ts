@@ -48,6 +48,7 @@ import {
   type TaxChangeFailure,
   type TaxSubject,
 } from '../tax-registration/tax-change-flow';
+import { endReport, openReportOf } from '../tax-registration/tax-report-flow';
 import { sameIndex } from '../tax-registration/tax-standing';
 
 export interface TaxRegistrationApplyInput {
@@ -102,7 +103,7 @@ interface Outcome {
  * prepared on (`conflict.stale` otherwise), under the seller file's lock, which every other check and
  * change waits for; the two-step code given for exactly this draft is spent; the periods
  * are written (a corrected one stays, marked as replaced); the answer in force is settled as
- * confirmed by an admin; the change keeps the encrypted reason and its files; the draft goes; and the
+ * confirmed by an admin, which also ends the seller's open report about it; the change keeps the encrypted reason and its files; the draft goes; and the
  * audit row is written. Any refusal commits nothing. Placed orders are never touched.
  */
 export class TaxRegistrationApply extends UseCase<
@@ -208,6 +209,18 @@ export class TaxRegistrationApply extends UseCase<
     const inForce = draft.kind === 'confirm' ? periodId : subject.profile.asOf(now)?.id;
     if (index !== null && inForce === periodId) {
       if (!(await this.settle(context, sellerId, periodId, index, side.register, now))) {
+        return err({ code: 'conflict.stale' });
+      }
+    }
+
+    // The answer in force is what an open report is about, so the change is the admin's answer to it.
+    const report = inForce === periodId ? await openReportOf(taxRecords, market, sellerId) : null;
+    if (report !== null) {
+      const closing =
+        report.registered === draft.registered
+          ? ({ status: 'recorded', refusal: null } as const)
+          : ({ status: 'turned-down', refusal: 'other-status' } as const);
+      if (!(await endReport(this.deps, context, report, closing, now, periodId))) {
         return err({ code: 'conflict.stale' });
       }
     }

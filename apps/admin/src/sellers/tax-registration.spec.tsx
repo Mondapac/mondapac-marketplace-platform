@@ -567,3 +567,73 @@ describe('GST change', () => {
     expect(screen.queryByText('letter.pdf')).toBeNull();
   });
 });
+
+describe('a report the seller sent (tax section PR 4.1)', () => {
+  const report = {
+    id: id(70),
+    version: 3,
+    registered: true,
+    effectiveFrom: '2026-12-20',
+    createdAt: '2026-12-26T03:00:00Z',
+  };
+
+  it('says what the seller reported, and gives a reader no way to settle it', () => {
+    mount(view({ report }), false);
+    expect(screen.getByText('The seller sent a GST report')).toBeTruthy();
+    expect(screen.getByText(/It says: Registered from 20 Dec 2026\./)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Turn down' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Review report' })).toBeNull();
+  });
+
+  it('starts the change from the report and still asks for the evidence', () => {
+    mount(view({ report }));
+    press('Review report');
+    const dialog = within(screen.getByRole('dialog', { name: 'Change GST status' }));
+    expect(dialog.getByLabelText<HTMLInputElement>('Start date').value).toBe('2026-12-20');
+    fireEvent.click(dialog.getByRole('button', { name: 'Next' }));
+    expect(dialog.getByText('Add at least one file.')).toBeTruthy();
+    expect(call).not.toHaveBeenCalled();
+  });
+
+  it('confirms the answer in force, or records the first one, as the seller reported it', () => {
+    mount(view({ report: { ...report, registered: false, effectiveFrom: null } }));
+    press('Review report');
+    expect(screen.getByRole('dialog', { name: "Confirm the seller's GST answer" })).toBeTruthy();
+    cleanup();
+    mount(view({ answer: null, periods: [], report }));
+    press('Review report');
+    const first = within(screen.getByRole('dialog', { name: 'Record GST status' }));
+    expect(first.getByRole<HTMLInputElement>('radio', { name: 'Registered' }).checked).toBe(true);
+  });
+
+  it('turns the report down only with a reason, at the version that was read', async () => {
+    call.mockResolvedValue({ ok: true, status: 204, body: null });
+    mount(view({ report }));
+    press('Turn down');
+    const dialog = within(screen.getByRole('dialog'));
+    const confirm = () => fireEvent.click(dialog.getByRole('button', { name: 'Turn down' }));
+    confirm();
+    expect(dialog.getByText('Choose a reason.')).toBeTruthy();
+    expect(call).not.toHaveBeenCalled();
+    fireEvent.click(dialog.getByRole('radio', { name: 'No document arrived' }));
+    confirm();
+    await waitFor(() => expect(router.refresh).toHaveBeenCalledOnce());
+    expect(call).toHaveBeenCalledWith(
+      'POST',
+      `${PATH}/report/turn-down`,
+      { reportId: id(70), version: 3, refusal: 'no-document' },
+      'csrf',
+    );
+  });
+
+  it('asks to reload when the report ended in the meantime', async () => {
+    call.mockResolvedValue(refuse(409, 'tax-report.not-open'));
+    mount(view({ report }));
+    press('Turn down');
+    const dialog = within(screen.getByRole('dialog'));
+    fireEvent.click(dialog.getByRole('radio', { name: 'No document arrived' }));
+    fireEvent.click(dialog.getByRole('button', { name: 'Turn down' }));
+    fireEvent.click(await dialog.findByRole('button', { name: 'Reload' }));
+    expect(router.refresh).toHaveBeenCalledOnce();
+  });
+});

@@ -1263,6 +1263,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'sellers/admin/:id/tax-registration/evidence',
     'sellers/admin/:id/tax-registration/drafts',
     'sellers/admin/:id/tax-registration/changes',
+    // Turn down the seller's own report, with a reason from a closed list (PR 4.1).
+    'sellers/admin/:id/tax-registration/report/turn-down',
     'sellers/admin/:id/review/approve',
     // Ask the seller to change named parts instead of deciding (sellers, seller sign-up PR 2.4b).
     'sellers/admin/:id/review/request-changes',

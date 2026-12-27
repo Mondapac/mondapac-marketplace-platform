@@ -25,6 +25,7 @@ import {
   InMemoryRevisions,
   InMemorySlugs,
   RecordingOutbox,
+  InMemoryFlags,
 } from '../../../../../test/support/sellers-submit-fakes';
 import { InMemoryTaxRegistrations } from '../../../../../test/support/sellers-tax-registration-fakes';
 import { createUseCaseGate } from '../../../../platform/authz/use-case-gate';
@@ -66,6 +67,9 @@ import { RECHECK_SPARE, RecheckRegisters } from './recheck-registers.use-case';
 import { recheckRegistersJob } from '../../presentation/jobs/recheck-registers.job';
 import { ReviewRegisterRelookup } from './review-register-relookup.use-case';
 import { FakeTaxControls } from '../../../../../test/support/tax-controls-fakes';
+import { OwnTaxRegistrationRead } from './own-tax-registration-read.use-case';
+import { OwnTaxReportCreate } from './own-tax-report-create.use-case';
+import { OwnTaxReportWithdraw } from './own-tax-report-withdraw.use-case';
 import { TaxRegistrationCheck } from './tax-registration-check.use-case';
 
 // The register lookup of slice 4a (sellers design 3.4, 7.7, 6.5; data design 3.4), on both Market
@@ -304,6 +308,7 @@ function setUp(code: 'AU' | 'ZZ', options: Options = {}) {
     revisions,
     taxRecords: new InMemoryTaxRegistrations(taxProfiles),
     taxControls: new FakeTaxControls(),
+    flags: new InMemoryFlags(),
     addressFormats: formats,
     identifierSchemes,
     cipher,
@@ -346,6 +351,10 @@ function setUp(code: 'AU' | 'ZZ', options: Options = {}) {
     relookupDeps,
     relookup: new ReviewRegisterRelookup(gate, relookupDeps),
     taxCheck: new TaxRegistrationCheck(gate, relookupDeps),
+    flags: relookupDeps.flags,
+    ownTax: new OwnTaxRegistrationRead(gate, relookupDeps),
+    report: new OwnTaxReportCreate(gate, relookupDeps),
+    withdrawReport: new OwnTaxReportWithdraw(gate, relookupDeps),
     revisions,
     taxRecords: relookupDeps.taxRecords,
     clock,
@@ -1568,6 +1577,7 @@ describe.each(['AU', 'ZZ'] as const)('the register lookup in %s', (code) => {
           id,
           sellerId: owner.sellerId,
           status: 'approved',
+          operatingTimezone: 'Australia/Brisbane',
           identifierIndex: indexOf(t, code, number),
         } as BusinessFileRevision);
         t.taxProfiles.addEmpty(market(code), owner.sellerId);
@@ -1632,6 +1642,200 @@ describe.each(['AU', 'ZZ'] as const)('the register lookup in %s', (code) => {
         answers.set(number!, saying(true));
         await check(8);
         expect(announced()).toEqual([differs, differs]);
+      });
+
+      describe('a seller`s own report (tax section PR 4.1)', () => {
+        const NEXT_DAY = START.add({ hours: 24 });
+        /** An approved seller, not registered so far, a day later; the register answers `answer`. */
+        async function reporting(answer: RegisterAnswer) {
+          const [number] = activeNumbers(code, 1);
+          const answers = new Map([[number!, answer]]);
+          const made = await approved(answers, number!);
+          const { t, owner } = made;
+          t.clock.set(NEXT_DAY);
+          t.fake.calls.length = 0;
+          t.outbox.events.length = 0;
+          const own = async () => {
+            const read = await t.ownTax.execute(owner.context, {});
+            if (!read.ok) throw new Error(read.error.code);
+            return read.value;
+          };
+          const periods = async () =>
+            (await t.taxProfiles.findBySellerId(market(code), owner.sellerId))!.periods;
+          const report = (body: object, by = owner.context) => t.report.execute(by, { body });
+          return { ...made, number: number!, answers, own, periods, report };
+        }
+        const FROM = START.toZonedDateTimeISO('Australia/Brisbane').toPlainDate().toString();
+        const YES = { registered: true, effectiveFrom: FROM };
+
+        it('takes effect from this moment when the register gives the same answer', async () => {
+          const r = await reporting(saying(true));
+          const sent = await r.report(YES);
+          expect(sent).toMatchObject({ ok: true, value: { status: 'matched', version: 2 } });
+          expect(await r.periods()).toMatchObject([
+            { registeredForIndirectTax: false, validTo: NEXT_DAY },
+            {
+              registeredForIndirectTax: true,
+              validFrom: NEXT_DAY,
+              validTo: null,
+              recordedBy: { kind: 'seller', accountId: r.owner.accountId },
+            },
+          ]);
+          expect(await r.own()).toMatchObject({
+            zone: 'Australia/Brisbane',
+            answer: { registered: true, state: 'settled', settleBy: null },
+            report: { status: 'matched', refusal: null, closedAt: NEXT_DAY },
+          });
+          // The change is announced; no difference is, and no reviewer's question is audited.
+          expect(r.t.outbox.events.map((event) => event.type)).toEqual([
+            'sellers.tax-registration-recorded.v1',
+          ]);
+          expect(r.t.audits.map(({ by, entry }) => [by, entry.action])).toEqual([
+            [r.owner.accountId, 'sellers.tax-report.sent'],
+            [r.owner.accountId, 'sellers.tax-report.closed'],
+          ]);
+          expect(JSON.stringify(r.t.audits)).not.toContain(r.number);
+        });
+
+        it.each([
+          ['gives the other answer', saying(false)],
+          ['hides the status', saying(null)],
+          ['did not answer', { outcome: 'unavailable' }],
+          ['calls the number cancelled', { outcome: 'cancelled' }],
+        ] as const)('has no effect while the register %s', async (_name, answer) => {
+          const r = await reporting(answer);
+          const sent = await r.report(YES);
+          expect(sent).toMatchObject({
+            ok: true,
+            value: { status: 'open', registered: true, version: 1 },
+          });
+          expect(r.t.fake.calls).toHaveLength(1);
+          expect(await r.periods()).toHaveLength(1);
+          expect((await r.own()).answer?.registered).toBe(false);
+          expect(r.t.outbox.events).toEqual([]);
+        });
+
+        it('stands without a register, when the budget is spent and when the call fails', async () => {
+          for (const broken of ['no register', 'no budget', 'no storing'] as const) {
+            const r = await reporting(saying(true));
+            const { registerPolicy, taxControls } = r.t.relookupDeps;
+            if (broken === 'no register') registerPolicy.settingsOf = () => ({ kind: 'none' });
+            if (broken === 'no budget') {
+              registerPolicy.settingsOf = () => ({ ...settings, marketDailyBudget: 1 });
+              // Another admin's question of the same day takes the only call.
+              await r.t.taxCheck.execute(reviewer(r.t, code), { sellerId: r.owner.sellerId });
+            }
+            if (broken === 'no storing') {
+              taxControls.differenceDays = () => Promise.reject(new Error('down'));
+            }
+            const before = r.t.fake.calls.length;
+            expect(await r.report(YES)).toMatchObject({ ok: true, value: { status: 'open' } });
+            expect(r.t.fake.calls).toHaveLength(broken === 'no storing' ? before + 1 : before);
+            expect(await r.periods()).toHaveLength(1);
+          }
+        });
+
+        it('takes effect later, when an admin`s or the monthly check gives the same answer', async () => {
+          const r = await reporting({ outcome: 'unavailable' });
+          await r.report(YES);
+          r.answers.set(r.number, saying(true));
+          r.t.clock.set(NEXT_DAY.add({ minutes: 5 }));
+          r.t.taxChecks.due = [r.owner.sellerId];
+          r.t.taxChecks.load = { approved: 1000, askedLastHour: 0, askedLastDay: 0 };
+          await r.t.recheck.execute(testCallContext(market(code), 'system'), undefined);
+          expect(await r.own()).toMatchObject({
+            answer: { registered: true, state: 'settled' },
+            report: { status: 'matched' },
+          });
+          expect(r.t.audits.at(-1)).toMatchObject({
+            by: null,
+            entry: { action: 'sellers.tax-report.closed' },
+          });
+        });
+
+        it('settles the answer in force without a new period, and says so only once it differs', async () => {
+          const r = await reporting(saying(true));
+          await r.t.taxCheck.execute(reviewer(r.t, code), { sellerId: r.owner.sellerId });
+          expect((await r.own()).answer).toMatchObject({ state: 'differs' });
+          expect(await r.report({ registered: false })).toMatchObject({
+            ok: true,
+            value: { status: 'open', effectiveFromLocal: null },
+          });
+          r.answers.set(r.number, saying(false));
+          r.t.clock.set(NEXT_DAY.add({ minutes: 5 }));
+          await r.t.taxCheck.execute(reviewer(r.t, code), { sellerId: r.owner.sellerId });
+          expect(await r.periods()).toHaveLength(1);
+          expect(await r.own()).toMatchObject({
+            answer: { registered: false, state: 'settled' },
+            report: { status: 'matched' },
+          });
+          expect(await r.report({ registered: false })).toEqual(
+            err({ code: 'tax.registration-unchanged' }),
+          );
+        });
+
+        it('gives a seller without an answer its first period and clears the flag', async () => {
+          const r = await reporting(saying(true));
+          r.t.taxProfiles.addEmpty(market(code), r.owner.sellerId);
+          await r.t.flags.raise(market(code), {
+            sellerId: r.owner.sellerId,
+            code: 'tax-registration-missing',
+          });
+          expect((await r.own()).answer).toBeNull();
+          await r.report(YES);
+          expect(await r.periods()).toHaveLength(1);
+          expect(r.t.flags.open.size).toBe(0);
+        });
+
+        it('is one at a time, three a day, and can be taken back', async () => {
+          const r = await reporting(saying(false));
+          const withdraw = (body: object, by = r.owner.context) =>
+            r.t.withdrawReport.execute(by, { body });
+          for (let n = 0; n < 3; n += 1) {
+            const sent = await r.report(YES);
+            if (!sent.ok) throw new Error(sent.error.code);
+            const reportId = sent.value.id;
+            expect(await r.report(YES)).toEqual(err({ code: 'tax-report.open-exists' }));
+            expect(await withdraw({ reportId, version: 2 })).toEqual(
+              err({ code: 'conflict.stale' }),
+            );
+            // Another seller meets nothing, as for an id that never was.
+            expect(await withdraw({ reportId, version: 1 }, seller(r.t, code).context)).toEqual(
+              err({ code: 'tax-report.not-open' }),
+            );
+            expect(await withdraw({ reportId, version: 1 })).toEqual(ok(undefined));
+            expect(await withdraw({ reportId, version: 2 })).toEqual(
+              err({ code: 'tax-report.not-open' }),
+            );
+          }
+          expect(await r.report(YES)).toEqual(err({ code: 'tax-report.too-many' }));
+          expect((await r.own()).report?.status).toBe('withdrawn');
+          expect(r.t.fake.calls).toHaveLength(3);
+          r.t.clock.advance(Temporal.Duration.from({ hours: 25 }));
+          expect((await r.report(YES)).ok).toBe(true);
+        });
+
+        it('refuses a body it does not know, and an admin`s session', async () => {
+          const r = await reporting(saying(true));
+          const fields = async (body: object) => {
+            const refused = await r.report(body);
+            return refused.ok || refused.error.code !== 'validation.failed'
+              ? null
+              : refused.error.fields;
+          };
+          expect(await fields({})).toEqual([{ path: 'registered', code: 'required' }]);
+          expect(await fields({ registered: true })).toEqual([
+            { path: 'effectiveFrom', code: 'required' },
+          ]);
+          expect(await fields({ registered: true, effectiveFrom: '2026-02-30' })).toEqual([
+            { path: 'effectiveFrom', code: 'format' },
+          ]);
+          expect(await fields({ ...YES, sellerId: 'x' })).toEqual([
+            { path: 'sellerId', code: 'unknown-field' },
+          ]);
+          expect(await r.report(YES, reviewer(r.t, code))).toEqual(err({ code: 'access.denied' }));
+          expect(await r.periods()).toHaveLength(1);
+        });
       });
 
       describe('sellers.recheck-registers, the monthly job', () => {

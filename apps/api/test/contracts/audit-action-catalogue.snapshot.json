@@ -6044,6 +6044,31 @@
     }
   },
   {
+    "action": "sellers.tax-report.sent",
+    "targetType": "sellers.seller",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "registered": "boolean",
+      "reportId": "id"
+    }
+  },
+  {
+    "action": "sellers.tax-report.closed",
+    "targetType": "sellers.seller",
+    "targetId": "id",
+    "actors": ["authenticated", "system"],
+    "before": null,
+    "after": {
+      "outcome": "enumOf(matched|recorded|turned-down|withdrawn)",
+      "periodId": "optional(id)",
+      "refusal": "optional(enumOf(no-document|document-unclear|other-status))",
+      "registered": "boolean",
+      "reportId": "id"
+    }
+  },
+  {
     "action": "sellers.tax-evidence.uploaded",
     "targetType": "sellers.seller",
     "targetId": "id",

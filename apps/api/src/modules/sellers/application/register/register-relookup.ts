@@ -24,12 +24,14 @@ import type {
   SellersUnavailable,
 } from '../draft/draft-support';
 import type { FileNotFound } from '../draft/draft-view';
+import type { AdminFlagRepository } from '../ports/admin-flag.repository';
 import type { BusinessFileRevisionRepository } from '../ports/business-file-revision.repository';
 import type {
   BusinessIdentifierScheme,
   BusinessIdentifierSchemes,
 } from '../ports/business-identifier-scheme';
 import type { TaxRegistrationStore } from '../ports/tax-registration.store';
+import { applyMatchedReport } from '../tax-registration/tax-report-flow';
 import { checkedAnswerOf, recordTaxCheck, sameIndex } from '../tax-registration/tax-standing';
 import {
   askAndCompare,
@@ -81,6 +83,7 @@ export interface RegisterRelookupDependencies extends RegisterLookupDependencies
   readonly revisions: BusinessFileRevisionRepository;
   readonly taxRecords: TaxRegistrationStore;
   readonly taxControls: TaxControls;
+  readonly flags: AdminFlagRepository;
   readonly audit: AuditWriter;
   readonly outbox: OutboxWriter;
   readonly ids: IdGenerator;
@@ -238,6 +241,13 @@ export async function askAboutTarget(
       const replaces = !superseded && replacesOnRelookup(before, compared.outcome);
       const after = replaces ? await writeResult(deps, market, run, compared, now) : before;
       if (!replaces) await logAnswer(deps, market, run, compared, now);
+      // First the seller's own report, so that the check then speaks about the period it became.
+      if (
+        !superseded &&
+        !(await applyMatchedReport(deps, context, sellerId, index, compared.tax.registered, now))
+      ) {
+        return err({ code: 'conflict.stale' as const });
+      }
       const answer = superseded ? null : await checkedAnswerOf(deps, market, sellerId, now);
       const recorded =
         answer === null
@@ -271,8 +281,9 @@ export async function askAboutTarget(
       const stateOf = (check: typeof before): RegisterState =>
         registerStateOf(check, now, maxAge, basis.lastChangedAt, basis.version);
       const state = stateOf(after);
-      // The job's checks are in the insert-only log of the register; the audit trail holds what a person did.
-      if (run.by.kind !== 'job') {
+      // Every check is in the insert-only log of the register; the audit trail holds the admin's question. A
+      // seller's report has an audit row of its own.
+      if (run.by.kind === 'reviewer') {
         await audit.record(
           context,
           RegisterRelookupRequested.entry(sellerId, {

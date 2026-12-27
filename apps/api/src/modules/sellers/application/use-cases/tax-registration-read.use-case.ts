@@ -6,6 +6,7 @@ import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../p
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import type { TaxEvidenceType, TaxChangeKind } from '../../domain/tax-registration-change';
 import { SELLERS_TAX_REGISTRATION_VIEW } from '../../contracts/permissions';
+import type { TaxReport } from '../../domain/tax-report';
 import type { RegisterOutcome } from '../../domain/register-check';
 import type { TaxRecorderKind, TaxRegistrationPeriod } from '../../domain/tax-registration';
 import {
@@ -36,6 +37,7 @@ import {
   taxUnavailable,
   type TaxChangeFailure,
 } from '../tax-registration/tax-change-flow';
+import { openReportOf } from '../tax-registration/tax-report-flow';
 import { firstPeriodIdOf, taxHoldOf } from '../tax-registration/tax-standing';
 
 export interface TaxRegistrationReadInput {
@@ -121,6 +123,11 @@ export interface TaxRegistrationView {
   /** The seller's zone, in which a date is read; null before anything was sent in. */
   readonly zone: string | null;
   readonly answer: TaxAnswerView | null;
+  /** What the seller reported and nobody has settled; null when nothing waits. */
+  readonly report: Pick<
+    TaxReport,
+    'id' | 'registered' | 'effectiveFromLocal' | 'createdAt' | 'version'
+  > | null;
   /** Null for a seller that is not approved. */
   readonly buying: TaxBuyingView | null;
   /** Newest first, corrected ones included. */
@@ -330,6 +337,7 @@ export class TaxRegistrationRead extends UseCase<
       stage: approved !== null ? 'approved' : pending !== null ? 'application' : 'none',
       zone: revision?.operatingTimezone ?? null,
       answer,
+      report: await openReportOf(taxRecords, market, sellerId),
       buying:
         approved === null
           ? null

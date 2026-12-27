@@ -141,6 +141,11 @@ import type { RegisterCheckRepository } from './application/ports/register-check
 import type { RegisterLookupPolicy } from './application/ports/register-lookup-policy';
 import { TaxRegistrationRead } from './application/use-cases/tax-registration-read.use-case';
 import { purgeTaxEvidenceJob } from './presentation/jobs/purge-tax-evidence.job';
+import { OwnTaxRegistrationRead } from './application/use-cases/own-tax-registration-read.use-case';
+import { OwnTaxReportCreate } from './application/use-cases/own-tax-report-create.use-case';
+import { OwnTaxReportWithdraw } from './application/use-cases/own-tax-report-withdraw.use-case';
+import { TaxReportTurnDown } from './application/use-cases/tax-report-turn-down.use-case';
+import { OwnTaxRegistrationController } from './presentation/own-tax-registration.controller';
 import { OwnBuyingStatus } from './application/use-cases/own-buying-status.use-case';
 import { CountTaxChecks } from './application/use-cases/count-tax-checks.use-case';
 import { RecheckRegisters } from './application/use-cases/recheck-registers.use-case';
@@ -801,6 +806,7 @@ const REGISTER_RELOOKUP_PORTS = {
   clock: true,
   outbox: true,
   ids: true,
+  flags: true,
 } as const;
 
 /** The ports of the reviewer's approve and reject (slice 7a-decide). */
@@ -869,6 +875,7 @@ const REVIEW_DECISION_PORTS = {
     SellerHealthController,
     OwnSellerHealthController,
     OwnBuyingStatusController,
+    OwnTaxRegistrationController,
     StoreSettingsController,
     OrderAlertsController,
     StoreHoursController,
@@ -1451,6 +1458,29 @@ const REVIEW_DECISION_PORTS = {
       buyingGateStates: true,
       outbox: true,
       ids: true,
+    }),
+    // Tax section PR 4.1: what a seller reports about its own registration.
+    useCaseProvider(OwnTaxRegistrationRead, {
+      unitOfWork: true,
+      revisions: true,
+      taxProfiles: true,
+      taxRecords: true,
+      clock: true,
+    }),
+    useCaseProvider(OwnTaxReportCreate, REGISTER_RELOOKUP_PORTS),
+    useCaseProvider(OwnTaxReportWithdraw, {
+      unitOfWork: true,
+      taxRecords: true,
+      counters: true,
+      counterKeys: true,
+      audit: true,
+      clock: true,
+    }),
+    useCaseProvider(TaxReportTurnDown, {
+      unitOfWork: true,
+      taxRecords: true,
+      audit: true,
+      clock: true,
     }),
     useCaseProvider(TaxRegistrationDraftPrepare, {
       unitOfWork: true,
