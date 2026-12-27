@@ -27787,6 +27787,7 @@
       "commission": "GST on commission",
       "delivery": "Delivery",
       "platform-discounts": "Discounts Mondapac pays",
+      "platform-free-delivery": "Free delivery Mondapac pays",
       "gifts-and-credit": "Gifts, cashback and points",
       "costs": "Mondapac's own costs",
       "accounting-method": "Rounding and accounting method",
@@ -27799,8 +27800,9 @@
       "adjustment-document": "Nothing yet. Numbered refund documents will need it.",
       "commission": "Lower commission as a reward for sellers, also for inviting other sellers.",
       "delivery": "Nothing yet. The tax rate for delivery stays the one in Tax rates.",
-      "platform-discounts": "Discounts, coupons and free delivery that Mondapac pays, also when they are a reward for points.",
-      "gifts-and-credit": "Cashback, referral rewards and points turned into store credit. Gifts, and points turned into a coupon, free delivery or a membership, also need Discounts Mondapac pays.",
+      "platform-discounts": "Discounts and coupons that Mondapac pays, also when they are a reward for points.",
+      "platform-free-delivery": "Free delivery that Mondapac pays, also when it is a reward for points.",
+      "gifts-and-credit": "Cashback, referral rewards and points turned into store credit. Gifts, and points turned into a coupon, also need Discounts Mondapac pays. A free delivery for points and a membership also need Free delivery Mondapac pays.",
       "costs": "Nothing yet. Reports of net revenue will need it.",
       "accounting-method": "Nothing yet. GST reports will need it.",
       "seller-points": "Nothing yet. Extra loyalty points that a shop gives and pays for will need it."
@@ -28045,10 +28047,12 @@
         "platform-discounts": [
           {
             "ask": "Does a discount that Mondapac pays reduce the seller's taxable amount?",
-            "example": "A taxable item costs $33.00. Mondapac pays a discount of $8.00 and the buyer pays $25.00. The seller is still paid from $33.00. Is the seller's GST $2.27 or $3.00? Our software uses $2.27."
-          },
+            "example": "A taxable item costs $33.00. Mondapac pays a discount of $8.00 and the buyer pays $25.00. The seller is still paid from $33.00. Is the seller's GST $2.27 or $3.00? Our software uses $3.00."
+          }
+        ],
+        "platform-free-delivery": [
           {
-            "ask": "Is free delivery that Mondapac pays treated the same way?",
+            "ask": "Is GST due on a delivery that Mondapac pays for the buyer?",
             "example": "Delivery costs $9.90, Mondapac pays it and the buyer pays nothing. Is GST on it $0.00 or $0.90?"
           }
         ],

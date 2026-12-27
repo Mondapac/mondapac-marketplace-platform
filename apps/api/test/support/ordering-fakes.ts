@@ -141,6 +141,7 @@ import {
   type DeliveredPaidGoodsCursor,
   type PaidGoodsRefund,
 } from '../../src/modules/ordering/domain/paid-goods';
+import { reverseRefundTax } from '../../src/modules/tax/application/reverse-flow';
 import { buyerFirstOf } from '../../src/modules/ordering/domain/buyer-first';
 import { collectDeadlineOf, readyDeadlineOf } from '../../src/modules/ordering/domain/acceptance';
 import type { PickupCodeRepository } from '../../src/modules/ordering/application/ports/pickup-code.repository';
@@ -2702,26 +2703,13 @@ export class FakeTax implements TaxFacade {
   categoryRates(): ReturnType<TaxFacade['categoryRates']> {
     return Promise.reject(new Error('categoryRates is not used by checkout'));
   }
-  /** The tax module's reversal arithmetic: per-unit shares, then cumulative half-up shares. */
+  /** The tax module's own arithmetic. */
   reverseRefundTax(
     _c: CallContext,
     input: Parameters<TaxFacade['reverseRefundTax']>[1],
   ): ReturnType<TaxFacade['reverseRefundTax']> {
     if (this.failure !== null) return Promise.resolve(err(this.failure));
-    const halfUp = (n: bigint, d: bigint) => (n * 2n + d) / (d * 2n);
-    return Promise.resolve(
-      ok({
-        lines: input.lines.map(({ tax, quantity, unitsBefore, units }) => {
-          const base = tax / BigInt(quantity);
-          const remainder = Number(tax % BigInt(quantity));
-          const extra = Math.max(0, Math.min(unitsBefore + units, remainder) - unitsBefore);
-          return base * BigInt(units) + BigInt(extra);
-        }),
-        charges: input.charges.map(({ tax, gross, before, after }) =>
-          gross === 0n ? 0n : halfUp(tax * after, gross) - halfUp(tax * before, gross),
-        ),
-      }),
-    );
+    return Promise.resolve(reverseRefundTax(input));
   }
   calculateTax(
     _c: CallContext,

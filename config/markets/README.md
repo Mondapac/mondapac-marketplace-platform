@@ -183,6 +183,9 @@ but cannot take seller addresses. It starts with what slices 1 and 2 need; later
   seller's tax registration are kept after the period they prove has ended, 1827 to 7305 days (AU 1827,
   five years). Left out, they are kept for good. **A starting value only** (ADR-0076), like `tax.invoice.limitsMinor`
   and `tax.yearStartMonth`: once an admin changed the rule on Settings > Rules, this line is not read.
+- `tax.platformDiscountEffect` (ADR-0073, addendum of 2026-12-26): `does-not-reduce` or `reduces`, whether a discount that
+  Mondapac pays lowers the seller's taxable amount. Also a starting value only, of the rule `platform-discount-tax`.
+  Left out, and with no rule set by an admin, checkout refuses an order with such a discount.
 - `applicationRetention` (optional; ADR-0071): how many whole months without any work the application of a seller
   that was never approved is kept: `unfinishedMonths` and `rejectedMonths`, each 1 to 84 (AU 6 and 12). A starting
   value only, as above. `purge` says whether `sellers.purge-abandoned-files` deletes them after that. **It is

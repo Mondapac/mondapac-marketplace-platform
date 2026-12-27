@@ -167,7 +167,10 @@ import type {
   RedemptionSellerShare,
   ReleaseReason,
 } from '../../src/modules/promotions/domain/redemption';
-import type { PromotionRecord } from '../../src/modules/promotions/domain/promotion';
+import {
+  PROMOTION_TAX_TOPICS,
+  type PromotionRecord,
+} from '../../src/modules/promotions/domain/promotion';
 import { isOpenAt } from '../../src/modules/promotions/domain/promotion-hours';
 import { UNIT_SALE_TYPES } from '../../src/modules/promotions/domain/was-price';
 
@@ -904,7 +907,7 @@ export class FakeProductNames implements ProductNames {
 
 /** Every tax answer about the platform's money is in, whatever the Market of the test has. */
 export const everyTaxTopicOpen: PromotionsPolicy['openTopics'] = () =>
-  Promise.resolve(new Set(['platform-discounts', 'gifts-and-credit'] as const));
+  Promise.resolve(new Set(PROMOTION_TAX_TOPICS));
 
 /** Every tax answer about the platform's money is in, or none, as a test says while it runs. */
 export const taxTopicsWhile =

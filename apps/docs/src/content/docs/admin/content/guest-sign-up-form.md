@@ -8,7 +8,7 @@ offByDefault:
   before:
     - Bot protection is on, and the hourly limit of code emails fits the traffic
     - The Privacy policy and the Cookie policy describe the form and its comparison group
-    - "For the discount only: the tax adviser's answer on Discounts Mondapac pays is recorded, and the topic is no longer on hold"
+    - "For the discount only: the tax adviser's answer on Discounts Mondapac pays is recorded"
 sources:
   - apps/admin/messages/en.json#content.popups.offer.sign-up
   - apps/admin/messages/en.json#content.popups.editor.look-help

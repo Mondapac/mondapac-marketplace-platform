@@ -11,7 +11,7 @@ import type {
 import type { FirstOrderSettings, PromotionsSettings } from './ports/promotions-policy';
 import { budgetUsedUp } from '../domain/display-status';
 import { hasGoodsTarget } from '../domain/goods-target';
-import { type PromotionRecord, taxAllows, taxAllowsType } from '../domain/promotion';
+import { type PromotionRecord, taxAllows, taxAllowsPromotion } from '../domain/promotion';
 import { budgetMonthOf } from '../domain/redemption';
 import { isOpenAt } from '../domain/promotion-hours';
 import type { PromotionsFailure } from './failures';
@@ -167,7 +167,7 @@ function publicOfferOf(
     open &&
     isOpenAt(record.hours, now) &&
     !record.testMode &&
-    (record.funding === 'SELLER' || taxAllowsType(settings.rules, record.type)) &&
+    (record.funding === 'SELLER' || taxAllowsPromotion(settings.rules, record)) &&
     (record.maxTotalUses === null || used < record.maxTotalUses) &&
     !budgetUsedUp({
       type: record.type,
@@ -308,7 +308,7 @@ function standingOf(
   if (record.status === 'PAUSED') return held('paused');
   if (record.status === 'PENDING_APPROVAL') return held('pending-approval');
   if (record.testMode) return held('test-mode');
-  if (record.funding !== 'SELLER' && !taxAllowsType(ask.settings.rules, record.type)) {
+  if (record.funding !== 'SELLER' && !taxAllowsPromotion(ask.settings.rules, record)) {
     return held('tax-ruling');
   }
   if (!isOpenAt(record.hours, ask.now)) return held('outside-hours');

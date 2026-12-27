@@ -37,7 +37,7 @@ import { loadMarketConfigs } from '../../../platform/market-config/market-config
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import type { QuoteRequest } from '../contracts/promotions.facade';
 import { couponCodeText, couponIdOf, couponReference, type CouponRecord } from '../domain/coupon';
-import type { PromotionRecord } from '../domain/promotion';
+import { PROMOTION_TAX_TOPICS, type PromotionRecord } from '../domain/promotion';
 import {
   budgetMonthOf,
   FIRST_ORDER_KEY,
@@ -104,9 +104,7 @@ describe.each([['AU'], ['ZZ']] as const)('personal coupons in market %s', (code)
   const taxAnswered = taxAnsweredIn(market.marketId);
   const own = policy.settings(market)!;
   // As `activeSettings` gives them.
-  const openTopics = new Set(
-    taxAnswered ? (['platform-discounts', 'gifts-and-credit'] as const) : [],
-  );
+  const openTopics = new Set(taxAnswered ? PROMOTION_TAX_TOPICS : []);
   const settings = { ...own, rules: { ...own.rules, openTopics } };
   const { currency } = settings;
   const as = (population: 'admin' | 'customer', accountId: Id<'Account'>) =>

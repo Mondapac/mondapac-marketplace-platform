@@ -224,8 +224,8 @@ describe('the Adviser answers page', () => {
   });
 
   it('says that a topic on hold stays closed when its answer is confirmed', () => {
-    mount(answersOf({ 'platform-discounts': { draft: answerOf(1) } }));
-    pick('Discounts Mondapac pays', 'Record prepared answer…');
+    mount(answersOf({ 'platform-free-delivery': { draft: answerOf(1) } }));
+    pick('Free delivery Mondapac pays', 'Record prepared answer…');
     const effect = within(screen.getByTestId('tax-answer-effect'));
     expect(effect.getByText(/This topic stays closed/)).toBeTruthy();
     expect(effect.getByText(/part of it is not settled/)).toBeTruthy();
@@ -235,7 +235,9 @@ describe('the Adviser answers page', () => {
     mount();
     pick(TOPIC, 'Record answer…');
     expect(screen.getByText(/^Opens the topic once/)).toBeTruthy();
-    fireEvent.change(screen.getByLabelText('Topic'), { target: { value: 'platform-discounts' } });
+    fireEvent.change(screen.getByLabelText('Topic'), {
+      target: { value: 'platform-free-delivery' },
+    });
     expect(screen.queryByText(/^Opens the topic once/)).toBeNull();
     expect(screen.getByText(/^The topic stays closed until a new release/)).toBeTruthy();
   });

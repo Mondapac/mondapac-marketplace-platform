@@ -2582,6 +2582,46 @@ describe('loadMarketConfigs', () => {
         expect(() => loadMarketConfigs([directory], [QQ])).toThrow(/adviserLetterRetentionDays/);
       });
 
+      describe('and discounts', () => {
+        const promotions = {
+          lineDiscountCapBps: 8000,
+          sellerMaxDiscountBps: 7000,
+          platformBudgetStepUpMinor: 200000,
+          freeShippingThresholdMinor: 5000,
+          newSellerDays: 30,
+          priorApprovalDiscountBps: 5000,
+          wasPrice: { windowDays: 90, minDaysAtPrice: 28 },
+          maxActivePromotionsPerSeller: 50,
+        };
+        const load = (lineDiscountCapBps: number, rateBps: number, pricesIncludeTax = true) =>
+          loadMarketConfigs(
+            [
+              directoryWith({
+                'QQ.json': {
+                  ...VALID,
+                  pricesIncludeTax,
+                  catalog: VALID_CATALOG,
+                  tax: { defaultRateBps: 0, categoryRatesBps: { standard: rateBps } },
+                  promotions: { ...promotions, lineDiscountCapBps },
+                },
+              }),
+            ],
+            [QQ],
+          );
+
+        it('rejects a cap that leaves less than the tax inside a price', () => {
+          // 25 % holds 1/5 of a price: 80 % off leaves exactly that.
+          expect(() => load(8000, 2500)).not.toThrow();
+          expect(() => load(8000, 2501)).toThrow(/lineDiscountCapBps leaves less/);
+          expect(() => load(8001, 2500)).toThrow(/lineDiscountCapBps leaves less/);
+          expect(() => load(10000, 0)).not.toThrow();
+        });
+
+        it('has no such limit where the tax is on top', () => {
+          expect(() => load(10000, 5000, false)).not.toThrow();
+        });
+      });
+
       it('rejects rates of a Market without a catalog section', () => {
         expect(() => loadMarketConfigs([withRates({ standard: 0 }, {})], [QQ])).toThrow(
           /names standard, which is not/,

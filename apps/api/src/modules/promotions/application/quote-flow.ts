@@ -30,8 +30,9 @@ import {
   type DiscountType,
   type PromotionRecord,
   type PromotionRules,
+  type PromotionTaxTopic,
   taxAllows,
-  taxAllowsType,
+  taxAllowsPromotion,
 } from '../domain/promotion';
 import {
   coveredProductIds,
@@ -268,14 +269,14 @@ export function promotionsForCart(args: {
   const { settings, testMode } = args;
   // Platform money is test-mode only until the Market confirms the tax ruling; checked again here
   // so that a promotion stored before the flag changed back cannot slip into a real order.
-  const platformMoneyAllowed = taxAllows(settings.rules, 'platform-discounts') || testMode;
+  const platformPays = (topic: PromotionTaxTopic) => testMode || taxAllows(settings.rules, topic);
   const out: CalculationPromotion[] = [];
   for (const record of args.records) {
     // Wallet credit is a payment instrument, not a discount: never in a quote.
     if (!isDiscount(record)) continue;
     if (record.currency !== settings.currency) continue;
     if (record.testMode && !testMode) continue;
-    if (record.funding !== 'SELLER' && !testMode && !taxAllowsType(settings.rules, record.type))
+    if (record.funding !== 'SELLER' && !testMode && !taxAllowsPromotion(settings.rules, record))
       continue;
     if (isSwitchedOff(record, settings.rules)) continue;
     const usage = args.usage.get(record.id);
@@ -348,7 +349,7 @@ export function promotionsForCart(args: {
     out.push(promotion);
   }
   const firstOrder = args.firstOrder;
-  if (firstOrder !== null && firstOrder.enabled && platformMoneyAllowed) {
+  if (firstOrder !== null && firstOrder.enabled && platformPays('platform-discounts')) {
     out.push({
       id: 'first-order',
       type: 'FIRST_ORDER',
@@ -379,7 +380,7 @@ export function promotionsForCart(args: {
   }
   // Off (or its settings not given): no free delivery, in a test order too.
   const freeDelivery = args.freeShipping ?? null;
-  if (platformMoneyAllowed && freeDelivery !== null) {
+  if (freeDelivery !== null && platformPays('platform-free-delivery')) {
     const perSeller = freeDelivery.mode === 'PER_SELLER' ? freeDelivery : null;
     for (const zone of args.zones) {
       out.push({
@@ -1143,7 +1144,7 @@ export async function refusalOf(
     currency: settings.currency,
     testMode: request.testMode,
     platformMoneyAllowed:
-      request.testMode || (record !== null && taxAllowsType(settings.rules, record.type)),
+      request.testMode || (record !== null && taxAllowsPromotion(settings.rules, record)),
     now,
     usage,
     customerUses:

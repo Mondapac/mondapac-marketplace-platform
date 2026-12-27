@@ -18,7 +18,7 @@ refund or panel work is in this package.
 - `PROMOTIONS_FACADE` with `quote` (rule `system`) and `wasPricesEligible` (rule `anonymous`).
   Neither is an HTTP route.
 - Market config `promotions` (AU and the ZZ fixture): line discount cap, seller maximum, step-up
-  amount, free-shipping default, new-seller days, prior-approval threshold, tax-ruling flag and
+  amount, free-shipping default, new-seller days, prior-approval threshold and
   the first-order defaults. Its `wasPrice` is only the starting value of the law and tax rule `was-price` (ADR-0076),
   which the was-price check reads through `WAS_PRICE_RULES`; unreadable, no earlier price is eligible.
 
@@ -721,7 +721,7 @@ case and one read-only unit. None of them returns a customer or a code.
   and `promotions.promotion.manage`, a platform admin acting as themselves): how many discounts a
   buyer can get now, and the first ones by the caller's ranking. Test-mode promotions and wallet
   credits are left out. The first-order discount and free delivery are "Market settings": keys
-  `first-order` and `free-shipping`, no name, and there only once the topic `platform-discounts` is open, as at
+  `first-order` and `free-shipping`, no name, and there only once their topics (`platform-discounts`, `platform-free-delivery`) are open, as at
   checkout. The first-order budget is the current month's; free delivery has none, and all its zones
   are one row. With promotions off nothing runs.
 - `reviewsToDecide` and `budgetsNearLimit` (key `promotions.promotion.manage`): two counts for the
@@ -805,8 +805,8 @@ subscriber reads the credit again and never applies the event as a delta. Report
   `20261225186820_promotions_free_delivery_switch`), off until an admin turns it on. Off, or no row,
   means no free delivery from the Market in any quote, test orders included. FREE_SHIPPING
   promotions and coupons and membership delivery do not depend on it.
-- **The tax ruling still comes first**: while the adviser topic `platform-discounts` is closed no buyer gets a
-  discount the platform pays for, whatever the switch says. An admin opens it on Adviser answers and
+- **The tax ruling still comes first**: while the adviser topic `platform-free-delivery` is closed no buyer gets a
+  delivery the platform pays for, whatever the switch says (the first-order discount: `platform-discounts`). An admin opens it on Adviser answers and
   nowhere else; the views here only name it (`waitingFor: 'tax-ruling'`, also on the first-order setting).
   Free delivery that is switched on earlier starts when the gate opens.
 - **Default amount** (`default_threshold_minor`): editable, null until an admin saves (the config

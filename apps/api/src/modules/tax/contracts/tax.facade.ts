@@ -81,6 +81,11 @@ export interface RefundLineInput {
   readonly unitsBefore: number;
   /** Units refunded now, at least 1. */
   readonly units: number;
+  /**
+   * What the buyer paid for the whole line, at least its tax, when that amount holds the tax; null
+   * when the tax is on top. The caller gives back `floor(paid × k / quantity)` for the first k units.
+   */
+  readonly paid: bigint | null;
 }
 
 /** One refunded part of an amount-based charge (the flat shipping fee). */

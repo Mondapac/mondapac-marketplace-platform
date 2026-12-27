@@ -21,7 +21,7 @@ import {
   MAX_USES_PER_CODE,
   platformExposure,
   type PromotionRecord,
-  taxAllowsType,
+  taxAllowsPromotion,
 } from '../domain/promotion';
 import {
   ownLimitOf,
@@ -161,7 +161,8 @@ function exposureOf(promotion: PromotionRecord, terms: CouponTerms): bigint {
 /** Why the promotion cannot give this coupon now, or null: the checks before anything is written. */
 export function couponRefusal(
   promotion: PromotionRecord,
-  terms: Pick<CouponTerms, 'amountMinor' | 'endsAt'> & Partial<Pick<CouponTerms, 'source'>>,
+  terms: Pick<CouponTerms, 'amountMinor' | 'endsAt'> &
+    Partial<Pick<CouponTerms, 'source' | 'freeDelivery'>>,
   settings: PromotionsSettings,
   now: Temporal.Instant,
 ): PromotionsFailure | null {
@@ -194,7 +195,10 @@ export function couponRefusal(
   }
   if (
     promotion.funding !== 'SELLER' &&
-    !taxAllowsType(settings.rules, promotion.type) &&
+    !taxAllowsPromotion(settings.rules, {
+      type: promotion.type,
+      oneDelivery: terms.freeDelivery === true,
+    }) &&
     !promotion.testMode
   ) {
     return { code: 'promotions.tax-ruling-pending' };
@@ -452,7 +456,7 @@ export const isInUse = (
   promotion.status === 'ACTIVE' &&
   promotion.startsAt.epochMilliseconds <= now.epochMilliseconds &&
   isOpenAt(promotion.hours, now) &&
-  (promotion.funding === 'SELLER' || taxAllowsType(settings.rules, promotion.type));
+  (promotion.funding === 'SELLER' || taxAllowsPromotion(settings.rules, promotion));
 
 /** Good for some goods or some shops only. */
 export const isLimited = (promotion: PromotionRecord): boolean =>

@@ -12,7 +12,7 @@ export interface MarketFacts {
   };
   /**
    * Whether the tax adviser confirmed the tax treatment of what the platform pays for a buyer (topics
-   * `platform-discounts` and `gifts-and-credit`). Until then no program may give buyers a benefit the
+   * `platform-discounts`, `platform-free-delivery` and `gifts-and-credit`). Until then no program may give buyers a benefit the
    * platform pays (fixed decision 2 of the plan). Ask it before a unit. Throws when it cannot be read.
    */
   taxConfirmed(context: CallContext): Promise<boolean>;

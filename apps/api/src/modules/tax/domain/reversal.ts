@@ -6,8 +6,35 @@
  * unit at a time to the earlier units (largest remainder with equal weights, ties to the earlier
  * unit; `UnitShareAllocator`). The share of the k-th refunded unit depends on the snapshot alone,
  * so partial refunds need no stored split and refunding every unit reverses exactly the line tax.
+ *
+ * `paid`: what the buyer paid for the line when that holds the tax, spread as `floor(paid × k /
+ * quantity)` over its first k units; null when the tax is on top. Where a unit would get more tax than
+ * money (goods of a few cents), the rest moves on to the next units, so no part of a refund holds more
+ * tax than money. It still ends at exactly the line tax, for every `tax` up to `paid`.
  */
-export function unitShares(tax: bigint, quantity: number, from: number, units: number): bigint {
+export function unitShares(
+  tax: bigint,
+  quantity: number,
+  from: number,
+  units: number,
+  paid: bigint | null,
+): bigint {
+  const equal = (first: number, count: number) => equalShares(tax, quantity, first, count);
+  // The dearest tax share still fits in the cheapest unit: true for all but a few cents of goods.
+  if (paid === null || equal(0, 1) <= paid / BigInt(quantity)) return equal(from, units);
+  const moneyOf = (count: number) => (paid * BigInt(count)) / BigInt(quantity);
+  let reached = 0n;
+  let before = 0n;
+  for (let unit = 1; unit <= from + units; unit += 1) {
+    const most = reached + moneyOf(unit) - moneyOf(unit - 1);
+    const wanted = equal(0, unit);
+    reached = wanted < most ? wanted : most;
+    if (unit === from) before = reached;
+  }
+  return reached - before;
+}
+
+function equalShares(tax: bigint, quantity: number, from: number, units: number): bigint {
   const count = BigInt(quantity);
   const base = tax / count;
   const remainder = Number(tax % count);
