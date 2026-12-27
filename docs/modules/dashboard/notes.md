@@ -1163,3 +1163,8 @@ counts and hides is in `docs/modules/reporting/notes.md`, "The result card".
 `GET dashboard/admin/kpis?sections=seller-sign-ups` answers `sellerSignUps`, read only when named, so the dashboard itself does
 not pay for it. Null without `sellers.seller.view` or `identity.seller-access.view`. Definitions: docs/modules/reporting/notes.md,
 "The seller sign-up funnel".
+
+## The queue of money differences (accounting 1.4, 2026-12-27)
+
+`commission-payouts.money-differences` (level today, key `commission-payouts.money-check.view`) counts the open differences
+of the nightly money checks. The admin menu shows the same number beside Money checks.

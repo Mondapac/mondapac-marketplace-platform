@@ -5004,9 +5004,15 @@ describe('relay of the wallet and step-up routes', () => {
       readHeaders,
     );
     expect(dropped.upstream.mock.calls[0]?.[0]).toBe(`http://api.test/${base}`);
-    const wide = await run('GET', `${base}/export?format=csv&check=nope`, readHeaders);
-    expect(wide.response.status).toBe(400);
-    expect(wide.upstream).not.toHaveBeenCalled();
+    const ids = Array.from({ length: 200 }, () => id).join(',');
+    const file = await run('GET', `${base}/export?format=csv&ids=${ids}`, readHeaders);
+    expect(file.upstream.mock.calls[0]?.[0]).toContain(`ids=${encodeURIComponent(ids)}`);
+    // A malformed value refuses the file instead of widening it.
+    for (const query of ['check=nope', 'sellerId=nope', `ids=${ids},${id}`, 'ids=x', 'view=gone']) {
+      const wide = await run('GET', `${base}/export?format=csv&${query}`, readHeaders);
+      expect([query, wide.response.status]).toEqual([query, 400]);
+      expect(wide.upstream).not.toHaveBeenCalled();
+    }
   });
 
   it('passes the Disputes super list query and its export in shape, dropping the rest', async () => {
@@ -7206,7 +7212,6 @@ describe('relay of the phase 4 money and account exports (strict queries)', () =
   it.each([
     'commission-payouts/admin/payouts/export',
     'commission-payouts/admin/disputes/export',
-    'commission-payouts/admin/money-checks/differences/export',
     'wallet/admin/credit-requests/export',
     'customers/admin/deletion-requests/export',
     'blog/admin/posts/export',

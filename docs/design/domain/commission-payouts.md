@@ -320,6 +320,25 @@ Four checks compare our books with Stripe, one Market-local day at a time: `sell
 - **Alerts.** Security event `commission-payouts.money-check.alert` (s2) with the check and a reason: `difference` (once for the new ones of one check and day), `not-run` (once a night), `day-missed` (every night while a day older than 31 days never had an answer), `truncated` (of one check and day 200 new subjects are stored; transfers, and known differences whose values changed, are always all stored) `many-sellers` (more than ten sellers held at once: look at the check or our books first) and `not-stored` (what a check found could not be written, so nobody is held for it yet).
 - **One unit** holds the run, the differences, the holds, their audit entries and the alerts of one check and day. If it fails nothing of it is there, the day is still due, the alert `not-stored` is raised and the job says that it failed. A unit has thirty seconds, which is enough to hold about four thousand sellers at once; above that it fails every time, and the cause is then not the sellers.
 
+### 4.9b The checks of our own books, and closing a difference (accounting 1.4, 2026-12-27)
+Three more checks compare two books of ours, whole, once a night in the job of 4.9a: `seller-ledger`, `store-credit` and `commission-rewards`. They need no key and no Stripe, so they also run in live mode. What they find is stored, told and cleared by the rules of 4.9a. They hold nobody and they correct nothing.
+
+| Check | Kind | First figure | Second figure |
+|---|---|---|---|
+| `seller-ledger` | `order-paid` | What the seller ledger had for the seller order | What the payout took for it |
+| | `journal-payable`, `journal-transit`, `journal-cash` | What the payout and its orders say | What the journal of payout money (4.11a) says |
+| `store-credit` | `credit-postings`, `credit-lots` | The wallet's balance | Its postings; what is left of its credits |
+| | `credit-held`, `credit-holds-account` | The held balance; all open holds together | The open holds; the holds account of the credit book |
+| | `credit-journal` | What the entry should add up to | What it adds up to |
+| `commission-rewards` | `reward-entries` | What the reward says it has given | The sum of its entries |
+
+- **Reads.** This module's two books are two named statements (`commission-payouts.payout-book-faults`, `commission-payouts.reward-book-faults`), a page at a time by id. The credit books belong to `wallet`: its `WalletMoneyCheckFacade.compareBooks` runs the statements of `wallet.reconcile` and answers ids and amounts only. This module joins no table of `wallet`.
+- **Whole or not run.** A book check has no days to catch up with. If it stops before the end of the book and found nothing, it is `not-run`: nothing found in a part of the books says nothing about the rest. What it did find is stored, and a difference is `gone` only after a whole read.
+- **A known false alarm.** `order-paid` relies on the order in which the ledger rows were written. A refund written at the very moment the payout takes the order can show as a difference; the admin closes it as `expected`.
+- **The page Money checks** (`commission-payouts/admin/money-checks`, key `commission-payouts.money-check.view`) names each check's last answer: `ran`, `days-missing` or `not-run` with its reason. A night counts as missed two hours after it began. "Match" needs all of: ran, no day missing, not truncated, nothing open. Below it is a super list of the differences: open, closed, cleared, all.
+- **Closing** (`commission-payouts.money-check.close`, protected, in no role; two-step code; audit `commission-payouts.money-difference.close`) takes one reason of a closed list: `books-corrected`, `stripe-corrected`, `money-recovered`, `expected`, `test-data`. It says that the cause is known. **It changes no book, releases no hold, and the same two figures stay silent for ever.** Only an open difference can be closed; one that cleared or was closed meanwhile answers `commission-payouts.money-difference.not-open`. No bulk close.
+- **Work queue and menu.** The queue `commission-payouts.money-differences` counts the open differences (level `today`); the menu item shows the same number.
+
 ### 4.10 Chargebacks (Q6 rule 5)
 - Dispute opened: `disputeOf` (P-h) → if `fundsWithdrawn`, `dispute-debited` for the disputed amount only (the platform pays first); an inquiry (no withdrawal) posts nothing (Ali PC). `DisputeCase OPEN`, `DISPUTE` holds on the order's sub-orders (unpaid money of all its sellers stops until the case is closed or attributed). The dispute fee posts once, as `provider-fee` from `fee-charged.v1` (4.9).
 - Funds withdrawn after opening (an inquiry that became a chargeback; Hassan HP-5): posted from `dispute-funds-withdrawn.v1`, with the re-read of `disputeOf` on close and in the daily reconciliation as backstop (3.7). Tests: inquiry → chargeback → won; inquiry → chargeback → lost.
@@ -545,7 +564,7 @@ Rows (actor and acting-as when SEL-08 lands; ids and codes only): `rate.set`, `r
 | `retry-commission-tax` | Every 15 min | `AWAITING_TAX` assessments; alert after the configured wait |
 | `apply-terms-pull-forward` | On terms change (outbox-driven) | 3.2 |
 | `issue-statements` | Every 15 min | 4.12 (gated slice) |
-| `check-money` | Every hour; a night's work from 03:00 in the Market's zone | 4.9a (as built, accounting 1.3): books against Stripe, day by day; differences, alerts and holds. The checks of the wallet, the ledger and the commission rewards follow in accounting 1.4 |
+| `check-money` | Every hour; a night's work from 03:00 in the Market's zone | 4.9a (as built, accounting 1.3): books against Stripe, day by day; differences, alerts and holds. After them the three checks of our own books (4.9b) |
 | `daily-reconciliation` | Daily per Market, after local midnight in the Market zone (a platform report, ADR-0005 fallback is acceptable for a Market-level report) | Journal balanced; cash vs `payments.dailyTotalsOf({from, to})` with the day's instants computed here (P-i); conditional per sub-order vs ordering facts; balance cache vs journal; `disputeOf` re-read of open cases, missing `dispute-debited`/`-reinstated` posted (HP-5); `seller-payable` = Σ unpaid items (`UNANCHORED`, `MATURING`; `sale` and `recall`) per seller (Ali CP-R1; data 5.3); alert on any difference |
 | `alerts` | Hourly | Long-waiting MANUAL approvals, old holds, `FAILED`/`NOT_SENT` payouts, receivables over cap or aged, held funds near `heldFundsAlertDays`, fee kind `other`, fence breaches |
 | `release-delivery-corrected-holds` | Every 15 min | System release of `DELIVERY_CORRECTED` holds at `releaseDueAt` (L3) |

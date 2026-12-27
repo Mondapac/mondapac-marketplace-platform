@@ -183,12 +183,21 @@ The journal of payout money, as built. One row is one balanced posting; there is
 | `seller_id`, `order_id` | From our own rows; identifiers, no FK |
 | `ours_minor`, `ours_currency`, `ours_state`, `stripe_minor`, `stripe_currency`, `stripe_state` | The two sides, amounts never below zero |
 | `first_day`, `last_day`, `found_at`, `last_found_at`, `gone_at` | When it was seen; `last_day` and `last_found_at` only move forward |
-| `closed_at`, `closed_by`, `close_reason` | All or none, set once; granted to the application in accounting 1.4 |
+| `closed_at`, `closed_by`, `close_reason` | All or none, set once; granted to the application in accounting 1.4 (3.3c) |
 
 - **The guards.** A row begins live (neither gone nor closed). Every change of what was found is refused, `gone_at` is set once, and nothing of the closing or `gone_at` changes once it is closed. DELETE and TRUNCATE are refused for the owner too.
 - **Two unique indexes**, both `NULLS NOT DISTINCT`: `..._found_key` over the subject, the kind and all values of the rows that are not gone (the same difference is one row: a live one until it is gone, and one that is back is a new row; a closed one for ever, so the same values stay silent after an admin closed them), and `..._live_key` over the subject and the kind of the live rows (neither gone nor closed). `..._market_id_last_found_at_live_idx` serves the nightly second look.
 - **Indexes for the day reads**, each built `CONCURRENTLY` in a migration of its own (20261225191210 to 191250): `payout_postings (market_id, posted_at, payout_id)`, `payments.fee_charges (market_id, provider_created_at, id)`, `payments.transfer_executions (market_id, executed_at, id) WHERE executed_at IS NOT NULL`, the unique `payments.transfer_executions (market_id, provider_transfer_ref) WHERE provider_transfer_ref IS NOT NULL` (one Stripe transfer, one row; the build fails if two rows share one, which is a fault to look at), `ordering.refunds (market_id, settled_at, id) WHERE state = 'succeeded'`. Confirmed orders already have theirs.
 - **Down** refuses once a difference is stored: what an admin decided about it is kept nowhere else. Without one it also drops the runs, the proof of which days agreed.
+
+### 3.3c The checks of our own books, and closing (accounting 1.4; D 4.9b; migration 20261225191300)
+
+No new table. The closed lists of 3.3b grow: `check_name` by `seller-ledger`, `store-credit` and `commission-rewards`; each has kinds and subjects of its own (CHECK, by check). For them `ours_` is the first book the check names and `stripe_` the second.
+
+- **Sides of a book check** (CHECK): both present, one currency, two different amounts, no state and no `provider_ref`. They may be below zero, because a wrong book of ours can be; an amount of Stripe's never is.
+- **Closing:** `close_reason` is one of `books-corrected`, `stripe-corrected`, `money-recovered`, `expected`, `test-data`. The application may now UPDATE `closed_at`, `closed_by` and `close_reason`; the guard of 3.3b lets them be set once, all together, and the use case closes only a row that is neither gone nor closed.
+- **Index** `(market_id, found_at DESC, id DESC)` for the list of the page. The table is as new as accounting 1.3, so the CHECKs are validated at once and the index is built in the migration.
+- **Down** refuses once a row of a book check or a closed difference is stored.
 
 ### 3.4 `commission_assessments` (W2; D 2.1, 3.3, 4.3; TX-data 10.2; PD5)
 
