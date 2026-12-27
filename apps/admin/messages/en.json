@@ -26903,7 +26903,7 @@
       "seller-points": "Extra points that shops pay for"
     },
     "unlocks": {
-      "own-registration": "GST on commission, together with GST on commission below, once Mondapac is registered.",
+      "own-registration": "GST on commission, once Mondapac is registered and the GST on commission question below is also answered.",
       "unregistered-sellers": "Buying from sellers who are not registered for GST. Until then their stores stay closed, where that rule is on.",
       "tax-invoice": "Nothing yet. Numbered tax invoices will need it.",
       "adjustment-document": "Nothing yet. Numbered refund documents will need it.",
