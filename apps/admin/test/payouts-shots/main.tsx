@@ -6,11 +6,12 @@ import { FundingNotice } from '../../src/payouts/funding-notice.tsx';
 import { PayoutDetailView } from '../../src/payouts/payout-detail.tsx';
 import { PayoutsList } from '../../src/payouts/payouts-list.tsx';
 import { StepUpProvider } from '../../src/step-up/step-up.tsx';
-import { latePayouts, splitPayout } from './api-stub.ts';
+import { historyPayouts, latePayouts, splitPayout } from './api-stub.ts';
 
-// `?detail` shows one payout that goes in parts, `?late…` one whose transfer went out late, else the list.
+// `?detail` shows one payout that goes in parts, `?late…` one whose transfer went out late,
+// `?history` and `?history-expired` one with its steps, else the list.
 const { search } = window.location;
-const detail = search === '?detail' ? splitPayout : latePayouts[search];
+const detail = search === '?detail' ? splitPayout : (historyPayouts[search] ?? latePayouts[search]);
 // `?short` and `?unreadable` show the notice about the platform's Stripe balance above the list.
 const funding = window.location.search.slice(1);
 const aud = (amountMinor: string) => ({ amountMinor, currency: 'AUD' });

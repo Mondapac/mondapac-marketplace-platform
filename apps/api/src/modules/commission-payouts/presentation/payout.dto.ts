@@ -206,6 +206,21 @@ export class LateTransferBody {
   accountUnderReview!: boolean;
 }
 
+export class PayoutStepBody {
+  @ApiProperty({ enum: PAYOUT_STATES }) state!: string;
+  @ApiProperty({ format: 'date-time' }) at!: string;
+  @ApiProperty({
+    format: 'uuid',
+    nullable: true,
+    type: String,
+    description: 'The admin who approved; null for a step of the system.',
+  })
+  adminId!: string | null;
+  @ApiProperty({ nullable: true, type: String }) adminName!: string | null;
+  @ApiProperty({ nullable: true, type: String, description: 'Why the payout ended unpaid.' })
+  outcomeCode!: string | null;
+}
+
 export class PayoutDetailBody extends PayoutRowBody {
   @ApiProperty({ type: PayoutApprovalBody, nullable: true }) approval!: PayoutApprovalBody | null;
   @ApiProperty({ type: [PayoutItemBody] }) items!: PayoutItemBody[];
@@ -227,6 +242,11 @@ export class PayoutDetailBody extends PayoutRowBody {
   bankChangeKnown!: boolean;
   @ApiProperty({ type: [PayoutPartBody], description: 'Empty for a payout of one transfer.' })
   parts!: PayoutPartBody[];
+  @ApiProperty({
+    type: [PayoutStepBody],
+    description: 'Every state the payout went through, the first one first.',
+  })
+  history!: PayoutStepBody[];
   @ApiProperty({
     type: LateTransferBody,
     nullable: true,
@@ -323,6 +343,13 @@ export const payoutDetailBody = (view: PayoutDetailView): PayoutDetailBody => ({
   lastBankChangeAt: view.lastBankChangeAt === null ? null : instant(view.lastBankChangeAt),
   bankChangeKnown: view.bankChangeKnown,
   parts: view.parts.map((part) => ({ ...part, transfer: money(part.transfer) })),
+  history: view.history.map((step) => ({
+    state: step.state,
+    at: instant(step.at),
+    adminId: step.admin?.accountId ?? null,
+    adminName: step.admin?.name ?? null,
+    outcomeCode: step.outcomeCode,
+  })),
   lateTransfer:
     view.lateTransfer === null
       ? null

@@ -64,7 +64,7 @@ ID-data C1 to C10, PRC-data P1, P5, P6, P7 and OD-data O1, O2, O3, O4, O5, O6, O
 
 | # | Convention |
 |---|---|
-| W1 | **Money** as OD-data O1 (`<name>_minor bigint`, one `currency char(3)` per row; children prove the currency by FK, O3). Journal amounts are `BETWEEN 1 AND 9007199254740991` (D 2.1: > 0); assessment and item amounts may be 0. `minimumAmountCap`, `receivableCap`, `recoveryWindowDays`, `heldFundsAlertDays`, `approvalValidityDays` are Market configuration: **no CHECK** (O13) |
+| W1 | **Money** as OD-data O1 (`<name>_minor bigint`, one `currency char(3)` per row; children prove the currency by FK, O3). Journal amounts are `BETWEEN 1 AND 9007199254740991` (D 2.1: > 0); assessment and item amounts may be 0. `minimumAmountCap`, `receivableCap`, `recoveryWindowDays`, `heldFundsAlertDays` are Market configuration: **no CHECK** (O13) |
 | W2 | **Code constants in CHECKs** (not Market values, so O13 does not forbid them): `MAX_COMMISSION_RATE = 0.30` (Ali PC) on rates and assessment rate copies; `MIN_HOLD_DAYS = 7`, `MAX_HOLD_DAYS = 60` (Ali PC) on terms and items. Lowering one later is a `NOT VALID` CHECK swap without `VALIDATE` (old rows stay legal history; 11.1 L12). A catalog test compares the CHECK text with the constants in `modules/commission-payouts/domain` |
 | W3 | **Rates** as O2: `numeric`, `scale(x) <= 6`. Compared numerically; FK equality on `numeric` is numeric (`0.150` = `0.15`) |
 | W4 | **V2 records** (rates, terms): a record row is never edited. `valid_to` and `ended_at` are written once (guard trigger; grant `UPDATE (valid_to, ended_at)` only). `valid_from >= submitted_at` (forward-only, VER-09) and `valid_to >= ended_at` (no retroactive end) are CHECKs; `submitted_at` and `ended_at` are the `Clock` instants of the unit, so the database proves "not in the past" relative to the unit's own clock reading. No overlap per series: `EXCLUDE USING gist` (`btree_gist` in schema `extensions`, PRC-data 8.3) over `tstzrange(valid_from, CASE WHEN valid_to IS NULL THEN NULL ELSE GREATEST(valid_from, valid_to) END, '[)')` (11.1 L11: `GREATEST(x, NULL)` is `x`, so the naive form gave an open record an empty range and accepted overlaps; measured and fixed) |
@@ -252,7 +252,22 @@ Guard trigger (W6): transitions exactly as D 3.6, finals `paid`, `failed`, `not-
 
 **`payout_items`** (V4): PK `(market_id, payout_id, settlement_item_id)`; `seller_id`, `currency` proved by FK `(market_id, payout_id, seller_id, currency)` → `payouts` (measured: JPY item on an AUD payout `23503`); `amount_minor >= 1` (the item's amount when taken; equal to the item's frozen amount, repository test). The history of an item across voided and failed payouts stays here.
 
-**`payout_state_history`** (V4): `id`, `payout_id` FK, `from_state`, `to_state`, `actor_kind`, `actor_account_id` (O10), `code` (pattern), `version_after` with unique `(market_id, payout_id, version_after)`, `occurred_at`, `correlation_id`. System money movements are recorded here, not in the audit log (D 8).
+**`payout_state_history`** (as built: accounting 1.6, migration `20261225190800`; domain D 4.16). One row for each state a payout entered:
+
+| Column | Rule |
+|---|---|
+| `market_id`, `payout_id`, `version` | PK. The payout's version when it entered the state. A version without a row changed no state (the fence, the approval of a queued part) |
+| `seller_id`, `currency` | Of the payout: with the Market and the payout they are the FK to `payouts`, as for `payout_postings` |
+| `from_state`, `to_state` | `from_state` is NULL for the first state and for a backfilled step |
+| `actor_kind`, `actor_account_id` | `system`, or `admin` with the account for `awaiting-approval → approved` (O10); CHECK |
+| `code` | The payout's outcome code, only for `voided`, `not-sent`, `failed` (CHECK) |
+| `occurred_at` | The payout's own `state_changed_at` |
+| `backfilled` | Read from the stored payout by the migration, not recorded when it happened |
+
+- **Written by two triggers on `payouts`** (`payouts_write_history_insert`, `payouts_write_history_update`), whose function is `SECURITY DEFINER` with a fixed `search_path`: the application has `SELECT` only, so it cannot forge or leave out a step. It is the only such function; `expected-privileges.ts` lists it with the reason. There is no `correlation_id`: a trigger does not know it, and the logs of the run have it.
+- No UPDATE, DELETE or TRUNCATE, for the owner too. Read by key, in the order of `version`; no other index.
+- **Backfill** in the same transaction, under a lock that keeps payout writes out: the state a payout is in, the one it was made in, its approval and its sending. Steps whose time nobody kept are left out.
+- The down refuses once a step has been recorded. System money movements are recorded here, not in the audit log (D 8).
 
 Indexes: `payouts_market_id_open_idx (market_id, state, state_changed_at, id) WHERE state IN ('pending', 'awaiting-approval', 'approved', 'instructing')` (worker pass, approval list, `reconcile-instructions` with `transferSendTimeout` > payments' lease, Ali PC P-d); `payouts_market_id_seller_id_created_at_id_idx` (seller and admin lists, keyset).
 
@@ -538,7 +553,8 @@ Under platform.md 10.2: hand-written in each `migration.sql`, block `-- Grants (
 | `inbox` | `SELECT, INSERT` |
 | `commission_rate_series`, `payout_terms_series` | `SELECT, INSERT, UPDATE (version)` |
 | `commission_rate_records`, `payout_terms_records` | `SELECT, INSERT, UPDATE (valid_to, ended_at)` |
-| `journal_transactions`, `journal_entries`, `assessment_reversals`, `payout_items`, `payout_state_history`, `provider_fees`, `payout_statements`, `payout_statement_lines`, `payout_postings` | `SELECT, INSERT` |
+| `journal_transactions`, `journal_entries`, `assessment_reversals`, `payout_items`, `provider_fees`, `payout_statements`, `payout_statement_lines`, `payout_postings` | `SELECT, INSERT` |
+| `payout_state_history` | `SELECT` (written by triggers, 3.7) |
 | `commission_assessments` | `SELECT, INSERT, UPDATE (state, tax_rule_set_id, tax_rate, supplier_registered, legal_entity_registration_valid_from, tax_evaluated_at, commission_tax_minor, seller_share_minor, units_reversed, gross_reversed_minor, commission_reversed_minor, commission_tax_reversed_minor, seller_share_reversed_minor, version)` |
 | `settlement_items` | `SELECT, INSERT, UPDATE (amount_minor, state, anchor_at, eligible_at, hold_days_applied, terms_record_id, payout_id, version)` |
 | `payout_schedule_cursors` | `SELECT, INSERT, UPDATE (last_slot_at, next_slot_at, zone, updated_at, version)` |

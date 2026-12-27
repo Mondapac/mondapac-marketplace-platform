@@ -19,7 +19,7 @@ import type { PayoutDependencies } from './payout-dependencies';
 import { viewLateTransfer, type LateTransferView } from './late-transfer-flow';
 import { startOfMarketDay } from './payout-planning';
 import type { MoneyView } from './money-view';
-import type { PayoutWithItems } from './ports/payout.repository';
+import type { PayoutStep, PayoutWithItems } from './ports/payout.repository';
 import { transferLimit } from './split-flow';
 import { isActingAs, spendStepUp, type StepUpFailure } from './step-up';
 
@@ -115,6 +115,14 @@ export interface PayoutDetailView extends PayoutRowView {
   readonly bankChangeKnown: boolean;
   /** Every part of the split, in the order they are paid; empty for a payout of one transfer. */
   readonly parts: readonly PayoutPartView[];
+  /** Every state the payout went through, the first one first. */
+  readonly history: readonly {
+    readonly state: PayoutState;
+    readonly at: Temporal.Instant;
+    /** The admin who approved, and their display name when it can be read; null for the system. */
+    readonly admin: { readonly accountId: Id<'Account'>; readonly name: string | null } | null;
+    readonly outcomeCode: string | null;
+  }[];
   /** The transfer that arrived after this payout was given up as not sent; null for every other. */
   readonly lateTransfer: LateTransferView | null;
   readonly limits: {
@@ -192,6 +200,7 @@ export async function viewPayout(
       readonly evaluated: boolean;
       readonly today: bigint;
       readonly lateTransfer: LateTransferView | null;
+      readonly history: readonly PayoutStep[];
     },
     PayoutFailure
   >(
@@ -217,17 +226,20 @@ export async function viewPayout(
         evaluated: cursor?.evaluatedAt != null,
         today,
         lateTransfer: await viewLateTransfer(deps, market, stored.payout),
+        history: await deps.payouts.listHistory(market, payoutId),
       });
     },
     { readOnly: true },
   );
   if (!found.ok) return found;
-  const { payout, items, parts, blockReason, evaluated, today, lateTransfer } = found.value;
+  const { payout, items, parts, blockReason, evaluated, today, lateTransfer, history } =
+    found.value;
+  const approvers = [payout.approval?.approvedBy, ...history.map(({ admin }) => admin)];
   const [names, bankChange, labels, admins] = await Promise.all([
     storeNames(deps, context, [payout]),
     deps.payments.lastAccountChange(context, payout.sellerId),
     deps.orderLabels.labelsOf(context, { sellerOrderIds: items.map((i) => i.sellerOrderId) }),
-    deps.adminNames.namesOf(context, payout.approval === null ? [] : [payout.approval.approvedBy]),
+    deps.adminNames.namesOf(context, [...new Set(approvers.filter((admin) => admin != null))]),
   ]);
   const currency = payout.currency;
   return ok({
@@ -262,6 +274,12 @@ export async function viewPayout(
       orderCount: partItems.length,
       aboveLimit: isAboveLimit(part),
       aboveLimitReason: part.aboveLimitReason,
+    })),
+    history: history.map(({ state, at, admin, code }) => ({
+      state,
+      at,
+      admin: admin === null ? null : { accountId: admin, name: admins.get(admin) ?? null },
+      outcomeCode: code,
     })),
     lateTransfer,
     limits:

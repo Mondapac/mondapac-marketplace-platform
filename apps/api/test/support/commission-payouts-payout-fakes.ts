@@ -23,6 +23,7 @@ import type {
   LateTransfer,
   PayoutPage,
   PayoutRepository,
+  PayoutStep,
   PayoutWithItems,
   SellerPayoutPosition,
   VoidedPart,
@@ -50,6 +51,7 @@ const inMarket = (market: MarketContext, k: string) => k.startsWith(`${market.ma
 export class MemoryPayouts implements PayoutRepository {
   readonly rows = new Map<string, Payout>();
   readonly itemRows = new Map<string, readonly PayoutItem[]>();
+  readonly history = new Map<string, readonly PayoutStep[]>();
   /** The late transfers of the journal, by payout. */
   readonly lateRows = new Map<string, LateTransfer>();
   /** Counts `change` calls that lost the compare-and-set. */
@@ -72,6 +74,7 @@ export class MemoryPayouts implements PayoutRepository {
     }
     this.rows.set(key(market, payout.id), payout);
     this.itemRows.set(key(market, payout.id), items);
+    this.record(market, null, payout);
     return Promise.resolve();
   }
   find(market: MarketContext, id: Id<'Payout'>) {
@@ -167,6 +170,7 @@ export class MemoryPayouts implements PayoutRepository {
       throw new Error(`payouts: ${before.state} -> ${after.state} is refused by the guard trigger`);
     }
     this.rows.set(key(market, before.id), after);
+    if (after.state !== before.state) this.record(market, before, after);
     return Promise.resolve(true);
   }
   position(market: MarketContext, sellerId: Id<'Seller'>): Promise<SellerPayoutPosition> {
@@ -267,6 +271,30 @@ export class MemoryPayouts implements PayoutRepository {
     return Promise.resolve(
       this.newestFirst(this.of(market, sellerId), { limit: 1, after: null })[0] ?? null,
     );
+  }
+  listFenced(market: MarketContext, sellerId: Id<'Seller'>, slotAt: Temporal.Instant) {
+    return Promise.resolve(
+      this.of(market, sellerId)
+        .filter((row) => row.outcomeCode === 'payout-unwound' && row.slotAt.equals(slotAt))
+        .map((row) => row.id),
+    );
+  }
+  listHistory(market: MarketContext, payoutId: Id<'Payout'>) {
+    return Promise.resolve(this.history.get(key(market, payoutId)) ?? []);
+  }
+  /** What the triggers of the table do. */
+  private record(market: MarketContext, before: Payout | null, after: Payout) {
+    const approved = before?.state === 'awaiting-approval' && after.state === 'approved';
+    const k = key(market, after.id);
+    this.history.set(k, [
+      ...(this.history.get(k) ?? []),
+      {
+        state: after.state,
+        at: after.stateChangedAt,
+        admin: approved ? after.approval!.approvedBy : null,
+        code: FREEING_STATES.includes(after.state) ? after.outcomeCode : null,
+      },
+    ]);
   }
   sumInstructing(market: MarketContext, currency: string) {
     return Promise.resolve(

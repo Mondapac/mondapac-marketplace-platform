@@ -9,6 +9,7 @@ const OUTCOMES = [
   'voided.second-factor',
   'voided.limit-changed',
   'voided.account-changed',
+  'voided.approval-expired',
   'voided.split-stopped',
 ] as const;
 

@@ -162,7 +162,7 @@ split rules of `domain/payout.ts`. Migrations `20261225188310` and `202612251883
   approved: no role is seeded with it, and without it the approval answers 403
   `commission-payouts.payout.above-limit-not-allowed`.
 - Deploy every API node and worker before the admin panel: the panel reads `split` and `parts`.
-- Not in it: the expiry of an approval (accounting 1.6) and `FE-20261226-approval-names-bank-account`.
+- An approval ends at the seller's next slot (accounting 1.6, below). Not in it: `FE-20261226-approval-names-bank-account`.
 
 ## The platform's balance before a payout run (accounting 1.1, 2026-12-27)
 
@@ -178,8 +178,19 @@ Design: `docs/design/domain/commission-payouts.md` 4.15. Code: `application/payo
 - Deploy every API node and worker before the admin panel. A worker of the old version sends without
   the check; Stripe's refusal is then the guard, as before.
 - A payout that waits for money gives the seller no reason, only "planned".
-- Before live payouts open: `FE-20261227-funding-notice-names-above-limit`, and the expiry of an approval
-  (accounting 1.6) must hold for a permitted transfer that waits.
+- Before live payouts open: `FE-20261227-funding-notice-names-above-limit`.
+
+## The history of a payout, and when an approval ends (accounting 1.6, 2026-12-27)
+
+Design: `docs/design/domain/commission-payouts.md` 4.16, data 3.7. Migration `20261225190800`.
+
+- An approved payout that was not sent by the seller's next slot (at least 24 hours later) is
+  cancelled (`voided.approval-expired`) and planned again; somebody has to approve it again. When many end at once,
+  look at the Stripe balance first (above): they waited for money.
+- The first run after the deploy ends every approval that is already that old.
+- The history is written by triggers. Nothing in the code writes it, and the application may not.
+- Run the migration while no payout run is due: payout writes wait for the backfill.
+- Deploy every API node and worker before the admin panel: the panel reads `history`.
 
 ## Review in System requests (Admin Inbox, area money)
 

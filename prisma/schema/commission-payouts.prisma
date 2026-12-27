@@ -520,6 +520,7 @@ model CommissionPayoutsPayout {
 
   items    CommissionPayoutsPayoutItem[]
   postings CommissionPayoutsPayoutPosting[]
+  history  CommissionPayoutsPayoutStateHistory[]
 
   @@unique([marketId, id, sellerId, currency], map: "payouts_market_id_id_seller_id_currency_key")
   @@index([marketId, state, createdAt(sort: Desc), id(sort: Desc)], map: "payouts_market_id_state_created_at_id_idx")
@@ -527,6 +528,37 @@ model CommissionPayoutsPayout {
   @@index([marketId, createdAt(sort: Desc), id(sort: Desc)], map: "payouts_market_id_created_at_id_idx")
   @@index([marketId, instructingAt], map: "payouts_market_id_instructing_at_idx")
   @@map("payouts")
+  @@schema("commission_payouts")
+}
+
+/// What a payout went through (accounting 1.6): one row for each state it entered. Two triggers on
+/// `payouts` write it as the table's owner; the application may only read it. The CHECKs, the
+/// triggers and the grant are hand-written in the migration.
+model CommissionPayoutsPayoutStateHistory {
+  marketId       String   @map("market_id") @db.VarChar(8)
+  payoutId       String   @map("payout_id") @db.Uuid
+  /// The payout's version when it entered the state; a version without a row changed no state.
+  version        Int
+  tenantId       String   @map("tenant_id")
+  /// With the currency, they prove that the step is of this Market's payout (FK).
+  sellerId       String   @map("seller_id") @db.Uuid
+  currency       String   @db.Char(3)
+  /// Null for the first state, and for a step read from a payout older than this table.
+  fromState      String?  @map("from_state")
+  toState        String   @map("to_state")
+  /// system, or admin for an approval (CHECK).
+  actorKind      String   @map("actor_kind")
+  actorAccountId String?  @map("actor_account_id") @db.Uuid
+  /// The payout's outcome code, for a state that ended it without paying (CHECK).
+  code           String?
+  occurredAt     DateTime @map("occurred_at") @db.Timestamptz(6)
+  /// Read from the stored payout by the migration, not recorded when it happened.
+  backfilled     Boolean  @default(false)
+
+  payout CommissionPayoutsPayout @relation(fields: [marketId, payoutId, sellerId, currency], references: [marketId, id, sellerId, currency], onDelete: NoAction, onUpdate: NoAction, map: "payout_state_history_payout_fkey")
+
+  @@id([marketId, payoutId, version])
+  @@map("payout_state_history")
   @@schema("commission_payouts")
 }
 

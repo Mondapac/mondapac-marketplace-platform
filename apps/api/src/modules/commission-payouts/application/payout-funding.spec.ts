@@ -30,7 +30,8 @@ import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/suppo
 import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
-import { approve, BALANCE_TOO_LOW, openPayout, type Payout } from '../domain/payout';
+import { approve, approveSplit, BALANCE_TOO_LOW, openPayout, type Payout } from '../domain/payout';
+import type { PayoutWeekday } from '../domain/payout-terms';
 import { ConfigCommissionPolicy } from '../infrastructure/config-commission-policy';
 import { ConfigPayoutTermsPolicy } from '../infrastructure/config-payout-terms-policy';
 import type { PayoutDependencies } from './payout-dependencies';
@@ -53,6 +54,7 @@ const id = <T extends string>(n: number): Id<T> => {
 const ADMIN = id<'Account'>(0xad);
 const seller = (n: number) => id<'Seller'>(0x50 + n);
 const LIMIT = 500_000n;
+const EVERY_DAY = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'] as const;
 const FIXTURES = {
   AU: { zone: 'Australia/Sydney', currency: 'AUD', runAt: '2026-10-20T00:00:00Z' },
   ZZ: { zone: 'Asia/Tokyo', currency: 'JPY', runAt: '2026-10-15T06:00:00Z' },
@@ -173,11 +175,15 @@ describe.each([['AU'], ['ZZ']] as const)('the platform balance in market %s', (c
     await addOrder(sellerId, net);
     return sellerId;
   };
-  const setTerms = (sellerId: Id<'Seller'>, approvalMode: 'AUTO' | 'MANUAL') =>
+  const setTerms = (
+    sellerId: Id<'Seller'>,
+    approvalMode: 'AUTO' | 'MANUAL',
+    weekdays: readonly PayoutWeekday[] | null = null,
+  ) =>
     stores.termsOverrides.rows.set(`${market.marketId}:${sellerId}`, {
       sellerId,
       override: {
-        weekdays: null,
+        weekdays,
         localTime: null,
         holdDaysCarrier: null,
         holdDaysSellerClick: null,
@@ -296,9 +302,16 @@ describe.each([['AU'], ['ZZ']] as const)('the platform balance in market %s', (c
     expect(await nextRun()).toMatchObject({ waitingForBalance: 1, instructed: 0 });
     expect(made(1)).toMatchObject([{ state: 'approved', version: approved.version }]);
 
-    // A seller whose slot comes a week later waits behind it, also when only that one would fit.
-    later({ hours: 7 * 24 });
-    await addSeller(2, 20_000n);
+    // A seller whose slot comes two days later waits behind it, also when only that one would fit.
+    const since = clock.now();
+    later({ hours: 48 });
+    setTerms(await addSeller(2, 20_000n), 'AUTO', EVERY_DAY);
+    await stores.cursors.save(
+      market,
+      seller(2),
+      { ...(await cursor(2)), lastSlotAt: since, evaluatedAt: T0 },
+      since,
+    );
     has(25_000n);
     await run();
     expect(payments.instructed).toEqual([]);
@@ -413,7 +426,7 @@ describe.each([['AU'], ['ZZ']] as const)('the platform balance in market %s', (c
         slotAt: T0,
         now: T0,
       });
-      await payouts.insert(market, must(approve(payout, 10_000n, ADMIN, T0)), items);
+      await payouts.insert(market, must(approve(payout, 10_000n, ADMIN, clock.now())), items);
       ledger.set(sellerId, items[0]!.sellerOrderId, 10_000n);
       access.eligibleSellers.add(sellerId);
       payments.ready.add(sellerId);
@@ -695,6 +708,171 @@ describe.each([['AU'], ['ZZ']] as const)('the platform balance in market %s', (c
       found('abandoned');
       await nextRun();
       expect(states(1)).toEqual(['not-sent', 'instructed']);
+    });
+  });
+
+  it('looks up every fenced payout of the slot, not only the newest', async () => {
+    const sellerId = await addSeller(1, 30_000n);
+    payments.instructAnswer = 'unavailable';
+    await run();
+    payments.instructAnswer = { kind: 'accepted', transferExecutionId: '' };
+    const lost = made(1)[0]!;
+    const ended = {
+      ...lost,
+      state: 'not-sent' as const,
+      outcomeCode: 'payout-unwound',
+      version: lost.version + 1,
+    };
+    await payouts.change(market, lost, ended);
+    // The slot is paid again, by a payout that waits for an admin and is then cancelled.
+    setTerms(sellerId, 'MANUAL');
+    has(100_000n);
+    await stores.cursors.invalidate(market, sellerId, clock.now());
+    await nextRun();
+    await approveOnly(1);
+    payments.accountChanges.set(sellerId, clock.now().add({ minutes: 1 }));
+    payments.transfers.set(lost.id, {
+      instructionKey: lost.id,
+      state: 'executed',
+      transferExecutionId: null,
+      amountMinor: lost.transfer,
+      currency: lost.currency,
+    });
+    await nextRun();
+    await nextRun();
+    expect(states(1)).toEqual(['not-sent', 'voided']);
+    expect(payments.instructed).toHaveLength(1);
+  });
+
+  it('keeps the slot open when the parts made for a reopened slot are cancelled', async () => {
+    const sellerId = await addSeller(1, 400_000n);
+    payments.instructAnswer = { kind: 'refused', code: BALANCE_TOO_LOW };
+    await run();
+    payments.instructAnswer = { kind: 'accepted', transferExecutionId: '' };
+    const { slotAt } = made(1)[0]!;
+    // More is owed by the time the slot is worked out again: it goes in parts.
+    const more = await addOrder(sellerId, 300_000n);
+    later({ hours: 1 });
+    await run();
+    expect(states(1)).toEqual(['not-sent', 'awaiting-approval', 'queued']);
+    ledger.set(sellerId, more, 200_000n);
+    await nextRun();
+    expect(made(1).slice(1)).toMatchObject([
+      { state: 'voided', outcomeCode: 'voided.amount-changed' },
+      { state: 'voided', outcomeCode: 'voided.split-stopped' },
+      { state: 'awaiting-approval', slotAt },
+      { state: 'queued', slotAt },
+    ]);
+  });
+
+  // --- an approval that was not used -----------------------------------------------------------
+
+  describe('an approval that was not used by the next slot', () => {
+    const DAY = { hours: 24 };
+    /** Approved while there is no money; the approval ends a week after the slot it was given for. */
+    const waiting = async () => {
+      setTerms(await addSeller(1, 30_000n), 'MANUAL', [code === 'AU' ? 'TUE' : 'THU']);
+      await run();
+      has(0n);
+      await approveOnly(1);
+      await nextRun();
+      const payout = made(1)[0]!;
+      const next = (await cursor(1)).nextSlotAt!;
+      return { payout, next };
+    };
+
+    it('ends at the slot, sends nothing although the money is there, and asks again at once', async () => {
+      const { payout, next } = await waiting();
+      clock.set(next.subtract({ minutes: 1 }));
+      await run();
+      expect(states(1)).toEqual(['approved']);
+
+      has(100_000n);
+      clock.set(next);
+      expect(await run()).toMatchObject({ voided: 1, created: 1, instructed: 0 });
+      expect(made(1)).toMatchObject([
+        { id: payout.id, state: 'voided', outcomeCode: 'voided.approval-expired' },
+        { state: 'awaiting-approval', approval: null, slotAt: payout.slotAt, transfer: 30_000n },
+      ]);
+      expect(payments.instructed).toEqual([]);
+
+      await approveOnly(1);
+      await nextRun();
+      expect(states(1)).toEqual(['voided', 'instructed']);
+      expect(payments.instructed).toHaveLength(1);
+    });
+
+    it('holds for a day at least when the seller is paid every day', async () => {
+      setTerms(await addSeller(1, 30_000n), 'MANUAL', EVERY_DAY);
+      await run();
+      has(0n);
+      clock.set((await cursor(1)).nextSlotAt!.subtract({ minutes: 5 }));
+      await approveOnly(1);
+      await nextRun();
+      expect(states(1)).toEqual(['approved']);
+      later(DAY);
+      await run();
+      expect(made(1)[0]!.outcomeCode).toBe('voided.approval-expired');
+    });
+
+    it.each([['terms'], ['zone']])(
+      'decides nothing and sends nothing while the %s cannot be read',
+      async (what) => {
+        const { next } = await waiting();
+        clock.set(next);
+        has(100_000n);
+        const zones = access.zones.bind(access);
+        const resolve = deps.terms.resolve.bind(deps.terms);
+        if (what === 'zone') access.zones = () => Promise.resolve('unavailable');
+        else {
+          deps.terms.resolve = () =>
+            Promise.resolve({
+              ok: false,
+              error: { code: 'commission-payouts.terms-unavailable' },
+            } as never);
+        }
+        await run();
+        expect(states(1)).toEqual(['approved']);
+        expect(payments.instructed).toEqual([]);
+        access.zones = zones;
+        deps.terms.resolve = resolve;
+        await nextRun();
+        expect(states(1)).toEqual(['voided', 'awaiting-approval']);
+      },
+    );
+
+    it('ends after a day for a seller who has no approved zone any more', async () => {
+      const { payout } = await waiting();
+      access.zonesBySeller.delete(payout.sellerId);
+      clock.set(payout.approval!.approvedAt.add(DAY).subtract({ minutes: 1 }));
+      await run();
+      expect(states(1)).toEqual(['approved']);
+      later({ minutes: 1 });
+      await run();
+      expect(made(1)).toMatchObject([{ state: 'voided', outcomeCode: 'voided.approval-expired' }]);
+    });
+
+    it('ends for every part still to go, also one permitted above the limit', async () => {
+      const sellerId = await addSeller(1, 600_000n, 'MANUAL');
+      await addOrder(sellerId, 40_000n);
+      await run();
+      const parts = made(1);
+      expect(parts).toHaveLength(2);
+      const approved = must(approveSplit(parts, 640_000n, 'order-checked', ADMIN, clock.now()));
+      for (const [i, part] of parts.entries()) await payouts.change(market, part, approved[i]!);
+      has(0n);
+      await nextRun();
+      expect(states(1)).toEqual(['approved', 'queued']);
+      has(1_000_000n);
+      later({ hours: 7 * 24 });
+      await run();
+      expect(made(1)).toMatchObject([
+        { state: 'voided', outcomeCode: 'voided.approval-expired' },
+        { state: 'voided', outcomeCode: 'voided.split-stopped' },
+        { state: 'awaiting-approval', approval: null },
+        { state: 'queued', approval: null },
+      ]);
+      expect(payments.instructed).toEqual([]);
     });
   });
 

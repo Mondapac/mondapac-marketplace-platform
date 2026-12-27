@@ -1552,6 +1552,10 @@ describe.each([['AU'], ['ZZ']] as const)('payouts in market %s', (code) => {
       admins.names.set(ADMIN, 'Dana Ali');
       const named = must(await view(payoutId));
       expect(named.approval).toMatchObject({ approvedByName: 'Dana Ali' });
+      expect(named.history).toMatchObject([
+        { state: 'awaiting-approval', admin: null, outcomeCode: null },
+        { state: 'approved', admin: { accountId: ADMIN, name: 'Dana Ali' }, outcomeCode: null },
+      ]);
       expect(new Set(named.items.map((i) => i.reference)).size).toBe(101);
       expect(named.items.every((i) => i.orderId === order)).toBe(true);
     });

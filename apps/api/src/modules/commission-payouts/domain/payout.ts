@@ -101,6 +101,8 @@ export const OUTCOME_CODES = [
   'voided.limit-changed',
   /** The seller's payout account changed after the approval of a split. */
   'voided.account-changed',
+  /** It was not sent by the end of its approval (`approvalEndsAt`): an admin is asked again. */
+  'voided.approval-expired',
   /** An earlier part of the split did not pay, so the later ones never start. */
   'voided.split-stopped',
 ] as const;
@@ -112,14 +114,21 @@ export const BALANCE_TOO_LOW = 'payments.transfer.insufficient-platform-balance'
 /**
  * Whether the slot of this payout still waits for a payout: it was not sent, for a reason that is
  * not the seller's own, or it was cancelled after its approval, perhaps after days of waiting for
- * money. The run makes a new payout for the same slot, and not a week later. A split that stopped
- * has rules of its own (`followSplit`).
+ * money. The run makes a new payout for the same slot, and not a week later. For a split see
+ * {@link splitLeavesSlotOpen}.
  */
 export const leavesSlotOpen = (payout: Payout): boolean =>
   payout.split === null &&
   ((payout.state === 'not-sent' &&
     (payout.outcomeCode === BALANCE_TOO_LOW || payout.outcomeCode === 'payout-unwound')) ||
     (payout.state === 'voided' && payout.approval !== null));
+
+/**
+ * Whether the slot of a split still waits for a payout: the part that stopped it was cancelled. One
+ * that was sent and refused has answered the slot (`followSplit`).
+ */
+export const splitLeavesSlotOpen = (parts: readonly Payout[]): boolean =>
+  parts.find((part) => FREEING_STATES.includes(part.state))?.state === 'voided';
 
 export interface PayoutItem {
   readonly sellerOrderId: Id<'SellerOrder'>;

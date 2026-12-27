@@ -47,6 +47,15 @@ const parts = [480000, 470000, 900000].map((amount, i) => ({
   aboveLimitReason: null,
 }));
 
+const step = (state: string, at: string, over: object = {}) => ({
+  state,
+  at,
+  adminId: null,
+  adminName: null,
+  outcomeCode: null,
+  ...over,
+});
+
 /**
  * One payout for the Approve dialog: 00000100 can be approved, 00000101 has an account not ready,
  * 00000106 goes in parts.
@@ -65,6 +74,7 @@ function detail(payoutId: string) {
     accountReadiness: payoutId === id(101) ? 'not-ready' : 'ready',
     lastBankChangeAt: '2026-11-02T03:00:00Z',
     bankChangeKnown: true,
+    history: [step('awaiting-approval', payout.createdAt)],
     lateTransfer: null,
     limits: {
       perTransfer: aud('500000'),
@@ -77,6 +87,45 @@ function detail(payoutId: string) {
 }
 
 export const splitPayout = detail(id(106)) as PayoutDetail;
+
+/** Payout 00000103 waited for an admin and was paid; 00000104 was approved and not sent in time. */
+const approved = { adminId: id(901), adminName: 'Dana Ali' };
+const byHand = {
+  approvalMode: 'MANUAL',
+  approvalReason: 'terms',
+  createdAt: '2026-11-13T00:00:00Z',
+  slotAt: '2026-11-13T00:00:00Z',
+  approval: {
+    approvedBy: id(901),
+    approvedByName: 'Dana Ali',
+    approvedAt: '2026-11-13T02:10:00Z',
+    approvedTransfer: aud('367035'),
+  },
+};
+export const historyPayouts: Record<string, PayoutDetail> = {
+  '?history': {
+    ...detail(id(103)),
+    ...byHand,
+    history: [
+      step('awaiting-approval', '2026-11-13T00:00:00Z'),
+      step('approved', '2026-11-13T02:10:00Z', approved),
+      step('instructing', '2026-11-13T02:15:00Z'),
+      step('instructed', '2026-11-13T02:15:03Z'),
+      step('paid', '2026-11-13T02:15:20Z'),
+    ],
+  } as PayoutDetail,
+  '?history-expired': {
+    ...detail(id(104)),
+    ...byHand,
+    state: 'voided',
+    outcomeCode: 'voided.approval-expired',
+    history: [
+      step('awaiting-approval', '2026-11-13T00:00:00Z'),
+      step('approved', '2026-11-13T02:10:00Z', approved),
+      step('voided', '2026-11-20T00:00:00Z', { outcomeCode: 'voided.approval-expired' }),
+    ],
+  } as PayoutDetail,
+};
 
 /** Payout 00000105 was given up as not sent, and its transfer went out after all. */
 const late = (returned: string, credit: string, accountUnderReview: boolean): PayoutDetail =>

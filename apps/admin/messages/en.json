@@ -19164,6 +19164,7 @@
       "voided-second-factor": "Cancelled because the owner's second step could not be confirmed.",
       "voided-limit-changed": "Cancelled because the limit per transfer changed. It is planned again.",
       "voided-account-changed": "Cancelled because the payout account changed after the approval.",
+      "voided-approval-expired": "Cancelled because it was not sent before the approval ended. It is planned again.",
       "voided-split-stopped": "Cancelled because an earlier part was not sent. What is left is planned again.",
       "refused": "Refused by payments ({code})."
     },
@@ -19190,7 +19191,27 @@
       "amount-part": "Approved for this part",
       "total": "Total approved",
       "queued": "This part is approved together with part 1.",
-      "above-limit-reason": "Checked before going above the limit"
+      "above-limit-reason": "Checked before going above the limit",
+      "lasts": "An approval lasts until the seller's next payout day, and at least 24 hours. If the payout is not sent by then, it needs a new approval."
+    },
+    "history": {
+      "title": "History",
+      "none": "Nothing is recorded yet.",
+      "approved-by": "Approved by <bdi>{name}</bdi>",
+      "step": {
+        "pending": "Planned",
+        "awaiting-approval": "Planned, waiting for approval",
+        "queued": "Planned, waiting for the part before it",
+        "approved": "The part before it was paid, so this part is next",
+        "instructing": "Sending started",
+        "instructed": "Sent to Stripe",
+        "paid": "Paid",
+        "failed": "Failed",
+        "not-sent": "Not sent",
+        "voided": "Cancelled",
+        "settled-by-netting": "Settled against what the seller owes",
+        "unknown": "Unknown step"
+      }
     },
     "items": {
       "title": "Seller orders in this payout",

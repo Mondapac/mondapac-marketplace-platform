@@ -108,6 +108,16 @@ export interface LateTransfer {
   readonly accountUnderReview: boolean;
 }
 
+/** One state the payout entered. */
+export interface PayoutStep {
+  readonly state: string;
+  readonly at: string;
+  /** The admin who approved it; null for a step of the system. */
+  readonly adminId: string | null;
+  readonly adminName: string | null;
+  readonly outcomeCode: string | null;
+}
+
 export interface PayoutDetail extends PayoutRow {
   readonly approval: {
     readonly approvedBy: string;
@@ -128,6 +138,8 @@ export interface PayoutDetail extends PayoutRow {
   readonly bankChangeKnown: boolean;
   /** Every part, in the order they are sent; empty for a payout of one transfer. */
   readonly parts: readonly PayoutPart[];
+  /** Every state it went through, the first one first. */
+  readonly history: readonly PayoutStep[];
   /** The transfer that reached the seller after this payout was given up as not sent. */
   readonly lateTransfer: LateTransfer | null;
   readonly limits: PayoutLimits | null;

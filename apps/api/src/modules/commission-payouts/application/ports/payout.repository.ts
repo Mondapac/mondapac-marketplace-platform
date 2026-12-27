@@ -40,6 +40,16 @@ export interface LateTransfer {
   readonly postedAt: Temporal.Instant;
 }
 
+/** One state a payout entered, as the database recorded it. */
+export interface PayoutStep {
+  readonly state: PayoutState;
+  readonly at: Temporal.Instant;
+  /** The admin who approved the payout, for that step; null for a step of the system. */
+  readonly admin: Id<'Account'> | null;
+  /** Why the payout ended without paying, for that step. */
+  readonly code: string | null;
+}
+
 /** A part of a split that was voided, and the place in {@link PayoutRepository.listVoidedParts}. */
 export interface VoidedPart {
   readonly payoutId: Id<'Payout'>;
@@ -137,6 +147,16 @@ export interface PayoutRepository {
 
   /** The seller's payout made last, whatever its state. */
   findNewest(market: MarketContext, sellerId: Id<'Seller'>): Promise<Payout | null>;
+
+  /** The seller's payouts made for this slot whose key was fenced (`payout-unwound`). */
+  listFenced(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    slotAt: Temporal.Instant,
+  ): Promise<readonly Id<'Payout'>[]>;
+
+  /** What the payout went through, the first state first. The database writes it, never the app. */
+  listHistory(market: MarketContext, payoutId: Id<'Payout'>): Promise<readonly PayoutStep[]>;
 
   /** The sum of `transfer` of the payouts being sent: money the platform's balance may still hold. */
   sumInstructing(market: MarketContext, currency: string): Promise<bigint>;

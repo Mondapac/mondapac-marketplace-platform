@@ -1077,6 +1077,15 @@ describe.each(TEST_MARKETS)('commission and ledger over HTTP in market %s', (cod
         accountReadiness: 'ready',
         lastBankChangeAt: null,
         bankChangeKnown: false,
+        history: [
+          { state: 'awaiting-approval', at: START, admin: null, outcomeCode: null },
+          {
+            state: 'approved',
+            at: START,
+            admin: { accountId: ADMIN, name: 'Dana Ali' },
+            outcomeCode: null,
+          },
+        ],
         lateTransfer: null,
         split: { partNo: 1, partCount: 2, total: money(900000n) },
         parts: [
@@ -1113,6 +1122,10 @@ describe.each(TEST_MARKETS)('commission and ledger over HTTP in market %s', (cod
         accountReadiness: 'ready',
         lastBankChangeAt: null,
         bankChangeKnown: false,
+        history: [
+          { state: 'awaiting-approval', adminId: null, adminName: null, outcomeCode: null },
+          { state: 'approved', at: START.toString(), adminId: ADMIN, adminName: 'Dana Ali' },
+        ],
         lateTransfer: null,
         split: { partNo: 1, partCount: 2, total: { amountMinor: '900000', currency } },
         parts: [
