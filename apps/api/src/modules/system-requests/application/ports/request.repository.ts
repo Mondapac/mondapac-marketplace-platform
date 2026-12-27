@@ -102,6 +102,13 @@ export interface RequestRepository {
     subjectKind: string,
     subjectRef: string,
   ): Promise<SystemRequest | null>;
+  /** The open review (not a proposal) of the change whose `after` holds this `id`, or null. */
+  findOpenChange(
+    market: MarketContext,
+    subjectKind: string,
+    subjectRef: string,
+    changeId: string,
+  ): Promise<SystemRequest | null>;
   /** As `find`, with the row locked for the rest of the unit. */
   findForUpdate(market: MarketContext, id: Id<'SystemRequest'>): Promise<SystemRequest | null>;
   /** Several by id, in no order; ids of another Market are absent. */

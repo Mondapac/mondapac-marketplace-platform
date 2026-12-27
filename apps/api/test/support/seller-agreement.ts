@@ -81,4 +81,8 @@ export class PublishedSellerTerms implements LegalPageVersionsRegistry {
   publishedVersion(): Promise<LegalPageVersion | null> {
     return Promise.resolve(this.published);
   }
+
+  versionReadAt(): Promise<LegalPageVersion | null> {
+    return Promise.resolve(this.published);
+  }
 }

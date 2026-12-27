@@ -207,9 +207,19 @@ export interface Viewer {
   readonly reviews: ReadonlySet<ReviewArea>;
 }
 
+/**
+ * Whether the request holds a value that stays after its author cancelled a later change: it is not the
+ * author's own change, so they cannot withdraw it (see `AppliedChange.kept`).
+ */
+export const isKeptValue = ({ after }: Pick<SystemRequest, 'after'>): boolean =>
+  after['keptValue'] === true;
+
 /** The actions `viewer` has on `request` (see {@link REQUEST_ACTIONS}). */
 export function actionsFor(
-  request: Pick<SystemRequest, 'status' | 'area' | 'requestedBy' | 'supersededBy' | 'mode'>,
+  request: Pick<
+    SystemRequest,
+    'status' | 'area' | 'requestedBy' | 'supersededBy' | 'mode' | 'after'
+  >,
   viewer: Viewer,
 ): RequestAction[] {
   const actions: RequestAction[] = ['open', 'copy-link'];
@@ -220,7 +230,7 @@ export function actionsFor(
     actions.push('approve');
     if (latest) actions.push('reject');
   }
-  if (own && latest) actions.push('withdraw');
+  if (own && latest && !isKeptValue(request)) actions.push('withdraw');
   return actions;
 }
 

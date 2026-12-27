@@ -11,7 +11,8 @@ import {
   type EmailCodePolicy,
   type EmailCodeSource,
 } from '../../domain/email-sign-in-code';
-import { EmailSignInCodeRequested } from '../../domain/events';
+import { EmailSignInCodeRequested, EmailSignInCodeRequestedV2 } from '../../domain/events';
+import type { PageLanguage } from '../../domain/page-language';
 import { reserveCodeMail } from '../email-code/code-mail-cap';
 import type { EmailCodes } from '../ports/email-code-secrets';
 import type { EmailSignInCodeRepository } from '../ports/email-sign-in-code.repository';
@@ -29,6 +30,8 @@ export interface StartEmailSignInInput {
   readonly browserToken: string | null;
   /** Where on the site the code was asked for: `popup` is also counted on the popup's share. */
   readonly source: EmailCodeSource;
+  /** The language of the page the visitor asks from; null or absent for the Market's. */
+  readonly language?: PageLanguage | null;
 }
 
 /**
@@ -188,13 +191,15 @@ export class StartEmailSignIn extends UseCase<
           now,
         });
         await emailSignInCodes.replace(market, code, issued.tokenHash);
+        const step = { aggregateId: code.id, aggregateVersion: 1, occurredAt: now };
+        const { language = null } = input;
         await outbox.append(context, [
-          EmailSignInCodeRequested.record({
-            aggregateId: code.id,
-            aggregateVersion: 1,
-            occurredAt: now,
-            payload: { codeId: code.id },
-          }),
+          language === null
+            ? EmailSignInCodeRequested.record({ ...step, payload: { codeId: code.id } })
+            : EmailSignInCodeRequestedV2.record({
+                ...step,
+                payload: { codeId: code.id, language },
+              }),
         ]);
         return ok({ kind: 'requested' });
       });

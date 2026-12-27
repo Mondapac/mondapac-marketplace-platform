@@ -921,6 +921,9 @@ export async function placeOrder<T>(
   const orderId = deps.ids.next<'Order'>();
   const returnUrl = deps.policy.returnUrl(context.market, orderId);
   if (returnUrl === null) return err({ code: 'ordering.payment-unavailable' });
+  // Before the goods are held: a limit that cannot be read opens no order.
+  const windowMinutes = await deps.policy.paymentWindowMinutes(context);
+  if (windowMinutes === null) return err({ code: 'ordering.check-unavailable' });
 
   const reserved = await reserveWithRetry(
     deps,
@@ -967,7 +970,7 @@ export async function placeOrder<T>(
     });
     return err({ code: 'ordering.check-unavailable' });
   }
-  const payBy = now.add({ milliseconds: deps.policy.paymentWindowMs() });
+  const payBy = now.add({ minutes: windowMinutes });
   const sellerOrders = plan.sellers.map((seller) => ({
     id: deps.ids.next<'SellerOrder'>(),
     seller,
@@ -1032,6 +1035,7 @@ export async function placeOrder<T>(
     ...(prices.platformDiscountTax === null
       ? {}
       : { platformDiscountTax: prices.platformDiscountTax }),
+    ...(prices.commissionTax === null ? {} : { commissionTax: prices.commissionTax }),
     shipToSealed: shipToSealed.value,
     // The plan lists the sellers in id order: that order gives each part its position.
     sellerOrders: sellerOrders.map(({ id, seller }, index) => ({

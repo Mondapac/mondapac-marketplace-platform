@@ -106,6 +106,10 @@ import { sweepOrphanDocumentFilesJob } from './presentation/jobs/sweep-orphan-do
 import { SweepOrphanDocumentFiles } from './application/use-cases/sweep-orphan-document-files.use-case';
 import { expiryAndWarningsJob } from './presentation/jobs/expiry-and-warnings.job';
 import { expiryMailSubscriptions } from './presentation/subscribers/expiry-mail.subscriptions';
+import { PurgeSellerCertificates } from './application/use-cases/purge-seller-certificates.use-case';
+import { sellerPurgeProviders } from './infrastructure/seller-purge-providers';
+import { sellerFilePurgedSubscriptions } from './presentation/subscribers/seller-file-purged.subscriptions';
+import { CERTIFICATION_SELLER_DRAFTS_FACADE } from './contracts/certification-seller-drafts.facade';
 import { SendDerecognitionMail } from './application/use-cases/send-derecognition-mail.use-case';
 import { registryProviders } from './infrastructure/registry-providers';
 import { claimPolicyProviders } from './infrastructure/claim-policy-providers';
@@ -283,17 +287,25 @@ const validTypesUseCases = [SellerValidCertificateTypes, SellerValidCertificateT
     registerAuditActions('certification', CERTIFICATION_AUDIT_ACTIONS),
     registerSubscriptionsFrom(
       'certification',
-      [SendDecisionMail, SendIssuerRequestMail, SendExpiryMail, SendDerecognitionMail],
+      [
+        SendDecisionMail,
+        SendIssuerRequestMail,
+        SendExpiryMail,
+        SendDerecognitionMail,
+        PurgeSellerCertificates,
+      ],
       (
         mail: SendDecisionMail,
         issuerRequestMail: SendIssuerRequestMail,
         expiryMail: SendExpiryMail,
         derecognitionMail: SendDerecognitionMail,
+        purge: PurgeSellerCertificates,
       ) => [
         ...decisionMailSubscriptions(mail),
         ...issuerRequestMailSubscriptions(issuerRequestMail),
         ...expiryMailSubscriptions(expiryMail),
         ...derecognitionMailSubscriptions(derecognitionMail),
+        ...sellerFilePurgedSubscriptions(purge),
       ],
     ),
     ...sellerCertificateProviders,
@@ -305,6 +317,7 @@ const validTypesUseCases = [SellerValidCertificateTypes, SellerValidCertificateT
     ...categoryRetirementProviders,
     ...fixedListProviders,
     ...productCertificationProviders,
+    ...sellerPurgeProviders,
     PersistenceModule.rawReadFor('certification'),
     publishedTypesReaderProvider,
     certifiedCategoriesReaderProvider,
@@ -458,6 +471,11 @@ const validTypesUseCases = [SellerValidCertificateTypes, SellerValidCertificateT
         }),
     },
   ],
-  exports: [CERTIFICATION_WORK_QUEUE_FACADE, CERTIFICATION_FACADE, CERTIFICATION_FIXED_LISTS],
+  exports: [
+    CERTIFICATION_WORK_QUEUE_FACADE,
+    CERTIFICATION_FACADE,
+    CERTIFICATION_FIXED_LISTS,
+    CERTIFICATION_SELLER_DRAFTS_FACADE,
+  ],
 })
 export class CertificationModule {}

@@ -14,6 +14,8 @@ import {
   FixedRegisterLookupPolicy,
   InMemoryRegisterChecks,
   InMemoryTaxProfiles,
+  FakeRegisterNameHasher,
+  NOTHING_BLOCKED,
 } from '../../../../../test/support/sellers-register-fakes';
 import {
   TEST_MARKET_CONFIG_DIRS,
@@ -337,6 +339,8 @@ function setUp() {
     }),
     saveTaxRegistration: new MyFileSaveTaxRegistration(gate, { ...common, files, policy }),
     saveIdentifier: new MyFileSaveIdentifier(gate, {
+      nameHasher: new FakeRegisterNameHasher(),
+      contentFilter: NOTHING_BLOCKED,
       ...common,
       files,
       policy,
@@ -363,6 +367,7 @@ function setUp() {
       addressFormats: formats,
       zones: formats,
       policy,
+      registerPolicy,
     }),
   };
 }
@@ -472,6 +477,7 @@ describe.each(['AU', 'ZZ'] as const)('the seller draft in %s', (code) => {
       const read = await t.read.execute(context, {});
       expect(read.ok && read.value.general).toEqual({
         storeName: 'Al Noor Grocer',
+        businessNameFromRegister: false,
         businessName: 'Al Noor Pty Ltd',
         phone: '+61730000000',
         contactEmail: 'shop@example.com',
@@ -1180,6 +1186,7 @@ describe.each(['AU', 'ZZ'] as const)('the seller draft in %s', (code) => {
             'slug',
           ).filter((part) => part !== 'identifier'),
           // A Market with no register lookup says nothing about the number (AC 34).
+          registerName: null,
           registerResult: null,
         },
       });
@@ -1426,6 +1433,7 @@ describe.each(['AU', 'ZZ'] as const)('the seller draft in %s', (code) => {
         scheme: REQUIREMENTS[code].identifierScheme,
         labelKey: `sellers.business-identifier.${REQUIREMENTS[code].identifierScheme}`,
         required: REQUIREMENTS[code].identifierRequired,
+        showsRegisteredName: false,
         maxLength: 64,
       });
     });

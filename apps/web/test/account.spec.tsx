@@ -23,7 +23,7 @@ import { StoreProvider, useStore } from '../src/shell/store-context.tsx';
 import { TabBar } from '../src/shell/tab-bar.tsx';
 import { SAMPLE_CART_SOURCE } from '../src/storefront/sample-cart.ts';
 import { SAMPLE_DELIVERY_LOCATOR } from '../src/storefront/sample-delivery.ts';
-import { SOCIAL_SIGN_IN_SHOWN, TAX_INVOICE_SHOWN } from '../src/storefront/features.ts';
+import { SOCIAL_SIGN_IN_SHOWN } from '../src/storefront/features.ts';
 import { loadAccount } from '../src/storefront/source.ts';
 import type { OrderPart } from '../src/storefront/types.ts';
 
@@ -482,8 +482,7 @@ describe('order details', () => {
     expect(
       within(page).getByText(/can be cancelled here only until that seller marks it ready/),
     ).toBeTruthy();
-    expect(within(page).queryByText('Tax invoice (PDF)')).toBeNull();
-    expect(TAX_INVOICE_SHOWN).toBe(false);
+    expect(within(page).queryByText(/View invoice/)).toBeNull();
   });
 
   it('shows the pickup code to the buyer, left to right, and renews it', async () => {
@@ -768,9 +767,11 @@ describe('addresses', () => {
       const found = { ...SAMPLE_DELIVERY_LOCATOR.addresses[0]!, id: 'mb.1' };
       const fetchMock = vi.fn((url: string) =>
         Promise.resolve(
-          url.startsWith('/api/deliver-to/search')
+          url === '/api/shipping/address-search/places'
             ? new Response(JSON.stringify({ places: [found] }), { status: 200 })
-            : new Response('{}', { status: 503 }),
+            : url === '/api/identity/customer/session'
+              ? Response.json({ email: 'sara@example.com', csrfToken: 'token' })
+              : new Response('{}', { status: 503 }),
         ),
       );
       vi.stubGlobal('fetch', fetchMock);
@@ -783,8 +784,9 @@ describe('addresses', () => {
         expect(await within(page).findByText(/We could not fill in this address/)).toBeTruthy();
         expect(value(page, 'Street address and unit')).toBe('');
         expect(fetchMock.mock.calls.map(([url]) => url.split('?')[0])).toEqual([
-          '/api/deliver-to/search',
-          '/api/deliver-to/keep',
+          '/api/shipping/address-search/places',
+          '/api/identity/customer/session',
+          '/api/shipping/address-search/keep',
         ]);
       } finally {
         vi.unstubAllGlobals();

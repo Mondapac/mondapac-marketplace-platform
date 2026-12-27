@@ -19,8 +19,10 @@ export type OrderLabelsFailure = AccessDenied | { readonly code: 'validation.fai
 /**
  * How people name an order, for the admin pages of a module that stores order ids only (payouts and
  * disputes). Its own facade: commission-payouts cannot import ordering (ordering imports it), so a
- * binding module hands it over at start. Both methods run as the admin who reads: key
- * `ordering.order.view`, platform admins only, the caller's Market only. Not exposed over HTTP.
+ * binding module hands it over at start. The first two methods run as the admin who reads: key
+ * `ordering.order.view`, platform admins only. The `own` ones run as the signed-in seller: key
+ * `ordering.seller-order.view`, that seller's parts only. The caller's Market only. Not exposed
+ * over HTTP.
  */
 export interface OrderingOrderLabelsFacade {
   orderLabels(
@@ -37,6 +39,18 @@ export interface OrderingOrderLabelsFacade {
    * `validation.failed`. The text is never logged.
    */
   orderOfReference(
+    context: CallContext,
+    request: { readonly reference: string },
+  ): Promise<Result<Id<'Order'> | null, OrderLabelsFailure>>;
+
+  /** {@link orderLabels} of the seller's own seller orders; another seller's is absent. */
+  ownOrderLabels(
+    context: CallContext,
+    request: { readonly sellerOrderIds: readonly Id<'SellerOrder'>[] },
+  ): Promise<Result<OrderLabelsAnswer, OrderLabelsFailure>>;
+
+  /** {@link orderOfReference} among the orders the seller has a part in; null for any other. */
+  ownOrderOfReference(
     context: CallContext,
     request: { readonly reference: string },
   ): Promise<Result<Id<'Order'> | null, OrderLabelsFailure>>;

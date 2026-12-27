@@ -5,7 +5,7 @@ import type { DestinationStream } from 'pino';
 import { BINDING_MODULES, CORE_MODULES } from './modules';
 import { IdentityModule } from './modules/identity';
 import { SellersModule } from './modules/sellers';
-import { MailTextStoreModule } from './modules/notifications';
+import { MailBlocksModule, MailTextStoreModule } from './modules/notifications';
 import { SettingsModule } from './modules/settings';
 import { AuditModule } from './platform/audit/audit.module';
 import { SecurityEventsModule } from './platform/security-events/security-events.module';
@@ -24,6 +24,7 @@ import { IdsModule } from './platform/ids/ids.module';
 import { LoggingModule } from './platform/logging/logging.module';
 import { MailModule } from './platform/mail/mail.module';
 import { SellerSignUpSwitchModule } from './platform/market-config/seller-sign-up-switch';
+import { RetentionModule } from './platform/retention/retention-periods';
 import { MalwareModule } from './platform/malware/malware.module';
 import { StorageModule } from './platform/storage/storage.module';
 import { MarketConfigModule } from './platform/market-config/market-config.module';
@@ -33,6 +34,7 @@ import { RateLimitGuard } from './platform/rate-limit/rate-limit.guard';
 import { PersistenceModule } from './platform/persistence/persistence.module';
 import { RateLimitStoreModule } from './platform/rate-limit/rate-limit-store.module';
 import { SchedulerModule } from './platform/scheduler/scheduler.module';
+import { ConnectionsModule } from './platform/connections/connections.module';
 import { SubjectKeysModule } from './platform/subject-keys/subject-keys.module';
 import { WorkerModule } from './platform/worker/worker.module';
 
@@ -81,15 +83,18 @@ export class AppModule {
         // The rate-limit counters: Redis for the high-traffic classes, PostgreSQL for the rest (ADR-0054).
         RateLimitStoreModule,
         SubjectKeysModule,
+        ConnectionsModule,
         EventsModule,
         AuditModule,
         SecurityEventsModule,
         ExtensionsModule,
         // The mail frame reads the company line from settings' Business details (footer phase 4); the
-        // texts an admin edited come from notifications (ADR-0075).
-        MailModule.register(SettingsModule, MailTextStoreModule),
+        // texts an admin edited (ADR-0075) and the addresses that bounced come from notifications.
+        MailModule.register(SettingsModule, MailTextStoreModule, MailBlocksModule),
         // Whether a Market takes new sellers, from settings' Seller sign-up switch.
         SellerSignUpSwitchModule.register(SettingsModule),
+        // How long records are kept, from settings' law rules (ADR-0076).
+        RetentionModule.register(SettingsModule),
         StorageModule,
         MalwareModule,
         SchedulerModule,

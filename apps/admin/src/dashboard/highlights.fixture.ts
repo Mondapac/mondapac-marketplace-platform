@@ -60,6 +60,19 @@ export const HIGHLIGHTS = {
       change: { value: -2, direction: 'down', state: 'ok' },
     },
   },
+  tax: {
+    status: 'ok',
+    kpis: {
+      status: 'registered',
+      history: 'complete',
+      toPay: aud('412040'),
+      incomplete: false,
+      waiting: 0,
+      income: null,
+      limit: null,
+      limitState: null,
+    },
+  },
 } as const satisfies AnalyticsHighlights;
 
 /** A new Market: too little for a rate, a share or a split. */
@@ -96,6 +109,19 @@ export const THIN_HIGHLIGHTS = {
       disputeRateBp: null,
       previousDisputeRateBp: null,
       change: { value: 0, direction: 'flat', state: 'na' },
+    },
+  },
+  tax: {
+    status: 'ok',
+    kpis: {
+      status: 'unknown',
+      history: null,
+      toPay: null,
+      incomplete: false,
+      waiting: 0,
+      income: null,
+      limit: null,
+      limitState: null,
     },
   },
 } as const satisfies AnalyticsHighlights;

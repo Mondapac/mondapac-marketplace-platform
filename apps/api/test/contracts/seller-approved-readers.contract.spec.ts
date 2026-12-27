@@ -37,10 +37,13 @@ const readsApproved = ({ text }: { readonly text: string }) => /\bapproved\b/.te
 const namesOf = (rows: typeof callers) => rows.map(({ file }) => file).sort();
 
 describe('who reads `approved` of the may-sell contract (ADR-0073 decision 3.2)', () => {
+  // Payouts, with the reminder to finish the payout account: a seller closed for buying is still owed.
   it('is only product preparation in catalog, and payouts', () => {
     expect(namesOf(callers.filter(readsApproved))).toEqual([
       'modules/catalog/infrastructure/sellers-seller-eligibility.reader.ts',
       'modules/commission-payouts/infrastructure/sellers-seller-payout-access.ts',
+      'modules/notifications/application/use-cases/send-payout-account-reminder-mail.use-case.ts',
+      'modules/payments/infrastructure/sellers-seller-standing.ts',
     ]);
   });
 

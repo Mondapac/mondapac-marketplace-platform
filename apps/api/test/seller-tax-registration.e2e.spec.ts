@@ -264,6 +264,7 @@ describe('a seller`s tax registration for an admin over HTTP (tax section PR 0.5
       '/drafts post',
       '/evidence post',
       '/evidence/{evidenceId} delete get',
+      '/report/turn-down post',
     ]);
   });
 

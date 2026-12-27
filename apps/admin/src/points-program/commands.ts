@@ -19,6 +19,7 @@ const BY_CODE: Readonly<Record<string, PointsProblem>> = {
   'access.unavailable': 'unavailable',
   'validation.failed': 'check',
   'loyalty.program-changed': 'changed',
+  'loyalty.shop-points-changed': 'changed',
   'loyalty.change-scheduled': 'scheduled',
   'loyalty.name-missing': 'name-missing',
   'loyalty.not-scheduled': 'not-scheduled',

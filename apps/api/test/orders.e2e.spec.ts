@@ -44,6 +44,7 @@ import type { RefundListRecord } from '../src/modules/ordering/domain/admin-refu
 import { XLSX_CONTENT_TYPE } from '../src/platform/list-export';
 import { PICKUP_CODE_REPOSITORY } from '../src/modules/ordering/application/ports/pickup-code.repository';
 import { REFUND_REPOSITORY } from '../src/modules/ordering/application/ports/refund.repository';
+import { PAYMENT_WINDOW_REPOSITORY } from '../src/modules/ordering/application/ports/payment-window.repository';
 import { SHIP_TO_RETENTION_REPOSITORY } from '../src/modules/ordering/application/ports/ship-to-retention.repository';
 import { PICKUP_CODE_VAULT } from '../src/modules/ordering/application/ports/pickup-code-vault';
 import { SHIP_TO_CIPHER } from '../src/modules/ordering/application/ports/ship-to-cipher';
@@ -86,6 +87,7 @@ import {
   MemoryOrders,
   MemoryPickupCodes,
   MemoryRefundLimits,
+  MemoryPaymentWindows,
   MemoryShipToRetention,
   TEST_DELIVERY_ADDRESS,
   FakeAdminNoteCipher,
@@ -94,6 +96,16 @@ import {
   MemoryAdminNotes,
   OrderingAuditWriter,
 } from './support/ordering-fakes';
+import {
+  FakeInvoicePartiesCipher,
+  MemoryAdjustmentNotes,
+  MemoryInvoices,
+} from './support/invoicing-fakes';
+import { ADJUSTMENT_NOTE_REPOSITORY } from '../src/modules/ordering/application/ports/adjustment-notes';
+import {
+  INVOICE_PARTIES_CIPHER,
+  INVOICE_REPOSITORY,
+} from '../src/modules/ordering/application/ports/invoicing';
 import { FakeUnitOfWork } from './support/pricing-fakes';
 import { STORE_PROFILE_REPOSITORY } from '../src/modules/sellers/application/ports/store-profile.repository';
 import { InMemoryStoreProfiles } from '../src/modules/sellers/application/testing/in-memory-store-profiles';
@@ -210,7 +222,6 @@ it('maps every refusal code of the ordering use cases to its exact status', () =
     'ordering.refund-limit-unset': 409,
     'ordering.refund-limit-not-found': 404,
     'ordering.document-not-available': 409,
-    'ordering.invoice-numbering-unavailable': 503,
     'batch.too-large': 413,
     'saved-filter.not-found': 404,
     'saved-filter.name-taken': 409,
@@ -256,9 +267,12 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
   let wallet: FakeOrderWallet;
   let pickupCodes: MemoryPickupCodes;
   let notes: MemoryAdminNotes;
+  let invoices: MemoryInvoices;
+  let refundNotes: MemoryAdjustmentNotes;
   let pickupVault: FakePickupVault;
   let refundLimits: MemoryRefundLimits;
   let shipToRetention: MemoryShipToRetention;
+  let paymentWindows: MemoryPaymentWindows;
   /** The admin Shipments list's rows, served in memory (the SQL is in the db spec). */
   let shipmentRows: ShipmentListRecord[];
   /** The admin Delivery costs list's rows, served in memory (the SQL is in the db spec). */
@@ -305,9 +319,12 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
     wallet = new FakeOrderWallet();
     pickupCodes = new MemoryPickupCodes();
     notes = new MemoryAdminNotes();
+    invoices = new MemoryInvoices();
+    refundNotes = new MemoryAdjustmentNotes(invoices);
     pickupVault = new FakePickupVault();
     refundLimits = new MemoryRefundLimits();
     shipToRetention = new MemoryShipToRetention();
+    paymentWindows = new MemoryPaymentWindows();
     shipmentRows = [];
     deliveryCostRows = [];
     documentRows = [];
@@ -409,6 +426,12 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
           .useValue(current(() => customers))
           .overrideProvider(SHIP_TO_CIPHER)
           .useValue(current(() => ports.shipToCipher))
+          .overrideProvider(INVOICE_REPOSITORY)
+          .useValue(current(() => invoices))
+          .overrideProvider(ADJUSTMENT_NOTE_REPOSITORY)
+          .useValue(current(() => refundNotes))
+          .overrideProvider(INVOICE_PARTIES_CIPHER)
+          .useValue(new FakeInvoicePartiesCipher())
           .overrideProvider(ADMIN_ORDER_NOTE_REPOSITORY)
           .useValue(current(() => notes))
           .overrideProvider(ADMIN_NOTE_CIPHER)
@@ -423,6 +446,8 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
           .useValue(current(() => refundLimits.repository))
           .overrideProvider(SHIP_TO_RETENTION_REPOSITORY)
           .useValue(current(() => shipToRetention))
+          .overrideProvider(PAYMENT_WINDOW_REPOSITORY)
+          .useValue(current(() => paymentWindows))
           .overrideProvider(SHIPPING_FACADE)
           .useValue(current(() => shipping))
           .overrideProvider(TAX_FACADE)
@@ -497,6 +522,72 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
     return session(accountId, 'customer', n);
   };
   /** Checkout as the buyer's page sends it: the card payment, with a test ConfirmationToken. */
+  /** The tax adviser's example: goods of 33.00, of which the platform paid 8.00. */
+  async function issueInvoiceOf(orderId: string): Promise<void> {
+    const [seller] = orders.rows.get(orderId)!.sellerOrders;
+    const line = {
+      orderLineId: id<'OrderLine'>(0x9001),
+      position: 1,
+      productName: 'Olive oil',
+      variantLabel: null,
+      quantity: 1,
+      unit: 3300n,
+      amount: 3300n,
+      discount: 0n,
+      taxInclusive: true,
+      taxRateBps: 1000,
+      tax: 300n,
+      gross: 3300n,
+      platformPaid: 800n,
+    };
+    const invoiceId = id<'Invoice'>(0x9000);
+    invoices.rows.push({
+      id: invoiceId,
+      orderId: orderId as Id<'Order'>,
+      sellerOrderId: seller!.id,
+      sellerId: seller!.sellerId,
+      kind: 'tax-document',
+      sequenceNumber: 1n,
+      documentNumber: 'INV-000001',
+      issuedAt: START,
+      issuedOn: Temporal.PlainDate.from('2026-12-28'),
+      zone: 'Australia/Brisbane',
+      currency,
+      orderTotal: 100_000n,
+      buyerNamedFrom: 100_000n,
+      partiesSealed: await new FakeInvoicePartiesCipher().seal(marketOf(), invoiceId, {
+        seller: {
+          legalName: 'Al Noor Pty Ltd',
+          storeName: 'Al Noor',
+          taxNumber: { scheme: 'abn', number: '51 824 753 556' },
+        },
+        buyerName: 'Maryam Rahimi',
+      }),
+      lines: [line],
+      gross: 3300n,
+      tax: 300n,
+      platformPaid: 800n,
+    });
+    refundNotes.rows.push({
+      id: id<'AdjustmentNote'>(0x9100),
+      invoiceId,
+      refundId: id<'Refund'>(0x9200),
+      sellerOrderId: seller!.id,
+      sellerId: seller!.sellerId,
+      sequenceNumber: 1n,
+      documentNumber: 'ADJ-000001',
+      issuedAt: START,
+      issuedOn: Temporal.PlainDate.from('2026-12-29'),
+      zone: 'Australia/Brisbane',
+      lines: [
+        { orderLineId: line.orderLineId, quantity: 1, gross: 3300n, tax: 300n, platformPaid: 800n },
+      ],
+      gross: 3300n,
+      tax: 300n,
+      platformPaid: 800n,
+      delivery: 990n,
+    });
+  }
   const checkout = (headers: Record<string, string>, body: unknown = { addressId: ADDRESS }) =>
     http()
       .post('/orders/pay')
@@ -1673,6 +1764,50 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
       expect(foreign.body).toMatchObject({ code: 'ordering.order-not-found' });
     });
 
+    it('gives a customer the invoices of their own order only', async () => {
+      const mine = customer();
+      const theirs = customer(OTHER_CUSTOMER, 2);
+      const orderId = body(await checkout(mine)).orderId;
+      const get = (headers: Record<string, string>, of: string = orderId) =>
+        http().get(`/orders/${of}/invoices`).set({ 'x-market-id': code, cookie: headers.cookie! });
+      expect((await get(mine)).body).toEqual({ invoices: [] });
+      await issueInvoiceOf(orderId);
+
+      const read = await get(mine);
+      expect(read.status).toBe(200);
+      expect(read.headers['cache-control']).toBe('no-store');
+      expect(read.body).toMatchObject({
+        invoices: [
+          {
+            kind: 'tax-document',
+            documentNumber: 'INV-000001',
+            orderId,
+            issuedOn: '2026-12-28',
+            seller: { legalName: 'Al Noor Pty Ltd', taxNumber: { scheme: 'abn' } },
+            buyer: { state: 'named', name: 'Maryam Rahimi' },
+            total: { amount: '3300', currency },
+            platformPaid: { amount: '800', currency },
+            buyerPaid: { amount: '2500', currency },
+            notes: [
+              {
+                documentNumber: 'ADJ-000001',
+                issuedOn: '2026-12-29',
+                lines: [{ position: 1, tax: { amount: '300', currency } }],
+                total: { amount: '3300', currency },
+                buyerRefunded: { amount: '2500', currency },
+                delivery: { amount: '990', currency },
+              },
+            ],
+          },
+        ],
+      });
+      expect((await get(theirs)).status).toBe(404);
+      expect((await get(mine, 'x')).status).toBe(400);
+      const nobody = await http().get(`/orders/${orderId}/invoices`).set({ 'x-market-id': code });
+      expect(nobody.status).toBe(401);
+      expect(JSON.stringify(logLines)).not.toMatch(/Maryam|Al Noor Pty/);
+    });
+
     it('needs a session', async () => {
       expect((await http().get('/orders').set({ 'x-market-id': code })).status).toBe(401);
       const document = await http()
@@ -2109,6 +2244,7 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
         total: money(3850n, currency),
         tax: money(350n, currency),
         shipping: money(550n, currency),
+        documentNumber: null,
         refundId: null,
         refundReason: null,
       });
@@ -2589,6 +2725,48 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
       expect(noKey.status).toBe(403);
     });
 
+    it('gives a role with ordering.order.view the invoices of an order, and no other role', async () => {
+      await seedAdmins();
+      const ORDERS_ONLY = id<'Account'>(0xa00b);
+      const ordersOnlyRole = id<'Role'>(0xc0f3);
+      fakes.seedRole({
+        id: ordersOnlyRole,
+        marketId: code as AccountState['marketId'],
+        scope: 'platform',
+        kind: 'custom',
+        seedCode: null,
+        seedVersion: null,
+        sellerId: null,
+        name: 'Orders, no customers',
+        permissionKeys: ['ordering.order.view'],
+        version: 1,
+        createdAt: START,
+      });
+      seedAccount(ORDERS_ONLY, 'admin', 'admin11');
+      fakes.seedAssignment({
+        id: id<'RoleAssignment'>(0xe00b),
+        marketId: code as AccountState['marketId'],
+        accountId: ORDERS_ONLY,
+        roleId: ordersOnlyRole,
+        assignedByAccountId: null,
+        assignedAt: START,
+        version: 1,
+      });
+      const orderId = body(await checkout(customer())).orderId;
+      await issueInvoiceOf(orderId);
+      const route = `/ordering/admin/orders/${orderId}/invoices`;
+      const paid = await http().get(route).set(adminHeaders(ORDERS_ONLY, 34));
+      expect(paid.status).toBe(200);
+      // This role cannot see customers.
+      expect(paid.body).toMatchObject({
+        invoices: [{ documentNumber: 'INV-000001', buyer: { state: 'withheld', name: null } }],
+      });
+      expect(JSON.stringify(paid.body)).not.toContain('Maryam');
+      expect((await http().get(route).set(adminHeaders(NO_KEY, 35))).status).toBe(403);
+      const unknown = `/ordering/admin/orders/${id<'Order'>(0xbeef)}/invoices`;
+      expect((await http().get(unknown).set(adminHeaders(VIEWER, 36))).status).toBe(404);
+    });
+
     it('pages a customer’s refunds for ordering.order.view with customers.customers.view, and keeps the export behind the customers export key (phase 2b)', async () => {
       await seedAdmins();
       // A customer-page reader: the order view key and customers' view key (Viewer lacks the latter).
@@ -3036,6 +3214,60 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
             typeof l.correlationId === 'string',
         ),
       ).toBe(true);
+    });
+
+    it('lets only an admin with ordering.payment-window.manage and a code for the change set the payment time limit', async () => {
+      await seedStepUpAdmin();
+      const ACTION = 'ordering.payment-window.change';
+      const base = '/ordering/admin/payment-window';
+      const body = { minutes: 45, reason: 'Bank checks take longer', expectedVersion: 0 };
+      const prove = (n: number, subject: string) => {
+        const key = `${code}|${id<'Session'>(0xf100 + n)}|${ACTION}`;
+        fakes.stepUpProofs.set(key, clock.now());
+        fakes.stepUpSubjects.set(key, subject);
+      };
+      const put = (admin: Id<'Account'>, n: number, change: object = {}) =>
+        http()
+          .put(base)
+          .set(writer(admin, n))
+          .send({ ...body, ...change });
+
+      const initial = await http().get(base).set(adminHeaders(REFUNDER, 80));
+      const noCode = await put(REFUNDER, 81);
+      prove(82, '20:0');
+      const otherChange = await put(REFUNDER, 82);
+      prove(83, '45:0');
+      const saved = await put(REFUNDER, 83);
+      const stale = await put(REFUNDER, 84, { minutes: 20 });
+      const tooLong = await put(REFUNDER, 85, { minutes: 61, expectedVersion: 1 });
+      const stray = await put(REFUNDER, 86, { expectedVersion: 1, payBy: 'later' });
+      const viewer = await put(VIEWER, 87, { minutes: 20, expectedVersion: 1 });
+      const viewerRead = await http().get(base).set(adminHeaders(VIEWER, 88));
+
+      expect(initial.headers['cache-control']).toBe('no-store');
+      expect(initial.body).toEqual({
+        minutes: 30,
+        version: 0,
+        minMinutes: 10,
+        maxMinutes: 60,
+        reason: null,
+        stockHoldMinutes: expect.any(Number) as number,
+        lastChanged: null,
+      });
+      for (const refused of [noCode, otherChange]) {
+        expect(refused.body).toEqual({
+          statusCode: 403,
+          code: 'second-factor.required',
+          details: { actionKey: ACTION },
+        });
+      }
+      expect(saved.status).toBe(200);
+      expect(saved.body).toMatchObject({ minutes: 45, version: 1, reason: body.reason });
+      expect(stale.body).toEqual({ statusCode: 409, code: 'conflict.retry' });
+      expect([tooLong.status, stray.status, viewer.status]).toEqual([400, 400, 403]);
+      // A protected key: no default role reads it.
+      expect(viewerRead.status).toBe(403);
+      expect(audit.rows.map((r) => r.action)).toEqual(['ordering.payment-window.changed']);
     });
 
     it('answers a stale expectedVersion with 409 conflict.retry and months 0 with 400, saving nothing', async () => {

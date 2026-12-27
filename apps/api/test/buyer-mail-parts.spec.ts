@@ -19,6 +19,7 @@ import {
   orderRefundedMail,
   orderShippedMail,
 } from '../src/modules/notifications/application/customer-order-mail';
+import { termsChangeMail } from '../src/modules/notifications/application/terms-change-mail';
 import { pointsChangeMail } from '../src/modules/notifications/application/points-change-mail';
 import { creditSettledMail } from '../src/modules/notifications/application/credit-settled-mail';
 import { pointsEndingMail } from '../src/modules/notifications/application/points-ending-mail';
@@ -271,6 +272,13 @@ function mails(texts?: Record<string, string>): Readonly<Record<string, TypedMai
     'credit-settled:promo-only': creditSettled(null, translated),
     'points-ending': pointsEnding(12, translated),
     'points-ending:one-month': pointsEnding(1, translated),
+    'terms-change': termsChangeMail({
+      appliesFrom: Temporal.PlainDate.from('2027-02-26'),
+      termsUrl: `${SITE}/terms`,
+      locale: 'en-AU',
+      translated,
+      edited: NO_EDITED_TEXTS,
+    }),
   };
 }
 

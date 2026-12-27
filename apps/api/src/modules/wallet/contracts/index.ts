@@ -69,6 +69,13 @@ export {
   type WalletReportingFacade,
 } from './wallet-reporting.facade';
 export {
+  WALLET_MONEY_CHECK_FACADE,
+  type CreditBookCheck,
+  type CreditBookMismatch,
+  type CreditBooksReport,
+  type WalletMoneyCheckFacade,
+} from './wallet-money-check.facade';
+export {
   WALLET_SETTLEMENT_FACADE,
   type SettledCreditView,
   type WalletSettlementFacade,

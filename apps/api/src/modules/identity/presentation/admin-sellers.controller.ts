@@ -55,6 +55,7 @@ import {
   SELLER_LIST_FILTERS,
   type SellerListPage,
 } from '../application/use-cases/list-seller-accounts.use-case';
+import { AllowSellerReapply } from '../application/use-cases/allow-seller-reapply.use-case';
 import { ReinstateSellerAccess } from '../application/use-cases/reinstate-seller-access.use-case';
 import {
   ResendSellerInvitation,
@@ -74,6 +75,8 @@ import {
   AdminSellerListPageView,
   AdminSellerListSellerRowView,
   AdminSellerOwnerReadView,
+  AdminSellerReapplyAllowed,
+  AdminSellerReapplyRequest,
   AdminSellerReasonRequest,
   AdminSellerSecondFactorResetRequested,
 } from './admin-sellers.dto';
@@ -244,6 +247,7 @@ export class AdminSellersController {
     private readonly listSellerAccounts: ListSellerAccounts,
     private readonly startOwnerSecondFactorReset: StartSellerOwnerSecondFactorReset,
     private readonly sellerOwnerRead: AdminSellerOwnerRead,
+    private readonly allowSellerReapply: AllowSellerReapply,
   ) {}
 
   @Get('sellers/:sellerId/owner')
@@ -253,7 +257,9 @@ export class AdminSellersController {
     description:
       "Needs identity.seller-access.view. The owner's name, masked address, address confirmed, " +
       'last sign-in and two-step sign-in on or off; the pending owner invitation (masked) while ' +
-      'there is no owner; the suspensions and reinstatements (kind, when, who; never a reason). ' +
+      'there is no owner; the suspensions and reinstatements (kind, when, who; never a reason); ' +
+      'the extra applications that were allowed (when, who, and the internal note in clear, for ' +
+      'every holder of the key). ' +
       '`reveal=true` answers the address in clear and writes one audit row in the same unit; ' +
       'without it nothing is audited. Never cached.',
   })
@@ -407,6 +413,58 @@ export class AdminSellersController {
       this.reinstateSellerAccess.execute(context, { sellerId }),
     );
     return this.settle('identity.admin-reinstate-seller', context, outcome);
+  }
+
+  @Post('sellers/:sellerId/allow-reapply')
+  @HttpCode(200)
+  @ReadsSession()
+  @ApiOperation({
+    summary: 'Allow a refused seller one more application',
+    description:
+      'Needs identity.seller-access.approve. Only a rejected seller with no re-application left. ' +
+      'The seller stays rejected until its owner submits again; the owner is mailed. The reason ' +
+      'is an internal note, stored encrypted.',
+  })
+  @ApiParam(SELLER_PARAM)
+  @ApiHeader(CSRF)
+  @ApiBody({ type: AdminSellerReapplyRequest })
+  @ApiOkResponse({ type: AdminSellerReapplyAllowed })
+  @ApiBadRequestResponse({
+    type: ApiErrorBody,
+    description:
+      'seller-access.reason-required, or validation.failed (details.fields; the reason with ' +
+      'code length or characters)',
+  })
+  @ApiUnauthorizedResponse({ type: ApiErrorBody, description: UNAUTHORIZED })
+  @ApiForbiddenResponse({ type: ApiErrorBody, description: 'access.denied or request.csrf' })
+  @ApiNotFoundResponse({ type: ApiErrorBody, description: 'seller.unknown' })
+  @ApiConflictResponse({
+    type: ApiErrorBody,
+    description:
+      'seller-access.wrong-state (not rejected, or it may still apply again), conflict.stale or ' +
+      'conflict.retry',
+  })
+  @ApiUnsupportedMediaTypeResponse({ type: ApiErrorBody, description: 'Not application/json' })
+  @ApiServiceUnavailableResponse({ type: ApiErrorBody, description: 'access.unavailable' })
+  async allowReapply(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Param('sellerId') rawSellerId: string,
+    @Body() body: unknown,
+  ): Promise<AdminSellerReapplyAllowed> {
+    let outcome: AdminSellerReapplyAllowed | HttpException;
+    const sellerId = pathId<'Seller'>(rawSellerId, 'seller.unknown');
+    const input = adminBody(request, body, ['reason'] as const);
+    if (sellerId instanceof HttpException) outcome = sellerId;
+    else if (input instanceof HttpException) outcome = input;
+    else {
+      const result = await this.allowSellerReapply.execute(context, {
+        sellerId,
+        reason: input.reason,
+      });
+      outcome = result.ok ? { ...result.value } : refusal(result.error);
+    }
+    return this.settle('identity.admin-allow-seller-reapply', context, outcome);
   }
 
   @Post('sellers/:sellerId/second-factor/reset')
@@ -760,6 +818,11 @@ function ownerReadView(value: AdminSellerOwnerView): AdminSellerOwnerReadView {
                   : { kind: 'system', displayName: null },
             })),
           },
+    reapplyAllowances:
+      value.reapplyAllowances?.map((entry) => ({
+        ...entry,
+        allowedAt: entry.allowedAt.toString(),
+      })) ?? null,
   };
 }
 

@@ -35,7 +35,7 @@ const { chromium } = process.env.PLAYWRIGHT_PATH
 const browser = await chromium.launch();
 for (const scheme of ['light', 'dark']) {
   for (const width of [1280, 375]) {
-    for (const scenario of ['masked', 'shown', 'no-owner']) {
+    for (const scenario of ['masked', 'shown', 'no-owner', 'allowed']) {
       const ctx = await browser.newContext({
         viewport: { width, height: 800 },
         colorScheme: scheme,

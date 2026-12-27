@@ -281,7 +281,57 @@ export const PayoutAlert = defineSecurityEvent({
       'transfer-unmatched',
       'part-waiting',
       'run-failed',
+      'terms-unavailable',
       'reconcile-failed',
+      // A transfer arrived after its payout was given up as not sent (accounting 1.2).
+      'transfer-after-abandon',
+      // Payouts kept back more than the seller owes: the platform owes the seller money.
+      'seller-owed',
+    ] as const),
+  },
+});
+
+/**
+ * Payouts that are ready wait for the platform's own money at Stripe (accounting 1.1): the balance
+ * does not cover them, or it could not be read and nothing is sent. About the platform and no one
+ * seller; the amounts are on the admin's Payouts page.
+ */
+export const PayoutFundingAlert = defineSecurityEvent({
+  type: 'commission-payouts.payout.funding-alert',
+  severity: 's2',
+  targetType: null,
+  ip: false,
+  payload: { reason: eventField.enumOf(['balance-short', 'balance-unreadable'] as const) },
+});
+
+/**
+ * A nightly comparison of our books with Stripe needs a person (accounting 1.3): it found a new
+ * difference, could not run, left a day without an answer for a month, found more differences than
+ * it keeps, or found so many sellers with a wrong transfer that the fault is probably not theirs.
+ * The check and a code only: what differs is on the Money checks page.
+ */
+export const MoneyCheckAlert = defineSecurityEvent({
+  type: 'commission-payouts.money-check.alert',
+  severity: 's2',
+  targetType: null,
+  ip: false,
+  payload: {
+    check: eventField.enumOf([
+      'seller-transfers',
+      'buyer-payments',
+      'refunds',
+      'stripe-fees',
+      'seller-ledger',
+      'store-credit',
+      'commission-rewards',
+    ] as const),
+    reason: eventField.enumOf([
+      'difference',
+      'not-run',
+      'day-missed',
+      'truncated',
+      'many-sellers',
+      'not-stored',
     ] as const),
   },
 });
@@ -343,6 +393,8 @@ export const RECORDED_SECURITY_EVENTS: ReadonlyMap<string, SecurityEventDefiniti
       LiveCheckFailed,
       DisputeOrderMismatch,
       PayoutAlert,
+      PayoutFundingAlert,
+      MoneyCheckAlert,
       CarrierWebhookSignatureFailed,
       AdminBulkPiiReveal,
     ] as readonly SecurityEventDefinition[]
@@ -386,6 +438,13 @@ export const AUDITED_SECURITY_ACTIONS: ReadonlyMap<string, SecuritySeverity> = n
   ['wallet.limit.requested', 's2'],
   ['wallet.limit.approved', 's2'],
   ['wallet.limit.cancelled', 's2'],
+  ['promotions.promotion-limit.change', 's3'],
+  ['promotions.promotion-limit.approve', 's3'],
+  ['promotions.promotion-limit.cancel', 's3'],
+  ['shipping.delivery-limit.change', 's3'],
+  ['shipping.delivery-limit.cancel', 's3'],
+  ['sellers.minimum-order-limit.change', 's3'],
+  ['sellers.minimum-order-limit.cancel', 's3'],
   ['tax.adviser-answer.record', 's2'],
   ['tax.adviser-answer.withdraw', 's2'],
   ['tax.own-registration.record', 's2'],
@@ -405,6 +464,10 @@ export const AUDITED_SECURITY_ACTIONS: ReadonlyMap<string, SecuritySeverity> = n
   ['commission-payouts.market-commission.schedule', 's2'],
   ['commission-payouts.market-commission.cancel', 's2'],
   ['commission-payouts.market-commission.start', 's2'],
+  ['commission-payouts.seller-setting.schedule', 's2'],
+  ['commission-payouts.seller-setting.cancel', 's2'],
+  ['commission-payouts.seller-setting.start', 's2'],
+  ['commission-payouts.seller-setting.reverted', 's2'],
   ['commission-payouts.commission-rate.set', 's3'],
   ['commission-payouts.commission-rate.clear', 's3'],
   ['ordering.refund.requested', 's3'],

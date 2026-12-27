@@ -3,6 +3,7 @@
 import { ListColumnsPanel } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import {
+  CONFIRMATION_COLUMNS,
   CREDIT_NOTE_COLUMNS,
   DEFAULT_COLUMNS,
   OPTIONAL_COLUMNS,
@@ -12,7 +13,7 @@ import {
 
 /**
  * The column picker: Order is always shown, the rest can be hidden, shown and moved. The columns
- * that exist for credit notes only say so in the picker and are skipped on the other tab.
+ * that exist for one tab only say so in the picker and are skipped on the other tab.
  */
 export function InvoicesColumnsPanel({
   columns,
@@ -28,7 +29,9 @@ export function InvoicesColumnsPanel({
   const label = (column: OptionalColumn) =>
     CREDIT_NOTE_COLUMNS.includes(column)
       ? t('col-credit-only', { column: t(`col.${column}`) })
-      : t(`col.${column}`);
+      : CONFIRMATION_COLUMNS.includes(column)
+        ? t('col-confirmation-only', { column: t(`col.${column}`) })
+        : t(`col.${column}`);
   return (
     <ListColumnsPanel
       columns={columns}

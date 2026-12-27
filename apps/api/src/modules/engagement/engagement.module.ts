@@ -6,6 +6,8 @@ import { PersistenceModule } from '../../platform/persistence/persistence.module
 import { CLOCK } from '../../platform/clock/clock.module';
 import { ID_GENERATOR } from '../../platform/ids/ids.module';
 import { registerJobsFrom } from '../../platform/scheduler/job-registry';
+import { RETENTION_PERIODS } from '../../platform/retention/retention-periods';
+import { engagementRetentionCountersProvider } from './infrastructure/engagement-retention-counters';
 import { UNIT_OF_WORK } from '../../platform/unit-of-work/unit-of-work';
 import { SellersModule } from '../sellers';
 import { POPUP_STATS, StorefrontModule, type PopupStatsRegistry } from '../storefront';
@@ -102,6 +104,7 @@ const PORTS: readonly [keyof EngagementDependencies, InjectionToken][] = [
   ['outbox', OUTBOX_WRITER],
   ['ids', ID_GENERATOR],
   ['clock', CLOCK],
+  ['retention', RETENTION_PERIODS],
 ];
 
 const BLOCK_PORTS: readonly [keyof BlockCountDependencies, InjectionToken][] = [
@@ -277,6 +280,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     SignUpStepsController,
   ],
   providers: [
+    engagementRetentionCountersProvider,
     PersistenceModule.outboxWriterFor('engagement'),
     registerEvents('engagement', ENGAGEMENT_EVENTS),
     ...engagementProviders,

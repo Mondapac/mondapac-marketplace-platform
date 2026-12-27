@@ -1,3 +1,4 @@
+import { FakeRetentionPeriods, TEST_RETENTION } from '../support/fake-retention-periods';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { Logger } from '@nestjs/common';
 import { ok, Temporal } from '@mondapac/shared-kernel';
@@ -169,6 +170,7 @@ describe('customer sign-in (database integration)', () => {
       links,
       challenges: new PrismaSignInChallengeRepository(db.service),
       invitations: new PrismaInvitationRepository(db.service),
+      retention: new FakeRetentionPeriods(),
       policy,
       clock,
     });
@@ -511,7 +513,7 @@ describe('customer sign-in (database integration)', () => {
                 ($1, 'default', 'sign-in.origin', $4, NULL, $3, 3, $5)`,
         [code, oldKey, old, blockedKey, new Date(now.add({ hours: 1 }).epochMilliseconds)],
       );
-      const retention = policy.signInRecordRetentionDays(market);
+      const retention = TEST_RETENTION['sign-in-records'].days;
       const recordAt = (hoursAgo: number) =>
         new Date(now.subtract({ hours: hoursAgo }).epochMilliseconds);
       const oldRecord = randomUUID();

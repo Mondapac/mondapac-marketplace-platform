@@ -46,6 +46,7 @@ vi.mock('../../../../src/sellers/seller-header.tsx', () => ({
     storeUrl: string | null;
     canResetOwner: boolean;
     canSuspend: boolean;
+    canAllowReapply: boolean;
     canSeeOrders: boolean;
     canRecalculate: boolean;
   }) => (
@@ -54,6 +55,7 @@ vi.mock('../../../../src/sellers/seller-header.tsx', () => ({
       data-store-url={String(props.storeUrl)}
       data-can-reset={String(props.canResetOwner)}
       data-can-suspend={String(props.canSuspend)}
+      data-can-allow-reapply={String(props.canAllowReapply)}
       data-can-orders={String(props.canSeeOrders)}
       data-can-recalculate={String(props.canRecalculate)}
     >
@@ -152,10 +154,8 @@ vi.mock('../../../../src/server/config.ts', () => ({
 }));
 vi.mock('../../../../src/server/bff.ts', () => ({ panelHostFor: () => ({ marketId: 'AU' }) }));
 vi.mock('../../../../src/payouts/terms-card.tsx', () => ({
-  PayoutTermsCard: ({ currency, canEdit }: { currency: string | null; canEdit: boolean }) => (
-    <section data-currency={String(currency)} data-can-edit={String(canEdit)}>
-      payout terms card
-    </section>
+  PayoutTermsCard: ({ canEdit }: { canEdit: boolean }) => (
+    <section data-can-edit={String(canEdit)}>payout terms card</section>
   ),
 }));
 vi.mock('../../../../src/payouts/holds-card.tsx', () => ({
@@ -498,7 +498,7 @@ describe('admin seller page: payout terms and holds', () => {
     expect(paths.some((path) => path.includes('payout-holds'))).toBe(false);
   });
 
-  it('shows the terms to a holder of the view key, with the ledger currency, and whether they may edit', async () => {
+  it('shows the terms to a holder of the view key, and whether they may edit', async () => {
     mocks.session.mockResolvedValue({
       kind: 'ok',
       session: session([
@@ -509,7 +509,6 @@ describe('admin seller page: payout terms and holds', () => {
     });
     const { container } = await show('money');
     expect(screen.getByText('payout terms card')).toBeTruthy();
-    expect(container.querySelector('[data-currency]')?.getAttribute('data-currency')).toBe('AUD');
     expect(container.querySelector('[data-can-edit]')?.getAttribute('data-can-edit')).toBe('false');
   });
 
@@ -714,6 +713,29 @@ describe('admin seller page: tabs', () => {
     expect(overview.getAttribute('data-store-url')).toBe('https://shop.example.test/s/cedar-lane');
     expect(mocks.get).toHaveBeenCalledWith(`sellers/admin/${SELLER}/progress`);
   });
+
+  it.each([
+    [false, true, 'true'],
+    [true, true, 'false'],
+    [null, true, 'false'],
+    [false, false, 'false'],
+  ])(
+    'offers one more application: may apply again %s, may decide %s: %s',
+    async (mayApplyAgain, decides, offered) => {
+      mocks.get.mockResolvedValue({
+        kind: 'ok',
+        body: { ...READ, access: 'rejected', mayApplyAgain },
+      });
+      mocks.session.mockResolvedValue({
+        kind: 'ok',
+        session: session([...keys, ...(decides ? ['identity.seller-access.approve'] : [])]),
+      });
+      await show();
+      expect(document.querySelector('header')?.getAttribute('data-can-allow-reapply')).toBe(
+        offered,
+      );
+    },
+  );
 
   it('reads no progress for a role without the list key, and the Overview then has none', async () => {
     mocks.session.mockResolvedValue({

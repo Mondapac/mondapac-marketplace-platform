@@ -10,14 +10,17 @@ import {
   settlePart,
   type OrderGift,
 } from '../../src/modules/loyalty/application/points-ledger';
+import type { ShopGift } from '../../src/modules/loyalty/application/shop-points';
 import { GiveInvitePoints } from '../../src/modules/loyalty/application/use-cases/give-invite-points.use-case';
 import { ForgetPointsBuyer } from '../../src/modules/loyalty/application/use-cases/forget-points-buyer.use-case';
 import type { DuePart } from '../../src/modules/loyalty/application/ports/points.repository';
 import { endPoints, type PartFacts } from '../../src/modules/loyalty/domain/ledger';
+import type { ShopPointsTerms } from '../../src/modules/loyalty/domain/shop-points';
 import { PrismaActivityRepository } from '../../src/modules/loyalty/infrastructure/prisma-activity.repository';
 import { PrismaCorrectionsRepository } from '../../src/modules/loyalty/infrastructure/prisma-corrections.repository';
 import { PrismaPointsRepository } from '../../src/modules/loyalty/infrastructure/prisma-points.repository';
 import { PrismaRedemptionRepository } from '../../src/modules/loyalty/infrastructure/prisma-redemption.repository';
+import { PrismaShopPointsRepository } from '../../src/modules/loyalty/infrastructure/prisma-shop-points.repository';
 import { createUseCaseGate } from '../../src/platform/authz/use-case-gate';
 import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
 import { loadMarketConfigs } from '../../src/platform/market-config/market-config';
@@ -91,6 +94,39 @@ describe.each(TEST_MARKETS)('the points ledger in market %s (database)', (code) 
       { sellerId: next<'Seller'>(), sellerOrderId: next<'SellerOrder'>(), goods: 8000n, points },
     ],
   });
+  /** What a shop gives, saved. */
+  const shopTerms = async (over: Partial<ShopPointsTerms> = {}): Promise<ShopPointsTerms> => {
+    const terms: ShopPointsTerms = {
+      sellerId: next<'Seller'>(),
+      version: 1,
+      perMajor: 2,
+      productIds: null,
+      pricePer100: 150n,
+      currency,
+      setAt: T0,
+      setBy: next<'Account'>(),
+      ...over,
+    };
+    await db.unitOfWork.run(market, async () => ok(await deps.shopPoints.addTerms(market, terms)));
+    return terms;
+  };
+  /** 160 extra points on the first part of an order. */
+  const extra = (order: OrderGift, terms: ShopPointsTerms): ShopGift => ({
+    sellerOrderId: order.parts[0]!.sellerOrderId,
+    orderId: order.orderId,
+    accountId: order.accountId,
+    sellerId: terms.sellerId,
+    termsVersion: terms.version,
+    offerIds: null,
+    goods: 8000n,
+    given: 160n,
+    reversed: 0n,
+    state: 'WAITING',
+    pricePer100: terms.pricePer100,
+    currency,
+    taxRateBps: 1000,
+    settledAt: null,
+  });
   const erase = (accountId: Id<'Account'>, target = market) =>
     forget.execute(testCallContext(target, 'system'), { accountId });
   const account = async (accountId: string, marketId: string = code) => {
@@ -146,7 +182,8 @@ describe.each(TEST_MARKETS)('the points ledger in market %s (database)', (code) 
     await sql.connect();
     const points = new PrismaPointsRepository(db.service, ids);
     const activities = new PrismaActivityRepository(db.service);
-    deps = { unitOfWork: db.unitOfWork, points, activities, ids, clock };
+    const shopPoints = new PrismaShopPointsRepository(db.service);
+    deps = { unitOfWork: db.unitOfWork, points, activities, shopPoints, ids, clock };
     const redemptions = new PrismaRedemptionRepository(db.service);
     const corrections = new PrismaCorrectionsRepository(db.service);
     forget = new ForgetPointsBuyer(gate, { ...deps, redemptions, corrections });
@@ -328,6 +365,86 @@ describe.each(TEST_MARKETS)('the points ledger in market %s (database)', (code) 
       ['REVERSAL', '0/-160'],
       ['EXPIRY', '0/160'],
     ]);
+  });
+
+  it('takes what a shop gave when the order was placed, each shop its newest version', async () => {
+    const sellerId = next<'Seller'>();
+    const product = next<'Product'>();
+    await shopTerms({ sellerId, perMajor: 1 });
+    await shopTerms({ sellerId, version: 2, productIds: [product], setAt: T0.add({ hours: 2 }) });
+    const at = async (instant: Temporal.Instant, target = market) => {
+      const read = await db.unitOfWork.run(target, async () =>
+        ok(await deps.shopPoints.termsAt(target, [sellerId, next<'Seller'>()], instant)),
+      );
+      return read.ok && read.value.map(({ version, productIds }) => [version, productIds]);
+    };
+    expect(await at(T0.subtract({ seconds: 1 }))).toEqual([]);
+    expect(await at(T0.add({ hours: 1 }))).toEqual([[1, null]]);
+    expect(await at(T0.add({ hours: 2 }))).toEqual([[2, [product]]]);
+    expect(await at(T0.add({ hours: 2 }), other)).toEqual([]);
+    // Two saves of the same version at once: one of them is told.
+    const third = { ...(await shopTerms()), sellerId, version: 3 };
+    const save = () =>
+      db.unitOfWork.run(market, async () => ok(await deps.shopPoints.addTerms(market, third)));
+    expect((await Promise.all([save(), save()])).map((saved) => saved.ok && saved.value)).toEqual(
+      expect.arrayContaining([true, false]),
+    );
+  });
+
+  it('gives the extra points of a shop with the order, and charges it once when they are final', async () => {
+    const placed = gift(one());
+    const terms = await shopTerms();
+    const order = { ...placed, shops: [extra(placed, terms)] };
+    const { sellerOrderId } = placed.parts[0]!;
+    await Promise.all([1, 2, 3].map(() => giveForOrder(deps, market, order)));
+    expect(await account(placed.accountId)).toMatchObject({ pending: '320', available: '0' });
+    const settle = (refundedGoods: bigint) =>
+      Promise.all(
+        [1, 2].map(() =>
+          settlePart(deps, market, sellerOrderId, facts({ refundedGoods, final: true })),
+        ),
+      );
+    await settle(4000n);
+    expect(await account(placed.accountId)).toMatchObject({ pending: '0', available: '160' });
+    await settle(8000n);
+    expect(await account(placed.accountId)).toMatchObject({ pending: '0', available: '0' });
+    const open = async (target = market) => {
+      const read = await db.unitOfWork.run(target, async () =>
+        ok(await deps.shopPoints.openCharges(target, sellerOrderId, null, 10)),
+      );
+      return read.ok ? read.value : [];
+    };
+    const charges = await open();
+    // 80 and then 0 points, at 150 for 100.
+    // Written at one and the same moment here, so in either order.
+    expect(charges.map(({ charge }) => [charge.kind, charge.points, charge.amount]).sort()).toEqual(
+      [
+        ['CHARGE', 80n, 120n],
+        ['RETURN', 80n, 120n],
+      ],
+    );
+    expect(charges[0]!.points).toMatchObject({ sellerId: terms.sellerId, taxRateBps: 1000 });
+    expect(await open(other)).toEqual([]);
+    await db.unitOfWork.run(market, async () => {
+      await deps.shopPoints.markPosted(market, charges[0]!.charge.id, T0);
+      return ok(undefined);
+    });
+    expect(await open()).toEqual([charges[1]]);
+  });
+
+  it('ends the extra points of an erased buyer, and charges the shop nothing for them', async () => {
+    const placed = gift(one());
+    await giveForOrder(deps, market, { ...placed, shops: [extra(placed, await shopTerms())] });
+    await erase(placed.accountId);
+    const { sellerOrderId } = placed.parts[0]!;
+    expect(await settlePart(deps, market, sellerOrderId, facts({ final: true }))).not.toBe('final');
+    const { rows } = await sql.query(
+      `SELECT state, (SELECT count(*)::int FROM loyalty.shop_charges c
+          WHERE c.market_id = p.market_id AND c.seller_order_id = p.seller_order_id) AS charges
+         FROM loyalty.shop_points p WHERE market_id = $1 AND seller_order_id = $2`,
+      [code, sellerOrderId],
+    );
+    expect(rows).toEqual([{ state: 'ENDED', charges: 0 }]);
   });
 
   it('keeps two orders of one buyer apart when they come at once', async () => {
@@ -644,6 +761,16 @@ describe.each(TEST_MARKETS)('the points ledger in market %s (database)', (code) 
       for (const table of ['activity_awards', 'activity_months']) {
         await refused(`DELETE FROM loyalty.${table}`, [], DENIED);
       }
+      const price = {
+        version: 1,
+        pricePer100: 100n,
+        currency,
+        setAt: T0,
+        setBy: next<'Account'>(),
+      };
+      const priced = () =>
+        db.unitOfWork.run(market, async () => ok(await deps.shopPoints.addPrice(market, price)));
+      expect([await priced(), await priced()]).toEqual([ok(true), ok(false)]);
       const owner = new Client({ connectionString: ownerTestDatabaseUrl() });
       await owner.connect();
       try {
@@ -848,6 +975,37 @@ describe.each(TEST_MARKETS)('the points ledger in market %s (database)', (code) 
       );
     });
 
+    it('extra points of a shop that say something else than their entries or charges', async () => {
+      const [placed, terms] = [gift(one()), await shopTerms()];
+      const given = { ...placed, shops: [extra(placed, terms)] };
+      await giveForOrder(deps, market, given);
+      const { sellerOrderId } = placed.parts[0]!;
+      const set = (columns: string): readonly [string, unknown[]] => [
+        `UPDATE loyalty.shop_points SET ${columns} WHERE market_id = $1 AND seller_order_id = $2`,
+        [code, sellerOrderId],
+      ];
+      const now = `'${T0.toString()}'`;
+      expect(await together(set('reversed = 1'))).toBe(CHECK);
+      expect(await together(set(`state = 'FINAL', settled_at = ${now}`))).toBe(CHECK);
+      expect(await together(set('given = 1'))).toBe(DENIED);
+      const charge = (amount: number, kind = 'CHARGE'): readonly [string, unknown[]] => [
+        `INSERT INTO loyalty.shop_charges (id, market_id, tenant_id, seller_order_id, kind, points,
+           amount_minor, created_at) VALUES ($1, $2, 'default', $3, $4, 1, $5, $6)`,
+        [ids.next(), code, sellerOrderId, kind, amount, T0.toString()],
+      ];
+      expect(await together(charge(1))).toBe(CHECK); // nothing is owed while they wait
+      await settlePart(deps, market, sellerOrderId, facts({ final: true }));
+      expect(await together(charge(1, 'RETURN'))).toBe(CHECK);
+      expect(await together(charge(1))).toBe(UNIQUE);
+      expect(await together(set(`state = 'WAITING', settled_at = NULL`))).toBe(RESTRICT);
+      const post = (at: string): readonly [string, unknown[]] => [
+        `UPDATE loyalty.shop_charges SET posted_at = ${at} WHERE market_id = $1 AND seller_order_id = $2`,
+        [code, sellerOrderId],
+      ];
+      expect(await together(post(now))).toBe('committed');
+      expect(await together(post('NULL'))).toBe(RESTRICT);
+    });
+
     it('any change of a closed account', async () => {
       const { accountId } = order;
       expect(await together(setAccount(accountId, `closed_at = '${T0.toString()}'`))).toBe(CHECK);
@@ -857,17 +1015,25 @@ describe.each(TEST_MARKETS)('the points ledger in market %s (database)', (code) 
     });
 
     it('a change or a removal of the ledger, by the application or by the owner of the tables', async () => {
-      const tables = ['program_versions', 'order_decisions', 'point_entries', 'point_corrections'];
+      const tables = [
+        'program_versions',
+        'order_decisions',
+        'point_entries',
+        'point_corrections',
+        'shop_prices',
+        'shop_terms',
+        'shop_charges',
+      ];
       for (const table of tables) {
         await refused(`UPDATE loyalty.${table} SET tenant_id = 'x'`, [], DENIED);
       }
-      for (const table of [...tables, 'accounts', 'order_points']) {
+      for (const table of [...tables, 'accounts', 'order_points', 'shop_points']) {
         await refused(`DELETE FROM loyalty.${table}`, [], DENIED);
       }
       const owner = new Client({ connectionString: ownerTestDatabaseUrl() });
       await owner.connect();
       try {
-        for (const table of [...tables, 'accounts', 'order_points']) {
+        for (const table of [...tables, 'accounts', 'order_points', 'shop_points']) {
           await expect(owner.query(`DELETE FROM loyalty.${table}`)).rejects.toMatchObject({
             code: RESTRICT,
           });

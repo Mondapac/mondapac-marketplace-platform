@@ -25,6 +25,10 @@ export const BRAND_PROPOSAL_REOPENED = 'seller.brand-proposal-reopened';
 // The Market's commission changes (ADR-0077): planned, cancelled or in force.
 export const COMMISSION_RATE_CHANGED = 'seller.commission-rate-changed';
 export const EXCLUSIVE_COMMISSION_CHANGED = 'seller.exclusive-commission-changed';
+/** One of the payout terms, of all sellers or of this one: the setting, its numbers and the day. */
+export const PAYOUT_SETTING_CHANGED = 'seller.payout-setting-changed';
+/** The deadline to contact us about a payment dispute is another for new disputes (`change`). */
+export const DISPUTE_DEADLINE_CHANGED = 'seller.dispute-deadline-changed';
 export const ACCESS_CHANGED = 'seller.access-changed';
 /** An admin approved or turned down the store's business activity change request. */
 export const ACTIVITY_REQUEST_DECIDED = 'seller.activity-request-decided';
@@ -123,6 +127,10 @@ export interface NoticeParams {
   readonly fromBps?: number;
   readonly toBps?: number;
   readonly startsOn?: number;
+  /** seller.payout-setting-changed: the setting and its numbers, as the API counts them. */
+  readonly setting?: string;
+  readonly from?: number;
+  readonly to?: number;
 }
 
 export interface Notice {

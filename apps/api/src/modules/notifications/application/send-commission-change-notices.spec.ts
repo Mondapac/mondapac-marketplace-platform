@@ -48,6 +48,7 @@ const id = <T extends string>(n: number): Id<T> => {
 const [ANNA, BEN, CARA] = [id<'Seller'>(1), id<'Seller'>(2), id<'Seller'>(3)];
 const FAILED = err({ code: 'notifications.commission-change-notices-failed' });
 const RATE: CommissionAnnouncement = {
+  ...{ sellerId: null, later: null, currency: 'AUD' },
   versionId: id<'MarketCommissionVersion'>(0x91),
   setting: 'general-rate',
   moment: 'scheduled',
@@ -113,6 +114,7 @@ describe.each(TEST_MARKETS)('what sellers of market %s hear about the commission
   let announced: CommissionAnnouncement[];
   let approved: Seller[];
   let ownRate: Seller[];
+  let asked: string[];
   let records: MemoryRecords;
   let notices: NewNotice[];
   let mails: MailMessage[];
@@ -125,6 +127,7 @@ describe.each(TEST_MARKETS)('what sellers of market %s hear about the commission
     announced = [RATE];
     approved = [ANNA, BEN, CARA];
     ownRate = [BEN];
+    asked = [];
     records = new MemoryRecords();
     notices = [];
     mails = [];
@@ -137,8 +140,12 @@ describe.each(TEST_MARKETS)('what sellers of market %s hear about the commission
       unitOfWork: new FakeUnitOfWork(),
       commission: {
         dueAnnouncements: () => Promise.resolve(ok(announced)),
-        sellersWithOwnRate: (_context, ids) =>
-          Promise.resolve(ok(new Set(ids.filter((seller) => ownRate.includes(seller))))),
+        untouchedSellers: (_context, change, ids) => {
+          asked.push(change.setting);
+          const forAll = ['exclusive-customer', 'dispute-lead-days'].includes(change.setting);
+          const own = forAll ? [] : ownRate;
+          return Promise.resolve(ok(new Set(ids.filter((seller) => own.includes(seller)))));
+        },
       },
       sellers: {
         approvedSellers: (_context, { after, limit }) =>
@@ -240,6 +247,30 @@ describe.each(TEST_MARKETS)('what sellers of market %s hear about the commission
     expect(notices).toHaveLength(2);
   });
 
+  it.each([
+    [3, 5, 'earlier'],
+    [3, 1, 'later'],
+  ])(
+    'tells of the dispute deadline from %i to %i days in the panel only, never the days',
+    async (from, to, change) => {
+      announced = [
+        {
+          ...RATE,
+          setting: 'dispute-lead-days',
+          moment: 'started',
+          before: { leadDays: from },
+          after: { leadDays: to },
+        },
+      ];
+      expect(await run()).toMatchObject({ value: { outcomes: { sent: 0, 'panel-only': 3 } } });
+      expect(told()).toEqual([ANNA, BEN, CARA]);
+      expect(notices[0]).toMatchObject({ kind: 'seller.dispute-deadline-changed' });
+      expect(notices[0]!.params).toEqual({ change, startsOn: 20270301 });
+      expect(parseNoticeParams(notices[0]!.kind, notices[0]!.params)).toEqual(notices[0]!.params);
+      expect(mails).toEqual([]);
+    },
+  );
+
   it('stops as soon as the change is cancelled in the middle of a run', async () => {
     deps = {
       ...deps,
@@ -293,5 +324,84 @@ describe.each(TEST_MARKETS)('what sellers of market %s hear about the commission
     expect(await run()).toMatchObject({ value: { purged: 0 } });
     clock.set(T0.add({ hours: 500 * 24, seconds: 1 }));
     expect(await run()).toMatchObject({ value: { purged: 2 } });
+  });
+
+  describe('about the payout terms', () => {
+    const HOLD: CommissionAnnouncement = {
+      ...RATE,
+      ...{ versionId: id<'MarketCommissionVersion'>(0x93), setting: 'payout-hold-carrier' },
+      ...{ before: { number: 7 }, after: { number: 14 } },
+    };
+    const textOf = (index: number) => mails[index]!.text.replaceAll('\u00a0', ' ');
+    const locale = new ConfigNotificationsPolicy(markets).formatLocale(market);
+    const dayOf = (day: string) =>
+      new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: 'UTC' }).format(
+        Date.parse(day),
+      );
+    const weekdayOf = (day: string) =>
+      new Intl.DateTimeFormat(locale, { weekday: 'long', timeZone: 'UTC' }).format(Date.parse(day));
+
+    it('tells every seller the Market reaches what changes and which orders it is for', async () => {
+      announced = [HOLD];
+      expect(await run()).toMatchObject({ ok: true, value: { outcomes: { sent: 2 } } });
+      expect(told()).toEqual([ANNA, CARA]);
+      expect(notices[0]).toMatchObject({
+        kind: 'seller.payout-setting-changed',
+        params: { setting: HOLD.setting, moment: 'scheduled', from: 7, to: 14, startsOn: 20270301 },
+      });
+      expect(parseNoticeParams(notices[0]!.kind, notices[0]!.params)).toEqual(notices[0]!.params);
+      expect(mails[0]!.subject).toBe(`Your payout terms change on ${dayOf('2027-03-01')}`);
+      expect(textOf(0)).toContain('Days we hold your money after a courier delivery');
+      expect(textOf(0)).toContain('Orders placed from that moment');
+      expect(textOf(0)).not.toContain('After that');
+    });
+
+    it('tells one seller of its own terms, also while it is not approved, and nobody else', async () => {
+      approved = [ANNA];
+      const later = {
+        ...{ value: { number: 30 }, startsAt: Temporal.Instant.from('2027-04-30T14:00:00Z') },
+      };
+      announced = [{ ...HOLD, sellerId: BEN, later }];
+      await run();
+      expect(told()).toEqual([BEN]);
+      expect(asked).toEqual([]);
+      expect(textOf(0)).toContain(`30 days from ${dayOf('2027-05-01')}`);
+      announced = [{ ...HOLD, sellerId: BEN, moment: 'cancelled' }];
+      await run();
+      expect(mails.at(-1)!.subject).toBe(
+        `The payout change on ${dayOf('2027-03-01')} is cancelled`,
+      );
+      expect(textOf(1)).toContain('7 days');
+      announced = [{ ...HOLD, sellerId: CARA, moment: 'cancelled' }];
+      await run();
+      // It never heard of the change, so not of its cancellation either.
+      expect(told()).toEqual([BEN, BEN]);
+    });
+
+    it('writes days, times, amounts and approval as a seller reads them', async () => {
+      const change = (setting: CommissionAnnouncement['setting'], from: number, to: number) => ({
+        ...{ ...HOLD, sellerId: ANNA, setting, before: { number: from }, after: { number: to } },
+        versionId: id<'MarketCommissionVersion'>(0x100 + mails.length),
+      });
+      const texts: string[] = [];
+      for (const [setting, from, to] of [
+        ['payout-days', 0b10010, 0b10],
+        ['payout-time', 600, 905],
+        ['payout-minimum', 5000, 12_550],
+        ['payout-approval', 0, 1],
+      ] as const) {
+        announced = [change(setting, from, to)];
+        await run();
+        texts.push(textOf(mails.length - 1));
+      }
+      // 2 and 5 March 2027 are a Tuesday and a Friday.
+      const names = [weekdayOf('2027-03-02'), weekdayOf('2027-03-05')];
+      expect(texts[0]).toContain(`Now: ${new Intl.ListFormat(locale).format(names)}`);
+      expect(texts[0]).toContain(`New: ${names[0]}`);
+      expect(texts[1]).toContain('15:05, your local time');
+      expect(texts[2]).toContain('125.50');
+      expect(texts[2]).toContain('Payouts made from that moment');
+      expect(texts[3]).toContain('We approve each payout');
+    });
   });
 });

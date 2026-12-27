@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { ok, Temporal } from '@mondapac/shared-kernel';
-import type { Id } from '@mondapac/shared-kernel';
+import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import {
   FixedClock,
   SequenceIdGenerator,
@@ -17,11 +17,13 @@ import {
   TransactionalUnitOfWork,
 } from '../../../../../test/support/sellers-submit-fakes';
 import { InMemoryTaxRegistrations } from '../../../../../test/support/sellers-tax-registration-fakes';
+import { FakeTermsPolicy } from '../../../../../test/support/sellers-terms-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../../test/support/test-config';
 import { createUseCaseGate } from '../../../../platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../../platform/market-config/market-registry';
 import type { BuyingGateFacts } from '../../domain/buying-gate';
+import type { SellingFactsRepository } from '../ports/selling-facts.repository';
 import { sweepBuyingGateJob } from '../../presentation/jobs/sweep-buying-gate.job';
 import { OwnBuyingStatus } from './own-buying-status.use-case';
 import { BUYING_GATE_SWEEP_BATCH, SweepBuyingGate } from './sweep-buying-gate.use-case';
@@ -61,6 +63,8 @@ describe.each(['AU', 'ZZ'] as const)('the buying gate in %s', (code) => {
   let gate: InMemoryBuyingGate;
   let states: InMemoryBuyingGateStates;
   let outbox: RecordingOutbox;
+  let terms: FakeTermsPolicy;
+  let termsDue: Map<Id<'Seller'>, Temporal.Instant>;
   let sweep: () => ReturnType<SweepBuyingGate['execute']>;
   const allowed = createUseCaseGate(markets, { check: () => Promise.resolve({ allowed: true }) });
 
@@ -78,10 +82,19 @@ describe.each(['AU', 'ZZ'] as const)('the buying gate in %s', (code) => {
     gate = new InMemoryBuyingGate({ enforced: true });
     states = new InMemoryBuyingGateStates();
     outbox = new RecordingOutbox();
+    terms = new FakeTermsPolicy();
+    termsDue = new Map();
     const useCase = new SweepBuyingGate(allowed, {
       unitOfWork: new TransactionalUnitOfWork([outbox]),
       ...gate.ports(),
       buyingGateStates: states,
+      sellingFacts: {
+        approvedSellingFacts: (_market: MarketContext, sellerIds: readonly Id<'Seller'>[]) =>
+          Promise.resolve(
+            new Map(sellerIds.map((id) => [id, { termsDueAt: termsDue.get(id) ?? null }])),
+          ),
+      } as unknown as SellingFactsRepository,
+      termsPolicy: terms,
       outbox,
       ids,
       clock,
@@ -105,6 +118,29 @@ describe.each(['AU', 'ZZ'] as const)('the buying gate in %s', (code) => {
       expect(await sweep()).toEqual(ok({ sellers: 2, closed: 0, opened: 1, failed: 0 }));
       expect(told()).toEqual([closed]);
       expect(reasonOf(closed)).toBeNull();
+    });
+
+    it('closes and opens for the Seller terms, also where the tax gate is off', async () => {
+      gate.on = false;
+      terms.value = { whenNew: 'stop-sales', acceptDays: 30, reminderDays: 7 };
+      const late = approve();
+      termsDue.set(late, clock.now());
+      expect(await sweep()).toEqual(ok({ sellers: 1, closed: 1, opened: 0, failed: 0 }));
+      expect(told()).toEqual([late]);
+      expect(reasonOf(late)).toBe('terms-not-accepted');
+
+      terms.value = { ...terms.value, whenNew: 'remind-only' };
+      expect(await sweep()).toEqual(ok({ sellers: 1, closed: 0, opened: 1, failed: 0 }));
+      expect(told()).toEqual([late]);
+    });
+
+    it('changes nothing when the rule of the terms cannot be read', async () => {
+      gate.on = false;
+      const late = approve();
+      termsDue.set(late, clock.now());
+      terms.fails = true;
+      await expect(sweep()).rejects.toThrow('rule failed');
+      expect(reasonOf(late)).toBeUndefined();
     });
 
     it('keeps another reason without an event: the lists do not change', async () => {

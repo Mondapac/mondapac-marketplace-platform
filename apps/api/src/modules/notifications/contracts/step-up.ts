@@ -8,6 +8,13 @@ import type { StepUpActionDeclaration } from '../../../platform/authz';
 export const NOTIFICATIONS_AUTOMATIC_MAIL_STEP_UP = 'notifications.automatic-mail.switch-on';
 
 /**
+ * Changing when an automatic email goes out. The code opens these hours of one message over one
+ * version of its times (`automaticMailTimesProofSubject`), whether the email is on or off.
+ */
+export const NOTIFICATIONS_AUTOMATIC_MAIL_TIMES_STEP_UP =
+  'notifications.automatic-mail.change-times';
+
+/**
  * Publishing the text of an email (email texts plan PR 1.1). The code opens one draft of one email, at
  * one version, with exactly these words (`mailTextProofSubject`).
  */
@@ -17,6 +24,13 @@ export const NOTIFICATIONS_MAIL_TEXT_PUBLISH_STEP_UP = 'notifications.mail-text.
 export const NOTIFICATIONS_MAIL_TEXT_RETURN_STEP_UP = 'notifications.mail-text.return-all';
 
 export const NOTIFICATIONS_STEP_UP_ACTIONS: readonly StepUpActionDeclaration[] = [
+  {
+    key: NOTIFICATIONS_AUTOMATIC_MAIL_TIMES_STEP_UP,
+    defaultRequired: true,
+    locked: true,
+    audience: 'admin',
+    subjectBound: true,
+  },
   {
     key: NOTIFICATIONS_AUTOMATIC_MAIL_STEP_UP,
     defaultRequired: true,

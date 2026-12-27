@@ -17,9 +17,26 @@ The single-open-migration rule, Figma round trips and owner approvals added wait
 4. One complete feature per PR.
 5. No new G1/G2 or design documents. Existing docs are read by section, not whole.
 6. The board and status docs are updated once a day.
-7. The single-open-migration-PR rule is lifted. Rebase before merge, and regenerate the migration if needed.
+7. The single-open-migration-PR rule is lifted. An independent migration may merge out of number order; any
+   other one is regenerated on top of main before merge ("Order of migrations" below).
 8. Figma-first is paused for this period. UI is built from existing tokens and components.
 9. At most four parallel build tracks, and one daily decision card for the owner.
+
+## Order of migrations
+Owner decision, 2026-12-26: independent migrations may merge out of number order. Reviewed by the database
+designer. A running database applies the waiting migrations at each deployment, in number order within it; a new
+database applies all of them in number order. Both must give the same result.
+
+| Case | May the lower number merge later? | Why |
+| --- | --- | --- |
+| No common object changed, and neither reads or references what the other changes (full definition: CLAUDE.md) | Yes | Tried on two throwaway databases on 2026-12-26: 188505 and 188520 were held back until 189000 was in. `prisma migrate deploy` then applied them without a warning, both schemas were identical, and each `down.sql` ran |
+| Both change a common object, or one reads what the other changes | No | The last one applied wins, so the two databases can differ |
+| The lower number needs the higher one | No | A new database fails |
+
+CI does not see the order a running database saw: `pnpm db:check-reversible` starts empty and sorts by number. So
+the author checks the first case by hand before merging: list what the higher-numbered migrations on main change.
+To roll back shared objects, run each `down.sql` in the reverse of the order they were applied
+(`finished_at` in `_prisma_migrations`).
 
 ## Consequences
 - Fewer review passes per change means more reliance on tests and CI. Security-sensitive paths

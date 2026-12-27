@@ -391,13 +391,19 @@ describe.each(TEST_MARKETS)('answers of the tax adviser in market %s (database)'
   });
 
   it('keeps a topic on hold closed, also with a confirmed answer', async () => {
-    const id = await prepared('platform-discounts');
+    const id = await prepared('platform-free-delivery');
     expect(await record(id)).toEqual(ok({ id, version: 2 }));
-    expect(await isOpen('platform-discounts')).toBe(false);
-    expect(await topicOf('platform-discounts')).toMatchObject({ state: 'on-hold' });
+    expect(await isOpen('platform-free-delivery')).toBe(false);
+    expect(await topicOf('platform-free-delivery')).toMatchObject({ state: 'on-hold' });
     expect(audited.at(-1)).toMatchObject({ action: 'tax.adviser-answer.record' });
+    // The discounts have an answer of their own, and it opens them alone.
+    const discounts = await prepared('platform-discounts');
+    await record(discounts);
+    expect(await isOpen('platform-discounts')).toBe(true);
+    expect(await isOpen('platform-free-delivery')).toBe(false);
+    await withdraw(discounts);
     await withdraw(id);
-    expect(await topicOf('platform-discounts')).toMatchObject({ state: 'waiting' });
+    expect(await topicOf('platform-free-delivery')).toMatchObject({ state: 'waiting' });
   });
 
   it('takes a letter of this admin, or one an answer has already', async () => {

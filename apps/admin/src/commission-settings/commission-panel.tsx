@@ -1,41 +1,25 @@
 'use client';
 
-import {
-  Badge,
-  Banner,
-  Button,
-  CARD_TABLE,
-  Dialog,
-  SettingsHistoryDrawer,
-  SettingsPage,
-  SettingsSection,
-  type BadgeProps,
-  type SettingsHistoryItem,
-} from '@mondapac/ui';
+import { Banner, Button, CARD_TABLE, SettingsPage, SettingsSection } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useState } from 'react';
 import { callApi } from '../api/client.ts';
-import { useInstant } from '../shared/panel-zone.tsx';
 import { formatMinor } from '../shipping/money.ts';
 import { startInMarket } from '../tax/rates.ts';
+import { DecisionHistory, NextChangeDialog } from './change-parts.tsx';
 import { CommissionCancelDialog, CommissionChangeDialog } from './commission-dialogs.tsx';
+import { PAYOUT_SETTINGS } from './payout-numbers.tsx';
 import {
   COMMISSION_PATH,
   type Amount,
   type CommissionPage,
   type CommissionSettingCode,
-  type CommissionState,
-  type CommissionVersion,
 } from './types.ts';
 import { useCommissionWords } from './values.ts';
 
-const TONES: Readonly<Record<CommissionState, BadgeProps['tone']>> = {
-  scheduled: 'info',
-  'in-force': 'success',
-  ended: 'neutral',
-  cancelled: 'neutral',
-};
+const COMMISSION_SECTION: readonly CommissionSettingCode[] = ['general-rate', 'exclusive-customer'];
+const DISPUTES_SECTION: readonly CommissionSettingCode[] = ['dispute-lead-days'];
 const HEAD = 'px-4 py-3 text-start font-medium';
 
 interface Open {
@@ -44,10 +28,10 @@ interface Open {
 }
 
 /**
- * Settings, Money, Commission and payouts (ADR-0077): the commission in force, the change that comes
- * next, the other places a commission comes from, and the safety limits of payouts. A change is
- * scheduled with a reason and a two-step code and never edited; before its start it can be cancelled.
- * The server answers drive the page.
+ * Settings, Money, Commission and payouts (ADR-0077): the commission, the payout terms and the sellers'
+ * dispute deadline in force, the change that comes next, the other places a commission comes from, and the safety
+ * limits of payouts. A change is scheduled with a reason and a two-step code and never edited; before
+ * its start it can be cancelled. The server answers drive the page.
  */
 export function CommissionPanel({
   initial,
@@ -60,8 +44,8 @@ export function CommissionPanel({
 }) {
   const t = useTranslations('commission-settings');
   const locale = useLocale();
-  const { valueText } = useCommissionWords();
   const [page, setPage] = useState(initial);
+  const { valueText } = useCommissionWords(page.currency);
   const [open, setOpen] = useState<Open | null>(null);
   const [history, setHistory] = useState(false);
   const [outdated, setOutdated] = useState(false);
@@ -81,6 +65,7 @@ export function CommissionPanel({
     open === null ? undefined : page.settings.find((row) => row.setting === open.setting);
   const next = chosen?.next ?? null;
   const dialog = { page, csrfToken, onClose: close, onReload: reload };
+  const table = { page, canManage, onOpen: setOpen };
   const money = (value: Amount | null) =>
     value === null ? t('safety.none') : formatMinor(value.amount, value.currency, locale);
   const { safety } = page;
@@ -136,15 +121,24 @@ export function CommissionPanel({
       }
       overlay={
         <>
-          <CommissionHistory page={page} open={history} onClose={() => setHistory(false)} />
+          <DecisionHistory
+            decisions={page.versions.map(({ setting, value, ...version }) => ({
+              ...version,
+              name: t(`setting.${setting}.name`),
+              value: valueText(setting, value),
+            }))}
+            timeZone={page.timeZone}
+            open={history}
+            onClose={() => setHistory(false)}
+          />
           {open?.kind === 'change' && chosen !== undefined ? (
             <CommissionChangeDialog {...dialog} setting={chosen} />
           ) : null}
           {open?.kind === 'view' && next !== null ? (
-            <ViewChange
-              version={page.versions.find(({ id }) => id === next.id)}
+            <NextChangeDialog
+              decision={page.versions.find(({ id }) => id === next.id)}
               title={t('view.title', { name: t(`setting.${open.setting}.name`) })}
-              value={valueText(next.value)}
+              value={valueText(open.setting, next.value)}
               starts={at(next.startsAt)}
               onClose={close}
               onCancel={
@@ -160,68 +154,14 @@ export function CommissionPanel({
         </>
       }
     >
-      <SettingsSection title={t('commission')}>
-        <div className="overflow-x-auto">
-          <table className={CARD_TABLE.table}>
-            <caption className="sr-only">{t('commission')}</caption>
-            <thead className={CARD_TABLE.head}>
-              <tr>
-                {['setting', 'in-force', 'since', 'next'].map((column) => (
-                  <th key={column} scope="col" className={HEAD}>
-                    {t(`col.${column}`)}
-                  </th>
-                ))}
-                <th scope="col" className={CARD_TABLE.actionsHead}>
-                  <span className="sr-only">{t('col.actions')}</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody className={CARD_TABLE.body}>
-              {page.settings.map((row) => {
-                const name = t(`setting.${row.setting}.name`);
-                const kind = row.next === null ? 'change' : 'view';
-                return (
-                  <tr key={row.setting} className={CARD_TABLE.row}>
-                    <td className={CARD_TABLE.cell}>
-                      <span className="font-medium text-fg">{name}</span>
-                      <p className="m-0 mt-1 max-w-prose text-sm text-fg-muted">
-                        {t(`setting.${row.setting}.about`)}
-                      </p>
-                    </td>
-                    <td className={CARD_TABLE.labelled} data-label={t('col.in-force')}>
-                      <span>{valueText(row.value)}</span>
-                    </td>
-                    <td className={CARD_TABLE.labelled} data-label={t('col.since')}>
-                      <span>{row.since === null ? t('starting') : at(row.since)}</span>
-                    </td>
-                    <td className={CARD_TABLE.labelled} data-label={t('col.next')}>
-                      <span>
-                        {row.next === null
-                          ? t('no-next')
-                          : t('next-from', {
-                              value: valueText(row.next.value),
-                              at: at(row.next.startsAt),
-                            })}
-                      </span>
-                    </td>
-                    <td className={CARD_TABLE.actions}>
-                      {kind === 'change' && !canManage ? null : (
-                        <Button
-                          variant="secondary"
-                          aria-label={t(`${kind}-label`, { name })}
-                          onClick={() => setOpen({ kind, setting: row.setting })}
-                        >
-                          {t(`${kind}-button`)}
-                        </Button>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </SettingsSection>
+      <SettingsTable {...table} title={t('commission')} settings={COMMISSION_SECTION} />
+      <SettingsTable
+        {...table}
+        title={t('payouts')}
+        about={t('payouts-about')}
+        settings={PAYOUT_SETTINGS}
+      />
+      <SettingsTable {...table} title={t('disputes')} settings={DISPUTES_SECTION} />
       <SettingsSection title={t('other.title')}>
         <div className="overflow-x-auto">
           <table className={CARD_TABLE.table}>
@@ -267,135 +207,89 @@ export function CommissionPanel({
   );
 }
 
-/** Every decision of both settings, newest first, with its reasons. */
-function CommissionHistory({
+/** The settings of one section: what is in force, since when, and the change that comes next. */
+function SettingsTable({
+  title,
+  about,
+  settings,
   page,
-  open,
-  onClose,
+  canManage,
+  onOpen,
 }: {
+  readonly title: string;
+  readonly about?: string;
+  readonly settings: readonly CommissionSettingCode[];
   readonly page: CommissionPage;
-  readonly open: boolean;
-  readonly onClose: () => void;
+  readonly canManage: boolean;
+  readonly onOpen: (open: Open) => void;
 }) {
   const t = useTranslations('commission-settings');
   const locale = useLocale();
-  const instant = useInstant();
-  const { valueText } = useCommissionWords();
-  const who = (name: string | null) => name ?? t('unknown-admin');
-  const items = page.versions.map((version): SettingsHistoryItem => {
-    const { cancelled } = version;
-    const said = t('history.what', {
-      value: valueText(version.value),
-      at: startInMarket(version.startsAt, locale, page.timeZone),
-      reason: version.reason,
-    });
-    return {
-      id: version.id,
-      title: t(`setting.${version.setting}.name`),
-      badges: <Badge tone={TONES[version.state]}>{t(`state.${version.state}`)}</Badge>,
-      who: who(version.scheduledBy),
-      when: instant(version.scheduledAt),
-      dateTime: version.scheduledAt,
-      what:
-        cancelled === null
-          ? said
-          : `${said} ${t('history.cancelled', {
-              name: who(cancelled.by),
-              at: instant(cancelled.at),
-              reason: cancelled.reason,
-            })}`,
-    };
-  });
+  const { valueText } = useCommissionWords(page.currency);
+  const at = (iso: string) => startInMarket(iso, locale, page.timeZone);
+  const rows = page.settings.filter(({ setting }) => settings.includes(setting));
   return (
-    <SettingsHistoryDrawer
-      open={open}
-      onClose={onClose}
-      state={{ kind: 'ready', items, hasMore: false, loadingMore: false, moreFailed: false }}
-      onLoadMore={() => undefined}
-      onRetry={() => undefined}
-      labels={{
-        title: t('history.title'),
-        close: t('close'),
-        emptyTitle: t('history.empty'),
-        emptyBody: t('history.empty-body'),
-        // The page holds its history: these states never show.
-        loading: '',
-        error: '',
-        retry: '',
-        loadMore: '',
-        moreFailed: '',
-      }}
-    />
-  );
-}
-
-/** The change that comes next, its reason included. */
-function ViewChange({
-  version,
-  title,
-  value,
-  starts,
-  onClose,
-  onCancel,
-}: {
-  readonly version: CommissionVersion | undefined;
-  readonly title: string;
-  readonly value: string;
-  readonly starts: string;
-  readonly onClose: () => void;
-  /** Null: this admin cannot cancel it, or its start is too near. */
-  readonly onCancel: (() => void) | null;
-}) {
-  const t = useTranslations('commission-settings');
-  const instant = useInstant();
-  const lines: readonly (readonly [string, string])[] = [
-    [t('review.new'), value],
-    [t('col.starts'), starts],
-    ...(version === undefined
-      ? []
-      : ([
-          [
-            t('view.scheduled'),
-            t('view.by-at', {
-              name: version.scheduledBy ?? t('unknown-admin'),
-              at: instant(version.scheduledAt),
-            }),
-          ],
-          [t('view.reason'), version.reason],
-        ] as const)),
-  ];
-  return (
-    <Dialog
-      open
-      size="form"
-      title={title}
-      onClose={onClose}
-      actions={
-        <>
-          <Button variant="secondary" onClick={onClose}>
-            {t('close')}
-          </Button>
-          {onCancel === null ? null : (
-            <Button variant="destructive" onClick={onCancel}>
-              {t('view.cancel')}
-            </Button>
-          )}
-        </>
-      }
-    >
-      <div className="flex flex-col gap-3">
-        <dl className="m-0 grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-y-2">
-          {lines.map(([label, text]) => (
-            <div key={label} className="contents">
-              <dt className="text-sm text-fg-muted">{label}</dt>
-              <dd className="m-0 mb-2 break-words whitespace-pre-line sm:mb-0">
-                <bdi>{text}</bdi>
-              </dd>
-            </div>
-          ))}
-        </dl>
-        <p className="m-0 text-sm text-fg-muted">{t('view.one')}</p>
+    <SettingsSection title={title} description={about}>
+      <div className="overflow-x-auto">
+        <table className={CARD_TABLE.table}>
+          <caption className="sr-only">{title}</caption>
+          <thead className={CARD_TABLE.head}>
+            <tr>
+              {['setting', 'in-force', 'since', 'next'].map((column) => (
+                <th key={column} scope="col" className={HEAD}>
+                  {t(`col.${column}`)}
+                </th>
+              ))}
+              <th scope="col" className={CARD_TABLE.actionsHead}>
+                <span className="sr-only">{t('col.actions')}</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody className={CARD_TABLE.body}>
+            {rows.map((row) => {
+              const name = t(`setting.${row.setting}.name`);
+              const kind = row.next === null ? 'change' : 'view';
+              return (
+                <tr key={row.setting} className={CARD_TABLE.row}>
+                  <td className={CARD_TABLE.cell}>
+                    <span className="font-medium text-fg">{name}</span>
+                    <p className="m-0 mt-1 max-w-prose text-sm text-fg-muted">
+                      {t(`setting.${row.setting}.about`)}
+                    </p>
+                  </td>
+                  <td className={CARD_TABLE.labelled} data-label={t('col.in-force')}>
+                    <span>{valueText(row.setting, row.value)}</span>
+                  </td>
+                  <td className={CARD_TABLE.labelled} data-label={t('col.since')}>
+                    <span>{row.since === null ? t('starting') : at(row.since)}</span>
+                  </td>
+                  <td className={CARD_TABLE.labelled} data-label={t('col.next')}>
+                    <span>
+                      {row.next === null
+                        ? t('no-next')
+                        : t('next-from', {
+                            value: valueText(row.setting, row.next.value),
+                            at: at(row.next.startsAt),
+                          })}
+                    </span>
+                  </td>
+                  <td className={CARD_TABLE.actions}>
+                    {kind === 'change' && !canManage ? null : (
+                      <Button
+                        variant="secondary"
+                        aria-label={t(`${kind}-label`, { name })}
+                        onClick={() => onOpen({ kind, setting: row.setting })}
+                      >
+                        {t(`${kind}-button`)}
+                      </Button>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
       </div>
-    </Dialog>
+    </SettingsSection>
   );
 }

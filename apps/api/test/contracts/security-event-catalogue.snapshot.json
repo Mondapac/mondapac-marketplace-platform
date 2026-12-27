@@ -13,6 +13,18 @@
       "type": "commission-payouts.dispute.order-mismatch"
     },
     {
+      "type": "commission-payouts.money-check.alert",
+      "owner": "commission-payouts",
+      "severity": "s2",
+      "targetType": null,
+      "targetRequired": false,
+      "ip": false,
+      "payload": {
+        "check": "enumOf(seller-transfers|buyer-payments|refunds|stripe-fees|seller-ledger|store-credit|commission-rewards)",
+        "reason": "enumOf(difference|not-run|day-missed|truncated|many-sellers|not-stored)"
+      }
+    },
+    {
       "type": "commission-payouts.payout.alert",
       "owner": "commission-payouts",
       "severity": "s2",
@@ -20,8 +32,19 @@
       "targetRequired": false,
       "ip": false,
       "payload": {
-        "reason": "enumOf(zone-missing|approval-waiting|transfer-refused|transfer-unmatched|part-waiting|run-failed|reconcile-failed)",
+        "reason": "enumOf(zone-missing|approval-waiting|transfer-refused|transfer-unmatched|part-waiting|run-failed|terms-unavailable|reconcile-failed|transfer-after-abandon|seller-owed)",
         "sellerId": "id"
+      }
+    },
+    {
+      "type": "commission-payouts.payout.funding-alert",
+      "owner": "commission-payouts",
+      "severity": "s2",
+      "targetType": null,
+      "targetRequired": false,
+      "ip": false,
+      "payload": {
+        "reason": "enumOf(balance-short|balance-unreadable)"
       }
     },
     {
@@ -219,6 +242,22 @@
       "severity": "s2"
     },
     {
+      "action": "commission-payouts.seller-setting.cancel",
+      "severity": "s2"
+    },
+    {
+      "action": "commission-payouts.seller-setting.reverted",
+      "severity": "s2"
+    },
+    {
+      "action": "commission-payouts.seller-setting.schedule",
+      "severity": "s2"
+    },
+    {
+      "action": "commission-payouts.seller-setting.start",
+      "severity": "s2"
+    },
+    {
       "action": "identity.account-role.assigned",
       "severity": "s2"
     },
@@ -321,6 +360,34 @@
     {
       "action": "payments.transfer-permit.granted",
       "severity": "s2"
+    },
+    {
+      "action": "promotions.promotion-limit.approve",
+      "severity": "s3"
+    },
+    {
+      "action": "promotions.promotion-limit.cancel",
+      "severity": "s3"
+    },
+    {
+      "action": "promotions.promotion-limit.change",
+      "severity": "s3"
+    },
+    {
+      "action": "sellers.minimum-order-limit.cancel",
+      "severity": "s3"
+    },
+    {
+      "action": "sellers.minimum-order-limit.change",
+      "severity": "s3"
+    },
+    {
+      "action": "shipping.delivery-limit.cancel",
+      "severity": "s3"
+    },
+    {
+      "action": "shipping.delivery-limit.change",
+      "severity": "s3"
     },
     {
       "action": "tax.adviser-answer.record",

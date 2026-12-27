@@ -286,7 +286,7 @@ the reward is commission not taken (PR 3.6). PR 3.7 and 3.8 are the pages.
 - **The cost check** (R17, `domain/referral-cost.ts`) adds the most each part of the terms can cost one
   referral and sets it next to what the goal's sales leave: the Market's normal commission, on
   the sales without the tax in their prices as if all were taxed, less the card fees of example orders
-  (`promotions.referral.costCheck`). **Free delivery is not counted**, and the
+  (`promotions.referral.costCheck`; the card fee is a limit an admin changes under Settings, Promotion rules). **Free delivery is not counted**, and the
   answer says so (`leftOut`). It warns (no limit, more than is left, a rate that is not lower, a rate that
   costs before the goal, nobody gets anything) and never blocks a publication.
 - **Privacy**: the inviting shop sees a number, the way (`waiting`, `on-the-way`, `reached`, `ended`)

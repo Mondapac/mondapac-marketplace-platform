@@ -1,8 +1,8 @@
 {
   "id": "FE-20261225-tax-registration-missing-flag",
   "area": "admin",
-  "title": "Filter the Sellers list by a missing or unsettled GST answer",
-  "desc": "The GST card of the seller page (tax section PR 0.5) shows a missing answer and lets an admin record it, which clears the flag tax-registration-missing. The Sellers list cannot filter by it yet: add a filter and a view for sellers without an answer, with an answer that differs from the register, and with one that was never checked.",
+  "title": "Filter the Sellers list by a missing or never checked GST answer",
+  "desc": "The GST card of the seller page (tax section PR 0.5) shows a missing answer and lets an admin record it, which clears the flag tax-registration-missing. Tax section PR 1.2 added the filter GST check for an answer that differs from the register and for a business number that is not active. Still missing: sellers without an answer, and with one that was never checked. Add them as values of the same filter.",
   "src": "Seller sign-up PR 0.3 and tax section PR 0.5, ADR-0073 decision 3",
   "date": "2026-12-25",
   "trig": "Before tax invoices are switched on, or when the first flagged seller appears",

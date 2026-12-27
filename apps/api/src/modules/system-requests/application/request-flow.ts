@@ -4,6 +4,7 @@ import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel'
 import type { ConsumedStepUp, PermissionKey, StepUpRefusal } from '../../../platform/authz';
 import type {
   AppliedChange,
+  CancelledChange,
   ProposedChange,
   ProposeFailure,
   RecordedRequest,
@@ -37,6 +38,7 @@ import {
 import { RequestApproved, RequestCommented, RequestOpened, RequestReverted } from '../domain/audit';
 import {
   actionsFor,
+  isKeptValue,
   checkText,
   isChangeValues,
   isOverdue,
@@ -108,6 +110,8 @@ export type SystemRequestsFailure =
   | { readonly code: 'system-requests.revert-unavailable' }
   /** The owning module refuses this admin the change the revert would make. */
   | { readonly code: 'system-requests.revert-not-permitted' }
+  /** The change comes into force within minutes: it is too late to stop it and too early to take it back. */
+  | { readonly code: 'system-requests.change-starting' }
   /** Bulk approve takes low-risk requests only. */
   | { readonly code: 'system-requests.not-low-risk' }
   /** Bulk approve takes no proposal: a proposal is applied when approved, one by one. */
@@ -353,6 +357,7 @@ export async function recordAppliedChange(
   }
   const admin = signedInAdmin(context);
   if (admin === null) return err({ code: 'access.denied' });
+  if ('keptValue' in change.after) throw new TypeError('system-requests: keptValue is reserved');
   if (sameValues(change.before, change.after)) return ok(null);
   // The note is asked for only where the change is reviewed: an area that is off opens nothing.
   if (!(await policyInUnit(deps, context, change.area)).enabled) return ok(null);
@@ -365,11 +370,91 @@ export async function recordAppliedChange(
       subjectKind: change.subjectKind,
       subjectRef: change.subjectRef,
       before: change.before,
-      after: change.after,
+      after: change.kept === true ? { ...change.after, keptValue: true } : change.after,
       note: note.text,
       ...(change.risk === undefined ? {} : { risk: change.risk }),
     }),
   );
+}
+
+/**
+ * `SystemRequestRecorder.closeReview`: the owning module cancelled the change before its start, with its own
+ * permission and two-step check, so its open request ends as a withdrawal (by its author) or a rejection (by
+ * another admin) and what it superseded can be decided again.
+ */
+export async function closeCancelledChange(
+  deps: SystemRequestsDependencies,
+  context: CallContext,
+  { subjectKind, subjectRef, changeId, reason }: CancelledChange,
+): Promise<boolean> {
+  const admin = signedInAdmin(context);
+  if (admin === null)
+    throw new Error('system-requests: a change is cancelled by a signed-in admin');
+  const { market } = context;
+  const found = await deps.requests.findOpenChange(market, subjectKind, subjectRef, changeId);
+  // Locked, then looked at again: a reviewer may have decided it meanwhile.
+  const request = found === null ? null : await deps.requests.findForUpdate(market, found.id);
+  if (request?.status !== 'open') return false;
+  const decision = request.requestedBy === admin ? 'withdrawn' : 'rejected';
+  await closeReverted(deps, context, { request, decision, admin, reason, proof: null });
+  return true;
+}
+
+/** Ends a locked open request whose change no longer holds, in the open unit. */
+async function closeReverted(
+  deps: SystemRequestsDependencies,
+  context: CallContext,
+  closing: {
+    readonly request: SystemRequest;
+    readonly decision: 'rejected' | 'withdrawn';
+    readonly admin: Id<'Account'>;
+    readonly reason: string | null;
+    readonly proof: ConsumedStepUp | null;
+  },
+): Promise<SystemRequest> {
+  const { request, decision, admin, reason, proof } = closing;
+  const now = deps.clock.now();
+  const written = await deps.requests.decide(context.market, request.id, {
+    status: 'reverted',
+    decision,
+    decidedBy: admin,
+    decidedAt: now,
+    reason,
+  });
+  if (!written) throw new Error('system-requests: a locked open request changed');
+  // The subject holds the value before this change again, which is the value after the
+  // requests this one superseded: they are the latest again, and can be decided in full
+  // (Hassan H1: else an author could bury a change by superseding and withdrawing it).
+  // A proposal superseded nothing.
+  if (request.mode !== 'approval') await deps.requests.release(context.market, request.id);
+  await deps.requests.addActivity(context.market, request.id, {
+    id: deps.ids.next<'SystemRequestActivity'>(),
+    kind: decision,
+    actor: admin,
+    at: now,
+    body: reason,
+  });
+  await deps.audit.record(
+    context,
+    RequestReverted.entry(request.id, {
+      before: { status: 'open' },
+      after: {
+        status: 'reverted',
+        decision,
+        requestedBy: request.requestedBy,
+        risk: request.risk,
+        ...proofFields(proof),
+      },
+    }),
+  );
+  return {
+    ...request,
+    status: 'reverted',
+    decision,
+    decidedBy: admin,
+    decidedAt: now,
+    decisionReason: reason,
+  };
 }
 
 /**
@@ -853,7 +938,8 @@ type DecisionRefusal =
   | 'system-requests.own-request'
   | 'system-requests.own-subject'
   | 'system-requests.not-author'
-  | 'system-requests.not-reviewer';
+  | 'system-requests.not-reviewer'
+  | 'system-requests.revert-not-permitted';
 
 /**
  * Refuses a decision after the use-case gate admitted the caller: the author approving or
@@ -956,6 +1042,10 @@ export async function decidable(
   if (kind === 'withdraw' && !own) {
     return refuseDecision(context, 'system-requests.not-author', kind, id);
   }
+  // The value others decided stays because its author cancelled a later change: only another admin undoes it.
+  if (kind === 'withdraw' && isKeptValue(request)) {
+    return refuseDecision(context, 'system-requests.revert-not-permitted', kind, id);
+  }
   if (kind !== 'withdraw' && own) {
     return refuseDecision(context, 'system-requests.own-request', kind, id);
   }
@@ -963,12 +1053,7 @@ export async function decidable(
     const reverter = deps.reverters.find(request.subjectKind)?.hooks;
     if (
       reverter?.isInterested !== undefined &&
-      (await reverter.isInterested(context, {
-        requestId: request.id,
-        subjectRef: request.subjectRef,
-        before: request.before,
-        after: request.after,
-      }))
+      (await reverter.isInterested(context, revertRequestOf(request)))
     ) {
       return refuseDecision(context, 'system-requests.own-subject', kind, id);
     }
@@ -1097,12 +1182,15 @@ async function askCheck(
   return answer === 'ok' ? ok(null) : err({ code: 'system-requests.revert-not-permitted' });
 }
 
-const revertRequestOf = (request: SystemRequest): RevertRequest => ({
-  requestId: request.id,
-  subjectRef: request.subjectRef,
-  before: request.before,
-  after: request.after,
-});
+/** The request as the owning module filed it: the mark of a value that stays is `kept` again. */
+function revertRequestOf(request: SystemRequest): RevertRequest {
+  const { id, subjectRef, before, after } = request;
+  const filed = Object.entries(after).filter(([field]) => field !== 'keptValue');
+  return {
+    ...{ requestId: id, subjectRef, before, after: Object.fromEntries(filed) },
+    ...(isKeptValue(request) ? { kept: true } : {}),
+  };
+}
 
 /**
  * A first look at the request before an approval: the open proposal (approval mode) with its
@@ -1263,57 +1351,14 @@ async function revertRequest(
         if (outcome === 'not-permitted') {
           return err({ code: 'system-requests.revert-not-permitted' });
         }
+        if (outcome === 'starting') return err({ code: 'system-requests.change-starting' });
         if (outcome !== 'reverted') throw new Error('system-requests: unknown revert outcome');
       }
-      const decision = kind === 'reject' ? 'rejected' : 'withdrawn';
-      const now = deps.clock.now();
-      const written = await deps.requests.decide(context.market, request.id, {
-        status: 'reverted',
-        decision,
-        decidedBy: admin,
-        decidedAt: now,
-        reason,
+      const closed = await closeReverted(deps, context, {
+        ...{ request, admin, reason, proof: proof.value },
+        decision: kind === 'reject' ? 'rejected' : 'withdrawn',
       });
-      if (!written) throw new Error('system-requests: a locked open request changed');
-      // The subject holds the value before this change again, which is the value after the
-      // requests this one superseded: they are the latest again, and can be decided in full
-      // (Hassan H1: else an author could bury a change by superseding and withdrawing it).
-      // A proposal superseded nothing.
-      if (!proposal) await deps.requests.release(context.market, request.id);
-      await deps.requests.addActivity(context.market, request.id, {
-        id: deps.ids.next<'SystemRequestActivity'>(),
-        kind: decision,
-        actor: admin,
-        at: now,
-        body: reason,
-      });
-      await deps.audit.record(
-        context,
-        RequestReverted.entry(request.id, {
-          before: { status: 'open' },
-          after: {
-            status: 'reverted',
-            decision,
-            requestedBy: request.requestedBy,
-            risk: request.risk,
-            ...proofFields(proof.value),
-          },
-        }),
-      );
-      return ok(
-        requestView(
-          {
-            ...request,
-            status: 'reverted',
-            decision,
-            decidedBy: admin,
-            decidedAt: now,
-            decisionReason: reason,
-          },
-          { accountId: admin, reviews: areas },
-          now,
-        ),
-      );
+      return ok(requestView(closed, { accountId: admin, reviews: areas }, deps.clock.now()));
     },
     { isolation: 'serializable' },
   );

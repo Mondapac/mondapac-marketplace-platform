@@ -1,10 +1,11 @@
 ---
 title: Find the order behind a payout or a dispute
 description: Payouts and disputes show the order reference, a link to the order and the name of the admin who decided.
-reviewed: 2026-12-26
+reviewed: 2026-12-27
 sources:
   - apps/admin/src/sales/order-name.tsx
   - apps/admin/src/payouts/payout-detail.tsx
+  - apps/admin/src/payouts/orders/payout-orders.tsx
   - apps/admin/src/disputes/dispute-detail.tsx
   - apps/admin/src/disputes/list/disputes-query.ts
   - apps/api/src/modules/ordering/contracts/ordering-order-labels.facade.ts
@@ -12,8 +13,8 @@ sources:
 
 A buyer, a seller and you all use the same order reference, for example `MP-7K3D-9QXA`. Payouts and disputes show it too, so you can go from the money to the order without copying an ID.
 
-- <i class="i-layout"></i> **Where:** in the menu of the admin panel, under **Accounting**: **Payouts** and **Disputes**.
-- <i class="i-users"></i> **Who can use it:** every admin who can see payouts or disputes. To see references and open orders, your role also needs `ordering.order.view`.
+- <i class="i-layout"></i> **Where:** in the menu of the admin panel, under **Accounting**: **Payouts**, **Disputes** and **Ledger**.
+- <i class="i-users"></i> **Who can use it:** every admin who can see payouts, disputes or the ledger. To see references and open orders, your role also needs `ordering.order.view`.
 
 ## Read a reference
 
@@ -22,8 +23,10 @@ A buyer, a seller and you all use the same order reference, for example `MP-7K3D
 ## From a payout to its orders
 
 1. Open **Payouts** and select a payout.
-2. Go to **Seller orders in this payout**. Each line is one seller's part of an order.
+2. Go to **Orders in this payout**. Each line is one seller's part of an order, with what it gave the payout: sales, delivery, commission and the rate of the day the buyer paid, refunds and net. The totals under the list go down to the amount transferred. To see this list, your role also needs `commission-payouts.settlement.view`.
 3. Select a reference to open the order.
+
+To find one order in a large payout, type its reference in the search box of the list. **Download statement** at the top gives one CSV or XLSX file with every order of the payout and its totals. It is not a tax invoice.
 
 The **Approval** card names the admin who approved the payout. **You** means you did.
 
@@ -36,6 +39,10 @@ The **Approval** card names the admin who approved the payout. **You** means you
 A reference with a seller's number, such as `MP-7K3D-9QXA-2`, finds the dispute of the whole order, because a bank disputes the whole payment. A full dispute ID or order ID and a part of a store name still work.
 
 In the case, the order and each store are links when your role can open them. **Decided by** names the admin who recorded the decision, and **Recovery returned** the admin who gave the money back to the seller.
+
+## Find the money of an order
+
+Open **Ledger** and search for the reference. The list shows every row of that order, on all dates: the sale, the commission, refunds. See [Read the ledger of all sellers](/admin/accounting/ledger/).
 
 ## In the export
 

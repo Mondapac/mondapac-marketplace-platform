@@ -85,7 +85,10 @@ export async function checkedAnswerOf(
   };
 }
 
-/** Writes what one check says about the answer; false when another unit wrote the standing first. */
+/** `stale`: another unit wrote the standing first. `opened`: this check opened a difference. */
+export type RecordedTaxCheck = 'recorded' | 'opened' | 'stale';
+
+/** Writes what one check says about the answer. */
 export async function recordTaxCheck(
   store: TaxRegistrationStore,
   market: MarketContext,
@@ -95,18 +98,14 @@ export async function recordTaxCheck(
   register: boolean | null,
   at: Temporal.Instant,
   differenceDays: number,
-): Promise<boolean> {
+): Promise<RecordedTaxCheck> {
   // The register was asked about another number than the answer stands on.
-  if (!sameIndex(answer.identifierIndex, index)) return true;
+  if (!sameIndex(answer.identifierIndex, index)) return 'recorded';
   const { periodId, registered } = answer;
-  const stored = await store.standing(market, sellerId, periodId);
-  const next = standingAfterCheck(
-    standingFor(stored, periodId, index),
-    { register, registered },
-    at,
-    differenceDays,
-  );
-  return store.saveStanding(market, sellerId, next);
+  const before = standingFor(await store.standing(market, sellerId, periodId), periodId, index);
+  const next = standingAfterCheck(before, { register, registered }, at, differenceDays);
+  if (!(await store.saveStanding(market, sellerId, next))) return 'stale';
+  return before.difference === null && next.difference !== null ? 'opened' : 'recorded';
 }
 
 /**
@@ -125,7 +124,7 @@ export async function seedStanding(
   const periodId = firstPeriodIdOf(revision);
   if ((await store.standing(market, sellerId, periodId)) !== null) return true;
   const { registered } = answer;
-  return recordTaxCheck(
+  const recorded = await recordTaxCheck(
     store,
     market,
     sellerId,
@@ -135,4 +134,5 @@ export async function seedStanding(
     check.checkedAt,
     differenceDays,
   );
+  return recorded !== 'stale';
 }

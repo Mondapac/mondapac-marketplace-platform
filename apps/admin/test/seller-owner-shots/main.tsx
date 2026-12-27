@@ -49,7 +49,20 @@ const read: SellerOwnerRead =
           },
           suspensions: { entries: [], truncated: false },
         }
-      : base;
+      : scenario === 'allowed'
+        ? {
+            ...base,
+            state: 'rejected',
+            suspensions: { entries: [], truncated: false },
+            reapplyAllowances: [
+              {
+                allowedAt: '2026-12-26T01:00:00Z',
+                allowedBy: 'Ada Admin',
+                reason: 'The owner phoned us. The new food licence arrives this week.',
+              },
+            ],
+          }
+        : base;
 createRoot(document.getElementById('root')!).render(
   <NextIntlClientProvider locale="en-AU" messages={messages}>
     <main className="bg-canvas p-4 text-fg sm:p-8">

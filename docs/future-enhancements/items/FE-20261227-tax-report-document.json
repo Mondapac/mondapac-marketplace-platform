@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261227-tax-report-document",
+  "area": "seller",
+  "title": "Let the seller attach the document to its GST report",
+  "desc": "The GST status page (tax section PR 4.1) asks the seller to email the document, because no malware scanner exists yet and an admin adds it as evidence by hand. Let the owner attach the file to the report, scanned and sealed like the admin's tax evidence, and offer it in Review report.",
+  "src": "Tax section PR 4.1",
+  "date": "2026-12-27",
+  "trig": "When the malware scanner exists",
+  "prio": "متوسط",
+  "status": "موکول"
+}

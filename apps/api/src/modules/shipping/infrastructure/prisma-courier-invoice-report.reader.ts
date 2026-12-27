@@ -66,10 +66,18 @@ export class PrismaCourierInvoiceReportReader implements CourierInvoiceReportRea
     const { marketId } = market;
     const ids = [...invoiceIds];
     const tx = this.prisma.tx(market);
-    const [rows, open] = await Promise.all([
+    const [rows, open, stated, unstated] = await Promise.all([
       tx.shippingCourierInvoice.findMany({
         where: { marketId, id: { in: ids }, ...EVER_CONFIRMED },
-        select: { id: true, fleet: true, currency: true, issuedOn: true },
+        select: {
+          id: true,
+          fleet: true,
+          currency: true,
+          issuedOn: true,
+          status: true,
+          totalMinor: true,
+          gstEnteredMinor: true,
+        },
         orderBy: { id: 'asc' },
       }),
       tx.shippingCourierInvoiceLine.groupBy({
@@ -84,10 +92,27 @@ export class PrismaCourierInvoiceReportReader implements CourierInvoiceReportRea
         _count: { _all: true },
         _sum: { billedMinor: true },
       }),
+      tx.shippingCourierInvoiceLine.groupBy({
+        by: ['invoiceId'],
+        where: { marketId, invoiceId: { in: ids } },
+        _sum: { gstMinor: true },
+      }),
+      tx.shippingCourierInvoiceLine.groupBy({
+        by: ['invoiceId'],
+        where: { marketId, invoiceId: { in: ids }, gstMinor: null },
+        _count: { _all: true },
+      }),
     ]);
+    const statedOf = new Map(stated.map((row) => [row.invoiceId, row._sum.gstMinor ?? 0n]));
+    const unknown = new Set(unstated.map((row) => row.invoiceId));
+    /** The tax of the paper invoice; null while a line does not state its own and nobody entered it. */
+    const taxOf = (row: { id: string; gstEnteredMinor: bigint | null }): bigint | null =>
+      row.gstEnteredMinor ?? (unknown.has(row.id) ? null : (statedOf.get(row.id) ?? null));
     const openOf = new Map(open.map((row) => [row.invoiceId, row]));
     return rows.map((row) => {
       const found = openOf.get(row.id);
+      const voided = row.status === 'voided';
+      const tax = voided ? 0n : taxOf(row);
       return {
         invoiceId: row.id as Id<'CourierInvoice'>,
         fleet: row.fleet,
@@ -95,6 +120,10 @@ export class PrismaCourierInvoiceReportReader implements CourierInvoiceReportRea
         unplaced: {
           charges: found?._count._all ?? 0,
           amount: money(found?._sum.billedMinor ?? 0n, row.currency),
+        },
+        billed: {
+          amount: money(voided ? 0n : row.totalMinor, row.currency),
+          tax: tax === null ? null : money(tax, row.currency),
         },
       };
     });

@@ -11,7 +11,11 @@ import {
   type ChangesRequest,
 } from '../../domain/changes-request';
 import type { RevisionAuthorKind, WithdrawCause } from '../../domain/revision-kinds';
-import type { SellerRegisterResult } from '../../domain/register-check';
+import {
+  registerStateWithoutLookup,
+  sellerRegisterResultOf,
+  type SellerRegisterResult,
+} from '../../domain/register-check';
 import {
   mayApplyAgainOf,
   onboardingStepsOf,
@@ -78,6 +82,8 @@ export interface MyFileView {
   readonly general: {
     readonly storeName: string | null;
     readonly businessName: string | null;
+    /** The name was filled in from the register (ADR-0071 decision 3.4). */
+    readonly businessNameFromRegister: boolean;
     readonly phone: string | null;
     readonly contactEmail: string | null;
   };
@@ -247,9 +253,9 @@ export class MyFileRead extends UseCase<Record<string, never>, MyFileView, MyFil
         const found = await files.findById(market, owner.sellerId);
         const index = found?.state.draft.identifier?.index ?? null;
         const check =
-          lookup.kind === 'configured' && index !== null
-            ? await this.deps.registerChecks.find(market, owner.sellerId, index)
-            : null;
+          index === null
+            ? null
+            : await this.deps.registerChecks.find(market, owner.sellerId, index);
         const pending =
           found === null ? null : await this.deps.revisions.findPending(market, owner.sellerId);
         const latest =
@@ -275,7 +281,7 @@ export class MyFileRead extends UseCase<Record<string, never>, MyFileView, MyFil
             file.state.lastChangedAt,
             file.state.version,
           )
-        : null;
+        : sellerRegisterResultOf(registerStateWithoutLookup(read.value.check));
     const format = addressFormats.formatOf(market);
     const requirements = draftRequirementsOf(this.deps.policy, market);
     if (format === null || requirements === null) return err({ code: 'sellers.unavailable' });
@@ -465,6 +471,7 @@ export class MyFileRead extends UseCase<Record<string, never>, MyFileView, MyFil
       general: {
         storeName: draft.storeName?.name ?? null,
         businessName,
+        businessNameFromRegister: draft.businessNameFromRegister,
         phone,
         contactEmail,
       },

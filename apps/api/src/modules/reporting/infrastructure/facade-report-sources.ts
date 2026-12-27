@@ -272,6 +272,10 @@ export function sellerOrderSource(
       goods: sum(fact.lines),
       units: fact.lines.reduce((units, line) => units + line.quantity, 0),
       shipping: fact.shipping,
+      platformTax: {
+        shippingTaxRecorded: fact.shippingTaxRecorded,
+        platformRegistered: fact.platformRegistered,
+      },
       paidAt: fact.paidAt,
       cancelledAt: fact.cancelledAt,
       shippedAt: fact.shippedAt,

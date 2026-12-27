@@ -89,6 +89,40 @@ export function lineCommission(line: {
   return { base, commission, sellerReceives: line.amount - commission };
 }
 
+/**
+ * The tax on the commission of an order: frozen when it was placed, or in force now for a preview.
+ * `on-top`: added to the commission. `included`: inside it.
+ */
+export interface CommissionTaxTerms {
+  readonly rateBps: number;
+  readonly method: 'on-top' | 'included';
+}
+
+/** What a seller is told of the tax on the commission next to a rate of it. */
+export interface CommissionTaxWords {
+  /** Null: no tax applies. */
+  readonly commissionTaxRateBps: number | null;
+  /** True when the tax is inside the rate of the commission, not added to it. */
+  readonly commissionTaxIncluded: boolean;
+}
+
+export const commissionTaxWords = (terms: CommissionTaxTerms | null): CommissionTaxWords => ({
+  commissionTaxRateBps: terms?.rateBps ?? null,
+  commissionTaxIncluded: terms?.method === 'included',
+});
+
+/** Whether the terms ordering sends are none, or ones the ledger can post. */
+export const commissionTaxFits = (value: unknown): value is CommissionTaxTerms | null => {
+  if (value === null) return true;
+  if (typeof value !== 'object') return false;
+  const terms: Partial<Record<keyof CommissionTaxTerms, unknown>> = value;
+  return (
+    typeof terms.rateBps === 'number' &&
+    taxRateFits(terms.rateBps) &&
+    (terms.method === 'on-top' || terms.method === 'included')
+  );
+};
+
 /** The commission on a base: `base × rate`, rounded half up; never more than the base. */
 export function commissionOn(base: bigint, rateBps: number): bigint {
   return roundHalfUp(base * BigInt(rateBps), BPS);

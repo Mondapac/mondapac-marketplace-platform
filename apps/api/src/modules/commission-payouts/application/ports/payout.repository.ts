@@ -21,8 +21,42 @@ export interface SellerPayoutPosition {
   readonly takenAmounts: ReadonlyMap<Id<'SellerOrder'>, bigint>;
   /** The sum of `netted` over the payouts that count as paid out: receivable the platform took back. */
   readonly nettedTotal: bigint;
+  /**
+   * By currency, what late transfers left the seller owing: transfers that arrived after their payout
+   * ended as not sent, less what Stripe took back of them. No order or payout above knows it.
+   */
+  readonly lateTransfers: ReadonlyMap<string, bigint>;
   /** Whether the seller has ever been paid (a PAID payout): the first payout waits for an admin. */
   readonly hasPaid: boolean;
+}
+
+/** The transfer that arrived after its payout ended as not sent, as the journal holds it. */
+export interface LateTransfer {
+  readonly transferExecutionId: string;
+  readonly amount: bigint;
+  /** What Stripe took back of it so far, and in how many steps. */
+  readonly returned: bigint;
+  readonly returns: number;
+  readonly postedAt: Temporal.Instant;
+}
+
+/** A payout given up as not sent after its key was fenced. */
+export interface FencedPayout {
+  readonly id: Id<'Payout'>;
+  readonly slotAt: Temporal.Instant;
+  readonly endedAt: Temporal.Instant;
+  /** Its transfer arrived after all and is posted as money the seller owes. */
+  readonly posted: boolean;
+}
+
+/** One state a payout entered, as the database recorded it. */
+export interface PayoutStep {
+  readonly state: PayoutState;
+  readonly at: Temporal.Instant;
+  /** The admin who approved the payout, for that step; null for a step of the system. */
+  readonly admin: Id<'Account'> | null;
+  /** Why the payout ended without paying, for that step. */
+  readonly code: string | null;
 }
 
 /** A part of a split that was voided, and the place in {@link PayoutRepository.listVoidedParts}. */
@@ -44,6 +78,9 @@ export interface PayoutRepository {
   find(market: MarketContext, id: Id<'Payout'>): Promise<Payout | null>;
 
   findWithItems(market: MarketContext, id: Id<'Payout'>): Promise<PayoutWithItems | null>;
+
+  /** How many seller orders the payout holds. */
+  countItems(market: MarketContext, id: Id<'Payout'>): Promise<number>;
 
   /** The payout payments' transfer id was written to. */
   findByTransferExecution(
@@ -87,12 +124,73 @@ export interface PayoutRepository {
 
   position(market: MarketContext, sellerId: Id<'Seller'>): Promise<SellerPayoutPosition>;
 
+  /** The late transfer posted to this payout; null when there is none. */
+  findLateTransfer(market: MarketContext, payoutId: Id<'Payout'>): Promise<LateTransfer | null>;
+
+  /** The late transfers of these payouts, by payout. */
+  lateTransfersOf(
+    market: MarketContext,
+    payoutIds: readonly Id<'Payout'>[],
+  ): Promise<ReadonlyMap<Id<'Payout'>, LateTransfer>>;
+
+  /** These payouts, those that exist, in no order. */
+  findMany(market: MarketContext, ids: readonly Id<'Payout'>[]): Promise<readonly Payout[]>;
+
+  /** The payouts with a posting in `[from, to)`: their money moved then. */
+  idsPostedIn(
+    market: MarketContext,
+    from: Temporal.Instant,
+    to: Temporal.Instant,
+  ): Promise<readonly Id<'Payout'>[]>;
+
+  /** The payouts that ended as not sent since `since`. */
+  idsNotSentSince(market: MarketContext, since: Temporal.Instant): Promise<readonly Id<'Payout'>[]>;
+
+  /**
+   * Posts the whole transfer of a payout that ended as not sent, as money the seller now owes. The
+   * journal takes it once per payout and once per transfer. Under the seller's cursor lock.
+   */
+  postLateTransfer(
+    market: MarketContext,
+    payout: Payout,
+    transferExecutionId: string,
+    at: Temporal.Instant,
+  ): Promise<void>;
+
+  /** Posts `amount` more of `late` as taken back by Stripe. Under the seller's cursor lock. */
+  postLateReturn(
+    market: MarketContext,
+    payout: Payout,
+    late: LateTransfer,
+    amount: bigint,
+    at: Temporal.Instant,
+  ): Promise<void>;
+
   /** Payouts in these states, oldest change first. */
   listByState(
     market: MarketContext,
     states: readonly PayoutState[],
     limit: number,
   ): Promise<readonly Payout[]>;
+
+  /** Approved payouts in the order they are paid: the earliest slot first, then the earliest made. */
+  listApprovedBySlot(market: MarketContext, limit: number): Promise<readonly Payout[]>;
+
+  /** The seller's payout made last, whatever its state. */
+  findNewest(market: MarketContext, sellerId: Id<'Seller'>): Promise<Payout | null>;
+
+  /** The seller's payouts whose key was fenced (`payout-unwound`), the newest first. */
+  listFenced(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    limit: number,
+  ): Promise<readonly FencedPayout[]>;
+
+  /** What the payout went through, the first state first. The database writes it, never the app. */
+  listHistory(market: MarketContext, payoutId: Id<'Payout'>): Promise<readonly PayoutStep[]>;
+
+  /** The sum of `transfer` of the payouts being sent: money the platform's balance may still hold. */
+  sumInstructing(market: MarketContext, currency: string): Promise<bigint>;
 
   /** The Market's payouts newest first, all or one state. */
   list(

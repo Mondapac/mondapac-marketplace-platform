@@ -551,7 +551,7 @@ const HEADERS: Readonly<Record<PayoutExportColumn | 'base', readonly string[]>> 
   part: ['Part'],
 };
 
-const STATE_LABELS: Readonly<Record<PayoutState, string>> = Object.freeze({
+export const STATE_LABELS: Readonly<Record<PayoutState, string>> = Object.freeze({
   pending: 'Planned',
   'awaiting-approval': 'Awaiting approval',
   queued: 'Waiting for the part before',

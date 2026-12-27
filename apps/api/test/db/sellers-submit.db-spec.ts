@@ -929,6 +929,7 @@ describe.each(TEST_MARKETS)('sellers submission in market %s (database integrati
       perOriginLimit: 30,
       marketDailyBudget: 1000,
       legalSuffixes: [],
+      showsRegisteredName: false,
     });
     const active = await readySeller(undefined, activeNumber());
     // The number was saved with the register on: the result is current for the version submitted.

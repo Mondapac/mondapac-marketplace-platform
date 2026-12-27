@@ -154,17 +154,19 @@ async function missingRows(
     }));
     return { next: page.next, request: { sellerOrders, refundIds: [] } };
   }
-  const page =
-    kind === 'delivery'
-      ? await facts.sellerOrdersMissingDelivery(market, after, SOURCE_BATCH)
-      : await facts.sellerOrdersMissingBuyerFirst(market, after, SOURCE_BATCH);
+  const missing = {
+    delivery: () => facts.sellerOrdersMissingDelivery(market, after, SOURCE_BATCH),
+    'buyer-first': () => facts.sellerOrdersMissingBuyerFirst(market, after, SOURCE_BATCH),
+    'own-tax-sales': () => facts.sellerOrdersMissingOwnTax(market, after, SOURCE_BATCH),
+  };
+  const page = await missing[kind]();
   return { next: page.next, request: { sellerOrders: page.items, refundIds: [] } };
 }
 
 /**
  * One page of a pass over what reporting already holds: the seller orders recorded before the
- * delivery columns (no method), paid ones without the buyer-first flags, or paid ones and refunds
- * without their tax fact, after `after` in id order (reporting's own table, read in a read-only unit), read again from their
+ * delivery columns (no method), paid ones without the buyer-first flags, paid ones and refunds
+ * without their tax fact, or paid ones without Mondapac's own tax, after `after` in id order (reporting's own table, read in a read-only unit), read again from their
  * owners and recorded through the same writer as the other kinds. A value the owner cannot tell (a
  * state shipping cannot place; flags of an order paid before ordering recorded them) stays null and
  * the pass moves on, so it ends. Rows recorded after the pass are written with the columns by the

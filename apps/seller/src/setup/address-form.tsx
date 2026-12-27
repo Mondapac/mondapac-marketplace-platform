@@ -144,6 +144,7 @@ export function AddressForm({
           searchOn
             ? {
                 ...texts,
+                csrfToken,
                 held: held?.prefix === prefix ? held.times : 0,
                 onBusy: (busy) => markFilling(prefix, busy),
                 onUnpicked: (is) => {

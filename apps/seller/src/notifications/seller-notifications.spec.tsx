@@ -181,6 +181,41 @@ describe('SellerNotifications of a commission change', () => {
       { moment: 'started', startsOn: day },
       /terms for new exclusive customers are better now$/,
     ],
+    [
+      'dispute-deadline-changed',
+      { change: 'earlier', startsOn: day },
+      /^The time to contact us about a disputed payment is shorter for disputes opened from 1 Mar 2027\. Open disputes keep the date they have$/,
+    ],
+    [
+      'dispute-deadline-changed',
+      { change: 'later', startsOn: day },
+      /disputed payment is longer .* Open disputes keep the date they have$/,
+    ],
+    [
+      'payout-setting-changed',
+      { setting: 'payout-hold-carrier', from: 7, to: 14, moment: 'scheduled', startsOn: day },
+      /^From 1 Mar 2027, new hold after a courier delivery: 14 days instead of 7 days$/,
+    ],
+    [
+      'payout-setting-changed',
+      { setting: 'payout-days', from: 18, to: 2, moment: 'cancelled', startsOn: day },
+      /^The change of your payout days on 1 Mar 2027 is cancelled\. It stays: Tue(sday)? and Fri(day)?$/,
+    ],
+    [
+      'payout-setting-changed',
+      { setting: 'payout-time', from: 600, to: 570, moment: 'started', startsOn: day },
+      /^New payout time since 1 Mar 2027: 09:30 instead of 10:00$/,
+    ],
+    [
+      'payout-setting-changed',
+      { setting: 'payout-approval', from: 0, to: 1, moment: 'scheduled', startsOn: day },
+      /new approval of payouts: we approve each payout instead of automatic$/,
+    ],
+    [
+      'payout-setting-changed',
+      { setting: 'payout-minimum', from: 5000, to: 9000, moment: 'scheduled', startsOn: day },
+      /^From 1 Mar 2027, your smallest payout is higher$/,
+    ],
   ] as const)('words %s, %o, and opens Earnings', async (kind, params, words) => {
     const item = notice(NEW, { kind: `seller.${kind}`, params });
     counts = [{ unread: 1, newest: item }];

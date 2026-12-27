@@ -1,5 +1,6 @@
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
+import type { BuyerTermsAct } from './buyer-terms.facade';
 
 /** One channel's current marketing consent; `source` and `changedAt` null when never set. */
 export interface AdminConsentState {
@@ -11,6 +12,21 @@ export interface AdminConsentState {
   readonly kinds: readonly string[];
   /** ISO instant. */
   readonly changedAt: string | null;
+}
+
+/** The highest version of the Terms of use the customer accepted, and how. */
+export interface AdminBuyerTerms {
+  readonly versionNo: number;
+  readonly act: BuyerTermsAct;
+  /** ISO instant. */
+  readonly acceptedAt: string;
+}
+
+/** What one customer agreed to. */
+export interface AdminCustomerConsent {
+  readonly channels: readonly AdminConsentState[];
+  /** Null: nothing is recorded (older than the record, or no Terms were published). */
+  readonly terms: AdminBuyerTerms | null;
 }
 
 /** One change of a marketing consent, as kept for the proof of consent. */
@@ -38,7 +54,7 @@ export interface AdminConsentHistoryRequest {
 export type CustomerConsentFailure = AccessDenied | { readonly code: 'access.unavailable' };
 
 /**
- * The admin's reads of one customer's marketing consent (customers management phase 2b), behind
+ * The admin's reads of one customer's marketing consent and accepted Terms of use (customers management phase 2b), behind
  * `legal.customer-consent.view`, for a platform admin not acting as anyone. Read only; the
  * caller's `CallContext` is passed unchanged.
  */
@@ -46,7 +62,7 @@ export interface CustomerConsentFacade {
   adminCustomerConsent(
     context: CallContext,
     accountId: Id<'Account'>,
-  ): Promise<Result<{ readonly channels: readonly AdminConsentState[] }, CustomerConsentFailure>>;
+  ): Promise<Result<AdminCustomerConsent, CustomerConsentFailure>>;
 
   adminCustomerConsentHistory(
     context: CallContext,

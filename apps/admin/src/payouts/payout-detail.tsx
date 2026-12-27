@@ -5,21 +5,25 @@ import {
   Banner,
   Button,
   Card,
-  CARD_TABLE,
   DataList,
   type DataListRow,
+  FileDownloadButton,
+  type ListPagingMode,
   PageHeader,
 } from '@mondapac/ui';
+import { ltr } from '@mondapac/ui/format';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
-import { OrderName } from '../sales/order-name.tsx';
 import { shortInstantInZone } from '../shared/format.ts';
 import { shortId } from '../shared/short-id.ts';
 import { formatMinor } from '../wallet/money.ts';
 import { ApproveDialog } from './approve-dialog.tsx';
+import { LateTransferNotice } from './late-transfer-notice.tsx';
 import { outcomeKeyOf } from './outcome.ts';
+import { PayoutHistory } from './payout-history.tsx';
 import { PayoutParts } from './payout-parts.tsx';
+import { PayoutOrders } from './orders/payout-orders.tsx';
 import { StateBadge } from './state-badge.tsx';
 import {
   ABOVE_LIMIT_REASONS,
@@ -30,27 +34,32 @@ import {
 
 /**
  * One payout for an admin: the summary, the account and the limits an approver needs, the
- * approval and the seller orders taken. The payout is read by the page server; an approval reads
- * it again from the relay, and nothing on screen is guessed.
+ * approval, what each seller order gave and the statement as a file. The payout is read by the page
+ * server; an approval reads it again from the relay, and nothing on screen is guessed.
  */
 export function PayoutDetailView({
   initial,
   zone,
   canApprove,
-  canOpenOrders,
   canOpenSellers,
+  canSeeOrders,
   accountId,
+  marketId,
+  paging,
   csrfToken,
 }: {
   readonly initial: PayoutDetail;
   readonly zone: string;
   /** The session holds commission-payouts.payout.approve (the API decides again). */
   readonly canApprove: boolean;
-  /** The session holds ordering.order.view: the orders are links. */
-  readonly canOpenOrders: boolean;
   /** The session holds sellers.seller.view: the store is a link. */
   readonly canOpenSellers: boolean;
+  /** The session holds commission-payouts.settlement.view: what each order gave, and the statement. */
+  readonly canSeeOrders: boolean;
   readonly accountId: string;
+  readonly marketId: string;
+  /** The Market's "List paging" setting; Previous and next when it could not be read. */
+  readonly paging: ListPagingMode;
   readonly csrfToken: string;
 }) {
   const t = useTranslations('payouts');
@@ -65,6 +74,9 @@ export function PayoutDetailView({
   }, [notice]);
 
   const money = (value: PayoutMoney) => formatMinor(value.amountMinor, value.currency, locale);
+  /** What was kept lowers the transfer, so it has the minus of the totals below. */
+  const kept = (value: PayoutMoney) =>
+    value.amountMinor === '0' ? money(value) : ltr(`−${money(value)}`, locale);
   const when = (iso: string) => shortInstantInZone(iso, locale, zone);
   const name = detail.storeName ?? t('unnamed', { id: shortId(detail.sellerId) });
   const waiting = detail.state === 'awaiting-approval';
@@ -87,13 +99,17 @@ export function PayoutDetailView({
     void refresh().then((ok) => setNotice(ok ? 'approved' : 'stale'));
   }
 
+  const adminName = (id: string, known: string | null) =>
+    id === accountId ? t('you') : (known ?? t('another-admin', { id: shortId(id) }));
   const outcomeKey = detail.outcomeCode === null ? null : outcomeKeyOf(detail.outcomeCode);
   const outcome =
     detail.outcomeCode === null
       ? null
-      : outcomeKey === null
-        ? t('outcome.refused', { code: detail.outcomeCode })
-        : t(`outcome.${outcomeKey}`);
+      : detail.lateTransfer !== null
+        ? t('late.outcome')
+        : outcomeKey === null
+          ? t('outcome.refused', { code: detail.outcomeCode })
+          : t(`outcome.${outcomeKey}`);
   const { split } = detail;
   const aboveLimitReason = ABOVE_LIMIT_REASONS.find(
     (code) =>
@@ -113,7 +129,7 @@ export function PayoutDetailView({
     },
     { label: t('summary.state'), value: <StateBadge state={detail.state} /> },
     { label: t('summary.gross'), value: money(detail.gross) },
-    { label: t('summary.netted'), value: money(detail.netted) },
+    { label: t('summary.netted'), value: kept(detail.netted) },
     { label: t('summary.transfer'), value: money(detail.transfer) },
     ...(split === null
       ? []
@@ -173,6 +189,42 @@ export function PayoutDetailView({
       <PageHeader
         title={t('detail.title', { id: shortId(detail.payoutId) })}
         badges={<StateBadge state={detail.state} />}
+        actions={
+          <>
+            {canSeeOrders ? (
+              <FileDownloadButton
+                path={`commission-payouts/admin/payouts/${encodeURIComponent(detail.payoutId)}/statement`}
+                name={`payout-statement-${shortId(detail.payoutId)}`}
+                labels={{
+                  button: t('statement.button'),
+                  title: t('statement.title'),
+                  body: t('statement.body'),
+                  legend: t('statement.legend'),
+                  csv: t('statement.csv'),
+                  csvHelp: t('statement.csv-help'),
+                  xlsx: t('statement.xlsx'),
+                  xlsxHelp: t('statement.xlsx-help'),
+                  confirm: t('statement.confirm'),
+                  cancel: t('statement.cancel'),
+                  pending: t('statement.pending'),
+                  done: t('statement.done'),
+                  denied: t('statement.denied'),
+                  failed: t('statement.failed'),
+                }}
+              />
+            ) : null}
+            {waiting && canApprove ? (
+              <Button
+                onClick={() => {
+                  setNotice(null);
+                  setOpen(true);
+                }}
+              >
+                {t('approve-action', { amount: money(approvalAmountOf(detail)) })}
+              </Button>
+            ) : null}
+          </>
+        }
       />
       {notice === null ? null : (
         <div ref={noticeRef} tabIndex={-1}>
@@ -190,20 +242,11 @@ export function PayoutDetailView({
       {limits?.overDailyAlertLevel === true && waiting ? (
         <Banner tone="attention">{t('approve.over-level')}</Banner>
       ) : null}
+      {detail.lateTransfer === null ? null : (
+        <LateTransferNotice late={detail.lateTransfer} zone={zone} />
+      )}
       <Card title={t('summary.title')}>
         <DataList missing="-" rows={summary} />
-        {waiting && canApprove ? (
-          <div>
-            <Button
-              onClick={() => {
-                setNotice(null);
-                setOpen(true);
-              }}
-            >
-              {t('approve-action', { amount: money(approvalAmountOf(detail)) })}
-            </Button>
-          </div>
-        ) : null}
       </Card>
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title={t('account.title')}>
@@ -228,10 +271,7 @@ export function PayoutDetailView({
                   label: t('approval.by'),
                   value: (
                     <bdi title={approval.approvedBy}>
-                      {approval.approvedBy === accountId
-                        ? t('you')
-                        : (approval.approvedByName ??
-                          t('another-admin', { id: shortId(approval.approvedBy) }))}
+                      {adminName(approval.approvedBy, approval.approvedByName)}
                     </bdi>
                   ),
                 },
@@ -254,6 +294,9 @@ export function PayoutDetailView({
               ]}
             />
           )}
+          {detail.state === 'approved' ? (
+            <p className="text-sm text-fg-muted">{t('approval.lasts')}</p>
+          ) : null}
         </Card>
       </div>
       {detail.parts.length === 0 ? null : (
@@ -262,53 +305,22 @@ export function PayoutDetailView({
           <PayoutParts parts={detail.parts} currentId={detail.payoutId} />
         </Card>
       )}
-      <Card title={t('items.title')}>
-        <p className="text-sm text-fg-muted">{t('items.note')}</p>
-        {detail.items.length === 0 ? (
-          <p className="text-fg-muted">{t('items.none')}</p>
+      <Card title={t('history.title')}>
+        <PayoutHistory steps={detail.history} zone={zone} adminName={adminName} outcome={outcome} />
+      </Card>
+      <Card title={t('orders.title')}>
+        {canSeeOrders ? (
+          <PayoutOrders
+            payoutId={detail.payoutId}
+            currency={detail.gross.currency}
+            paging={paging}
+            zone={zone}
+            accountId={accountId}
+            marketId={marketId}
+            csrfToken={csrfToken}
+          />
         ) : (
-          <div className="relative overflow-x-auto rounded-lg border border-line bg-surface">
-            <table className={CARD_TABLE.table}>
-              <caption className="sr-only">{t('items.title')}</caption>
-              <thead className={CARD_TABLE.head}>
-                <tr>
-                  <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium">
-                    {t('items.col.order')}
-                  </th>
-                  <th
-                    scope="col"
-                    className="whitespace-nowrap px-4 py-3 text-end rtl:text-start font-medium"
-                  >
-                    {t('items.col.share')}
-                  </th>
-                </tr>
-              </thead>
-              <tbody className={CARD_TABLE.body}>
-                {detail.items.map((item) => (
-                  <tr key={item.sellerOrderId} className={CARD_TABLE.row}>
-                    <td className={CARD_TABLE.cell}>
-                      <OrderName
-                        id={item.sellerOrderId}
-                        reference={item.reference}
-                        fallback={t('items.order', { id: shortId(item.sellerOrderId) })}
-                        href={
-                          canOpenOrders && item.orderId !== null
-                            ? `/orders/${encodeURIComponent(item.orderId)}`
-                            : undefined
-                        }
-                      />
-                    </td>
-                    <td
-                      className={`${CARD_TABLE.labelled} font-medium tabular-nums lg:text-end lg:rtl:text-start`}
-                      data-label={t('items.col.share')}
-                    >
-                      <span>{money(item.amount)}</span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <p className="text-fg-muted">{t('orders.no-access')}</p>
         )}
       </Card>
       <ApproveDialog

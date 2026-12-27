@@ -4,6 +4,7 @@ import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../p
 import type { Reward } from '../../domain/calculation/types';
 import type { PromotionsFailure } from '../failures';
 import { activeSettings } from '../market-switch';
+import { sellerShareCapBps } from '../quote-flow';
 import type { PromotionsDependencies } from '../promotions-dependencies';
 
 /** The most gifts one store's answer lists. */
@@ -21,8 +22,11 @@ export interface StoreFollowGiftView {
   readonly endsAt: string | null;
 }
 
-const rewardView = (reward: Reward): StoreFollowGiftView['reward'] => {
-  if (reward.kind === 'PERCENT') return { kind: 'PERCENT', bps: reward.bps };
+/** `shareCapBps`: the cart gives no more than this, so nothing higher is promised. */
+const rewardView = (reward: Reward, shareCapBps: number): StoreFollowGiftView['reward'] => {
+  if (reward.kind === 'PERCENT') {
+    return { kind: 'PERCENT', bps: Math.min(reward.bps, shareCapBps) };
+  }
   return { kind: 'FIXED', amountMinor: reward.amount.toString() };
 };
 
@@ -64,6 +68,7 @@ export class ViewStoreFollowGift extends UseCase<
       // A Market with promotions off offers no gift; an outage stays an outage.
       return switched.error.code === 'promotions.disabled' ? ok({ gifts: [] }) : switched;
     }
+    const settings = switched.value;
     const { deps } = this;
     const live = await deps.unitOfWork.run(
       context.market,
@@ -86,7 +91,10 @@ export class ViewStoreFollowGift extends UseCase<
       .map((record): StoreFollowGiftView => ({
         promotionId: record.id,
         name: record.name,
-        reward: rewardView(record.reward),
+        reward: rewardView(
+          record.reward,
+          Math.min(sellerShareCapBps(record, settings), settings.lineDiscountCapBps),
+        ),
         currency: record.currency,
         minSpendMinor: record.minSpendMinor === null ? null : record.minSpendMinor.toString(),
         endsAt: record.endsAt === null ? null : record.endsAt.toString(),

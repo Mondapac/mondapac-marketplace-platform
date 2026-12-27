@@ -8,6 +8,7 @@ import { SeedRoles } from '../src/modules/identity/application/use-cases/seed-ro
 import { SendLinkMail } from '../src/modules/identity/application/use-cases/send-link-mail.use-case';
 import { FormDescriptorsRead } from '../src/modules/sellers/application/use-cases/form-descriptors-read.use-case';
 import { MyFileCheckSlug } from '../src/modules/sellers/application/use-cases/my-file-check-slug.use-case';
+import { MyFileConfirmRegisterName } from '../src/modules/sellers/application/use-cases/my-file-confirm-register-name.use-case';
 import { MyFileRead } from '../src/modules/sellers/application/use-cases/my-file-read.use-case';
 import { MyFileSaveAddress } from '../src/modules/sellers/application/use-cases/my-file-save-address.use-case';
 import { MyFileSaveIdentifier } from '../src/modules/sellers/application/use-cases/my-file-save-identifier.use-case';
@@ -85,6 +86,7 @@ describe('the seller draft over HTTP (integration)', () => {
     saveTax: new Stub(),
     saveIdentifier: new Stub(),
     validateIdentifier: new Stub(),
+    confirmName: new Stub(),
     descriptors: new Stub(),
     review: new Stub(),
     documents: new Stub(),
@@ -118,6 +120,8 @@ describe('the seller draft over HTTP (integration)', () => {
               .useValue(stubs.saveIdentifier)
               .overrideProvider(MyFileValidateIdentifier)
               .useValue(stubs.validateIdentifier)
+              .overrideProvider(MyFileConfirmRegisterName)
+              .useValue(stubs.confirmName)
               .overrideProvider(FormDescriptorsRead)
               .useValue(stubs.descriptors)
               .overrideProvider(ReviewRegisterCheckRead)
@@ -266,6 +270,7 @@ describe('the seller draft over HTTP (integration)', () => {
         ['post', '/sellers/my-file/slug-check', { slug: 'a-shop' }],
         ['put', '/sellers/my-file/identifier', { identifier: '1' }],
         ['post', '/sellers/my-file/identifier-check', { identifier: '1' }],
+        ['post', '/sellers/my-file/register-name/confirm', { expectedVersion: 1 }],
         ['post', '/sellers/my-file/submit', AGREED],
         ['post', '/sellers/my-file/withdraw', {}],
       ] as const;
@@ -722,6 +727,7 @@ describe('the seller draft over HTTP (integration)', () => {
       ['put', '/sellers/my-file/slug', { slug: 'a-shop' }, 'saveSlug'],
       ['put', '/sellers/my-file/identifier', { identifier: '1' }, 'saveIdentifier'],
       ['post', '/sellers/my-file/identifier-check', { identifier: '1' }, 'validateIdentifier'],
+      ['post', '/sellers/my-file/register-name/confirm', { expectedVersion: 1 }, 'confirmName'],
       ['post', '/sellers/my-file/submit', AGREED, 'submit'],
       ['post', '/sellers/my-file/withdraw', {}, 'withdraw'],
     ] as const)(
@@ -828,6 +834,61 @@ describe('the seller draft over HTTP (integration)', () => {
       expect(detailsOf(tooLong)).toEqual({ fields: [{ path: 'identifier', code: 'length' }] });
       expect(JSON.stringify([extra.body, wrongType.body, tooLong.body])).not.toContain('9999');
       expect(stubs.saveIdentifier.calls).toHaveLength(calls);
+    });
+
+    it('confirms the registered name with the version only: a name from the browser is refused', async () => {
+      await boot(true);
+      const session = await signedIn(code);
+      const post = () => http().post('/sellers/my-file/register-name/confirm').set(session.headers);
+      const confirmed = {
+        ...SAVED,
+        submissionWithdrawn: false,
+        result: 'confirmed',
+        registerName: { name: 'CANARY REGISTER NAME', entityKind: 'individual' },
+      };
+      stubs.confirmName.next = { ok: true, value: confirmed };
+
+      const saved = await post().send({ expectedVersion: 4 });
+      const named = await post().send({ expectedVersion: 4, name: 'Mine', businessName: 'Mine' });
+      const none = await post().send({});
+
+      expect(saved.status).toBe(200);
+      expect(saved.headers['cache-control']).toBe('no-store');
+      expect(saved.body).toEqual(confirmed);
+      expect(stubs.confirmName.calls[0]!.input).toEqual({ expectedVersion: 4, origin: ORIGIN });
+      expect(named.status).toBe(400);
+      expect(detailsOf(named)).toEqual({
+        fields: [
+          { path: 'businessName', code: 'unknown-field' },
+          { path: 'name', code: 'unknown-field' },
+        ],
+      });
+      expect(none.status).toBe(400);
+      expect(stubs.confirmName.calls).toHaveLength(1);
+      expect(JSON.stringify(logLines)).not.toContain('CANARY REGISTER NAME');
+    });
+
+    it.each([
+      [{ code: 'register-name.not-shown' }, 409],
+      [{ code: 'file.incomplete', missing: ['identifier'] }, 409],
+      [{ code: 'conflict.stale' }, 409],
+      [{ code: 'lookup.limit', retryAfterSeconds: 9 }, 429],
+      [{ code: 'file.not-found' }, 404],
+      [{ code: 'access.denied' }, 403],
+      [{ code: 'sellers.unavailable' }, 503],
+    ] as const)('maps the register-name failure %j to %s, no-store', async (failure, status) => {
+      await boot(true);
+      const session = await signedIn(code);
+      stubs.confirmName.next = { ok: false, error: failure };
+
+      const response = await http()
+        .post('/sellers/my-file/register-name/confirm')
+        .set(session.headers)
+        .send({ expectedVersion: 4 });
+
+      expect(response.status).toBe(status);
+      expect(response.headers['cache-control']).toBe('no-store');
+      expect((response.body as { code: string }).code).toBe(failure.code);
     });
 
     it('keeps the reviewer register route behind an admin session: a visitor and a seller session are refused by the real gate', async () => {
@@ -1126,7 +1187,7 @@ describe('the seller draft over HTTP (integration)', () => {
       expect(stubs.submit.calls).toHaveLength(0);
     });
 
-    it('is in the OpenAPI document with its eleven routes, the CSRF header, 415 and 429', async () => {
+    it('is in the OpenAPI document with its twelve routes, the CSRF header, 415 and 429', async () => {
       await boot(true, { API_DOCS_ENABLED: 'true' });
 
       const response = await http().get('/docs-json').expect(200);
@@ -1146,6 +1207,7 @@ describe('the seller draft over HTTP (integration)', () => {
         ['post', '/sellers/my-file/slug-check'],
         ['put', '/sellers/my-file/identifier'],
         ['post', '/sellers/my-file/identifier-check'],
+        ['post', '/sellers/my-file/register-name/confirm'],
         ['post', '/sellers/my-file/submit'],
         ['post', '/sellers/my-file/withdraw'],
       ] as const;

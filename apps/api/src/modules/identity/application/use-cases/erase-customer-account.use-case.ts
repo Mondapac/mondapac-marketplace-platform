@@ -1,6 +1,7 @@
 import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Clock, Id, Result } from '@mondapac/shared-kernel';
 import type { AuditWriter } from '../../../../platform/audit/audit-writer';
+import type { RetentionPeriods } from '../../../../platform/retention/retention-periods';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { AccountErasedAudit } from '../../domain/audit';
@@ -18,13 +19,17 @@ export interface EraseCustomerAccountOutput {
   readonly code: 'erased' | 'already-erased';
 }
 
-export type EraseCustomerAccountFailure = { readonly code: 'access.denied' };
+export type EraseCustomerAccountFailure = {
+  readonly code: 'access.denied' | 'access.unavailable';
+};
 
 export interface EraseCustomerAccountDependencies {
   readonly unitOfWork: UnitOfWork;
   readonly accounts: AccountRepository;
   readonly audit: AuditWriter;
   readonly emailMarks: EmailMarks;
+  /** How long the marks stay. While that cannot be read nothing is erased: the caller tries again. */
+  readonly retention: Pick<RetentionPeriods, 'inForce'>;
   readonly clock: Clock;
 }
 
@@ -56,12 +61,17 @@ export class EraseCustomerAccount extends UseCase<
     super(gate);
   }
 
-  protected handle(
+  protected async handle(
     context: CallContext,
     input: EraseCustomerAccountInput,
   ): Promise<Result<EraseCustomerAccountOutput, EraseCustomerAccountFailure>> {
     const { market } = context;
-    const { unitOfWork, accounts, audit, emailMarks, clock } = this.deps;
+    const { unitOfWork, accounts, audit, emailMarks, retention, clock } = this.deps;
+    const kept = await retention.inForce(context, 'email-mark');
+    // Without its days the marks would end now, and nothing could bring them back.
+    if (!kept.ok) return kept;
+    // Null: the Market has no such rule, so no mark stays.
+    const markDays = kept.value?.days ?? null;
     return unitOfWork.run(
       market,
       async (): Promise<Result<EraseCustomerAccountOutput, EraseCustomerAccountFailure>> => {
@@ -71,7 +81,7 @@ export class EraseCustomerAccount extends UseCase<
         const account = await accounts.findById(market, input.accountId);
         if (account === null) return ok({ code: 'already-erased' });
         if (account.state.population !== 'customer') return err({ code: 'access.denied' });
-        await emailMarks.markErased(market, account.state, clock.now());
+        await emailMarks.markErased(market, account.state, clock.now(), markDays);
         await accounts.remove(market, account);
         await audit.record(
           context,

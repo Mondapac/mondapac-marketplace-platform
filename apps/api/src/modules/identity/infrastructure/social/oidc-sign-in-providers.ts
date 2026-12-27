@@ -2,7 +2,7 @@ import { createPublicKey, verify, type KeyObject } from 'node:crypto';
 import { Logger } from '@nestjs/common';
 import { err, ok, Temporal } from '@mondapac/shared-kernel';
 import type { Clock, MarketContext, Result } from '@mondapac/shared-kernel';
-import type { AppConfig } from '../../../../platform/config/app-config';
+import type { Connections } from '../../../../platform/connections/connections';
 import type { MarketRegistry } from '../../../../platform/market-config/market-registry';
 import {
   SIGN_IN_PROVIDERS,
@@ -13,6 +13,7 @@ import {
   type SignInProviderName,
   type SignInProviders,
 } from '../../application/ports/sign-in-providers';
+import { providerClientOf } from './provider-clients';
 import {
   decodeJson,
   isRecord,
@@ -83,8 +84,8 @@ interface KeySet {
 
 /**
  * {@link SignInProviders} over OpenID Connect's authorisation-code flow with PKCE (S256), for
- * every provider in {@link DESCRIPTORS}. A provider is configured for a Market when the server
- * holds its client (`AppConfig`) and the Market names its redirect URI
+ * every provider in {@link DESCRIPTORS}. A provider is configured for a Market when its client is
+ * set (Settings > Connections, or the server's environment) and the Market names its redirect URI
  * (`identity.socialSignIn.<provider>.redirectUri`).
  *
  * The ID token comes straight from the token endpoint over TLS, and is still verified in full:
@@ -104,18 +105,13 @@ export class OidcSignInProviders implements SignInProviders {
   /** The fetch of a provider's keys that is under way, shared by every caller. */
   readonly #keyFetches = new Map<SignInProviderName, Promise<KeySet | null>>();
   readonly #keyFetchFailedAt = new Map<SignInProviderName, number>();
-  readonly #clients: Readonly<Partial<Record<SignInProviderName, ProviderClient>>>;
 
   constructor(
     private readonly markets: MarketRegistry,
-    config: Pick<AppConfig, 'googleSignIn'>,
+    private readonly connections: Connections,
     private readonly clock: Clock,
     private readonly fetchImpl: FetchLike = providerFetch,
-  ) {
-    this.#clients = Object.freeze(
-      config.googleSignIn === null ? {} : { google: config.googleSignIn },
-    );
-  }
+  ) {}
 
   configured(market: MarketContext): readonly SignInProviderName[] {
     return SIGN_IN_PROVIDERS.filter((provider) => this.#settings(market, provider) !== null);
@@ -356,9 +352,10 @@ export class OidcSignInProviders implements SignInProviders {
   }
 
   #settings(market: MarketContext, provider: SignInProviderName): OidcSettings | null {
-    const client = this.#clients[provider];
     const descriptor = DESCRIPTORS[provider];
-    if (client === undefined || descriptor === undefined) return null;
+    if (descriptor === undefined) return null;
+    const client = providerClientOf(this.connections, market, provider);
+    if (client === null) return null;
     const { socialSignIn } = this.markets.get(market.marketId).identity;
     const redirectUri = socialSignIn?.[provider]?.redirectUri;
     if (redirectUri === undefined) return null;

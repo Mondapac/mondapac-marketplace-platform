@@ -225,6 +225,10 @@ describe('StripeConnectGateway', () => {
       error: { code: 'payment.provider-unavailable', answered: true },
     });
     expect(await failing(429).readAccount('acct_test_a1')).toMatchObject({ ok: false });
+    expect(await failing(401).readAccount('acct_test_a1')).toEqual({
+      ok: false,
+      error: { code: 'payment.provider-unavailable' },
+    });
     expect(await failing(402).readAccount('acct_test_a1')).toEqual({
       ok: false,
       error: { code: 'payment.provider-rejected' },

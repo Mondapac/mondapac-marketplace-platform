@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261227-tax-earlier-start-in-checks",
+  "area": "admin",
+  "title": "Put a report's earlier start date in GST checks",
+  "desc": "When the business register agrees with a seller's report, the new GST status counts from that moment (tax section PR 4.1). If the seller gave an earlier day, only the GST card of the seller says so. List such sellers in GST checks until an admin fixes the start date or puts the check aside.",
+  "src": "Tax section PR 4.1",
+  "date": "2026-12-27",
+  "trig": "When the register key is in use",
+  "prio": "متوسط",
+  "status": "موکول"
+}

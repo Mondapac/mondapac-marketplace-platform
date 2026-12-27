@@ -11,6 +11,7 @@ import {
   ReviewPublished,
   ReviewReported,
   ReviewRestored,
+  ReviewDisputedForAuthor,
   ReviewUpdateForAuthor,
   SellerReviewAlertRaised,
 } from '../domain/events';
@@ -43,7 +44,7 @@ export async function recordPublished(
   ]);
 }
 
-/** The automatic checks held a review for the admins. */
+/** The automatic checks, or a shop's dispute of an illness, held a review for the admins. */
 export async function recordHeld(
   deps: ReviewsDependencies,
   context: CallContext,
@@ -158,6 +159,28 @@ export async function recordAuthorUpdate(
         accountId: review.accountId,
         update,
         reason,
+      },
+    }),
+  ]);
+}
+
+/** Tells the author that the shop's dispute of an illness hides the review until it is checked. */
+export async function recordAuthorDispute(
+  deps: ReviewsDependencies,
+  context: CallContext,
+  review: ProductReviewRecord,
+  at: Temporal.Instant,
+): Promise<void> {
+  if (review.accountId === null) return;
+  await deps.outbox.append(context, [
+    ReviewDisputedForAuthor.record({
+      aggregateId: deps.ids.next(),
+      aggregateVersion: 1,
+      occurredAt: at,
+      payload: {
+        reviewId: review.id,
+        productId: review.productId,
+        accountId: review.accountId,
       },
     }),
   ]);

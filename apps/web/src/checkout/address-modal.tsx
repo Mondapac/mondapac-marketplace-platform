@@ -98,10 +98,7 @@ export function AddressModal({
   const { locator } = source;
   const canSearch = locator.live === true || locator.addresses.length > 0;
   const lookup = useMemo(
-    () =>
-      locator.live
-        ? liveLookup({ fetch: (input, init) => fetch(input, init), area: deliveryAreaFor })
-        : sampleLookup(locator),
+    () => (locator.live ? liveLookup({ area: deliveryAreaFor }) : sampleLookup(locator)),
     [locator],
   );
   const hasBook = addresses.length > 0;

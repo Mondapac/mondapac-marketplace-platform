@@ -605,6 +605,7 @@ export function previewDetail(
     platformSplitBps: body.platformSplitBps ?? null,
     seller: null,
     openReviewId: null,
+    openApproval: null,
     rejection: null,
     combinable: form.combinable,
     startsAt: '',

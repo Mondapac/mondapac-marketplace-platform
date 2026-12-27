@@ -1,7 +1,7 @@
 import { money, Temporal } from '@mondapac/shared-kernel';
 import { SequenceIdGenerator } from '@mondapac/shared-kernel/testing';
 import { daysAtPrice } from './price-history';
-import type { PriceSeries } from './price-series';
+import { effectivePriceAt, type PriceSeries } from './price-series';
 import {
   PRICING_FIXTURES,
   amountOf,
@@ -49,7 +49,12 @@ describe.each(PRICING_FIXTURES)('daysAtPrice in market $code', (fixture) => {
       if (!result.ok || result.value.kind !== 'accepted') throw new Error('setup: special');
     };
     const days = (s: PriceSeries, minor: bigint, fromDay: number, toDay: number) =>
-      daysAtPrice(s.state, money(minor, policy.currency), after(fromDay), after(toDay));
+      daysAtPrice(
+        s.state,
+        money(minor, policy.currency),
+        [{ from: after(fromDay), to: null }],
+        after(toDay),
+      );
     return { series, at, after, setRegular, setSpecial, days };
   }
 
@@ -87,7 +92,8 @@ describe.each(PRICING_FIXTURES)('daysAtPrice in market $code', (fixture) => {
     t.setRegular(base);
     // In force from day 80 to day 90 less 12 hours: 9.5 days, so 9.
     const end = t.after(90).subtract({ hours: 12 });
-    expect(daysAtPrice(t.series.state, money(base, policy.currency), t.after(0), end)).toBe(9);
+    const whole = [{ from: t.after(0), to: null }];
+    expect(daysAtPrice(t.series.state, money(base, policy.currency), whole, end)).toBe(9);
   });
 
   it('never counts a held price that was not approved', () => {
@@ -111,9 +117,39 @@ describe.each(PRICING_FIXTURES)('daysAtPrice in market $code', (fixture) => {
     const t = setUp();
     t.setRegular(base);
     const other = policy.currency === 'AUD' ? 'JPY' : 'AUD';
-    expect(daysAtPrice(t.series.state, money(base, other), t.after(0), t.after(90))).toBe(0);
+    const whole = [{ from: t.after(0), to: null }];
+    expect(daysAtPrice(t.series.state, money(base, other), whole, t.after(90))).toBe(0);
     expect(t.days(t.series, base, 10, 10)).toBe(0);
     expect(t.days(t.series, base, 20, 10)).toBe(0);
+  });
+
+  it('counts only the spans given, their part days together', () => {
+    const t = setUp();
+    t.setRegular(base);
+    t.at(30);
+    t.setRegular(raised);
+    const count = (spans: readonly (readonly [number, number | null])[]) =>
+      daysAtPrice(
+        t.series.state,
+        money(base, policy.currency),
+        spans.map(([from, to]) => ({ from: t.after(from), to: to === null ? null : t.after(to) })),
+        t.after(90),
+      );
+    expect(count([])).toBe(0);
+    expect(
+      count([
+        [2, 5],
+        [28, 40],
+      ]),
+    ).toBe(5);
+    expect(
+      count([
+        [1, 1.5],
+        [3, 3.5],
+        [5, 5.25],
+      ]),
+    ).toBe(1);
+    expect(count([[95, null]])).toBe(0);
   });
 
   it('never answers more days than the window holds', () => {
@@ -121,5 +157,39 @@ describe.each(PRICING_FIXTURES)('daysAtPrice in market $code', (fixture) => {
     t.setRegular(base);
     t.at(100);
     expect(t.days(t.series, base, 10, 100)).toBe(90);
+  });
+
+  it('agrees with the price asked at every moment, over a long history and any window', () => {
+    const t = setUp();
+    const low = (base * 95n) / 100n;
+    for (let n = 0; n < 40; n += 1) {
+      t.at(n * 3);
+      t.setRegular([base, raised, base + 1n][n % 3]!);
+      if (n % 4 === 1) t.setSpecial([low, discounted][n % 8 === 1 ? 0 : 1]!, n * 3 + 1, n * 3 + 5);
+      if (n % 16 === 5) {
+        t.at(n * 3 + 2);
+        const withdrawn = t.series.withdrawSpecialPrice(t.after(n * 3 + 2));
+        expect(withdrawn.ok).toBe(true);
+      }
+    }
+    for (const [from, to] of [
+      [0, 130],
+      [31, 97],
+      [60, 61],
+    ] as const) {
+      for (const minor of [base, raised, base + 1n, low, discounted]) {
+        let expected = 0;
+        for (let day = from; day < to; day += 1) {
+          if (effectivePriceAt(t.series.state, t.after(day))?.amount.amount === minor)
+            expected += 1;
+        }
+        expect([from, to, minor, t.days(t.series, minor, from, to)]).toEqual([
+          from,
+          to,
+          minor,
+          expected,
+        ]);
+      }
+    }
   });
 });

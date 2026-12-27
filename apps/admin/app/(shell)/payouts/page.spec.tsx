@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from '@testing-library/react';
-import { createTranslator } from 'next-intl';
+import { createTranslator, NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import messages from '../../../messages/en.json';
@@ -82,6 +82,13 @@ const session = (permissionKeys: string[]): AdminSession => ({
 const search = (status?: string, sellerId?: string) => ({
   searchParams: Promise.resolve({ status, sellerId }),
 });
+/** With the messages of the layout: the notice about the Stripe balance reads them itself. */
+const renderPage = (page: ReactNode) =>
+  render(
+    <NextIntlClientProvider locale="en-AU" timeZone="UTC" messages={messages}>
+      {page}
+    </NextIntlClientProvider>,
+  );
 const params = (payoutId = ID) => ({ params: Promise.resolve({ payoutId }) });
 const limits = {
   perTransfer: aud('500000'),
@@ -109,7 +116,7 @@ afterEach(cleanup);
 
 describe('payouts list page', () => {
   it('shows one heading and opens the list on the view of the link', async () => {
-    render(await PayoutsPageRoute(search('failed')));
+    renderPage(await PayoutsPageRoute(search('failed')));
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     const list = document.querySelector('[data-view]');
     expect(list?.getAttribute('data-view')).toBe('failed');
@@ -120,37 +127,37 @@ describe('payouts list page', () => {
   });
 
   it('opens on Awaiting approval without a view, or for an unknown one', async () => {
-    render(await PayoutsPageRoute(search()));
+    renderPage(await PayoutsPageRoute(search()));
     expect(document.querySelector('[data-view]')?.getAttribute('data-view')).toBe(
       'awaiting-approval',
     );
     cleanup();
-    render(await PayoutsPageRoute(search('everything')));
+    renderPage(await PayoutsPageRoute(search('everything')));
     expect(document.querySelector('[data-view]')?.getAttribute('data-view')).toBe(
       'awaiting-approval',
     );
   });
 
   it('hands the list one seller of a link, and ignores a seller id that is not an id', async () => {
-    render(await PayoutsPageRoute(search('all', SELLER.toUpperCase())));
+    renderPage(await PayoutsPageRoute(search('all', SELLER.toUpperCase())));
     expect(document.querySelector('[data-seller]')?.getAttribute('data-seller')).toBe(SELLER);
     cleanup();
-    render(await PayoutsPageRoute(search('all', 'drop table')));
+    renderPage(await PayoutsPageRoute(search('all', 'drop table')));
     expect(document.querySelector('[data-seller]')?.getAttribute('data-seller')).toBe('');
     cleanup();
     // A UUID that is not v7 is not a seller id the API takes: dropped, not sent and refused.
-    render(await PayoutsPageRoute(search('all', '3f2c9a8e-1b4d-4c6e-9f00-112233445566')));
+    renderPage(await PayoutsPageRoute(search('all', '3f2c9a8e-1b4d-4c6e-9f00-112233445566')));
     expect(document.querySelector('[data-seller]')?.getAttribute('data-seller')).toBe('');
   });
 
   it('uses Previous and next when the List paging setting cannot be read', async () => {
     mocks.get.mockImplementation((path: string) => Promise.resolve({ kind: 'unavailable', path }));
-    render(await PayoutsPageRoute(search()));
+    renderPage(await PayoutsPageRoute(search()));
     expect(document.querySelector('[data-paging]')?.getAttribute('data-paging')).toBe('prev-next');
   });
 
   it("shows today's total against the alert level, read from the newest payout", async () => {
-    render(await PayoutsPageRoute(search()));
+    renderPage(await PayoutsPageRoute(search()));
     expect(
       screen.getByText('Transfers sent today: $15,000.00 of $20,000.00 alert level.'),
     ).toBeTruthy();
@@ -167,20 +174,20 @@ describe('payouts list page', () => {
             : { kind: 'ok', body: { payouts: [{ payoutId: ID }], nextCursor: null } },
       ),
     );
-    render(await PayoutsPageRoute(search()));
+    renderPage(await PayoutsPageRoute(search()));
     expect(screen.getByText('Above the alert level')).toBeTruthy();
   });
 
   it('shows no totals line when there is no payout yet or it cannot be read', async () => {
     mocks.get.mockResolvedValue({ kind: 'unavailable' });
-    render(await PayoutsPageRoute(search()));
+    renderPage(await PayoutsPageRoute(search()));
     expect(screen.queryByText(/Transfers sent today/)).toBeNull();
     expect(screen.getByText('the list')).toBeTruthy();
   });
 
   it('makes no read without the view permission, but keeps a heading and a way back', async () => {
     mocks.session.mockResolvedValue({ kind: 'ok', session: session([]) });
-    render(await PayoutsPageRoute(search()));
+    renderPage(await PayoutsPageRoute(search()));
     expect(mocks.get).not.toHaveBeenCalled();
     expect(screen.getByText(messages.payouts['no-access'])).toBeTruthy();
     expect(screen.getByRole('heading', { level: 1, name: 'Payouts' })).toBeTruthy();
@@ -189,7 +196,7 @@ describe('payouts list page', () => {
 
   it('keeps its heading when the session cannot be read', async () => {
     mocks.session.mockResolvedValue({ kind: 'unavailable' });
-    render(await PayoutsPageRoute(search()));
+    renderPage(await PayoutsPageRoute(search()));
     expect(screen.getByRole('heading', { level: 1, name: 'Payouts' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
   });

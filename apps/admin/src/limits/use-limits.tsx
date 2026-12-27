@@ -43,6 +43,7 @@ export function useLimits({
   wordsOf,
   canManage,
   csrfToken,
+  groups,
 }: {
   readonly title: string;
   readonly description: string;
@@ -52,6 +53,8 @@ export function useLimits({
   readonly wordsOf: (setting: string) => LimitWords;
   readonly canManage: boolean;
   readonly csrfToken: string;
+  /** Headings inside a long table; a limit of no group stands under a last one. */
+  readonly groups?: readonly { readonly title: string; readonly settings: readonly string[] }[];
 }): LimitsParts {
   const t = useTranslations('limits');
   const instant = useInstant();
@@ -122,6 +125,65 @@ export function useLimits({
     );
   };
 
+  const groupsOf = (all: readonly Limit[]) => {
+    if (groups === undefined) return [{ title: null, limits: all }];
+    const grouped = groups.map(({ title: heading, settings }) => ({
+      title: heading,
+      limits: all.filter(({ setting }) => settings.includes(setting)),
+    }));
+    const rest = all.filter(({ setting }) =>
+      groups.every(({ settings }) => !settings.includes(setting)),
+    );
+    return [...grouped, { title: t('group-other'), limits: rest }].filter(
+      (group) => group.limits.length > 0,
+    );
+  };
+  const rowOf = (limit: Limit) => {
+    const words = wordsOf(limit.setting);
+    const kind = limit.pending === null ? 'change' : 'pending';
+    return (
+      <tr key={limit.setting} className={CARD_TABLE.row}>
+        <td className={`${CARD_TABLE.cell} max-lg:col-span-2 max-lg:pb-2`}>
+          <span className="block font-medium text-fg">{words.name}</span>
+          <span className="mt-0.5 block text-fg-muted">{words.help}</span>
+        </td>
+        <td
+          className={`${CARD_TABLE.labelled} tabular-nums lg:whitespace-nowrap`}
+          data-label={t('col.now')}
+        >
+          <bdi className="font-medium">{text(limit.amount, limit.unit)}</bdi>
+        </td>
+        <td
+          // On a card only what is not the default.
+          className={`${CARD_TABLE.labelled} ${limit.since === null ? 'max-lg:hidden' : ''}`}
+          data-label={t('col.since')}
+        >
+          <span className={limit.since === null ? 'text-fg-muted' : undefined}>
+            {limit.since === null ? t('starting-value') : at(limit.since)}
+          </span>
+        </td>
+        <td
+          className={`${CARD_TABLE.labelled} ${limit.pending === null ? 'max-lg:hidden' : ''}`}
+          data-label={t('col.next')}
+        >
+          {nextOf(limit)}
+        </td>
+        <td className={CARD_TABLE.actions}>
+          {kind === 'pending' || canManage ? (
+            <Button
+              variant="secondary"
+              size="sm"
+              aria-label={t(`${kind}-of`, { name: words.name })}
+              onClick={() => setOpen({ of: limit.setting, changeId: limit.pending?.id ?? null })}
+            >
+              {t(`${kind}-button`)}
+            </Button>
+          ) : null}
+        </td>
+      </tr>
+    );
+  };
+
   const head = 'px-4 py-3 text-start font-medium';
   const body = () => {
     if (read === 'loading') {
@@ -168,48 +230,22 @@ export function useLimits({
                 </th>
               </tr>
             </thead>
-            <tbody className={CARD_TABLE.body}>
-              {limits.limits.map((limit) => {
-                const words = wordsOf(limit.setting);
-                const kind = limit.pending === null ? 'change' : 'pending';
-                return (
-                  <tr key={limit.setting} className={CARD_TABLE.row}>
-                    <td className={`${CARD_TABLE.cell} max-lg:col-span-2 max-lg:pb-2`}>
-                      <span className="block font-medium text-fg">{words.name}</span>
-                      <span className="mt-0.5 block text-fg-muted">{words.help}</span>
-                    </td>
-                    <td
-                      className={`${CARD_TABLE.labelled} tabular-nums lg:whitespace-nowrap`}
-                      data-label={t('col.now')}
+            {groupsOf(limits.limits).map((group) => (
+              <tbody key={group.title ?? ''} className={CARD_TABLE.body}>
+                {group.title === null ? null : (
+                  <tr className="max-lg:block">
+                    <th
+                      scope="rowgroup"
+                      colSpan={5}
+                      className="bg-muted px-4 py-2 text-start font-medium text-fg max-lg:block"
                     >
-                      <bdi className="font-medium">{text(limit.amount, limit.unit)}</bdi>
-                    </td>
-                    <td className={CARD_TABLE.labelled} data-label={t('col.since')}>
-                      <span className={limit.since === null ? 'text-fg-muted' : undefined}>
-                        {limit.since === null ? t('starting-value') : at(limit.since)}
-                      </span>
-                    </td>
-                    <td className={CARD_TABLE.labelled} data-label={t('col.next')}>
-                      {nextOf(limit)}
-                    </td>
-                    <td className={CARD_TABLE.actions}>
-                      {kind === 'pending' || canManage ? (
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          aria-label={t(`${kind}-of`, { name: words.name })}
-                          onClick={() =>
-                            setOpen({ of: limit.setting, changeId: limit.pending?.id ?? null })
-                          }
-                        >
-                          {t(`${kind}-button`)}
-                        </Button>
-                      ) : null}
-                    </td>
+                      {group.title}
+                    </th>
                   </tr>
-                );
-              })}
-            </tbody>
+                )}
+                {group.limits.map(rowOf)}
+              </tbody>
+            ))}
           </table>
         </div>
         <div className="border-t border-line-row px-5 py-4">

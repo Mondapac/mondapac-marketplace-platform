@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261227-connections-ai-account-pin",
+  "area": "assistant",
+  "title": "Pin the AWS account of the Bedrock key",
+  "desc": "An admin confirms by hand that an AI key belongs to Mondapac's own account. If a Bedrock API key shows its AWS account id, compare it with an id that the server knows, as planned for Stripe and Amazon SES, so that a taken-over admin account cannot confirm a key of a stranger. Check first how the key carries the id.",
+  "src": "Hassan's review of Connections PR 4",
+  "date": "2026-12-27",
+  "trig": "Before the data terms of a Bedrock route are recorded",
+  "prio": "پایین",
+  "status": "موکول"
+}

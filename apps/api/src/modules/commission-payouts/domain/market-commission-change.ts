@@ -1,17 +1,35 @@
 import { Temporal } from '@mondapac/shared-kernel';
 import type { Id } from '@mondapac/shared-kernel';
+import { MAX_DISPUTE_LEAD_DAYS, MIN_DISPUTE_LEAD_DAYS } from './seller-dispute';
 import {
   MAX_RATE_BPS,
   exclusiveRateBps,
   commissionOn,
   type ExclusiveCommissionRule,
 } from './commission';
+import {
+  higherIsWorse,
+  isPayoutSetting,
+  PAYOUT_SETTINGS,
+  payoutDirection,
+  payoutRangeOf,
+  strictest,
+  type ChangeDirection,
+  type PayoutSetting,
+} from './payout-settings';
+
+export type { ChangeDirection } from './payout-settings';
 
 // A change of a Market commission value (ADR-0077; commission and payout settings PR 2): what an admin may
 // ask for, whether it is worse for sellers, and how long before its start it has to be decided.
 
-/** The two settings, in the page's order. */
-export const MARKET_COMMISSION_SETTINGS = ['general-rate', 'exclusive-customer'] as const;
+/** Every setting, in the page's order. */
+export const MARKET_COMMISSION_SETTINGS = [
+  'general-rate',
+  'exclusive-customer',
+  ...PAYOUT_SETTINGS,
+  'dispute-lead-days',
+] as const;
 export type MarketCommissionSetting = (typeof MARKET_COMMISSION_SETTINGS)[number];
 
 export const isMarketCommissionSetting = (value: unknown): value is MarketCommissionSetting =>
@@ -21,19 +39,31 @@ export const isMarketCommissionSetting = (value: unknown): value is MarketCommis
 export type MarketCommissionValue =
   | { readonly rateBps: number }
   | (ExclusiveCommissionRule & { readonly rateBps?: undefined })
+  | PayoutSettingValue
+  /** Whole days before the bank's date that a seller's own dispute deadline falls. */
+  | { readonly leadDays: number; readonly rateBps?: undefined }
   | null;
 
-export interface CommissionField {
-  readonly name: 'rateBps' | 'reductionBps' | 'floorBps' | 'months';
-  readonly min: number;
-  readonly max: number;
-  /** Whether a seller keeps less when this number goes up. */
-  readonly higherIsWorse: boolean;
+/** The one number of a payout setting (see payout-settings.ts). */
+export interface PayoutSettingValue {
+  readonly number: number;
+  readonly rateBps?: undefined;
 }
 
-/** The fields of each setting with their limits: the CHECKs of the table hold the same numbers. */
+export interface CommissionField {
+  readonly name: 'rateBps' | 'reductionBps' | 'floorBps' | 'months' | 'number' | 'leadDays';
+  readonly min: number;
+  readonly max: number;
+  /**
+   * Whether a seller keeps less when this number goes up. Null: neither way costs a seller money, so a
+   * change waits for nothing and sellers are told once it holds.
+   */
+  readonly higherIsWorse: boolean | null;
+}
+
+/** The fields of the other settings with their limits: the CHECKs of the table hold the same numbers. */
 export const COMMISSION_FIELDS: Readonly<
-  Record<MarketCommissionSetting, readonly CommissionField[]>
+  Record<Exclude<MarketCommissionSetting, PayoutSetting>, readonly CommissionField[]>
 > = {
   'general-rate': [{ name: 'rateBps', min: 0, max: MAX_RATE_BPS, higherIsWorse: true }],
   'exclusive-customer': [
@@ -41,10 +71,34 @@ export const COMMISSION_FIELDS: Readonly<
     { name: 'floorBps', min: 0, max: MAX_RATE_BPS, higherIsWorse: true },
     { name: 'months', min: 1, max: 60, higherIsWorse: false },
   ],
+  'dispute-lead-days': [
+    {
+      name: 'leadDays',
+      min: MIN_DISPUTE_LEAD_DAYS,
+      max: MAX_DISPUTE_LEAD_DAYS,
+      // Design v3, "the rest": it moves no money and never touches a dispute that is open.
+      higherIsWorse: null,
+    },
+  ],
 };
 
+/** The fields of a setting in a Market; `minimumCap`: the most a payout minimum may be there. */
+export const fieldsOf = (
+  setting: MarketCommissionSetting,
+  minimumCap: number,
+): readonly CommissionField[] =>
+  isPayoutSetting(setting)
+    ? [
+        {
+          name: 'number',
+          ...payoutRangeOf(setting, minimumCap),
+          higherIsWorse: higherIsWorse(setting),
+        },
+      ]
+    : COMMISSION_FIELDS[setting];
+
 /** What is worse for sellers is told 30 days ahead (owner decision, 26 Dec 2026). */
-export const WORSE_NOTICE_HOURS = 30 * 24;
+export const WORSE_NOTICE_HOURS = 720;
 /** What is better for sellers costs Mondapac: 72 hours in which another admin can stop it. */
 export const BETTER_NOTICE_HOURS = 72;
 /** How far ahead a start may lie: a later one is a typing mistake. */
@@ -72,7 +126,7 @@ export interface FieldIssue {
 
 /** The value an admin asks for, or every field at fault: exactly the setting's fields, in their limits. */
 export function parseCommissionValue(
-  setting: MarketCommissionSetting,
+  fields: readonly CommissionField[],
   raw: unknown,
 ):
   | { readonly value: NonNullable<MarketCommissionValue>; readonly issues: null }
@@ -80,7 +134,6 @@ export function parseCommissionValue(
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
     return { value: null, issues: [{ path: 'value', code: 'type' }] };
   }
-  const fields = COMMISSION_FIELDS[setting];
   const given = raw as Record<string, unknown>;
   const issues: FieldIssue[] = [];
   for (const { name, min, max } of fields) {
@@ -97,18 +150,20 @@ export function parseCommissionValue(
   return { value: value as unknown as NonNullable<MarketCommissionValue>, issues: null };
 }
 
-export type ChangeDirection = 'worse' | 'better' | 'same';
-
 /** What a change does to a seller, field by field. A first lower commission is better in every field. */
 export function directionsOf(
   setting: MarketCommissionSetting,
   before: MarketCommissionValue,
   after: MarketCommissionValue,
 ): readonly { readonly field: CommissionField['name']; readonly direction: ChangeDirection }[] {
+  if (isPayoutSetting(setting)) {
+    return [{ field: 'number', direction: payoutValueDirection(setting, before, after) }];
+  }
   return COMMISSION_FIELDS[setting].map(({ name, higherIsWorse }) => {
     const from = fieldOf(before, name);
     const to = fieldOf(after, name);
     if (from === to) return { field: name, direction: 'same' };
+    if (higherIsWorse === null) return { field: name, direction: 'neutral' };
     // No lower commission at all is the worst a rule can be.
     if (from === null) return { field: name, direction: 'better' };
     if (to === null) return { field: name, direction: 'worse' };
@@ -116,21 +171,44 @@ export function directionsOf(
   });
 }
 
+/** A payout setting always has a number: a value without one is damaged. */
+function payoutValueDirection(
+  setting: PayoutSetting,
+  before: MarketCommissionValue,
+  after: MarketCommissionValue,
+): ChangeDirection {
+  const [from, to] = [fieldOf(before, 'number'), fieldOf(after, 'number')];
+  if (from === null || to === null) throw new Error('commission-payouts.market-commission-invalid');
+  return payoutDirection(setting, from, to);
+}
+
+/** The whole change as its strictest field: how long it waits, and who is told of it when. */
+export const directionOf = (
+  setting: MarketCommissionSetting,
+  before: MarketCommissionValue,
+  after: MarketCommissionValue,
+): ChangeDirection =>
+  strictest(directionsOf(setting, before, after).map(({ direction }) => direction));
+
 /** One field that gets worse makes the whole change worse: sellers are told of it, and it waits longest. */
 export const isWorseForSellers = (
   setting: MarketCommissionSetting,
   before: MarketCommissionValue,
   after: MarketCommissionValue,
-): boolean => directionsOf(setting, before, after).some(({ direction }) => direction === 'worse');
+): boolean => directionOf(setting, before, after) === 'worse';
 
 export const sameValue = (
   setting: MarketCommissionSetting,
   a: MarketCommissionValue,
   b: MarketCommissionValue,
-): boolean => directionsOf(setting, a, b).every(({ direction }) => direction === 'same');
+): boolean => directionOf(setting, a, b) === 'same';
 
-export const noticeHoursOf = (worse: boolean): number =>
-  worse ? WORSE_NOTICE_HOURS : BETTER_NOTICE_HOURS;
+/** 0: from the next day on, or at once. */
+export const noticeHoursOf = (direction: ChangeDirection): 0 | 72 | 720 =>
+  direction === 'worse' ? WORSE_NOTICE_HOURS : direction === 'better' ? BETTER_NOTICE_HOURS : 0;
+
+/** The start of a change that waits for nothing: as soon as the database allows. */
+export const startAtOnce = (now: Temporal.Instant): Temporal.Instant => now.add(DECIDED_AHEAD);
 
 /** Midnight (or the first moment) of a day `YYYY-MM-DD` in the Market's zone; null: no such day. */
 export function startOfDay(day: unknown, timeZone: string): Temporal.Instant | null {
@@ -193,20 +271,17 @@ export interface MarketCommissionVersion {
   } | null;
 }
 
-const startOf = ({ startsAt }: MarketCommissionVersion): number =>
+const startOf = ({ startsAt }: { readonly startsAt: Temporal.Instant | null }): number =>
   startsAt === null ? -Infinity : startsAt.epochMilliseconds;
 
 /**
  * The version of one setting in force at an instant and the one that waits, out of its uncancelled
  * versions. No version at all: both null, and the Market file holds.
  */
-export function chainAt(
-  live: readonly MarketCommissionVersion[],
+export function chainAt<V extends { readonly startsAt: Temporal.Instant | null }>(
+  live: readonly V[],
   now: Temporal.Instant,
-): {
-  readonly current: MarketCommissionVersion | null;
-  readonly next: MarketCommissionVersion | null;
-} {
+): { readonly current: V | null; readonly next: V | null } {
   const ordered = [...live].sort((a, b) => startOf(a) - startOf(b));
   const started = ordered.filter((version) => startOf(version) <= now.epochMilliseconds);
   // A chain without a first version is damaged: which value holds is never guessed.
@@ -248,12 +323,19 @@ export interface SalesPreview {
 
 const EMPTY: CommissionSum = { lines: 0, base: 0n, now: 0n, after: 0n };
 
+/** The settings that change the commission of a sale; the others have no sales to show. */
+export const COMMISSION_SETTINGS = ['general-rate', 'exclusive-customer'] as const;
+export type CommissionSetting = (typeof COMMISSION_SETTINGS)[number];
+
+export const touchesSales = (setting: MarketCommissionSetting): setting is CommissionSetting =>
+  COMMISSION_SETTINGS.includes(setting as CommissionSetting);
+
 /**
  * The preview of a change. `rule` is the lower commission in force: a change of the general rate moves
  * it too. A change of the rule is worked out as if every exclusive customer had joined after it.
  */
 export function previewSales(
-  setting: MarketCommissionSetting,
+  setting: CommissionSetting,
   values: {
     readonly before: MarketCommissionValue;
     readonly after: MarketCommissionValue;
@@ -264,7 +346,7 @@ export function previewSales(
   const general = setting === 'general-rate';
   const rateOf = (value: MarketCommissionValue): number => fieldOf(value, 'rateBps') ?? 0;
   const ruleOf = (value: MarketCommissionValue): ExclusiveCommissionRule | null =>
-    value === null || value.rateBps !== undefined ? null : value;
+    value !== null && 'reductionBps' in value ? value : null;
   const lowered = (rateBps: number, rule: ExclusiveCommissionRule | null) =>
     rule === null ? rateBps : exclusiveRateBps(rateBps, rule);
   let standard = EMPTY;

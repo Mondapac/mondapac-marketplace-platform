@@ -1,7 +1,12 @@
 import { MarketCommissionReader } from '../../src/modules/commission-payouts/application/market-commission-reader';
 import { PrismaMarketCommissionRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-market-commission.repository';
 import { FakeOrderProducts, FakePromotions } from '../support/ordering-promotions-fakes';
-import { testAreas, testAcceptance, testPickupDays } from '../support/ordering-policy';
+import {
+  testAreas,
+  testAcceptance,
+  testPaymentWindow,
+  testPickupDays,
+} from '../support/ordering-policy';
 import { FakeStepUp } from '../support/reviews-fakes';
 import { money, ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, PendingEvent } from '@mondapac/shared-kernel';
@@ -47,6 +52,7 @@ import type { AcceptanceRules } from '../../src/modules/ordering/domain/acceptan
 import type { AdminNoteDependencies } from '../../src/modules/ordering/application/admin-note-flow';
 import { AdminAddOrderNote } from '../../src/modules/ordering/application/use-cases/admin-add-order-note.use-case';
 import { AdminListOrderNotes } from '../../src/modules/ordering/application/use-cases/admin-list-order-notes.use-case';
+import { PrismaMoneyCheckReader } from '../../src/modules/ordering/infrastructure/prisma-money-check.reader';
 import { PrismaAdminOrderNoteRepository } from '../../src/modules/ordering/infrastructure/prisma-admin-order-notes';
 import type { SellerNoteDependencies } from '../../src/modules/ordering/application/seller-note-flow';
 import { SellerAddOrderNote } from '../../src/modules/ordering/application/use-cases/seller-add-order-note.use-case';
@@ -67,7 +73,7 @@ import { ConfigPayoutTermsPolicy } from '../../src/modules/commission-payouts/in
 import { PrismaEligibilityAnchorRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-eligibility-anchor.repository';
 import { PrismaPayoutHoldRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-payout-hold.repository';
 import { PrismaPayoutCursorRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-payout-cursor.repository';
-import { PrismaPayoutTermsRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-payout-terms.repository';
+import { PrismaSellerSettingRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-seller-setting.repository';
 import { ConfigCommissionPolicy } from '../../src/modules/commission-payouts/infrastructure/config-commission-policy';
 import { PrismaCommissionRewardRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-commission-reward.repository';
 import { PrismaLedgerRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-ledger.repository';
@@ -135,6 +141,7 @@ import { PrismaAdminShipmentListReader } from '../../src/modules/ordering/infras
 import { migrationDatabaseUrl, orderingRefundsTestDatabaseUrl } from './test-database';
 import { FixedServiceAreaReader } from '../../src/platform/market-config/service-area-reader';
 import { FakeTaxTopics } from '../support/fake-tax-topics';
+import { FakeCommissionTax } from '../support/fake-commission-tax';
 
 const NO_SHIPMENT_FILTER: ShipmentListFilter = {
   ids: null,
@@ -299,6 +306,7 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
         new FixedServiceAreaReader(testAreas),
         testAcceptance,
         testPickupDays(markets),
+        testPaymentWindow,
       ),
       cart: new FakeCart(),
       customers: new FakeCustomers(),
@@ -560,6 +568,7 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
         new FixedServiceAreaReader(testAreas),
         testAcceptance,
         testPickupDays(markets),
+        testPaymentWindow,
       ),
     };
 
@@ -570,6 +579,59 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
     expect(await rowsOf(o.sellerOrderId)).toEqual({ refunded: '0', refunds: [], notes: [] });
     const settled = await new SettleRefunds(gate, off).execute(system, {});
     expect(settled).toEqual(ok({ succeeded: 0, failed: 0, stuck: [] }));
+  });
+
+  it('reads the refunds of a day, and by name, for the nightly money check', async () => {
+    const reader = new PrismaMoneyCheckReader(db.service);
+    const elsewhere = marketOf(TEST_MARKETS.find((other) => other !== code)!);
+    const value = async <T>(target: typeof market, work: () => Promise<T>): Promise<T> => {
+      const read = await db.unitOfWork.run<T, never>(target, async () => ok(await work()), {
+        readOnly: true,
+      });
+      if (!read.ok) throw new Error('unit failed');
+      return read.value;
+    };
+    const o = await paidOrder();
+    const done = await refund(o, 1);
+    if (!done.ok) throw new Error('refund');
+    gateway.refundFails = { code: 'payment.provider-rejected' };
+    await refund(o, 1);
+    gateway.refundFails = null;
+    const { refunds } = await rowsOf(o.sellerOrderId);
+    const [ended, refused] = [
+      refunds.find(({ state }) => state === 'succeeded')!,
+      refunds.find(({ state }) => state === 'failed')!,
+    ];
+    const { rows } = await sql.query<{ settled_at: Date }>(
+      'SELECT settled_at FROM ordering.refunds WHERE market_id = $1 AND id = $2',
+      [market.marketId, ended.id],
+    );
+    const at = Temporal.Instant.fromEpochMilliseconds(rows[0]!.settled_at.getTime());
+    const ofDay = (from: Temporal.Instant, to: Temporal.Instant, target = market) =>
+      value(target, () =>
+        reader.cardRefundsOfDay(target, { window: { from, to }, after: null }),
+      ).then(({ items }) => items.filter(({ orderId }) => orderId === o.orderId));
+    expect(await ofDay(at, at.add({ hours: 24 }))).toEqual([
+      expect.objectContaining({
+        refundId: ended.id,
+        cardState: 'succeeded',
+        cardMinor: BigInt(ended.gross_amount),
+        stripeRefundId: ended.stripe_refund_id,
+      }),
+    ]);
+    expect(await ofDay(at.subtract({ hours: 24 }), at)).toEqual([]);
+    const named = (target: typeof market) =>
+      value(target, () =>
+        reader.cardRefunds(target, {
+          ids: [refused.id],
+          providerRefs: [ended.stripe_refund_id!],
+        }),
+      );
+    expect((await named(market)).map(({ cardState }) => cardState).sort()).toEqual([
+      'failed',
+      'succeeded',
+    ]);
+    expect(await named(elsewhere)).toEqual([]);
   });
 
   it('announces each refund Stripe confirmed, once, with ids only, and none it refused', async () => {
@@ -667,6 +729,26 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
     expect((await rowsOf(o.sellerOrderId)).refunded).toBe(paid.toString());
     expect(await inFull(o.sellerOrderId)).toBe(true);
     expect(await refund(o, 0, '1')).toMatchObject({ error: { code: 'ordering.refund-exceeds' } });
+  });
+
+  it('refunds goods of a few cents unit by unit, never more tax than money', async () => {
+    // 4 cents paid for three units with 4 cents of tax on the price before the discount.
+    const [o] = await paidParts([{ discounts: { line: 3296n, shipping: 0n }, tax: 4n }]);
+    for (let unitNo = 0; unitNo < 3; unitNo += 1) expect((await refund(o!, 1)).ok).toBe(true);
+    const { refunds } = await rowsOf(o!.sellerOrderId);
+    expect(refunds.map((r) => [r.gross_amount, r.tax_amount]).sort()).toEqual(
+      inclusive
+        ? [
+            ['1', '1'],
+            ['1', '1'],
+            ['2', '2'],
+          ]
+        : [
+            ['2', '1'],
+            ['3', '1'],
+            ['3', '2'],
+          ],
+    );
   });
 
   it("lists a customer's refunds across their orders, newest first, and none of anyone else's", async () => {
@@ -1651,6 +1733,7 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
           new FixedServiceAreaReader(testAreas),
           testAcceptance,
           testPickupDays(markets),
+          testPaymentWindow,
         ),
       };
       expect(await sellerUnavailableRefund(off, sellerOf(o.sellerId), input)).toEqual({
@@ -1722,6 +1805,7 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
             new FixedServiceAreaReader(testAreas),
             testAcceptance,
             testPickupDays(markets),
+            testPaymentWindow,
           ),
           outbox: {
             append: (_context, pending) => {
@@ -1920,6 +2004,7 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
             new FixedServiceAreaReader(testAreas),
             testAcceptance,
             testPickupDays(markets),
+            testPaymentWindow,
           ),
         };
         expect(await reject(o, 'closed', sellerOf(o.sellerId), off)).toEqual({
@@ -2412,6 +2497,7 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
             new FixedServiceAreaReader(testAreas),
             testAcceptance,
             testPickupDays(markets),
+            testPaymentWindow,
           );
           const blocked = { ...after(), storeSchedules: schedules, policy };
           const deadlineOf = async () =>
@@ -2535,6 +2621,7 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
                 new FixedServiceAreaReader(testAreas),
                 testAcceptance,
                 testPickupDays(markets),
+                testPaymentWindow,
               ),
             };
             const o = await waiting();
@@ -2559,6 +2646,7 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
               new FixedServiceAreaReader(testAreas),
               testAcceptance,
               testPickupDays(markets),
+              testPaymentWindow,
             ),
           };
           // Nothing is cancelled; the due orders (this one, and any an earlier test left due) are
@@ -2734,6 +2822,7 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
               new FixedServiceAreaReader(testAreas),
               testAcceptance,
               testPickupDays(markets),
+              testPaymentWindow,
             ),
           };
           const o = await paidOrder();
@@ -3299,6 +3388,7 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
               new FixedServiceAreaReader(testAreas),
               testAcceptance,
               testPickupDays(markets),
+              testPaymentWindow,
             ),
             clock: new FixedClock(readyAt.add({ hours: 30 })),
           };
@@ -3325,6 +3415,7 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
               new FixedServiceAreaReader(testAreas),
               testAcceptance,
               testPickupDays(markets),
+              testPaymentWindow,
             ),
           };
 
@@ -3928,19 +4019,25 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
     beforeEach(() => {
       announced = [];
       ledger = new PrismaLedgerRepository(db.service);
-      const termsOverrides = new PrismaPayoutTermsRepository(db.service);
+      const sellerSettings = new PrismaSellerSettingRepository(db.service);
+      const marketNumbers = new PrismaMarketCommissionRepository(db.service);
       const ledgerDeps: CommissionPayoutsDependencies = {
         unitOfWork: db.unitOfWork,
         rates: new PrismaSellerRateRepository(db.service),
         ledger,
         rewards: new PrismaCommissionRewardRepository(db.service),
         policy: new ConfigCommissionPolicy(markets, new FakeTaxTopics()),
+        commissionTax: new FakeCommissionTax(),
         marketCommission: new MarketCommissionReader(
           new ConfigCommissionPolicy(markets, new FakeTaxTopics()),
-          new PrismaMarketCommissionRepository(db.service),
+          marketNumbers,
         ),
-        termsOverrides,
-        terms: new PayoutTermsResolver(new ConfigPayoutTermsPolicy(markets), termsOverrides),
+        sellerSettings,
+        terms: new PayoutTermsResolver(
+          new ConfigPayoutTermsPolicy(markets),
+          marketNumbers,
+          sellerSettings,
+        ),
         anchors: new PrismaEligibilityAnchorRepository(db.service),
         holds: new PrismaPayoutHoldRepository(db.service),
         disputes: { decisionsForSeller: () => Promise.resolve([]) },
@@ -3954,10 +4051,13 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
             return Promise.resolve();
           },
         },
+        authorisation: { check: () => Promise.reject(new Error('not used')) },
         stepUp: { consume: () => Promise.reject(new Error('not used')) },
+        names: { namesOf: () => Promise.reject(new Error('not used')) },
         audit,
         review: {
           openReview: () => Promise.reject(new Error('not used')),
+          closeReview: () => Promise.reject(new Error('not used')),
           areaPolicy: () => Promise.reject(new Error('not used')),
         },
         ids,
@@ -3974,9 +4074,11 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
           recordSellerOrderDelivered: () => Promise.reject(new Error('not used')),
           sellerLostDisputes: () => Promise.reject(new Error('not used')),
           ownCommissionOn: () => Promise.reject(new Error('not used')),
+          ownCommissionsOn: () => Promise.reject(new Error('not used')),
           recordSellerCashback: () => Promise.reject(new Error('not used')),
           sellerOrderPayoutAnchor: () => Promise.reject(new Error('not used')),
           recordSellerCashbackReturn: () => Promise.reject(new Error('not used')),
+          recordSellerPoints: () => Promise.reject(new Error('not used')),
           sellerOrderRelease: () => Promise.reject(new Error('not used')),
           sellerOrdersLostToDisputes: () => Promise.reject(new Error('not used')),
         },
@@ -4579,6 +4681,7 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
           new FixedServiceAreaReader(testAreas),
           testAcceptance,
           testPickupDays(markets),
+          testPaymentWindow,
         ),
       };
       expect(await cancel(o.orderId, off)).toEqual({

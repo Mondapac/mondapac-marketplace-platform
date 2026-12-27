@@ -44,6 +44,8 @@ export const MY_FILE_STATUS = {
   'review.manual-register-check-required': 409,
   'review.tax-registration-differs': 409,
   'review.no-register-lookup': 409,
+  'review.no-register-name': 409,
+  'register-name.not-shown': 409,
   'seller-access.owner-unverified': 409,
   'seller-access.reason-required': 400,
   'review.no-revision': 409,

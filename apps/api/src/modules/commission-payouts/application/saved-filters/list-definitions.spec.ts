@@ -2,12 +2,14 @@ import { COMMISSION_PAYOUTS_LISTS } from './list-definitions';
 import {
   COMMISSION_PAYOUTS_DISPUTE_VIEW,
   COMMISSION_PAYOUTS_EARNINGS_VIEW,
+  COMMISSION_PAYOUTS_MONEY_CHECK_VIEW,
   COMMISSION_PAYOUTS_OWN_SAVED_FILTER_SHARE,
   COMMISSION_PAYOUTS_PAYOUT_VIEW,
   COMMISSION_PAYOUTS_SAVED_FILTER_SHARE,
 } from '../../contracts/permissions';
 import { ExportOwnPayouts } from '../use-cases/export-own-payouts.use-case';
 import { ListDisputes } from '../use-cases/list-disputes.use-case';
+import { ListMoneyDifferences } from '../use-cases/list-money-differences.use-case';
 import { ListPayouts } from '../use-cases/list-payouts.use-case';
 
 // The saved-filter documents of the admin Payouts and Disputes lists (super list phase 4, PR10):
@@ -21,6 +23,7 @@ const listOf = (key: string) => {
 };
 const PAYOUTS = listOf('admin.commission-payouts.payouts');
 const DISPUTES = listOf('admin.commission-payouts.disputes');
+const DIFFERENCES = listOf('admin.commission-payouts.money-differences');
 const OWN_PAYOUTS = listOf('seller.commission-payouts.payouts');
 const fieldsOf = (result: ReturnType<typeof PAYOUTS.parsePayload>) =>
   result.ok ? null : result.error.fields;
@@ -31,7 +34,12 @@ describe('the commission-payouts saved-filter lists', () => {
     expect(ListPayouts.access.rule).toEqual({ kind: 'permissions', allOf: [PAYOUTS.viewKey] });
     expect(DISPUTES.viewKey).toBe(COMMISSION_PAYOUTS_DISPUTE_VIEW.key);
     expect(ListDisputes.access.rule).toEqual({ kind: 'permissions', allOf: [DISPUTES.viewKey] });
-    for (const list of [PAYOUTS, DISPUTES]) {
+    expect(DIFFERENCES.viewKey).toBe(COMMISSION_PAYOUTS_MONEY_CHECK_VIEW.key);
+    expect(ListMoneyDifferences.access.rule).toEqual({
+      kind: 'permissions',
+      allOf: [DIFFERENCES.viewKey],
+    });
+    for (const list of [PAYOUTS, DISPUTES, DIFFERENCES]) {
       expect(list.population).toBe('admin');
       expect(list.shareKey).toBe(COMMISSION_PAYOUTS_SAVED_FILTER_SHARE.key);
     }
@@ -67,6 +75,21 @@ describe('the commission-payouts saved-filter lists', () => {
     ).toEqual({ ok: true, value: document });
     // A document that names no view opens on All.
     expect(DISPUTES.parsePayload({ v: 1 })).toEqual({ ok: true, value: { v: 1, view: 'all' } });
+  });
+
+  it('keeps the words of the Money checks filter panel, and opens on Open', () => {
+    const document = {
+      v: 1,
+      view: 'closed',
+      filters: { check: 'store-credit', found: 'last-7-days' },
+      sort: 'last-found',
+      direction: 'asc',
+    };
+    expect(DIFFERENCES.parsePayload(document)).toEqual({ ok: true, value: document });
+    expect(DIFFERENCES.parsePayload({ v: 1 })).toEqual({ ok: true, value: { v: 1, view: 'open' } });
+    expect(fieldsOf(DIFFERENCES.parsePayload({ v: 1, filters: { q: ID } }))).toEqual([
+      { path: 'payload.filters.q', code: 'unknown' },
+    ]);
   });
 
   it.each([
@@ -175,10 +198,11 @@ describe('the commission-payouts saved-filter lists', () => {
 
   describe('the seller page lists (seller page v2, phase 6)', () => {
     const LEDGER = listOf('admin.commission-payouts.seller-ledger');
+    const MARKET_LEDGER = listOf('admin.commission-payouts.ledger');
     const HOLDS = listOf('admin.commission-payouts.seller-holds');
 
     it('guards both with the settlement key and shares with the module key', () => {
-      for (const list of [LEDGER, HOLDS]) {
+      for (const list of [LEDGER, MARKET_LEDGER, HOLDS]) {
         expect(list.population).toBe('admin');
         expect(list.viewKey).toBe('commission-payouts.settlement.view');
         expect(list.shareKey).toBe(COMMISSION_PAYOUTS_SAVED_FILTER_SHARE.key);
@@ -222,5 +246,32 @@ describe('the commission-payouts saved-filter lists', () => {
     ])('refuses a document the list does not accept (%#)', (list, payload, path, code) => {
       expect(fieldsOf(list.parsePayload(payload))).toContainEqual({ path, code });
     });
+  });
+});
+
+describe('the orders of a payout', () => {
+  it.each([
+    ['admin.commission-payouts.payout-orders', COMMISSION_PAYOUTS_PAYOUT_VIEW.key],
+    ['seller.commission-payouts.payout-orders', COMMISSION_PAYOUTS_EARNINGS_VIEW.key],
+  ])('keeps the words of the filter panel of %s, never a search or a payout', (key, viewKey) => {
+    const list = listOf(key);
+    expect(list.viewKey).toBe(viewKey);
+    const payload = {
+      v: 1,
+      view: 'refunded',
+      filters: { paid: 'last-7-days', minAmount: '5000' },
+      sort: 'net',
+      direction: 'desc',
+    };
+    expect(list.parsePayload(payload)).toMatchObject({ ok: true });
+    for (const bad of [
+      { ...payload, q: 'MP-7K3D-9QXA' },
+      { ...payload, filters: { payoutId: ID } },
+      { ...payload, view: 'mine' },
+      { ...payload, filters: { minAmount: '-1' } },
+      { ...payload, filters: { minAmount: '100', maxAmount: '50' } },
+    ]) {
+      expect(list.parsePayload(bad)).toMatchObject({ ok: false });
+    }
   });
 });

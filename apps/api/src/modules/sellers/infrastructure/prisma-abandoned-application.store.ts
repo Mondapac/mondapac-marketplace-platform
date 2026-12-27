@@ -5,6 +5,7 @@ import type {
   AbandonedApplication,
   AbandonedApplicationStore,
   PurgedApplication,
+  PurgeMoment,
   PurgeReason,
 } from '../application/ports/abandoned-applications';
 
@@ -43,7 +44,7 @@ const WORK_COLUMNS = {
 } as const;
 
 /** Never approved, nobody deciding, and nothing recorded that no role may delete. */
-const purgeable = (market: MarketContext, now: Date) => ({
+const purgeable = (market: MarketContext, { now, evidenceHeld }: PurgeMoment) => ({
   marketId: market.marketId,
   approvedRevisionId: null,
   decisionIntent: null,
@@ -52,7 +53,8 @@ const purgeable = (market: MarketContext, now: Date) => ({
   offerReviewFlagChanges: { none: {} },
   taxProfile: {
     changes: { none: {} },
-    periods: { none: { OR: [{ validFrom: { lte: now } }, { replacedAt: { not: null } }] } },
+    periods: { none: { OR: [{ validFrom: { lte: toDate(now) } }, { replacedAt: { not: null } }] } },
+    ...(evidenceHeld ? { evidence: { none: {} } } : {}),
   },
 });
 
@@ -66,7 +68,7 @@ export class PrismaAbandonedApplicationStore implements AbandonedApplicationStor
 
   async page(
     market: MarketContext,
-    { before, now }: { readonly before: Temporal.Instant; readonly now: Temporal.Instant },
+    at: PurgeMoment,
     after: Pick<AbandonedApplication, 'sellerId' | 'lastChangedAt'> | null,
     limit: number,
   ): Promise<readonly AbandonedApplication[]> {
@@ -75,8 +77,8 @@ export class PrismaAbandonedApplicationStore implements AbandonedApplicationStor
     }
     const rows = await this.prisma.tx(market).sellersSellerFile.findMany({
       where: {
-        ...purgeable(market, toDate(now)),
-        lastChangedAt: { lt: toDate(before) },
+        ...purgeable(market, at),
+        lastChangedAt: { lt: toDate(at.before) },
         ...(after === null
           ? {}
           : {
@@ -97,10 +99,10 @@ export class PrismaAbandonedApplicationStore implements AbandonedApplicationStor
     market: MarketContext,
     application: AbandonedApplication,
     reason: PurgeReason,
-    before: Temporal.Instant,
-    now: Temporal.Instant,
+    at: PurgeMoment,
   ): Promise<PurgedApplication | null> {
     const tx = this.prisma.tx(market);
+    const { before, now } = at;
     const { sellerId } = application;
     const version = application.version + 1;
     const own = { marketId: market.marketId, sellerId };
@@ -122,7 +124,7 @@ export class PrismaAbandonedApplicationStore implements AbandonedApplicationStor
     // A save of the hours locks this row before their periods, so the purge does too, or both wait.
     await tx.sellersStoreHours.updateMany({ where: own, data: { version: { increment: 1 } } });
     const held = await tx.sellersSellerFile.findFirst({
-      where: { ...purgeable(market, toDate(now)), sellerId },
+      where: { ...purgeable(market, at), sellerId },
       select: WORK_COLUMNS,
     });
     if (held === null || held.version !== version) return null;
@@ -134,7 +136,10 @@ export class PrismaAbandonedApplicationStore implements AbandonedApplicationStor
         where: own,
         select: { renditions: { select: { objectKey: true } } },
       }),
-      await tx.sellersTaxEvidenceFile.findMany({ where: own, select: { objectKey: true } }),
+      await tx.sellersTaxEvidenceFile.findMany({
+        where: own,
+        select: { id: true, objectKey: true },
+      }),
     ];
     await tx.sellersPurgedApplication.create({
       data: { ...own, tenantId: market.tenantId, reason, purgedAt: toDate(now) },
@@ -150,7 +155,11 @@ export class PrismaAbandonedApplicationStore implements AbandonedApplicationStor
     await tx.sellersRegisterCheckLog.deleteMany({ where: own });
     await tx.sellersTaxRegistrationDraft.deleteMany({ where: own });
     await tx.sellersTaxRegistrationStanding.deleteMany({ where: own });
-    await tx.sellersTaxEvidenceFile.deleteMany({ where: own });
+    // Only the files read above (none on hold): one that came meanwhile holds the profile by its foreign key
+    // and ends the unit, so no stored file loses its row.
+    await tx.sellersTaxEvidenceFile.deleteMany({
+      where: { ...own, id: { in: evidence.map((row) => row.id) } },
+    });
     await tx.sellersTaxRegistrationPeriod.deleteMany({ where: own });
     await tx.sellersSellerTaxProfile.deleteMany({ where: own });
     await tx.sellersAdminFlag.deleteMany({ where: own });

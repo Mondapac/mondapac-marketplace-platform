@@ -369,6 +369,7 @@ export const sameContent = (a: unknown, b: unknown): boolean => stable(a) === st
 export const NO_REVIEW: SystemRequestRecorder = {
   areaPolicy: () => Promise.resolve({ enabled: false, risk: 'low' }),
   openReview: () => Promise.resolve(ok(null)),
+  closeReview: () => Promise.resolve(false),
 };
 
 /** A proposer that files nothing (the action applies at once), for an import and for tests. */

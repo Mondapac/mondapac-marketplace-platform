@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-shop-points-default-roles",
+  "area": "users",
+  "title": "Extra points for the default roles of a store",
+  "desc": "Only the Seller Owner holds loyalty.own-shop-points.manage. Decide whether the Store Manager gets it by default, with a seed migration for stores that exist.",
+  "src": "marketing PR 6.8",
+  "date": "2026-12-26",
+  "trig": "before the gate of the extra points opens",
+  "prio": "بالا",
+  "status": "موکول"
+}

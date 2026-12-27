@@ -94,6 +94,23 @@ describe('admin seller review page', () => {
     expect(screen.queryByRole('button')).toBeNull();
   });
 
+  it('says that the name came from the register, and that a withdrawn one was deleted', async () => {
+    const { unmount } = render(
+      await ReviewView({
+        review: review({ current: revision({ businessNameFromRegister: true }) }),
+      }),
+    );
+    expect(screen.getByText('Filled from the register')).toBeTruthy();
+    unmount();
+    render(
+      await ReviewView({
+        review: review({ current: revision({ content: content({ businessName: '' }) }) }),
+      }),
+    );
+    expect(screen.getByText('Deleted, because the register withdrew it')).toBeTruthy();
+    expect(screen.queryByText('Filled from the register')).toBeNull();
+  });
+
   it('offers Show details for a masked approved seller and Hide details once shown', async () => {
     const reveal = { showHref: '/s?tab=business&reveal=1', hideHref: '/s?tab=business' };
     const { unmount } = render(
@@ -358,7 +375,7 @@ describe('admin seller review page', () => {
         }),
       }),
     );
-    expect(screen.getByText(/no register lookup/)).toBeTruthy();
+    expect(screen.getByText(/checks are off/)).toBeTruthy();
   });
 
   it('renders seller-written text as text, and unknown states as Unknown', async () => {

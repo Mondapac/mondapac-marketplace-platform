@@ -27,7 +27,7 @@ import type { UnsubscribeTokens } from './ports/unsubscribe-tokens';
 // a customer whose express consent to its kind `legal` holds now, it names its sender and a contact address,
 // and it carries a working unsubscribe link in the text and the RFC 8058 one-click header. The
 // It also keeps the limits of PR 5.3 (marketing-mail-limits-flow.ts): none in quiet hours, none
-// before Business details name the sender, at most two a week for one customer. The
+// before Business details name the sender, at most one or two a window for one customer. The
 // unsubscribe link withdraws the consent in `legal` at once, with no sign-in. No address, token
 // or account id reaches a log, an event or an error.
 
@@ -62,7 +62,7 @@ export interface MarketingMailInput {
 /**
  * What happened to one marketing mail. Every outcome but `sent` is a skip, never an error: no
  * consent, no usable address, a Market without unsubscribe pages or a contact address, quiet
- * hours, a sender Business details do not name in full, or a customer whose week is full.
+ * hours, a sender Business details do not name in full, or a customer whose window is full.
  */
 export type MarketingMailOutcome =
   | 'sent'
@@ -90,6 +90,7 @@ const NOT_SENT: readonly string[] = [
   'mail.transport-unconfigured',
   'mail.transport-unreachable',
   'mail.transport-refused',
+  'mail.recipient-blocked',
 ];
 
 /** The contact address a marketing mail names; null when the Market has none. */
@@ -188,9 +189,12 @@ export async function sendMarketingMail(
     translated,
   });
   // Again: the reads above take time, and the quiet hours may have begun meanwhile.
-  if (isMarketingQuiet(deps, context)) return 'quiet-hours';
-  // Last, so a mail skipped for another reason never uses up one of the customer's two a week.
-  const slot = await takeMarketingMailSlot(deps, context, input.accountId);
+  const limits = await deps.rules.inForce(context);
+  if (limits === null || isMarketingQuiet(deps, context, limits, deps.clock.now())) {
+    return 'quiet-hours';
+  }
+  // Last, so a mail skipped for another reason never uses up one of the customer's mails.
+  const slot = await takeMarketingMailSlot(deps, context, input.accountId, limits);
   if (slot === null) return 'weekly-limit';
   try {
     await deps.transport.send({
@@ -211,6 +215,8 @@ export async function sendMarketingMail(
   } catch (error) {
     if (error instanceof MailSendError && NOT_SENT.includes(error.code)) {
       await giveMarketingMailSlotBack(deps, context, input.accountId, slot);
+      // The customer has no address that takes our mail; to try again would change nothing.
+      if (error.code === 'mail.recipient-blocked') return 'no-address';
     }
     throw error;
   }

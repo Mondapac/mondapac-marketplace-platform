@@ -7,6 +7,12 @@
   `notifications.commission-change-notices` (every 15 minutes, per Market) reads it, so a lost event loses nobody.
 - **Who:** approved sellers, by pages from `APPROVED_SELLERS` of `sellers`. The general rate goes only to sellers without
   a rate of their own; the terms for exclusive customers go to all.
+- **The dispute deadline** (`dispute-lead-days`, PR 4) is told in the panel only, once a new value holds, to all approved sellers:
+  `seller.dispute-deadline-changed` with `change` (`earlier` or `later`) and the day. It never carries the number of days, from which a
+  seller could work out the bank's date. Its cancellation is not told, because nobody heard of the change.
+- **Payout terms** (PR 3), of the Market or of one seller: `seller.payout-setting-changed` with the setting, both numbers and the day.
+  A change of the Market's value goes only to sellers without a value of their own for that setting; a change for one seller only
+  to that seller. Mails: `notifications.seller-payout-terms-change` and `-kept`, for something worse and for its cancellation.
 - **Panel notice:** `seller.commission-rate-changed` and `seller.exclusive-commission-changed`, listed to members who hold
   `commission-payouts.earnings.view`. The reason of the admin is in no notice and no mail.
 - **Mail** for `scheduled` and `cancelled` only, to the owner: `notifications.seller-commission-rate-change`,
@@ -15,6 +21,8 @@
   the panel notice. `sent_at` closes it after the mail; a mail that fails is tried again.
 - **Admins:** `admin.commission-change` for every admin who holds `commission-payouts.market-commission.manage`, when a
   change is scheduled, cancelled or in force. It can be made urgent in Admin alerts.
+- **Admins, for one seller:** `admin.seller-setting-change` for every admin who holds `commission-payouts.payout-terms.edit`, when a
+  change is scheduled or cancelled. It opens the seller's page.
 - **Replaced changes:** a cancellation is not told once a newer change that is worse for sellers waits, or a newer change is
   in force: "the commission stays 15%" would contradict it.
 - **New sellers:** a seller approved within 7 days after a better value started is told of it too ("It was 15%"). Accepted: it

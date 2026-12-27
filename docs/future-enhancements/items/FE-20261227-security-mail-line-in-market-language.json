@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261227-security-mail-line-in-market-language",
+  "area": "users",
+  "title": "A security mail also says its warning in the Market's language",
+  "desc": "A security mail follows the language of the profile, and changing that language needs only a signed-in session. Whoever holds a stolen session could switch the profile to a language the owner cannot read before changing the password. Add one fixed line in the Market's language to a translated security mail.",
+  "src": "Email texts PR 1.4, security review by Hassan",
+  "date": "2026-12-27",
+  "trig": "Before the first buyer language is published",
+  "prio": "پایین",
+  "status": "موکول"
+}

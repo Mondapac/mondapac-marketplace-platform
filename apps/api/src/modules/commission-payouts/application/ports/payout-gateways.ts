@@ -30,17 +30,16 @@ export interface SellerPayoutAccess {
 export const SELLER_PAYOUT_ACCESS = Symbol('COMMISSION_PAYOUTS_SELLER_PAYOUT_ACCESS');
 
 /**
- * The checks of design 4.6 whose source does not exist yet: the seller owner's second factor and
- * the business-identifier re-check. No facade answers them today, so the bound adapter says
- * `ok` and this is an open item (see the pull request). When a facade exists the adapter answers
- * `second-factor-required` and the run holds the payout with that block reason.
+ * Conditions 5 and 6 of design 4.6: every owner of the seller has an active second factor (`identity`),
+ * and the business register confirmed the seller's number not long ago (`sellers`). The first that fails
+ * is the block reason. A failed read throws, so that the run alerts instead of skipping in silence.
  */
 export interface PayoutPrerequisites {
-  check(
-    context: CallContext,
-    sellerId: Id<'Seller'>,
-  ): Promise<'ok' | 'second-factor-required' | 'unavailable'>;
+  check(context: CallContext, sellerId: Id<'Seller'>): Promise<PrerequisiteAnswer>;
 }
+
+export type PrerequisiteAnswer =
+  'ok' | 'second-factor-required' | 'business-id-recheck' | 'unavailable';
 
 export const PAYOUT_PREREQUISITES = Symbol('COMMISSION_PAYOUTS_PAYOUT_PREREQUISITES');
 
@@ -60,6 +59,23 @@ export interface TransferLookup {
   /** What payments holds under the key; null when it holds no transfer (none, a tombstone). */
   readonly amountMinor: bigint | null;
   readonly currency: string | null;
+  /** True on a `refused` one that Stripe refused because the platform's balance was too low. */
+  readonly balanceTooLow?: boolean;
+  /** What Stripe has reported as taken back of it so far. */
+  readonly reversedMinor: bigint;
+}
+
+/** A transfer payments stores, found by its own id. */
+export interface StoredTransfer {
+  /** What it was asked for under: the id of a payout. */
+  readonly instructionKey: string;
+  readonly state: TransferStateName;
+  /** Null for a tombstone, as are the amount and the currency. */
+  readonly sellerId: string | null;
+  readonly amountMinor: bigint | null;
+  readonly currency: string | null;
+  /** What Stripe has reported as taken back of it so far. */
+  readonly reversedMinor: bigint;
 }
 
 export type AbandonAnswer =
@@ -67,6 +83,16 @@ export type AbandonAnswer =
   | { readonly kind: 'still-abandoned' }
   | { readonly kind: 'already-sent'; readonly transferExecutionId: string }
   | { readonly kind: 'in-flight' };
+
+/** The platform's own money at Stripe in the Market's currency, minor units. */
+export interface PlatformBalance {
+  readonly currency: string;
+  /** What transfers can use now; below zero when the platform owes Stripe. */
+  readonly availableMinor: bigint;
+  /** What Stripe has not made available yet. */
+  readonly pendingMinor: bigint;
+  readonly readAt: Temporal.Instant;
+}
 
 export type PermitAnswer =
   | { readonly kind: 'granted' }
@@ -108,7 +134,16 @@ export interface PaymentsPayouts {
     instructionKeys: readonly string[],
   ): Promise<readonly TransferLookup[] | 'unavailable'>;
 
+  /** The stored transfer with this id; null when payments has none in this Market. */
+  transferOf(
+    context: CallContext,
+    transferExecutionId: string,
+  ): Promise<StoredTransfer | null | 'unavailable'>;
+
   abandon(context: CallContext, instructionKey: string): Promise<AbandonAnswer | 'unavailable'>;
+
+  /** The platform's balance now. `'unavailable'` means unknown, never "empty". */
+  platformBalance(context: CallContext): Promise<PlatformBalance | 'unavailable'>;
 
   /**
    * The admin of the context lets the one transfer of this key, seller and amount go above the

@@ -18,7 +18,7 @@ import type {
 
 // The checkout's address modal: a buyer with no saved address adds one without leaving the page,
 // by search, on the map, with the device location or by hand; a buyer with several changes it in
-// the same modal. The live lookup's routes are stubbed at `fetch`.
+// the same modal. The API's address search is stubbed at `fetch`.
 
 const { deliveryAreaFor, deliveryOptionsFor, payOrder } = vi.hoisted(() => ({
   deliveryAreaFor: vi.fn<(postcode: string) => Promise<DeliveryAreaAnswer>>(),
@@ -43,17 +43,20 @@ const place = (street: string, suburb = 'Kedron', postcode = '4031'): Place => (
 
 /** What each lookup route answers, by its last path part; every request is recorded. */
 let routes: Record<string, () => Response>;
-let asked: URL[];
+let asked: { readonly path: string; readonly body: string }[];
 
 beforeEach(() => {
   asked = [];
   routes = {};
   vi.stubGlobal(
     'fetch',
-    vi.fn((input: string) => {
-      const url = new URL(input, 'http://storefront.localhost:3003');
-      asked.push(url);
-      const answer = routes[url.pathname.split('/').at(-1)!];
+    vi.fn((path: string, init?: RequestInit) => {
+      // The CSRF token that the signed-in calls carry.
+      if (path === '/api/identity/customer/session') {
+        return Promise.resolve(Response.json({ email: 'sara@example.com', csrfToken: 'token' }));
+      }
+      asked.push({ path, body: typeof init?.body === 'string' ? init.body : '' });
+      const answer = routes[path.split('/').at(-1)!];
       return Promise.resolve(answer ? answer() : new Response(null, { status: 404 }));
     }),
   );
@@ -150,7 +153,8 @@ const type = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const openAdd = () => fireEvent.click(button('Add delivery address'));
 const save = () => fireEvent.click(button('Save and deliver here'));
-const requests = (route: string) => asked.filter((url) => url.pathname.endsWith(`/${route}`));
+const requests = (route: string) =>
+  asked.filter(({ path }) => path === `/api/shipping/address-search/${route}`);
 
 /** Types in the search and picks its first suggestion. */
 async function pick(text: string) {
@@ -304,7 +308,7 @@ describe('a buyer with no saved address', () => {
 
 describe('the live lookup', () => {
   it('saves the permanent answer of a searched address, asked only at the save', async () => {
-    routes.search = () => Response.json({ places: [place('12 Gympie Road')] });
+    routes.places = () => Response.json({ places: [place('12 Gympie Road')] });
     routes.keep = () => Response.json({ place: place('12 Gympie Road') });
     renderCheckout(LIVE);
     openAdd();
@@ -314,16 +318,16 @@ describe('the live lookup', () => {
     expect(requests('keep')).toHaveLength(0);
     save();
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(requests('keep').map((url) => url.searchParams.get('q'))).toEqual([
-      '12 Gympie Road, Kedron QLD 4031',
+    expect(requests('keep').map(({ body }) => JSON.parse(body) as unknown)).toEqual([
+      { q: '12 Gympie Road, Kedron QLD 4031' },
     ]);
     expect(within(section()).getByText('3/12 Gympie Road, Kedron QLD 4031')).toBeTruthy();
     // Neither the recipient, the mobile nor the unit reaches the lookup.
-    expect(asked.map(String).join('\n')).not.toMatch(/Nguyen|0400|3%2F12/);
+    expect(JSON.stringify(asked)).not.toMatch(/Nguyen|0400|3\/12/);
   });
 
   it('never stores an answer it may not keep: the buyer types the address', async () => {
-    routes.search = () => Response.json({ places: [place('12 Gympie Road')] });
+    routes.places = () => Response.json({ places: [place('12 Gympie Road')] });
     routes.keep = () => new Response(null, { status: 503 });
     renderCheckout(LIVE);
     openAdd();
@@ -338,7 +342,7 @@ describe('the live lookup', () => {
   });
 
   it('offers another address, and no Save, outside the delivery area', async () => {
-    routes.search = () =>
+    routes.places = () =>
       Response.json({ places: [place('80 Ruthven Street', 'Toowoomba City', '4350')] });
     renderCheckout(LIVE);
     openAdd();
@@ -413,7 +417,7 @@ describe('a newer choice wins', () => {
 
   it('drops a device location that comes after a picked address', async () => {
     const arrives = slowDevice();
-    routes.search = () => Response.json({ places: [place('12 Gympie Road')] });
+    routes.places = () => Response.json({ places: [place('12 Gympie Road')] });
     routes.address = () => Response.json({ place: place('99 Device Street') });
     renderCheckout(LIVE);
     openAdd();
@@ -442,7 +446,7 @@ describe('a newer choice wins', () => {
     const answers: ((response: Response) => void)[] = [];
     const others = vi.mocked(fetch).getMockImplementation()!;
     vi.mocked(fetch).mockImplementation((input, init) =>
-      typeof input === 'string' && input.includes('/address?')
+      typeof input === 'string' && input.endsWith('/address-search/address')
         ? new Promise((resolve) => answers.push(resolve))
         : others(input, init),
     );
@@ -469,7 +473,7 @@ describe('the keyboard', () => {
   it('goes to Choose another address when the answer takes the focused field away', async () => {
     let answer!: (area: DeliveryAreaAnswer) => void;
     deliveryAreaFor.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
-    routes.search = () =>
+    routes.places = () =>
       Response.json({ places: [place('80 Ruthven Street', 'Toowoomba City', '4350')] });
     renderCheckout(LIVE);
     openAdd();
@@ -503,12 +507,9 @@ it('leaves a typed address alone when the map is tapped', () => {
 
 describe('a buyer with saved addresses', () => {
   it('shows the chosen address on the map with one search each, and still offers one not found', async () => {
-    routes.search = () =>
+    routes.places = () =>
       Response.json({
-        places:
-          asked.at(-1)!.search.includes('2+Example') || asked.at(-1)!.search.includes('2%20Example')
-            ? []
-            : [place('1 Example Street')],
+        places: asked.at(-1)!.body.includes('2 Example') ? [] : [place('1 Example Street')],
       });
     renderCheckout(LIVE, { addresses: book(2) });
     fireEvent.click(button('Change'));
@@ -523,7 +524,7 @@ describe('a buyer with saved addresses', () => {
     expect(await screen.findByText(/^We could not show this address on the map/)).toBeTruthy();
     expect(pin().hidden).toBe(true);
     fireEvent.click(screen.getByRole('radio', { name: /Person0/ }));
-    expect(requests('search')).toHaveLength(2);
+    expect(requests('places')).toHaveLength(2);
     fireEvent.click(screen.getByRole('radio', { name: /Person1/ }));
     fireEvent.click(button('Deliver here'));
     expect(within(section()).getByText('Person1 Tester')).toBeTruthy();

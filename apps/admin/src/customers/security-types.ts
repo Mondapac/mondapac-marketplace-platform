@@ -104,6 +104,13 @@ export const kindsText = (
 
 export interface ConsentView {
   readonly channels: readonly ConsentState[];
+  /** The newest Terms version the buyer accepted; null without a record, absent from an older API. */
+  readonly terms?: AcceptedTerms | null;
+}
+export interface AcceptedTerms {
+  readonly versionNo: number;
+  readonly act: string;
+  readonly acceptedAt: string;
 }
 export interface ConsentChange {
   readonly channel: string;

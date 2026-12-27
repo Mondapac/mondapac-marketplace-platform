@@ -7,11 +7,27 @@ import { SeedRoles } from '../src/modules/identity/application/use-cases/seed-ro
 import type { AccountState } from '../src/modules/identity/domain/account';
 import { openSession } from '../src/modules/identity/domain/session';
 import { RandomSessionTokens } from '../src/modules/identity/infrastructure/sessions/random-session-tokens';
+import { ApprovePromotionLimit } from '../src/modules/promotions/application/use-cases/approve-promotion-limit.use-case';
+import { CancelPromotionLimit } from '../src/modules/promotions/application/use-cases/cancel-promotion-limit.use-case';
+import { ChangePromotionLimit } from '../src/modules/promotions/application/use-cases/change-promotion-limit.use-case';
+import { ViewPromotionLimitHistory } from '../src/modules/promotions/application/use-cases/view-promotion-limit-history.use-case';
+import { ViewPromotionLimits } from '../src/modules/promotions/application/use-cases/view-promotion-limits.use-case';
+import { PROMOTION_LIMITS } from '../src/modules/promotions/domain/promotion-limits';
+import { CancelMinimumOrderLimit } from '../src/modules/sellers/application/use-cases/cancel-minimum-order-limit.use-case';
+import { ViewMinimumOrderLimitHistory } from '../src/modules/sellers/application/use-cases/view-minimum-order-limit-history.use-case';
+import { ViewDeliveryLimitHistory } from '../src/modules/shipping/application/use-cases/view-delivery-limit-history.use-case';
+import { ChangeMinimumOrderLimit } from '../src/modules/sellers/application/use-cases/change-minimum-order-limit.use-case';
+import { ViewMinimumOrderLimits } from '../src/modules/sellers/application/use-cases/view-minimum-order-limits.use-case';
+import { MINIMUM_ORDER_LIMITS } from '../src/modules/sellers/domain/minimum-order';
+import { CancelDeliveryLimit } from '../src/modules/shipping/application/use-cases/cancel-delivery-limit.use-case';
+import { ChangeDeliveryLimit } from '../src/modules/shipping/application/use-cases/change-delivery-limit.use-case';
 import { SetDeliverySettings } from '../src/modules/shipping/application/use-cases/set-delivery-settings.use-case';
 import { SetSellerDeliveryMethods } from '../src/modules/shipping/application/use-cases/set-seller-delivery-methods.use-case';
+import { ViewDeliveryLimits } from '../src/modules/shipping/application/use-cases/view-delivery-limits.use-case';
 import { ViewDeliverySettingsHistory } from '../src/modules/shipping/application/use-cases/view-delivery-settings-history.use-case';
 import { ViewDeliverySettings } from '../src/modules/shipping/application/use-cases/view-delivery-settings.use-case';
 import { ViewSellerDeliveryMethods } from '../src/modules/shipping/application/use-cases/view-seller-delivery-methods.use-case';
+import { DELIVERY_LIMITS } from '../src/modules/shipping/domain/delivery-limits';
 import { csrfTokenFor } from '../src/platform/call-context/csrf';
 import { CLOCK } from '../src/platform/clock/clock.module';
 import { PLATFORM_TENANT_ID } from '../src/platform/market-context/tenant';
@@ -19,7 +35,7 @@ import { fakeHashOf, IdentityFakes } from './support/identity-fakes';
 import { createTestApp } from './support/test-app';
 import { panelHeaders, TEST_MARKETS } from './support/test-config';
 
-// The delivery-settings admin routes over HTTP: the real guards and controllers, stubbed use cases.
+// The delivery-settings admin routes, and the dated limits of every module, over HTTP: the real guards and controllers, stubbed use cases.
 // This proves the admin session, CSRF, the closed bodies, the status of each refusal, the answer
 // shape and `no-store`. The use cases have their own specs.
 
@@ -43,6 +59,7 @@ const LAST_CHANGED_BODY = {
   byDisplayName: 'Sara K.',
   byKind: 'member',
 };
+const PROMOTION_LIMITS_URL = '/promotions/admin/limits';
 const fakes = new IdentityFakes();
 const tokens = new RandomSessionTokens();
 
@@ -78,7 +95,33 @@ describe.each(TEST_MARKETS)('delivery settings over HTTP in market %s', (code) =
           .overrideProvider(ViewSellerDeliveryMethods)
           .useValue(stub('view-seller'))
           .overrideProvider(SetSellerDeliveryMethods)
-          .useValue(stub('save-seller')),
+          .useValue(stub('save-seller'))
+          .overrideProvider(ViewDeliveryLimits)
+          .useValue(stub('limits'))
+          .overrideProvider(ChangeDeliveryLimit)
+          .useValue(stub('change-limit'))
+          .overrideProvider(CancelDeliveryLimit)
+          .useValue(stub('cancel-limit'))
+          .overrideProvider(ViewMinimumOrderLimits)
+          .useValue(stub('minimum-order'))
+          .overrideProvider(ChangeMinimumOrderLimit)
+          .useValue(stub('change-minimum-order'))
+          .overrideProvider(CancelMinimumOrderLimit)
+          .useValue(stub('cancel-minimum-order'))
+          .overrideProvider(ViewMinimumOrderLimitHistory)
+          .useValue(stub('minimum-order-history'))
+          .overrideProvider(ViewDeliveryLimitHistory)
+          .useValue(stub('limit-history'))
+          .overrideProvider(ViewPromotionLimits)
+          .useValue(stub('promotion-limits'))
+          .overrideProvider(ChangePromotionLimit)
+          .useValue(stub('change-promotion-limit'))
+          .overrideProvider(ApprovePromotionLimit)
+          .useValue(stub('approve-promotion-limit'))
+          .overrideProvider(CancelPromotionLimit)
+          .useValue(stub('cancel-promotion-limit'))
+          .overrideProvider(ViewPromotionLimitHistory)
+          .useValue(stub('promotion-limit-history')),
     }));
     await app.get(SeedRoles).execute(testCallContext(marketOf(), 'system', 'dset-seed-0001'), {});
     const ownerRole = [...fakes.roles.values()].find(
@@ -383,5 +426,176 @@ describe.each(TEST_MARKETS)('delivery settings over HTTP in market %s', (code) =
     expect((await call('get', 'admin', SELLER_URL, session)).status).toBe(404);
     next = err({ code: 'shipping.unavailable' });
     expect((await call('get', 'admin', SELLER_URL, session)).status).toBe(503);
+  });
+
+  describe.each([
+    [
+      `${BASE}/delivery-limits`,
+      DELIVERY_LIMITS[0]!,
+      'limits',
+      'change-limit',
+      'cancel-limit',
+      'limit-history',
+    ],
+    [
+      '/sellers/admin/minimum-order-limit',
+      MINIMUM_ORDER_LIMITS[0],
+      'minimum-order',
+      'change-minimum-order',
+      'cancel-minimum-order',
+      'minimum-order-history',
+    ],
+    [
+      PROMOTION_LIMITS_URL,
+      PROMOTION_LIMITS[0]!,
+      'promotion-limits',
+      'change-promotion-limit',
+      'cancel-promotion-limit',
+      'promotion-limit-history',
+    ],
+  ])('the dated limits of %s', (url, definition, viewed, changed, cancelled, history) => {
+    const change = {
+      setting: definition.setting,
+      amount: '2000',
+      followsId: null,
+      reason: 'Agreed with finance',
+    };
+
+    it('reads the limits with no-store', async () => {
+      await boot();
+      next = ok({
+        currency: view.currency,
+        limits: [{ definition, amount: 1500n, since: null, followsId: null, pending: null }],
+      });
+
+      const res = await call('get', 'admin', url, admin());
+
+      expect(res.status).toBe(200);
+      expect(res.headers['cache-control']).toBe('no-store');
+      expect(res.body).toMatchObject({
+        currency: view.currency,
+        limits: [{ setting: definition.setting, amount: '1500', since: null, pending: null }],
+      });
+      expect(calls.map(({ name }) => name)).toEqual([viewed]);
+    });
+
+    it('passes the closed body of a change on, and says when it starts', async () => {
+      await boot();
+      const startsAt = Temporal.Instant.from('2026-10-17T10:00:00Z');
+      next = ok({ id: id(0xe2), startsAt });
+
+      const res = await call('post', 'admin', url, admin(), change);
+
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ id: id(0xe2), startsAt: '2026-10-17T10:00:00Z' });
+      expect(calls).toEqual([{ name: changed, input: change }]);
+    });
+
+    it('refuses an unknown key, a missing CSRF token and a seller before the use case', async () => {
+      await boot();
+      const session = admin();
+
+      const open = await call('post', 'admin', url, session, { ...change, extra: 1 });
+      const noCsrf = await call('post', 'admin', url, { cookie: session.cookie }, change);
+      const seller = await call('post', 'seller', url, sessionOf('seller', 1), change);
+
+      expect(open.status).toBe(400);
+      expect(noCsrf.status).toBe(403);
+      expect([401, 403]).toContain(seller.status);
+      expect(calls).toEqual([]);
+    });
+
+    it('answers each refusal with its status and names the field', async () => {
+      await boot();
+      const session = admin();
+      const fields = [{ path: 'amount', code: 'order' }];
+      for (const [refusal, status] of [
+        ['validation.failed', 400],
+        ['second-factor.required', 403],
+        ['limit.not-found', 404],
+        ['conflict.stale', 409],
+        ['limit.pending', 409],
+        ['access.unavailable', 503],
+      ] as const) {
+        next = err({ code: refusal, fields });
+
+        const res = await call('post', 'admin', url, session, change);
+
+        expect(res.status).toBe(status);
+        expect(res.body).toMatchObject({ code: refusal, details: { fields } });
+      }
+    });
+
+    it('cancels a change by its id', async () => {
+      await boot();
+      next = ok({ id: id(0xe2), startsAt: null });
+
+      const reason = 'Not needed any more';
+      const res = await call('post', 'admin', `${url}/${id(0xe2)}/cancel`, admin(), { reason });
+
+      expect(res.status).toBe(200);
+      expect(calls).toEqual([{ name: cancelled, input: { id: id(0xe2), reason } }]);
+    });
+
+    it('answers the history with the amount each change replaced', async () => {
+      await boot();
+      const at = Temporal.Instant.from('2026-10-14T10:00:00Z');
+      next = ok([
+        {
+          version: {
+            id: id(0xe2),
+            setting: definition.setting,
+            amount: 2000n,
+            amountBefore: 1500n,
+            supersedesId: null,
+            reason: 'Agreed with finance',
+            requestedAt: at,
+            requestedBy: id(1),
+            needsApproval: false,
+            approvedAt: null,
+            approvedBy: null,
+            startsAt: at,
+            cancelledAt: null,
+            cancelledBy: null,
+            cancelReason: null,
+          },
+          requestedBy: 'Sara',
+          approvedBy: null,
+          cancelledBy: null,
+        },
+      ]);
+
+      const res = await call('get', 'admin', `${url}/history`, admin());
+
+      expect(res.status).toBe(200);
+      expect(res.headers['cache-control']).toBe('no-store');
+      expect(res.body).toMatchObject({
+        changes: [{ before: '1500', amount: '2000', requestedBy: 'Sara' }],
+      });
+      expect(calls.map(({ name }) => name)).toEqual([history]);
+    });
+  });
+
+  it('approves a change by its id with a closed body, and passes a refusal on', async () => {
+    await boot();
+    const session = admin();
+    const url = `${PROMOTION_LIMITS_URL}/${id(0xe2)}/approve`;
+    next = ok({ id: id(0xe2), startsAt: Temporal.Instant.from('2026-10-17T10:00:00Z') });
+
+    const approved = await call('post', 'admin', url, session, {});
+
+    expect(approved.status).toBe(200);
+    expect(approved.body).toEqual({ id: id(0xe2), startsAt: '2026-10-17T10:00:00Z' });
+    expect(calls).toEqual([{ name: 'approve-promotion-limit', input: { id: id(0xe2) } }]);
+
+    calls = [];
+    expect((await call('post', 'admin', url, session, { amount: '1' })).status).toBe(400);
+    expect((await call('post', 'admin', url, { cookie: session.cookie }, {})).status).toBe(403);
+    expect(calls).toEqual([]);
+
+    next = err({ code: 'limit.second-admin-required' });
+    const own = await call('post', 'admin', url, session, {});
+    expect(own.status).toBe(409);
+    expect(own.body).toMatchObject({ code: 'limit.second-admin-required' });
   });
 });

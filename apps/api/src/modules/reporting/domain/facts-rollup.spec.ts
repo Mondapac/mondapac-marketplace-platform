@@ -66,6 +66,7 @@ describe.each(MARKETS)('reporting facts in market $name', ({ zone, currency }) =
     shippedOnTime: null,
     deliveredAt: null,
     delivery: { method: 'instant', state: null },
+    platformTax: { shippingTaxRecorded: true, platformRegistered: null },
     buyerFirst: { order: null, withSeller: null },
     ...overrides,
   });
@@ -274,6 +275,7 @@ describe('keepKnownInstants', () => {
       shippedOnTime: null,
       deliveredAt: null,
       delivery: { method: 'instant' as const, state: null },
+      platformTax: { shippingTaxRecorded: true, platformRegistered: null },
       buyerFirst: { order: null, withSeller: null },
     };
     const later = at.add({ hours: 1 });
@@ -307,6 +309,7 @@ describe.each(MARKETS)('delivery facts in market $name', ({ currency }) => {
     shippedOnTime: null,
     deliveredAt: null,
     delivery: UNKNOWN_DELIVERY,
+    platformTax: { shippingTaxRecorded: true, platformRegistered: null },
     buyerFirst: { order: null, withSeller: null },
     ...overrides,
   });
@@ -373,6 +376,7 @@ describe.each(MARKETS)('buyer-first facts in market $name', ({ currency }) => {
     shippedOnTime: null,
     deliveredAt: null,
     delivery: UNKNOWN_DELIVERY,
+    platformTax: { shippingTaxRecorded: true, platformRegistered: null },
     buyerFirst: UNKNOWN_BUYER_FIRST,
     ...overrides,
   });

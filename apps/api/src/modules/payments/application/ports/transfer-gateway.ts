@@ -19,6 +19,14 @@ export interface TransferSnapshot extends ProviderTransfer {
   readonly amountReversedMinor: bigint;
 }
 
+/** The platform's own money at Stripe in one currency, minor units. Either may be below zero. */
+export interface PlatformBalance {
+  /** What a transfer can use now. */
+  readonly availableMinor: bigint;
+  /** What Stripe still holds back (a payment it has not made available yet). */
+  readonly pendingMinor: bigint;
+}
+
 export type TransferReadFailure =
   | { readonly code: 'payment.provider-unavailable' }
   | { readonly code: 'payment.provider-rejected' };
@@ -56,6 +64,12 @@ export interface StripeTransferGateway {
 
   /** One transfer as Stripe reports it now (GET /v1/transfers/:id). */
   readTransfer(transferId: string): Promise<Result<TransferSnapshot, TransferReadFailure>>;
+
+  /**
+   * The platform's balance in one currency (GET /v1/balance). An answer that does not name the
+   * currency, or that cannot be read whole, is a failure: never zero.
+   */
+  readBalance(currency: string): Promise<Result<PlatformBalance, TransferReadFailure>>;
 }
 
 export const STRIPE_TRANSFER_GATEWAY = Symbol('STRIPE_TRANSFER_GATEWAY');

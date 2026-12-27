@@ -17,6 +17,9 @@ import type { StepUpActionDeclaration } from '../../../platform/authz';
  * - `ordering.delivery.rebook`: booking another courier for a part whose delivery failed, was
  *   cancelled or found no fleet (`POST /ordering/admin/orders/:orderId/seller-orders/:sellerOrderId/
  *   delivery-rebook`; Fulfilment phase 6): it can cost the platform money.
+ * - `ordering.payment-window.change`: setting how long new orders wait for their card payment
+ *   (`PUT /ordering/admin/payment-window`): a wrong value stops buyers from paying. The code opens
+ *   these minutes over that version only (`paymentWindowProofSubject`).
  */
 export const ORDERING_STEP_UP_ACTIONS: readonly StepUpActionDeclaration[] = [
   {
@@ -43,7 +46,16 @@ export const ORDERING_STEP_UP_ACTIONS: readonly StepUpActionDeclaration[] = [
     locked: true,
     audience: 'admin',
   },
+  {
+    key: 'ordering.payment-window.change',
+    defaultRequired: true,
+    locked: true,
+    audience: 'admin',
+    subjectBound: true,
+  },
 ];
+
+export const ORDERING_PAYMENT_WINDOW_STEP_UP = 'ordering.payment-window.change';
 
 export const ORDERING_DELIVERY_REBOOK_STEP_UP = 'ordering.delivery.rebook';
 

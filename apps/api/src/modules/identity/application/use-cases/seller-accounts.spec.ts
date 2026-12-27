@@ -267,8 +267,11 @@ describe.each(TEST_MARKETS)(
         contract: new SellerAccessContractImplementation({
           eraseSellerAccess: notUsed(),
           sellerLastActivity: new SellerLastActivity(gate, readDeps),
+          sellerMemberAccounts: notUsed(),
           sellerAccessOf: notUsed(),
           sellerAccessOfSystem: notUsed(),
+          sellerApprovedSpans: notUsed(),
+          sellerApprovedSpansSystem: notUsed(),
           sellerAccountSummaries: summaries,
           sellerIdsByState: new SellerIdsByState(gate, readDeps),
           sellerAccessStates: new SellerAccessStates(gate, readDeps),

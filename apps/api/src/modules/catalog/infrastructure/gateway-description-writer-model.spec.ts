@@ -26,7 +26,7 @@ import { loadMarketConfigs } from '../../../platform/market-config/market-config
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import { AiGateway } from '../../../platform/ai/ai-gateway';
 import { CapabilityRegistry } from '../../../platform/ai/capability-registry';
-import { ModelGateway } from '../../../platform/ai/model-gateway';
+import { serverModelGateway } from '../../../../test/support/server-connections';
 import type { ModelProvider, ModelRequest, ModelTurn } from '../../../platform/ai/model-provider';
 import { MASKED } from '../../../platform/ai/personal-data-masker';
 import { CATALOG_AI_CAPABILITIES } from '../contracts/ai-capabilities';
@@ -98,7 +98,7 @@ describe('GatewayDescriptionWriterModel on the real AiGateway (AIS-03; ADR-0019 
     const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
     const { usage, store: usageStore } = inMemoryAiUsage(markets, clock);
     store = usageStore;
-    const models = new ModelGateway(configOf(), provider);
+    const models = serverModelGateway(configOf(), provider);
     // Both Markets choose `model-fast` for every task type (the AI Models page, G4b).
     controls = new TestAiGatewayControls().routed('model-fast', ['AU', 'ZZ']);
     const router = testRouter(

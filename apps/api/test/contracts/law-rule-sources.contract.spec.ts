@@ -6,10 +6,21 @@ import { join, relative } from 'node:path';
 
 const SRC = join(__dirname, '../../src');
 /** Every key of the Market file that is a rule's starting value; a new rule adds its own. */
-const STARTING_KEYS =
-  /\b(limitsMinor|yearStartMonth|taxEvidenceRetentionDays|platformDiscountEffect)\b/;
+const STARTING_KEYS = new RegExp(
+  `\\b(${[
+    ...['limitsMinor', 'yearStartMonth', 'taxEvidenceRetentionDays', 'applicationRetention'],
+    ...['signInRecordRetentionDays', 'unverifiedAccountRetentionDays', 'erasedEmailMarkDays'],
+    ...['platformDiscountEffect', 'marketingMail', 'sellerRegistrationWarning'],
+  ].join(
+    '|',
+  )})\\b|\\btax\\??\\.commissionTaxMethod\\b|\\bpromotions\\??\\.wasPrice\\b|\\bwasPrice\\??\\.(?:windowDays|minDaysAtPrice)\\b`,
+);
 /** Where the key is declared, where it becomes a starting value, and pages that show the rule in force. */
 const MAY_NAME = [
+  // These three read its `purge` switch only.
+  'modules/sellers/infrastructure/market-drafting-switch.ts',
+  'modules/sellers/infrastructure/rule-application-retention.ts',
+  'modules/sellers/infrastructure/seller-retention-counters.ts',
   'modules/settings/application/tax-settings.ts',
   'modules/settings/infrastructure/law-rule-market.ts',
   'modules/settings/presentation/tax-settings.dto.ts',

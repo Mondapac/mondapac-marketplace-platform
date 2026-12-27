@@ -5,7 +5,7 @@
   "desc": "The purge of abandoned seller files (PR 0.6b) skips a never approved seller with a row in tax_registration_changes or offer_review_flag_changes, or with a tax period that started, because no role may delete what an admin recorded. Decide the retention period with the lawyer and add a controlled deletion path for these files, their changes and their evidence.",
   "src": "Tax section PR 0.5, Mojtaba's review M5",
   "date": "2026-12-25",
-  "trig": "Before a Market gets a retention period (sellers.applicationRetention)",
+  "trig": "Before 8 April 2027 (six months after the first possible application), or before the rule seller-applications is shortened: the clean-up runs in AU since 27 Dec 2026 and keeps these files, so none is deleted too early, but none is ever deleted either",
   "prio": "متوسط",
   "status": "موکول"
 }

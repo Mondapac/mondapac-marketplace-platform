@@ -5,8 +5,10 @@ import type {
   AutomaticMailKey,
   AutomaticMailRepository,
   AutomaticMailSwitch,
+  StoredAutomaticMailTimes,
 } from '../application/ports/automatic-mail.repository';
 import {
+  AUTOMATIC_MAILS,
   isAutomaticMail,
   type AutomaticMail,
   type AutomaticMailState,
@@ -66,6 +68,53 @@ export class PrismaAutomaticMailRepository implements AutomaticMailRepository {
             skipDuplicates: true,
           })
         : await table.updateMany({ where: { ...key, version: version - 1 }, data });
+    return count === 1;
+  }
+
+  async times(market: MarketContext) {
+    const times = new Map<AutomaticMail, StoredAutomaticMailTimes>();
+    for (const message of AUTOMATIC_MAILS) {
+      const row = await this.prisma.tx(market).notificationsAutomaticMailTimes.findFirst({
+        where: { marketId: market.marketId, message },
+        orderBy: { version: 'desc' },
+      });
+      if (row === null) continue;
+      const { startHours, stopHours, version, notBefore, reason } = row;
+      times.set(message, {
+        startHours,
+        stopHours,
+        version,
+        notBefore:
+          notBefore === null ? null : Temporal.Instant.fromEpochMilliseconds(notBefore.getTime()),
+        reason,
+      });
+    }
+    return times;
+  }
+
+  async appendTimes(
+    market: MarketContext,
+    message: AutomaticMail,
+    { startHours, stopHours, version, notBefore, reason }: StoredAutomaticMailTimes,
+    by: { readonly changedAt: Temporal.Instant; readonly changedBy: Id<'Account'> },
+  ) {
+    const { count } = await this.prisma.tx(market).notificationsAutomaticMailTimes.createMany({
+      data: [
+        {
+          marketId: market.marketId,
+          message,
+          version,
+          tenantId: market.tenantId,
+          startHours,
+          stopHours,
+          notBefore: notBefore === null ? null : date(notBefore),
+          reason,
+          changedAt: date(by.changedAt),
+          changedByAccountId: by.changedBy,
+        },
+      ],
+      skipDuplicates: true,
+    });
     return count === 1;
   }
 

@@ -11,20 +11,21 @@ below. One PR, no ADR, no new package. Clause numbers are inferred from the orde
 
 ## What we use it for
 One lookup by ABN when a seller saves or submits their number, or a reviewer asks again. We keep the
-outcome, the mismatch flags and the time. We do not keep, log or resell what the register says.
+outcome, the mismatch flags and the time. We do not log or resell what the register says, and keep one value of it only:
+the business name, encrypted, when the Seller Owner confirms it as their own (PR 2.2, switched on per Market).
 
 ## Cost
-Free. Nothing to install; no package was added. Leaving costs one configuration word
-(`registerLookup.adapter: "none"`): reviewers then check by hand, as today.
+Free. Nothing to install; no package was added. Leaving costs one click
+(the switch "Check ABNs automatically"): reviewers then check by hand, as today.
 
 ## The agreement, as read (version 9.9.7 of the site)
 | Point | What it says | What we do |
 |---|---|---|
 | Licence | Non-exclusive, non-transferable | The key belongs to Mondapac's legal entity, one per Region Stack |
-| Passing on | Clause 2: relevant extracts may go to third parties at our own risk. Commercial use is not mentioned | Nothing is passed on today. PR 2.2 (the Owner sees the name of their own ABN) rests on clauses 2 and 5, for name, type and status only |
+| Passing on | Clause 2: relevant extracts may go to third parties at our own risk. Commercial use is not mentioned | The Owner sees the name of their own ABN, once `showRegisteredName` is on (PR 2.2). This rests on clauses 2 and 5, for name, type and status only |
 | Misleading use | Clause 3: no false, misleading or deceptive use | A match is never called a verification |
 | Endorsement | We must not suggest that the Commonwealth endorses us | The seller reads "Matched with the official register", never "verified" or "approved by" |
-| Withdrawn data | On notice we must delete all copies of information they withdraw | No register value is stored. PR 2.2 must be able to delete a stored name |
+| Withdrawn data | On notice we must delete all copies of information they withdraw | A confirmed name can be deleted, also from an approved application: "Delete the registered name" on the seller page of the admin panel (PR 2.2). A name that was only shown is not stored |
 | Availability | As is, may change or stop; no service level | Every failure is "could not be checked now", and a reviewer checks by hand |
 | Ending | We may stop at any time; they give 30 days' notice, and may suspend access to protect their interests while they look into a suspected breach | The adapter can be off at any time without a release of code |
 | Liability | They exclude it as far as the law allows; **we indemnify them** for claims from our use, unauthorised use included (clause 15), no cap | The owner accepts this by registering; a leaked key is replaced at once |
@@ -42,9 +43,13 @@ Free. Nothing to install; no package was added. Leaving costs one configuration 
 XML (SOAP or a form post) could carry the key in the body, but needs an XML parser package. Design
 12 prefers JSON when it is enough, and it is.
 
-## Before AU is switched to `abr` (its own configuration PR)
+## Before "Check ABNs automatically" is turned on for AU
+AU names the adapter `abr` since Connections PR 2 (2026-12-27). A Platform Administrator turns it on in Settings > Seller
+sign-up, after the points below. Saving the key turns nothing on. The key test asks one fixed public number (the Tax
+Office's own ABN), at most 10 times an hour for one admin and 30 for one Market.
+
 1. The owner reads the full agreement, accepts it for the legal entity and keeps a dated copy. The GUID
-   goes into the server's secrets as `ABR_LOOKUP_GUID`, with a named owner and a way to replace it.
+   goes into Settings > Connections, sealed (ADR-0080), with a named owner.
 2. With that key, on a development stack, ask for one active company, one sole trader, one cancelled
    number, one number that passes the check but was never issued, one business never registered for GST,
    one whose GST was cancelled, and the register's published test
@@ -53,9 +58,12 @@ XML (SOAP or a form post) could carry the key in the body, but needs an XML pars
    above all the "not found" texts.
 3. Check that no proxy, trace or access log of the stack keeps outbound addresses with their query.
 4. A reviewer must be able to clear a wrong "not found" (Hassan). Built in seller sign-up PR 2.1b: "Ask the register again" on the seller page of the admin panel.
-5. The log lines `no-access-key` and `key-refused` reach an operator, and someone owns the register's
-   notices about withdrawn data. PR 2.2 stores no name before it can delete one.
-6. Try the way back to `none` once.
+5. The log lines `connections.not-opened` and `key-refused` reach an operator, and someone owns the register's
+   notices about withdrawn data. The way to delete a name is built (PR 2.2).
+6. Turn the switch off once and check that a save asks nothing.
+
+`showRegisteredName` is a switch of its own and stays `false` when the switch goes on. Before it goes on: every API and
+worker node runs PR 2.2, and points 1 to 5 are done with the real names of the test numbers looked at.
 
 ## Sources
 - https://abr.business.gov.au/Tools/WebServicesAgreement

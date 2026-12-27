@@ -1,6 +1,8 @@
 import type { NavConfig } from '@mondapac/ui';
 import { ANALYTICS_GROUP, analyticsNavItems } from './analytics/pages.ts';
 import { settingsViewKeys } from './settings/settings-nav.ts';
+import { SELLER_VIEW_PERMISSION } from './sellers/health-types.ts';
+import { TAX_VIEW_PERMISSION } from './sellers/tax-registration-types.ts';
 import { ADMIN_QUEUES } from './work-queue/queues.ts';
 
 /** Every key that opens a queue: the Work queue item shows for an admin holding any of them. */
@@ -58,6 +60,17 @@ export const adminNav: NavConfig = {
       group: 'inbox',
       anyOf: ['sellers.seller.view'],
       badgeSource: 'inbox-seller-requests',
+    },
+    // Sellers whose tax registration the business register does not confirm (tax section PR 1.2).
+    {
+      id: 'tax-checks',
+      icon: 'receipt',
+      labelKey: 'nav.tax-checks',
+      href: '/sellers?taxCheck=open',
+      group: 'inbox',
+      // The page is the Sellers list, which needs its own key too.
+      allOf: [[TAX_VIEW_PERMISSION, SELLER_VIEW_PERMISSION]],
+      badgeSource: 'inbox-tax-checks',
     },
     {
       id: 'certificates',
@@ -361,6 +374,19 @@ export const adminNav: NavConfig = {
       href: '/payouts',
       group: 'accounting',
       anyOf: ['commission-payouts.payout.view'],
+      // Payouts waiting for approval (work queue).
+      badgeSource: 'payouts',
+    },
+    {
+      // Accounting PR 2.2: what stops money on its way to a seller.
+      id: 'held-money',
+      icon: 'lock',
+      labelKey: 'nav.held-money',
+      href: '/held-money',
+      group: 'accounting',
+      anyOf: ['commission-payouts.settlement.view'],
+      // Active payout holds (work queue).
+      badgeSource: 'held-money',
     },
     {
       id: 'payout-accounts',
@@ -377,6 +403,18 @@ export const adminNav: NavConfig = {
       href: '/disputes',
       group: 'accounting',
       anyOf: ['commission-payouts.dispute.view'],
+      // Disputes with a reply due within 24 hours, or past due (work queue).
+      badgeSource: 'disputes',
+    },
+    {
+      // Accounting 1.4: the nightly checks of the books; the badge counts the open differences.
+      id: 'money-checks',
+      icon: 'clipboard',
+      labelKey: 'nav.money-checks',
+      href: '/money-checks',
+      group: 'accounting',
+      anyOf: ['commission-payouts.money-check.view'],
+      badgeSource: 'money-checks',
     },
     {
       id: 'store-credit',
@@ -385,6 +423,17 @@ export const adminNav: NavConfig = {
       href: '/store-credit',
       group: 'accounting',
       anyOf: ['wallet.credit.view'],
+      // Credit requests waiting for a second admin (work queue).
+      badgeSource: 'store-credit',
+    },
+    {
+      // Accounting plan 2.3: the ledger rows of every seller.
+      id: 'ledger',
+      icon: 'receipt',
+      labelKey: 'nav.ledger',
+      href: '/ledger',
+      group: 'accounting',
+      anyOf: ['commission-payouts.settlement.view'],
     },
     {
       id: 'membership-programs',

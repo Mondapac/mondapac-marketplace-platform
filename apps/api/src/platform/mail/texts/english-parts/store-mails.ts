@@ -75,6 +75,44 @@ const receipt = (words: {
     },
   );
 
+/** The words of the notice in the seller panel (`buying.warning`), which say the same. */
+const taxDifference = (meanwhile: string): MailTexts =>
+  account(
+    [
+      condition(subject('Please check your GST status')),
+      condition(heading('Please check your GST status')),
+      condition(
+        paragraph(
+          'difference',
+          'What the check found',
+          'The business register shows a different GST status from the one you gave us.',
+        ),
+      ),
+      {
+        ...beside(
+          condition(
+            paragraph(
+              'settle-by',
+              'By when to settle it',
+              'Please settle it by {settleBy}.',
+              kept('settleBy'),
+            ),
+          ),
+        ),
+        optional: true,
+      },
+      condition(paragraph('meanwhile', 'What it means for the store', meanwhile)),
+      condition(
+        nextStep(
+          'Sign in to your seller panel to see how to tell us which status is right. Have a document ready that shows it, for example a letter from the tax office.',
+        ),
+      ),
+      ...signInButton('Open your seller panel'),
+      ...applicationEnd,
+    ],
+    { ...SIGN_IN, settleBy: 'Wednesday 30 December (AEST)' },
+  );
+
 /** "Main activity: Grocery": the names of the Market's own list. */
 const activities: readonly MailPart[] = [
   {
@@ -95,11 +133,55 @@ const activities: readonly MailPart[] = [
     gap: 'line',
   },
 ];
+/** The button of a mail to somebody without an account: no sign-in, and never without its page. */
+const pageButton = (text: string, value: string): MailPart => ({
+  id: 'button',
+  type: 'button',
+  name: 'Button',
+  text,
+  value,
+  lock: null,
+});
 const activityDecision = (text: string): TextPart => ({
   ...condition(paragraph('decision', 'What was decided', text)),
   holdsNext: true,
 });
 const ACTIVITIES = { mainActivity: 'Grocery', otherActivities: 'Butcher, Bakery' };
+
+/**
+ * A new version of the Seller terms (lawyer's answer 10): the days a seller has and what happens after them
+ * are what the terms promise, so they are locked with the subject and the heading that name them.
+ */
+const sellerTerms = (words: {
+  readonly subject: string;
+  readonly heading: string;
+  readonly opening: string;
+  readonly effect: string;
+  readonly button: string;
+  readonly namesDay?: false;
+}): MailTexts => {
+  const day = words.namesDay === false ? undefined : kept('lastDay');
+  return account(
+    [
+      condition(subject(words.subject)),
+      condition(heading(words.heading)),
+      condition(paragraph('decision', 'What has changed', words.opening)),
+      condition(
+        paragraph('effect', 'What happens if the seller does not accept', words.effect, day),
+      ),
+      nextStep(
+        'Sign in as the owner of the store, open Settings > Seller terms, read the terms and accept them.',
+      ),
+      ...signInButton(words.button),
+      ...applicationEnd,
+    ],
+    {
+      ...SIGN_IN,
+      ...(day === undefined ? {} : { lastDay: 'Tuesday 26 January (AEST)' }),
+    },
+  );
+};
+const ORDERS_GO_ON = 'Orders you already have go on as usual, and you are still paid for them.';
 
 export const MAIL_PARTS = {
   'sellers.changes-requested': account(
@@ -200,10 +282,88 @@ export const MAIL_PARTS = {
     ],
     {},
   ),
+  // The two mails of the waiting list (seller sign-up journey PR 1.4) go to people without an account.
+  // Locked: what they are asked, and what happens to their address.
+  'sellers.area-waiting-confirm': account(
+    [
+      subject('Confirm your email for the Mondapac seller waiting list'),
+      heading('Confirm your email'),
+      condition(
+        paragraph(
+          'request',
+          'What was asked for',
+          'Someone, hopefully you, asked us to email this address when Mondapac opens to sellers in postcode {postcode}.',
+          kept('postcode'),
+        ),
+      ),
+      condition(
+        paragraph(
+          'promise',
+          'What confirming means',
+          "Confirm your email and we'll send you one email when your area opens. We use your address only for that.",
+        ),
+      ),
+      pageButton('Confirm your email', 'link'),
+      condition(
+        paragraph(
+          'not-confirmed',
+          'What happens without it',
+          "The link confirms your email for 48 hours. If you don't confirm it, we delete your address and don't email you about this again.",
+        ),
+      ),
+      condition(
+        paragraph(
+          'leave',
+          'How to leave the list',
+          'Changed your mind later? Open the same link to take your address off the list.',
+        ),
+      ),
+      footerLine,
+    ],
+    {
+      postcode: '4119',
+      link: 'https://www.mondapac.com.au/sell/waiting-list#w1.sample',
+    },
+  ),
+  'sellers.area-open': account(
+    [
+      subject('Mondapac is open to sellers in postcode {postcode}', kept('postcode')),
+      heading("We're open in your area"),
+      condition(
+        paragraph(
+          'open',
+          'What has changed',
+          'Mondapac now takes sellers in postcode {postcode}. You can sign up and set up your store.',
+          kept('postcode'),
+        ),
+      ),
+      pageButton('Sign up to sell', 'signUpPage'),
+      condition(
+        paragraph(
+          'one-email',
+          'Why they got it, and what happens to the address',
+          "You asked us for this email. We won't email you about the waiting list again. Your address is no longer on it.",
+        ),
+      ),
+      footerLine,
+    ],
+    { postcode: '4119', signUpPage: 'https://www.mondapac.com.au/sell' },
+  ),
 } as const satisfies Readonly<Record<string, MailTexts>>;
 
 /** The mails that say something else in each of their states, by mail and state id. */
 export const STATE_PARTS = {
+  'sellers.tax-difference': {
+    warns: taxDifference(
+      'Buyers can still buy from your store. The GST on your orders follows the status you gave us. If that status is wrong, the GST is wrong too.',
+    ),
+    'may-close': taxDifference(
+      "If it is not settled by that date, buyers can't buy from your store until it is. The GST on your orders follows the status you gave us. If that status is wrong, the GST is wrong too.",
+    ),
+    closed: taxDifference(
+      "Buyers can't buy from your store now. Your seller panel says what is missing. The orders you already have go on as always.",
+    ),
+  },
   'sellers.application-receipt': {
     first: receipt({
       subject: 'We have your Mondapac seller application',
@@ -214,6 +374,54 @@ export const STATE_PARTS = {
       subject: 'We have your Mondapac seller application again',
       heading: 'We have your application again',
       thanks: 'Thank you for submitting your seller application again.',
+    }),
+  },
+  'sellers.seller-terms': {
+    asked: sellerTerms({
+      subject: 'Please accept the new Mondapac Seller terms',
+      heading: 'Please accept the new Seller terms',
+      opening: 'We have published a new version of the Seller terms, and we need you to accept it.',
+      effect: 'Please accept by the end of {lastDay}.',
+      button: 'Read and accept',
+    }),
+    'asked-stops': sellerTerms({
+      subject: 'Please accept the new Mondapac Seller terms',
+      heading: 'Please accept the new Seller terms',
+      opening: 'We have published a new version of the Seller terms, and we need you to accept it.',
+      effect: `Please accept by the end of {lastDay}. After that, buyers can't buy your products until you accept. ${ORDERS_GO_ON}`,
+      button: 'Read and accept',
+    }),
+    'asked-while-stopped': sellerTerms({
+      subject: 'The Mondapac Seller terms have changed again',
+      heading: 'The Seller terms have changed again',
+      opening:
+        'We have published another version of the Seller terms. Your sales are still stopped, because you have not accepted the new terms.',
+      effect: `Buyers can buy your products again as soon as you accept the latest version. ${ORDERS_GO_ON}`,
+      button: 'Read and accept',
+      namesDay: false,
+    }),
+    reminder: sellerTerms({
+      subject: 'Reminder: please accept the new Mondapac Seller terms',
+      heading: 'You have not accepted the new Seller terms yet',
+      opening: 'There is a new version of the Seller terms, and we still need you to accept it.',
+      effect: 'Please accept by the end of {lastDay}.',
+      button: 'Read and accept',
+    }),
+    'reminder-stops': sellerTerms({
+      subject: 'Your Mondapac sales will stop soon: accept the new Seller terms',
+      heading: 'Accept the new Seller terms to keep selling',
+      opening: 'There is a new version of the Seller terms, and you have not accepted it yet.',
+      effect: `Please accept by the end of {lastDay}. After that, buyers can't buy your products until you accept. ${ORDERS_GO_ON}`,
+      button: 'Read and accept',
+    }),
+    stopped: sellerTerms({
+      subject: 'Your Mondapac sales have stopped',
+      heading: 'Your sales have stopped',
+      opening:
+        "Buyers can't buy your products now, because you did not accept the new Seller terms in time.",
+      effect: `Your sales start again as soon as you accept. ${ORDERS_GO_ON}`,
+      button: 'Read and accept',
+      namesDay: false,
     }),
   },
 } as const satisfies Readonly<Record<string, Readonly<Record<string, MailTexts>>>>;

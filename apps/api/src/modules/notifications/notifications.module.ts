@@ -18,6 +18,8 @@ import { ExceljsSheetWriter, SHEET_WRITER, type SheetWriter } from '../../platfo
 import { MAIL_TEXTS } from '../../platform/mail/texts/mail-texts-in-force';
 import { SubjectRateLimits } from '../../platform/rate-limit/subject-rate-limits';
 import { CLOCK } from '../../platform/clock/clock.module';
+import type { AppConfig } from '../../platform/config/app-config';
+import { APP_CONFIG } from '../../platform/config/config.module';
 import { ID_GENERATOR } from '../../platform/ids/ids.module';
 import { PersistenceModule } from '../../platform/persistence/persistence.module';
 import { registerJobsFrom } from '../../platform/scheduler/job-registry';
@@ -33,6 +35,7 @@ import { PROMOTIONS_MESSAGES_FACADE, PromotionsModule } from '../promotions';
 import { COMMISSION_ANNOUNCEMENTS_FACADE, CommissionPayoutsModule } from '../commission-payouts';
 import { APPROVED_SELLERS, SELLERS_FACADE, SellersModule } from '../sellers';
 import { SETTINGS_FACADE, SettingsModule } from '../settings';
+import { MARKETING_MAIL_RULES } from './application/ports/marketing-mail-rules';
 import type { Clock } from '@mondapac/shared-kernel';
 import {
   changeActorSourceOf,
@@ -46,7 +49,7 @@ import { WALLET_SETTLEMENT_FACADE, WalletModule } from '../wallet';
 import { LOYALTY_ENDING_FACADE, LOYALTY_NOTICE_FACADE, LoyaltyModule } from '../loyalty';
 import { LANGUAGES_FACADE } from '../languages';
 import { CHANGE_ACTOR_SOURCE, CHANGE_TRAIL } from '../../platform/audit/change-trail';
-import { LEGAL_FACADE, LegalModule } from '../legal';
+import { BUYER_TERMS_FACADE, LEGAL_FACADE, LegalModule } from '../legal';
 import {
   CAMPAIGN_MAIL_REGISTRY,
   CAMPAIGN_PUSH_REGISTRY,
@@ -69,6 +72,22 @@ import { PreviewMailText } from './application/use-cases/preview-mail-text.use-c
 import { TestMailTexts } from './application/use-cases/test-mail-texts.use-case';
 import type { MailTextPreviewDependencies } from './application/mail-text-preview-flow';
 import { MAIL_TEST_LIMIT } from './application/ports/mail-test-limit';
+import type { MailDeliveryDependencies } from './application/mail-delivery-flow';
+import {
+  MAIL_ADDRESS_MARKS,
+  MAIL_BLOCK_REPOSITORY,
+  type MailBlockRepository,
+} from './application/ports/mail-block.repository';
+import { MAIL_DELIVERY_LIMITS } from './application/ports/mail-delivery-limits';
+import { MAIL_EVENT_SOURCE } from './application/ports/mail-event-source';
+import { FindMailBlock } from './application/use-cases/find-mail-block.use-case';
+import { PurgeMailBlocks } from './application/use-cases/purge-mail-blocks.use-case';
+import { ReceiveMailEvent } from './application/use-cases/receive-mail-event.use-case';
+import { ReleaseMailBlock } from './application/use-cases/release-mail-block.use-case';
+import { TestEmailSending } from './application/use-cases/test-email-sending.use-case';
+import { AdminMailDeliveryController } from './presentation/admin-mail-delivery.controller';
+import { SesMailEventsController } from './presentation/ses-mail-events.controller';
+import { purgeMailBlocksJob } from './presentation/jobs/purge-mail-blocks.job';
 import { ViewMailText } from './application/use-cases/view-mail-text.use-case';
 import {
   SendMailTextNotice,
@@ -103,6 +122,7 @@ import { AUTOMATIC_MAIL_REPOSITORY } from './application/ports/automatic-mail.re
 import type { AutomaticMailDependencies } from './application/automatic-mail-flow';
 import { SendAutomaticMails } from './application/use-cases/send-automatic-mails.use-case';
 import type { AutomaticMailAdminDependencies } from './application/automatic-mail-switch-flow';
+import { ChangeAutomaticMailTimes } from './application/use-cases/change-automatic-mail-times.use-case';
 import { SwitchAutomaticMail } from './application/use-cases/switch-automatic-mail.use-case';
 import { ViewAutomaticMails } from './application/use-cases/view-automatic-mails.use-case';
 import { AdminAutomaticMailsController } from './presentation/admin-automatic-mails.controller';
@@ -113,10 +133,16 @@ import {
 } from './application/use-cases/send-commission-change-notices.use-case';
 import { sendCommissionChangeNoticesJob } from './presentation/jobs/send-commission-change-notices.job';
 import { POINTS_CHANGE_NOTICE_REPOSITORY } from './application/ports/points-change-notice.repository';
+import { TERMS_NOTICE_REPOSITORY } from './application/ports/terms-notice.repository';
 import {
   SendPointsChangeNotices,
   type PointsChangeNoticeDependencies,
 } from './application/use-cases/send-points-change-notices.use-case';
+import {
+  SendTermsNotices,
+  type TermsNoticeDependencies,
+} from './application/use-cases/send-terms-notices.use-case';
+import { sendTermsNoticesJob } from './presentation/jobs/send-terms-notices.job';
 import { sendPointsChangeNoticesJob } from './presentation/jobs/send-points-change-notices.job';
 import { POINTS_END_REMINDER_REPOSITORY } from './application/ports/points-end-reminder.repository';
 import {
@@ -242,6 +268,8 @@ import { SELLER_FIRST_DAYS_REPOSITORY } from './application/ports/seller-first-d
 import type { SellerFirstDaysDependencies } from './application/seller-first-days-flow';
 import { RecordApprovedSeller } from './application/use-cases/record-approved-seller.use-case';
 import { SendFirstProductLiveMail } from './application/use-cases/send-first-product-live-mail.use-case';
+import { SendPayoutAccountReminderMail } from './application/use-cases/send-payout-account-reminder-mail.use-case';
+import { payoutAccountReminderSubscriptions } from './presentation/subscribers/payout-account-reminder.subscriptions';
 import { SendNoProductReminders } from './application/use-cases/send-no-product-reminders.use-case';
 import { sellerFirstDaysJob } from './presentation/jobs/seller-first-days.job';
 import { sellerFirstDaysSubscriptions } from './presentation/subscribers/seller-first-days.subscriptions';
@@ -335,6 +363,7 @@ const MARKETING_PORTS: readonly [keyof MarketingDependencies, InjectionToken][] 
   ['tokens', UNSUBSCRIBE_TOKENS],
   ['clock', CLOCK],
   ['slots', MARKETING_MAIL_SLOT_REPOSITORY],
+  ['rules', MARKETING_MAIL_RULES],
   ['sender', MAIL_SENDER_IDENTITY],
 ];
 
@@ -453,6 +482,32 @@ const pointsChangeProvider: FactoryProvider<SendPointsChangeNotices> = {
     ),
 };
 
+const TERMS_NOTICE_PORTS: readonly [keyof TermsNoticeDependencies, InjectionToken][] = [
+  ['unitOfWork', UNIT_OF_WORK],
+  ['legal', BUYER_TERMS_FACADE],
+  ['settings', SETTINGS_FACADE],
+  ['notices', TERMS_NOTICE_REPOSITORY],
+  ['identity', IDENTITY_FACADE],
+  ['languages', LANGUAGES_FACADE],
+  ['transport', MAIL_TRANSPORT],
+  ['mailTexts', MAIL_TEXTS],
+  ['policy', NOTIFICATIONS_POLICY],
+  ['clock', CLOCK],
+];
+
+/** The mail about a new version of the Terms of use (lawyer's answer 24). */
+const termsNoticeProvider: FactoryProvider<SendTermsNotices> = {
+  provide: SendTermsNotices,
+  inject: [USE_CASE_GATE, ...TERMS_NOTICE_PORTS.map(([, token]) => token)],
+  useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
+    new SendTermsNotices(
+      gate,
+      Object.fromEntries(
+        TERMS_NOTICE_PORTS.map(([name], index) => [name, values[index]]),
+      ) as unknown as TermsNoticeDependencies,
+    ),
+};
+
 const POINTS_END_PORTS: readonly [keyof PointsEndReminderDependencies, InjectionToken][] = [
   ['unitOfWork', UNIT_OF_WORK],
   ['loyalty', LOYALTY_ENDING_FACADE],
@@ -564,6 +619,39 @@ function mailTextPreviewProvider<U>(
           MAIL_TEXT_PREVIEW_PORTS.map(([name], index) => [name, values[index]]),
         ) as unknown as MailTextPreviewDependencies,
       ),
+  };
+}
+
+const MAIL_DELIVERY_PORTS: readonly [
+  Exclude<keyof MailDeliveryDependencies, 'origin'>,
+  InjectionToken,
+][] = [
+  ['unitOfWork', UNIT_OF_WORK],
+  ['blocks', MAIL_BLOCK_REPOSITORY],
+  ['marks', MAIL_ADDRESS_MARKS],
+  ['events', MAIL_EVENT_SOURCE],
+  ['limits', MAIL_DELIVERY_LIMITS],
+  ['notices', IN_APP_NOTICE_REPOSITORY],
+  ['identity', IDENTITY_FACADE],
+  ['transport', MAIL_TRANSPORT],
+  ['policy', NOTIFICATIONS_POLICY],
+  ['audit', AUDIT_WRITER],
+  ['ids', ID_GENERATOR],
+  ['clock', CLOCK],
+];
+
+/** Bounces and complaints of Amazon SES, and Settings › Email sending (Connections PR 9). */
+function mailDeliveryProvider<U>(
+  type: new (gate: UseCaseGate, deps: MailDeliveryDependencies) => U,
+): FactoryProvider<U> {
+  return {
+    provide: type,
+    inject: [USE_CASE_GATE, APP_CONFIG, ...MAIL_DELIVERY_PORTS.map(([, token]) => token)],
+    useFactory: (gate: UseCaseGate, { mailSes }: AppConfig, ...values: unknown[]) =>
+      new type(gate, {
+        ...Object.fromEntries(MAIL_DELIVERY_PORTS.map(([name], index) => [name, values[index]])),
+        origin: mailSes,
+      } as unknown as MailDeliveryDependencies),
   };
 }
 
@@ -764,6 +852,7 @@ const CUSTOMER_PUSH_PORTS: readonly [keyof CustomerPushDependencies, InjectionTo
   ['transport', PUSH_TRANSPORT],
   ['legal', LEGAL_FACADE],
   ['policy', NOTIFICATIONS_POLICY],
+  ['rules', MARKETING_MAIL_RULES],
   ['ids', ID_GENERATOR],
   ['clock', CLOCK],
 ];
@@ -793,6 +882,7 @@ const CAMPAIGN_PUSH_PORTS: readonly [keyof CampaignPushDependencies, InjectionTo
   ['policy', NOTIFICATIONS_POLICY],
   ['clock', CLOCK],
   ['slots', MARKETING_MAIL_SLOT_REPOSITORY],
+  ['rules', MARKETING_MAIL_RULES],
   ['customerDevices', CUSTOMER_PUSH_DEVICE_REPOSITORY],
   ['sealer', PUSH_SUBSCRIPTION_SEALER],
   ['push', PUSH_TRANSPORT],
@@ -935,6 +1025,7 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
   ],
   controllers: [
     AdminAutomaticMailsController,
+    AdminMailDeliveryController,
     AdminMailTextsController,
     AdminNoticesController,
     AdminSupportContactController,
@@ -942,6 +1033,7 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
     PublicSupportContactController,
     SellerNoticesController,
     SellerPushController,
+    SesMailEventsController,
     CustomerPushController,
     AdminPushDeliveryController,
     SupportMessageController,
@@ -1039,9 +1131,11 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
     automaticMailProvider,
     pointsChangeProvider,
     commissionChangeProvider,
+    termsNoticeProvider,
     pointsEndProvider,
     automaticMailAdminProvider(ViewAutomaticMails),
     automaticMailAdminProvider(SwitchAutomaticMail),
+    automaticMailAdminProvider(ChangeAutomaticMailTimes),
     {
       provide: CHANGE_ACTOR_SOURCE,
       inject: [IDENTITY_FACADE],
@@ -1062,6 +1156,20 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
     SubjectRateLimits,
     mailTextPreviewProvider(PreviewMailText),
     mailTextPreviewProvider(TestMailTexts),
+    mailDeliveryProvider(ReceiveMailEvent),
+    mailDeliveryProvider(FindMailBlock),
+    mailDeliveryProvider(ReleaseMailBlock),
+    mailDeliveryProvider(TestEmailSending),
+    {
+      provide: PurgeMailBlocks,
+      inject: [USE_CASE_GATE, UNIT_OF_WORK, MAIL_BLOCK_REPOSITORY, CLOCK],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: UnitOfWork,
+        blocks: MailBlockRepository,
+        clock: Clock,
+      ) => new PurgeMailBlocks(gate, { unitOfWork, blocks, clock }),
+    },
     {
       provide: MAIL_TEXT_REVERTER,
       inject: MAIL_TEXT_PORTS.map(([, token]) => token),
@@ -1090,6 +1198,7 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
     sellerFirstDaysProvider(RecordApprovedSeller),
     sellerFirstDaysProvider(SendFirstProductLiveMail),
     sellerFirstDaysProvider(SendNoProductReminders),
+    sellerFirstDaysProvider(SendPayoutAccountReminderMail),
     offerQueueBacklogProvider,
     seoIndexingMailProvider,
     creditSettledMailProvider,
@@ -1236,6 +1345,12 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
       (record: RecordApprovedSeller, live: SendFirstProductLiveMail) =>
         sellerFirstDaysSubscriptions(record, live),
     ),
+    // Accounting 2.2: an admin asked a seller to finish the payout account.
+    registerSubscriptionsFrom(
+      'notifications',
+      [SendPayoutAccountReminderMail],
+      (mail: SendPayoutAccountReminderMail) => payoutAccountReminderSubscriptions(mail),
+    ),
     registerJobsFrom(
       'notifications',
       [
@@ -1252,7 +1367,9 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
         SendPointsChangeNotices,
         SendCommissionChangeNotices,
         SendPointsEndReminders,
+        SendTermsNotices,
         FollowMailText,
+        PurgeMailBlocks,
       ],
       (
         purge: PurgeExpiredNotices,
@@ -1268,7 +1385,9 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
         pointsChanges: SendPointsChangeNotices,
         commissionChanges: SendCommissionChangeNotices,
         pointsEnd: SendPointsEndReminders,
+        termsNotices: SendTermsNotices,
         followTexts: FollowMailText,
+        purgeBlocks: PurgeMailBlocks,
       ) => [
         purgeExpiredNoticesJob(purge),
         sendCartRemindersJob(cartReminders),
@@ -1283,7 +1402,9 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
         sendPointsChangeNoticesJob(pointsChanges),
         sendCommissionChangeNoticesJob(commissionChanges),
         sendPointsEndRemindersJob(pointsEnd),
+        sendTermsNoticesJob(termsNotices),
         followMailTextsJob(followTexts),
+        purgeMailBlocksJob(purgeBlocks),
       ],
     ),
     {

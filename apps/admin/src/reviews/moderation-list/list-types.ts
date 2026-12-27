@@ -67,6 +67,7 @@ export const REPORT_REASONS: readonly string[] = [
   'irrelevant',
   'not-a-purchase',
   'extortion',
+  'illness-disputed',
   'fake',
 ];
 

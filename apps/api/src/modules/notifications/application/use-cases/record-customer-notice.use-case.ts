@@ -5,6 +5,7 @@ import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../p
 import type { EventDelivery } from '../../../../platform/events/event-delivery';
 import {
   CUSTOMER_REVIEW_HELD,
+  CUSTOMER_REVIEW_HELD_DISPUTED,
   CUSTOMER_REVIEW_HIDDEN,
   CUSTOMER_REVIEW_PUBLISHED,
   CUSTOMER_REVIEW_REMOVED,
@@ -18,7 +19,7 @@ import type { InAppNoticeDependencies } from '../in-app-notice-flow';
 
 /** What reviews says happened to the buyer's own review (its event's update codes). */
 export type CustomerReviewUpdate =
-  'published' | 'held' | 'hidden' | 'removed' | 'restored' | 'seller-replied';
+  'published' | 'held' | 'held-disputed' | 'hidden' | 'removed' | 'restored' | 'seller-replied';
 
 /** One buyer notice, as the event's payload says it (ids and codes only). */
 export interface CustomerNoticeItem {
@@ -44,6 +45,7 @@ export type RecordCustomerNoticeFailure = { readonly code: 'access.denied' };
 const KIND_OF: Readonly<Record<CustomerReviewUpdate, CustomerNoticeKind>> = {
   published: CUSTOMER_REVIEW_PUBLISHED,
   held: CUSTOMER_REVIEW_HELD,
+  'held-disputed': CUSTOMER_REVIEW_HELD_DISPUTED,
   hidden: CUSTOMER_REVIEW_HIDDEN,
   removed: CUSTOMER_REVIEW_REMOVED,
   restored: CUSTOMER_REVIEW_RESTORED,

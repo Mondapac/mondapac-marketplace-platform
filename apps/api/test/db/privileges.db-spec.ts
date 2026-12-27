@@ -178,6 +178,8 @@ describe('privileges of the migrated database (docs/design/data/platform.md 10.5
       Object.keys(EXPECTED_PRIVILEGES.securityDefinerFunctions).sort(),
     );
     expect(definers.filter((fn) => !fn.sets_search_path)).toEqual([]);
+    // A role that could attach one to a table of its own would write as the owner.
+    expect(definers.filter((fn) => fn.grantees.length > 0)).toEqual([]);
   });
 
   it('installs exactly the extensions of the map, each in its mapped schema', async () => {

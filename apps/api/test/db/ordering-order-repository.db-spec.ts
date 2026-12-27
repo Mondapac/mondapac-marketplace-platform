@@ -4,6 +4,7 @@ import { testReference } from '../support/ordering-fakes';
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import { FixedClock } from '@mondapac/shared-kernel/testing';
 import { Client } from 'pg';
+import { PrismaMoneyCheckReader } from '../../src/modules/ordering/infrastructure/prisma-money-check.reader';
 import { PrismaOrderRepository } from '../../src/modules/ordering/infrastructure/prisma-order.repository';
 import { markDelivered, markShipped } from '../../src/modules/ordering/domain/order';
 import type {
@@ -1131,6 +1132,49 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
     ).rejects.toMatchObject({ code: CHECK });
   });
 
+  it('keeps the tax on the commission as placed, whole and only of a registered Mondapac', async () => {
+    const registered = () => ({
+      ...newOrder(),
+      platformRegistered: true,
+      platformRegistrationPeriodId: ids.next<'TaxOwnRegistration'>(),
+    });
+    for (const commissionTax of [
+      { rateBps: 1000, method: 'on-top' as const },
+      { rateBps: 0, method: 'included' as const },
+    ]) {
+      const order: OrderState = { ...registered(), commissionTax };
+      await value(market, () => repository.insert(market, order));
+      expect(await value(market, () => repository.findById(market, order.id))).toEqual(order);
+    }
+    const plain = registered();
+    await value(market, () => repository.insert(market, plain));
+    expect(
+      (await value(market, () => repository.findById(market, plain.id)))?.commissionTax,
+    ).toBeUndefined();
+    const refused = (client: Client, set: string, id: string) =>
+      client.query(`UPDATE ordering.orders SET ${set} WHERE id = $1`, [id]).then(
+        () => 'allowed',
+        (error: { code?: string }) => error.code,
+      );
+    const both = (rateBps: number, method: string) =>
+      `commission_tax_rate_bps = ${rateBps}, commission_tax_method = '${method}'`;
+    for (const set of [
+      'commission_tax_rate_bps = 1000',
+      "commission_tax_method = 'on-top'",
+      both(1000, 'other'),
+      both(-1, 'on-top'),
+      both(5001, 'on-top'),
+    ]) {
+      expect(await refused(owner, set, plain.id)).toBe(CHECK);
+    }
+    // Never on an order placed while Mondapac was not registered, or unknown.
+    const unknown = newOrder();
+    await value(market, () => repository.insert(market, unknown));
+    expect(await refused(owner, both(1000, 'on-top'), unknown.id)).toBe(CHECK);
+    // The application cannot add one to a placed order.
+    expect(await refused(sql, both(1000, 'on-top'), plain.id)).toBe('42501');
+  });
+
   it("lists the Market's expired unpaid orders for the safety sweep, oldest expiry first (package T2)", async () => {
     // Older than any other order of the file, so they lead the list.
     const at = T0.subtract({ hours: 24 * 300 });
@@ -1621,6 +1665,22 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
 
     expect(after.some((r) => r.sellerOrder.id === seller.id)).toBe(false);
     expect(read?.sellerOrder.inventoryRecordedAt?.toString()).toBe(T0.add({ hours: 2 }).toString());
+  });
+
+  it('hands the frozen tax on the commission to the ledger, and null without one', async () => {
+    const paid = await paidOrder();
+    const seller = paid.sellerOrders[0]!;
+    const terms = async () => {
+      const queued = await value(market, () => repository.findUnrecordedLedger(market, 500));
+      return queued.find((r) => r.sellerOrder.id === seller.id)?.commissionTax;
+    };
+    expect(await terms()).toBeNull();
+    await owner.query(
+      `UPDATE ordering.orders SET platform_registered = true, platform_registration_period_id = $2,
+         commission_tax_rate_bps = 1000, commission_tax_method = 'included' WHERE id = $1`,
+      [paid.id, ids.next()],
+    );
+    expect(await terms()).toEqual({ rateBps: 1000, method: 'included' });
   });
 
   it('queues paid seller orders for the ledger once and marks them recorded', async () => {
@@ -2367,5 +2427,49 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
       expect(after).toContain(higher);
       expect(after).not.toContain(lower);
     });
+  });
+
+  it('reads the card payments of a day, and by name, for the nightly money check', async () => {
+    const reader = new PrismaMoneyCheckReader(db.service);
+    const from = Temporal.Instant.from('2031-05-01T00:00:00Z');
+    const to = from.add({ hours: 24 });
+    const order = async (at: Temporal.Instant, over: Partial<OrderState>) => {
+      const base = newOrder(undefined, at);
+      const row = { ...base, stripePaymentIntentId: `pi_${base.id}`, ...over };
+      await value(market, () => repository.insert(market, row));
+      return row;
+    };
+    const confirmed = { status: 'confirmed', paymentState: 'captured' } as const;
+    // Placed the day before and confirmed on the day.
+    const paid = await order(from.subtract({ minutes: 5 }), { ...confirmed, confirmedAt: from });
+    const nextDay = await order(from, { ...confirmed, confirmedAt: to });
+    const taken = await order(from, { paymentState: 'captured' });
+    await order(from, {});
+
+    const ofDay = (group: 'confirmed' | 'unconfirmed', target = market) =>
+      value(target, () =>
+        reader.cardPaymentsOfDay(target, { group, window: { from, to }, after: null }),
+      );
+    expect(await ofDay('confirmed')).toEqual({
+      items: [
+        {
+          orderId: paid.id,
+          paymentIntentId: `pi_${paid.id}`,
+          paymentState: 'captured',
+          cardMinor: 2500n,
+          currency,
+        },
+      ],
+      next: null,
+    });
+    expect((await ofDay('unconfirmed')).items.map(({ orderId }) => orderId)).toEqual([taken.id]);
+    const named = (target: MarketContext) =>
+      value(target, () =>
+        reader.cardPayments(target, { ids: [paid.id], providerRefs: [`pi_${nextDay.id}`] }),
+      );
+    expect((await named(market)).map(({ orderId }) => orderId).sort()).toEqual(
+      [paid.id, nextDay.id].sort(),
+    );
+    expect(await named(other)).toEqual([]);
   });
 });

@@ -14,14 +14,14 @@ import {
   weeklyHoursText,
 } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { useWeeklyHoursWords } from './hours-words.ts';
 import { BUYER_REFERRAL_HREF } from '../referrals/types.ts';
 import { formatDay } from '../catalog/product-form/certificate-types.ts';
 import { formatInstantInZone } from '../shared/format.ts';
 import { numberFormat } from '../shared/intl.ts';
-import { formatMinor } from '../wallet/money.ts';
+import { formatMinor, isMore } from '../wallet/money.ts';
 import { canDuplicate, canEdit } from './form/promotion-form.ts';
 import { PromotionActivity } from './promotion-activity.tsx';
 import { PromotionBudgetDialog, PromotionConfirmDialog } from './promotion-dialogs.tsx';
@@ -69,6 +69,8 @@ export function promotionTabs(
 export interface PromotionPageGates extends RuleNameGates {
   readonly sellers: boolean;
   readonly orders: boolean;
+  /** Decides on a promotion above the limit for one buyer (`promotions.gift-coupon.approve`). */
+  readonly approve: boolean;
 }
 
 /**
@@ -102,9 +104,12 @@ export function PromotionPage({
   const [tab, setTab] = useState<PromotionTab>(
     tabs.find((candidate) => candidate === initialTab) ?? 'overview',
   );
-  const [dialog, setDialog] = useState<'pause' | 'resume' | 'budget' | 'review' | null>(null);
+  const [dialog, setDialog] = useState<
+    'pause' | 'resume' | 'budget' | 'review' | 'approve' | 'decline' | null
+  >(null);
   const [version, setVersion] = useState(0);
   const [stale, setStale] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null);
   const {
     currency,
     displayStatus,
@@ -113,6 +118,7 @@ export function PromotionPage({
     usage,
     seller,
     openReviewId,
+    openApproval,
     rejection,
   } = promotion;
   const reward = isReferralReward(promotion.type, budgetMinor);
@@ -120,6 +126,10 @@ export function PromotionPage({
   const money = (minor: string) => formatMinor(minor, currency, locale);
   const percent = (bps: number) =>
     numberFormat(locale, { style: 'percent', maximumFractionDigits: 2 }).format(bps / 10_000);
+  const raisedBudget =
+    openApproval === null || openApproval.raisedBudgetMinor === null
+      ? null
+      : money(openApproval.raisedBudgetMinor);
   const names = useRuleNames(promotion, gates);
   const hoursWords = useWeeklyHoursWords();
   const words: RuleWords = {
@@ -152,8 +162,10 @@ export function PromotionPage({
     if (result.ok) setPromotion(result.body);
     setVersion((value) => value + 1);
   };
-  const done = (kind: 'pause' | 'resume' | 'budget') => {
+  const done = (kind: 'pause' | 'resume' | 'budget' | 'budget-waits' | 'approve' | 'decline') => {
     setDialog(null);
+    // The banner with the buttons goes away.
+    if (kind === 'approve' || kind === 'decline') heading.current?.focus();
     toast.success(t(`done.${kind}`, { name: promotion.name }));
     void refresh();
   };
@@ -245,6 +257,7 @@ export function PromotionPage({
     <div className="flex flex-col gap-4">
       <BackLink href={PROMOTIONS_HREF} label={td('back')} />
       <PageHeader
+        headingRef={heading}
         title={promotion.name}
         badges={
           <PromotionStatusBadges
@@ -303,6 +316,48 @@ export function PromotionPage({
       ) : null}
       {pointsReward ? <Banner tone="info">{td('points-reward')}</Banner> : null}
       {stale ? <Banner tone="attention">{td('stale')}</Banner> : null}
+      {openApproval === null ? null : (
+        <Banner
+          tone="attention"
+          title={td(raisedBudget === null ? 'approval.title' : 'approval.title-budget')}
+        >
+          <div className="flex flex-col gap-3">
+            <p className="wrap-anywhere">
+              {isMore(openApproval.worthMinor, openApproval.limitMinor)
+                ? td('approval.why', {
+                    worth: money(openApproval.worthMinor),
+                    limit: money(openApproval.limitMinor),
+                  })
+                : td('approval.why-together', {
+                    worth: money(openApproval.togetherMinor),
+                    limit: money(openApproval.togetherLimitMinor),
+                  })}{' '}
+              {raisedBudget === null || budgetMinor === null
+                ? td('approval.until')
+                : td('approval.until-budget', {
+                    budget: money(budgetMinor),
+                    raised: raisedBudget,
+                  })}{' '}
+              {td(raisedBudget === null ? 'approval.asked' : 'approval.asked-budget', {
+                who: openApproval.requestedByLabel ?? td('approval.unnamed'),
+                when: formatInstantInZone(openApproval.requestedAt, locale, zone),
+              })}
+            </p>
+            {openApproval.isOwnRequest ? (
+              <p>{td(raisedBudget === null ? 'approval.own' : 'approval.own-budget')}</p>
+            ) : gates.approve ? (
+              <div className="flex flex-wrap gap-2">
+                <Button onClick={() => setDialog('approve')}>{td('approval.approve')}</Button>
+                <Button variant="destructive" onClick={() => setDialog('decline')}>
+                  {td('approval.decline')}
+                </Button>
+              </div>
+            ) : (
+              <p>{td('approval.no-permission')}</p>
+            )}
+          </div>
+        </Banner>
+      )}
       {rejection === null ? null : (
         <Banner
           tone="critical"
@@ -317,10 +372,17 @@ export function PromotionPage({
           )}
         </Banner>
       )}
+      {displayStatus === 'REJECTED' && seller === null ? (
+        <Banner tone="critical" title={td('approval.declined-title')}>
+          {td('approval.declined')}
+        </Banner>
+      ) : null}
       {promotion.testMode ? <Banner tone="info">{td('test-mode')}</Banner> : null}
       {displayStatus === 'BUDGET_USED_UP' ? (
         <Banner tone="attention">{td('budget-gone')}</Banner>
-      ) : budgetUse?.level === 'warning' && displayStatus !== 'ENDED' ? (
+      ) : budgetUse?.level === 'warning' &&
+        displayStatus !== 'ENDED' &&
+        displayStatus !== 'PENDING_APPROVAL' ? (
         <Banner tone="attention">
           {td('budget-warning', { percent: percent(budgetUse.percent * 100) })}
         </Banner>
@@ -384,12 +446,14 @@ export function PromotionPage({
           csrfToken={csrfToken}
           onClose={close}
           onStale={() => void refresh()}
-          onDone={() => done('budget')}
+          onDone={(waits) => done(waits ? 'budget-waits' : 'budget')}
         />
       ) : dialog === null || dialog === 'review' ? null : (
         <PromotionConfirmDialog
           kind={dialog}
           promotion={target}
+          approvalId={openApproval?.id}
+          raisedBudget={raisedBudget}
           csrfToken={csrfToken}
           onClose={close}
           onStale={() => void refresh()}

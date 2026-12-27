@@ -56,6 +56,29 @@ C
 }
 `;
 
+exports[`email-sending-test is what the reader got before, byte by byte 1`] = `
+{
+  "htmlSha256": "a676ca9a5d29bd57fe152d05b8bfb819e12899ac3834d6c8aa4d69839a5ee305",
+  "subject": "[Test] Email through Amazon SES",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Email through Amazon SES works
+
+An admin asked for this test in Settings, Email sending. It was sent through Amazon SES.
+
+Market: AU
+
+You get this email because the test was sent with your admin account.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
 exports[`exclusive-commission:change is what the reader got before, byte by byte 1`] = `
 {
   "htmlSha256": "8c5ea60c95ceb3a2b4f21d885f00708b0dfb5da55933e9791f9b26c874ed40ef",
@@ -495,6 +518,190 @@ Payment dispute
 A payment on order MP-7K3D-9QXA-2 was disputed. Your share of this order is on hold until the dispute is closed.
 
 Open your seller panel to see the order.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`payout-account-reminder is what the reader got before, byte by byte 1`] = `
+{
+  "htmlSha256": "2d249cfbe5b9d12516b4da4cd5748b86aa0aaa9b8d487b154f3c7c64bb788fb5",
+  "subject": "Finish your payout account on Mondapac",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Your payout account needs attention
+
+Your payout account is not finished yet, so we cannot pay you.
+
+Open Payout account in your seller panel and follow the steps.
+
+We never ask for your bank details by email.
+
+Open your seller panel (you will be asked to sign in):
+https://seller.au.mondapac.test/sign-in
+
+This email is about your seller account. A customer account with the same email is separate.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`payout-terms:change is what the reader got before, byte by byte 1`] = `
+{
+  "htmlSha256": "b5fcf4ffdaf4be31d3440fd3fa8ff252a5dcc812496610a6bbbdc1d28e632372",
+  "subject": "Your payout terms change on 1 March 2027",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Payout terms change
+
+From 1 March 2027, 00:00 Brisbane time, one of the terms of your payouts changes.
+
+What changes: Days we hold your money after a courier delivery
+Now: 7 days
+New: 14 days
+Starts: 1 March 2027, 00:00 Brisbane time
+Applies to: Orders placed from that moment. Earlier orders keep their terms.
+
+Nothing to do. You can see your payouts and their dates on the Earnings page.
+
+Open your seller panel (you will be asked to sign in):
+https://seller.au.mondapac.test/sign-in
+
+This email is about your seller account. A customer account with the same email is separate.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`payout-terms:days is what the reader got before, byte by byte 1`] = `
+{
+  "htmlSha256": "5ee1eea4bc32e5f1ebb2e4a35db8269ed455950db9d06d786e21795574bf7a89",
+  "subject": "Your payout terms change on 1 March 2027",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Payout terms change
+
+From 1 March 2027, 00:00 Brisbane time, one of the terms of your payouts changes.
+
+What changes: Payout days
+Now: Tuesday and Friday
+New: Tuesday
+Starts: 1 March 2027, 00:00 Brisbane time
+Applies to: Payouts made from that moment.
+
+Nothing to do. You can see your payouts and their dates on the Earnings page.
+
+Open your seller panel (you will be asked to sign in):
+https://seller.au.mondapac.test/sign-in
+
+This email is about your seller account. A customer account with the same email is separate.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`payout-terms:kept is what the reader got before, byte by byte 1`] = `
+{
+  "htmlSha256": "ecb683ba209fb2bf965bea3ce97f368f86b4a7ab3f6dcc5a3762b4e381a9bd4a",
+  "subject": "The payout change on 1 March 2027 is cancelled",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Your payout terms stay the same
+
+We told you that one of the terms of your payouts would change on 1 March 2027. That change won't happen.
+
+What stays: Days we hold your money after a courier delivery
+It stays: 7 days
+
+Open your seller panel (you will be asked to sign in):
+https://seller.au.mondapac.test/sign-in
+
+This email is about your seller account. A customer account with the same email is separate.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`payout-terms:later is what the reader got before, byte by byte 1`] = `
+{
+  "htmlSha256": "0ac4e73e6b25126a13fb723d3750dd36215cf2939a32f274f185cf6654e3fe8a",
+  "subject": "Your payout terms change on 1 March 2027",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Payout terms change
+
+From 1 March 2027, 00:00 Brisbane time, one of the terms of your payouts changes.
+
+What changes: Days we hold your money after a courier delivery
+Now: 7 days
+New: 14 days
+After that: 10 days from 1 May 2027
+Starts: 1 March 2027, 00:00 Brisbane time
+Applies to: Orders placed from that moment. Earlier orders keep their terms.
+
+Nothing to do. You can see your payouts and their dates on the Earnings page.
+
+Open your seller panel (you will be asked to sign in):
+https://seller.au.mondapac.test/sign-in
+
+This email is about your seller account. A customer account with the same email is separate.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`payout-terms:minimum is what the reader got before, byte by byte 1`] = `
+{
+  "htmlSha256": "13e24e076aea967e2c19aac21f63a9d19dcadc332d844d2255306f032a33740f",
+  "subject": "Your payout terms change on 1 March 2027",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Payout terms change
+
+From 1 March 2027, 00:00 Brisbane time, one of the terms of your payouts changes.
+
+What changes: Smallest payout
+Now: $50.00
+New: $100.00
+Starts: 1 March 2027, 00:00 Brisbane time
+Applies to: Payouts made from that moment.
+
+Nothing to do. You can see your payouts and their dates on the Earnings page.
+
+Open your seller panel (you will be asked to sign in):
+https://seller.au.mondapac.test/sign-in
+
+This email is about your seller account. A customer account with the same email is separate.
 
 --------------------------------------------
 This is an automatic message from Mondapac. Replies are not read.

@@ -1,10 +1,14 @@
 import { Temporal } from '@mondapac/shared-kernel';
 import type { JobContext, JobDefinition } from '../../../../platform/scheduler/job-registry';
+import type { CheckBooks } from '../../application/use-cases/check-books.use-case';
+import type { CheckMoney } from '../../application/use-cases/check-money.use-case';
 import type { ReconcileInstructions } from '../../application/use-cases/reconcile-instructions.use-case';
 import type { RunPayouts } from '../../application/use-cases/run-payouts.use-case';
 
 export const PAYOUT_RUN_JOB = 'commission-payouts.payout-run';
 export const RECONCILE_INSTRUCTIONS_JOB = 'commission-payouts.reconcile-instructions';
+export const CHECK_MONEY_JOB = 'commission-payouts.check-money';
+export const CHECK_BOOKS_JOB = 'commission-payouts.check-books';
 
 /**
  * `commission-payouts.payout-run`, every 15 minutes: for each hosted Market the scheduler holds an
@@ -37,6 +41,40 @@ export function reconcileInstructionsJob(reconcile: ReconcileInstructions): JobD
       if (!result.ok) {
         throw new Error(`${RECONCILE_INSTRUCTIONS_JOB} refused: ${result.error.code}`);
       }
+    },
+  };
+}
+
+/**
+ * `commission-payouts.check-money`, every hour: the first tick after three o'clock in the Market's
+ * zone compares the books with Stripe, the others only do what that night still misses (design
+ * 4.9a). It asks nothing of Stripe after eight and a half minutes, so the lock covers it.
+ */
+export function checkMoneyJob(check: CheckMoney): JobDefinition {
+  return {
+    name: CHECK_MONEY_JOB,
+    every: Temporal.Duration.from({ hours: 1 }),
+    maxRunMs: 600_000,
+    async run(context: JobContext): Promise<void> {
+      const result = await check.execute(context, {});
+      if (!result.ok) throw new Error(`${CHECK_MONEY_JOB} refused: ${result.error.code}`);
+    },
+  };
+}
+
+/**
+ * `commission-payouts.check-books`, every hour: once a night, from three o'clock in the Market's
+ * zone, it compares our own books with each other (design 4.9b). It reads nothing after eight
+ * minutes, so the lock covers it.
+ */
+export function checkBooksJob(check: CheckBooks): JobDefinition {
+  return {
+    name: CHECK_BOOKS_JOB,
+    every: Temporal.Duration.from({ hours: 1 }),
+    maxRunMs: 600_000,
+    async run(context: JobContext): Promise<void> {
+      const result = await check.execute(context, {});
+      if (!result.ok) throw new Error(`${CHECK_BOOKS_JOB} refused: ${result.error.code}`);
     },
   };
 }

@@ -14,6 +14,8 @@ import {
   InMemoryRegisterChecks,
   InMemoryTaxProfiles,
   validIdentifiers,
+  FakeRegisterNameHasher,
+  NOTHING_BLOCKED,
 } from '../../../../../test/support/sellers-register-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../../test/support/test-config';
 import {
@@ -61,8 +63,14 @@ import { MyFileRead } from './my-file-read.use-case';
 import { MyFileSaveIdentifier } from './my-file-save-identifier.use-case';
 import { ReviewRegisterCheckRead } from './review-register-check-read.use-case';
 import type { BusinessFileRevision } from '../../domain/business-file-revision';
+import type { TaxCheckReader } from '../ports/tax-check.reader';
+import { RECHECK_SPARE, RecheckRegisters } from './recheck-registers.use-case';
+import { recheckRegistersJob } from '../../presentation/jobs/recheck-registers.job';
 import { ReviewRegisterRelookup } from './review-register-relookup.use-case';
 import { FakeTaxControls } from '../../../../../test/support/tax-controls-fakes';
+import { OwnTaxRegistrationRead } from './own-tax-registration-read.use-case';
+import { OwnTaxReportCreate } from './own-tax-report-create.use-case';
+import { OwnTaxReportWithdraw } from './own-tax-report-withdraw.use-case';
 import { TaxRegistrationCheck } from './tax-registration-check.use-case';
 
 // The register lookup of slice 4a (sellers design 3.4, 7.7, 6.5; data design 3.4), on both Market
@@ -88,6 +96,7 @@ const SETTINGS = {
     perOriginLimit: 30,
     marketDailyBudget: 1000,
     legalSuffixes: ['pty ltd', 'limited'],
+    showsRegisteredName: false,
   },
   ZZ: {
     kind: 'configured',
@@ -97,6 +106,7 @@ const SETTINGS = {
     perOriginLimit: 3,
     marketDailyBudget: 50,
     legalSuffixes: ['kk'],
+    showsRegisteredName: false,
   },
 } as const satisfies Record<string, RegisterLookupSettings>;
 
@@ -311,13 +321,41 @@ function setUp(code: 'AU' | 'ZZ', options: Options = {}) {
         return Promise.resolve();
       },
     },
+    outbox,
+    ids,
     clock,
+  };
+  // The statements behind these reads are in test/db/sellers-tax-registration.db-spec.ts.
+  const taxChecks = {
+    load: { approved: 1, askedLastHour: 0, askedLastDay: 0 },
+    due: [] as Id<'Seller'>[],
+    asked: [] as { answeredBefore: string; triedBefore: string; limit: number }[],
+    openChecks: () => Promise.reject(new Error('not used here')),
+    recheckLoad: () => Promise.resolve(taxChecks.load),
+    dueForRecheck: (
+      _market: MarketContext,
+      due: Parameters<TaxCheckReader['dueForRecheck']>[1],
+    ): Promise<readonly Id<'Seller'>[]> => {
+      taxChecks.asked.push({
+        answeredBefore: due.answeredBefore.toString(),
+        triedBefore: due.triedBefore.toString(),
+        limit: due.limit,
+      });
+      const left = taxChecks.due.filter((sellerId) => !due.except.includes(sellerId));
+      return Promise.resolve(left.slice(0, due.limit));
+    },
   };
   return {
     audits,
+    outbox,
+    taxChecks,
+    recheck: new RecheckRegisters(gate, { ...relookupDeps, taxChecks }),
     relookupDeps,
     relookup: new ReviewRegisterRelookup(gate, relookupDeps),
     taxCheck: new TaxRegistrationCheck(gate, relookupDeps),
+    ownTax: new OwnTaxRegistrationRead(gate, relookupDeps),
+    report: new OwnTaxReportCreate(gate, relookupDeps),
+    withdrawReport: new OwnTaxReportWithdraw(gate, relookupDeps),
     revisions,
     taxRecords: relookupDeps.taxRecords,
     clock,
@@ -330,6 +368,8 @@ function setUp(code: 'AU' | 'ZZ', options: Options = {}) {
     fake,
     identifierIndex,
     saveIdentifier: new MyFileSaveIdentifier(gate, {
+      nameHasher: new FakeRegisterNameHasher(),
+      contentFilter: NOTHING_BLOCKED,
       ...common,
       files,
       policy,
@@ -363,9 +403,11 @@ function setUp(code: 'AU' | 'ZZ', options: Options = {}) {
       registerPolicy,
       clock,
     }),
+    registerPolicy,
     review: new ReviewRegisterCheckRead(gate, {
       unitOfWork,
       files,
+      revisions,
       registerChecks,
       registerPolicy,
       clock,
@@ -592,6 +634,28 @@ describe.each(['AU', 'ZZ'] as const)('the register lookup in %s', (code) => {
       const again = await save(t, owner.context, negative);
       expect(again.ok && again.value.registerResult).toBe('not-matched');
       expect(t.fake.calls).toHaveLength(3);
+    });
+
+    it('still says that a number was not found once the lookup is off, and asks nothing', async () => {
+      const t = setUp(code);
+      const refused = seller(t, code);
+      await save(t, refused.context, notFoundNumber(code));
+      const matched = seller(t, code);
+      await save(t, matched.context, activeNumbers(code, 1)[0]);
+      t.registerPolicy.set(code, { kind: 'none' });
+
+      const again = await save(t, refused.context, notFoundNumber(code));
+      expect(again.ok && again.value.registerResult).toBe('not-matched');
+      const page = await t.read.execute(refused.context, {});
+      expect(page.ok && page.value.registerResult).toBe('not-matched');
+      const { sellerId } = refused;
+      expect(await t.review.execute(reviewer(t, code), { sellerId })).toMatchObject({
+        value: { lookup: 'none', state: 'negative', blocksSubmit: true, blocksApproval: true },
+      });
+      // An earlier match says nothing any more.
+      const other = await t.read.execute(matched.context, {});
+      expect(other.ok && other.value.registerResult).toBeNull();
+      expect(t.fake.calls).toHaveLength(2);
     });
 
     it('does not share a result across sellers: the same value is asked again for another seller', async () => {
@@ -890,6 +954,46 @@ describe.each(['AU', 'ZZ'] as const)('the register lookup in %s', (code) => {
         expect(read.ok && read.value.registerResult).toBeNull();
       });
 
+      it('stays active once the seller submits: the submission moves the file, not its content', async () => {
+        const [number, other] = activeNumbers(code, 2);
+        const t = setUp(code);
+        const { sellerId, context } = seller(t, code);
+        await save(t, context, number);
+        const index = indexOf(t, code, number!);
+        const checked = (await t.registerChecks.find(market(code), sellerId, index))!;
+        t.clock.set(START.add({ hours: 1 }));
+        const key = `${code}|${sellerId}`;
+        const state = t.files.stored.get(key)!;
+        t.files.stored.set(key, {
+          ...state,
+          lastChangedAt: t.clock.now(),
+          version: state.version + 1,
+        });
+        const submit = (identifierIndex: typeof index) =>
+          t.revisions.force(market(code), {
+            id: t.ids.next<'BusinessFileRevision'>(),
+            sellerId,
+            status: 'pending',
+            identifierIndex,
+            createdAt: t.clock.now(),
+            register: { outcome: 'active', mismatches: [], checkedAt: checked.checkedAt },
+          } as unknown as BusinessFileRevision);
+
+        // A submission of another number says nothing about this one.
+        submit(indexOf(t, code, other!));
+        const another = await t.review.execute(reviewer(t, code), { sellerId });
+        expect(another.ok && another.value).toMatchObject({ state: 'stale', blocksApproval: true });
+
+        t.revisions.rows.clear();
+        submit(index);
+        const view = await t.review.execute(reviewer(t, code), { sellerId });
+        expect(view.ok && view.value).toMatchObject({
+          state: 'active',
+          staleReason: null,
+          blocksApproval: false,
+        });
+      });
+
       it('is stale when a name is saved while the register call is waiting (the race)', async () => {
         const [number] = activeNumbers(code, 1);
         const t = setUp(code);
@@ -1130,6 +1234,7 @@ describe.each(['AU', 'ZZ'] as const)('the register lookup in %s', (code) => {
       new ReviewRegisterCheckRead(createUseCaseGate(markets, strict), {
         unitOfWork: { run: (_market, work) => work(), runOnce: noRunOnce },
         files: t.files,
+        revisions: t.revisions,
         registerChecks: t.registerChecks,
         registerPolicy: new FixedRegisterLookupPolicy({ [code]: SETTINGS[code] }),
         clock: t.clock,
@@ -1210,6 +1315,7 @@ describe.each(['AU', 'ZZ'] as const)('the register lookup in %s', (code) => {
         ok: true,
         value: {
           lookup: 'configured',
+          registerNameStored: false,
           identifierSaved: false,
           state: 'not-performed',
           mismatches: [],
@@ -1228,6 +1334,7 @@ describe.each(['AU', 'ZZ'] as const)('the register lookup in %s', (code) => {
         ok: true,
         value: {
           lookup: 'configured',
+          registerNameStored: false,
           identifierSaved: true,
           state: 'active',
           mismatches: [],
@@ -1526,8 +1633,11 @@ describe.each(['AU', 'ZZ'] as const)('the register lookup in %s', (code) => {
       });
 
       /** An approved seller, not registered since the start, whose register answers `answers`. */
-      async function approved(answers: Map<string, RegisterAnswer>, number: string) {
-        const t = setUp(code, { answers });
+      async function approved(
+        answers: Map<string, RegisterAnswer>,
+        number: string,
+        t = setUp(code, { answers }),
+      ) {
         const owner = seller(t, code);
         await save(t, owner.context, number);
         const key = `${code}|${owner.sellerId}`;
@@ -1537,6 +1647,7 @@ describe.each(['AU', 'ZZ'] as const)('the register lookup in %s', (code) => {
           id,
           sellerId: owner.sellerId,
           status: 'approved',
+          operatingTimezone: 'Australia/Brisbane',
           identifierIndex: indexOf(t, code, number),
         } as BusinessFileRevision);
         t.taxProfiles.addEmpty(market(code), owner.sellerId);
@@ -1579,6 +1690,14 @@ describe.each(['AU', 'ZZ'] as const)('the register lookup in %s', (code) => {
           tax: { registered: true, registeredFrom: Temporal.PlainDate.from('2020-07-01') },
         });
 
+        // The seller is told once: only the check that opened the difference is announced.
+        const announced = () => t.outbox.events.map(({ type, payload }) => ({ type, payload }));
+        const differs = {
+          type: 'sellers.tax-registration-differs.v1',
+          payload: { sellerId: owner.sellerId },
+        };
+        expect(announced()).toEqual([differs]);
+
         answers.set(number!, saying(null));
         await check(6);
         expect(await standing()).toMatchObject({ lastCheck: { result: 'not-checked' } });
@@ -1588,6 +1707,448 @@ describe.each(['AU', 'ZZ'] as const)('the register lookup in %s', (code) => {
         await check(7);
         expect(await standing()).toMatchObject({ settled: { by: 'register' }, difference: null });
         expect(t.audits).toHaveLength(3);
+        expect(announced()).toEqual([differs]);
+
+        answers.set(number!, saying(true));
+        await check(8);
+        expect(announced()).toEqual([differs, differs]);
+      });
+
+      describe('a seller`s own report (tax section PR 4.1)', () => {
+        const NEXT_DAY = START.add({ hours: 24 });
+        /** An approved seller, not registered so far, a day later; the register answers `answer`. */
+        async function reporting(answer: RegisterAnswer) {
+          const [number] = activeNumbers(code, 1);
+          const answers = new Map([[number!, answer]]);
+          const made = await approved(answers, number!);
+          const { t, owner } = made;
+          t.clock.set(NEXT_DAY);
+          t.fake.calls.length = 0;
+          t.outbox.events.length = 0;
+          const own = async () => {
+            const read = await t.ownTax.execute(owner.context, {});
+            if (!read.ok) throw new Error(read.error.code);
+            return read.value;
+          };
+          const periods = async () =>
+            (await t.taxProfiles.findBySellerId(market(code), owner.sellerId))!.periods;
+          const report = (body: object, by = owner.context) => t.report.execute(by, { body });
+          return { ...made, number: number!, answers, own, periods, report };
+        }
+        const FROM = START.toZonedDateTimeISO('Australia/Brisbane').toPlainDate().toString();
+        const YES = { registered: true, effectiveFrom: FROM };
+
+        it('takes effect from this moment when the register gives the same answer', async () => {
+          const r = await reporting(saying(true));
+          const sent = await r.report(YES);
+          expect(sent).toMatchObject({ ok: true, value: { status: 'matched', version: 2 } });
+          expect(await r.periods()).toMatchObject([
+            { registeredForIndirectTax: false, validTo: NEXT_DAY },
+            {
+              registeredForIndirectTax: true,
+              validFrom: NEXT_DAY,
+              validTo: null,
+              recordedBy: { kind: 'seller', accountId: r.owner.accountId },
+            },
+          ]);
+          expect(await r.own()).toMatchObject({
+            zone: 'Australia/Brisbane',
+            answer: { registered: true, state: 'settled', settleBy: null },
+            report: { status: 'matched', refusal: null, closedAt: NEXT_DAY },
+          });
+          // The change is announced; no difference is, and no reviewer's question is audited.
+          expect(r.t.outbox.events.map((event) => event.type)).toEqual([
+            'sellers.tax-registration-recorded.v1',
+          ]);
+          expect(r.t.audits.map(({ by, entry }) => [by, entry.action])).toEqual([
+            [r.owner.accountId, 'sellers.tax-report.sent'],
+            [r.owner.accountId, 'sellers.tax-report.closed'],
+          ]);
+          expect(JSON.stringify(r.t.audits)).not.toContain(r.number);
+        });
+
+        it.each([
+          ['gives the other answer', saying(false)],
+          ['hides the status', saying(null)],
+          ['did not answer', { outcome: 'unavailable' }],
+          ['calls the number cancelled', { outcome: 'cancelled' }],
+        ] as const)('has no effect while the register %s', async (_name, answer) => {
+          const r = await reporting(answer);
+          const sent = await r.report(YES);
+          expect(sent).toMatchObject({
+            ok: true,
+            value: { status: 'open', registered: true, version: 1 },
+          });
+          expect(r.t.fake.calls).toHaveLength(1);
+          expect(await r.periods()).toHaveLength(1);
+          expect((await r.own()).answer?.registered).toBe(false);
+          expect(r.t.outbox.events).toEqual([]);
+        });
+
+        it('stands without a register, when the budget is spent and when the call fails', async () => {
+          for (const broken of ['no register', 'no budget', 'no storing'] as const) {
+            const r = await reporting(saying(true));
+            const { registerPolicy, taxControls } = r.t.relookupDeps;
+            if (broken === 'no register') registerPolicy.settingsOf = () => ({ kind: 'none' });
+            if (broken === 'no budget') {
+              registerPolicy.settingsOf = () => ({ ...settings, marketDailyBudget: 1 });
+              // Another admin's question of the same day takes the only call.
+              await r.t.taxCheck.execute(reviewer(r.t, code), { sellerId: r.owner.sellerId });
+            }
+            if (broken === 'no storing') {
+              taxControls.differenceDays = () => Promise.reject(new Error('down'));
+            }
+            const before = r.t.fake.calls.length;
+            expect(await r.report(YES)).toMatchObject({ ok: true, value: { status: 'open' } });
+            expect(r.t.fake.calls).toHaveLength(broken === 'no storing' ? before + 1 : before);
+            expect(await r.periods()).toHaveLength(1);
+          }
+        });
+
+        it('takes effect later, when an admin`s or the monthly check gives the same answer', async () => {
+          const r = await reporting({ outcome: 'unavailable' });
+          await r.report(YES);
+          r.answers.set(r.number, saying(true));
+          r.t.clock.set(NEXT_DAY.add({ minutes: 5 }));
+          r.t.taxChecks.due = [r.owner.sellerId];
+          r.t.taxChecks.load = { approved: 1000, askedLastHour: 0, askedLastDay: 0 };
+          await r.t.recheck.execute(testCallContext(market(code), 'system'), undefined);
+          expect(await r.own()).toMatchObject({
+            answer: { registered: true, state: 'settled' },
+            report: { status: 'matched' },
+          });
+          expect(r.t.audits.at(-1)).toMatchObject({
+            by: null,
+            entry: { action: 'sellers.tax-report.closed' },
+          });
+        });
+
+        it('settles the answer in force without a new period, and says so only once it differs', async () => {
+          const r = await reporting(saying(true));
+          await r.t.taxCheck.execute(reviewer(r.t, code), { sellerId: r.owner.sellerId });
+          expect((await r.own()).answer).toMatchObject({ state: 'differs' });
+          expect(await r.report({ registered: false })).toMatchObject({
+            ok: true,
+            value: { status: 'open', effectiveFromLocal: null },
+          });
+          r.answers.set(r.number, saying(false));
+          r.t.clock.set(NEXT_DAY.add({ minutes: 5 }));
+          await r.t.taxCheck.execute(reviewer(r.t, code), { sellerId: r.owner.sellerId });
+          expect(await r.periods()).toHaveLength(1);
+          expect(await r.own()).toMatchObject({
+            answer: { registered: false, state: 'settled' },
+            report: { status: 'matched' },
+          });
+          expect(await r.report({ registered: false })).toEqual(
+            err({ code: 'tax.registration-unchanged' }),
+          );
+        });
+
+        it('leaves the first period of a seller without an answer to an admin', async () => {
+          const r = await reporting(saying(true));
+          r.t.taxProfiles.addEmpty(market(code), r.owner.sellerId);
+          expect(await r.report(YES)).toMatchObject({ ok: true, value: { status: 'open' } });
+          expect(r.t.fake.calls).toHaveLength(1);
+          expect(await r.periods()).toHaveLength(0);
+        });
+
+        it('stands when what became of it cannot be read, and is refused in an acting-as session', async () => {
+          const r = await reporting(saying(false));
+          const actor = {
+            ...r.owner.context.actor,
+            actingAs: { adminAccountId: r.owner.accountId },
+          };
+          const acting = { ...r.owner.context, actor } as unknown as typeof r.owner.context;
+          expect(await r.report(YES, acting)).toEqual(err({ code: 'access.denied' }));
+          const latest = r.t.taxRecords.latestReport.bind(r.t.taxRecords);
+          let reads = 0;
+          r.t.taxRecords.latestReport = (...args) => {
+            reads += 1;
+            return reads < 3 ? latest(...args) : Promise.reject(new Error('down'));
+          };
+          const sent = await r.report(YES);
+          expect(sent).toMatchObject({ ok: true, value: { status: 'open' } });
+          const body = { reportId: sent.ok ? sent.value.id : '', version: 1 };
+          expect(await r.t.withdrawReport.execute(acting, { body })).toEqual(
+            err({ code: 'access.denied' }),
+          );
+          expect(reads).toBeGreaterThanOrEqual(2);
+        });
+
+        it('is one at a time, three a day, and can be taken back', async () => {
+          const r = await reporting(saying(false));
+          const withdraw = (body: object, by = r.owner.context) =>
+            r.t.withdrawReport.execute(by, { body });
+          for (let n = 0; n < 3; n += 1) {
+            const sent = await r.report(YES);
+            if (!sent.ok) throw new Error(sent.error.code);
+            const reportId = sent.value.id;
+            expect(await r.report(YES)).toEqual(err({ code: 'tax-report.open-exists' }));
+            expect(await withdraw({ reportId, version: 2 })).toEqual(
+              err({ code: 'conflict.stale' }),
+            );
+            // Another seller meets nothing, as for an id that never was.
+            expect(await withdraw({ reportId, version: 1 }, seller(r.t, code).context)).toEqual(
+              err({ code: 'tax-report.not-open' }),
+            );
+            expect(await withdraw({ reportId, version: 1 })).toEqual(ok(undefined));
+            expect(await withdraw({ reportId, version: 2 })).toEqual(
+              err({ code: 'tax-report.not-open' }),
+            );
+          }
+          expect(await r.report(YES)).toEqual(err({ code: 'tax-report.too-many' }));
+          expect((await r.own()).report?.status).toBe('withdrawn');
+          expect(r.t.fake.calls).toHaveLength(3);
+          r.t.clock.advance(Temporal.Duration.from({ hours: 25 }));
+          expect((await r.report(YES)).ok).toBe(true);
+        });
+
+        it('refuses a body it does not know, and an admin`s session', async () => {
+          const r = await reporting(saying(true));
+          const fields = async (body: object) => {
+            const refused = await r.report(body);
+            return refused.ok || refused.error.code !== 'validation.failed'
+              ? null
+              : refused.error.fields;
+          };
+          expect(await fields({})).toEqual([{ path: 'registered', code: 'required' }]);
+          expect(await fields({ registered: true })).toEqual([
+            { path: 'effectiveFrom', code: 'required' },
+          ]);
+          expect(await fields({ registered: true, effectiveFrom: '2026-02-30' })).toEqual([
+            { path: 'effectiveFrom', code: 'format' },
+          ]);
+          expect(await fields({ ...YES, sellerId: 'x' })).toEqual([
+            { path: 'sellerId', code: 'unknown-field' },
+          ]);
+          expect(await r.report(YES, reviewer(r.t, code))).toEqual(err({ code: 'access.denied' }));
+          expect(await r.periods()).toHaveLength(1);
+        });
+      });
+
+      describe('sellers.recheck-registers, the monthly job', () => {
+        const system = testCallContext(market(code), 'system');
+        const IN_A_MONTH = START.add({ hours: 24 * 31 });
+        const run = async (t: Setup) => {
+          const done = await t.recheck.execute(system, undefined);
+          if (!done.ok) throw new Error('refused');
+          return done.value;
+        };
+        /** `count` approved sellers of one Market, all due, whose register answers `answer`. */
+        async function due(count: number, answer: RegisterAnswer) {
+          const numbers = activeNumbers(code, count);
+          const answers = new Map(numbers.map((number) => [number, answer]));
+          const t = setUp(code, { answers });
+          const sellers = [];
+          for (const number of numbers) {
+            const { owner, standing } = await approved(answers, number, t);
+            sellers.push({ number, sellerId: owner.sellerId, standing });
+            t.clock.advance(Temporal.Duration.from({ hours: 24 }));
+          }
+          t.clock.set(IN_A_MONTH);
+          t.counters.rows.clear();
+          t.fake.calls.length = 0;
+          t.taxChecks.due = sellers.map((one) => one.sellerId);
+          // So many sellers that an hour's part of the month's work is the whole list.
+          const hours = settings.maxResultAgeDays * 16;
+          t.taxChecks.load = { approved: count * hours, askedLastHour: 0, askedLastDay: 0 };
+          return { t, answers, sellers };
+        }
+
+        it('does nothing in a Market without a register or without its key', async () => {
+          const t = setUp(code, { settings: {} });
+          t.taxChecks.due = [seller(t, code).sellerId];
+          expect(await run(t)).toEqual({
+            asked: 0,
+            answered: 0,
+            failed: 0,
+            stopped: 'no-register',
+          });
+          expect(t.taxChecks.asked).toEqual([]);
+          expect(t.counters.rows.size).toBe(0);
+          await recheckRegistersJob(t.recheck).run(system as never);
+        });
+
+        it('opens a difference, tells the seller, and leaves no audit row of a person', async () => {
+          const { t, sellers } = await due(1, saying(true));
+          const [one] = sellers;
+          expect(await run(t)).toEqual({ asked: 1, answered: 1, failed: 0, stopped: null });
+
+          const deadline = IN_A_MONTH.add({ hours: 24 * 14 });
+          expect((await one!.standing())?.difference?.deadline.equals(deadline)).toBe(true);
+          expect(t.outbox.events.map((event) => event.payload)).toEqual([
+            { sellerId: one!.sellerId },
+          ]);
+          const index = indexOf(t, code, one!.number);
+          expect(await t.registerChecks.latestLog(market(code), one!.sellerId, index, 1)).toEqual([
+            expect.objectContaining({ checkedBy: { kind: 'job', accountId: null } }),
+          ]);
+          expect(t.audits).toEqual([]);
+          expect(t.counters.top('lookup.market')).toBe(1);
+          expect(t.counters.kinds('lookup.admin')).toBe(0);
+          // Asked for the sellers without an answer for the Market's maximum age, or a try for a day.
+          expect(t.taxChecks.asked).toHaveLength(1);
+          expect(t.taxChecks.asked).toEqual([
+            {
+              answeredBefore: IN_A_MONTH.subtract({
+                hours: 24 * settings.maxResultAgeDays,
+              }).toString(),
+              triedBefore: IN_A_MONTH.subtract({ hours: 24 }).toString(),
+              limit: 1 + RECHECK_SPARE,
+            },
+          ]);
+        });
+
+        it('settles a seller whose answer the register confirms, and tells nobody', async () => {
+          const { t, sellers } = await due(1, saying(false));
+          await run(t);
+          expect(await sellers[0]!.standing()).toMatchObject({
+            settled: { by: 'register' },
+            difference: null,
+          });
+          expect(t.outbox.events).toEqual([]);
+        });
+
+        it.each([
+          ['did not answer', { outcome: 'unavailable' }],
+          ['hides the status', saying(null)],
+        ] as const)('marks nobody when the register %s', async (_name, answer) => {
+          const { t, sellers } = await due(1, saying(false));
+          await run(t);
+          const { settled } = (await sellers[0]!.standing())!;
+          const index = indexOf(t, code, sellers[0]!.number);
+          const before = await t.registerChecks.find(market(code), sellers[0]!.sellerId, index);
+
+          t.clock.advance(Temporal.Duration.from({ hours: 24 * 31 }));
+          t.fake.whileWaiting = null;
+          (t.fake as unknown as { answers: Map<string, RegisterAnswer> }).answers.set(
+            sellers[0]!.number,
+            answer,
+          );
+          expect((await run(t)).asked).toBe(1);
+
+          expect(await sellers[0]!.standing()).toMatchObject({
+            settled,
+            difference: null,
+            lastCheck: { result: 'not-checked' },
+          });
+          expect(t.outbox.events).toEqual([]);
+          if (answer.outcome === 'unavailable') {
+            expect(await t.registerChecks.find(market(code), sellers[0]!.sellerId, index)).toEqual(
+              before,
+            );
+          }
+        });
+
+        it('stops after three calls in a row without an answer', async () => {
+          const { t } = await due(5, { outcome: 'unavailable' });
+          // Above the hourly part of a small budget the batch is cut: enough for this case.
+          t.relookupDeps.registerPolicy.settingsOf = () => ({
+            ...settings,
+            marketDailyBudget: 1000,
+          });
+          expect(await run(t)).toEqual({
+            asked: 3,
+            answered: 0,
+            failed: 0,
+            stopped: 'register-down',
+          });
+          expect(t.fake.calls).toHaveLength(3);
+        });
+
+        it('stops at the Market budget and when its counters are down', async () => {
+          const { t } = await due(2, saying(false));
+          t.relookupDeps.registerPolicy.settingsOf = () => ({ ...settings, marketDailyBudget: 50 });
+          for (let n = 0; n < 50; n += 1) {
+            await t.relookup.execute(reviewer(t, code), { sellerId: t.taxChecks.due[0] });
+          }
+          t.counters.failing = true;
+          expect((await run(t)).stopped).toBe('budget');
+          expect(t.fake.calls).toEqual([]);
+        });
+
+        it('stops in time, so that it ends before its lock does', async () => {
+          const { t } = await due(2, saying(false));
+          t.relookupDeps.registerPolicy.settingsOf = () => ({
+            ...settings,
+            marketDailyBudget: 1000,
+          });
+          t.fake.whileWaiting = () => t.clock.advance(Temporal.Duration.from({ seconds: 91 }));
+          expect(await run(t)).toMatchObject({ asked: 1, stopped: 'time' });
+        });
+
+        it('goes on past a seller it cannot ask about, and the run is logged as failed', async () => {
+          const { t, sellers } = await due(1, saying(false));
+          const broken = seller(t, code).sellerId;
+          const deciding = sellers[0]!.sellerId;
+          t.taxChecks.due = [broken, deciding];
+          expect(await run(t)).toEqual({ asked: 1, answered: 1, failed: 1, stopped: null });
+          await expect(recheckRegistersJob(t.recheck).run(system as never)).rejects.toThrow(
+            '1 sellers failed',
+          );
+          const key = `${code}|${deciding}`;
+          t.files.stored.set(key, {
+            ...t.files.stored.get(key)!,
+            decisionIntent: { kind: 'approve-requested' } as never,
+          });
+          t.taxChecks.due = [deciding];
+          expect(await run(t)).toEqual({ asked: 0, answered: 0, failed: 0, stopped: null });
+        });
+
+        it('reaches a healthy seller behind any number of broken ones, and reserves no call for those', async () => {
+          const { t, sellers } = await due(1, saying(false));
+          const broken = Array.from(
+            { length: 2 * RECHECK_SPARE + 5 },
+            () => seller(t, code).sellerId,
+          );
+          t.taxChecks.due = [...broken, sellers[0]!.sellerId];
+          expect(await run(t)).toEqual({
+            asked: 1,
+            answered: 1,
+            failed: broken.length,
+            stopped: null,
+          });
+          expect(t.counters.top('lookup.market')).toBe(1);
+        });
+
+        it('logs a call whose answer could not be stored, so that the seller waits its turn', async () => {
+          const { t, sellers } = await due(1, saying(true));
+          const [one] = sellers;
+          const index = indexOf(t, code, one!.number);
+          t.relookupDeps.taxControls.differenceDays = () => Promise.reject(new Error('down'));
+          expect(await run(t)).toEqual({ asked: 0, answered: 0, failed: 1, stopped: null });
+          expect(await t.registerChecks.latestLog(market(code), one!.sellerId, index, 1)).toEqual([
+            expect.objectContaining({
+              outcome: 'unavailable',
+              checkedBy: { kind: 'job', accountId: null },
+            }),
+          ]);
+          expect((await one!.standing())?.difference ?? null).toBeNull();
+          expect(t.outbox.events).toEqual([]);
+        });
+
+        it('asks nobody once the hour has done its part', async () => {
+          const { t } = await due(1, saying(false));
+          t.taxChecks.load = { approved: 10, askedLastHour: 1, askedLastDay: 1 };
+          expect((await run(t)).asked).toBe(0);
+          expect(t.taxChecks.asked).toEqual([]);
+        });
+
+        it('never puts the number or an answer in a log', async () => {
+          const { t, sellers } = await due(1, saying(true));
+          logged.length = 0;
+          await recheckRegistersJob(t.recheck).run(system as never);
+          const text = logged.join('\n');
+          expect(text).toContain('sellers.recheck-registers');
+          expect(text).not.toContain(sellers[0]!.number);
+          expect(text).not.toContain('registered');
+
+          // Nor that the register knows no such number.
+          const other = await due(1, { outcome: 'cancelled' });
+          logged.length = 0;
+          await recheckRegistersJob(other.t.recheck).run(system as never);
+          expect(logged.join('\n')).not.toMatch(/negative|cancelled/u);
+        });
       });
 
       it('is not for a seller at sign-up, nor for a seller session', async () => {

@@ -75,6 +75,7 @@ export default async function OrderPage({
   return (
     <SellerShell session={page.session} activeId="s_orders" title={title}>
       <OrderDetail
+        hasInvoice={page.hasInvoice}
         initial={page.order}
         marketId={marketId}
         dispute={page.dispute}

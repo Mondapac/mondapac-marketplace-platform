@@ -28,7 +28,11 @@ import {
   activityRequestMail,
   aiAccessEnabledMail,
   applicationReceiptMail,
+  areaOpenMail,
+  areaWaitingConfirmMail,
   changesRequestedMail,
+  sellerTermsMail,
+  taxDifferenceMail,
 } from '../src/modules/sellers/application/seller-mails';
 import { LaidOutMailTransport } from '../src/platform/mail/layout/laid-out-mail-transport';
 import type { OutgoingMail } from '../src/platform/mail/mail-transport';
@@ -320,6 +324,44 @@ function certificateAndStoreMails(): Readonly<Record<string, SellerMail>> {
     ),
     'store.changes-requested': changesRequestedMail({ signInPage: `${PANEL}/sign-in` }, NONE),
     'store.changes-requested:no-page': changesRequestedMail({ signInPage: null }, NONE),
+    'store.area-waiting-confirm': areaWaitingConfirmMail(
+      { postcode: '4119', link: 'https://storefront.au.mondapac.test/sell/waiting-list#w1.x' },
+      NONE,
+    ),
+    'store.area-open': areaOpenMail(
+      { postcode: '4119', signUpPage: 'https://storefront.au.mondapac.test/sell' },
+      NONE,
+    ),
+    ...Object.fromEntries(
+      (
+        [
+          'asked',
+          'asked-stops',
+          'asked-while-stopped',
+          'reminder',
+          'reminder-stops',
+          'stopped',
+        ] as const
+      ).map((state) => [
+        `store.seller-terms:${state}`,
+        sellerTermsMail(
+          { state, lastDay: 'Tuesday 26 January (AEST)', signInPage: `${PANEL}/sign-in` },
+          NONE,
+        ),
+      ]),
+    ),
+    'store.tax-difference-warns': taxDifferenceMail(
+      { buying: 'warns', settleBy: 'Sunday 10 January (AEST)', signInPage: `${PANEL}/sign-in` },
+      NONE,
+    ),
+    'store.tax-difference-may-close': taxDifferenceMail(
+      { buying: 'may-close', settleBy: 'Sunday 10 January (AEST)', signInPage: `${PANEL}/sign-in` },
+      NONE,
+    ),
+    'store.tax-difference-closed:no-day-no-page': taxDifferenceMail(
+      { buying: 'closed', settleBy: null, signInPage: null },
+      NONE,
+    ),
     'store.ai-access-enabled': aiAccessEnabledMail(NONE),
     'store.activity-approved': activityRequestMail({ ...activity, outcome: 'approved' }, NONE),
     'store.activity-approved:none': activityRequestMail(

@@ -1,4 +1,5 @@
 import { err, ok, Temporal } from '@mondapac/shared-kernel';
+import { stripeKeyNow, type StripeKeySource } from '../../../platform/stripe/stripe-keys';
 import type {
   DisputeSnapshot,
   StripeDisputeReader,
@@ -36,10 +37,15 @@ const instant = (value: unknown): Temporal.Instant | null =>
  */
 export class StripeDisputeApiReader implements StripeDisputeReader {
   constructor(
-    private readonly secretKey: string | null,
+    private readonly keySource: StripeKeySource,
     private readonly fetchFn: StripeGet = (url, init) => fetch(url, init),
     private readonly timeoutMs: number = STRIPE_READ_TIMEOUT_MS,
   ) {}
+
+  /** The key that counts now; a saved one can be replaced or taken away at any time. */
+  private get secretKey(): string | null {
+    return stripeKeyNow(this.keySource);
+  }
 
   async readDispute(disputeId: string) {
     if (!DISPUTE_ID.test(disputeId)) return err(REJECTED);

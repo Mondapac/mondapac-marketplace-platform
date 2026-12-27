@@ -1,13 +1,12 @@
 import type { CallContext, Id } from '@mondapac/shared-kernel';
 import type { CatalogFacade } from '../../catalog';
-import { lineCommission, type CommissionPayoutsFacade } from '../../commission-payouts';
+import type { CommissionPayoutsFacade } from '../../commission-payouts';
 import type { TaxFacade } from '../../tax';
 import type { OwnCommissionSource, OwnLineCommission } from '../application/ports/own-commission';
 
 /**
  * {@link OwnCommissionSource} over `catalog`'s `offerTaxCategories`, `tax`'s `categoryRates` and
- * `commission-payouts`' `ownCommissionOn` (once per request, for the rate; every amount then goes
- * through the ledger's `lineCommission`), each called with the seller's context unchanged. A
+ * `commission-payouts`' `ownCommissionsOn` (every amount in one reading), each called with the seller's context unchanged. A
  * refusal, a fault or a missing rate is null: the estimate shows no money.
  */
 export class FacadeOwnCommission implements OwnCommissionSource {
@@ -41,20 +40,19 @@ export class FacadeOwnCommission implements OwnCommissionSource {
     taxInclusive: boolean,
     taxRateBps: number,
   ): Promise<readonly OwnLineCommission[] | null> {
-    const [first] = amounts;
-    if (first === undefined) return [];
+    if (amounts.length === 0) return [];
     try {
-      const answer = await this.payouts.ownCommissionOn(context, {
-        amount: first,
+      const answer = await this.payouts.ownCommissionsOn(context, {
+        amounts,
         taxInclusive,
         taxRateBps,
       });
       if (!answer.ok) return null;
-      const { rateBps } = answer.value;
-      return amounts.map((amount) => {
-        const line = lineCommission({ amount, taxInclusive, taxBps: taxRateBps, rateBps });
-        return { commission: line.commission, sellerReceives: line.sellerReceives };
-      });
+      return answer.value.map(
+        ({ commission, commissionTaxRateBps, commissionTax, sellerReceives }) => ({
+          ...{ commission, commissionTaxRateBps, commissionTax, sellerReceives },
+        }),
+      );
     } catch {
       return null;
     }

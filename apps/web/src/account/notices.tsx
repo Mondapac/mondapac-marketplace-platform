@@ -86,6 +86,7 @@ export function UnreadCount({ count }: { readonly count: number }) {
 const KIND_KEY: Readonly<Record<NoticeKind, string>> = {
   'customer.review-published': 'published',
   'customer.review-held': 'held',
+  'customer.review-held-disputed': 'held-disputed',
   'customer.review-hidden': 'hidden',
   'customer.review-removed': 'removed',
   'customer.review-restored': 'restored',
@@ -96,6 +97,7 @@ const KIND_KEY: Readonly<Record<NoticeKind, string>> = {
 const TONE: Readonly<Record<NoticeKind, string>> = {
   'customer.review-published': 'ok',
   'customer.review-held': 'wait',
+  'customer.review-held-disputed': 'wait',
   'customer.review-hidden': 'no',
   'customer.review-removed': 'no',
   'customer.review-restored': 'ok',

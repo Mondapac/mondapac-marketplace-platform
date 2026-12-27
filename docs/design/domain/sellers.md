@@ -245,6 +245,10 @@ sticky; an `active` older than `maxResultAge` counts as `not-performed` for manu
 (then a recorded `manual-register-check` is needed) and blocks the automatic approval (AC 33).
 Enforced on the server, never only in the page (Hassan L3).
 
+**What the reviewer is shown** (2026-12-27): while revision N waits, the state is measured against N, by the
+same test as the guard: the result N was sent with, or a later one, is `active`; any other is `stale`. The
+submission itself raises the file's version, so the file is the measure only while nothing waits.
+
 ### 3.5 Shop slug: (none) → `held` → `retired`; `held` → (released)
 Held by T1's rule. An admin change retires the old slug for ever (brief s7) only if it was ever
 public, that is held while its seller had an approved revision; an admin change on a seller that
@@ -310,8 +314,8 @@ Validated at boot with the rest of the file; added by slices 2 to 5 (11.2).
 | `reviewChecks` | Codes and translation keys of the reviewer's named checks, which are required, and `manual-register-check` | A smaller list | 3.1, 7.3 |
 | `rejectReasons` | Codes and translation keys of the prepared reasons (brief s7) | Its own | Bulk reject, identity change |
 | `approvalRequired` | `true`: the checked-in default that seeds the ADR-0026 store; once seeded, the store is the source of truth and a change here no longer changes a live Market (14.1) | `false` | 7.3, AC 12, AC 19. The safe value (`true`) is in `sellers`' code, not here (ADR-0026 decision 5) |
-| `applicationRetention` (once named `fileRetention`) | Not set: waits for counsel (16.1 item 3); two values, `unfinishedDays` and `rejectedDays`, each 30 to 3653; one left out keeps that kind for good | Not set; the tests give their own | 8.4 |
-| `minimumOrderMax` | Hadi sets it (18 decision 3) | Its own value, in its own currency | `my-store-settings.save-minimum-order`, `seller.change-minimum-order` |
+| `applicationRetention` (once named `fileRetention`) | `unfinishedMonths` 6 and `rejectedMonths` 12, the starting values of the law rule `seller-applications` (ADR-0076); `purge` `true` | 4 and 9; `true` | 8.4 |
+| `minimumOrderMax` | Hadi sets it (18 decision 3). Since 26 Dec 2026 only the starting value: an admin changes it (Settings, Delivery rules; ADR-0078) | Its own value, in its own currency | `my-store-settings.save-minimum-order`, `seller.change-minimum-order` |
 
 ### 4.2 Strategies, selected by configuration
 | Port (`modules/sellers/application/ports/`) | Adapters | Contract |
@@ -495,6 +499,7 @@ it in an event, a log or an audit row.
 | `sellerSummaries(ctx, sellerIds)` | Per id: exists, `operatingTimezone` (from the approved revision, otherwise the draft's, with a `provisional` flag), slug if held, the public store name once approved; since slice 20, `minimumOrder` (`{ set: false }` or `{ set: true, money: Money }`) for a seller with an approved revision only, to every caller (it is public: cart shows it), and absent otherwise, so a caller never reads an absent value as "no minimum" (18). A stored currency that differs from the Market's currency (a fault, for example after a Market currency change) also returns `minimumOrder` absent and writes an error log (ids and codes only), so cart answers `check-unavailable` (CRT-05 fails closed; Mojtaba's re-check). For a seller with no approved revision, the slug and provisional zone go only to `system` and authenticated callers (Hassan L4). At most 100 ids | `anonymous` for request actors and `system` for handlers (two use cases behind one method, as `identity.sellerAccessOf`); not over HTTP | 1; time zone from 2 |
 | `approvedSellerZones(ctx, sellerIds)` | Per distinct requested id: `{ zone, addressZone }` (each an `IanaZoneId` or `null`): `zone` is the `operatingTimezone` the seller chose on the **approved** revision, and `addressZone` is the zone derived on the server from that revision's address only (never from a client or an admin); `{ zone: null, addressZone: null }` when there is no approved revision. Never the draft's zone and no `provisional` flag. The same answer for every caller (7.1a). 1 to 100 distinct ids; a larger or malformed call is refused whole. Request S-1 of `certification`, for `evaluateClaims` only | `anonymous` for request actors and `system` for handlers and jobs (two use cases behind one method, as `sellerSummaries`); not over HTTP; reached through `ApprovedSellerZonesReader` (token `APPROVED_SELLER_ZONES`), importable by `certification`'s application and infrastructure layers and its Nest module only (7.1a, 11.1 slice 2) | 2 (contract; `{ zone: null, addressZone: null }` for every id); 5 (reads the approved revision) |
 | `sellingEligibility(ctx, sellerIds)` | The may-sell contract (7.2). At most 100 ids (Hassan L4) | `anonymous` and `system` pair | 9 |
+| `sellingSpansOf(ctx, sellerIds, from)` | The time since `from` in which each of at most 200 sellers could sell: approved, the store neither paused nor closed for days. Absent when not known. For promotions' was-price rule; never shown to a buyer | `anonymous` and `system` | 2026-12-27 |
 | `allowedProductTypesOf(ctx, sellerId)` | `all`, or the set of type codes | `anonymous` and `system` pair | 9 (`all` while the setting is on, the empty set when off); 14 |
 | `mayProposeCategories(ctx, sellerId)` | Boolean | `anonymous` and `system` pair | 13 |
 | `reviewerBusinessDetails(ctx, sellerId)` | Business (legal) name, store (trading) name, business address (operating, and the registered one when captured, labelled; 14.4 Q-M23), of the approved revision. **Personal data**; audited per read | `permissions [sellers.business-details.view]` (Hassan M4) | Before `certification` slice 7 (board 13 item 3) |
@@ -572,6 +577,11 @@ required" is off is a rule-based automation: no model output feeds it (ADR-0019 
 `sellingEligibility`, the automatic approval and identity-change decisions are deterministic paths
 of ADR-0019 decision 10, never on the `platform/ai` allow-list (follow-up note, 17).
 
+**Automatic approval and the registered name (ADR-0071 decision 3.7).** "Yes, this is my business" does not prove
+control: anybody can type a public number and say yes. 7a-auto, which is not built, must refuse a revision whose
+`businessNameFromRegister` is true to a person, and may never read the flag, or a match with the register, as a reason to
+approve.
+
 ### 7.4 Events published
 `sellers.<subject>-<past participle>.v1` (ADR-0006 decision 1); payloads are ids, enums,
 booleans and instants from the closed vocabulary (PP 5.3); no actor (ADR-0018 decision 4).
@@ -591,6 +601,7 @@ booleans and instants from the closed vocabulary (PP 5.3); no actor (ADR-0018 de
 | `sellers.ai-switch-changed.v1` | seller-admin-settings | `sellerId`, `enabled` | `sellers`' mail handler (10) |
 | `sellers.tax-registration-recorded.v1` | seller-tax-profile | `sellerId` only; `tax` reads `taxProfileOf` (Hassan L1) | Later `tax` |
 | (none for "approval required") | — | — | Not a `sellers` event: the change publishes the platform event `platform.market-setting.changed.v1` (Market, code, version; no actor, no value; ADR-0026 decision 3). `identity` consumes it for the senior-admin mail (14.1) |
+| `sellers.area-waiting-requested.v1` | area-waiting-entry | `entryId` | `sellers`' own mail that confirms the address (sign-up PR 1.4; `docs/modules/sellers/notes.md`) |
 | `sellers.seller-file-purged.v1` | seller-file | `sellerId` | 8.4 |
 
 ### 7.5 Events consumed (`presentation/subscribers/`, system actor, `runOnce`)
@@ -623,10 +634,10 @@ booleans and instants from the closed vocabulary (PP 5.3); no actor (ADR-0018 de
 | Result kept | Outcome, status, mismatch flags (`business-name`, `indirect-tax-registration`, `postcode`) and the instant; the compared register values only if the register's agreement allows it (vendor review, 16.2 item 3), encrypted under the seller's key. Never the raw answer |
 | Comparison | Names compared after a fixed normalisation (case, punctuation, legal suffix list from configuration); postcode against the draft's address; tax registration against the seller's answer. A mismatch is a flag for the reviewer only |
 | Staleness (Hassan M1) | The comparison skips a field that is empty in the draft, so an `active` result is only trusted for the draft it was made on: when the file's `lastChangedAt` is later than the result's `checkedAt` the state is `stale` (blocks approval until re-asked or a manual check is recorded; `staleReason` `draft-changed`, versus `aged`). The seller's next save of the identifier asks again (same three quotas); `registerCheckIsCurrent(file, result)` is what the submission (slice 5) calls. Negative and `unavailable` results are not moved by an edit |
-| What the seller sees | "Matched with the official register" or "Not matched", one message for not found and cancelled, and the way forward (brief s5: never "verified"); `unavailable` reads "could not be checked now; a reviewer will check". No register value, ever (*ADR-0071 decision 3, 2026-12-25: except the registered name, the kind of entity and that it is active, to the Seller Owner*) |
+| What the seller sees | "Matched with the official register" or "Not matched", one message for not found and cancelled, and the way forward (brief s5: never "verified"); `unavailable` reads "could not be checked now; a reviewer will check". No register value, ever (*ADR-0071 decision 3, 2026-12-25: except the registered name, the kind of entity and that it is active, to the Seller Owner; built in sign-up PR 2.2 behind `registerLookup.showRegisteredName`: `my-file.save-identifier` answers it, `my-file.confirm-register-name` writes it without taking a name from the browser, `review.remove-register-name` deletes it on the register's notice*) |
 | Reviewer | The current revision's result beside the seller's values, mismatches flagged, or "lookup not performed" with the manual link and the re-lookup button; the line "a match does not prove the applicant controls the business" (brief s5). The manual link is for admins only on the review page, never sellers: built on the server with the URL API from the boot-validated template (https, exact host, exactly one `{identifier}`, URL-encoded), opened `noopener noreferrer`; frontend telemetry never records outbound link URLs (Hassan, UX Open 5) |
 | No cross-seller cache | Results are stored per file; a value checked for seller A is called again for seller B, so response time reveals nothing (brief s7) |
-| Periodic re-check (slice 11, P2) | A job per Market: approved sellers whose result is older than the re-check interval (90 days), in bounded batches, using at most 50% of the Market budget per window (Hassan L7); it flags the seller for the admin (`sellers.admin_flags`, 14.4 Q-M20) and changes no state (AC 35) |
+| Periodic re-check (slice 11, P2) | A job per Market: approved sellers whose result is older than the re-check interval (90 days), in bounded batches, using at most 50% of the Market budget per window (Hassan L7); it flags the seller for the admin (`sellers.admin_flags`, 14.4 Q-M20) and changes no state (AC 35). **Built 2026-12-27 (tax section PR 1.2)** with the interval `maxResultAgeDays` (30 days) and the list GST checks in place of a flag: docs/modules/sellers/notes.md |
 
 ### 7.8 The seller list (SEL-14) without a join
 The list reads `sellers`' rows (store name and slug prefix search; exact identifier through
@@ -736,20 +747,22 @@ Errors carry codes and field paths only. Every response with decrypted business 
 never in browser storage or a service-worker cache (Hassan, UX Open 4).
 
 ### 8.4 Retention of abandoned and rejected files (brief s5; mechanism here)
-**Built in seller sign-up PR 0.6b (2026-12-26); switched off.** `sellers.purge-abandoned-files` runs every six
-hours per Market and does nothing in a Market without `sellers.applicationRetention`. No Market has it:
-the period is counsel's (16.1 item 3).
+**Built in seller sign-up PR 0.6b (2026-12-26); on in AU since 2026-12-27.** `sellers.purge-abandoned-files` runs every six
+hours per Market and does nothing in a Market whose `sellers.applicationRetention.purge` is not `true`. The same
+switch opens drafting before approval (ADR-0071). The two periods, 6 and 12 months to start with, are the law rule `seller-applications` (ADR-0076), counted
+in calendar months (UTC).
 
 **Who may be purged.** A file with no approved revision, no decision intent, no pending or superseded
 revision and nothing an admin recorded that no role may delete (data design 10.2), whose seller
-`identity` reports `pending` (kept `unfinishedDays`) or `rejected` (kept `rejectedDays`). Every other
+`identity` reports `pending` (kept `unfinishedMonths`) or `rejected` (kept `rejectedMonths`). Every other
 answer keeps the file: `approved`, `suspended`, unknown, or a state that does not exist yet. A seller with
-anything beyond a draft in `catalog` or `pricing` is kept too, with a warning.
+anything beyond a draft in `catalog` or `pricing`, or with a certificate that was ever approved, is kept too, with a warning. So is a
+file with GST evidence while the rule `tax-status-evidence` is on legal hold or cannot be read.
 
 **What counts as work** (ADR-0071). The period starts at the last work of the seller: the file, hours, status,
 order alerts, requested activities and cultures, store text and pictures; asked of `identity`
 (`sellerLastActivity`), a change of its state (so a rejection or a new application), a member that joined or an
-invitation; and, asked through the late-bound port `SellerDraftWork`, product drafts, their photos and prices. A module that cannot answer ends the
+invitation; and, asked through the late-bound port `SellerDraftWork`, product drafts, their photos and prices, certificates and requests for a missing issuer. A module that cannot answer ends the
 run; nobody is purged on a guess.
 
 **One seller, one unit.** It claims the file at the version it was selected with, checks all of the above that
@@ -765,13 +778,14 @@ file for a marked seller, so neither the backfill nor a late `seller-registered`
 
 | Subscriber | What it deletes |
 |---|---|
-| `sellers.erase-purged-access` | R-9: accounts, memberships, invitations and both keys in `identity`; then `access_erased_at` in the mark |
+| `sellers.erase-purged-access` | First the saved filters and column choices of the seller's people in `lists` (some name only the account), and once more after the sessions ended; a save still under way at that moment, or a crash just before, can leave a row. R-9: accounts, memberships, invitations and both keys in `identity`; then `access_erased_at` in the mark |
 | `sellers.erase-purged-acceptances` | The accepted Seller terms and statements in `legal` |
-| `catalog.purge-seller-drafts` | Draft content, photos and their files, the Offer's SKUs; what an earlier discard left |
+| `catalog.purge-seller-drafts` | Draft content, photos and their files, the Offer's SKUs; what an earlier discard left; the texts of the deleted Offers and their history |
 | `pricing.purge-seller-prices` | Price series, regular price records and first-price checks |
+| `certification.purge-seller-certificates` | Certificates with their submissions and reviews, requests for a missing issuer, and the files of both |
 
-Each handler checks the lasting mark and never relies on the event alone: `catalog` and `pricing` ask through the
-system-only contract `SELLER_PURGE_MARK`. `pricing` and `legal` keep a mark of their own, without which the
+Each handler checks the lasting mark and never relies on the event alone: `catalog`, `pricing` and `certification` ask through the
+system-only contract `SELLER_PURGE_MARK`. `pricing`, `legal`, `certification` and `catalog` keep a mark of their own, without which the
 database refuses their deletes. `identity` refuses again unless the state is `pending` or `rejected`
 and no `approved` decision ever existed (Hassan M7). Each run logs an error when an access is not erased a day
 after its purge. **Before a Market gets a period:** every API and worker node runs this version, and the
@@ -1009,7 +1023,7 @@ the other.
 | 5 | Decision 5: fail mode | The safe value is **`true` (approval required)**, declared in `sellers`' code, never in `config/markets/`. Never another Market's value; an error log, an alert and a metric. A missing row gives `true`. A read error aborts the unit: `sellers.create-file` is retried by the inbox and never records a value it did not read; unit 1 of the automatic approval ends without approving and the file goes to a person. The read is never moved out of the deciding unit to make a fallback possible (Hassan L7; 7.3 unit 1, 7.5). This replaces "fail closed to the configured value". ADR-0026 decision 5 returns the safe value on a read failure; inside a deciding unit a failed read poisons the transaction, so `sellers` applies decision 5 as "abort the unit": no value is written or approved on an unread setting, and the outcome is no less restrictive than returning `true`. Outside a deciding unit (display reads) the reader returns `true` as the ADR says (Bagher QC 1; a narrowing, not an amendment, to be confirmed by Ali in FU-1). 7.3 already takes the stricter of the two values (M1) |
 | 6 | Decision 6: effective dating | Forward only, at commit. `approvalRequiredAtRegistration` keeps the value used at sign-up and the stricter wins, so a switch-off never approves sellers already waiting (AC 19; brief s7) |
 | 7 | Decision 7: permissions | `sellers.market-settings.edit` is protected (6.1, unchanged); a change of `sellers.approval-required` to `false` requires `identity.hasRecentConfirmation` (R-2, 10 minutes, never satisfied in acting-as); that step-up is how the admin second factor (ADR-0018 decision 5) applies to this key (Hassan L8); no two-person rule |
-| 8 | Decision 9: never a setting | Every other field of 4.1 stays checked-in Market configuration: identifier rules, register limits, review checks, reject reasons, retention, `minimumOrderMax`; ServiceArea activation stays configuration (4.3, 16.2 item 5; if it ever changes at run time it is a dated record, ADR-0026 decision 6). Making any of them editable needs Hassan's review and a `sellers` mini-review. Per-seller settings (SEL-25, the AI switch) stay in `SellerAdminSettings` |
+| 8 | Decision 9: never a setting | Every other field of 4.1 stays checked-in Market configuration: identifier rules, register limits, review checks, reject reasons, retention (`minimumOrderMax` left this list on 26 Dec 2026, by the owner's build order for the money settings: it is a dated limit of `sellers`, ADR-0078, reviewed by Hassan with that change); ServiceArea activation stays configuration (4.3, 16.2 item 5; if it ever changes at run time it is a dated record, ADR-0026 decision 6). Making any of them editable needs Hassan's review and a `sellers` mini-review. Per-seller settings (SEL-25, the AI switch) stay in `SellerAdminSettings` |
 | 9 | Decision 10: telling senior admins | The setting's edit key is protected, so `identity` mails the holders of the Market's admin system role on each change, naming what changed and pointing to the audit log, never the value. `sellers` sends no mail for it (10) |
 | 10 | Status: the store lands no later than the earliest of `sellers` slice 15, `catalog`'s CAT-36, OFR-01 and OFR-03 setting slices, and the first `platform/ai` switch slice | Slice 15 needs it (11.1, 11.2). Until then 4.1's `approvalRequired` is read from configuration as today, and AU stays `true` |
 
@@ -1094,7 +1108,7 @@ owner and, where marked, a mini-review of the identity brief (ADR-0013 decision 
 | R-4 | Build the "contact point of an account" named in ID 8.1: for the system actor, the Seller Owner's sign-in address and locale, by seller id | 10 | 10 (and 16) | Accepted |
 | R-5 | A reviewer read of a seller's decisions: instant, state, `basisId`, and the reason text for an admin with `identity.seller-access.view` (personal data, returned only to that admin, never logged by `sellers`); also read by the reconciliation job by `basisId` (7.3) | Brief s4 b; Hassan M3 | 7a-read | Accepted |
 | R-6 | A paged list of seller ids by access state, with `origin` and a count per state, under `identity.seller-access.view` (also the backfill's id paging, as the system actor) | 7.8 | 1 (id paging), 6 | Accepted |
-| R-7 | The way out of the final `rejected` state: an admin use case "allow one more application" (raises the limit by one for that seller), permission `identity.seller-access.approve`, audited, with a mail | 3.3; ID 14.1-8 | 7b | Accepted (16.2 item 1); before slice 7b |
+| R-7 | The way out of the final `rejected` state: an admin use case "allow one more application" (raises the limit by one for that seller), permission `identity.seller-access.approve`, audited, with a mail | 3.3; ID 14.1-8 | 7b | Accepted (16.2 item 1). Built in seller sign-up PR 2.3b (2026-12-27): `POST identity/admin/sellers/:sellerId/allow-reapply`; `identity` owns the mail |
 | R-8 | Allow-list entries of 6.2 (`N` = allow) added to the checked-in list in their slices | ID 5.2 | 2, 3, 5 | Accepted; Hassan reviews each entry |
 | R-9 | An `identity` use case for 14.2, in the sellers-only contract file: close a never-approved seller's accounts and `SellerAccess` and destroy the seller's key; refused unless the state is `pending` or `rejected` and no `approved` decision ever existed (Hassan M7) | 8.4 | 18 | Built on `identity`'s side (seller sign-up journey 0.6a, 2026-12-25): `eraseSellerAccess` in the sellers-only contract file. The `SellerAccess` row stays, marked, because decisions are append-only. Called by `sellers.erase-purged-access` since 0.6b |
 | R-10 | Keep `sellers.business-identity.edit` owner-only if the Phase 2 narrowing of R11 is ever lifted | 6.1 | — | Decided: the narrowing stays until permission declarations get an owner-only attribute that the registry enforces; a change-log row in the identity brief; no work |

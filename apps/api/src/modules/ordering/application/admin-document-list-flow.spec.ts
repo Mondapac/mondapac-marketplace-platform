@@ -115,6 +115,7 @@ describe.each(['AU', 'ZZ'] as const)('admin document list in market %s', (code) 
       total: { amount: 3850n, currency },
       tax: { amount: 350n, currency },
       shipping: { amount: 550n, currency },
+      documentNumber: null,
       refundId: null,
       refundReason: null,
       ...overrides,

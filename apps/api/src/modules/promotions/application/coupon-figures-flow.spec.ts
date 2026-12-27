@@ -1,3 +1,4 @@
+import { policyOf } from '../../../../test/support/promotions-fakes';
 import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { Id } from '@mondapac/shared-kernel';
 import { FixedClock, testMarketContext } from '@mondapac/shared-kernel/testing';
@@ -92,10 +93,10 @@ describe.each(TEST_MARKETS)('the coupon figures of promotions in market %s', (co
     const config = new ConfigPromotionsPolicy(markets, new FakeTaxTopics());
     deps = {
       unitOfWork: new FakeUnitOfWork(),
-      policy: {
-        openTopics: taxTopicsWhile(() => taxRuling),
-        settings: (target: typeof market) => config.settings(target),
-      },
+      policy: policyOf(
+        (target: typeof market) => config.settings(target),
+        taxTopicsWhile(() => taxRuling),
+      ),
       settings,
       clock: new FixedClock(NOW),
       couponList: { codePromotions: () => Promise.resolve(all) },

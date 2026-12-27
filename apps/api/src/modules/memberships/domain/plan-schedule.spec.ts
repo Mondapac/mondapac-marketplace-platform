@@ -52,10 +52,15 @@ describe('the times of a publish', () => {
     });
   });
 
-  it('gives 30 calendar days of notice, across a clock change too', () => {
+  it('gives the calendar days of notice of the rule, across a clock change too', () => {
     const told = Temporal.Instant.from('2027-03-20T01:00:00Z');
     // 12:00 in Sydney both times, so an hour more than 30 x 24 hours.
-    expect(String(earliestAfterNotice(told, 'Australia/Sydney'))).toBe('2027-04-19T02:00:00Z');
-    expect(String(earliestAfterNotice(told, 'Australia/Brisbane'))).toBe('2027-04-19T01:00:00Z');
+    expect(String(earliestAfterNotice(told, 'Australia/Sydney', 30))).toBe('2027-04-19T02:00:00Z');
+    expect(String(earliestAfterNotice(told, 'Australia/Brisbane', 30))).toBe(
+      '2027-04-19T01:00:00Z',
+    );
+    expect(String(earliestAfterNotice(told, 'Australia/Brisbane', 14))).toBe(
+      '2027-04-03T01:00:00Z',
+    );
   });
 });

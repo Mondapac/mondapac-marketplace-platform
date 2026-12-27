@@ -271,6 +271,17 @@ class MemoryPages implements PageRepository {
         null,
     );
   }
+  findPublishedAt(_m: MarketContext, pageId: Id<'StorefrontPage'>, at: Temporal.Instant) {
+    const read = [...this.versionRows.values()]
+      .filter(
+        (v) =>
+          v.pageId === pageId &&
+          v.publishedAt !== null &&
+          Temporal.Instant.compare(v.publishedAt, at) <= 0,
+      )
+      .sort((a, b) => b.versionNo - a.versionNo);
+    return Promise.resolve(read[0] ?? null);
+  }
   lastVersionNo(_m: MarketContext, pageId: Id<'StorefrontPage'>) {
     return Promise.resolve(
       Math.max(

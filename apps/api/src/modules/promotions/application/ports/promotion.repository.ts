@@ -219,6 +219,15 @@ export interface PromotionRepository {
     /** Only this campaign, when given (the preview reads one). */
     promotionId?: Id<'Promotion'>,
   ): Promise<readonly PromotionRecord[]>;
+  /**
+   * The platform's real promotions this admin made that work like a gift (a code, or for a manual
+   * group), that no second admin ever approved, and that ran or changed since `since`.
+   */
+  listGivenAlone(
+    market: MarketContext,
+    madeBy: Id<'Account'>,
+    since: Temporal.Instant,
+  ): Promise<readonly PromotionRecord[]>;
   usageOf(
     market: MarketContext,
     ids: readonly Id<'Promotion'>[],

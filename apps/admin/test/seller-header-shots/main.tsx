@@ -1,3 +1,4 @@
+import { GENERAL_TERMS } from '../payout-terms-sample.ts';
 import { NextIntlClientProvider } from 'next-intl';
 import { createRoot } from 'react-dom/client';
 import messages from '../../messages/en.json';
@@ -12,6 +13,7 @@ const scenario = new URLSearchParams(window.location.search).get('s') ?? 'approv
 const SELLER = '0190a000-0000-7000-8000-000000000001';
 const suspended = scenario === 'suspended';
 const pending = scenario === 'pending';
+const rejected = scenario === 'rejected';
 // scenario `tab-<name>`: that tab open with a card of it; `tab-money` is also the one with the save bar.
 const tab = scenario.startsWith('tab-overview')
   ? 'overview'
@@ -48,18 +50,13 @@ const overviewData = {
   money: { currency: 'AUD', sales: '1842000', commission: '147400' },
   terms: {
     sellerId: SELLER,
-    source: 'market' as const,
-    effective: {
-      weekdays: ['MON', 'THU'],
-      localTime: '10:00',
-      holdDaysCarrier: 7,
-      holdDaysSellerClick: 14,
-      minimumMinor: '1000',
-      approvalMode: 'AUTO',
-      firstPayoutManual: false,
-    },
-    override: null,
-    version: null,
+    now: '2026-12-27T02:00:00Z',
+    currency: 'AUD',
+    timeZone: 'Australia/Brisbane',
+    settings: GENERAL_TERMS.map((term) =>
+      term.setting === 'payout-days' ? { ...term, own: 0b1001 } : term,
+    ),
+    versions: [],
   },
   activeHolds: 1,
   rate: { sellerId: SELLER, rateBps: 800, source: 'seller' as const, marketRateBps: 1000 },
@@ -83,12 +80,21 @@ createRoot(document.getElementById('root')!).render(
       <SellerHeader
         sellerId={SELLER}
         storeName="Cedar Lane Halal Meats"
-        accessLabel={suspended ? 'Suspended' : pending ? 'Under review' : 'Approved'}
-        accessTone={suspended ? 'critical' : pending ? 'attention' : 'success'}
-        access={suspended ? 'suspended' : pending ? 'pending' : 'approved'}
+        accessLabel={
+          rejected
+            ? 'Not approved'
+            : suspended
+              ? 'Suspended'
+              : pending
+                ? 'Under review'
+                : 'Approved'
+        }
+        accessTone={suspended || rejected ? 'critical' : pending ? 'attention' : 'success'}
+        access={rejected ? 'rejected' : suspended ? 'suspended' : pending ? 'pending' : 'approved'}
         storeUrl="https://shop.example.test/s/cedar-lane"
         canSeeOrders
         canSuspend
+        canAllowReapply={rejected}
         canResetOwner
         canRecalculate
         csrfToken="csrf"

@@ -5,6 +5,7 @@ import { listDocuments, type AdminDocumentListDependencies } from '../admin-docu
 import {
   CONFIRMATION_EXPORT_COLUMNS,
   CREDIT_NOTE_EXPORT_COLUMNS,
+  CONFIRMATION_ONLY_COLUMNS,
   CREDIT_NOTE_ONLY_COLUMNS,
 } from '../sales-list-export-columns';
 import {
@@ -64,7 +65,7 @@ export class AdminExportDocuments extends UseCase<unknown, ExportFile, SalesExpo
       sheetName: credit ? 'Credit notes' : 'Order confirmations',
       filterKeys: DOCUMENT_FILTER_KEYS,
       columns: credit ? CREDIT_NOTE_EXPORT_COLUMNS : CONFIRMATION_EXPORT_COLUMNS,
-      ...(credit ? {} : { skipped: CREDIT_NOTE_ONLY_COLUMNS }),
+      skipped: credit ? CONFIRMATION_ONLY_COLUMNS : CREDIT_NOTE_ONLY_COLUMNS,
       lookupFailed: names.failed,
       read: async (query, scope) => {
         const page = await listDocuments(deps, context, query, scope);
