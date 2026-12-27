@@ -1436,6 +1436,8 @@ export const ADMIN_ALERT_KINDS = [
   'campaign-budget-alert',
   'mail-text-changed',
   'commission-change',
+  'law-rule-risk',
+  'wallet-limit-changed',
 ] as const;
 export type AdminAlertKind = (typeof ADMIN_ALERT_KINDS)[number];
 

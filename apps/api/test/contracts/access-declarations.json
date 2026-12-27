@@ -1815,6 +1815,8 @@
   { "name": "settings.read-cart-mode", "rule": "anonymous" },
   { "name": "settings.read-food-data-settings", "rule": "anonymous" },
   { "name": "settings.read-food-data-settings-system", "rule": "system" },
+  { "name": "settings.read-law-rule", "rule": "anonymous" },
+  { "name": "settings.read-law-rule-system", "rule": "system" },
   {
     "name": "settings.read-list-paging",
     "rule": "own-resources",
@@ -1931,10 +1933,14 @@
   { "name": "tax.calculate-tax", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "tax.category-rates", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "tax.included-tax-preview", "rule": "anonymous" },
+  { "name": "tax.purge-adviser-letters", "rule": "system" },
+  { "name": "tax.read-open-topics", "rule": "anonymous" },
+  { "name": "tax.read-open-topics-for-system", "rule": "system" },
   { "name": "tax.reverse-refund-tax", "rule": "anonymous" },
   { "name": "tax.reverse-refund-tax-for-system", "rule": "system" },
   { "name": "wallet.admin-credits-by-id", "rule": "system" },
   { "name": "wallet.admin-credits-given", "rule": "system" },
+  { "name": "wallet.announce-wallet-limits", "rule": "system" },
   { "name": "wallet.balance-of", "rule": "system" },
   { "name": "wallet.capture-hold", "rule": "system" },
   { "name": "wallet.claw-back-credit", "rule": "system" },
@@ -1950,6 +1956,11 @@
   },
   {
     "name": "wallet.own-promo-credit-spent",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
+  {
+    "name": "wallet.own-spend-confirm-limit",
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"
   },

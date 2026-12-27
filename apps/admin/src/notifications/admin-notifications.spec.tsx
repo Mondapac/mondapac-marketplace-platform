@@ -903,6 +903,39 @@ describe('AdminNotifications log-in code notice', () => {
 });
 
 describe('AdminNotifications wallet notice', () => {
+  it('says which number of the wallet changed and how, and links to its page', async () => {
+    const items = [
+      ['admin-issue-cap', 'waiting', /a change needs a second admin.*an admin gives alone/],
+      ['promo-expiry-months', 'started', /now in force.*how long promotional credit lasts/],
+      ['not-known-yet', 'cancelled', /a change was cancelled.*a limit or time/],
+    ] as const;
+    call.mockImplementation((method, path) =>
+      Promise.resolve(
+        path.endsWith('/unread-count') || method === 'POST'
+          ? answer(path, method)
+          : {
+              ok: true as const,
+              status: 200,
+              body: {
+                items: items.map(([setting, news]) =>
+                  notice(setting, {
+                    kind: 'admin.wallet-limit-changed',
+                    params: { setting, news },
+                  }),
+                ),
+                next: null,
+              },
+            },
+      ),
+    );
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: /^Notifications/ }));
+    for (const [, , name] of items) {
+      const link = await screen.findByRole('link', { name });
+      expect(link.getAttribute('href')).toBe('/settings/wallet');
+    }
+  });
+
   it('says how many store credit records disagree and links to the wallet settings', async () => {
     const items = [1, 2].map((mismatches) =>
       notice(`w${mismatches}`, { kind: 'admin.wallet-books-mismatch', params: { mismatches } }),
@@ -956,5 +989,35 @@ describe('AdminNotifications wallet notice', () => {
     fireEvent.click(await screen.findByRole('button', { name: /^Notifications/ }));
     const link = await screen.findByRole('link', { name: /order paid with store credit/ });
     expect(link.getAttribute('href')).toBe(`/orders/${orderId}`);
+  });
+});
+
+describe('AdminNotifications risky rule change', () => {
+  it('names the rule, or says "a rule" for one this panel does not know, and opens the Rules page', async () => {
+    const items = [
+      notice(NEW, { kind: 'admin.law-rule-risk', params: { rule: 'tax-status-evidence' } }),
+      notice(OLD, {
+        kind: 'admin.law-rule-risk',
+        params: { rule: 'later-rule' as never, decision: 'cancelled' },
+      }),
+    ];
+    counts = [{ unread: 2, newest: items[0]! }];
+    call.mockImplementation((method, path) =>
+      Promise.resolve(
+        path.endsWith('/unread-count') || method === 'POST'
+          ? answer(path, method)
+          : { ok: true as const, status: 200, body: { items, next: null } },
+      ),
+    );
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'Notifications, 2 unread' }));
+    const links = await screen.findAllByRole('link', { name: /A change of a rule/ });
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      '/settings/tax/rules',
+      '/settings/tax/rules',
+    ]);
+    expect(links[0]!.textContent).toMatch(/needs notice is scheduled: how long GST evidence/);
+    expect(links[1]!.textContent).toMatch(/was cancelled before it started: a law or tax rule/);
+    expect(showsNoticeBell(['settings.law-rules.manage'])).toBe(true);
   });
 });

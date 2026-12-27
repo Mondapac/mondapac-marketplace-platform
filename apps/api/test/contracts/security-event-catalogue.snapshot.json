@@ -323,6 +323,14 @@
       "severity": "s2"
     },
     {
+      "action": "tax.adviser-answer.record",
+      "severity": "s2"
+    },
+    {
+      "action": "tax.adviser-answer.withdraw",
+      "severity": "s2"
+    },
+    {
       "action": "tax.rate-version.cancel",
       "severity": "s2"
     },
@@ -336,6 +344,18 @@
     },
     {
       "action": "tax.strategy.deactivate",
+      "severity": "s2"
+    },
+    {
+      "action": "wallet.limit.approved",
+      "severity": "s2"
+    },
+    {
+      "action": "wallet.limit.cancelled",
+      "severity": "s2"
+    },
+    {
+      "action": "wallet.limit.requested",
       "severity": "s2"
     },
     {

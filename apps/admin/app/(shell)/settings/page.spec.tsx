@@ -64,7 +64,7 @@ describe('settings hub page', () => {
       'identity.platform-role.create',
     ]);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Settings');
-    expect(groups()).toEqual(['General', 'Delivery', 'Money & tax', 'AI', 'Team & access']);
+    expect(groups()).toEqual(['General', 'Delivery', 'Money', 'AI', 'Team & access']);
     expect(screen.getAllByRole('link')).toHaveLength(8);
     expect(screen.queryByText('View only')).toBeNull();
     expect(document.querySelector('main')?.getAttribute('data-active')).toBe('settings');

@@ -129,6 +129,8 @@ export const ALERT_KINDS = [
   'campaign-budget-alert',
   'mail-text-changed',
   'commission-change',
+  'law-rule-risk',
+  'wallet-limit-changed',
 ] as const;
 export type AlertKind = (typeof ALERT_KINDS)[number];
 

@@ -33,6 +33,7 @@ import { RedeemPoints } from './use-cases/redeem-points.use-case';
 import { ViewMyEarning } from './use-cases/view-my-earning.use-case';
 import { ViewMyPoints } from './use-cases/view-my-points.use-case';
 import { ViewMyRedemption } from './use-cases/view-my-redemption.use-case';
+import { FakeTaxTopics } from '../../../../test/support/fake-tax-topics';
 
 // Turning points into a reward over fakes, in both Market fixtures (marketing PR 6.3): the points are
 // taken once, and the buyer ends with the reward or the points, never both and never neither.
@@ -75,7 +76,7 @@ describe.each(['AU', 'ZZ'])('turning points into rewards in market %s', (code) =
   let hasOrdered: boolean;
   let hasReturned: boolean;
   let asked: string[];
-  let settings: { enabled: boolean; taxConfirmed: boolean };
+  let settings: { enabled: boolean; taxConfirmed: boolean | 'fault' };
   let objection: BuyerObjection | null | Error;
   /** What the owner of the credit answers next; null: it makes the credit. */
   let refusal: MakeRefusal | Error | null;
@@ -183,9 +184,13 @@ describe.each(['AU', 'ZZ'])('turning points into rewards in market %s', (code) =
       clock,
       policy: {
         program: (of) => {
-          const own = new ConfigLoyaltyPolicy(markets).program(of);
-          return own === null ? null : { ...own, ...settings };
+          const own = new ConfigLoyaltyPolicy(markets, new FakeTaxTopics()).program(of);
+          return own === null ? null : { ...own, enabled: settings.enabled };
         },
+        taxConfirmed: () =>
+          settings.taxConfirmed === 'fault'
+            ? Promise.reject(new Error('tax topics: tax.unavailable'))
+            : Promise.resolve(settings.taxConfirmed),
       },
       checks: {
         objection: () =>
@@ -254,6 +259,7 @@ describe.each(['AU', 'ZZ'])('turning points into rewards in market %s', (code) =
     it.each([
       ['the program is off', { enabled: false }, 'loyalty.disabled'],
       ['the tax answer is missing', { taxConfirmed: false }, 'loyalty.disabled'],
+      ['the tax answer cannot be read', { taxConfirmed: 'fault' as const }, 'loyalty.disabled'],
     ])('takes nothing while %s', async (_name, over, refused) => {
       settings = { ...settings, ...over };
       expect(await redeem()).toEqual(err({ code: refused }));
@@ -561,6 +567,11 @@ describe.each(['AU', 'ZZ'])('turning points into rewards in market %s', (code) =
       settings = { ...settings, taxConfirmed: false };
       clock.advance(Temporal.Duration.from({ hours: 1 }));
       expect(await make(waiting)).toBe('waiting');
+      expectOne(waiting, 'HELD');
+      settings = { ...settings, taxConfirmed: 'fault' };
+      clock.advance(Temporal.Duration.from({ hours: 1 }));
+      // The delivery or the next run asks again.
+      await expect(make(waiting)).rejects.toThrow('tax.unavailable');
       expectOne(waiting, 'HELD');
       settings = { ...settings, taxConfirmed: true };
       clock.advance(Temporal.Duration.from({ hours: 1 }));

@@ -30,6 +30,8 @@ import {
 import { COMMISSION_PAYOUTS_AUDIT_ACTIONS } from '../domain/audit';
 import { ConfigCommissionPolicy } from '../infrastructure/config-commission-policy';
 import { ConfigSafetyLimits } from '../infrastructure/config-safety-limits';
+import { ADVISER_TOPICS } from '../../tax/contracts/adviser-topics.contract';
+import { FakeTaxTopics } from '../../../../test/support/fake-tax-topics';
 import type { MarketCommissionDependencies } from './market-commission-flow';
 import { CancelMarketCommission } from './use-cases/cancel-market-commission.use-case';
 import { DueCommissionAnnouncements } from './use-cases/due-commission-announcements.use-case';
@@ -61,7 +63,7 @@ const conflict = (sqlState: string) =>
 
 describe.each(TEST_MARKETS)('the commission of market %s as a setting', (code) => {
   const market = testMarketContext(code, 'default');
-  const policy = new ConfigCommissionPolicy(markets);
+  const policy = new ConfigCommissionPolicy(markets, new FakeTaxTopics());
   const first = policy.firstValues(market)!;
   const { timeZone, currency } = policy.settings(market)!;
   const rate = first.generalRateBps;
@@ -498,6 +500,16 @@ describe.each(TEST_MARKETS)('the commission of market %s as a setting', (code) =
     const reading = jest.spyOn(versions, 'history').mockResolvedValue([]);
     expect(await due()).toEqual([[worse, 'general-rate', 'scheduled']]);
     reading.mockRestore();
+  });
+
+  it('says whether referral rewards may be used, and "not yet" when that cannot be read', async () => {
+    const topics = new FakeTaxTopics([]);
+    deps = { ...deps, policy: new ConfigCommissionPolicy(markets, topics) };
+    expect(await viewed()).toMatchObject({ rewardsAllowed: false });
+    topics.open = new Set(ADVISER_TOPICS);
+    expect(await viewed()).toMatchObject({ rewardsAllowed: true });
+    topics.down = true;
+    expect(await viewed()).toMatchObject({ rewardsAllowed: false });
   });
 
   it('answers which of some sellers have a rate of their own, to the system only', async () => {

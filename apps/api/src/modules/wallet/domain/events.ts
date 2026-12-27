@@ -1,5 +1,6 @@
 import { defineEvent, eventField } from '@mondapac/shared-kernel';
 import type { EventDefinition } from '@mondapac/shared-kernel';
+import { WALLET_LIMIT_NEWS, WALLET_LIMIT_SETTINGS } from './wallet-limits';
 
 // The events the wallet publishes (Net revenue PR 1.2, condition R11). The catalogue snapshot
 // (`test/contracts/event-catalogue.snapshot.json`) changes with every type here.
@@ -40,9 +41,24 @@ export const WalletBooksMismatched = defineEvent({
   payload: { mismatches: eventField.integer() },
 });
 
+/**
+ * Something happened to a change of one of the wallet's numbers (commission, payouts and money settings,
+ * PR 6): asked for, approved, cancelled or in force. Which number and what happened, never an amount, a
+ * reason or an admin. The aggregate is the change. Notifications turns it into one admin notice.
+ */
+export const WalletLimitChanged = defineEvent({
+  type: 'wallet.limit-changed.v1',
+  aggregateType: 'wallet-limit-version',
+  payload: {
+    setting: eventField.enumOf(WALLET_LIMIT_SETTINGS),
+    news: eventField.enumOf(WALLET_LIMIT_NEWS),
+  },
+});
+
 /** Every event type the wallet publishes, registered with the event catalogue at boot. */
 export const WALLET_EVENTS: readonly EventDefinition[] = [
   AdminCreditGiven,
   PointsCreditGiven,
   WalletBooksMismatched,
+  WalletLimitChanged,
 ];

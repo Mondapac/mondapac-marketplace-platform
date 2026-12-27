@@ -22,6 +22,7 @@ import {
 } from '../domain/tax-control';
 import { SETTINGS_TAX_CONTROL_STEP_UP } from '../contracts/step-up';
 import type { AdminNames } from './ports/admin-names';
+import type { LawRuleRepository } from './ports/law-rule.repository';
 import type { MarketSettingRecord } from './ports/market-setting.repository';
 import type { SecondAdmins } from './ports/second-admins';
 import type {
@@ -46,9 +47,9 @@ import {
 /** What the page shows from the Market's configuration; null where the Market has none. */
 export interface TaxMarketFacts {
   readonly currency: string;
+  /** Where the law and tax rule `tax-year` starts from. */
   readonly yearStartMonth: number | null;
   readonly sellerThresholdMinor: number | null;
-  readonly invoiceLimitsMinor: { readonly required: number; readonly buyerDetails: number } | null;
 }
 
 export interface TaxSettingsDependencies {
@@ -57,6 +58,8 @@ export interface TaxSettingsDependencies {
   readonly secondAdmins: SecondAdmins;
   readonly names: AdminNames;
   readonly ids: IdGenerator;
+  /** The law and tax rules: the page shows the tax year in force. */
+  readonly rules: LawRuleRepository;
   readonly factsOf: (context: CallContext) => TaxMarketFacts;
 }
 
@@ -119,9 +122,9 @@ export async function viewTaxSettings(
   const { market } = context;
   const reader = adminAccountId(context);
   if (reader === null) return err({ code: 'access.denied' });
-  const facts = deps.factsOf(context);
+  const inConfig = deps.factsOf(context);
   const codes = [...TAX_PAGE_CODES, ...TAX_CONTROL_CODES];
-  const view = await viewSettings(deps.settings, context, codes, taxDefaultOf(facts));
+  const view = await viewSettings(deps.settings, context, codes, taxDefaultOf(inConfig));
   if (!view.ok) return view;
   // A stored value that is not allowed is shown as what it is enforced as, so an admin can change it.
   const settings = view.value.map((row) =>
@@ -129,14 +132,24 @@ export async function viewTaxSettings(
   );
   const read = await deps.settings.unitOfWork.run(
     market,
-    async () => ok(await deps.proposals.open(market)),
+    async () =>
+      ok({
+        proposals: await deps.proposals.open(market),
+        taxYear: await deps.rules.inForce(market, 'tax-year', deps.settings.clock.now()),
+      }),
     { readOnly: true },
   );
   if (!read.ok) return read;
+  const { proposals, taxYear } = read.value;
+  const month = taxYear?.values?.startMonth;
+  const facts: TaxMarketFacts =
+    taxYear === null
+      ? inConfig
+      : { ...inConfig, yearStartMonth: typeof month === 'number' ? month : null };
   const admins = await deps.secondAdmins.settled(context);
   const names = await deps.names.namesOf(
     context,
-    read.value.map(({ proposedBy }) => proposedBy),
+    proposals.map(({ proposedBy }) => proposedBy),
   );
   const byCode = new Map(settings.map((row) => [row.code, row]));
   const rule: TaxSecondAdminRule = {
@@ -147,7 +160,7 @@ export async function viewTaxSettings(
     settings,
     facts,
     secondAdmins: admins?.length ?? null,
-    proposals: read.value.map((proposal) => ({
+    proposals: proposals.map((proposal) => ({
       id: proposal.id,
       code: proposal.code,
       value: proposal.value,

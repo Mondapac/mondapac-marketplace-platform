@@ -53,6 +53,7 @@ import { ListOwnDisputes } from './use-cases/list-own-disputes.use-case';
 import { SyncDispute } from './use-cases/sync-dispute.use-case';
 import { ViewDispute } from './use-cases/view-dispute.use-case';
 import { SellerLostDisputes } from './use-cases/seller-lost-disputes.use-case';
+import { FakeTaxTopics } from '../../../../test/support/fake-tax-topics';
 
 // Dispute effects (package 8b) in memory on both Market fixtures: the consumer holds and releases
 // by the state payments returns, an admin decision writes its ledger row once, the seller reads
@@ -218,7 +219,7 @@ describe.each([['AU'], ['ZZ']] as const)('dispute effects in market %s', (code) 
     clock,
   });
   const BANK_DATE = T0.add({ hours: 24 * 7 });
-  const policy = new ConfigCommissionPolicy(markets);
+  const policy = new ConfigCommissionPolicy(markets, new FakeTaxTopics());
   const leadDays = policy.firstValues(market)!.disputeLeadDays;
   /** The end of the day, in `zone`, the Market's lead days before the bank's date. */
   const ownDeadline = (zone: string, days = leadDays) =>

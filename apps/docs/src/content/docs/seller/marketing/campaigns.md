@@ -12,7 +12,7 @@ offByDefault:
   switch: Promotion rules
   where: Admin panel, Settings, Promotion rules
   before:
-    - Discounts that the platform pays for also wait for the tax ruling (gstRulingConfirmed in the Market file). Until then they run as a test only.
+    - Discounts that the platform pays for also wait for the tax adviser's answer (Admin panel, Settings, Adviser answers). Until then they run as a test only.
 ---
 
 A campaign is a discount that Mondapac runs with many stores at once, for example for Ramadan. You decide if your store takes part. In many campaigns you share the cost: you pay a part of the discount and Mondapac pays the rest.
@@ -49,7 +49,7 @@ The campaign "Eid sweets" gives 20% off: the store pays 12% and Mondapac pays 8%
 
 ## GST on a shared discount
 
-Only your part of the discount lowers the GST of your sale. The part that Mondapac pays still counts as part of your sale, before commission. If GST applies to your sale, it is worked out on the price less your part. For the box above that is $30.00 less $3.60: $26.40, with $2.40 of GST in it.
+Under the tax rule we follow now, only your part of the discount lowers the GST of your sale. The part that Mondapac pays still counts as part of your sale, before commission. If GST applies to your sale, it is worked out on the price less your part. For the box above that is $30.00 less $3.60: $26.40, with $2.40 of GST in it. If the rule changes, new orders follow the new one, and orders you already have keep their GST.
 
 ## If something goes wrong
 

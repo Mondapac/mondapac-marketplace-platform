@@ -181,10 +181,10 @@ import {
   type TaxReasonCipher,
   type TaxRegistrationStore,
 } from '../application/ports/tax-registration.store';
-import { ClosedUnregisteredSellersTopic } from './closed-unregistered-sellers-topic';
 import { MarketConfigBuyingGatePolicy } from './market-config-buying-gate-policy';
 import { PrismaBuyingGateReader } from './prisma-buying-gate.reader';
 import { PrismaBuyingGateStateRepository } from './prisma-buying-gate-states.repository';
+import { LateBoundUnregisteredSellersTopic } from './late-bound-unregistered-sellers-topic';
 import {
   ABANDONED_APPLICATION_STORE,
   APPLICATION_RETENTION_POLICY,
@@ -200,7 +200,7 @@ import { LateBoundSellerDraftWork } from './late-bound-seller-draft-work';
 import { MarketConfigApplicationRetention } from './market-config-application-retention';
 import { PrismaAbandonedApplicationStore } from './prisma-abandoned-application.store';
 import { LateBoundSellerPlacedOrders } from './late-bound-seller-placed-orders';
-import { MarketConfigTaxEvidencePolicy } from './market-config-tax-evidence-policy';
+import { FacadeTaxEvidencePolicy } from './facade-tax-evidence-policy';
 import { PrismaTaxEvidenceRepository } from './prisma-tax-evidence.repository';
 import { PrismaTaxRegistrationStore } from './prisma-tax-registration.store';
 import { SubjectKeyTaxEvidenceVault, SubjectKeyTaxReasonCipher } from './subject-key-tax-evidence';
@@ -529,9 +529,9 @@ export const sellerProviders: readonly FactoryProvider[] = [
   },
   {
     provide: TAX_EVIDENCE_POLICY,
-    inject: [MarketRegistry],
-    useFactory: (markets: MarketRegistry): TaxEvidencePolicy =>
-      new MarketConfigTaxEvidencePolicy(markets),
+    inject: [SETTINGS_FACADE],
+    useFactory: (settings: SettingsFacade): TaxEvidencePolicy =>
+      new FacadeTaxEvidencePolicy(settings),
   },
   {
     provide: TAX_REASON_CIPHER,
@@ -555,9 +555,10 @@ export const sellerProviders: readonly FactoryProvider[] = [
     useFactory: (markets: MarketRegistry): BuyingGatePolicy =>
       new MarketConfigBuyingGatePolicy(markets),
   },
+  // Bound to tax at start by SellerTaxTopicsModule.
   {
     provide: UNREGISTERED_SELLERS_TOPIC,
-    useFactory: (): UnregisteredSellersTopic => new ClosedUnregisteredSellersTopic(),
+    useFactory: (): UnregisteredSellersTopic => new LateBoundUnregisteredSellersTopic(),
   },
   {
     provide: APPLICATION_RETENTION_POLICY,
