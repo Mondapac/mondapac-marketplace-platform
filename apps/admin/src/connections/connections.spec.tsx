@@ -544,7 +544,8 @@ describe('the keys of buyer sign-in', () => {
     expect(screen.getByText(/connected Facebook with the old app can't log in/)).toBeTruthy();
     press('Test and save');
     // The saved secret belongs to the old app.
-    expect(await screen.findByText('Enter the App secret of the new app.')).toBeTruthy();
+    await waitFor(() => expect(appId('New App secret').getAttribute('aria-invalid')).toBe('true'));
+    expect(screen.getAllByText('Enter the App secret of the new app.').length).toBeGreaterThan(0);
     type('ab'.repeat(16), 'New App secret');
     press('Test and save');
     expect(await screen.findByText('Tick the box to go on.')).toBeTruthy();
@@ -561,6 +562,13 @@ describe('the keys of buyer sign-in', () => {
     press('Save without a test');
     expect(await screen.findByText('Tick the box to go on.')).toBeTruthy();
     expect(posts()).toHaveLength(1);
+    // A closed dialog forgets the tick.
+    fireEvent.click(box());
+    press('Cancel');
+    press('Replace key');
+    type('88888', 'New App ID');
+    expect(box().checked).toBe(false);
+    expect(screen.queryByText('Tick the box to go on.')).toBeNull();
   });
 
   it('asks the same before a restore that brings another app back', async () => {

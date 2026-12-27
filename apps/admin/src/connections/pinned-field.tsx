@@ -44,18 +44,25 @@ export function usePinnedField(connection: Connection, entered?: Values) {
   const change = pinnedChangeOf(connection, entered);
   // The confirmed value, so another one asks again.
   const [confirmed, setConfirmed] = useState<string | null>(null);
-  const [asked, setAsked] = useState(false);
+  const [askedFor, setAskedFor] = useState<string | null>(null);
   const element = useRef<HTMLDivElement>(null);
   const ticked = change !== null && confirmed === change.next;
   return {
     change,
     ticked,
-    missing: asked && change !== null && !ticked,
+    missing: change !== null && !ticked && askedFor === change.next,
     element,
-    tick: (on: boolean) => setConfirmed(on && change !== null ? change.next : null),
+    tick: (on: boolean) => {
+      setConfirmed(on && change !== null ? change.next : null);
+      setAskedFor(null);
+    },
+    clear: () => {
+      setConfirmed(null);
+      setAskedFor(null);
+    },
     allows: () => {
       if (change === null || ticked) return true;
-      setAsked(true);
+      setAskedFor(change.next);
       element.current?.querySelector('input')?.focus();
       return false;
     },
@@ -90,7 +97,7 @@ export function PinnedFieldWarning({
             onChange={(event) => pinned.tick(event.target.checked)}
           />
           {missing ? (
-            <p id={`${id}-error`} role="alert" className="text-fg-critical">
+            <p id={`${id}-error`} role="alert" className="font-medium text-critical-fg">
               {t('tick-to-go-on')}
             </p>
           ) : null}

@@ -134,9 +134,13 @@ export function ReplaceDialog({
                     ? field.optional
                       ? t('optional')
                       : undefined
-                    : several
-                      ? t('replace.blank')
-                      : undefined
+                    : form.pinned.change !== null && field.kind !== 'public'
+                      ? t('field-error.other-account', {
+                          field: t(`${words}.field.${field.code}.label`),
+                        })
+                      : several
+                        ? t('replace.blank')
+                        : undefined
                 }
                 value={form.values[field.code] ?? ''}
                 readOnly={form.pending}

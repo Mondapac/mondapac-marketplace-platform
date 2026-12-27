@@ -239,7 +239,11 @@ export function ConnectionPanel({
   const callbackLabel = callback === null ? '' : t(`${words}.callback.label`);
   const address =
     callback === null ? null : (
-      <SettingRow plain label={callbackLabel} help={t(`${words}.callback.help`)}>
+      <SettingRow
+        plain
+        label={callbackLabel}
+        help={callback.address === null ? undefined : t(`${words}.callback.help`)}
+      >
         {callback.address === null ? (
           <span className="text-sm">{t(`${words}.callback.missing`)}</span>
         ) : (

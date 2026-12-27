@@ -89,6 +89,7 @@ export function useConnectionValues({
 
   function reset() {
     draft.current = null;
+    pinned.clear();
     setValues({});
     setFieldErrors({});
     setProblem(null);
