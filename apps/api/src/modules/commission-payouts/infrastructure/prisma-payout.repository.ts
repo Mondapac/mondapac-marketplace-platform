@@ -195,6 +195,12 @@ export class PrismaPayoutRepository implements PayoutRepository {
     };
   }
 
+  countItems(market: MarketContext, id: Id<'Payout'>): Promise<number> {
+    return this.prisma
+      .tx(market)
+      .commissionPayoutsPayoutItem.count({ where: { marketId: market.marketId, payoutId: id } });
+  }
+
   async findByTransferExecution(market: MarketContext, transferExecutionId: string) {
     const row = await this.prisma.tx(market).commissionPayoutsPayout.findFirst({
       where: { marketId: market.marketId, transferExecutionId },

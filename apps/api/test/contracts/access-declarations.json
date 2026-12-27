@@ -402,6 +402,16 @@
   { "name": "commission-payouts.delivery-credits", "rule": "system" },
   { "name": "commission-payouts.due-commission-announcements", "rule": "system" },
   {
+    "name": "commission-payouts.export-own-payout-orders",
+    "rule": "permissions",
+    "whenSellerNotApproved": "allow"
+  },
+  {
+    "name": "commission-payouts.export-own-payout-statement",
+    "rule": "permissions",
+    "whenSellerNotApproved": "allow"
+  },
+  {
     "name": "commission-payouts.export-own-payouts",
     "rule": "permissions",
     "whenSellerNotApproved": "allow"
@@ -423,6 +433,11 @@
   {
     "name": "commission-payouts.list-own-payout-holds",
     "rule": "own-resources",
+    "whenSellerNotApproved": "allow"
+  },
+  {
+    "name": "commission-payouts.list-own-payout-orders",
+    "rule": "permissions",
     "whenSellerNotApproved": "allow"
   },
   {
@@ -477,6 +492,11 @@
   },
   {
     "name": "commission-payouts.view-own-ledger",
+    "rule": "permissions",
+    "whenSellerNotApproved": "allow"
+  },
+  {
+    "name": "commission-payouts.view-own-payout",
     "rule": "permissions",
     "whenSellerNotApproved": "allow"
   },
@@ -1309,6 +1329,16 @@
     "name": "ordering.own-open-orders-between",
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"
+  },
+  {
+    "name": "ordering.own-order-labels",
+    "rule": "permissions",
+    "whenSellerNotApproved": "allow"
+  },
+  {
+    "name": "ordering.own-order-of-reference",
+    "rule": "permissions",
+    "whenSellerNotApproved": "allow"
   },
   {
     "name": "ordering.own-order-statuses",

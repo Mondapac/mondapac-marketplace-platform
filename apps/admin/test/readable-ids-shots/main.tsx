@@ -152,10 +152,6 @@ const payout = {
     approvedAt: '2026-12-08T02:00:00.000Z',
     approvedTransfer: aud('33000'),
   },
-  items: [
-    { sellerOrderId: id(11), orderId: id(1), reference: 'MP-7K3D-9QXA-1', amount: aud('20000') },
-    { sellerOrderId: id(21), orderId: null, reference: null, amount: aud('13000') },
-  ],
   accountReadiness: 'ready',
   lastBankChangeAt: null,
   limits: null,
@@ -244,9 +240,11 @@ const body = () => {
             initial={payout as never}
             zone="Australia/Brisbane"
             canApprove
-            canOpenOrders
             canOpenSellers
+            canSeeOrders
             accountId={id(5)}
+            marketId="AU"
+            paging="pages"
             csrfToken="t"
           />
         </StepUpProvider>

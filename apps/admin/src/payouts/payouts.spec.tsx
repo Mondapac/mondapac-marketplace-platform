@@ -45,20 +45,6 @@ const row = (over: Partial<PayoutRow> = {}): PayoutRow => ({
 const detail = (over: Partial<PayoutDetail> = {}): PayoutDetail => ({
   ...row(),
   approval: null,
-  items: [
-    {
-      sellerOrderId: '0190a000-0000-7000-8000-0000000000b1',
-      orderId: ORDER,
-      reference: 'MP-7K3D-9QXA-2',
-      amount: aud('20000'),
-    },
-    {
-      sellerOrderId: '0190a000-0000-7000-8000-0000000000b2',
-      orderId: null,
-      reference: null,
-      amount: aud('13000'),
-    },
-  ],
   accountReadiness: 'ready',
   lastBankChangeAt: '2026-09-01T02:00:00.000Z',
   bankChangeKnown: true,
@@ -119,7 +105,8 @@ const confirmRef = (dialog: HTMLElement, text = '000000A1') =>
 const handlers = () => ({ onClose: vi.fn(), onApproved: vi.fn(), onStale: vi.fn() });
 
 beforeEach(() => {
-  call.mockReset();
+  // The orders under a payout ask for their list and saved filters.
+  call.mockReset().mockResolvedValue(refuse(503, 'unavailable'));
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(NOW);
   HTMLDialogElement.prototype.showModal = function showModal() {
@@ -405,31 +392,31 @@ describe('approve dialog', () => {
 });
 
 describe('payout detail', () => {
-  const mount = (view: PayoutDetail, canApprove = true, canOpen = true) =>
+  const mount = (view: PayoutDetail, canApprove = true, canOpen = true, canSeeOrders = true) =>
     render(
       wrap(
         <PayoutDetailView
           initial={view}
           zone={ZONE}
           canApprove={canApprove}
-          canOpenOrders={canOpen}
           canOpenSellers={canOpen}
+          canSeeOrders={canSeeOrders}
           accountId={ME}
+          marketId="AU"
+          paging="pages"
           csrfToken="csrf-1"
         />,
       ),
     );
 
-  it('has one heading, the summary, the account, the approval and the items', () => {
+  it('has one heading, the summary, the account, the approval and the orders', () => {
     mount(detail());
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toContain('Payout 000000A1');
     expect(screen.getByRole('link', { name: 'Cedar Lane Halal Meats' })).toBeTruthy();
     expect(screen.getByText('Kept against what the seller owes')).toBeTruthy();
     expect(screen.getByText('Nobody has approved this payout yet.')).toBeTruthy();
-    expect(screen.getByRole('table', { name: 'Seller orders in this payout' })).toBeTruthy();
-    expect(screen.getByText('$200.00')).toBeTruthy();
-    expect(screen.getByText('$130.00')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Orders in this payout' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Approve $310.00' })).toBeTruthy();
   });
 
@@ -449,15 +436,62 @@ describe('payout detail', () => {
     expect(screen.queryByRole('button', { name: /^Approve/ })).toBeNull();
   });
 
-  it('names each seller order with a link to its order, or the short id', () => {
+  it('lists the orders of the payout from their own route and offers the statement', async () => {
+    call.mockImplementation((_method: string, path: string) =>
+      Promise.resolve(
+        path.startsWith(`commission-payouts/admin/payouts/${PAYOUT}/orders?`)
+          ? ok({
+              items: [
+                {
+                  sellerOrderId: '0190a000-0000-7000-8000-0000000000b1',
+                  orderId: ORDER,
+                  reference: 'MP-7K3D-9QXA-2',
+                  paidAt: '2026-10-20T01:00:00.000Z',
+                  parts: null,
+                  net: '20000',
+                  commissionRate: null,
+                  actions: ['open-order'],
+                },
+              ],
+              total: 1,
+              page: 1,
+              pageSize: 25,
+              paging: 'pages',
+              hasNext: false,
+              currency: 'AUD',
+              totals: {
+                sales: '0',
+                delivery: '0',
+                commission: '0',
+                refunds: '0',
+                other: '0',
+                net: '33000',
+                withoutParts: 1,
+              },
+              netted: '2000',
+              transfer: '31000',
+              counts: { all: 1, refunded: 0, other: 0 },
+              wholeCounts: { all: 1, refunded: 0, other: 0 },
+            })
+          : refuse(503, 'unavailable'),
+      ),
+    );
     mount(detail());
-    const link = screen.getByRole('link', { name: 'MP-7K3D-9QXA-2' });
+    const link = await screen.findByRole('link', { name: 'MP-7K3D-9QXA-2' });
     expect(link.getAttribute('href')).toBe(`/orders/${ORDER}`);
-    expect(link.title).toBe('0190a000-0000-7000-8000-0000000000b1');
-    expect(screen.getByText('Seller order 000000B2').closest('a')).toBeNull();
-    cleanup();
+    fireEvent.click(screen.getByRole('button', { name: 'Download statement' }));
+    expect(await screen.findByRole('dialog', { name: 'Download statement' })).toBeTruthy();
+  });
+
+  it('keeps the orders and the statement from an admin who may not see ledgers', () => {
+    mount(detail(), true, true, false);
+    expect(screen.getByText("You don't have access to the orders of this payout.")).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Download statement' })).toBeNull();
+    expect(call).not.toHaveBeenCalled();
+  });
+
+  it('shows the store without a link to an admin who may not open sellers', () => {
     mount(detail(), true, false);
-    expect(screen.getByText('MP-7K3D-9QXA-2').closest('a')).toBeNull();
     expect(screen.getByText('Cedar Lane Halal Meats').closest('a')).toBeNull();
   });
 

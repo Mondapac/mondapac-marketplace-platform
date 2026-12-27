@@ -312,6 +312,8 @@ import {
   type OrderLabelsDependencies,
 } from './application/use-cases/order-labels.use-case';
 import { OrderOfReferenceQuery } from './application/use-cases/order-of-reference.use-case';
+import { OwnOrderLabelsQuery } from './application/use-cases/own-order-labels.use-case';
+import { OwnOrderOfReferenceQuery } from './application/use-cases/own-order-of-reference.use-case';
 import { COURIER_DELIVERY_FACTS_READER } from './application/ports/courier-delivery-facts.reader';
 import {
   CourierDeliveryFactsQuery,
@@ -1605,25 +1607,36 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         changes: ReportingChangesDependencies['changes'],
       ) => new type(gate, { unitOfWork, changes }),
     })),
-    // Accounting PR 0.2: how the payouts and disputes pages name an order.
-    ...[OrderLabelsQuery, OrderOfReferenceQuery].map((type) => ({
-      provide: type,
-      inject: [USE_CASE_GATE, UNIT_OF_WORK, ORDER_LABELS_READER],
-      useFactory: (
-        gate: UseCaseGate,
-        unitOfWork: OrderLabelsDependencies['unitOfWork'],
-        labels: OrderLabelsDependencies['labels'],
-      ) => new type(gate, { unitOfWork, labels }),
-    })),
+    // Accounting PRs 0.2 and 2.4: how the payouts and disputes pages name an order.
+    ...[OrderLabelsQuery, OrderOfReferenceQuery, OwnOrderLabelsQuery, OwnOrderOfReferenceQuery].map(
+      (type) => ({
+        provide: type,
+        inject: [USE_CASE_GATE, UNIT_OF_WORK, ORDER_LABELS_READER],
+        useFactory: (
+          gate: UseCaseGate,
+          unitOfWork: OrderLabelsDependencies['unitOfWork'],
+          labels: OrderLabelsDependencies['labels'],
+        ) => new type(gate, { unitOfWork, labels }),
+      }),
+    ),
     {
       provide: ORDERING_ORDER_LABELS_FACADE,
-      inject: [OrderLabelsQuery, OrderOfReferenceQuery],
+      inject: [
+        OrderLabelsQuery,
+        OrderOfReferenceQuery,
+        OwnOrderLabelsQuery,
+        OwnOrderOfReferenceQuery,
+      ],
       useFactory: (
         labels: OrderLabelsQuery,
         ofReference: OrderOfReferenceQuery,
+        ownLabels: OwnOrderLabelsQuery,
+        ownOfReference: OwnOrderOfReferenceQuery,
       ): OrderingOrderLabelsFacade => ({
         orderLabels: (context, request) => labels.execute(context, request),
         orderOfReference: (context, request) => ofReference.execute(context, request),
+        ownOrderLabels: (context, request) => ownLabels.execute(context, request),
+        ownOrderOfReference: (context, request) => ownOfReference.execute(context, request),
       }),
     },
     // Delivery cost report phase 3: what shipping checks a courier's invoice against.

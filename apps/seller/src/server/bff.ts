@@ -487,6 +487,12 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     // An import (polled) and its CSV report (query: `kind`).
     'catalog/seller/imports/:id',
     'catalog/seller/imports/:id/report',
+    // One own payout, what each order gave it (a super list), its export and the payout's
+    // statement, both as files (commission-payouts).
+    'commission-payouts/seller/payouts/:id',
+    'commission-payouts/seller/payouts/:id/orders',
+    'commission-payouts/seller/payouts/:id/orders/export',
+    'commission-payouts/seller/payouts/:id/statement',
     // One of the shop's customers by code (query: `page`, `pageSize` of their orders).
     'customers/seller/customers/:code',
     // "You receive (est.)" of the offer page (query: `lines`; Offer page PR 4).
@@ -771,6 +777,18 @@ const QUERY_KEYS: Readonly<Record<string, Readonly<Record<string, RegExp | null>
 /** Up to 20 `variantId:priceMinor` pairs, comma separated (the API checks every value again). */
 const RECEIVE_LINES =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}:[1-9][0-9]{0,12}(,[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}:[1-9][0-9]{0,12}){0,19}$/i;
+/** The orders of one payout: the view, the search, the filters and the sort. */
+const PAYOUT_ORDER_SHAPES: Readonly<Record<string, RegExp | null>> = {
+  view: /^(all|refunded|other)$/,
+  // No shape: the API refuses what is no reference or id, and never answers every order.
+  q: null,
+  from: ISO_INSTANT,
+  to: ISO_INSTANT,
+  minAmount: /^[0-9]{1,15}$/,
+  maxAmount: /^[0-9]{1,15}$/,
+  sort: /^(paid|net|sales|commission|refunds)$/,
+  direction: /^(asc|desc)$/,
+};
 /** Per GET template with ids, the query keys passed on (same rules as {@link QUERY_KEYS}). */
 const QUERY_KEYS_WITH_ID: Readonly<Record<string, Readonly<Record<string, RegExp | null>>>> = {
   // The studio version of an own photo, for the before and after view (photo studio 1d).
@@ -783,6 +801,20 @@ const QUERY_KEYS_WITH_ID: Readonly<Record<string, Readonly<Record<string, RegExp
   },
   // "You receive (est.)" of the offer page (Offer page PR 4): up to 20 `variantId:priceMinor`.
   'pricing/seller/offers/:id/receive-estimates': { lines: RECEIVE_LINES },
+  'commission-payouts/seller/payouts/:id/orders': {
+    ...PAYOUT_ORDER_SHAPES,
+    page: PAGE_NUMBER,
+    pageSize: /^([1-9][0-9]?|100)$/,
+    paging: /^(pages|prev-next)$/,
+  },
+  'commission-payouts/seller/payouts/:id/orders/export': {
+    ...PAYOUT_ORDER_SHAPES,
+    format: /^(csv|xlsx)$/,
+    columns: /^(paid|rate|other|order-id)(,(paid|rate|other|order-id)){0,3}$/,
+    // At most 200 seller order ids, see QUERY_VALUE_MAX_FOR.
+    ids: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(,[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}){0,199}$/i,
+  },
+  'commission-payouts/seller/payouts/:id/statement': { format: /^(csv|xlsx)$/ },
 };
 /** The seller's confirmation that a certificate change withdraws its pending submission. */
 const WITHDRAW_PENDING = /^(true|false)$/;
@@ -810,6 +842,7 @@ const QUERY_VALUE_MAX_FOR: Readonly<Record<string, number>> = {
   'catalog/seller/products/export:productIds': 3700,
   // 200 ids of 36 characters and 199 commas.
   'commission-payouts/seller/payouts/export:ids': 7400,
+  'commission-payouts/seller/payouts/:id/orders/export:ids': 7400,
   'reviews/seller/export:ids': 7400,
   'ordering/seller/orders/export:ids': 3700,
   'catalog/seller/offers/export:offerIds': 3700,
@@ -831,6 +864,10 @@ const STRICT_QUERY_TARGETS: ReadonlySet<string> = new Set([
   // A bad period or day refuses: the file is never the default period when a range was asked.
   'reporting/seller/daily/export',
   'commission-payouts/seller/payouts/export',
+  // The list too: a dropped search or filter would answer every order of the payout.
+  'commission-payouts/seller/payouts/:id/orders',
+  'commission-payouts/seller/payouts/:id/orders/export',
+  'commission-payouts/seller/payouts/:id/statement',
   'promotions/seller/list/export',
 ]);
 
@@ -840,10 +877,11 @@ function strictQueryRefusal(
   path: readonly string[],
   requestUrl: string,
 ): string | null {
-  const target = path.join('/');
+  const { keys, template } = queryRules(method, path);
+  const target = template ?? path.join('/');
   if (method !== 'GET' || !STRICT_QUERY_TARGETS.has(target)) return null;
   const source = new URL(requestUrl).searchParams;
-  for (const [key, shape] of Object.entries(QUERY_KEYS[target] ?? {})) {
+  for (const [key, shape] of Object.entries(keys ?? {})) {
     const value = source.get(key);
     if (value === null) continue;
     // A repeated key refuses too: the file must match the request exactly.

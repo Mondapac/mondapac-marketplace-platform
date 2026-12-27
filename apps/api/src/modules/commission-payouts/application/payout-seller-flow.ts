@@ -191,6 +191,17 @@ export const ownView = (payout: Payout): OwnPayoutView => ({
       : null,
 });
 
+/** One payout for the page its orders are on. */
+export interface OwnPayoutDetailView extends OwnPayoutView {
+  /** The seller orders in it. */
+  readonly orderCount: number;
+}
+
+export const ownDetailView = (payout: Payout, orderCount: number): OwnPayoutDetailView => ({
+  ...ownView(payout),
+  orderCount,
+});
+
 // ---------------------------------------------------------------------------------------------
 // Money on hold
 

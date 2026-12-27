@@ -1177,6 +1177,58 @@ describe('relay allowlist for seller decisions', () => {
     },
   );
 
+  it('relays the orders of a payout and its statement, and refuses a file asked for wrongly', async () => {
+    const send = async (path: string, method = 'GET') => {
+      const upstream = vi.fn<typeof fetch>(() => Promise.resolve(new Response('{}')));
+      const response = await relay(
+        config,
+        new Request(`http://admin.localhost:3002/api/${path}`, {
+          method,
+          headers: method === 'GET' ? { host: 'admin.localhost:3002' } : sameOrigin,
+          ...(method === 'GET' ? {} : { body: '{}' }),
+        }),
+        path.split('?')[0]!.split('/'),
+        upstream,
+      );
+      return { status: response.status, url: upstream.mock.calls[0]?.[0] };
+    };
+    const payout = `commission-payouts/admin/payouts/${ID}`;
+    const orders = `${payout}/orders`;
+    expect(
+      (
+        await send(
+          `${orders}?view=refunded&q=MP-7K3D&minAmount=5000&sort=net&direction=asc&page=2&pageSize=25&paging=pages&sellerId=x`,
+        )
+      ).url,
+    ).toBe(
+      `http://api.test/${orders}?view=refunded&q=MP-7K3D&minAmount=5000&sort=net&direction=asc&page=2&pageSize=25&paging=pages`,
+    );
+    const ids = Array.from({ length: 200 }, () => ID).join(',');
+    expect((await send(`${orders}/export?format=xlsx&columns=rate,paid&ids=${ids}`)).url).toBe(
+      `http://api.test/${orders}/export?format=xlsx&columns=rate%2Cpaid&ids=${encodeURIComponent(ids)}`,
+    );
+    expect((await send(`${payout}/statement?format=csv`)).url).toBe(
+      `http://api.test/${payout}/statement?format=csv`,
+    );
+    // Neither the list nor a file answers another question than the one asked.
+    for (const bad of [
+      `${orders}?view=lost`,
+      `${orders}?q=${'x'.repeat(600)}`,
+      `${orders}/export?format=xls`,
+      `${orders}/export?columns=secret`,
+      `${orders}/export?ids=${ids},${ID}`,
+      `${orders}/export?view=lost`,
+      `${orders}/export?minAmount=1.5`,
+      `${payout}/statement?format=pdf`,
+      `${payout}/statement?format=csv&format=xlsx`,
+    ]) {
+      expect(await send(bad), bad).toEqual({ status: 400, url: undefined });
+    }
+    expect((await send(`commission-payouts/admin/payouts/nope/orders`)).status).toBe(404);
+    expect((await send(orders, 'POST')).status).toBe(404);
+    expect((await send(`${payout}/statement`, 'POST')).status).toBe(404);
+  });
+
   it('relays the GST card of a seller: its routes only, for UUIDs only', async () => {
     const base = `sellers/admin/${ID}/tax-registration`;
     const ask = (method: string, target: string) =>

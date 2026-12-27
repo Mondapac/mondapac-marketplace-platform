@@ -162,6 +162,14 @@ describe('payout list rows', () => {
     toast.dismiss();
   });
 
+  it('opens the payout from its day and from the Actions menu', async () => {
+    mount(pageOf([row(1)]));
+    const link = within(screen.getByRole('table')).getByRole('link', { name: /27 Oct/ });
+    expect(link.getAttribute('href')).toBe(`/earnings/payouts/${id(1)}`);
+    fireEvent.click(OPEN('Actions for Payout 00000001'));
+    expect(await screen.findByRole('menuitem', { name: 'Open payout' })).toBeTruthy();
+  });
+
   it('shows Created on and Updated on only when chosen, and keeps the choice per Market and account', async () => {
     mount(pageOf([row(1)]));
     expect(heads()).not.toContain('Created on');

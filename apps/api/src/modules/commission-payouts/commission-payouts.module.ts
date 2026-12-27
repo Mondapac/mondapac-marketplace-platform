@@ -109,12 +109,25 @@ import { RunPayouts } from './application/use-cases/run-payouts.use-case';
 import { ViewNextPayout } from './application/use-cases/view-next-payout.use-case';
 import { ViewPayoutFunding } from './application/use-cases/view-payout-funding.use-case';
 import { ViewPayout } from './application/use-cases/view-payout.use-case';
+import { ListPayoutOrders } from './application/use-cases/list-payout-orders.use-case';
+import { ExportPayoutOrders } from './application/use-cases/export-payout-orders.use-case';
+import { ExportPayoutStatement } from './application/use-cases/export-payout-statement.use-case';
+import { ViewOwnPayout } from './application/use-cases/view-own-payout.use-case';
+import { ListOwnPayoutOrders } from './application/use-cases/list-own-payout-orders.use-case';
+import { ExportOwnPayoutOrders } from './application/use-cases/export-own-payout-orders.use-case';
+import { ExportOwnPayoutStatement } from './application/use-cases/export-own-payout-statement.use-case';
+import { PAYOUT_ORDER_READER } from './application/ports/payout-order.reader';
+import type { PayoutOrdersDependencies } from './application/payout-orders-flow';
 import { LateBoundPaymentsPayouts } from './infrastructure/late-bound-payments-payouts';
 import {
   AdminPayoutFundingController,
   AdminPayoutsController,
   SellerPayoutsController,
 } from './presentation/payout.controller';
+import {
+  AdminPayoutOrdersController,
+  SellerPayoutOrdersController,
+} from './presentation/payout-orders.controller';
 import {
   checkBooksJob,
   checkMoneyJob,
@@ -473,6 +486,34 @@ function ownPayoutListUseCaseProvider<U>(type: OwnPayoutListUseCaseClass<U>): Fa
   };
 }
 
+type PayoutOrdersUseCaseClass<U> = new (gate: UseCaseGate, deps: PayoutOrdersDependencies) => U;
+
+const PAYOUT_ORDERS_PORTS: readonly [keyof PayoutOrdersDependencies, InjectionToken][] = [
+  ['unitOfWork', UNIT_OF_WORK],
+  ['payouts', PAYOUT_REPOSITORY],
+  ['entries', PAYOUT_ORDER_READER],
+  ['orderLabels', ORDER_LABELS],
+  ['sellerNames', SELLER_NAMES],
+  ['access', SELLER_PAYOUT_ACCESS],
+  ['sheetWriter', SHEET_WRITER],
+  ['clock', CLOCK],
+];
+
+/** The orders of one payout, their export and the statement, for admins and for the seller. */
+function payoutOrdersUseCaseProvider<U>(type: PayoutOrdersUseCaseClass<U>): FactoryProvider<U> {
+  return {
+    provide: type,
+    inject: [USE_CASE_GATE, ...PAYOUT_ORDERS_PORTS.map(([, token]) => token)],
+    useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
+      new type(
+        gate,
+        Object.fromEntries(
+          PAYOUT_ORDERS_PORTS.map(([name], index) => [name, values[index]]),
+        ) as unknown as PayoutOrdersDependencies,
+      ),
+  };
+}
+
 type DisputeListUseCaseClass<U> = new (gate: UseCaseGate, deps: AdminDisputeListDependencies) => U;
 
 /** The admin Disputes list and its export (super list 23) share one dependency object. */
@@ -691,6 +732,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     AdminPayoutsController,
     AdminPayoutFundingController,
     SellerPayoutsController,
+    AdminPayoutOrdersController,
+    SellerPayoutOrdersController,
   ],
   providers: [
     ...[
@@ -995,6 +1038,15 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     ...[ListOwnPayouts, ExportOwnPayouts].map((type) =>
       ownPayoutListUseCaseProvider(type as OwnPayoutListUseCaseClass<unknown>),
     ),
+    ...[
+      ListPayoutOrders,
+      ExportPayoutOrders,
+      ExportPayoutStatement,
+      ViewOwnPayout,
+      ListOwnPayoutOrders,
+      ExportOwnPayoutOrders,
+      ExportOwnPayoutStatement,
+    ].map((type) => payoutOrdersUseCaseProvider(type as PayoutOrdersUseCaseClass<unknown>)),
     ...[ListPayouts, ExportPayouts].map((type) =>
       payoutListUseCaseProvider(type as PayoutListUseCaseClass<unknown>),
     ),

@@ -193,6 +193,18 @@ const PHASE4_LISTS = [
     },
   },
   {
+    listKey: 'admin.commission-payouts.payout-orders',
+    viewKey: 'commission-payouts.payout.view',
+    shareKey: 'commission-payouts.saved-filter.share',
+    payload: {
+      v: 1,
+      view: 'refunded',
+      filters: { paid: 'last-30-days', minAmount: '5000' },
+      sort: 'net',
+      direction: 'desc',
+    },
+  },
+  {
     listKey: 'admin.payments.connected-accounts',
     viewKey: 'payments.connected-account.view',
     shareKey: 'payments.saved-filter.share',

@@ -129,6 +129,11 @@ import {
   type MarketLedgerReader,
 } from '../application/ports/market-ledger.reader';
 import { PrismaMarketLedgerReader } from './prisma-market-ledger.reader';
+import {
+  PAYOUT_ORDER_READER,
+  type PayoutOrderReader,
+} from '../application/ports/payout-order.reader';
+import { PrismaPayoutOrderReader } from './prisma-payout-order.reader';
 import { ConfigPayoutPolicy } from './config-payout-policy';
 import { PrismaPayoutFundingRepository } from './prisma-payout-funding.repository';
 import { PrismaPayoutCursorRepository } from './prisma-payout-cursor.repository';
@@ -309,6 +314,11 @@ export const commissionPayoutsProviders: readonly FactoryProvider[] = [
     provide: MARKET_LEDGER_READER,
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): MarketLedgerReader => new PrismaMarketLedgerReader(prisma),
+  },
+  {
+    provide: PAYOUT_ORDER_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): PayoutOrderReader => new PrismaPayoutOrderReader(prisma),
   },
   {
     provide: STORE_NAME_SEARCH,
