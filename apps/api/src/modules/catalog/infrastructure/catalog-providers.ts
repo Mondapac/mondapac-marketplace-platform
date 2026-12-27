@@ -324,7 +324,9 @@ import {
   SELLER_DRAFTS_READER,
   type SellerDraftsReader,
 } from '../application/ports/seller-drafts.reader';
+import { SELLER_OFFER_TEXTS, type SellerOfferTexts } from '../application/ports/seller-offer-texts';
 import { PrismaSellerDraftsReader } from './prisma-seller-drafts.reader';
+import { PrismaSellerOfferTexts } from './prisma-seller-offer-texts';
 import { PrismaSellersWithProductsReader } from './prisma-sellers-with-products.reader';
 import {
   CATEGORY_TREE_READER,
@@ -348,6 +350,11 @@ import {
 import { PrismaProductSellUnitFactsReader } from './prisma-product-sell-unit-facts.reader';
 import { PrismaSellUnitLabelsReader } from './prisma-sell-unit-labels.reader';
 import { PrismaOfferNamesReader } from './prisma-offer-names.reader';
+import {
+  ON_SALE_SPANS_READER,
+  type OnSaleSpansReader,
+} from '../application/ports/on-sale-spans.reader';
+import { PrismaOnSaleSpansReader } from './prisma-on-sale-spans.reader';
 import { PrismaOfferSellUnitsReader } from './prisma-offer-sell-units.reader';
 import { PrismaOfferSellUnitRepository } from './prisma-offer-sell-unit.repository';
 import {
@@ -1434,6 +1441,11 @@ export const catalogProviders: readonly Provider[] = [
     useFactory: (prisma: PrismaService): SellerDraftsReader => new PrismaSellerDraftsReader(prisma),
   },
   {
+    provide: SELLER_OFFER_TEXTS,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): SellerOfferTexts => new PrismaSellerOfferTexts(prisma),
+  },
+  {
     provide: SELLERS_WITH_PRODUCTS_READER,
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): SellersWithProductsReader =>
@@ -1485,6 +1497,11 @@ export const catalogProviders: readonly Provider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): SellUnitLabelsReader =>
       new PrismaSellUnitLabelsReader(prisma),
+  },
+  {
+    provide: ON_SALE_SPANS_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): OnSaleSpansReader => new PrismaOnSaleSpansReader(prisma),
   },
   {
     provide: OFFER_SELL_UNITS_READER,

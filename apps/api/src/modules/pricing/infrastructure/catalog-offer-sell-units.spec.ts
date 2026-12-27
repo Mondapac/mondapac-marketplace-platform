@@ -28,6 +28,7 @@ describe.each(['AU', 'ZZ'])('CatalogOfferSellUnits in market %s', (code) => {
         calls.push({ context: ctx, ids: offerIds });
         return Promise.resolve(answer);
       },
+      onSaleSpans: () => Promise.resolve(ok(new Map())),
       offerNames: () => Promise.resolve(ok(new Map())),
       sellUnitLabels: () => Promise.resolve(ok(new Map())),
       offerTaxCategories: () => Promise.resolve(ok(new Map())),

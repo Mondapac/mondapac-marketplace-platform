@@ -321,11 +321,17 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['DELETE', 'INSERT', 'SELECT', 'UPDATE'],
       columnUpdate: [],
     },
+    // DELETE here and on the other tables of a submission or a request: only for a seller of
+    // purged_sellers (triggers; data design 10.4).
+    'certification.purged_sellers': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'certification.seller_certification_submissions': {
-      table: ['INSERT', 'SELECT'],
+      table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: [],
     },
-    'certification.seller_submission_decisions': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'certification.seller_submission_decisions': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: [],
+    },
     // Migration 2 (types registry): texts and terms are insert-only (6.1 triggers); a channel is
     // only retired; a relaxation proposal only decided; platform subject keys never change.
     'certification.type_revision_texts': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
@@ -365,7 +371,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'certification.platform_subjects': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Migration 3 (seller certificate submit): files are written once and deleted with an unsent
     // draft; quotas and rate counters are counters; the draft links come and go; the submission
-    // links and the history are insert-only (triggers).
+    // links and the history are append-only (triggers).
     'certification.uploaded_documents': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     'certification.seller_draft_quotas': {
       table: ['DELETE', 'INSERT', 'SELECT', 'UPDATE'],
@@ -379,28 +385,46 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: [],
     },
-    'certification.seller_submission_documents': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'certification.seller_submission_documents': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: [],
+    },
     // The answers to a type's requirements: replaced on a draft, insert-only on a submission.
     'certification.seller_certification_draft_answers': {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: [],
     },
-    'certification.seller_submission_answers': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
-    'certification.seller_certification_history': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
-    // Migration 4 (admin review): checks, scope readings and issuer confirmations are insert-only
+    'certification.seller_submission_answers': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: [],
+    },
+    'certification.seller_certification_history': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: [],
+    },
+    // Migration 4 (admin review): checks, scope readings and issuer confirmations are append-only
     // (triggers); the two keyed indexes also get DELETE for erasure and for a removed draft file (L4).
-    'certification.submission_review_checks': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
-    'certification.submission_scope_readings': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
-    'certification.seller_issuer_confirmations': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'certification.submission_review_checks': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: [],
+    },
+    'certification.submission_scope_readings': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: [],
+    },
+    'certification.seller_issuer_confirmations': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: [],
+    },
     'certification.certificate_number_index': {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: [],
     },
     'certification.document_index': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
-    // Migration 5 (issuer requests, slice 6): a request is never deleted and its typed name never
-    // changes; only the answer columns move, once (guard trigger). The file links are insert-only.
+    // Migration 5 (issuer requests, slice 6): the typed name of a request never changes; only
+    // the answer columns move, once (guard trigger). The file links are append-only.
     'certification.issuer_requests': {
-      table: ['INSERT', 'SELECT'],
+      table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: [
         'answer_reason_code',
         'answered_at',
@@ -410,7 +434,10 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'version',
       ],
     },
-    'certification.issuer_request_documents': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'certification.issuer_request_documents': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: [],
+    },
     // Migration 7 (expiry warnings, slice 9; data design 9.1): one marker per (version, threshold), insert-only
     // (data design 3.18; reject_mutation triggers), kept.
     'certification.expiry_warnings': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
@@ -688,6 +715,8 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['changed_at', 'only_left', 'status', 'version'],
     },
+    // Append-only: written by the trigger on availability_signals.
+    'inventory.availability_changes': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'inventory.retirements': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     // docs/design/data/inventory.md section 7 (slices 4 and 5): a reservation's expiry and a line's
     // quantity and sell-unit ids never change; DELETE on reservations is for the prune job only
@@ -3414,7 +3443,9 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'version',
       ],
     },
-    'catalog.offer_history': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // DELETE only for a seller of purged_sellers (trigger; data design 10.1).
+    'catalog.offer_history': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
+    'catalog.purged_sellers': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'catalog.offer_review_checklist_ticks': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'catalog.offer_review_referrals': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Slice 2c: a held Offer edit is decided once; only the decision columns move; never deleted.
@@ -3568,6 +3599,8 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['selling', 'updated_at', 'variant_sku', 'version'],
     },
+    // Append-only: written by the trigger on offer_sell_units.
+    'catalog.offer_sell_unit_switches': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // docs/design/data/catalog.md 3.32: "Email sellers". A pair is claimed again by replacing its
     // content; the keys and the tenant never change, and rows are never deleted.
     'catalog.missing_details_emails': {

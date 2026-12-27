@@ -15,6 +15,7 @@ import type { SellerAccessOfSystem } from '../application/use-cases/seller-acces
 import type { SellerAccountSummaries } from '../application/use-cases/seller-account-summaries.use-case';
 import type { SellerAccessStates } from '../application/use-cases/seller-access-states.use-case';
 import type { SellerLastActivity } from '../application/use-cases/seller-last-activity.use-case';
+import type { SellerMemberAccounts } from '../application/use-cases/seller-member-accounts.use-case';
 import type { SellerIdsByState } from '../application/use-cases/seller-ids-by-state.use-case';
 import type {
   AccessDecisionByBasis,
@@ -57,6 +58,7 @@ export interface SellerAccessContractUseCases {
   readonly findAccessDecisionsByBasis: FindAccessDecisionsByBasis;
   readonly eraseSellerAccess: EraseSellerAccess;
   readonly sellerLastActivity: SellerLastActivity;
+  readonly sellerMemberAccounts: SellerMemberAccounts;
 }
 
 /**
@@ -190,6 +192,13 @@ export class SellerAccessContractImplementation implements SellerAccessContract 
     sellerIds: readonly Id<'Seller'>[],
   ): Promise<Result<readonly SellerLastActivityEntry[], AccessDenied | FacadeValidationFailed>> {
     return this.useCases.sellerLastActivity.execute(context, { sellerIds });
+  }
+
+  sellerMemberAccounts(
+    context: CallContext,
+    sellerId: Id<'Seller'>,
+  ): Promise<Result<readonly Id<'Account'>[], AccessDenied>> {
+    return this.useCases.sellerMemberAccounts.execute(context, { sellerId });
   }
 
   eraseSellerAccess(

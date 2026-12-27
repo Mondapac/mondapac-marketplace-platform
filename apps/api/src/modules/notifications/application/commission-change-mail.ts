@@ -17,6 +17,7 @@ function valueText(value: MarketCommissionValue, locale: string): string {
     const months = value.months === 1 ? '1 month' : `${value.months} months`;
     return `${percent(value.reductionBps, locale)} off the rate, not below ${percent(value.floorBps, locale)}, for ${months}`;
   }
+  if ('leadDays' in value) throw new Error('commission-payouts.no-mail-about-lead-days');
   return percent(value.rateBps, locale);
 }
 
@@ -30,13 +31,13 @@ const dayOf = ({ startsAt, timeZone }: CommissionAnnouncement, locale: string): 
 const timeOf = ({ timeZone }: CommissionAnnouncement): string =>
   `00:00 ${(timeZone.split('/').at(-1) ?? timeZone).replaceAll('_', ' ')} time`;
 
-/** The mail about a change; null for a better value, which is only shown in the panel. */
+/** The mail about a change; null when it is told in the panel only: a better value, and the dispute deadline. */
 export function commissionChangeMail(
   change: CommissionAnnouncement,
   to: { readonly locale: string; readonly signInPage: string | null },
   edited: EditedMailTexts,
 ): EnglishMail | null {
-  if (change.moment === 'started') return null;
+  if (change.moment === 'started' || change.setting === 'dispute-lead-days') return null;
   const about = change.setting === 'general-rate' ? 'commission-rate' : 'exclusive-commission';
   const before = valueText(change.before, to.locale);
   const day = dayOf(change, to.locale);

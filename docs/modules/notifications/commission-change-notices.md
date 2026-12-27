@@ -7,6 +7,9 @@
   `notifications.commission-change-notices` (every 15 minutes, per Market) reads it, so a lost event loses nobody.
 - **Who:** approved sellers, by pages from `APPROVED_SELLERS` of `sellers`. The general rate goes only to sellers without
   a rate of their own; the terms for exclusive customers go to all.
+- **The dispute deadline** (`dispute-lead-days`, PR 4) is told in the panel only, once a new value holds, to all approved sellers:
+  `seller.dispute-deadline-changed` with `change` (`earlier` or `later`) and the day. It never carries the number of days, from which a
+  seller could work out the bank's date. Its cancellation is not told, because nobody heard of the change.
 - **Panel notice:** `seller.commission-rate-changed` and `seller.exclusive-commission-changed`, listed to members who hold
   `commission-payouts.earnings.view`. The reason of the admin is in no notice and no mail.
 - **Mail** for `scheduled` and `cancelled` only, to the owner: `notifications.seller-commission-rate-change`,

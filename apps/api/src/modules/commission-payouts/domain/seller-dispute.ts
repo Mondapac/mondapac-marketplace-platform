@@ -29,9 +29,13 @@ const REASON_CATEGORY: ReadonlyMap<string, SellerDisputeReason> = new Map([
 export const sellerDisputeReasonOf = (reason: string): SellerDisputeReason =>
   REASON_CATEGORY.get(reason) ?? 'other';
 
-/** How a Market and a seller's zone turn the bank's date into the seller's own. */
+/** The limits of the lead days, in the Market file and in the tables too (CHECK). */
+export const MIN_DISPUTE_LEAD_DAYS = 1;
+export const MAX_DISPUTE_LEAD_DAYS = 14;
+
+/** How a dispute's lead days and a seller's zone turn the bank's date into the seller's own. */
 export interface SellerDeadlineRule {
-  /** Whole days before the bank's date (Market config `sellerDisputeLeadDays`, at least 1). */
+  /** Whole days before the bank's date: those kept with the dispute when it was first seen. */
   readonly leadDays: number;
   /** The seller's IANA zone: the deadline is the end of a day there (ADR-0005). */
   readonly zone: string;
@@ -52,21 +56,4 @@ export function sellerDisputeDeadline(
     .toZonedDateTime(rule.zone)
     .toInstant()
     .subtract({ seconds: 1 });
-}
-
-/**
- * The bank's dates whose seller deadline has passed at `now` are exactly those before this
- * instant, so a store can count them with one comparison: the start of the day `leadDays` after
- * today in the seller's zone.
- */
-export function sellerDeadlinePassedBefore(
-  now: Temporal.Instant,
-  rule: SellerDeadlineRule,
-): Temporal.Instant {
-  return now
-    .toZonedDateTimeISO(rule.zone)
-    .toPlainDate()
-    .add({ days: rule.leadDays })
-    .toZonedDateTime(rule.zone)
-    .toInstant();
 }

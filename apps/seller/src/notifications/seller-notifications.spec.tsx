@@ -181,6 +181,16 @@ describe('SellerNotifications of a commission change', () => {
       { moment: 'started', startsOn: day },
       /terms for new exclusive customers are better now$/,
     ],
+    [
+      'dispute-deadline-changed',
+      { change: 'earlier', startsOn: day },
+      /^The time to contact us about a disputed payment is shorter for disputes opened from 1 Mar 2027\. Open disputes keep the date they have$/,
+    ],
+    [
+      'dispute-deadline-changed',
+      { change: 'later', startsOn: day },
+      /disputed payment is longer .* Open disputes keep the date they have$/,
+    ],
   ] as const)('words %s, %o, and opens Earnings', async (kind, params, words) => {
     const item = notice(NEW, { kind: `seller.${kind}`, params });
     counts = [{ unread: 1, newest: item }];

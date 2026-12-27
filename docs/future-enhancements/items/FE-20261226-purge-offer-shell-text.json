@@ -2,10 +2,10 @@
   "id": "FE-20261226-purge-offer-shell-text",
   "area": "catalog",
   "title": "Delete the text a deleted Offer of a purged seller still holds",
-  "desc": "The purge of abandoned seller applications (PR 0.6b) discards the seller's drafts. The rows of discarded products and deleted Offers stay with the Offer's condition description, seller SKU, brand text and offer_history, which is append-only. They are texts a never approved applicant typed. Decide whether they are overwritten or deleted, with a guarded path like pricing.purged_sellers.",
+  "desc": "Built: the purge overwrites the SKU and the condition text of the deleted Offers and deletes their history, under the mark catalog.purged_sellers (docs/design/data/catalog.md 10.1).",
   "src": "docs/design/data/sellers.md 10.3 (seller sign-up PR 0.6b)",
   "date": "2026-12-26",
   "trig": "Before a Market switches that clean-up on (sellers.applicationRetention.purge)",
   "prio": "پایین",
-  "status": "موکول"
+  "status": "انجام‌شد"
 }

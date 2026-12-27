@@ -11,15 +11,16 @@ const orFirst = <T>(stored: readonly DatedValue<T>[], first: T): readonly DatedV
 };
 
 /**
- * The one way to read the Market's general commission rate and its rule for exclusive customers
- * (ADR-0077): the dated versions, or the Market file's values for a setting that has no version yet.
- * Once a setting has a version the file is never read for it again. Called inside an open unit; a
- * failed read throws, so the caller's unit fails and nothing is guessed.
+ * The one way to read the Market's general commission rate, its rule for exclusive customers and the
+ * lead days of a seller's dispute deadline (ADR-0077): the dated versions, or the Market file's values
+ * for a setting that has no version yet. Once a setting has a version the file is never read for it
+ * again. Called inside an open unit; a failed read throws, so the caller's unit fails and nothing is
+ * guessed.
  */
 export class MarketCommissionReader {
   constructor(
     private readonly policy: CommissionPolicy,
-    private readonly stored: Pick<MarketCommissionRepository, 'versions'>,
+    private readonly stored: Pick<MarketCommissionRepository, 'versions' | 'disputeLeadDays'>,
   ) {}
 
   /** Null when the Market has no commission settings: rates are unavailable (fail closed). */
@@ -31,6 +32,13 @@ export class MarketCommissionReader {
       generalRate: orFirst(generalRate, first.generalRateBps),
       exclusiveRule: orFirst(exclusiveRule, first.exclusiveRule),
     };
+  }
+
+  /** The lead days alone. Null when the Market has no commission settings: sellers get no deadline. */
+  async disputeLeadDays(market: MarketContext): Promise<readonly DatedValue<number>[] | null> {
+    const first = this.policy.firstValues(market);
+    if (first === null) return null;
+    return orFirst(await this.stored.disputeLeadDays(market), first.disputeLeadDays);
   }
 }
 

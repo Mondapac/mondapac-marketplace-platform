@@ -33,6 +33,7 @@ import { CustomerSignedIn } from './customer-session.dto';
 import { fail, parseStringFields } from './customer-sign-up.controller';
 import { ApiErrorBody } from './customer-sign-up.dto';
 import { RoutePopulation } from '../../../platform/call-context/route-population.decorator';
+import { splitPageLanguage } from './page-language.request';
 
 /**
  * The HTTP status of each confirmation outcome. The design names the codes (8.6 row 1); the
@@ -218,7 +219,9 @@ export class CustomerEmailVerificationController {
     if (request.is('application/json') !== 'application/json') {
       return fail(415, 'request.body-unsupported');
     }
-    const input = parseStringFields(body, ['email'] as const);
+    const page = splitPageLanguage(body);
+    if (!page.ok) return fail(400, 'validation.failed', { fields: page.fields });
+    const input = parseStringFields(page.rest, ['email'] as const);
     if (Array.isArray(input)) return fail(400, 'validation.failed', { fields: input });
     const origin = clientOriginOf(clientAddressFrom(request));
     if (origin === null) return fail(503, 'access.unavailable');
@@ -226,6 +229,7 @@ export class CustomerEmailVerificationController {
     const result = await this.requestVerification.execute(context, {
       email: (input as Readonly<Record<'email', string>>).email,
       origin,
+      language: page.language,
     });
     if (result.ok) return result.value;
     const error = result.error;

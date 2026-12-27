@@ -43,7 +43,13 @@ export function goToLinksOf(
     },
     { id: 'reviews', key: REVIEWS_VIEW_PERMISSION, href: `/reviews/moderation${q}`, count: null },
     { id: 'refunds', key: ORDERS_VIEW_PERMISSION, href: `/refunds${q}`, count: null },
-    { id: 'disputes', key: DISPUTES_VIEW_PERMISSION, href: `/disputes${q}`, count: null },
+    {
+      id: 'disputes',
+      key: DISPUTES_VIEW_PERMISSION,
+      // Every case of the seller: without a view the list opens on Needs response.
+      href: `/disputes${q}&view=all`,
+      count: null,
+    },
     { id: 'invoices', key: ORDERS_VIEW_PERMISSION, href: `/invoices${q}`, count: null },
     { id: 'shipments', key: ORDERS_VIEW_PERMISSION, href: `/shipments${q}`, count: null },
     { id: 'delivery-costs', key: ORDERS_VIEW_PERMISSION, href: `/delivery-costs${q}`, count: null },

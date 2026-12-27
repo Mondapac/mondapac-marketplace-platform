@@ -77,6 +77,15 @@ export class IdentitySellerAccess implements SellerAccessReader {
 export class IdentitySellerAccessEraser implements SellerAccessEraser {
   constructor(private readonly identity: SellerAccessContract) {}
 
+  async accountsOf(
+    context: CallContext,
+    sellerId: Id<'Seller'>,
+  ): Promise<readonly Id<'Account'>[]> {
+    const result = await this.identity.sellerMemberAccounts(context, sellerId);
+    if (!result.ok) throw refusal('sellerMemberAccounts', result.error.code);
+    return result.value;
+  }
+
   async erase(context: CallContext, sellerId: Id<'Seller'>): Promise<'done' | 'not-erasable'> {
     const result = await this.identity.eraseSellerAccess(context, sellerId);
     if (result.ok || result.error.code === 'seller.unknown') return 'done';

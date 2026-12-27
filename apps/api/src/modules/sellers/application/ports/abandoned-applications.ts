@@ -83,7 +83,7 @@ export interface DraftWork {
 }
 
 /**
- * The work on product drafts and their prices, from `catalog` and `pricing` (ADR-0071: work on a
+ * The work on product drafts, prices and certificates, from `catalog`, `pricing` and `certification` (ADR-0071: work on a
  * draft is activity). At most 100 sellers; one with nothing is absent. Throws when a module cannot
  * answer: nobody is purged on a guess.
  */
@@ -111,6 +111,9 @@ export interface SellerStandingReader {
 
 /** `identity`'s erasure of a seller that was never approved (R-9; ADR-0022). */
 export interface SellerAccessEraser {
+  /** The accounts of the seller's members; none once they are erased. Throws on a fault. */
+  accountsOf(context: CallContext, sellerId: Id<'Seller'>): Promise<readonly Id<'Account'>[]>;
+
   /** `done` also when it was erased before or `identity` does not know the seller. Throws on a fault. */
   erase(context: CallContext, sellerId: Id<'Seller'>): Promise<'done' | 'not-erasable'>;
 }

@@ -422,6 +422,16 @@ export interface SellerAccessContract {
   ): Promise<Result<readonly SellerLastActivityEntry[], AccessDenied | FacadeValidationFailed>>;
 
   /**
+   * The ids of the accounts of a seller's members, for the system actor only (sellers design 8.4): the
+   * purge of an abandoned application deletes what other modules keep under an account before
+   * `eraseSellerAccess` deletes the account. Ids only; empty for an unknown or an erased seller.
+   */
+  sellerMemberAccounts(
+    context: CallContext,
+    sellerId: Id<'Seller'>,
+  ): Promise<Result<readonly Id<'Account'>[], AccessDenied>>;
+
+  /**
    * Erases a seller that was never approved (sellers design 8.4, 14.2 and R-9; Hassan M7), for the
    * system actor only: deletes its accounts (credential, sessions, links, second factor) and its
    * invitations, and destroys their data keys and the seller's. Refused `seller-access.not-erasable`

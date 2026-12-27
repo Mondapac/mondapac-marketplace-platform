@@ -14,7 +14,7 @@ import {
   TEST_MARKET_CONFIG_DIRS,
   TEST_MARKET_IDS,
 } from '../../../../../test/support/test-config';
-import { NO_EDITED_MAIL_TEXTS } from '../../../../../test/support/mail-texts';
+import { NO_EDITED_MAIL_TEXTS, NO_MAIL_TRANSLATIONS } from '../../../../../test/support/mail-texts';
 import { createUseCaseGate } from '../../../../platform/authz/use-case-gate';
 import type { EventDelivery } from '../../../../platform/events/event-delivery';
 import { loadLocaleCatalogues } from '../../../../platform/i18n/locale-catalogues';
@@ -52,6 +52,7 @@ const composer = new CatalogueMailComposer(
   markets,
   loadLocaleCatalogues(TEST_LOCALE_CONFIG_DIRS),
   NO_EDITED_MAIL_TEXTS,
+  NO_MAIL_TRANSLATIONS,
 );
 const keys: ThrottleKeys = {
   account: (market, population, email) => Buffer.from(`${market.marketId}|${population}|${email}`),

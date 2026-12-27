@@ -102,6 +102,7 @@ import { DISPUTE_SOURCE, ORDER_PAYMENT_LOOKUP } from './application/ports/disput
 import { DISPUTE_REPOSITORY } from './application/ports/dispute.repository';
 import { ADMIN_NAMES } from './application/ports/admin-names';
 import { ORDER_LABELS } from './application/ports/order-labels';
+import { PROVIDER_MODE } from './application/ports/provider-mode';
 import { LateBoundOrderLabels } from './infrastructure/late-bound-order-labels';
 import { SELLER_NAMES, type SellerNames } from './application/ports/seller-names';
 import { DecideDispute } from './application/use-cases/decide-dispute.use-case';
@@ -126,7 +127,10 @@ import {
   SellerDisputesController,
 } from './presentation/dispute.controller';
 import { PAYOUT_TERMS_RESOLVER } from './application/payout-terms-resolver';
-import { MARKET_COMMISSION_READER } from './application/market-commission-reader';
+import {
+  MARKET_COMMISSION_READER,
+  type MarketCommissionReader,
+} from './application/market-commission-reader';
 import type { MarketCommissionDependencies } from './application/market-commission-flow';
 import {
   COMMISSION_PREVIEW_READER,
@@ -148,11 +152,7 @@ import { AdminMarketCommissionController } from './presentation/market-commissio
 import { marketCommissionStartsJob } from './presentation/jobs/market-commission-starts.job';
 import { generalRateFacade } from './infrastructure/general-rate-facade';
 import { ViewGeneralCommissionRate } from './application/use-cases/view-general-commission-rate.use-case';
-import {
-  COMMISSION_POLICY,
-  type CommissionPolicy,
-  type CommissionRewardTax,
-} from './application/ports/commission-policy';
+import { COMMISSION_POLICY, type CommissionRewardTax } from './application/ports/commission-policy';
 import { ELIGIBILITY_ANCHOR_REPOSITORY } from './application/ports/eligibility-anchor.repository';
 import { PAYOUT_HOLD_REPOSITORY } from './application/ports/payout-hold.repository';
 import { PAYOUT_TERMS_REPOSITORY } from './application/ports/payout-terms.repository';
@@ -283,7 +283,8 @@ const DISPUTE_PORTS: readonly [keyof DisputeDependencies, InjectionToken][] = [
   ['sellerNames', SELLER_NAMES],
   ['orderLabels', ORDER_LABELS],
   ['adminNames', ADMIN_NAMES],
-  ['policy', COMMISSION_POLICY],
+  ['marketCommission', MARKET_COMMISSION_READER],
+  ['providerMode', PROVIDER_MODE],
   ['access', SELLER_PAYOUT_ACCESS],
   ['outbox', OUTBOX_WRITER],
   ['securityEvents', SECURITY_EVENTS],
@@ -604,16 +605,17 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         USE_CASE_GATE,
         UNIT_OF_WORK,
         COMMISSION_PAYOUTS_WORK_QUEUE_COUNT_READER,
-        COMMISSION_POLICY,
+        MARKET_COMMISSION_READER,
         SELLER_PAYOUT_ACCESS,
       ],
       useFactory: (
         gate: UseCaseGate,
         unitOfWork: UnitOfWork,
         counts: CommissionPayoutsWorkQueueCountReader,
-        policy: CommissionPolicy,
+        marketCommission: MarketCommissionReader,
         access: SellerPayoutAccess,
-      ) => new CountSellerDisputesNeedingReply(gate, { unitOfWork, counts, policy, access }),
+      ) =>
+        new CountSellerDisputesNeedingReply(gate, { unitOfWork, counts, marketCommission, access }),
     },
     {
       provide: ViewMoneyToSellers,

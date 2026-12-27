@@ -1,6 +1,7 @@
 import { err, ok, Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketId, PendingEvent, Result } from '@mondapac/shared-kernel';
-import { LINK_PURPOSES, OneTimeLinkRequested } from './events';
+import { LINK_PURPOSES, OneTimeLinkRequested, OneTimeLinkRequestedV2 } from './events';
+import type { PageLanguage } from './page-language';
 
 export type LinkPurpose = (typeof LINK_PURPOSES)[number];
 export { LINK_PURPOSES };
@@ -62,8 +63,10 @@ export class OneTimeLink {
     readonly purpose: LinkPurpose;
     readonly now: Temporal.Instant;
     readonly notify: boolean;
+    /** The language the mail is asked in; null or absent for the Market's. */
+    readonly language?: PageLanguage | null;
   }): OneTimeLink {
-    const { id, marketId, accountId, purpose, now, notify } = input;
+    const { id, marketId, accountId, purpose, now, notify, language = null } = input;
     const link = new OneTimeLink(
       {
         id,
@@ -79,7 +82,7 @@ export class OneTimeLink {
       },
       null,
     );
-    if (notify) link.recordRequested(now);
+    if (notify) link.recordRequested(now, language);
     return link;
   }
 
@@ -106,7 +109,7 @@ export class OneTimeLink {
    * A new request for the same account and purpose (identity design 3.2, 3.7): the token, the
    * instants and the consumption are cleared, so an earlier link stops working at once.
    */
-  requestAgain(now: Temporal.Instant, notify: boolean): void {
+  requestAgain(now: Temporal.Instant, notify: boolean, language: PageLanguage | null = null): void {
     this.change({
       requestedAt: now,
       tokenHash: null,
@@ -114,7 +117,7 @@ export class OneTimeLink {
       expiresAt: null,
       consumedAt: null,
     });
-    if (notify) this.recordRequested(now);
+    if (notify) this.recordRequested(now, language);
   }
 
   /**
@@ -154,15 +157,14 @@ export class OneTimeLink {
     this.#state = Object.freeze({ ...this.#state, ...fields, version: this.#state.version + 1 });
   }
 
-  private recordRequested(now: Temporal.Instant): void {
+  private recordRequested(now: Temporal.Instant, language: PageLanguage | null): void {
     const { id, accountId, purpose, version } = this.#state;
+    const step = { aggregateId: id, aggregateVersion: version, occurredAt: now };
+    const payload = { linkId: id, accountId, purpose };
     this.#events.push(
-      OneTimeLinkRequested.record({
-        aggregateId: id,
-        aggregateVersion: version,
-        occurredAt: now,
-        payload: { linkId: id, accountId, purpose },
-      }),
+      language === null
+        ? OneTimeLinkRequested.record({ ...step, payload })
+        : OneTimeLinkRequestedV2.record({ ...step, payload: { ...payload, language } }),
     );
   }
 }

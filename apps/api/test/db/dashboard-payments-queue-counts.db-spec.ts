@@ -301,6 +301,7 @@ describe.each(TEST_MARKETS)('dashboard payments queue counts in market %s (datab
         outcome: null,
         reason: 'fraudulent',
         evidenceDueBy,
+        sellerLeadDays: 3,
         fundsWithdrawn: false,
         fundsWithdrawnAt: null,
         fundsReinstated: false,

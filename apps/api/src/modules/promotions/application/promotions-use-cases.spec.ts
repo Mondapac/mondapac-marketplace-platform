@@ -2690,7 +2690,9 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
         priceHistory: {
           daysSoldAtPrice: (_context, asks) => {
             asked.push(asks.length);
-            return Promise.resolve(days);
+            return Promise.resolve(
+              days.map((n) => (n === null ? null : { days: n, during: history.during })),
+            );
           },
         },
       };
@@ -2765,11 +2767,41 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
         expect(await ask()).toBe(false);
       });
 
+      /** Days that hold for the rule of either Market: past its window, and enough at the price. */
+      const [PAST_WINDOW, ENOUGH] = [91, 28];
+      it('asks from the start of the window, and takes off no sale that ended before it', async () => {
+        const id = await sale();
+        pass(PAST_WINDOW);
+        await make(PauseOwnPromotion).execute(seller(), { promotionId: id });
+        // The window starts after the sale ended; the unit could be bought long before both.
+        pass(PAST_WINDOW);
+        history.days = ENOUGH;
+        expect(await ask()).toBe(true);
+        const { windowDays, from } = history.windows.at(-1)!;
+        expect(from).toEqual(clock.now().subtract({ hours: windowDays * 24 }));
+      });
+
       it('still counts a sale that was paused and replaced a moment ago', async () => {
         const id = await sale();
         pass(WAS_PRICE.windowDays);
         await make(PauseOwnPromotion).execute(seller(), { promotionId: id });
         await sale();
+        expect(await ask()).toBe(false);
+      });
+
+      it('takes off no day of a sale that ended before buyers could see the product', async () => {
+        const id = await sale();
+        pass(PAST_WINDOW);
+        await make(PauseOwnPromotion).execute(seller(), { promotionId: id });
+        // Published a day later, and at the price ever since.
+        pass(1);
+        const published = clock.now();
+        history.during = [{ from: published, to: null }];
+        history.days = ENOUGH;
+        pass(ENOUGH);
+        expect(await ask()).toBe(true);
+        // On sale before the sale ended: its last days count against the price.
+        history.during = [{ from: published.subtract({ hours: 12 * 24 }), to: null }];
         expect(await ask()).toBe(false);
       });
 

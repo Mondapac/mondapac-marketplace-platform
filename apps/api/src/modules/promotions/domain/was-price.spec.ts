@@ -1,5 +1,5 @@
 import { Temporal } from '@mondapac/shared-kernel';
-import type { Id } from '@mondapac/shared-kernel';
+import type { Id, TimeSpan } from '@mondapac/shared-kernel';
 import { daysOnSaleAtMost, wasPriceEligible, type SaleRun } from './was-price';
 
 describe.each([
@@ -41,8 +41,11 @@ describe('daysOnSaleAtMost', () => {
     sellerIds: [],
     ...over,
   });
-  const days = (sales: SaleRun[], productId: Id<'Product'> | null = PRODUCT) =>
-    daysOnSaleAtMost(sales, { sellerId: SELLER, productId }, from, to);
+  const days = (
+    sales: SaleRun[],
+    productId: Id<'Product'> | null = PRODUCT,
+    during: readonly TimeSpan[] = [{ from, to: null }],
+  ) => daysOnSaleAtMost(sales, { sellerId: SELLER, productId }, during, to);
 
   it('counts the days a sale ran inside the window, a part day as a whole one', () => {
     expect(days([])).toBe(0);
@@ -51,6 +54,19 @@ describe('daysOnSaleAtMost', () => {
     expect(days([run({ endsAt: ago(6).add({ minutes: 1 }) })])).toBe(5);
     expect(days([run({ startsAt: ago(200), createdAt: ago(200), updatedAt: ago(200) })])).toBe(90);
     expect(days([run({ startsAt: to.add({ hours: 24 }) })])).toBe(0);
+  });
+
+  it('counts only the time inside the spans', () => {
+    const during = [
+      { from: ago(30), to: ago(18) },
+      { from: ago(9), to: ago(7) },
+      { from: ago(2), to: null },
+    ];
+    const long = { createdAt: ago(20), updatedAt: ago(20), startsAt: ago(20) };
+    expect(days([run(long)], PRODUCT, during)).toBe(6);
+    expect(days([run(long), run()], PRODUCT, during)).toBe(6);
+    expect(days([run({ ...long, endsAt: ago(9) })], PRODUCT, during)).toBe(2);
+    expect(days([run(long)], PRODUCT, [])).toBe(0);
   });
 
   it('counts a day with several sales once', () => {

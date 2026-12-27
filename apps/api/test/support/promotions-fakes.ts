@@ -5,7 +5,14 @@ import type {
 import { MemoryAccountSources } from './account-sources-fake';
 import { createHash } from 'node:crypto';
 import { err, ok, Temporal } from '@mondapac/shared-kernel';
-import type { CallContext, Id, MarketContext, Money, Result } from '@mondapac/shared-kernel';
+import type {
+  CallContext,
+  Id,
+  MarketContext,
+  Money,
+  Result,
+  TimeSpan,
+} from '@mondapac/shared-kernel';
 import type { ConsumedStepUp, StepUpProofConsumer, StepUpRefusal } from '../../src/platform/authz';
 import type {
   CatalogGroups,
@@ -818,11 +825,23 @@ export class FakeSellerActivity implements SellerActivity {
 
 export class FakePriceHistory implements PriceHistory {
   days: number | null = null;
+  /** When buyers could buy every unit. */
+  during: readonly TimeSpan[] = [{ from: Temporal.Instant.fromEpochMilliseconds(0), to: null }];
   /** How many asks each call held. */
   readonly asked: number[] = [];
-  daysSoldAtPrice(_context: CallContext, asks: readonly unknown[]) {
+  /** The window each call named. */
+  readonly windows: { readonly windowDays: number; readonly from: Temporal.Instant }[] = [];
+  daysSoldAtPrice(
+    _context: CallContext,
+    asks: readonly unknown[],
+    windowDays: number,
+    from: Temporal.Instant,
+  ) {
     this.asked.push(asks.length);
-    return Promise.resolve(asks.map(() => this.days));
+    this.windows.push({ windowDays, from });
+    return Promise.resolve(
+      asks.map(() => (this.days === null ? null : { days: this.days, during: this.during })),
+    );
   }
 }
 

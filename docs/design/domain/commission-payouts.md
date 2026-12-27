@@ -357,8 +357,14 @@ At the seller's slot, the worker instructs a transfer only when, in addition to 
   the outbox. The start is recorded by a job every 5 minutes (`market_commission_starts`), which switches nothing: the rate
   in force is always worked out. Who is told: `docs/modules/notifications/commission-change-notices.md`.
 - **Not offered:** turning the lower commission off, and a filter for sellers with their own rate (14).
+- **The lead days of a seller's dispute deadline (PR 4, as built):** setting `dispute-lead-days`, field `leadDays`, 1 to 14. Its field
+  is neutral (`higherIsWorse` null): it moves no money, so it waits only for the next midnight of the Market and sellers are told
+  in the panel once it holds. A dispute keeps the lead days in force when it was opened (`dispute_cases.seller_lead_days`, set on
+  the first insert), so a change never moves a date a seller was given. The page of the admin is the only place that names the
+  number: a seller who knew it could work out the bank's date. Checkout reads the two rate settings only, so a damaged row of
+  another setting never stops it; a damaged value here leaves the case without lead days, and its money is held all the same.
 - **Before the next settings use this flow:** payout terms (PR 3) need a comparison of their own for "worse for sellers" and
-  their own encoding in the step-up subject; the alert, the preview and the mail are written for these two settings. A
+  their own encoding in the step-up subject; the preview of sales and the mail are written for the two rate settings. A
   seller's own rate (PR 5) that is cleared while a rise waits must count 30 days too: until then an admin should not clear one.
 
 ## 5. Authorisation (ADR-0018, ID 5.2)
