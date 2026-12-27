@@ -329,6 +329,9 @@ describe('one member', () => {
         entries: [
           ENTRY,
           { ...ENTRY, seq: '2', orderId: null, activity: 'NEW_SHOP' },
+          { ...ENTRY, seq: '2a', orderId: null, invite: 'referrer' },
+          { ...ENTRY, seq: '2b', orderId: null, kind: 'PENDING', invite: 'friend' },
+          { ...ENTRY, seq: '2c', orderId: null, kind: 'REVERSAL', shop: true },
           {
             ...ENTRY,
             seq: '1',
@@ -361,6 +364,9 @@ describe('one member', () => {
     expect(screen.getByRole('link', { name: 'Order 00000007' })).toBeTruthy();
     for (const text of [
       'New store, ready to use',
+      'Invited a friend, ready to use',
+      'Joined by an invite, waiting',
+      'Extra points from the store, taken back',
       'Used for a coupon',
       "Given back, the reward couldn't be made",
       'Taken by an admin',
@@ -368,7 +374,7 @@ describe('one member', () => {
       expect(screen.getByText(text)).toBeTruthy();
     expect(screen.getByText('Misuse of the program, approved by Maryam')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Open the request' })).toBeTruthy();
-    expect(screen.getAllByText('+50').length).toBe(3);
+    expect(screen.getAllByText('+50').length).toBe(6);
   });
 
   it('adds the older changes under the newest', async () => {

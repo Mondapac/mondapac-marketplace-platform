@@ -46,10 +46,14 @@ export class PurchaseQuery extends UseCase<
         const parts: PurchasePart[] = [];
         for (const { id, sellerId, total, credit } of order.sellerOrders) {
           const refunds = await this.deps.refunds.listOfSellerOrder(market, id, sellerId);
+          const lines = order.lines.filter((line) => line.sellerOrderId === id);
+          const refundedLines = refunds
+            .filter((refund) => refund.state === 'succeeded')
+            .flatMap((refund) => refund.lines);
           parts.push({
             sellerOrderId: id,
             sellerId,
-            goods: paidGoodsOf(order.lines.filter((line) => line.sellerOrderId === id)),
+            goods: paidGoodsOf(lines),
             total,
             credit: credit ?? 0n,
             refundedGoods: paidGoodsRefundsOf(refunds).reduce(
@@ -57,6 +61,13 @@ export class PurchaseQuery extends UseCase<
               0n,
             ),
             refundPending: refunds.some((refund) => refund.state === 'pending'),
+            lines: lines.map((line) => ({
+              offerId: line.offerId,
+              goods: paidGoodsOf([line]),
+              refundedGoods: refundedLines
+                .filter(({ orderLineId }) => orderLineId === line.id)
+                .reduce((sum, { gross }) => sum + gross, 0n),
+            })),
           });
         }
         return ok({

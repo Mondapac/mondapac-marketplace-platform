@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import { err, minorUnitExponent, ok, Temporal } from '@mondapac/shared-kernel';
+import { err, minorUnitExponent, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, MarketContext, Result } from '@mondapac/shared-kernel';
 import { leftInMonth, monthOf, myWays, ONCE_KINDS, waysOn, type MyWay } from '../domain/activities';
 import { RewardRequested } from '../domain/events';
@@ -13,6 +13,7 @@ import {
   triedTooOften,
   type Redemption,
 } from '../domain/redemption';
+import type { ShopPointsTerms } from '../domain/shop-points';
 import { isUuid, type FieldIssue, type Reward } from '../domain/rewards';
 import { customerOf } from './caller';
 import type { NamedPlan } from './ports/buyer-plans';
@@ -20,6 +21,7 @@ import { lifeOf, writtenEnd } from './points-life-now';
 import { openForRequest, type ProgramSettings } from './ports/loyalty-policy';
 import type { RedeemDependencies, RedeemFailure } from './redemption-dependencies';
 import { reasonOf } from './run-tally';
+import { openShopPointsForRequest } from './shop-points';
 
 // The buyer's side of turning points into a reward (marketing PR 6.3). It only takes the points and
 // writes down what was promised; `make-reward.ts` makes the reward right after, as the system.
@@ -218,6 +220,11 @@ export interface MyEarning {
   readonly divisor: bigint;
   /** This buyer's rate, by the amount of the whole order: the last row that is not above it. */
   readonly rates: readonly { readonly fromMinor: bigint; readonly rate: number }[];
+  /**
+   * Of the shops asked about, those that give extra points now: `perMajor` for each major unit, on
+   * these products (null: on all the shop sells).
+   */
+  readonly shops: readonly Pick<ShopPointsTerms, 'sellerId' | 'perMajor' | 'productIds'>[];
 }
 
 /**
@@ -228,9 +235,14 @@ export interface MyEarning {
 export async function viewMyEarning(
   deps: RedeemDependencies,
   context: CallContext,
+  input: { readonly shops?: unknown } = {},
 ): Promise<Result<MyEarning, RedeemFailure>> {
   const accountId = customerOf(context);
   if (accountId === null) return err({ code: 'access.denied' });
+  const sellerIds = readShops(input.shops);
+  if (sellerIds === null) {
+    return err({ code: 'validation.failed', fields: [{ path: 'shops', code: 'format' }] });
+  }
   const { market } = context;
   if ((await openForRequest(deps, context)) === null) return err({ code: 'loyalty.disabled' });
   const read = await deps.unitOfWork.run<
@@ -250,6 +262,7 @@ export async function viewMyEarning(
   );
   if (!read.ok) return read;
   const { version, name } = read.value;
+  const shops = await shopsEarning(deps, context, sellerIds);
   const planId = await deps.plans.planNow(context, accountId);
   // Never the base rate as a guess: the buyer would be told a wrong number.
   if (planId === 'unknown') return err({ code: 'loyalty.unavailable' });
@@ -260,7 +273,46 @@ export async function viewMyEarning(
     rates: version.rows
       .filter(({ on }) => on)
       .map(({ fromMinor }) => ({ fromMinor, rate: rateFor(version, fromMinor, planId) })),
+    shops,
   });
+}
+
+/** The most shops asked about at once: a cart holds fewer. */
+const MAX_SHOPS = 50;
+
+/** The ids of a comma-separated list, or null when it is not one. */
+function readShops(raw: unknown): readonly Id<'Seller'>[] | null {
+  if (raw === undefined) return [];
+  if (typeof raw !== 'string' || raw === '') return null;
+  const parts = raw.split(',');
+  if (parts.length > MAX_SHOPS) return null;
+  const ids = parts.map((part) => parseId<'Seller'>(part));
+  return ids.every((id) => id.ok) ? [...new Set(ids.map(({ value }) => value))] : null;
+}
+
+/** The extra points these shops give now. None while they cannot be told: they are extra. */
+async function shopsEarning(
+  deps: RedeemDependencies,
+  context: CallContext,
+  sellerIds: readonly Id<'Seller'>[],
+): Promise<MyEarning['shops']> {
+  const open = sellerIds.length === 0 ? null : await openShopPointsForRequest(deps, context);
+  if (open === null) return [];
+  const { market } = context;
+  const read = await deps.unitOfWork.run<readonly ShopPointsTerms[], never>(
+    market,
+    async () => ok(await deps.shopPoints.termsAt(market, sellerIds, deps.clock.now())),
+    { readOnly: true },
+  );
+  return read.ok
+    ? read.value
+        .filter(({ perMajor, currency }) => perMajor > 0 && currency === open.settings.currency)
+        .map(({ sellerId, perMajor, productIds }) => ({
+          sellerId,
+          perMajor: Math.min(perMajor, open.settings.maxPerMajor),
+          productIds,
+        }))
+    : [];
 }
 
 export interface RedeemInput {

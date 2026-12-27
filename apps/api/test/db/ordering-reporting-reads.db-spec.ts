@@ -253,6 +253,8 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
       cancelledAt: null,
       version: 1,
       taxStrategyId: null,
+      platformRegistered: null,
+      platformRegistrationPeriodId: null,
       shipToSealed: null,
       sellerOrders: [
         {
@@ -1713,7 +1715,16 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
         accountId: paid.accountId,
         currency,
         placedAt: T0,
-        parts: [{ sellerOrderId: paid.sellerOrderId, goods, total, credit: 0n, refundedGoods: 0n }],
+        parts: [
+          {
+            sellerOrderId: paid.sellerOrderId,
+            goods,
+            total,
+            credit: 0n,
+            refundedGoods: 0n,
+            lines: [{ goods, refundedGoods: 0n }],
+          },
+        ],
       },
     });
     const partOf = async (orderId: string) => {
@@ -1725,9 +1736,14 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
     expect(await partOf(third)).toMatchObject({
       refundedGoods: (goods + 2n) / 3n,
       refundPending: false,
+      lines: [{ goods, refundedGoods: (goods + 2n) / 3n }],
     });
     const pending = (await refunded(ids.next<'Seller'>(), 1, 'pending')).orderId;
-    expect(await partOf(pending)).toMatchObject({ refundedGoods: 0n, refundPending: true });
+    expect(await partOf(pending)).toMatchObject({
+      refundedGoods: 0n,
+      refundPending: true,
+      lines: [{ refundedGoods: 0n }],
+    });
     // What came back of the delivery takes no points of the goods.
     const withDelivery = await paidOrder(ids.next<'Seller'>());
     gateway.refundAnswers = 'succeeded';

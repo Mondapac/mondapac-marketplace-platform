@@ -249,6 +249,7 @@ For every hosted Market: a `tax` section exists; strategy code registered; at le
 | `gifts-and-credit` | AG-7 | Gifts, cashback, points and referral rewards stay off |
 | `costs` | (new) GST on courier invoices and card fees, lost disputes | Net revenue stays "before GST" |
 | `accounting-method` | AG-2, AG-10, AG-15 | No real payments |
+| `seller-points` | (new, ADR-0081) the document, the shop's own sale, unused points, the day of the rate | Shops give no extra points; never holds back real payments |
 
 A topic is **open** only when its latest answer is `confirmed` and the topic is not on hold (ADR-0073, note of 27 December 2026). "Must change", withdrawn, no row and a failed read are all closed. The panel shows Waiting (no answer), Must change, On hold, Answered (open), and In use (open, and the part it opens is on). An answer never writes a rate, a status or a switch. AG-13 (categories that need care) opens nothing: it goes with the starting values of the category rule, which are loaded only after the owner's yes.
 

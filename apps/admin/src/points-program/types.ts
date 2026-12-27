@@ -5,6 +5,23 @@ export const POINTS_VIEW = 'loyalty.program.view';
 export const POINTS_PUBLISH = 'loyalty.program.publish';
 export const POINTS_PROGRAM_HREF = '/points-program';
 export const POINTS_PROGRAM_PATH = 'loyalty/admin/program';
+/** What shops pay for the extra points they give (marketing plan PR 6.8). */
+export const SHOP_POINTS_PATH = 'loyalty/admin/shop-points';
+
+/** Amounts are minor units as digits, without tax. */
+export interface ShopPointsPrice {
+  readonly version: number;
+  readonly pricePer100Minor: string;
+  readonly currency: string;
+}
+
+export interface ShopPointsPriceView extends ShopPointsPrice {
+  /** Whether shops can give extra points now. */
+  readonly open: boolean;
+  readonly maxPricePer100Minor: string;
+  /** What 100 points give a buyer at most; null: no reward gives money. */
+  readonly worthPer100Minor: string | null;
+}
 export const POINTS_TABS = ['earning', 'rewards'] as const;
 export type PointsTab = (typeof POINTS_TABS)[number];
 
