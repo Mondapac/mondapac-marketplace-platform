@@ -11,7 +11,7 @@ export const COMPLAINT_KEPT_DAYS = 730;
 
 /**
  * `offer`: marketing, a cart reminder, a review request. `awaited`: a code or a link somebody waits
- * for, and a mail to our own people. `ordinary`: the rest, such as an order mail.
+ * for, a warning about an account, and a mail to our own people. `ordinary`: the rest, such as an order mail.
  */
 export type MailNeed = 'offer' | 'awaited' | 'ordinary';
 

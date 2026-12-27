@@ -58,6 +58,8 @@ export interface MailMessage {
    * and the send resolves, so nothing is tried again.
    */
   readonly whenBlocked?: 'fail';
+  /** Only the admin's test of Amazon SES: it goes that way also while the switch is off. */
+  readonly route?: 'amazon-ses';
 }
 
 /**
@@ -85,7 +87,7 @@ export class MailSendError extends Error {
 /** What an adapter sends: the laid-out mail. */
 export interface OutgoingMail extends Pick<
   MailMessage,
-  'mail' | 'marketId' | 'family' | 'whenBlocked'
+  'mail' | 'marketId' | 'family' | 'whenBlocked' | 'route'
 > {
   readonly to: string;
   readonly from: { readonly address: string; readonly name: string };

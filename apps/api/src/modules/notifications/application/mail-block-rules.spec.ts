@@ -1,6 +1,11 @@
 import { Temporal } from '@mondapac/shared-kernel';
 import type { MailToCheck } from '../../../platform/mail/mail-blocks';
 import { stoppingBlock, type OpenMailBlock } from '../domain/mail-block';
+import {
+  MAILS,
+  mailDefinition,
+  type RegisteredMailId,
+} from '../../../platform/mail/texts/mail-registry';
 import { needOf } from './mail-delivery-flow';
 
 const NOW = Temporal.Instant.from('2027-01-10T02:00:00Z');
@@ -40,4 +45,15 @@ it('stops only offers after a complaint, however old it is', () => {
   expect(stopping(CAMPAIGN, complaint, NOW)).toBe('complaint');
   expect(stopping(REMINDER, complaint, NOW)).toBe('complaint');
   for (const mail of [ORDER, RESET, STAFF]) expect(stopping(mail, complaint, NOW)).toBeNull();
+});
+
+it('counts every warning about an account and every invitation as awaited', () => {
+  const ids = Object.keys(MAILS) as RegisteredMailId[];
+  const security = ids.filter((id) => mailDefinition(id).topic === 'security');
+  expect(security.length).toBeGreaterThan(5);
+  const invitations = ids.filter((id) => id.includes('invitation'));
+  expect(invitations.length).toBeGreaterThan(2);
+  for (const mail of [...security, ...invitations]) {
+    expect([mail, needOf({ mail, family: 'account' })]).toEqual([mail, 'awaited']);
+  }
 });

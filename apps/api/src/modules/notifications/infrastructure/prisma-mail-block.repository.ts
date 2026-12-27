@@ -111,12 +111,12 @@ export class PrismaMailBlockRepository implements MailBlockRepository {
     const tx = this.prisma.tx(market);
     const ended = {
       marketId: market.marketId,
+      // On every arm (a release is never before the event), so the index bounds the read.
+      lastEventAt: { lt: date(before.endedBefore) },
       OR: [
-        {
-          lastEventAt: { lt: date(before.endedBefore) },
-          OR: [{ reason: 'bounce' }, { releasedAt: { not: null } }],
-        },
-        { lastEventAt: { lt: date(before.complaintsBefore) } },
+        { releasedAt: { lt: date(before.endedBefore) } },
+        { releasedAt: null, reason: 'bounce' },
+        { releasedAt: null, lastEventAt: { lt: date(before.complaintsBefore) } },
       ],
     };
     const rows = await tx.notificationsMailBlock.findMany({

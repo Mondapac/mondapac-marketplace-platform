@@ -145,6 +145,16 @@ describe.each(TEST_MARKETS)('blocked mail addresses in market %s (database)', (c
     expect(await open()).toEqual([{ reason: 'bounce', lastEventAt: hours(old + 10) }]);
   });
 
+  it('remembers a release of an old complaint, so a late event of an older mail changes nothing', async () => {
+    const old = code === TEST_MARKETS[0] ? -30_000 : -40_000;
+    await record(old, { reason: 'complaint' });
+    await release(old + 100);
+    const before = { endedBefore: hours(old + 50), complaintsBefore: hours(old - 50) };
+    expect(await unit(() => blocks.purge(market, before, 100))).toBe(0);
+    expect(await record(old + 60, { reason: 'complaint', sentAt: hours(old + 1) })).toBe(false);
+    expect(await open()).toEqual([]);
+  });
+
   it.each<[string, Record<string, unknown>]>([
     ['mail_blocks_market_id_check', { market_id: 'a' }],
     ['mail_blocks_tenant_id_check', { tenant_id: '' }],

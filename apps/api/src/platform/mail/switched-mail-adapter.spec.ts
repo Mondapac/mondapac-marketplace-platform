@@ -4,7 +4,7 @@ import { NestedUnitOfWorkError } from '../unit-of-work/errors';
 import { LiveMailSendingSwitch } from './live-mail-sending-switch';
 import type { MailBlocks } from './mail-blocks';
 import { MailSendError, type OutgoingMail } from './mail-transport';
-import { SES_TEST_MAIL, SwitchedMailAdapter } from './switched-mail-adapter';
+import { SwitchedMailAdapter } from './switched-mail-adapter';
 
 // Which way a mail goes, and what an address that bounced or complained still gets (Connections PR 9).
 
@@ -25,13 +25,16 @@ describe('SwitchedMailAdapter', () => {
   let blocks: MailBlocks['stopping'];
   let live: LiveMailSendingSwitch;
   let sesError: Error | null;
+  let setUp: boolean;
   let logged: string;
   beforeEach(() => {
     went = [];
     logged = '';
     sesError = null;
+    setUp = true;
     blocks = () => Promise.resolve(null);
     live = new LiveMailSendingSwitch();
+    live.publish(AU, false);
     for (const level of ['log', 'error'] as const) {
       jest
         .spyOn(Logger.prototype, level)
@@ -48,6 +51,7 @@ describe('SwitchedMailAdapter', () => {
       },
       live,
       { stopping: (mail) => blocks(mail) },
+      setUp,
       20,
     ).send(mail);
 
@@ -73,8 +77,20 @@ describe('SwitchedMailAdapter', () => {
   });
 
   it('sends the admin’s test through Amazon SES also while the switch is off', async () => {
-    await send({ ...ORDER, mail: SES_TEST_MAIL });
+    await send({ ...ORDER, route: 'amazon-ses' });
     expect(went).toEqual(['ses']);
+    // The same mail as a test of its text has no right to that way.
+    await send({ ...ORDER, mail: 'notifications.email-sending-test' });
+    expect(went).toEqual(['ses', 'before']);
+  });
+
+  it('guesses no way while the switch could not be read, except on a server without Amazon SES', async () => {
+    live = new LiveMailSendingSwitch();
+    await expect(send(ORDER)).rejects.toMatchObject({ code: 'mail.transport-unreachable' });
+    expect(went).toEqual([]);
+    setUp = false;
+    await send(ORDER);
+    expect(went).toEqual(['before']);
   });
 
   it('leaves out a mail to a blocked address, and fails one that is marketing or asks for it', async () => {

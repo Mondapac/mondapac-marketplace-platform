@@ -45,6 +45,7 @@ What the code does: [email-sending.md](../../modules/notifications/email-sending
 
    Prove it before the key goes in the panel: one send from the sender address works, one from another address
    of the domain is denied. One key only; make the second one only to rotate.
+   Once the servers have fixed outgoing addresses, add an `aws:SourceIp` condition: a leaked key is then of no use elsewhere.
 6. **The server.** Set the values below on every API and worker node and start them. They are all set or
    none; a wrong one stops the start.
 
@@ -56,7 +57,20 @@ What the code does: [email-sending.md](../../modules/notifications/email-sending
 
 7. **Subscription.** Subscribe `https://<API host>/notifications/mail-events/ses/<Market>` to the topic, one for each
    Market. **Raw message delivery off** (a raw message carries no signature). The platform confirms it by
-   itself. Give it a dead-letter queue: encrypted, kept 4 days at most, with an alarm on its first
+   itself. Give it this delivery policy, which tries again every minute for 50 minutes (Amazon allows an hour):
+
+   ```json
+   {
+     "healthyRetryPolicy": {
+       "numRetries": 50,
+       "minDelayTarget": 60,
+       "maxDelayTarget": 60,
+       "backoffFunction": "linear"
+     }
+   }
+   ```
+
+   Give it a dead-letter queue: encrypted, kept 4 days at most, with an alarm on its first
    message, because a message holds an address. These endpoints and the queue are the only subscribers;
    never subscribe a mailbox.
 8. **The key.** Settings > Connections > Amazon SES. The test says whose key it is; it does not prove that it may
@@ -81,7 +95,8 @@ seconds (each server reads the key anew within that time), delete the old key in
 ## The keys of the marks (`MAIL_BLOCK_HMAC_KEY_K1` to `_K3`)
 
 - To rotate: add the next one, set `MAIL_BLOCK_HMAC_CURRENT_VERSION`, start every node. Keep the old one for 730 days,
-  as long as a complaint is kept.
+  as long as a complaint is kept. A release made with the old key does not hold against a late event stored with the new
+  one; release the address again.
 - **A lost or removed key drops its blocks:** those addresses get mail again, marketing too. Whoever complained can no longer be
   recognised, so stop marketing before you remove one early.
 - A leaked key lets somebody who also has the table test whether an address they know is in it. It gives
@@ -100,6 +115,19 @@ seconds (each server reads the key anew within that time), delete the old key in
 | The webhook answers 503 | The certificate or the database could not be reached, or the server is not set up | Amazon tries again by itself |
 
 A bounce rate over 5% or a complaint rate over 0.1% puts the account at risk. Set CloudWatch alarms at 4% and 0.08%.
+
+## Messages in the dead-letter queue
+
+They are lost for the platform: a message older than two hours is refused, so sending it again does nothing, and there is no
+button to block an address by hand (FE-20261227-block-address-by-hand). A complaint among them means that somebody who
+called us spam still gets marketing. So stop marketing (campaigns, cart reminders, review requests) and keep it off until those
+addresses are blocked. An admin cannot take a customer's consent away in the panel either, so today that needs a developer:
+build the entry above before the switch goes on for real. Delete the messages afterwards.
+
+## Hosting
+
+The webhook counts requests by the address of the connection. Behind a load balancer that hides it, all direct callers share
+one limit and a stranger could crowd out Amazon: check this before the first real event.
 
 ## Roll back
 

@@ -127,8 +127,34 @@ describe('SnsMailEventSource', () => {
       const url = CERTIFICATE_URL.replace(/0a0a\.pem$/, `${(0x1000 + n).toString(16)}.pem`);
       expect(await source.verify(message({}, { SigningCertURL: url }))).toBe('unavailable');
     }
-    expect(asked).toHaveLength(5);
+    expect(asked).toHaveLength(4);
     expect(await source.verify(message())).toMatchObject({ type: 'Notification' });
+  });
+
+  it('renews a key in use while it serves, also while invented addresses use up the fetches', async () => {
+    const at = (hours: number) => {
+      now = NOW.getTime() + hours * 3_600_000;
+      return source.verify(snsMessage(amazon.privateKey, new Date(now), {}, {}));
+    };
+    await at(0);
+    asked = [];
+    await at(11);
+    expect(asked).toEqual([]);
+    now += 2 * 3_600_000;
+    answer = (url) =>
+      url === CERTIFICATE_URL ? new Response(amazon.pem) : new Response('', { status: 404 });
+    for (let n = 0; n < 9; n += 1) {
+      const url = CERTIFICATE_URL.replace(/0a0a\.pem$/, `${(0x1000 + n).toString(16)}.pem`);
+      await source.verify(
+        snsMessage(amazon.privateKey, new Date(now), {}, { SigningCertURL: url }),
+      );
+    }
+    asked = [];
+    expect(await at(13)).toMatchObject({ type: 'Notification' });
+    expect(asked).toEqual([CERTIFICATE_URL]);
+    // Renewed at 13 hours, so it still serves after its first day.
+    answer = () => new Response('', { status: 500 });
+    expect(await at(25)).toMatchObject({ type: 'Notification' });
   });
 
   it('confirms a subscription at our own address, not at the one in the message', async () => {

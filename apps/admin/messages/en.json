@@ -43624,7 +43624,7 @@
       "none": "Nothing is stopped. This address gets every email.",
       "found": "Some emails to this address are stopped",
       "reason": {
-        "bounce": "Bounced on {at}. No email goes out for 180 days. Sign-in codes and password links stop for one day only.",
+        "bounce": "Bounced on {at}. No email goes out for 180 days. Codes, password links, invitations and account warnings stop for one day only.",
         "complaint": "Marked as spam on {at}. It gets no marketing, cart reminders or review requests. Other emails still go."
       },
       "release": "Send again",

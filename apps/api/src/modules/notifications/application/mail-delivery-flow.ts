@@ -13,7 +13,7 @@ import type { AuditWriter } from '../../../platform/audit/audit-writer';
 import type { MailBlocks, MailBlockReason, MailToCheck } from '../../../platform/mail/mail-blocks';
 import { MailSendError, type MailTransport } from '../../../platform/mail/mail-transport';
 import {
-  AWAITED_MAILS,
+  isAwaitedMail,
   isOfferingMail,
   mailRecipientOf,
 } from '../../../platform/mail/texts/mail-registry';
@@ -63,7 +63,7 @@ const logger = new Logger('MailDelivery');
 export const needOf = ({ mail, family }: Pick<MailToCheck, 'mail' | 'family'>): MailNeed => {
   if (isOfferingMail(mail, family)) return 'offer';
   const toStaff = ['admin', 'support'].includes(mailRecipientOf(mail));
-  return AWAITED_MAILS.has(mail) || toStaff ? 'awaited' : 'ordinary';
+  return isAwaitedMail(mail) || toStaff ? 'awaited' : 'ordinary';
 };
 
 /** `platform/mail`'s question before each mail through Amazon SES, in a short read of its own. */
@@ -261,12 +261,11 @@ export async function releaseMailBlock(
   const { marks, by } = asked.value;
   return deps.unitOfWork.run<{ readonly released: boolean }, MailBlockFailure>(market, async () => {
     const blocks = await deps.blocks.release(market, marks, by, deps.clock.now());
-    if (blocks > 0) {
-      await deps.audit.record(
-        context,
-        MailBlockReleased.entry(deps.ids.next<'MailBlock'>(), { after: { blocks } }),
-      );
-    }
+    // Also when it found nothing: the answer tells whether the address was blocked.
+    await deps.audit.record(
+      context,
+      MailBlockReleased.entry(deps.ids.next<'MailBlock'>(), { after: { blocks } }),
+    );
     return ok({ released: blocks > 0 });
   });
 }
@@ -323,6 +322,7 @@ export async function testEmailSending(
       from: deps.policy.mailSender(market),
       marketId: market.marketId,
       whenBlocked: 'fail',
+      route: 'amazon-ses',
     });
   } catch (error) {
     if (!(error instanceof MailSendError)) throw error;

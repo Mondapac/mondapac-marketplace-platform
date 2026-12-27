@@ -3,17 +3,16 @@ import { NestedUnitOfWorkError } from '../unit-of-work/errors';
 import type { LiveMailSendingSwitch } from './live-mail-sending-switch';
 import type { MailBlockReason, MailBlocks } from './mail-blocks';
 import { MailSendError, type MailAdapter, type OutgoingMail } from './mail-transport';
-import { isOfferingMail, type MailId } from './texts/mail-registry';
+import { isOfferingMail } from './texts/mail-registry';
 
 /** How long a mail waits for the look at the blocked addresses. */
 export const MAIL_BLOCKS_DEADLINE_MS = 500;
-/** The admin's test of Amazon SES: it goes that way also while the switch is off. */
-export const SES_TEST_MAIL = 'notifications.email-sending-test' satisfies MailId;
 
 /**
  * Sends each mail the way its Market chose. Off: as before the switch (`before`), nothing else is
  * asked. On: through Amazon SES, and a mail that cannot go that way fails; it never falls back to the
- * other one, so a removed key really stops the mail.
+ * other one, so a removed key really stops the mail. Not read yet, on a
+ * server that is set up for it: the mail fails and is tried again, and no way is guessed.
  *
  * A mail through Amazon SES is not sent to an address that bounced or complained. Marketing and a mail
  * with `whenBlocked: 'fail'` throw `mail.recipient-blocked`; every other one is left out and logged,
@@ -26,14 +25,21 @@ export class SwitchedMailAdapter implements MailAdapter {
   constructor(
     private readonly before: MailAdapter,
     private readonly ses: MailAdapter,
-    private readonly live: Pick<LiveMailSendingSwitch, 'isOn'>,
+    private readonly live: Pick<LiveMailSendingSwitch, 'stateOf'>,
     private readonly blocks: MailBlocks,
+    /** Whether this server is set up for Amazon SES; without it the switch cannot be on. */
+    private readonly sesSetUp: boolean,
     private readonly deadlineMs: number = MAIL_BLOCKS_DEADLINE_MS,
   ) {}
 
   async send(mail: OutgoingMail): Promise<void> {
-    if (mail.mail !== SES_TEST_MAIL && !this.live.isOn(mail.marketId)) {
-      return this.before.send(mail);
+    if (mail.route !== 'amazon-ses') {
+      const on = this.sesSetUp ? this.live.stateOf(mail.marketId) : false;
+      if (on === null) {
+        this.#logger.error({ msg: 'mail.switch-not-read', marketId: mail.marketId });
+        throw new MailSendError('mail.transport-unreachable');
+      }
+      if (!on) return this.before.send(mail);
     }
     const reason = await this.#stopping(mail);
     if (reason === null) return this.ses.send(mail);

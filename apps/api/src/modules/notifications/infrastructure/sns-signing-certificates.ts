@@ -4,6 +4,8 @@ const TIMEOUT_MS = 5_000;
 const MAX_BYTES = 16 * 1024;
 const KEPT_CERTIFICATES = 4;
 const KEPT_MS = 24 * 60 * 60 * 1000;
+/** From here on a kept key is fetched anew while it still serves. */
+const RENEWED_AFTER_MS = 12 * 60 * 60 * 1000;
 const FAILURE_KEPT_MS = 60_000;
 const FETCHES_PER_MINUTE = 5;
 const MIN_RSA_BITS = 2048;
@@ -50,13 +52,15 @@ export async function boundedAnswer(
 interface Kept {
   readonly key: KeyObject;
   readonly until: number;
+  readonly renewAt: number;
 }
 
 /**
  * The public keys Amazon SNS signs its messages with, fetched from Amazon's own address and kept for a
  * day, never past the certificate's end. The caller has checked the address. Fetches are few, whatever
  * anybody sends: five a minute, one at a time for one address, and an address that failed waits a
- * minute. A failure never takes a good key away.
+ * minute. The fifth is kept for an address that gave a good key before, and a key in use is renewed
+ * long before it ends, so invented addresses cannot take Amazon's place. A failure never takes a good key away.
  */
 export class SnsSigningCertificates {
   readonly #kept = new Map<string, Kept>();
@@ -73,12 +77,20 @@ export class SnsSigningCertificates {
   keyAt(url: string): Promise<KeyObject | null> {
     const now = this.now();
     const kept = this.#kept.get(url);
-    if (kept !== undefined && kept.until > now) return Promise.resolve(kept.key);
+    if (kept !== undefined && kept.until > now) {
+      if (kept.renewAt <= now) void this.#started(url, now);
+      return Promise.resolve(kept.key);
+    }
+    return this.#started(url, now);
+  }
+
+  #started(url: string, now: number): Promise<KeyObject | null> {
     const running = this.#running.get(url);
     if (running !== undefined) return running;
     if ((this.#failed.get(url) ?? 0) > now) return Promise.resolve(null);
     this.#fetches = this.#fetches.filter((at) => at > now - 60_000);
-    if (this.#fetches.length >= FETCHES_PER_MINUTE) return Promise.resolve(null);
+    const most = this.#kept.has(url) ? FETCHES_PER_MINUTE : FETCHES_PER_MINUTE - 1;
+    if (this.#fetches.length >= most) return Promise.resolve(null);
     this.#fetches.push(now);
     const fetched = this.#fetch(url).finally(() => this.#running.delete(url));
     this.#running.set(url, fetched);
@@ -95,7 +107,11 @@ export class SnsSigningCertificates {
       return null;
     }
     this.#kept.delete(url);
-    this.#kept.set(url, { key: read.key, until: Math.min(now + KEPT_MS, read.to) });
+    this.#kept.set(url, {
+      key: read.key,
+      until: Math.min(now + KEPT_MS, read.to),
+      renewAt: now + RENEWED_AFTER_MS,
+    });
     const [oldest] = this.#kept.keys();
     if (this.#kept.size > KEPT_CERTIFICATES && oldest !== undefined) this.#kept.delete(oldest);
     return read.key;

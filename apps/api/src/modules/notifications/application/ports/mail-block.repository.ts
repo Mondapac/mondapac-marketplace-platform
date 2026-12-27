@@ -29,7 +29,7 @@ export interface MailBlockEvent {
 
 /** What the nightly purge deletes. */
 export interface MailBlockPurge {
-  /** Bounces, and blocks an admin released, whose last event is older. */
+  /** Bounces whose last event is older, and blocks whose release is older. */
   readonly endedBefore: Temporal.Instant;
   /** Complaints nobody released whose last event is older. */
   readonly complaintsBefore: Temporal.Instant;

@@ -146,6 +146,7 @@ export class MailModule {
                 new SesMailAdapter(config.mailSes, (marketId) => sesKeyOf(connections, marketId)),
                 live,
                 blocks,
+                config.mailSes !== null,
               ),
               (message) => mailLayoutSettings(markets, message, company),
             ),

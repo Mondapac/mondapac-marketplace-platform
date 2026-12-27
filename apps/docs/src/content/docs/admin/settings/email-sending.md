@@ -53,7 +53,7 @@ Mailing an address that does not work, or somebody who called our email spam, ha
 
 | What happened | What stops | For how long |
 | --- | --- | --- |
-| The email bounced because the mailbox does not work | Every email. Sign-in codes and password links for one day only | 180 days |
+| The email bounced because the mailbox does not work | Every email. Codes, password links, invitations and warnings about an account for one day only | 180 days |
 | The person marked our email as spam | Marketing, cart reminders and review requests. Order emails still go | Until you select **Send again** |
 
 There is no list of these addresses, because we do not keep them. We keep a mark that only answers "is this address blocked?".

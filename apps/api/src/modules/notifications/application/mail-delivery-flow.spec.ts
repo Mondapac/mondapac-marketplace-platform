@@ -233,6 +233,7 @@ describe.each(['AU', 'ZZ'] as const)('the delivery of email in market %s', (code
       ['notifications.mail-block.looked-up', { blocked: false }],
       ['notifications.mail-block.looked-up', { blocked: true }],
       ['notifications.mail-block.released', { blocks: 1 }],
+      ['notifications.mail-block.released', { blocks: 0 }],
     ]);
     expect(await find(ADDRESS, by('customer'))).toMatchObject({ error: { code: 'access.denied' } });
     allowed = false;

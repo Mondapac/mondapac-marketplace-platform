@@ -6,16 +6,17 @@ what to do when something is wrong: [the runbook](../../security/runbooks/amazon
 - **Off by default.** The switch `mail-sending-ses` of a Market (settings, two-step code) goes on only when the
   server is set up and the last test of the saved key worked. API and worker follow it within 15 seconds.
 - **No way back by itself.** While it is on, a mail that cannot go through Amazon SES fails. It never takes the old way,
-  so a removed key really stops the mail. Off always works.
+  so a removed key really stops the mail. Off always works. A server that is set up for Amazon SES and could not read
+  the switch yet sends nothing (`mail.switch-not-read`) and the mail is tried again.
 - **One request a mail**, no retry, 4 seconds. An answer that does not come is `mail.transport-timeout`: the mail
-  may have been accepted, so nothing sends it twice.
+  may have been accepted, so marketing is never sent again; a job that sends an account mail may try once more.
 
 ## Who gets no mail
 
 | What Amazon told us | What stops | How long |
 | --- | --- | --- |
 | A permanent bounce | Every mail | 180 days |
-| The same, for sign-in codes, password links and mail to our own people | Those | 24 hours |
+| The same, for codes and links somebody waits for, invitations, warnings about an account and mail to our own people | Those | 24 hours |
 | A complaint (marked as spam) | Marketing, cart reminders, review requests | Until an admin releases it |
 
 - A temporary bounce and "not spam" change nothing.
@@ -36,8 +37,8 @@ could not be checked or stored (Amazon tries again). It shares the default limit
 
 `notifications.mail_blocks`: one row per Market, address and reason. **The address is not kept**, only a keyed one-way mark
 (HMAC-SHA-256 of Market and address) and the key's version, the instant, and who released it when. The application may change
-the instants and the releasing account only. The daily job `notifications.purge-mail-blocks` deletes a bounce and
-a released row 180 days after the last event, and a complaint that nobody released after 730 days. The 730 days are
+the instants and the releasing account only. The daily job `notifications.purge-mail-blocks` deletes a bounce 180
+days after the last one, a released row 180 days after the release, and a complaint that nobody released after 730 days. The 730 days are
 ours: the legal text of the Privacy page has to name them before the switch goes on. Migration
 `20261225192900_notifications_mail_blocks`.
 

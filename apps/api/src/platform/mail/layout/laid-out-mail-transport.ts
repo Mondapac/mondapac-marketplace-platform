@@ -175,6 +175,7 @@ export class LaidOutMailTransport implements MailTransport {
       marketId: message.marketId,
       family: message.family,
       ...(message.whenBlocked === undefined ? {} : { whenBlocked: message.whenBlocked }),
+      ...(message.route === undefined ? {} : { route: message.route }),
       to: message.to,
       from: message.from,
       subject: message.subject,

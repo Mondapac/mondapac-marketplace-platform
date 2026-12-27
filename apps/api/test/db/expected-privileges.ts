@@ -2705,7 +2705,8 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       columnUpdate: ['latest_at', 'previous_at', 'version'],
     },
     // Connections PR 9: an address that bounced or complained, as a one-way mark. Its last event moves
-    // on, an admin releases it, and retention deletes it (180 days; an open complaint 24 months).
+    // on, an admin releases it, and retention deletes it (180 days after the bounce or the release; an open
+    // complaint 24 months).
     'notifications.mail_blocks': {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: ['last_event_at', 'released_at', 'released_by_account_id'],

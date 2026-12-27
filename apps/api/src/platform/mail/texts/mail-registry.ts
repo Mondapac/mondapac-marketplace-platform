@@ -892,11 +892,8 @@ export const mailRecipientOf = (id: MailId): MailRecipient =>
     ? OUTSIDE_RECIPIENTS[id as keyof typeof OUTSIDE_MAILS]
     : mailDefinition(id as RegisteredMailId).recipient;
 
-/**
- * The mails that somebody asks for and waits for: a code or a link without which they cannot go on. An
- * address that bounced gets these again after a day, all others only after half a year.
- */
-export const AWAITED_MAILS: ReadonlySet<MailId> = new Set<MailId>([
+/** The mails somebody waits for: a code or a link without which they cannot go on, and an invitation. */
+const WAITED_FOR: ReadonlySet<MailId> = new Set<MailId>([
   'identity.mail.confirm-email.customer',
   'identity.mail.sign-in-code.customer',
   'identity.mail.credit-confirmation-code.customer',
@@ -907,7 +904,19 @@ export const AWAITED_MAILS: ReadonlySet<MailId> = new Set<MailId>([
   'identity.mail.reset-password.seller',
   'identity.mail.confirm-second-factor-reset.seller',
   'identity.mail.reset-password.admin',
+  'identity.mail.invitation.seller',
+  'identity.mail.staff-invitation.seller',
+  'identity.mail.invitation.agent',
 ]);
+
+/**
+ * A mail that somebody waits for, or that warns of a change to an account (every one with the topic
+ * `security`): to miss it is worse than one more bounce. An address that bounced gets these again
+ * after a day, all others only after half a year.
+ */
+export const isAwaitedMail = (id: MailId): boolean =>
+  WAITED_FOR.has(id) ||
+  (Object.hasOwn(MAILS, id) && mailDefinition(id as RegisteredMailId).topic === 'security');
 
 const OFFERING_TOPICS: readonly MailTopic[] = ['cart', 'reviews', 'offers'];
 
