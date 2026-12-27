@@ -1,8 +1,4 @@
-import {
-  courierOfFleet,
-  LiveCourierSwitches,
-  type CourierCode,
-} from '../../../platform/market-config/courier-switches';
+import { courierOfFleet, type CourierCode } from '../../../platform/market-config/courier-switches';
 import { SwitchedCarrier } from './switched-carrier';
 import { AusPostCarrier } from './auspost-carrier';
 import { DoorDashDriveCarrier } from './doordash-drive-carrier';
