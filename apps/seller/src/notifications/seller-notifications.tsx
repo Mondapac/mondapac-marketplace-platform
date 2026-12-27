@@ -11,7 +11,8 @@ import {
   type NoticeProblem,
   type NoticeTone,
 } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { ltr } from '@mondapac/ui/format';
+import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useMemo, useRef, type MouseEvent, type ReactNode } from 'react';
 import { callApi } from '../api/client.ts';
@@ -25,6 +26,8 @@ import {
   CERTIFICATE_ENDED,
   ACTIVITY_REQUEST_DECIDED,
   CERTIFICATE_EXPIRING,
+  COMMISSION_RATE_CHANGED,
+  EXCLUSIVE_COMMISSION_CHANGED,
   IMAGE_TAKEN_DOWN,
   ISSUER_REQUEST_ANSWERED,
   LOW_STOCK,
@@ -114,6 +117,14 @@ function lookOf(notice: ListedNotice): Look {
       return { icon: 'tag', tone: bad ? 'attention' : 'success', category: 'prices' };
     case ACCESS_CHANGED:
       return { icon: 'key', tone: 'neutral', category: 'account' };
+    case COMMISSION_RATE_CHANGED:
+    case EXCLUSIVE_COMMISSION_CHANGED:
+      return {
+        icon: 'wallet',
+        // Only what costs the seller more is told before it starts.
+        tone: notice.params.moment === 'scheduled' ? 'attention' : 'info',
+        category: 'earnings',
+      };
     case ACTIVITY_REQUEST_DECIDED:
       return { icon: 'store', tone: bad ? 'attention' : 'success', category: 'account' };
     case REVIEW_POSTED:
@@ -164,6 +175,9 @@ function hrefOf(notice: ListedNotice): string | null {
     case BRAND_PROPOSAL_REOPENED:
       // No brand page for sellers: their products, where the Brand field shows the proposal.
       return '/products';
+    case COMMISSION_RATE_CHANGED:
+    case EXCLUSIVE_COMMISSION_CHANGED:
+      return '/earnings';
     case ACCESS_CHANGED:
       return '/';
     case REVIEW_POSTED:
@@ -197,6 +211,7 @@ export function SellerNotifications({
   readonly seesOrders: boolean;
 }) {
   const t = useTranslations('notifications');
+  const locale = useLocale();
   const format = usePanelFormat();
   const router = useRouter();
   const chime = useMemo(panelChime, []);
@@ -239,6 +254,18 @@ export function SellerNotifications({
   function message(notice: ListedNotice): ReactNode {
     const strong = (chunks: ReactNode) => <strong className="font-semibold">{chunks}</strong>;
     const p = notice.params;
+    const percent = (bps = 0) => ltr(`${Number((bps / 100).toFixed(2))}%`, locale);
+    /** A day of the Market sent as 20270301: a calendar day, so no zone moves it. */
+    const dayOf = (day = 0) =>
+      format.dateTime(
+        Date.UTC(Math.floor(day / 10_000), (Math.floor(day / 100) % 100) - 1, day % 100),
+        {
+          day: 'numeric',
+          month: 'short',
+          year: 'numeric',
+          timeZone: 'UTC',
+        },
+      );
     // ICU select keys take no hyphen: an enum value is passed with `_` for `-`. Every enum
     // falls back to `other`, so a value this panel does not know yet still reads.
     const key = (value: string | undefined) => (value ?? 'other').replaceAll('-', '_');
@@ -287,6 +314,20 @@ export function SellerNotifications({
         return t.rich('kind.brand-proposal-decided', { strong, outcome: key(p.outcome) });
       case BRAND_PROPOSAL_REOPENED:
         return t.rich('kind.brand-proposal-reopened', { strong });
+      case COMMISSION_RATE_CHANGED:
+        return t.rich('kind.commission-rate-changed', {
+          strong,
+          moment: key(p.moment),
+          day: dayOf(p.startsOn),
+          from: percent(p.fromBps),
+          to: percent(p.toBps),
+        });
+      case EXCLUSIVE_COMMISSION_CHANGED:
+        return t.rich('kind.exclusive-commission-changed', {
+          strong,
+          moment: key(p.moment),
+          day: dayOf(p.startsOn),
+        });
       case ACCESS_CHANGED:
         return t.rich('kind.access-changed', { strong, change: key(p.change) });
       case REVIEW_POSTED:

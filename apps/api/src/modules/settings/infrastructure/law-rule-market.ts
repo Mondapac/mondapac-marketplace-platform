@@ -7,6 +7,7 @@ export function lawRuleMarketOf(markets: MarketRegistry, marketId: MarketId): La
   const { defaultCurrency: currency, timezone: timeZone, tax, sellers } = markets.get(marketId);
   const limits = tax?.invoice?.limitsMinor;
   const [startMonth, retentionDays] = [tax?.yearStartMonth, sellers?.taxEvidenceRetentionDays];
+  const taxableAmount = tax?.platformDiscountEffect;
   return {
     currency,
     timeZone,
@@ -17,6 +18,7 @@ export function lawRuleMarketOf(markets: MarketRegistry, marketId: MarketId): La
           : { requiredMinor: limits.required, buyerDetailsMinor: limits.buyerDetails },
       'tax-year': startMonth === undefined ? null : { startMonth },
       'tax-status-evidence': retentionDays === undefined ? null : { retentionDays },
+      'platform-discount-tax': taxableAmount === undefined ? null : { taxableAmount },
     },
   };
 }

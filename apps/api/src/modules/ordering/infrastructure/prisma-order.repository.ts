@@ -1,3 +1,4 @@
+import type { PlatformDiscountTax } from '../domain/discounts';
 import { money, Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketContext, MarketId } from '@mondapac/shared-kernel';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
@@ -81,6 +82,9 @@ interface OrderRow {
   readonly cancelledAt: Date | null;
   readonly version: number;
   readonly taxStrategyId: string | null;
+  readonly platformRegistered: boolean | null;
+  readonly platformRegistrationPeriodId: string | null;
+  readonly platformDiscountTax: string | null;
   readonly shipToCiphertext: string | null;
   readonly reference: string;
   readonly sellerOrders: readonly {
@@ -275,6 +279,12 @@ function toOrder(row: OrderRow): OrderState {
     cancelledAt: row.cancelledAt === null ? null : toInstant(row.cancelledAt),
     version: row.version,
     taxStrategyId: row.taxStrategyId as Id<'TaxStrategy'> | null,
+    platformRegistered: row.platformRegistered,
+    platformRegistrationPeriodId:
+      row.platformRegistrationPeriodId as Id<'TaxOwnRegistration'> | null,
+    ...(row.platformDiscountTax === null
+      ? {}
+      : { platformDiscountTax: row.platformDiscountTax as PlatformDiscountTax }),
     shipToSealed: row.shipToCiphertext,
     sellerOrders,
     lines,
@@ -434,6 +444,9 @@ export class PrismaOrderRepository implements OrderRepository {
           cancelledAt: order.cancelledAt === null ? null : toDate(order.cancelledAt),
           version: order.version,
           taxStrategyId: order.taxStrategyId,
+          platformRegistered: order.platformRegistered,
+          platformRegistrationPeriodId: order.platformRegistrationPeriodId,
+          platformDiscountTax: order.platformDiscountTax ?? null,
           shipToCiphertext: order.shipToSealed,
         },
       ],
@@ -1460,6 +1473,18 @@ export class PrismaOrderRepository implements OrderRepository {
         sellerId,
         order: { is: { status: 'confirmed', OR: placed } },
       },
+    });
+  }
+
+  countOrdersPlacedIn(
+    market: MarketContext,
+    spans: readonly { readonly from: Temporal.Instant; readonly to: Temporal.Instant }[],
+  ): Promise<number> {
+    const placed = spans.map(({ from, to }) => ({
+      createdAt: { gte: toDate(from), lt: toDate(to) },
+    }));
+    return this.prisma.tx(market).orderingOrder.count({
+      where: { marketId: market.marketId, status: 'confirmed', OR: placed },
     });
   }
 

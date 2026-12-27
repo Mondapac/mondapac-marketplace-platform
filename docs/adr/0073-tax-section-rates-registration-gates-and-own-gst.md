@@ -357,11 +357,16 @@ The tax adviser answered questions 16 and 27; the owner confirmed the answers as
 2. **It also holds** for points turned into a coupon that Mondapac pays for, and for Mondapac's part of a discount shared with
    the seller. A discount the seller pays lowers the taxable amount, as before.
 3. **Where prices exclude tax**, the tax added on top is worked out on the same amount.
-4. **One place.** `ledgerLineAmount` (`ordering`, `domain/discounts.ts`) gives what the seller is paid for a line
-   before commission; checkout taxes it and the ledger books it. `tax` still computes on the amount
-   it is given. A Market whose own adviser answers otherwise needs its own rule there before its
-   topic `platform-discounts` opens.
-5. **Placed orders keep their frozen tax**; nothing is recomputed. No real order has a discount on goods
+4. **A setting, not a constant** (owner, 2026-12-26: a change of the law must need no code). Each Market has a rule:
+   `does-not-reduce` (this answer, the first value) or `reduces`. `ordering` holds both calculations
+   (`taxableLineAmount`, `domain/discounts.ts`) and asks a port for the rule in force, only when an order has such a
+   discount. No answer is no order. `tax` still computes on the amount it is given.
+   The rule is `platform-discount-tax` of the law and tax rules (ADR-0076): an admin changes it under Settings > Tax >
+   Rules with a reason, a start and a two-step code, 72 hours ahead, whichever way it goes. It starts from
+   `tax.platformDiscountEffect` of the Market file. The topic `platform-discounts` stays the lock.
+   The seller's pay and Mondapac's commission do not depend on the rule.
+5. **Placed orders keep their frozen tax and the rule it was worked out under** (`orders.platform_discount_tax`); nothing is
+   recomputed, and a change of the rule counts for new orders only. No real order has a discount on goods
    that Mondapac paid, because the lock was never open.
 6. **Not answered, so not changed:**
    - free delivery that Mondapac pays (GST $0.00 or $0.90 on a $9.90 delivery): a delivery is still taxed on what the buyer pays;
@@ -374,3 +379,14 @@ The tax adviser answered questions 16 and 27; the owner confirmed the answers as
    confirmed only once that is answered.
 8. **A side effect.** Cashback and referral rewards count the goods without their frozen tax. For the example that base
    is now $30.00, the price without GST, and no longer $30.73. How cashback works is not changed.
+
+## Note of 27 December 2026 (PR 1.8, Mondapac's own GST status)
+1. **Decision 5.4 changes for "not registered".** The adviser answered that the GST on delivery is not zero while
+   Mondapac is unregistered (question 26), without a method. So the version's delivery rate applies in all three
+   states, as before this PR, until the method is known. This is settled before real payments start.
+2. **Decision 6.4 is built on the order.** One checkout freezes one status, one period and one version on
+   `ordering.orders`; all three are null when unknown. The commission's rate (7.3) is added by PR 3.4.
+3. **A correction asks for a reason and a two-step code, not for an evidence file.** Decision 2.7, which decision 6.1
+   names, asks for evidence as it does for a seller. This is the author's decision, not put to the owner: Mondapac holds its own registration record, and the owner made the
+   adviser's letter optional for the same page. A file can be added later without changing a recorded period.
+4. A wrong status between two others can be corrected, not removed (FE-20261227-tax-own-registration-remove-middle).

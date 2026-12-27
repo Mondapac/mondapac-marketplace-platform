@@ -1,6 +1,6 @@
 import { auditField, defineAuditAction } from '@mondapac/shared-kernel';
 import { ADMIN_ALERT_KINDS } from './definitions';
-import { LAW_RULE_NAMES } from './law-rules';
+import { LAW_RULE_NAMES, LAW_RULE_OPTIONS } from './law-rules';
 
 // The audited action of the settings module, registered at boot with
 // `registerAuditActions('settings', SETTINGS_AUDIT_ACTIONS)`. Values are allow-listed enums of
@@ -650,8 +650,14 @@ export const TaxSettingApplied = defineAuditAction({
 
 export const LAW_RULE_VERSION_TARGET = 'settings.law-rule-version';
 
-/** A rule's values in the order of its fields in `LAW_RULES`; empty: nothing applied, or unreadable. */
-const LAW_RULE_VALUES = { values: auditField.listOf(auditField.integer(), 4) };
+/**
+ * A rule's numbers and its choices, each in the order of the fields in `LAW_RULES`; both empty: nothing
+ * applied, or unreadable.
+ */
+const LAW_RULE_VALUES = {
+  values: auditField.listOf(auditField.integer(), 4),
+  choices: auditField.listOf(auditField.enumOf(LAW_RULE_OPTIONS), 4),
+};
 const LAW_RULE_APPROVED = {
   rule: auditField.enumOf(LAW_RULE_NAMES),
   decision: auditField.enumOf(['single-admin'] as const),

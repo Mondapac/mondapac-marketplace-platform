@@ -1,7 +1,7 @@
 import { useLocale, useTranslations } from 'next-intl';
 import { isolate } from '@mondapac/ui/format';
-import { dateFormat } from '../shared/intl.ts';
 import type { AdviserAnswer } from './answers-types.ts';
+import { marketDay } from './rates.ts';
 
 /** Refusals whose words in `tax.error` speak of the tax rates. */
 const OWN_WORDS: ReadonlySet<string> = new Set(['invalid', 'changed']);
@@ -12,13 +12,7 @@ export function useAnswerWords() {
   const errors = useTranslations('tax.error');
   const locale = useLocale();
   /** A day of the Market, such as the one on a letter. */
-  const dayText = (day: string): string =>
-    dateFormat(locale, {
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-      timeZone: 'UTC',
-    }).format(new Date(`${day}T00:00:00Z`));
+  const dayText = (day: string): string => marketDay(day, locale);
   return {
     dayText,
     letterLabel: ({ answeredOn, adviserName }: AdviserAnswer): string =>
