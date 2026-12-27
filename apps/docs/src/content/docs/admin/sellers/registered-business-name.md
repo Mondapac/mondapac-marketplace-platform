@@ -34,7 +34,7 @@ The register can tell Mondapac to delete data that it withdraws. Then:
 
 1. If the seller is approved, ask them for their business name first and keep it with the case.
 2. Open the seller and go to **Name from the register**. You see this part only while such a name is stored.
-3. Select **Delete the registered name**, type the name and confirm.
+3. Select **Delete the registered name** and confirm. If the page knows the name, you type it first.
 4. If an application was waiting, tell the seller to enter a name and send it again. Mondapac doesn't email them about it.
 
 What happens:

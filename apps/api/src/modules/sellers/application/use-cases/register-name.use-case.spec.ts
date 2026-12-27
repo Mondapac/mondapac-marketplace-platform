@@ -508,6 +508,32 @@ describe.each(['AU', 'ZZ'] as const)('the registered name in %s', (code) => {
       expect(t.state().draft.businessName).toBeNull();
     });
 
+    it('keeps a refusal a reviewer was told while the same number is saved again', async () => {
+      const t = setUp(code);
+      t.answers.set(t.number, { outcome: 'unavailable' });
+      await t.saveNumber(t.number);
+      t.answers.set(t.number, active(NAME));
+      t.clock.advance(Temporal.Duration.from({ hours: 1 }));
+      const [key] = [...t.registerChecks.rows.keys()];
+      const ask = t.fake.lookup.bind(t.fake);
+      const lookup = jest.spyOn(t.fake, 'lookup').mockImplementationOnce(async (request) => {
+        const at = t.clock.now().add({ seconds: 1 });
+        t.registerChecks.rows.set(key!, {
+          ...t.registerChecks.rows.get(key!)!,
+          outcome: 'cancelled',
+          definiteNegativeAt: at,
+          checkedAt: at,
+        });
+        return ask(request);
+      });
+      expect(await t.saveNumber(t.number)).toMatchObject({
+        ok: true,
+        value: { registerResult: 'could-not-be-checked', registerName: null },
+      });
+      expect(lookup).toHaveBeenCalledTimes(1);
+      expect(t.registerChecks.rows.get(key!)).toMatchObject({ outcome: 'cancelled' });
+    });
+
     it('lets the seller go on when the register is down; its earlier answer stays', async () => {
       const t = setUp(code);
       await shownThen(t);
