@@ -287,7 +287,7 @@ async function load(
     settings: {
       enabled: free.enabled,
       mode: free.mode,
-      waitingFor: platformDiscountsWait(policy),
+      waitingFor: platformDiscountsWait(policy, 'platform-free-delivery'),
       currency: policy.currency,
       defaultMinor,
       version: free.version,

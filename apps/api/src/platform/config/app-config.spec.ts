@@ -49,10 +49,15 @@ describe('loadAppConfig', () => {
       databasePoolMax: 10,
       rateLimitStore: { store: 'postgres' },
       mailCatcherUrl: null,
+      mapboxSearchToken: null,
+      mailSes: null,
       objectStore: null,
       keyWrapper: { driver: 'local' },
+      connectionKeyWrapper: { driver: 'none' },
       malwareScanner: null,
       stripeSecretKey: null,
+      stripeAccountId: null,
+      stripePublishableKey: null,
       stripePaymentMethodConfiguration: null,
       stripeWebhookSecrets: {},
       stripeConnectWebhookSecrets: {},
@@ -752,6 +757,27 @@ describe('loadAppConfig', () => {
     });
   });
 
+  it('takes one Mapbox token for the address search, and never quotes a wrong one', () => {
+    const load = (value?: string) =>
+      loadAppConfig({
+        HOSTED_MARKETS: 'AU',
+        ...(value !== undefined && { MAPBOX_SEARCH_TOKEN: value }),
+      });
+    const token = `sk.${'t'.repeat(30)}`;
+    expect(load(` ${token} `).mapboxSearchToken).toBe(token);
+    expect([load().mapboxSearchToken, load('').mapboxSearchToken]).toEqual([null, null]);
+    for (const wrong of ['tk.canary-canary-canary-canary', 'pk.canary', `${token} canary`]) {
+      let message = '';
+      try {
+        load(wrong);
+      } catch (error) {
+        message = String(error);
+      }
+      expect(message).toContain('MAPBOX_SEARCH_TOKEN');
+      expect(message).not.toMatch(/canary|ttt/);
+    }
+  });
+
   describe('the business register access key (per Market)', () => {
     const GUID = '0a1b2c3d-1111-2222-3333-0123456789ab';
 
@@ -1015,6 +1041,46 @@ describe('loadAppConfig', () => {
     });
   });
 
+  describe('Amazon SES', () => {
+    const KEY = Buffer.alloc(32, 7).toString('base64');
+    const SES = {
+      HOSTED_MARKETS: 'AU',
+      MAIL_SES_EVENTS_TOPIC_ARN: 'arn:aws:sns:ap-southeast-2:111122223333:mail-events',
+      MAIL_SES_CONFIGURATION_SET: 'mondapac',
+      MAIL_BLOCK_HMAC_KEY_K1: KEY,
+    };
+
+    it('takes the account and the region from the topic', () => {
+      expect(loadAppConfig(SES).mailSes).toEqual({
+        region: 'ap-southeast-2',
+        accountId: '111122223333',
+        eventsTopicArn: SES.MAIL_SES_EVENTS_TOPIC_ARN,
+        configurationSet: 'mondapac',
+        blockKeys: { keys: { 1: KEY }, currentVersion: 1 },
+      });
+    });
+
+    it.each(['MAIL_SES_EVENTS_TOPIC_ARN', 'MAIL_SES_CONFIGURATION_SET', 'MAIL_BLOCK_HMAC_KEY_K1'])(
+      'refuses the others without %s',
+      (name) => {
+        expect(() => loadAppConfig({ ...SES, [name]: undefined })).toThrow(
+          /set all of them or none/,
+        );
+      },
+    );
+
+    it.each([
+      ['MAIL_SES_EVENTS_TOPIC_ARN', 'arn:aws:sns:us-east-1:111122223333:mail-events'],
+      ['MAIL_SES_EVENTS_TOPIC_ARN', 'arn:aws:sqs:ap-southeast-2:111122223333:mail-events'],
+      ['MAIL_SES_CONFIGURATION_SET', 'a b'],
+      ['MAIL_BLOCK_HMAC_KEY_K1', 'dev-only-replace-me-0123456789abcdef'],
+      ['MAIL_BLOCK_HMAC_KEY_K1', Buffer.alloc(31, 7).toString('base64')],
+      ['MAIL_BLOCK_HMAC_CURRENT_VERSION', '2'],
+    ])('refuses %s=%s', (name, value) => {
+      expect(() => loadAppConfig({ ...SES, [name]: value })).toThrow(new RegExp(name));
+    });
+  });
+
   it('takes the local mail catcher from MAIL_CATCHER_URL (identity design 9)', () => {
     expect(
       loadAppConfig({ HOSTED_MARKETS: 'AU', MAIL_CATCHER_URL: 'http://localhost:8025' })
@@ -1041,6 +1107,23 @@ describe('loadAppConfig', () => {
       expect(() =>
         loadAppConfig({ HOSTED_MARKETS: 'AU', STRIPE_PAYMENT_METHOD_CONFIGURATION: value }),
       ).toThrow(/STRIPE_PAYMENT_METHOD_CONFIGURATION/);
+    }
+  });
+
+  it("takes the platform's Stripe account and a test-mode publishable key, and nothing else", () => {
+    const config = loadAppConfig({
+      ...{ HOSTED_MARKETS: 'AU', STRIPE_ACCOUNT_ID: 'acct_spec0123456789' },
+      STRIPE_TEST_PUBLISHABLE_KEY: 'pk_test_spec0123456789',
+    });
+    expect(config.stripeAccountId).toBe('acct_spec0123456789');
+    expect(config.stripePublishableKey).toBe('pk_test_spec0123456789');
+    for (const [name, value] of [
+      ['STRIPE_ACCOUNT_ID', 'acct_'],
+      ['STRIPE_ACCOUNT_ID', 'spec0123456789'],
+      ['STRIPE_TEST_PUBLISHABLE_KEY', 'pk_live_spec0123456789'],
+      ['STRIPE_TEST_PUBLISHABLE_KEY', 'sk_test_spec0123456789'],
+    ] as const) {
+      expect(() => loadAppConfig({ HOSTED_MARKETS: 'AU', [name]: value })).toThrow(name);
     }
   });
 
@@ -1448,6 +1531,63 @@ describe('loadAppConfig', () => {
       ],
       [
         { SUBJECT_KEY_WRAPPER: 'kms', SUBJECT_KEY_KMS_KEY_ARN: arn, AWS_ACCESS_KEY_ID: 'AKIA' },
+        'AWS_ACCESS_KEY_ID: must be unset',
+      ],
+    ])('refuses to start with %p', (env, message) => {
+      expect(() => loadAppConfig({ HOSTED_MARKETS: 'AU', ...env })).toThrow(message);
+    });
+  });
+
+  describe('connection key wrapper (ADR-0080 decision 3)', () => {
+    const arn = 'arn:aws:kms:ap-southeast-2:111122223333:key/1234abcd-12ab-34cd-56ef-1234567890ab';
+    const other =
+      'arn:aws:kms:ap-southeast-2:111122223333:key/0000abcd-12ab-34cd-56ef-1234567890ab';
+
+    it.each([
+      [{}, { driver: 'none' }],
+      [
+        { CONNECTION_KEY_WRAPPER: 'file', CONNECTION_KEY_FILE: '/keys/connection-key.txt' },
+        { driver: 'file', path: '/keys/connection-key.txt' },
+      ],
+      [
+        { CONNECTION_KEY_WRAPPER: 'kms', CONNECTION_KEY_KMS_KEY_ARN: arn },
+        { driver: 'kms', keyArn: arn, region: 'ap-southeast-2' },
+      ],
+    ])('reads %p', (env, expected) => {
+      expect(loadAppConfig({ HOSTED_MARKETS: 'AU', ...env }).connectionKeyWrapper).toEqual(
+        expected,
+      );
+    });
+
+    it.each([
+      [{ CONNECTION_KEY_WRAPPER: 'file' }, 'CONNECTION_KEY_FILE'],
+      [{ CONNECTION_KEY_FILE: '/keys/connection-key.txt' }, 'CONNECTION_KEY_FILE'],
+      [{ CONNECTION_KEY_WRAPPER: 'kms' }, 'CONNECTION_KEY_KMS_KEY_ARN'],
+      [{ CONNECTION_KEY_KMS_KEY_ARN: arn }, 'CONNECTION_KEY_KMS_KEY_ARN'],
+      [
+        {
+          CONNECTION_KEY_WRAPPER: 'kms',
+          CONNECTION_KEY_KMS_KEY_ARN: 'arn:aws:kms:ap-southeast-2:111122223333:alias/connections',
+        },
+        'not an alias',
+      ],
+      [{ CONNECTION_KEY_WRAPPER: 'vault' }, 'CONNECTION_KEY_WRAPPER'],
+      // The buyers' data and the services' keys never share one key.
+      [
+        {
+          SUBJECT_KEY_WRAPPER: 'kms',
+          SUBJECT_KEY_KMS_KEY_ARN: arn,
+          CONNECTION_KEY_WRAPPER: 'kms',
+          CONNECTION_KEY_KMS_KEY_ARN: arn,
+        },
+        'CONNECTION_KEY_KMS_KEY_ARN',
+      ],
+      [
+        {
+          CONNECTION_KEY_WRAPPER: 'kms',
+          CONNECTION_KEY_KMS_KEY_ARN: other,
+          AWS_ACCESS_KEY_ID: 'AKIA',
+        },
         'AWS_ACCESS_KEY_ID: must be unset',
       ],
     ])('refuses to start with %p', (env, message) => {

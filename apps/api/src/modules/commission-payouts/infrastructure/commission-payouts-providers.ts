@@ -141,6 +141,8 @@ import { PrismaPayoutFundingRepository } from './prisma-payout-funding.repositor
 import { PrismaPayoutCursorRepository } from './prisma-payout-cursor.repository';
 import { PrismaPayoutRepository } from './prisma-payout.repository';
 import { SellersSellerPayoutAccess } from './sellers-seller-payout-access';
+import { CONNECTIONS, type Connections } from '../../../platform/connections/connections';
+import { stripeKeysFrom } from '../../../platform/stripe/stripe-keys';
 import { IdentitySellersPayoutPrerequisites } from './identity-sellers-payout-prerequisites';
 import { isLiveStripeKey } from './live-stripe-key';
 import {
@@ -151,8 +153,6 @@ import {
   SELLER_BUSINESS_RECHECK,
   type SellerBusinessRecheckReader,
 } from '../../sellers/contracts/seller-business-recheck.contract';
-import { APP_CONFIG } from '../../../platform/config/config.module';
-import type { AppConfig } from '../../../platform/config/app-config';
 import { PrismaDisputeRepository } from './prisma-dispute.repository';
 import { SellersSellerNames } from './sellers-seller-names';
 import {
@@ -404,25 +404,28 @@ export const commissionPayoutsProviders: readonly FactoryProvider[] = [
     inject: [
       SELLER_OWNER_SECOND_FACTOR,
       SELLER_BUSINESS_RECHECK,
-      APP_CONFIG,
+      CONNECTIONS,
       OWN_TAX_STATUS_FACADE,
     ],
     // Mondapac's own tax status, then the owner's second factor, then the business number: all three.
     useFactory: (
       owners: SellerOwnerSecondFactorReader,
       businesses: SellerBusinessRecheckReader,
-      config: AppConfig,
+      connections: Connections,
       tax: OwnTaxStatusFacade,
     ): PayoutPrerequisites => {
-      const live = isLiveStripeKey(config.stripeSecretKey);
+      const { secretKey } = stripeKeysFrom(connections);
+      const live = () => isLiveStripeKey(secretKey());
       const seller = new IdentitySellersPayoutPrerequisites(owners, businesses, live);
       return new OwnTaxStatusPrerequisite(live, tax, seller);
     },
   },
   {
     provide: PROVIDER_MODE,
-    inject: [APP_CONFIG],
-    useFactory: (config: AppConfig): ProviderMode =>
-      isLiveStripeKey(config.stripeSecretKey) ? 'live' : 'test',
+    inject: [CONNECTIONS],
+    useFactory: (connections: Connections): (() => ProviderMode) => {
+      const { secretKey } = stripeKeysFrom(connections);
+      return () => (isLiveStripeKey(secretKey()) ? 'live' : 'test');
+    },
   },
 ];

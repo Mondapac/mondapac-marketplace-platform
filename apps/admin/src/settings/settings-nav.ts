@@ -48,6 +48,10 @@ import {
   REFUND_LIMITS_VIEW_PERMISSION,
 } from '../refund-limits/types.ts';
 import {
+  PAYMENT_WINDOW_MANAGE_PERMISSION,
+  PAYMENT_WINDOW_VIEW_PERMISSION,
+} from '../payment-window/types.ts';
+import {
   SHIP_TO_RETENTION_MANAGE_PERMISSION,
   SHIP_TO_RETENTION_VIEW_PERMISSION,
 } from '../ship-to-retention/types.ts';
@@ -120,6 +124,12 @@ import {
 } from '../mail-texts/types.ts';
 import { SEO_EDIT_PERMISSION, SEO_VIEW_PERMISSION } from '../seo/types.ts';
 import { SUPPORT_MANAGE_PERMISSION, SUPPORT_VIEW_PERMISSION } from './types.ts';
+import {
+  CONNECTIONS_HREF,
+  CONNECTIONS_MANAGE_PERMISSION,
+  CONNECTIONS_VIEW_PERMISSION,
+} from '../connections/types.ts';
+import { EMAIL_SENDING_CODE, EMAIL_SENDING_HREF } from '../email-sending/types.ts';
 import {
   BUSINESS_DETAILS_HREF,
   BUSINESS_DETAILS_MANAGE_PERMISSION,
@@ -239,6 +249,15 @@ export const settingsGroups: readonly SettingsGroup[] = [
         href: '/settings/order-acceptance',
         view: [ORDER_ACCEPTANCE_VIEW_PERMISSION],
         manage: [ORDER_ACCEPTANCE_MANAGE_PERMISSION],
+      },
+      {
+        id: 'payment-window',
+        labelKey: 'settings.hub.link.payment-window',
+        descriptionKey: 'settings.hub.about.payment-window',
+        keywordsKey: 'settings.hub.words.payment-window',
+        href: '/settings/payment-window',
+        view: [PAYMENT_WINDOW_VIEW_PERMISSION],
+        manage: [PAYMENT_WINDOW_MANAGE_PERMISSION],
       },
       {
         id: 'order-alerts',
@@ -581,6 +600,31 @@ export const settingsGroups: readonly SettingsGroup[] = [
     ],
   },
   {
+    id: 'integrations',
+    labelKey: 'settings.hub.group.integrations',
+    icon: 'link',
+    links: [
+      {
+        id: 'connections',
+        labelKey: 'settings.hub.link.connections',
+        descriptionKey: 'settings.hub.about.connections',
+        keywordsKey: 'settings.hub.words.connections',
+        href: CONNECTIONS_HREF,
+        view: [CONNECTIONS_VIEW_PERMISSION],
+        manage: [CONNECTIONS_MANAGE_PERMISSION],
+      },
+      {
+        id: 'email-sending',
+        labelKey: 'settings.hub.link.email-sending',
+        descriptionKey: 'settings.hub.about.email-sending',
+        keywordsKey: 'settings.hub.words.email-sending',
+        href: EMAIL_SENDING_HREF,
+        view: [CONNECTIONS_VIEW_PERMISSION],
+        manage: [CONNECTIONS_MANAGE_PERMISSION],
+      },
+    ],
+  },
+  {
     id: 'privacy',
     labelKey: 'settings.hub.group.privacy',
     icon: 'shield-check',
@@ -719,6 +763,18 @@ export const settingEntries: readonly PaletteSettingSpec[] = [
     pageId: 'buyer-sign-in',
     labelKey: 'palette.setting.buyer-sign-in-facebook',
     keywordsKey: 'palette.setting.buyer-sign-in-facebook-words',
+  },
+  {
+    id: 'seller-register-lookup',
+    pageId: 'seller-sign-up',
+    labelKey: 'palette.setting.seller-register-lookup',
+    keywordsKey: 'palette.setting.seller-register-lookup-words',
+  },
+  {
+    id: EMAIL_SENDING_CODE,
+    pageId: 'email-sending',
+    labelKey: 'palette.setting.mail-sending-ses',
+    keywordsKey: 'palette.setting.mail-sending-ses-words',
   },
   {
     id: 'support-email',

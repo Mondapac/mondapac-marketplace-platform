@@ -1,4 +1,19 @@
 import type { FactoryProvider } from '@nestjs/common';
+import type { IdGenerator, MarketContext } from '@mondapac/shared-kernel';
+import { AUDIT_WRITER, type AuditWriter } from '../../../platform/audit/audit-writer';
+import { STEP_UP_CONSUMER, type StepUpProofConsumer } from '../../../platform/authz';
+import { limitAdminNames } from '../../../platform/dated-limits';
+import { ID_GENERATOR } from '../../../platform/ids/ids.module';
+import { minimumOrderLimitEntry } from '../application/minimum-order-limit-audit';
+import {
+  MINIMUM_ORDER_LIMIT_ADMIN,
+  type MinimumOrderLimitDependencies,
+} from '../application/ports/minimum-order-limit-admin';
+import {
+  SELLERS_MINIMUM_ORDER_LIMIT_CANCEL_STEP_UP,
+  SELLERS_MINIMUM_ORDER_LIMIT_CHANGE_STEP_UP,
+} from '../contracts/step-up';
+import { MINIMUM_ORDER_LIMITS } from '../domain/minimum-order';
 import { DRAFTING_SWITCH, type DraftingSwitch } from '../application/ports/drafting-switch';
 import {
   SERVICE_AREA_SET_LOCK,
@@ -41,6 +56,8 @@ import {
 } from '../../../platform/market-config/seller-sign-up-switch';
 import type { AppConfig } from '../../../platform/config/app-config';
 import { APP_CONFIG } from '../../../platform/config/config.module';
+import { LiveBusinessRegisterSwitch } from '../../../platform/market-config/business-register-switch';
+import { CONNECTIONS, type Connections } from '../../../platform/connections/connections';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import {
   SERVICE_AREA_READER,
@@ -366,7 +383,11 @@ import { PrismaRegisterCheckRepository } from './prisma-register-check.repositor
 import { PrismaReviewCheckRepository } from './prisma-review-check.repository';
 import { PrismaIdentifierClaimRepository } from './prisma-identifier-claim.repository';
 import { PrismaAdminFlagRepository } from './prisma-admin-flag.repository';
-import { MarketConfigMinimumOrderPolicy } from './market-config-minimum-order-policy';
+import {
+  minimumOrderLimitRepository,
+  minimumOrderMaxOfFile,
+  StoredMinimumOrderPolicy,
+} from './stored-minimum-order-policy';
 import { PrismaSellingFactsRepository } from './prisma-selling-facts.repository';
 import { PrismaStoreProfileRepository } from './prisma-store-profile.repository';
 import { prismaStoreNameScanSourceProvider } from './prisma-blocked-content-scan';
@@ -793,22 +814,30 @@ export const sellerProviders: readonly FactoryProvider[] = [
     // The start-up check of design 4.2 (Hassan L3): a hosted Market naming a register adapter this
     // environment does not have throws here, so the Region Stack does not start.
     provide: REGISTER_LOOKUP_POLICY,
-    inject: [MarketRegistry, APP_CONFIG],
-    useFactory: (markets: MarketRegistry, config: AppConfig): RegisterLookupPolicy =>
-      new MarketConfigRegisterLookupPolicy(
-        markets,
-        availableRegisterAdapterCodes(config),
-        registerAccessKeyed(config),
-      ),
+    inject: [MarketRegistry, APP_CONFIG, LiveBusinessRegisterSwitch, CONNECTIONS],
+    useFactory: (
+      markets: MarketRegistry,
+      config: AppConfig,
+      register: LiveBusinessRegisterSwitch,
+      connections: Connections,
+    ): RegisterLookupPolicy =>
+      new MarketConfigRegisterLookupPolicy(markets, availableRegisterAdapterCodes(config), {
+        on: (marketId) => register.isOn(marketId),
+        keyed: registerAccessKeyed(connections),
+      }),
   },
   {
     // The adapters of this environment: the `fake` only where a development or test start is
-    // explicit (it answers from a table and refuses production); `abr` with the access keys of
-    // the Markets that have one (slice 4b).
+    // explicit (it answers from a table and refuses production); `abr` with the access key each
+    // Market has on Settings > Connections (ADR-0080).
     provide: BUSINESS_REGISTER_LOOKUPS,
-    inject: [REGISTER_LOOKUP_POLICY, APP_CONFIG],
-    useFactory: (policy: RegisterLookupPolicy, config: AppConfig): BusinessRegisterLookups =>
-      new MarketConfigRegisterLookups(policy, registerAdaptersOf(config)),
+    inject: [REGISTER_LOOKUP_POLICY, APP_CONFIG, CONNECTIONS],
+    useFactory: (
+      policy: RegisterLookupPolicy,
+      config: AppConfig,
+      connections: Connections,
+    ): BusinessRegisterLookups =>
+      new MarketConfigRegisterLookups(policy, registerAdaptersOf(config, connections)),
   },
   {
     provide: REGISTERED_SELLER_SOURCE,
@@ -1105,9 +1134,56 @@ export const sellerProviders: readonly FactoryProvider[] = [
   },
   {
     provide: MINIMUM_ORDER_POLICY,
-    inject: [MarketRegistry],
-    useFactory: (markets: MarketRegistry): MinimumOrderPolicy =>
-      new MarketConfigMinimumOrderPolicy(markets),
+    inject: [MarketRegistry, PrismaService, UNIT_OF_WORK, CLOCK],
+    useFactory: (
+      markets: MarketRegistry,
+      prisma: PrismaService,
+      unitOfWork: UnitOfWork,
+      clock: Clock,
+    ): MinimumOrderPolicy =>
+      new StoredMinimumOrderPolicy(markets, minimumOrderLimitRepository(prisma), unitOfWork, clock),
+  },
+  {
+    provide: MINIMUM_ORDER_LIMIT_ADMIN,
+    inject: [
+      MarketRegistry,
+      PrismaService,
+      UNIT_OF_WORK,
+      CLOCK,
+      ID_GENERATOR,
+      STEP_UP_CONSUMER,
+      AUDIT_WRITER,
+      IDENTITY_FACADE,
+    ],
+    useFactory: (
+      markets: MarketRegistry,
+      prisma: PrismaService,
+      unitOfWork: UnitOfWork,
+      clock: Clock,
+      ids: IdGenerator,
+      stepUp: StepUpProofConsumer,
+      audit: AuditWriter,
+      identity: IdentityFacade,
+    ): MinimumOrderLimitDependencies => {
+      const currency = (market: MarketContext) => markets.get(market.marketId).defaultCurrency;
+      return {
+        unitOfWork,
+        clock,
+        ids,
+        stepUp,
+        repository: minimumOrderLimitRepository(prisma),
+        definitions: MINIMUM_ORDER_LIMITS,
+        fileAmount: (market) => minimumOrderMaxOfFile(markets, market),
+        currency,
+        stepUpActions: {
+          change: SELLERS_MINIMUM_ORDER_LIMIT_CHANGE_STEP_UP,
+          cancel: SELLERS_MINIMUM_ORDER_LIMIT_CANCEL_STEP_UP,
+        },
+        record: (context, decision) =>
+          audit.record(context, minimumOrderLimitEntry(decision, currency(context.market))),
+        namesOf: limitAdminNames(identity),
+      };
+    },
   },
   {
     provide: SELLER_ACCESS_DECIDER,

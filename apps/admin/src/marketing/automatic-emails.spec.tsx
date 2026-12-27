@@ -28,11 +28,18 @@ const none = {
   failed: 0,
   uncertain: 0,
 };
+const never = { version: 0, reason: null, lastChanged: null };
+const TIMES = {
+  welcome: { startHours: 1, stopHours: null, minHours: 1, maxHours: 72, ...never },
+  'coupon-ending': { startHours: 72, stopHours: 12, minHours: 6, maxHours: 168, ...never },
+  'win-back': { startHours: 1440, stopHours: null, minHours: 720, maxHours: 4320, ...never },
+};
 const email = (message: AutomaticEmail['message'], patch: Partial<AutomaticEmail> = {}) => ({
   message,
   isOn: false,
   version: 0,
   lastChanged: null,
+  times: TIMES[message],
   counts: none,
   ...patch,
 });
@@ -148,10 +155,115 @@ describe('the automatic emails page', () => {
     await waitFor(() => expect(toggle('Welcome').getAttribute('aria-checked')).toBe('true'));
   });
 
+  describe('when each one goes out', () => {
+    const open = (name: string) =>
+      act(() => fireEvent.click(screen.getByRole('button', { name: `Change time: ${name}` })));
+    const type = (label: string, value: string) =>
+      fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    const save = () => act(() => fireEvent.click(screen.getByRole('button', { name: 'Save' })));
+    const START = 'Earliest: hours before the coupon ends';
+    const STOP = 'Latest: hours before the coupon ends';
+    const WHY = 'Why are you changing it?';
+
+    it('shows the times in force, and who changed them why', () => {
+      show(
+        answer({
+          messages: [
+            email('welcome', { times: { ...TIMES.welcome, startHours: 48 } }),
+            email('coupon-ending', { times: { ...TIMES['coupon-ending'], startHours: 100 } }),
+            email('win-back', {
+              times: {
+                ...TIMES['win-back'],
+                startHours: 2160,
+                version: 1,
+                reason: 'Too early for most',
+                lastChanged: { at: '2026-12-20T00:00:00Z', byDisplayName: 'Ada', byKind: 'member' },
+              },
+            }),
+          ],
+        }),
+      );
+      expect(screen.getByText(/^From 2 days after a customer first agrees/)).toBeTruthy();
+      expect(
+        screen.getByText(/^Up to 100 hours before a coupon.*the last 12 hours\.$/),
+      ).toBeTruthy();
+      expect(screen.getByText(/^From 90 days after the last paid order, for a week/)).toBeTruthy();
+      expect(screen.getByText(/^Time changed by Ada, .*: Too early for most$/)).toBeTruthy();
+    });
+
+    it('sends the hours and the reason with the version seen, and reads the page again', async () => {
+      const after = answer({
+        messages: [email('win-back', { times: { ...TIMES['win-back'], startHours: 2160 } })],
+      });
+      call.mockImplementation((method) =>
+        Promise.resolve({ ok: true, body: method === 'GET' ? after : {} } as never),
+      );
+      show();
+      await open('It has been a while');
+      type('Days after the last paid order', '90');
+      type(WHY, '  Two months is\ntoo early ');
+      await save();
+      await waitFor(() => expect(screen.getByText(/^From 90 days after/)).toBeTruthy());
+      expect(call.mock.calls[0]?.slice(0, 4)).toEqual([
+        'PUT',
+        `${PAGE}/win-back/times`,
+        {
+          startHours: 2160,
+          stopHours: null,
+          reason: 'Two months is too early',
+          expectedVersion: 0,
+        },
+        'csrf',
+      ]);
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    it('says what is wrong before it asks the server', async () => {
+      show();
+      await open('Coupon ends soon');
+      await save();
+      expect(screen.getByText('Write a reason of 10 to 300 characters.')).toBeTruthy();
+      type(WHY, 'Because customers asked for it');
+      await save();
+      expect(screen.getByText(/^This is the time it has now/)).toBeTruthy();
+      type(START, '29');
+      expect(screen.getByText('Enter a whole number from 30 to 168.')).toBeTruthy();
+      type(START, '30');
+      type(STOP, '7');
+      expect(screen.getByText('Enter a whole number from 6 to 6.')).toBeTruthy();
+      await save();
+      expect(call).not.toHaveBeenCalled();
+    });
+
+    it('keeps the dialog when the save fails, and shows the latest when another admin was first', async () => {
+      call.mockResolvedValueOnce({ ok: false, failure: { status: 0, code: 'network' } } as never);
+      show();
+      await open('Welcome');
+      type('Hours after the customer agrees to marketing email', '5');
+      type(WHY, 'One hour is too soon');
+      await save();
+      expect(screen.getByText('There is no connection. Nothing was changed.')).toBeTruthy();
+      const after = answer({
+        messages: [email('welcome', { times: { ...TIMES.welcome, startHours: 9 } })],
+      });
+      call.mockImplementation((method) =>
+        Promise.resolve(
+          (method === 'GET'
+            ? { ok: true, body: after }
+            : { ok: false, failure: { status: 409, code: 'notifications.conflict' } }) as never,
+        ),
+      );
+      await save();
+      await waitFor(() => expect(screen.getByText(/^From 9 hours after/)).toBeTruthy());
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+  });
+
   it('says when nothing is sent in this market, and lets a viewer only look', () => {
     const { unmount } = show(answer({ mode: 'off' }), false);
     expect(screen.getByText(/switched off for this market/)).toBeTruthy();
     expect(screen.getByText('You can see this page, but not change it.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Change time/ })).toBeNull();
     expect(screen.getAllByRole<HTMLButtonElement>('switch').every((one) => one.disabled)).toBe(
       true,
     );

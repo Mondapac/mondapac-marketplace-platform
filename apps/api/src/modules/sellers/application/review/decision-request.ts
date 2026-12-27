@@ -438,10 +438,8 @@ async function beginDecision(
 
   const settings = deps.registerPolicy.settingsOf(market);
   const index = revision.identifierIndex;
-  const check =
-    settings.kind === 'configured' && index !== null
-      ? await deps.registerChecks.find(market, sellerId, index)
-      : null;
+  // Read also while the Market asks no register: a definite negative of before still refuses.
+  const check = index === null ? null : await deps.registerChecks.find(market, sellerId, index);
   const manual = await deps.reviewChecks.findManualRegisterCheck(market, sellerId, revisionId);
   const guarded = registerGuard({
     hasIdentifier: index !== null,

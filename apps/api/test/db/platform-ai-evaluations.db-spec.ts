@@ -75,6 +75,8 @@ describe('platform AI evaluations (database integration, AI Gateway G4c)', () =>
           config: testAppConfig({
             DATABASE_URL: testDatabaseUrl(),
             ASSISTANT_MODEL_API_KEY: 'AU=sk-test-canary-key-0001,ZZ=sk-test-canary-key-0002',
+            // A key for Anthropic itself is read only where the test route is on (ADR-0058, ADR-0080).
+            AI_TEST_ROUTES: 'anthropic-api',
           }),
           logDestination: pino.destination(devNull),
         }),

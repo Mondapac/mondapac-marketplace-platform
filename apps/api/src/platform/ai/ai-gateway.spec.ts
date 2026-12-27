@@ -49,6 +49,7 @@ import { MASKED, maskRequest } from './personal-data-masker';
 import type { SellerAiSwitch } from './seller-ai-switch';
 import type { UnitOfWork } from '../unit-of-work/unit-of-work';
 import { SETTLE_ATTEMPTS, type AiUsage } from './usage/ai-usage';
+import { serverModelGateway } from '../../../test/support/server-connections';
 
 const AU = testMarketContext('AU', 'default');
 const ZZ = testMarketContext('ZZ', 'default');
@@ -183,7 +184,7 @@ describe('AiGateway (platform-ai.md sections 4 and 5; ADR-0019 decision 7, R3, R
     };
     const clock = new FixedClock(NOW);
     ({ store, usage, unitOfWork } = inMemoryAiUsage(markets, clock));
-    const models = new ModelGateway(configOf(killed, codes), provider);
+    const models = serverModelGateway(configOf(killed, codes), provider);
     router = testRouter(catalogue, passesFor(SPECS), models, markets, clock);
     return new AiGateway(
       models,
@@ -987,7 +988,7 @@ describe('AiGateway (platform-ai.md sections 4 and 5; ADR-0019 decision 7, R3, R
         },
       } as unknown as AppConfig;
       const catalogue = setup.catalogue ?? testRouteCatalogue();
-      const models = new ModelGateway(withBedrock, routed);
+      const models = serverModelGateway(withBedrock, routed);
       router = testRouter(catalogue, setup.passes ?? passesFor(ROUTED), models, markets, clock);
       return new AiGateway(
         models,

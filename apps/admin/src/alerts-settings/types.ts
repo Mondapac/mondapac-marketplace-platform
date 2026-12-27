@@ -132,6 +132,8 @@ export const ALERT_KINDS = [
   'seller-setting-change',
   'law-rule-risk',
   'wallet-limit-changed',
+  'connection-changed',
+  'mail-delivery-problem',
 ] as const;
 export type AlertKind = (typeof ALERT_KINDS)[number];
 

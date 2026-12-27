@@ -44,6 +44,7 @@ import type { RefundListRecord } from '../src/modules/ordering/domain/admin-refu
 import { XLSX_CONTENT_TYPE } from '../src/platform/list-export';
 import { PICKUP_CODE_REPOSITORY } from '../src/modules/ordering/application/ports/pickup-code.repository';
 import { REFUND_REPOSITORY } from '../src/modules/ordering/application/ports/refund.repository';
+import { PAYMENT_WINDOW_REPOSITORY } from '../src/modules/ordering/application/ports/payment-window.repository';
 import { SHIP_TO_RETENTION_REPOSITORY } from '../src/modules/ordering/application/ports/ship-to-retention.repository';
 import { PICKUP_CODE_VAULT } from '../src/modules/ordering/application/ports/pickup-code-vault';
 import { SHIP_TO_CIPHER } from '../src/modules/ordering/application/ports/ship-to-cipher';
@@ -86,6 +87,7 @@ import {
   MemoryOrders,
   MemoryPickupCodes,
   MemoryRefundLimits,
+  MemoryPaymentWindows,
   MemoryShipToRetention,
   TEST_DELIVERY_ADDRESS,
   FakeAdminNoteCipher,
@@ -270,6 +272,7 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
   let pickupVault: FakePickupVault;
   let refundLimits: MemoryRefundLimits;
   let shipToRetention: MemoryShipToRetention;
+  let paymentWindows: MemoryPaymentWindows;
   /** The admin Shipments list's rows, served in memory (the SQL is in the db spec). */
   let shipmentRows: ShipmentListRecord[];
   /** The admin Delivery costs list's rows, served in memory (the SQL is in the db spec). */
@@ -321,6 +324,7 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
     pickupVault = new FakePickupVault();
     refundLimits = new MemoryRefundLimits();
     shipToRetention = new MemoryShipToRetention();
+    paymentWindows = new MemoryPaymentWindows();
     shipmentRows = [];
     deliveryCostRows = [];
     documentRows = [];
@@ -442,6 +446,8 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
           .useValue(current(() => refundLimits.repository))
           .overrideProvider(SHIP_TO_RETENTION_REPOSITORY)
           .useValue(current(() => shipToRetention))
+          .overrideProvider(PAYMENT_WINDOW_REPOSITORY)
+          .useValue(current(() => paymentWindows))
           .overrideProvider(SHIPPING_FACADE)
           .useValue(current(() => shipping))
           .overrideProvider(TAX_FACADE)
@@ -3208,6 +3214,60 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
             typeof l.correlationId === 'string',
         ),
       ).toBe(true);
+    });
+
+    it('lets only an admin with ordering.payment-window.manage and a code for the change set the payment time limit', async () => {
+      await seedStepUpAdmin();
+      const ACTION = 'ordering.payment-window.change';
+      const base = '/ordering/admin/payment-window';
+      const body = { minutes: 45, reason: 'Bank checks take longer', expectedVersion: 0 };
+      const prove = (n: number, subject: string) => {
+        const key = `${code}|${id<'Session'>(0xf100 + n)}|${ACTION}`;
+        fakes.stepUpProofs.set(key, clock.now());
+        fakes.stepUpSubjects.set(key, subject);
+      };
+      const put = (admin: Id<'Account'>, n: number, change: object = {}) =>
+        http()
+          .put(base)
+          .set(writer(admin, n))
+          .send({ ...body, ...change });
+
+      const initial = await http().get(base).set(adminHeaders(REFUNDER, 80));
+      const noCode = await put(REFUNDER, 81);
+      prove(82, '20:0');
+      const otherChange = await put(REFUNDER, 82);
+      prove(83, '45:0');
+      const saved = await put(REFUNDER, 83);
+      const stale = await put(REFUNDER, 84, { minutes: 20 });
+      const tooLong = await put(REFUNDER, 85, { minutes: 61, expectedVersion: 1 });
+      const stray = await put(REFUNDER, 86, { expectedVersion: 1, payBy: 'later' });
+      const viewer = await put(VIEWER, 87, { minutes: 20, expectedVersion: 1 });
+      const viewerRead = await http().get(base).set(adminHeaders(VIEWER, 88));
+
+      expect(initial.headers['cache-control']).toBe('no-store');
+      expect(initial.body).toEqual({
+        minutes: 30,
+        version: 0,
+        minMinutes: 10,
+        maxMinutes: 60,
+        reason: null,
+        stockHoldMinutes: expect.any(Number) as number,
+        lastChanged: null,
+      });
+      for (const refused of [noCode, otherChange]) {
+        expect(refused.body).toEqual({
+          statusCode: 403,
+          code: 'second-factor.required',
+          details: { actionKey: ACTION },
+        });
+      }
+      expect(saved.status).toBe(200);
+      expect(saved.body).toMatchObject({ minutes: 45, version: 1, reason: body.reason });
+      expect(stale.body).toEqual({ statusCode: 409, code: 'conflict.retry' });
+      expect([tooLong.status, stray.status, viewer.status]).toEqual([400, 400, 403]);
+      // A protected key: no default role reads it.
+      expect(viewerRead.status).toBe(403);
+      expect(audit.rows.map((r) => r.action)).toEqual(['ordering.payment-window.changed']);
     });
 
     it('answers a stale expectedVersion with 409 conflict.retry and months 0 with 400, saving nothing', async () => {

@@ -8,7 +8,7 @@ import {
   type AutomaticMailsView,
 } from '../automatic-mail-switch-flow';
 
-export type { AutomaticMailsView } from '../automatic-mail-switch-flow';
+export type { AutomaticMailsView, AutomaticMailTimesView } from '../automatic-mail-switch-flow';
 
 type Input = Record<string, never>;
 

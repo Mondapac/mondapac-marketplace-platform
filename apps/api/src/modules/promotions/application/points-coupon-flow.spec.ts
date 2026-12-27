@@ -1,3 +1,4 @@
+import { policyOf } from '../../../../test/support/promotions-fakes';
 import { err, money, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id } from '@mondapac/shared-kernel';
 import {
@@ -100,9 +101,8 @@ describe.each([['AU'], ['ZZ']] as const)('coupons made from points in market %s'
   let deps: PromotionsDependencies;
 
   // The adviser's answer is open in one fixture; both are tried with it given, and without.
-  const policy: PromotionsPolicy = {
-    openTopics: taxTopicsWhile(() => rules.taxAnswered),
-    settings: (of) => {
+  const policy: PromotionsPolicy = policyOf(
+    (of) => {
       const own = real.settings(of);
       if (own === null) return null;
       const { most } = rules;
@@ -120,7 +120,8 @@ describe.each([['AU'], ['ZZ']] as const)('coupons made from points in market %s'
         },
       };
     },
-  };
+    taxTopicsWhile(() => rules.taxAnswered),
+  );
 
   beforeEach(() => {
     rules = { taxAnswered: true, most: MOST };
@@ -403,6 +404,25 @@ describe.each([['AU'], ['ZZ']] as const)('coupons made from points in market %s'
     const stopped = await stopCampaignOffers(deps, system, { promotionIds, campaignId });
     expect(stopped).toEqual(ok({ stopped: 0 }));
     expect(carrier().status).toBe('ACTIVE');
+  });
+
+  it('makes a free delivery only with the answer on it, and gives none made before', async () => {
+    const coupon = await made({ gift: DELIVERY });
+    deps = {
+      ...deps,
+      policy: policyOf(
+        (target) => policy.settings(target),
+        () => Promise.resolve(new Set(['platform-discounts', 'gifts-and-credit'])),
+      ),
+    };
+    const redemptionId = id<'PointsRedemption'>(0x7ff);
+    expect(await make({ redemptionId, gift: DELIVERY })).toEqual(
+      refused('promotions.tax-ruling-pending'),
+    );
+    expect(await make({ redemptionId })).toMatchObject({ value: { outcome: 'made' } });
+    const answer = await priced(cart(coupon));
+    expect(answer.codeRefusal).not.toBeNull();
+    expect(summaryOf(answer)).toMatchObject({ shipping: [] });
   });
 
   it('pays one delivery of the order, and is free again when the order is cancelled', async () => {

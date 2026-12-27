@@ -110,6 +110,7 @@ import { testOrderingPolicy } from '../support/ordering-policy';
 import { FakeOrderProducts } from '../support/ordering-promotions-fakes';
 import { FakeUnitOfWork } from '../support/pricing-fakes';
 import {
+  policyOf,
   FakeInvitePoints,
   FakePriceHistory,
   FakeWasPriceRules,
@@ -120,6 +121,7 @@ import {
   FakeStepUp,
   phase3Fakes,
   taxTopicsWhile,
+  withRoomyGiftLimits,
 } from '../support/promotions-fakes';
 import {
   TEST_CODE_PEPPER,
@@ -164,17 +166,16 @@ describe.each(TEST_MARKETS)('customer-group discounts at checkout in market %s (
   const admin = as('admin', adminId);
   // Group discounts are the platform's money: no Market pays them before its tax ruling. The tests
   // take the ruling as confirmed (`confirmed`); without it the Market's own answer holds.
-  const own = new ConfigPromotionsPolicy(markets, new FakeTaxTopics());
+  const own = withRoomyGiftLimits(new ConfigPromotionsPolicy(markets, new FakeTaxTopics()));
   let confirmed = true;
-  const policy: PromotionsPolicy = {
-    openTopics: taxTopicsWhile(() => confirmed || taxAnswered),
-    settings: (m) => {
+  const policy: PromotionsPolicy = policyOf(
+    (m) => {
       const settings = own.settings(m);
       if (settings === null) return null;
-      const rules = { ...settings.rules, shopCustomerGroups: true };
-      return { ...settings, rules };
+      return { ...settings, rules: { ...settings.rules, shopCustomerGroups: true } };
     },
-  };
+    taxTopicsWhile(() => confirmed || taxAnswered),
+  );
 
   let db: Persistence;
   let directory: PrismaCustomerReadModelRepository;

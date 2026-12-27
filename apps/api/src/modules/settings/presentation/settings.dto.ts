@@ -1,5 +1,6 @@
 import type { SettingHistoryView } from '../application/use-cases/view-ai-gateway-history.use-case';
 import type { AiInHouseView } from '../application/use-cases/view-ai-in-house.use-case';
+import type { MailSendingView } from '../application/use-cases/view-mail-sending.use-case';
 import type { AiModelsView } from '../application/use-cases/view-ai-models.use-case';
 import type { EvaluationEstimate } from '../application/use-cases/estimate-ai-evaluation.use-case';
 import type { PlaygroundAnswer } from '../application/use-cases/run-ai-playground.use-case';
@@ -329,6 +330,24 @@ export const settingChangeBody = (view: SettingChangeView): SettingChangeBody =>
 export const settingsChangeListBody = (
   views: readonly SettingChangeView[],
 ): SettingsChangeListBody => ({ settings: views.map(settingChangeBody) });
+
+export class EmailSendingBody {
+  @ApiProperty({ type: SettingBody, description: 'mail-sending-ses: on or off; off by default.' })
+  setting!: SettingBody;
+  @ApiProperty({
+    enum: ['server', 'key', 'key-not-working'],
+    nullable: true,
+    description:
+      'What the switch still waits for before it can go on: server (this server knows no Amazon SES ' +
+      'account), key (no access key is saved), key-not-working (its last test was not good), or null.',
+  })
+  missing!: string | null;
+}
+
+export const emailSendingBody = ({ setting, missing }: MailSendingView): EmailSendingBody => ({
+  setting: settingBody(setting),
+  missing,
+});
 
 export const settingsListBody = (views: readonly SettingView[]): SettingsListBody => ({
   settings: views.map(settingBody),

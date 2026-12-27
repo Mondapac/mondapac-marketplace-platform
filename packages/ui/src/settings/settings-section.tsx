@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from 'react';
+import { useId, type ReactNode, type Ref } from 'react';
 
 export interface SettingsSectionProps {
   readonly title: string;
@@ -9,6 +9,8 @@ export interface SettingsSectionProps {
    * not part of the page's save bar.
    */
   readonly variant?: 'default' | 'danger';
+  /** Lets the page move the focus to the heading, when a change took away what had it. */
+  readonly headingRef?: Ref<HTMLHeadingElement>;
   /** `SettingRow`s. */
   readonly children: ReactNode;
 }
@@ -21,6 +23,7 @@ export function SettingsSection({
   title,
   description,
   variant = 'default',
+  headingRef,
   children,
 }: SettingsSectionProps) {
   const headingId = useId();
@@ -33,7 +36,9 @@ export function SettingsSection({
     >
       <header className="border-b border-line-row px-5 py-4">
         <h2
+          ref={headingRef}
           id={headingId}
+          tabIndex={headingRef === undefined ? undefined : -1}
           className={`text-base font-semibold ${danger ? 'text-critical-fg' : 'text-fg'}`}
         >
           {title}

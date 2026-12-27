@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261227-ses-server-role",
+  "area": "infra",
+  "title": "The server's own AWS role instead of an access key",
+  "desc": "Once the site runs on AWS, its IAM role can send without a long-lived key. The Amazon SES page of Connections then shows only the state.",
+  "src": "Connections PR 9",
+  "date": "2026-12-27",
+  "trig": "The site moves to AWS",
+  "prio": "متوسط",
+  "status": "موکول"
+}

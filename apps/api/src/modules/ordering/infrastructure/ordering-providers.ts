@@ -57,6 +57,7 @@ import {
   type ServiceAreaReader,
 } from '../../../platform/market-config/service-area-reader';
 import { PrismaService } from '../../../platform/persistence/prisma.service';
+import { UNIT_OF_WORK, type UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
 import {
   CUSTOMER_PAYMENTS_READER,
   type CustomerPaymentsReader,
@@ -212,6 +213,12 @@ import {
 import { PrismaAdminDocumentListReader } from './prisma-admin-document-list.reader';
 import { PrismaAdminRefundListReader } from './prisma-admin-refund-list.reader';
 import {
+  PAYMENT_WINDOW_REPOSITORY,
+  type PaymentWindowRepository,
+} from '../application/ports/payment-window.repository';
+import { PrismaPaymentWindowRepository } from './prisma-payment-window.repository';
+import { StoredPaymentWindow } from './stored-payment-window.reader';
+import {
   MARKET_ZONES,
   SHIP_TO_RETENTION_REPOSITORY,
   type MarketZones,
@@ -241,6 +248,9 @@ import {
 import { PrismaOfferSalesRankStore } from './prisma-offer-sales-ranks.store';
 import { IdentityStaffTiesReader } from './identity-staff-ties.reader';
 import { PrismaSalesRankingReader } from './prisma-sales-ranking.reader';
+import { CONNECTIONS, type Connections } from '../../../platform/connections/connections';
+import { stripeKeysFrom } from '../../../platform/stripe/stripe-keys';
+import { CARD_FORM_KEYS, type CardFormKeys } from '../application/ports/card-form-keys';
 import { StripeCheckoutGateway } from './stripe-checkout-gateway';
 import { SubjectKeyPickupCodeVault } from './subject-key-pickup-code-vault';
 import { SubjectKeyShipToCipher } from './subject-key-ship-to-cipher';
@@ -371,6 +381,12 @@ export const orderingProviders: readonly FactoryProvider[] = [
       new PrismaShipToRetentionRepository(prisma),
   },
   {
+    provide: PAYMENT_WINDOW_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): PaymentWindowRepository =>
+      new PrismaPaymentWindowRepository(prisma),
+  },
+  {
     provide: MARKET_ZONES,
     inject: [MarketRegistry],
     useFactory: (markets: MarketRegistry): MarketZones => new RegistryMarketZones(markets),
@@ -461,20 +477,26 @@ export const orderingProviders: readonly FactoryProvider[] = [
   },
   {
     provide: CHECKOUT_GATEWAY,
-    inject: [APP_CONFIG],
-    useFactory: (config: AppConfig): CheckoutGateway => {
+    inject: [CONNECTIONS, APP_CONFIG],
+    useFactory: (connections: Connections, config: AppConfig): CheckoutGateway => {
       // A key without the card-only configuration starts no card payment (the gateway fails
-      // closed); said once at boot so the cause is not a silent "unavailable" at checkout.
+      // closed); said once at boot so the cause is not a silent "unavailable" at checkout. A set
+      // saved in the panel always has both.
       if (config.stripeSecretKey !== null && config.stripePaymentMethodConfiguration === null) {
         new Logger('OrderingProviders').warn(
           'STRIPE_SECRET_KEY is set without STRIPE_PAYMENT_METHOD_CONFIGURATION: checkout answers unavailable',
         );
       }
-      return new StripeCheckoutGateway(
-        config.stripeSecretKey,
-        config.stripePaymentMethodConfiguration,
-      );
+      const keys = stripeKeysFrom(connections);
+      return new StripeCheckoutGateway(keys.secretKey, keys.paymentMethodConfiguration);
     },
+  },
+  {
+    provide: CARD_FORM_KEYS,
+    inject: [CONNECTIONS],
+    useFactory: (connections: Connections): CardFormKeys => ({
+      now: stripeKeysFrom(connections).browserKeys,
+    }),
   },
   {
     provide: PAYMENT_ATTEMPT_LIMITS,
@@ -484,16 +506,30 @@ export const orderingProviders: readonly FactoryProvider[] = [
   },
   {
     provide: ORDERING_POLICY,
-    inject: [MarketRegistry, SERVICE_AREA_READER, SETTINGS_FACADE],
+    inject: [
+      MarketRegistry,
+      SERVICE_AREA_READER,
+      SETTINGS_FACADE,
+      UNIT_OF_WORK,
+      PAYMENT_WINDOW_REPOSITORY,
+    ],
     useFactory: (
       markets: MarketRegistry,
       areas: ServiceAreaReader,
       settings: SettingsFacade,
+      unitOfWork: UnitOfWork,
+      windows: PaymentWindowRepository,
     ): OrderingPolicy =>
-      new ConfigOrderingPolicy(markets, areas, new FacadeAcceptanceRules(settings), {
-        read: async (context) =>
-          (await settings.storeHoursLimits(context))?.pickupDaysAheadMax ?? null,
-      }),
+      new ConfigOrderingPolicy(
+        markets,
+        areas,
+        new FacadeAcceptanceRules(settings),
+        {
+          read: async (context) =>
+            (await settings.storeHoursLimits(context))?.pickupDaysAheadMax ?? null,
+        },
+        new StoredPaymentWindow(unitOfWork, windows),
+      ),
   },
   {
     provide: DELIVERY_METHOD_POLICY,

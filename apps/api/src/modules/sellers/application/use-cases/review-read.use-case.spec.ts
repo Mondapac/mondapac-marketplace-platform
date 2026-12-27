@@ -760,5 +760,33 @@ describe.each(['AU', 'ZZ'] as const)('review.read in Market %s', (code) => {
         blocksApproval: true,
       });
     });
+
+    it.each([
+      ['cancelled', 'negative', START.add({ minutes: 1 })],
+      ['active', 'not-performed', null],
+    ] as const)(
+      'with the lookup off, says of an earlier %s answer: %s',
+      async (outcome, state, checkedAt) => {
+        await addRevision('onboarding', 1);
+        checks.rows.set(
+          `${market.marketId}|${sellerId}|${Buffer.from(index).toString('hex')}`,
+          registerCheckAfter(
+            null,
+            outcome,
+            [],
+            START.add({ minutes: 1 }),
+            { kind: 'reviewer', accountId: ids.next<'Account'>() },
+            1,
+          ),
+        );
+        policy.set(code, { kind: 'none' });
+
+        const result = await useCase().execute(admin(), { sellerId });
+
+        expect(result.ok && result.value.register).toMatchObject({
+          ...{ lookup: 'none', state, checkedAt, blocksApproval: true },
+        });
+      },
+    );
   });
 });

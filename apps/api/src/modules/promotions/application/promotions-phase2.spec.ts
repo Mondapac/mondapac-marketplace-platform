@@ -1,3 +1,4 @@
+import { policyOf } from '../../../../test/support/promotions-fakes';
 import { QuoteOwnDiscounts } from './use-cases/quote-own-discounts.use-case';
 import { RedeemOwnDiscounts } from './use-cases/redeem-own-discounts.use-case';
 import { ListStaleRedemptions } from './use-cases/list-stale-redemptions.use-case';
@@ -34,6 +35,7 @@ import {
   phase3Fakes,
   withGifts,
   withShopOffers,
+  withRoomyGiftLimits,
 } from '../../../../test/support/promotions-fakes';
 import {
   TEST_CODE_PEPPER,
@@ -101,7 +103,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 2 types in market %s'
   const taxAnswered = taxAnsweredIn(market.marketId);
   const rules = markets.get(market.marketId).promotions!;
   const batch = rules.batchCodes!;
-  const policy = new ConfigPromotionsPolicy(markets, new FakeTaxTopics());
+  const policy = withRoomyGiftLimits(new ConfigPromotionsPolicy(markets, new FakeTaxTopics()));
   const currency = policy.settings(market)!.currency;
   const DAY = { hours: 24 };
 
@@ -955,10 +957,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 2 types in market %s'
       const p = await adminCreate(batchPromotion());
       deps = {
         ...deps,
-        policy: {
-          openTopics: everyTaxTopicOpen,
-          settings: (m) => ({ ...policy.settings(m)!, batchCodes: null }),
-        },
+        policy: policyOf((m) => ({ ...policy.settings(m)!, batchCodes: null }), everyTaxTopicOpen),
       };
       expect(
         await make(GenerateBatchCodes).execute(admin(), { promotionId: p.id, count: 1 }),

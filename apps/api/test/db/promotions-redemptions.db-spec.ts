@@ -70,6 +70,7 @@ import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
 import { loadMarketConfigs } from '../../src/platform/market-config/market-config';
 import { MarketRegistry } from '../../src/platform/market-config/market-registry';
 import {
+  policyOf,
   FakeInvitePoints,
   FakePriceHistory,
   FakeWasPriceRules,
@@ -114,10 +115,10 @@ describe.each(TEST_MARKETS)('promotions redemptions in market %s (database)', (c
   // A customer adds codes of real promotions only. The tests that need one of the platform's take the
   // Market's tax ruling as confirmed; for all the others the Market's own answer holds.
   let isRulingConfirmed = false;
-  const policy: PromotionsPolicy = {
-    openTopics: taxTopicsWhile(() => isRulingConfirmed || taxAnswered),
-    settings: (m) => configured.settings(m),
-  };
+  const policy: PromotionsPolicy = policyOf(
+    (m) => configured.settings(m),
+    taxTopicsWhile(() => isRulingConfirmed || taxAnswered),
+  );
   const currency = policy.settings(market)!.currency;
   const clock = new FixedClock(Temporal.Instant.from('2026-10-25T10:00:00Z'));
   const ids = new UuidV7IdGenerator(clock);
@@ -420,7 +421,7 @@ describe.each(TEST_MARKETS)('promotions redemptions in market %s (database)', (c
   });
 
   it('holds one account to its own limit when its orders race, and leaves the rest to others', async () => {
-    const { code: card, hash } = await codeFor({ maxUses: 5, maxUsesPerAccount: 2 });
+    const { promotionId, code: card, hash } = await codeFor({ maxUses: 5, maxUsesPerAccount: 2 });
     const cart = request(ids.next<'Product'>(), 5000n, 1, { code: card });
     const account = ids.next<'Account'>();
     const orders = [];
@@ -433,6 +434,16 @@ describe.each(TEST_MARKETS)('promotions redemptions in market %s (database)', (c
     expect(other.quoted.code).toBe('APPLIED');
     expect((await other.redeem()).ok).toBe(true);
     expect((await usesOf(hash)).uses).toBe(3);
+    // Two uses of the first account and one of the other, not all three together.
+    const each = await db.unitOfWork.run(market, async () =>
+      ok(await deps.redemptions.usesByCustomer(market, [promotionId, ids.next<'Promotion'>()])),
+    );
+    if (!each.ok) throw new Error('not read');
+    expect([...each.value.keys()]).toEqual([promotionId]);
+    expect([...each.value.get(promotionId)!].sort((a, b) => b.uses - a.uses)).toEqual([
+      { receivedMinor: 1000n, uses: 2 },
+      { receivedMinor: 500n, uses: 1 },
+    ]);
   });
 
   it('makes a use final when its order is paid, and gives it back once however often it is cancelled', async () => {

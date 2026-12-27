@@ -7,6 +7,7 @@ import {
   priceOf,
   type ModelTokenPrice,
   type RouteCatalogue,
+  type RouteKind,
   type RouteRow,
 } from '../catalogue/route-catalogue';
 import type { EvaluationResults } from '../evaluations/evaluation-results';
@@ -63,7 +64,10 @@ export class AiRouter {
   constructor(
     private readonly catalogue: RouteCatalogue,
     private readonly evaluations: EvaluationResults,
-    private readonly models: ModelGateway,
+    private readonly models: Pick<
+      ModelGateway,
+      'killSwitchSet' | 'testRoute' | 'routeKeyConfigured'
+    >,
     private readonly markets: MarketRegistry,
     private readonly clock: Clock,
   ) {
@@ -122,6 +126,39 @@ export class AiRouter {
   inHousePlan(marketId: MarketId, spec: CapabilitySpec, family: string): PlannedRoute[] {
     if (!this.catalogue.isInHouse(family)) return [];
     return this.#usableRoutes(marketId, spec, family).slice(0, MAX_ATTEMPTS);
+  }
+
+  /**
+   * Whether a call of the capability can go over a route of this kind now, by the Market's lists or by
+   * the in-house model of a stage in force (`inHouse`, null: none): the Connections page says so beside
+   * the route's key (ADR-0080). A missing key of this route itself does not count, so the page can say
+   * before a key is saved or confirmed that it will be used at once. A read only.
+   */
+  reaches(
+    marketId: MarketId,
+    spec: CapabilitySpec,
+    route: RouteKind,
+    models: AiModelLists,
+    inHouse: string | null,
+  ): boolean {
+    if (this.models.killSwitchSet()) return false;
+    const keyed = new AiRouter(
+      this.catalogue,
+      this.evaluations,
+      {
+        killSwitchSet: () => false,
+        testRoute: (kind) => this.models.testRoute(kind),
+        routeKeyConfigured: (market, kind) =>
+          kind === route || this.models.routeKeyConfigured(market, kind),
+      },
+      this.markets,
+      this.clock,
+    );
+    return [
+      ...keyed.plan(marketId, spec, false, models),
+      ...keyed.plan(marketId, spec, true, models),
+      ...(inHouse === null ? [] : keyed.inHousePlan(marketId, spec, inHouse)),
+    ].some(({ row }) => row.route === route);
   }
 
   /** The task's saver threshold as a share (0.8 for 80 %), or null without a saver model. */

@@ -403,6 +403,7 @@ function setUp(code: 'AU' | 'ZZ', options: Options = {}) {
       registerPolicy,
       clock,
     }),
+    registerPolicy,
     review: new ReviewRegisterCheckRead(gate, {
       unitOfWork,
       files,
@@ -633,6 +634,28 @@ describe.each(['AU', 'ZZ'] as const)('the register lookup in %s', (code) => {
       const again = await save(t, owner.context, negative);
       expect(again.ok && again.value.registerResult).toBe('not-matched');
       expect(t.fake.calls).toHaveLength(3);
+    });
+
+    it('still says that a number was not found once the lookup is off, and asks nothing', async () => {
+      const t = setUp(code);
+      const refused = seller(t, code);
+      await save(t, refused.context, notFoundNumber(code));
+      const matched = seller(t, code);
+      await save(t, matched.context, activeNumbers(code, 1)[0]);
+      t.registerPolicy.set(code, { kind: 'none' });
+
+      const again = await save(t, refused.context, notFoundNumber(code));
+      expect(again.ok && again.value.registerResult).toBe('not-matched');
+      const page = await t.read.execute(refused.context, {});
+      expect(page.ok && page.value.registerResult).toBe('not-matched');
+      const { sellerId } = refused;
+      expect(await t.review.execute(reviewer(t, code), { sellerId })).toMatchObject({
+        value: { lookup: 'none', state: 'negative', blocksSubmit: true, blocksApproval: true },
+      });
+      // An earlier match says nothing any more.
+      const other = await t.read.execute(matched.context, {});
+      expect(other.ok && other.value.registerResult).toBeNull();
+      expect(t.fake.calls).toHaveLength(2);
     });
 
     it('does not share a result across sellers: the same value is asked again for another seller', async () => {

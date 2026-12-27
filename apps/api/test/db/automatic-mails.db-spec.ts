@@ -2,7 +2,10 @@ import { ok, Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import { FixedClock } from '@mondapac/shared-kernel/testing';
 import { Client } from 'pg';
-import { nextTake } from '../../src/modules/notifications/domain/automatic-mail';
+import {
+  nextTake,
+  type AutomaticMail,
+} from '../../src/modules/notifications/domain/automatic-mail';
 import { PrismaAutomaticMailRepository } from '../../src/modules/notifications/infrastructure/prisma-automatic-mail.repository';
 import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
 import { TEST_MARKETS } from '../support/test-config';
@@ -12,7 +15,7 @@ import {
   otherMarketOf,
   type Persistence,
 } from './persistence-support';
-import { testDatabaseUrl } from './test-database';
+import { ownerTestDatabaseUrl, testDatabaseUrl } from './test-database';
 
 // Marketing plan PR 5.4 on PostgreSQL, as the application role, for both Market fixtures: an
 // automatic email is taken once, also by several runs at once and for two occasions; what may
@@ -20,6 +23,7 @@ import { testDatabaseUrl } from './test-database';
 
 const NOW = Temporal.Instant.from('2032-03-01T02:00:00Z');
 const CHECK = '23514';
+const DENIED = '42501';
 
 describe.each(TEST_MARKETS)('automatic emails in market %s (database)', (code) => {
   const market = marketOf(code);
@@ -40,6 +44,13 @@ describe.each(TEST_MARKETS)('automatic emails in market %s (database)', (code) =
   });
   afterAll(async () => {
     await clean();
+    // The application role may not delete a change of the times; the owner of the database may.
+    const owner = new Client({ connectionString: ownerTestDatabaseUrl() });
+    await owner.connect();
+    await owner.query('DELETE FROM notifications.automatic_mail_times WHERE market_id = $1', [
+      market.marketId,
+    ]);
+    await owner.end();
     await db.close();
     await sql.end();
   });
@@ -141,6 +152,67 @@ describe.each(TEST_MARKETS)('automatic emails in market %s (database)', (code) =
       new Map([['coupon-ending', { sent: 2, failed: 1 }]]),
     );
     expect(await run(() => mails.countsSince(other, NOW), other)).toEqual(new Map());
+  });
+
+  it('keeps every change of the times, the latest in force, and only what an admin may set', async () => {
+    const times = (over: object) => ({
+      startHours: 96,
+      stopHours: 24,
+      version: 1,
+      notBefore: null,
+      reason: 'a reason of the admin',
+      ...over,
+    });
+    const append = (message: AutomaticMail, over: object, target = market) =>
+      run(
+        () =>
+          mails.appendTimes(target, message, times(over), { changedAt: NOW, changedBy: accountId }),
+        target,
+      );
+    const read = (target = market) => run(() => mails.times(target), target);
+    expect((await read()).size).toBe(0);
+    expect(await append('coupon-ending', {})).toBe(true);
+    expect(await append('coupon-ending', {})).toBe(false);
+    // Two admins at once from the same version: one of them wins.
+    const both = await Promise.all(
+      [48, 72].map((startHours) => append('coupon-ending', { startHours, version: 2 })),
+    );
+    expect(both.sort()).toEqual([false, true]);
+    expect(await append('coupon-ending', { startHours: 168, version: 3, notBefore: NOW })).toBe(
+      true,
+    );
+    expect(await append('win-back', { startHours: 720, stopHours: null })).toBe(true);
+    expect(await read()).toEqual(
+      new Map([
+        ['coupon-ending', times({ startHours: 168, version: 3, notBefore: NOW })],
+        ['win-back', times({ startHours: 720, stopHours: null })],
+      ]),
+    );
+    expect((await read(other)).size).toBe(0);
+
+    const refused: [AutomaticMail, object][] = [
+      ['welcome', { startHours: 0, stopHours: null }],
+      ['welcome', { startHours: 73, stopHours: null }],
+      ['welcome', { startHours: 5, stopHours: 1 }],
+      ['coupon-ending', { startHours: 169, version: 4 }],
+      ['coupon-ending', { stopHours: 5, version: 4 }],
+      ['coupon-ending', { stopHours: null, version: 4 }],
+      ['coupon-ending', { startHours: 47, version: 4 }],
+      ['win-back', { startHours: 696, stopHours: null, version: 2 }],
+      ['win-back', { startHours: 4344, stopHours: null, version: 2 }],
+      ['win-back', { startHours: 721, stopHours: null, version: 2 }],
+      ['welcome', { startHours: 5, stopHours: null, reason: 'short' }],
+      ['birthday' as AutomaticMail, {}],
+    ];
+    for (const [message, over] of refused) {
+      await expect(append(message, over)).rejects.toThrow(/check constraint|23514/i);
+    }
+    for (const change of [
+      'UPDATE notifications.automatic_mail_times SET version = 9',
+      'DELETE FROM notifications.automatic_mail_times',
+    ]) {
+      await expect(sql.query(change)).rejects.toMatchObject({ code: DENIED });
+    }
   });
 
   it('purges the oldest rows past the cutoff, of this Market', async () => {

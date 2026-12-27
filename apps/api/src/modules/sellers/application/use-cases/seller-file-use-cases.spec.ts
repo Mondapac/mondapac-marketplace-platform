@@ -16,7 +16,7 @@ import { loadMarketConfigs } from '../../../../platform/market-config/market-con
 import { MarketRegistry } from '../../../../platform/market-config/market-registry';
 import type { UnitOfWork, UnitOfWorkOptions } from '../../../../platform/unit-of-work/unit-of-work';
 import { NEW_SELLER_ADMIN_SETTINGS, type SellerFile } from '../../domain/seller-file';
-import { MarketConfigMinimumOrderPolicy } from '../../infrastructure/market-config-minimum-order-policy';
+import { minimumOrderPolicyOf } from '../../../../../test/support/dated-limits-fake';
 import { MarketConfigSellerPolicy } from '../../infrastructure/market-config-seller-policy';
 import { InMemoryStoreProfiles } from '../testing/in-memory-store-profiles';
 import type {
@@ -37,7 +37,7 @@ import { SellerSummaries } from './seller-summaries.use-case';
 const START = Temporal.Instant.from('2026-10-08T10:00:00Z');
 const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
 const policy = new MarketConfigSellerPolicy(markets);
-const minimumOrderPolicy = new MarketConfigMinimumOrderPolicy(markets);
+const minimumOrderPolicy = minimumOrderPolicyOf(markets);
 const gate = createUseCaseGate(markets, null);
 const MARKETS = [
   ['AU', true],

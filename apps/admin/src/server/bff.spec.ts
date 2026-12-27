@@ -1027,6 +1027,38 @@ describe('relay allowlist for seller decisions', () => {
     );
   });
 
+  it.each(['shipping/admin/delivery-limits', 'sellers/admin/minimum-order-limit'])(
+    'relays the limits of %s: read, history, change and cancel',
+    async (base) => {
+      const read = async (path: string) =>
+        relay(
+          config,
+          new Request(`http://admin.localhost:3002/api/${path}`, { headers: sameOrigin }),
+          path.split('/'),
+          vi.fn<typeof fetch>(() => Promise.resolve(new Response('{}'))),
+        );
+      expect((await read(base)).status).toBe(200);
+      expect((await read(`${base}/history`)).status).toBe(200);
+      expect((await call('POST', base)).status).toBe(200);
+      expect((await call('POST', `${base}/${ID}/cancel`)).status).toBe(200);
+      expect((await call('POST', `${base}/nope/cancel`)).status).toBe(404);
+      // No limit here needs a second admin.
+      expect((await call('POST', `${base}/${ID}/approve`)).status).toBe(404);
+      expect((await call('PUT', base)).status).toBe(404);
+      expect((await call('DELETE', `${base}/${ID}`)).status).toBe(404);
+    },
+  );
+
+  it('relays the promotion limits, their approval by a second admin included', async () => {
+    const base = 'promotions/admin/limits';
+    expect((await call('POST', base)).status).toBe(200);
+    for (const step of ['approve', 'cancel']) {
+      expect((await call('POST', `${base}/${ID}/${step}`)).status).toBe(200);
+      expect((await call('POST', `${base}/nope/${step}`)).status).toBe(404);
+    }
+    expect((await call('PUT', base)).status).toBe(404);
+  });
+
   it('relays the commission rate for a seller UUID (GET, PUT, DELETE) and the ledger (GET)', async () => {
     const send = (method: string, path: string) =>
       relay(
@@ -1390,23 +1422,27 @@ describe('relay allowlist for seller decisions', () => {
     expect((await read(activities)).status).toBe(404);
   });
 
-  it('relays the ship-to retention on GET and PUT only, with no query', async () => {
-    const path = 'ordering/admin/ship-to-retention';
-    const fetcher = vi.fn<typeof fetch>(() => Promise.resolve(new Response('{}', { status: 200 })));
-    const send = (method: string, target: string) =>
-      relay(
-        config,
-        new Request(`http://admin.localhost:3002/api/${target}`, { method, headers: sameOrigin }),
-        target.split('?')[0]!.split('/'),
-        fetcher,
+  it.each(['ordering/admin/ship-to-retention', 'ordering/admin/payment-window'])(
+    'relays %s on GET and PUT only, with no query',
+    async (path) => {
+      const fetcher = vi.fn<typeof fetch>(() =>
+        Promise.resolve(new Response('{}', { status: 200 })),
       );
-    expect((await send('GET', path)).status).toBe(200);
-    expect((await send('PUT', path)).status).toBe(200);
-    expect((await send('GET', `${path}?x=1`)).status).toBe(200);
-    expect(fetcher.mock.calls[2]?.[0] as string).toMatch(/ship-to-retention$/);
-    expect((await send('DELETE', path)).status).toBe(404);
-    expect((await send('POST', path)).status).toBe(404);
-  });
+      const send = (method: string, target: string) =>
+        relay(
+          config,
+          new Request(`http://admin.localhost:3002/api/${target}`, { method, headers: sameOrigin }),
+          target.split('?')[0]!.split('/'),
+          fetcher,
+        );
+      expect((await send('GET', path)).status).toBe(200);
+      expect((await send('PUT', path)).status).toBe(200);
+      expect((await send('GET', `${path}?x=1`)).status).toBe(200);
+      expect(fetcher.mock.calls[2]?.[0] as string).toBe(`http://api.test/${path}`);
+      expect((await send('DELETE', path)).status).toBe(404);
+      expect((await send('POST', path)).status).toBe(404);
+    },
+  );
 
   it('relays the membership routes on their exact methods and plans only', async () => {
     const fetcher = vi.fn<typeof fetch>(() => Promise.resolve(new Response('{}', { status: 200 })));
@@ -8479,6 +8515,8 @@ describe('relay of coupons and apology coupons (marketing plan PR 1.4)', () => {
     ['POST', `promotions/admin/apology-coupons/${id}/decline`],
     ['POST', `promotions/admin/gift-coupons/${id}/approve`],
     ['POST', `promotions/admin/gift-coupons/${id}/decline`],
+    ['POST', `promotions/admin/promotion-approvals/${id}/approve`],
+    ['POST', `promotions/admin/promotion-approvals/${id}/decline`],
     ['POST', `promotions/admin/promotions/${id}/coupons`],
     ['POST', `promotions/admin/coupons/${id}/cancel`],
   ])('sends %s %s', async (method, target) => {
@@ -8509,6 +8547,7 @@ describe('relay of coupons and apology coupons (marketing plan PR 1.4)', () => {
     ['POST', 'promotions/admin/apology-coupons/all/approve'],
     ['POST', 'promotions/admin/gift-coupons'],
     ['POST', 'promotions/admin/gift-coupons/all/decline'],
+    ['POST', 'promotions/admin/promotion-approvals/all/approve'],
   ])('does not know %s %s', async (method, target) => {
     expect(await send(method, target)).toEqual({ status: 404, address: undefined });
   });
@@ -8863,6 +8902,9 @@ describe('relay of the automatic emails (marketing plan PR 5.4)', () => {
     ['PUT', `${page}/welcome`],
     ['PUT', `${page}/coupon-ending`],
     ['PUT', `${page}/win-back`],
+    ['PUT', `${page}/welcome/times`],
+    ['PUT', `${page}/coupon-ending/times`],
+    ['PUT', `${page}/win-back/times`],
   ])('sends %s %s', async (method, target) => {
     expect(await send(method, target)).toEqual({
       status: 200,
@@ -8873,6 +8915,8 @@ describe('relay of the automatic emails (marketing plan PR 5.4)', () => {
   it.each([
     ['PUT', page],
     ['PUT', `${page}/birthday`],
+    ['PUT', `${page}/birthday/times`],
+    ['GET', `${page}/welcome/times`],
     ['GET', `${page}/welcome`],
     ['POST', `${page}/welcome`],
     ['DELETE', `${page}/welcome`],

@@ -20,8 +20,9 @@ export interface EngagementDay {
 /** How far back the snapshot writes a missing day: inside the 30-day guest retention. */
 export const SNAPSHOT_LOOKBACK_DAYS = 28;
 /**
- * How long after a Market day ends its snapshot waits: the 30-minute payment window of an order
- * placed just before midnight, with a margin, so "paid" is settled when the row is written once.
+ * How long after a Market day ends its snapshot waits: the payment window of an order placed just
+ * before midnight (an admin sets it, an hour at most), with a margin of an hour, so "paid" is
+ * settled when the row is written once.
  */
 export const SNAPSHOT_SETTLE = Temporal.Duration.from({ hours: 2 });
 /** A step with fewer distinct customers than this in the period is hidden (never shown as 0). */

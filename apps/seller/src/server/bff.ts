@@ -303,6 +303,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'identity/seller/reset-password',
     'identity/seller/change-password',
     'sellers/my-file/slug-check',
+    // The address step: what is typed, and the picked address in the form that may be saved.
+    'shipping/seller-address-search/streets',
+    'shipping/seller-address-search/keep',
     'sellers/my-file/submit',
     // The owner accepts a new version of the Seller terms (Settings › Seller terms).
     'sellers/own-terms-request/accept',

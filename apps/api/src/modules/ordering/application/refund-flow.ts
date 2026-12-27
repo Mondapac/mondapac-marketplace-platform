@@ -7,6 +7,7 @@ import {
   parseUnavailableRequest,
   planRefund,
   priceRefund,
+  refundTaxInput,
   unavailableRequest,
   type LossBearer,
   type LossReasonCode,
@@ -300,15 +301,7 @@ async function executeRefund(
   if (!planned.ok) return err(planned.error);
   const { plan } = planned;
 
-  const reversed = await deps.tax.reverseRefundTax(context, {
-    lines: plan.lines.map(({ line, unitsBefore, units }) => ({
-      tax: line.taxAmount!,
-      quantity: line.quantity,
-      unitsBefore,
-      units,
-    })),
-    charges: plan.shipping === null ? [] : [plan.shipping],
-  });
+  const reversed = await deps.tax.reverseRefundTax(context, refundTaxInput(plan));
   if (!reversed.ok) return err({ code: 'ordering.refund-tax-unavailable' });
 
   const refundId = deps.ids.next<'Refund'>();
@@ -679,15 +672,7 @@ export async function adminCancelOrder(
         plan.error.code === 'ordering.refund-exceeds' ? { code: 'conflict.retry' } : plan.error,
       );
     }
-    const reversed = await deps.tax.reverseRefundTax(context, {
-      lines: plan.plan.lines.map(({ line, unitsBefore, units }) => ({
-        tax: line.taxAmount!,
-        quantity: line.quantity,
-        unitsBefore,
-        units,
-      })),
-      charges: plan.plan.shipping === null ? [] : [plan.plan.shipping],
-    });
+    const reversed = await deps.tax.reverseRefundTax(context, refundTaxInput(plan.plan));
     if (!reversed.ok) return err({ code: 'ordering.refund-tax-unavailable' });
     const refundId = deps.ids.next<'Refund'>();
     const refund = priceRefund(target, plan.plan, reversed.value, {

@@ -32,7 +32,7 @@ const id = <T extends string>(n: number): Id<T> => {
   return parsed.value as Id<T>;
 };
 const INPUT = {
-  lines: [{ tax: 100n, quantity: 3, unitsBefore: 0, units: 1 }],
+  lines: [{ tax: 100n, quantity: 3, unitsBefore: 0, units: 1, paid: 1100n }],
   charges: [{ tax: 50n, gross: 550n, before: 0n, after: 275n }],
 };
 const ANSWER = { ok: true, value: { lines: [34n], charges: [25n] } };

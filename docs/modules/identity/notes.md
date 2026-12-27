@@ -427,7 +427,7 @@ The buyer site's Create account form is live (CUS-01, `ux.md` F1, A2 to A4):
 ## Facebook sign-in for buyers (25 Dec 2026)
 
 - Built and switched off (Settings › Buyer accounts › Buyer sign-in). It works only with the admin switch,
-  `FACEBOOK_SIGN_IN_APP_ID` / `_SECRET` on the server and the Market's `socialSignIn.facebook.redirectUri`.
+  the app's id and secret (Settings › Connections, or `FACEBOOK_SIGN_IN_APP_ID` / `_SECRET` on the server) and the Market's `socialSignIn.facebook.redirectUri`.
 - Facebook does not say whether it verified an address, so we ask for no email and never use one. A Facebook
   user we do not know opens and joins no account: the callback answers `email-needed`, the buyer logs in or
   signs up with an emailed code, and then connects Facebook once (the `link` flow). Later log-ins are direct.
@@ -635,7 +635,11 @@ the API: the test data loaders use them, and links in mails already sent must wo
 - `settledPlatformAdmins(context)` answers the active Platform Administrators with a second factor who have held the
   system role for at least `SECOND_ADMIN_WAIT_HOURS` (72); enabling a disabled account
   starts the wait again (`accounts.enabled_at`). A custom role with the same keys does not count. Only
-  `settings` uses it, for "Second admin required" (`docs/modules/settings/notes.md`, "Tax settings").
+  `settings` uses it, for "Second admin required" (`docs/modules/settings/notes.md`, "Tax settings"), and
+  `promotions`, for who approves a coupon above a limit.
+- `adminAccountSettled(context, accountId)` (2026-12-27) says whether an admin account has held any platform role
+  for the same 72 hours: who asks for a coupon above a limit. Staff with a custom role may ask, so this is wider
+  than the list above; it only stops an account made for the occasion. A new role starts the wait again.
 
 ## Seller sign-up: the pages (seller sign-up PR 1.2, 2026-12-26)
 

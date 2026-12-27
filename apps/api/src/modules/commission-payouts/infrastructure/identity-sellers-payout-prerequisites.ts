@@ -17,7 +17,8 @@ export class IdentitySellersPayoutPrerequisites implements PayoutPrerequisites {
   constructor(
     private readonly owners: SellerOwnerSecondFactorReader,
     private readonly businesses: SellerBusinessRecheckReader,
-    private readonly providerLive: boolean,
+    /** Asked at each check: the key can change while the process runs. */
+    private readonly providerLive: () => boolean,
   ) {}
 
   async check(context: CallContext, sellerId: Id<'Seller'>): Promise<PrerequisiteAnswer> {
@@ -36,7 +37,7 @@ export class IdentitySellersPayoutPrerequisites implements PayoutPrerequisites {
       case 'not-done':
         return 'business-id-recheck';
       case 'no-register':
-        return this.providerLive ? 'business-id-recheck' : 'ok';
+        return this.providerLive() ? 'business-id-recheck' : 'ok';
       default:
         return this.#unavailable(context, sellerId, 'business-missing');
     }

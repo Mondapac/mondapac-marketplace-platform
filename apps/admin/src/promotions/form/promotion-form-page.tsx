@@ -87,7 +87,7 @@ export interface PromotionFormGates extends GoodsGates {
 }
 
 type GoodsIds = (typeof GOODS_FIELDS)[GoodsKind];
-type SaveProblem = PromotionProblem | 'fields' | 'code-taken';
+type SaveProblem = PromotionProblem | 'fields' | 'fixed' | 'code-taken';
 
 /**
  * Create, edit and duplicate a platform promotion on one page (marketing plan PR 0.4): cards for
@@ -242,6 +242,11 @@ export function PromotionFormPage({
     if (failure.code === 'promotions.code-taken') {
       setProblem('code-taken');
       showProblems({ code: 'code-taken' });
+      return;
+    }
+    // Its test mode or hand-made group: the form shows no message beside those.
+    if (failure.details?.fields?.some((field) => field.code === 'immutable') === true) {
+      setProblem('fixed');
       return;
     }
     if (failure.code === 'validation.failed') {

@@ -1397,3 +1397,39 @@ Migration `20261219020000_platform_service_areas`; models `ServiceArea*` in
   `NOT VALID`, then validates it (no write is held during the scan).
 - Size: fewer than 50 areas and a few hundred entries per Market; outlines up to the 20 000-point
   cap (CHECK at 2 MB per row, measured as stored size with `pg_column_size`).
+
+## 16. Keys of outside services (ADR-0080, 2026-12-27)
+
+Migration `20261225189800_platform_service_connections`; models `ServiceConnection*` in
+`prisma/schema/platform.prisma`; reserved to `platform/persistence/connections/` (`CONNECTION_TABLES` in
+`scripts/check-prisma-boundaries.mjs`).
+
+| Table | Key | What it holds |
+|---|---|---|
+| `service_connection_values` | (market_id, id) | one entered set: the sealed fields, the wrapped data key, the last four characters (`hints`), the version it was entered against, when it was applied, ends and was erased |
+| `service_connections` | (market_id, service) | what is in force: version, last action, the current and the previous set |
+| `service_connection_history` | (market_id, service, version) | one row per change: action, set, who and when |
+| `service_connection_checks` | (market_id, id), unique (market_id, service, value_id) | the last test of a set, or of the server's own value (`value_id` null): outcome, when, who. Migration `20261225189810_platform_service_connection_checks`; overwritten by the next test, never deleted by the application |
+| `service_connection_events` | (market_id, id), unique (market_id, value_id, field) | when the first event came that was signed with a saved webhook secret; none for the server's own. Migration `20261225192600_platform_service_connection_events`; written once (triggers refuse UPDATE, DELETE and TRUNCATE to the owner too) |
+
+- No row: the panel never held the service. A row without a current set: switched off (`removed` or `leaked`).
+- `service_connections_service_site_key` is unique on `service` where the scope is `site`: at most one `site` row in the
+  database for a service that every Market shares. It does not see `market` rows; the scope of a service comes from the code.
+- `service_connections.confirmed_value_id` (migration `20261225192500_platform_connection_account_confirmed`, PR 4): the last set
+  whose account an admin confirmed; used by the AI services only. A trigger lets it change only in a step `confirmed`, which moves
+  no set, and a CHECK ties that step to the current set. A first row has none. A current set whose account is not confirmed is a normal
+  state here: the application keeps it unused.
+- The foreign keys to a set carry the service (`UNIQUE (market_id, service, id)`), so a pointer cannot name another
+  service's set.
+- A deferred constraint trigger checks at commit that the current set is applied (`applied_at`), has no end and is not erased, and takes
+  `FOR SHARE` on it, so a clean-up at the same time waits.
+- The writers of one service take the advisory transaction lock `settings.lock-connection` (class 1716; Market, tenant,
+  service) before their first read. A lost race answers `settings.conflict`.
+- Triggers: a connection moves one version at a time; an entered set never changes, is applied once and erased once,
+  and cannot be erased while it is in force; no DELETE and no TRUNCATE on the three tables, no UPDATE on the history.
+- Erasing sets `wrapped_key`, `wrapping_key_id` and `sealed_fields` to null. The row stays, so the history still says who
+  entered it. No personal data: an account id only.
+- An UPDATE leaves the old row version, with its sealed bytes, until a vacuum. Autovacuum therefore starts after one dead
+  row on this table and its TOAST table. The write-ahead log and backups keep the bytes until they expire; nothing in
+  them opens without the wrapping key.
+- Small: a handful of rows per service and year. No partition and no retention rule.

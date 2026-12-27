@@ -37,7 +37,7 @@ import { RevertAiModelsSetting } from './application/use-cases/revert-ai-models-
 import { ViewAiGatewayHistory } from './application/use-cases/view-ai-gateway-history.use-case';
 import { ViewAiModelsHistory } from './application/use-cases/view-ai-models-history.use-case';
 import { ViewAiModels } from './application/use-cases/view-ai-models.use-case';
-import { AiModelChoices } from '../../platform/ai/model-choices';
+import { AiModelChoices, type RouteKind } from '../../platform/ai/model-choices';
 import { AiEvaluationControl } from '../../platform/ai/evaluations/evaluation-control';
 import { AiModelUsage } from '../../platform/ai/usage/ai-model-usage';
 import { InHouseRollbackStatusRead } from '../../platform/ai/own-model/in-house-rollback-status';
@@ -55,6 +55,7 @@ import { SettingsAiGatewayControls } from './application/ai-gateway-controls-rea
 import {
   AI_GATEWAY_CONTROLS,
   AI_IN_HOUSE_ROLLBACK_NOTICES,
+  type AiGatewayControls,
 } from '../../platform/ai/gateway-controls';
 import { registerEvents } from '../../platform/events/event-catalogue';
 import { OUTBOX_WRITER, type OutboxWriter } from '../../platform/events/outbox-writer';
@@ -66,6 +67,8 @@ import { ReadOfferQueueBacklogLimits } from './application/use-cases/read-offer-
 import { ChangeMonthlyRevenueTargetSetting } from './application/use-cases/change-monthly-revenue-target-setting.use-case';
 import { ReadMonthlyRevenueTarget } from './application/use-cases/read-monthly-revenue-target.use-case';
 import { ViewMonthlyRevenueTargetSetting } from './application/use-cases/view-monthly-revenue-target-setting.use-case';
+import { LiveBusinessRegisterSwitch } from '../../platform/market-config/business-register-switch';
+import { FollowedBusinessRegisterSwitch } from './application/business-register-switch';
 import { MarketRegistry } from '../../platform/market-config/market-registry';
 import { SELLER_SIGN_UP_SWITCH_SOURCE } from '../../platform/market-config/seller-sign-up-switch';
 import { ViewAiSettings } from './application/use-cases/view-ai-settings.use-case';
@@ -86,7 +89,7 @@ import { ReadSellerAnswerDays } from './application/use-cases/read-seller-answer
 import { ReadStoreHoursLimits } from './application/use-cases/read-store-hours-limits.use-case';
 import {
   SettingsSellerSignUpSwitch,
-  sellerSignUpDefaultOf,
+  sellerSignUpPageOf,
   type AnswerDaysAtStart,
   type SignUpOpenAtStart,
 } from './application/seller-sign-up-switch';
@@ -153,7 +156,10 @@ import { ReadFoodDataSettings } from './application/use-cases/read-food-data-set
 import { ReadFoodDataSettingsSystem } from './application/use-cases/read-food-data-settings-system.use-case';
 import { ViewSignInMethods } from './application/use-cases/view-sign-in-methods.use-case';
 import { ChangeSignInMethods } from './application/use-cases/change-sign-in-methods.use-case';
-import { ReadSignInMethods } from './application/use-cases/read-sign-in-methods.use-case';
+import {
+  ReadSignInMethods,
+  signInMethodsNow,
+} from './application/use-cases/read-sign-in-methods.use-case';
 import { FacadeSignInReadiness } from './infrastructure/facade-sign-in-readiness';
 import { ViewOrderAlertsSettings } from './application/use-cases/view-order-alerts-settings.use-case';
 import { ChangeOrderAlertsSettings } from './application/use-cases/change-order-alerts-settings.use-case';
@@ -199,6 +205,41 @@ import { AdminBlockedWordsController } from './presentation/content-blocked-word
 import { ExceljsSheetWriter, SHEET_WRITER, type SheetWriter } from '../../platform/list-export';
 import { xlsxParser } from '../../platform/xlsx-import/isolated-xlsx-parser';
 import { SeedBlockedWords } from './application/use-cases/seed-blocked-words.use-case';
+import { ApplyConnectionDraft } from './application/use-cases/apply-connection-draft.use-case';
+import type { ConnectionSwitch } from './application/connections';
+import { ConfirmConnectionAccount } from './application/use-cases/confirm-connection-account.use-case';
+import { DraftConnection } from './application/use-cases/draft-connection.use-case';
+import { EraseExpiredConnections } from './application/use-cases/erase-expired-connections.use-case';
+import { MarkConnectionLeaked } from './application/use-cases/mark-connection-leaked.use-case';
+import { RemoveConnection } from './application/use-cases/remove-connection.use-case';
+import { RestoreConnection } from './application/use-cases/restore-connection.use-case';
+import { TestConnection } from './application/use-cases/test-connection.use-case';
+import {
+  CONNECTION_TEST_LIMIT,
+  type ConnectionTestLimit,
+} from './application/ports/connection-test-limit';
+import { connectionSwitches } from './infrastructure/connection-switches';
+import { SubjectConnectionTestLimit } from './infrastructure/subject-connection-test-limit';
+import { SubjectRateLimits } from '../../platform/rate-limit/subject-rate-limits';
+import type { AppConfig } from '../../platform/config/app-config';
+import { APP_CONFIG } from '../../platform/config/config.module';
+import { ConnectionTester } from '../../platform/connections/connection-check';
+import { ViewConnectionHistory } from './application/use-cases/view-connection-history.use-case';
+import { ViewConnections } from './application/use-cases/view-connections.use-case';
+import { AdminConnectionsController } from './presentation/connections.controller';
+import { eraseExpiredConnectionsJob } from './presentation/jobs/erase-expired-connections.job';
+import { ConnectionCatalogue } from '../../platform/connections/connection-service';
+import {
+  CONNECTION_STORE,
+  type ConnectionStore,
+} from '../../platform/connections/connection-store';
+import { ConnectionVault } from '../../platform/connections/connection-vault';
+import { ViewMailSending } from './application/use-cases/view-mail-sending.use-case';
+import { ChangeMailSending } from './application/use-cases/change-mail-sending.use-case';
+import { FollowedMailSendingSwitch, MAIL_SENDING_CONNECTION } from './application/mail-sending';
+import { AdminEmailSendingController } from './presentation/email-sending.controller';
+import { LiveMailSendingSwitch } from '../../platform/mail/live-mail-sending-switch';
+import { LiveConnections } from '../../platform/connections/live-connections';
 import { seedBlockedWordsJob } from './presentation/jobs/seed-blocked-words.job';
 import { CachedBlockedWords } from './infrastructure/cached-blocked-words';
 import { LiveBlockedWords } from '../../platform/content-filter/live-blocked-words';
@@ -206,7 +247,7 @@ import { HostedMarketContexts } from '../../platform/languages/hosted-market-con
 import { registerJobsFrom } from '../../platform/scheduler/job-registry';
 import { ID_GENERATOR } from '../../platform/ids/ids.module';
 import { settingsProviders } from './infrastructure/settings-providers';
-import type { IdGenerator, MarketId } from '@mondapac/shared-kernel';
+import type { CallContext, IdGenerator, MarketId } from '@mondapac/shared-kernel';
 import {
   AdminSettingsController,
   PublicSettingsController,
@@ -277,7 +318,9 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
   controllers: [
     AdminSettingsController,
     AdminTaxSettingsController,
+    AdminConnectionsController,
     AdminLawRulesController,
+    AdminEmailSendingController,
     AdminBlockedWordsController,
     SellerSettingsController,
     PublicSettingsController,
@@ -360,14 +403,52 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         ),
     })),
     // The Seller sign-up page: with no row the Market's config value, closed when it has none.
+    {
+      provide: FollowedBusinessRegisterSwitch,
+      inject: [
+        UNIT_OF_WORK,
+        MARKET_SETTING_REPOSITORY,
+        LiveBusinessRegisterSwitch,
+        HostedMarketContexts,
+      ],
+      useFactory: (
+        unitOfWork: SettingsDependencies['unitOfWork'],
+        settings: SettingsDependencies['settings'],
+        live: LiveBusinessRegisterSwitch,
+        hosted: HostedMarketContexts,
+      ) =>
+        new FollowedBusinessRegisterSwitch(
+          { unitOfWork, settings },
+          live,
+          hosted,
+          new Logger(FollowedBusinessRegisterSwitch.name),
+        ),
+    },
     ...[ViewSellerSignUpSetting, ChangeSellerSignUpSetting].map((type): FactoryProvider => ({
       provide: type,
-      inject: [USE_CASE_GATE, MarketRegistry, ...PORTS.map(([, token]) => token)],
-      useFactory: (gate: UseCaseGate, markets: MarketRegistry, ...values: unknown[]) =>
+      inject: [
+        USE_CASE_GATE,
+        MarketRegistry,
+        LiveBusinessRegisterSwitch,
+        FollowedBusinessRegisterSwitch,
+        ...PORTS.map(([, token]) => token),
+      ],
+      useFactory: (
+        gate: UseCaseGate,
+        markets: MarketRegistry,
+        register: LiveBusinessRegisterSwitch,
+        followed: FollowedBusinessRegisterSwitch,
+        ...values: unknown[]
+      ) =>
         new type(
           gate,
           dependenciesOf(values),
-          sellerSignUpDefaultOf(signUpOpenAtStart(markets), answerDaysAtStart(markets)),
+          sellerSignUpPageOf(
+            signUpOpenAtStart(markets),
+            answerDaysAtStart(markets),
+            ({ marketId }) => register.atStart(marketId),
+          ),
+          (market) => followed.follow(market),
         ),
     })),
     // The Tax settings page (tax section PR 1.1) and what the owners of a sensitive tax change ask.
@@ -505,6 +586,150 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         inForce: ReadLawRule,
         inForceSystem: ReadLawRuleSystem,
       ) => new SettingsRetentionPeriods({ toDelete, inForce, inForceSystem }),
+    },
+    // Connections (ADR-0080): the keys of outside services; the catalogue, the vault and the live
+    // snapshot come from the global ConnectionsModule.
+    PersistenceModule.connectionStore(),
+    SubjectRateLimits,
+    {
+      provide: CONNECTION_TEST_LIMIT,
+      inject: [SubjectRateLimits],
+      useFactory: (counters: SubjectRateLimits): ConnectionTestLimit =>
+        new SubjectConnectionTestLimit(counters),
+    },
+    ...[
+      ViewConnections,
+      ViewConnectionHistory,
+      DraftConnection,
+      ApplyConnectionDraft,
+      RestoreConnection,
+      RemoveConnection,
+      MarkConnectionLeaked,
+      ConfirmConnectionAccount,
+      TestConnection,
+    ].map((type): FactoryProvider => ({
+      provide: type,
+      inject: [
+        USE_CASE_GATE,
+        ConnectionCatalogue,
+        CONNECTION_STORE,
+        ConnectionVault,
+        LiveConnections,
+        HostedMarketContexts,
+        OUTBOX_WRITER,
+        SETTINGS_ADMIN_NAMES,
+        ID_GENERATOR,
+        ConnectionTester,
+        CONNECTION_TEST_LIMIT,
+        LiveBusinessRegisterSwitch,
+        LiveMailSendingSwitch,
+        APP_CONFIG,
+        AI_GATEWAY_CONTROLS,
+        AiModelChoices,
+        MarketRegistry,
+        ...PORTS.map(([, token]) => token),
+      ],
+      useFactory: (
+        gate: UseCaseGate,
+        catalogue: ConnectionCatalogue,
+        store: ConnectionStore,
+        vault: ConnectionVault,
+        live: LiveConnections,
+        hosted: HostedMarketContexts,
+        outbox: OutboxWriter,
+        names: AdminNames,
+        ids: IdGenerator,
+        tester: ConnectionTester,
+        testLimit: ConnectionTestLimit,
+        register: LiveBusinessRegisterSwitch,
+        mailSending: LiveMailSendingSwitch,
+        config: AppConfig,
+        ai: AiGatewayControls,
+        choices: AiModelChoices,
+        markets: MarketRegistry,
+        ...values: unknown[]
+      ) => {
+        const settings = dependenciesOf(values);
+        const signIn = (context: CallContext) => signInMethodsNow(settings, context);
+        // Settings that cannot be read are off here too, as they are for the AI Gateway itself.
+        const reached =
+          (route: RouteKind): ConnectionSwitch =>
+          async (context) => {
+            const controls = await ai.read(context).catch(() => null);
+            const { marketId } = context.market;
+            return controls !== null && choices.routeInUse(marketId, route, controls);
+          };
+        return new type(gate, {
+          ...{ settings, catalogue, store, vault, live, hosted, markets, config },
+          ...{ outbox, names, ids, tester, testLimit, startedAt: settings.clock.now() },
+          // A service that another page switches on or off names its switch here.
+          switches: new Map<string, ConnectionSwitch>([
+            ['google-sign-in', async (context) => (await signIn(context)).google],
+            ['facebook-sign-in', async (context) => (await signIn(context)).facebook],
+            ['claude-bedrock', reached('bedrock-mantle')],
+            ['claude-anthropic', reached('anthropic-api')],
+            ['mondapac-intelligence', reached('in-house-http')],
+            [MAIL_SENDING_CONNECTION, ({ market }) => mailSending.isOn(market.marketId)],
+            ...[...connectionSwitches(markets, register)].map(
+              ([service, isOn]): [string, ConnectionSwitch] => [
+                service,
+                ({ market }) => isOn(market),
+              ],
+            ),
+          ]),
+        });
+      },
+    })),
+    {
+      provide: FollowedMailSendingSwitch,
+      inject: [
+        UNIT_OF_WORK,
+        MARKET_SETTING_REPOSITORY,
+        LiveMailSendingSwitch,
+        HostedMarketContexts,
+      ],
+      useFactory: (
+        unitOfWork: SettingsDependencies['unitOfWork'],
+        settings: SettingsDependencies['settings'],
+        live: LiveMailSendingSwitch,
+        hosted: HostedMarketContexts,
+      ) =>
+        new FollowedMailSendingSwitch(
+          { unitOfWork, settings },
+          live,
+          hosted,
+          new Logger(FollowedMailSendingSwitch.name),
+        ),
+    },
+    ...[ViewMailSending, ChangeMailSending].map((type): FactoryProvider => ({
+      provide: type,
+      inject: [
+        USE_CASE_GATE,
+        CONNECTION_STORE,
+        LiveConnections,
+        APP_CONFIG,
+        FollowedMailSendingSwitch,
+        ...PORTS.map(([, token]) => token),
+      ],
+      useFactory: (
+        gate: UseCaseGate,
+        store: ConnectionStore,
+        live: LiveConnections,
+        config: AppConfig,
+        followed: FollowedMailSendingSwitch,
+        ...values: unknown[]
+      ) =>
+        new type(gate, {
+          settings: dependenciesOf(values),
+          ...{ store, live, isServerReady: config.mailSes !== null },
+          followed: (market) => followed.follow(market),
+        }),
+    })),
+    {
+      provide: EraseExpiredConnections,
+      inject: [USE_CASE_GATE, CONNECTION_STORE, ...PORTS.map(([, token]) => token)],
+      useFactory: (gate: UseCaseGate, store: ConnectionStore, ...values: unknown[]) =>
+        new EraseExpiredConnections(gate, { settings: dependenciesOf(values), store }),
     },
     // The platform port identity asks, bound by SellerSignUpSwitchModule.register.
     {
@@ -734,9 +959,14 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           listChanged: (market) => terms.refresh(market),
         }),
     },
-    registerJobsFrom('settings', [SeedBlockedWords], (seed: SeedBlockedWords) => [
-      seedBlockedWordsJob(seed),
-    ]),
+    registerJobsFrom(
+      'settings',
+      [SeedBlockedWords, EraseExpiredConnections],
+      (seed: SeedBlockedWords, erase: EraseExpiredConnections) => [
+        seedBlockedWordsJob(seed),
+        eraseExpiredConnectionsJob(erase),
+      ],
+    ),
     // The External models tab (G4b) checks lists against platform/ai's catalogue; AiModule is
     // global, so its AiModelChoices reaches this module without an import (and without a cycle).
     {

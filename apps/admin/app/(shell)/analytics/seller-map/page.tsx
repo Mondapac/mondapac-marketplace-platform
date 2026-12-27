@@ -19,15 +19,16 @@ import {
 import { panelHostFor } from '../../../../src/server/bff.ts';
 import { panelConfig } from '../../../../src/server/config.ts';
 import { serverGet } from '../../../../src/server/server-fetch.ts';
+import { streetMapIn } from '../../../../src/server/street-map-source.ts';
 
 export const generateMetadata = () => analyticsMetadata('seller-map');
 
-/** The page is as good without the names of the regions and the street map: it does not wait. */
+/** The page is as good without the names of the regions: it does not wait. */
 const OPTIONS_MS = 2_000;
 
 async function MapOfMarket({ session, title, selection, today, zone }: AnalyticsPageContext) {
-  const config = panelConfig();
-  const marketId = panelHostFor(config, (await headers()).get('host'))?.marketId ?? '';
+  const incoming = await headers();
+  const marketId = panelHostFor(panelConfig(), incoming.get('host'))?.marketId ?? '';
   const read = await serverGet<MapFilterOptions>(MAP_FILTERS_PATH, { timeoutMs: OPTIONS_MS });
   const options = read.kind === 'ok' ? read.body : null;
   return (
@@ -35,9 +36,9 @@ async function MapOfMarket({ session, title, selection, today, zone }: Analytics
       title={title}
       csrfToken={session.csrfToken}
       marketId={marketId}
-      // The token goes to the browser only where the Market's switch is on (ADR-0074, 3.4); a switch
-      // that cannot be read is off.
-      mapbox={options?.mapboxEnabled === true ? (config.sellerMap ?? null) : null}
+      // The proxy read it, and wrote the page's policy from it; the token goes to the browser only
+      // where the Market's switch is on (ADR-0074, 3.4).
+      mapbox={streetMapIn(incoming)}
       regions={options?.regions ?? []}
       canSeePostcodes={session.permissionKeys.includes(BUSINESS_DETAILS_PERMISSION)}
       canSeeProducts={session.permissionKeys.includes(PRODUCTS_PERMISSION)}

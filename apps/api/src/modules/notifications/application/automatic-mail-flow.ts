@@ -6,17 +6,16 @@ import type { TypedMailId } from '../../../platform/mail/texts/mail-registry';
 import type { CustomerGroupAudienceFacade, CustomersReadFacade } from '../../customers';
 import type { PromotionsMessagesFacade } from '../../promotions';
 import {
-  COUPON_ENDING_FROM_HOURS,
-  COUPON_ENDING_TO_HOURS,
+  AUTOMATIC_MAILS,
+  automaticMailHoursOf,
+  DEFAULT_AUTOMATIC_MAIL_TIMES,
+  dueWindow,
   isBlocked,
   mailInstant,
   mailPercent,
   nextTake,
-  WELCOME_FROM_HOURS,
-  WELCOME_TO_HOURS,
-  WIN_BACK_FROM_HOURS,
-  WIN_BACK_TO_HOURS,
   type AutomaticMail,
+  type AutomaticMailTimes,
 } from '../domain/automatic-mail';
 import { mailAmount } from '../domain/order-mail';
 import { buyerLanguage } from './buyer-texts';
@@ -56,6 +55,7 @@ export async function candidatesOf(
   deps: AutomaticMailDependencies,
   context: CallContext,
   message: AutomaticMail,
+  times: AutomaticMailTimes,
   page: {
     readonly now: Temporal.Instant;
     readonly after: Id<'Account'> | null;
@@ -63,11 +63,12 @@ export async function candidatesOf(
   },
 ): Promise<Accounts> {
   const { now, after, limit } = page;
+  const window = dueWindow(message, times, now);
+  if (window === null) return { accountIds: [], nextAfter: null };
   if (message === 'welcome') {
     const read = await deps.legal.newMarketingEmailAgreements(context, {
       kind: 'offers',
-      from: now.subtract({ hours: WELCOME_TO_HOURS }),
-      to: now.subtract({ hours: WELCOME_FROM_HOURS }),
+      ...window,
       after,
       limit,
     });
@@ -76,7 +77,7 @@ export async function candidatesOf(
   }
   if (message === 'coupon-ending') {
     const read = await deps.promotions.endingCouponOwners(context, {
-      ...endingWindow(now),
+      ...window,
       after,
       limit,
     });
@@ -84,8 +85,7 @@ export async function candidatesOf(
     return read.value;
   }
   const read = await deps.audience.customersLastOrderedIn(context, {
-    from: now.subtract({ hours: WIN_BACK_TO_HOURS }),
-    to: now.subtract({ hours: WIN_BACK_FROM_HOURS }),
+    ...window,
     after,
     limit,
   });
@@ -95,11 +95,6 @@ export async function candidatesOf(
     nextAfter: read.value.nextAfter,
   };
 }
-
-const endingWindow = (now: Temporal.Instant) => ({
-  from: now.add({ hours: COUPON_ENDING_FROM_HOURS }),
-  to: now.add({ hours: COUPON_ENDING_TO_HOURS }),
-});
 
 /** Why a customer gets the message now: what it is for, and what its text says. */
 interface Moment {
@@ -115,13 +110,16 @@ async function momentOf(
   context: CallContext,
   settings: AutomaticMailSettings,
   message: AutomaticMail,
+  times: AutomaticMailTimes,
   accountId: Id<'Account'>,
   now: Temporal.Instant,
 ): Promise<Moment | null> {
   const { market } = context;
+  const window = dueWindow(message, times, now);
+  if (window === null) return null;
   const locale = deps.policy.formatLocale(market);
   if (message === 'coupon-ending') {
-    const read = await deps.promotions.endingCoupons(context, { ...endingWindow(now), accountId });
+    const read = await deps.promotions.endingCoupons(context, { ...window, accountId });
     if (!read.ok) throw new AutomaticMailReadError('coupons');
     const { count, firstEndsAt } = read.value;
     if (count === 0 || firstEndsAt === null) return null;
@@ -141,8 +139,8 @@ async function momentOf(
   const { lastOrderAt } = orders.value;
   if (message === 'win-back') {
     if (lastOrderAt === null) return null;
-    const hours = (now.epochMilliseconds - lastOrderAt.epochMilliseconds) / 3_600_000;
-    if (hours <= WIN_BACK_FROM_HOURS || hours > WIN_BACK_TO_HOURS) return null;
+    const at = lastOrderAt.epochMilliseconds;
+    if (at < window.from.epochMilliseconds || at >= window.to.epochMilliseconds) return null;
     return {
       occasion: lastOrderAt.toString(),
       mail: 'notifications.win-back',
@@ -253,6 +251,7 @@ export async function sendAutomaticMail(
   context: CallContext,
   settings: AutomaticMailSettings,
   message: AutomaticMail,
+  times: AutomaticMailTimes,
   accountId: Id<'Account'>,
   now: Temporal.Instant,
 ): Promise<AutomaticMailStep> {
@@ -260,7 +259,7 @@ export async function sendAutomaticMail(
   const consent = await deps.legal.marketingEmailConsentOf(context, accountId, 'offers');
   if (!consent.ok) throw new AutomaticMailReadError('consent');
   if (!consent.value.granted) return step('skipped');
-  const due = await momentOf(deps, context, settings, message, accountId, now);
+  const due = await momentOf(deps, context, settings, message, times, accountId, now);
   if (due === null) return step('skipped');
   const held = await marketingMailHold(deps, context);
   if (held !== null) return step('skipped', { held });
@@ -280,12 +279,15 @@ export async function sendAutomaticMail(
     });
   };
 
-  // The row is ours: look again, for an order, a used coupon or a switch-off since the first look.
+  // The row is ours: look again, for an order, a used coupon, new times or a switch-off since the
+  // first look.
   let moment: Moment | null;
   try {
-    moment = (await isSwitchedOn(deps, context, message))
-      ? await momentOf(deps, context, settings, message, accountId, now)
-      : null;
+    const latest = (await switchedOnOf(deps, context)).get(message);
+    moment =
+      latest === undefined
+        ? null
+        : await momentOf(deps, context, settings, message, latest, accountId, now);
   } catch (error) {
     await write(null);
     throw error;
@@ -351,25 +353,30 @@ export async function sendAutomaticMail(
   }
 }
 
-/** Whether an admin has the message switched on now. */
-async function isSwitchedOn(
-  deps: AutomaticMailDependencies,
-  context: CallContext,
-  message: AutomaticMail,
-): Promise<boolean> {
-  return (await switchedOnOf(deps, context)).has(message);
-}
-
-/** The messages an admin has switched on now. */
+/**
+ * The messages an admin has switched on now, with the times of each. Times that cannot be read, or
+ * that no admin could have set, are an error: a guess could mail a crowd.
+ */
 export async function switchedOnOf(
   deps: Pick<AutomaticMailDependencies, 'unitOfWork' | 'mails'>,
   { market }: CallContext,
-): Promise<ReadonlySet<AutomaticMail>> {
+): Promise<ReadonlyMap<AutomaticMail, AutomaticMailTimes>> {
   const read = await deps.unitOfWork.run(
     market,
-    async () => ok(await deps.mails.switchedOn(market)),
+    async () =>
+      ok({ on: await deps.mails.switchedOn(market), times: await deps.mails.times(market) }),
     { readOnly: true },
   );
   if (!read.ok) throw new AutomaticMailReadError('switches');
-  return read.value;
+  const { on, times } = read.value;
+  const inForce = new Map<AutomaticMail, AutomaticMailTimes>();
+  for (const message of AUTOMATIC_MAILS) {
+    if (!on.has(message)) continue;
+    const own = times.get(message) ?? DEFAULT_AUTOMATIC_MAIL_TIMES[message];
+    if (!('startHours' in automaticMailHoursOf(message, own))) {
+      throw new AutomaticMailReadError('times');
+    }
+    inForce.set(message, own);
+  }
+  return inForce;
 }

@@ -64,6 +64,8 @@ import { useStripeCard } from './stripe-card.ts';
  * how long with `Retry-After`.
  */
 const CHECKING_HOLD_MS = 60_000;
+/** The notice under the page title that card payments are off. */
+const CARD_OFF_ID = 'checkout-card-off';
 
 // Checkout of the approved design (cart-a-teal, 21 Oct 2026): a guest logs in first; signed in,
 // one page holds Delivery address, Delivery method and Payment method with one Pay button. From
@@ -224,6 +226,11 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
     const timer = window.setTimeout(() => setCheckingHold(null), checkingHold);
     return () => window.clearTimeout(timer);
   }, [checkingHold]);
+  // Card payment is off for everyone: said first, before the buyer fills anything in. Store credit that
+  // covers the whole order still pays, once it is switched on.
+  const cardOff = source.card.kind === 'off' && !byCredit;
+  const creditCanPay =
+    credit !== null && credit.lockedUntil === null && credit.cardAmount.amount === 0;
   // No card fields for an order the credit pays in full.
   const stripeKey = customer && source.card.kind === 'stripe' && !byCredit ? source.card : null;
   const stripeCard = useStripeCard(stripeKey, due, locale);
@@ -311,21 +318,25 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
     ? 'offline'
     : checkingHold !== null
       ? 'checking'
-      : !saved
-        ? 'address'
-        : ready === 'loading'
-          ? 'loading'
-          : ready === 'problem'
-            ? 'delivery'
-            : ready === 'choose'
-              ? 'choose'
-              : summary.state.kind === 'loading'
-                ? 'loading'
-                : notice?.kind === 'stock-changed'
-                  ? 'stock'
-                  : stripeKey !== null && stripeCard.state !== 'ready'
-                    ? 'card'
-                    : null;
+      : cardOff && !creditCanPay
+        ? 'card-off'
+        : !saved
+          ? 'address'
+          : ready === 'loading'
+            ? 'loading'
+            : ready === 'problem'
+              ? 'delivery'
+              : ready === 'choose'
+                ? 'choose'
+                : summary.state.kind === 'loading'
+                  ? 'loading'
+                  : notice?.kind === 'stock-changed'
+                    ? 'stock'
+                    : cardOff
+                      ? 'card-off'
+                      : stripeKey !== null && stripeCard.state !== 'ready'
+                        ? 'card'
+                        : null;
 
   /** The sign-in details changed lately: the credit goes off and the card stays open. */
   const creditLocked = (until: string | null) => {
@@ -495,13 +506,15 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
     }
     // Blocked: the focus goes to the first thing to fix.
     const target =
-      block === 'address'
-        ? document.querySelector<HTMLElement>('#checkout-address button')
-        : block === 'delivery'
-          ? document.querySelector<HTMLElement>('.dcard .dwarn2 button, .dcard .dwarn2 a')
-          : block === 'choose'
-            ? document.querySelector<HTMLElement>('.dcard input[type=radio]:not(:disabled)')
-            : null;
+      block === 'card-off'
+        ? document.getElementById(CARD_OFF_ID)
+        : block === 'address'
+          ? document.querySelector<HTMLElement>('#checkout-address button')
+          : block === 'delivery'
+            ? document.querySelector<HTMLElement>('.dcard .dwarn2 button, .dcard .dwarn2 a')
+            : block === 'choose'
+              ? document.querySelector<HTMLElement>('.dcard input[type=radio]:not(:disabled)')
+              : null;
     if (target) revealField(target);
   };
   /** The new address goes into the address book, then it is the chosen one. */
@@ -527,10 +540,17 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
     setChoice(created.value.id);
     return { ok: true };
   };
+  const cardOffNote = cardOff ? (
+    <div className="dwarn2" id={CARD_OFF_ID} tabIndex={-1}>
+      <Icon name="info" />
+      <p>{t('card-off')}</p>
+    </div>
+  ) : null;
   if (!customer)
     return (
       <div className="cwrap">
         {title}
+        {cardOffNote}
         <CheckoutProgress current="login" signedIn={false} />
         <div className="cgrid">
           <div className="clist">
@@ -554,6 +574,7 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
   return (
     <div className="cwrap">
       {title}
+      {cardOffNote}
       <CheckoutProgress current="pay" signedIn />
       {changedTotal === null ? null : (
         <div className="cnote" role="status">

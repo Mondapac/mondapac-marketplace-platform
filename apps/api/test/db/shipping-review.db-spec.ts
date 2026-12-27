@@ -119,6 +119,7 @@ describe.each(TEST_MARKETS)('delivery reviews in market %s (database)', (code) =
     const reviews = app.select(SystemRequestsModule);
     deps = {
       unitOfWork: app.get<UnitOfWork>(UNIT_OF_WORK),
+      limits: undefined as never,
       policy: new ConfigShippingPolicy(markets, new FixedServiceAreaReader(areas)),
       sellers: { exists: () => Promise.resolve(sellerKnown) },
       audit: {
@@ -135,10 +136,11 @@ describe.each(TEST_MARKETS)('delivery reviews in market %s (database)', (code) =
       fleets: new ListRegistry([]),
       selection: new PrismaFleetSelectionRepository(prisma),
       deliverySettings: new PrismaDeliverySettingsRepository(prisma),
-      carrierPolicy: new ConfigCarrierPolicy(markets, new FixedServiceAreaReader(areas), {
-        apiKeys: {},
-        webhookSecrets: {},
-      }),
+      carrierPolicy: new ConfigCarrierPolicy(
+        markets,
+        new FixedServiceAreaReader(areas),
+        () => null,
+      ),
       quotes: undefined as never,
       ledger: undefined as never,
       pickups: undefined as never,

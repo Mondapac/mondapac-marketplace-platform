@@ -47,8 +47,6 @@ export class ConfigMarketingPolicy implements MarketingPolicy, ReferralRewardTax
           ? null
           : {
               exampleOrderMinor: BigInt(margin.exampleOrderMinor),
-              paymentFeeBps: margin.paymentFeeBps,
-              paymentFeeFixedMinor: BigInt(margin.paymentFeeFixedMinor),
               includedTaxBps: config.pricesIncludeTax
                 ? (config.commissionPayouts?.provisionalTaxRateBps ?? 0)
                 : 0,

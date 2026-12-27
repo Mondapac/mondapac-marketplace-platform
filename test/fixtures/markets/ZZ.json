@@ -416,6 +416,7 @@
     },
     "registerLookup": {
       "adapter": "fake",
+      "enabled": true,
       "manualLinkTemplate": "https://register.example.test/lookup/{identifier}",
       "maxResultAgeDays": 7,
       "perAccountLimit": 2,
@@ -564,6 +565,7 @@
       }
     },
     "realTimeCarrier": {
+      "enabled": true,
       "carrier": "mondapac-drive",
       "displayName": "Zed Courier",
       "baseUrl": "http://127.0.0.1:9/zz",

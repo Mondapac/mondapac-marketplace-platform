@@ -1,6 +1,6 @@
 // The pages a person writes, with their front matter.
-import { readFileSync } from 'node:fs';
-import { relative } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
 import { parse } from 'yaml';
 import { CONTENT, REPO, walk } from './repo.mjs';
 
@@ -11,9 +11,14 @@ export function frontMatter(text) {
 
 const posix = (path) => path.replaceAll('\\', '/');
 
-/** @returns {{ slug: string, path: string, data: Record<string, any>, text: string }[]} */
-export function readPages(root = CONTENT) {
-  return walk(root)
+/**
+ * Every page, or only the ones under one folder (none when the folder does not exist yet).
+ * @returns {{ slug: string, path: string, data: Record<string, any>, text: string }[]}
+ */
+export function readPages(root = CONTENT, folder = '') {
+  const start = join(root, folder);
+  if (!existsSync(start)) return [];
+  return walk(start)
     .filter(
       (file) =>
         /\.mdx?$/.test(file) && !posix(relative(root, file)).split('/').includes('reference'),

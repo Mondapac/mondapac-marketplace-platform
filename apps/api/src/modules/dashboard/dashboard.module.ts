@@ -4,6 +4,7 @@ import { ExceljsSheetWriter, SHEET_WRITER, type SheetWriter } from '../../platfo
 import { ListsModule, registerLists } from '../lists';
 import { USE_CASE_GATE, type UseCaseGate } from '../../platform/authz';
 import { CLOCK } from '../../platform/clock/clock.module';
+import { CONNECTIONS, type Connections } from '../../platform/connections/connections';
 import { MarketMapFiles } from '../../platform/market-config/market-map-files';
 import { MarketRegistry } from '../../platform/market-config/market-registry';
 import {
@@ -129,6 +130,7 @@ import {
   type AdminKpisDependencies,
 } from './application/use-cases/view-admin-kpis.use-case';
 import { SELLER_MAP_SOURCE, type SellerMapSource } from './application/ports/seller-map-source';
+import { STREET_MAP_SOURCE, type StreetMapSource } from './application/ports/street-map-source';
 import { DASHBOARD_LISTS } from './application/saved-filters/list-definitions';
 import { SELLER_MAP_TIMEOUT_MS } from './application/seller-map-flow';
 import { ExportMapPostcodes } from './application/use-cases/export-map-postcodes.use-case';
@@ -139,6 +141,7 @@ import { ViewMapFilters } from './application/use-cases/view-map-filters.use-cas
 import { OpenMapPostcode } from './application/use-cases/open-seller-map-postcode.use-case';
 import { ViewSellerMapCoverage } from './application/use-cases/view-seller-map-coverage.use-case';
 import { ViewSellerMapTotals } from './application/use-cases/view-seller-map-totals.use-case';
+import { ViewStreetMap } from './application/use-cases/view-street-map.use-case';
 import {
   NOW_TIMEOUT_MS,
   ViewAdminNow,
@@ -153,6 +156,7 @@ import {
   type WorkQueueSource,
 } from './application/work-queue-source';
 import { IdentityViewerPermissions } from './infrastructure/identity-viewer-permissions';
+import { ConnectionStreetMapSource } from './infrastructure/connection-street-map-source';
 import { MarketSellerMapSource } from './infrastructure/market-seller-map-source';
 import { AdminDashboardController } from './presentation/admin-dashboard.controller';
 import { SellerMapCoverageController } from './presentation/seller-map-coverage.controller';
@@ -765,10 +769,16 @@ export function workQueueSources(owners: WorkQueueOwners): readonly WorkQueueSou
       useFactory: (markets: MarketRegistry, files: MarketMapFiles, areas: ServiceAreaReader) =>
         new MarketSellerMapSource(markets, files, areas),
     },
+    {
+      provide: STREET_MAP_SOURCE,
+      inject: [CONNECTIONS],
+      useFactory: (connections: Connections) => new ConnectionStreetMapSource(connections),
+    },
     ...[
       ViewSellerMapTotals,
       OpenMapPostcode,
       ViewMapFilters,
+      ViewStreetMap,
       ListMapSellers,
       ExportMapSellers,
       ViewSellerMapCoverage,
@@ -780,6 +790,7 @@ export function workQueueSources(owners: WorkQueueOwners): readonly WorkQueueSou
         USE_CASE_GATE,
         VIEWER_PERMISSIONS,
         SELLER_MAP_SOURCE,
+        STREET_MAP_SOURCE,
         SELLERS_FACADE,
         REPORTING_KPI_FACADE,
         CATALOG_SELLER_OFFERS_FACADE,
@@ -790,6 +801,7 @@ export function workQueueSources(owners: WorkQueueOwners): readonly WorkQueueSou
         gate: UseCaseGate,
         viewer: ViewerPermissions,
         source: SellerMapSource,
+        streetMap: StreetMapSource,
         sellers: SellersFacade,
         reporting: ReportingKpiFacade,
         catalog: CatalogSellerOffersFacade,
@@ -799,6 +811,7 @@ export function workQueueSources(owners: WorkQueueOwners): readonly WorkQueueSou
         new type(gate, {
           viewer,
           source,
+          streetMap,
           sellers,
           reporting,
           catalog,

@@ -12,6 +12,8 @@ import {
   PAYOUT_PREREQUISITES,
   type PayoutPrerequisites,
 } from '../application/ports/payout-gateways';
+import { ConnectionValues } from '../../../platform/connections/connection-values';
+import type { Connections } from '../../../platform/connections/connections';
 import { commissionPayoutsProviders } from './commission-payouts-providers';
 import { IdentitySellersPayoutPrerequisites } from './identity-sellers-payout-prerequisites';
 
@@ -35,7 +37,7 @@ describe.each(['AU', 'ZZ'])('the payout prerequisites in market %s', (code) => {
   const answer = (recheck: BusinessRecheck) =>
     businesses.businessRechecksOf.mockResolvedValue(ok(new Map([[SELLER, recheck]])));
   const check = (live: boolean) =>
-    new IdentitySellersPayoutPrerequisites(owners, businesses, live).check(context, SELLER);
+    new IdentitySellersPayoutPrerequisites(owners, businesses, () => live).check(context, SELLER);
 
   describe.each([true, false])('with a live key: %s', (live) => {
     it('lets a seller through only when both say yes, and asks as the caller', async () => {
@@ -76,17 +78,22 @@ describe.each(['AU', 'ZZ'])('the payout prerequisites in market %s', (code) => {
 
   describe('as the module provides it', () => {
     const provider = commissionPayoutsProviders.find((one) => one.provide === PAYOUT_PREREQUISITES);
+    let key = '';
+    const connections: Pick<Connections, 'siteStateOf'> = {
+      siteStateOf: () => ({
+        source: 'panel',
+        revision: key,
+        overlap: null,
+        values: new ConnectionValues({ 'secret-key': key }),
+      }),
+    };
     const provided = (stripeSecretKey: string, status: OwnTaxStatus = 'registered') => {
+      key = stripeSecretKey;
       const tax: OwnTaxStatusFacade = {
         ownTaxStatus: () => Promise.resolve(ok(status)),
         ownRegistrations: () => Promise.reject(new Error('not asked here')),
       };
-      return provider!.useFactory(
-        owners,
-        businesses,
-        { stripeSecretKey },
-        tax,
-      ) as PayoutPrerequisites;
+      return provider!.useFactory(owners, businesses, connections, tax) as PayoutPrerequisites;
     };
 
     it('lets a live payout through when all three checks say yes, and holds it when one does not', async () => {
@@ -101,12 +108,17 @@ describe.each(['AU', 'ZZ'])('the payout prerequisites in market %s', (code) => {
       await expect(live()).resolves.toBe('ok');
     });
 
-    it('takes live from the configured Stripe key', async () => {
+    it('takes live from the Stripe key in use, also after it changed', async () => {
       answer('no-register');
       const hold = provided('sk_live_x').check(context, SELLER);
       await expect(hold).resolves.toBe('business-id-recheck');
       const pass = provided('sk_test_x', 'unknown').check(context, SELLER);
       await expect(pass).resolves.toBe('ok');
+
+      const same = provided('sk_test_x');
+      await expect(same.check(context, SELLER)).resolves.toBe('ok');
+      key = 'sk_live_x';
+      await expect(same.check(context, SELLER)).resolves.toBe('business-id-recheck');
     });
   });
 

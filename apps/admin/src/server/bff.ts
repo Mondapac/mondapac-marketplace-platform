@@ -9,6 +9,14 @@ import {
   MissingClientAddressError,
   signForRequest,
 } from '@mondapac/panel-server/signer';
+import { CONNECTION_SERVICES } from '../connections/services.ts';
+import { connectionPath, CONNECTIONS_PATH } from '../connections/types.ts';
+import {
+  BLOCKED_ADDRESS_PATH,
+  EMAIL_SENDING_PATH,
+  EMAIL_TEST_PATH,
+  RELEASE_ADDRESS_PATH,
+} from '../email-sending/types.ts';
 import type { PanelConfig, PanelHost } from './config.ts';
 
 /**
@@ -209,6 +217,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'memberships/admin/versions/compare',
     // The Market's ship-to retention (ordering): whether and when delivery addresses are deleted.
     'ordering/admin/ship-to-retention',
+    // How long a new order waits for its card payment (ordering).
+    'ordering/admin/payment-window',
     // The courier invoices (shipping; the Invoices tab of Delivery costs) and their export.
     'shipping/admin/courier-invoices',
     'shipping/admin/courier-invoices/export',
@@ -283,6 +293,15 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'commission-payouts/admin/payouts/export',
     // The delivery settings of the Market (shipping), read again after a conflict.
     'shipping/admin/delivery-settings',
+    // The dated limits of the Delivery rules page and their latest changes: the couriers' (shipping)
+    // and the highest minimum order (sellers).
+    'shipping/admin/delivery-limits',
+    'shipping/admin/delivery-limits/history',
+    'sellers/admin/minimum-order-limit',
+    'sellers/admin/minimum-order-limit/history',
+    // The dated limits of the Promotion rules page and their latest changes (promotions).
+    'promotions/admin/limits',
+    'promotions/admin/limits/history',
     // The service areas with their names (sellers, ADR-0041), read-only.
     'sellers/admin/service-areas',
     // The Seller sign-up and Delivery switches of every area with their counts, and the history
@@ -593,6 +612,12 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'settings/admin/ai-models/in-house',
     // The Offer review policy (settings; keys settings.offer-review.view / .manage).
     'settings/admin/offer-review',
+    // The Connections page and the changes of each service it knows (settings; keys
+    // settings.connections.view / .manage).
+    CONNECTIONS_PATH,
+    // The switch of email through Amazon SES (settings; keys settings.connections.view / .manage).
+    EMAIL_SENDING_PATH,
+    ...CONNECTION_SERVICES.map(({ code }) => connectionPath(code, 'history')),
     // The Buyer sign-in page (settings; keys settings.sign-in-methods.view / .manage).
     'settings/admin/sign-in-methods',
     // The Food data page (settings; keys settings.food-data.view / .manage).
@@ -654,6 +679,10 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'notifications/admin/automatic-emails/welcome',
     'notifications/admin/automatic-emails/coupon-ending',
     'notifications/admin/automatic-emails/win-back',
+    // When each one goes out: asks a two-step code for exactly this change.
+    'notifications/admin/automatic-emails/welcome/times',
+    'notifications/admin/automatic-emails/coupon-ending/times',
+    'notifications/admin/automatic-emails/win-back/times',
     // The mega menu's switch and default menu, and the menu of a page (storefront; protected key
     // storefront.mega-menu.publish). Both act at once.
     'storefront/admin/mega-menu-settings',
@@ -745,6 +774,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'settings/admin/business-details',
     // The Seller sign-up switch (settings; keys settings.seller-sign-up.view / .manage).
     'settings/admin/seller-sign-up',
+    // The switch of email through Amazon SES; a fresh two-step code (key settings.connections.manage).
+    EMAIL_SENDING_PATH,
     // The storefront Product listings tab (settings): every changed setting with its
     // `expectedVersion`, all or nothing; protected key settings.storefront-listing.manage.
     'settings/admin/storefront-listing',
@@ -786,6 +817,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // The Market's ship-to retention (ordering); `ordering.ship-to-retention.manage` is
     // protected, so it may ask a fresh two-step code.
     'ordering/admin/ship-to-retention',
+    // How long a new order waits for its card payment (ordering): asks a two-step code for exactly
+    // this change.
+    'ordering/admin/payment-window',
     // The promotions Market switch and the first-order discount (promotions); a monthly budget
     // above the Market threshold asks a fresh two-step code.
     'promotions/admin/settings',
@@ -796,6 +830,19 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
   ]),
   DELETE: new Set([]),
   POST: new Set([
+    // Email sending: a test to the admin's own address (protected key settings.connections.manage), and
+    // one blocked address looked up or released (protected key notifications.mail-block.manage).
+    EMAIL_TEST_PATH,
+    BLOCKED_ADDRESS_PATH,
+    RELEASE_ADDRESS_PATH,
+    // A key of an outside service (settings; protected key settings.connections.manage): tested,
+    // entered as a draft, brought back, taken away, its account confirmed. Each change but the test and the draft asks for a
+    // fresh two-step code; a draft is put in force by its id (see ALLOWED_WITH_ID).
+    ...CONNECTION_SERVICES.flatMap(({ code }) =>
+      (['test', 'drafts', 'restore', 'remove', 'leaked', 'confirm'] as const).map((action) =>
+        connectionPath(code, action),
+      ),
+    ),
     // A new platform promotion, and a cart to try one on before it is saved (marketing plan PR 0.4).
     // A budget above the Market limit asks a fresh two-step code.
     'promotions/admin/promotions',
@@ -821,6 +868,11 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'loyalty/admin/program/preview',
     'loyalty/admin/program/publish',
     'loyalty/admin/program/cancel',
+    // Another amount of one of those limits (promotions, shipping, sellers): asks a two-step code for
+    // this change.
+    'promotions/admin/limits',
+    'shipping/admin/delivery-limits',
+    'sellers/admin/minimum-order-limit',
     // The file of the members (PR 6.6; loyalty.member.export, a fresh two-step code).
     'loyalty/admin/members/export',
     // A new marketing campaign, always a draft (marketing plan PR 4.1).
@@ -1125,6 +1177,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
  */
 const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
   POST: [
+    // Entered values of an outside service put in force (settings; see the POST paths above).
+    `${CONNECTIONS_PATH}/drafts/:id/apply`,
     // The unique codes of a promotion, answered once as a CSV file; platform money above the Market
     // limit asks a fresh two-step code (promotions, marketing plan PR 0.4).
     'promotions/admin/promotions/:id/batch-codes',
@@ -1139,6 +1193,9 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'promotions/admin/apology-coupons/:id/decline',
     'promotions/admin/gift-coupons/:id/approve',
     'promotions/admin/gift-coupons/:id/decline',
+    // A platform promotion above the limit for one buyer, decided by a second admin.
+    'promotions/admin/promotion-approvals/:id/approve',
+    'promotions/admin/promotion-approvals/:id/decline',
     // A buyer referral that waits for a person: compared again, released or refused (promotions,
     // marketing plan PR 3.3).
     'promotions/admin/referrals/:id/check',
@@ -1484,6 +1541,12 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'tax/admin/rate-versions/:id/discard',
     'tax/admin/rate-versions/:id/schedule',
     'tax/admin/rate-versions/:id/cancel',
+    // Approve a change of a limit as the second admin (promotions), or take one back before it starts,
+    // each with a two-step code for it (promotions, shipping, sellers).
+    'promotions/admin/limits/:id/approve',
+    'promotions/admin/limits/:id/cancel',
+    'shipping/admin/delivery-limits/:id/cancel',
+    'sellers/admin/minimum-order-limit/:id/cancel',
     // Discard a prepared answer of the tax adviser, or record or withdraw one (tax): the last two ask
     // for a two-step code of that answer.
     'tax/admin/adviser-answers/:id/discard',

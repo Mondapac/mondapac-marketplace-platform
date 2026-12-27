@@ -16,6 +16,7 @@ import type { InvoiceOrderFacts } from './ports/invoice-order-facts';
 import type { CourierInvoiceLayoutRepository } from './ports/courier-invoice-layout.repository';
 import type { CarrierWebhookSignature } from './ports/carrier-webhook-signature';
 import type { FleetWebhookSignature } from './ports/fleet-webhook-signature';
+import type { DeliveryLimits } from './ports/delivery-limits';
 import type { DeliverySettingsRepository } from './ports/delivery-settings.repository';
 import type { FleetRegistry } from './ports/fleet-registry';
 import type { FleetSelectionRepository } from './ports/fleet-selection.repository';
@@ -29,6 +30,8 @@ import type { ShippingPolicy } from './ports/shipping-policy';
 export interface ShippingDependencies {
   readonly unitOfWork: UnitOfWork;
   readonly policy: ShippingPolicy;
+  /** The fallback cap, the price range and each fleet's highest order value, as in force now. */
+  readonly limits: DeliveryLimits;
   readonly sellers: SellerDirectory;
   readonly audit: AuditWriter;
   /** Opens the review of a delivery change in Admin Inbox › System requests (area delivery). */

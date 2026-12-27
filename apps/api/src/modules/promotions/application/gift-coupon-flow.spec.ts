@@ -1,3 +1,4 @@
+import { policyOf } from '../../../../test/support/promotions-fakes';
 import { Logger } from '@nestjs/common';
 import { money, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id } from '@mondapac/shared-kernel';
@@ -477,6 +478,47 @@ describe.each([['AU'], ['ZZ']] as const)('gift coupon limits in market %s', (cod
       expect(await takesOff(done.value.coupon!.coupon.id)).toBe(5000n);
     });
 
+    it('takes a code for this one coupon and its amount, and says which', async () => {
+      const gift = await waiting();
+      const subject = `gift:${gift.id}:${String(gift.valueMinor)}`;
+      const actionKey = 'promotions.coupon.approve';
+      expect(await approve(gift.id)).toEqual({
+        ok: false,
+        error: { code: 'second-factor.required', actionKey, subject },
+      });
+      stepUp.fresh = true;
+      expect(await approve(gift.id)).toMatchObject({ ok: true });
+      expect([stepUp.spent, stepUp.subjects]).toEqual([[actionKey], [subject]]);
+    });
+
+    it('waits for two admins who are not new, and spends no code before', async () => {
+      const gift = await waiting();
+      stepUp.fresh = true;
+      const { settledAdmins } = phase3;
+      settledAdmins.fresh.add(SECOND);
+      expect(await approve(gift.id)).toEqual({
+        ok: false,
+        error: { code: 'promotions.approver-not-settled' },
+      });
+      settledAdmins.fresh.clear();
+      settledAdmins.fresh.add(ADMIN);
+      expect(await approve(gift.id)).toEqual({
+        ok: false,
+        error: { code: 'promotions.requester-not-settled' },
+      });
+      settledAdmins.down = true;
+      expect(await approve(gift.id)).toEqual({
+        ok: false,
+        error: { code: 'promotions.unavailable' },
+      });
+      expect(stepUp.spent).toHaveLength(0);
+      expect(coupons.rows.size).toBe(0);
+      // Declining gives nothing, so it waits for nobody.
+      expect(
+        await declineGiftCoupon(deps, second, { giftId: gift.id, reason: 'NOT_JUSTIFIED' }),
+      ).toMatchObject({ ok: true });
+    });
+
     it('checks the promotion and the customer again before the code is spent', async () => {
       const gift = await waiting();
       stepUp.fresh = true;
@@ -623,10 +665,7 @@ describe.each([['AU'], ['ZZ']] as const)('gift coupon limits in market %s', (cod
     }
     deps = {
       ...deps,
-      policy: {
-        openTopics: everyTaxTopicOpen,
-        settings: (m) => ({ ...policy.settings(m)!, giftLimits: null }),
-      },
+      policy: policyOf((m) => ({ ...policy.settings(m)!, giftLimits: null }), everyTaxTopicOpen),
     };
     for (const answer of [await ask(), await viewCouponOptions(deps, admin)]) {
       expect(answer).toMatchObject({ error: { code: 'promotions.unavailable' } });

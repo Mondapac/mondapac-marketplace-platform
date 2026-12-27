@@ -233,6 +233,8 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'notifications.admin-certificate-notice',
       // Commission settings PR 2: a decision about the Market's commission, and its start.
       'notifications.admin-commission-change-notice',
+      // Connections (ADR-0080): the key of an outside service was changed.
+      'notifications.admin-connection-changed-notice',
       'notifications.admin-delivery-fallback-notice',
       // Guest sign-up PR 0.1: the hourly cap of mailed codes fills up.
       'notifications.admin-email-code-cap-notice',

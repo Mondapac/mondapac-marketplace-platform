@@ -24,6 +24,7 @@ type Note =
  */
 export function AddressSearch({
   label,
+  csrfToken,
   edits,
   held,
   onBusy,
@@ -31,6 +32,7 @@ export function AddressSearch({
   onPicked,
 }: {
   readonly label: string;
+  readonly csrfToken: string;
   /** Rises when a field that a pick fills is typed in: a pick still on its way is dropped. */
   readonly edits: number;
   /** Rises when a save was held for a text nobody picked: the box says so and takes the focus. */
@@ -104,7 +106,7 @@ export function AddressSearch({
     }
     setSearching(true);
     timer.current = setTimeout(() => {
-      void searchAddresses(query).then((answer) => {
+      void searchAddresses(query, csrfToken).then((answer) => {
         if (mine !== round.current) return;
         setSearching(false);
         setFound(answer.ok ? answer.body : []);
@@ -127,7 +129,7 @@ export function AddressSearch({
     setNote({ kind: 'filling' });
     busy(true);
     onUnpicked(false);
-    void keepAddress(picked).then((kept) => {
+    void keepAddress(picked, csrfToken).then((kept) => {
       if (mine !== round.current) return;
       busy(false);
       onUnpicked(kept === null);

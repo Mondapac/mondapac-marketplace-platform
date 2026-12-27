@@ -163,8 +163,9 @@ export class AdminApologyCouponsController {
   @ApiOperation({
     summary: 'Approve an apology coupon above a limit (a second admin)',
     description:
-      'Needs promotions.apology-coupon.approve and always a fresh two-step code ' +
-      '(second-factor.required with details.actionKey otherwise); refused in an acting-as ' +
+      'Needs promotions.apology-coupon.approve, a Platform Administrator for 72 hours, and always a ' +
+      'fresh two-step code for this one coupon (second-factor.required with details.actionKey and ' +
+      'details.subject otherwise); refused in an acting-as ' +
       'session, to the admin who asked and to the customer themselves. The coupon is given now, ' +
       'with the customer, the promotion and the tax ruling checked again. Audited.',
   })
@@ -181,7 +182,8 @@ export class AdminApologyCouponsController {
   @ApiConflictResponse({
     ...ERROR,
     description:
-      'promotions.approver-is-requester, promotions.apology-decided, promotions.own-account, ' +
+      'promotions.approver-is-requester, promotions.approver-not-settled, ' +
+      'promotions.requester-not-settled, promotions.apology-decided, promotions.own-account, ' +
       'promotions.invalid-state or promotions.tax-ruling-pending',
   })
   @ApiServiceUnavailableResponse(UNAVAILABLE)

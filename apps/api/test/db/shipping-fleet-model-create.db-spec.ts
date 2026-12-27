@@ -101,6 +101,7 @@ describe.each(TEST_MARKETS)(
       const realAudit = app.select(ShippingModule).get<AuditWriter>(AUDIT_WRITER, { strict: true });
       deps = {
         unitOfWork: app.get<UnitOfWork>(UNIT_OF_WORK),
+        limits: undefined as never,
         policy: new ConfigShippingPolicy(markets, new FixedServiceAreaReader(areas)),
         sellers: undefined as never,
         audit: {
@@ -120,10 +121,11 @@ describe.each(TEST_MARKETS)(
         fleets: new ListRegistry([]),
         selection: new PrismaFleetSelectionRepository(prisma),
         deliverySettings: undefined as never,
-        carrierPolicy: new ConfigCarrierPolicy(markets, new FixedServiceAreaReader(areas), {
-          apiKeys: {},
-          webhookSecrets: {},
-        }),
+        carrierPolicy: new ConfigCarrierPolicy(
+          markets,
+          new FixedServiceAreaReader(areas),
+          () => null,
+        ),
         quotes: undefined as never,
         ledger: undefined as never,
         pickups: undefined as never,

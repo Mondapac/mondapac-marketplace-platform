@@ -18,7 +18,7 @@ refund or panel work is in this package.
 - `PROMOTIONS_FACADE` with `quote` (rule `system`) and `wasPricesEligible` (rule `anonymous`).
   Neither is an HTTP route.
 - Market config `promotions` (AU and the ZZ fixture): line discount cap, seller maximum, step-up
-  amount, free-shipping default, new-seller days, prior-approval threshold, tax-ruling flag and
+  amount, free-shipping default, new-seller days, prior-approval threshold and
   the first-order defaults. Its `wasPrice` is only the starting value of the law and tax rule `was-price` (ADR-0076),
   which the was-price check reads through `WAS_PRICE_RULES`; unreadable, no earlier price is eligible.
 
@@ -638,8 +638,8 @@ total covers what is left); the cancel reason `discount-changed`. Existing rows 
   is cancelled at Stripe first, and one Stripe reports as holding or taking money leaves the order waiting:
   ADR-0055, BUG-045; a hosted order's Checkout session is read first: a paid one is applied through
   confirm-payment, only an expired one expires the order, ADR-0056, BUG-056); (2) promotions lists, in pages by order id (`promotions.list-stale-redemptions`,
-  at most 100 a page, read only), the orders still holding RESERVED rows written before the payment window plus
-  one hour; confirmed confirms them, cancelled or unknown releases them (`promotions.settle-redemptions`), and an
+  at most 100 a page, read only), the orders still holding RESERVED rows written before the longest payment
+  window an admin can set (60 minutes) plus one hour; confirmed confirms them, cancelled or unknown releases them (`promotions.settle-redemptions`), and an
   order still waiting is passed over (paging by id, so it never blocks the rest) and logged as a warning. It
   lives in ordering because promotions cannot read ordering without a cycle.
 - **Limits**: a checkout with a code is counted per account (10 per 10-minute window of the `checkout-payment`
@@ -721,7 +721,7 @@ case and one read-only unit. None of them returns a customer or a code.
   and `promotions.promotion.manage`, a platform admin acting as themselves): how many discounts a
   buyer can get now, and the first ones by the caller's ranking. Test-mode promotions and wallet
   credits are left out. The first-order discount and free delivery are "Market settings": keys
-  `first-order` and `free-shipping`, no name, and there only once the topic `platform-discounts` is open, as at
+  `first-order` and `free-shipping`, no name, and there only once their topics (`platform-discounts`, `platform-free-delivery`) are open, as at
   checkout. The first-order budget is the current month's; free delivery has none, and all its zones
   are one row. With promotions off nothing runs.
 - `reviewsToDecide` and `budgetsNearLimit` (key `promotions.promotion.manage`): two counts for the
@@ -805,8 +805,8 @@ subscriber reads the credit again and never applies the event as a delta. Report
   `20261225186820_promotions_free_delivery_switch`), off until an admin turns it on. Off, or no row,
   means no free delivery from the Market in any quote, test orders included. FREE_SHIPPING
   promotions and coupons and membership delivery do not depend on it.
-- **The tax ruling still comes first**: while the adviser topic `platform-discounts` is closed no buyer gets a
-  discount the platform pays for, whatever the switch says. An admin opens it on Adviser answers and
+- **The tax ruling still comes first**: while the adviser topic `platform-free-delivery` is closed no buyer gets a
+  delivery the platform pays for, whatever the switch says (the first-order discount: `platform-discounts`). An admin opens it on Adviser answers and
   nowhere else; the views here only name it (`waitingFor: 'tax-ruling'`, also on the first-order setting).
   Free delivery that is switched on earlier starts when the gate opens.
 - **Default amount** (`default_threshold_minor`): editable, null until an admin saves (the config
@@ -1153,14 +1153,14 @@ John asked for a limit on the gift coupon an admin gives, like the one of the ap
   request and the approval, never raises it. A lower cap on the promotion still holds.
 - **Above a limit** the answer is `PENDING` with no coupon, and a note is required. Another admin with
   `promotions.gift-coupon.approve` (protected, in no default role) approves it behind a fresh two-step
-  code, and only with `customers.customers.view` (a gift names no order, so the customer is what there
+  code for that one gift, and only with `customers.customers.view` (a gift names no order, so the customer is what there
   is to check), or declines it with a reason. With one admin account nothing above a limit can be approved.
 - **Locks**, always in this order: the admin's month, the customer's month, then the promotion.
 - **Routes.** `POST promotions/admin/promotions/:id/coupons` now answers the gift with its `coupon` (or
   null), `GET promotions/admin/gift-coupons/pending`, `POST promotions/admin/gift-coupons/:id/approve`
   and `/decline`. `GET promotions/admin/coupon-options` adds the limits.
-- **What the limits do not cover.** The same admin can still make many codes at once, or a public code, or
-  a code for a hand-made customer group with one person in it: `FE-20261225-gift-limit-other-codes`.
+- **Other ways to the same money** (many codes at once, a public code, a code for a hand-made customer group
+  with one person in it) are held to the limit of one customer below.
 - **Account deletion** closes the gifts that wait and blanks the notes, as for apologies.
 - **Deploy and rollback.** The migration, then all API and worker nodes, then the panel at once (the old
   panel cannot say that a gift waits). An API node of the version before gives gifts without limits and
@@ -1168,6 +1168,71 @@ John asked for a limit on the gift coupon an admin gives, like the one of the ap
   count the gifts of the month. So give no coupon from the panel until every API node is replaced. Gifts
   given earlier in the month of the deploy are not counted. Roll the panel back first. `down.sql` refuses while
   there is a gift.
+
+## Who approves a coupon above a limit (2026-12-27)
+
+For gifts and apologies alike (`application/second-admin.ts`). A new admin account works before anybody has
+looked at it, so one person could have been both admins.
+
+- **Who approves** holds the approve key and is a Platform Administrator with a second factor who has had the
+  role for 72 hours (identity's `settledPlatformAdmins`), else `promotions.approver-not-settled`. A custom role
+  with the key can only decline.
+- **Who asked** has held any platform role for 72 hours when it is approved (`adminAccountSettled`), else
+  `promotions.requester-not-settled`: it waits, or is declined. So does a request of somebody who is no longer
+  an admin. Asking itself is not held up.
+- **The code** is for the action `promotions.coupon.approve` and the subject `gift:<id>:<value>` or
+  `apology:<id>:<amount>` (what it costs at most; a trigger keeps it as asked). The refusal names it in
+  `details.subject`. A code for `promotions.platform-funding.approve` approves no coupon.
+- A failed read of identity is `promotions.unavailable`. No code is spent before all of this holds.
+- **Deploy:** API nodes, then the panel. An open panel page of before works: it follows the refusal. No migration.
+
+## A promotion that can give one buyer more than a gift (2026-12-27)
+
+A code can be handed to one person, and so can an offer for a hand-made customer group. So a platform
+promotion of these kinds is held to the limits of gift coupons (a Market without gift limits has the
+limit zero). Above one of them a second admin decides:
+
+- `giftLimits.perCustomerMonthlyMinor`: what one promotion can give one buyer.
+- `giftLimits.monthlyPerStaffMinor`: what all promotions one admin made can give one buyer together. It
+  counts the real ones that no second admin ever approved and that ran or changed in this calendar month (the
+  Market's zone), each with its worth, or with the most one buyer got from it when that is more. So many small codes are no
+  way around the first limit. Gifts and apologies have the same number, but are counted apart.
+
+- **What one buyer can get** (`domain/person-worth.ts`, `personWorthOf`): the most one use takes off (the
+  amount, or the cap of a percentage, and never more than the limit of one order), times the uses of each
+  customer (without that limit, all uses), never more than the budget, times the platform's share. A
+  percentage without a cap, or a code without a limit of uses for each customer, is worth the whole budget:
+  a batch of codes can all go to one person. Zero in test mode, for a promotion everybody gets without a
+  code, and for a seller's own money.
+- **When it is asked:** when a promotion is made, and when a change gives one buyer more: a larger worth,
+  more uses, or a larger budget (what a buyer got already, and the uses that buyer has left, are weighed
+  too), the end of a test, or a run that goes on after it ended (for the limit of all together). Any other
+  edit asks nobody, so a limit lowered later stops nothing that runs. Making more codes raises nothing: the
+  promotion bounds one buyer.
+- **One that nobody could use yet** (new, waiting, or a running test) waits itself: `PENDING_APPROVAL`, which
+  gives nothing and cannot be paused or resumed. Every change while it waits closes its row in
+  `promotion_approvals` (`REPLACED`) and makes a new one, or none when it is within the limits again and live.
+- **One that ran already, or is paused,** is never stopped by this, because buyers hold its codes. A larger budget
+  (Change budget) waits in the row (`raised_budget_minor`) while the promotion runs on with the one it has. Any
+  other raise is refused with `promotions.raise-needs-approval`: other terms are a new promotion. Any other
+  change of the promotion drops the budget that waits. It cannot go back to test mode, and its hand-made group
+  is fixed, as what it gave already would no longer be counted.
+- **Who decides** holds `promotions.gift-coupon.approve` and did not ask for an approval of it since it was
+  approved last (all of these admins, not only the last one). Who made or changed it without needing an
+  approval may decide on what somebody else asks for: that is still two people. The rules of the section
+  above hold too; the subject of the code is `promotion:<id of the row>:<worth>`, so a change makes a given code
+  useless.
+- **Approving** puts it live from its start, or sets the larger budget and leaves its state. **Declining** is
+  `REJECTED`, for good, or leaves the budget as it is. The gift and apology limits still hold for each
+  coupon given from it. The promotion for gift coupons has no limit for each customer as a rule, so it
+  waits when it is made and for each larger budget.
+- **Races:** the unit locks the promotion, then the row `maker:<admin>` of `promotion_apology_locks`.
+- **Not covered:** two admins who each make codes have a limit each. An offer without a code for a very narrow
+  delivery zone or product counts as one for everybody.
+- **Routes:** `POST promotions/admin/promotion-approvals/:id/approve` and `/decline`; `openApproval` of
+  `GET promotions/admin/promotions/:id`. The list finds the ones that wait themselves with the status Waiting approval.
+- **Deploy:** migration `20261225192400`, then all API nodes, then the panel. A node of the version before puts
+  such a promotion live at once. `down.sql` refuses while there is a row, and runs with the API stopped.
 
 ## The buyer referral reward and its review (marketing plan PR 3.3, 2026-12-25)
 
@@ -1801,3 +1866,40 @@ of a percentage) and the offer is not `live`, held by `budget-used-up`; `budget-
 is less than one discount, so no month pays it. Every page that follows the discount
 stops promising it until the next month. An order still takes what is left, as before. One indexed sum more
 per read of this one offer, and none while the tax ruling is open.
+
+## The limits are admin settings (commission, payouts and money settings PR 7, 27 Dec 2026)
+
+Fifteen values of the Market file (`promotions` section) are now dated limits under Settings, Promotion rules:
+the most of a line that discounts take, the seller's biggest discount and the one that needs approval, the days a
+seller is new, the referral and cashback caps, the card fee of the cost checks, and what an admin gives alone as
+apology and gift coupons. The mechanism (`platform/dated-limits`) and its reasons are in ADR-0078.
+
+- **Tables:** `promotions.limit_versions` (one row per change, a chain per setting, protected by a trigger) and
+  `promotions.limit_locks`. The hard bounds are in `domain/promotion-limits.ts`, in a CHECK and in the schema of the
+  Market file; change all three together, in a new migration. `test/promotion-limit-rules.spec.ts` compares them.
+- **Reading:** every flow asks `StoredPromotionsPolicy.inForce` once and passes the settings on. No row: the Market
+  file. A failed or damaged read makes the call fail; there is no fallback to the file, because an old, higher
+  limit is what somebody just took back.
+- **What waits:** a change that gives more, or that counts a lower cost, waits 72 hours. `cashback-seller-min-rate`
+  never waits: it gives nothing away and binds sellers only when they save. It may not pass the most cashback, now or
+  after a waiting change (`validation.failed`, field code `order`).
+- **Second admin:** raising `apology-per-order`, `staff-month` or `gift-per-customer-month` waits for another
+  Platform Administrator (`identity.settledPlatformAdmins`: the role for 3 days, with two-step codes), then 72
+  hours. Lowering is at once.
+- **What is running:** the seller's discount is cut in the quote, cashback and referral rewards when they are
+  granted. A seller's promotion that no admin approved is also held to `approval-above-discount`
+  (`sellerShareCapBps`), so lowering that cuts running discounts at once. The Follow gift and the offers the site
+  tells about promise no more than the cart gives. The days of a friend's first order stay those of the published referral program.
+- **The review of high discounts:** `approval-above-discount` is set below `seller-max-discount`, now and after a
+  waiting change. Lowering the maximum is never held up by it: every discount is then within what needed no review.
+- **An outage is not "promotions off":** when the switch or the limits cannot be read, the quote of the checkout
+  answers `promotions.unavailable`, so nobody pays the full price for goods on sale. With promotions off no cart
+  and no reward reads the limits.
+- **First change of a limit:** the database cannot know the Market file, so for that one row only the application
+  makes sure that a raise of a coupon limit has a second admin.
+- **Approving one coupon above a limit** still takes any second admin with the key, also a new one, and a code that is
+  not bound to the coupon: FE-20261227-settled-second-admin-for-coupons.
+- **Card fee of the cost checks:** `marketing` reads it through `PromotionsCampaignFacade.orderPaymentFees`; when it
+  cannot be read, the cost preview answers `marketing.unavailable` and never a cost without the fee.
+- **Not a setting here:** `platformBudgetStepUpMinor` (when a budget needs a code), the format of codes, and the
+  number of promotions a seller may have. They guard this page itself or are technical.

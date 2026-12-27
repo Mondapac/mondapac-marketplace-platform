@@ -5,12 +5,9 @@ import { Temporal } from '@mondapac/shared-kernel';
 import type { MarketId } from '@mondapac/shared-kernel';
 import { FixedClock, testMarketContext } from '@mondapac/shared-kernel/testing';
 import {
-  TEST_MARKET_CONFIG_DIRS,
   TEST_MARKET_IDS,
   TEST_SERVICE_AREA_CONFIG_DIRS,
 } from '../../../../test/support/test-config';
-import { loadMarketConfigs } from '../../../platform/market-config/market-config';
-import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import { loadServiceAreas } from '../../../platform/market-config/service-area-config';
 import type { CarrierBookingRequest } from '../application/ports/carrier-gateway';
 import { CircuitBreaker } from './circuit-breaker';
@@ -22,6 +19,8 @@ import {
 } from './drive-webhook-signature';
 import { MondapacDriveCarrier, QUOTE_CACHE_MS } from './mondapac-drive-carrier';
 import { FixedServiceAreaReader } from '../../../platform/market-config/service-area-reader';
+import { fixedWebhookSecrets } from './courier-keys';
+import { courierKeys, marketsWithDriveOn } from '../../../../test/support/courier-keys';
 
 // The Mondapac Drive adapter against a fake Drive server on loopback, on both Market fixtures
 // (AU: Mondapac Drive on demand; ZZ: "Zed Courier", chilled and scheduled). The fake speaks
@@ -29,7 +28,7 @@ import { FixedServiceAreaReader } from '../../../platform/market-config/service-
 // once per merchant and `externalReference` (201, then 200 with the same delivery), cancels with
 // the `cancelled` event, and checks the bearer key and `x-market-id` of every call.
 
-const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
+const markets = marketsWithDriveOn();
 const areas = loadServiceAreas(TEST_SERVICE_AREA_CONFIG_DIRS, TEST_MARKET_IDS);
 const T0 = Temporal.Instant.from('2026-10-24T10:00:00Z');
 const KEY = 'drive_test_key_0123456789abcdef';
@@ -147,11 +146,11 @@ class LocalDrivePolicy extends ConfigCarrierPolicy {
     private readonly baseUrl: () => string,
     private readonly override: Partial<RealTimeCarrierConfig> = {},
     secrets: {
-      readonly apiKeys: Readonly<Record<string, string>>;
-      readonly webhookSecrets: Readonly<Record<string, string>>;
-    } = { apiKeys: { AU: KEY, ZZ: KEY }, webhookSecrets: { AU: SECRET, ZZ: SECRET } },
+      readonly 'api-key': Readonly<Record<string, string>>;
+      readonly 'webhook-secret': Readonly<Record<string, string>>;
+    } = { 'api-key': { AU: KEY, ZZ: KEY }, 'webhook-secret': { AU: SECRET, ZZ: SECRET } },
   ) {
-    super(markets, new FixedServiceAreaReader(areas), secrets);
+    super(markets, new FixedServiceAreaReader(areas), courierKeys(secrets));
   }
   override config(marketId: MarketId): RealTimeCarrierConfig | null {
     const settings = super.config(marketId);
@@ -173,7 +172,7 @@ describe.each([['AU'], ['ZZ']] as const)('MondapacDriveCarrier in market %s', (c
       slept.push(ms);
       return Promise.resolve();
     });
-    return new MondapacDriveCarrier(policy, { AU: KEY, ZZ: KEY }, http, clock);
+    return new MondapacDriveCarrier(policy, http, clock);
   };
 
   const request: CarrierBookingRequest = {
@@ -472,8 +471,11 @@ describe.each([['AU'], ['ZZ']] as const)('MondapacDriveCarrier in market %s', (c
 
   it('sends nothing when the Market has no key or no webhook secret', async () => {
     const off = new MondapacDriveCarrier(
-      new LocalDrivePolicy(() => drive.url, {}, { apiKeys: { [code]: KEY }, webhookSecrets: {} }),
-      { [code]: KEY },
+      new LocalDrivePolicy(
+        () => drive.url,
+        {},
+        { 'api-key': { [code]: KEY }, 'webhook-secret': {} },
+      ),
       new DriveHttpClient(new CircuitBreaker(clock)),
       clock,
     );
@@ -498,8 +500,7 @@ describe.each([['AU'], ['ZZ']] as const)('MondapacDriveCarrier in market %s', (c
       supportsWindow: true,
     });
     const keyless = new MondapacDriveCarrier(
-      new LocalDrivePolicy(() => drive.url, {}, { apiKeys: {}, webhookSecrets: {} }),
-      {},
+      new LocalDrivePolicy(() => drive.url, {}, { 'api-key': {}, 'webhook-secret': {} }),
       new DriveHttpClient(new CircuitBreaker(clock)),
       clock,
     );
@@ -590,7 +591,7 @@ describe.each([['AU'], ['ZZ']] as const)('MondapacDriveCarrier in market %s', (c
 
 describe.each([['AU'], ['ZZ']] as const)('DriveWebhookSignature in market %s', (code) => {
   const clock = new FixedClock(T0);
-  const signature = new DriveWebhookSignature({ [code]: SECRET }, clock);
+  const signature = new DriveWebhookSignature(fixedWebhookSecrets({ [code]: SECRET }), clock);
   const now = Math.floor(T0.epochMilliseconds / 1000);
   const body = new TextEncoder().encode(`{"id":"x","marketId":"${code}"}`);
   const sign = (timestamp: number, payload: Uint8Array = body, secret = SECRET) =>

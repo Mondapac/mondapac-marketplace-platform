@@ -35,12 +35,14 @@ const browser = await chromium.launch(
 );
 const nothing = async () => undefined;
 const ask = (page) => page.getByRole('switch', { name: 'Welcome' }).click();
+const times = (page) => page.getByRole('button', { name: 'Change time: Coupon ends soon' }).click();
 // name, scenario, text that says it is drawn, what to do then, whole page or the window only.
 const views = [
   ['live', 'live', 'Coupon ends soon', nothing, true],
   ['off', 'off', 'switched off for this market', nothing, true],
   ['viewer', 'viewer', 'but not change it', nothing, true],
   ['code', 'live', 'Coupon ends soon', ask, false],
+  ['times', 'live', 'Coupon ends soon', times, false],
 ];
 const only = process.argv[3]?.split(',');
 const page = await browser.newPage({ deviceScaleFactor: 1 });

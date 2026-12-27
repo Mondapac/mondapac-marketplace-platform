@@ -21,6 +21,7 @@ import {
 import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
+import type { LimitsParts } from '../limits/use-limits.tsx';
 import { useSettingsChrome } from '../settings/settings-chrome.ts';
 import { useInstant } from '../shared/panel-zone.tsx';
 import { formatMinor } from '../wallet/money.ts';
@@ -81,12 +82,15 @@ export function PromotionsSettingsPanel({
   canManageSwitch,
   canManagePromotions,
   csrfToken,
+  limits,
 }: {
   readonly initial: MarketSwitch;
   readonly canManageSwitch: boolean;
   /** Holds `promotions.promotion.manage`: the first-order and free-delivery cards are there. */
   readonly canManagePromotions: boolean;
   readonly csrfToken: string;
+  /** The dated limits: changed one by one, outside this page's Save. */
+  readonly limits?: LimitsParts;
 }) {
   const t = useTranslations();
   const locale = useLocale();
@@ -332,6 +336,7 @@ export function PromotionsSettingsPanel({
     <SettingsPage
       title={t(`${P}.title`)}
       lastChanged={lastChanged}
+      overlay={limits?.overlay}
       banner={
         banners.length === 0 ? undefined : <div className="flex flex-col gap-3">{banners}</div>
       }
@@ -553,6 +558,8 @@ export function PromotionsSettingsPanel({
           </div>
         </>
       )}
+
+      {limits?.section}
     </SettingsPage>
   );
 }

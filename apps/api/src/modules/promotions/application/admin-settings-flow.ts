@@ -62,7 +62,7 @@ export async function viewFirstOrder(
       return ok({
         ...found,
         currency: switched.value.currency,
-        waitingFor: platformDiscountsWait(switched.value),
+        waitingFor: platformDiscountsWait(switched.value, 'platform-discounts'),
       });
     },
     { readOnly: true },
@@ -198,7 +198,7 @@ export async function setFirstOrder(
       settings: next,
       source: 'stored',
       currency: settings.currency,
-      waitingFor: platformDiscountsWait(settings),
+      waitingFor: platformDiscountsWait(settings, 'platform-discounts'),
     });
   });
 }

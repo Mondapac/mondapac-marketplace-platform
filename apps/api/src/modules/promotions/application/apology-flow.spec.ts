@@ -332,13 +332,56 @@ describe.each([['AU'], ['ZZ']] as const)('apology coupons in market %s', (code) 
           coupon: { coupon: { grantedByAccountId: ADMIN, amountMinor: perOrderMinor + 1n } },
         },
       });
-      expect(stepUp.spent).toEqual(['promotions.platform-funding.approve']);
+      expect(stepUp.spent).toEqual(['promotions.coupon.approve']);
       expect(actions().at(-1)).toBe('promotions.apology-coupon.approved');
       stepUp.fresh = true;
       expect(await approve()).toMatchObject({ error: { code: 'promotions.apology-decided' } });
       expect(coupons.rows.size).toBe(1);
       // The requester's own form, sent again, now shows the coupon.
       expect((await given({ amountMinor: overOrder })).coupon).not.toBeNull();
+    });
+
+    it('takes a code for this one coupon and its amount, and says which', async () => {
+      const apology = await waiting();
+      const subject = `apology:${apology.id}:${String(perOrderMinor + 1n)}`;
+      const actionKey = 'promotions.coupon.approve';
+      expect(await approveApology(deps, second, { apologyId: apology.id })).toEqual({
+        ok: false,
+        error: { code: 'second-factor.required', actionKey, subject },
+      });
+      stepUp.fresh = true;
+      expect(await approveApology(deps, second, { apologyId: apology.id })).toMatchObject({
+        ok: true,
+      });
+      expect([stepUp.spent, stepUp.subjects]).toEqual([[actionKey], [subject]]);
+    });
+
+    it('waits for two admins who are not new, and spends no code before', async () => {
+      const apology = await waiting();
+      stepUp.fresh = true;
+      const { settledAdmins } = phase3;
+      settledAdmins.fresh.add(SECOND);
+      expect(await approveApology(deps, second, { apologyId: apology.id })).toEqual({
+        ok: false,
+        error: { code: 'promotions.approver-not-settled' },
+      });
+      settledAdmins.fresh.clear();
+      settledAdmins.fresh.add(ADMIN);
+      expect(await approveApology(deps, second, { apologyId: apology.id })).toEqual({
+        ok: false,
+        error: { code: 'promotions.requester-not-settled' },
+      });
+      settledAdmins.down = true;
+      expect(await approveApology(deps, second, { apologyId: apology.id })).toEqual({
+        ok: false,
+        error: { code: 'promotions.unavailable' },
+      });
+      expect(stepUp.spent).toHaveLength(0);
+      expect(coupons.rows.size).toBe(0);
+      // Declining gives nothing, so it waits for nobody.
+      expect(
+        await declineApology(deps, second, { apologyId: apology.id, reason: 'NOT_JUSTIFIED' }),
+      ).toMatchObject({ ok: true });
     });
 
     it('checks the promotion and the customer again before the code is spent', async () => {

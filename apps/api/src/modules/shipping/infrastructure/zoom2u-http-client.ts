@@ -1,31 +1,16 @@
 import { err, ok } from '@mondapac/shared-kernel';
 import type { Result } from '@mondapac/shared-kernel';
 import type { CircuitBreaker, CircuitBreakerSettings } from './circuit-breaker';
+import { ZOOM2U_API_PREFIX } from '../../../platform/couriers/courier-apis';
 import { boundedJson, type DriveFetch, type Sleep } from './drive-http-client';
 
 /** `fetch`, narrowed as the Drive client's is, so tests can pass a fake. */
 export type Zoom2uFetch = DriveFetch;
 
-export type Zoom2uEnvironment = 'sandbox' | 'production';
-
-/**
- * Zoom2u's API hosts (developer.zoom2u.com); fixed, never from configuration. Zoom2u documents
- * ONE host: a key used for testing marks its bookings TEST (not shown to couriers, not invoiced)
- * until "Go Live" is pressed in the Zoom2u account. Both environments therefore name that host
- * today; the table is where a separate sandbox host goes if Zoom2u publishes one.
- */
-export const ZOOM2U_API_URLS: Readonly<Record<Zoom2uEnvironment, string>> = Object.freeze({
-  production: 'https://api.zoom2u.com',
-  sandbox: 'https://api.zoom2u.com',
-});
-
-/** The path every Zoom2u call lives under. */
-export const ZOOM2U_API_PREFIX = '/api/v1/delivery';
-
 /** One Market's Zoom2u connection. Holds the API key: never logged or put in an error. */
 export interface Zoom2uEndpoint {
   readonly marketId: string;
-  /** The API host, one of {@link ZOOM2U_API_URLS}. */
+  /** The API host, one of the fixed ones (platform/couriers). */
   readonly apiUrl: string;
   readonly apiKey: string;
   /** How long one attempt may take. */
