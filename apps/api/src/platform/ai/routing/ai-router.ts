@@ -64,7 +64,10 @@ export class AiRouter {
   constructor(
     private readonly catalogue: RouteCatalogue,
     private readonly evaluations: EvaluationResults,
-    private readonly models: ModelGateway,
+    private readonly models: Pick<
+      ModelGateway,
+      'killSwitchSet' | 'testRoute' | 'routeKeyConfigured'
+    >,
     private readonly markets: MarketRegistry,
     private readonly clock: Clock,
   ) {
@@ -128,7 +131,8 @@ export class AiRouter {
   /**
    * Whether a call of the capability can go over a route of this kind now, by the Market's lists or by
    * the in-house model of a stage in force (`inHouse`, null: none): the Connections page says so beside
-   * the route's key (ADR-0080). A read only.
+   * the route's key (ADR-0080). A missing key of this route itself does not count, so the page can say
+   * before a key is saved or confirmed that it will be used at once. A read only.
    */
   reaches(
     marketId: MarketId,
@@ -138,10 +142,22 @@ export class AiRouter {
     inHouse: string | null,
   ): boolean {
     if (this.models.killSwitchSet()) return false;
+    const keyed = new AiRouter(
+      this.catalogue,
+      this.evaluations,
+      {
+        killSwitchSet: () => false,
+        testRoute: (kind) => this.models.testRoute(kind),
+        routeKeyConfigured: (market, kind) =>
+          kind === route || this.models.routeKeyConfigured(market, kind),
+      },
+      this.markets,
+      this.clock,
+    );
     return [
-      ...this.plan(marketId, spec, false, models),
-      ...this.plan(marketId, spec, true, models),
-      ...(inHouse === null ? [] : this.inHousePlan(marketId, spec, inHouse)),
+      ...keyed.plan(marketId, spec, false, models),
+      ...keyed.plan(marketId, spec, true, models),
+      ...(inHouse === null ? [] : keyed.inHousePlan(marketId, spec, inHouse)),
     ].some(({ row }) => row.route === route);
   }
 

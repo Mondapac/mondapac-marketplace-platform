@@ -151,8 +151,8 @@ export class AiModelChoices {
   }
 
   /**
-   * Whether anything in the Market can use a route of this kind now: no emergency stop, and a
-   * capability that is on and whose models reach it. For the Connections page, beside the key.
+   * Whether anything in the Market uses a route of this kind as soon as it has a key: no emergency
+   * stop, and a capability that is on and whose models reach it. For the Connections page.
    */
   routeInUse(marketId: MarketId, route: RouteKind, controls: AiMarketControls): boolean {
     if (controls.stopped) return false;

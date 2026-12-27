@@ -99,7 +99,7 @@ the whole stack (FE-20261227-connections-stack-permission).
    force, and only as a step of its own.
 3. A value in the server's environment needs no confirmation: whoever put it there followed the runbook of the route.
 4. A service can say that this server may not use it at all (`offered`). Anthropic's own API is offered only where
-   `AI_TEST_ROUTES` names it (ADR-0058), so never in production. A set stored before that can only be taken away.
+   `AI_TEST_ROUTES` names it (ADR-0058), so never in production. Its value in the environment does not count there either, and what is left can only be taken away.
 5. **A key lifts no other condition.** Data terms, regions, retirement day, evaluation, the switches and caps of the AI
    Gateway, and `AI_KILL_SWITCH` decide as before. With the checked-in routes AI stays off, whatever is saved (a test says so).
 

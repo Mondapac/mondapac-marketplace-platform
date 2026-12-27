@@ -1,7 +1,9 @@
 -- Reverses 20261225192500_platform_connection_account_confirmed. No key is lost, but who confirmed
 -- which set is: a `confirmed` step stays in the history as `saved`, which the release before knows, and
 -- after another roll forward every key of an AI route waits for its confirmation again (off, not on).
--- The release before does not know these services and reads the server's environment for them.
+-- The release before does not know these services and reads the server's environment for them:
+-- a key that was removed or marked as leaked in the panel counts again if the environment still has it, so
+-- take it out there first (docs/security/runbooks/leaked-secret.md).
 SET lock_timeout = '5s';
 SET statement_timeout = '60s';
 

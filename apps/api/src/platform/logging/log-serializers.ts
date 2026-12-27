@@ -45,7 +45,10 @@ function contentLengthOf(headers: SerializedRequest['headers']): number | undefi
 
 /** The only words an address of the Connections page may hold; anything else could be a pasted key. */
 const CONNECTIONS_PATH = '/settings/admin/connections/';
-const CONNECTIONS_WORDS = ['drafts', 'apply', 'history', 'restore', 'remove', 'leaked', 'test'];
+const CONNECTIONS_WORDS = [
+  ...['drafts', 'apply', 'history', 'test'],
+  ...['restore', 'remove', 'leaked', 'confirm'],
+];
 
 function loggedPath(url: string): string {
   // Path only: query strings can carry tokens (password reset, verification).

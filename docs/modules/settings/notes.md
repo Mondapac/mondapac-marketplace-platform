@@ -627,11 +627,15 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
 - **`accountConfirmation`** on a service: a new set answers `none`, reason `unconfirmed`, until `POST .../<service>/confirm`
   (subject `confirm:<service>:<version>`, action `confirmed`). It is `service_connections.confirmed_value_id`; it counts while it
   equals the current set. The page shows such a set as `source: panel` with `accountConfirmed: false`.
-- **`offered`** on a service: false hides it here and refuses every change but remove and leaked
+- **`offered`** on a service: false makes it unused, the server's own value too, hides it here when there is
+  nothing to take away, and refuses every change but remove and leaked
   (`settings.connection-not-offered`). `claude-anthropic` is offered only where `AI_TEST_ROUTES` names its route.
 - **Tests:** Anthropic lists one model name; Bedrock counts the tokens of one word. Neither runs a model. 401 is refused; anything
   else than the expected answer says nothing about the key. Our own model has no test yet
   (FE-20261227-connections-in-house-key-test); `tested: false` tells the page not to promise one.
 - **On or off** of the three is computed (`AiModelChoices.routeInUse`): no emergency stop, a capability that is on, and a
-  usable route of that kind among its models. It says Off until the first route is really used.
+  usable route of that kind among its models, without asking for the key: it says On when a new key would be used at once.
+- A form refuses the known beginnings of the other provider's keys (`sk-ant-`, `ABSK`, `bedrock-api-key-`), so that a key pasted in
+  the wrong form is not sent to a stranger for its test.
+- Roll-back: the release before reads the environment for these services. Take a removed or leaked key out of it first.
 - The pilot's `file` driver keeps only the Anthropic test key; the other two are high risk and need `kms`.

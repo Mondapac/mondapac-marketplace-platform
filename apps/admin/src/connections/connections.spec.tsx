@@ -499,6 +499,30 @@ describe('a service whose account an admin confirms', () => {
     expect(screen.queryByText('Confirm the account')).toBeNull();
   });
 
+  it('says before the confirmation that AI features start using the key', () => {
+    mount({ ...AI, inUse: 'on' });
+    press('Confirm account');
+    expect(screen.getByText(/They start using this key as soon as you confirm/)).toBeTruthy();
+    press('Cancel', screen.getByRole('dialog'));
+    cleanup();
+    mount({ ...AI, inUse: 'off' });
+    press('Confirm account');
+    expect(screen.queryByText(/They start using this key/)).toBeNull();
+  });
+
+  it('takes away a key of the server for a service that is not used here', () => {
+    const { version, lastAction, updatedAt, updatedBy } = EMPTY;
+    mount({
+      ...{ ...AI, version, lastAction, updatedAt, updatedBy, accountConfirmed: null },
+      ...{ source: 'none', reason: 'not-offered', testable: false, check: null },
+      ...{ blockedBy: 'settings.connection-not-offered', restorableUntil: null },
+    });
+    press('Remove key');
+    const dialog = screen.getByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('radio', { name: 'It leaked' }));
+    expect(within(dialog).getByText(/ask a developer to delete it from the server/)).toBeTruthy();
+  });
+
   it('says before a replacement and a restore that the service stops until then', () => {
     mount({ ...AI, accountConfirmed: true });
     press('Replace key');

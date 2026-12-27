@@ -72,6 +72,17 @@ it('takes a whole key only', () => {
   }
 });
 
+it.each([
+  ['claude-bedrock', ['sk-ant-api03-'], ['ABSK', 'bedrock-api-key-']],
+  ['claude-anthropic', ['ABSK', 'bedrock-api-key-'], ['sk-ant-api03-']],
+  ['mondapac-intelligence', ['sk-ant-api03-', 'ABSK', 'bedrock-api-key-'], ['mdp-']],
+])('refuses a key of another provider in the form of %s, so it is never sent', (code, no, yes) => {
+  const service = AI.find((one) => one.code === code)!;
+  const issues = (start: string) => connectionIssues(service, { 'api-key': `${start}${KEY}` });
+  for (const start of no) expect(issues(start)).toEqual([{ path: 'api-key', code: 'format' }]);
+  for (const start of yes) expect(issues(start)).toEqual([]);
+});
+
 describe('the test of a key', () => {
   let logged: unknown[][];
   beforeEach(() => {

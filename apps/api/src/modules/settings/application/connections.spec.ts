@@ -671,6 +671,15 @@ describe.each(TEST_MARKETS)('the Connections page in market %s', (code) => {
     expect((await view()).services).toEqual([]);
   });
 
+  it('takes the server value of a service that this server may not use away too', async () => {
+    const serverValues = () => ({ guid: GUID(8), word: WORD });
+    build({ service: { ...SERVICE, serverValues, offered: () => false } });
+    expect(await row()).toMatchObject({ source: 'none', reason: 'not-offered', version: 0 });
+    expect(inUse()).toBe('not-offered');
+    expect((await confirmed('leaked')).ok).toBe(true);
+    expect((await view()).services).toEqual([]);
+  });
+
   it('writes who did what, tells the admins, and puts no value anywhere', async () => {
     await save(1);
     await save(2, 1);

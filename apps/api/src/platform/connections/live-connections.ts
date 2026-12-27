@@ -74,6 +74,7 @@ export class LiveConnections implements Connections, OnModuleInit, OnModuleDestr
     }
     // Without every read, a stored removal could be missed: off, not the server's value.
     if (reads.includes(undefined)) return none('starting');
+    if (service.offered?.(this.deps.config) === false) return none('not-offered');
     const values = service.serverValues(this.deps.config, marketId);
     if (values === null) return none('not-set');
     return {

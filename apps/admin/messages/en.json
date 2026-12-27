@@ -43621,6 +43621,7 @@
       "dialog": "Confirm the account of the {service} key?",
       "which": "This is about the key that ends in {hint}.",
       "which-plain": "This is about the saved key.",
+      "starts": "AI features are on. They start using this key as soon as you confirm.",
       "confirm": "Confirm account",
       "required": "Check where the key was made, then tick the box.",
       "done": "Account confirmed.",

@@ -163,9 +163,9 @@ describe.each(TEST_MARKETS)('LiveConnections in market %s', (code) => {
     expect(seen('ours')).toBe('removed');
   });
 
-  it('uses no stored set of a service that this server may not use', async () => {
+  it('uses no set of a service that this server may not use, stored or its own', async () => {
     await live.refresh();
-    expect(seen('away')).toBe(`server:server-${code}`);
+    expect(seen('away')).toBe('not-offered');
     await write(AWAY, 'saved', 'panel-key-1');
     await live.refresh();
     expect(seen('away')).toBe('not-offered');

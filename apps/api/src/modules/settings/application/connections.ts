@@ -209,6 +209,19 @@ const isUsedIn = (
   service: ConnectionService,
 ): boolean => service.usedIn === undefined || service.usedIn(deps.markets.get(marketId));
 
+/**
+ * Whether the panel never held the service and the server's own value counts, or would count if this
+ * server offered the service: then there is something to take away.
+ */
+const heldByServer = (
+  deps: ConnectionsDependencies,
+  { marketId }: MarketContext,
+  service: ConnectionService,
+): boolean =>
+  service.offered?.(deps.config) === false
+    ? service.serverValues(deps.config, marketId) !== null
+    : deps.live.stateOf(marketId, service.code).source === 'server';
+
 /** The declared service a value can be entered, tested or restored for in this Market, or null. */
 function usedService(
   deps: ConnectionsDependencies,
@@ -221,7 +234,8 @@ function usedService(
 
 /**
  * An admin reads the page: every service of the Market, or with a stored key, and what this server uses
- * for it right now. One that this server does not offer is left out, unless a set of it is still stored.
+ * for it right now. One that this server does not offer is left out, unless there is a key of it to
+ * take away.
  */
 export async function viewConnections(
   deps: ConnectionsDependencies,
@@ -256,9 +270,9 @@ export async function viewConnections(
   const shown = deps.catalogue.list().filter((service) => {
     const record = records.get(service.code);
     if (service.offered?.(deps.config) === false) {
-      return (
-        record !== undefined && pointersOf(record).some((id) => values.get(id)?.sealed != null)
-      );
+      return record === undefined
+        ? heldByServer(deps, market, service)
+        : pointersOf(record).some((id) => values.get(id)?.sealed != null);
     }
     return record !== undefined || isUsedIn(deps, market, service);
   });
@@ -825,7 +839,7 @@ export async function runConnectionCommand(
     const tested = await testBeforeRestore(deps, context, by, service, input);
     if (!tested.ok) return tested;
   }
-  const onServer = deps.live.stateOf(market.marketId, service.code).source === 'server';
+  const onServer = heldByServer(deps, market, service);
   const result = await deps.settings.unitOfWork.run<ChangedConnection, ConnectionFailure>(
     market,
     async () => {

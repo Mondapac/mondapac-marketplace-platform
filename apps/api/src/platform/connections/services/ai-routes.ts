@@ -9,7 +9,12 @@ import type { ConnectionService, PlainConnectionValues } from '../connection-ser
 // no-retention terms hold for Mondapac's own account only (ADR-0080 decision 8).
 
 const KEY = 'api-key';
-const whole = (pattern: string): RegExp => new RegExp(`^(?:${pattern})$`);
+/** How the keys of the outside providers begin. */
+const ANTHROPIC_START = 'sk-ant-';
+const BEDROCK_STARTS = ['ABSK', 'bedrock-api-key-'];
+/** The whole value, and not a key of the form beside this one: a test would send it to a stranger. */
+const whole = (pattern: string, strangers: readonly string[]): RegExp =>
+  new RegExp(`^(?!${strangers.join('|')})(?:${pattern})$`);
 const keyOf = (
   keys: Readonly<Record<string, string>>,
   marketId: MarketId,
@@ -78,7 +83,7 @@ const bedrockProbe: ConnectionProbe = async (values, ask) =>
 export const CLAUDE_BEDROCK_CONNECTION: ConnectionService = {
   code: 'claude-bedrock',
   scope: 'market',
-  fields: [{ code: KEY, kind: 'secret', pattern: whole(BEDROCK_KEY) }],
+  fields: [{ code: KEY, kind: 'secret', pattern: whole(BEDROCK_KEY, [ANTHROPIC_START]) }],
   highRisk: () => true,
   serverValues: (config, marketId) => keyOf(config.assistantModels.bedrockApiKeys, marketId),
   probe: bedrockProbe,
@@ -92,7 +97,7 @@ export const CLAUDE_BEDROCK_CONNECTION: ConnectionService = {
 export const CLAUDE_ANTHROPIC_CONNECTION: ConnectionService = {
   code: 'claude-anthropic',
   scope: 'market',
-  fields: [{ code: KEY, kind: 'secret', pattern: whole(API_KEY) }],
+  fields: [{ code: KEY, kind: 'secret', pattern: whole(API_KEY, BEDROCK_STARTS) }],
   highRisk: () => false,
   serverValues: (config, marketId) => keyOf(config.assistantModels.apiKeys, marketId),
   probe: anthropicProbe,
@@ -107,7 +112,13 @@ export const CLAUDE_ANTHROPIC_CONNECTION: ConnectionService = {
 export const MONDAPAC_INTELLIGENCE_CONNECTION: ConnectionService = {
   code: 'mondapac-intelligence',
   scope: 'market',
-  fields: [{ code: KEY, kind: 'secret', pattern: whole(IN_HOUSE_KEY) }],
+  fields: [
+    {
+      code: KEY,
+      kind: 'secret',
+      pattern: whole(IN_HOUSE_KEY, [ANTHROPIC_START, ...BEDROCK_STARTS]),
+    },
+  ],
   highRisk: () => true,
   serverValues: (config, marketId) => keyOf(config.assistantModels.inHouseApiKeys, marketId),
   accountConfirmation: true,

@@ -197,7 +197,7 @@ describe.each(['AU', 'ZZ'] as const)('a route in use in market %s (Connections P
     capabilities: switchesOnBut(),
   });
 
-  it('is one that a capability can reach now: on, chosen, with a key, and not stopped', () => {
+  it('is one that a capability reaches as soon as it has a key: on, chosen and not stopped', () => {
     const on = everythingOn('model-fast');
     const choices = choicesOf();
     expect(choices.routeInUse(marketId, 'anthropic-api', on)).toBe(true);
@@ -210,7 +210,8 @@ describe.each(['AU', 'ZZ'] as const)('a route in use in market %s (Connections P
     ]) {
       expect(choices.routeInUse(marketId, 'anthropic-api', off)).toBe(false);
     }
-    expect(choicesOf({ keys: [] }).routeInUse(marketId, 'anthropic-api', on)).toBe(false);
+    // Without a key too, so that the page says what a new key would start.
+    expect(choicesOf({ keys: [] }).routeInUse(marketId, 'anthropic-api', on)).toBe(true);
   });
 
   // A key switches nothing on: the terms of every checked-in route are still unrecorded.

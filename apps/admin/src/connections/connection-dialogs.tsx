@@ -325,6 +325,7 @@ export function ConfirmAccountDialog({
           {hint === null ? t('account.which-plain') : t('account.which', { hint })}
         </p>
         <p className="m-0">{t(`${words}.account-why`)}</p>
+        {connection.inUse === 'on' ? <p className="m-0">{t('account.starts')}</p> : null}
         <ConnectionProblemBanner
           problem={problem}
           goOnLabel=""
@@ -361,7 +362,8 @@ export function RemoveDialog({
   // Only the previous key is left: all there is to say is that it leaked.
   const onlyPrevious = connection.source === 'none' && !holdsUnusedKey(connection);
   // A key of the server was never in the panel, so there is nothing here to bring back or delete.
-  const fromServer = connection.source === 'server';
+  const fromServer =
+    connection.source === 'server' || (holdsUnusedKey(connection) && connection.version === 0);
   const [how, setHow] = useState<'remove' | 'leaked'>(onlyPrevious ? 'leaked' : 'remove');
   const name = t(`service.${connection.service}.name`);
   const { send, pending, problem } = useConnectionCommand(

@@ -141,8 +141,17 @@ describe.each(TEST_MARKETS)('connections in market %s (database)', (code) => {
 
   it('confirms the account of the set in force only, and only by a confirmation', async () => {
     const first = await addDraft();
-    // No set is confirmed by being saved.
-    await expect(change('saved', first, { confirmed: first })).rejects.toThrow();
+    // No set is confirmed by being saved, and no service begins with a confirmation.
+    for (const action of ['saved', 'confirmed']) {
+      await refused(
+        app,
+        `INSERT INTO ${CONNECTIONS} (market_id, tenant_id, id, service, scope, version, current_value_id,
+           confirmed_value_id, last_action, updated_at, updated_by_account_id)
+         VALUES ($1, $6, gen_random_uuid(), $2, 'market', 1, $3, $3, $4, now(), $5)`,
+        [market.marketId, service, first, action, ADMIN, market.tenantId],
+        RESTRICT,
+      );
+    }
     await change('saved', first);
     const second = await addDraft({ seenVersion: 1 });
     await change('replaced', second);
