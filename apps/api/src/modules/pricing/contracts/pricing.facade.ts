@@ -17,6 +17,11 @@ export interface PriceKey {
 export interface PriceDaysAsk {
   readonly key: PriceKey;
   readonly price: Money;
+  /**
+   * No day before this instant counts: since when buyers could see the unit (catalog's
+   * `publishedSince`). Pricing does not know it, so the caller must say it.
+   */
+  readonly since: Temporal.Instant;
 }
 
 /** The map key of a {@link PriceKey}. */
@@ -77,7 +82,7 @@ export interface PricingFacade {
   /**
    * For each ask (at most {@link MAX_PRICE_BATCH}), in their order: how many whole days of the last
    * `windowDays` days (ending now; at most {@link MAX_PRICE_HISTORY_WINDOW_DAYS}) the effective
-   * price of the key was exactly `price`:
+   * price of the key was exactly `price`, no day before the ask's `since` counted:
    * the fact behind promotions' was-price rule (AU: at least 28 of the last 90). The time at the
    * price is summed over the window and floored to whole 24-hour days. Only prices that were in
    * force count (accepted or approved regular records, specials in force below the regular): a
