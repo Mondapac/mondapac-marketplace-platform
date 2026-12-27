@@ -131,3 +131,10 @@ export {
   type SellerSetupProgress,
   type SellerSetupProgressReader,
 } from './seller-setup-progress.contract';
+// Commission settings PR 2: every approved seller, page by page, for a message to all of them.
+export {
+  APPROVED_SELLERS,
+  MAX_APPROVED_SELLERS_PAGE,
+  type ApprovedSellersPage,
+  type ApprovedSellersReader,
+} from './approved-sellers.contract';

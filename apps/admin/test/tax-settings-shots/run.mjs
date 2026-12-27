@@ -36,6 +36,22 @@ const shots = [
   ['done', 'done'],
   ['unknown', 'unknown'],
   ['waiting', 'waiting'],
+  ['own-draft', 'own-draft'],
+  ['own-list', 'own-list'],
+  [
+    'own-prepare',
+    'open',
+    async (page) => {
+      await page.getByRole('button', { name: 'Enter the status' }).click();
+      await page.getByRole('button', { name: 'Continue' }).click();
+    },
+  ],
+  [
+    'own-record',
+    'own-draft',
+    (page) => page.getByRole('button', { name: 'Record', exact: true }).click(),
+  ],
+  ['own-withdraw', 'own-list', (page) => page.getByRole('button', { name: /^Withdraw:/ }).click()],
   [
     'errors',
     'open',

@@ -4249,6 +4249,11 @@ describe('relay of the wallet and step-up routes', () => {
     ['GET', 'wallet/admin/credit-requests'],
     ['GET', 'wallet/admin/credit-requests/export'],
     ['POST', 'wallet/admin/credits'],
+    ['GET', 'wallet/admin/limits'],
+    ['GET', 'wallet/admin/limits/history'],
+    ['POST', 'wallet/admin/limits'],
+    ['POST', `wallet/admin/limits/${id}/approve`],
+    ['POST', `wallet/admin/limits/${id}/cancel`],
     ['POST', 'identity/admin/step-up/verify'],
     ['GET', `wallet/admin/customers/${id}`],
     ['POST', `wallet/admin/credit-requests/${id}/approve`],
@@ -4392,6 +4397,8 @@ describe('relay of the wallet and step-up routes', () => {
   it.each([
     ['DELETE', 'wallet/admin/settings'],
     ['POST', 'wallet/admin/settings'],
+    ['PUT', 'wallet/admin/limits'],
+    ['GET', `wallet/admin/limits/${id}`],
     ['POST', 'promotions/admin/settings'],
     ['DELETE', 'promotions/admin/first-order'],
     ['POST', 'promotions/admin/free-delivery'],
@@ -7861,6 +7868,23 @@ describe('relay of the language publish gate (languages, phase 10)', () => {
     expect(await post(letters, large)).toBe(200);
     expect(await post(letters, JSON.stringify({ file: 'A'.repeat(7_300 * 1024) }))).toBe(413);
     expect(await post(answers, large)).toBe(413);
+  });
+
+  it("relays Mondapac's own GST registration and its three steps (tax PR 1.8)", async () => {
+    const id = '0190a000-0000-7000-8000-000000000001';
+    const own = 'tax/admin/own-registrations';
+    const upstream = upstreamOk();
+    const post = async (target: string) =>
+      (await relay(config, send(target, '{}'), path(target), upstream)).status;
+    for (const target of [
+      own,
+      ...['discard', 'record', 'withdraw'].map((s) => `${own}/${id}/${s}`),
+    ]) {
+      expect(await post(target)).toBe(200);
+    }
+    for (const target of [`${own}/${id}`, `${own}/nope/record`, `${own}/${id}/edit`]) {
+      expect(await post(target)).toBe(404);
+    }
   });
 
   it('lets the evidence of a GST change carry 5 MiB as base64, and its draft 16 KB', async () => {

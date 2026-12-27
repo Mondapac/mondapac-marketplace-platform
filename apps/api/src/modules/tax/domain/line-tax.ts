@@ -35,7 +35,8 @@ const divideHalfUp = (numerator: bigint, denominator: bigint): bigint =>
  * The rate of a supply. A seller who is not registered charges no tax, whatever the category
  * (ADR-0073 decision 2.2, an assumption until the tax adviser confirms it). Null, unknown, is taxed
  * as if registered. A delivery Mondapac books has a rate of its own and never follows the seller
- * (decision 5.1).
+ * (decision 5.1). It keeps that rate whatever Mondapac's own status is: the tax adviser answered that
+ * it is not zero while Mondapac is not registered, and gave no other method (question 26).
  */
 export function supplyRateFor(rates: RateTable, supply: Supply): number {
   if (supply.kind === 'platform-delivery') return rates.deliveryRateBps;

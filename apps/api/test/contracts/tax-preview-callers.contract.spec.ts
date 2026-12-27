@@ -69,6 +69,26 @@ describe('who may ask which adviser topics are open (ADR-0073 decision 4)', () =
   });
 });
 
+describe("who may read Mondapac's own tax status (ADR-0073 decision 6)", () => {
+  const outside = (pattern: RegExp) =>
+    naming(pattern).filter((file) => !file.startsWith('modules/tax/'));
+
+  it('is the payout run only; checkout reads it in the tax answer', () => {
+    expect(outside(/OWN_TAX_STATUS_FACADE/)).toEqual([
+      'modules/commission-payouts/infrastructure/commission-payouts-providers.ts',
+    ]);
+    expect(outside(/\.ownTaxStatus\(/)).toEqual([
+      'modules/commission-payouts/infrastructure/own-tax-status-prerequisite.ts',
+    ]);
+  });
+
+  it('asks one module of ordering for the number of placed orders', () => {
+    expect(outside(/\bTAX_PLACED_ORDERS\b/)).toEqual([
+      'modules/ordering/placed-orders-binding.module.ts',
+    ]);
+  });
+});
+
 describe('the general commission rate for admin screens (ADR-0077)', () => {
   it('is asked by these files only, outside commission-payouts', () => {
     const outside = naming(/COMMISSION_PAYOUTS_GENERAL_RATE_FACADE/).filter(

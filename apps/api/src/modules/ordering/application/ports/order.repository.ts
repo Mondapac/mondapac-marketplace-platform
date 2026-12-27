@@ -518,6 +518,12 @@ export interface OrderRepository {
     spans: readonly { readonly from: Temporal.Instant; readonly to: Temporal.Instant }[],
   ): Promise<number>;
 
+  /** How many paid orders of the Market were placed in the half-open spans. */
+  countOrdersPlacedIn(
+    market: MarketContext,
+    spans: readonly { readonly from: Temporal.Instant; readonly to: Temporal.Instant }[],
+  ): Promise<number>;
+
   /**
    * Writes the fulfilment fields of one seller order only if it still stands at `from`; `stale`
    * writes nothing (a double click or a second tab).
