@@ -173,8 +173,8 @@ function noticeSamples(): Sample[] {
     sellerNewOrderMail({ reference, lines: [{ name: tea, quantity: 2 }] }, NO_EDITED_TEXTS),
     sellerOrderDisputedMail({ reference }, NO_EDITED_TEXTS),
     firstProductLiveMail({ productName: tea, panelUrl }, NO_EDITED_TEXTS),
-    noProductYetMail({ panelUrl }, NO_EDITED_TEXTS),
     payoutAccountReminderMail({ panelUrl }, NO_EDITED_TEXTS),
+    noProductYetMail({ panelUrl }, NO_EDITED_TEXTS),
     offerQueueBacklogMail(
       { reason: 'both', limits: { count: 50, hours: 24 }, count: 51, hours: 30, marketId: 'AU' },
       NO_EDITED_TEXTS,

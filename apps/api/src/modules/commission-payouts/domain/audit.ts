@@ -140,6 +140,19 @@ export const PayoutHoldReleased = defineAuditAction({
   after: { releaseReason: auditField.enumOf(RELEASE_REASONS) },
 });
 
+/** An admin took the Held money list out as a file; counts only, never the filter. */
+export const HeldMoneyExported = defineAuditAction({
+  action: 'commission-payouts.held-money.exported',
+  targetType: 'commission-payouts.held-money',
+  targetId: auditField.enumOf(['held-money']),
+  actors: ['authenticated'],
+  after: {
+    format: auditField.enumOf(['csv', 'xlsx']),
+    rowCount: auditField.integer(),
+    selection: auditField.enumOf(['rows', 'filter']),
+  },
+});
+
 /** The audit target type of an admin's decision on a lost chargeback. */
 export const DISPUTE_DECISION_TARGET = 'commission-payouts.dispute-decision';
 
@@ -283,19 +296,6 @@ export const CommissionRewardsClosed = defineAuditAction({
   },
 });
 
-/** An admin took the Held money list out as a file; counts only, never the filter. */
-export const HeldMoneyExported = defineAuditAction({
-  action: 'commission-payouts.held-money.exported',
-  targetType: 'commission-payouts.held-money',
-  targetId: auditField.enumOf(['held-money']),
-  actors: ['authenticated'],
-  after: {
-    format: auditField.enumOf(['csv', 'xlsx']),
-    rowCount: auditField.integer(),
-    selection: auditField.enumOf(['rows', 'filter']),
-  },
-});
-
 export const COMMISSION_PAYOUTS_AUDIT_ACTIONS = [
   CommissionRateSet,
   CommissionRateCleared,
@@ -305,11 +305,11 @@ export const COMMISSION_PAYOUTS_AUDIT_ACTIONS = [
   PayoutTermsReverted,
   PayoutHoldPlaced,
   PayoutHoldReleased,
+  HeldMoneyExported,
   DisputeDecided,
   PayoutApproved,
   PayoutPartReleased,
   PayoutSplitStopped,
   CommissionRewardGranted,
   CommissionRewardsClosed,
-  HeldMoneyExported,
 ] as const;

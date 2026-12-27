@@ -78,8 +78,8 @@ function mails(): Readonly<Record<string, EnglishMail>> {
       NONE,
     ),
     'first-product-live:no-name': firstProductLiveMail({ productName: null, panelUrl }, NONE),
-    'no-product-yet': noProductYetMail({ panelUrl }, NONE),
     'payout-account-reminder': payoutAccountReminderMail({ panelUrl }, NONE),
+    'no-product-yet': noProductYetMail({ panelUrl }, NONE),
     'offer-queue:size': offerQueueBacklogMail(
       { ...backlog, reason: 'size', count: 51, hours: 0 },
       NONE,

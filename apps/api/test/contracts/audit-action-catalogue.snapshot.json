@@ -2112,6 +2112,18 @@
     }
   },
   {
+    "action": "commission-payouts.held-money.exported",
+    "targetType": "commission-payouts.held-money",
+    "targetId": "enumOf(held-money)",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "format": "enumOf(csv|xlsx)",
+      "rowCount": "integer",
+      "selection": "enumOf(rows|filter)"
+    }
+  },
+  {
     "action": "commission-payouts.dispute.decide",
     "targetType": "commission-payouts.dispute-decision",
     "targetId": "id",
@@ -2287,18 +2299,6 @@
       "sellerId": "id",
       "splitId": "id",
       "state": "enumOf(voided|not-sent|failed)"
-    }
-  },
-  {
-    "action": "commission-payouts.held-money.exported",
-    "targetType": "commission-payouts.held-money",
-    "targetId": "enumOf(held-money)",
-    "actors": ["authenticated"],
-    "before": null,
-    "after": {
-      "format": "enumOf(csv|xlsx)",
-      "rowCount": "integer",
-      "selection": "enumOf(rows|filter)"
     }
   },
   {
