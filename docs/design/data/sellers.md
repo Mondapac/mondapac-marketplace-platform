@@ -649,8 +649,8 @@ People who asked for one email when Mondapac takes sellers at their postcode. No
 | Time zone, ServiceArea code, scheme code, states, kinds, outcomes, flags, booleans, type codes, ids, instants | Everywhere | Clear (D 8.1) |
 
 The key belongs to `identity` (it creates the seller's key with `SellerAccess`, D 8.1; ID-data 3.2).
-`sellers` never calls `createKey` or `destroyKey`, holds no key material and has no table of its
-own for keys. Every encrypted value of one seller uses the same subject (the seller id), so one
+Except for the rows of `area_waiting_entries`, each with its own key (3.16), `sellers` never calls
+`createKey` or `destroyKey`. It holds no key material and has no table of its own for keys. Every encrypted value of one seller uses the same subject (the seller id), so one
 `destroyKey` makes all of them unreadable at once (ADR-0009 decision 6).
 
 ### 4.2 Labels (PF 4 row 3; constants in `modules/sellers/infrastructure/`)
