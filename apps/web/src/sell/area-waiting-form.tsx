@@ -40,6 +40,14 @@ export function AreaWaitingForm({
   const [pending, startTransition] = useTransition();
   const form = useRef<HTMLFormElement>(null);
   const done = useRef<HTMLHeadingElement>(null);
+  // Another postcode takes the form away; an answer that comes after that is about the old one.
+  const shown = useRef(false);
+  useEffect(() => {
+    shown.current = true;
+    return () => {
+      shown.current = false;
+    };
+  }, []);
 
   const kind = answer?.kind;
   useEffect(() => {
@@ -61,6 +69,7 @@ export function AreaWaitingForm({
       const next = await join({ email: email.trim(), postcode }).catch((): AreaWaitingAnswer => ({
         kind: 'failed',
       }));
+      if (!shown.current) return;
       if (next.kind === 'open') onOpen();
       else setAnswer(next);
     });

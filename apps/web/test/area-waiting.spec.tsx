@@ -127,6 +127,18 @@ describe('the form under "not yet"', () => {
     await press('Email me when you open');
     expect(onOpen).toHaveBeenCalledTimes(1);
   });
+
+  it('keeps an answer to itself when another postcode was checked meanwhile', async () => {
+    const onOpen = vi.fn();
+    let answer: (value: AreaWaitingAnswer) => void = never;
+    const join = () => new Promise<AreaWaitingAnswer>((resolve) => (answer = resolve));
+    const page = show(<AreaWaitingForm postcode="4500" join={join} onOpen={onOpen} />);
+    type('amina@example.test');
+    await press('Email me when you open');
+    page.unmount();
+    await settle(() => answer({ kind: 'open' }));
+    expect(onOpen).not.toHaveBeenCalled();
+  });
 });
 
 describe('the page of the link', () => {
