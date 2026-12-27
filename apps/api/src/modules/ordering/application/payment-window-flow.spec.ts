@@ -156,7 +156,7 @@ describe.each(['AU', 'ZZ'] as const)('the payment time limit in market %s', (cod
 
   it('is for an admin of their own session with the permission', async () => {
     const actor = { ...by('admin').actor, actingAs: { sellerId: id<'Seller'>(1) } };
-    expect((await set({}, { ...by('admin'), actor } as CallContext)).ok).toBe(false);
+    expect((await set({}, { ...by('admin'), actor })).ok).toBe(false);
     expect((await set({}, by('customer'))).ok).toBe(false);
     allowed = false;
     expect((await set({})).ok).toBe(false);
