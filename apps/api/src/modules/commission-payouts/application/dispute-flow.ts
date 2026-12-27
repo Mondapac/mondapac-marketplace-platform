@@ -572,7 +572,7 @@ export async function viewDispute(
     orderId: c.orderId,
     orderReference: labels.orders.get(c.orderId) ?? null,
     providerDisputeId: c.providerDisputeId,
-    providerMode: deps.providerMode,
+    providerMode: deps.providerMode(),
     amount: moneyView(c.amount),
     status: c.status,
     inquiry: c.inquiry,
