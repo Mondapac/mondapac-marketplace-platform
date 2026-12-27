@@ -212,6 +212,8 @@ describe.each([['AU'], ['ZZ']] as const)('dispute effects in market %s', (code) 
     list: new MemoryAdminDisputeList(disputes, ledger),
     disputes,
     orderLabels: labels,
+    work: new MemoryAdminDisputeList(disputes, ledger),
+    adminNames: admins,
     sellerNames: names,
     storeSearch: new FakeStoreSearch(names.names),
     probes: { [COMMISSION_PAYOUTS_DISPUTE_ATTRIBUTE.key]: new ScriptedProbe(true) },

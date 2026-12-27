@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { err, ok } from '@mondapac/shared-kernel';
-import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
+import type { CallContext, Clock, Id, Result } from '@mondapac/shared-kernel';
 import type { EventDelivery } from '../../../platform/events/event-delivery';
 import type { MailTransport } from '../../../platform/mail/mail-transport';
 import type { MailTextsReader } from '../../../platform/mail/texts/mail-texts-in-force';
@@ -10,6 +10,7 @@ import type { IdentityFacade } from '../../identity';
 import type { LanguagesFacade } from '../../languages';
 import { SELLER_UNAVAILABLE_REASON } from '../../ordering';
 import type { OrderingFacade, OrderNotice } from '../../ordering';
+import type { BuyerOrderMailKind } from '../contracts/order-mails.facade';
 import type { MailLine } from '../domain/order-mail';
 import { buyerLanguage } from './buyer-texts';
 import {
@@ -22,6 +23,7 @@ import {
   orderRefundedMail,
   orderShippedMail,
 } from './customer-order-mail';
+import type { BuyerOrderMailRepository } from './ports/buyer-order-mail.repository';
 import type { NotificationsPolicy } from './ports/notifications-policy';
 import { sellerNewOrderMail, sellerOrderDisputedMail } from './seller-mails';
 import { messageOf } from './typed-mail';
@@ -35,6 +37,9 @@ export interface OrderMailDependencies {
   readonly transport: MailTransport;
   readonly mailTexts: MailTextsReader;
   readonly policy: NotificationsPolicy;
+  /** Which mails went to the buyer, for the evidence pack of a disputed payment. */
+  readonly orderMails: Pick<BuyerOrderMailRepository, 'insert'>;
+  readonly clock: Clock;
 }
 
 /** One delivery of `ordering.order-paid.v1`: the order id only; everything else is read now. */
@@ -119,16 +124,35 @@ async function recipientOf(
   return found.value;
 }
 
+/** What is kept of a mail to the buyer: which one and for which part, never the address or the text. */
+interface BuyerMail {
+  readonly kind: BuyerOrderMailKind;
+  readonly sellerOrderId: string | null;
+}
+
 async function finish(
   deps: OrderMailDependencies,
   context: CallContext,
   input: OrderMailInput,
   name: string,
-  outcome: { readonly sent: number } | { readonly skipped: OrderMailSkipped },
+  outcome:
+    | { readonly sent: number; readonly buyerMail?: BuyerMail }
+    | { readonly skipped: OrderMailSkipped },
 ): Promise<Result<OrderMailOutput, OrderMailFailure>> {
-  const marked = await deps.unitOfWork.runOnce(context.market, input.delivery, () =>
-    Promise.resolve(ok(undefined)),
-  );
+  // After the provider took the mail: a send that failed threw before this and is recorded nowhere.
+  const buyerMail = 'sent' in outcome ? outcome.buyerMail : undefined;
+  const sentAt = deps.clock.now();
+  const marked = await deps.unitOfWork.runOnce(context.market, input.delivery, async () => {
+    if (buyerMail !== undefined) {
+      await deps.orderMails.insert(context.market, {
+        eventId: input.delivery.eventId,
+        orderId: input.orderId,
+        ...buyerMail,
+        sentAt,
+      });
+    }
+    return ok(undefined);
+  });
   if (!marked.ok) throw new Error(`${name}: the inbox unit failed`);
   const output: OrderMailOutput = !marked.value.handled
     ? { code: 'order-mail.already-handled' }
@@ -206,7 +230,10 @@ export async function sendOrderConfirmation(
     ...messageOf(composed, chosen),
     marketId: context.market.marketId,
   });
-  return finish(deps, context, input, name, { sent: 1 });
+  return finish(deps, context, input, name, {
+    sent: 1,
+    buyerMail: { kind: 'confirmation', sellerOrderId: null },
+  });
 }
 
 /** The "New order" mail to each seller of the order, one per seller order. */
@@ -342,7 +369,10 @@ export async function sendOrderShipped(
     ...messageOf(composed, chosen),
     marketId: context.market.marketId,
   });
-  return finish(deps, context, input, name, { sent: 1 });
+  return finish(deps, context, input, name, {
+    sent: 1,
+    buyerMail: { kind: 'shipped', sellerOrderId: input.sellerOrderId },
+  });
 }
 
 /**
@@ -419,7 +449,10 @@ export async function sendItemUnavailableRefund(
     ...messageOf(composed, chosen),
     marketId: context.market.marketId,
   });
-  return finish(deps, context, input, name, { sent: 1 });
+  return finish(deps, context, input, name, {
+    sent: 1,
+    buyerMail: { kind: cancelled ? 'cancelled' : 'refund', sellerOrderId: null },
+  });
 }
 
 /**
@@ -463,7 +496,10 @@ export async function sendOrderAccepted(
     ...messageOf(composed, chosen),
     marketId: context.market.marketId,
   });
-  return finish(deps, context, input, name, { sent: 1 });
+  return finish(deps, context, input, name, {
+    sent: 1,
+    buyerMail: { kind: 'accepted', sellerOrderId: input.sellerOrderId },
+  });
 }
 
 /**
@@ -506,5 +542,8 @@ export async function sendOrderReadyForPickup(
     ...messageOf(composed, chosen),
     marketId: context.market.marketId,
   });
-  return finish(deps, context, input, name, { sent: 1 });
+  return finish(deps, context, input, name, {
+    sent: 1,
+    buyerMail: { kind: 'ready', sellerOrderId: input.sellerOrderId },
+  });
 }

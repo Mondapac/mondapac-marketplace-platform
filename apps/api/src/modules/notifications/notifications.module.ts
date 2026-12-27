@@ -198,6 +198,15 @@ import { SetSupportContact } from './application/use-cases/set-support-contact.u
 import { UnsubscribeMarketingEmail } from './application/use-cases/unsubscribe-marketing-email.use-case';
 import { ViewPublicSupportContact } from './application/use-cases/view-public-support-contact.use-case';
 import { SUPPORT_CONTACT_FACADE } from './contracts/support-contact.facade';
+import {
+  NOTIFICATIONS_ORDER_MAILS_FACADE,
+  type OrderMailsFacade,
+} from './contracts/order-mails.facade';
+import {
+  BUYER_ORDER_MAIL_REPOSITORY,
+  type BuyerOrderMailRepository,
+} from './application/ports/buyer-order-mail.repository';
+import { ListBuyerOrderMails } from './application/use-cases/list-buyer-order-mails.use-case';
 import { CUSTOMER_REMINDERS_FACADE } from './contracts/customer-reminders.facade';
 import { AdminCustomerCartReminders } from './application/use-cases/admin-customer-cart-reminders.use-case';
 import { CustomerRemindersFacadeImplementation } from './presentation/customer-reminders.facade';
@@ -298,6 +307,8 @@ const ORDER_MAIL_PORTS: readonly [keyof OrderMailDependencies, InjectionToken][]
   ['transport', MAIL_TRANSPORT],
   ['mailTexts', MAIL_TEXTS],
   ['policy', NOTIFICATIONS_POLICY],
+  ['orderMails', BUYER_ORDER_MAIL_REPOSITORY],
+  ['clock', CLOCK],
 ];
 
 /** The order mail use cases share one dependency object (facades, transport and policy). */
@@ -949,6 +960,23 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
     orderMailProvider(SendOrderReadyMail),
     orderMailProvider(SendOrderAcceptedMail),
     orderMailProvider(SendSellerOrderDisputedMail),
+    // Accounting PR 3.1: which emails about an order went to its buyer.
+    {
+      provide: ListBuyerOrderMails,
+      inject: [USE_CASE_GATE, UNIT_OF_WORK, BUYER_ORDER_MAIL_REPOSITORY],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: OrderMailDependencies['unitOfWork'],
+        orderMails: BuyerOrderMailRepository,
+      ) => new ListBuyerOrderMails(gate, { unitOfWork, orderMails }),
+    },
+    {
+      provide: NOTIFICATIONS_ORDER_MAILS_FACADE,
+      inject: [ListBuyerOrderMails],
+      useFactory: (list: ListBuyerOrderMails): OrderMailsFacade => ({
+        buyerMailsOf: (context, orderId) => list.execute(context, { orderId }),
+      }),
+    },
     marketingProvider(ViewUnsubscribeLink),
     marketingProvider(UnsubscribeMarketingEmail),
     marketingProvider(ViewCampaignMailReadiness),
@@ -1268,6 +1296,6 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
         new CustomerRemindersFacadeImplementation(reminders),
     },
   ],
-  exports: [SUPPORT_CONTACT_FACADE, CUSTOMER_REMINDERS_FACADE],
+  exports: [SUPPORT_CONTACT_FACADE, CUSTOMER_REMINDERS_FACADE, NOTIFICATIONS_ORDER_MAILS_FACADE],
 })
 export class NotificationsModule {}

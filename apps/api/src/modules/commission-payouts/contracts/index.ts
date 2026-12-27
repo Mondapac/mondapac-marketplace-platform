@@ -25,6 +25,8 @@ export {
 } from './commission-payouts-rewards.facade';
 export {
   COMMISSION_PAYOUTS_DISPUTE_ATTRIBUTE,
+  COMMISSION_PAYOUTS_DISPUTE_EVIDENCE,
+  COMMISSION_PAYOUTS_DISPUTE_FOLLOW_UP,
   COMMISSION_PAYOUTS_DISPUTE_VIEW,
   COMMISSION_PAYOUTS_EARNINGS_VIEW,
   COMMISSION_PAYOUTS_MARKET_COMMISSION_MANAGE,
@@ -118,6 +120,7 @@ export {
   MARKET_COMMISSION_DECISIONS,
   MarketCommissionDecided,
   SellerOrderDisputed,
+  SellerOrderDisputeReminded,
   SellerOrderDisputeDecided,
   SellerReinstatedHoldRemains,
 } from '../domain/events';

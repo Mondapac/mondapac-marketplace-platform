@@ -183,6 +183,12 @@ import { AdminCustomerGroupUpdate } from './application/use-cases/admin-customer
 import { AdminCustomerGroupView } from './application/use-cases/admin-customer-group-view.use-case';
 import { AdminCustomerGroupsList } from './application/use-cases/admin-customer-groups-list.use-case';
 import { AdminCustomerNoteAdd } from './application/use-cases/admin-customer-note-add.use-case';
+import { CountPersonalDataReveal } from './application/use-cases/count-personal-data-reveal.use-case';
+import { NoteAddressShown } from './application/use-cases/note-address-shown.use-case';
+import {
+  CUSTOMERS_PERSONAL_DATA_REVEAL_FACADE,
+  type CustomersPersonalDataRevealFacade,
+} from './contracts/personal-data-reveal.facade';
 import { AdminCustomerAddressReveal } from './application/use-cases/admin-customer-address-reveal.use-case';
 import { AdminCustomerPasswordReset } from './application/use-cases/admin-customer-password-reset.use-case';
 import { AdminCustomerSessions } from './application/use-cases/admin-customer-sessions.use-case';
@@ -834,7 +840,21 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       AdminCustomerRename,
       AdminCustomerAddresses,
       AdminCustomerAddressReveal,
+      CountPersonalDataReveal,
+      NoteAddressShown,
     ].map((type) => managementUseCaseProvider(type as ManagementUseCaseClass<unknown>)),
+    // Accounting PR 3.1: another module's page that shows a customer's personal data.
+    {
+      provide: CUSTOMERS_PERSONAL_DATA_REVEAL_FACADE,
+      inject: [CountPersonalDataReveal, NoteAddressShown],
+      useFactory: (
+        count: CountPersonalDataReveal,
+        note: NoteAddressShown,
+      ): CustomersPersonalDataRevealFacade => ({
+        countReveal: (context) => count.execute(context, {}),
+        noteAddressShown: (context, accountId) => note.execute(context, { accountId }),
+      }),
+    },
     // Phase 2b: the sections other modules own, bound to them by CustomersSectionsModule.
     { provide: CUSTOMER_SECTION_PEERS, useFactory: () => new LateBoundSectionPeers() },
     ...[
@@ -1087,6 +1107,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
   ],
   exports: [
     CUSTOMERS_WORK_QUEUE_FACADE,
+    CUSTOMERS_PERSONAL_DATA_REVEAL_FACADE,
     ACCOUNT_SOURCE_REGISTRY,
     CUSTOMER_GROUP_AUDIENCE_FACADE,
     CUSTOMERS_INVITED_FACADE,

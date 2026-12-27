@@ -579,6 +579,17 @@ export interface IdentityFacade {
   >;
 
   /**
+   * The admins who can look after a payment dispute (accounting PR 3.1): active, with a second factor,
+   * holding `commission-payouts.dispute.view`. Ids only. For a platform admin acting as themselves.
+   * `access.unavailable` when it cannot be read.
+   */
+  disputeCaseAdmins(
+    context: CallContext,
+  ): Promise<
+    Result<readonly Id<'Account'>[], AccessDenied | { readonly code: 'access.unavailable' }>
+  >;
+
+  /**
    * Ends every session of the calling customer's own account except the one making the call
    * (customers account deletion: the request keeps only the session that asked, so it can cancel).
    * Rule `own-resources`, customers only; answers how many sessions were ended. The caller's

@@ -99,6 +99,8 @@ import { LateBoundPaymentsPayouts } from './infrastructure/late-bound-payments-p
 import { AdminPayoutsController, SellerPayoutsController } from './presentation/payout.controller';
 import { payoutRunJob, reconcileInstructionsJob } from './presentation/jobs/payout-jobs';
 import { DISPUTE_SOURCE, ORDER_PAYMENT_LOOKUP } from './application/ports/dispute-source';
+import { DISPUTE_CASE_SOURCES } from './application/ports/dispute-case-sources';
+import { DISPUTE_CASE_WORK_REPOSITORY } from './application/ports/dispute-case-work.repository';
 import { DISPUTE_REPOSITORY } from './application/ports/dispute.repository';
 import { ADMIN_NAMES } from './application/ports/admin-names';
 import { ORDER_LABELS } from './application/ports/order-labels';
@@ -125,6 +127,7 @@ import {
   AdminDisputesController,
   SellerDisputesController,
 } from './presentation/dispute.controller';
+import { AdminDisputeCasesController } from './presentation/dispute-case.controller';
 import { PAYOUT_TERMS_RESOLVER } from './application/payout-terms-resolver';
 import {
   MARKET_COMMISSION_READER,
@@ -210,6 +213,7 @@ import {
   COMMISSION_PAYOUTS_PERMISSIONS,
 } from './contracts';
 import { COMMISSION_PAYOUTS_AUDIT_ACTIONS } from './domain/audit';
+import { disputeCaseProviders } from './infrastructure/dispute-case-providers';
 import { commissionPayoutsProviders } from './infrastructure/commission-payouts-providers';
 import {
   AdminCommissionController,
@@ -413,6 +417,8 @@ function disputeListUseCaseProvider<U>(type: DisputeListUseCaseClass<U>): Factor
       ADMIN_DISPUTE_LIST_READER,
       DISPUTE_REPOSITORY,
       ORDER_LABELS,
+      DISPUTE_CASE_WORK_REPOSITORY,
+      ADMIN_NAMES,
       SELLER_NAMES,
       STORE_NAME_SEARCH,
       DisputeAttributeProbe,
@@ -425,6 +431,8 @@ function disputeListUseCaseProvider<U>(type: DisputeListUseCaseClass<U>): Factor
       list: AdminDisputeListDependencies['list'],
       disputes: AdminDisputeListDependencies['disputes'],
       orderLabels: AdminDisputeListDependencies['orderLabels'],
+      work: AdminDisputeListDependencies['work'],
+      adminNames: AdminDisputeListDependencies['adminNames'],
       sellerNames: AdminDisputeListDependencies['sellerNames'],
       storeSearch: AdminDisputeListDependencies['storeSearch'],
       attribute: DisputeAttributeProbe,
@@ -437,6 +445,8 @@ function disputeListUseCaseProvider<U>(type: DisputeListUseCaseClass<U>): Factor
         list,
         disputes,
         orderLabels,
+        work,
+        adminNames,
         sellerNames,
         storeSearch,
         probes: { [attributeKey]: attribute },
@@ -575,6 +585,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     AdminPayoutTermsController,
     AdminPayoutHoldsController,
     AdminDisputesController,
+    AdminDisputeCasesController,
     SellerDisputesController,
     AdminPayoutsController,
     SellerPayoutsController,
@@ -799,6 +810,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         sellerAccessSubscriptions(suspended, reinstated),
     ),
     ...commissionPayoutsProviders,
+    ...disputeCaseProviders,
     ...[
       CommissionRates,
       OwnCommissionOn,
@@ -960,6 +972,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     ApplyTransferChange,
     PAYMENTS_PAYOUTS,
     ORDER_LABELS,
+    DISPUTE_CASE_SOURCES,
   ],
 })
 export class CommissionPayoutsModule {}

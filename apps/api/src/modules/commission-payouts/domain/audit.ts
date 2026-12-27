@@ -5,6 +5,7 @@ import { HOLD_REASONS, RELEASE_REASONS } from './payout-hold';
 import type { RewardCloseReason, RewardSourcePart } from './commission-reward';
 import { ABOVE_LIMIT_REASONS, APPROVAL_REASONS } from './payout';
 import { DECISION_BEARERS, DECISION_REASON_CODES } from './dispute';
+import { DISPUTE_NOTE_KINDS } from './dispute-case-work';
 
 // The audited actions of commission-payouts (Phase 5 package 5), registered at boot with
 // `registerAuditActions('commission-payouts', COMMISSION_PAYOUTS_AUDIT_ACTIONS)`. Ids and whole
@@ -167,6 +168,54 @@ export const DisputeDecided = defineAuditAction({
     reasonCode: auditField.enumOf(DECISION_REASON_CODES),
     reversal: auditField.boolean(),
   },
+});
+
+/** The audit target type of a dispute case. */
+export const DISPUTE_CASE_TARGET = 'commission-payouts.dispute-case';
+
+/** An admin took over a dispute case, handed it to another admin or took the owner off (null). */
+export const DisputeOwnerChanged = defineAuditAction({
+  action: 'commission-payouts.dispute.owner-change',
+  targetType: DISPUTE_CASE_TARGET,
+  actors: ['authenticated'],
+  before: { ownerAccountId: auditField.optional(auditField.id()) },
+  after: { ownerAccountId: auditField.optional(auditField.id()) },
+});
+
+/** An admin wrote a note or recorded a seller's answer: which one and how long, never the text. */
+export const DisputeNoteAdded = defineAuditAction({
+  action: 'commission-payouts.dispute.note-add',
+  targetType: DISPUTE_CASE_TARGET,
+  actors: ['authenticated'],
+  after: {
+    noteId: auditField.id(),
+    kind: auditField.enumOf(DISPUTE_NOTE_KINDS),
+    sellerOrderId: auditField.optional(auditField.id()),
+    length: auditField.integer(),
+  },
+});
+
+/** An admin reminded a seller in the seller panel to help with a disputed seller order. */
+export const DisputeSellerReminded = defineAuditAction({
+  action: 'commission-payouts.dispute.seller-remind',
+  targetType: DISPUTE_CASE_TARGET,
+  actors: ['authenticated'],
+  after: {
+    reminderId: auditField.id(),
+    sellerOrderId: auditField.id(),
+    sellerId: auditField.id(),
+  },
+});
+
+/**
+ * An admin opened the evidence pack of a dispute: written before the pack is shown. `withBuyer` says
+ * whether it held the buyer's name, email and address; never what they were.
+ */
+export const DisputeEvidenceOpened = defineAuditAction({
+  action: 'commission-payouts.dispute.evidence-open',
+  targetType: DISPUTE_CASE_TARGET,
+  actors: ['authenticated'],
+  after: { orderId: auditField.id(), withBuyer: auditField.boolean() },
 });
 
 /** The audit target type of a payout. */
@@ -349,6 +398,10 @@ export const COMMISSION_PAYOUTS_AUDIT_ACTIONS = [
   PayoutHoldPlaced,
   PayoutHoldReleased,
   DisputeDecided,
+  DisputeOwnerChanged,
+  DisputeNoteAdded,
+  DisputeSellerReminded,
+  DisputeEvidenceOpened,
   PayoutApproved,
   PayoutPartReleased,
   PayoutSplitStopped,

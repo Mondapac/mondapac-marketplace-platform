@@ -483,6 +483,11 @@
   },
   { "name": "customers.cancel-email-change-on-deletion", "rule": "system" },
   { "name": "customers.check-delivery-address-saved", "rule": "system" },
+  {
+    "name": "customers.count-personal-data-reveal",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
   { "name": "customers.create-address", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "customers.delete-address", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "customers.execute-account-deletions", "rule": "system" },
@@ -728,6 +733,11 @@
   },
   { "name": "identity.describe-social-sign-in", "rule": "anonymous" },
   { "name": "identity.dismiss-one-tap", "rule": "anonymous" },
+  {
+    "name": "identity.dispute-case-admins",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
   { "name": "identity.end-all-customer-sessions", "rule": "system" },
   {
     "name": "identity.end-other-customer-sessions",

@@ -129,6 +129,16 @@ export {
   type OrderLabelsFailure,
 } from './ordering-order-labels.facade';
 export {
+  ORDERING_DISPUTE_EVIDENCE_FACADE,
+  type DisputedOrderAddress,
+  type DisputedOrderBuyer,
+  type DisputedOrderFacts,
+  type DisputedOrderFailure,
+  type DisputedOrderPart,
+  type DisputedOrderReceipt,
+  type OrderingDisputeEvidenceFacade,
+} from './ordering-dispute-evidence.facade';
+export {
   type BuyerOrdersRequest,
   MAX_PURCHASE_IDS,
   type MoneyOnItsWayBack,

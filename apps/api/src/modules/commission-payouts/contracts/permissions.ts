@@ -89,6 +89,29 @@ export const COMMISSION_PAYOUTS_DISPUTE_ATTRIBUTE = definePermission('commission
   protected: true,
 });
 
+/**
+ * Look after a dispute case (accounting PR 3.1): take or hand over its owner, write internal notes,
+ * record a seller's answer and remind a seller in the seller panel. Moves no money and decides nothing;
+ * also needs `commission-payouts.dispute.view`.
+ */
+export const COMMISSION_PAYOUTS_DISPUTE_FOLLOW_UP = definePermission('commission-payouts', {
+  key: 'commission-payouts.dispute.follow-up',
+  scope: 'platform',
+  protected: false,
+});
+
+/**
+ * Open the evidence pack of a dispute (accounting PR 3.1). GRANTS PERSONAL DATA: with
+ * `ordering.order.view` and `identity.customer-account.view` the pack holds the buyer's name, email and
+ * full delivery address of the disputed order, without a visit to the customer's page. Every opening is
+ * audited and counts as a reveal of personal data. Also needs `commission-payouts.dispute.view`.
+ */
+export const COMMISSION_PAYOUTS_DISPUTE_EVIDENCE = definePermission('commission-payouts', {
+  key: 'commission-payouts.dispute.evidence',
+  scope: 'platform',
+  protected: true,
+});
+
 /** See the payouts of the Market: the list, and one payout with its seller orders and the account's readiness. */
 export const COMMISSION_PAYOUTS_PAYOUT_VIEW = definePermission('commission-payouts', {
   key: 'commission-payouts.payout.view',
@@ -137,6 +160,8 @@ export const COMMISSION_PAYOUTS_PERMISSIONS = declarePermissions('commission-pay
   COMMISSION_PAYOUTS_SETTLEMENT_VIEW,
   COMMISSION_PAYOUTS_DISPUTE_VIEW,
   COMMISSION_PAYOUTS_DISPUTE_ATTRIBUTE,
+  COMMISSION_PAYOUTS_DISPUTE_FOLLOW_UP,
+  COMMISSION_PAYOUTS_DISPUTE_EVIDENCE,
   COMMISSION_PAYOUTS_PAYOUT_VIEW,
   COMMISSION_PAYOUTS_PAYOUT_APPROVE,
   COMMISSION_PAYOUTS_SAVED_FILTER_SHARE,

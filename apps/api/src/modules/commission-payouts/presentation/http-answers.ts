@@ -22,6 +22,11 @@ export const COMMISSION_PAYOUTS_STATUS: Readonly<Record<string, number>> = Objec
   'commission-payouts.dispute.not-decidable': 409,
   'commission-payouts.dispute.already-decided': 409,
   'commission-payouts.dispute.amount-out-of-range': 400,
+  'commission-payouts.dispute.closed': 409,
+  'commission-payouts.dispute.reminder-not-needed': 409,
+  'commission-payouts.dispute.reminded-recently': 409,
+  'commission-payouts.dispute.owner-not-allowed': 409,
+  'commission-payouts.customer-erased': 409,
   'commission-payouts.unavailable': 503,
   'commission-payouts.payout-not-found': 404,
   'commission-payouts.payout.not-awaiting-approval': 409,
@@ -34,6 +39,7 @@ export const COMMISSION_PAYOUTS_STATUS: Readonly<Record<string, number>> = Objec
   'commission-payouts.market-commission-started': 409,
   'commission-payouts.search-unavailable': 503,
   'batch.too-large': 413,
+  'request.throttled': 429,
   'second-factor.required': 403,
   'second-factor.enrolment-required': 403,
 });
@@ -105,6 +111,9 @@ export function refusal(
       actionKey: error.actionKey,
       ...(typeof error.subject === 'string' ? { subject: error.subject } : {}),
     });
+  }
+  if (typeof error.retryAfterSeconds === 'number') {
+    return fail(status, error.code, { retryAfterSeconds: error.retryAfterSeconds });
   }
   return fail(status, error.code);
 }

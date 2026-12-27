@@ -1,7 +1,7 @@
 import { followingDefaults } from '../../../../test/support/followed-texts';
-import { err, money, ok, parseId } from '@mondapac/shared-kernel';
+import { err, money, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
-import { testCallContext, testMarketContext } from '@mondapac/shared-kernel/testing';
+import { FixedClock, testCallContext, testMarketContext } from '@mondapac/shared-kernel/testing';
 import { expectSystemOnly } from '../../../../test/support/system-only-denial';
 import { editedMail } from '../../../../test/support/edited-mail-texts';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
@@ -20,6 +20,7 @@ import type { LanguagesFacade, TranslationCatalogue } from '../../languages';
 import type { OrderingFacade, OrderNotice, RefundNotice, ShipmentNotice } from '../../ordering';
 import { ConfigNotificationsPolicy } from '../infrastructure/config-notifications-policy';
 import type { OrderMailDependencies } from './order-mail-flow';
+import type { BuyerOrderMailRecord } from './ports/buyer-order-mail.repository';
 import { mailAmount } from '../domain/order-mail';
 import { SendItemUnavailableRefundMail } from './use-cases/send-item-unavailable-refund-mail.use-case';
 import { SendOrderAcceptedMail } from './use-cases/send-order-accepted-mail.use-case';
@@ -50,6 +51,7 @@ const OFFER_2 = id<'Offer'>(0x12);
 const CUSTOMER_EMAIL = 'buyer.private@customer.example';
 const OWNER_A = 'owner.a@seller-a.example';
 const OWNER_B = 'owner.b@seller-b.example';
+const SENT_AT = Temporal.Instant.from('2026-12-25T01:00:00Z');
 
 const NOTICE: OrderNotice = {
   orderId: ORDER,
@@ -109,6 +111,7 @@ describe.each([['AU'], ['ZZ']] as const)('order emails in market %s', (code) => 
 
   let sent: MailMessage[];
   let sendError: Error | null;
+  let recorded: BuyerOrderMailRecord[];
   let notice: ReturnType<OrderingFacade['orderNotice']>;
   let shipment: ReturnType<OrderingFacade['shipmentNotice']>;
   let refundNotice: ReturnType<OrderingFacade['refundNotice']>;
@@ -131,6 +134,7 @@ describe.each([['AU'], ['ZZ']] as const)('order emails in market %s', (code) => 
   beforeEach(() => {
     sent = [];
     sendError = null;
+    recorded = [];
     chosenLanguage = null;
     catalogue = null;
     nextEvent = 1;
@@ -179,6 +183,14 @@ describe.each([['AU'], ['ZZ']] as const)('order emails in market %s', (code) => 
         },
       },
       policy: new ConfigNotificationsPolicy(markets),
+      orderMails: {
+        insert: (target, mail) => {
+          expect(target).toBe(market);
+          recorded.push(mail);
+          return Promise.resolve();
+        },
+      },
+      clock: new FixedClock(SENT_AT),
     };
   });
 
@@ -192,6 +204,36 @@ describe.each([['AU'], ['ZZ']] as const)('order emails in market %s', (code) => 
       delivery: delivery('notifications.seller-new-order-mail', eventNo),
       orderId: ORDER,
     });
+
+  describe('the record of the mails to the buyer (accounting PR 3.1)', () => {
+    it('keeps which mail went out, for which part and when, never the address or the text', async () => {
+      await confirmation(1);
+      expect(recorded).toEqual([
+        {
+          eventId: id<'event'>(0xe1),
+          orderId: ORDER,
+          sellerOrderId: null,
+          kind: 'confirmation',
+          sentAt: SENT_AT,
+        },
+      ]);
+    });
+
+    it('records nothing for a mail to a seller, a skipped one, a failed one or a second delivery', async () => {
+      await sellerMails();
+      expect(sent.length).toBeGreaterThan(0);
+      addresses.set(ACCOUNT, null);
+      await confirmation();
+      addresses.set(ACCOUNT, CUSTOMER_EMAIL);
+      sendError = new MailSendError('mail.transport-unreachable');
+      await expect(confirmation()).rejects.toThrow(MailSendError);
+      expect(recorded).toEqual([]);
+      sendError = null;
+      await confirmation(40);
+      await confirmation(40);
+      expect(recorded).toHaveLength(1);
+    });
+  });
 
   describe('seller acceptance mails (customer)', () => {
     const withAcceptance = (flags: readonly boolean[]) =>

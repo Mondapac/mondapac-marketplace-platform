@@ -85,6 +85,8 @@ export const SELLER_BRAND_PROPOSAL_REOPENED = 'seller.brand-proposal-reopened';
 export const SELLER_ACCESS_CHANGED = 'seller.access-changed';
 /** A payment of the seller's order was disputed; its money is on hold (package 8b). Ids only. */
 export const SELLER_ORDER_DISPUTED = 'seller.order-disputed';
+/** An admin reminded the seller to help with a disputed payment (accounting PR 3.1). Ids only. */
+export const SELLER_ORDER_DISPUTE_REMINDER = 'seller.order-dispute-reminder';
 /** The seller's payout terms were set or cleared by an admin (package 6d). No ids, no amounts. */
 export const SELLER_PAYOUT_TERMS_CHANGED = 'seller.payout-terms-changed';
 
@@ -179,6 +181,7 @@ export type SellerNoticeKind =
   | typeof SELLER_ACCESS_CHANGED
   | typeof SELLER_ORDER_ANSWER_SOON
   | typeof SELLER_ORDER_DISPUTED
+  | typeof SELLER_ORDER_DISPUTE_REMINDER
   | typeof SELLER_PAYOUT_TERMS_CHANGED
   | typeof SELLER_COMMISSION_RATE_CHANGED
   | typeof SELLER_EXCLUSIVE_COMMISSION_CHANGED
@@ -209,6 +212,7 @@ export const SELLER_NOTICE_KINDS: readonly SellerNoticeKind[] = [
   SELLER_ACCESS_CHANGED,
   SELLER_ORDER_ANSWER_SOON,
   SELLER_ORDER_DISPUTED,
+  SELLER_ORDER_DISPUTE_REMINDER,
   SELLER_PAYOUT_TERMS_CHANGED,
   SELLER_COMMISSION_RATE_CHANGED,
   SELLER_EXCLUSIVE_COMMISSION_CHANGED,
@@ -736,6 +740,7 @@ const PARAM_SHAPES: Readonly<
   [SELLER_ACCESS_CHANGED]: { ids: [], enums: { change: ACCESS_CHANGES } },
   [SELLER_ORDER_ANSWER_SOON]: { ids: ['sellerOrderId'], enums: {} },
   [SELLER_ORDER_DISPUTED]: { ids: ['sellerOrderId', 'orderId'], enums: {} },
+  [SELLER_ORDER_DISPUTE_REMINDER]: { ids: ['sellerOrderId', 'orderId'], enums: {} },
   [SELLER_PAYOUT_TERMS_CHANGED]: { ids: [], enums: {} },
   [SELLER_COMMISSION_RATE_CHANGED]: {
     ids: [],

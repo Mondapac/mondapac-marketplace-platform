@@ -419,10 +419,76 @@ model CommissionPayoutsDisputeCase {
   createdAt         DateTime  @map("created_at") @db.Timestamptz(6)
   updatedAt         DateTime  @map("updated_at") @db.Timestamptz(6)
 
+  owner     CommissionPayoutsDisputeOwner?
+  notes     CommissionPayoutsDisputeNote[]
+  reminders CommissionPayoutsDisputeReminder[]
+
   @@id([marketId, disputeId])
   @@index([marketId, bucket, openedAt(sort: Desc), disputeId(sort: Desc)], map: "dispute_cases_bucket_idx")
   @@index([marketId, orderId])
   @@map("dispute_cases")
+  @@schema("commission_payouts")
+}
+
+/// The admin who looks after a dispute case (accounting PR 3.1). One row per case from the first
+/// assignment on; taking the owner off leaves the row with no owner, so the version keeps counting.
+model CommissionPayoutsDisputeOwner {
+  marketId       String   @map("market_id") @db.VarChar(8)
+  disputeId      String   @map("dispute_id") @db.Uuid
+  tenantId       String   @map("tenant_id")
+  /// The admin account (a plain id, no foreign key); null when nobody looks after the case.
+  ownerAccountId String?  @map("owner_account_id") @db.Uuid
+  /// Goes up by one with every change; a change names the version it saw.
+  version        Int
+  /// Who made the last change, and when.
+  changedBy      String   @map("changed_by") @db.Uuid
+  changedAt      DateTime @map("changed_at") @db.Timestamptz(6)
+
+  case CommissionPayoutsDisputeCase @relation(fields: [marketId, disputeId], references: [marketId, disputeId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([marketId, disputeId])
+  @@index([marketId, ownerAccountId])
+  @@map("dispute_owners")
+  @@schema("commission_payouts")
+}
+
+/// What admins write on a dispute case (accounting PR 3.1): an internal note, or the seller's answer
+/// as an admin recorded it. Insert-only. The text is sealed under the buyer's subject key.
+model CommissionPayoutsDisputeNote {
+  id              String   @id @db.Uuid
+  marketId        String   @map("market_id") @db.VarChar(8)
+  tenantId        String   @map("tenant_id")
+  disputeId       String   @map("dispute_id") @db.Uuid
+  /// note or seller-answer (CHECK).
+  kind            String
+  /// Set on a seller-answer only (CHECK): the seller order it answers for.
+  sellerOrderId   String?  @map("seller_order_id") @db.Uuid
+  authorAccountId String   @map("author_account_id") @db.Uuid
+  bodyCiphertext  String   @map("body_ciphertext")
+  createdAt       DateTime @map("created_at") @db.Timestamptz(6)
+
+  case CommissionPayoutsDisputeCase @relation(fields: [marketId, disputeId], references: [marketId, disputeId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([marketId, disputeId, kind, createdAt(sort: Desc)])
+  @@map("dispute_notes")
+  @@schema("commission_payouts")
+}
+
+/// An admin reminded a seller, in the seller panel, to help with a disputed seller order
+/// (accounting PR 3.1). Insert-only.
+model CommissionPayoutsDisputeReminder {
+  id            String   @id @db.Uuid
+  marketId      String   @map("market_id") @db.VarChar(8)
+  tenantId      String   @map("tenant_id")
+  disputeId     String   @map("dispute_id") @db.Uuid
+  sellerOrderId String   @map("seller_order_id") @db.Uuid
+  remindedBy    String   @map("reminded_by") @db.Uuid
+  remindedAt    DateTime @map("reminded_at") @db.Timestamptz(6)
+
+  case CommissionPayoutsDisputeCase @relation(fields: [marketId, disputeId], references: [marketId, disputeId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([marketId, disputeId, sellerOrderId, remindedAt(sort: Desc)])
+  @@map("dispute_reminders")
   @@schema("commission_payouts")
 }
 

@@ -291,6 +291,8 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'notifications.seller-offer-changes-notice',
       'notifications.seller-offer-published-notice',
       'notifications.seller-order-answer-soon-notice',
+      // Accounting PR 3.1: an admin reminds a seller to help with a dispute.
+      'notifications.seller-order-dispute-reminder-notice',
       'notifications.seller-order-disputed-mail',
       'notifications.seller-order-disputed-notice',
       'notifications.seller-order-notice',
