@@ -275,7 +275,13 @@ export const ADMIN_LANGUAGE_TURNED_OFF = 'admin.language-turned-off';
  */
 export const ADMIN_LAW_RULE_RISK = 'admin.law-rule-risk';
 /** settings' rules; in-app-notice-use-cases.spec checks they match its event. */
-export const LAW_RULE_DECISIONS = ['scheduled', 'cancelled', 'hold-placed', 'hold-ended'] as const;
+export const LAW_RULE_DECISIONS = [
+  'scheduled',
+  'cancelled',
+  'hold-placed',
+  'hold-ended',
+  'proposed',
+] as const;
 export const LAW_RULE_CODES = [
   'invoice-limits',
   'tax-year',

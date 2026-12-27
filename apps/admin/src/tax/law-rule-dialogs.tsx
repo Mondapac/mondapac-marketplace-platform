@@ -12,28 +12,26 @@ import {
 } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
-import { dateFormat, numberFormat } from '../shared/intl.ts';
 import { useInstant } from '../shared/panel-zone.tsx';
 import { isOutdated } from './errors.ts';
-import { inputText, kindOf, monthName, typedValue, useRuleWords } from './law-rules.ts';
+import { wordsOf, inputText, kindOf, monthName, typedValue, useRuleWords } from './law-rules.ts';
 import {
   LAW_RULE_CANCEL_ACTION,
   LAW_RULE_HOLD_ACTION,
   LAW_RULE_HOLDS_PATH,
+  LAW_RULE_PROPOSALS_PATH,
   LAW_RULE_SCHEDULE_ACTION,
   LAW_RULE_VERSIONS_PATH,
   LAW_RULES_PREVIEW_PATH,
   type LawRule,
-  type LawRuleField,
   type LawRulePreview,
   type LawRules,
   type LawRuleVersion,
 } from './law-rules-types.ts';
+import { LawRuleReview, useDayText } from './law-rule-review.tsx';
 import { firstStartDay, placeOf, reasonProblem, startInMarket } from './rates.ts';
 import { REASON_MAX, REASON_MIN } from './types.ts';
 import { useTaxCall } from './use-tax-call.ts';
-
-const HOURS_A_DAY = 24;
 
 /** Brings what just appeared into view, on a phone too. */
 const scrollTo = (element: HTMLElement | null) => element?.scrollIntoView?.({ block: 'nearest' });
@@ -99,10 +97,9 @@ export function LawRuleChangeDialog({
   const t = useTranslations('law-rules');
   const errors = useTranslations('tax.error');
   const locale = useLocale();
-  const { currency, timeZone } = page;
+  const dayText = useDayText();
+  const { currency, timeZone, secondAdminRequired: propose } = page;
   const { valueText, fieldName } = useRuleWords(currency);
-  /** Days that records are kept for have other words than days of notice. */
-  const wordsOf = (name: string) => (name === 'days' && rule.hold !== null ? 'keptDays' : name);
   const { send, pending, problem, clear } = useTaxCall(csrfToken);
   const last = page.versions.find(({ id }) => id === rule.lastId);
   const from = last === undefined ? rule.inForce.values : last.values;
@@ -127,6 +124,8 @@ export function LawRuleChangeDialog({
   const values = typed.map((text, i) => typedValue(rule.fields[i]!, text, currency));
   const name = t(`rule.${rule.rule}.name`);
   const outdated = isOutdated(problem);
+  /** One proposal of a rule at a time. */
+  const waits = propose && page.proposals.some((proposal) => proposal.rule === rule.rule);
 
   const problemOf = (i: number): string | undefined => {
     const field = rule.fields[i]!;
@@ -144,7 +143,7 @@ export function LawRuleChangeDialog({
     // What the server refuses about a value beside the one before it.
     const before = values[i - 1];
     if (before === null || before === undefined) return undefined;
-    const name = fieldName(wordsOf(rule.fields[i - 1]!.name));
+    const name = fieldName(wordsOf(rule, rule.fields[i - 1]!.name));
     if (field.name === 'buyerDetailsMinor' && value < before) return t('value-order', { name });
     if (field.name === 'minDaysAtPrice' && value > before) return t('value-above', { name });
     if (field.name === 'quietUntil' && value === before) return t('time-same', { name });
@@ -153,11 +152,6 @@ export function LawRuleChangeDialog({
   const same = from !== null && rule.fields.every((field, i) => values[i] === from[field.name]);
   const dayProblem =
     startsNow || day >= firstDay ? undefined : t(day === '' ? 'day-required' : 'day-past');
-  const dayText = (iso: string) =>
-    dateFormat(locale, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
-      new Date(`${iso}T00:00:00Z`),
-    );
-
   const changeFrom = (start: { readonly startsNow: boolean; readonly startsOn: string }) => ({
     rule: rule.rule,
     values: Object.fromEntries(rule.fields.map((field, i) => [field.name, values[i]])),
@@ -183,15 +177,17 @@ export function LawRuleChangeDialog({
   async function confirm(shown: LawRulePreview) {
     setConfirms((n) => n + 1);
     if (reasonProblem(reason) !== null) return;
-    const done = await send(
-      'POST',
-      LAW_RULE_VERSIONS_PATH,
-      { ...changeFrom({ startsNow, startsOn: day }), reason: reason.trim() },
-      { actionKey: LAW_RULE_SCHEDULE_ACTION, subject: shown.subject },
-    );
+    const change = { ...changeFrom({ startsNow, startsOn: day }), reason: reason.trim() };
+    const done = propose
+      ? await send('POST', LAW_RULE_PROPOSALS_PATH, { kind: 'schedule', ...change })
+      : await send('POST', LAW_RULE_VERSIONS_PATH, change, {
+          actionKey: LAW_RULE_SCHEDULE_ACTION,
+          subject: shown.subject,
+        });
     if (done === null) return;
     onClose();
-    toast.success(t(shown.startsAt === null ? 'done-now' : 'done-scheduled', { name }));
+    if (propose) toast.success(t('waiting.sent', { name }));
+    else toast.success(t(shown.startsAt === null ? 'done-now' : 'done-scheduled', { name }));
     await onReload();
   }
 
@@ -217,7 +213,7 @@ export function LawRuleChangeDialog({
             </Button>
             {outdated ? (
               reload
-            ) : (
+            ) : waits ? null : (
               <Button loading={pending} onClick={() => void check()}>
                 {t('change.check')}
               </Button>
@@ -227,7 +223,8 @@ export function LawRuleChangeDialog({
       >
         <div ref={form} className="flex flex-col gap-4">
           {refusal}
-          {last?.state === 'scheduled' ? (
+          {waits ? <Banner tone="attention">{t('change.waits')}</Banner> : null}
+          {!waits && last?.state === 'scheduled' ? (
             <Banner tone="info">
               {t('change.follows', { at: startInMarket(last.startsAt, locale, timeZone) })}
             </Banner>
@@ -237,120 +234,88 @@ export function LawRuleChangeDialog({
               <Banner tone="attention">{t('change.same')}</Banner>
             </div>
           ) : null}
-          {rule.fields.map((field, i) => {
-            const shared = {
-              label: t(`field.${wordsOf(field.name)}.label`, { currency }),
-              help: t(`field.${wordsOf(field.name)}.help`, { place: placeOf(timeZone) }),
-              value: typed[i]!,
-              error: tried ? problemOf(i) : undefined,
-              onChange: (event: { readonly target: { readonly value: string } }) =>
-                setTyped((all) => all.map((text, at) => (at === i ? event.target.value : text))),
-            };
-            if ('options' in field) {
-              return (
-                <RadioGroup
-                  key={field.name}
-                  name={field.name}
-                  legend={shared.label}
-                  value={shared.value}
-                  error={shared.error}
-                  note={shared.help}
-                  options={field.options.map((option) => ({
-                    value: option,
-                    label: valueText(field.name, option),
-                    help: t(`field.${field.name}.option-help.${option}`),
-                  }))}
-                  onChange={(value) => shared.onChange({ target: { value } })}
+          {waits ? null : (
+            <>
+              {rule.fields.map((field, i) => {
+                const shared = {
+                  label: t(`field.${wordsOf(rule, field.name)}.label`, { currency }),
+                  help: t(`field.${wordsOf(rule, field.name)}.help`, { place: placeOf(timeZone) }),
+                  value: typed[i]!,
+                  error: tried ? problemOf(i) : undefined,
+                  onChange: (event: { readonly target: { readonly value: string } }) =>
+                    setTyped((all) =>
+                      all.map((text, at) => (at === i ? event.target.value : text)),
+                    ),
+                };
+                if ('options' in field) {
+                  return (
+                    <RadioGroup
+                      key={field.name}
+                      name={field.name}
+                      legend={shared.label}
+                      value={shared.value}
+                      error={shared.error}
+                      note={shared.help}
+                      options={field.options.map((option) => ({
+                        value: option,
+                        label: valueText(field.name, option),
+                        help: t(`field.${field.name}.option-help.${option}`),
+                      }))}
+                      onChange={(value) => shared.onChange({ target: { value } })}
+                    />
+                  );
+                }
+                return kindOf(field.name) === 'month' ? (
+                  <Select
+                    key={field.name}
+                    {...shared}
+                    {...(from === null ? { placeholder: t('month-required') } : {})}
+                    options={Array.from({ length: 12 }, (_, month) => ({
+                      value: String(month + 1),
+                      label: monthName(month + 1, locale),
+                    }))}
+                  />
+                ) : (
+                  <TextField
+                    key={field.name}
+                    {...shared}
+                    {...(kindOf(field.name) === 'time'
+                      ? { type: 'time' }
+                      : { inputMode: kindOf(field.name) === 'amount' ? 'decimal' : 'numeric' })}
+                    autoComplete="off"
+                    dir="ltr"
+                  />
+                );
+              })}
+              <RadioGroup
+                legend={t('change.start')}
+                name="law-rule-start"
+                value={startsNow ? 'now' : 'day'}
+                options={[
+                  { value: 'day', label: t('change.start-day') },
+                  { value: 'now', label: t('change.start-now') },
+                ]}
+                onChange={(value) => setStartsNow(value === 'now')}
+              />
+              {startsNow ? null : (
+                <TextField
+                  type="date"
+                  label={t('change.day')}
+                  help={t('change.day-help', { place: placeOf(timeZone) })}
+                  min={firstDay}
+                  value={day}
+                  error={tried ? dayProblem : undefined}
+                  onChange={(event) => setDay(event.target.value)}
                 />
-              );
-            }
-            return kindOf(field.name) === 'month' ? (
-              <Select
-                key={field.name}
-                {...shared}
-                {...(from === null ? { placeholder: t('month-required') } : {})}
-                options={Array.from({ length: 12 }, (_, month) => ({
-                  value: String(month + 1),
-                  label: monthName(month + 1, locale),
-                }))}
-              />
-            ) : (
-              <TextField
-                key={field.name}
-                {...shared}
-                {...(kindOf(field.name) === 'time'
-                  ? { type: 'time' }
-                  : { inputMode: kindOf(field.name) === 'amount' ? 'decimal' : 'numeric' })}
-                autoComplete="off"
-                dir="ltr"
-              />
-            );
-          })}
-          <RadioGroup
-            legend={t('change.start')}
-            name="law-rule-start"
-            value={startsNow ? 'now' : 'day'}
-            options={[
-              { value: 'day', label: t('change.start-day') },
-              { value: 'now', label: t('change.start-now') },
-            ]}
-            onChange={(value) => setStartsNow(value === 'now')}
-          />
-          {startsNow ? null : (
-            <TextField
-              type="date"
-              label={t('change.day')}
-              help={t('change.day-help', { place: placeOf(timeZone) })}
-              min={firstDay}
-              value={day}
-              error={tried ? dayProblem : undefined}
-              onChange={(event) => setDay(event.target.value)}
-            />
+              )}
+            </>
           )}
         </div>
       </Dialog>
     );
   }
 
-  const { before, after, startsAt, noticeHours, cancelNoticeHours, tooEarly, earliestDay } =
-    preview;
-  const differs = (way: 1 | -1) =>
-    rule.hold !== null &&
-    rule.fields.some(({ name: field }) => {
-      const old = before?.[field];
-      return old === undefined ? way === -1 : (Number(after[field]) - Number(old)) * way > 0;
-    });
-  // Records are deleted for good: said as a warning, not in passing. A mark that exists keeps its end.
-  const shorter = differs(-1);
-  const deletes = shorter && rule.rule !== 'email-mark';
-  const effect = t(`rule.${rule.rule}.${shorter ? 'effect-shorter' : 'effect'}`);
-  const heldAtStart =
-    rule.hold?.held === true &&
-    (rule.hold.until === null || Date.parse(rule.hold.until) > Date.parse(startsAt ?? page.now));
-  const deletesText = ({ count, more }: NonNullable<LawRulePreview['deletes']>) => {
-    const words = heldAtStart ? 'held' : 'deletes';
-    return count === null
-      ? t(`review.${words}-unknown`)
-      : t(more ? `review.${words}-more` : `review.${words}`, {
-          count,
-          number: numberFormat(locale).format(count),
-        });
-  };
-  const reviewKey = (field: LawRuleField) =>
-    before === null
-      ? 'review.first'
-      : 'options' in field
-        ? 'review.change-option'
-        : 'review.change';
-  const changes = rule.fields
-    .filter((field) => before?.[field.name] !== after[field.name])
-    .map((field) =>
-      t(reviewKey(field), {
-        name: fieldName(wordsOf(field.name)),
-        from: before === null ? '' : valueText(field.name, before[field.name]!),
-        to: valueText(field.name, after[field.name]!),
-      }),
-    );
+  const { startsAt, tooEarly, earliestDay } = preview;
   const back = () => {
     setPreview(null);
     setTries(0);
@@ -375,7 +340,13 @@ export function LawRuleChangeDialog({
             </Button>
           ) : (
             <Button loading={pending} onClick={() => void confirm(preview)}>
-              {t(startsAt === null ? 'review.confirm-now' : 'review.confirm')}
+              {t(
+                propose
+                  ? 'waiting.send'
+                  : startsAt === null
+                    ? 'review.confirm-now'
+                    : 'review.confirm',
+              )}
             </Button>
           )}
         </>
@@ -386,55 +357,12 @@ export function LawRuleChangeDialog({
           {t('review.title', { name })}
         </div>
         {refusal}
-        {tooEarly ? (
-          <Banner tone="attention">
-            {noticeHours === 0
-              ? t('review.after-other', { day: dayText(earliestDay) })
-              : t(`rule.${rule.rule}.too-early`, {
-                  days: noticeHours / HOURS_A_DAY,
-                  day: dayText(earliestDay),
-                })}
-          </Banner>
-        ) : null}
-        {deletes ? (
-          <Banner tone="critical">
-            {heldAtStart && preview.deletes !== null ? null : <p className="m-0">{effect}</p>}
-            {preview.deletes === null ? null : (
-              <p className="m-0 mt-1 first:mt-0">{deletesText(preview.deletes)}</p>
-            )}
-          </Banner>
-        ) : null}
-        {differs(1) ? <Banner tone="attention">{t('review.privacy-first')}</Banner> : null}
-        <dl className="m-0 flex flex-col gap-3 wrap-anywhere">
-          <div>
-            <dt className="text-sm text-fg-muted">{t('review.changes')}</dt>
-            <dd className="m-0" data-testid="law-rule-changes">
-              <ul className="m-0 flex list-disc flex-col gap-1 ps-5">
-                {changes.map((change) => (
-                  <li key={change}>{change}</li>
-                ))}
-              </ul>
-              {deletes ? null : <p className="m-0 mt-1 text-sm text-fg-muted">{effect}</p>}
-            </dd>
-          </div>
-          {tooEarly ? null : (
-            <div>
-              <dt className="text-sm text-fg-muted">{t('col.starts')}</dt>
-              <dd className="m-0">
-                {startsAt === null
-                  ? t('review.at-once')
-                  : startInMarket(startsAt, locale, timeZone)}
-                <p className="m-0 mt-1 text-sm text-fg-muted">
-                  {startsAt === null
-                    ? t('review.final-now')
-                    : cancelNoticeHours === 0
-                      ? t('review.final-day')
-                      : t('review.final-notice', { days: cancelNoticeHours / HOURS_A_DAY })}
-                </p>
-              </dd>
-            </div>
-          )}
-        </dl>
+        <LawRuleReview
+          page={page}
+          rule={rule}
+          preview={preview}
+          by={propose ? 'proposer' : 'admin'}
+        />
         {tooEarly ? null : (
           <>
             <ReasonField
@@ -443,7 +371,9 @@ export function LawRuleChangeDialog({
               help={t('review.reason-help')}
               onChange={setReason}
             />
-            <p className="m-0 text-sm text-fg-muted">{t('review.code-note')}</p>
+            <p className="m-0 text-sm text-fg-muted">
+              {t(propose ? 'waiting.note' : 'review.code-note')}
+            </p>
           </>
         )}
       </div>
@@ -475,19 +405,26 @@ export function LawRuleCancelDialog({
   const form = useFirstProblem(tries);
   const name = t(`rule.${version.rule}.name`);
   const fields = page.rules.find(({ rule }) => rule === version.rule)?.fields ?? [];
+  const propose = page.secondAdminRequired && version.cancelNeedsSecond;
 
   async function confirm() {
     setTries((n) => n + 1);
     if (reasonProblem(reason) !== null) return;
-    const done = await send(
-      'POST',
-      `${LAW_RULE_VERSIONS_PATH}/${encodeURIComponent(version.id)}/cancel`,
-      { reason: reason.trim() },
-      { actionKey: LAW_RULE_CANCEL_ACTION, subject: version.id },
-    );
+    const why = { reason: reason.trim() };
+    const done = propose
+      ? await send('POST', LAW_RULE_PROPOSALS_PATH, {
+          ...{ kind: 'cancel', versionId: version.id },
+          ...why,
+        })
+      : await send(
+          'POST',
+          `${LAW_RULE_VERSIONS_PATH}/${encodeURIComponent(version.id)}/cancel`,
+          why,
+          { actionKey: LAW_RULE_CANCEL_ACTION, subject: version.id },
+        );
     if (done === null) return;
     onClose();
-    toast.success(t('cancel.done', { name }));
+    toast.success(t(propose ? 'waiting.sent' : 'cancel.done', { name }));
     await onReload();
   }
 
@@ -510,7 +447,7 @@ export function LawRuleCancelDialog({
             </Button>
           ) : (
             <Button variant="destructive-solid" loading={pending} onClick={() => void confirm()}>
-              {t('cancel.confirm')}
+              {t(propose ? 'waiting.send' : 'cancel.confirm')}
             </Button>
           )}
         </>
@@ -537,7 +474,9 @@ export function LawRuleCancelDialog({
           help={t('cancel.reason-help')}
           onChange={setReason}
         />
-        <p className="m-0 text-sm text-fg-muted">{t('review.code-note')}</p>
+        <p className="m-0 text-sm text-fg-muted">
+          {t(propose ? 'waiting.note' : 'review.code-note')}
+        </p>
       </div>
     </Dialog>
   );
@@ -551,6 +490,7 @@ export function LawRuleCancelDialog({
 export function LawRuleHoldDialog({
   rule: { rule, hold },
   held,
+  propose,
   csrfToken,
   onClose,
   onReload,
@@ -558,6 +498,8 @@ export function LawRuleHoldDialog({
   readonly rule: LawRule;
   /** What is asked for: a hold, or its end. */
   readonly held: boolean;
+  /** Its end waits for another admin. */
+  readonly propose: boolean;
   readonly csrfToken: string;
   readonly onClose: () => void;
   readonly onReload: () => Promise<boolean>;
@@ -580,15 +522,21 @@ export function LawRuleHoldDialog({
   async function confirm() {
     setTries((n) => n + 1);
     if (reasonProblem(reason) !== null) return;
-    const done = await send(
-      'POST',
-      LAW_RULE_HOLDS_PATH,
-      { rule, held, seq, reason: reason.trim() },
-      { actionKey: LAW_RULE_HOLD_ACTION, subject: `${rule}:${seq}:${held ? 'hold' : 'release'}` },
-    );
+    const why = { reason: reason.trim() };
+    const done = propose
+      ? await send('POST', LAW_RULE_PROPOSALS_PATH, { kind: 'release', rule, seq, ...why })
+      : await send(
+          'POST',
+          LAW_RULE_HOLDS_PATH,
+          { rule, held, seq, ...why },
+          {
+            actionKey: LAW_RULE_HOLD_ACTION,
+            subject: `${rule}:${seq}:${held ? 'hold' : 'release'}`,
+          },
+        );
     if (done === null) return;
     onClose();
-    toast.success(t(`hold.${way}-done`, { name }));
+    toast.success(t(propose ? 'waiting.sent' : `hold.${way}-done`, { name }));
     await onReload();
   }
 
@@ -611,7 +559,7 @@ export function LawRuleHoldDialog({
             </Button>
           ) : (
             <Button loading={pending} onClick={() => void confirm()}>
-              {t(`hold.${way}-confirm`)}
+              {t(propose ? 'waiting.send' : `hold.${way}-confirm`)}
             </Button>
           )}
         </>
@@ -626,7 +574,9 @@ export function LawRuleHoldDialog({
           help={t('hold.reason-help')}
           onChange={setReason}
         />
-        <p className="m-0 text-sm text-fg-muted">{t('hold.code-note')}</p>
+        <p className="m-0 text-sm text-fg-muted">
+          {t(propose ? 'waiting.note' : 'hold.code-note')}
+        </p>
       </div>
     </Dialog>
   );

@@ -1,6 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import type { LawRuleChangePreview } from '../application/use-cases/preview-law-rule-change.use-case';
 import type {
+  LawRuleProposalView,
   LawRulesView,
   LawRuleVersionView,
 } from '../application/use-cases/view-law-rules.use-case';
@@ -99,6 +100,10 @@ export class LawRuleVersionBody {
     description: 'Not started, followed by none, and with the notice its cancellation needs.',
   })
   cancellable!: boolean;
+  @ApiProperty({
+    description: 'Cancelling it is proposed while a second admin is required.',
+  })
+  cancelNeedsSecond!: boolean;
 }
 
 export class LawRuleHoldBody {
@@ -111,6 +116,36 @@ export class LawRuleHoldBody {
   @ApiProperty(NAME) decidedBy!: string | null;
 }
 
+export class LawRuleProposalBody {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty(RULE) rule!: string;
+  @ApiProperty({ enum: ['schedule', 'cancel', 'release'] }) kind!: string;
+  @ApiProperty({
+    ...NULLABLE_VALUES,
+    description: 'Null: not a change of the values, or one that cannot be read (stale).',
+  })
+  values!: LawRuleValuesBody | null;
+  @ApiProperty({
+    ...{ type: String, nullable: true, example: '2027-07-01' },
+    description: "The day a change starts in the Market's zone; null: as soon as it is approved.",
+  })
+  startsOn!: string | null;
+  @ApiProperty({ ...NULLABLE_ID, description: 'The change this one follows.' })
+  followsId!: string | null;
+  @ApiProperty({ ...NULLABLE_ID, description: 'The change this one cancels.' })
+  versionId!: string | null;
+  @ApiProperty() reason!: string;
+  @ApiProperty({ format: 'date-time' }) proposedAt!: string;
+  @ApiProperty(NAME) proposedBy!: string | null;
+  @ApiProperty({ description: 'It was made on something that changed: withdraw it.' })
+  stale!: boolean;
+  @ApiProperty({
+    ...{ type: String, nullable: true },
+    description: 'The refusal this admin would get for approving it; null: none.',
+  })
+  blockedBy!: string | null;
+}
+
 export class LawRulesBody {
   @ApiProperty({ format: 'date-time' }) now!: string;
   @ApiProperty({ description: 'ISO 4217, the currency of every amount.' }) currency!: string;
@@ -120,6 +155,10 @@ export class LawRulesBody {
   versions!: LawRuleVersionBody[];
   @ApiProperty({ type: [LawRuleHoldBody], description: 'The latest 200, newest first.' })
   holds!: LawRuleHoldBody[];
+  @ApiProperty({ description: 'Changes are proposed, and another admin approves them.' })
+  secondAdminRequired!: boolean;
+  @ApiProperty({ type: [LawRuleProposalBody], description: 'What waits, at most one of a rule.' })
+  proposals!: LawRuleProposalBody[];
 }
 
 export class LawRuleChangeRequest {
@@ -138,6 +177,27 @@ export class LawRuleChangeRequest {
 
 export class ScheduleLawRuleRequest extends LawRuleChangeRequest {
   @ApiProperty(REASON) reason!: string;
+}
+
+export class ProposeLawRuleRequest {
+  @ApiProperty({
+    enum: ['schedule', 'cancel', 'release'],
+    description: 'schedule: the fields of a change. cancel: `versionId`. release: `rule`, `seq`.',
+  })
+  kind!: string;
+  @ApiProperty({ ...RULE, required: false }) rule?: string;
+  @ApiProperty({ ...VALUES, required: false }) values?: LawRuleValuesBody;
+  @ApiProperty({ required: false }) startsNow?: boolean;
+  @ApiProperty({ required: false, type: String, nullable: true, example: '2027-07-01' })
+  startsOn?: string | null;
+  @ApiProperty({ ...NULLABLE_ID, required: false }) followsId?: string | null;
+  @ApiProperty({ required: false, format: 'uuid' }) versionId?: string;
+  @ApiProperty({ required: false, description: 'The `hold.seq` the admin saw.' }) seq?: number;
+  @ApiProperty(REASON) reason!: string;
+}
+
+export class LawRuleProposalRefBody {
+  @ApiProperty({ format: 'uuid' }) id!: string;
 }
 
 export class CancelLawRuleRequest {
@@ -202,6 +262,16 @@ const versionBody = (version: LawRuleVersionView): LawRuleVersionBody => ({
       : { ...version.cancelled, at: version.cancelled.at.toString() },
 });
 
+const proposalBody = ({ change, ...proposal }: LawRuleProposalView): LawRuleProposalBody => ({
+  ...proposal,
+  kind: change?.kind ?? 'schedule',
+  values: change?.kind === 'schedule' ? change.values : null,
+  startsOn: change?.kind === 'schedule' ? change.startsOn : null,
+  followsId: change?.kind === 'schedule' ? change.followsId : null,
+  versionId: change?.kind === 'cancel' ? change.versionId : null,
+  proposedAt: proposal.proposedAt.toString(),
+});
+
 export const lawRulesBody = (view: LawRulesView): LawRulesBody => ({
   now: view.now.toString(),
   currency: view.currency,
@@ -218,6 +288,8 @@ export const lawRulesBody = (view: LawRulesView): LawRulesBody => ({
     effectiveAt: hold.effectiveAt.toString(),
     decidedAt: hold.decidedAt.toString(),
   })),
+  secondAdminRequired: view.secondAdminRequired,
+  proposals: view.proposals.map(proposalBody),
 });
 
 export const lawRuleHoldRefBody = ({ id, effectiveAt }: LawRuleHoldRef): LawRuleHoldRefBody => ({

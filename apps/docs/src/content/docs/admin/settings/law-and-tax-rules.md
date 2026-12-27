@@ -8,6 +8,7 @@ sources:
   - apps/admin/messages/en.json#law-rules
   - apps/admin/src/tax/law-rules-panel.tsx
   - apps/admin/src/tax/law-rule-dialogs.tsx
+  - apps/admin/src/tax/law-rule-proposals.tsx
   - apps/api/src/modules/settings/domain/law-rules.ts
   - apps/api/src/platform/retention/retention-periods.ts
 ---
@@ -102,6 +103,17 @@ A hold does not stop what a person asks for. If a buyer deletes their account, t
 
 Open the menu of the change in the list **Changes** and select **Cancel change…**. This works until one minute before the start. If two changes of one rule are waiting, cancel the later one first. If cancelling takes something away, such as a longer time to keep files, it needs the same notice as in the table above. The admins get a notice of that too. After the start you cannot cancel it: schedule another change. A wrong choice for the GST of a discount then stays for at least 3 days, and the orders of those days keep it.
 
+## When a second admin is required
+
+If **Second admin required** is on in **Tax settings**, one admin sends the change and another approves it. You fill in the same window, and its last button is **Send for approval**. It asks for no code, because nothing changes yet. The change then stands under **Waiting for approval**, at the top of this page, and the admins who can change rules get a notice.
+
+1. The other admin selects **Approve**. The window shows what the change does now, and how many records it deletes.
+2. They select **Approve** in the window and enter their own two-step code. Only then is the change scheduled.
+
+The waiting time in the table above counts from the approval. If the approval comes too late for the day that was chosen, **Approve** is gone: withdraw the change and make it again with a later day. Any admin who can change rules can select **Withdraw**. A rule has one waiting change at a time.
+
+This also covers the end of a legal hold, and cancelling a change when that takes something away. One admin can always put records on legal hold.
+
 ## Example
 
 A new law raises the total from which an invoice names the buyer from $1,000 to $1,500, starting on 1 July. In May you select **Change** beside **Tax invoice limits**, write 1500 in **Buyer named from** and choose 1 July. You check the change, write "New limit in the GST law" and enter your code. Until 30 June the page shows $1,000 as in force and $1,500 as the next change. On 1 July it changes by itself.
@@ -112,4 +124,5 @@ A new law raises the total from which an invoice names the buyer from $1,000 to 
 | --- | --- | --- |
 | "Another admin changed this setting" | Somebody scheduled a change while your window was open | Select **Show it as it is now** and enter the change again |
 | **Not readable** in the column **In force** | The stored rule is damaged. Nothing uses it, and its clean-up deletes nothing | Schedule a change of that rule with the right values, and tell a developer |
-| "While that is on, rules cannot be changed" | **Second admin required** is on in **Tax settings**, and this page has no step for a second admin | Turn it off there, with the second admin |
+| "A second admin is required now, so you cannot decide this alone" | **Second admin required** was turned on while your window was open | Select **Show it as it is now**, make the change again and send it for approval |
+| "You or the admin who prepared this do not count yet" | An admin counts 3 days after getting the role, and only with two-step codes switched on | Wait, or ask another Platform Administrator |

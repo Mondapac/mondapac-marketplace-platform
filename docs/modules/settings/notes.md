@@ -613,4 +613,8 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
   Market file: change a rule or place a hold only after every node, the workers above all, runs this one: a worker of the release before knows no hold. **Before going back to that release**,
   copy the rules in force into the Market file, and end no hold by it: the old clean-ups know no hold and would delete by the old number. The `down.sql` of the retention rules refuses while a hold or a version of those rules exists. Give `settings.law-rules.*` to a role, if others
   than the Platform Administrator need the page.
-- Later: FE-20261226-law-rules-second-admin.
+- **Second admin.** Table `settings.law_rule_proposals`: a change, a cancellation that takes something away or the end of a hold
+  waits there while "Second admin required" is on. The approval runs the same code as the act of one admin, with
+  the approver's clock, so an old proposal can be refused for its notice: withdraw it and make it again. Turned off
+  meanwhile, one admin can approve what still waits. The audit row of the act names the proposer. A node of the release before
+  answers `tax.second-admin-no-step` and never touches a proposal. The `down.sql` drops the proposals; what was approved stays.

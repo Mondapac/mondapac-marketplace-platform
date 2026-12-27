@@ -7,13 +7,14 @@ import { LawRulesPanel } from '../../src/tax/law-rules-panel.tsx';
 import type {
   LawRuleHold,
   LawRulePreview,
+  LawRuleProposal,
   LawRules,
   LawRuleVersion,
 } from '../../src/tax/law-rules-types.ts';
 
 // A throwaway page: Rules with a mocked relay. `?v=` picks the case: open (with a history), new
 // (nothing changed yet), early (the preview says a change needs notice), read (no manage key),
-// deletes (a shorter period), broken (a rule that cannot be read), zz (another currency, a rule the Market does not have).
+// deletes (a shorter period), second (changes that wait for a second admin), broken (a rule that cannot be read), zz (another currency, a rule the Market does not have).
 const variant = new URLSearchParams(location.search).get('v') ?? 'open';
 const zz = variant === 'zz';
 const version = (patch: Partial<LawRuleVersion>): LawRuleVersion => ({
@@ -27,6 +28,7 @@ const version = (patch: Partial<LawRuleVersion>): LawRuleVersion => ({
   scheduledBy: 'Sara Karimi',
   cancelled: null,
   cancellable: true,
+  cancelNeedsSecond: false,
   ...patch,
 });
 const limits = { requiredMinor: 10000, buyerDetailsMinor: 100000 };
@@ -47,7 +49,7 @@ const versions: LawRuleVersion[] = [
     startsAt: '2026-06-30T14:00:00Z',
   }),
 ];
-const history = ['open', 'read', 'broken'].includes(variant) ? versions : [];
+const history = ['open', 'read', 'broken', 'second'].includes(variant) ? versions : [];
 const starting = { unreadable: false, versionId: null, since: null };
 const broken = variant === 'broken';
 const free = { held: false, until: null, seq: 0 };
@@ -66,6 +68,22 @@ const holds: LawRuleHold[] = [
     ...{ id: 'h1', rule: 'behaviour', held: true, effectiveAt: '2026-12-20T03:00:00Z' },
     reason: 'A dispute about recommendations is open.',
     ...{ decidedAt: '2026-12-20T03:00:00Z', decidedBy: 'John Smith' },
+  },
+];
+const second = variant === 'second';
+const proposals: LawRuleProposal[] = [
+  {
+    ...{ id: 'p1', rule: 'behaviour', kind: 'schedule', startsOn: '2027-03-01', followsId: null },
+    ...{ values: { accountMonths: 6, guestDays: 30 }, versionId: null },
+    reason: 'The lawyer asks for 6 months (letter of 20 December 2026).',
+    ...{ proposedAt: '2026-12-27T01:00:00Z', proposedBy: 'Sara Karimi' },
+    ...{ stale: false, blockedBy: null },
+  },
+  {
+    ...{ id: 'p2', rule: 'sign-in-records', kind: 'release', startsOn: null, followsId: null },
+    ...{ values: null, versionId: null, reason: 'The police closed case 1182.' },
+    ...{ proposedAt: '2026-12-27T01:30:00Z', proposedBy: 'John Smith' },
+    ...{ stale: false, blockedBy: 'tax.second-admin-required' },
   },
 ];
 const page: LawRules = {
@@ -200,9 +218,11 @@ const page: LawRules = {
   ],
   versions: history,
   holds: history.length > 0 ? holds : [],
+  secondAdminRequired: second,
+  proposals: second ? proposals : [],
 };
 const early = variant === 'early';
-const deleting = variant === 'deletes';
+const deleting = variant === 'deletes' || second;
 const discount: LawRulePreview = {
   ...{ rule: 'platform-discount-tax', noticeHours: 72, cancelNoticeHours: 0 },
   ...{ tooEarly: false, earliestDay: '2026-12-31', deletes: null },
@@ -215,10 +235,10 @@ const preview: LawRulePreview = {
     ? { accountMonths: 12, guestDays: 30 }
     : { requiredMinor: 8250, buyerDetailsMinor: 100000 },
   after: deleting
-    ? { accountMonths: 6, guestDays: 40 }
+    ? { accountMonths: 6, guestDays: second ? 30 : 40 }
     : { requiredMinor: 10000, buyerDetailsMinor: 100000 },
   deletes: deleting ? { count: 4182, more: false } : null,
-  startsAt: early ? null : '2027-01-31T14:00:00Z',
+  startsAt: early ? null : second ? '2027-02-28T14:00:00Z' : '2027-01-31T14:00:00Z',
   noticeHours: 72,
   cancelNoticeHours: 0,
   tooEarly: early,

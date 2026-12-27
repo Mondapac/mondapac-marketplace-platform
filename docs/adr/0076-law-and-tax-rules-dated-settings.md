@@ -36,9 +36,13 @@ in Market configuration).
    the values, the start and the version it follows. If any of these moved, the code does not fit.
 2. There are no drafts. A change is cancelled until one minute before its start, the last of the chain first, and never
    edited. Rows are never deleted, by rights and by trigger, for the owner of the table too.
-3. Keys `settings.law-rules.view` and `.manage` are protected. While "Second admin required" is on, no change is
-   scheduled, because this page has no step for a second admin yet. One admin may still cancel a change when that
-   takes nothing away (ADR-0073 decision 10.2).
+3. Keys `settings.law-rules.view` and `.manage` are protected.
+4. While "Second admin required" is on (ADR-0073 decision 10.2), one admin **proposes** and another **approves**: a
+   change, a cancellation that takes something away, and the end of a legal hold. The proposal needs no code: it changes
+   nothing. The approver sees the same preview, worked out again at that moment, and gives a two-step code for that
+   proposal. Everything is checked again then, and the notice counts from the approval. There is one open proposal
+   per rule, any admin may withdraw it, and rows are closed once and never changed or deleted. Placing a legal hold and
+   a cancellation that takes nothing away stay with one admin, because they only keep or stop.
 
 ### 3. Notice
 1. A change that takes something away starts at least 72 hours after it is decided, and one that shortens how long
@@ -51,6 +55,7 @@ in Market configuration).
    admin is told.
 3. What replaces a version that cannot be read needs the longest notice of its rule.
 4. Every admin who may change rules gets a bell notice when one of these is scheduled or cancelled.
+   A proposal of a second-admin step rings it too, so that somebody approves it.
    Cancelling where a version cannot be read is possible at once, and counts as one of these.
 
 ### 4. Reading a rule

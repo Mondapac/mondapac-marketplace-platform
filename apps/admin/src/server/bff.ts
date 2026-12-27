@@ -969,6 +969,7 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'settings/admin/law-rules/versions',
     // Its legal hold, or the end of one, with a two-step code of its own.
     'settings/admin/law-rules/holds',
+    'settings/admin/law-rules/proposals',
     // One base64 picture for a site logo slot (storefront Appearance): the body cap of this path
     // is the larger image one.
     'storefront/admin/appearance/logo/images',
@@ -1445,6 +1446,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'settings/admin/tax/proposals/:id/approve',
     'settings/admin/tax/proposals/:id/withdraw',
     'settings/admin/law-rules/versions/:id/cancel',
+    'settings/admin/law-rules/proposals/:id/approve',
+    'settings/admin/law-rules/proposals/:id/withdraw',
     // Send a blog post's draft for review (blog); the backend's automatic checks may refuse.
     'blog/admin/posts/:id/submit',
     // Duplicate a blog post in this Market as a new draft, a full copy (blog upgrade 5.1).

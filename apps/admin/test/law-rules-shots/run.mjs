@@ -111,6 +111,15 @@ const shots = [
     },
   ],
   ['hold', 'new', (page) => page.getByRole('switch', { name: 'Sign-in records' }).click()],
+  ['second', 'second'],
+  [
+    'approve',
+    'second',
+    async (page) => {
+      await page.getByRole('button', { name: /^Approve: / }).click();
+      await page.getByText('What changes').waitFor();
+    },
+  ],
   ['hold-end', 'open', (page) => page.getByRole('switch', { name: 'Sign-in records' }).click()],
 ];
 const wanted = process.argv[3]?.split(',');

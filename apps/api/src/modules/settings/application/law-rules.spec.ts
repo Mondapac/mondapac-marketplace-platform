@@ -42,6 +42,14 @@ import { DecideLawRuleHold } from './use-cases/decide-law-rule-hold.use-case';
 import { PreviewLawRuleChange } from './use-cases/preview-law-rule-change.use-case';
 import { ReadLawRuleSystem } from './use-cases/read-law-rule-system.use-case';
 import { ReadLawRule } from './use-cases/read-law-rule.use-case';
+import { ApproveLawRuleProposal } from './use-cases/approve-law-rule-proposal.use-case';
+import { ProposeLawRuleChange } from './use-cases/propose-law-rule-change.use-case';
+import { WithdrawLawRuleProposal } from './use-cases/withdraw-law-rule-proposal.use-case';
+import type {
+  LawRuleProposal,
+  LawRuleProposalRepository,
+} from './ports/law-rule-proposal.repository';
+import type { LawRuleProposeInput } from './law-rules';
 import { ReadRetentionRule } from './use-cases/read-retention-rule.use-case';
 import { ScheduleLawRuleChange } from './use-cases/schedule-law-rule-change.use-case';
 import { ViewLawRules } from './use-cases/view-law-rules.use-case';
@@ -58,7 +66,7 @@ const id = <T extends string>(n: number): Id<T> => {
   if (!parsed.ok) throw new Error('bad id');
   return parsed.value as Id<T>;
 };
-const [SARA, SESSION] = [id<'Account'>(1), id<'Session'>(0x61)];
+const [SARA, OMAR, SESSION] = [id<'Account'>(1), id<'Account'>(2), id<'Session'>(0x61)];
 
 class MemoryRules implements LawRuleRepository {
   rows: LawRuleVersion[] = [];
@@ -122,15 +130,31 @@ class MemoryRules implements LawRuleRepository {
   }
 }
 
+class MemoryProposals implements LawRuleProposalRepository {
+  rows: (LawRuleProposal & { state: string })[] = [];
+  open() {
+    return Promise.resolve(this.rows.filter(({ state }) => state === 'open'));
+  }
+  add(_market: MarketContext, proposal: LawRuleProposal) {
+    this.rows.push({ ...proposal, state: 'open' });
+    return Promise.resolve();
+  }
+  close(_market: MarketContext, key: Id<'LawRuleProposal'>, { state }: { state: string }) {
+    const found = this.rows.some((row) => row.id === key && row.state === 'open');
+    this.rows = this.rows.map((row) => (row.id === key ? { ...row, state } : row));
+    return Promise.resolve(found);
+  }
+}
+
 describe.each(TEST_MARKETS)('the law and tax rules in market %s', (code) => {
   const market = testMarketContext(code, 'default');
   const { starting, currency, timeZone } = lawRuleMarketOf(markets, market.marketId);
   const gate = createUseCaseGate(markets, { check: () => Promise.resolve({ allowed: true }) });
-  const actor = (population: 'admin' | 'seller') =>
+  const actor = (population: 'admin' | 'seller', accountId = SARA) =>
     testCallContext(
       market,
       testAuthenticatedActor(market, {
-        ...{ population, accountId: SARA, sessionId: SESSION },
+        ...{ population, accountId, sessionId: SESSION },
         sellerId: population === 'seller' ? id<'Seller'>(0x51) : null,
       }),
       'law-rules-abcd',
@@ -140,6 +164,9 @@ describe.each(TEST_MARKETS)('the law and tax rules in market %s', (code) => {
     T0.toZonedDateTimeISO(timeZone).toPlainDate().add({ days }).toString();
 
   let rules: MemoryRules;
+  let proposals: MemoryProposals;
+  /** The admins who count as one of two; null: they cannot be read. */
+  let settled: Id<'Account'>[] | null;
   let clock: FixedClock;
   let entries: AuditEntry[];
   let codes: string[];
@@ -151,6 +178,8 @@ describe.each(TEST_MARKETS)('the law and tax rules in market %s', (code) => {
 
   beforeEach(() => {
     rules = new MemoryRules();
+    proposals = new MemoryProposals();
+    settled = [SARA, OMAR];
     clock = new FixedClock(T0);
     [entries, codes, locked, secondAdmin] = [[], [], [], null];
     outbox = new RecordingOutbox();
@@ -183,7 +212,17 @@ describe.each(TEST_MARKETS)('the law and tax rules in market %s', (code) => {
         },
       },
       rules,
-      names: { namesOf: () => Promise.resolve(new Map([[SARA, 'Sara']])) },
+      proposals,
+      secondAdmins: { settled: () => Promise.resolve(settled) },
+      names: {
+        namesOf: () =>
+          Promise.resolve(
+            new Map([
+              [SARA, 'Sara'],
+              [OMAR, 'Omar'],
+            ]),
+          ),
+      },
       outbox,
       ids: new SequenceIdGenerator(clock),
       counters,
@@ -470,7 +509,8 @@ describe.each(TEST_MARKETS)('the law and tax rules in market %s', (code) => {
 
   it('changes nothing while a second admin is required, or for anybody but an admin', async () => {
     secondAdmin = 'on';
-    expect(await preview(month(otherMonth))).toEqual(err({ code: 'tax.second-admin-no-step' }));
+    // What it would do is shown all the same: the change is proposed after that.
+    expect(await preview(month(otherMonth))).toMatchObject({ ok: true });
     expect(await schedule(month(otherMonth))).toEqual(err({ code: 'tax.second-admin-no-step' }));
     secondAdmin = null;
     for (const useCase of [ViewLawRules, PreviewLawRuleChange, ScheduleLawRuleChange]) {
@@ -479,6 +519,205 @@ describe.each(TEST_MARKETS)('the law and tax rules in market %s', (code) => {
       });
     }
     expect(rules.rows).toEqual([]);
+  });
+
+  describe('while a second admin is required', () => {
+    const SECOND = actor('admin', OMAR);
+    const propose = (input: LawRuleProposeInput, by = ADMIN) =>
+      new ProposeLawRuleChange(gate, deps).execute(by, { reason: REASON, ...input });
+    const proposed = async (input: LawRuleProposeInput) => {
+      const made = await propose(input);
+      if (!made.ok) throw new Error(JSON.stringify(made.error));
+      return made.value.id;
+    };
+    const approve = (proposalId: string, by = SECOND) =>
+      new ApproveLawRuleProposal(gate, deps).execute(by, { proposalId });
+    const withdraw = (proposalId: string, by = SECOND) =>
+      new WithdrawLawRuleProposal(gate, deps).execute(by, { proposalId });
+    const change = { ...month(otherMonth), kind: 'schedule' };
+
+    beforeEach(() => {
+      secondAdmin = 'on';
+    });
+
+    it('applies a change when another admin approves it with the code of that proposal', async () => {
+      const waits = await proposed(change);
+      expect(rules.rows).toEqual([]);
+      expect(outbox.appended).toMatchObject([
+        { payload: { rule: 'tax-year', decision: 'proposed' } },
+      ]);
+      const page = await view();
+      expect(page.secondAdminRequired).toBe(true);
+      // The proposer sees why they cannot approve it.
+      expect(page.proposals).toMatchObject([
+        {
+          ...{ id: waits, rule: 'tax-year', proposedBy: 'Sara', stale: false },
+          ...{ reason: REASON, blockedBy: 'tax.second-admin-required' },
+          change: { kind: 'schedule', values: { startMonth: otherMonth }, startsOn: null },
+        },
+      ]);
+      codes = [`settings.law-rule.approve ${waits}`];
+      expect(await approve(waits, ADMIN)).toEqual(err({ code: 'tax.second-admin-required' }));
+      codes = [`settings.law-rule.approve ${id(0x99)}`];
+      expect(await approve(waits)).toMatchObject({ error: { code: 'second-factor.required' } });
+      // The real store rolls the unit back; the fakes are put back by hand.
+      rules.rows = [];
+      proposals.rows = proposals.rows.map((row) => ({ ...row, state: 'open' }));
+      entries.length = 0;
+      clock.set(T0.add({ hours: 5 }));
+      codes = [`settings.law-rule.approve ${waits}`];
+      expect(await approve(waits)).toEqual(ok({ id: waits }));
+      expect(rules.rows).toMatchObject([
+        { startsAt: clock.now(), scheduledBy: OMAR, reason: REASON, followsId: null },
+      ]);
+      expect(entries).toMatchObject([
+        {
+          action: 'settings.law-rule.scheduled',
+          after: {
+            ...{ decision: 'second-admin', proposedBy: SARA, proposalId: waits },
+            values: [otherMonth],
+          },
+        },
+      ]);
+      expect((await view()).proposals).toEqual([]);
+      expect(await approve(waits)).toEqual(err({ code: 'settings.proposal-not-found' }));
+    });
+
+    it('counts two admins who have held the role long enough, and nobody when they are unknown', async () => {
+      const waits = await proposed(change);
+      codes = [`settings.law-rule.approve ${waits}`];
+      for (const admins of [[OMAR], [SARA], []]) {
+        settled = admins;
+        expect(await approve(waits)).toEqual(err({ code: 'tax.second-admin-waiting' }));
+      }
+      settled = null;
+      expect(await approve(waits)).toEqual(err({ code: 'access.unavailable' }));
+      expect(rules.rows).toEqual([]);
+      // Switched off meanwhile: one admin decides again.
+      [settled, secondAdmin] = [[], null];
+      expect(await approve(waits, ADMIN)).toEqual(ok({ id: waits }));
+      expect(entries.at(-1)).toMatchObject({ after: { decision: 'single-admin' } });
+    });
+
+    it('keeps one proposal of a rule, which any admin withdraws', async () => {
+      const waits = await proposed(change);
+      const other = { ...month(otherMonth + 1), kind: 'schedule' };
+      expect(await propose(other)).toEqual(err({ code: 'settings.law-rule-proposal-open' }));
+      expect(await withdraw('x')).toEqual(err({ code: 'settings.proposal-not-found' }));
+      expect(await withdraw(waits)).toEqual(ok({ id: waits }));
+      expect(await withdraw(waits)).toEqual(err({ code: 'settings.proposal-not-found' }));
+      expect(entries.map(({ action }) => action)).toEqual([
+        'settings.law-rule-proposal.made',
+        'settings.law-rule-proposal.withdrawn',
+      ]);
+      expect(JSON.stringify(entries)).not.toContain(REASON);
+      expect((await propose(other)).ok).toBe(true);
+      // One that cannot be read is shown, never approved, and does not block its rule for good.
+      proposals.rows = proposals.rows.map((row) => ({ ...row, change: null as never }));
+      const damaged = (await view()).proposals[0]!;
+      expect(damaged).toMatchObject({ change: null, stale: true });
+      codes = [`settings.law-rule.approve ${damaged.id}`];
+      expect(await approve(damaged.id)).toEqual(err({ code: 'settings.conflict' }));
+      expect((await withdraw(damaged.id)).ok).toBe(true);
+    });
+
+    it('counts the notice of a change from its approval', async () => {
+      secondAdmin = null;
+      const long = await scheduled(evidence(7305, day(32)));
+      clock.set(T0.add({ hours: 24 * 40 }));
+      secondAdmin = 'on';
+      const shorter = { ...evidence(2000, day(72)), followsId: long, kind: 'schedule' };
+      expect(await propose({ ...shorter, startsOn: day(60) })).toMatchObject({
+        error: { code: 'validation.failed', fields: [{ path: 'startsOn', code: 'notice' }] },
+      });
+      const waits = await proposed(shorter);
+      expect((await view()).proposals[0]).toMatchObject({ stale: false });
+      clock.set(T0.add({ hours: 24 * 45 }));
+      expect((await view()).proposals[0]).toMatchObject({ stale: true });
+      codes = [`settings.law-rule.approve ${waits}`];
+      expect(await approve(waits)).toMatchObject({
+        error: { code: 'validation.failed', fields: [{ path: 'startsOn', code: 'notice' }] },
+      });
+      expect(rules.rows).toHaveLength(1);
+    });
+
+    it('approves the cancellation of a change that gives something, and no other', async () => {
+      secondAdmin = null;
+      const short = await scheduled(evidence(2000, day(32)));
+      const long = await scheduled({ ...evidence(7305, day(90)), followsId: short });
+      const harmless = await scheduled(month(otherMonth, { startsNow: false, startsOn: day(3) }));
+      secondAdmin = 'on';
+      expect(await propose({ kind: 'cancel', versionId: harmless })).toEqual(
+        err({ code: 'settings.conflict' }),
+      );
+      const needsSecond = new Map(
+        (await view()).versions.map(({ id: version, cancelNeedsSecond }) => [
+          version,
+          cancelNeedsSecond,
+        ]),
+      );
+      expect([needsSecond.get(harmless), needsSecond.get(long)]).toEqual([false, true]);
+      const waits = await proposed({ kind: 'cancel', versionId: long });
+      codes = [`settings.law-rule.approve ${waits}`];
+      expect(await approve(waits)).toEqual(ok({ id: waits }));
+      expect(rules.rows[1]).toMatchObject({ cancelled: { by: OMAR, reason: REASON } });
+    });
+
+    it('ends a legal hold with two admins, unless it was placed again meanwhile', async () => {
+      const decide = (held: boolean, seq: number) => {
+        codes = [`settings.law-rule.hold behaviour:${seq}:${held ? 'hold' : 'release'}`];
+        return new DecideLawRuleHold(gate, deps).execute(ADMIN, {
+          ...{ rule: 'behaviour', held, seq, reason: REASON },
+        });
+      };
+      expect((await decide(true, 0)).ok).toBe(true);
+      expect(await decide(false, 1)).toEqual(err({ code: 'tax.second-admin-no-step' }));
+      const release = { kind: 'release', rule: 'behaviour', seq: 1 };
+      expect(await propose({ ...release, seq: 0 })).toEqual(err({ code: 'settings.conflict' }));
+      const waits = await proposed(release);
+      codes = [`settings.law-rule.approve ${waits}`];
+      expect(await approve(waits)).toEqual(ok({ id: waits }));
+      expect(rules.holds.at(-1)).toMatchObject({ held: false, seq: 2, decidedBy: OMAR });
+
+      // The end was put back by one admin: what was proposed before that is out of date.
+      const again = await propose(release);
+      expect(again).toEqual(err({ code: 'settings.conflict' }));
+      expect((await decide(true, 2)).ok).toBe(true);
+      const late = await proposed({ ...release, seq: 3 });
+      secondAdmin = null;
+      expect((await decide(false, 3)).ok).toBe(true);
+      expect((await view()).proposals).toMatchObject([{ id: late, stale: true }]);
+      codes = [`settings.law-rule.approve ${late}`];
+      expect(await approve(late)).toEqual(err({ code: 'settings.conflict' }));
+    });
+
+    it('refuses bad input, a proposal nobody asks for, and anybody but an admin', async () => {
+      for (const [input, path] of [
+        [{ kind: 'delete' }, 'kind'],
+        [{ ...change, reason: 'short' }, 'reason'],
+        [{ ...change, values: { startMonth: 13 } }, 'values.startMonth'],
+        [{ kind: 'release', rule: 'tax-year', seq: 1 }, 'rule'],
+      ] as const) {
+        expect(await propose(input)).toMatchObject({
+          error: { code: 'validation.failed', fields: [{ path }] },
+        });
+      }
+      expect(await propose({ kind: 'cancel', versionId: 'x' })).toEqual(
+        err({ code: 'settings.law-rule-not-found' }),
+      );
+      for (const useCase of [
+        ProposeLawRuleChange,
+        ApproveLawRuleProposal,
+        WithdrawLawRuleProposal,
+      ]) {
+        expect(await new useCase(gate, deps).execute(actor('seller'), {})).toMatchObject({
+          error: { code: 'access.denied' },
+        });
+      }
+      secondAdmin = null;
+      expect(await propose(change)).toEqual(err({ code: 'settings.conflict' }));
+      expect(proposals.rows).toEqual([]);
+    });
   });
 
   it('answers a refusal of the database as a conflict, and any other fault as unavailable', async () => {
