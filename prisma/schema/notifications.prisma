@@ -198,6 +198,7 @@ model NotificationsCommissionChangeNotice {
   /// The retention purge.
   @@index([marketId, createdAt])
   @@map("commission_change_notices")
+  @@schema("notifications")
 }
 
 /// Which customer was told about which new version of the Terms of use (lawyer's answer 24): an
