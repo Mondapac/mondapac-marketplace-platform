@@ -1810,11 +1810,11 @@ apology and gift coupons. The mechanism (`platform/dated-limits`) and its reason
   granted. A seller's promotion that no admin approved is also held to `approval-above-discount`
   (`sellerShareCapBps`), so lowering that cuts running discounts at once. The Follow gift and the offers the site
   tells about promise no more than the cart gives. The days of a friend's first order stay those of the published referral program.
-- **The review cannot be switched off:** `approval-above-discount` must stay below `seller-max-discount`, now and
-  after a waiting change. Lowering the maximum is never held up by it.
+- **The review of high discounts:** `approval-above-discount` is set below `seller-max-discount`, now and after a
+  waiting change. Lowering the maximum is never held up by it: every discount is then within what needed no review.
 - **An outage is not "promotions off":** when the switch or the limits cannot be read, the quote of the checkout
-  answers `promotions.unavailable`, so nobody pays the full price for goods on sale. With promotions off the limits
-  are not read at all.
+  answers `promotions.unavailable`, so nobody pays the full price for goods on sale. With promotions off no cart
+  and no reward reads the limits.
 - **First change of a limit:** the database cannot know the Market file, so for that one row only the application
   makes sure that a raise of a coupon limit has a second admin.
 - **Approving one coupon above a limit** still takes any second admin with the key, also a new one, and a code that is

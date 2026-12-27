@@ -28714,7 +28714,7 @@
         },
         "cashback-max-amount": {
           "name": "Highest cashback on one order",
-          "help": "The most that Mondapac's cashback gives for one order. A seller's own cashback comes on top and has the same limit."
+          "help": "Mondapac's cashback stops when an order has this much. A seller's own cashback can still be added, up to the same limit."
         },
         "cashback-seller-min-rate": {
           "name": "Lowest cashback rate a seller can offer",

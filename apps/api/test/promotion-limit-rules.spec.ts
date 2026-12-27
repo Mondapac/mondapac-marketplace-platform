@@ -1,5 +1,5 @@
 import { Temporal } from '@mondapac/shared-kernel';
-import type { AuditEntry, Id } from '@mondapac/shared-kernel';
+import type { AuditEntry, CallContext, Id } from '@mondapac/shared-kernel';
 import type { FactoryProvider } from '@nestjs/common';
 import {
   FixedClock,
@@ -373,6 +373,11 @@ describe.each([['AU'], ['ZZ']] as const)('the card fee of the shop referrals in 
   it('is told to nobody but a platform admin', async () => {
     for (const actor of ['system', 'anonymous'] as const) {
       const context = testCallContext(market, actor, 'limit-rules-abcd');
+      expect(await feesOf(new MemoryLimits()).now(context)).toBe('unavailable');
+    }
+    for (const population of ['customer', 'seller'] as const) {
+      const admin = limitAdmin(code);
+      const context = { ...admin, actor: { ...admin.actor, population } } as CallContext;
       expect(await feesOf(new MemoryLimits()).now(context)).toBe('unavailable');
     }
   });

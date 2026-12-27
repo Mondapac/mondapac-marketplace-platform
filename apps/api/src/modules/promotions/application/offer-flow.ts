@@ -119,7 +119,7 @@ export function firstOrderOffer(
     ref: { kind: 'first-order' },
     reward:
       first.kind === 'PERCENT'
-        ? { kind: 'percent', bps: first.percentBps ?? 0 }
+        ? { kind: 'percent', bps: Math.min(first.percentBps ?? 0, settings.lineDiscountCapBps) }
         : { kind: 'fixed', amount: money(first.amountMinor ?? 0n, settings.currency) },
     cap: first.capMinor === null ? null : money(first.capMinor, settings.currency),
     minSpend: first.minSpendMinor > 0n ? money(first.minSpendMinor, settings.currency) : null,
@@ -431,6 +431,7 @@ export async function describeSiteOffers(
     }
     ids.push(id.value);
   }
+  // An offer that is held says its facts too, so the limits are needed also with promotions off.
   const settings = await settingsInForce(deps, context);
   if (settings === null) return err({ code: 'promotions.unavailable' });
   const state = await switchOf(deps, context);

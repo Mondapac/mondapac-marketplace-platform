@@ -43,8 +43,12 @@ import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import { PROMOTIONS_AUDIT_ACTIONS } from '../domain/audit';
-import { describeSiteOffers } from './offer-flow';
-import type { PromotionsPolicy, PromotionsSettings } from './ports/promotions-policy';
+import { describeSiteOffers, firstOrderOffer } from './offer-flow';
+import type {
+  FirstOrderSettings,
+  PromotionsPolicy,
+  PromotionsSettings,
+} from './ports/promotions-policy';
 import { ConfigPromotionsPolicy } from '../infrastructure/config-promotions-policy';
 import { PromotionsFacadeImplementation } from '../presentation/promotions.facade';
 import type { PromotionsDependencies } from './promotions-dependencies';
@@ -1091,7 +1095,19 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 3 types in market %s'
         return answer.value.get(made.id)?.offer?.reward;
       };
       expect(await promised()).toEqual({ kind: 'percent', bps: 6000 });
+      const base = deps.policy;
       deps = { ...deps, policy: limited(() => ({ lineDiscountCapBps: 4000 })) };
+      expect(await promised()).toEqual({ kind: 'percent', bps: 4000 });
+      deps = { ...deps, policy: base };
+      // The seller pays three quarters of this one, and no more than 30 % of a line.
+      const record = promotions.records.get(made.id)!;
+      promotions.records.set(made.id, {
+        ...record,
+        type: 'CO_FUNDED_CAMPAIGN',
+        funding: 'CO_FUNDED',
+        platformSplitBps: 2500,
+      });
+      deps = { ...deps, policy: limited(() => ({ rules: { sellerMaxDiscountBps: 3000 } })) };
       expect(await promised()).toEqual({ kind: 'percent', bps: 4000 });
     });
 
@@ -1105,10 +1121,36 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 3 types in market %s'
       deps = {
         ...deps,
         policy: limited(({ rules: own }) => ({
-          rules: { referral: own.referral && { ...own.referral, maxRewardMinor: 500n } },
+          rules: {
+            referral: own.referral && {
+              ...own.referral,
+              maxRewardMinor: 500n,
+              maxRewardedPerReferrer: 1,
+            },
+          },
         })),
       };
-      expect(await offer()).toMatchObject({ referrerRewardMinor: 500n, refereeRewardMinor: 500n });
+      expect(await offer()).toMatchObject({
+        referrerRewardMinor: 500n,
+        refereeRewardMinor: 500n,
+        maxRewarded: 1,
+      });
+    });
+
+    it('hold what the site promises of a first order', async () => {
+      const first: FirstOrderSettings = {
+        enabled: true,
+        kind: 'PERCENT',
+        percentBps: 6000,
+        amountMinor: null,
+        capMinor: null,
+        minSpendMinor: 0n,
+        monthlyBudgetMinor: 100_000n,
+      };
+      const own = (await deps.policy.inForce(market))!;
+      expect(firstOrderOffer(first, own).reward).toEqual({ kind: 'percent', bps: 6000 });
+      const lowered = (await limited(() => ({ lineDiscountCapBps: 4000 })).inForce(market))!;
+      expect(firstOrderOffer(first, lowered).reward).toEqual({ kind: 'percent', bps: 4000 });
     });
 
     it('refuse the checkout when they cannot be read, instead of charging the full price', async () => {
@@ -2481,6 +2523,41 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 3 types in market %s'
               ],
         );
         expect(credits()).toHaveLength(confirmed ? 4 : 6);
+      });
+
+      it('pays an older program for no more friends than an admin allows now', async () => {
+        const people = [id<'Account'>(0xd1), id<'Account'>(0xd2)];
+        for (const who of people) await applyAs(who);
+        // The program itself allows two.
+        const base = deps.policy;
+        deps = {
+          ...deps,
+          policy: {
+            settings: (m) => base.settings(m),
+            inForce: async (m) => {
+              const own = await base.inForce(m);
+              if (!own?.rules.referral) return own;
+              const rules = { ...own.rules.referral, maxRewardedPerReferrer: 1 };
+              return { ...own, rules: { ...own.rules, referral: rules } };
+            },
+          },
+        };
+        for (const [index, who] of people.entries()) {
+          expect((await qualify(deliverOrder(index + 1, who, 5000n))).ok).toBe(true);
+        }
+        // Test mode qualifies nobody, so nobody counts toward the cap.
+        expect([...p3.referrals.rows.values()].map((r) => [r.status, r.rejectReason])).toEqual(
+          confirmed
+            ? [
+                ['QUALIFIED', null],
+                ['REJECTED', 'CAP_REACHED'],
+              ]
+            : [
+                ['PENDING', null],
+                ['PENDING', null],
+              ],
+        );
+        expect(credits()).toHaveLength(confirmed ? 2 : 4);
       });
 
       it('rejects a referral the budget cannot cover whole', async () => {

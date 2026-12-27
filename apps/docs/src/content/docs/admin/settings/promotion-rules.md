@@ -98,10 +98,10 @@ The table **Limits for discounts, rewards and coupons** is not part of **Save**.
 
 - A lower limit also counts for what is running. In the cart, a seller's higher discount is lowered to it. Cashback and referral rewards are lowered to it when they are given.
 - A lower **Seller discount allowed without approval** also lowers running discounts at once, when no admin has approved them. A seller's 45% sale becomes 30% if you choose 30%. Nobody gets a message about it, so tell the sellers first.
-- **Seller discount allowed without approval** has to stay below **Highest discount a seller can set**. Otherwise no discount would be checked any more.
-- **Highest cashback on one order** counts what Mondapac gives for the order. A seller's own cashback comes on top, with the same limit for each order of that seller.
+- You can only set **Seller discount allowed without approval** below **Highest discount a seller can set**, so the highest discounts are always checked.
+- **Highest cashback on one order:** Mondapac's cashback stops when an order has this much cashback. A seller's own cashback can still be added, up to the same limit for each order of that seller.
 - **Longest time for a friend's first order** is only the most you can set in the referral program. The program that is running keeps its own number.
-- **Card fee in cost checks** changes no price and no payment. It is used to estimate what a referral costs Mondapac.
+- **Card fee estimate** changes no price and no payment. It is used to estimate what a referral costs Mondapac.
 - With 0 in one of the three coupon limits, a second admin has to approve every such coupon.
 
 ## Approve a change
