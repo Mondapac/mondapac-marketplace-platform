@@ -304,6 +304,67 @@ describe.each(TEST_MARKETS)('LiveConnections in market %s', (code) => {
     expect(seen()).toBe('panel:panel-key-1');
   });
 
+  it('never runs two rounds at once, also for a call just as one hands over to the next', async () => {
+    let running = 0;
+    let most = 0;
+    const list = store.list.bind(store);
+    jest.spyOn(store, 'list').mockImplementation(async (where) => {
+      if (where.marketId !== market.marketId) return list(where);
+      most = Math.max(most, (running += 1));
+      try {
+        return await list(where);
+      } finally {
+        running -= 1;
+      }
+    });
+    const calls = [live.refresh(), live.refresh()];
+    let over = false;
+    void calls[1]!.then(() => (over = true));
+    // One call at every step between the two rounds and after them.
+    while (!over) {
+      calls.push(live.refresh());
+      await Promise.resolve();
+      if (calls.length > 500) break;
+    }
+    await Promise.all(calls);
+    expect(over).toBe(true);
+    expect(most).toBe(1);
+  });
+
+  it('goes on with the next round when one fails in a way nobody expected', async () => {
+    await write(ONE, 'saved', 'panel-key-1');
+    const list = jest.spyOn(store, 'list');
+    jest.spyOn(Logger.prototype, 'warn').mockImplementationOnce(() => {
+      throw new Error('log down');
+    });
+    list.mockRejectedValueOnce(new Error('timeout'));
+    await live.refresh();
+    expect(logged.join()).toContain('connections.round-failed');
+    await live.refresh();
+    expect(seen()).toBe('panel:panel-key-1');
+  });
+
+  it('puts one opened set in use while another still waits', async () => {
+    await write(SHARED, 'saved', 'site-key-1');
+    await write(ONE, 'saved', 'panel-key-1');
+    let open = () => {};
+    const waiting = new Promise<void>((resolve) => (open = resolve));
+    const real = vault.open.bind(vault);
+    jest.spyOn(vault, 'open').mockImplementation(async (service, ...rest) => {
+      if (service.code === 'shared') await waiting;
+      return real(service, ...rest);
+    });
+    const round = live.refresh();
+    for (let turn = 0; turn < 50 && seen() === 'starting'; turn += 1) {
+      await new Promise(setImmediate);
+    }
+    expect(seen()).toBe('panel:panel-key-1');
+    expect(seen('shared')).toBe('starting');
+    open();
+    await round;
+    expect(seen('shared')).toBe('panel:site-key-1');
+  });
+
   describe('while the key service is down', () => {
     it('keeps the set before the change, and takes the new one when it answers again', async () => {
       await write(ONE, 'saved', 'panel-key-1');
