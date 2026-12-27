@@ -386,6 +386,8 @@ describe.each([['AU'], ['ZZ']] as const)('seller notes and order activity in mar
       cancelledAt: null,
       version: 2,
       taxStrategyId: null,
+      platformRegistered: null,
+      platformRegistrationPeriodId: null,
       shipToSealed: null,
       sellerOrders: [
         sellerOrder(SO_A, SELLER_A, { readyAt: T0.add({ minutes: 5 }) }),

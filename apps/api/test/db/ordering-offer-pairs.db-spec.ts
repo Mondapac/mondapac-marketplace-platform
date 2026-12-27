@@ -104,6 +104,8 @@ describe.each(TEST_MARKETS)('offer pairs in market %s (database)', (code) => {
       cancelledAt: kind === 'cancelled' ? NOW.subtract({ hours: 24 }) : null,
       version: 1,
       taxStrategyId: ids.next<'TaxStrategy'>(),
+      platformRegistered: null,
+      platformRegistrationPeriodId: null,
       shipToSealed: `v1.ship-to-of-${orderId}`,
       sellerOrders: [
         {

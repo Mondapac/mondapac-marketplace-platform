@@ -334,6 +334,12 @@ export interface OrderState {
    */
   readonly taxStrategyId: Id<'TaxStrategy'> | null;
   /**
+   * Whether Mondapac itself was registered for the Market's indirect tax at placement, and the opaque id
+   * of the period that said so. Null together: unknown (no period, or placed before it was recorded).
+   */
+  readonly platformRegistered: boolean | null;
+  readonly platformRegistrationPeriodId: Id<'TaxOwnRegistration'> | null;
+  /**
    * The rule the tax was worked out under when the platform pays a discount on goods of the order,
    * frozen at placement; absent without such a discount.
    */

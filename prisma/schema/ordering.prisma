@@ -55,6 +55,11 @@ model OrderingOrder {
   /// The tax strategy the order's tax was worked out under (a plain id, no foreign key); null for
   /// the Market's built-in strategy and on orders placed before tax was recorded (ADR-0039).
   taxStrategyId         String?                   @map("tax_strategy_id") @db.Uuid
+  /// Whether Mondapac itself was registered for the Market's indirect tax at placement, and the opaque
+  /// id of the period that said so (a plain id, no foreign key: `tax` owns it). Frozen, from `tax`'s
+  /// answer (ADR-0073 decision 6.4). Null together (CHECK): unknown, never "not registered"; no backfill.
+  platformRegistered    Boolean?                  @map("platform_registered")
+  platformRegistrationPeriodId String?            @map("platform_registration_period_id") @db.Uuid
   /// Whether the discounts on goods that the platform pays lowered the taxed amount: does-not-reduce or
   /// reduces (CHECK), frozen at placement. Null without such a discount
   /// and on orders placed before this column (ADR-0073, addendum).
