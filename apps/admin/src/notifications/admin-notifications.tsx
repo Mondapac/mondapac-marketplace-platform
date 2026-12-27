@@ -184,7 +184,9 @@ function hrefOf(notice: AdminNotice): string | null {
     const known = connectionService(notice.params.service ?? '');
     return known === undefined ? CONNECTIONS_HREF : connectionHref(known.code);
   }
-  if (notice.kind === MAIL_DELIVERY_PROBLEM) return EMAIL_SENDING_HREF;
+  if (notice.kind === MAIL_DELIVERY_PROBLEM) {
+    return notice.params.problem === 'staff-address' ? '/settings/admins' : EMAIL_SENDING_HREF;
+  }
   if (notice.kind === MAIL_TEXT_CHANGED) return emailOfTextHref(notice.params.textId);
   if (notice.kind === CANCELS_HELD) {
     const { cause, sellerId } = notice.params;

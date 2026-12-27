@@ -235,6 +235,25 @@ describe('a service without a key', () => {
     expect(screen.queryByRole('button', { name: 'Save without a test' })).toBeNull();
   });
 
+  it('blames no single value when a service refuses two', async () => {
+    answers(EMPTY, refused('settings.connection-refused'));
+    mount({
+      ...EMPTY,
+      service: 'amazon-ses',
+      fields: [
+        { code: 'access-key-id', kind: 'identifier', hint: null },
+        { code: 'secret-access-key', kind: 'password', hint: null },
+      ],
+      mustWork: true,
+    });
+    for (const label of ['Access key ID', 'Secret access key']) {
+      fireEvent.change(screen.getByLabelText(label), { target: { value: 'x' } });
+    }
+    press('Test and save');
+    expect(await screen.findByText(/Check both values/)).toBeTruthy();
+    expect(document.querySelector('[aria-invalid="true"]')).toBeNull();
+  });
+
   it('names the settings a developer must set before Amazon SES can take a key', () => {
     mount({
       ...EMPTY,

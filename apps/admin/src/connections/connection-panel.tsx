@@ -41,6 +41,7 @@ import {
   type ConnectionChange,
 } from './types.ts';
 import {
+  providerOf,
   serverSettingsOf,
   useConnectionProblem,
   useConnectionValues,
@@ -207,7 +208,7 @@ export function ConnectionPanel({
     connection.lastAction === 'leaked' ? (
       <Banner key="leaked" tone="attention" title={t('leaked.title')}>
         <div className="flex flex-col items-start gap-2">
-          <p>{t('leaked.body', { service: name })}</p>
+          <p>{t('leaked.body', { provider: providerOf(t, connection.service) })}</p>
           <ProviderLink service={connection.service} to="cancel-key" />
         </div>
       </Banner>

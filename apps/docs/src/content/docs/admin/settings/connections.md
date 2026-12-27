@@ -69,7 +69,7 @@ Select **Replace key**, paste the new one and select **Test and save**. The key 
 
 You removed a key and learn later that it leaked? Select **Delete now** beside the previous key. A key that a developer set on the server cannot be deleted here: the panel stops using it, and a developer deletes it.
 
-Without a key nothing is checked, also when the switch is on. For ABN Lookup this means that reviewers check each ABN by hand. For Amazon SES it means that **no email goes out** while its switch is on: no sign-in codes, no password links and no order emails. Turn the switch off first.
+Without a key nothing is checked, also when the switch is on. For ABN Lookup this means that reviewers check each ABN by hand. For Amazon SES it means that **no email goes out** while its switch is on: no sign-in codes, no password links and no order emails. Use **Replace key** instead.
 
 If a key leaked, also cancel it at the service. Deleting it here does not stop somebody else from using it.
 

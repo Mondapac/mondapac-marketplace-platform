@@ -32,9 +32,9 @@ Here you choose whether the emails of a market go out through Amazon SES, a serv
 4. When the test arrives, turn on **Send email through Amazon SES** and select **Save changes**.
 5. Enter your two-step code. From then on every email of this market goes out through Amazon SES.
 
-You can turn it off at any time. Email then goes out as it did before.
+You can turn it off at any time. On the live site no email goes out then, because there is no other way yet.
 
-**It never goes back to the old way by itself.** If the key is removed while the switch is on, no email goes out, sign-in codes included. The page shows a red notice.
+If the key is removed while the switch is on, no email goes out until you add a key, sign-in codes included. The page shows a red notice.
 
 ## What the test can answer
 
@@ -43,7 +43,7 @@ You can turn it off at any time. Email then goes out as it did before.
 | Amazon SES accepted the test | Check your inbox, and the spam folder |
 | Check the key, the sender domain and the sending limits | Ask a developer to look in AWS |
 | Amazon SES refused this email | Ask a developer whether the sender address is verified |
-| Emails to your address bounced before | Look your address up on this page and select **Send again** |
+| Emails to your address bounced before | Look your address up on this page and select **Send again**. If you do not see that part of the page, ask an admin who does |
 | Could not be reached or is busy | Try again in a minute |
 | Did not answer in time | Wait: the test may still arrive |
 
@@ -76,7 +76,7 @@ Amina's mailbox was full of errors last month and an order email bounced. She wr
 
 | Message | What to do |
 | --- | --- |
-| An email to a colleague bounced or was marked as spam | Check the addresses in **Admin team** |
+| An email to a colleague bounced or was marked as spam | Check the addresses in **Settings**, **Admins** |
 | Amazon's own block list stopped an email | Ask a developer to switch that list off |
 | Bounces and complaints no longer reach us | Ask a developer to connect them again. Until then nobody new is blocked |
 

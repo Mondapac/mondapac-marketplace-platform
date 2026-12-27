@@ -73,7 +73,8 @@ What the code does: [email-sending.md](../../modules/notifications/email-sending
    Give it a dead-letter queue: encrypted, kept 4 days at most, with an alarm on its first
    message, because a message holds an address. These endpoints and the queue are the only subscribers;
    never subscribe a mailbox.
-8. **The key.** Settings > Connections > Amazon SES. The test says whose key it is; it does not prove that it may
+8. **The key.** Settings > Connections > Amazon SES. The server must keep saved keys under a KMS key
+   (`CONNECTION_KEY_WRAPPER=kms`, [connection-keys-kms.md](connection-keys-kms.md)); a pilot with a key file refuses this one. The test says whose key it is; it does not prove that it may
    send.
 9. **The try.** Settings > Email sending > Send test email. Then, with an operator's own test accounts, one mail to each
    of Amazon's simulator addresses for a bounce and a complaint, and look both up on the same page.
@@ -88,7 +89,8 @@ seconds (each server reads the key anew within that time), delete the old key in
 
 1. Delete the key **in AWS** first: only that stops somebody else.
 2. Connections > Amazon SES > Remove key > It leaked. Mail through Amazon SES stops, sign-in codes too, until a new key
-   is saved. To keep them going, switch Email sending off: mail then goes the way it did before.
+   is saved. Save the new key right after: in production
+   there is no other way for mail yet.
 3. In CloudTrail and the SES sending statistics look for mail that is not ours since the leak.
 4. Go on with [leaked-secret.md](leaked-secret.md).
 
@@ -131,5 +133,6 @@ one limit and a stranger could crowd out Amazon: check this before the first rea
 
 ## Roll back
 
-Switch Email sending off. Mail goes the old way within 15 seconds. Remove the key only after that. The table
+Switch Email sending off. Mail goes the way it did before within 15 seconds; in production there is none yet, so then no
+mail leaves. Never do it to repair a missing key. Remove the key only after that. The table
 may stay: nothing reads it while the switch is off.

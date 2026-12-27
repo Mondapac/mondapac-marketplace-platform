@@ -1,8 +1,8 @@
 'use client';
 
-import { Banner, Button, ConfirmAction, SettingsSection, TextField, toast } from '@mondapac/ui';
+import { Banner, Button, Dialog, SettingsSection, TextField, toast } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { callApi, type ApiFailure } from '../api/client.ts';
 import { useInstant } from '../shared/panel-zone.tsx';
 import { emailSendingProblemOf } from './errors.ts';
@@ -25,6 +25,7 @@ export function BlockedAddress({ csrfToken }: { readonly csrfToken: string }) {
   } | null>(null);
   const [pending, setPending] = useState<'look-up' | 'release' | null>(null);
   const [asking, setAsking] = useState(false);
+  const field = useRef<HTMLDivElement>(null);
 
   function failed(failure: ApiFailure): string | null {
     if (failure.status === 401) window.location.assign('/session-ended');
@@ -37,7 +38,10 @@ export function BlockedAddress({ csrfToken }: { readonly csrfToken: string }) {
   }
 
   async function lookUp() {
-    const typed = address.trim();
+    if (pending === null) await find(address.trim());
+  }
+
+  async function find(typed: string) {
     setProblem(null);
     setFound(null);
     if (typed === '') return setError(t('required'));
@@ -66,14 +70,23 @@ export function BlockedAddress({ csrfToken }: { readonly csrfToken: string }) {
     setPending(null);
     if (!answer.ok) return setProblem(failed(answer.failure));
     setAsking(false);
+    // The button that opened the dialog goes away with the block.
+    setTimeout(() => field.current?.querySelector('input')?.focus(), 0);
+    // Not released: another bounce came in between, so show what stands now.
+    if (!answer.body.released) return find(found!.address);
     setFound({ address: found!.address, blocks: [] });
     toast.success(t('released'));
+  }
+
+  function close() {
+    setAsking(false);
+    setProblem(null);
   }
 
   return (
     <SettingsSection title={t('title')} description={t('about')}>
       <div className="flex flex-col items-start gap-4 px-5 py-4">
-        <div className="flex w-full flex-col gap-3 md:max-w-md">
+        <div ref={field} className="flex w-full flex-col gap-3 md:max-w-md">
           <TextField
             name="blockedAddress"
             type="email"
@@ -120,29 +133,33 @@ export function BlockedAddress({ csrfToken }: { readonly csrfToken: string }) {
               </ul>
             </Banner>
           )}
-          {found === null || found.blocks.length === 0 ? null : (
-            <Button variant="secondary" onClick={() => setAsking(true)}>
-              {t('release')}
-            </Button>
-          )}
         </div>
+        {found === null || found.blocks.length === 0 ? null : (
+          <Button variant="secondary" onClick={() => setAsking(true)}>
+            {t('release')}
+          </Button>
+        )}
       </div>
-      <ConfirmAction
+      <Dialog
         open={asking}
-        level={2}
-        title={t('confirm.title')}
-        rowName={found?.address ?? ''}
-        body={t('confirm.body')}
-        confirmLabel={t('confirm.yes')}
-        cancelLabel={t('confirm.no')}
-        pending={pending === 'release'}
-        error={problem}
-        onConfirm={() => void release()}
-        onCancel={() => {
-          setAsking(false);
-          setProblem(null);
-        }}
-      />
+        title={t('confirm.title', { address: found?.address ?? '' })}
+        onClose={() => (pending === null ? close() : undefined)}
+        actions={
+          <>
+            <Button variant="secondary" disabled={pending !== null} onClick={close}>
+              {t('confirm.no')}
+            </Button>
+            <Button loading={pending === 'release'} onClick={() => void release()}>
+              {t('confirm.yes')}
+            </Button>
+          </>
+        }
+      >
+        <p className="m-0">{t('confirm.body')}</p>
+        <div role="alert" className="empty:hidden">
+          {problem === null ? null : <Banner tone="critical">{problem}</Banner>}
+        </div>
+      </Dialog>
     </SettingsSection>
   );
 }

@@ -14,6 +14,7 @@ import {
   type ConnectionField,
 } from './types.ts';
 import {
+  providerOf,
   useConnectionProblem,
   type ConnectionProblem,
   type ConnectionValuesForm,
@@ -294,7 +295,7 @@ export function RemoveDialog({
         <div className="flex flex-col gap-3">
           <p className="m-0">
             {onlyPrevious
-              ? t('remove.previous-body', { service: name })
+              ? t('remove.previous-body', { provider: providerOf(t, connection.service) })
               : t(`service.${connection.service}.without`)}
           </p>
           {onlyPrevious ? null : (
@@ -314,7 +315,7 @@ export function RemoveDialog({
                   value: 'leaked',
                   label: t('remove.leaked'),
                   help: t(fromServer ? 'remove.leaked-server' : 'remove.leaked-help', {
-                    service: name,
+                    provider: providerOf(t, connection.service),
                   }),
                 },
               ]}

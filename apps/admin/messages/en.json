@@ -17966,7 +17966,7 @@
       "campaign-budget-alert": "{alert, select, near_limit {A <strong>campaign</strong> has used 80% of its budget} used_up {A <strong>campaign</strong> has used its whole budget and its promotions are paused} other {A <strong>campaign</strong> needs your attention}}",
       "wallet-books-mismatch": "The daily check found {mismatches, plural, =0 {places} one {<strong># place</strong>} other {<strong># places</strong>}} where <strong>store credit records</strong> do not match. No money was moved. Ask a developer to look before you change the wallet",
       "connection-changed": "The key of {service, select, abn_lookup {<strong>ABN Lookup</strong>} amazon_ses {<strong>Amazon SES</strong>} other {<strong>an outside service</strong>}} was {action, select, saved {saved} replaced {replaced} restored {put back to the one before} removed {removed} leaked {marked as leaked and erased} other {changed}}. If nobody in your team meant it, check who can change connections",
-      "mail-delivery-problem": "{problem, select, staff_address {An <strong>email to a colleague</strong> bounced or was marked as spam. Check the email addresses in Admin team} account_list {<strong>Amazon's own block list</strong> stopped an email. Ask a developer to switch that list off} other {<strong>Bounces and complaints</strong> no longer reach us from Amazon. Ask a developer to connect them again}}",
+      "mail-delivery-problem": "{problem, select, staff_address {An <strong>email to a colleague</strong> bounced or was marked as spam. Check the email addresses in Settings, Admins} account_list {<strong>Amazon's own block list</strong> stopped an email. Ask a developer to switch that list off} other {<strong>Bounces and complaints</strong> no longer reach us from Amazon. Ask a developer to connect them again}}",
       "mail-text-changed": "{action, select, reset {An <strong>email</strong> went back to its default text} all_reset {<strong>All edited emails</strong> went back to their default text} other {A new <strong>email text</strong> was published}}. The email sent to you says who did it. If nobody in your team meant it, check who can publish email texts",
       "email-code-cap": "{state, select, half {Half of this hour's <strong>log-in code emails</strong> are used. If the shop is not busy, someone may be asking for codes on purpose} most {80% of this hour's <strong>log-in code emails</strong> are used. If they run out, buyers cannot log in or sign up with an emailed code for up to an hour} reached {This hour's <strong>log-in code emails</strong> are used up. For up to an hour, buyers cannot log in or sign up with an emailed code. Passwords and other sign-in methods still work} popup {The <strong>sign-up popup</strong> used its share of this hour's code emails and sends no more for up to an hour. Log-in and checkout still send codes} other {Check the <strong>log-in code emails</strong>}}",
       "cancels-held": "{cause, select, store_hours {The <strong>opening hours</strong> of a store cannot be read, so its seller cannot accept orders} acceptance_rules {The <strong>order acceptance</strong> settings cannot be read, so sellers cannot accept orders} other {Sellers <strong>cannot accept orders</strong>}}. Unanswered orders are not cancelled until this is fixed. Ask a developer to look",
@@ -34764,9 +34764,9 @@
         "about": "Whether this market's email goes out through Amazon SES, a test email, and the addresses that get no email.",
         "good": [
           "The switch can go on only when the server is set up and the last test of the key worked.",
-          "If the key is removed while this is on, no email goes out. It never goes back to the old way by itself.",
+          "If the key is removed while this is on, no email goes out until you add a key.",
           "The test goes to your own address only. You can send five an hour.",
-          "After a bounce we send nothing for 180 days. After a spam complaint we stop marketing, cart reminders and review requests.",
+          "After a bounce we stop email to that address for 180 days, but codes and password links for one day only. After a spam complaint we stop marketing, cart reminders and review requests.",
           "We keep a one-way mark of a blocked address, never the address itself."
         ],
         "related": [
@@ -43584,26 +43584,29 @@
     "section": "Amazon SES",
     "intro": "How the emails of this market go out: sign-in codes, order emails and marketing.",
     "label": "Send email through Amazon SES",
-    "help": "When off, email goes out as it did before. Changing this asks for your two-step code.",
+    "help": "When off, this market's email does not go through Amazon SES. On the live site there is no other way yet, so no email goes out. Changing this asks for your two-step code.",
     "open-connection": "Open Amazon SES connection",
     "review-section": "Review",
     "missing": {
-      "server": "This server isn't set up for Amazon SES yet. Ask a developer to set MAIL_SES_EVENTS_TOPIC_ARN, MAIL_SES_CONFIGURATION_SET and MAIL_BLOCK_HMAC_KEY_K1.",
+      "server": "This server isn't set up for Amazon SES. Ask a developer to set MAIL_SES_EVENTS_TOPIC_ARN, MAIL_SES_CONFIGURATION_SET and MAIL_BLOCK_HMAC_KEY_K1.",
       "key": "Add the Amazon SES key first.",
       "key-not-working": "The last test of the Amazon SES key did not work. Test it again first."
     },
     "stopped": {
-      "title": "Email may not be going out",
-      "server": "This server isn't set up for Amazon SES any more. Switch this off, or ask a developer.",
-      "key": "The Amazon SES key is gone, so no email goes out. Add a key, or switch this off.",
-      "key-not-working": "The last test of the Amazon SES key did not work. Test the key, or switch this off."
+      "title": "No email is going out",
+      "title-unsure": "Email may not be going out",
+      "server": "This server isn't set up for Amazon SES any more, so no email goes out. Ask a developer to set MAIL_SES_EVENTS_TOPIC_ARN, MAIL_SES_CONFIGURATION_SET and MAIL_BLOCK_HMAC_KEY_K1.",
+      "key": "The Amazon SES key is gone, so no email goes out. Add a key.",
+      "key-not-working": "The last test of the Amazon SES key did not work. Test the key again."
     },
     "test": {
       "title": "Test",
       "about": "Sends one email through Amazon SES to your own address, also while the switch is off.",
       "send": "Send test email",
       "sending": "Sending…",
+      "no-server": "This server isn't set up for Amazon SES.",
       "outcome": {
+        "blocked-ask": "Not sent. Emails to your address bounced before. Ask an admin who can look up blocked addresses.",
         "sent": "Amazon SES accepted the test. Check your inbox.",
         "not-set-up": "Not sent. Check the key, the sender domain and the sending limits in AWS.",
         "refused": "Not sent. Amazon SES refused this email. Check that the sender address is verified in AWS.",
@@ -43614,23 +43617,23 @@
     },
     "blocked": {
       "title": "Addresses that get no email",
-      "about": "When an email bounces or someone marks it as spam, we stop sending to that address. We keep no list of addresses, so look one up by typing it.",
+      "about": "While email goes out through Amazon SES, we stop sending to an address that bounces or marks our email as spam. We keep no list of addresses, so look one up by typing it.",
       "address": "Email address",
-      "address-help": "The whole address.",
+      "address-help": "Type the full address, for example name@example.com.",
       "look-up": "Look up",
       "looking-up": "Looking…",
       "required": "Enter an email address.",
       "invalid": "This doesn't look like an email address. Check it and try again.",
-      "none": "Nothing is stopped. This address gets every email.",
+      "none": "We are not stopping any email to this address.",
       "found": "Some emails to this address are stopped",
       "reason": {
-        "bounce": "Bounced on {at}. No email goes out for 180 days. Codes, password links, invitations and account warnings stop for one day only.",
-        "complaint": "Marked as spam on {at}. It gets no marketing, cart reminders or review requests. Other emails still go."
+        "bounce": "Bounced on {at}. Order emails and marketing are stopped for 180 days from then. Codes, password links, invitations and account warnings were stopped for one day only.",
+        "complaint": "Marked as spam on {at}. Marketing, cart reminders and review requests are stopped until you select Send again."
       },
       "release": "Send again",
-      "released": "This address gets email again.",
+      "released": "We no longer stop email to this address.",
       "confirm": {
-        "title": "Send email to this address again?",
+        "title": "Send email to {address} again?",
         "body": "Do this when the person says the mailbox works or asks for our email. If it bounces or is marked as spam again, we stop again. Amazon may still refuse an address on its own list.",
         "yes": "Send again",
         "no": "Cancel"
@@ -43720,7 +43723,7 @@
     "unreadable": "This server can't read the saved key, so {service} is not used. Enter the key again. If it happens again, ask a developer.",
     "leaked": {
       "title": "This key was marked as leaked",
-      "body": "It is no longer used here. Cancel it at {service} too, then add a new one."
+      "body": "It is no longer used here. Cancel it at {provider} too, then add a new one."
     },
     "replace": {
       "open": "Replace key",
@@ -43747,10 +43750,10 @@
       "plain-help": "The key can be restored for 24 hours.",
       "plain-server": "The server's key stays ignored until you save a key here.",
       "leaked": "It leaked",
-      "leaked-help": "Deletes this key and the previous one now. Then cancel the key at {service} too.",
-      "leaked-server": "The panel stops using this key now. Cancel it at {service}, and ask a developer to delete it from the server.",
+      "leaked-help": "Deletes this key and the previous one now. Then cancel the key at {provider} too.",
+      "leaked-server": "The panel stops using this key now. Cancel it at {provider}, and ask a developer to delete it from the server.",
       "previous-title": "Delete the previous {service} key?",
-      "previous-body": "Do this if the key leaked. It can't be restored after this. Then cancel the key at {service} too.",
+      "previous-body": "Do this if the key leaked. It can't be restored after this. Then cancel the key at {provider} too.",
       "previous-confirm": "Delete now",
       "confirm": "Remove key",
       "done-remove": "Key removed.",
@@ -43784,11 +43787,12 @@
       "invalid": "This change isn't allowed. Check what you entered.",
       "conflict": "Someone changed this first. Check what is saved now, then try again.",
       "refused": "{service} refused the key. Nothing was changed.",
+      "refused-set": "{service} refused the key. Nothing was saved. Check both values and try again.",
       "no-answer": "{service} did not answer, so we could not test the key. Nothing was changed.",
       "tests-used-up": "Too many tests. Try again in {minutes, plural, one {# minute} other {# minutes}}.",
       "nothing-to-restore": "The previous key was already deleted.",
       "too-late": "The key you entered was not saved in time. Press the button again.",
-      "high-risk": "This server can't keep a key that moves real money or reaches real customers. Use a test key.",
+      "high-risk": "This server can't keep a key that moves real money or reaches real customers. Save it on the live site, or use a test key if the service has one.",
       "no-key-store": "This server isn't set up to keep keys yet. Ask a developer to set the encryption key.",
       "server-not-ready": "This server isn't set up for {service} yet. Ask a developer to set {settings}.",
       "shared-by-markets": "Several markets share this key, so it can only be set on the server.",
@@ -43827,6 +43831,7 @@
         "on-without-key": "On, but no email goes out until you add a key.",
         "get-key": "Create an access key in AWS",
         "cancel-key": "Delete the access key in AWS",
+        "provider": "AWS",
         "server-settings": "MAIL_SES_EVENTS_TOPIC_ARN, MAIL_SES_CONFIGURATION_SET and MAIL_BLOCK_HMAC_KEY_K1",
         "field": {
           "access-key-id": {

@@ -15,7 +15,7 @@ import {
   type SaveResult,
 } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { connectionHref } from '../connections/types.ts';
 import { SettingsConflictView } from '../settings/conflict-view.tsx';
@@ -36,6 +36,7 @@ import {
   emailSendingOf,
   savedEmailSendingOf,
   type EmailSendingAnswer,
+  type EmailSendingGap,
   type EmailTestOutcome,
 } from './types.ts';
 
@@ -153,9 +154,20 @@ export function EmailSendingPanel({
       </SettingsViewOnlyBanner>
     ),
     form.saved.on && missing !== null ? (
-      <Banner key="stopped" tone="critical" title={t('stopped.title')}>
+      <Banner
+        key="stopped"
+        tone="critical"
+        title={t(missing === 'key-not-working' ? 'stopped.title-unsure' : 'stopped.title')}
+      >
         <p>{t(`stopped.${missing}`)}</p>
-        {missing === 'server' ? null : connection}
+        {missing === 'server' ? null : (
+          <a
+            className={`${LINK} inline-flex min-h-11 items-center lg:min-h-0`}
+            href={connectionHref('amazon-ses')}
+          >
+            {t('open-connection')}
+          </a>
+        )}
       </Banner>
     ) : null,
     form.theirs === null ? null : (
@@ -191,27 +203,30 @@ export function EmailSendingPanel({
         <SettingRow
           settingId={EMAIL_SENDING_CODE}
           label={t('label')}
-          help={t('help')}
+          help={
+            locked ? (
+              <>
+                {t(`missing.${missing}`)} {missing === 'server' ? null : connection}
+              </>
+            ) : (
+              t('help')
+            )
+          }
           changed={form.draft !== form.saved.on}
           disabled={!canManage || locked}
         >
-          <div className="flex flex-col items-start gap-2">
-            <SettingSwitch
-              name="emailSending"
-              onText={stateOf(true)}
-              offText={stateOf(false)}
-              checked={form.draft}
-              onCheckedChange={(on) => form.setDraft(() => on)}
-            />
-            {locked ? (
-              <p className="m-0 text-sm text-fg-muted">
-                {t(`missing.${missing}`)} {missing === 'server' ? null : connection}
-              </p>
-            ) : null}
-          </div>
+          <SettingSwitch
+            name="emailSending"
+            onText={stateOf(true)}
+            offText={stateOf(false)}
+            checked={form.draft}
+            onCheckedChange={(on) => form.setDraft(() => on)}
+          />
         </SettingRow>
       </SettingsSection>
-      {canManage ? <TestEmail disabled={missing === 'server'} csrfToken={csrfToken} /> : null}
+      {canManage ? (
+        <TestEmail missing={missing} canRelease={canRelease} csrfToken={csrfToken} />
+      ) : null}
       {canRelease ? <BlockedAddress csrfToken={csrfToken} /> : null}
       {reviewed && canManage ? (
         <SettingsSection title={t('review-section')}>
@@ -233,13 +248,19 @@ export function EmailSendingPanel({
 
 /** One mail through Amazon SES to the admin's own address, also while the switch is off. */
 function TestEmail({
-  disabled,
+  missing,
+  canRelease,
   csrfToken,
 }: {
-  readonly disabled: boolean;
+  readonly missing: EmailSendingGap | null;
+  /** Sees the section where a blocked address is looked up. */
+  readonly canRelease: boolean;
   readonly csrfToken: string;
 }) {
   const t = useTranslations('email-sending');
+  const reasonId = useId();
+  const reason =
+    missing === 'server' ? t('test.no-server') : missing === 'key' ? t('missing.key') : null;
   const [pending, setPending] = useState(false);
   const [result, setResult] = useState<{ readonly good: boolean; readonly text: string } | null>(
     null,
@@ -256,7 +277,10 @@ function TestEmail({
     setPending(false);
     if (answer.ok) {
       const { outcome } = answer.body;
-      setResult({ good: outcome === 'sent', text: t(`test.outcome.${outcome}`) });
+      setResult({
+        good: outcome === 'sent',
+        text: t(`test.outcome.${outcome === 'blocked' && !canRelease ? 'blocked-ask' : outcome}`),
+      });
       return;
     }
     if (answer.failure.status === 401) window.location.assign('/session-ended');
@@ -274,12 +298,17 @@ function TestEmail({
           variant="secondary"
           loading={pending}
           loadingLabel={t('test.sending')}
-          disabled={disabled}
+          softDisabled={reason !== null}
+          aria-describedby={reason === null ? undefined : reasonId}
           onClick={() => void send()}
         >
           {t('test.send')}
         </Button>
-        {disabled ? <p className="m-0 text-sm text-fg-muted">{t('missing.server')}</p> : null}
+        {reason === null ? null : (
+          <p id={reasonId} className="m-0 text-sm text-fg-muted">
+            {reason}
+          </p>
+        )}
       </div>
     </SettingsSection>
   );

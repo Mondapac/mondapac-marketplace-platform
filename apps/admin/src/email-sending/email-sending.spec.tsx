@@ -139,16 +139,31 @@ describe('the switch', () => {
 });
 
 describe('the test email', () => {
-  it.each(Object.entries(messages['email-sending'].test.outcome))(
-    'says what became of it: %s',
-    async (outcome, words) => {
-      call.mockResolvedValue(good({ outcome }));
-      mount();
-      press('Send test email');
-      expect(await screen.findByText(words)).toBeTruthy();
-      expect(call).toHaveBeenCalledWith('POST', EMAIL_TEST_PATH, {}, 'csrf');
-    },
-  );
+  const { 'blocked-ask': ask, ...outcomes } = messages['email-sending'].test.outcome;
+  it.each(Object.entries(outcomes))('says what became of it: %s', async (outcome, words) => {
+    call.mockResolvedValue(good({ outcome }));
+    mount();
+    press('Send test email');
+    expect(await screen.findByText(words)).toBeTruthy();
+    expect(call).toHaveBeenCalledWith('POST', EMAIL_TEST_PATH, {}, 'csrf');
+  });
+
+  it('names somebody who can help when the admin may not look an address up', async () => {
+    call.mockResolvedValue(good({ outcome: 'blocked' }));
+    mount({}, { canRelease: false });
+    press('Send test email');
+    expect(await screen.findByText(ask)).toBeTruthy();
+  });
+
+  it.each(['server', 'key'] as const)('says why it cannot be sent yet (%s)', (missing) => {
+    mount({ missing });
+    const button = screen.getByRole('button', { name: 'Send test email' });
+    fireEvent.click(button);
+    expect(call).not.toHaveBeenCalled();
+    expect(document.getElementById(button.getAttribute('aria-describedby')!)?.textContent).toMatch(
+      missing === 'server' ? /isn't set up/ : /Add the Amazon SES key/,
+    );
+  });
 
   it('says when the tests of the hour are used up', async () => {
     call.mockResolvedValue(refused('notifications.mail-delivery-limit', 429));
@@ -173,16 +188,28 @@ describe('a blocked address', () => {
     expect(await screen.findByText(/^Bounced on/)).toBeTruthy();
     press('Send again');
     expect(call).toHaveBeenCalledTimes(1);
-    const dialog = (await screen.findByText('Send email to this address again?')).closest(
-      'dialog',
-    )!;
+    const dialog = (await screen.findByText(`Send email to ${address} again?`)).closest('dialog')!;
     press('Send again', dialog);
-    await expectToast('This address gets email again.');
+    await expectToast('We no longer stop email to this address.');
     expect(call.mock.calls).toEqual([
       ['POST', BLOCKED_ADDRESS_PATH, { address }, 'csrf'],
       ['POST', RELEASE_ADDRESS_PATH, { address }, 'csrf'],
     ]);
-    expect(screen.getByText(/Nothing is stopped/)).toBeTruthy();
+    expect(screen.getByText(/not stopping any email/)).toBeTruthy();
+    await waitFor(() => expect(document.activeElement).toBe(field()));
+  });
+
+  it('shows what stands now when another bounce came in before the release', async () => {
+    const block = { reason: 'bounce', lastEventAt: '2026-12-27T01:00:00Z' };
+    call.mockResolvedValue(good({ released: false, blocks: [block] }));
+    mount();
+    fireEvent.change(field(), { target: { value: address } });
+    press('Look up');
+    fireEvent.click(await screen.findByRole('button', { name: 'Send again' }));
+    const title = await screen.findByText(`Send email to ${address} again?`);
+    press('Send again', title.closest('dialog')!);
+    await waitFor(() => expect(call).toHaveBeenCalledTimes(3));
+    expect(await screen.findByText(/^Bounced on/)).toBeTruthy();
   });
 
   it('asks nothing for an empty field, and marks one that is not an address', async () => {

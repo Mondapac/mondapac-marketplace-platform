@@ -26,6 +26,15 @@ export const serverSettingsOf = (
   return t.has(key) ? t(key) : '';
 };
 
+/** Where a key of the service is made and deleted, when it has another name than the service. */
+export const providerOf = (
+  t: ReturnType<typeof useTranslations<'connections'>>,
+  service: string,
+): string =>
+  t.has(`service.${service}.provider`)
+    ? t(`service.${service}.provider`)
+    : t(`service.${service}.name`);
+
 /** Words a failed call of one service; a signed-out admin goes to the sign-in page. */
 export function useConnectionProblem(service: string): (failure: ApiFailure) => ConnectionProblem {
   const t = useTranslations('connections');
@@ -61,6 +70,7 @@ export function useConnectionValues({
   readonly onOutdated: () => void;
 }) {
   const guarded = useGuardedCall();
+  const t = useTranslations('connections');
   const problemOf = useConnectionProblem(connection.service);
   const [values, setValues] = useState<Readonly<Record<string, string>>>({});
   // `seen` changes with each refusal, so the focus moves once and not again while the admin types.
@@ -114,8 +124,14 @@ export function useConnectionValues({
     }
     const found = problemOf(failure);
     if (found.code === 'refused') {
-      const entered = connection.fields.find(({ code }) => values[code] !== undefined);
-      setFieldErrors({ [(entered ?? connection.fields[0]!).code]: 'refused' });
+      const entered = connection.fields.filter(({ code }) => (values[code] ?? '').trim() !== '');
+      if (entered.length > 1) {
+        // The service does not say which of them is wrong.
+        const name = t(`service.${connection.service}.name`);
+        setProblem({ code: found.code, text: t('error.refused-set', { service: name }) });
+        return;
+      }
+      setFieldErrors({ [(entered[0] ?? connection.fields[0]!).code]: 'refused' });
       return;
     }
     setProblem(found);
