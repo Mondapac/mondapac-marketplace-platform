@@ -214,11 +214,10 @@ const signUpOpenAtStart =
 
 /** What the Tax settings page shows from the Market's config. */
 const taxFactsOf = (markets: MarketRegistry, marketId: MarketId): TaxMarketFacts => {
-  const { defaultCurrency: currency, tax } = markets.get(marketId);
+  const { defaultCurrency: currency } = markets.get(marketId);
   return {
     currency,
     yearStartMonth: lawRuleMarketOf(markets, marketId).starting['tax-year']?.startMonth ?? null,
-    sellerThresholdMinor: tax?.sellerThresholdMinor ?? null,
   };
 };
 

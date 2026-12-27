@@ -6343,14 +6343,14 @@
     "targetId": "id",
     "actors": ["authenticated"],
     "before": {
-      "choices": "listOf(enumOf(does-not-reduce|reduces), max 4)",
+      "choices": "listOf(enumOf(does-not-reduce|reduces|not-subtracted|subtracted), max 4)",
       "startsAt": "instant",
       "values": "listOf(integer, max 4)"
     },
     "after": {
       "decision": "enumOf(single-admin)",
       "reasonGiven": "boolean",
-      "rule": "enumOf(invoice-limits|tax-year|tax-status-evidence|platform-discount-tax)",
+      "rule": "enumOf(invoice-limits|tax-year|tax-status-evidence|platform-discount-tax|seller-registration-warning)",
       "stepUpSessionId": "id",
       "stepUpVerifiedAt": "instant"
     }
@@ -6361,16 +6361,16 @@
     "targetId": "id",
     "actors": ["authenticated"],
     "before": {
-      "choices": "listOf(enumOf(does-not-reduce|reduces), max 4)",
+      "choices": "listOf(enumOf(does-not-reduce|reduces|not-subtracted|subtracted), max 4)",
       "followedVersionId": "optional(id)",
       "values": "listOf(integer, max 4)"
     },
     "after": {
-      "choices": "listOf(enumOf(does-not-reduce|reduces), max 4)",
+      "choices": "listOf(enumOf(does-not-reduce|reduces|not-subtracted|subtracted), max 4)",
       "decision": "enumOf(single-admin)",
       "noticeHours": "integer",
       "reasonGiven": "boolean",
-      "rule": "enumOf(invoice-limits|tax-year|tax-status-evidence|platform-discount-tax)",
+      "rule": "enumOf(invoice-limits|tax-year|tax-status-evidence|platform-discount-tax|seller-registration-warning)",
       "startsAt": "instant",
       "startsNow": "boolean",
       "stepUpSessionId": "id",

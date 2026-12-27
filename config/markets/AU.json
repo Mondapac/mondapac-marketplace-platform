@@ -274,7 +274,12 @@
     "invoice": { "enabled": false, "limitsMinor": { "required": 8250, "buyerDetails": 100000 } },
     "yearStartMonth": 7,
     "platformDiscountEffect": "does-not-reduce",
-    "sellerThresholdMinor": 7500000
+    "sellerRegistrationWarning": {
+      "thresholdMinor": 7500000,
+      "warnFromPercent": 80,
+      "refunds": "not-subtracted",
+      "projectionDays": 90
+    }
   },
   "notifications": {
     "supportEmail": "support@mondapac.com.au",

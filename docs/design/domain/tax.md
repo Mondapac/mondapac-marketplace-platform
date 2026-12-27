@@ -234,6 +234,7 @@ For every hosted Market: a `tax` section exists; strategy code registered; at le
 - Wording says "sales on this platform only" (brief s7 team default); `tax` stores only the code, Jafar writes the text.
 - The trailing total is read through `SellerTurnoverSource` (T3 option D, ruled by Ali G2; 6.4), implemented by `ordering` from its invoices and adjustment documents, which exist from day one (brief s3: data stored from day one); no backfill. "Data from day one" therefore depends on `ordering` keeping every document with seller, issue instant, net and currency for at least the window plus the AG-12 retention, which its legal-document rules already require (tax brief change-log row with T3).
 - *ADR-0073 decision 6: the threshold, the percentage and the report period of this warning are settings (ADR-0042) that start from the Market file. The warning goes to the seller only, never to an admin's list, and closes nothing. Its data source is decided with PR 2.1 and 4.2 (reporting's projection, or the port of T3).*
+- *Built by PR 4.2 in another way (ADR-0073, addendum of 2026-12-27): `reporting` works it out on each read from `seller_tax_facts`, for the last 12 months and the next 12. The numbers are the law and tax rule `seller-registration-warning`. There is no job, no `ThresholdAlert`, no event and no key of its own; 3.2, 6.4 and the alert parts of 5, 8 and 11 are not built. Refunds: a choice of that rule, not taken off at the start.*
 
 ### 4.11 A gate per adviser topic (ADR-0073 decision 4)
 | Topic | Agent items (15.4) | Until it is open |

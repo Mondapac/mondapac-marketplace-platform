@@ -314,6 +314,14 @@ import { REPORTING_AUDIT_ACTIONS } from './domain/audit';
 import { AdminReportsController } from './presentation/admin-reports.controller';
 import { FacadeReportSources } from './infrastructure/facade-report-sources';
 import { reportingProviders } from './infrastructure/reporting-providers';
+import { registrationWarningProviders } from './infrastructure/registration-warning-providers';
+import {
+  REGISTRATION_WARNING_SOURCES,
+  type RegistrationWarningSources,
+} from './application/ports/registration-warning-sources';
+import { SELLER_TAX_READER, type SellerTaxReader } from './application/ports/seller-tax-reader';
+import { ViewSellerRegistrationWarning } from './application/use-cases/view-seller-registration-warning.use-case';
+import { SellerRegistrationWarningController } from './presentation/seller-registration-warning.controller';
 import { ReportingKpiFacadeImplementation } from './presentation/reporting-kpi.facade';
 import { backfillHistoryJob } from './presentation/jobs/backfill-history.job';
 import { SellerKpisController } from './presentation/seller-kpis.controller';
@@ -379,6 +387,7 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
   ],
   controllers: [
     SellerKpisController,
+    SellerRegistrationWarningController,
     AdminReportsController,
     DeliveryReportController,
     DeliveriesController,
@@ -386,6 +395,7 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
   ],
   providers: [
     ...reportingProviders,
+    ...registrationWarningProviders,
     PersistenceModule.auditWriterFor('reporting'),
     registerAuditActions('reporting', REPORTING_AUDIT_ACTIONS),
     registerPermissions('reporting', REPORTING_PERMISSIONS),
@@ -449,6 +459,26 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
           zone,
           clock,
         } satisfies ViewSellerKpisDependencies),
+    },
+    // The warning near the tax registration limit (tax section PR 4.2).
+    {
+      provide: ViewSellerRegistrationWarning,
+      inject: [
+        USE_CASE_GATE,
+        UNIT_OF_WORK,
+        SELLER_TAX_READER,
+        REGISTRATION_WARNING_SOURCES,
+        MARKET_ZONE,
+        CLOCK,
+      ],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: UnitOfWork,
+        reader: SellerTaxReader,
+        sources: RegistrationWarningSources,
+        zone: MarketZone,
+        clock: Clock,
+      ) => new ViewSellerRegistrationWarning(gate, { unitOfWork, reader, sources, zone, clock }),
     },
     // Monthly target and seller goal (dashboards v2, phase 2).
     {

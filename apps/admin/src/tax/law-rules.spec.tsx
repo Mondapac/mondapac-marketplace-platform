@@ -33,6 +33,10 @@ const markets = {
     limits: { requiredMinor: 9000, buyerDetailsMinor: 50000 },
   },
 };
+const WARNING_VALUES = {
+  ...{ thresholdMinor: 7500000, warnFromPercent: 80 },
+  ...{ refunds: 'not-subtracted', projectionDays: 90 },
+};
 const pageOf = (patch: Partial<LawRules> = {}, market: keyof typeof markets = 'AU'): LawRules => ({
   now: NOW,
   currency: markets[market].currency,
@@ -63,6 +67,17 @@ const pageOf = (patch: Partial<LawRules> = {}, market: keyof typeof markets = 'A
       rule: 'platform-discount-tax',
       fields: [{ name: 'taxableAmount', options: ['does-not-reduce', 'reduces'] }],
       inForce: { ...starting, values: { taxableAmount: 'does-not-reduce' } },
+      lastId: null,
+    },
+    {
+      rule: 'seller-registration-warning',
+      fields: [
+        { name: 'thresholdMinor', min: 1, max: 1_000_000_000 },
+        { name: 'warnFromPercent', min: 50, max: 100 },
+        { name: 'refunds', options: ['not-subtracted', 'subtracted'] },
+        { name: 'projectionDays', min: 30, max: 365 },
+      ],
+      inForce: { ...starting, values: WARNING_VALUES },
       lastId: null,
     },
   ],
@@ -143,7 +158,7 @@ describe('the Rules page', () => {
     expect(screen.getByText('July')).toBeTruthy();
     expect(screen.getByText('2,557 days')).toBeTruthy();
     expect(screen.getByText("On the price before Mondapac's discount")).toBeTruthy();
-    expect(screen.getAllByText('Starting value')).toHaveLength(4);
+    expect(screen.getAllByText('Starting value')).toHaveLength(5);
     expect(screen.getByText('No rule has been changed yet.')).toBeTruthy();
     cleanup();
     mount(pageOf({}, 'ZZ'));
@@ -170,7 +185,7 @@ describe('the Rules page', () => {
         inForce: { ...row.inForce, values: null, unreadable: true },
       })),
     });
-    expect(screen.getAllByText('Not readable')).toHaveLength(4);
+    expect(screen.getAllByText('Not readable')).toHaveLength(5);
     expect(screen.getByText(/cannot be read, so nothing uses it now/)).toBeTruthy();
   });
 
@@ -266,6 +281,33 @@ describe('the Rules page', () => {
     ).toBeTruthy();
     expect(screen.getByText(/Earlier orders keep their GST/)).toBeTruthy();
     expect(sentTo(PREVIEW)[0]?.[2]).toMatchObject({ values: { taxableAmount: 'reduces' } });
+  });
+
+  it('changes the seller warning: an amount, a share, a choice and days in one form', async () => {
+    mount();
+    expect(screen.getByText('Warn from: 80%')).toBeTruthy();
+    expect(screen.getByText('Pace from the last: 90 days')).toBeTruthy();
+    press('Change Warning near the GST registration limit');
+    type('Warn from (% of the limit)', '49');
+    type('Start day', '2027-03-01');
+    press('Check change');
+    expect(screen.getByText('Enter a value from 50% to 100%.')).toBeTruthy();
+    expect(call).not.toHaveBeenCalled();
+    type('Warn from (% of the limit)', '90');
+    fireEvent.click(screen.getByRole('radio', { name: /^Taken off/ }));
+    const after = { ...WARNING_VALUES, warnFromPercent: 90, refunds: 'subtracted' };
+    call.mockResolvedValueOnce(
+      ok(
+        preview({
+          ...{ rule: 'seller-registration-warning', noticeHours: 72 },
+          ...{ before: WARNING_VALUES, after },
+        }),
+      ),
+    );
+    press('Check change');
+    expect(await screen.findByText('Warn from: from 80% to 90%.')).toBeTruthy();
+    expect(screen.getByText(/No email is sent/)).toBeTruthy();
+    expect(sentTo(PREVIEW)[0]?.[2]).toMatchObject({ values: after });
   });
 
   it('asks for a choice where the Market has no rule yet', () => {

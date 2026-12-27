@@ -1,7 +1,7 @@
 ---
 title: Law and tax rules
 description: Change a number that a law or the tax adviser sets, from a day you choose, without a new release.
-reviewed: 2026-12-26
+reviewed: 2026-12-27
 covers:
   - admin:/settings/tax/rules
 sources:
@@ -24,6 +24,7 @@ Some numbers are not ours to choose: a law or the tax adviser sets them. They st
 | **First month of the tax year** | The month the tax year starts in | Shown in **Tax settings**. The tax reports are not built |
 | **How long GST evidence is kept** | How many days we keep the files a seller sent as proof of a GST status, after the period they prove | Yes. Older files are deleted for good |
 | **GST when Mondapac pays a discount** | Whether the seller's sale is taxed on the price before or after Mondapac's discount | Not yet for real orders. Discounts that Mondapac pays stay closed until the tax adviser has answered the last questions |
+| **Warning near the GST registration limit** | From which sales a seller without GST registration is told that the limit is near, and how we count | Yes, on the seller's **Dashboard** |
 
 **Starting value** means that nobody has changed the rule yet. Tax rates are on the page **Tax rates**, under **Money & tax**. Commission is not a rule of law, so it is not here.
 
@@ -42,6 +43,21 @@ With the first choice the seller has more GST to pay. Change it only on written 
 
 Every order keeps the choice it was placed under, also when it is refunded later.
 
+## Warning near the GST registration limit
+
+A business usually has to register for GST when its sales in 12 months are $75,000 or more. A seller who is not registered sees a notice on the **Dashboard** before that. This rule has four values:
+
+| Value | Starting value | What it does |
+| --- | --- | --- |
+| **Registration limit** | $75,000 | The sales in 12 months, without GST, from which a business must register |
+| **Warn from** | 80% | The notice starts at this share of the limit, so at $60,000 |
+| **Refunds** | **Not taken off the sales** | **Taken off the sales** counts what is left after refunds, so the notice comes later |
+| **Pace from the last** | 90 days | We work out the next 12 months from the sales of these days |
+
+The notice shows when the last 12 months **or** the next 12 months at the same pace reach the share. The tax adviser asked for both. The adviser has not answered yet how to count refunds and how to look ahead, so the starting values are the careful ones: they warn earlier.
+
+We count only sales on Mondapac. The notice is information for the seller, it closes nothing, and no admin sees which sellers have it. What the seller sees is on the page [The warning near the GST limit](/seller/accounting/gst-registration-limit/).
+
 ## Change a rule
 
 1. Select **Change** in the row of the rule.
@@ -59,6 +75,7 @@ A change starts at 00:00 in the time of the market. What was decided before that
 | Keeps GST evidence for a shorter time | 30 days after you decide it |
 | Raises a tax invoice limit | 3 days after you decide it |
 | Changes the GST when Mondapac pays a discount | 3 days after you decide it |
+| Raises the GST registration limit or the share that warns, takes refunds off, or changes the days | 3 days after you decide it |
 | Anything else | At once |
 
 If the day you chose is too early, the window offers the first possible day. The admins who can change rules get a notice, so that somebody can stop a mistake in time.

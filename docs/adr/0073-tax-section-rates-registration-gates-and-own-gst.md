@@ -362,3 +362,19 @@ The tax adviser answered questions 16 and 27; the owner confirmed the answers as
    delivery, and `gifts-and-credit` covers cashback: they stay closed until those are answered, or until the topic is split.
 8. **A side effect.** Cashback and referral rewards count the goods without their frozen tax. For the example that base
    is now $30.00, the price without GST, and no longer $30.73. How cashback works is not changed.
+
+## Addendum, 2026-12-27: the seller's warning near the registration limit
+
+Tax section PR 4.2. The tax adviser answered question 8: the last 12 months count, and so does a projection of the next 12.
+
+1. **The numbers are a law and tax rule** (ADR-0076), `seller-registration-warning`: the limit, the share of it that warns,
+   whether refunds are taken off and the days of the projection. It replaces the settings "warning threshold" and
+   "percentage" of decision 6.2, which took effect at once and which nothing read.
+2. **Two choices are ours until the adviser answers**, on the cautious side: refunds are not taken off, and the projection is
+   the pace of the last 90 days. An admin changes them without a release.
+3. **`reporting` works it out** from its own `seller_tax_facts` when the seller opens the dashboard. Nothing is stored.
+4. **Decision 2.1 is widened by one reader.** `reporting`'s adapter of this warning may ask `sellers` whether the acting seller is
+   registered now, because the warning is only for a seller who is not. It asks for that seller alone, and works out no
+   tax. Everybody else still asks `tax`; the import rule names the two files.
+5. **The seller only** (decision 6 stands): no admin list, no event, no log of who was warned. It is information, not
+   advice, and closes nothing.

@@ -3,7 +3,6 @@
 import {
   Banner,
   SaveBar,
-  SettingInput,
   SettingRow,
   SettingsPage,
   SettingsSection,
@@ -30,18 +29,14 @@ import { monthName } from './law-rules.ts';
 import { ReadinessSection, readinessOf } from './readiness-section.tsx';
 import { settingOf, toDraft, valuesOf, type TaxDraft } from './settings-form.ts';
 import {
-  MAX_PERCENT,
-  MIN_PERCENT,
-  PERCENT_CODE,
   PERIOD_CODE,
   TAX_SETTINGS_PATH,
-  THRESHOLD_CODE,
   type Readiness,
   type TaxSetting,
   type TaxSettings,
 } from './settings-types.ts';
 
-const PAGE_CODES = [THRESHOLD_CODE, PERCENT_CODE, PERIOD_CODE] as const;
+const PAGE_CODES = [PERIOD_CODE] as const;
 
 /**
  * Settings, Money & tax, Tax settings (tax section PR 1.1): what is open before real sales, the
@@ -68,12 +63,10 @@ export function TaxSettingsPanel({
   const [open, setOpen] = useState<ControlOpen | null>(null);
   const [outdated, setOutdated] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const [tried, setTried] = useState(false);
   const [note, setNote] = useState('');
   const [noteError, setNoteError] = useState<'required' | 'rejected' | null>(null);
   const chrome = useSettingsChrome();
   const sentForReview = useSentForReview();
-  const { currency } = initial;
 
   async function read(): Promise<TaxSettings | null> {
     const fresh = await callApi<TaxSettings>('GET', TAX_SETTINGS_PATH);
@@ -84,22 +77,14 @@ export function TaxSettingsPanel({
     return fresh.body;
   }
 
-  const labelOf = (code: string) =>
-    code === THRESHOLD_CODE
-      ? t('threshold.label', { currency })
-      : t(code === PERCENT_CODE ? 'percent.label' : 'period.label');
-  const wordOf = (code: string, draft: TaxDraft) => {
-    if (code === THRESHOLD_CODE) return draft.threshold.trim() || t('threshold.none');
-    return code === PERCENT_CODE ? `${draft.percent}%` : t(`period.${draft.period}`);
-  };
   const changesOf = (saved: TaxSettings, draft: TaxDraft): readonly FieldChange[] => {
-    const values = valuesOf(draft, currency);
+    const values = valuesOf(draft);
     return PAGE_CODES.filter((code) => values[code] !== settingOf(saved, code).value).map(
       (code) => ({
         key: code,
-        label: labelOf(code),
-        saved: wordOf(code, toDraft(saved)),
-        yours: wordOf(code, draft),
+        label: t('period.label'),
+        saved: t(`period.${toDraft(saved).period}`),
+        yours: t(`period.${draft.period}`),
       }),
     );
   };
@@ -113,27 +98,22 @@ export function TaxSettingsPanel({
   });
   const { draft, saved } = form;
   const count = canManage ? form.count : 0;
-  const values = valuesOf(draft, currency);
+  const values = valuesOf(draft);
   const changed = (code: string) => values[code] !== settingOf(saved, code).value;
   const reviewed = PAGE_CODES.some((code) => settingOf(saved, code).review.reviewed);
-  const errorsNow = tried ? PAGE_CODES.filter((code) => values[code] === null).length : 0;
   const set = (part: Partial<TaxDraft>) => form.setDraft((old) => ({ ...old, ...part }));
 
   function reset() {
     setProblem(null);
     setNote('');
     setNoteError(null);
-    setTried(false);
   }
 
   async function save() {
     setProblem(null);
-    setTried(true);
     const sent = reviewed ? trimmedNote(note) : null;
     setNoteError(reviewed && sent === null ? 'required' : null);
-    const wrong = PAGE_CODES.find((code) => values[code] === null);
-    if (wrong !== undefined) document.getElementById(wrong)?.focus();
-    if (wrong !== undefined || (reviewed && sent === null)) return;
+    if (reviewed && sent === null) return;
     const result = await form.run(async (): Promise<SaveResult<TaxSettings>> => {
       const answer = await callApi<{ readonly settings: readonly TaxSetting[] }>(
         'PUT',
@@ -217,7 +197,7 @@ export function TaxSettingsPanel({
           <SaveBar
             {...chrome.saveBar({
               count,
-              errorCount: errorsNow,
+              errorCount: 0,
               saving: form.saving,
               onDiscard: () => {
                 form.discard();
@@ -242,46 +222,6 @@ export function TaxSettingsPanel({
         onRead={(id, count_) => setReadiness((all) => ({ ...all, [id]: count_ }))}
       />
       <SettingsSection title={t('section')}>
-        <SettingRow
-          id={THRESHOLD_CODE}
-          settingId="tax-seller-threshold"
-          label={t('threshold.label', { currency })}
-          help={t('threshold.help')}
-          changed={changed(THRESHOLD_CODE)}
-          disabled={!canManage}
-          error={tried && values[THRESHOLD_CODE] === null ? t('threshold.invalid') : undefined}
-        >
-          <SettingInput
-            name="threshold"
-            inputMode="decimal"
-            autoComplete="off"
-            dir="ltr"
-            value={draft.threshold}
-            onChange={(event) => set({ threshold: event.target.value })}
-          />
-        </SettingRow>
-        <SettingRow
-          id={PERCENT_CODE}
-          settingId="tax-seller-warning-percent"
-          label={t('percent.label')}
-          help={t('percent.help')}
-          changed={changed(PERCENT_CODE)}
-          disabled={!canManage}
-          error={
-            tried && values[PERCENT_CODE] === null
-              ? t('percent.invalid', { min: MIN_PERCENT, max: MAX_PERCENT })
-              : undefined
-          }
-        >
-          <SettingInput
-            name="percent"
-            inputMode="numeric"
-            autoComplete="off"
-            dir="ltr"
-            value={draft.percent}
-            onChange={(event) => set({ percent: event.target.value })}
-          />
-        </SettingRow>
         <SettingRow
           settingId="tax-report-period"
           group

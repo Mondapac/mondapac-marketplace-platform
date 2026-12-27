@@ -23,10 +23,25 @@ export interface LawRuleValues {
    * orders: each order keeps the answer it was placed under.
    */
   readonly 'platform-discount-tax': { readonly taxableAmount: 'does-not-reduce' | 'reduces' };
+  /** When a seller who is not registered for tax is told that its sales come near the limit to register. */
+  readonly 'seller-registration-warning': {
+    /** The sales in 12 months, without tax, from which a business must register. */
+    readonly thresholdMinor: number;
+    /** From what share of it the seller is told. */
+    readonly warnFromPercent: number;
+    readonly refunds: 'not-subtracted' | 'subtracted';
+    /** The next 12 months are worked out from the sales of this many last days. */
+    readonly projectionDays: number;
+  };
 }
 export type LawRule = keyof LawRuleValues;
 /** Every option of every choice: a list of its own, because the audit needs it literal. */
-export const LAW_RULE_OPTIONS = ['does-not-reduce', 'reduces'] as const;
+export const LAW_RULE_OPTIONS = [
+  'does-not-reduce',
+  'reduces',
+  'not-subtracted',
+  'subtracted',
+] as const;
 export type LawRuleOption = (typeof LAW_RULE_OPTIONS)[number];
 /** The values of a rule whose name is only known at run time. */
 export type AnyLawRuleValues = Readonly<Record<string, number | LawRuleOption>>;
@@ -113,6 +128,25 @@ export const LAW_RULES: Readonly<Record<LawRule, LawRuleDefinition>> = {
     mostNoticeHours: RISKY_NOTICE_HOURS,
     cancelFree: true,
   },
+  'seller-registration-warning': {
+    fields: [
+      { name: 'thresholdMinor', min: 1, max: 1_000_000_000 },
+      { name: 'warnFromPercent', min: 50, max: 100 },
+      { name: 'refunds', options: ['not-subtracted', 'subtracted'] },
+      { name: 'projectionDays', min: 30, max: 365 },
+    ],
+    // Whatever may tell a seller later, or no longer: more or fewer days can do either.
+    noticeHours: (before, after) =>
+      before !== null &&
+      (after.thresholdMinor! > before.thresholdMinor! ||
+        after.warnFromPercent! > before.warnFromPercent! ||
+        (after.refunds === 'subtracted' && before.refunds !== 'subtracted') ||
+        after.projectionDays !== before.projectionDays)
+        ? RISKY_NOTICE_HOURS
+        : 0,
+    mostNoticeHours: RISKY_NOTICE_HOURS,
+    cancelFree: true,
+  },
 };
 /** The rules in the page's order: a list of its own, because audit and events need it literal. */
 export const LAW_RULE_NAMES = [
@@ -120,6 +154,7 @@ export const LAW_RULE_NAMES = [
   'tax-year',
   'tax-status-evidence',
   'platform-discount-tax',
+  'seller-registration-warning',
 ] as const satisfies readonly LawRule[];
 
 export const isLawRule = (name: unknown): name is LawRule =>

@@ -8,9 +8,6 @@ import {
   TAX_DIFFERENCE_DAYS_CODE,
   TAX_PAGE_CODES,
   TAX_SECOND_ADMIN_CODE,
-  TAX_SELLER_THRESHOLD_CODE,
-  targetOf,
-  targetValue,
 } from '../domain/definitions';
 import {
   secondAdminIssue,
@@ -34,13 +31,12 @@ import {
   adminAccountId,
   stepUpFailure,
   viewSettings,
-  type DefaultOf,
   type SettingsFailure,
   type SettingView,
 } from './settings-flow';
 
-// The Tax settings page (ADR-0073 decisions 6.2 and 10; tax section PR 1.1). The threshold, the
-// percentage and the report period save like any setting. The two tax controls change in steps: a
+// The Tax settings page (ADR-0073 decisions 6.2 and 10; tax section PR 1.1). The report period saves
+// like any setting. The two tax controls change in steps: a
 // stored proposal with a reason, then its approval with a two-step code given for that proposal. While
 // "second admin required" is on, somebody else than the proposer approves.
 
@@ -49,7 +45,6 @@ export interface TaxMarketFacts {
   readonly currency: string;
   /** Where the law and tax rule `tax-year` starts from. */
   readonly yearStartMonth: number | null;
-  readonly sellerThresholdMinor: number | null;
 }
 
 export interface TaxSettingsDependencies {
@@ -73,22 +68,6 @@ export type TaxSettingFailure =
 /** The admins it takes before a second one can be required. */
 export const SECOND_ADMIN_MINIMUM = 2;
 export const MAX_TAX_REASON = 500;
-
-/** The value in force without a row: the threshold starts from the Market's own configuration. */
-export const taxDefaultOf =
-  (facts: TaxMarketFacts): DefaultOf =>
-  (code) =>
-    code === TAX_SELLER_THRESHOLD_CODE && facts.sellerThresholdMinor !== null
-      ? targetValue({ amount: BigInt(facts.sellerThresholdMinor), currency: facts.currency })
-      : undefined;
-
-/** A threshold is always in the Market's own currency. */
-export const thresholdIssues = (values: ReadonlyMap<string, string>, currency: string) => {
-  const threshold = targetOf(values.get(TAX_SELLER_THRESHOLD_CODE) ?? '');
-  return threshold !== null && threshold.currency !== currency
-    ? [{ path: TAX_SELLER_THRESHOLD_CODE, code: 'currency' }]
-    : [];
-};
 
 export interface TaxProposalView {
   readonly id: Id<'TaxSettingProposal'>;
@@ -124,7 +103,7 @@ export async function viewTaxSettings(
   if (reader === null) return err({ code: 'access.denied' });
   const inConfig = deps.factsOf(context);
   const codes = [...TAX_PAGE_CODES, ...TAX_CONTROL_CODES];
-  const view = await viewSettings(deps.settings, context, codes, taxDefaultOf(inConfig));
+  const view = await viewSettings(deps.settings, context, codes);
   if (!view.ok) return view;
   // A stored value that is not allowed is shown as what it is enforced as, so an admin can change it.
   const settings = view.value.map((row) =>

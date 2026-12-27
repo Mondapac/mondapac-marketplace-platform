@@ -101,6 +101,30 @@ describe('the law and tax rules', () => {
     expect(discount(null, 'reduces')).toBe(RISKY_NOTICE_HOURS);
   });
 
+  it('asks notice of a change that may hide or delay the seller`s warning', () => {
+    const rule = { thresholdMinor: 100, warnFromPercent: 80, projectionDays: 90 };
+    const before: AnyLawRuleValues = { ...rule, refunds: 'not-subtracted' };
+    const notice = (patch: Partial<AnyLawRuleValues>, from: AnyLawRuleValues | null = before) =>
+      LAW_RULES['seller-registration-warning'].noticeHours(from, {
+        ...before,
+        ...patch,
+      } as AnyLawRuleValues);
+    for (const later of [
+      { thresholdMinor: 101 },
+      { warnFromPercent: 81 },
+      { refunds: 'subtracted' as const },
+      { projectionDays: 60 },
+      { projectionDays: 180 },
+    ]) {
+      expect(notice(later)).toBe(RISKY_NOTICE_HOURS);
+    }
+    for (const sooner of [{ thresholdMinor: 99 }, { warnFromPercent: 79 }]) {
+      expect(notice(sooner)).toBe(0);
+    }
+    expect(notice({ refunds: 'not-subtracted' }, { ...before, refunds: 'subtracted' })).toBe(0);
+    expect(notice({}, null)).toBe(0);
+  });
+
   it('starts a day at its midnight in the Market`s zone, whatever the clock change', () => {
     expect(startOfDay('2027-07-01', 'Australia/Brisbane')).toEqual(at('2027-06-30T14:00:00Z'));
     // Beirut has no midnight on this day: its first moment counts.

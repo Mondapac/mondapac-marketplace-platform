@@ -42,7 +42,7 @@ const CULTURE_DEMOTE_PORT_FILE = '^src/modules/sellers/contracts/culture-demote\
 // so notifications cannot take these from assistant's index.ts without a cycle.
 const ASSISTANT_ADMIN_NOTICE_CONTRACT_FILE =
   '^src/modules/assistant/contracts/admin-notice\\.contract\\.ts$';
-// sellers' tax-registration contract: importable by tax's adapter and provider file only (rule
+// sellers' tax-registration contract: importable by tax's and by reporting's one adapter only (rule
 // seller-tax-registration-contract-is-for-tax; ADR-0073 decision 2.1).
 const SELLER_TAX_REGISTRATION_CONTRACT_FILE =
   '^src/modules/sellers/contracts/seller-tax-registration\\.contract\\.ts$';
@@ -761,7 +761,8 @@ module.exports = {
     {
       name: 'seller-tax-registration-contract-is-for-tax',
       comment:
-        "Only sellers and tax's adapter and provider file import sellers' tax-registration contract " +
+        "Only sellers, tax's adapter and provider file, and reporting's adapter and provider file of " +
+        "the seller's own registration warning import sellers' tax-registration contract " +
         '(SELLER_TAX_REGISTRATION: is this seller registered, and by which period). Every other ' +
         'module asks tax for a tax and never judges who is registered (ADR-0073 decision 2.1). ' +
         "sellers' barrels do not export it.",
@@ -772,6 +773,8 @@ module.exports = {
           '^src/modules/sellers/(?!(?:contracts/)?index\\.ts$)',
           '^src/modules/tax/infrastructure/sellers-registrations\\.ts$',
           '^src/modules/tax/infrastructure/tax-providers\\.ts$',
+          '^src/modules/reporting/infrastructure/facade-registration-warning-sources\\.ts$',
+          '^src/modules/reporting/infrastructure/registration-warning-providers\\.ts$',
           '\\.spec\\.ts$',
         ],
       },

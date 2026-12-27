@@ -535,6 +535,23 @@
     "contact": "Email {email}",
     "subject": "GST status of my store"
   },
+  "registration-warning": {
+    "title": {
+      "reached": "Your Mondapac sales have reached {limit} in 12 months",
+      "near": "Your Mondapac sales are close to {limit} in 12 months",
+      "expected": "Your Mondapac sales may come close to {limit}, or pass it, in the next 12 months"
+    },
+    "rule": "A business usually has to register for GST when its sales in 12 months are {limit} or more. The tax office looks at the last 12 months and also at the next 12 months.",
+    "last": "Last 12 months: {amount}",
+    "next": "Next 12 months, if you keep selling as in the last {days} days: about {amount}",
+    "counted": "These are your Mondapac sales without GST. Refunds are not taken off, so the real amount can be lower.",
+    "counted-after-refunds": "These are your Mondapac sales without GST, after refunds.",
+    "elsewhere": "We cannot see what you sell in other places. The limit is for all sales of your business, so add those too.",
+    "advice": "This is information, not tax advice. Ask your accountant or the tax office whether you have to register, and by when.",
+    "store": "This notice does not close your store or change your orders. If you are registered for GST now, email us a document that shows it.",
+    "contact": "Email {email}",
+    "subject": "GST registration of my store"
+  },
   "tasks": {
     "title": "Today's tasks",
     "open": "Open all tasks{count, plural, =0 {} other { ({count, number})}}",

@@ -9,6 +9,7 @@ import { GET_READY_COOKIE } from '../../src/dashboard/get-ready/types.ts';
 import { startSellerKpis } from '../../src/dashboard/kpis/load.ts';
 import { rangeZoneOf, selectionOf } from '../../src/dashboard/kpis/range.ts';
 import { DEFAULT_PERIOD } from '../../src/dashboard/kpis/types.ts';
+import { RegistrationWarning } from '../../src/registration-warning/registration-warning.tsx';
 import { TeamAccessUpdate } from '../../src/team/team-access-update.tsx';
 import { SETUP_CONTINUE } from '../../src/setup/steps.ts';
 import { readSellerZone } from '../../src/server/seller-zone.ts';
@@ -49,6 +50,7 @@ export default async function HomePage({
     <SellerShell session={gate.session} activeId="s_home" title={t('home.title')}>
       <div className="flex flex-col gap-6">
         <BuyingNotice zone={zone} />
+        <RegistrationWarning permissionKeys={gate.session.permissionKeys} />
         <TeamAccessUpdate session={gate.session} />
         <SellerDashboard
           title={t('home.title')}
