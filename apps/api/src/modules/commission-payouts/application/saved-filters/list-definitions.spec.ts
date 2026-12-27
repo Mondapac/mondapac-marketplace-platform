@@ -175,10 +175,11 @@ describe('the commission-payouts saved-filter lists', () => {
 
   describe('the seller page lists (seller page v2, phase 6)', () => {
     const LEDGER = listOf('admin.commission-payouts.seller-ledger');
+    const MARKET_LEDGER = listOf('admin.commission-payouts.ledger');
     const HOLDS = listOf('admin.commission-payouts.seller-holds');
 
     it('guards both with the settlement key and shares with the module key', () => {
-      for (const list of [LEDGER, HOLDS]) {
+      for (const list of [LEDGER, MARKET_LEDGER, HOLDS]) {
         expect(list.population).toBe('admin');
         expect(list.viewKey).toBe('commission-payouts.settlement.view');
         expect(list.shareKey).toBe(COMMISSION_PAYOUTS_SAVED_FILTER_SHARE.key);

@@ -210,6 +210,7 @@
       "finance": "Finance analytics"
     },
     "store-credit": "Store credit",
+    "ledger": "Ledger",
     "disputes": "Disputes",
     "products": "Products",
     "payouts": "Payouts",
@@ -19073,6 +19074,52 @@
     "empty": {},
     "col": {}
   },
+  "ledger": {
+    "title": "Ledger",
+    "footnote": "Every ledger row of every seller. Read only.",
+    "no-access": "You do not have access to the ledger.",
+    "back-home": "Back to the dashboard",
+    "kind-unknown": "Unknown kind: {kind}",
+    "direction-unknown": "Credit or debit not known",
+    "unnamed": "Seller {id}",
+    "order-ref": "Order {id}",
+    "col": {
+      "seller": "Seller"
+    },
+    "search": {
+      "label": "Search",
+      "placeholder": "Store name, order reference or ID",
+      "placeholder-store": "Store name or ID",
+      "help": "A store name (2 characters or more), an order reference such as MP-7K3D-9QXA, or a full order ID or seller order ID.",
+      "help-store": "A store name (2 characters or more), or a full order ID or seller order ID.",
+      "too-short": "Type at least {min} characters, an order reference, or a full order ID or seller order ID.",
+      "too-short-store": "Type at least {min} characters, or a full order ID or seller order ID."
+    },
+    "chip-id": "Order or seller order ID is {text}",
+    "chip-reference": "Order reference is {text}",
+    "chip-store": "Store contains \"{text}\"",
+    "chip-seller": "Seller is {name}",
+    "filter-seller": "Seller",
+    "actions": {
+      "open-order": "Open order",
+      "open-seller": "Open seller",
+      "only-seller": "Show only this seller"
+    },
+    "all-dates": "Showing all dates, newest first. For page numbers and other sorts, filter by date, show one seller, or search a full order reference or ID.",
+    "error": {
+      "too-broad": "The search matched too many stores. Type more of the store name.",
+      "search-unavailable": "The search can't be run right now. Try again, or clear the search."
+    },
+    "empty": {
+      "none": "No ledger rows yet",
+      "none-help": "They appear when orders are paid.",
+      "dates-help": "Only rows from the chosen dates are searched.",
+      "show-all-dates": "Show all dates",
+      "narrow": "Choose dates, one seller or one order",
+      "narrow-help": "A search by store name, or a filter by kind or amount, needs a date filter, one seller or one order.",
+      "last-30-days": "Show the last 30 days"
+    }
+  },
   "payouts": {
     "title": "Payouts",
     "no-access-title": "No access",
@@ -32207,6 +32254,31 @@
           {
             "label": "Customer wallet",
             "href": "/settings/wallet"
+          }
+        ]
+      },
+      "ledger": {
+        "title": "Ledger",
+        "about": "Every ledger row of every seller: sales, commission, refunds, disputes and cashback. Rows are only read here, never changed or deleted.",
+        "good": [
+          "The list opens on the last 30 days. Remove that filter to see all dates.",
+          "Find rows by part of a store name, an order reference, or a full order ID or seller order ID.",
+          "Page numbers and other sorts work with a date filter, one seller or one order. Without one, the list shows the newest rows first.",
+          "Use Bulk action to export the rows you select, or all matching rows, as CSV or XLSX.",
+          "Dates and times are in your time zone ({zone}). Change it in My profile."
+        ],
+        "related": [
+          {
+            "label": "Payouts",
+            "href": "/payouts"
+          },
+          {
+            "label": "Disputes",
+            "href": "/disputes"
+          },
+          {
+            "label": "Sellers",
+            "href": "/sellers"
           }
         ]
       },

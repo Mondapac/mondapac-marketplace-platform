@@ -1,7 +1,7 @@
 ---
 title: Find the order behind a payout or a dispute
 description: Payouts and disputes show the order reference, a link to the order and the name of the admin who decided.
-reviewed: 2026-12-26
+reviewed: 2026-12-27
 sources:
   - apps/admin/src/sales/order-name.tsx
   - apps/admin/src/payouts/payout-detail.tsx
@@ -12,8 +12,8 @@ sources:
 
 A buyer, a seller and you all use the same order reference, for example `MP-7K3D-9QXA`. Payouts and disputes show it too, so you can go from the money to the order without copying an ID.
 
-- <i class="i-layout"></i> **Where:** in the menu of the admin panel, under **Accounting**: **Payouts** and **Disputes**.
-- <i class="i-users"></i> **Who can use it:** every admin who can see payouts or disputes. To see references and open orders, your role also needs `ordering.order.view`.
+- <i class="i-layout"></i> **Where:** in the menu of the admin panel, under **Accounting**: **Payouts**, **Disputes** and **Ledger**.
+- <i class="i-users"></i> **Who can use it:** every admin who can see payouts, disputes or the ledger. To see references and open orders, your role also needs `ordering.order.view`.
 
 ## Read a reference
 

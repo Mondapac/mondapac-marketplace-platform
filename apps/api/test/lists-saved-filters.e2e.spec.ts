@@ -163,6 +163,12 @@ const PHASE4_LISTS = [
     payload: { v: 1, view: 'all', filters: { side: 'debit' }, sort: 'amount', direction: 'desc' },
   },
   {
+    listKey: 'admin.commission-payouts.ledger',
+    viewKey: 'commission-payouts.settlement.view',
+    shareKey: 'commission-payouts.saved-filter.share',
+    payload: { v: 1, view: 'all', filters: { side: 'debit' }, sort: 'recorded', direction: 'desc' },
+  },
+  {
     listKey: 'admin.commission-payouts.seller-holds',
     viewKey: 'commission-payouts.settlement.view',
     shareKey: 'commission-payouts.saved-filter.share',

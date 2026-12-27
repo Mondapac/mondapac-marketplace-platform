@@ -34,6 +34,8 @@ import {
 import { ViewCommissionRate } from '../src/modules/commission-payouts/application/use-cases/view-commission-rate.use-case';
 import { ViewOwnExclusiveCommission } from '../src/modules/commission-payouts/application/use-cases/view-own-exclusive-commission.use-case';
 import { ViewOwnLedger } from '../src/modules/commission-payouts/application/use-cases/view-own-ledger.use-case';
+import { ViewMarketLedger } from '../src/modules/commission-payouts/application/use-cases/view-market-ledger.use-case';
+import { ExportMarketLedger } from '../src/modules/commission-payouts/application/use-cases/export-market-ledger.use-case';
 import { ViewSellerLedger } from '../src/modules/commission-payouts/application/use-cases/view-seller-ledger.use-case';
 import { ExportSellerLedger } from '../src/modules/commission-payouts/application/use-cases/export-seller-ledger.use-case';
 import { ExportSellerPayoutHolds } from '../src/modules/commission-payouts/application/use-cases/export-seller-payout-holds.use-case';
@@ -246,6 +248,10 @@ describe.each(TEST_MARKETS)('commission and ledger over HTTP in market %s', (cod
           .useValue(stub('set-rate'))
           .overrideProvider(ClearCommissionRate)
           .useValue(stub('clear-rate'))
+          .overrideProvider(ViewMarketLedger)
+          .useValue(stub('market-ledger'))
+          .overrideProvider(ExportMarketLedger)
+          .useValue(stub('export-market-ledger'))
           .overrideProvider(ViewSellerLedger)
           .useValue(stub('seller-ledger'))
           .overrideProvider(ViewOwnLedger)
@@ -701,6 +707,66 @@ describe.each(TEST_MARKETS)('commission and ledger over HTTP in market %s', (cod
       { name: 'export-seller-ledger', input: { kind: 'sale', format: 'csv', sellerId: SELLER } },
       { name: 'export-seller-holds', input: { sellerId: SELLER } },
       { name: 'export-seller-ledger', input: { ids: 'x', sellerId: SELLER } },
+    ]);
+  });
+
+  it('serves the Market-wide ledger and its export, never cached', async () => {
+    await boot();
+    const session = await admin();
+    const LEDGER = '/commission-payouts/admin/ledger';
+    const view = {
+      entryId: id<'LedgerEntry'>(0xd001),
+      sellerId: SELLER,
+      storeName: 'Halal Corner',
+      orderId: id<'Order'>(0xc021),
+      orderReference: 'MP-7K3D-9QXA',
+      sellerOrderId: id<'SellerOrder'>(0xc020),
+      sellerOrderReference: null,
+      orderLineId: null,
+      kind: 'kind-of-later',
+      direction: null,
+      amount: 1200n,
+      currency,
+      rateBps: 1500,
+      baseAmount: 8000n,
+      rewardAmount: null,
+      sourceId: null,
+      occurredAt: START,
+      recordedAt: START,
+    };
+    next = ok({ entries: [view], nextCursor: null, total: 1, page: 1, pageSize: 25 });
+    const list = await call('get', 'admin', `${LEDGER}?sellerId=${SELLER}&page=1`, session);
+    expect(list.status).toBe(200);
+    expect(list.headers['cache-control']).toBe('no-store');
+    expect(list.body).toEqual({
+      entries: [
+        {
+          ...view,
+          amount: '1200',
+          baseAmount: '8000',
+          occurredAt: START.toString(),
+          recordedAt: START.toString(),
+        },
+      ],
+      nextCursor: null,
+      total: 1,
+      page: 1,
+      pageSize: 25,
+    });
+    next = err({ code: 'validation.failed', fields: [{ path: 'kind', code: 'needs-bound' }] });
+    expect((await call('get', 'admin', `${LEDGER}?kind=sale`, session)).status).toBe(400);
+    next = err({ code: 'commission-payouts.search-unavailable' });
+    expect((await call('get', 'admin', `${LEDGER}?q=x`, session)).status).toBe(503);
+    next = err({ code: 'commission-payouts.ledger-entry-not-found' });
+    expect((await call('get', 'admin', `${LEDGER}/export?ids=x`, session)).status).toBe(404);
+    next = err({ code: 'batch.too-large', max: 10_000 });
+    expect((await call('get', 'admin', `${LEDGER}/export`, session)).status).toBe(413);
+    expect(calls).toEqual([
+      { name: 'market-ledger', input: { sellerId: SELLER, page: 1 } },
+      { name: 'market-ledger', input: { kind: 'sale' } },
+      { name: 'market-ledger', input: { q: 'x' } },
+      { name: 'export-market-ledger', input: { ids: 'x' } },
+      { name: 'export-market-ledger', input: {} },
     ]);
   });
 

@@ -168,6 +168,10 @@ import { ViewCommissionRate } from './application/use-cases/view-commission-rate
 import { ViewSellerPayoutTerms } from './application/use-cases/view-seller-payout-terms.use-case';
 import { ViewOwnExclusiveCommission } from './application/use-cases/view-own-exclusive-commission.use-case';
 import { ViewOwnLedger } from './application/use-cases/view-own-ledger.use-case';
+import { ViewMarketLedger } from './application/use-cases/view-market-ledger.use-case';
+import { ExportMarketLedger } from './application/use-cases/export-market-ledger.use-case';
+import type { MarketLedgerDependencies } from './application/market-ledger-flow';
+import { MARKET_LEDGER_READER } from './application/ports/market-ledger.reader';
 import { ViewSellerLedger } from './application/use-cases/view-seller-ledger.use-case';
 import { ExportSellerLedger } from './application/use-cases/export-seller-ledger.use-case';
 import { ExportOwnPayouts } from './application/use-cases/export-own-payouts.use-case';
@@ -183,6 +187,7 @@ import { COMMISSION_PAYOUTS_AUDIT_ACTIONS } from './domain/audit';
 import { commissionPayoutsProviders } from './infrastructure/commission-payouts-providers';
 import {
   AdminCommissionController,
+  AdminLedgerController,
   SellerLedgerController,
 } from './presentation/commission-payouts.controller';
 import { SellerExclusiveCommissionController } from './presentation/exclusive-commission.controller';
@@ -459,6 +464,44 @@ function sellerPageListUseCaseProvider<U>(type: SellerPageListUseCaseClass<U>): 
   };
 }
 
+type MarketLedgerUseCaseClass<U> = new (gate: UseCaseGate, deps: MarketLedgerDependencies) => U;
+
+/** The Market-wide Ledger page and its export (accounting plan 2.3). */
+function marketLedgerUseCaseProvider<U>(type: MarketLedgerUseCaseClass<U>): FactoryProvider<U> {
+  return {
+    provide: type,
+    inject: [
+      USE_CASE_GATE,
+      UNIT_OF_WORK,
+      MARKET_LEDGER_READER,
+      ORDER_LABELS,
+      SELLER_NAMES,
+      STORE_NAME_SEARCH,
+      SHEET_WRITER,
+      CLOCK,
+    ],
+    useFactory: (
+      gate: UseCaseGate,
+      unitOfWork: MarketLedgerDependencies['unitOfWork'],
+      ledger: MarketLedgerDependencies['ledger'],
+      orderLabels: MarketLedgerDependencies['orderLabels'],
+      sellerNames: MarketLedgerDependencies['sellerNames'],
+      storeSearch: MarketLedgerDependencies['storeSearch'],
+      sheetWriter: MarketLedgerDependencies['sheetWriter'],
+      clock: MarketLedgerDependencies['clock'],
+    ) =>
+      new type(gate, {
+        unitOfWork,
+        ledger,
+        orderLabels,
+        sellerNames,
+        storeSearch,
+        sheetWriter,
+        clock,
+      }),
+  };
+}
+
 function disputeUseCaseProvider<U>(type: DisputeUseCaseClass<U>): FactoryProvider<U> {
   return {
     provide: type,
@@ -503,6 +546,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
   imports: [IdentityModule, ListsModule, SellersModule],
   controllers: [
     AdminCommissionController,
+    AdminLedgerController,
     SellerLedgerController,
     SellerExclusiveCommissionController,
     AdminPayoutTermsController,
@@ -775,6 +819,9 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     ].map((type) => payoutUseCaseProvider(type as PayoutUseCaseClass<unknown>)),
     ...[ViewSellerLedger, ExportSellerLedger, ListSellerPayoutHolds, ExportSellerPayoutHolds].map(
       (type) => sellerPageListUseCaseProvider(type as SellerPageListUseCaseClass<unknown>),
+    ),
+    ...[ViewMarketLedger, ExportMarketLedger].map((type) =>
+      marketLedgerUseCaseProvider(type as MarketLedgerUseCaseClass<unknown>),
     ),
     ...[ListOwnPayouts, ExportOwnPayouts].map((type) =>
       ownPayoutListUseCaseProvider(type as OwnPayoutListUseCaseClass<unknown>),

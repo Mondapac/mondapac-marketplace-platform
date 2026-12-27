@@ -218,6 +218,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // list's own query.
     'commission-payouts/admin/disputes',
     'commission-payouts/admin/disputes/export',
+    // The Market-wide Ledger page (accounting plan 2.3).
+    'commission-payouts/admin/ledger',
+    'commission-payouts/admin/ledger/export',
     // The held prices as a super list (pricing; query: `view`, `kind`, `change`, `q`, `sellerId`,
     // `from`, `to`, `minAmount`, `maxAmount`, `sort`, `direction`, `paging`, `page`, `pageSize`) and
     // its export as a file (the chosen ids or the list's own query). The decisions are POSTs below.
@@ -3547,6 +3550,16 @@ const LEDGER_FILTER_SHAPES: Readonly<Record<string, RegExp>> = {
   minAmount: /^[0-9]{1,15}$/,
   maxAmount: /^[0-9]{1,15}$/,
 };
+/** The optional columns of the two ledger exports. */
+const LEDGER_EXPORT_COLUMNS =
+  /^(occurred|order-line|rate|base|reward|source|entry-id)(,(occurred|order-line|rate|base|reward|source|entry-id)){0,6}$/;
+/** The same filters over every seller, narrowed by a seller, a store name or an order reference. */
+const MARKET_LEDGER_FILTER_SHAPES: Readonly<Record<string, RegExp>> = {
+  ...LEDGER_FILTER_SHAPES,
+  q: UUID_OR_ORDER_REFERENCE,
+  sellerId: UUID,
+  search: /^[^\p{Cc}]{2,80}$/u,
+};
 /** The filters of the seller page's payout holds list. */
 const HOLD_FILTER_SHAPES: Readonly<Record<string, RegExp>> = {
   status: /^(active|released)$/,
@@ -5190,6 +5203,24 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     sort: /^(created|amount|state-changed|slot)$/,
     direction: /^(asc|desc)$/,
   },
+  'commission-payouts/admin/ledger': {
+    ...MARKET_LEDGER_FILTER_SHAPES,
+    sort: /^(recorded|occurred|amount)$/,
+    direction: /^(asc|desc)$/,
+    page: PAGE_NUMBER,
+    pageSize: /^([1-9][0-9]?|100)$/,
+    limit: /^[0-9]{1,3}$/,
+    // The API's own cursor: epoch milliseconds of the record, a dot and the entry id.
+    cursor: /^[0-9]{1,15}\.[0-9a-f-]{36}$/,
+  },
+  'commission-payouts/admin/ledger/export': {
+    format: /^(csv|xlsx)$/,
+    columns: LEDGER_EXPORT_COLUMNS,
+    ids: UUID_LIST_200,
+    ...MARKET_LEDGER_FILTER_SHAPES,
+    sort: /^(recorded|occurred|amount)$/,
+    direction: /^(asc|desc)$/,
+  },
   'commission-payouts/admin/sellers/:id/ledger': {
     ...LEDGER_FILTER_SHAPES,
     sort: /^(recorded|occurred|amount)$/,
@@ -5241,8 +5272,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
   },
   'commission-payouts/admin/sellers/:id/ledger/export': {
     format: /^(csv|xlsx)$/,
-    columns:
-      /^(occurred|order-line|rate|base|source|entry-id)(,(occurred|order-line|rate|base|source|entry-id)){0,5}$/,
+    columns: LEDGER_EXPORT_COLUMNS,
     ids: UUID_LIST_200,
     ...LEDGER_FILTER_SHAPES,
     sort: /^(recorded|occurred|amount)$/,
@@ -5565,6 +5595,40 @@ const QUERY_KEYS_WITH_ID: Readonly<Record<string, readonly string[]>> = {
   // The studio version of a product photo, for the before and after view (photo studio 1d).
   'catalog/admin/products/:id/images/:id/thumb': ['version'],
   'catalog/admin/products/:id/images/:id/large': ['version'],
+  // The Market-wide Ledger page (accounting plan 2.3) and its export.
+  'commission-payouts/admin/ledger': [
+    'kind',
+    'side',
+    'sellerId',
+    'search',
+    'q',
+    'from',
+    'to',
+    'minAmount',
+    'maxAmount',
+    'sort',
+    'direction',
+    'page',
+    'pageSize',
+    'limit',
+    'cursor',
+  ],
+  'commission-payouts/admin/ledger/export': [
+    'format',
+    'columns',
+    'ids',
+    'kind',
+    'side',
+    'sellerId',
+    'search',
+    'q',
+    'from',
+    'to',
+    'minAmount',
+    'maxAmount',
+    'sort',
+    'direction',
+  ],
   // The seller page's compact super lists (ledger 27, payout holds 28) and their exports.
   'commission-payouts/admin/sellers/:id/ledger': [
     'kind',
@@ -5776,6 +5840,7 @@ const QUERY_VALUE_MAX_FOR: Readonly<Record<string, number>> = {
   'customers/admin/deletion-requests/export:ids': 7400,
   'wallet/admin/credit-requests/export:ids': 7400,
   'commission-payouts/admin/disputes/export:ids': 7400,
+  'commission-payouts/admin/ledger/export:ids': 7400,
   'shipping/admin/courier-invoices/export:ids': 7400,
   'shipping/admin/courier-invoices/:id/lines/export:ids': 7400,
   'system-requests/admin/requests/export:ids': 3700,
@@ -5813,6 +5878,11 @@ const QUERY_VALUE_MAX_FOR: Readonly<Record<string, number>> = {
  */
 const SCOPE_KEYS: ReadonlySet<string> = new Set([
   'ordering/admin/orders:accountId',
+  // One seller or one order of the Market-wide ledger: dropped, it would list every seller's rows.
+  'commission-payouts/admin/ledger:sellerId',
+  'commission-payouts/admin/ledger:q',
+  'commission-payouts/admin/ledger/export:sellerId',
+  'commission-payouts/admin/ledger/export:q',
   // The seller page's lists (27, 28) are one seller's by their path (a malformed id there is not
   // a route at all); these keys narrow them to one order, and are refused, never dropped.
   'commission-payouts/admin/sellers/:id/ledger:q',
@@ -5946,6 +6016,7 @@ const STRICT_QUERY_TARGETS: ReadonlySet<string> = new Set([
   // Super list phase 4 exports (Hassan S1): a bad `ids` or filter refuses, never widens the file.
   'commission-payouts/admin/payouts/export',
   'commission-payouts/admin/disputes/export',
+  'commission-payouts/admin/ledger/export',
   'wallet/admin/credit-requests/export',
   'shipping/admin/courier-invoices/export',
   'shipping/admin/courier-invoices/:id/lines/export',
