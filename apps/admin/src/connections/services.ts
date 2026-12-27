@@ -18,25 +18,25 @@ export const CONNECTION_SERVICES = [
     switchHref: '/settings/seller-sign-up#setting-seller-register-lookup',
     providerUrl: 'https://abr.business.gov.au/Tools/WebServices',
   },
-  { code: 'mondapac-drive', switchHref: '/settings/fleets#couriers' },
+  { code: 'mondapac-drive', switchHref: '/settings/fleets#setting-courier-mondapac-drive' },
   {
     code: 'uber-direct',
-    switchHref: '/settings/fleets#couriers',
+    switchHref: '/settings/fleets#setting-courier-uber-direct',
     providerUrl: 'https://direct.uber.com/',
   },
   {
     code: 'zoom2u',
-    switchHref: '/settings/fleets#couriers',
+    switchHref: '/settings/fleets#setting-courier-zoom2u',
     providerUrl: 'https://www.zoom2u.com.au/',
   },
   {
     code: 'doordash-drive',
-    switchHref: '/settings/fleets#couriers',
+    switchHref: '/settings/fleets#setting-courier-doordash-drive',
     providerUrl: 'https://developer.doordash.com/portal/',
   },
   {
     code: 'auspost',
-    switchHref: '/settings/fleets#couriers',
+    switchHref: '/settings/fleets#setting-courier-auspost',
     providerUrl: 'https://developers.auspost.com.au/',
   },
 ] as const satisfies readonly ConnectionServiceInfo[];

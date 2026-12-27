@@ -1,6 +1,6 @@
 import { LiveCourierSwitches } from '../../../platform/market-config/courier-switches';
 import { testMarketContext } from '@mondapac/shared-kernel/testing';
-import { marketsWithDriveOn } from '../../../../test/support/courier-keys';
+import { marketsWithDriveOn, switchesOfFile } from '../../../../test/support/courier-keys';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
@@ -11,7 +11,7 @@ const register = { isOn: () => true };
 
 const on = (markets: MarketRegistry, code: string) => {
   const market = testMarketContext(code, 'default');
-  return [...connectionSwitches(new LiveCourierSwitches(markets), register)]
+  return [...connectionSwitches(switchesOfFile(markets), register)]
     .filter(([, isOn]) => isOn(market))
     .map(([service]) => service);
 };

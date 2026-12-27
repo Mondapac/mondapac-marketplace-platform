@@ -30,6 +30,7 @@ import { ConfigCarrierPolicy } from './config-carrier-policy';
 import { ConfigDoorDashDrivePolicy } from './config-doordash-drive-policy';
 import { ConfigUberDirectPolicy } from './config-uber-direct-policy';
 import { ConfigZoom2uPolicy } from './config-zoom2u-policy';
+import { switchesOfFile } from '../../../../test/support/courier-keys';
 import { courierKeysFrom, webhookSecretsFrom } from './courier-keys';
 import { DoorDashDriveHttpClient } from './doordash-drive-http-client';
 import { DriveWebhookSignature } from './drive-webhook-signature';
@@ -162,7 +163,7 @@ describe.each(TEST_MARKETS)('the keys of the couriers in market %s', (code) => {
       ]),
     );
     const areas = new FixedServiceAreaReader({} as never);
-    const switches = new LiveCourierSwitches(switchedOff);
+    const switches = switchesOfFile(switchedOff);
     const isOn = (courier: CourierCode) => (id: MarketId) => switches.isOn(id, courier);
     const drive = new ConfigCarrierPolicy(
       switchedOff,

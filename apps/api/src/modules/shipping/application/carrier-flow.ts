@@ -240,40 +240,50 @@ export async function bookCarrierDelivery(
     return err({ code: 'validation.failed', fields });
   }
   const { market } = context;
-  const dropoffArea = await serviceAreaOrUnreadable(deps, context, dropoff.stop.postcode);
-  if (dropoffArea === UNREADABLE) return err(UNAVAILABLE);
-  // With no fleet on for the Market nothing is read; the pickup is read below.
-  if (!deps.fleets.all().some((gateway) => gateway.capabilities(market) !== null)) {
-    log(context, 'shipping.carrier-booking', { outcome: 'no-carrier', sellerOrderId });
-    return ok('no-carrier');
-  }
   const existing = await deps.unitOfWork.run(
     market,
-    async () => ok(await deps.bookings.findBySellerOrder(market, sellerOrderId)),
+    async () =>
+      ok({
+        booking: await deps.bookings.findBySellerOrder(market, sellerOrderId),
+        attempt: await deps.bookings.findAttempt(market, sellerOrderId),
+      }),
     { readOnly: true },
   );
   if (!existing.ok) return err(UNAVAILABLE);
-  const old = existing.value;
+  const { booking: old, attempt } = existing.value;
   if (old !== null && !rebook) return ok('already-booked');
   // A rebook replaces a delivery that failed or was cancelled; one still moving is never replaced.
   if (rebook && old !== null && old.progress !== 'exception' && old.progress !== 'cancelled') {
     return err({ code: 'shipping.rebook-not-allowed' });
   }
 
+  /**
+   * No fleet is asked. While an earlier try is open a fleet may still hold the delivery (it can have
+   * been switched off since), so that is never told as "no carrier".
+   */
+  const nobody = (reason?: 'no-pickup' | 'pickup-invalid') => {
+    const outcome = attempt === null ? ('no-carrier' as const) : ('unknown' as const);
+    log(context, 'shipping.carrier-booking', {
+      outcome,
+      sellerOrderId,
+      ...(attempt === null ? {} : { fleet: attempt }),
+      ...(reason === undefined ? {} : { reason }),
+    });
+    return ok(outcome);
+  };
+  if (!deps.fleets.all().some((gateway) => gateway.capabilities(market) !== null)) return nobody();
+  const dropoffArea = await serviceAreaOrUnreadable(deps, context, dropoff.stop.postcode);
+  if (dropoffArea === UNREADABLE) return err(UNAVAILABLE);
+
   const pickup = await deps.pickups.pickupOf(context, { sellerId, sellerOrderId, rebook });
   if (!pickup.ok) {
     if (pickup.error.code === 'pickup.unavailable') return err(UNAVAILABLE);
-    log(context, 'shipping.carrier-booking', { outcome: 'no-carrier', reason: 'no-pickup' });
-    return ok('no-carrier');
+    return nobody('no-pickup');
   }
   const pickupStop = parseCarrierStop(pickup.value, 'pickup');
   if (!pickupStop.ok) {
     // The seller's file holds a phone or an address the carrier would refuse.
-    log(context, 'shipping.carrier-booking', {
-      outcome: 'no-carrier',
-      reason: 'pickup-invalid',
-    });
-    return ok('no-carrier');
+    return nobody('pickup-invalid');
   }
   const pickupArea = await serviceAreaOrUnreadable(deps, context, pickupStop.stop.postcode);
   if (pickupArea === UNREADABLE) return err(UNAVAILABLE);
@@ -290,10 +300,7 @@ export async function bookCarrierDelivery(
   };
   const capable = await capableFleets(deps, context, need);
   if (capable === UNREADABLE) return err(UNAVAILABLE);
-  if (capable.length === 0) {
-    log(context, 'shipping.carrier-booking', { outcome: 'no-carrier', sellerOrderId });
-    return ok('no-carrier');
-  }
+  if (capable.length === 0) return nobody();
 
   // The old booking is closed first: a failed delivery is dropped at its fleet (a fleet that says
   // it is final already is left), so two couriers never hold one parcel.
@@ -605,9 +612,7 @@ export async function cancelCarrierDelivery(
       sellerOrderId,
     });
     if (answer.error.code === 'carrier.refused') {
-      // A fleet off for the Market now cannot say whether it dedupes: ambiguous, like one that cannot.
-      const dedupes = gateway.capabilities(market)?.idempotentBooking === true;
-      return ok(dedupes ? 'not-cancellable' : 'unknown');
+      return ok(gateway.dedupes(market) ? 'not-cancellable' : 'unknown');
     }
     if (answer.error.code === 'carrier.unauthorized') {
       logger.warn({

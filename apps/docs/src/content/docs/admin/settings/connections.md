@@ -9,6 +9,7 @@ sources:
   - apps/admin/messages/en.json#connections
   - apps/admin/src/connections/connection-panel.tsx
   - apps/admin/src/connections/connection-dialogs.tsx
+  - apps/admin/src/fleet-selection/couriers-card.tsx
   - apps/api/src/modules/settings/application/connections.ts
   - apps/api/src/platform/connections/services/couriers.spec.ts
 ---
@@ -58,18 +59,18 @@ The other way round works too: a service can be on without a key. Then nothing i
 
 ## Turn a courier on or off
 
-The part **Couriers** on **Delivery fleets** in **Settings** has one switch for each courier. You see it when you may see this page, and you can use it when you may change the keys.
+The part **Couriers** on **Delivery fleets** in **Settings** has one switch for each courier. You see it when you may see both this page and **Delivery fleets**, and you can use it when you may change the keys.
 
 1. Save the keys of the courier first, on this page.
 2. Open **Settings**, **Delivery fleets**, and go to **Couriers**.
 3. Select the switch, read what will happen, and select **Turn on** or **Turn off**.
 4. Enter your two-step code. The change counts within a minute.
 
-**When you turn a courier on**, new orders can go to it. Its deliveries are real and cost money. Which courier gets an order is still decided by the other settings on that page.
+**When you turn a courier on**, new orders can go to it. Its deliveries can be real and cost money. Which courier gets an order is still decided by the other settings on that page.
 
 **When you turn a courier off**, no new order goes to it. Deliveries on their way go on: we still follow them, and you can still cancel them. Keep the keys until the last one has arrived.
 
-A courier that is on but has no keys gets no orders. The page says so and links to its keys.
+A courier that is on but has no usable keys gets no orders. The page says so and links to its keys. The switch stays where you put it when you remove the keys: if you add keys again later, orders start again. Turn the courier off first if you do not want that.
 
 ## What each status means
 

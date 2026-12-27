@@ -412,6 +412,18 @@ describe.each([
       });
     });
 
+    it('quotes again when the fleet of the stored quote was switched off since', async () => {
+      const instant = await quoted('instant');
+      expect(instant.fleet).toBe('mondapac_drive');
+      drive.declared = null;
+      const charged = await charge({ quoteId: instant.quoteId });
+      expect(charged.ok).toBe(false);
+      expect(!charged.ok && charged.error).toMatchObject({
+        code: 'shipping.quote-changed',
+        quote: { fleet: 'uber_direct', quote: money(1500) },
+      });
+    });
+
     it('does not know another buyer, seller, method or address quote', async () => {
       const instant = await quoted('instant');
       for (const other of [

@@ -131,6 +131,10 @@ export class MondapacDriveCarrier implements CarrierGateway {
     return this.capabilities(market) !== null;
   }
 
+  dedupes(): boolean {
+    return true;
+  }
+
   capabilities(market: MarketContext): FleetCapabilities | null {
     return this.policy.driveCapabilities(market.marketId);
   }

@@ -31,8 +31,8 @@ export const courierOfFleet = (fleet: string): CourierCode | undefined =>
 /**
  * Whether each courier takes new orders in a Market, as this server holds it in memory. `settings`
  * owns the admin's switches and publishes them here; `shipping` asks on every request, inside and
- * outside a unit of work, so the answer is synchronous. Until a switch was read once, and while no
- * admin ever set it, the `enabled` of the Market file counts.
+ * outside a unit of work, so the answer is synchronous. Until the switches of a Market were read once,
+ * every courier is off there; while no admin ever set one, the `enabled` of the Market file counts.
  */
 export class LiveCourierSwitches {
   readonly #published = new Map<MarketId, ReadonlyMap<CourierCode, boolean>>();
@@ -40,8 +40,9 @@ export class LiveCourierSwitches {
   constructor(private readonly markets: Pick<MarketRegistry, 'get'>) {}
 
   isOn(marketId: MarketId, courier: CourierCode): boolean {
+    const read = this.#published.get(marketId);
     const atStart = this.atStart(marketId, courier);
-    return atStart !== null && (this.#published.get(marketId)?.get(courier) ?? atStart);
+    return read !== undefined && atStart !== null && (read.get(courier) ?? atStart);
   }
 
   /** The Market file's own value; null where the Market has no settings of the courier. */

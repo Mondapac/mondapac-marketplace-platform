@@ -11,7 +11,7 @@ import {
 } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
-import { callApi } from '../api/client.ts';
+import { callApi, type ApiFailure } from '../api/client.ts';
 import {
   isNoteFailure,
   ReviewNoteField,
@@ -25,9 +25,18 @@ import type { FleetCode } from './types.ts';
 const LINK =
   'text-link underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
 
-const problemOf = ({ code, status }: { readonly code: string; readonly status: number }) => {
-  if (code === 'settings.conflict') return 'conflict';
-  if (status === 403) return 'denied';
+const BY_CODE: Readonly<Record<string, string>> = {
+  'settings.conflict': 'conflict',
+  'access.denied': 'denied',
+  'access.acting-as-refused': 'acting-as',
+  'request.csrf': 'csrf',
+  'request.throttled': 'throttled',
+};
+
+const problemOf = ({ code, status }: ApiFailure) => {
+  const named = BY_CODE[code];
+  if (named !== undefined) return named;
+  if (status === 429) return 'throttled';
   return status === 503 || status === 0 ? 'unavailable' : 'unknown';
 };
 
@@ -65,54 +74,61 @@ export function CouriersCard({
   }
 
   return (
-    <div id="couriers" className="scroll-mt-24">
-      <SettingsSection title={t('title')} description={t('intro')}>
-        {couriers.map((courier) => (
-          <SettingRow
-            key={courier.fleet}
-            label={nameOf(courier.fleet)}
-            disabled={!canManage}
-            help={
-              courier.on && !bookable(courier.fleet) ? (
-                <>
-                  {t('on-without-keys')}{' '}
-                  <a className={LINK} href={courier.connectionHref}>
-                    {t('open-keys')}
-                  </a>
-                </>
-              ) : (
-                t(courier.on ? 'on-help' : 'off-help')
-              )
-            }
-          >
-            <SettingSwitch checked={courier.on} onCheckedChange={() => setAsking(courier)} />
-          </SettingRow>
-        ))}
-        {asking === null ? null : (
-          <SwitchCourierDialog
-            courier={asking}
-            name={nameOf(asking.fleet)}
-            csrfToken={csrfToken}
-            onClose={() => setAsking(null)}
-            onOutdated={async () => {
-              const now = await reload();
-              const fresh = now?.find(({ code }) => code === asking.code);
-              if (fresh === undefined || fresh.on === asking.on) return setAsking(fresh ?? asking);
-              // It already is what was asked for.
-              setAsking(null);
-              toast.info(t('error.conflict'));
-            }}
-            onSwitched={async () => {
-              await reload();
-              toast.success(
-                t(asking.on ? 'done-off' : 'done-on', { courier: nameOf(asking.fleet) }),
-              );
-              setAsking(null);
-            }}
-          />
-        )}
-      </SettingsSection>
-    </div>
+    <SettingsSection title={t('title')} description={t('intro')}>
+      {couriers.map((courier) => (
+        <SettingRow
+          key={courier.fleet}
+          settingId={courier.code}
+          label={nameOf(courier.fleet)}
+          disabled={!canManage}
+          help={
+            !canManage ? (
+              t('view-only')
+            ) : courier.on && !bookable(courier.fleet) ? (
+              <>
+                {t('on-without-keys')}{' '}
+                <a className={LINK} href={courier.connectionHref}>
+                  {t('open-keys', { courier: nameOf(courier.fleet) })}
+                </a>
+              </>
+            ) : (
+              t(courier.on ? 'on-help' : 'off-help')
+            )
+          }
+        >
+          <SettingSwitch checked={courier.on} onCheckedChange={() => setAsking(courier)} />
+        </SettingRow>
+      ))}
+      {asking === null ? null : (
+        <SwitchCourierDialog
+          courier={asking}
+          name={nameOf(asking.fleet)}
+          csrfToken={csrfToken}
+          onClose={() => setAsking(null)}
+          onOutdated={async () => {
+            const now = await reload();
+            const fresh = now?.find(({ code }) => code === asking.code);
+            if (fresh === undefined || fresh.on === asking.on) return setAsking(fresh ?? asking);
+            // It already is what was asked for.
+            setAsking(null);
+            toast.info(
+              t(fresh.on ? 'already-on' : 'already-off', { courier: nameOf(asking.fleet) }),
+            );
+          }}
+          onSwitched={async (version) => {
+            // From the answer first: the page reads the rest again, and that may fail.
+            setCouriers((rows) =>
+              rows.map((row) =>
+                row.code === asking.code ? { ...row, on: !asking.on, version } : row,
+              ),
+            );
+            await reload();
+            toast.success(t(asking.on ? 'done-off' : 'done-on', { courier: nameOf(asking.fleet) }));
+            setAsking(null);
+          }}
+        />
+      )}
+    </SettingsSection>
   );
 }
 
@@ -129,7 +145,7 @@ function SwitchCourierDialog({
   readonly csrfToken: string;
   readonly onClose: () => void;
   readonly onOutdated: () => Promise<void>;
-  readonly onSwitched: () => Promise<void>;
+  readonly onSwitched: (version: number) => Promise<void>;
 }) {
   const t = useTranslations('fleets.couriers');
   const guarded = useGuardedCall();
@@ -146,7 +162,7 @@ function SwitchCourierDialog({
     if (reviewed && sent === null) return setNoteError('required');
     setPending(true);
     setProblem(null);
-    const answer = await guarded<{ readonly settings?: readonly unknown[] }>(
+    const answer = await guarded<{ readonly settings?: readonly { readonly version?: number }[] }>(
       'PUT',
       COURIERS_PATH,
       {
@@ -157,7 +173,7 @@ function SwitchCourierDialog({
     );
     if (answer.ok) {
       sentForReview(answer.body.settings?.[0]);
-      await onSwitched();
+      await onSwitched(answer.body.settings?.[0]?.version ?? version + 1);
       return;
     }
     if (!isStepUpCancelled(answer)) {

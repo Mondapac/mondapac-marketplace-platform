@@ -1,5 +1,4 @@
 import { SwitchedCarrier } from './switched-carrier';
-import { LiveCourierSwitches } from '../../../platform/market-config/courier-switches';
 import { createHmac } from 'node:crypto';
 import { Temporal } from '@mondapac/shared-kernel';
 import { FixedClock, testMarketContext } from '@mondapac/shared-kernel/testing';
@@ -28,7 +27,7 @@ import {
   type DoorDashFetch,
 } from './doordash-drive-http-client';
 import { MAX_ANSWER_BYTES } from './drive-http-client';
-import { courierKeys } from '../../../../test/support/courier-keys';
+import { courierKeys, switchesOfFile } from '../../../../test/support/courier-keys';
 
 // The DoorDash Drive adapter of the fleet port against a mocked `fetch` (no network at all), on
 // both Market fixtures (AU: AUD, ZZ: JPY). The fake speaks the shape of DoorDash's public Drive
@@ -629,7 +628,7 @@ describe.each([['AU'], ['ZZ']] as const)('DoorDashDriveCarrier in market %s', (c
         http,
         clock,
       ),
-      ({ marketId }) => new LiveCourierSwitches(realMarkets).isOn(marketId, 'doordash-drive'),
+      ({ marketId }) => switchesOfFile(realMarkets).isOn(marketId, 'doordash-drive'),
     );
     const notConfigured = { ok: false, error: { code: 'carrier.not-configured' } };
     expect(await shippedOff.book(market, request)).toEqual(notConfigured);

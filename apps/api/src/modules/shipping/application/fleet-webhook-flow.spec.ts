@@ -56,6 +56,10 @@ class ScriptedFleet implements CarrierGateway {
     return this.on;
   }
 
+  dedupes(): boolean {
+    return true;
+  }
+
   capabilities(): FleetCapabilities | null {
     return this.on && this.takesOrders ? ({ fleet: this.fleet } as FleetCapabilities) : null;
   }

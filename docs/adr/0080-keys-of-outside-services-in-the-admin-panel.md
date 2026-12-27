@@ -69,7 +69,9 @@ the whole stack (FE-20261227-connections-stack-permission).
 
 ### 6. Going back
 1. The set before the last change can be restored for 24 hours. Restoring does not make that time longer.
-2. **Leaked** switches the service off and erases every stored set at once; nothing can be restored.
+2. **Leaked** stops the use of the service at once and erases every stored set; nothing can be restored. The
+   service's own switch stays where an admin put it, also after a removal: new keys start a service that is still on,
+   and the panel says so while it is on without keys.
 3. Values that were replaced, removed or never confirmed are erased from the row within an hour after their time. The
    row stays: who, when, and the last four characters. The old bytes, still sealed, stay in the table's files until the next
    vacuum, in the write-ahead log and in backups until those expire, so a leaked key is always revoked at the provider too.

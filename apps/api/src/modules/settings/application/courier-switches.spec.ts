@@ -57,10 +57,8 @@ describe('the switches of the couriers', () => {
   });
 
   it('starts as the file says, then each follows what the admins stored in its Market', async () => {
-    const atStart = on(AU);
-    expect(atStart).toContain('mondapac-drive');
     await followed.onModuleInit();
-    expect(on(AU)).toEqual(atStart);
+    expect(on(AU)).toContain('mondapac-drive');
     const zz = on(ZZ);
     stored.set('AU/courier-mondapac-drive', 'off').set('AU/courier-zoom2u', 'on');
     await followed.follow(AU);
@@ -78,6 +76,15 @@ describe('the switches of the couriers', () => {
     await followed.follow(AU);
     expect(on(AU)).not.toContain('mondapac-drive');
     expect(warn).toHaveBeenCalledWith({ msg: 'settings.courier-switches-kept', marketId: 'AU' });
+  });
+
+  it('is off until the switches were read once, whatever the file says', async () => {
+    failing = true;
+    await followed.onModuleInit();
+    expect(on(AU)).toEqual([]);
+    failing = false;
+    await followed.follow(AU);
+    expect(on(AU)).toContain('mondapac-drive');
   });
 
   it('has no switch for a courier without settings in the Market, whatever is stored', () => {

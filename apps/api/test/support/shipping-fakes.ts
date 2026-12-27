@@ -344,6 +344,10 @@ export class ScriptedFleet implements CarrierGateway {
     return this.capabilities() !== null;
   }
 
+  dedupes(): boolean {
+    return this.declared?.idempotentBooking === true;
+  }
+
   capabilities(): FleetCapabilities | null {
     return this.declared;
   }

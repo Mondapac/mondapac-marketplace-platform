@@ -646,4 +646,7 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
   with the switch of the ABN checks). `shipping` and `sellers` read it; neither imports `settings`.
 - **Off means no NEW work.** `SwitchedCarrier` refuses quotes and bookings. Status, cancelling, polling and webhooks go on
   (`CarrierGateway.reachable`), so a parcel on its way is never lost.
+- **An earlier try stays open:** when a courier may hold a booking (a timeout) and is then switched off, the answer is `unknown`, never
+  `no-carrier`, and nobody else is asked, so no paid delivery is lost or doubled. A stored quote of a courier that is off is not used.
+- **Until the first read of the switches every courier is off**, whatever the file says.
 - **On is not enough:** without keys a courier is still not offered (`courier-keys.ts`). A revert never turns one on.

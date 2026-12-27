@@ -11,6 +11,7 @@ describe.each(['AU', 'ZZ'])('SwitchedCarrier in market %s', (code) => {
     fleet: 'zoom2u',
     capabilities: jest.fn(() => ({ fleet: 'zoom2u' })),
     reachable: jest.fn(() => true),
+    dedupes: jest.fn(() => true),
     quote: jest.fn(() => Promise.resolve(ok('quoted'))),
     book: jest.fn(() => Promise.resolve(ok('booked'))),
     cancel: jest.fn(() => Promise.resolve(ok('cancelled'))),
@@ -38,6 +39,7 @@ describe.each(['AU', 'ZZ'])('SwitchedCarrier in market %s', (code) => {
     expect(inner.quote).not.toHaveBeenCalled();
     expect(inner.book).not.toHaveBeenCalled();
     expect(carrier.reachable(market)).toBe(true);
+    expect(carrier.dedupes(market)).toBe(true);
     expect(await carrier.cancel(market, 'ref')).toEqual(ok('cancelled'));
     expect(await carrier.status(market, 'ref')).toEqual(ok('read'));
   });

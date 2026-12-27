@@ -348,7 +348,7 @@ export function FleetSelectionPanel({
   const banners = [
     canManage ? null : (
       <SettingsViewOnlyBanner key="viewer-only" title={t('settings.view-only.title')}>
-        {t('settings.view-only.body')}
+        {t(canSwitchCouriers ? `${P}.couriers.only-couriers` : 'settings.view-only.body')}
       </SettingsViewOnlyBanner>
     ),
     conflict ? (
@@ -416,7 +416,18 @@ export function FleetSelectionPanel({
           }
           onChanged={async () => {
             const fresh = await callApi<Selection>('GET', FLEET_SELECTION_PATH);
-            if (fresh.ok) refresh(fresh.body);
+            if (!fresh.ok) return;
+            // Only what a switch changes: the rest keeps its version, so a change of another admin
+            // still shows as a conflict at the next save.
+            setSelection((now) => ({
+              ...now,
+              fleets: now.fleets.map((row) => {
+                const next = fresh.body.fleets.find(({ fleet }) => fleet === row.fleet);
+                return next === undefined
+                  ? row
+                  : { ...row, enabled: next.enabled, methods: next.methods };
+              }),
+            }));
           }}
         />
       )}

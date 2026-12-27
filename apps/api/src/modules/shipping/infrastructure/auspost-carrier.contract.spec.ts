@@ -1,5 +1,4 @@
 import { SwitchedCarrier } from './switched-carrier';
-import { LiveCourierSwitches } from '../../../platform/market-config/courier-switches';
 import { Temporal } from '@mondapac/shared-kernel';
 import { FixedClock, testMarketContext } from '@mondapac/shared-kernel/testing';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
@@ -20,7 +19,7 @@ import {
 } from './auspost-carrier';
 import { AUSPOST_API_PREFIX, AUSPOST_API_URLS } from '../../../platform/couriers/courier-apis';
 import { AusPostHttpClient, type AusPostFetch } from './auspost-http-client';
-import { courierKeys } from '../../../../test/support/courier-keys';
+import { courierKeys, switchesOfFile } from '../../../../test/support/courier-keys';
 
 // The Australia Post adapter against a mocked `fetch` (no network at all), on both Market
 // fixtures (AU: AUD, ZZ: JPY). The fake speaks the shape of the Shipping and Tracking API
@@ -710,7 +709,7 @@ describe.each([['AU'], ['ZZ']] as const)('AusPostCarrier in market %s', (code) =
         http,
         clock,
       ),
-      ({ marketId }) => new LiveCourierSwitches(realMarkets).isOn(marketId, 'auspost'),
+      ({ marketId }) => switchesOfFile(realMarkets).isOn(marketId, 'auspost'),
     );
     const notConfigured = { ok: false, error: { code: 'carrier.not-configured' } };
     expect(await shippedOff.book(market, request)).toEqual(notConfigured);

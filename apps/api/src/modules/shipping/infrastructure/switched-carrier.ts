@@ -33,6 +33,10 @@ export class SwitchedCarrier implements CarrierGateway {
     return this.carrier.reachable(market);
   }
 
+  dedupes(market: MarketContext): boolean {
+    return this.carrier.dedupes(market);
+  }
+
   async quote(market: MarketContext, request: CarrierQuoteRequest) {
     return this.isOn(market) ? await this.carrier.quote(market, request) : OFF;
   }

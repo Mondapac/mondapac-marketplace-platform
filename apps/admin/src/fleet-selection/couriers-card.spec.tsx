@@ -68,7 +68,7 @@ describe('the switches of the couriers', () => {
     fireEvent.click(toggle('Uber Direct'));
     // Nothing moves until it is saved.
     expect(toggle('Uber Direct').getAttribute('aria-checked')).toBe('false');
-    expect(screen.getByText(/are real and cost money/)).toBeTruthy();
+    expect(screen.getByText(/can be real and cost money/)).toBeTruthy();
     guarded.mockResolvedValue({
       ok: true,
       status: 200,
@@ -92,10 +92,23 @@ describe('the switches of the couriers', () => {
     await expectToast('Uber Direct is on.');
   });
 
+  it('keep the saved state when the page cannot be read again', async () => {
+    mount(OFF);
+    fireEvent.click(toggle('Uber Direct'));
+    guarded.mockResolvedValue({ ok: true, status: 200, body: answer(row('x', 'on', 1)) });
+    vi.mocked(callApi).mockResolvedValue({
+      ok: false,
+      failure: { status: 503, code: 'x', fields: [] },
+    });
+    press('Turn on');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(toggle('Uber Direct').getAttribute('aria-checked')).toBe('true');
+  });
+
   it('say when a courier is on without its keys, with the way to them', () => {
     mount(OFF);
-    expect(screen.getByText(/its keys are missing/)).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Open its keys' }).getAttribute('href')).toBe(
+    expect(screen.getByText(/Check its keys/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Open the keys of Zoom2u' }).getAttribute('href')).toBe(
       '/settings/connections/zoom2u',
     );
   });
@@ -138,6 +151,7 @@ describe('the switches of the couriers', () => {
 
   it('are only shown to an admin who may not change them', () => {
     mount(OFF, { canManage: false });
+    expect(screen.getAllByText(/can see this switch but not change it/)).toHaveLength(2);
     expect(toggle('Uber Direct')).toHaveProperty('disabled', true);
   });
 });

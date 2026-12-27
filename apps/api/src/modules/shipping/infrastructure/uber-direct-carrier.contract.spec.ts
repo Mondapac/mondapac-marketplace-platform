@@ -1,5 +1,4 @@
 import { SwitchedCarrier } from './switched-carrier';
-import { LiveCourierSwitches } from '../../../platform/market-config/courier-switches';
 import { Temporal } from '@mondapac/shared-kernel';
 import { FixedClock, testMarketContext } from '@mondapac/shared-kernel/testing';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
@@ -19,7 +18,7 @@ import {
   UberDirectHttpClient,
   type UberFetch,
 } from './uber-direct-http-client';
-import { courierKeys } from '../../../../test/support/courier-keys';
+import { courierKeys, switchesOfFile } from '../../../../test/support/courier-keys';
 
 // The Uber Direct adapter of the fleet port against a mocked `fetch` (no network at all), on both Market fixtures
 // (AU: AUD, ZZ: JPY). The fake speaks the shape of Uber's public Direct API: an OAuth2
@@ -907,7 +906,7 @@ describe.each([['AU'], ['ZZ']] as const)('UberDirectCarrier in market %s', (code
         http,
         clock,
       ),
-      ({ marketId }) => new LiveCourierSwitches(realMarkets).isOn(marketId, 'uber-direct'),
+      ({ marketId }) => switchesOfFile(realMarkets).isOn(marketId, 'uber-direct'),
     );
     const notConfigured = { ok: false, error: { code: 'carrier.not-configured' } };
     expect(await shippedOff.book(market, request)).toEqual(notConfigured);

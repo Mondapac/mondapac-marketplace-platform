@@ -1,5 +1,4 @@
 import { SwitchedCarrier } from './switched-carrier';
-import { LiveCourierSwitches } from '../../../platform/market-config/courier-switches';
 import { Temporal } from '@mondapac/shared-kernel';
 import { FixedClock, testMarketContext } from '@mondapac/shared-kernel/testing';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
@@ -15,7 +14,7 @@ import { ConfigZoom2uPolicy, type Zoom2uConfig } from './config-zoom2u-policy';
 import { QUOTE_CACHE_MS, toFleetStatus, Zoom2uCarrier } from './zoom2u-carrier';
 import { ZOOM2U_API_PREFIX, ZOOM2U_API_URLS } from '../../../platform/couriers/courier-apis';
 import { Zoom2uHttpClient, type Zoom2uFetch } from './zoom2u-http-client';
-import { courierKeys } from '../../../../test/support/courier-keys';
+import { courierKeys, switchesOfFile } from '../../../../test/support/courier-keys';
 
 // The Zoom2u adapter against a mocked `fetch` (no network at all), on both Market fixtures
 // (AU: AUD, ZZ: JPY). The fake speaks the shape of Zoom2u's public API (developer.zoom2u.com):
@@ -696,7 +695,7 @@ describe.each([['AU'], ['ZZ']] as const)('Zoom2uCarrier in market %s', (code) =>
     const http = new Zoom2uHttpClient(new CircuitBreaker(clock), zoom.fetch);
     const shippedOff = new SwitchedCarrier(
       new Zoom2uCarrier(new ConfigZoom2uPolicy(realMarkets, courierKeys(CREDENTIALS)), http, clock),
-      ({ marketId }) => new LiveCourierSwitches(realMarkets).isOn(marketId, 'zoom2u'),
+      ({ marketId }) => switchesOfFile(realMarkets).isOn(marketId, 'zoom2u'),
     );
     const notConfigured = { ok: false, error: { code: 'carrier.not-configured' } };
     expect(await shippedOff.book(market, request)).toEqual(notConfigured);

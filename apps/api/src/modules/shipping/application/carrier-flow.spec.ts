@@ -85,6 +85,10 @@ class FakeCarrier implements CarrierGateway {
     return this.capabilities(market) !== null;
   }
 
+  dedupes(): boolean {
+    return true;
+  }
+
   capabilities(m: MarketContext) {
     return this.policy().driveCapabilities(m.marketId);
   }

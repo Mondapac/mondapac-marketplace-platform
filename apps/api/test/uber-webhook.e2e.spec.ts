@@ -99,6 +99,7 @@ describe.each(TEST_MARKETS)('Uber Direct webhook over HTTP in market %s', (code)
               {
                 fleet: 'uber_direct',
                 capabilities: () => ({ fleet: 'uber_direct' }) as FleetCapabilities,
+                reachable: () => true,
               } as never,
             ]),
           );
