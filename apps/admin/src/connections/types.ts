@@ -24,8 +24,12 @@ type Hints = Readonly<Record<string, string | null>>;
 
 export interface ConnectionField {
   readonly code: string;
-  readonly kind: 'secret' | 'identifier' | 'password';
+  readonly kind: 'secret' | 'identifier' | 'password' | 'public';
   readonly hint: string | null;
+  /** The whole value in use, of a `public` field alone. */
+  readonly value: string | null;
+  /** A first save may leave it blank: the service then uses its standard value. */
+  readonly optional: boolean;
 }
 
 export interface Connection {

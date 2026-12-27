@@ -10,15 +10,18 @@ export type ConnectionScope = 'site' | 'market';
 
 /**
  * How a field is shown after it was saved: a `secret` and an `identifier` by its last four characters,
- * a `password` not at all. None is ever answered whole.
+ * a `password` not at all. Only a `public` value is answered whole: one that every visitor's browser
+ * gets anyway, or that names nothing worth hiding.
  */
-export type ConnectionFieldKind = 'secret' | 'identifier' | 'password';
+export type ConnectionFieldKind = 'secret' | 'identifier' | 'password' | 'public';
 
 export interface ConnectionField {
   readonly code: string;
   readonly kind: ConnectionFieldKind;
   /** The whole value; anchored, so nothing else gets in (no line break, no space). */
   readonly pattern: RegExp;
+  /** What a first save uses when the field is left blank; without one the field is required. */
+  readonly fallback?: string;
 }
 
 export interface ConnectionFieldIssue {
@@ -38,7 +41,7 @@ export interface ConnectionService {
   /** Lower case letters, digits and hyphens, at most 40; stored, so it never changes. */
   readonly code: string;
   readonly scope: ConnectionScope;
-  /** Every field is required: a service has a whole set of values or none. */
+  /** A service has a whole set of values or none: every field is entered or has its fallback. */
   readonly fields: readonly ConnectionField[];
   /** Rules between the fields (two secrets that must differ); the patterns are checked before. */
   readonly check?: (values: PlainConnectionValues) => readonly ConnectionFieldIssue[];
@@ -74,7 +77,10 @@ export class ConnectionCatalogue {
         map.has(service.code) ||
         fields.length === 0 ||
         new Set(fields).size !== fields.length ||
-        !fields.every((code) => FIELD_CODE.test(code))
+        !fields.every((code) => FIELD_CODE.test(code)) ||
+        !service.fields.every(
+          ({ fallback, pattern }) => fallback === undefined || pattern.test(fallback),
+        )
       ) {
         throw new Error(`The connection "${service.code}" is not declared well`);
       }
@@ -106,6 +112,14 @@ export function connectionIssues(
   }
   return issues.length > 0 ? issues : (service.check?.(values) ?? []);
 }
+
+/** The fallback of each field that has one: what a first save starts from. */
+export const connectionFallbacks = (service: ConnectionService): PlainConnectionValues =>
+  Object.fromEntries(
+    service.fields.flatMap(({ code, fallback }) =>
+      fallback === undefined ? [] : [[code, fallback]],
+    ),
+  );
 
 /** The shortest value whose last four characters say nothing useful about the rest. */
 const HINT_FROM = 12;
