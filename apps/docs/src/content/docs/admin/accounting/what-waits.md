@@ -1,6 +1,6 @@
 ---
 title: See what waits in accounting
-description: The numbers beside Payouts, Disputes, Money checks and Store credit in the menu, and the links that open the right list.
+description: The numbers beside Payouts, Disputes, Money checks, Stripe events and Store credit in the menu, and the links that open the right list.
 reviewed: 2026-12-27
 sources:
   - apps/admin/messages/en.json#inbox-badges
@@ -21,6 +21,7 @@ You do not have to open each accounting page to know whether there is work. The 
 | **Payouts** | Payouts that wait for approval | One has waited longer than the limit of the work queue |
 | **Disputes** | Disputes with a reply due within 24 hours, and those past their deadline | A deadline has passed |
 | **Money checks** | Differences that nobody has closed yet, see [Check that the money agrees](/admin/accounting/money-checks/) | One has waited longer than the limit of the work queue |
+| **Stripe events** | Events that failed in the last 7 days, and those that wait for more than an hour, see [Run a failed Stripe event again](/admin/accounting/stripe-events/) | One has waited longer than the limit of the work queue |
 | **Store credit** | Credit requests that wait for a second admin | One has waited longer than the limit of the work queue |
 
 **Seller accounts** has no number: a restricted account waits for the seller, not for you.
@@ -33,6 +34,7 @@ The rows of **Work queue** open the list with the same cases they count:
 
 - **Disputes with a reply due within 24 hours** opens **Disputes** on **Needs response** with the filter for the deadline on. Remove the filter to see every dispute that needs a reply.
 - **Seller accounts restricted** opens **Seller accounts** on **Restricted**.
+- **Stripe events not applied** opens **Stripe events** on **Needs attention**.
 - **Payouts waiting for approval** opens **Payouts** on **Awaiting approval**.
 
 ## Open a dispute in Stripe

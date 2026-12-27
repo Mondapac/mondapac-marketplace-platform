@@ -107,7 +107,7 @@ true`), `sort`, `direction`. Search text and the deep-link subject are never sav
 ## Phase 4 lists (PR10)
 
 - Registered admin lists: `admin.commission-payouts.payouts` (21), `admin.commission-payouts.disputes`
-  (23), `admin.commission-payouts.money-differences` (accounting 1.4), `admin.payments.connected-accounts` (22), `admin.wallet.credit-requests` (24),
+  (23), `admin.commission-payouts.money-differences` (accounting 1.4), `admin.payments.connected-accounts` (22), `admin.payments.stripe-events` (accounting 1.5), `admin.wallet.credit-requests` (24),
   `admin.customers.deletion-requests` (25) and `admin.blog.posts` (26). Each `viewKey` is the key
   its list use case checks; each `shareKey` is its module's `<module>.saved-filter.share`
   (customers reuses `customers.saved-filter.share`).

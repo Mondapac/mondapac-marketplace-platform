@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261227-pending-order-disputed-payment",
+  "area": "orders",
+  "title": "Settle a pending order whose payment is disputed",
+  "desc": "An order that is not confirmed while its money was taken and then disputed or given back in part stays pending: its Stripe event fails on every run until all of the money is back. Decide what the order becomes when the dispute is lost, and end it without a manual refund.",
+  "src": "Accounting PR 1.5, docs/design/domain/payments.md 4.14",
+  "date": "2026-12-27",
+  "trig": "Before live payments, or the first such order",
+  "prio": "متوسط",
+  "status": "موکول"
+}

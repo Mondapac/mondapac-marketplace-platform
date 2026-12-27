@@ -1,0 +1,80 @@
+---
+title: Run a failed Stripe event again
+description: Find the messages from Stripe that Mondapac could not apply, correct the cause and run them again safely.
+reviewed: 2026-12-27
+covers:
+  - admin:/stripe-events
+  - admin:/stripe-events/[eventId]
+sources:
+  - apps/admin/messages/en.json#stripe-events
+  - apps/admin/src/stripe-events/event-detail.tsx
+  - apps/admin/src/stripe-events/rerun-dialog.tsx
+  - apps/admin/src/stripe-events/list/events-table.tsx
+  - apps/api/src/modules/payments/application/admin-stripe-event-flow.ts
+  - apps/api/src/modules/payments/application/apply-flow.ts
+---
+
+Stripe tells Mondapac what happens to money: a card was charged, a dispute was opened, a seller changed a bank account. Each message is an event, and we apply it within seconds. If that does not work, we try up to 12 times in about three and a half hours. Then the event is **Failed** and waits for you on this page.
+
+- <i class="i-zap"></i> **Where:** in the menu of the admin panel, under **Accounting**, select **Stripe events**. The number beside it is how many events need attention.
+- <i class="i-users"></i> **Who can use it:** admins whose role can see Stripe events. Running one again needs a permission of its own and your two-step code.
+
+## The tabs
+
+| Tab | What it shows |
+| --- | --- |
+| **Needs attention** | Events that failed in the last 7 days, and events that wait for more than an hour |
+| **Failed** | Every event we gave up |
+| **Waiting** | Events we have not applied yet. We still try them |
+| **Refused** | Events that do not fit this market or the order. Nothing was changed, and they cannot be run again |
+| **Run again** | Every event that an admin ran again, whatever its state is now |
+
+Events that were applied have no tab. To see one, open it from **Run again**, or read it in the Stripe Dashboard.
+
+## Run an event again
+
+1. Find the cause first. Open the event and copy the **Stripe ID** to look at the payment, dispute, transfer or account in the Stripe Dashboard.
+2. Correct the cause.
+3. Select **Run again**. In the list, it is **Run again…** in the **Actions** menu of the row.
+4. Read what will happen, select **Run again** and enter your two-step code. The code runs this one event only.
+
+The event goes back in the queue and gets 12 new tries. The page shows the result, and under **Run again by** who did it and when.
+
+## Why no money moves twice
+
+We do not repeat the old message. We read the state at Stripe now and do only what is still to be done:
+
+| At Stripe now | What happens |
+| --- | --- |
+| The money was taken, and the order is not confirmed | The order is confirmed. The card is not charged again |
+| The order is already confirmed | Nothing |
+| All of the money was given back | The order is cancelled and its stock is free again |
+| A part was given back, or the payment is disputed | Nothing changes, and the event fails again. See below |
+| Stripe does not answer | Nothing is changed. Try again later |
+
+## When a paid order cannot be finished
+
+Sometimes the money was taken, but the order cannot be confirmed any more, for example because it was cancelled in between. The event then fails again each time.
+
+1. In the Stripe Dashboard, give **all** of the money back to the buyer.
+2. Run the event again.
+
+The order is let go and its stock is freed. If you give back only a part, the event keeps failing, because we cannot tell what the buyer should get.
+
+## Events about a payout account
+
+An event about a payout account can mean that the seller changed the bank account. Running it again can start the waiting time once more, and Stripe holds the seller's payouts until it ends. The window tells you this before you confirm.
+
+## Search, filter and export
+
+Search by a full ID from Stripe: of the event (`evt_1Abc`), or of the payment, dispute, transfer or account it is about. Filter by what it is about and by the day it was received. Select rows and use **Bulk action** to export them. You can keep a filter as a tab, see [Saved filters](/admin/accounting/saved-filters/).
+
+## If something is not right
+
+| You see | What to do |
+| --- | --- |
+| **This event is no longer failed** | Another admin ran it again. The page shows the latest |
+| **Stripe says that this payment does not belong to an order of this market** | Look at the payment in the Stripe Dashboard. Nothing was changed here |
+| **Stripe did not answer, so nothing was changed** | Try again in a few minutes |
+| There is no **Run again** button | The event is not failed, or your role cannot run events again |
+| The same event failed again | The cause is still there. Read **When a paid order cannot be finished**, or tell support the event ID |

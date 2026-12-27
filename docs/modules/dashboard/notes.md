@@ -115,9 +115,9 @@ Definitions by Hadi (product owner), 22 Nov 2026. Each count is scoped to the ca
 - Today, with their own 1-hour age limit (`WorkQueueSource.staleAfterMinutes`, design section 2):
   - `ordering.failed-payments` (`ordering.order.view`): orders cancelled `payment-failed` or
     `provider-failed` within the last 24 hours.
-  - `payments.failed-webhooks` (`payments.customer-payment.view`): Stripe events still not applied
+  - `payments.failed-webhooks` (`payments.stripe-event.view`): Stripe events still not applied
     an hour after they arrived, plus events given up (`outcome = 'failed'`) within 7 days.
-    `rejected` events are not counted. No admin list exists yet (FE-110).
+    `rejected` events are not counted. Its link opens Stripe events on Needs attention, the same events.
   - `commission-payouts.failed-payouts` (`commission-payouts.payout.view`): payouts in `failed`
     within 7 days. Their items are planned again automatically, and transfer failures in payments
     are not part of this queue.
@@ -224,7 +224,7 @@ number of days of the previous month, cut at its end).
   CSV and XLSX export of the rows on show, the phone layout. It reads the queue once (about twenty
   rows), so there is no footer. `?view=` opens a view (the card's folded lines use it).
 - Not yet: deep links that open each list oldest first (FE-120), lists for three queues that
-  have none (FE-121; failed webhooks is FE-110), refresh without a reload (FE-122).
+  have none (FE-121), refresh without a reload (FE-122).
 
 ## Phase 2: action centre UI (PR 8, seller)
 

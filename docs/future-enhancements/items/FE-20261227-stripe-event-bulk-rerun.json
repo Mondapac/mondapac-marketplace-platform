@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261227-stripe-event-bulk-rerun",
+  "area": "orders",
+  "title": "Run several failed Stripe events again at once",
+  "desc": "After an outage many events can fail together, and each needs its own two-step code. A bulk run needs a code bound to the whole selection and a cap.",
+  "src": "Accounting PR 1.5, docs/design/domain/payments.md 4.14",
+  "date": "2026-12-27",
+  "trig": "The first outage that leaves more than about 20 failed events",
+  "prio": "پایین",
+  "status": "موکول"
+}
