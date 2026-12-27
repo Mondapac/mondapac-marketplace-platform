@@ -10,6 +10,7 @@ import {
   isOpen,
   type AdviserAnswers,
 } from './answers-types.ts';
+import { OWN_PATH, OWN_SECTION_ID, OWN_VIEW_PERMISSION } from './own-registration-types.ts';
 
 export const TAX_SETTINGS_VIEW_PERMISSION = 'settings.tax.view';
 export const TAX_SETTINGS_MANAGE_PERMISSION = 'settings.tax.manage';
@@ -18,16 +19,12 @@ export const TAX_SETTINGS_PATH = 'settings/admin/tax';
 export const TAX_PROPOSALS_PATH = `${TAX_SETTINGS_PATH}/proposals`;
 export const TAX_CONTROL_ACTION = 'settings.tax-control.change';
 
-export const THRESHOLD_CODE = 'tax-seller-threshold';
-export const PERCENT_CODE = 'tax-seller-warning-percent';
 export const PERIOD_CODE = 'tax-report-period';
 export const DAYS_CODE = 'tax-difference-days';
 export const SECOND_ADMIN_CODE = 'tax-second-admin';
 export type TaxControlCode = typeof DAYS_CODE | typeof SECOND_ADMIN_CODE;
 
 /** What the API accepts. */
-export const MIN_PERCENT = 50;
-export const MAX_PERCENT = 100;
 export const MAX_DAYS = 30;
 export const PROPOSAL_REASON_MAX = 500;
 /** How many admins must count before a second admin can be required. */
@@ -76,7 +73,7 @@ export type Counted =
   | 'no-access';
 
 export interface ReadinessCheck {
-  readonly id: 'categories' | 'products' | 'sellers' | 'buying' | 'answers';
+  readonly id: 'registration' | 'categories' | 'products' | 'sellers' | 'buying' | 'answers';
   readonly path: string;
   readonly href: string;
   readonly permission: string;
@@ -92,6 +89,17 @@ const counted = (open: number, total: number): Counted =>
 
 /** The checks whose part of the tax section is built. A later part adds its own row. */
 export const READINESS_CHECKS: readonly ReadinessCheck[] = [
+  {
+    // Not a count: open until a status is recorded.
+    id: 'registration',
+    path: OWN_PATH,
+    href: `#${OWN_SECTION_ID}`,
+    permission: OWN_VIEW_PERMISSION,
+    countOf: (body) => {
+      const status = (body as { readonly status?: unknown } | null)?.status;
+      return typeof status === 'string' ? { open: status === 'unknown' ? 1 : 0, total: 1 } : null;
+    },
+  },
   {
     id: 'categories',
     path: 'catalog/admin/category-tax/readiness',

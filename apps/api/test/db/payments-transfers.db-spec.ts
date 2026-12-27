@@ -688,4 +688,48 @@ describe.each(TEST_MARKETS)('transfer executions in market %s (database)', (code
       true,
     );
   });
+
+  it('reads the transfers of a day in pages, and transfers by Stripe id, for the money check', async () => {
+    const { sellerId, accountRef } = await seller();
+    const from = Temporal.Instant.from('2031-05-01T00:00:00Z');
+    const to = from.add({ hours: 24 });
+    const rows = [from, from, from.add({ hours: 23 }), to, from.subtract({ seconds: 1 })].map(
+      (executedAt) => ({ row: record(sellerId, accountRef), executedAt, ref: next('tr') }),
+    );
+    for (const { row, executedAt, ref } of rows) {
+      await value(market, () => store.insert(market, row));
+      expect(
+        await value(market, () =>
+          store.change(
+            market,
+            row.id,
+            { state: 'sending', version: 1 },
+            { state: 'executed', providerTransferRef: ref, executedAt },
+            executedAt,
+          ),
+        ),
+      ).toBe(true);
+    }
+    await value(market, () => store.insert(market, record(sellerId, accountRef)));
+    const seen: TransferRecord[] = [];
+    for (;;) {
+      const last = seen.at(-1);
+      const page = await value(market, () =>
+        store.executedIn(
+          market,
+          { from, to },
+          last === undefined ? null : { at: last.executedAt!, id: last.id },
+          2,
+        ),
+      );
+      if (page.length === 0) break;
+      seen.push(...page);
+    }
+    const idsOf = (from: number, to: number) => rows.slice(from, to).map(({ row }) => row.id);
+    expect(seen.map(({ id }) => id)).toEqual([...idsOf(0, 2).sort(), ...idsOf(2, 3)]);
+    const named = (target: MarketContext) =>
+      value(target, () => store.findManyByProviderRef(target, [rows[3]!.ref, 'tr_unknown']));
+    expect((await named(market)).map(({ id }) => id)).toEqual(idsOf(3, 4));
+    expect(await named(other)).toEqual([]);
+  });
 });

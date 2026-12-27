@@ -305,6 +305,17 @@ export interface IdentityFacade {
   ): Promise<Result<string | null, AccessDenied>>;
 
   /**
+   * The name on a customer account, for the `system` caller only (tax 3.1: the invoice of an order
+   * big enough that the law asks who bought). `null` when the account is not a customer account of the
+   * Market or has no name. Personal data: the caller seals it into the invoice and never logs it. A
+   * fault throws, so that a job tries again.
+   */
+  customerNameOf(
+    context: CallContext,
+    accountId: Id<'Account'>,
+  ): Promise<Result<string | null, AccessDenied>>;
+
+  /**
    * The addresses of the Offer review queue backlog mail (slice 8b), for the `system` caller
    * only: admins of the context's Market who hold `catalog.product.approve`, are active, have a
    * verified email and an active second factor; at most 50, by account id. `access.unavailable`
@@ -579,6 +590,17 @@ export interface IdentityFacade {
   >;
 
   /**
+   * Whether this admin account has held a platform role, any of them, for
+   * {@link SECOND_ADMIN_WAIT_HOURS} hours: who asks for something that another admin approves. For an
+   * admin asking about a decision of their own. `access.unavailable` when it cannot be read: the
+   * caller then refuses.
+   */
+  adminAccountSettled(
+    context: CallContext,
+    accountId: Id<'Account'>,
+  ): Promise<Result<boolean, AccessDenied | { readonly code: 'access.unavailable' }>>;
+
+  /**
    * Ends every session of the calling customer's own account except the one making the call
    * (customers account deletion: the request keeps only the session that asked, so it can cancel).
    * Rule `own-resources`, customers only; answers how many sessions were ended. The caller's
@@ -786,13 +808,18 @@ export interface IdentityFacade {
    * the account with its credential, sessions and links. Rule `system`; a non-customer id is
    * refused `access.denied`. Safe to call twice: a customer already gone answers `already-erased`.
    * `requestId` is the customers deletion request that asked for it; the audit row records it.
-   * Not exposed over HTTP.
+   * `access.unavailable`: nothing was erased, try again. Not exposed over HTTP.
    */
   eraseCustomerAccount(
     context: CallContext,
     accountId: Id<'Account'>,
     requestId: Id<'AccountDeletionRequest'>,
-  ): Promise<Result<{ readonly code: 'erased' | 'already-erased' }, AccessDenied>>;
+  ): Promise<
+    Result<
+      { readonly code: 'erased' | 'already-erased' },
+      AccessDenied | { readonly code: 'access.unavailable' }
+    >
+  >;
 
   /**
    * The buyer sign-in providers the server is set up for in the Market (keys, redirect URI and a

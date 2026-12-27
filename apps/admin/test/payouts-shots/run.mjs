@@ -41,8 +41,15 @@ const ALL = [
   'detail',
   'filters-open',
   'chips',
+  'short',
+  'unreadable',
+  'late',
+  'late-account',
+  'late-credit',
+  'history',
+  'history-expired',
 ];
-// ONLY=filters-open,chips retakes just those states; WIDTHS=1280,375 just those widths.
+// ONLY=filters-open,chips,short,unreadable retakes just those states; WIDTHS=1280,375 just those widths.
 const only = process.env.ONLY ? process.env.ONLY.split(',') : ALL.slice(0, 7);
 const widths = process.env.WIDTHS ? process.env.WIDTHS.split(',').map(Number) : [1280, 768, 375];
 /** Sets one condition in the open filter panel, adding a row after the ones already there. */
@@ -60,7 +67,9 @@ for (const scheme of ['light', 'dark']) {
         deviceScaleFactor: 2,
       });
       const page = await ctx.newPage();
-      await page.goto(`http://127.0.0.1:${port}/${name === 'detail' ? '?detail' : ''}`);
+      await page.goto(
+        `http://127.0.0.1:${port}/${/^(detail|late|history|short|unreadable)/.test(name) ? `?${name}` : ''}`,
+      );
       await page.evaluate(
         (s) => globalThis.document.documentElement.setAttribute('data-theme', s),
         scheme,
@@ -76,7 +85,7 @@ for (const scheme of ['light', 'dark']) {
           { 'approve-blocked': '00000101', 'approve-parts': '00000106' }[name] ?? '00000100';
         await page.getByRole('button', { name: new RegExp(`^Actions for payout ${ref}`) }).click();
         await page.getByRole('menuitem', { name: 'Approve…' }).click();
-        await page.getByRole('dialog').getByText('Payout account', { exact: true }).waitFor();
+        await page.getByRole('dialog').getByText('Seller account', { exact: true }).waitFor();
         if (name === 'approve-parts') {
           await page.getByLabel('What did you check?').selectOption('order-checked');
           await page.getByLabel(`Type ${ref} to confirm`).fill(ref);

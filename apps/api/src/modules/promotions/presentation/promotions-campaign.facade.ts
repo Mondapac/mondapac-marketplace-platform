@@ -1,6 +1,7 @@
 import type { CallContext } from '@mondapac/shared-kernel';
 import type { CampaignPlatformSpendQuery } from '../application/use-cases/campaign-platform-spend.use-case';
 import type { DescribeCampaignOffers } from '../application/use-cases/describe-campaign-offers.use-case';
+import type { ReadOrderPaymentFees } from '../application/use-cases/read-order-payment-fees.use-case';
 import type { StopCampaignOffers } from '../application/use-cases/stop-campaign-offers.use-case';
 import type { PromotionsCampaignFacade } from '../contracts';
 
@@ -10,6 +11,7 @@ export class PromotionsCampaignFacadeImplementation implements PromotionsCampaig
     private readonly describe: DescribeCampaignOffers,
     private readonly spend: CampaignPlatformSpendQuery,
     private readonly stop: StopCampaignOffers,
+    private readonly fees: ReadOrderPaymentFees,
   ) {}
 
   offersOf(context: CallContext, request: Parameters<PromotionsCampaignFacade['offersOf']>[1]) {
@@ -28,5 +30,9 @@ export class PromotionsCampaignFacadeImplementation implements PromotionsCampaig
     request: Parameters<PromotionsCampaignFacade['stopForBudget']>[1],
   ) {
     return this.stop.execute(context, request);
+  }
+
+  orderPaymentFees(context: CallContext) {
+    return this.fees.execute(context);
   }
 }

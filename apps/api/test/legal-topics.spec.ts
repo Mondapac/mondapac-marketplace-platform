@@ -5,6 +5,7 @@ import {
   ADVISER_TOPICS,
   type AdviserTopic,
 } from '../src/modules/tax/contracts/adviser-topics.contract';
+import { TOPICS_ON_HOLD } from '../src/modules/tax/domain/adviser-topic';
 import { LEGAL_TOPICS } from '../src/platform/market-config/legal-topics';
 import { PLATFORM_TENANT_ID } from '../src/platform/market-context/tenant';
 import { FakeUnitOfWork } from './support/pricing-fakes';
@@ -31,14 +32,17 @@ describe.each(TEST_MARKETS)('the legal topics in market %s', (market) => {
     down = false;
   });
 
-  it.each(LEGAL_TOPICS)('opens %s by its own answer only', async (topic) => {
-    expect(ADVISER_TOPICS).toContain(topic);
-    expect(await gate.isOpen(context, topic)).toBe(false);
-    confirmed = new Set(ADVISER_TOPICS.filter((other) => other !== topic));
-    expect(await gate.isOpen(context, topic)).toBe(false);
-    confirmed = new Set([topic]);
-    expect(await gate.isOpen(context, topic)).toBe(true);
-  });
+  it.each(LEGAL_TOPICS)(
+    'opens %s by its own answer only, and not while it is on hold',
+    async (topic) => {
+      expect(ADVISER_TOPICS).toContain(topic);
+      expect(await gate.isOpen(context, topic)).toBe(false);
+      confirmed = new Set(ADVISER_TOPICS.filter((other) => other !== topic));
+      expect(await gate.isOpen(context, topic)).toBe(false);
+      confirmed = new Set([topic]);
+      expect(await gate.isOpen(context, topic)).toBe(!TOPICS_ON_HOLD.has(topic));
+    },
+  );
 
   it('is closed when the answers cannot be read', async () => {
     confirmed = new Set(ADVISER_TOPICS);

@@ -50,6 +50,7 @@ export async function sendSupportMessage(
     to: to.value,
     from: deps.policy.mailSender(context.market),
     marketId: context.market.marketId,
+    whenBlocked: 'fail',
   });
   return ok({ sent: true });
 }

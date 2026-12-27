@@ -159,7 +159,12 @@ export class SellerAccountSummaries extends UseCase<
             reapplyLimitReached:
               limit === null
                 ? null
-                : SellerAccess.reapplyLimitReached(record.state, record.reapplyCount, limit),
+                : SellerAccess.reapplyLimitReached(
+                    record.state,
+                    record.reapplyCount,
+                    limit,
+                    record.extraReapply,
+                  ),
             owner:
               record.owner === null
                 ? null

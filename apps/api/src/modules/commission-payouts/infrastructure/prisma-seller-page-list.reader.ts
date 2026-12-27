@@ -23,8 +23,8 @@ const range = (from: Temporal.Instant | null, to: Temporal.Instant | null) =>
         ...(to === null ? {} : { lt: toDate(to) }),
       };
 
-/** The WHERE of a ledger filter: the Market's rows of the one seller only. */
-function ledgerWhere(market: MarketContext, filter: LedgerListFilter) {
+/** The parts of a ledger filter that do not depend on whose rows it lists. */
+export function ledgerConditions(filter: Omit<LedgerListFilter, 'sellerId'>) {
   const and: object[] = [];
   if (filter.kinds !== null) and.push({ kind: { in: [...filter.kinds] } });
   if (filter.reference !== null) {
@@ -32,8 +32,6 @@ function ledgerWhere(market: MarketContext, filter: LedgerListFilter) {
   }
   const recordedAt = range(filter.from, filter.to);
   return {
-    marketId: market.marketId,
-    sellerId: filter.sellerId,
     ...(recordedAt === undefined ? {} : { recordedAt }),
     ...(filter.minAmount === null && filter.maxAmount === null
       ? {}
@@ -47,7 +45,29 @@ function ledgerWhere(market: MarketContext, filter: LedgerListFilter) {
   };
 }
 
-function ledgerOrder(sort: LedgerSort) {
+/** The WHERE of a ledger filter: the Market's rows of the one seller only. */
+const ledgerWhere = (market: MarketContext, filter: LedgerListFilter) => ({
+  marketId: market.marketId,
+  sellerId: filter.sellerId,
+  ...ledgerConditions(filter),
+});
+
+/** The rows after a cursor, newest recorded first. */
+export const afterLedgerCursor = (after: LedgerListCursor): object[] => [
+  // The plain bound lets the index start at the cursor; the OR keeps the tie order.
+  // The cursor carries whole milliseconds (a JS Date); the columns are
+  // timestamptz(6), so the equality holds only because every writer stores whole
+  // milliseconds. A writer with microseconds would make the walk skip or repeat a row.
+  { recordedAt: { lte: toDate(after.recordedAt) } },
+  {
+    OR: [
+      { recordedAt: { lt: toDate(after.recordedAt) } },
+      { recordedAt: toDate(after.recordedAt), id: { lt: after.entryId } },
+    ],
+  },
+];
+
+export function ledgerOrder(sort: LedgerSort) {
   const tie = { id: sort.direction };
   switch (sort.key) {
     case 'occurred':
@@ -121,26 +141,7 @@ export class PrismaSellerPageListReader implements SellerPageListReader {
   ) {
     const base = ledgerWhere(market, filter);
     const rows = await this.prisma.tx(market).commissionPayoutsLedgerEntry.findMany({
-      where:
-        after === null
-          ? base
-          : {
-              ...base,
-              AND: [
-                ...base.AND,
-                // The plain bound lets the index start at the cursor; the OR keeps the tie order.
-                // The cursor carries whole milliseconds (a JS Date); the columns are
-                // timestamptz(6), so the equality holds only because every writer stores whole
-                // milliseconds. A writer with microseconds would make the walk skip or repeat a row.
-                { recordedAt: { lte: toDate(after.recordedAt) } },
-                {
-                  OR: [
-                    { recordedAt: { lt: toDate(after.recordedAt) } },
-                    { recordedAt: toDate(after.recordedAt), id: { lt: after.entryId } },
-                  ],
-                },
-              ],
-            },
+      where: after === null ? base : { ...base, AND: [...base.AND, ...afterLedgerCursor(after)] },
       orderBy: ledgerOrder(sort),
       skip: offset,
       take: limit,

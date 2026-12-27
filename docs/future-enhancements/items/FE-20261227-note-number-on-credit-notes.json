@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261227-note-number-on-credit-notes",
+  "area": "admin",
+  "title": "Show the number of the refund document in the lists",
+  "desc": "Sales > Invoices shows the invoice number of an order, and its Credit notes tab lists every refund without the number of its adjustment or refund note (ADJ-000001, tax PR 3.2). Add a column with a link to the order's invoices, and put it in the export.",
+  "src": "tax PR 3.2",
+  "date": "2026-12-27",
+  "trig": "After invoices are switched on",
+  "prio": "پایین",
+  "status": "موکول"
+}

@@ -7,7 +7,10 @@ import {
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
 import { ConfigPaymentsPolicy } from '../../src/modules/payments/infrastructure/config-payments-policy';
-import { StripeWebhookSignature } from '../../src/modules/payments/infrastructure/stripe-webhook-signature';
+import {
+  fixedSigningSecrets,
+  StripeWebhookSignature,
+} from '../../src/modules/payments/infrastructure/stripe-webhook-signature';
 import type { PaymentsDependencies } from '../../src/modules/payments/application/payments-dependencies';
 import type { PaymentsPolicy } from '../../src/modules/payments/application/ports/payments-policy';
 import type { TransferSnapshot } from '../../src/modules/payments/application/ports/transfer-gateway';
@@ -17,6 +20,7 @@ import { InstructTransfer } from '../../src/modules/payments/application/use-cas
 import { ReceiveStripeEvent } from '../../src/modules/payments/application/use-cases/receive-stripe-event.use-case';
 import { ResolveTransfers } from '../../src/modules/payments/application/use-cases/resolve-transfers.use-case';
 import { TransferByKeyQuery } from '../../src/modules/payments/application/use-cases/transfer-by-key.use-case';
+import { TransferOfQuery } from '../../src/modules/payments/application/use-cases/transfer-of.use-case';
 import type { AccountSnapshot } from '../../src/modules/payments/domain/connected-account';
 import { createUseCaseGate } from '../../src/platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../src/platform/market-config/market-config';
@@ -136,7 +140,10 @@ export function buildTransferHarness(
   const deps: PaymentsDependencies = {
     unitOfWork: units,
     inbox,
-    signature: new StripeWebhookSignature({ [code]: TEST_WEBHOOK_SECRET }, clock),
+    signature: new StripeWebhookSignature(
+      fixedSigningSecrets({ [code]: TEST_WEBHOOK_SECRET }),
+      clock,
+    ),
     reader: new FakeIntentReader(),
     disputeReader: new FakeDisputeReader(),
     disputes: new MemoryDisputeStore(),
@@ -159,6 +166,7 @@ export function buildTransferHarness(
   const useCases = {
     instruct: new InstructTransfer(gate, deps),
     byKey: new TransferByKeyQuery(gate, deps),
+    transferOf: new TransferOfQuery(gate, deps),
     abandon: new AbandonTransfer(gate, deps),
     resolve: new ResolveTransfers(gate, deps),
     apply: new ApplyStripeEvents(gate, deps),

@@ -189,6 +189,11 @@ export interface OwnPromotionSample {
   readonly buyerPays: bigint;
   readonly commissionRateBps: number;
   readonly commission: bigint;
+  /** The tax rate on the commission in force now; null: none. */
+  readonly commissionTaxRateBps: number | null;
+  /** True when that tax is inside the rate, not added to it. False without a tax. */
+  readonly commissionTaxIncluded: boolean;
+  readonly commissionTax: bigint;
   /** What the ledger would credit the seller (the tax it owes included). */
   readonly sellerReceives: bigint;
   /** The commission is worked out on a general tax rate, not on a product's own. */
@@ -315,6 +320,9 @@ export async function sampleOwnSale(
   let commission = 0n;
   let sellerReceives = 0n;
   let commissionRateBps = 0;
+  let commissionTaxRateBps: number | null = null;
+  let commissionTaxIncluded = false;
+  let commissionTax = 0n;
   for (const line of cart) {
     const gross = line.unitPrice * BigInt(line.quantity);
     goods += gross;
@@ -329,6 +337,9 @@ export async function sampleOwnSale(
     commission += own.commission;
     sellerReceives += own.sellerReceives;
     commissionRateBps = own.rateBps;
+    commissionTaxRateBps = own.commissionTaxRateBps;
+    commissionTaxIncluded = own.commissionTaxIncluded;
+    commissionTax += own.commissionTax;
   }
   const discount = sale.value.totals.goodsDiscount;
   return ok({
@@ -338,6 +349,9 @@ export async function sampleOwnSale(
     buyerPays: goods - discount,
     commissionRateBps,
     commission,
+    commissionTaxRateBps,
+    commissionTaxIncluded,
+    commissionTax,
     sellerReceives,
     taxRateEstimated: tax.estimated,
     approval,

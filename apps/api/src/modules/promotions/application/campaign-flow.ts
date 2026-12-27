@@ -189,10 +189,15 @@ export interface SellerPayoutPreviewView {
   /** The price less the seller-funded part, less the line's tax when prices include tax. */
   readonly commissionBase: bigint;
   readonly commission: bigint;
-  /** `commissionBase − commission`: before delivery and before tax. */
+  /** The tax rate on the commission in force now; null: none. */
+  readonly commissionTaxRateBps: number | null;
+  /** True when that tax is inside the rate, not added to it. False without a tax. */
+  readonly commissionTaxIncluded: boolean;
+  readonly commissionTax: bigint;
+  /** `commissionBase − commission − its tax`: before delivery and before tax. */
   readonly sellerGets: bigint;
   /**
-   * The price less the seller-funded part, less the commission: what the ledger credits the seller
+   * The price less the seller-funded part, less the commission and its tax: what the ledger credits the seller
    * for the sale, before delivery (it includes the tax the seller owes when prices include tax).
    */
   readonly sellerReceives: bigint;
@@ -395,7 +400,7 @@ export async function previewSellerPayout(
   let wasPrice: { readonly eligible: boolean } | null = null;
   if (unit !== null) {
     // The product is not named here, so every sale of the seller counts: never a yes too many.
-    const [eligible = false] = await soldLongEnoughAt(deps, context, settings, [
+    const [eligible = false] = await soldLongEnoughAt(deps, context, [
       {
         unit: { ...unit, sellerId: seller.sellerId, productId: null },
         price: { amount: price.value, currency: settings.currency },
@@ -416,7 +421,10 @@ export async function previewSellerPayout(
     taxRateEstimated: tax.estimated,
     commissionBase: commission.commissionBase,
     commission: commission.commission,
-    sellerGets: commission.commissionBase - commission.commission,
+    commissionTaxRateBps: commission.commissionTaxRateBps,
+    commissionTaxIncluded: commission.commissionTaxIncluded,
+    commissionTax: commission.commissionTax,
+    sellerGets: commission.commissionBase - commission.commission - commission.commissionTax,
     sellerReceives: commission.sellerReceives,
     sellerReceivesWithout: gross.sellerReceives,
     wasPrice,

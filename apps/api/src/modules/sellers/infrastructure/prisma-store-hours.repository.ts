@@ -8,6 +8,7 @@ import type {
   StoreHoursStamp,
   StoreHoursRepository,
 } from '../application/ports/store-hours.repository';
+import type { StoreBreakHistory } from '../domain/selling-spans';
 import type { StoreHours } from '../domain/store-hours';
 import type { SpecialDay, WeeklyPeriod } from '../domain/store-schedule';
 import type { PastPause } from '../domain/store-pauses';
@@ -18,6 +19,11 @@ const MAX_IDS = 100;
 const READ_ATTEMPTS = 3;
 /** The longest pause any Market can allow (the setting's upper bound). */
 const LONGEST_PAUSE_HOURS = 7 * 24;
+/**
+ * The most pauses and closings since a date that are loaded of one store. Buyers' pages ask for them,
+ * and a seller can write them at will.
+ */
+export const MAX_STORE_BREAKS = 200;
 
 /** A `date` column as Prisma reads and writes it: that date at midnight UTC. */
 const toColumn = (date: Temporal.PlainDate): Date => new Date(`${date.toString()}T00:00:00Z`);
@@ -229,6 +235,88 @@ export class PrismaStoreHoursRepository implements StoreHoursRepository {
     }));
   }
 
+  async breaksSince(
+    market: MarketContext,
+    sellerIds: readonly Id<'Seller'>[],
+    from: Temporal.Instant,
+  ): Promise<ReadonlyMap<Id<'Seller'>, StoreBreakHistory | 'too-many'>> {
+    if (sellerIds.length === 0) return new Map();
+    if (sellerIds.length > MAX_IDS) throw new RangeError('storeHours.breaksSince: at most 100 ids');
+    const tx = this.prisma.tx(market);
+    // The date before the one in UTC is reached by no zone after `from`.
+    const firstDate = toColumn(from.toZonedDateTimeISO('UTC').toPlainDate().subtract({ days: 1 }));
+    const own = { marketId: market.marketId, sellerId: { in: [...sellerIds] } };
+    const stopping = {
+      ...own,
+      AND: [
+        { OR: [{ endedAt: null }, { endedAt: { gt: toDate(from) } }] },
+        {
+          OR: [
+            // Each kind with the bound its index can use.
+            {
+              kind: 'paused',
+              createdAt: { gt: toDate(from.subtract({ hours: LONGEST_PAUSE_HOURS })) },
+              until: { gt: toDate(from) },
+            },
+            { kind: 'closed', lastDate: { gte: firstDate } },
+          ],
+        },
+      ],
+    };
+    const busy = (
+      await tx.sellersStoreStatusPeriod.groupBy({
+        by: ['sellerId'],
+        where: stopping,
+        having: { id: { _count: { gt: MAX_STORE_BREAKS } } },
+      })
+    ).map(({ sellerId }) => sellerId as Id<'Seller'>);
+    const periods = await tx.sellersStoreStatusPeriod.findMany({
+      where: { ...stopping, NOT: { sellerId: { in: busy } } },
+      select: {
+        sellerId: true,
+        kind: true,
+        startsAt: true,
+        until: true,
+        firstDate: true,
+        lastDate: true,
+        endedAt: true,
+      },
+    });
+    // One row a date at most, so the window bounds them.
+    const days = await tx.sellersStoreSpecialDay.findMany({
+      where: { ...own, closed: true, localDate: { gte: firstDate } },
+      select: { sellerId: true, localDate: true },
+    });
+    const found = new Map<Id<'Seller'>, StoreBreakHistory | 'too-many'>();
+    for (const sellerId of new Set([...periods, ...days].map((row) => row.sellerId))) {
+      const mine = periods.filter((row) => row.sellerId === sellerId);
+      const endedAt = (row: { readonly endedAt: Date | null }) =>
+        row.endedAt === null ? null : toInstant(row.endedAt);
+      found.set(sellerId as Id<'Seller'>, {
+        pauses: mine
+          .filter(({ kind }) => kind === 'paused')
+          .map((row) => ({
+            startsAt: toInstant(row.startsAt!),
+            until: toInstant(row.until!),
+            endedAt: endedAt(row),
+          })),
+        closings: mine
+          .filter(({ kind }) => kind === 'closed')
+          .map((row) => ({
+            firstDate: fromColumn(row.firstDate!),
+            lastDate: fromColumn(row.lastDate!),
+            startsAt: row.startsAt === null ? null : toInstant(row.startsAt),
+            endedAt: endedAt(row),
+          })),
+        closedDates: days
+          .filter((row) => row.sellerId === sellerId)
+          .map(({ localDate }) => fromColumn(localDate)),
+      });
+    }
+    for (const sellerId of busy) found.set(sellerId, 'too-many');
+    return found;
+  }
+
   async claim(
     market: MarketContext,
     sellerId: Id<'Seller'>,
@@ -247,12 +335,18 @@ export class PrismaStoreHoursRepository implements StoreHoursRepository {
     return count === 1;
   }
 
-  async replace(market: MarketContext, sellerId: Id<'Seller'>, hours: StoreHours): Promise<void> {
+  async replace(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    hours: StoreHours,
+    from: Temporal.PlainDate,
+  ): Promise<void> {
     const tx = this.prisma.tx(market);
     const key = { marketId: market.marketId, sellerId };
     const own = { ...key, tenantId: market.tenantId };
-    await tx.sellersStoreSpecialDayPeriod.deleteMany({ where: key });
-    await tx.sellersStoreSpecialDay.deleteMany({ where: key });
+    const upcoming = { ...key, localDate: { gte: toColumn(from) } };
+    await tx.sellersStoreSpecialDayPeriod.deleteMany({ where: upcoming });
+    await tx.sellersStoreSpecialDay.deleteMany({ where: upcoming });
     await tx.sellersStoreHoursPeriod.deleteMany({ where: key });
     const periods = (hours.week ?? []).map(({ startDay, startMinute, lengthMinutes }) => ({
       ...own,

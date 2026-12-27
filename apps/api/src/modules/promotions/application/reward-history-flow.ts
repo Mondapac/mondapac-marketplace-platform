@@ -42,6 +42,7 @@ const KIND_OF: Readonly<Record<CreditMovementKind, RewardEventKind>> = {
   returned: 'credit-returned',
   expired: 'credit-expired',
   'taken-back': 'credit-taken-back',
+  settled: 'credit-settled',
 };
 
 /**

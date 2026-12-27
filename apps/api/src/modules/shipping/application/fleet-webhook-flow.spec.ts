@@ -23,6 +23,7 @@ import type { ShippingDependencies } from './shipping-dependencies';
 import { PollFleetStatus } from './use-cases/poll-fleet-status.use-case';
 import { ReceiveFakeTestWebhook } from './use-cases/receive-fake-test-webhook.use-case';
 import { ReceiveUberWebhook } from './use-cases/receive-uber-webhook.use-case';
+import { fixedWebhookSecrets } from '../infrastructure/courier-keys';
 
 // Uber Direct's signed status webhook and the status poll of Zoom2u and Australia Post, in memory
 // on both Market fixtures. The fleets are scripted; the signature is the real HMAC check.
@@ -158,8 +159,10 @@ describe.each(TEST_MARKETS)('fleet status flows in market %s', (code) => {
       },
       bookings,
       fleets: new ListRegistry([uber, zoom, auspost, fake]),
-      uberWebhookSignature: new UberWebhookSignature({ [code]: SECRET }),
-      fakeTestWebhookSignature: new UberWebhookSignature({ [code]: FAKE_SECRET }),
+      uberWebhookSignature: new UberWebhookSignature(fixedWebhookSecrets({ [code]: SECRET })),
+      fakeTestWebhookSignature: new UberWebhookSignature(
+        fixedWebhookSecrets({ [code]: FAKE_SECRET }),
+      ),
     } as unknown as ShippingDependencies;
   });
 
@@ -239,7 +242,7 @@ describe.each(TEST_MARKETS)('fleet status flows in market %s', (code) => {
     });
 
     it('is not found, as when the fleet is off, without a signing secret for the Market', async () => {
-      deps = { ...deps, uberWebhookSignature: new UberWebhookSignature({}) };
+      deps = { ...deps, uberWebhookSignature: new UberWebhookSignature(fixedWebhookSecrets({})) };
       expect(await receive(bodyOf('delivered'))).toEqual(err({ code: 'shipping.fleet-off' }));
       expect(await receive(bodyOf('delivered'), 'garbage')).toEqual(
         err({ code: 'shipping.fleet-off' }),
@@ -335,7 +338,10 @@ describe.each(TEST_MARKETS)('fleet status flows in market %s', (code) => {
       fake.on = false;
       expect(await receiveFake(body, 'garbage')).toEqual(err({ code: 'shipping.fleet-off' }));
       fake.on = true;
-      deps = { ...deps, fakeTestWebhookSignature: new UberWebhookSignature({}) };
+      deps = {
+        ...deps,
+        fakeTestWebhookSignature: new UberWebhookSignature(fixedWebhookSecrets({})),
+      };
       expect(await receiveFake(body)).toEqual(err({ code: 'shipping.fleet-off' }));
       expect(written).toHaveLength(0);
     });

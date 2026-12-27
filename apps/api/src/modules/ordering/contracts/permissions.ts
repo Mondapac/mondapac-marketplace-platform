@@ -114,6 +114,20 @@ export const ORDERING_REFUND_LIMITS_MANAGE = definePermission('ordering', {
   protected: true,
 });
 
+/** See how long a new order waits for its card payment. Protected: no default role lists it. */
+export const ORDERING_PAYMENT_WINDOW_VIEW = definePermission('ordering', {
+  key: 'ordering.payment-window.view',
+  scope: 'platform',
+  protected: true,
+});
+
+/** Change how long a new order waits for its card payment. Protected, with a two-step code. */
+export const ORDERING_PAYMENT_WINDOW_MANAGE = definePermission('ordering', {
+  key: 'ordering.payment-window.manage',
+  scope: 'platform',
+  protected: true,
+});
+
 /**
  * See the Market's ship-to retention setting (owner decision 2026-11-15): whether, and after how
  * many months, the sealed delivery address of a settled order is deleted.
@@ -175,6 +189,8 @@ export const ORDERING_PERMISSIONS = declarePermissions('ordering', [
   ORDERING_ORDER_REFUND,
   ORDERING_SAVED_FILTER_SHARE,
   ORDERING_ORDER_VIEW,
+  ORDERING_PAYMENT_WINDOW_MANAGE,
+  ORDERING_PAYMENT_WINDOW_VIEW,
   ORDERING_REFUND_LIMITS_MANAGE,
   ORDERING_REFUND_LIMITS_VIEW,
   ORDERING_SELLER_ORDER_CONFIRM_PICKUP,

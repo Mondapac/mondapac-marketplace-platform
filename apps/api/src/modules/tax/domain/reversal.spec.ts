@@ -3,10 +3,10 @@ import { cumulativeShare, unitShares } from './reversal';
 describe('unitShares', () => {
   it('splits a line tax evenly, the remainder to the earlier units', () => {
     // 100 over 3 units: 34, 33, 33.
-    expect(unitShares(100n, 3, 0, 1)).toBe(34n);
-    expect(unitShares(100n, 3, 1, 1)).toBe(33n);
-    expect(unitShares(100n, 3, 2, 1)).toBe(33n);
-    expect(unitShares(100n, 3, 0, 2)).toBe(67n);
+    expect(unitShares(100n, 3, 0, 1, null)).toBe(34n);
+    expect(unitShares(100n, 3, 1, 1, null)).toBe(33n);
+    expect(unitShares(100n, 3, 2, 1, null)).toBe(33n);
+    expect(unitShares(100n, 3, 0, 2, null)).toBe(67n);
   });
 
   it('reverses exactly the line tax whatever the parts', () => {
@@ -17,11 +17,46 @@ describe('unitShares', () => {
         for (const part of [1, 2, 3, 5, 99]) {
           const units = Math.min(part, quantity - at);
           if (units === 0) break;
-          sum += unitShares(tax, quantity, at, units);
+          sum += unitShares(tax, quantity, at, units, null);
           at += units;
         }
-        sum += at < quantity ? unitShares(tax, quantity, at, quantity - at) : 0n;
+        sum += at < quantity ? unitShares(tax, quantity, at, quantity - at, null) : 0n;
         expect(sum).toBe(tax);
+      }
+    }
+  });
+});
+
+describe('unitShares of a price that holds the tax', () => {
+  const eachUnit = (tax: bigint, quantity: number, paid: bigint | null) =>
+    Array.from({ length: quantity }, (_, at) => unitShares(tax, quantity, at, 1, paid));
+
+  it('moves the tax a unit has no money for on to the next units', () => {
+    // Three units, 4 cents paid (1, 1, 2), 4 cents of tax: not 2 on a unit that holds 1.
+    expect(eachUnit(4n, 3, null)).toEqual([2n, 1n, 1n]);
+    expect(eachUnit(4n, 3, 4n)).toEqual([1n, 1n, 2n]);
+    // Ten units of 4 cents at 80 % off, tax inside the 40 cents before it: the first units keep it.
+    expect(eachUnit(4n, 10, 8n)).toEqual([0n, 1n, 1n, 1n, 1n, 0n, 0n, 0n, 0n, 0n]);
+    // Enough money in every unit: as without it.
+    expect(eachUnit(100n, 3, 1100n)).toEqual([34n, 33n, 33n]);
+  });
+
+  it('never gives a part more tax than money, and all of it back in the end', () => {
+    for (let quantity = 1; quantity <= 12; quantity += 1) {
+      for (let paid = 0n; paid <= 30n; paid += 1n) {
+        const moneyOf = (count: number) => (paid * BigInt(count)) / BigInt(quantity);
+        for (let tax = 0n; tax <= paid; tax += 1n) {
+          let whole = 0n;
+          eachUnit(tax, quantity, paid).forEach((share, at) => {
+            // One unit at a time covers every part: a part is the sum of its units.
+            if (share < 0n || share > moneyOf(at + 1) - moneyOf(at)) {
+              throw new Error(`${tax} in ${paid} over ${quantity}, unit ${at}: ${share}`);
+            }
+            whole += share;
+            expect(unitShares(tax, quantity, 0, at + 1, paid)).toBe(whole);
+          });
+          expect(whole).toBe(tax);
+        }
       }
     }
   });

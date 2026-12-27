@@ -132,6 +132,8 @@ const descriptors: FormDescriptors = {
     labelKey: 'sellers.business-identifier.abn',
     required: true,
     maxLength: 20,
+    // `names`: the Market shows the registered name (sign-up 2.2).
+    showsRegisteredName: query.has('names'),
   },
 };
 const documents = {

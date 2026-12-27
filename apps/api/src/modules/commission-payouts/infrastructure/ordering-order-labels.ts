@@ -8,7 +8,13 @@ import type {
   SellerOrderLabel,
 } from '../application/ports/order-labels';
 
-/** {@link OrderLabels} on ordering's order labels, under the admin's own context. */
+const isSeller = (context: CallContext): boolean =>
+  context.actor.kind === 'authenticated' && context.actor.population === 'seller';
+
+/**
+ * {@link OrderLabels} on ordering's order labels, under the reader's own context: an admin asks for
+ * any order of the Market, a seller for its own parts only (ordering checks both again).
+ */
 export class OrderingOrderLabels implements OrderLabels {
   readonly #logger = new Logger('CommissionPayoutsOrderLabels');
 
@@ -25,10 +31,13 @@ export class OrderingOrderLabels implements OrderLabels {
     try {
       const most = Math.max(orderIds.length, sellerOrderIds.length);
       for (let at = 0; at < most; at += MAX_ORDER_LABELS) {
-        const answer = await this.ordering.orderLabels(context, {
-          orderIds: orderIds.slice(at, at + MAX_ORDER_LABELS),
-          sellerOrderIds: sellerOrderIds.slice(at, at + MAX_ORDER_LABELS),
-        });
+        const part = sellerOrderIds.slice(at, at + MAX_ORDER_LABELS);
+        const answer = isSeller(context)
+          ? await this.ordering.ownOrderLabels(context, { sellerOrderIds: part })
+          : await this.ordering.orderLabels(context, {
+              orderIds: orderIds.slice(at, at + MAX_ORDER_LABELS),
+              sellerOrderIds: part,
+            });
         if (!answer.ok) {
           // No key: the ids are shown. Anything else is a fault someone should see.
           if (answer.error.code !== 'access.denied') this.#warn(context, answer.error.code);
@@ -44,7 +53,9 @@ export class OrderingOrderLabels implements OrderLabels {
   }
 
   async orderOf(context: CallContext, reference: string): Promise<OrderOfReference> {
-    const answer = await this.ordering.orderOfReference(context, { reference });
+    const answer = isSeller(context)
+      ? await this.ordering.ownOrderOfReference(context, { reference })
+      : await this.ordering.orderOfReference(context, { reference });
     if (answer.ok) {
       const orderId: Id<'Order'> | null = answer.value;
       return orderId === null ? { kind: 'unknown' } : { kind: 'found', orderId };
@@ -52,7 +63,7 @@ export class OrderingOrderLabels implements OrderLabels {
     const { code } = answer.error;
     if (code === 'access.denied') return { kind: 'not-allowed' };
     if (code === 'validation.failed') return { kind: 'not-reference' };
-    // The check itself could not be made: a fault, not the admin's text.
+    // The check itself could not be made: a fault, not the typed text.
     throw new Error(`commission-payouts.order-labels: ${code}`);
   }
 

@@ -15,7 +15,7 @@ import { inMemoryAiUsage } from '../support/in-memory-ai-usage';
 import { FakeUnitOfWork } from '../support/pricing-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../support/test-config';
 import { AnthropicMessagesProvider } from '../../src/platform/ai/anthropic-messages.provider';
-import { ModelGateway } from '../../src/platform/ai/model-gateway';
+import { serverModelGateway } from '../support/server-connections';
 import { checkedInCatalogue } from '../../src/platform/ai/catalogue';
 import type { RouteKind } from '../../src/platform/ai/catalogue/route-catalogue';
 import { EvaluationResults } from '../../src/platform/ai/evaluations/evaluation-results';
@@ -536,7 +536,7 @@ describe(`buyer assistant real-model evaluation (${EVALUATION_VERSION})`, () => 
   const registry = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
   const gate = createUseCaseGate(registry, { check: () => Promise.resolve({ allowed: true }) });
   const catalogue = checkedInCatalogue();
-  const gateway = new ModelGateway(config, new AnthropicMessagesProvider());
+  const gateway = serverModelGateway(config, new AnthropicMessagesProvider());
   // The real gateway path, with the buyer chat registered; no seller-scoped capability runs here.
   const capabilities = new CapabilityRegistry();
   capabilities.register('assistant', ASSISTANT_AI_CAPABILITIES);

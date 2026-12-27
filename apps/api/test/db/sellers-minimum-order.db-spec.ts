@@ -15,7 +15,7 @@ import { StoreSettingsSaveMinimumOrder } from '../../src/modules/sellers/applica
 import { SELLERS_AUDIT_ACTIONS } from '../../src/modules/sellers/domain/audit';
 import { SellerFile } from '../../src/modules/sellers/domain/seller-file';
 import { HmacRateCounterKeys } from '../../src/modules/sellers/infrastructure/hmac-rate-counter-keys';
-import { MarketConfigMinimumOrderPolicy } from '../../src/modules/sellers/infrastructure/market-config-minimum-order-policy';
+import { minimumOrderPolicyOf } from '../support/dated-limits-fake';
 import { PrismaSellerFileRepository } from '../../src/modules/sellers/infrastructure/prisma-seller-file.repository';
 import { PrismaStoreProfileRepository } from '../../src/modules/sellers/infrastructure/prisma-store-profile.repository';
 import { PrismaAdminStoreNamesReader } from '../../src/modules/sellers/infrastructure/prisma-admin-store-names.reader';
@@ -27,6 +27,7 @@ import {
 import type { AuditWriter } from '../../src/platform/audit/audit-writer';
 import { createUseCaseGate } from '../../src/platform/authz/use-case-gate';
 import { NO_PERMISSION_KEYS } from '../../src/platform/events/outbox-writer';
+import { PrismaApprovedSellersReader } from '../../src/modules/sellers/infrastructure/prisma-approved-sellers.reader';
 import { PersistenceModule } from '../../src/platform/persistence/persistence.module';
 import { loadMarketConfigs } from '../../src/platform/market-config/market-config';
 import { MarketRegistry } from '../../src/platform/market-config/market-registry';
@@ -49,7 +50,7 @@ import { ownerTestDatabaseUrl, testDatabaseUrl } from './test-database';
 
 const T0 = Temporal.Instant.from('2026-10-15T01:00:00Z');
 const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
-const policy = new MarketConfigMinimumOrderPolicy(markets);
+const policy = minimumOrderPolicyOf(markets);
 const ACCOUNT = '01928a3c-0000-7000-8000-0000000000a1' as Id<'Account'>;
 
 beforeAll(() => {
@@ -363,6 +364,17 @@ describe.each(TEST_MARKETS)('the seller minimum order in market %s', (code) => {
     expect(names.has(draft)).toBe(false);
     expect(names.has(foreign)).toBe(false);
     expect((await inUnit(() => profiles.listApprovedStoreNames(market, 1))).size).toBe(1);
+
+    // The same sellers as ids, page by page in id order.
+    const reader = new PrismaApprovedSellersReader(db.service);
+    const pages: Id<'Seller'>[] = [];
+    let page: readonly Id<'Seller'>[];
+    do {
+      const after = pages.at(-1) ?? null;
+      page = await inUnit(() => reader.page(market, { after, limit: 2 }));
+      pages.push(...page);
+    } while (page.length === 2);
+    expect(pages).toEqual([...names.keys()]);
   });
 
   it('sellerSummaries carries minimumOrder: null, Money, or no key; a stored currency of another Market has no key', async () => {

@@ -6,7 +6,6 @@ import type {
   CampaignMailReadiness,
   CampaignMailSampleOutcome,
 } from '../../marketing';
-import { isQuietTime } from '../domain/marketing-mail-limits';
 import { buyerLanguage } from './buyer-texts';
 import {
   marketingContactEmail,
@@ -16,6 +15,7 @@ import {
   type MarketingDependencies,
   type MarketingMailOutcome,
 } from './marketing-mail-flow';
+import { isMarketingQuiet } from './marketing-mail-limits-flow';
 
 // How the email of a campaign leaves (marketing plan PR 5.3). marketing decides who, when and what;
 // here each mail goes through the one rule of every marketing mail (`sendMarketingMail`), which
@@ -28,15 +28,12 @@ export async function campaignMailReadiness(
   at: Temporal.Instant,
 ): Promise<CampaignMailReadiness> {
   const { market } = context;
-  const quiet = deps.policy.marketingQuietHours(market);
   const senderReady =
     deps.policy.unsubscribeUrls(market, SAMPLE_UNSUBSCRIBE_TOKEN) !== null &&
     (await marketingContactEmail(deps, context)) !== null &&
     (await deps.sender.isIdentified(market));
-  return {
-    senderReady,
-    quiet: quiet === null || isQuietTime(at, deps.policy.marketTimezone(market), quiet),
-  };
+  const limits = await deps.rules.inForce(context);
+  return { senderReady, quiet: isMarketingQuiet(deps, context, limits, at) };
 }
 
 const OUTCOME: Readonly<Record<MarketingMailOutcome, CampaignMailOutcome>> = {
@@ -55,6 +52,7 @@ const FAILED: Readonly<Record<MailSendError['code'], CampaignMailOutcome>> = {
   'mail.transport-unreachable': 'not-sent',
   'mail.transport-refused': 'refused',
   'mail.transport-timeout': 'unknown',
+  'mail.recipient-blocked': 'no-address',
 };
 
 /** Sends to one customer, in their language when the email is written in it, with its footer. */

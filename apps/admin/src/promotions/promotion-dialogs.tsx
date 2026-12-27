@@ -8,17 +8,23 @@ import { exampleAmount, formatMinor, isMore, parseAmount } from '../wallet/money
 import { usePromotionCommand, type PromotionProblem } from './promotion-commands.ts';
 import { canPause, type BudgetTarget, type PromotionTarget } from './types.ts';
 
-/** Pause or Resume one promotion, after saying which one and what happens to carts. */
+/** Pause, resume, approve or decline one promotion, after saying which one and what happens to carts. */
 export function PromotionConfirmDialog({
   kind,
   promotion,
+  approvalId,
+  raisedBudget = null,
   csrfToken,
   onClose,
   onDone,
   onStale,
 }: {
-  readonly kind: 'pause' | 'resume';
+  readonly kind: 'pause' | 'resume' | 'approve' | 'decline';
   readonly promotion: PromotionTarget;
+  /** The entry a second admin decides on (approve and decline). */
+  readonly approvalId?: string;
+  /** That entry is for this larger budget only, written out; the promotion runs on meanwhile. */
+  readonly raisedBudget?: string | null;
   readonly csrfToken: string;
   readonly onClose: () => void;
   readonly onDone: () => void;
@@ -37,16 +43,23 @@ export function PromotionConfirmDialog({
     if (stale) onStale();
   };
   async function confirm() {
-    const answer = await command.run(promotion.id, { kind });
+    const answer = await command.run(
+      promotion.id,
+      kind === 'approve' || kind === 'decline' ? { kind, approvalId: approvalId ?? '' } : { kind },
+    );
     if (answer === null) onDone();
-    else if (answer !== 'cancelled' && answer !== 'busy') setProblem(answer);
+    else if (answer !== 'cancelled' && answer !== 'busy' && answer !== 'waiting')
+      setProblem(answer);
   }
+  const decides = kind === 'approve' || kind === 'decline';
 
   return (
     <Dialog
       open
       initialFocus={cancel}
-      title={t(`${kind}.title`, { name: promotion.name })}
+      title={t(decides && raisedBudget !== null ? `${kind}.title-budget` : `${kind}.title`, {
+        name: promotion.name,
+      })}
       onClose={close}
       actions={
         stale ? (
@@ -57,7 +70,7 @@ export function PromotionConfirmDialog({
               {t('cancel')}
             </Button>
             <Button
-              variant={kind === 'pause' ? 'destructive-solid' : 'primary'}
+              variant={kind === 'pause' || kind === 'decline' ? 'destructive-solid' : 'primary'}
               loading={command.pending}
               onClick={() => void confirm()}
             >
@@ -68,7 +81,13 @@ export function PromotionConfirmDialog({
       }
     >
       <div className="flex flex-col gap-3">
-        <p>{t(`${kind}.body-${promotion.owner}`)}</p>
+        <p>
+          {decides
+            ? raisedBudget === null
+              ? t(`${kind}.body`)
+              : t(`${kind}.body-budget`, { budget: raisedBudget })
+            : t(`${kind}.body-${promotion.owner}`)}
+        </p>
         {problem === null ? null : <Banner tone="critical">{t(`problem.${problem}`)}</Banner>}
       </div>
     </Dialog>
@@ -86,7 +105,8 @@ export function PromotionBudgetDialog({
   readonly promotion: BudgetTarget;
   readonly csrfToken: string;
   readonly onClose: () => void;
-  readonly onDone: () => void;
+  /** `waits`: it runs on with the budget it had until a second admin approves the larger one. */
+  readonly onDone: (waits: boolean) => void;
   readonly onStale: () => void;
 }) {
   const t = useTranslations('promotions.dialog');
@@ -120,7 +140,7 @@ export function PromotionBudgetDialog({
     }
     setError(null);
     const answer = await command.run(promotion.id, { kind: 'budget', budgetMinor: typed.minor });
-    if (answer === null) onDone();
+    if (answer === null || answer === 'waiting') onDone(answer === 'waiting');
     // More was spent since the page was read.
     else if (answer === 'below-spent') setError(t('budget.error.below-spent-now'));
     else if (answer !== 'cancelled' && answer !== 'busy') setProblem(answer);

@@ -66,7 +66,7 @@ function declared(shipping: Shipping, code: (typeof ORDER)[number]): Declared | 
       return legacy === undefined
         ? undefined
         : {
-            enabled: true,
+            enabled: legacy.enabled,
             displayName: legacy.displayName,
             outsideCityAreasOnly: false,
             serviceAreas: legacy.serviceAreas,

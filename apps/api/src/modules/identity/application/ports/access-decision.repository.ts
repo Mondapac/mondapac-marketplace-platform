@@ -30,6 +30,13 @@ export interface AccessDecisionBasisRow {
   readonly decidedAt: Temporal.Instant;
 }
 
+/** What one decision left a seller in, and when: no reason, no decider. */
+export interface AccessDecisionStep {
+  readonly sellerId: Id<'Seller'>;
+  readonly decision: AccessDecisionKind;
+  readonly decidedAt: Temporal.Instant;
+}
+
 /**
  * A stored reason that does not open (its ciphertext does not authenticate, has an unknown format,
  * or the key does not unwrap): the subject-key service's integrity failure, as this port reports
@@ -98,6 +105,15 @@ export interface AccessDecisionRepository {
     market: MarketContext,
     basisIds: readonly Id[],
   ): Promise<readonly AccessDecisionBasisRow[]>;
+
+  /**
+   * Every decision on up to 100 sellers, oldest first (`decided_at`, then id). Nothing is decrypted.
+   * Throws when there are more than a history can have, never a cut answer.
+   */
+  stepsOf(
+    market: MarketContext,
+    sellerIds: readonly Id<'Seller'>[],
+  ): Promise<readonly AccessDecisionStep[]>;
 }
 
 /** Nest token of the {@link AccessDecisionRepository}. */

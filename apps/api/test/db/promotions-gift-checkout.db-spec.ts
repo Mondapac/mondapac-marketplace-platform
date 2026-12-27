@@ -64,6 +64,7 @@ import {
   FakeShipToCipher,
   FakeStoreSchedules,
   FakeTax,
+  FakePlatformDiscountTax,
   FakeTaxCategories,
   MemoryOrders,
   MemoryPickupCodes,
@@ -77,6 +78,7 @@ import { FakeUnitOfWork } from '../support/pricing-fakes';
 import {
   FakeInvitePoints,
   FakePriceHistory,
+  FakeWasPriceRules,
   FakeSellerActivity,
   FakeSellerCatalogue,
   FakeProductNames,
@@ -148,6 +150,7 @@ describe.each(TEST_MARKETS)('a gift with purchase at checkout in market %s (db)'
       flashSales: new RedemptionFlashSales(db.unitOfWork, redemptions),
       sellerActivity: new FakeSellerActivity(),
       priceHistory: new FakePriceHistory(),
+      wasPriceRules: new FakeWasPriceRules(),
       sellerCommission: new FakeSellerCommission(),
       generalCommission: { rateBps: () => Promise.resolve(1500) },
       sellerCatalogue: new FakeSellerCatalogue(),
@@ -248,6 +251,7 @@ describe.each(TEST_MARKETS)('a gift with purchase at checkout in market %s (db)'
       commissionRewards: new FakeCommissionRewards(),
       tax: new FakeTax(),
       taxCategories: new FakeTaxCategories(code === 'AU' ? 'taxable' : 'zz_standard'),
+      platformDiscountTax: new FakePlatformDiscountTax(),
       products,
       promotions: new PromotionsFacadeImplementation(
         make(QuoteDiscounts),

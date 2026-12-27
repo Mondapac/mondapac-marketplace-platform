@@ -1,4 +1,5 @@
-import type { Id, Temporal } from '@mondapac/shared-kernel';
+import { intersectSpans, Temporal } from '@mondapac/shared-kernel';
+import type { Id, TimeSpan } from '@mondapac/shared-kernel';
 import type { PromotionRecord } from './promotion';
 
 // The was-price rule (plan decision 10): a struck-through earlier price is shown only if the
@@ -37,7 +38,7 @@ export type SaleRun = Pick<
 >;
 
 /**
- * At most how many days of `[from, to)` one of these sales may have lowered the price of this
+ * At most how many days of the given spans (ascending and apart, an open one ends at `now`) one of these sales may have lowered the price of this
  * product. A record tells only what is true since its last change: from then on its status, times
  * and products are exact. What it was before (other products, a pause) is not kept, so a changed
  * sale counts as running for everything from its creation to that change. A part day is a whole
@@ -48,14 +49,13 @@ export type SaleRun = Pick<
 export function daysOnSaleAtMost(
   sales: readonly SaleRun[],
   unit: { readonly sellerId: Id<'Seller'>; readonly productId: Id<'Product'> | null },
-  from: Temporal.Instant,
-  to: Temporal.Instant,
+  during: readonly TimeSpan[],
+  now: Temporal.Instant,
 ): number {
-  const [low, high] = [from.epochMilliseconds, to.epochMilliseconds];
+  const high = now.epochMilliseconds;
   const runs: (readonly [number, number])[] = [];
   const add = (start: number, end: number) => {
-    const [a, b] = [Math.max(start, low), Math.min(end, high)];
-    if (a < b) runs.push([a, b]);
+    if (start < Math.min(end, high)) runs.push([start, Math.min(end, high)]);
   };
   for (const sale of sales) {
     const changed = sale.updatedAt.epochMilliseconds;
@@ -68,11 +68,18 @@ export function daysOnSaleAtMost(
     if (sale.status !== 'ACTIVE' || sale.testMode || !covers) continue;
     add(Math.max(changed, sale.startsAt.epochMilliseconds), sale.endsAt?.epochMilliseconds ?? high);
   }
-  let covered = 0;
-  let reached = low;
+  // The runs joined, ascending and apart, then cut to the spans: the cost is their sum.
+  const joined: [number, number][] = [];
   for (const [start, end] of runs.sort((a, b) => a[0] - b[0])) {
-    covered += Math.max(0, end - Math.max(start, reached));
-    reached = Math.max(reached, end);
+    const last = joined.at(-1);
+    if (last !== undefined && start <= last[1]) last[1] = Math.max(last[1], end);
+    else joined.push([start, end]);
+  }
+  const instant = (ms: number) => Temporal.Instant.fromEpochMilliseconds(ms);
+  const onSale = joined.map(([start, end]) => ({ from: instant(start), to: instant(end) }));
+  let covered = 0;
+  for (const { from, to } of intersectSpans(onSale, during)) {
+    covered += (to?.epochMilliseconds ?? high) - from.epochMilliseconds;
   }
   return Math.ceil(covered / DAY_MS);
 }

@@ -1,11 +1,13 @@
 import { LoadError, NoAccess, SettingsPage } from '@mondapac/ui';
 import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
-import { DeliverySettingsPanel } from '../../../../src/delivery-settings/delivery-settings-panel.tsx';
+import { DeliveryRules } from '../../../../src/delivery-settings/delivery-rules.tsx';
 import {
   DELIVERY_MANAGE_PERMISSION,
   DELIVERY_SETTINGS_PATH,
   DELIVERY_VIEW_PERMISSION,
+  MINIMUM_ORDER_MANAGE_PERMISSION,
+  MINIMUM_ORDER_VIEW_PERMISSION,
   type DeliverySettings,
 } from '../../../../src/delivery-settings/types.ts';
 import { serverGet } from '../../../../src/server/server-fetch.ts';
@@ -59,9 +61,11 @@ export default async function DeliverySettingsPage() {
     );
   }
   return shell(
-    <DeliverySettingsPanel
+    <DeliveryRules
       initial={read.body}
       canManage={permissionKeys.includes(DELIVERY_MANAGE_PERMISSION)}
+      canSeeMinimumOrder={permissionKeys.includes(MINIMUM_ORDER_VIEW_PERMISSION)}
+      canManageMinimumOrder={permissionKeys.includes(MINIMUM_ORDER_MANAGE_PERMISSION)}
       csrfToken={csrfToken}
     />,
   );

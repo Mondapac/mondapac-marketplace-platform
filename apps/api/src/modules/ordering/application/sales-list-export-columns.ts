@@ -225,6 +225,8 @@ export const CREDIT_NOTE_ONLY_COLUMNS: ReadonlySet<string> = new Set([
   'refundId',
   'reason',
 ]);
+/** Columns only the confirmations tab has (tax 3.1); the credit notes file skips them. */
+export const CONFIRMATION_ONLY_COLUMNS: ReadonlySet<string> = new Set(['documentNumber']);
 
 const shared: readonly Column<DocumentListRow>[] = [
   { key: 'order', fixed: true, headers: ['Order ID'], cells: (row) => [row.orderId] },
@@ -261,11 +263,17 @@ const people: readonly Column<DocumentListRow>[] = [
 ];
 
 /**
- * Invoices, order confirmations tab (spec 3.8): no number column (these are not tax invoices).
+ * Invoices, order confirmations tab (spec 3.8), with the number of the invoice issued beside each.
  * The credit-note-only keys are accepted and skipped, as the page skips them on this tab.
  */
 export const CONFIRMATION_EXPORT_COLUMNS: readonly Column<DocumentListRow>[] = [
   ...shared,
+  {
+    key: 'documentNumber',
+    fixed: false,
+    headers: ['Invoice number'],
+    cells: (row) => [text(row.documentNumber)],
+  },
   ...people,
 ];
 

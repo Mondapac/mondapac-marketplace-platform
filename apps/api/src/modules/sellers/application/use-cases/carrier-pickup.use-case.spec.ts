@@ -27,6 +27,7 @@ import {
 import { identifierIndexKeyOf } from '../../domain/business-identifier';
 import { BuyerPickupAddressRead } from './buyer-pickup-address.use-case';
 import { CarrierPickupRead } from './carrier-pickup.use-case';
+import { InvoiceIdentityRead } from './invoice-identity.use-case';
 import { RebookCarrierPickupRead } from './rebook-carrier-pickup.use-case';
 import { TEST_AGREEMENT } from '../../../../../test/support/seller-agreement';
 
@@ -102,6 +103,7 @@ describe.each(['AU', 'ZZ'] as const)('carrierPickup in Market %s', (code) => {
           serviceAreaCode: 'area-1',
           addressTimezone: 'Australia/Brisbane',
           identifierIndex: index,
+          businessNameFromRegister: false,
           taxRegistration: null,
         },
         contentHash: sealed.value.contentHash,
@@ -249,6 +251,72 @@ describe.each(['AU', 'ZZ'] as const)('carrierPickup in Market %s', (code) => {
     });
     expect(!system.ok && system.error.code).toBe('access.denied');
     expect(audit.rows).toHaveLength(1);
+  });
+
+  // The invoice of a paid seller order (tax 3.1): the same audited read, names and number only.
+  describe('for an invoice', () => {
+    const invoiceRead = (scheme: string | null) =>
+      new InvoiceIdentityRead(createUseCaseGate(markets, admitAll), {
+        unitOfWork: new TransactionalUnitOfWork([revisions]),
+        revisions,
+        sealer,
+        audit,
+        identifierSchemes: {
+          schemeOf: () =>
+            scheme === null
+              ? null
+              : ({ scheme, display: (value: string) => `No ${value}` } as never),
+        },
+      });
+
+    it('answers the names and the number of the approved details, and audits no content', async () => {
+      const approved = await addRevision(1, 'approved');
+      await addRevision(2, 'pending');
+      const result = await invoiceRead('abn').execute(system, { sellerId, sellerOrderId });
+      expect(result).toEqual({
+        ok: true,
+        value: {
+          sellerId,
+          legalName: 'Al Noor Pty Ltd',
+          storeName: 'Al Noor Grocer',
+          identifier: { scheme: 'abn', number: 'No 51824753556' },
+        },
+      });
+      expect(audit.rows).toEqual([
+        expect.objectContaining({
+          action: 'sellers.business-identity.read-for-invoice',
+          targetId: sellerId,
+          after: { revisionId: approved.id, sellerOrderId },
+        }),
+      ]);
+      expect(JSON.stringify(audit.rows)).not.toMatch(/Al Noor|51824753556/);
+    });
+
+    it.each([null, 'nzbn'])('has no number under the scheme %s', async (scheme) => {
+      await addRevision(1, 'approved');
+      const result = await invoiceRead(scheme).execute(system, { sellerId, sellerOrderId });
+      expect(result.ok && result.value.identifier).toBeNull();
+    });
+
+    it('answers nothing when the read cannot be audited, and refuses an admin', async () => {
+      await addRevision(1, 'approved');
+      audit.refuse = true;
+      const failed = await invoiceRead('abn')
+        .execute(system, { sellerId, sellerOrderId })
+        .catch(() => ({ ok: false }));
+      expect(failed.ok).toBe(false);
+      const admin = testCallContext(
+        market,
+        testAuthenticatedActor(market, {
+          population: 'admin',
+          accountId: ids.next<'Account'>(),
+          sessionId: ids.next<'Session'>(),
+          sellerId: null,
+        }),
+      );
+      const denied = await invoiceRead('abn').execute(admin, { sellerId, sellerOrderId });
+      expect(!denied.ok && denied.error.code).toBe('access.denied');
+    });
   });
 
   // The buyer who collects in person (seller panel upgrade 0.2): the same audited read, address only.

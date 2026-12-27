@@ -8,7 +8,10 @@ import {
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
 import { MemoryCustomerPushDevices } from '../../../../test/support/customer-push-fakes';
-import { MemoryMarketingMailSlots } from '../../../../test/support/marketing-mail-fakes';
+import {
+  marketingRules,
+  MemoryMarketingMailSlots,
+} from '../../../../test/support/marketing-mail-fakes';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
 import {
   TEST_MARKET_CONFIG_DIRS,
@@ -175,10 +178,10 @@ describe.each(TEST_MARKETS)('the notification of a campaign in market %s', (code
       policy: Object.assign(
         Object.create(new ConfigNotificationsPolicy(markets)) as ConfigNotificationsPolicy,
         {
-          marketingQuietHours: () => quiet,
           customerPushEnabled: () => Promise.resolve(answersLeft-- > 0 && enabled),
         },
       ),
+      rules: marketingRules(() => quiet),
     };
     await device(1);
   });

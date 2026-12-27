@@ -1,3 +1,4 @@
+import { policyOf } from '../../../../test/support/promotions-fakes';
 import { money, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { AuditEntry, CallContext, Id } from '@mondapac/shared-kernel';
 import {
@@ -12,6 +13,7 @@ import {
   FakeBatchCodeCrypto,
   FakeFlashSales,
   FakePriceHistory,
+  FakeWasPriceRules,
   FakeSellerActivity,
   FakeSellerCatalogue,
   FakeProductNames,
@@ -129,6 +131,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions with hours in market %s', (
       flashSales: new FakeFlashSales(),
       sellerActivity: activity,
       priceHistory: new FakePriceHistory(),
+      wasPriceRules: new FakeWasPriceRules(),
       sellerCommission: new FakeSellerCommission(),
       generalCommission: { rateBps: () => Promise.resolve(1500) },
       sellerCatalogue: new FakeSellerCatalogue(),
@@ -321,7 +324,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions with hours in market %s', (
   });
 
   it('holds a page that follows a platform offer until its hours, and says why', async () => {
-    deps = { ...deps, policy: { openTopics: everyTaxTopicOpen, settings: () => settings } };
+    deps = { ...deps, policy: policyOf(() => settings, everyTaxTopicOpen) };
     const { id: promotionId } = await create(platform({ testMode: false }));
     const ref = { kind: 'promotion', id: promotionId } as const;
     const seen = async () => {

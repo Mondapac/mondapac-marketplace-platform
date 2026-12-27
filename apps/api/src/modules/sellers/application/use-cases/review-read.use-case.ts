@@ -22,13 +22,18 @@ import type {
 } from '../../domain/business-file-revision';
 import {
   registerStateOf,
+  registerStateWithoutLookup,
   staleReasonOf,
   type RegisterCheck,
   type RegisterMismatch,
   type RegisterStaleReason,
   type RegisterState,
 } from '../../domain/register-check';
-import { registerGuard, type ManualRegisterCheck } from '../../domain/review-check';
+import {
+  registerGuard,
+  registerStandingOfPending,
+  type ManualRegisterCheck,
+} from '../../domain/review-check';
 import type { RevisionKind } from '../../domain/revision-kinds';
 import type { RevisionStatus } from '../../domain/business-file-revision';
 import type { AccessState } from '../../domain/seller-status';
@@ -121,8 +126,14 @@ export interface ReviewRevisionView {
    * never a refusal. A claim is allowed only through a certificate, so the reviewer looks.
    */
   readonly storeNameClaimWords: readonly string[];
+  /**
+   * The business name was filled in from the register and confirmed by the Owner (ADR-0071 decision
+   * 3.7): "filled from the register", never "matches", and no proof of control.
+   */
+  readonly businessNameFromRegister: boolean;
   readonly content: {
     readonly storeName: string;
+    /** Empty once the register withdrew the name and an admin deleted it. */
     readonly businessName: string;
     readonly phone: string;
     readonly contactEmail: string | null;
@@ -434,7 +445,7 @@ export class ReviewRead extends UseCase<ReviewReadInput, ReviewView, ReviewReadF
     market: MarketContext,
     sellerId: Id<'Seller'>,
   ): Promise<Result<Loaded | 'no-file' | 'no-revision', never>> {
-    const { files, revisions, registerChecks, registerPolicy, reviewChecks } = this.deps;
+    const { files, revisions, registerChecks, reviewChecks } = this.deps;
     const file = await files.findById(market, sellerId);
     if (file === null) return ok('no-file');
     const pending = await revisions.findPending(market, sellerId);
@@ -451,11 +462,11 @@ export class ReviewRead extends UseCase<ReviewReadInput, ReviewView, ReviewReadF
     const open = file.state.changesRevisionId;
     const request =
       open === null ? null : await this.deps.changesRequests.find(market, sellerId, open);
-    const settings = registerPolicy.settingsOf(market);
+    // Read also while the Market asks no register, as the decision does.
     const check =
-      settings.kind === 'configured' && current.identifierIndex !== null
-        ? await registerChecks.find(market, sellerId, current.identifierIndex)
-        : null;
+      current.identifierIndex === null
+        ? null
+        : await registerChecks.find(market, sellerId, current.identifierIndex);
     const manual =
       current.status === 'pending'
         ? await reviewChecks.findManualRegisterCheck(market, sellerId, current.id)
@@ -575,6 +586,7 @@ export class ReviewRead extends UseCase<ReviewReadInput, ReviewView, ReviewReadF
         checkedAt: revision.register.checkedAt,
       },
       storeNameClaimWords: this.#claimWordsIn(market, opened.value.storeName),
+      businessNameFromRegister: revision.businessNameFromRegister,
       content: contentView(opened.value, scheme),
     };
   }
@@ -602,33 +614,37 @@ export class ReviewRead extends UseCase<ReviewReadInput, ReviewView, ReviewReadF
         ? null
         : { observedOutcome: data.manual.observed, recordedAt: data.manual.recordedAt };
     if (settings.kind !== 'configured') {
+      const remembered = registerStateWithoutLookup(data.check);
       return {
         lookup: 'none',
-        state: 'not-performed',
+        state: remembered,
         mismatches: [],
         staleReason: null,
-        checkedAt: null,
+        checkedAt: remembered === 'negative' ? (data.check?.checkedAt ?? null) : null,
         blocksApproval: blocked,
         taxHold: data.taxHold,
         manualCheck,
       };
     }
-    const { check, fileChangedAt, fileVersion } = data;
-    const state = registerStateOf(
-      check,
-      now,
-      settings.maxResultAgeDays,
-      fileChangedAt,
-      fileVersion,
-    );
+    const { check, current, fileChangedAt, fileVersion } = data;
+    const maxAge = settings.maxResultAgeDays;
+    const { state, staleReason } =
+      current.status === 'pending'
+        ? registerStandingOfPending(
+            check,
+            { snapshot: current.register, submittedAt: current.createdAt },
+            now,
+            maxAge,
+          )
+        : {
+            state: registerStateOf(check, now, maxAge, fileChangedAt, fileVersion),
+            staleReason: staleReasonOf(check, now, maxAge, fileChangedAt, fileVersion),
+          };
     return {
       lookup: 'configured',
       state,
       mismatches: state === 'active' && check !== null ? check.mismatches : [],
-      staleReason:
-        state === 'stale'
-          ? staleReasonOf(check, now, settings.maxResultAgeDays, fileChangedAt, fileVersion)
-          : null,
+      staleReason,
       checkedAt: state === 'not-performed' || check === null ? null : check.checkedAt,
       blocksApproval: blocked,
       taxHold: data.taxHold,
@@ -697,9 +713,10 @@ export function maskRevision(revision: ReviewRevisionView): ReviewRevisionView {
     taxRegistration: revision.taxRegistration,
     registerAtSubmission: revision.registerAtSubmission,
     storeNameClaimWords: revision.storeNameClaimWords,
+    businessNameFromRegister: revision.businessNameFromRegister,
     content: {
       storeName: content.storeName,
-      businessName: `${content.businessName.slice(0, 1)}${DOTS}`,
+      businessName: content.businessName === '' ? '' : `${content.businessName.slice(0, 1)}${DOTS}`,
       phone: tail(content.phone, 3),
       contactEmail:
         email === null ? null : at < 0 ? DOTS : `${email.slice(0, 1)}${DOTS}${email.slice(at)}`,

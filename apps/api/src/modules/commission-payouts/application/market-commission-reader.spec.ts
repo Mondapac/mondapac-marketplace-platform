@@ -54,7 +54,28 @@ describe.each(TEST_MARKETS)('market commission reader in market %s', (code) => {
     expect(
       await new MarketCommissionReader(none, new MemoryMarketCommission()).read(market),
     ).toBeNull();
-    const down = { versions: () => Promise.reject(new Error('damaged')) };
-    await expect(new MarketCommissionReader(policy, down).read(market)).rejects.toThrow('damaged');
+    const failing = () => Promise.reject(new Error('damaged'));
+    const down = new MarketCommissionReader(policy, {
+      versions: failing,
+      disputeLeadDays: failing,
+    });
+    await expect(down.read(market)).rejects.toThrow('damaged');
+    await expect(down.disputeLeadDays(market)).rejects.toThrow('damaged');
+  });
+
+  it('reads the lead days of disputes alone, by the same rules', async () => {
+    const stored = new MemoryMarketCommission();
+    const reader = new MarketCommissionReader(policy, stored);
+    const first = policy.firstValues(market)!.disputeLeadDays;
+    expect(await reader.disputeLeadDays(market)).toEqual([{ startsAt: null, value: first }]);
+    const later = { startsAt: Temporal.Instant.from('2027-04-01T00:00:00Z'), value: 7 };
+    stored.leadDays = [{ startsAt: null, value: 5 }, later];
+    expect(await reader.disputeLeadDays(market)).toEqual(stored.leadDays);
+    stored.leadDays = [later];
+    await expect(reader.disputeLeadDays(market)).rejects.toThrow(
+      'commission-payouts.market-commission-invalid',
+    );
+    const none = { settings: () => null, firstValues: () => null };
+    expect(await new MarketCommissionReader(none, stored).disputeLeadDays(market)).toBeNull();
   });
 });

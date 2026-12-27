@@ -327,7 +327,7 @@ export async function listOwnPayoutPage(
 }
 
 /** The seller panel's words for the statuses (apps/seller messages, the payouts table). */
-const STATUS_LABELS: Readonly<Record<SellerPayoutState, string>> = Object.freeze({
+export const STATUS_LABELS: Readonly<Record<SellerPayoutState, string>> = Object.freeze({
   scheduled: 'Planned',
   'awaiting-approval': 'Waiting for our check',
   'on-its-way': 'Sending',

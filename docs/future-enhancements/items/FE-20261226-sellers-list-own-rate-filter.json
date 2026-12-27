@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-sellers-list-own-rate-filter",
+  "area": "admin",
+  "title": "Filter the Sellers list by an own commission rate",
+  "desc": "Commission and payouts shows how many sellers have their own rate and links to Sellers, where nothing marks them. Add a filter and a column; the rates belong to commission-payouts, so the list needs a facade read.",
+  "src": "docs/design/domain/commission-payouts.md 4.14",
+  "date": "2026-12-26",
+  "trig": "PR 5 of the commission settings (a seller's own dated rate)",
+  "prio": "پایین",
+  "status": "موکول"
+}

@@ -57,6 +57,8 @@
     "pageSize": 2,
     "summaryRebuildMinutes": 720,
     "maxHelpfulVotesPerAccountPerDay": 3,
+    "maxDisputedHoldsPerSellerPerDay": 2,
+    "illnessTerms": ["zzsick", "zz got ill"],
     "autoChecks": {
       "blockedTerms": ["zork", "blarg"],
       "repeatedCharRun": 5,
@@ -104,7 +106,8 @@
       "buyerMonthPoints": 3000,
       "staffMonthPoints": 5000,
       "maxPoints": 50000
-    }
+    },
+    "shopPoints": { "enabled": true, "maxPerMajor": 3, "startPricePer100Minor": 10 }
   },
   "marketing": {
     "budgetStepUpMinor": 300000,
@@ -142,7 +145,14 @@
     "refundCredit": { "enabled": false },
     "invoice": { "enabled": false, "limitsMinor": { "required": 500, "buyerDetails": 20000 } },
     "yearStartMonth": 1,
-    "sellerThresholdMinor": 4000000
+    "platformDiscountEffect": "does-not-reduce",
+    "commissionTaxMethod": "on-top",
+    "sellerRegistrationWarning": {
+      "thresholdMinor": 4000000,
+      "warnFromPercent": 75,
+      "refunds": "subtracted",
+      "projectionDays": 60
+    }
   },
   "search": {
     "textSearchConfig": "simple",
@@ -166,6 +176,7 @@
     "unsubscribePage": "https://storefront.zz.test/email/unsubscribe",
     "oneClickUnsubscribeUrl": "https://api.zz.test/notifications/unsubscribe/ZZ",
     "pointsPage": "https://storefront.zz.test/account/rewards",
+    "termsPage": "https://storefront.zz.test/terms",
     "emailKinds": { "enabled": true },
     "marketingMail": { "quietFrom": "22:30", "quietUntil": "07:15" },
     "cartReminders": {
@@ -367,6 +378,11 @@
   },
   "sellers": {
     "minimumOrderMax": 500000,
+    "areaWaitingList": {
+      "listPage": "https://storefront.zz.test/sell/waiting-list",
+      "signUpPage": "https://storefront.zz.test/sell"
+    },
+    "applicationRetention": { "unfinishedMonths": 4, "rejectedMonths": 9, "purge": true },
     "taxRegistrationGate": { "enforced": false, "difference": "warn" },
     "storeHours": {
       "periodsPerDayMax": 4,
@@ -398,11 +414,13 @@
     },
     "registerLookup": {
       "adapter": "fake",
+      "enabled": true,
       "manualLinkTemplate": "https://register.example.test/lookup/{identifier}",
       "maxResultAgeDays": 7,
       "perAccountLimit": 2,
       "perOriginLimit": 3,
       "marketDailyBudget": 20,
+      "showRegisteredName": true,
       "legalSuffixes": ["kk", "zz ltd"]
     },
     "address": {
@@ -545,6 +563,7 @@
       }
     },
     "realTimeCarrier": {
+      "enabled": true,
       "carrier": "mondapac-drive",
       "displayName": "Zed Courier",
       "baseUrl": "http://127.0.0.1:9/zz",

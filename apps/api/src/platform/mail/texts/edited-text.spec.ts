@@ -32,6 +32,7 @@ const VIEW_ONLY = [
   'identity.mail.invitation.admin',
   'identity.mail.second-factor-changed.admin',
   'notifications.mail-text-changed',
+  'notifications.email-sending-test',
 ];
 
 /** The edit that writes every editable part as the default has it. */
@@ -158,6 +159,8 @@ describe('an edited mail text', () => {
       'identity.mail.seller-sign-up-code.seller',
       'identity.mail.sign-in-code.customer',
       'identity.mail.staff-invitation.seller',
+      'notifications.credit-settled',
+      'notifications.email-sending-test',
       'notifications.mail-text-changed',
     ]);
   });
@@ -348,7 +351,7 @@ describe('an edited mail text', () => {
       unchanged(id, state).texts,
     ]);
     const withWords = open.filter(([, texts]) => Object.keys(texts!).length > 0);
-    expect(accountMails).toHaveLength(29);
+    expect(accountMails).toHaveLength(30);
     expect(Object.fromEntries(withWords)).toEqual({
       'existing-account.customer': {
         help: 'If you forgot your password, you can reset it on the sign-in page.',
@@ -365,6 +368,9 @@ describe('an edited mail text', () => {
       },
       'seller-rejected.seller': {
         help: 'Sign in to see the status of your application, or contact Mondapac support if you have questions.',
+      },
+      'seller-reapply-allowed.seller': {
+        help: 'Sign in to your seller panel and read the reason we gave last time. Update your details, then submit the application again.',
       },
       'seller-suspended.seller': { help: 'If you have questions, contact Mondapac support.' },
       'reviewer-notice.admin': {

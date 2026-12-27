@@ -1,4 +1,5 @@
 import { createHmac } from 'node:crypto';
+import { FLEET_ORDER_VALUE_HARD_MAX } from '../domain/delivery-limits';
 import { Temporal } from '@mondapac/shared-kernel';
 import { FixedClock, testMarketContext } from '@mondapac/shared-kernel/testing';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
@@ -12,7 +13,6 @@ import { CircuitBreaker } from './circuit-breaker';
 import {
   ConfigDoorDashDrivePolicy,
   type DoorDashDriveConfig,
-  type DoorDashDriveCredentials,
 } from './config-doordash-drive-policy';
 import {
   DoorDashDriveCarrier,
@@ -20,14 +20,14 @@ import {
   QUOTE_HOLD_MS,
   toFleetStatus,
 } from './doordash-drive-carrier';
+import { DOORDASH_API_URL, JWT_LIFETIME_SECONDS } from '../../../platform/couriers/courier-apis';
 import {
-  DOORDASH_API_URL,
   DoorDashDriveHttpClient,
   JWT_EARLY_REFRESH_MS,
-  JWT_LIFETIME_SECONDS,
   type DoorDashFetch,
 } from './doordash-drive-http-client';
 import { MAX_ANSWER_BYTES } from './drive-http-client';
+import { courierKeys } from '../../../../test/support/courier-keys';
 
 // The DoorDash Drive adapter of the fleet port against a mocked `fetch` (no network at all), on
 // both Market fixtures (AU: AUD, ZZ: JPY). The fake speaks the shape of DoorDash's public Drive
@@ -41,10 +41,10 @@ const DEVELOPER = 'dev-test-0001-aaaa';
 const KEY_ID = 'key-test-0001-aaaa';
 const SECRET_BYTES = Buffer.from('doordash-test-signing-secret-bytes-0123456789');
 const SIGNING_SECRET = SECRET_BYTES.toString('base64url');
-const CREDENTIALS: DoorDashDriveCredentials = {
-  developerIds: { AU: DEVELOPER, ZZ: DEVELOPER },
-  keyIds: { AU: KEY_ID, ZZ: KEY_ID },
-  signingSecrets: { AU: SIGNING_SECRET, ZZ: SIGNING_SECRET },
+const CREDENTIALS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  'developer-id': { AU: DEVELOPER, ZZ: DEVELOPER },
+  'key-id': { AU: KEY_ID, ZZ: KEY_ID },
+  'signing-secret': { AU: SIGNING_SECRET, ZZ: SIGNING_SECRET },
 };
 const API = `${DOORDASH_API_URL}/drive/v2`;
 
@@ -180,7 +180,7 @@ describe.each([['AU'], ['ZZ']] as const)('DoorDashDriveCarrier in market %s', (c
       return Promise.resolve();
     });
     return new DoorDashDriveCarrier(
-      new ConfigDoorDashDrivePolicy(registryWith(override), credentials),
+      new ConfigDoorDashDrivePolicy(registryWith(override), courierKeys(credentials)),
       http,
       clock,
     );
@@ -444,7 +444,7 @@ describe.each([['AU'], ['ZZ']] as const)('DoorDashDriveCarrier in market %s', (c
     const pricey = {
       ...request.parcel,
       declaredValue: {
-        amount: BigInt(configured.limits.maxOrderValueMinor) + 1n,
+        amount: FLEET_ORDER_VALUE_HARD_MAX.doordash_drive + 1n,
         currency: real.defaultCurrency,
       },
     };
@@ -551,7 +551,7 @@ describe.each([['AU'], ['ZZ']] as const)('DoorDashDriveCarrier in market %s', (c
       {},
       {
         ...CREDENTIALS,
-        signingSecrets: { AU: 'AAAAAAAAAAAAAAAAAAAAAAAA', ZZ: 'AAAAAAAAAAAAAAAAAAAAAAAA' },
+        'signing-secret': { AU: 'AAAAAAAAAAAAAAAAAAAAAAAA', ZZ: 'AAAAAAAAAAAAAAAAAAAAAAAA' },
       },
     );
     expect(await wrong.status(market, ID)).toEqual(unauthorized);
@@ -623,7 +623,7 @@ describe.each([['AU'], ['ZZ']] as const)('DoorDashDriveCarrier in market %s', (c
     expect(configured.enabled).toBe(false);
     const http = new DoorDashDriveHttpClient(new CircuitBreaker(clock), clock, dd.fetch);
     const shippedOff = new DoorDashDriveCarrier(
-      new ConfigDoorDashDrivePolicy(realMarkets, CREDENTIALS),
+      new ConfigDoorDashDrivePolicy(realMarkets, courierKeys(CREDENTIALS)),
       http,
       clock,
     );
@@ -634,7 +634,7 @@ describe.each([['AU'], ['ZZ']] as const)('DoorDashDriveCarrier in market %s', (c
     expect(await shippedOff.status(market, ID)).toEqual(notConfigured);
     expect(shippedOff.capabilities(market)).toBeNull();
     // On, but one credential short.
-    for (const missing of ['developerIds', 'keyIds', 'signingSecrets'] as const) {
+    for (const missing of ['developer-id', 'key-id', 'signing-secret'] as const) {
       const short = build({}, { ...CREDENTIALS, [missing]: {} });
       expect(await short.book(market, request)).toEqual(notConfigured);
       expect(short.capabilities(market)).toBeNull();

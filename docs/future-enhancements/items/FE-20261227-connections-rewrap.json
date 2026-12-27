@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261227-connections-rewrap",
+  "area": "admin",
+  "title": "Change the wrapping key of saved connections",
+  "desc": "Only one wrapping key is accepted. After it is replaced, every saved set is unreadable and the keys are entered again. Add a command that opens each set with the old key and seals its data key with the new one (see FE-20261220-subject-keys-kms-rewrap).",
+  "src": "Connections PR 1, ADR-0080",
+  "date": "2026-12-27",
+  "trig": "Before the wrapping key of a deployed stack is replaced",
+  "prio": "پایین",
+  "status": "موکول"
+}

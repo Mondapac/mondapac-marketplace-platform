@@ -36,20 +36,27 @@ export const ISSUER_REQUESTS_PERMISSION = 'certification.issuer.view';
 
 /**
  * The keys that open a work-queue read for the badges: one per queue behind a badge (the Inbox
- * items, and Shipments under Sales).
+ * items, Shipments under Fulfilment, and the Accounting items).
  */
 export const INBOX_QUEUE_KEYS = [
   'sellers.seller.view',
+  'sellers.tax-registration.view',
   'certification.seller-certificate.view',
   'catalog.product.view',
   'pricing.price-hold.view',
   'ordering.order.view',
+  'commission-payouts.settlement.view',
+  'commission-payouts.payout.view',
+  'commission-payouts.dispute.view',
+  'wallet.credit.view',
+  'commission-payouts.money-check.view',
 ] as const;
 
-/** The `badgeSource` of each Inbox menu item that has a counter (nav.ts). */
+/** The `badgeSource` of each menu item that has a counter (nav.ts): Inbox, Sales and Accounting. */
 export const INBOX_BADGE_SOURCES = [
   'work-queue',
   'inbox-seller-requests',
+  'inbox-tax-checks',
   'inbox-certificates',
   'inbox-review-queue',
   'inbox-price-holds',
@@ -57,14 +64,26 @@ export const INBOX_BADGE_SOURCES = [
   'inbox-diet-reviews',
   'shipments',
   'orders',
+  'payouts',
+  'held-money',
+  'disputes',
+  'store-credit',
+  'money-checks',
 ] as const;
 
 /** The work-queue keys behind each badge; a badge adds up its keys. */
 const QUEUES: Readonly<Record<string, readonly string[]>> = {
   'inbox-seller-requests': ['sellers.applications'],
+  'inbox-tax-checks': ['sellers.tax-checks'],
   'inbox-certificates': ['certification.seller-certificates'],
   'inbox-review-queue': ['catalog.pending-revisions', 'catalog.pending-offers'],
   'inbox-price-holds': ['pricing.price-holds'],
+  // Accounting: each page's own work, from the same read.
+  payouts: ['commission-payouts.payouts-to-approve'],
+  'held-money': ['commission-payouts.payout-holds'],
+  disputes: ['commission-payouts.disputes-due'],
+  'store-credit': ['wallet.credit-requests'],
+  'money-checks': ['commission-payouts.money-differences'],
 };
 
 export interface InboxBadge {

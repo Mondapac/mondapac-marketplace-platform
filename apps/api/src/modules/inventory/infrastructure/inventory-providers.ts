@@ -38,6 +38,8 @@ import { PrismaVariantStockReader } from './prisma-variant-stock.reader';
 import { OFFER_STOCK_READER, type OfferStockReader } from '../application/ports/offer-stock.reader';
 import { PrismaOfferStockReader } from './prisma-offer-stock.reader';
 import { CatalogOfferSellUnits } from './catalog-offer-sell-units';
+import { STOCK_SPANS_READER, type StockSpansReader } from '../application/ports/stock-spans.reader';
+import { PrismaStockSpansReader } from './prisma-stock-spans.reader';
 import { PrismaAvailabilityReader } from './prisma-availability.reader';
 import { PrismaAvailabilitySignalRepository } from './prisma-availability-signal.repository';
 import { PrismaStockRepository } from './prisma-stock.repository';
@@ -94,6 +96,11 @@ export const inventoryProviders: readonly FactoryProvider[] = [
     provide: AVAILABILITY_READER,
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): AvailabilityReader => new PrismaAvailabilityReader(prisma),
+  },
+  {
+    provide: STOCK_SPANS_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): StockSpansReader => new PrismaStockSpansReader(prisma),
   },
   {
     provide: AVAILABILITY_SIGNAL_REPOSITORY,

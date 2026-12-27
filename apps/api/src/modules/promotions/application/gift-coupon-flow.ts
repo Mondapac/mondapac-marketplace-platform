@@ -41,7 +41,12 @@ import type { PromotionsFailure } from './failures';
 import { activeSettings, isStillActive } from './market-switch';
 import type { PromotionsSettings } from './ports/promotions-policy';
 import type { CouponListDependencies, PromotionsDependencies } from './promotions-dependencies';
-import { locked, spendPlatformFundingProof } from './shared';
+import {
+  couponApprovalSubject,
+  secondAdminRefusal,
+  spendCouponApprovalProof,
+} from './second-admin';
+import { locked } from './shared';
 
 // Gift coupons and their limits (domain/gift-coupon.ts). The rules are those of an apology coupon
 // (apology-flow.ts): the limits are counted under a lock, what waits counts too, and what is
@@ -287,11 +292,14 @@ export async function approveGiftCoupon(
   if (seen.value === null) return err({ code: 'promotions.not-found' });
   const refused = await customerRefusal(deps, context, seen.value.customerAccountId);
   if (refused !== null) return err(refused);
+  const notSecond = await secondAdminRefusal(deps, context, adminId, seen.value.requestedBy);
 
   const given = await deps.unitOfWork.run<GiftCouponView, PromotionsFailure>(market, async () => {
     if (!(await isStillActive(deps, context))) return err({ code: 'promotions.disabled' });
     const found = await decidable(deps, context, adminId, id);
     if (!found.ok) return found;
+    // After what is decided already or one's own, which say more.
+    if (notSecond !== null) return err(notSecond);
     const waiting = found.value;
     const promotion = await deps.promotions.find(market, waiting.promotionId);
     if (promotion === null) return err({ code: 'promotions.not-found' });
@@ -304,7 +312,11 @@ export async function approveGiftCoupon(
         problem.code === 'validation.failed' ? { code: 'promotions.invalid-state' } : problem,
       );
     }
-    const proof = await spendPlatformFundingProof(deps, context);
+    const proof = await spendCouponApprovalProof(
+      deps,
+      context,
+      couponApprovalSubject('gift', id, waiting.valueMinor),
+    );
     if (!proof.ok) return proof;
     const coupon = await grantCouponInUnit(
       deps,

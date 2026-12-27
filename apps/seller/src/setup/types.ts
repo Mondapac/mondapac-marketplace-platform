@@ -77,6 +77,8 @@ export interface MyFile {
   readonly general: {
     readonly storeName: string | null;
     readonly businessName: string | null;
+    /** The name was filled in from the official register; left out by an older API. */
+    readonly businessNameFromRegister?: boolean;
     readonly phone: string | null;
     readonly contactEmail: string | null;
   };
@@ -110,8 +112,22 @@ export interface AddressSaved extends DraftSaved {
   readonly zoneOptions: readonly string[];
 }
 
+/** The business the official register holds under the saved number. */
+export interface RegisterName {
+  readonly name: string;
+  readonly entityKind: 'individual' | 'organisation' | null;
+}
+
 export interface IdentifierSaved extends DraftSaved {
   readonly registerResult: RegisterResult | null;
+  /** To be confirmed by the seller; null when the Market shows none. Left out by an older API. */
+  readonly registerName?: RegisterName | null;
+}
+
+/** The answer to "Yes, this is my business". Only `confirmed` filled the name in. */
+export interface RegisterNameConfirmed extends DraftSaved {
+  readonly result: 'confirmed' | 'shown' | 'no-name' | 'not-matched' | 'could-not-be-checked';
+  readonly registerName: RegisterName | null;
 }
 
 export interface FormDescriptors {
@@ -134,6 +150,8 @@ export interface FormDescriptors {
     readonly labelKey: string;
     readonly required: boolean;
     readonly maxLength: number;
+    /** The seller is shown the registered name and confirms it; left out by an older API. */
+    readonly showsRegisteredName?: boolean;
   };
   /** The Market's claim words, for the store name and its address; left out by an older API. */
   readonly claimWords?: readonly string[];

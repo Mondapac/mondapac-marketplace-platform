@@ -244,7 +244,7 @@ export interface ReceiveView {
 }
 
 /**
- * Customer pays, the platform commission and "You receive (est.)" of one unit, in three lines, and
+ * Customer pays, the platform commission, the tax on it when one applies and "You receive (est.)" of one unit, and
  * the note that the commission is the most it can be. No rate and no platform name are shown.
  */
 function ReceiveBreakdown({
@@ -292,6 +292,13 @@ function ReceiveBreakdown({
                 {t('commission-value', { amount: money(estimate.commissionMinor) })}
               </span>
             </Line>
+            {estimate.commissionTaxMinor === null ? null : (
+              <Line label={t('commission-tax')}>
+                <span className="tabular-nums">
+                  {t('commission-value', { amount: money(estimate.commissionTaxMinor) })}
+                </span>
+              </Line>
+            )}
             <Line label={<span className="font-semibold">{t('you-receive')}</span>}>
               <span className="font-semibold tabular-nums">
                 {t('you-receive-value', { amount: money(estimate.youReceiveMinor) })}

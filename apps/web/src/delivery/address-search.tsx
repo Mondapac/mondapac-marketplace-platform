@@ -7,7 +7,7 @@ import { Icon } from '../icons/icon.tsx';
 import type { GeoPoint, Place } from '../storefront/types.ts';
 import { addressLine, locality } from './geo.ts';
 import { SearchProblem, type AddressLookup } from './lookup.ts';
-import { MIN_QUERY } from './mapbox.ts';
+import { MIN_QUERY } from './lookup.ts';
 
 /** Why the live search shows no list: typed too little, too many searches, or it failed. */
 type SearchNote = 'short' | SearchProblem['kind'];

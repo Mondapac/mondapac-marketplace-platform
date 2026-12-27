@@ -4,6 +4,7 @@ import type { ServiceAreaReader } from '../../../platform/market-config/service-
 import {
   ConfigOrderingPolicy,
   type AcceptanceRulesReader,
+  type PaymentWindowReader,
   type PickupDaysAheadReader,
 } from './config-ordering-policy';
 
@@ -14,6 +15,7 @@ describe('ConfigOrderingPolicy.storeCredit', () => {
       {} as ServiceAreaReader,
       {} as AcceptanceRulesReader,
       {} as PickupDaysAheadReader,
+      {} as PaymentWindowReader,
     ).storeCredit(testMarketContext('AU', 'default'));
   const wallet = (enabled: boolean) => ({
     spendAtCheckout: { enabled, minimumCardMinor: 50, confirmAboveMinor: 20000 },
@@ -23,7 +25,6 @@ describe('ConfigOrderingPolicy.storeCredit', () => {
   it('is on only with its own switch and with refunds, which must be able to give it back', () => {
     expect(read({ wallet: wallet(true), tax: refunds(true) })).toEqual({
       minimumCardMinor: 50n,
-      confirmAboveMinor: 20000n,
     });
   });
 

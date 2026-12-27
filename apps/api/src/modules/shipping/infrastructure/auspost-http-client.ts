@@ -1,6 +1,7 @@
 import { err, ok } from '@mondapac/shared-kernel';
 import type { Result } from '@mondapac/shared-kernel';
 import type { CircuitBreaker, CircuitBreakerSettings } from './circuit-breaker';
+import { AUSPOST_API_PREFIX } from '../../../platform/couriers/courier-apis';
 import { boundedJson, type DriveFetch, type Sleep } from './drive-http-client';
 
 /** `fetch`, narrowed as the Drive client's is plus DELETE, so tests can pass a fake. */
@@ -9,25 +10,10 @@ export type AusPostFetch = (
   init: Omit<Parameters<DriveFetch>[1], 'method'> & { method: 'GET' | 'POST' | 'DELETE' },
 ) => ReturnType<DriveFetch>;
 
-export type AusPostEnvironment = 'testbed' | 'production';
-
-/**
- * Australia Post's Shipping and Tracking API hosts (developers.auspost.com.au); fixed, never from
- * configuration. The testbed host is the documented one for integration work: shipments made
- * there are never lodged or invoiced.
- */
-export const AUSPOST_API_URLS: Readonly<Record<AusPostEnvironment, string>> = Object.freeze({
-  production: 'https://digitalapi.auspost.com.au',
-  testbed: 'https://digitalapi.auspost.com.au/test',
-});
-
-/** The path every Shipping and Tracking call lives under. */
-export const AUSPOST_API_PREFIX = '/shipping/v1';
-
 /** One Market's Australia Post connection. Holds the credentials: never logged or in an error. */
 export interface AusPostEndpoint {
   readonly marketId: string;
-  /** The API host, one of {@link AUSPOST_API_URLS}. */
+  /** The API host, one of the fixed ones (platform/couriers). */
   readonly apiUrl: string;
   readonly apiKey: string;
   readonly apiPassword: string;

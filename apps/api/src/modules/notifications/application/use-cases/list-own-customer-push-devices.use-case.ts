@@ -2,6 +2,7 @@ import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { CUSTOMER_PUSH_DEVICES_PER_ACCOUNT } from '../../domain/customer-push';
+import type { MarketingMailLimits } from '../../domain/marketing-mail-limits';
 import {
   customerPublicKey,
   customerPushEdge,
@@ -15,6 +16,8 @@ export interface OwnCustomerPushDevices {
   /** What the browser subscribes with; null: notifications are off in this Market. */
   readonly publicKey: string | null;
   readonly limit: number;
+  /** What the customer is promised beside the switch; null: no rule, or it cannot be read now. */
+  readonly marketing: (MarketingMailLimits & { readonly timeZone: string }) | null;
   /** Whether the customer agrees to marketing notifications now. */
   readonly granted: boolean;
   /** The customer's own devices, newest first. */
@@ -52,6 +55,7 @@ export class ListOwnCustomerPushDevices extends UseCase<
     if (customer === null) return err({ code: 'access.denied' });
     const consent = await this.deps.legal.ownPushConsent(context);
     if (!consent.ok) return err({ code: 'access.denied' });
+    const limits = await this.deps.rules.inForce(context);
     const edge = customerPushEdge(this.deps.clock);
     const read = await this.deps.unitOfWork.run(
       market,
@@ -62,6 +66,8 @@ export class ListOwnCustomerPushDevices extends UseCase<
     return ok({
       publicKey: await customerPublicKey(this.deps, context),
       limit: CUSTOMER_PUSH_DEVICES_PER_ACCOUNT,
+      marketing:
+        limits === null ? null : { ...limits, timeZone: this.deps.policy.marketTimezone(market) },
       granted: consent.value.granted,
       devices: read.value.map((device) => viewOfCustomerDevice(device, customer.sessionId)),
     });

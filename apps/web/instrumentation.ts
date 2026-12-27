@@ -7,9 +7,6 @@ export async function register(): Promise<void> {
     assertApiConfiguredInProduction(process.env);
     const { sellerSignInUrls } = await import('./src/storefront/seller-sign-in.ts');
     sellerSignInUrls(storefrontApiConfig());
-    // Deliver to lookup (MAPBOX_*): a malformed value stops the site here, not on every page.
-    const { placesDeps } = await import('./src/delivery/places-server.ts');
-    placesDeps();
     // Deliver to map (MAPBOX_MAP_*): a secret or malformed token stops the site here.
     const { mapConfig } = await import('./src/delivery/map-config.ts');
     mapConfig();

@@ -198,6 +198,9 @@ model PaymentsTransferExecution {
   @@id([marketId, id])
   @@unique([marketId, instructionKey])
   @@index([marketId, state, leaseUntil])
+  /// Hand-written in the migrations: the partial index (market_id, executed_at, id) WHERE executed_at
+  /// IS NOT NULL (the nightly money check), and the partial unique index (market_id,
+  /// provider_transfer_ref): one Stripe transfer, one row.
   @@map("transfer_executions")
   @@schema("payments")
 }
@@ -231,6 +234,25 @@ model PaymentsTransferPermit {
   @@schema("payments")
 }
 
+/// A reminder an admin asked for: the seller's Owner should finish the payout account (accounting
+/// 2.2). One per seller and day of the Market. Insert-only (a trigger refuses UPDATE, DELETE and
+/// TRUNCATE); no address and no word of the mail.
+model PaymentsPayoutAccountReminder {
+  marketId String   @map("market_id") @db.VarChar(8)
+  id       String   @db.Uuid
+  tenantId String   @map("tenant_id")
+  sellerId String   @map("seller_id") @db.Uuid
+  /// The day in the Market's time zone.
+  sentOn   DateTime @map("sent_on") @db.Date
+  sentAt   DateTime @map("sent_at") @db.Timestamptz(6)
+  sentBy   String   @map("sent_by") @db.Uuid
+
+  @@id([marketId, id])
+  @@unique([marketId, sellerId, sentOn])
+  @@map("payout_account_reminders")
+  @@schema("payments")
+}
+
 /// One fee Stripe took (net revenue PR 1.3; payments.md 4.10): one row per Stripe balance
 /// transaction that carries a fee, written once and never changed (grants). Kinds today: the
 /// processing fee of a captured card payment and the fee of a dispute. No card or buyer data.
@@ -260,6 +282,8 @@ model PaymentsFeeCharge {
   @@id([marketId, id])
   @@unique([marketId, providerBalanceTxnRef])
   @@index([marketId, orderId])
+  /// The fees of one day (the nightly money check).
+  @@index([marketId, chargedAt, id], map: "fee_charges_market_id_provider_created_at_id_idx")
   @@map("fee_charges")
   @@schema("payments")
 }

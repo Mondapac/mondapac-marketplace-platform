@@ -480,8 +480,10 @@ export const kindKey = (kind: string): string => kind.replace('.', '--');
 export function subjectHref(kind: string, ref: string): string | null {
   switch (kind) {
     case 'commission-payouts.commission-rate':
-    case 'commission-payouts.payout-terms':
       return /^[0-9a-f-]{36}$/i.test(ref) ? `/sellers/${ref}` : null;
+    // The seller and, since the terms change one at a time, the setting: `<id>:<setting>`.
+    case 'commission-payouts.payout-terms':
+      return /^[0-9a-f-]{36}(:[a-z-]+)?$/i.test(ref) ? `/sellers/${ref.slice(0, 36)}` : null;
     case 'loyalty.points-correction':
       return /^[0-9a-f-]{36}$/i.test(ref) ? `/points-program/members/${ref}` : null;
     case 'memberships.member-move':

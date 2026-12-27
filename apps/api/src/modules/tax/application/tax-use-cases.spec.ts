@@ -1,5 +1,5 @@
 import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
-import type { CallContext, Id } from '@mondapac/shared-kernel';
+import type { CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
 import {
   FixedClock,
   testAuthenticatedActor,
@@ -16,12 +16,15 @@ import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import type { SellerRegistration, TaxSupplier } from '../contracts/tax.facade';
+import type { CommissionTaxMethod } from '../domain/commission-tax';
+import type { OwnPeriod } from '../domain/own-registration';
 import { ConfigTaxPolicy } from '../infrastructure/config-tax-policy';
 import type { SellerRegistrations } from './ports/seller-registrations';
 import type { TaxDependencies } from './tax-dependencies';
 import { CalculateTax } from './use-cases/calculate-tax.use-case';
 import { CategoryRates } from './use-cases/category-rates.use-case';
 import { IncludedTaxPreview } from './use-cases/included-tax-preview.use-case';
+import { ReadCommissionTaxTerms } from './use-cases/read-commission-tax-terms.use-case';
 
 // The tax of order lines, the rates per category and the tax a cart shows, on both Market fixtures
 // (AU: prices with GST; ZZ: prices without tax, three categories): under the built-in rates and under
@@ -36,6 +39,17 @@ const id = <T extends string>(n: number): Id<T> => {
 };
 const ADMIN = id<'Account'>(0xad);
 const VERSION = id<'TaxStrategy'>(0xd1);
+
+/** Mondapac's own period in force; null: unknown. */
+class MemoryOwnRegistration {
+  period: OwnPeriod | null = null;
+  down = false;
+  readonly asked: Temporal.Instant[] = [];
+  inForceAt(_market: MarketContext, instant: Temporal.Instant): Promise<OwnPeriod | null> {
+    this.asked.push(instant);
+    return this.down ? Promise.reject(new Error('down')) : Promise.resolve(this.period);
+  }
+}
 
 /** `sellers` as tax sees it: a seller without an entry has no period; null = the read failed. */
 class MemoryRegistrations implements SellerRegistrations {
@@ -90,6 +104,11 @@ describe.each([['AU'], ['ZZ']] as const)('the tax of lines in market %s', (code)
   let versions: MemoryRateVersions;
   let deps: TaxDependencies;
   let registrations: MemoryRegistrations;
+  let own: MemoryOwnRegistration;
+  /** The topics the tax adviser answered, and the rule of the tax on the commission. */
+  let confirmed: Set<string>;
+  let answersDown: boolean;
+  let method: CommissionTaxMethod | 'down';
 
   beforeEach(() => {
     versions = new MemoryRateVersions();
@@ -105,12 +124,27 @@ describe.each([['AU'], ['ZZ']] as const)('the tax of lines in market %s', (code)
       }
     };
     registrations = new MemoryRegistrations(() => inUnit);
+    own = new MemoryOwnRegistration();
+    confirmed = new Set();
+    answersDown = false;
+    method = 'on-top';
     deps = {
       unitOfWork,
       registrations,
+      ownRegistrations: own,
       versions,
       policy: new ConfigTaxPolicy(markets),
       clock,
+      answers: {
+        confirmed: (_market: MarketContext, topics: readonly string[]) =>
+          answersDown
+            ? Promise.reject(new Error('down'))
+            : Promise.resolve(new Set(topics.filter((topic) => confirmed.has(topic)))),
+      },
+      commissionTaxRule: {
+        inForce: () =>
+          method === 'down' ? Promise.reject(new Error('down')) : Promise.resolve(method),
+      },
       // Nothing here writes: a use case that tried would fail on the missing ports.
     } as unknown as TaxDependencies;
   });
@@ -280,6 +314,95 @@ describe.each([['AU'], ['ZZ']] as const)('the tax of lines in market %s', (code)
       expect(await calculate([line(1n)])).toEqual(
         err({ code: 'tax.seller-registration-unavailable' }),
       );
+    });
+  });
+
+  describe("Mondapac's own registration", () => {
+    const PERIOD = id<'TaxOwnRegistration'>(0xe1);
+    const delivery = line(1100n, null, { kind: 'platform' });
+
+    it('answers unknown, yes or no with its period, and the rate of the delivery never moves', async () => {
+      const seen: unknown[] = [];
+      for (const registered of [null, true, false]) {
+        own.period = registered === null ? null : { id: PERIOD, registered, startsAt: T0 };
+        const answer = await calculate([delivery, line(1100n, standard)]);
+        if (!answer.ok) throw new Error('calculate failed');
+        seen.push(answer.value.own);
+        expect(answer.value.lines.map((l) => l.rateBps)).toEqual([builtIn, builtIn]);
+      }
+      expect(seen).toEqual([
+        { registered: null, periodId: null },
+        { registered: true, periodId: PERIOD },
+        { registered: false, periodId: PERIOD },
+      ]);
+      expect(own.asked).toEqual([T0, T0, T0]);
+    });
+
+    it('refuses the whole calculation when it cannot be read, and never answers "unknown"', async () => {
+      own.down = true;
+      expect(await calculate([delivery])).toEqual(err({ code: 'tax.unavailable' }));
+    });
+  });
+
+  describe("the tax on Mondapac's commission", () => {
+    const system = testCallContext(market, 'system', 'tax-commission-0001');
+    const TOPICS = ['own-registration', 'commission'];
+    const frozen = async () => {
+      const answer = await calculate([line(1100n)]);
+      return answer.ok ? answer.value.commission : answer.error.code;
+    };
+    const inForceNow = async (context: CallContext = seller) => {
+      const answer = await new ReadCommissionTaxTerms(gate, deps).execute(context, {});
+      return answer.ok ? answer.value : answer.error.code;
+    };
+    const both = async () => {
+      const [order, preview] = [await frozen(), await inForceNow()];
+      // A preview says what an order placed now would freeze.
+      expect(preview).toEqual(order);
+      return order;
+    };
+    const register = (registered: boolean) => {
+      own.period = { id: id<'TaxOwnRegistration'>(0xe1), registered, startsAt: T0 };
+    };
+
+    it('applies only while Mondapac is registered and both answers of the adviser are recorded', async () => {
+      confirmed = new Set(TOPICS);
+      expect(await both()).toBeNull();
+      register(false);
+      expect(await both()).toBeNull();
+      register(true);
+      expect(await both()).toEqual({ rateBps: builtIn, method: 'on-top' });
+      for (const topic of TOPICS) {
+        confirmed = new Set(TOPICS.filter((other) => other !== topic));
+        expect(await both()).toBeNull();
+      }
+    });
+
+    it('takes the commission rate of the version in force and the method of the rule', async () => {
+      confirmed = new Set(TOPICS);
+      register(true);
+      inForce(700);
+      method = 'included';
+      expect(await both()).toEqual({ rateBps: 700, method: 'included' });
+    });
+
+    it('refuses instead of answering "no tax" when a fact cannot be read', async () => {
+      confirmed = new Set(TOPICS);
+      register(true);
+      method = 'down';
+      expect(await both()).toBe('tax.unavailable');
+      method = 'on-top';
+      answersDown = true;
+      expect(await both()).toBe('tax.unavailable');
+      own.down = true;
+      expect(await both()).toBe('tax.unavailable');
+    });
+
+    it('answers a signed-in seller, never a job of the platform', async () => {
+      expect(await inForceNow(seller)).toBeNull();
+      expect(await inForceNow(system)).toBe('access.denied');
+      // Also before approval: the page of the lower commission for exclusive customers names it.
+      expect(ReadCommissionTaxTerms.access.whenSellerNotApproved).toBe('allow');
     });
   });
 

@@ -1,9 +1,11 @@
+import { PLATFORM_DISCOUNT_TAX_RULE } from './application/ports/platform-discount-tax-rule';
 import { Module, type FactoryProvider, type InjectionToken } from '@nestjs/common';
 import { SubjectRateLimits } from '../../platform/rate-limit/subject-rate-limits';
 import { registerEvents } from '../../platform/events/event-catalogue';
 import { registerSubscriptionsFrom } from '../../platform/events/event-subscriptions';
 import { registerAuditActions } from '../../platform/audit/audit-action-catalogue';
 import { AUDIT_WRITER } from '../../platform/audit/audit-writer';
+import { CHANGE_TRAIL } from '../../platform/audit/change-trail';
 import { OUTBOX_WRITER } from '../../platform/events/outbox-writer';
 import { PersistenceModule } from '../../platform/persistence/persistence.module';
 import {
@@ -27,7 +29,7 @@ import {
   CommissionPayoutsModule,
 } from '../commission-payouts';
 import { CUSTOMERS_CHECKOUT_FACADE, CustomersModule } from '../customers';
-import { IDENTITY_FACADE, IdentityModule } from '../identity';
+import { changeTrailProvider, IDENTITY_FACADE, IdentityModule } from '../identity';
 import { InventoryModule } from '../inventory';
 import { INVENTORY_ORDERING_PORT } from '../inventory/contracts/ordering-port';
 import { SellersModule } from '../sellers';
@@ -43,10 +45,15 @@ import {
 } from './application/ports/ship-to-retention.repository';
 import type { ShipToRetentionDependencies } from './application/ship-to-retention-flow';
 import type { RefundLimitsDependencies } from './application/refund-limits-flow';
+import { AdminSetPaymentWindow } from './application/use-cases/admin-set-payment-window.use-case';
+import { AdminViewPaymentWindow } from './application/use-cases/admin-view-payment-window.use-case';
+import { PAYMENT_WINDOW_REPOSITORY } from './application/ports/payment-window.repository';
+import type { PaymentWindowDependencies } from './application/payment-window-flow';
 import { AdminSetShipToRetention } from './application/use-cases/admin-set-ship-to-retention.use-case';
 import { AdminViewShipToRetention } from './application/use-cases/admin-view-ship-to-retention.use-case';
 import { PurgeSettledShipTo } from './application/use-cases/purge-settled-ship-to.use-case';
 import { ORDERING_STEP_UP_ACTIONS } from './contracts/step-up';
+import { AdminPaymentWindowController } from './presentation/admin-payment-window.controller';
 import { AdminShipToRetentionController } from './presentation/admin-ship-to-retention.controller';
 import { AdminShipmentsController } from './presentation/admin-shipments.controller';
 import { AdminDeliveryCostsController } from './presentation/admin-delivery-costs.controller';
@@ -173,6 +180,7 @@ import { CancelPayment } from './application/use-cases/cancel-payment.use-case';
 import { ConfirmPayment } from './application/use-cases/confirm-payment.use-case';
 import { OwnOpenOrdersBetween } from './application/use-cases/own-open-orders-between.use-case';
 import { SellerHealthCountsQuery } from './application/use-cases/seller-health-counts.use-case';
+import { OrdersPlacedIn } from './application/use-cases/orders-placed-in.use-case';
 import { SellerOrdersPlacedIn } from './application/use-cases/seller-orders-placed-in.use-case';
 import { MyDeliveredSellerOrders } from './application/use-cases/my-delivered-seller-orders.use-case';
 import { SellerOrderCustomerNames } from './application/use-cases/seller-order-customer-names.use-case';
@@ -212,12 +220,37 @@ import {
   type CapturedPaymentsDependencies,
 } from './application/use-cases/captured-payments.use-case';
 import { CAPTURED_PAYMENTS_READER } from './application/ports/captured-payments.reader';
+import { MONEY_CHECK_READER } from './application/ports/money-check.reader';
+import { CardPaymentsOfDayQuery } from './application/use-cases/card-payments-of-day.use-case';
+import { CardPaymentsQuery } from './application/use-cases/card-payments.use-case';
+import { CardRefundsOfDayQuery } from './application/use-cases/card-refunds-of-day.use-case';
+import { CardRefundsQuery } from './application/use-cases/card-refunds.use-case';
+import type { MoneyCheckDependencies } from './application/money-check-read';
 import { OrderPaymentRefQuery } from './application/use-cases/order-payment-ref.use-case';
 import { DeliveredPaidGoodsQuery } from './application/use-cases/delivered-paid-goods.use-case';
 import { DeliveredSellerOrderFactsQuery } from './application/use-cases/delivered-seller-order-facts.use-case';
 import { OwnOrderStatuses } from './application/use-cases/own-order-statuses.use-case';
 import { CountOwnOrders } from './application/use-cases/count-own-orders.use-case';
 import { ListOrders } from './application/use-cases/list-orders.use-case';
+import { PlanInvoices } from './application/use-cases/plan-invoices.use-case';
+import { IssueInvoices } from './application/use-cases/issue-invoices.use-case';
+import { PlanAdjustmentNotes } from './application/use-cases/plan-adjustment-notes.use-case';
+import { IssueAdjustmentNotes } from './application/use-cases/issue-adjustment-notes.use-case';
+import { ADJUSTMENT_NOTE_REPOSITORY } from './application/ports/adjustment-notes';
+import { ViewOrderInvoices } from './application/use-cases/view-order-invoices.use-case';
+import { AdminViewOrderInvoices } from './application/use-cases/admin-view-order-invoices.use-case';
+import { SellerViewOrderInvoices } from './application/use-cases/seller-view-order-invoices.use-case';
+import type { InvoicingDependencies } from './application/invoicing-flow';
+import {
+  INVOICE_GATE,
+  INVOICE_LIMITS,
+  INVOICE_PARTIES_CIPHER,
+  INVOICE_PEOPLE,
+  INVOICE_REPOSITORY,
+} from './application/ports/invoicing';
+import { issueAdjustmentNotesJob } from './presentation/jobs/issue-adjustment-notes.job';
+import { issueInvoicesJob } from './presentation/jobs/issue-invoices.job';
+import { invoiceSubscriptions } from './presentation/subscribers/invoice.subscriptions';
 import { RecordLedger } from './application/use-cases/record-ledger.use-case';
 import { RecordRefundLedger } from './application/use-cases/record-refund-ledger.use-case';
 import { RecordShipments } from './application/use-cases/record-shipments.use-case';
@@ -238,6 +271,9 @@ import { SellerViewOrderDocument } from './application/use-cases/seller-view-ord
 import { SellerViewOrderDocuments } from './application/use-cases/seller-view-order-documents.use-case';
 import { DeliveryQuotes } from './application/use-cases/delivery-quotes.use-case';
 import { PayByCard } from './application/use-cases/pay-by-card.use-case';
+import { ViewCardForm } from './application/use-cases/view-card-form.use-case';
+import { CARD_FORM_KEYS, type CardFormKeys } from './application/ports/card-form-keys';
+import { CardFormController } from './presentation/card-form.controller';
 import { CheckoutSummaryOf } from './application/use-cases/checkout-summary.use-case';
 import { ViewOrder } from './application/use-cases/view-order.use-case';
 import { ViewPickupAddresses } from './application/use-cases/view-pickup-addresses.use-case';
@@ -250,9 +286,11 @@ import {
   ORDERING_RANKING_FACADE,
   ORDERING_WORK_QUEUE_FACADE,
   ORDERING_COURIER_INVOICE_FACADE,
+  ORDERING_MONEY_CHECK_FACADE,
   ORDERING_ORDER_LABELS_FACADE,
   ORDERING_PURCHASES_FACADE,
   ORDERING_REPORTING_FACADE,
+  type OrderingMoneyCheckFacade,
   type OrderingOrderLabelsFacade,
   type OrderingPurchasesFacade,
 } from './contracts';
@@ -302,6 +340,8 @@ import {
   type OrderLabelsDependencies,
 } from './application/use-cases/order-labels.use-case';
 import { OrderOfReferenceQuery } from './application/use-cases/order-of-reference.use-case';
+import { OwnOrderLabelsQuery } from './application/use-cases/own-order-labels.use-case';
+import { OwnOrderOfReferenceQuery } from './application/use-cases/own-order-of-reference.use-case';
 import { COURIER_DELIVERY_FACTS_READER } from './application/ports/courier-delivery-facts.reader';
 import {
   CourierDeliveryFactsQuery,
@@ -422,6 +462,7 @@ const PORTS: readonly [keyof OrderingDependencies, InjectionToken][] = [
   ['commissionRewards', COMMISSION_PAYOUTS_REWARDS_FACADE],
   ['tax', TAX_FACADE],
   ['taxCategories', ORDER_TAX_CATEGORIES],
+  ['platformDiscountTax', PLATFORM_DISCOUNT_TAX_RULE],
   ['products', ORDER_PRODUCTS],
   ['promotions', PROMOTIONS_FACADE],
   ['wallet', WALLET_FACADE],
@@ -439,6 +480,24 @@ const PORTS: readonly [keyof OrderingDependencies, InjectionToken][] = [
   ['attempts', PAYMENT_ATTEMPT_LIMITS],
   ['sellerZones', SELLER_ZONES],
   ['storeSchedules', STORE_SCHEDULES],
+];
+
+/** What the use cases of the invoices and of the notes of refunds need (tax 3.1 and 3.2). */
+const INVOICING_PORTS: readonly [keyof InvoicingDependencies, InjectionToken][] = [
+  ['unitOfWork', UNIT_OF_WORK],
+  ['orders', ORDER_REPOSITORY],
+  ['invoices', INVOICE_REPOSITORY],
+  ['notes', ADJUSTMENT_NOTE_REPOSITORY],
+  ['refunds', REFUND_REPOSITORY],
+  ['gate', INVOICE_GATE],
+  ['limits', INVOICE_LIMITS],
+  ['people', INVOICE_PEOPLE],
+  ['cipher', INVOICE_PARTIES_CIPHER],
+  ['labels', ORDER_LABELS],
+  ['sellerZones', SELLER_ZONES],
+  ['shipTo', SHIP_TO_CIPHER],
+  ['ids', ID_GENERATOR],
+  ['clock', CLOCK],
 ];
 
 /** What the Sales list exports need beside their list's reader. */
@@ -480,6 +539,33 @@ function shipToRetentionProvider<U>(type: ShipToRetentionUseCaseClass<U>): Facto
       clock: ShipToRetentionDependencies['clock'],
       ids: ShipToRetentionDependencies['ids'],
     ) => new type(gate, { unitOfWork, retention, zones, audit, stepUp, clock, ids }),
+  };
+}
+
+const PAYMENT_WINDOW_PORTS: readonly [keyof PaymentWindowDependencies, InjectionToken][] = [
+  ['unitOfWork', UNIT_OF_WORK],
+  ['windows', PAYMENT_WINDOW_REPOSITORY],
+  ['policy', ORDERING_POLICY],
+  ['audit', AUDIT_WRITER],
+  ['trail', CHANGE_TRAIL],
+  ['stepUp', STEP_UP_CONSUMER],
+  ['clock', CLOCK],
+];
+
+/** The payment time limit of card orders, as an admin reads and sets it. */
+function paymentWindowProvider<U>(
+  type: new (gate: UseCaseGate, deps: PaymentWindowDependencies) => U,
+): FactoryProvider<U> {
+  return {
+    provide: type,
+    inject: [USE_CASE_GATE, ...PAYMENT_WINDOW_PORTS.map(([, token]) => token)],
+    useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
+      new type(
+        gate,
+        Object.fromEntries(
+          PAYMENT_WINDOW_PORTS.map(([name], index) => [name, values[index]]),
+        ) as unknown as PaymentWindowDependencies,
+      ),
   };
 }
 
@@ -642,20 +728,19 @@ function savedViewProvider<U>(
   };
 }
 
-/** Every ordering use case shares one dependency object, built from the same ports. */
-function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
-  return {
+/** A use case with one dependency object, built from the given ports. */
+const providerOf =
+  <D>(ports: readonly [keyof D, InjectionToken][]) =>
+  <U>(type: new (gate: UseCaseGate, deps: D) => U): FactoryProvider<U> => ({
     provide: type,
-    inject: [USE_CASE_GATE, ...PORTS.map(([, token]) => token)],
+    inject: [USE_CASE_GATE, ...ports.map(([, token]) => token)],
     useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
-      new type(
-        gate,
-        Object.fromEntries(
-          PORTS.map(([name], index) => [name, values[index]]),
-        ) as unknown as OrderingDependencies,
-      ),
-  };
-}
+      new type(gate, Object.fromEntries(ports.map(([name], i) => [name, values[i]])) as D),
+  });
+
+/** Every ordering use case shares one dependency object, built from the same ports. */
+const useCaseProvider = providerOf<OrderingDependencies>(PORTS);
+const invoicingProvider = providerOf<InvoicingDependencies>(INVOICING_PORTS);
 
 /**
  * Ordering (docs/design/domain/ordering.md, simplified for speed mode; Phase 5 package 1): the
@@ -698,10 +783,12 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
   ],
   controllers: [
     OrdersController,
+    CardFormController,
     AdminOrdersController,
     AdminRefundLimitsController,
     AdminCustomerRefundsController,
     AdminShipToRetentionController,
+    AdminPaymentWindowController,
     AdminShipmentsController,
     AdminDeliveryCostsController,
     AdminDocumentsController,
@@ -715,6 +802,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
   providers: [
     PersistenceModule.outboxWriterFor('ordering'),
     PersistenceModule.auditWriterFor('ordering'),
+    PersistenceModule.auditTrailReaderFor('ordering'),
+    changeTrailProvider(),
     registerAuditActions('ordering', ORDERING_AUDIT_ACTIONS),
     registerLists('ordering', ORDERING_LISTS),
     registerEvents('ordering', ORDERING_EVENTS),
@@ -750,13 +839,37 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     registerSubscriptionsFrom('ordering', [ConfirmCreditOrder], (confirm: ConfirmCreditOrder) =>
       creditOrderSubscriptions(confirm),
     ),
+    // Tax 3.1 and 3.2: a paid order gets its invoices, a refund of an invoiced sale its note.
+    registerSubscriptionsFrom(
+      'ordering',
+      [PlanInvoices, PlanAdjustmentNotes],
+      (plan: PlanInvoices, planNotes: PlanAdjustmentNotes) => invoiceSubscriptions(plan, planNotes),
+    ),
+    ...[
+      PlanInvoices,
+      IssueInvoices,
+      PlanAdjustmentNotes,
+      IssueAdjustmentNotes,
+      ViewOrderInvoices,
+      AdminViewOrderInvoices,
+      SellerViewOrderInvoices,
+    ].map((type) =>
+      invoicingProvider(type as new (gate: UseCaseGate, deps: InvoicingDependencies) => unknown),
+    ),
     registerPermissions('ordering', ORDERING_PERMISSIONS),
     registerStepUpActions('ordering', ORDERING_STEP_UP_ACTIONS),
+    paymentWindowProvider(AdminViewPaymentWindow),
+    paymentWindowProvider(AdminSetPaymentWindow),
     ...[AdminViewShipToRetention, AdminSetShipToRetention, PurgeSettledShipTo].map((type) =>
       shipToRetentionProvider(type as ShipToRetentionUseCaseClass<unknown>),
     ),
     SubjectRateLimits,
     ...orderingProviders,
+    {
+      provide: ViewCardForm,
+      inject: [USE_CASE_GATE, CARD_FORM_KEYS],
+      useFactory: (gate: UseCaseGate, keys: CardFormKeys) => new ViewCardForm(gate, keys),
+    },
     ...[
       PayByCard,
       CheckoutSummaryOf,
@@ -811,6 +924,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       MyDeliveredSellerOrders,
       SellerHealthCountsQuery,
       SellerOrdersPlacedIn,
+      OrdersPlacedIn,
       OwnOpenOrdersBetween,
       BookAcceptedCarrierDelivery,
       BookReadyCarrierDelivery,
@@ -1551,6 +1665,33 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         payments: CapturedPaymentsDependencies['payments'],
       ) => new CapturedPaymentsQuery(gate, { unitOfWork, payments }),
     },
+    // Accounting 1.3: what payments compares with Stripe every night (ids and money, rule `system`).
+    ...[CardPaymentsOfDayQuery, CardPaymentsQuery, CardRefundsOfDayQuery, CardRefundsQuery].map(
+      (type): FactoryProvider => ({
+        provide: type,
+        inject: [USE_CASE_GATE, UNIT_OF_WORK, MONEY_CHECK_READER],
+        useFactory: (
+          gate: UseCaseGate,
+          unitOfWork: MoneyCheckDependencies['unitOfWork'],
+          reader: MoneyCheckDependencies['reader'],
+        ) => new type(gate, { unitOfWork, reader }),
+      }),
+    ),
+    {
+      provide: ORDERING_MONEY_CHECK_FACADE,
+      inject: [CardPaymentsOfDayQuery, CardPaymentsQuery, CardRefundsOfDayQuery, CardRefundsQuery],
+      useFactory: (
+        paymentsOfDay: CardPaymentsOfDayQuery,
+        payments: CardPaymentsQuery,
+        refundsOfDay: CardRefundsOfDayQuery,
+        refunds: CardRefundsQuery,
+      ): OrderingMoneyCheckFacade => ({
+        cardPaymentsOfDay: (context, request) => paymentsOfDay.execute(context, request),
+        cardPayments: (context, request) => payments.execute(context, request),
+        cardRefundsOfDay: (context, request) => refundsOfDay.execute(context, request),
+        cardRefunds: (context, request) => refunds.execute(context, request),
+      }),
+    },
     // Dashboards upgrade phase 3: what reporting reads of ordering (ids and money, rule `system`).
     ...[
       SellerOrdersChangedQuery,
@@ -1566,25 +1707,36 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         changes: ReportingChangesDependencies['changes'],
       ) => new type(gate, { unitOfWork, changes }),
     })),
-    // Accounting PR 0.2: how the payouts and disputes pages name an order.
-    ...[OrderLabelsQuery, OrderOfReferenceQuery].map((type) => ({
-      provide: type,
-      inject: [USE_CASE_GATE, UNIT_OF_WORK, ORDER_LABELS_READER],
-      useFactory: (
-        gate: UseCaseGate,
-        unitOfWork: OrderLabelsDependencies['unitOfWork'],
-        labels: OrderLabelsDependencies['labels'],
-      ) => new type(gate, { unitOfWork, labels }),
-    })),
+    // Accounting PRs 0.2 and 2.4: how the payouts and disputes pages name an order.
+    ...[OrderLabelsQuery, OrderOfReferenceQuery, OwnOrderLabelsQuery, OwnOrderOfReferenceQuery].map(
+      (type) => ({
+        provide: type,
+        inject: [USE_CASE_GATE, UNIT_OF_WORK, ORDER_LABELS_READER],
+        useFactory: (
+          gate: UseCaseGate,
+          unitOfWork: OrderLabelsDependencies['unitOfWork'],
+          labels: OrderLabelsDependencies['labels'],
+        ) => new type(gate, { unitOfWork, labels }),
+      }),
+    ),
     {
       provide: ORDERING_ORDER_LABELS_FACADE,
-      inject: [OrderLabelsQuery, OrderOfReferenceQuery],
+      inject: [
+        OrderLabelsQuery,
+        OrderOfReferenceQuery,
+        OwnOrderLabelsQuery,
+        OwnOrderOfReferenceQuery,
+      ],
       useFactory: (
         labels: OrderLabelsQuery,
         ofReference: OrderOfReferenceQuery,
+        ownLabels: OwnOrderLabelsQuery,
+        ownOfReference: OwnOrderOfReferenceQuery,
       ): OrderingOrderLabelsFacade => ({
         orderLabels: (context, request) => labels.execute(context, request),
         orderOfReference: (context, request) => ofReference.execute(context, request),
+        ownOrderLabels: (context, request) => ownLabels.execute(context, request),
+        ownOrderOfReference: (context, request) => ownOfReference.execute(context, request),
       }),
     },
     // Delivery cost report phase 3: what shipping checks a courier's invoice against.
@@ -1761,6 +1913,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         CancelUnreadyOrders,
         CancelUncollectedPickups,
         FinishCreditOrders,
+        IssueInvoices,
+        IssueAdjustmentNotes,
       ],
       (
         shipments: RecordShipments,
@@ -1777,6 +1931,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         cancelUnready: CancelUnreadyOrders,
         cancelUncollected: CancelUncollectedPickups,
         finishCredit: FinishCreditOrders,
+        invoices: IssueInvoices,
+        notes: IssueAdjustmentNotes,
       ) => [
         recordShipmentsJob(shipments),
         recordLedgerJob(ledger),
@@ -1792,6 +1948,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         cancelUnreadyOrdersJob(cancelUnready),
         cancelUncollectedPickupsJob(cancelUncollected),
         finishCreditOrdersJob(finishCredit),
+        issueInvoicesJob(invoices),
+        issueAdjustmentNotesJob(notes),
       ],
     ),
   ],
@@ -1800,9 +1958,13 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     ORDERING_RANKING_FACADE,
     ORDERING_WORK_QUEUE_FACADE,
     ORDERING_COURIER_INVOICE_FACADE,
+    // For payments only (test/money-check-importers.spec.ts).
+    ORDERING_MONEY_CHECK_FACADE,
     ORDERING_ORDER_LABELS_FACADE,
     ORDERING_PURCHASES_FACADE,
     ORDERING_REPORTING_FACADE,
+    // For `OrderingPlacedOrdersModule` only; the entry point does not export the class.
+    OrdersPlacedIn,
   ],
 })
 export class OrderingModule {}

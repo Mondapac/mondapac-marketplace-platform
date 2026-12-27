@@ -68,6 +68,32 @@ export class AdminSellerAccessDecided {
   decisionId!: string;
 }
 
+/** Why a seller past the re-application limit may apply once more (sellers design R-7). */
+export class AdminSellerReapplyRequest {
+  @ApiProperty({
+    description:
+      'An internal note: admins read it on the Owner & security tab, the seller never sees it. ' +
+      `1 to ${MAX_ACCESS_REASON_LENGTH} characters after trimming; no control or bidirectional ` +
+      'formatting character. Stored only encrypted; never logged.',
+    maxLength: MAX_ACCESS_REASON_LENGTH,
+  })
+  reason!: string;
+}
+
+export class AdminSellerReapplyAllowed {
+  @ApiProperty({
+    enum: ['seller-access.reapply-allowed'],
+    description: 'The seller may submit once more; the Seller Owner is mailed shortly.',
+  })
+  code!: string;
+
+  @ApiProperty({ format: 'uuid' })
+  sellerId!: string;
+
+  @ApiProperty({ format: 'uuid', description: 'The recorded allowance.' })
+  allowanceId!: string;
+}
+
 export class AdminSellerInvitationIssued {
   @ApiProperty({
     enum: ['invitation.issued'],
@@ -314,6 +340,22 @@ export class AdminSellerSuspensionsView {
   truncated!: boolean;
 }
 
+/** One more application that was allowed, with the admin's internal reason. */
+export class AdminSellerReapplyAllowanceView {
+  @ApiProperty({ format: 'date-time' })
+  allowedAt!: string;
+
+  @ApiProperty({ type: String, nullable: true, description: 'The admin display name.' })
+  allowedBy!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Internal: never shown to the seller. Null once the seller was erased.',
+  })
+  reason!: string | null;
+}
+
 /** GET identity/admin/sellers/:sellerId/owner (seller page v2, phase 7). */
 export class AdminSellerOwnerReadView {
   @ApiProperty({ format: 'uuid' })
@@ -334,4 +376,13 @@ export class AdminSellerOwnerReadView {
     description: 'Null when the decisions could not be read.',
   })
   suspensions!: AdminSellerSuspensionsView | null;
+
+  @ApiProperty({
+    type: [AdminSellerReapplyAllowanceView],
+    nullable: true,
+    description:
+      'The times an admin allowed one more application, newest first, at most 50. Null when they ' +
+      'could not be read.',
+  })
+  reapplyAllowances!: AdminSellerReapplyAllowanceView[] | null;
 }

@@ -121,11 +121,11 @@ export interface SpendableCredit {
 
 /**
  * Why a customer's credit moved: `given` (promo credit), `refund` (an order refunded as credit),
- * `used` (an order took it), `returned` (that order was refunded or cancelled), `expired`, or
- * `taken-back` (the order it came from was refunded).
+ * `used` (an order took it), `returned` (that order was refunded or cancelled), `expired`,
+ * `taken-back` (the order it came from was refunded) or `settled` (before the account is deleted).
  */
 export type CreditMovementKind =
-  'given' | 'refund' | 'used' | 'returned' | 'expired' | 'taken-back';
+  'given' | 'refund' | 'used' | 'returned' | 'expired' | 'taken-back' | 'settled';
 
 export interface CreditMovement {
   readonly id: Id<'WalletJournal'>;
@@ -232,6 +232,13 @@ export interface WalletFacade {
    * of the Market or of the customer is not active). Rule and refusals as {@link holdOwnCredit}.
    */
   ownSpendableCredit(context: CallContext): Promise<Result<SpendableCredit | null, WalletFailure>>;
+
+  /**
+   * Above how much credit within 24 hours the calling customer must have confirmed the spend lately
+   * (marketing 3.1e): the number in force now. Rule `own-resources`, customers only. A failed read
+   * throws or is refused: the caller takes no credit then.
+   */
+  ownSpendConfirmLimit(context: CallContext): Promise<Result<Money, WalletFailure>>;
 
   /**
    * What came to the calling customer's credit and what left it, newest first (marketing plan PR 3.9).

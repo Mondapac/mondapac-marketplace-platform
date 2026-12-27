@@ -36,6 +36,7 @@ export interface CaseRow {
   readonly fundsReinstatedAt: Date | null;
   readonly openedAt: Date;
   readonly closedAt: Date | null;
+  readonly sellerLeadDays: number | null;
   readonly bucket: string;
   readonly lastSyncedVersion: number;
   readonly createdAt: Date;
@@ -60,6 +61,7 @@ export const toCase = (row: CaseRow): DisputeCase => ({
   fundsReinstatedAt: optionalInstant(row.fundsReinstatedAt),
   openedAt: toInstant(row.openedAt),
   closedAt: optionalInstant(row.closedAt),
+  sellerLeadDays: row.sellerLeadDays,
   bucket: row.bucket as DisputeBucket,
   lastSyncedVersion: row.lastSyncedVersion,
   createdAt: toInstant(row.createdAt),
@@ -137,6 +139,7 @@ export class PrismaDisputeRepository implements DisputeRepository {
           amountMinor: c.amount.amount,
           currency: c.amount.currency,
           openedAt: toDate(c.openedAt),
+          sellerLeadDays: c.sellerLeadDays,
           createdAt: toDate(c.createdAt),
           ...stateData(c),
         },

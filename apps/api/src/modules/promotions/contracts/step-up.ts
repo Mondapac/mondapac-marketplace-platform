@@ -18,15 +18,43 @@ export const PROMOTIONS_STEP_UP_ACTIONS: readonly StepUpActionDeclaration[] = [
     audience: 'admin',
   },
   {
+    key: 'promotions.coupon.approve',
+    defaultRequired: true,
+    locked: true,
+    audience: 'admin',
+    subjectBound: true,
+  },
+  {
     key: 'promotions.free-delivery.change',
     defaultRequired: true,
     locked: true,
     audience: 'admin',
     subjectBound: true,
   },
+  // One code is for one change of one limit: the limit, the amount and what it follows, or the id.
+  ...['change', 'approve', 'cancel'].map((verb) => ({
+    key: `promotions.promotion-limit.${verb}`,
+    defaultRequired: true,
+    locked: true,
+    audience: 'admin' as const,
+    subjectBound: true as const,
+  })),
 ];
 
+export const PROMOTIONS_LIMIT_STEP_UPS = {
+  change: 'promotions.promotion-limit.change',
+  approve: 'promotions.promotion-limit.approve',
+  cancel: 'promotions.promotion-limit.cancel',
+} as const;
+
 export const PROMOTIONS_PLATFORM_FUNDING_STEP_UP = 'promotions.platform-funding.approve';
+
+/**
+ * A second admin approves a gift, an apology coupon or a promotion above a limit. The code covers that one request
+ * and what it costs, and the refusal names the subject (`details.subject`), so a code given for one
+ * coupon, or for a promotion, approves no other.
+ */
+export const PROMOTIONS_COUPON_APPROVE_STEP_UP = 'promotions.coupon.approve';
 
 /**
  * Turning free delivery on, or any change that gives it from a smaller order. The code covers one

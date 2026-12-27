@@ -2,8 +2,9 @@ import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import type { SellerTaxReader } from '../application/ports/seller-tax-reader';
 import type { MarketDay } from '../domain/facts';
+import type { SellerTaxDay } from '../domain/registration-warning';
 import type { SellerTaxGroup, SellerTaxKind, SellerTaxStatus } from '../domain/seller-tax';
-import { dayToDate } from './prisma-fact-store';
+import { dateToDay, dayToDate } from './prisma-fact-store';
 
 /** {@link SellerTaxReader} on `reporting.seller_tax_facts`, by `(market_id, seller_day, seller_id)`. */
 export class PrismaSellerTaxReader implements SellerTaxReader {
@@ -50,5 +51,42 @@ export class PrismaSellerTaxReader implements SellerTaxReader {
       });
     }
     return [...groups.values()];
+  }
+
+  /** By `(market_id, seller_id, seller_day)`. */
+  async sellerDays(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    currency: string,
+    period: { readonly from: MarketDay; readonly to: MarketDay },
+  ): Promise<readonly SellerTaxDay[]> {
+    const read = await this.prisma.tx(market).reportingSellerTaxFact.groupBy({
+      by: ['sellerDay', 'sellerStatus', 'kind'],
+      where: {
+        marketId: market.marketId,
+        tenantId: market.tenantId,
+        sellerId,
+        currency,
+        sellerDay: { gte: dayToDate(period.from), lte: dayToDate(period.to) },
+      },
+      _sum: {
+        taxableAmount: true,
+        taxFreeAmount: true,
+        unregisteredAmount: true,
+        unrecordedAmount: true,
+        taxAmount: true,
+      },
+    });
+    return read.map(({ sellerDay, sellerStatus, kind, _sum }) => ({
+      day: dateToDay(sellerDay),
+      // The CHECKs hold both to their closed lists.
+      status: sellerStatus as SellerTaxStatus,
+      kind: kind as SellerTaxKind,
+      taxable: _sum.taxableAmount ?? 0n,
+      taxFree: _sum.taxFreeAmount ?? 0n,
+      unregistered: _sum.unregisteredAmount ?? 0n,
+      unrecorded: _sum.unrecordedAmount ?? 0n,
+      tax: _sum.taxAmount ?? 0n,
+    }));
   }
 }

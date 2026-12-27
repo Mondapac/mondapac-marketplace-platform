@@ -152,6 +152,7 @@ describe.each([['AU'], ['ZZ']] as const)('delivery settings in market %s', (code
     const unitOfWork = new FakeUnitOfWork();
     deps = {
       unitOfWork,
+      limits: undefined as never,
       policy: new ConfigShippingPolicy(markets, new FixedServiceAreaReader(areas)),
       sellers,
       audit,

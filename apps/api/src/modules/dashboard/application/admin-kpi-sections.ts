@@ -12,7 +12,7 @@ import { LOYALTY_PROGRAM_VIEW } from '../../loyalty';
 import { MARKETING_CAMPAIGN_VIEW, MARKETING_SELLER_REFERRAL_VIEW } from '../../marketing';
 import { ORDERING_ORDER_VIEW } from '../../ordering';
 import { PROMOTIONS_PROMOTION_MANAGE, PROMOTIONS_REFERRAL_VIEW } from '../../promotions';
-import { REPORTING_DELIVERY_REPORT_VIEW } from '../../reporting';
+import { REPORTING_DELIVERY_REPORT_VIEW, REPORTING_TAX_REPORT_VIEW } from '../../reporting';
 import { REVIEWS_SETTINGS_VIEW } from '../../reviews';
 import { SELLERS_SELLER_VIEW } from '../../sellers';
 import { SETTINGS_MONTHLY_REVENUE_TARGET_VIEW } from '../../settings';
@@ -99,6 +99,7 @@ export const ADMIN_KPI_SECTION_KEYS = {
   'highlight-customers': [ORDERING_ORDER_VIEW.key],
   'highlight-marketing': [COMMISSION_PAYOUTS_SETTLEMENT_VIEW.key, PROMOTIONS_PROMOTION_MANAGE.key],
   'highlight-finance': [COMMISSION_PAYOUTS_DISPUTE_VIEW.key, ORDERING_ORDER_VIEW.key],
+  'highlight-tax': [REPORTING_TAX_REPORT_VIEW.key],
 } as const satisfies Readonly<Record<string, readonly PermissionKey[]>>;
 
 export type AdminKpiSectionName = keyof typeof ADMIN_KPI_SECTION_KEYS;

@@ -71,6 +71,8 @@ export function TaxRegistrationDialog({
     moved.current = reviewing;
   }, [reviewing]);
   const { kind } = subject;
+  // An open report says otherwise: this change ends it as not accepted.
+  const closesReport = subject.openReport !== undefined && subject.openReport !== form.registered;
   const guard = useCloseGuard(form.reason.trim() !== '' || files.length > 0, onClose);
   const errors = tried ? fieldErrorsOf(subject, form, files.length, today) : {};
   // The API's answer about the date belongs to the date field while it is on screen.
@@ -207,6 +209,7 @@ export function TaxRegistrationDialog({
                   <li>{t('effect.orders', { count: draft.ordersAffected })}</li>
                 )}
                 {kind === 'correct' ? <li>{t('effect.old-stays')}</li> : null}
+                {closesReport ? <li>{t('effect.closes-report')}</li> : null}
                 {kind !== 'confirm' && draft.registerDiffers ? (
                   <li>{t('effect.register-differs')}</li>
                 ) : null}

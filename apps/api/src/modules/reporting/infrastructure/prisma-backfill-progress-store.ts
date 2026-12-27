@@ -2,6 +2,7 @@ import type { MarketContext } from '@mondapac/shared-kernel';
 import { Temporal } from '@mondapac/shared-kernel';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import type {
+  BackfillHistory,
   BackfillKind,
   BackfillProgress,
   BackfillProgressStore,
@@ -132,6 +133,16 @@ export class PrismaBackfillProgressStore implements BackfillProgressStore {
       where: { marketId: market.marketId, kind: { in: [...kinds] }, finishedAt: { not: null } },
     });
     return rows.map((row) => toProgress(row, kinds).kind);
+  }
+
+  async historyOf(market: MarketContext, kinds: readonly BackfillKind[]): Promise<BackfillHistory> {
+    const rows = await this.prisma.tx(market).reportingBackfillProgress.findMany({
+      where: { marketId: market.marketId, kind: { in: [...kinds] } },
+      select: { failedFacts: true, finishedAt: true },
+    });
+    if (rows.some(({ failedFacts }) => failedFacts > 0)) return 'failed';
+    const finished = rows.filter(({ finishedAt }) => finishedAt !== null).length;
+    return finished === new Set(kinds).size ? 'complete' : 'running';
   }
 
   async advance<K extends BackfillKind>(

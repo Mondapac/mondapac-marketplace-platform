@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { config, proxy } from './proxy.ts';
 
 // The panel proxy sets the nonce and the security headers of PAGES. It must not run for the BFF
@@ -39,20 +39,92 @@ describe('proxy matcher', () => {
   });
 });
 
-describe('the policy of the seller map', () => {
-  afterEach(() => vi.unstubAllEnvs());
-  const policy = (path: string): string =>
-    proxy(new NextRequest(`https://admin.example${path}`)).headers.get('content-security-policy') ??
-    '';
+describe('the street map of the seller map', () => {
+  const OWN = `pk.own-${'o'.repeat(40)}`;
+  const SAVED = {
+    token: `pk.saved-${'s'.repeat(40)}`,
+    lightStyle: 'mapbox://styles/a/light',
+    darkStyle: 'mapbox://styles/a/dark',
+  };
+  const answers = vi.fn<typeof fetch>();
+  const answer = (body: object | null, status = 200) =>
+    answers.mockImplementation(() => Promise.resolve(Response.json(body, { status })));
 
-  it('reaches Mapbox from the map and its worker alone, and only with a token', () => {
-    vi.stubEnv('PANEL_MAPBOX_TOKEN', `pk.${'a'.repeat(40)}`);
-    expect(policy('/analytics/seller-map?region=ZA')).toContain('https://api.mapbox.com');
-    expect(policy('/vendor/mapbox-gl-csp-worker.js')).toContain('https://api.mapbox.com');
-    for (const path of ['/', '/sellers', '/analytics/sellers', '/analytics/seller-map/x']) {
-      expect(policy(path)).not.toContain('mapbox');
+  beforeEach(() => {
+    answers.mockReset();
+    vi.stubGlobal('fetch', answers);
+    for (const [name, value] of Object.entries({
+      API_BASE_URL: 'http://api.example',
+      PANEL_HOSTS: 'http://admin.localhost:3002=ZZ',
+      PANEL_PASSWORD_LENGTH: '15-128',
+      PANEL_MARKET_NAME: 'Zedland',
+      PANEL_LOCALE: 'en-AU',
+      PANEL_SUPPORT_EMAIL: 'help@example.com',
+      PANEL_STOREFRONT_ORIGIN: '',
+      PANEL_MAPBOX_TOKEN: OWN,
+    })) {
+      vi.stubEnv(name, value);
     }
-    vi.stubEnv('PANEL_MAPBOX_TOKEN', '');
-    expect(policy('/analytics/seller-map')).not.toContain('mapbox');
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  /** Whether the policy reaches Mapbox, and the token the page is given. */
+  const at = async (path: string, headers: Record<string, string> = {}) => {
+    const response = await proxy(
+      new NextRequest(`http://admin.localhost:3002${path}`, {
+        headers: { host: 'admin.localhost:3002', cookie: 'session=1', ...headers },
+      }),
+    );
+    const policy = response.headers.get('content-security-policy') ?? '';
+    const given = response.headers.get('x-middleware-request-x-mp-street-map');
+    return [
+      policy.includes('https://api.mapbox.com'),
+      given === null ? null : (JSON.parse(given) as { token: string }).token,
+    ];
+  };
+
+  it.each<[string, object | null, number, string | null]>([
+    ['the saved token', { state: 'panel', ...SAVED }, 200, SAVED.token],
+    ["the panel's own while none was ever saved", { state: 'server' }, 200, OWN],
+    ['none when it is off', { state: 'off' }, 200, null],
+    [
+      'none for a secret token',
+      { state: 'panel', ...SAVED, token: `sk.${'s'.repeat(40)}` },
+      200,
+      null,
+    ],
+    ['none for an answer without one', { state: 'panel' }, 200, null],
+    ['none for nothing', null, 200, null],
+    ['none without a session', {}, 401, null],
+    ['none without the permission', {}, 403, null],
+    ['none while the API is down', {}, 503, null],
+  ])('is %s, for the page and the worker alike', async (_name, body, status, token) => {
+    answer(body, status);
+    expect(await at('/analytics/seller-map?region=ZA')).toEqual([token !== null, token]);
+    expect(await at('/vendor/mapbox-gl-csp-worker.js')).toEqual([token !== null, token]);
+  });
+
+  it('asks as the admin, in the Market of the host', async () => {
+    answer({ state: 'off' });
+    await at('/analytics/seller-map');
+    expect(answers).toHaveBeenCalledTimes(1);
+    const [url, init] = answers.mock.calls[0]!;
+    expect(url).toBe('http://api.example/dashboard/admin/seller-map/street-map');
+    const sent = new Headers(init?.headers);
+    expect([sent.get('cookie'), sent.get('x-market-id')]).toEqual(['session=1', 'ZZ']);
+  });
+
+  it('is asked for on no other page, and never taken from the browser', async () => {
+    answer({ state: 'panel', ...SAVED });
+    const sent = { 'x-mp-street-map': JSON.stringify(SAVED) };
+    for (const path of ['/', '/sellers', '/analytics/sellers', '/analytics/seller-map/x']) {
+      expect(await at(path, sent)).toEqual([false, null]);
+    }
+    expect(answers).not.toHaveBeenCalled();
+    answer({ state: 'off' });
+    expect(await at('/analytics/seller-map', sent)).toEqual([false, null]);
   });
 });

@@ -29,9 +29,11 @@ export const TAX_TOPICS = [
   'commission',
   'delivery',
   'platform-discounts',
+  'platform-free-delivery',
   'gifts-and-credit',
   'costs',
   'accounting-method',
+  'seller-points',
 ] as const;
 /** What the lawyer answers. */
 export const LEGAL_TOPICS = ['guest-sign-up-forms', 'push-marketing', 'google-one-tap'] as const;
@@ -86,7 +88,11 @@ export interface AdviserAnswers {
 }
 
 /** Closed even when confirmed, until all they open is settled (`TOPICS_ON_HOLD` of the API). */
-export const TOPICS_ON_HOLD: readonly Topic[] = ['platform-discounts'];
+export const TOPICS_ON_HOLD: readonly Topic[] = [
+  'platform-free-delivery',
+  'seller-points',
+  'google-one-tap',
+];
 
 export const isLegal = (topic: string): boolean =>
   (LEGAL_TOPICS as readonly string[]).includes(topic);

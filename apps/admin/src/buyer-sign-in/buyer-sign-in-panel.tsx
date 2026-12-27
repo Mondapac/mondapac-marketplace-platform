@@ -16,6 +16,7 @@ import {
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { callApi } from '../api/client.ts';
+import { connectionHref } from '../connections/types.ts';
 import { SettingsConflictView } from '../settings/conflict-view.tsx';
 import { useSettingsChrome } from '../settings/settings-chrome.ts';
 import { isStepUpCancelled, useGuardedCall } from '../step-up/step-up.tsx';
@@ -54,10 +55,13 @@ async function reload(): Promise<Rows | null> {
 export function BuyerSignInPanel({
   initial,
   canManage,
+  canSeeConnections,
   csrfToken,
 }: {
   readonly initial: Rows;
   readonly canManage: boolean;
+  /** Whether this admin may open the Connections page, where the keys are. */
+  readonly canSeeConnections: boolean;
   readonly csrfToken: string;
 }) {
   const t = useTranslations();
@@ -169,6 +173,14 @@ export function BuyerSignInPanel({
           >
             {t(`${P}.setup.${setup}`)}
           </Badge>
+          {canSeeConnections ? (
+            <a
+              className="text-sm font-medium text-link underline focus-visible:outline-2 focus-visible:outline-focus"
+              href={connectionHref(`${row.method}-sign-in`)}
+            >
+              {t(`${P}.open-connection`, { method: t(`${P}.${row.method}.label`) })}
+            </a>
+          ) : null}
         </span>
       </SettingRow>
     );

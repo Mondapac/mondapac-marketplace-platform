@@ -12,6 +12,11 @@ export interface ApprovedSellingFacts {
   readonly operatingTimezone: string;
   /** An `identifier-claim-conflict` admin flag is open for the seller (Hassan, slice 9). */
   readonly openClaimConflict: boolean;
+  /**
+   * When the seller was told that its sales stop unless it accepts the Seller terms; null: it was
+   * not told so. The rule in force decides whether they do.
+   */
+  readonly termsDueAt: Temporal.Instant | null;
 }
 
 /** The admin's product-type setting of a seller (data design 3.9). */

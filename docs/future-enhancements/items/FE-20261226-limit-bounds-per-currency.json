@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-limit-bounds-per-currency",
+  "area": "infra",
+  "title": "Hard limits of money settings per currency",
+  "desc": "The hard minimum and maximum of the dated money limits (delivery limits, highest minimum order, wallet, promotions) are one number of minor units for every Market, in code and in the database CHECKs. 100000 is A$1,000 but JPY 100,000. Give each currency its own bounds before a Market whose currency has another scale opens.",
+  "src": "PR 2608, review by Ali; ADR-0078",
+  "date": "2026-12-26",
+  "trig": "Before the first Market with a currency other than AUD opens",
+  "prio": "پایین",
+  "status": "موکول"
+}

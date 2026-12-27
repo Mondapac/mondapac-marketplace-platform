@@ -1,4 +1,4 @@
-import { err, money, ok } from '@mondapac/shared-kernel';
+import { err, money, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Money, Result, Temporal } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
 import {
@@ -635,7 +635,19 @@ export interface TransferView {
   readonly transferExecutionId: string | null;
   readonly amount: Money | null;
   readonly reversed: Money | null;
+  /** For `refused`: whether Stripe said the platform's balance was too low. */
+  readonly balanceTooLow: boolean;
 }
+
+const viewOf = (row: TransferRecord): TransferView => ({
+  instructionKey: row.instructionKey,
+  state: row.state,
+  transferExecutionId: row.id,
+  amount:
+    row.amountMinor === null || row.currency === null ? null : money(row.amountMinor, row.currency),
+  reversed: row.currency === null ? null : money(row.reversedMinor, row.currency),
+  balanceTooLow: row.state === 'refused' && row.failureCode === 'insufficient-platform-balance',
+});
 
 export type TransferByKeyFailure = AccessDenied | { readonly code: 'validation.failed' };
 
@@ -667,20 +679,41 @@ export async function transferByKey(
           transferExecutionId: null,
           amount: null,
           reversed: null,
+          balanceTooLow: false,
         };
       }
-      return {
-        instructionKey,
-        state: row.state,
-        transferExecutionId: row.id,
-        amount:
-          row.amountMinor === null || row.currency === null
-            ? null
-            : money(row.amountMinor, row.currency),
-        reversed: row.currency === null ? null : money(row.reversedMinor, row.currency),
-      };
+      return viewOf(row);
     }),
   );
+}
+
+// ---------------------------------------------------------------------------------------------
+// transferOf
+
+/** The transfer behind one id of `payments.transfer-changed.v1`, with the key and seller it is for. */
+export interface TransferOfView extends TransferView {
+  /** Null only for a tombstone, which has no seller. */
+  readonly sellerId: string | null;
+}
+
+export type TransferOfFailure = AccessDenied | { readonly code: 'validation.failed' };
+
+/**
+ * `payments.transfer-of`: the stored state of one transfer by its own id; null when this Market has
+ * none. No call to Stripe.
+ */
+export async function transferOf(
+  deps: PaymentsDependencies,
+  context: CallContext,
+  transferExecutionId: string,
+): Promise<Result<TransferOfView | null, TransferOfFailure>> {
+  const given: unknown = transferExecutionId;
+  const id = typeof given === 'string' ? parseId<'TransferExecution'>(given) : null;
+  if (id === null || !id.ok) return err({ code: 'validation.failed' });
+  const row = await readOnly(deps, context, () =>
+    deps.transfers.findById(context.market, id.value),
+  );
+  return ok(row === null ? null : { ...viewOf(row), sellerId: row.sellerId });
 }
 
 // ---------------------------------------------------------------------------------------------

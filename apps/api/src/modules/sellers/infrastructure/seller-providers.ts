@@ -1,4 +1,19 @@
 import type { FactoryProvider } from '@nestjs/common';
+import type { IdGenerator, MarketContext } from '@mondapac/shared-kernel';
+import { AUDIT_WRITER, type AuditWriter } from '../../../platform/audit/audit-writer';
+import { STEP_UP_CONSUMER, type StepUpProofConsumer } from '../../../platform/authz';
+import { limitAdminNames } from '../../../platform/dated-limits';
+import { ID_GENERATOR } from '../../../platform/ids/ids.module';
+import { minimumOrderLimitEntry } from '../application/minimum-order-limit-audit';
+import {
+  MINIMUM_ORDER_LIMIT_ADMIN,
+  type MinimumOrderLimitDependencies,
+} from '../application/ports/minimum-order-limit-admin';
+import {
+  SELLERS_MINIMUM_ORDER_LIMIT_CANCEL_STEP_UP,
+  SELLERS_MINIMUM_ORDER_LIMIT_CHANGE_STEP_UP,
+} from '../contracts/step-up';
+import { MINIMUM_ORDER_LIMITS } from '../domain/minimum-order';
 import { DRAFTING_SWITCH, type DraftingSwitch } from '../application/ports/drafting-switch';
 import {
   SERVICE_AREA_SET_LOCK,
@@ -22,8 +37,27 @@ import {
   SELLERS_WORK_QUEUE_COUNT_READER,
   type SellersWorkQueueCountReader,
 } from '../application/ports/work-queue-count.reader';
+import {
+  AREA_WAITING_POLICY,
+  AREA_WAITING_SECRETS,
+  AREA_WAITING_STORE,
+  type AreaWaitingPolicy,
+  type AreaWaitingSecrets,
+  type AreaWaitingStore,
+} from '../application/ports/area-waiting';
+import {
+  HmacAreaWaitingSecrets,
+  PlatformAreaWaitingPolicy,
+  PrismaAreaWaitingStore,
+} from './area-waiting-adapters';
+import {
+  SELLER_SIGN_UP_SWITCH,
+  type SellerSignUpSwitch,
+} from '../../../platform/market-config/seller-sign-up-switch';
 import type { AppConfig } from '../../../platform/config/app-config';
 import { APP_CONFIG } from '../../../platform/config/config.module';
+import { LiveBusinessRegisterSwitch } from '../../../platform/market-config/business-register-switch';
+import { CONNECTIONS, type Connections } from '../../../platform/connections/connections';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import {
   SERVICE_AREA_READER,
@@ -181,6 +215,7 @@ import {
   type TaxReasonCipher,
   type TaxRegistrationStore,
 } from '../application/ports/tax-registration.store';
+import { MarketDraftingSwitch } from './market-drafting-switch';
 import { MarketConfigBuyingGatePolicy } from './market-config-buying-gate-policy';
 import { PrismaBuyingGateReader } from './prisma-buying-gate.reader';
 import { PrismaBuyingGateStateRepository } from './prisma-buying-gate-states.repository';
@@ -197,11 +232,22 @@ import {
   type SellerStandingReader,
 } from '../application/ports/abandoned-applications';
 import { LateBoundSellerDraftWork } from './late-bound-seller-draft-work';
-import { MarketConfigApplicationRetention } from './market-config-application-retention';
+import { registerSellerRetentionCounters } from './seller-retention-counters';
+import { RuleApplicationRetention } from './rule-application-retention';
 import { PrismaAbandonedApplicationStore } from './prisma-abandoned-application.store';
 import { LateBoundSellerPlacedOrders } from './late-bound-seller-placed-orders';
-import { FacadeTaxEvidencePolicy } from './facade-tax-evidence-policy';
+import { RuleTaxEvidencePolicy } from './rule-tax-evidence-policy';
+import {
+  TERMS_ACCEPTANCE_POLICY,
+  TERMS_REQUEST_REPOSITORY,
+  type TermsAcceptancePolicy,
+  type TermsRequestRepository,
+} from '../application/ports/terms-requests';
+import { FacadeTermsAcceptancePolicy } from './facade-terms-acceptance-policy';
+import { PrismaTermsRequestRepository } from './prisma-terms-request.repository';
 import { PrismaTaxEvidenceRepository } from './prisma-tax-evidence.repository';
+import { TAX_CHECK_READER, type TaxCheckReader } from '../application/ports/tax-check.reader';
+import { PrismaTaxCheckReader } from './prisma-tax-check.reader';
 import { PrismaTaxRegistrationStore } from './prisma-tax-registration.store';
 import { SubjectKeyTaxEvidenceVault, SubjectKeyTaxReasonCipher } from './subject-key-tax-evidence';
 import { ScanningTaxEvidenceIntake } from './tax-evidence-intake';
@@ -249,6 +295,11 @@ import {
   type ServiceAreaNamesRepository,
 } from '../application/ports/service-area-names.repository';
 import { CLOCK } from '../../../platform/clock/clock.module';
+import {
+  RETENTION_PERIODS,
+  RetentionCounters,
+  type RetentionPeriods,
+} from '../../../platform/retention/retention-periods';
 import { UNIT_OF_WORK, type UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
 import type { Clock } from '@mondapac/shared-kernel';
 import {
@@ -332,7 +383,11 @@ import { PrismaRegisterCheckRepository } from './prisma-register-check.repositor
 import { PrismaReviewCheckRepository } from './prisma-review-check.repository';
 import { PrismaIdentifierClaimRepository } from './prisma-identifier-claim.repository';
 import { PrismaAdminFlagRepository } from './prisma-admin-flag.repository';
-import { MarketConfigMinimumOrderPolicy } from './market-config-minimum-order-policy';
+import {
+  minimumOrderLimitRepository,
+  minimumOrderMaxOfFile,
+  StoredMinimumOrderPolicy,
+} from './stored-minimum-order-policy';
 import { PrismaSellingFactsRepository } from './prisma-selling-facts.repository';
 import { PrismaStoreProfileRepository } from './prisma-store-profile.repository';
 import { prismaStoreNameScanSourceProvider } from './prisma-blocked-content-scan';
@@ -360,11 +415,21 @@ import {
   TAX_REGISTRATION_READER,
   type TaxRegistrationReader,
 } from '../application/ports/tax-registration.reader';
+import {
+  APPROVED_NUMBER_CHECK_READER,
+  type ApprovedNumberCheckReader,
+} from '../application/ports/approved-number-check.reader';
+import { PrismaApprovedNumberCheckReader } from './prisma-approved-number-check.reader';
 import { PrismaTaxRegistrationReader } from './prisma-tax-registration.reader';
 import {
   SETUP_PROGRESS_READER,
   type SetupProgressReader,
 } from '../application/ports/setup-progress.reader';
+import {
+  APPROVED_SELLERS_PAGE_READER,
+  type ApprovedSellersPageReader,
+} from '../application/ports/approved-sellers.reader';
+import { PrismaApprovedSellersReader } from './prisma-approved-sellers.reader';
 import { PrismaSetupProgressReader } from './prisma-setup-progress.reader';
 import { SubjectKeySellerFileCipher } from './subject-key-seller-file-cipher';
 import {
@@ -372,10 +437,18 @@ import {
   type BusinessFileRevisionRepository,
 } from '../application/ports/business-file-revision.repository';
 import {
+  REGISTER_NAME_HASHER,
+  type RegisterNameHasher,
+} from '../application/ports/register-name-hasher';
+import {
   REVISION_CONTENT_SEALER,
   type RevisionContentSealer,
 } from '../application/ports/revision-content-sealer';
 import { PrismaBusinessFileRevisionRepository } from './prisma-business-file-revision.repository';
+import {
+  SELLER_APPROVED_SPANS_SOURCE,
+  type SellerApprovedSpansSource,
+} from '../application/ports/seller-approved-spans';
 import {
   SELLER_ACCESS_READER,
   type SellerAccessReader,
@@ -389,6 +462,7 @@ import {
 import { REVIEWER_NOTIFIER, type ReviewerNotifier } from '../application/ports/reviewer-notifier';
 import {
   IdentitySellerAccess,
+  IdentitySellerApprovedSpans,
   IdentitySellerAccessEraser,
   IdentitySellerStanding,
   IdentitySellerAccessStates,
@@ -408,6 +482,7 @@ import {
   type SellerMailPolicy,
   type SellerOwnerContact,
 } from '../application/ports/ai-access-notice.ports';
+import { SubjectKeyRegisterNameHasher } from './subject-key-register-name-hasher';
 import { SubjectKeyRevisionContentSealer } from './subject-key-revision-content-sealer';
 
 /** One adapter serves both Market-format ports; a token of its own lets them share it. */
@@ -425,11 +500,13 @@ const SELLERS_SECRET = Symbol('SELLERS_SECRET');
 export const sellerProviders: readonly FactoryProvider[] = [
   {
     provide: SELLERS_WORK_QUEUE_COUNT_READER,
-    inject: [PrismaService, SELLER_HEALTH_STORE],
+    inject: [PrismaService, SELLER_HEALTH_STORE, TAX_CHECK_READER],
     useFactory: (
       prisma: PrismaService,
       healthStore: SellerHealthStore,
-    ): SellersWorkQueueCountReader => new PrismaSellersWorkQueueCountReader(prisma, healthStore),
+      taxChecks: TaxCheckReader,
+    ): SellersWorkQueueCountReader =>
+      new PrismaSellersWorkQueueCountReader(prisma, healthStore, taxChecks),
   },
   {
     provide: SELLER_FILE_REPOSITORY,
@@ -456,10 +533,9 @@ export const sellerProviders: readonly FactoryProvider[] = [
   },
   {
     provide: DRAFTING_SWITCH,
-    inject: [APP_CONFIG],
-    useFactory: (config: AppConfig): DraftingSwitch => ({
-      on: config.sellerDraftingBeforeApproval,
-    }),
+    inject: [MarketRegistry, APP_CONFIG],
+    useFactory: (markets: MarketRegistry, config: AppConfig): DraftingSwitch =>
+      new MarketDraftingSwitch(markets, config.sellerDraftingBeforeApproval),
   },
   {
     // The local stand-in of the sellers stack secret refuses production (data design 4.4; K1).
@@ -504,6 +580,12 @@ export const sellerProviders: readonly FactoryProvider[] = [
     useFactory: (prisma: PrismaService): TaxRegistrationStore =>
       new PrismaTaxRegistrationStore(prisma),
   },
+  // Tax section PR 1.2: the monthly register check and its queue.
+  {
+    provide: TAX_CHECK_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): TaxCheckReader => new PrismaTaxCheckReader(prisma),
+  },
   {
     provide: TAX_EVIDENCE_REPOSITORY,
     inject: [PrismaService],
@@ -524,9 +606,48 @@ export const sellerProviders: readonly FactoryProvider[] = [
   },
   {
     provide: TAX_EVIDENCE_POLICY,
-    inject: [SETTINGS_FACADE],
-    useFactory: (settings: SettingsFacade): TaxEvidencePolicy =>
-      new FacadeTaxEvidencePolicy(settings),
+    inject: [RETENTION_PERIODS],
+    useFactory: (periods: RetentionPeriods): TaxEvidencePolicy =>
+      new RuleTaxEvidencePolicy(periods),
+  },
+  {
+    provide: Symbol('sellers:retention-counters'),
+    inject: [
+      MarketRegistry,
+      UNIT_OF_WORK,
+      TAX_EVIDENCE_REPOSITORY,
+      AREA_WAITING_STORE,
+      RetentionCounters,
+    ],
+    useFactory: (
+      markets: MarketRegistry,
+      unitOfWork: UnitOfWork,
+      evidence: TaxEvidenceRepository,
+      waiting: AreaWaitingStore,
+      counters: RetentionCounters,
+    ): true =>
+      registerSellerRetentionCounters({ markets, unitOfWork, evidence, waiting, counters }),
+  },
+  // Seller sign-up journey PR 1.4: the waiting list of areas that take no sellers yet.
+  {
+    provide: AREA_WAITING_STORE,
+    inject: [PrismaService, SUBJECT_KEY_SERVICE],
+    useFactory: (prisma: PrismaService, keys: SubjectKeyService): AreaWaitingStore =>
+      new PrismaAreaWaitingStore(prisma, keys),
+  },
+  {
+    provide: AREA_WAITING_SECRETS,
+    inject: [SELLERS_SECRET],
+    useFactory: (secret: Uint8Array): AreaWaitingSecrets => new HmacAreaWaitingSecrets(secret),
+  },
+  {
+    provide: AREA_WAITING_POLICY,
+    inject: [MarketRegistry, RETENTION_PERIODS, SELLER_SIGN_UP_SWITCH],
+    useFactory: (
+      markets: MarketRegistry,
+      periods: RetentionPeriods,
+      signUp: SellerSignUpSwitch,
+    ): AreaWaitingPolicy => new PlatformAreaWaitingPolicy(markets, periods, signUp),
   },
   {
     provide: TAX_REASON_CIPHER,
@@ -545,6 +666,18 @@ export const sellerProviders: readonly FactoryProvider[] = [
       new PrismaBuyingGateStateRepository(prisma),
   },
   {
+    provide: TERMS_ACCEPTANCE_POLICY,
+    inject: [SETTINGS_FACADE],
+    useFactory: (settings: SettingsFacade): TermsAcceptancePolicy =>
+      new FacadeTermsAcceptancePolicy(settings),
+  },
+  {
+    provide: TERMS_REQUEST_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): TermsRequestRepository =>
+      new PrismaTermsRequestRepository(prisma),
+  },
+  {
     provide: BUYING_GATE_POLICY,
     inject: [MarketRegistry],
     useFactory: (markets: MarketRegistry): BuyingGatePolicy =>
@@ -557,9 +690,9 @@ export const sellerProviders: readonly FactoryProvider[] = [
   },
   {
     provide: APPLICATION_RETENTION_POLICY,
-    inject: [MarketRegistry],
-    useFactory: (markets: MarketRegistry): ApplicationRetentionPolicy =>
-      new MarketConfigApplicationRetention(markets),
+    inject: [MarketRegistry, RETENTION_PERIODS],
+    useFactory: (markets: MarketRegistry, periods: RetentionPeriods): ApplicationRetentionPolicy =>
+      new RuleApplicationRetention(markets, periods),
   },
   {
     provide: ABANDONED_APPLICATION_STORE,
@@ -590,6 +723,18 @@ export const sellerProviders: readonly FactoryProvider[] = [
       new PrismaTaxRegistrationReader(prisma),
   },
   {
+    provide: APPROVED_NUMBER_CHECK_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): ApprovedNumberCheckReader =>
+      new PrismaApprovedNumberCheckReader(prisma),
+  },
+  {
+    provide: APPROVED_SELLERS_PAGE_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): ApprovedSellersPageReader =>
+      new PrismaApprovedSellersReader(prisma),
+  },
+  {
     provide: SETUP_PROGRESS_READER,
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): SetupProgressReader =>
@@ -613,6 +758,12 @@ export const sellerProviders: readonly FactoryProvider[] = [
     inject: [SUBJECT_KEY_SERVICE],
     useFactory: (keys: SubjectKeyService): RevisionContentSealer =>
       new SubjectKeyRevisionContentSealer(keys),
+  },
+  {
+    provide: REGISTER_NAME_HASHER,
+    inject: [SUBJECT_KEY_SERVICE],
+    useFactory: (keys: SubjectKeyService): RegisterNameHasher =>
+      new SubjectKeyRegisterNameHasher(keys),
   },
   {
     provide: SELLER_MARKET_POLICY,
@@ -663,22 +814,30 @@ export const sellerProviders: readonly FactoryProvider[] = [
     // The start-up check of design 4.2 (Hassan L3): a hosted Market naming a register adapter this
     // environment does not have throws here, so the Region Stack does not start.
     provide: REGISTER_LOOKUP_POLICY,
-    inject: [MarketRegistry, APP_CONFIG],
-    useFactory: (markets: MarketRegistry, config: AppConfig): RegisterLookupPolicy =>
-      new MarketConfigRegisterLookupPolicy(
-        markets,
-        availableRegisterAdapterCodes(config),
-        registerAccessKeyed(config),
-      ),
+    inject: [MarketRegistry, APP_CONFIG, LiveBusinessRegisterSwitch, CONNECTIONS],
+    useFactory: (
+      markets: MarketRegistry,
+      config: AppConfig,
+      register: LiveBusinessRegisterSwitch,
+      connections: Connections,
+    ): RegisterLookupPolicy =>
+      new MarketConfigRegisterLookupPolicy(markets, availableRegisterAdapterCodes(config), {
+        on: (marketId) => register.isOn(marketId),
+        keyed: registerAccessKeyed(connections),
+      }),
   },
   {
     // The adapters of this environment: the `fake` only where a development or test start is
-    // explicit (it answers from a table and refuses production); `abr` with the access keys of
-    // the Markets that have one (slice 4b).
+    // explicit (it answers from a table and refuses production); `abr` with the access key each
+    // Market has on Settings > Connections (ADR-0080).
     provide: BUSINESS_REGISTER_LOOKUPS,
-    inject: [REGISTER_LOOKUP_POLICY, APP_CONFIG],
-    useFactory: (policy: RegisterLookupPolicy, config: AppConfig): BusinessRegisterLookups =>
-      new MarketConfigRegisterLookups(policy, registerAdaptersOf(config)),
+    inject: [REGISTER_LOOKUP_POLICY, APP_CONFIG, CONNECTIONS],
+    useFactory: (
+      policy: RegisterLookupPolicy,
+      config: AppConfig,
+      connections: Connections,
+    ): BusinessRegisterLookups =>
+      new MarketConfigRegisterLookups(policy, registerAdaptersOf(config, connections)),
   },
   {
     provide: REGISTERED_SELLER_SOURCE,
@@ -693,6 +852,12 @@ export const sellerProviders: readonly FactoryProvider[] = [
     inject: [SELLER_ACCESS_CONTRACT],
     useFactory: (identity: SellerAccessContract): SellerAccessReader =>
       new IdentitySellerAccess(identity),
+  },
+  {
+    provide: SELLER_APPROVED_SPANS_SOURCE,
+    inject: [SELLER_ACCESS_CONTRACT],
+    useFactory: (identity: SellerAccessContract): SellerApprovedSpansSource =>
+      new IdentitySellerApprovedSpans(identity),
   },
   {
     // Seller operations P-E: names and roles of the team members a minimum-order history names.
@@ -969,9 +1134,56 @@ export const sellerProviders: readonly FactoryProvider[] = [
   },
   {
     provide: MINIMUM_ORDER_POLICY,
-    inject: [MarketRegistry],
-    useFactory: (markets: MarketRegistry): MinimumOrderPolicy =>
-      new MarketConfigMinimumOrderPolicy(markets),
+    inject: [MarketRegistry, PrismaService, UNIT_OF_WORK, CLOCK],
+    useFactory: (
+      markets: MarketRegistry,
+      prisma: PrismaService,
+      unitOfWork: UnitOfWork,
+      clock: Clock,
+    ): MinimumOrderPolicy =>
+      new StoredMinimumOrderPolicy(markets, minimumOrderLimitRepository(prisma), unitOfWork, clock),
+  },
+  {
+    provide: MINIMUM_ORDER_LIMIT_ADMIN,
+    inject: [
+      MarketRegistry,
+      PrismaService,
+      UNIT_OF_WORK,
+      CLOCK,
+      ID_GENERATOR,
+      STEP_UP_CONSUMER,
+      AUDIT_WRITER,
+      IDENTITY_FACADE,
+    ],
+    useFactory: (
+      markets: MarketRegistry,
+      prisma: PrismaService,
+      unitOfWork: UnitOfWork,
+      clock: Clock,
+      ids: IdGenerator,
+      stepUp: StepUpProofConsumer,
+      audit: AuditWriter,
+      identity: IdentityFacade,
+    ): MinimumOrderLimitDependencies => {
+      const currency = (market: MarketContext) => markets.get(market.marketId).defaultCurrency;
+      return {
+        unitOfWork,
+        clock,
+        ids,
+        stepUp,
+        repository: minimumOrderLimitRepository(prisma),
+        definitions: MINIMUM_ORDER_LIMITS,
+        fileAmount: (market) => minimumOrderMaxOfFile(markets, market),
+        currency,
+        stepUpActions: {
+          change: SELLERS_MINIMUM_ORDER_LIMIT_CHANGE_STEP_UP,
+          cancel: SELLERS_MINIMUM_ORDER_LIMIT_CANCEL_STEP_UP,
+        },
+        record: (context, decision) =>
+          audit.record(context, minimumOrderLimitEntry(decision, currency(context.market))),
+        namesOf: limitAdminNames(identity),
+      };
+    },
   },
   {
     provide: SELLER_ACCESS_DECIDER,

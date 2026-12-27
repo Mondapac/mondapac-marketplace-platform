@@ -27,8 +27,19 @@ import {
   ADMIN_SLIDER_ALERT,
   ADMIN_CAMPAIGN_BUDGET_ALERT,
   ADMIN_MAIL_TEXT_CHANGED,
+  ADMIN_CONNECTION_CHANGED,
+  type CONNECTION_ACTION_CODES,
+  type CONNECTION_SERVICE_CODES,
+  ADMIN_COMMISSION_CHANGE,
+  ADMIN_SELLER_SETTING_CHANGE,
+  type PAYOUT_SETTING_CODES,
+  type COMMISSION_DECISION_CODES,
+  type COMMISSION_SETTING_CODES,
   ADMIN_ORDER_CREDIT_STUCK,
   ADMIN_WALLET_BOOKS_MISMATCH,
+  ADMIN_WALLET_LIMIT_CHANGED,
+  type WALLET_LIMIT_NEWS_CODES,
+  type WALLET_LIMIT_SETTING_CODES,
   ADMIN_EMAIL_CODE_CAP,
   ADMIN_CANCELS_HELD,
   type CANCELS_HELD_CAUSE_CODES,
@@ -108,6 +119,11 @@ export type AdminReviewItem =
       readonly reason: (typeof AI_IN_HOUSE_ROLLBACK_REASON_CODES)[number];
     }
   | {
+      readonly kind: typeof ADMIN_CONNECTION_CHANGED;
+      readonly service: (typeof CONNECTION_SERVICE_CODES)[number];
+      readonly action: (typeof CONNECTION_ACTION_CODES)[number];
+    }
+  | {
       readonly kind: typeof ADMIN_LANGUAGE_TURNED_OFF;
       readonly language: (typeof LANGUAGE_CODES)[number];
     }
@@ -137,8 +153,24 @@ export type AdminReviewItem =
       readonly action: MailTextAction;
     }
   | {
+      readonly kind: typeof ADMIN_COMMISSION_CHANGE;
+      readonly setting: (typeof COMMISSION_SETTING_CODES)[number];
+      readonly decision: (typeof COMMISSION_DECISION_CODES)[number];
+    }
+  | {
+      readonly kind: typeof ADMIN_SELLER_SETTING_CHANGE;
+      readonly sellerId: string;
+      readonly setting: (typeof PAYOUT_SETTING_CODES)[number];
+      readonly decision: (typeof COMMISSION_DECISION_CODES)[number];
+    }
+  | {
       readonly kind: typeof ADMIN_WALLET_BOOKS_MISMATCH;
       readonly mismatches: number;
+    }
+  | {
+      readonly kind: typeof ADMIN_WALLET_LIMIT_CHANGED;
+      readonly setting: (typeof WALLET_LIMIT_SETTING_CODES)[number];
+      readonly news: (typeof WALLET_LIMIT_NEWS_CODES)[number];
     }
   | {
       readonly kind: typeof ADMIN_EMAIL_CODE_CAP;
@@ -220,10 +252,18 @@ function paramsOf(item: AdminReviewItem): Readonly<Record<string, string | numbe
       return { sliderId: item.sliderId, alert: item.alert };
     case ADMIN_CAMPAIGN_BUDGET_ALERT:
       return { campaignId: item.campaignId, alert: item.alert };
+    case ADMIN_CONNECTION_CHANGED:
+      return { service: item.service, action: item.action };
     case ADMIN_MAIL_TEXT_CHANGED:
       return { textId: item.textId, action: item.action };
+    case ADMIN_COMMISSION_CHANGE:
+      return { setting: item.setting, decision: item.decision };
+    case ADMIN_SELLER_SETTING_CHANGE:
+      return { sellerId: item.sellerId, setting: item.setting, decision: item.decision };
     case ADMIN_WALLET_BOOKS_MISMATCH:
       return { mismatches: item.mismatches };
+    case ADMIN_WALLET_LIMIT_CHANGED:
+      return { setting: item.setting, news: item.news };
     case ADMIN_EMAIL_CODE_CAP:
       return { share: item.share, level: item.level };
     case ADMIN_CANCELS_HELD:
@@ -249,11 +289,14 @@ function paramsOf(item: AdminReviewItem): Readonly<Record<string, string | numbe
  * `pricing.price-hold-opened.v1`, `commission-payouts.seller-reinstated-hold-remains.v1` and
  * `shipping.delivery-fallback-over-cap.v1`, `ordering.seller-refund-limit-reached.v1`,
  * `assistant.spend-cap-reached.v1`, `settings.ai-in-house-rolled-back.v1`,
+ * `settings.connection-changed.v1`,
  * `settings.law-rule-risk-decided.v1`,
  * `languages.language-turned-off.v1`, `storefront.page-schedule-alert.v1`, `storefront.slider-alert.v1`,
  * `marketing.campaign-budget-alert.v1`, `wallet.books-mismatched.v1`,
+ * `wallet.limit-changed.v1`,
  * `identity.email-code-cap-alerted.v1` and
- * `ordering.automatic-cancels-held.v1`, `ordering.order-credit-stuck.v1`. A product revision makes a notice only while it is still
+ * `ordering.automatic-cancels-held.v1`, `ordering.order-credit-stuck.v1`,
+ * `commission-payouts.market-commission-decided.v1`, `commission-payouts.seller-setting-decided.v1`. A product revision makes a notice only while it is still
  * pending (a seller revision may publish at once, and a platform one is the admins' own); this is
  * read through catalog before the unit. Written in the inbox unit, so a repeated delivery adds
  * nothing; the Market's oldest admin notices of the same kind beyond the cap leave in the same

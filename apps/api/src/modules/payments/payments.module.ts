@@ -33,11 +33,12 @@ import { registerSubscriptionsFrom } from '../../platform/events/event-subscript
 import { OUTBOX_WRITER } from '../../platform/events/outbox-writer';
 import { ID_GENERATOR } from '../../platform/ids/ids.module';
 import { PersistenceModule } from '../../platform/persistence/persistence.module';
+import { SubjectRateLimits } from '../../platform/rate-limit/subject-rate-limits';
 import { SECURITY_EVENTS } from '../../platform/security-events/security-events';
 import { registerJobsFrom } from '../../platform/scheduler/job-registry';
 import { UNIT_OF_WORK } from '../../platform/unit-of-work/unit-of-work';
 import { IDENTITY_FACADE, IdentityModule } from '../identity';
-import { ORDERING_FACADE, OrderingModule } from '../ordering';
+import { ORDERING_FACADE, ORDERING_MONEY_CHECK_FACADE, OrderingModule } from '../ordering';
 import type { PaymentsDependencies } from './application/payments-dependencies';
 import {
   CONNECTED_ACCOUNT_STORE,
@@ -58,6 +59,13 @@ import { STRIPE_INTENT_READER } from './application/ports/stripe-intent-reader';
 import { STRIPE_SIGNATURE } from './application/ports/stripe-signature';
 import { STRIPE_TRANSFER_GATEWAY } from './application/ports/transfer-gateway';
 import { TRANSFER_STORE } from './application/ports/transfer-store';
+import { FOLLOW_UP_LIMITS_PORT } from './application/ports/follow-up-limits';
+import { PAYOUT_ACCOUNT_REMINDER_STORE } from './application/ports/payout-account-reminder-store';
+import { SELLER_STANDING } from './application/ports/seller-standing';
+import type { AccountFollowUpDependencies } from './application/account-follow-up-flow';
+import { AccountFollowUps } from './application/use-cases/account-follow-ups.use-case';
+import { CheckConnectedAccount } from './application/use-cases/check-connected-account.use-case';
+import { RemindPayoutAccount } from './application/use-cases/remind-payout-account.use-case';
 import { AbandonTransfer } from './application/use-cases/abandon-transfer.use-case';
 import type { AdminAccountListDependencies } from './application/admin-account-list-flow';
 import { CONNECTED_ACCOUNT_LIST_READER } from './application/ports/connected-account-list.reader';
@@ -93,17 +101,30 @@ import {
 import { PayoutAccountChangeOf } from './application/use-cases/payout-account-change.use-case';
 import { SamePayoutAccount } from './application/use-cases/same-payout-account.use-case';
 import { ReadFees } from './application/use-cases/read-fees.use-case';
+import { PlatformBalanceQuery } from './application/use-cases/platform-balance.use-case';
 import { ResolveTransfers } from './application/use-cases/resolve-transfers.use-case';
 import { SyncPayoutSchedules } from './application/use-cases/sync-payout-schedules.use-case';
+import { CheckMoneyDay } from './application/use-cases/check-money-day.use-case';
+import { LookAtMoneyAgain } from './application/use-cases/look-at-money-again.use-case';
+import { RecordMissedTransfers } from './application/use-cases/record-missed-transfers.use-case';
+import type { MoneyCheckDependencies } from './application/money-check-dependencies';
+import { STRIPE_MONEY_READER } from './application/ports/stripe-money-reader';
 import { TransferByKeyQuery } from './application/use-cases/transfer-by-key.use-case';
+import { TransferOfQuery } from './application/use-cases/transfer-of.use-case';
 import { ViewPayoutAccount } from './application/use-cases/view-payout-account.use-case';
 import { ReceiveStripeEvent } from './application/use-cases/receive-stripe-event.use-case';
 import {
+  PAYMENTS_ACCOUNT_FOLLOW_UP_FACADE,
+  type PaymentsAccountFollowUpFacade,
   PAYMENTS_ACCOUNT_MATCH_FACADE,
   PAYMENTS_FACADE,
   PAYMENTS_REPORTING_FACADE,
   type PaymentsAccountMatchFacade,
 } from './contracts';
+import {
+  PAYMENTS_MONEY_CHECK_FACADE,
+  type PaymentsMoneyCheckFacade,
+} from './contracts/payments-money-check.facade';
 import { PAYMENTS_PERMISSIONS } from './contracts/permissions';
 import { PAYMENTS_STEP_UP_ACTIONS } from './contracts/step-up';
 import { PAYMENTS_AUDIT_ACTIONS } from './domain/audit';
@@ -182,6 +203,53 @@ function viewUseCaseProvider<U>(type: ViewUseCaseClass<U>): FactoryProvider<U> {
         Object.fromEntries(
           VIEW_PORTS.map(([name], index) => [name, values[index]]),
         ) as unknown as AdminAccountViewDependencies,
+      ),
+  };
+}
+
+type MoneyCheckUseCaseClass<U> = new (gate: UseCaseGate, deps: MoneyCheckDependencies) => U;
+
+const MONEY_CHECK_PORTS: readonly [keyof MoneyCheckDependencies, InjectionToken][] = [
+  ...PORTS,
+  ['stripeMoney', STRIPE_MONEY_READER],
+  ['orderMoney', ORDERING_MONEY_CHECK_FACADE],
+];
+
+/** The nightly comparison with Stripe (accounting 1.3): the shared ports and the books it reads. */
+function moneyCheckUseCaseProvider<U>(type: MoneyCheckUseCaseClass<U>): FactoryProvider<U> {
+  return {
+    provide: type,
+    inject: [USE_CASE_GATE, ...MONEY_CHECK_PORTS.map(([, token]) => token)],
+    useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
+      new type(
+        gate,
+        Object.fromEntries(
+          MONEY_CHECK_PORTS.map(([name], index) => [name, values[index]]),
+        ) as unknown as MoneyCheckDependencies,
+      ),
+  };
+}
+
+type FollowUpUseCaseClass<U> = new (gate: UseCaseGate, deps: AccountFollowUpDependencies) => U;
+
+const FOLLOW_UP_PORTS: readonly [keyof AccountFollowUpDependencies, InjectionToken][] = [
+  ...VIEW_PORTS,
+  ['reminders', PAYOUT_ACCOUNT_REMINDER_STORE],
+  ['limits', FOLLOW_UP_LIMITS_PORT],
+  ['standing', SELLER_STANDING],
+];
+
+/** "Check now", "Remind" and the state of many accounts (accounting 2.2). */
+function followUpUseCaseProvider<U>(type: FollowUpUseCaseClass<U>): FactoryProvider<U> {
+  return {
+    provide: type,
+    inject: [USE_CASE_GATE, ...FOLLOW_UP_PORTS.map(([, token]) => token)],
+    useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
+      new type(
+        gate,
+        Object.fromEntries(
+          FOLLOW_UP_PORTS.map(([name], index) => [name, values[index]]),
+        ) as unknown as AccountFollowUpDependencies,
       ),
   };
 }
@@ -269,6 +337,7 @@ function listUseCaseProvider<U>(type: ListUseCaseClass<U>): FactoryProvider<U> {
     registerLists('payments', PAYMENTS_LISTS),
     registerStepUpActions('payments', PAYMENTS_STEP_UP_ACTIONS),
     ...paymentsProviders,
+    SubjectRateLimits,
     useCaseProvider(ReceiveStripeEvent),
     useCaseProvider(ApplyStripeEvents),
     useCaseProvider(ConnectPayoutAccount),
@@ -278,7 +347,9 @@ function listUseCaseProvider<U>(type: ListUseCaseClass<U>): FactoryProvider<U> {
     useCaseProvider(DisputeOfQuery),
     useCaseProvider(InstructTransfer),
     useCaseProvider(TransferByKeyQuery),
+    useCaseProvider(TransferOfQuery),
     useCaseProvider(AbandonTransfer),
+    useCaseProvider(PlatformBalanceQuery),
     useCaseProvider(ResolveTransfers),
     useCaseProvider(DisputesOfOrderQuery),
     useCaseProvider(CompareOrderCard),
@@ -336,9 +407,35 @@ function listUseCaseProvider<U>(type: ListUseCaseClass<U>): FactoryProvider<U> {
         lastPayoutAccountChange: (context, sellerId) => lastChange.execute(context, { sellerId }),
       }),
     },
+    moneyCheckUseCaseProvider(CheckMoneyDay),
+    moneyCheckUseCaseProvider(LookAtMoneyAgain),
+    moneyCheckUseCaseProvider(RecordMissedTransfers),
+    {
+      provide: PAYMENTS_MONEY_CHECK_FACADE,
+      inject: [CheckMoneyDay, LookAtMoneyAgain, RecordMissedTransfers],
+      useFactory: (
+        day: CheckMoneyDay,
+        again: LookAtMoneyAgain,
+        record: RecordMissedTransfers,
+      ): PaymentsMoneyCheckFacade => ({
+        checkDay: (context, request) => day.execute(context, request),
+        lookAgain: (context, request) => again.execute(context, request),
+        recordTransfers: (context, request) => record.execute(context, request),
+      }),
+    },
     listUseCaseProvider(AdminListConnectedAccounts),
     listUseCaseProvider(AdminExportConnectedAccounts),
     viewUseCaseProvider(AdminViewConnectedAccount),
+    followUpUseCaseProvider(CheckConnectedAccount),
+    followUpUseCaseProvider(RemindPayoutAccount),
+    followUpUseCaseProvider(AccountFollowUps),
+    {
+      provide: PAYMENTS_ACCOUNT_FOLLOW_UP_FACADE,
+      inject: [AccountFollowUps],
+      useFactory: (followUps: AccountFollowUps): PaymentsAccountFollowUpFacade => ({
+        accountFollowUps: (context, sellerIds) => followUps.execute(context, { sellerIds }),
+      }),
+    },
     { provide: SHEET_WRITER, useFactory: (): SheetWriter => new ExceljsSheetWriter() },
     ...[
       AdminCustomerPayments,
@@ -411,6 +508,8 @@ function listUseCaseProvider<U>(type: ListUseCaseClass<U>): FactoryProvider<U> {
         DisputesOfOrderQuery,
         CompareOrderCard,
         OpenDisputeAmong,
+        PlatformBalanceQuery,
+        TransferOfQuery,
       ],
       useFactory: (
         readiness: PayoutReadinessQuery,
@@ -421,6 +520,8 @@ function listUseCaseProvider<U>(type: ListUseCaseClass<U>): FactoryProvider<U> {
         orderDisputes: DisputesOfOrderQuery,
         cards: CompareOrderCard,
         openDisputes: OpenDisputeAmong,
+        balance: PlatformBalanceQuery,
+        transfer: TransferOfQuery,
       ) =>
         new PaymentsFacadeImplementation(
           readiness,
@@ -431,6 +532,8 @@ function listUseCaseProvider<U>(type: ListUseCaseClass<U>): FactoryProvider<U> {
           orderDisputes,
           cards,
           openDisputes,
+          balance,
+          transfer,
         ),
     },
     {
@@ -462,9 +565,12 @@ function listUseCaseProvider<U>(type: ListUseCaseClass<U>): FactoryProvider<U> {
   ],
   exports: [
     PAYMENTS_FACADE,
+    PAYMENTS_ACCOUNT_FOLLOW_UP_FACADE,
     PAYMENTS_ACCOUNT_MATCH_FACADE,
     // For commission-payouts only (test/payments-transfer-permit-importers.spec.ts).
     PAYMENTS_TRANSFER_PERMIT_FACADE,
+    // For commission-payouts only (test/money-check-importers.spec.ts).
+    PAYMENTS_MONEY_CHECK_FACADE,
     PAYMENTS_WORK_QUEUE_FACADE,
     PAYMENTS_REPORTING_FACADE,
   ],

@@ -14,6 +14,8 @@ import { OUTBOX_WRITER } from '../src/platform/events/outbox-writer';
 import { UNIT_OF_WORK } from '../src/platform/unit-of-work/unit-of-work';
 import { FakeUnitOfWork } from './support/pricing-fakes';
 import { ListRegistry, MemoryBookings } from './support/shipping-fakes';
+import { CONNECTION_STORE } from '../src/platform/connections/connection-store';
+import { MemoryConnectionStore } from './support/memory-connection-store';
 import { createTestApp } from './support/test-app';
 import { TEST_MARKETS } from './support/test-config';
 
@@ -54,8 +56,12 @@ describe.each(TEST_MARKETS)('Uber Direct webhook over HTTP in market %s', (code)
   let written: PendingEvent[];
   const clock = new FixedClock(START);
   const path = `/shipping/carriers/uber-direct/webhook/${code}`;
+  const forAll = (value: string) => TEST_MARKETS.map((m) => `${m}=${value}`).join(',');
   const secrets = {
-    UBER_DIRECT_WEBHOOK_SECRET: TEST_MARKETS.map((m) => `${m}=${SECRET}`).join(','),
+    UBER_DIRECT_CUSTOMER_ID: forAll('cus_test_0123456789'),
+    UBER_DIRECT_CLIENT_ID: forAll('client_test_0123456789'),
+    UBER_DIRECT_CLIENT_SECRET: forAll('client_secret_test_0123456789'),
+    UBER_DIRECT_WEBHOOK_SECRET: forAll(SECRET),
   };
 
   /** `fleetOn`: a scripted Uber gateway that is on; false keeps the real one, off by Market config. */
@@ -80,6 +86,8 @@ describe.each(TEST_MARKETS)('Uber Direct webhook over HTTP in market %s', (code)
       env,
       override: (builder) => {
         let chain = builder
+          .overrideProvider(CONNECTION_STORE)
+          .useValue(new MemoryConnectionStore())
           .overrideProvider(CLOCK)
           .useValue(clock)
           .overrideProvider(UNIT_OF_WORK)

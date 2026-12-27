@@ -20,6 +20,7 @@ import { partsText } from '../shared/intl.ts';
 import { useInstant } from '../shared/panel-zone.tsx';
 import { TaxEvidenceDownload } from './tax-evidence.tsx';
 import { TaxRegistrationDialog } from './tax-registration-dialog.tsx';
+import { TaxReportNotice } from './tax-report.tsx';
 import {
   lastInstantOf,
   sellerToday,
@@ -32,6 +33,7 @@ import {
   type TaxAnswer,
   type TaxBuying,
   type TaxCheck,
+  type TaxOpenReport,
   type TaxRegistration,
   type TaxState,
 } from './tax-registration-types.ts';
@@ -111,6 +113,17 @@ export function TaxRegistrationCard({
     from: current?.from ?? null,
     differs: current?.state === 'differs',
   });
+  /** The dialog filled in with what the seller reported; the evidence is still asked for. */
+  const reported = ({ registered, effectiveFrom, status }: TaxOpenReport): TaxSubject => {
+    const from = { registered, from: effectiveFrom };
+    if (status === 'matched' && answer !== null) {
+      return { ...about('correct', answer), periodId: answer.periodId, reported: from };
+    }
+    const kind =
+      answer === null ? 'first' : answer.registered === registered ? 'confirm' : 'change';
+    return { ...about(kind, answer), reported: from };
+  };
+  const report = view?.report ?? null;
   const buttons =
     view === null || !canManage || (!approved && answer === null) ? null : (
       <div className="flex flex-wrap gap-2">
@@ -119,7 +132,7 @@ export function TaxRegistrationCard({
             {t('confirm')}
           </Button>
         ) : null}
-        {approved && view.lookup === 'configured' && answer !== null ? (
+        {approved && view.lookup === 'configured' ? (
           <Button variant="secondary" loading={checking} onClick={() => void check()}>
             {t('check-now')}
           </Button>
@@ -152,6 +165,16 @@ export function TaxRegistrationCard({
           <Banner tone={note.critical ? 'critical' : 'attention'}>{note.text}</Banner>
         )}
         <Buying buying={view?.buying ?? null} />
+        {view === null ? null : <InactiveNumber view={view} />}
+        {report === null ? null : (
+          <TaxReportNotice
+            sellerId={sellerId}
+            report={report}
+            csrfToken={csrfToken}
+            onChanged={() => router.refresh()}
+            {...(canManage ? { onReview: () => setEditing(reported(report)) } : {})}
+          />
+        )}
         {view === null ? (
           <LoadError message={t('unavailable')} retryLabel={t('retry')} className="p-0" />
         ) : answer === null ? (
@@ -183,7 +206,18 @@ export function TaxRegistrationCard({
         <TaxRegistrationDialog
           key={`${editing.kind}:${editing.periodId}`}
           sellerId={sellerId}
-          subject={editing}
+          subject={
+            report?.status === 'open'
+              ? {
+                  ...editing,
+                  reportId: report.id,
+                  // A correction of an older period leaves the report open.
+                  ...(editing.kind === 'correct' && editing.periodId !== answer?.periodId
+                    ? {}
+                    : { openReport: report.registered }),
+                }
+              : editing
+          }
           today={sellerToday(view.zone ?? 'UTC')}
           csrfToken={csrfToken}
           onClose={() => setEditing(null)}
@@ -221,6 +255,21 @@ function Buying({ buying }: { readonly buying: TaxBuying | null }) {
     <p className="m-0 text-sm text-fg-muted">
       {t('off')} {why}
     </p>
+  );
+}
+
+/**
+ * The register's last answer says that the business number is unknown or cancelled. A call it did not
+ * answer since says nothing, so it does not take the message away.
+ */
+function InactiveNumber({ view }: { readonly view: TaxRegistration }) {
+  const t = useTranslations('sellers.tax.not-active');
+  const last = view.checks.find((check) => check.outcome !== 'unavailable');
+  if (last === undefined || last.outcome === 'active') return null;
+  return (
+    <Banner tone="attention" title={t('title')}>
+      <p className="m-0">{t(last.outcome)}</p>
+    </Banner>
   );
 }
 

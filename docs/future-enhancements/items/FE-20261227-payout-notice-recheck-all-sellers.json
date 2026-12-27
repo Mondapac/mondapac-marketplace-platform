@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261227-payout-notice-recheck-all-sellers",
+  "area": "orders",
+  "title": "Payout terms notices: do not work out every seller again on each pass",
+  "desc": "The job that tells sellers about a general change of payout terms works out the announcement of every seller again on each pass. Fine at today's size; keep what was already told, or page by seller.",
+  "src": "docs/design/domain/commission-payouts.md 4.17 (review of commission settings PR 3, Ali)",
+  "date": "2026-12-27",
+  "trig": "A Market near 5,000 sellers, or a pass over 30 seconds",
+  "prio": "پایین",
+  "status": "موکول"
+}

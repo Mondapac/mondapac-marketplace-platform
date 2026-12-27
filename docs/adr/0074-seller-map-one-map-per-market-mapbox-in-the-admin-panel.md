@@ -5,6 +5,9 @@ page that is ready for other states and other countries, chose its own page in t
 «ساخت» (build), all on 2026-12-25 (design `design/admin/seller-map/seller-map-v3-fa.html`, project files).
 Reviewed on the pull request that carries this text (reviewers listed there).
 **Amends:** ADR-0048 "Buyer Site Map: Mapbox GL" (`0048-buyer-site-map-mapbox-gl.md`; it covers the buyer site only; decision 3 adds the admin panel).
+**Amended by:** ADR-0080 (2026-12-27; the panel's token and styles can be saved in Settings > Connections. The proxy asks the
+API for them and for the Market's switch in one read, so the policy of a Market whose switch is off stays closed: the last two
+sentences of decision 3.4 no longer apply).
 **Makes one named exception to:** ADR-0009 decision 6 (no personal data in the audit log), decision 7.3.
 **Applies, without a change:** ADR-0002, ADR-0003, ADR-0018 (a map never joins Markets), ADR-0050, ADR-0060 decision 6.
 

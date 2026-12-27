@@ -830,6 +830,9 @@ describe.each(TEST_MARKETS)('sellers files in market %s (database integration)',
         'bulk.admin',
         'reviewer-notice.seller',
         'reviewer-notice.market',
+        'waiting.origin',
+        'waiting.address',
+        'waiting.market',
       ];
       try {
         for (const kind of kinds) expect((await reserve(kind)).rows[0]!.count).toBe(1);
@@ -1239,6 +1242,7 @@ describe.each(TEST_MARKETS)('sellers files in market %s (database integration)',
       const read = await app.get(MyFileRead).execute(context, {});
       expect(read.ok && read.value.general).toEqual({
         storeName: 'Al Noor Grocer',
+        businessNameFromRegister: false,
         businessName: GENERAL.businessName,
         phone: '+61730000000',
         contactEmail: GENERAL.contactEmail,
@@ -1818,6 +1822,7 @@ describe.each(TEST_MARKETS)('sellers files in market %s (database integration)',
               'timezone',
               'slug',
             ),
+            registerName: null,
             registerResult: null,
           },
         });
@@ -1996,6 +2001,7 @@ describe.each(TEST_MARKETS)('sellers files in market %s (database integration)',
           scheme,
           labelKey: `sellers.business-identifier.${scheme}`,
           required: code === 'AU',
+          showsRegisteredName: false,
           maxLength: 64,
         });
 
@@ -2382,6 +2388,7 @@ describe.each(TEST_MARKETS)('sellers files in market %s (database integration)',
         perOriginLimit: 5,
         marketDailyBudget: 50,
         legalSuffixes: ['pty ltd'],
+        showsRegisteredName: false,
       } as const;
       const active = (count: number, skip = 0) =>
         validIdentifiers(rules, length, count, ['3', '4', '5', '6', '7', '8', '9'], skip);
@@ -2574,6 +2581,7 @@ describe.each(TEST_MARKETS)('sellers files in market %s (database integration)',
           expect(first).toEqual({
             outcome: 'not-found',
             mismatches: [],
+            shownNameHash: null,
             definiteNegativeAt: T0,
             checkedAt: T0,
             checkedBy: seller,
@@ -2587,6 +2595,7 @@ describe.each(TEST_MARKETS)('sellers files in market %s (database integration)',
           );
           expect(after).toMatchObject({
             outcome: 'unavailable',
+            shownNameHash: null,
             definiteNegativeAt: T0,
             checkedAt: later,
           });
@@ -2607,6 +2616,7 @@ describe.each(TEST_MARKETS)('sellers files in market %s (database integration)',
           expect(answered).toEqual({
             outcome: 'active',
             mismatches: ['postcode'],
+            shownNameHash: null,
             definiteNegativeAt: null,
             checkedAt: later.add({ hours: 2 }),
             checkedBy: seller,
@@ -2716,6 +2726,7 @@ describe.each(TEST_MARKETS)('sellers files in market %s (database integration)',
             ok: true,
             value: {
               lookup: 'configured',
+              registerNameStored: false,
               identifierSaved: true,
               state: 'active',
               mismatches: [],

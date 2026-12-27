@@ -1,4 +1,5 @@
 import 'server-only';
+import type { Invoice } from '@mondapac/ui';
 import { cookies, headers } from 'next/headers';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { friendOfferOf, type FriendOffer } from '../invite/friend-offer.ts';
@@ -61,12 +62,11 @@ import { SAMPLE_CART_SOURCE, SAMPLE_CHECKOUT } from './sample-cart.ts';
 import { sampleDeliveryOptions } from './sample-delivery-options.ts';
 import { SAMPLE_DELIVERY_LOCATOR } from './sample-delivery.ts';
 import { openAreaNames } from '../delivery/open-areas.ts';
-import { lookupIsLive, placesDeps } from '../delivery/places-server.ts';
-import { mapConfig } from '../delivery/map-config.ts';
+import { readMapConfigWith, readSearchCountryWith } from '../delivery/map-key-source.ts';
 import { sampleProduct } from './sample-product.ts';
 import { sampleSeller } from './sample-seller.ts';
 import { SAMPLE_SELLER_SIGN_UP } from './sample-seller-sign-up.ts';
-import { cardSetup, storefrontApiConfig, storefrontHostFor } from './config.ts';
+import { cardSetup, cardSetupOf, storefrontApiConfig, storefrontHostFor } from './config.ts';
 import { LOCAL_HOST } from './hosts.ts';
 import { sellerSignInUrls } from './seller-sign-in.ts';
 import {
@@ -75,6 +75,14 @@ import {
   type SellerSignUpCall,
   type SellerSignUpRules,
 } from './seller-sign-up-api.ts';
+import {
+  callAreaWaiting,
+  callAreaWaitingLink,
+  type AreaWaitingAnswer,
+  type AreaWaitingInput,
+  type AreaWaitingLinkAnswer,
+  type AreaWaitingStep,
+} from '../sell/area-waiting-api.ts';
 import { callSupportMessage, type SupportMessageAnswer } from '../help/support-message-api.ts';
 import type { ContactInput } from '../help/contact-rules.ts';
 import { DEFAULT_SELLER_SORT } from '../sellers/sellers-state.ts';
@@ -87,6 +95,7 @@ import { SELLER_RATINGS_SHOWN } from './features.ts';
 import { withSellerRings } from './seller-rings.ts';
 import {
   keepAreaMapAnswer,
+  keepCardFormAnswer,
   keepBrandAnswer,
   keepProductAnswer,
   keepStoreAnswer,
@@ -295,7 +304,11 @@ async function loadServiceArea(): Promise<AreaCheckSource> {
  */
 export async function loadCheckout(): Promise<Omit<CheckoutSource, 'locator'>> {
   const config = storefrontApiConfig();
-  const card = cardSetup();
+  const [area, read] = await Promise.all([
+    loadServiceArea(),
+    apiGet<unknown>('checkout/card-form', { share: keepCardFormAnswer }),
+  ]);
+  const card = cardSetupOf(read, cardSetup());
   // The Market's country (its code, a two-letter ISO country code) is where the card fields start.
   let country: string | undefined;
   if (config !== null && card.kind === 'stripe') {
@@ -303,7 +316,7 @@ export async function loadCheckout(): Promise<Omit<CheckoutSource, 'locator'>> {
   }
   return {
     ...SAMPLE_CHECKOUT,
-    ...(await loadServiceArea()),
+    ...area,
     card: country === undefined || card.kind !== 'stripe' ? card : { ...card, country },
   };
 }
@@ -400,19 +413,20 @@ function samplePayment(request: PayRequest): PayAnswer {
 
 /**
  * The Deliver to modal's service area and map extent (from the launch-area config in
- * ./sample-delivery.ts until the map provider PR), and whether its address lookup is live: Mapbox
- * is configured for this host's Market (MAPBOX_SEARCH_TOKEN, MAPBOX_COUNTRIES). Otherwise the
- * stubbed lookup. The made-up addresses and suburbs of the sample are offered only without the
+ * ./sample-delivery.ts until the map provider PR), and whether its address lookup is live: the
+ * API searches addresses for this host's Market. Otherwise the stubbed lookup. The made-up addresses and suburbs of the sample are offered only without the
  * API; with it on they are left out, so the stub finds no address and names no suburb (the modal
  * says "No match") instead of presenting made-up places as real.
  */
 export async function loadDeliveryLocator(): Promise<DeliveryLocatorSource> {
-  const live = lookupIsLive(placesDeps(), await headers());
-  const map = live ? mapConfig() : null;
+  const incoming = await headers();
+  const config = storefrontApiConfig();
+  const live = (await readSearchCountryWith(config, incoming)) !== null;
+  const map = live ? await readMapConfigWith(config, incoming) : null;
   // With the API, the outline is the real ServiceArea one, fetched by the modal when it opens
   // (FE-098); the sample shape is never shown next to real answers.
   const base: DeliveryLocatorSource =
-    storefrontApiConfig() === null
+    config === null
       ? SAMPLE_DELIVERY_LOCATOR
       : {
           ...SAMPLE_DELIVERY_LOCATOR,
@@ -1032,6 +1046,19 @@ export async function loadAccountOrder(id: string): Promise<AccountOrder | null 
   return withPickupAddresses(order, addresses.kind === 'ok' ? addresses.body : null);
 }
 
+/**
+ * The invoices issued for one of the buyer's orders (tax 3.1), one per seller. Empty on sample data,
+ * for a page key that is not an order id and while there is none; `null` when they cannot be read.
+ */
+export async function loadOrderInvoices(id: string): Promise<readonly Invoice[] | null> {
+  if (!storefrontIsLive() || !isOrderId(id)) return [];
+  const read = await sessionGet<{ readonly invoices: readonly Invoice[] }>(
+    `orders/${id.toLowerCase()}/invoices`,
+  );
+  if (read.kind !== 'ok') return null;
+  return Array.isArray(read.body?.invoices) ? read.body.invoices : null;
+}
+
 /** What the page Stripe returns to knows of the order in its address. */
 export interface ReturnedOrder {
   readonly reference: string | null;
@@ -1232,9 +1259,30 @@ export async function submitSellerSignUp(input: {
  * without anything typed.
  */
 export async function submitSupportMessage(input: ContactInput): Promise<SupportMessageAnswer> {
-  const off = (reason: string): SupportMessageAnswer => {
-    console.log(JSON.stringify({ msg: 'storefront.support-message.off', reason }));
-    return { kind: 'failed' };
+  const call = await visitorCall('storefront.support-message.off');
+  return call === null ? { kind: 'failed' } : callSupportMessage(call, input);
+}
+
+/** Asks for a place on the sellers' waiting list (`POST sellers/area-waiting-list`, sign-up PR 1.4). */
+export async function askAreaWaiting(input: AreaWaitingInput): Promise<AreaWaitingAnswer> {
+  const call = await visitorCall('storefront.area-waiting.off');
+  return call === null ? { kind: 'failed' } : callAreaWaiting(call, input);
+}
+
+/** Reads, confirms or gives up the place a waiting-list mail links to. */
+export async function areaWaitingLink(
+  step: AreaWaitingStep,
+  token: string,
+): Promise<AreaWaitingLinkAnswer> {
+  const call = await visitorCall('storefront.area-waiting.off');
+  return call === null ? { kind: 'failed' } : callAreaWaitingLink(call, step, token);
+}
+
+/** What a public form's call needs, or null (logged, without anything typed) when there is no API. */
+async function visitorCall(msg: string): Promise<SellerSignUpCall | null> {
+  const off = (reason: string): null => {
+    console.log(JSON.stringify({ msg, reason }));
+    return null;
   };
   const config = storefrontApiConfig();
   if (config === null) return off('not-connected');
@@ -1242,9 +1290,9 @@ export async function submitSupportMessage(input: ContactInput): Promise<Support
   const incoming = await headers();
   const host = storefrontHostFor(config, incoming.get('host'));
   if (host === undefined) return off('unknown-host');
-  // A local run has no key: the API takes this customer route without an address there.
+  // A local run has no key: the API takes these customer routes without an address there.
   if (clientAddressKey === null && !LOCAL_HOST.test(host.host)) return off('no-key');
-  return callSupportMessage({ apiBaseUrl, clientAddressKey, host, incoming }, input);
+  return { apiBaseUrl, clientAddressKey, host, incoming };
 }
 
 /**

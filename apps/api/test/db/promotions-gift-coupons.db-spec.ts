@@ -8,12 +8,16 @@ import {
 import { Client } from 'pg';
 import type { CouponListDependencies } from '../../src/modules/promotions/application/promotions-dependencies';
 import { ApproveGiftCoupon } from '../../src/modules/promotions/application/use-cases/approve-gift-coupon.use-case';
+import { ApprovePromotion } from '../../src/modules/promotions/application/use-cases/approve-promotion.use-case';
 import { CancelCoupon } from '../../src/modules/promotions/application/use-cases/cancel-coupon.use-case';
 import { CreatePromotion } from '../../src/modules/promotions/application/use-cases/create-promotion.use-case';
+import { DeclinePromotion } from '../../src/modules/promotions/application/use-cases/decline-promotion.use-case';
+import { EditPromotion } from '../../src/modules/promotions/application/use-cases/edit-promotion.use-case';
 import { DeclineGiftCoupon } from '../../src/modules/promotions/application/use-cases/decline-gift-coupon.use-case';
 import { ForgetCouponOwner } from '../../src/modules/promotions/application/use-cases/forget-coupon-owner.use-case';
 import { GiveApologyCoupon } from '../../src/modules/promotions/application/use-cases/give-apology-coupon.use-case';
 import { GrantCoupon } from '../../src/modules/promotions/application/use-cases/grant-coupon.use-case';
+import { SetPromotionBudget } from '../../src/modules/promotions/application/use-cases/set-promotion-budget.use-case';
 import { SetPromotionsStatus } from '../../src/modules/promotions/application/use-cases/set-promotions-status.use-case';
 import { ViewCouponOptions } from '../../src/modules/promotions/application/use-cases/view-coupon-options.use-case';
 import { ConfigPromotionsPolicy } from '../../src/modules/promotions/infrastructure/config-promotions-policy';
@@ -25,6 +29,7 @@ import { PrismaCouponRepository } from '../../src/modules/promotions/infrastruct
 import { PrismaGiftCouponRepository } from '../../src/modules/promotions/infrastructure/prisma-gift-coupon.repository';
 import { PrismaMarketSettingRepository } from '../../src/modules/promotions/infrastructure/prisma-market-setting.repository';
 import { PrismaOptInRepository } from '../../src/modules/promotions/infrastructure/prisma-opt-in.repository';
+import { PrismaPromotionApprovalRepository } from '../../src/modules/promotions/infrastructure/prisma-promotion-approval.repository';
 import { PrismaPromotionRepository } from '../../src/modules/promotions/infrastructure/prisma-promotion.repository';
 import { PrismaRedemptionRepository } from '../../src/modules/promotions/infrastructure/prisma-redemption.repository';
 import { PrismaReviewQueueRepository } from '../../src/modules/promotions/infrastructure/prisma-review-queue.repository';
@@ -39,14 +44,17 @@ import { ExceljsSheetWriter } from '../../src/platform/list-export/exceljs-sheet
 import { loadMarketConfigs } from '../../src/platform/market-config/market-config';
 import { MarketRegistry } from '../../src/platform/market-config/market-registry';
 import {
+  everyTaxTopicOpen,
   FakeFlashSales,
   FakePriceHistory,
+  FakeWasPriceRules,
   FakeProductNames,
   FakeSellerActivity,
   FakeSellerCatalogue,
   FakeSellerCommission,
   FakeStepUp,
   phase3Fakes,
+  policyOf,
 } from '../support/promotions-fakes';
 import {
   TEST_CODE_PEPPER,
@@ -123,6 +131,7 @@ describe.each(TEST_MARKETS)('gift coupon limits in market %s (database)', (code)
       flashSales: new FakeFlashSales(),
       sellerActivity: new FakeSellerActivity(),
       priceHistory: new FakePriceHistory(),
+      wasPriceRules: new FakeWasPriceRules(),
       sellerCommission: new FakeSellerCommission(),
       generalCommission: { rateBps: () => Promise.resolve(1500) },
       sellerCatalogue: new FakeSellerCatalogue(),
@@ -130,6 +139,7 @@ describe.each(TEST_MARKETS)('gift coupon limits in market %s (database)', (code)
       ...phase3,
       apologies: new PrismaApologyRepository(db.service),
       gifts: new PrismaGiftCouponRepository(db.service),
+      promotionApprovals: new PrismaPromotionApprovalRepository(db.service),
       coupons: new PrismaCouponRepository(db.service),
       redemptions: new PrismaRedemptionRepository(db.service),
       stepUp,
@@ -164,21 +174,30 @@ describe.each(TEST_MARKETS)('gift coupon limits in market %s (database)', (code)
     if (!answer.ok) throw new Error(JSON.stringify(answer.error));
     return answer.value;
   };
-  const promotion = async (extra: object = {}) =>
-    (
-      await valueOf(
-        make(CreatePromotion).execute(newAdmin(), {
-          type: 'BATCH_CODE',
-          name: 'Gifts',
-          funding: 'PLATFORM',
-          startsAt: clock.now().subtract({ hours: 24 }).toString(),
-          budgetMinor: '100000',
-          testMode: !taxAnswered,
-          reward: { kind: 'FIXED', amountMinor: '10000' },
-          ...extra,
-        }),
-      )
-    ).id;
+  const terms = (extra: object = {}) => ({
+    type: 'BATCH_CODE',
+    name: 'Gifts',
+    funding: 'PLATFORM',
+    startsAt: clock.now().subtract({ hours: 24 }).toString(),
+    budgetMinor: '100000',
+    testMode: !taxAnswered,
+    reward: { kind: 'FIXED', amountMinor: '10000' },
+    ...extra,
+  });
+  const waitingOf = (id: Id<'Promotion'>) =>
+    db.unitOfWork.run(market, async () => ok(await deps.promotionApprovals.openOf(market, id)), {
+      readOnly: true,
+    });
+  /** A promotion coupons can be given from; one above the limit was approved by a second admin. */
+  const promotion = async (extra: object = {}) => {
+    const { id } = await valueOf(make(CreatePromotion).execute(newAdmin(), terms(extra)));
+    const waiting = await valueOf(waitingOf(id));
+    if (waiting !== null) {
+      stepUp.fresh = true;
+      await valueOf(make(ApprovePromotion).execute(newAdmin(), { approvalId: waiting.id }));
+    }
+    return id;
+  };
   const wish = (
     promotionId: Id<'Promotion'>,
     customerAccountId: Id<'Account'>,
@@ -377,5 +396,157 @@ describe.each(TEST_MARKETS)('gift coupon limits in market %s (database)', (code)
     expect(await insert({ note: null })).toBe(CHECK);
     expect(await insert({ status: 'DECLINED' })).toBe(RESTRICT);
     expect(await insert({})).toBe('allowed');
+  });
+
+  describe('a promotion above the limit for one buyer', () => {
+    let closed: CouponListDependencies;
+    beforeAll(() => {
+      closed = deps;
+      // A test gives nothing away, so the platform's money is taken as open here in both Markets.
+      deps = {
+        ...deps,
+        policy: policyOf((m) => policy.settings(m), everyTaxTopicOpen),
+      };
+    });
+    afterAll(() => {
+      deps = closed;
+    });
+    const asked = async (admin = newAdmin(), extra: object = {}) => {
+      const made = await valueOf(
+        make(CreatePromotion).execute(admin, terms({ testMode: false, ...extra })),
+      );
+      expect(made.status).toBe('PENDING_APPROVAL');
+      return { id: made.id, entry: (await valueOf(waitingOf(made.id)))! };
+    };
+    const statusOf = async (id: string) =>
+      (
+        await sql.query<{ status: string }>(
+          'SELECT status FROM promotions.promotions WHERE id = $1',
+          [id],
+        )
+      ).rows[0]!.status;
+
+    it('is decided once when a second and a third admin race', async () => {
+      const { id, entry } = await asked();
+      stepUp.fresh = true;
+      const answers = await Promise.all([
+        make(ApprovePromotion).execute(newAdmin(), { approvalId: entry.id }),
+        make(DeclinePromotion).execute(newAdmin(), { approvalId: entry.id }),
+      ]);
+      expect(answers.filter((one) => one.ok)).toHaveLength(1);
+      expect(await statusOf(id)).toBe(answers[0].ok ? 'ACTIVE' : 'REJECTED');
+      expect(await valueOf(waitingOf(id))).toBeNull();
+    });
+
+    it('is not approved with what was read before a change, by nobody who changed it', async () => {
+      const [first, second, third] = [newAdmin(), newAdmin(), newAdmin()];
+      const { id, entry } = await asked(first);
+      const change = (admin: CallContext, extra: object = {}) =>
+        valueOf(
+          make(EditPromotion).execute(admin, {
+            promotionId: id,
+            ...terms({ testMode: false, ...extra }),
+          }),
+        );
+      await change(second, { name: 'Changed' });
+      const approve = (admin: CallContext, approvalId: string) => {
+        stepUp.fresh = true;
+        return make(ApprovePromotion).execute(admin, { approvalId });
+      };
+      expect(await approve(third, entry.id)).toEqual({
+        ok: false,
+        error: { code: 'promotions.invalid-state' },
+      });
+      const now = (await valueOf(waitingOf(id)))!;
+      for (const admin of [first, second]) {
+        expect(await approve(admin, now.id)).toEqual({
+          ok: false,
+          error: { code: 'promotions.approver-is-requester' },
+        });
+      }
+      expect((await approve(third, now.id)).ok).toBe(true);
+      // The next round starts from the approval.
+      clock.advance(Temporal.Duration.from({ seconds: 1 }));
+      const budget = { promotionId: id, budgetMinor: '100001' };
+      expect(await valueOf(make(SetPromotionBudget).execute(third, budget))).toMatchObject({
+        status: 'ACTIVE',
+        budgetMinor: 100_000n,
+      });
+      expect((await approve(first, (await valueOf(waitingOf(id)))!.id)).ok).toBe(true);
+      const { rows } = await sql.query(
+        'SELECT status, budget_minor FROM promotions.promotions WHERE id = $1',
+        [id],
+      );
+      expect(rows).toEqual([{ status: 'ACTIVE', budget_minor: '100001' }]);
+    });
+
+    it('counts the codes of one admin together when they are made at once', async () => {
+      const admin = newAdmin();
+      const many = Number(monthlyPerStaffMinor / LIMIT);
+      const small = terms({
+        testMode: false,
+        reward: { kind: 'FIXED', amountMinor: String(LIMIT) },
+        maxUsesPerCustomer: 1,
+      });
+      const made = await Promise.all(
+        Array.from({ length: many + 2 }, () =>
+          valueOf(make(CreatePromotion).execute(admin, small)),
+        ),
+      );
+      expect(made.filter((one) => one.status === 'ACTIVE')).toHaveLength(many);
+      const waiting = made.filter((one) => one.status === 'PENDING_APPROVAL');
+      expect(waiting).toHaveLength(2);
+      // An approved one no longer counts, so nothing is freed by it either.
+      stepUp.fresh = true;
+      const entry = (await valueOf(waitingOf(waiting[0]!.id)))!;
+      expect(entry).toMatchObject({ worthMinor: LIMIT, togetherLimitMinor: monthlyPerStaffMinor });
+      await valueOf(make(ApprovePromotion).execute(newAdmin(), { approvalId: entry.id }));
+      expect((await valueOf(make(CreatePromotion).execute(admin, small))).status).toBe(
+        'PENDING_APPROVAL',
+      );
+    });
+
+    it('is refused by the database itself when one admin decides alone or a row is changed', async () => {
+      const { id, entry } = await asked();
+      const table = 'promotions.promotion_approvals';
+      const change = (set: string, client = owner) =>
+        state(client.query(`UPDATE ${table} SET ${set} WHERE id = $1`, [entry.id]));
+      for (const client of [sql, owner]) {
+        expect(
+          await change(
+            `status = 'APPROVED', decided_at = requested_at, decided_by_account_id = requested_by_account_id`,
+            client,
+          ),
+        ).toBe(CHECK);
+        expect(await change(`status = 'APPROVED', decided_at = requested_at`, client)).toBe(CHECK);
+      }
+      expect(await change('worth_minor = worth_minor + 1')).toBe(RESTRICT);
+      expect(await change('worth_minor = worth_minor + 1', sql)).toBe(NO_PRIVILEGE);
+      expect(await state(sql.query(`DELETE FROM ${table}`))).toBe(NO_PRIVILEGE);
+      expect(await state(owner.query(`DELETE FROM ${table} WHERE id = $1`, [entry.id]))).toBe(
+        RESTRICT,
+      );
+      const copy = `INSERT INTO ${table} SELECT (jsonb_populate_record(a, $2)).* FROM ${table} a WHERE id = $1`;
+      const insert = (over: object) =>
+        state(
+          owner.query(copy, [
+            entry.id,
+            JSON.stringify({ id: ids.next(), status: 'PENDING', decided_at: null, ...over }),
+          ]),
+        );
+      // One waits at a time.
+      expect(await insert({})).toBe('23505');
+      expect(await change(`status = 'REPLACED', decided_at = requested_at`)).toBe('allowed');
+      expect(await change(`status = 'PENDING', decided_at = NULL`)).toBe(RESTRICT);
+      expect(await insert({ status: 'APPROVED', decided_at: '2026-10-25T10:00:00Z' })).toBe(
+        RESTRICT,
+      );
+      const small = { worth_minor: '5', limit_minor: '5', together_limit_minor: '9' };
+      expect(await insert({ ...small, together_minor: '9' })).toBe(CHECK);
+      expect(await insert({ ...small, together_minor: '4', limit_minor: '1' })).toBe(CHECK);
+      expect(await insert({ raised_budget_minor: '0' })).toBe(CHECK);
+      expect(await insert({})).toBe('allowed');
+      expect(await statusOf(id)).toBe('PENDING_APPROVAL');
+    });
   });
 });

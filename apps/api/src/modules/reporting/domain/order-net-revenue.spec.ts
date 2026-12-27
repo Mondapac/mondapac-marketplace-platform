@@ -17,6 +17,7 @@ import {
   type OrderNetRevenueInput,
   type PlatformCredit,
 } from './order-net-revenue';
+import { feeChargeOf } from '../../../../test/support/fee-charge';
 
 // The rule of an order's net revenue (net revenue, PR 2.1), and the cash identity that proves it:
 // what the buyer paid, less what went back to them, less the sellers' share, less the courier, less
@@ -80,7 +81,7 @@ class Shop {
   private readonly refunds: OrderGoodsSource['refunds'][number][] = [];
   private readonly refundSales: OrderGoodsSource['refundSales'][number][] = [];
   private readonly deliveries: OrderDelivery[] = [];
-  readonly charges: { amount: bigint; currency: string }[] = [];
+  readonly charges: OrderFees['charges'][number][] = [];
   readonly cashback: OrderCashback[] = [];
   readonly disputes: OrderDispute[] = [];
   readonly decisions: DisputeLedgerRow[] = [];
@@ -138,7 +139,7 @@ class Shop {
 
   fee(amount: bigint): this {
     this.cash.fees += amount;
-    this.charges.push({ amount, currency: this.currency });
+    this.charges.push(feeChargeOf(amount, this.currency));
     return this;
   }
 
@@ -499,7 +500,7 @@ describe('the cashback', () => {
 
 describe('the fees', () => {
   const fees = (state: OrderFees['state'], ...currencies: string[]) =>
-    feesOf({ state, charges: currencies.map((currency) => ({ amount: 174n, currency })) }, 'AUD');
+    feesOf({ state, charges: currencies.map((currency) => feeChargeOf(174n, currency)) }, 'AUD');
 
   it('are the sum of the charges, a real zero without one', () => {
     expect(fees('read', 'AUD', 'AUD')).toEqual(known(348n));

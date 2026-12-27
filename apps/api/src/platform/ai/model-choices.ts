@@ -2,9 +2,12 @@ import { Inject, Injectable, Optional } from '@nestjs/common';
 import type { MarketId } from '@mondapac/shared-kernel';
 import { CAPABILITY_TASKS, type CapabilitySpec, type CapabilityTask } from './capability';
 import { CapabilityRegistry } from './capability-registry';
+import type { RouteKind } from './catalogue/route-catalogue';
+import type { AiMarketControls } from './gateway-controls';
 import {
   AI_SHADOW_APPROVALS,
   checkInHouseTask,
+  inHouseStageInForce,
   SHADOW_CUSTOMER_DATA_APPROVALS,
   type ShadowApprovals,
   type InHouseProblem,
@@ -13,6 +16,7 @@ import {
 } from './own-model/in-house-stage';
 import { AiRouter, MAX_ATTEMPTS, type RouteProblem } from './routing/ai-router';
 
+export type { RouteKind };
 export {
   IN_HOUSE_STAGES,
   ROLLBACK_LIMIT_CEILING_PERMILLE,
@@ -144,6 +148,24 @@ export class AiModelChoices {
       specs.map((spec) => spec.dataCategories),
       this.approvals,
     );
+  }
+
+  /**
+   * Whether anything in the Market uses a route of this kind as soon as it has a key: no emergency
+   * stop, and a capability that is on and whose models reach it. For the Connections page.
+   */
+  routeInUse(marketId: MarketId, route: RouteKind, controls: AiMarketControls): boolean {
+    if (controls.stopped) return false;
+    return this.capabilities.ids().some((id) => {
+      if (controls.capabilities[id] !== true) return false;
+      const spec = this.capabilities.get(id)!;
+      const page = controls.inHouse.tasks[spec.task];
+      const inHouse =
+        page === undefined || inHouseStageInForce(marketId, page, this.approvals) === 'off'
+          ? null
+          : page.family;
+      return this.router.reaches(marketId, spec, route, controls.models, inHouse);
+    });
   }
 
   #saverProblem(

@@ -9,6 +9,7 @@ import type {
   TaxRegistrationDraft,
   TaxRegistrationStore,
 } from '../../src/modules/sellers/application/ports/tax-registration.store';
+import type { TaxReport, TaxReportClosing } from '../../src/modules/sellers/domain/tax-report';
 import type { TaxRegistrationStanding } from '../../src/modules/sellers/domain/tax-registration-standing';
 import type { InMemoryTaxProfiles } from './sellers-register-fakes';
 import type { Snapshottable } from './sellers-submit-fakes';
@@ -28,11 +29,17 @@ export class InMemoryTaxRegistrations implements TaxRegistrationStore, Snapshott
   readonly standings = new Map<string, TaxRegistrationStanding>();
   readonly drafts = new Map<string, TaxRegistrationDraft>();
   readonly changeRows = new Map<string, TaxRegistrationChange>();
+  readonly reports = new Map<string, TaxReport>();
 
   constructor(private readonly profiles?: InMemoryTaxProfiles) {}
 
   snapshot() {
-    const back = [restore(this.standings), restore(this.drafts), restore(this.changeRows)];
+    const back = [
+      restore(this.standings),
+      restore(this.drafts),
+      restore(this.changeRows),
+      restore(this.reports),
+    ];
     return () => back.forEach((undo) => undo());
   }
 
@@ -110,6 +117,50 @@ export class InMemoryTaxRegistrations implements TaxRegistrationStore, Snapshott
   ): Promise<readonly ReplacedTaxPeriod[]> {
     const rows = this.profiles?.replaced.get(`${market.marketId}|${sellerId}`) ?? [];
     return Promise.resolve([...rows].reverse().slice(0, limit));
+  }
+
+  #reportsOf(market: MarketContext, sellerId: Id<'Seller'>): readonly TaxReport[] {
+    return [...this.reports]
+      .filter(([key, row]) => key.startsWith(`${market.marketId}|`) && row.sellerId === sellerId)
+      .map(([, row]) => row);
+  }
+
+  addReport(market: MarketContext, report: TaxReport) {
+    if (this.#reportsOf(market, report.sellerId).some((row) => row.status === 'open')) {
+      return Promise.reject(new Error('unique: one open report'));
+    }
+    this.reports.set(`${market.marketId}|${report.id}`, report);
+    return Promise.resolve();
+  }
+
+  latestReport(market: MarketContext, sellerId: Id<'Seller'>) {
+    return Promise.resolve(this.#reportsOf(market, sellerId).at(-1) ?? null);
+  }
+
+  latestMatchedReport(market: MarketContext, sellerId: Id<'Seller'>) {
+    const matched = this.#reportsOf(market, sellerId).filter((row) => row.status === 'matched');
+    return Promise.resolve(matched.at(-1) ?? null);
+  }
+
+  reportsSince(market: MarketContext, sellerId: Id<'Seller'>, since: Temporal.Instant) {
+    return Promise.resolve(
+      this.#reportsOf(market, sellerId).filter(
+        (row) => row.createdAt.epochMilliseconds > since.epochMilliseconds,
+      ).length,
+    );
+  }
+
+  closeReport(
+    market: MarketContext,
+    report: Pick<TaxReport, 'id' | 'sellerId' | 'version'>,
+    closing: TaxReportClosing,
+    at: Temporal.Instant,
+  ) {
+    const key = `${market.marketId}|${report.id}`;
+    const row = this.reports.get(key);
+    if (row?.status !== 'open' || row.version !== report.version) return Promise.resolve(false);
+    this.reports.set(key, { ...row, ...closing, closedAt: at, version: row.version + 1 });
+    return Promise.resolve(true);
   }
 }
 

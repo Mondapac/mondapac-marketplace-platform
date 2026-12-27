@@ -11,7 +11,7 @@ import type {
   CampaignPushSampleOutcome,
 } from '../../marketing';
 import { keptSeconds, type CustomerPushDevice } from '../domain/customer-push';
-import { isQuietTime, nextQuietStart } from '../domain/marketing-mail-limits';
+import { nextQuietStart, type QuietHours } from '../domain/marketing-mail-limits';
 import { renderTemplate } from '../domain/message-templates';
 import type {
   CampaignPushMessage,
@@ -23,9 +23,11 @@ import { buyerLanguage, type BuyerTextDependencies } from './buyer-texts';
 import { customerPublicKey, customerPushEdge } from './customer-push-flow';
 import {
   giveMarketingMailSlotBack,
+  isMarketingQuiet,
   takeMarketingMailSlot,
   type MarketingSlotDependencies,
 } from './marketing-mail-limits-flow';
+import type { MarketingMailRules } from './ports/marketing-mail-rules';
 import type { CustomerPushDeviceRepository } from './ports/customer-push-devices';
 import type { PushSubscriptionSealer, PushTransport } from './ports/push-devices';
 
@@ -33,11 +35,12 @@ import type { PushSubscriptionSealer, PushTransport } from './ports/push-devices
 // docs/modules/notifications/customer-push.md). marketing decides who, when and what; here is the
 // only place that sends one to a customer. Right before each it asks for the consent to
 // notifications and whether the customer is still signed in on the device, and it keeps the quiet
-// hours and the two a week that marketing mail has. No push address, key or text reaches a log.
+// hours and the slots that marketing mail has. No push address, key or text reaches a log.
 
 export interface CampaignPushDependencies extends BuyerTextDependencies, MarketingSlotDependencies {
   readonly identity: IdentityFacade;
   readonly legal: Pick<LegalFacade, 'marketingPushConsentOf'>;
+  readonly rules: MarketingMailRules;
   readonly customerDevices: CustomerPushDeviceRepository;
   readonly sealer: Pick<PushSubscriptionSealer, 'open'>;
   readonly push: PushTransport;
@@ -57,18 +60,8 @@ export async function campaignPushReadiness(
 ): Promise<CampaignPushReadiness> {
   return {
     senderReady: (await publicKeyOf(deps, context)) !== null,
-    quiet: isQuietNow(deps, context, at),
+    quiet: isMarketingQuiet(deps, context, await deps.rules.inForce(context), at),
   };
-}
-
-/** A Market without quiet hours sends no marketing at all, so it is always quiet. */
-function isQuietNow(
-  deps: CampaignPushDependencies,
-  { market }: CallContext,
-  at: Temporal.Instant,
-): boolean {
-  const quiet = deps.policy.marketingQuietHours(market);
-  return quiet === null || isQuietTime(at, deps.policy.marketTimezone(market), quiet);
 }
 
 /** Those of these customers with a device that is still kept. Whose session it was is not asked. */
@@ -173,7 +166,7 @@ async function forget(
 }
 
 /**
- * Sends to every device of one customer, as one marketing message of their week, in their language
+ * Sends to every device of one customer, as one marketing message of their window, in their language
  * when the notification is written in it. System actor only.
  */
 export async function sendCampaignPush(
@@ -209,17 +202,19 @@ export async function sendCampaignPush(
   };
 
   // Again: the reads above take time, and the customer may have said stop meanwhile, an admin may have
-  // withdrawn the legal answer, or the quiet hours may have begun. One instant for the check and for how long it is kept: a second look at
-  // the clock could fall into the quiet hours and keep it until the next evening.
+  // withdrawn the legal answer, or the quiet hours may have begun. One instant for the check and for how
+  // long it is kept: a second look at the clock could fall into the quiet hours and keep it until the
+  // next evening.
   const still = await consentOf(deps, context, push, accountId);
   if (still === null) return 'held';
   if (!still) return 'no-consent';
   if ((await publicKeyOf(deps, context)) === null) return 'held';
+  const limits = await deps.rules.inForce(context);
   const now = deps.clock.now();
-  if (isQuietNow(deps, context, now)) return 'held';
-  const delivery = deliveryOf(deps, context, push, now);
-  // Last, so a notification skipped for another reason never uses up one of the two a week.
-  const slot = await takeMarketingMailSlot(deps, context, accountId);
+  if (limits === null || isMarketingQuiet(deps, context, limits, now)) return 'held';
+  const delivery = deliveryOf(deps, context, push, limits.quiet, now);
+  // Last, so a notification skipped for another reason never uses up one of the customer's slots.
+  const slot = await takeMarketingMailSlot(deps, context, accountId, limits);
   if (slot === null) return 'weekly-limit';
   const outcomes = await Promise.all(
     targets.map(({ subscription }) => deps.push.send(subscription, message, delivery)),
@@ -259,11 +254,10 @@ function deliveryOf(
   deps: CampaignPushDependencies,
   { market }: CallContext,
   push: CampaignPush,
+  quiet: QuietHours,
   now: Temporal.Instant,
 ): PushDelivery {
-  const quiet = deps.policy.marketingQuietHours(market);
-  const quietStart =
-    quiet === null ? now : nextQuietStart(now, deps.policy.marketTimezone(market), quiet);
+  const quietStart = nextQuietStart(now, deps.policy.marketTimezone(market), quiet);
   return {
     ttlSeconds: keptSeconds(now, [quietStart, push.expiresAt]),
     // The 32 characters a topic may have: only this notification replaces itself.
@@ -301,6 +295,7 @@ export async function sendCampaignPushSample(
         text: mail.text,
         family: mail.family,
         marketId: market.marketId,
+        whenBlocked: 'fail',
       });
     } catch (error) {
       if (error instanceof MailSendError) return 'not-sent';

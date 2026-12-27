@@ -19,9 +19,9 @@ import {
   PayoutTermsReverter,
 } from '../../src/modules/commission-payouts/application/money-reverters';
 import { PayoutTermsResolver } from '../../src/modules/commission-payouts/application/payout-terms-resolver';
-import { ClearSellerPayoutTerms } from '../../src/modules/commission-payouts/application/use-cases/clear-seller-payout-terms.use-case';
 import { SetCommissionRate } from '../../src/modules/commission-payouts/application/use-cases/set-commission-rate.use-case';
-import { SetSellerPayoutTerms } from '../../src/modules/commission-payouts/application/use-cases/set-seller-payout-terms.use-case';
+import { CancelSellerSetting } from '../../src/modules/commission-payouts/application/use-cases/cancel-seller-setting.use-case';
+import { ScheduleSellerSetting } from '../../src/modules/commission-payouts/application/use-cases/schedule-seller-setting.use-case';
 import { ConfigCommissionPolicy } from '../../src/modules/commission-payouts/infrastructure/config-commission-policy';
 import { ConfigPayoutTermsPolicy } from '../../src/modules/commission-payouts/infrastructure/config-payout-terms-policy';
 import { PrismaEligibilityAnchorRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-eligibility-anchor.repository';
@@ -29,7 +29,7 @@ import { PrismaCommissionRewardRepository } from '../../src/modules/commission-p
 import { PrismaLedgerRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-ledger.repository';
 import { PrismaPayoutCursorRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-payout-cursor.repository';
 import { PrismaPayoutHoldRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-payout-hold.repository';
-import { PrismaPayoutTermsRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-payout-terms.repository';
+import { PrismaSellerSettingRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-seller-setting.repository';
 import { PrismaSellerRateRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-seller-rate.repository';
 import {
   SYSTEM_REQUEST_RECORDER,
@@ -54,8 +54,9 @@ import {
   TEST_MARKETS,
 } from '../support/test-config';
 import { marketOf } from './persistence-support';
-import { testDatabaseUrl } from './test-database';
+import { ownerTestDatabaseUrl, testDatabaseUrl } from './test-database';
 import { FakeTaxTopics } from '../support/fake-tax-topics';
+import { FakeCommissionTax } from '../support/fake-commission-tax';
 
 // Area money of Admin Inbox › System requests on the real recorder and the real commission-payouts
 // stores, in both Market fixtures (money is reviewed by default): a change without a note leaves
@@ -100,19 +101,25 @@ describe.each(TEST_MARKETS)('money reviews in market %s (database)', (code) => {
     app = await moduleRef.init();
     const prisma = app.get(PrismaService);
     const reviews = app.select(SystemRequestsModule);
-    const termsOverrides = new PrismaPayoutTermsRepository(prisma);
+    const sellerSettings = new PrismaSellerSettingRepository(prisma);
+    const marketNumbers = new PrismaMarketCommissionRepository(prisma);
     deps = {
       unitOfWork: app.get<UnitOfWork>(UNIT_OF_WORK),
       rates: new PrismaSellerRateRepository(prisma),
       ledger: new PrismaLedgerRepository(prisma),
       rewards: new PrismaCommissionRewardRepository(prisma),
       policy: new ConfigCommissionPolicy(markets, new FakeTaxTopics()),
+      commissionTax: new FakeCommissionTax(),
       marketCommission: new MarketCommissionReader(
         new ConfigCommissionPolicy(markets, new FakeTaxTopics()),
-        new PrismaMarketCommissionRepository(prisma),
+        marketNumbers,
       ),
-      termsOverrides,
-      terms: new PayoutTermsResolver(new ConfigPayoutTermsPolicy(markets), termsOverrides),
+      sellerSettings,
+      terms: new PayoutTermsResolver(
+        new ConfigPayoutTermsPolicy(markets),
+        marketNumbers,
+        sellerSettings,
+      ),
       anchors: new PrismaEligibilityAnchorRepository(prisma),
       holds: new PrismaPayoutHoldRepository(prisma),
       disputes: { decisionsForSeller: () => Promise.resolve([]) },
@@ -120,6 +127,7 @@ describe.each(TEST_MARKETS)('money reviews in market %s (database)', (code) => {
       cursors: new PrismaPayoutCursorRepository(prisma),
       // The terms-change event is checked by the unit specs; here only the stores are real.
       outbox: { append: () => Promise.resolve() },
+      authorisation: { check: () => Promise.resolve({ allowed: true }) },
       stepUp: {
         consume: (context) =>
           Promise.resolve(
@@ -135,6 +143,7 @@ describe.each(TEST_MARKETS)('money reviews in market %s (database)', (code) => {
           return Promise.resolve();
         },
       },
+      names: { namesOf: () => Promise.resolve(new Map()) },
       review: reviews.get<SystemRequestRecorder>(SYSTEM_REQUEST_RECORDER, { strict: true }),
       ids,
       clock,
@@ -206,54 +215,111 @@ describe.each(TEST_MARKETS)('money reviews in market %s (database)', (code) => {
     expect(await inUnit(() => reverter.revert(reviewer, request))).toBe('changed-since');
   });
 
-  it('reverts payout terms on the real store, as a new version and then a removal', async () => {
+  /** Sets a waiting version back so that it is in force; the guards of the table stop everybody. */
+  const startNow = async (versionId: string) => {
+    const owner = new Client({ connectionString: ownerTestDatabaseUrl() });
+    await owner.connect();
+    try {
+      const table = 'commission_payouts.seller_setting_versions';
+      await owner.query('BEGIN');
+      await owner.query(`ALTER TABLE ${table} DISABLE TRIGGER USER`);
+      await owner.query(
+        `UPDATE ${table} SET created_at = now() - interval '40 days', starts_at = now() - interval '1 minute' WHERE id = $1`,
+        [versionId],
+      );
+      await owner.query(`ALTER TABLE ${table} ENABLE TRIGGER USER`);
+      await owner.query('COMMIT');
+    } finally {
+      await owner.end();
+    }
+  };
+
+  it('takes a payout term back on the real store: cancelled before its start, scheduled again after it', async () => {
     const seller = ids.next<'Seller'>();
-    const author = admin('money-db-terms');
-    const set = (terms: object, expectedVersion: number | null) =>
-      new SetSellerPayoutTerms(gate, deps).execute(author, {
-        sellerId: seller,
-        terms,
-        expectedVersion,
-        reasonCode: 'correction',
-        note: 'Seller asked',
+    // The guards of the table compare with the clock of the database.
+    const live = { ...deps, clock: { now: () => Temporal.Now.instant().round('millisecond') } };
+    const own = () => inUnit(() => deps.sellerSettings.live(market, seller));
+    const { timeZone } = deps.policy.settings(market)!;
+    const schedule = async (number: number, followsId: string | null) => {
+      const result = await new ScheduleSellerSetting(gate, live).execute(admin('money-db-terms'), {
+        ...{ sellerId: seller, setting: 'payout-hold-carrier', number, followsId },
+        startsOn: live.clock
+          .now()
+          .toZonedDateTimeISO(timeZone)
+          .toPlainDate()
+          .add({ days: 32 })
+          .toString(),
+        reason: 'Agreed with the seller.',
       });
-    const first = await set({ holdDaysCarrier: 9 }, null);
-    const second = await set({ holdDaysCarrier: 12 }, 1);
-    if (!first.ok || !second.ok || second.value.request === null) throw new Error('not saved');
-    const values = (holdDaysCarrier: number) => ({
-      weekdays: null,
-      localTime: null,
-      holdDaysCarrier,
-      holdDaysSellerClick: null,
-      minimumMinor: null,
-      approvalMode: null,
-    });
-    const reverter = new PayoutTermsReverter(deps);
-    const reviewer = admin('money-db-terms-reviewer');
-    const back = {
-      requestId: second.value.request.id,
-      subjectRef: seller,
-      before: { terms: values(9) },
-      after: { terms: values(12) },
+      if (!result.ok || result.value.request === null) throw new Error(JSON.stringify(result));
+      const { request, id } = result.value;
+      const stored = await inUnit(() => requests.find(market, request.id));
+      expect(stored).toMatchObject({
+        ...{ status: 'open', area: 'money', risk: 'high' },
+        subjectKind: 'commission-payouts.payout-terms',
+        subjectRef: `${seller}:payout-hold-carrier`,
+        after: { id },
+      });
+      const { subjectRef, before, after } = stored!;
+      return { id, request: { requestId: request.id, subjectRef, before, after } };
     };
-    expect(await inUnit(() => reverter.revert(reviewer, back))).toBe('reverted');
-    expect(await inUnit(() => deps.termsOverrides.find(market, seller))).toMatchObject({
-      version: 3,
-      override: { holdDaysCarrier: 9 },
+    const reverter = new PayoutTermsReverter(live);
+    const reviewer = admin('money-db-terms-reviewer');
+    const revert = (request: Parameters<typeof reverter.revert>[1]) =>
+      inUnit(() => reverter.revert(reviewer, request));
+
+    const waiting = await schedule(20, null);
+    expect(await revert(waiting.request)).toBe('reverted');
+    expect(await revert(waiting.request)).toBe('changed-since');
+    const [first] = await own();
+    expect(await own()).toMatchObject([{ startsAt: null, number: null }]);
+
+    const started = await schedule(30, first!.id);
+    await startNow(started.id);
+    expect(await revert(started.request)).toBe('reverted');
+    const restored = (await own()).find(({ supersedesId }) => supersedesId === started.id);
+    // Shorter again is better for the seller: 72 hours.
+    expect(restored).toMatchObject({ number: null, noticeHours: 72, cancelled: null });
+    expect(await revert(started.request)).toBe('changed-since');
+
+    // The value a reviewer took back must not return unseen: cancelling that change is reviewed.
+    const cancel = async (id: Id<'SellerSettingVersion'>) => {
+      const result = await new CancelSellerSetting(gate, live).execute(
+        admin('money-db-canceller'),
+        {
+          ...{ sellerId: seller, versionId: id, reason: 'Scheduled by mistake.' },
+        },
+      );
+      expect(result).toEqual(ok({ id }));
+    };
+    const subject = {
+      subjectKind: 'commission-payouts.payout-terms',
+      subjectRef: `${seller}:payout-hold-carrier`,
+    };
+    const open = async () =>
+      (
+        await inUnit(() =>
+          requests.page(market, { ...subject, statuses: ['open'] }, 'number', 'desc', {
+            kind: 'offset',
+            offset: 0,
+            limit: 10,
+          }),
+        )
+      ).filter(({ supersededBy }) => supersededBy === null);
+    await cancel(restored!.id);
+    const [kept] = await open();
+    expect(kept).toMatchObject({
+      ...{ before: { number: null }, after: { number: 30, id: started.id, keptValue: true } },
+      note: 'Scheduled by mistake.',
     });
-    expect(await inUnit(() => reverter.revert(reviewer, back))).toBe('changed-since');
-    const removed = await inUnit(() =>
-      reverter.revert(reviewer, { ...back, before: { terms: null }, after: { terms: values(9) } }),
-    );
-    expect(removed).toBe('reverted');
-    expect(await inUnit(() => deps.termsOverrides.find(market, seller))).toBeNull();
-    // A clear needs a version the seller no longer has: nothing to remove.
-    const clear = await new ClearSellerPayoutTerms(gate, deps).execute(author, {
-      sellerId: seller,
-      expectedVersion: 3,
-      reasonCode: 'policy',
-      note: 'x',
+
+    // A change on top of it, cancelled: its request ends and the one below can be decided again.
+    const onTop = await schedule(40, started.id);
+    expect(await open()).toMatchObject([{ id: onTop.request.requestId }]);
+    await cancel(onTop.id);
+    expect(await inUnit(() => requests.find(market, onTop.request.requestId))).toMatchObject({
+      ...{ status: 'reverted', decision: 'rejected', decisionReason: 'Scheduled by mistake.' },
     });
-    expect(!clear.ok && clear.error.code).toBe('commission-payouts.terms-not-set');
+    expect(await open()).toMatchObject([{ id: kept!.id }]);
   });
 });

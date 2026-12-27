@@ -95,6 +95,7 @@ describe.each(TEST_MARKETS)('the admin Disputes list in market %s (database)', (
       outcome: null,
       reason: 'fraudulent',
       evidenceDueBy: null,
+      sellerLeadDays: 3,
       fundsWithdrawn: false,
       fundsWithdrawnAt: null,
       fundsReinstated: false,

@@ -84,11 +84,15 @@ export class SendPasswordChangedMail extends UseCase<
     const account = loaded.value;
 
     if (account !== null) {
-      const composed = await this.deps.composer.compose(market, {
-        template: 'password-changed',
-        population: account.state.population,
-        changedAt: input.occurredAt,
-      });
+      const composed = await this.deps.composer.compose(
+        market,
+        {
+          template: 'password-changed',
+          population: account.state.population,
+          changedAt: input.occurredAt,
+        },
+        { context, language: account.state.locale ?? null },
+      );
       await this.deps.transport.send({
         ...composed,
         to: account.state.email.typed,

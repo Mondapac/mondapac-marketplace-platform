@@ -23,6 +23,7 @@ import { CarrierDeliveryProgressed, DeliveryFallbackOverCap } from '../domain/ev
 import { isFleetCode, TEMPERATURES, type FleetCode, type FleetNeed } from '../domain/fleet';
 import {
   capableFleets,
+  limitsOrUnreadable,
   quoteFleets,
   quoteRequestOf,
   routeBooking,
@@ -242,10 +243,29 @@ export async function bookCarrierDelivery(
   const { market } = context;
   const dropoffArea = await serviceAreaOrUnreadable(deps, context, dropoff.stop.postcode);
   if (dropoffArea === UNREADABLE) return err(UNAVAILABLE);
-  // With no fleet on for the Market nothing is read; the pickup is read below.
+  // No fleet can take the order now. One that was asked before and never answered may hold a booking all
+  // the same, whatever it can take now: then nobody may send a second courier.
+  const noCarrier = async (): Promise<Result<'no-carrier' | 'unknown', typeof UNAVAILABLE>> => {
+    const asked = await deps.unitOfWork.run(
+      market,
+      async () => ok(await deps.bookings.findAttempt(market, sellerOrderId)),
+      { readOnly: true },
+    );
+    if (!asked.ok) return err(UNAVAILABLE);
+    if (asked.value === null) {
+      log(context, 'shipping.carrier-booking', { outcome: 'no-carrier', sellerOrderId });
+      return ok('no-carrier');
+    }
+    log(context, 'shipping.carrier-booking', {
+      outcome: 'unknown',
+      fleet: asked.value,
+      sellerOrderId,
+    });
+    return ok('unknown');
+  };
+  // With no fleet on for the Market nothing else is read; the pickup is read below.
   if (!deps.fleets.all().some((gateway) => gateway.capabilities(market) !== null)) {
-    log(context, 'shipping.carrier-booking', { outcome: 'no-carrier', sellerOrderId });
-    return ok('no-carrier');
+    return noCarrier();
   }
   const existing = await deps.unitOfWork.run(
     market,
@@ -288,11 +308,13 @@ export async function bookCarrierDelivery(
     pickupArea,
     dropoffArea,
   };
-  const capable = await capableFleets(deps, context, need);
+  // Read before a courier is booked: a booking is never lost to a limit that cannot be read.
+  const limits = await limitsOrUnreadable(deps, context);
+  if (limits === UNREADABLE) return err(UNAVAILABLE);
+  const capable = await capableFleets(deps, context, need, limits);
   if (capable === UNREADABLE) return err(UNAVAILABLE);
   if (capable.length === 0) {
-    log(context, 'shipping.carrier-booking', { outcome: 'no-carrier', sellerOrderId });
-    return ok('no-carrier');
+    return noCarrier();
   }
 
   // The old booking is closed first: a failed delivery is dropped at its fleet (a fleet that says
@@ -331,6 +353,7 @@ export async function bookCarrierDelivery(
     need,
     charged: charged.charged?.fleet ?? null,
     exclude,
+    limits,
     request: routedRequest,
   });
   switch (routed.kind) {
@@ -366,7 +389,7 @@ export async function bookCarrierDelivery(
       routed.answer.price,
       routedRequest,
     );
-    const capMinor = deps.policy.fleetFallbackCapMinor(market);
+    const capMinor = limits.fallbackCapMinor;
     const assessed = assessFallback({
       chargedQuote: charged.charged.quote,
       bookedPrice,
@@ -400,7 +423,7 @@ export async function bookCarrierDelivery(
         chargedQuote: charged.charged.quote,
         bookedPrice: charged.charged.quote,
         difference: money(0n, charged.charged.quote.currency),
-        capMinor: deps.policy.fleetFallbackCapMinor(market),
+        capMinor: limits.fallbackCapMinor,
         overCap: false,
         recordedAt: deps.clock.now(),
       };

@@ -29,6 +29,7 @@ import {
   otherMarketOf,
   type Persistence,
 } from './persistence-support';
+import { feeChargeOf } from '../support/fee-charge';
 
 // The net revenue figure on PostgreSQL (net revenue, PR 3.1), for both Market fixtures, as the
 // application role: rows written by the recorders the event worker uses, read back through the two
@@ -123,7 +124,7 @@ describe.each(TEST_MARKETS)('the net revenue figure in market %s (database)', (c
           fees: {
             value: over.fee
               ? { state: over.fee, charges: [] }
-              : { state: 'read', charges: [{ amount: 200n, currency: own }] },
+              : { state: 'read', charges: [feeChargeOf(200n, own)] },
             readAt: NOW,
           },
           disputes: { value: { disputes: [], ledger: [] }, readAt: NOW },

@@ -23,11 +23,30 @@ export const SELLERS_SERVICE_AREA_SAVE_STEP_UP = 'sellers.service-area.save';
  */
 export const SELLERS_TAX_REGISTRATION_STEP_UP = 'sellers.tax-registration.change';
 
+/** Changing the highest minimum order: the code is given for one setting, one amount and the change it follows. */
+export const SELLERS_MINIMUM_ORDER_LIMIT_CHANGE_STEP_UP = 'sellers.minimum-order-limit.change';
+/** Cancelling a change of the highest minimum order before its start: the code is given for that change. */
+export const SELLERS_MINIMUM_ORDER_LIMIT_CANCEL_STEP_UP = 'sellers.minimum-order-limit.cancel';
+
 /**
  * The step-up actions sellers owns (seller OTP policy): a seller's own rule decides whether each asks
  * for a fresh two-step code. Guarded on the seller route with `@RequiresStepUp`.
  */
 export const SELLERS_STEP_UP_ACTIONS: readonly StepUpActionDeclaration[] = [
+  {
+    key: SELLERS_MINIMUM_ORDER_LIMIT_CHANGE_STEP_UP,
+    defaultRequired: true,
+    locked: true,
+    audience: 'admin',
+    subjectBound: true,
+  },
+  {
+    key: SELLERS_MINIMUM_ORDER_LIMIT_CANCEL_STEP_UP,
+    defaultRequired: true,
+    locked: true,
+    audience: 'admin',
+    subjectBound: true,
+  },
   { key: 'sellers.store-terms.change', defaultRequired: false, locked: false },
   // Admin action (issue #491): replacing a seller's business activities asks the admin session for
   // a fresh two-step code on `PUT /sellers/admin/:sellerId/business-activities`.

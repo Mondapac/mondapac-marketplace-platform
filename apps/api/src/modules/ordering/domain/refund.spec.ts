@@ -7,6 +7,7 @@ import {
   parseUnavailableRequest,
   planRefund,
   priceRefund,
+  refundTaxInput,
   unavailableRequest,
   type RefundTarget,
 } from './refund';
@@ -495,4 +496,28 @@ describe('the card and store credit parts of a refund (marketing 3.1b)', () => {
       expect([card, state.refundedCredit]).toEqual([1850n, 2000n]);
     },
   );
+});
+
+describe('refundTaxInput', () => {
+  it('names what the buyer paid for a line only where that holds the tax', () => {
+    const planOf = (target: RefundTarget) => {
+      const { id: orderLineId } = target.lines[0]!;
+      const planned = planRefund(target, {
+        lines: [{ orderLineId, quantity: 1 }],
+        shipping: 0n,
+        reason: 'damaged',
+      });
+      if (!planned.ok) throw new Error('not planned');
+      return refundTaxInput(planned.plan);
+    };
+    const discounted = {
+      ...inclusive,
+      lines: [{ ...inclusive.lines[0]!, discountAmount: 300n }],
+    };
+    expect(planOf(discounted)).toEqual({
+      lines: [{ tax: 300n, quantity: 3, unitsBefore: 0, units: 1, paid: 3000n }],
+      charges: [],
+    });
+    expect(planOf(exclusive).lines[0]).toMatchObject({ paid: null });
+  });
 });

@@ -177,6 +177,52 @@ model NotificationsPointsChangeNotice {
   @@schema("notifications")
 }
 
+/// What one seller was told about one change of the Market's commission (ADR-0077, commission settings PR
+/// 2): the notice in the panel is written with the row, an attempt is taken before the mail and
+/// `sent_at` closes it. Ids, a count and instants: no address, no content. Deleted 500 days after it was
+/// made. The CHECKs and the grants are hand-written in the migration.
+model NotificationsCommissionChangeNotice {
+  marketId  String    @map("market_id") @db.VarChar(8)
+  /// The version in `commission_payouts` and the seller (plain ids, no foreign keys).
+  versionId String    @map("version_id") @db.Uuid
+  /// `scheduled`, `cancelled` or `started` (CHECK).
+  moment    String    @db.VarChar(16)
+  sellerId  String    @map("seller_id") @db.Uuid
+  tenantId  String    @map("tenant_id")
+  attempts  Int       @db.SmallInt
+  nextTryAt DateTime  @map("next_try_at") @db.Timestamptz(6)
+  sentAt    DateTime? @map("sent_at") @db.Timestamptz(6)
+  createdAt DateTime  @map("created_at") @db.Timestamptz(6)
+
+  @@id([marketId, versionId, moment, sellerId])
+  /// The retention purge.
+  @@index([marketId, createdAt])
+  @@map("commission_change_notices")
+  @@schema("notifications")
+}
+
+/// Which customer was told about which new version of the Terms of use (lawyer's answer 24): an
+/// attempt is taken before the send, `sent_at` closes it. Ids, counts and instants: no address, no
+/// content. Kept: it shows that the change was announced. CHECKs and grants are in the migration.
+model NotificationsTermsNotice {
+  marketId    String    @map("market_id") @db.VarChar(8)
+  /// The version of the page `terms` in `storefront` (a plain number, no foreign key).
+  versionNo   Int       @map("version_no")
+  /// The customer's account (a plain id, no foreign key).
+  accountId   String    @map("account_id") @db.Uuid
+  tenantId    String    @map("tenant_id")
+  attempts    Int       @db.SmallInt
+  nextTryAt   DateTime  @map("next_try_at") @db.Timestamptz(6)
+  /// The day the mail names, from which the version applies to this customer.
+  appliesFrom DateTime  @map("applies_from") @db.Date
+  sentAt      DateTime? @map("sent_at") @db.Timestamptz(6)
+  createdAt   DateTime  @map("created_at") @db.Timestamptz(6)
+
+  @@id([marketId, versionNo, accountId])
+  @@map("terms_notices")
+  @@schema("notifications")
+}
+
 /// One reminder to one buyer that unused points end (marketing PR 6.7): an attempt is taken before the
 /// send, `sent_at` closes it. Ids, counts and instants: no address, no content. Deleted 90 days after
 /// that end. The CHECKs and the grants are hand-written in the migration.
@@ -216,6 +262,32 @@ model NotificationsAutomaticMailSwitch {
 
   @@id([marketId, message])
   @@map("automatic_mail_switches")
+  @@schema("notifications")
+}
+
+/// When an automatic email goes out, one insert-only row per change: the highest version of a Market
+/// and message is in force, no row is the time of the code. The CHECKs and the grants are
+/// hand-written in the migration.
+model NotificationsAutomaticMailTimes {
+  marketId           String    @map("market_id") @db.VarChar(8)
+  message            String    @db.VarChar(32)
+  version            Int
+  tenantId           String    @map("tenant_id")
+  /// Hours after the agreement (welcome) or the last order (win-back), or before the coupon ends.
+  startHours         Int       @map("start_hours")
+  /// Coupon-ending only: closer to the end than this, no email goes out.
+  stopHours          Int?      @map("stop_hours")
+  /// Customers whose agreement, last order or coupon end is before this instant are passed over, so
+  /// that a new time never mails a crowd, nor anybody a second time. Null while no change needed one.
+  notBefore          DateTime? @map("not_before") @db.Timestamptz(6)
+  /// Why the admin changed it, in their words; never in the audit row or a log.
+  reason             String    @db.VarChar(300)
+  changedAt          DateTime  @map("changed_at") @db.Timestamptz(6)
+  /// The admin (a plain id, no foreign key).
+  changedByAccountId String    @map("changed_by_account_id") @db.Uuid
+
+  @@id([marketId, message, version])
+  @@map("automatic_mail_times")
   @@schema("notifications")
 }
 
@@ -517,5 +589,32 @@ model NotificationsOutbox {
   /// No two events of one aggregate share a version (I7); led by market_id (data design C7).
   @@unique([marketId, aggregateId, aggregateVersion])
   @@map("outbox")
+  @@schema("notifications")
+}
+
+/// An address that gets no mail through Amazon SES: it bounced for good, or its owner marked a mail as
+/// spam (Connections PR 9). Holds a keyed one-way mark and never the address, an account or a mail id.
+model NotificationsMailBlock {
+  marketId            String    @map("market_id") @db.VarChar(8)
+  id                  String    @db.Uuid
+  tenantId            String    @map("tenant_id")
+  /// Which `MAIL_BLOCK_HMAC_KEY_K<n>` made the mark.
+  keyVersion          Int       @map("key_version") @db.SmallInt
+  /// HMAC-SHA-256 of the purpose, the Market and the normalised address.
+  addressMark         Bytes     @map("address_mark")
+  /// `bounce` or `complaint` (CHECK).
+  reason              String    @db.VarChar(16)
+  /// When Amazon told us last; an older event changes nothing.
+  lastEventAt         DateTime  @map("last_event_at") @db.Timestamptz(6)
+  /// Set when an admin lets mail go to the address again; a later event of a later mail blocks it anew.
+  releasedAt          DateTime? @map("released_at") @db.Timestamptz(6)
+  /// The admin who did (a plain id, no foreign key).
+  releasedByAccountId String?   @map("released_by_account_id") @db.Uuid
+  createdAt           DateTime  @map("created_at") @db.Timestamptz(6)
+
+  @@id([marketId, id])
+  @@unique([marketId, addressMark, reason])
+  @@index([marketId, lastEventAt])
+  @@map("mail_blocks")
   @@schema("notifications")
 }

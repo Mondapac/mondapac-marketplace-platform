@@ -152,6 +152,8 @@ describe('platform AI usage and budget (database integration, AI Gateway G2)', (
           config: testAppConfig({
             DATABASE_URL: testDatabaseUrl(),
             ASSISTANT_MODEL_API_KEY: 'AU=sk-test-canary-key-0001,ZZ=sk-test-canary-key-0002',
+            // A key for Anthropic itself is read only where the test route is on (ADR-0058, ADR-0080).
+            AI_TEST_ROUTES: 'anthropic-api',
             // Removed in G4d1 and still set here on purpose: the app boots, warns once and never
             // uses it as a model (a task type's models are the Market's list in settings).
             ASSISTANT_MODEL_FAST: 'AU=model-fast,ZZ=model-fast',

@@ -75,6 +75,8 @@ export interface TaxAmendment {
   readonly effectiveFromLocal: Temporal.PlainDate | null;
   readonly zone: string;
   readonly accountId: Id<'Account'>;
+  /** `seller`: its own report, which the register agreed with. Left out: an admin's evidence. */
+  readonly recordedBy?: TaxRecorderKind;
   readonly now: Temporal.Instant;
 }
 
@@ -381,7 +383,10 @@ export class SellerTaxProfile {
       effectiveZone: at.zone,
       validFrom: at.validFrom,
       validTo,
-      recordedBy: Object.freeze({ kind: 'admin' as const, accountId: input.accountId }),
+      recordedBy: Object.freeze({
+        kind: input.recordedBy ?? 'admin',
+        accountId: input.accountId,
+      }),
       recordedAt: input.now,
     });
   }

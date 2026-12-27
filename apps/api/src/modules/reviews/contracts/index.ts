@@ -6,6 +6,7 @@ export {
   AUTHOR_REVIEW_REASONS,
   AUTHOR_REVIEW_UPDATES,
   DeliveryProblemFlagged,
+  ReviewDisputedForAuthor,
   ReviewUpdateForAuthor,
   SELLER_REVIEW_ALERTS,
   SellerReviewAlertRaised,

@@ -359,7 +359,9 @@ The buyer site's Create account form is live (CUS-01, `ux.md` F1, A2 to A4):
   email change keeps the old address as a mark on the living account; the cut turns it into a one-way
   row). An address nobody confirmed leaves none, so nobody can mark somebody else. Accounts purged
   unverified leave none.
-- **How long.** `identity.erasedEmailMarkDays` of the Market (AU 730 days; a proposal of Hassan), cut
+- **How long.** The law rule `email-mark` (ADR-0076; it starts from `identity.erasedEmailMarkDays` of the Market, AU 730
+  days). A changed rule is for later erasures: a mark keeps the end it was written with. Without a rule no new mark is
+  written; when it cannot be read, the erasure waits. The end is cut
   back to the start of that month: the exact instant would lead to the erased account through its
   audit row. The hourly `identity.purge-expired` deletes the rest. **Before the first real erasure** a
   lawyer confirms the period and the privacy notice names the mark. The lawyer agreed to the 730 days (26 Dec 2026) and
@@ -425,7 +427,7 @@ The buyer site's Create account form is live (CUS-01, `ux.md` F1, A2 to A4):
 ## Facebook sign-in for buyers (25 Dec 2026)
 
 - Built and switched off (Settings › Buyer accounts › Buyer sign-in). It works only with the admin switch,
-  `FACEBOOK_SIGN_IN_APP_ID` / `_SECRET` on the server and the Market's `socialSignIn.facebook.redirectUri`.
+  the app's id and secret (Settings › Connections, or `FACEBOOK_SIGN_IN_APP_ID` / `_SECRET` on the server) and the Market's `socialSignIn.facebook.redirectUri`.
 - Facebook does not say whether it verified an address, so we ask for no email and never use one. A Facebook
   user we do not know opens and joins no account: the callback answers `email-needed`, the buyer logs in or
   signs up with an emailed code, and then connects Facebook once (the `link` flow). Later log-ins are direct.
@@ -457,6 +459,9 @@ The buyer site's Create account form is live (CUS-01, `ux.md` F1, A2 to A4):
   sign-in records until their own retention ends; the audit rows.
 - `sellerLastActivity(context, sellerIds)`, system only: the state of each seller and when it last
   changed, a member joined or an invitation was made. The purge counts that as work on the application.
+- `sellerApprovedSpansOf(context, sellerIds, from)`: when each seller was approved since `from`, from its
+  decisions with the present state last. A seller approved by the system has no decision for it: one whose first
+  decision is a suspension counts as approved until then. For `sellers`' `sellingSpansOf`.
 - **What `sellers` checks.** `identity` knows neither the period nor the activity on the file, and a seller that
   applied again is `pending`, so still erasable here: `sellers` checks both and deletes the file in
   its own unit first. What is sealed under the seller's key is unreadable afterwards, so nothing
@@ -630,7 +635,11 @@ the API: the test data loaders use them, and links in mails already sent must wo
 - `settledPlatformAdmins(context)` answers the active Platform Administrators with a second factor who have held the
   system role for at least `SECOND_ADMIN_WAIT_HOURS` (72); enabling a disabled account
   starts the wait again (`accounts.enabled_at`). A custom role with the same keys does not count. Only
-  `settings` uses it, for "Second admin required" (`docs/modules/settings/notes.md`, "Tax settings").
+  `settings` uses it, for "Second admin required" (`docs/modules/settings/notes.md`, "Tax settings"), and
+  `promotions`, for who approves a coupon above a limit.
+- `adminAccountSettled(context, accountId)` (2026-12-27) says whether an admin account has held any platform role
+  for the same 72 hours: who asks for a coupon above a limit. Staff with a custom role may ask, so this is wider
+  than the list above; it only stops an account made for the occasion. A new role starts the wait again.
 
 ## Seller sign-up: the pages (seller sign-up PR 1.2, 2026-12-26)
 
@@ -663,7 +672,7 @@ the API: the test data loaders use them, and links in mails already sent must wo
 
 ## Google One Tap: the API (guest sign-up PR 4.1b, 2026-12-26)
 
-Built and switched off. It is on for a Market only with all of: the legal topic `google-one-tap` open (Adviser answers, ADR-0073 decision 4.6), the
+Built and switched off. It is on for a Market only with all of: the legal topic `google-one-tap` open (Adviser answers, ADR-0073 decision 4.6; on hold in code until the Google client is pinned), the
 server's Google keys, `google.redirectUri`, and the admin's Google switch. Every route asks again, so switching off also
 stops what is under way (404 `sign-in-provider.not-configured`). `GET .../social/providers` carries
 `googleOneTapClientId` only while it is on.
@@ -721,3 +730,9 @@ For the site (built in PR 4.1c: docs/modules/storefront/storefront.md, "Google O
 - Whether the address had an account is written only once the right code is entered, and is in no answer to a visitor.
 - Reporting reads them through `IDENTITY_SELLER_SIGN_UP_JOURNEYS` (rule `system`, ids and times only).
   `identity.purge-expired` deletes them after 35 days.
+
+## Whether a seller's owners use two-step sign-in (accounting 1.7, 2026-12-27)
+
+- `SELLER_OWNER_SECOND_FACTOR.ownersSecured` (rule `system`, only for the payout run) answers yes or no per seller and
+  nothing about the person. Every active owner must have an active, verified account with an ACTIVE factor.
+- An unknown seller, a seller of another Market and a seller without an active owner are a no.

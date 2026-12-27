@@ -16,11 +16,30 @@ export const SHIPPING_COURIER_INVOICE_VOID_STEP_UP = 'shipping.courier-invoice.v
  */
 export const SHIPPING_COURIER_INVOICE_GST_STEP_UP = 'shipping.courier-invoice.enter-gst';
 
+/** Changing a delivery limit: the code is given for one setting, one amount and the change it follows. */
+export const SHIPPING_DELIVERY_LIMIT_CHANGE_STEP_UP = 'shipping.delivery-limit.change';
+/** Cancelling a change of a delivery limit before its start: the code is given for that change. */
+export const SHIPPING_DELIVERY_LIMIT_CANCEL_STEP_UP = 'shipping.delivery-limit.cancel';
+
 /**
  * The step-up actions shipping owns: admin actions, always required, locked. Each code is spent in
  * the unit of the change (ADR-0018).
  */
 export const SHIPPING_STEP_UP_ACTIONS: readonly StepUpActionDeclaration[] = [
+  {
+    key: SHIPPING_DELIVERY_LIMIT_CHANGE_STEP_UP,
+    defaultRequired: true,
+    locked: true,
+    audience: 'admin',
+    subjectBound: true,
+  },
+  {
+    key: SHIPPING_DELIVERY_LIMIT_CANCEL_STEP_UP,
+    defaultRequired: true,
+    locked: true,
+    audience: 'admin',
+    subjectBound: true,
+  },
   {
     key: SHIPPING_COURIER_INVOICE_CONFIRM_STEP_UP,
     defaultRequired: true,

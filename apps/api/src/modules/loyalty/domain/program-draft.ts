@@ -14,11 +14,9 @@ import { isObject, isUuid, readRewards, type FieldIssue, type RewardDraft } from
 // Pure: the Market's limits, its plans and the time come in as arguments.
 
 export const MAX_EXPIRY_MONTHS = 60;
-/** Members hear of a change that takes something away this long before it starts (R20). */
-export const NOTICE_DAYS = 60;
 /** The time the notices themselves have to go out. */
 const SENDING_DAYS = 1;
-/** How far ahead a start may be set. */
+/** How far ahead a start may be set: past the longest notice (a year) and the start of a month. */
 export const MAX_AHEAD_DAYS = 400;
 
 export type ProgramDraft = ProgramPromise<RewardDraft>;
@@ -172,9 +170,16 @@ export function readProgramDraft(
 
 const startOfDay = (day: Temporal.PlainDate, zone: string) => day.toZonedDateTime(zone).toInstant();
 
-/** The first Market day on which a change that takes something away may start. */
-export function earliestWorseStart(now: Temporal.Instant, zone: string): Temporal.PlainDate {
-  const told = now.add({ hours: (NOTICE_DAYS + SENDING_DAYS) * 24 });
+/**
+ * The first Market day on which a change that takes something away may start: buyers hear of it
+ * `noticeDays` before (R20; the law and tax rule `points-notice`).
+ */
+export function earliestWorseStart(
+  now: Temporal.Instant,
+  zone: string,
+  noticeDays: number,
+): Temporal.PlainDate {
+  const told = now.add({ hours: (noticeDays + SENDING_DAYS) * 24 });
   const day = told.toZonedDateTimeISO(zone).toPlainDate();
   return Temporal.Instant.compare(startOfDay(day, zone), told) < 0 ? day.add({ days: 1 }) : day;
 }
@@ -193,10 +198,11 @@ export function earliestStart(
   { worse, missions }: Takes,
   now: Temporal.Instant,
   zone: string,
+  noticeDays: number,
 ): Temporal.PlainDate | null {
   if (!worse && !missions) return null;
   const day = worse
-    ? earliestWorseStart(now, zone)
+    ? earliestWorseStart(now, zone, noticeDays)
     : now.toZonedDateTimeISO(zone).toPlainDate().add({ days: 1 });
   return !missions || day.day === 1 ? day : day.with({ day: 1 }).add({ months: 1 });
 }
@@ -210,6 +216,7 @@ export function readStart(
   { worse, missions }: Takes,
   now: Temporal.Instant,
   zone: string,
+  noticeDays: number,
 ): { readonly at: Temporal.Instant } | { readonly issue: FieldIssue } {
   const refused = (code: string) => ({ issue: { path: 'startsOn', code } });
   if (raw === null || raw === undefined) {
@@ -223,7 +230,7 @@ export function readStart(
     return refused('format');
   }
   const today = now.toZonedDateTimeISO(zone).toPlainDate();
-  if (worse && Temporal.PlainDate.compare(day, earliestWorseStart(now, zone)) < 0)
+  if (worse && Temporal.PlainDate.compare(day, earliestWorseStart(now, zone, noticeDays)) < 0)
     return refused('notice');
   if (Temporal.PlainDate.compare(day, today) <= 0) return refused('too-soon');
   if (Temporal.PlainDate.compare(day, today.add({ days: MAX_AHEAD_DAYS })) > 0)

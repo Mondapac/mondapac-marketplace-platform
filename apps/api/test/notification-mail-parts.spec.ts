@@ -2,10 +2,12 @@
 // the reader receives is pinned byte by byte. The snapshot holds the subject, the plain text and the SHA-256
 // of the HTML as they leave the transport. It was made with the code of before the parts, so a changed
 // snapshot is a changed mail or a changed layout of the email standard.
+import { commissionChangeMails } from './support/commission-change-samples';
 import { createHash } from 'node:crypto';
 import { Temporal } from '@mondapac/shared-kernel';
 import { testMarketContext } from '@mondapac/shared-kernel/testing';
 import {
+  emailSendingTestMail,
   mailTextChangedMail,
   offerQueueBacklogMail,
   seoIndexingChangedMail,
@@ -14,6 +16,7 @@ import {
 import {
   firstProductLiveMail,
   noProductYetMail,
+  payoutAccountReminderMail,
   sellerNewOrderMail,
   sellerOrderDisputedMail,
 } from '../src/modules/notifications/application/seller-mails';
@@ -77,7 +80,9 @@ function mails(): Readonly<Record<string, EnglishMail>> {
       NONE,
     ),
     'first-product-live:no-name': firstProductLiveMail({ productName: null, panelUrl }, NONE),
+    'payout-account-reminder': payoutAccountReminderMail({ panelUrl }, NONE),
     'no-product-yet': noProductYetMail({ panelUrl }, NONE),
+    ...commissionChangeMails(panelUrl),
     'offer-queue:size': offerQueueBacklogMail(
       { ...backlog, reason: 'size', count: 51, hours: 0 },
       NONE,
@@ -95,6 +100,7 @@ function mails(): Readonly<Record<string, EnglishMail>> {
       { indexing: 'off', version: 12, marketId: 'ZZ' },
       NONE,
     ),
+    'email-sending-test': emailSendingTestMail('AU'),
     'mail-text-changed:published': mailTextChangedMail({ ...change, action: 'published' }),
     'mail-text-changed:reset': mailTextChangedMail({
       ...change,

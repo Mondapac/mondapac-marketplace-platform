@@ -1,4 +1,4 @@
-import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
+import type { CallContext, Id, Result, Temporal, TimeSpan } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
 import type { DraftingEligibility } from '../domain/drafting';
 import type { AdminSellerName, SellerSummary } from '../domain/seller-summary';
@@ -18,6 +18,12 @@ import type {
 
 /** At most this many ids per call of a bulk read (seller map); a caller with more asks again. */
 export const MAX_BULK_SELLER_IDS = 5000;
+
+/** At most this many sellers per call of {@link SellersFacade.sellingSpansOf}; more is refused whole. */
+export const MAX_SELLING_SPANS_SELLERS = 200;
+
+/** For each seller, when it could sell: ascending and apart, the last one open while it still can. */
+export type SellingSpansMap = ReadonlyMap<Id<'Seller'>, readonly TimeSpan[]>;
 
 /** One answer per distinct requested seller (ADR-0064 decision 8). */
 export type StoreSchedulesMap = ReadonlyMap<Id<'Seller'>, StoreScheduleAnswer>;
@@ -120,6 +126,18 @@ export interface CarrierPickup {
   readonly phone: string;
   /** The operating address: the fields of the Market's `address.format`. */
   readonly operatingAddress: Readonly<Record<string, string>>;
+}
+
+/**
+ * What `invoiceIdentity` returns: who a seller is on its invoices, from the approved revision.
+ * PERSONAL DATA of a sole trader: ordering seals it into the invoice and never logs it.
+ */
+export interface InvoiceIdentity {
+  readonly sellerId: Id<'Seller'>;
+  readonly legalName: string;
+  readonly storeName: string;
+  /** The Market's business identifier the way people write it; null when the file has none. */
+  readonly identifier: { readonly scheme: string; readonly number: string } | null;
 }
 
 /**
@@ -292,8 +310,8 @@ export interface SellersFacade {
    * before approval. `approved`: every check of today applies, and the caller makes it. `drafting`:
    * `identity`, read live, says `pending`, the file has no approved revision and an onboarding
    * revision was once submitted, whatever its status now. `closed`: everything else (never
-   * submitted, rejected, suspended, no seller) and any fault. While the stack's switch
-   * (`SELLER_DRAFTING_BEFORE_APPROVAL`) is off a waiting seller is `closed`. Never cached, never a
+   * submitted, rejected, suspended, no seller) and any fault. While the Market's purge
+   * is off, or `SELLER_DRAFTING_BEFORE_APPROVAL` is `off`, a waiting seller is `closed`. Never cached, never a
    * failure: `closed` does not say whether the state or a fault closed it, so an approved seller can
    * get it too, and the caller chooses its refusal with that in mind. It names no seller id: nobody can ask about another seller. It is NOT the may-sell
    * contract: only a use case of the second checked-in list
@@ -612,6 +630,23 @@ export interface SellersFacade {
   >;
 
   /**
+   * `invoiceIdentity` (tax 3.1): the legal name, the store name and the business identifier of the
+   * seller's **approved** revision, for the invoice of one paid seller order. Rule `system`. One
+   * `sellers.business-identity.read-for-invoice` audit row (with the seller order id) per read, and a
+   * refused row means nothing is returned. The refusals are those of `carrierPickup`. Not exposed
+   * over HTTP.
+   */
+  invoiceIdentity(
+    context: CallContext,
+    request: { readonly sellerId: Id<'Seller'>; readonly sellerOrderId: string },
+  ): Promise<
+    Result<
+      InvoiceIdentity,
+      AccessDenied | SellersValidationFailed | SellerDetailsNotFound | SellersUnavailable
+    >
+  >;
+
+  /**
    * `rebookCarrierPickup`: the same audited read as `carrierPickup`, for shipping's
    * `rebookCarrierDelivery` under the admin who asked "Book another courier". Rule `permissions
    * [ordering.order.delivery-rebook]`; the audit row names that admin. Not exposed over HTTP.
@@ -698,6 +733,23 @@ export interface SellersFacade {
   ): Promise<
     Result<StoreSchedulesMap, AccessDenied | SellersValidationFailed | SellersUnavailable>
   >;
+
+  /**
+   * When each of up to {@link MAX_SELLING_SPANS_SELLERS} sellers could sell since `from`, for
+   * promotions' was-price rule: approved (so not suspended), and the store neither paused nor closed
+   * for days, by a closing or by a special day without an opening. A busy store sells, and so does one
+   * that is outside the opening hours of a normal day. While the Market's switch of store hours is off,
+   * pauses and closed days count for nothing, as for orders. A seller that is not known here (never
+   * approved, another Market's, an unknown zone, or more than 200 breaks since `from`) is absent: the
+   * caller treats it as "not known". A failed read is `sellers.unavailable` for the whole call. Two use
+   * cases behind this method, as for `sellerSummaries`. Not exposed over HTTP, and never shown to a
+   * buyer: a gap can be a suspension.
+   */
+  sellingSpansOf(
+    context: CallContext,
+    sellerIds: readonly Id<'Seller'>[],
+    from: Temporal.Instant,
+  ): Promise<Result<SellingSpansMap, AccessDenied | SellersValidationFailed | SellersUnavailable>>;
 
   /**
    * `storeBreaksOf` (seller map PR 3): which stores are paused or closed for days now, for up to

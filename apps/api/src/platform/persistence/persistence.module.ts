@@ -45,6 +45,8 @@ import { AdvisoryJobLock } from './advisory-job-lock';
 import { PrismaAiUsageStore } from './ai-usage/prisma-ai-usage-store';
 import { AI_EVALUATION_STORE, type AiEvaluationStore } from '../ai/evaluations/evaluation-store';
 import { PrismaAiEvaluationStore } from './ai-evaluations/prisma-ai-evaluation-store';
+import { CONNECTION_STORE, type ConnectionStore } from '../connections/connection-store';
+import { PrismaConnectionStore } from './connections/prisma-connection-store';
 import { PrismaServiceAreaStore } from './service-areas/prisma-service-area-store';
 import { PrismaServiceAreaReader } from './service-areas/prisma-service-area-reader';
 import { ServiceAreaDirectory } from '../market-config/service-area-directory';
@@ -281,6 +283,18 @@ export class PersistenceModule {
       provide: AI_EVALUATION_STORE,
       inject: [PrismaService],
       useFactory: (prisma: PrismaService) => new PrismaAiEvaluationStore(prisma),
+    };
+  }
+
+  /**
+   * The store of the keys of outside services (ADR-0080), bound by `ConnectionsModule`, whose snapshot
+   * reads it, and by `settings`, whose use cases own the Connections page.
+   */
+  static connectionStore(): FactoryProvider<ConnectionStore> {
+    return {
+      provide: CONNECTION_STORE,
+      inject: [PrismaService],
+      useFactory: (prisma: PrismaService) => new PrismaConnectionStore(prisma),
     };
   }
 

@@ -19,16 +19,22 @@ import { onSellerMap } from '../seller-map/leave-map.tsx';
 import { useMemo, type MouseEvent, type ReactNode } from 'react';
 import { callApi } from '../api/client.ts';
 import { BUYER_SIGN_IN_HREF } from '../buyer-sign-in/types.ts';
+import { connectionService } from '../connections/services.ts';
+import { connectionHref, CONNECTIONS_HREF } from '../connections/types.ts';
+import { EMAIL_SENDING_HREF } from '../email-sending/types.ts';
 import { emailOfTextHref, EMAILS_HREF } from '../mail-texts/types.ts';
+import { COMMISSION_HREF } from '../commission-settings/types.ts';
 import { languageName } from '../shared/intl.ts';
 import { usePanelFormat } from '../shared/use-panel-format.ts';
 import {
   AI_IN_HOUSE_ROLLED_BACK,
   ASSISTANT_SPEND_CAP_REACHED,
   CERTIFICATE_SUBMITTED,
+  CONNECTION_CHANGED,
   DELIVERY_FALLBACK_OVER_CAP,
   LANGUAGE_TURNED_OFF,
   LAW_RULE_RISK,
+  MAIL_DELIVERY_PROBLEM,
   MAIL_TEXT_CHANGED,
   OFFER_QUEUE_BACKLOG,
   PAGE_SCHEDULE_ALERT,
@@ -36,6 +42,9 @@ import {
   CAMPAIGN_BUDGET_ALERT,
   ORDER_CREDIT_STUCK,
   WALLET_BOOKS_MISMATCH,
+  COMMISSION_CHANGE,
+  SELLER_SETTING_CHANGE,
+  WALLET_LIMIT_CHANGED,
   CANCELS_HELD,
   EMAIL_CODE_CAP,
   PLATFORM_IMPORT_FINISHED,
@@ -85,13 +94,17 @@ const LOOK: Readonly<
   [ASSISTANT_SPEND_CAP_REACHED]: { icon: 'wallet', tone: 'attention', category: 'assistant' },
   [OFFER_QUEUE_BACKLOG]: { icon: 'alert-circle', tone: 'attention', category: 'offer-queue' },
   [AI_IN_HOUSE_ROLLED_BACK]: { icon: 'alert-circle', tone: 'attention', category: 'ai-models' },
+  [CONNECTION_CHANGED]: { icon: 'alert-circle', tone: 'attention', category: 'connections' },
   [LAW_RULE_RISK]: { icon: 'alert-circle', tone: 'attention', category: 'rules' },
   [LANGUAGE_TURNED_OFF]: { icon: 'alert-circle', tone: 'attention', category: 'languages' },
   [PAGE_SCHEDULE_ALERT]: { icon: 'alert-circle', tone: 'attention', category: 'pages' },
   [SLIDER_ALERT]: { icon: 'alert-circle', tone: 'attention', category: 'pages' },
+  [COMMISSION_CHANGE]: { icon: 'wallet', tone: 'attention', category: 'commission' },
+  [SELLER_SETTING_CHANGE]: { icon: 'wallet', tone: 'attention', category: 'commission' },
   [MAIL_TEXT_CHANGED]: { icon: 'alert-circle', tone: 'attention', category: 'emails' },
   [CAMPAIGN_BUDGET_ALERT]: { icon: 'tag', tone: 'attention', category: 'campaigns' },
   [WALLET_BOOKS_MISMATCH]: { icon: 'wallet', tone: 'attention', category: 'wallet' },
+  [WALLET_LIMIT_CHANGED]: { icon: 'wallet', tone: 'attention', category: 'wallet' },
   [CANCELS_HELD]: { icon: 'alert-circle', tone: 'attention', category: 'orders' },
   [EMAIL_CODE_CAP]: { icon: 'alert-circle', tone: 'attention', category: 'sign-in' },
   [ORDER_CREDIT_STUCK]: { icon: 'wallet', tone: 'attention', category: 'wallet' },
@@ -129,7 +142,7 @@ function hrefOf(notice: AdminNotice): string | null {
     return '/reviews';
   }
   if (
-    notice.kind === SELLER_REFUND_LIMIT_REACHED &&
+    (notice.kind === SELLER_REFUND_LIMIT_REACHED || notice.kind === SELLER_SETTING_CHANGE) &&
     notice.params.sellerId !== undefined &&
     UUID.test(notice.params.sellerId)
   ) {
@@ -176,8 +189,18 @@ function hrefOf(notice: AdminNotice): string | null {
     return `/orders/${notice.params.orderId}`;
   }
   if (notice.kind === LAW_RULE_RISK) return LAW_RULES_HREF;
-  if (notice.kind === WALLET_BOOKS_MISMATCH) return '/settings/wallet';
+  if (notice.kind === COMMISSION_CHANGE) return COMMISSION_HREF;
+  if (notice.kind === WALLET_BOOKS_MISMATCH || notice.kind === WALLET_LIMIT_CHANGED) {
+    return '/settings/wallet';
+  }
   if (notice.kind === EMAIL_CODE_CAP) return BUYER_SIGN_IN_HREF;
+  if (notice.kind === CONNECTION_CHANGED) {
+    const known = connectionService(notice.params.service ?? '');
+    return known === undefined ? CONNECTIONS_HREF : connectionHref(known.code);
+  }
+  if (notice.kind === MAIL_DELIVERY_PROBLEM) {
+    return notice.params.problem === 'staff-address' ? '/settings/admins' : EMAIL_SENDING_HREF;
+  }
   if (notice.kind === MAIL_TEXT_CHANGED) return emailOfTextHref(notice.params.textId);
   if (notice.kind === CANCELS_HELD) {
     const { cause, sellerId } = notice.params;
@@ -322,7 +345,7 @@ export function AdminNotifications({
           strong,
           // ICU select keys take no dash.
           rule: (notice.params.rule ?? 'other').replaceAll('-', '_'),
-          decision: notice.params.decision ?? 'scheduled',
+          decision: (notice.params.decision ?? 'scheduled').replaceAll('-', '_'),
         });
       case PAGE_SCHEDULE_ALERT:
         return t.rich('kind.page-schedule-alert', {
@@ -350,12 +373,43 @@ export function AdminNotifications({
           strong,
           mismatches: notice.params.mismatches ?? 0,
         });
+      case CONNECTION_CHANGED:
+        return t.rich('kind.connection-changed', {
+          strong,
+          // ICU select keys take no dash.
+          service: (notice.params.service ?? 'other').replaceAll('-', '_'),
+          action: notice.params.action ?? 'other',
+        });
+      case WALLET_LIMIT_CHANGED:
+        return t.rich('kind.wallet-limit-changed', {
+          strong,
+          // ICU select keys take no dash.
+          setting: (notice.params.setting ?? 'other').replaceAll('-', '_'),
+          news: notice.params.news ?? 'other',
+        });
+      case MAIL_DELIVERY_PROBLEM:
+        return t.rich('kind.mail-delivery-problem', {
+          strong,
+          // ICU select keys take no dash.
+          problem: (notice.params.problem ?? 'other').replaceAll('-', '_'),
+        });
       case MAIL_TEXT_CHANGED:
         return t.rich('kind.mail-text-changed', {
           strong,
           // ICU select keys take no dash.
           action: (notice.params.action ?? 'other').replaceAll('-', '_'),
         });
+      case COMMISSION_CHANGE:
+      case SELLER_SETTING_CHANGE:
+        return t.rich(
+          `kind.${notice.kind === COMMISSION_CHANGE ? 'commission' : 'seller-setting'}-change`,
+          {
+            strong,
+            decision: notice.params.decision ?? 'scheduled',
+            // ICU select keys take no dash.
+            setting: (notice.params.setting ?? 'other').replaceAll('-', '_'),
+          },
+        );
       case EMAIL_CODE_CAP:
         return t.rich('kind.email-code-cap', {
           strong,

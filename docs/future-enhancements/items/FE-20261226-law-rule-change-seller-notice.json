@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-law-rule-change-seller-notice",
+  "area": "seller",
+  "title": "Tell sellers when the GST of a Mondapac-paid discount changes",
+  "desc": "An admin can change the rule platform-discount-tax from a date on. Sellers with a shared campaign then owe another GST on new orders, and nobody tells them: only the help page Campaigns says how it is counted now. Send affected sellers a panel notice before the start, with the start day.",
+  "src": "Review of the discount rule setting (Hadi), 2026-12-26; docs/adr/0076-law-and-tax-rules-dated-settings.md",
+  "date": "2026-12-26",
+  "trig": "Before the rule platform-discount-tax is changed for the first time while discounts Mondapac pays are open.",
+  "prio": "پایین",
+  "status": "موکول"
+}

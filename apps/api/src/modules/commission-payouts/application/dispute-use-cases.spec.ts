@@ -8,7 +8,12 @@ import {
   testCallContext,
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
-import { MemoryCursors, MemoryHolds } from '../../../../test/support/commission-payouts-fakes';
+import { Logger } from '@nestjs/common';
+import {
+  MemoryCursors,
+  MemoryHolds,
+  MemoryMarketCommission,
+} from '../../../../test/support/commission-payouts-fakes';
 import {
   FakeDisputeSource,
   FakeOrderLookup,
@@ -40,6 +45,7 @@ import { COMMISSION_PAYOUTS_AUDIT_ACTIONS } from '../domain/audit';
 import type { LedgerEntry, LedgerKind } from '../domain/ledger';
 import type { DisputeDependencies } from './dispute-dependencies';
 import { ConfigCommissionPolicy } from '../infrastructure/config-commission-policy';
+import { MarketCommissionReader } from './market-commission-reader';
 import type { ProviderDispute } from './ports/dispute-source';
 import { DecideDispute } from './use-cases/decide-dispute.use-case';
 import { ListDisputes } from './use-cases/list-disputes.use-case';
@@ -126,6 +132,7 @@ describe.each([['AU'], ['ZZ']] as const)('dispute effects in market %s', (code) 
   let audit: RecordingAudit;
   let labels: FakeOrderLabels;
   let admins: FakeAdminNames;
+  let leadDaysStored: MemoryMarketCommission;
   let deps: DisputeDependencies;
 
   const seed = (
@@ -212,11 +219,12 @@ describe.each([['AU'], ['ZZ']] as const)('dispute effects in market %s', (code) 
     clock,
   });
   const BANK_DATE = T0.add({ hours: 24 * 7 });
-  const leadDays = markets.get(market.marketId).commissionPayouts!.sellerDisputeLeadDays;
+  const policy = new ConfigCommissionPolicy(markets, new FakeTaxTopics());
+  const leadDays = policy.firstValues(market)!.disputeLeadDays;
   /** The end of the day, in `zone`, the Market's lead days before the bank's date. */
-  const ownDeadline = (zone: string) =>
+  const ownDeadline = (zone: string, days = leadDays) =>
     BANK_DATE.toZonedDateTimeISO(zone)
-      .subtract({ days: leadDays })
+      .subtract({ days })
       .with({ hour: 23, minute: 59, second: 59 })
       .toInstant();
   const activeHolds = () => [...holds.rows.values()].filter((h) => h.releasedAt === null);
@@ -233,6 +241,7 @@ describe.each([['AU'], ['ZZ']] as const)('dispute effects in market %s', (code) 
     orders = new FakeOrderLookup();
     names = new FakeSellerNames();
     access = new ScriptedAccess();
+    leadDaysStored = new MemoryMarketCommission();
     access.zonesBySeller.set(SELLER_A, { zone: 'Pacific/Auckland', provisional: false });
     outbox = new RecordingCpOutbox();
     securityEvents = new RecordingSecurityEvents();
@@ -249,10 +258,11 @@ describe.each([['AU'], ['ZZ']] as const)('dispute effects in market %s', (code) 
       cursors,
       source,
       orders,
+      providerMode: () => 'test',
       sellerNames: names,
       orderLabels: labels,
       adminNames: admins,
-      policy: new ConfigCommissionPolicy(markets, new FakeTaxTopics()),
+      marketCommission: new MarketCommissionReader(policy, leadDaysStored),
       access,
       outbox,
       securityEvents,
@@ -906,11 +916,18 @@ describe.each([['AU'], ['ZZ']] as const)('dispute effects in market %s', (code) 
         ok: true,
         value: {
           providerDisputeId: 'dp_1',
+          providerMode: 'test',
           bucket: 'decision-needed',
           needsReview: false,
           outcome: 'lost',
         },
       });
+      // The mode comes from the deployment, not from the case.
+      expect(
+        await new ViewDispute(gate, { ...deps, providerMode: () => 'live' }).execute(admin, {
+          disputeId: DISPUTE,
+        }),
+      ).toMatchObject({ value: { providerMode: 'live' } });
       const rows = view.ok ? view.value.sellerOrders : [];
       const a = rows.find((r) => r.sellerOrderId === SO_A)!;
       const b = rows.find((r) => r.sellerOrderId === SO_B)!;
@@ -1079,8 +1096,82 @@ describe.each([['AU'], ['ZZ']] as const)('dispute effects in market %s', (code) 
       expect(await answer()).toEqual(none);
       publish({ version: 4 });
       await sync();
-      deps = { ...deps, policy: { settings: () => null, firstValues: () => null } };
+      const key = `${market.marketId}:${DISPUTE}`;
+      disputes.cases.set(key, { ...disputes.cases.get(key)!, sellerLeadDays: null });
+      const noSetting = { settings: () => null, firstValues: () => null };
+      deps = { ...deps, marketCommission: new MarketCommissionReader(noSetting, leadDaysStored) };
       expect(await answer()).toEqual(none);
+    });
+
+    describe('after a change of the lead days', () => {
+      const CHANGE = T0.add({ hours: 24 });
+      const LATER = id<'Dispute'>(0xd02);
+      const changed = () => {
+        leadDaysStored.leadDays = [
+          { startsAt: null, value: leadDays },
+          { startsAt: CHANGE, value: leadDays + 2 },
+        ];
+      };
+      const deadlines = async () => {
+        const own = await new ListOwnDisputes(gate, deps).execute(sellerA, undefined);
+        if (!own.ok) throw new Error(own.error.code);
+        return own.value.map(({ sellerDeadline }) => sellerDeadline?.toString()).sort();
+      };
+      const syncLater = async (openedAt: Temporal.Instant) => {
+        source.disputes.set(LATER, { ...provider({ version: 1 }), disputeId: LATER, openedAt });
+        await new SyncDispute(gate, deps).execute(system, {
+          delivery: delivery(),
+          disputeId: LATER,
+        });
+      };
+      const leadOf = (disputeId: string) =>
+        disputes.cases.get(`${market.marketId}:${disputeId}`)?.sellerLeadDays;
+
+      it('keeps the deadline of an open dispute, also when it is synced again', async () => {
+        changed();
+        publish({ version: 2 });
+        await sync();
+        expect(leadOf(DISPUTE)).toBe(leadDays);
+        expect(await deadlines()).toEqual([ownDeadline('Pacific/Auckland').toString()]);
+      });
+
+      it('gives a new dispute the value in force when it was opened, not when it arrived', async () => {
+        changed();
+        await syncLater(CHANGE.subtract({ seconds: 1 }));
+        expect(leadOf(LATER)).toBe(leadDays);
+      });
+
+      it('gives a dispute opened from the start on the new value', async () => {
+        changed();
+        await syncLater(CHANGE);
+        expect(leadOf(LATER)).toBe(leadDays + 2);
+        expect(await deadlines()).toEqual([
+          ownDeadline('Pacific/Auckland', leadDays + 2).toString(),
+          ownDeadline('Pacific/Auckland').toString(),
+        ]);
+      });
+
+      it('reads a case without lead days, stored by the release before, with the first value', async () => {
+        changed();
+        const key = `${market.marketId}:${DISPUTE}`;
+        disputes.cases.set(key, { ...disputes.cases.get(key)!, sellerLeadDays: null });
+        expect(await deadlines()).toEqual([ownDeadline('Pacific/Auckland').toString()]);
+      });
+
+      it('still holds the money when the stored value is damaged, and says so in the log', async () => {
+        const logged = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+        leadDaysStored.leadDays = [{ startsAt: CHANGE, value: 5 }];
+        const before = activeHolds().length;
+        await syncLater(CHANGE);
+        expect(leadOf(LATER)).toBeNull();
+        expect(activeHolds()).toHaveLength(before + 2);
+        expect(logged).toHaveBeenCalledWith(
+          expect.objectContaining({ msg: 'commission-payouts.dispute-lead-days-unreadable' }),
+        );
+        // The seller still sees both disputes, this one without a deadline.
+        expect(await deadlines()).toEqual([ownDeadline('Pacific/Auckland').toString(), undefined]);
+        logged.mockRestore();
+      });
     });
 
     it('uses UTC when the zone of the seller is missing, provisional or cannot be read', async () => {

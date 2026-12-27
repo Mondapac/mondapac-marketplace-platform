@@ -81,7 +81,8 @@ export type SellerTaxIdentity = Pick<
   'orderId' | 'sellerOrderId' | 'sellerId' | 'currency' | 'sellerZone'
 >;
 
-const statusOf = (registered: boolean | null): SellerTaxStatus =>
+/** Null, no recorded answer, is "unknown": never "not registered". */
+export const taxStatusOf = (registered: boolean | null): SellerTaxStatus =>
   registered === null ? 'unknown' : registered ? 'registered' : 'not-registered';
 
 /**
@@ -95,7 +96,7 @@ export function sellerTaxFactOf(
   source: SellerTaxSource,
   zone: string,
 ): SellerTaxFact {
-  const status = statusOf(source.sellerRegistered);
+  const status = taxStatusOf(source.sellerRegistered);
   let taxable = 0n;
   let taxFree = 0n;
   let unregistered = 0n;

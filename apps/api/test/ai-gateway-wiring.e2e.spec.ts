@@ -4,6 +4,7 @@ import { Test } from '@nestjs/testing';
 import { AiModule } from '../src/platform/ai/ai.module';
 import { CapabilityRegistry } from '../src/platform/ai/capability-registry';
 import { CLOCK } from '../src/platform/clock/clock.module';
+import { CONNECTIONS } from '../src/platform/connections/connections';
 import { APP_CONFIG } from '../src/platform/config/config.module';
 import { ID_GENERATOR } from '../src/platform/ids/ids.module';
 import { MarketRegistry } from '../src/platform/market-config/market-registry';
@@ -70,7 +71,10 @@ describe('AI Gateway wiring (platform-ai.md section 4; ADR-0019 decision 7)', ()
     })
     class GatewayControls {}
     // Everything else AiModule needs is there (as stand-ins), so only the seller switch is missing.
-    const present = [UNIT_OF_WORK, CLOCK, ID_GENERATOR, MarketRegistry, PrismaService, JobRegistry];
+    const present = [
+      ...[UNIT_OF_WORK, CLOCK, ID_GENERATOR, MarketRegistry, PrismaService, JobRegistry],
+      CONNECTIONS,
+    ];
     @Module({
       providers: [
         { provide: APP_CONFIG, useValue: testAppConfig() },
@@ -97,7 +101,10 @@ describe('AI Gateway wiring (platform-ai.md section 4; ADR-0019 decision 7)', ()
     @Module({})
     class NoGatewayControls {}
     // Everything else AiModule needs is there (as stand-ins), so only the settings port is missing.
-    const present = [UNIT_OF_WORK, CLOCK, ID_GENERATOR, MarketRegistry, PrismaService, JobRegistry];
+    const present = [
+      ...[UNIT_OF_WORK, CLOCK, ID_GENERATOR, MarketRegistry, PrismaService, JobRegistry],
+      CONNECTIONS,
+    ];
     @Module({
       providers: [
         { provide: APP_CONFIG, useValue: testAppConfig() },
@@ -125,7 +132,10 @@ describe('AI Gateway wiring (platform-ai.md section 4; ADR-0019 decision 7)', ()
       exports: [AI_GATEWAY_CONTROLS],
     })
     class ControlsWithoutNotices {}
-    const present = [UNIT_OF_WORK, CLOCK, ID_GENERATOR, MarketRegistry, PrismaService, JobRegistry];
+    const present = [
+      ...[UNIT_OF_WORK, CLOCK, ID_GENERATOR, MarketRegistry, PrismaService, JobRegistry],
+      CONNECTIONS,
+    ];
     @Module({
       providers: [
         { provide: APP_CONFIG, useValue: testAppConfig() },

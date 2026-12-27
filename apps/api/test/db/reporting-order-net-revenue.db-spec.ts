@@ -27,6 +27,7 @@ import {
   otherMarketOf,
   type Persistence,
 } from './persistence-support';
+import { feeChargeOf } from '../support/fee-charge';
 
 // Net revenue per order and the credits given outside an order on PostgreSQL (net revenue, PR 2.1),
 // for both Market fixtures, as the application role: the three writers (what the owners reported, a
@@ -122,7 +123,7 @@ describe.each(TEST_MARKETS)('reporting net revenue in market %s (database)', (co
         readAt,
       },
       cashback: { value: [], readAt },
-      fees: { value: { state: 'read', charges: [{ amount: 174n, currency }] }, readAt },
+      fees: { value: { state: 'read', charges: [feeChargeOf(174n, currency)] }, readAt },
       disputes: { value: { disputes: [], ledger: [] }, readAt },
     });
     const delivery = (over: Partial<DeliveryCostSource> = {}): DeliveryCostSource => ({
@@ -252,6 +253,7 @@ describe.each(TEST_MARKETS)('reporting net revenue in market %s (database)', (co
         feeState: 'known',
         feeAmount: 174n,
         feeReadAt: at,
+        feesComplete: true,
         disputeState: 'known',
         lostDisputeAmount: 0n,
         disputeReadAt: at,
@@ -321,7 +323,7 @@ describe.each(TEST_MARKETS)('reporting net revenue in market %s (database)', (co
     const later = o.read(LATER);
     await record({
       ...later,
-      fees: { value: { state: 'read', charges: [{ amount: 200n, currency }] }, readAt: LATER },
+      fees: { value: { state: 'read', charges: [feeChargeOf(200n, currency)] }, readAt: LATER },
       // This owner was read earlier than the stored one.
       cashback: {
         value: [{ funding: 'PLATFORM', state: 'granted', amount: 900n, clawedBack: 0n, currency }],

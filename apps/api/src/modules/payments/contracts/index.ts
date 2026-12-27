@@ -2,6 +2,12 @@
 // Other modules may import only what this file exports, through ../index.ts.
 export { PAYMENTS_FACADE } from './payments.facade';
 export {
+  PAYMENTS_ACCOUNT_FOLLOW_UP_FACADE,
+  type AccountFollowUp,
+  type AccountFollowUpFailure,
+  type PaymentsAccountFollowUpFacade,
+} from './payments-account-follow-up.facade';
+export {
   PAYMENTS_ACCOUNT_MATCH_FACADE,
   type PaymentsAccountMatchFacade,
   type PayoutAccountChange,
@@ -15,6 +21,23 @@ export {
   type PermitTransferRequest,
 } from './payments-transfer-permit.facade';
 export {
+  MAX_MONEY_SUBJECTS,
+  PAYMENTS_MONEY_CHECK_FACADE,
+  type MoneyCheckAnswer,
+  type MoneyCheckDay,
+  type MoneyCheckNotRunReason,
+  type MoneySubject,
+  type MoneySubjectAnswer,
+  type PaymentsMoneyCheckFacade,
+} from './payments-money-check.facade';
+export type {
+  MoneyCheckName,
+  MoneyDifference,
+  MoneyDifferenceKind,
+  MoneySide,
+  MoneySubjectType,
+} from '../domain/money-check';
+export {
   PAYMENTS_WORK_QUEUE_FACADE,
   type PaymentsWorkQueueFacade,
 } from './payments-work-queue.facade';
@@ -27,7 +50,12 @@ export {
   type PaymentsReportFailure,
   type PaymentsReportingFacade,
 } from './payments-reporting.facade';
-export { DisputeChanged, FeeCharged, TransferChanged } from '../domain/events';
+export {
+  DisputeChanged,
+  FeeCharged,
+  PayoutAccountReminderRequestedEvent,
+  TransferChanged,
+} from '../domain/events';
 export type {
   AbandonTransferAnswer,
   CardComparisonFailure,
@@ -39,11 +67,14 @@ export type {
   InstructTransferRequest,
   PayoutReadiness,
   PaymentsFacade,
+  PlatformBalanceResult,
   TransferByKeyResult,
+  TransferOfResult,
   TransferRefusalCode,
   TransferState,
 } from './payments.facade';
 export {
+  PAYMENTS_CONNECTED_ACCOUNT_FOLLOW_UP,
   PAYMENTS_CONNECTED_ACCOUNT_VIEW,
   PAYMENTS_CUSTOMER_PAYMENT_VIEW,
   PAYMENTS_PAYOUT_ACCOUNT_MANAGE,

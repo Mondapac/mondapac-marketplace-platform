@@ -1,15 +1,11 @@
 import type { MarketContext, MarketId } from '@mondapac/shared-kernel';
 import type { MarketConfig } from '../../../platform/market-config/market-config';
 import type { MarketRegistry } from '../../../platform/market-config/market-registry';
+import type { CourierKeysOf } from './courier-keys';
 import type { CarrierMethod } from '../domain/booking-service';
 import type { FleetCapabilities } from '../domain/fleet';
 
 export type Zoom2uConfig = NonNullable<NonNullable<MarketConfig['shipping']>['zoom2u']>;
-
-/** The Zoom2u API keys of the Region Stack, as a `MARKET=key` map (see `AppConfig`). */
-export interface Zoom2uCredentials {
-  readonly apiKeys: Readonly<Record<string, string>>;
-}
 
 /** What one Market's Zoom2u is, ready for a call: settings, key, country and currency. */
 export interface Zoom2uMarketSettings {
@@ -22,13 +18,13 @@ export interface Zoom2uMarketSettings {
 
 /**
  * Zoom2u's settings of a Market from `shipping.zoom2u`, on only when the section says `enabled`,
- * the Market has an address country and the Region Stack holds the API key (fail closed: absent
- * means off).
+ * the Market has an address country and its key is set, in the panel or on the
+ * server (fail closed: absent means off). Asked on every call; nothing of a key is kept.
  */
 export class ConfigZoom2uPolicy {
   constructor(
     private readonly markets: MarketRegistry,
-    private readonly credentials: Zoom2uCredentials,
+    private readonly keysOf: CourierKeysOf,
   ) {}
 
   /** The settings for a call, or null when Zoom2u is off for the Market. */
@@ -36,13 +32,10 @@ export class ConfigZoom2uPolicy {
     const market = this.markets.get(marketId);
     const config = market.shipping?.zoom2u;
     const country = market.customers?.address.countryCode;
-    const apiKey = Object.hasOwn(this.credentials.apiKeys, marketId)
-      ? this.credentials.apiKeys[marketId]
-      : undefined;
-    if (config === undefined || !config.enabled || country === undefined || apiKey === undefined) {
-      return null;
-    }
-    return { config, country, currency: market.defaultCurrency, apiKey };
+    if (config === undefined || !config.enabled || country === undefined) return null;
+    const keys = this.keysOf(marketId);
+    if (keys === null) return null;
+    return { config, country, currency: market.defaultCurrency, apiKey: keys.get('api-key') };
   }
 
   /**

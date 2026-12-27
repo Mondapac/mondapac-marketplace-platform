@@ -88,6 +88,17 @@ export const RegisterRelookupRequested = defineAuditAction({
 });
 
 /**
+ * An admin deleted the business name that came from the register, on the register's notice (ADR-0071
+ * decision 3): from how many submissions, and whether a waiting one was withdrawn. Never the name.
+ */
+export const RegisterNameRemoved = defineAuditAction({
+  action: 'sellers.register.name-removed',
+  targetType: SELLER_TARGET,
+  actors: ['authenticated'],
+  after: { revisions: auditField.integer(), submissionWithdrawn: auditField.boolean() },
+});
+
+/**
  * A seller's minimum order was set, changed or cleared (design 9, 18 decision 8): the amount
  * before and after, absent meaning "no minimum". Not personal data.
  */
@@ -235,6 +246,20 @@ export const PickupDetailsReadForCarrier = defineAuditAction({
   action: 'sellers.pickup-details.read-for-carrier',
   targetType: SELLER_TARGET,
   actors: ['authenticated', 'system'],
+  after: {
+    revisionId: auditField.id(),
+    sellerOrderId: auditField.id(),
+  },
+});
+
+/**
+ * The legal name, the store name and the business identifier of a seller were read for the invoice of
+ * one paid seller order (tax 3.1). One row per read; a refused row means nothing is returned.
+ */
+export const IdentityReadForInvoice = defineAuditAction({
+  action: 'sellers.business-identity.read-for-invoice',
+  targetType: SELLER_TARGET,
+  actors: ['system'],
   after: {
     revisionId: auditField.id(),
     sellerOrderId: auditField.id(),
@@ -605,6 +630,34 @@ export const TaxRegistrationChanged = defineAuditAction({
   },
 });
 
+/** A seller reported its own tax registration, which changes nothing yet (ADR-0073 decision 2.6). */
+export const TaxReportSent = defineAuditAction({
+  action: 'sellers.tax-report.sent',
+  targetType: SELLER_TARGET,
+  actors: ['authenticated'],
+  after: { reportId: auditField.id(), registered: auditField.boolean() },
+});
+
+/**
+ * A report ended: the register agreed (`matched`, by whoever asked it, the monthly job included), an
+ * admin recorded or turned it down, or the seller took it back.
+ */
+export const TaxReportClosed = defineAuditAction({
+  action: 'sellers.tax-report.closed',
+  targetType: SELLER_TARGET,
+  actors: ['authenticated', 'system'],
+  after: {
+    reportId: auditField.id(),
+    registered: auditField.boolean(),
+    outcome: auditField.enumOf(['matched', 'recorded', 'turned-down', 'withdrawn'] as const),
+    refusal: auditField.optional(
+      auditField.enumOf(['no-document', 'document-unclear', 'other-status'] as const),
+    ),
+    /** The period the register's agreement wrote; absent when it only settled the one in force. */
+    periodId: auditField.optional(auditField.id()),
+  },
+});
+
 const TAX_EVIDENCE_SNAPSHOT = {
   evidenceId: auditField.id(),
   fileType: auditField.enumOf(['pdf', 'jpeg']),
@@ -646,17 +699,55 @@ export const SellerFilePurgedAudit = defineAuditAction({
   after: {
     reason: auditField.enumOf(['unfinished', 'rejected']),
     lastWorkAt: auditField.instant(),
-    keptDays: auditField.integer(),
+    keptMonths: auditField.integer(),
   },
+});
+
+/** The two-step code of a change of a limit. */
+const LIMIT_APPROVED = {
+  reasonGiven: auditField.boolean(),
+  stepUpSessionId: auditField.id(),
+  stepUpVerifiedAt: auditField.instant(),
+};
+const MINIMUM_ORDER_LIMIT_FIELD = auditField.enumOf(['minimum-order-max'] as const);
+
+/** An admin changed the highest minimum order a seller may set: `before` is the amount in force, `after` the one that starts. */
+export const MinimumOrderLimitChanged = defineAuditAction({
+  action: 'sellers.minimum-order-limit.change',
+  targetType: 'sellers.minimum-order-limit',
+  actors: ['authenticated'],
+  before: { amount: auditField.money() },
+  after: {
+    setting: MINIMUM_ORDER_LIMIT_FIELD,
+    amount: auditField.money(),
+    startsAt: auditField.instant(),
+    ...LIMIT_APPROVED,
+  },
+});
+
+/** An admin cancelled a change of the highest minimum order a seller may set before its start: `after` is the amount that stays. */
+export const MinimumOrderLimitCancelled = defineAuditAction({
+  action: 'sellers.minimum-order-limit.cancel',
+  targetType: 'sellers.minimum-order-limit',
+  actors: ['authenticated'],
+  before: {
+    setting: MINIMUM_ORDER_LIMIT_FIELD,
+    amount: auditField.money(),
+    startsAt: auditField.instant(),
+  },
+  after: { amount: auditField.money(), ...LIMIT_APPROVED },
 });
 
 /** Every audited action of sellers, for its module's registration. */
 export const SELLERS_AUDIT_ACTIONS: readonly AuditActionDefinition[] = Object.freeze([
+  MinimumOrderLimitChanged,
+  MinimumOrderLimitCancelled,
   SellerFilePurgedAudit,
   BusinessDetailsViewed,
   ManualRegisterCheckRecorded,
   ChangesRequested,
   RegisterRelookupRequested,
+  RegisterNameRemoved,
   MinimumOrderChanged,
   HandledAllergensChanged,
   OrderAlertsChanged,
@@ -667,6 +758,7 @@ export const SELLERS_AUDIT_ACTIONS: readonly AuditActionDefinition[] = Object.fr
   StoreProfileSaved,
   StoreImageChanged,
   PickupDetailsReadForCarrier,
+  IdentityReadForInvoice,
   PickupAddressReadByBuyer,
   BlogAccessChanged,
   CategoryProposalsChanged,
@@ -675,6 +767,8 @@ export const SELLERS_AUDIT_ACTIONS: readonly AuditActionDefinition[] = Object.fr
   OfferReviewFullReviewChanged,
   OfferReviewStopChanged,
   TaxRegistrationChanged,
+  TaxReportSent,
+  TaxReportClosed,
   TaxEvidenceUploaded,
   TaxEvidenceRemoved,
   TaxEvidenceDownloaded,

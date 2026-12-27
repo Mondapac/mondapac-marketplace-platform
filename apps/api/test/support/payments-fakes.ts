@@ -61,6 +61,7 @@ import type {
   TransferLimits,
 } from '../../src/modules/payments/application/ports/payments-policy';
 import type {
+  PlatformBalance,
   StripeTransferGateway,
   TransferCreateAnswer,
   TransferReadFailure,
@@ -747,6 +748,9 @@ export class StaticPaymentsPolicy implements PaymentsPolicy {
   marketCurrency() {
     return this.currency;
   }
+  isMarket(marketId: string) {
+    return marketId === 'AU' || marketId === 'ZZ';
+  }
   marketTimeZone() {
     return 'Australia/Brisbane';
   }
@@ -989,6 +993,27 @@ interface MemoryFeeRead extends FeeRead {
 }
 
 /** `payments.fee_charges`, `fee_reads` and `fee_backfill` in memory, each keyed by Market. */
+/** One keyset page of rows whose time is in `[from, to)`, as the stores read a day. */
+function pageInWindow<R extends { readonly id: string }>(
+  rows: readonly R[],
+  at: (row: R) => Temporal.Instant | null,
+  { from, to }: { readonly from: Temporal.Instant; readonly to: Temporal.Instant },
+  after: { readonly at: Temporal.Instant; readonly id: string } | null,
+  limit: number,
+): R[] {
+  const ms = (row: R) => at(row)?.epochMilliseconds ?? Number.NaN;
+  return rows
+    .filter((row) => ms(row) >= from.epochMilliseconds && ms(row) < to.epochMilliseconds)
+    .sort((a, b) => ms(a) - ms(b) || (a.id < b.id ? -1 : 1))
+    .filter(
+      (row) =>
+        after === null ||
+        ms(row) > after.at.epochMilliseconds ||
+        (ms(row) === after.at.epochMilliseconds && row.id > after.id),
+    )
+    .slice(0, limit);
+}
+
 export class MemoryFeeStore implements FeeStore {
   readonly reads = new Map<string, MemoryFeeRead>();
   readonly charges = new Map<string, FeeCharge>();
@@ -1013,6 +1038,29 @@ export class MemoryFeeStore implements FeeStore {
       });
     }
     return Promise.resolve(added);
+  }
+  chargesNamed(
+    market: MarketContext,
+    {
+      ids,
+      providerRefs,
+    }: { readonly ids: readonly string[]; readonly providerRefs: readonly string[] },
+  ) {
+    return Promise.resolve(
+      this.#of(this.charges, market).filter(
+        (charge) => ids.includes(charge.id) || providerRefs.includes(charge.providerBalanceTxnRef),
+      ),
+    );
+  }
+  chargesIn(
+    market: MarketContext,
+    window: { readonly from: Temporal.Instant; readonly to: Temporal.Instant },
+    after: { readonly at: Temporal.Instant; readonly id: string } | null,
+    limit: number,
+  ) {
+    return Promise.resolve(
+      pageInWindow(this.#of(this.charges, market), (row) => row.chargedAt, window, after, limit),
+    );
   }
   due(market: MarketContext, now: Temporal.Instant, limit: number) {
     return Promise.resolve(
@@ -1153,6 +1201,12 @@ export class MemoryTransferStore implements TransferStore {
     const row = this.rows.get(this.key(market, instructionKey));
     return Promise.resolve(row === undefined ? null : stripMarket(row));
   }
+  findById(market: MarketContext, id: string) {
+    const row = [...this.rows.values()].find(
+      (candidate) => candidate.market === market.marketId && candidate.id === id,
+    );
+    return Promise.resolve(row === undefined ? null : stripMarket(row));
+  }
   /** The number of `findManyByKey` statements, to prove a batch is one. */
   manyReads = 0;
   findManyByKey(market: MarketContext, instructionKeys: readonly string[]) {
@@ -1162,6 +1216,34 @@ export class MemoryTransferStore implements TransferStore {
         const row = this.rows.get(this.key(market, k));
         return row === undefined ? [] : [stripMarket(row)];
       }),
+    );
+  }
+  findManyByProviderRef(market: MarketContext, providerRefs: readonly string[]) {
+    return Promise.resolve(
+      [...this.rows.values()]
+        .filter(
+          (row) =>
+            row.market === market.marketId &&
+            row.providerTransferRef !== null &&
+            providerRefs.includes(row.providerTransferRef),
+        )
+        .map(stripMarket),
+    );
+  }
+  executedIn(
+    market: MarketContext,
+    window: { readonly from: Temporal.Instant; readonly to: Temporal.Instant },
+    after: { readonly at: Temporal.Instant; readonly id: string } | null,
+    limit: number,
+  ) {
+    return Promise.resolve(
+      pageInWindow(
+        [...this.rows.values()].filter((row) => row.market === market.marketId).map(stripMarket),
+        (row) => row.executedAt,
+        window,
+        after,
+        limit,
+      ),
     );
   }
   insert(market: MarketContext, record: TransferRecord) {
@@ -1314,5 +1396,13 @@ export class FakeTransferGateway implements StripeTransferGateway {
   readTransfer(transferId: string) {
     this.reads.push(transferId);
     return Promise.resolve(this.readAnswer);
+  }
+  readonly balances: string[] = [];
+  balanceAnswer: Result<PlatformBalance, TransferReadFailure> = err({
+    code: 'payment.provider-unavailable',
+  });
+  readBalance(currency: string) {
+    this.balances.push(currency);
+    return Promise.resolve(this.balanceAnswer);
   }
 }

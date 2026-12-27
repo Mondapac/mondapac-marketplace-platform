@@ -6,6 +6,7 @@ import request from 'supertest';
 import type { AccountState } from '../src/modules/identity/domain/account';
 import { openSession } from '../src/modules/identity/domain/session';
 import { RandomSessionTokens } from '../src/modules/identity/infrastructure/sessions/random-session-tokens';
+import { ChangeAutomaticMailTimes } from '../src/modules/notifications/application/use-cases/change-automatic-mail-times.use-case';
 import { SwitchAutomaticMail } from '../src/modules/notifications/application/use-cases/switch-automatic-mail.use-case';
 import { ViewAutomaticMails } from '../src/modules/notifications/application/use-cases/view-automatic-mails.use-case';
 import { csrfTokenFor } from '../src/platform/call-context/csrf';
@@ -45,6 +46,7 @@ describe.each(TEST_MARKETS)('automatic emails over HTTP in market %s', (code) =>
   const USE_CASES = [
     ['view', ViewAutomaticMails],
     ['switch', SwitchAutomaticMail],
+    ['times', ChangeAutomaticMailTimes],
   ] as const;
 
   let session: Record<string, string>;
@@ -112,7 +114,9 @@ describe.each(TEST_MARKETS)('automatic emails over HTTP in market %s', (code) =>
     const lastChanged = { at, byDisplayName: 'Ada', byKind: 'member' };
     const view = { mode: 'live', senderReady: true, holdOutBps: 500, days: 30 };
     const one = { message: 'welcome', isOn: true, version: 1 };
-    next = ok({ ...view, messages: [{ ...one, lastChanged, counts: { sent: 3, taken: 1 } }] });
+    const times = { startHours: 3, stopHours: null, version: 1, reason: 'why', lastChanged };
+    const counts = { sent: 3, taken: 1 };
+    next = ok({ ...view, messages: [{ ...one, lastChanged, times, counts }] });
     const shown = await call('get', MAILS);
     expect(shown.headers['cache-control']).toBe('no-store');
     expect(shown.body).toEqual({
@@ -121,6 +125,12 @@ describe.each(TEST_MARKETS)('automatic emails over HTTP in market %s', (code) =>
         {
           ...one,
           lastChanged: { ...lastChanged, at: at.toString() },
+          times: {
+            ...times,
+            lastChanged: { ...lastChanged, at: at.toString() },
+            minHours: 1,
+            maxHours: 72,
+          },
           counts: {
             sent: 3,
             heldOut: 0,
@@ -140,6 +150,23 @@ describe.each(TEST_MARKETS)('automatic emails over HTTP in market %s', (code) =>
       name: 'switch',
       input: { message: 'welcome', ...CHANGE },
     });
+  });
+
+  it('passes new times to their use case, and takes no other field', async () => {
+    const path = `${MAILS}/coupon-ending/times`;
+    const body = { startHours: 96, stopHours: 24, reason: 'because of it', expectedVersion: 0 };
+    next = ok({ startHours: 96, stopHours: 24, version: 1, reason: 'x', lastChanged: null });
+    const changed = await call('put', path, body);
+    expect([changed.status, changed.body]).toEqual([
+      200,
+      { startHours: 96, stopHours: 24, version: 1, reason: 'x', lastChanged: null },
+    ]);
+    expect(calls).toMatchObject([
+      { name: 'times', input: { message: 'coupon-ending', ...body }, actor: 'authenticated' },
+    ]);
+    expect((await call('put', path, { ...body, notBefore: null })).status).toBe(400);
+    expect((await call('put', path, body, { cookie: session.cookie! })).status).toBe(403);
+    expect(calls).toHaveLength(1);
   });
 
   it('refuses a change without the CSRF token, a stray field and a caller without a session', async () => {

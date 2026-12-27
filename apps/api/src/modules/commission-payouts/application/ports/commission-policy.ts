@@ -14,8 +14,6 @@ export interface CommissionSettings {
   readonly currency: string;
   /** The Market's IANA zone: the months of a seller's savings are cut in it (ADR-0005 fallback). */
   readonly timeZone: string;
-  /** How many days before the bank's date a seller's own dispute deadline falls (AU 3). */
-  readonly sellerDisputeLeadDays: number;
 }
 
 export interface CommissionRewardTax {
@@ -36,6 +34,8 @@ export interface FirstCommissionValues {
   readonly generalRateBps: number;
   /** The lower commission for a seller's exclusive customer; null: none in this Market. */
   readonly exclusiveRule: ExclusiveCommissionRule | null;
+  /** How many days before the bank's date a seller's own dispute deadline falls (AU 3). */
+  readonly disputeLeadDays: number;
 }
 
 export interface CommissionPolicy {

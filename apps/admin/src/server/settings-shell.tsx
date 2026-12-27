@@ -9,7 +9,8 @@ import type { AdminSession } from './session.ts';
 /**
  * The shell of every page under /settings/*: the admin shell with the sidebar's Settings item
  * active, the breadcrumb Settings / Group / Page, and the way to the other settings pages: a
- * second navigation column (220 px) from 1180 px, a "Back to Settings" link above the heading below it.
+ * second navigation column (220 px) from 1180 px, a link back above the heading below it: to Settings,
+ * or from a nested page to its parent.
  * `linkId` is the page's id in `settingsGroups`.
  */
 export async function SettingsShell({
@@ -28,13 +29,14 @@ export async function SettingsShell({
 }) {
   const t = await getTranslations();
   const found = settingsLink(linkId);
+  const parent = nested ? found?.link : undefined;
   const trail: Crumb[] = [
     { label: t('nav.home'), href: '/' },
     { label: t('nav.settings'), href: '/settings' },
   ];
   if (found !== undefined) {
     trail.push({ label: t(found.group.labelKey) });
-    if (nested) trail.push({ label: t(found.link.labelKey), href: found.link.href });
+    if (parent !== undefined) trail.push({ label: t(parent.labelKey), href: parent.href });
   }
   return (
     <AdminShell
@@ -45,7 +47,14 @@ export async function SettingsShell({
       settingsLinkId={linkId}
     >
       <div className="mb-2 md:hidden">
-        <BackLink href="/settings" label={t('settings.sub.back')} />
+        {parent === undefined ? (
+          <BackLink href="/settings" label={t('settings.sub.back')} />
+        ) : (
+          <BackLink
+            href={parent.href}
+            label={t('settings.sub.back-to', { page: t(parent.labelKey) })}
+          />
+        )}
       </div>
       {children}
     </AdminShell>

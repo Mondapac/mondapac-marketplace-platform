@@ -7,6 +7,8 @@ import { Test } from '@nestjs/testing';
 import type { EventDescription } from '@mondapac/shared-kernel';
 import pino from 'pino';
 import { AppModule } from '../../src/app.module';
+import { PAGE_LANGUAGES } from '../../src/modules/identity/domain/page-language';
+import { SUPPORTED_LANGUAGE_CODES } from '../../src/modules/languages/domain/supported-languages';
 import { CORE_MODULES } from '../../src/modules';
 import { compareWithSnapshot, EventCatalogue } from '../../src/platform/events/event-catalogue';
 import { SubscriptionRegistry } from '../../src/platform/events/event-subscriptions';
@@ -64,6 +66,11 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
     });
   });
 
+  it('names in the mail requests of a visitor exactly the languages of the platform', () => {
+    // identity may not import `languages` (ADR-0018 decision 4), so it lists them itself.
+    expect([...PAGE_LANGUAGES].sort()).toEqual([...SUPPORTED_LANGUAGE_CODES].sort());
+  });
+
   it('seals the catalogue and the job registry once the application has bootstrapped', () => {
     expect(graphs.get('api')!.get(EventCatalogue).sealed).toBe(true);
     expect(() => graphs.get('api')!.get(JobRegistry).register('identity', [])).toThrow(/sealed/);
@@ -119,6 +126,8 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'certification.expired-mail',
       'certification.expiry-warning-mail',
       'certification.issuer-request-mail',
+      // What follows the purge of an abandoned seller application.
+      'certification.purge-seller-certificates',
       'certification.revoked-mail',
       // Phase 5 package 6b: payout holds from identity's seller access.
       // Phase 5 package 6d: payments' transfer events settle the payout they belong to.
@@ -129,6 +138,10 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'commission-payouts.release-cancelled-rewards',
       // Phase 5 package 8b: dispute effects from payments' dispute events.
       'commission-payouts.sync-dispute',
+      // Lawyer 24: the version of the Terms a buyer signs up with, or orders under, is kept.
+      'customers.buyer-terms-order-paid',
+      'customers.buyer-terms-registered',
+      'customers.buyer-terms-signed-up-again',
       // Customers admin email change (Hassan L2): a requested deletion cancels a pending sign-in email change.
       'customers.email-change-on-admin-deletion',
       'customers.email-change-on-deletion',
@@ -174,13 +187,19 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'identity.email-changed-mail',
       // Buyer sign-in phase 1: the sign-in code mail.
       'identity.email-sign-in-code-mail',
+      // Email texts plan PR 1.4: the v2 requests, which name the language of the page.
+      'identity.email-sign-in-code-mail-in-language',
       'identity.existing-account-mail',
+      'identity.existing-account-mail-in-language',
       'identity.invitation-mail',
       'identity.link-mail',
+      'identity.link-mail-in-language',
       'identity.other-sessions-signed-out-mail',
       'identity.password-changed-mail',
       'identity.second-factor-mail',
       'identity.seller-approved-mail',
+      // Sellers design R-7: one more application was allowed.
+      'identity.seller-reapply-allowed-mail',
       'identity.seller-reinstated-mail',
       'identity.seller-rejected-mail',
       // Seller sign-up with an emailed code (ADR-0071 decision 6): the code mail.
@@ -212,6 +231,10 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       // Unanswered orders are not cancelled while their sellers cannot answer.
       'notifications.admin-cancels-held-notice',
       'notifications.admin-certificate-notice',
+      // Commission settings PR 2: a decision about the Market's commission, and its start.
+      'notifications.admin-commission-change-notice',
+      // Connections (ADR-0080): the key of an outside service was changed.
+      'notifications.admin-connection-changed-notice',
       'notifications.admin-delivery-fallback-notice',
       // Guest sign-up PR 0.1: the hourly cap of mailed codes fills up.
       'notifications.admin-email-code-cap-notice',
@@ -235,13 +258,20 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'notifications.admin-seller-file-notice',
       'notifications.admin-seller-refund-limit-notice',
       'notifications.admin-seller-review-alert-notice',
+      // Commission settings PR 3: a decision about one seller's payout terms.
+      'notifications.admin-seller-setting-notice',
       // Slider PR 4.2: a slider on the site that needs attention rings the bell.
       'notifications.admin-slider-alert-notice',
       'notifications.admin-system-request-overdue-notice',
       // Marketing 3.1a2: the daily check found wallet books that disagree.
       'notifications.admin-wallet-books-notice',
+      'notifications.admin-wallet-limit-notice',
       // Panel sound phase 2 (Web Push): the sellers' phones, for a near deadline and a new order.
       'notifications.answer-soon-push',
+      // The email to a customer whose store credit was settled.
+      'notifications.credit-settled-mail',
+      // The lawyer's answer 15: a review hidden until a shop's dispute of it is checked.
+      'notifications.customer-review-disputed-notice',
       'notifications.customer-review-notice',
       'notifications.first-product-live-mail',
       'notifications.item-unavailable-refund-mail',
@@ -253,6 +283,7 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'notifications.order-confirmation-mail',
       'notifications.order-ready-mail',
       'notifications.order-shipped-mail',
+      'notifications.payout-account-reminder-mail',
       // Whose phones stay after a sign-out, a removal or a change of role, password or access.
       'notifications.push-account-disabled',
       'notifications.push-member-removed',
@@ -309,6 +340,9 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'ordering.cancel-carrier-after-refund',
       // Marketing 3.1c: an order store credit pays in full is confirmed.
       'ordering.confirm-credit-order',
+      // Tax 3.1: a paid order gets its invoices.
+      'ordering.plan-adjustment-notes',
+      'ordering.plan-invoices',
       'ordering.record-carrier-progress',
       'ordering.record-delivery-anchor',
       'ordering.record-fallback-over-cap',
@@ -320,6 +354,8 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'pricing.purge-seller-prices',
       // Risk-based Offer approval slice 6: pricing's R4 flag reaches catalog's post-publication list.
       'pricing.refer-offer-for-post-review',
+      // ... and the flags of prices set before the seller's approval, when the Offer is published.
+      'pricing.refer-published-offer',
       'pricing.retire-series-for-removed-offer',
       'pricing.retire-series-for-removed-variant',
       'promotions.cashback-on-delivery',
@@ -410,6 +446,8 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'sellers.application-receipt-mail',
       // Multi-culture package 2 (ADR-0048): a new seller's default "universal" cultures.
       'sellers.apply-signup-cultures',
+      // Seller sign-up journey PR 1.4: the mail that confirms an address of the waiting list.
+      'sellers.area-waiting-confirmation',
       // Seller sign-up journey PR 2.3 (ADR-0071 decision 1.7): a reviewer asked for changes.
       'sellers.changes-requested-mail',
       'sellers.close-decision-approved',
@@ -423,6 +461,10 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'sellers.recheck-cultures-on-certificate-expired',
       'sellers.recheck-cultures-on-certificate-revoked',
       'sellers.recheck-cultures-on-issuer-deactivated',
+      // Tax section PR 1.2: the business register gives another answer than the seller.
+      'sellers.tax-difference-mail',
+      // Lawyer's answer 10: a new version of the Seller terms waits for the seller.
+      'sellers.terms-mail',
       // Footer management phase 1: the published footer's words go to translation.
       // Brands upgrade PR 2.2: sliders, showcases and brand page menus follow a merge and its Undo.
       'storefront.move-brand-references',
@@ -442,6 +484,7 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'storefront.sync-slider-texts',
     ]);
     expect(subscriptions.subscribersOf('ordering.order-paid.v1')).toEqual([
+      'customers.buyer-terms-order-paid',
       'customers.read-model-order-paid',
       'customers.seller-customers-order-paid',
       'customers.timeline-order-paid',
@@ -450,6 +493,7 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'notifications.order-confirmation-mail',
       'notifications.seller-new-order-mail',
       'notifications.seller-order-notice',
+      'ordering.plan-invoices',
       'payments.enqueue-fee-read',
       'promotions.confirm-redemptions',
       'reporting.delivery-cost-paid',
@@ -490,6 +534,7 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'memberships.count-order-on-refund',
       'notifications.item-unavailable-refund-mail',
       'ordering.cancel-carrier-after-refund',
+      'ordering.plan-adjustment-notes',
       'promotions.claw-back-on-refund',
       'reporting.delivery-cost-refunded',
       'reporting.net-revenue-refunded',
@@ -512,6 +557,9 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
     expect(subscriptions.subscribersOf('identity.one-time-link-requested.v1')).toEqual([
       'identity.link-mail',
     ]);
+    expect(subscriptions.subscribersOf('identity.one-time-link-requested.v2')).toEqual([
+      'identity.link-mail-in-language',
+    ]);
     expect(subscriptions.subscribersOf('identity.account-email-change-requested.v1')).toEqual([
       'identity.email-change-requested-mail',
     ]);
@@ -525,11 +573,18 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
     expect(subscriptions.subscribersOf('identity.email-sign-in-code-requested.v1')).toEqual([
       'identity.email-sign-in-code-mail',
     ]);
+    expect(subscriptions.subscribersOf('identity.email-sign-in-code-requested.v2')).toEqual([
+      'identity.email-sign-in-code-mail-in-language',
+    ]);
     expect(subscriptions.subscribersOf('identity.seller-sign-up-code-requested.v1')).toEqual([
       'identity.seller-sign-up-code-mail',
     ]);
     expect(subscriptions.subscribersOf('identity.sign-up-repeated.v1')).toEqual([
+      'customers.buyer-terms-signed-up-again',
       'identity.existing-account-mail',
+    ]);
+    expect(subscriptions.subscribersOf('identity.sign-up-repeated.v2')).toEqual([
+      'identity.existing-account-mail-in-language',
     ]);
     expect(subscriptions.subscribersOf('identity.account-password-changed.v1')).toEqual([
       'identity.password-changed-mail',
@@ -566,6 +621,7 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
     expect(subscriptions.subscribersOf('catalog.offer-published.v1')).toEqual([
       'notifications.first-product-live-mail',
       'notifications.seller-offer-published-notice',
+      'pricing.refer-published-offer',
       'search.index-published-offer',
     ]);
     // The admin pause takes a product and its Offers off the index and back (catalog design 4.1a).
@@ -597,12 +653,16 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
     // ... and a seller that its tax registration closed for buying or opened (tax section PR 0.6).
     expect(subscriptions.subscribersOf('sellers.seller-file-purged.v1')).toEqual([
       'catalog.purge-seller-drafts',
+      'certification.purge-seller-certificates',
       'pricing.purge-seller-prices',
       'sellers.erase-purged-acceptances',
       'sellers.erase-purged-access',
     ]);
     expect(subscriptions.subscribersOf('sellers.buying-gate-changed.v1')).toEqual([
       'search.index-buying-gate-changed',
+    ]);
+    expect(subscriptions.subscribersOf('sellers.tax-registration-differs.v1')).toEqual([
+      'sellers.tax-difference-mail',
     ]);
     expect(subscriptions.subscribersOf('catalog.offer-listing-changed.v1')).toEqual([
       'search.index-listing-changed-offer',
@@ -677,6 +737,9 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'search.index-reinstated-seller',
     ]);
     expect(subscriptions.subscribersOf('identity.seller-access-reapplied.v1')).toEqual([]);
+    expect(subscriptions.subscribersOf('identity.seller-access-reapply-allowed.v1')).toEqual([
+      'identity.seller-reapply-allowed-mail',
+    ]);
     expect(subscriptions.sealed).toBe(true);
   });
 

@@ -110,10 +110,20 @@ unit, so a reverter can keep a counted guard (identity's last Platform Administr
   the value before as a new version with its history and audit row.
 - **commission-payouts** (area money): kind `commission-payouts.commission-rate` (subject = seller
   id, values `{rateBps}`, null = the Market rate) and `commission-payouts.payout-terms` (subject =
-  seller id, values `{terms}`, the override's fields or null). The set and remove routes take
-  `note` (in the body, or the `note` query on DELETE) and answer `request`. A revert restores the
-  rate or the override (as a new version, audited with reason `correction`, the seller's schedule
-  worked out again); terms the Market's bounds no longer allow are `gone`.
+  `<seller id>:<setting>`, values `{setting, number, currency}`, null = the general value; the after
+  also has `startsAt` and the version's `id`). The rate's set and remove routes take `note` (in the
+  body, or the `note` query on DELETE); for payout terms the `reason` of the change is the note. Both
+  answer `request`. A revert restores the rate; a payout term that has not started is cancelled, one
+  that has started gets a new version with the usual waits (domain 4.17). A request from before the
+  dated terms (subject without a setting) is `gone`. In the last two minutes before its start a change can be neither
+  cancelled nor reverted: the reverter answers `starting`, the route `system-requests.change-starting` (409), and the request
+  stays open.
+- **A change that its own module cancels** (`SystemRequestRecorder.closeReview`): the module names the change (`changeId`, the
+  `id` in the stored after) in its own unit. The open request is closed as `withdrawn` when its author cancelled and as
+  `rejected` when somebody else did, and requests it had replaced are free again. The answer false means that nothing was open,
+  so the module decides whether the value that stays needs a request of its own. It opens that one with `kept`
+  (stored as `keptValue` in the after): its author did not make the change, so they cannot withdraw it; a withdrawal
+  would undo what others had approved. Another admin approves it or, by a reject, restores the value before.
 - **wallet** (area money): kind `wallet.market-status` (subject `wallet-settings`, values
   `{status, reason}`). The switch takes `note` and answers `request`. A revert is audited as
   `wallet.market-status.reverted` (with the request id, no step-up of its own); going back to `off`
@@ -468,7 +478,7 @@ is opened, never stored and never in the list or the export.
     viewer holds `identity.admin-account.view` (authorisation port, outside any unit; Hassan L1)
     and the viewer's `ListPlatformRoles` read lists the role (key `identity.platform-role.view`).
   - commission-payouts: `commission-payouts.commission-rate` and `.payout-terms`: one seller (the
-    subject; no read).
+    subject, for a payout term without its setting; no read).
   - Not yet: settings, wallet, shipping, certification and the review policy (no cheap count that
     a reviewer could weigh; a module adds the hook when it has one).
 - **Panel**: an "Impact" card on the detail page, below the note, one line per item ("1 seller",

@@ -26,7 +26,7 @@ export interface RateTable {
   readonly categoryRatesBps: Readonly<Record<string, number>>;
   /** A delivery Mondapac books. */
   readonly deliveryRateBps: number;
-  /** The tax on Mondapac's commission: kept from now on, read from tax section PR 3.4 on. */
+  /** The tax on Mondapac's commission: an order freezes it when Mondapac is registered. */
   readonly commissionRateBps: number;
   /** A line in no category. */
   readonly defaultRateBps: number;
@@ -234,6 +234,6 @@ export function stateOf(
 
 /** The subject of the two-step code of a change to one row at one version (ADR-0073 decision 10.1). */
 export const versionSubject = (version: {
-  readonly id: Id<'TaxStrategy' | 'TaxAdviserAnswer'>;
+  readonly id: Id<'TaxStrategy' | 'TaxAdviserAnswer' | 'TaxOwnRegistration'>;
   readonly version: number;
 }): string => `${version.id}:${version.version}`;

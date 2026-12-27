@@ -1,7 +1,9 @@
 import type { CallContext, Id } from '@mondapac/shared-kernel';
 import type { AcceptSellerDocuments } from '../application/use-cases/accept-seller-documents.use-case';
+import type { AcceptSellerTerms } from '../application/use-cases/accept-seller-terms.use-case';
 import type { AdminSellerAcceptance } from '../application/use-cases/admin-seller-acceptance.use-case';
 import type { EraseSellerAcceptances } from '../application/use-cases/erase-seller-acceptances.use-case';
+import type { SellerTermsAcceptedBy } from '../application/use-cases/seller-terms-accepted-by.use-case';
 import type { ViewSellerDocuments } from '../application/use-cases/view-seller-documents.use-case';
 import type {
   AcceptedVersions,
@@ -15,6 +17,8 @@ export class SellerAcceptanceFacadeImplementation implements SellerAcceptanceFac
     private readonly accept: AcceptSellerDocuments,
     private readonly admin: AdminSellerAcceptance,
     private readonly erase: EraseSellerAcceptances,
+    private readonly acceptTerms: AcceptSellerTerms,
+    private readonly acceptedBy: SellerTermsAcceptedBy,
   ) {}
 
   currentSellerDocuments(context: CallContext) {
@@ -23,6 +27,14 @@ export class SellerAcceptanceFacadeImplementation implements SellerAcceptanceFac
 
   acceptSellerDocuments(context: CallContext, shown: AcceptedVersions) {
     return this.accept.execute(context, shown);
+  }
+
+  acceptSellerTerms(context: CallContext, shown: Pick<AcceptedVersions, 'sellerTerms'>) {
+    return this.acceptTerms.execute(context, shown);
+  }
+
+  sellerTermsAcceptedBy(context: CallContext, sellerIds: readonly Id<'Seller'>[]) {
+    return this.acceptedBy.execute(context, { sellerIds });
   }
 
   sellerAcceptanceOf(

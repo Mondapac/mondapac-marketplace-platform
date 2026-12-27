@@ -65,6 +65,7 @@ export {
   SELLERS_STORE_HOURS_MANAGE,
   SELLERS_STORE_HOURS_VIEW,
   SELLERS_STORE_STATUS_MANAGE,
+  SELLERS_TAX_REGISTRATION_VIEW,
 } from './permissions';
 // The approved-seller-zones contract file (reader interface and token) is deliberately not
 // exported: only certification's application layer imports it by path (dependency-cruiser).
@@ -91,10 +92,12 @@ export { deliverySpans, isWeekKeptBetween, nextWorkingDayEnd } from '../domain/s
 export type { StoreBreakAnswer, StoreScheduleAnswer } from '../domain/store-schedule-answer';
 export {
   MAX_BULK_SELLER_IDS,
+  MAX_SELLING_SPANS_SELLERS,
   SELLERS_FACADE,
   type AllowedProductTypesOf,
   type BuyerPickupAddress,
   type CarrierPickup,
+  type InvoiceIdentity,
   type DraftingEligibility,
   type OfferReviewFlagOf,
   type OfferReviewFlagsOf,
@@ -110,6 +113,7 @@ export {
   type SellersValidationFailed,
   type SellingEligibilityMap,
   type StoreBreaksMap,
+  type SellingSpansMap,
   type StoreSchedulesMap,
 } from './sellers.facade';
 export {
@@ -130,3 +134,10 @@ export {
   type SellerSetupProgress,
   type SellerSetupProgressReader,
 } from './seller-setup-progress.contract';
+// Commission settings PR 2: every approved seller, page by page, for a message to all of them.
+export {
+  APPROVED_SELLERS,
+  MAX_APPROVED_SELLERS_PAGE,
+  type ApprovedSellersPage,
+  type ApprovedSellersReader,
+} from './approved-sellers.contract';

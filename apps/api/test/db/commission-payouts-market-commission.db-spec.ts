@@ -5,6 +5,7 @@ import { Client } from 'pg';
 import { PrismaMarketCommissionRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-market-commission.repository';
 import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
 import { TEST_MARKETS } from '../support/test-config';
+import { holdMarketCommissionTable } from './market-commission-table';
 import {
   createPersistence,
   marketOf,
@@ -31,6 +32,7 @@ interface Version {
   readonly reduction_bps?: number | null;
   readonly floor_bps?: number | null;
   readonly months?: number | null;
+  readonly lead_days?: number | null;
   readonly starts_at?: string | null;
   readonly supersedes_id?: string | null;
   readonly created_at?: string;
@@ -75,6 +77,7 @@ describe.each(TEST_MARKETS)('market commission versions in market %s (database)'
     owner = new Client({ connectionString: ownerTestDatabaseUrl() });
     await sql.connect();
     await owner.connect();
+    await holdMarketCommissionTable(owner);
   });
   beforeEach(clean);
   afterAll(async () => {
@@ -267,6 +270,42 @@ describe.each(TEST_MARKETS)('market commission versions in market %s (database)'
     expect(await codeOf(next(before, over))).toBe(CHECK);
   });
 
+  it('holds the lead days of disputes apart from the rates, from 1 to 14', async () => {
+    const lead = { setting: 'dispute-lead-days', rate_bps: null };
+    const before = await first({ setting: 'dispute-lead-days', lead_days: 3 });
+    for (const over of [
+      { lead_days: null },
+      { lead_days: 0 },
+      { lead_days: 15 },
+      { lead_days: 5, months: 12 },
+      { lead_days: 5, rate_bps: 1500 },
+    ]) {
+      expect(await codeOf(next(before, { ...lead, ...over }))).toBe(CHECK);
+    }
+    await next(before, { ...lead, lead_days: 14 });
+    const general = await first();
+    expect(await codeOf(next(general, { lead_days: 5 }))).toBe(CHECK);
+    const rule = { setting: 'exclusive-customer', lead_days: 5 };
+    expect(await codeOf(insert(rule))).toBe(CHECK);
+
+    const leadDays = async (target: MarketContext) =>
+      db.unitOfWork.run(target, async () => ok(await repository.disputeLeadDays(target)));
+    const stored = await leadDays(market);
+    expect(stored.ok && stored.value).toHaveLength(2);
+    expect(stored.ok && stored.value).toEqual(
+      expect.arrayContaining([
+        { startsAt: null, value: 3 },
+        { startsAt: Temporal.Instant.from(FUTURE), value: 14 },
+      ]),
+    );
+    expect(await leadDays(other)).toEqual(ok([]));
+    // What a checkout reads never touches them.
+    expect(await read(market)).toEqual({
+      generalRate: [{ startsAt: null, value: 1500 }],
+      exclusiveRule: [],
+    });
+  });
+
   it('refuses half a rule for exclusive customers', async () => {
     const half = { setting: 'exclusive-customer', reduction_bps: 5000, months: 12 };
     expect(await codeOf(insert(half))).toBe(CHECK);
@@ -281,7 +320,8 @@ describe.each(TEST_MARKETS)('market commission versions in market %s (database)'
     for (const statement of [
       `UPDATE ${table} SET rate_bps = 1 WHERE id = '${waiting}'`,
       `DELETE FROM ${table} WHERE id = '${waiting}'`,
-      `TRUNCATE ${table}`,
+      // CASCADE: without it the foreign key of the recorded starts refuses first.
+      `TRUNCATE ${table} CASCADE`,
     ]) {
       expect(await codeOf(owner.query(statement))).toBe(REFUSED);
     }

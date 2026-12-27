@@ -7,6 +7,7 @@ import type {
 } from '../contracts/commission-payouts.facade';
 import { CommissionRateCleared, CommissionRateSet } from '../domain/audit';
 import {
+  commissionTaxWords,
   exclusiveRateBps,
   lineCommission,
   exclusiveWindowOpen,
@@ -340,6 +341,7 @@ export async function readCommissionRates(
 }
 
 const MAX_PREVIEW_AMOUNT = 10n ** 12n;
+const MAX_PREVIEW_AMOUNTS = 100;
 
 /**
  * The highest tax rate a preview accepts: the tax module's own limit (`MAX_RATE_BPS` in
@@ -348,22 +350,23 @@ const MAX_PREVIEW_AMOUNT = 10n ** 12n;
 const MAX_TAX_RATE_BPS = 5000;
 
 /**
- * The commission the signed-in seller would pay on an amount. The seller is the session's, never a
+ * The commission the signed-in seller would pay on each amount, and its tax as an order placed now would
+ * freeze it (ADR-0073 decision 7): one reading for all. The seller is the session's, never a
  * request field: a seller sees only its own rate. An acting-as session is refused. Reuses the
  * ledger's own rule (`lineCommission`), so the number is the one the ledger posts for a line of that
  * amount at that tax rate. `taxRateBps` is required: the line's own rate, which the caller looked
  * up on the server (the Offer's tax category under the strategy in force). A preview never falls
  * back to the provisional rate; only the ledger does, for lines placed before rates were frozen.
  */
-export async function ownCommissionOn(
+export async function ownCommissionsOn(
   deps: CommissionPayoutsDependencies,
   context: CallContext,
   input: {
-    readonly amount?: unknown;
+    readonly amounts?: unknown;
     readonly taxInclusive?: unknown;
     readonly taxRateBps?: unknown;
   },
-): Promise<Result<OwnCommissionPreview, RatesFailure>> {
+): Promise<Result<readonly OwnCommissionPreview[], RatesFailure>> {
   const actor = context.actor;
   if (actor.kind !== 'authenticated' || actor.population !== 'seller' || isActingAs(context)) {
     return err({ code: 'access.denied' });
@@ -371,9 +374,11 @@ export async function ownCommissionOn(
   const sellerId = sellerIdOf(actor.sellerId);
   if (sellerId === null) return err({ code: 'access.denied' });
   const fields: { path: string; code: string }[] = [];
-  const amount = input?.amount;
-  if (typeof amount !== 'bigint' || amount < 0n || amount > MAX_PREVIEW_AMOUNT) {
-    fields.push({ path: 'amount', code: 'range' });
+  const amounts: readonly unknown[] = Array.isArray(input?.amounts) ? input.amounts : [];
+  const isAmount = (amount: unknown): amount is bigint =>
+    typeof amount === 'bigint' && amount >= 0n && amount <= MAX_PREVIEW_AMOUNT;
+  if (amounts.length < 1 || amounts.length > MAX_PREVIEW_AMOUNTS || !amounts.every(isAmount)) {
+    fields.push({ path: 'amounts', code: 'range' });
   }
   if (typeof input?.taxInclusive !== 'boolean') fields.push({ path: 'taxInclusive', code: 'type' });
   const taxBps = input?.taxRateBps;
@@ -383,29 +388,42 @@ export async function ownCommissionOn(
     taxBps >= 0 &&
     taxBps <= MAX_TAX_RATE_BPS;
   if (!taxOk) fields.push({ path: 'taxRateBps', code: 'range' });
-  if (fields.length > 0 || typeof amount !== 'bigint' || typeof taxBps !== 'number')
+  if (fields.length > 0 || typeof taxBps !== 'number')
     return err({ code: 'validation.failed', fields });
-  return deps.unitOfWork.run<OwnCommissionPreview, RatesFailure>(
+  // Read before the unit: `tax` opens its own. A fault shows no figure, never one without the tax.
+  const terms = await deps.commissionTax.termsInForce(context);
+  if (terms === 'unavailable') return err({ code: 'commission-payouts.rate-unavailable' });
+  return deps.unitOfWork.run<readonly OwnCommissionPreview[], RatesFailure>(
     context.market,
     async () => {
       const marketRateBps = await generalRateNow(deps, context);
       if (marketRateBps === null) return err({ code: 'commission-payouts.rate-unavailable' });
       const [row] = await deps.rates.findMany(context.market, [sellerId]);
       const rateBps = row?.rateBps ?? marketRateBps;
-      const line = lineCommission({
-        amount,
-        taxInclusive: input.taxInclusive === true,
-        taxBps,
-        rateBps,
-      });
-      return ok({
-        rateBps,
-        source: row === undefined ? 'market' : 'seller',
-        taxRateBps: taxBps,
-        commissionBase: line.base,
-        commission: line.commission,
-        sellerReceives: line.sellerReceives,
-      });
+      return ok(
+        amounts.filter(isAmount).map((amount): OwnCommissionPreview => {
+          const line = lineCommission({
+            amount,
+            taxInclusive: input.taxInclusive === true,
+            taxBps,
+            rateBps,
+          });
+          const { commission, tax } =
+            terms === null
+              ? { commission: line.commission, tax: 0n }
+              : deps.commissionTax.split(terms, line.commission);
+          return {
+            rateBps,
+            source: row === undefined ? 'market' : 'seller',
+            taxRateBps: taxBps,
+            commissionBase: line.base,
+            commission,
+            ...commissionTaxWords(terms),
+            commissionTax: tax,
+            sellerReceives: amount - commission - tax,
+          };
+        }),
+      );
     },
     { readOnly: true },
   );

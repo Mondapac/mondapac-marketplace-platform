@@ -18,6 +18,7 @@ export class PrismaOrderLabelsReader implements OrderLabelsReader {
     market: MarketContext,
     orderIds: readonly Id<'Order'>[],
     sellerOrderIds: readonly Id<'SellerOrder'>[],
+    sellerId?: Id<'Seller'>,
   ): Promise<OrderLabelsAnswer> {
     const { marketId } = market;
     const tx = this.prisma.tx(market);
@@ -32,7 +33,11 @@ export class PrismaOrderLabelsReader implements OrderLabelsReader {
       sellerOrderIds.length === 0
         ? []
         : await tx.orderingSellerOrder.findMany({
-            where: { marketId, id: { in: [...sellerOrderIds] } },
+            where: {
+              marketId,
+              id: { in: [...sellerOrderIds] },
+              ...(sellerId === undefined ? {} : { sellerId }),
+            },
             select: {
               id: true,
               orderId: true,
@@ -65,10 +70,11 @@ export class PrismaOrderLabelsReader implements OrderLabelsReader {
   async orderOf(
     market: MarketContext,
     reference: ParsedOrderReference,
+    sellerId?: Id<'Seller'>,
   ): Promise<Id<'Order'> | null> {
     const { marketId } = market;
     const tx = this.prisma.tx(market);
-    if (reference.position === null) {
+    if (reference.position === null && sellerId === undefined) {
       const order = await tx.orderingOrder.findFirst({
         where: { marketId, reference: reference.code },
         select: { id: true },
@@ -76,7 +82,11 @@ export class PrismaOrderLabelsReader implements OrderLabelsReader {
       return (order?.id ?? null) as Id<'Order'> | null;
     }
     const part = await tx.orderingSellerOrder.findFirst({
-      where: { marketId, ...sellerOrderReferenceWhere(reference) },
+      where: {
+        marketId,
+        ...sellerOrderReferenceWhere(reference),
+        ...(sellerId === undefined ? {} : { sellerId }),
+      },
       select: { orderId: true },
     });
     return (part?.orderId ?? null) as Id<'Order'> | null;

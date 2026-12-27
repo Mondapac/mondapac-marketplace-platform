@@ -283,16 +283,19 @@ describe.each([['AU'], ['ZZ']] as const)('security alerts in market %s', (code) 
     it('opens one alert per event for each-event rules, and a burst rule per Market', async () => {
       event('payments.transfer.alert', { payload: { kind: 'fence-breached' } });
       event('commission-payouts.payout.alert', { payload: { reason: 'zone-missing' } });
+      event('commission-payouts.money-check.alert', {
+        payload: { check: 'refunds', reason: 'difference' },
+      });
       for (let index = 0; index < 3; index += 1) {
         event('payments.payout-change.recorded', { minutesAgo: 10 + index });
       }
       await evaluate();
-      expect(ruleAlerts('money-movement-alert')).toHaveLength(2);
+      expect(ruleAlerts('money-movement-alert')).toHaveLength(3);
       expect(ruleAlerts('payout-account-changes-burst')).toEqual([
         expect.objectContaining({ severity: 's1', keyType: 'market', keyValue: market.marketId }),
       ]);
       await evaluate();
-      expect(ruleAlerts('money-movement-alert')).toHaveLength(2);
+      expect(ruleAlerts('money-movement-alert')).toHaveLength(3);
     });
 
     it('keeps one bulk-reveal alert per admin however many reveals record the event (Hassan L1)', async () => {
@@ -362,7 +365,7 @@ describe.each([['AU'], ['ZZ']] as const)('security alerts in market %s', (code) 
         expect.objectContaining({ to: 'hossein', channel: 'email', market: market.marketId }),
       ]);
       expect(messenger.sent[0]!.message.subject).toBe(
-        '[S1] Security alert: Several seller payout accounts changed within an hour',
+        '[S1] Security alert: Bank details changed on several seller accounts within an hour',
       );
       expect(messenger.sent[0]!.message.text).not.toContain(
         market.marketId === 'AU' ? '203.' : '203.',

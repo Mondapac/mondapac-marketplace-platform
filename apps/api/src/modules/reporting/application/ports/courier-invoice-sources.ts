@@ -14,6 +14,8 @@ export interface CourierInvoiceSource {
   readonly issuedOn: MarketDay;
   /** Its charges in dispute that belong to no known delivery; none once settled or voided. */
   readonly unplaced: { readonly charges: number; readonly amount: Money };
+  /** The whole invoice and the tax in it; a null tax is unknown. Zero once voided. */
+  readonly billed: { readonly amount: Money; readonly tax: Money | null };
 }
 
 /**

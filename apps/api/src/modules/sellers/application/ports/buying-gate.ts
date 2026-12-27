@@ -1,5 +1,5 @@
 import type { CallContext, Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
-import type { BuyingClosedReason, BuyingGateFacts } from '../../domain/buying-gate';
+import type { BuyingGateFacts, BuyingGateReason } from '../../domain/buying-gate';
 
 // The ports of the buying gate (ADR-0073 decision 3; tax section PR 0.6).
 
@@ -42,7 +42,7 @@ export interface UnregisteredSellersTopic {
 
 /** The last state the sweep saw of a seller; a seller without a row is open. */
 export interface BuyingGateState {
-  readonly reason: BuyingClosedReason | null;
+  readonly reason: BuyingGateReason | null;
   readonly version: number;
 }
 

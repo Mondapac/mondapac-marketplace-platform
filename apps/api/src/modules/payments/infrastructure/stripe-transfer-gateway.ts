@@ -1,6 +1,8 @@
 import { err, ok } from '@mondapac/shared-kernel';
 import type { Result } from '@mondapac/shared-kernel';
+import { stripeKeyNow, type StripeKeySource } from '../../../platform/stripe/stripe-keys';
 import type {
+  PlatformBalance,
   StripeTransferGateway,
   TransferCreateAnswer,
   TransferReadFailure,
@@ -47,10 +49,15 @@ const text = (value: unknown): string | null => (typeof value === 'string' ? val
  */
 export class StripeTransferApiGateway implements StripeTransferGateway {
   constructor(
-    private readonly secretKey: string | null,
+    private readonly keySource: StripeKeySource,
     private readonly requestFn: TransferRequestFn = (url, init) => fetch(url, init),
     private readonly timeoutMs: number = STRIPE_TRANSFER_TIMEOUT_MS,
   ) {}
+
+  /** The key that counts now; a saved one can be replaced or taken away at any time. */
+  private get secretKey(): string | null {
+    return stripeKeyNow(this.keySource);
+  }
 
   available(): boolean {
     return this.secretKey !== null;
@@ -153,6 +160,14 @@ export class StripeTransferApiGateway implements StripeTransferGateway {
     return snapshot === null ? err(UNAVAILABLE) : ok(snapshot);
   }
 
+  async readBalance(currency: string): Promise<Result<PlatformBalance, TransferReadFailure>> {
+    if (!CURRENCY.test(currency)) return err(REJECTED);
+    const body = await this.get('/v1/balance');
+    if (!body.ok) return body;
+    const balance = toBalance(body.value, currency.toLowerCase());
+    return balance === null ? err(UNAVAILABLE) : ok(balance);
+  }
+
   private async get(path: string): Promise<Result<unknown, TransferReadFailure>> {
     if (this.secretKey === null) return err(UNAVAILABLE);
     const timeout = new AbortController();
@@ -163,7 +178,10 @@ export class StripeTransferApiGateway implements StripeTransferGateway {
         headers: { Authorization: `Bearer ${this.secretKey}` },
         signal: timeout.signal,
       });
-      if (response.status >= 500 || response.status === 429) return err(UNAVAILABLE);
+      // A key that Stripe no longer takes says nothing about the transfer.
+      if (response.status >= 500 || response.status === 429 || response.status === 401) {
+        return err(UNAVAILABLE);
+      }
       if (response.status >= 400) return err(REJECTED);
       return ok(await response.json());
     } catch {
@@ -182,6 +200,32 @@ async function insufficientBalance(response: { json(): Promise<unknown> }): Prom
   } catch {
     return false;
   }
+}
+
+const minor = (value: unknown): bigint | null =>
+  typeof value === 'number' && Number.isSafeInteger(value) ? BigInt(value) : null;
+
+/**
+ * Stripe's balance object, narrowed to one currency; null when it is not a well-formed test-mode
+ * balance with exactly one entry for the currency in both lists. A transfer without a
+ * `source_type`, as ours, draws on the card funds only, so never more than those are available.
+ */
+function toBalance(body: unknown, currency: string): PlatformBalance | null {
+  if (!isObject(body) || body.object !== 'balance' || body.livemode !== false) return null;
+  const entry = (list: unknown): Record<string, unknown> | null => {
+    if (!Array.isArray(list)) return null;
+    const own = list.filter((item: unknown) => isObject(item) && item.currency === currency);
+    return own.length === 1 ? (own[0] as Record<string, unknown>) : null;
+  };
+  const available = entry(body.available);
+  const pending = entry(body.pending);
+  const amount = minor(available?.amount);
+  const pendingMinor = minor(pending?.amount);
+  if (available === null || amount === null || pendingMinor === null) return null;
+  if (available.source_types === undefined) return { availableMinor: amount, pendingMinor };
+  const card = isObject(available.source_types) ? minor(available.source_types.card) : null;
+  if (card === null) return null;
+  return { availableMinor: card < amount ? card : amount, pendingMinor };
 }
 
 /** Stripe's transfer object, narrowed; null when it is not a well-formed transfer. */

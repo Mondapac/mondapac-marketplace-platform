@@ -4,6 +4,10 @@ import {
   WALLET_WORK_QUEUE_COUNT_READER,
   type WalletWorkQueueCountReader,
 } from './application/ports/work-queue-count.reader';
+import {
+  WALLET_MONEY_CHECK_FACADE,
+  type WalletMoneyCheckFacade,
+} from './contracts/wallet-money-check.facade';
 import { WALLET_WORK_QUEUE_FACADE } from './contracts/wallet-work-queue.facade';
 import { WalletWorkQueueFacadeImplementation } from './presentation/wallet-work-queue.facade';
 import { registerAuditActions } from '../../platform/audit/audit-action-catalogue';
@@ -42,10 +46,28 @@ import {
   type PointsCreditReader,
 } from './application/ports/admin-credit-report.reader';
 import { ADMIN_CREDIT_REPOSITORY } from './application/ports/admin-credit.repository';
+import {
+  CREDIT_SETTLEMENT_REPOSITORY,
+  type CreditSettlementRepository,
+} from './application/ports/credit-settlement.repository';
 import { CREDIT_PEOPLE } from './application/ports/credit-people';
 import { MARKET_SETTING_REPOSITORY } from './application/ports/market-setting.repository';
-import { WALLET_POLICY } from './application/ports/wallet-policy';
+import { WALLET_LIMITS_READER, WALLET_POLICY } from './application/ports/wallet-policy';
+import { WALLET_ADMINS, type WalletAdmins } from './application/ports/wallet-admins';
+import {
+  WALLET_LIMIT_REPOSITORY,
+  type WalletLimitRepository,
+} from './application/ports/wallet-limit.repository';
+import { walletLimitDependencies } from './application/wallet-limits-flow';
+import { AdminWalletLimitsController } from './presentation/wallet-limits.controller';
+import { announceWalletLimitsJob } from './presentation/jobs/announce-wallet-limits.job';
 import { WALLET_REPOSITORY } from './application/ports/wallet.repository';
+import { AnnounceWalletLimits } from './application/use-cases/announce-wallet-limits.use-case';
+import { ApproveWalletLimit } from './application/use-cases/approve-wallet-limit.use-case';
+import { CancelWalletLimit } from './application/use-cases/cancel-wallet-limit.use-case';
+import { ChangeWalletLimit } from './application/use-cases/change-wallet-limit.use-case';
+import { ViewWalletLimitHistory } from './application/use-cases/view-wallet-limit-history.use-case';
+import { ViewWalletLimits } from './application/use-cases/view-wallet-limits.use-case';
 import { ApproveAdminCredit } from './application/use-cases/approve-admin-credit.use-case';
 import { AdminCreditsByIdQuery } from './application/use-cases/admin-credits-by-id.use-case';
 import { PointsCreditsByIdQuery } from './application/use-cases/points-credits-by-id.use-case';
@@ -66,13 +88,23 @@ import { HoldOwnCredit } from './application/use-cases/hold-own-credit.use-case'
 import { OwnCreditMovements } from './application/use-cases/own-credit-movements.use-case';
 import { PointsCreditCostQuery } from './application/use-cases/points-credit-cost.use-case';
 import { OwnPromoCreditSpent } from './application/use-cases/own-promo-credit-spent.use-case';
+import { OwnSpendConfirmLimit } from './application/use-cases/own-spend-confirm-limit.use-case';
 import { OwnSpendableCredit } from './application/use-cases/own-spendable-credit.use-case';
 import { ReleaseOwnCredit } from './application/use-cases/release-own-credit.use-case';
 import { OwnBalanceOf } from './application/use-cases/own-balance-of.use-case';
+import { SettleCredit } from './application/use-cases/settle-credit.use-case';
+import { ApproveSettlement } from './application/use-cases/approve-settlement.use-case';
+import { ExpireSettlements } from './application/use-cases/expire-settlements.use-case';
+import { LastSettledAt } from './application/use-cases/last-settled-at.use-case';
+import { ListWaitingSettlements } from './application/use-cases/list-waiting-settlements.use-case';
+import { RejectSettlement } from './application/use-cases/reject-settlement.use-case';
+import { SettledCreditOf } from './application/use-cases/settled-credit-of.use-case';
+import type { WaitingSettlementsDependencies } from './application/waiting-settlements-flow';
 import { IssueAdminCredit } from './application/use-cases/issue-admin-credit.use-case';
 import { ListAdminCreditRequests } from './application/use-cases/list-admin-credit-requests.use-case';
 import { PlaceHold } from './application/use-cases/place-hold.use-case';
 import { RejectAdminCredit } from './application/use-cases/reject-admin-credit.use-case';
+import { CompareWalletBooks } from './application/use-cases/compare-books.use-case';
 import { ReconcileWallet } from './application/use-cases/reconcile-wallet.use-case';
 import { ReleaseHold } from './application/use-cases/release-hold.use-case';
 import { ReturnCredit } from './application/use-cases/return-credit.use-case';
@@ -91,17 +123,21 @@ import {
   WALLET_FACADE,
   WALLET_PERMISSIONS,
   WALLET_REPORTING_FACADE,
+  WALLET_SETTLEMENT_FACADE,
   WALLET_STEP_UP_ACTIONS,
 } from './contracts';
 import { WALLET_EVENTS } from './domain/events';
 import { IdentityCreditPeople } from './infrastructure/identity-credit-people';
 import { walletProviders } from './infrastructure/wallet-providers';
 import { expireAdminCreditRequestsJob } from './presentation/jobs/expire-admin-credit-requests.job';
+import { expireSettlementsJob } from './presentation/jobs/expire-settlements.job';
 import { expireWalletCreditJob } from './presentation/jobs/expire-wallet-credit.job';
 import { reconcileWalletJob } from './presentation/jobs/reconcile-wallet.job';
+import { AdminSettleCreditController } from './presentation/settle-credit.controller';
 import { AdminWalletCreditController } from './presentation/admin-credit.controller';
 import { AdminWalletController, CustomerWalletController } from './presentation/wallet.controller';
 import { WalletFacadeImplementation } from './presentation/wallet.facade';
+import { WalletSettlementFacadeImplementation } from './presentation/wallet-settlement.facade';
 import { WalletReportingFacadeImplementation } from './presentation/wallet-reporting.facade';
 import { createSystemChangeRegistrar, SYSTEM_REQUEST_RECORDER } from '../system-requests';
 import { WALLET_REVIEW_AREA, WALLET_STATUS_SUBJECT_KIND } from './application/wallet-review';
@@ -116,6 +152,7 @@ const PORTS: readonly [keyof AdminCreditDependencies, InjectionToken][] = [
   ['wallet', WALLET_REPOSITORY],
   ['settings', MARKET_SETTING_REPOSITORY],
   ['policy', WALLET_POLICY],
+  ['limits', WALLET_LIMITS_READER],
   ['audit', AUDIT_WRITER],
   ['ids', ID_GENERATOR],
   ['clock', CLOCK],
@@ -196,7 +233,13 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
  */
 @Module({
   imports: [IdentityModule, ListsModule],
-  controllers: [AdminWalletController, AdminWalletCreditController, CustomerWalletController],
+  controllers: [
+    AdminWalletController,
+    AdminWalletCreditController,
+    AdminSettleCreditController,
+    AdminWalletLimitsController,
+    CustomerWalletController,
+  ],
   providers: [
     PersistenceModule.auditWriterFor('wallet'),
     PersistenceModule.auditTrailReaderFor('wallet'),
@@ -230,6 +273,7 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
       HoldOwnCredit,
       ReleaseOwnCredit,
       OwnSpendableCredit,
+      OwnSpendConfirmLimit,
       CaptureHold,
       ReleaseHold,
       ReturnCredit,
@@ -240,6 +284,7 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
       AdminCustomersWithCreditOf,
       ExpireWalletCredit,
       ReconcileWallet,
+      CompareWalletBooks,
       ViewMyWallet,
       ViewMyHistory,
       ViewWalletSettings,
@@ -248,13 +293,102 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
       IssueAdminCredit,
       ApproveAdminCredit,
       RejectAdminCredit,
-      ViewCustomerWallet,
       ViewCustomerHistory,
       ExpireAdminCreditRequests,
     ].map((type) => useCaseProvider(type as UseCaseClass<unknown>)),
     ...[ListAdminCreditRequests, ExportAdminCreditRequests].map((type) =>
       creditListUseCaseProvider(type as CreditListUseCaseClass<unknown>),
     ),
+    // The wallet's numbers as admin settings (commission, payouts and money settings, PR 6).
+    ...[
+      ViewWalletLimits,
+      ViewWalletLimitHistory,
+      ChangeWalletLimit,
+      ApproveWalletLimit,
+      CancelWalletLimit,
+    ].map((type): FactoryProvider => ({
+      provide: type,
+      inject: [
+        USE_CASE_GATE,
+        WALLET_LIMIT_REPOSITORY,
+        WALLET_ADMINS,
+        ...PORTS.map(([, token]) => token),
+      ],
+      useFactory: (
+        gate: UseCaseGate,
+        repository: WalletLimitRepository,
+        admins: WalletAdmins,
+        ...values: unknown[]
+      ) =>
+        new type(
+          gate,
+          walletLimitDependencies({
+            ...dependenciesOf(values),
+            repository,
+            namesOf: (context, ids) => admins.namesOf(context, ids),
+            settledAdmins: (context) => admins.settled(context),
+          }),
+        ),
+    })),
+    {
+      provide: AnnounceWalletLimits,
+      inject: [USE_CASE_GATE, WALLET_LIMIT_REPOSITORY, ...PORTS.map(([, token]) => token)],
+      useFactory: (gate: UseCaseGate, repository: WalletLimitRepository, ...values: unknown[]) =>
+        new AnnounceWalletLimits(gate, { ...dependenciesOf(values), repository }),
+    },
+    ...[
+      SettleCredit,
+      ApproveSettlement,
+      RejectSettlement,
+      ExpireSettlements,
+      ViewCustomerWallet,
+    ].map((type): FactoryProvider => ({
+      provide: type,
+      inject: [USE_CASE_GATE, CREDIT_SETTLEMENT_REPOSITORY, ...PORTS.map(([, token]) => token)],
+      useFactory: (
+        gate: UseCaseGate,
+        settlements: CreditSettlementRepository,
+        ...values: unknown[]
+      ) => new type(gate, { ...dependenciesOf(values), settlements }),
+    })),
+    {
+      provide: ListWaitingSettlements,
+      inject: [
+        USE_CASE_GATE,
+        UNIT_OF_WORK,
+        CREDIT_SETTLEMENT_REPOSITORY,
+        CREDIT_PEOPLE,
+        CreditApproveProbe,
+        CLOCK,
+      ],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: UnitOfWork,
+        settlements: CreditSettlementRepository,
+        people: WaitingSettlementsDependencies['people'],
+        approve: CreditApproveProbe,
+        clock: WaitingSettlementsDependencies['clock'],
+      ) => {
+        const [approveKey] = CREDIT_ROW_KEYS;
+        const probes = { [approveKey]: approve };
+        return new ListWaitingSettlements(gate, { unitOfWork, settlements, people, probes, clock });
+      },
+    },
+    ...[SettledCreditOf, LastSettledAt].map((type): FactoryProvider => ({
+      provide: type,
+      inject: [USE_CASE_GATE, UNIT_OF_WORK, CREDIT_SETTLEMENT_REPOSITORY],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: UnitOfWork,
+        settlements: CreditSettlementRepository,
+      ) => new type(gate, { unitOfWork, settlements }),
+    })),
+    {
+      provide: WALLET_SETTLEMENT_FACADE,
+      inject: [SettledCreditOf, LastSettledAt],
+      useFactory: (settled: SettledCreditOf, last: LastSettledAt) =>
+        new WalletSettlementFacadeImplementation(settled, last),
+    },
     {
       provide: CreditApproveProbe,
       inject: [USE_CASE_GATE],
@@ -279,6 +413,7 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
         OwnSpendableCredit,
         OwnCreditMovements,
         OwnPromoCreditSpent,
+        OwnSpendConfirmLimit,
       ],
       useFactory: (
         grant: GrantCredit,
@@ -297,6 +432,7 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
         ownSpendable: OwnSpendableCredit,
         movements: OwnCreditMovements,
         promoSpent: OwnPromoCreditSpent,
+        confirmLimit: OwnSpendConfirmLimit,
       ) =>
         new WalletFacadeImplementation(
           grant,
@@ -315,6 +451,7 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
           ownSpendable,
           movements,
           promoSpent,
+          confirmLimit,
         ),
     },
     // Marketing plan PR 3.9: what the Rewards page says of the buyer's own credit.
@@ -373,15 +510,25 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
     },
     registerJobsFrom(
       'wallet',
-      [ExpireWalletCredit, ExpireAdminCreditRequests, ReconcileWallet],
+      [
+        ExpireWalletCredit,
+        ExpireAdminCreditRequests,
+        ExpireSettlements,
+        ReconcileWallet,
+        AnnounceWalletLimits,
+      ],
       (
         expire: ExpireWalletCredit,
         expireRequests: ExpireAdminCreditRequests,
+        expireSettlements: ExpireSettlements,
         reconcile: ReconcileWallet,
+        announce: AnnounceWalletLimits,
       ) => [
         expireWalletCreditJob(expire),
         expireAdminCreditRequestsJob(expireRequests),
+        expireSettlementsJob(expireSettlements),
         reconcileWalletJob(reconcile),
+        announceWalletLimitsJob(announce),
       ],
     ),
     {
@@ -390,12 +537,26 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
       useFactory: (gate: UseCaseGate, unitOfWork: UnitOfWork, counts: WalletWorkQueueCountReader) =>
         new CountCreditRequests(gate, { unitOfWork, counts }),
     },
+    // Accounting 1.4: commission-payouts' nightly money checks read the credit books here.
+    {
+      provide: WALLET_MONEY_CHECK_FACADE,
+      inject: [CompareWalletBooks],
+      useFactory: (compare: CompareWalletBooks): WalletMoneyCheckFacade => ({
+        compareBooks: (context, request) => compare.execute(context, request),
+      }),
+    },
     {
       provide: WALLET_WORK_QUEUE_FACADE,
       inject: [CountCreditRequests],
       useFactory: (count: CountCreditRequests) => new WalletWorkQueueFacadeImplementation(count),
     },
   ],
-  exports: [WALLET_WORK_QUEUE_FACADE, WALLET_FACADE, WALLET_REPORTING_FACADE],
+  exports: [
+    WALLET_MONEY_CHECK_FACADE,
+    WALLET_WORK_QUEUE_FACADE,
+    WALLET_FACADE,
+    WALLET_REPORTING_FACADE,
+    WALLET_SETTLEMENT_FACADE,
+  ],
 })
 export class WalletModule {}

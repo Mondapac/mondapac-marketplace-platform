@@ -20,7 +20,7 @@ import {
   isPopupPreviewPath,
   popupPreviewLanguage,
 } from './src/popup/preview-path.ts';
-import { mapIsOn } from './src/delivery/map-config.ts';
+import { readMapConfigWith } from './src/delivery/map-key-source.ts';
 import { ONE_TAP_HEADER, mayMarkDocument } from './src/one-tap/document-mark.ts';
 import { readOneTapClientIdWith } from './src/one-tap/one-tap-source.ts';
 import { NOINDEX_HEADER, indexingOnFor } from './src/seo/indexing.ts';
@@ -144,10 +144,11 @@ export async function proxy(request?: NextRequest): Promise<NextResponse> {
   if (request && isPagePreviewPath(request.nextUrl.pathname)) return pagePreviewResponse(request);
   // The popup preview (popup upgrade PR 2.3) is framed, cached and indexed like the page preview.
   if (request && isPopupPreviewPath(request.nextUrl.pathname)) return pagePreviewResponse(request);
-  const [missing, preview, oneTap] = await Promise.all([
+  const [missing, preview, oneTap, map] = await Promise.all([
     request ? missingRoute(request) : null,
     previewState(request),
     oneTapFor(request),
+    hasMap(request),
   ]);
   const response = pageResponse(
     request,
@@ -156,6 +157,7 @@ export async function proxy(request?: NextRequest): Promise<NextResponse> {
     preview !== 'none' || (await otherLanguagePublished(request)),
     // A 404 page and a staff preview are no pages to log in from.
     missing === null && preview === 'none' ? oneTap : null,
+    map,
   );
   if (preview !== 'none') {
     // A staff preview (ADR-0057 decision 10): never cached anywhere, and no address leaves with a
@@ -195,6 +197,13 @@ async function oneTapFor(request?: NextRequest): Promise<string | null> {
   // A prefetch by the router is no document, and costs no read.
   if (isRouterPrefetch(request)) return null;
   return readOneTapClientIdWith(storefrontApiConfig(), request.headers);
+}
+
+/** Whether the page asked for may reach Mapbox: only while its Deliver to map has a token. */
+async function hasMap(request?: NextRequest): Promise<boolean> {
+  // A prefetch by the router is no document, and costs no read.
+  if (!request || !policyPath(request.nextUrl.pathname) || isRouterPrefetch(request)) return false;
+  return (await readMapConfigWith(storefrontApiConfig(), request.headers)) !== null;
 }
 
 type PreviewState = 'none' | { readonly kind: 'live' | 'gone'; readonly name: string };
@@ -264,13 +273,13 @@ async function missingRoute(request: NextRequest): Promise<string | null> {
  * request's Market's admin origin show the page in a frame; the answer is never
  * cached, never indexed and sends no Referer, so the token in its address goes nowhere else.
  */
-function pagePreviewResponse(request: NextRequest): NextResponse {
+async function pagePreviewResponse(request: NextRequest): Promise<NextResponse> {
   const policy = storefrontCsp(
     makeNonce(),
     process.env.NODE_ENV === 'development',
     imageOrigin(),
     false,
-    mapIsOn(),
+    await hasMap(request),
     // The blog post preview opens in a tab of its own (blog upgrade PR 4.5): never in a frame.
     request.nextUrl.pathname.startsWith(BLOG_PREVIEW_PATH)
       ? null
@@ -299,6 +308,7 @@ function pageResponse(
   missing: string | null = null,
   multilingual = false,
   oneTap: string | null = null,
+  map = false,
 ): NextResponse {
   let response: NextResponse;
   if (request && policyPath(request.nextUrl.pathname)) {
@@ -307,7 +317,7 @@ function pageResponse(
       process.env.NODE_ENV === 'development',
       imageOrigin(),
       analyticsIdOf(site, request.headers.get('host')) !== null,
-      mapIsOn(),
+      map,
       null,
       oneTap !== null,
     );

@@ -24,6 +24,7 @@ const SELECTED = {
   state: true,
   stateChangedAt: true,
   reapplyCount: true,
+  extraReapply: true,
   registeredAt: true,
   erasedAt: true,
   version: true,
@@ -37,6 +38,7 @@ interface SellerAccessRow {
   readonly state: string;
   readonly stateChangedAt: Date;
   readonly reapplyCount: number;
+  readonly extraReapply: boolean;
   readonly registeredAt: Date | null;
   readonly erasedAt: Date | null;
   readonly version: number;
@@ -57,6 +59,7 @@ function restore(row: SellerAccessRow): SellerAccess {
     state: row.state as SellerAccessStateCode,
     stateChangedAt: toInstant(row.stateChangedAt),
     reapplyCount: row.reapplyCount,
+    extraReapply: row.extraReapply,
     registeredAt: row.registeredAt === null ? null : toInstant(row.registeredAt),
     erasedAt: row.erasedAt === null ? null : toInstant(row.erasedAt),
     version: row.version,
@@ -138,6 +141,7 @@ export class PrismaSellerAccessRepository implements SellerAccessRepository {
         state: state.state,
         stateChangedAt: toDate(state.stateChangedAt),
         reapplyCount: state.reapplyCount,
+        extraReapply: state.extraReapply ?? false,
         registeredAt: state.registeredAt === null ? null : toDate(state.registeredAt),
         version: state.version,
         createdAt: toDate(state.createdAt),
@@ -167,6 +171,7 @@ export class PrismaSellerAccessRepository implements SellerAccessRepository {
         state: state.state,
         stateChangedAt: toDate(state.stateChangedAt),
         reapplyCount: state.reapplyCount,
+        extraReapply: state.extraReapply ?? false,
         registeredAt: state.registeredAt === null ? null : toDate(state.registeredAt),
         version: state.version,
       },

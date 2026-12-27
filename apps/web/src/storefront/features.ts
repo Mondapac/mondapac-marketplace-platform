@@ -16,12 +16,6 @@ export const SELLER_RATINGS_SHOWN = true;
 export const TOP_RATED_SORT_SHOWN = false;
 
 /**
- * The order page's "Tax invoice (PDF)" button. Off: it shows only when tax invoices are switched on
- * (tax stage 4 ships switched off), and that is not decided for buyers (handoffs/account.md).
- */
-export const TAX_INVOICE_SHOWN = false;
-
-/**
  * Log in or create an account with Google or Facebook (buyer sign-in phase 1, PR 3; john chose Google only on
  * 3 Dec). On: live, the button still shows only when the Market's providers read names Google,
  * which needs john's Google Cloud client (GOOGLE_SIGN_IN_CLIENT_ID and _SECRET) and the Market's

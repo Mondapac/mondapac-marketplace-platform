@@ -62,8 +62,9 @@ export class ServiceAreaSwitchesController {
     summary: 'The service areas with their switches and counts (admin)',
     description:
       'Every area of the Market that is not archived, as the store holds it now: both switches, ' +
-      'its version, postcode entries, how many postcodes and sellers it holds, and whether the ' +
-      'caller holds sellers.service-area.manage. Needs sellers.seller.view.',
+      'its version, postcode entries, how many postcodes and sellers it holds, how many people are ' +
+      'on the waiting list of closed areas (numbers only), and whether the caller holds ' +
+      'sellers.service-area.manage. Needs sellers.seller.view.',
   })
   @ApiOkResponse({ type: ServiceAreaSwitchesBody })
   @ApiUnauthorizedResponse({ type: SellersErrorBody, description: 'session.invalid' })
@@ -81,6 +82,10 @@ export class ServiceAreaSwitchesController {
       regions: [...result.value.regions],
       fleets: result.value.fleets.map((fleet) => ({ ...fleet })),
       areas: result.value.areas.map((area) => ({ ...area, postcodes: [...area.postcodes] })),
+      waitingOutside: {
+        count: result.value.waitingOutside.count,
+        postcodes: result.value.waitingOutside.postcodes.map((row) => ({ ...row })),
+      },
     };
   }
 

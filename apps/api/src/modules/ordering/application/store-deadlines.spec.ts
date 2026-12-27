@@ -26,6 +26,7 @@ import {
   FakeShipToCipher,
   FakeStoreSchedules,
   FakeTax,
+  FakePlatformDiscountTax,
   FakeTaxCategories,
   MemoryOrders,
   MemoryPickupCodes,
@@ -35,6 +36,7 @@ import {
 } from '../../../../test/support/ordering-fakes';
 import {
   testAcceptance,
+  testPaymentWindow,
   testPickupDays,
   testAreas,
   TEST_ACCEPTANCE_RULES,
@@ -125,7 +127,13 @@ class Rules extends ConfigOrderingPolicy {
   unreadable = false;
   refundsOn = false;
   constructor(private readonly changes: Partial<AcceptanceRules>) {
-    super(markets, new FixedServiceAreaReader(testAreas), testAcceptance, testPickupDays(markets));
+    super(
+      markets,
+      new FixedServiceAreaReader(testAreas),
+      testAcceptance,
+      testPickupDays(markets),
+      testPaymentWindow,
+    );
   }
   override refundsEnabled(market: MarketContext) {
     return this.refundsOn || super.refundsEnabled(market);
@@ -225,6 +233,7 @@ describe.each(TEST_MARKETS)('deadlines by the store hours in market %s', (code) 
       commissionRewards: new FakeCommissionRewards(),
       tax: new FakeTax(),
       taxCategories: new FakeTaxCategories(code === 'AU' ? 'taxable' : 'zz_standard'),
+      platformDiscountTax: new FakePlatformDiscountTax(),
       products: new FakeOrderProducts(),
       promotions: new FakePromotions(),
       orderSources: new FakeOrderSources(),

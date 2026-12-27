@@ -331,6 +331,14 @@ export class PrismaPageRepository implements PageRepository {
     return this.findInState(market, pageId, 'published');
   }
 
+  async findPublishedAt(market: MarketContext, pageId: Id<'StorefrontPage'>, at: Temporal.Instant) {
+    const row = await this.prisma.tx(market).storefrontPageVersion.findFirst({
+      where: { marketId: market.marketId, pageId, publishedAt: { lte: toDate(at) } },
+      orderBy: [{ publishedAt: 'desc' }, { versionNo: 'desc' }],
+    });
+    return row === null ? null : toVersion(row);
+  }
+
   private async findInState(
     market: MarketContext,
     pageId: Id<'StorefrontPage'>,

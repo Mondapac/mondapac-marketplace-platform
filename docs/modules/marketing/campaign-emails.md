@@ -9,7 +9,7 @@ Market config `marketing.campaignEmails.mode` is `off`, so drafts can be written
 - Customers who agree **now** to the email's kind, `offers` or `news` (`legal`), narrowed by one
   customer group if the email has one (`customers`). The consent is asked again for each customer
   right before their mail.
-- Every mail goes through `sendMarketingMail`: at most two marketing mails in seven days, none in
+- Every mail goes through `sendMarketingMail`: the most marketing messages of the rule in force, none in
   quiet hours, only from a named sender (docs/modules/notifications/marketing-mail-limits.md).
 - `holdOutBps` of them (AU 5 %) get nothing, chosen by a hash of the email and the account, so the
   same customers in every run. They are there to compare with later.

@@ -35,6 +35,12 @@ export class LateBoundAccountDeletionPeers implements AccountDeletionPeers {
     adminBalanceOf: (context: CallContext, accountId: Id<'Account'>) =>
       this.#bound === null ? UNAVAILABLE() : this.#bound.wallet.adminBalanceOf(context, accountId),
   };
+  readonly settlement = {
+    lastSettledAt: (context: CallContext, accountId: Id<'Account'>) =>
+      this.#bound === null
+        ? UNAVAILABLE()
+        : this.#bound.settlement.lastSettledAt(context, accountId),
+  };
   readonly identity = {
     endOtherCustomerSessions: (context: CallContext) =>
       this.#bound === null ? UNAVAILABLE() : this.#bound.identity.endOtherCustomerSessions(context),

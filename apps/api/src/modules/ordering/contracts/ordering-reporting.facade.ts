@@ -49,7 +49,7 @@ export interface ReportLine {
   readonly goods: ReportAmount;
   /** The tax rate frozen on the line; null when it was placed before tax was recorded (`tax` is 0). */
   readonly taxRateBps: number | null;
-  /** The platform's share of the discount: what the seller was paid above `goods`. The tax is on it too. */
+  /** What the platform paid of the discount, where that counts as part of the seller's taxed sale; else 0. */
   readonly platformDiscount: bigint;
 }
 
@@ -68,6 +68,16 @@ export interface SellerOrderReportFacts {
   readonly lines: readonly ReportLine[];
   /** The delivery the buyer paid, after its discount, with its tax. */
   readonly shipping: ReportAmount;
+  /**
+   * Whether the tax of that delivery was saved on the order. False: the buyer paid a delivery whose
+   * tax nobody knows, and `shipping.tax` is 0 only because of that.
+   */
+  readonly shippingTaxRecorded: boolean;
+  /**
+   * Whether Mondapac itself was registered for the Market's indirect tax when the order was placed,
+   * frozen then (ADR-0073 decision 6.4). Null is unknown, never "not registered".
+   */
+  readonly platformRegistered: boolean | null;
   readonly paidAt: Temporal.Instant | null;
   readonly cancelledAt: Temporal.Instant | null;
   readonly shippedAt: Temporal.Instant | null;
@@ -103,7 +113,7 @@ export interface RefundReportLine {
   readonly goods: ReportAmount;
   /** The tax rate frozen on the order line. */
   readonly taxRateBps: number;
-  /** The platform's share of the discount on these units: what the seller was paid above `goods`. */
+  /** As on {@link ReportLine}, for these units. */
   readonly platformDiscount: bigint;
 }
 

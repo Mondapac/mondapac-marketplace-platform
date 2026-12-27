@@ -53,7 +53,8 @@ export const ADMIN_QUEUES: readonly AdminQueue[] = [
   {
     key: 'commission-payouts.disputes-due',
     requires: 'commission-payouts.dispute.view',
-    href: '/disputes?view=needs-response',
+    // The deadline filter counts the same cases: due within 24 hours or past due.
+    href: '/disputes?view=needs-response&due=next-24-hours',
     signal: 'deadline',
   },
   {
@@ -93,6 +94,13 @@ export const ADMIN_QUEUES: readonly AdminQueue[] = [
     key: 'commission-payouts.failed-payouts',
     requires: 'commission-payouts.payout.view',
     href: '/payouts?status=failed',
+    signal: 'age',
+  },
+  {
+    // What the nightly money checks found and nobody has closed yet.
+    key: 'commission-payouts.money-differences',
+    requires: 'commission-payouts.money-check.view',
+    href: '/money-checks',
     signal: 'age',
   },
   {
@@ -162,14 +170,20 @@ export const ADMIN_QUEUES: readonly AdminQueue[] = [
   {
     key: 'payments.restricted-accounts',
     requires: 'payments.connected-account.view',
-    href: '/payout-accounts',
+    href: '/payout-accounts?status=restricted',
     signal: 'age',
   },
   {
     key: 'commission-payouts.payout-holds',
     requires: 'commission-payouts.settlement.view',
-    href: null,
+    href: '/held-money?view=held',
     signal: 'age',
+  },
+  {
+    key: 'reviews.disputed',
+    requires: 'reviews.moderation.queue',
+    href: '/reviews/moderation?view=held&reportReason=illness-disputed',
+    signal: 'deadline',
   },
   {
     key: 'reviews.held',
@@ -187,6 +201,13 @@ export const ADMIN_QUEUES: readonly AdminQueue[] = [
     key: 'sellers.health-queue',
     requires: 'sellers.seller.view',
     href: '/sellers/needs-a-look',
+    signal: 'age',
+  },
+  {
+    // Tax section PR 1.2: the business register gives another answer than the seller.
+    key: 'sellers.tax-checks',
+    requires: 'sellers.tax-registration.view',
+    href: '/sellers?taxCheck=open',
     signal: 'age',
   },
   {

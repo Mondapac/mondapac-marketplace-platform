@@ -4,7 +4,7 @@ import type { MarketId } from '@mondapac/shared-kernel';
 import { FixedClock } from '@mondapac/shared-kernel/testing';
 import { testInHouseRoute, testRoute } from '../../../../test/support/ai-routes';
 import type { AppConfig } from '../../config/app-config';
-import { ModelGateway } from '../model-gateway';
+import { serverModelGateway } from '../../../../test/support/server-connections';
 import type { ModelCredentials, ModelProvider } from '../model-provider';
 import {
   HEALTH_CHECK_TIMEOUT_MS,
@@ -43,7 +43,7 @@ const no = () => Promise.resolve(false);
 
 function healthOf(provider: ModelProvider, config = configOf({ AU: KEY, ZZ: KEY })) {
   const clock = new FixedClock(Temporal.Instant.from('2026-11-27T04:00:00Z'));
-  const health = new InHouseHealth(new ModelGateway(config, provider), clock);
+  const health = new InHouseHealth(serverModelGateway(config, provider), clock);
   return { clock, health };
 }
 

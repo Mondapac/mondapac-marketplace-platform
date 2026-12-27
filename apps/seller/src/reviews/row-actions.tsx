@@ -23,6 +23,11 @@ import {
 } from './types.ts';
 
 type Step = 'reply' | 'edit' | 'report';
+/** `hidden`: the review waits out of sight until a person has checked it. Absent from an older API. */
+interface ReportAnswer {
+  readonly reported: true;
+  readonly hidden?: boolean;
+}
 interface Pending {
   readonly step: Step;
   readonly row: SellerReviewRow;
@@ -73,7 +78,7 @@ export function useReviewRowActions(
     const id = current.row.id;
     const result =
       current.step === 'report'
-        ? await callApi<{ reported: true }>(
+        ? await callApi<ReportAnswer>(
             'POST',
             `reviews/seller/${id}/report`,
             { reasonCode: reason },
@@ -93,7 +98,11 @@ export function useReviewRowActions(
       toast.success(
         t(
           current.step === 'report'
-            ? 'report.sent'
+            ? 'hidden' in result.body && result.body.hidden
+              ? 'report.sent-hidden'
+              : reason === 'illness-disputed'
+                ? 'report.sent-visible'
+                : 'report.sent'
             : current.step === 'edit'
               ? 'reply.saved-edit'
               : 'reply.saved',
@@ -222,6 +231,10 @@ export function useReviewRowActions(
                 label: t(`report.reason.${id}`),
               }))}
             />
+            {/* Always there, so that a screen reader announces the note when the reason brings it. */}
+            <p role="status" className="text-sm text-fg-muted empty:sr-only">
+              {reason === 'illness-disputed' ? t('report.illness-note') : null}
+            </p>
           </div>
         }
         rowName={name}

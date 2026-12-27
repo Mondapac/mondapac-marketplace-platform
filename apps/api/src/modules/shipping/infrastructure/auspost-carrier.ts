@@ -1,4 +1,5 @@
 import { err, minorUnitExponent, ok } from '@mondapac/shared-kernel';
+import { FLEET_ORDER_VALUE_HARD_MAX } from '../domain/delivery-limits';
 import type { Clock, MarketContext, Money, Result } from '@mondapac/shared-kernel';
 import type {
   CarrierBookingAnswer,
@@ -14,8 +15,8 @@ import type {
   FleetDeliveryStatus,
 } from '../application/ports/carrier-gateway';
 import type { AusPostConfig, ConfigAusPostPolicy } from './config-auspost-policy';
+import { AUSPOST_API_URLS } from '../../../platform/couriers/courier-apis';
 import {
-  AUSPOST_API_URLS,
   type AusPostCallFailure,
   type AusPostEndpoint,
   type AusPostHttpClient,
@@ -378,7 +379,8 @@ export class AusPostCarrier implements CarrierGateway {
       parcel.itemCount <= limits.maxItems &&
       // A value in another currency cannot be compared: refuse rather than guess.
       parcel.declaredValue.currency === currency &&
-      parcel.declaredValue.amount <= BigInt(limits.maxOrderValueMinor)
+      // The limit an admin sets is checked by the router; this is the hard one.
+      parcel.declaredValue.amount <= FLEET_ORDER_VALUE_HARD_MAX.auspost
     );
   }
 

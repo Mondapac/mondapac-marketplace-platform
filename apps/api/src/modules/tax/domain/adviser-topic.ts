@@ -9,9 +9,11 @@ export const ADVISER_TOPICS = [
   'commission',
   'delivery',
   'platform-discounts',
+  'platform-free-delivery',
   'gifts-and-credit',
   'costs',
   'accounting-method',
+  'seller-points',
   // The lawyer's: other modules ask for them through the platform port `LEGAL_TOPIC_GATE`.
   'guest-sign-up-forms',
   'push-marketing',
@@ -21,11 +23,15 @@ export type AdviserTopic = (typeof ADVISER_TOPICS)[number];
 
 /**
  * Topics that open something not settled yet: they stay closed, also when confirmed, until a change takes
- * them off this list. `platform-discounts`: it also opens free delivery that Mondapac pays, and how GST
- * counts on that is not answered (ADR-0073, addendum of 2026-12-26).
+ * them off this list. `platform-free-delivery`: how GST counts on a delivery that Mondapac pays is not
+ * answered, and checkout has no rule for it (ADR-0073, addendum of 2026-12-26, point 6). `seller-points`: the document
+ * a shop gets for the extra points it pays for is not built (ADR-0081). `google-one-tap`: an admin can save another
+ * Google client in Connections, and nothing pins it yet (FE-20261227-connections-one-tap-pinned-client).
  */
 export const TOPICS_ON_HOLD: ReadonlySet<AdviserTopic> = new Set<AdviserTopic>([
-  'platform-discounts',
+  'platform-free-delivery',
+  'seller-points',
+  'google-one-tap',
 ]);
 
 /** Whether a recorded answer on the topic opens it. */

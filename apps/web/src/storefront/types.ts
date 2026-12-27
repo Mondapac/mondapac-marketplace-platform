@@ -1,4 +1,3 @@
-import type { GeoPoint, Place } from '@mondapac/panel-server/mapbox';
 import type { ShowcaseIconKey } from '@mondapac/ui/showcase-icons';
 import type { StoreHoursAnswer } from '../store-hours/store-hours.ts';
 import type { SellerFilters, SellerSort } from '../sellers/sellers-state.ts';
@@ -823,6 +822,8 @@ export interface ProductDetail {
 export interface CartItem {
   readonly name: string;
   readonly sellerId: string;
+  /** Live: the product of the line, for the extra points a shop gives on some of its products. */
+  readonly productId?: string;
   /** The seller's store name, for an item outside the cart's sellers (a saved item). */
   readonly sellerName?: string;
   /** Category code, for the fallback illustration when there is no photo. */
@@ -952,7 +953,8 @@ export type PaymentMethod = 'card';
  * How the Card tile takes a card: Stripe's Payment Element (card numbers go to Stripe only; a
  * test-mode key, `pk_test_`) or, with no key, the sample stand-in that shows no card fields.
  * `paymentMethodConfiguration` is the API's own `pmc_` configuration: Stripe refuses a
- * confirmation token whose Elements options differ from the PaymentIntent it confirms.
+ * confirmation token whose Elements options differ from the PaymentIntent it confirms. The API says
+ * which keys count (its Connections page); this site's environment serves an API that knows none.
  */
 export type CardSetup =
   | {
@@ -965,7 +967,9 @@ export type CardSetup =
        */
       readonly country?: string;
     }
-  | { readonly kind: 'sample' };
+  | { readonly kind: 'sample' }
+  /** Card payment is off now: no card fields, and nothing can be paid by card. */
+  | { readonly kind: 'off' };
 
 /** What Pay sends: the order as the buyer sees it, checked again by the server before a charge. */
 export interface PayRequest {
@@ -1294,7 +1298,23 @@ export type DeliveryAreaAnswer =
   | { readonly kind: 'in' | 'out'; readonly region: string | null }
   | { readonly kind: 'failed' };
 
-export type { GeoPoint, Place };
+/** A point on the map (WGS 84 degrees). */
+export interface GeoPoint {
+  readonly lat: number;
+  readonly lng: number;
+}
+
+/** An address or a suburb the address lookup knows. */
+export interface Place {
+  readonly id: string;
+  /** The street part ("12 Example Street"); empty for a suburb. */
+  readonly street: string;
+  readonly suburb: string;
+  /** The state or region as written in an address ("QLD"). */
+  readonly region: string;
+  readonly postcode: string;
+  readonly point: GeoPoint;
+}
 
 /** The map's extent: the stubbed map draws this box. */
 export interface MapBounds {
@@ -1349,8 +1369,7 @@ export interface DeliveryLocatorSource {
   /** Sample only: the suburbs the stubbed reverse lookup and the map labels use. */
   readonly suburbs: readonly Place[];
   /**
-   * True when the address lookup is live (Mapbox through /api/deliver-to/*, delivery area from
-   * the API); false or absent: the stubbed lookup on the sample places above.
+   * True when the address lookup is live (the API's address search and its delivery area); false or absent: the stubbed lookup on the sample places above.
    */
   readonly live?: boolean;
   /**

@@ -20,6 +20,7 @@ import type { MayProposeCategories } from '../application/use-cases/may-propose-
 import type { AllowedProductTypesSystem } from '../application/use-cases/allowed-product-types-system.use-case';
 import type { AllowedProductTypes } from '../application/use-cases/allowed-product-types.use-case';
 import type { CarrierPickupRead } from '../application/use-cases/carrier-pickup.use-case';
+import type { InvoiceIdentityRead } from '../application/use-cases/invoice-identity.use-case';
 import type { BuyerPickupAddressRead } from '../application/use-cases/buyer-pickup-address.use-case';
 import type { RebookCarrierPickupRead } from '../application/use-cases/rebook-carrier-pickup.use-case';
 import type { OperatingZones } from '../application/use-cases/operating-zones.use-case';
@@ -27,6 +28,8 @@ import type { PickupPostcodes } from '../application/use-cases/pickup-postcodes.
 import type { PickupPostcodesSystem } from '../application/use-cases/pickup-postcodes-system.use-case';
 import type { OperatingZonesSystem } from '../application/use-cases/operating-zones-system.use-case';
 import type { StoreBreaks } from '../application/use-cases/store-breaks.use-case';
+import type { SellingSpansSystem } from '../application/use-cases/selling-spans-system.use-case';
+import type { SellingSpans } from '../application/use-cases/selling-spans.use-case';
 import type { StoreSchedulesSystem } from '../application/use-cases/store-schedules-system.use-case';
 import type { StoreSchedules } from '../application/use-cases/store-schedules.use-case';
 import type { PublishedStoreSellerId } from '../application/use-cases/published-store-seller-id.use-case';
@@ -65,6 +68,7 @@ import type {
   AllowedProductTypesOf,
   BuyerPickupAddress,
   CarrierPickup,
+  InvoiceIdentity,
   OfferReviewFlagsOf,
   ReviewerBusinessDetails,
   SellerBusinessActivitiesMap,
@@ -76,6 +80,7 @@ import type {
   SignupCulturesAttached,
   SellingEligibilityMap,
   StoreBreaksMap,
+  SellingSpansMap,
   StoreSchedulesMap,
   SellersUnavailable,
   SellersValidationFailed,
@@ -136,12 +141,15 @@ export interface SellersFacadeUseCases {
   readonly publishedStoreDirectory: PublishedStoreDirectory;
   readonly publishedStoreRead: PublishedStoreRead;
   readonly carrierPickup: CarrierPickupRead;
+  readonly invoiceIdentity: InvoiceIdentityRead;
   readonly rebookCarrierPickup: RebookCarrierPickupRead;
   readonly buyerPickupAddress: BuyerPickupAddressRead;
   readonly pickupPostcodes: PickupPostcodes;
   readonly pickupPostcodesSystem: PickupPostcodesSystem;
   readonly operatingZones: OperatingZones;
   readonly operatingZonesSystem: OperatingZonesSystem;
+  readonly sellingSpans: SellingSpans;
+  readonly sellingSpansSystem: SellingSpansSystem;
   readonly storeSchedules: StoreSchedules;
   readonly storeSchedulesSystem: StoreSchedulesSystem;
   readonly storeBreaks: StoreBreaks;
@@ -478,6 +486,21 @@ export class SellersFacadeImplementation implements SellersFacade {
     });
   }
 
+  invoiceIdentity(
+    context: CallContext,
+    request: { readonly sellerId: Id<'Seller'>; readonly sellerOrderId: string },
+  ): Promise<
+    Result<
+      InvoiceIdentity,
+      AccessDenied | SellersValidationFailed | SellerDetailsNotFound | SellersUnavailable
+    >
+  > {
+    return this.useCases.invoiceIdentity.execute(context, {
+      sellerId: request?.sellerId,
+      sellerOrderId: request?.sellerOrderId,
+    });
+  }
+
   rebookCarrierPickup(
     context: CallContext,
     request: { readonly sellerId: Id<'Seller'>; readonly sellerOrderId: string },
@@ -551,6 +574,18 @@ export class SellersFacadeImplementation implements SellersFacade {
         ? this.useCases.storeSchedulesSystem
         : this.useCases.storeSchedules;
     return useCase.execute(context, { sellerIds });
+  }
+
+  sellingSpansOf(
+    context: CallContext,
+    sellerIds: readonly Id<'Seller'>[],
+    from: Temporal.Instant,
+  ): Promise<Result<SellingSpansMap, AccessDenied | SellersValidationFailed | SellersUnavailable>> {
+    const useCase =
+      context.actor.kind === 'system'
+        ? this.useCases.sellingSpansSystem
+        : this.useCases.sellingSpans;
+    return useCase.execute(context, { sellerIds, from });
   }
 
   storeBreaksOf(

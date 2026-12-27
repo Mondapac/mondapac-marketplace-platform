@@ -107,7 +107,11 @@ describe('the Adviser answers page', () => {
     mount();
     expect(screen.getAllByText('Waiting')).toHaveLength(TOPICS.length);
     const row = within(rowOf('Tax invoices for sellers'));
-    expect(row.getByText('Nothing yet. Numbered tax invoices will need it.')).toBeTruthy();
+    expect(
+      row.getByText(
+        'Numbered invoices for paid orders, once invoices are also switched on for the Market.',
+      ),
+    ).toBeTruthy();
     expect(row.getByText('No answer yet')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Print question list' }).getAttribute('href')).toBe(
       '/settings/tax/answers/questions',
@@ -228,8 +232,8 @@ describe('the Adviser answers page', () => {
   });
 
   it('says that a topic on hold stays closed when its answer is confirmed', () => {
-    mount(answersOf({ 'platform-discounts': { draft: answerOf(1) } }));
-    pick('Discounts Mondapac pays', 'Record prepared answer…');
+    mount(answersOf({ 'platform-free-delivery': { draft: answerOf(1) } }));
+    pick('Free delivery Mondapac pays', 'Record prepared answer…');
     const effect = within(screen.getByTestId('tax-answer-effect'));
     expect(effect.getByText(/This topic stays closed/)).toBeTruthy();
     expect(effect.getByText(/part of it is not settled/)).toBeTruthy();
@@ -239,7 +243,9 @@ describe('the Adviser answers page', () => {
     mount();
     pick(TOPIC, 'Record answer…');
     expect(screen.getByText(/^Opens the topic once/)).toBeTruthy();
-    fireEvent.change(screen.getByLabelText('Topic'), { target: { value: 'platform-discounts' } });
+    fireEvent.change(screen.getByLabelText('Topic'), {
+      target: { value: 'platform-free-delivery' },
+    });
     expect(screen.queryByText(/^Opens the topic once/)).toBeNull();
     expect(screen.getByText(/^The topic stays closed until a new release/)).toBeTruthy();
   });

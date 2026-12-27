@@ -48,7 +48,7 @@ export class PrismaReviewsWorkQueueCountReader implements ReviewsWorkQueueCountR
     staleBefore: Temporal.Instant,
   ): Promise<WorkQueueCount> {
     const reviews = this.prisma.tx(market).reviewsProductReview;
-    const where = { marketId: market.marketId, status: 'held' };
+    const where = { marketId: market.marketId, status: 'held', checkDueAt: null };
     const [all, overdue] = await Promise.all([
       reviews.aggregate({ where, _count: { _all: true }, _min: { createdAt: true } }),
       reviews.count({ where: { ...where, createdAt: { lt: toDate(staleBefore) } } }),
@@ -65,12 +65,17 @@ export class PrismaReviewsWorkQueueCountReader implements ReviewsWorkQueueCountR
     const where = {
       marketId: market.marketId,
       status: { in: ['published', 'held', 'hidden'] },
+      checkDueAt: null,
       reports: { some: { status: 'open' } },
     };
     const [count, oldest, overdue] = await Promise.all([
       tx.reviewsProductReview.count({ where }),
       tx.reviewsReport.aggregate({
-        where: { marketId: market.marketId, status: 'open' },
+        where: {
+          marketId: market.marketId,
+          status: 'open',
+          review: { marketId: market.marketId, checkDueAt: null },
+        },
         _min: { createdAt: true },
       }),
       tx.reviewsProductReview.count({
@@ -82,6 +87,17 @@ export class PrismaReviewsWorkQueueCountReader implements ReviewsWorkQueueCountR
       }),
     ]);
     return answer(count, oldest._min.createdAt, overdue);
+  }
+
+  /** A deadline row: its `oldestAt` is the nearest time to check a review by. */
+  async moderationDisputed(market: MarketContext, now: Temporal.Instant): Promise<WorkQueueCount> {
+    const reviews = this.prisma.tx(market).reviewsProductReview;
+    const where = { marketId: market.marketId, checkDueAt: { not: null } };
+    const [all, overdue] = await Promise.all([
+      reviews.aggregate({ where, _count: { _all: true }, _min: { checkDueAt: true } }),
+      reviews.count({ where: { ...where, checkDueAt: { lt: toDate(now) } } }),
+    ]);
+    return answer(all._count._all, all._min.checkDueAt, overdue);
   }
 }
 

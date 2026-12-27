@@ -4,6 +4,7 @@ import type {
   AutomaticMailKey,
   AutomaticMailRepository,
   AutomaticMailSwitch,
+  StoredAutomaticMailTimes,
 } from '../../src/modules/notifications/application/ports/automatic-mail.repository';
 import type {
   AutomaticMail,
@@ -40,6 +41,21 @@ export class MemoryAutomaticMails implements AutomaticMailRepository {
     const key = `${market.marketId}|${message}`;
     if ((this.changes.get(key)?.version ?? 0) !== next.version - 1) return Promise.resolve(false);
     this.changes.set(key, next);
+    return Promise.resolve(true);
+  }
+  /** Every change of the times, by Market and message, oldest first. */
+  readonly timesOf = new Map<string, StoredAutomaticMailTimes[]>();
+  times(market: MarketContext) {
+    const mine = [...this.timesOf].filter(([key]) => key.startsWith(`${market.marketId}|`));
+    return Promise.resolve(
+      new Map(mine.map(([key, all]) => [key.split('|')[1] as AutomaticMail, all.at(-1)!])),
+    );
+  }
+  appendTimes(market: MarketContext, message: AutomaticMail, next: StoredAutomaticMailTimes) {
+    const key = `${market.marketId}|${message}`;
+    const known = this.timesOf.get(key) ?? [];
+    if (known.length !== next.version - 1) return Promise.resolve(false);
+    this.timesOf.set(key, [...known, next]);
     return Promise.resolve(true);
   }
   countsSince(market: MarketContext, since: Temporal.Instant) {

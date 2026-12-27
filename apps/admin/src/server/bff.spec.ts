@@ -546,6 +546,8 @@ describe('relay of the Sellers super list (list 15)', () => {
     'dashboard/admin/seller-map/coverage',
     'dashboard/admin/seller-map/postcodes/list',
     'dashboard/admin/seller-map/postcodes/export',
+    'reporting/admin/tax-report/sellers/list',
+    'reporting/admin/tax-report/sellers/export',
   ])('relays %s as a same-origin POST with its body, and nothing else', async (path) => {
     const fetchImpl = upstreamOk();
     const body = JSON.stringify({ view: 'awaiting-review', q: 'al', page: 2, pageSize: 50 });
@@ -1025,6 +1027,38 @@ describe('relay allowlist for seller decisions', () => {
     );
   });
 
+  it.each(['shipping/admin/delivery-limits', 'sellers/admin/minimum-order-limit'])(
+    'relays the limits of %s: read, history, change and cancel',
+    async (base) => {
+      const read = async (path: string) =>
+        relay(
+          config,
+          new Request(`http://admin.localhost:3002/api/${path}`, { headers: sameOrigin }),
+          path.split('/'),
+          vi.fn<typeof fetch>(() => Promise.resolve(new Response('{}'))),
+        );
+      expect((await read(base)).status).toBe(200);
+      expect((await read(`${base}/history`)).status).toBe(200);
+      expect((await call('POST', base)).status).toBe(200);
+      expect((await call('POST', `${base}/${ID}/cancel`)).status).toBe(200);
+      expect((await call('POST', `${base}/nope/cancel`)).status).toBe(404);
+      // No limit here needs a second admin.
+      expect((await call('POST', `${base}/${ID}/approve`)).status).toBe(404);
+      expect((await call('PUT', base)).status).toBe(404);
+      expect((await call('DELETE', `${base}/${ID}`)).status).toBe(404);
+    },
+  );
+
+  it('relays the promotion limits, their approval by a second admin included', async () => {
+    const base = 'promotions/admin/limits';
+    expect((await call('POST', base)).status).toBe(200);
+    for (const step of ['approve', 'cancel']) {
+      expect((await call('POST', `${base}/${ID}/${step}`)).status).toBe(200);
+      expect((await call('POST', `${base}/nope/${step}`)).status).toBe(404);
+    }
+    expect((await call('PUT', base)).status).toBe(404);
+  });
+
   it('relays the commission rate for a seller UUID (GET, PUT, DELETE) and the ledger (GET)', async () => {
     const send = (method: string, path: string) =>
       relay(
@@ -1096,7 +1130,13 @@ describe('relay allowlist for seller decisions', () => {
     expect((await send(`${ledger}?kind=cashback-seller&side=debit`)).url).toBe(
       `http://api.test/${ledger}?kind=cashback-seller&side=debit`,
     );
-    for (const kind of ['refund-cashback-seller', 'commission-tax', 'refund-commission-tax']) {
+    for (const kind of [
+      'refund-cashback-seller',
+      'commission-tax',
+      'refund-commission-tax',
+      'seller-points',
+      'refund-seller-points-tax',
+    ]) {
       expect((await send(`${ledger}?kind=${kind}`)).url).toBe(
         `http://api.test/${ledger}?kind=${kind}`,
       );
@@ -1177,6 +1217,58 @@ describe('relay allowlist for seller decisions', () => {
     },
   );
 
+  it('relays the orders of a payout and its statement, and refuses a file asked for wrongly', async () => {
+    const send = async (path: string, method = 'GET') => {
+      const upstream = vi.fn<typeof fetch>(() => Promise.resolve(new Response('{}')));
+      const response = await relay(
+        config,
+        new Request(`http://admin.localhost:3002/api/${path}`, {
+          method,
+          headers: method === 'GET' ? { host: 'admin.localhost:3002' } : sameOrigin,
+          ...(method === 'GET' ? {} : { body: '{}' }),
+        }),
+        path.split('?')[0]!.split('/'),
+        upstream,
+      );
+      return { status: response.status, url: upstream.mock.calls[0]?.[0] };
+    };
+    const payout = `commission-payouts/admin/payouts/${ID}`;
+    const orders = `${payout}/orders`;
+    expect(
+      (
+        await send(
+          `${orders}?view=refunded&q=MP-7K3D&minAmount=5000&sort=net&direction=asc&page=2&pageSize=25&paging=pages&sellerId=x`,
+        )
+      ).url,
+    ).toBe(
+      `http://api.test/${orders}?view=refunded&q=MP-7K3D&minAmount=5000&sort=net&direction=asc&page=2&pageSize=25&paging=pages`,
+    );
+    const ids = Array.from({ length: 200 }, () => ID).join(',');
+    expect((await send(`${orders}/export?format=xlsx&columns=rate,paid&ids=${ids}`)).url).toBe(
+      `http://api.test/${orders}/export?format=xlsx&columns=rate%2Cpaid&ids=${encodeURIComponent(ids)}`,
+    );
+    expect((await send(`${payout}/statement?format=csv`)).url).toBe(
+      `http://api.test/${payout}/statement?format=csv`,
+    );
+    // Neither the list nor a file answers another question than the one asked.
+    for (const bad of [
+      `${orders}?view=lost`,
+      `${orders}?q=${'x'.repeat(600)}`,
+      `${orders}/export?format=xls`,
+      `${orders}/export?columns=secret`,
+      `${orders}/export?ids=${ids},${ID}`,
+      `${orders}/export?view=lost`,
+      `${orders}/export?minAmount=1.5`,
+      `${payout}/statement?format=pdf`,
+      `${payout}/statement?format=csv&format=xlsx`,
+    ]) {
+      expect(await send(bad), bad).toEqual({ status: 400, url: undefined });
+    }
+    expect((await send(`commission-payouts/admin/payouts/nope/orders`)).status).toBe(404);
+    expect((await send(orders, 'POST')).status).toBe(404);
+    expect((await send(`${payout}/statement`, 'POST')).status).toBe(404);
+  });
+
   it('relays the GST card of a seller: its routes only, for UUIDs only', async () => {
     const base = `sellers/admin/${ID}/tax-registration`;
     const ask = (method: string, target: string) =>
@@ -1239,6 +1331,12 @@ describe('relay allowlist for seller decisions', () => {
     expect((await call('POST', 'identity/admin/sellers/nope/suspend')).status).toBe(404);
     expect((await call('PUT', `identity/admin/sellers/${ID}/suspend`)).status).toBe(404);
     expect((await call('POST', `identity/admin/sellers/${ID}/suspend/extra`)).status).toBe(404);
+  });
+
+  it('relays one more application as POST for a seller UUID only (sellers R-7)', async () => {
+    expect((await call('POST', `identity/admin/sellers/${ID}/allow-reapply`)).status).toBe(200);
+    expect((await call('POST', 'identity/admin/sellers/nope/allow-reapply')).status).toBe(404);
+    expect((await call('PUT', `identity/admin/sellers/${ID}/allow-reapply`)).status).toBe(404);
   });
 
   it('relays the category-proposals switch as PUT for a seller UUID only (C9-0)', async () => {
@@ -1324,23 +1422,27 @@ describe('relay allowlist for seller decisions', () => {
     expect((await read(activities)).status).toBe(404);
   });
 
-  it('relays the ship-to retention on GET and PUT only, with no query', async () => {
-    const path = 'ordering/admin/ship-to-retention';
-    const fetcher = vi.fn<typeof fetch>(() => Promise.resolve(new Response('{}', { status: 200 })));
-    const send = (method: string, target: string) =>
-      relay(
-        config,
-        new Request(`http://admin.localhost:3002/api/${target}`, { method, headers: sameOrigin }),
-        target.split('?')[0]!.split('/'),
-        fetcher,
+  it.each(['ordering/admin/ship-to-retention', 'ordering/admin/payment-window'])(
+    'relays %s on GET and PUT only, with no query',
+    async (path) => {
+      const fetcher = vi.fn<typeof fetch>(() =>
+        Promise.resolve(new Response('{}', { status: 200 })),
       );
-    expect((await send('GET', path)).status).toBe(200);
-    expect((await send('PUT', path)).status).toBe(200);
-    expect((await send('GET', `${path}?x=1`)).status).toBe(200);
-    expect(fetcher.mock.calls[2]?.[0] as string).toMatch(/ship-to-retention$/);
-    expect((await send('DELETE', path)).status).toBe(404);
-    expect((await send('POST', path)).status).toBe(404);
-  });
+      const send = (method: string, target: string) =>
+        relay(
+          config,
+          new Request(`http://admin.localhost:3002/api/${target}`, { method, headers: sameOrigin }),
+          target.split('?')[0]!.split('/'),
+          fetcher,
+        );
+      expect((await send('GET', path)).status).toBe(200);
+      expect((await send('PUT', path)).status).toBe(200);
+      expect((await send('GET', `${path}?x=1`)).status).toBe(200);
+      expect(fetcher.mock.calls[2]?.[0] as string).toBe(`http://api.test/${path}`);
+      expect((await send('DELETE', path)).status).toBe(404);
+      expect((await send('POST', path)).status).toBe(404);
+    },
+  );
 
   it('relays the membership routes on their exact methods and plans only', async () => {
     const fetcher = vi.fn<typeof fetch>(() => Promise.resolve(new Response('{}', { status: 200 })));
@@ -4249,10 +4351,19 @@ describe('relay of the wallet and step-up routes', () => {
     ['GET', 'wallet/admin/credit-requests'],
     ['GET', 'wallet/admin/credit-requests/export'],
     ['POST', 'wallet/admin/credits'],
+    ['GET', 'wallet/admin/limits'],
+    ['GET', 'wallet/admin/limits/history'],
+    ['POST', 'wallet/admin/limits'],
+    ['POST', `wallet/admin/limits/${id}/approve`],
+    ['POST', `wallet/admin/limits/${id}/cancel`],
+    ['GET', 'wallet/admin/settlements/waiting'],
+    ['POST', `wallet/admin/settlements/${id}/approve`],
+    ['POST', `wallet/admin/settlements/${id}/reject`],
     ['POST', 'identity/admin/step-up/verify'],
     ['GET', `wallet/admin/customers/${id}`],
     ['POST', `wallet/admin/credit-requests/${id}/approve`],
     ['POST', `wallet/admin/credit-requests/${id}/reject`],
+    ['POST', `wallet/admin/customers/${id}/settlements`],
     ['GET', 'customers/admin/account-deletion-settings'],
     ['PUT', 'customers/admin/account-deletion-settings'],
     ['GET', 'customers/admin/deletion-requests'],
@@ -4392,6 +4503,8 @@ describe('relay of the wallet and step-up routes', () => {
   it.each([
     ['DELETE', 'wallet/admin/settings'],
     ['POST', 'wallet/admin/settings'],
+    ['PUT', 'wallet/admin/limits'],
+    ['GET', `wallet/admin/limits/${id}`],
     ['POST', 'promotions/admin/settings'],
     ['DELETE', 'promotions/admin/first-order'],
     ['POST', 'promotions/admin/free-delivery'],
@@ -4410,6 +4523,8 @@ describe('relay of the wallet and step-up routes', () => {
     ['POST', 'wallet/admin/credit-requests/not-a-uuid/approve'],
     ['POST', `wallet/admin/credit-requests/${id}/delete`],
     ['GET', `wallet/admin/customers/${id}/extra`],
+    ['GET', `wallet/admin/customers/${id}/settlements`],
+    ['POST', 'wallet/admin/customers/not-a-uuid/settlements'],
     ['GET', 'wallet/me'],
     ['DELETE', 'customers/admin/account-deletion-settings'],
     ['POST', 'customers/admin/account-deletion-settings'],
@@ -4834,6 +4949,7 @@ describe('relay of the wallet and step-up routes', () => {
       'identity/admin/step-up/verify',
       'wallet/admin/credits',
       `wallet/admin/credit-requests/${id}/approve`,
+      `wallet/admin/customers/${id}/settlements`,
     ]) {
       const { response, upstream } = await run('POST', path, {
         ...sameOrigin,
@@ -4985,6 +5101,46 @@ describe('relay of the wallet and step-up routes', () => {
         if (path === '') expect(sent.upstream.mock.calls[0]?.[0]).toBe(url);
         else expect(sent.response.status).toBe(400);
       }
+    }
+  });
+
+  it('passes the money checks query and its export in shape, dropping the rest', async () => {
+    const base = 'commission-payouts/admin/money-checks/differences';
+    const list = await run(
+      'GET',
+      `${base}?view=closed&check=store-credit&q=tr_1AbCdEf&sort=last-found&direction=asc&page=2&pageSize=50&x=1`,
+      readHeaders,
+    );
+    expect(list.upstream.mock.calls[0]?.[0]).toBe(
+      `http://api.test/${base}?view=closed&check=store-credit&q=tr_1AbCdEf&sort=last-found&direction=asc&page=2&pageSize=50`,
+    );
+    const dropped = await run(
+      'GET',
+      `${base}?view=gone&check=stripe-events&sort=amount&cursor=1`,
+      readHeaders,
+    );
+    expect(dropped.upstream.mock.calls[0]?.[0]).toBe(`http://api.test/${base}`);
+    // One seller or one record: refused, never dropped, or the list would show every seller.
+    for (const query of ['sellerId=nope', 'sellerId=', 'q=a%27b', 'q=']) {
+      const refused = await run('GET', `${base}?${query}`, readHeaders);
+      expect([query, refused.response.status]).toEqual([query, 400]);
+      expect(refused.upstream).not.toHaveBeenCalled();
+    }
+    const ids = Array.from({ length: 200 }, () => id).join(',');
+    const file = await run('GET', `${base}/export?format=csv&ids=${ids}`, readHeaders);
+    expect(file.upstream.mock.calls[0]?.[0]).toContain(`ids=${encodeURIComponent(ids)}`);
+    // A malformed value refuses the file instead of widening it.
+    for (const query of [
+      'check=nope',
+      'sellerId=nope',
+      'q=a%27b',
+      `ids=${ids},${id}`,
+      'ids=x',
+      'view=gone',
+    ]) {
+      const wide = await run('GET', `${base}/export?format=csv&${query}`, readHeaders);
+      expect([query, wide.response.status]).toEqual([query, 400]);
+      expect(wide.upstream).not.toHaveBeenCalled();
     }
   });
 
@@ -5262,10 +5418,15 @@ describe('relay of the wallet and step-up routes', () => {
     ['GET', `commission-payouts/admin/payouts/${id}`],
     ['POST', `commission-payouts/admin/payouts/${id}/approve`],
     ['GET', `commission-payouts/admin/sellers/${id}/payout-terms`],
-    ['PUT', `commission-payouts/admin/sellers/${id}/payout-terms`],
+    ['POST', `commission-payouts/admin/sellers/${id}/payout-terms/preview`],
+    ['POST', `commission-payouts/admin/sellers/${id}/payout-terms/versions`],
+    ['POST', `commission-payouts/admin/sellers/${id}/payout-terms/versions/${id}/cancel`],
     ['GET', `commission-payouts/admin/sellers/${id}/payout-holds`],
     ['POST', `commission-payouts/admin/sellers/${id}/payout-holds`],
     ['POST', `commission-payouts/admin/payout-holds/${id}/release`],
+    ['GET', 'commission-payouts/admin/held-money'],
+    ['POST', `payments/admin/connected-accounts/${id}/check`],
+    ['POST', `payments/admin/connected-accounts/${id}/remind`],
   ])('relays the payout route %s %s', async (method, path) => {
     const { response, upstream } = await run(
       method,
@@ -5274,6 +5435,32 @@ describe('relay of the wallet and step-up routes', () => {
     );
     expect(response.status).toBe(200);
     expect(upstream.mock.calls[0]?.[0]).toBe(`http://api.test/${path}`);
+  });
+
+  it('passes the Held money query, and refuses a bad seller id or export value', async () => {
+    const list = 'commission-payouts/admin/held-money';
+    const query = `view=over-14-days&q=Halal+Corner&sellerId=${id}&reason=account-not-ready&scope=seller&minAmount=5000&sort=amount&direction=desc&page=2&pageSize=50&paging=pages`;
+    const ok = await run('GET', `${list}?${query}&x=1`, readHeaders);
+    expect(ok.upstream.mock.calls[0]?.[0]).toBe(`http://api.test/${list}?${query}`);
+    const keys = Array.from({ length: 200 }, (_, n) => `${n % 2 ? 'hold' : 'seller'}:${id}`);
+    const file = await run(
+      'GET',
+      `${list}/export?format=csv&columns=order,placed-by&ids=${keys.join(',')}`,
+      readHeaders,
+    );
+    expect(new URL(file.upstream.mock.calls[0]?.[0] as string).searchParams.get('ids')).toBe(
+      keys.join(','),
+    );
+    for (const bad of [
+      `${list}?sellerId=x`,
+      `${list}/export?format=csv&ids=${id}`,
+      `${list}/export?format=csv&ids=${[...keys, keys[0]].join(',')}`,
+      `${list}/export?format=csv&reason=other`,
+    ]) {
+      const refused = await run('GET', bad, readHeaders);
+      expect(refused.response.status).toBe(400);
+      expect(refused.upstream).not.toHaveBeenCalled();
+    }
   });
 
   it('passes a payout list query only in the shape the API issues', async () => {
@@ -5368,24 +5555,7 @@ describe('relay of the wallet and step-up routes', () => {
     }
   });
 
-  it('passes the version and reason of removing payout terms, and nothing else', async () => {
-    const ok = await run(
-      'DELETE',
-      `commission-payouts/admin/sellers/${id}/payout-terms?expectedVersion=3&reasonCode=policy&x=1`,
-    );
-    expect(ok.upstream.mock.calls[0]?.[0]).toBe(
-      `http://api.test/commission-payouts/admin/sellers/${id}/payout-terms?expectedVersion=3&reasonCode=policy`,
-    );
-    const bad = await run(
-      'DELETE',
-      `commission-payouts/admin/sellers/${id}/payout-terms?expectedVersion=3.5&reasonCode=because`,
-    );
-    expect(bad.upstream.mock.calls[0]?.[0]).toBe(
-      `http://api.test/commission-payouts/admin/sellers/${id}/payout-terms`,
-    );
-  });
-
-  it('passes the note for reviewers of the two DELETEs that carry one, and only up to 500 characters', async () => {
+  it('passes the note for reviewers of removing a commission rate, and only up to 500 characters', async () => {
     const note = encodeURIComponent('Back to default & done\nnext line');
     // The relay re-encodes the query, a space as "+", which the API reads as a space.
     const sent = 'Back+to+default+%26+done%0Anext+line';
@@ -5395,13 +5565,6 @@ describe('relay of the wallet and step-up routes', () => {
     );
     expect(rate.upstream.mock.calls[0]?.[0]).toBe(
       `http://api.test/commission-payouts/admin/sellers/${id}/commission-rate?note=${sent}`,
-    );
-    const terms = await run(
-      'DELETE',
-      `commission-payouts/admin/sellers/${id}/payout-terms?expectedVersion=3&reasonCode=policy&note=${note}`,
-    );
-    expect(terms.upstream.mock.calls[0]?.[0]).toBe(
-      `http://api.test/commission-payouts/admin/sellers/${id}/payout-terms?expectedVersion=3&reasonCode=policy&note=${sent}`,
     );
     const long = await run(
       'DELETE',
@@ -7235,6 +7398,51 @@ describe('relay of the phase 4 money and account exports (strict queries)', () =
     }
   });
 
+  it.each([
+    'commission-payouts/admin/ledger/export',
+    'commission-payouts/admin/sellers/0190a000-0000-7000-8000-0000000000b2/ledger/export',
+  ])('%s takes every optional column of the panel', async (target) => {
+    const columns = 'occurred,order-line,rate,base,reward,source,entry-id';
+    const { response, url } = await get(`${target}?format=csv&columns=${columns}&ids=${ID}`);
+    expect(response.status).toBe(200);
+    expect(url).toContain(`columns=${encodeURIComponent(columns)}`);
+  });
+
+  it('relays the filters of the Ledger page, and never drops its seller or order', async () => {
+    const list = 'commission-payouts/admin/ledger';
+    for (const target of [list, `${list}/export`]) {
+      const { url } = await get(
+        `${target}?sellerId=${ID}&q=MP-7K3D-9QXA&search=Halal&kind=sale&side=credit&minAmount=100`,
+      );
+      expect(Object.fromEntries(new URL(url ?? '').searchParams)).toEqual({
+        sellerId: ID,
+        q: 'MP-7K3D-9QXA',
+        search: 'Halal',
+        kind: 'sale',
+        side: 'credit',
+        minAmount: '100',
+      });
+      for (const query of ['sellerId=me', 'q=everything']) {
+        const bad = await get(`${target}?${query}`);
+        expect([query, bad.response.status]).toEqual([query, 400]);
+        expect(bad.url).toBeUndefined();
+      }
+    }
+  });
+
+  it('refuses a malformed Ledger export instead of widening the file', async () => {
+    const target = 'commission-payouts/admin/ledger/export';
+    const ids = (count: number) => Array.from({ length: count }, () => ID).join(',');
+    expect((await get(`${target}?format=csv&ids=${ids(200)}`)).url).toContain(
+      `ids=${encodeURIComponent(ids(200))}`,
+    );
+    for (const query of ['ids=x', `ids=${ids(201)}`, 'kind=bogus', 'search=a', 'format=pdf']) {
+      const bad = await get(`${target}?${query}`);
+      expect([query, bad.response.status]).toEqual([query, 400]);
+      expect(bad.url).toBeUndefined();
+    }
+  });
+
   it('refuses a Credit requests export by an unknown requester instead of dropping the filter', async () => {
     const bad = await get('wallet/admin/credit-requests/export?format=csv&requestedBy=ME');
     expect(bad.response.status).toBe(400);
@@ -7306,6 +7514,37 @@ describe('relay of the dashboard report download', () => {
 
   it('is a read: no other method reaches it', async () => {
     expect((await get('?period=7d&format=csv', 'POST')).url).toBeUndefined();
+  });
+});
+
+describe('relay of the tax report and its file', () => {
+  const REPORT = 'reporting/admin/tax-report';
+  const send = async (path: string, method = 'GET') => {
+    const upstream = upstreamOk();
+    const response = await relay(
+      config,
+      new Request(`http://admin.localhost:3002/api/${path}`, { method, headers: sameOrigin }),
+      path.split('?')[0]?.split('/') ?? [],
+      upstream,
+    );
+    return { status: response.status, url: upstream.mock.calls[0]?.[0] as string | undefined };
+  };
+
+  it.each([
+    REPORT,
+    `${REPORT}?period=last-quarter`,
+    `${REPORT}?period=custom&from=2026-09-01&to=2026-11-23`,
+    `${REPORT}/export?period=quarter&format=xlsx`,
+  ])('relays GET %s', async (path) => {
+    expect(await send(path)).toEqual({ status: 200, url: `http://api.test/${path}` });
+  });
+
+  it.each([
+    `${REPORT}?period=30d`,
+    `${REPORT}?period=custom&from=2026-9-1&to=2026-11-23`,
+    `${REPORT}/export?period=month&format=pdf`,
+  ])('refuses GET %s instead of reading the default', async (path) => {
+    expect(await send(path)).toEqual({ status: 400, url: undefined });
   });
 });
 
@@ -7863,6 +8102,23 @@ describe('relay of the language publish gate (languages, phase 10)', () => {
     expect(await post(answers, large)).toBe(413);
   });
 
+  it("relays Mondapac's own GST registration and its three steps (tax PR 1.8)", async () => {
+    const id = '0190a000-0000-7000-8000-000000000001';
+    const own = 'tax/admin/own-registrations';
+    const upstream = upstreamOk();
+    const post = async (target: string) =>
+      (await relay(config, send(target, '{}'), path(target), upstream)).status;
+    for (const target of [
+      own,
+      ...['discard', 'record', 'withdraw'].map((s) => `${own}/${id}/${s}`),
+    ]) {
+      expect(await post(target)).toBe(200);
+    }
+    for (const target of [`${own}/${id}`, `${own}/nope/record`, `${own}/${id}/edit`]) {
+      expect(await post(target)).toBe(404);
+    }
+  });
+
   it('lets the evidence of a GST change carry 5 MiB as base64, and its draft 16 KB', async () => {
     const upstream = upstreamOk();
     const base = 'sellers/admin/0190a000-0000-7000-8000-000000000001/tax-registration';
@@ -8259,6 +8515,8 @@ describe('relay of coupons and apology coupons (marketing plan PR 1.4)', () => {
     ['POST', `promotions/admin/apology-coupons/${id}/decline`],
     ['POST', `promotions/admin/gift-coupons/${id}/approve`],
     ['POST', `promotions/admin/gift-coupons/${id}/decline`],
+    ['POST', `promotions/admin/promotion-approvals/${id}/approve`],
+    ['POST', `promotions/admin/promotion-approvals/${id}/decline`],
     ['POST', `promotions/admin/promotions/${id}/coupons`],
     ['POST', `promotions/admin/coupons/${id}/cancel`],
   ])('sends %s %s', async (method, target) => {
@@ -8289,6 +8547,7 @@ describe('relay of coupons and apology coupons (marketing plan PR 1.4)', () => {
     ['POST', 'promotions/admin/apology-coupons/all/approve'],
     ['POST', 'promotions/admin/gift-coupons'],
     ['POST', 'promotions/admin/gift-coupons/all/decline'],
+    ['POST', 'promotions/admin/promotion-approvals/all/approve'],
   ])('does not know %s %s', async (method, target) => {
     expect(await send(method, target)).toEqual({ status: 404, address: undefined });
   });
@@ -8643,6 +8902,9 @@ describe('relay of the automatic emails (marketing plan PR 5.4)', () => {
     ['PUT', `${page}/welcome`],
     ['PUT', `${page}/coupon-ending`],
     ['PUT', `${page}/win-back`],
+    ['PUT', `${page}/welcome/times`],
+    ['PUT', `${page}/coupon-ending/times`],
+    ['PUT', `${page}/win-back/times`],
   ])('sends %s %s', async (method, target) => {
     expect(await send(method, target)).toEqual({
       status: 200,
@@ -8653,6 +8915,8 @@ describe('relay of the automatic emails (marketing plan PR 5.4)', () => {
   it.each([
     ['PUT', page],
     ['PUT', `${page}/birthday`],
+    ['PUT', `${page}/birthday/times`],
+    ['GET', `${page}/welcome/times`],
     ['GET', `${page}/welcome`],
     ['POST', `${page}/welcome`],
     ['DELETE', `${page}/welcome`],

@@ -65,6 +65,11 @@ export interface RegisterCheck {
    * still at this version.
    */
   readonly comparedFileVersion: number;
+  /**
+   * The keyed hash of the registered name that was shown to the Owner with this answer and is not
+   * confirmed (ADR-0071 decision 3.4); null when none was shown. Never the name.
+   */
+  readonly shownNameHash?: Uint8Array | null;
 }
 
 const isNegative = (outcome: RegisterOutcome): boolean =>
@@ -221,6 +226,14 @@ export function registerStateOf(
     ? 'active'
     : 'stale';
 }
+
+/**
+ * Where the identifier stands while the Market asks no register: no adapter, the check switched off, or
+ * its key taken away. A definite negative the register gave before still counts (AC 31: it ends only
+ * with a successful lookup or a new value); an earlier `active` does not.
+ */
+export const registerStateWithoutLookup = (check: RegisterCheck | null): RegisterState =>
+  check !== null && check.definiteNegativeAt !== null ? 'negative' : 'not-performed';
 
 /** A definite negative closes the submission (AC 31); every other state lets it through (AC 32). */
 export const blocksSubmit = (state: RegisterState): boolean => state === 'negative';

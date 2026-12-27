@@ -1,5 +1,6 @@
 import { ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
+import { MAX_PAYMENT_WINDOW_MINUTES } from '../domain/payment-window';
 import type { OrderingDependencies } from './checkout-flow';
 import { expireUnpaid } from './payment-flow';
 
@@ -38,7 +39,7 @@ export interface RedemptionSweep {
  *    unfinished (3DS) is cancelled at Stripe first; one Stripe reports as holding or taking the
  *    money leaves the order pending and counts as waiting (BUG-045, ADR-0055).
  * 2. promotions lists, page by page in order id order, the orders that still hold RESERVED
- *    redemptions written before the payment window plus the grace; ordering reads each: a
+ *    redemptions written before the longest payment window plus the grace; ordering reads each: a
  *    confirmed order confirms them, a cancelled or unknown order releases them. One still
  *    waiting is counted and passed over, so it never blocks the orders after it.
  * 3. The same for the commission rewards commission-payouts still holds (marketing 3.6): a
@@ -67,9 +68,9 @@ export async function settleStaleRedemptions(
     else if (expired.value === 'waiting') counts.waiting += 1;
   }
 
-  const before = now
-    .subtract({ milliseconds: deps.policy.paymentWindowMs() })
-    .subtract(SWEEP_GRACE);
+  // The longest limit an admin can set, not the one in force: an order placed before the limit was
+  // shortened still waits for its own `payBy`.
+  const before = now.subtract({ minutes: MAX_PAYMENT_WINDOW_MINUTES }).subtract(SWEEP_GRACE);
   await settleStale(deps, context, counts, {
     page: (query) => deps.promotions.staleRedemptions(context, { ...query, before }),
     settle: async (orderId, paid) => {

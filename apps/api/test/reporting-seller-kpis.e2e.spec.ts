@@ -9,6 +9,7 @@ import { RandomSessionTokens } from '../src/modules/identity/infrastructure/sess
 import { ViewSellerKpis } from '../src/modules/reporting/application/use-cases/view-seller-kpis.use-case';
 import { ViewSellerNetEarnings } from '../src/modules/reporting/application/use-cases/view-seller-net-earnings.use-case';
 import { SetSellerMonthlyGoal } from '../src/modules/reporting/application/use-cases/set-seller-monthly-goal.use-case';
+import { ViewSellerRegistrationWarning } from '../src/modules/reporting/application/use-cases/view-seller-registration-warning.use-case';
 import { ViewSellerMonthlyGoal } from '../src/modules/reporting/application/use-cases/view-seller-monthly-goal.use-case';
 import { csrfTokenFor } from '../src/platform/call-context/csrf';
 import { CLOCK } from '../src/platform/clock/clock.module';
@@ -55,6 +56,14 @@ describe.each(TEST_MARKETS)('the seller KPIs over HTTP in market %s', (code) => 
           .overrideProvider(CLOCK)
           .useValue(new FixedClock(START))
           .overrideProvider(ViewSellerNetEarnings)
+          .useValue({
+            execute: (context: { actor: unknown }, input: unknown) => {
+              actors.push(context.actor);
+              inputs.push(input);
+              return Promise.resolve(next);
+            },
+          })
+          .overrideProvider(ViewSellerRegistrationWarning)
           .useValue({
             execute: (context: { actor: unknown }, input: unknown) => {
               actors.push(context.actor);
@@ -284,6 +293,54 @@ describe.each(TEST_MARKETS)('the seller KPIs over HTTP in market %s', (code) => 
     expect(early.body).toMatchObject({ ready: false, netEarnings: null });
     // No period: the query goes as it came, and the use case applies the strip's default (30d).
     expect(inputs[1]).toEqual({});
+  });
+
+  const getWarning = (headers: Record<string, string>) =>
+    http()
+      .get('/reporting/seller/registration-warning')
+      .query({ sellerId: 'other' })
+      .set({ 'x-market-id': code, ...panelHeaders(code, 'seller'), ...headers });
+
+  it('answers the registration warning with money as strings, or null, never for an id from input', async () => {
+    await boot();
+    const warning = { state: 'expected', projectedFromDays: 90, refundsSubtracted: false };
+    next = ok({
+      currency: 'AUD',
+      warning: {
+        ...{ ...warning, threshold: 7_500_000n },
+        ...{ lastTwelveMonths: 1_600_000n, nextTwelveMonths: 6_083_333n },
+      },
+    });
+    const reply = await getWarning(sessionOf('seller'));
+    expect(reply.status).toBe(200);
+    expect(reply.headers['cache-control']).toBe('no-store');
+    expect(reply.body).toEqual({
+      currency: 'AUD',
+      warning: {
+        ...{ ...warning, threshold: '7500000' },
+        ...{ lastTwelveMonths: '1600000', nextTwelveMonths: '6083333' },
+      },
+    });
+    expect(inputs).toEqual([{}]);
+    expect(actors[0]).toMatchObject({ population: 'seller', sellerId: SELLER });
+    next = ok({ currency: 'AUD', warning: null });
+    expect((await getWarning(sessionOf('seller'))).body).toEqual({
+      currency: 'AUD',
+      warning: null,
+    });
+  });
+
+  it.each([
+    ['access.unauthenticated', 401],
+    ['access.denied', 403],
+    ['access.seller-not-approved', 403],
+    ['access.unavailable', 503],
+  ])('refuses the registration warning: %s with %i', async (refusal, status) => {
+    await boot();
+    next = err({ code: refusal });
+    const reply = await getWarning(sessionOf('seller'));
+    expect(reply.status).toBe(status);
+    expect(reply.body).toEqual({ statusCode: status, code: refusal });
   });
 
   const goalAnswer = {

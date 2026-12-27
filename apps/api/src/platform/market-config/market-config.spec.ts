@@ -2042,15 +2042,15 @@ describe('loadMarketConfigs', () => {
         'an application kept for less than a month',
         (c: typeof SELLERS) =>
           void ((c as { applicationRetention?: unknown }).applicationRetention = {
-            unfinishedDays: 29,
+            ...{ unfinishedMonths: 0, rejectedMonths: 12, purge: false },
           }),
-        /unfinishedDays/,
+        /unfinishedMonths/,
       ],
       [
         'a retention kind nobody knows',
         (c: typeof SELLERS) =>
           void ((c as { applicationRetention?: unknown }).applicationRetention = {
-            approvedDays: 365,
+            ...{ unfinishedMonths: 6, rejectedMonths: 12, purge: false, approvedMonths: 12 },
           }),
         /applicationRetention/,
       ],
@@ -2582,6 +2582,48 @@ describe('loadMarketConfigs', () => {
         expect(() => loadMarketConfigs([directory], [QQ])).toThrow(/adviserLetterRetentionDays/);
       });
 
+      describe('and discounts', () => {
+        const promotions = {
+          lineDiscountCapBps: 8000,
+          sellerMaxDiscountBps: 7000,
+          platformBudgetStepUpMinor: 200000,
+          freeShippingThresholdMinor: 5000,
+          newSellerDays: 30,
+          priorApprovalDiscountBps: 5000,
+          wasPrice: { windowDays: 90, minDaysAtPrice: 28 },
+          maxActivePromotionsPerSeller: 50,
+        };
+        const load = (lineDiscountCapBps: number, rateBps: number, pricesIncludeTax = true) =>
+          loadMarketConfigs(
+            [
+              directoryWith({
+                'QQ.json': {
+                  ...VALID,
+                  pricesIncludeTax,
+                  catalog: VALID_CATALOG,
+                  tax: { defaultRateBps: 0, categoryRatesBps: { standard: rateBps } },
+                  promotions: { ...promotions, lineDiscountCapBps },
+                },
+              }),
+            ],
+            [QQ],
+          );
+
+        it('rejects a cap that leaves less than the tax inside a price', () => {
+          // 25 % holds 1/5 of a price: 80 % off leaves exactly that.
+          expect(() => load(8000, 2500)).not.toThrow();
+          expect(() => load(8000, 2501)).toThrow(/lineDiscountCapBps leaves less/);
+          expect(() => load(8001, 2500)).toThrow(/lineDiscountCapBps leaves less/);
+          // The highest cap any Market may have, at the last rate that fits and the first that does not.
+          expect(() => load(9000, 1111)).not.toThrow();
+          expect(() => load(9000, 1112)).toThrow(/lineDiscountCapBps leaves less/);
+        });
+
+        it('has no such limit where the tax is on top', () => {
+          expect(() => load(9000, 5000, false)).not.toThrow();
+        });
+      });
+
       it('rejects rates of a Market without a catalog section', () => {
         expect(() => loadMarketConfigs([withRates({ standard: 0 }, {})], [QQ])).toThrow(
           /names standard, which is not/,
@@ -2770,6 +2812,7 @@ describe('MarketRegistry', () => {
 
 describe('the shipping section (the real-time carrier, SHP-02/03)', () => {
   const CARRIER = {
+    enabled: true,
     carrier: 'mondapac-drive',
     displayName: 'Mondapac Drive',
     baseUrl: 'https://drive-api.qq.test',
@@ -2805,6 +2848,7 @@ describe('the shipping section (the real-time carrier, SHP-02/03)', () => {
     ['a base URL with a query', { baseUrl: 'https://drive.qq.test/api?x=1' }],
     ['a plain http base URL', { baseUrl: 'http://drive.qq.test' }],
     ['another carrier', { carrier: 'other-courier' }],
+    ['no switch', { enabled: undefined }],
     ['quote bounds the wrong way round', { quoteBounds: { minMinor: 900, maxMinor: 100 } }],
     ['a free quote bound', { quoteBounds: { minMinor: 0, maxMinor: 100 } }],
     ['no quote bounds', { quoteBounds: undefined }],
@@ -3068,6 +3112,29 @@ describe('loyalty.lossNoticeOn (marketing PR 6.2)', () => {
       { other: 1 },
     ]) {
       expect(() => withLimits(wrong)).toThrow(InvalidMarketConfigError);
+    }
+  });
+
+  it('ships the points of shops off in AU, and refuses a limit or a price that cannot be', () => {
+    const [au, zz] = [...loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS).values()];
+    expect(au!.loyalty!.shopPoints).toEqual({
+      enabled: false,
+      maxPerMajor: 5,
+      startPricePer100Minor: 100,
+    });
+    expect(zz!.loyalty!.shopPoints).toMatchObject({ enabled: true, maxPerMajor: 3 });
+    const notifications = { pointsPage: 'https://shop.example/account/rewards' };
+    const shopPoints = { enabled: true, maxPerMajor: 1, startPricePer100Minor: 1 };
+    const withShops = (over: object) =>
+      load({ loyalty: { ...LOYALTY, shopPoints: { ...shopPoints, ...over } }, notifications });
+    expect(withShops({}).loyalty!.shopPoints).toEqual(shopPoints);
+    for (const wrong of [
+      { maxPerMajor: 0 },
+      { startPricePer100Minor: 0 },
+      { maxPerMajor: 50, startPricePer100Minor: 101 },
+      { other: 1 },
+    ]) {
+      expect(() => withShops(wrong)).toThrow(InvalidMarketConfigError);
     }
   });
 

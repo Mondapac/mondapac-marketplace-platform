@@ -80,9 +80,10 @@ export interface CredentialIdentity {
 }
 
 /**
- * The sign-in providers of a Market. A provider is configured for a Market when the server holds
- * its client credentials (`AppConfig`) and the Market's config names its redirect URI; otherwise
- * every method answers as if it did not exist.
+ * The sign-in providers of a Market. A provider is configured for a Market when its client
+ * credentials are set (Settings > Connections, or the server's environment) and the Market's config
+ * names its redirect URI; otherwise every method answers as if it did not exist. Both can change
+ * while the server runs, so every call looks again.
  */
 export interface SignInProviders {
   configured(market: MarketContext): readonly SignInProviderName[];

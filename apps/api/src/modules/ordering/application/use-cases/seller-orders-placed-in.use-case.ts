@@ -44,14 +44,7 @@ export class SellerOrdersPlacedIn extends UseCase<Input, number, SellerOrdersPla
   ): Promise<Result<number, SellerOrdersPlacedInFailure>> {
     const sellerId = typeof input?.sellerId === 'string' ? parseId<'Seller'>(input.sellerId) : null;
     const spans = input?.spans;
-    if (
-      sellerId === null ||
-      !sellerId.ok ||
-      !Array.isArray(spans) ||
-      spans.length === 0 ||
-      spans.length > PLACED_IN_MAX_SPANS ||
-      !spans.every(isSpan)
-    ) {
+    if (sellerId === null || !sellerId.ok || !areSpans(spans)) {
       return err({ code: 'validation.failed' });
     }
     return this.deps.unitOfWork.run<number, SellerOrdersPlacedInFailure>(
@@ -62,9 +55,19 @@ export class SellerOrdersPlacedIn extends UseCase<Input, number, SellerOrdersPla
   }
 }
 
-const isSpan = (
-  value: unknown,
-): value is { readonly from: Temporal.Instant; readonly to: Temporal.Instant } => {
+interface Span {
+  readonly from: Temporal.Instant;
+  readonly to: Temporal.Instant;
+}
+
+/** One to {@link PLACED_IN_MAX_SPANS} spans, none of them empty. */
+export const areSpans = (value: unknown): value is readonly Span[] =>
+  Array.isArray(value) &&
+  value.length > 0 &&
+  value.length <= PLACED_IN_MAX_SPANS &&
+  value.every(isSpan);
+
+const isSpan = (value: unknown): value is Span => {
   const { from, to } = (value ?? {}) as { from?: unknown; to?: unknown };
   return (
     from instanceof Temporal.Instant &&

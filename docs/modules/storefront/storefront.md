@@ -1228,8 +1228,7 @@ until an admin records the tax adviser's answer. This PR changes neither. The re
   - A clause about something that is not built or is switched off says "not in use yet" or "when it is
     switched on". Whoever switches it on changes the text in the same change, and also the published page.
     Not in use: invoices in the seller's name, the stop of sales 30 days after new Seller terms, the 30 and
-    60 day steps without a payout account, the warning about a GST status, taking back store credit after fraud, hiding a disputed sickness
-    review.
+    60 day steps without a payout account, the warning about a GST status, taking back store credit after fraud.
   - Periods come from the software: 7 and 14 days (`commissionPayouts.payoutTerms`), 730 days
     (`identity.erasedEmailMarkDays`), 90 days (the default wait of account deletion). `file-page-seeds.spec.ts`
     fails when one changes alone. The admin can set another wait in Settings › Account deletion: change the
@@ -2083,10 +2082,10 @@ A buyer with no saved address reads one message with one button, "Add delivery a
   While an address is being saved the dialog does not close.
 - **The search and the map are those of Deliver to** (`useAddressSearch`, `DeliveryMap`, `useAreaOutline`,
   `useDeviceLocation` in `src/delivery`). Without a search token the dialog has no map and opens on manual.
-- **A pin gives a street.** `GET /api/deliver-to/address` answers the nearest street address to a point, only to
-  a browser with a session cookie and within the same limits as the search. `/api/deliver-to/suburb`, which anyone may ask,
+- **A pin gives a street.** `POST shipping/address-search/address` (of the API since Connections PR 5b) answers the nearest street address to a point, only to
+  a signed-in buyer and within the same limits as the search. `shipping/address-search/suburb`, which anyone may ask,
   still answers no street. The buyer is asked to check the number.
-- **Only a permanent answer is saved** (Mapbox's terms, `keepUrl` in `packages/panel-server`): a picked address and a pin are asked once more with `keep`
+- **Only a permanent answer is saved** (Mapbox's terms, `keepUrl` in the API's shipping module): a picked address and a pin are asked once more with `keep`
   before Save. The API stores the address, never the point. A name, a phone number and the delivery notes are
   never sent to Mapbox; the dialog says what is.
 - **Outside the delivery area** the dialog says so and offers another address; it cannot be saved from here.

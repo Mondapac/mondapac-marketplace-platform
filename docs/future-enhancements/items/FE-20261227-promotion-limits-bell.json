@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261227-promotion-limits-bell",
+  "area": "admin",
+  "title": "Tell the other admins when a promotion limit changes or needs approval",
+  "desc": "A change, a request that waits for a second admin, a cancellation and the start of a limit on Promotion rules are in the history, the audit log and the security events, but nobody gets a bell notice. The admin who asks has to tell the second admin.",
+  "src": "Commission, payouts and money settings PR 7",
+  "date": "2026-12-27",
+  "trig": "The bell notice of the wallet limits (wallet.limit-changed) is merged; build it for all limits together with FE-20261226-delivery-limits-bell",
+  "prio": "متوسط",
+  "status": "موکول"
+}

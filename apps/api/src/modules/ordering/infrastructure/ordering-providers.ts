@@ -1,4 +1,8 @@
 import {
+  PLATFORM_DISCOUNT_TAX_RULE,
+  type PlatformDiscountTaxRule,
+} from '../application/ports/platform-discount-tax-rule';
+import {
   COURIER_DELIVERY_FACTS_READER,
   type CourierDeliveryFactsReader,
 } from '../application/ports/courier-delivery-facts.reader';
@@ -35,7 +39,9 @@ import {
   type PurchaseIdsReader,
 } from '../application/ports/purchase-ids.reader';
 import { PrismaPurchaseIdsReader } from './prisma-purchase-ids.reader';
+import { MONEY_CHECK_READER, type MoneyCheckReader } from '../application/ports/money-check.reader';
 import { PrismaCapturedPaymentsReader } from './prisma-captured-payments.reader';
+import { PrismaMoneyCheckReader } from './prisma-money-check.reader';
 import { PrismaReportingChangesReader } from './prisma-reporting-changes.reader';
 import { Logger, type FactoryProvider } from '@nestjs/common';
 import { CATALOG_FACADE, type CatalogFacade } from '../../catalog';
@@ -51,6 +57,7 @@ import {
   type ServiceAreaReader,
 } from '../../../platform/market-config/service-area-reader';
 import { PrismaService } from '../../../platform/persistence/prisma.service';
+import { UNIT_OF_WORK, type UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
 import {
   CUSTOMER_PAYMENTS_READER,
   type CustomerPaymentsReader,
@@ -122,6 +129,34 @@ import { ConfigOrderingPolicy } from './config-ordering-policy';
 import { FacadeAcceptanceRules } from './facade-acceptance-rules';
 import { SETTINGS_FACADE, type SettingsFacade } from '../../settings';
 import { FacadeOrderLabels } from './facade-order-labels';
+import { FacadePlatformDiscountTaxRule } from './facade-platform-discount-tax-rule';
+import {
+  ADVISER_TOPICS_FACADE,
+  type AdviserTopicsFacade,
+} from '../../tax/contracts/adviser-topics.contract';
+import {
+  INVOICE_GATE,
+  INVOICE_LIMITS,
+  INVOICE_PARTIES_CIPHER,
+  INVOICE_PEOPLE,
+  INVOICE_REPOSITORY,
+  type InvoiceGate,
+  type InvoiceLimits,
+  type InvoicePartiesCipher,
+  type InvoicePeople,
+  type InvoiceRepository,
+} from '../application/ports/invoicing';
+import { FacadeInvoiceLimits, FacadeInvoicePeople } from './facade-invoice-facts';
+import type { IdGenerator } from '@mondapac/shared-kernel';
+import { ID_GENERATOR } from '../../../platform/ids/ids.module';
+import {
+  ADJUSTMENT_NOTE_REPOSITORY,
+  type AdjustmentNoteRepository,
+} from '../application/ports/adjustment-notes';
+import { PrismaAdjustmentNoteRepository } from './prisma-adjustment-note.repository';
+import { PrismaInvoiceRepository } from './prisma-invoice.repository';
+import { SubjectKeyInvoicePartiesCipher } from './subject-key-invoice-parties-cipher';
+import { TopicsInvoiceGate } from './topics-invoice-gate';
 import { FacadeCarrierProgressReader } from './facade-carrier-progress.reader';
 import { FacadeDeliveryCostReader } from './facade-delivery-cost.reader';
 import { PrismaAdminDeliveryCostListReader } from './prisma-admin-delivery-cost-list.reader';
@@ -178,6 +213,12 @@ import {
 import { PrismaAdminDocumentListReader } from './prisma-admin-document-list.reader';
 import { PrismaAdminRefundListReader } from './prisma-admin-refund-list.reader';
 import {
+  PAYMENT_WINDOW_REPOSITORY,
+  type PaymentWindowRepository,
+} from '../application/ports/payment-window.repository';
+import { PrismaPaymentWindowRepository } from './prisma-payment-window.repository';
+import { StoredPaymentWindow } from './stored-payment-window.reader';
+import {
   MARKET_ZONES,
   SHIP_TO_RETENTION_REPOSITORY,
   type MarketZones,
@@ -207,6 +248,9 @@ import {
 import { PrismaOfferSalesRankStore } from './prisma-offer-sales-ranks.store';
 import { IdentityStaffTiesReader } from './identity-staff-ties.reader';
 import { PrismaSalesRankingReader } from './prisma-sales-ranking.reader';
+import { CONNECTIONS, type Connections } from '../../../platform/connections/connections';
+import { stripeKeysFrom } from '../../../platform/stripe/stripe-keys';
+import { CARD_FORM_KEYS, type CardFormKeys } from '../application/ports/card-form-keys';
 import { StripeCheckoutGateway } from './stripe-checkout-gateway';
 import { SubjectKeyPickupCodeVault } from './subject-key-pickup-code-vault';
 import { SubjectKeyShipToCipher } from './subject-key-ship-to-cipher';
@@ -274,6 +318,11 @@ export const orderingProviders: readonly FactoryProvider[] = [
       new PrismaCapturedPaymentsReader(prisma),
   },
   {
+    provide: MONEY_CHECK_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): MoneyCheckReader => new PrismaMoneyCheckReader(prisma),
+  },
+  {
     provide: PURCHASE_IDS_READER,
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): PurchaseIdsReader => new PrismaPurchaseIdsReader(prisma),
@@ -330,6 +379,12 @@ export const orderingProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): ShipToRetentionRepository =>
       new PrismaShipToRetentionRepository(prisma),
+  },
+  {
+    provide: PAYMENT_WINDOW_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): PaymentWindowRepository =>
+      new PrismaPaymentWindowRepository(prisma),
   },
   {
     provide: MARKET_ZONES,
@@ -422,20 +477,26 @@ export const orderingProviders: readonly FactoryProvider[] = [
   },
   {
     provide: CHECKOUT_GATEWAY,
-    inject: [APP_CONFIG],
-    useFactory: (config: AppConfig): CheckoutGateway => {
+    inject: [CONNECTIONS, APP_CONFIG],
+    useFactory: (connections: Connections, config: AppConfig): CheckoutGateway => {
       // A key without the card-only configuration starts no card payment (the gateway fails
-      // closed); said once at boot so the cause is not a silent "unavailable" at checkout.
+      // closed); said once at boot so the cause is not a silent "unavailable" at checkout. A set
+      // saved in the panel always has both.
       if (config.stripeSecretKey !== null && config.stripePaymentMethodConfiguration === null) {
         new Logger('OrderingProviders').warn(
           'STRIPE_SECRET_KEY is set without STRIPE_PAYMENT_METHOD_CONFIGURATION: checkout answers unavailable',
         );
       }
-      return new StripeCheckoutGateway(
-        config.stripeSecretKey,
-        config.stripePaymentMethodConfiguration,
-      );
+      const keys = stripeKeysFrom(connections);
+      return new StripeCheckoutGateway(keys.secretKey, keys.paymentMethodConfiguration);
     },
+  },
+  {
+    provide: CARD_FORM_KEYS,
+    inject: [CONNECTIONS],
+    useFactory: (connections: Connections): CardFormKeys => ({
+      now: stripeKeysFrom(connections).browserKeys,
+    }),
   },
   {
     provide: PAYMENT_ATTEMPT_LIMITS,
@@ -445,22 +506,79 @@ export const orderingProviders: readonly FactoryProvider[] = [
   },
   {
     provide: ORDERING_POLICY,
-    inject: [MarketRegistry, SERVICE_AREA_READER, SETTINGS_FACADE],
+    inject: [
+      MarketRegistry,
+      SERVICE_AREA_READER,
+      SETTINGS_FACADE,
+      UNIT_OF_WORK,
+      PAYMENT_WINDOW_REPOSITORY,
+    ],
     useFactory: (
       markets: MarketRegistry,
       areas: ServiceAreaReader,
       settings: SettingsFacade,
+      unitOfWork: UnitOfWork,
+      windows: PaymentWindowRepository,
     ): OrderingPolicy =>
-      new ConfigOrderingPolicy(markets, areas, new FacadeAcceptanceRules(settings), {
-        read: async (context) =>
-          (await settings.storeHoursLimits(context))?.pickupDaysAheadMax ?? null,
-      }),
+      new ConfigOrderingPolicy(
+        markets,
+        areas,
+        new FacadeAcceptanceRules(settings),
+        {
+          read: async (context) =>
+            (await settings.storeHoursLimits(context))?.pickupDaysAheadMax ?? null,
+        },
+        new StoredPaymentWindow(unitOfWork, windows),
+      ),
   },
   {
     provide: DELIVERY_METHOD_POLICY,
     inject: [SHIPPING_FACADE],
     useFactory: (shipping: ShippingFacade): DeliveryMethodPolicy =>
       new ShippingDeliveryMethodPolicy(shipping),
+  },
+  {
+    provide: PLATFORM_DISCOUNT_TAX_RULE,
+    inject: [SETTINGS_FACADE],
+    useFactory: (settings: SettingsFacade): PlatformDiscountTaxRule =>
+      new FacadePlatformDiscountTaxRule(settings),
+  },
+  // Tax 3.1: the invoices of paid orders.
+  {
+    provide: INVOICE_REPOSITORY,
+    inject: [PrismaService, ID_GENERATOR],
+    useFactory: (prisma: PrismaService, ids: IdGenerator): InvoiceRepository =>
+      new PrismaInvoiceRepository(prisma, ids),
+  },
+  // Tax 3.2: the notes of refunds of invoiced sales.
+  {
+    provide: ADJUSTMENT_NOTE_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): AdjustmentNoteRepository =>
+      new PrismaAdjustmentNoteRepository(prisma),
+  },
+  {
+    provide: INVOICE_GATE,
+    inject: [ORDERING_POLICY, ADVISER_TOPICS_FACADE],
+    useFactory: (policy: OrderingPolicy, tax: AdviserTopicsFacade): InvoiceGate =>
+      new TopicsInvoiceGate(policy, tax),
+  },
+  {
+    provide: INVOICE_LIMITS,
+    inject: [SETTINGS_FACADE],
+    useFactory: (settings: SettingsFacade): InvoiceLimits => new FacadeInvoiceLimits(settings),
+  },
+  {
+    provide: INVOICE_PEOPLE,
+    inject: [SELLERS_FACADE, IDENTITY_FACADE],
+    useFactory: (sellers: SellersFacade, identity: IdentityFacade): InvoicePeople =>
+      new FacadeInvoicePeople(sellers, identity),
+  },
+  {
+    provide: INVOICE_PARTIES_CIPHER,
+    inject: [SUBJECT_KEY_SERVICE],
+    useFactory: (keys: SubjectKeyService): InvoicePartiesCipher =>
+      new SubjectKeyInvoicePartiesCipher(keys),
   },
   {
     provide: ORDER_TAX_CATEGORIES,

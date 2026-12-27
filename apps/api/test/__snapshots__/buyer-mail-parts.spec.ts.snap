@@ -552,6 +552,424 @@ C
 }
 `;
 
+exports[`credit-settled in English is what the buyer got before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "We settled all the store credit in your Mondapac account, as agreed with our support team.",
+      },
+      {
+        "kind": "facts",
+        "rows": [
+          {
+            "label": "Promotional credit given up",
+            "value": "$5.00",
+          },
+          {
+            "label": "Paid back to you",
+            "value": "$12.00",
+          },
+          {
+            "label": "Your store credit now",
+            "value": "$0.00",
+          },
+        ],
+      },
+      {
+        "kind": "notice",
+        "text": "If you did not agree to this, contact us right away. Our support address is at the end of this email.",
+        "tone": "security",
+      },
+    ],
+    "body": "Your store credit was settled
+
+We settled all the store credit in your Mondapac account, as agreed with our support team.
+
+Promotional credit given up: $5.00
+
+Paid back to you: $12.00
+
+Your store credit now: $0.00
+
+If you did not agree to this, contact us right away. Our support address is at the end of this email.",
+    "family": "account",
+    "footerLine": null,
+    "heading": "Your store credit was settled",
+    "marketingFooter": null,
+    "preheader": "We settled all the store credit in your Mondapac account, as agreed with our support team.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "e8fe28081bdb190963cf55d23516e92a9bc6e3d4ec172b24a74c224850fbb307",
+  "subject": "Your store credit was settled",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Your store credit was settled
+
+We settled all the store credit in your Mondapac account, as agreed with our support team.
+
+Promotional credit given up: $5.00
+
+Paid back to you: $12.00
+
+Your store credit now: $0.00
+
+If you did not agree to this, contact us right away. Our support address is at the end of this email.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`credit-settled in Persian is pinned, right to left and wholly from the translated parts 1`] = `
+{
+  "document": {
+    "actions": [],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "همان‌طور که با تیم پشتیبانی ما توافق شد، همهٔ اعتبار فروشگاهی حساب Mondapac شما را تسویه کردیم.",
+      },
+      {
+        "kind": "facts",
+        "rows": [
+          {
+            "label": "اعتبار هدیه که از آن گذشتید",
+            "value": "$5.00",
+          },
+          {
+            "label": "به شما بازپرداخت شد",
+            "value": "$12.00",
+          },
+          {
+            "label": "اعتبار فروشگاهی شما اکنون",
+            "value": "$0.00",
+          },
+        ],
+      },
+      {
+        "kind": "notice",
+        "text": "اگر با این کار موافق نبودید، فوراً با ما تماس بگیرید. نشانی پشتیبانی ما در پایان این ایمیل است.",
+        "tone": "security",
+      },
+    ],
+    "body": "اعتبار فروشگاهی شما تسویه شد
+
+همان‌طور که با تیم پشتیبانی ما توافق شد، همهٔ اعتبار فروشگاهی حساب Mondapac شما را تسویه کردیم.
+
+اعتبار هدیه که از آن گذشتید: $5.00
+
+به شما بازپرداخت شد: $12.00
+
+اعتبار فروشگاهی شما اکنون: $0.00
+
+اگر با این کار موافق نبودید، فوراً با ما تماس بگیرید. نشانی پشتیبانی ما در پایان این ایمیل است.",
+    "family": "account",
+    "footerLine": null,
+    "heading": "اعتبار فروشگاهی شما تسویه شد",
+    "marketingFooter": null,
+    "preheader": "همان‌طور که با تیم پشتیبانی ما توافق شد، همهٔ اعتبار فروشگاهی حساب Mondapac شما را تسویه کردیم.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "307b28f2284b0eff8947f55b849a7adea15e856613b8dc689ccfeaf5844e3f84",
+  "subject": "اعتبار فروشگاهی شما تسویه شد",
+  "text": "MONDAPAC
+--------------------------------------------
+
+اعتبار فروشگاهی شما تسویه شد
+
+همان‌طور که با تیم پشتیبانی ما توافق شد، همهٔ اعتبار فروشگاهی حساب Mondapac شما را تسویه کردیم.
+
+اعتبار هدیه که از آن گذشتید: $5.00
+
+به شما بازپرداخت شد: $12.00
+
+اعتبار فروشگاهی شما اکنون: $0.00
+
+اگر با این کار موافق نبودید، فوراً با ما تماس بگیرید. نشانی پشتیبانی ما در پایان این ایمیل است.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`credit-settled:given-up in English is what the buyer got before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "We settled all the store credit in your Mondapac account, as agreed with our support team.",
+      },
+      {
+        "kind": "facts",
+        "rows": [
+          {
+            "label": "Credit from refunds given up",
+            "value": "$12.00",
+          },
+          {
+            "label": "Your store credit now",
+            "value": "$0.00",
+          },
+        ],
+      },
+      {
+        "kind": "notice",
+        "text": "If you did not agree to this, contact us right away. Our support address is at the end of this email.",
+        "tone": "security",
+      },
+    ],
+    "body": "Your store credit was settled
+
+We settled all the store credit in your Mondapac account, as agreed with our support team.
+
+Credit from refunds given up: $12.00
+
+Your store credit now: $0.00
+
+If you did not agree to this, contact us right away. Our support address is at the end of this email.",
+    "family": "account",
+    "footerLine": null,
+    "heading": "Your store credit was settled",
+    "marketingFooter": null,
+    "preheader": "We settled all the store credit in your Mondapac account, as agreed with our support team.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "391bb3199349333ce8e1c3a18f8d4b4b27e011ebd7ea4bcf741fbfdf8306897f",
+  "subject": "Your store credit was settled",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Your store credit was settled
+
+We settled all the store credit in your Mondapac account, as agreed with our support team.
+
+Credit from refunds given up: $12.00
+
+Your store credit now: $0.00
+
+If you did not agree to this, contact us right away. Our support address is at the end of this email.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`credit-settled:given-up in Persian is pinned, right to left and wholly from the translated parts 1`] = `
+{
+  "document": {
+    "actions": [],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "همان‌طور که با تیم پشتیبانی ما توافق شد، همهٔ اعتبار فروشگاهی حساب Mondapac شما را تسویه کردیم.",
+      },
+      {
+        "kind": "facts",
+        "rows": [
+          {
+            "label": "اعتبار بازپرداخت که از آن گذشتید",
+            "value": "$12.00",
+          },
+          {
+            "label": "اعتبار فروشگاهی شما اکنون",
+            "value": "$0.00",
+          },
+        ],
+      },
+      {
+        "kind": "notice",
+        "text": "اگر با این کار موافق نبودید، فوراً با ما تماس بگیرید. نشانی پشتیبانی ما در پایان این ایمیل است.",
+        "tone": "security",
+      },
+    ],
+    "body": "اعتبار فروشگاهی شما تسویه شد
+
+همان‌طور که با تیم پشتیبانی ما توافق شد، همهٔ اعتبار فروشگاهی حساب Mondapac شما را تسویه کردیم.
+
+اعتبار بازپرداخت که از آن گذشتید: $12.00
+
+اعتبار فروشگاهی شما اکنون: $0.00
+
+اگر با این کار موافق نبودید، فوراً با ما تماس بگیرید. نشانی پشتیبانی ما در پایان این ایمیل است.",
+    "family": "account",
+    "footerLine": null,
+    "heading": "اعتبار فروشگاهی شما تسویه شد",
+    "marketingFooter": null,
+    "preheader": "همان‌طور که با تیم پشتیبانی ما توافق شد، همهٔ اعتبار فروشگاهی حساب Mondapac شما را تسویه کردیم.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "220dfc71c70f384208a5ea39ee2954b1b4ded4c37342c9bfc5632140e8055ef9",
+  "subject": "اعتبار فروشگاهی شما تسویه شد",
+  "text": "MONDAPAC
+--------------------------------------------
+
+اعتبار فروشگاهی شما تسویه شد
+
+همان‌طور که با تیم پشتیبانی ما توافق شد، همهٔ اعتبار فروشگاهی حساب Mondapac شما را تسویه کردیم.
+
+اعتبار بازپرداخت که از آن گذشتید: $12.00
+
+اعتبار فروشگاهی شما اکنون: $0.00
+
+اگر با این کار موافق نبودید، فوراً با ما تماس بگیرید. نشانی پشتیبانی ما در پایان این ایمیل است.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`credit-settled:promo-only in English is what the buyer got before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "We settled all the store credit in your Mondapac account, as agreed with our support team.",
+      },
+      {
+        "kind": "facts",
+        "rows": [
+          {
+            "label": "Promotional credit given up",
+            "value": "$5.00",
+          },
+          {
+            "label": "Your store credit now",
+            "value": "$0.00",
+          },
+        ],
+      },
+      {
+        "kind": "notice",
+        "text": "If you did not agree to this, contact us right away. Our support address is at the end of this email.",
+        "tone": "security",
+      },
+    ],
+    "body": "Your store credit was settled
+
+We settled all the store credit in your Mondapac account, as agreed with our support team.
+
+Promotional credit given up: $5.00
+
+Your store credit now: $0.00
+
+If you did not agree to this, contact us right away. Our support address is at the end of this email.",
+    "family": "account",
+    "footerLine": null,
+    "heading": "Your store credit was settled",
+    "marketingFooter": null,
+    "preheader": "We settled all the store credit in your Mondapac account, as agreed with our support team.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "93162cc61b95cecbdabdda7060b25d3ca08aec15125f573ee48e7daa3538068b",
+  "subject": "Your store credit was settled",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Your store credit was settled
+
+We settled all the store credit in your Mondapac account, as agreed with our support team.
+
+Promotional credit given up: $5.00
+
+Your store credit now: $0.00
+
+If you did not agree to this, contact us right away. Our support address is at the end of this email.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`credit-settled:promo-only in Persian is pinned, right to left and wholly from the translated parts 1`] = `
+{
+  "document": {
+    "actions": [],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "همان‌طور که با تیم پشتیبانی ما توافق شد، همهٔ اعتبار فروشگاهی حساب Mondapac شما را تسویه کردیم.",
+      },
+      {
+        "kind": "facts",
+        "rows": [
+          {
+            "label": "اعتبار هدیه که از آن گذشتید",
+            "value": "$5.00",
+          },
+          {
+            "label": "اعتبار فروشگاهی شما اکنون",
+            "value": "$0.00",
+          },
+        ],
+      },
+      {
+        "kind": "notice",
+        "text": "اگر با این کار موافق نبودید، فوراً با ما تماس بگیرید. نشانی پشتیبانی ما در پایان این ایمیل است.",
+        "tone": "security",
+      },
+    ],
+    "body": "اعتبار فروشگاهی شما تسویه شد
+
+همان‌طور که با تیم پشتیبانی ما توافق شد، همهٔ اعتبار فروشگاهی حساب Mondapac شما را تسویه کردیم.
+
+اعتبار هدیه که از آن گذشتید: $5.00
+
+اعتبار فروشگاهی شما اکنون: $0.00
+
+اگر با این کار موافق نبودید، فوراً با ما تماس بگیرید. نشانی پشتیبانی ما در پایان این ایمیل است.",
+    "family": "account",
+    "footerLine": null,
+    "heading": "اعتبار فروشگاهی شما تسویه شد",
+    "marketingFooter": null,
+    "preheader": "همان‌طور که با تیم پشتیبانی ما توافق شد، همهٔ اعتبار فروشگاهی حساب Mondapac شما را تسویه کردیم.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "5de0fb1ce25725fc1be34d4a122383b8b27db2e32e1eb5f368721dcad219c89f",
+  "subject": "اعتبار فروشگاهی شما تسویه شد",
+  "text": "MONDAPAC
+--------------------------------------------
+
+اعتبار فروشگاهی شما تسویه شد
+
+همان‌طور که با تیم پشتیبانی ما توافق شد، همهٔ اعتبار فروشگاهی حساب Mondapac شما را تسویه کردیم.
+
+اعتبار هدیه که از آن گذشتید: $5.00
+
+اعتبار فروشگاهی شما اکنون: $0.00
+
+اگر با این کار موافق نبودید، فوراً با ما تماس بگیرید. نشانی پشتیبانی ما در پایان این ایمیل است.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
 exports[`item-unavailable-refund in English is what the buyer got before, byte by byte 1`] = `
 {
   "document": {
@@ -1065,15 +1483,19 @@ Items:
 - زعفران <b> & "x" x 2
 
 View your order (you will be asked to sign in):
-https://www.mondapac.com.au/account/orders/1",
+https://www.mondapac.com.au/account/orders/1
+
+This is not a tax invoice.",
     "family": "order",
     "footerLine": null,
     "heading": "Order confirmation",
     "marketingFooter": null,
     "preheader": "Thank you.",
-    "smallPrint": [],
+    "smallPrint": [
+      "This is not a tax invoice.",
+    ],
   },
-  "htmlSha256": "b2480f2de76d7a79512c26ab591fbe0688db6046ae1106f6f8be429d19d64ded",
+  "htmlSha256": "2e326a901febedd9faeb095698dd2d2136200e9119135d738786fef837896bc9",
   "subject": "Order confirmation",
   "text": "MONDAPAC
 --------------------------------------------
@@ -1091,6 +1513,8 @@ Items:
 
 View your order (you will be asked to sign in):
 https://www.mondapac.com.au/account/orders/1
+
+This is not a tax invoice.
 
 --------------------------------------------
 This is an automatic message from Mondapac. Replies are not read.
@@ -1155,15 +1579,19 @@ exports[`order-confirmation in Persian is pinned, right to left and wholly from 
 - زعفران <b> & "x" x 2
 
 مشاهدهٔ سفارش (از شما خواسته می‌شود وارد شوید):
-https://www.mondapac.com.au/account/orders/1",
+https://www.mondapac.com.au/account/orders/1
+
+این یک فاکتور مالیاتی نیست.",
     "family": "order",
     "footerLine": null,
     "heading": "تأیید سفارش",
     "marketingFooter": null,
     "preheader": "سپاسگزاریم.",
-    "smallPrint": [],
+    "smallPrint": [
+      "این یک فاکتور مالیاتی نیست.",
+    ],
   },
-  "htmlSha256": "36b76a890879205dbef35abdb70db0d5c29e7c7d8d3c3ef79c72e37e46ebf51f",
+  "htmlSha256": "7f83c69d70079a6f1c86d5e8047f16f61d27936ea4b930cb43e72c6ed03e261f",
   "subject": "تأیید سفارش",
   "text": "MONDAPAC
 --------------------------------------------
@@ -1181,6 +1609,8 @@ https://www.mondapac.com.au/account/orders/1",
 
 مشاهدهٔ سفارش (از شما خواسته می‌شود وارد شوید):
 https://www.mondapac.com.au/account/orders/1
+
+این یک فاکتور مالیاتی نیست.
 
 --------------------------------------------
 This is an automatic message from Mondapac. Replies are not read.
@@ -1230,15 +1660,19 @@ Items:
 
 
 View your order (you will be asked to sign in):
-https://www.mondapac.com.au/account/orders/1",
+https://www.mondapac.com.au/account/orders/1
+
+This is not a tax invoice.",
     "family": "order",
     "footerLine": null,
     "heading": "Order confirmation",
     "marketingFooter": null,
     "preheader": "Thank you.",
-    "smallPrint": [],
+    "smallPrint": [
+      "This is not a tax invoice.",
+    ],
   },
-  "htmlSha256": "36f3f91f99d0cca7bfdd3f15852bf73aed3f047659d9e67aa1c45efa1db7add5",
+  "htmlSha256": "46f64458b1c0736bc9f0e87c75cbead12a94b4a057c937aa8a8cb112d7efa613",
   "subject": "Order confirmation",
   "text": "MONDAPAC
 --------------------------------------------
@@ -1254,6 +1688,8 @@ Items:
 
 View your order (you will be asked to sign in):
 https://www.mondapac.com.au/account/orders/1
+
+This is not a tax invoice.
 
 --------------------------------------------
 This is an automatic message from Mondapac. Replies are not read.
@@ -1303,15 +1739,19 @@ exports[`order-confirmation:no-lines in Persian is pinned, right to left and who
 
 
 مشاهدهٔ سفارش (از شما خواسته می‌شود وارد شوید):
-https://www.mondapac.com.au/account/orders/1",
+https://www.mondapac.com.au/account/orders/1
+
+این یک فاکتور مالیاتی نیست.",
     "family": "order",
     "footerLine": null,
     "heading": "تأیید سفارش",
     "marketingFooter": null,
     "preheader": "سپاسگزاریم.",
-    "smallPrint": [],
+    "smallPrint": [
+      "این یک فاکتور مالیاتی نیست.",
+    ],
   },
-  "htmlSha256": "8f38ffb97f43a682585b0adb89d1274cf699899cdf2d205d05142c0c8ac91d25",
+  "htmlSha256": "aa63b8899b5bcd9d9ffccbb6a0506b96e346b947abb2a2f2e9b65a4c141cebdc",
   "subject": "تأیید سفارش",
   "text": "MONDAPAC
 --------------------------------------------
@@ -1327,6 +1767,8 @@ https://www.mondapac.com.au/account/orders/1",
 
 مشاهدهٔ سفارش (از شما خواسته می‌شود وارد شوید):
 https://www.mondapac.com.au/account/orders/1
+
+این یک فاکتور مالیاتی نیست.
 
 --------------------------------------------
 This is an automatic message from Mondapac. Replies are not read.
@@ -1391,15 +1833,19 @@ Items:
 - زعفران <b> & "x" x 2
 
 View your order (you will be asked to sign in):
-https://www.mondapac.com.au/account/orders/1",
+https://www.mondapac.com.au/account/orders/1
+
+This is not a tax invoice.",
     "family": "order",
     "footerLine": null,
     "heading": "Order confirmation",
     "marketingFooter": null,
     "preheader": "Thank you.",
-    "smallPrint": [],
+    "smallPrint": [
+      "This is not a tax invoice.",
+    ],
   },
-  "htmlSha256": "ee403d9a4a85f99b2bea57a5244cd2cfccf6da83c77932b802cd528eba91ab76",
+  "htmlSha256": "c45f5d930086d92f7316ab7e00b789e4dc500b683fb383716079f36fb9a2a80b",
   "subject": "Order confirmation",
   "text": "MONDAPAC
 --------------------------------------------
@@ -1417,6 +1863,8 @@ Items:
 
 View your order (you will be asked to sign in):
 https://www.mondapac.com.au/account/orders/1
+
+This is not a tax invoice.
 
 --------------------------------------------
 This is an automatic message from Mondapac. Replies are not read.
@@ -1481,15 +1929,19 @@ exports[`order-confirmation-accepted in Persian is pinned, right to left and who
 - زعفران <b> & "x" x 2
 
 مشاهدهٔ سفارش (از شما خواسته می‌شود وارد شوید):
-https://www.mondapac.com.au/account/orders/1",
+https://www.mondapac.com.au/account/orders/1
+
+این یک فاکتور مالیاتی نیست.",
     "family": "order",
     "footerLine": null,
     "heading": "تأیید سفارش",
     "marketingFooter": null,
     "preheader": "سپاسگزاریم.",
-    "smallPrint": [],
+    "smallPrint": [
+      "این یک فاکتور مالیاتی نیست.",
+    ],
   },
-  "htmlSha256": "b3af7b0924309a0e5ad4844c0f127b9ede918fa4ebce3f4ffd51884be1659026",
+  "htmlSha256": "fa3676db375a2e4e3a1b748d4cd68e02d4b5679d533b5b597f49006955bf8aaa",
   "subject": "تأیید سفارش",
   "text": "MONDAPAC
 --------------------------------------------
@@ -1507,6 +1959,8 @@ https://www.mondapac.com.au/account/orders/1",
 
 مشاهدهٔ سفارش (از شما خواسته می‌شود وارد شوید):
 https://www.mondapac.com.au/account/orders/1
+
+این یک فاکتور مالیاتی نیست.
 
 --------------------------------------------
 This is an automatic message from Mondapac. Replies are not read.
@@ -1577,15 +2031,19 @@ Items:
 - زعفران <b> & "x" x 2
 
 View your order (you will be asked to sign in):
-https://www.mondapac.com.au/account/orders/1",
+https://www.mondapac.com.au/account/orders/1
+
+This is not a tax invoice.",
     "family": "order",
     "footerLine": null,
     "heading": "Order confirmation",
     "marketingFooter": null,
     "preheader": "Thank you.",
-    "smallPrint": [],
+    "smallPrint": [
+      "This is not a tax invoice.",
+    ],
   },
-  "htmlSha256": "4c9d2abaecf0a1d50959b3e37a42c9d1c253aea10851838e18bdc21bed17a72b",
+  "htmlSha256": "12f67f720aa5081ab6ace80073fdd8a8729562c35b1ea0d922153b2264cd96dc",
   "subject": "Order confirmation",
   "text": "MONDAPAC
 --------------------------------------------
@@ -1604,6 +2062,8 @@ Items:
 
 View your order (you will be asked to sign in):
 https://www.mondapac.com.au/account/orders/1
+
+This is not a tax invoice.
 
 --------------------------------------------
 This is an automatic message from Mondapac. Replies are not read.
@@ -1674,15 +2134,19 @@ exports[`order-confirmation-awaiting in Persian is pinned, right to left and who
 - زعفران <b> & "x" x 2
 
 مشاهدهٔ سفارش (از شما خواسته می‌شود وارد شوید):
-https://www.mondapac.com.au/account/orders/1",
+https://www.mondapac.com.au/account/orders/1
+
+این یک فاکتور مالیاتی نیست.",
     "family": "order",
     "footerLine": null,
     "heading": "تأیید سفارش",
     "marketingFooter": null,
     "preheader": "سپاسگزاریم.",
-    "smallPrint": [],
+    "smallPrint": [
+      "این یک فاکتور مالیاتی نیست.",
+    ],
   },
-  "htmlSha256": "702783d650b6ff5e36b41bf84303c1b372e6500b2c8b8dc5240568e47b30506c",
+  "htmlSha256": "2459ae181d46a0930c85f0fa2aa13960d6f8b8743bff5332099de08a885ed12a",
   "subject": "تأیید سفارش",
   "text": "MONDAPAC
 --------------------------------------------
@@ -1701,6 +2165,8 @@ https://www.mondapac.com.au/account/orders/1",
 
 مشاهدهٔ سفارش (از شما خواسته می‌شود وارد شوید):
 https://www.mondapac.com.au/account/orders/1
+
+این یک فاکتور مالیاتی نیست.
 
 --------------------------------------------
 This is an automatic message from Mondapac. Replies are not read.
@@ -4567,6 +5033,136 @@ https://www.mondapac.com.au/account/reviews
 این ایمیل را دریافت می‌کنید چون با دریافت ایمیل‌های تبلیغاتی از Mondapac موافقت کرده‌اید.
 هر زمان بخواهید لغو اشتراک کنید: https://www.mondapac.com.au/u?t=1
 تماس با ما: support@mondapac.com.au
+C
+",
+}
+`;
+
+exports[`terms-change in English is what the buyer got before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "Read the Terms of use",
+        "url": "https://www.mondapac.com.au/terms",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "We have published a new version of our Terms of use. It applies from 26 February 2027.",
+      },
+      {
+        "kind": "paragraph",
+        "text": "You don't need to do anything. Orders you placed before we published it are not affected. Any order you place from now on is under the new version.",
+      },
+      {
+        "kind": "notice",
+        "text": "If you don't agree with the new version, you can delete your account before that day.",
+        "tone": "info",
+      },
+    ],
+    "body": "We have new Terms of use
+
+We have published a new version of our Terms of use. It applies from 26 February 2027.
+
+You don't need to do anything. Orders you placed before we published it are not affected. Any order you place from now on is under the new version.
+
+If you don't agree with the new version, you can delete your account before that day.
+
+Read the Terms of use:
+https://www.mondapac.com.au/terms",
+    "family": "account",
+    "footerLine": null,
+    "heading": "We have new Terms of use",
+    "marketingFooter": null,
+    "preheader": "We have published a new version of our Terms of use.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "6e18d3635009b92b8d09069f6afdd18f9ef7d843d5cb68a901fb731ede54b189",
+  "subject": "Mondapac has new Terms of use",
+  "text": "MONDAPAC
+--------------------------------------------
+
+We have new Terms of use
+
+We have published a new version of our Terms of use. It applies from 26 February 2027.
+
+You don't need to do anything. Orders you placed before we published it are not affected. Any order you place from now on is under the new version.
+
+If you don't agree with the new version, you can delete your account before that day.
+
+Read the Terms of use:
+https://www.mondapac.com.au/terms
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`terms-change in Persian is pinned, right to left and wholly from the translated parts 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "خواندن شرایط استفاده",
+        "url": "https://www.mondapac.com.au/terms",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "نسخهٔ تازه‌ای از شرایط استفاده را منتشر کرده‌ایم. این نسخه از 26 February 2027 اجرا می‌شود.",
+      },
+      {
+        "kind": "paragraph",
+        "text": "لازم نیست کاری انجام دهید. سفارش‌هایی که پیش از انتشار آن ثبت کرده‌اید تغییر نمی‌کنند. هر سفارشی که از این پس ثبت کنید زیر نسخهٔ تازه است.",
+      },
+      {
+        "kind": "notice",
+        "text": "اگر با نسخهٔ تازه موافق نیستید، می‌توانید پیش از آن روز حساب خود را حذف کنید.",
+        "tone": "info",
+      },
+    ],
+    "body": "شرایط استفادهٔ ما تازه شده است
+
+نسخهٔ تازه‌ای از شرایط استفاده را منتشر کرده‌ایم. این نسخه از 26 February 2027 اجرا می‌شود.
+
+لازم نیست کاری انجام دهید. سفارش‌هایی که پیش از انتشار آن ثبت کرده‌اید تغییر نمی‌کنند. هر سفارشی که از این پس ثبت کنید زیر نسخهٔ تازه است.
+
+اگر با نسخهٔ تازه موافق نیستید، می‌توانید پیش از آن روز حساب خود را حذف کنید.
+
+خواندن شرایط استفاده:
+https://www.mondapac.com.au/terms",
+    "family": "account",
+    "footerLine": null,
+    "heading": "شرایط استفادهٔ ما تازه شده است",
+    "marketingFooter": null,
+    "preheader": "نسخهٔ تازه‌ای از شرایط استفاده را منتشر کرده‌ایم.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "3adc0cc910d7dacfbe7e18c2c4d04e2a283f6a7668764659c77ccef0bac674a5",
+  "subject": "شرایط استفادهٔ تازهٔ Mondapac",
+  "text": "MONDAPAC
+--------------------------------------------
+
+شرایط استفادهٔ ما تازه شده است
+
+نسخهٔ تازه‌ای از شرایط استفاده را منتشر کرده‌ایم. این نسخه از 26 February 2027 اجرا می‌شود.
+
+لازم نیست کاری انجام دهید. سفارش‌هایی که پیش از انتشار آن ثبت کرده‌اید تغییر نمی‌کنند. هر سفارشی که از این پس ثبت کنید زیر نسخهٔ تازه است.
+
+اگر با نسخهٔ تازه موافق نیستید، می‌توانید پیش از آن روز حساب خود را حذف کنید.
+
+خواندن شرایط استفاده:
+https://www.mondapac.com.au/terms
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
 C
 ",
 }

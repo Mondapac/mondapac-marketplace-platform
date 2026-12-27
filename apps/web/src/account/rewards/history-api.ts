@@ -29,6 +29,7 @@ export const REWARD_KINDS = [
   'credit-returned',
   'credit-expired',
   'credit-taken-back',
+  'credit-settled',
 ] as const;
 export type RewardKind = (typeof REWARD_KINDS)[number];
 

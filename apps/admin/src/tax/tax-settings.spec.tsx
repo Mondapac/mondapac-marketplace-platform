@@ -9,7 +9,7 @@ vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
 import { callApi } from '../api/client.ts';
 import { StepUpProvider } from '../step-up/step-up.tsx';
 import { readinessOf } from './readiness-section.tsx';
-import { daysValue, percentValue, thresholdValue, toDraft } from './settings-form.ts';
+import { daysValue } from './settings-form.ts';
 import { TaxSettingsPanel } from './settings-panel.tsx';
 import {
   READINESS_CHECKS,
@@ -28,9 +28,9 @@ const setting = (code: string, value: string, reviewed = false): TaxSetting => (
   review: { reviewed },
 });
 const markets = {
-  AU: { currency: 'AUD', threshold: 'AUD:7500000', yearStartMonth: 7 },
+  AU: { currency: 'AUD', yearStartMonth: 7 },
   // The synthetic Market: another currency (no decimals here) and another tax year.
-  ZZ: { currency: 'JPY', threshold: 'JPY:40000', yearStartMonth: 1 },
+  ZZ: { currency: 'JPY', yearStartMonth: 1 },
 };
 const settingsOf = (
   patch: Partial<TaxSettings> = {},
@@ -45,8 +45,6 @@ const settingsOf = (
   }> = {},
 ): TaxSettings => ({
   settings: [
-    setting('tax-seller-threshold', markets[market].threshold, reviewed),
-    setting('tax-seller-warning-percent', '80', reviewed),
     setting('tax-report-period', 'quarter', reviewed),
     setting('tax-difference-days', '14'),
     setting('tax-second-admin', second),
@@ -70,6 +68,7 @@ const proposal = (patch: Partial<TaxProposal> = {}): TaxProposal => ({
   ...patch,
 });
 const READY: Readiness = {
+  registration: { open: 0, total: 1 },
   categories: { open: 12, total: 86 },
   products: { open: 0, total: 0 },
   sellers: { open: 0, total: 38 },
@@ -88,6 +87,8 @@ const mount = (initial = settingsOf(), readiness = READY, canManage = true) =>
         <TaxSettingsPanel
           initial={initial}
           initialReadiness={readiness}
+          initialOwn="no-access"
+          canManageOwn={false}
           canManage={canManage}
           csrfToken="csrf"
         />
@@ -112,24 +113,8 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('tax settings values', () => {
-  it('stores a threshold in the minor units of its own currency, or none', () => {
-    expect(thresholdValue('75,000.00', 'AUD')).toBe('AUD:7500000');
-    expect(thresholdValue('40000', 'JPY')).toBe('JPY:40000');
-    expect(thresholdValue(' ', 'AUD')).toBe('none');
-    for (const bad of ['0', '-5', '1.234', 'abc']) expect(thresholdValue(bad, 'AUD')).toBeNull();
-    expect(thresholdValue('1.5', 'JPY')).toBeNull();
-    expect(toDraft(settingsOf()).threshold).toBe('75000.00');
-    expect(toDraft(settingsOf({}, { market: 'ZZ' })).threshold).toBe('40000');
-  });
-
   it('takes whole numbers in their limits only', () => {
-    expect([percentValue('50'), percentValue('100'), daysValue('0'), daysValue('30')]).toEqual([
-      '50',
-      '100',
-      '0',
-      '30',
-    ]);
-    for (const bad of ['49', '101', '80.5', '']) expect(percentValue(bad)).toBeNull();
+    expect([daysValue('0'), daysValue('30')]).toEqual(['0', '30']);
     for (const bad of ['31', '-1', '', '1e1']) expect(daysValue(bad)).toBeNull();
   });
 });
@@ -166,15 +151,16 @@ describe('the readiness list', () => {
       ok({ approved: 3, differs: 1, notChecked: 1, closed: 2, enforced: true }),
     );
     mount(settingsOf(), {
+      registration: { open: 0, total: 1 },
       categories: 'no-access',
       products: 'no-access',
       sellers: null,
       buying: null,
       answers: null,
     });
-    expect(screen.queryByText('Done')).toBeNull();
+    expect(screen.getAllByText('Done')).toHaveLength(1);
     expect(screen.getByText(/this page cannot say that tax is ready/)).toBeTruthy();
-    expect(screen.getAllByText(/Your role cannot see this count/)).toHaveLength(2);
+    expect(screen.getAllByText(/Your role cannot see this check/)).toHaveLength(2);
     press('Try again: Sellers without a checked GST status');
     expect(await screen.findByText('2 of 3 approved sellers.')).toBeTruthy();
     expect(call).toHaveBeenCalledWith('GET', 'sellers/admin/tax/readiness');
@@ -200,8 +186,10 @@ describe('the readiness list', () => {
       null,
       null,
       null,
+      null,
     ]);
     const done: Readiness = {
+      registration: { open: 0, total: 1 },
       categories: { open: 0, total: 86 },
       products: { open: 0, total: 0 },
       sellers: { open: 0, total: 38 },
@@ -259,41 +247,38 @@ describe('the plain settings', () => {
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull());
   });
 
-  it('sends nothing while a value is wrong, and asks a note where changes are reviewed', async () => {
+  it('asks a note where changes are reviewed, and keeps the draft of a failed save', async () => {
     call.mockResolvedValue(fail(503, 'access.unavailable'));
     mount(settingsOf({}, { reviewed: true }));
-    type('Warn from (%)', '20');
-    press('Save changes');
-    expect(screen.getByText('Enter a whole number from 50 to 100.')).toBeTruthy();
-    type('Warn from (%)', '90');
+    fireEvent.click(screen.getByRole('radio', { name: 'Month' }));
     press('Save changes');
     expect(writes()).toHaveLength(0);
-    type(/^Note/, 'Earlier warning.');
+    type(/^Note/, 'Monthly reports.');
     press('Save changes');
     await waitFor(() => expect(writes()).toHaveLength(1));
-    expect(writes()[0]?.[2]).toMatchObject({ note: 'Earlier warning.' });
+    expect(writes()[0]?.[2]).toMatchObject({ note: 'Monthly reports.' });
     expect(await screen.findByText(/Tax is not available right now/)).toBeTruthy();
-    expect(screen.getByLabelText<HTMLInputElement>('Warn from (%)').value).toBe('90');
+    expect(screen.getByRole<HTMLInputElement>('radio', { name: 'Month' }).checked).toBe(true);
   });
 
   it('keeps the draft when another admin saved first', async () => {
     const theirs = settingsOf({
       settings: settingsOf().settings.map((row) =>
-        row.code === 'tax-seller-warning-percent' ? { ...row, value: '70', version: 5 } : row,
+        row.code === 'tax-report-period' ? { ...row, version: 5 } : row,
       ),
     });
     call.mockImplementation((method) =>
       Promise.resolve(method === 'GET' ? ok(theirs) : fail(409, 'settings.conflict')),
     );
     mount();
-    type('Warn from (%)', '90');
+    fireEvent.click(screen.getByRole('radio', { name: 'Month' }));
     press('Save changes');
     await waitFor(() => expect(call.mock.calls.some(([method]) => method === 'GET')).toBe(true));
     expect(await screen.findByText('Someone else saved these settings first')).toBeTruthy();
     press('Save changes');
     await waitFor(() => expect(writes()).toHaveLength(2));
     expect(writes()[1]?.[2]).toEqual({
-      changes: [{ code: 'tax-seller-warning-percent', value: '90', expectedVersion: 5 }],
+      changes: [{ code: 'tax-report-period', value: 'month', expectedVersion: 5 }],
     });
   });
 });

@@ -42,9 +42,19 @@ import {
   PrismaAdviserAnswerRepository,
   PrismaAdviserLetterRepository,
 } from './prisma-adviser-answer.repository';
+import {
+  OWN_REGISTRATION_REPOSITORY,
+  type OwnRegistrationRepository,
+} from '../application/ports/own-registrations';
+import { PrismaOwnRegistrationRepository } from './prisma-own-registration.repository';
 import { PrismaRateVersionRepository } from './prisma-rate-version.repository';
 import { SellersRegistrations } from './sellers-registrations';
 import { SETTINGS_FACADE, type SettingsFacade } from '../../settings';
+import {
+  COMMISSION_TAX_RULE,
+  type CommissionTaxRule,
+} from '../application/ports/commission-tax-rule';
+import { SettingsCommissionTaxRule } from './settings-commission-tax-rule';
 import {
   TAX_SECOND_ADMIN_POLICY,
   type SecondAdminPolicy,
@@ -71,6 +81,12 @@ export const taxProviders: readonly FactoryProvider[] = [
     }),
   },
   {
+    provide: COMMISSION_TAX_RULE,
+    inject: [SETTINGS_FACADE],
+    useFactory: (settings: SettingsFacade): CommissionTaxRule =>
+      new SettingsCommissionTaxRule(settings),
+  },
+  {
     provide: TAX_POLICY,
     inject: [MarketRegistry],
     useFactory: (markets: MarketRegistry): TaxPolicy => new ConfigTaxPolicy(markets),
@@ -80,6 +96,12 @@ export const taxProviders: readonly FactoryProvider[] = [
     inject: [SELLER_TAX_REGISTRATION],
     useFactory: (sellers: SellerTaxRegistrationReader): SellerRegistrations =>
       new SellersRegistrations(sellers),
+  },
+  {
+    provide: OWN_REGISTRATION_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): OwnRegistrationRepository =>
+      new PrismaOwnRegistrationRepository(prisma),
   },
   {
     provide: ADVISER_ANSWER_REPOSITORY,

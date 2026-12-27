@@ -1,11 +1,12 @@
 ---
 title: Quick sign-in with Google
 description: Log in, or make an account, with one press in a small Google window while you shop.
-reviewed: 2026-12-26
+reviewed: 2026-12-27
 offByDefault:
   switch: Quick sign-in with Google (Google One Tap)
   where: the topic Quick sign-in with Google in Settings, Adviser answers
   before:
+    - A new release takes the topic off hold, once the Google client is pinned
     - The release with this feature runs on every server of the buyer site
     - Google's keys are set, and https://www.mondapac.com.au is under Authorized JavaScript origins
     - The lawyer has approved the Privacy policy and the Cookie policy with this feature in them

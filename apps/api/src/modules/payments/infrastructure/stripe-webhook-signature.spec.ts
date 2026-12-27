@@ -2,7 +2,11 @@ import { createHmac } from 'node:crypto';
 import { Temporal } from '@mondapac/shared-kernel';
 import { FixedClock } from '@mondapac/shared-kernel/testing';
 import { isStripeWebhookPath } from '../../../configure-app';
-import { SIGNATURE_TOLERANCE_SECONDS, StripeWebhookSignature } from './stripe-webhook-signature';
+import {
+  fixedSigningSecrets,
+  SIGNATURE_TOLERANCE_SECONDS,
+  StripeWebhookSignature,
+} from './stripe-webhook-signature';
 
 // Stripe's v1 webhook signature over the exact bytes, per Market secret: every malformed header
 // is refused, the comparison passes only with the right secret, body and timestamp.
@@ -15,7 +19,10 @@ const v1 = (t: string, body: Buffer = BODY, secret = SECRET) =>
   createHmac('sha256', secret).update(`${t}.`).update(body).digest('hex');
 
 describe('StripeWebhookSignature', () => {
-  const signature = new StripeWebhookSignature({ AU: SECRET }, new FixedClock(NOW));
+  const signature = new StripeWebhookSignature(
+    fixedSigningSecrets({ AU: SECRET }),
+    new FixedClock(NOW),
+  );
 
   it('passes the right secret, body and time, and knows which Markets have a secret', () => {
     expect(signature.verify('AU', BODY, `t=${T},v1=${v1(T)}`)).toBe('platform');
@@ -27,11 +34,17 @@ describe('StripeWebhookSignature', () => {
 
   it('tells the Connect secret from the platform secret, and each Market has its own', () => {
     const connect = 'whsec_spec0connect0au';
-    const both = new StripeWebhookSignature({ AU: SECRET }, new FixedClock(NOW), { AU: connect });
+    const both = new StripeWebhookSignature(
+      fixedSigningSecrets({ AU: SECRET }, { AU: connect }),
+      new FixedClock(NOW),
+    );
     expect(both.verify('AU', BODY, `t=${T},v1=${v1(T, BODY, connect)}`)).toBe('connect');
     expect(both.verify('AU', BODY, `t=${T},v1=${v1(T)}`)).toBe('platform');
     expect(both.verify('ZZ', BODY, `t=${T},v1=${v1(T, BODY, connect)}`)).toBeNull();
-    const onlyConnect = new StripeWebhookSignature({}, new FixedClock(NOW), { AU: connect });
+    const onlyConnect = new StripeWebhookSignature(
+      fixedSigningSecrets({}, { AU: connect }),
+      new FixedClock(NOW),
+    );
     expect(onlyConnect.configuredFor('AU')).toBe(true);
     expect(onlyConnect.verify('AU', BODY, `t=${T},v1=${v1(T)}`)).toBeNull();
   });

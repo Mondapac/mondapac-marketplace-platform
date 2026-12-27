@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261227-connections-facebook-old-links",
+  "area": "admin",
+  "title": "Let buyers connect Facebook again after the App ID changed",
+  "desc": "Facebook's user ids belong to one app. After another App ID is saved, an old link never matches again, and the buyer cannot connect Facebook anew because the account still holds the old link. Keep the App ID on each link (needs a migration), or clear the Facebook links when the App ID changes. Prefer the first and match on the App ID too, so that a user id of another app can never open an old buyer's account. Until then the page warns before the change.",
+  "src": "Connections PR 3",
+  "date": "2026-12-27",
+  "trig": "Before the App ID of a Facebook app that buyers already use is changed",
+  "prio": "متوسط",
+  "status": "موکول"
+}

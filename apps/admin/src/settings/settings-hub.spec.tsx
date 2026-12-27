@@ -80,7 +80,9 @@ describe('SettingsHub', () => {
     ]);
     expect(screen.getAllByRole('link').map(label)).toEqual(['Delivery rules']);
     expect(
-      screen.getByText('Methods, same-day cut-off, scheduling and the markup on fleet quotes'),
+      screen.getByText(
+        'Methods, same-day cut-off, scheduling, the markup on fleet quotes, and limits',
+      ),
     ).toBeTruthy();
   });
 
@@ -103,7 +105,7 @@ describe('SettingsHub', () => {
     expect(
       screen.getByRole('link', {
         name: 'Customer wallet',
-        description: 'Store credit for customers, on or off',
+        description: 'Store credit on or off, and its limits and times',
       }),
     ).toBeTruthy();
     expect(

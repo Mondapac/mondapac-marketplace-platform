@@ -13,6 +13,9 @@ const BY_CODE: Readonly<Record<string, string>> = {
   'tax.adviser-answer-state': 'answer-changed',
   'tax.adviser-answer-prepared': 'answer-prepared',
   'tax.adviser-letter-not-found': 'letter-not-found',
+  'tax.own-registration-not-found': 'own-changed',
+  'tax.own-registration-state': 'own-changed',
+  'tax.own-registration-prepared': 'own-prepared',
   'tax.second-admin-required': 'second-admin-required',
   'tax.second-admin-waiting': 'second-admin-waiting',
   'tax.second-admin-missing': 'second-admin-missing',
@@ -21,6 +24,7 @@ const BY_CODE: Readonly<Record<string, string>> = {
   'settings.law-rule-started': 'rule-started',
   'settings.law-rule-followed': 'rule-followed',
   'settings.law-rule-cancel-notice': 'rule-cancel-notice',
+  'settings.law-rule-proposal-open': 'rule-proposal-open',
   'settings.conflict': 'setting-changed',
   'settings.proposal-not-found': 'proposal-not-found',
   'tax.unavailable': 'unavailable',
@@ -28,6 +32,13 @@ const BY_CODE: Readonly<Record<string, string>> = {
   'request.throttled': 'throttled',
   'request.csrf': 'csrf',
   'access.denied': 'denied',
+};
+
+/** What is wrong with a period of Mondapac's own registration beside the recorded ones. */
+const BY_FIELD: Readonly<Record<string, string>> = {
+  'not-after-previous': 'own-not-after-previous',
+  'not-before-next': 'own-not-before-next',
+  unchanged: 'own-unchanged',
 };
 
 const OUTDATED: ReadonlySet<string> = new Set([
@@ -40,9 +51,13 @@ const OUTDATED: ReadonlySet<string> = new Set([
   'rule-started',
   'rule-followed',
   'rule-cancel-notice',
+  'rule-proposal-open',
+  'second-admin-no-step',
   'answer-not-found',
   'answer-changed',
   'answer-prepared',
+  'own-changed',
+  'own-prepared',
 ]);
 
 /** The message key (under `tax.error`) for a failed call. */
@@ -51,6 +66,13 @@ export function taxProblemOf(failure: ApiFailure): string {
   if (code === 'validation.failed') {
     const fields = details?.fields ?? [];
     if (fields.some((field) => field.code === 'missing-category')) return 'missing-category';
+    // The Rules page says `unchanged` of its values, and Mondapac's registration of the status.
+    const beside = fields
+      .map(({ path, code: issue }) =>
+        issue === 'unchanged' && path !== 'registered' ? undefined : BY_FIELD[issue],
+      )
+      .find((key) => key !== undefined);
+    if (beside !== undefined) return beside;
     // The Rules page: a change that needs a later start, the values it has already, or refused ones.
     if (fields.some(({ code: issue }) => issue === 'notice')) return 'start-notice';
     if (fields.some(({ code: issue }) => issue === 'unchanged')) return 'values-unchanged';

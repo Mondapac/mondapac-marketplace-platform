@@ -10,6 +10,7 @@ import {
   AccessReasonIntegrityError,
   AccessReasonKeyUnavailableError,
   type AccessDecisionBasisRow,
+  type AccessDecisionStep,
   type AccessDecisionRepository,
   type StoredAccessDecision,
 } from '../../application/ports/access-decision.repository';
@@ -48,6 +49,10 @@ interface DecisionRow {
   readonly decidedByAccountId: string | null;
   readonly decidedAt: Date;
 }
+
+const MAX_STEP_SELLERS = 100;
+/** Only an admin's decision adds a row and a seller has a handful, so this is never reached. */
+const MAX_STEPS = 5000;
 
 /**
  * {@link AccessDecisionRepository} on `identity.access_decisions` (data design 3.11): insert and
@@ -167,6 +172,32 @@ export class PrismaAccessDecisionRepository implements AccessDecisionRepository 
         sellerId: row.sellerId as Id<'Seller'>,
         decision: row.decision as AccessDecisionKind,
         basisId: row.basisId as Id,
+        decidedAt: toInstant(row.decidedAt),
+      };
+    });
+  }
+
+  async stepsOf(
+    market: MarketContext,
+    sellerIds: readonly Id<'Seller'>[],
+  ): Promise<readonly AccessDecisionStep[]> {
+    if (sellerIds.length === 0) return [];
+    if (sellerIds.length > MAX_STEP_SELLERS) throw new RangeError('stepsOf: at most 100 ids');
+    // On the index (market_id, seller_id, decided_at). The reason column is not selected at all.
+    const rows = await this.prisma.tx(market).identityAccessDecision.findMany({
+      where: { marketId: market.marketId, sellerId: { in: [...sellerIds] } },
+      orderBy: [{ decidedAt: 'asc' }, { id: 'asc' }],
+      take: MAX_STEPS + 1,
+      select: { sellerId: true, decision: true, decidedAt: true },
+    });
+    if (rows.length > MAX_STEPS) throw new RangeError('stepsOf: too many decisions');
+    return rows.map((row) => {
+      if (!(ACCESS_DECISIONS as readonly string[]).includes(row.decision)) {
+        throw new Error('identity.access_decisions: a stored decision is malformed');
+      }
+      return {
+        sellerId: row.sellerId as Id<'Seller'>,
+        decision: row.decision as AccessDecisionKind,
         decidedAt: toInstant(row.decidedAt),
       };
     });

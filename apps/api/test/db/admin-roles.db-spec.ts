@@ -3,7 +3,11 @@ import { Logger } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
-import { testAuthenticatedActor, testCallContext } from '@mondapac/shared-kernel/testing';
+import {
+  FixedClock,
+  testAuthenticatedActor,
+  testCallContext,
+} from '@mondapac/shared-kernel/testing';
 import { Client } from 'pg';
 import {
   ROLE_ASSIGNMENT_REPOSITORY,
@@ -19,6 +23,7 @@ import {
   SIGN_IN_CHALLENGE_REPOSITORY,
   type SignInChallengeRepository,
 } from '../../src/modules/identity/application/ports/sign-in-challenge.repository';
+import { AdminAccountSettled } from '../../src/modules/identity/application/use-cases/admin-account-settled.use-case';
 import { AssignAdminRole } from '../../src/modules/identity/application/use-cases/assign-admin-role.use-case';
 import { CreatePlatformRole } from '../../src/modules/identity/application/use-cases/create-platform-role.use-case';
 import { DisableAdminAccount } from '../../src/modules/identity/application/use-cases/disable-admin-account.use-case';
@@ -38,6 +43,7 @@ import {
   STEP_UP_CONSUMER,
   STEP_UP_CONSUMER_SOURCE,
   type StepUpProofConsumer,
+  USE_CASE_GATE,
 } from '../../src/platform/authz';
 import { StaleAggregateError } from '../../src/platform/unit-of-work/errors';
 import { UNIT_OF_WORK, type UnitOfWork } from '../../src/platform/unit-of-work/unit-of-work';
@@ -431,6 +437,37 @@ describe.each(TEST_MARKETS)('admin roles and statuses in market %s (database, HF
         [back, enabled.toString()],
       ]),
     );
+
+    // One account, whichever platform role it holds: who asks for a coupon above a limit.
+    const settled = async (accountId: Id<'Account'>, at: Temporal.Instant) => {
+      const useCase = new AdminAccountSettled(app.get(USE_CASE_GATE), {
+        unitOfWork,
+        assignments: app.get<RoleAssignmentRepository>(ROLE_ASSIGNMENT_REPOSITORY),
+        clock: new FixedClock(at),
+      });
+      const actor = testAuthenticatedActor(market, {
+        population: 'admin',
+        accountId: steady,
+        sessionId: newId<'Session'>(),
+        sellerId: null,
+      });
+      return useCase.execute(testCallContext(market, actor, 'admin-settled-abcdef'), { accountId });
+    };
+    const custom = await admin('viewer');
+    expect(await settled(steady, enabled)).toEqual(ok(true));
+    expect(await settled(custom, enabled)).toEqual(ok(true));
+    // Enabled again a moment ago: an old account is not an old admin.
+    expect(await settled(back, enabled.add({ hours: 71 }))).toEqual(ok(false));
+    expect(await settled(back, enabled.add({ hours: 72 }))).toEqual(ok(true));
+    expect(await settled(newId<'Account'>(), enabled)).toEqual(ok(false));
+    const off = await unitOfWork.run(market, async () => {
+      const account = (await accounts.findById(market, custom))!;
+      expect(account.disable(enabled).ok).toBe(true);
+      await accounts.save(market, account);
+      return ok(undefined);
+    });
+    expect(off.ok).toBe(true);
+    expect(await settled(custom, enabled)).toEqual(ok(false));
   });
 
   /** A live admin session and an open challenge of `accountId`, through the real stores. */

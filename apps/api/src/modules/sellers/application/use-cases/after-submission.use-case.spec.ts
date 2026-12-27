@@ -87,6 +87,7 @@ function submitted(
       serviceAreaCode: 'area-1',
       addressTimezone: 'Pacific/Auckland',
       identifierIndex: identifierIndexKeyOf(new Uint8Array(32).fill(1)),
+      businessNameFromRegister: false,
       taxRegistration: null,
     },
     contentHash: `hmac-sha256:${'a'.repeat(64)}` as never,

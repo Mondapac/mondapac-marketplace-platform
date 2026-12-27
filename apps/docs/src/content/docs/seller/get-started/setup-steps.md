@@ -1,7 +1,7 @@
 ---
 title: The setup steps
 description: Tell us about your business, your store and where you work.
-reviewed: 2026-12-26
+reviewed: 2026-12-27
 covers:
   - seller:/account-setup
   - seller:/account-setup/continue
@@ -43,6 +43,21 @@ You can do the steps in more than one sitting. **Save and continue** keeps your 
 3. Answer **Are you registered for GST?** If you are, type the date the registration started. If you are not sure, ask your accountant. Mondapac does not decide this for you. See [Your GST status and buying](/seller/accounting/gst-status/).
 4. Type the **Phone** number on which we can reach you. Couriers may also call it about a pickup.
 
+### Is this your business?
+
+**Off by default.** You see this part only once Mondapac shows names from the Australian Business Register.
+
+When you leave the **ABN** field, we look up the number and show the business it is **Registered to**. We save the ABN at the same moment.
+
+- Select **Yes, this is my business** and we fill in the business name for you. You then see "Filled from the official register".
+- Select **No** if something is not right. Then choose **Change ABN** to type another number, or **The ABN is right, the name is different** to type the name yourself. A reviewer compares the name with the register. **Back to the question** returns to the first question.
+- If you are a sole trader, the register shows a person's name. That is normal.
+- If you change the ABN later, the name that belonged to it goes away. Answer the question again, or type the name.
+- If you leave the page before you answer, the question does not come back. Type the business name yourself.
+- If the register can't answer, type the name yourself and go on. We check it by hand.
+
+A yes does not approve your store. We still read every application.
+
 ### Who told you about us?
 
 **Off by default.** You see this part only while Mondapac runs the program in which shops invite shops.
@@ -75,11 +90,7 @@ If we are not in your area yet, your details are saved. You can send your applic
 
 ## Prepare your first products
 
-After you send your application, you can [get ready while you wait](/seller/get-started/submit/#get-ready-while-you-wait).
-
-:::note[Off by default]
-Adding products as drafts before we approve your store is built but switched off. When it is on, customers cannot see the drafts, and you send them for review after we approve your store.
-:::
+After you send your application, you can [get ready while you wait](/seller/get-started/submit/#get-ready-while-you-wait) and add products as drafts. Customers cannot see the drafts. You send them for review after we approve your store.
 
 ## Example: a honey maker
 
@@ -97,6 +108,8 @@ All three steps say **Done**. She goes on to [send her application](/seller/get-
 
 | You see                                                               | Why                                                     | What to do                                                                    |
 | --------------------------------------------------------------------- | ------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| "Answer the question about your business, or enter its name." | We found your business, but you have not said if it is yours | Select **Yes, this is my business** or **No**, or type the name |
+| "We couldn't fill in the name." | The register gave no name, or it can't answer now | Type the business name. A reviewer checks it |
 | "A store name with "…" in it needs our approval"                      | The name claims a certificate                           | Choose another name for now                                                   |
 | "Your store can't use this invite code"                               | Your store already has an invitation, or it is approved | Clear the field and go on                                                     |
 | "We can't check invite codes right now."                              | The check is not available for a moment                 | Save again: the page tries once more and goes on. You can add the code later  |

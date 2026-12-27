@@ -11,6 +11,7 @@ import {
   TEST_MARKETS,
 } from '../../../../test/support/test-config';
 import { ScriptedAccess } from '../../../../test/support/commission-payouts-payout-fakes';
+import { MemoryMarketCommission } from '../../../../test/support/commission-payouts-fakes';
 import type { AccessDeclaration } from '../../../platform/authz';
 import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
@@ -20,9 +21,13 @@ import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
 import type { WorkQueueCountDependencies } from '../../../platform/work-queue/count-work-queue';
 import type { WorkQueueCountQuery } from '../../../platform/work-queue/work-queue-count';
 import { COMMISSION_PAYOUTS_EARNINGS_VIEW } from '../contracts/permissions';
-import { sellerDeadlinePassedBefore, sellerDisputeDeadline } from '../domain/seller-dispute';
+import { sellerDisputeDeadline } from '../domain/seller-dispute';
 import { ConfigCommissionPolicy } from '../infrastructure/config-commission-policy';
-import type { CommissionPayoutsWorkQueueCountReader } from './ports/work-queue-count.reader';
+import { MarketCommissionReader } from './market-commission-reader';
+import type {
+  CommissionPayoutsWorkQueueCountReader,
+  SellerDisputeDates,
+} from './ports/work-queue-count.reader';
 import type { SellerDeadlineDependencies } from './seller-deadline-rule';
 import { CountSellerDisputesNeedingReply } from './use-cases/count-seller-disputes-needing-reply.use-case';
 import { CountSellerPayoutHolds } from './use-cases/count-seller-payout-holds.use-case';
@@ -49,22 +54,22 @@ const COUNT = { count: 1, overdue: 0, oldestAt: NOW.subtract({ hours: 5 }) };
 const SELLER = id<'Seller'>(0xa3);
 const ZONE = 'Pacific/Auckland';
 const policy = new ConfigCommissionPolicy(markets, new FakeTaxTopics());
-/** The Market's lead days in the seller's zone. */
-const ruleIn = (market: MarketContext, zone: string) => ({
-  leadDays: policy.settings(market)!.sellerDisputeLeadDays,
-  zone,
-});
-const passedBefore = (market: MarketContext, zone = ZONE) =>
-  sellerDeadlinePassedBefore(NOW, ruleIn(market, zone));
-/** What the disputes task answers for COUNT: the seller's own deadline, not the bank's date. */
-const ownCount = (market: MarketContext, zone = ZONE) => ({
-  ...COUNT,
-  oldestAt: sellerDisputeDeadline(COUNT.oldestAt, ruleIn(market, zone)),
+const stored = new MemoryMarketCommission();
+const marketCommission = new MarketCommissionReader(policy, stored);
+/** The bank's date of the one dispute, and the lead days it was opened with. */
+const BANK = NOW.add({ hours: 24 * 10 });
+const DATES: SellerDisputeDates = { evidenceDueBy: BANK, leadDays: 5, count: 1 };
+/** What the disputes task answers for DATES: the seller's own deadline, not the bank's date. */
+const ownCount = (zone = ZONE, leadDays = 5) => ({
+  count: 1,
+  overdue: 0,
+  oldestAt: sellerDisputeDeadline(BANK, { leadDays, zone }),
 });
 
 let declarations: AccessDeclaration[];
 let reads: Read[];
 let failing: boolean;
+let dates: readonly SellerDisputeDates[];
 
 const gate = createUseCaseGate(markets, {
   check: (_context, declaration) => {
@@ -78,21 +83,22 @@ const unitOfWork = {
     return work();
   },
 } as unknown as UnitOfWork;
-const record = (read: Read) => {
+const record = <T>(read: Read, answer: T) => {
   reads.push(read);
-  return failing ? Promise.reject(new Error('down')) : Promise.resolve(COUNT);
+  return failing ? Promise.reject(new Error('down')) : Promise.resolve(answer);
 };
 const admin = () => Promise.reject(new Error('not a seller count'));
 const counts: CommissionPayoutsWorkQueueCountReader = {
   failedPayouts: admin,
+  moneyDifferences: admin,
   payoutsToApprove: () => Promise.reject(new Error('not a seller count')),
   payoutHolds: admin,
   disputesDue: admin,
   disputesOpened: admin,
-  sellerDisputesNeedingReply: (market, sellerId, before) =>
-    record({ method: 'sellerDisputesNeedingReply', market, sellerId, times: [before] }),
+  sellerDisputesNeedingReply: (market, sellerId) =>
+    record({ method: 'sellerDisputesNeedingReply', market, sellerId, times: [] }, dates),
   sellerPayoutHolds: (market, sellerId, staleBefore) =>
-    record({ method: 'sellerPayoutHolds', market, sellerId, times: [staleBefore] }),
+    record({ method: 'sellerPayoutHolds', market, sellerId, times: [staleBefore] }, COUNT),
 };
 const USE_CASES = [
   {
@@ -100,16 +106,16 @@ const USE_CASES = [
     make: (deps: Deps) => new CountSellerDisputesNeedingReply(gate, deps),
     key: COMMISSION_PAYOUTS_EARNINGS_VIEW.key,
     notApproved: 'allow',
-    times: (market: MarketContext) => [passedBefore(market)],
-    answer: (market: MarketContext) => ownCount(market),
+    times: [],
+    answer: ownCount(),
   },
   {
     method: 'sellerPayoutHolds',
     make: (deps: Deps) => new CountSellerPayoutHolds(gate, deps),
     key: COMMISSION_PAYOUTS_EARNINGS_VIEW.key,
     notApproved: 'allow',
-    times: () => [STALE],
-    answer: () => COUNT,
+    times: [STALE],
+    answer: COUNT,
   },
 ];
 
@@ -117,6 +123,8 @@ beforeEach(() => {
   declarations = [];
   reads = [];
   failing = false;
+  dates = [DATES];
+  stored.leadDays = [];
 });
 
 describe.each(TEST_MARKETS)('commission-payouts seller tasks in market %s', (code) => {
@@ -134,7 +142,7 @@ describe.each(TEST_MARKETS)('commission-payouts seller tasks in market %s', (cod
   const access = new ScriptedAccess();
   for (const seller of [SELLER, id<'Seller'>(0xb3)])
     access.zonesBySeller.set(seller, { zone: ZONE, provisional: false });
-  const deps: Deps = { unitOfWork, counts, policy, access };
+  const deps: Deps = { unitOfWork, counts, marketCommission, access };
   const query = (signal: AbortSignal = new AbortController().signal): WorkQueueCountQuery => ({
     now: NOW,
     staleBefore: STALE,
@@ -145,14 +153,14 @@ describe.each(TEST_MARKETS)('commission-payouts seller tasks in market %s', (cod
     const useCase = make(deps);
 
     it("counts behind its key for the session's seller only", async () => {
-      expect(await useCase.execute(actor('seller'), query())).toEqual(ok(answer(market)));
+      expect(await useCase.execute(actor('seller'), query())).toEqual(ok(answer));
       expect(declarations).toEqual([
         expect.objectContaining({
           rule: { kind: 'permissions', allOf: [key] },
           whenSellerNotApproved: notApproved,
         }),
       ]);
-      expect(reads).toEqual([{ method, market, sellerId: SELLER, times: times(market) }]);
+      expect(reads).toEqual([{ method, market, sellerId: SELLER, times }]);
       const other = id<'Seller'>(0xb3);
       await useCase.execute(actor('seller', other), query());
       expect(reads[1]?.sellerId).toBe(other);
@@ -191,22 +199,51 @@ describe.each(TEST_MARKETS)('commission-payouts seller tasks in market %s', (cod
 
     it("never answers the bank's own date", async () => {
       const answered = await run({});
-      expect(answered.ok && answered.value.oldestAt?.equals(COUNT.oldestAt)).toBe(false);
-      expect(
-        answered.ok && Temporal.Instant.compare(answered.value.oldestAt!, COUNT.oldestAt),
-      ).toBe(-1);
+      expect(answered.ok && Temporal.Instant.compare(answered.value.oldestAt!, BANK)).toBe(-1);
     });
 
     it('counts in UTC when the zone cannot be read', async () => {
       const down = { zones: () => Promise.reject(new Error('sellers down')) };
-      expect(await run({ access: down })).toEqual(ok(ownCount(market, 'UTC')));
-      expect(reads[0]?.times).toEqual([passedBefore(market, 'UTC')]);
+      expect(await run({ access: down })).toEqual(ok(ownCount('UTC')));
     });
 
     it('gives the count and no date in a Market without the setting', async () => {
-      expect(await run({ policy: { settings: () => null, firstValues: () => null } })).toEqual(
-        ok({ count: COUNT.count, overdue: 0, oldestAt: null }),
+      dates = [{ ...DATES, leadDays: null }];
+      const noSetting = { settings: () => null, firstValues: () => null };
+      const none = new MarketCommissionReader(noSetting, stored);
+      expect(await run({ marketCommission: none })).toEqual(
+        ok({ count: 1, overdue: 0, oldestAt: null }),
       );
+    });
+
+    it('works out every dispute with its own lead days, whatever is in force now', async () => {
+      const first = policy.firstValues(market)!.disputeLeadDays;
+      stored.leadDays = [
+        { startsAt: null, value: first },
+        { startsAt: NOW.subtract({ hours: 1 }), value: 14 },
+      ];
+      // Ten days to the bank's date: past with 14 lead days, not yet with 5 or the first value.
+      dates = [
+        { evidenceDueBy: BANK, leadDays: 14, count: 2 },
+        { evidenceDueBy: BANK, leadDays: 5, count: 3 },
+        { evidenceDueBy: BANK, leadDays: null, count: 1 },
+        { evidenceDueBy: null, leadDays: 14, count: 1 },
+      ];
+      const oldestAt = sellerDisputeDeadline(BANK, { leadDays: 14, zone: ZONE });
+      expect(await run({})).toEqual(ok({ count: 7, overdue: 2, oldestAt }));
+      dates = [{ evidenceDueBy: BANK, leadDays: null, count: 1 }];
+      expect(await run({})).toEqual(ok(ownCount(ZONE, first)));
+    });
+
+    it('is overdue from the second after the deadline, not at it', async () => {
+      const at = (now: Temporal.Instant) =>
+        new CountSellerDisputesNeedingReply(gate, deps).execute(actor('seller'), {
+          ...query(),
+          now,
+        });
+      const { oldestAt } = ownCount();
+      expect(await at(oldestAt)).toMatchObject({ value: { overdue: 0 } });
+      expect(await at(oldestAt.add({ seconds: 1 }))).toMatchObject({ value: { overdue: 1 } });
     });
   });
 });

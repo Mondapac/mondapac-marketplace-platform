@@ -409,6 +409,7 @@ describe.each(TEST_MARKETS)('reporting discount uses in market %s (database)', (
                 shippedOnTime: null,
                 deliveredAt: null,
                 delivery: { method: 'instant', state: null },
+                platformTax: { shippingTaxRecorded: true, platformRegistered: null },
                 buyerFirst: { order: buyerFirst, withSeller: buyerFirst },
               },
               [{ categoryId: UNKNOWN_CATEGORY, goods, units: 1 }],

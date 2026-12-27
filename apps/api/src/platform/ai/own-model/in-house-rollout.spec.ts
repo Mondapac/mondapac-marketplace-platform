@@ -31,7 +31,7 @@ import type { CapabilitySpec } from '../capability';
 import { CapabilityRegistry } from '../capability-registry';
 import type { RouteRow } from '../catalogue/route-catalogue';
 import { EvaluationResults } from '../evaluations/evaluation-results';
-import { ModelGateway } from '../model-gateway';
+import { serverModelGateway } from '../../../../test/support/server-connections';
 import type { ModelCredentials, ModelProvider, ModelRequest, ModelTurn } from '../model-provider';
 import { MASKED } from '../personal-data-masker';
 import { MAX_ATTEMPTS, type PlannedRoute } from '../routing/ai-router';
@@ -216,7 +216,7 @@ describe.each(['AU', 'ZZ'])('in-house percent and default stages (G6d2) in %s', 
     clock = new FixedClock(NOW);
     const memory = inMemoryAiUsage(MARKETS, clock);
     store = memory.store;
-    const models = new ModelGateway(
+    const models = serverModelGateway(
       {
         aiKillSwitch: false,
         assistantModels: {

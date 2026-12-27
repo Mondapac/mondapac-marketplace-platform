@@ -1,14 +1,11 @@
 import { err, ok } from '@mondapac/shared-kernel';
 import type { Clock, Result } from '@mondapac/shared-kernel';
 import type { CircuitBreaker, CircuitBreakerSettings } from './circuit-breaker';
+import { UBER_SCOPE } from '../../../platform/couriers/courier-apis';
 import { boundedJson, type DriveFetch, type Sleep } from './drive-http-client';
 
 /** `fetch`, narrowed as the Drive client's is, so tests can pass a fake. */
 export type UberFetch = DriveFetch;
-
-/** Uber's OAuth token endpoint and API root (Direct API docs); fixed, never from configuration. */
-export const UBER_AUTH_URL = 'https://auth.uber.com/oauth/v2/token';
-export const UBER_API_URL = 'https://api.uber.com/v1/customers';
 
 /** A token is replaced this long before it expires, so a call never leaves with a dying one. */
 export const TOKEN_EARLY_REFRESH_MS = 60_000;
@@ -22,6 +19,8 @@ export interface UberDirectEndpoint {
   readonly customerId: string;
   readonly clientId: string;
   readonly clientSecret: string;
+  /** Another text after a change of the keys: a token made with the last ones is never used again. */
+  readonly revision: string;
   /** How long one attempt may take. */
   readonly timeoutMs: number;
   /** Attempts of one call, the first included. */
@@ -147,7 +146,7 @@ export class UberDirectHttpClient {
   }
 
   private tokenKey(endpoint: UberDirectEndpoint): string {
-    return `${endpoint.marketId}|${endpoint.customerId}|${endpoint.clientId}`;
+    return `${endpoint.marketId}|${endpoint.revision}`;
   }
 
   /** The cached token, or a new one (concurrent callers share one request). */
@@ -179,7 +178,7 @@ export class UberDirectHttpClient {
       client_id: endpoint.clientId,
       client_secret: endpoint.clientSecret,
       grant_type: 'client_credentials',
-      scope: 'eats.deliveries',
+      scope: UBER_SCOPE,
     }).toString();
     for (let attempt = 1; ; attempt += 1) {
       const answer = await this.once(endpoint, 'POST', endpoint.authUrl, form, {
@@ -200,6 +199,10 @@ export class UberDirectHttpClient {
           return err('unavailable');
         }
         this.breaker.succeeded(key);
+        // One token per Market: that of the keys before a change is dropped.
+        for (const old of this.#tokens.keys()) {
+          if (old.startsWith(`${endpoint.marketId}|`)) this.#tokens.delete(old);
+        }
         this.#tokens.set(cacheKey, {
           token: granted.token,
           usableUntil:
