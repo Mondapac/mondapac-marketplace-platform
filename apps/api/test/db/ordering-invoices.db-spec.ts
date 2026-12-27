@@ -374,6 +374,36 @@ describe.each(TEST_MARKETS)('invoices in market %s (database)', (code) => {
     expect(await numbersOf(sellerId)).toEqual([]);
   });
 
+  it('writes no invoice for a sale that is cancelled while its facts are read', async () => {
+    const sellerId = ids.next<'Seller'>();
+    const { sellerOrderId } = await due(sellerId);
+    // The seller's details are the last read before the unit that takes the number.
+    const people: InvoicingDependencies['people'] = {
+      ...deps.people,
+      sellerOf: async (...asked) => {
+        await owner.query(
+          "UPDATE ordering.seller_orders SET cancelled_at = $2, cancel_kind = 'admin' WHERE id = $1",
+          [sellerOrderId, T0.toString()],
+        );
+        return deps.people.sellerOf(...asked);
+      },
+    };
+    expect(await issueInvoices({ ...deps, people }, context)).toMatchObject({
+      value: { issued: 0, failed: [] },
+    });
+    const { rows } = await owner.query(
+      'SELECT state, facts_sealed FROM ordering.invoice_tasks WHERE seller_order_id = $1',
+      [sellerOrderId],
+    );
+    expect(rows).toEqual([{ state: 'not-needed', facts_sealed: null }]);
+    const taken = await owner.query(
+      'SELECT 1 FROM ordering.invoice_sequences WHERE seller_id = $1',
+      [sellerId],
+    );
+    expect(taken.rowCount).toBe(0);
+    expect(await numbersOf(sellerId)).toEqual([]);
+  });
+
   it('refuses an invoice without one of the lines of its seller order', async () => {
     const sellerId = ids.next<'Seller'>();
     await due(sellerId, 2);
