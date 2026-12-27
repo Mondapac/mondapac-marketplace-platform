@@ -30,6 +30,9 @@ export interface PaymentsPolicy {
   /** The Market's currency (upper-case ISO 4217): the only one a transfer may be made in. */
   marketCurrency(market: MarketContext): string;
 
+  /** Whether a Market with this id exists here: another one than the caller's, too. */
+  isMarket(marketId: string): boolean;
+
   /** The Market's IANA time zone, the fallback for "the day" of the daily transfer total. */
   marketTimeZone(market: MarketContext): string;
 

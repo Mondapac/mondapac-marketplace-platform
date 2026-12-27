@@ -15,12 +15,13 @@ export interface SellerSettingRepository {
   ): Promise<DatedPayoutNumbers<number | null>>;
 
   /**
-   * The uncancelled commission rates of up to 100 sellers, null for "the general rate from then on". A seller
-   * that never had a rate of its own is not in the answer.
+   * The uncancelled commission rates of up to 100 sellers, or of every seller of the Market with
+   * `null`; a null value is "the general rate from then on". A seller that never had a rate of its own is
+   * not in the answer.
    */
   ratesOf(
     market: MarketContext,
-    sellerIds: readonly Id<'Seller'>[],
+    sellerIds: readonly Id<'Seller'>[] | null,
   ): Promise<ReadonlyMap<Id<'Seller'>, readonly DatedValue<number | null>[]>>;
 
   /** Every uncancelled version of these settings of one seller. */

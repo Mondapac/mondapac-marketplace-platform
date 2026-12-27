@@ -291,6 +291,9 @@ describe.each(TEST_MARKETS)("a seller's own payout terms in market %s (database)
 
     const rates = await inUnit(() => versions.ratesOf(market, [own, plain]));
     expect([...rates.keys()]).toEqual([own]);
+    const all = await inUnit(() => versions.ratesOf(market, null));
+    expect(all.get(own)).toHaveLength(3);
+    expect(all.has(plain)).toBe(false);
     expect(
       rates
         .get(own)!

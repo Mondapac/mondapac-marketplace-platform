@@ -87,6 +87,39 @@ export class PrismaTransferStore implements TransferStore {
     return rows.map(toRecord);
   }
 
+  async findManyByProviderRef(market: MarketContext, providerRefs: readonly string[]) {
+    if (providerRefs.length === 0) return [];
+    const rows = await this.prisma.tx(market).paymentsTransferExecution.findMany({
+      where: { marketId: market.marketId, providerTransferRef: { in: [...providerRefs] } },
+    });
+    return rows.map(toRecord);
+  }
+
+  async executedIn(
+    market: MarketContext,
+    { from, to }: { readonly from: Temporal.Instant; readonly to: Temporal.Instant },
+    after: { readonly at: Temporal.Instant; readonly id: string } | null,
+    limit: number,
+  ) {
+    const rows = await this.prisma.tx(market).paymentsTransferExecution.findMany({
+      where: {
+        marketId: market.marketId,
+        executedAt: { gte: toDate(after?.at ?? from), lt: toDate(to) },
+        ...(after === null
+          ? {}
+          : {
+              OR: [
+                { executedAt: { gt: toDate(after.at) } },
+                { executedAt: toDate(after.at), id: { gt: after.id } },
+              ],
+            }),
+      },
+      orderBy: [{ executedAt: 'asc' }, { id: 'asc' }],
+      take: limit,
+    });
+    return rows.map(toRecord);
+  }
+
   async insert(market: MarketContext, record: TransferRecord): Promise<'inserted' | 'conflict'> {
     const created = await this.prisma.tx(market).paymentsTransferExecution.createMany({
       data: [

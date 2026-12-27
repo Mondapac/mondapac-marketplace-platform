@@ -9,6 +9,7 @@ import { requireSession } from '../../../src/server/session.ts';
 import { localZone } from '../../../src/shared/format.ts';
 import { SellersQueuesMenu } from '../../../src/sellers/sellers-queues-menu.tsx';
 import { SellersList } from '../../../src/sellers/sellers-list.tsx';
+import { SETTLEMENT_VIEW_PERMISSION } from '../../../src/commission/types.ts';
 import { ORPHANED_VIEW_PERMISSION } from '../../../src/sellers/orphaned-types.ts';
 import { SELLER_VIEW_PERMISSION } from '../../../src/sellers/health-types.ts';
 import { mapFiltersFromAddress } from '../../../src/sellers/seller-map-filters.ts';
@@ -31,7 +32,7 @@ export default async function SellersPage({
   readonly searchParams: Promise<Readonly<Record<string, string | readonly string[] | undefined>>>;
 }) {
   const params = await searchParams;
-  const { tab, activity } = params;
+  const { tab, activity, ownRate } = params;
   // The Business activities list links here with the activity's id (or `none`).
   const activityId =
     typeof activity === 'string' && ACTIVITY_PARAM.test(activity) ? activity : undefined;
@@ -42,6 +43,8 @@ export default async function SellersPage({
     : {
         ...mapFiltersFromAddress(params),
         ...(activityId === undefined ? {} : { activityId }),
+        // Commission and payouts links here with the sellers that have a rate of their own.
+        ...(ownRate === 'true' ? { ownRate } : {}),
       };
   const gate = await requireSession();
   const t = await getTranslations();
@@ -84,6 +87,7 @@ export default async function SellersPage({
           initialTab={requests ? REQUESTS_TAB : 'all'}
           {...(Object.keys(filters).length === 0 ? {} : { initialFilters: filters })}
           canUseMap={gate.session.permissionKeys.includes(ORPHANED_VIEW_PERMISSION)}
+          canSeeRates={gate.session.permissionKeys.includes(SETTLEMENT_VIEW_PERMISSION)}
           csrfToken={gate.session.csrfToken}
           zone={localZone(gate.session.timezone, gate.session.marketTimezone)}
           paging={paging}

@@ -47,6 +47,7 @@ import type { AcceptanceRules } from '../../src/modules/ordering/domain/acceptan
 import type { AdminNoteDependencies } from '../../src/modules/ordering/application/admin-note-flow';
 import { AdminAddOrderNote } from '../../src/modules/ordering/application/use-cases/admin-add-order-note.use-case';
 import { AdminListOrderNotes } from '../../src/modules/ordering/application/use-cases/admin-list-order-notes.use-case';
+import { PrismaMoneyCheckReader } from '../../src/modules/ordering/infrastructure/prisma-money-check.reader';
 import { PrismaAdminOrderNoteRepository } from '../../src/modules/ordering/infrastructure/prisma-admin-order-notes';
 import type { SellerNoteDependencies } from '../../src/modules/ordering/application/seller-note-flow';
 import { SellerAddOrderNote } from '../../src/modules/ordering/application/use-cases/seller-add-order-note.use-case';
@@ -462,6 +463,8 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
       cancelledAt: null,
       version: 1,
       taxStrategyId: null,
+      platformRegistered: null,
+      platformRegistrationPeriodId: null,
       shipToSealed: null,
       sellerOrders: parts.map((part) => part.sellerOrder),
       lines: parts.map((part) => part.line),
@@ -567,6 +570,59 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
     expect(await rowsOf(o.sellerOrderId)).toEqual({ refunded: '0', refunds: [], notes: [] });
     const settled = await new SettleRefunds(gate, off).execute(system, {});
     expect(settled).toEqual(ok({ succeeded: 0, failed: 0, stuck: [] }));
+  });
+
+  it('reads the refunds of a day, and by name, for the nightly money check', async () => {
+    const reader = new PrismaMoneyCheckReader(db.service);
+    const elsewhere = marketOf(TEST_MARKETS.find((other) => other !== code)!);
+    const value = async <T>(target: typeof market, work: () => Promise<T>): Promise<T> => {
+      const read = await db.unitOfWork.run<T, never>(target, async () => ok(await work()), {
+        readOnly: true,
+      });
+      if (!read.ok) throw new Error('unit failed');
+      return read.value;
+    };
+    const o = await paidOrder();
+    const done = await refund(o, 1);
+    if (!done.ok) throw new Error('refund');
+    gateway.refundFails = { code: 'payment.provider-rejected' };
+    await refund(o, 1);
+    gateway.refundFails = null;
+    const { refunds } = await rowsOf(o.sellerOrderId);
+    const [ended, refused] = [
+      refunds.find(({ state }) => state === 'succeeded')!,
+      refunds.find(({ state }) => state === 'failed')!,
+    ];
+    const { rows } = await sql.query<{ settled_at: Date }>(
+      'SELECT settled_at FROM ordering.refunds WHERE market_id = $1 AND id = $2',
+      [market.marketId, ended.id],
+    );
+    const at = Temporal.Instant.fromEpochMilliseconds(rows[0]!.settled_at.getTime());
+    const ofDay = (from: Temporal.Instant, to: Temporal.Instant, target = market) =>
+      value(target, () =>
+        reader.cardRefundsOfDay(target, { window: { from, to }, after: null }),
+      ).then(({ items }) => items.filter(({ orderId }) => orderId === o.orderId));
+    expect(await ofDay(at, at.add({ hours: 24 }))).toEqual([
+      expect.objectContaining({
+        refundId: ended.id,
+        cardState: 'succeeded',
+        cardMinor: BigInt(ended.gross_amount),
+        stripeRefundId: ended.stripe_refund_id,
+      }),
+    ]);
+    expect(await ofDay(at.subtract({ hours: 24 }), at)).toEqual([]);
+    const named = (target: typeof market) =>
+      value(target, () =>
+        reader.cardRefunds(target, {
+          ids: [refused.id],
+          providerRefs: [ended.stripe_refund_id!],
+        }),
+      );
+    expect((await named(market)).map(({ cardState }) => cardState).sort()).toEqual([
+      'failed',
+      'succeeded',
+    ]);
+    expect(await named(elsewhere)).toEqual([]);
   });
 
   it('announces each refund Stripe confirmed, once, with ids only, and none it refused', async () => {

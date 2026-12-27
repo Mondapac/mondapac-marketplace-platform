@@ -174,6 +174,7 @@ import { CancelPayment } from './application/use-cases/cancel-payment.use-case';
 import { ConfirmPayment } from './application/use-cases/confirm-payment.use-case';
 import { OwnOpenOrdersBetween } from './application/use-cases/own-open-orders-between.use-case';
 import { SellerHealthCountsQuery } from './application/use-cases/seller-health-counts.use-case';
+import { OrdersPlacedIn } from './application/use-cases/orders-placed-in.use-case';
 import { SellerOrdersPlacedIn } from './application/use-cases/seller-orders-placed-in.use-case';
 import { MyDeliveredSellerOrders } from './application/use-cases/my-delivered-seller-orders.use-case';
 import { SellerOrderCustomerNames } from './application/use-cases/seller-order-customer-names.use-case';
@@ -213,6 +214,12 @@ import {
   type CapturedPaymentsDependencies,
 } from './application/use-cases/captured-payments.use-case';
 import { CAPTURED_PAYMENTS_READER } from './application/ports/captured-payments.reader';
+import { MONEY_CHECK_READER } from './application/ports/money-check.reader';
+import { CardPaymentsOfDayQuery } from './application/use-cases/card-payments-of-day.use-case';
+import { CardPaymentsQuery } from './application/use-cases/card-payments.use-case';
+import { CardRefundsOfDayQuery } from './application/use-cases/card-refunds-of-day.use-case';
+import { CardRefundsQuery } from './application/use-cases/card-refunds.use-case';
+import type { MoneyCheckDependencies } from './application/money-check-read';
 import { OrderPaymentRefQuery } from './application/use-cases/order-payment-ref.use-case';
 import { DeliveredPaidGoodsQuery } from './application/use-cases/delivered-paid-goods.use-case';
 import { DeliveredSellerOrderFactsQuery } from './application/use-cases/delivered-seller-order-facts.use-case';
@@ -251,9 +258,11 @@ import {
   ORDERING_RANKING_FACADE,
   ORDERING_WORK_QUEUE_FACADE,
   ORDERING_COURIER_INVOICE_FACADE,
+  ORDERING_MONEY_CHECK_FACADE,
   ORDERING_ORDER_LABELS_FACADE,
   ORDERING_PURCHASES_FACADE,
   ORDERING_REPORTING_FACADE,
+  type OrderingMoneyCheckFacade,
   type OrderingOrderLabelsFacade,
   type OrderingPurchasesFacade,
 } from './contracts';
@@ -813,6 +822,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       MyDeliveredSellerOrders,
       SellerHealthCountsQuery,
       SellerOrdersPlacedIn,
+      OrdersPlacedIn,
       OwnOpenOrdersBetween,
       BookAcceptedCarrierDelivery,
       BookReadyCarrierDelivery,
@@ -1553,6 +1563,33 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         payments: CapturedPaymentsDependencies['payments'],
       ) => new CapturedPaymentsQuery(gate, { unitOfWork, payments }),
     },
+    // Accounting 1.3: what payments compares with Stripe every night (ids and money, rule `system`).
+    ...[CardPaymentsOfDayQuery, CardPaymentsQuery, CardRefundsOfDayQuery, CardRefundsQuery].map(
+      (type): FactoryProvider => ({
+        provide: type,
+        inject: [USE_CASE_GATE, UNIT_OF_WORK, MONEY_CHECK_READER],
+        useFactory: (
+          gate: UseCaseGate,
+          unitOfWork: MoneyCheckDependencies['unitOfWork'],
+          reader: MoneyCheckDependencies['reader'],
+        ) => new type(gate, { unitOfWork, reader }),
+      }),
+    ),
+    {
+      provide: ORDERING_MONEY_CHECK_FACADE,
+      inject: [CardPaymentsOfDayQuery, CardPaymentsQuery, CardRefundsOfDayQuery, CardRefundsQuery],
+      useFactory: (
+        paymentsOfDay: CardPaymentsOfDayQuery,
+        payments: CardPaymentsQuery,
+        refundsOfDay: CardRefundsOfDayQuery,
+        refunds: CardRefundsQuery,
+      ): OrderingMoneyCheckFacade => ({
+        cardPaymentsOfDay: (context, request) => paymentsOfDay.execute(context, request),
+        cardPayments: (context, request) => payments.execute(context, request),
+        cardRefundsOfDay: (context, request) => refundsOfDay.execute(context, request),
+        cardRefunds: (context, request) => refunds.execute(context, request),
+      }),
+    },
     // Dashboards upgrade phase 3: what reporting reads of ordering (ids and money, rule `system`).
     ...[
       SellerOrdersChangedQuery,
@@ -1802,9 +1839,13 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     ORDERING_RANKING_FACADE,
     ORDERING_WORK_QUEUE_FACADE,
     ORDERING_COURIER_INVOICE_FACADE,
+    // For payments only (test/money-check-importers.spec.ts).
+    ORDERING_MONEY_CHECK_FACADE,
     ORDERING_ORDER_LABELS_FACADE,
     ORDERING_PURCHASES_FACADE,
     ORDERING_REPORTING_FACADE,
+    // For `OrderingPlacedOrdersModule` only; the entry point does not export the class.
+    OrdersPlacedIn,
   ],
 })
 export class OrderingModule {}

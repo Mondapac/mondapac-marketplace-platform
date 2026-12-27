@@ -184,6 +184,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'tax/admin/rate-versions',
     // The tax adviser's answers, read again after a change (tax; protected key).
     'tax/admin/adviser-answers',
+    // Mondapac's own GST registration on that page, read again after a change (tax; protected key).
+    'tax/admin/own-registrations',
     // The Tax settings page (settings) and the three counts of its readiness list (catalog, sellers).
     'settings/admin/tax',
     // The law and tax rules (settings), read again after a change (protected key).
@@ -224,6 +226,12 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // The commission of the Market, read again after a change (commission-payouts; protected key).
     'commission-payouts/admin/market-commission',
     'commission-payouts/admin/disputes/export',
+    // The money checks (commission-payouts, accounting 1.4): what each said last, the differences
+    // they found as a super list (query: `view`, `check`, `q`, `search`, `sellerId`, `from`, `to`,
+    // `sort`, `direction`, `page`, `pageSize`, or `cursor` and `limit`) and its export as a file.
+    'commission-payouts/admin/money-checks',
+    'commission-payouts/admin/money-checks/differences',
+    'commission-payouts/admin/money-checks/differences/export',
     // The held prices as a super list (pricing; query: `view`, `kind`, `change`, `q`, `sellerId`,
     // `from`, `to`, `minAmount`, `maxAmount`, `sort`, `direction`, `paging`, `page`, `pageSize`) and
     // its export as a file (the chosen ids or the list's own query). The decisions are POSTs below.
@@ -896,9 +904,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // A read with the search term in the body, so a POST (sellers design 7.8).
     'sellers/admin/list',
     // The Sellers super list (list 15) and its export as a file (CSV or XLSX): a POST each, so the
-    // search term stays in the body (body: `view`, `kind`, `outsideArea`, `areaCode`, `q`, `sort`,
-    // `direction`, `paging`, `page`, `pageSize`; the export: `format`, `columns`, `ids` or the
-    // list's selector). The API checks the closed body; up to 200 ids fit the 16 KB cap.
+    // search term stays in the body (body: `view`, `kind`, `outsideArea`, `areaCode`, `ownRate`, `q`,
+    // `sort`, `direction`, `paging`, `page`, `pageSize`; the export: `format`, `columns`, `ids` or
+    // the list's selector). The API checks the closed body; up to 200 ids fit the 16 KB cap.
     'sellers/admin/sellers/list',
     'sellers/admin/sellers/export',
     // The same list and file by the filters of the seller map (dashboard, ADR-0074): the body also
@@ -967,6 +975,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // An answer of the tax adviser, prepared, and its letter (a larger body) (tax; protected key).
     'tax/admin/adviser-answers',
     'tax/admin/adviser-letters',
+    // A change of Mondapac's own GST registration, prepared (tax; protected key).
+    'tax/admin/own-registrations',
     // Propose another value for a tax control (settings; protected key, with a reason).
     'settings/admin/tax/proposals',
     // A change of the Market's commission: what it does, and scheduling it with a two-step code.
@@ -1449,6 +1459,11 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'tax/admin/adviser-answers/:id/discard',
     'tax/admin/adviser-answers/:id/record',
     'tax/admin/adviser-answers/:id/withdraw',
+    // Discard a prepared change of Mondapac's own GST registration, record it, or withdraw the last one
+    // (tax): the last two ask for a two-step code of that row.
+    'tax/admin/own-registrations/:id/discard',
+    'tax/admin/own-registrations/:id/record',
+    'tax/admin/own-registrations/:id/withdraw',
     // Approve a proposed tax control with a two-step code for it, or withdraw it (settings).
     'settings/admin/tax/proposals/:id/approve',
     'settings/admin/tax/proposals/:id/withdraw',
@@ -1526,6 +1541,9 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'commission-payouts/admin/disputes/:id/seller-orders/:id/decision',
     // Cancel a change of the Market's commission before its start, behind a two-step code.
     'commission-payouts/admin/market-commission/versions/:id/cancel',
+    // Close a difference of the money checks with a reason (commission-payouts), behind a two-step
+    // code. It corrects no book and releases no hold.
+    'commission-payouts/admin/money-checks/differences/:id/close',
     // Approve a seller payout that waits (commission-payouts), behind a two-step code; the body
     // echoes the transfer amount the admin saw.
     'commission-payouts/admin/payouts/:id/approve',
@@ -1948,6 +1966,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'promotions/admin/customers/:id/coupons',
     // One dispute case, read again after a decision (commission-payouts).
     'commission-payouts/admin/disputes/:id',
+    // One difference of the money checks, read again after it was closed (commission-payouts).
+    'commission-payouts/admin/money-checks/differences/:id',
     // One security alert with its delivery timeline (security), read again after an act.
     'security/admin/alerts/:id',
     // One buyer review for the moderator dialog (reviews).
@@ -2822,6 +2842,36 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'to',
     'minAmount',
     'maxAmount',
+    'sort',
+    'direction',
+  ],
+  // The Money checks super list and its export (the API validates them).
+  'commission-payouts/admin/money-checks/differences': [
+    'view',
+    'check',
+    'q',
+    'search',
+    'sellerId',
+    'from',
+    'to',
+    'sort',
+    'direction',
+    'page',
+    'pageSize',
+    'cursor',
+    'limit',
+  ],
+  'commission-payouts/admin/money-checks/differences/export': [
+    'format',
+    'columns',
+    'ids',
+    'view',
+    'check',
+    'q',
+    'search',
+    'sellerId',
+    'from',
+    'to',
     'sort',
     'direction',
   ],
@@ -4566,6 +4616,42 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     // The API's own cursor: epoch milliseconds of the submission, an underscore and the review id.
     cursor: /^[0-9]{1,15}_[0-9a-f-]{36}$/,
   },
+  'commission-payouts/admin/money-checks/differences': {
+    view: /^(open|closed|cleared|all)$/,
+    check:
+      /^(seller-transfers|buyer-payments|refunds|stripe-fees|seller-ledger|store-credit|commission-rewards)$/,
+    // A full id, exact: of the difference, of what it is about, or of an object of Stripe.
+    q: /^[A-Za-z0-9:_-]{1,204}$/,
+    sellerId: UUID,
+    // ISO instants on when it was found (`to` excluded).
+    from: /^\d{4}-\d{2}-\d{2}T[0-9:.]{2,15}(Z|[+-]\d{2}:\d{2})$/,
+    to: /^\d{4}-\d{2}-\d{2}T[0-9:.]{2,15}(Z|[+-]\d{2}:\d{2})$/,
+    sort: /^(found|last-found)$/,
+    direction: /^(asc|desc)$/,
+    page: PAGE_NUMBER,
+    pageSize: /^([1-9][0-9]?|100)$/,
+    limit: /^[0-9]{1,3}$/,
+    // The API's own cursor: epoch milliseconds of when it was found, a dot and the id.
+    cursor: /^[0-9]{1,15}\.[0-9a-f-]{36}$/,
+  },
+  'commission-payouts/admin/money-checks/differences/export': {
+    format: /^(csv|xlsx)$/,
+    columns:
+      /^(seller|stripe-object|last-found|close-reason)(,(seller|stripe-object|last-found|close-reason)){0,3}$/,
+    // At most 200 ids, the cap of a selection.
+    ids: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(,[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}){0,199}$/i,
+    view: /^(open|closed|cleared|all)$/,
+    check:
+      /^(seller-transfers|buyer-payments|refunds|stripe-fees|seller-ledger|store-credit|commission-rewards)$/,
+    // A full id, exact: of the difference, of what it is about, or of an object of Stripe.
+    q: /^[A-Za-z0-9:_-]{1,204}$/,
+    sellerId: UUID,
+    // ISO instants on when it was found (`to` excluded).
+    from: /^\d{4}-\d{2}-\d{2}T[0-9:.]{2,15}(Z|[+-]\d{2}:\d{2})$/,
+    to: /^\d{4}-\d{2}-\d{2}T[0-9:.]{2,15}(Z|[+-]\d{2}:\d{2})$/,
+    sort: /^(found|last-found)$/,
+    direction: /^(asc|desc)$/,
+  },
   'commission-payouts/admin/disputes': {
     view: /^(all|needs-response|decision-needed|under-review|won|closed)$/,
     filter: /^(needs-response|decision-needed|under-review|won|closed)$/,
@@ -5802,6 +5888,7 @@ const QUERY_VALUE_MAX_FOR: Readonly<Record<string, number>> = {
   'customers/admin/deletion-requests/export:ids': 7400,
   'wallet/admin/credit-requests/export:ids': 7400,
   'commission-payouts/admin/disputes/export:ids': 7400,
+  'commission-payouts/admin/money-checks/differences/export:ids': 7400,
   'shipping/admin/courier-invoices/export:ids': 7400,
   'shipping/admin/courier-invoices/:id/lines/export:ids': 7400,
   'system-requests/admin/requests/export:ids': 3700,
@@ -5972,6 +6059,7 @@ const STRICT_QUERY_TARGETS: ReadonlySet<string> = new Set([
   // Super list phase 4 exports (Hassan S1): a bad `ids` or filter refuses, never widens the file.
   'commission-payouts/admin/payouts/export',
   'commission-payouts/admin/disputes/export',
+  'commission-payouts/admin/money-checks/differences/export',
   'wallet/admin/credit-requests/export',
   'shipping/admin/courier-invoices/export',
   'shipping/admin/courier-invoices/:id/lines/export',

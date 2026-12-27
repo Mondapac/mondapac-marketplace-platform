@@ -102,6 +102,7 @@ export class PaymentsFacadePayouts implements PaymentsPayouts {
       amountMinor: row.amount?.amount ?? null,
       currency: row.amount?.currency ?? null,
       balanceTooLow: row.balanceTooLow,
+      reversedMinor: row.reversed?.amount ?? 0n,
     }));
   }
 

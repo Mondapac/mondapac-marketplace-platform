@@ -5,9 +5,9 @@ import type { CommissionAnnouncement, MarketCommissionValue } from '../../commis
 import type { PAYOUT_SETTING_CODES } from '../domain/in-app-notice';
 import { mailAmount } from '../domain/order-mail';
 
-// What sellers are told about a change of the Market's commission, or of their own rate or the payout terms,
-// the Market's or their own (ADR-0077): the values and the start, never the admin or the reason. The words around them are in
-// english-parts/notification-mails.ts.
+// What sellers are told about a change of the Market's commission, or of their own rate or the payout
+// terms, the Market's or their own (ADR-0077): the values and the start, never the admin or the
+// reason. The words around them are in english-parts/notification-mails.ts.
 
 type PayoutSettingCode = (typeof PAYOUT_SETTING_CODES)[number];
 

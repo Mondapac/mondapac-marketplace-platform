@@ -25,8 +25,8 @@ import { isActingAs } from './step-up';
 import { announceSellerSetting, storeSellerChange } from './seller-setting-flow';
 import { marketCourses, type SellerSettingScope } from './seller-setting-scope';
 
-// The reverter of area money (see money-review.ts), one instance for each kind: it restores the value before a rejected or
-// withdrawn change, only while the subject still holds the value after.
+// The reverter of area money (see money-review.ts), one instance for each kind: it restores the value
+// before a rejected or withdrawn change, only while the subject still holds the value after.
 
 const adminOf = (context: CallContext): Id<'Account'> => {
   const actor = context.actor;
@@ -74,10 +74,11 @@ export function oneSellerImpact(subjectRef: string): Promise<ChangeImpact | null
 const splitSubject = (subjectRef: string) => subjectRef.split(':')[0] ?? '';
 
 /**
- * Takes one seller's payout term or commission rate back (ADR-0077), in the open unit of the decision. Before its start the
- * change is cancelled (`starting` in the last two minutes, when the table lets nobody). After it the value before is scheduled again with the wait any such change has: 30
- * days when that is worse for the seller, 72 hours when it is better, else at once; a rejection is no way
- * round what sellers are promised. A request opened before the setting had dates is gone.
+ * Takes one seller's payout term or commission rate back (ADR-0077), in the open unit of the
+ * decision. Before its start the change is cancelled (`starting` in the last two minutes, when the
+ * table lets nobody). After it the value before is scheduled again with the wait any such change has:
+ * 30 days when that is worse for the seller, 72 hours when it is better, else at once; a rejection is
+ * no way round what sellers are promised. A request opened before the setting had dates is gone.
  */
 export class SellerSettingReverter implements SystemChangeReverter {
   constructor(

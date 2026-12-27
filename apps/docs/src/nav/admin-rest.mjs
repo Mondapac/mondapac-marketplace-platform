@@ -6,6 +6,7 @@ export const adminRest = [
       'admin/accounting/what-waits',
       'admin/accounting/find-the-order',
       'admin/accounting/store-credit',
+      'admin/accounting/money-checks',
       'admin/accounting/saved-filters',
     ],
   },
@@ -24,6 +25,7 @@ export const adminRest = [
     label: 'Settings',
     icon: 'sliders',
     items: [
+      'admin/settings/tax-settings',
       'admin/settings/adviser-answers',
       'admin/settings/commission-and-payouts',
       'admin/settings/customer-wallet',

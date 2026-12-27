@@ -12,9 +12,9 @@ import type { CommissionPayoutsDependencies } from './commission-payouts-depende
 import { isActingAs } from './step-up';
 import type { RecordedRequest } from '../../system-requests';
 
-// Reads of the commission rates (COM-01, COM-02): the general rate and the rates of single sellers are dated
-// values (ADR-0077). An order carries the rate of the moment it is placed: ordering freezes it on each line.
-// How an admin changes one seller's rate is in seller-setting-flow.ts.
+// Reads of the commission rates (COM-01, COM-02): the general rate and the rates of single sellers
+// are dated values (ADR-0077). An order carries the rate of the moment it is placed: ordering freezes
+// it on each line. How an admin changes one seller's rate is in seller-setting-flow.ts.
 
 /** What the system read of several rates can refuse. */
 export type RatesFailure =

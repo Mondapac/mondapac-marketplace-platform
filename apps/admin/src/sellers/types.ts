@@ -87,6 +87,8 @@ export interface SellerSuperRow extends SellerRow {
   /** The seller's main business activity (null: none), and how many it carries in all. */
   readonly mainActivityId?: string | null;
   readonly activityCount?: number;
+  /** Its own commission rate in basis points; null on the general rate, or when not shown. */
+  readonly ownRateBps?: number | null;
 }
 
 /** The answer of POST `sellers/admin/sellers/list` (super list 15). */
@@ -105,6 +107,8 @@ export interface SellerSuperPage {
   /** Every service area of the Market, for the area filter. */
   readonly areas: readonly { readonly code: string; readonly name: string }[];
   readonly healthUnavailable: boolean;
+  /** Whether the rows carry the own commission rates: `hidden` without the permission. */
+  readonly ownRates?: 'shown' | 'hidden' | 'unavailable';
   /**
    * Only with a filter of the seller map, null unless it asks who sells. `before-first-order`: the
    * Market never had a paid order, so nobody is listed.

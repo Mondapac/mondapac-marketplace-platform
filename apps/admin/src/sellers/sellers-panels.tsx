@@ -101,6 +101,7 @@ export function SellersFilterPanel({
   areas,
   activities,
   map,
+  canSeeRates,
   onApply,
   close,
 }: {
@@ -111,6 +112,8 @@ export function SellersFilterPanel({
   readonly activities: readonly { readonly id: string; readonly name: string }[];
   /** The filters of the seller map this admin may use; null when none. */
   readonly map: MapFilterOptions | null;
+  /** The admin may see the commission rates of sellers, so may filter by them. */
+  readonly canSeeRates: boolean;
   readonly onApply: (filters: Filters) => void;
   readonly close: () => void;
 }) {
@@ -226,6 +229,15 @@ export function SellersFilterPanel({
           },
         ]
       : []),
+    ...(canSeeRates && !isStateTab(view)
+      ? [
+          {
+            id: 'ownRate',
+            label: t('name.ownRate'),
+            options: [{ value: 'true', label: t('own-rate-yes') }],
+          },
+        ]
+      : []),
   ];
   // A filter whose field was not offered when the panel opened (its options were not read, or the
   // admin may not use it) has no row here, so applying the others must not drop it.
@@ -270,6 +282,7 @@ export function SellersFilterPanel({
             ...(values['activityId'] === undefined || values['activityId'] === ''
               ? {}
               : { activityId: values['activityId'] }),
+            ...(values['ownRate'] === 'true' ? { ownRate: 'true' } : {}),
           }),
         )
       }
@@ -322,10 +335,12 @@ export function SellersSortPanel({
 /** The column picker: the store is always shown, the rest can be hidden, shown and moved. */
 export function SellersColumnsPanel({
   columns,
+  canSeeRates,
   onSave,
   close,
 }: {
   readonly columns: readonly OptionalColumn[];
+  readonly canSeeRates: boolean;
   readonly onSave: (columns: readonly OptionalColumn[]) => void;
   readonly close: () => void;
 }) {
@@ -334,7 +349,7 @@ export function SellersColumnsPanel({
   return (
     <ListColumnsPanel
       columns={columns}
-      optional={OPTIONAL_COLUMNS}
+      optional={OPTIONAL_COLUMNS.filter((id) => canSeeRates || id !== 'commission-rate')}
       defaults={DEFAULT_COLUMNS}
       fixed={[{ id: 'store', label: t('col.store') }]}
       optionalLabel={(column) => t(`col.${column as OptionalColumn}`)}

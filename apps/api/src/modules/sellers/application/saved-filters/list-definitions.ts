@@ -77,6 +77,9 @@ function sellerListProblems(payload: ClosedListPayload): readonly Problem[] {
   if (filters['activityId'] !== undefined && isStateTab(tab)) {
     problems.push({ path: 'payload.filters.activityId', code: 'outside-view' });
   }
+  if (filters['ownRate'] !== undefined && isStateTab(tab)) {
+    problems.push({ path: 'payload.filters.ownRate', code: 'outside-view' });
+  }
   if (filters['reason'] !== undefined && filters['mapStatus'] !== 'not-selling') {
     problems.push({ path: 'payload.filters.reason', code: 'needs-status' });
   }
@@ -117,6 +120,8 @@ const SELLER_LIST: ListDefinition = {
       ['outsideArea', { kind: 'flag' }],
       ['areaCode', { kind: 'text', pattern: AREA_CODE }],
       ['activityId', { kind: 'text', pattern: ACTIVITY_FILTER }],
+      // commission-payouts checks its own key when the list opens.
+      ['ownRate', { kind: 'flag' }],
       // The filters of the seller map (ADR-0074). Never its postcode: a document is not audited.
       ['mapStatus', { kind: 'word', values: ['any', ...MAP_STATUSES] }],
       // Why a seller is not selling: `dashboard` works it out and checks its key when the list opens.

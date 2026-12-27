@@ -53,6 +53,7 @@ import {
   type SellerListRowAction,
   type SellerListSortKey,
 } from '../domain/seller-super-list';
+import type { OwnCommissionRates } from './ports/own-commission-rates';
 import type { SellerAccountDirectory } from './ports/seller-account-directory';
 import type { ListCounts, ListedSeller, ListPageQuery } from './ports/seller-list.repository';
 import type { EditedNamesByArea } from './ports/service-area-names.repository';
@@ -81,6 +82,8 @@ import {
 export interface SellerSuperListDependencies extends Omit<SellerListDependencies, 'authorisation'> {
   /** Answers `ok` when the caller holds `identity.seller-access.view` (fails closed). */
   readonly statusProbe: PermissionProbe;
+  /** The own commission rates (ADR-0077); commission-payouts checks its own permission. */
+  readonly ownRates: OwnCommissionRates;
   readonly sheetWriter: SheetWriter;
 }
 
@@ -92,7 +95,15 @@ const EXPORT_CHUNK = 100;
 
 const ACTIVITY_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-const SELECTOR_KEYS = ['view', 'kind', 'outsideArea', 'areaCode', 'activityId', 'q'] as const;
+const SELECTOR_KEYS = [
+  'view',
+  'kind',
+  'outsideArea',
+  'areaCode',
+  'activityId',
+  'ownRate',
+  'q',
+] as const;
 const LIST_KEYS = new Set<string>([
   ...SELECTOR_KEYS,
   'ids',
@@ -126,6 +137,8 @@ export type SellerSuperListFailure =
   | { readonly code: 'batch.too-large'; readonly max: number; readonly total?: number };
 
 export interface SellerSuperListRow extends SellerListRow {
+  /** The commission rate of its own in force now, in basis points; null on the general rate, and unless `ownRates` is `shown`. */
+  readonly ownRateBps: number | null;
   readonly actions: readonly SellerListRowAction[];
 }
 
@@ -138,6 +151,11 @@ export interface SellerSuperListPage extends ListPage<SellerSuperListRow> {
   readonly areas: readonly { readonly code: string; readonly name: string }[];
   /** True when the health of this page could not be read (every row's `health` is then null). */
   readonly healthUnavailable: boolean;
+  /**
+   * Whether the rows carry the own commission rates: `hidden` when the caller may not see them
+   * (`commission-payouts.settlement.view`), `unavailable` when they could not be read.
+   */
+  readonly ownRates: 'shown' | 'hidden' | 'unavailable';
 }
 
 /**
@@ -160,6 +178,8 @@ interface Selector {
   readonly areaCode: string | null;
   /** A business activity id, `none`, or null for no filter. */
   readonly activityId: string | null;
+  /** Only sellers with a commission rate of their own in force now. */
+  readonly ownRate: boolean;
   readonly search: ListSearch | null;
 }
 
@@ -223,6 +243,13 @@ function parseSelector(
     if (isStateTab(tab)) return listQueryInvalid('activityId', 'tab');
     activityId = value;
   }
+  let ownRate = false;
+  const own = record['ownRate'];
+  if (!absent(own) && own !== false && own !== 'false') {
+    if (own !== true && own !== 'true') return listQueryInvalid('ownRate', 'value');
+    if (isStateTab(tab)) return listQueryInvalid('ownRate', 'tab');
+    ownRate = true;
+  }
   let search: ListSearch | null = null;
   if (!absent(record['q'])) {
     const parsed = parseListSearch(record['q']);
@@ -230,7 +257,7 @@ function parseSelector(
     if (parsed.search !== null && isStateTab(tab)) return listQueryInvalid('q', 'tab');
     search = parsed.search;
   }
-  return ok({ tab, kind, outsideArea, areaCode, activityId, search });
+  return ok({ tab, kind, outsideArea, areaCode, activityId, ownRate, search });
 }
 
 function parseQuery(
@@ -427,9 +454,51 @@ async function walkState(
   return ok({ ids, next, counts: counts! });
 }
 
-function withActions(rows: readonly SellerListRow[]): SellerSuperListRow[] {
+/**
+ * The limit a request reads under: the caller's own (`limit`), narrowed to the sellers with a commission
+ * rate of their own when the filter asks for them. Asked before the unit. More sellers than a list or a
+ * file shows rows is `search.too-broad`, never a cut.
+ */
+async function limitOf(
+  deps: SellerSuperListDependencies,
+  context: CallContext,
+  selector: Selector,
+  limit: SellerListLimit | null,
+): Promise<Result<SellerListLimit | null, SellerSuperListFailure>> {
+  if (!selector.ownRate) return ok(limit);
+  const read = await deps.ownRates.of(context, null);
+  if (!read.ok) {
+    return err({ code: read.error === 'denied' ? 'access.denied' : 'sellers.unavailable' });
+  }
+  const own = [...read.value.keys()].filter((id) => limit === null || limit.sellerIds.has(id));
+  if (own.length > LIST_EXPORT_MAX_ROWS) return err({ code: 'search.too-broad' });
+  return ok({ sellerIds: new Set(own), recordRead: limit?.recordRead ?? null });
+}
+
+/** The own commission rates of a page; the list never fails for them. */
+async function ownRatesOf(
+  deps: SellerSuperListDependencies,
+  context: CallContext,
+  rows: readonly ListedSeller[],
+): Promise<{
+  readonly rates: ReadonlyMap<Id<'Seller'>, number>;
+  readonly state: SellerSuperListPage['ownRates'];
+}> {
+  const read = await deps.ownRates.of(
+    context,
+    rows.map((row) => row.sellerId),
+  );
+  if (read.ok) return { rates: read.value, state: 'shown' };
+  return { rates: new Map(), state: read.error === 'denied' ? 'hidden' : 'unavailable' };
+}
+
+function withActions(
+  rows: readonly SellerListRow[],
+  rates: ReadonlyMap<Id<'Seller'>, number>,
+): SellerSuperListRow[] {
   return rows.map((row) => ({
     ...row,
+    ownRateBps: rates.get(row.sellerId as Id<'Seller'>) ?? null,
     actions: rowActions(row, ROW_RULES, new Set<string>()) as SellerListRowAction[],
   }));
 }
@@ -442,14 +511,14 @@ export async function listSellers(
   deps: SellerSuperListDependencies,
   context: CallContext,
   input: SellerSuperListInput,
-  limit: SellerListLimit | null = null,
+  callerLimit: SellerListLimit | null = null,
 ): Promise<Result<SellerSuperListPage, SellerSuperListFailure>> {
   const record = recordOf(input, LIST_KEYS);
   if (!record.ok) return record;
   const selector = parseSelector(record.value);
   if (!selector.ok) return selector;
   const { tab } = selector.value;
-  if (limit !== null && tab !== 'all') return listQueryInvalid('view', 'tab');
+  if (callerLimit !== null && tab !== 'all') return listQueryInvalid('view', 'tab');
   const namedIds = parseNamedIds(record.value, tab);
   if (!namedIds.ok) return namedIds;
   const query = parseQuery(record.value, tab);
@@ -461,6 +530,9 @@ export async function listSellers(
 
   const showStatus = await statusShown(deps, context);
   if (isStateTab(tab) && !showStatus) return err({ code: 'access.denied' });
+  const limited = await limitOf(deps, context, selector.value, callerLimit);
+  if (!limited.ok) return limited;
+  const limit = limited.value;
   const edited: EditedNamesByArea = await deps.areaNames.edited(context.market);
   const areas = await listAreasOf(deps, context, edited);
 
@@ -544,14 +616,16 @@ export async function listSellers(
 
   const decorated = await decorateListRows(deps, log, context, pageOf.items, showStatus, edited);
   if (!decorated.ok) return decorated;
+  const own = await ownRatesOf(deps, context, pageOf.items);
   return ok({
     ...pageOf,
-    items: withActions(decorated.value.rows),
+    items: withActions(decorated.value.rows, own.rates),
     tab,
     counts,
     stateCounts,
     areas,
     healthUnavailable: decorated.value.healthUnavailable,
+    ownRates: own.state,
   });
 }
 
@@ -571,9 +645,12 @@ const BASE_HEADERS = [
   'Health band',
   'Health score',
 ] as const;
-const HEADERS: Readonly<Record<SellerListExportColumn, string>> = { 'seller-id': 'Seller ID' };
+const HEADERS: Readonly<Record<SellerListExportColumn, string>> = {
+  'commission-rate': 'Own commission rate (%)',
+  'seller-id': 'Seller ID',
+};
 
-function cellsOf(row: SellerListRow, picked: readonly SellerListExportColumn[]): ExportCell[] {
+function cellsOf(row: SellerSuperListRow, picked: readonly SellerListExportColumn[]): ExportCell[] {
   return [
     row.storeName ?? '',
     row.slug ?? '',
@@ -587,23 +664,28 @@ function cellsOf(row: SellerListRow, picked: readonly SellerListExportColumn[]):
     row.lastChangedAt,
     row.health?.band ?? '',
     row.health?.score ?? '',
-    ...picked.map((column) => (column === 'seller-id' ? row.sellerId : '')),
+    ...picked.map((column) => {
+      if (column === 'seller-id') return row.sellerId;
+      return row.ownRateBps === null ? '' : row.ownRateBps / 100;
+    }),
   ];
 }
 
 /**
  * The sellers of the list as a CSV or XLSX file: the chosen `ids` (seller ids, at most 200; an id
- * with no file in the Market refuses the whole request as not found; no filter or sort beside
- * them) or what the selector keys match, in the list's sort, read in pages of 100. More than
- * {@link LIST_EXPORT_MAX_ROWS} is refused whole (`batch.too-large`). The status is blank
- * unless the caller holds `identity.seller-access.view`; a state tab needs it. The owner's name and
- * email are never exported (security review: personal data, no export permission or audit). CSV cells that start with = + - @ get a leading quote (the shared builder).
+ * with no file in the Market refuses the whole request as not found; no filter or sort beside them)
+ * or what the selector keys match, in the list's sort, read in pages of 100. More than {@link
+ * LIST_EXPORT_MAX_ROWS} is refused whole (`batch.too-large`). The status is blank unless the caller
+ * holds `identity.seller-access.view`; a state tab needs it. The own commission rate (an optional
+ * column) is blank for a seller on the general rate; a caller who may not see it is refused. The
+ * owner's name and email are never exported (security review: personal data, no export permission or
+ * audit). CSV cells that start with = + - @ get a leading quote (the shared builder).
  */
 export async function exportSellers(
   deps: SellerSuperListDependencies,
   context: CallContext,
   input: SellerSuperListInput,
-  limit: SellerListLimit | null = null,
+  callerLimit: SellerListLimit | null = null,
 ): Promise<Result<ExportFile, SellerSuperListFailure>> {
   const record = recordOf(input, EXPORT_KEYS);
   if (!record.ok) return record;
@@ -612,9 +694,14 @@ export async function exportSellers(
   const columns = parseExportColumns(record.value['columns'], SELLER_LIST_EXPORT_COLUMNS);
   if (!columns.ok) return columns;
 
-  const recordRead = limit?.recordRead ?? null;
   const showStatus = await statusShown(deps, context);
   let chunks: () => AsyncGenerator<readonly ListedSeller[]>;
+  if (columns.value.includes('commission-rate')) {
+    const seen = await deps.ownRates.of(context, []);
+    if (!seen.ok) {
+      return err({ code: seen.error === 'denied' ? 'access.denied' : 'sellers.unavailable' });
+    }
+  }
   if (!absent(record.value['ids'])) {
     const raw = record.value['ids'];
     if (typeof raw !== 'string') return listQueryInvalid('ids', 'type');
@@ -623,8 +710,9 @@ export async function exportSellers(
     const listed = parseSellerIds(raw, SELLER_EXPORT_MAX_IDS);
     if (!listed.ok) return listed;
     const wanted = listed.value;
+    const recordRead = callerLimit?.recordRead ?? null;
     const work = async () => {
-      const found = await filesOf(deps, context, withinLimit(wanted, limit) ?? wanted);
+      const found = await filesOf(deps, context, withinLimit(wanted, callerLimit) ?? wanted);
       const all = found.length === wanted.length;
       // "Not among them" says something about the seller too: the refusal is recorded with 0 names,
       // so it leaves the unit as a value and the record is kept.
@@ -645,7 +733,7 @@ export async function exportSellers(
     const selector = parseSelector(record.value);
     if (!selector.ok) return selector;
     const { tab } = selector.value;
-    if (limit !== null && tab !== 'all') return listQueryInvalid('view', 'tab');
+    if (callerLimit !== null && tab !== 'all') return listQueryInvalid('view', 'tab');
     const query = parseQuery(record.value, tab);
     if (!query.ok) return query;
     if (isStateTab(tab)) {
@@ -654,6 +742,10 @@ export async function exportSellers(
       if (!first.ok) return first;
       chunks = first.value;
     } else {
+      const limited = await limitOf(deps, context, selector.value, callerLimit);
+      if (!limited.ok) return limited;
+      const limit = limited.value;
+      const recordRead = limit?.recordRead ?? null;
       const order: SellerListOrder = { key: query.value.sort, direction: query.value.direction };
       const openAreaCodes = await deps.onboardingAreas.openCodes(context.market);
       const size = async () => {
@@ -695,7 +787,14 @@ export async function exportSellers(
     for await (const files of source()) {
       const decorated = await decorateListRows(deps, log, context, files, showStatus, edited);
       if (!decorated.ok) throw new Error(`sellers.seller-list-export: ${decorated.error.code}`);
-      yield decorated.value.rows.map((row) => cellsOf(row, picked));
+      let rates: ReadonlyMap<Id<'Seller'>, number> = new Map();
+      if (picked.includes('commission-rate')) {
+        const own = await ownRatesOf(deps, context, files);
+        // A blank cell means "on the general rate": a failed read never writes one.
+        if (own.state !== 'shown') throw new Error('sellers.seller-list-export: own rates');
+        rates = own.rates;
+      }
+      yield withActions(decorated.value.rows, rates).map((row) => cellsOf(row, picked));
     }
   }
   return ok(

@@ -39,6 +39,7 @@ const views = [
   ['admin-sellers-health-before', 'before'],
   ['admin-sellers-health-after', 'list'],
   ['admin-sellers-health-unavailable', 'unavailable'],
+  ['admin-sellers-own-rates', 'rates'],
 ];
 for (const scheme of ['light', 'dark']) {
   for (const width of [1280, 768, 375]) {

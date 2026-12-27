@@ -1,3 +1,4 @@
+import { CountMoneyDifferences } from './application/use-cases/count-money-differences.use-case';
 import { CountFailedPayouts } from './application/use-cases/count-failed-payouts.use-case';
 import { TaxModule } from '../tax';
 import { CountPayoutsToApprove } from './application/use-cases/count-payouts-to-approve.use-case';
@@ -65,7 +66,11 @@ import { IdentityModule } from '../identity';
 import { SellersModule } from '../sellers';
 import type { CommissionPayoutsDependencies } from './application/commission-payouts-dependencies';
 import type { DisputeDependencies } from './application/dispute-dependencies';
-import type { PayoutDependencies } from './application/payout-dependencies';
+import type {
+  MoneyBooksDependencies,
+  MoneyCheckDependencies,
+  PayoutDependencies,
+} from './application/payout-dependencies';
 import { PAYOUT_CURSOR_REPOSITORY } from './application/ports/payout-cursor.repository';
 import { PAYOUT_FUNDING_REPOSITORY } from './application/ports/payout-funding.repository';
 import {
@@ -92,6 +97,13 @@ import {
   type AdminPayoutListDependencies,
 } from './application/admin-payout-list-flow';
 import { SHEET_WRITER } from '../../platform/list-export';
+import { CheckBooks } from './application/use-cases/check-books.use-case';
+import { CheckMoney } from './application/use-cases/check-money.use-case';
+import { MONEY_CHECK_REPOSITORY } from './application/ports/money-check.repository';
+import { CREDIT_BOOKS, MONEY_BOOKS_READER } from './application/ports/money-books';
+import { MONEY_CHECK_SOURCE } from './application/ports/money-check-source';
+import { LateBoundCreditBooks } from './infrastructure/late-bound-credit-books';
+import { LateBoundMoneyCheckSource } from './infrastructure/late-bound-money-check-source';
 import { ReconcileInstructions } from './application/use-cases/reconcile-instructions.use-case';
 import { RunPayouts } from './application/use-cases/run-payouts.use-case';
 import { ViewNextPayout } from './application/use-cases/view-next-payout.use-case';
@@ -103,7 +115,12 @@ import {
   AdminPayoutsController,
   SellerPayoutsController,
 } from './presentation/payout.controller';
-import { payoutRunJob, reconcileInstructionsJob } from './presentation/jobs/payout-jobs';
+import {
+  checkBooksJob,
+  checkMoneyJob,
+  payoutRunJob,
+  reconcileInstructionsJob,
+} from './presentation/jobs/payout-jobs';
 import { DISPUTE_SOURCE, ORDER_PAYMENT_LOOKUP } from './application/ports/dispute-source';
 import { DISPUTE_REPOSITORY } from './application/ports/dispute.repository';
 import { ADMIN_NAMES } from './application/ports/admin-names';
@@ -115,6 +132,16 @@ import { DecideDispute } from './application/use-cases/decide-dispute.use-case';
 import { ListDisputes } from './application/use-cases/list-disputes.use-case';
 import { ExportDisputes } from './application/use-cases/export-disputes.use-case';
 import { DisputeAttributeProbe } from './application/use-cases/dispute-attribute-probe.use-case';
+import { ViewMoneyChecks } from './application/use-cases/view-money-checks.use-case';
+import { ListMoneyDifferences } from './application/use-cases/list-money-differences.use-case';
+import { ExportMoneyDifferences } from './application/use-cases/export-money-differences.use-case';
+import { ViewMoneyDifference } from './application/use-cases/view-money-difference.use-case';
+import { CloseMoneyDifference } from './application/use-cases/close-money-difference.use-case';
+import { MoneyCheckCloseProbe } from './application/use-cases/money-check-close-probe.use-case';
+import { ADMIN_MONEY_CHECK_READER } from './application/ports/admin-money-check.reader';
+import type { AdminMoneyCheckDependencies } from './application/admin-money-check-flow';
+import { AdminMoneyChecksController } from './presentation/money-check.controller';
+import { COMMISSION_PAYOUTS_MONEY_CHECK_CLOSE } from './contracts/permissions';
 import { ADMIN_DISPUTE_LIST_READER } from './application/ports/admin-dispute-list.reader';
 import {
   DISPUTE_ROW_KEYS,
@@ -164,6 +191,8 @@ import {
 import { AdminMarketCommissionController } from './presentation/market-commission.controller';
 import { marketCommissionStartsJob } from './presentation/jobs/market-commission-starts.job';
 import { generalRateFacade } from './infrastructure/general-rate-facade';
+import { ownRatesFacade } from './infrastructure/own-rates-facade';
+import { ListOwnRates } from './application/use-cases/list-own-rates.use-case';
 import { ViewGeneralCommissionRate } from './application/use-cases/view-general-commission-rate.use-case';
 import { COMMISSION_POLICY, type CommissionRewardTax } from './application/ports/commission-policy';
 import { ELIGIBILITY_ANCHOR_REPOSITORY } from './application/ports/eligibility-anchor.repository';
@@ -216,6 +245,7 @@ import {
 } from './application/seller-page-lists-flow';
 import {
   COMMISSION_PAYOUTS_FACADE,
+  COMMISSION_PAYOUTS_OWN_RATES_FACADE,
   COMMISSION_PAYOUTS_GENERAL_RATE_FACADE,
   COMMISSION_PAYOUTS_PERMISSIONS,
 } from './contracts';
@@ -329,6 +359,36 @@ const PAYOUT_PORTS: readonly [keyof PayoutDependencies, InjectionToken][] = [
   ['audit', AUDIT_WRITER],
   ['ids', ID_GENERATOR],
   ['clock', CLOCK],
+];
+
+const MONEY_CHECK_PORTS: readonly [keyof MoneyCheckDependencies, InjectionToken][] = [
+  ...PAYOUT_PORTS,
+  ['moneyChecks', MONEY_CHECK_REPOSITORY],
+  ['moneySource', MONEY_CHECK_SOURCE],
+];
+
+/** The page Money checks (accounting 1.4). */
+const ADMIN_MONEY_CHECK_PORTS: readonly [
+  keyof Omit<AdminMoneyCheckDependencies, 'probes'>,
+  InjectionToken,
+][] = [
+  ['unitOfWork', UNIT_OF_WORK],
+  ['list', ADMIN_MONEY_CHECK_READER],
+  ['holds', PAYOUT_HOLD_REPOSITORY],
+  ['payoutPolicy', PAYOUT_POLICY],
+  ['sellerNames', SELLER_NAMES],
+  ['storeSearch', STORE_NAME_SEARCH],
+  ['adminNames', ADMIN_NAMES],
+  ['stepUp', STEP_UP_CONSUMER],
+  ['audit', AUDIT_WRITER],
+  ['sheetWriter', SHEET_WRITER],
+  ['clock', CLOCK],
+];
+
+const MONEY_BOOKS_PORTS: readonly [keyof MoneyBooksDependencies, InjectionToken][] = [
+  ...MONEY_CHECK_PORTS,
+  ['books', MONEY_BOOKS_READER],
+  ['credit', CREDIT_BOOKS],
 ];
 
 function payoutUseCaseProvider<U>(type: PayoutUseCaseClass<U>): FactoryProvider<U> {
@@ -597,6 +657,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     AdminSellerRateController,
     AdminPayoutHoldsController,
     AdminDisputesController,
+    AdminMoneyChecksController,
     SellerDisputesController,
     AdminPayoutsController,
     AdminPayoutFundingController,
@@ -605,6 +666,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
   providers: [
     ...[
       CountFailedPayouts,
+      CountMoneyDifferences,
       CountPayoutHolds,
       CountPayoutsToApprove,
       CountDisputesDue,
@@ -663,6 +725,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         CountDisputesOpened,
         CountPayoutsToApprove,
         ViewMoneyToSellers,
+        CountMoneyDifferences,
       ],
       useFactory: (
         failedPayouts: CountFailedPayouts,
@@ -673,6 +736,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         disputesOpened: CountDisputesOpened,
         payoutsToApprove: CountPayoutsToApprove,
         moneyToSellers: ViewMoneyToSellers,
+        moneyDifferences: CountMoneyDifferences,
       ) =>
         new CommissionPayoutsWorkQueueFacadeImplementation(
           failedPayouts,
@@ -683,6 +747,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           disputesOpened,
           payoutsToApprove,
           moneyToSellers,
+          moneyDifferences,
         ),
     },
     // Reporting's reads of the ledger (dashboards v2, phase 1, PR 4): rule `system`, read only.
@@ -779,6 +844,11 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       inject: [ViewGeneralCommissionRate],
       useFactory: generalRateFacade,
     },
+    {
+      provide: COMMISSION_PAYOUTS_OWN_RATES_FACADE,
+      inject: [ListOwnRates],
+      useFactory: ownRatesFacade,
+    },
     PersistenceModule.outboxWriterFor('commission-payouts'),
     PersistenceModule.securityEventsFor('commission-payouts'),
     registerEvents('commission-payouts', COMMISSION_PAYOUTS_EVENTS),
@@ -817,6 +887,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     { provide: DISPUTE_SOURCE, useClass: LateBoundDisputeSource },
     { provide: ORDER_PAYMENT_LOOKUP, useClass: LateBoundOrderPaymentLookup },
     { provide: PAYMENTS_PAYOUTS, useClass: LateBoundPaymentsPayouts },
+    { provide: MONEY_CHECK_SOURCE, useClass: LateBoundMoneyCheckSource },
+    { provide: CREDIT_BOOKS, useClass: LateBoundCreditBooks },
     { provide: ORDER_LABELS, useClass: LateBoundOrderLabels },
     PersistenceModule.auditWriterFor('commission-payouts'),
     registerAuditActions('commission-payouts', COMMISSION_PAYOUTS_AUDIT_ACTIONS),
@@ -846,6 +918,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       NoteSellerReinstated,
       ViewCommissionRate,
       ViewGeneralCommissionRate,
+      ListOwnRates,
       PreviewSellerRate,
       ScheduleSellerRate,
       CancelSellerRate,
@@ -921,11 +994,62 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       PayoutHoldPlaceProbe,
       PayoutHoldReleaseProbe,
       DisputeAttributeProbe,
+      MoneyCheckCloseProbe,
     ].map((type): FactoryProvider => ({
       provide: type,
       inject: [USE_CASE_GATE],
       useFactory: (gate: UseCaseGate) => new type(gate),
     })),
+    ...[
+      ViewMoneyChecks,
+      ListMoneyDifferences,
+      ExportMoneyDifferences,
+      ViewMoneyDifference,
+      CloseMoneyDifference,
+    ].map((type): FactoryProvider => ({
+      provide: type,
+      inject: [
+        USE_CASE_GATE,
+        MoneyCheckCloseProbe,
+        ...ADMIN_MONEY_CHECK_PORTS.map(([, token]) => token),
+      ],
+      useFactory: (gate: UseCaseGate, close: MoneyCheckCloseProbe, ...values: unknown[]) =>
+        new type(gate, {
+          ...Object.fromEntries(
+            ADMIN_MONEY_CHECK_PORTS.map(([name], index) => [name, values[index]]),
+          ),
+          probes: { [COMMISSION_PAYOUTS_MONEY_CHECK_CLOSE.key]: close },
+        } as unknown as AdminMoneyCheckDependencies),
+    })),
+    {
+      provide: CheckMoney,
+      inject: [USE_CASE_GATE, ...MONEY_CHECK_PORTS.map(([, token]) => token)],
+      useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
+        new CheckMoney(
+          gate,
+          Object.fromEntries(
+            MONEY_CHECK_PORTS.map(([name], index) => [name, values[index]]),
+          ) as unknown as MoneyCheckDependencies,
+        ),
+    },
+    {
+      provide: CheckBooks,
+      inject: [USE_CASE_GATE, ...MONEY_BOOKS_PORTS.map(([, token]) => token)],
+      useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
+        new CheckBooks(
+          gate,
+          Object.fromEntries(
+            MONEY_BOOKS_PORTS.map(([name], index) => [name, values[index]]),
+          ) as unknown as MoneyBooksDependencies,
+        ),
+    },
+    // Accounting 1.3 and 1.4: the nightly comparison of our books with Stripe, and with each other,
+    // once per Market.
+    registerJobsFrom(
+      'commission-payouts',
+      [CheckMoney, CheckBooks],
+      (money: CheckMoney, books: CheckBooks) => [checkMoneyJob(money), checkBooksJob(books)],
+    ),
     // Package 6d: the payout run (every 15 minutes) and the reconciliation of instructed
     // transfers (every 5 minutes), once per Market under the scheduler's advisory lock.
     registerJobsFrom(
@@ -985,6 +1109,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
   exports: [
     COMMISSION_PAYOUTS_FACADE,
     COMMISSION_PAYOUTS_GENERAL_RATE_FACADE,
+    COMMISSION_PAYOUTS_OWN_RATES_FACADE,
     COMMISSION_ANNOUNCEMENTS_FACADE,
     COMMISSION_PAYOUTS_RELEASED_SALES_FACADE,
     COMMISSION_PAYOUTS_REWARDS_FACADE,
@@ -996,6 +1121,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     ORDER_PAYMENT_LOOKUP,
     ApplyTransferChange,
     PAYMENTS_PAYOUTS,
+    MONEY_CHECK_SOURCE,
+    CREDIT_BOOKS,
     ORDER_LABELS,
   ],
 })

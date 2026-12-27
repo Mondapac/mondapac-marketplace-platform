@@ -351,6 +351,14 @@ export class SellerSuperListRequest {
   activityId?: string;
 
   @ApiPropertyOptional({
+    oneOf: [{ type: 'boolean' }, { type: 'string', enum: ['true', 'false'] }],
+    description:
+      'The tabs read from the seller files only: sellers with a commission rate of their own in force ' +
+      'now. Needs commission-payouts.settlement.view too (else access.denied).',
+  })
+  ownRate?: boolean | 'true' | 'false';
+
+  @ApiPropertyOptional({
     minLength: SEARCH_MIN_LENGTH,
     maxLength: SEARCH_MAX_LENGTH,
     description:
@@ -420,6 +428,10 @@ export class SellerSuperListExportRequest {
   outsideArea?: boolean | 'true' | 'false';
   @ApiPropertyOptional() areaCode?: string;
   @ApiPropertyOptional() activityId?: string;
+  @ApiPropertyOptional({
+    oneOf: [{ type: 'boolean' }, { type: 'string', enum: ['true', 'false'] }],
+  })
+  ownRate?: boolean | 'true' | 'false';
   @ApiPropertyOptional({ minLength: SEARCH_MIN_LENGTH, maxLength: SEARCH_MAX_LENGTH }) q?: string;
   @ApiPropertyOptional({ enum: SELLER_LIST_SORT_KEYS }) sort?: string;
   @ApiPropertyOptional({ enum: ['asc', 'desc'] }) direction?: string;
@@ -432,6 +444,15 @@ export class SellerSuperListRowView extends SellerListRowView {
     description: 'The row actions the caller may run (Open, the seller file).',
   })
   actions!: string[];
+
+  @ApiProperty({
+    nullable: true,
+    type: Number,
+    description:
+      'The commission rate of its own in force now, in basis points; null on the general rate, and ' +
+      'unless `ownRates` is shown.',
+  })
+  ownRateBps!: number | null;
 }
 
 export class SellerSuperListBody {
@@ -469,4 +490,12 @@ export class SellerSuperListBody {
       "True when the health of this page could not be loaded (every row's `health` is then null).",
   })
   healthUnavailable!: boolean;
+
+  @ApiProperty({
+    enum: ['shown', 'hidden', 'unavailable'],
+    description:
+      'Whether the rows carry the own commission rates: hidden without ' +
+      'commission-payouts.settlement.view, unavailable when they could not be read.',
+  })
+  ownRates!: 'shown' | 'hidden' | 'unavailable';
 }

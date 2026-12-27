@@ -110,9 +110,9 @@ export const MarketCommissionDecided = defineEvent({
 });
 
 /**
- * A change of one seller's own payout terms or commission rate was scheduled, cancelled or came into force (ADR-0077): every
- * admin who may change them is told at once. No value, name or reason. The aggregate is the version:
- * scheduled is 1, and either cancelled or started is 2.
+ * A change of one seller's own payout terms or commission rate was scheduled, cancelled or came into
+ * force (ADR-0077): every admin who may change them is told at once. No value, name or reason. The
+ * aggregate is the version: scheduled is 1, and either cancelled or started is 2.
  */
 export const SellerSettingDecided = defineEvent({
   type: 'commission-payouts.seller-setting-decided.v1',

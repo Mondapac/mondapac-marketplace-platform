@@ -26,10 +26,10 @@ const RATE = 'rateBps';
 const OWN_ERRORS: ReadonlySet<string> = new Set(['denied', 'unavailable', 'values-unavailable']);
 
 /**
- * A seller's commission rate (COM-02, ADR-0077): what it pays now, what it would pay without a rate of its
- * own, what it pays for its exclusive customers, and the change that comes next. A change is scheduled with a
- * reason and a two-step code and never edited; before its start it can be cancelled. The server decides every
- * rule and how long a change waits.
+ * A seller's commission rate (COM-02, ADR-0077): what it pays now, what it would pay without a rate
+ * of its own, what it pays for its exclusive customers, and the change that comes next. A change is
+ * scheduled with a reason and a two-step code and never edited; before its start it can be cancelled.
+ * The server decides every rule and how long a change waits.
  */
 export function CommissionRateCard({
   initial,

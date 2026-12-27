@@ -20,11 +20,12 @@ export const FILTER_FIELDS = [
   ...MAP_FIELDS,
   'areaCode',
   'activityId',
+  'ownRate',
 ] as const;
 /** The `activityId` value of sellers that carry no business activity. */
 export const NO_ACTIVITY = 'none';
 export type FilterField = (typeof FILTER_FIELDS)[number];
-/** A filter that is not set is left out; `outsideArea` is "true" when set. */
+/** A filter that is not set is left out; `outsideArea` and `ownRate` are "true" when set. */
 export type Filters = Partial<Record<FilterField, string>>;
 
 export const SORTS = ['queue', 'name'] as const;
@@ -68,7 +69,7 @@ export const searchOf = (q: string): string | undefined => {
 
 /**
  * The filters a view takes: kind on awaiting review, outside-area on incomplete, those of the seller
- * map on all, area and activity on every file view.
+ * map on all, area, activity and own commission rate on every file view.
  */
 export function filtersFor(view: Tab, filters: Filters): Filters {
   if (isStateTab(view)) return {};
@@ -80,6 +81,7 @@ export function filtersFor(view: Tab, filters: Filters): Filters {
     ...(view === 'all' ? mapFiltersOf(filters) : {}),
     ...(filters.areaCode !== undefined ? { areaCode: filters.areaCode } : {}),
     ...(filters.activityId !== undefined ? { activityId: filters.activityId } : {}),
+    ...(filters.ownRate !== undefined ? { ownRate: filters.ownRate } : {}),
   };
 }
 
@@ -131,6 +133,7 @@ export function selectorBody(query: Query): Record<string, unknown> {
     ...(filters.outsideArea === undefined ? {} : { outsideArea: filters.outsideArea === 'true' }),
     ...(filters.areaCode === undefined ? {} : { areaCode: filters.areaCode }),
     ...(filters.activityId === undefined ? {} : { activityId: filters.activityId }),
+    ...(filters.ownRate === undefined ? {} : { ownRate: filters.ownRate === 'true' }),
     ...(q === undefined ? {} : { q }),
     ...(isMapQuery(query) ? { map: mapBody(query.filters) } : {}),
     sort: query.sort,
@@ -153,6 +156,7 @@ export const OPTIONAL_COLUMNS = [
   'activity',
   'submitted',
   'changed',
+  'commission-rate',
   'seller-id',
 ] as const;
 export type OptionalColumn = (typeof OPTIONAL_COLUMNS)[number];
@@ -170,6 +174,6 @@ export const DEFAULT_COLUMNS: readonly OptionalColumn[] = [
 export const cleanColumns = (saved: readonly unknown[] | undefined): readonly OptionalColumn[] =>
   cleanColumnIds(saved, OPTIONAL_COLUMNS, DEFAULT_COLUMNS);
 
-/** The optional columns of an export, as the API names them: it takes only the seller id. */
+/** The optional columns of an export, as the API names them; the other columns are always in the file. */
 export const exportColumns = (columns: readonly OptionalColumn[]): string =>
-  columns.includes('seller-id') ? 'seller-id' : '';
+  (['commission-rate', 'seller-id'] as const).filter((id) => columns.includes(id)).join(',');

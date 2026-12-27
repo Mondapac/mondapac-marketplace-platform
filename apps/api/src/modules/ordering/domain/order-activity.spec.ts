@@ -84,6 +84,8 @@ describe.each([
     cancelledAt: null,
     version: 2,
     taxStrategyId: null,
+    platformRegistered: null,
+    platformRegistrationPeriodId: null,
     shipToSealed: null,
     sellerOrders: [sellerOrder(SO_A, SELLER_A), sellerOrder(SO_B, SELLER_B)],
     lines: [],

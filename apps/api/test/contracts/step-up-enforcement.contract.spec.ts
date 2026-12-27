@@ -32,6 +32,7 @@ const ENFORCED_INSIDE_THE_FLOW = [
   'commission-payouts.market-commission.cancel', // cancelMarketCommission: every one, for that version only
   'commission-payouts.payout-terms.edit', // scheduleSellerSetting and cancelSellerSetting: every one, for that seller's change only
   'commission-payouts.payout.approve', // approvePayout: every one, for that payout, total and reason only
+  'commission-payouts.money-check.close', // closeMoneyDifference: every one, for that difference only
   'payments.payout-account.change', // the payout-account flow asks for a code in its request
   'blog.post.self-approve', // approvePost spends the code only when the approver wrote or sent the post
   'catalog.category-tax.change', // setCategoryTaxRule: always; CategoryMove: when inherited tax changes
@@ -71,6 +72,8 @@ const ENFORCED_INSIDE_THE_FLOW = [
   'settings.tax-control.change', // ApproveTaxProposal: every one, for that proposal at the setting's version only
   'tax.adviser-answer.record', // recordAdviserAnswer: every one, for that version of the draft only
   'tax.adviser-answer.withdraw', // withdrawAdviserAnswer: every one, for that version of the row only
+  'tax.own-registration.record', // recordOwnRegistration: every one, for that version of the draft only
+  'tax.own-registration.withdraw', // withdrawOwnRegistration: every one, for that version of the row only
   'tax.rate-version.schedule', // scheduleRateVersion: every one, for that version of the row only
   'tax.rate-version.cancel', // cancelRateVersion: every one, for that version of the row only
   'sellers.tax-registration.change', // TaxRegistrationApply: every prepared change, for that draft at its version only

@@ -10,6 +10,7 @@ sources:
   - apps/admin/src/commission-settings/commission-dialogs.tsx
   - apps/admin/src/commission-settings/payout-numbers.tsx
   - apps/admin/src/payouts/terms-card.tsx
+  - apps/admin/src/commission/rate-card.tsx
   - apps/api/src/modules/commission-payouts/domain/market-commission-change.ts
   - apps/api/src/modules/commission-payouts/domain/payout-settings.ts
 ---
@@ -35,7 +36,7 @@ This page shows the commission that sellers pay now, when and how they are paid,
 
 **Starting value** means that nobody has changed the setting yet.
 
-The table **Other rates in use** says where else a commission comes from, with a link to the page where you change it. **Safety limits of payouts** are only shown here. They change with a new release.
+The table **Other rates in use** says where else a commission comes from, with a link to the page where you change it. For **Sellers with their own rate** the link opens the list of those sellers. **Safety limits of payouts** are only shown here. They change with a new release.
 
 ## Change a setting
 
@@ -63,8 +64,22 @@ If one number is better and another is worse, the longer wait counts. If the day
 - New days on hold are for orders placed from the start. To hold the money of an earlier order longer, place a payout hold on the seller's page.
 - The other payout terms are for payouts made from the start.
 - A new deadline is for disputes opened from the start. Open disputes keep the deadline they have. The notice says that sellers get more or less time, never the number of days, because it would tell them the bank's date.
-- Do not clear a seller's own rate while a higher general rate waits. That seller has not been told about the rise.
 - Every admin who can change the commission, you included, gets a notice when a change is scheduled, cancelled or in force.
+
+## A commission rate for one seller
+
+A seller can have a commission rate of its own. The general rate then no longer counts for this seller. Open the seller's page, then the tab **Money** and the card **Commission**.
+
+1. Select **Change the rate**, or **Give an own rate** when the seller is on the general rate.
+2. Write the rate, 0% to 30%, and choose the start day. To give a seller the general rate again, select **Back to the general rate** instead, and choose the day.
+3. Select **Check change**. You see what the seller pays from each day, also when a change of the general rate is already planned.
+4. Write a reason, select **Schedule** and enter your code.
+
+A higher rate for this seller waits 30 days and the seller gets an email. A lower one waits 3 days and the seller gets a notice in the panel. Going back to the general rate counts as a higher rate when the seller then pays more, also when the reason is a rise of the general rate that is still to come. An order keeps the rate it was placed with.
+
+The change opens a request in **System requests**, in the same way as for payout terms, described below. This needs the permission to edit commission rates.
+
+To see who has a rate of their own, open **Sellers**, select **Filter** and choose **Commission rate** is **Own rate**. The same name is a column that you can add under **Columns**, and it is then in the exported file too. The filter and the column need the permission to see settlements.
 
 ## Payout terms for one seller
 

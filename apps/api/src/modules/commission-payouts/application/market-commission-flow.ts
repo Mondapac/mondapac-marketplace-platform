@@ -450,8 +450,9 @@ export const isTooEarly = (startsOn: unknown, earliest: string, noticeHours: num
   typeof startsOn === 'string' ? startsOn < earliest : noticeHours > 0;
 
 /**
- * The sellers with a waiting change of their own payout term or rate whose wait was right only for the Market's value as it
- * was planned until now. A change of that value must not shorten what they, or another admin, were promised.
+ * The sellers with a waiting change of their own payout term or rate whose wait was right only for
+ * the Market's value as it was planned until now. A change of that value must not shorten what they,
+ * or another admin, were promised.
  */
 async function sellersHeldUp(
   deps: MarketCommissionDependencies,

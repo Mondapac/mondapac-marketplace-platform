@@ -106,9 +106,9 @@ export class MemorySellerSettings implements SellerSettingRepository {
       ) as unknown as DatedPayoutNumbers<number | null>,
     );
   }
-  ratesOf(market: MarketContext, sellerIds: readonly Id<'Seller'>[]) {
+  ratesOf(market: MarketContext, sellerIds: readonly Id<'Seller'>[] | null) {
     const rates = new Map<Id<'Seller'>, DatedValue<number | null>[]>();
-    for (const sellerId of sellerIds) {
+    for (const sellerId of sellerIds ?? new Set(this.rows.map((row) => row.sellerId))) {
       const live = this.#of(market, sellerId).filter(
         ({ setting, cancelled }) => setting === SELLER_RATE_SETTING && cancelled === null,
       );

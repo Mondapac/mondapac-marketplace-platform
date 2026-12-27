@@ -70,6 +70,7 @@ const proposal = (patch: Partial<TaxProposal> = {}): TaxProposal => ({
   ...patch,
 });
 const READY: Readiness = {
+  registration: { open: 0, total: 1 },
   categories: { open: 12, total: 86 },
   products: { open: 0, total: 0 },
   sellers: { open: 0, total: 38 },
@@ -88,6 +89,8 @@ const mount = (initial = settingsOf(), readiness = READY, canManage = true) =>
         <TaxSettingsPanel
           initial={initial}
           initialReadiness={readiness}
+          initialOwn="no-access"
+          canManageOwn={false}
           canManage={canManage}
           csrfToken="csrf"
         />
@@ -166,15 +169,16 @@ describe('the readiness list', () => {
       ok({ approved: 3, differs: 1, notChecked: 1, closed: 2, enforced: true }),
     );
     mount(settingsOf(), {
+      registration: { open: 0, total: 1 },
       categories: 'no-access',
       products: 'no-access',
       sellers: null,
       buying: null,
       answers: null,
     });
-    expect(screen.queryByText('Done')).toBeNull();
+    expect(screen.getAllByText('Done')).toHaveLength(1);
     expect(screen.getByText(/this page cannot say that tax is ready/)).toBeTruthy();
-    expect(screen.getAllByText(/Your role cannot see this count/)).toHaveLength(2);
+    expect(screen.getAllByText(/Your role cannot see this check/)).toHaveLength(2);
     press('Try again: Sellers without a checked GST status');
     expect(await screen.findByText('2 of 3 approved sellers.')).toBeTruthy();
     expect(call).toHaveBeenCalledWith('GET', 'sellers/admin/tax/readiness');
@@ -200,8 +204,10 @@ describe('the readiness list', () => {
       null,
       null,
       null,
+      null,
     ]);
     const done: Readiness = {
+      registration: { open: 0, total: 1 },
       categories: { open: 0, total: 86 },
       products: { open: 0, total: 0 },
       sellers: { open: 0, total: 38 },

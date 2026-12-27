@@ -46,10 +46,12 @@ import {
 } from './seller-setting-scope';
 import { spendStepUp, type StepUpFailure } from './step-up';
 
-// One seller's own payout terms and commission rate as dated values (ADR-0077; commission and payout settings
-// PR 3 and 5), one setting at a time and only those of the caller's group (seller-setting-scope.ts). A change that is worse for the seller waits 30 days and the seller is told; one that is better
-// waits 72 hours, in which another admin can stop it; any other starts at once or on a chosen day. Going
-// back to the Market's value is a change like any other. Every decision is reviewed in System requests.
+// One seller's own payout terms and commission rate as dated values (ADR-0077; commission and payout
+// settings PR 3 and 5), one setting at a time and only those of the caller's group
+// (seller-setting-scope.ts). A change that is worse for the seller waits 30 days and the seller is
+// told; one that is better waits 72 hours, in which another admin can stop it; any other starts at
+// once or on a chosen day. Going back to the Market's value is a change like any other. Every
+// decision is reviewed in System requests.
 
 export type SellerSettingFailure =
   | {

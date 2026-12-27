@@ -22,7 +22,10 @@ import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
 import type { RevertRequest } from '../../../platform/change-review/change-review';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
-import { COMMISSION_PAYOUTS_RATE_EDIT } from '../contracts/permissions';
+import {
+  COMMISSION_PAYOUTS_RATE_EDIT,
+  COMMISSION_PAYOUTS_SETTLEMENT_VIEW,
+} from '../contracts/permissions';
 import { MAX_RATE_BPS } from '../domain/commission';
 import { ConfigCommissionPolicy } from '../infrastructure/config-commission-policy';
 import { ConfigPayoutTermsPolicy } from '../infrastructure/config-payout-terms-policy';
@@ -34,6 +37,7 @@ import { SellerSettingReverter } from './money-reverters';
 import { COMMISSION_RATE_SCOPE } from './seller-setting-scope';
 import { CancelSellerRate } from './use-cases/cancel-seller-rate.use-case';
 import { CancelSellerSetting } from './use-cases/cancel-seller-setting.use-case';
+import { ListOwnRates } from './use-cases/list-own-rates.use-case';
 import { DueCommissionAnnouncements } from './use-cases/due-commission-announcements.use-case';
 import { PreviewSellerRate } from './use-cases/preview-seller-rate.use-case';
 import { RecordMarketCommissionStarts } from './use-cases/record-market-commission-starts.use-case';
@@ -41,9 +45,10 @@ import { ScheduleSellerRate } from './use-cases/schedule-seller-rate.use-case';
 import { ScheduleSellerSetting } from './use-cases/schedule-seller-setting.use-case';
 import { ViewCommissionRate } from './use-cases/view-commission-rate.use-case';
 
-// One seller's own commission rate with a start (ADR-0077, PR 5) on both Market fixtures. The flow is that of
-// the payout terms (seller-setting-flow.spec.ts); here is what a rate adds: which way is worse, the general
-// rate under it, its own permission, code and review, and that neither group reaches the other.
+// One seller's own commission rate with a start (ADR-0077, PR 5) on both Market fixtures. The flow is
+// that of the payout terms (seller-setting-flow.spec.ts); here is what a rate adds: which way is
+// worse, the general rate under it, its own permission, code and review, and that neither group
+// reaches the other.
 
 const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
 const T0 = Temporal.Instant.from('2027-01-10T02:00:00Z');
@@ -318,6 +323,20 @@ describe.each(TEST_MARKETS)("a seller's own commission rate in market %s", (code
       );
       const after = { rateBps: 60, id: hold };
       expect(await reverter().revert(admin, request({ subjectRef: SELLER, after }))).toBe('gone');
+    });
+  });
+
+  it('lists the sellers with a rate in force now, never one that waits or went back', async () => {
+    const list = (sellerIds: readonly Id<'Seller'>[] | null) =>
+      value(new ListOwnRates(gate, deps).execute(admin, sellerIds));
+    await scheduled({ startsOn: dayIn(4) });
+    expect((await list(null)).size).toBe(0);
+    clock.set(midnight(dayIn(4)));
+    expect(await list(null)).toEqual(new Map([[SELLER, general - 300]]));
+    expect(await list([OTHER])).toEqual(new Map());
+    expect(ListOwnRates.access.rule).toEqual({
+      kind: 'permissions',
+      allOf: [COMMISSION_PAYOUTS_SETTLEMENT_VIEW.key],
     });
   });
 

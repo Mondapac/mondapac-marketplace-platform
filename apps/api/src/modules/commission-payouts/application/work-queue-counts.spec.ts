@@ -20,11 +20,13 @@ import type { WorkQueueCountDependencies } from '../../../platform/work-queue/co
 import type { WorkQueueCountQuery } from '../../../platform/work-queue/work-queue-count';
 import {
   COMMISSION_PAYOUTS_DISPUTE_VIEW,
+  COMMISSION_PAYOUTS_MONEY_CHECK_VIEW,
   COMMISSION_PAYOUTS_PAYOUT_VIEW,
   COMMISSION_PAYOUTS_SETTLEMENT_VIEW,
 } from '../contracts/permissions';
 import type { CommissionPayoutsWorkQueueCountReader } from './ports/work-queue-count.reader';
 import { CountDisputesDue } from './use-cases/count-disputes-due.use-case';
+import { CountMoneyDifferences } from './use-cases/count-money-differences.use-case';
 import { CountFailedPayouts } from './use-cases/count-failed-payouts.use-case';
 import { CountPayoutsToApprove } from './use-cases/count-payouts-to-approve.use-case';
 import { CountPayoutHolds } from './use-cases/count-payout-holds.use-case';
@@ -69,6 +71,7 @@ const record = (method: string, market: MarketContext, times: Temporal.Instant[]
 };
 const counts: CommissionPayoutsWorkQueueCountReader = {
   failedPayouts: (m, now, staleBefore) => record('failedPayouts', m, [now, staleBefore]),
+  moneyDifferences: (m, staleBefore) => record('moneyDifferences', m, [staleBefore]),
   payoutsToApprove: (m, now, staleBefore) => record('payoutsToApprove', m, [now, staleBefore]),
   payoutHolds: (m, now, staleBefore) => record('payoutHolds', m, [now, staleBefore]),
   disputesDue: (m, now) => record('disputesDue', m, [now]),
@@ -86,6 +89,12 @@ const USE_CASES = [
     make: (deps: Deps) => new CountFailedPayouts(gate, deps),
     key: COMMISSION_PAYOUTS_PAYOUT_VIEW.key,
     times: [NOW, STALE],
+  },
+  {
+    method: 'moneyDifferences',
+    make: (deps: Deps) => new CountMoneyDifferences(gate, deps),
+    key: COMMISSION_PAYOUTS_MONEY_CHECK_VIEW.key,
+    times: [STALE],
   },
   {
     method: 'payoutsToApprove',

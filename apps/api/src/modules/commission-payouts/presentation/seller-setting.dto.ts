@@ -8,9 +8,10 @@ import { MAX_RATE_BPS } from '../domain/commission';
 import { PAYOUT_SETTINGS } from '../domain/payout-settings';
 import { SELLER_SETTINGS } from '../domain/seller-setting';
 
-// Bodies of one seller's own payout terms and commission rate (ADR-0077; commission and payout settings PR 3 and 5). Each setting is one
-// whole number: a weekday bitmask (bit 0 = Monday), a minute of the seller's local day, minor units of the
-// Market's currency, 24-hour days, 1 when an admin approves each payout, or basis points of a commission. Instants are UTC.
+// Bodies of one seller's own payout terms and commission rate (ADR-0077; commission and payout
+// settings PR 3 and 5). Each setting is one whole number: a weekday bitmask (bit 0 = Monday), a
+// minute of the seller's local day, minor units of the Market's currency, 24-hour days, 1 when an
+// admin approves each payout, or basis points of a commission. Instants are UTC.
 
 const SETTING = { enum: [...SELLER_SETTINGS] };
 const OWN_NUMBER = {

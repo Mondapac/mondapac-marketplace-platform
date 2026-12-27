@@ -14,7 +14,7 @@ vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
 
 import { callApi } from '../api/client.ts';
 import { formatInstant } from '../shared/format.ts';
-import { DEFAULT_QUERY, listBody } from './seller-list-query.ts';
+import { DEFAULT_QUERY, exportColumns, listBody, type Filters } from './seller-list-query.ts';
 import { payloadOf, queryOf, somethingToSave } from './seller-list-saved.ts';
 import { SellersList } from './sellers-list.tsx';
 import type { SellerSuperPage, SellerSuperRow, Tab } from './types.ts';
@@ -105,7 +105,14 @@ const bodies = () =>
     .map((entry) => entry[2] as Record<string, unknown>);
 const lastBody = () => bodies()[bodies().length - 1]!;
 
-function mount(options: { paging?: 'pages' | 'prev-next'; initialTab?: Tab } = {}) {
+function mount(
+  options: {
+    paging?: 'pages' | 'prev-next';
+    initialTab?: Tab;
+    canSeeRates?: boolean;
+    initialFilters?: Filters;
+  } = {},
+) {
   return render(
     <NextIntlClientProvider locale="en-AU" messages={messages}>
       <SellersList
@@ -114,7 +121,11 @@ function mount(options: { paging?: 'pages' | 'prev-next'; initialTab?: Tab } = {
         paging={options.paging ?? 'pages'}
         accountId="acc-1"
         marketId="AU"
+        canSeeRates={options.canSeeRates ?? false}
         {...(options.initialTab === undefined ? {} : { initialTab: options.initialTab })}
+        {...(options.initialFilters === undefined
+          ? {}
+          : { initialFilters: options.initialFilters })}
       />
       <Toaster labels={{ region: messages.toast.region, close: messages.toast.close }} />
     </NextIntlClientProvider>,
@@ -383,6 +394,34 @@ describe('Sellers list: rows and views', () => {
     expect(screen.queryByText('Not measured yet')).toBeNull();
   });
 
+  it('shows the commission rate column to an admin who may see it, and only when chosen', async () => {
+    const key = Object.keys(window.localStorage);
+    expect(key).toEqual([]);
+    serve(() =>
+      pageOf([row(1, { ownRateBps: 1250 }), row(2, { ownRateBps: null })], { ownRates: 'shown' }),
+    );
+    mount({ canSeeRates: true });
+    await screen.findByText('Store 1');
+    expect(screen.queryByText('12.5%')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Columns' }));
+    const panel = await screen.findByRole('dialog', { name: 'Columns' });
+    fireEvent.click(within(panel).getByRole('checkbox', { name: 'Commission rate' }));
+    fireEvent.click(within(panel).getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('12.5%')).toBeTruthy();
+    expect(screen.getByText('General rate')).toBeTruthy();
+    cleanup();
+    // The same browser, without the permission: neither the column nor the choice of it.
+    mount();
+    await screen.findByText('Store 1');
+    expect(screen.queryByText('12.5%')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Columns' }));
+    const other = await screen.findByRole('dialog', { name: 'Columns' });
+    expect(within(other).queryByText('Commission rate')).toBeNull();
+    expect(exportColumns(['seller-id', 'commission-rate', 'area'])).toBe(
+      'commission-rate,seller-id',
+    );
+  });
+
   it('formats instants in UTC and shows the Sellers nav item only with sellers.seller.view', () => {
     expect(formatInstant('2026-10-09T23:30:00.000Z', 'en-AU')).toContain('UTC');
     expect(formatInstant(null, 'en-AU')).toBe('-');
@@ -478,6 +517,30 @@ describe('Sellers list: search, filter, sort', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Clear all' }));
     await waitFor(() => expect(lastBody()).not.toHaveProperty('areaCode'));
     expect(lastBody()).not.toHaveProperty('outsideArea');
+  });
+
+  it('opens on the sellers with their own rate, as a chip that can be removed', async () => {
+    serve(() => pageOf([row(1)]));
+    mount({ canSeeRates: true, initialFilters: { ownRate: 'true' } });
+    await screen.findByText('Store 1');
+    expect(lastBody()['ownRate']).toBe(true);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Remove filter Commission rate is Own rate' }),
+    );
+    await waitFor(() => expect(lastBody()).not.toHaveProperty('ownRate'));
+  });
+
+  it('says which filter to remove when the admin may not see the rates', async () => {
+    serve((body) => (body['ownRate'] === true ? 'denied' : pageOf([row(1)])));
+    mount({ initialFilters: { ownRate: 'true' } });
+    expect(await screen.findByText(/access to one of these filters/)).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Remove filter Commission rate is Own rate' }),
+    );
+    expect(await screen.findByText('Store 1')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Filter' }));
+    const panel = await screen.findByRole('dialog', { name: 'Filter' });
+    expect(within(panel).queryByRole('option', { name: 'Commission rate' })).toBeNull();
   });
 
   it('filters by business activity, or by none, and shows it as a chip', async () => {
@@ -1028,6 +1091,10 @@ describe('Sellers list: columns and saved filters', () => {
       filters: { outsideArea: true },
     });
     expect(queryOf(payloadOf(outside)).filters).toEqual(outside.filters);
+    // And the own rate.
+    const own = { ...DEFAULT_QUERY, filters: { ownRate: 'true' } };
+    expect(payloadOf(own)).toEqual({ v: 1, view: 'all', filters: { ownRate: true } });
+    expect(queryOf(payloadOf(own)).filters).toEqual(own.filters);
     expect(
       queryOf({ v: 1, view: 'approved', filters: { kind: 'onboarding' }, sort: 'name' }),
     ).toMatchObject({ view: 'approved', filters: {}, sort: 'name' });

@@ -66,9 +66,9 @@ const CHANGE = ['number', 'startsOn', 'followsId'];
 const SELLER = { name: 'sellerId', format: 'uuid' };
 
 /**
- * One seller's own commission rate, for admins (COM-02, ADR-0077): the general rate with the seller's own over
- * it, each with its start. Thin adapters: each use case does its work behind its gate, and spends the two-step
- * code itself.
+ * One seller's own commission rate, for admins (COM-02, ADR-0077): the general rate with the seller's
+ * own over it, each with its start. Thin adapters: each use case does its work behind its gate, and
+ * spends the two-step code itself.
  */
 @ApiTags('commission-payouts')
 @RoutePopulation('admin')

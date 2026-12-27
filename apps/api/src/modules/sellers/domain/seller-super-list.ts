@@ -36,7 +36,7 @@ export const SELLER_LIST_ROW_ACTIONS = ['open'] as const;
 export type SellerListRowAction = (typeof SELLER_LIST_ROW_ACTIONS)[number];
 
 /** The columns an export may add, in the order the panel's column picker lists them. */
-export const SELLER_LIST_EXPORT_COLUMNS = ['seller-id'] as const;
+export const SELLER_LIST_EXPORT_COLUMNS = ['commission-rate', 'seller-id'] as const;
 export type SellerListExportColumn = (typeof SELLER_LIST_EXPORT_COLUMNS)[number];
 
 /** The ids `identity` pages per call (its contract's maximum). */

@@ -83,7 +83,8 @@ export class PrismaSellerSettingRepository implements SellerSettingRepository {
     });
   }
 
-  async ratesOf(market: MarketContext, sellerIds: readonly Id<'Seller'>[]) {
+  async ratesOf(market: MarketContext, sellerIds: readonly Id<'Seller'>[] | null) {
+    if (sellerIds === null) return this.#chains(market, SELLER_RATE_SETTING);
     if (sellerIds.length === 0) return new Map<Id<'Seller'>, DatedValue<number | null>[]>();
     return this.#chains(market, SELLER_RATE_SETTING, { in: [...sellerIds] });
   }

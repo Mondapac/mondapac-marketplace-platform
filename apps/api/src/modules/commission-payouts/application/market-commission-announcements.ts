@@ -177,9 +177,9 @@ const wasTold = ({ noticeHours }: SellerSettingVersion): boolean =>
   noticeHours === WORSE_NOTICE_HOURS;
 
 /**
- * What one seller is told of its own rate: the first moment it pays another one. Back on the general rate it
- * is reached by the changes of that one too, so what is planned after it needs no word here. What started
- * without a difference is not told.
+ * What one seller is told of its own rate: the first moment it pays another one. Back on the general
+ * rate it is reached by the changes of that one too, so what is planned after it needs no word here.
+ * What started without a difference is not told.
  */
 const rateAnnounced = (
   steps: readonly EffectiveStep[],

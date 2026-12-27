@@ -29,9 +29,12 @@ const OLD_VALUES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   'notifications.order-shipped': { carrier: '{carrier}{tracking}' },
 };
 
-/** The optional parts that the old English did not have as lines of its own. */
+/** The parts that the old English did not have, or not as lines of their own. */
 const NOT_IN_OLD_TEXT: Readonly<Record<string, readonly string[]>> = {
   'notifications.order-shipped': ['tracking-number', 'tracking-link'],
+  'notifications.order-confirmation': ['not-a-tax-invoice'],
+  'notifications.order-confirmation-accepted': ['not-a-tax-invoice'],
+  'notifications.order-confirmation-awaiting': ['not-a-tax-invoice'],
 };
 
 /** One line of the old text: the parts that stood in it, and how its text is cut. */

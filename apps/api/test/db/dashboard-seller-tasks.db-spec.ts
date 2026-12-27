@@ -109,6 +109,8 @@ describe.each(TEST_MARKETS)('dashboard seller tasks in market %s (database)', (c
       cancelledAt: null,
       version: 1,
       taxStrategyId: null,
+      platformRegistered: null,
+      platformRegistrationPeriodId: null,
       shipToSealed: null,
       sellerOrders: [
         {

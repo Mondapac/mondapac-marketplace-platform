@@ -216,6 +216,8 @@ describe.each(TEST_MARKETS)('ship-to retention in market %s (database)', (code) 
       cancelledAt: null,
       version: 1,
       taxStrategyId: null,
+      platformRegistered: null,
+      platformRegistrationPeriodId: null,
       shipToSealed: `v1.ship-to-of-${orderId}`,
       sellerOrders,
       lines: sellerOrders.map((so) => ({

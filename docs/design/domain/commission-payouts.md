@@ -315,6 +315,39 @@ At the seller's slot, the worker instructs a transfer only when, in addition to 
 ### 4.9 Stripe fees (Q8)
 `payments.fee-charged.v1` (ids only) → `feeChargesOf` (P-f: `payments`' kind names `payment-processing`, `connect-active-account`, `connect-payout`, `dispute`, `other` (`other` posts and raises an alert); amount; `orderId` when the fee relates to a payment; `sellerId` where attributable) → `provider-fee`. The dispute fee arrives only here (Ali PC). Never deducted from a seller; not reversed on refund (no compensating entry, brief s5). Shown on the admin settlement page and in net margin only.
 
+### 4.9a The nightly comparison with Stripe (accounting 1.3, 2026-12-27)
+Four checks compare our books with Stripe, one Market-local day at a time: `seller-transfers`, `buyer-payments`, `refunds` and `stripe-fees`. `payments` reads Stripe and compares, both ways (`docs/design/domain/payments.md` 4.13); this module keeps the results, compares its own payouts with `payments`' transfers, alerts and holds. **A difference is never corrected by itself.** Test mode only, like everything that talks to Stripe.
+
+- **When.** The job `check-money` comes every hour. A night begins at three o'clock in the Market's zone. The three newest days are compared again every night (events and fees arrive late), and every day of the last 31 without an answer until it has one, the newest first; so the first night goes a month back. No day is started after six minutes and nothing is asked of Stripe after eight and a half; the next hour goes on. A pass may overlap another: what it writes is unique in the database.
+- **"Not run" is never "agrees".** A check that could not run stores a run with a reason (`no-key`, `live-mode`, `provider-unavailable`, `books-unavailable`, `too-many`, `out-of-time`) and no numbers. A day nobody compared at all has no run, and counts the same. The pass stops without a key, with a live key, or when Stripe was silent on two days one after the other (one silent day may be that day's own fault). A day that the days before it left no time for stores nothing and stays due.
+- **The payouts' half** of `seller-transfers` takes the payouts with a posting on that day, those whose transfer moved at Stripe on that day, and every night all payouts of the last 90 days that ended `NOT_SENT`. It finds: a `NOT_SENT` payout whose transfer exists but is not posted, or of which Stripe took back more than was posted (`payout-state`, `payout-reversed`); a `PAID` payout whose transfer is missing, is another one, or was taken back; a transfer behind a payout that was voided or failed, or behind no payout; another amount (`payout-amount`); and a sent payout without its outcome after an hour. What differs is read a second time before it counts, because the two books are read one after the other.
+- **What is posted.** One thing: the missing late transfer of a `NOT_SENT` payout, and what Stripe took back of it, through the use case and the rules of 4.11a, and only after its difference is stored and the seller held. So a lost webhook can make a debt of the seller, as the webhook itself would have done. In the same way, and also only after the difference is stored, `payments` is asked to record a transfer whose event never came (`recordTransfers`), after which a payout can become `PAID`. Both are still told as differences.
+- **A difference** says which check, what does not agree, about what (our id, or Stripe's), and both sides (amount, currency, state). It never changes: other values are another row with an alert of its own. Found again with the same values, only when it was last seen moves. A live one that no day shows any more is looked at again by its id every night, and is `gone` only when both sides were read and agree; when Stripe denies an object it has shown before, nothing is known. Gone is for ever: one that comes back is a new row, with an alert and a hold of its own, because an admin may have released the first hold. One an admin closed stays closed and is not told again with the same values.
+- **The hold.** A new difference about a transfer holds every payout of its seller: a system hold `ADMIN_REVIEW` whose source is the difference, under the seller's lock, in the unit that stores it. The seller comes from our own rows, never from what Stripe says; when two of our rows disagree, both sellers are held (the row names the first; the second is on the hold, which accounting 1.4 shows). Like every hold it also stops payouts an admin approved but that were not sent yet, and it stays until an admin releases it, also when the difference is gone. Other differences hold nobody.
+- **Alerts.** Security event `commission-payouts.money-check.alert` (s2) with the check and a reason: `difference` (once for the new ones of one check and day), `not-run` (once a night), `day-missed` (every night while a day older than 31 days never had an answer), `truncated` (of one check and day 200 new subjects are stored; transfers, and known differences whose values changed, are always all stored) `many-sellers` (more than ten sellers held at once: look at the check or our books first) and `not-stored` (what a check found could not be written, so nobody is held for it yet).
+- **One unit** holds the run, the differences, the holds, their audit entries and the alerts of one check and day. If it fails nothing of it is there, the day is still due, the alert `not-stored` is raised and the job says that it failed. A unit has thirty seconds, which is enough to hold about four thousand sellers at once; above that it fails every time, and the cause is then not the sellers.
+
+### 4.9b The checks of our own books, and closing a difference (accounting 1.4, 2026-12-27)
+Three more checks compare two books of ours, whole, once a night in a job of their own (`commission-payouts.check-books`): `seller-ledger`, `store-credit` and `commission-rewards`. They need no key and no Stripe, so they also run in live mode. What they find is stored, told and cleared by the rules of 4.9a. They hold nobody and they correct nothing.
+
+| Check | Kind | First figure | Second figure |
+|---|---|---|---|
+| `seller-ledger` | `order-paid` | What the seller ledger had for the seller order | What the payout took for it |
+| | `journal-payable`, `journal-transit`, `journal-cash` | What the payout and its orders say | What the journal of payout money (4.11a) says |
+| `store-credit` | `credit-postings`, `credit-lots` | The wallet's balance | Its postings; what is left of its credits |
+| | `credit-held`, `credit-holds-account` | The held balance; all open holds together | The open holds; the holds account of the credit book |
+| | `credit-journal` | What the entry should add up to | What it adds up to |
+| `commission-rewards` | `reward-entries` | What the reward says it has given | The sum of its entries |
+
+- **Reads.** This module's two books are two named statements (`commission-payouts.payout-book-faults`, `commission-payouts.reward-book-faults`), a page at a time by id. The credit books belong to `wallet`: its `WalletMoneyCheckFacade.compareBooks` runs the statements of `wallet.reconcile` and answers ids and amounts only. This module joins no table of `wallet`.
+- **Whole or not run.** A book check has no days to catch up with. If it stops before the end of the book and found nothing, it is `not-run`: nothing found in a part of the books says nothing about the rest. What it did find is stored, and a difference is `gone` only after a whole read.
+- **A known false alarm.** `order-paid` relies on the order in which the ledger rows were written. A refund written at the very moment the payout takes the order can show as a difference; the admin closes it as `expected`.
+- **A known blind spot.** `order-paid` accepts any amount the ledger has said at some time, because it cannot tell a refund written after the payout from one the payout should have seen. A payout that took an outdated amount is not told (FE-20261227-order-paid-check-as-of-payout).
+- **Time.** Each check gets an equal share of the eight minutes that are left, so one long book never stops the others. A book that needs more than its share stays `out-of-time` every night (FE-20261227-money-book-checks-resume).
+- **The page Money checks** (`commission-payouts/admin/money-checks`, key `commission-payouts.money-check.view`) names each check's last answer: `ran`, `days-missing` or `not-run` with its reason. A night counts as missed two hours after it began. "Match" needs all of: ran, no day missing, not truncated, nothing open. A day that never got an answer and is older than the 31 days asked for stays missing (`daysLost`): only a person can still compare it. `truncated` looks at the last answer of every day since the first night, not only at the last run. Below it is a super list of the differences: open, closed, cleared, all.
+- **Closing** (`commission-payouts.money-check.close`, protected, in no role; a two-step code given for this one difference, `subjectBound`; audit `commission-payouts.money-difference.close`) takes one reason of a closed list: `books-corrected`, `stripe-corrected`, `money-recovered`, `expected`, `test-data`. It says that the cause is known. **It changes no book, releases no hold, and the same two figures stay silent for ever.** Only an open difference can be closed; one that cleared or was closed meanwhile answers `commission-payouts.money-difference.not-open`. No bulk close.
+- **Work queue and menu.** The queue `commission-payouts.money-differences` counts the open differences (level `today`); the menu item shows the same number.
+
 ### 4.10 Chargebacks (Q6 rule 5)
 - Dispute opened: `disputeOf` (P-h) → if `fundsWithdrawn`, `dispute-debited` for the disputed amount only (the platform pays first); an inquiry (no withdrawal) posts nothing (Ali PC). `DisputeCase OPEN`, `DISPUTE` holds on the order's sub-orders (unpaid money of all its sellers stops until the case is closed or attributed). The dispute fee posts once, as `provider-fee` from `fee-charged.v1` (4.9).
 - Funds withdrawn after opening (an inquiry that became a chargeback; Hassan HP-5): posted from `dispute-funds-withdrawn.v1`, with the re-read of `disputeOf` on close and in the daily reconciliation as backstop (3.7). Tests: inquiry → chargeback → won; inquiry → chargeback → lost.
@@ -382,15 +415,14 @@ A payout becomes `NOT_SENT` only after `payments` has fenced its key. If Stripe 
 - **Announcing:** audit and security event for schedule, cancel and start; `commission-payouts.market-commission-decided.v1` in
   the outbox. The start is recorded by a job every 5 minutes (`market_commission_starts`), which switches nothing: the rate
   in force is always worked out. Who is told: `docs/modules/notifications/commission-change-notices.md`.
-- **Not offered:** turning the lower commission off, and a filter for sellers with their own rate (14).
+- **Not offered:** turning the lower commission off (14).
 - **The lead days of a seller's dispute deadline (PR 4, as built):** setting `dispute-lead-days`, field `leadDays`, 1 to 14. Its field
   is neutral (`higherIsWorse` null): it moves no money, so it waits only for the next midnight of the Market and sellers are told
   in the panel once it holds. A dispute keeps the lead days in force when it was opened (`dispute_cases.seller_lead_days`, set on
   the first insert), so a change never moves a date a seller was given. The page of the admin is the only place that names the
   number: a seller who knew it could work out the bank's date. Checkout reads the two rate settings only, so a damaged row of
   another setting never stops it; a damaged value here leaves the case without lead days, and its money is held all the same.
-- **Before a seller's own rate uses this flow (PR 5):** one that is cleared while a rise of the general rate waits must count
-  30 days too: until then an admin should not clear one.
+- **One seller's own rate:** 4.18.
 
 ### 4.15 The platform's balance before a run (accounting 1.1, 2026-12-27)
 Stripe refuses a transfer the platform's available balance does not cover, and does not try it again. So the run reads the balance first and sends only what it covers. Code: `application/payout-funding.ts`.
@@ -457,6 +489,27 @@ Stripe refuses a transfer the platform's available balance does not cover, and d
   `admin.seller-setting-change`; audit and security event for schedule, cancel, start and revert.
 - **Read:** `PayoutTermsResolver` reads the seller's and the Market's versions once in the caller's unit and answers for an instant.
   Unusable terms answer nothing at all: no order is anchored and nothing is paid on them.
+
+### 4.18 One seller's own commission rate as a dated setting (commission settings PR 5, ADR-0077)
+**As built.** On the seller's page, tab Money: `commission-payouts/admin/sellers/:id/commission-rate` (read, `preview`, `versions`,
+`versions/:id/cancel`). The flow, the table and the review are those of one seller's payout terms (4.17), with the setting
+`commission-rate`: `seller-setting-flow.ts` works on a `SellerSettingScope`, which names the settings, the permission, the step-up
+action and the review kind, so the routes of one group never reach a version of the other.
+
+- **Number:** basis points, 0 to 3000 (`MAX_RATE_BPS`); none gives the general rate back. A higher rate is worse for the seller (30 days),
+  a lower one better (72 hours). It never starts at once.
+- **What the seller really pays counts:** a rate that is cleared while a rise of the general rate waits is judged at that rise too,
+  so it needs 30 days or is refused with `market-change-pending` while the rise can still be cancelled. The other way round, a change of
+  the general rate that would shorten the notice of a waiting own rate is refused with `seller-changes-pending`.
+- **Checkout:** `rates` reads the versions of the sellers in the cart and answers with `validUntil` when a next one is planned: the
+  seller's own while it has one, or the next of its own and the general ones while it has not. An order keeps the rate it was placed with.
+- **Permissions:** read `settlement.view`, change `commission-rate.edit` with a two-step code bound to the change. The request in System
+  requests has the kind `commission-payouts.commission-rate`; one opened before the rates had dates can no longer be sent back.
+- **Told:** the seller, as for the general rate, with the numbers it pays before and after; admins who may edit rates get
+  `admin.seller-rate-change`.
+- **The Sellers list** shows and filters by an own rate in force now. `sellers` cannot import this module, so `SellerOwnRatesModule` binds
+  its port to `COMMISSION_PAYOUTS_OWN_RATES_FACADE`, which asks `settlement.view` of the caller. Without the key the list
+  opens without the column, and the filter is refused. More than 10,000 such sellers is `search.too-broad`, never a cut.
 
 ## 5. Authorisation (ADR-0018, ID 5.2)
 
@@ -637,6 +690,8 @@ Rows (actor and acting-as when SEL-08 lands; ids and codes only): `rate.set`, `r
 | `retry-commission-tax` | Every 15 min | `AWAITING_TAX` assessments; alert after the configured wait |
 | `apply-terms-pull-forward` | On terms change (outbox-driven) | 3.2 |
 | `issue-statements` | Every 15 min | 4.12 (gated slice) |
+| `check-money` | Every hour; a night's work from 03:00 in the Market's zone | 4.9a (as built, accounting 1.3): books against Stripe, day by day; differences, alerts and holds. |
+| `check-books` | Every hour; a night's work from 03:00 in the Market's zone | 4.9b: the three checks of our own books |
 | `daily-reconciliation` | Daily per Market, after local midnight in the Market zone (a platform report, ADR-0005 fallback is acceptable for a Market-level report) | Journal balanced; cash vs `payments.dailyTotalsOf({from, to})` with the day's instants computed here (P-i); conditional per sub-order vs ordering facts; balance cache vs journal; `disputeOf` re-read of open cases, missing `dispute-debited`/`-reinstated` posted (HP-5); `seller-payable` = Σ unpaid items (`UNANCHORED`, `MATURING`; `sale` and `recall`) per seller (Ali CP-R1; data 5.3); alert on any difference |
 | `alerts` | Hourly | Long-waiting MANUAL approvals, old holds, `FAILED`/`NOT_SENT` payouts, receivables over cap or aged, held funds near `heldFundsAlertDays`, fee kind `other`, fence breaches |
 | `release-delivery-corrected-holds` | Every 15 min | System release of `DELIVERY_CORRECTED` holds at `releaseDueAt` (L3) |
@@ -670,7 +725,7 @@ None. `commission-payouts` publishes no AI tool, imports nothing of `platform/ai
 - **Hassan's conditions (2026-10-08; log at the end):** quarantine after `abandoned` and a `transferSendTimeout` shorter than the lease (slice 5); Q-S2 re-check: seller suspended between commit and call → `abandonTransfer` tombstone, `NOT_SENT` (slice 5); "this wasn't me" report → `ADMIN_REVIEW` hold, idempotent (slice 5); seller-visible hold mapping (slices 5, 7); reversal of another seller's transfer → not-found (slice 6); every admin write with another Market's id → byte-identical not-found (slices 5, 6); write-off and external collection by one admin refused, journal only after confirmation, evidence code required (slice 6); inquiry → chargeback → won / lost, funds-withdrawn event before and after open, duplicate events (slice 6); seller rate below Market rate alerts (COM-02 slice); every `23xxx` answered generically, no `DETAIL` to a client (HY2, slice 2 onward). **Hassan re-check (2026-10-08):** quarantine pass with a late transfer that `transferByKey` does not yet show → `already-sent`, never `NOT_SENT`, and `payments.unavailable` → still `INSTRUCTING` (slice 5); a support-channel report places the same single hold (slice 5); recall reversal refused without a report hold, posts `transfer-recalled` (slice 6); **Ali CP-R1 condition 7 (slice 6, both fixtures):** recall, then hold release before the old account is closed → `payments.transfer.account-under-review`, `NOT_SENT`; recall, then a replacement account inside its cooling-off → `payments.transfer.cooling-off`; recall with a receivable present → netted; a duplicate `transfer-reversed.v1` → one item only; a partial reversal → one item per reversal; after `NOT_SENT` the item is proposed again and paid once; the first payout with a recall item is `AWAITING_APPROVAL` under AUTO terms; release of a report-sourced `ADMIN_REVIEW` hold refused without the key, without recent confirmation and in acting-as (condition 6); daily `seller-payable` = Σ unpaid items holds after a recall; evidence code reused by a second external collection refused, confirmer's code differing refused, pattern constant equals the CHECK literal (slice 6).
 
 ## 14. Deferred
-From 4.14: `FE-20261226-commission-exclusive-rule-off`, `FE-20261226-commission-change-cycle-limit`, `FE-20261226-sellers-list-own-rate-filter`.
+From 4.14: `FE-20261226-commission-exclusive-rule-off`, `FE-20261226-commission-change-cycle-limit`.
 
 PAY-12 plan profiles (SUB, P2); COM-03; PDF statements (P2); AIS-14 (needs an ADR); multi-currency settlement (ADR-0002); a seller-requested payout; automatic customer refunds for never-onboarded sellers (15 Q-O1: no automatic refund, owner answer staged 30/60/90).
 
