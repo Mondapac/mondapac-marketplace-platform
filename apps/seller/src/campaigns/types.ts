@@ -65,6 +65,9 @@ export interface PayoutPreview {
   readonly shopperPaysMinor: string;
   readonly commissionRateBps: number;
   readonly commissionMinor: string;
+  readonly commissionTaxRateBps: number | null;
+  readonly commissionTaxIncluded: boolean;
+  readonly commissionTaxMinor: string;
   readonly sellerReceivesMinor: string;
   /** The same sale at the full price. */
   readonly sellerReceivesWithoutMinor: string;

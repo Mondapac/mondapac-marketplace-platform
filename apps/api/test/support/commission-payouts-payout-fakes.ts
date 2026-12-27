@@ -12,6 +12,7 @@ import type {
   PaymentsPayouts,
   PayoutPolicy,
   PayoutPrerequisites,
+  PrerequisiteAnswer,
   PermitAnswer,
   PlatformBalance,
   SellerPayoutAccess,
@@ -84,6 +85,9 @@ export class MemoryPayouts implements PayoutRepository {
     const payout = this.rows.get(key(market, id));
     if (payout === undefined) return Promise.resolve(null);
     return Promise.resolve({ payout, items: this.itemRows.get(key(market, id)) ?? [] });
+  }
+  countItems(market: MarketContext, id: Id<'Payout'>) {
+    return Promise.resolve(this.itemRows.get(key(market, id))?.length ?? 0);
   }
   findByTransferExecution(market: MarketContext, transferExecutionId: string) {
     return Promise.resolve(
@@ -460,7 +464,7 @@ export class ScriptedAccess implements SellerPayoutAccess {
 }
 
 export class ScriptedPrerequisites implements PayoutPrerequisites {
-  answer: 'ok' | 'second-factor-required' | 'unavailable' = 'ok';
+  answer: PrerequisiteAnswer = 'ok';
   check() {
     return Promise.resolve(this.answer);
   }

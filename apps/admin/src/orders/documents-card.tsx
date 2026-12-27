@@ -18,9 +18,10 @@ const ACTION =
 
 /**
  * Every document of the order: the order confirmation of each paid seller order (View opens the
- * printable page, Download PDF opens it with the print dialog) and the credit note of each
- * succeeded refund, which has no printable copy yet. A document that is not issued yet (an unpaid
- * order, a refund still waiting for Stripe) is greyed with what issues it. The list comes from the
+ * printable page, Download PDF opens it with the print dialog), the invoice that was issued for it
+ * (tax 3.1), and the credit note of each succeeded refund, which has no printable copy yet. A
+ * document that is not issued yet (an unpaid order, a refund still waiting for Stripe) is greyed
+ * with what issues it; an invoice is not announced before it exists. The list comes from the
  * Invoices route filtered to this order; when it did not load, the card says so and still offers
  * the order confirmation of a paid order.
  */
@@ -86,6 +87,27 @@ export function DocumentsCard({
             </a>
           </Item>
         ))}
+        {confirmations.map((row) =>
+          row.documentNumber === null ? null : (
+            <Item
+              key={`${row.documentId}-invoice`}
+              title={t('invoice')}
+              meta={[row.documentNumber, row.reference, row.storeName?.trim() || null]}
+              status={<Badge tone="success">{t('status.issued')}</Badge>}
+            >
+              <a
+                className={ACTION}
+                href={`/orders/${order.orderId}/invoices#${row.sellerOrderId}`}
+                aria-label={t('invoice-view-label', {
+                  number: row.documentNumber,
+                  reference: row.reference,
+                })}
+              >
+                {t('view')}
+              </a>
+            </Item>
+          ),
+        )}
         {confirmations.length === 0 ? (
           <Item
             title={t('confirmation')}

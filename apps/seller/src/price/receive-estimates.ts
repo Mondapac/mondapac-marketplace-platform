@@ -14,6 +14,9 @@ export interface ReceiveEstimatesView {
     readonly variantId: string;
     readonly priceMinor: string;
     readonly commissionMinor: string;
+    /** Null: no tax applies to the commission now. */
+    readonly commissionTaxRateBps: number | null;
+    readonly commissionTaxMinor: string;
     readonly youReceiveMinor: string;
   }[];
 }
@@ -22,6 +25,8 @@ export interface ReceiveEstimatesView {
 export interface ReceiveEstimate {
   readonly customerPaysMinor: string;
   readonly commissionMinor: string;
+  /** The tax on the commission; null when none applies now. */
+  readonly commissionTaxMinor: string | null;
   readonly youReceiveMinor: string;
   /** False when the Market's prices exclude tax: the amounts are then before tax. */
   readonly taxInclusive: boolean;
@@ -152,6 +157,8 @@ export function useReceiveEstimates(
             bySize.set(line.variantId, {
               customerPaysMinor: line.priceMinor,
               commissionMinor: line.commissionMinor,
+              commissionTaxMinor:
+                line.commissionTaxRateBps === null ? null : line.commissionTaxMinor,
               youReceiveMinor: line.youReceiveMinor,
               taxInclusive: result.body.taxInclusive,
             });

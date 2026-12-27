@@ -273,8 +273,8 @@ At the seller's slot, the worker instructs a transfer only when, in addition to 
 | # | Condition | Source | On failure |
 |---|---|---|---|
 | 4 | The connected account can receive transfers, and the VER-10 waiting period after an account change has passed | `payments.payoutReadiness(system, ids)` (`{ready}` only, SMR item 1; P-e); `payments` refuses an instruction during the waiting period (definite code `payments.transfer.cooling-off`, Ali PC) | No payout; money stays held (Q3); seller sees `payout.blocked.account-not-ready` |
-| 5 | The Seller Owner has an active second factor (ADR-0018 decision 5) | `identity` facade (ID-3, new) | `payout.blocked.second-factor-required` |
-| 6 | The business identifier re-check before payouts are enabled is done | `sellers` facade (S-e, new). Ruled (Ali Q-A6): a `sellers` fact, not Stripe KYC; a missing answer = `false` (blocks) | `payout.blocked.business-id-recheck` |
+| 5 | Every active Seller Owner has an active second factor (ADR-0018 decision 5); no owner found = blocks | `identity` contract `SELLER_OWNER_SECOND_FACTOR` (ID-3, built in accounting 1.7) | `payout.blocked.second-factor-required` |
+| 6 | The business identifier re-check before payouts are enabled is done | `sellers` contract `SELLER_BUSINESS_RECHECK` (S-e, built in accounting 1.7): the register's latest answer about the approved number is "active", at most `min(2 x maxResultAgeDays, 60 days)` old, and nothing definite speaks against it. Ruled (Ali Q-A6): a `sellers` fact, not Stripe KYC. A missing answer skips the seller with an error log, a failed read also alerts; a Market without a register blocks with a live key | `payout.blocked.business-id-recheck` |
 | 7 | Transfer amount > 0 and ≥ the terms' `minimumAmount`, else money accumulates (Hadi; AC "minimum") | `PayoutPlanner` | `below-minimum`; cursor advances, items stay |
 | 8 | The seller's access state is `approved` (synchronous batch call, no cache, error = do not instruct; Ali G1-r5) and no `SELLER_SUSPENDED` hold, re-checked inside the write unit (SMR M3) | `sellers.accessStatesForPayout` (restricted file `sellers.payout-access.ts`) + own holds | Whole batch not instructed |
 | 9 | MANUAL: an admin approved this payout with this amount | `Payout.approval` | Stays `AWAITING_APPROVAL`; alert after `manualApprovalAlertHours` |
@@ -386,6 +386,17 @@ A payout becomes `NOT_SENT` only after `payments` has fenced its key. If Stripe 
 - Document kind, required fields and labels come from `tax` (a commission-document decision method, TX-C1, 6.1). Registration unknown → no statement (and no payout anyway, 3.3). Not registered → a plain statement, not a tax invoice (TX 4.9: "PAY-09's tax statement is then not required").
 - **Recall items (Ali CP-R1 condition 8; gated with PAY-09 on the tax agent):** a `recall` item is shown as "recalled transfer re-paid" and points to the original payout; it is not a new supply and creates no new commission tax. The tax agent confirms this wording when PAY-09 is unblocked.
 - Inert HTML from the record (PDF P2). Seller sees only their own; byte-identical not-found for another seller's or Market's statement.
+
+#### 4.12.1 The orders of a payout and its statement (accounting 2.4, 2026-12-27)
+What each seller order gave a payout, for an admin and for the seller, on the payout's own page and as a file. It is worked out on every read (`domain/payout-breakdown.ts`); nothing new is stored and there is no migration.
+
+- **Which rows count.** `payout_items.amount` is what the payout took. The ledger of an order goes on afterwards (a refund, a dispute), and those rows belong to a later payout. So the rows counted are the ones that made the amount: whole moments of the ledger, oldest first, whose sum is the amount; the newest such moment up to the payout's creation, else the first after it. When no moment gives the amount, the net is shown and its parts are "Not known", never zero, and the totals say how many orders that is.
+- **Columns.** Sales; Delivery; Commission; Refunds (goods and delivery given back, less the commission returned); Other (disputes, cashback the seller funded, tax on the commission); Net. Net is the sum of the five. There is **no column for GST on the commission** until the tax adviser's written answer; such rows are inside Other.
+- **The rate** is the one stored with the order's ledger rows when it was paid, never today's (ADR-0077). Lines with several rates show a range.
+- **Size.** A payout can hold more than 10,000 orders. The ledger is read in chunks of 1,000 seller orders (with 5,000 PostgreSQL scanned the whole table) and each chunk is worked out and dropped; filter, sort and page are worked out in memory over the whole payout. Measured at 11,000 orders: about 2 seconds a page; look again when a payout passes 5,000 orders (FE-20261227-payout-orders-large-payouts). The export of the list stops at 10,000 rows, the statement has no cap: one with orders missing would not add up.
+- **Who reads.** Admin: `payout.view` and `settlement.view` (the rate and the refunds are the seller's ledger), any payout of the Market. Seller: `earnings.view`, its own payouts; another seller's, another Market's and a voided payout are the same not-found. A reference is shown, and can be searched, only to a reader who may see orders; without it no order id is given either. The seller is not told how a payout is cut (4.13); the admin's statement names the part.
+- **The statement** (`payout-statement-<id>.csv` or `.xlsx`) is a plain list headed "Not a tax invoice". It is not the `PayoutStatement` document of 4.12, which stays gated on the tax adviser.
+- `items` in the admin's payout detail is kept for one release for panels of the old version, holds at most 100 rows and is deprecated.
 
 ### 4.13 A payout above the limit per transfer (accounting 0.4, 2026-12-26)
 **Owner decision (2026-12-26):** a seller owed more than the Market's limit per transfer (`payments.maxTransferAmount`) is paid in several transfers within it, with **one** admin approval for the total. One seller order above the limit is never cut: the admin permits that one transfer, once, with a reason and a two-step code. The limit and the daily alert stay as they are, and `payments` still refuses every other amount above the limit (`docs/design/domain/payments.md` 4.7).
@@ -583,8 +594,8 @@ Proposal: seller side, `earnings.view` to Store Manager and Bookkeeper (Seller O
 | P-i | `payments` | `dailyTotalsOf(system, {from, to})`: `payments`' own facts (captured, refunded, transferred, reversed, fees, dispute withdrawals); C-P computes the instants and maps the facts to its chart of accounts | Ruled, Ali PC |
 | S-c | `sellers` | `accessStatesForPayout` (restricted file; SMR item 2) | Approved SMR |
 | — | `sellers` | `sellerSummaries` (zone, provisional flag; display name for admin lists) | Exists |
-| S-e | `sellers` | Business-identifier re-check done before payouts: `payoutPrerequisitesOf(system, ids)` → `{businessIdRechecked: boolean}`; a missing answer = `false` | **New; sellers mini-review** (Ali Q-A6: a `sellers` fact) |
-| ID-3 | `identity` | `sellerOwnerSecondFactorActive(system, sellerIds)` → boolean per seller (no personal data) | **New; identity mini-review (Mohammad → Hassan → Ali), before C-P slice 5** |
+| S-e | `sellers` | Business-identifier re-check done before payouts: `businessRechecksOf(system, ids)` → `done`, `not-done` or `no-register` per seller; a missing answer never pays | Built (accounting 1.7; Ali Q-A6: a `sellers` fact) |
+| ID-3 | `identity` | `ownersSecured(system, sellerIds)` → boolean per seller (no personal data) | Built (accounting 1.7) |
 | — | `identity` | `seller-access-suspended.v1`, `-reinstated.v1` | Exists |
 | — | `platform` | `MarketConfig.legalEntity` (PL-1), `commissionPayouts` config section (new key, shared-file PR), `Clock`, outbox/inbox, scheduler, advisory lock, audit writer, permission registry | PL-1 pending; section key new |
 

@@ -49,6 +49,7 @@ import { LANGUAGES_LANGUAGE_MANAGE } from '../../languages';
 import { STOREFRONT_PAGE_PUBLISH, STOREFRONT_SLIDE_EDIT } from '../../storefront';
 import {
   SETTINGS_AI_MODELS_MANAGE,
+  SETTINGS_CONNECTIONS_VIEW,
   SETTINGS_LAW_RULES_MANAGE,
   SETTINGS_ORDER_ACCEPTANCE_VIEW,
   SETTINGS_ORDER_ALERTS_VIEW,
@@ -71,6 +72,7 @@ import {
   ADMIN_PAGE_SCHEDULE_ALERT,
   ADMIN_CAMPAIGN_BUDGET_ALERT,
   ADMIN_MAIL_TEXT_CHANGED,
+  ADMIN_CONNECTION_CHANGED,
   ADMIN_ORDER_CREDIT_STUCK,
   ADMIN_WALLET_BOOKS_MISMATCH,
   ADMIN_WALLET_LIMIT_CHANGED,
@@ -78,6 +80,7 @@ import {
   ADMIN_CANCELS_HELD,
   ADMIN_SLIDER_ALERT,
   ADMIN_OFFER_QUEUE_BACKLOG,
+  ADMIN_MAIL_DELIVERY_PROBLEM,
   ADMIN_PUSH_DELIVERY_FAILING,
   ADMIN_PRICE_HOLD_OPENED,
   ADMIN_SELLER_REINSTATED_HOLD_REMAINS,
@@ -333,6 +336,11 @@ const ADMIN_KIND_ACCESS: Readonly<Record<AdminNoticeKind, AccessDeclaration>> = 
     name: 'notifications.see-admin-ai-in-house-rollback-notices',
     rule: { kind: 'permissions', allOf: [SETTINGS_AI_MODELS_MANAGE.key] },
   },
+  // The admins who see the Connections page see that a key was changed (ADR-0080).
+  [ADMIN_CONNECTION_CHANGED]: {
+    name: 'notifications.see-admin-connection-notices',
+    rule: { kind: 'permissions', allOf: [SETTINGS_CONNECTIONS_VIEW.key] },
+  },
   // The admins who manage the Market's buyer languages see at once that one was turned off
   // (ADR-0057 decision 7: the alert to senior admins; the key is protected).
   [ADMIN_LANGUAGE_TURNED_OFF]: {
@@ -399,6 +407,11 @@ const ADMIN_KIND_ACCESS: Readonly<Record<AdminNoticeKind, AccessDeclaration>> = 
   [ADMIN_PUSH_DELIVERY_FAILING]: {
     name: 'notifications.see-admin-push-delivery-notices',
     rule: { kind: 'permissions', allOf: [SETTINGS_ORDER_ALERTS_VIEW.key] },
+  },
+  // The admins who see the Connections page, where the key of the email service is.
+  [ADMIN_MAIL_DELIVERY_PROBLEM]: {
+    name: 'notifications.see-admin-mail-delivery-notices',
+    rule: { kind: 'permissions', allOf: [SETTINGS_CONNECTIONS_VIEW.key] },
   },
   // The admins who see the caps on seller refunds follow up a seller that reached one.
   [ADMIN_SELLER_REFUND_LIMIT_REACHED]: {

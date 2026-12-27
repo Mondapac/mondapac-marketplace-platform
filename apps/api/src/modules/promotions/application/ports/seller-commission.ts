@@ -6,7 +6,13 @@ export interface OwnCommission {
   /** The amount the rate is applied to (less the line's tax when the amount includes tax). */
   readonly commissionBase: bigint;
   readonly commission: bigint;
-  /** `amount − commission`: what the ledger credits the seller (tax it owes included). */
+  /** The tax rate on the commission in force now; null: none. */
+  readonly commissionTaxRateBps: number | null;
+  /** True when that tax is inside the rate, not added to it. False without a tax. */
+  readonly commissionTaxIncluded: boolean;
+  /** That tax on this commission; 0 without one. */
+  readonly commissionTax: bigint;
+  /** `amount − commission − its tax`: what the ledger credits the seller (tax it owes included). */
   readonly sellerReceives: bigint;
 }
 

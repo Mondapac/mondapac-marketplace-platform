@@ -97,6 +97,60 @@ model SettingsLawRuleVersion {
   @@schema("settings")
 }
 
+/// One decision to stop the clean-up of a retention rule (a legal hold), or to end that stop (ADR-0076).
+/// Append-only: the row with the highest `seq` of a rule counts, and a rule without one is not on hold.
+model SettingsLawRuleHold {
+  marketId    String   @map("market_id") @db.VarChar(8)
+  tenantId    String   @map("tenant_id")
+  id          String   @db.Uuid
+  /// One of `RETENTION_RULE_NAMES` (CHECK).
+  rule        String   @db.VarChar(50)
+  /// 1, 2, 3 within the rule, each the opposite of the one before (trigger).
+  seq         Int
+  held        Boolean
+  /// `decidedAt` for a hold; at least 30 days later for its end (CHECK).
+  effectiveAt DateTime @map("effective_at") @db.Timestamptz(6)
+  /// 10 to 500 trimmed characters (CHECK); never in an audit row or a log.
+  reason      String
+  decidedAt   DateTime @map("decided_at") @db.Timestamptz(6)
+  decidedBy   String   @map("decided_by") @db.Uuid
+
+  @@id([marketId, id])
+  @@unique([marketId, rule, seq])
+  @@map("law_rule_holds")
+  @@schema("settings")
+}
+
+/// A change of a law and tax rule that one admin proposed and another one approves, while a second admin
+/// is required (ADR-0073 decision 10.2, ADR-0076). Closed once (applied or withdrawn), never changed
+/// otherwise and never deleted (triggers); one open row per rule (partial unique index).
+model SettingsLawRuleProposal {
+  marketId   String    @map("market_id") @db.VarChar(8)
+  tenantId   String    @map("tenant_id")
+  id         String    @db.Uuid
+  rule       String    @db.VarChar(50)
+  /// schedule, cancel or release (the end of a legal hold); the CHECK holds the columns of each.
+  kind       String    @db.VarChar(16)
+  values     Json?
+  /// A day in the Market's zone; null: as soon as it is approved.
+  startsOn   DateTime? @map("starts_on") @db.Date
+  followsId  String?   @map("follows_id") @db.Uuid
+  versionId  String?   @map("version_id") @db.Uuid
+  holdSeq    Int?      @map("hold_seq")
+  /// 10 to 500 trimmed characters (CHECK); never in an audit row or a log.
+  reason     String
+  proposedAt DateTime  @map("proposed_at") @db.Timestamptz(6)
+  proposedBy String    @map("proposed_by") @db.Uuid
+  /// open, applied or withdrawn.
+  state      String    @db.VarChar(16)
+  closedAt   DateTime? @map("closed_at") @db.Timestamptz(6)
+  closedBy   String?   @map("closed_by") @db.Uuid
+
+  @@id([marketId, id])
+  @@map("law_rule_proposals")
+  @@schema("settings")
+}
+
 /// One blocked word of the Market, in one language (reviews v2 phase 0, PR 1b; unified blocked words
 /// phase 2 renamed `reviews_blocked_words` and gave each word a category, a source and a note). Every
 /// live word of every language is matched on every text; its category says where it acts and how.

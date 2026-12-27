@@ -107,6 +107,8 @@ import {
   ADMIN_PAYOUT_LIST_READER,
   type AdminPayoutListReader,
 } from '../application/ports/admin-payout-list.reader';
+import { HELD_MONEY_READER, type HeldMoneyReader } from '../application/ports/held-money.reader';
+import { PrismaHeldMoneyReader } from './prisma-held-money.reader';
 import { STORE_NAME_SEARCH, type StoreNameSearch } from '../application/ports/store-name-search';
 import {
   ADMIN_DISPUTE_LIST_READER,
@@ -120,14 +122,33 @@ import {
   type SellerPageListReader,
 } from '../application/ports/seller-page-list.reader';
 import { PrismaSellerPageListReader } from './prisma-seller-page-list.reader';
+import {
+  MARKET_LEDGER_READER,
+  type MarketLedgerReader,
+} from '../application/ports/market-ledger.reader';
+import { PrismaMarketLedgerReader } from './prisma-market-ledger.reader';
+import {
+  PAYOUT_ORDER_READER,
+  type PayoutOrderReader,
+} from '../application/ports/payout-order.reader';
+import { PrismaPayoutOrderReader } from './prisma-payout-order.reader';
 import { ConfigPayoutPolicy } from './config-payout-policy';
 import { PrismaPayoutFundingRepository } from './prisma-payout-funding.repository';
 import { PrismaPayoutCursorRepository } from './prisma-payout-cursor.repository';
 import { PrismaPayoutRepository } from './prisma-payout.repository';
 import { SellersSellerPayoutAccess } from './sellers-seller-payout-access';
-import { isLiveStripeKey, UnwiredPayoutPrerequisites } from './unwired-payout-prerequisites';
-import { APP_CONFIG } from '../../../platform/config/config.module';
-import type { AppConfig } from '../../../platform/config/app-config';
+import { CONNECTIONS, type Connections } from '../../../platform/connections/connections';
+import { stripeKeysFrom } from '../../../platform/stripe/stripe-keys';
+import { IdentitySellersPayoutPrerequisites } from './identity-sellers-payout-prerequisites';
+import { isLiveStripeKey } from './live-stripe-key';
+import {
+  SELLER_OWNER_SECOND_FACTOR,
+  type SellerOwnerSecondFactorReader,
+} from '../../identity/contracts/seller-owner-second-factor.contract';
+import {
+  SELLER_BUSINESS_RECHECK,
+  type SellerBusinessRecheckReader,
+} from '../../sellers/contracts/seller-business-recheck.contract';
 import { PrismaDisputeRepository } from './prisma-dispute.repository';
 import { SellersSellerNames } from './sellers-seller-names';
 import {
@@ -138,6 +159,12 @@ import {
   OWN_TAX_STATUS_FACADE,
   type OwnTaxStatusFacade,
 } from '../../tax/contracts/own-tax-status.contract';
+import {
+  COMMISSION_TAX_FACADE,
+  type CommissionTaxFacade,
+} from '../../tax/contracts/commission-tax.contract';
+import { COMMISSION_TAX_RULES, type CommissionTaxRules } from '../application/ports/commission-tax';
+import { FacadeCommissionTax } from './facade-commission-tax';
 import { OwnTaxStatusPrerequisite } from './own-tax-status-prerequisite';
 import { ConfigCommissionPolicy } from './config-commission-policy';
 import { ConfigPayoutTermsPolicy } from './config-payout-terms-policy';
@@ -275,6 +302,11 @@ export const commissionPayoutsProviders: readonly FactoryProvider[] = [
       new PrismaAdminPayoutListReader(prisma),
   },
   {
+    provide: HELD_MONEY_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): HeldMoneyReader => new PrismaHeldMoneyReader(prisma),
+  },
+  {
     provide: ADMIN_DISPUTE_LIST_READER,
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): AdminDisputeListReader =>
@@ -291,6 +323,16 @@ export const commissionPayoutsProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): SellerPageListReader =>
       new PrismaSellerPageListReader(prisma),
+  },
+  {
+    provide: MARKET_LEDGER_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): MarketLedgerReader => new PrismaMarketLedgerReader(prisma),
+  },
+  {
+    provide: PAYOUT_ORDER_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): PayoutOrderReader => new PrismaPayoutOrderReader(prisma),
   },
   {
     provide: STORE_NAME_SEARCH,
@@ -342,17 +384,37 @@ export const commissionPayoutsProviders: readonly FactoryProvider[] = [
       new SellersSellerPayoutAccess(sellers),
   },
   {
+    provide: COMMISSION_TAX_RULES,
+    inject: [COMMISSION_TAX_FACADE],
+    useFactory: (tax: CommissionTaxFacade): CommissionTaxRules => new FacadeCommissionTax(tax),
+  },
+  {
     provide: PAYOUT_PREREQUISITES,
-    inject: [APP_CONFIG, OWN_TAX_STATUS_FACADE],
-    useFactory: (config: AppConfig, tax: OwnTaxStatusFacade): PayoutPrerequisites => {
-      const live = isLiveStripeKey(config.stripeSecretKey);
-      return new OwnTaxStatusPrerequisite(live, tax, new UnwiredPayoutPrerequisites(live));
+    inject: [
+      SELLER_OWNER_SECOND_FACTOR,
+      SELLER_BUSINESS_RECHECK,
+      CONNECTIONS,
+      OWN_TAX_STATUS_FACADE,
+    ],
+    // Mondapac's own tax status, then the owner's second factor, then the business number: all three.
+    useFactory: (
+      owners: SellerOwnerSecondFactorReader,
+      businesses: SellerBusinessRecheckReader,
+      connections: Connections,
+      tax: OwnTaxStatusFacade,
+    ): PayoutPrerequisites => {
+      const { secretKey } = stripeKeysFrom(connections);
+      const live = () => isLiveStripeKey(secretKey());
+      const seller = new IdentitySellersPayoutPrerequisites(owners, businesses, live);
+      return new OwnTaxStatusPrerequisite(live, tax, seller);
     },
   },
   {
     provide: PROVIDER_MODE,
-    inject: [APP_CONFIG],
-    useFactory: (config: AppConfig): ProviderMode =>
-      isLiveStripeKey(config.stripeSecretKey) ? 'live' : 'test',
+    inject: [CONNECTIONS],
+    useFactory: (connections: Connections): (() => ProviderMode) => {
+      const { secretKey } = stripeKeysFrom(connections);
+      return () => (isLiveStripeKey(secretKey()) ? 'live' : 'test');
+    },
   },
 ];

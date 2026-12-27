@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { MarketId } from '@mondapac/shared-kernel';
 import type { AiTestRouteKind, AppConfig } from '../config/app-config';
 import { APP_CONFIG } from '../config/config.module';
+import { CONNECTIONS, type Connections } from '../connections/connections';
 import type { ModelTokenPrice, RouteKind, RouteRow } from './catalogue/route-catalogue';
 import {
   MODEL_PROVIDER,
@@ -19,6 +20,16 @@ export type { ModelTokenPrice };
  */
 export type TestRoutesAreRoutes = AiTestRouteKind extends RouteKind ? true : never;
 export const TEST_ROUTES_ARE_ROUTES: TestRoutesAreRoutes = true;
+
+/**
+ * Whose key each route uses: the connection's code (ADR-0080, `platform/connections/services/ai-routes`).
+ * Its value comes from the Connections page or, while the page never held it, from the environment.
+ */
+export const ROUTE_CONNECTIONS: Readonly<Record<RouteKind, string>> = {
+  'anthropic-api': 'claude-anthropic',
+  'bedrock-mantle': 'claude-bedrock',
+  'in-house-http': 'mondapac-intelligence',
+};
 
 /**
  * How one call on one route ended. `rate-limited`, `unavailable` (a server error or no answer)
@@ -39,9 +50,11 @@ export type ModelCall =
  * (ADR-0052) with that route's server key for the Market; the key never leaves this class: callers
  * learn only whether a Market has one. Which row to call is the router's choice (`routing/`).
  *
- * `ASSISTANT_MODEL_API_KEY` is the key of the `anthropic-api` route, `AI_BEDROCK_API_KEY` that
- * of the `bedrock-mantle` route and `AI_IN_HOUSE_API_KEY` that of the in-house model's
- * `in-house-http` route (G6a), per Market. Which models a task type uses is the Market's priority
+ * The key of a route is asked of {@link Connections} at each use and never kept (ADR-0080): the one an
+ * admin saved and confirmed on the Connections page or, while that page never held the route,
+ * `ASSISTANT_MODEL_API_KEY` (`anthropic-api`), `AI_BEDROCK_API_KEY` (`bedrock-mantle`) or
+ * `AI_IN_HOUSE_API_KEY` (`in-house-http`, G6a), per Market. A key only makes a route callable: it lifts
+ * none of the router's conditions. Which models a task type uses is the Market's priority
  * list in settings (G4b), never configuration: the model tiers and their variables
  * (`ASSISTANT_MODEL_FAST`, `_BALANCED`) are gone since G4d1; one still set is logged once as
  * `ai.config.removed` (its name, never its value) and ignored. Prices come from the catalogue only.
@@ -60,6 +73,7 @@ export class ModelGateway {
   constructor(
     @Inject(APP_CONFIG) config: AppConfig,
     @Inject(MODEL_PROVIDER) private readonly provider: ModelProvider,
+    @Inject(CONNECTIONS) private readonly connections: Connections,
   ) {
     this.#config = config.assistantModels;
     this.#killed = config.aiKillSwitch;
@@ -101,9 +115,11 @@ export class ModelGateway {
     return this.#killed;
   }
 
-  /** Whether the Market has a key for Anthropic's own API (the admin screen shows set or not). */
+  /** Whether the Market has a key of any route (the admin screens show set or not). */
   keyConfigured(marketId: MarketId): boolean {
-    return this.#keyOf(marketId, 'anthropic-api') !== null;
+    return (Object.keys(ROUTE_CONNECTIONS) as RouteKind[]).some((route) =>
+      this.routeKeyConfigured(marketId, route),
+    );
   }
 
   /** Whether a call on the route can be sent now: no kill switch, and the Market holds its key. */
@@ -196,12 +212,7 @@ export class ModelGateway {
   }
 
   #keyOf(marketId: MarketId, route: RouteKind): string | null {
-    const keys =
-      route === 'anthropic-api'
-        ? this.#config.apiKeys
-        : route === 'bedrock-mantle'
-          ? this.#config.bedrockApiKeys
-          : this.#config.inHouseApiKeys;
-    return Object.hasOwn(keys, marketId) ? keys[marketId]! : null;
+    const state = this.connections.stateOf(marketId, ROUTE_CONNECTIONS[route]);
+    return state.source === 'none' ? null : state.values.get('api-key');
   }
 }

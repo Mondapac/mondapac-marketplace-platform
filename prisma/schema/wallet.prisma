@@ -25,6 +25,9 @@ model WalletAccount {
   journals WalletJournal[]
   balances WalletBalance[]
 
+  settlements        WalletCreditSettlement[]
+  settlementRequests WalletCreditSettlementRequest[]
+
   // The target of the composite, market-scoped foreign keys of the other tables.
   @@unique([marketId, id])
   // Ties a lot, a hold or a balance to its wallet's currency.
@@ -42,7 +45,7 @@ model WalletJournal {
   id              String   @id @db.Uuid
   marketId        String   @map("market_id") @db.VarChar(8)
   tenantId        String   @map("tenant_id")
-  /// grant-promo, grant-refund, hold, capture, release, expire, clawback, return or reverse (CHECK).
+  /// grant-promo, grant-refund, hold, capture, release, expire, clawback, return, settle or reverse (CHECK).
   kind            String
   idempotencyKey  String   @map("idempotency_key")
   fingerprint     String
@@ -58,10 +61,12 @@ model WalletJournal {
   /// foreign key by design: the journal is written before its hold row. Consistency is kept by
   /// the CHECK and the commit-time checks (check_hold_settled, books, lot ledger).
   holdId          String?  @map("hold_id") @db.Uuid
-  /// The lot an expire journal expires or a clawback journal takes back from; null for every
-  /// other kind (CHECK). No foreign key, like holdId; the lot ledger check at commit requires a
-  /// promo lot of the journal's wallet.
+  /// The lot an expire journal expires, a clawback journal takes back from or a settle journal
+  /// empties; null for every other kind (CHECK). No foreign key, like holdId; the lot ledger check
+  /// at commit requires a fitting lot of the journal's wallet.
   lotId           String?  @map("lot_id") @db.Uuid
+  /// The settlement of a settle journal; null for every other kind (CHECK).
+  settlementId    String?  @map("settlement_id") @db.Uuid
   result          Json
   createdAt       DateTime @map("created_at") @db.Timestamptz(6)
 
@@ -70,6 +75,7 @@ model WalletJournal {
   lot                 WalletLot?
   adminCreditRequests WalletAdminCreditRequest[]
   holdReturns         WalletHoldReturn[]
+  settlement          WalletCreditSettlement?    @relation(fields: [marketId, settlementId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([marketId, id])
   @@unique([marketId, idempotencyKey])
@@ -78,6 +84,8 @@ model WalletJournal {
   @@index([marketId, holdId])
   /// Partial (lot_id IS NOT NULL) in the migration: the expire journals of one lot.
   @@index([marketId, lotId])
+  /// Partial (settlement_id IS NOT NULL) in the migration: the journals of one settlement.
+  @@index([marketId, settlementId])
   @@map("journals")
   @@schema("wallet")
 }
@@ -340,6 +348,94 @@ model WalletAdminCreditRequest {
   /// Partial (status = 'pending') in the migration: the expiry sweep.
   @@index([marketId, expiresAt, id])
   @@map("admin_credit_requests")
+  @@schema("wallet")
+}
+
+/// All the store credit a customer had left, settled by an admin with the customer's agreement
+/// (before the account is deleted). Insert-only; its `settle` journals, one per lot, are written in
+/// the same transaction and must add up to it (checked at commit). No free text and no bank details.
+model WalletCreditSettlement {
+  id                 String   @id @db.Uuid
+  marketId           String   @map("market_id") @db.VarChar(8)
+  tenantId           String   @map("tenant_id")
+  walletAccountId    String   @map("wallet_account_id") @db.Uuid
+  /// A plain identity account id, no foreign key; the wallet's customer (checked at commit).
+  customerAccountId  String   @map("customer_account_id") @db.Uuid
+  currency           String   @db.VarChar(3)
+  /// What was left of promotional credit, and of credit from refunds.
+  promoMinor         BigInt   @map("promo_minor")
+  refundMinor        BigInt   @map("refund_minor")
+  /// paid-back or given-up; set exactly when refund_minor is above zero (CHECK).
+  refundOutcome      String?  @map("refund_outcome")
+  /// The reference of the payment made outside the wallet; set exactly when paid-back (CHECK).
+  paymentReference   String?  @map("payment_reference")
+  ticketRef          String   @map("ticket_ref")
+  settledByAccountId String   @map("settled_by_account_id") @db.Uuid
+  settledAt          DateTime @map("settled_at") @db.Timestamptz(6)
+  idempotencyKey     String   @map("idempotency_key")
+  fingerprint        String
+
+  wallet   WalletAccount   @relation(fields: [marketId, walletAccountId, currency], references: [marketId, id, currency], onDelete: Restrict, onUpdate: Restrict)
+  journals WalletJournal[]
+
+  @@unique([marketId, id])
+  @@unique([marketId, idempotencyKey])
+  @@index([marketId, walletAccountId])
+  @@map("credit_settlements")
+  @@schema("wallet")
+}
+
+/// Every settlement an admin asked for: `settled` at once within the caps of an admin's credit, else
+/// `pending` for a second admin. One that was carried out has the same id in `credit_settlements`
+/// (both ways checked at commit). Written once and decided once (guard triggers); never deleted.
+model WalletCreditSettlementRequest {
+  id                   String    @id @db.Uuid
+  marketId             String    @map("market_id") @db.VarChar(8)
+  tenantId             String    @map("tenant_id")
+  walletAccountId      String    @map("wallet_account_id") @db.Uuid
+  /// A plain identity account id, no foreign key; the wallet's customer (checked at commit).
+  customerAccountId    String    @map("customer_account_id") @db.Uuid
+  currency             String    @db.VarChar(3)
+  promoMinor           BigInt    @map("promo_minor")
+  refundMinor          BigInt    @map("refund_minor")
+  /// paid-back or given-up; set exactly when refund_minor is above zero (CHECK).
+  refundOutcome        String?   @map("refund_outcome")
+  /// The reference of the payment made outside the wallet; set exactly when paid-back (CHECK).
+  paymentReference     String?   @map("payment_reference")
+  /// The same in lower case, letters and digits only (CHECK): one payment is named by one settlement that stands.
+  paymentReferenceKey  String?   @map("payment_reference_key")
+  ticketRef            String    @map("ticket_ref")
+  /// settled, pending, approved, rejected or expired (CHECK).
+  status               String
+  /// issue-cap or daily-cap; null exactly when settled at once (CHECK).
+  approvalReason       String?   @map("approval_reason")
+  requestedByAccountId String    @map("requested_by_account_id") @db.Uuid
+  requestedAt          DateTime  @map("requested_at") @db.Timestamptz(6)
+  /// The requesting admin's calendar day in the Market's time zone: the daily cap's day.
+  localDay             DateTime  @map("local_day") @db.Date
+  /// Null exactly when settled at once (CHECK).
+  expiresAt            DateTime? @map("expires_at") @db.Timestamptz(6)
+  /// Set exactly when approved or rejected, and never the requester (CHECK).
+  decidedByAccountId   String?   @map("decided_by_account_id") @db.Uuid
+  decidedAt            DateTime? @map("decided_at") @db.Timestamptz(6)
+  /// The closed reject reason; set exactly when rejected (CHECK).
+  decisionReasonCode   String?   @map("decision_reason_code")
+  idempotencyKey       String    @map("idempotency_key")
+  fingerprint          String
+
+  wallet WalletAccount @relation(fields: [marketId, walletAccountId, currency], references: [marketId, id, currency], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([marketId, id])
+  @@unique([marketId, idempotencyKey])
+  // Hand-written partial unique indexes: a payment reference is used once by the settlements that
+  // stand (market_id, payment_reference_key), and a wallet has one pending request.
+  /// One admin's day: the daily cap.
+  @@index([marketId, requestedByAccountId, localDay])
+  /// The admin list by status, newest first.
+  @@index([marketId, status, requestedAt(sort: Desc), id(sort: Desc)])
+  /// Partial (pending) in the migration: the expiry sweep.
+  @@index([marketId, expiresAt, id])
+  @@map("credit_settlement_requests")
   @@schema("wallet")
 }
 

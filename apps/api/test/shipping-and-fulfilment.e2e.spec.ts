@@ -15,6 +15,7 @@ import { SellerAcceptOrder } from '../src/modules/ordering/application/use-cases
 import { SellerMarkUnavailable } from '../src/modules/ordering/application/use-cases/seller-mark-unavailable.use-case';
 import { SellerRejectOrder } from '../src/modules/ordering/application/use-cases/seller-reject-order.use-case';
 import { SellerViewOrderDocument } from '../src/modules/ordering/application/use-cases/seller-view-order-document.use-case';
+import { SellerViewOrderInvoices } from '../src/modules/ordering/application/use-cases/seller-view-order-invoices.use-case';
 import { SellerViewOrderDocuments } from '../src/modules/ordering/application/use-cases/seller-view-order-documents.use-case';
 import { SellerViewCounterOrders } from '../src/modules/ordering/application/use-cases/seller-view-counter-orders.use-case';
 import { SellerViewWaitingOrders } from '../src/modules/ordering/application/use-cases/seller-view-waiting-orders.use-case';
@@ -106,6 +107,10 @@ const detail = (currency: string, patch: object = {}) => ({
 
 it('maps every refusal code of the shipping and seller order routes to its exact status', () => {
   expect(SHIPPING_STATUS).toEqual({
+    // The address search with Mapbox: off without a key, a limit per person, and Mapbox down.
+    'shipping.address-search-off': 404,
+    'shipping.address-search-throttled': 429,
+    'shipping.address-search-unavailable': 503,
     // The file and the mapping of a courier's invoice (delivery cost report, phase 3).
     'file.busy': 503,
     'file.cell-too-long': 422,
@@ -192,6 +197,8 @@ describe.each(TEST_MARKETS)('seller orders over HTTP in market %s', (code) => {
           .useValue(stub('view'))
           .overrideProvider(SellerViewOrderDocument)
           .useValue(stub('document'))
+          .overrideProvider(SellerViewOrderInvoices)
+          .useValue(stub('invoices'))
           .overrideProvider(SellerViewOrderDocuments)
           .useValue(stub('documents'))
           .overrideProvider(SellerMarkOrderReady)
@@ -553,6 +560,20 @@ describe.each(TEST_MARKETS)('seller orders over HTTP in market %s', (code) => {
       ).toBe(400);
     });
 
+    it('answers the invoice of one order of the shop, and maps its refusals', async () => {
+      await boot();
+      const session = seller();
+      const route = `${ORDERS}/${SELLER_ORDER}/invoices`;
+      next = ok([]);
+      const none = await call('get', 'seller', route, session);
+      expect(none.status).toBe(200);
+      expect(none.headers['cache-control']).toBe('no-store');
+      expect(none.body).toEqual({ invoices: [] });
+      expect(calls[0]).toEqual({ name: 'invoices', input: { sellerOrderId: SELLER_ORDER } });
+      next = err({ code: 'access.denied' });
+      expect((await call('get', 'seller', route, session)).status).toBe(403);
+    });
+
     it('answers the document of one order without the address, and maps its refusals', async () => {
       await boot();
       const session = seller();
@@ -603,10 +624,6 @@ describe.each(TEST_MARKETS)('seller orders over HTTP in market %s', (code) => {
       next = err({ code: 'ordering.seller-order-not-found' });
       const missing = await call('get', 'seller', `${ORDERS}/${SELLER_ORDER}/document`, session);
       expect(missing.status).toBe(404);
-      next = err({ code: 'ordering.invoice-numbering-unavailable' });
-      const numbering = await call('get', 'seller', `${ORDERS}/${SELLER_ORDER}/document`, session);
-      expect(numbering.status).toBe(503);
-      expect(numbering.body).toMatchObject({ code: 'ordering.invoice-numbering-unavailable' });
       next = err({ code: 'access.denied' });
       const denied = await call('get', 'seller', `${ORDERS}/${SELLER_ORDER}/document`, session);
       expect(denied.status).toBe(403);

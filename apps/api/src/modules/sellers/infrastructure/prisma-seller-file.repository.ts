@@ -45,6 +45,7 @@ const FILE_COLUMNS = {
   storeName: true,
   storeNameKey: true,
   businessNameCiphertext: true,
+  businessNameFromRegister: true,
   phoneCiphertext: true,
   contactEmailCiphertext: true,
   addressCiphertext: true,
@@ -285,6 +286,7 @@ export class PrismaSellerFileRepository implements SellerFileRepository {
       draft: {
         storeName,
         businessName: sealed<'business-name'>(row.businessNameCiphertext),
+        businessNameFromRegister: row.businessNameFromRegister,
         phone: sealed<'phone'>(row.phoneCiphertext),
         contactEmail: sealed<'contact-email'>(row.contactEmailCiphertext),
         address: sealed<'address'>(row.addressCiphertext),
@@ -316,6 +318,7 @@ export class PrismaSellerFileRepository implements SellerFileRepository {
         storeName: draft.storeName?.name ?? null,
         storeNameKey: draft.storeName?.key ?? null,
         businessNameCiphertext: draft.businessName,
+        businessNameFromRegister: draft.businessNameFromRegister,
         phoneCiphertext: draft.phone,
         contactEmailCiphertext: draft.contactEmail,
         addressCiphertext: draft.address,

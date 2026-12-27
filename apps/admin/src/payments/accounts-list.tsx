@@ -50,6 +50,8 @@ import { accountSearchRoute, queryString } from './list/accounts-query.ts';
 import { LIST_KEY, payloadOf, queryOf, sortedOtherwise } from './list/accounts-saved.ts';
 import { AccountsSortPanel } from './list/accounts-sort-panel.tsx';
 import { AccountsTable } from './list/accounts-table.tsx';
+import type { AccountsAccess } from './types.ts';
+import { canCheck, canRemind, useAccountFollowUp } from './follow-up.ts';
 
 type Failure = 'denied' | 'refused' | 'unavailable';
 
@@ -71,10 +73,10 @@ const withSearch = (current: Query, text: string): Query =>
   accountSearchRoute(text).kind === 'too-short' ? current : { ...current, q: text };
 
 /**
- * The admin Seller accounts list (super list 22): the sellers' Stripe payout accounts, read-only.
+ * The admin Seller accounts list (super list 22): the sellers' Stripe payout accounts.
  * Status views with their counts, one search box (a seller id, or a part of the store name), the
  * filter, sort and column panels with their chips, then one page of accounts with the row Actions
- * menu (Open). It follows the Market's List paging setting: page numbers with a total, or
+ * menu: Open, Check now, Remind seller and the seller's other pages. It follows the Market's List paging setting: page numbers with a total, or
  * Previous and Next. Rows can be selected for the one bulk action, Export. Saved filters
  * (personal and shared) are tabs after the built-in ones.
  */
@@ -85,6 +87,7 @@ export function AccountsList({
   marketId,
   zone,
   csrfToken,
+  access,
 }: {
   /** The view a link opens (`?status=`). */
   readonly initialView?: View;
@@ -96,6 +99,8 @@ export function AccountsList({
   readonly zone: string;
   /** The CSRF token of the session, for saving and managing saved filters. */
   readonly csrfToken: string;
+  /** What this admin may do and open from a row. */
+  readonly access: AccountsAccess;
 }) {
   const t = useTranslations('payments.accounts.list');
   const ta = useTranslations('payments.accounts');
@@ -142,13 +147,16 @@ export function AccountsList({
   }, [storageKey]);
 
   // The date presets are read at each load (and each Try again), on the clock of the list's zone.
+  // `quiet`: read again after an action without dimming the rows or dropping them on a failure.
   const load = useCallback(
-    async (asked: Query) => {
+    async (asked: Query, quiet = false) => {
       const now = new Date();
       const request = queryString(asked, { paging, zone, now });
       const ticket = ++latest.current;
-      setLoading(true);
-      setFailure(null);
+      if (!quiet) {
+        setLoading(true);
+        setFailure(null);
+      }
       const result = await callApi<AccountListPage>(
         'GET',
         `payments/admin/connected-accounts?${request}`,
@@ -161,6 +169,7 @@ export function AccountsList({
           window.location.assign('/session-ended');
           return;
         }
+        if (quiet) return;
         if (code === 'validation.failed') {
           // The panel never builds an invalid query: say what the API refused, once, for support.
           console.warn('payments.accounts-list-refused', details?.fields ?? []);
@@ -168,6 +177,7 @@ export function AccountsList({
         setFailure(failureOf(status, code));
         return;
       }
+      setFailure(null);
       setAnswer(result.body);
       if (result.body.counts !== null) setCounts(result.body.counts);
       setReadAt(now);
@@ -293,13 +303,57 @@ export function AccountsList({
   );
   const total = failure === null && mode === 'pages' ? (answer?.total ?? null) : null;
 
-  // Exactly the actions the row names (the API decides per caller); one it does not know is ignored.
-  const rowActions = (row: AccountListRow): readonly MenuItem[] =>
-    ROW_ACTIONS.filter((action) => row.actions.includes(action)).map((action) => ({
-      id: action,
-      label: t('actions.open'),
-      onSelect: () => router.push(`/payout-accounts/${encodeURIComponent(row.sellerId)}`),
-    }));
+  const followUp = useAccountFollowUp(csrfToken);
+  // Open when the row names it (the API decides per caller), then what this admin may do about the
+  // account (the API decides again) and the seller's other pages.
+  const rowActions = (row: AccountListRow): readonly MenuItem[] => {
+    const seller = encodeURIComponent(row.sellerId);
+    const store = row.sellerName?.trim() || ta('unnamed');
+    const again = () => load(queryNow.current, true);
+    const items: MenuItem[] = ROW_ACTIONS.filter((action) => row.actions.includes(action)).map(
+      (action) => ({
+        id: action,
+        label: t('actions.open'),
+        onSelect: () => router.push(`/payout-accounts/${seller}`),
+      }),
+    );
+    if (access.followUp && canCheck(row)) {
+      items.push({
+        id: 'check',
+        label: t('actions.check'),
+        onSelect: () => void followUp.check(row.sellerId, store).then(again),
+      });
+    }
+    if (access.followUp && canRemind(row)) {
+      items.push({
+        id: 'remind',
+        label: t('actions.remind'),
+        onSelect: () => void followUp.remind(row.sellerId, store),
+      });
+    }
+    if (access.sellers) {
+      items.push({
+        id: 'open-seller',
+        label: t('actions.open-seller'),
+        onSelect: () => router.push(`/sellers/${seller}`),
+      });
+    }
+    if (access.payouts) {
+      items.push({
+        id: 'payouts',
+        label: t('actions.payouts'),
+        onSelect: () => router.push(`/payouts?sellerId=${seller}&status=all`),
+      });
+    }
+    if (access.heldMoney) {
+      items.push({
+        id: 'held-money',
+        label: t('actions.held-money'),
+        onSelect: () => router.push(`/held-money?sellerId=${seller}`),
+      });
+    }
+    return items;
+  };
 
   const empty = (
     <EmptyState

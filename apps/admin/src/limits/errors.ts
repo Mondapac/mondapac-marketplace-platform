@@ -16,7 +16,13 @@ const BY_CODE: Readonly<Record<string, string>> = {
 };
 
 /** The message key (under `limits.error`) for a failed call. */
-export function limitProblemOf({ code, status }: Pick<ApiFailure, 'code' | 'status'>): string {
+export function limitProblemOf({
+  code,
+  status,
+  details,
+}: Pick<ApiFailure, 'code' | 'status' | 'details'>): string {
+  // Two limits of one module would cross, e.g. a lowest price above the highest one.
+  if (details?.fields?.some((field) => field.code === 'order')) return 'order';
   const named = BY_CODE[code];
   if (named !== undefined) return named;
   if (status === 403) return 'denied';

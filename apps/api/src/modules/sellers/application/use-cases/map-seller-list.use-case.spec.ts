@@ -19,7 +19,11 @@ import { loadMarketConfigs } from '../../../../platform/market-config/market-con
 import { MarketRegistry } from '../../../../platform/market-config/market-registry';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { SELLER_ACCESS_VIEW } from '../../../identity';
-import { SELLERS_BUSINESS_DETAILS_VIEW, SELLERS_SELLER_VIEW } from '../../contracts/permissions';
+import {
+  SELLERS_BUSINESS_DETAILS_VIEW,
+  SELLERS_SELLER_VIEW,
+  SELLERS_TAX_REGISTRATION_VIEW,
+} from '../../contracts/permissions';
 import { MarketConfigSellerFormats } from '../../infrastructure/market-config-seller-formats';
 import type { SellerHealthStore } from '../ports/seller-health.store';
 import { BusinessDetailsViewProbe } from './business-details-view-probe.use-case';
@@ -29,6 +33,9 @@ import {
   type MapSellerListDependencies,
   type MapSellerListInput,
 } from './map-seller-list.use-case';
+import type { OpenTaxCheck } from '../../domain/tax-check';
+import type { TaxCheckReader } from '../ports/tax-check.reader';
+import { TaxCheckViewProbe } from './tax-check-view-probe.use-case';
 import { SellerStatusViewProbe } from './seller-status-view-probe.use-case';
 
 // The Sellers list limited to the sellers the seller map's filters left (seller map PR 4, ADR-0074), on
@@ -62,7 +69,7 @@ describe.each(TEST_MARKET_IDS)('the Sellers list by the seller map in market %s'
     const repository = new ModelSellerListRepository();
     const access = new FakeAccess();
     const audit = new RecordingAudit();
-    const state = { auditFails: false };
+    const state = { auditFails: false, checks: [] as OpenTaxCheck[] };
     const units: string[] = [];
     const ownRates = new Map<Id<'Seller'>, number>();
     const unitOfWork: UnitOfWork = {
@@ -100,6 +107,11 @@ describe.each(TEST_MARKET_IDS)('the Sellers list by the seller map in market %s'
       ownRates: { of: () => Promise.resolve(ok(new Map(ownRates))) },
       sheetWriter: new ExceljsSheetWriter(),
       detailsProbe: new BusinessDetailsViewProbe(gate),
+      taxCheckProbe: new TaxCheckViewProbe(gate),
+      taxChecks: {
+        openChecks: (...[, , among]: Parameters<TaxCheckReader['openChecks']>) =>
+          Promise.resolve(state.checks.filter(({ sellerId }) => among?.includes(sellerId) ?? true)),
+      } as unknown as TaxCheckReader,
       addressFormats: new MarketConfigSellerFormats(markets),
       audit: {
         record: (...args) =>
@@ -200,6 +212,33 @@ describe.each(TEST_MARKET_IDS)('the Sellers list by the seller map in market %s'
     const asked = { sellerIds: [inside, plain], postcode, list: { ownRate: true } };
     expect(namesOf(await t.list(asked))).toEqual(['Inside']);
     expect(t.opened()).toEqual([record(1)]);
+  });
+
+  it('keeps the tax check behind its own key, and inside the limit', async () => {
+    const withCheck = (keys: readonly string[]) => {
+      const t = setUp(keys);
+      const [inside, plain, outside] = [t.add('Inside'), t.add('Plain'), t.add('Outside')];
+      t.state.checks = [inside, outside].map((sellerId) => ({
+        sellerId,
+        problem: 'differs',
+        registered: true,
+        registerSays: false,
+        since: START,
+        settleBy: START.add({ hours: 24 }),
+      }));
+      return { ...t, sellerIds: [inside, plain] };
+    };
+    const allowed = withCheck([...ALL, SELLERS_TAX_REGISTRATION_VIEW.key]);
+    const list = { taxCheck: 'open', sort: 'tax-due' };
+    expect(namesOf(await allowed.list({ sellerIds: allowed.sellerIds, list }))).toEqual(['Inside']);
+
+    const without = withCheck(ALL);
+    const { sellerIds } = without;
+    expect(await without.list({ sellerIds, list })).toEqual(DENIED);
+    expect(await without.file({ sellerIds, list: { ...list, format: 'csv' } })).toEqual(DENIED);
+    const page = await without.list({ sellerIds });
+    if (!page.ok) throw new Error(page.error.code);
+    expect(page.value.items.map((row) => row.taxCheck)).toEqual([null, null]);
   });
 
   it('never answers a named seller outside the limit, in the list or the file', async () => {

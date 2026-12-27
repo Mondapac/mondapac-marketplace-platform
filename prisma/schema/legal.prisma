@@ -76,6 +76,31 @@ model LegalSellerAcceptance {
   @@schema("legal")
 }
 
+/// Which version of the Terms of use a customer accepted by signing up or placing an order (lawyer's
+/// answer 24). Append-only: the first one recorded for a version stands, a new version is a new row. Ids
+/// and a hash only. Kept after the account is deleted, when the id no longer names anyone.
+model LegalBuyerTermsAcceptance {
+  id            String   @id @db.Uuid
+  marketId      String   @map("market_id") @db.VarChar(8)
+  tenantId      String   @map("tenant_id")
+  accountId     String   @map("account_id") @db.Uuid
+  /// What they did beside "you agree to the Terms of use": `sign-up` or `order` (CHECK).
+  act           String   @db.VarChar(16)
+  /// The order; set exactly for `order` (CHECK).
+  orderId       String?  @map("order_id") @db.Uuid
+  versionNo     Int      @map("version_no")
+  /// The row of `storefront.page_versions` people read then (never deleted once published).
+  pageVersionId String   @map("page_version_id") @db.Uuid
+  /// `sha256:` over the page's content in canonical JSON.
+  textHash      String   @map("text_hash")
+  acceptedAt    DateTime @map("accepted_at") @db.Timestamptz(6)
+  correlationId String   @map("correlation_id")
+
+  @@unique([marketId, accountId, versionNo])
+  @@map("buyer_terms_acceptances")
+  @@schema("legal")
+}
+
 /// The sellers whose application was purged before it was ever approved (seller sign-up PR 0.6b): the
 /// database deletes an acceptance only for one of them. Insert-only by privilege.
 model LegalPurgedSeller {

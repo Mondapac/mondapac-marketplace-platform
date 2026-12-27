@@ -7,13 +7,11 @@ import type {
 } from './order-views';
 
 // The order document (tax step 4): what the customer, the seller or an admin downloads for a paid
-// order, built only from the values frozen at placement (never a current price or rate). While the
-// Market switch `tax.invoice.enabled` is off it is an order confirmation: no "tax invoice" title
-// and no number. The numbered tax invoice waits for gap-free numbering (AG-11), the price
-// thresholds (AG-6) and the buyer's identity above them (AG-8), and the seller's ABN on the
-// document: adviser items, not built and not guessed here.
+// order, built only from the values frozen at placement (never a current price or rate). It is an
+// order confirmation: no "tax invoice" title and no number. The invoices are documents of their own
+// (invoice.ts).
 
-/** `order-confirmation` only, for now; `tax-invoice` once numbering exists (AG-11). */
+/** The one kind; an invoice is another document (invoice.ts). */
 export type OrderDocumentKind = 'order-confirmation';
 
 export interface OrderDocumentLine {
@@ -55,7 +53,7 @@ export interface OrderDocumentPayment {
 
 export interface OrderDocumentView {
   readonly kind: OrderDocumentKind;
-  /** Always null while the document is an order confirmation. */
+  /** Always null: an order confirmation has no number. */
   readonly documentNumber: null;
   readonly orderId: Id<'Order'>;
   /** The order's reference (`MP-7K3D-9QXA`), or the seller order's on a seller's document. */

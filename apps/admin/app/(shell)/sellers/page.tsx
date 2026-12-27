@@ -13,7 +13,8 @@ import { SETTLEMENT_VIEW_PERMISSION } from '../../../src/commission/types.ts';
 import { ORPHANED_VIEW_PERMISSION } from '../../../src/sellers/orphaned-types.ts';
 import { SELLER_VIEW_PERMISSION } from '../../../src/sellers/health-types.ts';
 import { mapFiltersFromAddress } from '../../../src/sellers/seller-map-filters.ts';
-import { LIST_PERMISSION } from '../../../src/sellers/types.ts';
+import { TAX_VIEW_PERMISSION } from '../../../src/sellers/tax-registration-types.ts';
+import { LIST_PERMISSION, TAX_CHECK_FILTERS } from '../../../src/sellers/types.ts';
 
 /** An activity id or `none`, as the Sellers list filter takes it. */
 const ACTIVITY_PARAM = /^(?:none|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
@@ -32,11 +33,19 @@ export default async function SellersPage({
   readonly searchParams: Promise<Readonly<Record<string, string | readonly string[] | undefined>>>;
 }) {
   const params = await searchParams;
-  const { tab, activity, ownRate } = params;
+  const { tab, activity, ownRate, taxCheck } = params;
   // The Business activities list links here with the activity's id (or `none`).
   const activityId =
     typeof activity === 'string' && ACTIVITY_PARAM.test(activity) ? activity : undefined;
   const requests = tab === REQUESTS_TAB;
+  const gate = await requireSession();
+  const canSeeTaxChecks =
+    gate.kind !== 'unavailable' && gate.session.permissionKeys.includes(TAX_VIEW_PERMISSION);
+  // Inbox › GST checks opens the open tax checks.
+  const openChecks =
+    canSeeTaxChecks && !requests
+      ? TAX_CHECK_FILTERS.find((value) => value === taxCheck)
+      : undefined;
   // The seller map links here with its own filters.
   const filters = requests
     ? {}
@@ -45,8 +54,8 @@ export default async function SellersPage({
         ...(activityId === undefined ? {} : { activityId }),
         // Commission and payouts links here with the sellers that have a rate of their own.
         ...(ownRate === 'true' ? { ownRate } : {}),
+        ...(openChecks === undefined ? {} : { taxCheck: openChecks }),
       };
-  const gate = await requireSession();
   const t = await getTranslations();
   if (gate.kind === 'unavailable') {
     return <LoadError message={t('identity.error.unknown')} retryLabel={t('load.retry')} />;
@@ -65,7 +74,7 @@ export default async function SellersPage({
   return (
     <AdminShell
       session={gate.session}
-      activeId={requests ? 'seller-requests' : 'sellers'}
+      activeId={requests ? 'seller-requests' : openChecks === undefined ? 'sellers' : 'tax-checks'}
       title={title}
     >
       <PageHeader
@@ -88,6 +97,7 @@ export default async function SellersPage({
           {...(Object.keys(filters).length === 0 ? {} : { initialFilters: filters })}
           canUseMap={gate.session.permissionKeys.includes(ORPHANED_VIEW_PERMISSION)}
           canSeeRates={gate.session.permissionKeys.includes(SETTLEMENT_VIEW_PERMISSION)}
+          canSeeTaxChecks={canSeeTaxChecks}
           csrfToken={gate.session.csrfToken}
           zone={localZone(gate.session.timezone, gate.session.marketTimezone)}
           paging={paging}

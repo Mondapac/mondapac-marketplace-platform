@@ -124,7 +124,9 @@ describe('the tax and the commission of a line under the built-in rates', () => 
     ];
     const back = parts.map(({ unitsBefore, units }) => {
       const taxBack = reverseRefundTax({
-        lines: [{ tax: line.tax, quantity: 3, unitsBefore, units }],
+        lines: [
+          { tax: line.tax, quantity: 3, unitsBefore, units, paid: taxInclusive ? amount : null },
+        ],
         charges: [],
       });
       if (!taxBack.ok) throw new Error(taxBack.error.code);

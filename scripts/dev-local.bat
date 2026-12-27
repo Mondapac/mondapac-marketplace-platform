@@ -139,6 +139,10 @@ if "%SEED%"=="1" ( node scripts\demo-seed\claim-vocabulary.mjs || goto :fail )
 echo [4/5] Starting the API and the worker in their own windows
 set "MARKET_CONFIG_DIR=%CD%\.local\markets"
 set "SERVICE_AREA_CONFIG_DIR=%CD%\.local\service-areas"
+rem Seals the keys saved in the admin panel (Settings, Connections; ADR-0080). Made once, never printed.
+node scripts\connection-key.mjs || goto :fail
+set "CONNECTION_KEY_WRAPPER=file"
+set "CONNECTION_KEY_FILE=%CD%\.local\connection-key.txt"
 rem The loader builds the catalog through the admin API; the worker must not seed the starter tree first.
 if "%OPS%"=="1" if "%PILOT%"=="0" set "CATALOG_SEED_JOBS_OFF=catalog.seed-category-tree,catalog.seed-attributes,catalog.seed-cultures"
 rem Type-checking the API takes about 2.7 GB of heap, more than Node's default limit on an 8 GB

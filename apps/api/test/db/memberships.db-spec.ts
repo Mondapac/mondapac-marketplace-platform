@@ -1242,6 +1242,7 @@ describe.each(TEST_MARKETS)('publishing plans in market %s (database)', (code) =
       purchases: new PurchaseLedger(),
       planBuilder: new PrismaPlanBuilderRepository(db.service, ids),
       schedules: new PrismaPlanSchedulesRepository(db.service),
+      notice: { days: () => Promise.resolve(45) },
       review: {
         openReview: () => Promise.resolve(ok(null)),
         closeReview: () => Promise.reject(new Error('not used')),
@@ -1368,10 +1369,13 @@ describe.each(TEST_MARKETS)('publishing plans in market %s (database)', (code) =
       { number: 3, offers: 1 },
     ]);
     const { rows } = await sql.query<{ id: string }>(
-      'SELECT id, state, outcome, published_number FROM memberships.plan_schedules WHERE plan_id = $1',
+      'SELECT id, state, outcome, published_number, notice_days FROM memberships.plan_schedules WHERE plan_id = $1',
       [planId],
     );
-    expect(rows).toMatchObject([{ state: 'closed', outcome: 'returned', published_number: 2 }]);
+    // With the days of notice it was decided with.
+    expect(rows).toMatchObject([
+      { state: 'closed', outcome: 'returned', published_number: 2, notice_days: 45 },
+    ]);
     await expect(
       sql.query(`UPDATE memberships.plan_schedules SET outcome = 'cancelled' WHERE id = $1`, [
         rows[0]!.id,

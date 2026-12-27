@@ -26,6 +26,7 @@ import {
   kindsText,
   type AddressFull,
   type AddressSummary,
+  type AcceptedTerms,
   type ConsentView,
   type PersonalizationView,
   type SessionsView,
@@ -482,6 +483,33 @@ function FullAddress({ address }: { readonly address: AddressFull }) {
   );
 }
 
+/** The Terms of use the buyer accepted (legal). No line when the API is older and does not say. */
+function TermsBlock({
+  terms,
+  zone,
+}: {
+  readonly terms: AcceptedTerms | null | undefined;
+  readonly zone: string;
+}) {
+  const t = useTranslations('customers.security.terms');
+  const locale = useLocale();
+  if (terms === undefined) return null;
+  const values =
+    terms === null
+      ? null
+      : { version: terms.versionNo, time: timeOf(terms.acceptedAt, locale, zone) };
+  return (
+    <div className="flex flex-col gap-2">
+      <h3 className="text-base font-semibold">{t('title')}</h3>
+      <p className="m-0">
+        {values === null || terms === null
+          ? t('none')
+          : t(terms.act === 'order' ? 'order' : 'sign-up', values)}
+      </p>
+    </div>
+  );
+}
+
 /** Marketing consent (legal): the current state per channel. Read only. */
 function ConsentBlock({
   accountId,
@@ -501,52 +529,58 @@ function ConsentBlock({
   );
   if (read.state === 'hidden') return null;
   return (
-    <div className="flex flex-col gap-2">
-      <h3 className="text-base font-semibold">{t('consent.title')}</h3>
-      <ReadBody read={read} retry={retry} label={t('consent.title')}>
-        {(body) =>
-          body.channels.length === 0 ? (
-            <p className="text-fg-muted">{t('consent.empty')}</p>
-          ) : (
-            <ul aria-label={t('consent.title')} className="flex flex-col divide-y divide-line-row">
-              {body.channels.map((state) => (
-                <li
-                  key={state.channel}
-                  className="flex flex-wrap items-center justify-between gap-2 py-2 first:pt-0"
-                >
-                  <span className="flex flex-col">
-                    <span className="font-medium">
-                      {state.channel === 'email' || state.channel === 'push'
-                        ? t(`channel.${state.channel}`)
-                        : state.channel}
-                    </span>
-                    <span className="text-sm text-fg-muted">
-                      {state.changedAt === null
-                        ? t('consent.never')
-                        : t('consent.changed', { time: timeOf(state.changedAt, locale, zone) })}
-                    </span>
-                    {(state.kinds ?? []).length === 0 ? null : (
-                      <span className="text-sm text-fg-muted">
-                        {t('consent.kinds', {
-                          kinds: kindsText(
-                            state.kinds ?? [],
-                            (kind) => t(`email-kind.${kind}`),
-                            locale,
-                          ),
-                        })}
+    <>
+      <div className="flex flex-col gap-2">
+        <h3 className="text-base font-semibold">{t('consent.title')}</h3>
+        <ReadBody read={read} retry={retry} label={t('consent.title')}>
+          {(body) =>
+            body.channels.length === 0 ? (
+              <p className="text-fg-muted">{t('consent.empty')}</p>
+            ) : (
+              <ul
+                aria-label={t('consent.title')}
+                className="flex flex-col divide-y divide-line-row"
+              >
+                {body.channels.map((state) => (
+                  <li
+                    key={state.channel}
+                    className="flex flex-wrap items-center justify-between gap-2 py-2 first:pt-0"
+                  >
+                    <span className="flex flex-col">
+                      <span className="font-medium">
+                        {state.channel === 'email' || state.channel === 'push'
+                          ? t(`channel.${state.channel}`)
+                          : state.channel}
                       </span>
-                    )}
-                  </span>
-                  <Badge tone={state.granted ? 'success' : 'neutral'}>
-                    {state.granted ? t('consent.granted') : t('consent.not-granted')}
-                  </Badge>
-                </li>
-              ))}
-            </ul>
-          )
-        }
-      </ReadBody>
-    </div>
+                      <span className="text-sm text-fg-muted">
+                        {state.changedAt === null
+                          ? t('consent.never')
+                          : t('consent.changed', { time: timeOf(state.changedAt, locale, zone) })}
+                      </span>
+                      {(state.kinds ?? []).length === 0 ? null : (
+                        <span className="text-sm text-fg-muted">
+                          {t('consent.kinds', {
+                            kinds: kindsText(
+                              state.kinds ?? [],
+                              (kind) => t(`email-kind.${kind}`),
+                              locale,
+                            ),
+                          })}
+                        </span>
+                      )}
+                    </span>
+                    <Badge tone={state.granted ? 'success' : 'neutral'}>
+                      {state.granted ? t('consent.granted') : t('consent.not-granted')}
+                    </Badge>
+                  </li>
+                ))}
+              </ul>
+            )
+          }
+        </ReadBody>
+      </div>
+      {read.state === 'ready' ? <TermsBlock terms={read.body.terms} zone={zone} /> : null}
+    </>
   );
 }
 

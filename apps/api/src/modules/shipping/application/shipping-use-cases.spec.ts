@@ -1,4 +1,5 @@
 import { err, ok } from '@mondapac/shared-kernel';
+import { deliveryLimitsOf } from '../../../../test/support/dated-limits-fake';
 import { FixedClock, testCallContext, testMarketContext } from '@mondapac/shared-kernel/testing';
 import { Temporal } from '@mondapac/shared-kernel';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
@@ -112,11 +113,11 @@ describe.each([['AU'], ['ZZ']] as const)('shipping delivery area in market %s', 
     );
   });
 
-  it('reads the fallback cap and the quote bounds from the Market shipping settings', () => {
-    const policy = new ConfigShippingPolicy(markets, new FixedServiceAreaReader(areas));
+  it('reads the fallback cap and the quote bounds from the Market shipping settings', async () => {
+    const limits = await deliveryLimitsOf(markets).inForce(market);
     // AU absorbs up to A$10.00 of a dearer fallback fleet, the ZZ fixture up to 500 yen.
-    expect(policy.fleetFallbackCapMinor(market)).toBe(code === 'AU' ? 1000 : 500);
-    const bounds = policy.quoteBounds(market);
+    expect(limits.fallbackCapMinor).toBe(code === 'AU' ? 1000 : 500);
+    const bounds = limits.quoteBounds;
     if (code === 'ZZ') expect(bounds).toEqual({ minMinor: 300, maxMinor: 20000 });
     else expect(bounds === null || bounds.minMinor < bounds.maxMinor).toBe(true);
   });

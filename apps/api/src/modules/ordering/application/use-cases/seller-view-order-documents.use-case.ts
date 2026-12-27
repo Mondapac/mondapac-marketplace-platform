@@ -23,8 +23,8 @@ type Input = { readonly sellerOrderIds: unknown };
 
 /**
  * The documents of several of the seller's own paid orders at once, for printing packing slips
- * from a selection. Every id goes through the single-order read, so ownership and the numbering
- * switch are that read's; this adds only the cap and the per-id outcome.
+ * from a selection. Every id goes through the single-order read, so ownership is that
+ * read's; this adds only the cap and the per-id outcome.
  */
 export class SellerViewOrderDocuments extends UseCase<
   Input,
@@ -80,7 +80,7 @@ export class SellerViewOrderDocuments extends UseCase<
       ) {
         unavailable.push(id);
       } else {
-        // A malformed id, a refusal or the numbering switch ends the whole request.
+        // A malformed id or a refusal ends the whole request.
         return read.error.code === 'validation.failed'
           ? err({
               code: 'validation.failed',

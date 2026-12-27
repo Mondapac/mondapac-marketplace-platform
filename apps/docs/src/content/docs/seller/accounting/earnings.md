@@ -4,6 +4,7 @@ description: Follow your money from the sale to the payout.
 reviewed: 2026-12-27
 covers:
   - seller:/earnings
+  - seller:/earnings/payouts/[payoutId]
 sources:
   - apps/seller/messages/en.json#earnings
   - apps/seller/messages/en.json#payouts
@@ -36,6 +37,21 @@ A large payout can come in several transfers, one after the other, with your old
 - <i class="i-list-checks"></i> **Payout history:** what was sent and when.
 - <i class="i-receipt"></i> **Ledger:** every single movement, the newest first.
 
+## See which orders are in a payout
+
+Under **Payout history**, select the day of a payout. Its page shows the status, what you earned, what was kept against what you owed, and the amount that was sent. Below it is every order in the payout:
+
+| Column                          | What it is                                                                       |
+| ------------------------------- | -------------------------------------------------------------------------------- |
+| **Sales** and **Delivery**      | The goods, and the delivery fee when it is yours                                 |
+| **Commission** and its **rate** | What Mondapac kept, at the rate of the day the customer paid. A later change of your rate does not change it |
+| **Refunds**                     | What went back to the customer before this payout, less the commission returned  |
+| **Net**                         | What the order added to the payout                                               |
+
+**With other lines** shows the orders that also have a dispute, cashback you gave or tax on the commission. A refund made after the payout is not on this page: it is taken from a later payout.
+
+Select **Download statement** for one file with every order, the totals and the amount sent. It is a list for your own books, not a tax invoice.
+
 ## Read the ledger
 
 | Kind                                    | What it is                                                              | Your balance |
@@ -65,7 +81,7 @@ The same is true for your payouts: the payout days and time, the smallest payout
 
 ## Give the numbers to your accountant
 
-Under **Payout history**, tick the payouts, or none for the whole list, then select **Bulk action** and **Export…**. Or invite your accountant to your team with the role **Bookkeeper**. See [Team and roles](/seller/settings/team/).
+Under **Payout history**, tick the payouts, or none for the whole list, then select **Bulk action** and **Export…**. For one payout with all its orders, open it and select **Download statement**. Or invite your accountant to your team with the role **Bookkeeper**. See [Team and roles](/seller/settings/team/).
 
 ## Example: one order of $100
 
@@ -77,7 +93,15 @@ Under **Payout history**, tick the payouts, or none for the whole list, then sel
 
 One jar in the order arrived broken, and Mondapac refunds the customer $20.00. The ledger adds a refund of − $20.00 and gives back the commission on it, $2.00. You keep $72.00.
 
-Your own commission is on the page of each offer. If tax is added to the commission, the ledger shows it as its own line, **Tax on commission**. After an order is ready you cannot refund it yourself: contact Mondapac.
+Your own commission is on the page of each offer. See the next part for GST on it. After an order is ready you cannot refund it yourself: contact Mondapac.
+
+## GST on the commission
+
+This is off by default. It starts on the day Mondapac is registered for GST, and only for orders placed from then on.
+
+GST is then added to the commission, also when your store is not registered for GST. With 15% commission on a sale of $100.00 before GST, the commission is $15.00 and the GST on it is $1.50, so $16.50 is taken. The ledger shows two lines, **Commission** and **GST on commission**. When a customer is refunded, you get back both: **Commission returned** and **GST on commission returned**.
+
+You see it before you sell, too: in **What you receive** on the page of an offer, and in the sample sales of your discounts and of Mondapac's campaigns, as two lines, for example **Commission (15%)** and **GST on commission (10%)**.
 
 ## If something goes wrong
 
@@ -88,4 +112,5 @@ Your own commission is on the page of each offer. If tax is added to the commiss
 | "Your payout is waiting for a check by Mondapac."                   | We check the first payout of every store, and large payouts | Wait. We contact you if we need something                                   |
 | "You changed your bank account recently."                           | Payouts wait for a time after a change, to protect you | Wait until the day shown. If you did not change it, contact Mondapac at once     |
 | "The store owner needs two-step sign-in on before payouts can be sent." | The owner's account is not protected yet         | The owner turns it on under [Security](/seller/settings/profile-and-security/)     |
+| "We are checking your business number again before we send your payout." | We have no recent answer from the business register that your ABN is active. This check is off by default: see [Payout account](/seller/accounting/payout-account/) | Check that your ABN is active in the business register. If this takes more than a few days, contact Mondapac |
 | A payout with the status **Failed**                                 | The bank did not accept it                           | We contact you. Check your bank account on Stripe                                  |

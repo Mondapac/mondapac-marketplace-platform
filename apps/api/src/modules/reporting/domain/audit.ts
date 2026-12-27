@@ -1,6 +1,7 @@
 import { auditField, defineAuditAction } from '@mondapac/shared-kernel';
 import { DELIVERY_BREAKDOWNS } from './delivery-report-export';
 import type { PeriodId } from './period';
+import type { TaxPeriodId } from './tax-period';
 
 // The audited actions of reporting (dashboards v2, PR 5), registered at boot with
 // `registerAuditActions('reporting', REPORTING_AUDIT_ACTIONS)`: each export. A row names the
@@ -77,6 +78,44 @@ export const DeliveriesExported = defineAuditAction({
   },
 });
 
+/** The periods of the tax report, as an audit row names them. */
+export const TAX_AUDIT_PERIOD = {
+  quarter: 'quarter-to-date',
+  'last-quarter': 'last-quarter',
+  month: 'month-to-date',
+  'last-month': 'last-month',
+  custom: 'custom',
+} as const satisfies Record<TaxPeriodId | 'custom', string>;
+
+const TAX_RANGE = {
+  ...RANGE,
+  period: auditField.enumOf([
+    'quarter-to-date',
+    'last-quarter',
+    'month-to-date',
+    'last-month',
+    'custom',
+  ] as const),
+};
+
+/** An admin downloaded Mondapac's own tax for a range. */
+export const OwnTaxReportExported = defineAuditAction({
+  action: 'reporting.own-tax-report.exported',
+  targetType: MARKETPLACE_REPORT_TARGET,
+  targetId: auditField.enumOf(['own-tax'] as const),
+  actors: ['authenticated'],
+  after: TAX_RANGE,
+});
+
+/** An admin downloaded the sellers' tax for a range: the rows chosen by hand, or by the filter. */
+export const SellerTaxReportExported = defineAuditAction({
+  action: 'reporting.seller-tax-report.exported',
+  targetType: MARKETPLACE_REPORT_TARGET,
+  targetId: auditField.enumOf(['seller-tax'] as const),
+  actors: ['authenticated'],
+  after: { ...TAX_RANGE, selection: auditField.enumOf(['chosen-rows', 'filter'] as const) },
+});
+
 /** A seller's team member (or an admin in Login as Seller) downloaded the shop's daily figures. */
 export const SellerDailyExported = defineAuditAction({
   action: 'reporting.seller-daily.exported',
@@ -109,6 +148,8 @@ export const REPORTING_AUDIT_ACTIONS = [
   DeliveriesExported,
   DeliveryReportExported,
   MarketplaceDailyExported,
+  OwnTaxReportExported,
   SellerDailyExported,
   SellerMonthlyGoalChanged,
+  SellerTaxReportExported,
 ] as const;

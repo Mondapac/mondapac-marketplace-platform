@@ -60,6 +60,7 @@ const LASTING_REASONS: readonly BlockReason[] = [
   'cooling-off',
   'payouts-paused',
   'second-factor-required',
+  'business-id-recheck',
 ];
 
 /** When the next payout is looked at, and its terms; null: no usable schedule or terms. */
@@ -212,6 +213,17 @@ export const ownView = (payout: Payout): OwnPayoutView => ({
     payout.state === 'not-sent' && payout.outcomeCode !== null && !leavesSlotOpen(payout)
       ? blockReasonOfRefusal(payout.outcomeCode)
       : null,
+});
+
+/** One payout for the page its orders are on. */
+export interface OwnPayoutDetailView extends OwnPayoutView {
+  /** The seller orders in it. */
+  readonly orderCount: number;
+}
+
+export const ownDetailView = (payout: Payout, orderCount: number): OwnPayoutDetailView => ({
+  ...ownView(payout),
+  orderCount,
 });
 
 // ---------------------------------------------------------------------------------------------

@@ -1,6 +1,6 @@
 ---
 title: See what waits in accounting
-description: The numbers beside Payouts, Disputes, Money checks and Store credit in the menu, and the links that open the right list.
+description: The numbers beside Payouts, Held money, Disputes, Money checks and Store credit in the menu, and the links that open the right list.
 reviewed: 2026-12-27
 sources:
   - apps/admin/messages/en.json#inbox-badges
@@ -19,6 +19,7 @@ You do not have to open each accounting page to know whether there is work. The 
 | Page | What the number counts | Red when |
 | --- | --- | --- |
 | **Payouts** | Payouts that wait for approval | One has waited longer than the limit of the work queue |
+| **Held money** | Active holds. A blocked seller is not counted | One is older than the limit of the work queue |
 | **Disputes** | Disputes with a reply due within 24 hours, and those past their deadline | A deadline has passed |
 | **Money checks** | Differences that nobody has closed yet, see [Check that the money agrees](/admin/accounting/money-checks/) | One has waited longer than the limit of the work queue |
 | **Store credit** | Credit requests that wait for a second admin | One has waited longer than the limit of the work queue |
@@ -33,6 +34,7 @@ The rows of **Work queue** open the list with the same cases they count:
 
 - **Disputes with a reply due within 24 hours** opens **Disputes** on **Needs response** with the filter for the deadline on. Remove the filter to see every dispute that needs a reply.
 - **Seller accounts restricted** opens **Seller accounts** on **Restricted**.
+- **Active payout holds** opens **Held money** on **Held**.
 - **Payouts waiting for approval** opens **Payouts** on **Awaiting approval**.
 
 ## Open a dispute in Stripe

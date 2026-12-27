@@ -15,6 +15,8 @@ import {
   InMemoryPersonalizationSettings,
 } from '../src/modules/engagement/application/testing/in-memory-engagement';
 import { MARKETING_CONSENT_REPOSITORY } from '../src/modules/legal/application/ports/marketing-consent.repository';
+import { BUYER_TERMS_REPOSITORY } from '../src/modules/legal/application/ports/buyer-terms.repository';
+import { InMemoryBuyerTerms } from '../src/modules/legal/application/testing/in-memory-buyer-terms';
 import { InMemoryMarketingConsents } from '../src/modules/legal/application/testing/in-memory-marketing-consents';
 import { CONVERSATION_REPOSITORY } from '../src/modules/assistant/application/ports/conversation.repository';
 import { MemoryConversations } from '../src/modules/assistant/application/testing/assistant-fakes';
@@ -29,7 +31,9 @@ import { openSession } from '../src/modules/identity/domain/session';
 import { RandomSessionTokens } from '../src/modules/identity/infrastructure/sessions/random-session-tokens';
 import { csrfTokenFor } from '../src/platform/call-context/csrf';
 import { CLOCK } from '../src/platform/clock/clock.module';
+import { RETENTION_PERIODS } from '../src/platform/retention/retention-periods';
 import { PLATFORM_TENANT_ID } from '../src/platform/market-context/tenant';
+import { FakeRetentionPeriods } from './support/fake-retention-periods';
 import { fakeHashOf, IdentityFakes } from './support/identity-fakes';
 import { createTestApp } from './support/test-app';
 import { panelHeaders, TEST_MARKETS } from './support/test-config';
@@ -241,6 +245,8 @@ describe.each(TEST_MARKETS)('customer page activity sections over HTTP in market
           .useValue(list)
           .overrideProvider(CUSTOMER_TIMELINE_REPOSITORY)
           .useValue(timeline)
+          .overrideProvider(RETENTION_PERIODS)
+          .useValue(new FakeRetentionPeriods())
           .overrideProvider(CART_REPOSITORY)
           .useValue(carts)
           .overrideProvider(SAVED_ITEM_REPOSITORY)
@@ -253,6 +259,8 @@ describe.each(TEST_MARKETS)('customer page activity sections over HTTP in market
           .useValue(settings)
           .overrideProvider(MARKETING_CONSENT_REPOSITORY)
           .useValue(consents)
+          .overrideProvider(BUYER_TERMS_REPOSITORY)
+          .useValue(new InMemoryBuyerTerms())
           .overrideProvider(CONVERSATION_REPOSITORY)
           .useValue(conversations),
     }));

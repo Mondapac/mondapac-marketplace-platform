@@ -12,7 +12,7 @@ import { StoreSettingsRead } from '../../src/modules/sellers/application/use-cas
 import { StoreSettingsSaveHandledAllergens } from '../../src/modules/sellers/application/use-cases/store-settings-save-handled-allergens.use-case';
 import { SellerFile } from '../../src/modules/sellers/domain/seller-file';
 import { HmacRateCounterKeys } from '../../src/modules/sellers/infrastructure/hmac-rate-counter-keys';
-import { MarketConfigMinimumOrderPolicy } from '../../src/modules/sellers/infrastructure/market-config-minimum-order-policy';
+import { minimumOrderPolicyOf } from '../support/dated-limits-fake';
 import { PrismaSellerFileRepository } from '../../src/modules/sellers/infrastructure/prisma-seller-file.repository';
 import { PrismaStoreProfileRepository } from '../../src/modules/sellers/infrastructure/prisma-store-profile.repository';
 import { createUseCaseGate } from '../../src/platform/authz/use-case-gate';
@@ -36,7 +36,7 @@ import { ownerTestDatabaseUrl, testDatabaseUrl } from './test-database';
 
 const T0 = Temporal.Instant.from('2026-10-15T01:00:00Z');
 const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
-const policy = new MarketConfigMinimumOrderPolicy(markets);
+const policy = minimumOrderPolicyOf(markets);
 const ACCOUNT = '01928a3c-0000-7000-8000-0000000000a1' as Id<'Account'>;
 
 beforeAll(() => {

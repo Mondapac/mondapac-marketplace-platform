@@ -40,6 +40,7 @@ import { PlaceSellerSuspendedHold } from './use-cases/place-seller-suspended-hol
 import { RecordSellerOrderDelivered } from './use-cases/record-seller-order-delivered.use-case';
 import { ReleasePayoutHold } from './use-cases/release-payout-hold.use-case';
 import { FakeTaxTopics } from '../../../../test/support/fake-tax-topics';
+import { FakeCommissionTax } from '../../../../test/support/fake-commission-tax';
 
 // Package 6b on both Market fixtures (AU: AUD, hold 7/14 days; ZZ: JPY, hold 10/21 days): the holds an
 // admin places and releases, the system hold from identity's suspension event, and the eligibility anchor.
@@ -117,6 +118,7 @@ describe.each([['AU'], ['ZZ']] as const)('payout terms and holds in market %s', 
       unitOfWork: new FakeUnitOfWork(),
       ledger: ledgerOf(new Map([[SELLER_ORDER, SELLER_A]])),
       policy: new ConfigCommissionPolicy(markets, new FakeTaxTopics()),
+      commissionTax: new FakeCommissionTax(),
       marketCommission: new MarketCommissionReader(
         new ConfigCommissionPolicy(markets, new FakeTaxTopics()),
         new MemoryMarketCommission(),

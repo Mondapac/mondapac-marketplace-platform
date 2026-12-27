@@ -19,6 +19,12 @@ const none = {
   uncertain: 0,
 };
 const never = { isOn: false, version: 0, lastChanged: null, counts: none };
+const unset = { version: 0, reason: null, lastChanged: null };
+const TIMES = {
+  welcome: { startHours: 1, stopHours: null, minHours: 1, maxHours: 72, ...unset },
+  'coupon-ending': { startHours: 72, stopHours: 12, minHours: 6, maxHours: 168, ...unset },
+  'win-back': { startHours: 1440, stopHours: null, minHours: 720, maxHours: 4320, ...unset },
+};
 const by = (byDisplayName: string, hours: number) => ({
   at: new Date(Date.now() - hours * 3_600_000).toISOString(),
   byDisplayName,
@@ -30,13 +36,18 @@ const PAGE: AutomaticEmails = {
   holdOutBps: 500,
   days: 30,
   messages: off
-    ? (['welcome', 'coupon-ending', 'win-back'] as const).map((message) => ({ message, ...never }))
+    ? (['welcome', 'coupon-ending', 'win-back'] as const).map((message) => ({
+        message,
+        times: TIMES[message],
+        ...never,
+      }))
     : [
         {
           message: 'welcome',
           isOn: false,
           version: 2,
           lastChanged: by('Maryam Hosseini', 3),
+          times: TIMES.welcome,
           counts: { ...none, sent: 412, heldOut: 21, weeklyLimit: 6 },
         },
         {
@@ -44,9 +55,20 @@ const PAGE: AutomaticEmails = {
           isOn: true,
           version: 1,
           lastChanged: by('Ali Rezaei', 24 * 9),
+          times: TIMES['coupon-ending'],
           counts: { ...none, sent: 1240, heldOut: 61, noConsent: 3, failed: 4, uncertain: 2 },
         },
-        { message: 'win-back', ...never },
+        {
+          message: 'win-back',
+          times: {
+            ...TIMES['win-back'],
+            startHours: 2160,
+            version: 1,
+            reason: 'Most customers order again within two months',
+            lastChanged: by('Maryam Hosseini', 30),
+          },
+          ...never,
+        },
       ],
 };
 globalThis.fetch = (_input: RequestInfo | URL, init?: RequestInit) =>

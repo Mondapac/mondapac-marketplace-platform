@@ -11,7 +11,16 @@ import { PreviewSellerSetting } from '../src/modules/commission-payouts/applicat
 import { ListSellerPayoutHolds } from '../src/modules/commission-payouts/application/use-cases/list-seller-payout-holds.use-case';
 import { ApprovePayout } from '../src/modules/commission-payouts/application/use-cases/approve-payout.use-case';
 import { ListOwnPayoutHolds } from '../src/modules/commission-payouts/application/use-cases/list-own-payout-holds.use-case';
+import { ExportHeldMoney } from '../src/modules/commission-payouts/application/use-cases/export-held-money.use-case';
+import { ListHeldMoney } from '../src/modules/commission-payouts/application/use-cases/list-held-money.use-case';
 import { ExportOwnPayouts } from '../src/modules/commission-payouts/application/use-cases/export-own-payouts.use-case';
+import { ListPayoutOrders } from '../src/modules/commission-payouts/application/use-cases/list-payout-orders.use-case';
+import { ExportPayoutOrders } from '../src/modules/commission-payouts/application/use-cases/export-payout-orders.use-case';
+import { ExportPayoutStatement } from '../src/modules/commission-payouts/application/use-cases/export-payout-statement.use-case';
+import { ViewOwnPayout } from '../src/modules/commission-payouts/application/use-cases/view-own-payout.use-case';
+import { ListOwnPayoutOrders } from '../src/modules/commission-payouts/application/use-cases/list-own-payout-orders.use-case';
+import { ExportOwnPayoutOrders } from '../src/modules/commission-payouts/application/use-cases/export-own-payout-orders.use-case';
+import { ExportOwnPayoutStatement } from '../src/modules/commission-payouts/application/use-cases/export-own-payout-statement.use-case';
 import { ListOwnPayouts } from '../src/modules/commission-payouts/application/use-cases/list-own-payouts.use-case';
 import { ListPayouts } from '../src/modules/commission-payouts/application/use-cases/list-payouts.use-case';
 import { ExportPayouts } from '../src/modules/commission-payouts/application/use-cases/export-payouts.use-case';
@@ -45,6 +54,8 @@ import { ViewMarketCommission } from '../src/modules/commission-payouts/applicat
 import { ViewCommissionRate } from '../src/modules/commission-payouts/application/use-cases/view-commission-rate.use-case';
 import { ViewOwnExclusiveCommission } from '../src/modules/commission-payouts/application/use-cases/view-own-exclusive-commission.use-case';
 import { ViewOwnLedger } from '../src/modules/commission-payouts/application/use-cases/view-own-ledger.use-case';
+import { ViewMarketLedger } from '../src/modules/commission-payouts/application/use-cases/view-market-ledger.use-case';
+import { ExportMarketLedger } from '../src/modules/commission-payouts/application/use-cases/export-market-ledger.use-case';
 import { ViewSellerLedger } from '../src/modules/commission-payouts/application/use-cases/view-seller-ledger.use-case';
 import { ExportSellerLedger } from '../src/modules/commission-payouts/application/use-cases/export-seller-ledger.use-case';
 import { ExportSellerPayoutHolds } from '../src/modules/commission-payouts/application/use-cases/export-seller-payout-holds.use-case';
@@ -94,6 +105,8 @@ const ledger = (currency: string) => ({
     sellerCashback: 0n,
     commissionTax: 0n,
     refundedCommissionTax: 0n,
+    sellerPoints: 0n,
+    sellerPointsTax: 0n,
     balance: 1434n,
   },
   entries: [
@@ -131,6 +144,7 @@ it('maps every refusal code of the commission-payouts routes to its exact status
     'commission-payouts.seller-order-not-found': 404,
     'commission-payouts.hold-not-found': 404,
     'commission-payouts.ledger-entry-not-found': 404,
+    'commission-payouts.held-money-row-not-found': 404,
     'commission-payouts.hold-already-released': 409,
     'commission-payouts.dispute-not-found': 404,
     'commission-payouts.dispute.not-decidable': 409,
@@ -145,6 +159,7 @@ it('maps every refusal code of the commission-payouts routes to its exact status
     'commission-payouts.seller-setting-started': 409,
     'commission-payouts.market-change-pending': 409,
     'commission-payouts.payout-not-found': 404,
+    'commission-payouts.payout-order-not-found': 404,
     'commission-payouts.payout.not-awaiting-approval': 409,
     'commission-payouts.payout.amount-changed': 409,
     'commission-payouts.payout.above-limit-reason-required': 409,
@@ -157,6 +172,15 @@ it('maps every refusal code of the commission-payouts routes to its exact status
     'second-factor.required': 403,
     'second-factor.enrolment-required': 403,
   });
+});
+
+it('asks an admin for the ledger key too before it shows what each order gave a payout', () => {
+  for (const useCase of [ListPayoutOrders, ExportPayoutOrders, ExportPayoutStatement]) {
+    expect(useCase.access.rule).toEqual({
+      kind: 'permissions',
+      allOf: ['commission-payouts.payout.view', 'commission-payouts.settlement.view'],
+    });
+  }
 });
 
 it('declares the payout terms view as unprotected and every change (the commission rate included) as protected, each with an admin step-up action', () => {
@@ -295,6 +319,10 @@ describe.each(TEST_MARKETS)('commission and ledger over HTTP in market %s', (cod
           .useValue(stub('schedule-rate'))
           .overrideProvider(CancelSellerRate)
           .useValue(stub('cancel-rate'))
+          .overrideProvider(ViewMarketLedger)
+          .useValue(stub('market-ledger'))
+          .overrideProvider(ExportMarketLedger)
+          .useValue(stub('export-market-ledger'))
           .overrideProvider(ViewSellerLedger)
           .useValue(stub('seller-ledger'))
           .overrideProvider(ViewOwnLedger)
@@ -343,8 +371,26 @@ describe.each(TEST_MARKETS)('commission and ledger over HTTP in market %s', (cod
           .useValue(stub('own-payouts'))
           .overrideProvider(ExportOwnPayouts)
           .useValue(stub('export-own-payouts'))
+          .overrideProvider(ListPayoutOrders)
+          .useValue(stub('payout-orders'))
+          .overrideProvider(ExportPayoutOrders)
+          .useValue(stub('export-payout-orders'))
+          .overrideProvider(ExportPayoutStatement)
+          .useValue(stub('payout-statement'))
+          .overrideProvider(ViewOwnPayout)
+          .useValue(stub('own-payout'))
+          .overrideProvider(ListOwnPayoutOrders)
+          .useValue(stub('own-payout-orders'))
+          .overrideProvider(ExportOwnPayoutOrders)
+          .useValue(stub('export-own-payout-orders'))
+          .overrideProvider(ExportOwnPayoutStatement)
+          .useValue(stub('own-payout-statement'))
           .overrideProvider(ListOwnPayoutHolds)
-          .useValue(stub('own-payout-holds')),
+          .useValue(stub('own-payout-holds'))
+          .overrideProvider(ListHeldMoney)
+          .useValue(stub('held-money'))
+          .overrideProvider(ExportHeldMoney)
+          .useValue(stub('export-held-money')),
     }));
     await app.get(SeedRoles).execute(testCallContext(marketOf(), 'system', 'cp-seed-0001'), {});
     const ownerRole = [...fakes.roles.values()].find(
@@ -683,6 +729,8 @@ describe.each(TEST_MARKETS)('commission and ledger over HTTP in market %s', (cod
         sellerCashback: '0',
         commissionTax: '0',
         refundedCommissionTax: '0',
+        sellerPoints: '0',
+        sellerPointsTax: '0',
         balance: '1434',
       },
       entries: [
@@ -822,6 +870,242 @@ describe.each(TEST_MARKETS)('commission and ledger over HTTP in market %s', (cod
       { name: 'export-seller-ledger', input: { kind: 'sale', format: 'csv', sellerId: SELLER } },
       { name: 'export-seller-holds', input: { sellerId: SELLER } },
       { name: 'export-seller-ledger', input: { ids: 'x', sellerId: SELLER } },
+    ]);
+  });
+
+  it('serves the Market-wide ledger and its export, never cached', async () => {
+    await boot();
+    const session = admin();
+    const LEDGER = '/commission-payouts/admin/ledger';
+    const view = {
+      entryId: id<'LedgerEntry'>(0xd001),
+      sellerId: SELLER,
+      storeName: 'Halal Corner',
+      orderId: id<'Order'>(0xc021),
+      orderReference: 'MP-7K3D-9QXA',
+      sellerOrderId: id<'SellerOrder'>(0xc020),
+      sellerOrderReference: null,
+      orderLineId: null,
+      kind: 'kind-of-later',
+      direction: null,
+      amount: 1200n,
+      currency,
+      rateBps: 1500,
+      baseAmount: 8000n,
+      rewardAmount: null,
+      sourceId: null,
+      occurredAt: START,
+      recordedAt: START,
+    };
+    next = ok({ entries: [view], nextCursor: null, total: 1, page: 1, pageSize: 25 });
+    const list = await call('get', 'admin', `${LEDGER}?sellerId=${SELLER}&page=1`, session);
+    expect(list.status).toBe(200);
+    expect(list.headers['cache-control']).toBe('no-store');
+    expect(list.body).toEqual({
+      entries: [
+        {
+          ...view,
+          amount: '1200',
+          baseAmount: '8000',
+          occurredAt: START.toString(),
+          recordedAt: START.toString(),
+        },
+      ],
+      nextCursor: null,
+      total: 1,
+      page: 1,
+      pageSize: 25,
+    });
+    next = err({ code: 'validation.failed', fields: [{ path: 'kind', code: 'needs-bound' }] });
+    expect((await call('get', 'admin', `${LEDGER}?kind=sale`, session)).status).toBe(400);
+    next = err({ code: 'commission-payouts.search-unavailable' });
+    expect((await call('get', 'admin', `${LEDGER}?q=x`, session)).status).toBe(503);
+    next = err({ code: 'commission-payouts.ledger-entry-not-found' });
+    expect((await call('get', 'admin', `${LEDGER}/export?ids=x`, session)).status).toBe(404);
+    next = err({ code: 'batch.too-large', max: 10_000 });
+    expect((await call('get', 'admin', `${LEDGER}/export`, session)).status).toBe(413);
+    expect(calls).toEqual([
+      { name: 'market-ledger', input: { sellerId: SELLER, page: 1 } },
+      { name: 'market-ledger', input: { kind: 'sale' } },
+      { name: 'market-ledger', input: { q: 'x' } },
+      { name: 'export-market-ledger', input: { ids: 'x' } },
+      { name: 'export-market-ledger', input: {} },
+    ]);
+  });
+
+  it('serves the orders of one payout and its statement to an admin and to the seller', async () => {
+    await boot();
+    const PAYOUT = id<'Payout'>(0xa601);
+    const PART = id<'SellerOrder'>(0xa602);
+    const file = {
+      filename: 'payout-statement-0000a601-2026-11-03.csv',
+      contentType: 'text/csv; charset=utf-8',
+      chunks: ['\uFEFFPayout statement\r\n'],
+    };
+    const sums = {
+      sales: 16500n,
+      delivery: 1000n,
+      commission: -2250n,
+      refunds: -2250n,
+      other: 0n,
+      net: 13000n,
+    };
+    const page = {
+      currency,
+      items: [
+        {
+          sellerOrderId: PART,
+          orderId: id<'Order'>(0xa603),
+          reference: 'MP-7K3D-9QXA-1',
+          paidAt: START,
+          net: 13000n,
+          sums,
+          rate: { minBps: 1000, maxBps: 1500 },
+          actions: ['open-order'],
+        },
+        {
+          sellerOrderId: id<'SellerOrder'>(0xa604),
+          orderId: null,
+          reference: null,
+          paidAt: START,
+          net: 1n,
+          sums: null,
+          rate: null,
+          actions: [],
+        },
+      ],
+      totals: { ...sums, net: 13001n, withoutParts: 1 },
+      netted: 1n,
+      transfer: 13000n,
+      counts: { all: 2, refunded: 1, other: 0 },
+      wholeCounts: { all: 2, refunded: 1, other: 0 },
+      total: 2,
+      page: 1,
+      pageSize: 25,
+      paging: 'pages',
+      hasNext: false,
+    };
+    for (const [panel, session, prefix] of [
+      ['admin', admin(), ''],
+      ['seller', seller(), 'own-'],
+    ] as const) {
+      calls.length = 0;
+      const base = `/commission-payouts/${panel}/payouts/${PAYOUT}`;
+      next = ok(page);
+      const listed = await call('get', panel, `${base}/orders?view=refunded&page=2`, session);
+      expect(listed.status).toBe(200);
+      expect(listed.headers['cache-control']).toBe('no-store');
+      expect(listed.body).toMatchObject({
+        items: [
+          {
+            reference: 'MP-7K3D-9QXA-1',
+            net: '13000',
+            parts: { sales: '16500', commission: '-2250' },
+            commissionRate: { minBps: 1000, maxBps: 1500 },
+          },
+          { reference: null, parts: null, commissionRate: null },
+        ],
+        totals: { net: '13001', withoutParts: 1 },
+        netted: '1',
+        transfer: '13000',
+      });
+      next = ok(file);
+      expect((await call('get', panel, `${base}/orders/export?ids=${PART}`, session)).status).toBe(
+        200,
+      );
+      const statement = await call('get', panel, `${base}/statement?format=csv`, session);
+      expect(statement.headers['content-disposition']).toContain(file.filename);
+      next = err({ code: 'commission-payouts.payout-not-found' });
+      expect((await call('get', panel, `${base}/orders`, session)).status).toBe(404);
+      expect(calls).toEqual([
+        { name: `${prefix}payout-orders`, input: { view: 'refunded', page: 2, payoutId: PAYOUT } },
+        { name: `export-${prefix}payout-orders`, input: { ids: PART, payoutId: PAYOUT } },
+        { name: `${prefix}payout-statement`, input: { format: 'csv', payoutId: PAYOUT } },
+        { name: `${prefix}payout-orders`, input: { payoutId: PAYOUT } },
+      ]);
+    }
+    // The routes beside it keep their names: neither is read as a payout id.
+    calls.length = 0;
+    next = err({ code: 'access.denied' });
+    await call('get', 'seller', '/commission-payouts/seller/payouts/next', seller());
+    await call('get', 'seller', '/commission-payouts/seller/payouts/export', seller());
+    await call('get', 'seller', `/commission-payouts/seller/payouts/${PAYOUT}`, seller());
+    expect(calls.map((made) => made.name)).toEqual([
+      'next-payout',
+      'export-own-payouts',
+      'own-payout',
+    ]);
+  });
+
+  it('answers the held money list and its export', async () => {
+    await boot();
+    const session = admin();
+    const HELD = '/commission-payouts/admin/held-money';
+    next = ok({
+      items: [
+        {
+          key: `seller:${SELLER}`,
+          kind: 'blocked',
+          sellerId: SELLER,
+          storeName: null,
+          reason: 'below-minimum',
+          scope: 'seller',
+          origin: null,
+          order: null,
+          disputeId: null,
+          since: START,
+          amount: { amountMinor: 1234n, currency },
+          alsoStopped: false,
+          minimum: { amountMinor: 5000n, currency },
+          account: null,
+          actions: [],
+        },
+      ],
+      counts: { all: 1, held: 0, blocked: 1, 'over-14-days': 0 },
+      totalAmount: { amountMinor: 1234n, currency },
+      total: 1,
+      page: 1,
+      pageSize: 25,
+      paging: 'pages',
+      hasNext: false,
+      searchCapped: false,
+      capped: false,
+      asOf: START,
+    });
+    const page = await call('get', 'admin', `${HELD}?view=blocked&page=1&minAmount=5`, session);
+    expect(page.status).toBe(200);
+    expect(page.headers['cache-control']).toBe('no-store');
+    expect(page.body).toMatchObject({
+      items: [
+        {
+          key: `seller:${SELLER}`,
+          reason: 'below-minimum',
+          since: START.toString(),
+          amount: { amountMinor: '1234', currency },
+          minimum: { amountMinor: '5000', currency },
+        },
+      ],
+      counts: { blocked: 1, 'over-14-days': 0 },
+      totalAmount: { amountMinor: '1234', currency },
+    });
+    next = err({ code: 'commission-payouts.search-unavailable' });
+    expect((await call('get', 'admin', HELD, session)).status).toBe(503);
+    next = err({ code: 'commission-payouts.held-money-row-not-found' });
+    expect((await call('get', 'admin', `${HELD}/export?ids=x`, session)).status).toBe(404);
+    next = ok({
+      filename: 'held-money-2026-11-02.csv',
+      contentType: 'text/csv; charset=utf-8',
+      chunks: ['row'],
+    });
+    const file = await call('get', 'admin', `${HELD}/export?format=csv`, session);
+    expect(file.headers['content-disposition']).toBe(
+      'attachment; filename="held-money-2026-11-02.csv"',
+    );
+    expect(calls).toEqual([
+      { name: 'held-money', input: { view: 'blocked', page: 1, minAmount: '5' } },
+      { name: 'held-money', input: {} },
+      { name: 'export-held-money', input: { ids: 'x' } },
+      { name: 'export-held-money', input: { format: 'csv' } },
     ]);
   });
 

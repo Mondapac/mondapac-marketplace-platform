@@ -5,6 +5,7 @@ import type { RingGroup } from '@mondapac/ui';
 import type { PlatformLanguageCode } from '@mondapac/ui/languages';
 import type { PushService } from '../alerts-settings/push-delivery-types.ts';
 import type { LawRuleCode } from '../tax/law-rules-types.ts';
+import type { ConnectionServiceCode } from '../connections/services.ts';
 import { ALERT_KINDS, type AdminAlertsInForce, type AlertKind } from '../alerts-settings/types.ts';
 
 export const CERTIFICATE_SUBMITTED = 'admin.seller-certificate-submitted';
@@ -27,6 +28,7 @@ export const SLIDER_ALERT = 'admin.slider-alert';
 export const CAMPAIGN_BUDGET_ALERT = 'admin.campaign-budget-alert';
 export const WALLET_BOOKS_MISMATCH = 'admin.wallet-books-mismatch';
 export const MAIL_TEXT_CHANGED = 'admin.mail-text-changed';
+export const CONNECTION_CHANGED = 'admin.connection-changed';
 export const COMMISSION_CHANGE = 'admin.commission-change';
 export const SELLER_SETTING_CHANGE = 'admin.seller-setting-change';
 export const SELLER_RATE_CHANGE = 'admin.seller-rate-change';
@@ -34,6 +36,7 @@ export const WALLET_LIMIT_CHANGED = 'admin.wallet-limit-changed';
 export const EMAIL_CODE_CAP = 'admin.email-code-cap';
 export const CANCELS_HELD = 'admin.cancels-held';
 export const ORDER_CREDIT_STUCK = 'admin.order-credit-stuck';
+export const MAIL_DELIVERY_PROBLEM = 'admin.mail-delivery-problem';
 export const PUSH_DELIVERY_FAILING = 'admin.push-delivery-failing';
 
 /** The areas of a system request; one overdue-reminder kind per area. */
@@ -100,6 +103,7 @@ export const NOTICES_PERMISSIONS: readonly string[] = [
   'ordering.order.refund',
   'assistant.settings.view',
   'settings.ai-models.manage',
+  'settings.connections.view',
   'settings.law-rules.manage',
   'languages.language.manage',
   'storefront.page.publish',
@@ -177,8 +181,13 @@ export interface AdminNoticeParams {
     | 'no-phone-picture'
     | 'near-limit'
     | 'used-up';
-  /** admin.push-delivery-failing (with `reason`): the push service that takes no notifications. */
-  readonly service?: PushService;
+  /**
+   * admin.push-delivery-failing (with `reason`): the push service that takes no notifications;
+   * admin.connection-changed (with `action`): the outside service.
+   */
+  readonly service?: PushService | ConnectionServiceCode;
+  /** admin.mail-delivery-problem: what went wrong with email through Amazon SES. */
+  readonly problem?: 'staff-address' | 'account-list' | 'events-stopped';
   /** admin.page-schedule-alert: the page (its editor's address). */
   readonly pageId?: string;
   /** admin.slider-alert (with `alert`): the slider that needs you (its editor's address). */
@@ -189,7 +198,16 @@ export interface AdminNoticeParams {
   readonly mismatches?: number;
   /** admin.mail-text-changed: the row of the email's text, and what happened to it. */
   readonly textId?: string;
-  readonly action?: 'published' | 'reset' | 'all-reset';
+  readonly action?:
+    | 'published'
+    | 'reset'
+    | 'all-reset'
+    | 'saved'
+    | 'replaced'
+    | 'restored'
+    | 'removed'
+    | 'leaked'
+    | 'confirmed';
   /** admin.wallet-limit-changed: the number of the wallet; the commission kinds: the setting. */
   readonly setting?: string;
   /** admin.wallet-limit-changed: what happened to the number. */

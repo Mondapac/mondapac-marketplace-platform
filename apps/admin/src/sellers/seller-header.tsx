@@ -8,12 +8,13 @@ import { callApi } from '../api/client.ts';
 import { sellerOrdersHref } from './header-links.ts';
 import { recalculatePath } from './health-types.ts';
 import { OwnerResetDialog } from './owner-second-factor-card.tsx';
+import { AllowReapplyAction } from './allow-reapply-action.tsx';
 import { SellerAccessAction } from './seller-access-card.tsx';
 
 /**
  * The title row of the admin seller page (seller page v2, phase 1): the store name with the access
  * badge, and the buttons at the end of the same row: View store, Orders, Suspend or Lift
- * suspension, and the "⋯" menu (reset the owner's two-step sign-in, recalculate health, copy the
+ * suspension, Allow one more application, and the "⋯" menu (reset the owner's two-step sign-in, recalculate health, copy the
  * seller id). No subtitle. Each button shows only to a role that may use it; the API checks again.
  */
 export function SellerHeader({
@@ -25,6 +26,7 @@ export function SellerHeader({
   storeUrl,
   canSeeOrders,
   canSuspend,
+  canAllowReapply,
   canResetOwner,
   canRecalculate,
   csrfToken,
@@ -38,6 +40,8 @@ export function SellerHeader({
   readonly storeUrl: string | null;
   readonly canSeeOrders: boolean;
   readonly canSuspend: boolean;
+  /** The role may decide, and this rejected seller has no application left. */
+  readonly canAllowReapply: boolean;
   readonly canResetOwner: boolean;
   readonly canRecalculate: boolean;
   readonly csrfToken: string;
@@ -124,6 +128,9 @@ export function SellerHeader({
             <span className="inline-flex items-center gap-2">
               {canAct ? (
                 <SellerAccessAction sellerId={sellerId} access={access} csrfToken={csrfToken} />
+              ) : null}
+              {canAllowReapply && access === 'rejected' ? (
+                <AllowReapplyAction sellerId={sellerId} csrfToken={csrfToken} />
               ) : null}
               <Menu label={t('more')} items={items} />
             </span>

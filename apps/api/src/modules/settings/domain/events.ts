@@ -52,11 +52,56 @@ export const BlockedWordsChanged = defineEvent({
   },
 });
 
+/** The outside services of the Connections page (ADR-0080); connections.spec checks the catalogue. */
+export const CONNECTION_SERVICE_CODES = [
+  'google-sign-in',
+  'facebook-sign-in',
+  'abn-lookup',
+  'mapbox-maps',
+  'mapbox-search',
+  'claude-bedrock',
+  'claude-anthropic',
+  'mondapac-intelligence',
+  'stripe',
+  'stripe-webhooks',
+  'mondapac-drive',
+  'uber-direct',
+  'zoom2u',
+  'doordash-drive',
+  'auspost',
+  'amazon-ses',
+] as const;
+export type ConnectionServiceCode = (typeof CONNECTION_SERVICE_CODES)[number];
+export const CONNECTION_CHANGE_ACTIONS = [
+  'saved',
+  'replaced',
+  'restored',
+  'removed',
+  'leaked',
+  'confirmed',
+] as const;
+
 /**
- * A change of a law and tax rule that takes something away was scheduled, or one that would have given it
- * was cancelled (ADR-0076): a longer way to an invoice, a shorter retention.
- * So is every change that needed notice, whether it is scheduled or cancelled. The aggregate is the version
- * (scheduled once and cancelled at most once, so its version is 1 or 2).
+ * An admin changed the key of an outside service (ADR-0080 decision 7). The aggregate is the
+ * connection, the version its new version. Codes only: which service and what was done, never a value
+ * nor its last characters. Notifications tells the other admins of the page. Servers do not follow it:
+ * each compares the stored version on its own.
+ */
+export const ConnectionChangedEvent = defineEvent({
+  type: 'settings.connection-changed.v1',
+  aggregateType: 'service-connection',
+  payload: {
+    service: eventField.enumOf(CONNECTION_SERVICE_CODES),
+    action: eventField.enumOf(CONNECTION_CHANGE_ACTIONS),
+  },
+});
+
+/**
+ * A change of a law and tax rule that takes something away was scheduled, one that would have given it was
+ * cancelled, or a legal hold was placed or its end decided (ADR-0076): a longer way to an invoice, a shorter
+ * retention, records deleted again. So is every change that needed notice, whether it is scheduled or
+ * cancelled. The aggregate is the version (scheduled once and cancelled at most once, so its version is 1
+ * or 2), the hold decision or the proposal (written once: 1).
  * Notifications makes it an admin bell notice for every admin who may cancel it, before it starts. The
  * rule only: never a value, a reason or a person.
  */
@@ -65,7 +110,13 @@ export const LawRuleRiskDecided = defineEvent({
   aggregateType: 'law-rule-version',
   payload: {
     rule: eventField.enumOf(LAW_RULE_NAMES),
-    decision: eventField.enumOf(['scheduled', 'cancelled'] as const),
+    decision: eventField.enumOf([
+      'scheduled',
+      'cancelled',
+      'hold-placed',
+      'hold-ended',
+      'proposed',
+    ] as const),
   },
 });
 
@@ -73,5 +124,6 @@ export const LawRuleRiskDecided = defineEvent({
 export const SETTINGS_EVENTS: readonly EventDefinition[] = [
   AiInHouseRolledBack,
   BlockedWordsChanged,
+  ConnectionChangedEvent,
   LawRuleRiskDecided,
 ];

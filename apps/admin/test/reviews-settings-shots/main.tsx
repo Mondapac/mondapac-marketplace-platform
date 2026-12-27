@@ -30,6 +30,7 @@ const VALUES: Readonly<Record<string, string>> = {
   'reviews-pickup-orders': 'off',
   'reviews-arrived-reason-temperature': 'off',
   'reviews-buyer-report-threshold': '2',
+  'reviews-disputed-illness-check-hours': '48',
   'reviews-quick-tags-max': '3',
   'reviews-quick-tag-short-dated': 'off',
   'reviews-photos': 'on',

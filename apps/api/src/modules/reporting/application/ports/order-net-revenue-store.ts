@@ -1,6 +1,7 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
 import type { MarketDay } from '../../domain/facts';
 import type {
+  FeeCharge,
   OrderDelivery,
   OrderGoods,
   OrderNetRevenue,
@@ -27,8 +28,18 @@ export interface ReadOf<T> {
 export interface OrderReads {
   readonly goods: ReadOf<OrderGoods> | null;
   readonly cashback: ReadOf<Part> | null;
-  readonly fees: ReadOf<Part> | null;
+  /**
+   * `complete`: payments said it knows every fee of the order, whatever currency they are in. Null on
+   * a read stored before this was kept.
+   */
+  readonly fees: ReadOf<Part & { readonly complete: boolean | null }> | null;
   readonly lostDisputes: ReadOf<Part> | null;
+}
+
+/** A fee of an order, on the Market day it was charged. */
+export interface FeeChargeFact extends FeeCharge {
+  readonly orderId: Id<'Order'>;
+  readonly chargedDay: MarketDay;
 }
 
 export interface StoredOrder {
@@ -55,6 +66,11 @@ export interface UnsettledOrder {
  * after the other, and the second one sees what the first one wrote.
  */
 export interface OrderNetRevenueStore {
+  /**
+   * Copies Stripe's fees that are not stored yet (table `reporting.fee_charges`, insert-only). Throws
+   * `ReportingFactConflict` when a stored fee says something else: a fee never changes.
+   */
+  putFeeCharges(market: MarketContext, fees: readonly FeeChargeFact[]): Promise<void>;
   /**
    * Inserts the orders that have no row yet (nothing read: they wait), then locks the row of each
    * until the unit ends, both in order id order, and answers them. Throws `ReportingFactConflict`

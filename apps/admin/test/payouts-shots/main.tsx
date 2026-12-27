@@ -35,9 +35,11 @@ createRoot(document.getElementById('root')!).render(
             initial={detail}
             zone="Australia/Brisbane"
             canApprove
-            canOpenOrders
             canOpenSellers
+            canSeeOrders
             accountId="shots"
+            marketId="AU"
+            paging="pages"
             csrfToken="c"
           />
         ) : (

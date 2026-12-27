@@ -27,6 +27,10 @@ import {
   MARKET_SETTING_REPOSITORY,
   type MarketSettingRepository,
 } from '../application/ports/market-setting.repository';
+import {
+  CREDIT_SETTLEMENT_REPOSITORY,
+  type CreditSettlementRepository,
+} from '../application/ports/credit-settlement.repository';
 import { OWN_CREDIT_READER, type OwnCreditReader } from '../application/ports/own-credit.reader';
 import {
   WALLET_LIMITS_READER,
@@ -48,6 +52,7 @@ import { PrismaAdminCreditListReader } from './prisma-admin-credit-list.reader';
 import { PrismaAdminCreditReportReader } from './prisma-admin-credit-report.reader';
 import { PrismaPointsCreditReader } from './prisma-points-credit.reader';
 import { PrismaAdminCreditRepository } from './prisma-admin-credit.repository';
+import { PrismaCreditSettlementRepository } from './prisma-credit-settlement.repository';
 import { PrismaMarketSettingRepository } from './prisma-market-setting.repository';
 import { PrismaOwnCreditReader } from './prisma-own-credit.reader';
 import { PrismaWalletLimitRepository } from './prisma-wallet-limit.repository';
@@ -78,6 +83,12 @@ export const walletProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): AdminCreditRepository =>
       new PrismaAdminCreditRepository(prisma),
+  },
+  {
+    provide: CREDIT_SETTLEMENT_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): CreditSettlementRepository =>
+      new PrismaCreditSettlementRepository(prisma),
   },
   {
     provide: ADMIN_CREDIT_LIST_READER,

@@ -7,7 +7,10 @@ import {
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
 import { ConfigPaymentsPolicy } from '../../src/modules/payments/infrastructure/config-payments-policy';
-import { StripeWebhookSignature } from '../../src/modules/payments/infrastructure/stripe-webhook-signature';
+import {
+  fixedSigningSecrets,
+  StripeWebhookSignature,
+} from '../../src/modules/payments/infrastructure/stripe-webhook-signature';
 import type { PaymentsDependencies } from '../../src/modules/payments/application/payments-dependencies';
 import type { PaymentsPolicy } from '../../src/modules/payments/application/ports/payments-policy';
 import type { TransferSnapshot } from '../../src/modules/payments/application/ports/transfer-gateway';
@@ -137,7 +140,10 @@ export function buildTransferHarness(
   const deps: PaymentsDependencies = {
     unitOfWork: units,
     inbox,
-    signature: new StripeWebhookSignature({ [code]: TEST_WEBHOOK_SECRET }, clock),
+    signature: new StripeWebhookSignature(
+      fixedSigningSecrets({ [code]: TEST_WEBHOOK_SECRET }),
+      clock,
+    ),
     reader: new FakeIntentReader(),
     disputeReader: new FakeDisputeReader(),
     disputes: new MemoryDisputeStore(),

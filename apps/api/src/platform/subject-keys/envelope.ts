@@ -39,12 +39,28 @@ function subkey(dataKey: Uint8Array, label: readonly string[]): Buffer {
   );
 }
 
-const associatedData = (binding: FieldBinding): Buffer =>
-  lengthPrefixed([DOMAIN, VERSION, binding.marketId, binding.subjectId, binding.field]);
+/** What a ciphertext belongs to: the domain (its use) and the parts it is bound to, in order. */
+export interface EnvelopeBinding {
+  readonly domain: string;
+  readonly parts: readonly string[];
+}
+
+const fieldEnvelope = (binding: FieldBinding): EnvelopeBinding => ({
+  domain: DOMAIN,
+  parts: [binding.marketId, binding.subjectId, binding.field],
+});
+
+const associatedData = ({ domain, parts }: EnvelopeBinding): Buffer =>
+  lengthPrefixed([domain, VERSION, ...parts]);
 
 /** Encrypts one field value: `v1.` and base64url of nonce, ciphertext and tag. */
 export function sealField(dataKey: Uint8Array, binding: FieldBinding, plain: string): string {
-  const key = subkey(dataKey, [DOMAIN, 'encrypt']);
+  return sealEnvelope(dataKey, fieldEnvelope(binding), plain);
+}
+
+/** {@link sealField} for another domain (connection keys, ADR-0080). */
+export function sealEnvelope(dataKey: Uint8Array, binding: EnvelopeBinding, plain: string): string {
+  const key = subkey(dataKey, [binding.domain, 'encrypt']);
   try {
     const nonce = randomBytes(NONCE_BYTES);
     const cipher = createCipheriv('aes-256-gcm', key, nonce, { authTagLength: TAG_BYTES });
@@ -62,6 +78,15 @@ export function sealField(dataKey: Uint8Array, binding: FieldBinding, plain: str
  * erasure (PF 4 row 7).
  */
 export function openField(dataKey: Uint8Array, binding: FieldBinding, sealed: string): string {
+  return openEnvelope(dataKey, fieldEnvelope(binding), sealed);
+}
+
+/** {@link openField} for another domain (connection keys, ADR-0080). */
+export function openEnvelope(
+  dataKey: Uint8Array,
+  binding: EnvelopeBinding,
+  sealed: string,
+): string {
   const prefix = `${VERSION}.`;
   if (typeof sealed !== 'string' || !sealed.startsWith(prefix)) {
     throw new SubjectKeyIntegrityError('ciphertext-format');
@@ -72,7 +97,7 @@ export function openField(dataKey: Uint8Array, binding: FieldBinding, sealed: st
   if (bytes.length < NONCE_BYTES + TAG_BYTES) {
     throw new SubjectKeyIntegrityError('ciphertext-authentication');
   }
-  const key = subkey(dataKey, [DOMAIN, 'encrypt']);
+  const key = subkey(dataKey, [binding.domain, 'encrypt']);
   try {
     const decipher = createDecipheriv('aes-256-gcm', key, bytes.subarray(0, NONCE_BYTES), {
       authTagLength: TAG_BYTES,

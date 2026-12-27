@@ -8,6 +8,7 @@ import type {
 } from '../contracts/commission-payouts.facade';
 import {
   commissionOn,
+  commissionTaxFits,
   isRateBps,
   lineCommission,
   lineTaxBps,
@@ -39,6 +40,8 @@ import { lockRewardsToReturn, lockRewardsToUse } from './reward-flow';
 // posts nothing (owner decision Q-O2).
 // Marketing plan PR 3.6: a reward the seller order holds lowers its commission rows, which keep the
 // part not taken (`reward_amount`); a refund the seller bears gives its share of that part back.
+// Tax section PR 3.4: an order that froze a tax on the commission gets one `commission-tax` row beside
+// each commission row, and a refund one `refund-commission-tax` row beside each `refund-commission`.
 
 export type LedgerFailure =
   | { readonly code: 'access.denied' }
@@ -227,6 +230,7 @@ function checkPaid(paid: PaidSellerOrder, currency: string): readonly string[] {
   if (paid?.currency !== currency) bad.push('currency');
   if (!isAmount(paid?.shipping)) bad.push('shipping');
   if (!(paid?.paidAt instanceof Temporal.Instant)) bad.push('paidAt');
+  if (!commissionTaxFits(paid?.commissionTax)) bad.push('commissionTax');
   const lines = paid?.lines;
   if (!Array.isArray(lines) || lines.length === 0 || lines.length > MAX_LINES) {
     bad.push('lines');
@@ -373,7 +377,7 @@ export async function recordSellerOrderPaid(
       const used = await rewards.use(commissionsOf(entries), now);
       const inserted = await deps.ledger.append(
         context.market,
-        used.size === 0 ? entries : entries.map((entry) => lowered(entry, used)),
+        entries.flatMap((entry) => taxed(deps, paid, lowered(entry, used))),
       );
       // Another worker wrote the seller order since it was read above: its rows know no reward, so the
       // unit is undone, and the sweep gives back what the seller order holds.
@@ -413,6 +417,38 @@ function lowered(entry: LedgerEntry, used: ReadonlyMap<Id<'OrderLine'>, bigint>)
   if (reward === undefined) return entry;
   const { amount, currency } = entry.amount;
   return { ...entry, amount: money(amount - reward, currency), rewardAmount: reward };
+}
+
+/**
+ * A commission row with its tax row beside it, always both once the order froze a tax, also when it
+ * rounds to 0 (ADR-0073 decision 7.2). Worked out on the commission really taken, after rewards.
+ */
+function taxed(
+  deps: CommissionPayoutsDependencies,
+  { commissionTax: terms }: PaidSellerOrder,
+  entry: LedgerEntry,
+): readonly LedgerEntry[] {
+  if (terms === null || entry.kind !== 'commission') return [entry];
+  const { amount, currency } = entry.amount;
+  const { commission, tax } = deps.commissionTax.split(terms, amount);
+  return [
+    { ...entry, amount: money(commission, currency) },
+    {
+      id: deps.ids.next<'LedgerEntry'>(),
+      sellerId: entry.sellerId,
+      orderId: entry.orderId,
+      sellerOrderId: entry.sellerOrderId,
+      orderLineId: entry.orderLineId,
+      kind: 'commission-tax',
+      amount: money(tax, currency),
+      rateBps: terms.rateBps,
+      // Of a tiny commission the tax can round above it; the ledger refuses an amount above its base.
+      baseAmount: commission > tax ? commission : tax,
+      sourceId: null,
+      occurredAt: entry.occurredAt,
+      recordedAt: entry.recordedAt,
+    },
+  ];
 }
 
 const MAX_LINE_QUANTITY = 999;
@@ -590,6 +626,7 @@ export async function recordRefund(
           return inconsistent;
         }
         const saved = commission.savedAmount ?? null;
+        const tax = original('commission-tax', line.orderLineId);
         const reversed = reverseLine(
           {
             sale: sale.amount.amount,
@@ -597,6 +634,7 @@ export async function recordRefund(
             commissionBase: commission.baseAmount,
             saved,
             reward: commission.rewardAmount ?? null,
+            tax: tax?.amount.amount ?? null,
           },
           line.unitsBefore,
           line.units,
@@ -629,6 +667,19 @@ export async function recordRefund(
             : { standardRateBps: commission.standardRateBps, savedAmount: reversed.saved }),
           ...(reversed.reward === undefined ? {} : { rewardAmount: reversed.reward }),
         });
+        // From the stored row only, never from today's rate: no tax row, nothing to give back.
+        if (tax !== undefined && reversed.tax !== undefined) {
+          entries.push({
+            ...common,
+            id: deps.ids.next<'LedgerEntry'>(),
+            orderLineId: line.orderLineId,
+            kind: 'refund-commission-tax',
+            amount: money(reversed.tax, refund.currency),
+            rateBps: tax.rateBps,
+            // Each is rounded by itself, so the tax can come a cent before its commission.
+            baseAmount: reversed.commission > reversed.tax ? reversed.commission : reversed.tax,
+          });
+        }
       }
       if (refund.shipping !== null) {
         const row = original('shipping', null);
@@ -667,6 +718,7 @@ export async function recordRefund(
       const ORIGINAL_OF: Partial<Record<LedgerKind, LedgerKind>> = {
         'refund-sale': 'sale',
         'refund-commission': 'commission',
+        'refund-commission-tax': 'commission-tax',
         'refund-shipping': 'shipping',
       };
       for (const entry of entries) {

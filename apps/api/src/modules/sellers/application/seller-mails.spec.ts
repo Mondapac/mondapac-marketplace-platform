@@ -1,3 +1,4 @@
+import { STATE_PARTS } from '../../../platform/mail/texts/english-parts/store-mails';
 import { composeInForce } from '../../../platform/mail/texts/compose-in-force';
 import { checkEditedText } from '../../../platform/mail/texts/edited-text';
 import {
@@ -50,10 +51,20 @@ it('locks decisions, promises, what happens to an application and what AI is giv
     }),
   );
   const end = ['button-note', 'account-line', 'footer'];
+  const difference = ['subject', 'heading', 'difference', 'settle-by', 'meanwhile', 'next-step'];
   expect(Object.fromEntries(locked)).toEqual({
     'sellers.application-receipt first': ['review', 'answer-by', 'while-waiting', ...end],
     'sellers.application-receipt again': ['review', 'answer-by', 'while-waiting', ...end],
     'sellers.changes-requested': ['subject', 'heading', 'decision', 'saved', ...end],
+    ...Object.fromEntries(
+      Object.keys(STATE_PARTS['sellers.seller-terms']).map((state) => [
+        `sellers.seller-terms ${state}`,
+        ['subject', 'heading', 'decision', 'effect', 'button-note', 'account-line', 'footer'],
+      ]),
+    ),
+    'sellers.tax-difference warns': [...difference, ...end],
+    'sellers.tax-difference may-close': [...difference, ...end],
+    'sellers.tax-difference closed': [...difference, ...end],
     'sellers.activity-request.approved': [
       'subject',
       'heading',
@@ -70,6 +81,8 @@ it('locks decisions, promises, what happens to an application and what AI is giv
       'other-activities',
       'reason',
     ],
+    'sellers.area-waiting-confirm': ['request', 'promise', 'not-confirmed', 'leave', 'footer'],
+    'sellers.area-open': ['open', 'one-email', 'footer'],
     'sellers.ai-access-enabled': ['decision', 'check-text', 'data-used', 'optional'],
   });
 });

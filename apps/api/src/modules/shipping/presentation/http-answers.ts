@@ -18,6 +18,9 @@ export const SHIPPING_STATUS: Readonly<Record<string, number>> = Object.freeze({
   'shipping.fleet-selection-conflict': 409,
   'shipping.delivery-settings-conflict': 409,
   'shipping.unavailable': 503,
+  'shipping.address-search-off': 404,
+  'shipping.address-search-throttled': 429,
+  'shipping.address-search-unavailable': 503,
   'batch.too-large': 413,
   'shipping.courier-invoice-not-found': 404,
   'shipping.courier-invoice-line-not-found': 404,
@@ -136,6 +139,9 @@ export function refusal(
   }
   if (typeof error.actionKey === 'string') {
     return fail(status, error.code, { actionKey: error.actionKey });
+  }
+  if (typeof error.retryAfterSeconds === 'number') {
+    return fail(status, error.code, { retryAfterSeconds: error.retryAfterSeconds });
   }
   if (typeof error.undecidedCount === 'number') {
     return fail(status, error.code, { undecidedCount: error.undecidedCount });

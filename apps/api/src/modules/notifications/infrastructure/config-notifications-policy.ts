@@ -1,7 +1,6 @@
 import type { MarketContext } from '@mondapac/shared-kernel';
 import type { MarketRegistry } from '../../../platform/market-config/market-registry';
 import { marketIntlLocale } from '../../../platform/market-config/market-config';
-import type { QuietHours } from '../domain/marketing-mail-limits';
 import type {
   AutomaticMailSettings,
   CartReminderSettings,
@@ -61,17 +60,16 @@ export class ConfigNotificationsPolicy implements NotificationsPolicy {
     return { page: withToken(page), oneClick: withToken(oneClick) };
   }
 
-  marketingQuietHours(market: MarketContext): QuietHours | null {
-    const settings = this.markets.get(market.marketId).notifications?.marketingMail;
-    return settings === undefined ? null : { from: settings.quietFrom, until: settings.quietUntil };
-  }
-
   customerPushEnabled(market: MarketContext): boolean {
     return this.markets.get(market.marketId).notifications?.customerPush?.enabled === true;
   }
 
   pointsPage(market: MarketContext): string | null {
     return this.markets.get(market.marketId).notifications?.pointsPage ?? null;
+  }
+
+  termsPage(market: MarketContext): string | null {
+    return this.markets.get(market.marketId).notifications?.termsPage ?? null;
   }
 
   cartReminders(market: MarketContext): CartReminderSettings | null {

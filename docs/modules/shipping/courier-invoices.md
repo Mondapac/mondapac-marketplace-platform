@@ -40,7 +40,7 @@ The file is not kept, so what it says about GST is kept with the lines at upload
 - Audit: `shipping.courier-invoice.gst-entered` with the figure before and after (minor units of the invoice's currency), the versions, the status and the session and time of the code; never the reason.
 - `GET .../:id` answers `gst`: `none`, `knownMinor` (the sum of the lines that state it), `unknownCount`, `fromMinor` and `toMinor` (the range of a GST to enter) and `entered` (or null). When `entered` is there it is the GST of the whole invoice and stands instead of `knownMinor`, never on top of it.
 
-For the tax statistics (tax section, PR 2.2): `ShippingReportingFacade` does not answer GST or the invoice day for tax yet; 2.2 adds both in one change. A GST entered or corrected after Confirm sends no event; it stamps `updated_at`, so `courierInvoicesChanged` names the invoice.
+For the tax statistics (tax section, PR 2.2): `ShippingReportingFacade.courierInvoices` answers `billed`: the whole invoice and its GST (`entered`, else the sum of the lines, null while a line does not state one; both 0 once voided). A GST entered or corrected after Confirm sends no event; it stamps `updated_at`, so `courierInvoicesChanged` names the invoice.
 
 ## The check of a line
 

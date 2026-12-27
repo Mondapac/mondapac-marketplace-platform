@@ -4,11 +4,13 @@ import {
   CERTIFICATE_VIEW_PERMISSION,
   CERTIFICATES_PATH,
 } from '../certificates/types.ts';
+import { GST_STATUS_HREF, GST_STATUS_PERMISSION } from '../gst-status/types.ts';
 import {
   ORDER_ALERTS_DEVICE_PERMISSION,
   ORDER_ALERTS_EDIT_PERMISSION,
   ORDER_ALERTS_HREF,
 } from '../order-alerts/types.ts';
+import { SELLER_TERMS_HREF, TERMS_ACCEPT_PERMISSION } from '../seller-terms/types.ts';
 import {
   STORE_HOURS_HREF,
   STORE_HOURS_MANAGE_PERMISSION,
@@ -100,6 +102,22 @@ export const settingsGroups: readonly SettingsGroup[] = [
         view: [CERTIFICATE_VIEW_PERMISSION],
         manage: [CERTIFICATE_MANAGE_PERMISSION],
         beforeApproval: true,
+      },
+      {
+        // The owner's own key: nobody else has the page (Home tells them whom to ask).
+        id: 'seller-terms',
+        labelKey: 'settings.hub.link.seller-terms',
+        href: SELLER_TERMS_HREF,
+        view: [TERMS_ACCEPT_PERMISSION],
+        manage: [TERMS_ACCEPT_PERMISSION],
+      },
+      {
+        // The owner reports a change; before the approval the answer is part of the application.
+        id: 'gst-status',
+        labelKey: 'settings.hub.link.gst-status',
+        href: GST_STATUS_HREF,
+        view: [GST_STATUS_PERMISSION],
+        manage: [GST_STATUS_PERMISSION],
       },
     ],
   },
@@ -198,5 +216,17 @@ export const settingEntries: readonly PaletteSettingSpec[] = [
     pageId: 'certificates',
     labelKey: 'palette.setting.certificates',
     keywordsKey: 'palette.setting.certificates-words',
+  },
+  {
+    id: 'seller-terms',
+    pageId: 'seller-terms',
+    labelKey: 'palette.setting.seller-terms',
+    keywordsKey: 'palette.setting.seller-terms-words',
+  },
+  {
+    id: 'gst-status',
+    pageId: 'gst-status',
+    labelKey: 'palette.setting.gst-status',
+    keywordsKey: 'palette.setting.gst-status-words',
   },
 ];

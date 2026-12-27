@@ -591,6 +591,7 @@ const CHECK: PublishCheck = {
   ],
   members: 58,
   everyoneElse: false,
+  noticeDays: 30,
   earliestStart: null,
   timeZone: 'Australia/Brisbane',
   canApplyToMembers: true,

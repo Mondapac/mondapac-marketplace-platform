@@ -19,6 +19,8 @@ export type ServerGet<T> =
   | { readonly kind: 'unavailable' };
 
 interface ServerCall {
+  /** The request's headers where `next/headers` has none: in the proxy. */
+  readonly incoming?: Headers;
   /** A public route: the visitor's session cookie stays here. */
   readonly anonymous?: boolean;
   readonly timeoutMs?: number;
@@ -31,7 +33,7 @@ interface ServerCall {
 /** The API's answer as it is, or null when the host is unknown. Throws what `fetch` throws. */
 async function callFromServer(path: string, call: ServerCall): Promise<Response | null> {
   const config = panelConfig();
-  const incoming = await headers();
+  const incoming = call.incoming ?? (await headers());
   const host = panelHostFor(config, incoming.get('host'));
   if (host === undefined) return null;
   const request = new Request(`${host.origin}/`, {
@@ -105,6 +107,8 @@ export async function serverCall(
 export async function serverGet<T>(
   path: string,
   options: {
+    /** The request's headers, when the proxy asks. */
+    readonly incoming?: Headers;
     readonly anonymous?: boolean;
     /**
      * A read the API takes as a POST (the search term is a body field): the JSON body and the

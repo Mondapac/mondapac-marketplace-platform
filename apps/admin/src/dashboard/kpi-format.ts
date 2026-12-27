@@ -151,6 +151,19 @@ export function signedMoney(
       : { text, direction: 'down' };
 }
 
+/** "1 Oct – 27 Dec 2026" for two Market days, read as {@link longDay} reads one. */
+export function longDays(
+  { from, to }: { readonly from: string; readonly to: string },
+  locale: string,
+): string {
+  return dateFormat(locale, {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).formatRange(new Date(`${from}T00:00:00Z`), new Date(`${to}T00:00:00Z`));
+}
+
 /** "23 Nov 2026" for a Market day, read as that calendar day whatever the viewer's zone. */
 export function longDay(day: string, locale: string): string {
   const date = new Date(`${day}T00:00:00Z`);

@@ -8,6 +8,7 @@ import {
   testCallContext,
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
+import { FakeCommissionTax } from '../../../../test/support/fake-commission-tax';
 import { payoutStores } from '../../../../test/support/commission-payouts-fakes';
 import { FakeTaxTopics } from '../../../../test/support/fake-tax-topics';
 import { MemoryCommissionVersions } from '../../../../test/support/market-commission-fakes';
@@ -97,6 +98,7 @@ describe.each(TEST_MARKETS)("a seller's own commission rate in market %s", (code
     deps = {
       unitOfWork: new FakeUnitOfWork(),
       ledger: {} as never,
+      commissionTax: new FakeCommissionTax(),
       marketCommission: new MarketCommissionReader(policy, stores.marketNumbers),
       versions: new MemoryCommissionVersions(),
       policy,

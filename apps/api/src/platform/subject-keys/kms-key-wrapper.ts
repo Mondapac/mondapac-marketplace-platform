@@ -21,6 +21,31 @@ export interface KmsKeyWrapperOptions {
   readonly region: string;
 }
 
+/** What one KMS key wraps data keys for: its name, its encryption context and the start-up probe. */
+export interface KmsKeyPurpose<Binding> {
+  /** Named in the start-up errors, e.g. `subject-key`. */
+  readonly label: string;
+  /** The encryption context of a binding (PF 4 row 10); ids only, logged by CloudTrail. */
+  readonly contextOf: (binding: Binding) => Record<string, string>;
+  /** The binding of the start-up round trip; no row ever has it. */
+  readonly probe: Binding;
+}
+
+const SUBJECT_KEY_PURPOSE: KmsKeyPurpose<KeyBinding> = {
+  label: 'subject-key',
+  contextOf: (binding) => ({
+    'mondapac:purpose': 'subject-key-wrap.v1',
+    'mondapac:market': binding.marketId,
+    'mondapac:subject': binding.subjectId,
+    'mondapac:key-version': String(binding.keyVersion),
+  }),
+  probe: {
+    marketId: 'start-up-probe',
+    subjectId: '00000000-0000-0000-0000-000000000000',
+    keyVersion: 0,
+  },
+};
+
 /** A start-up check of the KMS key failed: the process must not start (names no secret). */
 export class KeyWrapperMisconfiguredError extends Error {
   override readonly name = 'KeyWrapperMisconfiguredError';
@@ -43,7 +68,9 @@ export class KeyWrapperUnavailableError extends Error {
 /**
  * The deployed regional wrapping key (platform-foundations design 4 row 10): an AWS KMS symmetric
  * key (SYMMETRIC_DEFAULT, AES-256-GCM inside KMS). The data key leaves the process only inside an
- * Encrypt request over TLS and is never logged. Only this file imports the KMS client.
+ * Encrypt request over TLS and is never logged. Only this file imports the KMS client, so the
+ * connection keys (`platform/connections`, ADR-0080) wrap through {@link KmsDataKeyWrapper} too,
+ * with their own key and purpose.
  *
  * - Format: `kms1.<base64url of the KMS ciphertext blob>` (K1).
  * - `wrappingKeyId` is the key ARN; automatic KMS key rotation keeps it, and old blobs still
@@ -53,11 +80,13 @@ export class KeyWrapperUnavailableError extends Error {
  *   context is visible in CloudTrail: it holds ids only, never personal data.
  * - Decrypt names the key (`KeyId`), so a blob of any other key is refused by KMS itself.
  */
-export class KmsKeyWrapper implements KeyWrapper {
+export class KmsDataKeyWrapper<Binding> implements KeyWrapper<Binding> {
   readonly #client: KMSClient;
   readonly #keyArn: string;
+  readonly #purpose: KmsKeyPurpose<Binding>;
 
-  constructor(options: KmsKeyWrapperOptions, client?: KMSClient) {
+  constructor(options: KmsKeyWrapperOptions, purpose: KmsKeyPurpose<Binding>, client?: KMSClient) {
+    this.#purpose = purpose;
     this.#keyArn = options.keyArn;
     // AWS default credential chain, which in a deployed stack resolves to the instance role: the
     // configuration refuses AWS key, profile and endpoint variables with `kms`.
@@ -83,7 +112,7 @@ export class KmsKeyWrapper implements KeyWrapper {
         .KeyMetadata;
     } catch (error) {
       throw new KeyWrapperMisconfiguredError(
-        `subject-key KMS key is not reachable (${describe(error)})`,
+        `${this.#purpose.label} KMS key is not reachable (${describe(error)})`,
       );
     }
     const problems = [
@@ -97,14 +126,10 @@ export class KmsKeyWrapper implements KeyWrapper {
     ];
     if (problems.length > 0) {
       throw new KeyWrapperMisconfiguredError(
-        `subject-key KMS key is not usable: ${problems.join(', ')}`,
+        `${this.#purpose.label} KMS key is not usable: ${problems.join(', ')}`,
       );
     }
-    const probe: KeyBinding = {
-      marketId: 'start-up-probe',
-      subjectId: '00000000-0000-0000-0000-000000000000',
-      keyVersion: 0,
-    };
+    const { probe } = this.#purpose;
     const dataKey = randomBytes(DATA_KEY_BYTES);
     try {
       const back = await this.unwrap(probe, await this.wrap(probe, dataKey));
@@ -113,14 +138,14 @@ export class KmsKeyWrapper implements KeyWrapper {
       if (!same) throw new Error('round trip differs');
     } catch (error) {
       throw new KeyWrapperMisconfiguredError(
-        `subject-key KMS key failed the wrap/unwrap check (${describe(error)})`,
+        `${this.#purpose.label} KMS key failed the wrap/unwrap check (${describe(error)})`,
       );
     } finally {
       dataKey.fill(0);
     }
   }
 
-  async wrap(binding: KeyBinding, dataKey: Uint8Array): Promise<WrappedKey> {
+  async wrap(binding: Binding, dataKey: Uint8Array): Promise<WrappedKey> {
     if (dataKey.length !== DATA_KEY_BYTES) throw new TypeError('A data key is 32 bytes');
     let blob: Uint8Array | undefined;
     let keyId: string | undefined;
@@ -129,7 +154,7 @@ export class KmsKeyWrapper implements KeyWrapper {
         new EncryptCommand({
           KeyId: this.#keyArn,
           Plaintext: dataKey,
-          EncryptionContext: context(binding),
+          EncryptionContext: this.#purpose.contextOf(binding),
         }),
       );
       blob = out.CiphertextBlob;
@@ -147,7 +172,7 @@ export class KmsKeyWrapper implements KeyWrapper {
     return { wrappedKey, wrappingKeyId: this.#keyArn };
   }
 
-  async unwrap(binding: KeyBinding, wrapped: WrappedKey): Promise<Uint8Array> {
+  async unwrap(binding: Binding, wrapped: WrappedKey): Promise<Uint8Array> {
     const prefix = `${FORMAT}.`;
     const encoded = wrapped.wrappedKey.slice(prefix.length);
     if (
@@ -164,7 +189,7 @@ export class KmsKeyWrapper implements KeyWrapper {
         new DecryptCommand({
           KeyId: this.#keyArn,
           CiphertextBlob: Buffer.from(encoded, 'base64url'),
-          EncryptionContext: context(binding),
+          EncryptionContext: this.#purpose.contextOf(binding),
         }),
       );
       plain = out.Plaintext;
@@ -185,13 +210,12 @@ export class KmsKeyWrapper implements KeyWrapper {
   }
 }
 
-/** The KMS encryption context of a binding (PF 4 row 10); ids only, logged by CloudTrail. */
-const context = (binding: KeyBinding): Record<string, string> => ({
-  'mondapac:purpose': 'subject-key-wrap.v1',
-  'mondapac:market': binding.marketId,
-  'mondapac:subject': binding.subjectId,
-  'mondapac:key-version': String(binding.keyVersion),
-});
+/** The wrapping key of subject keys: {@link KmsDataKeyWrapper} with the subject-key purpose. */
+export class KmsKeyWrapper extends KmsDataKeyWrapper<KeyBinding> {
+  constructor(options: KmsKeyWrapperOptions, client?: KMSClient) {
+    super(options, SUBJECT_KEY_PURPOSE, client);
+  }
+}
 
 /** An error's name only: an AWS message may carry request details, never needed here. */
 const describe = (error: unknown): string =>

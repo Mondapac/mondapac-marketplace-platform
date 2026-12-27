@@ -12,12 +12,11 @@ import {
   type Phone,
 } from '../../domain/draft-fields';
 import type { Sealed } from '../../domain/sealed';
-import type { DraftRefused, GeneralDraftInput } from '../../domain/seller-file';
+import type { DraftRefused, GeneralDraftInput, SellerFile } from '../../domain/seller-file';
 import { parseStoreName, type StoreName } from '../../domain/store-name';
 import { SAVE_LIMITS } from '../../domain/rate-limits';
 import {
   draftRequirementsOf,
-  fileExists,
   logDraftOutcome,
   reserveRateLimits,
   sellerActorOf,
@@ -41,7 +40,7 @@ import type { OutboxWriter } from '../../../../platform/events/outbox-writer';
 import type { ContentFilter } from '../../../../platform/content-filter/content-filter';
 import type { RateCounterKeys } from '../ports/rate-counter-keys';
 import type { RateCounterRepository } from '../ports/rate-counter.repository';
-import type { SellerFileCipher } from '../ports/seller-file-cipher';
+import type { SellerFileCipher, SellerKeyDestroyed } from '../ports/seller-file-cipher';
 import type { SellerFileRepository } from '../ports/seller-file.repository';
 import type { SellerMarketPolicy } from '../ports/seller-market-policy';
 
@@ -190,10 +189,9 @@ export class MyFileSaveGeneral extends UseCase<
     const requirements = draftRequirementsOf(policy, market);
     if (requirements === null) return err({ code: 'sellers.unavailable' });
 
-    if (!(await fileExists(this.deps, context, owner.sellerId))) {
-      return err({ code: 'file.not-found' });
-    }
-    const sealed = await this.seal(market, owner.sellerId, parsed.value);
+    const current = await this.current(context, owner.sellerId);
+    if (current === null) return err({ code: 'file.not-found' });
+    const sealed = await this.seal(market, owner.sellerId, parsed.value, current);
     if (!sealed.ok) return sealed;
 
     return unitOfWork.run<DraftSaved, MyFileSaveGeneralFailure>(market, async () => {
@@ -209,18 +207,51 @@ export class MyFileSaveGeneral extends UseCase<
     });
   }
 
+  private async current(context: CallContext, sellerId: Id<'Seller'>): Promise<SellerFile | null> {
+    const { unitOfWork, files } = this.deps;
+    const { market } = context;
+    const read = await unitOfWork.run(
+      market,
+      async () => ok(await files.findById(market, sellerId)),
+      { readOnly: true },
+    );
+    return read.ok ? read.value : null;
+  }
+
+  /**
+   * The stored ciphertext when the name came from the register and is sent back unchanged, so that it
+   * keeps its origin (the aggregate compares the two); null for every other name.
+   */
+  private async unchangedRegisterName(
+    market: MarketContext,
+    current: SellerFile,
+    name: BusinessName,
+  ): Promise<Result<Sealed<'business-name'>, SellerKeyDestroyed> | null> {
+    const { sellerId, draft } = current.state;
+    if (!draft.businessNameFromRegister || draft.businessName === null) return null;
+    const opened = await this.deps.cipher.open(
+      market,
+      sellerId,
+      'business-name',
+      draft.businessName,
+    );
+    return opened.ok && opened.value === name ? ok(draft.businessName) : null;
+  }
+
   /** Seals each entered personal field under the seller's key; the store name stays clear. */
   private async seal(
     market: MarketContext,
     sellerId: Id<'Seller'>,
     parsed: ParsedGeneral,
+    current: SellerFile,
   ): Promise<Result<GeneralDraftInput, SellersUnavailable>> {
     const { cipher } = this.deps;
     try {
       const businessName =
         parsed.businessName === null
           ? null
-          : await cipher.seal(market, sellerId, 'business-name', parsed.businessName);
+          : ((await this.unchangedRegisterName(market, current, parsed.businessName)) ??
+            (await cipher.seal(market, sellerId, 'business-name', parsed.businessName)));
       const phone =
         parsed.phone === null ? null : await cipher.seal(market, sellerId, 'phone', parsed.phone);
       const contactEmail =

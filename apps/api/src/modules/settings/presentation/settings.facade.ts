@@ -34,6 +34,7 @@ import {
 import type { ReadSellerAnswerDays } from '../application/use-cases/read-seller-answer-days.use-case';
 import type { ReadTaxDifferenceDays } from '../application/use-cases/read-tax-difference-days.use-case';
 import type { ReadTaxDifferenceDaysSystem } from '../application/use-cases/read-tax-difference-days-system.use-case';
+import type { ReadTaxReportPeriod } from '../application/use-cases/read-tax-report-period.use-case';
 import type { ReadTaxSecondAdmin } from '../application/use-cases/read-tax-second-admin.use-case';
 import type { ReadStoreHoursLimits } from '../application/use-cases/read-store-hours-limits.use-case';
 import type { ReadLawRule } from '../application/use-cases/read-law-rule.use-case';
@@ -69,6 +70,7 @@ export class SettingsFacadeImplementation implements SettingsFacade {
     private readonly readTax?: {
       readonly days: ReadTaxDifferenceDays;
       readonly daysSystem: ReadTaxDifferenceDaysSystem;
+      readonly reportPeriod: ReadTaxReportPeriod;
       readonly secondAdmin: ReadTaxSecondAdmin;
       readonly lawRule: ReadLawRule;
       readonly lawRuleSystem: ReadLawRuleSystem;
@@ -111,6 +113,16 @@ export class SettingsFacadeImplementation implements SettingsFacade {
       // The safe value below.
     }
     return 0;
+  }
+
+  async taxReportPeriod(context: CallContext) {
+    try {
+      const answer = await this.readTax?.reportPeriod.execute(context, {});
+      if (answer?.ok) return answer.value;
+    } catch {
+      // The default below.
+    }
+    return 'quarter' as const;
   }
 
   async taxSecondAdmin(context: CallContext) {

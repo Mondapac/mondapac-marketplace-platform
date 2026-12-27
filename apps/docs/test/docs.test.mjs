@@ -25,6 +25,7 @@ import { touchedSources } from '../scripts/lib/sources.mjs';
 import { routeOf } from '../scripts/lib/subjects.mjs';
 import { labelTables } from '../scripts/lib/tables.mjs';
 import { outOfDate } from '../scripts/touched.mjs';
+import { groupsWithPages } from '../src/nav/pages-in.mjs';
 
 const change = (files, before = {}, after = {}) => ({
   files,
@@ -314,4 +315,30 @@ test('the map of the events reads what a module listens to, also through a helpe
   ]);
   assert.deepEqual(subscriptionsIn(file, events), ['OrderPaid', 'SpendCapReached']);
   assert.equal(eventWords('SeoIndexingChangedV2Event'), 'seo indexing changed');
+});
+
+test('a new page is in the menu of its folder without a line in a shared file', () => {
+  const root = mkdtempSync(join(tmpdir(), 'docs-menu-'));
+  try {
+    const write = (name, top = '') => {
+      mkdirSync(join(root, 'admin/sales'), { recursive: true });
+      writeFileSync(join(root, 'admin/sales', name), `---\ntitle: A\n${top}---\n`);
+    };
+    write('refunds.md');
+    write('orders.md');
+    write('start.md', 'sidebar:\n  order: 1\n');
+    const groups = [
+      { label: 'Inbox', icon: 'inbox', folder: 'admin/inbox' },
+      { label: 'Sales', icon: 'clipboard', folder: 'admin/sales' },
+    ];
+    assert.deepEqual(groupsWithPages(groups, root), [
+      {
+        label: 'Sales',
+        icon: 'clipboard',
+        items: ['admin/sales/start', 'admin/sales/orders', 'admin/sales/refunds'],
+      },
+    ]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });

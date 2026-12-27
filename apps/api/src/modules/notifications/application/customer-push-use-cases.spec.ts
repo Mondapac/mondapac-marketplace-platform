@@ -9,6 +9,7 @@ import {
 } from '@mondapac/shared-kernel/testing';
 import { MemoryCustomerPushDevices } from '../../../../test/support/customer-push-fakes';
 import { FakeBrowser } from '../../../../test/support/fake-push-service';
+import { marketingRules } from '../../../../test/support/marketing-mail-fakes';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
 import {
   TEST_MARKET_CONFIG_DIRS,
@@ -19,6 +20,7 @@ import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import { CUSTOMER_PUSH_DEVICES_PER_ACCOUNT } from '../domain/customer-push';
+import type { QuietHours } from '../domain/marketing-mail-limits';
 import { ConfigNotificationsPolicy } from '../infrastructure/config-notifications-policy';
 import type { CustomerPushDependencies } from './customer-push-flow';
 import { ConfirmCustomerPushDevice } from './use-cases/confirm-customer-push-device.use-case';
@@ -55,6 +57,7 @@ describe.each(TEST_MARKETS)('customer notifications in market %s', (code) => {
   let consentCalls: unknown[];
   /** Runs once, right before the next consent is recorded: what another tab does meanwhile. */
   let meanwhile: (() => Promise<unknown>) | null;
+  let quiet: QuietHours | null;
   let nextId: number;
   let logged: unknown[];
 
@@ -97,6 +100,7 @@ describe.each(TEST_MARKETS)('customer notifications in market %s', (code) => {
     agreed = new Set();
     consentCalls = [];
     meanwhile = null;
+    quiet = { from: '20:30', until: '08:00' };
     nextId = 0x1000;
     logged = [];
     jest.spyOn(Logger.prototype, 'log').mockImplementation((...[line]: unknown[]) => {
@@ -134,7 +138,8 @@ describe.each(TEST_MARKETS)('customer notifications in market %s', (code) => {
           return ok({ granted: consent.granted });
         },
       },
-      policy: { customerPushEnabled: () => enabled },
+      policy: { customerPushEnabled: () => enabled, marketTimezone: () => 'Etc/UTC' },
+      rules: marketingRules(() => quiet),
       ids: { next: <T extends string>() => id<T>(nextId++) },
       clock,
     };
@@ -162,8 +167,14 @@ describe.each(TEST_MARKETS)('customer notifications in market %s', (code) => {
     const own = await list(customer());
     expect(own).toEqual({
       ok: true,
-      value: { publicKey: KEY, limit: 10, granted: true, devices: [device] },
+      value: {
+        ...{ publicKey: KEY, limit: 10, granted: true, devices: [device] },
+        marketing: { perWindow: 2, windowDays: 7, quiet, timeZone: 'Etc/UTC' },
+      },
     });
+    // Without the rule nothing is promised.
+    quiet = null;
+    expect(await list(customer())).toMatchObject({ ok: true, value: { marketing: null } });
     const { endpoint, p256dh, auth } = browser.subscription;
     const seen = JSON.stringify([result, own, logged]);
     for (const secret of [endpoint, p256dh, auth, 'sealed-for']) expect(seen).not.toContain(secret);

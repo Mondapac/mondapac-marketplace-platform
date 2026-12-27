@@ -35,6 +35,8 @@ A seller account is the start of your store on Mondapac. Creating it takes a few
 
 If you also shop on Mondapac, you can use the same email address. The two accounts stay separate, each with its own password.
 
+Mondapac opens area by area. On the page `/sell` you can check your postcode first, and [join the waiting list](/seller/get-started/waiting-list/) when your area is not open yet.
+
 ## Create the account
 
 1. Type your name and email address, and select **Create my seller account**.

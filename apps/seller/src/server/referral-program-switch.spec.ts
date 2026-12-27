@@ -14,14 +14,10 @@ vi.mock('./bff.ts', () => ({
 }));
 vi.mock('./server-fetch.ts', () => ({ serverGet: mocks.serverGet }));
 
-import {
-  forgetReferralProgram,
-  PROGRAM_KEPT_MAX,
-  PROGRAM_RETRY_MS,
-  PROGRAM_TTL_MS,
-  withReferralProgram,
-} from './referral-program-switch.ts';
+import { forgetExtraPoints, withExtraPoints } from './extra-points-switch.ts';
+import { forgetReferralProgram, withReferralProgram } from './referral-program-switch.ts';
 import type { SellerSession } from './session.ts';
+import { SHOWN_KEPT_MAX, SHOWN_RETRY_MS, SHOWN_TTL_MS } from './shown-page.ts';
 
 const KEY = 'marketing.own-seller-referral.manage';
 const OTHER = 'ordering.seller-order.view';
@@ -40,6 +36,7 @@ beforeEach(() => {
   mocks.serverGet.mockReset();
   mocks.host = 'seller.one.test';
   forgetReferralProgram();
+  forgetExtraPoints();
 });
 
 describe('the key of Refer a seller', () => {
@@ -68,7 +65,7 @@ describe('the key of Refer a seller', () => {
     expect(await keysOf([KEY])).toEqual([]);
     mocks.host = 'seller.one.test';
     expect(await keysOf([KEY])).toEqual([KEY]);
-    vi.advanceTimersByTime(PROGRAM_TTL_MS);
+    vi.advanceTimersByTime(SHOWN_TTL_MS);
     expect(await keysOf([KEY])).toEqual([]);
   });
 
@@ -79,7 +76,7 @@ describe('the key of Refer a seller', () => {
       const reads = mocks.serverGet.mock.calls.length;
       expect(await keysOf([KEY])).toEqual([]);
       expect(mocks.serverGet).toHaveBeenCalledTimes(reads);
-      vi.advanceTimersByTime(PROGRAM_RETRY_MS);
+      vi.advanceTimersByTime(SHOWN_RETRY_MS);
     }
     mocks.serverGet.mockResolvedValue(shown(true));
     expect(await keysOf([KEY])).toEqual([KEY]);
@@ -87,11 +84,33 @@ describe('the key of Refer a seller', () => {
 
   it('keeps a limited number of answers, and drops the oldest', async () => {
     mocks.serverGet.mockResolvedValue(shown(true));
-    for (let n = 0; n <= PROGRAM_KEPT_MAX; n += 1) await keysOf([KEY], `s${n}`);
+    for (let n = 0; n <= SHOWN_KEPT_MAX; n += 1) await keysOf([KEY], `s${n}`);
     mocks.serverGet.mockClear();
-    await keysOf([KEY], `s${PROGRAM_KEPT_MAX}`);
+    await keysOf([KEY], `s${SHOWN_KEPT_MAX}`);
     expect(mocks.serverGet).not.toHaveBeenCalled();
     await keysOf([KEY], 's0');
     expect(mocks.serverGet).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('the key of Extra points', () => {
+  const POINTS = 'loyalty.own-shop-points.manage';
+  const left = async (body: unknown) => {
+    forgetExtraPoints();
+    mocks.serverGet.mockResolvedValue({ kind: 'ok', body });
+    const session = {
+      permissionKeys: [POINTS, KEY],
+      sellerId: 'one',
+      sellerAccessState: 'approved',
+    };
+    return (await withExtraPoints(session as unknown as SellerSession)).permissionKeys;
+  };
+
+  it('stays while shops can give them, and for a store that still has them on', async () => {
+    expect(await left({ open: true, terms: null })).toEqual([POINTS, KEY]);
+    expect(await left({ open: false, terms: { perMajor: 2 } })).toEqual([POINTS, KEY]);
+    expect(await left({ open: false, terms: { perMajor: 0 } })).toEqual([KEY]);
+    expect(await left({ open: false, terms: null })).toEqual([KEY]);
+    expect(await left(null)).toEqual([KEY]);
   });
 });

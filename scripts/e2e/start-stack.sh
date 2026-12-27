@@ -48,6 +48,8 @@ export REDIS_URL="${REDIS_URL:-redis://127.0.0.1:6379}"
 export MAIL_CATCHER_URL="${MAIL_CATCHER_URL:-http://localhost:8025}"
 export OBJECT_STORE_DRIVER=disk OBJECT_STORE_DIR=./.object-store
 export STOREFRONT_ORIGIN=http://storefront.localhost:3003
+# No address search in the tests: the address step works without Mapbox (typed address).
+export MAPBOX_SEARCH_TOKEN=
 
 wait_ready() { # url label seconds log
   for _ in $(seq 1 "$3"); do
@@ -133,8 +135,6 @@ echo "[5/7] Buyer site (production build) on $STOREFRONT_ORIGIN"
   export BFF_CLIENT_ADDRESS_KEY_ID=storefront BFF_CLIENT_ADDRESS_SECRET="$STOREFRONT_ADDRESS_SECRET"
   export SELLER_SIGN_IN_URLS="AU=$SELLER_ORIGIN/sign-in"
   export STOREFRONT_HOSTS="$STOREFRONT_ORIGIN=AU" CLIENT_ADDRESS_SOURCE=socket
-  # No map in the tests: the address step works without Mapbox (typed address).
-  export MAPBOX_SEARCH_TOKEN= MAPBOX_COUNTRIES=
   nohup node server.mjs > "../../$LOGS/web.log" 2>&1 &
 )
 wait_ready http://localhost:3003/ "Buyer site" 90 "$LOGS/web.log"

@@ -46,6 +46,7 @@ export function SwitchDialog({
   const inFlight = useRef(false);
   const cancel = useRef<HTMLButtonElement>(null);
   const { area, name, which, on } = asked;
+  const waiting = area.waitingCount ?? 0;
   const key = `${which === 'delivery' ? 'delivery' : 'sign-up'}-${on ? 'on' : 'off'}`;
 
   async function confirm() {
@@ -109,6 +110,9 @@ export function SwitchDialog({
         <p className="text-sm text-fg-muted">
           {t('counts', { postcodes: area.postcodeCount, sellers: area.sellerCount })}
         </p>
+        {which === 'sellerOnboarding' && on && waiting > 0 ? (
+          <p>{t('waiting', { count: waiting })}</p>
+        ) : null}
         <p className="text-sm text-fg-muted">{t('code-asked')}</p>
         {problem === null ? null : <Banner tone="critical">{problem}</Banner>}
       </div>

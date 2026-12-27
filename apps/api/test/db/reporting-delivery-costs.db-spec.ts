@@ -5,6 +5,7 @@ import type { DeliveryCredit } from '../../src/modules/commission-payouts';
 import type { DeliveryReportFacts, OrderingReportingFacade } from '../../src/modules/ordering';
 import { DeliveryCostRecorder } from '../../src/modules/reporting/application/delivery-cost-recorder';
 import {
+  backfillInvoiceTax,
   syncCourierInvoices,
   type CourierInvoicesDependencies,
 } from '../../src/modules/reporting/application/courier-invoices-sync';
@@ -635,6 +636,7 @@ describe.each(TEST_MARKETS)('reporting delivery costs in market %s (database)', 
         fleet: 'uber_direct',
         issuedOn: '2032-05-08',
         unplaced,
+        billed: { amount: minor(5500n), tax: minor(500n) },
       });
       billed.set(invoiceId, sellerOrderIds);
       return invoiceId;
@@ -690,6 +692,8 @@ describe.each(TEST_MARKETS)('reporting delivery costs in market %s (database)', 
         issuedOn: new Date('2032-05-08T00:00:00Z'),
         unplacedCharges: 2,
         unplacedAmount: 700n,
+        billedAmount: 5500n,
+        billedTaxAmount: 500n,
         syncFinishedAt: null,
       });
       expect(await sync()).toEqual(
@@ -715,7 +719,11 @@ describe.each(TEST_MARKETS)('reporting delivery costs in market %s (database)', 
       clock.advance(Temporal.Duration.from({ hours: 1 }));
       booked(dearer.sellerOrderId);
       booked(disputed.sellerOrderId);
-      invoices.set(invoiceId, { ...invoices.get(invoiceId)!, unplaced: NOTHING });
+      invoices.set(invoiceId, {
+        ...invoices.get(invoiceId)!,
+        unplaced: NOTHING,
+        billed: { amount: minor(0n), tax: minor(0n) },
+      });
       expect(await tell(invoiceId)).toEqual(ok({ handled: true }));
       expect(await sync()).toMatchObject({ value: { deliveries: 2, invoicesFinished: 1 } });
       expect(await rowOf(dearer.sellerOrderId)).toMatchObject({
@@ -727,7 +735,12 @@ describe.each(TEST_MARKETS)('reporting delivery costs in market %s (database)', 
         disputedCharges: 0,
         disputedAmount: 0n,
       });
-      expect(await invoiceRow(invoiceId)).toMatchObject({ unplacedCharges: 0, unplacedAmount: 0n });
+      expect(await invoiceRow(invoiceId)).toMatchObject({
+        unplacedCharges: 0,
+        unplacedAmount: 0n,
+        billedAmount: 0n,
+        billedTaxAmount: 0n,
+      });
     });
 
     it('goes on from the last page, starts again when asked again, and passes a refusal over', async () => {
@@ -889,6 +902,64 @@ describe.each(TEST_MARKETS)('reporting delivery costs in market %s (database)', 
       // Every read had the end fixed by the first run, also after the clock moved on.
       expect(new Set(asked.windows.map((window) => String(window.to)))).toEqual(
         new Set([startedAt.toString()]),
+      );
+    });
+  });
+
+  describe('the backfill of the invoice tax', () => {
+    it('records every invoice again, page by page, and the job runs it beside the deliveries', async () => {
+      const all = Array.from({ length: 101 }, () => ids.next<'CourierInvoice'>()).sort();
+      for (const invoiceId of all) {
+        invoices.set(invoiceId, {
+          invoiceId,
+          fleet: 'uber_direct',
+          issuedOn: '2032-05-08',
+          unplaced: { charges: 0, amount: minor(0n) },
+          billed: { amount: minor(1100n), tax: null },
+        });
+      }
+      const where = { marketId: market.marketId, invoiceId: { in: all } };
+      const rows = async () => {
+        const read = await db.unitOfWork.run(
+          market,
+          async () => ok(await db.service.tx(market).reportingCourierInvoice.findMany({ where })),
+          { readOnly: true },
+        );
+        return read.ok ? read.value : [];
+      };
+      // As a release before the columns recorded them.
+      changedInvoices = all;
+      expect((await reconcile()).ok).toBe(true);
+      await db.unitOfWork.run(market, async () =>
+        ok(
+          await db.service.tx(market).reportingCourierInvoice.updateMany({
+            where,
+            data: { billedAmount: null, billedTaxAmount: null },
+          }),
+        ),
+      );
+      const known = all[0]!;
+      invoices.set(known, {
+        ...invoices.get(known)!,
+        billed: { amount: minor(-1100n), tax: minor(-100n) },
+      });
+
+      expect(await backfillInvoiceTax(deps, system(), 1)).toEqual(
+        ok({ invoices: 100, pages: 1, finished: false }),
+      );
+      expect((await rows()).filter((row) => row.billedAmount === null)).toHaveLength(1);
+      const job = await new BackfillDeliveryCosts(openGate(), deps).execute(system(), {});
+      expect(job).toMatchObject({ value: { invoices: 1 } });
+      const done = await rows();
+      expect(done.filter((row) => row.billedAmount === 1100n)).toHaveLength(100);
+      // A tax the courier did not state stays unknown; a credit note is below zero.
+      expect(done.filter((row) => row.billedTaxAmount === null)).toHaveLength(100);
+      expect(done.find((row) => row.invoiceId === known)).toMatchObject({
+        billedAmount: -1100n,
+        billedTaxAmount: -100n,
+      });
+      expect(await backfillInvoiceTax(deps, system())).toEqual(
+        ok({ invoices: 0, pages: 0, finished: true }),
       );
     });
   });

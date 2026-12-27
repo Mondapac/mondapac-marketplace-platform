@@ -29,6 +29,7 @@ import {
   DEFAULT_COLUMNS,
   NO_ACTIVITY,
   OPTIONAL_COLUMNS,
+  SORTS,
   cleanColumns,
   defaultDirection,
   filtersFor,
@@ -37,7 +38,7 @@ import {
   type OptionalColumn,
   type Sort,
 } from './seller-list-query.ts';
-import { KINDS, isStateTab, type Tab } from './types.ts';
+import { KINDS, TAX_CHECK_FILTERS, isStateTab, type Tab } from './types.ts';
 
 /**
  * The map filters of the applied values; the default period is left out, like any default. A period
@@ -102,6 +103,7 @@ export function SellersFilterPanel({
   activities,
   map,
   canSeeRates,
+  canSeeTaxChecks,
   onApply,
   close,
 }: {
@@ -114,6 +116,8 @@ export function SellersFilterPanel({
   readonly map: MapFilterOptions | null;
   /** The admin may see the commission rates of sellers, so may filter by them. */
   readonly canSeeRates: boolean;
+  /** The admin may see the tax details of sellers, so may filter by their open checks. */
+  readonly canSeeTaxChecks: boolean;
   readonly onApply: (filters: Filters) => void;
   readonly close: () => void;
 }) {
@@ -139,6 +143,15 @@ export function SellersFilterPanel({
             id: 'outsideArea',
             label: t('name.outsideArea'),
             options: [{ value: 'true', label: t('outside-area-yes') }],
+          },
+        ]
+      : []),
+    ...(view === 'all' && canSeeTaxChecks
+      ? [
+          {
+            id: 'taxCheck',
+            label: t('name.taxCheck'),
+            options: TAX_CHECK_FILTERS.map((value) => ({ value, label: t(`tax-check.${value}`) })),
           },
         ]
       : []),
@@ -275,6 +288,9 @@ export function SellersFilterPanel({
               ? {}
               : { kind: values['kind'] }),
             ...(values['outsideArea'] === 'true' ? { outsideArea: 'true' } : {}),
+            ...(values['taxCheck'] === undefined || values['taxCheck'] === ''
+              ? {}
+              : { taxCheck: values['taxCheck'] }),
             ...mapValues(values, current.mapStatus !== undefined),
             ...(values['areaCode'] === undefined || values['areaCode'] === ''
               ? {}
@@ -299,16 +315,31 @@ export function SellersFilterPanel({
   );
 }
 
-/** The sort menu (tabs read from the seller files): the tab's own order or the store name. */
+/** Which words name the two orders of a sort. */
+export const sortKindOf = (sort: Sort, view: Tab): 'name' | 'settle' | 'due' | 'newest' =>
+  sort === 'name'
+    ? 'name'
+    : sort === 'tax-due'
+      ? 'settle'
+      : view === 'awaiting-review'
+        ? 'due'
+        : 'newest';
+
+/**
+ * The sort menu (tabs read from the seller files): the tab's own order, the store name or, with the
+ * tax check filter, the day to settle by.
+ */
 export function SellersSortPanel({
   view,
   sort,
   direction,
+  byTaxCheck,
   onChange,
 }: {
   readonly view: Tab;
   readonly sort: Sort;
   readonly direction: Direction;
+  readonly byTaxCheck: boolean;
   readonly onChange: (sort: Sort, direction: Direction) => void;
 }) {
   const t = useTranslations('sellers.list.sort');
@@ -317,13 +348,13 @@ export function SellersSortPanel({
       name="sellers-sort"
       sort={sort}
       direction={direction}
-      fields={(['queue', 'name'] as const).map((value) => ({
+      fields={SORTS.filter((value) => byTaxCheck || value !== 'tax-due').map((value) => ({
         id: value,
         label: t(`field.${value}`),
       }))}
       defaultDirection={(value) => defaultDirection(value as Sort, view)}
       orderLabels={(value) => {
-        const kind = value === 'name' ? 'name' : view === 'awaiting-review' ? 'due' : 'newest';
+        const kind = sortKindOf(value as Sort, view);
         return [t(`${kind}.first`), t(`${kind}.second`)];
       }}
       labels={{ by: t('by'), order: t('order') }}
@@ -336,11 +367,13 @@ export function SellersSortPanel({
 export function SellersColumnsPanel({
   columns,
   canSeeRates,
+  canSeeTaxChecks,
   onSave,
   close,
 }: {
   readonly columns: readonly OptionalColumn[];
   readonly canSeeRates: boolean;
+  readonly canSeeTaxChecks: boolean;
   readonly onSave: (columns: readonly OptionalColumn[]) => void;
   readonly close: () => void;
 }) {
@@ -349,7 +382,10 @@ export function SellersColumnsPanel({
   return (
     <ListColumnsPanel
       columns={columns}
-      optional={OPTIONAL_COLUMNS.filter((id) => canSeeRates || id !== 'commission-rate')}
+      optional={OPTIONAL_COLUMNS.filter(
+        (id) =>
+          (canSeeRates || id !== 'commission-rate') && (canSeeTaxChecks || id !== 'tax-check'),
+      )}
       defaults={DEFAULT_COLUMNS}
       fixed={[{ id: 'store', label: t('col.store') }]}
       optionalLabel={(column) => t(`col.${column as OptionalColumn}`)}

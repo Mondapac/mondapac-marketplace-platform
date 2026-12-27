@@ -39,6 +39,7 @@ import {
   SEARCH_MIN,
   SELECT_MAX,
   cleanColumns,
+  columnsFor,
   FILTER_FIELDS,
   defaultDirection,
   filterCount,
@@ -48,6 +49,7 @@ import {
   listBody,
   searchOf,
   searchText,
+  withFilters,
   withSearch,
   withView,
   type FilterField,
@@ -60,7 +62,7 @@ import { useMapFilters } from './use-map-filters.ts';
 import { percentOf } from '../tax/rates.ts';
 import { LIST_KEY, payloadOf, queryOf, type SavedPayload } from './seller-list-saved.ts';
 import { SellersBulk } from './sellers-bulk.tsx';
-import { DueCell, HealthCell, StatusCell } from './sellers-cells.tsx';
+import { DueCell, HealthCell, StatusCell, TaxCheckCell } from './sellers-cells.tsx';
 import {
   DEFAULT_MAP_PERIOD,
   MAP_LIST_PATH,
@@ -71,12 +73,14 @@ import {
   SellersColumnsPanel,
   SellersFilterPanel,
   SellersSortPanel,
+  sortKindOf,
   useMapWords,
 } from './sellers-panels.tsx';
 import {
   FILE_TABS,
   SELLER_LIST_PATH,
   STATE_TABS,
+  TAX_CHECK_FILTERS,
   isStateTab,
   type SellerListCounts,
   type SellerListStateCounts,
@@ -132,6 +136,7 @@ export function SellersList({
   initialFilters,
   canUseMap = false,
   canSeeRates = false,
+  canSeeTaxChecks = false,
 }: {
   readonly csrfToken: string;
   /** The Market's "List paging" setting, Previous and next when it could not be read. */
@@ -148,6 +153,8 @@ export function SellersList({
   readonly canUseMap?: boolean;
   /** The admin may see the commission rates of sellers: the column and the filter are offered. */
   readonly canSeeRates?: boolean;
+  /** The admin may see the tax details of sellers: the tax check column and filter are offered. */
+  readonly canSeeTaxChecks?: boolean;
 }) {
   const t = useTranslations('sellers.list');
   const ts = useTranslations('sales-lists');
@@ -159,7 +166,9 @@ export function SellersList({
       ...DEFAULT_QUERY,
       view: initialTab,
       direction: forView(initialTab).direction,
-      ...(initialFilters === undefined ? {} : { filters: initialFilters }),
+      ...(initialFilters === undefined
+        ? {}
+        : withFilters({ ...DEFAULT_QUERY, view: initialTab }, initialFilters)),
     },
     forView,
     withView,
@@ -331,6 +340,8 @@ export function SellersList({
     writeIds(browserStorage(), storageKey, next);
   };
   const filters = filtersFor(query.view, query.filters);
+  const setFilters = (next: Filters) => list.change(withFilters(query, next));
+  const shownColumns = columnsFor(columns, filters, canSeeTaxChecks);
   const withoutFilter = (field: FilterField): Filters =>
     Object.fromEntries(Object.entries(filters).filter(([name]) => name !== field));
   // A saved tab that was deleted (here or by its owner) is no longer the one on show.
@@ -341,7 +352,7 @@ export function SellersList({
     }
   }, [saved, savedId, forgetSaved]);
 
-  const clearAll = () => list.reset({ q: '', filters: {} });
+  const clearAll = () => list.reset({ q: '', ...withFilters(query, {}) });
 
   const searched = stateView ? undefined : searchOf(query.q);
   const valueLabel = (field: FilterField, value: string): string => {
@@ -361,6 +372,10 @@ export function SellersList({
     }
     if (field === 'reason') return words.reason(value);
     if (field === 'selection') return words.selection(value);
+    if (field === 'taxCheck') {
+      const known = TAX_CHECK_FILTERS.find((option) => option === value);
+      return known === undefined ? value : t(`filter.tax-check.${known}`);
+    }
     if (field === 'postcode') return value;
     if (field === 'activityId') {
       return value === NO_ACTIVITY
@@ -400,7 +415,7 @@ export function SellersList({
                 field: fieldLabel(field),
                 value: valueLabel(field, value),
               }),
-              onRemove: () => list.change({ filters: withoutFilter(field) }),
+              onRemove: () => setFilters(withoutFilter(field)),
             },
           ];
     }),
@@ -497,6 +512,13 @@ export function SellersList({
           header: t('col.due'),
           cell: (row) => <DueCell row={row} zone={zone} />,
         };
+      case 'tax-check':
+        return {
+          id,
+          header: t('col.tax-check'),
+          headClassName: 'min-w-52',
+          cell: (row) => <TaxCheckCell row={row} zone={zone} />,
+        };
       case 'changed':
         return {
           id,
@@ -528,6 +550,9 @@ export function SellersList({
         };
     }
   };
+  // From the open tax checks a row opens the card where the check is settled.
+  const rowHref = (row: SellerSuperRow): string =>
+    `/sellers/${encodeURIComponent(row.sellerId)}${filters.taxCheck === undefined ? '' : '?tab=business#gst'}`;
   const tableColumns: SuperColumn<SellerSuperRow>[] = [
     {
       id: 'store',
@@ -538,7 +563,7 @@ export function SellersList({
         <div className="flex min-w-0 flex-col">
           {/* A plain link: opening the page reads business details and is audited. */}
           <a
-            href={`/sellers/${encodeURIComponent(row.sellerId)}`}
+            href={rowHref(row)}
             className="font-medium text-link wrap-anywhere underline focus-visible:outline-2 focus-visible:outline-focus"
           >
             <bdi>{row.storeName ?? unnamed}</bdi>
@@ -554,7 +579,7 @@ export function SellersList({
         </div>
       ),
     },
-    ...columns.filter((id) => id !== 'owner' || canSeeOwner).map(optionalColumn),
+    ...shownColumns.filter((id) => id !== 'owner' || canSeeOwner).map(optionalColumn),
   ];
 
   // Exactly the actions the row names (the API decides); an id the panel does not know is
@@ -566,20 +591,30 @@ export function SellersList({
           {
             id: 'open',
             label: t('row.open'),
-            onSelect: () => router.push(`/sellers/${encodeURIComponent(row.sellerId)}`),
+            onSelect: () => router.push(rowHref(row)),
           },
         ];
 
+  // The queue of tax checks with nothing in it is good news, not a search without a match.
+  const noTaxChecks = filters.taxCheck === 'open' && chips.length === 1;
   const empty = (
     <EmptyState
       size="compact"
-      icon={filtered ? 'search' : 'store'}
-      title={filtered ? t('empty.no-match') : t(`empty.${query.view}`)}
-      body={filtered ? t('empty.no-match-help') : undefined}
+      icon={noTaxChecks ? 'check' : filtered ? 'search' : 'store'}
+      title={
+        noTaxChecks
+          ? t('empty.tax-checks')
+          : filtered
+            ? t('empty.no-match')
+            : t(`empty.${query.view}`)
+      }
+      body={
+        noTaxChecks ? t('empty.tax-checks-help') : filtered ? t('empty.no-match-help') : undefined
+      }
       action={
         filtered ? (
           <Button variant="secondary" onClick={clearAll}>
-            {ts('clear-all')}
+            {noTaxChecks ? t('empty.show-all') : ts('clear-all')}
           </Button>
         ) : undefined
       }
@@ -616,8 +651,7 @@ export function SellersList({
   const pageSize = answer?.pageSize ?? query.pageSize;
   const page = answer?.page ?? query.page;
   const start = (page - 1) * pageSize;
-  const sortKind =
-    query.sort === 'name' ? 'name' : query.view === 'awaiting-review' ? 'due' : 'newest';
+  const sortKind = sortKindOf(query.sort, query.view);
   const sortOrder = t(
     `sort.${sortKind}.${query.direction === defaultDirection(query.sort, query.view) ? 'first' : 'second'}`,
   );
@@ -669,7 +703,7 @@ export function SellersList({
           rowName={(row) => row.storeName ?? unnamed}
           columns={tableColumns}
           rowLink={{
-            href: (row) => `/sellers/${encodeURIComponent(row.sellerId)}`,
+            href: rowHref,
             primaryHasLink: true,
           }}
           selection={{
@@ -700,7 +734,7 @@ export function SellersList({
           <SellersBulk
             selection={{ ids: [...selection.selected], allMatching: selection.allMatching, total }}
             query={query}
-            columns={columns}
+            columns={shownColumns}
             csrfToken={csrfToken}
           />
         ),
@@ -771,7 +805,8 @@ export function SellersList({
                   activities={activities}
                   map={map}
                   canSeeRates={canSeeRates}
-                  onApply={(next) => list.change({ filters: next })}
+                  canSeeTaxChecks={canSeeTaxChecks}
+                  onApply={setFilters}
                   close={close}
                 />
               ),
@@ -783,6 +818,7 @@ export function SellersList({
                   view={query.view}
                   sort={query.sort}
                   direction={query.direction}
+                  byTaxCheck={filters.taxCheck !== undefined}
                   onChange={(sort, direction) => list.change({ sort, direction })}
                 />
               ),
@@ -795,6 +831,7 @@ export function SellersList({
           <SellersColumnsPanel
             columns={columns}
             canSeeRates={canSeeRates}
+            canSeeTaxChecks={canSeeTaxChecks}
             onSave={saveColumns}
             close={close}
           />

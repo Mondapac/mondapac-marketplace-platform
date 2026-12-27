@@ -100,6 +100,7 @@ describe.each(TEST_MARKETS)("a seller's own payout terms in market %s", (code) =
       unitOfWork: new FakeUnitOfWork(),
       ledger: {} as never,
       marketCommission: {} as never,
+      commissionTax: {} as never,
       versions: new MemoryCommissionVersions(),
       policy,
       ...stores,

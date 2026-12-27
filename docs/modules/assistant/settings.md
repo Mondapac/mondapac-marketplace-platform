@@ -73,7 +73,7 @@ The guardrails of plan section 5 (numbers only from server cards, certification 
 `evaluateClaim`, no mutating tool, never payment, refunds, orders, addresses, accounts, discount
 codes or Cost) and the model configuration. Since package 4 that configuration is per Market,
 as `MARKET=value` pairs: `ASSISTANT_MODEL_API_KEY` (a server secret; the admin read shows only
-`set` / `not-set`). Which models the chat uses is the Market's list for the `chat` task type in
+`set` / `not-set`, and `set` also for a key of Settings > Connections whose account is confirmed). Which models the chat uses is the Market's list for the `chat` task type in
 the AI Gateway settings (`ai-models-chat`, AI Gateway G4b). The model tier (`modelTier`, and the
 variables `ASSISTANT_MODEL_FAST` / `ASSISTANT_MODEL_BALANCED`) went in AI Gateway G4d1: a PUT that
 still sends `modelTier` answers 400 `unknown-field`, and a variable still set is ignored and named

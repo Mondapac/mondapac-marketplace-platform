@@ -17,6 +17,7 @@ import {
   COMMISSION_PAYOUTS_SETTLEMENT_VIEW,
 } from '../../contracts/permissions';
 import { LEDGER_KINDS } from '../../domain/ledger';
+import { BLOCKED_REASONS, HELD_SCOPES, HELD_SORT_KEYS, HELD_VIEWS } from '../../domain/held-money';
 import { HOLD_REASONS } from '../../domain/payout-hold';
 import {
   HOLD_LIST_STATUSES,
@@ -42,6 +43,7 @@ import { DISPUTE_STATUSES } from '../../domain/dispute';
 import { PAYOUT_STATES } from '../../domain/payout';
 import { APPROVAL_MODES } from '../../domain/payout-terms';
 import { OWN_PAYOUT_SORT_KEYS } from '../../domain/own-payout-list';
+import { PAYOUT_ORDER_SORT_KEYS, PAYOUT_ORDER_VIEWS } from '../../domain/payout-breakdown';
 import { parseOwnPayoutSelector } from '../own-payout-list-flow';
 
 // The lists commission-payouts registers with `lists` (super list phase 4, PR10) so they have
@@ -173,8 +175,8 @@ const OWN_PAYOUTS: ListDefinition = {
 /** The amounts the filter panel offers, in whole units of the Market currency. */
 const AMOUNT_STEPS = ['10', '50', '100', '500', '1000'] as const;
 
-const SELLER_LEDGER: ListDefinition = {
-  listKey: 'admin.commission-payouts.seller-ledger',
+const ledgerList = (listKey: string): ListDefinition => ({
+  listKey,
   population: 'admin',
   viewKey: COMMISSION_PAYOUTS_SETTLEMENT_VIEW.key,
   shareKey: COMMISSION_PAYOUTS_SAVED_FILTER_SHARE.key,
@@ -191,7 +193,12 @@ const SELLER_LEDGER: ListDefinition = {
     sorts: LEDGER_SORT_KEYS,
     check: ({ filters }) => amountRange(filters),
   }),
-};
+});
+
+const SELLER_LEDGER = ledgerList('admin.commission-payouts.seller-ledger');
+
+/** The Market-wide Ledger page (accounting plan 2.3): the same words, for every seller's rows. */
+const MARKET_LEDGER = ledgerList('admin.commission-payouts.ledger');
 
 const SELLER_HOLDS: ListDefinition = {
   listKey: 'admin.commission-payouts.seller-holds',
@@ -212,11 +219,68 @@ const SELLER_HOLDS: ListDefinition = {
   }),
 };
 
+// The orders of one payout (accounting PR 2.4), for an admin and for the seller. The payout comes
+// from the page, never from the saved document, so a filter fits every payout. The amounts are the
+// minor units the list's own query takes.
+const MINOR_AMOUNT = /^[0-9]{1,15}$/;
+const payoutOrdersPayload = closedListPayloadParser({
+  views: PAYOUT_ORDER_VIEWS,
+  defaultView: 'all',
+  filters: [
+    ['paid', { kind: 'word', values: SAVED_DATE_PRESETS }],
+    ['minAmount', { kind: 'text', pattern: MINOR_AMOUNT }],
+    ['maxAmount', { kind: 'text', pattern: MINOR_AMOUNT }],
+  ],
+  sorts: PAYOUT_ORDER_SORT_KEYS,
+  check: ({ filters }) => amountRange(filters),
+});
+
+const PAYOUT_ORDERS: ListDefinition = {
+  listKey: 'admin.commission-payouts.payout-orders',
+  population: 'admin',
+  viewKey: COMMISSION_PAYOUTS_PAYOUT_VIEW.key,
+  shareKey: COMMISSION_PAYOUTS_SAVED_FILTER_SHARE.key,
+  parsePayload: payoutOrdersPayload,
+};
+
+const OWN_PAYOUT_ORDERS: ListDefinition = {
+  listKey: 'seller.commission-payouts.payout-orders',
+  population: 'seller',
+  scope: 'store',
+  viewKey: COMMISSION_PAYOUTS_EARNINGS_VIEW.key,
+  shareKey: COMMISSION_PAYOUTS_OWN_SAVED_FILTER_SHARE.key,
+  parsePayload: payoutOrdersPayload,
+};
+
+const HELD_MONEY: ListDefinition = {
+  listKey: 'admin.commission-payouts.held-money',
+  population: 'admin',
+  viewKey: COMMISSION_PAYOUTS_SETTLEMENT_VIEW.key,
+  shareKey: COMMISSION_PAYOUTS_SAVED_FILTER_SHARE.key,
+  parsePayload: closedListPayloadParser({
+    views: HELD_VIEWS,
+    defaultView: 'all',
+    filters: [
+      ['reason', { kind: 'word', values: [...HOLD_REASONS, ...BLOCKED_REASONS] }],
+      ['scope', { kind: 'word', values: HELD_SCOPES }],
+      ['since', { kind: 'word', values: SAVED_DATE_PRESETS }],
+      ['minAmount', { kind: 'word', values: PAYOUT_AMOUNT_STEPS }],
+      ['maxAmount', { kind: 'word', values: PAYOUT_AMOUNT_STEPS }],
+    ],
+    sorts: HELD_SORT_KEYS,
+    check: ({ filters }) => amountRange(filters),
+  }),
+};
+
 export const COMMISSION_PAYOUTS_LISTS: readonly ListDefinition[] = [
   PAYOUTS,
   DISPUTES,
   MONEY_DIFFERENCES,
   OWN_PAYOUTS,
   SELLER_LEDGER,
+  MARKET_LEDGER,
   SELLER_HOLDS,
+  PAYOUT_ORDERS,
+  OWN_PAYOUT_ORDERS,
+  HELD_MONEY,
 ];

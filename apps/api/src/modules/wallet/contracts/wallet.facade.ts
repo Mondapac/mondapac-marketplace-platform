@@ -121,11 +121,11 @@ export interface SpendableCredit {
 
 /**
  * Why a customer's credit moved: `given` (promo credit), `refund` (an order refunded as credit),
- * `used` (an order took it), `returned` (that order was refunded or cancelled), `expired`, or
- * `taken-back` (the order it came from was refunded).
+ * `used` (an order took it), `returned` (that order was refunded or cancelled), `expired`,
+ * `taken-back` (the order it came from was refunded) or `settled` (before the account is deleted).
  */
 export type CreditMovementKind =
-  'given' | 'refund' | 'used' | 'returned' | 'expired' | 'taken-back';
+  'given' | 'refund' | 'used' | 'returned' | 'expired' | 'taken-back' | 'settled';
 
 export interface CreditMovement {
   readonly id: Id<'WalletJournal'>;

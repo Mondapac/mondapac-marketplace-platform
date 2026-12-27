@@ -7,6 +7,7 @@ import {
 import { ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, MarketContext, Money, Result } from '@mondapac/shared-kernel';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../../test/support/test-config';
+import { FakeTermsPolicy } from '../../../../../test/support/sellers-terms-fakes';
 import { InMemoryBuyingGate } from '../../../../../test/support/sellers-buying-gate-fakes';
 import { createUseCaseGate } from '../../../../platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../../../platform/market-config/market-config';
@@ -14,7 +15,7 @@ import { MarketRegistry } from '../../../../platform/market-config/market-regist
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import type { ApprovedStoreFacts } from '../../domain/published-store';
 import type { AccessState } from '../../domain/seller-status';
-import { MarketConfigMinimumOrderPolicy } from '../../infrastructure/market-config-minimum-order-policy';
+import { minimumOrderPolicyOf } from '../../../../../test/support/dated-limits-fake';
 import type { PublishedStoreRepository } from '../ports/published-store.repository';
 import type { SellerAccessReader } from '../ports/seller-access-reader';
 import type { SellerMarketPolicy } from '../ports/seller-market-policy';
@@ -53,7 +54,7 @@ import type { StoredActivityAssignment } from '../../domain/seller-business-acti
 
 const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
 const gate = createUseCaseGate(markets, null);
-const minimumOrderPolicy = new MarketConfigMinimumOrderPolicy(markets);
+const minimumOrderPolicy = minimumOrderPolicyOf(markets);
 const ids = new SequenceIdGenerator(new FixedClock(Temporal.Instant.from('2026-10-10T10:00:00Z')));
 
 const unitOfWork: UnitOfWork = {
@@ -108,7 +109,12 @@ describe.each([
       operatingTimezone: zone,
       firstApprovedAt: Temporal.Instant.from(firstApprovedAt),
     });
-    facts.set(sellerId, { hasIdentifier: true, operatingTimezone: zone, openClaimConflict: false });
+    facts.set(sellerId, {
+      hasIdentifier: true,
+      operatingTimezone: zone,
+      openClaimConflict: false,
+      termsDueAt: null,
+    });
     states.set(sellerId, options.state ?? 'approved');
     if (options.minimum !== undefined) minimums.set(sellerId, options.minimum);
     return sellerId;
@@ -194,6 +200,7 @@ describe.each([
       sellingFacts,
       accessReader,
       policy,
+      termsPolicy: new FakeTermsPolicy(),
       ...buyingGate.ports(),
       publishedStores,
       storeProfiles,

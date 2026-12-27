@@ -8,6 +8,7 @@ import {
   SEARCH_MAX_LENGTH,
   SEARCH_MIN_LENGTH,
 } from '../domain/seller-list';
+import { TAX_CHECK_FILTERS, TAX_CHECK_PROBLEMS } from '../domain/tax-check';
 import {
   SELLER_LIST_EXPORT_COLUMNS,
   SELLER_LIST_ROW_ACTIONS,
@@ -359,6 +360,15 @@ export class SellerSuperListRequest {
   ownRate?: boolean | 'true' | 'false';
 
   @ApiPropertyOptional({
+    enum: TAX_CHECK_FILTERS,
+    description:
+      'The tab all only, and only with sellers.tax-registration.view (else access.denied): ' +
+      'approved sellers the business register contradicts. differs: the other answer about the tax ' +
+      'registration; not-active: the business number is unknown or cancelled; open: both.',
+  })
+  taxCheck?: (typeof TAX_CHECK_FILTERS)[number];
+
+  @ApiPropertyOptional({
     minLength: SEARCH_MIN_LENGTH,
     maxLength: SEARCH_MAX_LENGTH,
     description:
@@ -381,7 +391,8 @@ export class SellerSuperListRequest {
     description:
       "queue is the tab's own order (awaiting review: oldest submission first; incomplete: " +
       'latest change first; changes needed, all and the state tabs: newest seller first); name is the store ' +
-      'name, A to Z, a seller with no name last. The seller id breaks a tie. A state tab takes ' +
+      'name, A to Z, a seller with no name last; tax-due, only with taxCheck: numbers that are not ' +
+      'active, then the soonest day to settle by. The seller id breaks a tie. A state tab takes ' +
       'queue, desc only.',
   })
   sort?: (typeof SELLER_LIST_SORT_KEYS)[number];
@@ -432,12 +443,50 @@ export class SellerSuperListExportRequest {
     oneOf: [{ type: 'boolean' }, { type: 'string', enum: ['true', 'false'] }],
   })
   ownRate?: boolean | 'true' | 'false';
+  @ApiPropertyOptional({ enum: TAX_CHECK_FILTERS }) taxCheck?: string;
   @ApiPropertyOptional({ minLength: SEARCH_MIN_LENGTH, maxLength: SEARCH_MAX_LENGTH }) q?: string;
   @ApiPropertyOptional({ enum: SELLER_LIST_SORT_KEYS }) sort?: string;
   @ApiPropertyOptional({ enum: ['asc', 'desc'] }) direction?: string;
 }
 
+export class SellerListTaxCheckView {
+  @ApiProperty({ enum: TAX_CHECK_PROBLEMS })
+  problem!: (typeof TAX_CHECK_PROBLEMS)[number];
+
+  @ApiProperty({ type: Boolean, nullable: true, description: "The seller's answer in force." })
+  registered!: boolean | null;
+
+  @ApiProperty({
+    type: Boolean,
+    nullable: true,
+    description: "The register's answer; null for a number that is not active.",
+  })
+  registerSays!: boolean | null;
+
+  @ApiProperty({ description: 'ISO instant the check was opened.' })
+  since!: string;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'ISO instant a difference is to be settled by.',
+  })
+  settleBy!: string | null;
+
+  @ApiProperty({ description: 'Whether that instant has passed, on the server clock.' })
+  overdue!: boolean;
+}
+
 export class SellerSuperListRowView extends SellerListRowView {
+  @ApiProperty({
+    type: SellerListTaxCheckView,
+    nullable: true,
+    description:
+      'Both answers about the tax registration, when the business register contradicts the seller; ' +
+      'null without an open check and without sellers.tax-registration.view.',
+  })
+  taxCheck!: SellerListTaxCheckView | null;
+
   @ApiProperty({
     enum: SELLER_LIST_ROW_ACTIONS,
     isArray: true,

@@ -79,6 +79,8 @@ describe.each(TEST_MARKETS)('publishedProduct in market %s', (code) => {
   const facade = new CatalogFacadeImplementation({
     offerSellUnits: undefined as never,
     offerSellUnitsSystem: undefined as never,
+    onSaleSpans: undefined as never,
+    onSaleSpansSystem: undefined as never,
     offerNamesSystem: undefined as never,
     sellUnitLabels: undefined as never,
     offerTaxCategories: undefined as never,

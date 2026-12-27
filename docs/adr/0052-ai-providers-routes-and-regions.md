@@ -8,6 +8,8 @@ approved with «ساخت» on 2026-11-25). Drafted by Mohammad (software-archite
 **Amends:** ADR-0019 decision 12 (closes the "ADR 3" item: provider, model, region, residency
 value, data categories, contract and cost cap are decided here or by the mechanism recorded here)
 **Amended by:** ADR-0058 (2026-12-06: a test-only route outside production, decision 3)
+**Superseded in part by:** ADR-0080 (2026-12-27; decisions 3 and 9, where a key is kept and that a new
+one needs a restart, once a route's service is on the Connections page)
 **Relates to:** ADR-0019 R7, R8 and decisions 3 and 9; ADR-0002 decision 1 and INTL-53
 (`Market.data_residency_requirement`); ADR-0003 decision 5; ADR-0053 (model choice in the admin
 panel); `docs/design/domain/platform-ai.md` sections 6, 8 and 9
@@ -41,7 +43,9 @@ contract and region before it is used, and the panel must not be able to bypass 
    - a processing region recorded in the row that satisfies the Market's
      `data_residency_requirement`; a row without a region is never usable;
    - a server key for that provider and Market in the environment's secret manager (Kazem); keys
-     never live in the database, a log, the panel or the browser;
+     never live in the database, a log, the panel or the browser *(superseded in part by ADR-0080,
+     2026-12-27: sealed in the database and entered in the panel for the services its page declares;
+     still never in a log, and never sent back to a browser)*;
    - a passed real-model evaluation for the capability, bound to provider, model and prompt version
      (ADR-0019 decision 9), recorded in the repository's evaluation-results file;
    - not past its retirement date.
@@ -80,7 +84,8 @@ contract and region before it is used, and the panel must not be able to bypass 
    cap values are admin settings per Market (ADR-0053). Each month the gateway total is compared
    with the provider invoice; a mismatch raises an alert.
 9. **Key rotation** needs a server restart (keys are read at boot), not a release. Reload without a
-   restart is FE-234.
+   restart is FE-234. *(Superseded in part by ADR-0080 decision 8, 2026-12-27: a key saved on the
+   Connections page counts without a restart, once its account is confirmed.)*
 
 ## Verification log
 Reference only (decision 2). Each entry: route, date, reviewer, reference. Empty at acceptance: no

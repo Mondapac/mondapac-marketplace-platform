@@ -56,6 +56,13 @@ model ReportingSellerOrder {
   /// or account id is ever stored in reporting.
   buyerFirstOrder      Boolean?  @map("buyer_first_order")
   buyerFirstWithSeller Boolean?  @map("buyer_first_with_seller")
+  /// Whether the tax of the delivery was saved on the order: false when the buyer paid a delivery
+  /// whose tax nobody knows (`shipping_tax_amount` is then 0). True for a delivery that cost nothing.
+  /// Null only on a row recorded before the column, until the backfill's own-tax pass.
+  shippingTaxRecorded  Boolean?  @map("shipping_tax_recorded")
+  /// Mondapac's own registration for the Market's indirect tax when the order was placed (registered |
+  /// not-registered | unknown, CHECK), as ordering froze it. Null as the column above.
+  platformStatus       String?   @map("platform_status") @db.VarChar(16)
   recordedAt           DateTime  @map("recorded_at") @db.Timestamptz(6)
   updatedAt            DateTime  @map("updated_at") @db.Timestamptz(6)
 
@@ -164,6 +171,7 @@ model ReportingSellerTaxFact {
 
   @@id([marketId, kind, sourceId])
   @@index([marketId, sellerDay, sellerId])
+  @@index([marketId, sellerId, sellerDay])
   @@map("seller_tax_facts")
   @@schema("reporting")
 }
@@ -249,7 +257,7 @@ model ReportingBackfillProgress {
   marketId    String    @map("market_id") @db.VarChar(8)
   tenantId    String    @map("tenant_id")
   /// The kind of fact (CHECK). "ledger", "delivery-costs", "net-revenue", "referral-credits",
-  /// "admin-credits", "points-credits" and "discount-uses" are backfills with a window end of their own.
+  /// "admin-credits", "points-credits", "discount-uses", "fee-charges" and "invoice-tax" are backfills with a window end of their own.
   kind        String    @db.VarChar(16)
   until       DateTime  @db.Timestamptz(6)
   after       String?   @db.Uuid
@@ -386,6 +394,9 @@ model ReportingOrderNetRevenue {
   feeState               String    @default("waiting") @map("fee_state") @db.VarChar(16)
   feeAmount              BigInt?   @map("fee_amount")
   feeReadAt              DateTime? @map("fee_read_at") @db.Timestamptz(6)
+  /// Whether payments knew every fee of the order at that read, in whatever currency (`fee_state` is
+  /// `unknown` for a fee in another one). Null: read before the column, until the `fee-charges` pass.
+  feesComplete           Boolean?  @map("fees_complete")
   /// What banks took for good, less what sellers repaid.
   disputeState           String    @default("waiting") @map("dispute_state") @db.VarChar(16)
   lostDisputeAmount      BigInt?   @map("lost_dispute_amount")
@@ -428,6 +439,34 @@ model ReportingPlatformCredit {
   @@schema("reporting")
 }
 
+/// One fee Stripe took for an order's card payment or dispute (tax section, PR 2.2), copied from
+/// payments' reporting facade when the order's net revenue is recorded. Insert-only, like the row it
+/// copies. It counts on the day it was charged in the Market's zone, unlike `order_net_revenue`,
+/// where it belongs to the day the order was paid. Ids and money only.
+model ReportingFeeCharge {
+  marketId    String   @map("market_id") @db.VarChar(8)
+  tenantId    String   @map("tenant_id")
+  /// Payments' id (plain, no foreign key across schemas).
+  feeChargeId String   @map("fee_charge_id") @db.Uuid
+  orderId     String   @map("order_id") @db.Uuid
+  /// payment-processing | dispute (CHECK).
+  kind        String   @db.VarChar(24)
+  /// The currency of the Stripe balance: it can differ from the Market's.
+  currency    String   @db.Char(3)
+  /// Minor units, above zero, the tax included.
+  amount      BigInt
+  /// The tax Stripe stated inside the amount; null when it stated none, which is unknown, not 0.
+  taxAmount   BigInt?  @map("tax_amount")
+  chargedAt   DateTime @map("charged_at") @db.Timestamptz(6)
+  chargedDay  DateTime @map("charged_day") @db.Date
+  recordedAt  DateTime @map("recorded_at") @db.Timestamptz(6)
+
+  @@id([marketId, feeChargeId])
+  @@index([marketId, chargedDay])
+  @@map("fee_charges")
+  @@schema("reporting")
+}
+
 /// A courier invoice that was confirmed (delivery cost report, PR 3.3), as shipping's reporting facade
 /// reports it: its charges in dispute that belong to no known delivery, on the invoice's own day, and
 /// how far the deliveries on it were read again since its last event. A voided invoice stays, with no
@@ -443,6 +482,11 @@ model ReportingCourierInvoice {
   /// Minor units of `currency`, tax included.
   unplacedCharges  Int       @map("unplaced_charges")
   unplacedAmount   BigInt    @map("unplaced_amount")
+  /// The whole invoice, tax included, and the tax in it: a credit note is below zero, a voided invoice
+  /// is 0. A null tax beside an amount: the courier did not say and no admin entered it. Both null
+  /// only on a row recorded before the columns, until the `invoice-tax` backfill.
+  billedAmount     BigInt?   @map("billed_amount")
+  billedTaxAmount  BigInt?   @map("billed_tax_amount")
   /// When the read behind the figures began; a write with an earlier one is left out.
   readAt           DateTime  @map("read_at") @db.Timestamptz(6)
   /// The last event that asked for its deliveries, the last seller order read since, the ones that
@@ -461,7 +505,7 @@ model ReportingCourierInvoice {
 
 /// One row of commission-payouts' seller ledger of a kind reporting reads (dashboards v2, phase 1,
 /// PR 4): `commission`, `refund-commission`, `cashback-seller`, `refund-cashback-seller`,
-/// `commission-tax` or `refund-commission-tax` (ADR-0073; none is written yet), read through its reporting facade. Insert-only, like the ledger row it copies: the amount is never
+/// `commission-tax` or `refund-commission-tax` (ADR-0073; since tax section PR 3.4), read through its reporting facade. Insert-only, like the ledger row it copies: the amount is never
 /// negative and the kind gives the direction. `market_day` is the day of `occurred_at` in the
 /// Market's zone. Ids and money only.
 model ReportingLedgerEntry {

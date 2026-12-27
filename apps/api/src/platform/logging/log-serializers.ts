@@ -43,12 +43,35 @@ function contentLengthOf(headers: SerializedRequest['headers']): number | undefi
   return Number(value);
 }
 
+/** The only words an address of the Connections page may hold; anything else could be a pasted key. */
+const CONNECTIONS_PATH = '/settings/admin/connections/';
+const CONNECTIONS_WORDS = [
+  ...['drafts', 'apply', 'history', 'test'],
+  ...['restore', 'remove', 'leaked', 'confirm'],
+];
+
+function loggedPath(url: string): string {
+  // Path only: query strings can carry tokens (password reset, verification).
+  const path = url.split('?', 1)[0]!;
+  // Also an address typed badly: encoded letters and slashes, or a slash too many.
+  const plain = path
+    .replace(/%([0-9a-f]{2})/giu, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)))
+    .replace(/\/{2,}/gu, '/');
+  const at = plain.toLowerCase().indexOf(CONNECTIONS_PATH);
+  if (at < 0) return path;
+  const end = at + CONNECTIONS_PATH.length;
+  const rest = plain.slice(end).split('/');
+  return (
+    plain.slice(0, end) +
+    rest.map((part) => (part === '' || CONNECTIONS_WORDS.includes(part) ? part : '-')).join('/')
+  );
+}
+
 function serializeRequest(req: SerializedRequest): LoggedRequest {
   const contentLength = contentLengthOf(req.headers);
   return {
     method: req.method,
-    // Path only: query strings can carry tokens (password reset, verification).
-    url: req.url.split('?', 1)[0]!,
+    url: loggedPath(req.url),
     ...(contentLength === undefined ? {} : { contentLength }),
   };
 }

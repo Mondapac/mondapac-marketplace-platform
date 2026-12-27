@@ -257,6 +257,10 @@ export class ProgramBody {
   @ApiProperty({ description: 'Points `activities` gave this month so far, of `monthBudget`.' })
   activitiesGiven!: number;
   @ApiProperty({ format: 'date' }) earliestWorseStart!: string;
+  @ApiProperty({
+    description: 'Days buyers are told before (the law and tax rule `points-notice`).',
+  })
+  noticeDays!: number;
   @ApiProperty({ description: 'Purchases earn points: the Market has the program on.' })
   enabled!: boolean;
   @ApiProperty({ description: "The Market's tax answer is in; without it nothing is earned." })
@@ -366,6 +370,7 @@ export const programBody = (view: ProgramView): ProgramBody => ({
   },
   activitiesGiven: view.activitiesGiven,
   earliestWorseStart: view.earliestWorseStart.toString(),
+  noticeDays: view.noticeDays,
   enabled: view.settings.enabled,
   taxConfirmed: view.taxConfirmed,
 });

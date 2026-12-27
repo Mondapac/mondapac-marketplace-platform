@@ -29,7 +29,11 @@ import { MARKETING_SELLER_REFERRAL_VIEW } from '../marketing';
 import { PROMOTIONS_PROMOTION_MANAGE, PROMOTIONS_REFERRAL_VIEW } from '../promotions';
 import { REVIEWS_MODERATION_QUEUE, REVIEWS_SELLER_VIEW } from '../reviews';
 import { SECURITY_VIEW } from '../security';
-import { SELLERS_BUSINESS_ACTIVITY_MANAGE, SELLERS_SELLER_VIEW } from '../sellers';
+import {
+  SELLERS_BUSINESS_ACTIVITY_MANAGE,
+  SELLERS_SELLER_VIEW,
+  SELLERS_TAX_REGISTRATION_VIEW,
+} from '../sellers';
 import { SYSTEM_REQUESTS_REQUEST_VIEW } from '../system-requests';
 import { WALLET_CREDIT_VIEW } from '../wallet';
 import { checkWorkQueueSources } from './application/work-queue-source';
@@ -82,6 +86,7 @@ describe('the bound work-queue sources', () => {
       applications: record('sellers.applications'),
       unhealthySellers: record('sellers.unhealthySellers'),
       activityChangeRequests: record('sellers.activityChangeRequests'),
+      taxChecks: record('sellers.taxChecks'),
     },
     security: { openAlerts: record('security.openAlerts') },
     certification: {
@@ -112,6 +117,7 @@ describe('the bound work-queue sources', () => {
     },
     reviews: {
       sellerUnanswered: record('reviews.sellerUnanswered'),
+      moderationDisputed: record('reviews.moderationDisputed'),
       moderationHeld: record('reviews.moderationHeld'),
       moderationReported: record('reviews.moderationReported'),
     },
@@ -301,6 +307,13 @@ describe('the bound work-queue sources', () => {
         live: false,
       },
       {
+        key: 'reviews.disputed',
+        panel: 'admin',
+        level: 'today',
+        requires: [REVIEWS_MODERATION_QUEUE.key],
+        live: false,
+      },
+      {
         key: 'reviews.held',
         panel: 'admin',
         level: 'today',
@@ -319,6 +332,13 @@ describe('the bound work-queue sources', () => {
         panel: 'admin',
         level: 'today',
         requires: [SELLERS_SELLER_VIEW.key],
+        live: false,
+      },
+      {
+        key: 'sellers.tax-checks',
+        panel: 'admin',
+        level: 'today',
+        requires: [SELLERS_TAX_REGISTRATION_VIEW.key],
         live: false,
       },
       {
@@ -506,9 +526,11 @@ describe('the bound work-queue sources', () => {
       'pricing.priceHolds',
       'payments.restrictedAccounts',
       'commissionPayouts.payoutHolds',
+      'reviews.moderationDisputed',
       'reviews.moderationHeld',
       'reviews.moderationReported',
       'sellers.unhealthySellers',
+      'sellers.taxChecks',
       'promotions.budgetsNearLimit',
       'sellers.activityChangeRequests',
       'catalog.brandMerges',

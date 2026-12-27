@@ -79,6 +79,9 @@ export interface PayoutRepository {
 
   findWithItems(market: MarketContext, id: Id<'Payout'>): Promise<PayoutWithItems | null>;
 
+  /** How many seller orders the payout holds. */
+  countItems(market: MarketContext, id: Id<'Payout'>): Promise<number>;
+
   /** The payout payments' transfer id was written to. */
   findByTransferExecution(
     market: MarketContext,

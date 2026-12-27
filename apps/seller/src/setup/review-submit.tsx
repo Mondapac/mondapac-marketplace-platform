@@ -200,7 +200,7 @@ export function ReviewSubmit({
       {file.registerResult === 'not-matched' && sendable ? (
         <Banner tone="attention">
           <p>{t('sellers.number.status.not-matched')}</p>
-          <p>{t('sellers.number.status.not-matched-next')}</p>
+          <p>{t('sellers.submit.not-matched-next', { identifierLabel })}</p>
         </Banner>
       ) : null}
       {outside ? <Banner tone="attention">{t('sellers.submit.blocked-area')}</Banner> : null}

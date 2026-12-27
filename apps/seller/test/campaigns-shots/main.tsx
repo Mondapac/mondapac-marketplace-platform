@@ -70,8 +70,11 @@ const sale: PayoutPreview = {
   shopperPaysMinor: '2125',
   commissionRateBps: 1500,
   commissionMinor: '371',
-  sellerReceivesMinor: '1878',
-  sellerReceivesWithoutMinor: '2089',
+  commissionTaxRateBps: 1000,
+  commissionTaxIncluded: false,
+  commissionTaxMinor: '37',
+  sellerReceivesMinor: '1841',
+  sellerReceivesWithoutMinor: '2047',
   taxRateEstimated: false,
 };
 const ANSWERS: Readonly<Record<string, unknown>> = {

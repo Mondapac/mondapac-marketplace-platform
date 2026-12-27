@@ -264,7 +264,7 @@ export class InvalidPriceSeriesStateError extends Error {
 const ONE_MS = { milliseconds: 1 };
 
 /** A record that has been, or is, the regular price in force (never pending, rejected or superseded). */
-function isPriced(record: RegularPriceRecord): boolean {
+export function isPriced(record: RegularPriceRecord): boolean {
   return record.status === 'ACCEPTED' || record.status === 'APPROVED';
 }
 
@@ -273,12 +273,21 @@ function isPriced(record: RegularPriceRecord): boolean {
  * whose effective period contains the instant. A retired series has none.
  */
 export function effectiveRegular(
-  state: PriceSeriesState,
+  state: Pick<PriceSeriesState, 'retiredAt' | 'regular'>,
   at: Temporal.Instant,
 ): RegularPriceRecord | null {
   if (state.retiredAt !== null) return null;
   return regularInForce(state.regular, at);
 }
+
+/**
+ * What tells the price of one key over some time: its records that were in force in it, and nothing of
+ * the older ones. Read only: a series is changed as the whole {@link PriceSeries}.
+ */
+export type PriceHistoryState = Pick<
+  PriceSeriesState,
+  'offerId' | 'variantId' | 'currency' | 'retiredAt' | 'regular' | 'specials'
+>;
 
 /** The price a buyer pays at an instant, and what it is made of (pricing design 4.1). */
 export interface EffectivePriceAt {
@@ -300,7 +309,7 @@ export interface EffectivePriceAt {
  * the regular price), although Q2 already refuses a regular price at or below a special.
  */
 export function effectivePriceAt(
-  state: PriceSeriesState,
+  state: Pick<PriceSeriesState, 'retiredAt' | 'regular' | 'specials'>,
   at: Temporal.Instant,
 ): EffectivePriceAt | null {
   const regular = effectiveRegular(state, at);

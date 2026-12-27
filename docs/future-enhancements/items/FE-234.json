@@ -3,9 +3,9 @@
   "area": "assistant",
   "title": "درگاه AI: بارگذاری دوبارهٔ کلید بدون راه‌اندازی دوباره",
   "desc": "خواندن دوبارهٔ کلید از مدیر رمز بدون راه‌اندازی دوبارهٔ سرور.",
-  "src": "docs/design/domain/platform-ai.md (بخش ۱۴) و design/ai-gateway/ai-gateway-design-fa.html (بخش ۱۵)",
+  "src": "docs/design/domain/platform-ai.md (بخش ۱۴) و design/ai-gateway/ai-gateway-design-fa.html (بخش ۱۵)؛ ADR-0080 (با سرویس‌های AI در صفحهٔ Connections، PR 4، انجام شد)",
   "date": "2026-11-25",
   "trig": "پس از G3 درگاه",
   "prio": "پایین",
-  "status": "موکول"
+  "status": "انجام‌شد"
 }

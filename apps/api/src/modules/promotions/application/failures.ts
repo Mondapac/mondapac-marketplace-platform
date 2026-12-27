@@ -30,6 +30,12 @@ export type PromotionsFailure =
   | { readonly code: 'promotions.gift-coupon-decided' }
   /** The admin who asked for an apology or a gift above a limit cannot decide on it. */
   | { readonly code: 'promotions.approver-is-requester' }
+  /** Only a Platform Administrator who has held the role for long enough approves one. */
+  | { readonly code: 'promotions.approver-not-settled' }
+  /** Who asked is not an admin, or not for long enough: it can be approved later, or declined. */
+  | { readonly code: 'promotions.requester-not-settled' }
+  /** The change gives one buyer more than a second admin approved, on a promotion that ran already. */
+  | { readonly code: 'promotions.raise-needs-approval' }
   /** The seller already has the Market's maximum of active and pending promotions. */
   | { readonly code: 'promotions.too-many-active' }
   /** Not editable by this caller: an admin on a seller's promotion, a rejected promotion. */
@@ -48,7 +54,12 @@ export type PromotionsFailure =
   /** The held referral was released or refused before. */
   | { readonly code: 'promotions.referral-decided' }
   /** The step-up refusals of identity, as the use case passes them on. */
-  | { readonly code: 'second-factor.required'; readonly actionKey: string }
+  | {
+      readonly code: 'second-factor.required';
+      readonly actionKey: string;
+      /** What the code has to be given for, where the server names it. */
+      readonly subject?: string;
+    }
   | { readonly code: 'second-factor.enrolment-required'; readonly actionKey: string }
   | { readonly code: 'access.unavailable' };
 

@@ -1,8 +1,7 @@
-// The side menu. Every guide has a file of its own, so two people can add pages to two guides
-// without touching the same file. A page that is in no menu fails `pnpm --filter @mondapac/docs check`.
+// The side menu. Every guide has a file of its own. The admin and buyer guides find their pages by
+// folder (pages-in.mjs), so two pull requests can add a page side by side. A page that is in no menu fails `pnpm --filter @mondapac/docs check`.
 import { guidesFor } from '../../audience.mjs';
-import { adminDaily } from './admin-daily.mjs';
-import { adminRest } from './admin-rest.mjs';
+import { admin } from './admin.mjs';
 import { api } from './api.mjs';
 import { buyer } from './buyer.mjs';
 import { buyerSite } from './buyer-site.mjs';
@@ -19,7 +18,7 @@ export const START = { label: 'Start here', items: ['what-is-mondapac', 'words']
 export const GROUPS = {
   seller,
   buyer,
-  admin: [...adminDaily, ...adminRest],
+  admin,
   'buyer-site': buyerSite,
   developers,
   api,

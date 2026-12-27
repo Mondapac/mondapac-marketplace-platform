@@ -8,7 +8,7 @@ import type { PointsRepository } from './ports/points.repository';
 import type { ProgramDependencies, ProgramFailure } from './program-dependencies';
 
 /** What the members of the points program, their corrections and the report need (PR 6.6). */
-export interface MembersDependencies extends Omit<ProgramDependencies, 'activities'> {
+export interface MembersDependencies extends Omit<ProgramDependencies, 'activities' | 'notice'> {
   readonly points: Pick<PointsRepository, 'lockAccount' | 'findAccount' | 'saveMovement'>;
   readonly members: MemberPointsReader;
   readonly corrections: CorrectionsRepository;

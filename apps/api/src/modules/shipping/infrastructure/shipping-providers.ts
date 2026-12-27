@@ -1,10 +1,33 @@
 import { ExceljsSheetWriter, SHEET_WRITER, type SheetWriter } from '../../../platform/list-export';
 import type { FactoryProvider } from '@nestjs/common';
 import type { ImportFileParser } from '@mondapac/platform-import';
-import type { Clock } from '@mondapac/shared-kernel';
+import type { Clock, IdGenerator, MarketContext } from '@mondapac/shared-kernel';
+import { AUDIT_WRITER, type AuditWriter } from '../../../platform/audit/audit-writer';
+import { STEP_UP_CONSUMER, type StepUpProofConsumer } from '../../../platform/authz';
+import { limitAdminNames } from '../../../platform/dated-limits';
+import { ID_GENERATOR } from '../../../platform/ids/ids.module';
+import { UNIT_OF_WORK, type UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
+import { IDENTITY_FACADE, type IdentityFacade } from '../../identity';
+import { deliveryLimitEntry } from '../application/delivery-limit-audit';
+import {
+  DELIVERY_LIMIT_ADMIN,
+  type DeliveryLimitDependencies,
+} from '../application/ports/delivery-limit-admin';
+import { DELIVERY_LIMITS_READER, type DeliveryLimits } from '../application/ports/delivery-limits';
+import {
+  SHIPPING_DELIVERY_LIMIT_CANCEL_STEP_UP,
+  SHIPPING_DELIVERY_LIMIT_CHANGE_STEP_UP,
+} from '../contracts/step-up';
+import { DELIVERY_LIMITS, deliveryLimitConflict } from '../domain/delivery-limits';
+import {
+  deliveryLimitOfFile,
+  deliveryLimitRepository,
+  StoredDeliveryLimits,
+} from './stored-delivery-limits';
 import { CLOCK } from '../../../platform/clock/clock.module';
 import { APP_CONFIG } from '../../../platform/config/config.module';
 import type { AppConfig } from '../../../platform/config/app-config';
+import { CONNECTIONS, type Connections } from '../../../platform/connections/connections';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import {
   SERVICE_AREA_READER,
@@ -83,6 +106,7 @@ import { AusPostCarrier } from './auspost-carrier';
 import { AusPostHttpClient } from './auspost-http-client';
 import { DriveHttpClient } from './drive-http-client';
 import { FakeTestCarrier, fakeTestSettingsOf } from './fake-test-carrier';
+import { courierKeysFrom, fixedWebhookSecrets, webhookSecretsFrom } from './courier-keys';
 import { capabilitiesOf } from './fleet-config';
 import { StaticFleetRegistry } from './fleet-registry';
 import { UberWebhookSignature } from './uber-webhook-signature';
@@ -108,6 +132,60 @@ import { Zoom2uHttpClient } from './zoom2u-http-client';
 
 /** Binds the ports of shipping. Only this layer may reach `PrismaService`. */
 export const shippingProviders: readonly FactoryProvider[] = [
+  {
+    provide: DELIVERY_LIMITS_READER,
+    inject: [MarketRegistry, PrismaService, UNIT_OF_WORK, CLOCK],
+    useFactory: (
+      markets: MarketRegistry,
+      prisma: PrismaService,
+      unitOfWork: UnitOfWork,
+      clock: Clock,
+    ): DeliveryLimits =>
+      new StoredDeliveryLimits(markets, deliveryLimitRepository(prisma), unitOfWork, clock),
+  },
+  {
+    provide: DELIVERY_LIMIT_ADMIN,
+    inject: [
+      MarketRegistry,
+      PrismaService,
+      UNIT_OF_WORK,
+      CLOCK,
+      ID_GENERATOR,
+      STEP_UP_CONSUMER,
+      AUDIT_WRITER,
+      IDENTITY_FACADE,
+    ],
+    useFactory: (
+      markets: MarketRegistry,
+      prisma: PrismaService,
+      unitOfWork: UnitOfWork,
+      clock: Clock,
+      ids: IdGenerator,
+      stepUp: StepUpProofConsumer,
+      audit: AuditWriter,
+      identity: IdentityFacade,
+    ): DeliveryLimitDependencies => {
+      const currency = (market: MarketContext) => markets.get(market.marketId).defaultCurrency;
+      return {
+        unitOfWork,
+        clock,
+        ids,
+        stepUp,
+        repository: deliveryLimitRepository(prisma),
+        definitions: DELIVERY_LIMITS,
+        fileAmount: (market, setting) => deliveryLimitOfFile(markets, market, setting),
+        currency,
+        stepUpActions: {
+          change: SHIPPING_DELIVERY_LIMIT_CHANGE_STEP_UP,
+          cancel: SHIPPING_DELIVERY_LIMIT_CANCEL_STEP_UP,
+        },
+        record: (context, decision) =>
+          audit.record(context, deliveryLimitEntry(decision, currency(context.market))),
+        namesOf: limitAdminNames(identity),
+        conflictOf: deliveryLimitConflict,
+      };
+    },
+  },
   {
     provide: DELIVERY_QUOTE_REPOSITORY,
     inject: [PrismaService],
@@ -183,12 +261,13 @@ export const shippingProviders: readonly FactoryProvider[] = [
   },
   {
     provide: CARRIER_POLICY,
-    inject: [MarketRegistry, SERVICE_AREA_READER, APP_CONFIG],
+    inject: [MarketRegistry, SERVICE_AREA_READER, CONNECTIONS],
     useFactory: (
       markets: MarketRegistry,
       areas: ServiceAreaReader,
-      config: AppConfig,
-    ): ConfigCarrierPolicy => new ConfigCarrierPolicy(markets, areas, config.mondapacDrive),
+      connections: Connections,
+    ): ConfigCarrierPolicy =>
+      new ConfigCarrierPolicy(markets, areas, courierKeysFrom(connections, 'mondapac-drive')),
   },
   {
     provide: FLEET_SELECTION_REPOSITORY,
@@ -207,45 +286,39 @@ export const shippingProviders: readonly FactoryProvider[] = [
     // here. The fake is for tests and development: it is
     // never registered in production and is on only where a Market's `shipping.fleets` lists it.
     provide: FLEET_REGISTRY,
-    inject: [CARRIER_POLICY, MarketRegistry, APP_CONFIG, CLOCK],
+    inject: [CARRIER_POLICY, MarketRegistry, APP_CONFIG, CLOCK, CONNECTIONS],
     useFactory: (
       policy: ConfigCarrierPolicy,
       markets: MarketRegistry,
       config: AppConfig,
       clock: Clock,
+      connections: Connections,
     ): FleetRegistry => {
       const gateways: CarrierGateway[] = [
-        new MondapacDriveCarrier(
-          policy,
-          config.mondapacDrive.apiKeys,
-          new DriveHttpClient(new CircuitBreaker(clock)),
-          clock,
-        ),
+        new MondapacDriveCarrier(policy, new DriveHttpClient(new CircuitBreaker(clock)), clock),
         // Off (no capabilities, so never a candidate) unless the Market's
-        // `shipping.uberDirect.enabled` is true AND the Region Stack holds its credentials.
+        // `shipping.uberDirect.enabled` is true AND its keys are set, on the
+        // Connections page or on the server; so are the others below.
         new UberDirectCarrier(
-          new ConfigUberDirectPolicy(markets, config.uberDirect),
+          new ConfigUberDirectPolicy(markets, courierKeysFrom(connections, 'uber-direct')),
           new UberDirectHttpClient(new CircuitBreaker(clock), clock),
           clock,
         ),
-        // Off unless the Market's `shipping.zoom2u.enabled` is true AND the Region Stack holds
-        // its API key.
+        // Off unless the Market's `shipping.zoom2u.enabled` is true AND its key is set.
         new Zoom2uCarrier(
-          new ConfigZoom2uPolicy(markets, config.zoom2u),
+          new ConfigZoom2uPolicy(markets, courierKeysFrom(connections, 'zoom2u')),
           new Zoom2uHttpClient(new CircuitBreaker(clock)),
           clock,
         ),
-        // Off unless the Market's `shipping.doordashDrive.enabled` is true AND the Region Stack
-        // holds its developer id, key id and signing secret.
+        // Off unless the Market's `shipping.doordashDrive.enabled` is true AND its keys are set.
         new DoorDashDriveCarrier(
-          new ConfigDoorDashDrivePolicy(markets, config.doordashDrive),
+          new ConfigDoorDashDrivePolicy(markets, courierKeysFrom(connections, 'doordash-drive')),
           new DoorDashDriveHttpClient(new CircuitBreaker(clock), clock),
           clock,
         ),
-        // Off unless the Market's `shipping.auspost.enabled` is true AND the Region Stack holds
-        // its API key, password and account number.
+        // Off unless the Market's `shipping.auspost.enabled` is true AND its keys are set.
         new AusPostCarrier(
-          new ConfigAusPostPolicy(markets, config.auspost),
+          new ConfigAusPostPolicy(markets, courierKeysFrom(connections, 'auspost')),
           new AusPostHttpClient(new CircuitBreaker(clock)),
           clock,
         ),
@@ -274,15 +347,15 @@ export const shippingProviders: readonly FactoryProvider[] = [
   },
   {
     provide: CARRIER_WEBHOOK_SIGNATURE,
-    inject: [APP_CONFIG, CLOCK],
-    useFactory: (config: AppConfig, clock: Clock): CarrierWebhookSignature =>
-      new DriveWebhookSignature(config.mondapacDrive.webhookSecrets, clock),
+    inject: [CONNECTIONS, CLOCK],
+    useFactory: (connections: Connections, clock: Clock): CarrierWebhookSignature =>
+      new DriveWebhookSignature(webhookSecretsFrom(connections, 'mondapac-drive'), clock),
   },
   {
     provide: UBER_WEBHOOK_SIGNATURE,
-    inject: [APP_CONFIG],
-    useFactory: (config: AppConfig): FleetWebhookSignature =>
-      new UberWebhookSignature(config.uberDirect.webhookSecrets),
+    inject: [CONNECTIONS],
+    useFactory: (connections: Connections): FleetWebhookSignature =>
+      new UberWebhookSignature(webhookSecretsFrom(connections, 'uber-direct')),
   },
   {
     // The test fleet's webhook (end-to-end tests): one secret for every hosted Market, and none
@@ -293,9 +366,11 @@ export const shippingProviders: readonly FactoryProvider[] = [
     useFactory: (config: AppConfig): FleetWebhookSignature => {
       const secret = config.nodeEnv === 'production' ? null : config.fakeTestFleetWebhookSecret;
       return new UberWebhookSignature(
-        secret === null
-          ? {}
-          : Object.fromEntries(config.hostedMarkets.map((market) => [market, secret])),
+        fixedWebhookSecrets(
+          secret === null
+            ? {}
+            : Object.fromEntries(config.hostedMarkets.map((market) => [market, secret])),
+        ),
       );
     },
   },

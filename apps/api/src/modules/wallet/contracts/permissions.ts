@@ -64,6 +64,16 @@ export const WALLET_CREDIT_APPROVE = definePermission('wallet', {
 });
 
 /**
+ * Settle all the store credit a customer has left, with their agreement, before their account is
+ * deleted. Protected, platform scope only: it takes credit from a customer for good.
+ */
+export const WALLET_CREDIT_SETTLE = definePermission('wallet', {
+  key: 'wallet.credit.settle',
+  scope: 'platform',
+  protected: true,
+});
+
+/**
  * Share a saved filter of the Credit requests list with every admin of the Market (and manage one
  * that somebody else shared). Unprotected; also needs `wallet.credit.view`.
  */
@@ -76,6 +86,7 @@ export const WALLET_SAVED_FILTER_SHARE = definePermission('wallet', {
 export const WALLET_PERMISSIONS = declarePermissions('wallet', [
   WALLET_CREDIT_APPROVE,
   WALLET_CREDIT_ISSUE,
+  WALLET_CREDIT_SETTLE,
   WALLET_CREDIT_VIEW,
   WALLET_LIMITS_MANAGE,
   WALLET_SETTINGS_MANAGE,

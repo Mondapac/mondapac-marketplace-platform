@@ -24,6 +24,7 @@ import { PersistenceModule } from '../../platform/persistence/persistence.module
 import { CatalogModule } from '../catalog';
 import { CommissionPayoutsModule } from '../commission-payouts';
 import { changeActorSourceOf, IDENTITY_FACADE, IdentityModule } from '../identity';
+import { InventoryModule } from '../inventory';
 import { PricingModule } from '../pricing';
 import { SellersModule } from '../sellers';
 import { TaxModule } from '../tax';
@@ -58,6 +59,7 @@ import { DELIVERED_ORDER_FACTS } from './application/ports/order-facts';
 import { SELLER_CASHBACK_LEDGER } from './application/ports/seller-cashback-ledger';
 import { PAYOUT_ANCHORS } from './application/ports/payout-anchors';
 import { APOLOGY_ORDERS } from './application/ports/apology-orders';
+import { SETTLED_ADMINS } from './application/ports/settled-admins';
 import { APOLOGY_REPOSITORY } from './application/ports/apology.repository';
 import { GIFT_COUPON_REPOSITORY } from './application/ports/gift-coupon.repository';
 import { COUPON_FIGURES_READER } from './application/ports/coupon-figures.reader';
@@ -81,8 +83,20 @@ import { MARKET_SETTING_REPOSITORY } from './application/ports/market-setting.re
 import { OPT_IN_REPOSITORY } from './application/ports/opt-in.repository';
 import { PRICE_HISTORY } from './application/ports/price-history';
 import { PROMOTION_REPOSITORY } from './application/ports/promotion.repository';
+import {
+  PROMOTION_LIMIT_ADMIN,
+  type PromotionLimitDependencies,
+} from './application/ports/promotion-limit-admin';
+import { ApprovePromotionLimit } from './application/use-cases/approve-promotion-limit.use-case';
+import { CancelPromotionLimit } from './application/use-cases/cancel-promotion-limit.use-case';
+import { ChangePromotionLimit } from './application/use-cases/change-promotion-limit.use-case';
+import { ReadOrderPaymentFees } from './application/use-cases/read-order-payment-fees.use-case';
+import { ViewPromotionLimitHistory } from './application/use-cases/view-promotion-limit-history.use-case';
+import { ViewPromotionLimits } from './application/use-cases/view-promotion-limits.use-case';
+import { PromotionLimitsController } from './presentation/promotion-limits.controller';
 import { PROMOTIONS_POLICY } from './application/ports/promotions-policy';
 import { REDEMPTION_REPOSITORY } from './application/ports/redemption.repository';
+import { PROMOTION_APPROVAL_REPOSITORY } from './application/ports/promotion-approval.repository';
 import { REVIEW_QUEUE_REPOSITORY } from './application/ports/review-queue.repository';
 import { SELLER_ACTIVITY } from './application/ports/seller-activity';
 import { GOODS_GROUPS } from './application/ports/goods-groups';
@@ -198,6 +212,8 @@ import { PreviewSellerPayout } from './application/use-cases/preview-seller-payo
 import { SetCoFundingOptIn } from './application/use-cases/set-co-funding-opt-in.use-case';
 import { SetFirstOrderSettings } from './application/use-cases/set-first-order-settings.use-case';
 import { ApproveApologyCoupon } from './application/use-cases/approve-apology-coupon.use-case';
+import { ApprovePromotion } from './application/use-cases/approve-promotion.use-case';
+import { DeclinePromotion } from './application/use-cases/decline-promotion.use-case';
 import { ApproveGiftCoupon } from './application/use-cases/approve-gift-coupon.use-case';
 import { CountAdminCoupons } from './application/use-cases/count-admin-coupons.use-case';
 import { PromotionViewProbe } from './application/use-cases/promotion-view-probe.use-case';
@@ -275,6 +291,7 @@ import {
 } from './contracts';
 import { promotionsProviders } from './infrastructure/promotions-providers';
 import { AdminApologyCouponsController } from './presentation/admin-apology-coupons.controller';
+import { AdminPromotionApprovalsController } from './presentation/admin-promotion-approvals.controller';
 import { AdminGiftCouponsController } from './presentation/admin-gift-coupons.controller';
 import { AdminOwnAmountListController } from './presentation/admin-own-amount-list.controller';
 import { AdminReferralListController } from './presentation/admin-referral-list.controller';
@@ -292,6 +309,8 @@ import {
   StoreFollowGiftController,
   SellerPromotionsController,
 } from './presentation/promotions.controller';
+import { SettingsModule } from '../settings';
+import { WAS_PRICE_RULES } from './application/ports/was-price-rules';
 import {
   POPUP_OFFERS,
   SITE_OFFERS,
@@ -324,15 +343,18 @@ const PORTS: readonly [keyof PromotionsDependencies, InjectionToken][] = [
   ['codeCrypto', BATCH_CODE_CRYPTO],
   ['coupons', COUPON_REPOSITORY],
   ['customerAccounts', CUSTOMER_ACCOUNTS],
+  ['settledAdmins', SETTLED_ADMINS],
   ['savedCodes', SAVED_CODE_REPOSITORY],
   ['codeTries', CODE_TRY_COUNTERS],
   ['apologies', APOLOGY_REPOSITORY],
   ['apologyOrders', APOLOGY_ORDERS],
   ['gifts', GIFT_COUPON_REPOSITORY],
+  ['promotionApprovals', PROMOTION_APPROVAL_REPOSITORY],
   ['flashSales', FLASH_SALES],
   ['redemptions', REDEMPTION_REPOSITORY],
   ['sellerActivity', SELLER_ACTIVITY],
   ['priceHistory', PRICE_HISTORY],
+  ['wasPriceRules', WAS_PRICE_RULES],
   ['sellerCommission', SELLER_COMMISSION],
   ['generalCommission', GENERAL_COMMISSION],
   ['sellerCatalogue', SELLER_CATALOGUE],
@@ -611,10 +633,12 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
     CustomersModule,
     EngagementModule,
     IdentityModule,
+    InventoryModule,
     ListsModule,
     LoyaltyModule,
     PricingModule,
     SellersModule,
+    SettingsModule,
     StorefrontModule,
     TaxModule,
     WalletModule,
@@ -628,9 +652,11 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
     AdminCouponListController,
     AdminApologyCouponsController,
     AdminGiftCouponsController,
+    AdminPromotionApprovalsController,
     AdminReferralProgramController,
     AdminReferralListController,
     AdminOwnAmountListController,
+    PromotionLimitsController,
     SellerPromotionListController,
     SellerPromotionsController,
     CustomerReferralController,
@@ -655,6 +681,18 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
     registerStepUpActions('promotions', PROMOTIONS_STEP_UP_ACTIONS),
     SubjectRateLimits,
     ...promotionsProviders,
+    ...[
+      ViewPromotionLimits,
+      ViewPromotionLimitHistory,
+      ChangePromotionLimit,
+      ApprovePromotionLimit,
+      CancelPromotionLimit,
+    ].map((type): FactoryProvider => ({
+      provide: type,
+      inject: [USE_CASE_GATE, PROMOTION_LIMIT_ADMIN],
+      useFactory: (gate: UseCaseGate, deps: PromotionLimitDependencies) => new type(gate, deps),
+    })),
+    useCaseProvider(ReadOrderPaymentFees),
     registerLists('promotions', PROMOTIONS_LISTS),
     {
       provide: PromotionManageProbe,
@@ -750,6 +788,8 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
       ApproveApologyCoupon,
       DeclineApologyCoupon,
       DeclineGiftCoupon,
+      ApprovePromotion,
+      DeclinePromotion,
       ListPromotionReviews,
       CountPromotionReviews,
       ViewCampaignMembers,
@@ -942,12 +982,18 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
     useCaseProvider(StopCampaignOffers),
     {
       provide: PROMOTIONS_CAMPAIGN_FACADE,
-      inject: [DescribeCampaignOffers, CampaignPlatformSpendQuery, StopCampaignOffers],
+      inject: [
+        DescribeCampaignOffers,
+        CampaignPlatformSpendQuery,
+        StopCampaignOffers,
+        ReadOrderPaymentFees,
+      ],
       useFactory: (
         describe: DescribeCampaignOffers,
         spend: CampaignPlatformSpendQuery,
         stop: StopCampaignOffers,
-      ) => new PromotionsCampaignFacadeImplementation(describe, spend, stop),
+        fees: ReadOrderPaymentFees,
+      ) => new PromotionsCampaignFacadeImplementation(describe, spend, stop, fees),
     },
     // The friend referrals marketing copies into its account sources (marketing plan PR 3.2).
     {

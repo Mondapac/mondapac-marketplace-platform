@@ -489,6 +489,7 @@ function BuyBoxOf({
 }) {
   const t = useTranslations('product');
   const locale = useLocale();
+  const { product } = useSelected();
   const special = isSpecial(offer);
   const lowest = others.reduce<ProductOffer | undefined>(
     (low, o) => (low === undefined || o.price.amount < low.price.amount ? o : low),
@@ -517,7 +518,11 @@ function BuyBoxOf({
       <div className="bctl">
         <BuyControl offer={offer} variant="wide" />
       </div>
-      <EarnPoints goods={offer.price} place="product" />
+      <EarnPoints
+        goods={offer.price}
+        shops={[{ sellerId: offer.seller.id, productId: product.id, amount: offer.price.amount }]}
+        place="product"
+      />
       {offer.minimumOrder === undefined ? null : (
         <ul className="bfacts">
           {offer.minimumOrder === undefined ? null : (

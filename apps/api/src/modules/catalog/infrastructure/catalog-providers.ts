@@ -350,6 +350,11 @@ import {
 import { PrismaProductSellUnitFactsReader } from './prisma-product-sell-unit-facts.reader';
 import { PrismaSellUnitLabelsReader } from './prisma-sell-unit-labels.reader';
 import { PrismaOfferNamesReader } from './prisma-offer-names.reader';
+import {
+  ON_SALE_SPANS_READER,
+  type OnSaleSpansReader,
+} from '../application/ports/on-sale-spans.reader';
+import { PrismaOnSaleSpansReader } from './prisma-on-sale-spans.reader';
 import { PrismaOfferSellUnitsReader } from './prisma-offer-sell-units.reader';
 import { PrismaOfferSellUnitRepository } from './prisma-offer-sell-unit.repository';
 import {
@@ -1492,6 +1497,11 @@ export const catalogProviders: readonly Provider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): SellUnitLabelsReader =>
       new PrismaSellUnitLabelsReader(prisma),
+  },
+  {
+    provide: ON_SALE_SPANS_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): OnSaleSpansReader => new PrismaOnSaleSpansReader(prisma),
   },
   {
     provide: OFFER_SELL_UNITS_READER,

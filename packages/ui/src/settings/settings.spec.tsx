@@ -42,6 +42,17 @@ describe('SettingRow', () => {
     expect(out).toContain('border-critical-solid');
   });
 
+  it('shows a secret only on request, and only where the words for it are given', () => {
+    const secret = (words: { showLabel?: string; hideLabel?: string }) =>
+      html(
+        <SettingRow label="Key">
+          <SettingInput type="password" {...words} />
+        </SettingRow>,
+      );
+    expect(secret({ showLabel: 'Show', hideLabel: 'Hide' })).toMatch(/<button[^>]*>Show</);
+    expect(secret({})).not.toContain('<button');
+  });
+
   it('puts the control in a fixed 360 px column on the end side, and stacks it when the section is narrow', () => {
     const out = html(
       <SettingRow label="Fee">

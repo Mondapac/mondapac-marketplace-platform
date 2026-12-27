@@ -12,7 +12,9 @@ import {
   POINTS_PUBLISH,
   POINTS_TABS,
   POINTS_VIEW,
+  SHOP_POINTS_PATH,
   type PointsProgram,
+  type ShopPointsPriceView,
 } from '../../../src/points-program/types.ts';
 import { AdminShell } from '../../../src/server/admin-shell.tsx';
 import { serverGet } from '../../../src/server/server-fetch.ts';
@@ -56,9 +58,10 @@ export default async function PointsProgramPage({
     if (keys.has(POINTS_MEMBER_VIEW)) redirect(POINTS_MEMBERS_HREF);
     return notice(denied);
   }
-  const [program, liability] = await Promise.all([
+  const [program, liability, shopPrice] = await Promise.all([
     serverGet<PointsProgram>(POINTS_PROGRAM_PATH),
     serverGet<PointsLiability>(LIABILITY_PATH),
+    serverGet<ShopPointsPriceView>(SHOP_POINTS_PATH),
   ]);
   if (program.kind === 'signed-out') redirect('/session-ended');
   if (program.kind === 'forbidden') return notice(denied);
@@ -73,6 +76,7 @@ export default async function PointsProgramPage({
       initialTab={POINTS_TABS.find((one) => one === tab) ?? 'earning'}
       initial={program.body}
       liability={liability.kind === 'ok' ? liability.body : null}
+      shopPrice={shopPrice.kind === 'ok' ? shopPrice.body : null}
       permissionKeys={permissionKeys}
       publisher={keys.has(POINTS_PUBLISH)}
       csrfToken={csrfToken}

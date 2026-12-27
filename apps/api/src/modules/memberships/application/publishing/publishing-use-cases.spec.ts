@@ -79,6 +79,7 @@ describe.each([['AU'], ['ZZ']] as const)('publishing plans in market %s', (code)
   let clock: FixedClock;
   let builder: InMemoryPlanBuilder;
   let schedules: InMemoryPlanSchedules;
+  let noticeDays: number | null;
   let members: InMemoryMembers;
   let memberships: InMemoryMemberships;
   let audit: AuditEntry[];
@@ -89,6 +90,7 @@ describe.each([['AU'], ['ZZ']] as const)('publishing plans in market %s', (code)
     clock = new FixedClock(T0);
     builder = new InMemoryPlanBuilder();
     schedules = new InMemoryPlanSchedules();
+    noticeDays = 30;
     members = new InMemoryMembers();
     memberships = new InMemoryMemberships();
     audit = [];
@@ -99,6 +101,7 @@ describe.each([['AU'], ['ZZ']] as const)('publishing plans in market %s', (code)
       memberships,
       planBuilder: builder,
       schedules,
+      notice: { days: () => Promise.resolve(noticeDays) },
       members,
       purchases: new PurchaseLedger(),
       marketFacts: new ConfigMarketFacts(markets, new FakeTaxTopics()),
@@ -328,6 +331,31 @@ describe.each([['AU'], ['ZZ']] as const)('publishing plans in market %s', (code)
       expect(await live(planId)).toEqual([1, cutouts(200)]);
       await run(days(30));
       expect(await live(planId)).toEqual([2, cutouts(100)]);
+    });
+
+    it('follows the rule of the day it is decided, and an announced start keeps its own', async () => {
+      const { planId } = await world('on', [gives(200)], gives(100));
+      noticeDays = 14;
+      expect(await publish(planId, { startsAt: local(days(13)) })).toEqual(
+        refusedOn('startsAt', 'notice'),
+      );
+      expect(await publish(planId, { startsAt: local(days(14)) })).toMatchObject({
+        ok: true,
+        value: { schedule: { state: 'scheduled', noticeDays: 14 } },
+      });
+      // Longer from now on: the members were told of this start already.
+      noticeDays = 60;
+      await run(days(14));
+      expect(await live(planId)).toEqual([2, cutouts(100)]);
+    });
+
+    it('publishes and checks nothing while the rule cannot be read', async () => {
+      const { planId } = await world('on', [gives(100)], gives(200));
+      noticeDays = null;
+      const unavailable = err({ code: 'memberships.unavailable' });
+      expect(await publish(planId)).toEqual(unavailable);
+      expect(await new CheckPlanPublish(gate, deps).execute(as(), { planId })).toEqual(unavailable);
+      expect(codes).toBe(1_000);
     });
 
     it('is not needed while the program is off', async () => {

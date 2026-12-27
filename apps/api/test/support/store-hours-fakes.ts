@@ -8,6 +8,7 @@ import {
 import type { StoreHoursLimitsPolicy } from '../../src/modules/sellers/application/ports/store-hours-limits-policy';
 import { SettingsStoreHoursLimits } from '../../src/modules/sellers/infrastructure/settings-store-hours-limits';
 import type { MarketRegistry } from '../../src/platform/market-config/market-registry';
+import type { StoreBreakHistory } from '../../src/modules/sellers/domain/selling-spans';
 import type { PastPause } from '../../src/modules/sellers/domain/store-pauses';
 
 /** The limits with no setting saved: each at the Market's config value. */
@@ -35,6 +36,7 @@ export function inMemoryStoreHours(
   broken: () => boolean = () => false,
   pauses: () => readonly PastPause[] = () => [],
   damaged: ReadonlySet<string> = new Set(),
+  breaks: () => ReadonlyMap<string, StoreBreakHistory | 'too-many'> = () => new Map(),
 ): StoreHoursRepository {
   const rowOf = (sellerId: string) => rows().get(sellerId) ?? NO_STORE_HOURS;
   const put = (sellerId: string, change: Partial<StoredStoreHours>) =>
@@ -81,7 +83,25 @@ export function inMemoryStoreHours(
       put(sellerId, { version: version + 1, hoursVersion: hoursVersion + 1 });
       return Promise.resolve(true);
     },
-    replace: (_market, sellerId, hours) => Promise.resolve(put(sellerId, hours)),
+    breaksSince: (_market, sellerIds) =>
+      broken()
+        ? Promise.reject(new Error('down'))
+        : Promise.resolve(
+            new Map(
+              sellerIds.flatMap((id) => {
+                const own = breaks().get(id);
+                return own === undefined ? [] : [[id, own] as const];
+              }),
+            ),
+          ),
+    replace: (_market, sellerId, hours, from) => {
+      const past = rowOf(sellerId).specialDays.filter(
+        (day) => Temporal.PlainDate.compare(day.date, from) < 0,
+      );
+      return Promise.resolve(
+        put(sellerId, { ...hours, specialDays: [...past, ...hours.specialDays] }),
+      );
+    },
     claimStatus: (_market, sellerId) =>
       Promise.resolve(put(sellerId, { version: rowOf(sellerId).version + 1 })),
     addStatus: (_market, sellerId, status) => {

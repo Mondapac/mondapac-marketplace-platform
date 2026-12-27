@@ -119,7 +119,7 @@ function setUp() {
       memberships: fakes.membershipRepository,
       assignments: fakes.assignmentRepository,
       sellerAccess: fakes.sellerAccessRepository,
-      policy,
+      retention: fakes.retention,
       clock,
     }),
   };
@@ -627,10 +627,23 @@ describe.each(TEST_MARKETS)('email verification in market %s (identity slice 3)'
   });
 
   describe('PurgeUnverifiedAccounts (identity design 3.1; M5)', () => {
+    it('deletes nothing while the law rule is on hold or cannot be read', async () => {
+      const s = setUp();
+      await signUp(s);
+      s.clock.advance(Temporal.Duration.from({ hours: 24 * 365 }));
+      const none = { ok: true, value: { deleted: 0, skipped: 0 } };
+      s.fakes.retention.held.add('unverified-accounts');
+      expect(await s.purge.execute(testCallContext(market, 'system'), {})).toEqual(none);
+      s.fakes.retention.held.clear();
+      s.fakes.retention.down = true;
+      expect(await s.purge.execute(testCallContext(market, 'system'), {})).toEqual(none);
+      expect(s.fakes.accounts.size).toBe(1);
+    });
+
     it("deletes never-verified accounts only after the Market's retention, with their links", async () => {
       const s = setUp();
       await signUp(s);
-      const days = policy.unverifiedAccountRetentionDays(market);
+      const days = s.fakes.retention.values['unverified-accounts']!.days;
       const keep = { ...account(s), id: '01990000-0000-7000-8000-00000000beef' as Id<'Account'> };
       s.fakes.seedAccount({
         ...keep,

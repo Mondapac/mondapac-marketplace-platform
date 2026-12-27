@@ -3,8 +3,10 @@ import type { MarketContext } from '@mondapac/shared-kernel';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import type { WorkQueueCount } from '../../../platform/work-queue/work-queue-count';
 import type { SellerHealthStore } from '../application/ports/seller-health.store';
+import type { TaxCheckReader } from '../application/ports/tax-check.reader';
 import type { SellersWorkQueueCountReader } from '../application/ports/work-queue-count.reader';
 import { SELLER_LIST_HEALTH_DAYS } from '../application/use-cases/list.use-case';
+import { isTaxCheckOverdue } from '../domain/tax-check';
 
 const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
 
@@ -15,12 +17,14 @@ const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMillis
  * the store's own `unhealthy` read over the same days as the queue's list (the newest snapshot of
  * each seller unhealthy in the last {@link SELLER_LIST_HEALTH_DAYS} UTC days, up to the queue's
  * bound, `UNHEALTHY_QUEUE_MAX`), so the dashboard and the list never disagree. Past that bound
- * the count is the bound (the list says it is truncated; a count has no such mark yet).
+ * the count is the bound (the list says it is truncated; a count has no such mark yet). The tax checks
+ * are the read behind the list's own filter, so the count is what the list shows.
  */
 export class PrismaSellersWorkQueueCountReader implements SellersWorkQueueCountReader {
   constructor(
     private readonly prisma: PrismaService,
     private readonly healthStore: Pick<SellerHealthStore, 'unhealthy'>,
+    private readonly checks: Pick<TaxCheckReader, 'openChecks'>,
   ) {}
 
   async applications(
@@ -77,6 +81,20 @@ export class PrismaSellersWorkQueueCountReader implements SellersWorkQueueCountR
         all._count._all === 0 || oldest === null
           ? null
           : Temporal.Instant.fromEpochMilliseconds(oldest.getTime()),
+    };
+  }
+
+  async taxChecks(market: MarketContext, now: Temporal.Instant): Promise<WorkQueueCount> {
+    const open = await this.checks.openChecks(market, now, null);
+    const oldest = open.reduce<Temporal.Instant | null>(
+      (first, { since }) =>
+        first === null || Temporal.Instant.compare(since, first) < 0 ? since : first,
+      null,
+    );
+    return {
+      count: open.length,
+      overdue: open.filter((check) => isTaxCheckOverdue(check, now)).length,
+      oldestAt: oldest,
     };
   }
 }

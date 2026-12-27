@@ -37,6 +37,7 @@ import type { ViewMarketplaceSellerOrders } from '../application/use-cases/view-
 import type { ViewMarketplaceSellerSales } from '../application/use-cases/view-marketplace-seller-sales.use-case';
 import type { ViewMarketplaceSellerSignUps } from '../application/use-cases/view-marketplace-seller-sign-ups.use-case';
 import type { ViewMarketplaceTodayOrders } from '../application/use-cases/view-marketplace-today-orders.use-case';
+import type { ViewMarketplaceOwnTax } from '../application/use-cases/view-marketplace-own-tax.use-case';
 import type { ViewMarketplaceTodaySales } from '../application/use-cases/view-marketplace-today-sales.use-case';
 import type { KpiPeriodInput, PeriodRequest, ReportingKpiFacade } from '../contracts';
 
@@ -48,6 +49,7 @@ export interface HighlightReads {
   readonly topCategory: ViewMarketplaceTopCategory;
   readonly deliveryResult: ViewMarketplaceDeliveryResult;
   readonly paidOrders: ViewMarketplacePaidOrders;
+  readonly ownTax: ViewMarketplaceOwnTax;
 }
 
 /** The two reads of "Today so far" (dashboard v3, PR 2). */
@@ -245,6 +247,13 @@ export class ReportingKpiFacadeImplementation implements ReportingKpiFacade {
 
   marketplacePaidOrders(context: CallContext, input: KpiPeriodInput) {
     return this.highlights.paidOrders.execute(context, input);
+  }
+
+  marketplaceOwnTax(
+    context: CallContext,
+    input: KpiPeriodInput & { readonly signal?: AbortSignal },
+  ) {
+    return this.highlights.ownTax.execute(context, input);
   }
 
   marketplaceNetRevenueBreakdown(context: CallContext, input: KpiPeriodInput) {

@@ -34,6 +34,7 @@ it('locks the values, what happens to money and products, what we send, and why 
       'account-line',
       'footer',
     ],
+    'seller-payout-account-reminder': ['bank-details', 'button-note', 'account-line', 'footer'],
     'seller-no-product-yet': [
       'opening',
       'after-approval',
@@ -99,6 +100,7 @@ it('locks the values, what happens to money and products, what we send, and why 
       'business-hours',
     ],
     'seo-indexing-changed': ['summary', 'market', 'version', 'why-you', 'not-expected'],
+    'email-sending-test': ['subject', 'heading', 'opening', 'market', 'why-you'],
     'mail-text-changed': [
       'subject',
       'heading',

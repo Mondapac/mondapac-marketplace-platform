@@ -123,7 +123,7 @@ const afterCursor = (page: PayoutPage) =>
       };
 
 /** The journal kinds the application writes; the others come from triggers on the payout. */
-const LATE_KINDS = ['transfer-after-abandon', 'late-transfer-returned'] as const;
+export const LATE_KINDS = ['transfer-after-abandon', 'late-transfer-returned'] as const;
 
 const NEWEST_FIRST = [{ createdAt: 'desc' as const }, { id: 'desc' as const }];
 
@@ -193,6 +193,12 @@ export class PrismaPayoutRepository implements PayoutRepository {
       payout: toPayout(row),
       items: row.items.map(toItem),
     };
+  }
+
+  countItems(market: MarketContext, id: Id<'Payout'>): Promise<number> {
+    return this.prisma
+      .tx(market)
+      .commissionPayoutsPayoutItem.count({ where: { marketId: market.marketId, payoutId: id } });
   }
 
   async findByTransferExecution(market: MarketContext, transferExecutionId: string) {

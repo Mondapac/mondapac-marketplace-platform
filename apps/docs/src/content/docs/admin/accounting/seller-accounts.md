@@ -1,0 +1,64 @@
+---
+title: Check a seller's Stripe account
+description: See which sellers can receive money, read an account at Stripe again, and remind a seller who has not finished.
+reviewed: 2026-12-27
+covers:
+  - admin:/payout-accounts
+  - admin:/payout-accounts/[sellerId]
+sources:
+  - apps/admin/messages/en.json#payments
+  - apps/admin/src/payments/accounts-list.tsx
+  - apps/admin/src/payments/account-detail.tsx
+  - apps/api/src/modules/payments/domain/account-follow-up.ts
+  - apps/api/src/modules/payments/application/account-follow-up-flow.ts
+---
+
+We pay every seller through an account of their own at Stripe. The seller opens it in the seller panel, under **Payout account**. This page shows which accounts are ready and which still need something.
+
+- <i class="i-wallet"></i> **Where:** in the menu of the admin panel, under **Accounting**, select **Seller accounts**.
+- <i class="i-users"></i> **Who can use it:** admins whose role has `payments.connected-account.view`. **Check now** and **Remind seller** also need `payments.connected-account.follow-up`.
+
+Bank details stay at Stripe. Mondapac never sees them, so they are not on this page.
+
+## What the status means
+
+| Status | What it means |
+| --- | --- |
+| **Not started** | The seller has not opened an account yet |
+| **Pending** | The account exists, but is not finished or Stripe is still checking it |
+| **Enabled** | The account works |
+| **Restricted** | Stripe needs something before it pays again |
+| **Rejected** | Stripe refused the account |
+
+**Details due** is how many things Stripe still wants from the seller. **Payouts paused** and **Waiting until** show the waiting time after a change of bank account.
+
+## Check an account now
+
+Stripe tells us about changes by itself. If a seller says that everything is done and the page still shows the old state, read the account again:
+
+1. Open the **Actions** menu of the seller and select **Check now**. The page of the account has the same button.
+2. The page shows what Stripe answers at that moment.
+
+If somebody checked the same account a moment ago, you see that result. A check changes nothing at Stripe. If it finds a new bank account, the usual waiting time for a bank change starts.
+
+## Remind a seller
+
+**Remind seller** is there when the seller still has something to do. It sends one email to the store owner, at most once a day. The email says that the payout account is not finished and has a button to the seller panel.
+
+## Go to the seller's other pages
+
+The **Actions** menu, and the links on the page of an account, open the seller, the payouts of this seller and the [held money](/admin/accounting/held-money/) of this seller. You see a link only when your role may open that page.
+
+## Example
+
+Lina writes that she gave Stripe her last document. Sara searches "Lina", opens the **Actions** menu and selects **Check now**. The status changes from **Restricted** to **Enabled**, so the next payout run can pay Lina.
+
+## If something goes wrong
+
+| What you see | Why | What to do |
+| --- | --- | --- |
+| "Stripe could not be reached. Nothing changed. Try again." | Stripe did not answer | Try again in a few minutes |
+| "… its bank account could not be compared with the last one." | Stripe shows no bank account, or the comparison did not work | Look at the account in Stripe. If it has a bank account, tell the developers |
+| "This seller was already reminded today." | An admin sent the reminder of today | Try again tomorrow, or write to the seller yourself |
+| "Too many tries. Wait a while and try again." | There is a limit on checks and reminders in an hour | Wait an hour |
+| "Stripe rejected this account. A reminder cannot fix that." | Stripe will not work with this account | Talk to the seller and to Stripe |

@@ -82,7 +82,14 @@ export const emailOfTextHref = (textId: string | undefined): string =>
 export const MAX_TESTS = 10;
 
 export type TestOutcome =
-  'sent' | 'problems' | 'not-ready' | 'sender-unconfigured' | 'limit' | 'not-sent' | 'unknown';
+  | 'sent'
+  | 'problems'
+  | 'not-ready'
+  | 'sender-unconfigured'
+  | 'limit'
+  | 'blocked'
+  | 'not-sent'
+  | 'unknown';
 
 export interface TestAnswer {
   readonly mails: readonly {

@@ -118,6 +118,15 @@ export function isApprovedStatement(request: RawStatementRequest, market: Market
         (SETTINGS_LOCKED_PAGES as readonly string[]).includes(values[2])
       );
     }
+    if (sql === LOCK_CONNECTION_TEXT) {
+      return (
+        values.length === 3 &&
+        values[0] === market.marketId &&
+        values[1] === market.tenantId &&
+        typeof values[2] === 'string' &&
+        CONNECTION_SERVICE_CODE.test(values[2])
+      );
+    }
     if (sql === BUYER_FIRST_WITH_SELLERS_TEXT) {
       return (
         values.length === 4 &&
@@ -164,6 +173,12 @@ export function isApprovedStatement(request: RawStatementRequest, market: Market
         withinLimit(values.at(-1), MAX_BOOK_FAULTS)
       );
     }
+    if (sql === OWN_TAX_SUPPLIES_TEXT) {
+      const [currency, from, to] = values.slice(2) as unknown[];
+      if (!isCurrency(currency) || !isDay(from) || !isDay(to)) return false;
+      const expected = ownTaxSuppliesStatement(market, currency, from, to).values;
+      return values.length === expected.length && values.every((value, n) => value === expected[n]);
+    }
     if (sql === LOCK_ORDER_NET_REVENUE_TEXT) {
       return (
         values.length === 3 &&
@@ -207,6 +222,13 @@ export const MAX_LOCKED_STOCK_ITEMS = 1000;
 
 const CATEGORY_SLUG = /^(?=.{2,80}$)[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+const isCurrency = (value: unknown): value is string =>
+  typeof value === 'string' && /^[A-Z]{3}$/.test(value);
+
+/** A calendar day, `YYYY-MM-DD`. The database refuses one that does not exist. */
+const isDay = (value: unknown): value is string =>
+  typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
 
 /** An integer from 1 to `max`: a bound LIMIT. */
 const withinLimit = (value: unknown, max: number): value is number =>
@@ -257,6 +279,11 @@ export interface LockedServiceAreaSet {
 
 /** The answer of `settings.lock-page`: the lock is held until the unit ends. */
 export interface LockedSettingsPage {
+  readonly locked: true;
+}
+
+/** The answer of `settings.lock-connection`: the lock is held until the unit ends. */
+export interface LockedConnection {
   readonly locked: true;
 }
 
@@ -419,6 +446,23 @@ export interface WalletUnbalancedJournal {
   readonly read: number;
   readonly journalId: string | null;
   readonly total: bigint;
+}
+
+/** What `reporting.own-tax-supplies` adds up, each amount positive. */
+export type OwnTaxSupplyKind = 'commission' | 'commission-refund' | 'delivery' | 'delivery-refund';
+
+/** One group of `reporting.own-tax-supplies`. */
+export interface OwnTaxSupplyRow {
+  readonly supply: OwnTaxSupplyKind;
+  /** Mondapac's own registration when the orders were placed; `unknown` when nobody recorded it. */
+  readonly platformStatus: string;
+  /** Whether the tax of these is on record. False says nothing about how much it is. */
+  readonly taxRecorded: boolean;
+  /** Seller orders for `commission`, `commission-refund` and `delivery`, refunds for `delivery-refund`. */
+  readonly items: number;
+  /** Without the recorded tax. */
+  readonly net: bigint;
+  readonly tax: bigint;
 }
 
 /** The checked-in list: statement name to its input and its rows. */
@@ -606,6 +650,15 @@ export interface NamedStatements {
     readonly row: LockedSettingsPage;
   };
   /**
+   * Takes the exclusive transaction advisory lock of one outside service in the unit's Market and
+   * tenant (settings, ADR-0080), so its drafts and changes run one after the other. Always one row;
+   * released at COMMIT or ROLLBACK.
+   */
+  readonly 'settings.lock-connection': {
+    readonly params: { readonly service: string };
+    readonly row: LockedConnection;
+  };
+  /**
    * Takes the exclusive transaction advisory lock of one platform-category slug in the unit's
    * Market and tenant (catalog, categories package C3a), so a create and a change of the URL name,
    * or two changes, that name the same slug (as the new name or as the one being retired) run one
@@ -747,6 +800,18 @@ export interface NamedStatements {
   readonly 'commission-payouts.reward-book-faults': {
     readonly params: { readonly after: string; readonly page: number; readonly limit: number };
     readonly row: RewardBookFault;
+  };
+
+  /**
+   * Adds up what Mondapac itself supplied on the Market days `from` to `to`, both included, in one
+   * currency: the commission, the deliveries and what refunds gave back of each, by Mondapac's own
+   * registration frozen on the order and by whether the tax is on record (tax section, PR 2.2). The
+   * registration is on `seller_orders`, so it joins `ledger_entries` and `refunds` to it, which the
+   * client cannot; all three are reporting's own. At most 32 rows. Reads only; takes no lock.
+   */
+  readonly 'reporting.own-tax-supplies': {
+    readonly params: { readonly currency: string; readonly from: string; readonly to: string };
+    readonly row: OwnTaxSupplyRow;
   };
 }
 
@@ -1300,6 +1365,43 @@ const LOCK_SETTINGS_PAGE_TEXT = lockSettingsPageStatement(
   '',
 ).sql;
 
+/** The advisory-lock class of `settings.lock-connection`. */
+export const SETTINGS_CONNECTION_LOCK_CLASS = 1716;
+
+/** A service code, as in the CHECK of the connection tables. */
+const CONNECTION_SERVICE_CODE = /^[a-z][a-z0-9-]{1,39}$/u;
+
+/** The statement of `settings.lock-connection`: Market, tenant, then the service. */
+export function lockConnectionStatement(market: MarketContext, service: string): Prisma.Sql {
+  const key = Prisma.sql`hashtext(${market.marketId}::text || ':' || ${market.tenantId}::text || ':' || ${service}::text)`;
+  return Prisma.sql`
+    SELECT true AS locked
+      FROM pg_advisory_xact_lock(${Prisma.raw(String(SETTINGS_CONNECTION_LOCK_CLASS))}::int4, ${key})`;
+}
+
+async function lockConnection(
+  runner: RawRunner,
+  market: MarketContext,
+  params: NamedStatementParams<'settings.lock-connection'>,
+): Promise<LockedConnection[]> {
+  const name = 'settings.lock-connection';
+  if (typeof params.service !== 'string' || !CONNECTION_SERVICE_CODE.test(params.service)) {
+    throw new NamedStatementRefusedError(name, 'ids-malformed');
+  }
+  const rows = (await runner.query(lockConnectionStatement(market, params.service))) as {
+    locked: boolean;
+  }[];
+  if (rows.length !== 1 || rows[0]!.locked !== true) {
+    throw new NamedStatementRefusedError(name, 'rows-missing');
+  }
+  return [{ locked: true }];
+}
+
+const LOCK_CONNECTION_TEXT = lockConnectionStatement(
+  { marketId: 'XX', tenantId: 'x' } as MarketContext,
+  '',
+).sql;
+
 /** The advisory-lock class of `languages.lock-translation-sync`. */
 export const LANGUAGES_TRANSLATION_SYNC_LOCK_CLASS = 1709;
 
@@ -1828,7 +1930,8 @@ export function payoutBookFaultsStatement(
     ), worth AS (
       SELECT i.payout_id, i.seller_order_id,
              SUM(CASE WHEN l.kind IN ('commission', 'refund-sale', 'refund-shipping', 'dispute-debit',
-                                      'cashback-seller', 'commission-tax')
+                                      'cashback-seller', 'commission-tax', 'seller-points',
+                                      'seller-points-tax')
                       THEN -l.amount ELSE l.amount END)
                OVER (PARTITION BY i.payout_id, i.seller_order_id ORDER BY l.recorded_at) AS total
         FROM items AS i
@@ -2012,6 +2115,103 @@ const REWARD_BOOK_FAULTS_TEXT = rewardBookFaultsStatement(
   1,
 ).sql;
 
+/**
+ * The statement of `reporting.own-tax-supplies`. The tax on a commission is a ledger row of its own,
+ * whose base is the commission it taxes, posted with it: a seller order's commission of the period has
+ * its tax on record when those bases cover it. A refund gives back a delivery at the tax frozen on its
+ * order, so it has no tax on record only when the order has none.
+ */
+export function ownTaxSuppliesStatement(
+  market: MarketContext,
+  currency: string,
+  from: string,
+  to: string,
+): Prisma.Sql {
+  const { marketId, tenantId } = market;
+  return Prisma.sql`
+    WITH ledger AS (
+      SELECT l.seller_order_id,
+             CASE WHEN l.kind IN ('commission', 'commission-tax')
+               THEN 'commission' ELSE 'commission-refund' END AS supply,
+             COALESCE(SUM(l.amount)
+               FILTER (WHERE l.kind IN ('commission', 'refund-commission')), 0) AS net,
+             COALESCE(SUM(l.base_amount)
+               FILTER (WHERE l.kind IN ('commission-tax', 'refund-commission-tax')), 0) AS taxed,
+             COALESCE(SUM(l.amount)
+               FILTER (WHERE l.kind IN ('commission-tax', 'refund-commission-tax')), 0) AS tax
+        FROM "reporting"."ledger_entries" AS l
+       WHERE l.market_id = ${marketId} AND l.tenant_id = ${tenantId} AND l.currency = ${currency}
+         AND l.market_day BETWEEN ${from}::date AND ${to}::date
+         AND l.kind IN ('commission', 'refund-commission', 'commission-tax', 'refund-commission-tax')
+       GROUP BY 1, 2
+    ), refunded AS (
+      SELECT r.seller_order_id, r.shipping_amount - r.shipping_tax_amount AS net,
+             r.shipping_tax_amount AS tax
+        FROM "reporting"."refunds" AS r
+       WHERE r.market_id = ${marketId} AND r.tenant_id = ${tenantId} AND r.currency = ${currency}
+         AND r.refund_day BETWEEN ${from}::date AND ${to}::date AND r.shipping_amount <> 0
+    ), supplies AS (
+      SELECT g.supply, o.platform_status, g.taxed >= g.net AS tax_recorded, g.net, g.tax
+        FROM ledger AS g
+        LEFT JOIN "reporting"."seller_orders" AS o
+          ON o.market_id = ${marketId} AND o.tenant_id = ${tenantId}
+         AND o.seller_order_id = g.seller_order_id
+       WHERE g.net <> 0 OR g.tax <> 0
+      UNION ALL
+      SELECT 'delivery', d.platform_status, COALESCE(d.shipping_tax_recorded, false),
+             d.shipping_amount - d.shipping_tax_amount, d.shipping_tax_amount
+        FROM "reporting"."seller_orders" AS d
+       WHERE d.market_id = ${marketId} AND d.tenant_id = ${tenantId} AND d.currency = ${currency}
+         AND d.paid_day BETWEEN ${from}::date AND ${to}::date AND d.shipping_amount <> 0
+      UNION ALL
+      SELECT 'delivery-refund', o.platform_status, COALESCE(o.shipping_tax_recorded, false),
+             b.net, b.tax
+        FROM refunded AS b
+        LEFT JOIN "reporting"."seller_orders" AS o
+          ON o.market_id = ${marketId} AND o.tenant_id = ${tenantId}
+         AND o.seller_order_id = b.seller_order_id
+    )
+    SELECT s.supply, COALESCE(s.platform_status, 'unknown') AS platform_status, s.tax_recorded,
+           COUNT(*)::int4 AS items, SUM(s.net)::text AS net, SUM(s.tax)::text AS tax
+      FROM supplies AS s
+     GROUP BY 1, 2, 3
+     ORDER BY 1, 2, 3`;
+}
+
+async function ownTaxSupplies(
+  runner: RawRunner,
+  market: MarketContext,
+  { currency, from, to }: NamedStatementParams<'reporting.own-tax-supplies'>,
+): Promise<OwnTaxSupplyRow[]> {
+  if (!isCurrency(currency) || !isDay(from) || !isDay(to) || from > to) {
+    throw new RangeError('reporting.own-tax-supplies: currency or days out of range');
+  }
+  const rows = (await runner.query(ownTaxSuppliesStatement(market, currency, from, to))) as {
+    supply: OwnTaxSupplyKind;
+    platform_status: string;
+    tax_recorded: boolean;
+    items: number;
+    net: string;
+    tax: string;
+  }[];
+  return rows.map((row) => ({
+    supply: row.supply,
+    platformStatus: row.platform_status,
+    taxRecorded: row.tax_recorded,
+    items: row.items,
+    net: BigInt(row.net),
+    tax: BigInt(row.tax),
+  }));
+}
+
+/** The text the guard recognises for `reporting.own-tax-supplies`. */
+const OWN_TAX_SUPPLIES_TEXT = ownTaxSuppliesStatement(
+  { marketId: 'XX', tenantId: 'x' } as MarketContext,
+  '',
+  '',
+  '',
+).sql;
+
 /** Runs one named statement on the open read-write unit's transaction. */
 export async function runNamedStatement<K extends NamedStatementName>(
   runner: RawRunner,
@@ -2088,6 +2288,12 @@ export async function runNamedStatement<K extends NamedStatementName>(
         market,
         params as NamedStatementParams<'settings.lock-page'>,
       );
+    case 'settings.lock-connection':
+      return await lockConnection(
+        runner,
+        market,
+        params as NamedStatementParams<'settings.lock-connection'>,
+      );
     case 'shipping.lock-courier-invoices':
       return await lockCourierInvoices(
         runner,
@@ -2153,6 +2359,12 @@ export async function runNamedStatement<K extends NamedStatementName>(
         runner,
         market,
         params as NamedStatementParams<'wallet.balance-mismatches'>,
+      );
+    case 'reporting.own-tax-supplies':
+      return await ownTaxSupplies(
+        runner,
+        market,
+        params as NamedStatementParams<'reporting.own-tax-supplies'>,
       );
     case 'wallet.unbalanced-journals':
       return await walletUnbalancedJournals(

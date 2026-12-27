@@ -1,4 +1,4 @@
-import { err, ok, parseId } from '@mondapac/shared-kernel';
+import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import type { EventDelivery } from '../../../platform/events/event-delivery';
 import { movesOn, recordPage, type DeliveryCostsDependencies } from './delivery-costs-sync';
@@ -8,6 +8,11 @@ import type {
   CourierInvoiceStore,
   CourierInvoiceSync,
 } from './ports/courier-invoice-store';
+import {
+  INVOICE_TAX_BACKFILL_KIND,
+  type BackfillProgress,
+  type BackfillProgressStore,
+} from './ports/backfill-progress-store';
 import type { ClosedWindow } from './ports/delivery-cost-sources';
 import type { SourceUnavailable } from './ports/report-sources';
 
@@ -176,6 +181,26 @@ export async function syncCourierInvoices(
   return failure === undefined ? ok(counts) : err(failure);
 }
 
+/** Records one page of the invoices that changed in the window, by id after `after`. */
+async function recordChangedInvoices(
+  deps: CourierInvoicesDependencies,
+  context: CallContext,
+  window: ClosedWindow,
+  after: string | null,
+): Promise<Result<{ readonly invoices: number; readonly next: string | null }, SourceUnavailable>> {
+  const page = await deps.invoiceSources.changed(context, window, after);
+  if (!page.ok) return page;
+  const { items, next } = page.value;
+  if (!movesOn(next, after)) return err(unavailable('invoices cursor'));
+  const facts = await readInvoices(deps, context, items);
+  if (!facts.ok) return facts;
+  const saved = await deps.unitOfWork.run<null, SourceUnavailable>(context.market, async () => {
+    await deps.invoiceStore.put(context.market, facts.value);
+    return ok(null);
+  });
+  return saved.ok ? ok({ invoices: facts.value.length, next }) : saved;
+}
+
 /**
  * The nightly reconcile of the invoices themselves: those that changed in the window are recorded
  * again. Their deliveries are on shipping's own change list, so they are not asked for here.
@@ -188,21 +213,70 @@ export async function reconcileCourierInvoices(
   let invoices = 0;
   let after: string | null = null;
   for (let pages = 1; pages <= MAX_INVOICE_PAGES; pages += 1) {
-    const page: Awaited<ReturnType<CourierInvoiceSources['changed']>> =
-      await deps.invoiceSources.changed(context, window, after);
+    const page = await recordChangedInvoices(deps, context, window, after);
     if (!page.ok) return page;
-    const { items, next } = page.value;
-    if (!movesOn(next, after)) break;
-    const facts = await readInvoices(deps, context, items);
-    if (!facts.ok) return facts;
-    const saved = await deps.unitOfWork.run<null, SourceUnavailable>(context.market, async () => {
-      await deps.invoiceStore.put(context.market, facts.value);
-      return ok(null);
-    });
-    if (!saved.ok) return saved;
-    invoices += facts.value.length;
-    if (next === null) return ok(invoices);
-    after = next;
+    invoices += page.value.invoices;
+    if (page.value.next === null) return ok(invoices);
+    after = page.value.next;
   }
   return err(unavailable('invoices cursor'));
+}
+
+export interface InvoiceTaxBackfillDependencies extends CourierInvoicesDependencies {
+  readonly progress: BackfillProgressStore;
+}
+
+/** The most pages of invoices one run of the pass below reads. */
+export const INVOICE_TAX_PAGES_PER_RUN = 20;
+
+export interface InvoiceTaxBackfillCounts {
+  readonly invoices: number;
+  readonly pages: number;
+  readonly finished: boolean;
+}
+
+/**
+ * Records every courier invoice that was ever confirmed again, for the total and the tax of those
+ * recorded before the columns (tax section, PR 2.2): every one that last changed before the pass first
+ * started, by id; a later change comes from its event or the nightly reconcile. The cursor is saved
+ * after each page, so a run that stops or fails goes on from there, and an overlapping run writes one
+ * page again at most. An invoice that cannot be written fails the run: there are few, and a tax left
+ * out must be seen.
+ */
+export async function backfillInvoiceTax(
+  deps: InvoiceTaxBackfillDependencies,
+  context: CallContext,
+  maxPages = INVOICE_TAX_PAGES_PER_RUN,
+): Promise<Result<InvoiceTaxBackfillCounts, SourceUnavailable>> {
+  const { market } = context;
+  const started = await deps.unitOfWork.run(market, async () =>
+    ok(await deps.progress.startOwn(market, INVOICE_TAX_BACKFILL_KIND, deps.clock.now())),
+  );
+  if (!started.ok) return started;
+  let progress: BackfillProgress<typeof INVOICE_TAX_BACKFILL_KIND> | null = started.value;
+  let invoices = 0;
+  let pages = 0;
+  while (progress !== null && progress.finishedAt === null && pages < maxPages) {
+    const from: BackfillProgress<typeof INVOICE_TAX_BACKFILL_KIND> = progress;
+    const window = { from: Temporal.Instant.fromEpochMilliseconds(0), to: from.until };
+    const page = await recordChangedInvoices(deps, context, window, from.after);
+    if (!page.ok) return page;
+    const { next } = page.value;
+    const saved = await deps.unitOfWork.run(market, async () =>
+      ok(
+        await deps.progress.advance(market, from, {
+          after: next ?? from.after,
+          pages: from.pages + 1,
+          failedFacts: 0,
+          finished: next === null,
+        }),
+      ),
+    );
+    if (!saved.ok) return saved;
+    invoices += page.value.invoices;
+    pages += 1;
+    // Null: another run moved the cursor on meanwhile; it carries on from there.
+    progress = saved.value;
+  }
+  return ok({ invoices, pages, finished: progress !== null && progress.finishedAt !== null });
 }

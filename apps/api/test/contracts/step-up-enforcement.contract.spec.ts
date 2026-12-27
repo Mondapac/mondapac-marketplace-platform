@@ -30,6 +30,7 @@ const ENFORCED_INSIDE_THE_FLOW = [
   'identity.second-factor.manage', // second-factor remove and recovery-codes use cases
   'commission-payouts.market-commission.schedule', // scheduleMarketCommission: every one, for that value, start and predecessor only
   'commission-payouts.market-commission.cancel', // cancelMarketCommission: every one, for that version only
+  'commission-payouts.commission-rate.edit', // scheduleSellerRate and cancelSellerRate: every one, for that seller's change only
   'commission-payouts.payout-terms.edit', // scheduleSellerSetting and cancelSellerSetting: every one, for that seller's change only
   'commission-payouts.payout.approve', // approvePayout: every one, for that payout, total and reason only
   'commission-payouts.money-check.close', // closeMoneyDifference: every one, for that difference only
@@ -40,6 +41,7 @@ const ENFORCED_INSIDE_THE_FLOW = [
   'certification.type.self-approve', // approveTypeProposal: only when the proposer approves alone
   'certification.type-approval-rule.change', // TypeApprovalRuleChange: every change that saves something
   'promotions.platform-funding.approve', // the create, edit and budget use cases spend a code only above the Market step-up amount
+  'promotions.coupon.approve', // approveApology and approveGiftCoupon: every approval, for that coupon and its amount only
   'promotions.free-delivery.change', // setFreeDelivery: switching on, a mode change, or any lower amount, for the version seen
   'loyalty.points.correct', // correctMemberPoints, in the unit that corrects or files the request
   'loyalty.member.export', // exportMembers, in the unit that picks the rows
@@ -48,9 +50,11 @@ const ENFORCED_INSIDE_THE_FLOW = [
   'marketing.seller-referral.decide', // decideSellerReferral: every approval of a held one
   'marketing.campaign-budget.approve', // schedule and edit spend a code only above the Market step-up amount, or with no limit
   'marketing.campaign-email.send', // schedule and approve of a campaign email always spend a code, for that email only
+  'notifications.automatic-mail.change-times', // changeAutomaticMailTimes: every change, for those hours of that message over that version only
   'notifications.automatic-mail.switch-on', // switchAutomaticMail: switching a message on, for that message at that version only
   'notifications.mail-text.publish', // publishMailText: every publish, for the words of that draft at that version only
   'notifications.mail-text.return-all', // returnAllMailTexts: always
+  'ordering.payment-window.change', // setPaymentWindow: every change, for those minutes over that version only
   'system-requests.request.decide-high', // approve, reject and withdraw spend a code only for a high-risk request
   // AI Gateway (design section 8): each spends a code in its use case's unit, only for a change
   // that allows more AI (or, for the models and a revert, for every change that saves).
@@ -67,7 +71,10 @@ const ENFORCED_INSIDE_THE_FLOW = [
   'shipping.courier-invoice.enter-gst', // enterCourierInvoiceGst: only for a confirmed invoice, at that version only
   'shipping.courier-invoice.void', // voidCourierInvoice: only for an invoice that was confirmed
   'catalog.photo-studio.reprocess', // startPhotoStudioReprocess: only when a photo waits
+  'settings.connections.change', // applyConnectionDraft and the restore, remove, leaked and confirm commands: every one, for that draft or service at its version only
+  'settings.law-rule.approve', // ApproveLawRuleProposal: every one, for that proposal only
   'settings.law-rule.cancel', // CancelLawRuleChange: every one, for that version only
+  'settings.law-rule.hold', // DecideLawRuleHold: every one, for that rule, its last decision and that way only
   'settings.law-rule.schedule', // ScheduleLawRuleChange: every one, for exactly the change previewed
   'settings.tax-control.change', // ApproveTaxProposal: every one, for that proposal at the setting's version only
   'tax.adviser-answer.record', // recordAdviserAnswer: every one, for that version of the draft only
@@ -76,10 +83,18 @@ const ENFORCED_INSIDE_THE_FLOW = [
   'tax.own-registration.withdraw', // withdrawOwnRegistration: every one, for that version of the row only
   'tax.rate-version.schedule', // scheduleRateVersion: every one, for that version of the row only
   'tax.rate-version.cancel', // cancelRateVersion: every one, for that version of the row only
+  'promotions.promotion-limit.change', // changeLimit: every one, for that setting, amount and predecessor only
+  'promotions.promotion-limit.approve', // approveLimit: every one, for that change only
+  'promotions.promotion-limit.cancel', // cancelLimit: every one, for that change only
+  'shipping.delivery-limit.change', // changeLimit: every one, for that setting, amount and predecessor only
+  'shipping.delivery-limit.cancel', // cancelLimit: every one, for that change only
+  'sellers.minimum-order-limit.change', // changeLimit, as for shipping
+  'sellers.minimum-order-limit.cancel', // cancelLimit, as for shipping
   'sellers.tax-registration.change', // TaxRegistrationApply: every prepared change, for that draft at its version only
   'wallet.limit.change', // changeLimit: every one, for that amount over that change only
   'wallet.limit.approve', // approveLimit: every one, for that change only
   'wallet.limit.cancel', // cancelLimit: every one, for that change only
+  'wallet.credit.settle', // settle, approve and reject of a settlement: every one, for that customer or that settlement only
   'wallet.credit.spend', // a buyer action (ADR-0066): IdentityFacade.creditSpendCheck, no decorator opens it
 ];
 

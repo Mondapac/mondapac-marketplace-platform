@@ -10,6 +10,7 @@ import type {
   LoyaltyPeer,
   PromotionsPeer,
   ReviewsPeer,
+  SettlementPeer,
   CatalogPeer,
   MembershipsPeer,
   WalletPeer,
@@ -43,6 +44,8 @@ export interface AccountDeletionDependencies {
   readonly identity: IdentityPeer;
   /** The wallet balance, a blocker. */
   readonly wallet: WalletPeer;
+  /** When the buyer's credit was last settled: the email about it goes out before the erasure. */
+  readonly settlement: SettlementPeer;
   /** Open orders and pending refunds, blockers. */
   readonly ordering: OrderingPeer;
   /** Forgets the account's behaviour. */

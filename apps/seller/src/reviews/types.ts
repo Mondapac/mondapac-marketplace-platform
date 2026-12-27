@@ -12,6 +12,7 @@ export const REPORT_REASONS = [
   'irrelevant',
   'not-a-purchase',
   'extortion',
+  'illness-disputed',
 ] as const;
 export type ReportReason = (typeof REPORT_REASONS)[number];
 

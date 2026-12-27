@@ -37,6 +37,8 @@ import { ID_GENERATOR } from '../../platform/ids/ids.module';
 import { MAIL_TRANSPORT } from '../../platform/mail/mail-transport';
 import { MarketRegistry } from '../../platform/market-config/market-registry';
 import { SELLER_SIGN_UP_SWITCH } from '../../platform/market-config/seller-sign-up-switch';
+import { RETENTION_PERIODS } from '../../platform/retention/retention-periods';
+import { identityRetentionCountersProvider } from './infrastructure/identity-retention-counters';
 import { PersistenceModule } from '../../platform/persistence/persistence.module';
 import { registerJobsFrom } from '../../platform/scheduler/job-registry';
 import { UNIT_OF_WORK, type UnitOfWork } from '../../platform/unit-of-work/unit-of-work';
@@ -60,6 +62,7 @@ import {
   SessionAuthenticator,
 } from './application/access/session-authenticator';
 import { ACCESS_DECISION_REPOSITORY } from './application/ports/access-decision.repository';
+import { REAPPLY_ALLOWANCE_REPOSITORY } from './application/ports/reapply-allowance.repository';
 import { ACCESS_REVIEWERS, ADMIN_KEY_HOLDERS } from './application/ports/access-reviewers';
 import {
   ACCOUNT_REPOSITORY,
@@ -106,12 +109,14 @@ import { AcceptSellerInvitation } from './application/use-cases/accept-seller-in
 import { ApproveSellerAccess } from './application/use-cases/approve-seller-access.use-case';
 import { InviteSeller } from './application/use-cases/invite-seller.use-case';
 import { ReapplySellerAccess } from './application/use-cases/reapply-seller-access.use-case';
+import { AllowSellerReapply } from './application/use-cases/allow-seller-reapply.use-case';
 import { ReinstateSellerAccess } from './application/use-cases/reinstate-seller-access.use-case';
 import { RejectSellerAccess } from './application/use-cases/reject-seller-access.use-case';
 import { FindAccessDecisionsByBasis } from './application/use-cases/find-access-decisions-by-basis.use-case';
 import { ListSellerAccessDecisions } from './application/use-cases/list-seller-access-decisions.use-case';
 import { ResendSellerInvitation } from './application/use-cases/resend-seller-invitation.use-case';
 import { RevokeSellerInvitation } from './application/use-cases/revoke-seller-invitation.use-case';
+import { SendReapplyAllowedMail } from './application/use-cases/send-reapply-allowed-mail.use-case';
 import { SendSellerAccessMail } from './application/use-cases/send-seller-access-mail.use-case';
 import { SuspendSellerAccess } from './application/use-cases/suspend-seller-access.use-case';
 import { AssignAdminRole } from './application/use-cases/assign-admin-role.use-case';
@@ -171,7 +176,9 @@ import { ListSellerAccounts } from './application/use-cases/list-seller-accounts
 import { SellerAccountSummaries } from './application/use-cases/seller-account-summaries.use-case';
 import { SellerAccessStates } from './application/use-cases/seller-access-states.use-case';
 import { SellerIdsByState } from './application/use-cases/seller-ids-by-state.use-case';
+import { SELLER_OWNER_SECURITY_READER } from './application/ports/seller-owner-security.reader';
 import { SELLER_ACCOUNT_READER } from './application/ports/seller-account-reader';
+import { sellerOwnerSecurityReaderProvider } from './infrastructure/sellers/prisma-seller-owner-security.reader';
 import { sellerAccountReaderProvider } from './infrastructure/sellers/prisma-seller-account-reader';
 import { DisableAdminAccount } from './application/use-cases/disable-admin-account.use-case';
 import { DisableCustomerAccount } from './application/use-cases/disable-customer-account.use-case';
@@ -233,9 +240,11 @@ import { DescribeSellerStatus } from './application/use-cases/describe-seller-st
 import { ListRegisteredSellers } from './application/use-cases/list-registered-sellers.use-case';
 import { ContactEmailOf } from './application/use-cases/contact-email-of.use-case';
 import { CustomerLanguageOf } from './application/use-cases/customer-language-of.use-case';
+import { CustomerNameOf } from './application/use-cases/customer-name-of.use-case';
 import { OfferReviewAlertRecipients } from './application/use-cases/offer-review-alert-recipients.use-case';
 import { CustomerPushSessions } from './application/use-cases/customer-push-sessions.use-case';
 import { OrderAlertSessions } from './application/use-cases/order-alert-sessions.use-case';
+import { AdminAccountSettled } from './application/use-cases/admin-account-settled.use-case';
 import { SettledPlatformAdmins } from './application/use-cases/settled-platform-admins.use-case';
 import { SeoIndexingAlertRecipients } from './application/use-cases/seo-indexing-alert-recipients.use-case';
 import { MailTextAlert } from './application/use-cases/mail-text-alert.use-case';
@@ -290,7 +299,10 @@ import { RequestSellerVerification } from './application/use-cases/request-selle
 import { ResetPassword } from './application/use-cases/reset-password.use-case';
 import { SeedRoles } from './application/use-cases/seed-roles.use-case';
 import { SellerAccessOf } from './application/use-cases/seller-access-of.use-case';
+import { SellerOwnersSecondFactor } from './application/use-cases/seller-owners-second-factor.use-case';
 import { SellerAccessOfSystem } from './application/use-cases/seller-access-of-system.use-case';
+import { SellerApprovedSpans } from './application/use-cases/seller-approved-spans.use-case';
+import { SellerApprovedSpansSystem } from './application/use-cases/seller-approved-spans-system.use-case';
 import { SendExistingAccountMail } from './application/use-cases/send-existing-account-mail.use-case';
 import { SendLinkMail } from './application/use-cases/send-link-mail.use-case';
 import { SendOtherSessionsSignedOutMail } from './application/use-cases/send-other-sessions-signed-out-mail.use-case';
@@ -371,6 +383,10 @@ import { MARKET_LANGUAGES, type MarketLanguages } from '../../platform/languages
 import { PANEL_LANGUAGES, type PanelLanguages } from '../../platform/languages/panel-languages';
 import { IDENTITY_PERMISSIONS, PLATFORM_ROLE_DELETE } from './contracts/permissions';
 import { SELLER_ACCESS_CONTRACT } from './contracts/seller-access.contract';
+import {
+  SELLER_OWNER_SECOND_FACTOR,
+  type SellerOwnerSecondFactorReader,
+} from './contracts/seller-owner-second-factor.contract';
 import { IDENTITY_AUDIT_ACTIONS } from './domain/audit';
 import { IDENTITY_EVENTS } from './domain/events';
 import {
@@ -439,6 +455,7 @@ const PORT = {
   accounts: ACCOUNT_REPOSITORY,
   adminAccounts: ADMIN_ACCOUNT_READER,
   sellerAccounts: SELLER_ACCOUNT_READER,
+  ownerSecurity: SELLER_OWNER_SECURITY_READER,
   sellerTeam: SELLER_TEAM_READER,
   sessions: SESSION_REPOSITORY,
   agentAccess: AGENT_ACCESS_READER,
@@ -451,6 +468,7 @@ const PORT = {
   invitations: INVITATION_REPOSITORY,
   sellerAccess: SELLER_ACCESS_REPOSITORY,
   decisions: ACCESS_DECISION_REPOSITORY,
+  reapplyAllowances: REAPPLY_ALLOWANCE_REPOSITORY,
   reviewers: ACCESS_REVIEWERS,
   keyHolders: ADMIN_KEY_HOLDERS,
   memberships: SELLER_MEMBERSHIP_REPOSITORY,
@@ -473,6 +491,7 @@ const PORT = {
   audit: AUDIT_WRITER,
   policy: IDENTITY_MARKET_POLICY,
   signUpSwitch: SELLER_SIGN_UP_SWITCH,
+  retention: RETENTION_PERIODS,
   clock: CLOCK,
   ids: ID_GENERATOR,
   factors: SECOND_FACTOR_REPOSITORY,
@@ -807,6 +826,7 @@ function useCaseProvider<D, U>(
     ...creditConfirmationProviders,
     adminAccountReaderProvider,
     sellerAccountReaderProvider,
+    sellerOwnerSecurityReaderProvider,
     {
       provide: AUTHENTICATOR,
       inject: [UNIT_OF_WORK, SESSION_REPOSITORY, SESSION_TOKENS, CLOCK],
@@ -1114,6 +1134,7 @@ function useCaseProvider<D, U>(
       records: true,
       policy: true,
     }),
+    identityRetentionCountersProvider,
     useCaseProvider(PurgeExpired, {
       unitOfWork: true,
       sessions: true,
@@ -1123,6 +1144,7 @@ function useCaseProvider<D, U>(
       records: true,
       links: true,
       policy: true,
+      retention: true,
       clock: true,
       emailChanges: true,
       emailSignInCodes: true,
@@ -1265,7 +1287,7 @@ function useCaseProvider<D, U>(
       memberships: true,
       assignments: true,
       sellerAccess: true,
-      policy: true,
+      retention: true,
       clock: true,
     }),
     useCaseProvider(RegisterSeller, {
@@ -1486,6 +1508,7 @@ function useCaseProvider<D, U>(
       invitations: true,
       factors: true,
       records: true,
+      reapplyAllowances: true,
       decisions: true,
       audit: true,
     }),
@@ -1599,8 +1622,14 @@ function useCaseProvider<D, U>(
       grants: true,
     }),
     useCaseProvider(CustomerLanguageOf, { unitOfWork: true, accounts: true }),
+    useCaseProvider(CustomerNameOf, { unitOfWork: true, accounts: true }),
     useCaseProvider(OfferReviewAlertRecipients, { keyHolders: true }),
     useCaseProvider(SeoIndexingAlertRecipients, { keyHolders: true }),
+    useCaseProvider(AdminAccountSettled, {
+      unitOfWork: true,
+      assignments: true,
+      clock: true,
+    }),
     useCaseProvider(SettledPlatformAdmins, {
       unitOfWork: true,
       roles: true,
@@ -1672,6 +1701,17 @@ function useCaseProvider<D, U>(
     }),
     useCaseProvider(SellerAccessOf, { unitOfWork: true, sellerAccess: true }),
     useCaseProvider(SellerAccessOfSystem, { unitOfWork: true, sellerAccess: true }),
+    useCaseProvider(SellerApprovedSpans, {
+      unitOfWork: true,
+      sellerAccess: true,
+      decisions: true,
+    }),
+    useCaseProvider(SellerApprovedSpansSystem, {
+      unitOfWork: true,
+      sellerAccess: true,
+      decisions: true,
+    }),
+    useCaseProvider(SellerOwnersSecondFactor, { unitOfWork: true, ownerSecurity: true }),
     useCaseProvider(ListRegisteredSellers, { unitOfWork: true, sellerAccess: true }),
     useCaseProvider(NotifyAccessReviewers, {
       unitOfWork: true,
@@ -1898,6 +1938,7 @@ function useCaseProvider<D, U>(
       accounts: true,
       audit: true,
       emailMarks: true,
+      retention: true,
       clock: true,
     }),
     useCaseProvider(SellerLastActivity, { unitOfWork: true, sellerAccounts: true }),
@@ -2683,6 +2724,31 @@ function useCaseProvider<D, U>(
       clock: true,
       ids: true,
     }),
+    // Sellers design R-7: the way out of the re-application limit, and its mail.
+    useCaseProvider(AllowSellerReapply, {
+      unitOfWork: true,
+      sellerAccess: true,
+      reapplyAllowances: true,
+      accounts: true,
+      grants: true,
+      effectiveKeys: true,
+      policy: true,
+      outbox: true,
+      audit: true,
+      clock: true,
+      ids: true,
+    }),
+    useCaseProvider(SendReapplyAllowedMail, {
+      unitOfWork: true,
+      sellerAccess: true,
+      memberships: true,
+      grants: true,
+      accounts: true,
+      targets: true,
+      composer: true,
+      transport: true,
+      policy: true,
+    }),
     useCaseProvider(ReapplySellerAccess, {
       unitOfWork: true,
       sellerAccess: true,
@@ -2908,9 +2974,11 @@ function useCaseProvider<D, U>(
         ConfirmSellerSecondFactor,
         ContactEmailOf,
         CustomerLanguageOf,
+        CustomerNameOf,
         OfferReviewAlertRecipients,
         SeoIndexingAlertRecipients,
         SettledPlatformAdmins,
+        AdminAccountSettled,
         MailTextAlert,
         OrderAlertSessions,
         CustomerPushSessions,
@@ -2958,9 +3026,11 @@ function useCaseProvider<D, U>(
         confirmSellerSecondFactor: ConfirmSellerSecondFactor,
         contactEmailOf: ContactEmailOf,
         customerLanguageOf: CustomerLanguageOf,
+        customerNameOf: CustomerNameOf,
         offerReviewAlertRecipients: OfferReviewAlertRecipients,
         seoIndexingAlertRecipients: SeoIndexingAlertRecipients,
         settledPlatformAdmins: SettledPlatformAdmins,
+        adminAccountSettled: AdminAccountSettled,
         mailTextAlert: MailTextAlert,
         orderAlertSessions: OrderAlertSessions,
         customerPushSessions: CustomerPushSessions,
@@ -3008,9 +3078,11 @@ function useCaseProvider<D, U>(
           confirmSellerSecondFactor,
           contactEmailOf,
           customerLanguageOf,
+          customerNameOf,
           offerReviewAlertRecipients,
           seoIndexingAlertRecipients,
           settledPlatformAdmins,
+          adminAccountSettled,
           mailTextAlert,
           orderAlertSessions,
           customerPushSessions,
@@ -3052,6 +3124,14 @@ function useCaseProvider<D, U>(
           describeSocialSignIn,
         }),
     },
+    // Only the payout adapter of commission-payouts may import this one (dependency-cruiser).
+    {
+      provide: SELLER_OWNER_SECOND_FACTOR,
+      inject: [SellerOwnersSecondFactor],
+      useFactory: (owners: SellerOwnersSecondFactor): SellerOwnerSecondFactorReader => ({
+        ownersSecured: (context, sellerIds) => owners.execute(context, { sellerIds }),
+      }),
+    },
     {
       // The calls only `sellers` may consume (ADR-0022 decision 6): a token of their own,
       // imported through a contract file that is not in index.ts and that a boundary rule
@@ -3060,6 +3140,8 @@ function useCaseProvider<D, U>(
       inject: [
         SellerAccessOf,
         SellerAccessOfSystem,
+        SellerApprovedSpans,
+        SellerApprovedSpansSystem,
         SellerAccountSummaries,
         SellerIdsByState,
         SellerAccessStates,
@@ -3078,6 +3160,8 @@ function useCaseProvider<D, U>(
       useFactory: (
         sellerAccessOf: SellerAccessOf,
         sellerAccessOfSystem: SellerAccessOfSystem,
+        sellerApprovedSpans: SellerApprovedSpans,
+        sellerApprovedSpansSystem: SellerApprovedSpansSystem,
         sellerAccountSummaries: SellerAccountSummaries,
         sellerIdsByState: SellerIdsByState,
         sellerAccessStates: SellerAccessStates,
@@ -3096,6 +3180,8 @@ function useCaseProvider<D, U>(
         new SellerAccessContractImplementation({
           sellerAccessOf,
           sellerAccessOfSystem,
+          sellerApprovedSpans,
+          sellerApprovedSpansSystem,
           sellerAccountSummaries,
           sellerIdsByState,
           sellerAccessStates,
@@ -3137,6 +3223,7 @@ function useCaseProvider<D, U>(
         SendEmailSignInCodeMail,
         SendCreditConfirmationMail,
         SendSellerSignUpCodeMail,
+        SendReapplyAllowedMail,
       ],
       (
         sendLinkMail: SendLinkMail,
@@ -3152,6 +3239,7 @@ function useCaseProvider<D, U>(
         sendEmailSignInCodeMail: SendEmailSignInCodeMail,
         sendCreditConfirmationMail: SendCreditConfirmationMail,
         sendSellerSignUpCodeMail: SendSellerSignUpCodeMail,
+        sendReapplyAllowedMail: SendReapplyAllowedMail,
       ) =>
         identityMailSubscriptions(
           sendLinkMail,
@@ -3167,6 +3255,7 @@ function useCaseProvider<D, U>(
           sendEmailSignInCodeMail,
           sendCreditConfirmationMail,
           sendSellerSignUpCodeMail,
+          sendReapplyAllowedMail,
         ),
     ),
     // Counts for the languages Turn off impact line (language module build phase 10).
@@ -3183,6 +3272,7 @@ function useCaseProvider<D, U>(
     JOB_CALL_CONTEXTS,
     IDENTITY_FACADE,
     SELLER_ACCESS_CONTRACT,
+    SELLER_OWNER_SECOND_FACTOR,
     STEP_UP_SOURCE,
     STEP_UP_CONSUMER_SOURCE,
     // Bound by settings' SignInSwitchesBindingModule (settings keeps the switches).

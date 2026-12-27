@@ -594,7 +594,7 @@
       "cashback-soon": "Cashback of {amount} is on its way to your wallet.",
       "not-charged": "You cancelled this order before the seller confirmed it. Your card was not charged.",
       "delivered-to": "Delivered to",
-      "tax-invoice": "Tax invoice (PDF)",
+      "invoice": "{count, plural, one {View invoice} other {View invoices}}",
       "get-help": "Get help with this order",
       "cancel": "Cancel order",
       "cancel-title": "Cancel order {reference}?",
@@ -622,6 +622,48 @@
       },
       "unnamed-item": "Item no longer listed",
       "unnamed-seller": "Seller"
+    },
+    "invoice": {
+      "title": "{count, plural, one {Invoice for order {reference}} other {Invoices for order {reference}}}",
+      "back": "Back to order",
+      "print": "Print or save as PDF",
+      "many": "Each seller has its own invoice.",
+      "tax-title": "Tax invoice",
+      "plain-title": "Invoice",
+      "number": "Invoice number",
+      "issued": "Date of issue",
+      "order": "Order",
+      "seller": "Seller",
+      "buyer": "Buyer",
+      "names-removed": "The names on this document were removed because the time the law requires us to keep them has ended.",
+      "title-with-notes": "{count, plural, one {Invoice and refunds for order {reference}} other {Invoices and refunds for order {reference}}}",
+      "with-notes": "When items are refunded, you get a note for them. It comes after the invoice it belongs to.",
+      "note": {
+        "tax-title": "Adjustment note",
+        "plain-title": "Refund note",
+        "number": "Note number",
+        "invoice": "For invoice",
+        "explanation": "The items below were refunded. This note lowers the total of invoice {invoice} by {amount}.",
+        "platform-paid": "Part that Mondapac had paid",
+        "buyer-refunded": "Refunded to you for these items",
+        "delivery": "{amount} was also refunded for your delivery. Mondapac supplies the delivery, so it is not on this note."
+      },
+      "tax-number": "{scheme, select, abn {ABN} other {Business number}}",
+      "item": "Item",
+      "quantity": "Qty",
+      "unit-price": "Unit price",
+      "discount": "Discount",
+      "gst": "GST",
+      "amount": "Amount",
+      "total": "Total",
+      "total-with-gst": "Total (including GST)",
+      "gst-included": "GST in this total",
+      "platform-paid": "Paid by Mondapac",
+      "buyer-paid": "You paid for these items",
+      "not-registered": "The seller was not registered for GST when you placed this order, so no GST was charged on these items.",
+      "issued-by": "Issued by Mondapac on behalf of the seller.",
+      "delivery": "Your delivery ({amount}) is supplied by Mondapac and is not on this invoice.",
+      "failed": "We can't show the invoices for this order right now. Try again in a moment."
     },
     "addresses": {
       "area-note": "We deliver to {area} for now. You can save an address outside it, but we cannot deliver there yet.",
@@ -739,7 +781,8 @@
       "phone": {
         "title": "Notifications on this device",
         "offers": "Offers and news",
-        "body": "Get our offers, coupons and news on this phone or computer, even when the site is closed. We send at most two marketing messages a week, emails included, and none at night. Turn it off here at any time.",
+        "body": "Get our offers, coupons and news on this phone or computer, even when the site is closed. We send at most {count, plural, one {# marketing message} other {# marketing messages}} in {days, plural, one {# day} other {# days}}, emails included, and none from {from} to {until} ({zone} time). Turn it off here at any time.",
+        "body-plain": "Get our offers, coupons and news on this phone or computer, even when the site is closed. Turn it off here at any time.",
         "others": "{count, plural, one {On for # other device.} other {On for # other devices.}}",
         "all-off": "Turn off on all devices",
         "done": {
@@ -826,7 +869,7 @@
       "blocked": "You can't delete your account while you have an open order, refund or wallet balance.",
       "blocked-orders": "{count, plural, one {# open order} other {# open orders}}",
       "blocked-refunds": "{count, plural, one {# refund waiting} other {# refunds waiting}}",
-      "blocked-wallet": "Your wallet balance isn't zero. Use it first, or contact support.",
+      "blocked-wallet": "You still have store credit. Use it first, or contact us and we will settle it with you:",
       "view-orders": "View orders",
       "failed": "We could not send your request. Try again in a moment.",
       "unavailable": "This option isn't available right now.",
@@ -1183,7 +1226,9 @@
       "step-body": "It costs {cost}. You have {have}.",
       "step-button": "Use your points",
       "earn-product": "{count, plural, one {{name}: about # point} other {{name}: about # points}}",
-      "earn-cart": "{count, plural, one {{name}: about # point for this order} other {{name}: about # points for this order}}"
+      "earn-cart": "{count, plural, one {{name}: about # point for this order} other {{name}: about # points for this order}}",
+      "earn-product-extra": "{count, plural, one {About # of them is extra from this shop.} other {About # of them are extra from this shop.}}",
+      "earn-cart-extra": "{count, plural, one {About # of them is extra from the shops.} other {About # of them are extra from the shops.}}"
     },
     "history": {
       "loading": "Loading…",
@@ -1218,7 +1263,8 @@
         "credit-used": "Store credit used",
         "credit-returned": "Store credit returned from an order",
         "credit-expired": "Store credit expired",
-        "credit-taken-back": "Cashback taken back after a refund"
+        "credit-taken-back": "Cashback taken back after a refund",
+        "credit-settled": "Store credit settled with you"
       }
     },
     "invite": {
@@ -1308,7 +1354,7 @@
     "honest": {
       "title": "We do not hide honest reviews",
       "p1": "We publish reviews as buyers write them, good or bad. We never change the words of a review.",
-      "p2": "We never hide or remove a review because it is negative, and a seller cannot ask us to. Sellers cannot hide, change or delete a review.",
+      "p2": "We never hide or remove a review because it is negative, and a seller cannot ask us to. Sellers cannot hide, change or delete a review. One thing is different for illness: if a review says a product made someone sick and the seller tells us this is not true, we hide it while a person checks it. See What sellers can do.",
       "p3": "The number of stars never decides whether a review is published or checked."
     },
     "incentives": {
@@ -1346,14 +1392,14 @@
     "sellers": {
       "title": "What sellers can do",
       "p1": "A seller can post one public reply under a review, shown with its date. Replies are checked for contact details, links and abusive words, like reviews.",
-      "p2": "A seller can report a review that breaks these rules. A report does not hide the review: a person checks it first.",
-      "p4": "Not in use yet: if a review says a product made someone sick and the seller tells us this is not true, we will hide it until a person has checked it. Until this starts, the review stays up while we check.",
+      "p2": "A seller can report a review that breaks these rules. A report does not hide the review: a person checks it first. The one exception is a review about illness.",
+      "p4": "If a review says a product made someone sick and the seller tells us this is not true, we hide it until a person on our team has checked it. We tell the buyer who wrote it. If the review breaks no rule, we show it again, and the seller cannot have the same words hidden a second time.",
       "p3": "Sellers do not see your email address, phone number or delivery address through reviews."
     },
     "report": {
       "title": "Reporting a review",
       "p1": "If you are signed in, you can report a review that you think breaks this policy: for example, it shares personal information, it is abusive, it is not about the product, or it seems fake.",
-      "p2": "The review stays up while we look. Our team checks reported reviews against this policy and acts only when a rule is broken."
+      "p2": "The review stays up while we look, except a review about illness that the seller says is not true (see What sellers can do). Our team checks reported reviews against this policy and acts only when a rule is broken."
     },
     "helpful": {
       "title": "Helpful votes and the order of reviews",
@@ -2249,6 +2295,7 @@
     "card-secure": "Card details go straight to Stripe in a secure field. Mondapac never sees or stores your card number.",
     "card-loading": "Loading the secure payment fields...",
     "card-load-failed": "The payment fields did not load. Try again.",
+    "card-off": "We cannot take card payments right now. Your cart is saved. Please try again later.",
     "card-sample": "Sample: card fields are not connected yet. Pay places a sample order and nothing is charged.",
     "notice-price-title": "A delivery price changed.",
     "notice-price-line": "{seller}, {method}: {was} → {now}.",
@@ -2279,6 +2326,8 @@
     "notice-already-ordered-order": "{has, select, yes {View order {reference}} other {View order}}",
     "pay-block-checking": "Your last payment is still being confirmed. Wait a moment before you pay again.",
     "pay-block-checking-above": "Your last payment is still being confirmed. Wait a moment before you pay again.",
+    "pay-block-card-off": "We cannot take card payments right now.",
+    "pay-block-card-off-above": "We cannot take card payments right now. See the message above.",
     "pay-block-card": "Wait for the payment fields to load.",
     "pay-block-card-above": "Wait for the payment fields above to load.",
     "method-label": "{method, select, pickup {Pickup} instant {Instant} same_day {Same day} scheduled {Scheduled} other {Delivery}}",
@@ -2740,6 +2789,41 @@
       "unknown": "That doesn't look like a postcode. Check it and try again.",
       "throttled": "Too many checks. Please wait a minute and try again.",
       "failed": "We could not check this just now. Please try again. You can still create your account."
+    },
+    "waiting": {
+      "title": "Hear when we open in {postcode}",
+      "email": "Email",
+      "consent": "We'll email you a link to confirm your address. Then we'll email you once, when Mondapac opens to sellers in your area. We use your address only for that. We delete it after that email, if you don't confirm within 48 hours, or if your area stays closed for a long time. You can leave the list at any time with the link in our first email. <privacy>Privacy policy</privacy>",
+      "submit": "Email me when you open",
+      "pending": "Sending…",
+      "sent-title": "Check your email",
+      "sent": "We've sent a link to {email}. Open it within 48 hours to confirm your address. No email after a few minutes? Check your spam folder.",
+      "required": "Enter your email address.",
+      "format": "Enter an email address like name@example.com.",
+      "throttled": "Too many requests today. Please try again tomorrow.",
+      "failed": "We couldn't save this just now. Please try again.",
+      "link": {
+        "name": "Seller waiting list",
+        "checking": "Checking your link…",
+        "confirm-title": "Confirm your email",
+        "confirm-body": "Press the button and we'll email you once, when Mondapac opens to sellers in {postcode}.",
+        "confirm": "Confirm my email",
+        "confirming": "Confirming…",
+        "on-title": "You're on the waiting list",
+        "on-body": "We'll email you once, when Mondapac opens to sellers in {postcode}. To leave the list later, open the link in our email again.",
+        "leave": "Leave the list",
+        "leaving": "Leaving…",
+        "left-title": "You've left the waiting list",
+        "left-body": "We've deleted your address from the list. You can join again on the sell page.",
+        "gone-title": "This link no longer works",
+        "gone-body": "Your area may have opened, the address may have been taken off the list, or it wasn't confirmed within 48 hours. You can check your postcode again on the sell page.",
+        "missing-title": "Open the link in our email again",
+        "missing-body": "This page needs the full link from the email we sent you.",
+        "failed": "We couldn't do this just now. Please try again.",
+        "failed-title": "We couldn't check your link",
+        "retry": "Try again",
+        "sell-page": "Go to the sell page"
+      }
     },
     "benefits": {
       "certificate-title": "Certificate labels, checked by us",
@@ -3339,6 +3423,7 @@
     "badge": {
       "published": "Published",
       "held": "Being checked",
+      "held-disputed": "Being checked",
       "hidden": "Hidden",
       "removed": "Removed",
       "restored": "Visible again",
@@ -3348,6 +3433,7 @@
     "text": {
       "published": "Your review of {product} was checked and is now visible to other shoppers.",
       "held": "Your review of {product} is being checked before it is shown. This usually takes a day or two.",
+      "held-disputed": "The seller disagrees with what your review of {product} says about illness. Other shoppers cannot see the review while a person on our team checks it. We will tell you here what we decide.",
       "hidden": "We hid your review of {product}.",
       "removed": "We removed your review of {product}.",
       "restored": "Your review of {product} is visible again.",

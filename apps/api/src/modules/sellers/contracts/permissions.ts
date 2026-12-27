@@ -293,12 +293,24 @@ export const SELLERS_TAX_REGISTRATION_MANAGE = definePermission('sellers', {
   protected: true,
 });
 
+/**
+ * Change the highest minimum order any seller may set (Settings > Delivery). It decides how much a
+ * buyer can be made to spend in every shop, so it is a protected platform key; a change also needs a
+ * fresh two-step code (`sellers.minimum-order-limit.change`).
+ */
+export const SELLERS_MINIMUM_ORDER_LIMIT_MANAGE = definePermission('sellers', {
+  key: 'sellers.minimum-order-limit.manage',
+  scope: 'platform',
+  protected: true,
+});
+
 export const SELLERS_PERMISSIONS = declarePermissions('sellers', [
   SELLERS_BLOG_ACCESS_EDIT,
   SELLERS_BUSINESS_ACTIVITY_MANAGE,
   SELLERS_BUSINESS_ACTIVITY_VIEW,
   SELLERS_BUSINESS_DETAILS_VIEW,
   SELLERS_BUSINESS_IDENTITY_EDIT,
+  SELLERS_MINIMUM_ORDER_LIMIT_MANAGE,
   SELLERS_OFFER_REVIEW_FULL_MANAGE,
   SELLERS_OFFER_REVIEW_STOP_MANAGE,
   SELLERS_OFFER_REVIEW_TRUST_MANAGE,

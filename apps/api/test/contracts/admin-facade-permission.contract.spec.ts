@@ -20,6 +20,11 @@ import { CountOrdersInProgress } from '../../src/modules/ordering/application/us
 import { ViewMarketplaceTopCategory } from '../../src/modules/reporting/application/use-cases/view-marketplace-top-category.use-case';
 import { ViewMarketplaceViewersWhoPaid } from '../../src/modules/reporting/application/use-cases/view-marketplace-viewers-who-paid.use-case';
 import { ExportDeliveryReport } from '../../src/modules/reporting/application/use-cases/export-delivery-report.use-case';
+import { ExportOwnTax } from '../../src/modules/reporting/application/use-cases/export-own-tax.use-case';
+import { ExportSellerTax } from '../../src/modules/reporting/application/use-cases/export-seller-tax.use-case';
+import { ListSellerTax } from '../../src/modules/reporting/application/use-cases/list-seller-tax.use-case';
+import { ViewMarketplaceOwnTax } from '../../src/modules/reporting/application/use-cases/view-marketplace-own-tax.use-case';
+import { ViewTaxReport } from '../../src/modules/reporting/application/use-cases/view-tax-report.use-case';
 import { ViewDeliveryReport } from '../../src/modules/reporting/application/use-cases/view-delivery-report.use-case';
 import { ADMIN_KPI_SECTION_KEYS } from '../../src/modules/dashboard/application/admin-kpi-sections';
 import { ViewMarketplaceCommission } from '../../src/modules/reporting/application/use-cases/view-marketplace-commission.use-case';
@@ -28,6 +33,9 @@ import { ViewMarketplaceDeliveryCosts } from '../../src/modules/reporting/applic
 import {
   REPORTING_DELIVERY_REPORT_VIEW,
   REPORTING_MARKETPLACE_REPORT_EXPORT,
+  REPORTING_TAX_REPORT_EXPORT,
+  REPORTING_TAX_REPORT_SELLERS_VIEW,
+  REPORTING_TAX_REPORT_VIEW,
 } from '../../src/modules/reporting/contracts/permissions';
 import { AdminEndCustomerSessions } from '../../src/modules/identity/application/use-cases/admin-end-customer-sessions.use-case';
 import { AdminOpenObligationsOfQuery } from '../../src/modules/ordering/application/use-cases/admin-open-obligations-of.use-case';
@@ -523,6 +531,40 @@ describe('the delivery cost report', () => {
     expect(seeds.some((seed) => seed.entry.startsWith('platform:viewer@'))).toBe(true);
     expect(
       seeds.filter((seed) => seed.permissionKeys.includes(REPORTING_DELIVERY_REPORT_VIEW.key)),
+    ).toEqual([]);
+  });
+});
+
+// Tax section PR 2.3: Mondapac's own tax and the tax of each seller by name, on keys of their own.
+describe('the tax report', () => {
+  const VIEW = 'reporting.tax-report.view';
+  const SELLERS = 'reporting.tax-report-sellers.view';
+  const EXPORT = 'reporting.tax-report.export';
+
+  it('asks for its protected keys, the sellers` rows and every file for theirs beside it', () => {
+    for (const key of [
+      REPORTING_TAX_REPORT_VIEW,
+      REPORTING_TAX_REPORT_SELLERS_VIEW,
+      REPORTING_TAX_REPORT_EXPORT,
+    ]) {
+      expect(key).toMatchObject({ scope: 'platform', protected: true });
+    }
+    const rule = (allOf: string[]) => ({ kind: 'permissions', allOf });
+    expect(ViewTaxReport.access.rule).toEqual(rule([VIEW]));
+    expect(ViewMarketplaceOwnTax.access.rule).toEqual(rule([VIEW]));
+    expect(ExportOwnTax.access.rule).toEqual(rule([VIEW, EXPORT]));
+    expect(ListSellerTax.access.rule).toEqual(rule([VIEW, SELLERS]));
+    expect(ExportSellerTax.access.rule).toEqual(rule([VIEW, SELLERS, EXPORT]));
+  });
+
+  it('is in no version of any default role', () => {
+    const seeds = JSON.parse(
+      readFileSync(path.join(__dirname, 'role-seed.snapshot.json'), 'utf8'),
+    ) as { permissionKeys: string[] }[];
+    expect(
+      seeds.filter(({ permissionKeys }) =>
+        permissionKeys.some((key) => [VIEW, SELLERS, EXPORT].includes(key)),
+      ),
     ).toEqual([]);
   });
 });

@@ -46,6 +46,7 @@ vi.mock('../../../../src/sellers/seller-header.tsx', () => ({
     storeUrl: string | null;
     canResetOwner: boolean;
     canSuspend: boolean;
+    canAllowReapply: boolean;
     canSeeOrders: boolean;
     canRecalculate: boolean;
   }) => (
@@ -54,6 +55,7 @@ vi.mock('../../../../src/sellers/seller-header.tsx', () => ({
       data-store-url={String(props.storeUrl)}
       data-can-reset={String(props.canResetOwner)}
       data-can-suspend={String(props.canSuspend)}
+      data-can-allow-reapply={String(props.canAllowReapply)}
       data-can-orders={String(props.canSeeOrders)}
       data-can-recalculate={String(props.canRecalculate)}
     >
@@ -711,6 +713,29 @@ describe('admin seller page: tabs', () => {
     expect(overview.getAttribute('data-store-url')).toBe('https://shop.example.test/s/cedar-lane');
     expect(mocks.get).toHaveBeenCalledWith(`sellers/admin/${SELLER}/progress`);
   });
+
+  it.each([
+    [false, true, 'true'],
+    [true, true, 'false'],
+    [null, true, 'false'],
+    [false, false, 'false'],
+  ])(
+    'offers one more application: may apply again %s, may decide %s: %s',
+    async (mayApplyAgain, decides, offered) => {
+      mocks.get.mockResolvedValue({
+        kind: 'ok',
+        body: { ...READ, access: 'rejected', mayApplyAgain },
+      });
+      mocks.session.mockResolvedValue({
+        kind: 'ok',
+        session: session([...keys, ...(decides ? ['identity.seller-access.approve'] : [])]),
+      });
+      await show();
+      expect(document.querySelector('header')?.getAttribute('data-can-allow-reapply')).toBe(
+        offered,
+      );
+    },
+  );
 
   it('reads no progress for a role without the list key, and the Overview then has none', async () => {
     mocks.session.mockResolvedValue({

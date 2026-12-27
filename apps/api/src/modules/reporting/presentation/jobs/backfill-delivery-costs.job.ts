@@ -9,7 +9,7 @@ export const DELIVERY_COSTS_BACKFILL_JOB = 'reporting.backfill-delivery-costs';
 /**
  * `reporting.backfill-delivery-costs`, every five minutes and at worker start (worker role): writes
  * the next pages (at most 20, for at most a minute) of the delivery cost history until it reaches
- * its window end (delivery cost report, PR 1.3); then each tick only reads its progress row. The
+ * its window end (delivery cost report, PR 1.3), and of the courier invoices' tax; then each tick only reads its progress row. The
  * Market's system-actor context goes unchanged to the use case (rule `system`). Resumable and
  * idempotent. A failed read or write, or a refused delivery, throws, so the scheduler logs that
  * Market's run as failed. Logs counts only.

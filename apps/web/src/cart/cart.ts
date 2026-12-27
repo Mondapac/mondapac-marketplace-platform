@@ -1,3 +1,4 @@
+import type { ShopGoods } from '../account/rewards/earning-api.ts';
 import type {
   AppliedDiscount,
   CartItem,
@@ -178,6 +179,18 @@ export function goodsOf({ items, discount, discountLines }: CartView): Money {
           .filter(({ kind }) => kind !== 'delivery')
           .reduce((sum, { amount }) => sum + amount.amount, 0);
   return { amount: Math.max(0, items.amount - off), currency: items.currency };
+}
+
+/** The goods line by line, each with its share of the discounts, rounded down. */
+export function shopGoodsOf(view: CartView): ShopGoods[] {
+  const paid = goodsOf(view).amount;
+  return view.groups.flatMap(({ seller, lines }) =>
+    lines.map(({ item, total }) => ({
+      sellerId: seller.id,
+      productId: item.productId,
+      amount: view.items.amount === 0 ? 0 : Math.floor((total.amount * paid) / view.items.amount),
+    })),
+  );
 }
 
 /**

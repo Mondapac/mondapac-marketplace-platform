@@ -22,6 +22,10 @@ import {
   type ReviewRequestRepository,
 } from '../application/ports/review-request.repository';
 import {
+  TERMS_NOTICE_REPOSITORY,
+  type TermsNoticeRepository,
+} from '../application/ports/terms-notice.repository';
+import {
   POINTS_CHANGE_NOTICE_REPOSITORY,
   type PointsChangeNoticeRepository,
 } from '../application/ports/points-change-notice.repository';
@@ -35,6 +39,7 @@ import {
   type CommissionChangeNoticeRepository,
 } from '../application/ports/commission-change-notice.repository';
 import { PrismaCommissionChangeNoticeRepository } from './prisma-commission-change-notice.repository';
+import { PrismaTermsNoticeRepository } from './prisma-terms-notice.repository';
 import { PrismaPointsChangeNoticeRepository } from './prisma-points-change-notice.repository';
 import {
   AUTOMATIC_MAIL_REPOSITORY,
@@ -95,6 +100,27 @@ import {
 import { PrismaMailTextRepository } from './prisma-mail-text.repository';
 import { MAIL_TEST_LIMIT, type MailTestLimit } from '../application/ports/mail-test-limit';
 import { SubjectMailTestLimit } from './subject-mail-test-limit';
+import { SETTINGS_FACADE, type SettingsFacade } from '../../settings';
+import {
+  MARKETING_MAIL_RULES,
+  type MarketingMailRules,
+} from '../application/ports/marketing-mail-rules';
+import { FacadeMarketingMailRules } from './facade-marketing-mail-rules';
+import {
+  MAIL_DELIVERY_LIMITS,
+  type MailDeliveryLimits,
+} from '../application/ports/mail-delivery-limits';
+import {
+  MAIL_ADDRESS_MARKS,
+  MAIL_BLOCK_REPOSITORY,
+  type MailAddressMarks,
+  type MailBlockRepository,
+} from '../application/ports/mail-block.repository';
+import { MAIL_EVENT_SOURCE, type MailEventSource } from '../application/ports/mail-event-source';
+import { HmacMailAddressMarks } from './hmac-mail-address-marks';
+import { PrismaMailBlockRepository } from './prisma-mail-block.repository';
+import { SnsMailEventSource } from './sns-mail-event-source';
+import { SubjectMailDeliveryLimits } from './subject-mail-delivery-limits';
 import { ConfigNotificationsPolicy } from './config-notifications-policy';
 import { HmacUnsubscribeTokens, localNotificationsSecret } from './hmac-unsubscribe-tokens';
 import { PrismaMailTextAdminRepository } from './prisma-mail-text-admin.repository';
@@ -118,8 +144,36 @@ export const mailTextRepositoryProvider: FactoryProvider<MailTextRepository> = {
   useFactory: (prisma: PrismaService) => new PrismaMailTextRepository(prisma),
 };
 
+/** The blocked addresses and their marks: `platform/mail` asks for them before `NotificationsModule` exists. */
+export const mailBlockProviders: readonly FactoryProvider[] = [
+  {
+    provide: MAIL_BLOCK_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): MailBlockRepository =>
+      new PrismaMailBlockRepository(prisma),
+  },
+  {
+    provide: MAIL_ADDRESS_MARKS,
+    inject: [APP_CONFIG],
+    useFactory: (config: AppConfig): MailAddressMarks =>
+      new HmacMailAddressMarks(config.mailSes?.blockKeys ?? null),
+  },
+];
+
 /** Binds the ports of notifications. Only this layer may reach `PrismaService` and the secret. */
 export const notificationsProviders: readonly FactoryProvider[] = [
+  ...mailBlockProviders,
+  {
+    provide: MAIL_EVENT_SOURCE,
+    inject: [APP_CONFIG],
+    useFactory: (config: AppConfig): MailEventSource => new SnsMailEventSource(config.mailSes),
+  },
+  {
+    provide: MAIL_DELIVERY_LIMITS,
+    inject: [SubjectRateLimits],
+    useFactory: (counters: SubjectRateLimits): MailDeliveryLimits =>
+      new SubjectMailDeliveryLimits(counters),
+  },
   {
     provide: SUPPORT_CONTACT_REPOSITORY,
     inject: [PrismaService],
@@ -172,6 +226,12 @@ export const notificationsProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): PointsChangeNoticeRepository =>
       new PrismaPointsChangeNoticeRepository(prisma),
+  },
+  {
+    provide: TERMS_NOTICE_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): TermsNoticeRepository =>
+      new PrismaTermsNoticeRepository(prisma),
   },
   {
     provide: POINTS_END_REMINDER_REPOSITORY,
@@ -231,6 +291,12 @@ export const notificationsProviders: readonly FactoryProvider[] = [
     provide: PUSH_TRANSPORT,
     inject: [APP_CONFIG],
     useFactory: (config: AppConfig): PushTransport => new WebPushTransport(config.webPush),
+  },
+  {
+    provide: MARKETING_MAIL_RULES,
+    inject: [SETTINGS_FACADE],
+    useFactory: (settings: SettingsFacade): MarketingMailRules =>
+      new FacadeMarketingMailRules(settings),
   },
   {
     provide: NOTIFICATIONS_POLICY,

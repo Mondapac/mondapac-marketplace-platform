@@ -1,5 +1,6 @@
 import { auditField, defineAuditAction } from '@mondapac/shared-kernel';
 import { ADMIN_ALERT_KINDS } from './definitions';
+import { CONNECTION_CHANGE_ACTIONS, CONNECTION_SERVICE_CODES } from './events';
 import { LAW_RULE_NAMES, LAW_RULE_OPTIONS } from './law-rules';
 
 // The audited action of the settings module, registered at boot with
@@ -128,6 +129,8 @@ export const SETTING_TARGET_IDS = [
   'reviews-quick-tag-damaged',
   'reviews-quick-tag-not-fresh',
   'reviews-photos',
+  // The lawyer's answer 15.
+  'reviews-hide-disputed-illness',
   // The footer's social media switches (footer pages, phase 4).
   'social-instagram-enabled',
   'social-facebook-enabled',
@@ -160,6 +163,10 @@ export const SETTING_TARGET_IDS = [
   'buyer-sign-in-facebook',
   // Seller sign-up open or closed (seller sign-up journey PR 0.4).
   'seller-sign-up',
+  // Whether the business register is asked (Connections PR 2).
+  'seller-register-lookup',
+  // Whether email goes out through Amazon SES (Connections PR 9).
+  'mail-sending-ses',
   // Tax settings (tax section PR 1.1).
   'tax-report-period',
   'tax-second-admin',
@@ -249,6 +256,8 @@ export const NUMBER_SETTING_TARGET_IDS = [
   'reviews-quick-tags-max',
   // Reviews v2 phase 6.
   'reviews-photos-max',
+  // The lawyer's answer 15.
+  'reviews-disputed-illness-check-hours',
   // Agents (ADR-0045 decision 9, phase 2 B1).
   'agents-default-rate-bps',
   'agents-max-rate-bps',
@@ -275,6 +284,7 @@ export const NUMBER_SETTING_TARGET_IDS = [
   'order-alerts-silence-minutes',
   'admin-alerts-rings',
   // Tax settings (tax section PR 1.1).
+  // No longer written: the rule `seller-registration-warning` holds it. Kept for the rows there are.
   'tax-seller-warning-percent',
   'tax-difference-days',
   // Seller sign-up journey PR 2.4a.
@@ -592,7 +602,10 @@ export const MarketTextSettingChanged = defineAuditAction({
   after: { set: auditField.boolean(), version: auditField.integer() },
 });
 
-/** An admin changed the sales total at which sellers are warned to register for tax (null: none). */
+/**
+ * An admin changed the sales total at which sellers are warned to register for tax (null: none). Written
+ * until the rule `seller-registration-warning` took its place; kept so that old rows stay readable.
+ */
 export const TaxSellerThresholdChanged = defineAuditAction({
   action: 'settings.tax-seller-threshold.changed',
   targetType: SETTINGS_TARGET,
@@ -648,6 +661,41 @@ export const TaxSettingApplied = defineAuditAction({
   },
 });
 
+/** What the last test of the values said; `not-tested` also where no values are in force. */
+const CONNECTION_TESTS = ['working', 'refused', 'no-answer', 'not-tested'] as const;
+
+export const CONNECTION_TARGET = 'settings.connection';
+export const CONNECTION_DRAFT_TARGET = 'settings.connection-draft';
+
+/** An admin entered values for an outside service. Nothing is in force yet; never the values. */
+export const ConnectionDrafted = defineAuditAction({
+  action: 'settings.connection.drafted',
+  targetType: CONNECTION_DRAFT_TARGET,
+  actors: ['authenticated'],
+  after: {
+    service: auditField.enumOf(CONNECTION_SERVICE_CODES),
+    seenVersion: auditField.integer(),
+    test: auditField.enumOf(CONNECTION_TESTS),
+  },
+});
+
+/** The key of an outside service was saved, replaced, restored or removed; never the key. */
+export const ConnectionChanged = defineAuditAction({
+  action: 'settings.connection.changed',
+  targetType: CONNECTION_TARGET,
+  actors: ['authenticated'],
+  before: { version: auditField.integer(), set: auditField.boolean() },
+  after: {
+    service: auditField.enumOf(CONNECTION_SERVICE_CODES),
+    action: auditField.enumOf(CONNECTION_CHANGE_ACTIONS),
+    version: auditField.integer(),
+    set: auditField.boolean(),
+    test: auditField.enumOf(CONNECTION_TESTS),
+    stepUpSessionId: auditField.id(),
+    stepUpVerifiedAt: auditField.instant(),
+  },
+});
+
 export const LAW_RULE_VERSION_TARGET = 'settings.law-rule-version';
 
 /**
@@ -660,7 +708,11 @@ const LAW_RULE_VALUES = {
 };
 const LAW_RULE_APPROVED = {
   rule: auditField.enumOf(LAW_RULE_NAMES),
-  decision: auditField.enumOf(['single-admin'] as const),
+  /** Whoever proposed it; the actor of the entry decided it. */
+  proposedBy: auditField.id(),
+  /** What was approved; absent: one admin decided alone. */
+  proposalId: auditField.optional(auditField.id()),
+  decision: auditField.enumOf(['single-admin', 'second-admin'] as const),
   reasonGiven: auditField.boolean(),
   stepUpSessionId: auditField.id(),
   stepUpVerifiedAt: auditField.instant(),
@@ -691,8 +743,54 @@ export const LawRuleCancelled = defineAuditAction({
   after: LAW_RULE_APPROVED,
 });
 
+export const LAW_RULE_HOLD_TARGET = 'settings.law-rule-hold';
+
+/** An admin stopped the clean-up of a retention rule (a legal hold), or ended that stop (ADR-0076). */
+export const LawRuleHoldDecided = defineAuditAction({
+  action: 'settings.law-rule-hold.decided',
+  targetType: LAW_RULE_HOLD_TARGET,
+  actors: ['authenticated'],
+  before: { held: auditField.boolean() },
+  after: { held: auditField.boolean(), effectiveAt: auditField.instant(), ...LAW_RULE_APPROVED },
+});
+
+export const LAW_RULE_PROPOSAL_TARGET = 'settings.law-rule-proposal';
+
+/** An admin proposed a change of a rule, its cancellation or the end of a hold for a second admin. */
+export const LawRuleProposed = defineAuditAction({
+  action: 'settings.law-rule-proposal.made',
+  targetType: LAW_RULE_PROPOSAL_TARGET,
+  actors: ['authenticated'],
+  after: {
+    rule: auditField.enumOf(LAW_RULE_NAMES),
+    kind: auditField.enumOf(['schedule', 'cancel', 'release'] as const),
+    ...LAW_RULE_VALUES,
+    /** The start that was asked for; absent: as soon as it is approved. */
+    startsAt: auditField.optional(auditField.instant()),
+    followsId: auditField.optional(auditField.id()),
+    /** The last decision about the hold it would end. */
+    holdSeq: auditField.optional(auditField.integer()),
+    /** What it would cancel. */
+    versionId: auditField.optional(auditField.id()),
+    reasonGiven: auditField.boolean(),
+  },
+});
+
+/** An admin withdrew a proposal: the rule stays as it is. */
+export const LawRuleProposalWithdrawn = defineAuditAction({
+  action: 'settings.law-rule-proposal.withdrawn',
+  targetType: LAW_RULE_PROPOSAL_TARGET,
+  actors: ['authenticated'],
+  after: { rule: auditField.enumOf(LAW_RULE_NAMES) },
+});
+
 export const SETTINGS_AUDIT_ACTIONS = [
+  ConnectionChanged,
+  ConnectionDrafted,
   LawRuleCancelled,
+  LawRuleHoldDecided,
+  LawRuleProposalWithdrawn,
+  LawRuleProposed,
   LawRuleScheduled,
   AdminAlertsUrgentChanged,
   AiCapChanged,

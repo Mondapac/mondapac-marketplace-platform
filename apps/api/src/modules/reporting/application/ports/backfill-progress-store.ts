@@ -12,6 +12,9 @@ export const NET_REVENUE_BACKFILL_KIND = 'net-revenue';
 export const REFERRAL_CREDITS_BACKFILL_KIND = 'referral-credits';
 export const ADMIN_CREDITS_BACKFILL_KIND = 'admin-credits';
 export const POINTS_CREDITS_BACKFILL_KIND = 'points-credits';
+/** The kinds of the passes for Mondapac's own tax (tax section, PR 2.2): Stripe's fees, courier invoices. */
+export const FEE_CHARGES_BACKFILL_KIND = 'fee-charges';
+export const INVOICE_TAX_BACKFILL_KIND = 'invoice-tax';
 /** The backfills that start when they are deployed, each with its own row and window end. */
 export type OwnBackfillKind =
   | typeof LEDGER_BACKFILL_KIND
@@ -20,7 +23,9 @@ export type OwnBackfillKind =
   | typeof NET_REVENUE_BACKFILL_KIND
   | typeof REFERRAL_CREDITS_BACKFILL_KIND
   | typeof ADMIN_CREDITS_BACKFILL_KIND
-  | typeof POINTS_CREDITS_BACKFILL_KIND;
+  | typeof POINTS_CREDITS_BACKFILL_KIND
+  | typeof FEE_CHARGES_BACKFILL_KIND
+  | typeof INVOICE_TAX_BACKFILL_KIND;
 export type BackfillKind = SalesBackfillKind | OwnBackfillKind;
 
 /** Where the history backfill of one kind of fact stands in one Market. */
@@ -38,6 +43,12 @@ export interface BackfillProgress<K extends BackfillKind = SalesBackfillKind> {
   readonly failedFacts: number;
   readonly finishedAt: Temporal.Instant | null;
 }
+
+/**
+ * Whether a report may show figures of the facts some passes bring in: `failed` when one of them could not
+ * read a fact, `running` while one has not finished (or not started), else `complete`.
+ */
+export type BackfillHistory = 'complete' | 'running' | 'failed';
 
 /** What one written page moves the progress to. */
 export interface BackfillStep {
@@ -73,6 +84,8 @@ export interface BackfillProgressStore {
     market: MarketContext,
     kinds: readonly BackfillKind[],
   ): Promise<readonly BackfillKind[]>;
+  /** What the passes of `kinds` say together of the history. */
+  historyOf(market: MarketContext, kinds: readonly BackfillKind[]): Promise<BackfillHistory>;
   /**
    * Moves the progress on from `from` to `to`, only while it is still at `from` and unfinished: a
    * late overlapping run that wrote the same page finds it moved and stops. Null when it had moved.

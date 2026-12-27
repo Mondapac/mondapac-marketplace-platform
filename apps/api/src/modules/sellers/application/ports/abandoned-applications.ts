@@ -5,11 +5,15 @@ import type { AccessState } from '../../domain/seller-status';
 export const PURGE_REASONS = ['unfinished', 'rejected'] as const;
 export type PurgeReason = (typeof PURGE_REASONS)[number];
 
-/** Days a Market keeps an application of each kind after its last work; null keeps it for good. */
-export type ApplicationRetention = Readonly<Record<PurgeReason, number | null>>;
+/** Calendar months a Market keeps an application of each kind after its last work. */
+export type ApplicationRetention = Readonly<Record<PurgeReason, number>> & {
+  /** GST evidence is on legal hold, or that cannot be read: an application with evidence files stays. */
+  readonly evidenceHeld: boolean;
+};
 
 export interface ApplicationRetentionPolicy {
-  retentionOf(market: MarketContext): ApplicationRetention;
+  /** Null: purge nothing. In a unit of its own; asked again before every purge. */
+  retentionOf(context: CallContext): Promise<ApplicationRetention | null>;
 }
 
 /** A file that may be purged, as the selection read it. */
@@ -20,6 +24,14 @@ export interface AbandonedApplication {
   readonly lastChangedAt: Temporal.Instant;
   /** The last work on anything `sellers` holds: the file, hours, pictures, profile, activities, cultures. */
   readonly lastWorkAt: Temporal.Instant;
+}
+
+/** By what a selection or a purge goes. */
+export interface PurgeMoment {
+  /** The last work must lie before it. */
+  readonly before: Temporal.Instant;
+  readonly now: Temporal.Instant;
+  readonly evidenceHeld: boolean;
 }
 
 /** What one purge removed: objects to delete once the unit has committed. */
@@ -37,11 +49,11 @@ export interface PurgedApplication {
 export interface AbandonedApplicationStore {
   /**
    * Files with no approved revision, no decision in flight, no pending revision and nothing an admin
-   * recorded about them, last changed before `at.before`; oldest first, after the place of `after`.
+   * recorded about them, and no evidence file while `at.evidenceHeld`, last changed before `at.before`; oldest first, after the place of `after`.
    */
   page(
     market: MarketContext,
-    at: { readonly before: Temporal.Instant; readonly now: Temporal.Instant },
+    at: PurgeMoment,
     after: Pick<AbandonedApplication, 'sellerId' | 'lastChangedAt'> | null,
     limit: number,
   ): Promise<readonly AbandonedApplication[]>;
@@ -56,8 +68,7 @@ export interface AbandonedApplicationStore {
     market: MarketContext,
     application: AbandonedApplication,
     reason: PurgeReason,
-    before: Temporal.Instant,
-    now: Temporal.Instant,
+    at: PurgeMoment,
   ): Promise<PurgedApplication | null>;
 
   /** Whether the seller was purged in this Market. */

@@ -71,6 +71,7 @@ describe.each(['AU', 'ZZ'] as const)('sameOwner in Market %s', (code) => {
         serviceAreaCode: 'area-1',
         addressTimezone: 'Australia/Brisbane',
         identifierIndex: null,
+        businessNameFromRegister: false,
         taxRegistration: null,
       },
       contentHash: sealed.value.contentHash,

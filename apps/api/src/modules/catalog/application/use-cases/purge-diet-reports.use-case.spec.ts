@@ -1,3 +1,4 @@
+import { FakeRetentionPeriods } from '../../../../../test/support/fake-retention-periods';
 import { Temporal, ok } from '@mondapac/shared-kernel';
 import type { Clock, MarketContext } from '@mondapac/shared-kernel';
 import { testCallContext, testMarketContext } from '@mondapac/shared-kernel/testing';
@@ -23,7 +24,11 @@ describe.each(TEST_MARKET_IDS)('catalog.purge-diet-reports loop in market %s', (
   const market: MarketContext = testMarketContext(code, 'default');
   const clock: Clock = { now: () => Temporal.Instant.from('2026-12-20T00:00:00Z') };
 
-  function run(stored: number, failOn: number | null = null) {
+  function run(
+    stored: number,
+    failOn: number | null = null,
+    retention = new FakeRetentionPeriods(),
+  ) {
     let left = stored;
     let units = 0;
     const unitOfWork = {
@@ -41,7 +46,7 @@ describe.each(TEST_MARKET_IDS)('catalog.purge-diet-reports loop in market %s', (
         return Promise.resolve(deleted);
       },
     } as unknown as DietReportRepository;
-    const purge = new PurgeDietReports(gate, { unitOfWork, dietReports, clock });
+    const purge = new PurgeDietReports(gate, { unitOfWork, dietReports, retention, clock });
     return {
       result: purge.execute(testCallContext(market, 'system'), {}),
       units: () => units,
@@ -69,5 +74,16 @@ describe.each(TEST_MARKET_IDS)('catalog.purge-diet-reports loop in market %s', (
     const failing = run(DIET_REPORT_PURGE_BATCH * 3, 2);
     await expect(failing.result).rejects.toThrow('unit failed');
     expect(failing.units()).toBe(2);
+  });
+
+  it('deletes nothing on hold, and asks again before every unit', async () => {
+    const held = new FakeRetentionPeriods();
+    held.held.add('diet-reports');
+    const none = run(DIET_REPORT_PURGE_BATCH * 3, null, held);
+    expect(await none.result).toEqual(ok({ deleted: 0 }));
+    expect(none.units()).toBe(0);
+    const free = new FakeRetentionPeriods();
+    await run(DIET_REPORT_PURGE_BATCH + 1, null, free).result;
+    expect(free.asked).toEqual(['diet-reports', 'diet-reports']);
   });
 });

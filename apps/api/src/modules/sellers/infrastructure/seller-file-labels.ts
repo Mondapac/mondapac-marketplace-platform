@@ -10,6 +10,9 @@ export const CHANGE_NOTE_LABEL = fieldLabel('sellers.change-request.note');
 /** The hash purpose of `business_file_revisions.content_hash` (sellers design 2.4 rule 2). */
 export const REVISION_CONTENT_HASH_PURPOSE = hashPurpose('sellers.business-file.content');
 
+/** The hash purpose of `register_checks.shown_name_hash` (ADR-0071 decision 3.4). */
+export const SHOWN_REGISTER_NAME_HASH_PURPOSE = hashPurpose('sellers.register-check.shown-name');
+
 /**
  * The field labels of the draft's ciphertext columns (sellers data design 4.2; PF 4 row 3):
  * `sellers.seller-file.<field>`. Each is bound into its ciphertext, so a value copied to another
@@ -36,3 +39,6 @@ export const TAX_REGISTRATION_REASON_LABEL = fieldLabel('sellers.tax-registratio
 
 /** The label of `tax_evidence_files.data_key_envelope`: the wrapped key of one evidence file. */
 export const TAX_EVIDENCE_DATA_KEY_LABEL = fieldLabel('sellers.tax-evidence.data-key');
+
+/** The label of `area_waiting_entries.email_ciphertext`; the subject is the entry's own id. */
+export const AREA_WAITING_EMAIL_LABEL = fieldLabel('sellers.area-waiting-entry.email');

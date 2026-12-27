@@ -11,6 +11,7 @@ import type {
 } from '../../src/modules/sellers/application/ports/tax-registration.store';
 import { identifierIndexKeyOf } from '../../src/modules/sellers/domain/business-identifier';
 import { SellerFile } from '../../src/modules/sellers/domain/seller-file';
+import type { TaxReport } from '../../src/modules/sellers/domain/tax-report';
 import type { TaxAmendment } from '../../src/modules/sellers/domain/tax-registration';
 import {
   newStanding,
@@ -22,6 +23,7 @@ import { PrismaBuyingGateStateRepository } from '../../src/modules/sellers/infra
 import { PrismaAdminFlagRepository } from '../../src/modules/sellers/infrastructure/prisma-admin-flag.repository';
 import { PrismaRegisterCheckRepository } from '../../src/modules/sellers/infrastructure/prisma-register-check.repository';
 import { PrismaSellerFileRepository } from '../../src/modules/sellers/infrastructure/prisma-seller-file.repository';
+import { PrismaTaxCheckReader } from '../../src/modules/sellers/infrastructure/prisma-tax-check.reader';
 import { PrismaTaxEvidenceRepository } from '../../src/modules/sellers/infrastructure/prisma-tax-evidence.repository';
 import { PrismaTaxProfileRepository } from '../../src/modules/sellers/infrastructure/prisma-tax-profile.repository';
 import { PrismaTaxRegistrationStore } from '../../src/modules/sellers/infrastructure/prisma-tax-registration.store';
@@ -173,6 +175,75 @@ describe.each(TEST_MARKETS)('sellers tax registration changes in market %s (data
       purgedAt: null,
     };
   };
+
+  it('keeps one open report of a seller, ends it once and never deletes it', async () => {
+    const sellerId = await newSeller();
+    const reportOf = (patch: Partial<TaxReport> = {}): TaxReport => ({
+      id: ids.next<'TaxReport'>(),
+      sellerId,
+      registered: true,
+      effectiveFromLocal: day('2026-05-01'),
+      zone,
+      accountId: ADMIN,
+      createdAt: NOW,
+      status: 'open',
+      refusal: null,
+      closedAt: null,
+      version: 1,
+      ...patch,
+    });
+    const first = reportOf();
+    await inUnit(() => store.addReport(market, first));
+    const latest = () => inUnit(() => store.latestReport(market, sellerId));
+    expect(await latest()).toEqual(first);
+    await expect(inUnit(() => store.addReport(market, reportOf()))).rejects.toThrow();
+
+    const close = (report: TaxReport, where = market) =>
+      inUnit(
+        () =>
+          store.closeReport(where, report, { status: 'turned-down', refusal: 'no-document' }, NOW),
+        where,
+      );
+    expect(await close({ ...first, version: 2 })).toBe(false);
+    expect(await close(first, other)).toBe(false);
+    expect(await close(first)).toBe(true);
+    expect(await close(first)).toBe(false);
+    expect(await latest()).toMatchObject({
+      status: 'turned-down',
+      refusal: 'no-document',
+      version: 2,
+    });
+
+    const second = reportOf({
+      registered: false,
+      effectiveFromLocal: null,
+      createdAt: NOW.add({ minutes: 1 }),
+    });
+    await inUnit(() => store.addReport(market, second));
+    expect((await latest())?.id).toBe(second.id);
+    const matched = () => inUnit(() => store.latestMatchedReport(market, sellerId));
+    expect(await matched()).toBeNull();
+    expect(await inUnit(() => store.reportsSince(market, sellerId, NOW))).toBe(1);
+
+    // A match stays findable below a newer report, and an open one is the latest even when a slow clock
+    // dates it earlier.
+    const agreed = { status: 'matched', refusal: null } as const;
+    await inUnit(() => store.closeReport(market, second, agreed, NOW.add({ minutes: 2 })));
+    const third = reportOf({ createdAt: NOW.subtract({ minutes: 1 }) });
+    await inUnit(() => store.addReport(market, third));
+    expect((await latest())?.id).toBe(third.id);
+    expect((await matched())?.id).toBe(second.id);
+
+    await expect(
+      sql.query('DELETE FROM sellers.tax_reports WHERE id = $1', [first.id]),
+    ).rejects.toMatchObject({ code: '42501' });
+    await expect(
+      sql.query('UPDATE sellers.tax_reports SET registered = false WHERE id = $1', [first.id]),
+    ).rejects.toMatchObject({ code: '42501' });
+    await expect(
+      owner.query('UPDATE sellers.tax_reports SET refusal = NULL WHERE id = $1', [first.id]),
+    ).rejects.toMatchObject({ constraint: 'tax_reports_refusal_check' });
+  });
 
   it('keeps a corrected period, marked, where the new one overlaps it', async () => {
     const sellerId = await newSeller();
@@ -446,6 +517,37 @@ describe.each(TEST_MARKETS)('sellers tax registration changes in market %s (data
     expect(rows).toEqual([{ cleared_by_account_id: ADMIN }]);
   });
 
+  /** A seller whose approved business details hold the number behind `index`. */
+  const approved = async (index: Uint8Array = INDEX) => {
+    const sellerId = await newSeller();
+    const revisionId = ids.next<'BusinessFileRevision'>();
+    await owner.query(
+      `INSERT INTO sellers.business_file_revisions
+        (id, market_id, tenant_id, seller_id, kind, revision_no, status, author_kind, author_account_id,
+         content_ciphertext, content_schema_version, content_hash, operating_timezone, service_area_code,
+         register_outcome, register_mismatches, created_at, status_changed_at, decided_at, identifier_index)
+       VALUES ($1, $2, $3, $4, 'onboarding', 1, 'approved', 'seller', $5, $6, 1, $7, $8, 'open',
+               'not-performed', '{}', $9, $9, $9, $10)`,
+      [
+        ...[revisionId, code, market.tenantId, sellerId, ADMIN, `v1.${'A'.repeat(77)}`],
+        ...[`hmac-sha256:${'2'.padStart(64, '0')}`, zone, NOW.toString(), Buffer.from(index)],
+      ],
+    );
+    await owner.query(
+      `UPDATE sellers.seller_files SET approved_revision_id = $3, public_store_name = 'Shop'
+        WHERE market_id = $1 AND seller_id = $2`,
+      [code, sellerId, revisionId],
+    );
+    return sellerId;
+  };
+  const period = (sellerId: Id<'Seller'>) =>
+    amend(sellerId, { kind: 'first', effectiveFromLocal: day('2026-01-12') });
+  const standing = async (sellerId: Id<'Seller'>, says: boolean, index = INDEX) => {
+    const check = { register: says, registered: true };
+    const next = standingAfterCheck(newStanding(await period(sellerId), index), check, NOW, 14);
+    expect(await inUnit(() => store.saveStanding(market, sellerId, next))).toBe(true);
+  };
+
   it('counts approved sellers by where the answer in force stands for their number', async () => {
     const readiness = (unregisteredMaySell = false) =>
       inUnit(() => store.readiness(market, NOW, { unregisteredMaySell, differenceCloses: false }));
@@ -453,35 +555,6 @@ describe.each(TEST_MARKETS)('sellers tax registration changes in market %s (data
     // Not approved: never counted.
     await newSeller();
     expect(await readiness()).toEqual(before);
-    const approved = async (index: Uint8Array = INDEX) => {
-      const sellerId = await newSeller();
-      const revisionId = ids.next<'BusinessFileRevision'>();
-      await owner.query(
-        `INSERT INTO sellers.business_file_revisions
-          (id, market_id, tenant_id, seller_id, kind, revision_no, status, author_kind, author_account_id,
-           content_ciphertext, content_schema_version, content_hash, operating_timezone, service_area_code,
-           register_outcome, register_mismatches, created_at, status_changed_at, decided_at, identifier_index)
-         VALUES ($1, $2, $3, $4, 'onboarding', 1, 'approved', 'seller', $5, $6, 1, $7, $8, 'open',
-                 'not-performed', '{}', $9, $9, $9, $10)`,
-        [
-          ...[revisionId, code, market.tenantId, sellerId, ADMIN, `v1.${'A'.repeat(77)}`],
-          ...[`hmac-sha256:${'2'.padStart(64, '0')}`, zone, NOW.toString(), Buffer.from(index)],
-        ],
-      );
-      await owner.query(
-        `UPDATE sellers.seller_files SET approved_revision_id = $3, public_store_name = 'Shop'
-          WHERE market_id = $1 AND seller_id = $2`,
-        [code, sellerId, revisionId],
-      );
-      return sellerId;
-    };
-    const period = (sellerId: Id<'Seller'>) =>
-      amend(sellerId, { kind: 'first', effectiveFromLocal: day('2026-01-12') });
-    const standing = async (sellerId: Id<'Seller'>, says: boolean, index = INDEX) => {
-      const check = { register: says, registered: true };
-      const next = standingAfterCheck(newStanding(await period(sellerId), index), check, NOW, 14);
-      expect(await inUnit(() => store.saveStanding(market, sellerId, next))).toBe(true);
-    };
     const silent = await approved(); // no answer at all
     const unchecked = await approved(); // an answer nobody checked
     await period(unchecked);
@@ -530,6 +603,164 @@ describe.each(TEST_MARKETS)('sellers tax registration changes in market %s (data
     expect(walked).toHaveLength(before.approved + 5);
     expect(walked).toEqual(expect.arrayContaining(all.slice(0, 5)));
     expect(walked).not.toContain(applicant);
+  });
+
+  describe('the open tax checks and the monthly check', () => {
+    const OTHER_NUMBER = identifierIndexKeyOf(new Uint8Array(32).fill(55));
+    const answer = (
+      sellerId: Id<'Seller'>,
+      outcome: 'active' | 'cancelled' | 'unavailable',
+      hoursAgo: number,
+      { index = INDEX, kind = 'job' }: { index?: typeof INDEX; kind?: 'job' | 'reviewer' } = {},
+    ) =>
+      inUnit(async () => {
+        const checkedAt = NOW.subtract({ hours: hoursAgo });
+        const checkedBy = kind === 'job' ? { kind, accountId: null } : { kind, accountId: ADMIN };
+        const tax = { registered: outcome === 'active' ? true : null, registeredFrom: null };
+        const said = { outcome, mismatches: [], checkedAt, checkedBy, tax };
+        await checks.record(market, sellerId, index, { ...said, comparedFileVersion: 1 });
+        await checks.log(market, sellerId, { index, outcome, tax, checkedAt, checkedBy });
+      });
+
+    it('lists a difference and a cancelled number of the number in force, and nothing else', async () => {
+      const reader = new PrismaTaxCheckReader(db.service);
+      const differing = await approved();
+      await standing(differing, false);
+      const agrees = await approved();
+      await standing(agrees, true);
+      const cancelled = await approved();
+      await period(cancelled);
+      await answer(cancelled, 'cancelled', 30);
+      // The register did not answer since: the cancelled number still counts.
+      await answer(cancelled, 'unavailable', 1);
+      const back = await approved();
+      await answer(back, 'cancelled', 30);
+      await answer(back, 'active', 1);
+      // Both stand for a number these sellers no longer have.
+      const renumbered = await approved();
+      await standing(renumbered, false, OTHER_NUMBER);
+      await answer(renumbered, 'cancelled', 5, { index: OTHER_NUMBER });
+      const applicant = await newSeller();
+      await answer(applicant, 'cancelled', 5);
+      const reporting = await approved();
+      const report: TaxReport = {
+        id: ids.next<'TaxReport'>(),
+        sellerId: reporting,
+        registered: true,
+        effectiveFromLocal: day('2026-05-01'),
+        zone,
+        accountId: ADMIN,
+        createdAt: NOW,
+        status: 'open',
+        refusal: null,
+        closedAt: null,
+        version: 1,
+      };
+      await inUnit(() => store.addReport(market, report));
+
+      const all = [differing, agrees, cancelled, back, renumbered, applicant, reporting];
+      const open = await inUnit(() => reader.openChecks(market, NOW, all));
+      expect(open.map((check) => check.sellerId).sort()).toEqual(
+        [differing, cancelled, reporting].sort(),
+      );
+      const of = (sellerId: Id<'Seller'>) => open.find((check) => check.sellerId === sellerId);
+      expect(of(differing)).toEqual({
+        sellerId: differing,
+        problem: 'differs',
+        registered: true,
+        registerSays: false,
+        since: NOW,
+        settleBy: NOW.add({ hours: 24 * 14 }),
+      });
+      expect(of(cancelled)).toEqual({
+        sellerId: cancelled,
+        problem: 'not-active',
+        registered: true,
+        registerSays: null,
+        since: NOW.subtract({ hours: 30 }),
+        settleBy: null,
+      });
+      expect(of(reporting)).toEqual({
+        sellerId: reporting,
+        problem: 'reported',
+        registered: null,
+        registerSays: null,
+        since: NOW,
+        settleBy: null,
+      });
+      const everyone = await inUnit(() => reader.openChecks(market, NOW, null));
+      expect(everyone.filter((check) => all.includes(check.sellerId))).toHaveLength(3);
+      expect(await inUnit(() => reader.openChecks(market, NOW, [agrees]))).toEqual([]);
+      expect(await inUnit(() => reader.openChecks(market, NOW, []))).toEqual([]);
+      const elsewhere = await db.unitOfWork.run(other, async () =>
+        ok(await reader.openChecks(other, NOW, all)),
+      );
+      expect(elsewhere).toEqual(ok([]));
+    });
+
+    it('asks first about who was never asked, then about the oldest answer', async () => {
+      const reader = new PrismaTaxCheckReader(db.service);
+      const before = await inUnit(() => reader.recheckLoad(market, NOW));
+      const never = await approved();
+      const old = await approved();
+      await answer(old, 'active', 24 * 40, { kind: 'reviewer' });
+      const older = await approved();
+      await answer(older, 'active', 24 * 50, { index: OTHER_NUMBER });
+      await answer(older, 'active', 24 * 45);
+      const fresh = await approved();
+      await answer(fresh, 'active', 24 * 5);
+      const triedToday = await approved();
+      await answer(triedToday, 'unavailable', 3);
+      const triedBefore = await approved();
+      await answer(triedBefore, 'unavailable', 30);
+      const deciding = await approved();
+      await owner.query(
+        `UPDATE sellers.seller_files
+            SET decision_intent = 'approve-requested', decision_attempt_id = $2,
+                decision_revision_id = approved_revision_id, decision_intent_since = $3
+          WHERE seller_id = $1`,
+        [deciding, ids.next(), NOW.toString()],
+      );
+      const applicant = await newSeller();
+
+      // A number the register never answers for: asked in this round, and its old answer is the oldest.
+      const silent = await approved();
+      await answer(silent, 'active', 24 * 90);
+      await answer(silent, 'unavailable', 48);
+      const due = (limit: number, except: Id<'Seller'>[] = []) =>
+        inUnit(() =>
+          reader.dueForRecheck(market, {
+            answeredBefore: NOW.subtract({ hours: 24 * 30 }),
+            triedBefore: NOW.subtract({ hours: 24 }),
+            except,
+            limit,
+          }),
+        );
+      const mine = [never, old, older, fresh, triedToday, triedBefore, deciding, applicant, silent];
+      const found = (await due(10_000)).filter((sellerId) => mine.includes(sellerId));
+      expect(found.slice(0, 3)).toEqual([never, older, old]);
+      expect(found.slice(3).sort()).toEqual([triedBefore, silent].sort());
+      expect(await due(10_000, [never, old])).not.toEqual(expect.arrayContaining([never]));
+      expect((await due(10_000, [never, old])).includes(older)).toBe(true);
+      expect(await due(1)).toHaveLength(1);
+      expect(await due(0)).toEqual([]);
+
+      const load = await inUnit(() => reader.recheckLoad(market, NOW));
+      expect(load).toEqual({
+        approved: before.approved + 8,
+        askedLastHour: before.askedLastHour,
+        // The job's own calls only: one of three hours ago.
+        askedLastDay: before.askedLastDay + 1,
+      });
+      // The run of an hour ago wrote its checks a little after it started: not calls of this hour.
+      const askedAt = async (minutesAfter: number) =>
+        (
+          await inUnit(() =>
+            reader.recheckLoad(market, NOW.subtract({ hours: 3 }).add({ minutes: minutesAfter })),
+          )
+        ).askedLastHour;
+      expect((await askedAt(50)) - (await askedAt(59))).toBe(1);
+    });
   });
 
   it('keeps one state of the buying gate per seller, and the first of two runs wins', async () => {

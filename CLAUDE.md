@@ -117,7 +117,8 @@ strategy implementation, not in core logic.
 - R7 Models are called only through platform/ai; no provider SDK import elsewhere.
   Provider, model and region are Market configuration, with no default ("none" is valid):
   a senior admin picks models per Market only among the approved routes of the ADR-0052
-  catalogue (ADR-0053); routes, regions, prices and keys are code and secrets, never panel.
+  catalogue (ADR-0053); routes, regions and prices are code, never panel. Keys are server
+  secrets, or sealed on the Connections page for the services ADR-0080 declares; nowhere else.
   Data goes to an external AI service only under a no-retention, no-training contract,
   within the Market's data-residency requirement, in categories the owner approved.
   The one exception is ADR-0058: on a development or test stack only (`AI_TEST_ROUTES`, refused
@@ -255,9 +256,13 @@ The owner approved docs/process/speed-mode.md. Until the owner lifts it:
   below (auth, payments, CERT-* enforcement, pricing Cost, AI, raw SQL). database-designer
   sign-off is part of the combined review for schema changes.
 - PR size: one complete feature per PR (schema + use case + API + tests), not one slice per PR.
-- Migrations: the one-open-migration-PR rule is lifted. Each PR rebases on main right before
-  merge; if another migration merged meanwhile, regenerate the new migration on top. A merged
-  migration is never edited.
+- Migrations: the one-open-migration-PR rule is lifted. An independent migration may merge with a
+  number below the newest one on main (owner decision 2026-12-26). Independent: it and
+  every higher-numbered migration on main change no common object (table with its rows, columns,
+  constraints, indexes, triggers and grants; function, type, view, schema, role), and neither
+  reads or references anything the other changes (foreign key, function body, backfill). Any other migration keeps the order: take main in right before merge and
+  regenerate it on top, `down.sql` included. A merged migration is never edited. Why:
+  docs/process/speed-mode.md, "Order of migrations".
 - Design system first (rule 12) is paused: frontend uses existing tokens and library
   components; new components go in code first and are back-ported to Figma later.
 - Bookkeeping (rule 13): update the board and status doc once per day, not after each PR.

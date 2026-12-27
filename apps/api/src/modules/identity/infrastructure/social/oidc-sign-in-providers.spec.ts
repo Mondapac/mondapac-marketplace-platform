@@ -7,10 +7,13 @@ import {
   loadMarketConfigs,
   type MarketConfig,
 } from '../../../../platform/market-config/market-config';
+import type { Connections } from '../../../../platform/connections/connections';
+import { ConnectionValues } from '../../../../platform/connections/connection-values';
 import { MarketRegistry } from '../../../../platform/market-config/market-registry';
 import { HmacFlowSecrets } from './hmac-flow-secrets';
 import { GOOGLE_OIDC, OidcSignInProviders } from './oidc-sign-in-providers';
 import type { FetchLike } from './provider-http';
+import { connectionsWith } from '../../../../../test/support/connections-stub';
 
 const AU = testMarketContext('AU', 'default');
 const ZZ = testMarketContext('ZZ', 'default');
@@ -18,6 +21,25 @@ const CLIENT = {
   clientId: 'client-123.apps.googleusercontent.com',
   clientSecret: 'secret-xyz-123',
 };
+
+type Client = typeof CLIENT;
+/** The key store with Google's client in it, asked again on each use. */
+const connectionsOf = (client: Client | null | (() => Client | null)): Connections =>
+  connectionsWith((_marketId, service) => {
+    expect(service).toBe('google-sign-in');
+    const now = typeof client === 'function' ? client() : client;
+    return now === null
+      ? { source: 'none', revision: 'none', reason: 'removed' }
+      : {
+          source: 'panel',
+          overlap: null,
+          revision: now.clientId,
+          values: new ConnectionValues({
+            'client-id': now.clientId,
+            'client-secret': now.clientSecret,
+          }),
+        };
+  });
 const REDIRECT = 'https://storefront.au.mondapac.test/api/identity/customer/social/google/callback';
 const NOW = Temporal.Instant.from('2026-10-19T23:00:00Z');
 const clock = { now: () => NOW };
@@ -81,27 +103,52 @@ describe('OidcSignInProviders (social sign-in, Google)', () => {
         text: () => Promise.resolve(JSON.stringify(answer.body)),
       });
     };
-    const providers = new OidcSignInProviders(
-      registry(),
-      { googleSignIn: CLIENT },
-      clock,
-      fetchImpl,
-    );
+    const providers = new OidcSignInProviders(registry(), connectionsOf(CLIENT), clock, fetchImpl);
     return { providers, calls };
   }
 
   it('is configured only where the server holds the client and the Market names its redirect URI', () => {
-    const configured = new OidcSignInProviders(registry(), { googleSignIn: CLIENT }, clock);
+    const configured = new OidcSignInProviders(registry(), connectionsOf(CLIENT), clock);
     expect(configured.configured(AU)).toEqual(['google']);
     expect(configured.configured(ZZ)).toEqual([]);
     expect(configured.authorizationUrl(ZZ, 'google', flow)).toBeNull();
-    const noClient = new OidcSignInProviders(registry(), { googleSignIn: null }, clock);
+    const noClient = new OidcSignInProviders(registry(), connectionsOf(null), clock);
     expect(noClient.configured(AU)).toEqual([]);
+  });
+
+  it('uses the client as it is now: a replaced one at once, a removed one never again', async () => {
+    let now: Client | null = CLIENT;
+    const bodies: string[] = [];
+    const providers = new OidcSignInProviders(
+      registry(),
+      connectionsOf(() => now),
+      clock,
+      (_url, { body }) => {
+        bodies.push(body ?? '');
+        return Promise.resolve({ status: 400, text: () => Promise.resolve('{}') });
+      },
+    );
+    await providers.exchange(AU, 'google', 'the-code', flow);
+    now = { clientId: 'client-456.apps.googleusercontent.com', clientSecret: 'secret-new-456' };
+    expect(providers.authorizationUrl(AU, 'google', flow)).toContain('client-456');
+    await providers.exchange(AU, 'google', 'the-code', flow);
+    expect(bodies.map((body) => new URLSearchParams(body).get('client_secret'))).toEqual([
+      CLIENT.clientSecret,
+      'secret-new-456',
+    ]);
+    now = null;
+    expect(providers.configured(AU)).toEqual([]);
+    expect(providers.authorizationUrl(AU, 'google', flow)).toBeNull();
+    expect(await providers.exchange(AU, 'google', 'the-code', flow)).toEqual({
+      ok: false,
+      error: 'provider.unavailable',
+    });
+    expect(bodies).toHaveLength(2);
   });
 
   it('builds the authorisation URL with the state, the nonce and the S256 challenge', () => {
     const url = new URL(
-      new OidcSignInProviders(registry(), { googleSignIn: CLIENT }, clock).authorizationUrl(
+      new OidcSignInProviders(registry(), connectionsOf(CLIENT), clock).authorizationUrl(
         AU,
         'google',
         flow,
@@ -221,7 +268,7 @@ describe('OidcSignInProviders (social sign-in, Google)', () => {
       ok: false,
       error: 'provider.unavailable',
     });
-    const unreachable = new OidcSignInProviders(registry(), { googleSignIn: CLIENT }, clock, () =>
+    const unreachable = new OidcSignInProviders(registry(), connectionsOf(CLIENT), clock, () =>
       Promise.reject(new Error('ECONNRESET')),
     );
     expect(await unreachable.exchange(AU, 'google', 'c', flow)).toEqual({
@@ -259,15 +306,15 @@ describe('OidcSignInProviders (Google One Tap)', () => {
       const body = url === GOOGLE_OIDC.tokenEndpoint ? { id_token: idTokenOfCode } : JWKS;
       return Promise.resolve({ status: 200, text: () => Promise.resolve(JSON.stringify(body)) });
     };
-    const providers = new OidcSignInProviders(markets, { googleSignIn: CLIENT }, clock, fetchImpl);
+    const providers = new OidcSignInProviders(markets, connectionsOf(CLIENT), clock, fetchImpl);
     return { providers, urls };
   };
   const verify = (token: string) =>
     providersOf().providers.verifyCredential(AU, 'google', token, nonce);
 
   it('gives the client id only with the keys, the redirect URI and the Market switch', () => {
-    const clientId = (markets: MarketRegistry, googleSignIn: typeof CLIENT | null = CLIENT) =>
-      new OidcSignInProviders(markets, { googleSignIn }, clock).oneTapClientId(AU, 'google');
+    const clientId = (markets: MarketRegistry, client: Client | null = CLIENT) =>
+      new OidcSignInProviders(markets, connectionsOf(client), clock).oneTapClientId(AU, 'google');
     expect(clientId(registry(true))).toBe(CLIENT.clientId);
     expect(clientId(registry(false))).toBeNull();
     expect(clientId(registry())).toBeNull();
@@ -367,7 +414,7 @@ describe('OidcSignInProviders (Google One Tap)', () => {
     let fetches = 0;
     const providers = new OidcSignInProviders(
       registry(true),
-      { googleSignIn: CLIENT },
+      connectionsOf(CLIENT),
       { now: () => now },
       () => {
         fetches += 1;
@@ -396,7 +443,7 @@ describe('OidcSignInProviders (Google One Tap)', () => {
   });
 
   it('answers unavailable while the key set cannot be read', async () => {
-    const down = new OidcSignInProviders(registry(true), { googleSignIn: CLIENT }, clock, () =>
+    const down = new OidcSignInProviders(registry(true), connectionsOf(CLIENT), clock, () =>
       Promise.reject(new Error('ECONNRESET')),
     );
     expect(await down.verifyCredential(AU, 'google', idToken(claims()), nonce)).toEqual({

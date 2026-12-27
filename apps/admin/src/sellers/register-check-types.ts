@@ -4,6 +4,10 @@
 
 export const registerCheckPath = (sellerId: string) => `sellers/admin/${sellerId}/register-check`;
 
+/** Deletes the business name that came from the register from everything of this seller. */
+export const registerNameRemovePath = (sellerId: string) =>
+  `sellers/admin/${sellerId}/register-name/remove`;
+
 export const REGISTER_STATES = [
   'not-performed',
   'active',
@@ -18,6 +22,8 @@ export interface RegisterCheckRead {
   readonly state: string;
   readonly checkedAt: string | null;
   readonly blocksSubmit: boolean;
+  /** Something of the seller holds a name that came from the register; absent from an older API. */
+  readonly registerNameStored?: boolean;
 }
 
 export interface RegisterRelookupRead {

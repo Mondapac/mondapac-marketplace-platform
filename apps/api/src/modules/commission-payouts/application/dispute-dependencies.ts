@@ -30,8 +30,8 @@ export interface DisputeDependencies {
   /** Ordering's references of the orders on an admin page. */
   readonly orderLabels: OrderLabels;
   readonly adminNames: AdminNames;
-  /** Which mode of Stripe the platform runs in, for the case's link to Stripe's Dashboard. */
-  readonly providerMode: ProviderMode;
+  /** Which mode of Stripe the platform runs in now, for the case's link to Stripe's Dashboard. */
+  readonly providerMode: () => ProviderMode;
   /** The Market's lead days and the seller's zone: the seller's own deadline on a dispute. */
   readonly marketCommission: Pick<MarketCommissionReader, 'disputeLeadDays'>;
   readonly access: Pick<SellerPayoutAccess, 'zones'>;

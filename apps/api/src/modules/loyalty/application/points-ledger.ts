@@ -3,12 +3,14 @@ import type { Id, MarketContext, Result, Temporal } from '@mondapac/shared-kerne
 import { closeAccount, giveOrderPoints, settleOrderPoints, type PartFacts } from '../domain/ledger';
 import type { GivenAt, OrderPoints } from '../domain/order-points';
 import { keepPoints } from '../domain/points-life';
+import { giveShops, settleShop, type ShopGift } from './shop-points';
 import { giveActivities, settleActivities, type ActivityOffer } from './activity-points';
 import type { LedgerDependencies, LoyaltyDependencies } from './loyalty-dependencies';
 import type { ActivityRepository } from './ports/activity.repository';
 import type { CorrectionsRepository } from './ports/corrections.repository';
 import type { NothingReason } from './ports/points.repository';
 import type { RedemptionRepository } from './ports/redemption.repository';
+import type { ShopPointsRepository } from './ports/shop-points.repository';
 
 // The writes of the points ledger, each in one unit that locks the buyer's account first. Every one
 // is safe to repeat.
@@ -35,6 +37,8 @@ export interface OrderGift extends GivenAt {
   readonly month: string;
   /** What it can bring beside its points; null: nothing. */
   readonly activities: ActivityOffer | null;
+  /** The extra points of its shops, of parts that have points of their own only. */
+  readonly shops?: readonly ShopGift[];
   readonly parts: readonly {
     readonly sellerId: Id<'Seller'>;
     readonly sellerOrderId: Id<'SellerOrder'>;
@@ -132,7 +136,8 @@ export function giveForOrder(
             earned,
             now,
           );
-    await deps.points.saveMovement(market, given.account, given.entries, now);
+    const all = await giveShops(deps, market, gift.shops ?? [], given, now);
+    await deps.points.saveMovement(market, all.account, all.entries, now);
     return 'given';
   });
 }
@@ -141,13 +146,14 @@ export type SettleOutcome = 'unknown-part' | 'account-closed' | 'waiting' | 'fin
 
 /**
  * Brings one part's points in line with its refunds, its dispute and its refund window, and with it the
- * points of what rests on the part.
+ * points of what rests on the part. `shopRefundedGoods`: of the goods the shop's extra points are for.
  */
 export function settlePart(
   deps: LedgerDependencies,
   market: MarketContext,
   sellerOrderId: Id<'SellerOrder'>,
   facts: PartFacts,
+  shopRefundedGoods = facts.refundedGoods,
 ): Promise<SettleOutcome> {
   return unit(deps, market, async (now) => {
     // Read once without the lock, to know whose account to lock; then again under it.
@@ -159,8 +165,14 @@ export function settlePart(
     if (account.closedAt !== null) return 'account-closed';
     const settled = settleOrderPoints(account, part, facts, now);
     if (settled.part !== part) await deps.points.savePart(market, settled.part);
-    if (settled.entries.length > 0) {
-      const moved = await settleActivities(deps, market, settled.part, settled, now);
+    const active =
+      settled.entries.length === 0
+        ? settled
+        : await settleActivities(deps, market, settled.part, settled, now);
+    const { disputeLost } = facts;
+    const shopFacts = { disputeLost, refundedGoods: shopRefundedGoods };
+    const moved = await settleShop(deps, market, settled.part, shopFacts, active, now);
+    if (moved.entries.length > 0) {
       await deps.points.saveMovement(market, moved.account, moved.entries, now);
     }
     return settled.part.state === 'WAITING'
@@ -175,6 +187,7 @@ export interface ForgetBuyerDependencies extends LoyaltyDependencies {
   readonly redemptions: Pick<RedemptionRepository, 'endHeld'>;
   readonly activities: Pick<ActivityRepository, 'endWaiting' | 'returnBudget'>;
   readonly corrections: Pick<CorrectionsRepository, 'forgetNotes'>;
+  readonly shopPoints: Pick<ShopPointsRepository, 'endWaiting'>;
 }
 
 /**
@@ -194,6 +207,7 @@ export function forgetBuyer(
     const { account: closed, entries } = closeAccount(account, now);
     await deps.corrections.forgetNotes(market, accountId);
     await deps.points.endWaitingParts(market, accountId, now);
+    await deps.shopPoints.endWaiting(market, accountId, now);
     const ended = await deps.activities.endWaiting(market, accountId, now);
     await deps.redemptions.endHeld(market, accountId, now);
     await deps.points.saveMovement(market, closed, entries, now);

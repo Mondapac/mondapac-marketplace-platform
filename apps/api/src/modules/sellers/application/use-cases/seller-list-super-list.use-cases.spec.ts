@@ -19,7 +19,10 @@ import { loadMarketConfigs } from '../../../../platform/market-config/market-con
 import { MarketRegistry } from '../../../../platform/market-config/market-registry';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { SELLER_ACCESS_VIEW } from '../../../identity';
-import { SELLERS_SELLER_VIEW } from '../../contracts/permissions';
+import { SELLERS_SELLER_VIEW, SELLERS_TAX_REGISTRATION_VIEW } from '../../contracts/permissions';
+import type { OpenTaxCheck } from '../../domain/tax-check';
+import type { TaxCheckReader } from '../ports/tax-check.reader';
+import { TaxCheckViewProbe } from './tax-check-view-probe.use-case';
 import type { AccessState } from '../../domain/seller-status';
 import type { SellerSuperListDependencies, SellerSuperListPage } from '../seller-super-list-flow';
 import {
@@ -119,6 +122,19 @@ describe.each(TEST_MARKET_IDS)('the Sellers super list in market %s', (code) => 
           ? ok(new Map([...own.rates].filter(([id]) => sellerIds?.includes(id) ?? true)))
           : err(own.fails),
     };
+    const checks = new Map<Id<'Seller'>, OpenTaxCheck>();
+    const taxChecks = {
+      openChecks: (
+        asked: { readonly marketId: string },
+        _now: Temporal.Instant,
+        among: readonly Id<'Seller'>[] | null,
+      ) =>
+        Promise.resolve(
+          asked.marketId !== code
+            ? []
+            : [...checks.values()].filter(({ sellerId }) => among?.includes(sellerId) ?? true),
+        ),
+    } as unknown as TaxCheckReader;
     const deps: SellerSuperListDependencies = {
       unitOfWork,
       list: repository,
@@ -130,11 +146,13 @@ describe.each(TEST_MARKET_IDS)('the Sellers super list in market %s', (code) => 
       statusProbe: new SellerStatusViewProbe(gate),
       ownRates: { of: (_context, sellerIds) => Promise.resolve(own.answer(sellerIds)) },
       sheetWriter: new ExceljsSheetWriter(),
+      taxCheckProbe: new TaxCheckViewProbe(gate),
+      taxChecks,
     };
     const query = new SellerListQuery(gate, deps);
     const exporter = new SellerListExport(gate, deps);
 
-    function admin({ list = true, status = true } = {}): CallContext {
+    function admin({ list = true, status = true, tax = true } = {}): CallContext {
       const accountId = ids.next<'Account'>();
       const grant = (key: string) => {
         const set = holders.get(key) ?? new Set<string>();
@@ -143,6 +161,7 @@ describe.each(TEST_MARKET_IDS)('the Sellers super list in market %s', (code) => 
       };
       if (list) grant(SELLERS_SELLER_VIEW.key);
       if (status) grant(SELLER_ACCESS_VIEW.key);
+      if (tax) grant(SELLERS_TAX_REGISTRATION_VIEW.key);
       return testCallContext(
         market,
         testAuthenticatedActor(market, {
@@ -197,6 +216,7 @@ describe.each(TEST_MARKET_IDS)('the Sellers super list in market %s', (code) => 
       (await ask(input, context)).items.map((row) => row.sellerId);
     return {
       query,
+      checks,
       exporter,
       repository,
       access,
@@ -912,6 +932,138 @@ describe.each(TEST_MARKET_IDS)('the Sellers super list in market %s', (code) => 
       error: { code: 'access.denied' },
     });
     expect(t.repository.calls).toHaveLength(0);
+  });
+
+  describe('the open tax checks', () => {
+    const DAY = 24;
+    /** Three sellers with a check, one without; the clock stands a few milliseconds after START. */
+    function checked() {
+      const t = setUp();
+      const later = t.add({ storeName: 'Later' }, 'approved');
+      const cancelled = t.add({ storeName: 'Cancelled' }, 'approved');
+      const overdue = t.add({ storeName: 'Overdue', serviceAreaCode: 'other-area' }, 'approved');
+      const fine = t.add({ storeName: 'Fine' }, 'approved');
+      const differs = (sellerId: Id<'Seller'>, days: number) =>
+        t.checks.set(sellerId, {
+          sellerId,
+          problem: 'differs',
+          registered: false,
+          registerSays: true,
+          since: START.subtract({ hours: DAY }),
+          settleBy: START.add({ hours: DAY * days }),
+        });
+      differs(later, 9);
+      differs(overdue, -1);
+      t.checks.set(cancelled, {
+        sellerId: cancelled,
+        problem: 'not-active',
+        registered: true,
+        registerSays: null,
+        since: START,
+        settleBy: null,
+      });
+      return { ...t, later, cancelled, overdue, fine };
+    }
+
+    it('shows both answers and the day on every row that has one', async () => {
+      const t = checked();
+      const rows = new Map((await t.ask({})).items.map((row) => [row.sellerId, row.taxCheck]));
+      expect(rows.get(t.fine)).toBeNull();
+      expect(rows.get(t.later)).toEqual({
+        problem: 'differs',
+        registered: false,
+        registerSays: true,
+        since: START.subtract({ hours: DAY }).toString(),
+        settleBy: START.add({ hours: DAY * 9 }).toString(),
+        overdue: false,
+      });
+      expect(rows.get(t.overdue)).toMatchObject({ overdue: true });
+      expect(rows.get(t.cancelled)).toMatchObject({
+        problem: 'not-active',
+        registerSays: null,
+        settleBy: null,
+      });
+    });
+
+    it('filters and sorts by the order of work, with pages and the other filters', async () => {
+      const t = checked();
+      const due = { taxCheck: 'open', sort: 'tax-due' };
+      expect(await t.idsOf(due)).toEqual([t.cancelled, t.overdue, t.later]);
+      expect(await t.idsOf({ ...due, direction: 'desc' })).toEqual([
+        t.later,
+        t.overdue,
+        t.cancelled,
+      ]);
+      expect(await t.idsOf({ taxCheck: 'open' })).toEqual([t.overdue, t.cancelled, t.later]);
+      expect(await t.idsOf({ taxCheck: 'differs', sort: 'name' })).toEqual([t.later, t.overdue]);
+      expect(await t.idsOf({ taxCheck: 'not-active' })).toEqual([t.cancelled]);
+      expect(await t.idsOf({ ...due, areaCode: 'open-area' })).toEqual([t.cancelled, t.later]);
+      expect(await t.idsOf({ ...due, q: 'over' })).toEqual([t.overdue]);
+      const second = await t.ask({ ...due, page: 2, pageSize: 2 });
+      expect(second.items.map((row) => row.sellerId)).toEqual([t.later]);
+      expect(second.total).toBe(3);
+      const first = await t.ask({ ...due, pageSize: 2, paging: 'prev-next' });
+      expect(first).toMatchObject({ total: null, hasNext: true });
+      expect(first.items.map((row) => row.sellerId)).toEqual([t.cancelled, t.overdue]);
+    });
+
+    it('is empty without an open check', async () => {
+      const t = setUp();
+      t.add();
+      expect(await t.ask({ taxCheck: 'open', sort: 'tax-due' })).toMatchObject({
+        items: [],
+        total: 0,
+      });
+    });
+
+    it('needs its own key: no row, no filter and no word in a file without it', async () => {
+      const t = checked();
+      const outsider = t.admin({ tax: false });
+      expect((await t.ask({}, outsider)).items.map((row) => row.taxCheck)).toEqual([
+        null,
+        null,
+        null,
+        null,
+      ]);
+      const denied = { ok: false, error: { code: 'access.denied' } };
+      expect(await t.query.execute(outsider, { taxCheck: 'open' })).toEqual(denied);
+      expect(await t.exporter.execute(outsider, { taxCheck: 'open' })).toEqual(denied);
+      const file = await t.exporter.execute(outsider, { columns: 'tax-check,tax-settle-by' });
+      if (!file.ok) throw new Error(file.error.code);
+      const written = await lines(file.value);
+      expect(written).toHaveLength(5);
+      expect(written.slice(1).every((line) => line.endsWith(',,'))).toBe(true);
+    });
+
+    it.each([
+      [{ taxCheck: 'maybe' }, 'taxCheck'],
+      [{ taxCheck: 'open', view: 'incomplete' }, 'taxCheck'],
+      [{ sort: 'tax-due' }, 'sort'],
+      [{ sort: 'tax-due', view: 'approved', taxCheck: 'open' }, 'taxCheck'],
+    ])('refuses what it cannot answer: %j', async (input, path) => {
+      const t = setUp();
+      expect(await t.query.execute(t.admin(), input)).toMatchObject({
+        ok: false,
+        error: { code: 'validation.failed', fields: [{ path }] },
+      });
+    });
+
+    it('exports the filtered sellers in the order of work, with both answers', async () => {
+      const t = checked();
+      const file = await t.exporter.execute(t.admin(), {
+        taxCheck: 'open',
+        sort: 'tax-due',
+        columns: 'tax-check,tax-seller-answer,tax-register-answer,tax-settle-by',
+      });
+      if (!file.ok) throw new Error(file.error.code);
+      const [head, ...rows] = await lines(file.value);
+      expect(head).toMatch(
+        /,Tax check,"?Tax registration, seller"?,"?Tax registration, register"?,Settle by$/u,
+      );
+      expect(rows.map((row) => row.split(',')[0])).toEqual(['Cancelled', 'Overdue', 'Later']);
+      expect(rows[0]).toMatch(/,not-active,registered,,$/u);
+      expect(rows[2]).toContain(',differs,not-registered,registered,');
+    });
   });
 
   it('never lists a seller of another Market', async () => {

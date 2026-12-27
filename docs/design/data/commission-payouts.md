@@ -359,21 +359,21 @@ refund (key `market_id, refund_id`); insert-only by trigger and grant. No payout
 
 ### 3.13 Tax on the commission (ADR-0073; migrations 20261225185990, 20261225185995)
 
-Two kinds of `ledger_entries` the readers know and nothing writes yet. No new column, index or grant.
+Two kinds of `ledger_entries`, written since tax section PR 3.4 beside the commission of an order that froze a tax on it. No new column, index or grant.
 
 | Rule | `commission-tax` (debit) | `refund-commission-tax` (credit) |
 |---|---|---|
 | `order_line_id` | the line of its commission | the same line |
 | `source_id` | null | the refund |
 | `rate_bps` | the tax rate, 0 to 5000 (tax's own bound, not the commission's 3000) | the same |
-| `base_amount` | the commission really taken | the part of it given back |
+| `base_amount` | what the tax was worked out on: the commission really taken, less its tax with the method `included`; never under `amount` | the part of the commission given back, raised to `amount` when rounding makes the tax larger |
 | `amount` | 0 to the base | 0 to the base |
 
 The five CHECKs that name the kinds changed together, with the kind, base and amounts CHECKs of
 `reporting.ledger_entries` and `reporting.daily_ledger`: `NOT VALID` in the first migration, validated in the
 second. The down refuses while a row of either kind exists. `standard_rate_bps`, `saved_amount` and
 `reward_amount` are always null on both kinds (the existing CHECKs). The database ties neither the amount to
-the rate nor the row to its commission: the writer (PR 3.4) must.
+the rate nor the row to its commission: `commission-payouts` keeps both. So `amount` is not always `base_amount` × rate: a refund's row is what is left of the stored tax.
 
 ### 3.14 Payouts above the limit per transfer (accounting 0.4; migrations 20261225188310, 20261225188320)
 
@@ -623,6 +623,29 @@ What is left of the first two is the ledger half of the 50 chunks.
 **For the Market-wide Ledger page (accounting 2.3): the index exists since migration 20261225188910.** It ships with the preview of the Market commission (section 3.16), which adds up the commission lines of the last 30 days; accounting 2.3 must not create it again. Every ledger insert pays for it (20,000 rows: 440 to 505 ms; 126 MB). With `ledger_entries (market_id, recorded_at DESC, id DESC)` page 1 goes from 362 to 0.7 ms, page 400 from 663 to 2 ms and one month from 128 to 0.8 ms. Counting every row (113 ms) and sorting the whole ledger by amount (about 300 ms) stay slow: that page should not offer them without a date range.
 
 **Fault found and fixed (PR 2591):** `PrismaPayoutRepository.position` read a seller's payout items with their payout through a relation on four columns; the limit of query parameters refused it (`P2029`) at 10,922 items of one seller (10,900 still worked). The items and the payouts are now read apart. The nets of the biggest seller take 658 / 828 ms per plan, a typical seller 2.5 ms.
+
+**The Market-wide Ledger page, measured (accounting 2.3, 2026-12-27).** 2,580,865 rows of one Market in **one** year (five times as dense as the data above) and 194,135 of a second one, through `PrismaMarketLedgerReader`, median / slowest of 5 in ms; the second pair is without parallel workers. The page uses `ledger_entries_market_id_recorded_at_id_idx`, which ships with migration 20261225188910.
+
+| Read | Parallel | No parallel workers |
+|---|---|---|
+| All dates: page 1, a page ten months back, one side only | 4 to 7 / 26 | 3 to 4 / 5 |
+| 30 days (215,070 rows): page 1 | 3 / 3 | 3 / 4 |
+| 30 days: count | 43 / 59 | 34 / 37 |
+| 30 days: by amount, by occurred | 61 / 71 | 100 / 103 |
+| 30 days: a kind with no row | 40 / 42 | 36 / 44 |
+| 30 days: 199 sellers of a store search, page and count | 6 / 8 | 6 / 7 |
+| 30 days: last page | 146 / 162 | 201 / 247 |
+| 92 days (645,435 rows): count, by amount | 109, 217 / 122, 241 | 111, 277 / 138, 315 |
+| Biggest seller, all time (256,870 rows): page 1, count, by amount, last page | 3, 86, 150, 251 / 574 | 3, 93, 159, 294 / 303 |
+| One order | 2 / 3 | 2 / 2 |
+| Export: 10,001 ids; the 10,000 rows in chunks of 500 | 40; 572 | 33; 484 |
+
+At the density of the data above a month is a fifth of this. With 128,945 rows in the window the count takes 30, a sort by amount 47 (71 without parallel workers).
+
+- **Bounded** is therefore 31 days, one seller or one order, not the 92 days first planned: a quarter misses the 50 ms target. At this density a 31 day window meets it for page 1 and the count, but not for the sorts by amount and occurred (61 to 103 ms) or the last page (146 to 201 ms). That is accepted, because the expected density is a fifth. Measure again when one Market passes about 130,000 rows a month. Every date choice of the panel fits in 31 days.
+- An unbounded list has no count, no other sort, and no filter that may match rarely (kind, amount, store name): each would walk the Market's rows before a page is full.
+- Sorting or counting the biggest seller over all time stays above the target; it is the same cost the seller page has. Measure again, and look at a balance and count cache (6.2), at 10 million rows.
+- An order reads by `(market_id, order_id)` and an index that starts with `(market_id, seller_order_id)`; the existing seller ledger keeps its own index.
 
 ## 7. Grants
 

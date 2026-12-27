@@ -7,6 +7,7 @@ const OUTCOMES = [
   'voided.access',
   'voided.account-not-ready',
   'voided.second-factor',
+  'voided.business-id-recheck',
   'voided.limit-changed',
   'voided.account-changed',
   'voided.approval-expired',

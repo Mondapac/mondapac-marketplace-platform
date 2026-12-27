@@ -104,6 +104,26 @@ export const MAIL_PARTS = {
     ],
     { ...SIGN_IN, product: 'Loose black tea, 500 g' },
   ),
+  // An admin asked for it. It names no amount, no bank or Stripe detail and no missing document.
+  'notifications.seller-payout-account-reminder': account(
+    [
+      subject('Finish your payout account on Mondapac'),
+      heading('Your payout account needs attention'),
+      opening('Your payout account is not finished yet, so we cannot pay you.'),
+      nextStep('Open Payout account in your seller panel and follow the steps.'),
+      condition(
+        paragraph(
+          'bank-details',
+          'What we never ask for',
+          'We never ask for your bank details by email.',
+        ),
+      ),
+      ...signInButton('Open your seller panel'),
+      accountLine,
+      footerLine,
+    ],
+    SIGN_IN,
+  ),
   'notifications.seller-no-product-yet': account(
     [
       subject('Add your first product on Mondapac'),
@@ -417,6 +437,22 @@ export const MAIL_PARTS = {
       marketId: 'MARKET',
     },
   },
+  'notifications.email-sending-test': account(
+    [
+      safety(subject('[Test] Email through Amazon SES')),
+      safety(heading('Email through Amazon SES works')),
+      safety(
+        paragraph(
+          'opening',
+          'What happened',
+          'An admin asked for this test in Settings, Email sending. It was sent through Amazon SES.',
+        ),
+      ),
+      fact('market', 'Market', 'marketId'),
+      whyYou('You get this email because the test was sent with your admin account.'),
+    ],
+    { marketId: 'MARKET' },
+  ),
   'notifications.support-message': account(
     [
       subject('Contact form: {about}', kept('about')),

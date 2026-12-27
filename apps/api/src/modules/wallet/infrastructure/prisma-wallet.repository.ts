@@ -257,6 +257,7 @@ export class PrismaWalletRepository implements WalletRepository {
         walletAccountId: journal.walletAccountId,
         holdId: journal.holdId,
         lotId: journal.lotId,
+        settlementId: journal.settlementId ?? null,
         result: journal.result as Prisma.InputJsonObject,
         createdAt: toDate(journal.createdAt),
       },

@@ -1,4 +1,4 @@
-import { testAppConfig } from '../../../test/support/test-config';
+import { testAppConfig, testMarketId } from '../../../test/support/test-config';
 import { loadAppConfig } from '../config/app-config';
 import { MailSendError, type OutgoingMail } from './mail-transport';
 import { MailCatcherNotAllowedError, mailTransportFor } from './mail.module';
@@ -9,6 +9,9 @@ import {
 } from './mailpit-http-transport';
 
 const message: OutgoingMail = {
+  mail: 'identity.mail.reset-password.customer',
+  marketId: testMarketId('AU'),
+  family: 'account',
   to: 'someone@example.test',
   from: { address: 'no-reply@au.mondapac.test', name: 'MondaPac' },
   subject: 'Confirm your email',

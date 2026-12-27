@@ -33,6 +33,7 @@ import { creditOf } from '../domain/order';
 import type {
   CancelKind,
   CancelReason,
+  CommissionTax,
   FreeDeliveryReason,
   Fulfilment,
   LedgerState,
@@ -85,6 +86,8 @@ interface OrderRow {
   readonly platformRegistered: boolean | null;
   readonly platformRegistrationPeriodId: string | null;
   readonly platformDiscountTax: string | null;
+  readonly commissionTaxRateBps: number | null;
+  readonly commissionTaxMethod: string | null;
   readonly shipToCiphertext: string | null;
   readonly reference: string;
   readonly sellerOrders: readonly {
@@ -285,6 +288,7 @@ function toOrder(row: OrderRow): OrderState {
     ...(row.platformDiscountTax === null
       ? {}
       : { platformDiscountTax: row.platformDiscountTax as PlatformDiscountTax }),
+    ...withCommissionTax(row),
     shipToSealed: row.shipToCiphertext,
     sellerOrders,
     lines,
@@ -447,6 +451,8 @@ export class PrismaOrderRepository implements OrderRepository {
           platformRegistered: order.platformRegistered,
           platformRegistrationPeriodId: order.platformRegistrationPeriodId,
           platformDiscountTax: order.platformDiscountTax ?? null,
+          commissionTaxRateBps: order.commissionTax?.rateBps ?? null,
+          commissionTaxMethod: order.commissionTax?.method ?? null,
           shipToCiphertext: order.shipToSealed,
         },
       ],
@@ -2199,6 +2205,17 @@ const sellerCursor = (page: SellerOrderPage) =>
         ],
       };
 
+/** The frozen tax on the commission, or nothing. The CHECK keeps both columns together and valid. */
+function withCommissionTax(row: {
+  readonly commissionTaxRateBps: number | null;
+  readonly commissionTaxMethod: string | null;
+}): { readonly commissionTax?: CommissionTax } {
+  const { commissionTaxRateBps: rateBps, commissionTaxMethod: method } = row;
+  return rateBps === null || method === null
+    ? {}
+    : { commissionTax: { rateBps, method: method as CommissionTax['method'] } };
+}
+
 function toRecord(
   row: SellerOrderRow & {
     readonly orderId: string;
@@ -2209,6 +2226,8 @@ function toRecord(
       readonly currency: string;
       readonly confirmedAt: Date | null;
       readonly shipToCiphertext: string | null;
+      readonly commissionTaxRateBps: number | null;
+      readonly commissionTaxMethod: string | null;
     };
   },
 ): SellerOrderRecord {
@@ -2224,6 +2243,7 @@ function toRecord(
     shipToSealed: row.order.shipToCiphertext,
     currency: row.order.currency,
     confirmedAt: toInstant(row.order.confirmedAt),
+    commissionTax: withCommissionTax(row.order).commissionTax ?? null,
     lines: [...row.lines].sort(byOffer).map((l) => toLine(l, row.order.currency)),
   };
 }

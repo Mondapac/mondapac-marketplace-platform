@@ -30,6 +30,31 @@ export const REPORTING_DELIVERY_REPORT_VIEW = definePermission('reporting', {
 });
 
 /**
+ * See Analytics > Tax (tax section PR 2.3): what Mondapac owes of its own tax, and the totals of what the
+ * sellers owe of theirs; also its highlight on the dashboard. Protected, because it is Mondapac's own
+ * tax position: only the Platform Administrator holds it and can put it in another role.
+ */
+export const REPORTING_TAX_REPORT_VIEW = definePermission('reporting', {
+  key: 'reporting.tax-report.view',
+  scope: 'platform',
+  protected: true,
+});
+
+/** See the tax of each seller by name on that page. Also needs {@link REPORTING_TAX_REPORT_VIEW}. */
+export const REPORTING_TAX_REPORT_SELLERS_VIEW = definePermission('reporting', {
+  key: 'reporting.tax-report-sellers.view',
+  scope: 'platform',
+  protected: true,
+});
+
+/** Download what that page shows its holder as a CSV or XLSX file; every download is audited. */
+export const REPORTING_TAX_REPORT_EXPORT = definePermission('reporting', {
+  key: 'reporting.tax-report.export',
+  scope: 'platform',
+  protected: true,
+});
+
+/**
  * Download the shop's own daily figures (sales, orders, refunds, shipping) for a range as a CSV
  * or XLSX file. Also needs `ordering.seller-order.view`. A seller key; the Bookkeeper has it as
  * an addition of identity's role seed (seller panel upgrade 0.3).
@@ -56,4 +81,7 @@ export const REPORTING_PERMISSIONS = declarePermissions('reporting', [
   REPORTING_MARKETPLACE_REPORT_EXPORT,
   REPORTING_SELLER_GOAL_MANAGE,
   REPORTING_SELLER_REPORT_EXPORT,
+  REPORTING_TAX_REPORT_EXPORT,
+  REPORTING_TAX_REPORT_SELLERS_VIEW,
+  REPORTING_TAX_REPORT_VIEW,
 ]);

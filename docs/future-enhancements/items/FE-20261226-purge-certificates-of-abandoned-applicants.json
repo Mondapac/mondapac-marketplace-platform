@@ -5,7 +5,7 @@
   "desc": "Built: work on a certificate or a request for a missing issuer keeps an application, and the purge deletes the certificates, the requests and their files (docs/design/data/certification.md 10.4).",
   "src": "docs/design/data/sellers.md 10.3 (seller sign-up PR 0.6b)",
   "date": "2026-12-26",
-  "trig": "Before a Market gets a retention period (sellers.applicationRetention)",
+  "trig": "Before a Market switches that clean-up on (sellers.applicationRetention.purge)",
   "prio": "بالا",
   "status": "انجام‌شد"
 }

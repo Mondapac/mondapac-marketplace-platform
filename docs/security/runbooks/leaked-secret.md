@@ -31,7 +31,12 @@ Names only, set as server environment secrets, never in the repository:
 | Throttle key secret (identity sign-in counters), `<confirm env name; not in .env.example>` | Keys of sign-in rate counters | Server secret store; rotating only resets counters |
 | Uber Direct, Zoom2u secrets | `<not in code yet; confirm when those carriers are integrated>` | Provider console |
 | `DOORDASH_DEVELOPER_ID`, `DOORDASH_KEY_ID`, `DOORDASH_SIGNING_SECRET` (per Market, `AU=...`) | Signs the per-request JWT sent to DoorDash Drive | DoorDash developer portal (rotate the key, then update the env) |
-| Database credentials, session and encryption secrets, email and SMS provider keys | `<confirm env names in the deployment config; no host chosen yet>` | Provider or host secret store |
+| Keys saved in the admin panel (Settings > Connections, ADR-0080) | Sealed in the database; a saved key wins over the environment | The page: Leaked, then the provider, then a new key |
+| `GOOGLE_SIGN_IN_CLIENT_SECRET` | Buyer sign-in with Google | Google Cloud, Google Auth Platform, Clients: add a new secret, then delete the old one |
+| `FACEBOOK_SIGN_IN_APP_SECRET` | Buyer sign-in with Facebook | Meta for Developers, the app, App settings, Basic: Reset. Keep the App ID, or every Facebook link breaks |
+| `CONNECTION_KEY_FILE` (pilot), `CONNECTION_KEY_KMS_KEY_ARN` (stacks) | Opens every key saved in the panel | See "A key saved in the admin panel" |
+| Database credentials, session and encryption secrets, SMS provider keys | `<confirm env names in the deployment config; no host chosen yet>` | Provider or host secret store |
+| Amazon SES access key; `MAIL_BLOCK_HMAC_KEY_K1` to `_K3` | Sends the site's email (kept only in Settings > Connections); marks of blocked addresses | [amazon-ses.md](amazon-ses.md): "A leaked access key", "The keys of the marks" |
 
 ## Human steps
 
@@ -43,6 +48,22 @@ Names only, set as server environment secrets, never in the repository:
 6. Check for use of the old secret: provider logs (Stripe dashboard events and API logs), unexpected charges, refunds, payouts, new webhook endpoints, new API keys. Check the audit trail for the same window.
 7. If the secret gave access to customer data, start [customer-data-breach.md](customer-data-breach.md). If it was a Stripe live key, also [payment-fraud.md](payment-fraud.md).
 8. Record the rotation in the incident log (name, time, who). A secret rotation done at a provider is an emergency action: write actor, reason and target in the log; the app writes the audit event only for actions done through it.
+
+## A key saved in the admin panel (ADR-0080)
+
+1. In **Settings > Connections**, open the service, select **Remove key**, then **It leaked**. It goes off on every server
+   within 15 seconds, every stored set is erased, and the environment's value stays ignored. ABN Lookup too: since
+   Connections PR 2 the sellers module reads its key only through the port `CONNECTIONS`. Without the page:
+   `POST settings/admin/connections/<service>/leaked`.
+2. Revoke the key at the provider. Do this also when the page says it is erased: database backups can still hold the
+   sealed set, and a leaked key works outside our site.
+3. Enter the new key. Changing the environment variable alone does nothing while the panel has a row for the service.
+4. Look at the history of the service, the audit rows `settings.connection.changed` and `settings.connection.drafted`, and
+   the notices in the bell. A change that nobody made means an admin account was taken over.
+5. **The wrapping key itself leaked** (the pilot's file, or use of the KMS key by somebody else): revoke every key saved in the
+   panel at its provider, mark each as leaked, replace the wrapping key, restart, then enter new keys. The old sets cannot be
+   opened with the new one. On the pilot, delete `.local/connection-key.txt` first: `scripts/connection-key.mjs` never
+   changes an existing file, it says "Kept the existing key".
 
 ## Verification
 

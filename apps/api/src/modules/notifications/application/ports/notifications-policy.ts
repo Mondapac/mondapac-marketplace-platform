@@ -1,5 +1,4 @@
 import type { MarketContext } from '@mondapac/shared-kernel';
-import type { QuietHours } from '../../domain/marketing-mail-limits';
 
 /** The sender of the Market's mail: from the Market configuration, never from input. */
 export interface MailSender {
@@ -51,12 +50,6 @@ export interface NotificationsPolicy {
     token: string,
   ): { readonly page: string; readonly oneClick: string } | null;
 
-  /**
-   * The hours in which the Market sends no marketing mail, in its own time zone; null when it
-   * configures none: then it sends no marketing mail at all.
-   */
-  marketingQuietHours(market: MarketContext): QuietHours | null;
-
   /** Whether customers can turn marketing notifications on for their devices (off when unset). */
   customerPushEnabled(market: MarketContext): boolean;
 
@@ -65,6 +58,9 @@ export interface NotificationsPolicy {
    * a change of the points program. Null when the Market configures none.
    */
   pointsPage(market: MarketContext): string | null;
+
+  /** The storefront's Terms of use: the link of the mail about a new version. Null when unset. */
+  termsPage(market: MarketContext): string | null;
 
   /** The Market's cart reminder settings; null when it configures none (no reminder). */
   cartReminders(market: MarketContext): CartReminderSettings | null;

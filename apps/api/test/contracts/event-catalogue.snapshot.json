@@ -640,7 +640,7 @@
     "fields": {
       "versionId": "id",
       "sellerId": "id",
-      "setting": "enumOf(payout-days|payout-time|payout-minimum|payout-hold-carrier|payout-hold-seller-click|payout-approval)",
+      "setting": "enumOf(payout-days|payout-time|payout-minimum|payout-hold-carrier|payout-hold-seller-click|payout-approval|commission-rate)",
       "decision": "enumOf(scheduled|cancelled|started)"
     }
   },
@@ -1047,6 +1047,14 @@
     }
   },
   {
+    "type": "identity.seller-access-reapply-allowed.v1",
+    "aggregateType": "seller-access",
+    "fields": {
+      "sellerId": "id",
+      "allowanceId": "id"
+    }
+  },
+  {
     "type": "identity.seller-access-reapplied.v1",
     "aggregateType": "seller-access",
     "fields": {
@@ -1373,6 +1381,14 @@
     }
   },
   {
+    "type": "payments.payout-account-reminder-requested.v1",
+    "aggregateType": "payout-account-reminder",
+    "fields": {
+      "reminderId": "id",
+      "sellerId": "id"
+    }
+  },
+  {
     "type": "pricing.effective-price-changed.v1",
     "aggregateType": "price-series",
     "fields": {
@@ -1500,6 +1516,15 @@
     }
   },
   {
+    "type": "reviews.review-disputed-for-author.v1",
+    "aggregateType": "review-author-dispute",
+    "fields": {
+      "reviewId": "id",
+      "productId": "id",
+      "accountId": "id"
+    }
+  },
+  {
     "type": "reviews.review-update-for-author.v1",
     "aggregateType": "review-author-update",
     "fields": {
@@ -1516,6 +1541,13 @@
     "fields": {
       "sellerId": "id",
       "alert": "enumOf(burst|arrival-problems)"
+    }
+  },
+  {
+    "type": "sellers.area-waiting-requested.v1",
+    "aggregateType": "area-waiting-entry",
+    "fields": {
+      "entryId": "id"
     }
   },
   {
@@ -1595,6 +1627,15 @@
     }
   },
   {
+    "type": "sellers.terms-notice-due.v1",
+    "aggregateType": "seller-terms-request",
+    "fields": {
+      "requestId": "id",
+      "sellerId": "id",
+      "notice": "enumOf(asked|reminder|stopped)"
+    }
+  },
+  {
     "type": "sellers.buying-gate-changed.v1",
     "aggregateType": "seller-buying-gate",
     "fields": {
@@ -1604,6 +1645,13 @@
   {
     "type": "sellers.tax-registration-recorded.v1",
     "aggregateType": "seller-tax-profile",
+    "fields": {
+      "sellerId": "id"
+    }
+  },
+  {
+    "type": "sellers.tax-registration-differs.v1",
+    "aggregateType": "tax-registration-difference",
     "fields": {
       "sellerId": "id"
     }
@@ -1876,6 +1924,13 @@
     }
   },
   {
+    "type": "wallet.credit-settled.v1",
+    "aggregateType": "credit-settlement",
+    "fields": {
+      "settlementId": "id"
+    }
+  },
+  {
     "type": "wallet.limit-changed.v1",
     "aggregateType": "wallet-limit-version",
     "fields": {
@@ -1907,11 +1962,19 @@
     }
   },
   {
+    "type": "settings.connection-changed.v1",
+    "aggregateType": "service-connection",
+    "fields": {
+      "service": "enumOf(google-sign-in|facebook-sign-in|abn-lookup|mapbox-maps|mapbox-search|claude-bedrock|claude-anthropic|mondapac-intelligence|stripe|stripe-webhooks|mondapac-drive|uber-direct|zoom2u|doordash-drive|auspost|amazon-ses)",
+      "action": "enumOf(saved|replaced|restored|removed|leaked|confirmed)"
+    }
+  },
+  {
     "type": "settings.law-rule-risk-decided.v1",
     "aggregateType": "law-rule-version",
     "fields": {
-      "rule": "enumOf(invoice-limits|tax-year|tax-status-evidence|platform-discount-tax)",
-      "decision": "enumOf(scheduled|cancelled)"
+      "rule": "enumOf(invoice-limits|tax-year|tax-status-evidence|seller-applications|area-waiting-list|email-mark|sign-in-records|unverified-accounts|behaviour|diet-reports|platform-discount-tax|commission-tax|was-price|marketing-mail|points-notice|plan-notice|seller-registration-warning|seller-terms-acceptance|buyer-terms-notice)",
+      "decision": "enumOf(scheduled|cancelled|hold-placed|hold-ended|proposed)"
     }
   },
   {

@@ -7,7 +7,7 @@ describe('reverseRefundTax', () => {
   it('answers the unit shares of each line and the cumulative share of each charge', () => {
     expect(
       reverseRefundTax({
-        lines: [{ tax: 100n, quantity: 3, unitsBefore: 0, units: 1 }],
+        lines: [{ tax: 100n, quantity: 3, unitsBefore: 0, units: 1, paid: null }],
         charges: [{ tax: 50n, gross: 550n, before: 0n, after: 275n }],
       }),
     ).toEqual({ ok: true, value: { lines: [34n], charges: [25n] } });
@@ -15,9 +15,11 @@ describe('reverseRefundTax', () => {
 
   it('refuses the whole call on one bad value', () => {
     for (const input of [
-      { lines: [{ tax: 100n, quantity: 3, unitsBefore: 2, units: 2 }], charges: [] },
-      { lines: [{ tax: -1n, quantity: 3, unitsBefore: 0, units: 1 }], charges: [] },
-      { lines: [{ tax: 1n, quantity: 3, unitsBefore: 0, units: 0 }], charges: [] },
+      { lines: [{ tax: 100n, quantity: 3, unitsBefore: 2, units: 2, paid: null }], charges: [] },
+      { lines: [{ tax: -1n, quantity: 3, unitsBefore: 0, units: 1, paid: null }], charges: [] },
+      { lines: [{ tax: 1n, quantity: 3, unitsBefore: 0, units: 0, paid: null }], charges: [] },
+      { lines: [{ tax: 1n, quantity: 3, unitsBefore: 0, units: 1 }], charges: [] },
+      { lines: [{ tax: 2n, quantity: 3, unitsBefore: 0, units: 1, paid: 1n }], charges: [] },
       { lines: [], charges: [{ tax: 50n, gross: 550n, before: 300n, after: 200n }] },
       { lines: [], charges: [{ tax: 50n, gross: 550n, before: 0n, after: 600n }] },
       { lines: [], charges: [{ tax: 600n, gross: 550n, before: 0n, after: 1n }] },

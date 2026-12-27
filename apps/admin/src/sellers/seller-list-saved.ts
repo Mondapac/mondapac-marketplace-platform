@@ -75,6 +75,7 @@ export function queryOf(payload: SavedPayload): Query {
     ...(strings['kind'] === undefined ? {} : { kind: strings['kind'] }),
     ...(payload.filters?.outsideArea === true ? { outsideArea: 'true' } : {}),
     ...(payload.filters?.ownRate === true ? { ownRate: 'true' } : {}),
+    ...(strings['taxCheck'] === undefined ? {} : { taxCheck: strings['taxCheck'] }),
     ...Object.fromEntries(
       MAP_FIELDS.flatMap((field) => {
         const value = strings[field];
@@ -84,7 +85,8 @@ export function queryOf(payload: SavedPayload): Query {
     ...(strings['areaCode'] === undefined ? {} : { areaCode: strings['areaCode'] }),
     ...(strings['activityId'] === undefined ? {} : { activityId: strings['activityId'] }),
   });
-  const sort = SORTS.find((value) => value === payload.sort) ?? DEFAULT_QUERY.sort;
+  const known = SORTS.find((value) => value === payload.sort) ?? DEFAULT_QUERY.sort;
+  const sort = known === 'tax-due' && filters.taxCheck === undefined ? DEFAULT_QUERY.sort : known;
   const direction: Direction =
     payload.direction === 'asc' || payload.direction === 'desc'
       ? payload.direction

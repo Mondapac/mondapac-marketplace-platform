@@ -4,11 +4,13 @@ import type { AccessDenied } from '../../../platform/authz';
 import type { ConfirmSellerSecondFactor } from '../application/use-cases/confirm-seller-second-factor.use-case';
 import type { ContactEmailOf } from '../application/use-cases/contact-email-of.use-case';
 import type { CustomerLanguageOf } from '../application/use-cases/customer-language-of.use-case';
+import type { CustomerNameOf } from '../application/use-cases/customer-name-of.use-case';
 import type { OfferReviewAlertRecipients } from '../application/use-cases/offer-review-alert-recipients.use-case';
 import type { CustomerPushSessions } from '../application/use-cases/customer-push-sessions.use-case';
 import type { OrderAlertSessions } from '../application/use-cases/order-alert-sessions.use-case';
 import type { MailTextAlert } from '../application/use-cases/mail-text-alert.use-case';
 import type { SettledPlatformAdmins } from '../application/use-cases/settled-platform-admins.use-case';
+import type { AdminAccountSettled } from '../application/use-cases/admin-account-settled.use-case';
 import type { SeoIndexingAlertRecipients } from '../application/use-cases/seo-indexing-alert-recipients.use-case';
 import type { OwnAdminEmail } from '../application/use-cases/own-admin-email.use-case';
 import type { OwnOwnerEmail } from '../application/use-cases/own-owner-email.use-case';
@@ -83,9 +85,11 @@ export interface IdentityFacadeUseCases {
   readonly confirmSellerSecondFactor: ConfirmSellerSecondFactor;
   readonly contactEmailOf: ContactEmailOf;
   readonly customerLanguageOf: CustomerLanguageOf;
+  readonly customerNameOf: CustomerNameOf;
   readonly offerReviewAlertRecipients: OfferReviewAlertRecipients;
   readonly seoIndexingAlertRecipients: SeoIndexingAlertRecipients;
   readonly settledPlatformAdmins: SettledPlatformAdmins;
+  readonly adminAccountSettled: AdminAccountSettled;
   readonly mailTextAlert: MailTextAlert;
   readonly orderAlertSessions: OrderAlertSessions;
   readonly customerPushSessions: CustomerPushSessions;
@@ -187,6 +191,13 @@ export class IdentityFacadeImplementation implements IdentityFacade {
     accountId: Id<'Account'>,
   ): Promise<Result<string | null, AccessDenied>> {
     return this.useCases.customerLanguageOf.execute(context, { accountId });
+  }
+
+  customerNameOf(
+    context: CallContext,
+    accountId: Id<'Account'>,
+  ): Promise<Result<string | null, AccessDenied>> {
+    return this.useCases.customerNameOf.execute(context, { accountId });
   }
 
   offerReviewAlertRecipients(
@@ -352,6 +363,10 @@ export class IdentityFacadeImplementation implements IdentityFacade {
     return this.useCases.settledPlatformAdmins.execute(context, {});
   }
 
+  adminAccountSettled(context: CallContext, accountId: Id<'Account'>) {
+    return this.useCases.adminAccountSettled.execute(context, { accountId });
+  }
+
   async endOtherCustomerSessions(
     context: CallContext,
   ): Promise<Result<{ readonly revokedSessions: number }, EndOtherCustomerSessionsFailure>> {
@@ -442,7 +457,7 @@ export class IdentityFacadeImplementation implements IdentityFacade {
     context: CallContext,
     accountId: Id<'Account'>,
     requestId: Id<'AccountDeletionRequest'>,
-  ): Promise<Result<{ readonly code: 'erased' | 'already-erased' }, AccessDenied>> {
+  ): ReturnType<IdentityFacade['eraseCustomerAccount']> {
     const result = await this.useCases.eraseCustomerAccount.execute(context, {
       accountId,
       requestId,

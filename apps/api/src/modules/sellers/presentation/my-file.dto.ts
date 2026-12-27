@@ -1,3 +1,4 @@
+import { REGISTER_NAME_RESULTS } from '../application/use-cases/my-file-confirm-register-name.use-case';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { REVISION_AUTHOR_KINDS, WITHDRAW_CAUSES } from '../domain/revision-kinds';
 import { DRAFT_PARTS } from '../domain/seller-file';
@@ -203,6 +204,20 @@ export class DraftSavedBody {
 /** What the register said, as the seller may see it (brief s5): never a register value. */
 const REGISTER_RESULTS = ['matched', 'not-matched', 'could-not-be-checked'] as const;
 
+/** What the Seller Owner sees of the register: personal data, never cached. */
+export class RegisterNameBody {
+  @ApiProperty({ description: 'The registered name.' })
+  name!: string;
+
+  @ApiProperty({
+    type: String,
+    enum: ['individual', 'organisation'],
+    nullable: true,
+    description: 'A person who trades as themselves, or anything else; null when it did not say.',
+  })
+  entityKind!: 'individual' | 'organisation' | null;
+}
+
 /** The answer of `PUT my-file/identifier`: a draft save and the register result of the number. */
 export class IdentifierSavedBody extends DraftSavedBody {
   @ApiProperty({
@@ -213,9 +228,44 @@ export class IdentifierSavedBody extends DraftSavedBody {
       'What the official register said about the saved number: matched, not-matched (one ' +
       'message for not found and cancelled) or could-not-be-checked (a reviewer will check). ' +
       'Null when the Market has no register lookup, the number was cleared or no current result ' +
-      'exists. Never a register value, never "verified".',
+      'exists. Never "verified".',
   })
   registerResult!: (typeof REGISTER_RESULTS)[number] | null;
+
+  @ApiProperty({
+    type: RegisterNameBody,
+    nullable: true,
+    description:
+      'The registered business of the number, for the question "Is this your business?". Only in a ' +
+      'Market that shows it, when this save asked the register and the number is active. Not stored ' +
+      'until it is confirmed.',
+  })
+  registerName!: RegisterNameBody | null;
+}
+
+/** The body of `POST my-file/register-name/confirm`. It never holds a name. */
+export class ConfirmRegisterNameRequest {
+  @ApiProperty({
+    type: 'integer',
+    minimum: 1,
+    description: 'The version of the file the page shows; another one answers conflict.stale.',
+  })
+  expectedVersion!: number;
+}
+
+/** The answer of `POST my-file/register-name/confirm`: the draft and what came of it. */
+export class RegisterNameConfirmedBody extends DraftSavedBody {
+  @ApiProperty({
+    enum: REGISTER_NAME_RESULTS,
+    description:
+      'confirmed (the name of the register was written), shown (it is not the name that was shown: ' +
+      'ask again with registerName), no-name, not-matched or could-not-be-checked (the seller types ' +
+      'the name).',
+  })
+  result!: (typeof REGISTER_NAME_RESULTS)[number];
+
+  @ApiProperty({ type: RegisterNameBody, nullable: true })
+  registerName!: RegisterNameBody | null;
 }
 
 class ServiceAreaBody {
@@ -270,6 +320,13 @@ class GeneralView {
 
   @ApiProperty({ type: String, nullable: true })
   businessName!: string | null;
+
+  @ApiProperty({
+    description:
+      'The business name was filled in from the official register after the Owner confirmed it. False ' +
+      'again once the name or the number is changed.',
+  })
+  businessNameFromRegister!: boolean;
 
   @ApiProperty({ type: String, nullable: true })
   phone!: string | null;
@@ -573,6 +630,12 @@ class IdentifierDescriptor {
 
   @ApiProperty({ description: 'The most a person may type; the server checks the scheme.' })
   maxLength!: number;
+
+  @ApiProperty({
+    description:
+      'Whether the Market shows the registered name of the number, to be confirmed by the Owner.',
+  })
+  showsRegisteredName!: boolean;
 }
 
 export class FormDescriptorsBody {

@@ -51,6 +51,9 @@ const SALE: SampleSale = {
   buyerPaysMinor: '4250',
   commissionRateBps: 1500,
   commissionMinor: '638',
+  commissionTaxRateBps: null,
+  commissionTaxIncluded: false,
+  commissionTaxMinor: '0',
   sellerReceivesMinor: '3612',
   taxRateEstimated: false,
   approval: null,
@@ -312,12 +315,35 @@ describe('"You receive"', () => {
     fill('Units', '2');
   };
 
+  it('shows the GST on the commission as a line of its own, or inside the commission', async () => {
+    const taxed = { ...SALE, commissionTaxRateBps: 1000, commissionTaxMinor: '64' };
+    answer(ok({}), { ...taxed, sellerReceivesMinor: '3548' });
+    cart();
+    press('Show what I receive');
+    expect(await screen.findByText('Commission (15%)')).toBeTruthy();
+    expect(screen.getByText('GST on commission (10%)')).toBeTruthy();
+    expect(screen.getByText('−$6.38')).toBeTruthy();
+    expect(screen.getByText('−$0.64')).toBeTruthy();
+    cleanup();
+    answer(ok({}), {
+      ...taxed,
+      ...{ commissionTaxIncluded: true, commissionMinor: '580', commissionTaxMinor: '58' },
+    });
+    cart();
+    press('Show what I receive');
+    // The amount beside 15% is what 15% makes.
+    expect(await screen.findByText('Commission (15%, GST included)')).toBeTruthy();
+    expect(screen.getByText('−$6.38')).toBeTruthy();
+    expect(screen.queryByText(/GST on commission/)).toBeNull();
+  });
+
   it('prices a sample with the server, without a name, and saves nothing', async () => {
     answer(ok({}));
     cart();
     press('Show what I receive');
     expect(await screen.findByText('$36.12')).toBeTruthy();
     expect(screen.getByText('Commission (15%)')).toBeTruthy();
+    expect(screen.queryByText(/GST on commission/)).toBeNull();
     expect(sent()).toHaveLength(1);
     expect(sent()[0]).toMatchObject([
       'POST',

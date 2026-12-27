@@ -131,7 +131,7 @@ export class SellerListController {
     summary: 'List sellers as a super list (admin)',
     description:
       'Super list 15. Needs sellers.seller.view. The seven tabs of the seller list (`view`), ' +
-      'with its filters (`kind`, `outsideArea`, `areaCode`, `activityId`, `ownRate`, `q`), a sort (`queue`, the tab\u2019s ' +
+      'with its filters (`kind`, `outsideArea`, `areaCode`, `activityId`, `ownRate`, `taxCheck`, `q`), a sort (`queue`, the tab\u2019s ' +
       'own order, or `name`, with `direction`), page numbers with a total (`paging=pages`, ' +
       'default) or Previous/Next without one (`paging=prev-next`), the tab counts and each ' +
       'row\u2019s actions. The status, the owner name and email, the identity state tabs and ' +
@@ -191,7 +191,8 @@ export class SellerListController {
     summary: 'Export the sellers list as a file (admin)',
     description:
       'Super list 15. Needs sellers.seller.view. `format` is csv (default) or xlsx; `columns` the ' +
-      'optional columns (commission-rate, which needs commission-payouts.settlement.view, and seller-id). The rows are `ids` (comma-separated seller ids, at most ' +
+      'optional columns (commission-rate, which needs commission-payouts.settlement.view, seller-id and ' +
+      'the tax check, blank without sellers.tax-registration.view). The rows are `ids` (comma-separated seller ids, at most ' +
       '200; an id with no seller file in the Market refuses the whole file as file.not-found; no ' +
       'selector or sort beside them) or the selector and sort of the list, at most 10,000 ' +
       '(batch.too-large with the total). Columns: store, slug, status, ' +

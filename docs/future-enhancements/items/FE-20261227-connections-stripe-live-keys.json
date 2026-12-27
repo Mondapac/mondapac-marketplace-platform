@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261227-connections-stripe-live-keys",
+  "area": "admin",
+  "title": "Live Stripe keys on the Connections page",
+  "desc": "The page and the server take test-mode keys only. A live key needs a second admin, a wait of 72 hours and a KMS wrapping key, and the webhook secrets are then high risk too.",
+  "src": "Connections PR 7, ADR-0080 decision 9",
+  "date": "2026-12-27",
+  "trig": "After the penetration test and the tax conditions, before real payments",
+  "prio": "متوسط",
+  "status": "موکول"
+}

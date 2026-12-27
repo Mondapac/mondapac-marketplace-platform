@@ -4,6 +4,7 @@ import {
   intlLocale,
   isLanguageCode,
   MEASURE_BASE_UNITS,
+  minorUnitExponent,
   MEASURE_UNITS,
   measureUnit,
   parseMarketId,
@@ -491,8 +492,11 @@ const identitySchema = z
       account: throttleCounterSchema,
       origin: throttleCounterSchema,
     }),
-    /** Sign-in records are deleted this many days after the attempt (H3: 90). */
-    signInRecordRetentionDays: z.number().int().min(1).max(3650),
+    /**
+     * Sign-in records are deleted this many days after the attempt (H3: 90). This and the two periods
+     * below are the starting values of law rules (ADR-0076), with the limits of the rules.
+     */
+    signInRecordRetentionDays: z.number().int().min(30).max(730),
     /**
      * How long the one-way mark of an erased customer's address is kept, so that the same person
      * gets no second welcome or friend reward (marketing 3.2, R22). It ends at the start of the
@@ -934,7 +938,8 @@ function linkPagesOf(targets: object | undefined): string[] {
  */
 /**
  * `mailLayout.linkOrigins` holds the origin of every page the Market's mails link to (the
- * identity link pages and the notifications pages), so no real mail loses its button.
+ * identity link pages, the notifications pages and the sellers' waiting list), so no real mail loses its
+ * button.
  */
 function checkMailLinkOrigins(
   market: {
@@ -943,6 +948,8 @@ function checkMailLinkOrigins(
       readonly links: { readonly targets: Partial<Record<Population, object>> };
     };
     readonly notifications?: Readonly<Record<string, unknown>> | undefined;
+    readonly sellers?:
+      { readonly areaWaitingList?: Readonly<Record<string, string>> | undefined } | undefined;
     readonly marketing?:
       { readonly campaignEmails?: { readonly linkOrigin: string } | undefined } | undefined;
   },
@@ -968,6 +975,7 @@ function checkMailLinkOrigins(
           : [value],
       )
       .filter((value): value is string => typeof value === 'string' && /^https?:\/\//u.test(value)),
+    ...Object.values(market.sellers?.areaWaitingList ?? {}),
     ...(market.marketing?.campaignEmails === undefined
       ? []
       : [market.marketing.campaignEmails.linkOrigin]),
@@ -1284,6 +1292,11 @@ const registerLookupSchema = z.strictObject({
     .string()
     .max(32)
     .regex(/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/, 'must be a lower-case adapter token such as "abr"'),
+  /**
+   * Whether the register is asked while no admin has set the switch on Settings > Seller sign-up
+   * (Connections PR 2); off when absent. Never read while `adapter` is `none`.
+   */
+  enabled: z.boolean().optional(),
   /** The register's public search page, for the reviewer's manual check (design 7.7). */
   manualLinkTemplate: z
     .string()
@@ -1300,6 +1313,12 @@ const registerLookupSchema = z.strictObject({
   perOriginLimit: z.number().int().min(1).max(10000),
   /** Lookups a whole Market may make per 24 hours (the register's quota). */
   marketDailyBudget: z.number().int().min(1).max(1000000),
+  /**
+   * Whether the Seller Owner is shown the name the register holds and may confirm it (ADR-0071
+   * decision 3.2). Absent means no. True only once someone checked that the register is public and that
+   * its terms allow it; the reviewers' lookup does not depend on it.
+   */
+  showRegisteredName: z.boolean().optional(),
   /** Legal suffixes dropped from business names before they are compared (design 3.4). */
   legalSuffixes: z
     .array(legalSuffixSchema)
@@ -1429,10 +1448,12 @@ const sellersSchema = z
     approvalRequired: z.boolean(),
     /**
      * The largest minimum order a seller may set, in minor units of the Market currency
-     * (sellers design 18 decision 3; cart design 6.4). Required: a Market never defaults it, and
-     * it is checked in the use case, never a database CHECK (the bound depends on the currency).
+     * (sellers design 18 decision 3; cart design 6.4). Required: a Market never defaults it. This is
+     * the starting value: an admin changes it in the panel (Settings, Delivery rules). The maximum here
+     * is the hard limit of `modules/sellers/domain/minimum-order.ts` and of a database CHECK, the same
+     * number of minor units in every Market: look at it again before a Market with another scale opens.
      */
-    minimumOrderMax: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
+    minimumOrderMax: z.number().int().min(1).max(1_000_000),
     /**
      * How many days the evidence files of a tax registration change are kept after the period they
      * prove has ended (ADR-0073 decision 10.4), until the law and tax rule `tax-status-evidence` (ADR-0076)
@@ -1442,17 +1463,25 @@ const sellersSchema = z
     taxEvidenceRetentionDays: z.number().int().min(1827).max(7305).optional(),
     /**
      * How long the application of a seller that was never approved is kept after its last change
-     * (sellers design 8.4; ADR-0071), before `sellers.purge-abandoned-files` deletes it for good.
-     * `unfinishedDays`: never sent, withdrawn, or sent back for changes. `rejectedDays`: finally
-     * rejected. A kind left out is never purged, and so is everything while the section is left out:
-     * the periods are a legal decision (docs/modules/sellers/notes.md). 30 days to 10 years.
+     * (sellers design 8.4; ADR-0071), until the law and tax rule `seller-applications` (ADR-0076) has a
+     * version in force. `unfinishedMonths`: never sent, withdrawn, or sent back for changes.
+     * `rejectedMonths`: finally rejected. 1 to 84, the limits of the rule.
+     * `purge` switches `sellers.purge-abandoned-files` on, which deletes them for good, and with it
+     * drafting before approval (conditions: docs/modules/sellers/notes.md). Left out: no period and neither.
      */
     applicationRetention: z
       .strictObject({
-        unfinishedDays: z.number().int().min(30).max(3653).optional(),
-        rejectedDays: z.number().int().min(30).max(3653).optional(),
+        unfinishedMonths: z.number().int().min(1).max(84),
+        rejectedMonths: z.number().int().min(1).max(84),
+        purge: z.boolean(),
       })
       .optional(),
+    /**
+     * The pages the mails of the waiting list open (seller sign-up journey PR 1.4), on the storefront:
+     * `listPage` confirms an address or takes it off the list (`<page>#<token>`), `signUpPage` is where
+     * a seller signs up. Left out: the Market has no waiting list.
+     */
+    areaWaitingList: z.strictObject({ listPage: pageUrl, signUpPage: pageUrl }).optional(),
     /**
      * Whether an approved seller without a settled tax registration is closed for buying (ADR-0073
      * decision 3.4). LEFT OUT MEANS ON: only an explicit `enforced: false` lets such a seller sell.
@@ -1981,7 +2010,7 @@ const shippingSchema = z.strictObject({
    * (delivery models, package 5). The buyer is never charged more after payment; a difference above
    * this cap is recorded for an admin. Absent: 0, so every difference alerts. AU: 1000 (A$10.00).
    */
-  fleetFallbackAbsorbCapMinor: z.number().int().min(0).max(1_000_000_000).optional(),
+  fleetFallbackAbsorbCapMinor: z.number().int().min(0).max(5_000).optional(),
   /**
    * Minutes without any news from a fleet about an active booking before the admin Fleet board
    * counts it as "No update" (Fulfilment phase 5). Absent: 30.
@@ -1999,6 +2028,8 @@ const shippingSchema = z.strictObject({
     .optional(),
   realTimeCarrier: z
     .strictObject({
+      /** The Market switch; saving the carrier's keys never moves it. */
+      enabled: z.boolean(),
       carrier: z.enum(['mondapac-drive']),
       displayName: z
         .string()
@@ -2030,8 +2061,8 @@ const shippingSchema = z.strictObject({
        * charged at checkout (Hassan, SHP-02/03): a fleet quote outside it is never charged, and that fleet is not offered.
        */
       quoteBounds: z.strictObject({
-        minMinor: z.number().int().min(1).max(1_000_000_000),
-        maxMinor: z.number().int().min(1).max(1_000_000_000),
+        minMinor: z.number().int().min(1).max(5_000),
+        maxMinor: z.number().int().min(1).max(50_000),
       }),
     })
     .refine(
@@ -2076,7 +2107,7 @@ const shippingSchema = z.strictObject({
       limits: z.strictObject({
         maxItemWeightGrams: z.number().int().min(1).max(100_000),
         maxItems: z.number().int().min(1).max(100),
-        maxOrderValueMinor: z.number().int().min(1).max(1_000_000_000),
+        maxOrderValueMinor: z.number().int().min(1).max(100_000),
       }),
       prohibitedClasses: z
         .array(z.string().regex(/^[a-z][a-z0-9-]{0,39}$/u))
@@ -2131,7 +2162,7 @@ const shippingSchema = z.strictObject({
       limits: z.strictObject({
         maxItemWeightGrams: z.number().int().min(1).max(100_000),
         maxItems: z.number().int().min(1).max(100),
-        maxOrderValueMinor: z.number().int().min(1).max(1_000_000_000),
+        maxOrderValueMinor: z.number().int().min(1).max(100_000),
       }),
       prohibitedClasses: z
         .array(z.string().regex(/^[a-z][a-z0-9-]{0,39}$/u))
@@ -2179,7 +2210,7 @@ const shippingSchema = z.strictObject({
       limits: z.strictObject({
         maxItemWeightGrams: z.number().int().min(1).max(100_000),
         maxItems: z.number().int().min(1).max(100),
-        maxOrderValueMinor: z.number().int().min(1).max(1_000_000_000),
+        maxOrderValueMinor: z.number().int().min(1).max(100_000),
       }),
       prohibitedClasses: z
         .array(z.string().regex(/^[a-z][a-z0-9-]{0,39}$/u))
@@ -2231,7 +2262,7 @@ const shippingSchema = z.strictObject({
       limits: z.strictObject({
         maxItemWeightGrams: z.number().int().min(1).max(100_000),
         maxItems: z.number().int().min(1).max(100),
-        maxOrderValueMinor: z.number().int().min(1).max(1_000_000_000),
+        maxOrderValueMinor: z.number().int().min(1).max(500_000),
       }),
       prohibitedClasses: z
         .array(z.string().regex(/^[a-z][a-z0-9-]{0,39}$/u))
@@ -2424,6 +2455,17 @@ const marketSchema = z
          * default 200). A soft limit, like the daily limit of reviews; removing a vote never counts.
          */
         maxHelpfulVotesPerAccountPerDay: z.number().int().min(1).max(1000).default(200),
+        /**
+         * The words that say a product made someone sick, in the languages buyers write (whole words
+         * or phrases, matched like `blockedTerms`). A store's report that this is not true hides
+         * only a review that holds one. None: no review is hidden that way.
+         */
+        illnessTerms: z.array(z.string().trim().min(2).max(64)).max(500).default([]),
+        /**
+         * How many reviews the disputes of one store may hide in 24 hours, so that a store cannot
+         * empty its page in a minute; a dispute beyond it is an ordinary report.
+         */
+        maxDisputedHoldsPerSellerPerDay: z.number().int().min(1).max(100).default(5),
         autoChecks: z.strictObject({
           blockedTerms: z.array(z.string().trim().min(2).max(64)).max(1000),
           repeatedCharRun: z.number().int().min(4).max(100),
@@ -2489,7 +2531,10 @@ const marketSchema = z
     /**
      * Promotions settings (promotions package T1), owned by `promotions`. All values are Market
      * config, never constants; amounts are minor units of the Market's currency. Without this
-     * section promotions are unavailable (fail closed). `lineDiscountCapBps`: the most of one
+     * section promotions are unavailable (fail closed). The limits listed in
+     * `modules/promotions/domain/promotion-limits.ts` are starting values: an admin changes them under
+     * Settings, Promotion rules, and from the first change of one on the file is not read for it. Their
+     * bounds here are the hard limits of that file. `lineDiscountCapBps`: the most of one
      * line's price that all discounts together may take (AU 80 %). `sellerMaxDiscountBps`: the
      * most a seller may give on one promotion (AU 70 %). `platformBudgetStepUpMinor`: a platform
      * budget above this needs a fresh two-step code (AU A$2,000). `freeShippingThresholdMinor`:
@@ -2498,7 +2543,7 @@ const marketSchema = z
      * active fewer days than this, or a discount above this share, needs approval before the
      * promotion goes live (AU 30 days, 50 %). `wasPrice`: a struck-through earlier price is
      * allowed only if the product sold at that price on at least `minDaysAtPrice` of the last
-     * `windowDays` days (AU 28 of 90). `maxActivePromotionsPerSeller`: the most promotions one seller
+     * `windowDays` days (AU 28 of 90); a starting value only (ADR-0076). `maxActivePromotionsPerSeller`: the most promotions one seller
      * may have active or waiting for approval at once (AU 50), which also bounds what a quote reads. What the
      * tax adviser has not answered yet is not here: an admin records the answers in the panel
      * (`tax`, ADR-0073 decision 4). `giftWithPurchase` (absent means off): gifts with
@@ -2537,14 +2582,14 @@ const marketSchema = z
      */
     promotions: z
       .strictObject({
-        lineDiscountCapBps: z.number().int().min(1).max(10000),
-        sellerMaxDiscountBps: z.number().int().min(1).max(10000),
+        lineDiscountCapBps: z.number().int().min(1_000).max(9_000),
+        sellerMaxDiscountBps: z.number().int().min(500).max(9_000),
         platformBudgetStepUpMinor: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
         freeShippingThresholdMinor: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
-        newSellerDays: z.number().int().min(0).max(365),
-        priorApprovalDiscountBps: z.number().int().min(1).max(10000),
+        newSellerDays: z.number().int().min(7).max(365),
+        priorApprovalDiscountBps: z.number().int().min(500).max(9_000),
         wasPrice: z.strictObject({
-          windowDays: z.number().int().min(1).max(365),
+          windowDays: z.number().int().min(30).max(365),
           minDaysAtPrice: z.number().int().min(1).max(365),
         }),
         giftWithPurchase: z.boolean().optional(),
@@ -2577,9 +2622,9 @@ const marketSchema = z
           .optional(),
         referral: z
           .strictObject({
-            maxRewardMinor: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
-            maxRewardedPerReferrer: z.number().int().min(1).max(10000),
-            qualifyWithinDays: z.number().int().min(1).max(365),
+            maxRewardMinor: z.number().int().min(100).max(10_000),
+            maxRewardedPerReferrer: z.number().int().min(1).max(100),
+            qualifyWithinDays: z.number().int().min(1).max(90),
             codeLength: z.number().int().min(8).max(32),
             alphabet: z
               .string()
@@ -2588,8 +2633,8 @@ const marketSchema = z
             costCheck: z
               .strictObject({
                 exampleOrderMinor: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
-                paymentFeeBps: z.number().int().min(0).max(10000),
-                paymentFeeFixedMinor: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+                paymentFeeBps: z.number().int().min(0).max(1_000),
+                paymentFeeFixedMinor: z.number().int().min(0).max(500),
               })
               .optional(),
           })
@@ -2600,9 +2645,9 @@ const marketSchema = z
           .optional(),
         cashback: z
           .strictObject({
-            maxBps: z.number().int().min(1).max(10000),
-            maxCapMinor: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
-            sellerMinBps: z.number().int().min(1).max(10000).optional(),
+            maxBps: z.number().int().min(100).max(3_000),
+            maxCapMinor: z.number().int().min(100).max(20_000),
+            sellerMinBps: z.number().int().min(1).max(1_000).optional(),
           })
           .refine(
             (value) => value.sellerMinBps === undefined || value.sellerMinBps <= value.maxBps,
@@ -2611,8 +2656,8 @@ const marketSchema = z
           .optional(),
         apologyCoupons: z
           .strictObject({
-            perOrderMinor: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
-            monthlyPerStaffMinor: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
+            perOrderMinor: z.number().int().min(1).max(10_000),
+            monthlyPerStaffMinor: z.number().int().min(1).max(100_000),
           })
           .refine(
             (value) => value.monthlyPerStaffMinor >= value.perOrderMinor,
@@ -2621,7 +2666,7 @@ const marketSchema = z
           .optional(),
         giftCoupons: z
           .strictObject({
-            perCustomerMonthlyMinor: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
+            perCustomerMonthlyMinor: z.number().int().min(1).max(10_000),
           })
           .optional(),
         firstOrder: z
@@ -2664,6 +2709,10 @@ const marketSchema = z
      * `corrections` (PR 6.6), in points, given and taken both counted up: what one admin may give or
      * take by hand alone, per buyer and month (AU 2,000) and in all of a month (AU 20,000). More waits
      * for a second admin, up to `maxPoints` in one correction (AU 50,000). Without it nobody corrects.
+     * `shopPoints` (PR 6.8): a shop gives extra points on its own goods and pays for them, at most
+     * `maxPerMajor` for each major unit (AU 5). `startPricePer100Minor`: what it pays for 100 points
+     * until an admin sets a price (AU A$1.00, tax not included). Off or absent, no shop gives any; on,
+     * it still needs the answers of the tax adviser (ADR-0081).
      * Without this section the admin side is unavailable.
      */
     loyalty: z
@@ -2685,6 +2734,13 @@ const marketSchema = z
               buyerMonthPoints <= staffMonthPoints && buyerMonthPoints <= maxPoints,
             'buyerMonthPoints must be at most staffMonthPoints and maxPoints',
           )
+          .optional(),
+        shopPoints: z
+          .strictObject({
+            enabled: z.boolean(),
+            maxPerMajor: z.number().int().min(1).max(100),
+            startPricePer100Minor: z.number().int().min(1).max(10_000),
+          })
           .optional(),
       })
       .optional(),
@@ -2772,9 +2828,9 @@ const marketSchema = z
      * `refundCredit.enabled`: refunds with their tax reversal and credit note (tax step 3); off
      * (false or absent) until the registered tax agent confirms in writing and the owner turns it
      * on, so nothing reaches real money before.
-     * `invoice.enabled`: the order document is a numbered tax invoice (tax step 4); off (false or
-     * absent) it is an order confirmation without a number. Gap-free numbering is not built yet
-     * (AG-11), so switched on the document fails closed.
+     * `invoice.enabled`: each paid seller order gets a numbered invoice (tax 3.1), once the tax
+     * adviser's topic `tax-invoice` is open too. Off (false or absent) none is issued, and an order
+     * that was paid meanwhile never gets one. The order confirmation stays a document of its own.
      * `invoice.limitsMinor`: from which order total, in minor units with tax, a document is needed at
      * all (`required`) and must name the buyer (`buyerDetails`); the Tax settings page shows them.
      * `yearStartMonth`: the month the Market's tax year starts in.
@@ -2782,8 +2838,13 @@ const marketSchema = z
      * is taxed on, by the Market's tax adviser (ADR-0073, addendum of 26 Dec 2026); it applies until the
      * rule `platform-discount-tax` has a version in force. Absent: no rule, and an order with such a
      * discount is not placed.
-     * `sellerThresholdMinor`: the yearly sales at which a seller must register, in minor units of the
-     * Market's currency; where an admin's setting starts from. Absent: the Market has none.
+     * `commissionTaxMethod`: whether the tax on Mondapac's commission is added to it (`on-top`) or inside it
+     * (`included`), by the Market's tax adviser (ADR-0073 decision 7); it applies until the rule
+     * `commission-tax` has a version in force. Absent: no rule, and once Mondapac is registered and the
+     * adviser's answers are confirmed, no order is placed.
+     * `sellerRegistrationWarning`: when a seller who is not registered is told that its sales come near
+     * the limit to register (`thresholdMinor`, in minor units, sales of 12 months without tax). It
+     * applies until the rule `seller-registration-warning` has a version in force. Absent: no seller is told.
      * `adviserLetterRetentionDays`: how many days a letter of the tax adviser is kept after the last
      * answer it proves was replaced or withdrawn (ADR-0073 decision 10.4). Absent: letters are kept.
      */
@@ -2808,7 +2869,15 @@ const marketSchema = z
           .optional(),
         yearStartMonth: z.number().int().min(1).max(12).optional(),
         platformDiscountEffect: z.enum(['does-not-reduce', 'reduces']).optional(),
-        sellerThresholdMinor: z.number().int().min(1).optional(),
+        commissionTaxMethod: z.enum(['on-top', 'included']).optional(),
+        sellerRegistrationWarning: z
+          .strictObject({
+            thresholdMinor: z.number().int().min(1).max(1_000_000_000),
+            warnFromPercent: z.number().int().min(50).max(100),
+            refunds: z.enum(['not-subtracted', 'subtracted']),
+            projectionDays: z.number().int().min(30).max(365),
+          })
+          .optional(),
         adviserLetterRetentionDays: z.number().int().min(365).max(7305).optional(),
       })
       .optional(),
@@ -2851,6 +2920,11 @@ const marketSchema = z
          */
         pointsPage: pageUrl.optional(),
         /**
+         * The storefront's Terms of use, public: the link of the mail about a new version. The rule
+         * `buyer-terms-notice` (ADR-0076) exists only in a Market that has it.
+         */
+        termsPage: pageUrl.optional(),
+        /**
          * Whether a customer chooses the kinds of marketing email in Settings (marketing plan
          * PR 5.1; read by `legal`). Off or absent: one choice for all kinds. Kinds a customer
          * already chose are respected either way.
@@ -2864,7 +2938,8 @@ const marketSchema = z
         /**
          * The daily quiet hours of every marketing mail (marketing plan PR 5.3), `HH:mm` in the
          * Market's time zone; the window may pass midnight. No marketing mail leaves from
-         * `quietFrom` until `quietUntil`. Without this section the Market sends none at all.
+         * `quietFrom` until `quietUntil`. Without this section the Market sends none at all. A
+         * starting value only (ADR-0076).
          */
         marketingMail: z
           .strictObject({ quietFrom: clockTime, quietUntil: clockTime })
@@ -3083,6 +3158,35 @@ const marketSchema = z
         code: 'custom',
         message: `tax.categoryRatesBps names ${code}, which is not in catalog.taxCategories`,
         path: ['tax', 'categoryRatesBps', code],
+      });
+    }
+  })
+  .superRefine((market, context) => {
+    // A discount that the platform pays leaves the whole tax inside a smaller amount (ADR-0073): at the
+    // highest cap the buyer must still pay at least the tax, or checkout refuses the order.
+    if (market.tax === undefined || market.promotions === undefined) return;
+    if (!market.pricesIncludeTax) return;
+    const rate = Math.max(market.tax.defaultRateBps, ...Object.values(market.tax.categoryRatesBps));
+    const cap = market.promotions.lineDiscountCapBps;
+    if (rate * 10000 > (10000 - cap) * (10000 + rate)) {
+      context.addIssue({
+        code: 'custom',
+        message: `promotions.lineDiscountCapBps leaves less of a price than the tax inside it at ${rate} bps`,
+        path: ['promotions', 'lineDiscountCapBps'],
+      });
+    }
+  })
+  .superRefine((market, context) => {
+    // The most points a shop can give cost it at most half of the goods (loyalty `highestPriceFor`).
+    const shops = market.loyalty?.shopPoints;
+    if (shops === undefined) return;
+    const half = (50 * 10 ** minorUnitExponent(market.defaultCurrency)) / shops.maxPerMajor;
+    if (shops.startPricePer100Minor > half) {
+      context.addIssue({
+        code: 'custom',
+        message:
+          'loyalty.shopPoints.startPricePer100Minor costs a shop more than half of its goods',
+        path: ['loyalty', 'shopPoints', 'startPricePer100Minor'],
       });
     }
   })

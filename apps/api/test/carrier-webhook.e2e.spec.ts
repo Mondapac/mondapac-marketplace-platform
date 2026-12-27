@@ -9,8 +9,10 @@ import type { CarrierBookingRepository } from '../src/modules/shipping/applicati
 import { newBooking, type CarrierBooking } from '../src/modules/shipping/domain/carrier-booking';
 import { CARRIER_WEBHOOK_STATUS } from '../src/modules/shipping/presentation/carrier-webhook.controller';
 import { CLOCK } from '../src/platform/clock/clock.module';
+import { CONNECTION_STORE } from '../src/platform/connections/connection-store';
 import { OUTBOX_WRITER } from '../src/platform/events/outbox-writer';
 import { UNIT_OF_WORK } from '../src/platform/unit-of-work/unit-of-work';
+import { MemoryConnectionStore } from './support/memory-connection-store';
 import { FakeUnitOfWork } from './support/pricing-fakes';
 import { createTestApp } from './support/test-app';
 import { TEST_MARKETS } from './support/test-config';
@@ -151,6 +153,8 @@ describe.each(TEST_MARKETS)('Mondapac Drive webhook over HTTP in market %s', (co
       env,
       override: (builder) =>
         builder
+          .overrideProvider(CONNECTION_STORE)
+          .useValue(new MemoryConnectionStore())
           .overrideProvider(CLOCK)
           .useValue(clock)
           .overrideProvider(UNIT_OF_WORK)

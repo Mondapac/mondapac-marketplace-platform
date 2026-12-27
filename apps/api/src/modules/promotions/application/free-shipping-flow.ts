@@ -14,7 +14,7 @@ import { taxAllows } from '../domain/promotion';
 // default) against that seller's goods. They are the same numbers the quote's free-shipping offer
 // uses, and they are given only where the quote would give the discount: promotions on, free
 // delivery switched on, and the
-// platform's money allowed (the tax ruling confirmed; a real order is never a test order). A page
+// platform's money allowed (the topic `platform-free-delivery` open; a real order is never a test order). A page
 // never states or computes them. The checkout quote never runs in test mode (ordering always asks
 // with testMode false), so the test-mode allowance of the quote engine does not apply to a real
 // cart: before the ruling is confirmed the card is hidden, exactly where the quote would give no
@@ -51,7 +51,7 @@ export async function viewFreeShippingThreshold(
   const switched = await activeSettings(deps, context);
   if (!switched.ok) return switched.error.code === 'promotions.disabled' ? ok(null) : switched;
   const settings = switched.value;
-  if (!taxAllows(settings.rules, 'platform-discounts')) return ok(null);
+  if (!taxAllows(settings.rules, 'platform-free-delivery')) return ok(null);
   type Read = {
     readonly mode: FreeDeliverySettings;
     readonly zone: ShippingThresholdRecord | null;

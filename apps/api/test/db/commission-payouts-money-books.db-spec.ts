@@ -88,10 +88,14 @@ describe.each(TEST_MARKETS)('money books in market %s (database)', (code) => {
       amount: bigint,
       recordedAt = T0,
     ): LedgerEntry => {
-      const rated = kind.includes('commission');
+      const points = kind.includes('seller-points');
+      const rated = kind.includes('commission') || kind.endsWith('seller-points-tax');
       const reversal = kind.startsWith('refund') || kind.startsWith('dispute');
       const ofOrder =
-        kind.includes('shipping') || kind.startsWith('dispute') || kind.includes('cashback');
+        points ||
+        kind.includes('shipping') ||
+        kind.startsWith('dispute') ||
+        kind.includes('cashback');
       return {
         id: ids.next<'LedgerEntry'>(),
         sellerId,
@@ -102,7 +106,7 @@ describe.each(TEST_MARKETS)('money books in market %s (database)', (code) => {
         amount: { amount, currency },
         rateBps: rated ? 1000 : null,
         baseAmount: rated ? 100_000n : null,
-        sourceId: reversal || kind === 'cashback-seller' ? ids.next<'Refund'>() : null,
+        sourceId: reversal || points || kind === 'cashback-seller' ? ids.next<'Refund'>() : null,
         occurredAt: T0,
         recordedAt,
       };

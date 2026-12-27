@@ -3,8 +3,8 @@
 Email texts plan PRs 0.1 and 0.3 (25 December 2026), 2.2, 2.3 and 2.4 (26 December 2026). Every mail the platform sends is in one
 registry. Every customer mail that `notifications` sends is cut into typed parts: 19 about orders, cart reminders and
 review requests (0.1), then the five automatic emails and the mail about the points program (0.3). So are the 15 mails
-of `catalog` to sellers (2.3), the nine of `certification` and the five of `sellers` (2.4), and
-the eight of `notifications` to sellers, admins and support (2.2). So are the nine account and sign-in mails of a customer (1.2)
+of `catalog` to sellers (2.3), the nine of `certification` and the eight of `sellers` (2.4; two of them sign-up PR 1.4, one tax PR 1.2), and
+the nine of `notifications` to sellers, admins and support (2.2). So are the nine account and sign-in mails of a customer (1.2)
 and the 23 account mails of sellers, admins and agents (2.1). No text of a mail changed. PR 0.2 added
 the store of edited texts and the port that reads it (ADR-0075). PR 1.1 added the API to edit
 them, PR 1.5 the preview and the test, and PR 1.3 lets the translations follow the edited English. The list of the page is PR 1.6, the editor 1.7, and publishing and the history 1.8. Publishing is off until it is switched on (`mailTexts.editing`).
@@ -13,7 +13,7 @@ Code: `apps/api/src/platform/mail/texts/`.
 
 ## The registry (`mail-registry.ts`)
 
-`MAILS` lists the 92 mails with their id, recipient (`customer`, `seller`, `admin`, `agent`), topic, when they are
+`MAILS` lists the 96 mails with their id, recipient (`customer`, `seller`, `admin`, `agent`), topic, when they are
 sent, family, and their states when one mail says different things (for example the welcome mail
 of a seller with and without approval). Six security mails of admins and the mail that
 says that an email's text changed are `access: 'view-only'`.
@@ -98,7 +98,7 @@ The nine mails of `certification` (PR 2.4) are composed in `certification/applic
 - `{submitWhen}` of `expiry.warning` is an English phrase ("by 2026-12-17", or "now" once that day has come). `{type}` is the code of the type.
 - The reason is the Market's label of the reason code. An approval and an added issuer have no line for one.
 
-The five mails of `sellers` (PR 2.4) are composed in `sellers/application/seller-mails.ts`:
+The eight mails of `sellers` (PR 2.4; `area-waiting-confirm` and `area-open` of seller sign-up PR 1.4; `tax-difference` from tax section PR 1.2) are composed in `sellers/application/seller-mails.ts`:
 
 - `application-receipt` has two states, `first` and `again`, each edited on its own.
 - Locked (`condition`): the subject, the heading and the decision of `changes-requested` and `activity-request.*`, what we have and will do, what a change does while the seller waits, what stays saved, what the
@@ -107,19 +107,29 @@ The five mails of `sellers` (PR 2.4) are composed in `sellers/application/seller
 - `application-receipt` and `changes-requested` have `paragraphs: 'fixed'`: an added one could give a reason or promise an answer time.
   The promise itself is the locked optional part `answer-by`: code fills in the day, and it is left out without a due time.
 - `changes-requested` has no slot but its link: it never says which part needs a change or why (ADR-0071 decision 1.7).
+- `area-waiting-confirm` and `area-open` go to a person without an account. Both have `paragraphs: 'fixed'`, and what we do with
+  the address (one email, then it is deleted; 48 hours) is locked (`condition`): it is what the person agreed to.
+- `tax-difference` (the business register gives another GST answer) has three states: `warns`, `may-close` where the difference closes the store
+  for buying at the date, and `closed` where buyers cannot buy already. All its sentences are locked, and it names neither answer: both are on the seller's page after signing in. The optional part
+  `settle-by` is left out when the day is over.
 - An activity is always shown as a fact, and a reason always as plain paragraphs, one per line. Before, an activity whose name ended in a full stop
   was shown as a sentence, and a reason with words such as "do not share" as a security notice. The plain text is the same.
 
-The eight mails of `notifications` to sellers, admins and support (PR 2.2) are composed in `notifications/application/seller-mails.ts`
-(four) and `admin-mails.ts` (the two alerts, the contact form and the mail about a changed text):
+The mail to a customer whose store credit was settled (`parts/credit-mails.ts`, `credit-settled`) is composed in
+`notifications/application/credit-settled-mail.ts`. The amounts are optional facts: the promotional credit given up, and either the refund
+credit paid back or the refund credit given up. Its last line, "If you did not agree to this…", is the security notice. The amounts are read when the
+mail is made, not from the event.
+
+The nine mails of `notifications` to sellers, admins and support (PR 2.2) are composed in `notifications/application/seller-mails.ts`
+(five) and `admin-mails.ts` (the two alerts, the contact form and the mail about a changed text):
 
 - Locked (`condition`): the dispute mail's subject, heading and what is on hold, that a new order is paid, that buyers can only order what is in
   stock, where the store stands and what follows our review (`seller-no-product-yet`), what we email and how often, why an admin gets an
-  alert, and that support answers a shopper at the address in the mail (a reply to the mail itself reaches nobody). Locked (`safety`): "If you did not expect this change" of `seo-indexing-changed`.
+  alert, that we never ask for bank details by email (`seller-payout-account-reminder`), and that support answers a shopper at the address in the mail (a reply to the mail itself reaches nobody). Locked (`safety`): "If you did not expect this change" of `seo-indexing-changed`.
 - `{headline}` and `{summary}` of the two alerts, `{state}` ("on" or "off") and `{about}` of the contact form ("Refund, order MP-…") are English
   phrases of the code. The editor shows them with their sample.
 - `paragraphs: 'fixed'`: `seller-order-disputed` and `seo-indexing-changed`. A paragraph beside the hold or the warning could undo it.
-- Marked `keep`: the opening of `seller-first-product-live` and `support-message`, and the next step of `seller-no-product-yet`.
+- Marked `keep`: the opening of `seller-first-product-live`, `seller-payout-account-reminder` and `support-message`, and the next step of `seller-no-product-yet`.
 - The message of the contact form is the shopper's own text: locked, a paragraph for each line, and no added paragraph can stand beside it.
 - The layout no longer reads what a person typed (a product name, the name and the message of the contact form). Before, a line
   "Label: link" could become our button, "Label: value" a fact, and what followed a line `--` in a message was cut off, also in the plain
@@ -167,6 +177,12 @@ the nine. A test pins this. The parts are cut fine enough to open a sentence lat
   catalogue: the API does not start when one is missing, has other slots, or puts a code or a reason in a subject. An edited
   text cannot do that either: the subject of a mail with a code is locked and slots are checked.
 - A value that is missing stops the send, as before: such a mail never leaves with `{url}` in it.
+
+## The mail about new Terms of use (`parts/legal-mails.ts`)
+
+`notifications.terms-change` tells a customer that a new version of the Terms of use was published and from which day it
+applies (`docs/modules/legal/buyer-terms.md`). It needs no marketing consent. It is sent only while the rule
+`buyer-terms-notice` says so.
 
 ## The account mails of sellers, admins and agents (`english-parts/account-mails.ts`, 2.1)
 

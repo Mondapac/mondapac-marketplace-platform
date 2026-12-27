@@ -7,6 +7,8 @@ import type {
 } from '../application/ports/seller-acceptance.repository';
 import type { SellerDocument } from '../domain/seller-documents';
 
+const MAX_IDS = 100;
+
 interface Row {
   readonly id: string;
   readonly sellerId: string;
@@ -64,6 +66,25 @@ export class PrismaSellerAcceptanceRepository implements SellerAcceptanceReposit
       where: { marketId: market.marketId, sellerId, document, versionNo },
     });
     return row === null ? null : toRecord(row);
+  }
+
+  async acceptedBy(
+    market: MarketContext,
+    sellerIds: readonly Id<'Seller'>[],
+    document: SellerDocument,
+    versionNo: number,
+  ) {
+    if (sellerIds.length > MAX_IDS) throw new RangeError('seller acceptances: at most 100 ids');
+    const rows = await this.prisma.tx(market).legalSellerAcceptance.findMany({
+      where: {
+        marketId: market.marketId,
+        sellerId: { in: [...sellerIds] },
+        document,
+        versionNo,
+      },
+      select: { sellerId: true },
+    });
+    return new Set(rows.map((row) => row.sellerId as Id<'Seller'>));
   }
 
   async findByIds(

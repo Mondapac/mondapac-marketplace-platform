@@ -1,4 +1,5 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
+import type { StoreBreakHistory } from '../../domain/selling-spans';
 import type { StoreHours } from '../../domain/store-hours';
 import type { ClosedDays } from '../../domain/store-schedule';
 import type { PastPause } from '../../domain/store-pauses';
@@ -89,6 +90,17 @@ export interface StoreHoursRepository {
   ): Promise<readonly PastPause[]>;
 
   /**
+   * What stopped the orders of up to 100 sellers after `from`, ended or still to come: pauses, closed
+   * days, and special days without an opening. A seller without any, or of another Market, is absent;
+   * one with more pauses and closings than a buyer's page may load is `too-many`, for itself alone.
+   */
+  breaksSince(
+    market: MarketContext,
+    sellerIds: readonly Id<'Seller'>[],
+    from: Temporal.Instant,
+  ): Promise<ReadonlyMap<Id<'Seller'>, StoreBreakHistory | 'too-many'>>;
+
+  /**
    * Takes the store's row lock and the next versions of a save of the hours over `expectedVersion`
    * (0: the first save). False when another save came first. What the caller reads afterwards in
    * the unit is what the save is checked against; a refusal rolls the new versions back.
@@ -99,8 +111,17 @@ export interface StoreHoursRepository {
     change: StoreHoursStamp & { readonly expectedVersion: number },
   ): Promise<boolean>;
 
-  /** Puts these hours in the place of all stored ones. Only after {@link claim}, in its unit. */
-  replace(market: MarketContext, sellerId: Id<'Seller'>, hours: StoreHours): Promise<void>;
+  /**
+   * Puts these hours in the place of the stored ones. Special days before `from` are not touched: they
+   * stay as history (`breaksSince`), so `hours` holds none of them. Only after {@link claim}, in its
+   * unit.
+   */
+  replace(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    hours: StoreHours,
+    from: Temporal.PlainDate,
+  ): Promise<void>;
 
   /**
    * Takes the store's row lock for a change of its status and raises `version`; `hoursVersion` and

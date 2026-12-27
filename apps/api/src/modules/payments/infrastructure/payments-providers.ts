@@ -56,6 +56,18 @@ import {
 import { SELLER_NAMES, type SellerNames } from '../application/ports/seller-names';
 import { SELLERS_FACADE, type SellersFacade } from '../../sellers';
 import { SHEET_WRITER, ExceljsSheetWriter, type SheetWriter } from '../../../platform/list-export';
+import { CONNECTIONS, type Connections } from '../../../platform/connections/connections';
+import { stripeKeysFrom } from '../../../platform/stripe/stripe-keys';
+import {
+  PAYOUT_ACCOUNT_REMINDER_STORE,
+  type PayoutAccountReminderStore,
+} from '../application/ports/payout-account-reminder-store';
+import { FOLLOW_UP_LIMITS_PORT, type FollowUpLimits } from '../application/ports/follow-up-limits';
+import { SELLER_STANDING, type SellerStanding } from '../application/ports/seller-standing';
+import { SubjectRateLimits } from '../../../platform/rate-limit/subject-rate-limits';
+import { PrismaPayoutAccountReminderStore } from './prisma-payout-account-reminder-store';
+import { SellersSellerStanding } from './sellers-seller-standing';
+import { SubjectFollowUpLimits } from './subject-follow-up-limits';
 import { ConfigPaymentsPolicy } from './config-payments-policy';
 import { PrismaConnectedAccountListReader } from './prisma-connected-account-list.reader';
 import { SellersSellerNames } from './sellers-seller-names';
@@ -71,7 +83,7 @@ import { StripeDisputeApiReader } from './stripe-dispute-reader';
 import { StripePaymentIntentReader } from './stripe-intent-reader';
 import { StripeMoneyApiReader } from './stripe-money-reader';
 import { StripeTransferApiGateway } from './stripe-transfer-gateway';
-import { StripeWebhookSignature } from './stripe-webhook-signature';
+import { savedSigningSecrets, StripeWebhookSignature } from './stripe-webhook-signature';
 
 /** Binds the ports of payments. Only this layer may reach `PrismaService` and the Stripe secrets. */
 export const paymentsProviders: readonly FactoryProvider[] = [
@@ -88,31 +100,27 @@ export const paymentsProviders: readonly FactoryProvider[] = [
   },
   {
     provide: STRIPE_SIGNATURE,
-    inject: [APP_CONFIG, CLOCK],
-    useFactory: (config: AppConfig, clock: Clock): StripeSignature =>
-      new StripeWebhookSignature(
-        config.stripeWebhookSecrets,
-        clock,
-        config.stripeConnectWebhookSecrets,
-      ),
+    inject: [CONNECTIONS, CLOCK],
+    useFactory: (connections: Connections, clock: Clock): StripeSignature =>
+      new StripeWebhookSignature(savedSigningSecrets(connections), clock),
   },
   {
     provide: STRIPE_INTENT_READER,
-    inject: [APP_CONFIG],
-    useFactory: (config: AppConfig): StripeIntentReader =>
-      new StripePaymentIntentReader(config.stripeSecretKey),
+    inject: [CONNECTIONS],
+    useFactory: (connections: Connections): StripeIntentReader =>
+      new StripePaymentIntentReader(stripeKeysFrom(connections).secretKey),
   },
   {
     provide: STRIPE_MONEY_READER,
-    inject: [APP_CONFIG],
-    useFactory: (config: AppConfig): StripeMoneyReader =>
-      new StripeMoneyApiReader(config.stripeSecretKey),
+    inject: [CONNECTIONS],
+    useFactory: (connections: Connections): StripeMoneyReader =>
+      new StripeMoneyApiReader(stripeKeysFrom(connections).secretKey),
   },
   {
     provide: STRIPE_DISPUTE_READER,
-    inject: [APP_CONFIG],
-    useFactory: (config: AppConfig): StripeDisputeReader =>
-      new StripeDisputeApiReader(config.stripeSecretKey),
+    inject: [CONNECTIONS],
+    useFactory: (connections: Connections): StripeDisputeReader =>
+      new StripeDisputeApiReader(stripeKeysFrom(connections).secretKey),
   },
   {
     provide: DISPUTE_STORE,
@@ -142,20 +150,37 @@ export const paymentsProviders: readonly FactoryProvider[] = [
     useFactory: (sellers: SellersFacade): SellerNames => new SellersSellerNames(sellers),
   },
   {
+    provide: SELLER_STANDING,
+    inject: [SELLERS_FACADE],
+    useFactory: (sellers: SellersFacade): SellerStanding => new SellersSellerStanding(sellers),
+  },
+  {
+    provide: FOLLOW_UP_LIMITS_PORT,
+    inject: [SubjectRateLimits],
+    useFactory: (counters: SubjectRateLimits): FollowUpLimits =>
+      new SubjectFollowUpLimits(counters),
+  },
+  {
+    provide: PAYOUT_ACCOUNT_REMINDER_STORE,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): PayoutAccountReminderStore =>
+      new PrismaPayoutAccountReminderStore(prisma),
+  },
+  {
     provide: SHEET_WRITER,
     useFactory: (): SheetWriter => new ExceljsSheetWriter(),
   },
   {
     provide: CONNECT_GATEWAY,
-    inject: [APP_CONFIG],
-    useFactory: (config: AppConfig): ConnectGateway =>
-      new StripeConnectGateway(config.stripeSecretKey),
+    inject: [CONNECTIONS],
+    useFactory: (connections: Connections): ConnectGateway =>
+      new StripeConnectGateway(stripeKeysFrom(connections).secretKey),
   },
   {
     provide: PAYOUT_ACCOUNT_FINGERPRINTS,
-    inject: [APP_CONFIG],
-    useFactory: (config: AppConfig): PayoutAccountFingerprints =>
-      new StripeConnectGateway(config.stripeSecretKey),
+    inject: [CONNECTIONS],
+    useFactory: (connections: Connections): PayoutAccountFingerprints =>
+      new StripeConnectGateway(stripeKeysFrom(connections).secretKey),
   },
   {
     provide: TRANSFER_STORE,
@@ -170,9 +195,9 @@ export const paymentsProviders: readonly FactoryProvider[] = [
   },
   {
     provide: STRIPE_TRANSFER_GATEWAY,
-    inject: [APP_CONFIG],
-    useFactory: (config: AppConfig): StripeTransferGateway =>
-      new StripeTransferApiGateway(config.stripeSecretKey),
+    inject: [CONNECTIONS],
+    useFactory: (connections: Connections): StripeTransferGateway =>
+      new StripeTransferApiGateway(stripeKeysFrom(connections).secretKey),
   },
   {
     provide: EXTERNAL_ACCOUNT_KEYRING,

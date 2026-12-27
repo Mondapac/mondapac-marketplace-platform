@@ -511,6 +511,14 @@ export class ModerationReviewBody {
       'The English names of the blocked word categories that held the review (with signal profanity).',
   })
   blockedWordCategories!: string[];
+  @ApiProperty({
+    format: 'date-time',
+    nullable: true,
+    type: String,
+    description:
+      'Hidden because the shop disputes an illness it describes: a moderator checks it by then.',
+  })
+  checkDueAt!: string | null;
 }
 
 export class ModerationReportReasonBody {
@@ -575,6 +583,7 @@ export const moderationReviewBody = (view: ModerationReviewView): ModerationRevi
   openReports: view.openReports,
   signalCodes: [...view.signalCodes],
   blockedWordCategories: [...view.blockedWordCategories],
+  checkDueAt: isoOrNull(view.checkDueAt),
 });
 
 export const moderationQueueBody = (page: ModerationQueuePage): ModerationQueueBody => ({

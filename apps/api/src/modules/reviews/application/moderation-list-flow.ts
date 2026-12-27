@@ -207,7 +207,11 @@ const SPEC = {
 interface RowSubject {
   readonly status: ModerationReviewView['status'];
   readonly openReports: number;
+  readonly disputed: boolean;
 }
+
+const actionsOf = (row: RowSubject) =>
+  moderationActionsFor(row.status, row.openReports, row.disputed);
 
 /** The row Actions menu: Open always; each moderation by key and by what the status allows. */
 const ROW_RULES: readonly RowActionRule<RowSubject>[] = [
@@ -215,12 +219,12 @@ const ROW_RULES: readonly RowActionRule<RowSubject>[] = [
   ...(['publish', 'hide', 'restore', 'dismiss-reports'] as const).map((id) => ({
     id,
     permission: REVIEWS_MODERATION_MODERATE.key,
-    when: (row: RowSubject) => moderationActionsFor(row.status, row.openReports).includes(id),
+    when: (row: RowSubject) => actionsOf(row).includes(id),
   })),
   {
     id: 'remove',
     permission: REVIEWS_MODERATION_REMOVE.key,
-    when: (row) => moderationActionsFor(row.status, row.openReports).includes('remove'),
+    when: (row) => actionsOf(row).includes('remove'),
   },
 ];
 
@@ -295,7 +299,11 @@ export async function listModerationRows(
       return {
         ...view,
         actions: rowActions(
-          { status: view.status, openReports: view.openReports },
+          {
+            status: view.status,
+            openReports: view.openReports,
+            disputed: view.checkDueAt !== null,
+          },
           ROW_RULES,
           granted,
         ) as ModerationRowAction[],

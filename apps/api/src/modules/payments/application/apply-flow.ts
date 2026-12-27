@@ -1,22 +1,12 @@
 import { Logger } from '@nestjs/common';
-import { err, money, ok, Temporal } from '@mondapac/shared-kernel';
-import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
+import { money, ok, Temporal } from '@mondapac/shared-kernel';
+import type { CallContext, Result } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
 import type { PaymentFailure } from '../../ordering';
-import { PayoutChangeRecorded } from '../domain/audit';
-import { statusOf } from '../domain/connected-account';
-import {
-  coolingOffAfter,
-  isCoolingOff,
-  isExternalAccountEvent,
-  kindOf,
-  type ChangeKind,
-} from '../domain/payout-change';
-import { decideHmac } from './external-account-check';
-import { alertHmacKeyMissing } from './transfer-alerts';
 import { isDisputeEventType } from '../domain/dispute';
 import { isTransferEventType } from '../domain/transfer';
 import { applyDisputeEvent } from './dispute-flow';
+import { storeAccountRead } from './store-account-read';
 import { applyTransferEvent } from './transfer-events';
 import type { PaymentsDependencies } from './payments-dependencies';
 import {
@@ -110,107 +100,12 @@ async function applyAccountEvent(
         if (row === null || row.sellerId !== sellerId) return ok(false);
       }
       if (row.sellerId !== sellerId) return ok(false);
-      await deps.accounts.applyRead(
-        market,
-        sellerId,
-        snapshot,
-        statusOf(snapshot, row.status),
-        readAt,
-      );
-      let pausedUntil = row.payoutsPausedUntil;
-      // The default external account's keyed hash (package 6c): first stamped, re-stamped under a
-      // newer key, or found different, which is a changed bank account whatever event brought it.
-      const decision = decideHmac(
-        deps.keyring,
-        row.externalAccountHmac,
-        snapshot.defaultExternalAccountId,
-      );
-      const nextHmac =
-        decision.kind === 'stamp' || decision.kind === 'restamp' || decision.kind === 'changed'
-          ? decision.next
-          : undefined;
-      if (decision.kind === 'key-missing' && row.externalAccountHmac !== null) {
-        await alertHmacKeyMissing(deps, context, sellerId);
-      }
-      /** Records one change with its cooling-off and pause (and the new hash) in this unit. */
-      const record = async (kind: ChangeKind): Promise<'recorded' | 'duplicate' | 'conflict'> => {
-        const until = coolingOffAfter(
-          kind,
-          readAt,
-          deps.policy.bankChangeCoolingOffHours(market),
-          row.coolingOffUntil,
-        );
-        const changeId = deps.ids.next<'PayoutChange'>();
-        const change = {
-          id: changeId,
-          kind,
-          detectedAt: readAt,
-          coolingOffUntil: kind === 'initial' ? null : until,
-          sourceEventId: event.eventId,
-          detectedBy: 'webhook' as const,
-          ...(nextHmac === undefined ? {} : { externalAccountHmac: nextHmac }),
-        };
-        const recorded = await deps.accounts.recordChange(
-          market,
-          sellerId,
-          change,
-          row.lastChangeId,
-          until,
-          readAt,
-        );
-        if (recorded === 'recorded') {
-          pausedUntil = until;
-          await deps.audit.record(
-            context,
-            PayoutChangeRecorded.entry(sellerId as Id<'Seller'>, {
-              after: { changeId, kind, coolingOffUntil: change.coolingOffUntil },
-            }),
-          );
-        }
-        return recorded;
-      };
-      let hmacWritten = false;
-      if (isExternalAccountEvent(event.type)) {
-        const kind = kindOf(event.type, {
-          hasEarlierChange: row.lastChangeId !== null,
-          neverEnabled:
-            (row.status === 'not-started' || row.status === 'pending') && !row.payoutsEnabled,
-          externalAccountCount: snapshot.externalAccountCount,
-        });
-        // A different account than the one on record is never the onboarding.
-        const recorded = await record(
-          decision.kind === 'changed' && kind === 'initial' ? 'updated' : kind,
-        );
-        // Another change got in first: nothing is kept, the event is read and applied again.
-        if (recorded === 'conflict') return err({ code: 'conflict' });
-        hmacWritten = recorded === 'recorded';
-      }
-      if (!hmacWritten && nextHmac !== undefined) {
-        if (decision.kind === 'changed') {
-          // A bank account that differs from the one on record, found by a read that no
-          // external-account event reported: the same change, waiting period and pause.
-          if ((await record('updated')) === 'conflict') return err({ code: 'conflict' });
-        } else if (
-          (await deps.accounts.stampExternalAccountHmac(
-            market,
-            sellerId,
-            row.externalAccountHmac,
-            nextHmac,
-            readAt,
-          )) !== 'stamped'
-        ) {
-          return err({ code: 'conflict' });
-        }
-      }
-      // A pause that Stripe does not show (never applied, or the schedule was changed back) is
-      // written again, whatever the applied state is.
-      if (
-        isCoolingOff(pausedUntil, readAt) &&
-        snapshot.payoutScheduleInterval !== null &&
-        snapshot.payoutScheduleInterval !== 'manual'
-      ) {
-        await deps.accounts.markRepause(market, sellerId, readAt);
-      }
+      const kept = await storeAccountRead(deps, context, row, snapshot, readAt, {
+        kind: 'webhook',
+        eventId: event.eventId,
+        type: event.type,
+      });
+      if (!kept.ok) return kept;
       return ok(true);
     },
   );

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261227-commission-gst-seller-notice",
+  "area": "seller",
+  "title": "Tell sellers before GST on commission starts",
+  "desc": "From the first day of Mondapac's recorded GST registration, new orders take GST on the commission, so every seller receives less (16.50 instead of 15.00 on a sale of 100.00 before GST at 15%). Nobody tells them: a changed commission rate sends a mail and a notice 30 days ahead, a recorded registration does not. Send the same mail and notice when the registration is recorded, with the first day, and warn the admin when that day is nearer than the notice period.",
+  "src": "Tax section PR 3.4, 2026-12-27; docs/adr/0073-tax-section-rates-registration-gates-and-own-gst.md",
+  "date": "2026-12-27",
+  "trig": "Before Mondapac's GST registration is recorded with real sellers on the platform.",
+  "prio": "بالا",
+  "status": "موکول"
+}

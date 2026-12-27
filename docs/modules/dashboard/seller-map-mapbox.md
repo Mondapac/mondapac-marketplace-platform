@@ -5,16 +5,19 @@ With one, Mapbox's muted street map lies under the same circles. Nothing else ch
 
 ## The token
 
-`PANEL_MAPBOX_TOKEN` in the panel (`ADMIN_MAPBOX_TOKEN` in `.env.production`). It is sent to the browser, so it is a
+It is saved in the admin panel: **Settings > Connections > Mapbox maps**, "Admin panel token" (ADR-0080), next to the token of the
+buyer site. No restart is needed. Until a token was saved there once, the panel uses `PANEL_MAPBOX_TOKEN`
+(`ADMIN_MAPBOX_TOKEN` in `.env.production`); after that this variable no longer counts, also when the saved token is removed. It is sent to the browser, so it is a
 token of its own (in production never the shop's) and never a secret one: start-up refuses an `sk.` token.
 
 1. Sign in to Mapbox and open the [Access Tokens page](https://console.mapbox.com/account/access-tokens/).
 2. Create a new token. Keep only the public scopes. The account's default token does not do: it takes no URL limit.
 3. Under URL restrictions add the panel's host, for example `admin.example.com`. A host without a protocol also allows
    its subdomains. A local panel is another host: see below.
-4. Put the token in `ADMIN_MAPBOX_TOKEN` and restart the panel.
+4. Save it in Settings > Connections > Mapbox maps. (On a server that cannot keep keys yet: put it in `ADMIN_MAPBOX_TOKEN` and
+   restart the panel.)
 5. In the account settings set a usage alert for map loads. Mapbox has no spending cap, and an alert stops nothing: to
-   stop at once, empty the variable and restart the panel, or delete the token.
+   stop at once, remove the key in Settings > Connections, or delete the token at Mapbox.
 
 ### On a developer's computer and in the pilot
 
@@ -29,8 +32,8 @@ light and dark is another load. Loads count toward the same allowance as the sho
 
 ## A Market whose switch is off has no token
 
-`sellerMap.mapboxEnabled` of the Market keeps the page on the plain map, but the panel's proxy does not read Market
-settings: the page may still _reach_ Mapbox while the token is set. Leave the token empty for a panel whose Market has it off.
+While `sellerMap.mapboxEnabled` of the Market is off, `GET dashboard/admin/seller-map/street-map` answers `off`: the page gets no
+token and its policy does not open. Since 2026-12-27 no empty variable is needed for that.
 
 ## What Mapbox receives (tell the admins)
 
@@ -41,7 +44,8 @@ drawn by our page over the picture.
 ## The security policy of the page
 
 - `connect-src` holds `api.mapbox.com` and `events.mapbox.com` only for the exact page and for the worker file, and only
-  with a valid token (`src/server/seller-map-config.ts`, `src/server/security-headers.ts`). No Mapbox host for script, style or image.
+  with a valid token (`src/server/street-map-source.ts`, `src/server/security-headers.ts`). The proxy asks the API once for each
+  of the two, and hands the page the same answer in an internal header (`x-mp-street-map`), so policy and token always agree. No Mapbox host for script, style or image.
 - The library is Mapbox's CSP build. Its worker is copied from the installed package into `public/vendor/` at every start
   (`scripts/copy-map-worker.mjs`), so an update needs no second step.
 - The policy belongs to the document: every link to and from the page is a full page load. The bell and sign-out ask
@@ -55,5 +59,5 @@ drawn by our page over the picture.
       for this page only.
 - [ ] No `localhost` address is left on the tokens of the released shop and panel.
 - [ ] The admins know what Mapbox receives.
-- [ ] Where a Market's `mapboxEnabled` is off, its panel has no token set (the security policy opens with the token).
+- [ ] The API was released before the panel and the site: they ask it for the tokens, and draw the plain maps while it does not know the question.
 - [x] The council boundaries are in (`FE-20261225-seller-map-council-boundaries`, 2026-12-26).

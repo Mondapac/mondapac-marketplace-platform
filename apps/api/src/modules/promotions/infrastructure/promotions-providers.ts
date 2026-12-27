@@ -23,9 +23,25 @@ import {
   FacadeExclusiveCustomers,
   FacadeCustomerOrderHistory,
 } from './facade-customer-order-history';
+import type { Clock, IdGenerator, MarketContext } from '@mondapac/shared-kernel';
+import { AUDIT_WRITER, type AuditWriter } from '../../../platform/audit/audit-writer';
+import { STEP_UP_CONSUMER, type StepUpProofConsumer } from '../../../platform/authz';
+import { CLOCK } from '../../../platform/clock/clock.module';
+import { limitAdminNames } from '../../../platform/dated-limits';
+import { ID_GENERATOR } from '../../../platform/ids/ids.module';
+import { promotionLimitEntry } from '../application/promotion-limit-audit';
+import {
+  PROMOTION_LIMIT_ADMIN,
+  type PromotionLimitDependencies,
+} from '../application/ports/promotion-limit-admin';
+import { PROMOTIONS_LIMIT_STEP_UPS } from '../contracts/step-up';
+import { PROMOTION_LIMITS, promotionLimitConflict } from '../domain/promotion-limits';
 import { IDENTITY_FACADE, type IdentityFacade } from '../../identity';
 import { PRICING_FACADE, type PricingFacade } from '../../pricing';
 import { SELLERS_FACADE, type SellersFacade } from '../../sellers';
+import { SETTINGS_FACADE, type SettingsFacade } from '../../settings';
+import { WAS_PRICE_RULES, type WasPriceRules } from '../application/ports/was-price-rules';
+import { FacadeWasPriceRules } from './facade-was-price-rules';
 import { STOREFRONT_FACADE, type StorefrontFacade } from '../../storefront';
 import { TAX_FACADE, type TaxFacade } from '../../tax';
 import { WALLET_FACADE, type WalletFacade } from '../../wallet';
@@ -79,12 +95,19 @@ import {
 } from '../application/ports/saved-code.repository';
 import type { CodeTryCounters } from '../contracts/code-tries';
 import { CUSTOMER_ACCOUNTS, type CustomerAccounts } from '../application/ports/customer-accounts';
+import { INVENTORY_FACADE, type InventoryFacade } from '../../inventory';
+import { SETTLED_ADMINS, type SettledAdmins } from '../application/ports/settled-admins';
+import { FacadeSettledAdmins } from './facade-settled-admins';
 import { PRICE_HISTORY, type PriceHistory } from '../application/ports/price-history';
 import {
   PROMOTION_REPOSITORY,
   type PromotionRepository,
 } from '../application/ports/promotion.repository';
 import { PROMOTIONS_POLICY, type PromotionsPolicy } from '../application/ports/promotions-policy';
+import {
+  PROMOTION_APPROVAL_REPOSITORY,
+  type PromotionApprovalRepository,
+} from '../application/ports/promotion-approval.repository';
 import {
   REVIEW_QUEUE_REPOSITORY,
   type ReviewQueueRepository,
@@ -127,6 +150,11 @@ import {
   type AdviserTopicsFacade,
 } from '../../tax/contracts/adviser-topics.contract';
 import { ConfigPromotionsPolicy } from './config-promotions-policy';
+import {
+  promotionLimitOfFile,
+  promotionLimitRepository,
+  StoredPromotionsPolicy,
+} from './stored-promotions-policy';
 import { FacadeWalletCredit } from './facade-wallet-credit';
 import {
   REWARD_HISTORY_READER,
@@ -151,6 +179,7 @@ import { FacadePriceHistory, FacadeSellerActivity } from './facade-seller-price-
 import { PrismaMarketSettingRepository } from './prisma-market-setting.repository';
 import { PrismaOptInRepository } from './prisma-opt-in.repository';
 import { PrismaPromotionRepository } from './prisma-promotion.repository';
+import { PrismaPromotionApprovalRepository } from './prisma-promotion-approval.repository';
 import { PrismaReviewQueueRepository } from './prisma-review-queue.repository';
 import {
   PrismaFirstOrderSettingsRepository,
@@ -224,6 +253,12 @@ export const promotionsProviders: readonly FactoryProvider[] = [
     useFactory: (prisma: PrismaService): OptInRepository => new PrismaOptInRepository(prisma),
   },
   {
+    provide: PROMOTION_APPROVAL_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): PromotionApprovalRepository =>
+      new PrismaPromotionApprovalRepository(prisma),
+  },
+  {
     provide: REVIEW_QUEUE_REPOSITORY,
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): ReviewQueueRepository =>
@@ -254,10 +289,71 @@ export const promotionsProviders: readonly FactoryProvider[] = [
       new PrismaFreeShippingModeRepository(prisma),
   },
   {
+    provide: WAS_PRICE_RULES,
+    inject: [SETTINGS_FACADE],
+    useFactory: (settings: SettingsFacade): WasPriceRules => new FacadeWasPriceRules(settings),
+  },
+  {
     provide: PROMOTIONS_POLICY,
-    inject: [MarketRegistry, ADVISER_TOPICS_FACADE],
-    useFactory: (markets: MarketRegistry, tax: AdviserTopicsFacade): PromotionsPolicy =>
-      new ConfigPromotionsPolicy(markets, tax),
+    inject: [MarketRegistry, ADVISER_TOPICS_FACADE, PrismaService, UNIT_OF_WORK, CLOCK],
+    useFactory: (
+      markets: MarketRegistry,
+      tax: AdviserTopicsFacade,
+      prisma: PrismaService,
+      unitOfWork: UnitOfWork,
+      clock: Clock,
+    ): PromotionsPolicy =>
+      new StoredPromotionsPolicy(
+        new ConfigPromotionsPolicy(markets, tax),
+        markets,
+        promotionLimitRepository(prisma),
+        unitOfWork,
+        clock,
+      ),
+  },
+  {
+    provide: PROMOTION_LIMIT_ADMIN,
+    inject: [
+      MarketRegistry,
+      PrismaService,
+      UNIT_OF_WORK,
+      CLOCK,
+      ID_GENERATOR,
+      STEP_UP_CONSUMER,
+      AUDIT_WRITER,
+      IDENTITY_FACADE,
+    ],
+    useFactory: (
+      markets: MarketRegistry,
+      prisma: PrismaService,
+      unitOfWork: UnitOfWork,
+      clock: Clock,
+      ids: IdGenerator,
+      stepUp: StepUpProofConsumer,
+      audit: AuditWriter,
+      identity: IdentityFacade,
+    ): PromotionLimitDependencies => {
+      const currency = (market: MarketContext) => markets.get(market.marketId).defaultCurrency;
+      return {
+        unitOfWork,
+        clock,
+        ids,
+        stepUp,
+        repository: promotionLimitRepository(prisma),
+        definitions: PROMOTION_LIMITS,
+        fileAmount: (market, setting) => promotionLimitOfFile(markets, market, setting),
+        currency,
+        stepUpActions: PROMOTIONS_LIMIT_STEP_UPS,
+        record: (context, decision) =>
+          audit.record(context, promotionLimitEntry(decision, currency(context.market))),
+        namesOf: limitAdminNames(identity),
+        settledAdmins: async (context) => {
+          const answer = await identity.settledPlatformAdmins(context);
+          return answer.ok ? answer.value : null;
+        },
+        conflictOf: promotionLimitConflict,
+      };
+    },
   },
   {
     provide: BATCH_CODE_REPOSITORY,
@@ -325,6 +421,11 @@ export const promotionsProviders: readonly FactoryProvider[] = [
       new FacadeCustomerAccounts(identity),
   },
   {
+    provide: SETTLED_ADMINS,
+    inject: [IDENTITY_FACADE],
+    useFactory: (identity: IdentityFacade): SettledAdmins => new FacadeSettledAdmins(identity),
+  },
+  {
     provide: REDEMPTION_REPOSITORY,
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): RedemptionRepository =>
@@ -365,9 +466,13 @@ export const promotionsProviders: readonly FactoryProvider[] = [
   },
   {
     provide: PRICE_HISTORY,
-    inject: [PRICING_FACADE, CATALOG_FACADE],
-    useFactory: (pricing: PricingFacade, catalog: CatalogFacade): PriceHistory =>
-      new FacadePriceHistory(pricing, catalog),
+    inject: [PRICING_FACADE, CATALOG_FACADE, INVENTORY_FACADE, SELLERS_FACADE],
+    useFactory: (
+      pricing: PricingFacade,
+      catalog: CatalogFacade,
+      inventory: InventoryFacade,
+      sellers: SellersFacade,
+    ): PriceHistory => new FacadePriceHistory(pricing, catalog, inventory, sellers),
   },
   {
     provide: SELLER_COMMISSION,

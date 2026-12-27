@@ -55,6 +55,7 @@ import { RemoveHelpfulVote } from './use-cases/remove-helpful-vote.use-case';
 import { SubmitProductReview } from './use-cases/submit-product-review.use-case';
 import { ViewProductSummary } from './use-cases/view-product-summary.use-case';
 import { ViewSellerSummary } from './use-cases/view-seller-summary.use-case';
+import { reportReview } from './seller-flow';
 import { submitProductReview } from './write-flow';
 
 // The reviews core in memory on both Market fixtures (AU: 60-day review window, 30-day edit
@@ -870,6 +871,41 @@ describe.each([['AU'], ['ZZ']] as const)('reviews core in market %s', (code) => 
       expect(second.outcome).toBe('resubmitted');
       expect(second.review).toMatchObject({ id: first.review.id, rating: 2, status: 'published' });
       expect(await productSummary(1)).toMatchObject({ count: 1, averageTimes100: 200 });
+    });
+
+    it('keeps a disputed review about illness hidden when its author deletes and rewrites it', async () => {
+      const sick = code === 'AU' ? 'It made me sick' : 'It zzsick me';
+      bought(1);
+      const first = await submitted(1, { body: sick });
+      const { sellerId } = reviews.productReviews.get(first.review.id)!;
+      const shop = testCallContext(
+        market,
+        testAuthenticatedActor(market, {
+          population: 'seller',
+          accountId: id<'Account'>(0xd15),
+          sessionId: id<'Session'>(0xd16),
+          sellerId,
+        }),
+        'reviews-disputing-shop',
+      );
+      expect(
+        await reportReview(deps, shop, {
+          reviewId: first.review.id,
+          reasonCode: 'illness-disputed',
+        }),
+      ).toEqual(ok({ reported: true, hidden: true }));
+      expect((await remove(first.review.id)).ok).toBe(true);
+      clock.set(T0.add(DAY).add({ minutes: 1 }));
+      const second = await submitted(1, { body: sick });
+      expect(second.outcome).toBe('resubmitted');
+      expect(second.review.status).toBe('held');
+      expect(reviews.productReviews.get(first.review.id)!.checkDueAt).toEqual(
+        clock.now().add({ hours: 48 }),
+      );
+      expect(outbox.types.slice(-2)).toEqual([
+        'reviews.review-held.v1',
+        'reviews.review-disputed-for-author.v1',
+      ]);
     });
 
     it('refuses an acting-as session and a non-customer', async () => {

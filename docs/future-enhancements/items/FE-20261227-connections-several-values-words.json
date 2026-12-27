@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261227-connections-several-values-words",
+  "area": "admin",
+  "title": "Finer words for connections with several values",
+  "desc": "Say 'Replace keys' and 'Remove keys' for a service with more than one value, say in the history when the App ID changed, tell a missing key apart from a missing redirect address on the Buyer sign-in page, and show the App ID warning after leaving the field so that it does not flash while someone types the same ID. Say in the Restore dialog too that buyers see the button again when its switch is on. The class text-fg-critical, which has no token, is also in certificates/review/review-forms.tsx and certificates/type-registry/policy-form.tsx.",
+  "src": "Connections PR 3, Reza's review",
+  "date": "2026-12-27",
+  "trig": "When the Connections page is next changed",
+  "prio": "پایین",
+  "status": "موکول"
+}

@@ -198,6 +198,32 @@ export const SellerBuyingGateChanged = defineEvent({
 });
 
 /**
+ * A seller is to be told about a new version of the Seller terms: that it is asked to accept it, that
+ * its days are nearly over, or that its sales have stopped (lawyer's answer 10). Ids only: the handler
+ * reads the request again. The aggregate is the request and its version. Consumer: sellers (the mail).
+ */
+export const SellerTermsNoticeDue = defineEvent({
+  type: 'sellers.terms-notice-due.v1',
+  aggregateType: 'seller-terms-request',
+  payload: {
+    requestId: eventField.id(),
+    sellerId: eventField.id(),
+    notice: eventField.enumOf(['asked', 'reminder', 'stopped'] as const),
+  },
+});
+
+/**
+ * A check of the business register opened a difference with the tax answer of an approved seller
+ * (ADR-0073 decisions 3.3 and 3.8; tax section PR 1.2). The seller id only: neither answer is in it. Its
+ * own aggregate id at version 1. Consumer: `sellers` itself, for the mail to the seller.
+ */
+export const TaxRegistrationDiffers = defineEvent({
+  type: 'sellers.tax-registration-differs.v1',
+  aggregateType: 'tax-registration-difference',
+  payload: { sellerId: eventField.id() },
+});
+
+/**
  * The application of a seller that was never approved was purged (sellers design 8.4; seller sign-up
  * PR 0.6b): the file and everything `sellers` held of it is gone for good. Whoever holds a draft, a
  * price, an acceptance or an account of this seller deletes it now. The seller id only.
@@ -206,6 +232,17 @@ export const SellerFilePurged = defineEvent({
   type: 'sellers.seller-file-purged.v1',
   aggregateType: 'seller-file',
   payload: { sellerId: eventField.id() },
+});
+
+/**
+ * Somebody asked to be told when Mondapac takes sellers at their postcode (seller sign-up journey PR
+ * 1.4). The id of the entry only, never the address or the postcode. Its own handler mails the address
+ * to confirm it.
+ */
+export const AreaWaitingRequested = defineEvent({
+  type: 'sellers.area-waiting-requested.v1',
+  aggregateType: 'area-waiting-entry',
+  payload: { entryId: eventField.id() },
 });
 
 /**
@@ -228,5 +265,8 @@ export const SELLERS_EVENTS: readonly EventDefinition[] = [
   SellerCultureStatusChanged,
   HandledAllergensChangedEvent,
   SellerBuyingGateChanged,
+  SellerTermsNoticeDue,
+  TaxRegistrationDiffers,
   SellerFilePurged,
+  AreaWaitingRequested,
 ];

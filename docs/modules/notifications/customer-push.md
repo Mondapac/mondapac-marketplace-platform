@@ -62,7 +62,7 @@ another tab meanwhile), `notifications.push-device-not-found` (404), `notificati
    device that was signed out, here or from elsewhere, is deleted. A session that only ran out
    counts while identity keeps its record (30 days more), so a customer who never signs in again gets
    nothing after that;
-4. one of the customer's **two marketing messages a week**, shared with marketing mail
+4. one of the customer's **marketing messages in the window** of the rule `marketing-mail`, shared with marketing mail
    ([marketing-mail-limits.md](marketing-mail-limits.md)). All devices together use one. It is given
    back when no device can have got it.
 
@@ -93,6 +93,12 @@ Code in `apps/web/src/push/`; the worker is `apps/web/public/sw.js`. Account > S
   «پیشنهادها و خبرها»، «پیشنهادها، کوپن‌ها و خبرهای ما را روی همین گوشی یا کامپیوتر بگیرید، حتی وقتی سایت بسته
   است. در هفته حداکثر دو پیام تبلیغاتی می‌فرستیم (ایمیل‌ها هم حساب می‌شوند) و شب‌ها پیامی نمی‌آید. هر وقت
   بخواهید همین‌جا خاموشش کنید.»
+- **The numbers in the words** are the rule in force (ADR-0076): `GET notifications/me/push` answers
+  `marketing: { perWindow, windowDays, quiet, timeZone }`, and the card says "We send at most 2 marketing messages in
+  7 days, emails included, and none from 8 pm to 9 am (Brisbane time)". When it is null the card leaves the sentence out.
+  The version stays `phone-1`: the promise is the same, "within the limits shown", and the rule keeps
+  every number with its dates. Customer notifications were off in every Market when this changed. Before they go on:
+  FE-20261226-push-consent-shown-limits.
 - **Turning on** asks the browser's permission in the click, subscribes, then sends the consent. When the
   API refuses, the subscription ends again. The consent goes once, with the session token
   the page held at the press, so it never lands on another customer who signed in here meanwhile.

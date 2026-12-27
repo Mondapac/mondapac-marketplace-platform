@@ -27,6 +27,7 @@ import type { SellerFirstDaysDependencies } from './seller-first-days-flow';
 import { RecordApprovedSeller } from './use-cases/record-approved-seller.use-case';
 import { SendFirstProductLiveMail } from './use-cases/send-first-product-live-mail.use-case';
 import { SendNoProductReminders } from './use-cases/send-no-product-reminders.use-case';
+import { SendPayoutAccountReminderMail } from './use-cases/send-payout-account-reminder-mail.use-case';
 
 // The mails of a seller's first days (seller sign-up PR 3.4) in memory on both Market fixtures: one
 // mail when the first product goes on sale, however many follow or arrive together, and one
@@ -124,6 +125,7 @@ describe.each([['AU'], ['ZZ']] as const)('the first days of a seller in market %
   let sent: MailMessage[];
   let failSend: boolean;
   let selling: Set<string>;
+  let approvedSellers: Set<string>;
   let sellersDown: boolean;
   let withProducts: Set<string>;
   let owners: Map<string, string>;
@@ -150,6 +152,11 @@ describe.each([['AU'], ['ZZ']] as const)('the first days of a seller in market %
       offerId: id<'Offer'>(n),
       sellerId,
     });
+  const remindAccount = (n: number, context: CallContext = system) =>
+    new SendPayoutAccountReminderMail(gate, deps).execute(context, {
+      delivery: delivery('notifications.payout-account-reminder-mail', n),
+      sellerId: SELLER,
+    });
   const remindAfter = (hours: number) => {
     clock.set(APPROVED.add({ hours }));
     return new SendNoProductReminders(gate, deps).execute(system, {});
@@ -161,6 +168,7 @@ describe.each([['AU'], ['ZZ']] as const)('the first days of a seller in market %
     sent = [];
     failSend = false;
     selling = new Set([SELLER, OTHER]);
+    approvedSellers = new Set([SELLER, OTHER]);
     sellersDown = false;
     withProducts = new Set();
     owners = new Map([
@@ -183,7 +191,14 @@ describe.each([['AU'], ['ZZ']] as const)('the first days of a seller in market %
           Promise.resolve(
             sellersDown
               ? err({ code: 'sellers.unavailable' })
-              : ok(new Map(ids.map((seller) => [seller, { eligible: selling.has(seller) }]))),
+              : ok(
+                  new Map(
+                    ids.map((seller) => [
+                      seller,
+                      { eligible: selling.has(seller), approved: approvedSellers.has(seller) },
+                    ]),
+                  ),
+                ),
           ),
       },
       identity: {
@@ -223,6 +238,36 @@ describe.each([['AU'], ['ZZ']] as const)('the first days of a seller in market %
     });
     expect(sent[0]!.text).toContain('Product: Medjool dates, 1 kg');
     expect(sent[0]!.text).toContain(signIn);
+  });
+
+  it('tells the owner that the payout account is not finished, once per request', async () => {
+    // Closed for buying is still owed money: only the approval counts.
+    selling = new Set();
+    expect(await remindAccount(1)).toEqual(ok({ code: 'payout-account-reminder-mail.sent' }));
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ to: 'owner@example.test', family: 'account', marketId: code });
+    expect(sent[0]!.text).toContain(signIn);
+    expect(sent[0]!.text).not.toMatch(/stripe|[$¥]/i);
+    failSend = true;
+    await expect(remindAccount(2)).rejects.toThrow();
+    failSend = false;
+    expect(await remindAccount(2)).toEqual(ok({ code: 'payout-account-reminder-mail.sent' }));
+  });
+
+  it('sends no payout account mail when nobody should get one', async () => {
+    const skipped = (reason: string) =>
+      ok({ code: 'payout-account-reminder-mail.skipped', reason });
+    approvedSellers.delete(SELLER);
+    expect(await remindAccount(1)).toEqual(skipped('seller.not-active'));
+    approvedSellers.add(SELLER);
+    owners.delete(SELLER);
+    expect(await remindAccount(2)).toEqual(skipped('recipient.none'));
+    panelUrl = null;
+    expect(await remindAccount(3)).toEqual(skipped('link.unconfigured'));
+    panelUrl = signIn;
+    sellersDown = true;
+    await expect(remindAccount(4)).rejects.toThrow('sellers.unavailable');
+    expect(sent).toHaveLength(0);
   });
 
   it('sends one mail when two products go live at the same moment', async () => {

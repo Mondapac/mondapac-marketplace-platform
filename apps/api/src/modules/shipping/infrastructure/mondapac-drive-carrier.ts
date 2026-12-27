@@ -113,8 +113,8 @@ function deliveryOf(body: unknown, externalReference: string | null): CarrierBoo
  * with `POST /delivery/deliveries`, idempotent on the merchant and the seller order id as
  * `externalReference` (a repeat answers 200 with the first delivery); cancels with
  * `POST /delivery/deliveries/:id/cancel`. The merchant is the API key's (Drive takes no merchant
- * field). The endpoint comes from the Market's carrier settings, the API key from the Region
- * Stack's secrets.
+ * field). The endpoint comes from the Market's carrier settings, the API key from the
+ * panel or the server's environment.
  */
 export class MondapacDriveCarrier implements CarrierGateway {
   readonly #quotes = new Map<string, { readonly at: number; readonly quote: CarrierQuote }>();
@@ -123,7 +123,6 @@ export class MondapacDriveCarrier implements CarrierGateway {
 
   constructor(
     private readonly policy: ConfigCarrierPolicy,
-    private readonly apiKeys: Readonly<Record<string, string>>,
     private readonly http: DriveHttpClient,
     private readonly clock: Clock,
   ) {}
@@ -239,10 +238,8 @@ export class MondapacDriveCarrier implements CarrierGateway {
   /** The endpoint of the Market, or null when the carrier is off for it. */
   private target(market: MarketContext): { readonly endpoint: DriveEndpoint } | null {
     const settings = this.policy.config(market.marketId);
-    const apiKey = Object.hasOwn(this.apiKeys, market.marketId)
-      ? this.apiKeys[market.marketId]
-      : undefined;
-    if (settings === null || apiKey === undefined) return null;
+    const apiKey = this.policy.apiKey(market.marketId);
+    if (settings === null || apiKey === null) return null;
     return {
       endpoint: {
         baseUrl: settings.baseUrl,

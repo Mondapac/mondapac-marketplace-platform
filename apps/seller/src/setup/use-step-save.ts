@@ -19,6 +19,10 @@ export interface StepPart {
   readonly onSaved: (body: never) => void;
   /** Whether to send it, asked when its turn comes; left out: yes. */
   readonly when?: () => boolean;
+  /** Left out: PUT, as every save of a part. */
+  readonly method?: 'POST';
+  /** Asked with the code of a refusal when the part goes alone: true when the step says it itself. */
+  readonly onRefused?: (code: string) => boolean;
   /** Whether the file has what this part sent: asked when the answer to it was lost on the way. */
   readonly holds: (file: MyFile) => boolean;
 }
@@ -60,6 +64,9 @@ export function useStepSave({
   const [problem, setProblem] = useState<SaveProblem | null>(null);
   // The problems whose input the seller changed since: said once more only by the next save.
   const [edited, setEdited] = useState<ReadonlySet<string>>(new Set());
+  // Only a press of the button moves the focus to what is wrong; a part sent alone never does.
+  const [pressed, setPressed] = useState<SaveProblem | null>(null);
+  const [sendingAlone, setSendingAlone] = useState(false);
   const busy = useRef(false);
   const current = useRef(version);
   const lost = useRef<StepPart | null>(null);
@@ -94,6 +101,58 @@ export function useStepSave({
     return null;
   }
 
+  const send = (part: StepPart) =>
+    callGuarded<{ readonly version?: number }>(
+      part.method ?? 'PUT',
+      part.path,
+      { ...part.body, expectedVersion: current.current },
+      csrfToken,
+    );
+
+  /**
+   * Sends one part while the seller still fills in the step, and answers whether it is saved. What it
+   * says stands on `field`; the focus stays where the seller is, and what was wrong elsewhere stays
+   * said. While something else is on its way it does nothing.
+   */
+  async function saveAlone(part: StepPart, field: string): Promise<boolean> {
+    if (busy.current) return false;
+    busy.current = true;
+    setSendingAlone(true);
+    await catchUp();
+    const result = await send(part);
+    busy.current = false;
+    setSendingAlone(false);
+    if (isStepUpCancelled(result)) return false;
+    const say = (found: SaveProblem | null) => {
+      setProblem((before) => {
+        const others = Object.fromEntries(
+          Object.entries(before?.fields ?? {}).filter(([path]) => path !== field),
+        );
+        const fields = { ...others, ...found?.fields };
+        const form = found === null || found.form?.key === SUMMARY ? before?.form : found.form;
+        return form == null && Object.keys(fields).length === 0
+          ? null
+          : { form: form ?? null, fields };
+      });
+      setEdited((before) => new Set([...before].filter((path) => path !== field)));
+    };
+    if (result.ok) {
+      current.current = result.body.version ?? current.current;
+      lost.current = null;
+      say(null);
+      part.onSaved(result.body as never);
+      router.refresh();
+      return true;
+    }
+    if (result.failure.status === 401) {
+      window.location.assign('/session-ended');
+      return false;
+    }
+    if (answerLost(result.failure.status)) lost.current = part;
+    if (part.onRefused?.(result.failure.code) !== true) say(problemOf(result.failure));
+    return false;
+  }
+
   /**
    * Sends the parts and answers whether the step is saved whole. `blank` are the inputs the step
    * needs and has nothing in, with the text for each.
@@ -106,6 +165,7 @@ export function useStepSave({
     busy.current = true;
     setPending(true);
     setProblem(null);
+    setPressed(null);
     setEdited(new Set());
     let fields: Record<string, string> = { ...blank };
     let form: SaveProblem['form'] = null;
@@ -116,12 +176,7 @@ export function useStepSave({
       // A part that arrived unseen goes again even when its old values are typed back: the file has
       // the ones in between, not the ones the page thinks are saved.
       if (part.path !== arrived && part.when !== undefined && !part.when()) continue;
-      const result = await callGuarded<{ readonly version?: number }>(
-        'PUT',
-        part.path,
-        { ...part.body, expectedVersion: current.current },
-        csrfToken,
-      );
+      const result = await send(part);
       if (isStepUpCancelled(result)) {
         stopped = true;
         break;
@@ -157,7 +212,10 @@ export function useStepSave({
     busy.current = false;
     setPending(false);
     const refused = form !== null || Object.keys(fields).length > 0;
-    if (refused) setProblem({ form, fields });
+    if (refused) {
+      setProblem({ form, fields });
+      setPressed({ form, fields });
+    }
     // What was saved is saved: the page's own data (a withdrawn submission) follows it.
     if (somethingSaved) router.refresh();
     return !refused && !stopped;
@@ -187,11 +245,21 @@ export function useStepSave({
   // What the focus hook watches, which an edit never changes: the invalid fields, or the form-level message when none is.
   const focusKeys = useMemo<Record<string, string>>(
     () =>
-      problem === null
+      pressed === null
         ? {}
-        : { ...problem.fields, ...(problem.form ? { '#form': problem.form.key } : {}) },
-    [problem],
+        : { ...pressed.fields, ...(pressed.form ? { '#form': pressed.form.key } : {}) },
+    [pressed],
   );
 
-  return { pending, problem: shown, save, clear, goOn, focusKeys, leaveDialog };
+  return {
+    pending,
+    problem: shown,
+    save,
+    saveAlone,
+    sendingAlone,
+    clear,
+    goOn,
+    focusKeys,
+    leaveDialog,
+  };
 }

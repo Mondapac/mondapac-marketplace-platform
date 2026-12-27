@@ -53,6 +53,7 @@ const SELLER_COLUMNS = {
   state: true,
   stateChangedAt: true,
   reapplyCount: true,
+  extraReapply: true,
 } as const;
 
 interface SellerRow {
@@ -61,6 +62,7 @@ interface SellerRow {
   readonly state: string;
   readonly stateChangedAt: Date;
   readonly reapplyCount: number;
+  readonly extraReapply: boolean;
 }
 
 interface OwnerRow {
@@ -70,6 +72,9 @@ interface OwnerRow {
   readonly emailVerifiedAt: Date | null;
 }
 
+/** No re-application left, as `SellerAccess.reapplyLimitReached` (R-7). */
+const atLimit = (limit: number) => ({ reapplyCount: { gte: limit }, extraReapply: false });
+
 function recordOf(row: SellerRow, owner: OwnerRow | undefined): SellerAccountRecord {
   return {
     sellerId: row.sellerId as Id<'Seller'>,
@@ -78,6 +83,7 @@ function recordOf(row: SellerRow, owner: OwnerRow | undefined): SellerAccountRec
     state: row.state as SellerAccessStateCode,
     stateChangedAt: toInstant(row.stateChangedAt),
     reapplyCount: row.reapplyCount,
+    extraReapply: row.extraReapply,
     owner:
       owner === undefined
         ? null
@@ -208,11 +214,9 @@ export class PrismaSellerAccountReader implements SellerAccountReader {
         state: query.state,
         ...(query.reapply === null
           ? {}
-          : {
-              reapplyCount: query.reapply.reapplyLimitReached
-                ? { gte: query.reapply.limit }
-                : { lt: query.reapply.limit },
-            }),
+          : query.reapply.reapplyLimitReached
+            ? atLimit(query.reapply.limit)
+            : { NOT: atLimit(query.reapply.limit) }),
         ...(query.before === null ? {} : { sellerId: { lt: query.before } }),
       },
       select: { sellerId: true },
@@ -274,10 +278,18 @@ export class PrismaSellerAccountReader implements SellerAccountReader {
       where: { marketId, sellerId: inBatch },
       _max: { createdAt: true },
     });
+    const allowances = await tx.identityReapplyAllowance.groupBy({
+      by: ['sellerId'],
+      where: { marketId, sellerId: inBatch },
+      _max: { allowedAt: true },
+    });
     const newest = new Map<string, number>();
-    for (const { sellerId, _max } of [...members, ...invitations]) {
-      if (sellerId === null || _max.createdAt === null) continue;
-      newest.set(sellerId, Math.max(newest.get(sellerId) ?? 0, _max.createdAt.getTime()));
+    for (const [sellerId, at] of [
+      ...[...members, ...invitations].map((row) => [row.sellerId, row._max.createdAt] as const),
+      ...allowances.map((row) => [row.sellerId, row._max.allowedAt] as const),
+    ]) {
+      if (sellerId === null || at === null) continue;
+      newest.set(sellerId, Math.max(newest.get(sellerId) ?? 0, at.getTime()));
     }
     return rows.map((row) => ({
       sellerId: row.sellerId as Id<'Seller'>,
@@ -295,7 +307,7 @@ export class PrismaSellerAccountReader implements SellerAccountReader {
         registeredAt: { not: null },
         erasedAt: null,
         state: 'rejected',
-        reapplyCount: { gte: limit },
+        ...atLimit(limit),
       },
     });
   }
