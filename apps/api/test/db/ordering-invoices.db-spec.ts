@@ -248,7 +248,8 @@ describe.each(TEST_MARKETS)('invoices in market %s (database)', (code) => {
       tax: inclusive ? 300n : 495n,
       lines: [{ orderLineId: lineId, position: 1, productName: 'Olive oil', quantity: 3 }],
     });
-    expect(stored!.partiesSealed).not.toMatch(/Noor|Maryam|51/);
+    // Five digits of the number: two can appear by chance in the random sealed text.
+    expect(stored!.partiesSealed).not.toMatch(/Noor|Maryam|51 ?824/);
     await expect(
       inUnit(market, () => deps.cipher.open(market, stored!.id, stored!.partiesSealed)),
     ).resolves.toEqual({
