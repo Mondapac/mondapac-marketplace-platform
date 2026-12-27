@@ -142,6 +142,13 @@ import type { RegisterLookupPolicy } from './application/ports/register-lookup-p
 import { TaxRegistrationRead } from './application/use-cases/tax-registration-read.use-case';
 import { purgeTaxEvidenceJob } from './presentation/jobs/purge-tax-evidence.job';
 import { OwnBuyingStatus } from './application/use-cases/own-buying-status.use-case';
+import { CountTaxChecks } from './application/use-cases/count-tax-checks.use-case';
+import { RecheckRegisters } from './application/use-cases/recheck-registers.use-case';
+import { SendTaxDifferenceMail } from './application/use-cases/send-tax-difference-mail.use-case';
+import { TaxCheckViewProbe } from './application/use-cases/tax-check-view-probe.use-case';
+import { TAX_CHECK_READER } from './application/ports/tax-check.reader';
+import { recheckRegistersJob } from './presentation/jobs/recheck-registers.job';
+import { taxDifferenceMailSubscriptions } from './presentation/subscribers/tax-difference-mail.subscriptions';
 import { SweepBuyingGate } from './application/use-cases/sweep-buying-gate.use-case';
 import { OwnBuyingStatusController } from './presentation/own-buying-status.controller';
 import { sweepBuyingGateJob } from './presentation/jobs/sweep-buying-gate.job';
@@ -531,6 +538,7 @@ const PORT = {
   taxProfiles: TAX_PROFILE_REPOSITORY,
   taxRecords: TAX_REGISTRATION_STORE,
   taxControls: TAX_CONTROLS,
+  taxChecks: TAX_CHECK_READER,
   taxEvidence: TAX_EVIDENCE_REPOSITORY,
   taxEvidenceVault: TAX_EVIDENCE_VAULT,
   taxEvidenceIntake: TAX_EVIDENCE_INTAKE,
@@ -773,6 +781,28 @@ const STORE_PROFILE_READ_PORTS = {
   trail: true,
 } as const;
 
+/** The ports of a question to the business register about a seller's number. */
+const REGISTER_RELOOKUP_PORTS = {
+  unitOfWork: true,
+  files: true,
+  registerChecks: true,
+  registerLookups: true,
+  registerPolicy: true,
+  counters: true,
+  counterKeys: true,
+  taxProfiles: true,
+  revisions: true,
+  taxRecords: true,
+  taxControls: true,
+  addressFormats: true,
+  identifierSchemes: true,
+  cipher: true,
+  audit: true,
+  clock: true,
+  outbox: true,
+  ids: true,
+} as const;
+
 /** The ports of the reviewer's approve and reject (slice 7a-decide). */
 const REVIEW_DECISION_PORTS = {
   unitOfWork: true,
@@ -851,29 +881,39 @@ const REVIEW_DECISION_PORTS = {
     StoreProfileController,
   ],
   providers: [
-    ...[CountSellerApplications, CountUnhealthySellers, CountActivityChangeRequests].map(
-      (type) => ({
-        provide: type,
-        inject: [USE_CASE_GATE, UNIT_OF_WORK, SELLERS_WORK_QUEUE_COUNT_READER],
-        useFactory: (
-          gate: UseCaseGate,
-          unitOfWork: UnitOfWork,
-          counts: SellersWorkQueueCountReader,
-        ) => new type(gate, { unitOfWork, counts }),
-      }),
-    ),
+    ...[
+      CountSellerApplications,
+      CountUnhealthySellers,
+      CountActivityChangeRequests,
+      CountTaxChecks,
+    ].map((type) => ({
+      provide: type,
+      inject: [USE_CASE_GATE, UNIT_OF_WORK, SELLERS_WORK_QUEUE_COUNT_READER],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: UnitOfWork,
+        counts: SellersWorkQueueCountReader,
+      ) => new type(gate, { unitOfWork, counts }),
+    })),
     {
       provide: SELLERS_WORK_QUEUE_FACADE,
-      inject: [CountSellerApplications, CountUnhealthySellers, CountActivityChangeRequests],
+      inject: [
+        CountSellerApplications,
+        CountUnhealthySellers,
+        CountActivityChangeRequests,
+        CountTaxChecks,
+      ],
       useFactory: (
         applications: CountSellerApplications,
         unhealthySellers: CountUnhealthySellers,
         activityChangeRequests: CountActivityChangeRequests,
+        taxChecks: CountTaxChecks,
       ) =>
         new SellersWorkQueueFacadeImplementation(
           applications,
           unhealthySellers,
           activityChangeRequests,
+          taxChecks,
         ),
     },
     PersistenceModule.outboxWriterFor('sellers'),
@@ -1346,43 +1386,11 @@ const REVIEW_DECISION_PORTS = {
       clock: true,
     }),
     // Seller sign-up PR 2.1b: a reviewer asks the register again (design 6.5, 7.7).
-    useCaseProvider(ReviewRegisterRelookup, {
-      unitOfWork: true,
-      files: true,
-      registerChecks: true,
-      registerLookups: true,
-      registerPolicy: true,
-      counters: true,
-      counterKeys: true,
-      taxProfiles: true,
-      revisions: true,
-      taxRecords: true,
-      taxControls: true,
-      addressFormats: true,
-      identifierSchemes: true,
-      cipher: true,
-      audit: true,
-      clock: true,
-    }),
+    useCaseProvider(ReviewRegisterRelookup, REGISTER_RELOOKUP_PORTS),
     // Tax section PR 0.5: the GST card of the admin seller page (ADR-0073 decisions 2.6, 2.7, 3, 10).
-    useCaseProvider(TaxRegistrationCheck, {
-      unitOfWork: true,
-      files: true,
-      registerChecks: true,
-      registerLookups: true,
-      registerPolicy: true,
-      counters: true,
-      counterKeys: true,
-      taxProfiles: true,
-      revisions: true,
-      taxRecords: true,
-      taxControls: true,
-      addressFormats: true,
-      identifierSchemes: true,
-      cipher: true,
-      audit: true,
-      clock: true,
-    }),
+    useCaseProvider(TaxRegistrationCheck, REGISTER_RELOOKUP_PORTS),
+    // Tax section PR 1.2: the same question, asked by the monthly job.
+    useCaseProvider(RecheckRegisters, { ...REGISTER_RELOOKUP_PORTS, taxChecks: true }),
     {
       provide: TaxRegistrationRead,
       inject: [
@@ -1598,6 +1606,11 @@ const REVIEW_DECISION_PORTS = {
       inject: [USE_CASE_GATE],
       useFactory: (gate: UseCaseGate) => new SellerStatusViewProbe(gate),
     },
+    {
+      provide: TaxCheckViewProbe,
+      inject: [USE_CASE_GATE],
+      useFactory: (gate: UseCaseGate) => new TaxCheckViewProbe(gate),
+    },
     ...[SellerListQuery, SellerListExport].map((type): FactoryProvider => ({
       provide: type,
       inject: [
@@ -1610,6 +1623,8 @@ const REVIEW_DECISION_PORTS = {
         PORT.clock,
         PORT.areaNames,
         SellerStatusViewProbe,
+        TaxCheckViewProbe,
+        PORT.taxChecks,
       ],
       useFactory: (
         gate: UseCaseGate,
@@ -1621,6 +1636,8 @@ const REVIEW_DECISION_PORTS = {
         clock: SellerSuperListDependencies['clock'],
         areaNames: SellerSuperListDependencies['areaNames'],
         statusProbe: SellerStatusViewProbe,
+        taxCheckProbe: TaxCheckViewProbe,
+        taxChecks: SellerSuperListDependencies['taxChecks'],
       ) =>
         new type(gate, {
           unitOfWork,
@@ -1631,6 +1648,8 @@ const REVIEW_DECISION_PORTS = {
           clock,
           areaNames,
           statusProbe,
+          taxCheckProbe,
+          taxChecks,
           sheetWriter: new ExceljsSheetWriter(),
         }),
     })),
@@ -1656,6 +1675,8 @@ const REVIEW_DECISION_PORTS = {
         PORT.audit,
         SellerStatusViewProbe,
         BusinessDetailsViewProbe,
+        TaxCheckViewProbe,
+        PORT.taxChecks,
       ],
       useFactory: (
         gate: UseCaseGate,
@@ -1670,6 +1691,8 @@ const REVIEW_DECISION_PORTS = {
         audit: MapSellerListDependencies['audit'],
         statusProbe: SellerStatusViewProbe,
         detailsProbe: BusinessDetailsViewProbe,
+        taxCheckProbe: TaxCheckViewProbe,
+        taxChecks: MapSellerListDependencies['taxChecks'],
       ) =>
         new type(gate, {
           unitOfWork,
@@ -1683,6 +1706,8 @@ const REVIEW_DECISION_PORTS = {
           audit,
           statusProbe,
           detailsProbe,
+          taxCheckProbe,
+          taxChecks,
           sheetWriter: new ExceljsSheetWriter(),
         }),
     })),
@@ -1880,6 +1905,15 @@ const REVIEW_DECISION_PORTS = {
     useCaseProvider(SendChangesRequestedMail, {
       unitOfWork: true,
       files: true,
+      revisions: true,
+      contacts: true,
+      transport: true,
+      mailTexts: true,
+      mailPolicy: true,
+    }),
+    // Tax section PR 1.2: the business register gives another answer than the seller.
+    useCaseProvider(SendTaxDifferenceMail, {
+      ...BUYING_GATE_PORTS,
       revisions: true,
       contacts: true,
       transport: true,
@@ -2500,6 +2534,7 @@ const REVIEW_DECISION_PORTS = {
         PurgeSellerHealth,
         PurgeTaxEvidence,
         SweepBuyingGate,
+        RecheckRegisters,
         SeedSellerCultures,
         SeedServiceAreas,
         FillOperatingPostcodes,
@@ -2514,6 +2549,7 @@ const REVIEW_DECISION_PORTS = {
         purgeHealth: PurgeSellerHealth,
         purgeTaxEvidence: PurgeTaxEvidence,
         sweepBuyingGate: SweepBuyingGate,
+        recheckRegisters: RecheckRegisters,
         seedCultures: SeedSellerCultures,
         seedAreas: SeedServiceAreas,
         fillPostcodes: FillOperatingPostcodes,
@@ -2527,6 +2563,7 @@ const REVIEW_DECISION_PORTS = {
         purgeSellerHealthJob(purgeHealth),
         purgeTaxEvidenceJob(purgeTaxEvidence),
         sweepBuyingGateJob(sweepBuyingGate),
+        recheckRegistersJob(recheckRegisters),
         seedSellerCulturesJob(seedCultures),
         seedServiceAreasJob(seedAreas),
         fillOperatingPostcodesJob(fillPostcodes),
@@ -2543,6 +2580,7 @@ const REVIEW_DECISION_PORTS = {
         SendActivityRequestResultMail,
         SendApplicationReceiptMail,
         SendChangesRequestedMail,
+        SendTaxDifferenceMail,
       ],
       (
         createFile: CreateSellerFile,
@@ -2553,6 +2591,7 @@ const REVIEW_DECISION_PORTS = {
         activityRequestMail: SendActivityRequestResultMail,
         applicationReceiptMail: SendApplicationReceiptMail,
         changesRequestedMail: SendChangesRequestedMail,
+        taxDifferenceMail: SendTaxDifferenceMail,
       ) => [
         ...sellerFileSubscriptions(createFile, afterSubmission, applySignupCultures),
         ...decisionSubscriptions(closeDecision),
@@ -2560,6 +2599,7 @@ const REVIEW_DECISION_PORTS = {
         ...activityRequestMailSubscriptions(activityRequestMail),
         ...applicationReceiptMailSubscriptions(applicationReceiptMail),
         ...changesRequestedMailSubscriptions(changesRequestedMail),
+        ...taxDifferenceMailSubscriptions(taxDifferenceMail),
       ],
     ),
   ],

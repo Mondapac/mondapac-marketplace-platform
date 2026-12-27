@@ -75,6 +75,44 @@ const receipt = (words: {
     },
   );
 
+/** The words of the notice in the seller panel (`buying.warning`), which say the same. */
+const taxDifference = (meanwhile: string): MailTexts =>
+  account(
+    [
+      condition(subject('Please check your GST status')),
+      condition(heading('Please check your GST status')),
+      condition(
+        paragraph(
+          'difference',
+          'What the check found',
+          'The business register shows a different GST status from the one you gave us.',
+        ),
+      ),
+      {
+        ...beside(
+          condition(
+            paragraph(
+              'settle-by',
+              'By when to settle it',
+              'Please settle it by {settleBy}.',
+              kept('settleBy'),
+            ),
+          ),
+        ),
+        optional: true,
+      },
+      condition(paragraph('meanwhile', 'What it means for the store', meanwhile)),
+      condition(
+        nextStep(
+          'Sign in to your seller panel to see how to tell us which status is right. Have a document ready that shows it, for example a letter from the tax office.',
+        ),
+      ),
+      ...signInButton('Open your seller panel'),
+      ...applicationEnd,
+    ],
+    { ...SIGN_IN, settleBy: 'Wednesday 30 December (AEST)' },
+  );
+
 /** "Main activity: Grocery": the names of the Market's own list. */
 const activities: readonly MailPart[] = [
   {
@@ -204,6 +242,14 @@ export const MAIL_PARTS = {
 
 /** The mails that say something else in each of their states, by mail and state id. */
 export const STATE_PARTS = {
+  'sellers.tax-difference': {
+    warns: taxDifference(
+      'Buyers can still buy from your store. The GST on your orders follows the status you gave us. If that status is wrong, the GST is wrong too.',
+    ),
+    'may-close': taxDifference(
+      "If it is not settled in time, buyers can't buy from your store until it is. The GST on your orders follows the status you gave us. If that status is wrong, the GST is wrong too.",
+    ),
+  },
   'sellers.application-receipt': {
     first: receipt({
       subject: 'We have your Mondapac seller application',

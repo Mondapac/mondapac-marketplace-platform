@@ -254,7 +254,7 @@ export async function reserveLookupQuota(
 }
 
 /** Reserves one call of the Market's daily budget; logs the 80% alert when this call reaches it. */
-async function reserveMarketBudget(
+export async function reserveMarketBudget(
   deps: Pick<RegisterLookupDependencies, 'unitOfWork' | 'counters' | 'counterKeys' | 'clock'>,
   context: CallContext,
   settings: ConfiguredLookup,

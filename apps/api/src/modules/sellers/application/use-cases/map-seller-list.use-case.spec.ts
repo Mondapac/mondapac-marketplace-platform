@@ -29,6 +29,8 @@ import {
   type MapSellerListDependencies,
   type MapSellerListInput,
 } from './map-seller-list.use-case';
+import type { TaxCheckReader } from '../ports/tax-check.reader';
+import { TaxCheckViewProbe } from './tax-check-view-probe.use-case';
 import { SellerStatusViewProbe } from './seller-status-view-probe.use-case';
 
 // The Sellers list limited to the sellers the seller map's filters left (seller map PR 4, ADR-0074), on
@@ -98,6 +100,8 @@ describe.each(TEST_MARKET_IDS)('the Sellers list by the seller map in market %s'
       statusProbe: new SellerStatusViewProbe(gate),
       sheetWriter: new ExceljsSheetWriter(),
       detailsProbe: new BusinessDetailsViewProbe(gate),
+      taxCheckProbe: new TaxCheckViewProbe(gate),
+      taxChecks: { openChecks: () => Promise.resolve([]) } as unknown as TaxCheckReader,
       addressFormats: new MarketConfigSellerFormats(markets),
       audit: {
         record: (...args) =>

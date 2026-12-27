@@ -507,6 +507,24 @@ export const MAILS = {
       },
     ],
   }),
+  'sellers.tax-difference': seller({
+    name: 'GST status differs from the register',
+    topic: 'account',
+    sentWhen: 'when a check of the business register shows another GST status than the seller gave',
+    paragraphs: 'fixed',
+    states: [
+      {
+        id: 'warns',
+        sentWhen: 'when buyers can still buy from the store',
+        texts: STORE_STATES['sellers.tax-difference'].warns,
+      },
+      {
+        id: 'may-close',
+        sentWhen: 'when the store closes for buying until it is settled',
+        texts: STORE_STATES['sellers.tax-difference']['may-close'],
+      },
+    ],
+  }),
   'sellers.changes-requested': sellerTyped(STORE_MAILS['sellers.changes-requested'], {
     name: 'Changes needed in the application',
     topic: 'account',

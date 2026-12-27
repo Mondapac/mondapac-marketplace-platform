@@ -23,6 +23,7 @@ import {
   aiAccessEnabledMail,
   applicationReceiptMail,
   changesRequestedMail,
+  taxDifferenceMail,
 } from '../src/modules/sellers/application/seller-mails';
 import { renderMail } from '../src/modules/notifications/application/typed-mail';
 import {
@@ -516,6 +517,21 @@ function sellerNoticeSamples(): Sample[] {
       changesRequestedMail(
         { signInPage: 'https://seller.au.mondapac.test/sign-in' },
         NO_EDITED_TEXTS,
+      ),
+    ),
+    ...[false, true].map((mayClose) =>
+      account(
+        `sellers-tax-difference-${mayClose ? 'may-close' : 'warns'}`,
+        'sellers.tax-difference',
+        taxDifferenceMail(
+          {
+            mayClose,
+            settleBy: 'Sunday 10 January (AEST)',
+            signInPage: 'https://seller.au.mondapac.test/sign-in',
+          },
+          NO_EDITED_TEXTS,
+        ),
+        mayClose ? 'may-close' : 'warns',
       ),
     ),
     account(

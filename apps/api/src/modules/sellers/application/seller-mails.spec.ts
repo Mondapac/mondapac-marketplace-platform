@@ -50,10 +50,13 @@ it('locks decisions, promises, what happens to an application and what AI is giv
     }),
   );
   const end = ['button-note', 'account-line', 'footer'];
+  const difference = ['subject', 'heading', 'difference', 'settle-by', 'meanwhile', 'next-step'];
   expect(Object.fromEntries(locked)).toEqual({
     'sellers.application-receipt first': ['review', 'answer-by', 'while-waiting', ...end],
     'sellers.application-receipt again': ['review', 'answer-by', 'while-waiting', ...end],
     'sellers.changes-requested': ['subject', 'heading', 'decision', 'saved', ...end],
+    'sellers.tax-difference warns': [...difference, ...end],
+    'sellers.tax-difference may-close': [...difference, ...end],
     'sellers.activity-request.approved': [
       'subject',
       'heading',
