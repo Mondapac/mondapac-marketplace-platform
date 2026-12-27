@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261227-account-mail-translations-read-cache",
+  "area": "users",
+  "title": "Read only the mail's own texts for a translated account mail",
+  "desc": "A translated account mail reads every approved text of its language, as the order mails do; a sign-in code has somebody waiting for it. Measure it, then read only the keys of the mail or keep the texts for a few seconds.",
+  "src": "Email texts PR 1.4, security review by Hassan",
+  "date": "2026-12-27",
+  "trig": "When a buyer language is published and sign-in codes in it are slower",
+  "prio": "پایین",
+  "status": "موکول"
+}

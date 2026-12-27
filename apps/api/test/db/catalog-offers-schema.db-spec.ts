@@ -419,7 +419,7 @@ describe.each(TEST_MARKETS)('catalog offers schema in market %s (database integr
     expect(await insertState('offer_history', historyRow(o.id, p, base(other)))).toBe('23503');
   });
 
-  it('keeps the Offer history insert-only: 42501 for the application, 23001 for the owner', async () => {
+  it('keeps the Offer history insert-only, for the application and for the owner', async () => {
     const p = await product();
     const o = await offer(p);
     const row = historyRow(o.id, p);
@@ -428,7 +428,10 @@ describe.each(TEST_MARKETS)('catalog offers schema in market %s (database integr
     expect(
       await sqlState(sql, `UPDATE catalog.offer_history SET market_id = market_id WHERE false`),
     ).toBe('42501');
-    expect(await sqlState(sql, `DELETE FROM catalog.offer_history WHERE false`)).toBe('42501');
+    // The application holds DELETE for the Offers of a purged seller only (data design 10.1).
+    expect(await sqlState(sql, `DELETE FROM catalog.offer_history WHERE id = $1`, [row.id])).toBe(
+      '23001',
+    );
     expect(await sqlState(sql, `TRUNCATE catalog.offer_history CASCADE`)).toBe('42501');
     expect(
       await sqlState(owner, `UPDATE catalog.offer_history SET listed = listed WHERE id = $1`, [

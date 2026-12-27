@@ -7,6 +7,7 @@ import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work'
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { parseEmailAddress } from '../../domain/email-address';
 import { OneTimeLink } from '../../domain/one-time-link';
+import type { PageLanguage } from '../../domain/page-language';
 import type { AccountRepository } from '../ports/account.repository';
 import type { IdentityMarketPolicy } from '../ports/identity-market-policy';
 import type { OneTimeLinkRepository } from '../ports/one-time-link.repository';
@@ -19,6 +20,8 @@ export interface RequestCustomerVerificationInput {
   readonly email: string;
   /** The IPv4 address or the IPv6 /64 of the client (ADR-0037 resolver): the `mail.origin` key. */
   readonly origin: string;
+  /** The language of the page the visitor asks from; null or absent for the Market's. */
+  readonly language?: PageLanguage | null;
 }
 
 /** The one answer for every address (AC 21; identity design 6.7, 8.6 row 1). */
@@ -86,6 +89,7 @@ export class RequestCustomerVerification extends UseCase<
     if (!email.ok) {
       return err({ code: 'validation.failed', fields: [{ path: 'email', code: 'format' }] });
     }
+    const { language = null } = input;
     const accepted = ok({ code: 'verification-resend.accepted' as const });
 
     const now = this.deps.clock.now();
@@ -122,11 +126,12 @@ export class RequestCustomerVerification extends UseCase<
             purpose: 'verify-email',
             now,
             notify: true,
+            language,
           });
           await links.add(market, link);
         } else {
           link = found;
-          link.requestAgain(now, true);
+          link.requestAgain(now, true, language);
           await links.save(market, link);
         }
         await outbox.append(context, link.pendingEvents);

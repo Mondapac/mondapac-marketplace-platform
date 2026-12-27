@@ -365,7 +365,7 @@ describe('approve dialog', () => {
 
   it('has no approve button when the account is not ready, or a single transfer is above the limit', async () => {
     const dialog = await open(detail({ accountReadiness: 'not-ready' }));
-    expect(within(dialog).getByText(/payout account is not ready/)).toBeTruthy();
+    expect(within(dialog).getByText(/seller account is not ready/)).toBeTruthy();
     expect(within(dialog).queryByRole('button', { name: /^Approve/ })).toBeNull();
     cleanup();
     call.mockReset();

@@ -98,7 +98,7 @@ export const SECURITY_RULES: readonly SecurityRule[] = Object.freeze([
     code: 'payout-account-changes-burst',
     kind: 'threshold',
     severity: 's1',
-    title: 'Several seller payout accounts changed within an hour',
+    title: 'Bank details changed on several seller accounts within an hour',
     types: ['payments.payout-change.recorded'],
     groupBy: 'market',
     threshold: 3,

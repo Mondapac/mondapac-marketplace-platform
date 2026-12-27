@@ -37,6 +37,7 @@ import {
 } from '../domain/seller-dispute';
 import type { LedgerEntry } from '../domain/ledger';
 import type { DisputeDependencies } from './dispute-dependencies';
+import type { ProviderMode } from '../domain/provider-mode';
 import { sellerDeadlineRule } from './seller-deadline-rule';
 import { spendStepUp, type StepUpFailure } from './step-up';
 import type { ProviderDispute } from './ports/dispute-source';
@@ -427,6 +428,7 @@ export interface DisputeDetailView {
   /** `MP-7K3D-9QXA`; null when the admin may not see orders or it cannot be read. */
   readonly orderReference: string | null;
   readonly providerDisputeId: string;
+  readonly providerMode: ProviderMode;
   readonly amount: MoneyView;
   readonly status: DisputeCase['status'];
   readonly inquiry: boolean;
@@ -563,6 +565,7 @@ export async function viewDispute(
     orderId: c.orderId,
     orderReference: labels.orders.get(c.orderId) ?? null,
     providerDisputeId: c.providerDisputeId,
+    providerMode: deps.providerMode,
     amount: moneyView(c.amount),
     status: c.status,
     inquiry: c.inquiry,

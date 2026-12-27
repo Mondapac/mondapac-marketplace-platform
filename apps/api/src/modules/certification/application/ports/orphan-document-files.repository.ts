@@ -13,7 +13,7 @@ export interface OrphanDocumentFilesRepository {
   /**
    * Of the given object keys (`certification/<subject id>/<document id>`), the ones that no
    * uploaded-document row of this Market names AND whose subject belongs to this Market: a seller
-   * with a certificate here, or this Market's platform subject. A key of any other subject, even
+   * with a certificate here, a seller whose certificates were purged here, or this Market's platform subject. A key of any other subject, even
    * one of another Market that shares the store, is never returned.
    */
   unreferencedObjectKeys(

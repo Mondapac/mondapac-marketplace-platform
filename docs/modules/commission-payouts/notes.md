@@ -181,6 +181,19 @@ Design: `docs/design/domain/commission-payouts.md` 4.15. Code: `application/payo
 - Before live payouts open: `FE-20261227-funding-notice-names-above-limit`, and the expiry of an approval
   (accounting 1.6) must hold for a permitted transfer that waits.
 
+## Late transfers and the journal of payout money (accounting 1.2, 2026-12-27)
+
+Rules: docs/design/domain/commission-payouts.md 4.11a; table: docs/design/data/commission-payouts.md 3.3a.
+
+- **Release:** run the migration while no payout run is due (it holds payout writes; 34.6 s for 500,000 payouts), then
+  every API and worker node, then the admin panel. The panel reads `lateTransfer`, which an older API does not send.
+- **Gates before live payouts to sellers:** every node on this version; a posted way to pay out a seller's credit;
+  the nightly check of accounting 1.3; dead-lettered `payments.transfer-changed.v1` events replayed, never dropped; the
+  account change asked about again before a late transfer is netted.
+- **Alerts:** `transfer-after-abandon` (a late transfer was posted) and `seller-owed` (payouts kept back more than the
+  seller owes). They name the seller, not the payout: FE-20261227-payout-alert-names-payout.
+- A hold for a changed payout account is released by an admin on the seller's payouts, like any other hold.
+
 ## Review in System requests (Admin Inbox, area money)
 
 A seller's own commission rate and payout terms still change at once; where the Market reviews
@@ -410,15 +423,15 @@ added, `dispute_cases (market_id, order_id)`: the seller filter, the store searc
 of the Disputes list use it. The numbers, the indexes not added and the size at which to measure again:
 docs/design/data/commission-payouts.md 6.3.
 
-## Late transfers and the journal of payout money (accounting 1.2, 2026-12-27)
+## Links and menu counters of the accounting pages (accounting PR 0.3, 2026-12-27)
 
-Rules: docs/design/domain/commission-payouts.md 4.11a; table: docs/design/data/commission-payouts.md 3.3a.
-
-- **Release:** run the migration while no payout run is due (it holds payout writes; 34.6 s for 500,000 payouts), then
-  every API and worker node, then the admin panel. The panel reads `lateTransfer`, which an older API does not send.
-- **Gates before live payouts to sellers:** every node on this version; a posted way to pay out a seller's credit;
-  the nightly check of accounting 1.3; dead-lettered `payments.transfer-changed.v1` events replayed, never dropped; the
-  account change asked about again before a late transfer is netted.
-- **Alerts:** `transfer-after-abandon` (a late transfer was posted) and `seller-owed` (payouts kept back more than the
-  seller owes). They name the seller, not the payout: FE-20261227-payout-alert-names-payout.
-- A hold for a changed payout account is released by an admin on the seller's payouts, like any other hold.
+- **Stripe Dashboard link of a case.** `GET commission-payouts/admin/disputes/:id` answers `providerMode` (`test` or
+  `live`), from the platform's Stripe key (`PROVIDER_MODE`, the same rule as the payout prerequisites). The panel builds
+  the link from it and never guesses. The key itself is never answered. Whoever moves the key out of the environment
+  binds `PROVIDER_MODE` and the payout prerequisites to the new place together.
+- **Menu counters** of Payouts, Disputes and Store credit come from the work queue's one read (dashboard notes).
+- **Links open what they count:** `/disputes?view=needs-response&due=next-24-hours` and
+  `/payout-accounts?status=restricted`. `due` takes the values of the panel's Evidence due filter.
+- **One name:** the panel calls the page and the thing "Seller accounts" and "Seller account". The seller panel keeps
+  "Payout account": there it is the seller's own.
+- **Release:** API before the admin panel; without the field the panel opens the test Dashboard, as before.

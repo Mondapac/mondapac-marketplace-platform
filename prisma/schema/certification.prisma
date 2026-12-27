@@ -889,7 +889,8 @@ model CertificationDocumentIndex {
 /// request text only, encrypted under the seller's subject key (label
 /// certification.issuer-request.typed-name, D 10.1) and immutable (not in the UPDATE grant). There
 /// is no column or foreign key from `issuers` to a request: the text has no path into the registry
-/// or a submission (AC 11). Never deleted. The open-queue and per-seller partial indexes are in the
+/// or a submission (AC 11). Deleted only with the application of a seller that was never approved
+/// (`purged_sellers`). The open-queue and per-seller partial indexes are in the
 /// migration (invisible to Prisma).
 model CertificationIssuerRequest {
   id                  String                               @id @db.Uuid
@@ -917,6 +918,8 @@ model CertificationIssuerRequest {
   @@unique([marketId, id])
   /// The target of the document link's foreign key: the link names the seller and the type.
   @@unique([marketId, id, typeId, sellerId], map: "issuer_requests_market_id_id_type_id_seller_id_key")
+  /// The purge of abandoned applications: every request of a seller, answered ones too.
+  @@index([marketId, sellerId])
   @@map("issuer_requests")
   @@schema("certification")
 }
@@ -1361,5 +1364,21 @@ model CertificationProductCertificationHistory {
   @@unique([marketId, id])
   @@index([marketId, productCertificationId, occurredAt])
   @@map("product_certification_history")
+  @@schema("certification")
+}
+
+/// A seller whose application was purged before it was ever approved (sellers design 8.4; seller
+/// sign-up). The only thing that lets the submissions, the rows of a review and the issuer requests be
+/// deleted, and only those of this seller. Insert-only; the guard refuses a seller with a certificate
+/// that was ever approved. The CHECKs, the triggers and the grants are hand-written.
+model CertificationPurgedSeller {
+  sellerId     String   @id @map("seller_id") @db.Uuid
+  marketId     String   @map("market_id") @db.VarChar(8)
+  tenantId     String   @map("tenant_id")
+  purgedAt     DateTime @map("purged_at") @db.Timestamptz(6)
+  /// sellers' event id, for tracing.
+  causeEventId String   @map("cause_event_id") @db.Uuid
+
+  @@map("purged_sellers")
   @@schema("certification")
 }
