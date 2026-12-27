@@ -35,12 +35,14 @@ vi.mock('../../../src/server/bff.ts', () => ({ panelHostFor: () => ({ marketId: 
 vi.mock('../../../src/disputes/disputes-list.tsx', () => ({
   DisputesList: (props: {
     readonly initialView: string;
+    readonly initialDue: string | null;
     readonly sellerId: string | null;
     readonly paging: string;
     readonly marketId: string;
   }) => (
     <p
       data-view={props.initialView}
+      data-due={props.initialDue ?? 'none'}
       data-seller={props.sellerId ?? ''}
       data-paging={props.paging}
       data-market={props.marketId}
@@ -83,8 +85,8 @@ const session = (permissionKeys: string[]): AdminSession => ({
   csrfToken: 'c',
 });
 const SELLER = '0190a000-0000-7000-8000-0000000000c1';
-const search = (view?: string, sellerId?: string) => ({
-  searchParams: Promise.resolve({ view, sellerId }),
+const search = (view?: string, sellerId?: string, due?: string) => ({
+  searchParams: Promise.resolve({ view, sellerId, due }),
 });
 const list = () => document.querySelector('[data-view]');
 const params = (disputeId = ID) => ({ params: Promise.resolve({ disputeId }) });
@@ -133,6 +135,14 @@ describe('disputes list page', () => {
     expect(list()?.getAttribute('data-view')).toBe('needs-response');
     expect(list()?.getAttribute('data-paging')).toBe('pages');
     expect(list()?.getAttribute('data-market')).toBe('AU');
+  });
+
+  it('opens the deadline of the link, and leaves out an unknown one', async () => {
+    render(await DisputesPageRoute(search('needs-response', undefined, 'next-24-hours')));
+    expect(list()?.getAttribute('data-due')).toBe('next-24-hours');
+    cleanup();
+    render(await DisputesPageRoute(search('needs-response', undefined, 'soon')));
+    expect(list()?.getAttribute('data-due')).toBe('none');
   });
 
   it('opens the view of the link, and an unknown one as Needs response', async () => {

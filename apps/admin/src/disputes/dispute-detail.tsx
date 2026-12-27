@@ -29,10 +29,10 @@ import { OwnerNotesCard } from './owner-notes-card.tsx';
 import { useReasonText } from './use-reason-text.ts';
 import {
   REASON_CODES,
-  STRIPE_DASHBOARD_DISPUTES,
   type DisputeDetail,
   type DisputeMoney,
   type DisputeSellerOrder,
+  stripeDisputeHref,
 } from './types.ts';
 
 const TIMELINE_KINDS = [
@@ -150,7 +150,7 @@ export function DisputeDetailView({
       value: (
         <a
           className="font-medium text-link underline"
-          href={`${STRIPE_DASHBOARD_DISPUTES}${encodeURIComponent(detail.providerDisputeId)}`}
+          href={stripeDisputeHref(detail)}
           target="_blank"
           rel="noopener noreferrer"
         >

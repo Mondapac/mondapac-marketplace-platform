@@ -7,6 +7,8 @@ import { Test } from '@nestjs/testing';
 import type { EventDescription } from '@mondapac/shared-kernel';
 import pino from 'pino';
 import { AppModule } from '../../src/app.module';
+import { PAGE_LANGUAGES } from '../../src/modules/identity/domain/page-language';
+import { SUPPORTED_LANGUAGE_CODES } from '../../src/modules/languages/domain/supported-languages';
 import { CORE_MODULES } from '../../src/modules';
 import { compareWithSnapshot, EventCatalogue } from '../../src/platform/events/event-catalogue';
 import { SubscriptionRegistry } from '../../src/platform/events/event-subscriptions';
@@ -64,6 +66,11 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
     });
   });
 
+  it('names in the mail requests of a visitor exactly the languages of the platform', () => {
+    // identity may not import `languages` (ADR-0018 decision 4), so it lists them itself.
+    expect([...PAGE_LANGUAGES].sort()).toEqual([...SUPPORTED_LANGUAGE_CODES].sort());
+  });
+
   it('seals the catalogue and the job registry once the application has bootstrapped', () => {
     expect(graphs.get('api')!.get(EventCatalogue).sealed).toBe(true);
     expect(() => graphs.get('api')!.get(JobRegistry).register('identity', [])).toThrow(/sealed/);
@@ -119,6 +126,8 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'certification.expired-mail',
       'certification.expiry-warning-mail',
       'certification.issuer-request-mail',
+      // What follows the purge of an abandoned seller application.
+      'certification.purge-seller-certificates',
       'certification.revoked-mail',
       // Phase 5 package 6b: payout holds from identity's seller access.
       // Phase 5 package 6d: payments' transfer events settle the payout they belong to.
@@ -174,9 +183,13 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'identity.email-changed-mail',
       // Buyer sign-in phase 1: the sign-in code mail.
       'identity.email-sign-in-code-mail',
+      // Email texts plan PR 1.4: the v2 requests, which name the language of the page.
+      'identity.email-sign-in-code-mail-in-language',
       'identity.existing-account-mail',
+      'identity.existing-account-mail-in-language',
       'identity.invitation-mail',
       'identity.link-mail',
+      'identity.link-mail-in-language',
       'identity.other-sessions-signed-out-mail',
       'identity.password-changed-mail',
       'identity.second-factor-mail',
@@ -325,6 +338,8 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'pricing.purge-seller-prices',
       // Risk-based Offer approval slice 6: pricing's R4 flag reaches catalog's post-publication list.
       'pricing.refer-offer-for-post-review',
+      // ... and the flags of prices set before the seller's approval, when the Offer is published.
+      'pricing.refer-published-offer',
       'pricing.retire-series-for-removed-offer',
       'pricing.retire-series-for-removed-variant',
       'promotions.cashback-on-delivery',
@@ -517,6 +532,9 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
     expect(subscriptions.subscribersOf('identity.one-time-link-requested.v1')).toEqual([
       'identity.link-mail',
     ]);
+    expect(subscriptions.subscribersOf('identity.one-time-link-requested.v2')).toEqual([
+      'identity.link-mail-in-language',
+    ]);
     expect(subscriptions.subscribersOf('identity.account-email-change-requested.v1')).toEqual([
       'identity.email-change-requested-mail',
     ]);
@@ -530,11 +548,17 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
     expect(subscriptions.subscribersOf('identity.email-sign-in-code-requested.v1')).toEqual([
       'identity.email-sign-in-code-mail',
     ]);
+    expect(subscriptions.subscribersOf('identity.email-sign-in-code-requested.v2')).toEqual([
+      'identity.email-sign-in-code-mail-in-language',
+    ]);
     expect(subscriptions.subscribersOf('identity.seller-sign-up-code-requested.v1')).toEqual([
       'identity.seller-sign-up-code-mail',
     ]);
     expect(subscriptions.subscribersOf('identity.sign-up-repeated.v1')).toEqual([
       'identity.existing-account-mail',
+    ]);
+    expect(subscriptions.subscribersOf('identity.sign-up-repeated.v2')).toEqual([
+      'identity.existing-account-mail-in-language',
     ]);
     expect(subscriptions.subscribersOf('identity.account-password-changed.v1')).toEqual([
       'identity.password-changed-mail',
@@ -571,6 +595,7 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
     expect(subscriptions.subscribersOf('catalog.offer-published.v1')).toEqual([
       'notifications.first-product-live-mail',
       'notifications.seller-offer-published-notice',
+      'pricing.refer-published-offer',
       'search.index-published-offer',
     ]);
     // The admin pause takes a product and its Offers off the index and back (catalog design 4.1a).
@@ -602,6 +627,7 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
     // ... and a seller that its tax registration closed for buying or opened (tax section PR 0.6).
     expect(subscriptions.subscribersOf('sellers.seller-file-purged.v1')).toEqual([
       'catalog.purge-seller-drafts',
+      'certification.purge-seller-certificates',
       'pricing.purge-seller-prices',
       'sellers.erase-purged-acceptances',
       'sellers.erase-purged-access',

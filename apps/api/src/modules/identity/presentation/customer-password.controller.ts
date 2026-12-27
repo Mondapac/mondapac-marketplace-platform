@@ -36,7 +36,7 @@ import {
   PasswordChanged,
   PasswordChangedInSession,
   PasswordResetAccepted,
-  PasswordResetEmailRequest,
+  CustomerPasswordResetEmailRequest,
   ResetPasswordRequest,
 } from './password.dto';
 import { outcomeOf } from './seller-sign-in.answer';
@@ -79,7 +79,7 @@ export class CustomerPasswordController {
       'for 60 minutes that replaces any earlier one. Mail is counted per address and per ' +
       'origin; above the limit no mail goes, and the answer is still the same.',
   })
-  @ApiBody({ type: PasswordResetEmailRequest })
+  @ApiBody({ type: CustomerPasswordResetEmailRequest })
   @ApiAcceptedResponse({ type: PasswordResetAccepted })
   @ApiBadRequestResponse({ type: ApiErrorBody, description: 'validation.failed (details.fields)' })
   @ApiUnauthorizedResponse({

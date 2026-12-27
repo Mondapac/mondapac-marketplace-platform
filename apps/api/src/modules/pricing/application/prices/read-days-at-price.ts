@@ -1,4 +1,4 @@
-import { err, ok, parseId } from '@mondapac/shared-kernel';
+import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Clock, Result } from '@mondapac/shared-kernel';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import {
@@ -16,6 +16,8 @@ export interface DaysAtPriceInput {
   readonly asks: readonly {
     readonly key: { readonly offerId: string; readonly variantId: string };
     readonly price: { readonly amount: bigint; readonly currency: string };
+    /** No day before it counts: since when buyers could see the unit. */
+    readonly since: Temporal.Instant;
   }[];
   readonly windowDays: number;
 }
@@ -35,8 +37,8 @@ const refused = (path: string, code: string) =>
 
 /**
  * Reads, in one read-only unit and one query, how many whole days of the last `windowDays` days
- * (ending now) the effective price of each asked (Offer, Variant) was exactly the asked price (the
- * was-price fact). Shared by the pair below; the answers are in the order of the asks. Null when
+ * (ending now), none of them before the ask's `since`, the effective price of each asked (Offer,
+ * Variant) was exactly the asked price (the was-price fact). Shared by the pair below; the answers are in the order of the asks. Null when
  * the key has no series in the context's Market (another Market's key is not found, the same
  * answer). Only prices that were in force count: no Cost, no hold, no pending or rejected record
  * (ADR-0024).
@@ -52,6 +54,7 @@ export async function readDaysAtPrice(
   const asks: {
     readonly key: PriceKey;
     readonly price: { readonly amount: bigint; readonly currency: string };
+    readonly since: Temporal.Instant;
   }[] = [];
   for (const ask of raw.asks as readonly (Partial<DaysAtPriceInput['asks'][number]> | null)[]) {
     const { offerId: rawOffer, variantId: rawVariant } = ask?.key ?? {};
@@ -69,9 +72,12 @@ export async function readDaysAtPrice(
     ) {
       return refused('price', 'value');
     }
+    const since: unknown = ask?.since;
+    if (!(since instanceof Temporal.Instant)) return refused('since', 'type');
     asks.push({
       key: { offerId: offerId.value, variantId: variantId.value },
       price: { amount: price.amount, currency: price.currency },
+      since,
     });
   }
   const windowDays = raw.windowDays;
@@ -97,9 +103,11 @@ export async function readDaysAtPrice(
         ]),
       );
       return ok(
-        asks.map(({ key, price }) => {
+        asks.map(({ key, price, since }) => {
           const state = found.get(priceKeyOf(key));
-          return state === undefined ? null : daysAtPrice(state, price, from, now);
+          if (state === undefined) return null;
+          const seen = Temporal.Instant.compare(since, from) > 0 ? since : from;
+          return daysAtPrice(state, price, seen, now);
         }),
       );
     },

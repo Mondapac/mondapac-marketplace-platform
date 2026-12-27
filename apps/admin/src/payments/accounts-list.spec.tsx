@@ -96,7 +96,7 @@ const lastParams = () => {
   return Object.fromEntries(new URL(`http://x/${urls[urls.length - 1]!}`).searchParams);
 };
 
-function mount(paging: 'pages' | 'prev-next' = 'pages') {
+function mount(paging: 'pages' | 'prev-next' = 'pages', view?: 'restricted') {
   return render(
     <NextIntlClientProvider locale="en-AU" messages={messages}>
       <AccountsList
@@ -105,6 +105,7 @@ function mount(paging: 'pages' | 'prev-next' = 'pages') {
         marketId="AU"
         zone={BRISBANE}
         csrfToken="csrf-1"
+        {...(view === undefined ? {} : { initialView: view })}
       />
     </NextIntlClientProvider>,
   );
@@ -145,6 +146,16 @@ describe('Seller accounts list: page numbers', () => {
     expect(screen.getByText('1–1 of 143 accounts')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Restricted (3)' }));
     await waitFor(() => expect(lastParams()['status']).toBe('restricted'));
+  });
+
+  it('opens on the view of a link', async () => {
+    serve(() => pageOf([row({ status: 'restricted' })], { total: 3 }));
+    mount('pages', 'restricted');
+    await storeLink();
+    expect(new URL(`http://x/${listUrls()[0]!}`).searchParams.get('status')).toBe('restricted');
+    expect(
+      screen.getByRole('button', { name: 'Restricted (3)' }).getAttribute('aria-pressed'),
+    ).toBe('true');
   });
 
   it('shows status, readiness, details due and the optional columns', async () => {

@@ -83,6 +83,42 @@ describe('Tabs', () => {
         .map((button) => button.getAttribute('aria-label'))
         .filter((name) => name?.startsWith('Scroll tabs'));
 
+    it('centres the current tab again when a count widens the labels', () => {
+      const scrollBy = vi.fn();
+      Object.defineProperty(HTMLElement.prototype, 'scrollBy', {
+        configurable: true,
+        value: scrollBy,
+      });
+      const rect = vi
+        .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+        .mockImplementation(function rectOf(this: HTMLElement) {
+          return { left: this.tagName === 'BUTTON' ? 400 : 0, width: 100 } as DOMRect;
+        });
+      const row = (label: string) => (
+        <Tabs
+          label="Views"
+          items={[
+            { id: 'a', label: 'All' },
+            { id: 'b', label },
+          ]}
+          activeId="b"
+        />
+      );
+      const view = render(row('Restricted'));
+      scrollBy.mockClear();
+      view.rerender(row('Restricted'));
+      expect(scrollBy).not.toHaveBeenCalled();
+      view.rerender(row('Restricted (3)'));
+      expect(scrollBy).toHaveBeenCalledWith({ left: 400 });
+      // The user scrolled the row: a new count leaves it alone.
+      scrollBy.mockClear();
+      screen.getByRole('button', { name: 'Restricted (3)' }).parentElement!.scrollLeft = 120;
+      view.rerender(row('Restricted (4)'));
+      expect(scrollBy).not.toHaveBeenCalled();
+      rect.mockRestore();
+      delete (HTMLElement.prototype as { scrollBy?: unknown }).scrollBy;
+    });
+
     it('shows no arrows when every tab fits', () => {
       render(<Switcher />);
       sizeRow(300, 300, 0);

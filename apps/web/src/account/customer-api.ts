@@ -23,6 +23,7 @@ import type {
 import { linePackDatesOf } from '../storefront/pack-date.ts';
 import { isOrderReference, isPartReference } from './order-reference.ts';
 import { pickupCodeOf } from './live-orders.ts';
+import { pageLanguage } from './page-language.ts';
 import { signUpOrigin } from './sign-up-origin.ts';
 
 // The buyer's own API calls, made from the browser through the same-origin relay (`/api/...`,
@@ -408,7 +409,7 @@ export function startEmailCode(
   email: string,
   source?: EmailCodeSource,
 ): Promise<ApiResult<CodeSent>> {
-  const body = source === undefined ? { email } : { email, source };
+  const body = { email, ...(source === undefined ? {} : { source }), ...pageLanguage() };
   return call('POST', 'identity/customer/email-code', body, (json) =>
     json.code === 'email-code.sent'
       ? {
@@ -623,14 +624,15 @@ export function signUp(
   return call(
     'POST',
     'identity/customer/sign-up',
-    { email, password, ...signUpOrigin(source) },
+    { email, password, ...signUpOrigin(source), ...pageLanguage() },
     (json) => (json.code === 'sign-up.accepted' ? (true as const) : undefined),
   );
 }
 
 /** "Send it again" (`POST identity/customer/verification-email`): one answer for every address. */
 export function resendVerification(email: string): Promise<ApiResult<true>> {
-  return call('POST', 'identity/customer/verification-email', { email }, () => true as const);
+  const body = { email, ...pageLanguage() };
+  return call('POST', 'identity/customer/verification-email', body, () => true as const);
 }
 
 /**
@@ -639,7 +641,8 @@ export function resendVerification(email: string): Promise<ApiResult<true>> {
  * confirmed email gets the mail, with a link valid for 60 minutes that replaces any earlier one.
  */
 export function requestPasswordReset(email: string): Promise<ApiResult<true>> {
-  return call('POST', 'identity/customer/password-reset-email', { email }, (json) =>
+  const body = { email, ...pageLanguage() };
+  return call('POST', 'identity/customer/password-reset-email', body, (json) =>
     json.code === 'password-reset.accepted' ? (true as const) : undefined,
   );
 }

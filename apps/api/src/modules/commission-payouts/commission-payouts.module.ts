@@ -104,6 +104,7 @@ import { DISPUTE_CASE_WORK_REPOSITORY } from './application/ports/dispute-case-w
 import { DISPUTE_REPOSITORY } from './application/ports/dispute.repository';
 import { ADMIN_NAMES } from './application/ports/admin-names';
 import { ORDER_LABELS } from './application/ports/order-labels';
+import { PROVIDER_MODE } from './application/ports/provider-mode';
 import { LateBoundOrderLabels } from './infrastructure/late-bound-order-labels';
 import { SELLER_NAMES, type SellerNames } from './application/ports/seller-names';
 import { DecideDispute } from './application/use-cases/decide-dispute.use-case';
@@ -286,6 +287,7 @@ const DISPUTE_PORTS: readonly [keyof DisputeDependencies, InjectionToken][] = [
   ['orderLabels', ORDER_LABELS],
   ['adminNames', ADMIN_NAMES],
   ['marketCommission', MARKET_COMMISSION_READER],
+  ['providerMode', PROVIDER_MODE],
   ['access', SELLER_PAYOUT_ACCESS],
   ['outbox', OUTBOX_WRITER],
   ['securityEvents', SECURITY_EVENTS],

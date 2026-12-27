@@ -111,7 +111,8 @@ function mount(
   options: {
     paging?: 'pages' | 'prev-next';
     sellerId?: string | null;
-    view?: 'all' | 'won';
+    view?: 'all' | 'won' | 'needs-response';
+    due?: 'next-24-hours' | null;
     canSeeOrders?: boolean;
   } = {},
 ) {
@@ -125,6 +126,7 @@ function mount(
         zone={BRISBANE}
         csrfToken="csrf-1"
         initialView={options.view ?? 'all'}
+        initialDue={options.due ?? null}
         sellerId={options.sellerId ?? null}
       />
       <Toaster labels={{ region: messages.toast.region, close: messages.toast.close }} />
@@ -261,6 +263,26 @@ describe('Disputes list: page numbers', () => {
     expect(lastParams()['sellerId']).toBe(SELLER);
     fireEvent.click(screen.getByRole('button', { name: `Remove filter Seller is ${STORE}` }));
     await waitFor(() => expect(lastParams()['sellerId']).toBeUndefined());
+  });
+
+  it('opens on the deadline of a link, and removing its chip drops it from the address too', async () => {
+    window.history.replaceState(null, '', '/disputes?view=needs-response&due=next-24-hours');
+    serve(() => pageOf([row()], { total: 1 }));
+    mount({ view: 'needs-response', due: 'next-24-hours' });
+    await caseLink();
+    const first = new URL(`http://x/${listUrls()[0]!}`).searchParams;
+    expect(first.get('view')).toBe('needs-response');
+    expect([...first.keys()].some((name) => /due|evidence/i.test(name))).toBe(true);
+    expect(window.location.search).toContain('due=next-24-hours');
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Remove filter Evidence due is Within 24 hours' }),
+    );
+    await waitFor(() =>
+      expect(Object.keys(lastParams()).some((name) => /due|evidence/i.test(name))).toBe(false),
+    );
+    expect(lastParams()['view']).toBe('needs-response');
+    expect(window.location.search).toBe('?view=needs-response');
+    window.history.replaceState(null, '', '/');
   });
 
   it('filters from the panel and shows the filter as a removable chip', async () => {
