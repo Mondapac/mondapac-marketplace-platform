@@ -580,6 +580,13 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
 - Registry `domain/law-rules.ts`, starting values `infrastructure/law-rule-market.ts`, table `settings.law_rule_versions`.
 - **What reads a rule today:** `tax-status-evidence`, the purge of `sellers`; `tax-year`, only the sentence on Tax settings;
   `platform-discount-tax`, checkout in `ordering` (frozen on the order); `invoice-limits`, nothing (the invoices of tax PR 3.1 will). The page says so.
+- **Rules that protect buyers** (R3): `was-price` is read by `promotions` (so by `search` too), `marketing-mail` by
+  `notifications`, `points-notice` by `loyalty`, `plan-notice` by `memberships`. Each reads through a port of its own,
+  before its unit. When a rule is missing or cannot be read, no earlier price shows, no marketing message leaves, and
+  nothing is published that would need the notice. `marketing-mail` allows 1 or 2 messages, because
+  `notifications.marketing_mail_slots` keeps two instants (FE-20261226-marketing-messages-more-than-two).
+- The starting values of the two notices (60 and 30 days) and of "2 messages in 7 days" are constants in
+  `law-rule-market.ts`; no Market file holds them.
 - The two-step code is given for a digest of the rule, its values, its start and the version it follows
   (`subject` of the preview), so it schedules what the admin saw and nothing else.
 - Writes of a Market take the page's lock first; the chain is also held by two unique indexes and a trigger that uses

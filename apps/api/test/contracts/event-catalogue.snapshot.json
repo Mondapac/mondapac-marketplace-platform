@@ -1900,7 +1900,7 @@
     "type": "settings.law-rule-risk-decided.v1",
     "aggregateType": "law-rule-version",
     "fields": {
-      "rule": "enumOf(invoice-limits|tax-year|tax-status-evidence|platform-discount-tax)",
+      "rule": "enumOf(invoice-limits|tax-year|tax-status-evidence|platform-discount-tax|was-price|marketing-mail|points-notice|plan-notice)",
       "decision": "enumOf(scheduled|cancelled)"
     }
   },

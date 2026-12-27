@@ -1927,6 +1927,20 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       ],
     },
     'tax.adviser_letters': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: ['purged_at'] },
+    // Tax: a period of Mondapac's own registration is inserted or removed as a draft, recorded and ended.
+    'tax.own_registrations': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: [
+        'ended_at',
+        'ended_by',
+        'record_reason',
+        'recorded_at',
+        'recorded_by',
+        'status',
+        'version',
+        'withdraw_reason',
+      ],
+    },
     // Tax: the row an admin's write locks first, so the changes of one Market's versions serialise.
     'tax.rate_locks': { table: ['INSERT', 'SELECT'], columnUpdate: ['touched_at'] },
     // Tax: a rate version is inserted, changed or removed as a draft, scheduled and cancelled; a
@@ -2354,6 +2368,14 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'loyalty.correction_months': { table: ['INSERT', 'SELECT'], columnUpdate: ['points'] },
     'loyalty.liability_alerts': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'loyalty.redemption_switches': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // Marketing PR 6.8: prices, terms and charges are append-only; a charge is only marked as posted.
+    'loyalty.shop_prices': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'loyalty.shop_terms': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'loyalty.shop_points': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['reversed', 'settled_at', 'state'],
+    },
+    'loyalty.shop_charges': { table: ['INSERT', 'SELECT'], columnUpdate: ['posted_at'] },
     'loyalty.outbox': { table: ['INSERT', 'SELECT'], columnUpdate: ['published_at'] },
     'marketing.seller_referral_terms': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'marketing.seller_referral_links': {

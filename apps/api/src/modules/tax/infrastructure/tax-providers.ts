@@ -42,6 +42,11 @@ import {
   PrismaAdviserAnswerRepository,
   PrismaAdviserLetterRepository,
 } from './prisma-adviser-answer.repository';
+import {
+  OWN_REGISTRATION_REPOSITORY,
+  type OwnRegistrationRepository,
+} from '../application/ports/own-registrations';
+import { PrismaOwnRegistrationRepository } from './prisma-own-registration.repository';
 import { PrismaRateVersionRepository } from './prisma-rate-version.repository';
 import { SellersRegistrations } from './sellers-registrations';
 import { SETTINGS_FACADE, type SettingsFacade } from '../../settings';
@@ -80,6 +85,12 @@ export const taxProviders: readonly FactoryProvider[] = [
     inject: [SELLER_TAX_REGISTRATION],
     useFactory: (sellers: SellerTaxRegistrationReader): SellerRegistrations =>
       new SellersRegistrations(sellers),
+  },
+  {
+    provide: OWN_REGISTRATION_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): OwnRegistrationRepository =>
+      new PrismaOwnRegistrationRepository(prisma),
   },
   {
     provide: ADVISER_ANSWER_REPOSITORY,

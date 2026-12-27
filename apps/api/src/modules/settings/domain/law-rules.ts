@@ -23,6 +23,24 @@ export interface LawRuleValues {
    * orders: each order keeps the answer it was placed under.
    */
   readonly 'platform-discount-tax': { readonly taxableAmount: 'does-not-reduce' | 'reduces' };
+  /** An earlier price may be shown only when the unit really sold at it on enough days. */
+  readonly 'was-price': {
+    /** How many days back the sales are counted. */
+    readonly windowDays: number;
+    readonly minDaysAtPrice: number;
+  };
+  /** Marketing mails and phone notifications together, to one customer. */
+  readonly 'marketing-mail': {
+    readonly maxMessages: number;
+    readonly perDays: number;
+    /** Nothing leaves from here until `quietUntil`, minutes after midnight in the Market's zone. */
+    readonly quietFrom: number;
+    readonly quietUntil: number;
+  };
+  /** How many days before a worse points program starts its customers are told. */
+  readonly 'points-notice': { readonly days: number };
+  /** How many days before a worse membership plan starts its members are told. */
+  readonly 'plan-notice': { readonly days: number };
 }
 export type LawRule = keyof LawRuleValues;
 /** Every option of every choice: a list of its own, because the audit needs it literal. */
@@ -71,6 +89,22 @@ export function cancelNoticeHours(
   return cancelFree === true || after === null || back === null ? 0 : noticeHours(after, back);
 }
 
+const MINUTES_A_DAY = 24 * 60;
+
+/** Whether a minute that was quiet is not any more. The end of the window is not quiet. */
+function lessQuiet(before: AnyLawRuleValues, after: AnyLawRuleValues): boolean {
+  const isQuiet = (values: AnyLawRuleValues, minute: number) => {
+    const [from, until] = [Number(values.quietFrom), Number(values.quietUntil)];
+    return from <= until ? minute >= from && minute < until : minute >= from || minute < until;
+  };
+  return Array.from({ length: MINUTES_A_DAY }, (_, minute) => minute).some(
+    (minute) => isQuiet(before, minute) && !isQuiet(after, minute),
+  );
+}
+
+const fewerDays = (before: AnyLawRuleValues | null, after: AnyLawRuleValues): number =>
+  before !== null && after.days! < before.days! ? RISKY_NOTICE_HOURS : 0;
+
 /**
  * The registry, in the page's order. The CHECKs of the table hold the same names and limits: a limit is
  * there so that a slip of the keyboard does no harm, and a law beyond it is a release. Stored versions
@@ -113,6 +147,54 @@ export const LAW_RULES: Readonly<Record<LawRule, LawRuleDefinition>> = {
     mostNoticeHours: RISKY_NOTICE_HOURS,
     cancelFree: true,
   },
+  'was-price': {
+    fields: [
+      // The history of prices answers for 366 days at most.
+      { name: 'windowDays', min: 30, max: 365 },
+      { name: 'minDaysAtPrice', min: 1, max: 365 },
+    ],
+    misfit: ({ windowDays, minDaysAtPrice }) =>
+      minDaysAtPrice! > windowDays! ? 'minDaysAtPrice' : null,
+    // Earlier prices that could not be shown before: fewer days, a longer window (more days to find
+    // them in) and a shorter one (sales of a month ago no longer weigh). A first rule allows them all.
+    noticeHours: (before, after) =>
+      before === null ||
+      after.windowDays !== before.windowDays ||
+      after.minDaysAtPrice! < before.minDaysAtPrice!
+        ? RISKY_NOTICE_HOURS
+        : 0,
+    mostNoticeHours: RISKY_NOTICE_HOURS,
+  },
+  'marketing-mail': {
+    fields: [
+      // Two, because `notifications` keeps the instants of a customer's last two mails, for 30 days.
+      { name: 'maxMessages', min: 1, max: 2 },
+      { name: 'perDays', min: 1, max: 30 },
+      { name: 'quietFrom', min: 0, max: MINUTES_A_DAY - 1 },
+      { name: 'quietUntil', min: 0, max: MINUTES_A_DAY - 1 },
+    ],
+    // The same time twice says neither "never quiet" nor "always".
+    misfit: ({ quietFrom, quietUntil }) => (quietFrom === quietUntil ? 'quietUntil' : null),
+    // A Market without the rule sends no marketing mail: a first one starts it.
+    noticeHours: (before, after) =>
+      before === null ||
+      after.maxMessages! > before.maxMessages! ||
+      after.perDays! < before.perDays! ||
+      lessQuiet(before, after)
+        ? RISKY_NOTICE_HOURS
+        : 0,
+    mostNoticeHours: RISKY_NOTICE_HOURS,
+  },
+  'points-notice': {
+    fields: [{ name: 'days', min: 30, max: 365 }],
+    noticeHours: fewerDays,
+    mostNoticeHours: RISKY_NOTICE_HOURS,
+  },
+  'plan-notice': {
+    fields: [{ name: 'days', min: 14, max: 365 }],
+    noticeHours: fewerDays,
+    mostNoticeHours: RISKY_NOTICE_HOURS,
+  },
 };
 /** The rules in the page's order: a list of its own, because audit and events need it literal. */
 export const LAW_RULE_NAMES = [
@@ -120,6 +202,10 @@ export const LAW_RULE_NAMES = [
   'tax-year',
   'tax-status-evidence',
   'platform-discount-tax',
+  'was-price',
+  'marketing-mail',
+  'points-notice',
+  'plan-notice',
 ] as const satisfies readonly LawRule[];
 
 export const isLawRule = (name: unknown): name is LawRule =>

@@ -135,6 +135,11 @@ import {
   ADVISER_TOPICS_FACADE,
   type AdviserTopicsFacade,
 } from '../../tax/contracts/adviser-topics.contract';
+import {
+  OWN_TAX_STATUS_FACADE,
+  type OwnTaxStatusFacade,
+} from '../../tax/contracts/own-tax-status.contract';
+import { OwnTaxStatusPrerequisite } from './own-tax-status-prerequisite';
 import { ConfigCommissionPolicy } from './config-commission-policy';
 import { ConfigPayoutTermsPolicy } from './config-payout-terms-policy';
 import { PrismaEligibilityAnchorRepository } from './prisma-eligibility-anchor.repository';
@@ -326,17 +331,23 @@ export const commissionPayoutsProviders: readonly FactoryProvider[] = [
   },
   {
     provide: PAYOUT_PREREQUISITES,
-    inject: [SELLER_OWNER_SECOND_FACTOR, SELLER_BUSINESS_RECHECK, APP_CONFIG],
+    inject: [
+      SELLER_OWNER_SECOND_FACTOR,
+      SELLER_BUSINESS_RECHECK,
+      APP_CONFIG,
+      OWN_TAX_STATUS_FACADE,
+    ],
+    // Mondapac's own tax status, then the owner's second factor, then the business number: all three.
     useFactory: (
       owners: SellerOwnerSecondFactorReader,
       businesses: SellerBusinessRecheckReader,
       config: AppConfig,
-    ): PayoutPrerequisites =>
-      new IdentitySellersPayoutPrerequisites(
-        owners,
-        businesses,
-        isLiveStripeKey(config.stripeSecretKey),
-      ),
+      tax: OwnTaxStatusFacade,
+    ): PayoutPrerequisites => {
+      const live = isLiveStripeKey(config.stripeSecretKey);
+      const seller = new IdentitySellersPayoutPrerequisites(owners, businesses, live);
+      return new OwnTaxStatusPrerequisite(live, tax, seller);
+    },
   },
   {
     provide: PROVIDER_MODE,

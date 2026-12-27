@@ -4,6 +4,7 @@ import {
   intlLocale,
   isLanguageCode,
   MEASURE_BASE_UNITS,
+  minorUnitExponent,
   MEASURE_UNITS,
   measureUnit,
   parseMarketId,
@@ -2497,7 +2498,7 @@ const marketSchema = z
      * active fewer days than this, or a discount above this share, needs approval before the
      * promotion goes live (AU 30 days, 50 %). `wasPrice`: a struck-through earlier price is
      * allowed only if the product sold at that price on at least `minDaysAtPrice` of the last
-     * `windowDays` days (AU 28 of 90). `maxActivePromotionsPerSeller`: the most promotions one seller
+     * `windowDays` days (AU 28 of 90); a starting value only (ADR-0076). `maxActivePromotionsPerSeller`: the most promotions one seller
      * may have active or waiting for approval at once (AU 50), which also bounds what a quote reads. What the
      * tax adviser has not answered yet is not here: an admin records the answers in the panel
      * (`tax`, ADR-0073 decision 4). `giftWithPurchase` (absent means off): gifts with
@@ -2543,7 +2544,7 @@ const marketSchema = z
         newSellerDays: z.number().int().min(0).max(365),
         priorApprovalDiscountBps: z.number().int().min(1).max(10000),
         wasPrice: z.strictObject({
-          windowDays: z.number().int().min(1).max(365),
+          windowDays: z.number().int().min(30).max(365),
           minDaysAtPrice: z.number().int().min(1).max(365),
         }),
         giftWithPurchase: z.boolean().optional(),
@@ -2663,6 +2664,10 @@ const marketSchema = z
      * `corrections` (PR 6.6), in points, given and taken both counted up: what one admin may give or
      * take by hand alone, per buyer and month (AU 2,000) and in all of a month (AU 20,000). More waits
      * for a second admin, up to `maxPoints` in one correction (AU 50,000). Without it nobody corrects.
+     * `shopPoints` (PR 6.8): a shop gives extra points on its own goods and pays for them, at most
+     * `maxPerMajor` for each major unit (AU 5). `startPricePer100Minor`: what it pays for 100 points
+     * until an admin sets a price (AU A$1.00, tax not included). Off or absent, no shop gives any; on,
+     * it still needs the answers of the tax adviser (ADR-0081).
      * Without this section the admin side is unavailable.
      */
     loyalty: z
@@ -2684,6 +2689,13 @@ const marketSchema = z
               buyerMonthPoints <= staffMonthPoints && buyerMonthPoints <= maxPoints,
             'buyerMonthPoints must be at most staffMonthPoints and maxPoints',
           )
+          .optional(),
+        shopPoints: z
+          .strictObject({
+            enabled: z.boolean(),
+            maxPerMajor: z.number().int().min(1).max(100),
+            startPricePer100Minor: z.number().int().min(1).max(10_000),
+          })
           .optional(),
       })
       .optional(),
@@ -2863,7 +2875,8 @@ const marketSchema = z
         /**
          * The daily quiet hours of every marketing mail (marketing plan PR 5.3), `HH:mm` in the
          * Market's time zone; the window may pass midnight. No marketing mail leaves from
-         * `quietFrom` until `quietUntil`. Without this section the Market sends none at all.
+         * `quietFrom` until `quietUntil`. Without this section the Market sends none at all. A
+         * starting value only (ADR-0076).
          */
         marketingMail: z
           .strictObject({ quietFrom: clockTime, quietUntil: clockTime })
@@ -3082,6 +3095,20 @@ const marketSchema = z
         code: 'custom',
         message: `tax.categoryRatesBps names ${code}, which is not in catalog.taxCategories`,
         path: ['tax', 'categoryRatesBps', code],
+      });
+    }
+  })
+  .superRefine((market, context) => {
+    // The most points a shop can give cost it at most half of the goods (loyalty `highestPriceFor`).
+    const shops = market.loyalty?.shopPoints;
+    if (shops === undefined) return;
+    const half = (50 * 10 ** minorUnitExponent(market.defaultCurrency)) / shops.maxPerMajor;
+    if (shops.startPricePer100Minor > half) {
+      context.addIssue({
+        code: 'custom',
+        message:
+          'loyalty.shopPoints.startPricePer100Minor costs a shop more than half of its goods',
+        path: ['loyalty', 'shopPoints', 'startPricePer100Minor'],
       });
     }
   })

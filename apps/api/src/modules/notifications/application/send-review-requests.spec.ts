@@ -7,6 +7,7 @@ import {
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
 import {
+  marketingRules,
   MemoryMarketingMailSlots,
   NEVER_QUIET,
 } from '../../../../test/support/marketing-mail-fakes';
@@ -205,7 +206,6 @@ describe.each([['AU'], ['ZZ']] as const)('review request mail in market %s', (co
     asked = [];
     const policy = Object.assign(Object.create(base) as ConfigNotificationsPolicy, {
       reviewRequests: () => settings,
-      marketingQuietHours: () => quiet,
     });
     const reviews = {
       sellerOrderReviewState: (
@@ -244,6 +244,7 @@ describe.each([['AU'], ['ZZ']] as const)('review request mail in market %s', (co
         },
       },
       policy,
+      rules: marketingRules(() => quiet),
       tokens: new HmacUnsubscribeTokens(new Uint8Array(32).fill(3)),
       reviews,
       requests,

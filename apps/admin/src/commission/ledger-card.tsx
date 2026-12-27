@@ -78,6 +78,7 @@ function totalItems(
   const refunds = BigInt(totals.refundedSales) + BigInt(totals.refundedShipping);
   const disputes = BigInt(totals.disputeDebits) - BigInt(totals.disputeReinstated);
   const { commissionTax = '0', refundedCommissionTax = '0' } = totals;
+  const { sellerPoints = '0', sellerPointsTax = '0' } = totals;
   return [
     { id: 'sales', label: t('totals.sales'), value: money(totals.sales) },
     { id: 'shipping', label: t('totals.shipping'), value: money(totals.shipping) },
@@ -112,6 +113,16 @@ function totalItems(
             id: 'refunded-commission-tax',
             label: t('totals.refunded-commission-tax'),
             value: money(refundedCommissionTax),
+          },
+        ]),
+    ...(sellerPoints === '0' && sellerPointsTax === '0'
+      ? []
+      : [
+          { id: 'seller-points', label: t('totals.seller-points'), value: money(sellerPoints) },
+          {
+            id: 'seller-points-tax',
+            label: t('totals.seller-points-tax'),
+            value: money(sellerPointsTax),
           },
         ]),
     {

@@ -73,13 +73,37 @@ describe.each(['AU', 'ZZ'])('the payout prerequisites in market %s', (code) => {
     });
   });
 
-  it('is what the module provides, and takes live from the configured Stripe key', async () => {
+  describe('as the module provides it', () => {
     const provider = commissionPayoutsProviders.find((one) => one.provide === PAYOUT_PREREQUISITES);
-    const provided = (stripeSecretKey: string) =>
-      provider!.useFactory(owners, businesses, { stripeSecretKey }) as PayoutPrerequisites;
-    answer('no-register');
-    await expect(provided('sk_live_x').check(context, SELLER)).resolves.toBe('business-id-recheck');
-    await expect(provided('sk_test_x').check(context, SELLER)).resolves.toBe('ok');
+    const provided = (stripeSecretKey: string, status: OwnTaxStatus = 'registered') => {
+      const tax: OwnTaxStatusFacade = { ownTaxStatus: () => Promise.resolve(ok(status)) };
+      return provider!.useFactory(
+        owners,
+        businesses,
+        { stripeSecretKey },
+        tax,
+      ) as PayoutPrerequisites;
+    };
+
+    it('lets a live payout through when all three checks say yes, and holds it when one does not', async () => {
+      const live = (status?: OwnTaxStatus) => provided('sk_live_x', status).check(context, SELLER);
+      await expect(live()).resolves.toBe('ok');
+      await expect(live('unknown')).resolves.toBe('unavailable');
+      answer('not-done');
+      await expect(live()).resolves.toBe('business-id-recheck');
+      answer('done');
+      owners.ownersSecured.mockResolvedValueOnce(ok(new Map([[SELLER, false]])));
+      await expect(live()).resolves.toBe('second-factor-required');
+      await expect(live()).resolves.toBe('ok');
+    });
+
+    it('takes live from the configured Stripe key', async () => {
+      answer('no-register');
+      const hold = provided('sk_live_x').check(context, SELLER);
+      await expect(hold).resolves.toBe('business-id-recheck');
+      const pass = provided('sk_test_x', 'unknown').check(context, SELLER);
+      await expect(pass).resolves.toBe('ok');
+    });
   });
 
   it('holds the payout of a Market without a register with a live key, and not with a test key', async () => {

@@ -21,6 +21,17 @@ export interface PurchasePart {
   readonly refundedGoods: bigint;
   /** A refund is on its way and may still succeed. */
   readonly refundPending: boolean;
+  /** The same goods line by line. */
+  readonly lines: readonly PurchaseLine[];
+}
+
+/** One line of a part, as the buyer paid it (marketing PR 6.8). */
+export interface PurchaseLine {
+  readonly offerId: Id<'Offer'>;
+  /** As `goods` of the part. */
+  readonly goods: bigint | null;
+  /** What refunds that succeeded gave back of the line, tax included. */
+  readonly refundedGoods: bigint;
 }
 
 /** A paid order as the points of a purchase need it (marketing PR 6.1): ids and amounts only. */

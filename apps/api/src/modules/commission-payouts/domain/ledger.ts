@@ -23,6 +23,11 @@ import type { Id, Money, Temporal } from '@mondapac/shared-kernel';
  * `refund-commission-tax` (credit) what a refund gives back of it (ADR-0073 decision 7): at most
  * one row per commission row, with the tax rate and the commission it applies to. Read everywhere,
  * written nowhere yet ({@link READ_ONLY_KINDS}).
+ *
+ * `seller-points` (debit, ADR-0081) is what a seller pays the platform for the extra points it gave a
+ * buyer, once they are final; `seller-points-tax` (debit) the tax on top of it, with the tax rate and
+ * the charge it applies to. `refund-seller-points` and `refund-seller-points-tax` (credits) are what a
+ * later refund gives back of them. Their source is the charge of the points program.
  */
 export type LedgerKind =
   | 'sale'
@@ -36,7 +41,11 @@ export type LedgerKind =
   | 'cashback-seller'
   | 'refund-cashback-seller'
   | 'commission-tax'
-  | 'refund-commission-tax';
+  | 'refund-commission-tax'
+  | 'seller-points'
+  | 'seller-points-tax'
+  | 'refund-seller-points'
+  | 'refund-seller-points-tax';
 
 export const LEDGER_KINDS: readonly LedgerKind[] = [
   'sale',
@@ -51,6 +60,10 @@ export const LEDGER_KINDS: readonly LedgerKind[] = [
   'refund-cashback-seller',
   'commission-tax',
   'refund-commission-tax',
+  'seller-points',
+  'seller-points-tax',
+  'refund-seller-points',
+  'refund-seller-points-tax',
 ];
 
 /**
@@ -82,6 +95,8 @@ const DEBITS: ReadonlySet<LedgerKind> = new Set([
   'dispute-debit',
   'cashback-seller',
   'commission-tax',
+  'seller-points',
+  'seller-points-tax',
 ]);
 
 /** Credits add to the seller's balance, debits take from it. */
@@ -99,7 +114,8 @@ export interface LedgerEntry {
   readonly amount: Money;
   /**
    * The commission kinds: the frozen commission rate and the goods it applies to. The
-   * commission tax kinds: the tax rate and the commission it applies to. Null on every other kind.
+   * commission tax kinds: the tax rate and the commission it applies to; the points tax kinds: the
+   * tax rate and the charge. Null on every other kind.
    */
   readonly rateBps: number | null;
   readonly baseAmount: bigint | null;
@@ -118,10 +134,15 @@ export interface LedgerEntry {
   readonly rewardAmount?: bigint | null;
   /**
    * The refund (or dispute) a reversal comes from, or the promotions credit of a seller's
-   * cashback; null for {@link ORIGINAL_KINDS}.
+   * cashback, or the charge of a seller's extra points; null for {@link ORIGINAL_KINDS}.
    */
   readonly sourceId:
-    Id<'Refund'> | Id<'Dispute'> | Id<'PromotionCredit'> | Id<'CreditClawback'> | null;
+    | Id<'Refund'>
+    | Id<'Dispute'>
+    | Id<'PromotionCredit'>
+    | Id<'CreditClawback'>
+    | Id<'LoyaltyShopCharge'>
+    | null;
   /** When the fact happened (the payment confirmed the order; for a reversal, the refund settled). */
   readonly occurredAt: Temporal.Instant;
   readonly recordedAt: Temporal.Instant;
@@ -146,10 +167,14 @@ export interface LedgerTotals {
   readonly commissionTax: bigint;
   /** Tax on the commission given back to the seller on refunded goods (a credit). */
   readonly refundedCommissionTax: bigint;
+  /** What the seller paid for its extra points, less what refunds gave back (a debit). */
+  readonly sellerPoints: bigint;
+  /** The tax on it, less what refunds gave back (a debit). Not the platform's income. */
+  readonly sellerPointsTax: bigint;
   /**
    * sales + shipping − commission − refunded sales − refunded shipping + refunded commission −
    * dispute debits + dispute reinstated − seller cashback − commission tax + refunded commission
-   * tax. May be negative.
+   * tax − seller points − seller points tax. May be negative.
    */
   readonly balance: bigint;
 }
@@ -167,6 +192,9 @@ export function totalsOf(sums: Readonly<Partial<Record<LedgerKind, bigint>>>): L
   const sellerCashback = (sums['cashback-seller'] ?? 0n) - (sums['refund-cashback-seller'] ?? 0n);
   const commissionTax = sums['commission-tax'] ?? 0n;
   const refundedCommissionTax = sums['refund-commission-tax'] ?? 0n;
+  const sellerPoints = (sums['seller-points'] ?? 0n) - (sums['refund-seller-points'] ?? 0n);
+  const sellerPointsTax =
+    (sums['seller-points-tax'] ?? 0n) - (sums['refund-seller-points-tax'] ?? 0n);
   return {
     sales,
     shipping,
@@ -179,6 +207,8 @@ export function totalsOf(sums: Readonly<Partial<Record<LedgerKind, bigint>>>): L
     sellerCashback,
     commissionTax,
     refundedCommissionTax,
+    sellerPoints,
+    sellerPointsTax,
     balance:
       sales +
       shipping -
@@ -190,7 +220,9 @@ export function totalsOf(sums: Readonly<Partial<Record<LedgerKind, bigint>>>): L
       disputeReinstated -
       sellerCashback -
       commissionTax +
-      refundedCommissionTax,
+      refundedCommissionTax -
+      sellerPoints -
+      sellerPointsTax,
   };
 }
 

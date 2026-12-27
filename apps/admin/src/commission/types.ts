@@ -22,7 +22,8 @@ export interface CommissionRate {
  * a debit and its reinstatement; `cashback-seller` is the cashback the seller funds for its
  * exclusive customers (a debit) and `refund-cashback-seller` what a refund returned of it;
  * `commission-tax` is the tax on the commission (a debit) and `refund-commission-tax` what a
- * refund returned of it.
+ * refund returned of it; `seller-points` is what the seller pays for the extra points it gives and
+ * `seller-points-tax` the tax on that (debits), each with its `refund-` kind (a credit).
  */
 export type LedgerKind =
   | 'sale'
@@ -36,7 +37,11 @@ export type LedgerKind =
   | 'cashback-seller'
   | 'refund-cashback-seller'
   | 'commission-tax'
-  | 'refund-commission-tax';
+  | 'refund-commission-tax'
+  | 'seller-points'
+  | 'seller-points-tax'
+  | 'refund-seller-points'
+  | 'refund-seller-points-tax';
 
 export const LEDGER_KINDS: readonly LedgerKind[] = [
   'sale',
@@ -51,6 +56,10 @@ export const LEDGER_KINDS: readonly LedgerKind[] = [
   'refund-cashback-seller',
   'commission-tax',
   'refund-commission-tax',
+  'seller-points',
+  'seller-points-tax',
+  'refund-seller-points',
+  'refund-seller-points-tax',
 ];
 
 export interface LedgerEntry {
@@ -100,6 +109,10 @@ export interface Ledger {
     readonly commissionTax?: string;
     /** Minor units; tax on the commission returned on refunds (a credit). Absent: read it as 0. */
     readonly refundedCommissionTax?: string;
+    /** Minor units; paid for extra points, less what refunds gave back (a debit). Absent: 0. */
+    readonly sellerPoints?: string;
+    /** Minor units; the tax on that (a debit). Absent: 0. */
+    readonly sellerPointsTax?: string;
     /** Minor units; may be negative (a refund after the money was counted). */
     readonly balance: string;
   };

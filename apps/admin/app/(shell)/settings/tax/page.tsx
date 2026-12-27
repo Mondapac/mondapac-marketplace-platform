@@ -4,6 +4,13 @@ import { getTranslations } from 'next-intl/server';
 import { serverGet } from '../../../../src/server/server-fetch.ts';
 import { requireSession } from '../../../../src/server/session.ts';
 import { SettingsShell } from '../../../../src/server/settings-shell.tsx';
+import {
+  OWN_MANAGE_PERMISSION,
+  OWN_PATH,
+  OWN_VIEW_PERMISSION,
+  type OwnRead,
+  type OwnRegistrations,
+} from '../../../../src/tax/own-registration-types.ts';
 import { TaxSettingsPanel } from '../../../../src/tax/settings-panel.tsx';
 import {
   READINESS_CHECKS,
@@ -60,8 +67,14 @@ export default async function TaxSettingsPage() {
     };
     return [id, await get()] as const;
   };
-  const [read, ...counts] = await Promise.all([
+  const readOwn = async (): Promise<OwnRead> => {
+    if (!permissionKeys.includes(OWN_VIEW_PERMISSION)) return 'no-access';
+    const answer = await serverGet<OwnRegistrations>(OWN_PATH);
+    return answer.kind === 'ok' ? answer.body : null;
+  };
+  const [read, own, ...counts] = await Promise.all([
     serverGet<TaxSettings>(TAX_SETTINGS_PATH),
+    readOwn(),
     ...READINESS_CHECKS.map(readCount),
   ]);
   if (read.kind === 'signed-out') redirect('/session-ended');
@@ -80,7 +93,9 @@ export default async function TaxSettingsPage() {
     <TaxSettingsPanel
       initial={read.body}
       initialReadiness={Object.fromEntries(counts) as Readiness}
+      initialOwn={own}
       canManage={permissionKeys.includes(TAX_SETTINGS_MANAGE_PERMISSION)}
+      canManageOwn={permissionKeys.includes(OWN_MANAGE_PERMISSION)}
       csrfToken={csrfToken}
     />,
   );
