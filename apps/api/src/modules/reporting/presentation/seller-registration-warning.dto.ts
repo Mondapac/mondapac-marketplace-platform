@@ -25,7 +25,7 @@ export class RegistrationWarningBody {
 }
 
 export class SellerRegistrationWarningBody {
-  @ApiProperty({ example: 'AUD' }) currency!: string;
+  @ApiProperty({ description: 'ISO 4217 code of every amount.' }) currency!: string;
   @ApiProperty({
     type: RegistrationWarningBody,
     nullable: true,
