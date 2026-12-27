@@ -151,6 +151,7 @@ describe.each(TEST_MARKETS)('shop referrals in market %s (database)', (code) => 
       unitOfWork: db.unitOfWork,
       referrals: new PrismaSellerReferralRepository(db.service),
       sources: new PrismaSourceRepository(db.service),
+      generalCommission: { rateBps: () => Promise.resolve(1500) },
       codes: new RandomReferralCodes(),
       shops: {
         namesOf: (_context, sellerIds) =>
@@ -1549,7 +1550,7 @@ describe.each(TEST_MARKETS)('shop referrals in market %s (database)', (code) => 
     expect(before).toMatchObject({
       enabled: false,
       rewardsAllowed: false,
-      maxRateBps: own.settings(market)!.commissionRateBps,
+      maxRateBps: 1500,
     });
     expect(before.versions.length).toBeGreaterThan(0);
     const preview = new PreviewReferralTerms(gate, deps);
@@ -1588,6 +1589,6 @@ it('is off for Australia and on in the synthetic Market', () => {
   expect(settings('AU')?.sellerReferral).toBe(false);
   expect(settings('ZZ')).toMatchObject({
     sellerReferral: true,
-    commissionRateBps: expect.any(Number) as unknown,
+    takesCommission: true,
   });
 });
