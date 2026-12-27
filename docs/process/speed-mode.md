@@ -24,13 +24,13 @@ The single-open-migration rule, Figma round trips and owner approvals added wait
 
 ## Order of migrations
 Owner decision, 2026-12-26: independent migrations may merge out of number order. Reviewed by the database
-designer. A database that already runs applies migrations in the order they were merged; a new database applies
-them in number order. Both must give the same result.
+designer. A running database applies the waiting migrations at each deployment, in number order within it; a new
+database applies all of them in number order. Both must give the same result.
 
 | Case | May the lower number merge later? | Why |
 | --- | --- | --- |
-| No shared table, constraint, index or function | Yes | Tried on two throwaway databases on 2026-12-26: 188505 and 188520 were held back until 189000 was in. `prisma migrate deploy` then applied them without a warning, both schemas were identical, and each `down.sql` ran |
-| A shared table, constraint, index or function | No | The last one applied wins, so the two databases can differ |
+| No common object changed, and neither reads or references what the other changes (full definition: CLAUDE.md) | Yes | Tried on two throwaway databases on 2026-12-26: 188505 and 188520 were held back until 189000 was in. `prisma migrate deploy` then applied them without a warning, both schemas were identical, and each `down.sql` ran |
+| Both change a common object, or one reads what the other changes | No | The last one applied wins, so the two databases can differ |
 | The lower number needs the higher one | No | A new database fails |
 
 CI does not see the order a running database saw: `pnpm db:check-reversible` starts empty and sorts by number. So

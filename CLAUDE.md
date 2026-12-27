@@ -256,9 +256,10 @@ The owner approved docs/process/speed-mode.md. Until the owner lifts it:
   sign-off is part of the combined review for schema changes.
 - PR size: one complete feature per PR (schema + use case + API + tests), not one slice per PR.
 - Migrations: the one-open-migration-PR rule is lifted. An independent migration may merge with a
-  number below the newest one on main (owner decision 2026-12-26). Independent: it shares no
-  table, constraint, index or function with a higher-numbered migration on main, and neither
-  needs the other. Any other migration keeps the order: take main in right before merge and
+  number below the newest one on main (owner decision 2026-12-26). Independent: it and
+  every higher-numbered migration on main change no common object (table with its rows, columns,
+  constraints, indexes, triggers and grants; function, type, view, schema, role), and neither
+  reads or references anything the other changes (foreign key, function body, backfill). Any other migration keeps the order: take main in right before merge and
   regenerate it on top, `down.sql` included. A merged migration is never edited. Why:
   docs/process/speed-mode.md, "Order of migrations".
 - Design system first (rule 12) is paused: frontend uses existing tokens and library
