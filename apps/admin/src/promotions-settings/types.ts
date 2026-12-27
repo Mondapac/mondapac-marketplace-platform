@@ -82,3 +82,10 @@ export interface FreeDeliveryView {
   /** Every service area of the Market. */
   readonly areas: readonly FreeDeliveryArea[];
 }
+
+export const PROMOTION_LIMITS_PATH = 'promotions/admin/limits';
+export const PROMOTION_LIMIT_ACTIONS = {
+  change: 'promotions.promotion-limit.change',
+  approve: 'promotions.promotion-limit.approve',
+  cancel: 'promotions.promotion-limit.cancel',
+} as const;

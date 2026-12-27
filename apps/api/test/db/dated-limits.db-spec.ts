@@ -3,6 +3,7 @@ import { ok } from '@mondapac/shared-kernel';
 import type { MarketContext, Result } from '@mondapac/shared-kernel';
 import { Client } from 'pg';
 import { minimumOrderLimitRepository } from '../../src/modules/sellers/infrastructure/stored-minimum-order-policy';
+import { promotionLimitRepository } from '../../src/modules/promotions/infrastructure/stored-promotions-policy';
 import { deliveryLimitRepository } from '../../src/modules/shipping/infrastructure/stored-delivery-limits';
 import type { LimitRepository, LimitVersion } from '../../src/platform/dated-limits';
 import { SystemClock } from '../../src/platform/clock/system-clock';
@@ -16,7 +17,7 @@ import {
 } from './persistence-support';
 import { ownerTestDatabaseUrl, testDatabaseUrl } from './test-database';
 
-// The dated limits of shipping and sellers as the application role, in both Market fixtures: the life
+// The dated limits of shipping, sellers and promotions as the application role, in both Market fixtures: the life
 // of a change, what the CHECKs and the guard trigger refuse to everybody, the one chain of changes and
 // never a read across Markets. The trigger reads the clock of the database, so the times are today's.
 
@@ -31,6 +32,7 @@ const ids = new UuidV7IdGenerator(clock);
 const STORES = [
   ['shipping', 'fallback-cap', 5_000n, deliveryLimitRepository],
   ['sellers', 'minimum-order-max', 1_000_000n, minimumOrderLimitRepository],
+  ['promotions', 'line-discount-cap', 9_000n, promotionLimitRepository],
 ] as const;
 const CASES = TEST_MARKETS.flatMap((code) => STORES.map((store) => [code, ...store] as const));
 
@@ -251,6 +253,44 @@ describe.each(CASES)('limits in market %s of %s (database)', (code, schema, sett
       const lowest = { setting: 'quote-min', amountBefore: 500n } as const;
       expect(await outcome(insert(startsNow({ ...lowest, amount: 499n })))).toBe(CHECK);
       expect(await outcome(insert(startsNow({ ...lowest, amount: 501n })))).toBe('allowed');
+    });
+  }
+
+  if (schema === 'promotions') {
+    const STAFF = { setting: 'staff-month', amountBefore: 20_000n, amount: 20_001n } as const;
+    const APPROVE = `approved_at = now(), approved_by = '${randomUUID()}', starts_at = now() + interval '72 hours'`;
+
+    it('raises what an admin gives alone only with an approval by another admin, 72 hours later', async () => {
+      expect(await outcome(insert(change(STAFF)))).toBe(CHECK);
+      const version = change({ ...STAFF, needsApproval: true, startsAt: null });
+      await run(market, () => limits.insert(market, version));
+      const self = `approved_at = now(), approved_by = requested_by, starts_at = now() + interval '72 hours'`;
+      expect(await outcome(set(version.id, self))).toBe(CHECK);
+      const early = APPROVE.replace('72 hours', '71 hours');
+      expect(await outcome(set(version.id, early))).toBe(CHECK);
+      const approvedAt = clock.now();
+      const approval = {
+        approvedAt,
+        approvedBy: ids.next<'Account'>(),
+        startsAt: approvedAt.add({ hours: 72 }),
+      };
+      await run(market, () => limits.approve(market, { id: version.id, ...approval }));
+      expect(await run(market, () => limits.live(market))).toEqual([{ ...version, ...approval }]);
+      expect(await outcome(set(version.id, APPROVE))).toBe(REFUSED);
+    });
+
+    it.each([
+      ['staff-month', 20_000n, 19_999n, 'allowed'],
+      ['new-seller-days', 30n, 31n, 'allowed'],
+      ['new-seller-days', 30n, 29n, CHECK],
+      ['payment-fee-rate', 165n, 166n, 'allowed'],
+      ['payment-fee-fixed', 30n, 29n, CHECK],
+      ['cashback-seller-min-rate', 100n, 99n, 'allowed'],
+      ['cashback-seller-min-rate', 100n, 101n, 'allowed'],
+      ['cashback-max-amount', 5_000n, 5_001n, CHECK],
+    ])('%s from %s to %s at once: %s', async (name, amountBefore, amount, answer) => {
+      const version = startsNow({ setting: name, amountBefore, amount });
+      expect(await outcome(insert(version))).toBe(answer);
     });
   }
 });

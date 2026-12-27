@@ -1362,6 +1362,20 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['clawed_minor', 'settled_at', 'status', 'wallet_journal_id'],
     },
+    // The dated limits an admin sets: a change is added, then approved or cancelled; a trigger holds
+    // which step may change what. The other row serialises the writers of one Market.
+    'promotions.limit_locks': { table: ['INSERT', 'SELECT'], columnUpdate: ['touched_at'] },
+    'promotions.limit_versions': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'approved_at',
+        'approved_by',
+        'cancel_reason',
+        'cancelled_at',
+        'cancelled_by',
+        'starts_at',
+      ],
+    },
     'promotions.inbox': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Net revenue PR 1.2: promotions' outbox (a wallet credit changed), as every module's.
     'promotions.outbox': { table: ['INSERT', 'SELECT'], columnUpdate: ['published_at'] },

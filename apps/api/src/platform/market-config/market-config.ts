@@ -2532,12 +2532,12 @@ const marketSchema = z
      */
     promotions: z
       .strictObject({
-        lineDiscountCapBps: z.number().int().min(1).max(10000),
-        sellerMaxDiscountBps: z.number().int().min(1).max(10000),
+        lineDiscountCapBps: z.number().int().min(1).max(9_000),
+        sellerMaxDiscountBps: z.number().int().min(1).max(9_000),
         platformBudgetStepUpMinor: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
         freeShippingThresholdMinor: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
-        newSellerDays: z.number().int().min(0).max(365),
-        priorApprovalDiscountBps: z.number().int().min(1).max(10000),
+        newSellerDays: z.number().int().min(7).max(365),
+        priorApprovalDiscountBps: z.number().int().min(1).max(9_000),
         wasPrice: z.strictObject({
           windowDays: z.number().int().min(1).max(365),
           minDaysAtPrice: z.number().int().min(1).max(365),
@@ -2573,9 +2573,9 @@ const marketSchema = z
           .optional(),
         referral: z
           .strictObject({
-            maxRewardMinor: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
-            maxRewardedPerReferrer: z.number().int().min(1).max(10000),
-            qualifyWithinDays: z.number().int().min(1).max(365),
+            maxRewardMinor: z.number().int().min(1).max(10_000),
+            maxRewardedPerReferrer: z.number().int().min(1).max(100),
+            qualifyWithinDays: z.number().int().min(1).max(90),
             codeLength: z.number().int().min(8).max(32),
             alphabet: z
               .string()
@@ -2584,8 +2584,8 @@ const marketSchema = z
             costCheck: z
               .strictObject({
                 exampleOrderMinor: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
-                paymentFeeBps: z.number().int().min(0).max(10000),
-                paymentFeeFixedMinor: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+                paymentFeeBps: z.number().int().min(0).max(1_000),
+                paymentFeeFixedMinor: z.number().int().min(0).max(500),
               })
               .optional(),
           })
@@ -2596,9 +2596,9 @@ const marketSchema = z
           .optional(),
         cashback: z
           .strictObject({
-            maxBps: z.number().int().min(1).max(10000),
-            maxCapMinor: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
-            sellerMinBps: z.number().int().min(1).max(10000).optional(),
+            maxBps: z.number().int().min(1).max(3_000),
+            maxCapMinor: z.number().int().min(1).max(20_000),
+            sellerMinBps: z.number().int().min(1).max(1_000).optional(),
           })
           .refine(
             (value) => value.sellerMinBps === undefined || value.sellerMinBps <= value.maxBps,
@@ -2607,8 +2607,8 @@ const marketSchema = z
           .optional(),
         apologyCoupons: z
           .strictObject({
-            perOrderMinor: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
-            monthlyPerStaffMinor: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
+            perOrderMinor: z.number().int().min(1).max(10_000),
+            monthlyPerStaffMinor: z.number().int().min(1).max(100_000),
           })
           .refine(
             (value) => value.monthlyPerStaffMinor >= value.perOrderMinor,
@@ -2617,7 +2617,7 @@ const marketSchema = z
           .optional(),
         giftCoupons: z
           .strictObject({
-            perCustomerMonthlyMinor: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
+            perCustomerMonthlyMinor: z.number().int().min(1).max(10_000),
           })
           .optional(),
         firstOrder: z

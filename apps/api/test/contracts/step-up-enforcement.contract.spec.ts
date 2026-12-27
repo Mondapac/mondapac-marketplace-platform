@@ -66,6 +66,9 @@ const ENFORCED_INSIDE_THE_FLOW = [
   'settings.tax-control.change', // ApproveTaxProposal: every one, for that proposal at the setting's version only
   'tax.rate-version.schedule', // scheduleRateVersion: every one, for that version of the row only
   'tax.rate-version.cancel', // cancelRateVersion: every one, for that version of the row only
+  'promotions.promotion-limit.change', // changeLimit: every one, for that setting, amount and predecessor only
+  'promotions.promotion-limit.approve', // approveLimit: every one, for that change only
+  'promotions.promotion-limit.cancel', // cancelLimit: every one, for that change only
   'shipping.delivery-limit.change', // changeLimit: every one, for that setting, amount and predecessor only
   'shipping.delivery-limit.cancel', // cancelLimit: every one, for that change only
   'sellers.minimum-order-limit.change', // changeLimit, as for shipping

@@ -282,6 +282,12 @@ const MONEY_FIELD_ALLOW_LIST: readonly string[] = [
   'promotions.referral.released.after.total',
   'promotions.seller-free-shipping-threshold.changed.after.effective',
   'promotions.seller-free-shipping-threshold.changed.after.threshold',
+  'promotions.promotion-limit.approve.after.money',
+  'promotions.promotion-limit.approve.before.money',
+  'promotions.promotion-limit.cancel.after.money',
+  'promotions.promotion-limit.cancel.before.money',
+  'promotions.promotion-limit.change.after.money',
+  'promotions.promotion-limit.change.before.money',
   'promotions.seller-free-shipping-threshold.changed.before.effective',
   'promotions.seller-free-shipping-threshold.changed.before.threshold',
   // The highest minimum order and the delivery limits an admin sets: limits, never Cost.

@@ -1,12 +1,6 @@
-import { ok, parseId, Temporal } from '@mondapac/shared-kernel';
-import type { AuditEntry, CallContext, Id } from '@mondapac/shared-kernel';
-import {
-  FixedClock,
-  SequenceIdGenerator,
-  testAuthenticatedActor,
-  testCallContext,
-  testMarketContext,
-} from '@mondapac/shared-kernel/testing';
+import { Temporal } from '@mondapac/shared-kernel';
+import type { AuditEntry, Id } from '@mondapac/shared-kernel';
+import { FixedClock, testMarketContext } from '@mondapac/shared-kernel/testing';
 import { MINIMUM_ORDER_LIMIT_ADMIN } from '../src/modules/sellers/application/ports/minimum-order-limit-admin';
 import { sellerProviders } from '../src/modules/sellers/infrastructure/seller-providers';
 import { DELIVERY_LIMIT_ADMIN } from '../src/modules/shipping/application/ports/delivery-limit-admin';
@@ -20,8 +14,7 @@ import {
 } from '../src/platform/dated-limits';
 import { loadMarketConfigs } from '../src/platform/market-config/market-config';
 import { MarketRegistry } from '../src/platform/market-config/market-registry';
-import { MemoryLimits } from './support/dated-limits-fake';
-import { FakeUnitOfWork } from './support/pricing-fakes';
+import { LIMIT_SESSION, limitAdmin, wiredLimits } from './support/dated-limits-wiring';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from './support/test-config';
 
 // The rules of the delivery limits and of the highest minimum order as the application wires them: which
@@ -31,13 +24,7 @@ const T0 = Temporal.Instant.from('2026-12-26T10:00:00Z');
 const LATER = T0.add({ hours: 72 });
 const REASON = 'Agreed with the finance team.';
 const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
-const idOf = <T extends string>(end: string) => {
-  const parsed = parseId<T>(`01990000-0000-7000-8000-0000000000${end}`);
-  if (!parsed.ok) throw new Error('bad id');
-  return parsed.value;
-};
-const SARA = idOf<'Account'>('01');
-const SESSION = idOf<'Session'>('09');
+const SESSION = LIMIT_SESSION;
 
 /** The settings whose lower amount is the riskier one; every other limit waits when it goes up. */
 const WAITS_WHEN_LOWER = ['quote-min'];
@@ -51,16 +38,7 @@ describe.each(['AU', 'ZZ'].flatMap((code) => MODULES.map((entry) => [code, ...en
   (code, name, providers, token, action) => {
     const market = testMarketContext(code, 'default');
     const { defaultCurrency: currency } = markets.get(market.marketId);
-    const admin: CallContext = testCallContext(
-      market,
-      testAuthenticatedActor(market, {
-        population: 'admin',
-        accountId: SARA,
-        sessionId: SESSION,
-        sellerId: null,
-      }),
-      'limit-rules-abcd',
-    );
+    const admin = limitAdmin(code);
     let clock: FixedClock;
     let codes: string[];
     let entries: AuditEntry[];
@@ -70,28 +48,7 @@ describe.each(['AU', 'ZZ'].flatMap((code) => MODULES.map((entry) => [code, ...en
       clock = new FixedClock(T0);
       codes = [];
       entries = [];
-      const provider = providers.find(({ provide }) => provide === token)!;
-      const wired = provider.useFactory(
-        markets,
-        {},
-        new FakeUnitOfWork(),
-        clock,
-        new SequenceIdGenerator(clock),
-        {
-          consume: (_context: CallContext, key: string, subject: string) => {
-            codes.push(`${key} ${subject}`);
-            return Promise.resolve(ok({ sessionId: SESSION, verifiedAt: clock.now() }));
-          },
-        },
-        {
-          record: (_context: CallContext, entry: AuditEntry) => {
-            entries.push(entry);
-            return Promise.resolve();
-          },
-        },
-        { changeActors: () => Promise.resolve(ok([{ accountId: SARA, displayName: 'Sara' }])) },
-      ) as LimitDependencies<string>;
-      deps = { ...wired, repository: new MemoryLimits() };
+      deps = wiredLimits(providers, token, { markets, clock, codes, entries });
     });
 
     const fileAmount = (setting: string) => deps.fileAmount(market, setting)!;

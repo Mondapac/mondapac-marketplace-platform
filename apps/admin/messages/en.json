@@ -11445,7 +11445,7 @@
         "ai": "AI,AI writing,product descriptions",
         "ai-gateway": "AI,gateway,emergency stop,spending cap,budget,capability,kill switch,revert",
         "ai-models": "AI,model,models,priority,saver model,fallback,chat,vision,extract,write",
-        "promotions": "Promotions,discounts,free delivery,first order",
+        "promotions": "Promotions,discounts,free delivery,first order,discount limits,cashback,refer a friend,apology coupon,gift coupon,payment fee",
         "free-delivery-areas": "free shipping,threshold,delivery amount,suburb,city,state,own amount",
         "review-policy": "Review policy,System requests,second admin,review",
         "emails": "Mail,email text,email templates,wording,subject,order confirmation,translation,test email",
@@ -11480,7 +11480,7 @@
         "tax-rates": "The tax rates in force, and the ones that start later",
         "wallet": "Store credit for customers, on or off",
         "refund-limits": "How much a seller may refund in 24 hours",
-        "promotions": "Discount switch, first-order discount and free delivery",
+        "promotions": "Discount switch, first-order discount, free delivery and limits",
         "free-delivery-areas": "The order amount for free delivery in each area",
         "assistant": "On or off, who sees it, what it answers and spends",
         "seller-assistant": "On or off for sellers, limits, features and how long chats are kept",
@@ -18312,6 +18312,11 @@
         },
         "free-delivery": {
           "change": "change free delivery"
+        },
+        "promotion-limit": {
+          "change": "change a promotion limit",
+          "approve": "approve a change of a promotion limit",
+          "cancel": "cancel a change of a promotion limit"
         }
       },
       "loyalty": {
@@ -28656,7 +28661,73 @@
       "denied": "You can't change this. You may be acting as a seller; this setting is not available then.",
       "unknown": "The change could not be saved. Try again."
     },
-    "reload": "Load current settings"
+    "reload": "Load current settings",
+    "limits": {
+      "title": "Limits for discounts and rewards",
+      "description": "The most that discounts, rewards and coupons may give. A change that allows more, or that counts a lower cost, starts 72 hours after it is confirmed. Other changes start at once. Each limit is changed on its own, not with Save.",
+      "setting": {
+        "line-discount-cap": {
+          "name": "Most discount on one item",
+          "help": "All discounts on one item together. The buyer always pays the rest."
+        },
+        "seller-max-discount": {
+          "name": "Biggest discount of a seller",
+          "help": "A seller cannot create or change a promotion above it. A higher discount in a running promotion is cut to it in the cart."
+        },
+        "approval-above-discount": {
+          "name": "Seller discount that needs approval",
+          "help": "A seller's promotion above it waits until an admin approves it."
+        },
+        "new-seller-days": {
+          "name": "Days a seller counts as new",
+          "help": "Every promotion of a new seller waits until an admin approves it."
+        },
+        "referral-max-reward": {
+          "name": "Biggest reward for referring a friend",
+          "help": "For each of the two buyers. A higher reward in the referral program is cut to it."
+        },
+        "referral-max-friends": {
+          "name": "Most friends one buyer is rewarded for",
+          "help": "A higher number in the referral program is cut to it."
+        },
+        "referral-days": {
+          "name": "Most days for a friend's first order",
+          "help": "The most an admin can set in the referral program. The program that is running keeps its own number."
+        },
+        "payment-fee-rate": {
+          "name": "Card fee in cost checks, share of the order",
+          "help": "Used only to estimate what a referral costs. It does not change what buyers or sellers pay."
+        },
+        "payment-fee-fixed": {
+          "name": "Card fee in cost checks, fixed part",
+          "help": "Used only to estimate what a referral costs. It does not change what buyers or sellers pay."
+        },
+        "cashback-max-rate": {
+          "name": "Most cashback, share of the order",
+          "help": "No cashback promotion may give a bigger share of what the buyer paid for the goods."
+        },
+        "cashback-max-amount": {
+          "name": "Most cashback for one order",
+          "help": "No order gets more store credit than this, whatever the promotion says."
+        },
+        "cashback-seller-min-rate": {
+          "name": "Least cashback a seller can offer",
+          "help": "It cannot be above the most cashback. A change starts at once, in either direction."
+        },
+        "apology-per-order": {
+          "name": "Most apology coupons for one order",
+          "help": "What one order may get in all before a second admin has to approve the coupon."
+        },
+        "staff-month": {
+          "name": "Coupons one admin can give in a month",
+          "help": "Apology and gift coupons together. Above it a second admin has to approve each coupon."
+        },
+        "gift-per-customer-month": {
+          "name": "Gift coupons for one customer in a month",
+          "help": "Whoever gives them. Above it a second admin has to approve the coupon."
+        }
+      }
+    }
   },
   "system-requests": {
     "title": "System requests",

@@ -5365,6 +5365,64 @@
     }
   },
   {
+    "action": "promotions.promotion-limit.approve",
+    "targetType": "promotions.promotion-limit",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": {
+      "money": "optional(money)",
+      "number": "optional(integer)"
+    },
+    "after": {
+      "money": "optional(money)",
+      "number": "optional(integer)",
+      "requestedBy": "id",
+      "setting": "enumOf(line-discount-cap|seller-max-discount|approval-above-discount|new-seller-days|referral-max-reward|referral-max-friends|referral-days|payment-fee-rate|payment-fee-fixed|cashback-max-rate|cashback-max-amount|cashback-seller-min-rate|apology-per-order|staff-month|gift-per-customer-month)",
+      "startsAt": "optional(instant)",
+      "stepUpSessionId": "id",
+      "stepUpVerifiedAt": "instant"
+    }
+  },
+  {
+    "action": "promotions.promotion-limit.cancel",
+    "targetType": "promotions.promotion-limit",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": {
+      "money": "optional(money)",
+      "number": "optional(integer)",
+      "setting": "enumOf(line-discount-cap|seller-max-discount|approval-above-discount|new-seller-days|referral-max-reward|referral-max-friends|referral-days|payment-fee-rate|payment-fee-fixed|cashback-max-rate|cashback-max-amount|cashback-seller-min-rate|apology-per-order|staff-month|gift-per-customer-month)",
+      "startsAt": "optional(instant)"
+    },
+    "after": {
+      "money": "optional(money)",
+      "number": "optional(integer)",
+      "reasonGiven": "boolean",
+      "stepUpSessionId": "id",
+      "stepUpVerifiedAt": "instant"
+    }
+  },
+  {
+    "action": "promotions.promotion-limit.change",
+    "targetType": "promotions.promotion-limit",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": {
+      "money": "optional(money)",
+      "number": "optional(integer)"
+    },
+    "after": {
+      "money": "optional(money)",
+      "needsApproval": "boolean",
+      "number": "optional(integer)",
+      "reasonGiven": "boolean",
+      "setting": "enumOf(line-discount-cap|seller-max-discount|approval-above-discount|new-seller-days|referral-max-reward|referral-max-friends|referral-days|payment-fee-rate|payment-fee-fixed|cashback-max-rate|cashback-max-amount|cashback-seller-min-rate|apology-per-order|staff-month|gift-per-customer-month)",
+      "startsAt": "optional(instant)",
+      "stepUpSessionId": "id",
+      "stepUpVerifiedAt": "instant"
+    }
+  },
+  {
     "action": "promotions.promotion.budget-changed",
     "targetType": "promotions.promotion",
     "targetId": "id",

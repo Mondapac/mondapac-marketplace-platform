@@ -267,6 +267,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'shipping/admin/delivery-limits/history',
     'sellers/admin/minimum-order-limit',
     'sellers/admin/minimum-order-limit/history',
+    // The dated limits of the Promotion rules page and their latest changes (promotions).
+    'promotions/admin/limits',
+    'promotions/admin/limits/history',
     // The service areas with their names (sellers, ADR-0041), read-only.
     'sellers/admin/service-areas',
     // The Seller sign-up and Delivery switches of every area with their counts, and the history
@@ -793,7 +796,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'loyalty/admin/program/preview',
     'loyalty/admin/program/publish',
     'loyalty/admin/program/cancel',
-    // Another amount of one of those limits (shipping, sellers): asks a two-step code for this change.
+    // Another amount of one of those limits (promotions, shipping, sellers): asks a two-step code for
+    // this change.
+    'promotions/admin/limits',
     'shipping/admin/delivery-limits',
     'sellers/admin/minimum-order-limit',
     // The file of the members (PR 6.6; loyalty.member.export, a fresh two-step code).
@@ -1433,7 +1438,10 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'tax/admin/rate-versions/:id/discard',
     'tax/admin/rate-versions/:id/schedule',
     'tax/admin/rate-versions/:id/cancel',
-    // Take back a change of a limit before it starts, with a two-step code for it (shipping, sellers).
+    // Approve a change of a limit as the second admin (promotions), or take one back before it starts,
+    // each with a two-step code for it (promotions, shipping, sellers).
+    'promotions/admin/limits/:id/approve',
+    'promotions/admin/limits/:id/cancel',
     'shipping/admin/delivery-limits/:id/cancel',
     'sellers/admin/minimum-order-limit/:id/cancel',
     // Approve a proposed tax control with a two-step code for it, or withdraw it (settings).
