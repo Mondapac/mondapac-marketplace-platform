@@ -13,8 +13,8 @@ notes: `docs/modules/reporting/notes.md`.
 | `daily_seller_sales` | `(market_id, market_day, seller_id, currency)` | one per active seller per day | about 365 × active sellers (100 sellers: 36.5k) |
 | `daily_category_sales` | `(market_id, market_day, seller_id, category_id, currency)` | one per seller, category and day with sales | about 2 × `daily_seller_sales` |
 | `inbox` | `(event_id, handler)` | one per consumed event and handler | about 6 per seller order (600k) |
-| `ledger_entries` | `(market_id, entry_id)` | one per commission, refund-commission, seller-cashback and commission tax ledger row (PR 4 of dashboards v2; the tax kinds since tax section PR 3.3, none written yet) | about 160k (1.5 lines per seller order, plus refunds and cashback) |
-| `daily_ledger` | `(market_id, market_day, seller_id, currency, kind)` | one per active seller, day and ledger kind | about 1.2 × `daily_seller_sales` (commission every day, the other kinds rarely) |
+| `ledger_entries` | `(market_id, entry_id)` | one per commission, refund-commission, seller-cashback and commission tax ledger row (PR 4 of dashboards v2; the tax kinds since tax section PR 3.3) | about 160k (1.5 lines per seller order, plus refunds and cashback); about 310k once Mondapac is registered for GST: each commission row then has a tax row |
+| `daily_ledger` | `(market_id, market_day, seller_id, currency, kind)` | one per active seller, day and ledger kind | about 1.2 × `daily_seller_sales` (commission every day, the other kinds rarely); about 2.2 × once the commission has a tax |
 | `daily_engagement` | `(market_id, market_day)` | one per Market day (dashboards v2, phase 2: the shopping funnel) | 365 per Market |
 | `search_snapshot_days` | `(market_id, market_day)` | one per Market day whose zero-result searches were written (dashboards v2, phase 2) | 365 per Market |
 | `daily_zero_result_searches` | `(market_id, market_day, query_text)` | one per Market day and text the search found nothing for and at least ten customers searched | a few per day at launch; at most 2,000 per day by construction |

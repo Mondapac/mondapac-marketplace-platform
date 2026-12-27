@@ -107,6 +107,8 @@ import type {
   OptInRepository,
 } from '../../src/modules/promotions/application/ports/opt-in.repository';
 import type { PriceHistory } from '../../src/modules/promotions/application/ports/price-history';
+import type { WasPriceRules } from '../../src/modules/promotions/application/ports/was-price-rules';
+import type { WasPriceRule } from '../../src/modules/promotions/domain/was-price';
 import type { ProductNames } from '../../src/modules/promotions/application/ports/product-names';
 import type { SellerCatalogue } from '../../src/modules/promotions/application/ports/seller-catalogue';
 import type { SellerCommission } from '../../src/modules/promotions/application/ports/seller-commission';
@@ -824,6 +826,14 @@ export class FakePriceHistory implements PriceHistory {
   }
 }
 
+/** The Market's starting was-price rule, until a test changes it; null: none, or unreadable. */
+export class FakeWasPriceRules implements WasPriceRules {
+  rule: WasPriceRule | null = { windowDays: 90, minDaysAtPrice: 28 };
+  inForce() {
+    return Promise.resolve(this.rule);
+  }
+}
+
 export class FakeSellerCommission implements SellerCommission {
   /** Null = unreadable. */
   rate: number | null = 1500;
@@ -833,6 +843,8 @@ export class FakeSellerCommission implements SellerCommission {
   readonly offerTaxBps = new Map<Id<'Offer'>, number>();
   readonly taxAsked: (Id<'Offer'> | null)[] = [];
   readonly asked: { amount: bigint; taxInclusive: boolean; taxRateBps: number }[] = [];
+  /** The tax on the commission, on top of it; null = none. */
+  commissionTaxBps: number | null = null;
   lineTaxRate(_context: CallContext, offerId: Id<'Offer'> | null) {
     this.taxAsked.push(offerId);
     if (offerId === null) {
@@ -850,11 +862,15 @@ export class FakeSellerCommission implements SellerCommission {
     // The ledger's rule (`lineCommission`): tax off an inclusive amount at the line's own rate.
     const base = taxInclusive ? half(amount * 10000n, 10000n + BigInt(taxRateBps)) : amount;
     const commission = half(base * BigInt(this.rate), 10000n);
+    const tax = half(commission * BigInt(this.commissionTaxBps ?? 0), 10000n);
     return Promise.resolve({
       rateBps: this.rate,
       commissionBase: base,
       commission,
-      sellerReceives: amount - commission,
+      commissionTaxRateBps: this.commissionTaxBps,
+      commissionTaxIncluded: false,
+      commissionTax: tax,
+      sellerReceives: amount - commission - tax,
     });
   }
 }

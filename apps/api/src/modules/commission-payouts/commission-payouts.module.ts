@@ -66,6 +66,7 @@ import { SellersModule } from '../sellers';
 import type { CommissionPayoutsDependencies } from './application/commission-payouts-dependencies';
 import type { DisputeDependencies } from './application/dispute-dependencies';
 import type { PayoutDependencies } from './application/payout-dependencies';
+import { COMMISSION_TAX_RULES } from './application/ports/commission-tax';
 import { PAYOUT_CURSOR_REPOSITORY } from './application/ports/payout-cursor.repository';
 import {
   PAYMENTS_PAYOUTS,
@@ -187,6 +188,7 @@ import { RecordSellerOrderDelivered } from './application/use-cases/record-selle
 import { RecordSellerOrderPaid } from './application/use-cases/record-seller-order-paid.use-case';
 import { RecordSellerCashback } from './application/use-cases/record-seller-cashback.use-case';
 import { RecordSellerCashbackReturn } from './application/use-cases/record-seller-cashback-return.use-case';
+import { RecordSellerPoints } from './application/use-cases/record-seller-points.use-case';
 import { SellerOrderPayoutAnchorQuery } from './application/use-cases/seller-order-payout-anchor.use-case';
 import { ReleasePayoutHold } from './application/use-cases/release-payout-hold.use-case';
 import { SetCommissionRate } from './application/use-cases/set-commission-rate.use-case';
@@ -242,6 +244,7 @@ const PORTS: readonly [keyof CommissionPayoutsDependencies, InjectionToken][] = 
   ['rewards', COMMISSION_REWARD_REPOSITORY],
   ['policy', COMMISSION_POLICY],
   ['marketCommission', MARKET_COMMISSION_READER],
+  ['commissionTax', COMMISSION_TAX_RULES],
   ['termsOverrides', PAYOUT_TERMS_REPOSITORY],
   ['terms', PAYOUT_TERMS_RESOLVER],
   ['anchors', ELIGIBILITY_ANCHOR_REPOSITORY],
@@ -807,6 +810,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       SellerOrderPayoutAnchorQuery,
       SellerOrderReleaseQuery,
       RecordSellerCashbackReturn,
+      RecordSellerPoints,
       RecordRefund,
       RecordSellerOrderDelivered,
       PlaceSellerSuspendedHold,
@@ -914,6 +918,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         RecordSellerCashbackReturn,
         SellerOrderReleaseQuery,
         SellerOrdersLostToDisputes,
+        RecordSellerPoints,
       ],
       useFactory: (
         rates: CommissionRates,
@@ -927,6 +932,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         cashbackReturn: RecordSellerCashbackReturn,
         release: SellerOrderReleaseQuery,
         lostToDisputes: SellerOrdersLostToDisputes,
+        sellerPoints: RecordSellerPoints,
       ) =>
         new CommissionPayoutsFacadeImplementation(
           rates,
@@ -940,6 +946,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           cashbackReturn,
           release,
           lostToDisputes,
+          sellerPoints,
         ),
     },
   ],

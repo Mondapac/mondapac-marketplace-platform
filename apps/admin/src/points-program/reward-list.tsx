@@ -158,6 +158,7 @@ export function RewardList({
                                   : program.limits.lossNoticeOn
                                     ? 'remove-body'
                                     : 'remove-refused',
+                                { days: program.noticeDays },
                               ),
                               confirmLabel: t('remove-yes'),
                               cancelLabel: t('remove-no'),

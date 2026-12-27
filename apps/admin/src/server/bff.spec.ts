@@ -1096,7 +1096,13 @@ describe('relay allowlist for seller decisions', () => {
     expect((await send(`${ledger}?kind=cashback-seller&side=debit`)).url).toBe(
       `http://api.test/${ledger}?kind=cashback-seller&side=debit`,
     );
-    for (const kind of ['refund-cashback-seller', 'commission-tax', 'refund-commission-tax']) {
+    for (const kind of [
+      'refund-cashback-seller',
+      'commission-tax',
+      'refund-commission-tax',
+      'seller-points',
+      'refund-seller-points-tax',
+    ]) {
       expect((await send(`${ledger}?kind=${kind}`)).url).toBe(
         `http://api.test/${ledger}?kind=${kind}`,
       );

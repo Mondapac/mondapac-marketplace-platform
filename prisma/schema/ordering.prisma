@@ -64,6 +64,11 @@ model OrderingOrder {
   /// reduces (CHECK), frozen at placement. Null without such a discount
   /// and on orders placed before this column (ADR-0073, addendum).
   platformDiscountTax   String?                   @map("platform_discount_tax")
+  /// The tax on Mondapac's commission: its rate, and whether it is on top of the commission or inside it
+  /// (on-top, included), frozen at placement from `tax`'s answer (ADR-0073 decision 7.3). Null together
+  /// (CHECK): no tax on the commission of this order, then or later. Only with `platformRegistered` true.
+  commissionTaxRateBps  Int?                      @map("commission_tax_rate_bps")
+  commissionTaxMethod   String?                   @map("commission_tax_method")
   /// Personal; the canonical JSON of the delivery address chosen at checkout, sealed under the
   /// customer account's subject key (customers package 2). Written once; null on older orders.
   shipToCiphertext      String?                   @map("ship_to_ciphertext")

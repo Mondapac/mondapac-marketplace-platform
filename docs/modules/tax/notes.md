@@ -6,8 +6,8 @@ an admin sets are ADR-0039, amended by ADR-0073.
 ## Rate versions and the Tax rates page (tax section PR 0.3, ADR-0073 decision 1, 25 Dec 2026)
 
 - A strategy of ADR-0039 is now a **version**: a rate for every tax category of the Market, for a
-  delivery Mondapac books, for goods in no category and for Mondapac's commission. No code reads the
-  commission's rate before PR 3.4. It has a start in the Market's zone (00:00 of a day, or "as soon as
+  delivery Mondapac books, for goods in no category and for Mondapac's commission. The commission's rate is
+  frozen on an order for the tax on its commission (below). It has a start in the Market's zone (00:00 of a day, or "as soon as
   I schedule it" for a correction).
 - States: a draft is edited or discarded; `schedule` and `cancel` (until one minute before the start:
   a decision commits a few seconds after its check, and no order may name a cancelled version) ask for a
@@ -160,10 +160,11 @@ sale and refund".
   `platform-discounts`: the calculation follows the adviser's answer on discounts (below), but the topic also opens free
   delivery that Mondapac pays, which the adviser did not answer. The PR that takes the topic off both lists makes sure of
   that answer, or splits the topic; a confirmed answer recorded meanwhile then opens the topic. The admin was told so when
-  recording it.
+  recording it. Also `seller-points` (ADR-0081), until the document a shop gets for its extra points is built. It never holds
+  back real payments (ADR-0073 decision 4.5).
 - **The letter is optional** (john, 26 Dec 2026): `letter_id` is null when the adviser's answer came without one.
-- **Topics nobody reads yet:** `own-registration`, `delivery`, `costs`,
-  `accounting-method`. Whoever builds the feature adds its reader, its line in `ConfigAdviserPolicy.switchedOn` (so the page can
+- **Topics nobody reads yet:** `delivery`, `costs`,
+  `accounting-method`, `seller-points`. Whoever builds the feature adds its reader, its line in `ConfigAdviserPolicy.switchedOn` (so the page can
   say "In use") and the words under `tax-answers.unlocks` of the admin messages.
 - **Letters.** Same intake as the GST evidence (`src/platform/documents`): type by content, malware scan, fail closed. Job
   `tax.purge-adviser-letters` deletes a letter no answer took, and the content of one whose last answer ended longer ago
@@ -189,7 +190,6 @@ sale and refund".
 - **Delivery.** The GST on delivery is the version's rate in all three states (ADR-0073, note of 27 December 2026).
 - **Release.** Migrations first, then every API and worker node, then the admin panel. Record the first status only when
   every node is new: an old node would place orders without it. After that, rolling back the order columns is refused.
-- **For PR 3.4:** freeze the commission's rate beside the status; `own-registration` and `commission` must both be open.
 
 ## Invoices of paid orders (tax section PR 3.1, 27 Dec 2026)
 
@@ -216,3 +216,14 @@ sale and refund".
 - **Lost events:** while the switch is on, the job also looks for refunds requested in the last 14 days without a task. An event that an older node
   took in a mixed release is found that way; a longer gap is not.
 - **Watch** `ordering.issue-adjustment-notes`: `ordering.adjustment-note.stuck`, once, after five refusals.
+
+## GST on the commission (tax section PR 3.4, 2026-12-27)
+
+- **Terms.** `commissionTaxTerms` answers `{ rateBps, method }`, or null unless Mondapac is registered and the topics
+  `own-registration` and `commission` are both open. The rate is the version's, the method the law and tax rule
+  `commission-tax`. What cannot be read refuses (`tax.unavailable`), so checkout opens no order.
+- **Who gets them.** Checkout, in `TaxAnswer.commission`, from the reading of its own instant; and the previews of
+  `commission-payouts`, through `COMMISSION_TAX_FACADE.termsInForce` (rule `own-resources`, not over HTTP).
+- **Arithmetic.** `domain/commission-tax.ts`, one pure function, in `contracts/commission-tax.contract.ts`: only `commission-payouts` may
+  import it (dependency rule `commission-tax-contract-is-for-the-ledger`).
+- **To start it:** confirm both topics, then record Mondapac's registration. It starts with the first day of the period.

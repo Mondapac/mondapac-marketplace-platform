@@ -13,6 +13,8 @@ export interface ScheduleRecord {
   readonly endsAt: Temporal.Instant | null;
   readonly reason: string;
   readonly appliesToMembers: boolean;
+  /** The days of notice when it was decided: a later change of the rule does not reach it. */
+  readonly noticeDays: number;
   readonly state: ScheduleState;
   /** Null while open. */
   readonly outcome: ScheduleOutcome | null;

@@ -5,7 +5,7 @@ import type { CustomersReadFacade } from '../../customers';
 import type { IdentityFacade } from '../../identity';
 import type { MembershipsFacade } from '../../memberships';
 import type { OrderingPurchasesFacade } from '../../ordering';
-import type { PurchasePeers, Window } from '../application/ports/purchase-peers';
+import type { PurchasePeers, ShopChargeRequest, Window } from '../application/ports/purchase-peers';
 
 // Imported only by `LoyaltyOrderEventsModule`: nothing else of loyalty may reach these modules.
 
@@ -36,14 +36,14 @@ export class FacadePurchasePeers implements PurchasePeers {
     private readonly ordering: Omit<OrderingPurchasesFacade, 'moneyOnItsWayBack'>,
     private readonly payouts: Pick<
       CommissionPayoutsFacade,
-      'sellerOrderRelease' | 'sellerOrdersLostToDisputes'
+      'sellerOrderRelease' | 'sellerOrdersLostToDisputes' | 'recordSellerPoints'
     >,
     private readonly identity: Pick<
       IdentityFacade,
       'customerAccountExists' | 'customerOwnSellers' | 'contactEmailOf' | 'customerAccountReturned'
     >,
     private readonly memberships: Pick<MembershipsFacade, 'buyerPlanAt'>,
-    private readonly catalog: Pick<CatalogFacade, 'offerPrimaryCategories'> &
+    private readonly catalog: Pick<CatalogFacade, 'offerPrimaryCategories' | 'offerSellUnits'> &
       Pick<CatalogIndexFacade, 'categoryTree'>,
     private readonly customers: Pick<CustomersReadFacade, 'hasDeliveryAddress'>,
   ) {}
@@ -76,6 +76,26 @@ export class FacadePurchasePeers implements PurchasePeers {
       if (parentOf.has(top)) main.set(offerId, top);
     }
     return main;
+  }
+
+  async productsOf(context: CallContext, offerIds: readonly Id<'Offer'>[]) {
+    const products = new Map<Id<'Offer'>, Id<'Product'>>();
+    for (const ids of batches(offerIds)) {
+      const answer = this.catalog.offerSellUnits(context, ids);
+      for (const [offerId, { productId }] of await answerOf('the products', answer)) {
+        products.set(offerId, productId);
+      }
+    }
+    return products;
+  }
+
+  async chargeShop(context: CallContext, { chargeId, kind, ...charge }: ShopChargeRequest) {
+    const answer = this.payouts.recordSellerPoints(context, {
+      ...charge,
+      entryId: chargeId,
+      kind: kind === 'CHARGE' ? 'charge' : 'return',
+    });
+    await answerOf('the charge of the shop', answer);
   }
 
   async accountComplete(context: CallContext, accountId: Id<'Account'>) {

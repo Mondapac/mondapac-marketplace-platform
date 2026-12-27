@@ -13,7 +13,7 @@ export const adminRest = [
   {
     label: 'Marketing',
     icon: 'tag',
-    items: ['admin/marketing/points-members-and-report'],
+    items: ['admin/marketing/extra-points-from-shops', 'admin/marketing/points-members-and-report'],
   },
   {
     label: 'Content',

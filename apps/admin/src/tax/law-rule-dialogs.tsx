@@ -12,11 +12,14 @@ import {
 } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
-import { dateFormat } from '../shared/intl.ts';
+import { dateFormat, numberFormat } from '../shared/intl.ts';
+import { useInstant } from '../shared/panel-zone.tsx';
 import { isOutdated } from './errors.ts';
 import { inputText, kindOf, monthName, typedValue, useRuleWords } from './law-rules.ts';
 import {
   LAW_RULE_CANCEL_ACTION,
+  LAW_RULE_HOLD_ACTION,
+  LAW_RULE_HOLDS_PATH,
   LAW_RULE_SCHEDULE_ACTION,
   LAW_RULE_VERSIONS_PATH,
   LAW_RULES_PREVIEW_PATH,
@@ -98,6 +101,8 @@ export function LawRuleChangeDialog({
   const locale = useLocale();
   const { currency, timeZone } = page;
   const { valueText, fieldName } = useRuleWords(currency);
+  /** Days that records are kept for have other words than days of notice. */
+  const wordsOf = (name: string) => (name === 'days' && rule.hold !== null ? 'keptDays' : name);
   const { send, pending, problem, clear } = useTaxCall(csrfToken);
   const last = page.versions.find(({ id }) => id === rule.lastId);
   const from = last === undefined ? rule.inForce.values : last.values;
@@ -125,19 +130,25 @@ export function LawRuleChangeDialog({
 
   const problemOf = (i: number): string | undefined => {
     const field = rule.fields[i]!;
-    if (values[i] === null) {
+    const value = values[i]!;
+    if (value === null) {
       if ('options' in field) return t('option-required');
-      return kindOf(field.name) === 'month'
-        ? t('month-required')
+      const kind = kindOf(field.name);
+      return kind === 'month' || kind === 'time'
+        ? t(`${kind}-required`)
         : t('value-invalid', {
             min: valueText(field.name, field.min),
             max: valueText(field.name, field.max),
           });
     }
-    // The buyer is named on invoices that exist: the second limit is never below the first.
-    return field.name === 'buyerDetailsMinor' && values[0] !== null && values[i]! < values[0]!
-      ? t('value-order', { name: fieldName(rule.fields[0]!.name) })
-      : undefined;
+    // What the server refuses about a value beside the one before it.
+    const before = values[i - 1];
+    if (before === null || before === undefined) return undefined;
+    const name = fieldName(wordsOf(rule.fields[i - 1]!.name));
+    if (field.name === 'buyerDetailsMinor' && value < before) return t('value-order', { name });
+    if (field.name === 'minDaysAtPrice' && value > before) return t('value-above', { name });
+    if (field.name === 'quietUntil' && value === before) return t('time-same', { name });
+    return undefined;
   };
   const same = from !== null && rule.fields.every((field, i) => values[i] === from[field.name]);
   const dayProblem =
@@ -228,8 +239,8 @@ export function LawRuleChangeDialog({
           ) : null}
           {rule.fields.map((field, i) => {
             const shared = {
-              label: t(`field.${field.name}.label`, { currency }),
-              help: t(`field.${field.name}.help`),
+              label: t(`field.${wordsOf(field.name)}.label`, { currency }),
+              help: t(`field.${wordsOf(field.name)}.help`, { place: placeOf(timeZone) }),
               value: typed[i]!,
               error: tried ? problemOf(i) : undefined,
               onChange: (event: { readonly target: { readonly value: string } }) =>
@@ -267,7 +278,9 @@ export function LawRuleChangeDialog({
               <TextField
                 key={field.name}
                 {...shared}
-                inputMode={kindOf(field.name) === 'amount' ? 'decimal' : 'numeric'}
+                {...(kindOf(field.name) === 'time'
+                  ? { type: 'time' }
+                  : { inputMode: kindOf(field.name) === 'amount' ? 'decimal' : 'numeric' })}
                 autoComplete="off"
                 dir="ltr"
               />
@@ -301,11 +314,28 @@ export function LawRuleChangeDialog({
 
   const { before, after, startsAt, noticeHours, cancelNoticeHours, tooEarly, earliestDay } =
     preview;
-  // Files are deleted for good: said as a warning, not in passing.
-  const deletes =
-    rule.rule === 'tax-status-evidence' &&
-    (before === null || after.retentionDays! < before.retentionDays!);
-  const effect = t(`rule.${rule.rule}.${deletes ? 'effect-shorter' : 'effect'}`);
+  const differs = (way: 1 | -1) =>
+    rule.hold !== null &&
+    rule.fields.some(({ name: field }) => {
+      const old = before?.[field];
+      return old === undefined ? way === -1 : (Number(after[field]) - Number(old)) * way > 0;
+    });
+  // Records are deleted for good: said as a warning, not in passing. A mark that exists keeps its end.
+  const shorter = differs(-1);
+  const deletes = shorter && rule.rule !== 'email-mark';
+  const effect = t(`rule.${rule.rule}.${shorter ? 'effect-shorter' : 'effect'}`);
+  const heldAtStart =
+    rule.hold?.held === true &&
+    (rule.hold.until === null || Date.parse(rule.hold.until) > Date.parse(startsAt ?? page.now));
+  const deletesText = ({ count, more }: NonNullable<LawRulePreview['deletes']>) => {
+    const words = heldAtStart ? 'held' : 'deletes';
+    return count === null
+      ? t(`review.${words}-unknown`)
+      : t(more ? `review.${words}-more` : `review.${words}`, {
+          count,
+          number: numberFormat(locale).format(count),
+        });
+  };
   const reviewKey = (field: LawRuleField) =>
     before === null
       ? 'review.first'
@@ -316,7 +346,7 @@ export function LawRuleChangeDialog({
     .filter((field) => before?.[field.name] !== after[field.name])
     .map((field) =>
       t(reviewKey(field), {
-        name: fieldName(field.name),
+        name: fieldName(wordsOf(field.name)),
         from: before === null ? '' : valueText(field.name, before[field.name]!),
         to: valueText(field.name, after[field.name]!),
       }),
@@ -366,7 +396,15 @@ export function LawRuleChangeDialog({
                 })}
           </Banner>
         ) : null}
-        {deletes ? <Banner tone="critical">{effect}</Banner> : null}
+        {deletes ? (
+          <Banner tone="critical">
+            {heldAtStart && preview.deletes !== null ? null : <p className="m-0">{effect}</p>}
+            {preview.deletes === null ? null : (
+              <p className="m-0 mt-1 first:mt-0">{deletesText(preview.deletes)}</p>
+            )}
+          </Banner>
+        ) : null}
+        {differs(1) ? <Banner tone="attention">{t('review.privacy-first')}</Banner> : null}
         <dl className="m-0 flex flex-col gap-3 wrap-anywhere">
           <div>
             <dt className="text-sm text-fg-muted">{t('review.changes')}</dt>
@@ -500,6 +538,95 @@ export function LawRuleCancelDialog({
           onChange={setReason}
         />
         <p className="m-0 text-sm text-fg-muted">{t('review.code-note')}</p>
+      </div>
+    </Dialog>
+  );
+}
+
+/**
+ * Places a legal hold on the records of a rule, or decides its end, with a reason and a two-step code
+ * given for exactly that. A hold stops the clean-up at once; it starts again 30 days after the end is
+ * decided, unless the hold is kept before that.
+ */
+export function LawRuleHoldDialog({
+  rule: { rule, hold },
+  held,
+  csrfToken,
+  onClose,
+  onReload,
+}: {
+  readonly rule: LawRule;
+  /** What is asked for: a hold, or its end. */
+  readonly held: boolean;
+  readonly csrfToken: string;
+  readonly onClose: () => void;
+  readonly onReload: () => Promise<boolean>;
+}) {
+  const t = useTranslations('law-rules');
+  const errors = useTranslations('tax.error');
+  const { send, pending, problem } = useTaxCall(csrfToken);
+  const [reason, setReason] = useState('');
+  const [tries, setTries] = useState(0);
+  const form = useFirstProblem(tries);
+  const name = t(`rule.${rule}.records`);
+  const instant = useInstant();
+  const until = hold?.until ?? null;
+  const way = !held ? 'end' : until === null ? 'place' : 'keep';
+  const body =
+    way === 'end' && rule === 'seller-applications' ? 'hold.end-body-clean-up' : `hold.${way}-body`;
+  const text = t(body, { at: until === null ? '' : instant(until) });
+  const seq = hold?.seq ?? 0;
+
+  async function confirm() {
+    setTries((n) => n + 1);
+    if (reasonProblem(reason) !== null) return;
+    const done = await send(
+      'POST',
+      LAW_RULE_HOLDS_PATH,
+      { rule, held, seq, reason: reason.trim() },
+      { actionKey: LAW_RULE_HOLD_ACTION, subject: `${rule}:${seq}:${held ? 'hold' : 'release'}` },
+    );
+    if (done === null) return;
+    onClose();
+    toast.success(t(`hold.${way}-done`, { name }));
+    await onReload();
+  }
+
+  return (
+    <Dialog
+      open
+      size="form"
+      title={t(`hold.${way}-title`, { name })}
+      onClose={() => {
+        if (!pending) onClose();
+      }}
+      actions={
+        <>
+          <Button variant="secondary" disabled={pending} onClick={onClose}>
+            {t('close')}
+          </Button>
+          {isOutdated(problem) ? (
+            <Button onClick={() => void onReload().then((read) => read && onClose())}>
+              {t('reload')}
+            </Button>
+          ) : (
+            <Button loading={pending} onClick={() => void confirm()}>
+              {t(`hold.${way}-confirm`)}
+            </Button>
+          )}
+        </>
+      }
+    >
+      <div ref={form} className="flex flex-col gap-4">
+        {problem === null ? null : <Banner tone="critical">{errors(problem)}</Banner>}
+        {held ? <p className="m-0">{text}</p> : <Banner tone="attention">{text}</Banner>}
+        <ReasonField
+          value={reason}
+          tried={tries > 0}
+          help={t('hold.reason-help')}
+          onChange={setReason}
+        />
+        <p className="m-0 text-sm text-fg-muted">{t('hold.code-note')}</p>
       </div>
     </Dialog>
   );

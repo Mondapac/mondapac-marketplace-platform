@@ -7,6 +7,7 @@ import {
   LIST_PHOTO_TIMEOUT_MS,
   isSessionPathAllowed,
   MAX_PHOTO_BODY_BYTES,
+  earningQuery,
   noticesQuery,
   PHOTO_TIMEOUT_MS,
   PAYMENT_TIMEOUT_MS,
@@ -381,6 +382,9 @@ describe('storefront session relay: what may cross', () => {
     expect(noticesQuery(`${base}?before=${ID}&show=all`)).toBe(`?before=${ID}&show=all`);
     expect(noticesQuery(`${base}?before=x&show=everything&other=1`)).toBe('');
     expect(noticesQuery(base)).toBe('');
+    expect(earningQuery(`${base}?shops=${ID},${ID}&other=1`)).toBe(`?shops=${ID},${ID}`);
+    expect(earningQuery(`${base}?shops=${ID},x`)).toBe('');
+    expect(earningQuery(base)).toBe('');
   });
 
   it("allows the buyer's own cancel route for one seller part, POST only", () => {

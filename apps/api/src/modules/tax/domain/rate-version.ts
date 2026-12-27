@@ -26,7 +26,7 @@ export interface RateTable {
   readonly categoryRatesBps: Readonly<Record<string, number>>;
   /** A delivery Mondapac books. */
   readonly deliveryRateBps: number;
-  /** The tax on Mondapac's commission: kept from now on, read from tax section PR 3.4 on. */
+  /** The tax on Mondapac's commission: an order freezes it when Mondapac is registered. */
   readonly commissionRateBps: number;
   /** A line in no category. */
   readonly defaultRateBps: number;

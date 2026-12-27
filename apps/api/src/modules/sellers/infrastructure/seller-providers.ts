@@ -197,10 +197,11 @@ import {
   type SellerStandingReader,
 } from '../application/ports/abandoned-applications';
 import { LateBoundSellerDraftWork } from './late-bound-seller-draft-work';
-import { MarketConfigApplicationRetention } from './market-config-application-retention';
+import { registerSellerRetentionCounters } from './seller-retention-counters';
+import { RuleApplicationRetention } from './rule-application-retention';
 import { PrismaAbandonedApplicationStore } from './prisma-abandoned-application.store';
 import { LateBoundSellerPlacedOrders } from './late-bound-seller-placed-orders';
-import { FacadeTaxEvidencePolicy } from './facade-tax-evidence-policy';
+import { RuleTaxEvidencePolicy } from './rule-tax-evidence-policy';
 import { PrismaTaxEvidenceRepository } from './prisma-tax-evidence.repository';
 import { PrismaTaxRegistrationStore } from './prisma-tax-registration.store';
 import { SubjectKeyTaxEvidenceVault, SubjectKeyTaxReasonCipher } from './subject-key-tax-evidence';
@@ -249,6 +250,11 @@ import {
   type ServiceAreaNamesRepository,
 } from '../application/ports/service-area-names.repository';
 import { CLOCK } from '../../../platform/clock/clock.module';
+import {
+  RETENTION_PERIODS,
+  RetentionCounters,
+  type RetentionPeriods,
+} from '../../../platform/retention/retention-periods';
 import { UNIT_OF_WORK, type UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
 import type { Clock } from '@mondapac/shared-kernel';
 import {
@@ -529,9 +535,19 @@ export const sellerProviders: readonly FactoryProvider[] = [
   },
   {
     provide: TAX_EVIDENCE_POLICY,
-    inject: [SETTINGS_FACADE],
-    useFactory: (settings: SettingsFacade): TaxEvidencePolicy =>
-      new FacadeTaxEvidencePolicy(settings),
+    inject: [RETENTION_PERIODS],
+    useFactory: (periods: RetentionPeriods): TaxEvidencePolicy =>
+      new RuleTaxEvidencePolicy(periods),
+  },
+  {
+    provide: Symbol('sellers:retention-counters'),
+    inject: [MarketRegistry, UNIT_OF_WORK, TAX_EVIDENCE_REPOSITORY, RetentionCounters],
+    useFactory: (
+      markets: MarketRegistry,
+      unitOfWork: UnitOfWork,
+      evidence: TaxEvidenceRepository,
+      counters: RetentionCounters,
+    ): true => registerSellerRetentionCounters({ markets, unitOfWork, evidence, counters }),
   },
   {
     provide: TAX_REASON_CIPHER,
@@ -562,9 +578,9 @@ export const sellerProviders: readonly FactoryProvider[] = [
   },
   {
     provide: APPLICATION_RETENTION_POLICY,
-    inject: [MarketRegistry],
-    useFactory: (markets: MarketRegistry): ApplicationRetentionPolicy =>
-      new MarketConfigApplicationRetention(markets),
+    inject: [MarketRegistry, RETENTION_PERIODS],
+    useFactory: (markets: MarketRegistry, periods: RetentionPeriods): ApplicationRetentionPolicy =>
+      new RuleApplicationRetention(markets, periods),
   },
   {
     provide: ABANDONED_APPLICATION_STORE,

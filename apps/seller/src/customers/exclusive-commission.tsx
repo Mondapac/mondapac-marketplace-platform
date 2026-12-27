@@ -20,6 +20,9 @@ export interface ExclusiveCommission {
     readonly standardRateBps: number;
     readonly exclusiveRateBps: number;
     readonly months: number;
+    /** Null: no tax applies to the commission now. */
+    readonly commissionTaxRateBps: number | null;
+    readonly commissionTaxIncluded: boolean;
   } | null;
   readonly zone: string;
   readonly months: readonly { readonly month: string; readonly saved: readonly Saved[] }[];
@@ -143,6 +146,13 @@ export function CommissionCard({ onHidden }: { readonly onHidden: () => void }) 
               standard: percentOf(state.body.rule.standardRateBps),
               n: state.body.rule.months,
             }),
+            gst:
+              state.body.rule.commissionTaxRateBps === null
+                ? null
+                : t('rule-gst', {
+                    how: state.body.rule.commissionTaxIncluded ? 'included' : 'added',
+                    rate: percentOf(state.body.rule.commissionTaxRateBps),
+                  }),
             thisMonth: t('this-month'),
             last12: t('last-12'),
             zone: t('zone', { zone: state.body.zone }),
@@ -167,6 +177,7 @@ function CommissionBody({
   readonly empty: string;
   readonly labels: {
     readonly rule: string;
+    readonly gst: string | null;
     readonly thisMonth: string;
     readonly last12: string;
     readonly zone: string;
@@ -176,7 +187,7 @@ function CommissionBody({
   const groups = byCurrency(body.months);
   return (
     <>
-      <p>{labels.rule}</p>
+      <p>{labels.gst === null ? labels.rule : `${labels.rule} ${labels.gst}`}</p>
       {groups.length === 0 ? (
         <EmptyState size="compact" icon="tag" title={empty} />
       ) : (

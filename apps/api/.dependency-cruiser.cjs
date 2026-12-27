@@ -72,6 +72,13 @@ const OWN_TAX_STATUS_READERS = [
   '^src/modules/commission-payouts/infrastructure/(commission-payouts-providers|own-tax-status-prerequisite)\\.ts$',
 ];
 
+// tax's rule for the tax on Mondapac's commission (ADR-0073 decision 7). Only the seller ledger's provider
+// file and adapter import it (rule commission-tax-contract-is-for-the-ledger).
+const COMMISSION_TAX_CONTRACT_FILE = '^src/modules/tax/contracts/commission-tax\\.contract\\.ts$';
+const COMMISSION_TAX_READERS = [
+  '^src/modules/commission-payouts/infrastructure/(commission-payouts-providers|facade-commission-tax)\\.ts$',
+];
+
 const MARKET_EXEMPTION_FILE = '^src/platform/market-context/no-market-context\\.decorator\\.ts$';
 const MARKET_EXEMPTION_IMPORTERS = [
   '^src/platform/market-context/market-context\\.guard\\.ts$',
@@ -701,6 +708,7 @@ module.exports = {
           SELLER_TAX_REGISTRATION_CONTRACT_FILE,
           TAX_TOPICS_CONTRACT_FILE,
           OWN_TAX_STATUS_CONTRACT_FILE,
+          COMMISSION_TAX_CONTRACT_FILE,
         ],
       },
     },
@@ -822,6 +830,7 @@ module.exports = {
           '^src/modules/index\\.ts$',
           ...TAX_TOPICS_READERS,
           ...OWN_TAX_STATUS_READERS,
+          ...COMMISSION_TAX_READERS,
         ],
       },
       to: { path: '^src/modules/tax/' },
@@ -841,6 +850,22 @@ module.exports = {
         ],
       },
       to: { path: OWN_TAX_STATUS_CONTRACT_FILE },
+    },
+    {
+      name: 'commission-tax-contract-is-for-the-ledger',
+      comment:
+        "Only tax itself and commission-payouts' adapter import the tax on Mondapac's commission " +
+        '(COMMISSION_TAX_FACADE and its rule): the ledger is the one place that charges it ' +
+        "(ADR-0073 decision 7). Checkout freezes `TaxAnswer.commission`. tax's barrels do not export it.",
+      severity: 'error',
+      from: {
+        pathNot: [
+          '^src/modules/tax/(?!(?:contracts/)?index\\.ts$)',
+          ...COMMISSION_TAX_READERS,
+          '\\.spec\\.ts$',
+        ],
+      },
+      to: { path: COMMISSION_TAX_CONTRACT_FILE },
     },
     {
       name: 'tax-topics-contract-is-for-its-readers',

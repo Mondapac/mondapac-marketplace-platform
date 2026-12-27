@@ -1048,6 +1048,7 @@ export class MemoryOrders implements OrderRepository {
       shipToSealed: order.shipToSealed,
       currency: order.total.currency,
       confirmedAt: order.confirmedAt!,
+      commissionTax: order.commissionTax ?? null,
       lines: order.lines.filter((line) => line.sellerOrderId === sellerOrder.id),
     };
   }
@@ -2213,6 +2214,10 @@ export class FakeCommission implements CommissionPayoutsFacade {
   recordSellerCashbackReturn(): Promise<never> {
     return Promise.reject(new Error('not used'));
   }
+  /** Ordering never charges a seller for its points (loyalty does). */
+  recordSellerPoints(): Promise<never> {
+    return Promise.reject(new Error('not used'));
+  }
   /** Ordering never asks for a payout anchor (promotions does). */
   sellerOrderPayoutAnchor(): Promise<never> {
     return Promise.reject(new Error('not used'));
@@ -2226,6 +2231,9 @@ export class FakeCommission implements CommissionPayoutsFacade {
   }
   /** Ordering never asks for the seller's own commission preview. */
   ownCommissionOn(): Promise<never> {
+    return Promise.reject(new Error('not used'));
+  }
+  ownCommissionsOn(): Promise<never> {
     return Promise.reject(new Error('not used'));
   }
   recordSellerOrderPaid(
@@ -2672,6 +2680,8 @@ export class FakeTax implements TaxFacade {
   readonly registered = new Map<string, SellerRegistration>();
   /** Mondapac's own registration; without a period it is unknown. */
   own: TaxAnswer['own'] = { registered: null, periodId: null };
+  /** The tax on the commission now; null: none. */
+  commission: TaxAnswer['commission'] = null;
   /** The rate of a delivery when it has its own; `rateBps` otherwise. */
   deliveryRateBps: number | null = null;
   /** Run after the first call answered: a fact that changed between the two calls of checkout. */
@@ -2738,6 +2748,7 @@ export class FakeTax implements TaxFacade {
         strategyId: this.strategyId,
         registrations,
         own: this.own,
+        commission: this.commission,
         lines: (this.dropLast ? lines.slice(0, -1) : lines).map((line) => {
           const { supplier } = line;
           const unregistered =

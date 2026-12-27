@@ -27,6 +27,7 @@ import type {
 import { MarketCommissionReader } from '../../src/modules/commission-payouts/application/market-commission-reader';
 import { PrismaMarketCommissionRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-market-commission.repository';
 import { ConfigCommissionPolicy } from '../../src/modules/commission-payouts/infrastructure/config-commission-policy';
+import type { CommissionTaxTerms } from '../../src/modules/commission-payouts/domain/commission';
 import { PrismaCommissionRewardRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-commission-reward.repository';
 import { PrismaLedgerReportReader } from '../../src/modules/commission-payouts/infrastructure/prisma-ledger-report.reader';
 import { PrismaLedgerRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-ledger.repository';
@@ -46,6 +47,7 @@ import {
 } from './persistence-support';
 import { testDatabaseUrl } from './test-database';
 import { FakeTaxTopics } from '../support/fake-tax-topics';
+import { FakeCommissionTax } from '../support/fake-commission-tax';
 
 // Commission rewards on PostgreSQL (marketing plan PR 3.6), in both Market fixtures: given once and
 // closed for good, held by orders that race for the last cents, used, given back and returned, with
@@ -97,6 +99,7 @@ describe.each(TEST_MARKETS)('commission rewards in market %s (database)', (code)
     deps = {
       unitOfWork: db.unitOfWork,
       rates: new PrismaSellerRateRepository(db.service),
+      commissionTax: new FakeCommissionTax(),
       marketCommission: new MarketCommissionReader(
         policy,
         new PrismaMarketCommissionRepository(db.service),
@@ -190,7 +193,7 @@ describe.each(TEST_MARKETS)('commission rewards in market %s (database)', (code)
       orderId: order.orderId,
       sellerOrders: [order.held],
     });
-  const pay = (order: TestOrder, paidAt = T0) =>
+  const pay = (order: TestOrder, paidAt = T0, commissionTax: CommissionTaxTerms | null = null) =>
     new RecordSellerOrderPaid(gate, deps).execute(system, {
       orderId: order.orderId,
       sellerOrderId: order.sellerOrderId,
@@ -198,6 +201,7 @@ describe.each(TEST_MARKETS)('commission rewards in market %s (database)', (code)
       currency,
       shipping: 0n,
       paidAt,
+      commissionTax,
       lines: [order.line],
     });
   const refund = (
@@ -585,6 +589,7 @@ describe.each(TEST_MARKETS)('commission rewards in market %s (database)', (code)
       currency,
       shipping: 0n,
       paidAt: T0,
+      commissionTax: null,
       lines: [order.line],
     };
     expect(await new RecordSellerOrderPaid(gate, unseen).execute(system, facts)).toEqual(
@@ -673,6 +678,32 @@ describe.each(TEST_MARKETS)('commission rewards in market %s (database)', (code)
         .filter(([kind]) => kind === 'refund-commission')
         .reduce((total, row) => total + (row[at] as bigint), 0n);
     expect([sum(1), sum(2)]).toEqual([199n, 101n]);
+  });
+
+  it.each([
+    // 300 less a reward of 101 takes 199. On top: 19.9 -> 20. Inside: 199 holds 18.09 -> 18.
+    ['on-top' as const, 199n, 20n],
+    ['included' as const, 181n, 18n],
+  ])('taxes the commission a reward left, and returns all of it (%s)', async (method, net, tax) => {
+    const sellerId = ids.next<'Seller'>();
+    await grant(sourceOf(), amountFor(sellerId, 101n));
+    const order = orderOf(sellerId);
+    await hold(order);
+    expect(await pay(order, T0, { rateBps: 1000, method })).toEqual(ok('recorded'));
+    const amounts = async (kind: string) =>
+      (await read(() => ledger.listSellerOrder(market, order.sellerOrderId)))
+        .filter((row) => row.kind === kind)
+        .map((row) => row.amount.amount);
+    expect([await amounts('commission'), await amounts('commission-tax')]).toEqual([[net], [tax]]);
+    for (const before of [0, 1]) expect((await refund(order, before, 1)).ok).toBe(true);
+    for (const [kind, whole] of [
+      ['refund-commission', net],
+      ['refund-commission-tax', tax],
+    ] as const) {
+      const parts = await amounts(kind);
+      expect(parts).toHaveLength(2);
+      expect(parts.reduce((total, part) => total + part, 0n)).toBe(whole);
+    }
   });
 
   it('keeps the reward used when Mondapac bears the refund', async () => {

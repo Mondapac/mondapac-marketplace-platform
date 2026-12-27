@@ -37,6 +37,8 @@ import { ID_GENERATOR } from '../../platform/ids/ids.module';
 import { MAIL_TRANSPORT } from '../../platform/mail/mail-transport';
 import { MarketRegistry } from '../../platform/market-config/market-registry';
 import { SELLER_SIGN_UP_SWITCH } from '../../platform/market-config/seller-sign-up-switch';
+import { RETENTION_PERIODS } from '../../platform/retention/retention-periods';
+import { identityRetentionCountersProvider } from './infrastructure/identity-retention-counters';
 import { PersistenceModule } from '../../platform/persistence/persistence.module';
 import { registerJobsFrom } from '../../platform/scheduler/job-registry';
 import { UNIT_OF_WORK, type UnitOfWork } from '../../platform/unit-of-work/unit-of-work';
@@ -473,6 +475,7 @@ const PORT = {
   audit: AUDIT_WRITER,
   policy: IDENTITY_MARKET_POLICY,
   signUpSwitch: SELLER_SIGN_UP_SWITCH,
+  retention: RETENTION_PERIODS,
   clock: CLOCK,
   ids: ID_GENERATOR,
   factors: SECOND_FACTOR_REPOSITORY,
@@ -1114,6 +1117,7 @@ function useCaseProvider<D, U>(
       records: true,
       policy: true,
     }),
+    identityRetentionCountersProvider,
     useCaseProvider(PurgeExpired, {
       unitOfWork: true,
       sessions: true,
@@ -1123,6 +1127,7 @@ function useCaseProvider<D, U>(
       records: true,
       links: true,
       policy: true,
+      retention: true,
       clock: true,
       emailChanges: true,
       emailSignInCodes: true,
@@ -1265,7 +1270,7 @@ function useCaseProvider<D, U>(
       memberships: true,
       assignments: true,
       sellerAccess: true,
-      policy: true,
+      retention: true,
       clock: true,
     }),
     useCaseProvider(RegisterSeller, {
@@ -1899,6 +1904,7 @@ function useCaseProvider<D, U>(
       accounts: true,
       audit: true,
       emailMarks: true,
+      retention: true,
       clock: true,
     }),
     useCaseProvider(SellerLastActivity, { unitOfWork: true, sellerAccounts: true }),

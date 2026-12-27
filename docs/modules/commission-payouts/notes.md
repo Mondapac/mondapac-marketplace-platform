@@ -20,6 +20,9 @@ minor units; the kind gives the direction. `market_id` and `tenant_id` are on ev
 | `refund-commission` | credit    | yes  | refund id  | same; carries the original `rate_bps` and the base reversed    |
 | `dispute-debit`     | debit     | no   | dispute id | an admin's dispute decision: the seller repays (package 8b)      |
 | `dispute-reinstate` | credit    | no   | dispute id | the reversal of that decision after a reinstatement            |
+| `seller-points`     | debit     | no   | charge id  | extra points a seller pays for (ADR-0081; closed)              |
+| `seller-points-tax` | debit     | no   | charge id  | the tax on top; carries the tax rate and the charge            |
+| `refund-seller-points`, `refund-seller-points-tax` | credit | no | charge id | what a later refund gives back of both |
 
 When the platform's carrier delivers (the seller order has a frozen delivery quote), the platform pays
 the carrier, so the delivery fee is not the seller's: ordering sends `shipping` 0 and no `shipping` row
@@ -29,7 +32,7 @@ none, a carrier order reverses only its goods, and any other order is refused as
 
 Balance = sales + shipping − commission − refunded sales − refunded shipping + refunded
 commission − dispute debits + dispute reinstated − seller cashback − commission tax + refunded
-commission tax (the last two: "Tax on the commission" below). It may be negative. The seller and admin ledger
+commission tax (the last two: "Tax on the commission" below) − seller points − tax on them, each less what was returned. It may be negative. The seller and admin ledger
 endpoints return these totals beside the rows.
 
 The unique key is `(market_id, seller_order_id, kind, order_line_id, source_id)` NULLS NOT
@@ -333,25 +336,46 @@ The ledger can hold the tax on Mondapac's commission: `commission-tax` (a debit)
 (a credit), at most one per commission row, with the tax rate and the commission it applies to. $100.00 of
 sales without GST: $15.00 commission and $1.50 tax, $16.50 taken.
 
-- **Nothing writes them.** The writer is PR 3.4 and waits for the tax adviser. `READ_ONLY_KINDS` in
-  `domain/ledger.ts` names both, and `PrismaLedgerRepository.append`, the only place that inserts ledger
-  rows, refuses them. `test/contracts/commission-tax-not-written.contract.spec.ts` proves both and lists the
-  files that may name the kinds. There is no setting that lifts it.
+- **Who writes them.** `ledger-flow.ts` alone, beside the commission (below). `test/contracts/commission-tax-written-once.contract.spec.ts`
+  holds the one insert, the writer and the files that may name the kinds.
 - **Balance** = the old formula − `commissionTax` + `refundedCommissionTax` (new fields of the ledger's
   `totals`, `'0'` today). Net per seller order, payouts, the dispute cap (`sellerShareOf`), the lists, the
   filters, the export and both panels follow. The panels show the two tiles only once there is such a row,
   and read an answer without the fields as 0.
 - **Reporting** gets both kinds through `LEDGER_REPORT_KINDS`: they lower a seller's net earnings and never
   touch Mondapac's net revenue or the readiness check.
-- **A refund does not reverse the tax yet**: `recordRefund` writes what it wrote. PR 3.4 writes the row and
-  its reversal together.
-- **Left for PR 3.4:** `ORIGINAL_OF` in `recordRefund` (the cap of a reversal) needs the new pair; amount =
-  base × rate and "a tax row stands beside its commission" are the domain's to keep, the database checks
-  neither; the seller dashboard's help on net earnings should name the tax; the growth figures of
-  reporting's ledger tables double their commission part.
+- The database checks neither amount = base × rate nor that a tax row stands beside its commission: the domain keeps both.
 - **Release:** migrations, then every API and worker node, then both panels. All of them run this version
   before 3.4 writes the first row; after that row nobody goes back to a version before 3.3 (it would skip the
   kind and pay the seller too much), and the down of the migration refuses.
+
+## Tax on the commission: the writer (tax section PR 3.4, ADR-0073 note of 2026-12-27)
+
+- The order's frozen terms come with the paid facts (`PaidSellerOrder.commissionTax`; null: no tax, for good). Today's status, topics,
+  rate and rule are never read here.
+- Every `commission` row gets its `commission-tax` row in the same posting, after rewards, also at 0. On top: the
+  commission stays and the tax is added. Included: the two rows add up to the commission that would have been taken.
+- A refund writes `refund-commission-tax` beside `refund-commission`, cumulatively from the stored row, so the parts add up to the
+  original to the last cent. The base of a row is never under its amount (the CHECK): a commission of 0.00 keeps 0.
+- `ownCommissionsOn` (up to 100 amounts, one reading) and `ownCommissionOn` add the tax in force now to a preview; when it cannot be
+  read they answer `commission-payouts.rate-unavailable`.
+- **Release:** migrations, then every API and worker node, then both panels. Record Mondapac's registration only after every node runs
+  this version: an older one posts an order with frozen terms without its tax rows, and nothing adds them later.
+
+## Extra points a seller pays for (marketing plan PR 6.8, ADR-0081, 2026-12-26)
+
+`recordSellerPoints` of the facade (rule `system`, loyalty only) debits a seller order for the extra points its shop gave,
+or credits a part of it back. **Nothing calls it with real points yet**: the gate in `loyalty` is closed.
+
+- One charge a seller order, at most its sales; returns up to what was charged. Anything else is
+  `ledger-inconsistent` and writes nothing. Under the seller's cursor lock, once per `entryId`.
+- The tax is rounded half up on the charge. A return gives back the charge's tax less the tax on what is left, so a full
+  return ends at zero. No tax row when it is zero.
+- A debit that comes after the payout of its order lowers the next payout, as a refund does.
+- The cap of what a dispute can take back (`sellerShareOf`) leaves the charge out, as it does the seller cashback.
+- `totals` of the ledger has `sellerPoints` and `sellerPointsTax`, each less what was returned. The panels show the two
+  tiles only once there is such a row.
+- No `ledger-recorded` event: reporting does not know the kinds (FE-20261226-shop-points-in-reports).
 
 ## Payouts to approve in the dashboard's work queue (dashboard added cards PR 1, 2026-12-25)
 

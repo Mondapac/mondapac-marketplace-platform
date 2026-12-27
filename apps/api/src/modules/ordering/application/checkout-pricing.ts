@@ -144,6 +144,8 @@ export interface PricedOrder {
   readonly registrations: ReadonlyMap<Id<'Seller'>, SellerRegistration>;
   /** Mondapac's own registration of the same answer, to freeze on the order. */
   readonly ownRegistration: TaxAnswer['own'];
+  /** The tax on the commission of the same answer, to freeze on the order; null: none. */
+  readonly commissionTax: TaxAnswer['commission'];
 }
 
 /** Every delivery is charged at a fleet's price, which includes its tax. */
@@ -396,12 +398,15 @@ async function taxOf(
 
 /**
  * Whether two tax answers for the same lines were worked out from the same facts: the strategy, each
- * seller's registration and period, Mondapac's own, and every rate, the deliveries' too (ADR-0073 decision 2.4).
+ * seller's registration and period, Mondapac's own, the tax on its commission, and every rate, the
+ * deliveries' too (ADR-0073 decision 2.4).
  */
 const sameTaxFacts = (before: TaxAnswer, after: TaxAnswer): boolean =>
   before.strategyId === after.strategyId &&
   before.own.registered === after.own.registered &&
   before.own.periodId === after.own.periodId &&
+  before.commission?.rateBps === after.commission?.rateBps &&
+  before.commission?.method === after.commission?.method &&
   before.lines.every((line, index) => line.rateBps === after.lines[index]!.rateBps) &&
   [...before.registrations].every(([sellerId, { registered, periodId }]) => {
     const now = after.registrations.get(sellerId);
@@ -534,5 +539,6 @@ export async function priceOrder(
     platformDiscountTax: rule,
     registrations: taxed.value.registrations,
     ownRegistration: taxed.value.own,
+    commissionTax: taxed.value.commission,
   });
 }

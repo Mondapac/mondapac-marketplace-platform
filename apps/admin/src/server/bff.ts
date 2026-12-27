@@ -389,6 +389,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'promotions/admin/referrals/export',
     // The points program: its rates, rewards and name, and its versions (loyalty, marketing plan PR 6.2).
     'loyalty/admin/program',
+    // What shops pay for the extra points they give (PR 6.8; loyalty.program.view).
+    'loyalty/admin/shop-points',
     'loyalty/admin/program/versions',
     // The members of the program and what is owed in points (marketing plan PR 6.6; protected key
     // loyalty.member.view for the members, loyalty.program.view for the report).
@@ -624,6 +626,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
   PUT: new Set([
     // The name of the points (loyalty, marketing plan PR 6.2).
     'loyalty/admin/program/name',
+    // That price, with a fresh two-step code (PR 6.8; loyalty.program.publish).
+    'loyalty/admin/shop-points',
     // The amount owed from which the pages warn (PR 6.6; loyalty.program.publish).
     'loyalty/admin/liability/alert',
     // One automatic email to customers switched on (asks a fresh two-step code) or off, with the
@@ -979,6 +983,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // A change of a law and tax rule: what it does, and scheduling it with a two-step code.
     'settings/admin/law-rules/preview',
     'settings/admin/law-rules/versions',
+    // Its legal hold, or the end of one, with a two-step code of its own.
+    'settings/admin/law-rules/holds',
     // One base64 picture for a site logo slot (storefront Appearance): the body cap of this path
     // is the larger image one.
     'storefront/admin/appearance/logo/images',
@@ -3579,7 +3585,7 @@ const UUID_LIST_200 =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(,[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}){0,199}$/i;
 /** The filters of the seller page's ledger list: the API validates them again. */
 const LEDGER_FILTER_SHAPES: Readonly<Record<string, RegExp>> = {
-  kind: /^(sale|shipping|commission|refund-sale|refund-shipping|refund-commission|dispute-debit|dispute-reinstate|cashback-seller|refund-cashback-seller|commission-tax|refund-commission-tax)$/,
+  kind: /^(sale|shipping|commission|refund-sale|refund-shipping|refund-commission|dispute-debit|dispute-reinstate|cashback-seller|refund-cashback-seller|commission-tax|refund-commission-tax|seller-points|seller-points-tax|refund-seller-points|refund-seller-points-tax)$/,
   side: /^(credit|debit)$/,
   // An order or seller order id.
   q: UUID,

@@ -8,6 +8,7 @@ import {
 } from '@mondapac/shared-kernel/testing';
 import { MemoryAutomaticMails } from '../../../../test/support/automatic-mail-fakes';
 import {
+  marketingRules,
   MemoryMarketingMailSlots,
   NEVER_QUIET,
 } from '../../../../test/support/marketing-mail-fakes';
@@ -239,8 +240,8 @@ describe.each([['AU'], ['ZZ']] as const)('the automatic emails in market %s', (c
       },
       policy: Object.assign(Object.create(base) as ConfigNotificationsPolicy, {
         automaticMails: () => settings,
-        marketingQuietHours: () => quiet,
       }),
+      rules: marketingRules(() => quiet),
       tokens: new HmacUnsubscribeTokens(new Uint8Array(32).fill(3)),
       mails,
       clock,

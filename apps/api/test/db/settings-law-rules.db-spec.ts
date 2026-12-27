@@ -2,8 +2,12 @@ import { ok, Temporal } from '@mondapac/shared-kernel';
 import type { MarketContext } from '@mondapac/shared-kernel';
 import { FixedClock } from '@mondapac/shared-kernel/testing';
 import { Client } from 'pg';
-import { LAW_RULE_NAMES, LAW_RULES } from '../../src/modules/settings/domain/law-rules';
-import type { LawRuleVersion } from '../../src/modules/settings/domain/law-rules';
+import {
+  LAW_RULE_NAMES,
+  LAW_RULES,
+  RETENTION_RULE_NAMES,
+} from '../../src/modules/settings/domain/law-rules';
+import type { LawRuleHold, LawRuleVersion } from '../../src/modules/settings/domain/law-rules';
 import { PrismaLawRuleRepository } from '../../src/modules/settings/infrastructure/prisma-law-rule.repository';
 import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
 import { TEST_MARKETS } from '../support/test-config';
@@ -82,13 +86,16 @@ describe.each(TEST_MARKETS)('law and tax rules in market %s (database)', (code) 
   it('takes exactly the limits of the registry for every rule', async () => {
     for (const rule of LAW_RULE_NAMES) {
       const { fields } = LAW_RULES[rule];
-      const values = (pick: 'min' | 'max') =>
-        Object.fromEntries(
+      const values = (pick: 'min' | 'max'): Record<string, number | string> => ({
+        ...Object.fromEntries(
           fields.map((field) => [
             field.name,
             'options' in field ? field.options.at(pick === 'min' ? 0 : -1)! : field[pick],
           ]),
-        );
+        ),
+        // Quiet hours never start and end at the same time.
+        ...(rule === 'marketing-mail' ? { quietFrom: 1 } : {}),
+      });
       // Taken, and then undone: the table keeps every row.
       const fits = async (candidate: unknown) => {
         await app.query('BEGIN');
@@ -128,12 +135,13 @@ describe.each(TEST_MARKETS)('law and tax rules in market %s (database)', (code) 
       expect(await fits(null)).toBe(false);
     }
     await expect(insert({ rule: 'gst-rate' })).rejects.toMatchObject({ code: CHECK });
-    await expect(
-      insert({
-        rule: 'invoice-limits',
-        values: { requiredMinor: 2, buyerDetailsMinor: 1 },
-      }),
-    ).rejects.toMatchObject({ code: CHECK });
+    for (const [rule, values] of [
+      ['invoice-limits', { requiredMinor: 2, buyerDetailsMinor: 1 }],
+      ['was-price', { windowDays: 30, minDaysAtPrice: 31 }],
+      ['marketing-mail', { maxMessages: 1, perDays: 7, quietFrom: 60, quietUntil: 60 }],
+    ] as const) {
+      await expect(insert({ rule, values })).rejects.toMatchObject({ code: CHECK });
+    }
   });
 
   it('refuses a start or a decision that is not now or ahead', async () => {
@@ -290,5 +298,67 @@ describe.each(TEST_MARKETS)('law and tax rules in market %s (database)', (code) 
     });
     await expect(owner.query(remove, [code, version.id])).rejects.toMatchObject({ code: RESTRICT });
     await expect(owner.query(`TRUNCATE ${TABLE}`)).rejects.toMatchObject({ code: RESTRICT });
+  });
+
+  it('keeps every hold decision: numbered, each the opposite of the last, its end 30 days later', async () => {
+    const holdOf = (seq: number, patch: Partial<LawRuleHold> = {}): LawRuleHold => {
+      const at = now();
+      const held = patch.held ?? seq % 2 === 1;
+      return {
+        ...{ id: ids.next<'LawRuleHold'>(), rule: 'behaviour', seq, held, reason: REASON },
+        ...{ effectiveAt: held ? at : at.add({ hours: 720 }), decidedAt: at, decidedBy: ADMIN },
+        ...patch,
+      };
+    };
+    const decide = (hold: LawRuleHold) => inUnit(() => store.addHold(market, hold));
+    expect(await inUnit(() => store.lastHold(market, 'behaviour'))).toBeNull();
+    // The first one is a hold and has the number 1.
+    await expect(decide(holdOf(1, { held: false }))).rejects.toThrow();
+    await expect(decide(holdOf(2, { held: true }))).rejects.toThrow();
+    const hold = holdOf(1);
+    await decide(hold);
+    for (const bad of [
+      holdOf(1),
+      holdOf(2, { held: true }),
+      holdOf(3),
+      holdOf(2, { effectiveAt: now().add({ hours: 719 }) }),
+      holdOf(2, { reason: 'too short' }),
+      holdOf(2, { decidedAt: now().subtract({ minutes: 6 }) }),
+      holdOf(1, { rule: 'tax-year' as never }),
+    ]) {
+      await expect(decide(bad)).rejects.toThrow();
+    }
+    const end = holdOf(2);
+    await decide(end);
+    await decide(holdOf(1, { rule: 'email-mark' }));
+    expect(await inUnit(() => store.lastHold(market, 'behaviour'))).toEqual(end);
+    const last = await inUnit(() => store.lastHolds(market));
+    expect(last.map(({ rule, seq }) => [rule, seq])).toEqual([
+      ['behaviour', 2],
+      ['email-mark', 1],
+    ]);
+    expect(await inUnit(() => store.holdHistory(market, 1))).toMatchObject([
+      { rule: 'email-mark' },
+    ]);
+    for (const client of [app, owner]) {
+      for (const text of [
+        'UPDATE settings.law_rule_holds SET held = NOT held',
+        'DELETE FROM settings.law_rule_holds',
+        'TRUNCATE settings.law_rule_holds',
+      ]) {
+        await expect(client.query(text)).rejects.toMatchObject({
+          code: client === app ? NO_PRIVILEGE : RESTRICT,
+        });
+      }
+    }
+  });
+
+  it('can put exactly the retention rules on hold', async () => {
+    const check = await owner.query<{ text: string }>(
+      `SELECT pg_get_constraintdef(oid) AS text FROM pg_constraint
+       WHERE conname = 'law_rule_holds_rule_check'`,
+    );
+    const named = [...check.rows[0]!.text.matchAll(/'([a-z-]+)'/g)].map(([, name]) => name);
+    expect(named.sort()).toEqual([...RETENTION_RULE_NAMES].sort());
   });
 });

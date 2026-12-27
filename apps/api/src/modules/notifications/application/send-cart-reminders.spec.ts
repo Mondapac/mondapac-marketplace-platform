@@ -7,8 +7,10 @@ import {
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
 import {
+  marketingRules,
   MemoryMarketingMailSlots,
   NEVER_QUIET,
+  startingQuietHours,
 } from '../../../../test/support/marketing-mail-fakes';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
@@ -240,8 +242,8 @@ describe.each([['AU'], ['ZZ']] as const)('cart reminders in market %s', (code) =
       },
       policy: Object.assign(Object.create(base) as ConfigNotificationsPolicy, {
         cartReminders: () => settings,
-        marketingQuietHours: () => quiet,
       }),
+      rules: marketingRules(() => quiet),
       tokens: new HmacUnsubscribeTokens(new Uint8Array(32).fill(3)),
       carts,
       reminders,
@@ -348,7 +350,7 @@ describe.each([['AU'], ['ZZ']] as const)('cart reminders in market %s', (code) =
   });
 
   it('takes no stage in quiet hours: a reminder still in its window goes when they end', async () => {
-    quiet = base.marketingQuietHours(market);
+    quiet = startingQuietHours(markets, market);
     // 23:00 in the Market, one hour and more into both Markets' quiet hours.
     const zone = base.marketTimezone(market);
     const night = Temporal.PlainDateTime.from('2026-10-20T23:00').toZonedDateTime(zone).toInstant();

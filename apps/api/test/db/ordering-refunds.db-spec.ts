@@ -135,6 +135,7 @@ import { PrismaAdminShipmentListReader } from '../../src/modules/ordering/infras
 import { migrationDatabaseUrl, orderingRefundsTestDatabaseUrl } from './test-database';
 import { FixedServiceAreaReader } from '../../src/platform/market-config/service-area-reader';
 import { FakeTaxTopics } from '../support/fake-tax-topics';
+import { FakeCommissionTax } from '../support/fake-commission-tax';
 
 const NO_SHIPMENT_FILTER: ShipmentListFilter = {
   ids: null,
@@ -3935,6 +3936,7 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
         ledger,
         rewards: new PrismaCommissionRewardRepository(db.service),
         policy: new ConfigCommissionPolicy(markets, new FakeTaxTopics()),
+        commissionTax: new FakeCommissionTax(),
         marketCommission: new MarketCommissionReader(
           new ConfigCommissionPolicy(markets, new FakeTaxTopics()),
           new PrismaMarketCommissionRepository(db.service),
@@ -3974,9 +3976,11 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
           recordSellerOrderDelivered: () => Promise.reject(new Error('not used')),
           sellerLostDisputes: () => Promise.reject(new Error('not used')),
           ownCommissionOn: () => Promise.reject(new Error('not used')),
+          ownCommissionsOn: () => Promise.reject(new Error('not used')),
           recordSellerCashback: () => Promise.reject(new Error('not used')),
           sellerOrderPayoutAnchor: () => Promise.reject(new Error('not used')),
           recordSellerCashbackReturn: () => Promise.reject(new Error('not used')),
+          recordSellerPoints: () => Promise.reject(new Error('not used')),
           sellerOrderRelease: () => Promise.reject(new Error('not used')),
           sellerOrdersLostToDisputes: () => Promise.reject(new Error('not used')),
         },

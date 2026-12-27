@@ -222,6 +222,8 @@ model MembershipsPlanSchedule {
   /// 1 to 500 trimmed characters (CHECK).
   reason             String
   appliesToMembers   Boolean                @map("applies_to_members")
+  /// The days of notice when it was decided (the law and tax rule `plan-notice`); 14 to 365 (CHECK).
+  noticeDays         Int                    @default(30) @map("notice_days")
   /// scheduled, live (waiting for its return) or closed (CHECK).
   state              String                 @db.VarChar(16)
   /// How it closed (CHECK); null while open.

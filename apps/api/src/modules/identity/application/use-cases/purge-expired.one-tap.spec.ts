@@ -34,6 +34,7 @@ it.each(TEST_MARKETS)(
         challenges: fakes.challengeRepository,
         invitations: fakes.invitationRepository,
         oneTapTokens: fakes.oneTapTokenRepository,
+        retention: fakes.retention,
         policy: new MarketConfigIdentityPolicy(markets),
         clock: new FixedClock(NOW),
       }).execute(testCallContext(market, 'system', 'one-tap-purge-1'), {});

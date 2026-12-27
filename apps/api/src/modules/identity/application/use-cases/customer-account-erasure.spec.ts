@@ -95,6 +95,7 @@ describe.each(TEST_MARKETS)(
       sessions: fakes.sessionRepository,
       audit: fakes.audit,
       emailMarks: fakes.emailMarks,
+      retention: fakes.retention,
       clock: new FixedClock(START),
     });
     const customer = (accountId = CUSTOMER, sessionId = CURRENT) =>
@@ -288,6 +289,30 @@ describe.each(TEST_MARKETS)(
         expect(refused).toEqual({ ok: false, error: { code: 'access.denied' } });
         expect(fakes.accounts.has(ADMIN)).toBe(true);
         expect(fakes.subjectKeys.get(ADMIN)).not.toBe('destroyed');
+      });
+
+      it('waits while the period of the marks cannot be read, and goes on without one or on hold', async () => {
+        const erase = (accountId: Id<'Account'>) =>
+          new EraseCustomerAccount(gate, deps()).execute(system(), {
+            accountId,
+            requestId: REQUEST,
+          });
+        fakes.retention.down = true;
+        expect(await erase(CUSTOMER)).toEqual({ ok: false, error: { code: 'access.unavailable' } });
+        expect(fakes.accounts.has(CUSTOMER)).toBe(true);
+        expect(fakes.emailMarkRows).toEqual([]);
+        expect(fakes.audits).toEqual([]);
+        fakes.retention.down = false;
+        // A hold keeps the marks that exist; a new one gets its normal end.
+        fakes.retention.held.add('email-mark');
+        expect((await erase(CUSTOMER)).ok).toBe(true);
+        expect(fakes.emailMarkRows).toHaveLength(1);
+        expect(fakes.emailMarkRows[0]!.expiresAt!.epochMilliseconds).toBeGreaterThan(
+          START.epochMilliseconds,
+        );
+        fakes.retention.values['email-mark'] = null;
+        expect((await erase(OTHER_CUSTOMER)).ok).toBe(true);
+        expect(fakes.emailMarkRows).toHaveLength(1);
       });
 
       it('is for the system actor only', async () => {

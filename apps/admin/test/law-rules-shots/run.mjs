@@ -66,6 +66,15 @@ const shots = [
       await page.getByLabel('Tax invoice needed from (AUD)').fill('x');
     },
   ],
+  [
+    'messages',
+    'new',
+    async (page) => {
+      await page.getByRole('button', { name: 'Change Marketing messages to buyers' }).click();
+      await page.getByRole('button', { name: 'Check change' }).click();
+      await page.getByLabel('Quiet hours end').fill('20:00');
+    },
+  ],
   ['check', 'new', check],
   ['early', 'early', check],
   ['choice', 'new', choice],
@@ -76,6 +85,13 @@ const shots = [
       await choice(page);
       await page.getByRole('button', { name: 'Check change' }).click();
       await page.getByText('What changes').waitFor();
+    },
+  ],
+  [
+    'commission',
+    'new',
+    async (page) => {
+      await page.getByRole('button', { name: 'Change GST on commission' }).click();
     },
   ],
   [
@@ -90,6 +106,19 @@ const shots = [
   ],
   ['view', 'open', menu('View')],
   ['cancel', 'open', menu(/^Cancel change/)],
+  [
+    'deletes',
+    'deletes',
+    async (page) => {
+      await page.getByRole('button', { name: 'Change How long browsing history is kept' }).click();
+      await page.getByLabel('Keep for signed-in buyers (months)').fill('6');
+      await page.getByLabel('Start day').fill('2027-02-01');
+      await page.getByRole('button', { name: 'Check change' }).click();
+      await page.getByText('What changes').waitFor();
+    },
+  ],
+  ['hold', 'new', (page) => page.getByRole('switch', { name: 'Sign-in records' }).click()],
+  ['hold-end', 'open', (page) => page.getByRole('switch', { name: 'Sign-in records' }).click()],
 ];
 const wanted = process.argv[3]?.split(',');
 for (const [name, variant, act] of shots) {

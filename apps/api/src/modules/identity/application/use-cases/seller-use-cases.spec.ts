@@ -283,7 +283,7 @@ function setUp(signUpOpen = true) {
       memberships: fakes.membershipRepository,
       assignments: fakes.assignmentRepository,
       sellerAccess: fakes.sellerAccessRepository,
-      policy,
+      retention: fakes.retention,
       clock,
     }),
   };
@@ -1502,7 +1502,7 @@ describe.each(TEST_MARKETS)('seller account and limited sign-in in market %s (sl
       await signUp(s);
       const owner = account(s).id;
       const sellerId = sellerOf(s).sellerId;
-      const days = policy.unverifiedAccountRetentionDays(market);
+      const days = s.fakes.retention.values['unverified-accounts']!.days;
 
       s.clock.advance(Temporal.Duration.from({ hours: days * 24 + 1 }));
       await expect(s.purge.execute(system, {})).resolves.toEqual({
@@ -1523,7 +1523,7 @@ describe.each(TEST_MARKETS)('seller account and limited sign-in in market %s (sl
     it('never touches a registered seller', async () => {
       const s = setUp();
       await registered(s);
-      const days = policy.unverifiedAccountRetentionDays(market);
+      const days = s.fakes.retention.values['unverified-accounts']!.days;
 
       s.clock.advance(Temporal.Duration.from({ hours: days * 24 + 1 }));
       await expect(s.purge.execute(system, {})).resolves.toEqual({

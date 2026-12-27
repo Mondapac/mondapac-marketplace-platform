@@ -289,12 +289,23 @@ export const ADMIN_LANGUAGE_TURNED_OFF = 'admin.language-turned-off';
  */
 export const ADMIN_LAW_RULE_RISK = 'admin.law-rule-risk';
 /** settings' rules; in-app-notice-use-cases.spec checks they match its event. */
-export const LAW_RULE_DECISIONS = ['scheduled', 'cancelled'] as const;
+export const LAW_RULE_DECISIONS = ['scheduled', 'cancelled', 'hold-placed', 'hold-ended'] as const;
 export const LAW_RULE_CODES = [
   'invoice-limits',
   'tax-year',
   'tax-status-evidence',
+  'seller-applications',
+  'email-mark',
+  'sign-in-records',
+  'unverified-accounts',
+  'behaviour',
+  'diet-reports',
   'platform-discount-tax',
+  'commission-tax',
+  'was-price',
+  'marketing-mail',
+  'points-notice',
+  'plan-notice',
 ] as const;
 /** languages' registry codes; in-app-notice-use-cases.spec checks they match languages' event. */
 export const LANGUAGE_CODES = [

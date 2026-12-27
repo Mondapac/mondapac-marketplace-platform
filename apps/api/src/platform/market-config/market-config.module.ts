@@ -3,6 +3,7 @@ import { Global, Module } from '@nestjs/common';
 import type { AppConfig } from '../config/app-config';
 import { APP_CONFIG } from '../config/config.module';
 import { BlockedContentScanSources } from '../content-filter/blocked-content-scan';
+import { RetentionCounters } from '../retention/retention-periods';
 import { ContentFilter } from '../content-filter/content-filter';
 import { LiveBlockedWords } from '../content-filter/live-blocked-words';
 import { loadMarketConfigs } from './market-config';
@@ -37,6 +38,8 @@ const SERVICE_AREA_CONFIG = Symbol('SERVICE_AREA_CONFIG');
     },
     // The sources of "Scan existing content" (phase 6): modules register theirs when built.
     { provide: BlockedContentScanSources, useFactory: () => new BlockedContentScanSources() },
+    // What a shorter retention period would delete (ADR-0076): modules register their counts when built.
+    { provide: RetentionCounters, useFactory: () => new RetentionCounters() },
     {
       provide: ContentFilter,
       inject: [MarketRegistry, LiveBlockedWords],
@@ -93,6 +96,7 @@ const SERVICE_AREA_CONFIG = Symbol('SERVICE_AREA_CONFIG');
     ContentFilter,
     LiveBlockedWords,
     BlockedContentScanSources,
+    RetentionCounters,
   ],
 })
 export class MarketConfigModule {}

@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { AuditEntry, CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
 import {
@@ -18,21 +19,30 @@ import {
 import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
+import { RetentionCounters } from '../../../platform/retention/retention-periods';
 import {
   LAW_RULE_NAMES,
+  LAW_RULES,
   lawRuleValues,
+  LONG_NOTICE_HOURS,
+  RETENTION_RULE_NAMES,
+  startOfDay,
   type LawRule,
+  type LawRuleHold,
   type LawRuleVersion,
 } from '../domain/law-rules';
 import { SettingsFacadeImplementation } from '../presentation/settings.facade';
 import { lawRuleMarketOf } from '../infrastructure/law-rule-market';
+import { SettingsRetentionPeriods } from '../infrastructure/settings-retention-periods';
 import type { LawRuleChangeInput, LawRuleDependencies } from './law-rules';
 import type { LawRuleRepository } from './ports/law-rule.repository';
 import type { MarketSettingRepository } from './ports/market-setting.repository';
 import { CancelLawRuleChange } from './use-cases/cancel-law-rule-change.use-case';
+import { DecideLawRuleHold } from './use-cases/decide-law-rule-hold.use-case';
 import { PreviewLawRuleChange } from './use-cases/preview-law-rule-change.use-case';
 import { ReadLawRuleSystem } from './use-cases/read-law-rule-system.use-case';
 import { ReadLawRule } from './use-cases/read-law-rule.use-case';
+import { ReadRetentionRule } from './use-cases/read-retention-rule.use-case';
 import { ScheduleLawRuleChange } from './use-cases/schedule-law-rule-change.use-case';
 import { ViewLawRules } from './use-cases/view-law-rules.use-case';
 
@@ -52,6 +62,7 @@ const [SARA, SESSION] = [id<'Account'>(1), id<'Session'>(0x61)];
 
 class MemoryRules implements LawRuleRepository {
   rows: LawRuleVersion[] = [];
+  holds: LawRuleHold[] = [];
   down = false;
   /** What the database answers to the next write. */
   refuses: string | null = null;
@@ -95,6 +106,20 @@ class MemoryRules implements LawRuleRepository {
     this.rows = this.rows.map((row) => (row.id === key ? { ...row, cancelled } : row));
     return Promise.resolve(found);
   }
+  lastHold(_market: MarketContext, rule: LawRule) {
+    if (this.down) return Promise.reject(new Error('store down'));
+    return Promise.resolve(this.holds.findLast((hold) => hold.rule === rule) ?? null);
+  }
+  lastHolds() {
+    return Promise.resolve([...new Map(this.holds.map((hold) => [hold.rule, hold])).values()]);
+  }
+  holdHistory(_market: MarketContext, limit: number) {
+    return Promise.resolve([...this.holds].reverse().slice(0, limit));
+  }
+  addHold(_market: MarketContext, hold: LawRuleHold) {
+    this.holds.push(hold);
+    return Promise.resolve();
+  }
 }
 
 describe.each(TEST_MARKETS)('the law and tax rules in market %s', (code) => {
@@ -122,12 +147,14 @@ describe.each(TEST_MARKETS)('the law and tax rules in market %s', (code) => {
   let secondAdmin: string | null;
   let outbox: RecordingOutbox;
   let deps: LawRuleDependencies;
+  let counters: RetentionCounters;
 
   beforeEach(() => {
     rules = new MemoryRules();
     clock = new FixedClock(T0);
     [entries, codes, locked, secondAdmin] = [[], [], [], null];
     outbox = new RecordingOutbox();
+    counters = new RetentionCounters();
     deps = {
       settings: {
         unitOfWork: new FakeUnitOfWork(),
@@ -159,6 +186,7 @@ describe.each(TEST_MARKETS)('the law and tax rules in market %s', (code) => {
       names: { namesOf: () => Promise.resolve(new Map([[SARA, 'Sara']])) },
       outbox,
       ids: new SequenceIdGenerator(clock),
+      counters,
       marketOf: () => ({ starting, currency, timeZone }),
     };
   });
@@ -332,6 +360,27 @@ describe.each(TEST_MARKETS)('the law and tax rules in market %s', (code) => {
     expect(await read()).toBe('reduces');
   });
 
+  it('changes how the tax on the commission is worked out, from its day on', async () => {
+    const system = testCallContext(market, 'system', 'law-rules-job-0003');
+    const read = async () => {
+      const answer = await facade().lawRule(system, 'commission-tax');
+      return answer.ok ? answer.value?.values.commissionTax : answer.error.code;
+    };
+    // The adviser's answer: on top of the commission.
+    expect(await read()).toBe('on-top');
+    await scheduled({
+      ...{ rule: 'commission-tax', values: { commissionTax: 'included' }, followsId: null },
+      ...{ startsNow: false, startsOn: day(10) },
+    });
+    expect(entries.at(-1)).toMatchObject({
+      before: { values: [], choices: ['on-top'] },
+      after: { rule: 'commission-tax', values: [], choices: ['included'] },
+    });
+    expect(await read()).toBe('on-top');
+    clock.set(rules.rows.at(-1)!.startsAt);
+    expect(await read()).toBe('included');
+  });
+
   it('refuses bad input, the value in force, and a change the admin did not see', async () => {
     for (const [input, path, issue] of [
       [month(otherMonth, { rule: 'gst-rate' }), 'rule', 'value'],
@@ -482,5 +531,185 @@ describe.each(TEST_MARKETS)('the law and tax rules in market %s', (code) => {
     expect((await ruleOf('tax-year')).inForce).toMatchObject({ values: null, unreadable: true });
     rules.down = true;
     expect(await read(system)).toEqual(err({ code: 'access.unavailable' }));
+  });
+
+  describe('retention periods', () => {
+    const system = testCallContext(market, 'system', 'law-rules-job-0001');
+    const periods = () =>
+      new SettingsRetentionPeriods({
+        toDelete: new ReadRetentionRule(gate, deps),
+        inForce: new ReadLawRule(gate, deps),
+        inForceSystem: new ReadLawRuleSystem(gate, deps),
+      });
+    const signIns = (days: number, startsOn: string | null): LawRuleChangeInput => ({
+      ...{ rule: 'sign-in-records', values: { days }, followsId: null },
+      ...(startsOn === null ? { startsNow: true } : { startsNow: false, startsOn }),
+    });
+    const kept = starting['sign-in-records']!.days;
+    const decide = (held: boolean, seq: number, more: object = {}) =>
+      new DecideLawRuleHold(gate, deps).execute(ADMIN, {
+        ...{ rule: 'sign-in-records', held, seq, reason: REASON, ...more },
+      });
+    const coded = (way: 'hold' | 'release', seq: number) => {
+      codes = [`settings.law-rule.hold sign-in-records:${seq}:${way}`];
+      return decide(way === 'hold', seq);
+    };
+
+    beforeEach(() => {
+      jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+      jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    });
+    afterEach(() => jest.restoreAllMocks());
+
+    it('gives every shorter period 30 days, and a longer one none', () => {
+      for (const rule of RETENTION_RULE_NAMES) {
+        const { noticeHours } = LAW_RULES[rule];
+        const fields = LAW_RULES[rule].fields.filter((field) => 'min' in field);
+        expect(fields).toHaveLength(LAW_RULES[rule].fields.length);
+        const at = (pick: 'min' | 'max') =>
+          Object.fromEntries(fields.map((field) => [field.name, field[pick]]));
+        expect(noticeHours(at('min'), at('max'))).toBe(0);
+        expect(noticeHours(null, at('max'))).toBe(LONG_NOTICE_HOURS);
+        for (const { name, min } of fields) {
+          expect(noticeHours(at('max'), { ...at('max'), [name]: min })).toBe(LONG_NOTICE_HOURS);
+        }
+      }
+    });
+
+    it('counts what a shorter period deletes on its first day, and says when it cannot', async () => {
+      const asked: unknown[] = [];
+      let answer: () => Promise<number | null> = () => Promise.resolve(12);
+      counters.register('sign-in-records', (_context, change, limit) => {
+        asked.push({ ...change, at: change.at.toString(), limit });
+        return answer();
+      });
+      const deletes = async (input: LawRuleChangeInput) => {
+        const shown = await preview(input);
+        return shown.ok ? shown.value.deletes : shown.error;
+      };
+      const shorter = signIns(kept - 1, day(40));
+      expect(await deletes(shorter)).toEqual({ count: 12, more: false });
+      const at = startOfDay(day(40), timeZone)!.toString();
+      const change = { before: { days: kept }, after: { days: kept - 1 }, at, limit: 10_001 };
+      expect(asked).toEqual([change]);
+      answer = () => Promise.resolve(10_001);
+      expect(await deletes(shorter)).toEqual({ count: 10_000, more: true });
+      answer = () => Promise.reject(new Error('store down'));
+      expect(await deletes(shorter)).toEqual({ count: null, more: false });
+      answer = () => new Promise(() => undefined);
+      jest.useFakeTimers();
+      const late = deletes(shorter);
+      await jest.advanceTimersByTimeAsync(3_000);
+      expect(await late).toEqual({ count: null, more: false });
+      jest.useRealTimers();
+      // Longer deletes nothing; a mark keeps its own end; no counter is "not known".
+      expect(await deletes(signIns(kept + 1, null))).toBeNull();
+      expect(await deletes({ ...shorter, rule: 'email-mark', values: { days: 100 } })).toBeNull();
+      expect(
+        await deletes({ ...shorter, rule: 'unverified-accounts', values: { days: 1 } }),
+      ).toEqual({ count: null, more: false });
+      // On hold nothing was deleted meanwhile: everything older counts.
+      expect((await coded('hold', 0)).ok).toBe(true);
+      answer = () => Promise.resolve(3);
+      // The slow count of before is still under way: a second one is not started beside it.
+      expect(await deletes(shorter)).toEqual({ count: null, more: false });
+      counters.running.clear();
+      await deletes(shorter);
+      expect(asked.at(-1)).toEqual({ ...change, before: null });
+      // A hold that ends before the start: the clean-up has caught up by then.
+      expect((await coded('release', 1)).ok).toBe(true);
+      await deletes(shorter);
+      expect(asked.at(-1)).toEqual(change);
+    });
+
+    it('stops deleting at once, and starts again 30 days after the end is decided', async () => {
+      const deleteBy = () => periods().toDeleteBy(system, 'sign-in-records');
+      expect(await deleteBy()).toEqual({ days: kept });
+      const none = await ruleOf('sign-in-records');
+      expect(none.hold).toEqual({ held: false, until: null, seq: 0 });
+      expect((await ruleOf('tax-year')).hold).toBeNull();
+
+      expect(await coded('hold', 0)).toMatchObject({ value: { effectiveAt: T0 } });
+      expect(await deleteBy()).toBeNull();
+      // Reads and stored ends go on with the period.
+      expect(await periods().inForce(system, 'sign-in-records')).toEqual(ok({ days: kept }));
+      expect((await ruleOf('sign-in-records')).hold).toEqual({ held: true, until: null, seq: 1 });
+      const told = [{ payload: { rule: 'sign-in-records', decision: 'hold-placed' } }];
+      expect(outbox.appended).toMatchObject(told);
+
+      const until = T0.add({ hours: LONG_NOTICE_HOURS });
+      expect(await coded('release', 1)).toMatchObject({ value: { effectiveAt: until } });
+      expect((await ruleOf('sign-in-records')).hold).toEqual({ held: true, until, seq: 2 });
+      expect(outbox.appended).toMatchObject([
+        ...told,
+        { payload: { rule: 'sign-in-records', decision: 'hold-ended' } },
+      ]);
+      clock.set(until.subtract({ seconds: 1 }));
+      expect(await deleteBy()).toBeNull();
+      clock.set(until);
+      expect(await deleteBy()).toEqual({ days: kept });
+      expect((await ruleOf('sign-in-records')).hold).toEqual({ held: false, until: null, seq: 2 });
+      expect((await view()).holds).toMatchObject([
+        { held: false, decidedBy: 'Sara', reason: REASON },
+        { held: true, effectiveAt: T0 },
+      ]);
+      expect(entries).toMatchObject([
+        {
+          action: 'settings.law-rule-hold.decided',
+          before: { held: false },
+          after: { held: true },
+        },
+        {
+          action: 'settings.law-rule-hold.decided',
+          before: { held: true },
+          after: { held: false },
+        },
+      ]);
+      expect(JSON.stringify(entries)).not.toContain(REASON);
+    });
+
+    it('takes a hold decision only with its own code, and only on what the admin saw', async () => {
+      for (const [more, path] of [
+        [{ rule: 'tax-year' }, 'rule'],
+        [{ held: 'true' }, 'held'],
+        [{ seq: -1 }, 'seq'],
+        [{ seq: undefined }, 'seq'],
+        [{ reason: 'short' }, 'reason'],
+        [{ held: false }, 'held'],
+      ] as const) {
+        expect(await decide(true, 0, more)).toMatchObject({
+          error: { code: 'validation.failed', fields: [{ path }] },
+        });
+      }
+      codes = ['settings.law-rule.hold sign-in-records:0:release'];
+      expect(await decide(true, 0)).toMatchObject({ error: { code: 'second-factor.required' } });
+      // The unit is rolled back by the real store; the fake is put back by hand.
+      rules.holds = [];
+      expect((await coded('hold', 0)).ok).toBe(true);
+      expect(await coded('hold', 0)).toEqual(err({ code: 'settings.conflict' }));
+      expect(await decide(true, 1)).toMatchObject({ error: { code: 'validation.failed' } });
+      // While a second admin is required, a hold may be placed and not ended.
+      secondAdmin = 'on';
+      expect(await coded('release', 1)).toEqual(err({ code: 'tax.second-admin-no-step' }));
+      expect((await new DecideLawRuleHold(gate, deps).execute(actor('seller'), {})).ok).toBe(false);
+      codes = ['settings.law-rule.hold behaviour:0:hold'];
+      expect((await decide(true, 0, { rule: 'behaviour' })).ok).toBe(true);
+    });
+
+    it('deletes nothing by a rule or a hold that cannot be read', async () => {
+      const both = async () => [
+        await periods().toDeleteBy(system, 'sign-in-records'),
+        await periods().inForce(system, 'sign-in-records'),
+      ];
+      const refused = err({ code: 'access.unavailable' });
+      await scheduled(signIns(kept + 1, null));
+      expect(await both()).toEqual([{ days: kept + 1 }, ok({ days: kept + 1 })]);
+      rules.rows = rules.rows.map((row) => ({ ...row, values: null }));
+      expect(await both()).toEqual([null, refused]);
+      rules.down = true;
+      expect(await both()).toEqual([null, refused]);
+      // What to delete is for jobs only.
+      expect(await periods().toDeleteBy(ADMIN, 'sign-in-records')).toBeNull();
+    });
   });
 });
