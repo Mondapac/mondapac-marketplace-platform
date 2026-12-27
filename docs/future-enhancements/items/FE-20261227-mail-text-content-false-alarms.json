@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261227-mail-text-content-false-alarms",
+  "area": "content",
+  "title": "Email texts: two false alarms of the content rules",
+  "desc": "In 'Account already exists' any new sentence with the word password is refused, because the locked sentences beside it say 'with this email' and 'email' counts as a word that asks for something. The admin has to write around the word. In seller mails 'your shop' gives the warning about advertising. Tell the noun email from the verb, and leave 'shop' out for seller mails, with a security review: the first rule keeps emails from asking for a password.",
+  "src": "docs/modules/notifications/mail-texts.md, PR 2.5",
+  "date": "2026-12-27",
+  "trig": "Admins report that a harmless sentence is refused, or the next change to content-rules.ts",
+  "prio": "پایین",
+  "status": "موکول"
+}

@@ -31,8 +31,8 @@ export default async function EmailTextRoute({
   }
   const title = t('emails.title');
   const { permissionKeys, csrfToken, email, timezone, marketTimezone } = gate.session;
-  const shell = (body: React.ReactNode) => (
-    <SettingsShell session={gate.session} linkId="emails" title={title} nested>
+  const shell = (body: React.ReactNode, name = title) => (
+    <SettingsShell session={gate.session} linkId="emails" title={name} nested>
       {body}
     </SettingsShell>
   );
@@ -74,5 +74,6 @@ export default async function EmailTextRoute({
       address={email}
       zone={localZone(timezone, marketTimezone)}
     />,
+    read.body.name,
   );
 }

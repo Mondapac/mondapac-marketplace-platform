@@ -28,6 +28,11 @@ import {
   TAX_SETTINGS_VIEW_PERMISSION,
 } from '../tax/settings-types.ts';
 import {
+  COMMISSION_HREF,
+  COMMISSION_MANAGE_PERMISSION,
+  COMMISSION_VIEW_PERMISSION,
+} from '../commission-settings/types.ts';
+import {
   LAW_RULES_HREF,
   LAW_RULES_MANAGE_PERMISSION,
   LAW_RULES_VIEW_PERMISSION,
@@ -410,6 +415,15 @@ export const settingsGroups: readonly SettingsGroup[] = [
     labelKey: 'settings.hub.group.money',
     icon: 'wallet',
     links: [
+      {
+        id: 'commission-payouts',
+        labelKey: 'settings.hub.link.commission-payouts',
+        descriptionKey: 'settings.hub.about.commission-payouts',
+        keywordsKey: 'settings.hub.words.commission-payouts',
+        href: COMMISSION_HREF,
+        view: [COMMISSION_VIEW_PERMISSION],
+        manage: [COMMISSION_MANAGE_PERMISSION],
+      },
       {
         id: 'wallet',
         labelKey: 'settings.hub.link.wallet',

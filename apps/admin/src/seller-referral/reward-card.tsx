@@ -26,7 +26,8 @@ export function RewardCard({
   /** When the lower commission of the new shop starts; null for the shop that invites. */
   readonly start: RateStart | null;
   readonly currency: string;
-  readonly normalRate: string;
+  /** Null: it cannot be read now, so no lower one can be published. */
+  readonly normalRate: string | null;
   readonly errorOf: (field: TermsField) => string | undefined;
   readonly onChange: (patch: Partial<PartyForm>, ...fields: TermsField[]) => void;
   readonly onStart: (start: RateStart) => void;
@@ -52,7 +53,9 @@ export function RewardCard({
       <p className="text-sm text-fg-muted">{t(`${party}.help`)}</p>
       <SwitchRow
         label={t('rate.on')}
-        help={t('rate.help', { rate: normalRate })}
+        help={
+          normalRate === null ? t('rate.help-unavailable') : t('rate.help', { rate: normalRate })
+        }
         checked={value.rate}
         changed={saved !== null && saved.rate !== value.rate}
         onCheckedChange={(rate) =>

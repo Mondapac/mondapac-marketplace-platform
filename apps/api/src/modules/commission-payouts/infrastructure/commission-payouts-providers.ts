@@ -27,9 +27,14 @@ import {
   MarketCommissionReader,
 } from '../application/market-commission-reader';
 import {
+  COMMISSION_PREVIEW_READER,
   MARKET_COMMISSION_REPOSITORY,
+  type CommissionPreviewReader,
   type MarketCommissionRepository,
 } from '../application/ports/market-commission.repository';
+import { SAFETY_LIMITS, type SafetyLimitsReader } from '../application/ports/safety-limits';
+import { ConfigSafetyLimits } from './config-safety-limits';
+import { PrismaCommissionPreviewReader } from './prisma-commission-preview.reader';
 import {
   COMMISSION_POLICY,
   type CommissionPolicy,
@@ -193,6 +198,17 @@ export const commissionPayoutsProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): MarketCommissionRepository =>
       new PrismaMarketCommissionRepository(prisma),
+  },
+  {
+    provide: COMMISSION_PREVIEW_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): CommissionPreviewReader =>
+      new PrismaCommissionPreviewReader(prisma),
+  },
+  {
+    provide: SAFETY_LIMITS,
+    inject: [MarketRegistry],
+    useFactory: (markets: MarketRegistry): SafetyLimitsReader => new ConfigSafetyLimits(markets),
   },
   {
     provide: MARKET_COMMISSION_READER,

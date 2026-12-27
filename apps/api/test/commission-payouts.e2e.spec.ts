@@ -21,6 +21,8 @@ import { SetSellerPayoutTerms } from '../src/modules/commission-payouts/applicat
 import { ViewSellerPayoutTerms } from '../src/modules/commission-payouts/application/use-cases/view-seller-payout-terms.use-case';
 import { COMMISSION_PAYOUTS_STEP_UP_ACTIONS } from '../src/modules/commission-payouts/contracts/step-up';
 import {
+  COMMISSION_PAYOUTS_MARKET_COMMISSION_MANAGE,
+  COMMISSION_PAYOUTS_MARKET_COMMISSION_VIEW,
   COMMISSION_PAYOUTS_DISPUTE_ATTRIBUTE,
   COMMISSION_PAYOUTS_DISPUTE_VIEW,
   COMMISSION_PAYOUTS_RATE_EDIT,
@@ -33,6 +35,10 @@ import {
   COMMISSION_PAYOUTS_PAYOUT_TERMS_VIEW,
   COMMISSION_PAYOUTS_PAYOUT_VIEW,
 } from '../src/modules/commission-payouts/contracts/permissions';
+import { CancelMarketCommission } from '../src/modules/commission-payouts/application/use-cases/cancel-market-commission.use-case';
+import { PreviewMarketCommission } from '../src/modules/commission-payouts/application/use-cases/preview-market-commission.use-case';
+import { ScheduleMarketCommission } from '../src/modules/commission-payouts/application/use-cases/schedule-market-commission.use-case';
+import { ViewMarketCommission } from '../src/modules/commission-payouts/application/use-cases/view-market-commission.use-case';
 import { ViewCommissionRate } from '../src/modules/commission-payouts/application/use-cases/view-commission-rate.use-case';
 import { ViewOwnExclusiveCommission } from '../src/modules/commission-payouts/application/use-cases/view-own-exclusive-commission.use-case';
 import { ViewOwnLedger } from '../src/modules/commission-payouts/application/use-cases/view-own-ledger.use-case';
@@ -129,6 +135,9 @@ it('maps every refusal code of the commission-payouts routes to its exact status
     'commission-payouts.dispute.already-decided': 409,
     'commission-payouts.dispute.amount-out-of-range': 400,
     'commission-payouts.unavailable': 503,
+    'commission-payouts.market-commission-not-found': 404,
+    'commission-payouts.market-commission-pending': 409,
+    'commission-payouts.market-commission-started': 409,
     'commission-payouts.payout-not-found': 404,
     'commission-payouts.payout.not-awaiting-approval': 409,
     'commission-payouts.payout.amount-changed': 409,
@@ -159,6 +168,8 @@ it('declares the payout terms view as unprotected and every change (the commissi
       COMMISSION_PAYOUTS_DISPUTE_ATTRIBUTE,
       COMMISSION_PAYOUTS_PAYOUT_VIEW,
       COMMISSION_PAYOUTS_PAYOUT_APPROVE,
+      COMMISSION_PAYOUTS_MARKET_COMMISSION_VIEW,
+      COMMISSION_PAYOUTS_MARKET_COMMISSION_MANAGE,
       COMMISSION_PAYOUTS_MONEY_CHECK_VIEW,
       COMMISSION_PAYOUTS_MONEY_CHECK_CLOSE,
     ].map((p) => [p.key, p.scope, p.protected]),
@@ -172,6 +183,8 @@ it('declares the payout terms view as unprotected and every change (the commissi
     ['commission-payouts.dispute.attribute', 'platform', true],
     ['commission-payouts.payout.view', 'platform', false],
     ['commission-payouts.payout.approve', 'platform', true],
+    ['commission-payouts.market-commission.view', 'platform', false],
+    ['commission-payouts.market-commission.manage', 'platform', true],
     ['commission-payouts.money-check.view', 'platform', false],
     ['commission-payouts.money-check.close', 'platform', true],
   ]);
@@ -222,6 +235,14 @@ it('declares the payout terms view as unprotected and every change (the commissi
       // The code is given for one payout, one amount and one reason.
       subjectBound: true,
     },
+    // The code is given for one change with its start, or for the change to cancel.
+    ...['schedule', 'cancel'].map((action) => ({
+      key: `commission-payouts.market-commission.${action}`,
+      defaultRequired: true,
+      locked: true,
+      audience: 'admin',
+      subjectBound: true,
+    })),
   ]);
 });
 
@@ -288,6 +309,14 @@ describe.each(TEST_MARKETS)('commission and ledger over HTTP in market %s', (cod
           .useValue(stub('export-seller-ledger'))
           .overrideProvider(ExportSellerPayoutHolds)
           .useValue(stub('export-seller-holds'))
+          .overrideProvider(ViewMarketCommission)
+          .useValue(stub('view-market-commission'))
+          .overrideProvider(PreviewMarketCommission)
+          .useValue(stub('preview-market-commission'))
+          .overrideProvider(ScheduleMarketCommission)
+          .useValue(stub('schedule-market-commission'))
+          .overrideProvider(CancelMarketCommission)
+          .useValue(stub('cancel-market-commission'))
           .overrideProvider(ViewPayout)
           .useValue(stub('view-payout'))
           .overrideProvider(ApprovePayout)
@@ -1024,6 +1053,125 @@ describe.each(TEST_MARKETS)('commission and ledger over HTTP in market %s', (cod
         expect(action).toBeDefined();
       },
     );
+  });
+
+  describe("the Market's commission", () => {
+    const ROUTE = '/commission-payouts/admin/market-commission';
+    const VERSION = id<'MarketCommissionVersion'>(0xa601);
+    const change = {
+      setting: 'general-rate',
+      value: { rateBps: 1600 },
+      startsOn: '2027-03-01',
+      followsId: null,
+    };
+    const reason = 'Yearly price review';
+    const writes = [
+      ['preview-market-commission', `${ROUTE}/preview`, change],
+      ['schedule-market-commission', `${ROUTE}/versions`, { ...change, reason }],
+      ['cancel-market-commission', `${ROUTE}/versions/${VERSION}/cancel`, { reason }],
+    ] as const;
+
+    it('reads for an admin with instants and amounts as text, no-store', async () => {
+      await boot();
+      next = ok({
+        now: START,
+        currency,
+        timeZone: 'Etc/UTC',
+        settings: [
+          {
+            setting: 'general-rate',
+            fields: [],
+            value: { rateBps: 1500 },
+            since: null,
+            versionId: null,
+            next: {
+              id: VERSION,
+              value: { rateBps: 1600 },
+              startsAt: START,
+              cancellable: true,
+              sellersTold: true,
+            },
+          },
+        ],
+        versions: [],
+        sellersWithOwnRate: 2,
+        rewardsAllowed: false,
+        safety: {
+          largestTransfer: { amount: 500000n, currency },
+          dailyAlert: null,
+          bankChangeWaitHours: 24,
+          firstPayoutByAdmin: true,
+        },
+      });
+      const read = await call('get', 'admin', ROUTE, admin());
+      expect(read.status).toBe(200);
+      expect(read.headers['cache-control']).toBe('no-store');
+      expect(read.body).toMatchObject({
+        now: START.toString(),
+        settings: [{ next: { id: VERSION, startsAt: START.toString() } }],
+        safety: { largestTransfer: { amount: '500000', currency }, dailyAlert: null },
+      });
+    });
+
+    it('passes a change and a cancellation through, the id from the path', async () => {
+      await boot();
+      const session = admin();
+      next = ok({ id: VERSION });
+      const scheduled = await call('post', 'admin', `${ROUTE}/versions`, session, writes[1][2]);
+      expect([scheduled.status, scheduled.body]).toEqual([201, { id: VERSION }]);
+      const cancelled = await call('post', 'admin', writes[2][1], session, { reason });
+      expect([cancelled.status, cancelled.body]).toEqual([200, { id: VERSION }]);
+      expect(calls).toEqual([
+        { name: 'schedule-market-commission', input: { ...change, reason } },
+        { name: 'cancel-market-commission', input: { reason, versionId: VERSION } },
+      ]);
+    });
+
+    it.each(writes)('refuses %s without CSRF and with a stray field', async (_name, path, body) => {
+      await boot();
+      const session = admin();
+      const bare = await call('post', 'admin', path, { cookie: session.cookie }, body);
+      expect(bare.status).toBe(403);
+      const stray = await call('post', 'admin', path, session, { ...body, scheduledBy: 'x' });
+      expect(stray.status).toBe(400);
+      expect(stray.body).toMatchObject({
+        details: { fields: [{ path: 'scheduledBy', code: 'unknown-field' }] },
+      });
+      expect(calls).toEqual([]);
+    });
+
+    it('treats a seller session as not signed in', async () => {
+      await boot();
+      next = err({ code: 'access.denied' });
+      expect((await call('get', 'admin', ROUTE, seller())).status).toBe(403);
+      expect(actors).toEqual(['anonymous']);
+    });
+
+    it('names what the two-step code is asked for, and maps the other refusals', async () => {
+      await boot();
+      const session = admin();
+      const actionKey = 'commission-payouts.market-commission.schedule';
+      next = err({ code: 'second-factor.required', actionKey, subject: 'abc' });
+      const refused = await call('post', 'admin', writes[1][1], session, writes[1][2]);
+      expect(refused.status).toBe(403);
+      expect(refused.body).toMatchObject({
+        code: 'second-factor.required',
+        details: { actionKey, subject: 'abc' },
+      });
+      for (const [code, status] of [
+        ['access.denied', 403],
+        ['commission-payouts.version-conflict', 409],
+        ['commission-payouts.market-commission-pending', 409],
+        ['commission-payouts.market-commission-started', 409],
+        ['commission-payouts.market-commission-not-found', 404],
+        ['commission-payouts.rate-unavailable', 503],
+        ['commission-payouts.unavailable', 503],
+      ] as const) {
+        next = err({ code });
+        const answer = await call('post', 'admin', writes[2][1], session, { reason });
+        expect([answer.status, (answer.body as { code: string }).code]).toEqual([status, code]);
+      }
+    });
   });
 
   describe('payouts', () => {
