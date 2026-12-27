@@ -840,16 +840,18 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           ) as unknown as MoneyCheckDependencies,
         ),
     },
-    // Accounting 1.3: the nightly comparison of our books with Stripe.
+    // Accounting 1.3: the nightly comparison of our books with Stripe, once per Market.
+    registerJobsFrom('commission-payouts', [CheckMoney], (money: CheckMoney) => [
+      checkMoneyJob(money),
+    ]),
     // Package 6d: the payout run (every 15 minutes) and the reconciliation of instructed
     // transfers (every 5 minutes), once per Market under the scheduler's advisory lock.
     registerJobsFrom(
       'commission-payouts',
-      [RunPayouts, ReconcileInstructions, CheckMoney],
-      (run: RunPayouts, reconcile: ReconcileInstructions, money: CheckMoney) => [
+      [RunPayouts, ReconcileInstructions],
+      (run: RunPayouts, reconcile: ReconcileInstructions) => [
         payoutRunJob(run),
         reconcileInstructionsJob(reconcile),
-        checkMoneyJob(money),
       ],
     ),
     {

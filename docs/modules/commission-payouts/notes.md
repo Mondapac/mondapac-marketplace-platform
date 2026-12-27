@@ -409,3 +409,16 @@ Rules: docs/design/domain/commission-payouts.md 4.11a; table: docs/design/data/c
 - **Alerts:** `transfer-after-abandon` (a late transfer was posted) and `seller-owed` (payouts kept back more than the
   seller owes). They name the seller, not the payout: FE-20261227-payout-alert-names-payout.
 - A hold for a changed payout account is released by an admin on the seller's payouts, like any other hold.
+
+## The nightly comparison with Stripe (accounting 1.3, 2026-12-27)
+
+Rules: docs/design/domain/commission-payouts.md 4.9a and docs/design/domain/payments.md 4.13; tables:
+docs/design/data/commission-payouts.md 3.3b.
+
+- **Release: the first night looks 31 days back and can place holds.** An old difference in a seller's transfer
+  holds every payout of that seller, also approved ones not sent yet, until an admin releases the hold. Tell the
+  people who approve payouts before the job runs on a server, and look at the alerts the morning after.
+- **Release:** migration 20261225191250 fails when two transfer rows name the same Stripe transfer. That is a fault in
+  the books to look at, never rows to delete.
+- The API and worker nodes can be released in any order. Without a test key every check is "not run" and an admin is
+  told once a night.
