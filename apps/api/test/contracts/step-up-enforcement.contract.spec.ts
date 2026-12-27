@@ -28,6 +28,8 @@ import type { StepUpActionDeclaration } from '../../src/platform/authz';
 // fail closed (503) only at request time.
 const ENFORCED_INSIDE_THE_FLOW = [
   'identity.second-factor.manage', // second-factor remove and recovery-codes use cases
+  'commission-payouts.market-commission.schedule', // scheduleMarketCommission: every one, for that value, start and predecessor only
+  'commission-payouts.market-commission.cancel', // cancelMarketCommission: every one, for that version only
   'commission-payouts.payout.approve', // approvePayout: every one, for that payout, total and reason only
   'payments.payout-account.change', // the payout-account flow asks for a code in its request
   'blog.post.self-approve', // approvePost spends the code only when the approver wrote or sent the post
@@ -64,12 +66,19 @@ const ENFORCED_INSIDE_THE_FLOW = [
   'shipping.courier-invoice.void', // voidCourierInvoice: only for an invoice that was confirmed
   'catalog.photo-studio.reprocess', // startPhotoStudioReprocess: only when a photo waits
   'settings.connections.change', // applyConnectionDraft and the restore, remove and leaked commands: every one, for that draft or service at its version only
+  'settings.law-rule.cancel', // CancelLawRuleChange: every one, for that version only
+  'settings.law-rule.schedule', // ScheduleLawRuleChange: every one, for exactly the change previewed
   'settings.tax-control.change', // ApproveTaxProposal: every one, for that proposal at the setting's version only
   'tax.adviser-answer.record', // recordAdviserAnswer: every one, for that version of the draft only
   'tax.adviser-answer.withdraw', // withdrawAdviserAnswer: every one, for that version of the row only
+  'tax.own-registration.record', // recordOwnRegistration: every one, for that version of the draft only
+  'tax.own-registration.withdraw', // withdrawOwnRegistration: every one, for that version of the row only
   'tax.rate-version.schedule', // scheduleRateVersion: every one, for that version of the row only
   'tax.rate-version.cancel', // cancelRateVersion: every one, for that version of the row only
   'sellers.tax-registration.change', // TaxRegistrationApply: every prepared change, for that draft at its version only
+  'wallet.limit.change', // changeLimit: every one, for that amount over that change only
+  'wallet.limit.approve', // approveLimit: every one, for that change only
+  'wallet.limit.cancel', // cancelLimit: every one, for that change only
   'wallet.credit.spend', // a buyer action (ADR-0066): IdentityFacade.creditSpendCheck, no decorator opens it
 ];
 

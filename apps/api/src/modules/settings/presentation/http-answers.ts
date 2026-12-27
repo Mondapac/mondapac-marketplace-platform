@@ -23,6 +23,12 @@ export const SETTINGS_STATUS: Readonly<Record<string, number>> = Object.freeze({
   'settings.connection-high-risk': 409,
   'settings.connection-shared-by-markets': 409,
   'settings.connections-unavailable': 503,
+  // Law and tax rules (ADR-0076).
+  'tax.second-admin-no-step': 409,
+  'settings.law-rule-not-found': 404,
+  'settings.law-rule-started': 409,
+  'settings.law-rule-followed': 409,
+  'settings.law-rule-cancel-notice': 409,
   // Blocked words page (unified blocked words phase 3).
   'blocked-words.category-not-found': 404,
   'blocked-words.category-not-empty': 409,

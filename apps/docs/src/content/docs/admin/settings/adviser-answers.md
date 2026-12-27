@@ -1,7 +1,7 @@
 ---
 title: Record what the tax adviser answered
 description: Write down each answer of the tax adviser. An answer opens only its own topic.
-reviewed: 2026-12-26
+reviewed: 2026-12-27
 covers:
   - admin:/settings/tax/answers
   - admin:/settings/tax/answers/questions
@@ -11,14 +11,14 @@ sources:
   - apps/api/src/modules/tax/domain/adviser-answer.ts
 ---
 
-Some parts of Mondapac wait until a tax adviser confirms that the tax on them is right. There are ten topics. Each one has its own lock, and every lock starts closed.
+Some parts of Mondapac wait until a tax adviser confirms that the tax on them is right. There are eleven topics. Each one has its own lock, and every lock starts closed.
 
-- <i class="i-sliders"></i> **Where:** in the menu of the admin panel, open **Settings**, then **Adviser answers** under **Money & tax**.
+- <i class="i-sliders"></i> **Where:** in the menu of the admin panel, open **Settings**, then **Adviser answers** under **Law & tax**.
 - <i class="i-users"></i> **Who can use it:** Platform Administrators. To record or withdraw an answer you also need two-step verification.
 
 ## Ask the adviser
 
-1. Select **Print question list**. You get the questions of all ten topics in English, with sample amounts and room for each answer.
+1. Select **Print question list**. You get the questions of all eleven topics in English, with sample amounts and room for each answer.
 2. Select **Print** or **Download PDF**, and give the list to the adviser.
 3. Ask for a written answer with the adviser's name, registration number and the date.
 
@@ -53,11 +53,14 @@ You cannot edit an answer. To correct a recorded one, record a new answer to the
 | GST on commission | Lower commission as a reward for sellers |
 | Discounts Mondapac pays | Discounts, coupons and free delivery that Mondapac pays, also as a reward for points |
 | Gifts, cashback and points | Cashback, referral rewards, and points turned into store credit |
+| Extra points that shops pay for | Nothing yet. The document that a shop gets for them is not built |
 | The other six topics | Nothing yet. The features that will need them are not built |
 
 These need both **Discounts Mondapac pays** and **Gifts, cashback and points**: a membership with paid benefits, a gift with a purchase, and points turned into a coupon, free delivery or a membership.
 
 **Discounts Mondapac pays** is on hold for now. You can record its answer, but these discounts stay closed because it is not settled yet how GST counts on free delivery that Mondapac pays. A new release changes that. Then the topic opens with the answer you recorded.
+
+**Extra points that shops pay for** is on hold too, until a new release adds the document that a shop gets for them.
 
 For the other topics, the recorded answer is the only lock. What is already set up and waits for it, such as commission rewards, starts as soon as the topic opens.
 

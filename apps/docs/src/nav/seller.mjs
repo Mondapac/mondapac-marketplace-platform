@@ -47,6 +47,7 @@ export const seller = [
       'campaigns',
       'invite-customers',
       'exclusive-perks',
+      'extra-points',
       'refer-a-seller',
     ]),
   },

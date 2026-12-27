@@ -113,6 +113,18 @@ import { ReadTaxDifferenceDays } from './application/use-cases/read-tax-differen
 import { ReadTaxDifferenceDaysSystem } from './application/use-cases/read-tax-difference-days-system.use-case';
 import { ReadTaxSecondAdmin } from './application/use-cases/read-tax-second-admin.use-case';
 import type { TaxMarketFacts } from './application/tax-settings';
+import {
+  LAW_RULE_REPOSITORY,
+  type LawRuleRepository,
+} from './application/ports/law-rule.repository';
+import { lawRuleMarketOf } from './infrastructure/law-rule-market';
+import { ViewLawRules } from './application/use-cases/view-law-rules.use-case';
+import { PreviewLawRuleChange } from './application/use-cases/preview-law-rule-change.use-case';
+import { ScheduleLawRuleChange } from './application/use-cases/schedule-law-rule-change.use-case';
+import { CancelLawRuleChange } from './application/use-cases/cancel-law-rule-change.use-case';
+import { ReadLawRule } from './application/use-cases/read-law-rule.use-case';
+import { ReadLawRuleSystem } from './application/use-cases/read-law-rule-system.use-case';
+import { AdminLawRulesController } from './presentation/law-rules.controller';
 import { SECOND_ADMINS, type SecondAdmins } from './application/ports/second-admins';
 import {
   TAX_SETTING_PROPOSAL_REPOSITORY,
@@ -222,9 +234,8 @@ const taxFactsOf = (markets: MarketRegistry, marketId: MarketId): TaxMarketFacts
   const { defaultCurrency: currency, tax } = markets.get(marketId);
   return {
     currency,
-    yearStartMonth: tax?.yearStartMonth ?? null,
+    yearStartMonth: lawRuleMarketOf(markets, marketId).starting['tax-year']?.startMonth ?? null,
     sellerThresholdMinor: tax?.sellerThresholdMinor ?? null,
-    invoiceLimitsMinor: tax?.invoice?.limitsMinor ?? null,
   };
 };
 
@@ -270,6 +281,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     AdminSettingsController,
     AdminTaxSettingsController,
     AdminConnectionsController,
+    AdminLawRulesController,
     AdminBlockedWordsController,
     SellerSettingsController,
     PublicSettingsController,
@@ -380,6 +392,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         USE_CASE_GATE,
         MarketRegistry,
         TAX_SETTING_PROPOSAL_REPOSITORY,
+        LAW_RULE_REPOSITORY,
         SECOND_ADMINS,
         SETTINGS_ADMIN_NAMES,
         ID_GENERATOR,
@@ -389,6 +402,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         gate: UseCaseGate,
         markets: MarketRegistry,
         proposals: TaxSettingProposalRepository,
+        rules: LawRuleRepository,
         secondAdmins: SecondAdmins,
         names: AdminNames,
         ids: IdGenerator,
@@ -397,10 +411,63 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         new type(gate, {
           settings: dependenciesOf(values),
           proposals,
+          rules,
           secondAdmins,
           names,
           ids,
           factsOf: ({ market }) => taxFactsOf(markets, market.marketId),
+        }),
+    })),
+    // The law and tax rules (ADR-0076) and what the modules that apply them read.
+    ...[ViewLawRules, PreviewLawRuleChange, ScheduleLawRuleChange, CancelLawRuleChange].map(
+      (type): FactoryProvider => ({
+        provide: type,
+        inject: [
+          USE_CASE_GATE,
+          MarketRegistry,
+          LAW_RULE_REPOSITORY,
+          SETTINGS_ADMIN_NAMES,
+          OUTBOX_WRITER,
+          ID_GENERATOR,
+          ...PORTS.map(([, token]) => token),
+        ],
+        useFactory: (
+          gate: UseCaseGate,
+          markets: MarketRegistry,
+          rules: LawRuleRepository,
+          names: AdminNames,
+          outbox: OutboxWriter,
+          ids: IdGenerator,
+          ...values: unknown[]
+        ) =>
+          new type(gate, {
+            settings: dependenciesOf(values),
+            rules,
+            names,
+            outbox,
+            ids,
+            marketOf: ({ market }) => lawRuleMarketOf(markets, market.marketId),
+          }),
+      }),
+    ),
+    ...[ReadLawRule, ReadLawRuleSystem].map((type): FactoryProvider => ({
+      provide: type,
+      inject: [
+        USE_CASE_GATE,
+        MarketRegistry,
+        LAW_RULE_REPOSITORY,
+        ...PORTS.map(([, token]) => token),
+      ],
+      useFactory: (
+        gate: UseCaseGate,
+        markets: MarketRegistry,
+        rules: LawRuleRepository,
+        ...values: unknown[]
+      ) =>
+        new type(gate, {
+          settings: dependenciesOf(values),
+          rules,
+          marketOf: ({ market }) => lawRuleMarketOf(markets, market.marketId),
         }),
     })),
     ...[ReadTaxDifferenceDays, ReadTaxDifferenceDaysSystem, ReadTaxSecondAdmin].map(
@@ -855,6 +922,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         ReadTaxDifferenceDays,
         ReadTaxDifferenceDaysSystem,
         ReadTaxSecondAdmin,
+        ReadLawRule,
+        ReadLawRuleSystem,
         ReadSellerAnswerDays,
       ],
       useFactory: (
@@ -879,6 +948,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         taxDays: ReadTaxDifferenceDays,
         taxDaysSystem: ReadTaxDifferenceDaysSystem,
         taxSecondAdmin: ReadTaxSecondAdmin,
+        lawRule: ReadLawRule,
+        lawRuleSystem: ReadLawRuleSystem,
         sellerAnswerDays: ReadSellerAnswerDays,
       ) =>
         new SettingsFacadeImplementation(
@@ -901,7 +972,13 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           storeHoursLimits,
           signInMethods,
           sellerAnswerDays,
-          { days: taxDays, daysSystem: taxDaysSystem, secondAdmin: taxSecondAdmin },
+          {
+            days: taxDays,
+            daysSystem: taxDaysSystem,
+            secondAdmin: taxSecondAdmin,
+            lawRule,
+            lawRuleSystem,
+          },
         ),
     },
   ],

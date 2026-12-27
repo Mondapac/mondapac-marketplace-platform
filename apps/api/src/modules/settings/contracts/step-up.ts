@@ -100,6 +100,14 @@ export const SETTINGS_TAX_CONTROL_STEP_UP = 'settings.tax-control.change';
 export const SETTINGS_CONNECTIONS_STEP_UP = 'settings.connections.change';
 
 /**
+ * Scheduling a change of a law and tax rule (ADR-0076): the code opens exactly the values, the start and
+ * the version they follow, and is spent in the unit of the change.
+ */
+export const SETTINGS_LAW_RULE_SCHEDULE_STEP_UP = 'settings.law-rule.schedule';
+/** Cancelling a scheduled change of a rule before its start (ADR-0076), for that change only. */
+export const SETTINGS_LAW_RULE_CANCEL_STEP_UP = 'settings.law-rule.cancel';
+
+/**
  * The step-up actions settings owns (Hassan, PR 2b). Both are admin actions: a platform admin
  * presents a fresh two-step code (`POST identity/admin/step-up/verify`) before the change, and the
  * proof is spent in the change's own unit (ADR-0018). One change can send every new Offer of the
@@ -176,6 +184,21 @@ export const SETTINGS_STEP_UP_ACTIONS: readonly StepUpActionDeclaration[] = [
   // Connections (ADR-0080): every change, for its own draft or command only.
   {
     key: SETTINGS_CONNECTIONS_STEP_UP,
+    defaultRequired: true,
+    locked: true,
+    audience: 'admin',
+    subjectBound: true,
+  },
+  // The law and tax rules (ADR-0076): every change, for its own content only.
+  {
+    key: SETTINGS_LAW_RULE_SCHEDULE_STEP_UP,
+    defaultRequired: true,
+    locked: true,
+    audience: 'admin',
+    subjectBound: true,
+  },
+  {
+    key: SETTINGS_LAW_RULE_CANCEL_STEP_UP,
     defaultRequired: true,
     locked: true,
     audience: 'admin',

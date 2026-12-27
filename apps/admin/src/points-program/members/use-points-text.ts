@@ -22,8 +22,13 @@ export function usePointsText() {
       t(row.closedAt === null ? 'unnamed' : 'unnamed-closed', { id: shortId(row.accountId) }),
     /** What moved the points: the way that gave them, the reward they went into, or the kind. */
     entry: (entry: PointsEntry): string => {
-      if (entry.activity !== null && te.has(`activity.${entry.kind}`)) {
-        const way = `way.${entry.activity}`;
+      const way =
+        entry.shop === true
+          ? 'shop'
+          : entry.invite
+            ? `invite.${entry.invite}`
+            : entry.activity && `way.${entry.activity}`;
+      if (way !== null && te.has(`activity.${entry.kind}`)) {
         return te(`activity.${entry.kind}`, { way: te.has(way) ? te(way) : te('a-way') });
       }
       // A reward that could not be made gives its points back, as a change of the same kind.

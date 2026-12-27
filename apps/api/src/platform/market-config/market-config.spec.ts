@@ -2035,7 +2035,7 @@ describe('loadMarketConfigs', () => {
       [
         'tax evidence kept for less than a year',
         (c: typeof SELLERS) =>
-          void ((c as { taxEvidenceRetentionDays?: number }).taxEvidenceRetentionDays = 364),
+          void ((c as { taxEvidenceRetentionDays?: number }).taxEvidenceRetentionDays = 1826),
         /taxEvidenceRetentionDays/,
       ],
       [
@@ -3068,6 +3068,29 @@ describe('loyalty.lossNoticeOn (marketing PR 6.2)', () => {
       { other: 1 },
     ]) {
       expect(() => withLimits(wrong)).toThrow(InvalidMarketConfigError);
+    }
+  });
+
+  it('ships the points of shops off in AU, and refuses a limit or a price that cannot be', () => {
+    const [au, zz] = [...loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS).values()];
+    expect(au!.loyalty!.shopPoints).toEqual({
+      enabled: false,
+      maxPerMajor: 5,
+      startPricePer100Minor: 100,
+    });
+    expect(zz!.loyalty!.shopPoints).toMatchObject({ enabled: true, maxPerMajor: 3 });
+    const notifications = { pointsPage: 'https://shop.example/account/rewards' };
+    const shopPoints = { enabled: true, maxPerMajor: 1, startPricePer100Minor: 1 };
+    const withShops = (over: object) =>
+      load({ loyalty: { ...LOYALTY, shopPoints: { ...shopPoints, ...over } }, notifications });
+    expect(withShops({}).loyalty!.shopPoints).toEqual(shopPoints);
+    for (const wrong of [
+      { maxPerMajor: 0 },
+      { startPricePer100Minor: 0 },
+      { maxPerMajor: 50, startPricePer100Minor: 101 },
+      { other: 1 },
+    ]) {
+      expect(() => withShops(wrong)).toThrow(InvalidMarketConfigError);
     }
   });
 

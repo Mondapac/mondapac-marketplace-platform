@@ -64,6 +64,7 @@ const correct = (points) => async (page) => {
 };
 // name, scenario, text that says it is drawn, what to do then, whole page or the window only.
 const views = [
+  ['shop-price', 'earning', 'Extra points from shops', press('Change the price'), false],
   ['earning', 'earning', 'The points give back', nothing, true],
   ['earning-first', 'first', 'Add a reward that gives money', nothing, true],
   ['earning-errors', 'earning', 'The points give back', wrong, true],

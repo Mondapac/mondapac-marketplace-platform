@@ -212,12 +212,16 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       // Unanswered orders are not cancelled while their sellers cannot answer.
       'notifications.admin-cancels-held-notice',
       'notifications.admin-certificate-notice',
+      // Commission settings PR 2: a decision about the Market's commission, and its start.
+      'notifications.admin-commission-change-notice',
       // Connections (ADR-0080): the key of an outside service was changed.
       'notifications.admin-connection-changed-notice',
       'notifications.admin-delivery-fallback-notice',
       // Guest sign-up PR 0.1: the hourly cap of mailed codes fills up.
       'notifications.admin-email-code-cap-notice',
       'notifications.admin-language-turned-off-notice',
+      // Law and tax rules (ADR-0076): a rule change that takes something away was scheduled.
+      'notifications.admin-law-rule-risk-notice',
       // Email texts plan PR 1.1: the text of an email changed, or every one went back to its default.
       'notifications.admin-mail-text-changed-notice',
       'notifications.admin-mail-texts-returned-notice',
@@ -240,6 +244,7 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'notifications.admin-system-request-overdue-notice',
       // Marketing 3.1a2: the daily check found wallet books that disagree.
       'notifications.admin-wallet-books-notice',
+      'notifications.admin-wallet-limit-notice',
       // Panel sound phase 2 (Web Push): the sellers' phones, for a near deadline and a new order.
       'notifications.answer-soon-push',
       'notifications.customer-review-notice',

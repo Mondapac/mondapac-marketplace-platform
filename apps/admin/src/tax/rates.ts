@@ -46,6 +46,12 @@ export function startInMarket(iso: string, locale: string, timeZone: string): st
   return `${text} ${isolate(placeOf(timeZone), locale)}`;
 }
 
+/** A day of the Market in words ("1 Jul 2027"): a day has no time, so no zone moves it. */
+export const marketDay = (day: string, locale: string): string =>
+  dateFormat(locale, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(
+    new Date(`${day}T00:00:00Z`),
+  );
+
 /** The place an IANA zone is named after ("Australia/Brisbane" is Brisbane). */
 export const placeOf = (timeZone: string): string =>
   (timeZone.split('/').at(-1) ?? timeZone).replaceAll('_', ' ');

@@ -16,6 +16,9 @@ import { PROGRAM_PEERS } from '../application/ports/program-peers';
 import { PROGRAM_REPOSITORY } from '../application/ports/program.repository';
 import { REDEMPTION_REPOSITORY } from '../application/ports/redemption.repository';
 import { REWARD_MAKERS } from '../application/ports/reward-makers';
+import { SHOP_POINTS_GATE } from '../application/ports/shop-points-gate';
+import { SHOP_POINTS_REPOSITORY } from '../application/ports/shop-points.repository';
+import { ClosedShopPointsGate } from './closed-shop-points-gate';
 import {
   ADVISER_TOPICS_FACADE,
   type AdviserTopicsFacade,
@@ -32,6 +35,7 @@ import { PrismaMemberPointsReader } from './prisma-member-points.reader';
 import { PrismaPointsRepository } from './prisma-points.repository';
 import { PrismaProgramRepository } from './prisma-program.repository';
 import { PrismaRedemptionRepository } from './prisma-redemption.repository';
+import { PrismaShopPointsRepository } from './prisma-shop-points.repository';
 
 /** The adapters of `LoyaltyModule`. */
 export const loyaltyInfrastructure: readonly FactoryProvider[] = [
@@ -72,6 +76,12 @@ export const loyaltyInfrastructure: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService) => new PrismaMemberPointsReader(prisma),
   },
+  {
+    provide: SHOP_POINTS_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService) => new PrismaShopPointsRepository(prisma),
+  },
+  { provide: SHOP_POINTS_GATE, useFactory: () => new ClosedShopPointsGate() },
   { provide: SHEET_WRITER, useFactory: (): SheetWriter => new ExceljsSheetWriter() },
   { provide: MEMBER_PEERS, useFactory: () => new LateBoundMemberPeers() },
   { provide: BUYER_PAST, useFactory: () => new LateBoundBuyerPast() },

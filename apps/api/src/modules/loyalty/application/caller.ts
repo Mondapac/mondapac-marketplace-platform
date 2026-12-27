@@ -18,3 +18,12 @@ export function customerOf({ actor }: CallContext): Id<'Account'> | null {
   if (actor.kind !== 'authenticated' || actor.population !== 'customer') return null;
   return actsAsAnother(actor) ? null : actor.accountId;
 }
+
+/** The shop a member acts for as itself, never someone who acts as them. */
+export function shopOf({
+  actor,
+}: CallContext): { readonly sellerId: Id<'Seller'>; readonly accountId: Id<'Account'> } | null {
+  if (actor.kind !== 'authenticated' || actor.population !== 'seller') return null;
+  if (actor.sellerId === null || actsAsAnother(actor)) return null;
+  return { sellerId: actor.sellerId, accountId: actor.accountId };
+}

@@ -16,6 +16,7 @@ import { MarketRegistry } from '../../../platform/market-config/market-registry'
 import { monthOf, type ActivityTerms } from '../domain/activities';
 import type { RedemptionState } from '../domain/redemption';
 import type { Reward } from '../domain/rewards';
+import { ClosedShopPointsGate } from '../infrastructure/closed-shop-points-gate';
 import { ConfigLoyaltyPolicy } from '../infrastructure/config-loyalty-policy';
 import { LateBoundRewardMakers } from '../infrastructure/late-bound-reward-makers';
 import type { BuyerObjection } from './ports/buyer-checks';
@@ -28,6 +29,7 @@ import { InMemoryCorrections } from './testing/in-memory-corrections';
 import { InMemoryPoints } from './testing/in-memory-points';
 import { InMemoryPrograms } from './testing/in-memory-programs';
 import { InMemoryRedemptions } from './testing/in-memory-redemptions';
+import { InMemoryShopPoints } from './testing/in-memory-shop-points';
 import { FinishRedemptions } from './use-cases/finish-redemptions.use-case';
 import { RedeemPoints } from './use-cases/redeem-points.use-case';
 import { ViewMyEarning } from './use-cases/view-my-earning.use-case';
@@ -187,11 +189,18 @@ describe.each(['AU', 'ZZ'])('turning points into rewards in market %s', (code) =
           const own = new ConfigLoyaltyPolicy(markets, new FakeTaxTopics()).program(of);
           return own === null ? null : { ...own, enabled: settings.enabled };
         },
+        settings: (of) => ({
+          ...new ConfigLoyaltyPolicy(markets, new FakeTaxTopics()).settings(of),
+          enabled: settings.enabled,
+        }),
+        shopPoints: (of) => new ConfigLoyaltyPolicy(markets, new FakeTaxTopics()).shopPoints(of),
         taxConfirmed: () =>
           settings.taxConfirmed === 'fault'
             ? Promise.reject(new Error('tax topics: tax.unavailable'))
             : Promise.resolve(settings.taxConfirmed),
       },
+      shopPoints: new InMemoryShopPoints(),
+      shopGate: new ClosedShopPointsGate(),
       checks: {
         objection: () =>
           objection instanceof Error ? Promise.reject(objection) : Promise.resolve(objection),
@@ -467,6 +476,7 @@ describe.each(['AU', 'ZZ'])('turning points into rewards in market %s', (code) =
           { fromMinor: 0n, rate: 100 },
           { fromMinor: 9000n, rate: 200 },
         ],
+        shops: [],
       }),
     );
     planNow = GOLD;
@@ -476,6 +486,38 @@ describe.each(['AU', 'ZZ'])('turning points into rewards in market %s', (code) =
     settings = { enabled: false, taxConfirmed: true };
     expect(await rates()).toBe('loyalty.disabled');
     expect(await see(session(BUYER, 'admin'))).toEqual(err({ code: 'access.denied' }));
+  });
+
+  it('says which of the shops asked about give extra points now', async () => {
+    programs.names.push({ version: 1, name: 'Mondapoint', setAt: T0, setBy: STRANGER });
+    const [gives, stopped, quiet] = [uuid<'Seller'>(0x51), uuid<'Seller'>(0x52), uuid(0x53)];
+    const shopPoints = new InMemoryShopPoints();
+    for (const [sellerId, perMajor] of [
+      [gives, 99],
+      [stopped, 2],
+      [stopped, 0],
+    ] as const) {
+      const version = shopPoints.allTerms.length + 1;
+      const agreed = { productIds: null, pricePer100: 100n, currency, setAt: T0, setBy: STRANGER };
+      await shopPoints.addTerms(market, { ...agreed, sellerId, version, perMajor });
+    }
+    const limits = { enabled: true, maxPerMajor: 5, startPricePer100: 100n, currency };
+    const see = async (shops: unknown, open = true) => {
+      const result = await new ViewMyEarning(gate, {
+        ...deps,
+        policy: { ...deps.policy, shopPoints: () => limits },
+        shopPoints,
+        shopGate: { open: () => Promise.resolve(open ? { taxRateBps: 1000 } : null) },
+      }).execute(buyer, { shops });
+      return result.ok ? result.value.shops : result.error.code;
+    };
+    const all = [gives, stopped, quiet].join(',');
+    // Never more than the Market allows now.
+    expect(await see(all)).toEqual([{ sellerId: gives, perMajor: 5, productIds: null }]);
+    expect(await see(all, false)).toEqual([]);
+    for (const wrong of ['', 'x', [gives], Array.from({ length: 51 }, () => gives).join(',')]) {
+      expect(await see(wrong)).toBe('validation.failed');
+    }
   });
 
   it('shows a redemption to its buyer only', async () => {

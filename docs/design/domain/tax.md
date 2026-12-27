@@ -140,7 +140,7 @@ An alert decides nothing and never blocks selling (ADR-0007 decision 6; brief s5
 - An input category code unknown to the rule set → `tax.unknown-tax-category` for the whole call (fail closed).
 
 ### 4.3 Per-line computation (`ConfiguredRateStrategy`)
-For a line: `amount` = unit price × quantity − **the seller's own share** of the discount. The share Mondapac pays does not lower it: $33.00 with $8.00 paid by Mondapac keeps GST of $3.00 (ADR-0073, addendum of 2026-12-26). `ordering` works the amount out and `tax` takes it as given.
+For a line: `amount` = unit price × quantity − **the seller's own share** of the discount. The share Mondapac pays does not lower it, unless the Market's rule in force says so: $33.00 with $8.00 paid by Mondapac keeps GST of $3.00 (ADR-0073, addendum of 2026-12-26). `ordering` works the amount out and `tax` takes it as given.
 - Seller with **no period** at the evaluation instant (unknown, 4.4): calculated as if registered, with `sellerRegistered = null`. This keeps the behaviour of today until the gate of ADR-0073 decision 3 closes such a seller.
 - Seller **not registered** at the evaluation instant: treatment `seller-not-registered`, rate `"0"`, `tax = 0`, `net = gross = amount` (ADR-0007 decision 6; TD M1). Treatment `free` (seller registered): rate `"0"`, the same amounts. Both are marked on documents (4.6).
 - Registered and `rated`, basis **inclusive**: `tax = round_half_up(amount × r / (1 + r))`, computed as `scaleMoney(amount, n, 10^k + n)`; `net = amount − tax`; `gross = amount` (ADR-0007 decision 4).
@@ -249,6 +249,7 @@ For every hosted Market: a `tax` section exists; strategy code registered; at le
 | `gifts-and-credit` | AG-7 | Gifts, cashback, points and referral rewards stay off |
 | `costs` | (new) GST on courier invoices and card fees, lost disputes | Net revenue stays "before GST" |
 | `accounting-method` | AG-2, AG-10, AG-15 | No real payments |
+| `seller-points` | (new, ADR-0081) the document, the shop's own sale, unused points, the day of the rate | Shops give no extra points; never holds back real payments |
 
 A topic is **open** only when its latest answer is `confirmed` and the topic is not on hold (ADR-0073, note of 27 December 2026). "Must change", withdrawn, no row and a failed read are all closed. The panel shows Waiting (no answer), Must change, On hold, Answered (open), and In use (open, and the part it opens is on). An answer never writes a rate, a status or a switch. AG-13 (categories that need care) opens nothing: it goes with the starting values of the category rule, which are loaded only after the owner's yes.
 
