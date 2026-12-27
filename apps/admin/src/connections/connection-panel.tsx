@@ -306,6 +306,9 @@ export function ConnectionPanel({
                 {t('test-and-save')}
               </Button>
               <p className="m-0 text-sm text-fg-muted">{t('code-next')}</p>
+              {connection.lastAction === 'leaked' ? null : (
+                <ProviderLink service={connection.service} />
+              )}
             </div>
           </form>
         ) : null}
