@@ -103,7 +103,11 @@ describe('the Adviser answers page', () => {
     mount();
     expect(screen.getAllByText('Waiting')).toHaveLength(10);
     const row = within(rowOf('Tax invoices for sellers'));
-    expect(row.getByText('Nothing yet. Numbered tax invoices will need it.')).toBeTruthy();
+    expect(
+      row.getByText(
+        'Numbered invoices for paid orders, once invoices are also switched on for the Market.',
+      ),
+    ).toBeTruthy();
     expect(row.getByText('No answer yet')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Print question list' }).getAttribute('href')).toBe(
       '/settings/tax/answers/questions',

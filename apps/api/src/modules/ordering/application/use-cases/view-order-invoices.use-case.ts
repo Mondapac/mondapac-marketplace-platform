@@ -2,7 +2,8 @@ import { err } from '@mondapac/shared-kernel';
 import type { CallContext } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { customerAccountId } from '../customer-caller';
-import { ownInvoices, type InvoiceReadFailure, type InvoiceView } from '../invoice-read-flow';
+import type { InvoiceView } from '../../domain/invoice-view';
+import { ownInvoices, type InvoiceReadFailure } from '../invoice-read-flow';
 import type { InvoicingDependencies } from '../invoicing-flow';
 
 /** The invoices of one of the signed-in customer's own orders, one per shop (tax 3.1). */

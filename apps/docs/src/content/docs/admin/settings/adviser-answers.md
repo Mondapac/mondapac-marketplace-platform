@@ -1,7 +1,7 @@
 ---
 title: Record what the tax adviser answered
 description: Write down each answer of the tax adviser. An answer opens only its own topic.
-reviewed: 2026-12-26
+reviewed: 2026-12-27
 covers:
   - admin:/settings/tax/answers
   - admin:/settings/tax/answers/questions
@@ -53,7 +53,8 @@ You cannot edit an answer. To correct a recorded one, record a new answer to the
 | GST on commission | Lower commission as a reward for sellers |
 | Discounts Mondapac pays | Discounts, coupons and free delivery that Mondapac pays, also as a reward for points |
 | Gifts, cashback and points | Cashback, referral rewards, and points turned into store credit |
-| The other six topics | Nothing yet. The features that will need them are not built |
+| **Tax invoices for sellers** | [Numbered invoices](/admin/accounting/invoices-of-an-order/) for paid orders, once invoices are also switched on for the market |
+| The other five topics | Nothing yet. The features that will need them are not built |
 
 These need both **Discounts Mondapac pays** and **Gifts, cashback and points**: a membership with paid benefits, a gift with a purchase, and points turned into a coupon, free delivery or a membership.
 

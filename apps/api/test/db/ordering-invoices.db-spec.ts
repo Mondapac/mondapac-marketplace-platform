@@ -145,6 +145,8 @@ describe.each(TEST_MARKETS)('invoices in market %s (database)', (code) => {
       version: 1,
       taxStrategyId: null,
       shipToSealed: null,
+      platformRegistered: null,
+      platformRegistrationPeriodId: null,
       sellerOrders: [
         {
           id: sellerOrderId,

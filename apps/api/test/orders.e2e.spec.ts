@@ -94,6 +94,11 @@ import {
   MemoryAdminNotes,
   OrderingAuditWriter,
 } from './support/ordering-fakes';
+import { FakeInvoicePartiesCipher, MemoryInvoices } from './support/invoicing-fakes';
+import {
+  INVOICE_PARTIES_CIPHER,
+  INVOICE_REPOSITORY,
+} from '../src/modules/ordering/application/ports/invoicing';
 import { FakeUnitOfWork } from './support/pricing-fakes';
 import { STORE_PROFILE_REPOSITORY } from '../src/modules/sellers/application/ports/store-profile.repository';
 import { InMemoryStoreProfiles } from '../src/modules/sellers/application/testing/in-memory-store-profiles';
@@ -255,6 +260,7 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
   let wallet: FakeOrderWallet;
   let pickupCodes: MemoryPickupCodes;
   let notes: MemoryAdminNotes;
+  let invoices: MemoryInvoices;
   let pickupVault: FakePickupVault;
   let refundLimits: MemoryRefundLimits;
   let shipToRetention: MemoryShipToRetention;
@@ -304,6 +310,7 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
     wallet = new FakeOrderWallet();
     pickupCodes = new MemoryPickupCodes();
     notes = new MemoryAdminNotes();
+    invoices = new MemoryInvoices();
     pickupVault = new FakePickupVault();
     refundLimits = new MemoryRefundLimits();
     shipToRetention = new MemoryShipToRetention();
@@ -408,6 +415,10 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
           .useValue(current(() => customers))
           .overrideProvider(SHIP_TO_CIPHER)
           .useValue(current(() => ports.shipToCipher))
+          .overrideProvider(INVOICE_REPOSITORY)
+          .useValue(current(() => invoices))
+          .overrideProvider(INVOICE_PARTIES_CIPHER)
+          .useValue(new FakeInvoicePartiesCipher())
           .overrideProvider(ADMIN_ORDER_NOTE_REPOSITORY)
           .useValue(current(() => notes))
           .overrideProvider(ADMIN_NOTE_CIPHER)
@@ -496,6 +507,53 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
     return session(accountId, 'customer', n);
   };
   /** Checkout as the buyer's page sends it: the card payment, with a test ConfirmationToken. */
+  /** The tax adviser's example: goods of 33.00, of which the platform paid 8.00. */
+  async function issueInvoiceOf(orderId: string): Promise<void> {
+    const [seller] = orders.rows.get(orderId)!.sellerOrders;
+    const line = {
+      orderLineId: id<'OrderLine'>(0x9001),
+      position: 1,
+      productName: 'Olive oil',
+      variantLabel: null,
+      quantity: 1,
+      unit: 3300n,
+      amount: 3300n,
+      discount: 0n,
+      taxInclusive: true,
+      taxRateBps: 1000,
+      tax: 300n,
+      gross: 3300n,
+      platformPaid: 800n,
+    };
+    const invoiceId = id<'Invoice'>(0x9000);
+    invoices.rows.push({
+      id: invoiceId,
+      orderId: orderId as Id<'Order'>,
+      sellerOrderId: seller!.id,
+      sellerId: seller!.sellerId,
+      kind: 'tax-document',
+      sequenceNumber: 1n,
+      documentNumber: 'INV-000001',
+      issuedAt: START,
+      issuedOn: Temporal.PlainDate.from('2026-12-28'),
+      zone: 'Australia/Brisbane',
+      currency,
+      orderTotal: 100_000n,
+      buyerNamedFrom: 100_000n,
+      partiesSealed: await new FakeInvoicePartiesCipher().seal(marketOf(), invoiceId, {
+        seller: {
+          legalName: 'Al Noor Pty Ltd',
+          storeName: 'Al Noor',
+          taxNumber: { scheme: 'abn', number: '51 824 753 556' },
+        },
+        buyerName: 'Maryam Rahimi',
+      }),
+      lines: [line],
+      gross: 3300n,
+      tax: 300n,
+      platformPaid: 800n,
+    });
+  }
   const checkout = (headers: Record<string, string>, body: unknown = { addressId: ADDRESS }) =>
     http()
       .post('/orders/pay')
@@ -1672,6 +1730,40 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
       expect(foreign.body).toMatchObject({ code: 'ordering.order-not-found' });
     });
 
+    it('gives a customer the invoices of their own order only', async () => {
+      const mine = customer();
+      const theirs = customer(OTHER_CUSTOMER, 2);
+      const orderId = body(await checkout(mine)).orderId;
+      const get = (headers: Record<string, string>, of: string = orderId) =>
+        http().get(`/orders/${of}/invoices`).set({ 'x-market-id': code, cookie: headers.cookie! });
+      expect((await get(mine)).body).toEqual({ invoices: [] });
+      await issueInvoiceOf(orderId);
+
+      const read = await get(mine);
+      expect(read.status).toBe(200);
+      expect(read.headers['cache-control']).toBe('no-store');
+      expect(read.body).toMatchObject({
+        invoices: [
+          {
+            kind: 'tax-document',
+            documentNumber: 'INV-000001',
+            orderId,
+            issuedOn: '2026-12-28',
+            seller: { legalName: 'Al Noor Pty Ltd', taxNumber: { scheme: 'abn' } },
+            buyer: { state: 'named', name: 'Maryam Rahimi' },
+            total: { amount: '3300', currency },
+            platformPaid: { amount: '800', currency },
+            buyerPaid: { amount: '2500', currency },
+          },
+        ],
+      });
+      expect((await get(theirs)).status).toBe(404);
+      expect((await get(mine, 'x')).status).toBe(400);
+      const nobody = await http().get(`/orders/${orderId}/invoices`).set({ 'x-market-id': code });
+      expect(nobody.status).toBe(401);
+      expect(JSON.stringify(logLines)).not.toMatch(/Maryam|Al Noor Pty/);
+    });
+
     it('needs a session', async () => {
       expect((await http().get('/orders').set({ 'x-market-id': code })).status).toBe(401);
       const document = await http()
@@ -2108,6 +2200,7 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
         total: money(3850n, currency),
         tax: money(350n, currency),
         shipping: money(550n, currency),
+        documentNumber: null,
         refundId: null,
         refundReason: null,
       });
@@ -2586,6 +2679,48 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
       });
       expect(JSON.stringify(paid.body)).not.toMatch(/Rahman|Example Street/);
       expect(noKey.status).toBe(403);
+    });
+
+    it('gives a role with ordering.order.view the invoices of an order, and no other role', async () => {
+      await seedAdmins();
+      const ORDERS_ONLY = id<'Account'>(0xa00b);
+      const ordersOnlyRole = id<'Role'>(0xc0f3);
+      fakes.seedRole({
+        id: ordersOnlyRole,
+        marketId: code as AccountState['marketId'],
+        scope: 'platform',
+        kind: 'custom',
+        seedCode: null,
+        seedVersion: null,
+        sellerId: null,
+        name: 'Orders, no customers',
+        permissionKeys: ['ordering.order.view'],
+        version: 1,
+        createdAt: START,
+      });
+      seedAccount(ORDERS_ONLY, 'admin', 'admin11');
+      fakes.seedAssignment({
+        id: id<'RoleAssignment'>(0xe00b),
+        marketId: code as AccountState['marketId'],
+        accountId: ORDERS_ONLY,
+        roleId: ordersOnlyRole,
+        assignedByAccountId: null,
+        assignedAt: START,
+        version: 1,
+      });
+      const orderId = body(await checkout(customer())).orderId;
+      await issueInvoiceOf(orderId);
+      const route = `/ordering/admin/orders/${orderId}/invoices`;
+      const paid = await http().get(route).set(adminHeaders(ORDERS_ONLY, 34));
+      expect(paid.status).toBe(200);
+      // This role cannot see customers.
+      expect(paid.body).toMatchObject({
+        invoices: [{ documentNumber: 'INV-000001', buyer: { state: 'withheld', name: null } }],
+      });
+      expect(JSON.stringify(paid.body)).not.toContain('Maryam');
+      expect((await http().get(route).set(adminHeaders(NO_KEY, 35))).status).toBe(403);
+      const unknown = `/ordering/admin/orders/${id<'Order'>(0xbeef)}/invoices`;
+      expect((await http().get(unknown).set(adminHeaders(VIEWER, 36))).status).toBe(404);
     });
 
     it('pages a customer’s refunds for ordering.order.view with customers.customers.view, and keeps the export behind the customers export key (phase 2b)', async () => {

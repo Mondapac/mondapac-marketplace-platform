@@ -389,3 +389,24 @@ The tax adviser answered questions 16 and 27; the owner confirmed the answers as
    names, asks for evidence as it does for a seller. This is the author's decision, not put to the owner: Mondapac holds its own registration record, and the owner made the
    adviser's letter optional for the same page. A file can be added later without changing a recorded period.
 4. A wrong status between two others can be corrected, not removed (FE-20261227-tax-own-registration-remove-middle).
+
+## Note of 27 December 2026 (PR 3.1, invoices)
+Built from the adviser's final answers 6, 7, 9 to 13, 14 to 16, 18 and 21. Nothing is switched on.
+1. **One invoice per paid seller order**, issued by the platform in the seller's name by a job, about a minute after the payment.
+   The payment never waits for it. An order that is paid while invoices are closed gets none later: nothing is backfilled.
+2. **What it holds.** The seller's goods only. The delivery is the platform's own supply (decision 5) and stands in a note. A
+   document for the platform's own delivery is not built (FE-20261227-own-delivery-invoice).
+3. **The kind follows the status frozen on the order:** registered is "Tax invoice"; not registered is "Invoice", without tax;
+   unknown is no invoice. A registered seller without its tax number gets none until it has one.
+4. **Numbers.** One series per seller, `INV-000001`. The adviser did not say whether a gap is a problem, so the database allows
+   none: a number is taken in the unit that writes its invoice, and a trigger refuses a commit with a number that has no invoice.
+5. **The buyer is named** when the total of the whole order reaches `buyerDetailsMinor` of the rule `invoice-limits` in force at the
+   issue. The name is the account's, else the one given for the delivery. No rule in force is no invoice, never a default.
+6. **Small sales.** The adviser did not say whether an invoice below `requiredMinor` ($82.50) is a problem. Every sale gets one:
+   a buyer may ask for it at any amount, and a series with holes for small sales could not be told from one with lost numbers.
+7. **A discount that the platform pays** stands under the total: $33.00 with GST $3.00, paid by Mondapac −$8.00, you paid $25.00. Under
+   the rule `reduces` it is an ordinary discount on the line. Both follow the rule frozen on the order.
+8. **An invoice is never changed or removed**, not by a refund either (PR 3.2 adds the adjustment note). The names are sealed under a
+   key of the invoice itself, so erasing an account does not break the seller's tax record. Destroying that key at the end of
+   the seven years is not built (FE-20261227-invoice-names-retention).
+9. **A shop never sees the buyer's name** on its copy; an admin sees it only with the key for customers.

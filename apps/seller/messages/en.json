@@ -4792,6 +4792,38 @@
       "many-skipped": "{count, plural, one {# order was left out: it was sent or refunded in full.} other {# orders were left out: they were sent or refunded in full.}}",
       "many-unreadable": "{count, plural, one {# order could not be read just now.} other {# orders could not be read just now.}} Reload this page to try again."
     },
+    "invoice": {
+      "tax-title": "Tax invoice",
+      "plain-title": "Invoice",
+      "back": "Back to order",
+      "print": "Print",
+      "pdf": "Download PDF",
+      "file-name": "invoice-{reference}",
+      "none": "This order has no invoice.",
+      "number": "Invoice number",
+      "issued": "Date of issue",
+      "order": "Order",
+      "seller": "Seller",
+      "buyer": "Buyer",
+      "names-removed": "The names on this invoice were removed when the time that the law sets for keeping it ended.",
+      "tax-number": "{scheme, select, abn {ABN} other {Business number}}",
+      "item": "Item",
+      "quantity": "Qty",
+      "unit-price": "Unit price",
+      "discount": "Discount",
+      "gst": "GST",
+      "amount": "Amount",
+      "total": "Total",
+      "total-with-gst": "Total (including GST)",
+      "gst-included": "GST in this total",
+      "platform-paid": "Paid by Mondapac",
+      "buyer-paid": "Paid by the buyer",
+      "not-registered": "The seller was not registered for GST when this order was placed, so no GST was charged on these items.",
+      "issued-by": "Issued by Mondapac on behalf of the seller.",
+      "delivery": "The delivery ({amount}) is supplied by Mondapac and is not on this invoice.",
+      "open": "View invoice",
+      "buyer-withheld": "The buyer's name is on the buyer's own copy. Shops do not see it."
+    },
     "unavailable": {
       "card": "Cannot supply an item?",
       "hint": "If you cannot send some units, mark them unavailable. The customer is refunded straight away and the refund comes out of your earnings.",
@@ -7868,6 +7900,21 @@
           {
             "label": "Packing slips",
             "href": "/orders/packing-slips"
+          }
+        ]
+      },
+      "orders-sellerOrderId-invoice": {
+        "title": "Invoice",
+        "about": "The invoice Mondapac issued in your name for this order.",
+        "good": [
+          "The customer has the same invoice in their account.",
+          "The delivery is not in the sums: Mondapac supplies it.",
+          "An invoice never changes. A refund does not change it."
+        ],
+        "related": [
+          {
+            "label": "Orders",
+            "href": "/orders"
           }
         ]
       },

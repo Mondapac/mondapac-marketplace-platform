@@ -579,7 +579,8 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
   `POST /versions/:versionId/cancel`). Keys `settings.law-rules.view` and `.manage`, both protected.
 - Registry `domain/law-rules.ts`, starting values `infrastructure/law-rule-market.ts`, table `settings.law_rule_versions`.
 - **What reads a rule today:** `tax-status-evidence`, the purge of `sellers`; `tax-year`, only the sentence on Tax settings;
-  `platform-discount-tax`, checkout in `ordering` (frozen on the order); `invoice-limits`, nothing (the invoices of tax PR 3.1 will). The page says so.
+  `platform-discount-tax`, checkout in `ordering` (frozen on the order); `invoice-limits`, the invoices of
+  `ordering` (`buyerDetailsMinor` only: every sale gets an invoice, so `requiredMinor` changes nothing; tax PR 3.1).
 - The two-step code is given for a digest of the rule, its values, its start and the version it follows
   (`subject` of the preview), so it schedules what the admin saw and nothing else.
 - Writes of a Market take the page's lock first; the chain is also held by two unique indexes and a trigger that uses

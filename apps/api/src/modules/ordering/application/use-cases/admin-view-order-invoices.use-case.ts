@@ -1,7 +1,8 @@
 import type { CallContext } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { ORDERING_ORDER_VIEW } from '../../contracts/permissions';
-import { anyInvoices, type InvoiceReadFailure, type InvoiceView } from '../invoice-read-flow';
+import type { InvoiceView } from '../../domain/invoice-view';
+import { anyInvoices, type InvoiceReadFailure } from '../invoice-read-flow';
 import type { InvoicingDependencies } from '../invoicing-flow';
 
 /** The invoices of any order of the Market, for an admin (`permissions [ordering.order.view]`). */

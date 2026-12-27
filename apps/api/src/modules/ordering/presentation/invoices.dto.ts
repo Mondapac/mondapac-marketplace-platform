@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import type { InvoiceView } from '../application/invoice-read-flow';
+import type { InvoiceView } from '../domain/invoice-view';
 import { INVOICE_KINDS } from '../domain/invoice';
 import { moneyBody } from './http-answers';
 import { MoneyView } from './orders.dto';

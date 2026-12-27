@@ -1,11 +1,7 @@
 import { err, ok, money } from '@mondapac/shared-kernel';
-import type { CallContext, Id, Money, Result, Temporal } from '@mondapac/shared-kernel';
-import {
-  buyerIsNamed,
-  type Invoice,
-  type InvoiceKind,
-  type InvoiceParties,
-} from '../domain/invoice';
+import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
+import { buyerIsNamed, type Invoice, type InvoiceParties } from '../domain/invoice';
+import type { InvoiceView } from '../domain/invoice-view';
 import type { OrderState } from '../domain/order';
 import { formatSellerOrderReference } from '../domain/order-reference';
 import { parseSellerOrderId, sellerOf, type FulfilmentFailure } from './fulfilment-flow';
@@ -15,57 +11,6 @@ import { parseOrderId, type ReadFailure } from './read-flow';
 // Reading the invoices of an order (tax 3.1). An invoice is shown as it was issued, also while
 // invoices are closed: the buyer has it. The document itself says who sold and, on a big order, who
 // bought; who may open which name is decided here.
-
-/** One line of an invoice. */
-export interface InvoiceLineView {
-  readonly position: number;
-  readonly productName: string;
-  readonly variantLabel: string | null;
-  readonly quantity: number;
-  readonly unitPrice: Money;
-  readonly amount: Money;
-  /** The discount that lowers the price; zero without one. */
-  readonly discount: Money;
-  readonly taxInclusive: boolean;
-  readonly taxRateBps: number;
-  /** Null on a plain invoice, which shows no tax. */
-  readonly tax: Money | null;
-  readonly total: Money;
-}
-
-export interface InvoiceView {
-  readonly invoiceId: Id<'Invoice'>;
-  readonly kind: InvoiceKind;
-  readonly documentNumber: string;
-  readonly orderId: Id<'Order'>;
-  readonly sellerOrderId: Id<'SellerOrder'>;
-  readonly sellerId: Id<'Seller'>;
-  /** The seller order's reference as people see it (`MP-7K3D-9QXA-2`). */
-  readonly reference: string;
-  readonly issuedAt: Temporal.Instant;
-  /** The day on the invoice: the seller's own. */
-  readonly issuedOn: Temporal.PlainDate;
-  /** Null once the legal retention ended and the names were removed. PERSONAL DATA. */
-  readonly seller: InvoiceParties['seller'] | null;
-  /**
-   * `not-needed`: the order is below the limit. `named`: with the name. `withheld`: the invoice names
-   * the buyer, but this reader may not see it. `removed`: the legal retention ended.
-   */
-  readonly buyer:
-    | { readonly state: 'named'; readonly name: string }
-    | { readonly state: 'not-needed' | 'withheld' | 'removed'; readonly name: null };
-  readonly lines: readonly InvoiceLineView[];
-  /** The sum of the lines, tax included. */
-  readonly total: Money;
-  /** The tax in `total`; null on a plain invoice. */
-  readonly tax: Money | null;
-  /** The part of `total` that the platform paid for the buyer; zero without one. */
-  readonly platformPaid: Money;
-  /** What the buyer paid of `total`, by card or with store credit. */
-  readonly buyerPaid: Money;
-  /** What the buyer paid the platform for the delivery of this seller order: not on this invoice. */
-  readonly delivery: Money;
-}
 
 export type InvoiceReadFailure = ReadFailure;
 

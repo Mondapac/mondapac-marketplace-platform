@@ -1,5 +1,5 @@
 import { err, money, ok, parseId, Temporal } from '@mondapac/shared-kernel';
-import type { CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
+import type { CallContext, Id } from '@mondapac/shared-kernel';
 import {
   FixedClock,
   SequenceIdGenerator,
@@ -14,8 +14,9 @@ import {
   MemoryOrders,
   testReference,
 } from '../../../../test/support/ordering-fakes';
+import { FakeInvoicePartiesCipher, MemoryInvoices } from '../../../../test/support/invoicing-fakes';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
-import type { Invoice, InvoiceParties } from '../domain/invoice';
+import type { InvoiceParties } from '../domain/invoice';
 import type { OrderLine, OrderState, SellerOrder } from '../domain/order';
 import { anyInvoices, ownInvoices, ownSellerInvoices } from './invoice-read-flow';
 import {
@@ -24,7 +25,6 @@ import {
   planInvoices,
   type InvoicingDependencies,
 } from './invoicing-flow';
-import type { InvoiceRepository, InvoiceTask } from './ports/invoicing';
 import { orderUnitKey } from './ports/order-labels';
 
 // Invoices of paid orders (tax 3.1) in memory, on both Market fixtures: AU prices hold the tax, ZZ
@@ -39,60 +39,6 @@ const T0 = Temporal.Instant.from('2026-12-27T15:30:00Z');
 const BUYER = id<'Account'>(0xb1);
 const SELLER_A = id<'Seller'>(0xa);
 const SELLER_B = id<'Seller'>(0xb);
-
-class MemoryInvoices implements InvoiceRepository {
-  readonly tasks = new Map<string, InvoiceTask & { state: string; due: Temporal.Instant }>();
-  readonly numbers = new Map<string, bigint>();
-  readonly rows: Invoice[] = [];
-
-  addTasks(
-    _m: MarketContext,
-    tasks: readonly Omit<InvoiceTask, 'attempts'>[],
-    now: Temporal.Instant,
-  ) {
-    for (const task of tasks) {
-      if (this.tasks.has(task.sellerOrderId)) continue;
-      this.tasks.set(task.sellerOrderId, { ...task, attempts: 0, state: 'pending', due: now });
-    }
-    return Promise.resolve();
-  }
-  findDueTasks(_m: MarketContext, now: Temporal.Instant, limit: number) {
-    return Promise.resolve(
-      [...this.tasks.values()]
-        .filter((t) => t.state === 'pending' && Temporal.Instant.compare(t.due, now) <= 0)
-        .slice(0, limit),
-    );
-  }
-  claimTask(_m: MarketContext, sellerOrderId: Id<'SellerOrder'>) {
-    return Promise.resolve(this.tasks.get(sellerOrderId)?.state === 'pending');
-  }
-  countRefusal(_m: MarketContext, sellerOrderId: Id<'SellerOrder'>, due: Temporal.Instant) {
-    const task = this.tasks.get(sellerOrderId)!;
-    this.tasks.set(sellerOrderId, { ...task, attempts: task.attempts + 1, due });
-    return Promise.resolve(task.attempts + 1);
-  }
-  nextNumber(_m: MarketContext, sellerId: Id<'Seller'>) {
-    const next = (this.numbers.get(sellerId) ?? 0n) + 1n;
-    this.numbers.set(sellerId, next);
-    return Promise.resolve(next);
-  }
-  issue(_m: MarketContext, invoice: Invoice) {
-    this.rows.push(invoice);
-    this.tasks.set(invoice.sellerOrderId, {
-      ...this.tasks.get(invoice.sellerOrderId)!,
-      state: 'issued',
-    });
-    return Promise.resolve();
-  }
-  listOfOrder(_m: MarketContext, orderId: Id<'Order'>) {
-    return Promise.resolve(this.rows.filter((row) => row.orderId === orderId));
-  }
-  findOfSellerOrder(_m: MarketContext, of: Id<'SellerOrder'>, sellerId: Id<'Seller'>) {
-    return Promise.resolve(
-      this.rows.find((row) => row.sellerOrderId === of && row.sellerId === sellerId) ?? null,
-    );
-  }
-}
 
 describe.each([
   { code: 'AU', currency: 'AUD', inclusive: true, limit: 100_000n },
@@ -239,16 +185,7 @@ describe.each([
         },
         buyerNameOf: () => Promise.resolve(people.buyer),
       },
-      cipher: {
-        seal: (_m, invoiceId, parties) =>
-          Promise.resolve(`${invoiceId}|${JSON.stringify(parties)}`),
-        open: (_m, invoiceId, sealed) =>
-          Promise.resolve(
-            sealed === ''
-              ? null
-              : (JSON.parse(sealed.slice(invoiceId.length + 1)) as InvoiceParties),
-          ),
-      },
+      cipher: new FakeInvoicePartiesCipher(),
       labels,
       sellerZones: new FakeSellerZones('Australia/Brisbane'),
       shipTo,
@@ -531,7 +468,7 @@ describe.each([
       part([lines[0]!]),
       part([lines[1]!], { id: id<'SellerOrder'>(0x21), sellerId: SELLER_B, position: 2 }),
     ]);
-    const { sellerOf } = deps.people;
+    const sellerOf = deps.people.sellerOf.bind(deps.people);
     deps = {
       ...deps,
       people: {

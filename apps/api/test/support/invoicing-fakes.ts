@@ -1,0 +1,75 @@
+import { Temporal } from '@mondapac/shared-kernel';
+import type { Id, MarketContext } from '@mondapac/shared-kernel';
+import type {
+  InvoicePartiesCipher,
+  InvoiceRepository,
+  InvoiceTask,
+} from '../../src/modules/ordering/application/ports/invoicing';
+import type { Invoice, InvoiceParties } from '../../src/modules/ordering/domain/invoice';
+
+/** Invoices, tasks and number series in memory (tax 3.1). */
+export class MemoryInvoices implements InvoiceRepository {
+  readonly tasks = new Map<string, InvoiceTask & { state: string; due: Temporal.Instant }>();
+  readonly numbers = new Map<string, bigint>();
+  readonly rows: Invoice[] = [];
+
+  addTasks(
+    _m: MarketContext,
+    tasks: readonly Omit<InvoiceTask, 'attempts'>[],
+    now: Temporal.Instant,
+  ) {
+    for (const task of tasks) {
+      if (this.tasks.has(task.sellerOrderId)) continue;
+      this.tasks.set(task.sellerOrderId, { ...task, attempts: 0, state: 'pending', due: now });
+    }
+    return Promise.resolve();
+  }
+  findDueTasks(_m: MarketContext, now: Temporal.Instant, limit: number) {
+    return Promise.resolve(
+      [...this.tasks.values()]
+        .filter((t) => t.state === 'pending' && Temporal.Instant.compare(t.due, now) <= 0)
+        .slice(0, limit),
+    );
+  }
+  claimTask(_m: MarketContext, sellerOrderId: Id<'SellerOrder'>) {
+    return Promise.resolve(this.tasks.get(sellerOrderId)?.state === 'pending');
+  }
+  countRefusal(_m: MarketContext, sellerOrderId: Id<'SellerOrder'>, due: Temporal.Instant) {
+    const task = this.tasks.get(sellerOrderId)!;
+    this.tasks.set(sellerOrderId, { ...task, attempts: task.attempts + 1, due });
+    return Promise.resolve(task.attempts + 1);
+  }
+  nextNumber(_m: MarketContext, sellerId: Id<'Seller'>) {
+    const next = (this.numbers.get(sellerId) ?? 0n) + 1n;
+    this.numbers.set(sellerId, next);
+    return Promise.resolve(next);
+  }
+  issue(_m: MarketContext, invoice: Invoice) {
+    this.rows.push(invoice);
+    this.tasks.set(invoice.sellerOrderId, {
+      ...this.tasks.get(invoice.sellerOrderId)!,
+      state: 'issued',
+    });
+    return Promise.resolve();
+  }
+  listOfOrder(_m: MarketContext, orderId: Id<'Order'>) {
+    return Promise.resolve(this.rows.filter((row) => row.orderId === orderId));
+  }
+  findOfSellerOrder(_m: MarketContext, of: Id<'SellerOrder'>, sellerId: Id<'Seller'>) {
+    return Promise.resolve(
+      this.rows.find((row) => row.sellerOrderId === of && row.sellerId === sellerId) ?? null,
+    );
+  }
+}
+
+/** Readable text in place of a cipher; an empty value is an invoice whose key was destroyed. */
+export class FakeInvoicePartiesCipher implements InvoicePartiesCipher {
+  seal(_m: MarketContext, invoiceId: Id<'Invoice'>, parties: InvoiceParties) {
+    return Promise.resolve(`${invoiceId}|${JSON.stringify(parties)}`);
+  }
+  open(_m: MarketContext, invoiceId: Id<'Invoice'>, sealed: string) {
+    return Promise.resolve(
+      sealed === '' ? null : (JSON.parse(sealed.slice(invoiceId.length + 1)) as InvoiceParties),
+    );
+  }
+}

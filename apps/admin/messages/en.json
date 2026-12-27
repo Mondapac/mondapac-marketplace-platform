@@ -15017,7 +15017,9 @@
       "when-paid": "Issued when the order is paid.",
       "never-paid": "Not issued: the order was never paid.",
       "when-refunded": "Issued when the refund goes through.",
-      "unavailable": "The document list didn't load. Reload the page to try again."
+      "unavailable": "The document list didn't load. Reload the page to try again.",
+      "invoice": "Invoice",
+      "invoice-view-label": "View invoice {number} of {reference}"
     },
     "document": {
       "title": "Order confirmation",
@@ -15045,6 +15047,38 @@
       "pickup-free": "Pickup – free",
       "gst-included": "GST included",
       "gst-added": "GST"
+    },
+    "invoice": {
+      "tax-title": "Tax invoice",
+      "plain-title": "Invoice",
+      "many-title": "Invoices",
+      "back": "Back to order",
+      "print": "Print",
+      "pdf": "Download PDF",
+      "file-name": "invoice-{reference}",
+      "none": "This order has no invoice.",
+      "number": "Invoice number",
+      "issued": "Date of issue",
+      "order": "Order",
+      "seller": "Seller",
+      "buyer": "Buyer",
+      "names-removed": "The names on this invoice were removed when the time that the law sets for keeping it ended.",
+      "tax-number": "{scheme, select, abn {ABN} other {Business number}}",
+      "item": "Item",
+      "quantity": "Qty",
+      "unit-price": "Unit price",
+      "discount": "Discount",
+      "gst": "GST",
+      "amount": "Amount",
+      "total": "Total",
+      "total-with-gst": "Total (including GST)",
+      "gst-included": "GST in this total",
+      "platform-paid": "Paid by Mondapac",
+      "buyer-paid": "Paid by the buyer",
+      "not-registered": "The seller was not registered for GST when this order was placed, so no GST was charged on these items.",
+      "issued-by": "Issued by Mondapac on behalf of the seller.",
+      "delivery": "The delivery ({amount}) is supplied by Mondapac and is not on this invoice.",
+      "buyer-withheld": "This invoice names the buyer. The name is hidden for your role."
     },
     "range": "{from} to {to} of {total}",
     "too-many": "Page numbers stop at the first {limit} orders. Narrow the filters to reach the rest, or switch List paging to Previous and next in Settings.",
@@ -26897,7 +26931,7 @@
     "unlocks": {
       "own-registration": "Nothing yet. GST on commission will need it.",
       "unregistered-sellers": "Buying from sellers who are not registered for GST. Until then their stores stay closed, where that rule is on.",
-      "tax-invoice": "Nothing yet. Numbered tax invoices will need it.",
+      "tax-invoice": "Numbered invoices for paid orders, once invoices are also switched on for the Market.",
       "adjustment-document": "Nothing yet. Numbered refund documents will need it.",
       "commission": "Lower commission as a reward for sellers, also for inviting other sellers.",
       "delivery": "Nothing yet. The tax rate for delivery stays the one in Tax rates.",
@@ -27203,7 +27237,7 @@
     "saved": "Tax settings saved.",
     "readiness": {
       "title": "Before real sales",
-      "about": "This list is not complete yet. Tax invoices will be added to it.",
+      "about": "This list is not complete yet. Refund documents will be added to it.",
       "open": "{count, plural, one {Not ready for real sales. # check below is open.} other {Not ready for real sales. # checks below are open.}}",
       "unknown": "Some checks could not be read, so this page cannot say that tax is ready.",
       "none": "The checks below are done. That does not mean tax is ready for real sales: more checks will be added.",
@@ -27697,8 +27731,8 @@
     "rule": {
       "invoice-limits": {
         "name": "Tax invoice limits",
-        "about": "Order totals, with tax. Nothing uses them yet: tax invoices are not built.",
-        "effect": "Nothing uses these limits yet: tax invoices are not built.",
+        "about": "Order totals, with tax. Invoices are issued for every sale, also below the first limit. The second limit decides when they name the buyer.",
+        "effect": "Invoices issued after it starts use the new limits. Earlier invoices do not change.",
         "too-early": "A higher invoice limit needs {days, plural, one {# day} other {# days}} of notice. The earliest it can start is {day}."
       },
       "tax-year": {
@@ -32054,7 +32088,8 @@
       "shipping": "Delivery (incl. tax)",
       "sellerOrderId": "Seller order ID",
       "documentId": "Credit note ID",
-      "refundId": "Refund ID"
+      "refundId": "Refund ID",
+      "documentNumber": "Invoice number"
     },
     "col-credit-only": "{column} (credit notes only)",
     "not-recorded": "Not recorded",
@@ -32106,7 +32141,9 @@
         "body": "One is issued for each completed refund."
       }
     },
-    "intro": "These are not tax invoices."
+    "intro": "These are not tax invoices.",
+    "col-confirmation-only": "{column} (order confirmations only)",
+    "no-invoice": "None"
   },
   "assistant-insights": {
     "loading": "Loading insights…",
@@ -32881,6 +32918,29 @@
         "title": "Order confirmation",
         "about": "The order confirmation the buyer received, ready to print or save as PDF.",
         "good": ["Dates and times are in your time zone ({zone}). Change it in My profile."],
+        "related": [
+          {
+            "label": "Shipments",
+            "href": "/shipments"
+          },
+          {
+            "label": "Refunds",
+            "href": "/refunds"
+          },
+          {
+            "label": "Invoices",
+            "href": "/invoices"
+          }
+        ]
+      },
+      "orders-orderId-invoices": {
+        "title": "Invoices of an order",
+        "about": "The invoices Mondapac issued on behalf of the sellers of one order, ready to print or save as PDF.",
+        "good": [
+          "Each seller has its own invoice and its own numbers.",
+          "A seller that was not registered for GST gets an invoice without GST. It is never called a tax invoice.",
+          "An invoice never changes. A refund does not change it."
+        ],
         "related": [
           {
             "label": "Shipments",
@@ -35567,7 +35627,9 @@
           {
             "label": "Order confirmations",
             "text": "The confirmation each buyer received for a paid order.",
-            "points": [],
+            "points": [
+              "The column Invoice number names the invoice that was issued for the order. Every seller has its own numbers, so two sellers can have the same one."
+            ],
             "related": []
           },
           {

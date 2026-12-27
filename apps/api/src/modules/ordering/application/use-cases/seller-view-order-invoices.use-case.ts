@@ -2,7 +2,8 @@ import type { CallContext } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { ORDERING_SELLER_ORDER_VIEW } from '../../contracts/permissions';
 import type { FulfilmentFailure } from '../fulfilment-flow';
-import { ownSellerInvoices, type InvoiceView } from '../invoice-read-flow';
+import type { InvoiceView } from '../../domain/invoice-view';
+import { ownSellerInvoices } from '../invoice-read-flow';
 import type { InvoicingDependencies } from '../invoicing-flow';
 
 /** The invoice of one of the shop's own seller orders, without the buyer's name (tax 3.1). */

@@ -1,7 +1,7 @@
 ---
 title: Law and tax rules
 description: Change a number that a law or the tax adviser sets, from a day you choose, without a new release.
-reviewed: 2026-12-26
+reviewed: 2026-12-27
 covers:
   - admin:/settings/tax/rules
 sources:
@@ -20,7 +20,7 @@ Some numbers are not ours to choose: a law or the tax adviser sets them. They st
 
 | Rule | What it decides | Used today |
 | --- | --- | --- |
-| **Tax invoice limits** | From which order total a tax invoice is needed, and from which total it names the buyer | Not yet. Tax invoices are not built |
+| **Tax invoice limits** | From which order total a tax invoice is needed, and from which total it names the buyer | The second limit, once [invoices](/admin/accounting/invoices-of-an-order/) are switched on. The first one changes nothing: every sale gets an invoice |
 | **First month of the tax year** | The month the tax year starts in | Shown in **Tax settings**. The tax reports are not built |
 | **How long GST evidence is kept** | How many days we keep the files a seller sent as proof of a GST status, after the period they prove | Yes. Older files are deleted for good |
 | **GST when Mondapac pays a discount** | Whether the seller's sale is taxed on the price before or after Mondapac's discount | Not yet for real orders. Discounts that Mondapac pays stay closed until the tax adviser has answered the last questions |
