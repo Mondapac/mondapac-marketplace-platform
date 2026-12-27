@@ -31,6 +31,7 @@ import {
 } from '../src/modules/sellers/application/seller-mails';
 import { renderMail } from '../src/modules/notifications/application/typed-mail';
 import {
+  emailSendingTestMail,
   mailTextChangedMail,
   offerQueueBacklogMail,
   seoIndexingChangedMail,
@@ -191,6 +192,7 @@ function noticeSamples(): Sample[] {
       NO_EDITED_TEXTS,
     ),
     seoIndexingChangedMail({ indexing: 'on', version: 7, marketId: 'AU' }, NO_EDITED_TEXTS),
+    emailSendingTestMail('AU'),
     mailTextChangedMail({
       action: 'published',
       emails: 'Order confirmation',
@@ -873,6 +875,7 @@ describe('the registry of every mail (email texts plan PR 0.1)', () => {
       'identity.mail.password-changed.admin',
       'identity.mail.reset-password.admin',
       'identity.mail.second-factor-changed.admin',
+      'notifications.email-sending-test',
       'notifications.mail-text-changed',
     ]);
   });

@@ -268,6 +268,37 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['boundary', 'built_at', 'postcodes', 'source', 'version'],
     },
+    // Connections (ADR-0080): a change writes the next version and its history row; an entered set is
+    // applied, given an end and erased, never changed otherwise and never deleted (triggers).
+    'platform.service_connections': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'confirmed_value_id',
+        'current_value_id',
+        'last_action',
+        'previous_value_id',
+        'updated_at',
+        'updated_by_account_id',
+        'version',
+      ],
+    },
+    'platform.service_connection_values': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'applied_at',
+        'erased_at',
+        'expires_at',
+        'sealed_fields',
+        'wrapped_key',
+        'wrapping_key_id',
+      ],
+    },
+    'platform.service_connection_checks': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['checked_at', 'checked_by_account_id', 'outcome'],
+    },
+    'platform.service_connection_history': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'platform.service_connection_events': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'platform.service_area_history': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'platform.service_area_fleets': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     'platform.service_area_fleet_seeds': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
@@ -533,6 +564,20 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'status',
         'updated_at',
         'version',
+      ],
+    },
+    // The dated limits an admin sets: a change is added, then approved or cancelled; a trigger holds
+    // which step may change what. The other row serialises the writers of one Market.
+    'sellers.limit_locks': { table: ['INSERT', 'SELECT'], columnUpdate: ['touched_at'] },
+    'sellers.limit_versions': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'approved_at',
+        'approved_by',
+        'cancel_reason',
+        'cancelled_at',
+        'cancelled_by',
+        'starts_at',
       ],
     },
     // Order alerts of a shop (panel sound phase 1): never deleted; a save updates only the choices.
@@ -1418,6 +1463,10 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'status',
       ],
     },
+    'promotions.promotion_approvals': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['decided_at', 'decided_by_account_id', 'status'],
+    },
     // The gift coupons of the admins: the same life as an apology.
     'promotions.promotion_gift_coupons': {
       table: ['INSERT', 'SELECT'],
@@ -1483,6 +1532,20 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'promotions.credit_clawbacks': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['clawed_minor', 'settled_at', 'status', 'wallet_journal_id'],
+    },
+    // The dated limits an admin sets: a change is added, then approved or cancelled; a trigger holds
+    // which step may change what. The other row serialises the writers of one Market.
+    'promotions.limit_locks': { table: ['INSERT', 'SELECT'], columnUpdate: ['touched_at'] },
+    'promotions.limit_versions': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'approved_at',
+        'approved_by',
+        'cancel_reason',
+        'cancelled_at',
+        'cancelled_by',
+        'starts_at',
+      ],
     },
     'promotions.inbox': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Net revenue PR 1.2: promotions' outbox (a wallet credit changed), as every module's.
@@ -2579,6 +2642,20 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: ['changed_at', 'enabled'],
     },
+    // The dated limits an admin sets: a change is added, then approved or cancelled; a trigger holds
+    // which step may change what. The other row serialises the writers of one Market.
+    'shipping.limit_locks': { table: ['INSERT', 'SELECT'], columnUpdate: ['touched_at'] },
+    'shipping.limit_versions': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'approved_at',
+        'approved_by',
+        'cancel_reason',
+        'cancelled_at',
+        'cancelled_by',
+        'starts_at',
+      ],
+    },
     // Delivery models, package 5: a quote is written once and the buyer's expired ones removed;
     // a fee a fleet charged the platform is written once; a fallback booking is written once.
     'shipping.delivery_quotes': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
@@ -2834,6 +2911,13 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: ['latest_at', 'previous_at', 'version'],
     },
+    // Connections PR 9: an address that bounced or complained, as a one-way mark. Its last event moves
+    // on, an admin releases it, and retention deletes it (180 days after the bounce or the release; an open
+    // complaint 24 months).
+    'notifications.mail_blocks': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: ['last_event_at', 'released_at', 'released_by_account_id'],
+    },
     // Marketing PR 5.4: an automatic email, taken before its send; its state and instant change; it is
     // deleted when it surely did not leave and by retention (30 days). A switch is never deleted.
     'notifications.automatic_mails': {
@@ -2844,6 +2928,8 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['changed_at', 'changed_by_account_id', 'is_on', 'version'],
     },
+    // When each automatic email goes out: insert-only versions, like the support contact.
+    'notifications.automatic_mail_times': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Reviews v2 phase 5: a review request is inserted once per delivered seller order; only its
     // two taken instants are updated; deleted by retention (30 days after delivery).
     'notifications.review_requests': {
@@ -3006,6 +3092,8 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['alerts', 'checked_at', 'last_alerted_at'],
     },
+    // The payment time limit of card orders: insert-only versions, the latest in force.
+    'ordering.payment_window_versions': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Ship-to retention (owner decision 2026-11-15): one row per Market, inserted once and then
     // edited (never its id or Market); never deleted.
     'ordering.ship_to_retention_settings': {

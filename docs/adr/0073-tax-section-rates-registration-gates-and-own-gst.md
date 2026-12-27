@@ -340,12 +340,19 @@ This changes decision 4 and point 4 of the roll-out; nothing else.
    the removal: the flag was off in Australia and every topic starts closed.
 2. The letter is optional. An answer without one still names the adviser, the registration number and the date.
 3. A topic can be **on hold** in code: part of what it opens is not settled yet, so it stays closed although its
-   answer is confirmed. This is a safety lock of a known gap, not a second approval. Today: `platform-discounts`,
-   which also opens free delivery that Mondapac pays; the adviser did not answer that part (addendum of
-   2026-12-26, point 6). The PR that lifts the hold makes sure of an answer to it, or splits the topic. Then
+   answer is confirmed. This is a safety lock of a known gap, not a second approval. First it was
+   `platform-discounts`, which also opened free delivery that Mondapac pays; since the split (below) it is
+   `platform-free-delivery` alone. The PR that lifts the hold makes sure of an answer to it, or splits the topic. Then
    a confirmed answer recorded meanwhile opens the topic;
    the dialog says so before the two-step code, so the admin's own act still opens it.
 4. ADR-0067 decision 7 names the old flag; it now means the topic `commission` alone.
+5. **Free delivery is a topic of its own, `platform-free-delivery`.** The adviser answered how GST counts on a
+   discount that Mondapac pays and did not answer the same for a delivery (addendum of 2026-12-26, point 6).
+   `platform-discounts` keeps discounts and coupons and comes off hold, so a confirmed answer opens it. The new topic
+   is on hold and has no answer. The split writes no answer; it opens
+   discounts only where a confirmed answer on `platform-discounts` was already recorded during the hold. Readers of `platform-free-delivery`: the Market's free delivery
+   over an amount, free-delivery promotions, a coupon for a free delivery (points), and the buyer plans of
+   `memberships`, whose benefits can hold one.
 
 ## Addendum, 2026-12-26: a discount Mondapac pays does not lower the seller's taxable amount
 
@@ -361,7 +368,7 @@ The tax adviser answered questions 16 and 27; the owner confirmed the answers as
    `does-not-reduce` (this answer, the first value) or `reduces`. `ordering` holds both calculations
    (`taxableLineAmount`, `domain/discounts.ts`) and asks a port for the rule in force, only when an order has such a
    discount. No answer is no order. `tax` still computes on the amount it is given.
-   The rule is `platform-discount-tax` of the law and tax rules (ADR-0076): an admin changes it under Settings > Tax >
+   The rule is `platform-discount-tax` of the law and tax rules (ADR-0076): an admin changes it under Settings >
    Rules with a reason, a start and a two-step code, 72 hours ahead, whichever way it goes. It starts from
    `tax.platformDiscountEffect` of the Market file. The topic `platform-discounts` stays the lock.
    The seller's pay and Mondapac's commission do not depend on the rule.
@@ -374,8 +381,8 @@ The tax adviser answered questions 16 and 27; the owner confirmed the answers as
    - the effect on the sale of extra points that a seller pays Mondapac for;
    - how a tax invoice shows a GST above one eleventh of the amount paid. PR 3.1 settles it with the adviser. Checkout
      and the order page say "GST $3.00" on $25.00 of goods; a buyer can tell from it that Mondapac paid the discount. That is accepted.
-7. **This answer alone opens nothing.** The topic `platform-discounts` also covers free
-   delivery, so it is on hold (note of 27 December 2026); `gifts-and-credit` covers cashback, so it is recorded as
+7. **This answer alone opens nothing.** An admin records it for `platform-discounts`. Free delivery has its own
+   topic, on hold (note of 27 December 2026, point 5); `gifts-and-credit` covers cashback, so it is recorded as
    confirmed only once that is answered.
 8. **A side effect.** Cashback and referral rewards count the goods without their frozen tax. For the example that base
    is now $30.00, the price without GST, and no longer $30.73. How cashback works is not changed.

@@ -21,7 +21,7 @@ On Windows: `scripts\docs-local.bat`.
 | Folder | Holds |
 | --- | --- |
 | `src/content/docs/` | The pages. `reference/` folders are made from the code at every build and are not committed |
-| `src/nav/` | The side menu, one file for each guide |
+| `src/nav/` | The side menu, one file for each guide. The admin and buyer guides find their pages by folder |
 | `src/assets/` | The pictures |
 | `pending/` | Screens and modules whose page is not written yet |
 | `pictures/` | The scripts that take the pictures from the running platform |

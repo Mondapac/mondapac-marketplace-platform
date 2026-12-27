@@ -90,6 +90,7 @@ const NOT_SENT: readonly string[] = [
   'mail.transport-unconfigured',
   'mail.transport-unreachable',
   'mail.transport-refused',
+  'mail.recipient-blocked',
 ];
 
 /** The contact address a marketing mail names; null when the Market has none. */
@@ -214,6 +215,8 @@ export async function sendMarketingMail(
   } catch (error) {
     if (error instanceof MailSendError && NOT_SENT.includes(error.code)) {
       await giveMarketingMailSlotBack(deps, context, input.accountId, slot);
+      // The customer has no address that takes our mail; to try again would change nothing.
+      if (error.code === 'mail.recipient-blocked') return 'no-address';
     }
     throw error;
   }

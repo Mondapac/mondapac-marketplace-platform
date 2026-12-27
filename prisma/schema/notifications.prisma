@@ -265,6 +265,32 @@ model NotificationsAutomaticMailSwitch {
   @@schema("notifications")
 }
 
+/// When an automatic email goes out, one insert-only row per change: the highest version of a Market
+/// and message is in force, no row is the time of the code. The CHECKs and the grants are
+/// hand-written in the migration.
+model NotificationsAutomaticMailTimes {
+  marketId           String    @map("market_id") @db.VarChar(8)
+  message            String    @db.VarChar(32)
+  version            Int
+  tenantId           String    @map("tenant_id")
+  /// Hours after the agreement (welcome) or the last order (win-back), or before the coupon ends.
+  startHours         Int       @map("start_hours")
+  /// Coupon-ending only: closer to the end than this, no email goes out.
+  stopHours          Int?      @map("stop_hours")
+  /// Customers whose agreement, last order or coupon end is before this instant are passed over, so
+  /// that a new time never mails a crowd, nor anybody a second time. Null while no change needed one.
+  notBefore          DateTime? @map("not_before") @db.Timestamptz(6)
+  /// Why the admin changed it, in their words; never in the audit row or a log.
+  reason             String    @db.VarChar(300)
+  changedAt          DateTime  @map("changed_at") @db.Timestamptz(6)
+  /// The admin (a plain id, no foreign key).
+  changedByAccountId String    @map("changed_by_account_id") @db.Uuid
+
+  @@id([marketId, message, version])
+  @@map("automatic_mail_times")
+  @@schema("notifications")
+}
+
 /// One delivered seller order whose buyer may get the "How was your order?" email (reviews v2
 /// phase 5): written when ordering reports the delivery, while the Market's review request mail is
 /// on. The job sends stage 1 about 2 days after `deliveredAt` and stage 2 about 7 days after; each
@@ -582,5 +608,32 @@ model NotificationsOutbox {
   /// No two events of one aggregate share a version (I7); led by market_id (data design C7).
   @@unique([marketId, aggregateId, aggregateVersion])
   @@map("outbox")
+  @@schema("notifications")
+}
+
+/// An address that gets no mail through Amazon SES: it bounced for good, or its owner marked a mail as
+/// spam (Connections PR 9). Holds a keyed one-way mark and never the address, an account or a mail id.
+model NotificationsMailBlock {
+  marketId            String    @map("market_id") @db.VarChar(8)
+  id                  String    @db.Uuid
+  tenantId            String    @map("tenant_id")
+  /// Which `MAIL_BLOCK_HMAC_KEY_K<n>` made the mark.
+  keyVersion          Int       @map("key_version") @db.SmallInt
+  /// HMAC-SHA-256 of the purpose, the Market and the normalised address.
+  addressMark         Bytes     @map("address_mark")
+  /// `bounce` or `complaint` (CHECK).
+  reason              String    @db.VarChar(16)
+  /// When Amazon told us last; an older event changes nothing.
+  lastEventAt         DateTime  @map("last_event_at") @db.Timestamptz(6)
+  /// Set when an admin lets mail go to the address again; a later event of a later mail blocks it anew.
+  releasedAt          DateTime? @map("released_at") @db.Timestamptz(6)
+  /// The admin who did (a plain id, no foreign key).
+  releasedByAccountId String?   @map("released_by_account_id") @db.Uuid
+  createdAt           DateTime  @map("created_at") @db.Timestamptz(6)
+
+  @@id([marketId, id])
+  @@unique([marketId, addressMark, reason])
+  @@index([marketId, lastEventAt])
+  @@map("mail_blocks")
   @@schema("notifications")
 }

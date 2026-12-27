@@ -1,21 +1,8 @@
+import type { LimitVersion } from './limit';
 import type { LimitHistoryRow, LimitsView } from './limit-flow';
 
 // The JSON of the limits, the same for every module, so one panel component draws them all. Amounts are
 // strings of digits; instants are ISO 8601 in UTC.
-
-/** The HTTP status of each refusal of a limit, for the status map of the module's routes. */
-export const LIMIT_STATUS: Readonly<Record<string, number>> = Object.freeze({
-  'validation.failed': 400,
-  'second-factor.required': 403,
-  'second-factor.enrolment-required': 403,
-  'limit.not-found': 404,
-  'conflict.stale': 409,
-  'limit.pending': 409,
-  'limit.started': 409,
-  'limit.second-admin-required': 409,
-  'limit.second-admin-waiting': 409,
-  'limit.second-admin-missing': 409,
-});
 
 export const limitsBody = <S extends string>({ currency, limits }: LimitsView<S>) => ({
   currency,
@@ -39,6 +26,12 @@ export const limitsBody = <S extends string>({ currency, limits }: LimitsView<S>
             startsAt: pending.startsAt?.toString() ?? null,
           },
   })),
+});
+
+/** The answer to a change, an approval or a cancellation. */
+export const limitDecidedBody = ({ id, startsAt }: LimitVersion) => ({
+  id,
+  startsAt: startsAt?.toString() ?? null,
 });
 
 export const limitHistoryBody = <S extends string>(rows: readonly LimitHistoryRow<S>[]) => ({

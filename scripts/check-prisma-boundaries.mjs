@@ -29,7 +29,8 @@
 // AI Gateway's usage and budget models (AI_USAGE_TABLES) to platform/persistence/ai-usage/
 // (docs/design/domain/platform-ai.md section 10), its evaluation models (AI_EVALUATION_TABLES)
 // to platform/persistence/ai-evaluations/, the ServiceArea store's models (SERVICE_AREA_TABLES) to
-// platform/persistence/service-areas/ (ADR-0060), and
+// platform/persistence/service-areas/ (ADR-0060), the connections' models (CONNECTION_TABLES) to
+// platform/persistence/connections/ (ADR-0080), and
 // pricing's Cost models (PricingCost*) to modules/pricing/infrastructure/cost/ (pricing design
 // 6.5, H-D1).
 // Raw read statements (ADR-0030, controls C2 and C3):
@@ -106,6 +107,18 @@ const SERVICE_AREA_TABLES = [
   'service_area_fleets',
   'service_area_fleet_seeds',
 ];
+/**
+ * The connection tables (ADR-0080), reserved to platform/persistence/connections/ (the
+ * ConnectionStore): they hold the sealed keys of outside services.
+ */
+const CONNECTION_TABLES = [
+  'service_connections',
+  'service_connection_values',
+  'service_connection_history',
+  'service_connection_checks',
+  'service_connection_events',
+];
+const CONNECTION_FOLDER = 'platform/persistence/connections/';
 const SERVICE_AREA_FOLDER = 'platform/persistence/service-areas/';
 /**
  * pricing's Cost models (`PricingCost*`) are reserved to the Cost store, so no price repository,
@@ -313,6 +326,7 @@ function checkModelOwnership(root) {
     const inAiUsageFolder = relative.startsWith(AI_USAGE_FOLDER);
     const inAiEvaluationFolder = relative.startsWith(AI_EVALUATION_FOLDER);
     const inServiceAreaFolder = relative.startsWith(SERVICE_AREA_FOLDER);
+    const inConnectionFolder = relative.startsWith(CONNECTION_FOLDER);
     const inCostFolder = relative.startsWith(COST_FOLDER);
     const source = ts.createSourceFile(
       file,
@@ -330,6 +344,7 @@ function checkModelOwnership(root) {
       const aiEvaluation =
         model.module === 'platform' && AI_EVALUATION_TABLES.includes(model.table);
       const serviceArea = model.module === 'platform' && SERVICE_AREA_TABLES.includes(model.table);
+      const connection = model.module === 'platform' && CONNECTION_TABLES.includes(model.table);
       const allowed = reserved
         ? inOutboxFolder
         : audit
@@ -340,9 +355,11 @@ function checkModelOwnership(root) {
               ? inAiEvaluationFolder
               : serviceArea
                 ? inServiceAreaFolder
-                : cost
-                  ? inCostFolder
-                  : model.module === owner;
+                : connection
+                  ? inConnectionFolder
+                  : cost
+                    ? inCostFolder
+                    : model.module === owner;
       if (allowed) return;
       const why = reserved
         ? `is reserved to ${OUTBOX_FOLDER} (write it through OutboxWriter)`
@@ -354,9 +371,11 @@ function checkModelOwnership(root) {
               ? `is reserved to ${AI_EVALUATION_FOLDER} (the AI Gateway's evaluations, platform-ai.md 10)`
               : serviceArea
                 ? `is reserved to ${SERVICE_AREA_FOLDER} (the ServiceArea store, ADR-0060)`
-                : cost
-                  ? `is reserved to ${COST_FOLDER} (Cost stays inside, pricing design 6.5)`
-                  : `belongs to module "${model.module}"`;
+                : connection
+                  ? `is reserved to ${CONNECTION_FOLDER} (the ConnectionStore, ADR-0080)`
+                  : cost
+                    ? `is reserved to ${COST_FOLDER} (Cost stays inside, pricing design 6.5)`
+                    : `belongs to module "${model.module}"`;
       found.push(`${relative}:${lineOf(node)}: ${how} names model ${model.name}, which ${why}`);
     };
 

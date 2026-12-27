@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261227-connections-change-email",
+  "area": "admin",
+  "title": "Email to the admins when a key was changed",
+  "desc": "A change puts a notice in the bell. An admin who does not open the panel does not see it, and an attacker with an admin account counts on that. Send the admins who may see the page an email too, without a value.",
+  "src": "Connections PR 1, ADR-0080",
+  "date": "2026-12-27",
+  "trig": "When real mail is sent (Connections PR 9)",
+  "prio": "بالا",
+  "status": "موکول"
+}

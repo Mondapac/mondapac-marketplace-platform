@@ -10,9 +10,9 @@ import type {
 } from '../application/ports/shipping-policy';
 
 /**
- * The Market's settings for shipping: delivery prices are in the Market's default currency, the
- * delivery area is the ServiceAreas open for delivery, and the cap on a fallback fleet's extra cost
- * and the sanity range of a quote come from the `shipping` section.
+ * The Market's settings for shipping: delivery prices are in the Market's default currency and the
+ * delivery area is the ServiceAreas open for delivery. The limits an admin changes are
+ * `DeliveryLimits`.
  */
 export class ConfigShippingPolicy implements ShippingPolicy {
   constructor(
@@ -50,16 +50,8 @@ export class ConfigShippingPolicy implements ShippingPolicy {
     }
   }
 
-  fleetFallbackCapMinor(market: MarketContext): number {
-    return this.markets.get(market.marketId).shipping?.fleetFallbackAbsorbCapMinor ?? 0;
-  }
-
   fleetNoUpdateMinutes(market: MarketContext): number {
     return this.markets.get(market.marketId).shipping?.fleetNoUpdateMinutes ?? 30;
-  }
-
-  quoteBounds(market: MarketContext) {
-    return this.markets.get(market.marketId).shipping?.realTimeCarrier?.quoteBounds ?? null;
   }
 
   regionOfPostcode(market: MarketContext, postcode: string): string | null {

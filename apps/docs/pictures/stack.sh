@@ -20,7 +20,7 @@ export NODE_ENV=test HOSTED_MARKETS=AU
 export DATABASE_URL=postgresql://mondapac_api:mondapac_api@localhost:5432/mondapac
 export REDIS_URL=redis://127.0.0.1:6379 MAIL_CATCHER_URL=http://localhost:8025
 export OBJECT_STORE_DRIVER=disk OBJECT_STORE_DIR=./.object-store
-export STOREFRONT_ORIGIN=http://storefront.localhost:3003
+export STOREFRONT_ORIGIN=http://storefront.localhost:3003 MAPBOX_SEARCH_TOKEN=
 # The migration role and the superuser, for the loader only; the apps never get them.
 MIGRATION=postgresql://mondapac_migrator:mondapac_migrator@localhost:5432/mondapac
 SUPERUSER=postgresql://postgres:postgres@localhost:5432/mondapac
@@ -60,7 +60,7 @@ front_end() { # name folder port env...
   shift 3
   start "$name" env -u STRIPE_SECRET_KEY -u STRIPE_WEBHOOK_SECRET -u FAKE_TEST_FLEET_WEBHOOK_SECRET \
     -u DATABASE_URL -C "$folder" NODE_ENV=production PORT="$port" API_BASE_URL=http://localhost:3000 \
-    CLIENT_ADDRESS_SOURCE=socket MAPBOX_SEARCH_TOKEN= MAPBOX_COUNTRIES= "$@" node server.mjs
+    CLIENT_ADDRESS_SOURCE=socket "$@" node server.mjs
   wait_ready "http://localhost:$port/" "$name"
 }
 

@@ -19,6 +19,9 @@ import { onSellerMap } from '../seller-map/leave-map.tsx';
 import { useMemo, type MouseEvent, type ReactNode } from 'react';
 import { callApi } from '../api/client.ts';
 import { BUYER_SIGN_IN_HREF } from '../buyer-sign-in/types.ts';
+import { connectionService } from '../connections/services.ts';
+import { connectionHref, CONNECTIONS_HREF } from '../connections/types.ts';
+import { EMAIL_SENDING_HREF } from '../email-sending/types.ts';
 import { emailOfTextHref, EMAILS_HREF } from '../mail-texts/types.ts';
 import { COMMISSION_HREF } from '../commission-settings/types.ts';
 import { languageName } from '../shared/intl.ts';
@@ -27,9 +30,11 @@ import {
   AI_IN_HOUSE_ROLLED_BACK,
   ASSISTANT_SPEND_CAP_REACHED,
   CERTIFICATE_SUBMITTED,
+  CONNECTION_CHANGED,
   DELIVERY_FALLBACK_OVER_CAP,
   LANGUAGE_TURNED_OFF,
   LAW_RULE_RISK,
+  MAIL_DELIVERY_PROBLEM,
   MAIL_TEXT_CHANGED,
   OFFER_QUEUE_BACKLOG,
   PAGE_SCHEDULE_ALERT,
@@ -89,6 +94,7 @@ const LOOK: Readonly<
   [ASSISTANT_SPEND_CAP_REACHED]: { icon: 'wallet', tone: 'attention', category: 'assistant' },
   [OFFER_QUEUE_BACKLOG]: { icon: 'alert-circle', tone: 'attention', category: 'offer-queue' },
   [AI_IN_HOUSE_ROLLED_BACK]: { icon: 'alert-circle', tone: 'attention', category: 'ai-models' },
+  [CONNECTION_CHANGED]: { icon: 'alert-circle', tone: 'attention', category: 'connections' },
   [LAW_RULE_RISK]: { icon: 'alert-circle', tone: 'attention', category: 'rules' },
   [LANGUAGE_TURNED_OFF]: { icon: 'alert-circle', tone: 'attention', category: 'languages' },
   [PAGE_SCHEDULE_ALERT]: { icon: 'alert-circle', tone: 'attention', category: 'pages' },
@@ -188,6 +194,13 @@ function hrefOf(notice: AdminNotice): string | null {
     return '/settings/wallet';
   }
   if (notice.kind === EMAIL_CODE_CAP) return BUYER_SIGN_IN_HREF;
+  if (notice.kind === CONNECTION_CHANGED) {
+    const known = connectionService(notice.params.service ?? '');
+    return known === undefined ? CONNECTIONS_HREF : connectionHref(known.code);
+  }
+  if (notice.kind === MAIL_DELIVERY_PROBLEM) {
+    return notice.params.problem === 'staff-address' ? '/settings/admins' : EMAIL_SENDING_HREF;
+  }
   if (notice.kind === MAIL_TEXT_CHANGED) return emailOfTextHref(notice.params.textId);
   if (notice.kind === CANCELS_HELD) {
     const { cause, sellerId } = notice.params;
@@ -360,12 +373,25 @@ export function AdminNotifications({
           strong,
           mismatches: notice.params.mismatches ?? 0,
         });
+      case CONNECTION_CHANGED:
+        return t.rich('kind.connection-changed', {
+          strong,
+          // ICU select keys take no dash.
+          service: (notice.params.service ?? 'other').replaceAll('-', '_'),
+          action: notice.params.action ?? 'other',
+        });
       case WALLET_LIMIT_CHANGED:
         return t.rich('kind.wallet-limit-changed', {
           strong,
           // ICU select keys take no dash.
           setting: (notice.params.setting ?? 'other').replaceAll('-', '_'),
           news: notice.params.news ?? 'other',
+        });
+      case MAIL_DELIVERY_PROBLEM:
+        return t.rich('kind.mail-delivery-problem', {
+          strong,
+          // ICU select keys take no dash.
+          problem: (notice.params.problem ?? 'other').replaceAll('-', '_'),
         });
       case MAIL_TEXT_CHANGED:
         return t.rich('kind.mail-text-changed', {

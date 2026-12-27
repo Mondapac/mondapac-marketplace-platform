@@ -409,6 +409,21 @@ export const cardPartDone = (refund: Pick<Refund, 'cardSettledAt'>): boolean =>
   refund.cardSettledAt !== null;
 
 /**
+ * What `tax` is asked about a plan. A line whose price holds the tax names what the buyer paid for it,
+ * so that no part of a refund gets more tax than {@link netGoodsOf} gives it money.
+ */
+export const refundTaxInput = ({ lines, shipping }: RefundPlan) => ({
+  lines: lines.map(({ line, unitsBefore, units }) => ({
+    tax: line.taxAmount!,
+    quantity: line.quantity,
+    unitsBefore,
+    units,
+    paid: line.taxInclusive ? line.lineAmount - line.discountAmount : null,
+  })),
+  charges: shipping === null ? [] : [shipping],
+});
+
+/**
  * The refund's money from the plan and the tax `tax` reversed (one per line, then the shipping):
  * a tax-inclusive line gives back its unit price per unit (the tax is inside), a tax-exclusive
  * line its unit price plus the tax reversed. Null when the sum would pass what the seller order

@@ -1,5 +1,6 @@
-// The browser side of the setup's address search: the panel's own routes (src/server/address-search.ts)
-// and how a found address goes into the Market's address fields.
+// The browser side of the setup's address search: the API's
+// `shipping/seller-address-search` and how a found address goes into the Market's address fields.
+import { callApi } from '../api/client.ts';
 import { sameText } from './kept.ts';
 import type { FormDescriptors } from './types.ts';
 
@@ -74,27 +75,28 @@ export type LookupProblem = 'throttled' | 'failed';
 type Answer<T> =
   { readonly ok: true; readonly body: T } | { readonly ok: false; readonly problem: LookupProblem };
 
-// Not `callApi`: these routes are the panel's own, not paths of the API that the relay lets through.
-async function ask<T>(route: 'search' | 'keep', q: string): Promise<Answer<T>> {
-  try {
-    const response = await fetch(`/api/address-search/${route}`, {
-      method: 'POST',
-      headers: { accept: 'application/json', 'content-type': 'application/json' },
-      body: JSON.stringify({ q }),
-      credentials: 'same-origin',
-      cache: 'no-store',
-      signal: AbortSignal.timeout(ANSWER_TIMEOUT_MS),
-    });
-    if (response.ok) return { ok: true, body: (await response.json()) as T };
-    return { ok: false, problem: response.status === 429 ? 'throttled' : 'failed' };
-  } catch {
-    return { ok: false, problem: 'failed' };
-  }
+async function ask<T>(route: 'streets' | 'keep', q: string, csrfToken: string): Promise<Answer<T>> {
+  const answer = await callApi<T>(
+    'POST',
+    `shipping/seller-address-search/${route}`,
+    { q },
+    csrfToken,
+    AbortSignal.timeout(ANSWER_TIMEOUT_MS),
+  );
+  if (answer.ok) return { ok: true, body: answer.body };
+  return { ok: false, problem: answer.failure.status === 429 ? 'throttled' : 'failed' };
 }
 
 /** The street addresses that match what was typed, each once. */
-export async function searchAddresses(typed: string): Promise<Answer<readonly FoundAddress[]>> {
-  const answer = await ask<{ readonly places: readonly FoundAddress[] }>('search', typed);
+export async function searchAddresses(
+  typed: string,
+  csrfToken: string,
+): Promise<Answer<readonly FoundAddress[]>> {
+  const answer = await ask<{ readonly places: readonly FoundAddress[] }>(
+    'streets',
+    typed,
+    csrfToken,
+  );
   if (!answer.ok) return answer;
   const lines = new Map(answer.body.places.map((place) => [foundLine(place), place]));
   return { ok: true, body: [...lines.values()] };
@@ -104,8 +106,15 @@ export async function searchAddresses(typed: string): Promise<Answer<readonly Fo
  * The picked address, asked again in the form we may keep. Null when the answer is about another
  * street or postcode: the seller then types it.
  */
-export async function keepAddress(picked: FoundAddress): Promise<FoundAddress | null> {
-  const answer = await ask<{ readonly place: FoundAddress | null }>('keep', foundLine(picked));
+export async function keepAddress(
+  picked: FoundAddress,
+  csrfToken: string,
+): Promise<FoundAddress | null> {
+  const answer = await ask<{ readonly place: FoundAddress | null }>(
+    'keep',
+    foundLine(picked),
+    csrfToken,
+  );
   const place = answer.ok ? answer.body.place : null;
   return place !== null &&
     sameText(place.street, picked.street) &&

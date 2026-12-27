@@ -4,7 +4,11 @@ import { testMarketContext } from '@mondapac/shared-kernel/testing';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
-import type { PromotionRecord, PromotionTaxTopic } from '../domain/promotion';
+import {
+  PROMOTION_TAX_TOPICS,
+  type PromotionRecord,
+  type PromotionTaxTopic,
+} from '../domain/promotion';
 import { ConfigPromotionsPolicy } from '../infrastructure/config-promotions-policy';
 import { promotionsForCart } from './quote-flow';
 import { FakeTaxTopics, taxAnsweredIn } from '../../../../test/support/fake-tax-topics';
@@ -24,12 +28,13 @@ const SELLER = id<'Seller'>(0x5e1);
 const OTHER = id<'Seller'>(0x5e2);
 
 describe.each([['AU'], ['ZZ']] as const)('promotions for a cart in market %s', (code) => {
-  const own = policy.settings(testMarketContext(code, 'default'))!;
+  const own = {
+    ...policy.settings(testMarketContext(code, 'default'))!,
+    limitsApplied: true,
+  } as const;
   const confirmed = taxAnsweredIn(code);
   // As `activeSettings` gives them.
-  const openTopics = new Set(
-    confirmed ? (['platform-discounts', 'gifts-and-credit'] as const) : [],
-  );
+  const openTopics = new Set(confirmed ? PROMOTION_TAX_TOPICS : []);
   const settings = { ...own, rules: { ...own.rules, openTopics } };
 
   const record = (n: number, extra: Partial<PromotionRecord> = {}): PromotionRecord => ({
@@ -123,6 +128,35 @@ describe.each([['AU'], ['ZZ']] as const)('promotions for a cart in market %s', (
     expect(given('platform-discounts', 'gifts-and-credit')).toBe(2);
     // Settings that never asked for the answers give nothing.
     expect(cart([record(1)], { settings: own })).toHaveLength(0);
+  });
+
+  it('gives a delivery that the platform pays only with the answer on it', () => {
+    const records = [
+      record(1),
+      record(2, { type: 'FREE_SHIPPING', reward: { kind: 'PERCENT', bps: 10000 } }),
+      record(3, { type: 'BATCH_CODE', oneDelivery: true, reward: { kind: 'PERCENT', bps: 10000 } }),
+    ];
+    const given = (...topics: PromotionTaxTopic[]) =>
+      cart(records, {
+        batch: { promotionId: id<'Promotion'>(0x903), code: 'pack', used: false },
+        freeShipping: {
+          mode: 'WHOLE_CART',
+          defaultMinor: 5000n,
+          sellerDefaultMinor: 5000n,
+          sellers: new Map(),
+        },
+        zones: ['Z1'],
+        settings: { ...own, rules: { ...own.rules, openTopics: new Set(topics) } },
+      }).map((promotion) => promotion.id);
+    const [discount, delivery, coupon] = records.map((one) => one.id);
+    expect(given('platform-discounts', 'gifts-and-credit')).toEqual([discount]);
+    expect(given('platform-free-delivery')).toEqual([delivery, 'free-shipping:Z1']);
+    expect(given(...PROMOTION_TAX_TOPICS)).toEqual([
+      discount,
+      delivery,
+      coupon,
+      'free-shipping:Z1',
+    ]);
   });
 
   it('leaves out a row without the terms its type needs, so one bad row never fails a quote', () => {

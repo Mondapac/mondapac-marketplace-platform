@@ -39,6 +39,7 @@ import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
 import { loadMarketConfigs } from '../../src/platform/market-config/market-config';
 import { MarketRegistry } from '../../src/platform/market-config/market-registry';
 import {
+  policyOf,
   everyTaxTopicOpen,
   FakeFlashSales,
   FakePriceHistory,
@@ -78,18 +79,10 @@ describe.each(TEST_MARKETS)('coupons made from points in market %s (database)', 
   const real = new ConfigPromotionsPolicy(markets, new FakeTaxTopics());
   const { currency } = real.settings(market)!;
   // The tax ruling is open in one fixture, and one sells no rewards for points.
-  const policy: PromotionsPolicy = {
-    openTopics: everyTaxTopicOpen,
-    settings: (of) => {
-      const own = real.settings(of);
-      return own === null
-        ? null
-        : {
-            ...own,
-            pointsRewardMaxMinor: 2000n,
-          };
-    },
-  };
+  const policy: PromotionsPolicy = policyOf((of) => {
+    const own = real.settings(of);
+    return own === null ? null : { ...own, pointsRewardMaxMinor: 2000n };
+  }, everyTaxTopicOpen);
   const clock = new FixedClock(Temporal.Instant.from('2026-10-25T10:00:00Z'));
   const ids = new UuidV7IdGenerator(clock);
   const gate = createUseCaseGate(markets, { check: () => Promise.resolve({ allowed: true }) });
@@ -314,6 +307,8 @@ describe.each(TEST_MARKETS)('coupons made from points in market %s (database)', 
     for (const change of [
       promotion('system_purpose = NULL'),
       promotion("system_purpose = 'OTHER'"),
+      // Nobody asked for it, so nobody can approve it.
+      promotion("status = 'PENDING_APPROVAL'"),
       promotion("type = 'CART_CODE'"),
       promotion("status = 'REJECTED'"),
       promotion('test_mode = true'),

@@ -1,7 +1,8 @@
-import { Logger } from '@nestjs/common';
 import { testMarketContext } from '@mondapac/shared-kernel/testing';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
+import type { Connections } from '../../../platform/connections/connections';
+import { ConnectionValues } from '../../../platform/connections/connection-values';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import { MarketConfigRegisterLookupPolicy } from './market-config-register-lookup-policy';
 import {
@@ -17,6 +18,26 @@ import {
 
 const configs = loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS);
 
+/** Switched on, and its adapter has all it needs. */
+const ON = { on: () => true, keyed: () => true };
+
+/** Settings > Connections holding an ABN Lookup key for the Markets named here only. */
+const connectionsWith = (keys: Readonly<Record<string, string>>): Connections => ({
+  stateOf: (marketId) => {
+    const guid = keys[marketId];
+    return guid === undefined
+      ? { source: 'none', revision: 'none', reason: 'not-set' }
+      : {
+          source: 'panel',
+          revision: guid,
+          values: new ConnectionValues({ guid }),
+          overlap: null,
+        };
+  },
+  siteStateOf: () => ({ source: 'none', revision: 'none', reason: 'not-set' }),
+  signedWith: () => false,
+});
+
 function registryHosting(hosted: readonly string[]): MarketRegistry {
   return new MarketRegistry(new Map([...configs].filter(([id]) => hosted.includes(id))));
 }
@@ -25,10 +46,11 @@ describe('MarketConfigRegisterLookupPolicy', () => {
   const launch = 'AU';
   const synthetic = 'ZZ';
 
-  it('answers each Market its own values, and `none` for the Market whose adapter is none', () => {
+  it('answers each Market its own values, and `none` for the Market whose adapter has no key', () => {
     const policy = new MarketConfigRegisterLookupPolicy(
       registryHosting(TEST_MARKET_IDS),
-      new Set(['fake']),
+      new Set(['abr', 'fake']),
+      { on: () => true, keyed: (adapter) => adapter === 'fake' },
     );
 
     expect(policy.settingsOf(testMarketContext(launch, 'default'))).toEqual({ kind: 'none' });
@@ -43,7 +65,11 @@ describe('MarketConfigRegisterLookupPolicy', () => {
   it('refuses to start when a hosted Market names an adapter this environment lacks', () => {
     let thrown: unknown;
     try {
-      new MarketConfigRegisterLookupPolicy(registryHosting(TEST_MARKET_IDS), new Set<string>());
+      new MarketConfigRegisterLookupPolicy(
+        registryHosting(TEST_MARKET_IDS),
+        new Set<string>(['abr']),
+        ON,
+      );
     } catch (error) {
       thrown = error;
     }
@@ -61,7 +87,7 @@ describe('MarketConfigRegisterLookupPolicy', () => {
 
     expect(available.has('fake')).toBe(false);
     expect(
-      () => new MarketConfigRegisterLookupPolicy(registryHosting([synthetic]), available),
+      () => new MarketConfigRegisterLookupPolicy(registryHosting([synthetic]), available, ON),
     ).toThrow(UnknownRegisterLookupAdapterError);
   });
 
@@ -91,67 +117,57 @@ describe('MarketConfigRegisterLookupPolicy', () => {
         ]),
       ),
     );
-    const policyWith = (accessKeys: Record<string, string>) =>
-      new MarketConfigRegisterLookupPolicy(
+    const lookupsWith = (connections: Connections, on: (marketId: string) => boolean) => {
+      const policy = new MarketConfigRegisterLookupPolicy(
         naming,
         availableRegisterAdapterCodes(production),
-        registerAccessKeyed({ abrLookup: { accessKeys } }),
+        { on, keyed: registerAccessKeyed(connections) },
       );
-    let warn: jest.SpyInstance;
-    beforeEach(() => {
-      warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
-    });
-    afterEach(() => warn.mockRestore());
+      const lookups = new MarketConfigRegisterLookups(
+        policy,
+        registerAdaptersOf(production, connections),
+      );
+      return (id: string) => lookups.of(testMarketContext(id, 'default'));
+    };
 
     it('has no register at all without its key: it starts, and nothing is ever asked', () => {
-      const policy = policyWith({});
-      const lookups = new MarketConfigRegisterLookups(
-        policy,
-        registerAdaptersOf({ ...production, abrLookup: { accessKeys: {} } }),
-      );
+      const lookupOf = lookupsWith(connectionsWith({}), () => true);
       for (const id of [launch, synthetic]) {
-        const market = testMarketContext(id, 'default');
-        expect(policy.settingsOf(market)).toEqual({ kind: 'none' });
-        expect(lookups.of(market).performsLookups).toBe(false);
-        expect(warn).toHaveBeenCalledWith({
-          msg: 'sellers.register-lookup.no-access-key',
-          adapter: 'abr',
-          marketId: id,
-        });
+        expect(lookupOf(id)).toMatchObject({ code: 'none', performsLookups: false });
       }
-      expect(warn).toHaveBeenCalledTimes(2);
     });
 
-    it('is on with its key, and only there', () => {
-      const accessKeys = { [launch]: KEY };
-      const policy = policyWith(accessKeys);
-      const lookups = new MarketConfigRegisterLookups(
-        policy,
-        registerAdaptersOf({ ...production, abrLookup: { accessKeys } }),
+    it('asks its register with its key, and only there', () => {
+      const lookupOf = lookupsWith(connectionsWith({ [launch]: KEY }), () => true);
+      expect(lookupOf(launch).code).toBe('abr');
+      expect(lookupOf(synthetic).code).toBe('none');
+    });
+
+    it('is not switched on by a key', () => {
+      const lookupOf = lookupsWith(
+        connectionsWith({ [launch]: KEY, [synthetic]: KEY }),
+        (id) => id === synthetic,
       );
-      expect(lookups.of(testMarketContext(launch, 'default')).code).toBe('abr');
-      expect(lookups.of(testMarketContext(synthetic, 'default')).code).toBe('none');
-      expect(JSON.stringify(warn.mock.calls)).not.toContain(KEY);
+      expect(lookupOf(launch).code).toBe('none');
+      expect(lookupOf(synthetic).code).toBe('abr');
     });
   });
 
-  it('asks for the key on every request: one that is registered later works without a restart', () => {
-    let keyed = false;
-    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+  it('asks for the switch and the key on every request: a change needs no restart', () => {
+    const live = { on: false, keyed: false };
     const policy = new MarketConfigRegisterLookupPolicy(
       registryHosting([synthetic]),
       availableRegisterAdapterCodes({ nodeEnv: 'test', nodeEnvExplicit: true }),
-      () => keyed,
+      { on: () => live.on, keyed: () => live.keyed },
     );
-    const market = testMarketContext(synthetic, 'default');
-    expect(policy.settingsOf(market)).toEqual({ kind: 'none' });
-    keyed = true;
-    expect(policy.settingsOf(market)).toMatchObject({ kind: 'configured', adapter: 'fake' });
-    keyed = false;
-    expect(policy.settingsOf(market)).toEqual({ kind: 'none' });
-    // Said at the start only, never once per request.
-    expect(warn).toHaveBeenCalledTimes(1);
-    warn.mockRestore();
+    const kind = () => policy.settingsOf(testMarketContext(synthetic, 'default')).kind;
+    expect(kind()).toBe('none');
+    live.keyed = true;
+    expect(kind()).toBe('none');
+    live.on = true;
+    expect(kind()).toBe('configured');
+    live.keyed = false;
+    expect(kind()).toBe('none');
   });
 
   it('shows the registered name only where the Market says so; the launch Market does not', () => {
@@ -179,6 +195,7 @@ describe('MarketConfigRegisterLookupPolicy', () => {
       const settings = new MarketConfigRegisterLookupPolicy(
         registry,
         availableRegisterAdapterCodes({ nodeEnv: 'test', nodeEnvExplicit: true }),
+        ON,
       ).settingsOf(testMarketContext(id, 'default'));
       return settings.kind === 'configured' ? settings.showsRegisteredName : settings.kind;
     };
@@ -192,7 +209,7 @@ describe('MarketConfigRegisterLookupPolicy', () => {
     const bare = new Map(
       [...configs].map(([id, config]) => [id, { ...config, sellers: undefined }]),
     );
-    const policy = new MarketConfigRegisterLookupPolicy(new MarketRegistry(bare), new Set());
+    const policy = new MarketConfigRegisterLookupPolicy(new MarketRegistry(bare), new Set(), ON);
 
     expect(policy.settingsOf(testMarketContext(synthetic, 'default'))).toEqual({ kind: 'none' });
   });
@@ -200,7 +217,8 @@ describe('MarketConfigRegisterLookupPolicy', () => {
   it('does not check a Market this Region Stack does not host, and refuses its context', () => {
     const policy = new MarketConfigRegisterLookupPolicy(
       registryHosting([launch]),
-      new Set<string>(),
+      new Set<string>(['abr']),
+      ON,
     );
 
     expect(() => policy.settingsOf(testMarketContext(synthetic, 'default'))).toThrow(/not hosted/);

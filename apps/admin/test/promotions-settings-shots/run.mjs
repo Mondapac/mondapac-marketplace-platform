@@ -31,6 +31,7 @@ const port = server.address().port;
 const requireFrom = createRequire(import.meta.url);
 const { chromium } = requireFrom(process.env.PLAYWRIGHT_PATH ?? 'playwright');
 const browser = await chromium.launch();
+const open = (name) => (page) => page.getByRole('button', { name }).click();
 const views = [
   ['whole', 'whole', async () => undefined],
   ['seller', 'seller', async () => undefined],
@@ -42,9 +43,19 @@ const views = [
       await page.getByLabel('Default amount').fill('0');
     },
   ],
+  ['read', 'read', async () => undefined],
+  ['limit-change', 'whole', open('Change: Highest cashback rate'), 'dialog'],
+  [
+    'limit-staff',
+    'whole',
+    open('View the next change: Coupon value one admin can give a month'),
+    'dialog',
+  ],
 ];
+const wanted = process.argv[3]?.split(',');
 for (const scheme of ['light', 'dark']) {
-  for (const [name, scenario, act] of views) {
+  for (const [name, scenario, act, only] of views) {
+    if (wanted && !wanted.includes(name)) continue;
     for (const width of [1280, 375]) {
       const ctx = await browser.newContext({
         viewport: { width, height: 900 },
@@ -59,11 +70,12 @@ for (const scheme of ['light', 'dark']) {
       );
       await page.getByRole('heading', { level: 1, name: 'Promotion rules' }).waitFor();
       await page.getByRole('heading', { name: 'Free delivery', exact: true }).waitFor();
+      await page.getByText('Highest discount on one item').waitFor();
       await act(page);
       await page.waitForTimeout(400);
       await page.screenshot({
         path: join(out, `promotions-${name}-${width}-${scheme}.png`),
-        fullPage: true,
+        fullPage: only === undefined,
       });
       await ctx.close();
     }

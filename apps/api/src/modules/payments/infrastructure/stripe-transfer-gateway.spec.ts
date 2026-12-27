@@ -188,6 +188,7 @@ describe('StripeTransferApiGateway', () => {
     it.each([
       [500, 'payment.provider-unavailable'],
       [429, 'payment.provider-unavailable'],
+      [401, 'payment.provider-unavailable'],
       [404, 'payment.provider-rejected'],
     ])('fails with a code for a %s, without Stripe text', async (status, code) => {
       const gateway = new StripeTransferApiGateway(

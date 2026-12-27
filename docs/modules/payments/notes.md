@@ -67,6 +67,16 @@ above `maxTransferAmount`, and compares the live bank account with the one in th
 (`payments.last-payout-account-change`, permission `payments.connected-account.view`). Only
 commission-payouts imports it (`test/payments-transfer-permit-importers.spec.ts`).
 
+## Where the Stripe keys come from (Connections PR 7, 2026-12-27)
+
+The gateways of payments and ordering take a function, not a key, and ask it at each call: the Connections page of the admin
+panel first, else the server's environment (ADR-0080 decision 9, `platform/stripe/stripe-keys.ts`). The webhook signature goes
+through `CONNECTIONS.signedWith`, so for 24 hours after a change the secret before it counts too. A Market without a secret, or
+whose keys are not read yet after a start, answers 503 and Stripe sends the event again. Only test-mode keys exist on both paths.
+
+Adding a key back continues waiting refunds by itself, for 23 hours after each was asked (`RETRY_WINDOW`). After that the refund
+needs a person. A 403 on a seller's account stays a refusal: it can mean that the account left the platform.
+
 ## Check now and Remind seller (accounting PR 2.2, 2026-12-27)
 
 Two admin routes on one seller's account, both with `payments.connected-account.view` and

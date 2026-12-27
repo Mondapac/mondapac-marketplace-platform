@@ -429,6 +429,7 @@ describe('the ways in from Marketing › Promotions', () => {
           displayStatus: 'PENDING_APPROVAL',
           seller: KURABY,
           openReviewId: null,
+          openApproval: null,
           rejection: null,
           ...patch,
         }}
@@ -437,6 +438,7 @@ describe('the ways in from Marketing › Promotions', () => {
           sellers: true,
           customers: true,
           orders: true,
+          approve: false,
           products: true,
           brands: true,
           collections: true,

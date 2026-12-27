@@ -70,6 +70,7 @@ import {
   FakeStepUp,
   phase3Fakes,
   withShopOffers,
+  withRoomyGiftLimits,
 } from '../support/promotions-fakes';
 import {
   TEST_CODE_PEPPER,
@@ -135,7 +136,7 @@ describe.each(TEST_MARKETS)('promotions in market %s (database)', (code) => {
   const mk = market.marketId;
   const config = markets.get(market.marketId);
   const rules = config.promotions!;
-  const policy = new ConfigPromotionsPolicy(markets, new FakeTaxTopics());
+  const policy = withRoomyGiftLimits(new ConfigPromotionsPolicy(markets, new FakeTaxTopics()));
   const currency = policy.settings(market)!.currency;
   const clock = new FixedClock(Temporal.Instant.from('2026-10-25T10:00:00Z'));
   const ids = new UuidV7IdGenerator(clock);
@@ -369,7 +370,8 @@ describe.each(TEST_MARKETS)('promotions in market %s (database)', (code) => {
         CHECK,
       );
       expect(await attempt(promotionSql({ status: 'DELETED' }))).toBe(CHECK);
-      expect(await attempt(promotionSql({ status: 'PENDING_APPROVAL' }))).toBe(CHECK);
+      // The platform's own can wait for a second admin (20261225192400).
+      expect(await attempt(promotionSql({ status: 'PENDING_APPROVAL' }))).toBe('allowed');
       expect(await attempt(promotionSql({ status: 'PAUSED' }))).toBe(CHECK);
       expect(await attempt(promotionSql({ status: 'PAUSED', paused_by: 'ADMIN' }))).toBe('allowed');
       expect(await attempt(promotionSql({ paused_by: 'ADMIN' }))).toBe(CHECK);

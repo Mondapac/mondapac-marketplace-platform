@@ -11,6 +11,7 @@ import type { OrderAlertSessions } from '../application/use-cases/order-alert-se
 import type { MailTextAlert } from '../application/use-cases/mail-text-alert.use-case';
 import type { DisputeCaseAdmins } from '../application/use-cases/dispute-case-admins.use-case';
 import type { SettledPlatformAdmins } from '../application/use-cases/settled-platform-admins.use-case';
+import type { AdminAccountSettled } from '../application/use-cases/admin-account-settled.use-case';
 import type { SeoIndexingAlertRecipients } from '../application/use-cases/seo-indexing-alert-recipients.use-case';
 import type { OwnAdminEmail } from '../application/use-cases/own-admin-email.use-case';
 import type { OwnOwnerEmail } from '../application/use-cases/own-owner-email.use-case';
@@ -90,6 +91,7 @@ export interface IdentityFacadeUseCases {
   readonly seoIndexingAlertRecipients: SeoIndexingAlertRecipients;
   readonly settledPlatformAdmins: SettledPlatformAdmins;
   readonly disputeCaseAdmins: DisputeCaseAdmins;
+  readonly adminAccountSettled: AdminAccountSettled;
   readonly mailTextAlert: MailTextAlert;
   readonly orderAlertSessions: OrderAlertSessions;
   readonly customerPushSessions: CustomerPushSessions;
@@ -365,6 +367,10 @@ export class IdentityFacadeImplementation implements IdentityFacade {
 
   settledPlatformAdmins(context: CallContext) {
     return this.useCases.settledPlatformAdmins.execute(context, {});
+  }
+
+  adminAccountSettled(context: CallContext, accountId: Id<'Account'>) {
+    return this.useCases.adminAccountSettled.execute(context, { accountId });
   }
 
   async endOtherCustomerSessions(

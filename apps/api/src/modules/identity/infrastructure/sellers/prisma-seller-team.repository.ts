@@ -562,6 +562,15 @@ export class PrismaTeamAccessRepository implements TeamAccessRepository {
   }
 }
 
+/** The later of the assignment of the role and the last time the account was enabled again. */
+const sinceOf = (row: {
+  readonly assignedAt: Date;
+  readonly account: { readonly enabledAt: Date | null };
+}): Temporal.Instant => {
+  const { enabledAt } = row.account;
+  return toInstant(enabledAt !== null && enabledAt > row.assignedAt ? enabledAt : row.assignedAt);
+};
+
 /** {@link RoleAssignmentRepository} on `identity.role_assignments` (data design 3.9). */
 export class PrismaRoleAssignmentRepository implements RoleAssignmentRepository {
   constructor(private readonly prisma: PrismaService) {}
@@ -647,14 +656,24 @@ export class PrismaRoleAssignmentRepository implements RoleAssignmentRepository 
       },
       select: { accountId: true, assignedAt: true, account: { select: { enabledAt: true } } },
     });
-    return rows.map(({ accountId, assignedAt, account }) => ({
-      accountId: accountId as Id<'Account'>,
-      since: toInstant(
-        account.enabledAt !== null && account.enabledAt > assignedAt
-          ? account.enabledAt
-          : assignedAt,
-      ),
-    }));
+    return rows.map((row) => ({ accountId: row.accountId as Id<'Account'>, since: sinceOf(row) }));
+  }
+
+  async activePlatformHolderSince(
+    market: MarketContext,
+    accountId: Id<'Account'>,
+  ): Promise<Temporal.Instant | null> {
+    // `(market_id, account_id)`, unique; the account and the role by their keys.
+    const row = await this.prisma.tx(market).identityRoleAssignment.findFirst({
+      where: {
+        marketId: market.marketId,
+        accountId,
+        account: { status: 'active', emailVerifiedAt: { not: null } },
+        role: { scope: 'platform' },
+      },
+      select: { assignedAt: true, account: { select: { enabledAt: true } } },
+    });
+    return row === null ? null : sinceOf(row);
   }
 
   async countActiveHolders(

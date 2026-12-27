@@ -27,6 +27,7 @@ export type PayBlock =
   | 'offline'
   | 'stock'
   | 'card'
+  | 'card-off'
   /** A card payment's outcome is not known yet (BUG-041): Pay waits a moment. */
   | 'checking'
   | null;
@@ -121,6 +122,8 @@ export function PaymentSection({
   const t = useTranslations('checkout');
   const heading = useId();
   const byCredit = split?.card.amount === 0;
+  /** The page says it above, under its title. */
+  const cardOff = card.setup.kind === 'off' && !byCredit;
   return (
     <section className="cks" id="checkout-payment" aria-labelledby={heading}>
       <h2 id={heading} tabIndex={-1}>
@@ -131,7 +134,7 @@ export function PaymentSection({
         {paying ? t('paying-card') : ''}
       </p>
       {credit}
-      {byCredit ? null : (
+      {byCredit || cardOff ? null : (
         <>
           <p className="legal ckl">
             <Icon name="card" />
@@ -140,10 +143,14 @@ export function PaymentSection({
           <CardFields card={card} />
         </>
       )}
-      <p className="legal ckl">
-        <Icon name="info" />
-        {t(split === null ? 'full-charge' : byCredit ? 'credit.full-charge' : 'credit.part-charge')}
-      </p>
+      {cardOff ? null : (
+        <p className="legal ckl">
+          <Icon name="info" />
+          {t(
+            split === null ? 'full-charge' : byCredit ? 'credit.full-charge' : 'credit.part-charge',
+          )}
+        </p>
+      )}
       <div className="ckpm">
         <PayButton
           due={due}

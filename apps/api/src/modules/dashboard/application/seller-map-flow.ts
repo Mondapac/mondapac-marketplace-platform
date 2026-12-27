@@ -20,6 +20,7 @@ import {
 import type { OrdersBySeller } from '../domain/seller-map-totals';
 import { section, type KpiSection } from './kpi-section';
 import type { SellerMapMarket, SellerMapSource } from './ports/seller-map-source';
+import type { StreetMapSource } from './ports/street-map-source';
 import type { ViewerPermissions } from './ports/viewer-permissions';
 
 /** The two keys of the page and its totals (ADR-0074 decision 7). */
@@ -31,6 +32,7 @@ export const SELLER_MAP_TIMEOUT_MS = 3_000;
 export interface SellerMapDependencies {
   readonly viewer: ViewerPermissions;
   readonly source: SellerMapSource;
+  readonly streetMap: StreetMapSource;
   readonly sellers: Pick<
     SellersFacade,
     | 'sellerMapSellers'

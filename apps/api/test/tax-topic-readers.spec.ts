@@ -49,7 +49,7 @@ const READERS: readonly [string, readonly AdviserTopic[], Reader][] = [
   ],
   [
     'the benefits of the buyer club',
-    ['platform-discounts', 'gifts-and-credit'],
+    ['platform-discounts', 'platform-free-delivery', 'gifts-and-credit'],
     (context) => new ConfigMarketFacts(markets, tax).taxConfirmed(context),
   ],
 ];
@@ -108,9 +108,15 @@ describe.each(CODES)('the promotions the platform pays for in market %s', (code)
     expect(await openTypes()).toEqual(credit);
     tax.open = new Set(['platform-discounts']);
     expect(await openTypes()).toEqual(
-      CREATABLE_TYPES.filter((type) => !both.includes(type) && !credit.includes(type)),
+      CREATABLE_TYPES.filter(
+        (type) => !both.includes(type) && !credit.includes(type) && type !== 'FREE_SHIPPING',
+      ),
     );
+    tax.open = new Set(['platform-free-delivery']);
+    expect(await openTypes()).toEqual(['FREE_SHIPPING']);
     tax.open = new Set(['platform-discounts', 'gifts-and-credit']);
+    expect(await openTypes()).toEqual(CREATABLE_TYPES.filter((type) => type !== 'FREE_SHIPPING'));
+    tax.open = new Set(ADVISER_TOPICS);
     expect(await openTypes()).toEqual(CREATABLE_TYPES);
   });
 

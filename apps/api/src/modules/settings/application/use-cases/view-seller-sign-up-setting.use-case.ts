@@ -1,18 +1,14 @@
 import { ok, type CallContext, type Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { SETTINGS_SELLER_SIGN_UP_VIEW } from '../../contracts/permissions';
-import { acceptedValue, findDefinition, SELLER_SIGN_UP_CODES } from '../../domain/definitions';
+import { acceptedValue, findDefinition } from '../../domain/definitions';
 import type { SettingsDependencies } from '../settings-dependencies';
-import {
-  viewSettings,
-  type DefaultOf,
-  type SettingsFailure,
-  type SettingView,
-} from '../settings-flow';
+import type { SellerSignUpPage } from '../seller-sign-up-switch';
+import { viewSettings, type SettingsFailure, type SettingView } from '../settings-flow';
 
 /**
- * `settings.view-seller-sign-up-setting`: an admin reads whether the Market takes new sellers and
- * within how many business days it answers an application.
+ * `settings.view-seller-sign-up-setting`: an admin reads whether the Market takes new sellers,
+ * within how many business days it answers an application and whether it asks its business register.
  */
 export class ViewSellerSignUpSetting extends UseCase<
   Record<string, never>,
@@ -27,7 +23,7 @@ export class ViewSellerSignUpSetting extends UseCase<
   constructor(
     gate: UseCaseGate,
     private readonly deps: SettingsDependencies,
-    private readonly defaultOf: (context: CallContext) => DefaultOf,
+    private readonly page: SellerSignUpPage,
   ) {
     super(gate);
   }
@@ -38,8 +34,8 @@ export class ViewSellerSignUpSetting extends UseCase<
     const read = await viewSettings(
       this.deps,
       context,
-      SELLER_SIGN_UP_CODES,
-      this.defaultOf(context),
+      this.page.codesOf(context),
+      this.page.defaultOf(context),
     );
     if (!read.ok) return read;
     // A stored value the definition does not allow is never acted on: show the safe one, so an

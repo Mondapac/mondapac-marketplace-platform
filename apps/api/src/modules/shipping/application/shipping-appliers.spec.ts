@@ -127,6 +127,7 @@ describe.each([['AU'], ['ZZ']] as const)(
       };
       deps = {
         unitOfWork: new FakeUnitOfWork(),
+        limits: undefined as never,
         policy: undefined as never,
         sellers: undefined as never,
         audit,

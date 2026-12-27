@@ -56,6 +56,29 @@ C
 }
 `;
 
+exports[`email-sending-test is what the reader got before, byte by byte 1`] = `
+{
+  "htmlSha256": "a676ca9a5d29bd57fe152d05b8bfb819e12899ac3834d6c8aa4d69839a5ee305",
+  "subject": "[Test] Email through Amazon SES",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Email through Amazon SES works
+
+An admin asked for this test in Settings, Email sending. It was sent through Amazon SES.
+
+Market: AU
+
+You get this email because the test was sent with your admin account.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
 exports[`exclusive-commission:change is what the reader got before, byte by byte 1`] = `
 {
   "htmlSha256": "8c5ea60c95ceb3a2b4f21d885f00708b0dfb5da55933e9791f9b26c874ed40ef",

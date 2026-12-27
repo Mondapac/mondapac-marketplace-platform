@@ -42,7 +42,8 @@ secrets, kept in `.local/stripe.env`. No webhook has to be made in the Stripe Da
 
 Leave the window **MondaPac Stripe events** open. Stripe cannot reach a local machine, so this window
 (`forward-events.mjs`) brings Stripe's events to the platform. If it was closed, start again: it sends
-what happened in the last 24 hours.
+what happened in the last 24 hours. It signs them with the secrets of `.local/stripe.env`, so save nothing under **Stripe
+webhooks** in Settings, Connections of a local copy: the page wins, and every event would be refused.
 
 ## Test cards
 

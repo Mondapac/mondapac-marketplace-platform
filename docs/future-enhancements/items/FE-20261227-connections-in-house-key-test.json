@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261227-connections-in-house-key-test",
+  "area": "assistant",
+  "title": "Test the key of Mondapac Intelligence before it is saved",
+  "desc": "The key of our own model is saved without a test, because the address of the model is a row of the route catalogue and there is none yet. With the first row, ask the health address of that row (contract GET /v1/health) with the entered key.",
+  "src": "Connections PR 4, ADR-0080 decision 8",
+  "date": "2026-12-27",
+  "trig": "The first in-house row in the route catalogue",
+  "prio": "پایین",
+  "status": "موکول"
+}

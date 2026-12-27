@@ -575,6 +575,36 @@ describe('AdminNotifications email text notice', () => {
   });
 });
 
+describe('AdminNotifications connection notice', () => {
+  it.each([
+    ['google-sign-in', 'Google sign-in'],
+    ['facebook-sign-in', 'Facebook sign-in'],
+    ['abn-lookup', 'ABN Lookup'],
+  ] as const)('names the service and the change, and opens it: %s', async (service, name) => {
+    const item = notice(NEW, {
+      kind: 'admin.connection-changed',
+      params: { service, action: 'replaced' },
+    });
+    counts = [{ unread: 1, newest: item }];
+    call.mockImplementation((method, path) =>
+      Promise.resolve(
+        path.endsWith('/unread-count') || method === 'POST'
+          ? answer(path, method)
+          : { ok: true as const, status: 200, body: { items: [item], next: null } },
+      ),
+    );
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'Notifications, 1 unread' }));
+    const row = (await screen.findByText(name)).closest('li')!;
+    expect(row.textContent).toContain(`A key of ${name} was replaced`);
+    expect(row.querySelector('a')?.getAttribute('href')).toBe(`/settings/connections/${service}`);
+  });
+
+  it('shows the bell to an admin who may see the connections', () => {
+    expect(showsNoticeBell(['settings.connections.view'])).toBe(true);
+  });
+});
+
 describe('AdminNotifications commission notice', () => {
   it.each([
     [
@@ -641,6 +671,31 @@ describe('AdminNotifications commission notice', () => {
   it('shows the bell to an admin who may change the commission', () => {
     expect(showsNoticeBell(['commission-payouts.market-commission.manage'])).toBe(true);
   });
+});
+
+describe('AdminNotifications email delivery notice', () => {
+  it.each([
+    ['staff-address', 'email to a colleague', '/settings/admins'],
+    ['account-list', "Amazon's own block list", '/settings/email-sending'],
+    ['events-stopped', 'Bounces and complaints', '/settings/email-sending'],
+  ] as const)(
+    'says what is wrong (%s), and links to where it is put right',
+    async (problem, words, href) => {
+      const item = notice(NEW, { kind: 'admin.mail-delivery-problem', params: { problem } });
+      counts = [{ unread: 1, newest: item }];
+      call.mockImplementation((method, path) =>
+        Promise.resolve(
+          path.endsWith('/unread-count') || method === 'POST'
+            ? answer(path, method)
+            : { ok: true as const, status: 200, body: { items: [item], next: null } },
+        ),
+      );
+      mount();
+      fireEvent.click(await screen.findByRole('button', { name: 'Notifications, 1 unread' }));
+      const row = (await screen.findByText(words)).closest('li')!;
+      expect(row.querySelector('a')?.getAttribute('href')).toBe(href);
+    },
+  );
 });
 
 describe('AdminNotifications in-house rollback notice', () => {

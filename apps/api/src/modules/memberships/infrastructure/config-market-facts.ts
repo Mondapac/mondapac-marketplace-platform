@@ -14,7 +14,11 @@ export class ConfigMarketFacts implements MarketFacts {
   ) {}
 
   taxConfirmed(context: CallContext): Promise<boolean> {
-    return topicsAreOpen(this.tax, context, ['platform-discounts', 'gifts-and-credit']);
+    return topicsAreOpen(this.tax, context, [
+      'platform-discounts',
+      'platform-free-delivery',
+      'gifts-and-credit',
+    ]);
   }
 
   of(market: MarketContext) {

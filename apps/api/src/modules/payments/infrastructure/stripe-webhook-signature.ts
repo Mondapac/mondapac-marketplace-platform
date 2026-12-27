@@ -1,11 +1,49 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import type { Clock } from '@mondapac/shared-kernel';
+import type { Clock, MarketId } from '@mondapac/shared-kernel';
+import type { Connections } from '../../../platform/connections/connections';
 import type { SignatureKind, StripeSignature } from '../application/ports/stripe-signature';
 
 /** How far the signed timestamp may be from now, either way: Stripe's own default. */
 export const SIGNATURE_TOLERANCE_SECONDS = 300;
 const MAX_HEADER_LENGTH = 2048;
 const MAX_SIGNATURES = 8;
+
+const SIGNATURE_KINDS: readonly SignatureKind[] = ['platform', 'connect'];
+
+/** The signing secrets that count now, by Market and endpoint. */
+export interface StripeSigningSecrets {
+  has(marketId: string, kind: SignatureKind): boolean;
+  /** Whether one that counts now matches; `matches` compares in constant time. */
+  signedWith(marketId: string, kind: SignatureKind, matches: (secret: string) => boolean): boolean;
+}
+
+/** From the Connections page or the server: the one in force and, for 24 hours, the one before it. */
+export const savedSigningSecrets = (connections: Connections): StripeSigningSecrets => ({
+  has: (marketId, kind) => {
+    const state = connections.stateOf(marketId as MarketId, 'stripe-webhooks');
+    return state.source !== 'none' && state.values.has(`${kind}-secret`);
+  },
+  signedWith: (marketId, kind, matches) =>
+    connections.signedWith(marketId as MarketId, 'stripe-webhooks', `${kind}-secret`, matches),
+});
+
+/** Fixed secrets by Market. */
+export const fixedSigningSecrets = (
+  platform: Readonly<Record<string, string>>,
+  connect: Readonly<Record<string, string>> = {},
+): StripeSigningSecrets => {
+  const of = (marketId: string, kind: SignatureKind): string | null => {
+    const secrets = kind === 'platform' ? platform : connect;
+    return Object.hasOwn(secrets, marketId) ? secrets[marketId]! : null;
+  };
+  return {
+    has: (marketId, kind) => of(marketId, kind) !== null,
+    signedWith: (marketId, kind, matches) => {
+      const secret = of(marketId, kind);
+      return secret !== null && matches(secret);
+    },
+  };
+};
 
 /**
  * Stripe's webhook signature scheme, without the SDK: the header is
@@ -15,26 +53,20 @@ const MAX_SIGNATURES = 8;
  */
 export class StripeWebhookSignature implements StripeSignature {
   constructor(
-    private readonly secrets: Readonly<Record<string, string>>,
+    private readonly secrets: StripeSigningSecrets,
     private readonly clock: Clock,
-    private readonly connectSecrets: Readonly<Record<string, string>> = {},
   ) {}
 
   configuredFor(marketId: string): boolean {
-    return Object.hasOwn(this.secrets, marketId) || Object.hasOwn(this.connectSecrets, marketId);
+    return SIGNATURE_KINDS.some((kind) => this.secrets.has(marketId, kind));
   }
 
   verify(marketId: string, payload: Uint8Array, header: unknown): SignatureKind | null {
-    const tries: [SignatureKind, Readonly<Record<string, string>>][] = [
-      ['platform', this.secrets],
-      ['connect', this.connectSecrets],
-    ];
-    let matched: SignatureKind | null = null;
-    for (const [kind, secrets] of tries) {
-      const secret = Object.hasOwn(secrets, marketId) ? secrets[marketId] : undefined;
-      if (secret !== undefined && this.matches(secret, payload, header)) matched ??= kind;
-    }
-    return matched;
+    // Both kinds are always tried, so the time taken does not say which one matched.
+    const matched = SIGNATURE_KINDS.filter((kind) =>
+      this.secrets.signedWith(marketId, kind, (secret) => this.matches(secret, payload, header)),
+    );
+    return matched[0] ?? null;
   }
 
   private matches(secret: string, payload: Uint8Array, header: unknown): boolean {

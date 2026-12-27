@@ -79,6 +79,9 @@ export const SETTINGS_BUSINESS_DETAILS_STEP_UP = 'settings.business-details.chan
 /** Opening or closing seller sign-up (`PUT settings/admin/seller-sign-up`). */
 export const SETTINGS_SELLER_SIGN_UP_STEP_UP = 'settings.seller-sign-up.change';
 
+/** Starting or stopping email through Amazon SES (`PUT settings/admin/email-sending`). */
+export const SETTINGS_MAIL_SENDING_STEP_UP = 'settings.mail-sending.change';
+
 /**
  * Any change of the Buyer sign-in page (`PUT settings/admin/sign-in-methods`): it opens or closes
  * a way into every buyer's account.
@@ -91,6 +94,13 @@ export const SETTINGS_SIGN_IN_METHODS_STEP_UP = 'settings.sign-in-methods.change
  * route carries no `@RequiresStepUp`.
  */
 export const SETTINGS_TAX_CONTROL_STEP_UP = 'settings.tax-control.change';
+
+/**
+ * Every change of a connection (ADR-0080 decision 7): the code opens one stored draft, or one command
+ * for one service at one version, and is spent in the unit of the change, so no route carries
+ * `@RequiresStepUp`.
+ */
+export const SETTINGS_CONNECTIONS_STEP_UP = 'settings.connections.change';
 
 /**
  * Scheduling a change of a law and tax rule (ADR-0076): the code opens exactly the values, the start and
@@ -173,6 +183,16 @@ export const SETTINGS_STEP_UP_ACTIONS: readonly StepUpActionDeclaration[] = [
   // The tax controls (tax section PR 1.1): every change, for its own proposal only.
   {
     key: SETTINGS_TAX_CONTROL_STEP_UP,
+    defaultRequired: true,
+    locked: true,
+    audience: 'admin',
+    subjectBound: true,
+  },
+  // Email sending (Connections PR 9): every change of the switch.
+  { key: SETTINGS_MAIL_SENDING_STEP_UP, defaultRequired: true, locked: true, audience: 'admin' },
+  // Connections (ADR-0080): every change, for its own draft or command only.
+  {
+    key: SETTINGS_CONNECTIONS_STEP_UP,
     defaultRequired: true,
     locked: true,
     audience: 'admin',

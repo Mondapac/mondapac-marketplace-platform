@@ -260,7 +260,7 @@ describe.each([['AU'], ['ZZ']] as const)('dispute effects in market %s', (code) 
       cursors,
       source,
       orders,
-      providerMode: 'test',
+      providerMode: () => 'test',
       sellerNames: names,
       orderLabels: labels,
       adminNames: admins,
@@ -926,7 +926,7 @@ describe.each([['AU'], ['ZZ']] as const)('dispute effects in market %s', (code) 
       });
       // The mode comes from the deployment, not from the case.
       expect(
-        await new ViewDispute(gate, { ...deps, providerMode: 'live' }).execute(admin, {
+        await new ViewDispute(gate, { ...deps, providerMode: () => 'live' }).execute(admin, {
           disputeId: DISPUTE,
         }),
       ).toMatchObject({ value: { providerMode: 'live' } });

@@ -48,7 +48,8 @@ export const PROMOTIONS_APOLOGY_COUPON_APPROVE = definePermission('promotions', 
 });
 
 /**
- * Approve or decline another admin's gift coupon above a limit; never one's own. A key of its own:
+ * Approve or decline another admin's gift coupon above a limit, or a promotion that can give one
+ * buyer as much; never one's own. A key of its own:
  * whoever gives gifts (`promotions.promotion.manage`) or decides on apologies does not decide on
  * gifts by that. Protected: it spends platform money.
  */
@@ -65,7 +66,10 @@ export const PROMOTIONS_SETTINGS_VIEW = definePermission('promotions', {
   protected: true,
 });
 
-/** Move the Market's promotions between off and active. Protected. */
+/**
+ * Move the Market's promotions between off and active, and change, approve and cancel the limits of
+ * discounts, rewards and coupons. Protected.
+ */
 export const PROMOTIONS_SETTINGS_MANAGE = definePermission('promotions', {
   key: 'promotions.settings.manage',
   scope: 'platform',

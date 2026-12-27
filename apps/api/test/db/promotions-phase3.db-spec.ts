@@ -42,6 +42,7 @@ import { MarketRegistry } from '../../src/platform/market-config/market-registry
 import type { HandledOnce, UnitOfWork } from '../../src/platform/unit-of-work/unit-of-work';
 import { olderReferralPromotion } from '../support/older-referral';
 import {
+  policyOf,
   everyTaxTopicOpen,
   FakeFlashSales,
   FakePriceHistory,
@@ -52,6 +53,7 @@ import {
   FakeSellerActivity,
   FakeStepUp,
   phase3Fakes,
+  withRoomyGiftLimits,
 } from '../support/promotions-fakes';
 import {
   TEST_CODE_PEPPER,
@@ -94,15 +96,12 @@ async function truncateState(client: Client, table: string): Promise<string | un
 describe.each(TEST_MARKETS)('promotions phase 3 types in market %s (database)', (code) => {
   const market = marketOf(code);
   const mk = market.marketId;
-  const policy = new ConfigPromotionsPolicy(markets, new FakeTaxTopics());
+  const policy = withRoomyGiftLimits(new ConfigPromotionsPolicy(markets, new FakeTaxTopics()));
   const settings = policy.settings(market)!;
   const currency = settings.currency;
   const rulingConfirmed = taxAnsweredIn(market.marketId);
   /** The Market's own policy with the tax ruling taken as confirmed. */
-  const confirmedPolicy: PromotionsPolicy = {
-    openTopics: everyTaxTopicOpen,
-    settings: (m) => policy.settings(m),
-  };
+  const confirmedPolicy: PromotionsPolicy = policyOf((m) => policy.settings(m), everyTaxTopicOpen);
   const clock = new FixedClock(Temporal.Instant.from('2026-10-25T10:00:00Z'));
   const ids = new UuidV7IdGenerator(clock);
   const gate = createUseCaseGate(markets, { check: () => Promise.resolve({ allowed: true }) });

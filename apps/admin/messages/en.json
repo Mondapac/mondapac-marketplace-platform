@@ -113,7 +113,11 @@
       "type-approval-rule-words": "certificate, type, approve, single admin, activate, halal",
       "mega-menu-enabled": "Show the mega menu in the header",
       "mega-menu-enabled-words": "header, bar, navigation, turn on",
-      "mega-menu-default": "Default mega menu"
+      "mega-menu-default": "Default mega menu",
+      "seller-register-lookup": "Check ABNs automatically",
+      "seller-register-lookup-words": "ABN, ABN Lookup, business register, business number, automatic check, on, off",
+      "mail-sending-ses": "Send email through Amazon SES",
+      "mail-sending-ses-words": "email, mail, Amazon SES, AWS, sending, on, off"
     },
     "empty-hint": "Check the spelling or try a shorter word.",
     "page": {
@@ -262,6 +266,35 @@
     "on": "On",
     "off": "Off",
     "changed": "{who}, {when}",
+    "hours": "{count, plural, one {# hour} other {# hours}}",
+    "days": "{count, plural, one {# day} other {# days}}",
+    "times": {
+      "change": "Change time",
+      "change-of": "Change time: {name}",
+      "changed": "Time changed by {who}, {when}: {reason}",
+      "title": "When “{name}” goes out",
+      "start": {
+        "welcome": "Hours after the customer agrees to marketing email",
+        "coupon-ending": "Earliest: hours before the coupon ends",
+        "win-back": "Days after the last paid order"
+      },
+      "stop": "Latest: hours before the coupon ends",
+      "help-hours": "A whole number of hours from {min, number} to {max, number}.",
+      "help-days": "A whole number of days from {min, number} to {max, number}.",
+      "reason": "Why are you changing it?",
+      "reason-help": "Admins see it on this page. At least 10 characters.",
+      "effect": "The new time counts only for customers whose moment is still to come, so nobody gets a late email or the same one twice.",
+      "skipped": "{message, select, coupon {If you change the earliest hour, customers} other {Customers}} who are between the old and the new time when you save, or whose email is still waiting, get no email of this kind this time.{message, select, coupon { If you change only the latest hour, coupons that are or were too close to their end get none.} other {}} Changing it back does not bring it back.",
+      "save": "Save",
+      "cancel": "Cancel",
+      "done": "The new time of {name} is saved",
+      "error": {
+        "number": "Enter a whole number from {min, number} to {max, number}.",
+        "reason": "Write a reason of 10 to 300 characters.",
+        "same": "This is the time it has now. Change it, or cancel.",
+        "generic": "The time was not saved. Check it and try again."
+      }
+    },
     "col": {
       "email": "Email",
       "state": "State",
@@ -270,15 +303,15 @@
     "email": {
       "welcome": {
         "name": "Welcome",
-        "when": "From one hour after a customer first agrees to marketing email, offers included, if they have not ordered yet. Names the first-order discount when they can use it."
+        "when": "From {start} after a customer first agrees to marketing email, offers included, if they have not ordered yet. Names the first-order discount when they can use it."
       },
       "coupon-ending": {
         "name": "Coupon ends soon",
-        "when": "Up to three days before a coupon the customer can use ends, but not in the last 12 hours."
+        "when": "Up to {start} before a coupon the customer can use ends, but not in the last {stop}."
       },
       "win-back": {
         "name": "It has been a while",
-        "when": "60 to 67 days after the last paid order. It has no coupon."
+        "when": "From {start} after the last paid order, for a week. It has no coupon."
       }
     },
     "done": {
@@ -501,6 +534,7 @@
         "not-ready": "Not sent: this email cannot be tested yet",
         "sender-unconfigured": "Not sent: the business details that marketing emails need are not filled in",
         "limit": "Not sent: you have used the tests of this hour",
+        "blocked": "Not sent: emails to your address bounced before. See Settings, Email sending",
         "not-sent": "Not sent: the mail server refused it or could not be reached",
         "unknown": "Not certain: the mail server did not answer in time, so the test may still arrive"
       },
@@ -3321,7 +3355,7 @@
       },
       "register": {
         "title": "Business register",
-        "none": "This market has no register lookup. A reviewer records a manual check.",
+        "none": "Automatic register checks are off. A reviewer records a manual check.",
         "state": "Register check",
         "checked": "Last checked",
         "mismatches": "Differences",
@@ -11781,7 +11815,8 @@
         "messages": "Messages",
         "ai": "AI",
         "privacy": "Privacy & data",
-        "people": "Team & access"
+        "people": "Team & access",
+        "integrations": "Integrations"
       },
       "link": {
         "support": "Support contact",
@@ -11789,6 +11824,7 @@
         "assistant": "Shopping assistant",
         "seller-assistant": "Seller assistant",
         "account-deletion": "Account deletion",
+        "payment-window": "Payment time limit",
         "ship-to-retention": "Order address retention",
         "delivery": "Delivery rules",
         "fleets": "Delivery fleets",
@@ -11826,11 +11862,14 @@
         "photo-studio": "Photo studio",
         "seo": "SEO",
         "site-search": "Site search",
-        "mega-menu": "Mega menu"
+        "mega-menu": "Mega menu",
+        "connections": "Connections",
+        "email-sending": "Email sending"
       },
       "words": {
         "assistant": "Smart assistant,chat,buyer assistant",
         "seller-assistant": "seller assistant,AI,chat,price list,quota",
+        "payment-window": "card payment,unpaid order,pay by,timeout,minutes,3D Secure,bank check,checkout,expire",
         "ship-to-retention": "Delivery address retention,privacy,personal data",
         "wallet": "Store credit,gift credit,credit cap,balance cap,credit expiry,promotional credit",
         "refund-limits": "Seller refund caps,refund cap",
@@ -11841,7 +11880,7 @@
         "ai": "AI,AI writing,product descriptions",
         "ai-gateway": "AI,gateway,emergency stop,spending cap,budget,capability,kill switch,revert",
         "ai-models": "AI,model,models,priority,saver model,fallback,chat,vision,extract,write",
-        "promotions": "Promotions,discounts,free delivery,first order",
+        "promotions": "Promotions,discounts,free delivery,first order,discount limits,cashback,refer a friend,apology coupon,gift coupon,payment fee",
         "free-delivery-areas": "free shipping,threshold,delivery amount,suburb,city,state,own amount",
         "review-policy": "Review policy,System requests,second admin,review",
         "emails": "Mail,email text,email templates,wording,subject,order confirmation,translation,test email",
@@ -11863,6 +11902,8 @@
         "mega-menu": "header, bar, navigation, topics, default menu",
         "tax-settings": "GST,ABN,BAS,invoice,accountant,tax,second admin",
         "tax-rates": "GST,tax rate,tax version",
+        "connections": "integrations,API keys,keys,secrets,outside services,Google,Facebook,client ID,client secret,app ID,app secret,ABN Lookup,GUID,AI,Claude,Bedrock,Anthropic,Amazon SES,AWS,access key,test connection",
+        "email-sending": "email,mail,Amazon SES,AWS,sender,bounce,spam complaint,blocked address,test email",
         "law-rules": "law,legal,tax invoice,tax year,GST evidence,retention,limits,legal hold,how long,clean-up,delete,sign-in records,discount,earlier price,was price,marketing,emails,notifications,quiet hours,points,membership,plan,notice,seller warning,registration limit,75000,Seller terms,accept terms,stop sales",
         "tax-answers": "GST,tax adviser,accountant,letter,question list"
       },
@@ -11872,7 +11913,7 @@
         "lists": "Page numbers or previous and next in lists",
         "business-details": "The company's legal name, trading name, ABN and address, used by the footer, search engines and emails",
         "seller-sign-up": "Whether new sellers can create an account themselves, and how soon you answer an application",
-        "delivery": "Methods, same-day cut-off, scheduling and the markup on fleet quotes",
+        "delivery": "Methods, same-day cut-off, scheduling, the markup on fleet quotes, and limits",
         "fleets": "How a fleet is picked for each order",
         "tax-settings": "What is open before real sales, and the tax settings",
         "tax-rates": "The tax rates in force, and the ones that start later",
@@ -11881,7 +11922,7 @@
         "tax-answers": "What the tax adviser confirmed, and what it opens",
         "wallet": "Store credit on or off, and its limits and times",
         "refund-limits": "How much a seller may refund in 24 hours",
-        "promotions": "Discount switch, first-order discount and free delivery",
+        "promotions": "Discount switch, first-order discount, free delivery and limits",
         "free-delivery-areas": "The order amount for free delivery in each area",
         "assistant": "On or off, who sees it, what it answers and spends",
         "seller-assistant": "On or off for sellers, limits, features and how long chats are kept",
@@ -11889,6 +11930,7 @@
         "ai-gateway": "AI emergency stop, capability switches and spending caps",
         "ai-models": "Which models each AI task may use, in order, and the saver model",
         "account-deletion": "Whether customers can delete their account, and the wait",
+        "payment-window": "How long a new order waits for its card payment",
         "ship-to-retention": "When old orders' addresses and phone numbers are erased",
         "admins": "Who can sign in to this panel, and invitations",
         "roles": "Sets of permissions to give admins",
@@ -11909,11 +11951,14 @@
         "photo-studio": "Turn the photo studio on or off, set how product photos look, and switch the cutout engine",
         "seo": "How the buyer site appears in search results and when a link is shared: names, descriptions, the share picture, the site icon and page templates",
         "site-search": "What the search of the buyer site offers: the popular words and categories",
-        "mega-menu": "The bar of topics under the header: on or off, and the default menu."
+        "mega-menu": "The bar of topics under the header: on or off, and the default menu.",
+        "connections": "Keys of the outside services the platform uses",
+        "email-sending": "Send email through Amazon SES, and addresses that get no email"
       }
     },
     "sub": {
-      "back": "Back to Settings"
+      "back": "Back to Settings",
+      "back-to": "Back to {page}"
     },
     "menu": {
       "label": "Settings menu",
@@ -11944,7 +11989,7 @@
         "spend-today": "Spend today",
         "spend-month": "Spend this month",
         "not-measured": "Recorded once buyers have chatted",
-        "not-configured": "The assistant is switched on, but buyers do not see it yet: the server is missing the model API key. Buyers also need a model chosen for the chat task type in the AI Gateway settings.",
+        "not-configured": "The assistant is switched on, but buyers do not see it yet: it has no model key that can be used. An admin adds or confirms one in Settings, Connections. Buyers also need a model chosen for the chat task type in the AI Gateway settings.",
         "conversations-today": "Conversations today",
         "last-auto-off": "Last automatic switch-off",
         "cost-per-conversation": "Average cost per conversation",
@@ -18390,6 +18435,8 @@
       "slider-alert": "{alert, select, ending_soon {A slide of a <strong>slider</strong> on the site ends within 3 days} link_broken {A slide of a <strong>slider</strong> on the site has a link that no longer opens, so buyers do not see it} no_phone_picture {A slide of a published <strong>slider</strong> has no phone picture} no_live_slide {A page shows a <strong>slider</strong> that has no slide to show now} other {A <strong>slider</strong> needs your attention}}",
       "campaign-budget-alert": "{alert, select, near_limit {A <strong>campaign</strong> has used 80% of its budget} used_up {A <strong>campaign</strong> has used its whole budget and its promotions are paused} other {A <strong>campaign</strong> needs your attention}}",
       "wallet-books-mismatch": "The daily check found {mismatches, plural, =0 {places} one {<strong># place</strong>} other {<strong># places</strong>}} where <strong>store credit records</strong> do not match. No money was moved. Ask a developer to look before you change the wallet",
+      "connection-changed": "A key of {service, select, google_sign_in {<strong>Google sign-in</strong>} facebook_sign_in {<strong>Facebook sign-in</strong>} abn_lookup {<strong>ABN Lookup</strong>} mapbox_maps {<strong>Mapbox maps</strong>} mapbox_search {<strong>Mapbox address search</strong>} claude_bedrock {<strong>Claude on Amazon Bedrock</strong>} claude_anthropic {<strong>Claude at Anthropic</strong>} mondapac_intelligence {<strong>Mondapac Intelligence</strong>} stripe {<strong>Stripe</strong>} stripe_webhooks {<strong>Stripe webhooks</strong>} mondapac_drive {<strong>Mondapac Drive</strong>} uber_direct {<strong>Uber Direct</strong>} zoom2u {<strong>Zoom2u</strong>} doordash_drive {<strong>DoorDash Drive</strong>} auspost {<strong>Australia Post</strong>} amazon_ses {<strong>Amazon SES</strong>} other {<strong>an outside service</strong>}} was {action, select, saved {saved} replaced {replaced} restored {put back to the one before} removed {removed} leaked {marked as leaked and erased} confirmed {confirmed as our own} other {changed}}. If nobody in your team meant it, check who can change connections",
+      "mail-delivery-problem": "{problem, select, staff_address {An <strong>email to a colleague</strong> bounced or was marked as spam. Check the email addresses in Settings, Admins} account_list {<strong>Amazon's own block list</strong> stopped an email. Ask a developer to switch that list off} other {<strong>Bounces and complaints</strong> no longer reach us from Amazon. Ask a developer to connect them again}}",
       "mail-text-changed": "{action, select, reset {An <strong>email</strong> went back to its default text} all_reset {<strong>All edited emails</strong> went back to their default text} other {A new <strong>email text</strong> was published}}. The email sent to you says who did it. If nobody in your team meant it, check who can publish email texts",
       "commission-change": "{decision, select, cancelled {A change in Commission and payouts was <strong>cancelled</strong> before it started} started {A <strong>new value</strong> is in force in Commission and payouts} other {A change in <strong>Commission and payouts</strong> is scheduled}}: {setting, select, general_rate {the general rate} exclusive_customer {sellers’ exclusive customers} payout_days {the payout days} payout_time {the payout time} payout_minimum {the smallest payout} payout_hold_carrier {the hold after courier delivery} payout_hold_seller_click {the hold when the seller marks it delivered} payout_approval {the approval of payouts} dispute_lead_days {the seller’s dispute deadline} other {a setting}}. Check that it is right",
       "seller-setting-change": "{decision, select, cancelled {A change of <strong>one seller’s</strong> payout terms was <strong>cancelled</strong> before it started} other {A change of <strong>one seller’s payout terms</strong> is scheduled}}: {setting, select, payout_days {the payout days} payout_time {the payout time} payout_minimum {the smallest payout} payout_hold_carrier {the hold after courier delivery} payout_hold_seller_click {the hold when the seller marks it delivered} payout_approval {the approval of payouts} other {a setting}}. Check that it is right",
@@ -18417,6 +18464,7 @@
       "assistant": "Shopping assistant",
       "offer-queue": "Offer review queue",
       "ai-models": "AI models",
+      "connections": "Connections",
       "languages": "Languages",
       "rules": "Rules",
       "pages": "Pages",
@@ -18562,7 +18610,51 @@
         "margin-fixed": "Sellers are not affected: the margin is added on top of the fleet quote."
       }
     },
-    "review-section": "Review"
+    "review-section": "Review",
+    "limits": {
+      "title": "Limits for fleets",
+      "description": "Limits on what fleets may charge and carry, and when admins are alerted about extra cost. A change that allows more risk, such as a higher maximum or a lower minimum price, starts 72 hours after it is confirmed. Other changes start at once. Each limit is changed on its own, not with Save.",
+      "setting": {
+        "fallback-cap": {
+          "name": "Extra delivery cost before admins are alerted",
+          "help": "When a dearer fleet takes over a paid delivery, Mondapac pays the whole difference. Above this amount the delivery still goes ahead, and admins get an alert."
+        },
+        "quote-min": {
+          "name": "Lowest price a fleet may quote",
+          "help": "A price below it is treated as a mistake of the fleet and is never charged."
+        },
+        "quote-max": {
+          "name": "Highest price a fleet may quote",
+          "help": "A price above it is treated as a mistake of the fleet and is never charged."
+        },
+        "uber-direct-max-order": {
+          "name": "Most valuable order for Uber Direct",
+          "help": "An order worth more is not offered to this fleet. A lower amount also counts for paid orders that are not booked yet. Before you raise it, check the maximum in your contract."
+        },
+        "zoom2u-max-order": {
+          "name": "Most valuable order for Zoom2u",
+          "help": "An order worth more is not offered to this fleet. A lower amount also counts for paid orders that are not booked yet. Before you raise it, check the maximum in your contract."
+        },
+        "doordash-drive-max-order": {
+          "name": "Most valuable order for DoorDash Drive",
+          "help": "An order worth more is not offered to this fleet. A lower amount also counts for paid orders that are not booked yet. Before you raise it, check the maximum in your contract."
+        },
+        "auspost-max-order": {
+          "name": "Most valuable order for Australia Post",
+          "help": "An order worth more is not offered to this fleet. A lower amount also counts for paid orders that are not booked yet. Before you raise it, check the maximum in your contract."
+        }
+      }
+    },
+    "minimum-order": {
+      "title": "Minimum order of sellers",
+      "description": "Each seller can set a minimum order for their store. This is the highest amount they can choose. A higher amount starts 72 hours after it is confirmed, a lower one at once. It is changed on its own, not with Save.",
+      "setting": {
+        "minimum-order-max": {
+          "name": "Highest minimum order",
+          "help": "A seller who already has a higher minimum keeps it until they change it."
+        }
+      }
+    }
   },
   "sellerDelivery": {
     "title": "Delivery methods",
@@ -18629,6 +18721,10 @@
           "confirm": "confirm a courier invoice",
           "enter-gst": "change the GST of a confirmed courier invoice",
           "void": "void a confirmed courier invoice"
+        },
+        "delivery-limit": {
+          "change": "change a delivery limit",
+          "cancel": "cancel a change of a delivery limit"
         }
       },
       "memberships": {
@@ -18694,6 +18790,12 @@
         },
         "tax-control": {
           "change": "change a tax control"
+        },
+        "connections": {
+          "change": "change the key of an outside service"
+        },
+        "mail-sending": {
+          "change": "change how email is sent"
         },
         "law-rule": {
           "schedule": "schedule this rule change",
@@ -18765,6 +18867,9 @@
         }
       },
       "ordering": {
+        "payment-window": {
+          "change": "change the payment time limit"
+        },
         "ship-to-retention": {
           "change": "change order address retention"
         },
@@ -18802,8 +18907,16 @@
         "platform-funding": {
           "approve": "approve platform promotion funding"
         },
+        "coupon": {
+          "approve": "approve a coupon or a promotion above a limit"
+        },
         "free-delivery": {
           "change": "change free delivery"
+        },
+        "promotion-limit": {
+          "change": "change a promotion limit",
+          "approve": "approve a change of a promotion limit",
+          "cancel": "cancel a change of a promotion limit"
         }
       },
       "loyalty": {
@@ -18833,6 +18946,7 @@
       },
       "notifications": {
         "automatic-mail": {
+          "change-times": "change when this automatic email goes out",
           "switch-on": "switch on this automatic email"
         },
         "mail-text": {
@@ -18896,6 +19010,10 @@
         },
         "tax-registration": {
           "change": "record or change a seller's GST registration"
+        },
+        "minimum-order-limit": {
+          "change": "change the highest minimum order",
+          "cancel": "cancel a change of the highest minimum order"
         }
       },
       "system-requests": {
@@ -27143,6 +27261,33 @@
       "showing-revision": "Showing changes in revision {number}."
     }
   },
+  "payment-window": {
+    "title": "Payment time limit",
+    "permission-view": "Payment time limit: view",
+    "unavailable": "The payment time limit could not be loaded. Try again later.",
+    "section": "Card orders",
+    "intro": "How long a new order waits for its card payment, for example while the customer confirms it with the bank.",
+    "read-only": "You can see this setting but not change it. Changing it needs the payment time limit manage permission.",
+    "minutes": "Minutes to pay",
+    "minutes-help": "A whole number from {min, number} to {max, number}.",
+    "reason": "Why are you changing it?",
+    "reason-help": "Admins see it on this page. At least 10 characters.",
+    "fact-new": "A change counts for orders placed after you save. An order already placed keeps its own limit.",
+    "fact-stock": "The goods of an unpaid order are kept for {minutes, plural, one {# minute} other {# minutes}}, whatever you set here. A payment after that goes through only while they are still in stock.",
+    "fact-cancel": "An order that is still unpaid is cancelled about an hour after its limit.",
+    "changed": "Changed by {who}, {when}: {reason}",
+    "saved": "New orders now have {minutes, plural, one {# minute} other {# minutes}} to pay.",
+    "reload": "Reload latest",
+    "error": {
+      "minutes": "Enter a whole number of minutes from {min, number} to {max, number}.",
+      "reason": "Write a reason of 10 to 300 characters.",
+      "stale": "Another admin changed this setting first. Reload to see the latest, then change it again.",
+      "invalid": "The setting was refused. Check the minutes and the reason, and try again.",
+      "denied": "You do not have permission to change this setting.",
+      "unavailable": "The setting could not be saved right now. Try again later.",
+      "unknown": "The setting could not be saved. Try again."
+    }
+  },
   "ship-to-retention": {
     "title": "Order address retention",
     "permission-view": "Order address retention: view",
@@ -28450,6 +28595,7 @@
       "commission": "GST on commission",
       "delivery": "Delivery",
       "platform-discounts": "Discounts Mondapac pays",
+      "platform-free-delivery": "Free delivery Mondapac pays",
       "gifts-and-credit": "Gifts, cashback and points",
       "costs": "Mondapac's own costs",
       "accounting-method": "Rounding and accounting method",
@@ -28462,8 +28608,9 @@
       "adjustment-document": "Numbered documents for refunds of invoiced orders, once invoices are also switched on for the Market.",
       "commission": "Lower commission as a reward for sellers, also for inviting other sellers. With Mondapac's own GST registration, also GST on commission.",
       "delivery": "Nothing yet. The tax rate for delivery stays the one in Tax rates.",
-      "platform-discounts": "Discounts, coupons and free delivery that Mondapac pays, also when they are a reward for points.",
-      "gifts-and-credit": "Cashback, referral rewards and points turned into store credit. Gifts, and points turned into a coupon, free delivery or a membership, also need Discounts Mondapac pays.",
+      "platform-discounts": "Discounts and coupons that Mondapac pays, also when they are a reward for points.",
+      "platform-free-delivery": "Free delivery that Mondapac pays, also when it is a reward for points.",
+      "gifts-and-credit": "Cashback, referral rewards and points turned into store credit. Gifts, and points turned into a coupon, also need Discounts Mondapac pays. A free delivery for points and a membership also need Free delivery Mondapac pays.",
       "costs": "Nothing yet. Reports of net revenue will need it.",
       "accounting-method": "Nothing yet. GST reports will need it.",
       "seller-points": "Nothing yet. Extra loyalty points that a shop gives and pays for will need it."
@@ -28708,10 +28855,12 @@
         "platform-discounts": [
           {
             "ask": "Does a discount that Mondapac pays reduce the seller's taxable amount?",
-            "example": "A taxable item costs $33.00. Mondapac pays a discount of $8.00 and the buyer pays $25.00. The seller is still paid from $33.00. Is the seller's GST $2.27 or $3.00? Our software uses $2.27."
-          },
+            "example": "A taxable item costs $33.00. Mondapac pays a discount of $8.00 and the buyer pays $25.00. The seller is still paid from $33.00. Is the seller's GST $2.27 or $3.00? Our software uses $3.00."
+          }
+        ],
+        "platform-free-delivery": [
           {
-            "ask": "Is free delivery that Mondapac pays treated the same way?",
+            "ask": "Is GST due on a delivery that Mondapac pays for the buyer?",
             "example": "Delivery costs $9.90, Mondapac pays it and the buyer pays nothing. Is GST on it $0.00 or $0.90?"
           }
         ],
@@ -31040,6 +31189,16 @@
       "label": "Business days to answer an application",
       "help": "Sellers are given an answer date, based on this number, when they send their application.",
       "invalid": "Enter a whole number from {min} to {max}."
+    },
+    "register": {
+      "section": "ABN checks",
+      "intro": "Sellers never wait for this check.",
+      "label": "Check ABNs automatically",
+      "help": "Asks ABN Lookup about each seller's ABN. When off, reviewers check each ABN by hand.",
+      "on": "On",
+      "off": "Off",
+      "no-key": "The ABN Lookup key is not set, so nothing is checked yet.",
+      "open-connection": "Open ABN Lookup connection"
     }
   },
   "variants": {
@@ -31546,7 +31705,79 @@
       "denied": "You can't change this. You may be acting as a seller; this setting is not available then.",
       "unknown": "The change could not be saved. Try again."
     },
-    "reload": "Load current settings"
+    "reload": "Load current settings",
+    "limits": {
+      "title": "Limits for discounts, rewards and coupons",
+      "description": "A change that can cost more starts 72 hours later, and other changes start at once. A higher coupon limit also needs a second admin, and the 72 hours start when they approve. Each limit is changed on its own, not with Save.",
+      "group": {
+        "discounts": "Discounts",
+        "referral": "Referral rewards",
+        "cashback": "Cashback",
+        "coupons": "Coupons"
+      },
+      "setting": {
+        "line-discount-cap": {
+          "name": "Highest discount on one item",
+          "help": "All discounts on one item added together. The buyer always pays the rest."
+        },
+        "seller-max-discount": {
+          "name": "Highest discount a seller can set",
+          "help": "A higher discount in a running promotion is lowered to this in the cart."
+        },
+        "approval-above-discount": {
+          "name": "Seller discount allowed without approval",
+          "help": "A higher discount waits until an admin approves it. Running promotions that no admin approved are lowered to this in the cart. It must stay below the highest discount a seller can set."
+        },
+        "new-seller-days": {
+          "name": "Days a seller counts as new",
+          "help": "For this many days after a seller becomes active, an admin must approve each of their promotions."
+        },
+        "referral-max-reward": {
+          "name": "Highest referral reward per buyer",
+          "help": "Applies to both buyers. A higher reward in the referral program is lowered to this."
+        },
+        "referral-max-friends": {
+          "name": "Most friends one buyer is rewarded for",
+          "help": "A higher number in the referral program is lowered to this."
+        },
+        "referral-days": {
+          "name": "Longest time for a friend's first order",
+          "help": "The most days you can set in the referral program. The program now running keeps its own number."
+        },
+        "payment-fee-rate": {
+          "name": "Card fee estimate, percentage",
+          "help": "Only used to estimate what a referral costs Mondapac. Nobody is charged this."
+        },
+        "payment-fee-fixed": {
+          "name": "Card fee estimate, fixed amount",
+          "help": "The fixed part of the card fee, used to estimate what a referral costs. Nobody is charged this."
+        },
+        "cashback-max-rate": {
+          "name": "Highest cashback rate",
+          "help": "No promotion can give back a bigger share of what the buyer paid for the goods."
+        },
+        "cashback-max-amount": {
+          "name": "Highest cashback on one order",
+          "help": "Mondapac's cashback stops when an order has this much. A seller's own cashback can still be added, up to the same limit."
+        },
+        "cashback-seller-min-rate": {
+          "name": "Lowest cashback rate a seller can offer",
+          "help": "It cannot be above the highest cashback rate. Changes start at once, up or down."
+        },
+        "apology-per-order": {
+          "name": "Apology coupon value per order",
+          "help": "All apology coupons on one order added together. Going above this needs a second admin."
+        },
+        "staff-month": {
+          "name": "Coupon value one admin can give a month",
+          "help": "Apology and gift coupons added together. Going above this needs a second admin."
+        },
+        "gift-per-customer-month": {
+          "name": "Gift coupon value per customer a month",
+          "help": "Gift coupons from all admins together. Going above this needs a second admin."
+        }
+      }
+    }
   },
   "system-requests": {
     "title": "System requests",
@@ -36305,10 +36536,12 @@
       },
       "settings-delivery": {
         "title": "Delivery rules",
-        "about": "Which delivery methods the Market offers and when same-day orders close.",
+        "about": "Which delivery methods the Market offers, when same-day orders close, and the limits for fleets and for the minimum order of sellers.",
         "good": [
           "Also sets how far ahead buyers can schedule, and what the platform adds on top of the fleet quote.",
-          "Which methods each seller supports is set on the seller page."
+          "Which methods each seller supports is set on the seller page.",
+          "A change of a limit in the riskier direction, such as a higher amount, starts 72 hours after it is confirmed. The other direction is in force at once.",
+          "Every change of a limit needs a reason and a code from your authenticator app. Until a scheduled change starts, a Platform Administrator can cancel it: use View in its row."
         ],
         "related": [
           {
@@ -36700,6 +36933,21 @@
           {
             "label": "Account deletion requests",
             "href": "/customers/deletion-requests"
+          }
+        ]
+      },
+      "settings-payment-window": {
+        "title": "Payment time limit",
+        "about": "How long a new order waits for its card payment, such as a customer who still has to confirm it with the bank.",
+        "good": [
+          "A change counts for orders placed after it. An order already placed keeps its own limit.",
+          "The goods of an unpaid order are kept for a shorter time, shown on the page. A payment after that goes through only while they are still in stock.",
+          "Saving asks for a reason and a two-step code."
+        ],
+        "related": [
+          {
+            "label": "Order acceptance",
+            "href": "/settings/order-acceptance"
           }
         ]
       },
@@ -37212,7 +37460,8 @@
           "They go only to customers who agreed to offers by email.",
           "A customer never gets more marketing messages than the limit, campaigns included, and none in quiet hours. Both are under Settings > Law & tax > Rules.",
           "A small part of the customers is left out of each email, so that its effect can be measured later.",
-          "Switching one on asks for a two-step code. Switching one off does not."
+          "Switching one on asks for a two-step code. Switching one off does not.",
+          "You can change when each one goes out. New times count only for customers whose moment is still to come, so nobody gets a late email or the same one twice."
         ],
         "related": [
           {
@@ -37475,6 +37724,56 @@
           {
             "label": "Customer groups",
             "href": "/customers/groups"
+          }
+        ]
+      },
+      "settings-email-sending": {
+        "title": "Email sending",
+        "about": "Whether this market's email goes out through Amazon SES, a test email, and the addresses that get no email.",
+        "good": [
+          "The switch can go on only when the server is set up and the last test of the key worked.",
+          "If the key is removed while this is on, no email goes out until you add a key.",
+          "The test goes to your own address only. You can send five an hour.",
+          "After a bounce we stop email to that address for 180 days, but codes and password links for one day only. After a spam complaint we stop marketing, cart reminders and review requests until you select Send again.",
+          "We keep a one-way mark of a blocked address, never the address itself."
+        ],
+        "related": [
+          {
+            "label": "Connections",
+            "href": "/settings/connections"
+          }
+        ]
+      },
+      "settings-connections": {
+        "title": "Connections",
+        "about": "The keys of the outside services the platform uses, such as ABN Lookup and Amazon SES, and whether each one works.",
+        "good": [
+          "A saved key is never shown again, only its last four characters.",
+          "A new key is tested before it is saved. If it is refused, the old one keeps working.",
+          "Saving a key does not turn the service on. Its switch is on the page named in the list.",
+          "Every change asks for a fresh two-step code, and the other admins who can see this page get a notice.",
+          "\"From server\" means the key is set on the server. Once you save a key here, only the one saved here counts."
+        ],
+        "related": [
+          {
+            "label": "Seller sign-up",
+            "href": "/settings/seller-sign-up"
+          }
+        ]
+      },
+      "settings-connections-service": {
+        "title": "One connection",
+        "about": "Add, test, replace, restore or remove the key of one outside service.",
+        "good": [
+          "Test connection asks the service one harmless question. It changes nothing.",
+          "\"Did not answer\" does not mean the key is wrong. Try again later.",
+          "After you replace or remove a key, you can restore the previous one for 24 hours.",
+          "If a key leaked, choose Remove key, then \"It leaked\". Cancel the key at the service too."
+        ],
+        "related": [
+          {
+            "label": "Connections",
+            "href": "/settings/connections"
           }
         ]
       }
@@ -38156,6 +38455,7 @@
       "on": "On",
       "off": "Off"
     },
+    "open-connection": "Open {method} key",
     "setup-unknown": "We couldn't check the setup. Reload the page to try again.",
     "setup": {
       "ready": "Ready",
@@ -38176,12 +38476,12 @@
     "google": {
       "label": "Google",
       "help": "Shows \"Continue with Google\" on the sign-up and log-in pages.",
-      "missing": "Not set up: the Google keys are missing on the server. Buyers can't use it until they are added."
+      "missing": "Not set up: the Google key or this market's redirect address is missing. Buyers can't use it until it is set up."
     },
     "facebook": {
       "label": "Facebook",
       "help": "Shows \"Continue with Facebook\" on the sign-up and log-in pages. Facebook gives us no email, so the first time, buyers log in or sign up with their email, then connect Facebook.",
-      "missing": "Not set up: the Facebook keys are missing on the server. Buyers can't use it until they are added."
+      "missing": "Not set up: the Facebook key or this market's redirect address is missing. Buyers can't use it until it is set up."
     },
     "error": {
       "invalid": "This change isn't allowed. Reload the page and try again.",
@@ -38600,6 +38900,8 @@
       "slider-alert": "A slider on the site needs attention",
       "campaign-budget-alert": "A campaign is near or at its budget",
       "mail-text-changed": "The text of an email was changed",
+      "connection-changed": "The key of an outside service was changed",
+      "mail-delivery-problem": "Something is wrong with email sending",
       "commission-change": "A setting in Commission and payouts was changed",
       "seller-setting-change": "The payout terms of one seller were changed",
       "law-rule-risk": "A risky change of a law or tax rule was scheduled",
@@ -41934,7 +42236,10 @@
     "done": {
       "pause": "Paused “{name}”. New carts no longer get it.",
       "resume": "Resumed “{name}”.",
-      "budget": "Changed the budget of “{name}”."
+      "budget": "Changed the budget of “{name}”.",
+      "budget-waits": "The larger budget of “{name}” waits for a second admin.",
+      "approve": "Approved “{name}”.",
+      "decline": "Declined “{name}”."
     },
     "list": {
       "title": "Promotions",
@@ -42112,7 +42417,25 @@
         "too-many-active": "This seller already has as many active promotions as the market allows. Pause another one first.",
         "not-editable": "The budget of this promotion cannot be changed any more. Reload to see the latest.",
         "below-spent": "The budget cannot be less than what is already used.",
-        "generic": "Something went wrong. Nothing was changed. Try again."
+        "generic": "Something went wrong. Nothing was changed. Try again.",
+        "raise": "A promotion that has already run can’t be changed to give one buyer more than the limit.",
+        "own-request": "You made or changed this promotion, so another admin has to decide.",
+        "new-approver": "Only a Platform Administrator who has had this role for 3 days, with two-step sign-in on, can approve this. You can still decline it.",
+        "new-requester": "The admin who last changed this has had their role for less than 3 days, or is no longer an admin. Wait until 3 days have passed, or decline it."
+      },
+      "approve": {
+        "title": "Approve “{name}”?",
+        "body": "Carts get it from its start date, or now if that has passed. You need a two-step code.",
+        "title-budget": "Approve the larger budget of “{name}”?",
+        "body-budget": "The budget becomes {budget} at once. You need a two-step code.",
+        "action": "Approve"
+      },
+      "decline": {
+        "title": "Decline “{name}”?",
+        "body": "This promotion is stopped for good. It can’t be edited or approved later, but it can be duplicated.",
+        "title-budget": "Decline the larger budget of “{name}”?",
+        "body-budget": "The promotion keeps the budget it has, not {budget}.",
+        "action": "Decline"
       }
     },
     "bulk-dialog": {
@@ -42169,7 +42492,25 @@
       "review": "Review…",
       "rejected": "Rejected: {reason}",
       "rejected-note": "Note to the seller: {note}",
-      "rejected-no-note": "The seller got no note."
+      "rejected-no-note": "The seller got no note.",
+      "approval": {
+        "title": "Waiting for a second admin",
+        "why": "One buyer can get up to {worth} from this promotion, and the limit without a second admin is {limit}.",
+        "why-together": "One buyer can get up to {worth} from this and the other codes of the admin who made it, and the limit without a second admin is {limit} a month.",
+        "until": "Carts don’t get it until it is approved.",
+        "until-budget": "It keeps running with a budget of {budget}. After approval the budget is {raised}.",
+        "title-budget": "A larger budget waits for a second admin",
+        "asked": "Last changed by {who} on {when}.",
+        "asked-budget": "Requested by {who} on {when}.",
+        "unnamed": "an admin",
+        "own": "You made or changed it, so another Platform Administrator has to decide. Or lower what one buyer can get: set a discount cap, uses per customer or a budget.",
+        "own-budget": "You asked for it, so another Platform Administrator has to decide.",
+        "declined-title": "Declined by a second admin",
+        "declined": "Carts don’t get it. Duplicate it to try other terms.",
+        "no-permission": "A Platform Administrator has to decide.",
+        "approve": "Approve…",
+        "decline": "Decline…"
+      }
     },
     "rule": {
       "off": "{amount} off",
@@ -42367,7 +42708,10 @@
         "paused": "Paused",
         "stopped-for-budget": "Paused: the campaign budget is used up",
         "resumed": "Resumed",
-        "budget-changed": "Budget changed"
+        "budget-changed": "Budget changed",
+        "approval-requested": "Waiting for a second admin",
+        "approved": "Approved by a second admin",
+        "declined": "Declined by a second admin"
       },
       "field": {
         "type": "Type",
@@ -42613,6 +42957,7 @@
       },
       "problem": {
         "fields": "Check the marked fields. Nothing was saved.",
+        "fixed": "This promotion has already run, so it can’t go back to test mode or change its customer group. Duplicate it instead. Nothing was saved.",
         "code-taken": "This code is already used by another promotion. Nothing was saved.",
         "network": "The connection failed. Look at the Promotions list before you try again.",
         "denied": "You do not have permission to do this, or you are signed in as a seller. Nothing was saved.",
@@ -42620,6 +42965,7 @@
         "changed": "This promotion changed while you were editing. Reload to see the latest; your changes here are lost.",
         "too-many-active": "The market allows no more active promotions. Pause another one first.",
         "not-editable": "This promotion cannot be changed any more.",
+        "raise": "This promotion has already run, and the change gives one buyer more than the limit without a second admin. Make a new promotion with these terms, or use Change budget. Nothing was saved.",
         "below-spent": "The budget cannot be less than what is already used.",
         "generic": "Something went wrong. Nothing was saved. Try again."
       },
@@ -44649,6 +44995,8 @@
       "tax-ruling": "Coupons for real orders cannot be given until the GST ruling is in. Choose a promotion in test mode.",
       "decided": "Another admin has already decided on this. Close this to see the latest.",
       "own-request": "You asked for this coupon, so another admin has to decide.",
+      "new-approver": "Only a Platform Administrator who has had this role for 3 days, with two-step sign-in on, can approve this. You can still decline it.",
+      "new-requester": "The admin who asked for this has had their role for less than 3 days, or is no longer an admin. Wait until 3 days have passed, or decline it.",
       "check": "Check the fields marked below.",
       "generic": "Something went wrong. Try again: the same coupon is never given twice."
     },
@@ -46278,6 +46626,748 @@
       }
     }
   },
+  "email-sending": {
+    "title": "Email sending",
+    "permission-view": "Connections: view",
+    "load-failed": "Couldn't load this setting.",
+    "saved": "Saved.",
+    "on": "On",
+    "off": "Off",
+    "view-only": {
+      "title": "View only",
+      "body": "You can see this setting but not change it."
+    },
+    "section": "Amazon SES",
+    "intro": "How the emails of this market go out: sign-in codes, order emails and marketing.",
+    "label": "Send email through Amazon SES",
+    "help": "When off, this market's email does not go through Amazon SES. On the live site there is no other way yet, so no email goes out. Changing this asks for your two-step code.",
+    "open-connection": "Open Amazon SES connection",
+    "review-section": "Review",
+    "missing": {
+      "server": "This server isn't set up for Amazon SES. Ask a developer to set MAIL_SES_EVENTS_TOPIC_ARN, MAIL_SES_CONFIGURATION_SET and MAIL_BLOCK_HMAC_KEY_K1.",
+      "key": "Add the Amazon SES key first.",
+      "key-not-working": "The last test of the Amazon SES key did not work. Test it again first."
+    },
+    "stopped": {
+      "title": "No email is going out",
+      "title-unsure": "Email may not be going out",
+      "server": "This server isn't set up for Amazon SES any more, so no email goes out. Ask a developer to set MAIL_SES_EVENTS_TOPIC_ARN, MAIL_SES_CONFIGURATION_SET and MAIL_BLOCK_HMAC_KEY_K1.",
+      "key": "The Amazon SES key is gone, so no email goes out. Add a key.",
+      "key-not-working": "The last test of the Amazon SES key did not work. Test the key again."
+    },
+    "test": {
+      "title": "Test",
+      "about": "Sends one email through Amazon SES to your own address, also while the switch is off.",
+      "send": "Send test email",
+      "sending": "Sending…",
+      "no-server": "This server isn't set up for Amazon SES.",
+      "outcome": {
+        "blocked-ask": "Not sent. Emails to your address bounced before. Ask an admin who can look up blocked addresses.",
+        "sent": "Amazon SES accepted the test. Check your inbox.",
+        "not-set-up": "Not sent. Check the key, the sender domain and the sending limits in AWS.",
+        "refused": "Not sent. Amazon SES refused this email. Check that the sender address is verified in AWS.",
+        "blocked": "Not sent. Emails to your address bounced before. Look your address up below.",
+        "not-reached": "Not sent. Amazon SES could not be reached or is busy. Try again in a minute.",
+        "unknown": "Amazon SES did not answer in time. The test may still arrive."
+      }
+    },
+    "blocked": {
+      "title": "Addresses that get no email",
+      "about": "While email goes out through Amazon SES, we stop sending to an address that bounces or marks our email as spam. We keep no list of addresses, so look one up by typing it.",
+      "address": "Email address",
+      "address-help": "Type the full address, for example name@example.com.",
+      "look-up": "Look up",
+      "looking-up": "Looking…",
+      "required": "Enter an email address.",
+      "invalid": "This doesn't look like an email address. Check it and try again.",
+      "none": "We are not stopping any email to this address.",
+      "found": "Some emails to this address are stopped",
+      "reason": {
+        "bounce": "Bounced on {at}. Order emails and marketing are stopped for 180 days from then. Codes, password links, invitations and account warnings are stopped for the first day only.",
+        "complaint": "Marked as spam on {at}. Marketing, cart reminders and review requests are stopped until you select Send again."
+      },
+      "release": "Send again",
+      "released": "We no longer stop email to this address.",
+      "confirm": {
+        "title": "Send email to {address} again?",
+        "body": "Do this when the person says the mailbox works or asks for our email. If it bounces or is marked as spam again, we stop again. Amazon may still refuse an address on its own list.",
+        "yes": "Send again",
+        "no": "Cancel"
+      }
+    },
+    "error": {
+      "invalid": "This value isn't allowed.",
+      "conflict": "Someone changed this setting. Reload the page and try again.",
+      "not-ready": "Email can't go out through Amazon SES yet. Reload the page to see what is missing.",
+      "no-address": "Your own email address is not confirmed yet, so the test has nowhere to go. Confirm it first.",
+      "limit": "You have used all your tries for this hour. Try again later.",
+      "no-block-key": "This server isn't set up to keep blocked addresses, so none is stopped. Ask a developer to set MAIL_BLOCK_HMAC_KEY_K1.",
+      "denied": "You don't have permission to do this.",
+      "acting-as": "You can't do this while acting as someone else.",
+      "csrf": "Your session expired. Reload the page.",
+      "throttled": "Too many attempts. Wait a moment and try again.",
+      "unavailable": "The service isn't available right now. Try again.",
+      "unknown": "Something went wrong. Try again."
+    }
+  },
+  "connections": {
+    "title": "Connections",
+    "permission-view": "Connections: view",
+    "load-failed": "The connections could not be loaded.",
+    "reload-failed": "This page may be out of date. Reload it to see what is saved now.",
+    "changed-by-someone": "Someone changed this first. The page now shows what is saved. Check it, then try again.",
+    "view-only": {
+      "title": "View only",
+      "body": "You can see these connections but not change them."
+    },
+    "column": {
+      "service": "Service",
+      "status": "Status",
+      "last-check": "Last check",
+      "in-use": "On or off"
+    },
+    "status": {
+      "not-set": "Not set",
+      "unreadable": "{keys, plural, one {Key} other {Keys}} can't be read",
+      "not-offered": "Not used here",
+      "not-confirmed": "Account not confirmed",
+      "not-checked": "Not checked",
+      "working": "Working",
+      "refused": "{keys, plural, one {Key} other {Keys}} refused",
+      "waiting-for-event": "Waiting for first message"
+    },
+    "from-server": "From server",
+    "in-use": {
+      "on": "On",
+      "off": "Off",
+      "always": "Always on"
+    },
+    "in-use-help": "{keys, plural, one {Saving a key} other {Saving the keys}} does not turn this on.",
+    "check": {
+      "never": "Never",
+      "no-test": "Can't be tested yet",
+      "working": "{at}. {service} answered.",
+      "refused": "{at}. {service} refused the {keys, plural, one {key} other {keys}}.",
+      "no-answer": "{at}. {service} did not answer.",
+      "not-testable": "We can't test these. The first message shows that they work."
+    },
+    "section": {
+      "key": "Key",
+      "keys": "Keys"
+    },
+    "market": "Market",
+    "ends-in": "Ends in {hint}",
+    "copy": "Copy",
+    "copy-value": "Copy {field}",
+    "copied": "Copied.",
+    "copy-failed": "Could not copy. Select the text and copy it by hand.",
+    "optional": "Leave blank for the standard one.",
+    "on-server": "Set on the server",
+    "not-secret": "Not secret.",
+    "tick-to-go-on": "Tick the box to go on.",
+    "saved-hidden": "Saved, never shown",
+    "saved": "Saved",
+    "saved-by": "{at} by {who}",
+    "someone": "An admin",
+    "saved-toast": "{keys, plural, one {Key} other {Keys}} saved.",
+    "saved-toast-account": "Key saved. Now confirm the account.",
+    "previous": "Previous {keys, plural, one {key} other {keys}}",
+    "previous-hint": "Previous key, ends in {hint}",
+    "previous-help": "Kept until {at}, then deleted.",
+    "test-connection": "Test connection",
+    "testing": "Testing…",
+    "saving": "Saving…",
+    "test": {
+      "working": "{service} answered. {keys, plural, one {The key works} other {The keys work}}.",
+      "refused": "{service} refused the {keys, plural, one {key. It is still saved. Replace it with a new one.} other {keys. They are still saved. Replace them with new ones.}}",
+      "no-answer": "{service} did not answer, so we don't know if the {keys, plural, one {key works} other {keys work}}. Try again later."
+    },
+    "test-and-save": "Test and save",
+    "save": "Save",
+    "restoring": "Restoring…",
+    "save-unchecked": "Save without a test",
+    "code-next": "Next, we ask for your two-step code.",
+    "cancel": "Cancel",
+    "show": "Show",
+    "hide": "Hide",
+    "new-tab": "(opens in a new tab)",
+    "starting": "The server is still loading {keys, plural, one {this key} other {these keys}}. Reload the page in a moment.",
+    "unreadable": "This server can't read the saved {keys, plural, one {key} other {keys}}, so {service} is not used. Enter the {keys, plural, one {key} other {keys}} again. If it happens again, ask a developer.",
+    "account": {
+      "title": "This key is not used yet",
+      "body": "First, confirm that it {own, select, yes {is for Mondapac's own model server} other {belongs to Mondapac's own account}}.",
+      "body-view": "An admin who can change connections must confirm its account first.",
+      "open": "Confirm account",
+      "dialog": "Confirm the account of this key?",
+      "unsure": "Not sure? Cancel, then remove the key.",
+      "waits": "On, but this key is not used until its account is confirmed.",
+      "which": "This is about the key that ends in {hint}.",
+      "which-plain": "This is about the saved key.",
+      "starts": "AI features are on. They can use this key as soon as you confirm.",
+      "confirm": "Confirm account",
+      "required": "Check where the key was made, then tick the box.",
+      "done": "Account confirmed.",
+      "next": "Next, we ask for your two-step code. After that, confirm that the key {own, select, yes {is for Mondapac's own model server} other {belongs to Mondapac's own account}}."
+    },
+    "webhook": {
+      "waiting": "No message from {service} has used this secret yet. Help has the address to give {service}.",
+      "first-event": "First message: {at}.",
+      "overlap": "The one before it also works until {at}."
+    },
+    "leaked": {
+      "title": "{keys, plural, one {This key was} other {These keys were}} marked as leaked",
+      "body": "{keys, plural, one {It is no longer used here. {own, select, yes {Ask the team that runs the model to cancel it.} other {Cancel it where it was made too.}} Then add a new one.} other {They are no longer used here. Cancel them where they were made too. Then add new ones.}}"
+    },
+    "replace": {
+      "open": "Replace {keys, plural, one {key} other {keys}}",
+      "title": "Replace the {service} {keys, plural, one {key} other {keys}}",
+      "body": "The {keys, plural, one {key in use works until the new one is saved} other {keys in use work until the new ones are saved}}.",
+      "waiting": "The new key replaces the saved one. This service can't be used until you confirm the account of the new key.",
+      "server": "The server's {keys, plural, one {key is used until the new one is saved. After that, only the key saved here counts.} other {keys are used until the new ones are saved. After that, only the keys saved here count.}}",
+      "account": "After that, this service can't be used until you confirm the account of the new key.",
+      "blank": "Leave blank to keep the saved one.",
+      "webhook": "If you change {field}, the old one still works for 24 hours. Change it at {service} in that time. If the old one leaked, do not replace it: remove the keys, choose “A key leaked”, then add new ones."
+    },
+    "restore": {
+      "open": "Restore",
+      "title": "Restore the previous {service} {keys, plural, one {key} other {keys}}?",
+      "body": "The key that ends in {before} replaces the key that ends in {now}.",
+      "body-removed": "The key that ends in {before} is used again.",
+      "body-plain": "The previous {keys, plural, one {key is} other {keys are}} used again.",
+      "test-first": "We test {keys, plural, one {it} other {them}} first.",
+      "account": "You may have to confirm its account again. Until you do, this service can't be used.",
+      "confirm": "Restore {keys, plural, one {key} other {keys}}",
+      "unchecked": "Restore without a test",
+      "done": "{keys, plural, one {Key} other {Keys}} restored.",
+      "done-account": "Key restored. Now confirm the account.",
+      "webhook": "For 24 hours after this, {field} in use now still {count, plural, one {works} other {work}}. If {count, plural, one {it} other {one of them}} leaked, do not restore: remove the keys, choose “A key leaked”, then add new ones."
+    },
+    "remove": {
+      "open": "Remove {keys, plural, one {key} other {keys}}",
+      "title": "Remove the {service} {keys, plural, one {key} other {keys}}?",
+      "why": "What happened?",
+      "plain": "I don't need {keys, plural, one {it} other {them}}",
+      "plain-help": "The {keys, plural, one {key} other {keys}} can be restored for 24 hours.",
+      "plain-unused": "The {keys, plural, one {key is deleted after 24 hours. It can't} other {keys are deleted after 24 hours. They can't}} be restored on this server.",
+      "plain-server": "The server's {keys, plural, one {key stays ignored until you save a key} other {keys stay ignored until you save keys}} here.",
+      "leaked": "{keys, plural, one {It leaked} other {A key leaked}}",
+      "leaked-help": "{keys, plural, one {Deletes this key and the previous one now. {own, select, yes {Ask the team that runs the model to cancel it.} other {Then cancel the key where it was made too.}}} other {Deletes all these keys and the previous ones now. Then cancel them where they were made too.}}",
+      "leaked-server": "{keys, plural, one {The panel stops using this key now. {own, select, yes {Ask the team that runs the model to cancel it, and a developer to delete it from the server.} other {Cancel it where it was made, and ask a developer to delete it from the server.}}} other {The panel stops using these keys now. Cancel them where they were made, and ask a developer to delete them from the server.}}",
+      "previous-title": "Delete the previous {service} {keys, plural, one {key} other {keys}}?",
+      "previous-body": "{keys, plural, one {Do this if the key leaked. It can't be restored after this. {own, select, yes {Ask the team that runs the model to cancel it.} other {Then cancel the key where it was made too.}}} other {Do this if one of the keys leaked. They can't be restored after this. Then cancel the keys where they were made too.}}",
+      "previous-confirm": "Delete now",
+      "confirm": "Remove {keys, plural, one {key} other {keys}}",
+      "done-remove": "{keys, plural, one {Key} other {Keys}} removed.",
+      "done-leaked": "{keys, plural, one {Key deleted. {own, select, yes {Ask the team that runs the model to cancel it.} other {Cancel it at {service} too.}}} other {Keys deleted. Cancel them at {service} too.}}",
+      "done-leaked-server": "{keys, plural, one {Key no longer used here. {own, select, yes {Ask the team that runs the model to cancel it, and a developer to delete it from the server.} other {Cancel it at {service}, and ask a developer to delete it from the server.}}} other {Keys no longer used here. Cancel them at {service}, and ask a developer to delete them from the server.}}"
+    },
+    "history": {
+      "title": "History",
+      "when": "When",
+      "who": "Who",
+      "what": "What",
+      "empty": "No changes yet.",
+      "failed": "The history could not be loaded.",
+      "retry": "Try again",
+      "action": {
+        "saved": "{keys, plural, one {Key} other {Keys}} added",
+        "replaced": "{keys, plural, one {Key} other {Keys}} replaced",
+        "restored": "Previous {keys, plural, one {key} other {keys}} restored",
+        "removed": "{keys, plural, one {Key} other {Keys}} removed",
+        "leaked": "{keys, plural, one {Key} other {Keys}} marked as leaked",
+        "confirmed": "Account confirmed"
+      }
+    },
+    "field-error": {
+      "required": "Enter the {field}.",
+      "format": "This doesn't look like a valid {field}. Check it and try again.",
+      "too-long": "This is too long for a {field}.",
+      "unchanged": "{keys, plural, one {This key is} other {These keys are}} already saved.",
+      "used-elsewhere": "Mapbox maps and Mapbox address search can't share a token. Make another one in Mapbox.",
+      "refused": "{keys, plural, one {Key refused. Nothing was saved. Check the {field}} other {Keys refused. Nothing was saved. Check all of them}} and try again.",
+      "other-account": "Enter the {field} of the new app.",
+      "same-as-key": "The {field} is the same as another key. Check that you pasted the right value.",
+      "counts-already": "This value is, or was just before, another key of this service. Paste a different {field}."
+    },
+    "error": {
+      "invalid": "This change isn't allowed. Check what you entered.",
+      "conflict": "Someone changed this first. Check what is saved now, then try again.",
+      "refused": "{service} refused {keys, plural, one {the key} other {the keys}}. Nothing was changed.",
+      "no-answer": "{service} did not answer, so we could not test {keys, plural, one {the key} other {the keys}}. Nothing was changed.",
+      "no-answer-wait": "{service} did not answer, so we could not test {keys, plural, one {the key} other {the keys}}. Nothing was changed. Try again in a few minutes.",
+      "tests-used-up": "Too many tests. Try again in {minutes, plural, one {# minute} other {# minutes}}.",
+      "nothing-to-restore": "The previous {keys, plural, one {key was} other {keys were}} already deleted.",
+      "used-elsewhere": "Mapbox maps and Mapbox address search can't share a token. Nothing was changed.",
+      "too-late": "The {keys, plural, one {key you entered was} other {keys you entered were}} not saved in time. Press the button again.",
+      "high-risk": "This server keeps test keys only. Save {keys, plural, one {this key} other {these keys}} on the live site.",
+      "no-key-store": "This server isn't set up to keep keys yet. Ask a developer to set the encryption key.",
+      "server-not-ready": "This server isn't set up for {service} yet. Ask a developer to set {settings}.",
+      "shared-by-markets": "Several markets share this key, so it can only be set on the server.",
+      "not-offered": "This server doesn't use {service}, so no key can be saved for it.",
+      "not-offered-key": "This server doesn't use {service}. There is still a key for it. Remove it.",
+      "not-offered-view": "This server doesn't use {service}. There is still a key for it. An admin who can change connections must remove it.",
+      "account-not-set": "The server does not know which {service} account is ours, so {keys, plural, one {the key} other {the keys}} can't be saved here. Ask a developer to set the account ID on the server.",
+      "denied": "You don't have permission to change connections.",
+      "acting-as": "You can't change connections while acting as someone else.",
+      "csrf": "Your session expired. Reload the page.",
+      "throttled": "Too many attempts. Wait a moment and try again.",
+      "unavailable": "The service isn't available right now. Try again.",
+      "unknown": "Something went wrong. Try again."
+    },
+    "service": {
+      "google-sign-in": {
+        "name": "Google sign-in",
+        "provider": "Google",
+        "about": "Lets buyers sign up and log in with their Google account.",
+        "without": "Without a key, buyers don't see \"Continue with Google\". They can still log in with their email.",
+        "switch": "Continue with Google",
+        "switch-page": "Buyer sign-in",
+        "on-without-key": "On, but buyers don't see it without a key.",
+        "on-without-callback": "On, but buyers don't see it until this market has a redirect address.",
+        "live": {
+          "title": "Buyers will see \"Continue with Google\" when you save",
+          "body": "It is already on. To wait, turn it off in <link>Buyer sign-in</link> first.",
+          "toast": "Key saved. Buyers will soon see \"Continue with Google\"."
+        },
+        "get-key": "Create a client at Google",
+        "cancel-key": "Delete the client secret at Google",
+        "refused": "Google refused the key. Nothing was changed. Check the Client ID and Client secret, then try again.",
+        "callback": {
+          "label": "Redirect address",
+          "help": "Add this address to the Google client, under Authorized redirect URIs.",
+          "missing": "This market has no redirect address yet, so buyers can't use Google. Ask a developer to add it."
+        },
+        "field": {
+          "client-id": {
+            "label": "Client ID",
+            "new": "New Client ID",
+            "help": "In Google Cloud, under Clients. It ends in .apps.googleusercontent.com.",
+            "placeholder": "Paste the Client ID"
+          },
+          "client-secret": {
+            "label": "Client secret",
+            "new": "New Client secret",
+            "help": "Google shows it once, when you create it.",
+            "placeholder": "Paste the Client secret"
+          }
+        }
+      },
+      "facebook-sign-in": {
+        "name": "Facebook sign-in",
+        "provider": "Facebook",
+        "about": "Lets buyers log in with their Facebook account.",
+        "without": "Without a key, buyers don't see \"Continue with Facebook\". They can still log in with their email.",
+        "switch": "Continue with Facebook",
+        "switch-page": "Buyer sign-in",
+        "on-without-key": "On, but buyers don't see it without a key.",
+        "on-without-callback": "On, but buyers don't see it until this market has a redirect address.",
+        "live": {
+          "title": "Buyers will see \"Continue with Facebook\" when you save",
+          "body": "It is already on. To wait, turn it off in <link>Buyer sign-in</link> first.",
+          "toast": "Key saved. Buyers will soon see \"Continue with Facebook\"."
+        },
+        "get-key": "Open your app at Meta",
+        "cancel-key": "Reset the App secret at Meta",
+        "refused": "Facebook refused the key. Nothing was changed. Check the App ID and App secret, then try again.",
+        "pinned": {
+          "replaced": {
+            "warning": "This is a different Facebook app. Buyers who connected Facebook with the old app can't log in with Facebook any more, and can't connect it again. They can still log in with their email.",
+            "confirm": "I understand. Use this Facebook app."
+          },
+          "restored": {
+            "warning": "The previous key is for a different Facebook app. Buyers who connected Facebook with the app in use now can't log in with Facebook any more, and can't connect it again. They can still log in with their email.",
+            "confirm": "I understand. Use this Facebook app."
+          },
+          "unknown": {
+            "warning": "Use the same App ID as before. With a different one, buyers who connected Facebook before can't log in with Facebook any more, and can't connect it again. They can still log in with their email.",
+            "confirm": "I checked the App ID."
+          }
+        },
+        "callback": {
+          "label": "Redirect address",
+          "help": "Add this address to the Facebook app, under Valid OAuth Redirect URIs.",
+          "missing": "This market has no redirect address yet, so buyers can't use Facebook. Ask a developer to add it."
+        },
+        "field": {
+          "app-id": {
+            "label": "App ID",
+            "new": "New App ID",
+            "help": "The number at the top of the app's page at Meta.",
+            "placeholder": "Paste the App ID"
+          },
+          "app-secret": {
+            "label": "App secret",
+            "new": "New App secret",
+            "help": "In the app's settings at Meta, under Basic.",
+            "placeholder": "Paste the App secret"
+          }
+        }
+      },
+      "abn-lookup": {
+        "name": "ABN Lookup",
+        "about": "Checks a seller's ABN and business name in the Australian Business Register.",
+        "without": "Without a key, reviewers check each ABN by hand.",
+        "switch": "Check ABNs automatically",
+        "switch-page": "Seller sign-up",
+        "on-without-key": "On, but nothing is checked until you add a key. Checks start when it is saved.",
+        "get-key": "Get a GUID from ABN Lookup",
+        "cancel-key": "Cancel the key at ABN Lookup",
+        "field": {
+          "guid": {
+            "label": "Authentication GUID",
+            "new": "New Authentication GUID",
+            "help": "You get it by email after you register with ABN Lookup.",
+            "placeholder": "Paste the GUID"
+          }
+        }
+      },
+      "mapbox-maps": {
+        "name": "Mapbox maps",
+        "provider": "Mapbox",
+        "about": "Draws the streets under two maps: Deliver to on the buyer site, and Seller map in this panel.",
+        "without": "Without tokens, both maps are drawn without streets.",
+        "not-set": "No token is saved here yet. If the server has its own tokens, the maps use those. If not, they are drawn without streets.",
+        "refused": "Mapbox refused at least one of the two tokens. Nothing was changed.",
+        "get-key": "Get the tokens from Mapbox",
+        "cancel-key": "Delete the token at Mapbox",
+        "field": {
+          "site-token": {
+            "label": "Buyer site token",
+            "new": "New buyer site token",
+            "help": "A public token. It starts with pk. In Mapbox, limit it to the address of the buyer site.",
+            "placeholder": "pk."
+          },
+          "panel-token": {
+            "label": "Admin panel token",
+            "new": "New admin panel token",
+            "help": "A public token. It starts with pk. In Mapbox, limit it to the address of this panel. It can be the same token if that one allows both addresses.",
+            "placeholder": "pk."
+          },
+          "site-style": {
+            "label": "Buyer site style",
+            "new": "New buyer site style",
+            "help": "The look of the map. Leave blank for the standard one, Mapbox Streets.",
+            "placeholder": "mapbox://styles/"
+          },
+          "panel-light-style": {
+            "label": "Admin panel style, light",
+            "new": "New admin panel style, light",
+            "help": "Leave blank for the standard one, Mapbox Light.",
+            "placeholder": "mapbox://styles/"
+          },
+          "panel-dark-style": {
+            "label": "Admin panel style, dark",
+            "new": "New admin panel style, dark",
+            "help": "Leave blank for the standard one, Mapbox Dark.",
+            "placeholder": "mapbox://styles/"
+          }
+        }
+      },
+      "mapbox-search": {
+        "name": "Mapbox address search",
+        "provider": "Mapbox",
+        "about": "Finds the address while a buyer or a seller types it.",
+        "without": "Without a token, buyers can't search or move the pin under Deliver to, and its map has no streets. In address forms, buyers and sellers type the whole address.",
+        "get-key": "Get the token from Mapbox",
+        "cancel-key": "Delete the token at Mapbox",
+        "field": {
+          "token": {
+            "label": "Search token",
+            "new": "New search token",
+            "help": "It starts with pk. or sk. Make a token for the search alone, without URL restrictions. Don't use the token of a map.",
+            "placeholder": "Paste the token"
+          }
+        }
+      },
+      "claude-bedrock": {
+        "name": "Claude on Amazon Bedrock",
+        "provider": "Amazon Bedrock",
+        "about": "Lets AI features use Claude on Amazon's servers in Sydney.",
+        "without": "Without a key, AI features can't use Claude in Sydney.",
+        "switch": "AI features",
+        "switch-page": "AI Gateway",
+        "on-without-key": "On, but AI features can't use this until you add a key and confirm its account.",
+        "get-key": "Open Amazon Bedrock",
+        "cancel-key": "Cancel the key at Amazon Bedrock",
+        "account": "This key was made in Mondapac's own AWS account.",
+        "account-why": "If the key is from another account, Amazon could keep what customers write.",
+        "field": {
+          "api-key": {
+            "label": "Bedrock API key",
+            "new": "New Bedrock API key",
+            "help": "It is made in Mondapac's AWS account.",
+            "placeholder": "Paste the key"
+          }
+        }
+      },
+      "claude-anthropic": {
+        "name": "Claude at Anthropic",
+        "provider": "Anthropic",
+        "about": "Lets this test server use Claude at Anthropic. For invented text only, never what customers write.",
+        "without": "Without a key, this test server can't use Claude at Anthropic. It is for invented text only, never what customers write.",
+        "switch": "AI features",
+        "switch-page": "AI Gateway",
+        "on-without-key": "On, but AI features can't use this until you add a key and confirm its account.",
+        "get-key": "Open the Claude Console",
+        "cancel-key": "Cancel the key in the Claude Console",
+        "account": "This key was made in Mondapac's own Anthropic account.",
+        "account-why": "If the key is from another account, someone else pays for it and can see how we use it.",
+        "field": {
+          "api-key": {
+            "label": "Anthropic API key",
+            "new": "New Anthropic API key",
+            "help": "It is made in Mondapac's Anthropic account.",
+            "placeholder": "Paste the key"
+          }
+        }
+      },
+      "mondapac-intelligence": {
+        "name": "Mondapac Intelligence",
+        "about": "Lets AI features use Mondapac's own model.",
+        "without": "Without a key, AI features can't use Mondapac's own model.",
+        "switch": "AI features",
+        "switch-page": "AI Gateway",
+        "on-without-key": "On, but AI features can't use this until you add a key and confirm its account.",
+        "account": "This key was made for Mondapac's own model server.",
+        "account-why": "If the key is for another server, what customers write could leave Mondapac.",
+        "field": {
+          "api-key": {
+            "label": "Model server key",
+            "new": "New model server key",
+            "help": "You get it from the team that runs the model.",
+            "placeholder": "Paste the key"
+          }
+        }
+      },
+      "stripe": {
+        "name": "Stripe",
+        "about": "Takes card payments, refunds them and pays sellers. Test mode only: no real money moves.",
+        "without": "Without its keys, buyers can't pay by card, and refunds and payouts wait.",
+        "get-key": "Get the keys from Stripe",
+        "cancel-key": "Cancel the keys at Stripe",
+        "refused-why": "All three must be from Mondapac's own Stripe account, in test mode. The payment method configuration must also be turned on in Stripe.",
+        "field": {
+          "secret-key": {
+            "label": "Secret key",
+            "new": "New secret key",
+            "help": "In Stripe, open Developers, then API keys. It starts with sk_test_. Live keys are not accepted yet.",
+            "placeholder": "Paste the secret key"
+          },
+          "publishable-key": {
+            "label": "Publishable key",
+            "new": "New publishable key",
+            "help": "On the same page. It starts with pk_test_. It is not a secret: every buyer's browser gets it. We can't test it, so make one test payment after you save.",
+            "placeholder": "Paste the publishable key"
+          },
+          "payment-method-configuration": {
+            "label": "Payment method configuration",
+            "new": "New payment method configuration",
+            "help": "In Stripe, open Settings, then Payment methods. It starts with pmc_. Choose the one that allows only cards, Apple Pay and Google Pay.",
+            "placeholder": "Paste the configuration ID"
+          }
+        }
+      },
+      "stripe-webhooks": {
+        "name": "Stripe webhooks",
+        "provider": "Stripe",
+        "about": "Checks that messages about payments and sellers' accounts really come from Stripe.",
+        "without": "Without its keys, we refuse every message from Stripe, so payments are not confirmed. Stripe sends each message again only for a limited time, so add the keys soon.",
+        "get-key": "Get the secrets from Stripe",
+        "cancel-key": "Cancel the secrets at Stripe",
+        "field": {
+          "platform-secret": {
+            "label": "Payments signing secret",
+            "new": "New payments signing secret",
+            "help": "In Stripe, open Developers, then Webhooks, then the endpoint for your own account. The secret starts with whsec_. No endpoint yet? Help has the address for it.",
+            "placeholder": "Paste the signing secret",
+            "inline": "the payments signing secret"
+          },
+          "connect-secret": {
+            "label": "Seller accounts signing secret",
+            "new": "New seller accounts signing secret",
+            "help": "On the same page, open the endpoint for connected accounts. It has a different secret, which also starts with whsec_.",
+            "placeholder": "Paste the signing secret",
+            "inline": "the seller accounts signing secret"
+          }
+        }
+      },
+      "mondapac-drive": {
+        "name": "Mondapac Drive",
+        "about": "Books drivers of Mondapac Drive and follows their deliveries.",
+        "without": "Without its keys, no order goes to Mondapac Drive, and deliveries on their way are no longer updated.",
+        "switch": "Mondapac Drive deliveries",
+        "switch-page": "Delivery fleets",
+        "on-without-key": "On, but no order goes to Mondapac Drive until you add its keys. Bookings start when they are saved.",
+        "field": {
+          "api-key": {
+            "label": "API key",
+            "new": "New API key",
+            "help": "The key of our merchant account in Mondapac Drive.",
+            "placeholder": "Paste the API key"
+          },
+          "webhook-secret": {
+            "label": "Webhook secret",
+            "new": "New webhook secret",
+            "help": "Mondapac Drive signs its delivery updates with it.",
+            "placeholder": "Paste the webhook secret",
+            "inline": "the webhook secret"
+          }
+        },
+        "switch-help": "Saving the keys does not turn this on. A developer turns a courier on.",
+        "high-risk": "You can't save the {service} {keys, plural, one {key} other {keys}} from this page on this trial installation, because {keys, plural, one {it} other {they}} can book real deliveries. Ask a developer to set {keys, plural, one {it} other {them}} on the server."
+      },
+      "uber-direct": {
+        "name": "Uber Direct",
+        "about": "Books Uber couriers and follows their deliveries.",
+        "without": "Without its keys, no order goes to Uber Direct, and deliveries on their way are no longer updated.",
+        "switch": "Uber Direct deliveries",
+        "switch-page": "Delivery fleets",
+        "on-without-key": "On, but no order goes to Uber Direct until you add its keys. Bookings start when they are saved.",
+        "get-key": "Get the keys from Uber Direct",
+        "cancel-key": "Cancel the keys at Uber Direct",
+        "field": {
+          "customer-id": {
+            "label": "Customer ID",
+            "new": "New customer ID",
+            "help": "In Uber Direct, open Management, then Developer.",
+            "placeholder": "Paste the customer ID"
+          },
+          "client-id": {
+            "label": "Client ID",
+            "new": "New client ID",
+            "help": "On the same page as the customer ID.",
+            "placeholder": "Paste the client ID"
+          },
+          "client-secret": {
+            "label": "Client secret",
+            "new": "New client secret",
+            "help": "On the same page as the client ID.",
+            "placeholder": "Paste the client secret"
+          },
+          "webhook-secret": {
+            "label": "Webhook signing key",
+            "new": "New webhook signing key",
+            "help": "Uber shows it when you add a webhook. Uber signs its delivery updates with it.",
+            "placeholder": "Paste the signing key",
+            "inline": "the webhook signing key"
+          }
+        },
+        "switch-help": "Saving the keys does not turn this on. A developer turns a courier on.",
+        "high-risk": "You can't save the {service} {keys, plural, one {key} other {keys}} from this page on this trial installation, because {keys, plural, one {it} other {they}} can book real deliveries. Ask a developer to set {keys, plural, one {it} other {them}} on the server."
+      },
+      "zoom2u": {
+        "name": "Zoom2u",
+        "about": "Books Zoom2u couriers and follows their deliveries.",
+        "without": "Without its key, no order goes to Zoom2u, and deliveries on their way are no longer updated.",
+        "switch": "Zoom2u deliveries",
+        "switch-page": "Delivery fleets",
+        "on-without-key": "On, but no order goes to Zoom2u until you add its key. Bookings start when it is saved.",
+        "get-key": "Get the key from Zoom2u",
+        "cancel-key": "Cancel the key at Zoom2u",
+        "field": {
+          "api-key": {
+            "label": "API key",
+            "new": "New API key",
+            "help": "Zoom2u gives it with your business account. Until your Zoom2u account is live, bookings are only tests.",
+            "placeholder": "Paste the API key"
+          }
+        },
+        "switch-help": "Saving the key does not turn this on. A developer turns a courier on.",
+        "high-risk": "You can't save the {service} {keys, plural, one {key} other {keys}} from this page on this trial installation, because {keys, plural, one {it} other {they}} can book real deliveries. Ask a developer to set {keys, plural, one {it} other {them}} on the server."
+      },
+      "doordash-drive": {
+        "name": "DoorDash Drive",
+        "about": "Books DoorDash couriers and follows their deliveries.",
+        "without": "Without its keys, no order goes to DoorDash Drive, and deliveries on their way are no longer updated.",
+        "switch": "DoorDash Drive deliveries",
+        "switch-page": "Delivery fleets",
+        "on-without-key": "On, but no order goes to DoorDash Drive until you add its keys. Bookings start when they are saved.",
+        "get-key": "Get the keys from DoorDash",
+        "cancel-key": "Cancel the keys at DoorDash",
+        "field": {
+          "developer-id": {
+            "label": "Developer ID",
+            "new": "New developer ID",
+            "help": "In the DoorDash Developer Portal, under Credentials.",
+            "placeholder": "Paste the developer ID"
+          },
+          "key-id": {
+            "label": "Key ID",
+            "new": "New key ID",
+            "help": "Shown under Credentials for the access key you create.",
+            "placeholder": "Paste the key ID"
+          },
+          "signing-secret": {
+            "label": "Signing secret",
+            "new": "New signing secret",
+            "help": "DoorDash shows it once, when you create the access key.",
+            "placeholder": "Paste the signing secret"
+          }
+        },
+        "switch-help": "Saving the keys does not turn this on. A developer turns a courier on.",
+        "high-risk": "You can't save the {service} {keys, plural, one {key} other {keys}} from this page on this trial installation, because {keys, plural, one {it} other {they}} can book real deliveries. Ask a developer to set {keys, plural, one {it} other {them}} on the server."
+      },
+      "auspost": {
+        "name": "Australia Post",
+        "about": "Books parcels with Australia Post and follows them.",
+        "without": "Without its keys, no order goes to Australia Post, and deliveries on their way are no longer updated.",
+        "switch": "Australia Post deliveries",
+        "switch-page": "Delivery fleets",
+        "on-without-key": "On, but no order goes to Australia Post until you add its keys. Bookings start when they are saved.",
+        "get-key": "Get the keys from Australia Post",
+        "cancel-key": "Cancel the keys at Australia Post",
+        "field": {
+          "api-key": {
+            "label": "API key",
+            "new": "New API key",
+            "help": "Australia Post sends it after you register for its shipping API.",
+            "placeholder": "Paste the API key"
+          },
+          "api-password": {
+            "label": "API password",
+            "new": "New API password",
+            "help": "It comes with the API key.",
+            "placeholder": "Paste the API password"
+          },
+          "account-number": {
+            "label": "Account number",
+            "new": "New account number",
+            "help": "The number of our business account with Australia Post.",
+            "placeholder": "Paste the account number"
+          }
+        },
+        "switch-help": "Saving the keys does not turn this on. A developer turns a courier on.",
+        "high-risk": "You can't save the {service} {keys, plural, one {key} other {keys}} from this page on this trial installation, because {keys, plural, one {it} other {they}} can book real deliveries. Ask a developer to set {keys, plural, one {it} other {them}} on the server."
+      },
+      "amazon-ses": {
+        "name": "Amazon SES",
+        "about": "Sends the site's email from Amazon's servers in Sydney.",
+        "without": "Without a key, no email can go out through Amazon SES. If that is switched on, sign-in codes, password links and order emails stop.",
+        "switch": "Send email through Amazon SES",
+        "switch-page": "Email sending",
+        "on-without-key": "On, but no email goes out until you add a key.",
+        "get-key": "Create an access key in AWS",
+        "cancel-key": "Delete the access key in AWS",
+        "refused": "Amazon SES refused the {keys, plural, one {key} other {keys}}. Nothing was changed. Check both values and try again.",
+        "provider": "AWS",
+        "server-settings": "MAIL_SES_EVENTS_TOPIC_ARN, MAIL_SES_CONFIGURATION_SET and MAIL_BLOCK_HMAC_KEY_K1",
+        "field": {
+          "access-key-id": {
+            "label": "Access key ID",
+            "new": "New access key ID",
+            "help": "Use a key of an AWS user that can only send email.",
+            "placeholder": "AKIA…"
+          },
+          "secret-access-key": {
+            "label": "Secret access key",
+            "new": "New secret access key",
+            "help": "AWS shows it once, when you create the key.",
+            "placeholder": "Paste the secret"
+          }
+        }
+      }
+    }
+  },
   "limits": {
     "loading": "Loading the limits",
     "load-failed": "The limits and times could not be loaded.",
@@ -46292,6 +47382,7 @@
     "moved-title": "This changed meanwhile",
     "moved-body": "Another admin changed it, or the change has started. Nothing you typed here was saved. The table shows how it is now.",
     "starting-value": "Starting value",
+    "group-other": "Other",
     "none": "None",
     "next": "{amount} from <when></when>",
     "needs-approval": "Needs a second admin",
@@ -46380,13 +47471,14 @@
     },
     "error": {
       "invalid": "The change was refused. Check the value and the reason, then try again.",
+      "order": "The lowest value must stay below the highest value, also after a change that waits. Nothing was saved.",
       "changed": "Another admin changed this meanwhile. Nothing was saved. Load again to see it.",
       "started": "This change has started, or starts within a minute, so it cannot be cancelled. Make a new change instead.",
       "reload-failed": "The latest values could not be loaded. Nothing was saved. Try to load them again.",
       "approver-unknown": "Who may approve this could not be checked just now, so it cannot be approved yet. Try again shortly.",
       "second-admin-required": "You asked for this change, so another Platform Administrator has to approve it.",
       "second-admin-waiting": "A second admin is needed. You or the admin who asked do not count yet: a Platform Administrator counts 3 days after getting the role, and needs two-step codes switched on.",
-      "second-admin-missing": "This change needs a second admin, and fewer than two Platform Administrators count. An admin counts 3 days after getting the role, and needs two-step codes switched on.",
+      "second-admin-missing": "No second Platform Administrator can approve this yet. An admin can approve 3 days after getting the role, with two-step codes switched on.",
       "unavailable": "This is not available right now. Nothing was saved. Try again shortly.",
       "denied": "Your role cannot do this.",
       "throttled": "Too many attempts. Wait a moment and try again.",

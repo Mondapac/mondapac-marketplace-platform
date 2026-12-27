@@ -1,5 +1,6 @@
 // The Seller sign-up settings of the Market (apps/api settings module; seller sign-up journey PRs 0.4
-// and 2.4a): the switch, and within how many business days an application is answered. The panel shows what the API answers; it decides nothing.
+// and 2.4a; Connections PR 2): the switch, within how many business days an application is answered, and
+// whether the business register is asked by itself. The panel shows what the API answers; it decides nothing.
 
 export const SELLER_SIGN_UP_VIEW_PERMISSION = 'settings.seller-sign-up.view';
 /** Protected: every change asks for a fresh two-step code. */
@@ -8,6 +9,8 @@ export const SELLER_SIGN_UP_PATH = 'settings/admin/seller-sign-up';
 export const SELLER_SIGN_UP_HREF = '/settings/seller-sign-up';
 export const SELLER_SIGN_UP_CODE = 'seller-sign-up';
 export const ANSWER_DAYS_CODE = 'seller-application-answer-days';
+/** Whether the platform asks the business register about each seller's number by itself. */
+export const REGISTER_CODE = 'seller-register-lookup';
 export const ANSWER_DAYS_BOUNDS = { min: 1, max: 10 } as const;
 
 export interface SellerSignUpAnswer {
@@ -16,6 +19,8 @@ export interface SellerSignUpAnswer {
   readonly version: number;
   /** Null when an older API does not name it: the page then leaves it out. */
   readonly answerDays: { readonly value: string; readonly version: number } | null;
+  /** Null in a Market with no business register to ask, or when an older API does not name it. */
+  readonly register: { readonly on: boolean; readonly version: number } | null;
   /** Whether a change is reviewed in this Market (Admin Inbox > System requests). */
   readonly reviewed: boolean;
 }
@@ -54,12 +59,17 @@ export function sellerSignUpAnswerOf(
   };
   const sign = rowOf(SELLER_SIGN_UP_CODE);
   const days = rowOf(ANSWER_DAYS_CODE);
+  const register = rowOf(REGISTER_CODE);
   if (sign === null ? before === null : sign.value !== 'on' && sign.value !== 'off') return null;
   return {
     open: sign === null ? before!.open : sign.value === 'on',
     version: sign?.version ?? before!.version,
     answerDays:
       days === null ? (before?.answerDays ?? null) : { value: days.value, version: days.version },
+    register:
+      register === null
+        ? (before?.register ?? null)
+        : { on: register.value === 'on', version: register.version },
     reviewed: sign?.reviewed ?? before!.reviewed,
   };
 }

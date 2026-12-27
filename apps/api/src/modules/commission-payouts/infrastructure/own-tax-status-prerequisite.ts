@@ -8,14 +8,15 @@ import type { PayoutPrerequisites } from '../application/ports/payout-gateways';
  * provider's test mode do not ask and go on. Whatever checks `others` makes stay as they are.
  */
 export class OwnTaxStatusPrerequisite implements PayoutPrerequisites {
+  /** `providerLive` is asked at each run: the key can change while the process runs. */
   constructor(
-    private readonly providerLive: boolean,
+    private readonly providerLive: () => boolean,
     private readonly tax: OwnTaxStatusFacade,
     private readonly others: PayoutPrerequisites,
   ) {}
 
   async check(context: CallContext, sellerId: Id<'Seller'>) {
-    if (this.providerLive) {
+    if (this.providerLive()) {
       const status = await this.tax.ownTaxStatus(context);
       if (!status.ok || status.value === 'unknown') return 'unavailable' as const;
     }

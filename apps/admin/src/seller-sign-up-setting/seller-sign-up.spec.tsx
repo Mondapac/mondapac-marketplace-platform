@@ -71,6 +71,7 @@ describe('sellerSignUpAnswerOf', () => {
       open: true,
       version: 2,
       answerDays: null,
+      register: null,
       reviewed: false,
     });
     for (const bad of [null, {}, { settings: [] }, body('yes', 1)]) {
@@ -84,6 +85,7 @@ describe('sellerSignUpAnswerOf', () => {
       open: true,
       version: 2,
       answerDays: { value: '5', version: 1 },
+      register: null,
       reviewed: false,
     });
     expect(sellerSignUpAnswerOf(body('off', 3), before)).toMatchObject({
@@ -234,5 +236,64 @@ describe('Business days to answer an application', () => {
     }
     expect(screen.getAllByText(/Enter a whole number from 1 to 10\./).length).toBeGreaterThan(0);
     expect(guarded).not.toHaveBeenCalled();
+  });
+
+  describe('checking ABNs automatically', () => {
+    const registerRow = (value: string, version: number) => ({
+      code: 'seller-register-lookup',
+      value,
+      version,
+      updatedAt: null,
+      review: { reviewed: false, risk: 'standard' },
+    });
+    const withRegister = (value: string, version: number) => ({
+      settings: [...withDays('on', 3, '2', 1).settings, registerRow(value, version)],
+    });
+    const mountRegister = (registerKeySet: boolean | null) =>
+      render(
+        <NextIntlClientProvider locale="en-AU" messages={messages}>
+          <SellerSignUpPanel
+            initial={sellerSignUpAnswerOf(withRegister('off', 0))!}
+            registerKeySet={registerKeySet}
+            canManage
+            csrfToken="csrf"
+          />
+        </NextIntlClientProvider>,
+      );
+    const register = () => screen.getByRole('switch', { name: 'Check ABNs automatically' });
+
+    it('is switched on by itself, with the version seen', async () => {
+      guarded.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        body: { settings: [registerRow('on', 1)] },
+      });
+      call.mockResolvedValueOnce({ ok: true, status: 200, body: withRegister('on', 1) } as never);
+      mountRegister(true);
+      expect(register().getAttribute('aria-checked')).toBe('false');
+      expect(screen.queryByText(/key is not set/)).toBeNull();
+      fireEvent.click(register());
+      save();
+      await waitFor(() => expect(guarded).toHaveBeenCalled());
+      expect(guarded.mock.calls[0]![2]).toEqual({
+        changes: [{ code: 'seller-register-lookup', value: 'on', expectedVersion: 0 }],
+      });
+      await waitFor(() => expect(register().getAttribute('aria-checked')).toBe('true'));
+    });
+
+    it('says when the key is missing, and nothing when this admin may not see that', () => {
+      mountRegister(false);
+      expect(
+        screen.getByRole('link', { name: 'Open ABN Lookup connection' }).getAttribute('href'),
+      ).toBe('/settings/connections/abn-lookup');
+      cleanup();
+      mountRegister(null);
+      expect(screen.queryByText(/key is not set/)).toBeNull();
+    });
+
+    it('is not on the page of a Market without a register', () => {
+      mountDays();
+      expect(screen.queryByRole('switch', { name: 'Check ABNs automatically' })).toBeNull();
+    });
   });
 });

@@ -2582,6 +2582,48 @@ describe('loadMarketConfigs', () => {
         expect(() => loadMarketConfigs([directory], [QQ])).toThrow(/adviserLetterRetentionDays/);
       });
 
+      describe('and discounts', () => {
+        const promotions = {
+          lineDiscountCapBps: 8000,
+          sellerMaxDiscountBps: 7000,
+          platformBudgetStepUpMinor: 200000,
+          freeShippingThresholdMinor: 5000,
+          newSellerDays: 30,
+          priorApprovalDiscountBps: 5000,
+          wasPrice: { windowDays: 90, minDaysAtPrice: 28 },
+          maxActivePromotionsPerSeller: 50,
+        };
+        const load = (lineDiscountCapBps: number, rateBps: number, pricesIncludeTax = true) =>
+          loadMarketConfigs(
+            [
+              directoryWith({
+                'QQ.json': {
+                  ...VALID,
+                  pricesIncludeTax,
+                  catalog: VALID_CATALOG,
+                  tax: { defaultRateBps: 0, categoryRatesBps: { standard: rateBps } },
+                  promotions: { ...promotions, lineDiscountCapBps },
+                },
+              }),
+            ],
+            [QQ],
+          );
+
+        it('rejects a cap that leaves less than the tax inside a price', () => {
+          // 25 % holds 1/5 of a price: 80 % off leaves exactly that.
+          expect(() => load(8000, 2500)).not.toThrow();
+          expect(() => load(8000, 2501)).toThrow(/lineDiscountCapBps leaves less/);
+          expect(() => load(8001, 2500)).toThrow(/lineDiscountCapBps leaves less/);
+          // The highest cap any Market may have, at the last rate that fits and the first that does not.
+          expect(() => load(9000, 1111)).not.toThrow();
+          expect(() => load(9000, 1112)).toThrow(/lineDiscountCapBps leaves less/);
+        });
+
+        it('has no such limit where the tax is on top', () => {
+          expect(() => load(9000, 5000, false)).not.toThrow();
+        });
+      });
+
       it('rejects rates of a Market without a catalog section', () => {
         expect(() => loadMarketConfigs([withRates({ standard: 0 }, {})], [QQ])).toThrow(
           /names standard, which is not/,
@@ -2770,6 +2812,7 @@ describe('MarketRegistry', () => {
 
 describe('the shipping section (the real-time carrier, SHP-02/03)', () => {
   const CARRIER = {
+    enabled: true,
     carrier: 'mondapac-drive',
     displayName: 'Mondapac Drive',
     baseUrl: 'https://drive-api.qq.test',
@@ -2805,6 +2848,7 @@ describe('the shipping section (the real-time carrier, SHP-02/03)', () => {
     ['a base URL with a query', { baseUrl: 'https://drive.qq.test/api?x=1' }],
     ['a plain http base URL', { baseUrl: 'http://drive.qq.test' }],
     ['another carrier', { carrier: 'other-courier' }],
+    ['no switch', { enabled: undefined }],
     ['quote bounds the wrong way round', { quoteBounds: { minMinor: 900, maxMinor: 100 } }],
     ['a free quote bound', { quoteBounds: { minMinor: 0, maxMinor: 100 } }],
     ['no quote bounds', { quoteBounds: undefined }],

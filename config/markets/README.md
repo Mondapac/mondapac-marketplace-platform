@@ -122,7 +122,7 @@ while the assistant is off.
   without it answers `access.unavailable` to re-apply and reports `reapplyLimitReached` as
   null). Slice 10 adds the optional `customRoleLimits` (`{ "seller": 1 to 200, "platform": 1 to 500 }`, both
   required when present; 20 and 50 for AU: the custom roles a seller, and the Market's platform
-  scope, may hold; a Market without it answers `access.unavailable` to creating a role). Slice 12 adds two optional keys for the Seller Owner's confirmation of a second-factor reset an admin started: `links.lifetimeMinutes.confirm-second-factor-reset` (1 to 1440; 1440 for AU, identity design 3.7, HF15) and the `confirm-second-factor-reset` page in `links.targets.seller`; a Market without either answers `access.unavailable` to starting such a reset. Slice 11 adds the optional `sellerMemberLimit` (integer 2 to 500; 25 for AU: the active members and pending Staff invitations of one seller together; a Market without it answers `access.unavailable` to inviting Staff). Social sign-in adds the optional `socialSignIn.google.redirectUri` (an https page URL, http only for loopback: the identity callback `.../identity/customer/social/google/callback` as the browser reaches it, registered with Google exactly); Google sign-in is on for a Market only with it and the server's `GOOGLE_SIGN_IN_CLIENT_ID` and `GOOGLE_SIGN_IN_CLIENT_SECRET` (AU: `https://www.mondapac.com.au/api/identity/customer/social/google/callback`, john 4 Dec 2026; still off until the server holds the two Google values; mondapac.com.au must redirect permanently to www, and the www host must be listed in the storefront's `STOREFRONT_HOSTS`). `socialSignIn.facebook.redirectUri` is the same for Facebook (`.../social/facebook/callback`, a "Valid OAuth Redirect URI" of the Facebook app exactly), with the server's `FACEBOOK_SIGN_IN_APP_ID` and `FACEBOOK_SIGN_IN_APP_SECRET`; its admin switch (Settings > Buyer sign-in) is off by default. `socialSignIn.google.oneTap` (optional, true or false; missing is false, and false for AU) switches Google One Tap for guests on, on top of everything Google sign-in needs. Later identity slices add their values here.
+  scope, may hold; a Market without it answers `access.unavailable` to creating a role). Slice 12 adds two optional keys for the Seller Owner's confirmation of a second-factor reset an admin started: `links.lifetimeMinutes.confirm-second-factor-reset` (1 to 1440; 1440 for AU, identity design 3.7, HF15) and the `confirm-second-factor-reset` page in `links.targets.seller`; a Market without either answers `access.unavailable` to starting such a reset. Slice 11 adds the optional `sellerMemberLimit` (integer 2 to 500; 25 for AU: the active members and pending Staff invitations of one seller together; a Market without it answers `access.unavailable` to inviting Staff). Social sign-in adds the optional `socialSignIn.google.redirectUri` (an https page URL, http only for loopback: the identity callback `.../identity/customer/social/google/callback` as the browser reaches it, registered with Google exactly); Google sign-in is on for a Market only with it and a client: the one saved in the admin panel (Settings > Connections) or else the server's `GOOGLE_SIGN_IN_CLIENT_ID` and `GOOGLE_SIGN_IN_CLIENT_SECRET` (AU: `https://www.mondapac.com.au/api/identity/customer/social/google/callback`, john 4 Dec 2026; still off until one of the two holds the Google values; mondapac.com.au must redirect permanently to www, and the www host must be listed in the storefront's `STOREFRONT_HOSTS`). `socialSignIn.facebook.redirectUri` is the same for Facebook (`.../social/facebook/callback`, a "Valid OAuth Redirect URI" of the Facebook app exactly), with the app saved in Connections or the server's `FACEBOOK_SIGN_IN_APP_ID` and `FACEBOOK_SIGN_IN_APP_SECRET`; its admin switch (Settings > Buyer sign-in) is off by default. `socialSignIn.google.oneTap` (optional, true or false; missing is false, and false for AU) switches Google One Tap for guests on, on top of everything Google sign-in needs. Later identity slices add their values here.
 - `allowedOrigins`: one list per route population, `{ "admin": [...], "seller": [...],
 "customer": [...] }`, all three keys required (identity design 6.4, HF14; ADR-0034 decision
   3). Each list holds at most 20 exact browser origins (`scheme://host[:port]`, no path, none
@@ -178,11 +178,15 @@ but cannot take seller addresses. It starts with what slices 1 and 2 need; later
 
 - `minimumOrderMax` (required; sellers design 18): the largest minimum order a seller may set, a whole
   number of minor units of the Market's `defaultCurrency` (AU 100000 = AUD 1,000.00). The use case
-  checks it; a seller's minimum is also > 0.
+  checks it; a seller's minimum is also > 0. This is the starting value: an admin changes it in the panel
+  (Settings, Delivery rules), and from the first change on the file is not read for it.
 - `taxEvidenceRetentionDays` (optional; ADR-0073 decision 10.4): how long the evidence files of a
   seller's tax registration are kept after the period they prove has ended, 1827 to 7305 days (AU 1827,
   five years). Left out, they are kept for good. **A starting value only** (ADR-0076), like `tax.invoice.limitsMinor`
   and `tax.yearStartMonth`: once an admin changed the rule on Settings > Rules, this line is not read.
+- `tax.platformDiscountEffect` (ADR-0073, addendum of 2026-12-26): `does-not-reduce` or `reduces`, whether a discount that
+  Mondapac pays lowers the seller's taxable amount. Also a starting value only, of the rule `platform-discount-tax`.
+  Left out, and with no rule set by an admin, checkout refuses an order with such a discount.
 - `tax.sellerRegistrationWarning` (optional; ADR-0073 decision 6, tax section PR 4.2): when a seller who is not registered
   for tax is told that its sales come near the limit to register: `thresholdMinor` (sales in 12 months without tax, minor
   units), `warnFromPercent` (50 to 100), `refunds` (`not-subtracted` or `subtracted`) and `projectionDays` (30 to 365, the
@@ -253,10 +257,11 @@ but cannot take seller addresses. It starts with what slices 1 and 2 need; later
   another (enforced by `sellers`, not by this schema).
 - `registerLookup` (required; sellers slice 4a): the business register the Market checks a seller
   against. `adapter` is the lower-case code of a file in `sellers/infrastructure/register-lookups/`
-  (`none` for a Market with no register, which is the launch state of AU until the access key has
-  arrived and a real answer was checked; `abr`, the Australian Business Register, which is as `none`
-  while the stack has no `ABR_LOOKUP_GUID` for the Market; `fake` only where a development or test
-  start is explicit). `sellers` refuses an adapter it does not have at start-up (Hassan L3), the
+  (`none` for a Market with no register; `abr`, the Australian Business Register, for AU, which is as
+  `none` while the Market has no key in Settings > Connections nor in `ABR_LOOKUP_GUID`; `fake` only
+  where a development or test start is explicit). `enabled` (optional, missing means `false`) is only
+  the start value of the switch "Check ABNs automatically" in Settings > Seller sign-up: once an admin
+  has saved it, the panel's value counts. AU has no `enabled`, so it is off until an admin turns it on. `sellers` refuses an adapter it does not have at start-up (Hassan L3), the
   schema cannot. `manualLinkTemplate` is the register's public search page: https, no credentials, `{identifier}` exactly once and never in
   the host. `maxResultAgeDays` (1 to 365), `perAccountLimit` (new identifier values per account per
   24 h), `perOriginLimit` (lookups per client address per 24 h) and `marketDailyBudget` (lookups
@@ -484,9 +489,10 @@ is required; no value has a default. The review checks and reasons are table-sha
 ## `shipping` section (optional)
 
 Owned by `shipping` (SHP-02/03, `docs/modules/shipping/carrier-mondapac-drive.md`). Two keys,
-`realTimeCarrier` and `fleets`; a Market without it, or without both carrier secrets in the Region Stack
-(`MONDAPAC_DRIVE_API_KEY`, `MONDAPAC_DRIVE_WEBHOOK_SECRET`), has no real-time carrier and every
-seller ships as in SHP-01.
+`realTimeCarrier` and `fleets`; a Market without it, with
+`realTimeCarrier.enabled: false`, or without both carrier secrets (admin panel, Settings > Connections, or
+`MONDAPAC_DRIVE_API_KEY` and `MONDAPAC_DRIVE_WEBHOOK_SECRET` on the server), has no real-time carrier and
+every seller ships as in SHP-01.
 
 - `fleets` (optional, delivery models package 3): the fleets a Market lists, by fleet code
   (`mondapac_drive`, `uber_direct`, `zoom2u`, `doordash_drive`, `auspost`; `fake_test` is for tests and is not
@@ -497,6 +503,7 @@ seller ships as in SHP-01.
   `prohibitedClasses` and the adapter's own non-secret `settings`. A fleet that is absent or
   `enabled: false` is OFF in that Market. With no `fleets`, `realTimeCarrier` declares Mondapac
   Drive alone. Listing a fleet is a launch decision: AU lists none here yet and Brisbane stays OFF.
+- `enabled` (required): the Market switch; ship `false`. Saving the carrier's keys never moves it.
 - `carrier` (required): `mondapac-drive`, the only carrier.
 - `displayName` (required, 1 to 60 letters, digits, spaces and `.&'-`): the carrier name the
   customer and the seller see on the shipment (AU "Mondapac Drive").
@@ -514,7 +521,11 @@ seller ships as in SHP-01.
   30 s). The whole call must fit in 6 s.
 - `quoteBounds.minMinor` and `quoteBounds.maxMinor` (required): the range, in minor units of the
   Market's currency, a live quote must fall in to be charged at checkout; outside it the seller's
-  flat fee is charged (AU 500 to 10000, that is 5 to 100 AUD).
+  flat fee is charged (AU 500 to 10000, that is 5 to 100 AUD). Starting values: an admin changes both in the
+  panel (Settings, Delivery rules), like `fleetFallbackAbsorbCapMinor` and `limits.maxOrderValueMinor`
+  of `uberDirect`, `zoom2u`, `doordashDrive` and `auspost` below. From the first change of a value on, the
+  file is not read for it. The highest value each may have, here and in the panel, is in
+  `modules/shipping/domain/delivery-limits.ts`.
 
 ### `shipping.uberDirect` (optional, Phase 6 package 5b)
 

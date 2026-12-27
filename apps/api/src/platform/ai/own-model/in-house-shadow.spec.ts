@@ -34,7 +34,7 @@ import {
   type EvaluationSuite,
   type OutputCheck,
 } from '../evaluations/evaluation-suite';
-import { ModelGateway } from '../model-gateway';
+import { serverModelGateway } from '../../../../test/support/server-connections';
 import type { ModelCredentials, ModelProvider, ModelRequest, ModelTurn } from '../model-provider';
 import { MASKED } from '../personal-data-masker';
 import { MAX_SHADOW_IN_FLIGHT, type InHouseShadow } from './in-house-shadow';
@@ -217,7 +217,7 @@ describe.each(['AU', 'ZZ'])('in-house shadow runs (G6c) in %s', (code) => {
     const clock = new FixedClock(NOW);
     const memory = inMemoryAiUsage(MARKETS, clock);
     store = memory.store;
-    const models = new ModelGateway(
+    const models = serverModelGateway(
       {
         aiKillSwitch: false,
         assistantModels: {

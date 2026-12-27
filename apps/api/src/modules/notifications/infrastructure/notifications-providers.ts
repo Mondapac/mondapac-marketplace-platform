@@ -111,6 +111,21 @@ import {
   type MarketingMailRules,
 } from '../application/ports/marketing-mail-rules';
 import { FacadeMarketingMailRules } from './facade-marketing-mail-rules';
+import {
+  MAIL_DELIVERY_LIMITS,
+  type MailDeliveryLimits,
+} from '../application/ports/mail-delivery-limits';
+import {
+  MAIL_ADDRESS_MARKS,
+  MAIL_BLOCK_REPOSITORY,
+  type MailAddressMarks,
+  type MailBlockRepository,
+} from '../application/ports/mail-block.repository';
+import { MAIL_EVENT_SOURCE, type MailEventSource } from '../application/ports/mail-event-source';
+import { HmacMailAddressMarks } from './hmac-mail-address-marks';
+import { PrismaMailBlockRepository } from './prisma-mail-block.repository';
+import { SnsMailEventSource } from './sns-mail-event-source';
+import { SubjectMailDeliveryLimits } from './subject-mail-delivery-limits';
 import { ConfigNotificationsPolicy } from './config-notifications-policy';
 import { HmacUnsubscribeTokens, localNotificationsSecret } from './hmac-unsubscribe-tokens';
 import { PrismaMailTextAdminRepository } from './prisma-mail-text-admin.repository';
@@ -134,8 +149,36 @@ export const mailTextRepositoryProvider: FactoryProvider<MailTextRepository> = {
   useFactory: (prisma: PrismaService) => new PrismaMailTextRepository(prisma),
 };
 
+/** The blocked addresses and their marks: `platform/mail` asks for them before `NotificationsModule` exists. */
+export const mailBlockProviders: readonly FactoryProvider[] = [
+  {
+    provide: MAIL_BLOCK_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): MailBlockRepository =>
+      new PrismaMailBlockRepository(prisma),
+  },
+  {
+    provide: MAIL_ADDRESS_MARKS,
+    inject: [APP_CONFIG],
+    useFactory: (config: AppConfig): MailAddressMarks =>
+      new HmacMailAddressMarks(config.mailSes?.blockKeys ?? null),
+  },
+];
+
 /** Binds the ports of notifications. Only this layer may reach `PrismaService` and the secret. */
 export const notificationsProviders: readonly FactoryProvider[] = [
+  ...mailBlockProviders,
+  {
+    provide: MAIL_EVENT_SOURCE,
+    inject: [APP_CONFIG],
+    useFactory: (config: AppConfig): MailEventSource => new SnsMailEventSource(config.mailSes),
+  },
+  {
+    provide: MAIL_DELIVERY_LIMITS,
+    inject: [SubjectRateLimits],
+    useFactory: (counters: SubjectRateLimits): MailDeliveryLimits =>
+      new SubjectMailDeliveryLimits(counters),
+  },
   {
     provide: SUPPORT_CONTACT_REPOSITORY,
     inject: [PrismaService],

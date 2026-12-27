@@ -1,4 +1,5 @@
 import { err, ok, Temporal } from '@mondapac/shared-kernel';
+import { FLEET_ORDER_VALUE_HARD_MAX } from '../domain/delivery-limits';
 import type { Clock, MarketContext, Result } from '@mondapac/shared-kernel';
 import type {
   CarrierBookingAnswer,
@@ -15,9 +16,8 @@ import type {
 } from '../application/ports/carrier-gateway';
 import { toFleetStatus } from '../domain/uber-webhook-event';
 import type { ConfigUberDirectPolicy, UberDirectConfig } from './config-uber-direct-policy';
+import { UBER_API_URL, UBER_AUTH_URL } from '../../../platform/couriers/courier-apis';
 import {
-  UBER_API_URL,
-  UBER_AUTH_URL,
   type UberCallFailure,
   type UberDirectEndpoint,
   type UberDirectHttpClient,
@@ -393,7 +393,8 @@ export class UberDirectCarrier implements CarrierGateway {
       parcel.itemCount <= limits.maxItems &&
       // A value in another currency cannot be compared: refuse rather than guess.
       parcel.declaredValue.currency === currency &&
-      parcel.declaredValue.amount <= BigInt(limits.maxOrderValueMinor)
+      // The limit an admin sets is checked by the router; this is the hard one.
+      parcel.declaredValue.amount <= FLEET_ORDER_VALUE_HARD_MAX.uber_direct
     );
   }
 
@@ -434,6 +435,7 @@ export class UberDirectCarrier implements CarrierGateway {
         customerId: settings.customerId,
         clientId: settings.clientId,
         clientSecret: settings.clientSecret,
+        revision: settings.revision,
         timeoutMs: config.timeoutMs,
         maxAttempts: config.maxAttempts,
         backoffMs: config.backoffMs,

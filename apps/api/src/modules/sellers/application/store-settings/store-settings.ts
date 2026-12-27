@@ -62,14 +62,25 @@ export interface MinimumOrderSaveDependencies extends StoreSettingsDependencies 
 
 export const storeSettingsLogger = new Logger('SellerStoreSettings');
 
-/** The Market's rule, or null when the Market has none or its configuration cannot be read. */
-export const ruleOf = (
+/**
+ * The Market's rule, or null when the Market has none or it cannot be read. Asked before the caller's
+ * unit opens.
+ */
+export const ruleOf = async (
   policy: MinimumOrderPolicy,
-  context: CallContext,
-): MinimumOrderRule | null => {
+  { market, correlationId }: CallContext,
+): Promise<MinimumOrderRule | null> => {
   try {
-    return policy.rule(context.market);
-  } catch {
+    const currency = policy.currency(market);
+    const max = await policy.highest(market);
+    return currency === null || max === null ? null : { currency, max };
+  } catch (error) {
+    storeSettingsLogger.error({
+      msg: 'sellers.minimum-order-limit.unreadable',
+      error: error instanceof Error ? error.name : 'unknown',
+      marketId: market.marketId,
+      correlationId,
+    });
     return null;
   }
 };

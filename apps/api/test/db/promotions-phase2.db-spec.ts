@@ -43,6 +43,7 @@ import {
   FakeSellerActivity,
   FakeStepUp,
   phase3Fakes,
+  withRoomyGiftLimits,
 } from '../support/promotions-fakes';
 import {
   TEST_CODE_PEPPER,
@@ -72,7 +73,7 @@ describe.each(TEST_MARKETS)('promotions phase 2 types in market %s (database)', 
   const market = marketOf(code);
   const taxAnswered = taxAnsweredIn(market.marketId);
   const mk = market.marketId;
-  const policy = new ConfigPromotionsPolicy(markets, new FakeTaxTopics());
+  const policy = withRoomyGiftLimits(new ConfigPromotionsPolicy(markets, new FakeTaxTopics()));
   const currency = policy.settings(market)!.currency;
   const clock = new FixedClock(Temporal.Instant.from('2026-10-25T10:00:00Z'));
   const ids = new UuidV7IdGenerator(clock);

@@ -27,7 +27,8 @@ import { PreviewBar } from '../i18n/preview-bar.tsx';
 import { readPreview } from '../i18n/preview-source.ts';
 import { DELIVER_TO_COOKIE, deliverToOf } from '../delivery/deliver-to.ts';
 import { geoGuessConfig, geoGuessOf } from '../delivery/geo-guess.ts';
-import { countryFor, placesDeps } from '../delivery/places-server.ts';
+import { storefrontApiConfig } from '../storefront/config.ts';
+import { readSearchCountryWith } from '../delivery/map-key-source.ts';
 import { RegisterServiceWorker } from '../pwa/register-service-worker.tsx';
 import { THEME_COLOR } from '../pwa/pwa-config.ts';
 import { titleTemplate } from '../seo/defaults.ts';
@@ -156,7 +157,11 @@ export async function SiteDocument({
   // in the country the host's Market searches, so the live lookup can find it.
   const guessConfig = deliverTo ? null : geoGuessConfig();
   const deliverGuess = guessConfig
-    ? geoGuessOf(guessConfig, incoming, countryFor(placesDeps(), incoming))
+    ? geoGuessOf(
+        guessConfig,
+        incoming,
+        await readSearchCountryWith(storefrontApiConfig(), incoming),
+      )
     : null;
   const consent = consentOf(jar.get(CONSENT_COOKIE)?.value);
   const nonce = nonceOf(incoming.get('content-security-policy'));

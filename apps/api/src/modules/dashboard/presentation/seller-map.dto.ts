@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional, type ApiPropertyOptions } from '@nestjs/swagger';
 import { MAP_STATUSES } from '../../sellers';
+import type { StreetMap } from '../application/use-cases/view-street-map.use-case';
 import type { MapFilterOptions } from '../application/use-cases/view-map-filters.use-case';
 import type { OpenedMapPostcode } from '../application/use-cases/open-seller-map-postcode.use-case';
 import type {
@@ -161,6 +162,36 @@ export const sellerMapFiltersBody = (options: MapFilterOptions): SellerMapFilter
   reasons: [...options.reasons],
   mapboxEnabled: options.mapboxEnabled,
 });
+
+export class SellerMapStreetMapBody {
+  @ApiProperty({
+    enum: ['panel', 'server', 'off'],
+    description:
+      '`panel`: use the token and the styles; `server`: nothing was ever saved, use the panel\u2019s own ' +
+      'configuration; `off`: draw the plain map, whatever that configuration holds.',
+  })
+  state!: string;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'A public (pk.) Mapbox token, never a secret one; null unless `panel`.',
+  })
+  token!: string | null;
+  @ApiProperty({ type: String, nullable: true, example: 'mapbox://styles/mapbox/light-v11' })
+  lightStyle!: string | null;
+  @ApiProperty({ type: String, nullable: true, example: 'mapbox://styles/mapbox/dark-v11' })
+  darkStyle!: string | null;
+}
+
+export const sellerMapStreetMapBody = (map: StreetMap): SellerMapStreetMapBody =>
+  map.state === 'panel'
+    ? {
+        state: map.state,
+        token: map.token,
+        lightStyle: map.lightStyle,
+        darkStyle: map.darkStyle,
+      }
+    : { state: map.state, token: null, lightStyle: null, darkStyle: null };
 
 export class SellerMapCountsBody {
   @ApiProperty() approved!: number;

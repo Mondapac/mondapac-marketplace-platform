@@ -7,6 +7,7 @@ import {
   testRouteCatalogue,
   testRouter,
 } from '../../../test/support/ai-routes';
+import { listsOf, switchesOnBut } from '../../../test/support/ai-gateway-controls';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../test/support/test-config';
 import type { AppConfig } from '../config/app-config';
 import { loadMarketConfigs } from '../market-config/market-config';
@@ -16,8 +17,13 @@ import type { CapabilitySpec } from './capability';
 import { CapabilityRegistry } from './capability-registry';
 import { EvaluationResults } from './evaluations/evaluation-results';
 import { AiModelChoices, type InHouseTaskPage } from './model-choices';
-import { ModelGateway } from './model-gateway';
+import { serverModelGateway } from '../../../test/support/server-connections';
 import type { ModelProvider } from './model-provider';
+import { checkedInCatalogue } from './catalogue';
+import { NO_CAPS, NO_IN_HOUSE, NO_MODEL_LISTS, type AiMarketControls } from './gateway-controls';
+import { ModelGateway } from './model-gateway';
+import { ConnectionValues } from '../connections/connection-values';
+import { connectionsWith } from '../../../test/support/connections-stub';
 
 // The External models tab's server checks (AI Gateway G4b; docs/design/domain/platform-ai.md
 // sections 7 and 8) on the real router: a family enters a task type's list only when it is in the
@@ -78,7 +84,7 @@ function choicesOf(
   const registry = new CapabilityRegistry();
   if (specs.length > 0) registry.register('alpha', specs);
   registry.seal();
-  const models = new ModelGateway(configOf(options.keys ?? ['AU', 'ZZ']), NO_PROVIDER);
+  const models = serverModelGateway(configOf(options.keys ?? ['AU', 'ZZ']), NO_PROVIDER);
   const passes =
     options.passes ??
     passesFor(specs, [
@@ -184,6 +190,57 @@ describe.each(['AU', 'ZZ'] as const)('AiModelChoices in market %s (G4b)', (code)
   });
 });
 
+describe.each(['AU', 'ZZ'] as const)('a route in use in market %s (Connections PR 4)', (code) => {
+  const marketId = code as MarketId;
+  const everythingOn = (family: string): AiMarketControls => ({
+    ...{ stopped: false, caps: NO_CAPS, models: listsOf(family), inHouse: NO_IN_HOUSE },
+    capabilities: switchesOnBut(),
+  });
+
+  it('is one that a capability reaches as soon as it has a key: on, chosen and not stopped', () => {
+    const on = everythingOn('model-fast');
+    const choices = choicesOf();
+    expect(choices.routeInUse(marketId, 'anthropic-api', on)).toBe(true);
+    expect(choices.routeInUse(marketId, 'in-house-http', on)).toBe(false);
+    for (const off of [
+      { ...on, stopped: true },
+      { ...on, capabilities: {} },
+      { ...on, models: NO_MODEL_LISTS },
+      { ...on, models: listsOf('model-unchecked') },
+    ]) {
+      expect(choices.routeInUse(marketId, 'anthropic-api', off)).toBe(false);
+    }
+    // Without a key too, so that the page says what a new key would start.
+    expect(choicesOf({ keys: [] }).routeInUse(marketId, 'anthropic-api', on)).toBe(true);
+  });
+
+  // A key switches nothing on: the terms of every checked-in route are still unrecorded.
+  it('is none of the checked-in ones, whatever keys an admin saves and switches on', () => {
+    const registry = new CapabilityRegistry();
+    registry.register('alpha', SPECS);
+    registry.seal();
+    const everyKey = connectionsWith(() => ({
+      ...{ source: 'panel', revision: 'c:2', overlap: null },
+      values: new ConnectionValues({ 'api-key': 'panel-canary-key-0001' }),
+    }));
+    const models = new ModelGateway(configOf([]), NO_PROVIDER, everyKey);
+    expect(models.callable(marketId, 'bedrock-mantle')).toBe(true);
+    const catalogue = checkedInCatalogue();
+    const families = catalogue.externalFamilies();
+    expect(families.length).toBeGreaterThan(0);
+    const choices = new AiModelChoices(
+      testRouter(catalogue, passesFor(SPECS, families), models, MARKETS, new FixedClock(NOW)),
+      registry,
+    );
+    for (const family of families) {
+      for (const route of ['anthropic-api', 'bedrock-mantle', 'in-house-http'] as const) {
+        expect(choices.routeInUse(marketId, route, everythingOn(family))).toBe(false);
+      }
+      expect(choices.check(marketId, 'write', [family], null).list).toEqual(['not-checked']);
+    }
+  });
+});
+
 describe.each(['AU', 'ZZ'] as const)(
   'the in-house model is never an external choice, in market %s (G6a)',
   (code) => {
@@ -195,7 +252,7 @@ describe.each(['AU', 'ZZ'] as const)(
     const registry = new CapabilityRegistry();
     registry.register('alpha', SPECS);
     registry.seal();
-    const models = new ModelGateway(
+    const models = serverModelGateway(
       {
         aiKillSwitch: false,
         assistantModels: {

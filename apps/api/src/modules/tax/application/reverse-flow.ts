@@ -31,18 +31,19 @@ export function reverseRefundTax(input: {
   }
   const fields: { path: string; code: string }[] = [];
   const lineTax = lines.map((line: Record<string, unknown> | null, index) => {
-    const { tax, quantity, unitsBefore, units } = line ?? {};
+    const { tax, quantity, unitsBefore, units, paid } = line ?? {};
     if (
       !isAmount(tax) ||
       !isCount(quantity, 1) ||
       !isCount(unitsBefore, 0) ||
       !isCount(units, 1) ||
-      unitsBefore + units > quantity
+      unitsBefore + units > quantity ||
+      !(paid === null || (isAmount(paid) && tax <= paid))
     ) {
       fields.push({ path: `lines.${index}`, code: 'range' });
       return 0n;
     }
-    return unitShares(tax, quantity, unitsBefore, units);
+    return unitShares(tax, quantity, unitsBefore, units, paid);
   });
   const chargeTax = charges.map((charge: Record<string, unknown> | null, index) => {
     const { tax, gross, before, after } = charge ?? {};

@@ -3,12 +3,11 @@ import type { MarketRegistry } from '../../../platform/market-config/market-regi
 import type { AdviserTopicsFacade } from '../../tax/contracts/adviser-topics.contract';
 import type {
   FirstOrderSettings,
+  PromotionsConfig,
   PromotionsPolicy,
   PromotionsSettings,
 } from '../application/ports/promotions-policy';
-import type { PromotionTaxTopic } from '../domain/promotion';
-
-const TOPICS: readonly PromotionTaxTopic[] = ['platform-discounts', 'gifts-and-credit'];
+import { PROMOTION_TAX_TOPICS, type PromotionTaxTopic } from '../domain/promotion';
 
 /** The Market's promotions settings from Market config; none configured means unavailable. */
 export class ConfigPromotionsPolicy implements PromotionsPolicy {
@@ -18,12 +17,18 @@ export class ConfigPromotionsPolicy implements PromotionsPolicy {
   ) {}
 
   async openTopics(context: CallContext): Promise<ReadonlySet<PromotionTaxTopic>> {
-    const read = await this.tax.openTopics(context, TOPICS);
+    const read = await this.tax.openTopics(context, PROMOTION_TAX_TOPICS);
     if (!read.ok) throw new Error(`tax topics: ${read.error.code}`);
-    return new Set(TOPICS.filter((topic) => read.value.has(topic)));
+    return new Set(PROMOTION_TAX_TOPICS.filter((topic) => read.value.has(topic)));
   }
 
-  settings(market: MarketContext): PromotionsSettings | null {
+  /** The file alone, without a change an admin made; {@link StoredPromotionsPolicy} adds them. */
+  inForce(market: MarketContext): Promise<PromotionsSettings | null> {
+    const settings = this.settings(market);
+    return Promise.resolve(settings === null ? null : { ...settings, limitsApplied: true });
+  }
+
+  settings(market: MarketContext): PromotionsConfig | null {
     const config = this.markets.get(market.marketId);
     const promotions = config.promotions;
     if (promotions === undefined) return null;

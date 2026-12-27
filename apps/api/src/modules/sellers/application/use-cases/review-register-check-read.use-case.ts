@@ -8,6 +8,7 @@ import {
   blocksApproval,
   blocksSubmit,
   registerStateOf,
+  registerStateWithoutLookup,
   staleReasonOf,
   type RegisterStaleReason,
   type RegisterCheckerKind,
@@ -135,10 +136,7 @@ export class ReviewRegisterCheckRead extends UseCase<
           const file = await files.findById(market, sellerId);
           if (file === null) return ok(null);
           const index = file.state.draft.identifier?.index ?? null;
-          const check =
-            settings.kind === 'configured' && index !== null
-              ? await registerChecks.find(market, sellerId, index)
-              : null;
+          const check = index === null ? null : await registerChecks.find(market, sellerId, index);
           const registerNameStored =
             file.state.draft.businessNameFromRegister ||
             (await revisions.findWithRegisterName(market, sellerId)).length > 0;
@@ -164,7 +162,9 @@ export class ReviewRegisterCheckRead extends UseCase<
         read.value;
       const now = clock.now();
       const { state, staleReason } = ((): RegisterStanding => {
-        if (settings.kind !== 'configured') return { state: 'not-performed', staleReason: null };
+        if (settings.kind !== 'configured') {
+          return { state: registerStateWithoutLookup(check), staleReason: null };
+        }
         const maxAge = settings.maxResultAgeDays;
         if (submitted !== null) return registerStandingOfPending(check, submitted, now, maxAge);
         return {

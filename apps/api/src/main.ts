@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import { loadEnvFile } from './load-env-file';
 import { loadAppConfig } from './platform/config/app-config';
+import { takeShopSearchToken } from './shop-search-token';
 import { startApi } from './start-api';
 import { startPhotoWorker } from './start-photo-worker';
 import { startWorker } from './start-worker';
@@ -16,6 +17,7 @@ import { startWorker } from './start-worker';
  */
 async function bootstrap(): Promise<void> {
   loadEnvFile();
+  takeShopSearchToken();
   const config = loadAppConfig(process.env);
 
   if (config.appRole === 'worker') {

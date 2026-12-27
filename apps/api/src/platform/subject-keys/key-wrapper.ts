@@ -24,9 +24,9 @@ export interface WrappedKey {
  *
  * Both methods throw on any failure; an unwrap failure is never an erasure (PF 4 row 7).
  */
-export interface KeyWrapper {
-  wrap(binding: KeyBinding, dataKey: Uint8Array): Promise<WrappedKey>;
-  unwrap(binding: KeyBinding, wrapped: WrappedKey): Promise<Uint8Array>;
+export interface KeyWrapper<Binding = KeyBinding> {
+  wrap(binding: Binding, dataKey: Uint8Array): Promise<WrappedKey>;
+  unwrap(binding: Binding, wrapped: WrappedKey): Promise<Uint8Array>;
 }
 
 /** Nest token of the {@link KeyWrapper}; bound by the subject-keys module and not exported. */

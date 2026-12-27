@@ -1,3 +1,4 @@
+import { policyOf } from '../../../../test/support/promotions-fakes';
 import { QuoteOwnDiscounts } from './use-cases/quote-own-discounts.use-case';
 import { RedeemOwnDiscounts } from './use-cases/redeem-own-discounts.use-case';
 import { ListStaleRedemptions } from './use-cases/list-stale-redemptions.use-case';
@@ -35,6 +36,7 @@ import {
   MemoryFreeShipping,
   phase3Fakes,
   withShopOffers,
+  withRoomyGiftLimits,
 } from '../../../../test/support/promotions-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
 import type { EventDelivery } from '../../../platform/events/event-delivery';
@@ -44,7 +46,12 @@ import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import { PROMOTIONS_AUDIT_ACTIONS } from '../domain/audit';
-import type { PromotionsPolicy } from './ports/promotions-policy';
+import { describeSiteOffers, firstOrderOffer } from './offer-flow';
+import type {
+  FirstOrderSettings,
+  PromotionsPolicy,
+  PromotionsSettings,
+} from './ports/promotions-policy';
 import { ConfigPromotionsPolicy } from '../infrastructure/config-promotions-policy';
 import { PromotionsFacadeImplementation } from '../presentation/promotions.facade';
 import type { PromotionsDependencies } from './promotions-dependencies';
@@ -111,7 +118,7 @@ class RecordingAudit implements AuditWriter {
 
 describe.each([['AU'], ['ZZ']] as const)('promotions phase 3 types in market %s', (code) => {
   const market = testMarketContext(code, 'default');
-  const policy = new ConfigPromotionsPolicy(markets, new FakeTaxTopics());
+  const policy = withRoomyGiftLimits(new ConfigPromotionsPolicy(markets, new FakeTaxTopics()));
   const rules = policy.settings(market)!.rules;
   const currency = policy.settings(market)!.currency;
   const DAY = { hours: 24 };
@@ -119,10 +126,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 3 types in market %s'
   /** The ruling the current test runs with: the Market's own, or the override of a money path. */
   let rulingInForce = rulingConfirmed;
   /** The Market's own policy with the tax ruling taken as confirmed. */
-  const confirmedPolicy: PromotionsPolicy = {
-    openTopics: everyTaxTopicOpen,
-    settings: (m) => policy.settings(m),
-  };
+  const confirmedPolicy: PromotionsPolicy = policyOf((m) => policy.settings(m), everyTaxTopicOpen);
 
   let clock: FixedClock;
   let promotions: MemoryPromotions;
@@ -1016,6 +1020,162 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 3 types in market %s'
         ok: false,
         error: { code: 'validation.failed' },
       });
+    });
+  });
+
+  // Settings > Promotion rules: what an admin lowered counts for the promotions that are running.
+  describe('limits an admin changed', () => {
+    /** The Market's own policy with other limits in force than those of the file. */
+    const limited = (
+      change: (own: PromotionsSettings) => Partial<Omit<PromotionsSettings, 'rules'>> & {
+        readonly rules?: Partial<PromotionsSettings['rules']>;
+      },
+    ): PromotionsPolicy => {
+      const base = deps.policy;
+      return {
+        openTopics: (context) => base.openTopics(context),
+        settings: (m) => base.settings(m),
+        inForce: async (m) => {
+          const own = await base.inForce(m);
+          if (own === null) return null;
+          const { rules: changed, ...rest } = change(own);
+          return { ...own, ...rest, rules: { ...own.rules, ...changed } };
+        },
+      };
+    };
+    const unreadable = () => {
+      const base = deps.policy;
+      deps = {
+        ...deps,
+        policy: {
+          openTopics: (context) => base.openTopics(context),
+          settings: (m) => base.settings(m),
+          inForce: () => Promise.reject(new Error('database down')),
+        },
+      };
+    };
+    const gift = async () => {
+      const answer = await make(ViewStoreFollowGift).execute(
+        testCallContext(market, 'anonymous', 'promo3-anon-abcdef'),
+        { sellerId: SELLER },
+      );
+      return answer.ok ? answer.value.gifts[0]?.reward : answer.error.code;
+    };
+
+    it('hold a running discount of a seller, in the cart and where it is promised', async () => {
+      p3.storeFollows.follows.set(REFERRER, [SELLER]);
+      // As much as goes live without a review.
+      const given = rules.priorApprovalDiscountBps;
+      await sellerCreate(follower({ reward: { kind: 'PERCENT', bps: given } }));
+      const gives = async (bps: number) => {
+        const { totals } = await quote(request([line(1, 10_000n, 1)]));
+        expect(totals.goodsDiscount).toBe(BigInt(bps));
+        expect(await gift()).toEqual({ kind: 'PERCENT', bps });
+      };
+      await gives(given);
+
+      // Nobody approved it, so the discount that needs approval holds it as well.
+      deps = {
+        ...deps,
+        policy: limited(() => ({ rules: { priorApprovalDiscountBps: given - 500 } })),
+      };
+      await gives(given - 500);
+      deps = {
+        ...deps,
+        policy: limited(() => ({ rules: { sellerMaxDiscountBps: given - 1000 } })),
+      };
+      await gives(given - 1000);
+      deps = { ...deps, policy: limited(() => ({ lineDiscountCapBps: given - 1500 })) };
+      await gives(given - 1500);
+    });
+
+    it('hold what the site promises of a platform discount', async () => {
+      const made = await adminCreate(group({ reward: { kind: 'PERCENT', bps: 6000 } }));
+      const promised = async () => {
+        const answer = await describeSiteOffers(deps, system, {
+          refs: [{ kind: 'promotion', id: made.id }],
+          includeTest: true,
+        });
+        if (!answer.ok) throw new Error(answer.error.code);
+        return answer.value.get(made.id)?.offer?.reward;
+      };
+      expect(await promised()).toEqual({ kind: 'percent', bps: 6000 });
+      const base = deps.policy;
+      deps = { ...deps, policy: limited(() => ({ lineDiscountCapBps: 4000 })) };
+      expect(await promised()).toEqual({ kind: 'percent', bps: 4000 });
+      deps = { ...deps, policy: base };
+      // The seller pays three quarters of this one, and no more than 30 % of a line.
+      const record = promotions.records.get(made.id)!;
+      promotions.records.set(made.id, {
+        ...record,
+        type: 'CO_FUNDED_CAMPAIGN',
+        funding: 'CO_FUNDED',
+        platformSplitBps: 2500,
+      });
+      deps = { ...deps, policy: limited(() => ({ rules: { sellerMaxDiscountBps: 3000 } })) };
+      expect(await promised()).toEqual({ kind: 'percent', bps: 4000 });
+    });
+
+    it('hold an older referral program without published versions', async () => {
+      await adminCreate(referral());
+      const offer = async () => {
+        const mine = await make(ViewMyReferral).execute(customerOf(REFERRER), {});
+        return mine.ok ? mine.value : mine.error.code;
+      };
+      expect(await offer()).toMatchObject({ referrerRewardMinor: 1000n, refereeRewardMinor: 800n });
+      deps = {
+        ...deps,
+        policy: limited(({ rules: own }) => ({
+          rules: {
+            referral: own.referral && {
+              ...own.referral,
+              maxRewardMinor: 500n,
+              maxRewardedPerReferrer: 1,
+            },
+          },
+        })),
+      };
+      expect(await offer()).toMatchObject({
+        referrerRewardMinor: 500n,
+        refereeRewardMinor: 500n,
+        maxRewarded: 1,
+      });
+    });
+
+    it('hold what the site promises of a first order', async () => {
+      const first: FirstOrderSettings = {
+        enabled: true,
+        kind: 'PERCENT',
+        percentBps: 6000,
+        amountMinor: null,
+        capMinor: null,
+        minSpendMinor: 0n,
+        monthlyBudgetMinor: 100_000n,
+      };
+      const own = (await deps.policy.inForce(market))!;
+      expect(firstOrderOffer(first, own).reward).toEqual({ kind: 'percent', bps: 6000 });
+      const lowered = (await limited(() => ({ lineDiscountCapBps: 4000 })).inForce(market))!;
+      expect(firstOrderOffer(first, lowered).reward).toEqual({ kind: 'percent', bps: 4000 });
+    });
+
+    it('refuse the checkout when they cannot be read, instead of charging the full price', async () => {
+      unreadable();
+      const cart = request([line(1, 10_000n, 1)]);
+      expect(await facade().quote(system, cart)).toEqual({
+        ok: false,
+        error: { code: 'promotions.unavailable' },
+      });
+      // With promotions off nothing depends on them.
+      await make(SetPromotionsStatus).execute(admin(), { status: 'off' });
+      expect(await quote(cart)).toMatchObject({ enabled: false, totals: { goodsDiscount: 0n } });
+    });
+
+    it('leave the delivered order to a retry when they cannot be read, and never lose the reward', async () => {
+      unreadable();
+      const facts = { orderId: id<'Order'>(0x0d77), sellerOrderId: id<'SellerOrder'>(0x5077) };
+      const retry = { ok: false, error: { code: 'promotions.try-again' } };
+      expect(await make(CashbackOnDelivery).execute(system, input(facts))).toEqual(retry);
+      expect(await make(QualifyReferralOnDelivery).execute(system, input(facts))).toEqual(retry);
     });
   });
 
@@ -2368,6 +2528,42 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 3 types in market %s'
               ],
         );
         expect(credits()).toHaveLength(confirmed ? 4 : 6);
+      });
+
+      it('pays an older program for no more friends than an admin allows now', async () => {
+        const people = [id<'Account'>(0xd1), id<'Account'>(0xd2)];
+        for (const who of people) await applyAs(who);
+        // The program itself allows two.
+        const base = deps.policy;
+        deps = {
+          ...deps,
+          policy: {
+            openTopics: (context) => base.openTopics(context),
+            settings: (m) => base.settings(m),
+            inForce: async (m) => {
+              const own = await base.inForce(m);
+              if (!own?.rules.referral) return own;
+              const rules = { ...own.rules.referral, maxRewardedPerReferrer: 1 };
+              return { ...own, rules: { ...own.rules, referral: rules } };
+            },
+          },
+        };
+        for (const [index, who] of people.entries()) {
+          expect((await qualify(deliverOrder(index + 1, who, 5000n))).ok).toBe(true);
+        }
+        // Test mode qualifies nobody, so nobody counts toward the cap.
+        expect([...p3.referrals.rows.values()].map((r) => [r.status, r.rejectReason])).toEqual(
+          confirmed
+            ? [
+                ['QUALIFIED', null],
+                ['REJECTED', 'CAP_REACHED'],
+              ]
+            : [
+                ['PENDING', null],
+                ['PENDING', null],
+              ],
+        );
+        expect(credits()).toHaveLength(confirmed ? 2 : 4);
       });
 
       it('rejects a referral the budget cannot cover whole', async () => {

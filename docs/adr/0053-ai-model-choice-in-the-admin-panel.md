@@ -10,6 +10,7 @@ only; everything else on their "never a setting" lists stays
 **Amends:** ADR-0019 R7 ("provider, model and processing region are Market configuration": they now
 come from the route catalogue of ADR-0052 plus an admin choice among its approved rows) and ADR-0019
 decision 2 (a chat window in the seller panel only, owner decision Q2; decision 7 below)
+**Superseded in part by:** ADR-0080 (2026-12-27; decision 2, API keys only)
 **Relates to:** ADR-0052, ADR-0019 decisions 7 and 9, ADR-0018 decision 4, ADR-0042 decisions 1
 and 2, `docs/design/domain/platform-ai.md` section 8
 
@@ -30,7 +31,8 @@ setting" list needs a superseding ADR and security-tester review (ADR-0026 decis
 2. **What stays out of the panel.** API keys; the route catalogue and its prices (ADR-0052); the
    in-house endpoint address; safety rules, field allow-lists, masking, prompt text and evaluation
    sets; the server-wide `AI_KILL_SWITCH`; recording an evaluation as passed (a panel run yields a
-   pass candidate only; the pass is recorded by PR).
+   pass candidate only; the pass is recorded by PR). *(API keys: superseded in part by ADR-0080,
+   2026-12-27; keys of declared services may be kept on the Connections page.)*
 3. **Server-side validation of every value.** A model enters a task type's list only if its
    catalogue row is usable under ADR-0052 decision 3 (key present, verified no-retention, region
    meets the Market's requirement, not retired) and it passed the evaluation of every capability of

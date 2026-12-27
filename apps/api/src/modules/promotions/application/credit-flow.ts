@@ -13,6 +13,7 @@ import {
   type ReferralRejectReason,
 } from '../domain/credit';
 import { type PromotionRecord, taxAllows } from '../domain/promotion';
+import { settingsInForce, switchOf, withOpenTopics } from './market-switch';
 import type { PromotionsDependencies } from './promotions-dependencies';
 import type { PromotionsSettings } from './ports/promotions-policy';
 import type { DeliveredSellerOrderFacts } from './ports/order-facts';
@@ -34,7 +35,6 @@ import {
 import { priceOf, type InvitePointsNow } from './ports/invite-points';
 import { compareAccounts, type ReferralCheck } from './referral-comparison';
 import { locked } from './shared';
-import { withOpenTopics } from './market-switch';
 
 // Wallet credit after a delivery (promotions phase 3): cashback and the refer-a-friend reward.
 // Both are triggered by `ordering.seller-order-delivered.v1` through the inbox, each by its own
@@ -136,15 +136,11 @@ export async function switchState(
   deps: PromotionsDependencies,
   context: CallContext,
 ): Promise<'off' | 'fault' | PromotionsSettings> {
-  const settings = deps.policy.settings(context.market);
-  if (settings === null) return 'off';
-  const row = await deps.unitOfWork.run(
-    context.market,
-    async () => ok(await deps.settings.find(context.market)),
-    { readOnly: true },
-  );
-  if (!row.ok) return 'fault';
-  if (row.value === null || row.value.status !== 'active') return 'off';
+  if (deps.policy.settings(context.market) === null) return 'off';
+  const state = await switchOf(deps, context);
+  if (state !== 'active') return state === 'off' ? 'off' : 'fault';
+  const settings = await settingsInForce(deps, context);
+  if (settings === null) return 'fault';
   return (await withOpenTopics(deps, context, settings)) ?? 'fault';
 }
 

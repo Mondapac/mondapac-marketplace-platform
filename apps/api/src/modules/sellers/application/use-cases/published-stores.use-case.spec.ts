@@ -15,7 +15,7 @@ import { MarketRegistry } from '../../../../platform/market-config/market-regist
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import type { ApprovedStoreFacts } from '../../domain/published-store';
 import type { AccessState } from '../../domain/seller-status';
-import { MarketConfigMinimumOrderPolicy } from '../../infrastructure/market-config-minimum-order-policy';
+import { minimumOrderPolicyOf } from '../../../../../test/support/dated-limits-fake';
 import type { PublishedStoreRepository } from '../ports/published-store.repository';
 import type { SellerAccessReader } from '../ports/seller-access-reader';
 import type { SellerMarketPolicy } from '../ports/seller-market-policy';
@@ -54,7 +54,7 @@ import type { StoredActivityAssignment } from '../../domain/seller-business-acti
 
 const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
 const gate = createUseCaseGate(markets, null);
-const minimumOrderPolicy = new MarketConfigMinimumOrderPolicy(markets);
+const minimumOrderPolicy = minimumOrderPolicyOf(markets);
 const ids = new SequenceIdGenerator(new FixedClock(Temporal.Instant.from('2026-10-10T10:00:00Z')));
 
 const unitOfWork: UnitOfWork = {

@@ -425,12 +425,12 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
     'CREATE UNIQUE INDEX sources_market_id_seller_id_default_key ON inventory.sources USING btree (market_id, seller_id) WHERE is_default',
   'inventory.stock_items_market_id_variant_id_active_idx':
     'CREATE INDEX stock_items_market_id_variant_id_active_idx ON inventory.stock_items USING btree (market_id, variant_id) WHERE (retired_at IS NULL)',
-  // Phase 5 package 5: the worker's queue of seller orders the ledger has not recorded yet,
   // Tax 3.1: the invoices still to be issued, the longest due first.
   'ordering.adjustment_note_tasks_pending_idx':
     "CREATE INDEX adjustment_note_tasks_pending_idx ON ordering.adjustment_note_tasks USING btree (market_id, next_attempt_at, refund_id) WHERE (state = 'pending'::text)",
   'ordering.invoice_tasks_pending_idx':
     "CREATE INDEX invoice_tasks_pending_idx ON ordering.invoice_tasks USING btree (market_id, next_attempt_at, seller_order_id) WHERE (state = 'pending'::text)",
+  // Phase 5 package 5: the worker's queue of seller orders the ledger has not recorded yet,
   // least-failed first.
   'ordering.seller_orders_unrecorded_ledger_idx':
     "CREATE INDEX seller_orders_unrecorded_ledger_idx ON ordering.seller_orders USING btree (market_id, ledger_attempts, order_id) WHERE (ledger_state = 'pending'::text)",
@@ -787,6 +787,14 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
     'CREATE UNIQUE INDEX service_area_postcodes_exact_key ON platform.service_area_postcodes USING btree (market_id, tenant_id, exact) WHERE (exact IS NOT NULL)',
   'platform.service_area_postcodes_no_overlap_excl':
     "CREATE INDEX service_area_postcodes_no_overlap_excl ON platform.service_area_postcodes USING gist (market_id, tenant_id, length, int8range(low, high, '[]'::text)) WHERE (exact IS NULL)",
+  // Connections (ADR-0080): the hourly clean-up, the sets of one service that still hold a value, and
+  // one row in the whole database for a service every Market shares.
+  'platform.service_connection_values_market_id_expires_at_idx':
+    'CREATE INDEX service_connection_values_market_id_expires_at_idx ON platform.service_connection_values USING btree (market_id, expires_at) WHERE ((erased_at IS NULL) AND (expires_at IS NOT NULL))',
+  'platform.service_connection_values_market_id_service_idx':
+    'CREATE INDEX service_connection_values_market_id_service_idx ON platform.service_connection_values USING btree (market_id, service) WHERE (erased_at IS NULL)',
+  'platform.service_connections_service_site_key':
+    "CREATE UNIQUE INDEX service_connections_service_site_key ON platform.service_connections USING btree (service) WHERE ((scope)::text = 'site'::text)",
   // Storefront: at most one draft and one published version per page.
   'storefront.page_versions_one_draft_key':
     "CREATE UNIQUE INDEX page_versions_one_draft_key ON storefront.page_versions USING btree (market_id, page_id) WHERE (state = 'draft'::text)",
@@ -898,6 +906,9 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
   // Promotions: a promotion has at most one open review entry (a unique key over open rows only).
   'promotions.promotion_reviews_one_open_idx':
     "CREATE UNIQUE INDEX promotion_reviews_one_open_idx ON promotions.promotion_reviews USING btree (market_id, promotion_id) WHERE (status = 'OPEN'::text)",
+  // Promotions: one open request for a second admin per promotion.
+  'promotions.promotion_approvals_pending_key':
+    "CREATE UNIQUE INDEX promotion_approvals_pending_key ON promotions.promotion_approvals USING btree (market_id, promotion_id) WHERE (status = 'PENDING'::text)",
   // Promotions: the gift coupons that wait for a second admin, longest wait first.
   'promotions.promotion_gift_coupons_pending_idx':
     "CREATE INDEX promotion_gift_coupons_pending_idx ON promotions.promotion_gift_coupons USING btree (market_id, requested_at, id) WHERE (status = 'PENDING'::text)",
@@ -935,6 +946,15 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
     "CREATE INDEX referrals_due_idx ON promotions.referrals USING btree (market_id, due_at, id) WHERE (status = 'WAITING'::text)",
   'promotions.referrals_held_idx':
     "CREATE INDEX referrals_held_idx ON promotions.referrals USING btree (market_id, held_at, id) WHERE (status = 'HELD'::text)",
+  // The changes of a dated limit that are not cancelled are one chain.
+  'promotions.limit_versions_chain_key':
+    'CREATE UNIQUE INDEX limit_versions_chain_key ON promotions.limit_versions USING btree (market_id, setting, supersedes_id) NULLS NOT DISTINCT WHERE (cancelled_at IS NULL)',
+  // The changes of a dated limit that are not cancelled are one chain (delivery and order limits).
+  'sellers.limit_versions_chain_key':
+    'CREATE UNIQUE INDEX limit_versions_chain_key ON sellers.limit_versions USING btree (market_id, setting, supersedes_id) NULLS NOT DISTINCT WHERE (cancelled_at IS NULL)',
+  // The changes of a dated limit that are not cancelled are one chain (delivery and order limits).
+  'shipping.limit_versions_chain_key':
+    'CREATE UNIQUE INDEX limit_versions_chain_key ON shipping.limit_versions USING btree (market_id, setting, supersedes_id) NULLS NOT DISTINCT WHERE (cancelled_at IS NULL)',
 };
 
 const OUTBOX_COLUMNS = `

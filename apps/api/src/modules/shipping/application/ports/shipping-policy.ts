@@ -58,25 +58,10 @@ export interface ShippingPolicy {
   deliveryAreaOutlines(market: MarketContext): Promise<DeliveryAreaOutlines>;
 
   /**
-   * The most the platform absorbs, in minor units, when a booking goes to a dearer fleet than the
-   * one the buyer was charged for (the Market's `shipping.fleetFallbackAbsorbCapMinor`; 0 when the
-   * Market sets none, so every difference alerts).
-   */
-  fleetFallbackCapMinor(market: MarketContext): number;
-
-  /**
    * Minutes without news about an active booking before the Fleet board counts it as "No update"
    * (the Market's `shipping.fleetNoUpdateMinutes`; 30 when the Market sets none).
    */
   fleetNoUpdateMinutes(market: MarketContext): number;
-
-  /**
-   * The range, in minor units, a fleet's quote must fall in to be shown and charged (the Market's
-   * `shipping.realTimeCarrier.quoteBounds`), or null when the Market sets none.
-   */
-  quoteBounds(
-    market: MarketContext,
-  ): { readonly minMinor: number; readonly maxMinor: number } | null;
 
   /**
    * The region (state) code of the postcode, from the Market's `shipping.postcodeRegions`
