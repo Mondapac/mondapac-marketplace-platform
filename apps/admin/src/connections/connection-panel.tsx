@@ -78,7 +78,7 @@ export function ConnectionPanel({
     readonly tone: 'attention' | 'critical';
     readonly text: string;
   } | null>(null);
-  // Counts the changes that went through. The form or button that was used is often gone by then, so
+  // Counts the changes that went through, here or by someone else. The form or button that was used is often gone by then, so
   // the heading of the key takes the focus.
   const heading = useRef<HTMLHeadingElement>(null);
   const [changes, setChanges] = useState(0);
@@ -114,6 +114,7 @@ export function ConnectionPanel({
     setOpen(null);
     form.reset();
     if (await reload()) setNotice({ tone: 'attention', text: t('changed-by-someone') });
+    setChanges((count) => count + 1);
   }
 
   const form = useConnectionValues({
