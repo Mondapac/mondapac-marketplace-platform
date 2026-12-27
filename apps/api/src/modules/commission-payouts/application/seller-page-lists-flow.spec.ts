@@ -88,6 +88,7 @@ describe.each([['AU'], ['ZZ']] as const)('the seller page lists in market %s', (
     sellerKnown = true;
     const policy: CommissionPolicy = {
       settings: (m) => ({ currency: FIXTURES[m.marketId as 'AU' | 'ZZ'].currency }) as never,
+      firstValues: () => null,
     };
     const sums: Pick<LedgerRepository, 'sums'> = {
       sums: (m, sellerId) => {

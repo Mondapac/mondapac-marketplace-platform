@@ -1,3 +1,7 @@
+import type {
+  MarketCommissionRepository,
+  StoredMarketCommission,
+} from '../../src/modules/commission-payouts/application/ports/market-commission.repository';
 import type { DisputeDecision } from '../../src/modules/commission-payouts/domain/dispute';
 import { ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
@@ -439,6 +443,15 @@ export class MemoryRewards implements CommissionRewardRepository {
       });
     }
     return Promise.resolve();
+  }
+}
+
+/** The Market's dated commission values: empty until a test puts a version in. */
+export class MemoryMarketCommission implements MarketCommissionRepository {
+  stored: StoredMarketCommission = { generalRate: [], exclusiveRule: [] };
+
+  versions(): Promise<StoredMarketCommission> {
+    return Promise.resolve(this.stored);
   }
 }
 

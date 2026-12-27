@@ -41,7 +41,7 @@ export class ConfigMarketingPolicy implements MarketingPolicy, ReferralRewardTax
       campaignLinks: config.marketing.campaignLinks?.enabled === true,
       campaignEmails: this.#emails(config.marketing.campaignEmails),
       sellerReferral: config.marketing.sellerReferral?.enabled === true,
-      commissionRateBps: config.commissionPayouts?.defaultRateBps ?? null,
+      takesCommission: config.commissionPayouts !== undefined,
       orderMargin:
         margin === undefined
           ? null

@@ -13,6 +13,8 @@ import { HoldCommissionRewards } from '../../src/modules/commission-payouts/appl
 import { RecordSellerOrderPaid } from '../../src/modules/commission-payouts/application/use-cases/record-seller-order-paid.use-case';
 import { SettleRewardHolds } from '../../src/modules/commission-payouts/application/use-cases/settle-reward-holds.use-case';
 import { StaleRewardHolds } from '../../src/modules/commission-payouts/application/use-cases/stale-reward-holds.use-case';
+import { MarketCommissionReader } from '../../src/modules/commission-payouts/application/market-commission-reader';
+import { PrismaMarketCommissionRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-market-commission.repository';
 import { ConfigCommissionPolicy } from '../../src/modules/commission-payouts/infrastructure/config-commission-policy';
 import { PrismaCommissionRewardRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-commission-reward.repository';
 import { PrismaLedgerRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-ledger.repository';
@@ -386,6 +388,10 @@ describe.each(TEST_MARKETS)('store credit at checkout in market %s (database)', 
     const cp = {
       unitOfWork: db.unitOfWork,
       rates: new PrismaSellerRateRepository(db.service),
+      marketCommission: new MarketCommissionReader(
+        policy,
+        new PrismaMarketCommissionRepository(db.service),
+      ),
       ledger,
       rewards: new PrismaCommissionRewardRepository(db.service),
       policy: {

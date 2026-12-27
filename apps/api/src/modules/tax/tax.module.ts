@@ -55,7 +55,14 @@ import { CategoryRates } from './application/use-cases/category-rates.use-case';
 import { ReverseRefundTax } from './application/use-cases/reverse-refund-tax.use-case';
 import { ReverseRefundTaxForSystem } from './application/use-cases/reverse-refund-tax-for-system.use-case';
 import { IncludedTaxPreview } from './application/use-cases/included-tax-preview.use-case';
-import { TAX_FACADE, TAX_PERMISSIONS, TAX_PREVIEW_FACADE, TAX_STEP_UP_ACTIONS } from './contracts';
+import {
+  LateBoundUsualCommission,
+  TAX_FACADE,
+  TAX_PERMISSIONS,
+  TAX_PREVIEW_FACADE,
+  TAX_STEP_UP_ACTIONS,
+  TAX_USUAL_COMMISSION,
+} from './contracts';
 import { TAX_AUDIT_ACTIONS } from './domain/audit';
 import { taxProviders } from './infrastructure/tax-providers';
 import { TaxPreviewFacadeImplementation } from './presentation/tax-preview.facade';
@@ -73,6 +80,7 @@ const PORTS: readonly [keyof TaxDependencies, InjectionToken][] = [
   ['registrations', SELLER_REGISTRATIONS],
   ['adminNames', TAX_ADMIN_NAMES],
   ['secondAdmin', TAX_SECOND_ADMIN_POLICY],
+  ['usualCommission', TAX_USUAL_COMMISSION],
   ['stepUp', STEP_UP_CONSUMER],
   ['audit', AUDIT_WRITER],
   ['ids', ID_GENERATOR],
@@ -130,6 +138,8 @@ function useCaseProvider<U, D>(
     registerPermissions('tax', TAX_PERMISSIONS),
     registerStepUpActions('tax', TAX_STEP_UP_ACTIONS),
     ...taxProviders,
+    // Bound at start by `CommissionPayoutsUsualCommissionModule`.
+    { provide: TAX_USUAL_COMMISSION, useClass: LateBoundUsualCommission },
     ...[
       CalculateTax,
       CategoryRates,
@@ -191,6 +201,6 @@ function useCaseProvider<U, D>(
       useFactory: (preview: IncludedTaxPreview) => new TaxPreviewFacadeImplementation(preview),
     },
   ],
-  exports: [TAX_FACADE, TAX_PREVIEW_FACADE, ADVISER_TOPICS_FACADE],
+  exports: [TAX_FACADE, TAX_PREVIEW_FACADE, ADVISER_TOPICS_FACADE, TAX_USUAL_COMMISSION],
 })
 export class TaxModule {}

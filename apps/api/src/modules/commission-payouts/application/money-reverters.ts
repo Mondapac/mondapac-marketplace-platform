@@ -10,6 +10,7 @@ import { CommissionRateReverted, PayoutTermsReverted } from '../domain/audit';
 import { isRateBps } from '../domain/commission';
 import { parsePayoutTermsOverride, type PayoutTermsOverride } from '../domain/payout-terms';
 import type { SellerNames } from './ports/seller-names';
+import { valueAt } from '../domain/market-commission';
 import type { CommissionPayoutsDependencies } from './commission-payouts-dependencies';
 import { termsValues } from './money-review';
 import type { PayoutTermsOverrideRecord } from './ports/payout-terms.repository';
@@ -94,8 +95,11 @@ export class CommissionRateReverter implements SystemChangeReverter {
     const restore = rateOf(request.before.rateBps);
     const expected = rateOf(request.after.rateBps);
     if (sellerId === null || restore === undefined || expected === undefined) return 'gone';
-    const settings = this.deps.policy.settings(context.market);
-    if (settings === null) throw new Error('commission-payouts: the Market has no commission rate');
+    const commission = await this.deps.marketCommission.read(context.market);
+    if (commission === null) {
+      throw new Error('commission-payouts: the Market has no commission rate');
+    }
+    const marketRateBps = valueAt(commission.generalRate, this.deps.clock.now());
     const current = await this.deps.rates.findForUpdate(context.market, sellerId);
     if ((current?.rateBps ?? null) !== expected) return 'changed-since';
     if (restore === null) {
@@ -116,7 +120,7 @@ export class CommissionRateReverter implements SystemChangeReverter {
         before: { rateBps: current?.rateBps ?? null },
         after: {
           rateBps: restore,
-          marketRateBps: settings.defaultRateBps,
+          marketRateBps,
           requestId: request.requestId,
         },
       }),

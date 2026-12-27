@@ -2,6 +2,11 @@
 // Other modules may import only what this file exports, through ../index.ts.
 export { TAX_AUDIT_ACTIONS } from '../domain/audit';
 export {
+  LateBoundUsualCommission,
+  TAX_USUAL_COMMISSION,
+  type UsualCommission,
+} from './usual-commission.contract';
+export {
   TAX_ADVISER_ANSWER_MANAGE,
   TAX_ADVISER_ANSWER_VIEW,
   TAX_PERMISSIONS,

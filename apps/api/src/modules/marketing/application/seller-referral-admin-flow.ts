@@ -77,8 +77,9 @@ export async function viewReferralTerms(
   if (!admin.ok) return admin;
   const settings = deps.policy.settings(context.market);
   if (settings === null) return err({ code: 'marketing.unavailable' });
-  const { currency, commissionRateBps: maxRateBps } = settings;
+  const { currency } = settings;
   const rewardsAllowed = await deps.policy.rewardsOpen(context).catch(() => false);
+  const maxRateBps = await deps.generalCommission.rateBps(context);
   const enabled = referralSettings(deps, context) !== null;
   return deps.unitOfWork.run<ReferralTermsView, MarketingFailure>(
     context.market,
@@ -98,18 +99,18 @@ export interface ReferralTermsCost extends ShopReferralCost {
  * What one referral on these terms can cost at most, and what the goal's sales leave (R17). It reads
  * and writes nothing, and works while the switch is off.
  */
-export function previewReferralTerms(
+export async function previewReferralTerms(
   deps: SellerReferralDependencies,
   context: CallContext,
   input: { readonly terms?: unknown },
-): Result<ReferralTermsCost, MarketingFailure> {
+): Promise<Result<ReferralTermsCost, MarketingFailure>> {
   const admin = adminOf(context);
   if (!admin.ok) return admin;
   const settings = deps.policy.settings(context.market);
-  if (settings === null || settings.commissionRateBps === null) {
-    return err({ code: 'marketing.unavailable' });
-  }
-  const { currency, commissionRateBps, orderMargin } = settings;
+  if (settings === null) return err({ code: 'marketing.unavailable' });
+  const commissionRateBps = await deps.generalCommission.rateBps(context);
+  if (commissionRateBps === null) return err({ code: 'marketing.unavailable' });
+  const { currency, orderMargin } = settings;
   const read = readTerms(input.terms, commissionRateBps);
   if ('issues' in read) return invalid(read.issues);
   return ok({ currency, ...shopReferralCost(read.terms, commissionRateBps, orderMargin) });
@@ -132,7 +133,9 @@ export async function publishReferralTerms(
   if (typeof expected !== 'number' || !Number.isInteger(expected) || expected < 0) {
     return invalid([{ path: 'expectedVersion', code: 'value' }]);
   }
-  const read = readTerms(input.terms, settings.commissionRateBps);
+  const commissionRateBps = await deps.generalCommission.rateBps(context);
+  if (commissionRateBps === null) return err({ code: 'marketing.unavailable' });
+  const read = readTerms(input.terms, commissionRateBps);
   if ('issues' in read) return invalid(read.issues);
   const { market } = context;
   return deps.unitOfWork.run<PublishedReferralTerms, MarketingFailure>(market, async () => {
