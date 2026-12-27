@@ -21,12 +21,27 @@ import type {
 import type { DisputeState } from '../../src/modules/payments/domain/dispute';
 import { PAYMENTS_EVENTS } from '../../src/modules/payments/domain/events';
 import type { OutboxWriter } from '../../src/platform/events/outbox-writer';
-import type {
-  EventOutcome,
-  PendingEvent,
-  ReceivedEvent,
-  StripeEventInbox,
+import {
+  MAX_ATTEMPTS,
+  type EventOutcome,
+  type PendingEvent,
+  type ReceivedEvent,
+  type StripeEventInbox,
 } from '../../src/modules/payments/application/ports/stripe-event-inbox';
+import type {
+  AttentionWindow,
+  StripeEventListStore,
+} from '../../src/modules/payments/application/ports/stripe-event-list.store';
+import {
+  kindOfEvent,
+  STRIPE_EVENT_VIEWS,
+  type ListedStripeEvent,
+  type StripeEventCursor,
+  type StripeEventFilter,
+  type StripeEventRerun,
+  type StripeEventSort,
+  type StripeEventView,
+} from '../../src/modules/payments/domain/stripe-event-list';
 import type {
   DueFeeRead,
   FeeBackfill,
@@ -252,6 +267,110 @@ export class MemoryInbox implements StripeEventInbox {
   }
   get(market: string, eventId: string): Row | undefined {
     return this.rows.get(`${market}/${eventId}`);
+  }
+}
+
+/** The admin's reads of a {@link MemoryInbox}, and putting an event back in it. */
+export class MemoryStripeEventList implements StripeEventListStore {
+  readonly reruns: (StripeEventRerun & { readonly marketId: string })[] = [];
+  /** Runs before the event is put back (another admin, or a worker, was first). */
+  beforePutBack: () => void = () => undefined;
+
+  constructor(private readonly inbox: MemoryInbox) {}
+
+  private matching(market: MarketContext, view: StripeEventView, window: AttentionWindow) {
+    const before = (a: Temporal.Instant, b: Temporal.Instant) =>
+      a.epochMilliseconds < b.epochMilliseconds;
+    return [...this.inbox.rows.values()].filter((row) => {
+      if (row.market !== market.marketId) return false;
+      switch (view) {
+        case 'attention':
+          return row.processedAt === null
+            ? before(row.receivedAt, window.staleBefore)
+            : row.outcome === 'failed' && !before(row.receivedAt, window.failedSince);
+        case 'failed':
+          return row.outcome === 'failed';
+        case 'waiting':
+          return row.processedAt === null;
+        case 'refused':
+          return row.outcome === 'rejected';
+        case 'rerun':
+          return row.attemptsBase > 0;
+      }
+    });
+  }
+  private filtered(market: MarketContext, filter: StripeEventFilter, window: AttentionWindow) {
+    return this.matching(market, filter.view, window).filter(
+      (row) =>
+        (filter.kind === null || kindOfEvent(row.type) === filter.kind) &&
+        (filter.reference === null || [row.eventId, row.objectId].includes(filter.reference)) &&
+        (filter.from === null ||
+          row.receivedAt.epochMilliseconds >= filter.from.epochMilliseconds) &&
+        (filter.to === null || row.receivedAt.epochMilliseconds < filter.to.epochMilliseconds),
+    );
+  }
+  page(
+    market: MarketContext,
+    filter: StripeEventFilter,
+    window: AttentionWindow,
+    sort: StripeEventSort,
+    offset: number,
+    limit: number,
+    after: StripeEventCursor | null = null,
+  ): Promise<ListedStripeEvent[]> {
+    const sign = sort.direction === 'asc' ? 1 : -1;
+    const rows = this.filtered(market, filter, window).sort(
+      (a, b) =>
+        sign *
+        (a.receivedAt.epochMilliseconds - b.receivedAt.epochMilliseconds ||
+          (a.eventId < b.eventId ? -1 : 1)),
+    );
+    const start =
+      after === null ? offset : rows.findIndex((row) => row.eventId === after.eventId) + 1;
+    return Promise.resolve(rows.slice(start, start + limit));
+  }
+  count(market: MarketContext, filter: StripeEventFilter, window: AttentionWindow) {
+    return Promise.resolve(this.filtered(market, filter, window).length);
+  }
+  countByView(market: MarketContext, window: AttentionWindow) {
+    return Promise.resolve(
+      Object.fromEntries(
+        STRIPE_EVENT_VIEWS.map((view) => [view, this.matching(market, view, window).length]),
+      ) as Record<StripeEventView, number>,
+    );
+  }
+  byIds(market: MarketContext, eventIds: readonly string[]): Promise<ListedStripeEvent[]> {
+    return Promise.resolve(
+      [...this.inbox.rows.values()]
+        .filter((row) => row.market === market.marketId && eventIds.includes(row.eventId))
+        .map((row) => ({ ...row })),
+    );
+  }
+  rerunsOf(market: MarketContext, eventId: string) {
+    return Promise.resolve(
+      this.reruns
+        .filter((rerun) => rerun.marketId === market.marketId && rerun.eventId === eventId)
+        .toReversed(),
+    );
+  }
+  putBack(market: MarketContext, rerun: StripeEventRerun) {
+    this.beforePutBack();
+    const key = `${market.marketId}/${rerun.eventId}`;
+    const row = this.inbox.rows.get(key);
+    if (row?.outcome !== 'failed' || row.attempts !== rerun.attemptsBefore) {
+      return Promise.resolve(false);
+    }
+    const attempts = Math.max(rerun.attemptsBefore, MAX_ATTEMPTS) + 1;
+    this.inbox.rows.set(key, {
+      ...row,
+      attempts,
+      attemptsBase: attempts,
+      nextAttemptAt: rerun.requestedAt,
+      processedAt: null,
+      outcome: null,
+    });
+    this.reruns.push({ ...rerun, marketId: market.marketId });
+    return Promise.resolve(true);
   }
 }
 

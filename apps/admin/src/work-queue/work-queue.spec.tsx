@@ -150,7 +150,7 @@ describe('the work-queue query', () => {
       'sellers.applications',
       'ordering.late-deliveries',
     ]);
-    expect(keys({ sort: 'name', direction: 'asc' })[0]).toBe('catalog.brand-merges');
+    expect(keys({ sort: 'name', direction: 'asc' })[0]).toBe('commission-payouts.payout-holds');
     expect(viewCounts(rows)).toEqual({
       'needs-action': 6,
       all: 7,

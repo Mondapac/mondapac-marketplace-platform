@@ -1242,6 +1242,80 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
     });
   });
 
+  describe('money given back in Stripe before the event runs again (accounting 1.5)', () => {
+    /** An order whose capture passed at Stripe and never reached us, with its stock committed. */
+    const halfPaid = async () => {
+      const order = await placed();
+      gateway.captureFails = { code: 'payment.provider-unavailable' };
+      expect(await confirm(order.id)).toEqual(err({ code: 'ordering.try-again' }));
+      gateway.captureFails = { code: 'payment.provider-rejected' };
+      gateway.voidFails = { code: 'payment.provider-rejected' };
+      inventory.releaseCommitted = true;
+      return order;
+    };
+    /** The event as the worker reports it once Stripe says that the money was taken. */
+    const paidEvent = (order: OrderState) =>
+      new ConfirmPayment(gate, deps).execute(system, {
+        captured: true,
+        attempt: 1,
+        orderId: order.id,
+        paymentIntentId: 'pi_test_1',
+        amount: money(order.total.amount, currency),
+        card: { methodType: 'card', brand: 'visa' },
+      });
+    const rowOf = (order: OrderState) => orders.rows.get(order.id)!;
+    const types = () => written.map((event) => event.type);
+
+    it('still confirms the order while the money is here, without a second capture', async () => {
+      const order = await halfPaid();
+      gateway.intentStates.set('pi_test_1', 'taken');
+      expect(await paidEvent(order)).toEqual(ok('confirmed'));
+      expect(rowOf(order)).toMatchObject({ status: 'confirmed', paymentState: 'captured' });
+      expect(gateway.captured).toEqual([]);
+    });
+
+    it('ends the order unpaid and frees its stock when all of it went back', async () => {
+      const order = await halfPaid();
+      gateway.intentStates.set('pi_test_1', 'returned');
+      expect(await paidEvent(order)).toEqual(ok('voided'));
+      expect(rowOf(order)).toMatchObject({
+        status: 'cancelled',
+        cancelReason: 'payment-failed',
+        paymentState: 'voided',
+      });
+      expect(inventory.calls.filter((call) => call.startsWith('cancel-line:'))).toHaveLength(
+        order.lines.length,
+      );
+      expect(types()).toContain('ordering.order-cancelled.v1');
+      expect(types()).not.toContain('ordering.order-paid.v1');
+      expect(gateway.captured).toEqual([]);
+      // Run once more: the order is over, nothing happens twice.
+      const calls = inventory.calls.length;
+      expect((await paidEvent(order)).ok).toBe(true);
+      expect(rowOf(order).status).toBe('cancelled');
+      expect(inventory.calls).toHaveLength(calls);
+      expect(types().filter((type) => type === 'ordering.order-cancelled.v1')).toHaveLength(1);
+    });
+
+    it.each(['part-returned', 'money-moving', 'unpaid'] as const)(
+      'neither confirms nor cancels while Stripe says %s',
+      async (state) => {
+        const order = await halfPaid();
+        gateway.intentStates.set('pi_test_1', state);
+        expect(await paidEvent(order)).toEqual(err({ code: 'ordering.try-again' }));
+        expect(rowOf(order).status).toBe('pending-payment');
+        expect(types()).toEqual([]);
+      },
+    );
+
+    it('waits when Stripe cannot say where the money stands', async () => {
+      const order = await halfPaid();
+      gateway.intentReadFails = { code: 'payment.provider-unavailable' };
+      expect(await paidEvent(order)).toEqual(err({ code: 'ordering.try-again' }));
+      expect(rowOf(order).status).toBe('pending-payment');
+    });
+  });
+
   describe('an order paid partly with store credit (marketing 3.1b)', () => {
     let wallet: FakeOrderWallet;
     let ownClock: FixedClock;
@@ -1422,6 +1496,27 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       later({ hours: 30 });
       expect(await finish()).toEqual({ confirmed: 1, voided: 0, waiting: 0 });
       expect(inventory.calls.some((c) => c.startsWith('cancel-line:'))).toBe(false);
+    });
+
+    it('never confirms an order in the nightly finish whose card money went back in Stripe', async () => {
+      const order = await withCredit();
+      gateway.captureFails = { code: 'payment.provider-unavailable' };
+      await confirm(order.id, cardDue(order));
+      gateway.captureFails = { code: 'payment.provider-rejected' };
+      gateway.voidFails = { code: 'payment.provider-rejected' };
+      inventory.releaseCommitted = true;
+      // A part of it: it waits for a person.
+      gateway.intentStates.set('pi_test_1', 'part-returned');
+      later({ hours: 30 });
+      expect(await finish()).toEqual({ confirmed: 0, voided: 0, waiting: 1 });
+      expect(rowOf(order).status).toBe('pending-payment');
+      // All of it: the order ends and its credit goes back.
+      gateway.intentStates.set('pi_test_1', 'returned');
+      later({ hours: 30 });
+      expect(await finish()).toEqual({ confirmed: 0, voided: 1, waiting: 0 });
+      expect(rowOf(order)).toMatchObject({ status: 'cancelled', paymentState: 'voided' });
+      expect(inventory.calls.some((call) => call.startsWith('cancel-line:'))).toBe(true);
+      expect(await settleCancelled(order)).toEqual(ok('returned'));
     });
 
     it('undoes a repeat of the same cart also after its stock was committed', async () => {

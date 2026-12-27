@@ -106,7 +106,7 @@ describe.each(TEST_MARKETS)('Stripe event inbox in market %s (database)', (code)
     );
     const due = await value(market, () => inbox.due(market, far, 500));
     expect(due.filter((e) => e.eventId === eventId)).toEqual([
-      { ...received(eventId, far), attempts: 0 },
+      { ...received(eventId, far), attempts: 0, attemptsBase: 0 },
     ]);
     // Another Market never sees it.
     expect(
