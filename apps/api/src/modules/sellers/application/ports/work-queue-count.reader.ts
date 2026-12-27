@@ -29,4 +29,11 @@ export interface SellersWorkQueueCountReader {
     now: Temporal.Instant,
     staleBefore: Temporal.Instant,
   ): Promise<WorkQueueCount>;
+
+  /** The open tax checks. Overdue: the day to settle the difference has passed; no age limit. */
+  taxChecks(
+    market: MarketContext,
+    now: Temporal.Instant,
+    staleBefore: Temporal.Instant,
+  ): Promise<WorkQueueCount>;
 }

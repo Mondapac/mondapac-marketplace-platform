@@ -15,6 +15,8 @@ export const REGISTER_SWITCH_REFRESH_MS = 15_000;
  */
 export class FollowedBusinessRegisterSwitch implements OnModuleInit, OnModuleDestroy {
   #timer: NodeJS.Timeout | null = null;
+  /** The last read of each Market: the next one starts after it, so an older answer never wins. */
+  readonly #last = new Map<string, Promise<void>>();
 
   constructor(
     private readonly deps: Pick<SettingsDependencies, 'unitOfWork' | 'settings'>,
@@ -35,7 +37,16 @@ export class FollowedBusinessRegisterSwitch implements OnModuleInit, OnModuleDes
     this.#timer = null;
   }
 
-  async follow(market: MarketContext): Promise<void> {
+  follow(market: MarketContext): Promise<void> {
+    const read = (this.#last.get(market.marketId) ?? Promise.resolve()).then(() =>
+      this.#read(market),
+    );
+    this.#last.set(market.marketId, read);
+    return read;
+  }
+
+  /** Never rejects. */
+  async #read(market: MarketContext): Promise<void> {
     try {
       const read = await this.deps.unitOfWork.run(
         market,

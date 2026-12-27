@@ -26,6 +26,7 @@ import {
   type RowActionRule,
 } from '../../../platform/list-query';
 import { SELLER_ACCESS_VIEW } from '../../identity';
+import { SELLERS_TAX_REGISTRATION_VIEW } from '../contracts/permissions';
 import {
   AREA_CODE,
   isStateTab,
@@ -53,9 +54,19 @@ import {
   type SellerListRowAction,
   type SellerListSortKey,
 } from '../domain/seller-super-list';
+import {
+  compareTaxChecks,
+  isTaxCheckOverdue,
+  matchesTaxCheckFilter,
+  TAX_CHECK_FILTERS,
+  type OpenTaxCheck,
+  type TaxCheckFilter,
+  type TaxCheckProblem,
+} from '../domain/tax-check';
 import type { SellerAccountDirectory } from './ports/seller-account-directory';
 import type { ListCounts, ListedSeller, ListPageQuery } from './ports/seller-list.repository';
 import type { EditedNamesByArea } from './ports/service-area-names.repository';
+import type { TaxCheckReader } from './ports/tax-check.reader';
 import {
   decorateListRows,
   ListLog,
@@ -76,11 +87,15 @@ import {
 // Privacy (sellers design 7.8; Hassan M4): clear fields only, no business name, phone, address or
 // number. The status and the owner's name and email come from `identity` only for a caller that
 // holds `identity.seller-access.view` (asked through the status probe). No log line holds the
-// search term, a store name, a name or an email.
+// search term, a store name, a name or an email. The open tax check of a row and the filter on it need
+// `sellers.tax-registration.view` (tax section PR 1.2).
 
 export interface SellerSuperListDependencies extends Omit<SellerListDependencies, 'authorisation'> {
   /** Answers `ok` when the caller holds `identity.seller-access.view` (fails closed). */
   readonly statusProbe: PermissionProbe;
+  /** Answers `ok` when the caller holds `sellers.tax-registration.view` (fails closed). */
+  readonly taxCheckProbe: PermissionProbe;
+  readonly taxChecks: TaxCheckReader;
   readonly sheetWriter: SheetWriter;
 }
 
@@ -92,7 +107,15 @@ const EXPORT_CHUNK = 100;
 
 const ACTIVITY_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-const SELECTOR_KEYS = ['view', 'kind', 'outsideArea', 'areaCode', 'activityId', 'q'] as const;
+const SELECTOR_KEYS = [
+  'view',
+  'kind',
+  'outsideArea',
+  'areaCode',
+  'activityId',
+  'taxCheck',
+  'q',
+] as const;
 const LIST_KEYS = new Set<string>([
   ...SELECTOR_KEYS,
   'ids',
@@ -112,6 +135,7 @@ const EXPORT_KEYS = new Set<string>([
 ]);
 
 const STATUS_KEY = SELLER_ACCESS_VIEW.key;
+const TAX_CHECK_KEY = SELLERS_TAX_REGISTRATION_VIEW.key;
 const ROW_RULES: readonly RowActionRule<SellerListRow>[] = [{ id: 'open', permission: null }];
 
 /** The request is the raw JSON body: a closed record, checked here. */
@@ -125,7 +149,20 @@ export type SellerSuperListFailure =
   | { readonly code: 'file.not-found' }
   | { readonly code: 'batch.too-large'; readonly max: number; readonly total?: number };
 
+/** Both answers about the tax registration of a seller the business register contradicts. */
+export interface SellerListTaxCheck {
+  readonly problem: TaxCheckProblem;
+  readonly registered: boolean | null;
+  readonly registerSays: boolean | null;
+  readonly since: string;
+  readonly settleBy: string | null;
+  /** `settleBy` has passed, on the server clock. */
+  readonly overdue: boolean;
+}
+
 export interface SellerSuperListRow extends SellerListRow {
+  /** Null without an open check, and for a caller without `sellers.tax-registration.view`. */
+  readonly taxCheck: SellerListTaxCheck | null;
   readonly actions: readonly SellerListRowAction[];
 }
 
@@ -160,6 +197,7 @@ interface Selector {
   readonly areaCode: string | null;
   /** A business activity id, `none`, or null for no filter. */
   readonly activityId: string | null;
+  readonly taxCheck: TaxCheckFilter | null;
   readonly search: ListSearch | null;
 }
 
@@ -223,6 +261,13 @@ function parseSelector(
     if (isStateTab(tab)) return listQueryInvalid('activityId', 'tab');
     activityId = value;
   }
+  let taxCheck: TaxCheckFilter | null = null;
+  if (!absent(record['taxCheck'])) {
+    const found = TAX_CHECK_FILTERS.find((candidate) => candidate === record['taxCheck']);
+    if (found === undefined) return listQueryInvalid('taxCheck', 'value');
+    if (tab !== 'all') return listQueryInvalid('taxCheck', 'tab');
+    taxCheck = found;
+  }
   let search: ListSearch | null = null;
   if (!absent(record['q'])) {
     const parsed = parseListSearch(record['q']);
@@ -230,17 +275,17 @@ function parseSelector(
     if (parsed.search !== null && isStateTab(tab)) return listQueryInvalid('q', 'tab');
     search = parsed.search;
   }
-  return ok({ tab, kind, outsideArea, areaCode, activityId, search });
+  return ok({ tab, kind, outsideArea, areaCode, activityId, taxCheck, search });
 }
 
 function parseQuery(
   record: Readonly<Record<string, unknown>>,
-  tab: ListTab,
+  { tab, taxCheck }: Pick<Selector, 'tab' | 'taxCheck'>,
 ): Result<ListQuery<SellerListSortKey>, ListQueryFailure> {
   const query = parseListQuery<SellerListSortKey>(record, {
     sorts: SELLER_LIST_SORT_KEYS,
     defaultSort: 'queue',
-    defaultDirection: (sort) => (sort === 'name' ? 'asc' : queueDirectionOf(tab)),
+    defaultDirection: (sort) => (sort === 'queue' ? queueDirectionOf(tab) : 'asc'),
     defaultPageSize: SELLER_SUPER_LIST_DEFAULT_PAGE_SIZE,
     maxPageSize: SELLER_SUPER_LIST_MAX_PAGE_SIZE,
     maxPage: MAX_PAGED_ROWS,
@@ -248,6 +293,9 @@ function parseQuery(
   if (!query.ok) return query;
   const problem = orderProblem(tab, { key: query.value.sort, direction: query.value.direction });
   if (problem !== null) return listQueryInvalid(problem, 'tab');
+  if (query.value.sort === 'tax-due' && taxCheck === null) {
+    return listQueryInvalid('sort', 'needs-tax-check');
+  }
   return query;
 }
 
@@ -274,9 +322,13 @@ const parseSellerIds = (raw: string, max: number) =>
     return parsed.ok ? parsed.value : null;
   });
 
-/** Whether the caller holds `identity.seller-access.view`; a failed probe counts as no. */
-async function statusShown(deps: SellerSuperListDependencies, context: CallContext) {
-  return (await heldKeys(context, { [STATUS_KEY]: deps.statusProbe })).has(STATUS_KEY);
+/** What the caller may see beside the sellers' own rows; a failed probe counts as no. */
+async function shownTo(deps: SellerSuperListDependencies, context: CallContext) {
+  const held = await heldKeys(context, {
+    [STATUS_KEY]: deps.statusProbe,
+    [TAX_CHECK_KEY]: deps.taxCheckProbe,
+  });
+  return { showStatus: held.has(STATUS_KEY), showTaxChecks: held.has(TAX_CHECK_KEY) };
 }
 
 /** The filters of a file tab as the repository reads them. */
@@ -329,11 +381,60 @@ async function candidatesOf(
 /** The candidates within the limit: a search or named ids never reach a seller outside it. */
 function withinLimit(
   named: readonly Id<'Seller'>[] | null,
-  limit: SellerListLimit | null,
+  limit: Pick<SellerListLimit, 'sellerIds'> | null,
 ): readonly Id<'Seller'>[] | null {
   if (limit === null) return named;
   return named === null ? [...limit.sellerIds] : named.filter((id) => limit.sellerIds.has(id));
 }
+
+type FileTabRead = {
+  /** The sellers the search, the limit and the tax-check filter leave; null when none of them asks. */
+  readonly named: readonly Id<'Seller'>[] | null;
+  /** The place of each open check in the order of work, for the sort `tax-due`. */
+  readonly rank: ReadonlyMap<Id<'Seller'>, number>;
+};
+
+/** What a file tab may list, in the open unit. */
+async function namedOf(
+  deps: SellerSuperListDependencies,
+  context: CallContext,
+  selector: Selector,
+  picked: readonly Id<'Seller'>[] | null,
+  limit: SellerListLimit | null,
+): Promise<Result<FileTabRead, SellerSuperListFailure>> {
+  const found = picked ?? (await candidatesOf(deps, context, selector.search));
+  if (found === 'too-broad') return err({ code: 'search.too-broad' });
+  const named = withinLimit(found, limit);
+  const { taxCheck } = selector;
+  if (taxCheck === null) return ok({ named, rank: new Map() });
+  const checks = (await deps.taxChecks.openChecks(context.market, deps.clock.now(), named))
+    .filter((check) => matchesTaxCheckFilter(check, taxCheck))
+    .sort(compareTaxChecks);
+  // More ids than a file shows rows: the filters must be narrower, the list is never cut.
+  if (checks.length > LIST_EXPORT_MAX_ROWS) return err({ code: 'search.too-broad' });
+  return ok({
+    named: checks.map((check) => check.sellerId),
+    rank: new Map(checks.map((check, place) => [check.sellerId, place])),
+  });
+}
+
+/** Every file `filter` names, by the order of work of their open checks. */
+async function byTaxDue(
+  deps: SellerSuperListDependencies,
+  context: CallContext,
+  tab: FileTab,
+  filter: ListPageQuery,
+  rank: FileTabRead['rank'],
+  direction: SellerListOrder['direction'],
+): Promise<readonly ListedSeller[]> {
+  const files = await readTab(deps, context, tab, { ...filter, offset: 0, take: rank.size });
+  const turn = direction === 'asc' ? 1 : -1;
+  return [...files].sort((a, b) => turn * (rank.get(a.sellerId)! - rank.get(b.sellerId)!));
+}
+
+/** The order the seller files are read in: `tax-due` is not theirs, it is sorted afterwards. */
+const fileOrderOf = ({ sort, direction }: ListQuery<SellerListSortKey>): SellerListOrder =>
+  sort === 'tax-due' ? { key: 'queue', direction: 'desc' } : { key: sort, direction };
 
 /**
  * Runs one unit on `sellers`' tables, read-only unless `writes` (the record of a read); a failure is
@@ -427,9 +528,36 @@ async function walkState(
   return ok({ ids, next, counts: counts! });
 }
 
-function withActions(rows: readonly SellerListRow[]): SellerSuperListRow[] {
+/** The open checks of these sellers; empty for a caller who may not see them. */
+async function taxChecksOf(
+  deps: SellerSuperListDependencies,
+  context: CallContext,
+  ids: readonly Id<'Seller'>[],
+  shown: boolean,
+): Promise<Result<ReadonlyMap<string, SellerListTaxCheck>, SellerSuperListFailure>> {
+  if (!shown || ids.length === 0) return ok(new Map());
+  const now = deps.clock.now();
+  const viewOf = (check: OpenTaxCheck): SellerListTaxCheck => ({
+    problem: check.problem,
+    registered: check.registered,
+    registerSays: check.registerSays,
+    since: check.since.toString(),
+    settleBy: check.settleBy?.toString() ?? null,
+    overdue: isTaxCheckOverdue(check, now),
+  });
+  return inUnit(deps, context, async () => {
+    const checks = await deps.taxChecks.openChecks(context.market, now, ids);
+    return ok(new Map(checks.map((check) => [check.sellerId as string, viewOf(check)])));
+  });
+}
+
+function withActions(
+  rows: readonly SellerListRow[],
+  taxChecks: ReadonlyMap<string, SellerListTaxCheck>,
+): SellerSuperListRow[] {
   return rows.map((row) => ({
     ...row,
+    taxCheck: taxChecks.get(row.sellerId) ?? null,
     actions: rowActions(row, ROW_RULES, new Set<string>()) as SellerListRowAction[],
   }));
 }
@@ -452,15 +580,16 @@ export async function listSellers(
   if (limit !== null && tab !== 'all') return listQueryInvalid('view', 'tab');
   const namedIds = parseNamedIds(record.value, tab);
   if (!namedIds.ok) return namedIds;
-  const query = parseQuery(record.value, tab);
+  const query = parseQuery(record.value, selector.value);
   if (!query.ok) return query;
   const { page, pageSize, paging } = query.value;
   const { offset, limit: take } = pageWindow(query.value);
   // Page numbers stop at MAX_PAGED_ROWS (the extra row of Previous/Next only tells `hasNext`).
   if (offset + pageSize > MAX_PAGED_ROWS) return listQueryInvalid('page', 'range');
 
-  const showStatus = await statusShown(deps, context);
+  const { showStatus, showTaxChecks } = await shownTo(deps, context);
   if (isStateTab(tab) && !showStatus) return err({ code: 'access.denied' });
+  if (selector.value.taxCheck !== null && !showTaxChecks) return err({ code: 'access.denied' });
   const edited: EditedNamesByArea = await deps.areaNames.edited(context.market);
   const areas = await listAreasOf(deps, context, edited);
 
@@ -502,15 +631,15 @@ export async function listSellers(
         ? listPage(read.value.files, query.value, stateCounts[STATE_COUNT_OF[tab]])
         : { items: read.value.files, page, pageSize, paging, total: null, hasNext };
   } else {
-    const order: SellerListOrder = { key: query.value.sort, direction: query.value.direction };
+    const order = fileOrderOf(query.value);
     const fileTab = tab;
     const openAreaCodes = await deps.onboardingAreas.openCodes(context.market);
     const record = limit?.recordRead ?? null;
     const work = async () => {
       const tabCounts = await deps.list.counts(context.market);
-      const found = namedIds.value ?? (await candidatesOf(deps, context, selector.value.search));
-      if (found === 'too-broad') return err({ code: 'search.too-broad' as const });
-      const named = withinLimit(found, limit);
+      const asked = await namedOf(deps, context, selector.value, namedIds.value, limit);
+      if (!asked.ok) return asked;
+      const { named, rank } = asked.value;
       if (named !== null && named.length === 0) {
         await record?.(0);
         return ok({ counts: tabCounts, rows: [] as readonly ListedSeller[], total: 0 });
@@ -518,7 +647,13 @@ export async function listSellers(
       const filter = pageQuery(openAreaCodes, selector.value, named, order, offset, take);
       const total =
         paging === 'pages' ? await deps.list.countMatching(context.market, fileTab, filter) : null;
-      const rows = await readTab(deps, context, fileTab, filter);
+      const rows =
+        query.value.sort === 'tax-due'
+          ? (await byTaxDue(deps, context, fileTab, filter, rank, query.value.direction)).slice(
+              offset,
+              offset + take,
+            )
+          : await readTab(deps, context, fileTab, filter);
       // The extra row of Previous/Next only tells that more follow: it is not answered.
       await record?.(Math.min(rows.length, pageSize));
       return ok({ counts: tabCounts, rows, total });
@@ -544,9 +679,16 @@ export async function listSellers(
 
   const decorated = await decorateListRows(deps, log, context, pageOf.items, showStatus, edited);
   if (!decorated.ok) return decorated;
+  const taxChecks = await taxChecksOf(
+    deps,
+    context,
+    pageOf.items.map((row) => row.sellerId),
+    showTaxChecks,
+  );
+  if (!taxChecks.ok) return taxChecks;
   return ok({
     ...pageOf,
-    items: withActions(decorated.value.rows),
+    items: withActions(decorated.value.rows, taxChecks.value),
     tab,
     counts,
     stateCounts,
@@ -571,9 +713,33 @@ const BASE_HEADERS = [
   'Health band',
   'Health score',
 ] as const;
-const HEADERS: Readonly<Record<SellerListExportColumn, string>> = { 'seller-id': 'Seller ID' };
+const HEADERS: Readonly<Record<SellerListExportColumn, string>> = {
+  'seller-id': 'Seller ID',
+  'tax-check': 'Tax check',
+  'tax-seller-answer': 'Tax registration, seller',
+  'tax-register-answer': 'Tax registration, register',
+  'tax-settle-by': 'Settle by',
+};
 
-function cellsOf(row: SellerListRow, picked: readonly SellerListExportColumn[]): ExportCell[] {
+const answerCell = (registered: boolean | null | undefined): string =>
+  registered === true ? 'registered' : registered === false ? 'not-registered' : '';
+
+function pickedCell(row: SellerSuperListRow, column: SellerListExportColumn): ExportCell {
+  switch (column) {
+    case 'seller-id':
+      return row.sellerId;
+    case 'tax-check':
+      return row.taxCheck?.problem ?? '';
+    case 'tax-seller-answer':
+      return answerCell(row.taxCheck?.registered);
+    case 'tax-register-answer':
+      return answerCell(row.taxCheck?.registerSays);
+    case 'tax-settle-by':
+      return row.taxCheck?.settleBy ?? '';
+  }
+}
+
+function cellsOf(row: SellerSuperListRow, picked: readonly SellerListExportColumn[]): ExportCell[] {
   return [
     row.storeName ?? '',
     row.slug ?? '',
@@ -587,7 +753,7 @@ function cellsOf(row: SellerListRow, picked: readonly SellerListExportColumn[]):
     row.lastChangedAt,
     row.health?.band ?? '',
     row.health?.score ?? '',
-    ...picked.map((column) => (column === 'seller-id' ? row.sellerId : '')),
+    ...picked.map((column) => pickedCell(row, column)),
   ];
 }
 
@@ -596,7 +762,8 @@ function cellsOf(row: SellerListRow, picked: readonly SellerListExportColumn[]):
  * with no file in the Market refuses the whole request as not found; no filter or sort beside
  * them) or what the selector keys match, in the list's sort, read in pages of 100. More than
  * {@link LIST_EXPORT_MAX_ROWS} is refused whole (`batch.too-large`). The status is blank
- * unless the caller holds `identity.seller-access.view`; a state tab needs it. The owner's name and
+ * unless the caller holds `identity.seller-access.view`; a state tab needs it. The tax columns are blank
+ * without `sellers.tax-registration.view`. The owner's name and
  * email are never exported (security review: personal data, no export permission or audit). CSV cells that start with = + - @ get a leading quote (the shared builder).
  */
 export async function exportSellers(
@@ -613,7 +780,7 @@ export async function exportSellers(
   if (!columns.ok) return columns;
 
   const recordRead = limit?.recordRead ?? null;
-  const showStatus = await statusShown(deps, context);
+  const { showStatus, showTaxChecks } = await shownTo(deps, context);
   let chunks: () => AsyncGenerator<readonly ListedSeller[]>;
   if (!absent(record.value['ids'])) {
     const raw = record.value['ids'];
@@ -646,7 +813,7 @@ export async function exportSellers(
     if (!selector.ok) return selector;
     const { tab } = selector.value;
     if (limit !== null && tab !== 'all') return listQueryInvalid('view', 'tab');
-    const query = parseQuery(record.value, tab);
+    const query = parseQuery(record.value, selector.value);
     if (!query.ok) return query;
     if (isStateTab(tab)) {
       if (!showStatus) return err({ code: 'access.denied' });
@@ -654,12 +821,13 @@ export async function exportSellers(
       if (!first.ok) return first;
       chunks = first.value;
     } else {
-      const order: SellerListOrder = { key: query.value.sort, direction: query.value.direction };
+      if (selector.value.taxCheck !== null && !showTaxChecks) return err({ code: 'access.denied' });
+      const order = fileOrderOf(query.value);
       const openAreaCodes = await deps.onboardingAreas.openCodes(context.market);
       const size = async () => {
-        const found = await candidatesOf(deps, context, selector.value.search);
-        if (found === 'too-broad') return err({ code: 'search.too-broad' as const });
-        const named = withinLimit(found, limit);
+        const asked = await namedOf(deps, context, selector.value, null, limit);
+        if (!asked.ok) return asked;
+        const { named, rank } = asked.value;
         const filter = pageQuery(openAreaCodes, selector.value, named, order, 0, EXPORT_CHUNK);
         const total =
           named !== null && named.length === 0
@@ -669,12 +837,22 @@ export async function exportSellers(
           return err({ code: 'batch.too-large' as const, max: LIST_EXPORT_MAX_ROWS, total });
         }
         await recordRead?.(total);
-        return ok({ filter, total });
+        const ordered =
+          query.value.sort === 'tax-due' && total > 0
+            ? await byTaxDue(deps, context, tab, filter, rank, query.value.direction)
+            : null;
+        return ok({ filter, total, ordered });
       };
       const sized = await inUnit(deps, context, size, recordRead !== null);
       if (!sized.ok) return sized;
-      const { filter, total } = sized.value;
+      const { filter, total, ordered } = sized.value;
       chunks = async function* () {
+        if (ordered !== null) {
+          for (let start = 0; start < ordered.length; start += EXPORT_CHUNK) {
+            yield ordered.slice(start, start + EXPORT_CHUNK);
+          }
+          return;
+        }
         for (let offset = 0; offset < total; offset += EXPORT_CHUNK) {
           const read = await inUnit(deps, context, async () =>
             ok(await readTab(deps, context, tab, { ...filter, offset })),
@@ -689,13 +867,21 @@ export async function exportSellers(
 
   const edited = await deps.areaNames.edited(context.market);
   const picked = columns.value;
+  const showsTax = showTaxChecks && picked.some((column) => column !== 'seller-id');
   const source = chunks;
   async function* groups(): AsyncGenerator<readonly (readonly ExportCell[])[]> {
     yield [[...BASE_HEADERS, ...picked.map((column) => HEADERS[column])]];
     for await (const files of source()) {
       const decorated = await decorateListRows(deps, log, context, files, showStatus, edited);
       if (!decorated.ok) throw new Error(`sellers.seller-list-export: ${decorated.error.code}`);
-      yield decorated.value.rows.map((row) => cellsOf(row, picked));
+      const taxChecks = await taxChecksOf(
+        deps,
+        context,
+        files.map((file) => file.sellerId),
+        showsTax,
+      );
+      if (!taxChecks.ok) throw new Error(`sellers.seller-list-export: ${taxChecks.error.code}`);
+      yield withActions(decorated.value.rows, taxChecks.value).map((row) => cellsOf(row, picked));
     }
   }
   return ok(

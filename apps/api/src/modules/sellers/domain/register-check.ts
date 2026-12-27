@@ -227,6 +227,14 @@ export function registerStateOf(
     : 'stale';
 }
 
+/**
+ * Where the identifier stands while the Market asks no register: no adapter, the check switched off, or
+ * its key taken away. A definite negative the register gave before still counts (AC 31: it ends only
+ * with a successful lookup or a new value); an earlier `active` does not.
+ */
+export const registerStateWithoutLookup = (check: RegisterCheck | null): RegisterState =>
+  check !== null && check.definiteNegativeAt !== null ? 'negative' : 'not-performed';
+
 /** A definite negative closes the submission (AC 31); every other state lets it through (AC 32). */
 export const blocksSubmit = (state: RegisterState): boolean => state === 'negative';
 

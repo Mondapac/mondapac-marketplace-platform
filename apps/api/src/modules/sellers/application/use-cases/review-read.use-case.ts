@@ -22,6 +22,7 @@ import type {
 } from '../../domain/business-file-revision';
 import {
   registerStateOf,
+  registerStateWithoutLookup,
   staleReasonOf,
   type RegisterCheck,
   type RegisterMismatch,
@@ -440,7 +441,7 @@ export class ReviewRead extends UseCase<ReviewReadInput, ReviewView, ReviewReadF
     market: MarketContext,
     sellerId: Id<'Seller'>,
   ): Promise<Result<Loaded | 'no-file' | 'no-revision', never>> {
-    const { files, revisions, registerChecks, registerPolicy, reviewChecks } = this.deps;
+    const { files, revisions, registerChecks, reviewChecks } = this.deps;
     const file = await files.findById(market, sellerId);
     if (file === null) return ok('no-file');
     const pending = await revisions.findPending(market, sellerId);
@@ -457,11 +458,11 @@ export class ReviewRead extends UseCase<ReviewReadInput, ReviewView, ReviewReadF
     const open = file.state.changesRevisionId;
     const request =
       open === null ? null : await this.deps.changesRequests.find(market, sellerId, open);
-    const settings = registerPolicy.settingsOf(market);
+    // Read also while the Market asks no register, as the decision does.
     const check =
-      settings.kind === 'configured' && current.identifierIndex !== null
-        ? await registerChecks.find(market, sellerId, current.identifierIndex)
-        : null;
+      current.identifierIndex === null
+        ? null
+        : await registerChecks.find(market, sellerId, current.identifierIndex);
     const manual =
       current.status === 'pending'
         ? await reviewChecks.findManualRegisterCheck(market, sellerId, current.id)
@@ -609,12 +610,13 @@ export class ReviewRead extends UseCase<ReviewReadInput, ReviewView, ReviewReadF
         ? null
         : { observedOutcome: data.manual.observed, recordedAt: data.manual.recordedAt };
     if (settings.kind !== 'configured') {
+      const remembered = registerStateWithoutLookup(data.check);
       return {
         lookup: 'none',
-        state: 'not-performed',
+        state: remembered,
         mismatches: [],
         staleReason: null,
-        checkedAt: null,
+        checkedAt: remembered === 'negative' ? (data.check?.checkedAt ?? null) : null,
         blocksApproval: blocked,
         taxHold: data.taxHold,
         manualCheck,

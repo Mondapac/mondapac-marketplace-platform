@@ -18,6 +18,7 @@ export class SubjectConnectionTestLimit implements ConnectionTestLimit {
     { marketId }: MarketContext,
     by: Id<'Account'>,
     service: string,
+    purpose: 'button' | 'save',
   ): Promise<number | null> {
     const limits = [
       [`${by}`, CONNECTION_TESTS_PER_ADMIN],
@@ -26,7 +27,7 @@ export class SubjectConnectionTestLimit implements ConnectionTestLimit {
     for (const [who, limit] of limits) {
       const { count, retryAfterSeconds } = await this.counters.count(
         'campaign-email-sample',
-        `connection-test:${marketId}:${service}:${who}`,
+        `connection-test:${purpose}:${marketId}:${service}:${who}`,
       );
       // An admin over their own limit does not use up the others'.
       if (count > limit) return retryAfterSeconds;

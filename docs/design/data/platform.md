@@ -1414,7 +1414,7 @@ Migration `20261225189800_platform_service_connections`; models `ServiceConnecti
 - No row: the panel never held the service. A row without a current set: switched off (`removed` or `leaked`).
 - `service_connections_service_site_key` is unique on `service` where the scope is `site`: at most one `site` row in the
   database for a service that every Market shares. It does not see `market` rows; the scope of a service comes from the code.
-- The three foreign keys to a set carry the service (`UNIQUE (market_id, service, id)`), so a pointer cannot name another
+- The four foreign keys to a set carry the service (`UNIQUE (market_id, service, id)`), so a pointer cannot name another
   service's set.
 - A deferred constraint trigger checks at commit that the current set is confirmed, has no end and is not erased, and takes
   `FOR SHARE` on it, so a clean-up at the same time waits.

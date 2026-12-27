@@ -13,9 +13,15 @@ import type { ConnectionTestLimit } from './ports/connection-test-limit';
 // and before a restore. It needs no two-step code, because it changes nothing, so it is limited per
 // admin and per service. The last outcome of each set of values is kept for the page.
 
-/** Tests one admin may run of one service in an hour. */
+/**
+ * What a test is for. Counted apart, so that pressing "Test connection" never keeps an admin from
+ * saving a new key.
+ */
+export type ConnectionTestPurpose = 'button' | 'save';
+
+/** Tests one admin may run of one service in an hour, for each purpose. */
 export const CONNECTION_TESTS_PER_ADMIN = 10;
-/** Tests all admins of a Market together may run of one service in an hour. */
+/** Tests all admins of a Market together may run of one service in an hour, for each purpose. */
 export const CONNECTION_TESTS_PER_SERVICE = 30;
 /** How long the outcome of a restore's test counts, so that the repeat with the code asks no second. */
 export const CONNECTION_TEST_FRESH_MINUTES = 5;
@@ -44,9 +50,10 @@ export async function countedTest(
   by: Id<'Account'>,
   service: ConnectionService,
   values: PlainConnectionValues,
+  purpose: ConnectionTestPurpose,
 ): Promise<Result<ConnectionCheckOutcome | null, ConnectionTestFailure>> {
   if (service.probe === undefined) return ok(null);
-  const wait = await deps.testLimit.take(context.market, by, service.code);
+  const wait = await deps.testLimit.take(context.market, by, service.code, purpose);
   if (wait !== null) {
     return err({ code: 'settings.connection-tests-used-up', retryAfterSeconds: wait });
   }
