@@ -19155,6 +19155,15 @@
       "line": "Transfers sent today: {total} of {level} alert level.",
       "over": "Above the alert level"
     },
+    "funding": {
+      "short-title": "{count, plural, one {# payout is} other {# payouts are}} waiting for money in Stripe: {waiting}",
+      "short": "Payouts are sent automatically, longest waiting first, once the balance covers them.",
+      "amounts": "At the last check, {time}: {available} available, {needed} needed for all payouts due, {pending} not yet available.",
+      "unreadable-title": "Stripe balance could not be read. {count, plural, one {# payout is} other {# payouts are}} waiting: {waiting}",
+      "unreadable": "Nothing is sent until the balance can be read. Last tried {time}.",
+      "next-try": "The next try is within 15 minutes.",
+      "stale": "There has been no new check since then. Tell the technical team."
+    },
     "footnote": "Amounts are what is transferred to the seller, after any amount kept against what the seller owes.",
     "loading": "Loading payouts",
     "error": {
@@ -19208,6 +19217,7 @@
     },
     "outcome": {
       "payout-unwound": "Stopped before sending. Nothing was sent.",
+      "balance-too-low": "Not enough money in Stripe. Nothing was sent; the payout is made again.",
       "transfer-failed": "The transfer failed after it was created.",
       "transfer-refused": "The transfer was refused.",
       "voided-hold": "Cancelled because a hold was placed.",
@@ -19217,6 +19227,7 @@
       "voided-second-factor": "Cancelled because the owner's second step could not be confirmed.",
       "voided-limit-changed": "Cancelled because the limit per transfer changed. It is planned again.",
       "voided-account-changed": "Cancelled because the seller account changed after the approval.",
+      "voided-approval-expired": "Cancelled because it was not sent before the approval ended. It is planned again.",
       "voided-split-stopped": "Cancelled because an earlier part was not sent. What is left is planned again.",
       "refused": "Refused by payments ({code})."
     },
@@ -19243,7 +19254,27 @@
       "amount-part": "Approved for this part",
       "total": "Total approved",
       "queued": "This part is approved together with part 1.",
-      "above-limit-reason": "Checked before going above the limit"
+      "above-limit-reason": "Checked before going above the limit",
+      "lasts": "This approval lasts until the seller's next payout day, but never less than 24 hours. If the payout is not sent by then, it must be approved again."
+    },
+    "history": {
+      "title": "History",
+      "none": "Nothing is recorded yet.",
+      "approved-by": "Approved by <bdi>{name}</bdi>",
+      "step": {
+        "pending": "Planned",
+        "awaiting-approval": "Planned, waiting for approval",
+        "queued": "Planned, waiting for the part before it",
+        "approved": "The part before it was paid, so this part is next",
+        "instructing": "Sending started",
+        "instructed": "Sent to Stripe",
+        "paid": "Paid",
+        "failed": "Failed",
+        "not-sent": "Not sent",
+        "voided": "Cancelled",
+        "settled-by-netting": "Settled against what the seller owes",
+        "unknown": "Unknown step"
+      }
     },
     "items": {
       "title": "Seller orders in this payout",
@@ -19691,6 +19722,17 @@
     "tab": {},
     "empty": {},
     "col": {},
+    "late": {
+      "title": "The transfer arrived after this payout was stopped",
+      "arrived": "{amount} was sent after all. We found out on {when}.",
+      "kept-back": "We get this money back by taking it off the seller's payouts. Do not reverse the transfer in Stripe.",
+      "account-changed": "The seller's payout account changed after we asked for this transfer, so all payouts to this seller are on hold. Find out who got the money before you release the hold. After the release, the money is taken off the seller's payouts.",
+      "account-changed-returned": "The seller's payout account changed after we asked for this transfer, so all payouts to this seller are still on hold. Check the account change before you release the hold.",
+      "returned": "Stripe took back {amount} of it. We do not take that part off the seller's payouts.",
+      "returned-all": "Stripe took all of it back, so the seller owes nothing for it.",
+      "owed": "We owe this seller {amount} in total, not only for this payout, because payouts kept back too much. Do not pay it by hand: it is set against anything the seller owes later.",
+      "outcome": "Stopped as not sent, but the transfer went out after all."
+    },
     "parts": {
       "title": "Parts of this payout",
       "note": "The seller is owed more than one transfer may carry, so the payout goes in parts, one after the other, oldest orders first. One approval covers all parts.",

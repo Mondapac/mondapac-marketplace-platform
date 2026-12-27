@@ -163,6 +163,17 @@ export class DatedPayoutTerms {
     };
   }
 
+  /**
+   * The terms of a payout that waited from the slot `place` to a later one, for money say: those of the
+   * later slot, but no higher minimum than it had to reach at its place.
+   */
+  atWaited(place: Temporal.Instant, slot: Temporal.Instant): PayoutTerms | null {
+    const terms = this.at(slot);
+    const first = this.at(place);
+    if (terms === null || first === null || first.minimumMinor >= terms.minimumMinor) return terms;
+    return { ...terms, minimumMinor: first.minimumMinor };
+  }
+
   /** The hold days of an order placed at an instant; null: unusable, and nothing is anchored. */
   holdDaysAt(
     instant: Temporal.Instant,

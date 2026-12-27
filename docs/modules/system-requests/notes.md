@@ -114,7 +114,7 @@ unit, so a reverter can keep a counted guard (identity's last Platform Administr
   also has `startsAt` and the version's `id`). The rate's set and remove routes take `note` (in the
   body, or the `note` query on DELETE); for payout terms the `reason` of the change is the note. Both
   answer `request`. A revert restores the rate; a payout term that has not started is cancelled, one
-  that has started gets a new version with the usual waits (domain 4.15). A request from before the
+  that has started gets a new version with the usual waits (domain 4.17). A request from before the
   dated terms (subject without a setting) is `gone`. In the last two minutes before its start a change can be neither
   cancelled nor reverted: the reverter answers `starting`, the route `system-requests.change-starting` (409), and the request
   stays open.

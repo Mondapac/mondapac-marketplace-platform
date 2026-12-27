@@ -20,8 +20,19 @@
       "targetRequired": false,
       "ip": false,
       "payload": {
-        "reason": "enumOf(zone-missing|approval-waiting|transfer-refused|transfer-unmatched|part-waiting|run-failed|terms-unavailable|reconcile-failed)",
+        "reason": "enumOf(zone-missing|approval-waiting|transfer-refused|transfer-unmatched|part-waiting|run-failed|terms-unavailable|reconcile-failed|transfer-after-abandon|seller-owed)",
         "sellerId": "id"
+      }
+    },
+    {
+      "type": "commission-payouts.payout.funding-alert",
+      "owner": "commission-payouts",
+      "severity": "s2",
+      "targetType": null,
+      "targetRequired": false,
+      "ip": false,
+      "payload": {
+        "reason": "enumOf(balance-short|balance-unreadable)"
       }
     },
     {

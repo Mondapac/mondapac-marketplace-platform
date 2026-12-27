@@ -15,6 +15,7 @@ import { ListOwnPayouts } from '../src/modules/commission-payouts/application/us
 import { ListPayouts } from '../src/modules/commission-payouts/application/use-cases/list-payouts.use-case';
 import { ExportPayouts } from '../src/modules/commission-payouts/application/use-cases/export-payouts.use-case';
 import { ViewNextPayout } from '../src/modules/commission-payouts/application/use-cases/view-next-payout.use-case';
+import { ViewPayoutFunding } from '../src/modules/commission-payouts/application/use-cases/view-payout-funding.use-case';
 import { ViewPayout } from '../src/modules/commission-payouts/application/use-cases/view-payout.use-case';
 import { PlacePayoutHold } from '../src/modules/commission-payouts/application/use-cases/place-payout-hold.use-case';
 import { ReleasePayoutHold } from '../src/modules/commission-payouts/application/use-cases/release-payout-hold.use-case';
@@ -301,6 +302,8 @@ describe.each(TEST_MARKETS)('commission and ledger over HTTP in market %s', (cod
           .useValue(stub('export-seller-ledger'))
           .overrideProvider(ExportSellerPayoutHolds)
           .useValue(stub('export-seller-holds'))
+          .overrideProvider(ViewPayoutFunding)
+          .useValue(stub('payout-funding'))
           .overrideProvider(ViewMarketCommission)
           .useValue(stub('view-market-commission'))
           .overrideProvider(PreviewMarketCommission)
@@ -1257,6 +1260,16 @@ describe.each(TEST_MARKETS)('commission and ledger over HTTP in market %s', (cod
         accountReadiness: 'ready',
         lastBankChangeAt: null,
         bankChangeKnown: false,
+        history: [
+          { state: 'awaiting-approval', at: START, admin: null, outcomeCode: null },
+          {
+            state: 'approved',
+            at: START,
+            admin: { accountId: ADMIN, name: 'Dana Ali' },
+            outcomeCode: null,
+          },
+        ],
+        lateTransfer: null,
         split: { partNo: 1, partCount: 2, total: money(900000n) },
         parts: [
           {
@@ -1292,6 +1305,11 @@ describe.each(TEST_MARKETS)('commission and ledger over HTTP in market %s', (cod
         accountReadiness: 'ready',
         lastBankChangeAt: null,
         bankChangeKnown: false,
+        history: [
+          { state: 'awaiting-approval', adminId: null, adminName: null, outcomeCode: null },
+          { state: 'approved', at: START.toString(), adminId: ADMIN, adminName: 'Dana Ali' },
+        ],
+        lateTransfer: null,
         split: { partNo: 1, partCount: 2, total: { amountMinor: '900000', currency } },
         parts: [
           {
@@ -1306,6 +1324,43 @@ describe.each(TEST_MARKETS)('commission and ledger over HTTP in market %s', (cod
       expect(calls.map((c) => c.name)).toEqual(['list-payouts', 'view-payout']);
       expect(calls[0]!.input).toEqual({ status: 'awaiting-approval', cursor: 'abc', limit: 5 });
       expect(calls[1]!.input).toEqual({ payoutId: PAYOUT });
+    });
+
+    it('serves the balance of the last payout run to an admin, and nothing for an unread one', async () => {
+      await boot();
+      const session = admin();
+      const FUNDING = '/commission-payouts/admin/payout-funding';
+      next = ok(null);
+      const first = await call('get', 'admin', FUNDING, session);
+      expect([first.status, first.body]).toEqual([200, { check: null }]);
+      expect(first.headers['cache-control']).toBe('no-store');
+      next = ok({
+        checkedAt: START,
+        current: true,
+        outcome: 'unreadable',
+        available: null,
+        pending: null,
+        needed: money(900n),
+        waiting: money(900n),
+        waitingCount: 1,
+      });
+      expect((await call('get', 'admin', FUNDING, session)).body).toEqual({
+        check: {
+          checkedAt: START.toString(),
+          current: true,
+          outcome: 'unreadable',
+          available: null,
+          pending: null,
+          needed: { amountMinor: '900', currency },
+          waiting: { amountMinor: '900', currency },
+          waitingCount: 1,
+        },
+      });
+      next = err({ code: 'access.denied' });
+      expect((await call('get', 'admin', FUNDING, session)).status).toBe(403);
+      // The seller's cookie on the admin panel: the use case sees no one (its gate then refuses).
+      await call('get', 'admin', FUNDING, seller());
+      expect(actors.at(-1)).toBe('anonymous');
     });
 
     it('passes the super list query through, with page numbers as numbers and a bad number refused', async () => {

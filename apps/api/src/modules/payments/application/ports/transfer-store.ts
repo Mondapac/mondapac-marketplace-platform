@@ -51,6 +51,9 @@ export interface TransferChange {
 export interface TransferStore {
   findByKey(market: MarketContext, instructionKey: string): Promise<TransferRecord | null>;
 
+  /** The row with this id in this Market: a command, or the tombstone of a key. */
+  findById(market: MarketContext, id: string): Promise<TransferRecord | null>;
+
   /** The rows of these keys in this Market, in one statement; unknown keys are left out. */
   findManyByKey(
     market: MarketContext,

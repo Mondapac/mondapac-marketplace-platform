@@ -203,6 +203,19 @@ export function nextDatedSlot(
   }
 }
 
+/** An approval holds at least this long, however soon the seller's next slot is. */
+export const APPROVAL_HOLDS_AT_LEAST = Temporal.Duration.from({ hours: 24 });
+
+/**
+ * When an approval ends: at the seller's first slot more than {@link APPROVAL_HOLDS_AT_LEAST} after
+ * it was given. A payout that has not been sent by then is planned again.
+ */
+export const approvalEndsAt = (
+  dated: DatedSchedule,
+  zone: string,
+  approvedAt: Temporal.Instant,
+): Temporal.Instant => nextDatedSlot(dated, zone, approvedAt.add(APPROVAL_HOLDS_AT_LEAST));
+
 /**
  * When a seller has to be looked at again: at the next slot, or when other days or another time start if
  * that is sooner. Until then a change can still be cancelled, so nothing is worked out past its start.

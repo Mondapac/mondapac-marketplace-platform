@@ -126,23 +126,22 @@ Design: G2 section 3.6 (state machine), 4.5 to 4.7 (planning, gate, run), 11 (re
 2. (closed, accounting 0.4) `lastBankChangeAt` comes from payments; `bankChangeKnown` is false when
    payments does not answer or the admin may not see payout accounts.
 3. Readiness shown to the seller comes from the cursor's last evaluation.
-4. No payable / in-transit journal accounts, so no daily reconciliation yet. Before live money.
+4. (accounting 1.2) Payable, in-transit, receivable and cash of payouts are posted in `payout_postings`.
+   The daily check is accounting 1.3. Before live money.
 5. No approval expiry.
 6. (closed, accounting 0.4) A payout above `maxTransferAmount` goes in parts: see below.
 7. (closed) Dispute decisions and holds now take the cursor lock.
 8. (closed) A net increase after approval now voids the approved payout; after an item was taken
    (not approved) it is still ignored: the seller is paid less, never more.
-9. `transfer-after-abandon` posting is not built: a late transfer for a NOT_SENT payout is retried to
-   dead-letter and alerts. Before live money.
-10. NOT_SENT or VOIDED money is proposed again (by design); safe only with 9.
+9. (closed, accounting 1.2) A late transfer for a NOT_SENT payout is posted and kept back: see below.
+10. NOT_SENT or VOIDED money is proposed again (by design); safe since 9 is closed.
 11. Acting-as is tested on the helper and by the exact 401 in the e2e.
 12. Access check uses `sellers.sellingEligibility` per seller instead of `accessStatesForPayout` +
     `PayoutAccessMapping` (not built); the batch "any anomaly drops the batch" rule is applied
     per payout, right before the send. Needs sign-off from Ali.
 13. The run evaluates at most 500 sellers per tick; `listByState(..., 100)` reads oldest first, so a
     backlog above 100 delays newer payouts (liveness, not money).
-14. `payout_state_history` is not built: a payout's transitions are kept only as its current state,
-    `state_changed_at` and the timing columns.
+14. Built since: `payout_state_history` (accounting 1.6, below).
 15. The events `payout-instructed.v1` and `payout-status-changed.v1` (design 6.3) are not published.
 
 ## Payouts above the limit per transfer (accounting 0.4, 2026-12-26)
@@ -162,12 +161,56 @@ split rules of `domain/payout.ts`. Migrations `20261225188310` and `202612251883
   approved: no role is seeded with it, and without it the approval answers 403
   `commission-payouts.payout.above-limit-not-allowed`.
 - Deploy every API node and worker before the admin panel: the panel reads `split` and `parts`.
-- Not in it: the expiry of an approval (accounting 1.6), the check of the platform's balance before a
-  run (1.1), and `FE-20261226-approval-names-bank-account`.
+- An approval ends at the seller's next slot (accounting 1.6, below). Not in it: `FE-20261226-approval-names-bank-account`.
+
+## The platform's balance before a payout run (accounting 1.1, 2026-12-27)
+
+Design: `docs/design/domain/commission-payouts.md` 4.15. Code: `application/payout-funding.ts`, used by
+`payout-run-flow.ts` (every 15 minutes) and `payout-reconcile-flow.ts`. Migration `20261225190700`.
+
+- The queue is by slot, not by when a payout was made or approved. An automatic payout without money is
+  not made; look at `payout_schedule_cursors.next_slot_at` in the past to see who waits.
+- After an alert `balance-short`: the money is usually on its way (`pending`). Nothing has to be done by
+  hand; the run pays when the balance is enough. If the pending amount does not cover it either, add money to the
+  platform's Stripe balance.
+- After `balance-unreadable`: check the Stripe key and Stripe's status. No payout is sent until it reads.
+- Deploy every API node and worker before the admin panel. A worker of the old version sends without
+  the check; Stripe's refusal is then the guard, as before.
+- A payout that waits for money gives the seller no reason, only "planned".
+- Before live payouts open: `FE-20261227-funding-notice-names-above-limit`.
+
+## The history of a payout, and when an approval ends (accounting 1.6, 2026-12-27)
+
+Design: `docs/design/domain/commission-payouts.md` 4.16, data 3.7. Migration `20261225190800`.
+
+- An approved payout that was not sent by the seller's next slot (at least 24 hours later) is
+  cancelled (`voided.approval-expired`) and planned again; somebody has to approve it again. When many end at once,
+  look at the Stripe balance first (above): they waited for money.
+- The first run after the deploy ends every approval that is already that old.
+- A seller for whom a payout was given up as not sent is asked about again before every payment. When its
+  transfer went out after all and is not posted, nothing is sent and `transfer-unmatched` comes every day:
+  look for the event `payments.transfer-changed.v1` that did not get through.
+- Before live payouts open: `FE-20261227-reconcile-first-call-fenced-check`.
+- The history is written by triggers. Nothing in the code writes it, and the application may not.
+- Run the migration while no payout run is due: payout writes wait for the backfill.
+- Deploy every API node and worker before the admin panel: the panel reads `history`.
+
+## Late transfers and the journal of payout money (accounting 1.2, 2026-12-27)
+
+Rules: docs/design/domain/commission-payouts.md 4.11a; table: docs/design/data/commission-payouts.md 3.3a.
+
+- **Release:** run the migration while no payout run is due (it holds payout writes; 34.6 s for 500,000 payouts), then
+  every API and worker node, then the admin panel. The panel reads `lateTransfer`, which an older API does not send.
+- **Gates before live payouts to sellers:** every node on this version; a posted way to pay out a seller's credit;
+  the nightly check of accounting 1.3; dead-lettered `payments.transfer-changed.v1` events replayed, never dropped; the
+  account change asked about again before a late transfer is netted.
+- **Alerts:** `transfer-after-abandon` (a late transfer was posted) and `seller-owed` (payouts kept back more than the
+  seller owes). They name the seller, not the payout: FE-20261227-payout-alert-names-payout.
+- A hold for a changed payout account is released by an admin on the seller's payouts, like any other hold.
 
 ## Review in System requests (Admin Inbox, area money)
 
-A seller's own commission rate still changes at once (payout terms are dated since commission settings PR 3, domain 4.15); where the Market reviews
+A seller's own commission rate still changes at once (payout terms are dated since commission settings PR 3, domain 4.17); where the Market reviews
 area money (on by default, high risk) the change also opens a System request in the same unit and
 needs the admin's `note` (body field, or the `note` query on the DELETE routes; 400 on `note`
 without one). The answer adds `request: {id, number}` (null when nothing was opened). A rejected or
@@ -410,7 +453,7 @@ docs/design/data/commission-payouts.md 6.3.
 
 ## Payout terms as dated settings (commission settings PR 3, 2026-12-27)
 
-Meaning: `docs/design/domain/commission-payouts.md` 4.15; tables: `docs/design/data/commission-payouts.md` 3.18; ADR-0077.
+Meaning: `docs/design/domain/commission-payouts.md` 4.17; tables: `docs/design/data/commission-payouts.md` 3.18; ADR-0077.
 
 - **Before the migration:** decide every open request of the kind `commission-payouts.payout-terms` in System requests. One from
   before the dated terms can afterwards only be approved: a reject answers that the subject is gone.

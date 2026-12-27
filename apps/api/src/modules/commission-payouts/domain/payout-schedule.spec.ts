@@ -1,5 +1,6 @@
 import { Temporal } from '@mondapac/shared-kernel';
 import {
+  approvalEndsAt,
   isKnownZone,
   latestDatedSlot,
   latestSlot,
@@ -153,6 +154,30 @@ describe('slotsBetween and latestSlot', () => {
       instant('2026-10-28T00:00:00Z'),
     );
     expect(slot?.toString()).toBe('2026-10-27T00:00:00Z');
+  });
+});
+
+describe('approvalEndsAt', () => {
+  const always = (terms: ScheduleTerms) => ({
+    scheduleAt: () => terms,
+    nextScheduleStart: () => null,
+  });
+  const ends = (terms: ScheduleTerms, zone: string, approvedAt: string) =>
+    local(approvalEndsAt(always(terms), zone, instant(approvedAt)), zone);
+
+  it('is the next slot, or the one after it when that is less than a day away', () => {
+    // Approved on Tuesday after the slot, on Sunday, and on Monday an hour after the time of day.
+    expect(ends(TUESDAY_TEN, BRISBANE, '2026-10-27T01:00:00Z')).toBe('2026-11-03T10:00:00');
+    expect(ends(TUESDAY_TEN, BRISBANE, '2026-11-01T01:00:00Z')).toBe('2026-11-03T10:00:00');
+    expect(ends(TUESDAY_TEN, BRISBANE, '2026-11-02T01:00:00Z')).toBe('2026-11-10T10:00:00');
+  });
+
+  it("follows the clocks of the seller's own zone", () => {
+    // Sydney goes to daylight saving on 4 October 2026.
+    expect(ends(TUESDAY_TEN, SYDNEY, '2026-10-01T00:00:00Z')).toBe('2026-10-06T10:00:00');
+    expect(
+      approvalEndsAt(always(TUESDAY_TEN), SYDNEY, instant('2026-10-01T00:00:00Z')).toString(),
+    ).toBe('2026-10-05T23:00:00Z');
   });
 });
 

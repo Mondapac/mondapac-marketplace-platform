@@ -79,7 +79,7 @@ project files). Reviewed on the pull request that carries this text (reviewers l
   `versions` reads the two rate settings only, so that no other setting can stop a checkout.
 - A **seller's** dated values (own terms, own rate) get a table of their own with the same rules, never a `seller_id` here: the first
   version is one per Market, and a foreign key with a null seller would not be checked.
-- PR 3 is built (4.15): six payout settings of the Market in `market_commission_versions.number`, and the same six for one seller in
+- PR 3 is built (4.17): six payout settings of the Market in `market_commission_versions.number`, and the same six for one seller in
   `seller_setting_versions`, where a version without a number gives the seller the Market's value back. The sellers' own terms of
   before became first versions in the migration. Release: the migration, every API and worker node, and the panel; an admin changes
   payout terms only after that. From the first change on, only roll forward.

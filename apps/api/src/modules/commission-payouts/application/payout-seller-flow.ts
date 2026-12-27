@@ -1,6 +1,11 @@
 import { err, ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
-import { blockReasonOfRefusal, type BlockReason, type Payout } from '../domain/payout';
+import {
+  blockReasonOfRefusal,
+  leavesSlotOpen,
+  type BlockReason,
+  type Payout,
+} from '../domain/payout';
 import { listedState, type ListedState } from '../domain/admin-payout-list';
 import { sellerVisibleHoldReason, type SellerVisibleHoldReason } from '../domain/payout-hold';
 import {
@@ -10,6 +15,7 @@ import {
   UnusablePayoutTermsError,
 } from '../domain/payout-schedule';
 import type { DatedPayoutTerms } from '../domain/payout-settings';
+import type { PayoutTerms } from '../domain/payout-terms';
 import type { PayoutCursor } from './ports/payout-cursor.repository';
 import type { MoneyView } from './payout-admin-flow';
 import type { PayoutDependencies } from './payout-dependencies';
@@ -60,19 +66,30 @@ const LASTING_REASONS: readonly BlockReason[] = [
   'second-factor-required',
 ];
 
-/** The slot that is due, if any, and when the next payout is looked at; null: no usable schedule. */
+/** When the next payout is looked at, and its terms; null: no usable schedule or terms. */
 function slotsOf(
   dated: DatedPayoutTerms,
   zone: string,
   cursor: PayoutCursor | null,
   now: Temporal.Instant,
-): { readonly due: Temporal.Instant | null; readonly slotAt: Temporal.Instant } | null {
+): { readonly slotAt: Temporal.Instant; readonly terms: PayoutTerms } | null {
   try {
     const due = cursor === null ? null : latestDatedSlot(dated, zone, cursor.lastSlotAt, now);
-    return {
-      due,
-      slotAt: due === null ? nextDatedSlot(dated, zone, now) : (cursor?.nextSlotAt ?? now),
-    };
+    const at = cursor?.nextSlotAt ?? null;
+    // The run also looks when other days or another time start: that is no slot.
+    const looksAtStart =
+      at !== null && dated.nextScheduleStart(at.subtract({ milliseconds: 1 }))?.equals(at) === true;
+    const cameUp = at !== null && !looksAtStart && Temporal.Instant.compare(at, now) <= 0;
+    if (cursor === null || (due === null && !cameUp)) {
+      const slotAt = nextDatedSlot(dated, zone, now);
+      const terms = dated.at(slotAt);
+      return terms === null ? null : { slotAt, terms };
+    }
+    // A slot that has come and waits (for money, say, or again after a refusal) is looked at from now on.
+    const place = due === null ? at! : nextDatedSlot(dated, zone, cursor.lastSlotAt);
+    const terms = dated.atWaited(place, due ?? cursor.lastSlotAt);
+    if (terms === null) return null;
+    return { slotAt: at !== null && Temporal.Instant.compare(at, now) > 0 ? at : now, terms };
   } catch (error) {
     if (error instanceof UnusablePayoutTermsError) return null;
     throw error;
@@ -111,9 +128,7 @@ export async function viewNextPayout(
       }
       const slots = slotsOf(dated, zone, cursor, now);
       if (slots === null) return err({ code: 'commission-payouts.terms-unavailable' } as const);
-      const { due, slotAt } = slots;
-      const terms = dated.at(due ?? slotAt);
-      if (terms === null) return err({ code: 'commission-payouts.terms-unavailable' } as const);
+      const { slotAt, terms } = slots;
       if (live !== null) {
         // A payout in several transfers: what is still to come of it, and never how it is cut.
         const { payouts } = await stillToGo(deps, market, live, []);
@@ -198,8 +213,10 @@ export const ownView = (payout: Payout): OwnPayoutView => ({
   slotAt: payout.slotAt,
   createdAt: payout.createdAt,
   updatedAt: payout.stateChangedAt,
+  // No reason where the slot is paid again by itself: the platform's balance is not for the seller
+  // to know, and a reason missing for that one only would tell.
   reason:
-    payout.state === 'not-sent' && payout.outcomeCode !== null
+    payout.state === 'not-sent' && payout.outcomeCode !== null && !leavesSlotOpen(payout)
       ? blockReasonOfRefusal(payout.outcomeCode)
       : null,
 });

@@ -67,6 +67,7 @@ import type { CommissionPayoutsDependencies } from './application/commission-pay
 import type { DisputeDependencies } from './application/dispute-dependencies';
 import type { PayoutDependencies } from './application/payout-dependencies';
 import { PAYOUT_CURSOR_REPOSITORY } from './application/ports/payout-cursor.repository';
+import { PAYOUT_FUNDING_REPOSITORY } from './application/ports/payout-funding.repository';
 import {
   PAYMENTS_PAYOUTS,
   PAYOUT_POLICY,
@@ -94,9 +95,14 @@ import { SHEET_WRITER } from '../../platform/list-export';
 import { ReconcileInstructions } from './application/use-cases/reconcile-instructions.use-case';
 import { RunPayouts } from './application/use-cases/run-payouts.use-case';
 import { ViewNextPayout } from './application/use-cases/view-next-payout.use-case';
+import { ViewPayoutFunding } from './application/use-cases/view-payout-funding.use-case';
 import { ViewPayout } from './application/use-cases/view-payout.use-case';
 import { LateBoundPaymentsPayouts } from './infrastructure/late-bound-payments-payouts';
-import { AdminPayoutsController, SellerPayoutsController } from './presentation/payout.controller';
+import {
+  AdminPayoutFundingController,
+  AdminPayoutsController,
+  SellerPayoutsController,
+} from './presentation/payout.controller';
 import { payoutRunJob, reconcileInstructionsJob } from './presentation/jobs/payout-jobs';
 import { DISPUTE_SOURCE, ORDER_PAYMENT_LOOKUP } from './application/ports/dispute-source';
 import { DISPUTE_REPOSITORY } from './application/ports/dispute.repository';
@@ -304,6 +310,7 @@ const PAYOUT_PORTS: readonly [keyof PayoutDependencies, InjectionToken][] = [
   ['unitOfWork', UNIT_OF_WORK],
   ['payouts', PAYOUT_REPOSITORY],
   ['cursors', PAYOUT_CURSOR_REPOSITORY],
+  ['funding', PAYOUT_FUNDING_REPOSITORY],
   ['ledger', LEDGER_REPOSITORY],
   ['anchors', ELIGIBILITY_ANCHOR_REPOSITORY],
   ['holds', PAYOUT_HOLD_REPOSITORY],
@@ -590,6 +597,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     AdminDisputesController,
     SellerDisputesController,
     AdminPayoutsController,
+    AdminPayoutFundingController,
     SellerPayoutsController,
   ],
   providers: [
@@ -878,6 +886,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       ReconcileInstructions,
       ApplyTransferChange,
       ViewPayout,
+      ViewPayoutFunding,
       ApprovePayout,
       ViewNextPayout,
       ListOwnPayoutHolds,
