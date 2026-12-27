@@ -406,9 +406,8 @@ export class SellerOrdersController {
     summary: "The document of one of the shop's paid orders (its part only)",
     description:
       'Needs ordering.seller-order.view. ' +
-      'Built from the values frozen at placement. An order confirmation (no number) while ' +
-      'tax.invoice.enabled is off; on, 503 ordering.invoice-numbering-unavailable (numbering ' +
-      'not built).',
+      'Built from the values frozen at placement. Always an order confirmation (no number): ' +
+      'numbered tax invoices have routes of their own.',
   })
   @ApiParam({ name: 'sellerOrderId', format: 'uuid' })
   @ApiOkResponse({ type: OrderDocumentBody })

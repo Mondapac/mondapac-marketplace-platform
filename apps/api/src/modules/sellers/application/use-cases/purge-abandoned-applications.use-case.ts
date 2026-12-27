@@ -78,7 +78,8 @@ export interface PurgedApplications {
  * on a draft, a certificate, an opening hour or a picture counts as work on the application, and so does a new application
  * after a rejection, a member that joined or an invitation. A module that cannot answer
  * ends the run: nothing is deleted on a guess. Each seller has a unit of its own, which claims the file
- * and checks again; whatever the seller did meanwhile wins. The other modules delete their part from
+ * and checks again; a change of the application itself meanwhile wins. What another module records
+ * between its answer and this unit is lost (docs/modules/sellers/notes.md). The other modules delete their part from
  * `sellers.seller-file-purged.v1`. Files are deleted after the unit; the daily sweep of store pictures
  * takes what a crash left, and a tax evidence object cannot be opened without its row.
  */

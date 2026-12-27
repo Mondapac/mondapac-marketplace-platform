@@ -355,6 +355,11 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
     'CREATE UNIQUE INDEX payouts_market_id_split_id_part_no_key ON commission_payouts.payouts USING btree (market_id, split_id, part_no) WHERE (split_id IS NOT NULL)',
   'commission_payouts.payouts_market_id_voided_parts_idx':
     "CREATE INDEX payouts_market_id_voided_parts_idx ON commission_payouts.payouts USING btree (market_id, state_changed_at, id) WHERE ((state = 'voided'::text) AND (split_id IS NOT NULL))",
+  // Commission settings PR 3: one first version per seller and setting, one uncancelled follower.
+  'commission_payouts.seller_setting_versions_first_key':
+    'CREATE UNIQUE INDEX seller_setting_versions_first_key ON commission_payouts.seller_setting_versions USING btree (market_id, seller_id, setting) WHERE (starts_at IS NULL)',
+  'commission_payouts.seller_setting_versions_supersedes_key':
+    'CREATE UNIQUE INDEX seller_setting_versions_supersedes_key ON commission_payouts.seller_setting_versions USING btree (supersedes_id) WHERE (cancelled_at IS NULL)',
   'commission_payouts.payouts_market_id_transfer_execution_id_key':
     'CREATE UNIQUE INDEX payouts_market_id_transfer_execution_id_key ON commission_payouts.payouts USING btree (market_id, transfer_execution_id) WHERE (transfer_execution_id IS NOT NULL)',
   'customers.addresses_one_default_key':
@@ -668,6 +673,9 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
   // Storefront (SEO settings S1): the relay's claim index of storefront.outbox.
   'storefront.outbox_market_id_event_id_unpublished_idx':
     'CREATE INDEX outbox_market_id_event_id_unpublished_idx ON storefront.outbox USING btree (market_id, event_id) WHERE (published_at IS NULL)',
+  // Lawyer's answer 10: one open request per seller to accept new Seller terms.
+  'sellers.terms_requests_market_id_seller_id_open_key':
+    'CREATE UNIQUE INDEX terms_requests_market_id_seller_id_open_key ON sellers.terms_requests USING btree (market_id, seller_id) WHERE ((accepted_at IS NULL) AND (closed_at IS NULL))',
   // Tax section PR 4.1: one open report per seller.
   'sellers.tax_reports_one_open_key':
     "CREATE UNIQUE INDEX tax_reports_one_open_key ON sellers.tax_reports USING btree (market_id, seller_id) WHERE (status = 'open'::text)",

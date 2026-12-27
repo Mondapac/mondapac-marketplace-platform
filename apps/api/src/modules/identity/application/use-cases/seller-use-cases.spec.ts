@@ -383,7 +383,10 @@ describe('the checked-in role seed (identity design 5.6)', () => {
     // `notifications.mail-text.view` is left out for the 40-key cap too (FE-20261226-viewer-role-email-texts).
     // `commission-payouts.market-commission.view` is left out as finance data and for the 40-key cap: the
     // sums behind a change of the commission (commission settings PR 2).
+    // `commission-payouts.money-check.view` is left out for the same two reasons: it goes to the people who watch
+    // the money, by hand (accounting 1.3, docs/modules/commission-payouts/notes.md).
     const DECRYPTING_VIEW_KEYS = [
+      'commission-payouts.money-check.view',
       'commission-payouts.market-commission.view',
       'notifications.mail-text.view',
       'legal.seller-acceptance.view',

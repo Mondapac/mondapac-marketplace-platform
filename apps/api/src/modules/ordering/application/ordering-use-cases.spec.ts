@@ -5087,6 +5087,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
             orderId: order.id,
             sellerOrderId: a,
             sellerId: SELLER_A,
+            orderedAt: order.createdAt,
             deliveredAt: row.deliveredAt,
             source: 'seller-click',
           },

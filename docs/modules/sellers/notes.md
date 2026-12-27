@@ -503,7 +503,9 @@ Panel only: no API change, no migration.
 - **A stack without a worker** purges nothing, so it keeps `SELLER_DRAFTING_BEFORE_APPROVAL=off` (`docker-compose.prod.yml`).
 - **Still open:** the gap between the purge asking `identity` for the last activity and its delete:
   an invitation, or one more application (R-7), that an admin records in between is lost with the file, and the
-  owner may already have the mail (Hassan, PR 2652).
+  owner may already have the mail (Hassan, PR 2652). Now that drafting is open to waiting sellers, a product draft, a price
+  or a certificate saved in that gap is lost too. Accepted for the merge: the gap is short, only a never-approved seller silent for
+  months is reached, and the same address can apply again. Later `identity` refuses both once the purge has marked the seller.
 - **Watch** `sellers.purge-abandoned-applications.access-not-erased` (an access that `identity` has not erased a day
   after the purge), `.seller-failed`, `.beyond-draft`, and `sellers.purged-access.not-erasable`.
 - **A new table that names a seller** joins the purge in the same PR, or data design 10.3 says why it stays.
