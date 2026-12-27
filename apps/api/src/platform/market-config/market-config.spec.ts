@@ -2614,11 +2614,13 @@ describe('loadMarketConfigs', () => {
           expect(() => load(8000, 2500)).not.toThrow();
           expect(() => load(8000, 2501)).toThrow(/lineDiscountCapBps leaves less/);
           expect(() => load(8001, 2500)).toThrow(/lineDiscountCapBps leaves less/);
-          expect(() => load(10000, 0)).not.toThrow();
+          // The highest cap any Market may have, at the last rate that fits and the first that does not.
+          expect(() => load(9000, 1111)).not.toThrow();
+          expect(() => load(9000, 1112)).toThrow(/lineDiscountCapBps leaves less/);
         });
 
         it('has no such limit where the tax is on top', () => {
-          expect(() => load(10000, 5000, false)).not.toThrow();
+          expect(() => load(9000, 5000, false)).not.toThrow();
         });
       });
 
