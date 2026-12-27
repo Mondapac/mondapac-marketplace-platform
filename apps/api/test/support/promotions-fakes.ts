@@ -11,6 +11,7 @@ import type {
   CatalogGroups,
   GoodsGroups,
 } from '../../src/modules/promotions/application/ports/goods-groups';
+import type { BuyerUse } from '../../src/modules/promotions/domain/person-worth';
 import {
   COUNTED_APOLOGY_STATUSES,
   type ApologyRecord,
@@ -1615,6 +1616,29 @@ export class FakeBatchCodeCrypto implements BatchCodeCrypto {
   }
 }
 
+/** Groups [promotion, customer, money] rows as the stores' `usesByCustomer` do. */
+function buyerUses(
+  promotionIds: readonly Id<'Promotion'>[],
+  rows: readonly (readonly [string | null, string | null, bigint])[],
+): ReadonlyMap<Id<'Promotion'>, readonly BuyerUse[]> {
+  const uses = new Map<Id<'Promotion'>, BuyerUse[]>();
+  for (const id of promotionIds) {
+    const own = rows.filter(([promotionId]) => promotionId === id);
+    const buyers = [...new Set(own.map(([, customer]) => customer))];
+    if (own.length === 0) continue;
+    uses.set(
+      id,
+      buyers.map((buyer) => {
+        const amounts = own
+          .filter(([, customer]) => customer === buyer)
+          .map(([, , money]) => money);
+        return { receivedMinor: amounts.reduce((a, b) => a + b, 0n), uses: amounts.length };
+      }),
+    );
+  }
+  return uses;
+}
+
 /**
  * The redemptions of orders (package T2), in memory. Linked to a {@link MemoryPromotions} (its usage
  * rows) and a {@link MemoryBatchCodes} when a test gives them; otherwise the counters and codes are
@@ -1622,19 +1646,14 @@ export class FakeBatchCodeCrypto implements BatchCodeCrypto {
  */
 export class MemoryRedemptions implements RedemptionRepository {
   readonly rows: RedemptionRecord[] = [];
-  mostForOneCustomer(_market: MarketContext, promotionIds: readonly Id<'Promotion'>[]) {
-    const most = new Map<Id<'Promotion'>, bigint>();
-    for (const id of promotionIds) {
-      const sums = new Map<string | null, bigint>();
-      for (const row of this.rows) {
-        if (row.promotionId !== id || row.status === 'RELEASED') continue;
-        const { customerAccountId: customer } = row;
-        const sum = (sums.get(customer) ?? 0n) + row.platformShare;
-        sums.set(customer, sum);
-        if (sum > (most.get(id) ?? 0n)) most.set(id, sum);
-      }
-    }
-    return Promise.resolve(most);
+  usesByCustomer(_market: MarketContext, promotionIds: readonly Id<'Promotion'>[]) {
+    const live = this.rows.filter((row) => row.status !== 'RELEASED');
+    return Promise.resolve(
+      buyerUses(
+        promotionIds,
+        live.map((row) => [row.promotionId, row.customerAccountId, row.platformShare]),
+      ),
+    );
   }
   /** Set by a test to make {@link discountCost} throw (a store failure). */
   failDiscountCost = false;

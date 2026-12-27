@@ -431,11 +431,16 @@ describe.each(TEST_MARKETS)('promotions redemptions in market %s (database)', (c
     expect(other.quoted.code).toBe('APPLIED');
     expect((await other.redeem()).ok).toBe(true);
     expect((await usesOf(hash)).uses).toBe(3);
-    // The most one of them has: the two uses of the first account, not all three.
-    const most = await db.unitOfWork.run(market, async () =>
-      ok(await deps.redemptions.mostForOneCustomer(market, [promotionId, ids.next<'Promotion'>()])),
+    // Two uses of the first account and one of the other, not all three together.
+    const each = await db.unitOfWork.run(market, async () =>
+      ok(await deps.redemptions.usesByCustomer(market, [promotionId, ids.next<'Promotion'>()])),
     );
-    expect(most).toEqual(ok(new Map([[promotionId, 1000n]])));
+    if (!each.ok) throw new Error('not read');
+    expect([...each.value.keys()]).toEqual([promotionId]);
+    expect([...each.value.get(promotionId)!].sort((a, b) => b.uses - a.uses)).toEqual([
+      { receivedMinor: 1000n, uses: 2 },
+      { receivedMinor: 500n, uses: 1 },
+    ]);
   });
 
   it('makes a use final when its order is paid, and gives it back once however often it is cancelled', async () => {

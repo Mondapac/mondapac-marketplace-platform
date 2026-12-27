@@ -57,26 +57,56 @@ export function personWorthOf(terms: WorthTerms): bigint | null {
   return ofPlatform(terms, least(allUsesOf(terms), terms.budgetMinor));
 }
 
-/**
- * Whether a buyer who used it up can use it again: more uses, or a larger budget where the budget was
- * what bounded one buyer. What they got before then comes on top of the new worth.
- */
-export function givesUsesBack(before: WorthTerms, after: WorthTerms): boolean {
-  const was = usesOf(before);
-  const now = usesOf(after);
-  if (was !== null && (now === null || now > was)) return true;
-  const { budgetMinor } = before;
-  if (budgetMinor === null) return false;
-  const all = allUsesOf(before);
-  return (
-    (all === null || all > budgetMinor) &&
-    (after.budgetMinor === null || after.budgetMinor > budgetMinor)
-  );
+/** What one buyer has from a promotion already: the platform's money, in how many uses. */
+export interface BuyerUse {
+  readonly receivedMinor: bigint;
+  readonly uses: number;
 }
 
-/** The new worth with what one buyer got before on top; the budget holds for both together. */
-export function worthWithReceived(after: WorthTerms, own: bigint, receivedMinor: bigint): bigint {
-  return least(own + receivedMinor, ofPlatform(after, after.budgetMinor)) ?? own + receivedMinor;
+/**
+ * The most one buyer can have in the end: nothing yet and every use, or what a buyer has already and
+ * the uses they have left at the new value. The budget holds for all of it.
+ */
+export function personTotalOf(terms: WorthTerms, buyers: readonly BuyerUse[]): bigint | null {
+  const own = personWorthOf(terms);
+  // It gives nobody anything by itself (a test, or everybody gets it), whoever used it.
+  if (own === 0n) return 0n;
+  const budget = ofPlatform(terms, terms.budgetMinor);
+  const perUse = least(perUseOf(terms), terms.maxPerOrderMinor);
+  const uses = usesOf(terms);
+  let most = own;
+  for (const buyer of buyers) {
+    if (most === null) return null;
+    const left = uses === null ? null : BigInt(Math.max(0, uses - buyer.uses));
+    const more =
+      left === 0n ? 0n : perUse === null || left === null ? null : ofPlatform(terms, perUse * left);
+    const total = more === null ? budget : least(buyer.receivedMinor + more, budget);
+    if (total === null || total > most) most = total;
+  }
+  return most;
+}
+
+/**
+ * Whether the terms could give a buyer more than before, whoever used it: a larger use, more uses, a
+ * larger budget or part of the platform, or the end of a test. When not, nobody's uses are read.
+ */
+export function mayGiveMore(before: WorthTerms, after: WorthTerms): boolean {
+  if (before.testMode && !after.testMode) return true;
+  const wider = (was: bigint | null, now: bigint | null) =>
+    was !== null && (now === null || now > was);
+  const uses = (terms: WorthTerms) => {
+    const count = usesOf(terms);
+    return count === null ? null : BigInt(count);
+  };
+  const perUse = (terms: WorthTerms) => least(perUseOf(terms), terms.maxPerOrderMinor);
+  return (
+    !worksLikeGift(before) ||
+    wider(perUse(before), perUse(after)) ||
+    wider(uses(before), uses(after)) ||
+    wider(before.budgetMinor, after.budgetMinor) ||
+    platformShareBps(after.funding, after.platformSplitBps) >
+      platformShareBps(before.funding, before.platformSplitBps)
+  );
 }
 
 /** Whether it works like a gift: a code, or an offer for a group made by hand. */
@@ -84,14 +114,17 @@ export const worksLikeGift = (terms: Pick<WorthTerms, 'type' | 'segmentKind'>): 
   CODE_TYPES.includes(terms.type) || terms.segmentKind === 'MANUAL_GROUP';
 
 /**
- * Whether a change gives one buyer more than before: a larger worth, or uses given back. Every other
- * change asks nobody, so a limit lowered later stops nothing that runs.
+ * Whether a change gives one buyer more than before. Every other change asks nobody, so a limit lowered
+ * later stops nothing that runs.
  */
-export function givesMore(before: WorthTerms, after: WorthTerms): boolean {
-  const now = personWorthOf(after);
-  if (now === 0n) return false;
-  const was = personWorthOf(before);
-  return (was !== null && (now === null || now > was)) || givesUsesBack(before, after);
+export function givesMore(
+  before: WorthTerms,
+  after: WorthTerms,
+  buyers: readonly BuyerUse[],
+): boolean {
+  const was = personTotalOf(before, buyers);
+  const now = personTotalOf(after, buyers);
+  return was !== null && (now === null || now > was);
 }
 
 /** What one admin's promotions may give one buyer without a second admin. */
@@ -112,15 +145,17 @@ export const isAboveLimits = (worth: PersonWorth, limits: PersonLimits): boolean
   worth.worthMinor > limits.one || worth.togetherMinor > limits.together;
 
 /**
- * What an admin's promotion takes of the limit of all together: its worth, or what one buyer got from
- * it already when that is more (it was lowered since). One that runs above the limit from before the
- * limit counts as the limit.
+ * What an admin's promotion takes of the limit of all together: the most one buyer can have from it,
+ * also of what they got before it was lowered. One that runs above the limit from before the limit
+ * counts as the limit.
  */
-export function countedWorthOf(terms: WorthTerms, receivedMinor: bigint, one: bigint): bigint {
-  const worth = personWorthOf(terms);
-  if (worth === null) return one;
-  const most = worth > receivedMinor ? worth : receivedMinor;
-  return most < one ? most : one;
+export function countedWorthOf(
+  terms: WorthTerms,
+  buyers: readonly BuyerUse[],
+  one: bigint,
+): bigint {
+  const most = personTotalOf(terms, buyers);
+  return most === null || most > one ? one : most;
 }
 
 export const PROMOTION_APPROVAL_STATUSES = [

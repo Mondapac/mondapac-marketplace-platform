@@ -10,11 +10,11 @@ import {
 import {
   countedWorthOf,
   givesMore,
-  givesUsesBack,
+  mayGiveMore,
   isAboveLimits,
+  personTotalOf,
   personWorthOf,
   worksLikeGift,
-  worthWithReceived,
   type PersonLimits,
   type PersonWorth,
   type PromotionApprovalRecord,
@@ -76,15 +76,22 @@ export async function worthToApprove(
     running.endsAt !== null &&
     Temporal.Instant.compare(running.endsAt, now) <= 0 &&
     (after.endsAt === null || Temporal.Instant.compare(after.endsAt, now) > 0);
-  const more = running !== null && givesMore(running, after);
-  if (running !== null && !more && !revived) return null;
+  if (running !== null && !revived && !mayGiveMore(running, after)) return null;
   // A platform promotion always has a budget (checkDraft), which bounds the worth.
   if (own === null) throw new Error('A platform promotion without a budget cannot be weighed.');
 
   const limits = limitsOf(settings);
-  // Above the limit of one already, so a second admin approved it, or it is older than the limit.
-  if (running !== null && !more && own > limits.one) return null;
   await deps.promotionApprovals.lockMaker(market, madeBy, now);
+  // Every type that works like a gift is used in orders; a cashback, given as credits, never does.
+  const buyers =
+    running === null
+      ? []
+      : ((await deps.redemptions.usesByCustomer(market, [running.id])).get(running.id) ?? []);
+  const worthMinor = personTotalOf(after, buyers) ?? own;
+  if (running !== null && !givesMore(running, after, buyers)) {
+    // Above the limit of one already, so a second admin approved it, or it is older than the limit.
+    if (!revived || worthMinor > limits.one) return null;
+  }
   const monthStart = now
     .toZonedDateTimeISO(settings.timeZone)
     .with({ day: 1 })
@@ -92,18 +99,15 @@ export async function worthToApprove(
     .toInstant();
   const made = await deps.promotions.listGivenAlone(market, madeBy, monthStart);
   const others = made.filter((promotion) => promotion.id !== before?.id);
-  const usedAgain = running !== null && givesUsesBack(running, after) ? running.id : null;
-  const received = await deps.redemptions.mostForOneCustomer(market, [
+  const used = await deps.redemptions.usesByCustomer(
+    market,
     // Only what counts for less than the limit of one can count for more by what was received.
-    ...others
+    others
       .filter((promotion) => (personWorthOf(promotion) ?? limits.one) < limits.one)
       .map((promotion) => promotion.id),
-    ...(usedAgain === null ? [] : [usedAgain]),
-  ]);
-  const worthMinor =
-    usedAgain === null ? own : worthWithReceived(after, own, received.get(usedAgain) ?? 0n);
+  );
   const togetherMinor = others.reduce(
-    (sum, other) => sum + countedWorthOf(other, received.get(other.id) ?? 0n, limits.one),
+    (sum, other) => sum + countedWorthOf(other, used.get(other.id) ?? [], limits.one),
     worthMinor,
   );
   const worth = { worthMinor, togetherMinor };

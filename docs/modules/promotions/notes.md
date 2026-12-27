@@ -1194,11 +1194,11 @@ limit zero). Above one of them a second admin decides:
   percentage without a cap, or a code without a limit of uses for each customer, is worth the whole budget:
   a batch of codes can all go to one person. Zero in test mode, for a promotion everybody gets without a
   code, and for a seller's own money.
-- **When it is asked:** when a promotion is made, and when a change gives one buyer more: a larger worth, more
-  uses, or a larger budget where the budget was the bound (what one buyer got already then comes on top), the end of a test, or a run that goes on after it
-  ended (for the limit of all together). Any
-  other edit asks nobody, so a limit lowered later stops nothing that runs. Making more codes raises
-  nothing: the promotion bounds one buyer.
+- **When it is asked:** when a promotion is made, and when a change gives one buyer more: a larger worth,
+  more uses, or a larger budget (what a buyer got already, and the uses that buyer has left, are weighed
+  too), the end of a test, or a run that goes on after it ended (for the limit of all together). Any other
+  edit asks nobody, so a limit lowered later stops nothing that runs. Making more codes raises nothing: the
+  promotion bounds one buyer.
 - **One that nobody could use yet** (new, waiting, or a running test) waits itself: `PENDING_APPROVAL`, which
   gives nothing and cannot be paused or resumed. Every change while it waits closes its row in
   `promotion_approvals` (`REPLACED`) and makes a new one, or none when it is within the limits again and live.

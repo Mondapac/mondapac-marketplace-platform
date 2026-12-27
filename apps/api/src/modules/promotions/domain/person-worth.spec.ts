@@ -1,4 +1,11 @@
-import { countedWorthOf, givesMore, isAboveLimits, personWorthOf } from './person-worth';
+import {
+  countedWorthOf,
+  givesMore,
+  isAboveLimits,
+  mayGiveMore,
+  personTotalOf,
+  personWorthOf,
+} from './person-worth';
 
 // What one buyer can get of the platform's money from one promotion, and when it needs a second admin.
 
@@ -44,6 +51,8 @@ describe('what a promotion can give one buyer', () => {
     ],
     ['nothing of the platform, when the seller pays', { funding: 'SELLER' }, 0n],
     ['nothing in a test', { testMode: true }, 0n],
+    // It cannot aim at a hand-made group, so what it gave (credits, not uses) is never weighed.
+    ['nothing by a cashback', { type: 'CASHBACK', reward: PERCENT, capMinor: 900n }, 0n],
     ['nothing by a promotion that everybody gets', { type: 'CART_PERCENT' as never }, 0n],
     [
       'the same for a group made by hand',
@@ -76,32 +85,67 @@ describe('when a second admin is needed', () => {
     ['the same terms', terms(), terms(), false],
     ['a larger amount', terms(), terms(fixed(501n)), true],
     ['a smaller amount', terms(), terms(fixed(499n)), false],
-    [
-      'more uses of a smaller amount',
-      terms(),
-      terms({ ...fixed(250n), maxUsesPerCustomer: 2 }),
-      true,
-    ],
     ['uses without a limit', terms(), terms({ ...fixed(1n), maxUsesPerCustomer: null }), true],
     ['a larger budget where the uses bound it', terms(), terms({ budgetMinor: 200_000n }), false],
-    [
-      'a larger budget for smaller uses, where the budget bound it',
-      terms({ maxUsesPerCustomer: 10, budgetMinor: 500n }),
-      terms({ ...fixed(50n), maxUsesPerCustomer: 10, budgetMinor: 1_000n }),
-      true,
-    ],
     ['the end of a test', terms({ testMode: true }), terms(), true],
     ['a test', terms(), terms({ testMode: true, maxUsesPerCustomer: 9 }), false],
     ['no bound any more', terms(), open, true],
     ['never a bound', open, open, false],
   ])('a change to %s gives one buyer more: %#', (_name, before, after, more) => {
-    expect(givesMore(before, after)).toBe(more);
+    expect(givesMore(before, after, [])).toBe(more);
+    // What may give more is only a first look: it never misses one that does.
+    if (more) expect(mayGiveMore(before, after)).toBe(true);
+  });
+
+  describe('for a buyer who used it already', () => {
+    const buyer = { receivedMinor: 500n, uses: 1 };
+    const small = (budgetMinor: bigint) =>
+      terms({ ...fixed(50n), maxUsesPerCustomer: 10, budgetMinor });
+
+    it('adds the uses that are left at the new value, within the budget', () => {
+      expect(personTotalOf(small(500n), [buyer])).toBe(500n);
+      expect(personTotalOf(small(700n), [buyer])).toBe(700n);
+      expect(personTotalOf(small(100_000n), [buyer])).toBe(950n);
+      expect(personTotalOf(small(100_000n), [{ receivedMinor: 500n, uses: 10 }])).toBe(500n);
+      expect(personTotalOf(terms({ maxUsesPerCustomer: null }), [buyer])).toBe(100_000n);
+      // Nobody got more than a new buyer could.
+      expect(personTotalOf(terms(), [{ receivedMinor: 10n, uses: 1 }])).toBe(500n);
+    });
+
+    it('sees an offer for everybody that becomes one for a group made by hand', () => {
+      const group = (segmentKind: 'RETURNING_CUSTOMER' | 'MANUAL_GROUP') =>
+        terms({ type: 'CUSTOMER_GROUP', segmentKind, maxUsesPerCustomer: null });
+      const everybody = group('RETURNING_CUSTOMER');
+      expect(personTotalOf(everybody, [buyer])).toBe(0n);
+      expect(givesMore(everybody, group('MANUAL_GROUP'), [buyer])).toBe(true);
+    });
+
+    it('sees more uses of a smaller amount', () => {
+      const halves = terms({ ...fixed(250n), maxUsesPerCustomer: 2 });
+      expect(givesMore(terms(), halves, [])).toBe(false);
+      expect(mayGiveMore(terms(), halves)).toBe(true);
+      expect(givesMore(terms(), halves, [buyer])).toBe(true);
+    });
+
+    it('sees a larger budget that lets them go on, also when the amount was lowered before', () => {
+      const first = terms({ maxUsesPerCustomer: 10, budgetMinor: 500n });
+      expect(givesMore(first, small(500n), [buyer])).toBe(false);
+      expect(givesMore(small(500n), small(1_000n), [])).toBe(false);
+      expect(givesMore(small(500n), small(1_000n), [buyer])).toBe(true);
+      expect(givesMore(first, small(1_000n), [buyer])).toBe(true);
+      // All uses are gone, so a larger budget is for others.
+      expect(givesMore(terms(), terms({ budgetMinor: 200_000n }), [buyer])).toBe(false);
+    });
   });
 
   it('counts what one buyer got already when the promotion was lowered, and never above the limit', () => {
-    expect(countedWorthOf(terms(fixed(100n)), 0n, 500n)).toBe(100n);
-    expect(countedWorthOf(terms(fixed(100n)), 400n, 500n)).toBe(400n);
-    expect(countedWorthOf(terms(fixed(700n)), 0n, 500n)).toBe(500n);
-    expect(countedWorthOf(open, 0n, 500n)).toBe(500n);
+    const buyer = { receivedMinor: 400n, uses: 1 };
+    expect(countedWorthOf(terms(fixed(100n)), [], 500n)).toBe(100n);
+    expect(countedWorthOf(terms(fixed(100n)), [buyer], 500n)).toBe(400n);
+    // And the uses that are left.
+    const more = terms({ ...fixed(20n), maxUsesPerCustomer: 3 });
+    expect(countedWorthOf(more, [buyer], 500n)).toBe(440n);
+    expect(countedWorthOf(terms(fixed(700n)), [], 500n)).toBe(500n);
+    expect(countedWorthOf(open, [], 500n)).toBe(500n);
   });
 });

@@ -10,6 +10,7 @@ import {
 } from '../application/ports/redemption.repository';
 import { LockContendedError } from '../application/ports/promotion.repository';
 import { codeKindOf, discountCostOf, type DiscountCostTotals } from '../domain/discount-cost';
+import type { BuyerUse } from '../domain/person-worth';
 import type { SystemPurpose } from '../domain/promotion';
 import { ORDER_KEY } from '../domain/redemption';
 import type {
@@ -552,10 +553,10 @@ export class PrismaRedemptionRepository implements RedemptionRepository {
     );
   }
 
-  async mostForOneCustomer(
+  async usesByCustomer(
     market: MarketContext,
     promotionIds: readonly Id<'Promotion'>[],
-  ): Promise<ReadonlyMap<Id<'Promotion'>, bigint>> {
+  ): Promise<ReadonlyMap<Id<'Promotion'>, readonly BuyerUse[]>> {
     if (promotionIds.length === 0) return new Map();
     // Through redemptions_customer_live_idx (market, promotion, customer).
     const groups = await this.prisma.tx(market).promotionsRedemption.groupBy({
@@ -565,14 +566,17 @@ export class PrismaRedemptionRepository implements RedemptionRepository {
         promotionId: { in: [...promotionIds] },
         status: { in: ['RESERVED', 'CONFIRMED'] },
       },
+      _count: { _all: true },
       _sum: { platformShareMinor: true },
     });
-    const most = new Map<Id<'Promotion'>, bigint>();
+    const uses = new Map<Id<'Promotion'>, BuyerUse[]>();
     for (const group of groups) {
       const id = group.promotionId as Id<'Promotion'>;
-      const sum = group._sum.platformShareMinor ?? 0n;
-      if (sum > (most.get(id) ?? 0n)) most.set(id, sum);
+      const use = { receivedMinor: group._sum.platformShareMinor ?? 0n, uses: group._count._all };
+      const known = uses.get(id);
+      if (known === undefined) uses.set(id, [use]);
+      else known.push(use);
     }
-    return most;
+    return uses;
   }
 }

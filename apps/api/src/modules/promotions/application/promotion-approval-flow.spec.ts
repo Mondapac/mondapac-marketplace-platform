@@ -460,6 +460,54 @@ describe.each([['AU'], ['ZZ']] as const)(
       expect(value(await setBudget(deps, admin, budget)).budgetMinor).toBe(LIMIT * 50n);
     });
 
+    it('counts it too when the amount is lowered first and the budget raised later', async () => {
+      const smaller = {
+        maxUsesPerCustomer: 10,
+        reward: { kind: 'FIXED', amountMinor: String(LIMIT / 10n) },
+      };
+      const { id: promotionId } = await created({
+        ...within,
+        maxUsesPerCustomer: 10,
+        budgetMinor: String(LIMIT),
+      });
+      redemptions.rows.push({
+        promotionId,
+        customerAccountId: BUYER,
+        status: 'CONFIRMED',
+        platformShare: LIMIT,
+      } as unknown as (typeof redemptions.rows)[number]);
+      const lowered = await edited(promotionId, { ...smaller, budgetMinor: String(LIMIT) });
+      expect(lowered.status).toBe('ACTIVE');
+      const raised = String(LIMIT * 2n);
+      expect(await edit(promotionId, { ...smaller, budgetMinor: raised })).toEqual(REFUSED);
+      // Change budget: it runs on with the budget it has, and the larger one waits.
+      const asked = value(await setBudget(deps, admin, { promotionId, budgetMinor: raised }));
+      expect(asked.budgetMinor).toBe(LIMIT);
+      expect(await approval(promotionId)).toMatchObject({
+        worthMinor: LIMIT + (LIMIT / 10n) * 9n,
+        raisedBudgetMinor: LIMIT * 2n,
+      });
+    });
+
+    it('asks when an offer for everybody that was used becomes one for a hand-made group', async () => {
+      const offer = (segment: object) => ({
+        type: 'CUSTOMER_GROUP',
+        code: null,
+        maxUsesPerCustomer: null,
+        segment,
+      });
+      const { id: promotionId, status } = await created(offer({ kind: 'RETURNING_CUSTOMER' }));
+      expect(status).toBe('ACTIVE');
+      redemptions.rows.push({
+        promotionId,
+        customerAccountId: BUYER,
+        status: 'CONFIRMED',
+        platformShare: LIMIT,
+      } as unknown as (typeof redemptions.rows)[number]);
+      const byHand = offer({ kind: 'MANUAL_GROUP', groupId: id<'Group'>(0x6001) });
+      expect(await edit(promotionId, byHand)).toEqual(REFUSED);
+    });
+
     it('keeps the test mode and the hand-made group of one that ran', async () => {
       const fixed = (path: string) => ({
         ok: false,
