@@ -360,7 +360,7 @@ describe('a change', () => {
     press('Check change');
     await screen.findByText(/^Somebody else changed this/);
     call.mockResolvedValueOnce(ok(PENDING));
-    press('Show it as it is now');
+    press('Show latest values');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(rowOf('General rate')).toContain('16%, from');
   });
@@ -463,7 +463,7 @@ describe('the payout terms of all sellers', () => {
       { ...change, startsOn: '2027-01-27' },
     ]);
     expect(plain(screen.getByRole('dialog').textContent)).toContain(
-      'Reaches 186 of 200 sellers. The others keep a value of their own.',
+      'This applies to 186 of 200 sellers. The others have their own value.',
     );
     type(/^Reason/, 'One payout day for all');
     call.mockResolvedValueOnce(ok({ id: 'v3' }));
@@ -486,10 +486,34 @@ describe('the payout terms of all sellers', () => {
     press('Check change');
     await screen.findByText('At once, within 2 minutes');
     press('Back');
+    expect(document.activeElement).toBe(dialog().getByLabelText(/^Payout time/));
     fireEvent.change(dialog().getByLabelText(/^Start$/), { target: { value: 'day' } });
     press('Check change');
     expect(dialog().getByText('Choose the start day.')).toBeTruthy();
     expect(sent(PREVIEWS)).toHaveLength(1);
+  });
+
+  it('switches the approval, and names the sellers whose own change stands in the way', async () => {
+    mount();
+    press('Change Approval of payouts');
+    fireEvent.click(dialog().getByRole('switch', { name: 'An admin approves each payout' }));
+    const sellers = [
+      { id: 's1', name: 'Corner Shop' },
+      { id: 's2', name: null },
+    ];
+    call.mockResolvedValueOnce(
+      fail(409, 'commission-payouts.seller-changes-pending', { sellers, total: 3 }),
+    );
+    press('Check change');
+    await screen.findByText(/A planned change of 3 sellers would start with less notice/);
+    expect(sent(PREVIEWS)[0]![2]).toMatchObject({ value: { number: 1 } });
+    const links = dialog().getAllByRole('link');
+    expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
+      ['Corner Shop', '/sellers/s1'],
+      ['Seller 2', '/sellers/s2'],
+    ]);
+    // Seen from the bottom of the dialog: the focus is on the message.
+    expect(document.activeElement?.textContent).toContain('A planned change of 3 sellers');
   });
 
   it('reads what is typed in the units of the setting and of the currency', () => {

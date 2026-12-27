@@ -52,8 +52,10 @@ const CODE_DENIED = {
 const CONFLICT = {
   ...ERROR,
   description:
-    'commission-payouts.version-conflict (it changed since) or ' +
-    'commission-payouts.market-commission-pending (a change waits already)',
+    'commission-payouts.version-conflict (it changed since), ' +
+    'commission-payouts.market-commission-pending (a change waits already) or ' +
+    'commission-payouts.seller-changes-pending (waiting changes of single sellers were given a shorter ' +
+    'wait than they would need after this one: details.sellers names the first, details.total counts them)',
 };
 const UNAVAILABLE = {
   ...ERROR,

@@ -20,6 +20,7 @@ import {
 } from '../../src/modules/commission-payouts/application/money-reverters';
 import { PayoutTermsResolver } from '../../src/modules/commission-payouts/application/payout-terms-resolver';
 import { SetCommissionRate } from '../../src/modules/commission-payouts/application/use-cases/set-commission-rate.use-case';
+import { CancelSellerSetting } from '../../src/modules/commission-payouts/application/use-cases/cancel-seller-setting.use-case';
 import { ScheduleSellerSetting } from '../../src/modules/commission-payouts/application/use-cases/schedule-seller-setting.use-case';
 import { ConfigCommissionPolicy } from '../../src/modules/commission-payouts/infrastructure/config-commission-policy';
 import { ConfigPayoutTermsPolicy } from '../../src/modules/commission-payouts/infrastructure/config-payout-terms-policy';
@@ -124,6 +125,7 @@ describe.each(TEST_MARKETS)('money reviews in market %s (database)', (code) => {
       cursors: new PrismaPayoutCursorRepository(prisma),
       // The terms-change event is checked by the unit specs; here only the stores are real.
       outbox: { append: () => Promise.resolve() },
+      authorisation: { check: () => Promise.resolve({ allowed: true }) },
       stepUp: {
         consume: (context) =>
           Promise.resolve(
@@ -211,6 +213,25 @@ describe.each(TEST_MARKETS)('money reviews in market %s (database)', (code) => {
     expect(await inUnit(() => reverter.revert(reviewer, request))).toBe('changed-since');
   });
 
+  /** Sets a waiting version back so that it is in force; the guards of the table stop everybody. */
+  const startNow = async (versionId: string) => {
+    const owner = new Client({ connectionString: ownerTestDatabaseUrl() });
+    await owner.connect();
+    try {
+      const table = 'commission_payouts.seller_setting_versions';
+      await owner.query('BEGIN');
+      await owner.query(`ALTER TABLE ${table} DISABLE TRIGGER USER`);
+      await owner.query(
+        `UPDATE ${table} SET created_at = now() - interval '40 days', starts_at = now() - interval '1 minute' WHERE id = $1`,
+        [versionId],
+      );
+      await owner.query(`ALTER TABLE ${table} ENABLE TRIGGER USER`);
+      await owner.query('COMMIT');
+    } finally {
+      await owner.end();
+    }
+  };
+
   it('takes a payout term back on the real store: cancelled before its start, scheduled again after it', async () => {
     const seller = ids.next<'Seller'>();
     // The guards of the table compare with the clock of the database.
@@ -230,9 +251,7 @@ describe.each(TEST_MARKETS)('money reviews in market %s (database)', (code) => {
       });
       if (!result.ok || result.value.request === null) throw new Error(JSON.stringify(result));
       const { request, id } = result.value;
-      const stored = await inUnit(() =>
-        requests.find(market, request.id),
-      );
+      const stored = await inUnit(() => requests.find(market, request.id));
       expect(stored).toMatchObject({
         ...{ status: 'open', area: 'money', risk: 'high' },
         subjectKind: 'commission-payouts.payout-terms',
@@ -254,25 +273,51 @@ describe.each(TEST_MARKETS)('money reviews in market %s (database)', (code) => {
     expect(await own()).toMatchObject([{ startsAt: null, number: null }]);
 
     const started = await schedule(30, first!.id);
-    const owner = new Client({ connectionString: ownerTestDatabaseUrl() });
-    await owner.connect();
-    try {
-      const table = 'commission_payouts.seller_setting_versions';
-      await owner.query('BEGIN');
-      await owner.query(`ALTER TABLE ${table} DISABLE TRIGGER USER`);
-      await owner.query(
-        `UPDATE ${table} SET created_at = now() - interval '40 days', starts_at = now() - interval '1 minute' WHERE id = $1`,
-        [started.id],
-      );
-      await owner.query(`ALTER TABLE ${table} ENABLE TRIGGER USER`);
-      await owner.query('COMMIT');
-    } finally {
-      await owner.end();
-    }
+    await startNow(started.id);
     expect(await revert(started.request)).toBe('reverted');
     const restored = (await own()).find(({ supersedesId }) => supersedesId === started.id);
     // Shorter again is better for the seller: 72 hours.
     expect(restored).toMatchObject({ number: null, noticeHours: 72, cancelled: null });
     expect(await revert(started.request)).toBe('changed-since');
+
+    // The value a reviewer took back must not return unseen: cancelling that change is reviewed.
+    const cancel = async (id: Id<'SellerSettingVersion'>) => {
+      const result = await new CancelSellerSetting(gate, live).execute(
+        admin('money-db-canceller'),
+        {
+          ...{ sellerId: seller, versionId: id, reason: 'Scheduled by mistake.' },
+        },
+      );
+      expect(result).toEqual(ok({ id }));
+    };
+    const subject = {
+      subjectKind: 'commission-payouts.payout-terms',
+      subjectRef: `${seller}:payout-hold-carrier`,
+    };
+    const open = async () =>
+      (
+        await inUnit(() =>
+          requests.page(market, { ...subject, statuses: ['open'] }, 'number', 'desc', {
+            kind: 'offset',
+            offset: 0,
+            limit: 10,
+          }),
+        )
+      ).filter(({ supersededBy }) => supersededBy === null);
+    await cancel(restored!.id);
+    const [kept] = await open();
+    expect(kept).toMatchObject({
+      ...{ before: { number: null }, after: { number: 30, id: started.id } },
+      note: 'Scheduled by mistake.',
+    });
+
+    // A change on top of it, cancelled: its request ends and the one below can be decided again.
+    const onTop = await schedule(40, started.id);
+    expect(await open()).toMatchObject([{ id: onTop.request.requestId }]);
+    await cancel(onTop.id);
+    expect(await inUnit(() => requests.find(market, onTop.request.requestId))).toMatchObject({
+      ...{ status: 'reverted', decision: 'rejected', decisionReason: 'Scheduled by mistake.' },
+    });
+    expect(await open()).toMatchObject([{ id: kept!.id }]);
   });
 });

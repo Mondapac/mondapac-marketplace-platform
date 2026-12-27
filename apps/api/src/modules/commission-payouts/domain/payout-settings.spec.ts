@@ -71,6 +71,16 @@ describe('the payout terms of a seller at an instant', () => {
     expect(terms(own).at(FEB)).toBeNull();
   });
 
+  it('keep the hold days and the schedule when only the minimum is above a lowered cap', () => {
+    const above = terms({ 'payout-minimum': always(100_001) });
+    expect(above.holdDaysAt(FEB)).toEqual({ holdDaysCarrier: 7, holdDaysSellerClick: 14 });
+    expect(above.scheduleAt(FEB)).toEqual({ weekdays: ['TUE'], localTime: '10:00' });
+    expect(above.approvalModeAt(FEB)).toBe('AUTO');
+    expect(terms({ 'payout-hold-carrier': always(6) }).holdDaysAt(FEB)).toBeNull();
+    expect(terms({ 'payout-days': always(0) }).scheduleAt(FEB)).toBeNull();
+    expect(terms({ 'payout-approval': always(2) }).approvalModeAt(FEB)).toBeNull();
+  });
+
   it('know when another day or time starts next, of the Market or the seller', () => {
     const both = terms(
       { 'payout-time': [...always(null), { startsAt: APR, value: 700 }] },

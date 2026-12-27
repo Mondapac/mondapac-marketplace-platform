@@ -31,6 +31,7 @@ export const COMMISSION_PAYOUTS_STATUS: Readonly<Record<string, number>> = Objec
   'commission-payouts.market-commission-not-found': 404,
   'commission-payouts.market-commission-pending': 409,
   'commission-payouts.market-commission-started': 409,
+  'commission-payouts.seller-changes-pending': 409,
   'commission-payouts.seller-setting-not-found': 404,
   'commission-payouts.seller-setting-pending': 409,
   'commission-payouts.seller-setting-started': 409,
@@ -95,6 +96,10 @@ export function refusal(
     return fail(500, 'internal');
   }
   if (error.fields !== undefined) return fail(status, error.code, { fields: error.fields });
+  // Whose waiting changes stand in the way, the first few by name.
+  if (Array.isArray(error.sellers)) {
+    return fail(status, error.code, { sellers: error.sellers, total: error.total });
+  }
   // An export over the cap says the cap and, when it was counted, how many rows matched.
   if (typeof error.max === 'number') {
     return fail(status, error.code, {

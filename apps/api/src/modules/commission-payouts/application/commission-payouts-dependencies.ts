@@ -1,5 +1,5 @@
 import type { Clock, IdGenerator } from '@mondapac/shared-kernel';
-import type { StepUpProofConsumer } from '../../../platform/authz';
+import type { AuthorisationCheck, StepUpProofConsumer } from '../../../platform/authz';
 import type { AuditWriter } from '../../../platform/audit/audit-writer';
 import type { SystemRequestRecorder } from '../../system-requests';
 import type { OutboxWriter } from '../../../platform/events/outbox-writer';
@@ -41,6 +41,8 @@ export interface CommissionPayoutsDependencies {
   /** The payout schedule cursors: created with a seller's first anchor, reset by a terms change. */
   readonly cursors: PayoutCursorRepository;
   readonly outbox: OutboxWriter;
+  /** Asked by a reverter: whether the deciding admin may change a seller's terms. */
+  readonly authorisation: AuthorisationCheck;
   /** Spends the admin step-up of a protected action once, in the action's own unit. */
   readonly stepUp: StepUpProofConsumer;
   readonly audit: AuditWriter;

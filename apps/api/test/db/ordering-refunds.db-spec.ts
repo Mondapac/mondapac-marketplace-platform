@@ -3957,11 +3957,13 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
             return Promise.resolve();
           },
         },
+        authorisation: { check: () => Promise.reject(new Error('not used')) },
         stepUp: { consume: () => Promise.reject(new Error('not used')) },
         names: { namesOf: () => Promise.reject(new Error('not used')) },
         audit,
         review: {
           openReview: () => Promise.reject(new Error('not used')),
+          closeReview: () => Promise.reject(new Error('not used')),
           areaPolicy: () => Promise.reject(new Error('not used')),
         },
         ids,

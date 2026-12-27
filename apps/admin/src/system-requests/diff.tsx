@@ -258,7 +258,9 @@ export function ChangeDiff({
   }
   const keys = diffKeys(before, after);
   const changed = keys.filter((key) => !sameValue(before[key], after[key]));
-  const same = keys.filter((key) => sameValue(before[key], after[key]));
+  // A payout term's numbers say nothing without the term they are of.
+  const always = (key: string) => kind === PAYOUT_TERMS && key === 'setting';
+  const same = keys.filter((key) => sameValue(before[key], after[key]) && !always(key));
   const row = (key: string, isChanged: boolean) => (
     <li
       key={key}
@@ -297,7 +299,8 @@ export function ChangeDiff({
           </span>
         </div>
         <ul className="divide-y divide-line-row">
-          {changed.map((key) => row(key, true))}
+          {keys.filter(always).map((key) => row(key, changed.includes(key)))}
+          {changed.filter((key) => !always(key)).map((key) => row(key, true))}
           {changed.length === 0 ? (
             <li className="px-4 py-3 text-sm text-fg-muted">{t('no-changes')}</li>
           ) : null}

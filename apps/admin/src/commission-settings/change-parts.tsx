@@ -1,5 +1,6 @@
 import {
   Badge,
+  Banner,
   Button,
   Dialog,
   SettingsHistoryDrawer,
@@ -7,7 +8,7 @@ import {
   type SettingsHistoryItem,
 } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
 import { dateFormat } from '../shared/intl.ts';
 import { useInstant } from '../shared/panel-zone.tsx';
 import { startInMarket } from '../tax/rates.ts';
@@ -42,6 +43,24 @@ export function Line({
   );
 }
 
+/** Why the server refused. It takes the focus, so it is seen from the bottom of a long dialog on a phone. */
+export function RefusalBanner({ children }: { readonly children: ReactNode }) {
+  const top = useRef<HTMLDivElement>(null);
+  useEffect(() => top.current?.focus(), []);
+  return (
+    <div ref={top} tabIndex={-1} className="outline-none">
+      <Banner tone="critical">{children}</Banner>
+    </div>
+  );
+}
+
+/** Moves to the first field each time the admin comes back to the first step. */
+export function useFirstField(form: RefObject<HTMLElement | null>, backs: number): void {
+  useEffect(() => {
+    if (backs > 0) form.current?.querySelector<HTMLElement>('input, select, button')?.focus();
+  }, [form, backs]);
+}
+
 /** One decision about a setting, its value and name in words. */
 export interface Decision {
   readonly id: string;
@@ -63,11 +82,16 @@ export interface Decision {
 export function DecisionHistory({
   decisions,
   timeZone,
+  title,
+  empty,
   open,
   onClose,
 }: {
   readonly decisions: readonly Decision[];
   readonly timeZone: string;
+  /** What the history is of, and what it says without a decision; by default the whole Market. */
+  readonly title?: string;
+  readonly empty?: string;
   readonly open: boolean;
   readonly onClose: () => void;
 }) {
@@ -107,10 +131,10 @@ export function DecisionHistory({
       onLoadMore={() => undefined}
       onRetry={() => undefined}
       labels={{
-        title: t('history.title'),
+        title: title ?? t('history.title'),
         close: t('close'),
         emptyTitle: t('history.empty'),
-        emptyBody: t('history.empty-body'),
+        emptyBody: empty ?? t('history.empty-body'),
         // The page holds its history: these states never show.
         loading: '',
         error: '',

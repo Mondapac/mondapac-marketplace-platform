@@ -71,6 +71,16 @@ export interface ProposedChange {
   readonly risk?: ChangeReviewRisk;
 }
 
+/** A change the owning module cancelled before it started (see {@link SystemRequestRecorder.closeReview}). */
+export interface CancelledChange {
+  readonly subjectKind: string;
+  readonly subjectRef: string;
+  /** The `id` in the change's `after`. */
+  readonly changeId: string;
+  /** Why it was cancelled, checked by the caller (1 to 500 characters). */
+  readonly reason: string;
+}
+
 export interface RecordedRequest {
   readonly id: Id<'SystemRequest'>;
   /** Shown as SR-<number>. */
@@ -120,6 +130,16 @@ export interface SystemRequestRecorder {
   ): Promise<Result<RecordedRequest | null, RecordFailure>>;
 
   /**
+   * The owning module took back a change that had not started yet, by its own cancel action: closes the
+   * review of that change and makes the requests it superseded the subject's latest again, as a withdrawal
+   * in System requests does. Without it an author could bury a change under one they cancel. Runs inside
+   * the caller's open unit, as `openReview` does. Answers false when no open request holds the change
+   * (approved already, or never opened): what the subject holds now may then have no open review, and the
+   * caller decides whether it needs one.
+   */
+  closeReview(context: CallContext, change: CancelledChange): Promise<boolean>;
+
+  /**
    * Whether the area is reviewed in the context's Market and at which risk: the page asks for a
    * note on save only when it is. Opens a read-only unit of its own (never inside the caller's);
    * a store that cannot be read answers the area's default.
@@ -167,9 +187,11 @@ export const SYSTEM_ACTION_PROPOSER = Symbol('SYSTEM_ACTION_PROPOSER');
  * - `gone`: the subject no longer exists, nothing was written;
  * - `not-permitted`: the deciding admin may not make this change in the owning module (for
  *   example a revert that would switch AI back on without the AI setting's own key), nothing
- *   was written.
+ *   was written;
+ * - `starting`: the change comes into force within minutes and can no longer be stopped before it,
+ *   nothing was written: decide once it started.
  */
-export type RevertOutcome = 'reverted' | 'changed-since' | 'gone' | 'not-permitted';
+export type RevertOutcome = 'reverted' | 'changed-since' | 'gone' | 'not-permitted' | 'starting';
 
 export interface RevertRequest {
   readonly requestId: Id<'SystemRequest'>;

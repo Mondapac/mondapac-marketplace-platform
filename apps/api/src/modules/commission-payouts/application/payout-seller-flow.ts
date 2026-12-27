@@ -3,7 +3,14 @@ import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import { blockReasonOfRefusal, type BlockReason, type Payout } from '../domain/payout';
 import { listedState, type ListedState } from '../domain/admin-payout-list';
 import { sellerVisibleHoldReason, type SellerVisibleHoldReason } from '../domain/payout-hold';
-import { isKnownZone, latestDatedSlot, nextDatedSlot } from '../domain/payout-schedule';
+import {
+  isKnownZone,
+  latestDatedSlot,
+  nextDatedSlot,
+  UnusablePayoutTermsError,
+} from '../domain/payout-schedule';
+import type { DatedPayoutTerms } from '../domain/payout-settings';
+import type { PayoutCursor } from './ports/payout-cursor.repository';
 import type { MoneyView } from './payout-admin-flow';
 import type { PayoutDependencies } from './payout-dependencies';
 import { planSeller } from './payout-planning';
@@ -53,6 +60,25 @@ const LASTING_REASONS: readonly BlockReason[] = [
   'second-factor-required',
 ];
 
+/** The slot that is due, if any, and when the next payout is looked at; null: no usable schedule. */
+function slotsOf(
+  dated: DatedPayoutTerms,
+  zone: string,
+  cursor: PayoutCursor | null,
+  now: Temporal.Instant,
+): { readonly due: Temporal.Instant | null; readonly slotAt: Temporal.Instant } | null {
+  try {
+    const due = cursor === null ? null : latestDatedSlot(dated, zone, cursor.lastSlotAt, now);
+    return {
+      due,
+      slotAt: due === null ? nextDatedSlot(dated, zone, now) : (cursor?.nextSlotAt ?? now),
+    };
+  } catch (error) {
+    if (error instanceof UnusablePayoutTermsError) return null;
+    throw error;
+  }
+}
+
 /** The signed-in seller's estimated next payout. An estimate, not a promise. */
 export async function viewNextPayout(
   deps: PayoutDependencies,
@@ -75,9 +101,7 @@ export async function viewNextPayout(
     market,
     async () => {
       const dated = await deps.terms.read(market, sellerId);
-      if (dated === null || dated.at(now) === null) {
-        return err({ code: 'commission-payouts.terms-unavailable' } as const);
-      }
+      if (dated === null) return err({ code: 'commission-payouts.terms-unavailable' } as const);
       const [live, cursor] = [
         await deps.payouts.findLive(market, sellerId),
         await deps.cursors.find(market, sellerId),
@@ -85,8 +109,9 @@ export async function viewNextPayout(
       if (zone === null) {
         return ok({ slotAt: null, zone: null, estimatedAmount: null, blockReason: 'zone-missing' });
       }
-      const due = cursor === null ? null : latestDatedSlot(dated, zone, cursor.lastSlotAt, now);
-      const slotAt = due !== null ? (cursor?.nextSlotAt ?? now) : nextDatedSlot(dated, zone, now);
+      const slots = slotsOf(dated, zone, cursor, now);
+      if (slots === null) return err({ code: 'commission-payouts.terms-unavailable' } as const);
+      const { due, slotAt } = slots;
       const terms = dated.at(due ?? slotAt);
       if (terms === null) return err({ code: 'commission-payouts.terms-unavailable' } as const);
       if (live !== null) {

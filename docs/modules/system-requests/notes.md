@@ -115,7 +115,13 @@ unit, so a reverter can keep a counted guard (identity's last Platform Administr
   body, or the `note` query on DELETE); for payout terms the `reason` of the change is the note. Both
   answer `request`. A revert restores the rate; a payout term that has not started is cancelled, one
   that has started gets a new version with the usual waits (domain 4.15). A request from before the
-  dated terms (subject without a setting) is `gone`.
+  dated terms (subject without a setting) is `gone`. In the last two minutes before its start a change can be neither
+  cancelled nor reverted: the reverter answers `starting`, the route `system-requests.change-starting` (409), and the request
+  stays open.
+- **A change that its own module cancels** (`SystemRequestRecorder.closeReview`): the module names the change (`changeId`, the
+  `id` in the stored after) in its own unit. The open request is closed as `withdrawn` when its author cancelled and as
+  `rejected` when somebody else did, and requests it had replaced are free again. The answer false means that nothing was open,
+  so the module decides whether the value that stays needs a request of its own.
 - **wallet** (area money): kind `wallet.market-status` (subject `wallet-settings`, values
   `{status, reason}`). The switch takes `note` and answers `request`. A revert is audited as
   `wallet.market-status.reverted` (with the request id, no step-up of its own); going back to `off`

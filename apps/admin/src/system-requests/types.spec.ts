@@ -192,6 +192,12 @@ describe('refusals', () => {
     expect(refusalOf(failure('system-requests.own-subject', 403)).key).toBe('own');
   });
 
+  it('says that a change about to start cannot be cancelled, and keeps the request', () => {
+    expect(refusalOf(failure('system-requests.change-starting', 409))).toEqual({
+      ...{ tone: 'attention', key: 'change-starting', refetch: false },
+    });
+  });
+
   it('keeps the newer request of a changed-since refusal', () => {
     expect(
       refusalOf(failure('system-requests.changed-since', 409, { newerRequestId: 'abc' })),

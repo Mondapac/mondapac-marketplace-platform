@@ -86,8 +86,10 @@ export type TermsUnavailable = { readonly code: 'commission-payouts.terms-unavai
 // ---------------------------------------------------------------------------------------------
 // The eligibility anchor.
 
-export const holdDaysFor = (source: AnchorSource, terms: PayoutTerms): number =>
-  source === 'carrier' ? terms.holdDaysCarrier : terms.holdDaysSellerClick;
+export const holdDaysFor = (
+  source: AnchorSource,
+  terms: Pick<PayoutTerms, 'holdDaysCarrier' | 'holdDaysSellerClick'>,
+): number => (source === 'carrier' ? terms.holdDaysCarrier : terms.holdDaysSellerClick);
 
 /**
  * The instant a delivered seller order's money becomes eligible: the delivery plus the hold, in

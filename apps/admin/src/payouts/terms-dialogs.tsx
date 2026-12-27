@@ -3,7 +3,12 @@
 import { Banner, Button, Dialog, SwitchRow, toast } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
-import { dayInWords, Line } from '../commission-settings/change-parts.tsx';
+import {
+  dayInWords,
+  Line,
+  RefusalBanner,
+  useFirstField,
+} from '../commission-settings/change-parts.tsx';
 import {
   PayoutNumberField,
   payoutInput,
@@ -17,6 +22,7 @@ import { reasonProblem, startInMarket } from '../tax/rates.ts';
 import { useTaxCall } from '../tax/use-tax-call.ts';
 import { areTermsOutdated, termsProblemOf } from './seller-errors.ts';
 import {
+  marketAt,
   TERMS_EDIT_PERMISSION,
   type NextSellerTerm,
   type PayoutTerms,
@@ -63,7 +69,9 @@ export function TermChangeDialog({ terms, term, csrfToken, onClose, onReload }: 
   } | null>(null);
   const [tries, setTries] = useState(0);
   const [confirms, setConfirms] = useState(0);
+  const [backs, setBacks] = useState(0);
   const form = useFirstProblem(checked === null ? tries : confirms);
+  useFirstField(form, backs);
   const top = useRef<HTMLDivElement>(null);
   // The second step takes the place of the first: a screen reader starts at what changes.
   useEffect(() => {
@@ -124,8 +132,7 @@ export function TermChangeDialog({ terms, term, csrfToken, onClose, onReload }: 
       {shared('reload')}
     </Button>
   );
-  const refusal =
-    problem === null ? null : <Banner tone="critical">{t(`error.${problem}`)}</Banner>;
+  const refusal = problem === null ? null : <RefusalBanner>{t(`error.${problem}`)}</RefusalBanner>;
   const leave = () => {
     if (!pending) onClose();
   };
@@ -135,7 +142,7 @@ export function TermChangeDialog({ terms, term, csrfToken, onClose, onReload }: 
       <Dialog
         open
         size="form"
-        title={t('change-title', { name })}
+        title={shared(`setting.${setting}.one-change`)}
         onClose={leave}
         actions={
           <>
@@ -193,6 +200,7 @@ export function TermChangeDialog({ terms, term, csrfToken, onClose, onReload }: 
     setChecked(null);
     setTries(0);
     setConfirms(0);
+    setBacks((n) => n + 1);
     clear();
   };
   const waits = direction === 'worse' ? 'worse' : 'better';
@@ -200,7 +208,7 @@ export function TermChangeDialog({ terms, term, csrfToken, onClose, onReload }: 
     <Dialog
       open
       size="form"
-      title={t('review-title', { name })}
+      title={shared(`setting.${setting}.one-review`)}
       onClose={leave}
       actions={
         <>
@@ -223,7 +231,7 @@ export function TermChangeDialog({ terms, term, csrfToken, onClose, onReload }: 
     >
       <div ref={form} className="flex flex-col gap-4">
         <div ref={top} tabIndex={-1} className="sr-only">
-          {t('review-title', { name })}
+          {shared(`setting.${setting}.one-review`)}
         </div>
         {refusal}
         {tooEarly ? (
@@ -302,7 +310,10 @@ export function TermCancelDialog({
   const [tries, setTries] = useState(0);
   const form = useFirstProblem(tries);
   const name = shared(`setting.${term.setting}.name`);
-  const textOf = (own: number | null) => (own === null ? t('general') : words(term.setting, own));
+  const textOf = (own: number | null, market = term.market) =>
+    own === null
+      ? t('general-now', { value: words(term.setting, market) })
+      : words(term.setting, own);
 
   async function confirm() {
     setTries((n) => n + 1);
@@ -345,10 +356,10 @@ export function TermCancelDialog({
       }
     >
       <div ref={form} className="flex flex-col gap-4">
-        {problem === null ? null : <Banner tone="critical">{t(`error.${problem}`)}</Banner>}
+        {problem === null ? null : <RefusalBanner>{t(`error.${problem}`)}</RefusalBanner>}
         <p className="m-0 wrap-anywhere">
           {t('cancel-body', {
-            value: textOf(next.number),
+            value: textOf(next.number, marketAt(term, next.startsAt)),
             at: startInMarket(next.startsAt, locale, terms.timeZone),
             now: textOf(term.own),
           })}

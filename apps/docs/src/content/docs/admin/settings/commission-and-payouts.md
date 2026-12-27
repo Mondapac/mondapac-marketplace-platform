@@ -40,7 +40,7 @@ The table **Other rates in use** says where else a commission comes from, with a
 ## Change a setting
 
 1. Select **Change** in its row.
-2. Write the new value and choose the start day. A change starts at 00:00 in the time of the market. For payout terms you can also choose **As soon as it may**: the window then finds the first possible start.
+2. Write the new value and choose the start day. A change starts at 00:00 in the time of the market. For payout terms you can also choose **As soon as allowed**: the window then finds the first possible start.
 3. Select **Check change**. You see how many sellers it touches and, for the commission, what the sales of the last 30 days bring at today's numbers and at the new ones. Nothing is saved yet.
 4. Write a reason. Only admins see it. Select **Schedule**.
 5. Enter your two-step code. It works only for the change you just saw.
@@ -75,7 +75,7 @@ A seller can have payout terms of their own. Open the seller's page, then the ta
 3. Select **Check change**. You see what the seller gets, also when a change of the general value is already planned.
 4. Write a reason, select **Schedule** and enter your code.
 
-The waiting times and the email are the same as above. The change also opens a request in **System requests**, where another admin looks at it. If they reject it before it starts, it is cancelled. This needs the permission to edit payout terms.
+The waiting times and the email are the same as above. The change also opens a request in **System requests**, where another admin looks at it. If they reject it before it starts, it is cancelled. If you cancel the change yourself, its request is closed. This needs the permission to edit payout terms.
 
 ## Cancel a change
 
@@ -91,7 +91,9 @@ Today is 27 December and the general rate is 15%. You select **Change**, write 1
 
 | What you see | Why | What to do |
 | --- | --- | --- |
-| "Somebody else changed this meanwhile" | Another admin scheduled or cancelled a change while your window was open | Select **Show it as it is now** and start again |
+| "Somebody else changed this meanwhile" | Another admin scheduled or cancelled a change while your window was open | Select **Show latest values** and start again |
 | "This change has started, or starts within 2 minutes" | It is too late to cancel | Schedule another change |
 | "A change of the general value is waiting…" on a seller's page | What the seller gets depends on a change that can still be cancelled | Cancel that change first, or wait until it starts |
+| "A planned change of 2 sellers would start with less notice…" | You change a general payout term, and a change for one seller that already waits would then be worse for that seller than was checked | Cancel the change of that seller on the seller's page, under **Money**, or wait until it starts |
+| "This change starts in a few minutes" in **System requests** | It can no longer be cancelled, and it is not in force yet | Reject the request again after the start |
 | "The commission in force cannot be read" | The stored value is damaged. Checkout stops instead of guessing a rate | Tell a developer at once |

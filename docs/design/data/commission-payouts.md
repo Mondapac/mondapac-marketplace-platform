@@ -401,6 +401,9 @@ One row per decision about a Market's commission value. Nothing here is in force
   so these have no follower. The old table stays as history; the application lost its right to write it, so a node of the
   release before cannot change terms that nobody reads: its save fails.
 - `seller_setting_starts`: as `market_commission_starts` (3.16).
+- **Lock of a general change of the payout day or time:** it moves the cursors of all sellers of the Market forward, so it first locks
+  them in seller-id order (named statement `commission-payouts.lock-payout-cursors`), the order of 5.1. Two such changes, or one and a hold, wait and never deadlock.
+  Look again near 50,000 sellers.
 - The migration changes `market_commission_versions` last: every checkout reads that table and waits for the end of the transaction.
 - The migration back is refused once an admin decided anything with it.
 

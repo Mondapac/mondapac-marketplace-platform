@@ -5,7 +5,7 @@ import type { RecordedRequest, RecordFailure } from '../../system-requests';
 import { COMMISSION_PAYOUTS_PAYOUT_TERMS_EDIT } from '../contracts/permissions';
 import { SellerSettingCancelled, SellerSettingScheduled } from '../domain/audit';
 import { SellerSettingDecided, type MARKET_COMMISSION_DECISIONS } from '../domain/events';
-import { nextStartAfter, valueAt, type DatedValue } from '../domain/market-commission';
+import { nextStartAfter, valueAt } from '../domain/market-commission';
 import {
   chainAt,
   changeReason,
@@ -15,19 +15,16 @@ import {
   WORSE_NOTICE_HOURS,
 } from '../domain/market-commission-change';
 import {
-  effectiveSteps,
   inRange,
   isPayoutSetting,
   PAYOUT_SETTINGS,
   payoutRangeOf,
-  sellerChangeDirection,
-  strictest,
   type ChangeDirection,
   type EffectiveStep,
   type NumberRange,
   type PayoutSetting,
 } from '../domain/payout-settings';
-import type { SellerSettingVersion } from '../domain/seller-setting';
+import { judgeSellerChange, type SellerSettingVersion } from '../domain/seller-setting';
 import type { CommissionPayoutsDependencies } from './commission-payouts-dependencies';
 import {
   adminOf,
@@ -279,27 +276,6 @@ const versionIdOf = (raw: unknown): Id<'SellerSettingVersion'> | null => {
   return parsed !== null && parsed.ok ? parsed.value : null;
 };
 
-/**
- * What a change does to a seller, or null when that depends on a waiting change of the Market's value: it
- * is judged with that change, and must be no gentler without it, because it can still be cancelled.
- */
-export function judgeSellerChange(
-  setting: PayoutSetting,
-  numbers: { readonly before: number | null; readonly after: number | null },
-  startsAt: Temporal.Instant,
-  market: readonly DatedValue<number>[],
-  now: Temporal.Instant,
-): { readonly steps: readonly EffectiveStep[]; readonly direction: ChangeDirection } | null {
-  const steps = effectiveSteps({ ...numbers, startsAt, general: market });
-  const direction = sellerChangeDirection(setting, steps);
-  const withoutIt = sellerChangeDirection(
-    setting,
-    effectiveSteps({ ...numbers, startsAt: now, general: market }),
-  );
-  const strict = strictest([direction, withoutIt]);
-  return noticeHoursOf(strict) > noticeHoursOf(direction) ? null : { steps, direction };
-}
-
 /** Checks a change against what is stored, in an open unit; the preview and the write both ask here. */
 async function prepareSellerChange(
   deps: CommissionPayoutsDependencies,
@@ -483,7 +459,7 @@ export async function scheduleSellerSetting(
       const review = await deps.review.openReview(context, {
         area: MONEY_REVIEW_AREA,
         subjectKind: PAYOUT_TERMS_SUBJECT_KIND,
-        subjectRef: `${sellerId}:${setting}`,
+        subjectRef: subjectOf(version),
         before: reviewedSetting(setting, before, currency),
         after: {
           ...reviewedSetting(setting, after, currency),
@@ -500,6 +476,46 @@ export async function scheduleSellerSetting(
       return ok({ id: version.id, request: requestRef(review.value) });
     }),
   );
+}
+
+/** What one setting of one seller is called in System requests. */
+const subjectOf = ({ sellerId, setting }: Pick<SellerSettingVersion, 'sellerId' | 'setting'>) =>
+  `${sellerId}:${setting}`;
+
+/**
+ * Cancelling a change no open request held leaves the value in force without a review: the change was
+ * approved, or it was the one that takes a rejected value back. That value is then reviewed (again), or a
+ * rejection could be undone by a cancellation nobody sees.
+ */
+async function reviewWhatStays(
+  deps: CommissionPayoutsDependencies,
+  context: CallContext,
+  { supersedesId }: SellerSettingVersion,
+  reason: string,
+): Promise<Result<null, SellerSettingFailure>> {
+  const { market } = context;
+  const find = async (id: Id<'SellerSettingVersion'> | null) =>
+    id === null ? null : deps.sellerSettings.find(market, id);
+  const stays = await find(supersedesId);
+  // The value a seller had before anybody decided here was never up for review.
+  if (stays === null || stays.startsAt === null) return ok(null);
+  const settings = deps.policy.settings(market);
+  if (settings === null) return err({ code: 'commission-payouts.terms-unavailable' });
+  const { setting, number, startsAt, id } = stays;
+  const before = numberOf(await find(stays.supersedesId));
+  const review = await deps.review.openReview(context, {
+    area: MONEY_REVIEW_AREA,
+    subjectKind: PAYOUT_TERMS_SUBJECT_KIND,
+    subjectRef: subjectOf(stays),
+    before: reviewedSetting(setting, before, settings.currency),
+    after: {
+      ...reviewedSetting(setting, number, settings.currency),
+      ...{ startsAt: startsAt.toString(), id },
+    },
+    note: reason,
+    risk: 'high',
+  });
+  return review.ok ? ok(null) : review;
 }
 
 /** An admin cancels a change for one seller before its start, with the two-step code given for it. */
@@ -528,6 +544,12 @@ export async function cancelSellerSetting(
       if (hasStarted(version.startsAt, now)) {
         return err({ code: 'commission-payouts.seller-setting-started' });
       }
+      // The request before the version, in the order a reviewer's decision locks them.
+      const closed = await deps.review.closeReview(context, {
+        subjectKind: PAYOUT_TERMS_SUBJECT_KIND,
+        subjectRef: subjectOf(version),
+        ...{ changeId: id, reason },
+      });
       if (!(await deps.sellerSettings.cancel(market, id, { at: now, by, reason }))) {
         return err({ code: 'commission-payouts.version-conflict' });
       }
@@ -550,6 +572,10 @@ export async function cancelSellerSetting(
         }),
       );
       await announceSellerSetting(deps, context, version, 'cancelled', now);
+      if (!closed) {
+        const kept = await reviewWhatStays(deps, context, version, reason);
+        if (!kept.ok) return kept;
+      }
       return ok({ id });
     }),
   );

@@ -2,12 +2,14 @@
 
 import { Banner, Button, Dialog, TextField, toast } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
+import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
+import type { ApiFailure } from '../api/client.ts';
 import { ReasonField, useFirstProblem } from '../dated-settings/reason-field.tsx';
 import { formatMinor } from '../shipping/money.ts';
 import { reasonProblem, startInMarket } from '../tax/rates.ts';
 import { useTaxCall } from '../tax/use-tax-call.ts';
-import { dayInWords, Line } from './change-parts.tsx';
+import { dayInWords, Line, RefusalBanner, useFirstField } from './change-parts.tsx';
 import { commissionProblemOf, isOutdated } from './errors.ts';
 import { isPayoutSetting, PayoutNumberField, payoutInput, typedPayout } from './payout-numbers.tsx';
 import { isStartDay, StartDayField, StartField, type ChosenStart } from './start-field.tsx';
@@ -52,7 +54,12 @@ export function CommissionChangeDialog({
   const locale = useLocale();
   const { timeZone, currency } = page;
   const { numberText, valueText } = useCommissionWords(currency);
-  const { send, pending, problem, clear } = useTaxCall(csrfToken, commissionProblemOf);
+  /** The sellers whose own planned change stands in the way, when the server says so. */
+  const [heldUp, setHeldUp] = useState<ApiFailure['details']>();
+  const { send, pending, problem, clear } = useTaxCall(csrfToken, (failure) => {
+    setHeldUp(failure.details);
+    return commissionProblemOf(failure);
+  });
   /** Null for the commission and the dispute deadline, which always start on a day. */
   const payout = isPayoutSetting(setting.setting) ? setting.setting : null;
   const [typed, setTyped] = useState(() =>
@@ -72,7 +79,9 @@ export function CommissionChangeDialog({
   const preview = checked?.preview ?? null;
   const [tries, setTries] = useState(0);
   const [confirms, setConfirms] = useState(0);
+  const [backs, setBacks] = useState(0);
   const form = useFirstProblem(preview === null ? tries : confirms);
+  useFirstField(form, backs);
   const top = useRef<HTMLDivElement>(null);
   // The second step takes the place of the first: a screen reader starts at what changes.
   useEffect(() => {
@@ -133,7 +142,13 @@ export function CommissionChangeDialog({
   const reload = (
     <Button onClick={() => void onReload().then((read) => read && onClose())}>{t('reload')}</Button>
   );
-  const refusal = problem === null ? null : <Banner tone="critical">{errors(problem)}</Banner>;
+  const refusal =
+    problem === null ? null : (
+      <RefusalBanner>
+        {errors(problem, { total: heldUp?.total ?? 0 })}
+        {problem === 'seller-changes' ? <SellersInTheWay sellers={heldUp?.sellers ?? []} /> : null}
+      </RefusalBanner>
+    );
   const leave = () => {
     if (!pending) onClose();
   };
@@ -231,6 +246,7 @@ export function CommissionChangeDialog({
     setChecked(null);
     setTries(0);
     setConfirms(0);
+    setBacks((n) => n + 1);
     clear();
   };
   return (
@@ -321,6 +337,26 @@ export function CommissionChangeDialog({
   );
 }
 
+/** The first sellers whose planned change stands in the way, each a link to its page. */
+function SellersInTheWay({
+  sellers,
+}: {
+  readonly sellers: NonNullable<NonNullable<ApiFailure['details']>['sellers']>;
+}) {
+  const t = useTranslations('commission-settings.error');
+  return (
+    <ul className="m-0 mt-2 flex list-disc flex-col gap-1 ps-5">
+      {sellers.map(({ id, name }, i) => (
+        <li key={id}>
+          <Link href={`/sellers/${encodeURIComponent(id)}`} className="font-medium underline">
+            <bdi>{name ?? t('seller-unnamed', { number: i + 1 })}</bdi>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** How many sellers the change touches and, for their deadline, which way it goes. */
 function SellersOfChange({
   preview: { setting, sellers, before, after },
@@ -336,6 +372,9 @@ function SellersOfChange({
             touched: sellers.touched,
             all: sellers.all,
           })}
+      {isPayoutSetting(setting) && sellers !== null && sellers.touched < sellers.all
+        ? ` ${t('sellers-payout-others')}`
+        : null}
       {after.leadDays === undefined
         ? null
         : ` ${t(after.leadDays > (before?.leadDays ?? 0) ? 'less-time' : 'more-time')}`}
@@ -462,7 +501,7 @@ export function CommissionCancelDialog({
       }
     >
       <div ref={form} className="flex flex-col gap-4">
-        {problem === null ? null : <Banner tone="critical">{errors(problem)}</Banner>}
+        {problem === null ? null : <RefusalBanner>{errors(problem)}</RefusalBanner>}
         <p className="m-0 wrap-anywhere">
           {t('cancel.body', {
             value: valueText(setting.setting, next.value),

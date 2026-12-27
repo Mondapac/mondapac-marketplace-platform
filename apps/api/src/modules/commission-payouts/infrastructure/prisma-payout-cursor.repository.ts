@@ -39,7 +39,7 @@ const toCursor = (row: CursorRow): PayoutCursor => ({
 /**
  * {@link PayoutCursorRepository} on `commission_payouts.payout_schedule_cursors`, scoped by
  * `marketId` in every `where`. The row lock is a version bump (an UPDATE takes the row lock until
- * the unit ends), so no raw SQL is needed.
+ * the unit ends); only the lock of every cursor of a Market needs a named statement, for its order.
  */
 export class PrismaPayoutCursorRepository implements PayoutCursorRepository {
   constructor(private readonly prisma: PrismaService) {}
@@ -130,6 +130,11 @@ export class PrismaPayoutCursorRepository implements PayoutCursorRepository {
   ) {
     const cursors = this.prisma.tx(market).commissionPayoutsPayoutScheduleCursor;
     const where = { marketId: market.marketId, ...(sellerId === null ? {} : { sellerId }) };
+    // Every cursor of the Market is locked in the order a dispute sync locks several, or the two could wait
+    // for each other.
+    if (sellerId === null) {
+      await this.prisma.namedQuery(market, 'commission-payouts.lock-payout-cursors', {});
+    }
     // Two statements: only the second one sees what a run wrote while the first waited for its lock.
     await cursors.updateMany({
       where,

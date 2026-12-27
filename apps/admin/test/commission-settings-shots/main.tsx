@@ -7,10 +7,12 @@ import { CommissionPanel } from '../../src/commission-settings/commission-panel.
 import type { CommissionPage, CommissionPreview } from '../../src/commission-settings/types.ts';
 import { PayoutTermsCard } from '../../src/payouts/terms-card.tsx';
 import type { SellerTermPreview } from '../../src/payouts/seller-types.ts';
+import { ChangeDiff } from '../../src/system-requests/diff.tsx';
 import { StepUpProvider } from '../../src/step-up/step-up.tsx';
 
 // A throwaway page: Commission and payouts with a mocked relay. `?v=` picks the case: open, read (no
-// manage key), pending (a change waits), early (the start is too near), seller (the card on a seller's page).
+// manage key), pending (a change waits), early (the start is too near), seller (the card on a seller's page),
+// held (sellers' own planned changes stand in the way), diff (the request of a seller's change).
 const variant = new URLSearchParams(location.search).get('v') ?? 'open';
 const pending = variant === 'pending' || variant === 'read';
 const value = { rateBps: 1600 };
@@ -141,7 +143,21 @@ const sellerPreview: SellerTermPreview = {
   ...{ tooEarly: false, subject: 's' },
 };
 
+const heldUp = {
+  code: 'commission-payouts.seller-changes-pending',
+  details: {
+    sellers: [
+      { id: 's1', name: 'Al Noor Grocery' },
+      { id: 's2', name: 'Sunnybank Spices' },
+    ],
+    total: 2,
+  },
+};
+
 window.fetch = (input, init) => {
+  if (variant === 'held') {
+    return Promise.resolve(new Response(JSON.stringify(heldUp), { status: 409 }));
+  }
   const body = typeof init?.body === 'string' ? init.body : '';
   const url = input instanceof Request ? input.url : input.toString();
   const answer = url.includes('/sellers/')
@@ -158,13 +174,28 @@ window.fetch = (input, init) => {
   );
 };
 
+const sellerVersions = [
+  {
+    ...{ id: 'n1', setting: 'payout-hold-seller-click' as const, number: 30, startsAt },
+    ...{ state: 'scheduled' as const, reason: 'Many late refunds in December' },
+    ...{ scheduledAt: '2026-12-27T01:00:00Z', scheduledBy: 'Sara Karimi', cancelled: null },
+  },
+  {
+    ...{ id: 'm1', setting: 'payout-minimum' as const, number: 9000 },
+    ...{ startsAt: '2026-12-01T14:00:00Z', state: 'in-force' as const },
+    ...{ reason: 'Agreed with the seller', scheduledAt: '2026-11-28T01:00:00Z' },
+    ...{ scheduledBy: 'John Smith', cancelled: null },
+  },
+];
+
 /** The card on the page of a seller: one own value, one change that waits. */
 const seller = (
   <PayoutTermsCard
     canEdit
     csrfToken="tok"
     initial={{
-      ...{ sellerId: 's1', now: page.now, currency: 'AUD', timeZone: page.timeZone, versions: [] },
+      ...{ sellerId: 's1', now: page.now, currency: 'AUD', timeZone: page.timeZone },
+      versions: sellerVersions,
       settings: GENERAL_TERMS.map((term) => ({
         ...term,
         ...(term.setting === 'payout-minimum' ? { own: 9000 } : {}),
@@ -182,6 +213,13 @@ createRoot(document.getElementById('root')!).render(
       <div className="p-4">
         {variant === 'seller' ? (
           seller
+        ) : variant === 'diff' ? (
+          <ChangeDiff
+            kind="commission-payouts.payout-terms"
+            before={{ setting: 'payout-hold-carrier', number: null, currency: 'AUD' }}
+            after={{ setting: 'payout-hold-carrier', number: 21, currency: 'AUD', startsAt }}
+            history={false}
+          />
         ) : (
           <CommissionPanel initial={page} canManage={variant !== 'read'} csrfToken="tok" />
         )}

@@ -252,6 +252,19 @@ export class PrismaRequestRepository implements RequestRepository {
     return row === null ? null : toRequest(row);
   }
 
+  async findOpenChange(
+    market: MarketContext,
+    subjectKind: string,
+    subjectRef: string,
+    changeId: string,
+  ) {
+    const rows = await this.prisma.tx(market).systemRequestsRequest.findMany({
+      where: { marketId: market.marketId, subjectKind, subjectRef, mode: 'review', status: 'open' },
+      orderBy: { number: 'desc' },
+    });
+    return rows.map(toRequest).find(({ after }) => after.id === changeId) ?? null;
+  }
+
   async findForUpdate(market: MarketContext, id: Id<'SystemRequest'>) {
     const tx = this.prisma.tx(market);
     const seen = await tx.systemRequestsRequest.findFirst({

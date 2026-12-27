@@ -108,6 +108,10 @@ describe.each(TEST_MARKETS)('a change of the commission in market %s (database)'
       safety: new ConfigSafetyLimits(markets),
       sellers: { approved: () => Promise.resolve(new Set()) },
       names: { namesOf: () => Promise.resolve(new Map()) },
+      storeNames: {
+        storeNames: (_context, ids) =>
+          Promise.resolve(new Map(ids.map((id) => [id, 'Green Shop']))),
+      },
       stepUp: new AllowingStepUp(),
       audit: { record: () => Promise.resolve() },
       outbox: new RecordingCpOutbox(),
@@ -239,7 +243,11 @@ describe.each(TEST_MARKETS)('a change of the commission in market %s (database)'
         [id],
       ),
     );
-    const run = () => new RecordMarketCommissionStarts(gate, deps).execute(system, {});
+    // Other specs start changes of single sellers in the same database: only the Market's count here.
+    const none = Object.create(deps.sellerSettings) as typeof deps.sellerSettings;
+    none.startedUnrecorded = () => Promise.resolve([]);
+    const own = { ...deps, sellerSettings: none };
+    const run = () => new RecordMarketCommissionStarts(gate, own).execute(system, {});
     const runs = await Promise.all([run(), run(), run()]);
     const recorded = runs.map((result) => (result.ok ? result.value.recorded : -1));
     expect(recorded.reduce((sum, count) => sum + count, 0)).toBe(1);
@@ -247,6 +255,32 @@ describe.each(TEST_MARKETS)('a change of the commission in market %s (database)'
     await expect(
       sql.query(`UPDATE ${STARTS} SET recorded_at = now() WHERE version_id = $1`, [id]),
     ).rejects.toMatchObject({ code: '42501' });
+  });
+
+  it("locks every seller's payout cursor in the order a dispute sync takes several", async () => {
+    const cursors = new PrismaPayoutCursorRepository(db.service);
+    const [low, high] = [ids.next<'Seller'>(), ids.next<'Seller'>()].sort() as [
+      Id<'Seller'>,
+      Id<'Seller'>,
+    ];
+    const now = clock.now();
+    // Stored the other way round: a lock in the order of the table would begin with the second.
+    for (const sellerId of [high, low]) await inUnit(() => cursors.ensure(market, sellerId, now));
+    const lock = (sellerId: Id<'Seller'>) =>
+      sql.query(
+        'UPDATE commission_payouts.payout_schedule_cursors SET version = version + 1 WHERE market_id = $1 AND seller_id = $2',
+        [market.marketId, sellerId],
+      );
+    await sql.query('BEGIN');
+    await lock(low);
+    const moving = inUnit(() => cursors.lookAgainAt(market, null, now.add({ hours: 1 }), now));
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await lock(high);
+    await sql.query('COMMIT');
+    await moving;
+    for (const sellerId of [low, high]) {
+      expect(await inUnit(() => cursors.find(market, sellerId))).toMatchObject({ version: 3 });
+    }
   });
 
   it('adds up the commission lines of the last days by how their rate was found', async () => {

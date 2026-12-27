@@ -118,15 +118,15 @@ export function nextSlotAfter(
 
 /** The payout days and time through time (see `DatedPayoutTerms`). */
 export interface DatedSchedule {
-  /** Null: the terms in force then are unusable. */
-  at(instant: Temporal.Instant): ScheduleTerms | null;
+  /** Null: the days or the time in force then are unusable. */
+  scheduleAt(instant: Temporal.Instant): ScheduleTerms | null;
   /** When other days or another time start next, after an instant. */
   nextScheduleStart(after: Temporal.Instant): Temporal.Instant | null;
 }
 
 /** The days and time in force at an instant; a schedule is never guessed. */
 function scheduleAt(dated: DatedSchedule, instant: Temporal.Instant): ScheduleTerms {
-  const terms = dated.at(instant);
+  const terms = dated.scheduleAt(instant);
   if (terms === null) throw new UnusablePayoutTermsError();
   return terms;
 }
@@ -141,8 +141,27 @@ export class UnusablePayoutTermsError extends Error {
 const A_MOMENT = { milliseconds: 1 } as const;
 
 /**
+ * The start of a schedule when the payout of that day is due there, else null. The day a schedule starts on,
+ * in the seller's zone, belongs to it as a whole: a slot of that day that lies before the start is due at the
+ * start, unless the schedule before already had its slot on that day. Without this a time moved to an hour
+ * that has just gone by would skip a payout, and so would a start in the evening of a seller further west.
+ */
+function slotCarriedToStart(
+  dated: DatedSchedule,
+  zone: string,
+  start: Temporal.Instant,
+): Temporal.Instant | null {
+  const date = start.toZonedDateTimeISO(zone).toPlainDate();
+  const passed = (terms: ScheduleTerms): boolean =>
+    weekdayNumbers(terms.weekdays).has(date.dayOfWeek) &&
+    Temporal.Instant.compare(slotOnDate(date, terms.localTime, zone), start) < 0;
+  const before = scheduleAt(dated, start.subtract(A_MOMENT));
+  return passed(scheduleAt(dated, start)) && !passed(before) ? start : null;
+}
+
+/**
  * {@link latestSlot} over days and times that changed meanwhile: each slot belongs to the schedule in
- * force at that very slot, the new one from its start on.
+ * force at that very slot, the new one from its start on (see {@link slotCarriedToStart}).
  */
 export function latestDatedSlot(
   dated: DatedSchedule,
@@ -158,7 +177,8 @@ export function latestDatedSlot(
     const end = last ? upTo : until.subtract(A_MOMENT);
     // A slot at the very start of a schedule is its own first slot.
     const open = from === after ? after : from.subtract(A_MOMENT);
-    found = latestSlot(scheduleAt(dated, from), zone, open, end) ?? found;
+    const carried = from === after ? null : slotCarriedToStart(dated, zone, from);
+    found = latestSlot(scheduleAt(dated, from), zone, open, end) ?? carried ?? found;
     if (last) return found;
     from = until;
   }
@@ -176,6 +196,8 @@ export function nextDatedSlot(
     const slot = nextSlotAfter(scheduleAt(dated, from), zone, open);
     const until = dated.nextScheduleStart(from);
     if (until === null || Temporal.Instant.compare(slot, until) < 0) return slot;
+    const carried = slotCarriedToStart(dated, zone, until);
+    if (carried !== null) return carried;
     from = until;
     open = until.subtract(A_MOMENT);
   }

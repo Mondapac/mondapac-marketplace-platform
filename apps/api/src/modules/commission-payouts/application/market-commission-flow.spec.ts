@@ -137,6 +137,10 @@ describe.each(TEST_MARKETS)('the commission of market %s as a setting', (code) =
       safety: new ConfigSafetyLimits(markets),
       sellers: { approved: () => Promise.resolve(new Set([SELLER_A, SELLER_B, SELLER_C])) },
       names: { namesOf: () => Promise.resolve(new Map([[ADMIN as string, 'Sara']])) },
+      storeNames: {
+        storeNames: (_context, ids) =>
+          Promise.resolve(new Map(ids.map((id) => [id, 'Green Shop']))),
+      },
       stepUp,
       audit: {
         record: (_context: CallContext, entry: AuditEntry) => {
@@ -240,6 +244,31 @@ describe.each(TEST_MARKETS)('the commission of market %s as a setting', (code) =
     expect(after - now).toBe(1_000n);
     expect(preview.asked).toEqual([{ currency, since: T0.subtract({ hours: 720 }).toString() }]);
     expect([versions.rows, audit, outbox.events, stepUp.spent]).toEqual([[], [], [], []]);
+  });
+
+  it('does not shorten the wait a seller, or another admin, was promised for one seller', async () => {
+    // The seller's automatic payouts change nothing while the Market pays automatically, so they waited
+    // for nothing; with an approval in the Market they would need 72 hours.
+    const manual = terms['payout-approval'];
+    const start = midnight(dayIn(2));
+    const own = { 'payout-approval': 0 };
+    sellerSettings.put(market, SELLER_A, own, start);
+    const waiting = sellerSettings.rows.at(-1)!;
+    const toManual = { setting: 'payout-approval', value: { number: 1 }, startsOn: null };
+    if (manual === 1) return expect(await show(toManual)).toEqual(invalid('value', 'unchanged'));
+    const refused = err({
+      code: 'commission-payouts.seller-changes-pending',
+      sellers: [{ id: SELLER_A, name: 'Green Shop' }],
+      total: 1,
+    });
+    expect(await show(toManual)).toEqual(refused);
+    expect(await schedule(toManual)).toEqual(refused);
+    expect(versions.rows).toEqual([]);
+    // Cancelled, it stands in nobody's way.
+    await sellerSettings.cancel(market, waiting.id, { at: T0, by: ADMIN, reason: REASON });
+    const done = await schedule(toManual);
+    if (!done.ok) throw new Error(JSON.stringify(done.error));
+    expect(done).toEqual(ok({ id: versions.rows.at(-1)!.id }));
   });
 
   it('says that sellers cannot be counted instead of a number', async () => {

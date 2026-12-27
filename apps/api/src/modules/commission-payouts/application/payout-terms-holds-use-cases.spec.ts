@@ -124,6 +124,7 @@ describe.each([['AU'], ['ZZ']] as const)('payout terms and holds in market %s', 
         new MemoryMarketCommission(),
       ),
       ...stores,
+      authorisation: { check: () => Promise.resolve({ allowed: true }) },
       sellers: {
         exists: (_c: CallContext, sellerId: Id<'Seller'>) =>
           Promise.resolve(sellerId === SELLER_A || sellerId === SELLER_B),

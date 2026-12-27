@@ -153,6 +153,7 @@ describe('one payout term of a seller', () => {
       { ...term, number: null },
       { ...term, number: 9000, startsAt: '2027-03-01T00:00:00Z', id: 'v1' },
     );
+    expect(text).toContain('Smallest payout');
     expect(text).toContain('The general value');
     expect(text).toContain('$90.00');
     expect(text).toMatch(/Starts.*2027/);

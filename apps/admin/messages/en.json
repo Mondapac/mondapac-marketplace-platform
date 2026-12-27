@@ -19328,21 +19328,19 @@
         "general": "The general value",
         "general-now": "The general value ({value})",
         "general-next": "General value: {value}, from {at}",
-        "change-title": "Change for this seller: {name}",
-        "review-title": "Check for this seller: {name}",
-        "same": "This is already the value. Change it first.",
+        "same": "This is already the value. Enter a different one.",
         "own-switch": "Own value for this seller",
-        "own-switch-help": "Off: the general value holds again, now {value}.",
+        "own-switch-help": "Turn off to use the general value again (now {value}).",
         "early-worse": "This is worse for the seller, so it needs {days, plural, one {# day} other {# days}} of notice. The earliest it can start is {day}.",
         "early-better": "This is better for the seller and a risk for Mondapac, so it waits {days, plural, one {# day} other {# days}}: another admin can stop a mistake. The earliest it can start is {day}.",
         "waits-worse": "This is worse for the seller, so it needs {days, plural, one {# day} other {# days}} of notice.",
         "waits-better": "This is better for the seller and a risk for Mondapac, so it waits {days, plural, one {# day} other {# days}}: another admin can stop a mistake.",
-        "steps": "With the planned change of the general value",
-        "step": "From {at}: {after} instead of {before}",
+        "steps": "Compared with the general value and its planned change",
+        "step": "From {at}: {after} for this seller, {before} without this change",
         "told-now": "The seller is told by email and in their panel when you schedule it.",
         "told-later": "The seller is told in their panel when it starts.",
         "reason-help": "Only admins see it, also in System requests, where another admin looks at this change. Do not write personal details.",
-        "cancel-body": "{value} would have started on {at}. It will never start: {now} stays in force.",
+        "cancel-body": "{value} is set to start on {at}. If you cancel, it will not start. Then this stays in force: {now}.",
         "cancel-told": "The seller was told about this change. They get an email and a notice that it is cancelled.",
         "error": {
           "invalid": "The change was refused. Check the fields and try again.",
@@ -19359,7 +19357,9 @@
           "general-pending": "A change of the general value is waiting, and what this would do to the seller depends on it. Cancel that one first, or wait until it starts.",
           "seller-not-found": "This seller no longer exists.",
           "terms-unavailable": "The payout terms in force cannot be read, so nothing was saved. Tell a developer."
-        }
+        },
+        "history-title": "History of this seller’s payout terms",
+        "history-empty": "No change has been made for this seller."
       },
       "holds": {
         "title": "Payout holds",
@@ -27299,7 +27299,7 @@
     "read-only": "You can see the commission settings. Changing them needs the permission to manage them.",
     "commission": "Commission",
     "payouts": "Payouts to sellers",
-    "payouts-about": "They hold for every seller who has no value of their own. A seller’s own values are on the seller’s page, under Money.",
+    "payouts-about": "Used for every seller without their own value. To change one seller, open the seller’s page, then Money.",
     "disputes": "Disputes",
     "starting": "Starting value",
     "no-next": "None",
@@ -27315,7 +27315,7 @@
     "view-button": "View",
     "view-label": "View the next change: {name}",
     "close": "Close",
-    "reload": "Show it as it is now",
+    "reload": "Show latest values",
     "col": {
       "setting": "Setting",
       "in-force": "In force",
@@ -27348,50 +27348,62 @@
       "payout-days": {
         "name": "Payout days",
         "about": "The days of the week on which sellers are paid.",
-        "change": "Change: payout days",
-        "review": "Check: payout days",
+        "change": "Change payout days",
+        "review": "Check payout days",
         "who": "It applies to payouts made from the start.",
-        "notice": "Taking a day away can start 30 days from now at the earliest. Adding days can start at once."
+        "notice": "Taking a day away can start 30 days from now at the earliest. Adding days can start at once.",
+        "one-change": "Payout days for this seller",
+        "one-review": "Check payout days for this seller"
       },
       "payout-time": {
         "name": "Payout time",
         "about": "The time of day, on the seller’s own clock.",
-        "change": "Change: payout time",
-        "review": "Check: payout time",
+        "change": "Change payout time",
+        "review": "Check payout time",
         "who": "It applies to payouts made from the start.",
-        "notice": "It can start at once."
+        "notice": "It can start at once.",
+        "one-change": "Payout time for this seller",
+        "one-review": "Check payout time for this seller"
       },
       "payout-minimum": {
         "name": "Smallest payout",
         "about": "Less than this is not paid out: it is added to the next payout.",
-        "change": "Change: smallest payout",
-        "review": "Check: smallest payout",
+        "change": "Change smallest payout",
+        "review": "Check smallest payout",
         "who": "It applies to payouts made from the start.",
-        "notice": "A higher amount can start 30 days from now at the earliest. A lower one can start at once."
+        "notice": "A higher amount can start 30 days from now at the earliest. A lower one can start at once.",
+        "one-change": "Smallest payout for this seller",
+        "one-review": "Check smallest payout for this seller"
       },
       "payout-hold-carrier": {
         "name": "Hold after courier delivery",
         "about": "How long the money of an order is held after a courier delivered it.",
-        "change": "Change: hold after courier delivery",
-        "review": "Check: hold after courier delivery",
+        "change": "Change the hold after courier delivery",
+        "review": "Check the hold after courier delivery",
         "who": "It applies to orders placed from the start. Orders placed before it keep their days.",
-        "notice": "A longer hold can start 30 days from now at the earliest, a shorter one 3 days from now."
+        "notice": "A longer hold can start 30 days from now at the earliest, a shorter one 3 days from now.",
+        "one-change": "Hold after courier delivery for this seller",
+        "one-review": "Check the hold after courier delivery for this seller"
       },
       "payout-hold-seller-click": {
         "name": "Hold when the seller marks it delivered",
         "about": "How long the money is held when only the seller says that the order was delivered.",
-        "change": "Change: hold when the seller marks it delivered",
-        "review": "Check: hold when the seller marks it delivered",
+        "change": "Change the hold when the seller marks it delivered",
+        "review": "Check the hold when the seller marks it delivered",
         "who": "It applies to orders placed from the start. Orders placed before it keep their days.",
-        "notice": "A longer hold can start 30 days from now at the earliest, a shorter one 3 days from now."
+        "notice": "A longer hold can start 30 days from now at the earliest, a shorter one 3 days from now.",
+        "one-change": "Hold when the seller marks it delivered for this seller",
+        "one-review": "Check the hold when the seller marks it delivered for this seller"
       },
       "payout-approval": {
         "name": "Approval of payouts",
-        "about": "Whether an admin approves each payout before it is sent. A new seller’s first payout always waits for an admin.",
-        "change": "Change: approval of payouts",
-        "review": "Check: approval of payouts",
+        "about": "Whether an admin approves each payout before it is sent.",
+        "change": "Change the approval of payouts",
+        "review": "Check the approval of payouts",
         "who": "It applies to payouts made from the start.",
-        "notice": "Approval by an admin can start at once. Automatic payouts can start 3 days from now at the earliest."
+        "notice": "Approval by an admin can start at once. Automatic payouts can start 3 days from now at the earliest.",
+        "one-change": "Approval of payouts for this seller",
+        "one-review": "Check the approval of payouts for this seller"
       },
       "dispute-lead-days": {
         "name": "Seller's deadline",
@@ -27452,14 +27464,14 @@
           "help": "Counted from when the seller marks the order delivered, in whole days."
         },
         "payout-approval": {
-          "label": "Approval of payouts",
+          "label": "An admin approves each payout",
           "help": "With approval, a payout waits until an admin approves it."
         }
       }
     },
     "start": {
       "label": "Start",
-      "soon": "As soon as it may",
+      "soon": "As soon as allowed",
       "day": "On a day I choose",
       "at-once": "At once, within 2 minutes",
       "waits-worse": "This is worse for sellers, so it needs {days, plural, one {# day} other {# days}} of notice.",
@@ -27497,7 +27509,7 @@
       "title": "With the sales of the last {days} days",
       "sellers-general-rate": "{touched} of {all, plural, one {# seller pays} other {# sellers pay}} this rate.",
       "sellers-exclusive-customer": "Applies to all {all, plural, one {# seller} other {# sellers}}, for customers who join from the start.",
-      "sellers-payout": "Reaches {touched} of {all, plural, one {# seller} other {# sellers}}. The others keep a value of their own.",
+      "sellers-payout": "This applies to {touched} of {all, plural, one {# seller} other {# sellers}}.",
       "sellers-dispute-lead-days": "Applies to all {all, plural, one {# seller} other {# sellers}}.",
       "sellers-unknown": "The sellers could not be counted now.",
       "less-time": "Sellers get less time to contact us about a new dispute.",
@@ -27511,7 +27523,8 @@
       "exclusive": "Exclusive customers",
       "note-general-rate": "Before refunds. Sellers with their own rate are not in these sums.",
       "note-exclusive-customer": "Before refunds, as if all exclusive customers had the new terms. In fact only new ones get them.",
-      "rewarded": "Sales of {base} with a referral reward are not in these sums either."
+      "rewarded": "Sales of {base} with a referral reward are not in these sums either.",
+      "sellers-payout-others": "The others have their own value."
     },
     "view": {
       "title": "Next change: {name}",
@@ -27523,7 +27536,7 @@
     },
     "cancel": {
       "title": "Cancel the change: {name}?",
-      "body": "{value} would have started on {at}. It will never start: {now} stays in force.",
+      "body": "{value} is set to start on {at}. If you cancel, it will not start, and {now} stays in force.",
       "told": "Sellers were told about this change. They get an email and a notice that it is cancelled.",
       "keep": "Keep change",
       "confirm": "Cancel change",
@@ -27580,7 +27593,9 @@
       "csrf": "Your session needs a refresh. Reload the page and try again.",
       "denied": "You do not have permission to do this.",
       "unavailable": "The commission settings cannot be reached now. Nothing was saved. Try again soon.",
-      "unknown": "Something went wrong. Nothing was saved. Try again."
+      "unknown": "Something went wrong. Nothing was saved. Try again.",
+      "seller-changes": "A planned change of {total, plural, one {# seller} other {# sellers}} would start with less notice than this change makes necessary. Cancel that first on the seller’s page, under Money, or wait until it starts.",
+      "seller-unnamed": "Seller {number}"
     }
   },
   "law-rules": {
@@ -29724,6 +29739,7 @@
     },
     "refusal": {
       "changed-since": "The value was changed again after this request, so it was not reverted and nothing was put back. Review the newer request instead.",
+      "change-starting": "This change starts in a few minutes, so it cannot be cancelled anymore. Nothing was changed. Reject the request again after it has started.",
       "subject-gone": "The item this change was about no longer exists, so there is nothing to put back. You can approve the request to close it.",
       "revert-not-permitted": "You are not allowed to make the change that reverting would make, so nothing was reverted. The request is still open. Ask an admin with that permission, or approve it. If it changes the tax of a category, move the category on its own page with a two-step code.",
       "own": "You made this change, so you cannot approve or reject it. Another admin must review it.",

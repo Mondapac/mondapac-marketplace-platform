@@ -45,8 +45,9 @@ export async function recordSellerOrderDelivered(
   return deps.unitOfWork.run<'anchored' | 'already-anchored', AnchorFailure>(
     context.market,
     async () => {
-      const terms = (await deps.terms.read(context.market, sellerId.value))?.at(input.orderedAt);
-      if (terms == null) return err({ code: 'commission-payouts.terms-unavailable' });
+      const dated = await deps.terms.read(context.market, sellerId.value);
+      const terms = dated?.holdDaysAt(input.orderedAt) ?? null;
+      if (terms === null) return err({ code: 'commission-payouts.terms-unavailable' });
       const holdDays = holdDaysFor(input.source, terms);
       const inserted = await deps.anchors.insertIfAbsent(context.market, {
         sellerOrderId: sellerOrderId.value,

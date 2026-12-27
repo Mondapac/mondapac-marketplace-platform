@@ -92,3 +92,7 @@ export interface PayoutHold {
   readonly releasedAt: string | null;
   readonly releaseReason: string | null;
 }
+
+/** The general value of a term at an instant to come: the one now, or the change planned before it. */
+export const marketAt = ({ market, marketNext }: SellerTerm, at: string): number =>
+  marketNext !== null && new Date(marketNext.startsAt) <= new Date(at) ? marketNext.number : market;

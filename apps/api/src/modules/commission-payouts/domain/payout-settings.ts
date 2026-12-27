@@ -126,14 +126,14 @@ export class DatedPayoutTerms {
     return valueAt(this.general[setting], at);
   }
 
-  /**
-   * The terms in force at an instant; null when a value is damaged or outside its limits. Nothing is
-   * anchored or paid on such terms, and none of their other values is used either.
-   */
-  at(instant: Temporal.Instant): PayoutTerms | null {
-    const found = {} as Record<PayoutSetting, number>;
+  /** The numbers in force at an instant; null when one of them is damaged or outside its limits. */
+  private numbersAt<S extends PayoutSetting>(
+    settings: readonly S[],
+    instant: Temporal.Instant,
+  ): Readonly<Record<S, number>> | null {
+    const found = {} as Record<S, number>;
     try {
-      for (const setting of PAYOUT_SETTINGS) {
+      for (const setting of settings) {
         const number = this.ownNumber(setting, instant) ?? this.generalNumber(setting, instant);
         if (!inRange(number, payoutRangeOf(setting, this.rest.minimumCap))) return null;
         found[setting] = number;
@@ -141,18 +141,55 @@ export class DatedPayoutTerms {
     } catch {
       return null;
     }
-    const holdDaysCarrier = found['payout-hold-carrier'];
-    const holdDaysSellerClick = found['payout-hold-seller-click'];
-    if (!isHoldDays(holdDaysCarrier) || !isHoldDays(holdDaysSellerClick)) return null;
+    return found;
+  }
+
+  /**
+   * The terms a payout of the slot `instant` is made with; null when one of them is unusable, and then none
+   * of the others is used either. Here alone the Market's cap on the minimum counts, as it is today:
+   * a lowered cap must not stop the hold days or the schedule of a time when the minimum was allowed.
+   */
+  at(instant: Temporal.Instant): PayoutTerms | null {
+    const found = this.numbersAt(PAYOUT_SETTINGS, instant);
+    const holdDays = this.holdDaysAt(instant);
+    const schedule = this.scheduleAt(instant);
+    if (found === null || holdDays === null || schedule === null) return null;
     return {
-      weekdays: maskToWeekdays(found['payout-days']),
-      localTime: minuteToLocalTime(found['payout-time']),
-      holdDaysCarrier,
-      holdDaysSellerClick,
+      ...schedule,
+      ...holdDays,
       minimumMinor: BigInt(found['payout-minimum']),
       approvalMode: found['payout-approval'] === 1 ? 'MANUAL' : 'AUTO',
       firstPayoutManual: this.rest.firstPayoutManual,
     };
+  }
+
+  /** The hold days of an order placed at an instant; null: unusable, and nothing is anchored. */
+  holdDaysAt(
+    instant: Temporal.Instant,
+  ): Pick<PayoutTerms, 'holdDaysCarrier' | 'holdDaysSellerClick'> | null {
+    const found = this.numbersAt(['payout-hold-carrier', 'payout-hold-seller-click'], instant);
+    if (found === null) return null;
+    const holdDaysCarrier = found['payout-hold-carrier'];
+    const holdDaysSellerClick = found['payout-hold-seller-click'];
+    if (!isHoldDays(holdDaysCarrier) || !isHoldDays(holdDaysSellerClick)) return null;
+    return { holdDaysCarrier, holdDaysSellerClick };
+  }
+
+  /** The payout days and time in force at an instant; null: unusable, and nobody is paid. */
+  scheduleAt(instant: Temporal.Instant): Pick<PayoutTerms, 'weekdays' | 'localTime'> | null {
+    const found = this.numbersAt(['payout-days', 'payout-time'], instant);
+    if (found === null) return null;
+    return {
+      weekdays: maskToWeekdays(found['payout-days']),
+      localTime: minuteToLocalTime(found['payout-time']),
+    };
+  }
+
+  /** Whether an admin approves each payout at an instant; null: unusable, and nobody is paid. */
+  approvalModeAt(instant: Temporal.Instant): PayoutTerms['approvalMode'] | null {
+    const found = this.numbersAt(['payout-approval'], instant);
+    if (found === null) return null;
+    return found['payout-approval'] === 1 ? 'MANUAL' : 'AUTO';
   }
 
   /** The next start of another payout day or time after an instant, of the Market or the seller. */

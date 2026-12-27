@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261227-payout-terms-locks-and-index-at-scale",
+  "area": "orders",
+  "title": "Payout terms: measure the cursor lock and the own-value index again at scale",
+  "desc": "A general change of the payout day or time locks the cursor of every seller of the Market, and the read of sellers who keep their own value has no index of its own. Measure both again and batch or index when needed.",
+  "src": "docs/design/data/commission-payouts.md 3.18 (review of commission settings PR 3, Mojtaba)",
+  "date": "2026-12-27",
+  "trig": "50,000 sellers in a Market, or 100,000 rows in seller_setting_versions",
+  "prio": "پایین",
+  "status": "موکول"
+}

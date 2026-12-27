@@ -90,7 +90,7 @@ describe("the card of a seller's payout terms", () => {
     expect(rowOf('Payout days')).toContain('Mon, FriOwn value');
     expect(rowOf('Payout time')).toContain('10:00, seller’s timeNone');
     expect(rowOf('Smallest payout')).toContain(
-      '$90.00Own valueThe general value, from 27 Jan 2027, 00:00 Brisbane',
+      '$90.00Own valueThe general value ($50.00), from 27 Jan 2027, 00:00 Brisbane',
     );
     expect(rowOf('Hold after courier delivery')).toContain(
       '7 daysGeneral value: 9 days, from 27 Jan 2027, 00:00 Brisbane',
@@ -108,6 +108,7 @@ describe("the card of a seller's payout terms", () => {
     expect(dialog().queryByRole('button', { name: /Cancel/ })).toBeNull();
     press('Close');
     press('History');
+    expect(dialog().getByText('History of this seller’s payout terms')).toBeTruthy();
     expect(plain(screen.getByRole('dialog').textContent)).toContain('21 days, from 27 Jan 2027');
   });
 });
@@ -169,7 +170,9 @@ describe('a change for the seller', () => {
     expect(sent(`${PATH}/preview`)[0]![2]).toMatchObject({ number: null, followsId: 'v1' });
     const text = plain(screen.getByRole('dialog').textContent);
     expect(text).toContain('The general value (7 days)');
-    expect(text).toContain('From 1 Mar 2027, 00:00 Brisbane: 9 days instead of 14 days');
+    expect(text).toContain(
+      'From 1 Mar 2027, 00:00 Brisbane: 9 days for this seller, 14 days without this change',
+    );
   });
 
   it('starts at once when nothing has to wait', async () => {
@@ -205,7 +208,9 @@ describe('a change for the seller', () => {
     press('View the next change: Hold after courier delivery');
     press(/^Cancel change/);
     const text = plain(screen.getByRole('dialog').textContent);
-    expect(text).toContain('21 days would have started on 27 Jan 2027, 00:00 Brisbane.');
+    expect(text).toContain(
+      '21 days is set to start on 27 Jan 2027, 00:00 Brisbane. If you cancel, it will not start. Then this stays in force: 14 days.',
+    );
     expect(text).toContain('They get an email and a notice');
     press('Cancel change');
     expect(call).not.toHaveBeenCalled();

@@ -29,6 +29,7 @@ import { readReviewedSetting } from './money-review';
 import { sellerIdOf } from './rate-flow';
 import { isActingAs } from './step-up';
 import { announceSellerSetting, storeSellerChange } from './seller-setting-flow';
+import { ScheduleSellerSetting } from './use-cases/schedule-seller-setting.use-case';
 
 // The reverters of area money (see money-review.ts): each restores the value before a rejected or
 // withdrawn change, only while the subject still holds the value after.
@@ -145,7 +146,7 @@ const splitSubject = (subjectRef: string) => subjectRef.split(':')[0] ?? '';
 
 /**
  * Takes one seller's payout term back (ADR-0077), in the open unit of the decision. Before its start the
- * change is cancelled. After it the value before is scheduled again with the wait any such change has: 30
+ * change is cancelled (`starting` in the last two minutes, when the table lets nobody). After it the value before is scheduled again with the wait any such change has: 30
  * days when that is worse for the seller, 72 hours when it is better, else at once; a rejection is no way
  * round what sellers are promised. A request opened before the terms had dates is gone.
  */
@@ -171,6 +172,19 @@ export class PayoutTermsReverter implements SystemChangeReverter {
     return oneSellerImpact(splitSubject(request.subjectRef));
   }
 
+  /** Before the unit: whoever takes a term back must be allowed to change one. Fails closed. */
+  async check(context: CallContext): Promise<'ok' | 'not-permitted'> {
+    try {
+      const { allowed } = await this.deps.authorisation.check(
+        context,
+        ScheduleSellerSetting.access,
+      );
+      return allowed ? 'ok' : 'not-permitted';
+    } catch {
+      return 'not-permitted';
+    }
+  }
+
   async revert(context: CallContext, request: RevertRequest): Promise<RevertOutcome> {
     const by = adminOf(context);
     const { deps } = this;
@@ -194,11 +208,7 @@ export class PayoutTermsReverter implements SystemChangeReverter {
     const { current, next } = chainAt(live, now);
     if (next?.id === version.id) {
       // The table stops a cancellation this near to the start, and nothing may follow a waiting change.
-      if (hasStarted(startsAt, now)) {
-        throw new Error(
-          'commission-payouts: the change starts within two minutes, decide after it',
-        );
-      }
+      if (hasStarted(startsAt, now)) return 'starting';
       if (!(await deps.sellerSettings.cancel(market, version.id, { at: now, by, reason }))) {
         return 'changed-since';
       }
@@ -218,7 +228,10 @@ export class PayoutTermsReverter implements SystemChangeReverter {
     if (settings === null || numbers === null) {
       throw new Error('commission-payouts: the Market has no usable payout terms');
     }
-    if (current?.id !== version.id || next !== null) return 'changed-since';
+    // By value too: a change after this one was taken back, and the version that did it holds this number.
+    const held =
+      current !== null && (current.id === version.id || current.number === version.number);
+    if (!held || next !== null) return 'changed-since';
     const range = payoutRangeOf(setting, numbers.config.minimumMinorCap);
     if (before.number !== null && !inRange(before.number, range)) return 'gone';
     // Judged with and without every waiting change of the Market, as strictly as the worst of them.

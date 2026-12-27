@@ -21,6 +21,7 @@ import {
   TEST_MARKET_IDS,
   TEST_MARKETS,
 } from '../../../../test/support/test-config';
+import type { AuthorisationCheck } from '../../../platform/authz';
 import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
@@ -109,6 +110,7 @@ describe.each(TEST_MARKETS)("a seller's own payout terms in market %s", (code) =
         exists: (_context: CallContext, sellerId: Id<'Seller'>) =>
           Promise.resolve(sellerId !== GHOST),
       },
+      authorisation: { check: () => Promise.resolve({ allowed: true }) },
       names: { namesOf: () => Promise.resolve(new Map([[ADMIN as string, 'Sara']])) },
       audit: {
         record: (_context: CallContext, entry: AuditEntry) => {
@@ -353,6 +355,40 @@ describe.each(TEST_MARKETS)("a seller's own payout terms in market %s", (code) =
     ]);
   });
 
+  it('ends the review of a change it cancels, and reviews what stays when no review held it', async () => {
+    const versionId = await scheduled({ setting: 'payout-approval', number: 1, startsOn: null });
+    clock.advance(Temporal.Duration.from({ hours: 1 }));
+    const over = { setting: 'payout-approval', number: 0, followsId: versionId };
+    const next = await scheduled(over);
+    expect(await cancel(next)).toEqual(ok({ id: next }));
+    const subjectRef = `${SELLER}:payout-approval`;
+    expect(review.closed).toEqual([
+      { subjectKind: PAYOUT_TERMS_SUBJECT_KIND, subjectRef, changeId: next, reason: REASON },
+    ]);
+    expect(review.opened).toHaveLength(2);
+
+    // As the change that takes a rejected value back: nobody reviews it, so its end is reviewed.
+    review.opened.length = 0;
+    const silent = new RecordingReview().review('money', 'low');
+    deps = { ...deps, review: silent };
+    const taken = await scheduled(over);
+    silent.opened.length = 0;
+    expect(await cancel(taken)).toEqual(ok({ id: taken }));
+    expect(silent.closed).toEqual([]);
+    expect(silent.opened).toMatchObject([
+      {
+        ...{ subjectRef, note: REASON, risk: 'high', before: { number: null } },
+        after: { number: 1, id: versionId },
+      },
+    ]);
+    // What the seller had before anybody decided is nothing to review.
+    silent.opened.length = 0;
+    const other = await scheduled({ sellerId: OTHER });
+    silent.opened.length = 0;
+    expect(await cancel(other, { sellerId: OTHER })).toMatchObject({ ok: true });
+    expect(silent.opened).toEqual([]);
+  });
+
   it('looks at the seller again no later than another payout time starts', async () => {
     const cursorOf = (sellerId: Id<'Seller'>) => stores.cursors.find(market, sellerId);
     const nextSlotAt = midnight(dayIn(60));
@@ -442,6 +478,43 @@ describe.each(TEST_MARKETS)("a seller's own payout terms in market %s", (code) =
         'scheduled',
         SELLER,
       ]);
+    });
+
+    it('is asked again after the start when that is only two minutes away', async () => {
+      await scheduled();
+      clock.set(midnight(dayIn(40)).subtract({ minutes: 1 }));
+      expect(await revert()).toBe('starting');
+      expect(live()).toHaveLength(1);
+    });
+
+    it('needs the permission to change a payout term, and says no when that cannot be asked', async () => {
+      const check = (authorisation: AuthorisationCheck['check']) =>
+        new PayoutTermsReverter({ ...deps, authorisation: { check: authorisation } }).check(admin);
+      const asked: unknown[] = [];
+      const answer =
+        (allowed: boolean) => (_context: unknown, access: { readonly rule: unknown }) => {
+          asked.push(access.rule);
+          return Promise.resolve({ allowed } as never);
+        };
+      expect(await check(answer(true))).toBe('ok');
+      expect(await check(answer(false))).toBe('not-permitted');
+      expect(await check(() => Promise.reject(new Error('down')))).toBe('not-permitted');
+      const rule = { kind: 'permissions', allOf: [COMMISSION_PAYOUTS_PAYOUT_TERMS_EDIT.key] };
+      expect(asked).toEqual([rule, rule]);
+    });
+
+    it('takes back a value that a withdrawn later change restored', async () => {
+      const versionId = await scheduled({ setting: 'payout-approval', number: 1, startsOn: null });
+      const first = review.opened[0]!;
+      clock.advance(Temporal.Duration.from({ hours: 1 }));
+      const over = { setting: 'payout-approval', number: 0, startsOn: dayIn(4) };
+      await scheduled({ ...over, followsId: versionId });
+      clock.set(midnight(dayIn(4)));
+      expect(await revert()).toBe('reverted');
+      // The approval of an admin is back, under another version, and its own review still counts.
+      clock.advance(Temporal.Duration.from({ hours: 1 }));
+      expect(await revert(first)).toBe('reverted');
+      expect(live().at(-1)).toMatchObject({ number: null });
     });
 
     it('leaves a newer decision and what it cannot read alone', async () => {

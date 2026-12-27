@@ -271,9 +271,9 @@ function termsOfSlot(
   slot: Temporal.Instant,
   now: Temporal.Instant,
 ): PayoutTerms | null {
-  const [then, today] = [dated.at(slot), dated.at(now)];
+  const [then, today] = [dated.at(slot), dated.approvalModeAt(now)];
   if (then === null || today === null) return null;
-  return today.approvalMode === 'MANUAL' ? { ...then, approvalMode: 'MANUAL' } : then;
+  return today === 'MANUAL' ? { ...then, approvalMode: 'MANUAL' } : then;
 }
 
 async function evaluateSeller(
@@ -334,7 +334,8 @@ async function evaluateSeller(
     return;
   }
 
-  const terms = termsOfSlot(dated, slot, now);
+  // Asked at this seller, not when the run began: an approval switched on meanwhile already counts.
+  const terms = termsOfSlot(dated, slot, deps.clock.now());
   if (terms === null) throw new UnusablePayoutTermsError();
 
   const holdOpen = async (blockReason: BlockReason | null): Promise<void> => {
@@ -641,7 +642,7 @@ async function remake(
 ): Promise<boolean> {
   const dated = await deps.terms.read(market, voided.sellerId);
   if (dated === null) return false;
-  const terms = termsOfSlot(dated, voided.slotAt, now);
+  const terms = termsOfSlot(dated, voided.slotAt, deps.clock.now());
   if (terms === null) return false;
   const plan = await planSeller(
     deps,

@@ -9,7 +9,12 @@ import { DecisionHistory, NextChangeDialog } from '../commission-settings/change
 import { usePayoutWords, type PayoutSettingCode } from '../commission-settings/payout-numbers.tsx';
 import { COMMISSION_HREF } from '../commission-settings/types.ts';
 import { startInMarket } from '../tax/rates.ts';
-import type { PayoutTerms, SellerTerm } from './seller-types.ts';
+import {
+  marketAt,
+  type NextSellerTerm,
+  type PayoutTerms,
+  type SellerTerm,
+} from './seller-types.ts';
 import { TermCancelDialog, TermChangeDialog } from './terms-dialogs.tsx';
 
 const HEAD = 'px-4 py-3 text-start font-medium';
@@ -59,10 +64,16 @@ export function PayoutTermsCard({
   const nameOf = (setting: PayoutSettingCode) => shared(`setting.${setting}.name`);
   const ownText = (setting: PayoutSettingCode, own: number | null) =>
     own === null ? t('general') : words(setting, own);
-  const nextText = ({ setting, own, next, marketNext }: SellerTerm) => {
+  /** The value of the change that comes; the general one as it is on that day. */
+  const valueAtNext = (row: SellerTerm, { number, startsAt }: NextSellerTerm) =>
+    number === null
+      ? t('general-now', { value: words(row.setting, marketAt(row, startsAt)) })
+      : words(row.setting, number);
+  const nextText = (row: SellerTerm) => {
+    const { setting, own, next, marketNext } = row;
     if (next !== null) {
       return shared('next-from', {
-        value: ownText(setting, next.number),
+        value: valueAtNext(row, next),
         at: at(next.startsAt),
       });
     }
@@ -81,7 +92,10 @@ export function PayoutTermsCard({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="m-0 max-w-prose text-sm text-fg-muted">
             {t('about')}{' '}
-            <Link href={COMMISSION_HREF} className="font-medium text-link underline">
+            <Link
+              href={COMMISSION_HREF}
+              className="font-medium whitespace-nowrap text-link underline"
+            >
               {t('general-page')}
             </Link>
           </p>
@@ -145,17 +159,19 @@ export function PayoutTermsCard({
           value: ownText(setting, number),
         }))}
         timeZone={terms.timeZone}
+        title={t('history-title')}
+        empty={t('history-empty')}
         open={history}
         onClose={() => setHistory(false)}
       />
       {open?.kind === 'change' && chosen !== undefined ? (
         <TermChangeDialog {...dialog} term={chosen} />
       ) : null}
-      {open?.kind === 'view' && next !== null ? (
+      {open?.kind === 'view' && chosen !== undefined && next !== null ? (
         <NextChangeDialog
           decision={terms.versions.find(({ id }) => id === next.id)}
           title={shared('view.title', { name: nameOf(open.setting) })}
-          value={ownText(open.setting, next.number)}
+          value={valueAtNext(chosen, next)}
           starts={at(next.startsAt)}
           onClose={close}
           onCancel={

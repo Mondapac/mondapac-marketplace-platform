@@ -53,7 +53,8 @@ function payoutText(
       return mailAmount(money(BigInt(number), currency), locale);
     case 'payout-approval':
       return number === 1 ? 'We approve each payout' : 'Automatic';
-    default:
+    case 'payout-hold-carrier':
+    case 'payout-hold-seller-click':
       return number === 1 ? '1 day' : `${number} days`;
   }
 }

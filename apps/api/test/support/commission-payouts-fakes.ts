@@ -67,7 +67,6 @@ export class MemorySellerSettings implements SellerSettingRepository {
     startsAt: Temporal.Instant | null = null,
   ) {
     for (const [setting, number] of Object.entries(numbers) as [PayoutSetting, number | null][]) {
-      this.#next += 1;
       const last = this.#of(market, sellerId)
         .filter((row) => row.setting === setting && row.cancelled === null)
         .at(-1);
@@ -75,6 +74,7 @@ export class MemorySellerSettings implements SellerSettingRepository {
       const follows = this.#of(market, sellerId)
         .filter((row) => row.setting === setting && row.cancelled === null)
         .at(-1);
+      this.#next += 1;
       this.rows.push({
         marketId: market.marketId,
         id: `01990000-0000-7000-8000-${String(this.#next).padStart(12, '0')}` as Id<'SellerSettingVersion'>,
@@ -160,6 +160,21 @@ export class MemorySellerSettings implements SellerSettingRepository {
       ),
     );
   }
+  waiting(market: MarketContext, setting: PayoutSetting, now: Temporal.Instant) {
+    return Promise.resolve(
+      this.rows
+        .filter(
+          (row) =>
+            row.marketId === market.marketId &&
+            row.setting === setting &&
+            row.cancelled === null &&
+            row.startsAt !== null &&
+            Temporal.Instant.compare(row.startsAt, now) > 0,
+        )
+        .sort((a, b) => a.sellerId.localeCompare(b.sellerId)),
+    );
+  }
+
   keepingOwn(market: MarketContext, setting: PayoutSetting, at: Temporal.Instant) {
     const sellers = new Set(
       this.rows.filter(({ marketId }) => marketId === market.marketId).map((row) => row.sellerId),

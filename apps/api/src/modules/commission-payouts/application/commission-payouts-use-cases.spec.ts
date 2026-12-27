@@ -350,6 +350,7 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
         versions,
       ),
       ...payoutStores(new ConfigPayoutTermsPolicy(markets)),
+      authorisation: { check: () => Promise.resolve({ allowed: true }) },
       sellers: {
         exists: (_c: CallContext, sellerId: Id<'Seller'>) => Promise.resolve(known.has(sellerId)),
       },

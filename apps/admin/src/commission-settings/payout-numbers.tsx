@@ -1,4 +1,4 @@
-import { CheckboxRow, Select, TextField } from '@mondapac/ui';
+import { CheckboxRow, SwitchRow, TextField } from '@mondapac/ui';
 import { ltr } from '@mondapac/ui/format';
 import { useLocale, useTranslations } from 'next-intl';
 import { minorToField } from '../disputes/amount.ts';
@@ -130,10 +130,11 @@ export function PayoutNumberField({
       return (
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-2 text-sm font-medium text-fg">{field.label}</legend>
-          <div className="flex flex-wrap gap-x-4 gap-y-2">
+          <div className="grid grid-cols-2 gap-x-4 sm:grid-cols-4">
             {WEEK.map((bit) => (
               <CheckboxRow
                 key={bit}
+                touch
                 label={dayName(bit, 'long', locale)}
                 checked={(mask & (1 << bit)) !== 0}
                 aria-invalid={wrong || undefined}
@@ -175,9 +176,11 @@ export function PayoutNumberField({
       );
     case 'payout-approval':
       return (
-        <Select
-          {...field}
-          options={[0, 1].map((value) => ({ value: String(value), label: words(setting, value) }))}
+        <SwitchRow
+          label={field.label}
+          help={field.help}
+          checked={text === '1'}
+          onCheckedChange={(on) => onChange(on ? '1' : '0')}
         />
       );
   }

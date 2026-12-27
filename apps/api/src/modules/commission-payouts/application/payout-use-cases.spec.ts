@@ -486,6 +486,22 @@ describe.each([['AU'], ['ZZ']] as const)('payouts in market %s', (code) => {
       expect((await cursor()).nextSlotAt).toEqual(slot);
     });
 
+    it('pays at once when the time of today moves to an hour just gone by', async () => {
+      await addSeller();
+      await makeAuto(10000n);
+      await addOrder(ORDER_1, 20000n);
+      const slot = Temporal.Instant.from(fixture.slot);
+      const start = slot.subtract({ minutes: 10 });
+      const minute = slot.toZonedDateTimeISO(fixture.zone).toPlainTime();
+      const earlier = minute.hour * 60 + minute.minute - 60;
+      stores.sellerSettings.put(market, SELLER_A, { 'payout-time': earlier }, start);
+      clock.set(start);
+      expect(await run()).toMatchObject({ created: 1 });
+      expect((await cursor()).lastSlotAt).toEqual(start);
+      clock.set(slot);
+      expect(await run()).toMatchObject({ created: 0 });
+    });
+
     it('pays nothing on unusable terms and alerts, once an hour, and never uses the file instead', async () => {
       await addSeller();
       await makeAuto(10000n);

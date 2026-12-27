@@ -1244,6 +1244,7 @@ describe.each(TEST_MARKETS)('publishing plans in market %s (database)', (code) =
       schedules: new PrismaPlanSchedulesRepository(db.service),
       review: {
         openReview: () => Promise.resolve(ok(null)),
+        closeReview: () => Promise.reject(new Error('not used')),
         areaPolicy: () => Promise.resolve({ enabled: true, risk: 'high' }),
       },
       marketFacts: new ConfigMarketFacts(markets, new FakeTaxTopics()),
