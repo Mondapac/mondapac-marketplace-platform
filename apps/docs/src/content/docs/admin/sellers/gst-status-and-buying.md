@@ -1,7 +1,7 @@
 ---
 title: Sellers closed for buying
 description: See which sellers buyers cannot buy from because their GST status is not settled, and open them again.
-reviewed: 2026-12-26
+reviewed: 2026-12-27
 sources:
   - apps/admin/messages/en.json#sellers.tax
   - apps/admin/messages/en.json#tax-settings.readiness
@@ -35,10 +35,10 @@ The tax on an order follows the GST status of its seller. When nobody has checke
 
 ## When the register shows something else later
 
-A status that was settled can differ from the register at a later check. This is only a warning: the difference **does not stop buyers**, also after the date on the page has passed. It works the same while the rule is off.
+A status that was settled can differ from the register at a later check. The platform checks every month, and [GST checks](/admin/sellers/gst-checks/) lists the sellers that differ. This is only a warning: the difference **does not stop buyers**, also after the date on the page has passed. It works the same while the rule is off.
 
 - <i class="i-layout"></i> **You see** "The business register gives a different answer" in **GST**, with the date by which it should be settled. Select **Change status**, **Fix** or **Confirm with evidence**. If you record that the seller is not registered for GST, its store closes for buying while the rule is on.
-- <i class="i-users"></i> **The seller sees** a warning on its **Dashboard** until the status is settled.
+- <i class="i-users"></i> **The seller gets** one email, and sees a warning on its **Dashboard** until the status is settled.
 - <i class="i-clipboard"></i> **The number of days** is in **Tax settings**, **Time to settle a GST difference**. A date already given does not move.
 
 Whether such a difference only warns or closes the store at the date is a rule of the market. In Australia it only warns. Australia has no register lookup yet, so no difference is found there for now.
