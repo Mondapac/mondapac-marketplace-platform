@@ -1,7 +1,7 @@
 import { err, ok, type CallContext } from '@mondapac/shared-kernel';
 import { testCallContext, testMarketContext } from '@mondapac/shared-kernel/testing';
 import { Logger } from '@nestjs/common';
-import { LAW_RULES } from '../../settings/domain/law-rules';
+import { LAW_RULES, type LawRuleNumberField } from '../../settings/domain/law-rules';
 import { MARKETING_MAIL_SLOT_RETENTION_DAYS } from '../domain/marketing-mail-limits';
 import { FacadeMarketingMailRules } from './facade-marketing-mail-rules';
 
@@ -32,7 +32,10 @@ describe('FacadeMarketingMailRules', () => {
 
   it('allows no window longer than the slots are kept, and no more mails than there are slots', () => {
     const max = Object.fromEntries(
-      LAW_RULES['marketing-mail'].fields.map((field) => [field.name, field.max]),
+      (LAW_RULES['marketing-mail'].fields as LawRuleNumberField[]).map(({ name, max }) => [
+        name,
+        max,
+      ]),
     );
     expect(max.perDays).toBeLessThanOrEqual(MARKETING_MAIL_SLOT_RETENTION_DAYS);
     expect(max.maxMessages).toBe(2);

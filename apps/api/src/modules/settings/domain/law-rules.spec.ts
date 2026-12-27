@@ -6,6 +6,7 @@ import {
   inForceAt,
   lastOf,
   LAW_RULE_NAMES,
+  LAW_RULE_OPTIONS,
   LAW_RULES,
   lawRuleIssues,
   lawRuleReason,
@@ -15,6 +16,8 @@ import {
   RISKY_NOTICE_HOURS,
   startIssue,
   startOfDay,
+  type AnyLawRuleValues,
+  type LawRuleOption,
   type LawRuleVersion,
 } from './law-rules';
 
@@ -56,7 +59,22 @@ describe('the law and tax rules', () => {
     expect(lawRuleValues('tax-status-evidence', { retentionDays: 1826 })).toBeNull();
   });
 
-  it('asks notice only of a change that takes something away', () => {
+  it('takes one of the options of a choice, and nothing else', () => {
+    const choices = LAW_RULE_NAMES.flatMap((rule) =>
+      LAW_RULES[rule].fields.flatMap((field) => ('options' in field ? field.options : [])),
+    );
+    expect([...new Set(choices)].sort()).toEqual([...LAW_RULE_OPTIONS].sort());
+    for (const taxableAmount of ['does-not-reduce', 'reduces'] as const) {
+      expect(lawRuleValues('platform-discount-tax', { taxableAmount })).toEqual({ taxableAmount });
+    }
+    for (const taxableAmount of ['other', '', 0, null, undefined, ['reduces']]) {
+      expect(lawRuleIssues('platform-discount-tax', { taxableAmount })).toEqual([
+        { path: 'values.taxableAmount', code: 'value' },
+      ]);
+    }
+  });
+
+  it('asks notice of a change that takes something away, or that orders keep', () => {
     const invoice = (requiredMinor: number, buyerDetailsMinor: number) =>
       LAW_RULES['invoice-limits'].noticeHours(
         { requiredMinor: 8250, buyerDetailsMinor: 100000 },
@@ -76,6 +94,11 @@ describe('the law and tax rules', () => {
     expect(evidence(2500, 2000)).toBe(LONG_NOTICE_HOURS);
     expect(evidence(null, 7305)).toBe(LONG_NOTICE_HOURS);
     expect(LAW_RULES['tax-year'].noticeHours({ startMonth: 7 }, { startMonth: 1 })).toBe(0);
+    const discount = (before: AnyLawRuleValues | null, taxableAmount: LawRuleOption) =>
+      LAW_RULES['platform-discount-tax'].noticeHours(before, { taxableAmount });
+    expect(discount({ taxableAmount: 'does-not-reduce' }, 'reduces')).toBe(RISKY_NOTICE_HOURS);
+    expect(discount({ taxableAmount: 'reduces' }, 'does-not-reduce')).toBe(RISKY_NOTICE_HOURS);
+    expect(discount(null, 'reduces')).toBe(RISKY_NOTICE_HOURS);
   });
 
   it('takes the limits of consumers only when they fit together', () => {

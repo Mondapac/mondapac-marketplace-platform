@@ -15,7 +15,7 @@ import {
   renameProgram,
   viewProgram,
 } from '../../src/modules/loyalty/application/program-flow';
-import { LAW_RULES } from '../../src/modules/settings/domain/law-rules';
+import { LAW_RULES, type LawRuleNumberField } from '../../src/modules/settings/domain/law-rules';
 import { ConfigLoyaltyPolicy } from '../../src/modules/loyalty/infrastructure/config-loyalty-policy';
 import { PrismaActivityRepository } from '../../src/modules/loyalty/infrastructure/prisma-activity.repository';
 import { PrismaPointsRepository } from '../../src/modules/loyalty/infrastructure/prisma-points.repository';
@@ -119,7 +119,10 @@ describe.each(TEST_MARKETS)('the points program with the settings of market %s',
         taxConfirmed: () => Promise.resolve(true),
       },
       // The shortest notice the rule allows: the table takes it.
-      notice: { days: () => Promise.resolve(LAW_RULES['points-notice'].fields[0]!.min) },
+      notice: {
+        days: () =>
+          Promise.resolve((LAW_RULES['points-notice'].fields[0] as LawRuleNumberField).min),
+      },
       stepUp: {
         consume: () =>
           Promise.resolve({
@@ -232,7 +235,7 @@ describe.each(TEST_MARKETS)('the points program with the settings of market %s',
       return `INSERT INTO loyalty.program_versions (${Object.keys(row).join()}) VALUES (${Object.values(row).join()})`;
     };
     // The least the rule `points-notice` allows.
-    const least = LAW_RULES['points-notice'].fields[0]!.min;
+    const least = (LAW_RULES['points-notice'].fields[0] as LawRuleNumberField).min;
     const early = T0.add({ hours: 24 * least - 1 }).toString();
     await refused(version({ worse: 'true', effective_from: `'${early}'` }), CHECK);
     await refused(version({ rewards: `'{}'` }), CHECK);

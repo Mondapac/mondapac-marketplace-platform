@@ -1,5 +1,5 @@
 import { err, ok, type CallContext } from '@mondapac/shared-kernel';
-import { LAW_RULES } from '../../settings/domain/law-rules';
+import { LAW_RULES, type LawRuleNumberField } from '../../settings/domain/law-rules';
 import { MAX_AHEAD_DAYS } from '../domain/program-draft';
 import { FacadeNoticePeriod } from './facade-notice-period';
 
@@ -22,6 +22,7 @@ describe('FacadeNoticePeriod of loyalty', () => {
   });
 
   it('leaves a start to choose after the longest notice, its sending and the rest of a month', () => {
-    expect(LAW_RULES['points-notice'].fields[0]!.max + 1 + 31).toBeLessThanOrEqual(MAX_AHEAD_DAYS);
+    const { max } = LAW_RULES['points-notice'].fields[0] as LawRuleNumberField;
+    expect(max + 1 + 31).toBeLessThanOrEqual(MAX_AHEAD_DAYS);
   });
 });

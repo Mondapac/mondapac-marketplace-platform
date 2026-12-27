@@ -82,8 +82,13 @@ describe.each(TEST_MARKETS)('law and tax rules in market %s (database)', (code) 
   it('takes exactly the limits of the registry for every rule', async () => {
     for (const rule of LAW_RULE_NAMES) {
       const { fields } = LAW_RULES[rule];
-      const values = (pick: 'min' | 'max'): Record<string, number> => ({
-        ...Object.fromEntries(fields.map((field) => [field.name, field[pick]])),
+      const values = (pick: 'min' | 'max'): Record<string, number | string> => ({
+        ...Object.fromEntries(
+          fields.map((field) => [
+            field.name,
+            'options' in field ? field.options.at(pick === 'min' ? 0 : -1)! : field[pick],
+          ]),
+        ),
         // Quiet hours never start and end at the same time.
         ...(rule === 'marketing-mail' ? { quietFrom: 1 } : {}),
       });
@@ -102,12 +107,23 @@ describe.each(TEST_MARKETS)('law and tax rules in market %s (database)', (code) 
       };
       expect(await fits(values('min'))).toBe(true);
       expect(await fits(values('max'))).toBe(true);
-      for (const { name, min, max } of fields) {
-        expect(await fits({ ...values('max'), [name]: max + 1 })).toBe(false);
-        expect(await fits({ ...values('min'), [name]: min - 1 })).toBe(false);
-        expect(await fits({ ...values('min'), [name]: String(min) })).toBe(false);
-        expect(await fits({ ...values('min'), [name]: min + 0.5 })).toBe(false);
-        const rest = Object.entries(values('min')).filter(([field]) => field !== name);
+      for (const field of fields) {
+        const { name } = field;
+        if ('options' in field) {
+          for (const option of field.options) {
+            expect(await fits({ ...values('min'), [name]: option })).toBe(true);
+          }
+          for (const bad of ['', 'other', 0, true, null, [...field.options]]) {
+            expect(await fits({ ...values('min'), [name]: bad })).toBe(false);
+          }
+        } else {
+          const { min, max } = field;
+          expect(await fits({ ...values('max'), [name]: max + 1 })).toBe(false);
+          expect(await fits({ ...values('min'), [name]: min - 1 })).toBe(false);
+          expect(await fits({ ...values('min'), [name]: String(min) })).toBe(false);
+          expect(await fits({ ...values('min'), [name]: min + 0.5 })).toBe(false);
+        }
+        const rest = Object.entries(values('min')).filter(([key]) => key !== name);
         expect(await fits(Object.fromEntries(rest))).toBe(false);
       }
       expect(await fits({ ...values('min'), extra: 1 })).toBe(false);

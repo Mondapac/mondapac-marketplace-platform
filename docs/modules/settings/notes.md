@@ -579,7 +579,7 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
   `POST /versions/:versionId/cancel`). Keys `settings.law-rules.view` and `.manage`, both protected.
 - Registry `domain/law-rules.ts`, starting values `infrastructure/law-rule-market.ts`, table `settings.law_rule_versions`.
 - **What reads a rule today:** `tax-status-evidence`, the purge of `sellers`; `tax-year`, only the sentence on Tax settings;
-  `invoice-limits`, nothing (the invoices of tax PR 3.1 will). The page says so.
+  `platform-discount-tax`, checkout in `ordering` (frozen on the order); `invoice-limits`, nothing (the invoices of tax PR 3.1 will). The page says so.
 - **Rules that protect buyers** (R3): `was-price` is read by `promotions` (so by `search` too), `marketing-mail` by
   `notifications`, `points-notice` by `loyalty`, `plan-notice` by `memberships`. Each reads through a port of its own,
   before its unit. When a rule is missing or cannot be read, no earlier price shows, no marketing message leaves, and
@@ -595,7 +595,8 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
   `LAW_RULE_CODES` in `notifications`, the two catalogue snapshots, the words `law-rules.*` of the admin panel and the
   key in `law-rule-sources.contract.spec.ts`. Its limits are there against slips of the keyboard.
 - **Never** add a field to a rule or narrow a limit: stored rows, cancelled ones too, would fail the CHECK, and the
-  trigger refuses to change them. Use a new rule. The `down.sql` of a migration that adds a rule refuses while rows of
+  trigger refuses to change them. Use a new rule. A changed `platform-discount-tax` also needs the seller page
+  `marketing/campaigns.md` ("GST on a shared discount") put right. The `down.sql` of a migration that adds a rule refuses while rows of
   that rule exist.
 - A purge that is running keeps the days it read at its start, for at most one run of 100 files.
 - Release: migration, every API and worker node, then the admin panel. A node of the release before still reads the

@@ -37,18 +37,20 @@ export const monthName = (month: number, locale: string): string =>
   );
 
 /** A saved value as the text of its input. */
-export function inputText(name: string, value: number, currency: string): string {
+export function inputText(name: string, value: number | string, currency: string): string {
   const kind = kindOf(name);
   if (kind === 'amount') return inputOf(String(value), currency);
-  return kind === 'time' ? inputTime(value) : String(value);
+  return kind === 'time' && typeof value === 'number' ? inputTime(value) : String(value);
 }
 
-/** What was typed as a whole number within the field's limits, or null. */
+/** What was typed as a whole number within the field's limits, or the option chosen; or null. */
 export function typedValue(
-  { name, min, max }: LawRuleField,
+  field: LawRuleField,
   text: string,
   currency: string,
-): number | null {
+): number | string | null {
+  if ('options' in field) return field.options.includes(text) ? text : null;
+  const { name, min, max } = field;
   const clean = text.trim().replaceAll(',', '');
   const kind = kindOf(name);
   const plain = /^\d{1,9}$/.test(clean) ? Number(clean) : null;
@@ -61,7 +63,8 @@ export function typedValue(
 export function useRuleWords(currency: string) {
   const t = useTranslations('law-rules');
   const locale = useLocale();
-  const valueText = (name: string, value: number): string => {
+  const valueText = (name: string, value: number | string): string => {
+    if (typeof value === 'string') return t(`field.${name}.option.${value}`);
     const kind = kindOf(name);
     if (kind === 'amount') return formatMinor(String(value), currency, locale);
     if (kind === 'month') return monthName(value, locale);

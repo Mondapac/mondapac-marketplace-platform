@@ -35,7 +35,7 @@ ALTER TABLE "settings"."law_rule_versions"
   DROP CONSTRAINT "law_rule_versions_points_notice_check",
   DROP CONSTRAINT "law_rule_versions_was_price_check",
   ADD CONSTRAINT "law_rule_versions_rule_check" CHECK (
-    "rule" IN ('invoice-limits', 'tax-status-evidence', 'tax-year'));
+    "rule" IN ('invoice-limits', 'platform-discount-tax', 'tax-status-evidence', 'tax-year'));
 
 ALTER TABLE "loyalty"."program_versions"
   DROP CONSTRAINT "program_versions_notice_check",

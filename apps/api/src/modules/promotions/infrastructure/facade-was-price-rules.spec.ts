@@ -1,6 +1,6 @@
 import { err, ok, type CallContext } from '@mondapac/shared-kernel';
 import { MAX_PRICE_HISTORY_WINDOW_DAYS } from '../../pricing';
-import { LAW_RULES } from '../../settings/domain/law-rules';
+import { LAW_RULES, type LawRuleNumberField } from '../../settings/domain/law-rules';
 import { FacadeWasPriceRules } from './facade-was-price-rules';
 
 const context = {} as CallContext;
@@ -20,7 +20,7 @@ describe('FacadeWasPriceRules', () => {
   });
 
   it('never asks further back than the history of prices answers', () => {
-    const [window] = LAW_RULES['was-price'].fields;
+    const [window] = LAW_RULES['was-price'].fields as LawRuleNumberField[];
     expect(window).toMatchObject({ name: 'windowDays' });
     expect(window!.max).toBeLessThanOrEqual(MAX_PRICE_HISTORY_WINDOW_DAYS);
   });

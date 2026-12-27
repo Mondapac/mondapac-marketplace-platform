@@ -280,6 +280,7 @@ export const LAW_RULE_CODES = [
   'invoice-limits',
   'tax-year',
   'tax-status-evidence',
+  'platform-discount-tax',
   'was-price',
   'marketing-mail',
   'points-notice',

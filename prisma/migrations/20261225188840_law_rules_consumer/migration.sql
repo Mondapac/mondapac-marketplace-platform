@@ -31,8 +31,8 @@ ALTER TABLE "loyalty"."program_versions"
 ALTER TABLE "settings"."law_rule_versions"
   DROP CONSTRAINT "law_rule_versions_rule_check",
   ADD CONSTRAINT "law_rule_versions_rule_check" CHECK (
-    "rule" IN ('invoice-limits', 'marketing-mail', 'plan-notice', 'points-notice', 'tax-status-evidence', 'tax-year',
-      'was-price')),
+    "rule" IN ('invoice-limits', 'marketing-mail', 'plan-notice', 'platform-discount-tax', 'points-notice',
+      'tax-status-evidence', 'tax-year', 'was-price')),
   ADD CONSTRAINT "law_rule_versions_marketing_mail_check" CHECK (
     CASE WHEN "rule" <> 'marketing-mail' THEN true
       WHEN jsonb_typeof("values") <> 'object' THEN false

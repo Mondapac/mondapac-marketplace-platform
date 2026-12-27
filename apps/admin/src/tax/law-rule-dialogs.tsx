@@ -21,6 +21,7 @@ import {
   LAW_RULE_VERSIONS_PATH,
   LAW_RULES_PREVIEW_PATH,
   type LawRule,
+  type LawRuleField,
   type LawRulePreview,
   type LawRules,
   type LawRuleVersion,
@@ -124,9 +125,10 @@ export function LawRuleChangeDialog({
 
   const problemOf = (i: number): string | undefined => {
     const field = rule.fields[i]!;
-    const kind = kindOf(field.name);
     const value = values[i]!;
     if (value === null) {
+      if ('options' in field) return t('option-required');
+      const kind = kindOf(field.name);
       return kind === 'month' || kind === 'time'
         ? t(`${kind}-required`)
         : t('value-invalid', {
@@ -239,6 +241,24 @@ export function LawRuleChangeDialog({
               onChange: (event: { readonly target: { readonly value: string } }) =>
                 setTyped((all) => all.map((text, at) => (at === i ? event.target.value : text))),
             };
+            if ('options' in field) {
+              return (
+                <RadioGroup
+                  key={field.name}
+                  name={field.name}
+                  legend={shared.label}
+                  value={shared.value}
+                  error={shared.error}
+                  note={shared.help}
+                  options={field.options.map((option) => ({
+                    value: option,
+                    label: valueText(field.name, option),
+                    help: t(`field.${field.name}.option-help.${option}`),
+                  }))}
+                  onChange={(value) => shared.onChange({ target: { value } })}
+                />
+              );
+            }
             return kindOf(field.name) === 'month' ? (
               <Select
                 key={field.name}
@@ -294,10 +314,16 @@ export function LawRuleChangeDialog({
     rule.rule === 'tax-status-evidence' &&
     (before === null || after.retentionDays! < before.retentionDays!);
   const effect = t(`rule.${rule.rule}.${deletes ? 'effect-shorter' : 'effect'}`);
+  const reviewKey = (field: LawRuleField) =>
+    before === null
+      ? 'review.first'
+      : 'options' in field
+        ? 'review.change-option'
+        : 'review.change';
   const changes = rule.fields
     .filter((field) => before?.[field.name] !== after[field.name])
     .map((field) =>
-      t(before === null ? 'review.first' : 'review.change', {
+      t(reviewKey(field), {
         name: fieldName(field.name),
         from: before === null ? '' : valueText(field.name, before[field.name]!),
         to: valueText(field.name, after[field.name]!),
