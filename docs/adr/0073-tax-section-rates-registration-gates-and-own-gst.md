@@ -6,6 +6,8 @@ tax comes from its catalogue category; a seller's answer is compared with the AB
 confirms sensitive changes with a two-step code and a reason; Mondapac's GST and the sellers' GST are
 reported apart. Every rule marked **assumption** waits for the registered tax adviser's written answer.
 This is architecture, not tax advice. Reviewed by Ali, Mohammad and Hassan.
+**Superseded in part by:** ADR-0076 (2026-12-26; decision 6.2: the invoice limits are a law and tax rule an admin
+changes, the Market file holds their starting value).
 **Amends:** ADR-0007 decisions 5, 6 and 7; ADR-0022 decision 6; ADR-0039 decisions 2, 3, 4 and 6; ADR-0067
 decision 7; ADR-0071 decision 4 (a difference holds the approval; a later change needs the register or an admin).
 **Amended:** 2026-12-26, on the lawyer's answer that the project owner confirmed as final (question 26: "We only

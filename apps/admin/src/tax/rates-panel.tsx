@@ -45,7 +45,7 @@ type Open =
   | { readonly kind: 'edit' | 'view' | 'schedule' | 'cancel' | 'discard'; readonly id: string };
 
 /**
- * Settings, Money & tax, Tax rates (ADR-0073 decision 1; tax section PR 0.3): the dated versions of
+ * Settings, Law & tax, Tax rates (ADR-0073 decision 1; tax section PR 0.3): the dated versions of
  * the Market's rates and, last, the built-in ones. A version is prepared as a draft, scheduled with a
  * reason and a two-step code, and never changes after that; a placed order keeps its tax. The server
  * answers drive the page: after every change the list is read again. Without the manage key the page

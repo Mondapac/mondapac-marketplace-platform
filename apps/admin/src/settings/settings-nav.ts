@@ -28,6 +28,11 @@ import {
   TAX_SETTINGS_VIEW_PERMISSION,
 } from '../tax/settings-types.ts';
 import {
+  LAW_RULES_HREF,
+  LAW_RULES_MANAGE_PERMISSION,
+  LAW_RULES_VIEW_PERMISSION,
+} from '../tax/law-rules-types.ts';
+import {
   ANSWERS_HREF,
   ANSWERS_MANAGE_PERMISSION,
   ANSWERS_VIEW_PERMISSION,
@@ -406,6 +411,30 @@ export const settingsGroups: readonly SettingsGroup[] = [
     icon: 'wallet',
     links: [
       {
+        id: 'wallet',
+        labelKey: 'settings.hub.link.wallet',
+        descriptionKey: 'settings.hub.about.wallet',
+        href: '/settings/wallet',
+        view: [SETTINGS_VIEW],
+        manage: [SETTINGS_MANAGE],
+      },
+      {
+        id: 'refund-limits',
+        labelKey: 'settings.hub.link.refund-limits',
+        descriptionKey: 'settings.hub.about.refund-limits',
+        keywordsKey: 'settings.hub.words.refund-limits',
+        href: '/settings/refund-limits',
+        view: [REFUND_LIMITS_VIEW_PERMISSION],
+        manage: [REFUND_LIMITS_MANAGE_PERMISSION],
+      },
+    ],
+  },
+  {
+    id: 'law',
+    labelKey: 'settings.hub.group.law',
+    icon: 'file',
+    links: [
+      {
         id: 'tax-settings',
         labelKey: 'settings.hub.link.tax-settings',
         descriptionKey: 'settings.hub.about.tax-settings',
@@ -424,6 +453,15 @@ export const settingsGroups: readonly SettingsGroup[] = [
         manage: [TAX_MANAGE_PERMISSION],
       },
       {
+        id: 'law-rules',
+        labelKey: 'settings.hub.link.law-rules',
+        descriptionKey: 'settings.hub.about.law-rules',
+        keywordsKey: 'settings.hub.words.law-rules',
+        href: LAW_RULES_HREF,
+        view: [LAW_RULES_VIEW_PERMISSION],
+        manage: [LAW_RULES_MANAGE_PERMISSION],
+      },
+      {
         id: 'tax-answers',
         labelKey: 'settings.hub.link.tax-answers',
         descriptionKey: 'settings.hub.about.tax-answers',
@@ -431,23 +469,6 @@ export const settingsGroups: readonly SettingsGroup[] = [
         href: ANSWERS_HREF,
         view: [ANSWERS_VIEW_PERMISSION],
         manage: [ANSWERS_MANAGE_PERMISSION],
-      },
-      {
-        id: 'wallet',
-        labelKey: 'settings.hub.link.wallet',
-        descriptionKey: 'settings.hub.about.wallet',
-        href: '/settings/wallet',
-        view: [SETTINGS_VIEW],
-        manage: [SETTINGS_MANAGE],
-      },
-      {
-        id: 'refund-limits',
-        labelKey: 'settings.hub.link.refund-limits',
-        descriptionKey: 'settings.hub.about.refund-limits',
-        keywordsKey: 'settings.hub.words.refund-limits',
-        href: '/settings/refund-limits',
-        view: [REFUND_LIMITS_VIEW_PERMISSION],
-        manage: [REFUND_LIMITS_MANAGE_PERMISSION],
       },
     ],
   },

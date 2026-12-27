@@ -1435,10 +1435,11 @@ const sellersSchema = z
     minimumOrderMax: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
     /**
      * How many days the evidence files of a tax registration change are kept after the period they
-     * prove has ended (ADR-0073 decision 10.4). Left out: the Market has no retention period and
-     * keeps them. 1 to 20 years.
+     * prove has ended (ADR-0073 decision 10.4), until the law and tax rule `tax-status-evidence` (ADR-0076)
+     * has a version in force. Left out: no starting value, and the files are kept. 5 to 20 years, the
+     * limits of the rule.
      */
-    taxEvidenceRetentionDays: z.number().int().min(365).max(7305).optional(),
+    taxEvidenceRetentionDays: z.number().int().min(1827).max(7305).optional(),
     /**
      * How long the application of a seller that was never approved is kept after its last change
      * (sellers design 8.4; ADR-0071), before `sellers.purge-abandoned-files` deletes it for good.

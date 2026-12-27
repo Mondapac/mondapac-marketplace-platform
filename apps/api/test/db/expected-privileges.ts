@@ -1031,6 +1031,11 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['closed_at', 'closed_by_account_id', 'state'],
     },
+    // ADR-0076: a version of a law and tax rule is written once and cancelled at most once (trigger).
+    'settings.law_rule_versions': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['cancel_reason', 'cancelled_at', 'cancelled_by'],
+    },
     'settings.market_setting_history': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Reviews v2 phase 0 PR 1b, renamed by unified blocked words phase 2: a blocked word is added
     // and later removed (stamped), never deleted or changed otherwise (triggers refuse the rest).
