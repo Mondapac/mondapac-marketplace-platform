@@ -103,7 +103,7 @@ function Figures({
         </div>
       )}
       <Missing figures={figures} currency={currency} />
-      <div className="rounded-md border border-line">
+      <div className="overflow-x-auto rounded-md border border-line">
         <table className="block w-full text-sm sm:table">
           <caption className="sr-only">{t('caption')}</caption>
           <thead className="hidden bg-muted text-fg-muted sm:table-header-group">
