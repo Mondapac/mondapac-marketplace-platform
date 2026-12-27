@@ -1,39 +1,16 @@
-import type { ConnectionAsk, ConnectionProbe } from '../connection-probe';
+import type { ConnectionProbe } from '../connection-probe';
 import type { ConnectionField, ConnectionService } from '../connection-service';
-
-/** Says whether a token is valid (https://docs.mapbox.com/api/accounts/tokens/); fixed in code. */
-const TOKENS_URL = 'https://api.mapbox.com/tokens/v2';
-/** What it answers, always with 200, for a token that does not work (any more). */
-const REFUSALS: ReadonlySet<unknown> = new Set([
-  'TokenMalformed',
-  'TokenInvalid',
-  'TokenExpired',
-  'TokenRevoked',
-]);
-
-/** The `code` of the answer about one token, or null. */
-async function codeOf(token: string, ask: ConnectionAsk): Promise<unknown> {
-  const answer = await ask({
-    url: `${TOKENS_URL}?${new URLSearchParams({ access_token: token }).toString()}`,
-    headers: { accept: 'application/json' },
-  });
-  if (answer?.status !== 200) return null;
-  try {
-    return (JSON.parse(answer.text) as { readonly code?: unknown } | null)?.code ?? null;
-  } catch {
-    return null;
-  }
-}
+import { mapboxTokenOutcome } from './mapbox-token';
 
 /** Both tokens are asked about, one after the other; whether a token allows our hosts is not known. */
 const probe: ConnectionProbe = async (values, ask) => {
-  const codes: unknown[] = [];
+  const outcomes = [];
   for (const token of new Set([values['site-token']!, values['panel-token']!])) {
-    const code = await codeOf(token, ask);
-    if (REFUSALS.has(code)) return 'refused';
-    codes.push(code);
+    const outcome = await mapboxTokenOutcome(token, ask);
+    if (outcome === 'refused') return outcome;
+    outcomes.push(outcome);
   }
-  return codes.every((code) => code === 'TokenValid') ? 'working' : 'no-answer';
+  return outcomes.every((outcome) => outcome === 'working') ? 'working' : 'no-answer';
 };
 
 /** A public token (`pk.`) alone: every visitor's browser gets it, so a secret one (`sk.`) never fits. */
@@ -65,6 +42,7 @@ export const MAPBOX_MAPS_CONNECTION: ConnectionService = {
     style('panel-light-style', 'light-v11'),
     style('panel-dark-style', 'dark-v11'),
   ],
+  apartFrom: 'mapbox-search',
   highRisk: () => false,
   serverValues: () => null,
   probe,

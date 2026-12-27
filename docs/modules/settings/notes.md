@@ -630,6 +630,16 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
   seller map, the panel token and styles). Both answer `panel`, `server` (nothing was ever saved: use your own environment) or
   `off` (taken away, unreadable, not read yet, or the Market's `mapboxEnabled` is off). A read that fails is `off` too.
 - The site's proxy and page share one read for 8 seconds. The panel's proxy reads once and hands the page the answer.
-- A site token equal to the site's own `MAPBOX_SEARCH_TOKEN` is not sent to a browser (log `storefront.map-key.refused`). The API and
-  the seller panel's search token are not compared: the API does not know them until PR 5b brings the search tokens there.
+- A site token equal to the site's own `MAPBOX_SEARCH_TOKEN` is not sent to a browser (log `storefront.map-key.refused`). Since
+  PR 5b a save compares the tokens of the maps and of the search (`apartFrom`, below).
 - **Release:** the API first, then the site and the panel. The other way round the maps are plain until the API follows.
+
+### Mapbox address search (PR 5b, 2026-12-27)
+
+- Service `mapbox-search`, for the whole site: one `secret` token (`pk.` or `sk.`). The search moved from the buyer site and the seller
+  panel into the API (`docs/modules/shipping/address-search.md`), so neither holds or gets a token.
+- The page of the design had a field for the countries. There is none: the country is that of the Market's own addresses
+  (`customers.address.countryCode`), so it cannot be set wrong.
+- `apartFrom`: this service and `mapbox-maps` may not share a value, in either direction (field code `used-elsewhere`). A map's
+  token is in every browser. Compared with what the other one uses here and now, at a save; a restore does not compare.
+- The server's own value is `MAPBOX_SEARCH_TOKEN` of the API (`SELLER_MAPBOX_SEARCH_TOKEN` in `.env.production`).

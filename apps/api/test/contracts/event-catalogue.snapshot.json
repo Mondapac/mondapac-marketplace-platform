@@ -1863,7 +1863,7 @@
     "type": "settings.connection-changed.v1",
     "aggregateType": "service-connection",
     "fields": {
-      "service": "enumOf(abn-lookup|mapbox-maps)",
+      "service": "enumOf(abn-lookup|mapbox-maps|mapbox-search)",
       "action": "enumOf(saved|replaced|restored|removed|leaked)"
     }
   },

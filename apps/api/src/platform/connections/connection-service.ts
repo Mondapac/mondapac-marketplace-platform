@@ -47,6 +47,11 @@ export interface ConnectionService {
   /** Rules between the fields (two secrets that must differ); the patterns are checked before. */
   readonly check?: (values: PlainConnectionValues) => readonly ConnectionFieldIssue[];
   /**
+   * The code of another service that may never share a value with this one. Said by both: a value that is
+   * public in one and a secret in the other would no longer be a secret.
+   */
+  readonly apartFrom?: string;
+  /**
    * Whether these values move real money, reach real people or read real buyers' data. Refused where
    * the wrapping key is a file on the computer (ADR-0080 decision 3).
    */
@@ -118,6 +123,17 @@ export function connectionIssues(
     else if (!pattern.test(value)) issues.push({ path: code, code: 'format' });
   }
   return issues.length > 0 ? issues : (service.check?.(values) ?? []);
+}
+
+/** The fields whose value the service it stays apart from (`apartFrom`) uses right now. */
+export function connectionClashes(
+  service: ConnectionService,
+  values: PlainConnectionValues,
+  usedByOther: ReadonlySet<string>,
+): readonly ConnectionFieldIssue[] {
+  return service.fields
+    .filter(({ code }) => usedByOther.has(values[code]!))
+    .map(({ code }) => ({ path: code, code: 'used-elsewhere' }));
 }
 
 /** The fallback of each field that has one: what a first save starts from. */

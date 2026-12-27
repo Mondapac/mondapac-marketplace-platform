@@ -1,4 +1,3 @@
-import type { GeoPoint, Place } from '@mondapac/panel-server/mapbox';
 import type { ShowcaseIconKey } from '@mondapac/ui/showcase-icons';
 import type { StoreHoursAnswer } from '../store-hours/store-hours.ts';
 import type { SellerFilters, SellerSort } from '../sellers/sellers-state.ts';
@@ -1294,7 +1293,23 @@ export type DeliveryAreaAnswer =
   | { readonly kind: 'in' | 'out'; readonly region: string | null }
   | { readonly kind: 'failed' };
 
-export type { GeoPoint, Place };
+/** A point on the map (WGS 84 degrees). */
+export interface GeoPoint {
+  readonly lat: number;
+  readonly lng: number;
+}
+
+/** An address or a suburb the address lookup knows. */
+export interface Place {
+  readonly id: string;
+  /** The street part ("12 Example Street"); empty for a suburb. */
+  readonly street: string;
+  readonly suburb: string;
+  /** The state or region as written in an address ("QLD"). */
+  readonly region: string;
+  readonly postcode: string;
+  readonly point: GeoPoint;
+}
 
 /** The map's extent: the stubbed map draws this box. */
 export interface MapBounds {
@@ -1349,8 +1364,7 @@ export interface DeliveryLocatorSource {
   /** Sample only: the suburbs the stubbed reverse lookup and the map labels use. */
   readonly suburbs: readonly Place[];
   /**
-   * True when the address lookup is live (Mapbox through /api/deliver-to/*, delivery area from
-   * the API); false or absent: the stubbed lookup on the sample places above.
+   * True when the address lookup is live (the API's address search and its delivery area); false or absent: the stubbed lookup on the sample places above.
    */
   readonly live?: boolean;
   /**

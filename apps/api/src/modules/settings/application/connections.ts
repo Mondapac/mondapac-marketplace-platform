@@ -8,8 +8,10 @@ import type {
   Temporal,
 } from '@mondapac/shared-kernel';
 import {
+  type ConnectionFieldIssue,
   connectionFallbacks,
   connectionHints,
+  connectionClashes,
   connectionIssues,
   type ConnectionCatalogue,
   type ConnectionFieldKind,
@@ -342,6 +344,21 @@ export interface DraftedConnection {
 
 const versionOf = (record: ConnectionRecord | null): number => record?.version ?? 0;
 
+/** Values the service it stays apart from uses here and now, wherever that one has them from. */
+function clashesOf(
+  { catalogue, live }: ConnectionsDependencies,
+  { marketId }: MarketContext,
+  service: ConnectionService,
+  values: PlainConnectionValues,
+): readonly ConnectionFieldIssue[] {
+  const other = service.apartFrom === undefined ? null : catalogue.find(service.apartFrom);
+  if (other === null) return [];
+  const state = live.stateOf(marketId, other.code);
+  if (state.source === 'none') return [];
+  const used = new Set(other.fields.map(({ code }) => state.values.get(code)));
+  return connectionClashes(service, values, used);
+}
+
 /**
  * An admin enters values for a service. Nothing is in force yet: the whole set is sealed and waits
  * {@link CONNECTION_DRAFT_MINUTES} minutes for the code. A field left blank keeps the value the panel
@@ -398,7 +415,8 @@ export async function draftConnection(
         });
     }
     values = { ...connectionFallbacks(service), ...saved, ...entered };
-    const issues = connectionIssues(service, values);
+    const found = connectionIssues(service, values);
+    const issues = found.length > 0 ? found : clashesOf(deps, market, service, values);
     if (issues.length > 0) {
       return err({
         code: 'validation.failed',

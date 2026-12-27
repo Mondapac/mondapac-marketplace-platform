@@ -768,9 +768,11 @@ describe('addresses', () => {
       const found = { ...SAMPLE_DELIVERY_LOCATOR.addresses[0]!, id: 'mb.1' };
       const fetchMock = vi.fn((url: string) =>
         Promise.resolve(
-          url.startsWith('/api/deliver-to/search')
+          url === '/api/shipping/address-search/places'
             ? new Response(JSON.stringify({ places: [found] }), { status: 200 })
-            : new Response('{}', { status: 503 }),
+            : url === '/api/identity/customer/session'
+              ? Response.json({ email: 'sara@example.com', csrfToken: 'token' })
+              : new Response('{}', { status: 503 }),
         ),
       );
       vi.stubGlobal('fetch', fetchMock);
@@ -783,8 +785,9 @@ describe('addresses', () => {
         expect(await within(page).findByText(/We could not fill in this address/)).toBeTruthy();
         expect(value(page, 'Street address and unit')).toBe('');
         expect(fetchMock.mock.calls.map(([url]) => url.split('?')[0])).toEqual([
-          '/api/deliver-to/search',
-          '/api/deliver-to/keep',
+          '/api/shipping/address-search/places',
+          '/api/identity/customer/session',
+          '/api/shipping/address-search/keep',
         ]);
       } finally {
         vi.unstubAllGlobals();

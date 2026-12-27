@@ -27,10 +27,6 @@ vi.mock('next-intl/server', () => ({
   getLocale: () => Promise.resolve('en'),
   getTranslations: () => Promise.resolve(() => ''),
 }));
-vi.mock('../src/delivery/places-server.ts', () => ({
-  placesDeps: () => ({}),
-  lookupIsLive: () => state.live,
-}));
 vi.mock('../src/storefront/config.ts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   storefrontApiConfig: () => (state.api ? API : null),
@@ -39,7 +35,10 @@ vi.mock('../src/storefront/api.ts', async (importOriginal) => {
   const answer = (path: string, options: unknown) => {
     if (path !== 'shipping/map-key') return Promise.resolve({ kind: 'failed' });
     state.options.push(options);
-    return Promise.resolve(state.answer);
+    const answer = state.answer as ApiRead<object | null>;
+    if (answer.kind !== 'ok' || answer.body === null) return Promise.resolve(answer);
+    const searchCountry = state.live ? 'au' : null;
+    return Promise.resolve({ ...answer, body: { ...answer.body, searchCountry } });
   };
   return {
     ...(await importOriginal<object>()),
@@ -116,9 +115,9 @@ describe('the street map of the Deliver to modal', () => {
     expect(await maps()).toEqual([null, false]);
   });
 
-  it("is the site's own without an API", async () => {
+  it('is off without an API, which has the address search', async () => {
     state.api = false;
-    expect(await maps()).toEqual([OWN, true]);
+    expect(await maps()).toEqual([null, false]);
     expect(state.options).toEqual([]);
   });
 

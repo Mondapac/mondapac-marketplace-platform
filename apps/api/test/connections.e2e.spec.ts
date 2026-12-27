@@ -25,6 +25,7 @@ import { CONNECTION_STORE } from '../src/platform/connections/connection-store';
 import { CONNECTIONS, type Connections } from '../src/platform/connections/connections';
 import { ABN_LOOKUP_CONNECTION } from '../src/platform/connections/services/abn-lookup';
 import { MAPBOX_MAPS_CONNECTION } from '../src/platform/connections/services/mapbox-maps';
+import { MAPBOX_SEARCH_CONNECTION } from '../src/platform/connections/services/mapbox-search';
 import { MarketRegistry } from '../src/platform/market-config/market-registry';
 import { PLATFORM_TENANT_ID } from '../src/platform/market-context/tenant';
 import { UNIT_OF_WORK, type UnitOfWork } from '../src/platform/unit-of-work/unit-of-work';
@@ -126,6 +127,7 @@ describe.each(TEST_MARKETS)('connections over HTTP in market %s', (code) => {
             new ConnectionCatalogue([
               { ...ABN_LOOKUP_CONNECTION, usedIn: () => true },
               MAPBOX_MAPS_CONNECTION,
+              MAPBOX_SEARCH_CONNECTION,
             ]),
           )
           .overrideProvider(CONNECTION_FETCH)
@@ -257,6 +259,7 @@ describe.each(TEST_MARKETS)('connections over HTTP in market %s', (code) => {
           restorableUntil: START.add({ hours: 24 }).toString(),
         },
         { service: 'mapbox-maps', source: 'none' },
+        { service: 'mapbox-search', source: 'none' },
       ],
     });
     // A test of the key in use, a refused key, and a service that is down.
@@ -344,7 +347,7 @@ describe.each(TEST_MARKETS)('connections over HTTP in market %s', (code) => {
       expect([forPanel.status, forPanel.headers['cache-control']]).toEqual([200, 'no-store']);
       return [forSite.body, forPanel.body] as unknown[];
     };
-    const none = { token: null, style: null };
+    const none = { token: null, style: null, searchCountry: null };
     const noStyles = { token: null, lightStyle: null, darkStyle: null };
     const drawn = app.get(MarketRegistry).get(marketOf().marketId).sellerMap?.mapboxEnabled;
     // Nothing was ever saved: each uses what its own server holds.
@@ -368,7 +371,10 @@ describe.each(TEST_MARKETS)('connections over HTTP in market %s', (code) => {
     prove(session, draft.subject);
     expect((await call('post', `/drafts/${draft.id}/apply`, headers)).status).toBe(200);
     expect(await maps()).toEqual([
-      { state: 'panel', token: site, style: 'mapbox://styles/mapbox/streets-v12' },
+      {
+        ...{ state: 'panel', token: site, searchCountry: null },
+        style: 'mapbox://styles/mapbox/streets-v12',
+      },
       drawn
         ? {
             ...{ state: 'panel', token: panel },
@@ -389,6 +395,49 @@ describe.each(TEST_MARKETS)('connections over HTTP in market %s', (code) => {
     ]);
     const written = inspect([logLines, fakes.audits, fakes.events], { depth: 20 });
     expect([written.includes(site), written.includes(panel)]).toEqual([false, false]);
+  });
+
+  it('keeps the token of the address search to itself, and apart from the tokens of the maps', async () => {
+    const { headers, session } = sessionOf(ADMIN, 5);
+    const save = async (service: string, values: object) => {
+      const drafted = await call('post', `/${service}/drafts`, headers, {
+        ...{ values, expectedVersion: 0 },
+      });
+      if (drafted.status !== 201) return drafted.body as object;
+      const draft = drafted.body as { id: string; subject: string };
+      prove(session, draft.subject);
+      return (await call('post', `/drafts/${draft.id}/apply`, headers)).status;
+    };
+    const country = async () => {
+      const answer = await request(app.getHttpServer())
+        .get('/shipping/map-key')
+        .set({ 'x-market-id': code });
+      answers.push([answer.status, answer.headers, answer.text]);
+      return (answer.body as { searchCountry: string | null }).searchCountry;
+    };
+    const [map, token] = [`pk.map-${'m'.repeat(30)}`, `pk.search-${'k'.repeat(30)}`];
+    const used = (field: string) => ({
+      statusCode: 400,
+      code: 'validation.failed',
+      details: { fields: [{ path: `values.${field}`, code: 'used-elsewhere' }] },
+    });
+    const maps = { 'site-token': map, 'panel-token': map };
+
+    expect(await country()).toBeNull();
+    expect(await save('mapbox-search', { token })).toBe(200);
+    // Every browser gets a map's token: neither may be the other.
+    expect(await save('mapbox-maps', { ...maps, 'panel-token': token })).toEqual(
+      used('panel-token'),
+    );
+    expect(await save('mapbox-maps', maps)).toBe(200);
+    const again = { values: { token: map }, expectedVersion: 1 };
+    expect((await call('post', '/mapbox-search/drafts', headers, again)).body).toEqual(
+      used('token'),
+    );
+    const own = app.get(MarketRegistry).get(marketOf().marketId).customers?.address?.countryCode;
+    expect(await country()).toBe(own?.toLowerCase() ?? null);
+    const said = inspect([answers, logLines, fakes.audits, fakes.events], { depth: 20 });
+    expect(said).not.toContain(token);
   });
 
   it('asks for a session, the CSRF token and the protected permission', async () => {

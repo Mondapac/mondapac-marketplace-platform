@@ -52,7 +52,7 @@ export const BlockedWordsChanged = defineEvent({
 });
 
 /** The outside services of the Connections page (ADR-0080); connections.spec checks the catalogue. */
-export const CONNECTION_SERVICE_CODES = ['abn-lookup', 'mapbox-maps'] as const;
+export const CONNECTION_SERVICE_CODES = ['abn-lookup', 'mapbox-maps', 'mapbox-search'] as const;
 export type ConnectionServiceCode = (typeof CONNECTION_SERVICE_CODES)[number];
 export const CONNECTION_CHANGE_ACTIONS = [
   'saved',

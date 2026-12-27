@@ -25,6 +25,15 @@ export class BuyerMapKeyBody {
 
   @ApiProperty({ type: String, nullable: true, example: 'mapbox://styles/mapbox/streets-v12' })
   style!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: 'au',
+    description:
+      'The country the address search looks in (`shipping/address-search`); null when there is no search.',
+  })
+  searchCountry!: string | null;
 }
 
 /**
@@ -43,14 +52,17 @@ export class BuyerMapKeyController {
 
   @Get()
   @Header('Cache-Control', 'no-store')
-  @ApiOperation({ summary: 'The public map token and style of the buyer site' })
+  @ApiOperation({
+    summary:
+      'The public map token and style of the buyer site, and whether addresses can be searched',
+  })
   @ApiOkResponse({ type: BuyerMapKeyBody })
   async read(@Call() context: CallContext): Promise<BuyerMapKeyBody> {
     const result = await this.view.execute(context, {});
     if (!result.ok) throw refusal(result.error, context, this.#logger);
-    const key = result.value;
-    return key.state === 'panel'
-      ? { state: key.state, token: key.token, style: key.style }
-      : { state: key.state, token: null, style: null };
+    const { map, searchCountry } = result.value;
+    return map.state === 'panel'
+      ? { state: map.state, token: map.token, style: map.style, searchCountry }
+      : { state: map.state, token: null, style: null, searchCountry };
   }
 }

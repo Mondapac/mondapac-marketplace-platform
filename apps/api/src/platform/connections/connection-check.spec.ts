@@ -8,6 +8,7 @@ import {
 import type { ConnectionService } from './connection-service';
 import { ABN_LOOKUP_CONNECTION } from './services/abn-lookup';
 import { MAPBOX_MAPS_CONNECTION } from './services/mapbox-maps';
+import { MAPBOX_SEARCH_CONNECTION } from './services/mapbox-search';
 
 // The test of a connection against written answers (Connections PR 2). Nothing here reaches a network.
 
@@ -101,6 +102,18 @@ describe('ConnectionTester', () => {
     ])('is %s for %s and %s', async (outcome, site, panel) => {
       expect((await testTokens({ 'pk.site': site, 'pk.panel': panel }))[0]).toBe(outcome);
     });
+  });
+
+  it('asks Mapbox about the one token of the address search, public or secret', async () => {
+    const asked: (string | null)[] = [];
+    const test = (code: string) =>
+      new ConnectionTester((url) => {
+        asked.push(new URL(url).searchParams.get('access_token'));
+        return Promise.resolve(Response.json({ code }));
+      }, 200).test(MAPBOX_SEARCH_CONNECTION, marketId, { token: 'sk.search' });
+    expect(await test('TokenValid')).toBe('working');
+    expect(await test('TokenExpired')).toBe('refused');
+    expect(asked).toEqual(['sk.search', 'sk.search']);
   });
 
   it('stops waiting, for the answer and for its body', async () => {

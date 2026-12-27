@@ -1,78 +1,13 @@
-// Mapbox Geocoding (v6) for the address search of the buyer site (Deliver to, the address book) and
-// of the seller panel (the setup's address step): configuration, the request URLs and the mapping
-// of an answer to `Place`. Pure functions, no `server-only` import, so tests run them directly; the
-// token is only ever used on the server (places-server.ts, the panel's address-search.ts). john
-// chose Mapbox on 20 Oct 2026 (design/storefront-prototypes/map-address-options-fa.md).
+import {
+  MAX_SUGGESTIONS,
+  type FoundPlace,
+  type GeoPoint,
+} from '../application/ports/address-search';
 
-/** A point on the map (WGS 84 degrees). */
-export interface GeoPoint {
-  readonly lat: number;
-  readonly lng: number;
-}
-
-/** An address or a suburb the address lookup knows. */
-export interface Place {
-  readonly id: string;
-  /** The street part ("12 Example Street"); empty for a suburb. */
-  readonly street: string;
-  readonly suburb: string;
-  /** The state or region as written in an address ("QLD"). */
-  readonly region: string;
-  readonly postcode: string;
-  readonly point: GeoPoint;
-}
-
-type Env = Readonly<Record<string, string | undefined>>;
-
-export interface MapboxConfig {
-  /** The search token; server-side only, never sent to the browser. */
-  readonly token: string;
-  /** Market code -> ISO 3166-1 alpha-2 country code (lower case) searched for that Market. */
-  readonly countries: ReadonlyMap<string, string>;
-}
-
-const MARKET_ID = /^[A-Z]{2}$/u;
-const COUNTRY = /^[a-z]{2}$/u;
-const TOKEN = /^[A-Za-z0-9._-]{20,400}$/u;
-
-/**
- * MAPBOX_SEARCH_TOKEN and MAPBOX_COUNTRIES (`MARKET=country` pairs, for example `AU=au`). Both
- * empty: null, and the modal keeps its sample lookup. One without the other, or anything
- * malformed, throws, so start-up fails rather than searching the wrong country.
- */
-export function parseMapboxConfig(env: Env): MapboxConfig | null {
-  const token = env['MAPBOX_SEARCH_TOKEN']?.trim() ?? '';
-  const raw = env['MAPBOX_COUNTRIES']?.trim() ?? '';
-  if (token === '' && raw === '') return null;
-  if (token === '' || raw === '') {
-    throw new Error('MAPBOX_SEARCH_TOKEN and MAPBOX_COUNTRIES must be set together');
-  }
-  if (!TOKEN.test(token)) throw new Error('MAPBOX_SEARCH_TOKEN is not a Mapbox token');
-  const countries = new Map<string, string>();
-  for (const entry of raw.split(',')) {
-    const [market, country, ...rest] = entry.split('=').map((part) => part.trim());
-    if (rest.length > 0 || !market || !country) {
-      throw new Error(`MAPBOX_COUNTRIES: '${entry.trim()}' is not MARKET=country`);
-    }
-    if (!MARKET_ID.test(market))
-      throw new Error(`MAPBOX_COUNTRIES: '${market}' is not a Market code`);
-    const lower = country.toLowerCase();
-    if (!COUNTRY.test(lower))
-      throw new Error(`MAPBOX_COUNTRIES: '${country}' is not a country code`);
-    if (countries.has(market)) throw new Error(`MAPBOX_COUNTRIES: '${market}' is listed twice`);
-    countries.set(market, lower);
-  }
-  return { token, countries };
-}
+// Mapbox Geocoding (v6), chosen by john on 20 Oct 2026: the request URLs and the mapping of an answer
+// to `FoundPlace`. Pure functions. A URL carries the token and what was typed: never log one.
 
 const BASE = 'https://api.mapbox.com/search/geocode/v6';
-
-/** Most suggestions asked for (the modal lists up to six). */
-export const MAX_SUGGESTIONS = 6;
-/** Fewest characters typed before Mapbox is asked. */
-export const MIN_QUERY = 3;
-/** Longest text passed on. */
-export const MAX_QUERY = 120;
 
 /** Most suburbs (localities) of one answer whose postcode is looked up: each is one more call. */
 export const MAX_LOCALITIES = 2;
@@ -84,8 +19,8 @@ const POSTCODE_QUERY = /^\d{3,4}$/u;
 export const isPostcodeQuery = (query: string): boolean => POSTCODE_QUERY.test(query.trim());
 
 /**
- * Forward geocoding while the buyer types: street addresses and suburbs in the Market's country,
- * ranked towards `near` (the modal's pin) when given. A query of only digits searches postcodes
+ * Forward geocoding while a buyer types: street addresses and suburbs in the Market's country,
+ * ranked towards `near` (the buyer's pin) when given. A query of only digits searches postcodes
  * instead: the address and locality types never match a bare postcode.
  */
 export function forwardUrl(token: string, country: string, query: string, near?: GeoPoint): string {
@@ -206,7 +141,7 @@ function text(value: unknown): string {
 }
 
 /**
- * One Mapbox feature as a `Place`, or null when it lacks a suburb, a postcode or a position: the
+ * One Mapbox feature as a `FoundPlace`, or null when it lacks a suburb, a postcode or a position: the
  * header label and the delivery-area check need the suburb and the postcode. A Market whose
  * addresses carry no postcode therefore gets no results: onboarding such a Market needs another
  * area key first.
@@ -215,7 +150,7 @@ export function placeOfFeature(
   feature: unknown,
   postcodeFound = '',
   suburbFound = '',
-): Place | null {
+): FoundPlace | null {
   if (typeof feature !== 'object' || feature === null) return null;
   const properties = (feature as { properties?: unknown }).properties;
   if (typeof properties !== 'object' || properties === null) return null;
@@ -295,7 +230,7 @@ export async function placesWithPostcodes(
   body: unknown,
   postcodeAt: (point: GeoPoint) => Promise<string>,
   suburbAt: (point: GeoPoint) => Promise<string> = () => Promise.resolve(''),
-): Promise<readonly Place[]> {
+): Promise<readonly FoundPlace[]> {
   const features = featuresOf(body);
   let localities = 0;
   let postcodeFeatures = 0;
@@ -322,9 +257,9 @@ export async function placesWithPostcodes(
   return [...places.filter((p) => p.street === ''), ...places.filter((p) => p.street !== '')];
 }
 
-function dedupe(found: readonly (Place | null)[]): readonly Place[] {
+function dedupe(found: readonly (FoundPlace | null)[]): readonly FoundPlace[] {
   const seen = new Set<string>();
-  const places: Place[] = [];
+  const places: FoundPlace[] = [];
   for (const place of found) {
     if (place && !seen.has(place.id)) {
       seen.add(place.id);
@@ -335,15 +270,6 @@ function dedupe(found: readonly (Place | null)[]): readonly Place[] {
 }
 
 /** The places of a Mapbox answer, in its order, without duplicates or incomplete features. */
-export function placesOf(body: unknown): readonly Place[] {
+export function placesOf(body: unknown): readonly FoundPlace[] {
   return dedupe(featuresOf(body).map((feature) => placeOfFeature(feature)));
-}
-
-/** A pin or device point, when both numbers are real coordinates. */
-export function pointOf(lat: string | null, lng: string | null): GeoPoint | null {
-  if (lat === null || lng === null || lat.trim() === '' || lng.trim() === '') return null;
-  const point = { lat: Number(lat), lng: Number(lng) };
-  if (!Number.isFinite(point.lat) || !Number.isFinite(point.lng)) return null;
-  if (Math.abs(point.lat) > 90 || Math.abs(point.lng) > 180) return null;
-  return point;
 }

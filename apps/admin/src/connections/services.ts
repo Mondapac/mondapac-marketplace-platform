@@ -22,6 +22,10 @@ export const CONNECTION_SERVICES = [
     code: 'mapbox-maps',
     providerUrl: 'https://console.mapbox.com/account/access-tokens/',
   },
+  {
+    code: 'mapbox-search',
+    providerUrl: 'https://console.mapbox.com/account/access-tokens/',
+  },
 ] as const satisfies readonly ConnectionServiceInfo[];
 
 export const connectionService = (code: string): ConnectionServiceInfo | undefined =>

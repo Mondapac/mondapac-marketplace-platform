@@ -311,6 +311,9 @@ const NO_SESSION_PATHS: ReadonlySet<string> = new Set([
   'identity/customer/email-code',
   'identity/customer/email-code/verify',
   'identity/customer/email-code/sign-up',
+  // A guest searches an address too: the relay sends no cookie with these.
+  'shipping/address-search/places',
+  'shipping/address-search/suburb',
   ...ONE_TAP_PATHS,
 ]);
 

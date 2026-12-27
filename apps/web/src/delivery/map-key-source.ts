@@ -5,6 +5,7 @@ import type { KeepRule } from '../storefront/page-read-cache.ts';
 import { mapConfig, parseMapConfig, type MapConfig } from './map-config.ts';
 
 const MAP_KEY = 'shipping/map-key';
+const COUNTRY = /^[a-z]{2}$/;
 /**
  * A failure is kept too: it means "off", and a slow API then holds up a page only once in a while. Not
  * a 429: the API counts each visitor, and one who asked too often must not turn the map off for all.
@@ -30,7 +31,7 @@ function savedMap(body: unknown): MapConfig | null {
     return parseMapConfig({
       MAPBOX_MAP_TOKEN: token,
       MAPBOX_MAP_STYLE: style,
-      // The token of the address search stays on this server, also when an admin pasted it here.
+      // A search token this server still holds never goes to a browser, also when an admin saved it here.
       MAPBOX_SEARCH_TOKEN: process.env['MAPBOX_SEARCH_TOKEN'],
     });
   } catch {
@@ -40,23 +41,44 @@ function savedMap(body: unknown): MapConfig | null {
   }
 }
 
+const read = (config: StorefrontApiConfig, incoming: Headers) =>
+  apiGetWith<unknown>(config, incoming, MAP_KEY, Date.now, {
+    share: keep,
+    timeoutMs: PROXY_READ_TIMEOUT_MS,
+  });
+
+/**
+ * The country (lower case) the API searches addresses in for this request's Market, or null: no search,
+ * no API, or no answer. It comes with the map's token, so a page asks once for both.
+ */
+export async function readSearchCountryWith(
+  config: StorefrontApiConfig | null,
+  incoming: Headers,
+): Promise<string | null> {
+  if (config === null) return null;
+  const answer = await read(config, incoming);
+  const country =
+    answer.kind === 'ok'
+      ? (answer.body as { readonly searchCountry?: unknown } | null)?.searchCountry
+      : null;
+  return typeof country === 'string' && COUNTRY.test(country) ? country : null;
+}
+
 /**
  * The Deliver to map's token and style for this request, or null for no street map: the ones an admin
- * saved on Settings > Connections (ADR-0080). Only while nothing was ever saved there, and without an
- * API, are they the site's own (MAPBOX_MAP_*). After a token was taken away, and when the API does not
+ * saved on Settings > Connections (ADR-0080). Only while nothing was ever saved there are they
+ * the site's own (MAPBOX_MAP_*). After a token was taken away, and when the API does not
  * answer, there is none. The proxy (the page's policy) and the page share one read.
  */
 export async function readMapConfigWith(
   config: StorefrontApiConfig | null,
   incoming: Headers,
 ): Promise<MapConfig | null> {
-  if (config === null) return ownMap();
-  const read = await apiGetWith<unknown>(config, incoming, MAP_KEY, Date.now, {
-    share: keep,
-    timeoutMs: PROXY_READ_TIMEOUT_MS,
-  });
-  if (read.kind !== 'ok') return null;
-  const state = (read.body as { readonly state?: unknown } | null)?.state;
+  // Without an API there is no address search, so no map either.
+  if (config === null) return null;
+  const answer = await read(config, incoming);
+  if (answer.kind !== 'ok') return null;
+  const state = (answer.body as { readonly state?: unknown } | null)?.state;
   if (state === 'server') return ownMap();
-  return state === 'panel' ? savedMap(read.body) : null;
+  return state === 'panel' ? savedMap(answer.body) : null;
 }
