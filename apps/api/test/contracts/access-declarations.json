@@ -1443,6 +1443,11 @@
     "whenSellerNotApproved": "deny"
   },
   {
+    "name": "promotions.read-order-payment-fees",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
+  {
     "name": "promotions.read-own-referral",
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"

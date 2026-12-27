@@ -44,6 +44,7 @@ import type { ReferralRecord } from '../../src/modules/promotions/domain/credit'
 import { ConfigPromotionsPolicy } from '../../src/modules/promotions/infrastructure/config-promotions-policy';
 import { CryptoBatchCodeCrypto } from '../../src/modules/promotions/infrastructure/crypto-batch-code-crypto';
 import { PrismaCreditRepository } from '../../src/modules/promotions/infrastructure/prisma-credit.repository';
+import { PrismaFreeShippingModeRepository } from '../../src/modules/promotions/infrastructure/prisma-settings.repository';
 import { PrismaMarketSettingRepository } from '../../src/modules/promotions/infrastructure/prisma-market-setting.repository';
 import { PrismaPromotionRepository } from '../../src/modules/promotions/infrastructure/prisma-promotion.repository';
 import { PrismaReferralRepository } from '../../src/modules/promotions/infrastructure/prisma-referral.repository';
@@ -54,7 +55,7 @@ import { loadMarketConfigs } from '../../src/platform/market-config/market-confi
 import { MarketRegistry } from '../../src/platform/market-config/market-registry';
 import type { UnitOfWork } from '../../src/platform/unit-of-work/unit-of-work';
 import { olderReferralPromotion } from '../support/older-referral';
-import { FakeStepUp, phase3Fakes } from '../support/promotions-fakes';
+import { FakeStepUp, phase3Fakes, policyOf } from '../support/promotions-fakes';
 import {
   TEST_CODE_PEPPER,
   TEST_MARKET_CONFIG_DIRS,
@@ -291,17 +292,16 @@ describe.each(TEST_MARKETS)('account sources in market %s (database)', (code) =>
       accountSources: registry,
       promotions: new PrismaPromotionRepository(db.service),
       settings: new PrismaMarketSettingRepository(db.service),
+      freeShipping: new PrismaFreeShippingModeRepository(db.service),
       credits: new PrismaCreditRepository(db.service),
       referrals,
       // The Market's own policy with the tax ruling taken as confirmed, so a reward is real.
-      policy: {
-        settings: (m: MarketContext) => {
-          const found = own.settings(m);
-          return found === null
-            ? null
-            : { ...found, rules: { ...found.rules, gstRulingConfirmed: true } };
-        },
-      },
+      policy: policyOf((m) => {
+        const found = own.settings(m);
+        return found === null
+          ? null
+          : { ...found, rules: { ...found.rules, gstRulingConfirmed: true } };
+      }),
       codeCrypto: new CryptoBatchCodeCrypto(TEST_CODE_PEPPER),
       stepUp: new FakeStepUp(() => clock.now()),
       audit: { record: () => Promise.resolve() },
