@@ -588,10 +588,10 @@ describe.each([['AU'], ['ZZ']] as const)('the platform balance in market %s', (c
 
   it('reaches the sellers behind a hundred that cannot be worked out', async () => {
     for (let n = 1; n <= 101; n += 1) await addSeller(n, 30_000n);
-    const { zones } = access;
+    const zones = access.zones.bind(access);
     const all = [...access.zonesBySeller.keys()];
     access.zones = (context, ids) =>
-      ids[0] === all.at(-1) ? zones.call(access, context, ids) : Promise.resolve('unavailable');
+      ids[0] === all.at(-1) ? zones(context, ids) : Promise.resolve('unavailable');
     expect(await run()).toMatchObject({ skipped: 100, instructed: 1 });
   });
 
