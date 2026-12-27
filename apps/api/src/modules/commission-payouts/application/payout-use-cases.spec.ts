@@ -16,6 +16,8 @@ import {
 } from '../../../../test/support/commission-payouts-dispute-fakes';
 import {
   FixedPayoutPolicy,
+  MARKET_CURRENCIES,
+  MemoryPayoutFunding,
   MemoryPayouts,
   NetLedger,
   ScriptedAccess,
@@ -169,6 +171,7 @@ describe.each([['AU'], ['ZZ']] as const)('payouts in market %s', (code) => {
   let access: ScriptedAccess;
   let prerequisites: ScriptedPrerequisites;
   let payments: ScriptedPayments;
+  let funding: MemoryPayoutFunding;
   let security: RecordingSecurityEvents;
   let names: FakeSellerNames;
   let labels: FakeOrderLabels;
@@ -184,7 +187,11 @@ describe.each([['AU'], ['ZZ']] as const)('payouts in market %s', (code) => {
     ledger = new NetLedger();
     access = new ScriptedAccess();
     prerequisites = new ScriptedPrerequisites();
-    payments = new ScriptedPayments();
+    payments = new ScriptedPayments(
+      (m) => MARKET_CURRENCIES[m.marketId]!,
+      () => clock.now(),
+    );
+    funding = new MemoryPayoutFunding();
     payments.instructAnswer = { kind: 'accepted', transferExecutionId: TRANSFER };
     security = new RecordingSecurityEvents();
     names = new FakeSellerNames();
@@ -195,6 +202,7 @@ describe.each([['AU'], ['ZZ']] as const)('payouts in market %s', (code) => {
       unitOfWork: new FakeUnitOfWork(),
       payouts,
       cursors: stores.cursors,
+      funding,
       ledger: ledger.asRepository(),
       anchors: stores.anchors,
       holds: stores.holds,
@@ -594,8 +602,8 @@ describe.each([['AU'], ['ZZ']] as const)('payouts in market %s', (code) => {
       }
       const summary = await run();
       expect(summary).toMatchObject({ evaluated: 120, created: 120 });
-      expect(Math.max(...limits)).toBe(100);
-      expect(limits.length).toBeGreaterThanOrEqual(2);
+      // 100 new ones each time: room is added for those already seen, which may still be due.
+      expect(limits).toEqual([100, 200, 220]);
     });
 
     it('does not read or write another Market', async () => {
@@ -1115,7 +1123,11 @@ describe.each([['AU'], ['ZZ']] as const)('payouts in market %s', (code) => {
       ledger.set(SELLER_A, PRIOR_ORDER, 7000n);
       clock.advance(Temporal.Duration.from({ minutes: 15 }));
       await run();
-      expect(only()).toMatchObject({ state: 'voided', outcomeCode: 'voided.amount-changed' });
+      // The slot is still open: the new amount waits for an admin now, not a week later.
+      expect([...payouts.rows.values()].slice(1)).toMatchObject([
+        { state: 'voided', outcomeCode: 'voided.amount-changed' },
+        { state: 'awaiting-approval', transfer: 17000n, slotAt: payout.slotAt },
+      ]);
       expect(payments.instructed).toEqual([]);
     });
 

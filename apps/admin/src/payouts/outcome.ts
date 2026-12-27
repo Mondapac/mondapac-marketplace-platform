@@ -18,6 +18,11 @@ const OUTCOMES = [
  * cannot hold a dot: `voided.hold` is `voided-hold`.
  */
 export const outcomeKeyOf = (code: string) =>
+  code === 'payments.transfer.insufficient-platform-balance'
+    ? ('balance-too-low' as const)
+    : ownKeyOf(code);
+
+const ownKeyOf = (code: string) =>
   (OUTCOMES as readonly string[]).includes(code)
     ? (code.replace('.', '-') as 'payout-unwound')
     : null;

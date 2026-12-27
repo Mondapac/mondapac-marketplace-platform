@@ -59,6 +59,21 @@ export interface TransferLookup {
   /** What payments holds under the key; null when it holds no transfer (none, a tombstone). */
   readonly amountMinor: bigint | null;
   readonly currency: string | null;
+  /** True on a `refused` one that Stripe refused because the platform's balance was too low. */
+  readonly balanceTooLow?: boolean;
+}
+
+/** A transfer payments stores, found by its own id. */
+export interface StoredTransfer {
+  /** What it was asked for under: the id of a payout. */
+  readonly instructionKey: string;
+  readonly state: TransferStateName;
+  /** Null for a tombstone, as are the amount and the currency. */
+  readonly sellerId: string | null;
+  readonly amountMinor: bigint | null;
+  readonly currency: string | null;
+  /** What Stripe has reported as taken back of it so far. */
+  readonly reversedMinor: bigint;
 }
 
 export type AbandonAnswer =
@@ -66,6 +81,16 @@ export type AbandonAnswer =
   | { readonly kind: 'still-abandoned' }
   | { readonly kind: 'already-sent'; readonly transferExecutionId: string }
   | { readonly kind: 'in-flight' };
+
+/** The platform's own money at Stripe in the Market's currency, minor units. */
+export interface PlatformBalance {
+  readonly currency: string;
+  /** What transfers can use now; below zero when the platform owes Stripe. */
+  readonly availableMinor: bigint;
+  /** What Stripe has not made available yet. */
+  readonly pendingMinor: bigint;
+  readonly readAt: Temporal.Instant;
+}
 
 export type PermitAnswer =
   | { readonly kind: 'granted' }
@@ -107,7 +132,16 @@ export interface PaymentsPayouts {
     instructionKeys: readonly string[],
   ): Promise<readonly TransferLookup[] | 'unavailable'>;
 
+  /** The stored transfer with this id; null when payments has none in this Market. */
+  transferOf(
+    context: CallContext,
+    transferExecutionId: string,
+  ): Promise<StoredTransfer | null | 'unavailable'>;
+
   abandon(context: CallContext, instructionKey: string): Promise<AbandonAnswer | 'unavailable'>;
+
+  /** The platform's balance now. `'unavailable'` means unknown, never "empty". */
+  platformBalance(context: CallContext): Promise<PlatformBalance | 'unavailable'>;
 
   /**
    * The admin of the context lets the one transfer of this key, seller and amount go above the

@@ -108,6 +108,23 @@ export interface TransferByKeyResult {
   readonly amount: Money | null;
   /** What Stripe reported as reversed; null for `none`. */
   readonly reversed: Money | null;
+  /** For `refused`: whether the platform's balance was too low, and nothing else was wrong. */
+  readonly balanceTooLow: boolean;
+}
+
+/** The platform's own money at Stripe in the Market's currency, as read at `readAt`. */
+export interface PlatformBalanceResult {
+  /** What transfers can use now; below zero when the platform owes Stripe. */
+  readonly available: Money;
+  /** What Stripe has not made available yet. */
+  readonly pending: Money;
+  readonly readAt: Temporal.Instant;
+}
+
+/** One stored transfer by its own id, with the key it was asked for under and its seller. */
+export interface TransferOfResult extends TransferByKeyResult {
+  /** Null only for a tombstone. */
+  readonly sellerId: string | null;
 }
 
 export type AbandonTransferAnswer =
@@ -173,6 +190,29 @@ export interface PaymentsFacade {
     instructionKeys: readonly string[],
   ): Promise<
     Result<readonly TransferByKeyResult[], AccessDenied | { readonly code: 'validation.failed' }>
+  >;
+
+  /**
+   * The platform's balance at Stripe in the Market's currency: one call to Stripe, nothing stored.
+   * `payments.unavailable` when it cannot be read for certain (no key, no answer, no entry for the
+   * currency): never zero. The balance is the whole Stripe account's, so Markets that share an
+   * account and a currency see the same money. Rule `system`.
+   */
+  platformBalance(
+    context: CallContext,
+  ): Promise<
+    Result<PlatformBalanceResult, AccessDenied | { readonly code: 'payments.unavailable' }>
+  >;
+
+  /**
+   * The stored transfer that `payments.transfer-changed.v1` names, for a consumer that does not
+   * hold its id; null when this Market has none. No call to Stripe. Rule `system`.
+   */
+  transferOf(
+    context: CallContext,
+    transferExecutionId: string,
+  ): Promise<
+    Result<TransferOfResult | null, AccessDenied | { readonly code: 'validation.failed' }>
   >;
 
   /**

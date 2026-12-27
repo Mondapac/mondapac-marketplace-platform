@@ -2,7 +2,9 @@ import { err, ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, MarketContext, Result } from '@mondapac/shared-kernel';
 import { PayoutPartReleased, PayoutSplitStopped } from '../domain/audit';
 import {
+  BALANCE_TOO_LOW,
   FREEING_STATES,
+  leavesSlotOpen,
   moveTo,
   openPayout,
   openSplit,
@@ -44,19 +46,22 @@ export interface PayoutToMake {
   readonly now: Temporal.Instant;
   /** Null only when nothing is transferred (settled by netting). */
   readonly limit: bigint | null;
+  /** Whether the platform's balance covers a transfer the terms let go at once. */
+  readonly covers: (transfer: bigint) => boolean;
   /** An admin decides, whatever the terms say. */
   readonly byAdmin?: boolean;
 }
 
 /**
  * Writes the payout of a plan, or its parts when it is above the limit, and answers the one that
- * goes first.
+ * goes first. Null, and nothing is written, when it would go at once and the platform's balance does
+ * not cover it: the plan waits, and is worked out again in the next run.
  */
 export async function makePayout(
   deps: PayoutDependencies,
   market: MarketContext,
   make: PayoutToMake,
-): Promise<Payout> {
+): Promise<Payout | null> {
   const { sellerId, currency, plan, terms, slotAt, now, limit } = make;
   const wanted = {
     sellerId,
@@ -73,6 +78,7 @@ export async function makePayout(
   };
   if (limit === null || plan.plan.transfer <= limit) {
     const payout = openPayout({ ...wanted, id: deps.ids.next<'Payout'>() });
+    if (payout.state === 'instructing' && !make.covers(payout.transfer)) return null;
     await deps.payouts.insert(market, payout, plan.items);
     return payout;
   }
@@ -176,6 +182,37 @@ async function answerSlot(
     now,
   );
   return ok(undefined);
+}
+
+/**
+ * After a payout ended unpaid: when its slot still waits for a payout, the seller keeps its place
+ * in the queue and is worked out again in the next run. Call it in the same unit as the write. A
+ * refusal for lack of balance is noted, so that the next runs pause.
+ */
+export async function reopenSlot(
+  deps: PayoutDependencies,
+  market: MarketContext,
+  payout: Payout,
+  now: Temporal.Instant,
+): Promise<void> {
+  if (payout.outcomeCode === BALANCE_TOO_LOW) {
+    await deps.funding.noteRefusal(market, payout.currency, now);
+  }
+  if (!leavesSlotOpen(payout)) return;
+  const cursor = await deps.cursors.find(market, payout.sellerId);
+  if (cursor === null) return;
+  await deps.cursors.save(
+    market,
+    payout.sellerId,
+    {
+      lastSlotAt: cursor.lastSlotAt,
+      nextSlotAt: payout.slotAt,
+      zone: cursor.zone,
+      blockReason: cursor.blockReason === 'awaiting-approval' ? null : cursor.blockReason,
+      evaluatedAt: now,
+    },
+    now,
+  );
 }
 
 /** What is still to go of a payout and the parts after it: their seller orders and amounts. */

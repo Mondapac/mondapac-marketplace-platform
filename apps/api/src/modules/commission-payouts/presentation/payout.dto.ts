@@ -9,11 +9,13 @@ import { PAYOUT_LIST_VIEWS, PAYOUT_ROW_ACTIONS } from '../domain/admin-payout-li
 import type { OwnHeldView } from '../application/use-cases/list-own-payout-holds.use-case';
 import type { OwnPayoutView } from '../application/use-cases/list-own-payouts.use-case';
 import type { NextPayoutView } from '../application/use-cases/view-next-payout.use-case';
+import type { PayoutFundingView } from '../application/use-cases/view-payout-funding.use-case';
 import type { PayoutDetailView } from '../application/use-cases/view-payout.use-case';
 import {
   ABOVE_LIMIT_REASONS,
   APPROVAL_REASONS,
   BLOCK_REASONS,
+  FUNDING_OUTCOMES,
   PAYOUT_STATES,
 } from '../domain/payout';
 import { OWN_PAYOUT_ROW_ACTIONS } from '../domain/own-payout-list';
@@ -184,6 +186,26 @@ class PayoutLimitsBody {
   transferAboveLimit!: boolean;
 }
 
+export class LateTransferBody {
+  @ApiProperty({ type: MoneyBody }) amount!: MoneyBody;
+  @ApiProperty({ format: 'date-time' }) postedAt!: string;
+  @ApiProperty({ type: MoneyBody, description: 'What Stripe took back of it so far.' })
+  returned!: MoneyBody;
+  @ApiProperty({
+    type: MoneyBody,
+    description:
+      'What the platform owes this seller in total because payouts kept back too much; one figure ' +
+      'for the seller, not for this transfer.',
+  })
+  sellerCredit!: MoneyBody;
+  @ApiProperty({
+    description:
+      'The payout account changed after this transfer was asked for, and the hold for that is ' +
+      'still active.',
+  })
+  accountUnderReview!: boolean;
+}
+
 export class PayoutDetailBody extends PayoutRowBody {
   @ApiProperty({ type: PayoutApprovalBody, nullable: true }) approval!: PayoutApprovalBody | null;
   @ApiProperty({ type: [PayoutItemBody] }) items!: PayoutItemBody[];
@@ -205,6 +227,14 @@ export class PayoutDetailBody extends PayoutRowBody {
   bankChangeKnown!: boolean;
   @ApiProperty({ type: [PayoutPartBody], description: 'Empty for a payout of one transfer.' })
   parts!: PayoutPartBody[];
+  @ApiProperty({
+    type: LateTransferBody,
+    nullable: true,
+    description:
+      'The transfer that reached the seller after this payout was given up as not sent. The seller ' +
+      'owes it, and the next payouts keep it back.',
+  })
+  lateTransfer!: LateTransferBody | null;
   @ApiProperty({ type: PayoutLimitsBody, nullable: true }) limits!: PayoutLimitsBody | null;
 }
 
@@ -293,6 +323,16 @@ export const payoutDetailBody = (view: PayoutDetailView): PayoutDetailBody => ({
   lastBankChangeAt: view.lastBankChangeAt === null ? null : instant(view.lastBankChangeAt),
   bankChangeKnown: view.bankChangeKnown,
   parts: view.parts.map((part) => ({ ...part, transfer: money(part.transfer) })),
+  lateTransfer:
+    view.lateTransfer === null
+      ? null
+      : {
+          amount: money(view.lateTransfer.amount),
+          postedAt: instant(view.lateTransfer.postedAt),
+          returned: money(view.lateTransfer.returned),
+          sellerCredit: money(view.lateTransfer.sellerCredit),
+          accountUnderReview: view.lateTransfer.accountUnderReview,
+        },
   limits:
     view.limits === null
       ? null
@@ -449,4 +489,53 @@ export const ownPayoutHoldsBody = (views: readonly OwnHeldView[]): OwnPayoutHold
     reason: view.reason,
     availableFrom: view.availableFrom === null ? null : instant(view.availableFrom),
   })),
+});
+
+class PayoutFundingCheckBody {
+  @ApiProperty({ format: 'date-time', description: 'When the balance was read, or tried.' })
+  checkedAt!: string;
+  @ApiProperty({ description: 'False when no run has checked for 30 minutes.' }) current!: boolean;
+  @ApiProperty({ enum: FUNDING_OUTCOMES }) outcome!: string;
+  @ApiProperty({
+    type: MoneyBody,
+    nullable: true,
+    description: 'What transfers could use. Null when it could not be read; may be below zero.',
+  })
+  available!: MoneyBody | null;
+  @ApiProperty({
+    type: MoneyBody,
+    nullable: true,
+    description: 'What Stripe had not made available yet. Null when it could not be read.',
+  })
+  pending!: MoneyBody | null;
+  @ApiProperty({ type: MoneyBody, description: 'What the run sent or wanted to send.' })
+  needed!: MoneyBody;
+  @ApiProperty({ type: MoneyBody, description: 'Of that, what waits for money.' })
+  waiting!: MoneyBody;
+  @ApiProperty() waitingCount!: number;
+}
+
+export class PayoutFundingBody {
+  @ApiProperty({
+    type: PayoutFundingCheckBody,
+    nullable: true,
+    description: 'The last check; null before the first payout run.',
+  })
+  check!: PayoutFundingCheckBody | null;
+}
+
+export const payoutFundingBody = (view: PayoutFundingView | null): PayoutFundingBody => ({
+  check:
+    view === null
+      ? null
+      : {
+          checkedAt: view.checkedAt.toString(),
+          current: view.current,
+          outcome: view.outcome,
+          available: view.available === null ? null : money(view.available),
+          pending: view.pending === null ? null : money(view.pending),
+          needed: money(view.needed),
+          waiting: money(view.waiting),
+          waitingCount: view.waitingCount,
+        },
 });

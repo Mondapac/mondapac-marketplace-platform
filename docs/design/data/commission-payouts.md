@@ -25,6 +25,7 @@ ADR-0009 patterns: **V2** (effective-dated, no overlap) for rate and terms recor
 | `payouts`, `payout_items`, `payout_state_history` | `Payout` (PD8) | Live; V4; V4 | W5 / 5 |
 | `bank_payout_observations` | `payments.payout-paid/-failed.v1` observations (`bankPayoutId`) | Live, observed | W5 / 5 |
 | `assessment_reversals` | Cumulative reversals of an assessment (D 4.8; TX-data 10.2) | V4 | W6 / 6 |
+| `payout_funding_checks` | The platform's Stripe balance as the last payout run found it (3.17) | Live, one row per Market and currency | `20261225190700` |
 | `dispute_cases`, `dispute_case_seller_orders` | `DisputeCase` and its per-sub-order attribution (11.1 L10) | Live | W6 / 6 |
 | `recovery_actions` | `RecoveryAction` (D 4.11) | Live | W6 / 6 |
 | `statement_sequences`, `payout_statements`, `payout_statement_lines` | `PayoutStatement`, `StatementSequence` (PD10) | V3 | W7 / 7 (gated) |
@@ -152,6 +153,23 @@ Unique **`journal_transactions_market_id_source_kind_source_id_kind_key`** (PD1:
 **Cost (measured, 4-entry transaction, 200 runs):** 1.39 to 1.60 ms with the deferred trigger against 1.19 to 1.26 ms without: +0.2 to 0.35 ms per posting. The trigger's two reads use the PK and the line-key index.
 
 **Indexes:** `journal_entries_market_id_seller_id_account_idx (market_id, seller_id, account) INCLUDE (side, amount_minor) WHERE seller_id IS NOT NULL` (balances by aggregation; index-only); `journal_entries_market_id_seller_id_posted_at_id_idx (market_id, seller_id, posted_at, id) WHERE seller_id IS NOT NULL` (PAY-08 transactions, keyset); `journal_entries_market_id_seller_order_id_conditional_idx (market_id, seller_order_id) INCLUDE (side, amount_minor) WHERE account = 'seller-conditional'` (PD15 conditional per sub-order; not measured).
+
+### 3.3a `payout_postings` (accounting 1.2; D 4.2, 4.11a; migration 20261225190200)
+
+The journal of payout money, as built. One row is one balanced posting; there is no header and no entry table, because only four accounts take part.
+
+| Column | Type | Rule |
+|---|---|---|
+| `market_id`, `payout_id`, `kind`, `seq` | | PK. `seq` is 1; only `late-transfer-returned` goes on (2, 3, …), without gaps |
+| `tenant_id`, `seller_id`, `currency` | | Copies of the payout; FK `(market_id, payout_id, seller_id, currency)` and the insert guard |
+| `payable_minor`, `in_transit_minor`, `receivable_minor`, `cash_minor` | `bigint` | Debit positive, credit negative; the sum is 0 (CHECK); each kind has its accounts and directions (CHECK) |
+| `transfer_execution_id` | `uuid` | payments' transfer (identifier, no FK); set exactly on `transfer-settled`, `transfer-after-abandon`, `late-transfer-returned` |
+| `posted_at` | `timestamptz` | For a state of the payout: the instant of that state |
+
+- **Who writes.** Triggers on `payouts` write the rows of its states, in the same statement (`payouts_write_posting`), so no code path moves a payout without its row. The application inserts only the two late kinds. Insert only: UPDATE, DELETE and TRUNCATE are refused for the owner too.
+- **The insert guard** compares every row with its payout (state, amounts, transfer) and locks the payout, so two returns of one transfer come one after the other. Returns never pass the transfer's amount.
+- **Not a balance.** The sum of `receivable_minor` is only what payouts and late transfers did to the seller's debt. Refunds and disputes are not posted yet, so what a seller owes is `settlementOf` (D 4.11a), never this sum.
+- **Migration.** Fills the rows of stored payouts through the same guard: 34.6 s for 500,000 payouts (measured). Payout writes wait meanwhile and may hit the API's lock timeout, so run it while no payout run is due.
 
 ### 3.4 `commission_assessments` (W2; D 2.1, 3.3, 4.3; TX-data 10.2; PD5)
 
@@ -358,6 +376,38 @@ One row per decision about a Market's commission value. Nothing here is in force
 - Read: all uncancelled versions of a Market in one query, a handful of rows. The unique index on (`market_id`, `setting`, `id`) serves it.
 - The migration back is refused while a row exists.
 
+### 3.16 Changes of the Market's commission (commission settings PR 2; migrations 20261225188910, 20261225188920)
+- `market_commission_starts`: one row for each version whose start was recorded (primary key and foreign key to 3.15 `(market_id, version_id)`; the unique index `(market_id, id)` of 3.15 is the target of that key, keep it),
+  `recorded_at`. `SELECT` and `INSERT` only. It says that the audit entry and the event were written, never what is in force.
+- `notifications.commission_change_notices` belongs to `notifications`: one row per (`market_id`, `version_id`, `moment`,
+  `seller_id`), with `attempts`, `next_try_at` and `sent_at` for its mail. No foreign key to 3.15: another module.
+- Index `ledger_entries (market_id, recorded_at DESC, id DESC)`, built `CONCURRENTLY`, for the preview (commission lines of the last
+  30 days) and the accounting lists to come. Measured on 1,000,000 synthetic rows (local, PostgreSQL 16), general-rate query:
+
+| Share of the table that is recent | With the index | Without |
+|---|---|---|
+| 4% (about 40,000 rows) | bitmap scan, 9 to 13 ms | parallel scan of the table, 57 ms |
+| 25% (125,000 commission lines) | parallel scan of the table, 67 to 80 ms | the same, 63 ms |
+
+  So it pays once the ledger is much longer than 30 days, and costs 62 MB per million rows. Measure again on real data.
+
+### 3.17 `payout_funding_checks` (accounting 1.1; migration 20261225190700)
+
+Domain: D 4.15. What the last payout run found about the platform's Stripe balance. One row per
+`(market_id, currency)`, overwritten by each run; it is a state, not a history (each alert is a security event).
+
+| Column | Rule |
+|---|---|
+| `checked_at`, `outcome` | `enough`, `short` (payouts wait) or `unreadable` |
+| `available_minor`, `pending_minor` | NULL exactly when `unreadable`: unknown is never zero. May be negative |
+| `needed_minor`, `waiting_minor`, `waiting_count` | sent plus waiting; waiting alone. Not checked against the available amount: Stripe may refuse what the balance seemed to cover |
+| `refused_at` | the last refusal for lack of balance; no run sends within an hour of it |
+| `short_alerted_at`, `unreadable_alerted_at` | when each alert was last raised; one time per kind, so one kind does not silence the other |
+
+No foreign key and no index beside the key: it is read and written by key. No DELETE or TRUNCATE, for the
+owner too. The down drops the table: the next run writes it again, and only the pause and alert times are lost. Roll
+the code back first. The older code does not know a slot that opened again: that seller is paid at the next slot.
+
 ## 4. What is never stored
 
 | Never in the `commission_payouts` schema | Instead |
@@ -375,7 +425,7 @@ One row per decision about a Market's commission value. Nothing here is in force
 
 ### 5.1 Lock order (one rule for every unit)
 
-**`payout_schedule_cursors` (the seller) → `payouts` → `settlement_items` (id order) → `commission_assessments` (id order) → `dispute_case_seller_orders` / `recovery_actions` / holds → inserts (journal, reversals, items, history, outbox).** Each root is locked by its version `updateMany` as the first statement on it (PRC-data P7). Units that touch several sellers lock their cursors in seller-id order.
+**`payout_schedule_cursors` (the seller) → `payouts` → `payout_funding_checks` → `settlement_items` (id order) → `commission_assessments` (id order) → `dispute_case_seller_orders` / `recovery_actions` / holds → inserts (journal, reversals, items, history, outbox).** Each root is locked by its version `updateMany` as the first statement on it (PRC-data P7). Units that touch several sellers lock their cursors in seller-id order.
 
 | Unit (D) | Statements, in order |
 |---|---|
@@ -389,6 +439,7 @@ One row per decision about a Market's commission value. Nothing here is in force
 | Approve (admin) | Payout version + approval columns → history |
 | Instruct result / reconcile / abandon | Payout version → items freed (`not-sent`, `failed`) → transaction (`payout-unwound`) |
 | `transfer-executed` | Payout version → items `paid` → `transfer-settled` → statement job later |
+| Late transfer (D 4.11a) | **Cursor** → payout (`FOR NO KEY UPDATE`, taken by the insert guard) → posting → hold |
 | Attribution / recovery | Cursor → attribution or action row → transaction |
 
 **The cursor replaces `serializable` (11.1 L15).** Every unit that can block a seller's money (hold placement) and the payout unit lock the same row first. Under READ COMMITTED a statement after the lock sees every committed hold: if the hold unit commits first, the payout unit's re-read sees the hold; if the payout unit locks first, the hold unit waits and then finds the payout `instructing`, the case D 3.5 already describes ("it left; the alert says so"). This is the same outcome `serializable` would give, without retries on serialization failures, and it matches D 4.7's residual window exactly (Hassan Q-S2).
@@ -399,6 +450,7 @@ One row per decision about a Market's commission value. Nothing here is in force
 |---|---|
 | Journal balanced, insert-only; no posting twice | Deferred trigger + header count + `reject_mutation` + grants; unique source key (3.3, measured) |
 | No unit or fee portion assessed twice; rate copy = the record | EXCLUDEs and uniques; rate FK (3.4, measured) |
+| Every movement of payout money has one balanced posting; one transfer leaves the platform once (settled or late) | Triggers on `payouts`, insert guard, CHECKs, partial unique (3.3a, tested) |
 | No part of an assessment reversed twice; reversals ≤ originals; counters true | EXCLUDEs, CHECKs, reversal FK, deferred trigger (3.5, measured) |
 | Rates and terms: no overlap, forward-only, bounds, never edited | EXCLUDE, CHECKs, guard, column grant (3.2, measured) |
 | `eligible_at` only earlier; hold ≥ 7 frozen | Guard trigger + anchor CHECK (3.6, measured) |
@@ -419,6 +471,7 @@ One row per decision about a Market's commission value. Nothing here is in force
 | Market record never ended; no gap in the Market series | Scope is on the parent row | Use case |
 | Payout conditions 4 to 9 (readiness, second factor, business-id, access) | Other modules' facts | Payout run (D 4.6, 4.7) |
 | Recovery ≤ unreversed transfer and ≤ receivable | payments' and the journal's figures | `command-transfer-reversal` use case |
+| A late transfer happened and how much of it was taken back | payments' facts | `transferOf` in the use case; the database holds it within the payout's amount |
 | Item amount = Σ its assessment's share − unpaid reversals | Cross-table arithmetic | Repository + property test (D 13) |
 | `seller-payable` = Σ amounts of the seller's unpaid items (`unanchored`, `maturing`; `sale` and `recall`; Ali CP-R1) | Cross-table arithmetic between the journal and `settlement_items` | The `daily-reconciliation` job (D 11): per Market and seller, the `seller-payable` balance from `journal_entries` against `SUM(amount_minor)` of unpaid items, alert on any difference; query and plan in the slice 6 PR (specified, not measured; slice 6 migration) |
 | Postings follow D 4.2's debit/credit pattern per kind | A per-kind account matrix in SQL would duplicate `PostingFactory` | `PostingFactory` tests; the database proves balance only |
@@ -441,6 +494,8 @@ One row per decision about a Market's commission value. Nothing here is in force
 | `reconcile-instructions`, approval list, worker pass | `payouts_market_id_open_idx` | — |
 | Daily reconciliation per account and day (PD15) | `journal_transactions_market_id_posted_at_idx` + the line key | — |
 | Conditional per sub-order (PD15) | `journal_entries_..._conditional_idx` | — |
+| Late transfers of one seller (each payout plan) | `payout_postings_market_id_seller_id_late_idx` (partial, `INCLUDE (currency, receivable_minor)`) | few rows |
+| One transfer leaves once (rule) | `payout_postings_market_id_transfer_execution_id_key` (partial unique) | — |
 | `retry-commission-tax` | `commission_assessments_..._awaiting_idx` | — |
 
 Index sizes at 3.1 × 10⁶ entries: heap 427 MB, balance index 118 MB, list index 172 MB, line key 208 MB.
@@ -484,7 +539,7 @@ What is left of the first two is the ledger half of the 50 chunks.
 | One seller's ledger, first page / all sums, biggest seller | 1 / 87 | none (a balance cache, 6.2) | | |
 | Active holds of the Market, newest first (the coming Held money page) | 1 / 2 | none needed | | |
 
-**For the Market-wide Ledger page (accounting 2.3): the index ships with that page.** No code reads the ledger across sellers by record time yet, and every ledger insert would pay for the index (20,000 rows: 440 to 505 ms; 126 MB). With `ledger_entries (market_id, recorded_at DESC, id DESC)` page 1 goes from 362 to 0.7 ms, page 400 from 663 to 2 ms and one month from 128 to 0.8 ms. Counting every row (113 ms) and sorting the whole ledger by amount (about 300 ms) stay slow: that page should not offer them without a date range.
+**For the Market-wide Ledger page (accounting 2.3): the index exists since migration 20261225188910.** It ships with the preview of the Market commission (section 3.16), which adds up the commission lines of the last 30 days; accounting 2.3 must not create it again. Every ledger insert pays for it (20,000 rows: 440 to 505 ms; 126 MB). With `ledger_entries (market_id, recorded_at DESC, id DESC)` page 1 goes from 362 to 0.7 ms, page 400 from 663 to 2 ms and one month from 128 to 0.8 ms. Counting every row (113 ms) and sorting the whole ledger by amount (about 300 ms) stay slow: that page should not offer them without a date range.
 
 **Fault found and fixed (PR 2591):** `PrismaPayoutRepository.position` read a seller's payout items with their payout through a relation on four columns; the limit of query parameters refused it (`P2029`) at 10,922 items of one seller (10,900 still worked). The items and the payouts are now read apart. The nets of the biggest seller take 658 / 828 ms per plan, a typical seller 2.5 ms.
 
@@ -498,12 +553,13 @@ Under platform.md 10.2: hand-written in each `migration.sql`, block `-- Grants (
 | `inbox` | `SELECT, INSERT` |
 | `commission_rate_series`, `payout_terms_series` | `SELECT, INSERT, UPDATE (version)` |
 | `commission_rate_records`, `payout_terms_records` | `SELECT, INSERT, UPDATE (valid_to, ended_at)` |
-| `journal_transactions`, `journal_entries`, `assessment_reversals`, `payout_items`, `payout_state_history`, `provider_fees`, `payout_statements`, `payout_statement_lines` | `SELECT, INSERT` |
+| `journal_transactions`, `journal_entries`, `assessment_reversals`, `payout_items`, `payout_state_history`, `provider_fees`, `payout_statements`, `payout_statement_lines`, `payout_postings` | `SELECT, INSERT` |
 | `commission_assessments` | `SELECT, INSERT, UPDATE (state, tax_rule_set_id, tax_rate, supplier_registered, legal_entity_registration_valid_from, tax_evaluated_at, commission_tax_minor, seller_share_minor, units_reversed, gross_reversed_minor, commission_reversed_minor, commission_tax_reversed_minor, seller_share_reversed_minor, version)` |
 | `settlement_items` | `SELECT, INSERT, UPDATE (amount_minor, state, anchor_at, eligible_at, hold_days_applied, terms_record_id, payout_id, version)` |
 | `payout_schedule_cursors` | `SELECT, INSERT, UPDATE (last_slot_at, next_slot_at, zone, updated_at, version)` |
 | `payouts` | `SELECT, INSERT, UPDATE (state, approved_by_account_id, approved_at, approved_transfer_minor, transfer_execution_id, outcome_code, state_changed_at, version)` |
 | `payout_holds` | `SELECT, INSERT, UPDATE (state, released_at, release_actor_kind, released_by_account_id, release_reason_code, outcome, release_due_at)` |
+| `payout_funding_checks` | `SELECT, INSERT, UPDATE` (every column but `market_id`, `currency`, `tenant_id`) |
 | `dispute_cases`, `dispute_case_seller_orders`, `recovery_actions`, `bank_payout_observations` | `SELECT, INSERT, UPDATE (<state and written-once columns>)` (exact lists in the slice PR, equal to the guard's mutable list) |
 | `statement_sequences` | `SELECT, INSERT, UPDATE (last_number)` |
 

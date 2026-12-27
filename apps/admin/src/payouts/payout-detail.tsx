@@ -18,6 +18,7 @@ import { shortInstantInZone } from '../shared/format.ts';
 import { shortId } from '../shared/short-id.ts';
 import { formatMinor } from '../wallet/money.ts';
 import { ApproveDialog } from './approve-dialog.tsx';
+import { LateTransferNotice } from './late-transfer-notice.tsx';
 import { outcomeKeyOf } from './outcome.ts';
 import { PayoutParts } from './payout-parts.tsx';
 import { StateBadge } from './state-badge.tsx';
@@ -91,9 +92,11 @@ export function PayoutDetailView({
   const outcome =
     detail.outcomeCode === null
       ? null
-      : outcomeKey === null
-        ? t('outcome.refused', { code: detail.outcomeCode })
-        : t(`outcome.${outcomeKey}`);
+      : detail.lateTransfer !== null
+        ? t('late.outcome')
+        : outcomeKey === null
+          ? t('outcome.refused', { code: detail.outcomeCode })
+          : t(`outcome.${outcomeKey}`);
   const { split } = detail;
   const aboveLimitReason = ABOVE_LIMIT_REASONS.find(
     (code) =>
@@ -190,6 +193,9 @@ export function PayoutDetailView({
       {limits?.overDailyAlertLevel === true && waiting ? (
         <Banner tone="attention">{t('approve.over-level')}</Banner>
       ) : null}
+      {detail.lateTransfer === null ? null : (
+        <LateTransferNotice late={detail.lateTransfer} zone={zone} />
+      )}
       <Card title={t('summary.title')}>
         <DataList missing="-" rows={summary} />
         {waiting && canApprove ? (

@@ -282,8 +282,25 @@ export const PayoutAlert = defineSecurityEvent({
       'part-waiting',
       'run-failed',
       'reconcile-failed',
+      // A transfer arrived after its payout was given up as not sent (accounting 1.2).
+      'transfer-after-abandon',
+      // Payouts kept back more than the seller owes: the platform owes the seller money.
+      'seller-owed',
     ] as const),
   },
+});
+
+/**
+ * Payouts that are ready wait for the platform's own money at Stripe (accounting 1.1): the balance
+ * does not cover them, or it could not be read and nothing is sent. About the platform and no one
+ * seller; the amounts are on the admin's Payouts page.
+ */
+export const PayoutFundingAlert = defineSecurityEvent({
+  type: 'commission-payouts.payout.funding-alert',
+  severity: 's2',
+  targetType: null,
+  ip: false,
+  payload: { reason: eventField.enumOf(['balance-short', 'balance-unreadable'] as const) },
 });
 
 /**
@@ -343,6 +360,7 @@ export const RECORDED_SECURITY_EVENTS: ReadonlyMap<string, SecurityEventDefiniti
       LiveCheckFailed,
       DisputeOrderMismatch,
       PayoutAlert,
+      PayoutFundingAlert,
       CarrierWebhookSignatureFailed,
       AdminBulkPiiReveal,
     ] as readonly SecurityEventDefinition[]
@@ -400,6 +418,9 @@ export const AUDITED_SECURITY_ACTIONS: ReadonlyMap<string, SecuritySeverity> = n
   ['payments.payout-schedule.resumed', 's2'],
   ['payments.payout-pause.failed', 's2'],
   ['payments.transfer-permit.granted', 's2'],
+  ['commission-payouts.market-commission.schedule', 's2'],
+  ['commission-payouts.market-commission.cancel', 's2'],
+  ['commission-payouts.market-commission.start', 's2'],
   ['commission-payouts.commission-rate.set', 's3'],
   ['commission-payouts.commission-rate.clear', 's3'],
   ['ordering.refund.requested', 's3'],

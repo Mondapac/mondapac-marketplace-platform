@@ -105,21 +105,26 @@ export class PrismaPayoutCursorRepository implements PayoutCursorRepository {
     staleBefore: Temporal.Instant,
     limit: number,
   ) {
-    const rows = await this.prisma.tx(market).commissionPayoutsPayoutScheduleCursor.findMany({
-      where: {
-        marketId: market.marketId,
-        OR: [
-          { nextSlotAt: { lte: toDate(now) } },
-          {
-            nextSlotAt: null,
-            OR: [{ evaluatedAt: null }, { evaluatedAt: { lt: toDate(staleBefore) } }],
-          },
-        ],
-      },
-      orderBy: [{ nextSlotAt: { sort: 'asc', nulls: 'first' } }, { sellerId: 'asc' }],
+    const cursors = this.prisma.tx(market).commissionPayoutsPayoutScheduleCursor;
+    const reached = await cursors.findMany({
+      where: { marketId: market.marketId, nextSlotAt: { lte: toDate(now) } },
+      orderBy: [{ nextSlotAt: 'asc' }, { sellerId: 'asc' }],
       take: limit,
     });
-    return rows.map(toCursor);
+    const room = limit - reached.length;
+    const unknown =
+      room === 0
+        ? []
+        : await cursors.findMany({
+            where: {
+              marketId: market.marketId,
+              nextSlotAt: null,
+              OR: [{ evaluatedAt: null }, { evaluatedAt: { lt: toDate(staleBefore) } }],
+            },
+            orderBy: { sellerId: 'asc' },
+            take: room,
+          });
+    return [...reached, ...unknown].map(toCursor);
   }
 
   async invalidate(market: MarketContext, sellerId: Id<'Seller'>, now: Temporal.Instant) {
