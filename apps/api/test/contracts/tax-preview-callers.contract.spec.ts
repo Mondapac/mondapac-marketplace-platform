@@ -48,6 +48,46 @@ describe('who may call the tax facade (tax design 5.2, H1 condition b; ADR-0073)
   });
 });
 
+describe('who may ask which adviser topics are open (ADR-0073 decision 4)', () => {
+  const reads = (pattern: RegExp) =>
+    naming(pattern).filter((file) => !file.startsWith('modules/tax/'));
+
+  it('is one provider file and one adapter for each reader', () => {
+    expect(reads(/ADVISER_TOPICS_FACADE/)).toEqual([
+      'modules/commission-payouts/infrastructure/commission-payouts-providers.ts',
+      'modules/loyalty/infrastructure/loyalty-providers.ts',
+      'modules/marketing/infrastructure/marketing-providers.ts',
+      'modules/memberships/infrastructure/memberships-providers.ts',
+      'modules/promotions/infrastructure/promotions-providers.ts',
+      'modules/sellers/seller-tax-topics.module.ts',
+    ]);
+  });
+
+  it('is the only lock: the old flag of the Market settings is gone', () => {
+    expect(naming(/gstRulingConfirmed/)).toEqual([]);
+  });
+});
+
+describe("who may read Mondapac's own tax status (ADR-0073 decision 6)", () => {
+  const outside = (pattern: RegExp) =>
+    naming(pattern).filter((file) => !file.startsWith('modules/tax/'));
+
+  it('is the payout run only; checkout reads it in the tax answer', () => {
+    expect(outside(/OWN_TAX_STATUS_FACADE/)).toEqual([
+      'modules/commission-payouts/infrastructure/commission-payouts-providers.ts',
+    ]);
+    expect(outside(/\.ownTaxStatus\(/)).toEqual([
+      'modules/commission-payouts/infrastructure/own-tax-status-prerequisite.ts',
+    ]);
+  });
+
+  it('asks one module of ordering for the number of placed orders', () => {
+    expect(outside(/\bTAX_PLACED_ORDERS\b/)).toEqual([
+      'modules/ordering/placed-orders-binding.module.ts',
+    ]);
+  });
+});
+
 describe('the general commission rate for admin screens (ADR-0077)', () => {
   it('is asked by these files only, outside commission-payouts', () => {
     const outside = naming(/COMMISSION_PAYOUTS_GENERAL_RATE_FACADE/).filter(

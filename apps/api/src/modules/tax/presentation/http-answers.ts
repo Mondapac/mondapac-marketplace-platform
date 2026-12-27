@@ -17,9 +17,25 @@ export const TAX_STATUS: Readonly<Record<string, number>> = Object.freeze({
   'tax.rate-version-too-many-drafts': 409,
   'tax.second-admin-required': 409,
   'tax.second-admin-waiting': 409,
+  'tax.second-admin-no-step': 409,
   'second-factor.required': 403,
   'second-factor.enrolment-required': 403,
   'tax.unavailable': 503,
+  'tax.adviser-answer-not-found': 404,
+  'tax.adviser-letter-not-found': 404,
+  'tax.adviser-answer-state': 409,
+  'tax.adviser-answer-prepared': 409,
+  'tax.own-registration-not-found': 404,
+  'tax.own-registration-state': 409,
+  'tax.own-registration-prepared': 409,
+  'file.unsupported-type': 415,
+  'file.too-large': 413,
+  'file.too-many-pixels': 422,
+  'file.unreadable': 422,
+  'file.password-protected': 422,
+  'file.infected': 422,
+  'file.busy': 503,
+  'file.scan-unavailable': 503,
 });
 
 export function fail(status: number, code: string, details?: object): HttpException {
@@ -70,4 +86,22 @@ export function refusal(
   if (error.actionKey !== undefined)
     return fail(status, error.code, { actionKey: error.actionKey });
   return fail(status, error.code);
+}
+
+/** The JSON of a body the app keeps as raw bytes (an upload's route); undefined when it is none. */
+export function jsonOf(body: unknown): unknown {
+  if (!Buffer.isBuffer(body)) return body;
+  try {
+    return JSON.parse(body.toString('utf8')) as unknown;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Base64 text to bytes; null when it is not exactly that. */
+export function bytesOf(file: unknown): Buffer | null {
+  // No pattern over the whole text: a match over megabytes can run out of the engine's stack.
+  if (typeof file !== 'string' || file.length === 0) return null;
+  const bytes = Buffer.from(file, 'base64');
+  return bytes.toString('base64') === file ? bytes : null;
 }

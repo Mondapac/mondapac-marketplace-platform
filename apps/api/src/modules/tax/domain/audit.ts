@@ -1,4 +1,6 @@
 import { auditField, defineAuditAction } from '@mondapac/shared-kernel';
+import { ADVISER_TOPICS } from './adviser-topic';
+import { ADVISER_VERDICTS } from './adviser-answer';
 import { MAX_CATEGORY_RATES } from './rate-version';
 
 // The audited actions of the tax rates, registered at boot with
@@ -89,6 +91,137 @@ export const TaxRateVersionCancelled = defineAuditAction({
   },
 });
 
+/** The audit target types of the tax adviser's answers and of their letters. */
+export const TAX_ADVISER_ANSWER_TARGET = 'tax.adviser-answer';
+export const TAX_ADVISER_LETTER_TARGET = 'tax.adviser-letter';
+
+/** Never the adviser's name or number, the text of the answer or of a reason. */
+const ANSWER = {
+  topic: auditField.enumOf(ADVISER_TOPICS),
+  verdict: auditField.enumOf(ADVISER_VERDICTS),
+  letterId: auditField.optional(auditField.id()),
+  version: auditField.integer(),
+};
+/** The topic around the change: whether it is open, and by which answer. */
+const TOPIC = {
+  topicOpen: auditField.boolean(),
+  inForceAnswerId: auditField.optional(auditField.id()),
+};
+const LETTER = {
+  fileType: auditField.enumOf(['pdf', 'jpeg'] as const),
+  byteSize: auditField.integer(),
+};
+
+/** An admin prepared an answer of the tax adviser. No topic changes by it. */
+export const TaxAdviserAnswerCreated = defineAuditAction({
+  action: 'tax.adviser-answer.create',
+  targetType: TAX_ADVISER_ANSWER_TARGET,
+  actors: ['authenticated'],
+  after: ANSWER,
+});
+
+/** An admin discarded a prepared answer. */
+export const TaxAdviserAnswerDiscarded = defineAuditAction({
+  action: 'tax.adviser-answer.discard',
+  targetType: TAX_ADVISER_ANSWER_TARGET,
+  actors: ['authenticated'],
+  before: ANSWER,
+});
+
+/** An admin recorded a prepared answer: the topic opens, stays open or closes by its verdict. */
+export const TaxAdviserAnswerRecorded = defineAuditAction({
+  action: 'tax.adviser-answer.record',
+  targetType: TAX_ADVISER_ANSWER_TARGET,
+  actors: ['authenticated'],
+  before: TOPIC,
+  after: { ...ANSWER, ...TOPIC, ...APPROVED },
+});
+
+/** An admin withdrew a recorded answer: the topic closes. */
+export const TaxAdviserAnswerWithdrawn = defineAuditAction({
+  action: 'tax.adviser-answer.withdraw',
+  targetType: TAX_ADVISER_ANSWER_TARGET,
+  actors: ['authenticated'],
+  before: { ...ANSWER, ...TOPIC },
+  after: { version: auditField.integer(), ...TOPIC, ...APPROVED },
+});
+
+/** An admin uploaded a letter of the adviser; an answer may name it. */
+export const TaxAdviserLetterUploaded = defineAuditAction({
+  action: 'tax.adviser-letter.upload',
+  targetType: TAX_ADVISER_LETTER_TARGET,
+  actors: ['authenticated'],
+  after: LETTER,
+});
+
+/** An admin downloaded a letter; written before the bytes are sent. */
+export const TaxAdviserLetterDownloaded = defineAuditAction({
+  action: 'tax.adviser-letter.download',
+  targetType: TAX_ADVISER_LETTER_TARGET,
+  actors: ['authenticated'],
+  after: LETTER,
+});
+
+/** The audit target type of a period of Mondapac's own registration. */
+export const TAX_OWN_REGISTRATION_TARGET = 'tax.own-registration';
+
+const OWN_PERIOD = {
+  registered: auditField.boolean(),
+  startsAt: auditField.instant(),
+  /** The period it corrects. */
+  replacesId: auditField.optional(auditField.id()),
+  ordersAffected: auditField.integer(),
+  version: auditField.integer(),
+};
+/** Mondapac's status at that moment, and the period that says so. */
+const OWN_STATUS = {
+  ownStatus: auditField.enumOf(['unknown', 'registered', 'not-registered'] as const),
+  inForcePeriodId: auditField.optional(auditField.id()),
+};
+
+/** An admin prepared a period of Mondapac's own registration. The status does not change by it. */
+export const TaxOwnRegistrationCreated = defineAuditAction({
+  action: 'tax.own-registration.create',
+  targetType: TAX_OWN_REGISTRATION_TARGET,
+  actors: ['authenticated'],
+  after: OWN_PERIOD,
+});
+
+/** An admin discarded a prepared period. */
+export const TaxOwnRegistrationDiscarded = defineAuditAction({
+  action: 'tax.own-registration.discard',
+  targetType: TAX_OWN_REGISTRATION_TARGET,
+  actors: ['authenticated'],
+  before: OWN_PERIOD,
+});
+
+/** An admin recorded a prepared period: new orders take the status from its start on. */
+export const TaxOwnRegistrationRecorded = defineAuditAction({
+  action: 'tax.own-registration.record',
+  targetType: TAX_OWN_REGISTRATION_TARGET,
+  actors: ['authenticated'],
+  before: {
+    ...OWN_STATUS,
+    replacedRegistered: auditField.optional(auditField.boolean()),
+    replacedStartsAt: auditField.optional(auditField.instant()),
+  },
+  after: { ...OWN_PERIOD, ...OWN_STATUS, ...APPROVED },
+});
+
+/** An admin withdrew the last recorded period: the one before it holds again. */
+export const TaxOwnRegistrationWithdrawn = defineAuditAction({
+  action: 'tax.own-registration.withdraw',
+  targetType: TAX_OWN_REGISTRATION_TARGET,
+  actors: ['authenticated'],
+  before: { ...OWN_PERIOD, ...OWN_STATUS },
+  after: {
+    version: auditField.integer(),
+    ordersAffected: auditField.integer(),
+    ...OWN_STATUS,
+    ...APPROVED,
+  },
+});
+
 // The tax strategies of the release before (until December 2026). Nothing records these any more; the
 // definitions stay so that the rows written then can still be read.
 
@@ -144,6 +277,16 @@ export const TAX_AUDIT_ACTIONS = [
   TaxRateVersionDiscarded,
   TaxRateVersionScheduled,
   TaxRateVersionCancelled,
+  TaxAdviserAnswerCreated,
+  TaxAdviserAnswerDiscarded,
+  TaxAdviserAnswerRecorded,
+  TaxAdviserAnswerWithdrawn,
+  TaxAdviserLetterUploaded,
+  TaxAdviserLetterDownloaded,
+  TaxOwnRegistrationCreated,
+  TaxOwnRegistrationDiscarded,
+  TaxOwnRegistrationRecorded,
+  TaxOwnRegistrationWithdrawn,
   TaxStrategyCreated,
   TaxStrategyUpdated,
   TaxStrategyDeleted,

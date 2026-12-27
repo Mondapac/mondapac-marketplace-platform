@@ -44,8 +44,22 @@ import {
 import { ADMIN_CREDIT_REPOSITORY } from './application/ports/admin-credit.repository';
 import { CREDIT_PEOPLE } from './application/ports/credit-people';
 import { MARKET_SETTING_REPOSITORY } from './application/ports/market-setting.repository';
-import { WALLET_POLICY } from './application/ports/wallet-policy';
+import { WALLET_LIMITS_READER, WALLET_POLICY } from './application/ports/wallet-policy';
+import { WALLET_ADMINS, type WalletAdmins } from './application/ports/wallet-admins';
+import {
+  WALLET_LIMIT_REPOSITORY,
+  type WalletLimitRepository,
+} from './application/ports/wallet-limit.repository';
+import { walletLimitDependencies } from './application/wallet-limits-flow';
+import { AdminWalletLimitsController } from './presentation/wallet-limits.controller';
+import { announceWalletLimitsJob } from './presentation/jobs/announce-wallet-limits.job';
 import { WALLET_REPOSITORY } from './application/ports/wallet.repository';
+import { AnnounceWalletLimits } from './application/use-cases/announce-wallet-limits.use-case';
+import { ApproveWalletLimit } from './application/use-cases/approve-wallet-limit.use-case';
+import { CancelWalletLimit } from './application/use-cases/cancel-wallet-limit.use-case';
+import { ChangeWalletLimit } from './application/use-cases/change-wallet-limit.use-case';
+import { ViewWalletLimitHistory } from './application/use-cases/view-wallet-limit-history.use-case';
+import { ViewWalletLimits } from './application/use-cases/view-wallet-limits.use-case';
 import { ApproveAdminCredit } from './application/use-cases/approve-admin-credit.use-case';
 import { AdminCreditsByIdQuery } from './application/use-cases/admin-credits-by-id.use-case';
 import { PointsCreditsByIdQuery } from './application/use-cases/points-credits-by-id.use-case';
@@ -66,6 +80,7 @@ import { HoldOwnCredit } from './application/use-cases/hold-own-credit.use-case'
 import { OwnCreditMovements } from './application/use-cases/own-credit-movements.use-case';
 import { PointsCreditCostQuery } from './application/use-cases/points-credit-cost.use-case';
 import { OwnPromoCreditSpent } from './application/use-cases/own-promo-credit-spent.use-case';
+import { OwnSpendConfirmLimit } from './application/use-cases/own-spend-confirm-limit.use-case';
 import { OwnSpendableCredit } from './application/use-cases/own-spendable-credit.use-case';
 import { ReleaseOwnCredit } from './application/use-cases/release-own-credit.use-case';
 import { OwnBalanceOf } from './application/use-cases/own-balance-of.use-case';
@@ -116,6 +131,7 @@ const PORTS: readonly [keyof AdminCreditDependencies, InjectionToken][] = [
   ['wallet', WALLET_REPOSITORY],
   ['settings', MARKET_SETTING_REPOSITORY],
   ['policy', WALLET_POLICY],
+  ['limits', WALLET_LIMITS_READER],
   ['audit', AUDIT_WRITER],
   ['ids', ID_GENERATOR],
   ['clock', CLOCK],
@@ -196,7 +212,12 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
  */
 @Module({
   imports: [IdentityModule, ListsModule],
-  controllers: [AdminWalletController, AdminWalletCreditController, CustomerWalletController],
+  controllers: [
+    AdminWalletController,
+    AdminWalletCreditController,
+    AdminWalletLimitsController,
+    CustomerWalletController,
+  ],
   providers: [
     PersistenceModule.auditWriterFor('wallet'),
     PersistenceModule.auditTrailReaderFor('wallet'),
@@ -230,6 +251,7 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
       HoldOwnCredit,
       ReleaseOwnCredit,
       OwnSpendableCredit,
+      OwnSpendConfirmLimit,
       CaptureHold,
       ReleaseHold,
       ReturnCredit,
@@ -255,6 +277,43 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
     ...[ListAdminCreditRequests, ExportAdminCreditRequests].map((type) =>
       creditListUseCaseProvider(type as CreditListUseCaseClass<unknown>),
     ),
+    // The wallet's numbers as admin settings (commission, payouts and money settings, PR 6).
+    ...[
+      ViewWalletLimits,
+      ViewWalletLimitHistory,
+      ChangeWalletLimit,
+      ApproveWalletLimit,
+      CancelWalletLimit,
+    ].map((type): FactoryProvider => ({
+      provide: type,
+      inject: [
+        USE_CASE_GATE,
+        WALLET_LIMIT_REPOSITORY,
+        WALLET_ADMINS,
+        ...PORTS.map(([, token]) => token),
+      ],
+      useFactory: (
+        gate: UseCaseGate,
+        repository: WalletLimitRepository,
+        admins: WalletAdmins,
+        ...values: unknown[]
+      ) =>
+        new type(
+          gate,
+          walletLimitDependencies({
+            ...dependenciesOf(values),
+            repository,
+            namesOf: (context, ids) => admins.namesOf(context, ids),
+            settledAdmins: (context) => admins.settled(context),
+          }),
+        ),
+    })),
+    {
+      provide: AnnounceWalletLimits,
+      inject: [USE_CASE_GATE, WALLET_LIMIT_REPOSITORY, ...PORTS.map(([, token]) => token)],
+      useFactory: (gate: UseCaseGate, repository: WalletLimitRepository, ...values: unknown[]) =>
+        new AnnounceWalletLimits(gate, { ...dependenciesOf(values), repository }),
+    },
     {
       provide: CreditApproveProbe,
       inject: [USE_CASE_GATE],
@@ -279,6 +338,7 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
         OwnSpendableCredit,
         OwnCreditMovements,
         OwnPromoCreditSpent,
+        OwnSpendConfirmLimit,
       ],
       useFactory: (
         grant: GrantCredit,
@@ -297,6 +357,7 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
         ownSpendable: OwnSpendableCredit,
         movements: OwnCreditMovements,
         promoSpent: OwnPromoCreditSpent,
+        confirmLimit: OwnSpendConfirmLimit,
       ) =>
         new WalletFacadeImplementation(
           grant,
@@ -315,6 +376,7 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
           ownSpendable,
           movements,
           promoSpent,
+          confirmLimit,
         ),
     },
     // Marketing plan PR 3.9: what the Rewards page says of the buyer's own credit.
@@ -373,15 +435,17 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
     },
     registerJobsFrom(
       'wallet',
-      [ExpireWalletCredit, ExpireAdminCreditRequests, ReconcileWallet],
+      [ExpireWalletCredit, ExpireAdminCreditRequests, ReconcileWallet, AnnounceWalletLimits],
       (
         expire: ExpireWalletCredit,
         expireRequests: ExpireAdminCreditRequests,
         reconcile: ReconcileWallet,
+        announce: AnnounceWalletLimits,
       ) => [
         expireWalletCreditJob(expire),
         expireAdminCreditRequestsJob(expireRequests),
         reconcileWalletJob(reconcile),
+        announceWalletLimitsJob(announce),
       ],
     ),
     {

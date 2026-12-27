@@ -7,6 +7,7 @@ import {
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
+import { FakeTaxTopics } from '../../../../test/support/fake-tax-topics';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
 import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
@@ -49,6 +50,7 @@ describe.each(['AU', 'ZZ'])('points for an invite in market %s', (code) => {
   let points: InMemoryPoints;
   let programs: InMemoryPrograms;
   let enabled: boolean;
+  let taxConfirmed: () => Promise<boolean>;
   let read: ReadInvitePoints;
   let view: ViewInvitePoints;
   let give: GiveInvitePoints;
@@ -58,9 +60,11 @@ describe.each(['AU', 'ZZ'])('points for an invite in market %s', (code) => {
     points = new InMemoryPoints();
     programs = new InMemoryPrograms();
     enabled = true;
-    const own = new ConfigLoyaltyPolicy(markets);
+    taxConfirmed = () => Promise.resolve(true);
+    const own = new ConfigLoyaltyPolicy(markets, new FakeTaxTopics());
     const policy = {
-      program: () => ({ ...own.program(market)!, enabled, taxConfirmed: true }),
+      program: () => ({ ...own.program(market)!, enabled }),
+      taxConfirmed: () => taxConfirmed(),
     };
     const unitOfWork = new FakeUnitOfWork();
     const deps = { unitOfWork, programs, policy, clock };
@@ -108,6 +112,15 @@ describe.each(['AU', 'ZZ'])('points for an invite in market %s', (code) => {
     expect(await read.execute(system, {})).toEqual(answer);
     enabled = false;
     expect(await read.execute(system, {})).toMatchObject({ value: { open: false } });
+  });
+
+  it('is closed without the tax answer, and says nothing while that cannot be read', async () => {
+    publish([reward(1, 600, 500n)]);
+    named();
+    taxConfirmed = () => Promise.resolve(false);
+    expect(await read.execute(system, {})).toMatchObject({ value: { open: false } });
+    taxConfirmed = () => Promise.reject(new Error('tax.unavailable'));
+    await expect(read.execute(system, {})).rejects.toThrow('tax.unavailable');
   });
 
   it('answers buyers and visitors by one rule, and the system by the other', async () => {

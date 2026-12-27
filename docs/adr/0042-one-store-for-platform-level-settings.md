@@ -5,7 +5,8 @@ the shared settings store of ADR-0026 is built now, with List paging as its firs
 settings that already exist are not changed. Ali (cto), Mohammad (software-architect), Mojtaba
 (database-designer) and Hassan (security-tester) review the implementation PR; their review is
 not yet recorded here.
-**Superseded in part by:** ADR-0053 (2026-11-25; decision 7, AI model choice only)
+**Superseded in part by:** ADR-0053 (2026-11-25; decision 7, AI model choice only); ADR-0076
+(2026-12-26; decision 4: law and tax rules are dated versions in a table of their own in this module)
 **Amended by:** ADR-0057 (2026-12-05; decision 4: the state of a buyer language is held by the
 `languages` module, not by this store; the ADR-0026 rules still apply to it)
 **Amended by:** ADR-0045 (2026-12-13; decision 7: the agent commission and agent payout values of

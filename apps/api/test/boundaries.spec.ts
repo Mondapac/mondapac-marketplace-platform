@@ -166,6 +166,7 @@ describe('architecture boundaries (ADR-0008 decision 6)', () => {
         'no-ai-in-identity-payments-or-payouts',
         'no-circular',
         'nothing-imports-dashboard',
+        'own-tax-status-contract-is-for-its-readers',
         'persistence-internals-are-private',
         'persistence-root-is-private',
         'platform-does-not-import-modules',
@@ -184,6 +185,7 @@ describe('architecture boundaries (ADR-0008 decision 6)', () => {
         'subject-keys-only-in-infrastructure',
         'subject-keys-only-through-the-port',
         'tax-is-only-for-its-callers',
+        'tax-topics-contract-is-for-its-readers',
         'temporal-only-through-kernel',
         'use-case-gate-is-built-by-authz',
         'use-cases-are-the-only-way-in',
@@ -255,6 +257,8 @@ describe('architecture boundaries (ADR-0008 decision 6)', () => {
         'no-ai-in-identity-payments-or-payouts: src/modules/identity/application/uses-ai.ts',
         'no-circular: src/modules/alpha/domain/circular-a.ts',
         'nothing-imports-dashboard: src/modules/alpha/application/imports-dashboard.ts',
+        'own-tax-status-contract-is-for-its-readers: src/modules/alpha/application/reads-own-tax-status.ts',
+        'own-tax-status-contract-is-for-its-readers: src/modules/pricing/infrastructure/reads-own-tax-status.ts',
         'persistence-internals-are-private: src/modules/alpha/application/reaches-audit-writer.ts',
         'persistence-internals-are-private: src/modules/alpha/application/uses-prisma-service.ts',
         'persistence-internals-are-private: src/modules/alpha/application/uses-prisma-via-barrel.ts',
@@ -278,6 +282,10 @@ describe('architecture boundaries (ADR-0008 decision 6)', () => {
         'subject-keys-only-in-infrastructure: src/modules/alpha/application/uses-subject-keys.ts',
         'subject-keys-only-through-the-port: src/modules/alpha/infrastructure/reaches-key-wrapper.ts',
         'tax-is-only-for-its-callers: src/modules/alpha/application/imports-tax.ts',
+        'tax-is-only-for-its-callers: src/modules/alpha/application/reads-own-tax-status.ts',
+        'tax-is-only-for-its-callers: src/modules/alpha/application/reads-tax-topics.ts',
+        'tax-topics-contract-is-for-its-readers: src/modules/alpha/application/reads-tax-topics.ts',
+        'tax-topics-contract-is-for-its-readers: src/modules/pricing/infrastructure/reads-tax-topics.ts',
         'temporal-only-through-kernel: src/platform/uses-js-temporal-polyfill.ts',
         'temporal-only-through-kernel: src/platform/uses-temporal-polyfill.ts',
         'use-case-gate-is-built-by-authz: src/modules/alpha/application/reaches-use-case-gate.ts',
@@ -336,6 +344,7 @@ describe('architecture boundaries (ADR-0008 decision 6)', () => {
       // tax's adapter consumes sellers' tax-registration contract; pricing may import tax.
       'src/modules/tax/infrastructure/sellers-registrations.ts',
       'src/modules/pricing/infrastructure/imports-tax.ts',
+      'src/modules/commission-payouts/infrastructure/own-tax-status-prerequisite.ts',
       // identity's Authenticator alone builds authenticated actors (slice 2).
       'src/modules/identity/application/access/session-authenticator.ts',
       // A module's infrastructure reaches the database through PrismaService only.

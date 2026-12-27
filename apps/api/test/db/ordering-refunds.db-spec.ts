@@ -119,6 +119,7 @@ import {
   FakeShipping,
   FakeShipToCipher,
   FakeTax,
+  FakePlatformDiscountTax,
   FakeTaxCategories,
   FakeAttemptLimits,
   FakePickupVault,
@@ -138,6 +139,7 @@ import { PrismaAdminShipmentListReader } from '../../src/modules/ordering/infras
 
 import { migrationDatabaseUrl, orderingRefundsTestDatabaseUrl } from './test-database';
 import { FixedServiceAreaReader } from '../../src/platform/market-config/service-area-reader';
+import { FakeTaxTopics } from '../support/fake-tax-topics';
 
 const NO_SHIPMENT_FILTER: ShipmentListFilter = {
   ids: null,
@@ -313,6 +315,7 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
       commissionRewards: new FakeCommissionRewards(),
       tax: new FakeTax(),
       taxCategories: new FakeTaxCategories('taxable'),
+      platformDiscountTax: new FakePlatformDiscountTax(),
       products: new FakeOrderProducts(),
       orderSources: new FakeOrderSources(),
       promotions: new FakePromotions(),
@@ -466,6 +469,8 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
       cancelledAt: null,
       version: 1,
       taxStrategyId: null,
+      platformRegistered: null,
+      platformRegistrationPeriodId: null,
       shipToSealed: null,
       sellerOrders: parts.map((part) => part.sellerOrder),
       lines: parts.map((part) => part.line),
@@ -3945,9 +3950,9 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
         rates: new PrismaSellerRateRepository(db.service),
         ledger,
         rewards: new PrismaCommissionRewardRepository(db.service),
-        policy: new ConfigCommissionPolicy(markets),
+        policy: new ConfigCommissionPolicy(markets, new FakeTaxTopics()),
         marketCommission: new MarketCommissionReader(
-          new ConfigCommissionPolicy(markets),
+          new ConfigCommissionPolicy(markets, new FakeTaxTopics()),
           new PrismaMarketCommissionRepository(db.service),
         ),
         termsOverrides,
@@ -3988,6 +3993,7 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
           recordSellerCashback: () => Promise.reject(new Error('not used')),
           sellerOrderPayoutAnchor: () => Promise.reject(new Error('not used')),
           recordSellerCashbackReturn: () => Promise.reject(new Error('not used')),
+          recordSellerPoints: () => Promise.reject(new Error('not used')),
           sellerOrderRelease: () => Promise.reject(new Error('not used')),
           sellerOrdersLostToDisputes: () => Promise.reject(new Error('not used')),
         },

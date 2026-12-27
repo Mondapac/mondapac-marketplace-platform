@@ -43,6 +43,7 @@ import {
   FakeShipping,
   FakeShipToCipher,
   FakeTax,
+  FakePlatformDiscountTax,
   FakeTaxCategories,
   MemoryOrders,
   MemoryPickupCodes,
@@ -263,6 +264,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       commissionRewards,
       tax,
       taxCategories,
+      platformDiscountTax: new FakePlatformDiscountTax(),
       products: new FakeOrderProducts(),
       orderSources: new FakeOrderSources(),
       promotions,
@@ -5847,6 +5849,46 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         expect((await goodsLine()).only.taxAmount).toBe(227n);
       });
 
+      const rule = () => deps.platformDiscountTax as FakePlatformDiscountTax;
+
+      it("follows the Market's rule in force, and freezes it on the order", async () => {
+        itemOf(true, 0n, 800n);
+        const before = await goodsLine();
+        expect([before.only.taxAmount, before.order.platformDiscountTax]).toEqual([
+          300n,
+          'does-not-reduce',
+        ]);
+        // The rule changes: only the next order follows it.
+        rule().rule = 'reduces';
+        const placedBefore = orders.rows.get(before.order.id)!;
+        expect(placedBefore.lines.find((l) => l.offerId === OFFER_1)!.taxAmount).toBe(300n);
+        expect(placedBefore.platformDiscountTax).toBe('does-not-reduce');
+        const after = await goodsLine();
+        expect([after.only.taxAmount, after.order.platformDiscountTax]).toEqual([227n, 'reduces']);
+        // The buyer pays the same either way: the price holds the tax.
+        expect(after.part.total).toBe(before.part.total);
+        // On top of the price, the lower tax is what the buyer pays less.
+        orders.rows.clear();
+        itemOf(false, 0n, 800n);
+        tax.rateBps = 1500;
+        const onTop = await goodsLine();
+        expect([onTop.only.taxAmount, onTop.part.total]).toEqual([375n, 2500n + 375n + 500n]);
+      });
+
+      it('places no order when the rule cannot be read, and asks only when it matters', async () => {
+        rule().fail = true;
+        itemOf(true, 0n, 800n);
+        expect(await start()).toEqual(err({ code: 'ordering.check-unavailable' }));
+        expect(orders.rows.size).toBe(0);
+        expect(inventory.reserved).toEqual([]);
+        // A discount the seller pays needs no rule, and leaves none on the order.
+        rule().calls = 0;
+        itemOf(true, 800n, 0n);
+        const { order } = await goodsLine();
+        expect(rule().calls).toBe(0);
+        expect(order.platformDiscountTax).toBeUndefined();
+      });
+
       it('taxes goods at 0 at 0, and a code paid by the platform like any other discount', async () => {
         itemOf(true, 0n, 800n);
         promotions.codes.add('POINTS-8');
@@ -6695,6 +6737,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         ['a period disappears', () => tax.registered.delete(SELLER_A)],
         ['the rate of the delivery moves', () => (tax.deliveryRateBps = 700)],
         ['another strategy with the same rates starts', () => (tax.strategyId = id(0x7c))],
+        ['Mondapac registers', () => (tax.own = { registered: true, periodId: id(0x7d) })],
       ])('opens no order when %s between the two tax calls', async (_what, change) => {
         tax.registered.set(SELLER_A, NO);
         tax.afterFirstCall = change;
@@ -6704,6 +6747,27 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         expect(inventory.reserved).toEqual([]);
         expect(gateway.cardPayments).toEqual([]);
       });
+
+      it.each([[true], [false], [null]])(
+        "freezes Mondapac's own registration (%s) on the order, and the delivery keeps its rate",
+        async (registered) => {
+          const own: typeof tax.own =
+            registered === null
+              ? { registered, periodId: null }
+              : { registered, periodId: id(0x7e) };
+          tax.own = own;
+          const order = await placed();
+          expect([order.platformRegistered, order.platformRegistrationPeriodId]).toEqual([
+            registered,
+            own.periodId,
+          ]);
+          expect(order.sellerOrders.map((s) => s.shippingTaxRateBps)).toEqual([1000, 1000]);
+
+          // A later change does not touch the placed order.
+          tax.own = { registered: registered !== true, periodId: id(0x7f) };
+          expect(orders.rows.get(order.id)!.platformRegistered).toBe(registered);
+        },
+      );
 
       it('opens no order when the registration cannot be read', async () => {
         tax.failure = { code: 'tax.seller-registration-unavailable' };
@@ -6844,6 +6908,8 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       orders.rows.set(order.id, {
         ...order,
         taxStrategyId: null,
+        platformRegistered: null,
+        platformRegistrationPeriodId: null,
         lines: order.lines.map((l) => ({
           ...l,
           taxRateBps: null,

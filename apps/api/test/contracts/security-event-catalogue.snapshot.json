@@ -207,6 +207,18 @@
       "severity": "s3"
     },
     {
+      "action": "commission-payouts.market-commission.cancel",
+      "severity": "s2"
+    },
+    {
+      "action": "commission-payouts.market-commission.schedule",
+      "severity": "s2"
+    },
+    {
+      "action": "commission-payouts.market-commission.start",
+      "severity": "s2"
+    },
+    {
       "action": "identity.account-role.assigned",
       "severity": "s2"
     },
@@ -311,6 +323,22 @@
       "severity": "s2"
     },
     {
+      "action": "tax.adviser-answer.record",
+      "severity": "s2"
+    },
+    {
+      "action": "tax.adviser-answer.withdraw",
+      "severity": "s2"
+    },
+    {
+      "action": "tax.own-registration.record",
+      "severity": "s2"
+    },
+    {
+      "action": "tax.own-registration.withdraw",
+      "severity": "s2"
+    },
+    {
       "action": "tax.rate-version.cancel",
       "severity": "s2"
     },
@@ -324,6 +352,18 @@
     },
     {
       "action": "tax.strategy.deactivate",
+      "severity": "s2"
+    },
+    {
+      "action": "wallet.limit.approved",
+      "severity": "s2"
+    },
+    {
+      "action": "wallet.limit.cancelled",
+      "severity": "s2"
+    },
+    {
+      "action": "wallet.limit.requested",
       "severity": "s2"
     },
     {

@@ -27,10 +27,19 @@ import {
   MarketCommissionReader,
 } from '../application/market-commission-reader';
 import {
+  COMMISSION_PREVIEW_READER,
   MARKET_COMMISSION_REPOSITORY,
+  type CommissionPreviewReader,
   type MarketCommissionRepository,
 } from '../application/ports/market-commission.repository';
-import { COMMISSION_POLICY, type CommissionPolicy } from '../application/ports/commission-policy';
+import { SAFETY_LIMITS, type SafetyLimitsReader } from '../application/ports/safety-limits';
+import { ConfigSafetyLimits } from './config-safety-limits';
+import { PrismaCommissionPreviewReader } from './prisma-commission-preview.reader';
+import {
+  COMMISSION_POLICY,
+  type CommissionPolicy,
+  type CommissionRewardTax,
+} from '../application/ports/commission-policy';
 import { LEDGER_REPOSITORY, type LedgerRepository } from '../application/ports/ledger.repository';
 import {
   COMMISSION_REWARD_REPOSITORY,
@@ -106,6 +115,15 @@ import { APP_CONFIG } from '../../../platform/config/config.module';
 import type { AppConfig } from '../../../platform/config/app-config';
 import { PrismaDisputeRepository } from './prisma-dispute.repository';
 import { SellersSellerNames } from './sellers-seller-names';
+import {
+  ADVISER_TOPICS_FACADE,
+  type AdviserTopicsFacade,
+} from '../../tax/contracts/adviser-topics.contract';
+import {
+  OWN_TAX_STATUS_FACADE,
+  type OwnTaxStatusFacade,
+} from '../../tax/contracts/own-tax-status.contract';
+import { OwnTaxStatusPrerequisite } from './own-tax-status-prerequisite';
 import { ConfigCommissionPolicy } from './config-commission-policy';
 import { ConfigPayoutTermsPolicy } from './config-payout-terms-policy';
 import { PrismaEligibilityAnchorRepository } from './prisma-eligibility-anchor.repository';
@@ -160,14 +178,28 @@ export const commissionPayoutsProviders: readonly FactoryProvider[] = [
   },
   {
     provide: COMMISSION_POLICY,
-    inject: [MarketRegistry],
-    useFactory: (markets: MarketRegistry): CommissionPolicy => new ConfigCommissionPolicy(markets),
+    inject: [MarketRegistry, ADVISER_TOPICS_FACADE],
+    useFactory: (
+      markets: MarketRegistry,
+      tax: AdviserTopicsFacade,
+    ): CommissionPolicy & CommissionRewardTax => new ConfigCommissionPolicy(markets, tax),
   },
   {
     provide: MARKET_COMMISSION_REPOSITORY,
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): MarketCommissionRepository =>
       new PrismaMarketCommissionRepository(prisma),
+  },
+  {
+    provide: COMMISSION_PREVIEW_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): CommissionPreviewReader =>
+      new PrismaCommissionPreviewReader(prisma),
+  },
+  {
+    provide: SAFETY_LIMITS,
+    inject: [MarketRegistry],
+    useFactory: (markets: MarketRegistry): SafetyLimitsReader => new ConfigSafetyLimits(markets),
   },
   {
     provide: MARKET_COMMISSION_READER,
@@ -277,8 +309,10 @@ export const commissionPayoutsProviders: readonly FactoryProvider[] = [
   },
   {
     provide: PAYOUT_PREREQUISITES,
-    inject: [APP_CONFIG],
-    useFactory: (config: AppConfig): PayoutPrerequisites =>
-      new UnwiredPayoutPrerequisites(isLiveStripeKey(config.stripeSecretKey)),
+    inject: [APP_CONFIG, OWN_TAX_STATUS_FACADE],
+    useFactory: (config: AppConfig, tax: OwnTaxStatusFacade): PayoutPrerequisites => {
+      const live = isLiveStripeKey(config.stripeSecretKey);
+      return new OwnTaxStatusPrerequisite(live, tax, new UnwiredPayoutPrerequisites(live));
+    },
   },
 ];

@@ -1,4 +1,8 @@
 import {
+  PLATFORM_DISCOUNT_TAX_RULE,
+  type PlatformDiscountTaxRule,
+} from '../application/ports/platform-discount-tax-rule';
+import {
   COURIER_DELIVERY_FACTS_READER,
   type CourierDeliveryFactsReader,
 } from '../application/ports/courier-delivery-facts.reader';
@@ -123,6 +127,7 @@ import { ConfigOrderingPolicy } from './config-ordering-policy';
 import { FacadeAcceptanceRules } from './facade-acceptance-rules';
 import { SETTINGS_FACADE, type SettingsFacade } from '../../settings';
 import { FacadeOrderLabels } from './facade-order-labels';
+import { FacadePlatformDiscountTaxRule } from './facade-platform-discount-tax-rule';
 import { FacadeCarrierProgressReader } from './facade-carrier-progress.reader';
 import { FacadeDeliveryCostReader } from './facade-delivery-cost.reader';
 import { PrismaAdminDeliveryCostListReader } from './prisma-admin-delivery-cost-list.reader';
@@ -488,6 +493,12 @@ export const orderingProviders: readonly FactoryProvider[] = [
     inject: [SHIPPING_FACADE],
     useFactory: (shipping: ShippingFacade): DeliveryMethodPolicy =>
       new ShippingDeliveryMethodPolicy(shipping),
+  },
+  {
+    provide: PLATFORM_DISCOUNT_TAX_RULE,
+    inject: [SETTINGS_FACADE],
+    useFactory: (settings: SettingsFacade): PlatformDiscountTaxRule =>
+      new FacadePlatformDiscountTaxRule(settings),
   },
   {
     provide: ORDER_TAX_CATEGORIES,

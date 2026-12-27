@@ -4,11 +4,12 @@ import messages from '../../messages/en.json';
 import '../../app/globals.css';
 import { StepUpProvider } from '../../src/step-up/step-up.tsx';
 import { TaxSettingsPanel } from '../../src/tax/settings-panel.tsx';
+import type { OwnPeriod, OwnRead } from '../../src/tax/own-registration-types.ts';
 import type { Readiness, TaxProposal, TaxSettings } from '../../src/tax/settings-types.ts';
 
 // A throwaway page: Tax settings with a mocked relay. `?v=` picks the case: open, done, unknown
 // (counts that cannot be read), read (no manage key), waiting (a second admin is required, with
-// changes that wait), approve, few (one admin counts), zz (another currency and tax year).
+// changes that wait), approve, own-draft, own-list (Mondapac's own registration), few (one admin counts), zz (another currency and tax year).
 const variant = new URLSearchParams(location.search).get('v') ?? 'open';
 const zz = variant === 'zz';
 const row = (code: string, value: string) => ({
@@ -43,26 +44,86 @@ const settings: TaxSettings = {
   ],
   currency: zz ? 'EUR' : 'AUD',
   yearStartMonth: zz ? 1 : 7,
-  invoiceLimits: zz ? null : { requiredMinor: 8250, buyerDetailsMinor: 100000 },
   proposals: variant === 'waiting' ? waiting : variant === 'approve' ? [proposal] : [],
   secondAdmins: variant === 'few' ? 1 : 2,
 };
 const readiness: Readiness =
   variant === 'done'
     ? {
+        registration: { open: 0, total: 1 },
         categories: { open: 0, total: 86 },
         products: { open: 0, total: 0 },
         sellers: { open: 0, total: 38 },
         buying: { open: 0, total: 38 },
+        answers: { open: 0, total: 10 },
       }
     : variant === 'unknown'
-      ? { categories: 'no-access', products: 'no-access', sellers: null, buying: null }
+      ? {
+          registration: null,
+          categories: 'no-access',
+          products: 'no-access',
+          sellers: null,
+          buying: null,
+          answers: null,
+        }
       : {
+          registration: { open: variant === 'own-list' ? 0 : 1, total: 1 },
           categories: { open: 12, total: 86 },
           products: { open: 9, total: 9 },
           sellers: { open: 2, total: 38 },
           buying: { open: 5, total: 38, off: true },
+          answers: { open: 10, total: 10 },
         };
+
+const period = (n: number, patch: Partial<OwnPeriod>): OwnPeriod => ({
+  id: `o${String(n)}`,
+  version: 2,
+  status: 'recorded',
+  registered: true,
+  startsOn: '2027-01-15',
+  replacesId: null,
+  ordersAffected: 0,
+  subject: `o${String(n)}:2`,
+  blockedBy: null,
+  prepared: { at: '2027-01-10T10:00:00Z', by: 'Sara Karimi', reason: null },
+  recorded: {
+    at: '2027-01-10T10:05:00Z',
+    by: 'Sara Karimi',
+    reason: 'The letter of the tax office of 8 January names this day.',
+  },
+  ended: null,
+  ...patch,
+});
+const draft = period(3, {
+  version: 1,
+  status: 'draft',
+  ordersAffected: 14,
+  recorded: null,
+  subject: 'o3:1',
+});
+const no = period(1, { registered: false, startsOn: '2026-12-01' });
+const listed = variant === 'own-list';
+const own: OwnRead =
+  variant === 'unknown'
+    ? null
+    : {
+        today: '2027-01-20',
+        timeZone: 'Australia/Brisbane',
+        status: listed || variant === 'done' ? 'registered' : 'unknown',
+        inForceId: listed || variant === 'done' ? 'o2' : null,
+        draft: variant === 'own-draft' ? draft : null,
+        periods: listed || variant === 'done' ? [period(2, {}), no] : [],
+        history: listed
+          ? [
+              period(4, {
+                status: 'replaced',
+                version: 3,
+                startsOn: '2027-01-12',
+                ended: { at: '2027-01-10T10:05:00Z', by: 'Sara Karimi', reason: null },
+              }),
+            ]
+          : [],
+      };
 
 window.fetch = () =>
   Promise.resolve(new Response(JSON.stringify({ code: 'access.unavailable' }), { status: 503 }));
@@ -74,7 +135,9 @@ createRoot(document.getElementById('root')!).render(
         <TaxSettingsPanel
           initial={settings}
           initialReadiness={readiness}
+          initialOwn={own}
           canManage={variant !== 'read'}
+          canManageOwn={variant !== 'read'}
           csrfToken="tok"
         />
       </div>

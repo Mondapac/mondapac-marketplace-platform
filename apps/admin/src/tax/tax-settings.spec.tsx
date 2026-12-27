@@ -53,7 +53,6 @@ const settingsOf = (
   ],
   currency: markets[market].currency,
   yearStartMonth: markets[market].yearStartMonth,
-  invoiceLimits: { requiredMinor: 8250, buyerDetailsMinor: 100000 },
   proposals: [],
   secondAdmins: 2,
   ...patch,
@@ -71,10 +70,12 @@ const proposal = (patch: Partial<TaxProposal> = {}): TaxProposal => ({
   ...patch,
 });
 const READY: Readiness = {
+  registration: { open: 0, total: 1 },
   categories: { open: 12, total: 86 },
   products: { open: 0, total: 0 },
   sellers: { open: 0, total: 38 },
   buying: { open: 0, total: 38 },
+  answers: { open: 0, total: 10 },
 };
 const ok = <T,>(body: T) => ({ ok: true as const, status: 200, body });
 const fail = (status: number, code: string, details?: object) => ({
@@ -88,6 +89,8 @@ const mount = (initial = settingsOf(), readiness = READY, canManage = true) =>
         <TaxSettingsPanel
           initial={initial}
           initialReadiness={readiness}
+          initialOwn="no-access"
+          canManageOwn={false}
           canManage={canManage}
           csrfToken="csrf"
         />
@@ -166,27 +169,50 @@ describe('the readiness list', () => {
       ok({ approved: 3, differs: 1, notChecked: 1, closed: 2, enforced: true }),
     );
     mount(settingsOf(), {
+      registration: { open: 0, total: 1 },
       categories: 'no-access',
       products: 'no-access',
       sellers: null,
       buying: null,
+      answers: null,
     });
-    expect(screen.queryByText('Done')).toBeNull();
+    expect(screen.getAllByText('Done')).toHaveLength(1);
     expect(screen.getByText(/this page cannot say that tax is ready/)).toBeTruthy();
-    expect(screen.getAllByText(/Your role cannot see this count/)).toHaveLength(2);
+    expect(screen.getAllByText(/Your role cannot see this check/)).toHaveLength(2);
     press('Try again: Sellers without a checked GST status');
     expect(await screen.findByText('2 of 3 approved sellers.')).toBeTruthy();
     expect(call).toHaveBeenCalledWith('GET', 'sellers/admin/tax/readiness');
     await waitFor(() => expect(document.activeElement?.id).toBe('tax-check-link-sellers'));
   });
 
+  it('counts the topics the tax adviser has not confirmed', () => {
+    const { countOf } = READINESS_CHECKS.find(({ id }) => id === 'answers')!;
+    const topics = ['waiting', 'must-change', 'answered', 'in-use'].map((state) => ({ state }));
+    expect(countOf({ topics })).toEqual({ open: 2, total: 4 });
+    mount(settingsOf(), { ...READY, answers: { open: 10, total: 10 } });
+    const row = within(screen.getByTestId('tax-check-answers'));
+    expect(row.getByText('10 of 10 topics are closed.')).toBeTruthy();
+    expect(row.getByRole('link', { name: 'Open adviser answers' }).getAttribute('href')).toBe(
+      '/settings/tax/answers',
+    );
+  });
+
   it('treats an answer without the numbers as unknown, and says more checks will come', () => {
-    expect(READINESS_CHECKS.map(({ countOf }) => countOf({}))).toEqual([null, null, null, null]);
+    expect(READINESS_CHECKS.map(({ countOf }) => countOf({}))).toEqual([
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+    ]);
     const done: Readiness = {
+      registration: { open: 0, total: 1 },
       categories: { open: 0, total: 86 },
       products: { open: 0, total: 0 },
       sellers: { open: 0, total: 38 },
       buying: { open: 0, total: 38 },
+      answers: { open: 0, total: 10 },
     };
     expect(readinessOf(done)).toEqual({ open: 0, unknown: false });
     mount(settingsOf(), done);
@@ -227,7 +253,6 @@ describe('the plain settings', () => {
     );
     mount();
     expect(screen.getByText(/The tax year starts in July/)).toBeTruthy();
-    expect(screen.getByText(/From \$82\.50/)).toBeTruthy();
     fireEvent.click(screen.getByRole('radio', { name: 'Month' }));
     press('Save changes');
     await waitFor(() => expect(writes()).toHaveLength(1));

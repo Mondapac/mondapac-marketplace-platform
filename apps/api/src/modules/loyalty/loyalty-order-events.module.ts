@@ -4,7 +4,6 @@ import { USE_CASE_GATE, type UseCaseGate } from '../../platform/authz';
 import { CLOCK } from '../../platform/clock/clock.module';
 import { registerSubscriptionsFrom } from '../../platform/events/event-subscriptions';
 import { ID_GENERATOR } from '../../platform/ids/ids.module';
-import { MarketRegistry } from '../../platform/market-config/market-registry';
 import { registerJobsFrom } from '../../platform/scheduler/job-registry';
 import { UNIT_OF_WORK, type UnitOfWork } from '../../platform/unit-of-work/unit-of-work';
 import {
@@ -34,11 +33,20 @@ import {
 } from './application/ports/activity.repository';
 import { BUYER_PAST } from './application/ports/buyer-past';
 import { POINTS_REPOSITORY, type PointsRepository } from './application/ports/points.repository';
+import { SHOP_POINTS_GATE, type ShopPointsGate } from './application/ports/shop-points-gate';
+import {
+  SHOP_POINTS_REPOSITORY,
+  type ShopPointsRepository,
+} from './application/ports/shop-points.repository';
 import { EarnOrderPoints } from './application/use-cases/earn-order-points.use-case';
 import { SettleDuePoints } from './application/use-cases/settle-due-points.use-case';
 import { SettleOrderPoints } from './application/use-cases/settle-order-points.use-case';
 import { SweepPoints } from './application/use-cases/sweep-points.use-case';
-import { ConfigLoyaltyPolicy } from './infrastructure/config-loyalty-policy';
+import {
+  PROGRAM_POLICY,
+  type LoyaltyPolicy,
+  type ShopPointsPolicy,
+} from './application/ports/loyalty-policy';
 import { FacadeBuyerPast } from './infrastructure/facade-buyer-past';
 import { FacadePurchasePeers } from './infrastructure/facade-purchase-peers';
 import type { LateBoundBuyerPast } from './infrastructure/late-bound-buyer-past';
@@ -72,9 +80,11 @@ const PURCHASE_POINTS_DEPENDENCIES = Symbol('PURCHASE_POINTS_DEPENDENCIES');
         UNIT_OF_WORK,
         POINTS_REPOSITORY,
         ACTIVITY_REPOSITORY,
+        SHOP_POINTS_REPOSITORY,
+        SHOP_POINTS_GATE,
         ID_GENERATOR,
         CLOCK,
-        MarketRegistry,
+        PROGRAM_POLICY,
         ORDERING_PURCHASES_FACADE,
         COMMISSION_PAYOUTS_FACADE,
         IDENTITY_FACADE,
@@ -87,9 +97,11 @@ const PURCHASE_POINTS_DEPENDENCIES = Symbol('PURCHASE_POINTS_DEPENDENCIES');
         unitOfWork: UnitOfWork,
         points: PointsRepository,
         activities: ActivityRepository,
+        shopPoints: ShopPointsRepository,
+        shopGate: ShopPointsGate,
         ids: IdGenerator,
         clock: Clock,
-        markets: MarketRegistry,
+        policy: LoyaltyPolicy & ShopPointsPolicy,
         ordering: OrderingPurchasesFacade,
         payouts: CommissionPayoutsFacade,
         identity: IdentityFacade,
@@ -101,9 +113,11 @@ const PURCHASE_POINTS_DEPENDENCIES = Symbol('PURCHASE_POINTS_DEPENDENCIES');
         unitOfWork,
         points,
         activities,
+        shopPoints,
+        shopGate,
         ids,
         clock,
-        policy: new ConfigLoyaltyPolicy(markets),
+        policy,
         peers: new FacadePurchasePeers(
           ordering,
           payouts,
@@ -111,6 +125,7 @@ const PURCHASE_POINTS_DEPENDENCIES = Symbol('PURCHASE_POINTS_DEPENDENCIES');
           memberships,
           {
             offerPrimaryCategories: (context, ids) => catalog.offerPrimaryCategories(context, ids),
+            offerSellUnits: (context, ids) => catalog.offerSellUnits(context, ids),
             categoryTree: (context) => index.categoryTree(context),
           },
           customers,

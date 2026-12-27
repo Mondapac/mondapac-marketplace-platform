@@ -81,6 +81,7 @@ function itemOf(v: unknown): CartItem | null {
     sellerId: v.sellerId,
     category: v.category,
     price,
+    ...(isText(v.productId) ? { productId: v.productId } : {}),
     ...(isText(v.sellerName) ? { sellerName: v.sellerName } : {}),
     ...(isCount(v.lowStock) ? { lowStock: v.lowStock } : {}),
     ...(isText(v.imageUrl) ? { imageUrl: v.imageUrl } : {}),

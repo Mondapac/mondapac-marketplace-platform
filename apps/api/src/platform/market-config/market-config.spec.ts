@@ -2035,7 +2035,7 @@ describe('loadMarketConfigs', () => {
       [
         'tax evidence kept for less than a year',
         (c: typeof SELLERS) =>
-          void ((c as { taxEvidenceRetentionDays?: number }).taxEvidenceRetentionDays = 364),
+          void ((c as { taxEvidenceRetentionDays?: number }).taxEvidenceRetentionDays = 1826),
         /taxEvidenceRetentionDays/,
       ],
       [
@@ -2566,6 +2566,22 @@ describe('loadMarketConfigs', () => {
         expect(() => loadMarketConfigs([withRates(rates)], [QQ])).toThrow(message);
       });
 
+      it.each([
+        ['less than a year', 364],
+        ['more than twenty years', 7306],
+        ['part of a day', 365.5],
+      ])('rejects letters of the tax adviser kept for %s', (_case, adviserLetterRetentionDays) => {
+        const tax = {
+          defaultRateBps: 1000,
+          categoryRatesBps: { standard: 0 },
+          adviserLetterRetentionDays,
+        };
+        const directory = directoryWith({
+          'QQ.json': { ...VALID, catalog: VALID_CATALOG, tax },
+        });
+        expect(() => loadMarketConfigs([directory], [QQ])).toThrow(/adviserLetterRetentionDays/);
+      });
+
       it('rejects rates of a Market without a catalog section', () => {
         expect(() => loadMarketConfigs([withRates({ standard: 0 }, {})], [QQ])).toThrow(
           /names standard, which is not/,
@@ -2806,7 +2822,6 @@ describe('promotions.batchCodes (single-use code batches)', () => {
     newSellerDays: 30,
     priorApprovalDiscountBps: 5000,
     wasPrice: { windowDays: 90, minDaysAtPrice: 28 },
-    gstRulingConfirmed: false,
     maxActivePromotionsPerSeller: 50,
   };
   const BATCH = {
@@ -2926,7 +2941,6 @@ describe('promotions phase 3 limits (customer group, referral, cashback)', () =>
     newSellerDays: 30,
     priorApprovalDiscountBps: 5000,
     wasPrice: { windowDays: 90, minDaysAtPrice: 28 },
-    gstRulingConfirmed: false,
     maxActivePromotionsPerSeller: 50,
   };
   const REFERRAL = {
@@ -3054,6 +3068,29 @@ describe('loyalty.lossNoticeOn (marketing PR 6.2)', () => {
       { other: 1 },
     ]) {
       expect(() => withLimits(wrong)).toThrow(InvalidMarketConfigError);
+    }
+  });
+
+  it('ships the points of shops off in AU, and refuses a limit or a price that cannot be', () => {
+    const [au, zz] = [...loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS).values()];
+    expect(au!.loyalty!.shopPoints).toEqual({
+      enabled: false,
+      maxPerMajor: 5,
+      startPricePer100Minor: 100,
+    });
+    expect(zz!.loyalty!.shopPoints).toMatchObject({ enabled: true, maxPerMajor: 3 });
+    const notifications = { pointsPage: 'https://shop.example/account/rewards' };
+    const shopPoints = { enabled: true, maxPerMajor: 1, startPricePer100Minor: 1 };
+    const withShops = (over: object) =>
+      load({ loyalty: { ...LOYALTY, shopPoints: { ...shopPoints, ...over } }, notifications });
+    expect(withShops({}).loyalty!.shopPoints).toEqual(shopPoints);
+    for (const wrong of [
+      { maxPerMajor: 0 },
+      { startPricePer100Minor: 0 },
+      { maxPerMajor: 50, startPricePer100Minor: 101 },
+      { other: 1 },
+    ]) {
+      expect(() => withShops(wrong)).toThrow(InvalidMarketConfigError);
     }
   });
 

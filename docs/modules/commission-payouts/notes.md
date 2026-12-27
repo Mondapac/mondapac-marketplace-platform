@@ -20,6 +20,9 @@ minor units; the kind gives the direction. `market_id` and `tenant_id` are on ev
 | `refund-commission` | credit    | yes  | refund id  | same; carries the original `rate_bps` and the base reversed    |
 | `dispute-debit`     | debit     | no   | dispute id | an admin's dispute decision: the seller repays (package 8b)      |
 | `dispute-reinstate` | credit    | no   | dispute id | the reversal of that decision after a reinstatement            |
+| `seller-points`     | debit     | no   | charge id  | extra points a seller pays for (ADR-0081; closed)              |
+| `seller-points-tax` | debit     | no   | charge id  | the tax on top; carries the tax rate and the charge            |
+| `refund-seller-points`, `refund-seller-points-tax` | credit | no | charge id | what a later refund gives back of both |
 
 When the platform's carrier delivers (the seller order has a frozen delivery quote), the platform pays
 the carrier, so the delivery fee is not the seller's: ordering sends `shipping` 0 and no `shipping` row
@@ -29,7 +32,7 @@ none, a carrier order reverses only its goods, and any other order is refused as
 
 Balance = sales + shipping − commission − refunded sales − refunded shipping + refunded
 commission − dispute debits + dispute reinstated − seller cashback − commission tax + refunded
-commission tax (the last two: "Tax on the commission" below). It may be negative. The seller and admin ledger
+commission tax (the last two: "Tax on the commission" below) − seller points − tax on them, each less what was returned. It may be negative. The seller and admin ledger
 endpoints return these totals beside the rows.
 
 The unique key is `(market_id, seller_order_id, kind, order_line_id, source_id)` NULLS NOT
@@ -309,8 +312,8 @@ quote and by the hold. Nothing grants a reward yet; marketing's second pull requ
   `staleRewardHolds` and `settleRewardHolds` (rule `system`, ordering's sweep).
 - `commissionRates` answers what a shop may use now (`rewards`). It is for checkout's sums, never for the
   buyer.
-- **The tax key.** `promotions.gstRulingConfirmed` of the Market: false or missing means nothing is given,
-  quoted or held. It is not asked when a held reward is used, released or returned, nor to close a source.
+- **The tax key.** The adviser topic `commission` (docs/modules/tax/notes.md, "The tax adviser's
+  answers"): closed means nothing is given, quoted or held. It is not asked when a held reward is used, released or returned, nor to close a source.
 - **Paid.** The hold becomes `USED` in the ledger's own unit. If the line's commission is less than what was
   held, the rest goes back, so a reward never stops a seller order from reaching the ledger.
 - **Cancelled.** `ordering.order-cancelled.v1` gives the hold back once; ordering's 15-minute sweep is the
@@ -352,6 +355,21 @@ sales without GST: $15.00 commission and $1.50 tax, $16.50 taken.
 - **Release:** migrations, then every API and worker node, then both panels. All of them run this version
   before 3.4 writes the first row; after that row nobody goes back to a version before 3.3 (it would skip the
   kind and pay the seller too much), and the down of the migration refuses.
+
+## Extra points a seller pays for (marketing plan PR 6.8, ADR-0081, 2026-12-26)
+
+`recordSellerPoints` of the facade (rule `system`, loyalty only) debits a seller order for the extra points its shop gave,
+or credits a part of it back. **Nothing calls it with real points yet**: the gate in `loyalty` is closed.
+
+- One charge a seller order, at most its sales; returns up to what was charged. Anything else is
+  `ledger-inconsistent` and writes nothing. Under the seller's cursor lock, once per `entryId`.
+- The tax is rounded half up on the charge. A return gives back the charge's tax less the tax on what is left, so a full
+  return ends at zero. No tax row when it is zero.
+- A debit that comes after the payout of its order lowers the next payout, as a refund does.
+- The cap of what a dispute can take back (`sellerShareOf`) leaves the charge out, as it does the seller cashback.
+- `totals` of the ledger has `sellerPoints` and `sellerPointsTax`, each less what was returned. The panels show the two
+  tiles only once there is such a row.
+- No `ledger-recorded` event: reporting does not know the kinds (FE-20261226-shop-points-in-reports).
 
 ## Payouts to approve in the dashboard's work queue (dashboard added cards PR 1, 2026-12-25)
 

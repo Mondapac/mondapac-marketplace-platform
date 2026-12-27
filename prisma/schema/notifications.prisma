@@ -177,6 +177,30 @@ model NotificationsPointsChangeNotice {
   @@schema("notifications")
 }
 
+/// What one seller was told about one change of the Market's commission (ADR-0077, commission settings PR
+/// 2): the notice in the panel is written with the row, an attempt is taken before the mail and
+/// `sent_at` closes it. Ids, a count and instants: no address, no content. Deleted 500 days after it was
+/// made. The CHECKs and the grants are hand-written in the migration.
+model NotificationsCommissionChangeNotice {
+  marketId  String    @map("market_id") @db.VarChar(8)
+  /// The version in `commission_payouts` and the seller (plain ids, no foreign keys).
+  versionId String    @map("version_id") @db.Uuid
+  /// `scheduled`, `cancelled` or `started` (CHECK).
+  moment    String    @db.VarChar(16)
+  sellerId  String    @map("seller_id") @db.Uuid
+  tenantId  String    @map("tenant_id")
+  attempts  Int       @db.SmallInt
+  nextTryAt DateTime  @map("next_try_at") @db.Timestamptz(6)
+  sentAt    DateTime? @map("sent_at") @db.Timestamptz(6)
+  createdAt DateTime  @map("created_at") @db.Timestamptz(6)
+
+  @@id([marketId, versionId, moment, sellerId])
+  /// The retention purge.
+  @@index([marketId, createdAt])
+  @@map("commission_change_notices")
+  @@schema("notifications")
+}
+
 /// One reminder to one buyer that unused points end (marketing PR 6.7): an attempt is taken before the
 /// send, `sent_at` closes it. Ids, counts and instants: no address, no content. Deleted 90 days after
 /// that end. The CHECKs and the grants are hand-written in the migration.

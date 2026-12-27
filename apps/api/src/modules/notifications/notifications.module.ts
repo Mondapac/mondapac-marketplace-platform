@@ -30,7 +30,8 @@ import {
   CustomersModule,
 } from '../customers';
 import { PROMOTIONS_MESSAGES_FACADE, PromotionsModule } from '../promotions';
-import { SELLERS_FACADE, SellersModule } from '../sellers';
+import { COMMISSION_ANNOUNCEMENTS_FACADE, CommissionPayoutsModule } from '../commission-payouts';
+import { APPROVED_SELLERS, SELLERS_FACADE, SellersModule } from '../sellers';
 import { SETTINGS_FACADE, SettingsModule } from '../settings';
 import type { Clock } from '@mondapac/shared-kernel';
 import {
@@ -105,6 +106,12 @@ import { ChangeAutomaticMailTimes } from './application/use-cases/change-automat
 import { SwitchAutomaticMail } from './application/use-cases/switch-automatic-mail.use-case';
 import { ViewAutomaticMails } from './application/use-cases/view-automatic-mails.use-case';
 import { AdminAutomaticMailsController } from './presentation/admin-automatic-mails.controller';
+import { COMMISSION_CHANGE_NOTICE_REPOSITORY } from './application/ports/commission-change-notice.repository';
+import {
+  SendCommissionChangeNotices,
+  type CommissionChangeNoticeDependencies,
+} from './application/use-cases/send-commission-change-notices.use-case';
+import { sendCommissionChangeNoticesJob } from './presentation/jobs/send-commission-change-notices.job';
 import { POINTS_CHANGE_NOTICE_REPOSITORY } from './application/ports/points-change-notice.repository';
 import {
   SendPointsChangeNotices,
@@ -383,6 +390,36 @@ const automaticMailProvider: FactoryProvider<SendAutomaticMails> = {
       Object.fromEntries(
         AUTOMATIC_MAIL_PORTS.map(([name], index) => [name, values[index]]),
       ) as unknown as AutomaticMailDependencies,
+    ),
+};
+
+const COMMISSION_CHANGE_PORTS: readonly [
+  keyof CommissionChangeNoticeDependencies,
+  InjectionToken,
+][] = [
+  ['unitOfWork', UNIT_OF_WORK],
+  ['commission', COMMISSION_ANNOUNCEMENTS_FACADE],
+  ['sellers', APPROVED_SELLERS],
+  ['records', COMMISSION_CHANGE_NOTICE_REPOSITORY],
+  ['notices', IN_APP_NOTICE_REPOSITORY],
+  ['identity', IDENTITY_FACADE],
+  ['transport', MAIL_TRANSPORT],
+  ['mailTexts', MAIL_TEXTS],
+  ['policy', NOTIFICATIONS_POLICY],
+  ['ids', ID_GENERATOR],
+  ['clock', CLOCK],
+];
+
+/** What sellers are told about the Market's commission (ADR-0077). */
+const commissionChangeProvider: FactoryProvider<SendCommissionChangeNotices> = {
+  provide: SendCommissionChangeNotices,
+  inject: [USE_CASE_GATE, ...COMMISSION_CHANGE_PORTS.map(([, token]) => token)],
+  useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
+    new SendCommissionChangeNotices(
+      gate,
+      Object.fromEntries(
+        COMMISSION_CHANGE_PORTS.map(([name], index) => [name, values[index]]),
+      ) as unknown as CommissionChangeNoticeDependencies,
     ),
 };
 
@@ -852,6 +889,7 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
 @Module({
   imports: [
     OrderingModule,
+    CommissionPayoutsModule,
     CatalogModule,
     IdentityModule,
     LegalModule,
@@ -970,6 +1008,7 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
     cartReminderProvider,
     automaticMailProvider,
     pointsChangeProvider,
+    commissionChangeProvider,
     pointsEndProvider,
     automaticMailAdminProvider(ViewAutomaticMails),
     automaticMailAdminProvider(SwitchAutomaticMail),
@@ -1176,6 +1215,7 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
         SendAutomaticMails,
         SendNoProductReminders,
         SendPointsChangeNotices,
+        SendCommissionChangeNotices,
         SendPointsEndReminders,
         FollowMailText,
       ],
@@ -1191,6 +1231,7 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
         automaticMails: SendAutomaticMails,
         noProduct: SendNoProductReminders,
         pointsChanges: SendPointsChangeNotices,
+        commissionChanges: SendCommissionChangeNotices,
         pointsEnd: SendPointsEndReminders,
         followTexts: FollowMailText,
       ) => [
@@ -1205,6 +1246,7 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
         sendAutomaticMailsJob(automaticMails),
         sellerFirstDaysJob(noProduct),
         sendPointsChangeNoticesJob(pointsChanges),
+        sendCommissionChangeNoticesJob(commissionChanges),
         sendPointsEndRemindersJob(pointsEnd),
         followMailTextsJob(followTexts),
       ],

@@ -645,6 +645,11 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
     "CREATE INDEX redemptions_held_idx ON loyalty.redemptions USING btree (market_id, check_at, id) WHERE (state = 'HELD'::text)",
   'loyalty.redemptions_made_key':
     'CREATE UNIQUE INDEX redemptions_made_key ON loyalty.redemptions USING btree (market_id, kind, made_id) WHERE (made_id IS NOT NULL)',
+  // The extra points a shop pays for (marketing PR 6.8): one charge per order, and those not posted yet.
+  'loyalty.shop_charges_charge_key':
+    "CREATE UNIQUE INDEX shop_charges_charge_key ON loyalty.shop_charges USING btree (market_id, seller_order_id) WHERE (kind = 'CHARGE'::text)",
+  'loyalty.shop_charges_open_idx':
+    'CREATE INDEX shop_charges_open_idx ON loyalty.shop_charges USING btree (market_id, id) WHERE (posted_at IS NULL)',
   // Marketing PR 6.7: the accounts whose points end soon.
   'loyalty.accounts_ending_idx':
     'CREATE INDEX accounts_ending_idx ON loyalty.accounts USING btree (market_id, account_id) WHERE ((ends_at IS NOT NULL) AND (closed_at IS NULL))',
@@ -665,6 +670,11 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
   // AI Gateway G6e2: the relay's claim index of settings.outbox (the in-house rollback notice).
   'settings.outbox_market_id_event_id_unpublished_idx':
     'CREATE INDEX outbox_market_id_event_id_unpublished_idx ON settings.outbox USING btree (market_id, event_id) WHERE (published_at IS NULL)',
+  // ADR-0076: the live versions of a rule are one chain, and no two start together.
+  'settings.law_rule_versions_live_follows_key':
+    'CREATE UNIQUE INDEX law_rule_versions_live_follows_key ON settings.law_rule_versions USING btree (market_id, rule, follows_id) NULLS NOT DISTINCT WHERE (cancelled_at IS NULL)',
+  'settings.law_rule_versions_live_starts_at_key':
+    'CREATE UNIQUE INDEX law_rule_versions_live_starts_at_key ON settings.law_rule_versions USING btree (market_id, rule, starts_at) WHERE (cancelled_at IS NULL)',
   // Tax section PR 1.1: one open proposal per Market and protected tax setting.
   'settings.tax_setting_proposals_open_key':
     "CREATE UNIQUE INDEX tax_setting_proposals_open_key ON settings.tax_setting_proposals USING btree (market_id, code) WHERE ((state)::text = 'open'::text)",
@@ -757,6 +767,16 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
     'CREATE UNIQUE INDEX sliders_active_slot_key ON storefront.sliders USING btree (market_id, slot) WHERE (archived_at IS NULL)',
   'storefront.slider_versions_published_idx':
     "CREATE INDEX slider_versions_published_idx ON storefront.slider_versions USING btree (market_id, slider_id, version DESC) WHERE ((kind)::text = 'published'::text)",
+  // One prepared and one recorded answer of the tax adviser per topic (ADR-0073 decision 4).
+  'tax.adviser_answers_market_id_topic_draft_key':
+    "CREATE UNIQUE INDEX adviser_answers_market_id_topic_draft_key ON tax.adviser_answers USING btree (market_id, topic) WHERE (status = 'draft'::text)",
+  'tax.adviser_answers_market_id_topic_recorded_key':
+    "CREATE UNIQUE INDEX adviser_answers_market_id_topic_recorded_key ON tax.adviser_answers USING btree (market_id, topic) WHERE (status = 'recorded'::text)",
+  // One prepared period of Mondapac's own registration, and one recorded per start (ADR-0073 decision 6).
+  'tax.own_registrations_market_id_draft_key':
+    "CREATE UNIQUE INDEX own_registrations_market_id_draft_key ON tax.own_registrations USING btree (market_id) WHERE (status = 'draft'::text)",
+  'tax.own_registrations_market_id_starts_at_recorded_key':
+    "CREATE UNIQUE INDEX own_registrations_market_id_starts_at_recorded_key ON tax.own_registrations USING btree (market_id, starts_at) WHERE (status = 'recorded'::text)",
   // One uncancelled version per start of a Market; the read at checkout uses it too (ADR-0073).
   'tax.tax_strategies_market_id_starts_at_scheduled_key':
     "CREATE UNIQUE INDEX tax_strategies_market_id_starts_at_scheduled_key ON tax.tax_strategies USING btree (market_id, starts_at) NULLS NOT DISTINCT WHERE (status = 'scheduled'::text)",
@@ -776,6 +796,8 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
     'CREATE INDEX journals_market_id_hold_id_idx ON wallet.journals USING btree (market_id, hold_id) WHERE (hold_id IS NOT NULL)',
   'wallet.journals_market_id_lot_id_idx':
     'CREATE INDEX journals_market_id_lot_id_idx ON wallet.journals USING btree (market_id, lot_id) WHERE (lot_id IS NOT NULL)',
+  'wallet.limit_versions_chain_key':
+    'CREATE UNIQUE INDEX limit_versions_chain_key ON wallet.limit_versions USING btree (market_id, setting, supersedes_id) NULLS NOT DISTINCT WHERE (cancelled_at IS NULL)',
   'wallet.lots_market_id_expires_at_id_idx':
     "CREATE INDEX lots_market_id_expires_at_id_idx ON wallet.lots USING btree (market_id, expires_at, id) WHERE ((source = 'promo'::text) AND (remaining_minor > 0))",
   // Reviews: public list pages read published reviews only (newest first, optionally by rating).

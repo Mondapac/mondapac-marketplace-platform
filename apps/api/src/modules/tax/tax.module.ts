@@ -14,10 +14,43 @@ import { PersistenceModule } from '../../platform/persistence/persistence.module
 import { UNIT_OF_WORK } from '../../platform/unit-of-work/unit-of-work';
 import { IdentityModule } from '../identity';
 import { SellersModule } from '../sellers';
+import { registerJobsFrom } from '../../platform/scheduler/job-registry';
+import type { AdviserDependencies } from './application/adviser-answer-flow';
+import {
+  ADVISER_ANSWER_REPOSITORY,
+  ADVISER_LETTER_INTAKE,
+  ADVISER_LETTER_REPOSITORY,
+  ADVISER_LETTER_VAULT,
+  ADVISER_POLICY,
+} from './application/ports/adviser-answers';
+import { CreateAdviserAnswer } from './application/use-cases/create-adviser-answer.use-case';
+import { DiscardAdviserAnswer } from './application/use-cases/discard-adviser-answer.use-case';
+import { DownloadAdviserLetter } from './application/use-cases/download-adviser-letter.use-case';
+import { ListAdviserAnswers } from './application/use-cases/list-adviser-answers.use-case';
+import { PurgeAdviserLetters } from './application/use-cases/purge-adviser-letters.use-case';
+import { ReadOpenTopics } from './application/use-cases/read-open-topics.use-case';
+import { ReadOpenTopicsForSystem } from './application/use-cases/read-open-topics-for-system.use-case';
+import { RecordAdviserAnswer } from './application/use-cases/record-adviser-answer.use-case';
+import { UploadAdviserLetter } from './application/use-cases/upload-adviser-letter.use-case';
+import { WithdrawAdviserAnswer } from './application/use-cases/withdraw-adviser-answer.use-case';
+import { ADVISER_TOPICS_FACADE } from './contracts/adviser-topics.contract';
+import { AdminAdviserAnswersController } from './presentation/adviser-answers.controller';
+import { AdviserTopicsFacadeImplementation } from './presentation/adviser-topics.facade';
+import { purgeAdviserLettersJob } from './presentation/jobs/purge-adviser-letters.job';
 import { TAX_ADMIN_NAMES } from './application/ports/admin-names';
+import { OWN_REGISTRATION_REPOSITORY } from './application/ports/own-registrations';
 import { RATE_VERSION_REPOSITORY } from './application/ports/rate-version.repository';
 import { SELLER_REGISTRATIONS } from './application/ports/seller-registrations';
 
+import { CreateOwnRegistration } from './application/use-cases/create-own-registration.use-case';
+import { DiscardOwnRegistration } from './application/use-cases/discard-own-registration.use-case';
+import { ListOwnRegistrations } from './application/use-cases/list-own-registrations.use-case';
+import { ReadOwnTaxStatus } from './application/use-cases/read-own-tax-status.use-case';
+import { RecordOwnRegistration } from './application/use-cases/record-own-registration.use-case';
+import { WithdrawOwnRegistration } from './application/use-cases/withdraw-own-registration.use-case';
+import { OWN_TAX_STATUS_FACADE } from './contracts/own-tax-status.contract';
+import { AdminOwnRegistrationsController } from './presentation/own-registrations.controller';
+import { OwnTaxStatusFacadeImplementation } from './presentation/own-tax-status.facade';
 import { TAX_POLICY } from './application/ports/tax-policy';
 import type { TaxDependencies } from './application/tax-dependencies';
 import { CancelRateVersion } from './application/use-cases/cancel-rate-version.use-case';
@@ -33,11 +66,13 @@ import { ReverseRefundTax } from './application/use-cases/reverse-refund-tax.use
 import { ReverseRefundTaxForSystem } from './application/use-cases/reverse-refund-tax-for-system.use-case';
 import { IncludedTaxPreview } from './application/use-cases/included-tax-preview.use-case';
 import {
+  LateBoundPlacedOrders,
   LateBoundUsualCommission,
   TAX_FACADE,
   TAX_PERMISSIONS,
   TAX_PREVIEW_FACADE,
   TAX_STEP_UP_ACTIONS,
+  TAX_PLACED_ORDERS,
   TAX_USUAL_COMMISSION,
 } from './contracts';
 import { TAX_AUDIT_ACTIONS } from './domain/audit';
@@ -48,11 +83,13 @@ import { AdminRateVersionsController } from './presentation/rate-versions.contro
 import { SettingsModule } from '../settings';
 import { TAX_SECOND_ADMIN_POLICY } from './application/ports/second-admin-policy';
 
-type UseCaseClass<U> = new (gate: UseCaseGate, deps: TaxDependencies) => U;
+type UseCaseClass<U, D = TaxDependencies> = new (gate: UseCaseGate, deps: D) => U;
 
 const PORTS: readonly [keyof TaxDependencies, InjectionToken][] = [
   ['unitOfWork', UNIT_OF_WORK],
   ['versions', RATE_VERSION_REPOSITORY],
+  ['ownRegistrations', OWN_REGISTRATION_REPOSITORY],
+  ['placedOrders', TAX_PLACED_ORDERS],
   ['policy', TAX_POLICY],
   ['registrations', SELLER_REGISTRATIONS],
   ['adminNames', TAX_ADMIN_NAMES],
@@ -64,18 +101,33 @@ const PORTS: readonly [keyof TaxDependencies, InjectionToken][] = [
   ['clock', CLOCK],
 ];
 
-/** Every tax use case shares one dependency object, built from the same ports. */
-function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
+/** The use cases of the adviser's answers share theirs. */
+const ADVISER_PORTS: readonly [keyof AdviserDependencies, InjectionToken][] = [
+  ['unitOfWork', UNIT_OF_WORK],
+  ['answers', ADVISER_ANSWER_REPOSITORY],
+  ['letters', ADVISER_LETTER_REPOSITORY],
+  ['letterVault', ADVISER_LETTER_VAULT],
+  ['letterIntake', ADVISER_LETTER_INTAKE],
+  ['adviserPolicy', ADVISER_POLICY],
+  ['policy', TAX_POLICY],
+  ['adminNames', TAX_ADMIN_NAMES],
+  ['secondAdmin', TAX_SECOND_ADMIN_POLICY],
+  ['stepUp', STEP_UP_CONSUMER],
+  ['audit', AUDIT_WRITER],
+  ['ids', ID_GENERATOR],
+  ['clock', CLOCK],
+];
+
+/** Every use case of one group shares one dependency object, built from the same ports. */
+function useCaseProvider<U, D>(
+  type: UseCaseClass<U, D>,
+  ports: readonly [keyof D, InjectionToken][],
+): FactoryProvider<U> {
   return {
     provide: type,
-    inject: [USE_CASE_GATE, ...PORTS.map(([, token]) => token)],
+    inject: [USE_CASE_GATE, ...ports.map(([, token]) => token)],
     useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
-      new type(
-        gate,
-        Object.fromEntries(
-          PORTS.map(([name], index) => [name, values[index]]),
-        ) as unknown as TaxDependencies,
-      ),
+      new type(gate, Object.fromEntries(ports.map(([name], index) => [name, values[index]])) as D),
   };
 }
 
@@ -87,11 +139,18 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
  * the order (`cart` shows a guest or a customer the tax its prices include through
  * `TAX_PREVIEW_FACADE`, one sum for display), and for the tax a refund reverses (from the frozen
  * values, built behind the Market switch `tax.refundCredit.enabled`, off). Nothing reaches real
- * money until the registered tax agent's written confirmation.
+ * money until the registered tax agent's written confirmation: an admin records it per topic with the
+ * letter (decision 4), and the modules that act on a topic ask `ADVISER_TOPICS_FACADE` whether it is
+ * open. Every topic starts closed. Mondapac's own registration is a dated record here too (decision 6),
+ * unknown until an admin records it: an order freezes it and `OWN_TAX_STATUS_FACADE` tells the payouts.
  */
 @Module({
   imports: [IdentityModule, SellersModule, SettingsModule],
-  controllers: [AdminRateVersionsController],
+  controllers: [
+    AdminRateVersionsController,
+    AdminAdviserAnswersController,
+    AdminOwnRegistrationsController,
+  ],
   providers: [
     PersistenceModule.auditWriterFor('tax'),
     registerAuditActions('tax', TAX_AUDIT_ACTIONS),
@@ -100,6 +159,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     ...taxProviders,
     // Bound at start by `CommissionPayoutsUsualCommissionModule`.
     { provide: TAX_USUAL_COMMISSION, useClass: LateBoundUsualCommission },
+    // Bound at start by `OrderingPlacedOrdersModule`.
+    { provide: TAX_PLACED_ORDERS, useClass: LateBoundPlacedOrders },
     ...[
       CalculateTax,
       CategoryRates,
@@ -111,7 +172,41 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       ScheduleRateVersion,
       CancelRateVersion,
       TryAmount,
-    ].map((type) => useCaseProvider(type as UseCaseClass<unknown>)),
+      ListOwnRegistrations,
+      CreateOwnRegistration,
+      DiscardOwnRegistration,
+      RecordOwnRegistration,
+      WithdrawOwnRegistration,
+      ReadOwnTaxStatus,
+    ].map((type) => useCaseProvider(type as UseCaseClass<unknown>, PORTS)),
+    ...[
+      ListAdviserAnswers,
+      CreateAdviserAnswer,
+      DiscardAdviserAnswer,
+      RecordAdviserAnswer,
+      WithdrawAdviserAnswer,
+      UploadAdviserLetter,
+      DownloadAdviserLetter,
+      ReadOpenTopics,
+      ReadOpenTopicsForSystem,
+      PurgeAdviserLetters,
+    ].map((type) =>
+      useCaseProvider(type as UseCaseClass<unknown, AdviserDependencies>, ADVISER_PORTS),
+    ),
+    registerJobsFrom('tax', [PurgeAdviserLetters], (purge: PurgeAdviserLetters) => [
+      purgeAdviserLettersJob(purge),
+    ]),
+    {
+      provide: ADVISER_TOPICS_FACADE,
+      inject: [ReadOpenTopics, ReadOpenTopicsForSystem],
+      useFactory: (read: ReadOpenTopics, readForSystem: ReadOpenTopicsForSystem) =>
+        new AdviserTopicsFacadeImplementation(read, readForSystem),
+    },
+    {
+      provide: OWN_TAX_STATUS_FACADE,
+      inject: [ReadOwnTaxStatus],
+      useFactory: (read: ReadOwnTaxStatus) => new OwnTaxStatusFacadeImplementation(read),
+    },
     {
       provide: ReverseRefundTax,
       inject: [USE_CASE_GATE],
@@ -138,6 +233,13 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       useFactory: (preview: IncludedTaxPreview) => new TaxPreviewFacadeImplementation(preview),
     },
   ],
-  exports: [TAX_FACADE, TAX_PREVIEW_FACADE, TAX_USUAL_COMMISSION],
+  exports: [
+    TAX_FACADE,
+    TAX_PREVIEW_FACADE,
+    ADVISER_TOPICS_FACADE,
+    OWN_TAX_STATUS_FACADE,
+    TAX_USUAL_COMMISSION,
+    TAX_PLACED_ORDERS,
+  ],
 })
 export class TaxModule {}

@@ -78,6 +78,7 @@ import {
   FakeCommission,
   FakeCommissionRewards,
   FakeTax,
+  FakePlatformDiscountTax,
   FakeTaxCategories,
   FakePickupAddresses,
   FakePickupVault,
@@ -281,6 +282,7 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
     storeProfiles: new InMemoryStoreProfiles(),
     tax: new FakeTax(),
     taxCategories: new FakeTaxCategories(code === 'AU' ? 'taxable' : 'zz_standard'),
+    platformDiscountTax: new FakePlatformDiscountTax(),
     commission: new FakeCommission(),
     commissionRewards: new FakeCommissionRewards(),
     orderProducts: new FakeOrderProducts(),
@@ -1395,7 +1397,7 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
     it('pays partly with store credit: the summary, the payment and the refusals', async () => {
       const on = jest
         .spyOn(ConfigOrderingPolicy.prototype, 'storeCredit')
-        .mockReturnValue({ minimumCardMinor: 50n, confirmAboveMinor: 20000n });
+        .mockReturnValue({ minimumCardMinor: 50n });
       const until = Temporal.Instant.from('2026-10-16T10:00:00Z');
       const check = jest
         .spyOn(IdentityFacadeImplementation.prototype, 'creditSpendCheck')

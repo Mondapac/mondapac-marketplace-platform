@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import { err, minorUnitExponent, ok, Temporal } from '@mondapac/shared-kernel';
+import { err, minorUnitExponent, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, MarketContext, Result } from '@mondapac/shared-kernel';
 import { leftInMonth, monthOf, myWays, ONCE_KINDS, waysOn, type MyWay } from '../domain/activities';
 import { RewardRequested } from '../domain/events';
@@ -13,13 +13,15 @@ import {
   triedTooOften,
   type Redemption,
 } from '../domain/redemption';
+import type { ShopPointsTerms } from '../domain/shop-points';
 import { isUuid, type FieldIssue, type Reward } from '../domain/rewards';
 import { customerOf } from './caller';
 import type { NamedPlan } from './ports/buyer-plans';
 import { lifeOf, writtenEnd } from './points-life-now';
-import { isOpen } from './ports/loyalty-policy';
+import { openForRequest, type ProgramSettings } from './ports/loyalty-policy';
 import type { RedeemDependencies, RedeemFailure } from './redemption-dependencies';
 import { reasonOf } from './run-tally';
+import { openShopPointsForRequest } from './shop-points';
 
 // The buyer's side of turning points into a reward (marketing PR 6.3). It only takes the points and
 // writes down what was promised; `make-reward.ts` makes the reward right after, as the system.
@@ -147,8 +149,8 @@ export async function viewMyPoints(
   const accountId = customerOf(context);
   if (accountId === null) return err({ code: 'access.denied' });
   const { market } = context;
-  const settings = deps.policy.program(market);
-  if (!isOpen(settings)) return err({ code: 'loyalty.disabled' });
+  const settings = await openForRequest(deps, context);
+  if (settings === null) return err({ code: 'loyalty.disabled' });
   const program = await readInForce(deps, market);
   if (!program.ok) return program;
   const version = program.value;
@@ -168,7 +170,7 @@ export async function viewMyPoints(
       const taken = await deps.redemptions.takenSince(market, accountId, since);
       const { on } = await deps.redemptions.switchState(market);
       const available = account?.available ?? 0n;
-      const life = await lifeOf(deps, market);
+      const life = await lifeOf(deps, market, settings);
       const endsAt = life && account && writtenEnd(account, life, now);
       const standingOf = (reward: Reward): RewardStanding => {
         if (!on || !offered.has(reward.id)) return 'NOT_AVAILABLE';
@@ -218,6 +220,11 @@ export interface MyEarning {
   readonly divisor: bigint;
   /** This buyer's rate, by the amount of the whole order: the last row that is not above it. */
   readonly rates: readonly { readonly fromMinor: bigint; readonly rate: number }[];
+  /**
+   * Of the shops asked about, those that give extra points now: `perMajor` for each major unit, on
+   * these products (null: on all the shop sells).
+   */
+  readonly shops: readonly Pick<ShopPointsTerms, 'sellerId' | 'perMajor' | 'productIds'>[];
 }
 
 /**
@@ -228,11 +235,16 @@ export interface MyEarning {
 export async function viewMyEarning(
   deps: RedeemDependencies,
   context: CallContext,
+  input: { readonly shops?: unknown } = {},
 ): Promise<Result<MyEarning, RedeemFailure>> {
   const accountId = customerOf(context);
   if (accountId === null) return err({ code: 'access.denied' });
+  const sellerIds = readShops(input.shops);
+  if (sellerIds === null) {
+    return err({ code: 'validation.failed', fields: [{ path: 'shops', code: 'format' }] });
+  }
   const { market } = context;
-  if (!isOpen(deps.policy.program(market))) return err({ code: 'loyalty.disabled' });
+  if ((await openForRequest(deps, context)) === null) return err({ code: 'loyalty.disabled' });
   const read = await deps.unitOfWork.run<
     { readonly version: ProgramVersion; readonly name: string },
     RedeemFailure
@@ -250,6 +262,7 @@ export async function viewMyEarning(
   );
   if (!read.ok) return read;
   const { version, name } = read.value;
+  const shops = await shopsEarning(deps, context, sellerIds);
   const planId = await deps.plans.planNow(context, accountId);
   // Never the base rate as a guess: the buyer would be told a wrong number.
   if (planId === 'unknown') return err({ code: 'loyalty.unavailable' });
@@ -260,7 +273,46 @@ export async function viewMyEarning(
     rates: version.rows
       .filter(({ on }) => on)
       .map(({ fromMinor }) => ({ fromMinor, rate: rateFor(version, fromMinor, planId) })),
+    shops,
   });
+}
+
+/** The most shops asked about at once: a cart holds fewer. */
+const MAX_SHOPS = 50;
+
+/** The ids of a comma-separated list, or null when it is not one. */
+function readShops(raw: unknown): readonly Id<'Seller'>[] | null {
+  if (raw === undefined) return [];
+  if (typeof raw !== 'string' || raw === '') return null;
+  const parts = raw.split(',');
+  if (parts.length > MAX_SHOPS) return null;
+  const ids = parts.map((part) => parseId<'Seller'>(part));
+  return ids.every((id) => id.ok) ? [...new Set(ids.map(({ value }) => value))] : null;
+}
+
+/** The extra points these shops give now. None while they cannot be told: they are extra. */
+async function shopsEarning(
+  deps: RedeemDependencies,
+  context: CallContext,
+  sellerIds: readonly Id<'Seller'>[],
+): Promise<MyEarning['shops']> {
+  const open = sellerIds.length === 0 ? null : await openShopPointsForRequest(deps, context);
+  if (open === null) return [];
+  const { market } = context;
+  const read = await deps.unitOfWork.run<readonly ShopPointsTerms[], never>(
+    market,
+    async () => ok(await deps.shopPoints.termsAt(market, sellerIds, deps.clock.now())),
+    { readOnly: true },
+  );
+  return read.ok
+    ? read.value
+        .filter(({ perMajor, currency }) => perMajor > 0 && currency === open.settings.currency)
+        .map(({ sellerId, perMajor, productIds }) => ({
+          sellerId,
+          perMajor: Math.min(perMajor, open.settings.maxPerMajor),
+          productIds,
+        }))
+    : [];
 }
 
 export interface RedeemInput {
@@ -315,8 +367,9 @@ export async function redeemPoints(
   if (!program.ok) return program;
   const wanted = program.value?.rewards.filter(({ id }) => id === request.rewardId) ?? [];
   const offered = await offeredAmong(deps, context, wanted);
+  const settings = await openForRequest(deps, context);
   return deps.unitOfWork.run<Redemption, RedeemFailure>(market, () =>
-    redeemInUnit(deps, context, request, offered),
+    redeemInUnit(deps, context, request, offered, settings),
   );
 }
 
@@ -325,6 +378,7 @@ async function redeemInUnit(
   context: CallContext,
   { accountId, rewardId, programVersion, requestKey }: RedeemRequest,
   offered: ReadonlySet<Reward['id']>,
+  settings: ProgramSettings | null,
 ): Promise<Result<Redemption, RedeemFailure>> {
   const { market } = context;
   const account = await deps.points.lockAccount(market, accountId, null);
@@ -335,8 +389,7 @@ async function redeemInUnit(
       ? ok(before)
       : err({ code: 'idempotency.key-reused' });
   }
-  const settings = deps.policy.program(market);
-  if (!isOpen(settings)) return err({ code: 'loyalty.disabled' });
+  if (settings === null) return err({ code: 'loyalty.disabled' });
   if (!(await deps.redemptions.switchState(market)).on) {
     return err({ code: 'loyalty.redemption-stopped' });
   }

@@ -40,9 +40,9 @@ and nothing else. It never decides who invited whom, gives a coupon or moves mon
 
 ## When points are given (PR 6.1, part 2)
 
-Two switches in Market config, both needed: `loyalty.enabled` (AU false) and
-`promotions.gstRulingConfirmed`, the one tax answer for every reward the platform pays. The adviser's
-answer must cover points too. No code flips either.
+Two locks, both needed: `loyalty.enabled` in Market config (AU false) and the adviser topic
+`gifts-and-credit`, which an admin opens by recording the tax adviser's answer; that answer must cover
+points too (docs/modules/tax/notes.md, "The tax adviser's answers").
 
 1. **Paid.** `ordering.order-paid.v1` runs `loyalty.earn-order-points`. It reads the order from
    ordering, the rates in force when it was placed, and the plan the buyer was on then
@@ -182,9 +182,11 @@ stays of an earned level is in `docs/modules/memberships/notes.md`, "Months of a
 During the months purchases earn points at that level's rate. How often (R18: Gold at most twice a year) is `perYear` of the reward, and the free deliveries of such a
 month are `freeDeliveriesPerMonth`: both are set by the admin in the published version.
 
-**ADR-0073:** the tax answer is read in one place, `ConfigLoyaltyPolicy`. When it becomes the topic
-`gifts-and-credit`, it has to be read before the unit and passed in (units do not nest), by a binding
-module. Owners check the topic of their own reward too, after the key.
+**ADR-0073:** the tax answer is the adviser topic `gifts-and-credit`, read through `ConfigLoyaltyPolicy`. Ask
+`openProgram` or `openForRequest` (`application/ports/loyalty-policy.ts`) before the unit and pass the settings
+in: units do not nest. A job throws when the answer cannot be read, so it never takes a written end of points
+off for a fault; a request of a person takes it as closed. Owners check the topic of their own reward too,
+after the key.
 
 **Before `loyalty.enabled`:** `IDENTITY_EMAIL_MARK_HMAC_KEY_K1` set on API and worker (without it the check of
 the returned account cannot be read, so points are taken and every reward waits; seen in the browser try of
@@ -439,6 +441,45 @@ prices them and gives them.
 - An event that is dead leaves a row in `promotions.referral_points` without entries here
   (FE-20261226-referral-points-not-given-check).
 
+## Extra points a shop pays for (PR 6.8, ADR-0081)
+
+A shop gives extra points on its own goods and pays Mondapac for them. **Closed:** `ClosedShopPointsGate` always says
+no, and `loyalty.shopPoints.enabled` is off in Australia.
+
+- **What a shop sets** (`loyalty.shop_terms`, `loyalty.own-shop-points.manage`): whole extra points per major unit, up
+  to `maxPerMajor` of the Market (AU 5), on all it sells or on up to 50 products. One arrangement a shop. 0 turns it off,
+  also while the gate is closed. Each save is a new version; an order takes the one in force when it was placed.
+- **The price** (`loyalty.shop_prices`): what 100 points cost a shop, without tax. An admin sets it with
+  `loyalty.program.publish` and a two-step code; until then it is `startPricePer100Minor` (AU A$1.00). A shop keeps the
+  price it saved with. The admin route also answers what 100 points are worth to a buyer at most (`worthPer100Minor`):
+  above the price Mondapac pays the difference, and a shop could buy points for its friends at a profit.
+- **When they are given.** With the points of the order, in the same unit, only on a part that has points of its own.
+  Rounded down per part. No points for what store credit paid, nor in the buyer's own shop.
+- **They follow their part** (`loyalty.shop_points`): final with it, gone with it. A refund takes back the share of the
+  goods they were for: with chosen products, only a refund of those. Entries have the source `SHOP`.
+- **The highest price**: at the most points a shop can give, they cost at most half of the goods, before tax
+  (`highestPriceFor`; A$10 for 100 points in AU). Above the sale the seller ledger would refuse the charge for good. The
+  Market file is refused as well when its start price is higher.
+- **The charge** (`loyalty.shop_charges`): written when the points become final, returned in part when a later refund
+  takes some back. Posted to the seller ledger after the unit, and again by the job every 15 minutes while `posted_at`
+  is empty. Rows that stay empty for hours mean the seller ledger refuses them: see the log of
+  `loyalty.settle-due-points`.
+- **Points that end unused** give nothing back to the shop (owner decision).
+- **An erased buyer**: waiting extra points end without a charge. A refund after the erasure gives the shop nothing
+  back: the closed account takes no entry any more.
+- **Pages**: the shop sets it on Marketing › Extra points (hidden while closed, except for a shop that still has it on);
+  the admin sets the price on the Points program page.
+- **What a buyer sees**: `mine/earning?shops=...` answers the shops that give extra points now, for up to 50 shops.
+
+**The tax answers** are recorded under the topic `seller-points` of the tax module. It is on hold, so a confirmed answer
+opens nothing yet, and nothing reads it. An answer of `gifts-and-credit` that cannot be read closes a request; the job of an
+order tries again.
+
+**Before the gate opens:** the document a shop gets for the charge, the adviser's open answers, `own-registration` and
+`seller-points` read in place of `ClosedShopPointsGate` and the topic taken off hold, FE-20261226-shop-points-in-reports and
+FE-20261226-shop-points-worth-above-price, and `mine/earning` names only products that are published and that the shop
+sells (today a shop can name any product id, which gives nothing).
+
 ## An erased buyer (R22)
 
 The deletion job calls `LOYALTY_PRIVACY_FACADE.forgetBuyer` after identity erased the account: pending
@@ -446,6 +487,11 @@ and usable points end with one EXPIRY row and the account closes for good, also 
 a late order event writes nothing. A redemption that is HELD ends without its reward. The rows stay with ids only. A shortage stays on the closed account.
 
 ## Deploy
+
+PR 6.8: migrations `loyalty_shop_points`, `ledger_seller_points_kinds` and `ledger_seller_points_kinds_validate`, then
+API and worker together, then the panels. `down.sql` refuses once a price or a shop's terms are saved, or a charge is in
+the seller ledger. From the first charge on never roll the code back past it: older code leaves the charge out of the
+balance and pays the shop too much.
 
 PR 6.7, part 2: migration `referral_points` (promotions and loyalty), then API and worker together, then the admin
 panel and the site, before a program with points is published: an older worker does not know the event, and an

@@ -126,14 +126,69 @@ sale and refund".
 - `sellers` decides it and `tax` knows nothing of it: docs/modules/sellers/notes.md, "Closed for buying until the GST status is
   settled". The Market files of AU and ZZ say
   `sellers.taxRegistrationGate.enforced: false`; a Market file without the line has the rule ON.
-- **For PR 1.7:** implement `UnregisteredSellersTopic` (sellers' port) with the topic `unregistered-sellers`, bind it at start from a
-  module of its own as `seller-health.module.ts` does, remove `ClosedUnregisteredSellersTopic` and its line in
-  `test/app.e2e.spec.ts`. No event is needed when the topic changes: the sweep sees it within 5 minutes.
+- No event is sent when the adviser topic `unregistered-sellers` changes: the sweep sees it within 5 minutes.
 - **For PR 1.2:** the monthly check writes the standing; nothing has to tell the gate.
+
+## The tax adviser's answers, one lock per topic (tax section PR 1.7, ADR-0073 decision 4, 26 Dec 2026)
+
+- **Tables.** `tax.adviser_answers` (draft, recorded, replaced, withdrawn; at most one draft and one recorded per topic;
+  never edited, a trigger guards it) and `tax.adviser_letters` (encrypted under a key of its own, objects outside the row).
+- **Open** means a recorded answer whose verdict is `confirmed`. No row means closed, so every topic starts closed and
+  no migration or seed writes an answer. Closing counts for what is new; what was ordered, granted or published is finished.
+- **Changes.** Prepare without a code; record and withdraw with a reason and a two-step code bound to
+  `<answer id>:<version>`; "Second admin required" (settings) counts for recording. Audit rows, logs and events never hold the
+  adviser's name, number, the answer or a reason. No event is published.
+- **Who may ask.** `contracts/adviser-topics.contract.ts`, not exported from `contracts/index.ts`: dependency-cruiser lets only
+  the listed readers import it (`tax-topics-contract-is-for-its-readers`). A new reader is added there and to
+  `test/contracts/tax-preview-callers.contract.spec.ts`. Ask before a unit of work, never inside one.
+
+  | Reader | Topic |
+  |---|---|
+  | `sellers` (`UNREGISTERED_SELLERS_TOPIC`, bound late by `SellerTaxTopicsModule`) | `unregistered-sellers` |
+  | `commission-payouts`, `marketing` (commission rewards) | `commission` |
+  | `promotions`: what Mondapac pays | `platform-discounts` |
+  | `promotions`: cashback, referral rewards; `loyalty` | `gifts-and-credit` |
+  | `promotions`: gifts with purchase, codes in a batch (points, apology and invite coupons too); `memberships` | both |
+
+- **A fault is not a "no".** `tax.unavailable`: a request does as if the topic were closed, a job tries again and
+  remembers nothing.
+- **The recorded answer is the only lock.** `promotions.gstRulingConfirmed` of the Market file is gone (john, 27 Dec 2026):
+  legal and tax locks are opened on this page, by a Platform Administrator with a two-step code, never by code.
+  `test/tax-topic-readers.spec.ts` holds every former reader of the flag closed without its answer, in both Markets.
+- **On hold.** `TOPICS_ON_HOLD` (`domain/adviser-topic.ts`, and its copy in the admin panel's `answers-types.ts`): a topic that
+  opens something not settled yet stays closed although its answer is confirmed, and the page says "On hold". Today
+  `platform-discounts`: the calculation follows the adviser's answer on discounts (below), but the topic also opens free
+  delivery that Mondapac pays, which the adviser did not answer. The PR that takes the topic off both lists makes sure of
+  that answer, or splits the topic; a confirmed answer recorded meanwhile then opens the topic. The admin was told so when
+  recording it. Also `seller-points` (ADR-0081), until the document a shop gets for its extra points is built. It never holds
+  back real payments (ADR-0073 decision 4.5).
+- **The letter is optional** (john, 26 Dec 2026): `letter_id` is null when the adviser's answer came without one.
+- **Topics nobody reads yet:** `own-registration`, `tax-invoice`, `adjustment-document`, `delivery`, `costs`,
+  `accounting-method`, `seller-points`. Whoever builds the feature adds its reader, its line in `ConfigAdviserPolicy.switchedOn` (so the page can
+  say "In use") and the words under `tax-answers.unlocks` of the admin messages.
+- **Letters.** Same intake as the GST evidence (`src/platform/documents`): type by content, malware scan, fail closed. Job
+  `tax.purge-adviser-letters` deletes a letter no answer took, and the content of one whose last answer ended longer ago
+  than `tax.adviserLetterRetentionDays` (AU 1827). `sellers` and this module check base64 without a pattern over the whole
+  text: on megabytes a pattern sometimes ran out of the engine's stack and answered 500.
+- **Release.** The migration first, then every API and worker node, then the admin panel. Nothing changes for buyers.
 
 ## Discounts Mondapac pays do not lower the seller's taxable amount (26 Dec 2026)
 
-- The rule, the adviser's example ($33.00 with $8.00 off keeps GST of $3.00) and what is still open: ADR-0073, addendum of
+- That is the starting answer of the rule `platform-discount-tax` (Settings > Rules); an admin can change it. The rule, the adviser's example ($33.00 with $8.00 off keeps GST of $3.00) and what is still open: ADR-0073, addendum of
   2026-12-26. No code of `tax` changed: it computes on the amount `ordering` gives it.
 - **For PR 3.1 (tax invoices):** such a line's GST is more than one eleventh of what the buyer paid ($3.00 on $25.00). Ask the adviser
   how the invoice shows it, for example with Mondapac's part of the price on a line of its own.
+
+## Mondapac's own GST status (tax section PR 1.8, ADR-0073 decision 6, 27 Dec 2026)
+
+- **Table.** `tax.own_registrations`: dated periods, registered or not registered; no period in force means unknown. At most
+  one draft per Market. No migration or seed writes a period, and it is never a setting.
+- **Changes.** Prepare without a code; record and withdraw with a reason and a two-step code. The orders a decision
+  touches are counted again at each decision; when they cannot be counted, the decision is refused (`tax.unavailable`).
+  Audit rows, logs and events never hold the reason. No event is published.
+- **Orders.** Checkout freezes Mondapac's status, period and version on the order. A later correction changes no order.
+- **Payouts.** Real payouts wait while the status is unknown (`OwnTaxStatusPrerequisite`); test payouts go on.
+- **Delivery.** The GST on delivery is the version's rate in all three states (ADR-0073, note of 27 December 2026).
+- **Release.** Migrations first, then every API and worker node, then the admin panel. Record the first status only when
+  every node is new: an old node would place orders without it. After that, rolling back the order columns is refused.
+- **For PR 3.4:** freeze the commission's rate beside the status; `own-registration` and `commission` must both be open.

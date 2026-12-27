@@ -73,10 +73,7 @@ export class ConfigOrderingPolicy implements OrderingPolicy {
   storeCredit(market: MarketContext): StoreCreditRules | null {
     const spend = this.markets.get(market.marketId).wallet?.spendAtCheckout;
     if (spend?.enabled !== true || !this.refundsEnabled(market)) return null;
-    return {
-      minimumCardMinor: BigInt(spend.minimumCardMinor),
-      confirmAboveMinor: BigInt(spend.confirmAboveMinor),
-    };
+    return { minimumCardMinor: BigInt(spend.minimumCardMinor) };
   }
 
   currency(market: MarketContext): string {

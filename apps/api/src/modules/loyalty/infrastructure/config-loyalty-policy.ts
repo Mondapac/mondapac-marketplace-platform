@@ -1,22 +1,33 @@
-import type { MarketContext } from '@mondapac/shared-kernel';
+import type { CallContext, MarketContext } from '@mondapac/shared-kernel';
 import type { MarketRegistry } from '../../../platform/market-config/market-registry';
+import {
+  topicsAreOpen,
+  type AdviserTopicsFacade,
+} from '../../tax/contracts/adviser-topics.contract';
 import type {
   LoyaltyPolicy,
   LoyaltySettings,
   ProgramPolicy,
   ProgramSettings,
+  ShopPointsPolicy,
+  ShopPointsSettings,
 } from '../application/ports/loyalty-policy';
 
-/** {@link LoyaltyPolicy} and {@link ProgramPolicy} from Market config; what is not configured is off. */
-export class ConfigLoyaltyPolicy implements LoyaltyPolicy, ProgramPolicy {
-  constructor(private readonly markets: MarketRegistry) {}
+/** The policies of loyalty from Market config; what is not configured is off. */
+export class ConfigLoyaltyPolicy implements LoyaltyPolicy, ProgramPolicy, ShopPointsPolicy {
+  constructor(
+    private readonly markets: MarketRegistry,
+    private readonly tax: AdviserTopicsFacade,
+  ) {}
+
+  taxConfirmed(context: CallContext): Promise<boolean> {
+    return topicsAreOpen(this.tax, context, ['gifts-and-credit']);
+  }
 
   settings(market: MarketContext): LoyaltySettings {
-    const { loyalty, promotions, timezone } = this.markets.get(market.marketId);
+    const { loyalty, timezone } = this.markets.get(market.marketId);
     return {
       enabled: loyalty?.enabled === true,
-      // The Market's one flag for every reward the platform pays.
-      taxConfirmed: promotions?.gstRulingConfirmed === true,
       timeZone: timezone,
     };
   }
@@ -33,6 +44,18 @@ export class ConfigLoyaltyPolicy implements LoyaltyPolicy, ProgramPolicy {
       lossNoticeOn: loyalty.lossNoticeOn,
       maxReturnBps: loyalty.maxReturnBps,
       corrections: loyalty.corrections ?? null,
+    };
+  }
+
+  shopPoints(market: MarketContext): ShopPointsSettings | null {
+    const { loyalty, defaultCurrency } = this.markets.get(market.marketId);
+    if (loyalty?.shopPoints === undefined) return null;
+    const { enabled, maxPerMajor, startPricePer100Minor } = loyalty.shopPoints;
+    return {
+      enabled,
+      maxPerMajor,
+      startPricePer100: BigInt(startPricePer100Minor),
+      currency: defaultCurrency,
     };
   }
 }

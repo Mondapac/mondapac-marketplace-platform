@@ -123,7 +123,9 @@
     "ai-settings",
     "business-details",
     "catalog.tax",
+    "commission-settings",
     "emails",
+    "law-rules",
     "lists-settings",
     "payment-window",
     "refund-limits",
@@ -139,6 +141,7 @@
     "ship-to-retention",
     "social-media-settings",
     "tax",
+    "tax-answers",
     "tax-settings"
   ],
   "(shell)/analytics": [
@@ -399,7 +402,7 @@
     "identity.role"
   ],
   "(shell)/settings/fleets": ["confirm-remove", "fleets"],
-  "(shell)/settings/wallet": ["settings.danger", "wallet"],
+  "(shell)/settings/wallet": ["limits", "settings.danger", "wallet"],
   "(shell)/system-requests": ["identity.members.role", "identity.role", "system-requests"],
   "(shell)/seller-referral": [
     "bulk-decide",

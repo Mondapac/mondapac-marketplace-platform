@@ -100,6 +100,7 @@ describe('nothing writes the tax on the commission yet', () => {
     );
     expect(holders.map(({ file }) => file).sort()).toEqual([
       `${INFRASTRUCTURE}/prisma-admin-dispute-list.reader.ts`,
+      `${INFRASTRUCTURE}/prisma-commission-preview.reader.ts`,
       `${INFRASTRUCTURE}/prisma-dispute.repository.ts`,
       `${INFRASTRUCTURE}/prisma-ledger-report.reader.ts`,
       store,
@@ -153,6 +154,7 @@ describe('nothing writes the tax on the commission yet', () => {
     // The CHECKs that let the readers' tests insert a row, and nothing else.
     expect(naming(migrations, /commission-tax/)).toEqual([
       expect.stringMatching(/_ledger_commission_tax_kinds\/migration\.sql$/),
+      expect.stringMatching(/_ledger_seller_points_kinds\/migration\.sql$/),
     ]);
     // Nobody takes the kinds from the list instead of naming them.
     expect(naming([...api, ...packages, ...scripts], /READ_ONLY_KINDS/)).toEqual([

@@ -156,17 +156,26 @@ describe('Earnings', () => {
           entry(1, { kind: 'commission-tax', direction: 'debit', amount: '500' }),
           entry(2, { kind: 'refund-commission-tax', direction: 'credit', amount: '200' }),
           entry(3, { kind: 'refund-cashback-seller', direction: 'credit', amount: '100' }),
+          entry(4, { kind: 'seller-points', direction: 'debit', amount: '500' }),
         ],
         null,
         currency,
       );
       mount({
         ...initial,
-        totals: { ...initial.totals, commissionTax: '500', refundedCommissionTax: '200' },
+        totals: {
+          ...initial.totals,
+          commissionTax: '500',
+          refundedCommissionTax: '200',
+          sellerPoints: '500',
+          sellerPointsTax: '200',
+        },
       });
       for (const [label, value] of [
         ['Tax on commission', charged],
         ['Tax on commission returned', returned],
+        ['Extra points for buyers', charged],
+        ['Tax on extra points', returned],
       ] as const) {
         const term = screen.getAllByText(label).find((node) => node.tagName === 'DT');
         expect(term?.nextElementSibling?.textContent).toMatch(value);
@@ -175,7 +184,8 @@ describe('Earnings', () => {
       expect(table.getByText('Tax on commission')).toBeTruthy();
       expect(table.getByText('Tax on commission returned')).toBeTruthy();
       expect(table.getByText('Cashback returned')).toBeTruthy();
-      expect(table.getAllByText(/^−/)).toHaveLength(1);
+      expect(table.getByText('Extra points for buyers')).toBeTruthy();
+      expect(table.getAllByText(/^−/)).toHaveLength(2);
       cleanup();
     }
   });
