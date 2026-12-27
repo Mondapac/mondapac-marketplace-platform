@@ -387,12 +387,33 @@ export const SETTINGS_TAX_VIEW = definePermission('settings', {
 });
 
 /**
- * Change the Tax settings page. Protected: one setting is how long a seller with a wrong GST status
- * may go on, another whether one admin alone may approve a tax change. Those two need a stored
+ * Change the Tax settings page. Protected: one setting is how long a seller gets to settle a
+ * difference with the register, another whether one admin alone may approve a tax change. Those two need a stored
  * proposal and a two-step code for it (`settings.tax-control.change`).
  */
 export const SETTINGS_TAX_MANAGE = definePermission('settings', {
   key: 'settings.tax.manage',
+  scope: 'platform',
+  protected: true,
+});
+
+/**
+ * See the law and tax rules of the Market and every change of them (ADR-0076). Protected, like the
+ * other settings view keys given through a role.
+ */
+export const SETTINGS_LAW_RULES_VIEW = definePermission('settings', {
+  key: 'settings.law-rules.view',
+  scope: 'platform',
+  protected: true,
+});
+
+/**
+ * Schedule or cancel a change of a law and tax rule (ADR-0076). Protected: a rule decides what a buyer's
+ * invoice says, what a seller is paid and what is deleted. Every change takes a reason and a fresh
+ * two-step code given for it.
+ */
+export const SETTINGS_LAW_RULES_MANAGE = definePermission('settings', {
+  key: 'settings.law-rules.manage',
   scope: 'platform',
   protected: true,
 });
@@ -438,4 +459,6 @@ export const SETTINGS_PERMISSIONS = declarePermissions('settings', [
   SETTINGS_SIGN_IN_METHODS_VIEW,
   SETTINGS_TAX_MANAGE,
   SETTINGS_TAX_VIEW,
+  SETTINGS_LAW_RULES_MANAGE,
+  SETTINGS_LAW_RULES_VIEW,
 ]);

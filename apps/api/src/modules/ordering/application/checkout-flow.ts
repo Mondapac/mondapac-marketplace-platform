@@ -825,7 +825,7 @@ export async function placeOrder<T>(
     isFirstOrder: !history.value,
     giftHints: step.giftHints === true,
   };
-  // The discounts, the tax on what the buyer pays after them, and the totals (package T2).
+  // The discounts, then the tax and the totals (package T2).
   const keepsRefusedCode = step.keepsRefusedCode === true;
   const tried = await priceWithCode(
     deps,
@@ -952,6 +952,18 @@ export async function placeOrder<T>(
   );
 
   const now = deps.clock.now();
+  // Another general commission rate started while the buyer was checking out: the lines would carry
+  // the rate that ended. Nothing is charged yet, so the check fails and the buyer tries again.
+  const rateEnded = [...rates.value.values()].some(
+    ({ validUntil }) =>
+      validUntil !== undefined && now.epochMilliseconds >= validUntil.epochMilliseconds,
+  );
+  if (rateEnded) {
+    await deps.inventory.releaseOwnReservation(context, {
+      reservationId: reservation.reservationId,
+    });
+    return err({ code: 'ordering.check-unavailable' });
+  }
   const payBy = now.add({ milliseconds: deps.policy.paymentWindowMs() });
   const sellerOrders = plan.sellers.map((seller) => ({
     id: deps.ids.next<'SellerOrder'>(),

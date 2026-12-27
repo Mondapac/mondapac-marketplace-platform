@@ -2035,8 +2035,24 @@ describe('loadMarketConfigs', () => {
       [
         'tax evidence kept for less than a year',
         (c: typeof SELLERS) =>
-          void ((c as { taxEvidenceRetentionDays?: number }).taxEvidenceRetentionDays = 364),
+          void ((c as { taxEvidenceRetentionDays?: number }).taxEvidenceRetentionDays = 1826),
         /taxEvidenceRetentionDays/,
+      ],
+      [
+        'an application kept for less than a month',
+        (c: typeof SELLERS) =>
+          void ((c as { applicationRetention?: unknown }).applicationRetention = {
+            unfinishedDays: 29,
+          }),
+        /unfinishedDays/,
+      ],
+      [
+        'a retention kind nobody knows',
+        (c: typeof SELLERS) =>
+          void ((c as { applicationRetention?: unknown }).applicationRetention = {
+            approvedDays: 365,
+          }),
+        /applicationRetention/,
       ],
       [
         'a zero minimum-order maximum',
@@ -2550,6 +2566,22 @@ describe('loadMarketConfigs', () => {
         expect(() => loadMarketConfigs([withRates(rates)], [QQ])).toThrow(message);
       });
 
+      it.each([
+        ['less than a year', 364],
+        ['more than twenty years', 7306],
+        ['part of a day', 365.5],
+      ])('rejects letters of the tax adviser kept for %s', (_case, adviserLetterRetentionDays) => {
+        const tax = {
+          defaultRateBps: 1000,
+          categoryRatesBps: { standard: 0 },
+          adviserLetterRetentionDays,
+        };
+        const directory = directoryWith({
+          'QQ.json': { ...VALID, catalog: VALID_CATALOG, tax },
+        });
+        expect(() => loadMarketConfigs([directory], [QQ])).toThrow(/adviserLetterRetentionDays/);
+      });
+
       it('rejects rates of a Market without a catalog section', () => {
         expect(() => loadMarketConfigs([withRates({ standard: 0 }, {})], [QQ])).toThrow(
           /names standard, which is not/,
@@ -2790,7 +2822,6 @@ describe('promotions.batchCodes (single-use code batches)', () => {
     newSellerDays: 30,
     priorApprovalDiscountBps: 5000,
     wasPrice: { windowDays: 90, minDaysAtPrice: 28 },
-    gstRulingConfirmed: false,
     maxActivePromotionsPerSeller: 50,
   };
   const BATCH = {
@@ -2910,7 +2941,6 @@ describe('promotions phase 3 limits (customer group, referral, cashback)', () =>
     newSellerDays: 30,
     priorApprovalDiscountBps: 5000,
     wasPrice: { windowDays: 90, minDaysAtPrice: 28 },
-    gstRulingConfirmed: false,
     maxActivePromotionsPerSeller: 50,
   };
   const REFERRAL = {

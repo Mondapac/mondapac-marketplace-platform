@@ -30,6 +30,7 @@ import { ReviewMembers } from './use-cases/review-members.use-case';
 import { SeedBuyerClub } from './use-cases/seed-buyer-club.use-case';
 import { SeedSellerPlans } from './use-cases/seed-seller-plans.use-case';
 import { ViewOwnClub } from './use-cases/view-own-club.use-case';
+import { FakeTaxTopics } from '../../../../test/support/fake-tax-topics';
 
 // The evaluator over its ports (build PR 0.2): what one evaluation writes, two at once, ports that
 // fail, the hourly review, the buyer's own answer, the seed of the buyer club and the copy of the
@@ -92,7 +93,7 @@ describe.each([['AU'], ['ZZ']] as const)('members of plans in market %s', (code)
       planBuilder: builder,
       members,
       purchases: ledger,
-      marketFacts: new ConfigMarketFacts(markets),
+      marketFacts: new ConfigMarketFacts(markets, new FakeTaxTopics()),
       sellers: { storeNames: (_c, ids) => Promise.resolve(new Map(ids.map((s) => [s, s]))) },
       audit: {
         record: (_context: CallContext, entry: AuditEntry) => {

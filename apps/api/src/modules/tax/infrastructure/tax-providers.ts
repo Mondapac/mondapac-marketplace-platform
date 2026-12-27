@@ -16,8 +16,32 @@ import {
   SELLER_REGISTRATIONS,
   type SellerRegistrations,
 } from '../application/ports/seller-registrations';
+import { DocumentIntake } from '../../../platform/documents/document-intake';
+import { MALWARE_SCANNER, type MalwareScanner } from '../../../platform/malware/malware-scanner';
+import { OBJECT_STORE, type ObjectStore } from '../../../platform/storage/object-store';
+import {
+  SUBJECT_KEY_SERVICE,
+  type SubjectKeyService,
+} from '../../../platform/subject-keys/subject-key-service';
+import {
+  ADVISER_ANSWER_REPOSITORY,
+  ADVISER_LETTER_INTAKE,
+  ADVISER_LETTER_REPOSITORY,
+  ADVISER_LETTER_VAULT,
+  ADVISER_POLICY,
+  type AdviserAnswerRepository,
+  type AdviserLetterIntake,
+  type AdviserLetterRepository,
+  type AdviserLetterVault,
+  type AdviserPolicy,
+} from '../application/ports/adviser-answers';
+import { ConfigAdviserPolicy, SubjectKeyAdviserLetterVault } from './adviser-letters';
 import { ConfigTaxPolicy } from './config-tax-policy';
 import { IdentityAdminNames } from './identity-admin-names';
+import {
+  PrismaAdviserAnswerRepository,
+  PrismaAdviserLetterRepository,
+} from './prisma-adviser-answer.repository';
 import { PrismaRateVersionRepository } from './prisma-rate-version.repository';
 import { SellersRegistrations } from './sellers-registrations';
 import { SETTINGS_FACADE, type SettingsFacade } from '../../settings';
@@ -56,5 +80,33 @@ export const taxProviders: readonly FactoryProvider[] = [
     inject: [SELLER_TAX_REGISTRATION],
     useFactory: (sellers: SellerTaxRegistrationReader): SellerRegistrations =>
       new SellersRegistrations(sellers),
+  },
+  {
+    provide: ADVISER_ANSWER_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): AdviserAnswerRepository =>
+      new PrismaAdviserAnswerRepository(prisma),
+  },
+  {
+    provide: ADVISER_LETTER_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): AdviserLetterRepository =>
+      new PrismaAdviserLetterRepository(prisma),
+  },
+  {
+    provide: ADVISER_LETTER_INTAKE,
+    inject: [MALWARE_SCANNER],
+    useFactory: (scanner: MalwareScanner): AdviserLetterIntake => new DocumentIntake(scanner),
+  },
+  {
+    provide: ADVISER_LETTER_VAULT,
+    inject: [OBJECT_STORE, SUBJECT_KEY_SERVICE],
+    useFactory: (store: ObjectStore, keys: SubjectKeyService): AdviserLetterVault =>
+      new SubjectKeyAdviserLetterVault(store, keys),
+  },
+  {
+    provide: ADVISER_POLICY,
+    inject: [MarketRegistry],
+    useFactory: (markets: MarketRegistry): AdviserPolicy => new ConfigAdviserPolicy(markets),
   },
 ];

@@ -13,5 +13,9 @@ export function sellerTaxSourceOf(fact: SellerOrderFact | RefundFact): SellerTax
           amount: fact.total.amount - fact.shipping.amount,
           tax: fact.total.tax - fact.shipping.tax,
         };
-  return { sellerRegistered: null, sellerZone: null, lines: [{ goods, rateBps: 1000 }] };
+  return {
+    sellerRegistered: null,
+    sellerZone: null,
+    lines: [{ goods, rateBps: 1000, platformDiscount: 0n }],
+  };
 }

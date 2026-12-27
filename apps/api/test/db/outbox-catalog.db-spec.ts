@@ -315,6 +315,11 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
   // Customers 4b follow-up: the seller's savings by month read only the rows with a saving.
   'commission_payouts.ledger_entries_market_id_seller_id_occurred_at_saving_idx':
     'CREATE INDEX ledger_entries_market_id_seller_id_occurred_at_saving_idx ON commission_payouts.ledger_entries USING btree (market_id, seller_id, occurred_at) WHERE (saved_amount IS NOT NULL)',
+  // ADR-0077: one first version of a commission setting, one uncancelled follower of a version.
+  'commission_payouts.market_commission_versions_first_key':
+    'CREATE UNIQUE INDEX market_commission_versions_first_key ON commission_payouts.market_commission_versions USING btree (market_id, setting) WHERE (starts_at IS NULL)',
+  'commission_payouts.market_commission_versions_supersedes_key':
+    'CREATE UNIQUE INDEX market_commission_versions_supersedes_key ON commission_payouts.market_commission_versions USING btree (supersedes_id) WHERE (cancelled_at IS NULL)',
   'commission_payouts.outbox_market_id_event_id_unpublished_idx':
     'CREATE INDEX outbox_market_id_event_id_unpublished_idx ON commission_payouts.outbox USING btree (market_id, event_id) WHERE (published_at IS NULL)',
   'commission_payouts.payout_holds_active_seller_idx':
@@ -660,6 +665,11 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
   // AI Gateway G6e2: the relay's claim index of settings.outbox (the in-house rollback notice).
   'settings.outbox_market_id_event_id_unpublished_idx':
     'CREATE INDEX outbox_market_id_event_id_unpublished_idx ON settings.outbox USING btree (market_id, event_id) WHERE (published_at IS NULL)',
+  // ADR-0076: the live versions of a rule are one chain, and no two start together.
+  'settings.law_rule_versions_live_follows_key':
+    'CREATE UNIQUE INDEX law_rule_versions_live_follows_key ON settings.law_rule_versions USING btree (market_id, rule, follows_id) NULLS NOT DISTINCT WHERE (cancelled_at IS NULL)',
+  'settings.law_rule_versions_live_starts_at_key':
+    'CREATE UNIQUE INDEX law_rule_versions_live_starts_at_key ON settings.law_rule_versions USING btree (market_id, rule, starts_at) WHERE (cancelled_at IS NULL)',
   // Tax section PR 1.1: one open proposal per Market and protected tax setting.
   'settings.tax_setting_proposals_open_key':
     "CREATE UNIQUE INDEX tax_setting_proposals_open_key ON settings.tax_setting_proposals USING btree (market_id, code) WHERE ((state)::text = 'open'::text)",
@@ -693,6 +703,10 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
   // purge read the files that were never approved by (last_changed_at, seller_id).
   'sellers.seller_files_market_id_last_changed_at_seller_id_unapproved_idx':
     'CREATE INDEX seller_files_market_id_last_changed_at_seller_id_unapproved_idx ON sellers.seller_files USING btree (market_id, last_changed_at, seller_id) WHERE (approved_revision_id IS NULL)',
+  // docs/design/data/sellers.md 10.2 (seller sign-up PR 0.6b): purged sellers whose access identity
+  // has not erased yet.
+  'sellers.purged_applications_market_id_purged_at_open_idx':
+    'CREATE INDEX purged_applications_market_id_purged_at_open_idx ON sellers.purged_applications USING btree (market_id, purged_at) WHERE (access_erased_at IS NULL)',
   // docs/design/data/sellers.md A11, 3.13 (slice 7a-decide): the decisions in flight for the
   // reconciliation job, one open flag per seller and code, and the open flags for the admin list.
   'sellers.seller_files_market_id_decision_intent_since_idx':
@@ -748,6 +762,11 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
     'CREATE UNIQUE INDEX sliders_active_slot_key ON storefront.sliders USING btree (market_id, slot) WHERE (archived_at IS NULL)',
   'storefront.slider_versions_published_idx':
     "CREATE INDEX slider_versions_published_idx ON storefront.slider_versions USING btree (market_id, slider_id, version DESC) WHERE ((kind)::text = 'published'::text)",
+  // One prepared and one recorded answer of the tax adviser per topic (ADR-0073 decision 4).
+  'tax.adviser_answers_market_id_topic_draft_key':
+    "CREATE UNIQUE INDEX adviser_answers_market_id_topic_draft_key ON tax.adviser_answers USING btree (market_id, topic) WHERE (status = 'draft'::text)",
+  'tax.adviser_answers_market_id_topic_recorded_key':
+    "CREATE UNIQUE INDEX adviser_answers_market_id_topic_recorded_key ON tax.adviser_answers USING btree (market_id, topic) WHERE (status = 'recorded'::text)",
   // One uncancelled version per start of a Market; the read at checkout uses it too (ADR-0073).
   'tax.tax_strategies_market_id_starts_at_scheduled_key':
     "CREATE UNIQUE INDEX tax_strategies_market_id_starts_at_scheduled_key ON tax.tax_strategies USING btree (market_id, starts_at) NULLS NOT DISTINCT WHERE (status = 'scheduled'::text)",

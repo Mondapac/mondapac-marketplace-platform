@@ -1,4 +1,5 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
+import type { BuyingGateRules } from '../../domain/buying-gate';
 import type { IdentifierIndexKey } from '../../domain/business-identifier';
 import type { TaxRegistrationPeriod } from '../../domain/tax-registration';
 import type { TaxRegistrationStanding } from '../../domain/tax-registration-standing';
@@ -82,7 +83,7 @@ export interface TaxRegistrationStore {
   readiness(
     market: MarketContext,
     now: Temporal.Instant,
-    unregisteredMaySell: boolean,
+    rules: BuyingGateRules,
   ): Promise<TaxReadiness>;
 
   addDraft(market: MarketContext, draft: TaxRegistrationDraft): Promise<void>;

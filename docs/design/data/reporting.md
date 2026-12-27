@@ -181,7 +181,7 @@ parts (taxed, tax free, seller not registered, tax not saved) with their tax and
 in `seller_orders` and `refunds`. CHECKs: a sale's `source_id` is its seller order; no amount is negative; tax only on goods
 that were taxed or whose tax is unknown, and never above them; `unregistered_amount` only for a `not-registered` seller, who then
 has no `tax_free_amount`; goods without a saved tax are never `tax_recorded`. That the parts add up to the
-fact's goods is checked by the recorder, not here: the goods are in `seller_orders` and `refunds`. The application role has SELECT,
+fact's goods plus the discounts Mondapac paid on them is checked by the recorder, not here: the goods are in `seller_orders` and `refunds`. The application role has SELECT,
 INSERT and column UPDATE on the measures; the keys, the currency and `seller_zone` are written once, nothing is deleted.
 
 All rows are small (under 200 bytes), so even 10x this volume stays under a few GB with indexes.

@@ -87,6 +87,7 @@ import { REVIEW_QUEUE_REPOSITORY } from './application/ports/review-queue.reposi
 import { SELLER_ACTIVITY } from './application/ports/seller-activity';
 import { GOODS_GROUPS } from './application/ports/goods-groups';
 import { SELLER_CATALOGUE } from './application/ports/seller-catalogue';
+import { GENERAL_COMMISSION } from './application/ports/general-commission';
 import { SELLER_COMMISSION } from './application/ports/seller-commission';
 import {
   FIRST_ORDER_SETTINGS_REPOSITORY,
@@ -333,6 +334,7 @@ const PORTS: readonly [keyof PromotionsDependencies, InjectionToken][] = [
   ['sellerActivity', SELLER_ACTIVITY],
   ['priceHistory', PRICE_HISTORY],
   ['sellerCommission', SELLER_COMMISSION],
+  ['generalCommission', GENERAL_COMMISSION],
   ['sellerCatalogue', SELLER_CATALOGUE],
   ['goodsGroups', GOODS_GROUPS],
   ['productNames', PRODUCT_NAMES],

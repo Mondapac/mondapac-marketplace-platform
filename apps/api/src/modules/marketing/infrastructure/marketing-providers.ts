@@ -24,7 +24,9 @@ import {
   type PromotionsReferralFacade,
 } from '../../promotions';
 import {
+  COMMISSION_PAYOUTS_GENERAL_RATE_FACADE,
   COMMISSION_PAYOUTS_RELEASED_SALES_FACADE,
+  type CommissionPayoutsGeneralRateFacade,
   COMMISSION_PAYOUTS_REWARDS_FACADE,
   type CommissionPayoutsReleasedSalesFacade,
   type CommissionPayoutsRewardsFacade,
@@ -54,7 +56,11 @@ import { DELIVERY_ZONES, type DeliveryZones } from '../application/ports/deliver
 import { CAMPAIGN_PUSH_REGISTRY, type CampaignPushRegistry } from '../contracts/campaign-push';
 import { EMAIL_AUDIENCE, type EmailAudience } from '../application/ports/email-audience';
 import { EMAIL_SAMPLE_LIMIT, type EmailSampleLimit } from '../application/ports/email-sample-limit';
-import { MARKETING_POLICY, type MarketingPolicy } from '../application/ports/marketing-policy';
+import {
+  MARKETING_POLICY,
+  type MarketingPolicy,
+  type ReferralRewardTax,
+} from '../application/ports/marketing-policy';
 import {
   OCCASION_DATES_REPOSITORY,
   type OccasionDatesRepository,
@@ -73,6 +79,10 @@ import {
   type ReferralSales,
   type ReferralShops,
 } from '../application/ports/referral-facts';
+import {
+  GENERAL_COMMISSION,
+  type GeneralCommission,
+} from '../application/ports/general-commission';
 import { REFERRAL_REWARDS, type ReferralRewards } from '../application/ports/referral-rewards';
 import {
   REFERRAL_CODES,
@@ -82,6 +92,10 @@ import {
 } from '../application/ports/seller-referral.repository';
 import { OFFER_SPEND, type OfferSpend } from '../application/ports/offer-spend';
 import { TEXT_LANGUAGES, type TextLanguages } from '../application/ports/text-languages';
+import {
+  ADVISER_TOPICS_FACADE,
+  type AdviserTopicsFacade,
+} from '../../tax/contracts/adviser-topics.contract';
 import { ConfigMarketingPolicy } from './config-marketing-policy';
 import { FacadeEmailAudience } from './facade-email-audience';
 import { PrismaCampaignEmailRepository } from './prisma-campaign-email.repository';
@@ -193,8 +207,11 @@ export const marketingProviders: readonly FactoryProvider[] = [
   },
   {
     provide: MARKETING_POLICY,
-    inject: [MarketRegistry],
-    useFactory: (markets: MarketRegistry): MarketingPolicy => new ConfigMarketingPolicy(markets),
+    inject: [MarketRegistry, ADVISER_TOPICS_FACADE],
+    useFactory: (
+      markets: MarketRegistry,
+      tax: AdviserTopicsFacade,
+    ): MarketingPolicy & ReferralRewardTax => new ConfigMarketingPolicy(markets, tax),
   },
   {
     provide: SOURCE_REPOSITORY,
@@ -238,6 +255,16 @@ export const marketingProviders: readonly FactoryProvider[] = [
     inject: [COMMISSION_PAYOUTS_REWARDS_FACADE],
     useFactory: (rewards: CommissionPayoutsRewardsFacade): ReferralRewards =>
       new FacadeReferralRewards(rewards),
+  },
+  {
+    provide: GENERAL_COMMISSION,
+    inject: [COMMISSION_PAYOUTS_GENERAL_RATE_FACADE],
+    useFactory: (commission: CommissionPayoutsGeneralRateFacade): GeneralCommission => ({
+      rateBps: async (context) => {
+        const read = await commission.generalRateBps(context);
+        return read.ok ? read.value : null;
+      },
+    }),
   },
   { provide: SHEET_WRITER, useFactory: (): SheetWriter => new ExceljsSheetWriter() },
 ];

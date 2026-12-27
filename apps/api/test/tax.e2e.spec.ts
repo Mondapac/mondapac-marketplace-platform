@@ -62,6 +62,18 @@ it('maps every refusal code of the tax routes to its exact status', () => {
     'second-factor.required': 403,
     'second-factor.enrolment-required': 403,
     'tax.unavailable': 503,
+    'tax.adviser-answer-not-found': 404,
+    'tax.adviser-letter-not-found': 404,
+    'tax.adviser-answer-state': 409,
+    'tax.adviser-answer-prepared': 409,
+    'file.unsupported-type': 415,
+    'file.too-large': 413,
+    'file.too-many-pixels': 422,
+    'file.unreadable': 422,
+    'file.password-protected': 422,
+    'file.infected': 422,
+    'file.busy': 503,
+    'file.scan-unavailable': 503,
   });
 });
 

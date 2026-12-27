@@ -115,6 +115,8 @@ function exported(
     | 'TEST_FEATURE_SET_CREATE_DATABASE_URL'
     | 'TEST_CUSTOMER_RULE_GROUPS_DATABASE_URL'
     | 'TEST_ACCOUNT_DELETION_DATABASE_URL'
+    | 'TEST_SELLER_PURGE_DATABASE_URL'
+    | 'TEST_SELLER_PURGE_OWNER_DATABASE_URL'
     | 'TEST_NET_REVENUE_SYNC_DATABASE_URL'
     | 'TEST_PRODUCT_PAIRS_DATABASE_URL'
     | 'TEST_PRODUCT_PAIRS_OWNER_DATABASE_URL'
@@ -714,4 +716,16 @@ export function customerRuleGroupsTestDatabaseUrl(): string {
  */
 export function accountDeletionTestDatabaseUrl(): string {
   return exported('TEST_ACCOUNT_DELETION_DATABASE_URL');
+}
+
+/**
+ * The copy that sellers-purge-abandoned.db-spec.ts purges whole Markets on (global-setup.ts), as the
+ * application login and as its owner (the owner sets identity's state and ages rows).
+ */
+export function sellerPurgeTestDatabaseUrl(): string {
+  return exported('TEST_SELLER_PURGE_DATABASE_URL');
+}
+
+export function sellerPurgeOwnerTestDatabaseUrl(): string {
+  return exported('TEST_SELLER_PURGE_OWNER_DATABASE_URL');
 }

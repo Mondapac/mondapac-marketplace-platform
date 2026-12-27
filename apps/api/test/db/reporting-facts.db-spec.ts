@@ -606,6 +606,7 @@ describe.each(TEST_MARKETS)('reporting facts and rollups in market %s (database)
     const line = (amount: bigint, tax: bigint, rateBps: number | null) => ({
       goods: { amount, tax },
       rateBps,
+      platformDiscount: 0n,
     });
     const source = (overrides: Partial<SellerTaxSource> = {}): SellerTaxSource => ({
       sellerRegistered: true,
