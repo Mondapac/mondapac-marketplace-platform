@@ -16,8 +16,6 @@ export interface TaxSettings {
   readonly timeZone: string;
   readonly currency: string;
   readonly pricesIncludeTax: boolean;
-  /** The Market's usual commission, only to fill in "Try an amount"; null when it has none. */
-  readonly usualCommissionBps: number | null;
 }
 
 export interface TaxPolicy {
