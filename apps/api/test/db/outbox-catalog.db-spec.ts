@@ -596,6 +596,10 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
     "CREATE UNIQUE INDEX business_file_revisions_market_id_seller_id_approved_key ON sellers.business_file_revisions USING btree (market_id, seller_id) WHERE (status = 'approved'::text)",
   'sellers.business_file_revisions_market_id_seller_id_pending_key':
     "CREATE UNIQUE INDEX business_file_revisions_market_id_seller_id_pending_key ON sellers.business_file_revisions USING btree (market_id, seller_id) WHERE (status = 'pending'::text)",
+  'sellers.area_waiting_entries_confirmed_email_key':
+    'CREATE UNIQUE INDEX area_waiting_entries_confirmed_email_key ON sellers.area_waiting_entries USING btree (market_id, email_index) WHERE (confirmed_at IS NOT NULL)',
+  'sellers.area_waiting_entries_confirmed_postcode_idx':
+    'CREATE INDEX area_waiting_entries_confirmed_postcode_idx ON sellers.area_waiting_entries USING btree (market_id, postcode) WHERE (confirmed_at IS NOT NULL)',
   'sellers.business_file_revisions_market_id_kind_created_at_pending_idx':
     "CREATE INDEX business_file_revisions_market_id_kind_created_at_pending_idx ON sellers.business_file_revisions USING btree (market_id, kind, created_at, id) WHERE (status = 'pending'::text)",
   // ADR-0064 (docs/design/data/sellers.md 3.15): one open busy time or pause and one open closing.
