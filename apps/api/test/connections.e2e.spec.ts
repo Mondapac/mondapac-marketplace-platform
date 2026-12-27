@@ -16,6 +16,10 @@ import { EraseExpiredConnections } from '../src/modules/settings/application/use
 import { SETTINGS_CONNECTIONS_STEP_UP } from '../src/modules/settings/contracts/step-up';
 import { csrfTokenFor } from '../src/platform/call-context/csrf';
 import { CLOCK } from '../src/platform/clock/clock.module';
+import {
+  CONNECTION_FETCH,
+  type ConnectionFetch,
+} from '../src/platform/connections/connection-check';
 import { CONNECTION_STORE } from '../src/platform/connections/connection-store';
 import { CONNECTIONS, type Connections } from '../src/platform/connections/connections';
 import { PLATFORM_TENANT_ID } from '../src/platform/market-context/tenant';
@@ -59,6 +63,19 @@ describe.each(TEST_MARKETS)('connections over HTTP in market %s', (code) => {
   let clock: FixedClock;
   let store: MemoryConnectionStore;
   let answers: unknown[];
+  /** The outside service: the GUIDs it was asked about, and what it says. */
+  let asked: (string | null)[];
+  let register: 'working' | 'refused' | 'down';
+  const outside: ConnectionFetch = (url) => {
+    asked.push(new URL(url).searchParams.get('guid'));
+    // An error of the client can quote the address, and the address holds the key.
+    if (register === 'down') return Promise.reject(new Error(`no route to ${url}`));
+    const answer =
+      register === 'working'
+        ? { Abn: '51824753556', Message: '' }
+        : { Abn: '', Message: 'The GUID entered is not recognised as a Registered Party' };
+    return Promise.resolve(new Response(`callback(${JSON.stringify(answer)})`));
+  };
 
   const marketOf = () => testMarketContext(code, PLATFORM_TENANT_ID);
 
@@ -78,6 +95,8 @@ describe.each(TEST_MARKETS)('connections over HTTP in market %s', (code) => {
     clock = new FixedClock(START);
     store = new MemoryConnectionStore();
     answers = [];
+    asked = [];
+    register = 'working';
     ({ app, logLines } = await apps.get('connections', {
       panelOrigins: true,
       env: {
@@ -92,6 +111,8 @@ describe.each(TEST_MARKETS)('connections over HTTP in market %s', (code) => {
           .useValue(current(() => clock))
           .overrideProvider(UNIT_OF_WORK)
           .useValue(rollingBack)
+          .overrideProvider(CONNECTION_FETCH)
+          .useValue(outside)
           .overrideProvider(CONNECTION_STORE)
           .useValue(current(() => store)),
     }));
@@ -220,6 +241,23 @@ describe.each(TEST_MARKETS)('connections over HTTP in market %s', (code) => {
         },
       ],
     });
+    // A test of the key in use, a refused key, and a service that is down.
+    const test = () => call('post', '/abn-lookup/test', headers);
+    const tested = await test();
+    expect([tested.status, tested.body]).toMatchObject([200, { outcome: 'working' }]);
+    expect(asked).toEqual([FIRST, SECOND, SECOND]);
+    const third = { values: { guid: FIRST }, expectedVersion: 2 };
+    for (const [state, code] of [
+      ['refused', 'settings.connection-refused'],
+      ['down', 'settings.connection-no-answer'],
+    ] as const) {
+      register = state;
+      const stopped = await call('post', '/abn-lookup/drafts', headers, third);
+      expect([stopped.status, stopped.body]).toMatchObject([409, { code }]);
+      expect((await test()).status).toBe(200);
+    }
+    register = 'working';
+
     await command('restore');
     expect(inUse()).toBe(FIRST);
     await command('remove');
@@ -260,7 +298,7 @@ describe.each(TEST_MARKETS)('connections over HTTP in market %s', (code) => {
     const seen = {
       ...{ answers, logLines, audits: fakes.audits, events: fakes.events, mails: fakes.mails },
       security: fakes.securityEvents,
-      stored: [[...store.sets.values()], [...store.records.values()], store.changes],
+      stored: [store.sets, store.records, store.changes, store.kept],
     };
     expect(fakes.audits.map(({ action }) => action)).toContain('settings.connection.changed');
     expect(logLines.some((line) => JSON.stringify(line).includes('connections.opened'))).toBe(true);
@@ -284,6 +322,7 @@ describe.each(TEST_MARKETS)('connections over HTTP in market %s', (code) => {
       await call('get', '/abn-lookup/history', viewer),
       await call('post', '/abn-lookup/drafts', viewer, draft),
       await call('post', '/abn-lookup/leaked', viewer, { expectedVersion: 0 }),
+      await call('post', '/abn-lookup/test', viewer),
       await call('post', `/drafts/${id(1)}/apply`, viewer),
     ]) {
       expect([answer.status, (answer.body as { code: string }).code]).toEqual([
@@ -292,6 +331,7 @@ describe.each(TEST_MARKETS)('connections over HTTP in market %s', (code) => {
       ]);
     }
     expect(store.sets.size).toBe(0);
+    expect(asked).toEqual([]);
     expect((await call('post', '/stripe/drafts', headers, draft)).status).toBe(404);
   });
 });

@@ -1,23 +1,28 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
 import type {
   ConnectionChange,
+  ConnectionCheckRecord,
   ConnectionHistoryRecord,
   ConnectionRecord,
   ConnectionStore,
   ConnectionValueRecord,
 } from '../../src/platform/connections/connection-store';
 
-/** The three connection tables in memory, with the rules of the real store (ADR-0080). */
+/** The four connection tables in memory, with the rules of the real store (ADR-0080). */
 export class MemoryConnectionStore implements ConnectionStore {
   readonly records = new Map<string, ConnectionRecord>();
   readonly sets = new Map<string, ConnectionValueRecord & { readonly marketId: string }>();
   readonly changes: (ConnectionHistoryRecord & { marketId: string; service: string })[] = [];
+  readonly kept = new Map<string, ConnectionCheckRecord & { readonly marketId: string }>();
   down = false;
 
   /** Keeps the rows of now; the answer puts them back. */
   savepoint(): () => void {
     const [records, sets, changes] = [[...this.records], [...this.sets], [...this.changes]];
+    const kept = [...this.kept];
     return () => {
+      this.kept.clear();
+      for (const [key, check] of kept) this.kept.set(key, check);
       this.records.clear();
       this.sets.clear();
       for (const [key, record] of records) this.records.set(key, record);
@@ -130,5 +135,27 @@ export class MemoryConnectionStore implements ConnectionStore {
         changedAt,
         changedBy,
       }));
+  }
+  async checks(
+    market: MarketContext,
+    valueIds: readonly Id<'ServiceConnectionValue'>[],
+  ): Promise<readonly ConnectionCheckRecord[]> {
+    await Promise.resolve();
+    this.#up();
+    return [...this.kept.values()].filter(
+      ({ marketId, valueId }) =>
+        marketId === market.marketId && (valueId === null || valueIds.includes(valueId)),
+    );
+  }
+  async saveCheck(
+    market: MarketContext,
+    _id: Id<'ServiceConnectionCheck'>,
+    check: ConnectionCheckRecord,
+  ): Promise<void> {
+    await Promise.resolve();
+    this.kept.set(`${market.marketId}|${check.service}|${check.valueId ?? 'server'}`, {
+      ...check,
+      marketId: market.marketId,
+    });
   }
 }

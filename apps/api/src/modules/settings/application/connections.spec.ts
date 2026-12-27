@@ -188,6 +188,10 @@ describe.each(TEST_MARKETS)('the Connections page in market %s', (code) => {
       },
       names: { namesOf: () => Promise.resolve(new Map([[SARA, 'Sara']])) },
       ids: new SequenceIdGenerator(clock),
+      // SERVICE has no probe, so nothing is tested here: connection-tests.spec covers the tests.
+      tester: { test: () => Promise.reject(new Error('not tested here')) },
+      testLimit: { take: () => Promise.reject(new Error('not tested here')) },
+      switches: new Map(),
     };
   };
 

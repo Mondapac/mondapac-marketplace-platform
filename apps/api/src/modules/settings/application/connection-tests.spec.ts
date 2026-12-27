@@ -54,6 +54,7 @@ class MemoryConnections implements ConnectionStore {
   find = () => Promise.resolve(this.record);
   values = (_market: MarketContext, ids: readonly string[]) =>
     Promise.resolve(this.rows.filter((row) => ids.includes(row.id)));
+  lock = () => Promise.resolve();
   addDraft = (_market: MarketContext, draft: ConnectionValueRecord) => {
     this.rows = [...this.rows.filter((row) => row.appliedAt !== null), draft];
     return Promise.resolve();

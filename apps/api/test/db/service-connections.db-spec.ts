@@ -18,10 +18,11 @@ import { ownerTestDatabaseUrl, testDatabaseUrl } from './test-database';
 const T0 = Temporal.Instant.from('2026-12-27T01:00:00Z');
 const [CHECK, UNIQUE, RESTRICT, NO_PRIVILEGE] = ['23514', '23505', '23001', '42501'];
 const FOREIGN_KEY = '23503';
-const [VALUES, CONNECTIONS, HISTORY] = [
+const [VALUES, CONNECTIONS, HISTORY, CHECKS] = [
   'platform.service_connection_values',
   'platform.service_connections',
   'platform.service_connection_history',
+  'platform.service_connection_checks',
 ];
 
 describe.each(TEST_MARKETS)('connections in market %s (database)', (code) => {
@@ -242,6 +243,45 @@ describe.each(TEST_MARKETS)('connections in market %s (database)', (code) => {
     expect(rows).toEqual([
       { wrapped_key: null, wrapping_key_id: null, sealed_fields: null, erased: true },
     ]);
+  });
+
+  it('keeps the last test of each set and of the value of the server, also when two are written at once', async () => {
+    const mine = await addDraft();
+    const check = (
+      valueId: Id<'ServiceConnectionValue'> | null,
+      outcome: 'working' | 'refused' | 'no-answer',
+      where = market,
+    ) =>
+      inUnit(
+        () =>
+          store.saveCheck(where, ids.next<'ServiceConnectionCheck'>(), {
+            ...{ service, valueId, outcome, checkedAt: T0, checkedBy: ADMIN },
+          }),
+        where,
+      );
+    const kept = async (where = market) =>
+      (await inUnit(() => store.checks(where, [mine]), where))
+        .filter((row) => row.service === service)
+        .map(({ valueId, outcome }) => [valueId, outcome]);
+    await Promise.all([check(mine, 'no-answer'), check(mine, 'no-answer')]);
+    await check(mine, 'working');
+    await check(null, 'no-answer');
+    await check(null, 'refused');
+    expect(await kept()).toEqual(
+      expect.arrayContaining([
+        [mine, 'working'],
+        [null, 'refused'],
+      ]),
+    );
+    expect(await kept()).toHaveLength(2);
+    // Another Market sees none of it, and cannot keep a test of this Market's set.
+    expect(await kept(other)).toEqual([]);
+    await expect(check(mine, 'working', other)).rejects.toThrow();
+    // The application changes the outcome only, and deletes nothing.
+    const where = `WHERE service = $1`;
+    await refused(app, `UPDATE ${CHECKS} SET value_id = NULL ${where}`, [service], NO_PRIVILEGE!);
+    await refused(app, `UPDATE ${CHECKS} SET outcome = 'fine' ${where}`, [service], CHECK!);
+    await refused(app, `DELETE FROM ${CHECKS} ${where}`, [service], NO_PRIVILEGE!);
   });
 
   it('shows nothing of another Market', async () => {
