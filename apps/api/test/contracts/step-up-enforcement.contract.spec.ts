@@ -78,6 +78,7 @@ const ENFORCED_INSIDE_THE_FLOW = [
   'wallet.limit.change', // changeLimit: every one, for that amount over that change only
   'wallet.limit.approve', // approveLimit: every one, for that change only
   'wallet.limit.cancel', // cancelLimit: every one, for that change only
+  'wallet.credit.settle', // settle, approve and reject of a settlement: every one, for that customer or that settlement only
   'wallet.credit.spend', // a buyer action (ADR-0066): IdentityFacade.creditSpendCheck, no decorator opens it
 ];
 

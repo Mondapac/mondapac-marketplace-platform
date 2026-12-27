@@ -1203,6 +1203,7 @@
   { "name": "notifications.send-campaign-push", "rule": "system" },
   { "name": "notifications.send-cart-reminders", "rule": "system" },
   { "name": "notifications.send-commission-change-notices", "rule": "system" },
+  { "name": "notifications.send-credit-settled-mail", "rule": "system" },
   { "name": "notifications.send-first-product-live-mail", "rule": "system" },
   { "name": "notifications.send-item-unavailable-refund-mail", "rule": "system" },
   { "name": "notifications.send-mail-text-notice", "rule": "system" },
@@ -1947,9 +1948,11 @@
   { "name": "wallet.capture-hold", "rule": "system" },
   { "name": "wallet.claw-back-credit", "rule": "system" },
   { "name": "wallet.expire-admin-credit-requests", "rule": "system" },
+  { "name": "wallet.expire-settlements", "rule": "system" },
   { "name": "wallet.expire-wallet-credit", "rule": "system" },
   { "name": "wallet.grant-credit", "rule": "system" },
   { "name": "wallet.hold-own-credit", "rule": "own-resources", "whenSellerNotApproved": "deny" },
+  { "name": "wallet.last-settled-at", "rule": "system" },
   { "name": "wallet.own-balance-of", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   {
     "name": "wallet.own-credit-movements",
@@ -1978,6 +1981,7 @@
   { "name": "wallet.release-hold", "rule": "system" },
   { "name": "wallet.release-own-credit", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "wallet.return-credit", "rule": "system" },
+  { "name": "wallet.settled-credit-of", "rule": "system" },
   { "name": "wallet.view-my-history", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "wallet.view-my-wallet", "rule": "own-resources", "whenSellerNotApproved": "deny" }
 ]

@@ -303,6 +303,10 @@ const MONEY_FIELD_ALLOW_LIST: readonly string[] = [
   'wallet.order-credit.returned.after.amount',
   'wallet.order-credit.returned.after.expired',
   // The credit a customer had left, settled before the account is deleted.
+  'wallet.credit-settlement.approved.after.promo',
+  'wallet.credit-settlement.approved.after.refund',
+  'wallet.credit-settlement.requested.after.promo',
+  'wallet.credit-settlement.requested.after.refund',
   'wallet.customer-credit.settled.after.promo',
   'wallet.customer-credit.settled.after.refund',
 ];

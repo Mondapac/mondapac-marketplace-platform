@@ -245,6 +245,8 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'notifications.admin-wallet-limit-notice',
       // Panel sound phase 2 (Web Push): the sellers' phones, for a near deadline and a new order.
       'notifications.answer-soon-push',
+      // The email to a customer whose store credit was settled.
+      'notifications.credit-settled-mail',
       'notifications.customer-review-notice',
       'notifications.first-product-live-mail',
       'notifications.item-unavailable-refund-mail',

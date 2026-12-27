@@ -7966,6 +7966,72 @@
     }
   },
   {
+    "action": "wallet.credit-settlement.approved",
+    "targetType": "wallet.credit-settlement",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": {
+      "status": "enumOf(pending)"
+    },
+    "after": {
+      "customerAccountId": "id",
+      "promo": "optional(money)",
+      "refund": "optional(money)",
+      "refundOutcome": "optional(enumOf(paid-back|given-up))",
+      "requestedBy": "id",
+      "status": "enumOf(approved)",
+      "stepUpSessionId": "id",
+      "stepUpVerifiedAt": "instant"
+    }
+  },
+  {
+    "action": "wallet.credit-settlement.expired",
+    "targetType": "wallet.credit-settlement",
+    "targetId": "id",
+    "actors": ["system"],
+    "before": {
+      "status": "enumOf(pending)"
+    },
+    "after": {
+      "requestedBy": "id",
+      "status": "enumOf(expired)"
+    }
+  },
+  {
+    "action": "wallet.credit-settlement.rejected",
+    "targetType": "wallet.credit-settlement",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": {
+      "status": "enumOf(pending)"
+    },
+    "after": {
+      "reasonCode": "enumOf(no-agreement|payment-not-found|wrong-details|duplicate|policy)",
+      "requestedBy": "id",
+      "status": "enumOf(rejected)",
+      "stepUpSessionId": "id",
+      "stepUpVerifiedAt": "instant"
+    }
+  },
+  {
+    "action": "wallet.credit-settlement.requested",
+    "targetType": "wallet.credit-settlement",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "approvalReason": "enumOf(issue-cap|daily-cap)",
+      "customerAccountId": "id",
+      "expiresAt": "instant",
+      "promo": "optional(money)",
+      "refund": "optional(money)",
+      "refundOutcome": "optional(enumOf(paid-back|given-up))",
+      "status": "enumOf(pending)",
+      "stepUpSessionId": "id",
+      "stepUpVerifiedAt": "instant"
+    }
+  },
+  {
     "action": "wallet.customer-credit.settled",
     "targetType": "wallet.credit-settlement",
     "targetId": "id",
