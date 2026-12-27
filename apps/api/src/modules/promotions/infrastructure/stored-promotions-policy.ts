@@ -2,7 +2,6 @@ import { Logger } from '@nestjs/common';
 import type { Clock, MarketContext } from '@mondapac/shared-kernel';
 import { readLimits, StoredLimits, type LimitRepository } from '../../../platform/dated-limits';
 import type { MarketRegistry } from '../../../platform/market-config/market-registry';
-import { reduceDatabaseError } from '../../../platform/persistence/database-error';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
 import type {
@@ -141,7 +140,8 @@ export class StoredPromotionsPolicy implements PromotionsPolicy {
       this.#logger.error({
         msg: 'promotions.limits-unreadable',
         marketId: market.marketId,
-        error: reduceDatabaseError(error),
+        // The name only: a message can hold values, and whoever catches the error reduces it.
+        error: error instanceof Error ? error.name : 'unknown',
       });
       throw error;
     }
