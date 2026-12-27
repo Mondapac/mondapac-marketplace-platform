@@ -79,6 +79,7 @@ describe.each([
     expect(cart?.source.items[key]).toEqual({
       name: 'Lamb mince, 500 g',
       sellerId: SELLER,
+      productId: PRODUCT,
       sellerName: 'Halal Corner',
       category: '',
       price: { amount: 1250, currency },

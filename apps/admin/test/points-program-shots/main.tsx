@@ -394,6 +394,14 @@ function Screen() {
       publisher={scenario !== 'viewer'}
       csrfToken="tok"
       zone={zone}
+      shopPrice={{
+        version: 1,
+        pricePer100Minor: '70',
+        currency: 'AUD',
+        open: false,
+        maxPricePer100Minor: '1000',
+        worthPer100Minor: '83',
+      }}
     />
   );
 }

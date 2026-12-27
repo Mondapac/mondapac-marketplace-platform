@@ -10491,6 +10491,10 @@ button.login {
   min-width: 0;
   overflow-wrap: anywhere;
 }
+.pt-earn small {
+  display: block;
+  font-size: inherit;
+}
 .pt-earn .ico {
   flex: none;
   width: 18px;

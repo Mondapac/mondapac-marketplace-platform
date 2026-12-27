@@ -77,6 +77,8 @@ describe.each(TEST_MARKETS)('pickup code store in market %s (database)', (code) 
       cancelledAt: null,
       version: 1,
       taxStrategyId: ids.next<'TaxStrategy'>(),
+      platformRegistered: null,
+      platformRegistrationPeriodId: null,
       shipToSealed: `v1.ship-to-of-${orderId}`,
       sellerOrders: [
         {

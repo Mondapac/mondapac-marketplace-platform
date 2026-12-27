@@ -17,7 +17,7 @@ export interface PaidPart {
 const ceilDiv = (value: bigint, by: bigint): bigint => (value + by - 1n) / by;
 
 /** The goods not paid with store credit; the credit counts against goods and delivery alike. */
-function earningOf({ goods, total, credit }: Omit<PaidPart, 'sellerOrderId'>): bigint {
+export function earningOf({ goods, total, credit }: Omit<PaidPart, 'sellerOrderId'>): bigint {
   if (goods <= 0n || total <= 0n) return 0n;
   const earning = goods - ceilDiv(credit * goods, total);
   return earning > 0n ? earning : 0n;

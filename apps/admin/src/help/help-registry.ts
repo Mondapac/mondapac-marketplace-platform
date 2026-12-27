@@ -179,6 +179,7 @@ export const HELP_REGISTRY: HelpRegistry = {
     { route: '/settings/tax/answers', slug: 'settings-tax-answers' },
     { route: '/settings/tax/answers/questions', slug: 'settings-tax-answers-questions' },
     { route: '/settings/wallet', slug: 'settings-wallet' },
+    { route: '/settings/commission-payouts', slug: 'settings-commission-payouts' },
     { route: '/settings/refund-limits', slug: 'settings-refund-limits' },
     { route: '/settings/promotions', slug: 'settings-promotions' },
     { route: '/settings/free-delivery/areas', slug: 'settings-free-delivery-areas' },

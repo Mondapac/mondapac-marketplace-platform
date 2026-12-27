@@ -101,7 +101,7 @@ afterEach(cleanup);
 describe('the Adviser answers page', () => {
   it('shows every topic closed at the start, with what it unlocks', () => {
     mount();
-    expect(screen.getAllByText('Waiting')).toHaveLength(10);
+    expect(screen.getAllByText('Waiting')).toHaveLength(TOPICS.length);
     const row = within(rowOf('Tax invoices for sellers'));
     expect(row.getByText('Nothing yet. Numbered tax invoices will need it.')).toBeTruthy();
     expect(row.getByText('No answer yet')).toBeTruthy();

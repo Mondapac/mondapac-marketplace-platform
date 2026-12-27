@@ -5,6 +5,7 @@ import { Client } from 'pg';
 import { PrismaMarketCommissionRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-market-commission.repository';
 import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
 import { TEST_MARKETS } from '../support/test-config';
+import { holdMarketCommissionTable } from './market-commission-table';
 import {
   createPersistence,
   marketOf,
@@ -75,6 +76,7 @@ describe.each(TEST_MARKETS)('market commission versions in market %s (database)'
     owner = new Client({ connectionString: ownerTestDatabaseUrl() });
     await sql.connect();
     await owner.connect();
+    await holdMarketCommissionTable(owner);
   });
   beforeEach(clean);
   afterAll(async () => {
@@ -281,7 +283,8 @@ describe.each(TEST_MARKETS)('market commission versions in market %s (database)'
     for (const statement of [
       `UPDATE ${table} SET rate_bps = 1 WHERE id = '${waiting}'`,
       `DELETE FROM ${table} WHERE id = '${waiting}'`,
-      `TRUNCATE ${table}`,
+      // CASCADE: without it the foreign key of the recorded starts refuses first.
+      `TRUNCATE ${table} CASCADE`,
     ]) {
       expect(await codeOf(owner.query(statement))).toBe(REFUSED);
     }

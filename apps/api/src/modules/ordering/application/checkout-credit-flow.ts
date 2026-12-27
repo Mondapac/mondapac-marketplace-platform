@@ -108,6 +108,7 @@ async function tiedToOneOf(
 }
 
 interface CreditSpendDependencies {
+  readonly wallet: Pick<WalletFacade, 'ownSpendConfirmLimit'>;
   readonly policy: Pick<OrderingPolicy, 'storeCredit'>;
   readonly identity: Pick<IdentityFacade, 'creditSpendCheck'>;
   readonly orders: Pick<OrderRepository, 'creditSpentSince'>;
@@ -132,8 +133,7 @@ export async function checkCreditSpend(
   amount: Money,
 ): Promise<CreditSpendCheck | 'unavailable'> {
   const { market } = context;
-  const rules = deps.policy.storeCredit(market);
-  if (rules === null) return 'unavailable';
+  if (deps.policy.storeCredit(market) === null) return 'unavailable';
   try {
     const spent = await deps.unitOfWork.run<bigint, never>(
       market,
@@ -147,9 +147,10 @@ export async function checkCreditSpend(
         ),
       { readOnly: true },
     );
-    if (spent.ok) {
+    const limit = await deps.wallet.ownSpendConfirmLimit(context);
+    if (spent.ok && limit.ok) {
       const checked = await deps.identity.creditSpendCheck(context, {
-        aboveLimit: spent.value + amount.amount > rules.confirmAboveMinor,
+        aboveLimit: spent.value + amount.amount > limit.value.amount,
       });
       if (checked.ok) return checked.value;
     }
