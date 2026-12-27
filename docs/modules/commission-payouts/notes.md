@@ -80,6 +80,10 @@ Design: G2 section 3.6 (state machine), 4.5 to 4.7 (planning, gate, run), 11 (re
 - `commission-payouts.reconcile-instructions`, every 5 minutes. Asks payments by key. A key payments
   never saw is sent by this job after the same re-check. After twice the send lease the key is
   fenced (`abandonTransfer`); after 15 minutes it is asked once more and closed as NOT_SENT.
+- `commission-payouts.check-money`, every hour, one night's work: compares the books with Stripe day by
+  day, stores the differences, alerts, and holds the payouts of a seller whose transfer differs. It
+  corrects nothing (design 4.9a; accounting 1.3). After Stripe it compares our own books: payouts with the
+  ledger and the journal, store credit with `wallet`'s book, commission rewards with their entries (4.9b).
 - Consumer of `payments.transfer-changed.v1`: a trigger only; the payout follows the state read by key.
 
 **Routes**
@@ -194,6 +198,31 @@ Rules: docs/design/domain/commission-payouts.md 4.11a; table: docs/design/data/c
   seller owes). They name the seller, not the payout: FE-20261227-payout-alert-names-payout.
 - A hold for a changed payout account is released by an admin on the seller's payouts, like any other hold.
 
+## The nightly comparison with Stripe (accounting 1.3, 2026-12-27)
+
+Rules: docs/design/domain/commission-payouts.md 4.9a and docs/design/domain/payments.md 4.13; tables:
+docs/design/data/commission-payouts.md 3.3b.
+
+- **Release: the first night looks 31 days back and can place holds.** An old difference in a seller's transfer
+  holds every payout of that seller, also approved ones not sent yet, until an admin releases the hold. Tell the
+  people who approve payouts before the job runs on a server, and look at the alerts the morning after.
+- **Release:** migration 20261225191250 fails when two transfer rows name the same Stripe transfer. That is a fault in
+  the books to look at, never rows to delete.
+- The API and worker nodes can be released in any order. Without a test key every check is "not run" and an admin is
+  told once a night.
+
+## The page Money checks (accounting 1.4, 2026-12-27)
+
+Rules: docs/design/domain/commission-payouts.md 4.9b; tables: docs/design/data/commission-payouts.md 3.3c.
+
+- Routes (`commission-payouts/admin/money-checks`): the checks, `differences` (super list), `differences/export`,
+  `differences/:id` and `POST differences/:id/close` (protected key, two-step code, audited).
+- **Release: update all workers together.** A worker of accounting 1.3 does not know the book checks and would look
+  for their differences at Stripe.
+- **Release:** neither key is in a role. Give `commission-payouts.money-check.view` to the people who watch the money,
+  and `.close` to the few who may say that a cause is known.
+- The first night reads whole books and can find old differences. They hold nobody.
+
 ## Review in System requests (Admin Inbox, area money)
 
 A seller's own commission rate and payout terms still change at once; where the Market reviews
@@ -226,8 +255,9 @@ seller order (Hassan L-6), so a chargeback the platform bore still cancels the c
 
 ## Saved filters (super list phase 4, PR10)
 
-The admin Payouts list (`admin.commission-payouts.payouts`, key `commission-payouts.payout.view`)
-and the admin Disputes list (`admin.commission-payouts.disputes`, key
+The admin Payouts list (`admin.commission-payouts.payouts`, key `commission-payouts.payout.view`),
+the Money checks list (`admin.commission-payouts.money-differences`, key
+`commission-payouts.money-check.view`, accounting 1.4) and the admin Disputes list (`admin.commission-payouts.disputes`, key
 `commission-payouts.dispute.view`) have saved filters through `lists`
 (`application/saved-filters/list-definitions.ts`). Sharing one with every admin needs the new
 unprotected key `commission-payouts.saved-filter.share`; no role is seeded with it. The seller

@@ -348,19 +348,61 @@ export class PrismaPayoutRepository implements PayoutRepository {
     market: MarketContext,
     payoutId: Id<'Payout'>,
   ): Promise<LateTransfer | null> {
+    return (await this.lateTransfersOf(market, [payoutId])).get(payoutId) ?? null;
+  }
+
+  async lateTransfersOf(market: MarketContext, payoutIds: readonly Id<'Payout'>[]) {
     const rows = await this.prisma.tx(market).commissionPayoutsPayoutPosting.findMany({
-      where: { marketId: market.marketId, payoutId, kind: { in: [...LATE_KINDS] } },
+      where: {
+        marketId: market.marketId,
+        payoutId: { in: [...payoutIds] },
+        kind: { in: [...LATE_KINDS] },
+      },
     });
-    const arrived = rows.find((row) => row.kind === 'transfer-after-abandon');
-    if (arrived === undefined || arrived.transferExecutionId === null) return null;
-    const returns = rows.filter((row) => row.kind === 'late-transfer-returned');
-    return {
-      transferExecutionId: arrived.transferExecutionId,
-      amount: arrived.receivableMinor,
-      returned: returns.reduce((sum, row) => sum + row.cashMinor, 0n),
-      returns: returns.length,
-      postedAt: toInstant(arrived.postedAt),
-    };
+    const late = new Map<Id<'Payout'>, LateTransfer>();
+    for (const arrived of rows) {
+      if (arrived.kind !== 'transfer-after-abandon' || arrived.transferExecutionId === null) {
+        continue;
+      }
+      const returns = rows.filter(
+        (row) => row.payoutId === arrived.payoutId && row.kind === 'late-transfer-returned',
+      );
+      late.set(arrived.payoutId as Id<'Payout'>, {
+        transferExecutionId: arrived.transferExecutionId,
+        amount: arrived.receivableMinor,
+        returned: returns.reduce((sum, row) => sum + row.cashMinor, 0n),
+        returns: returns.length,
+        postedAt: toInstant(arrived.postedAt),
+      });
+    }
+    return late;
+  }
+
+  async findMany(market: MarketContext, ids: readonly Id<'Payout'>[]) {
+    const rows = await this.prisma.tx(market).commissionPayoutsPayout.findMany({
+      where: { marketId: market.marketId, id: { in: [...ids] } },
+    });
+    return rows.map(toPayout);
+  }
+
+  async idsPostedIn(market: MarketContext, from: Temporal.Instant, to: Temporal.Instant) {
+    const rows = await this.prisma.tx(market).commissionPayoutsPayoutPosting.groupBy({
+      by: ['payoutId'],
+      where: { marketId: market.marketId, postedAt: { gte: toDate(from), lt: toDate(to) } },
+    });
+    return rows.map(({ payoutId }) => payoutId as Id<'Payout'>);
+  }
+
+  async idsNotSentSince(market: MarketContext, since: Temporal.Instant) {
+    const rows = await this.prisma.tx(market).commissionPayoutsPayout.findMany({
+      where: {
+        marketId: market.marketId,
+        state: 'not-sent',
+        stateChangedAt: { gte: toDate(since) },
+      },
+      select: { id: true },
+    });
+    return rows.map(({ id }) => id as Id<'Payout'>);
   }
 
   async postLateTransfer(

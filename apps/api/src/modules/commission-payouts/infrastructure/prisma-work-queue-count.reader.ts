@@ -61,6 +61,20 @@ export class PrismaCommissionPayoutsWorkQueueCountReader implements CommissionPa
     return { count, overdue, oldestAt: toInstant(all._min.stateChangedAt, count) };
   }
 
+  async moneyDifferences(
+    market: MarketContext,
+    staleBefore: Temporal.Instant,
+  ): Promise<WorkQueueCount> {
+    const differences = this.prisma.tx(market).commissionPayoutsMoneyCheckDifference;
+    const where = { marketId: market.marketId, goneAt: null, closedAt: null };
+    const [all, overdue] = await Promise.all([
+      differences.aggregate({ where, _count: { _all: true }, _min: { foundAt: true } }),
+      differences.count({ where: { ...where, foundAt: { lt: toDate(staleBefore) } } }),
+    ]);
+    const count = all._count._all;
+    return { count, overdue, oldestAt: toInstant(all._min.foundAt, count) };
+  }
+
   async payoutsToApprove(
     market: MarketContext,
     _now: Temporal.Instant,

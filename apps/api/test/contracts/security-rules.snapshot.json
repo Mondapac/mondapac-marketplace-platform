@@ -91,6 +91,7 @@
       "payments.dispute.unmatched",
       "commission-payouts.payout.alert",
       "commission-payouts.payout.funding-alert",
+      "commission-payouts.money-check.alert",
       "commission-payouts.dispute.order-mismatch"
     ],
     "lookback": "PT1H"

@@ -197,6 +197,50 @@ export class MemoryPayouts implements PayoutRepository {
   findLateTransfer(market: MarketContext, payoutId: Id<'Payout'>) {
     return Promise.resolve(this.lateRows.get(key(market, payoutId)) ?? null);
   }
+  lateTransfersOf(market: MarketContext, payoutIds: readonly Id<'Payout'>[]) {
+    return Promise.resolve(
+      new Map(
+        payoutIds.flatMap((id): [Id<'Payout'>, LateTransfer][] => {
+          const late = this.lateRows.get(key(market, id));
+          return late === undefined ? [] : [[id, late]];
+        }),
+      ),
+    );
+  }
+  findMany(market: MarketContext, ids: readonly Id<'Payout'>[]) {
+    return Promise.resolve(
+      ids.flatMap((id) => {
+        const row = this.rows.get(key(market, id));
+        return row === undefined ? [] : [row];
+      }),
+    );
+  }
+  /** As if the money of a payout moved whenever its state last changed. */
+  idsPostedIn(market: MarketContext, from: Temporal.Instant, to: Temporal.Instant) {
+    return Promise.resolve(
+      this.idsOf(
+        market,
+        (row) =>
+          (row.state === 'instructed' || row.state === 'paid' || row.state === 'failed') &&
+          Temporal.Instant.compare(row.stateChangedAt, from) >= 0 &&
+          Temporal.Instant.compare(row.stateChangedAt, to) < 0,
+      ),
+    );
+  }
+  idsNotSentSince(market: MarketContext, since: Temporal.Instant) {
+    return Promise.resolve(
+      this.idsOf(
+        market,
+        (row) =>
+          row.state === 'not-sent' && Temporal.Instant.compare(row.stateChangedAt, since) >= 0,
+      ),
+    );
+  }
+  private idsOf(market: MarketContext, matches: (row: Payout) => boolean) {
+    return [...this.rows.entries()]
+      .filter(([k, row]) => inMarket(market, k) && matches(row))
+      .map(([, row]) => row.id);
+  }
   postLateTransfer(
     market: MarketContext,
     payout: Payout,
@@ -422,7 +466,11 @@ export class ScriptedPayments implements PaymentsPayouts {
   /** When each seller's payout account last changed. */
   readonly accountChanges = new Map<string, Temporal.Instant>();
   accountChangeUnavailable = false;
-  readonly transfers = new Map<string, TransferLookup>();
+  /** The stored transfer of a key; nothing was taken back of it unless the test says so. */
+  readonly transfers = new Map<
+    string,
+    Omit<TransferLookup, 'reversedMinor'> & { readonly reversedMinor?: bigint }
+  >();
   /** The stored transfers by their own id, for the ones no payout holds. */
   readonly stored = new Map<string, StoredTransfer>();
   unavailable = false;
@@ -475,16 +523,15 @@ export class ScriptedPayments implements PaymentsPayouts {
   lookup(_context: CallContext, instructionKeys: readonly string[]) {
     if (this.lookupUnavailable) return Promise.resolve('unavailable' as const);
     return Promise.resolve(
-      instructionKeys.map(
-        (instructionKey): TransferLookup =>
-          this.transfers.get(instructionKey) ?? {
-            instructionKey,
-            state: 'none',
-            transferExecutionId: null,
-            amountMinor: null,
-            currency: null,
-          },
-      ),
+      instructionKeys.map((instructionKey): TransferLookup => ({
+        state: 'none',
+        transferExecutionId: null,
+        amountMinor: null,
+        currency: null,
+        reversedMinor: 0n,
+        ...this.transfers.get(instructionKey),
+        instructionKey,
+      })),
     );
   }
   transferOf(_context: CallContext, transferExecutionId: string) {

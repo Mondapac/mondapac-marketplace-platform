@@ -470,7 +470,42 @@ history are the next section.
   refuses `language`, so a page in another language could not ask for a code. **Rollback:** the site, then the API; wait until the
   outbox and the open `...-in-language` deliveries are empty; then the workers.
 
-## For the next PRs of the plan
+## The try of the whole path, and the release (PR 2.5)
+
+Tried on 27 December 2026 on the built API, worker, admin panel and buyer site, with PostgreSQL, Redis and a mail catcher.
+Persian was set to Published in that throwaway database by hand, because its publish checks cannot be met yet; its texts were the
+AI drafts of `scripts/ops-data/translations`. Nothing in the code or the configuration publishes a language.
+
+| Mail | What was done |
+| --- | --- |
+| Buyer: "Account already exists" | Draft (a real mail did not change), test, publish with the code, real mail, reset. The Persian page got English after "meaning changed", and Persian again once the translation was approved again |
+| Buyer: "Shipped", "Ready for delivery", "Order accepted" (preview and test only, no real order) | Small fix kept the translation. Meaning changed, history, restore, discard, a stale version refused |
+| Security: "Password changed", "Sign-in code" | View only, a draft is refused. Sent in the language of the profile, and of the page |
+| Seller: "Welcome", still needs approval | Draft, test, publish, real mail after a real sign-up |
+| All | With `editing` off: published texts are still sent, publishing is refused, "Return all" works and the next real mail has the default |
+
+The panel was walked at 1280 and 390 pixels wide. Not tried: a real order mail (needs Stripe), an email provider, and the logo of the
+staging address.
+
+**Release**, in this order. Wait for each step to finish everywhere before the next.
+
+1. The migrations.
+2. All workers, then all API nodes. PR 1.4 needs this order, see above.
+3. The admin panel, with `PANEL_STOREFRONT_ORIGIN` set to the one plain address of the buyer site, and the buyer site.
+4. Give the publish permission by hand to the admins who need it. Only Platform Administrator has it at first.
+5. On staging, once, with `editing` on in the staging copy of the Market file only (`MARKET_CONFIG_DIR`): edit, test, publish and return one buyer
+   and one seller mail, and preview and test one security mail (they are view only), with the logo in the preview.
+6. Last, `notifications.mailTexts.editing` to `true` in the Market's file, in a PR of its own that also removes `offByDefault` from
+   `apps/docs/src/content/docs/admin/settings/email-text.md`.
+
+**Rollback:** set `editing` to `false`. That alone does not take a published text back: use "Return all emails to default", which works while
+editing is off. Wait 15 seconds, and until the outbox of `notifications` and its deliveries are empty: the translations go back to the default
+English through them. Then roll back the buyer site, the panel, the API and the workers (drain the `v2` events first, see above).
+
+Before a second language is published in a Market: FE-20261226-emails-list-missing-translations and
+FE-20261227-security-mail-line-in-market-language.
+
+## For a later change
 
 - **A translated mail with states** (none today): `isProtectedMailText` reads the parts of the mail: give it those of the
   state when a state has its own. `composeInForce`, the boot checks and the follow job share `mailKey`.
@@ -479,7 +514,6 @@ history are the next section.
 - Two open parts name an offer or a date: the subject of `welcome-offer` and the opening of `points-change`. An amount
   typed by hand is refused in both (`content.fixed-offer`, 1.1); a date only in `welcome-offer` (marketing). In `points-change` (account) `{day}` is
   required, but a second date typed by hand is not refused yet. `phrases` have no `lock`: they are locked, and their translations sensitive.
-- Switch `mailTexts.editing` on only when 1.3 and the panel pages are live, and remove `offByDefault` from `apps/docs/.../admin/settings/email-text.md`.
 - **2.x.** A new typed marketing or security mail: read `content-rules.ts` first. Advertising is allowed by the family `marketing` only.
 - **Next mails.** Put the parts in `english-parts/`, with the builders of `common.ts`, make them `sellerTyped` (or `typed` with a recipient)
   in the registry, and compose them with `englishMail`.
@@ -505,6 +539,9 @@ history are the next section.
 
 ## Known limits
 
+- A sentence that names a password or a code is refused near a word that asks for something, also when that word is "email" in a
+  locked sentence. So the open sentence of "Account already exists" cannot name the password in new words. And "your shop" in a seller
+  mail gives the advertising warning (FE-20261227-mail-text-content-false-alarms).
 - An edited mail is English in a Market with another default language: the texts of the Market's own language are files in
   the code, made from the default words. Since 1.4 the dates and `lang` of such an account mail are English too.
 - The reason of a refund (`{reason}`) is an English phrase inside a translated mail, as before
