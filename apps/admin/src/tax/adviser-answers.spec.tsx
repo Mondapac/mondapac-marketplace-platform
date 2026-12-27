@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { READINESS_CHECKS } from './settings-types.ts';
 import messages from '../../messages/en.json';
 
 vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
@@ -20,6 +21,9 @@ import { callApi } from '../api/client.ts';
 import { letterProblemOf } from './adviser-letter.tsx';
 import { AnswersPanel } from './answers-panel.tsx';
 import {
+  isLegal,
+  LEGAL_TOPICS,
+  TAX_TOPICS,
   TOPICS,
   TOPICS_ON_HOLD,
   type AdviserAnswer,
@@ -101,7 +105,7 @@ afterEach(cleanup);
 describe('the Adviser answers page', () => {
   it('shows every topic closed at the start, with what it unlocks', () => {
     mount();
-    expect(screen.getAllByText('Waiting')).toHaveLength(10);
+    expect(screen.getAllByText('Waiting')).toHaveLength(TOPICS.length);
     const row = within(rowOf('Tax invoices for sellers'));
     expect(row.getByText('Nothing yet. Numbered tax invoices will need it.')).toBeTruthy();
     expect(row.getByText('No answer yet')).toBeTruthy();
@@ -328,6 +332,35 @@ describe('the Adviser answers page', () => {
   });
 });
 
+describe('the topics of the lawyer', () => {
+  it('stand in a table of their own', () => {
+    mount();
+    for (const [name, topics] of [
+      ['Tax adviser', TAX_TOPICS],
+      ['Lawyer', LEGAL_TOPICS],
+    ] as const) {
+      const table = within(screen.getByRole('table', { name }));
+      for (const topic of topics) {
+        expect(table.getByText(messages['tax-answers'].topic[topic])).toBeTruthy();
+      }
+      // The header row and one row for each topic.
+      expect(table.getAllByRole('row')).toHaveLength(topics.length + 1);
+    }
+  });
+
+  it('are the same as in the API, and sales do not wait for them', () => {
+    const port = join(__dirname, '../../../api/src/platform/market-config/legal-topics.ts');
+    const list = /LEGAL_TOPICS = \[([^\]]*)\]/u.exec(readFileSync(port, 'utf8'))?.[1];
+    expect([...list!.matchAll(/'([^']+)'/gu)].map(([, topic]) => topic)).toEqual([...LEGAL_TOPICS]);
+    const { countOf } = READINESS_CHECKS.find(({ id }) => id === 'answers')!;
+    const topics = TOPICS.map((topic) => ({
+      topic,
+      state: isLegal(topic) ? 'waiting' : 'answered',
+    }));
+    expect(countOf({ topics })).toEqual({ open: 0, total: TAX_TOPICS.length });
+  });
+});
+
 describe('the topics on hold', () => {
   it('are the same as in the API', () => {
     const domain = join(__dirname, '../../../api/src/modules/tax/domain/adviser-topic.ts');
@@ -343,8 +376,8 @@ describe('the topics on hold', () => {
 describe('the printed question list', () => {
   it('asks at least one question with an example on every topic', () => {
     render(wrap(<QuestionList />));
-    expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(TOPICS.length);
-    for (const topic of TOPICS) {
+    expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(TAX_TOPICS.length);
+    for (const topic of TAX_TOPICS) {
       const list = messages['tax-answers'].questions.list[topic];
       expect(list.length).toBeGreaterThan(0);
       for (const { ask, example } of list) {

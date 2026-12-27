@@ -1,4 +1,5 @@
-import type { MarketContext } from '@mondapac/shared-kernel';
+import type { CallContext, MarketContext } from '@mondapac/shared-kernel';
+import type { LegalTopicGate } from '../../../platform/market-config/legal-topics';
 import type { MarketRegistry } from '../../../platform/market-config/market-registry';
 import { marketIntlLocale } from '../../../platform/market-config/market-config';
 import type { QuietHours } from '../domain/marketing-mail-limits';
@@ -12,7 +13,11 @@ import type {
 
 /** The Market's notifications settings, read from its configuration. */
 export class ConfigNotificationsPolicy implements NotificationsPolicy {
-  constructor(private readonly markets: MarketRegistry) {}
+  /** Without `legalTopics` every topic is closed. */
+  constructor(
+    private readonly markets: MarketRegistry,
+    private readonly legalTopics?: LegalTopicGate,
+  ) {}
 
   defaultSupportEmail(market: MarketContext): string | null {
     return this.markets.get(market.marketId).notifications?.supportEmail ?? null;
@@ -66,8 +71,8 @@ export class ConfigNotificationsPolicy implements NotificationsPolicy {
     return settings === undefined ? null : { from: settings.quietFrom, until: settings.quietUntil };
   }
 
-  customerPushEnabled(market: MarketContext): boolean {
-    return this.markets.get(market.marketId).notifications?.customerPush?.enabled === true;
+  async customerPushEnabled(context: CallContext): Promise<boolean> {
+    return (await this.legalTopics?.isOpen(context, 'push-marketing')) === true;
   }
 
   pointsPage(market: MarketContext): string | null {

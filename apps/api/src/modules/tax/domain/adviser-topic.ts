@@ -1,4 +1,4 @@
-// What the tax adviser has to answer (ADR-0073 decision 4), one lock each.
+// What the tax adviser and the lawyer have to answer (ADR-0073 decision 4), one lock each.
 
 /** The closed list; a new topic comes with a migration (CHECK `adviser_answers_topic_check`). */
 export const ADVISER_TOPICS = [
@@ -12,6 +12,10 @@ export const ADVISER_TOPICS = [
   'gifts-and-credit',
   'costs',
   'accounting-method',
+  // The lawyer's: other modules ask for them through the platform port `LEGAL_TOPIC_GATE`.
+  'guest-sign-up-forms',
+  'push-marketing',
+  'google-one-tap',
 ] as const;
 export type AdviserTopic = (typeof ADVISER_TOPICS)[number];
 

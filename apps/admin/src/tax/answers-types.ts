@@ -20,7 +20,8 @@ export const LETTER_ACCEPT =
   '.pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp';
 export const MAX_LETTER_BYTES = 5 * 1024 * 1024;
 
-export const TOPICS = [
+/** What the tax adviser answers. */
+export const TAX_TOPICS = [
   'own-registration',
   'unregistered-sellers',
   'tax-invoice',
@@ -32,6 +33,9 @@ export const TOPICS = [
   'costs',
   'accounting-method',
 ] as const;
+/** What the lawyer answers. */
+export const LEGAL_TOPICS = ['guest-sign-up-forms', 'push-marketing', 'google-one-tap'] as const;
+export const TOPICS = [...TAX_TOPICS, ...LEGAL_TOPICS] as const;
 export type Topic = (typeof TOPICS)[number];
 
 export type Verdict = 'confirmed' | 'must-change';
@@ -83,6 +87,9 @@ export interface AdviserAnswers {
 
 /** Closed even when confirmed, until all they open is settled (`TOPICS_ON_HOLD` of the API). */
 export const TOPICS_ON_HOLD: readonly Topic[] = ['platform-discounts'];
+
+export const isLegal = (topic: string): boolean =>
+  (LEGAL_TOPICS as readonly string[]).includes(topic);
 
 /** Only an answer that says the plan is right opens its topic. */
 export const isOpen = (state: TopicState): boolean => state === 'answered' || state === 'in-use';

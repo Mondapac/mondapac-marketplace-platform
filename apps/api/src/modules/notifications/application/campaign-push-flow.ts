@@ -46,18 +46,29 @@ export interface CampaignPushDependencies extends BuyerTextDependencies, Marketi
 
 const logger = new Logger('CampaignPush');
 
+const publicKeyOf = ({ push, policy }: CampaignPushDependencies, context: CallContext) =>
+  customerPublicKey({ transport: push, policy }, context);
+
 /** What the page and the job must know before anything is sent. */
-export function campaignPushReadiness(
+export async function campaignPushReadiness(
   deps: CampaignPushDependencies,
   context: CallContext,
   at: Temporal.Instant,
-): CampaignPushReadiness {
-  const { market } = context;
-  const quiet = deps.policy.marketingQuietHours(market);
+): Promise<CampaignPushReadiness> {
   return {
-    senderReady: customerPublicKey({ transport: deps.push, policy: deps.policy }, context) !== null,
-    quiet: quiet === null || isQuietTime(at, deps.policy.marketTimezone(market), quiet),
+    senderReady: (await publicKeyOf(deps, context)) !== null,
+    quiet: isQuietNow(deps, context, at),
   };
+}
+
+/** A Market without quiet hours sends no marketing at all, so it is always quiet. */
+function isQuietNow(
+  deps: CampaignPushDependencies,
+  { market }: CallContext,
+  at: Temporal.Instant,
+): boolean {
+  const quiet = deps.policy.marketingQuietHours(market);
+  return quiet === null || isQuietTime(at, deps.policy.marketTimezone(market), quiet);
 }
 
 /** Those of these customers with a device that is still kept. Whose session it was is not asked. */
@@ -175,7 +186,7 @@ export async function sendCampaignPush(
   const granted = await consentOf(deps, context, push, accountId);
   if (granted === null) return 'held';
   if (!granted) return 'no-consent';
-  const { senderReady, quiet } = campaignPushReadiness(deps, context, deps.clock.now());
+  const { senderReady, quiet } = await campaignPushReadiness(deps, context, deps.clock.now());
   if (!senderReady || quiet) return 'held';
 
   const targets = await targetsOf(deps, context, accountId);
@@ -197,14 +208,15 @@ export async function sendCampaignPush(
     language,
   };
 
-  // Again: the reads above take time, and the customer may have said stop meanwhile, or the quiet
-  // hours may have begun. One instant for the check and for how long it is kept: a second look at
+  // Again: the reads above take time, and the customer may have said stop meanwhile, an admin may have
+  // withdrawn the legal answer, or the quiet hours may have begun. One instant for the check and for how long it is kept: a second look at
   // the clock could fall into the quiet hours and keep it until the next evening.
   const still = await consentOf(deps, context, push, accountId);
   if (still === null) return 'held';
   if (!still) return 'no-consent';
+  if ((await publicKeyOf(deps, context)) === null) return 'held';
   const now = deps.clock.now();
-  if (campaignPushReadiness(deps, context, now).quiet) return 'held';
+  if (isQuietNow(deps, context, now)) return 'held';
   const delivery = deliveryOf(deps, context, push, now);
   // Last, so a notification skipped for another reason never uses up one of the two a week.
   const slot = await takeMarketingMailSlot(deps, context, accountId);

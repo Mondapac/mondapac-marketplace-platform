@@ -6,6 +6,7 @@ import {
   ANSWERS_HREF,
   ANSWERS_PATH,
   ANSWERS_VIEW_PERMISSION,
+  isLegal,
   isOpen,
   type AdviserAnswers,
 } from './answers-types.ts';
@@ -136,8 +137,9 @@ export const READINESS_CHECKS: readonly ReadinessCheck[] = [
     countOf: (body) => {
       const topics = (body as Partial<AdviserAnswers> | null)?.topics;
       if (!Array.isArray(topics)) return null;
-      const closed = (topics as AdviserAnswers['topics']).filter(({ state }) => !isOpen(state));
-      return counted(closed.length, topics.length);
+      // The lawyer's topics open features of the site; sales do not wait for them.
+      const tax = (topics as AdviserAnswers['topics']).filter(({ topic }) => !isLegal(topic));
+      return counted(tax.filter(({ state }) => !isOpen(state)).length, tax.length);
     },
   },
 ];

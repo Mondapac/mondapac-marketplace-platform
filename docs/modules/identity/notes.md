@@ -663,7 +663,7 @@ the API: the test data loaders use them, and links in mails already sent must wo
 
 ## Google One Tap: the API (guest sign-up PR 4.1b, 2026-12-26)
 
-Built and switched off. It is on for a Market only with all of: `identity.socialSignIn.google.oneTap: true`, the
+Built and switched off. It is on for a Market only with all of: the legal topic `google-one-tap` open (Adviser answers, ADR-0073 decision 4.6), the
 server's Google keys, `google.redirectUri`, and the admin's Google switch. Every route asks again, so switching off also
 stops what is under way (404 `sign-in-provider.not-configured`). `GET .../social/providers` carries
 `googleOneTapClientId` only while it is on.

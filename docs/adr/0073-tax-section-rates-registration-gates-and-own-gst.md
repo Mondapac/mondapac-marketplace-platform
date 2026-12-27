@@ -13,6 +13,8 @@ decision 7; ADR-0071 decision 4 (a difference holds the approval; a later change
 **Amended:** 2026-12-26, on the lawyer's answer that the project owner confirmed as final (question 26: "We only
 show a warning, and sales stay open."): decision 3.8 is new, and a later difference with the register only warns
 unless the Market says otherwise (decisions 3.1 and 3.6). Reviewed by Hassan, Mohammad and Reza.
+**Amended:** 2026-12-27, on the project owner's order that legal locks are opened in the panel too: decision 4.6 is
+new, and decision 4.5 counts the tax adviser's topics alone.
 **Answers without amending:** ADR-0026 decisions 6 and 9 (decision 6 below).
 **Changes:** `docs/design/domain/tax.md` 2.3, 3.1, 4.1 to 4.5, 4.7, 4.9 to 4.11, 5 to 8,
 10, 13.1, 14 and 15.4.
@@ -159,7 +161,7 @@ unless the Market says otherwise (decisions 3.1 and 3.6). Reviewed by Hassan, Mo
    | `memberships`: buyer plans | both `platform-discounts` and `gifts-and-credit` |
 
    A reader with more than one subject needs all its topics.
-5. **Real payments** open only when every topic is open (tax design 13.1) and the switch of 3.4 is on.
+5. **Real payments** open only when every topic of the tax adviser is open (tax design 13.1) and the switch of 3.4 is on.
    Checkout accepts only test keys today. The PR that changes this keeps a lock in its place: start-up refuses
    a live key while the switch is off in a hosted Market, and with real payments checkout refuses when a
    seller's registration or Mondapac's status is unknown or cannot be read, or when a topic that decides the
@@ -169,6 +171,15 @@ unless the Market says otherwise (decisions 3.1 and 3.6). Reviewed by Hassan, Mo
    on. Without it, or if it cannot be read, checkout refuses real payments. A topic that closes later does not
    withdraw it; the checks above then apply. Test mode comes only from the server's validated payment key,
    never from a request; what is not proven to be test is real.
+6. **The lawyer's topics** stand beside the tax adviser's, with the same record, reason, two-step code and rule
+   about a second admin: `guest-sign-up-forms`, `push-marketing` and `google-one-tap`. Each replaces a switch
+   of the Market file, which is gone, so no release is needed to open or close one. Other modules ask through a
+   platform port (`LEGAL_TOPIC_GATE`), not the contract of 4.3, because `tax` imports `identity`. No answer or a
+   failed read is closed, for jobs too. An answer is the lawyer's word, not a technical check: what must be ready before
+   it (bot protection, keys, a trial) is named on the page. A feature an admin already switches in the panel
+   (seller sign-up, the food barcode source) gets no second lock here. `google-one-tap` has no switch of its
+   own: opening it starts the feature where Google sign-in is on. The three flags were off in every Market, so
+   they go in the same change as their readers move, unlike 4.4.
 
 ### 5. Who supplies the delivery (assumption)
 1. Delivery **booked by Mondapac** is Mondapac's supply. Its GST follows Mondapac's status, never the

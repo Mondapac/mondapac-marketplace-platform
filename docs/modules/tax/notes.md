@@ -150,6 +150,10 @@ sale and refund".
   | `promotions`: cashback, referral rewards; `loyalty` | `gifts-and-credit` |
   | `promotions`: gifts with purchase, codes in a batch (points, apology and invite coupons too); `memberships` | both |
 
+- **The lawyer's topics** (`guest-sign-up-forms`, `push-marketing`, `google-one-tap`; ADR-0073 decision 4.6) are read
+  through the platform port `LEGAL_TOPIC_GATE` (`src/platform/market-config/legal-topics.ts`), which this module
+  answers (`AdviserLegalTopics`): closed without an answer and on a fault. Readers: `storefront`, `notifications`,
+  `identity`. The readiness list of Tax settings and the question list leave them out.
 - **A fault is not a "no".** `tax.unavailable`: a request does as if the topic were closed, a job tries again and
   remembers nothing.
 - **The recorded answer is the only lock.** `promotions.gstRulingConfirmed` of the Market file is gone (john, 27 Dec 2026):

@@ -60,7 +60,7 @@ export class ListOwnCustomerPushDevices extends UseCase<
     );
     if (!read.ok) return read;
     return ok({
-      publicKey: customerPublicKey(this.deps, context),
+      publicKey: await customerPublicKey(this.deps, context),
       limit: CUSTOMER_PUSH_DEVICES_PER_ACCOUNT,
       granted: consent.value.granted,
       devices: read.value.map((device) => viewOfCustomerDevice(device, customer.sessionId)),

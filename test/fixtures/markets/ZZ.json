@@ -167,7 +167,6 @@
     "oneClickUnsubscribeUrl": "https://api.zz.test/notifications/unsubscribe/ZZ",
     "pointsPage": "https://storefront.zz.test/account/rewards",
     "emailKinds": { "enabled": true },
-    "customerPush": { "enabled": true },
     "marketingMail": { "quietFrom": "22:30", "quietUntil": "07:15" },
     "cartReminders": {
       "mode": "test",
@@ -357,8 +356,7 @@
     "sellerMemberLimit": 25,
     "socialSignIn": {
       "google": {
-        "redirectUri": "https://storefront.zz.test/api/identity/customer/social/google/callback",
-        "oneTap": true
+        "redirectUri": "https://storefront.zz.test/api/identity/customer/social/google/callback"
       }
     },
     "unverifiedAccountRetentionDays": 5,

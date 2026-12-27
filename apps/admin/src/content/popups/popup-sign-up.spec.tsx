@@ -302,7 +302,7 @@ describe('a sign-up form in the review', () => {
 
   it('tells the editor of a form that the Market has them turned off', () => {
     editor(detail({ signUpForms: false, pending: false }));
-    expect(screen.getByText(/It can be approved after the technical team/u)).toBeTruthy();
+    expect(screen.getByText(/It can be approved after the lawyer's answer/u)).toBeTruthy();
     cleanup();
     editor(detail({ signUpForms: false, live: version({ id: 'v1', versionNo: 1 }) }));
     expect(screen.getByText(/Guests do not see this form now/u)).toBeTruthy();

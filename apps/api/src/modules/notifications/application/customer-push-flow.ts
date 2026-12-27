@@ -33,11 +33,11 @@ export function customerPushEdge(clock: Clock): Temporal.Instant {
 }
 
 /** The key a customer's browser may subscribe with, or null while the Market or server has it off. */
-export function customerPublicKey(
+export async function customerPublicKey(
   deps: Pick<CustomerPushDependencies, 'transport' | 'policy'>,
   context: CallContext,
-): string | null {
-  return deps.policy.customerPushEnabled(context.market) ? deps.transport.publicKey : null;
+): Promise<string | null> {
+  return (await deps.policy.customerPushEnabled(context)) ? deps.transport.publicKey : null;
 }
 
 /** The signed-in customer of the request, or null: nobody else, and no acting-as session. */
@@ -83,7 +83,7 @@ export async function checkBrowser(
 ): Promise<Result<CheckedBrowser, CustomerPushRefusal>> {
   const customer = pushCustomerOf(context);
   if (customer === null) return err({ code: 'access.denied' });
-  if (customerPublicKey(deps, context) === null) {
+  if ((await customerPublicKey(deps, context)) === null) {
     return err({ code: 'notifications.push-unavailable' });
   }
   const parsed = parsePushSubscription(input);

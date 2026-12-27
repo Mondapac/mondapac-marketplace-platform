@@ -11,13 +11,14 @@ import {
 import { CLOCK } from '../../platform/clock/clock.module';
 import { ID_GENERATOR } from '../../platform/ids/ids.module';
 import { PersistenceModule } from '../../platform/persistence/persistence.module';
-import { UNIT_OF_WORK } from '../../platform/unit-of-work/unit-of-work';
+import { UNIT_OF_WORK, type UnitOfWork } from '../../platform/unit-of-work/unit-of-work';
 import { IdentityModule } from '../identity';
 import { SellersModule } from '../sellers';
 import { registerJobsFrom } from '../../platform/scheduler/job-registry';
 import type { AdviserDependencies } from './application/adviser-answer-flow';
 import {
   ADVISER_ANSWER_REPOSITORY,
+  type AdviserAnswerRepository,
   ADVISER_LETTER_INTAKE,
   ADVISER_LETTER_REPOSITORY,
   ADVISER_LETTER_VAULT,
@@ -33,7 +34,9 @@ import { ReadOpenTopicsForSystem } from './application/use-cases/read-open-topic
 import { RecordAdviserAnswer } from './application/use-cases/record-adviser-answer.use-case';
 import { UploadAdviserLetter } from './application/use-cases/upload-adviser-letter.use-case';
 import { WithdrawAdviserAnswer } from './application/use-cases/withdraw-adviser-answer.use-case';
+import { LEGAL_TOPIC_GATE_SOURCE } from '../../platform/market-config/legal-topics';
 import { ADVISER_TOPICS_FACADE } from './contracts/adviser-topics.contract';
+import { AdviserLegalTopics } from './application/adviser-legal-topics';
 import { AdminAdviserAnswersController } from './presentation/adviser-answers.controller';
 import { AdviserTopicsFacadeImplementation } from './presentation/adviser-topics.facade';
 import { purgeAdviserLettersJob } from './presentation/jobs/purge-adviser-letters.job';
@@ -176,6 +179,12 @@ function useCaseProvider<U, D>(
         new AdviserTopicsFacadeImplementation(read, readForSystem),
     },
     {
+      provide: LEGAL_TOPIC_GATE_SOURCE,
+      inject: [UNIT_OF_WORK, ADVISER_ANSWER_REPOSITORY],
+      useFactory: (unitOfWork: UnitOfWork, answers: AdviserAnswerRepository) =>
+        new AdviserLegalTopics({ unitOfWork, answers }),
+    },
+    {
       provide: ReverseRefundTax,
       inject: [USE_CASE_GATE],
       useFactory: (gate: UseCaseGate) => new ReverseRefundTax(gate),
@@ -201,6 +210,12 @@ function useCaseProvider<U, D>(
       useFactory: (preview: IncludedTaxPreview) => new TaxPreviewFacadeImplementation(preview),
     },
   ],
-  exports: [TAX_FACADE, TAX_PREVIEW_FACADE, ADVISER_TOPICS_FACADE, TAX_USUAL_COMMISSION],
+  exports: [
+    TAX_FACADE,
+    TAX_PREVIEW_FACADE,
+    ADVISER_TOPICS_FACADE,
+    LEGAL_TOPIC_GATE_SOURCE,
+    TAX_USUAL_COMMISSION,
+  ],
 })
 export class TaxModule {}

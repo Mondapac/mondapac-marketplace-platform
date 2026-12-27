@@ -22,6 +22,7 @@ import { AnswerDrawer } from './answer-drawer.tsx';
 import { AnswerView } from './answer-view.tsx';
 import {
   ANSWERS_PATH,
+  isLegal,
   QUESTIONS_HREF,
   type AdviserAnswer,
   type AdviserAnswers,
@@ -49,7 +50,7 @@ interface Open {
 
 /**
  * Settings, Law & tax, Adviser answers (ADR-0073 decision 4; tax section PR 1.7): what the tax
- * adviser answered on each topic, with the letter. Every topic starts closed; a recorded answer that
+ * adviser and the lawyer answered on each topic, with the letter. Every topic starts closed; a recorded answer that
  * says the plan is right opens it, and a withdrawal closes it for what is new. The server's answers
  * drive the page: after every change it is read again. Without the manage key the page only shows.
  */
@@ -132,77 +133,90 @@ export function AnswersPanel({
         )
       }
     >
-      <div className="relative overflow-x-auto rounded-lg border border-line bg-surface">
-        <table className={CARD_TABLE.table}>
-          <caption className="sr-only">{t('title')}</caption>
-          <thead className={CARD_TABLE.head}>
-            <tr>
-              {(['topic', 'status', 'unlocks', 'answer', 'evidence'] as const).map((column) => (
-                <th key={column} scope="col" className={head}>
-                  {t(`col.${column}`)}
-                </th>
-              ))}
-              <th scope="col" className={CARD_TABLE.actionsHead}>
-                {t('col.actions')}
-              </th>
-            </tr>
-          </thead>
-          <tbody className={CARD_TABLE.body}>
-            {answers.topics.map((row) => {
-              const { topic, state, draft, recorded } = row;
-              const name = t(`topic.${topic}`);
-              return (
-                <tr key={topic} className={CARD_TABLE.row}>
-                  <td className={`${CARD_TABLE.cell} font-medium text-fg`}>{name}</td>
-                  <td className={CARD_TABLE.corner}>
-                    <span className="flex flex-wrap gap-1">
-                      <Badge tone={TONES[state]}>{t(`state.${state}`)}</Badge>
-                      {draft === null ? null : <Badge tone="neutral">{t('prepared')}</Badge>}
-                    </span>
-                  </td>
-                  <td className={CARD_TABLE.labelled} data-label={t('col.unlocks')}>
-                    <span>{t(`unlocks.${topic}`)}</span>
-                  </td>
-                  <td className={CARD_TABLE.labelled} data-label={t('col.answer')}>
-                    {recorded === null ? (
-                      <span className="text-fg-muted">{t('no-answer')}</span>
-                    ) : (
-                      <span className="line-clamp-3 wrap-anywhere">
-                        <bdi>{recorded.answer}</bdi>
-                      </span>
+      {(['tax', 'legal'] as const).map((group) => {
+        const heading = t(`group.${group}`);
+        const rows = answers.topics.filter(({ topic }) => isLegal(topic) === (group === 'legal'));
+        return (
+          <section key={group} aria-labelledby={`answers-${group}`} className="flex flex-col gap-2">
+            <h2 id={`answers-${group}`} className="m-0 text-base font-semibold text-fg">
+              {heading}
+            </h2>
+            <div className="relative overflow-x-auto rounded-lg border border-line bg-surface">
+              <table className={CARD_TABLE.table}>
+                <caption className="sr-only">{heading}</caption>
+                <thead className={CARD_TABLE.head}>
+                  <tr>
+                    {(['topic', 'status', 'unlocks', 'answer', 'evidence'] as const).map(
+                      (column) => (
+                        <th key={column} scope="col" className={head}>
+                          {t(`col.${column}`)}
+                        </th>
+                      ),
                     )}
-                  </td>
-                  <td className={CARD_TABLE.labelled} data-label={t('col.evidence')}>
-                    {recorded === null ? (
-                      <span className="text-fg-muted">{t('no-letter')}</span>
-                    ) : (
-                      <div className="flex flex-col items-start gap-1">
-                        <span className="text-sm text-fg-muted wrap-anywhere">
-                          <bdi>{recorded.adviserName}</bdi>, {dayText(recorded.answeredOn)}
-                        </span>
-                        {recorded.letterId === null ? (
-                          <span className="text-fg-muted">{t('letter.none')}</span>
-                        ) : recorded.letterStored ? (
-                          <LetterDownload
-                            letterId={recorded.letterId}
-                            answeredOn={recorded.answeredOn}
-                            name={letterLabel(recorded)}
-                          />
-                        ) : (
-                          <span>{t('letter.deleted')}</span>
-                        )}
-                      </div>
-                    )}
-                  </td>
-                  <td className={CARD_TABLE.actions}>
-                    <Menu label={t('actions-for', { name })} items={itemsOf(row)} />
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+                    <th scope="col" className={CARD_TABLE.actionsHead}>
+                      {t('col.actions')}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className={CARD_TABLE.body}>
+                  {rows.map((row) => {
+                    const { topic, state, draft, recorded } = row;
+                    const name = t(`topic.${topic}`);
+                    return (
+                      <tr key={topic} className={CARD_TABLE.row}>
+                        <td className={`${CARD_TABLE.cell} font-medium text-fg`}>{name}</td>
+                        <td className={CARD_TABLE.corner}>
+                          <span className="flex flex-wrap gap-1">
+                            <Badge tone={TONES[state]}>{t(`state.${state}`)}</Badge>
+                            {draft === null ? null : <Badge tone="neutral">{t('prepared')}</Badge>}
+                          </span>
+                        </td>
+                        <td className={CARD_TABLE.labelled} data-label={t('col.unlocks')}>
+                          <span>{t(`unlocks.${topic}`)}</span>
+                        </td>
+                        <td className={CARD_TABLE.labelled} data-label={t('col.answer')}>
+                          {recorded === null ? (
+                            <span className="text-fg-muted">{t('no-answer')}</span>
+                          ) : (
+                            <span className="line-clamp-3 wrap-anywhere">
+                              <bdi>{recorded.answer}</bdi>
+                            </span>
+                          )}
+                        </td>
+                        <td className={CARD_TABLE.labelled} data-label={t('col.evidence')}>
+                          {recorded === null ? (
+                            <span className="text-fg-muted">{t('no-letter')}</span>
+                          ) : (
+                            <div className="flex flex-col items-start gap-1">
+                              <span className="text-sm text-fg-muted wrap-anywhere">
+                                <bdi>{recorded.adviserName}</bdi>, {dayText(recorded.answeredOn)}
+                              </span>
+                              {recorded.letterId === null ? (
+                                <span className="text-fg-muted">{t('letter.none')}</span>
+                              ) : recorded.letterStored ? (
+                                <LetterDownload
+                                  letterId={recorded.letterId}
+                                  answeredOn={recorded.answeredOn}
+                                  name={letterLabel(recorded)}
+                                />
+                              ) : (
+                                <span>{t('letter.deleted')}</span>
+                              )}
+                            </div>
+                          )}
+                        </td>
+                        <td className={CARD_TABLE.actions}>
+                          <Menu label={t('actions-for', { name })} items={itemsOf(row)} />
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        );
+      })}
       {open?.kind === 'new' ? (
         <AnswerDrawer
           answers={answers}

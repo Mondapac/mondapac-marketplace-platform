@@ -1051,12 +1051,12 @@ second person approves it, and it must not be approved before the list at the en
 
 ## Guest sign-up PR 1.4: the Market switch, and pictures (26 Dec 2026)
 
-- **Switch**: Market config `guestSignUpForms.enabled`, off when false or absent (AU: false). While it is
-  off approve and resume refuse a sign-up form (`storefront.popup-target-not-served`, `content.layout`:
+- **Switch**: the legal topic `guest-sign-up-forms` of the Adviser answers page (ADR-0073 decision 4.6; the
+  Market key `guestSignUpForms` is gone). While it is closed approve and resume refuse a sign-up form (`storefront.popup-target-not-served`, `content.layout`:
   `switched-off`), the public answer has none, one approved before gets the attention `sign-up-off`, and
   `signUpForms: false` in the popup's detail lets the panel say why. Writing, previewing, sending for
-  approval, pausing and archiving go on. It is configuration, not a panel setting: turning it on is a
-  reviewed change and a restart, after the list "Before a sign-up form is approved" above.
+  approval, pausing and archiving go on. An admin
+  records the lawyer's answer with a two-step code, after the list "Before a sign-up form is approved" above.
 - **Content**: `look` is `text`, `picture-text` or `designed`; the last two have `art`: `desktop` (tall 4:5,
   beside the form), `phone` (wide 8:3, above it, or null) and `description`, once for the default language
   and once per language under `byLanguage` (at most 8). `description: null` says that the picture has no
@@ -1085,7 +1085,7 @@ second person approves it, and it must not be approved before the list at the en
 ## Guest sign-up PR 3.1a: the first-order discount in the form (26 Dec 2026)
 
 A sign-up form may promise the first-order discount, in words and on its picture. **It is off in
-Australia, twice**: `guestSignUpForms.enabled` is false, and the adviser topic `platform-discounts` is closed
+Australia, twice**: the legal topic `guest-sign-up-forms` is closed, and the adviser topic `platform-discounts` is closed
 until an admin records the tax adviser's answer. This PR changes neither. The result card is PR 3.1b.
 
 - **Content**: `offer` is null or `{kind: 'first-order'}`; every other kind is refused
@@ -2143,5 +2143,5 @@ the API are in docs/modules/identity/notes.md, "Google One Tap: the API". The co
 Before the switch, in this order: this release on every node (after 4.1a and 4.1b); Google's keys, with
 `https://www.mondapac.com.au` under Authorized JavaScript origins; the lawyer's Privacy and Cookie policies; the PCI
 adviser confirms SAQ A with this script on shop pages, and the script is in the script inventory; a trial with a real
-Google account (FE-20261226-one-tap-real-google-trial). Then `identity.socialSignIn.google.oneTap`, and remove
+Google account (FE-20261226-one-tap-real-google-trial). Then an admin records the lawyer's answer on `google-one-tap` in Adviser answers, and this change removes
 "Off by default" from the page `buyer/account/quick-google-sign-in`.

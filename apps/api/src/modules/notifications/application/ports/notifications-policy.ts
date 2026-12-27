@@ -1,4 +1,4 @@
-import type { MarketContext } from '@mondapac/shared-kernel';
+import type { CallContext, MarketContext } from '@mondapac/shared-kernel';
 import type { QuietHours } from '../../domain/marketing-mail-limits';
 
 /** The sender of the Market's mail: from the Market configuration, never from input. */
@@ -57,8 +57,11 @@ export interface NotificationsPolicy {
    */
   marketingQuietHours(market: MarketContext): QuietHours | null;
 
-  /** Whether customers can turn marketing notifications on for their devices (off when unset). */
-  customerPushEnabled(market: MarketContext): boolean;
+  /**
+   * Whether customers can turn marketing notifications on for their devices: the legal topic
+   * `push-marketing`. Closed without an answer. Ask it outside a unit, it opens one of its own.
+   */
+  customerPushEnabled(context: CallContext): Promise<boolean>;
 
   /**
    * The storefront page where a buyer sees their points (sign-in needed): the link of the mail about

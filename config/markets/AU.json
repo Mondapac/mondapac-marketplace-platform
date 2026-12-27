@@ -265,7 +265,6 @@
       }
     ]
   },
-  "guestSignUpForms": { "enabled": false },
   "tax": {
     "defaultRateBps": 1000,
     "categoryRatesBps": { "taxable": 1000, "gst_free": 0 },
@@ -283,7 +282,6 @@
     "oneClickUnsubscribeUrl": "https://api.au.mondapac.test/notifications/unsubscribe/AU",
     "pointsPage": "https://storefront.au.mondapac.test/account/rewards",
     "emailKinds": { "enabled": false },
-    "customerPush": { "enabled": false },
     "marketingMail": { "quietFrom": "20:00", "quietUntil": "09:00" },
     "cartReminders": {
       "mode": "test",
@@ -494,8 +492,7 @@
     "sellerMemberLimit": 25,
     "socialSignIn": {
       "google": {
-        "redirectUri": "https://www.mondapac.com.au/api/identity/customer/social/google/callback",
-        "oneTap": false
+        "redirectUri": "https://www.mondapac.com.au/api/identity/customer/social/google/callback"
       },
       "facebook": {
         "redirectUri": "https://www.mondapac.com.au/api/identity/customer/social/facebook/callback"

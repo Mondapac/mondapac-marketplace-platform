@@ -4,7 +4,7 @@ description: Log in, or make an account, with one press in a small Google window
 reviewed: 2026-12-26
 offByDefault:
   switch: Quick sign-in with Google (Google One Tap)
-  where: identity.socialSignIn.google.oneTap in config/markets/AU.json
+  where: the topic Quick sign-in with Google in Settings, Adviser answers
   before:
     - The release with this feature runs on every server of the buyer site
     - Google's keys are set, and https://www.mondapac.com.au is under Authorized JavaScript origins
