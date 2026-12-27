@@ -4,7 +4,7 @@ import type { AuditWriter } from '../../../platform/audit/audit-writer';
 import type { OutboxWriter } from '../../../platform/events/outbox-writer';
 import type { SecurityEvents } from '../../../platform/security-events/security-events';
 import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
-import type { CommissionPolicy } from './ports/commission-policy';
+import type { MarketCommissionReader } from './market-commission-reader';
 import type { DisputeSource, OrderPaymentLookup } from './ports/dispute-source';
 import type { DisputeRepository } from './ports/dispute.repository';
 import type { LedgerRepository } from './ports/ledger.repository';
@@ -33,7 +33,7 @@ export interface DisputeDependencies {
   /** Which mode of Stripe the platform runs in, for the case's link to Stripe's Dashboard. */
   readonly providerMode: ProviderMode;
   /** The Market's lead days and the seller's zone: the seller's own deadline on a dispute. */
-  readonly policy: CommissionPolicy;
+  readonly marketCommission: Pick<MarketCommissionReader, 'disputeLeadDays'>;
   readonly access: Pick<SellerPayoutAccess, 'zones'>;
   readonly outbox: OutboxWriter;
   readonly securityEvents: SecurityEvents;

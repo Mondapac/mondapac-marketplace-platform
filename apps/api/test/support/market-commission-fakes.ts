@@ -21,6 +21,9 @@ export class MemoryCommissionVersions implements MarketCommissionRepository {
   versions(): never {
     throw new Error('not used here');
   }
+  disputeLeadDays(): never {
+    throw new Error('not used here');
+  }
   live() {
     return Promise.resolve(this.rows.filter(({ cancelled }) => cancelled === null));
   }

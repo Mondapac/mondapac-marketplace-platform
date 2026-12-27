@@ -16,7 +16,7 @@ export interface CommissionAnnouncement {
   readonly setting: MarketCommissionSetting;
   /**
    * `scheduled`: something worse for sellers, until it starts. `cancelled`: it will not happen, for those
-   * who were told. `started`: something better came into force.
+   * who were told. `started`: something else came into force.
    */
   readonly moment: 'scheduled' | 'cancelled' | 'started';
   readonly before: MarketCommissionValue;

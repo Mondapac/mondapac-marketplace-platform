@@ -17904,7 +17904,7 @@
       "campaign-budget-alert": "{alert, select, near_limit {A <strong>campaign</strong> has used 80% of its budget} used_up {A <strong>campaign</strong> has used its whole budget and its promotions are paused} other {A <strong>campaign</strong> needs your attention}}",
       "wallet-books-mismatch": "The daily check found {mismatches, plural, =0 {places} one {<strong># place</strong>} other {<strong># places</strong>}} where <strong>store credit records</strong> do not match. No money was moved. Ask a developer to look before you change the wallet",
       "mail-text-changed": "{action, select, reset {An <strong>email</strong> went back to its default text} all_reset {<strong>All edited emails</strong> went back to their default text} other {A new <strong>email text</strong> was published}}. The email sent to you says who did it. If nobody in your team meant it, check who can publish email texts",
-      "commission-change": "{decision, select, cancelled {A change of the commission was <strong>cancelled</strong> before it started} started {A new <strong>commission</strong> is in force} other {A change of the <strong>commission</strong> is scheduled}}: {setting, select, general_rate {the general rate} exclusive_customer {sellers’ exclusive customers} other {a commission setting}}. Check that it is right",
+      "commission-change": "{decision, select, cancelled {A change in Commission and payouts was <strong>cancelled</strong> before it started} started {A <strong>new value</strong> is in force in Commission and payouts} other {A change in <strong>Commission and payouts</strong> is scheduled}}: {setting, select, general_rate {the general rate} exclusive_customer {sellers’ exclusive customers} dispute_lead_days {the seller’s dispute deadline} other {a setting}}. Check that it is right",
       "law-rule-risk": "{decision, select, cancelled {A change of a <strong>rule</strong> was cancelled before it started} hold_placed {Records are on <strong>legal hold</strong> and are not cleaned up} hold_ended {The <strong>legal hold</strong> on a rule ends in 30 days} other {A change of a <strong>rule</strong> that needs notice is scheduled}}: {rule, select, invoice_limits {the tax invoice limits} tax_year {the first month of the tax year} tax_status_evidence {how long GST evidence is kept} seller_applications {how long applications of sellers are kept} email_mark {how long the email mark of a deleted account is kept} sign_in_records {how long sign-in records are kept} unverified_accounts {how long accounts without a verified email are kept} behaviour {how long browsing history is kept} diet_reports {how long reports of a wrong diet label are kept} platform_discount_tax {GST when Mondapac pays a discount} was_price {when an earlier price may be shown} marketing_mail {the limits on marketing messages} points_notice {the notice of a change of points} plan_notice {the notice of a change of a membership plan} other {a law or tax rule}}. Check that it is right",
       "wallet-limit-changed": "<strong>Customer wallet</strong>: {news, select, waiting {a change needs a second admin} scheduled {a change is scheduled} changed {a limit or time changed} cancelled {a change was cancelled} started {a scheduled change is now in force} other {a limit or time changed}} ({setting, select, balance_cap {the most credit a customer can hold} promo_expiry_months {how long promotional credit lasts} admin_issue_cap {the most credit an admin gives alone} admin_daily_cap {the most credit an admin gives in a day} request_expiry_days {the time to decide a credit request} expiring_soon_days {when credit shows as expiring soon} spend_confirm_above {when a customer confirms spending credit} other {a limit or time}}). If nobody in your team meant it, open Customer wallet and look at its history",
       "email-code-cap": "{state, select, half {Half of this hour's <strong>log-in code emails</strong> are used. If the shop is not busy, someone may be asking for codes on purpose} most {80% of this hour's <strong>log-in code emails</strong> are used. If they run out, buyers cannot log in or sign up with an emailed code for up to an hour} reached {This hour's <strong>log-in code emails</strong> are used up. For up to an hour, buyers cannot log in or sign up with an emailed code. Passwords and other sign-in methods still work} popup {The <strong>sign-up popup</strong> used its share of this hour's code emails and sends no more for up to an hour. Log-in and checkout still send codes} other {Check the <strong>log-in code emails</strong>}}",
@@ -27505,12 +27505,15 @@
     "reload-failed": "The page could not be read again. Reload it to see how it is now.",
     "read-only": "You can see the commission settings. Changing them needs the permission to manage them.",
     "commission": "Commission",
+    "disputes": "Disputes",
     "starting": "Starting value",
     "no-next": "None",
     "next-from": "{value}, from {at}",
     "no-lower": "No lower commission",
     "exclusive-value": "{off} off the rate, not below {floor}, {months}",
     "months": "{count, plural, one {# month} other {# months}}",
+    "days": "{count, plural, one {# day} other {# days}}",
+    "lead-days-value": "{days} before the bank's date",
     "unknown-admin": "Unknown admin",
     "change-button": "Change",
     "change-label": "Change {name}",
@@ -27546,6 +27549,13 @@
         "change": "Change the terms for exclusive customers",
         "review": "Check the new terms for exclusive customers",
         "who": "It applies to customers who join from the start. Customers sellers already have keep the terms they joined with."
+      },
+      "dispute-lead-days": {
+        "name": "Seller's deadline",
+        "about": "When a customer disputes a payment, the seller has to contact us this many days before the bank's date (“Evidence due” on the dispute).",
+        "change": "Change the seller's deadline",
+        "review": "Check the new deadline for sellers",
+        "who": "It applies to disputes opened from the start. Open disputes keep the deadline they have."
       }
     },
     "field": {
@@ -27564,6 +27574,10 @@
       "months": {
         "label": "For how many months",
         "help": "Counted from the day the customer joins."
+      },
+      "leadDays": {
+        "label": "Days before the bank's date",
+        "help": "With more days, sellers have less time to contact us, and we have more time to answer the bank."
       }
     },
     "value-invalid": "Enter a value from {min} to {max}.",
@@ -27576,7 +27590,8 @@
       "same": "These are already the values. Change at least one.",
       "day": "Start day",
       "day-help": "It starts at 00:00, {place} time.",
-      "notice": "A change that costs sellers more can start 30 days from now at the earliest. One that is better for them can start 3 days from now at the earliest."
+      "notice": "A change that costs sellers more can start 30 days from now at the earliest. One that is better for them can start 3 days from now at the earliest.",
+      "notice-none": "It can start tomorrow at the earliest."
     },
     "review": {
       "new": "New value",
@@ -27585,9 +27600,11 @@
       "use-earliest": "Start on {day}",
       "early-worse": "This costs sellers more, so it needs {days, plural, one {# day} other {# days}} of notice. The earliest it can start is {day}.",
       "early-better": "A change that is better for sellers needs {days, plural, one {# day} other {# days}} of notice, so that another admin can stop a mistake. The earliest it can start is {day}.",
+      "early-none": "This day is too near now. The earliest it can start is {day}.",
       "final": "After you schedule it, it cannot be edited. You can cancel it until 2 minutes before it starts.",
       "told-now": "Sellers are told by email and in their panel when you schedule it.",
       "told-later": "Sellers are told in their panel on the day it starts.",
+      "told-no-days": "Sellers are told in their panel on the day it starts, but not the number of days.",
       "reason-help": "Only admins see it. Do not write personal details.",
       "code-note": "Next, you will be asked for your two-step code. It works for this change only."
     },
@@ -27595,7 +27612,10 @@
       "title": "With the sales of the last {days} days",
       "sellers-general-rate": "{touched} of {all, plural, one {# seller pays} other {# sellers pay}} this rate.",
       "sellers-exclusive-customer": "Applies to all {all, plural, one {# seller} other {# sellers}}, for customers who join from the start.",
+      "sellers-dispute-lead-days": "Applies to all {all, plural, one {# seller} other {# sellers}}.",
       "sellers-unknown": "The sellers could not be counted now.",
+      "less-time": "Sellers get less time to contact us about a new dispute.",
+      "more-time": "Sellers get more time to contact us about a new dispute.",
       "col": {
         "sales": "Sales, without GST",
         "now": "Commission now",
@@ -27626,7 +27646,7 @@
     },
     "history": {
       "open": "History",
-      "title": "History of the commission",
+      "title": "History of the settings",
       "empty": "No change yet",
       "empty-body": "The starting values are in force.",
       "what": "{value}, from {at}. Reason: “{reason}”.",
@@ -34455,10 +34475,11 @@
       },
       "settings-commission-payouts": {
         "title": "Commission and payouts",
-        "about": "What Mondapac keeps of each sale in this Market, and every change with its start.",
+        "about": "What Mondapac keeps of each sale in this Market, the seller’s deadline on a disputed payment, and every change with its start.",
         "good": [
           "A change that costs sellers more starts 30 days after you schedule it, at the earliest. Sellers are told by email and in their panel on the day you schedule it.",
           "A change that is better for sellers starts 3 days after you schedule it, at the earliest. Sellers are told in their panel when it starts.",
+          "The seller’s deadline on a disputed payment can change from the next day. Open disputes keep the deadline they have. Sellers are told in their panel when it starts, but not how many days it is.",
           "A change is never edited. You can cancel it until 2 minutes before it starts. One change of each setting can wait at a time.",
           "Orders keep the commission they were placed with.",
           "Every admin who can change the commission gets a notice of every change, you included."
@@ -36582,7 +36603,7 @@
       "slider-alert": "A slider on the site needs attention",
       "campaign-budget-alert": "A campaign is near or at its budget",
       "mail-text-changed": "The text of an email was changed",
-      "commission-change": "The commission for sellers was changed",
+      "commission-change": "A setting in Commission and payouts was changed",
       "law-rule-risk": "A risky change of a law or tax rule was scheduled",
       "wallet-limit-changed": "A store credit limit or time changed"
     }

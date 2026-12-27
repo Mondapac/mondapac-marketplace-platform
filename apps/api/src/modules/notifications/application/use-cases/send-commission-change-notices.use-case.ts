@@ -14,6 +14,7 @@ import type { ApprovedSellersReader } from '../../../sellers';
 import {
   NOTICES_PER_SELLER,
   SELLER_COMMISSION_RATE_CHANGED,
+  SELLER_DISPUTE_DEADLINE_CHANGED,
   SELLER_EXCLUSIVE_COMMISSION_CHANGED,
 } from '../../domain/in-app-notice';
 import { isNoticeDue, nextNoticeTry, type NoticeRecord } from '../../domain/points-change-notice';
@@ -82,7 +83,7 @@ const sameMoment = (a: CommissionAnnouncement, b: CommissionAnnouncement) =>
  * by the job `notifications.commission-change-notices` for each hosted Market): tells every approved
  * seller what changes in the Market's commission. Something worse is told in the panel and by email as
  * soon as it is scheduled, and until it starts to a seller approved meanwhile; its cancellation to those
- * who were told; something better in the panel once it is in force. The general rate is not told to a
+ * who were told; anything else in the panel once it is in force. The general rate is not told to a
  * seller with a rate of its own. An account notice, not marketing: no consent or weekly limit.
  *
  * The first attempt writes the notice of the panel with the seller's row, so it is written once. The row
@@ -244,6 +245,14 @@ export class SendCommissionChangeNotices extends UseCase<
     };
     if (setting === 'exclusive-customer') {
       return { ...notice, kind: SELLER_EXCLUSIVE_COMMISSION_CHANGED, params };
+    }
+    if (setting === 'dispute-lead-days') {
+      if (before === null || after === null || !('leadDays' in before) || !('leadDays' in after)) {
+        throw new RunFailed('commission.no-lead-days');
+      }
+      const change = after.leadDays > before.leadDays ? 'earlier' : 'later';
+      const { startsOn } = params;
+      return { ...notice, kind: SELLER_DISPUTE_DEADLINE_CHANGED, params: { change, startsOn } };
     }
     if (before === null || after === null || !('rateBps' in before) || !('rateBps' in after)) {
       throw new RunFailed('commission.no-rate');

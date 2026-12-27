@@ -2137,6 +2137,7 @@
     "actors": ["authenticated"],
     "before": {
       "floorBps": "optional(integer)",
+      "leadDays": "optional(integer)",
       "months": "optional(integer)",
       "rateBps": "optional(integer)",
       "reductionBps": "optional(integer)",
@@ -2144,7 +2145,7 @@
     },
     "after": {
       "reasonGiven": "boolean",
-      "setting": "enumOf(general-rate|exclusive-customer)",
+      "setting": "enumOf(general-rate|exclusive-customer|dispute-lead-days)",
       "stepUpSessionId": "id",
       "stepUpVerifiedAt": "instant"
     }
@@ -2156,6 +2157,7 @@
     "actors": ["authenticated"],
     "before": {
       "floorBps": "optional(integer)",
+      "leadDays": "optional(integer)",
       "months": "optional(integer)",
       "rateBps": "optional(integer)",
       "reductionBps": "optional(integer)",
@@ -2163,12 +2165,13 @@
     },
     "after": {
       "floorBps": "optional(integer)",
+      "leadDays": "optional(integer)",
       "months": "optional(integer)",
       "noticeHours": "integer",
       "rateBps": "optional(integer)",
       "reasonGiven": "boolean",
       "reductionBps": "optional(integer)",
-      "setting": "enumOf(general-rate|exclusive-customer)",
+      "setting": "enumOf(general-rate|exclusive-customer|dispute-lead-days)",
       "startsAt": "instant",
       "stepUpSessionId": "id",
       "stepUpVerifiedAt": "instant",
@@ -2183,10 +2186,11 @@
     "before": null,
     "after": {
       "floorBps": "optional(integer)",
+      "leadDays": "optional(integer)",
       "months": "optional(integer)",
       "rateBps": "optional(integer)",
       "reductionBps": "optional(integer)",
-      "setting": "enumOf(general-rate|exclusive-customer)",
+      "setting": "enumOf(general-rate|exclusive-customer|dispute-lead-days)",
       "startsAt": "instant"
     }
   },

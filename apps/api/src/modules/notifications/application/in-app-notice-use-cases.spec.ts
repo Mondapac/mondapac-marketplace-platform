@@ -41,6 +41,7 @@ import {
   COMMISSION_DECISION_CODES,
   COMMISSION_SETTING_CODES,
   SELLER_COMMISSION_RATE_CHANGED,
+  SELLER_DISPUTE_DEADLINE_CHANGED,
   ADMIN_WALLET_LIMIT_CHANGED,
   WALLET_LIMIT_NEWS_CODES,
   WALLET_LIMIT_SETTING_CODES,
@@ -333,6 +334,11 @@ describe('parseNoticeParams', () => {
       "a seller's commission notice without a rate",
       SELLER_COMMISSION_RATE_CHANGED,
       { moment: 'scheduled', fromBps: 1500, startsOn: 20270301 },
+    ],
+    [
+      'a dispute deadline notice with an unknown change',
+      SELLER_DISPUTE_DEADLINE_CHANGED,
+      { change: 'sooner', startsOn: 20270301 },
     ],
     [
       'a store credit number notice with an unknown number',

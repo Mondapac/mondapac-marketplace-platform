@@ -260,8 +260,8 @@ seller panel upgrade's review changes that privacy decision on purpose, and only
   `domain/seller-dispute.ts`: `not-received`, `not-as-described`, `payment-not-recognised`,
   `refund-not-received`, `charged-twice`, `other`. A code with no category of its own, or an unknown
   one, is `other`; it is never guessed.
-- **The seller's own deadline**, `sellerDisputeLeadDays` whole days (Market config
-  `commissionPayouts`, 1 to 14; AU 3, ZZ fixture 2) before the bank's date: the last second of that
+- **The seller's own deadline**, a number of whole days (the lead days: an admin's setting since commission
+  settings PR 4, 1 to 14; it starts from the Market file, AU 3, ZZ fixture 2) before the bank's date: the last second of that
   day in the seller's own zone (ADR-0005), so it is always earlier than the bank's and does not
   carry its time of day.
 - **Never** the bank's reason code, text or date, a provider id, or buyer data.
@@ -279,17 +279,18 @@ How it works:
   as the panel's own times do.
 - When the bank leaves less time than the lead days, the seller's deadline is over from the start.
   The panel then says so and still asks for contact.
-- The lead is one number for the Market and the panel does not name it. A person who knows the
-  config can work out the bank's day (not its time) from the seller's deadline; this is accepted
-  with the rule "days before it: configuration".
+- A dispute keeps the lead days in force when it was opened (`dispute_cases.seller_lead_days`), so a
+  change moves no date a seller was given.
+- The seller panel and its notice of a change do not name the number. A person who knows it can work out
+  the bank's day (not its time) from the seller's deadline; this is accepted for our own staff.
 
 In the seller panel the task reads "Disputed payments to contact us about" and opens the Disputed
 orders card on Earnings; the card and the order page's notice show the category, the deadline and
 "Contact us", a mail to the support address. There is no reply in the panel.
 
 Later (future-enhancements register): the reply with evidence inside the panel (phase 5,
-`FE-20261224-seller-dispute-reply-in-panel`), the lead days as an admin setting
-(`FE-20261224-seller-dispute-lead-days-setting`), and on the Earnings card the order's MP reference
+`FE-20261224-seller-dispute-reply-in-panel`), lead days that every case has
+(`FE-20261227-dispute-lead-days-not-null`), and on the Earnings card the order's MP reference
 and a hint per reason (`FE-20261224-seller-dispute-card-reference-and-examples`).
 
 ## What a shop sold and keeps (marketing plan PR 3.5, 2026-12-25)
