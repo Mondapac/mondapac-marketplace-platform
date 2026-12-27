@@ -57,6 +57,7 @@ import {
   type Persistence,
 } from './persistence-support';
 import { testDatabaseUrl } from './test-database';
+import { FakeTaxTopics } from '../support/fake-tax-topics';
 
 // Campaign emails (marketing plan PR 5.3) on PostgreSQL, as the application role in both Market
 // fixtures: what must be true before one goes, who may approve, and that the job mails each
@@ -160,7 +161,7 @@ describe.each(TEST_MARKETS)('campaign emails in market %s (database)', (code) =>
       linkOrigin: 'https://shop.example',
       runBudgetMs: 60_000,
     };
-    const real = new ConfigMarketingPolicy(markets);
+    const real = new ConfigMarketingPolicy(markets, new FakeTaxTopics());
     deps = {
       unitOfWork: db.unitOfWork,
       campaigns: new PrismaCampaignRepository(db.service),

@@ -9,7 +9,7 @@ import { liabilityAt } from './liability-flow';
 import { NO_FILTER } from './member-list-flow';
 import type { MembersDependencies } from './members-dependencies';
 import { lifeOf } from './points-life-now';
-import { isOpen } from './ports/loyalty-policy';
+import { openForRequest } from './ports/loyalty-policy';
 
 // How the points program does, for the card of Analytics > Marketing (marketing plan PR 6.9): the same
 // sums as the report page, with how many buyers each is of. No buyer is named.
@@ -32,6 +32,7 @@ export async function pointsFigures(
   const settings = deps.policy.program(market);
   if (settings === null) return ok(null);
   const { currency } = settings;
+  const program = await openForRequest(deps, context);
   const read = await deps.unitOfWork.run<
     Omit<PointsFigures, 'levels'> & { readonly ids: readonly Id<'Account'>[] },
     AccessDenied
@@ -45,10 +46,10 @@ export async function pointsFigures(
         deps.members.movers(market, kind, from, to, POINTS_BUYERS_COUNTED);
       const moved = await deps.members.moved(market, from, to);
       const { owed, owedMinor, passed, totals } = await liabilityAt(deps, market, currency, now);
-      const ends = (await lifeOf(deps, market)) !== null;
+      const ends = (await lifeOf(deps, market, program)) !== null;
       const members = await count('all');
       return ok({
-        open: isOpen(settings),
+        open: program !== null,
         name: (await deps.programs.name(market))?.name ?? null,
         currency,
         given: { points: moved.given, buyers: await movers('PENDING') },

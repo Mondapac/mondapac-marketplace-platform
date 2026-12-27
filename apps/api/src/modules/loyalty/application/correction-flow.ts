@@ -25,7 +25,7 @@ import { adminOf } from './caller';
 import type { MembersDependencies, MembersFailure } from './members-dependencies';
 import type { ProgramSettings } from './ports/loyalty-policy';
 import { invalid, proofOf, spendProof } from './program-flow';
-import { isOpen } from './ports/loyalty-policy';
+import { openForRequest } from './ports/loyalty-policy';
 
 // Points an admin gives a buyer or takes by hand (marketing plan section 10; PR 6.6). Every change is
 // a row of the ledger with a reason, spends a fresh two-step code, and is refused for the admin's own
@@ -68,13 +68,13 @@ const accountIdOf = (value: unknown): Id<'Account'> | null => {
   return parsed?.ok === true ? parsed.value : null;
 };
 
-/** The settings while the program is open and corrections have limits. */
-function limitsOf(
+/** The settings while the program is open and corrections have limits. Asked before a unit. */
+async function limitsOf(
   deps: Pick<MembersDependencies, 'policy'>,
-  market: MarketContext,
-): Result<ProgramSettings & { readonly corrections: CorrectionLimits }, MembersFailure> {
-  const settings = deps.policy.program(market);
-  if (!isOpen(settings)) return err({ code: 'loyalty.disabled' });
+  context: CallContext,
+): Promise<Result<ProgramSettings & { readonly corrections: CorrectionLimits }, MembersFailure>> {
+  const settings = await openForRequest(deps, context);
+  if (settings === null) return err({ code: 'loyalty.disabled' });
   const { corrections } = settings;
   return corrections === null
     ? err({ code: 'loyalty.unavailable' })
@@ -165,7 +165,7 @@ export async function correctMemberPoints(
   const adminId = adminOf(context);
   if (adminId === null) return err({ code: 'access.denied' });
   const { market } = context;
-  const settings = limitsOf(deps, market);
+  const settings = await limitsOf(deps, context);
   if (!settings.ok) return settings;
   const { corrections: limits, timeZone } = settings.value;
   const fields: FieldIssue[] = [];
@@ -278,7 +278,7 @@ export async function checkFiledCorrection(
   context: CallContext,
   request: RevertRequest,
 ): Promise<boolean> {
-  const settings = limitsOf(deps, context.market);
+  const settings = await limitsOf(deps, context);
   if (adminOf(context) === null || !settings.ok) return false;
   const asked = filed(request, settings.value.corrections.maxPoints);
   return asked !== null && (await correctable(deps, context, asked.accountId)).ok;
@@ -287,6 +287,8 @@ export async function checkFiledCorrection(
 /**
  * Makes the correction a second admin approved, in the open unit of the approval. The balance may have
  * moved since it was filed; what counts is that the points are still there. It is in nobody's month.
+ * `checkFiledCorrection` asked right before whether the program is open: the tax answer opens a unit of
+ * its own, so it cannot be asked again in here.
  */
 export async function applyFiledCorrection(
   deps: MembersDependencies,
@@ -295,9 +297,11 @@ export async function applyFiledCorrection(
 ): Promise<ApplyOutcome> {
   const adminId = adminOf(context);
   const { market } = context;
-  const settings = limitsOf(deps, market);
-  if (adminId === null || !settings.ok) return 'not-permitted';
-  const asked = filed(request, settings.value.corrections.maxPoints);
+  const settings = deps.policy.program(market);
+  if (adminId === null || settings?.enabled !== true || settings.corrections === null) {
+    return 'not-permitted';
+  }
+  const asked = filed(request, settings.corrections.maxPoints);
   if (asked === null) return 'gone';
   const now: Temporal.Instant = deps.clock.now();
   const account = await deps.points.lockAccount(market, asked.accountId, { at: now });
@@ -311,7 +315,7 @@ export async function applyFiledCorrection(
     ...asked,
     // The request keeps it.
     note: null,
-    month: monthOf(now, settings.value.timeZone),
+    month: monthOf(now, settings.timeZone),
     by: adminId,
     systemRequestId: request.requestId,
     createdAt: now,

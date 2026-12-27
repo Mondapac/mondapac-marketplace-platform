@@ -1,27 +1,27 @@
 import type { Clock, MarketContext, Temporal } from '@mondapac/shared-kernel';
 import type { PointsAccount } from '../domain/ledger';
 import { plannedEnd, type PointsLife } from '../domain/points-life';
-import { isOpen, type ProgramPolicy } from './ports/loyalty-policy';
+import type { ProgramSettings } from './ports/loyalty-policy';
 import type { ProgramRepository } from './ports/program.repository';
 import type { RedemptionRepository } from './ports/redemption.repository';
 
 interface LifeDependencies {
   readonly programs: Pick<ProgramRepository, 'inForce' | 'scheduled'>;
   readonly redemptions: Pick<RedemptionRepository, 'switchState'>;
-  readonly policy: ProgramPolicy;
   readonly clock: Clock;
 }
 
 /**
  * How long points last now; null: nothing ends, because no reward is on or a buyer would not be told.
- * Whether an owner could make a reward right now is not asked. Inside a unit.
+ * Whether an owner could make a reward right now is not asked. `settings`: of the
+ * open program, read before the unit (`openProgram`); null: it is closed. Inside a unit.
  */
 export async function lifeOf(
-  { policy, programs, redemptions, clock }: LifeDependencies,
+  { programs, redemptions, clock }: LifeDependencies,
   market: MarketContext,
+  settings: ProgramSettings | null,
 ): Promise<PointsLife | null> {
-  const settings = policy.program(market);
-  if (!isOpen(settings) || !settings.lossNoticeOn) return null;
+  if (settings === null || !settings.lossNoticeOn) return null;
   if (!(await redemptions.switchState(market)).on) return null;
   const now = clock.now();
   const version = await programs.inForce(market, now);

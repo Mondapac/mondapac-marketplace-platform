@@ -63,8 +63,9 @@ export async function earnForOrder(
   orderId: Id<'Order'>,
 ): Promise<GiveOutcome> {
   const { market } = context;
-  const { enabled, taxConfirmed, timeZone } = deps.policy.settings(market);
-  if (!enabled || !taxConfirmed) {
+  const { enabled, timeZone } = deps.policy.settings(market);
+  // The answer is remembered for this order: one that cannot be read throws, and the event comes again.
+  if (!enabled || !(await deps.policy.taxConfirmed(context))) {
     // Points a buyer already has are kept by this order too; before the first points nothing is asked.
     const anyPoints = await readPoints(deps, market, (points) => points.holders(market, null, 1));
     const bought = anyPoints.length === 0 ? null : await deps.peers.purchase(context, orderId);

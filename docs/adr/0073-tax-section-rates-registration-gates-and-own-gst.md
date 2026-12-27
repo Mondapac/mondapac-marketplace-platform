@@ -10,6 +10,9 @@ This is architecture, not tax advice. Reviewed by Ali, Mohammad and Hassan.
 changes, the Market file holds their starting value).
 **Amends:** ADR-0007 decisions 5, 6 and 7; ADR-0022 decision 6; ADR-0039 decisions 2, 3, 4 and 6; ADR-0067
 decision 7; ADR-0071 decision 4 (a difference holds the approval; a later change needs the register or an admin).
+**Amended:** 2026-12-26, on the lawyer's answer that the project owner confirmed as final (question 26: "We only
+show a warning, and sales stay open."): decision 3.8 is new, and a later difference with the register only warns
+unless the Market says otherwise (decisions 3.1 and 3.6). Reviewed by Hassan, Mohammad and Reza.
 **Answers without amending:** ADR-0026 decisions 6 and 9 (decision 6 below).
 **Changes:** `docs/design/domain/tax.md` 2.3, 3.1, 4.1 to 4.5, 4.7, 4.9 to 4.11, 5 to 8,
 10, 13.1, 14 and 15.4.
@@ -93,12 +96,11 @@ decision 7; ADR-0071 decision 4 (a difference holds the approval; a later change
    answer that hides the GST status are never settled. The answer is no when:
    - the seller has no period at this instant;
    - the period was never settled;
-   - it was settled, a later check differs, and the stored deadline has passed (14 days at first, a
-     setting; a changed setting does not move a stored deadline);
    - the seller is not registered and the topic "unregistered sellers" (decision 4) is not open.
 
    A settlement holds for one period and one business identifier; a changed identifier is unsettled. The
-   first check that differs stores the deadline. Later checks that differ, fail or answer "not checked"
+   first check that differs stores a deadline (14 days at first, a setting; a changed setting does not move a
+   stored deadline), which only point 8 reads. Later checks that differ, fail or answer "not checked"
    neither move nor clear it; only a match or an admin's confirmation does.
 2. **Closed for buying is not closed for business.** The answer gets a second field, `approved`: today's
    answer without the GST conditions (identifier, zone and claim conflicts still count; it is not
@@ -115,9 +117,24 @@ decision 7; ADR-0071 decision 4 (a difference holds the approval; a later change
    `tax` implements it. Until then it is a fail-closed placeholder (ADR-0031) that answers "not open".
    A binding module of its own, not exported by `sellers`, binds it at start, as `seller-health.module.ts`
    does; unbound means not open.
-6. A deadline passes, the switch flips or a topic changes without any write on the seller. The product list
+6. A rule of the Market or a topic changes, or a deadline that closes passes, without any write on the seller. The product list
    may be late, checkout never is: cart and checkout ask live. A job tells `search` which sellers changed.
 7. The seller sees why and what to do; a buyer never learns the reason.
+8. **What a later difference does is a value of the Market: `warn` or `close`.** It starts, and stands when left
+   out, at `warn`, the lawyer's answer. Then a check that differs after the answer was settled never stops
+   buying, before or after its deadline: the seller sees a warning in its panel until a match or an admin's
+   confirmation settles it, the text changes after the deadline, and the admin's page says that the difference
+   does not stop buyers. With `close` the seller closes at the deadline while the switch of point 4 is on, and
+   both texts say so before. A Market that changes from `warn` to `close` while the switch is on closes at once
+   every seller whose deadline has passed, so its sellers are told first, and its Seller terms, which promise that sales stay open,
+   change first. The value is read in one place, a port of `sellers`, and both panels follow the
+   answer, so an admin setting can replace it without other code (owner, 26 Dec 2026: tax and legal numbers
+   and rules become settings). The warning does not wait for the switch; while that is off, a seller whose
+   answer was never settled gets it too. A seller that point 1 closes sees that reason and what to send
+   instead of the warning. The lawyer was not asked about a seller whose answer was **never** settled: that
+   seller stays closed under point 1, also when the register differs, because a difference must not open a
+   shop that "not checked" keeps closed. The hold of an approval (point 3), payouts and the admins' tasks do
+   not change.
 
 ### 4. A gate per adviser topic
 1. `tax` holds one record per **topic**, a closed list in code: `own-registration`,
@@ -292,6 +309,8 @@ Ruling of Ali (cto), 2026-12-25: **yes, PR 3.3 may be built and merged before th
 
 ### Costs
 - `tax` now has tables, history and files, and asks another module on every checkout.
+- With `warn`, orders can follow a wrong GST status without a time limit: after the deadline only the warning, the admin's page and
+  the count of differences are left (decision 3.8).
 - A shop can be approved and closed for buying at the same time; both panels must say so.
 - GST on the commission cannot be taken later for orders placed before it was on. If Mondapac registers
   before launch, 3.3 to 3.5 come before launch.
@@ -311,3 +330,46 @@ Ruling of Ali (cto), 2026-12-25: **yes, PR 3.3 may be built and merged before th
 - **One ruling flag:** the answer to one question opens the others.
 - **Mondapac's status as a setting:** a default or a seeded value would be a guess about tax.
 - **Net the commission's GST out of the 15 %:** decided by the owner: it is added on top.
+
+## Note of 27 December 2026 (PR 1.7, owner decisions)
+This changes decision 4 and point 4 of the roll-out; nothing else.
+1. The old flag `promotions.gstRulingConfirmed` goes in PR 1.7 itself, not in a PR of its own: every reader moved
+   to its topic in that PR, and the recorded answer is the only lock. The owner wants legal and tax locks
+   opened in the panel by a Platform Administrator with a two-step code, never by a release. Nothing opens by
+   the removal: the flag was off in Australia and every topic starts closed.
+2. The letter is optional. An answer without one still names the adviser, the registration number and the date.
+3. A topic can be **on hold** in code: part of what it opens is not settled yet, so it stays closed although its
+   answer is confirmed. This is a safety lock of a known gap, not a second approval. Today: `platform-discounts`,
+   which also opens free delivery that Mondapac pays; the adviser did not answer that part (addendum of
+   2026-12-26, point 6). The PR that lifts the hold makes sure of an answer to it, or splits the topic. Then
+   a confirmed answer recorded meanwhile opens the topic;
+   the dialog says so before the two-step code, so the admin's own act still opens it.
+4. ADR-0067 decision 7 names the old flag; it now means the topic `commission` alone.
+
+## Addendum, 2026-12-26: a discount Mondapac pays does not lower the seller's taxable amount
+
+The tax adviser answered questions 16 and 27; the owner confirmed the answers as final on 2026-12-26.
+
+1. **The rule.** The taxable amount of a goods line is its price less **the seller's own share** of the
+   discount. The share that Mondapac pays does not lower it: the seller is paid that share. An item of $33.00
+   with $8.00 off, paid by Mondapac: the buyer pays $25.00 and the GST is $3.00, not $2.27.
+2. **It also holds** for points turned into a coupon that Mondapac pays for, and for Mondapac's part of a discount shared with
+   the seller. A discount the seller pays lowers the taxable amount, as before.
+3. **Where prices exclude tax**, the tax added on top is worked out on the same amount.
+4. **One place.** `ledgerLineAmount` (`ordering`, `domain/discounts.ts`) gives what the seller is paid for a line
+   before commission; checkout taxes it and the ledger books it. `tax` still computes on the amount
+   it is given. A Market whose own adviser answers otherwise needs its own rule there before its
+   topic `platform-discounts` opens.
+5. **Placed orders keep their frozen tax**; nothing is recomputed. No real order has a discount on goods
+   that Mondapac paid, because the lock was never open.
+6. **Not answered, so not changed:**
+   - free delivery that Mondapac pays (GST $0.00 or $0.90 on a $9.90 delivery): a delivery is still taxed on what the buyer pays;
+   - the effect of cashback on the sale at the moment it is given;
+   - the effect on the sale of extra points that a seller pays Mondapac for;
+   - how a tax invoice shows a GST above one eleventh of the amount paid. PR 3.1 settles it with the adviser. Checkout
+     and the order page say "GST $3.00" on $25.00 of goods; a buyer can tell from it that Mondapac paid the discount. That is accepted.
+7. **This answer alone opens nothing.** The topic `platform-discounts` also covers free
+   delivery, so it is on hold (note of 27 December 2026); `gifts-and-credit` covers cashback, so it is recorded as
+   confirmed only once that is answered.
+8. **A side effect.** Cashback and referral rewards count the goods without their frozen tax. For the example that base
+   is now $30.00, the price without GST, and no longer $30.73. How cashback works is not changed.

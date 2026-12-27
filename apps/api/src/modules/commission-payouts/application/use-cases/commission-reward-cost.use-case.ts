@@ -14,7 +14,7 @@ import {
 } from '../../contracts/commission-payouts-reporting.facade';
 import { COMMISSION_PAYOUTS_SETTLEMENT_VIEW } from '../../contracts/permissions';
 import type { LedgerReportDependencies } from '../ledger-report-flow';
-import type { CommissionPolicy } from '../ports/commission-policy';
+import type { CommissionRewardTax } from '../ports/commission-policy';
 
 type Request = Parameters<CommissionPayoutsReportingFacade['commissionRewardCost']>[1];
 
@@ -38,7 +38,7 @@ export class CommissionRewardCostQuery extends UseCase<
 
   constructor(
     gate: UseCaseGate,
-    private readonly deps: LedgerReportDependencies & { readonly policy: CommissionPolicy },
+    private readonly deps: LedgerReportDependencies & { readonly policy: CommissionRewardTax },
   ) {
     super(gate);
   }
@@ -56,7 +56,7 @@ export class CommissionRewardCostQuery extends UseCase<
     ) {
       return err({ code: 'validation.failed' });
     }
-    const allowed = this.deps.policy.settings(context.market)?.rewardsAllowed === true;
+    const allowed = await this.deps.policy.rewardsOpen(context).catch(() => false);
     return this.deps.unitOfWork.run<CommissionRewardCost, LedgerReportFailure>(
       context.market,
       async () =>

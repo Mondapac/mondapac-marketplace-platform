@@ -12,6 +12,7 @@ import {
   exclusiveWindowOpen,
   parseRateBps,
 } from '../domain/commission';
+import { nextStartAfter, valueAt } from '../domain/market-commission';
 import { usableRewards } from '../domain/commission-reward';
 import type { CommissionPayoutsDependencies } from './commission-payouts-dependencies';
 import { isActingAs, spendStepUp, type StepUpFailure } from './step-up';
@@ -19,7 +20,7 @@ import { COMMISSION_PAYOUTS_RATE_EDIT } from '../contracts/permissions';
 import type { RecordedRequest, RecordFailure } from '../../system-requests';
 import { COMMISSION_RATE_SUBJECT_KIND, MONEY_REVIEW_AREA } from './money-review';
 
-// Commission rates (COM-01, COM-02): the Market rate comes from Market config; an admin may set a
+// Commission rates (COM-01, COM-02): the Market rate is a dated value (ADR-0077); an admin may set a
 // separate rate for one seller, or remove it to put the seller back on the Market rate. Each
 // change is audited with the old value and applies to orders placed after it (ordering freezes
 // the rate on each order line at checkout).
@@ -75,6 +76,34 @@ const invalidSeller = (): RateFailure => ({
   fields: [{ path: 'sellerId', code: 'format' }],
 });
 
+/** The Market's general rate in force now, inside the open unit; null when the Market has none. */
+async function generalRateNow(
+  deps: Pick<CommissionPayoutsDependencies, 'marketCommission' | 'clock'>,
+  context: CallContext,
+): Promise<number | null> {
+  const commission = await deps.marketCommission.read(context.market);
+  return commission === null ? null : valueAt(commission.generalRate, deps.clock.now());
+}
+
+/**
+ * The general rate for an admin's screen in another module (tax's "Try an amount", the cost checks
+ * of promotions and marketing), which declares its own permission.
+ */
+export async function readGeneralRate(
+  deps: CommissionPayoutsDependencies,
+  context: CallContext,
+): Promise<Result<number, RatesFailure>> {
+  if (!isAdmin(context) || isActingAs(context)) return err({ code: 'access.denied' });
+  return deps.unitOfWork.run<number, RatesFailure>(
+    context.market,
+    async () => {
+      const rateBps = await generalRateNow(deps, context);
+      return rateBps === null ? err({ code: 'commission-payouts.rate-unavailable' }) : ok(rateBps);
+    },
+    { readOnly: true },
+  );
+}
+
 /** An admin reads one seller's rate in force and the Market rate. */
 export async function viewCommissionRate(
   deps: CommissionPayoutsDependencies,
@@ -84,17 +113,17 @@ export async function viewCommissionRate(
   if (!isAdmin(context)) return err({ code: 'access.denied' });
   const sellerId = sellerIdOf(input?.sellerId);
   if (sellerId === null) return err(invalidSeller());
-  const settings = deps.policy.settings(context.market);
-  if (settings === null) return err({ code: 'commission-payouts.rate-unavailable' });
   return deps.unitOfWork.run<RateView, RateFailure>(
     context.market,
     async () => {
+      const marketRateBps = await generalRateNow(deps, context);
+      if (marketRateBps === null) return err({ code: 'commission-payouts.rate-unavailable' });
       const own = await deps.rates.find(context.market, sellerId);
       return ok({
         sellerId,
-        rateBps: own?.rateBps ?? settings.defaultRateBps,
+        rateBps: own?.rateBps ?? marketRateBps,
         source: own === null ? 'market' : 'seller',
-        marketRateBps: settings.defaultRateBps,
+        marketRateBps,
       });
     },
     { readOnly: true },
@@ -117,8 +146,9 @@ export async function setCommissionRate(
   const rate = parseRateBps(input?.rateBps);
   if (!rate.ok) fields.push({ path: rate.error.path, code: 'range' });
   if (sellerId === null || !rate.ok) return err({ code: 'validation.failed', fields });
-  const settings = deps.policy.settings(context.market);
-  if (settings === null) return err({ code: 'commission-payouts.rate-unavailable' });
+  if (deps.policy.settings(context.market) === null) {
+    return err({ code: 'commission-payouts.rate-unavailable' });
+  }
 
   const known = await deps.sellers.exists(context, sellerId);
   if (known === 'unavailable') return err({ code: 'commission-payouts.unavailable' });
@@ -126,6 +156,8 @@ export async function setCommissionRate(
 
   const now = deps.clock.now();
   return deps.unitOfWork.run<RateChangeView, RateFailure>(context.market, async () => {
+    const marketRateBps = await generalRateNow(deps, context);
+    if (marketRateBps === null) return err({ code: 'commission-payouts.rate-unavailable' });
     const before = await deps.rates.findForUpdate(context.market, sellerId);
     const spent = await spendStepUp(deps, context, COMMISSION_PAYOUTS_RATE_EDIT.key);
     if (!spent.ok) return err(spent.error);
@@ -141,8 +173,8 @@ export async function setCommissionRate(
         before: { rateBps: before?.rateBps ?? null },
         after: {
           rateBps: rate.value,
-          marketRateBps: settings.defaultRateBps,
-          belowMarketRate: rate.value < settings.defaultRateBps,
+          marketRateBps,
+          belowMarketRate: rate.value < marketRateBps,
         },
       }),
     );
@@ -161,7 +193,7 @@ export async function setCommissionRate(
       sellerId,
       rateBps: rate.value,
       source: 'seller',
-      marketRateBps: settings.defaultRateBps,
+      marketRateBps,
       request: requestRef(review.value),
     });
   });
@@ -176,9 +208,9 @@ export async function clearCommissionRate(
   if (!isAdmin(context)) return err({ code: 'access.denied' });
   const sellerId = sellerIdOf(input?.sellerId);
   if (sellerId === null) return err(invalidSeller());
-  const settings = deps.policy.settings(context.market);
-  if (settings === null) return err({ code: 'commission-payouts.rate-unavailable' });
   return deps.unitOfWork.run<RateChangeView, RateFailure>(context.market, async () => {
+    const marketRateBps = await generalRateNow(deps, context);
+    if (marketRateBps === null) return err({ code: 'commission-payouts.rate-unavailable' });
     const before = await deps.rates.findForUpdate(context.market, sellerId);
     if (before === null || !(await deps.rates.remove(context.market, sellerId))) {
       return err({ code: 'commission-payouts.rate-not-set' } as const);
@@ -189,7 +221,7 @@ export async function clearCommissionRate(
       context,
       CommissionRateCleared.entry(sellerId, {
         before: { rateBps: before.rateBps },
-        after: { marketRateBps: settings.defaultRateBps },
+        after: { marketRateBps },
       }),
     );
     const review = await deps.review.openReview(context, {
@@ -205,9 +237,9 @@ export async function clearCommissionRate(
     if (!review.ok) return err(review.error);
     return ok({
       sellerId,
-      rateBps: settings.defaultRateBps,
+      rateBps: marketRateBps,
       source: 'market',
-      marketRateBps: settings.defaultRateBps,
+      marketRateBps,
       request: requestRef(review.value),
     });
   });
@@ -254,29 +286,32 @@ export async function readCommissionRates(
   }
   const settings = deps.policy.settings(context.market);
   if (settings === null) return err({ code: 'commission-payouts.rate-unavailable' });
-  // The lower rate applies to the exclusive seller's lines only, while its window is open.
-  const rule = settings.exclusiveCustomer;
-  const lowered =
-    exclusive !== null &&
-    rule !== null &&
-    exclusiveWindowOpen(exclusive.since, deps.clock.now(), rule)
-      ? { sellerId: exclusive.sellerId, rule }
-      : null;
+  // Without the answer the normal rate counts: a fault never keeps a buyer from paying.
+  const rewardsOpen = await deps.policy.rewardsOpen(context).catch(() => false);
   return deps.unitOfWork.run<CommissionRateMap, RatesFailure>(
     context.market,
     async () => {
+      const now = deps.clock.now();
+      const commission = await deps.marketCommission.read(context.market);
+      if (commission === null) return err({ code: 'commission-payouts.rate-unavailable' });
+      const generalRateBps = valueAt(commission.generalRate, now);
+      const validUntil = nextStartAfter(commission.generalRate, now);
+      // The lower rate applies to the exclusive seller's lines only, while its window is open. The rule
+      // is the one of the day the customer joined, whatever it is now (ADR-0077 decision 3).
+      const rule = exclusive === null ? null : valueAt(commission.exclusiveRule, exclusive.since);
+      const lowered =
+        exclusive !== null && rule !== null && exclusiveWindowOpen(exclusive.since, now, rule)
+          ? { sellerId: exclusive.sellerId, rule }
+          : null;
       const own = ids.length === 0 ? [] : await deps.rates.findMany(context.market, ids);
       const bySeller = new Map(own.map((row) => [row.sellerId, row.rateBps]));
-      const now = deps.clock.now();
-      const live = settings.rewardsAllowed
-        ? await deps.rewards.liveOf(context.market, ids, now)
-        : [];
+      const live = rewardsOpen ? await deps.rewards.liveOf(context.market, ids, now) : [];
       return ok(
         new Map(
           ids.map((id): [Id<'Seller'>, CommissionRate] => {
             const ownRate = bySeller.get(id);
             const source = ownRate === undefined ? 'market' : 'seller';
-            const inForce = ownRate ?? settings.defaultRateBps;
+            const inForce = ownRate ?? generalRateBps;
             const rateBps =
               lowered !== null && lowered.sellerId === id
                 ? exclusiveRateBps(inForce, lowered.rule)
@@ -292,6 +327,7 @@ export async function readCommissionRates(
                 standardRateBps: inForce,
                 source,
                 reason: rateBps < inForce ? 'exclusive' : 'standard',
+                ...(source === 'market' && validUntil !== null ? { validUntil } : {}),
                 ...(rewards.length === 0 ? {} : { rewards }),
               },
             ];
@@ -349,13 +385,13 @@ export async function ownCommissionOn(
   if (!taxOk) fields.push({ path: 'taxRateBps', code: 'range' });
   if (fields.length > 0 || typeof amount !== 'bigint' || typeof taxBps !== 'number')
     return err({ code: 'validation.failed', fields });
-  const settings = deps.policy.settings(context.market);
-  if (settings === null) return err({ code: 'commission-payouts.rate-unavailable' });
   return deps.unitOfWork.run<OwnCommissionPreview, RatesFailure>(
     context.market,
     async () => {
+      const marketRateBps = await generalRateNow(deps, context);
+      if (marketRateBps === null) return err({ code: 'commission-payouts.rate-unavailable' });
       const [row] = await deps.rates.findMany(context.market, [sellerId]);
-      const rateBps = row?.rateBps ?? settings.defaultRateBps;
+      const rateBps = row?.rateBps ?? marketRateBps;
       const line = lineCommission({
         amount,
         taxInclusive: input.taxInclusive === true,

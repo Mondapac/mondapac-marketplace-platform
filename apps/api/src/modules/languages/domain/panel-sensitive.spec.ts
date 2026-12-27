@@ -71,6 +71,7 @@ describe('isSensitivePanelKey', () => {
     ['seller-panel.payouts.held.title', true],
     ['admin-panel.certificates.review.decision.approve', true],
     ['admin-panel.refund-limits.market.title', true],
+    ['admin-panel.law-rules.rule.tax-status-evidence.effect-shorter', true],
     ['admin-panel.brand-new-page.delete-title', true],
     ['admin-panel.brand-new-page.remove.body', true],
     // Taking a filter off a list deletes nothing.

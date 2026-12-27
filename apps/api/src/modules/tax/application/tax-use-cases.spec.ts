@@ -178,7 +178,6 @@ describe.each([['AU'], ['ZZ']] as const)('the tax of lines in market %s', (code)
       timeZone: config.timezone,
       currency: config.defaultCurrency,
       pricesIncludeTax: inclusive,
-      usualCommissionBps: null,
     });
   });
 
