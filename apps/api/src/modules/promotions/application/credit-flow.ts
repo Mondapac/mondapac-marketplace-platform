@@ -12,7 +12,7 @@ import {
   type ReferralRecord,
   type ReferralRejectReason,
 } from '../domain/credit';
-import type { PromotionRecord } from '../domain/promotion';
+import { type PromotionRecord, taxAllows } from '../domain/promotion';
 import type { PromotionsDependencies } from './promotions-dependencies';
 import type { PromotionsSettings } from './ports/promotions-policy';
 import type { DeliveredSellerOrderFacts } from './ports/order-facts';
@@ -34,6 +34,7 @@ import {
 import { priceOf, type InvitePointsNow } from './ports/invite-points';
 import { compareAccounts, type ReferralCheck } from './referral-comparison';
 import { locked } from './shared';
+import { withOpenTopics } from './market-switch';
 
 // Wallet credit after a delivery (promotions phase 3): cashback and the refer-a-friend reward.
 // Both are triggered by `ordering.seller-order-delivered.v1` through the inbox, each by its own
@@ -143,7 +144,8 @@ export async function switchState(
     { readOnly: true },
   );
   if (!row.ok) return 'fault';
-  return row.value !== null && row.value.status === 'active' ? settings : 'off';
+  if (row.value === null || row.value.status !== 'active') return 'off';
+  return (await withOpenTopics(deps, context, settings)) ?? 'fault';
 }
 
 function toWalletRequest(credit: CreditRecord) {
@@ -396,7 +398,7 @@ async function reserveCashback(
     const mode = creditModeFor({
       promotionTestMode: promotion.testMode,
       orderIsTest: facts.testOrder,
-      gstRulingConfirmed: sellerFunded || settings.rules.gstRulingConfirmed,
+      taxAllows: sellerFunded || taxAllows(settings.rules, 'gifts-and-credit'),
     });
     if (mode === 'SKIP') continue;
     if (

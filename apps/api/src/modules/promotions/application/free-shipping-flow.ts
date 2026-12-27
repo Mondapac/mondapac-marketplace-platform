@@ -6,6 +6,7 @@ import { effectiveFreeDelivery, type FreeDeliverySettings } from './free-deliver
 import { activeSettings } from './market-switch';
 import type { ShippingThresholdRecord } from './ports/settings.repository';
 import type { PromotionsDependencies } from './promotions-dependencies';
+import { taxAllows } from '../domain/promotion';
 
 // What a buyer may be told about free delivery: the goods amount at which deliveries are free. In
 // the whole-cart mode it is the zone's number (the admin's per-zone number, or the Market default)
@@ -50,7 +51,7 @@ export async function viewFreeShippingThreshold(
   const switched = await activeSettings(deps, context);
   if (!switched.ok) return switched.error.code === 'promotions.disabled' ? ok(null) : switched;
   const settings = switched.value;
-  if (!settings.rules.gstRulingConfirmed) return ok(null);
+  if (!taxAllows(settings.rules, 'platform-discounts')) return ok(null);
   type Read = {
     readonly mode: FreeDeliverySettings;
     readonly zone: ShippingThresholdRecord | null;

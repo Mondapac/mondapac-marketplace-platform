@@ -101,13 +101,20 @@ export interface FieldIssue {
   readonly code: string;
 }
 
+/** What the tax adviser answers about the money the platform gives. */
+export type PromotionTaxTopic = 'platform-discounts' | 'gifts-and-credit';
+
 /** The Market's numbers for the rules below (Market config `promotions`). */
 export interface PromotionRules {
   readonly sellerMaxDiscountBps: number;
   readonly priorApprovalDiscountBps: number;
   readonly newSellerDays: number;
   readonly platformBudgetStepUpMinor: bigint;
-  readonly gstRulingConfirmed: boolean;
+  /**
+   * What the tax adviser's answers have opened (ADR-0073 decision 4): the lock over platform money.
+   * Absent: nothing. Ask it with {@link taxAllows} or {@link taxAllowsType}, never on its own.
+   */
+  readonly openTopics?: ReadonlySet<PromotionTaxTopic>;
   /** Market config `promotions.giftWithPurchase`: gifts may be made and given. Absent: they may not. */
   readonly giftWithPurchase?: boolean;
   /**
@@ -127,6 +134,24 @@ export interface PromotionRules {
   /** Phase 3 cashback limits; absent or null: the Market has no cashback. */
   readonly cashback?: CashbackRules | null;
 }
+
+type TaxRules = Pick<PromotionRules, 'openTopics'>;
+
+/** Whether the platform may really pay for what these topics are about. */
+export const taxAllows = (rules: TaxRules, ...topics: readonly PromotionTaxTopic[]): boolean =>
+  topics.length > 0 && topics.every((topic) => rules.openTopics?.has(topic) === true);
+
+/** Cashback and referral rewards are credit; a coupon or a gift is a discount and a gift at once. */
+const TOPICS_OF_TYPE: Partial<Record<PromotionType | CreditType, readonly PromotionTaxTopic[]>> = {
+  CASHBACK: ['gifts-and-credit'],
+  REFERRAL: ['gifts-and-credit'],
+  BATCH_CODE: ['platform-discounts', 'gifts-and-credit'],
+  GIFT_WITH_PURCHASE: ['platform-discounts', 'gifts-and-credit'],
+};
+
+/** Whether the platform may really pay for promotions of this type. */
+export const taxAllowsType = (rules: TaxRules, type: PromotionType | CreditType): boolean =>
+  taxAllows(rules, ...(TOPICS_OF_TYPE[type] ?? ['platform-discounts']));
 
 /** Market limits of the refer-a-friend program (Market config `promotions.referral`). */
 export interface ReferralRules {
@@ -1383,7 +1408,7 @@ export function checkDraft(
   if (draft.reward.kind === 'FIXED' && draft.capMinor !== null) bad('capMinor', 'not-allowed');
 
   // Platform money in a Market whose tax ruling is not confirmed stays in test mode.
-  if (draft.funding !== 'SELLER' && !rules.gstRulingConfirmed && !draft.testMode) {
+  if (draft.funding !== 'SELLER' && !taxAllowsType(rules, draft.type) && !draft.testMode) {
     bad('testMode', 'required');
   }
   return issues;

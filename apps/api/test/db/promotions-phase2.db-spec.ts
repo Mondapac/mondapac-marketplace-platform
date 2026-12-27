@@ -52,6 +52,7 @@ import {
 } from '../support/test-config';
 import { createPersistence, marketOf, type Persistence } from './persistence-support';
 import { ownerTestDatabaseUrl, testDatabaseUrl } from './test-database';
+import { FakeTaxTopics, taxAnsweredIn } from '../support/fake-tax-topics';
 
 // The phase 2 discount types on the real stores in both Market fixtures: the guards of the new
 // columns and tables (parameters per type, flash window, tiers, bundle items, single-use codes),
@@ -69,10 +70,9 @@ const HASH = (n: number) => n.toString(16).padStart(64, '0');
 
 describe.each(TEST_MARKETS)('promotions phase 2 types in market %s (database)', (code) => {
   const market = marketOf(code);
+  const taxAnswered = taxAnsweredIn(market.marketId);
   const mk = market.marketId;
-  const config = markets.get(market.marketId);
-  const rules = config.promotions!;
-  const policy = new ConfigPromotionsPolicy(markets);
+  const policy = new ConfigPromotionsPolicy(markets, new FakeTaxTopics());
   const currency = policy.settings(market)!.currency;
   const clock = new FixedClock(Temporal.Instant.from('2026-10-25T10:00:00Z'));
   const ids = new UuidV7IdGenerator(clock);
@@ -120,6 +120,7 @@ describe.each(TEST_MARKETS)('promotions phase 2 types in market %s (database)', 
       priceHistory: new FakePriceHistory(),
       wasPriceRules: new FakeWasPriceRules(),
       sellerCommission: new FakeSellerCommission(),
+      generalCommission: { rateBps: () => Promise.resolve(1500) },
       sellerCatalogue: new FakeSellerCatalogue(),
       productNames: new FakeProductNames(),
       ...phase3Fakes(),
@@ -689,7 +690,7 @@ describe.each(TEST_MARKETS)('promotions phase 2 types in market %s (database)', 
       funding: 'PLATFORM',
       startsAt: startsAt(),
       budgetMinor: '100000',
-      testMode: !rules.gstRulingConfirmed,
+      testMode: !taxAnswered,
       ...extra,
     });
     const request = (code: string | null) => ({
@@ -705,7 +706,7 @@ describe.each(TEST_MARKETS)('promotions phase 2 types in market %s (database)', 
       shipping: [],
       code,
       isFirstOrder: false,
-      testMode: !rules.gstRulingConfirmed,
+      testMode: !taxAnswered,
       orderCommission: money(50000n, currency),
     });
     const on = () => make(SetPromotionsStatus).execute(admin, { status: 'active' });

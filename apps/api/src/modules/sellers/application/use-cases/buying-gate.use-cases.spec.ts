@@ -40,6 +40,14 @@ const differsUntil = (deadline: Temporal.Instant): BuyingGateFacts => ({
   standing: { settled, difference: { since: NOW, deadline } },
 });
 
+const OPEN = {
+  state: 'open',
+  reason: null,
+  settleBy: null,
+  overdue: false,
+  closes: false,
+} as const;
+
 beforeEach(() => {
   jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
 });
@@ -109,13 +117,13 @@ describe.each(['AU', 'ZZ'] as const)('the buying gate in %s', (code) => {
       expect(told()).toEqual([]);
     });
 
-    it('sees a deadline pass, the adviser`s topic open and the switch go off', async () => {
+    it('sees the adviser`s topic open and the switch go off, and never closes for a difference', async () => {
+      const silent = approve();
       const late = approve(differsUntil(NOW));
-      const inTime = approve(differsUntil(NOW.add({ hours: 1 })));
       const unregistered = approve({ ...SETTLED, registered: false });
       await sweep();
-      expect(told()).toEqual([late, unregistered]);
-      expect(reasonOf(inTime)).toBeUndefined();
+      expect(told()).toEqual([silent, unregistered]);
+      expect(reasonOf(late)).toBeUndefined();
 
       gate.topicOpen = true;
       await sweep();
@@ -123,7 +131,7 @@ describe.each(['AU', 'ZZ'] as const)('the buying gate in %s', (code) => {
 
       gate.on = false;
       await sweep();
-      expect(told()).toEqual([late]);
+      expect(told()).toEqual([silent]);
     });
 
     it('writes and tells nothing while the switch is off and nobody was closed', async () => {
@@ -189,33 +197,61 @@ describe.each(['AU', 'ZZ'] as const)('the buying gate in %s', (code) => {
         {},
       );
 
-    it('says open, closing with the date, or closed with the reason, of the caller only', async () => {
+    it('says open, a warning with the date, or closed with the reason, of the caller only', async () => {
       const deadline = NOW.add({ hours: 48 });
       const answers = {
         open: approve(SETTLED),
-        closing: approve(differsUntil(deadline)),
-        closed: approve(differsUntil(NOW)),
+        differs: approve(differsUntil(deadline)),
+        late: approve(differsUntil(NOW)),
+        neverSettled: approve({
+          registered: true,
+          standing: { settled: null, difference: { since: NOW, deadline } },
+        }),
         silent: approve(),
       };
-      expect(await own(answers.open)).toEqual(ok({ state: 'open', reason: null, closesAt: null }));
-      expect(await own(answers.closing)).toEqual(
-        ok({ state: 'closing', reason: null, closesAt: deadline }),
+      const closed = { state: 'closed', settleBy: null, overdue: false, closes: false };
+      const warning = { state: 'warning', reason: null, closes: false };
+      expect(await own(answers.open)).toEqual(ok(OPEN));
+      expect(await own(answers.differs)).toEqual(
+        ok({ ...warning, settleBy: deadline, overdue: false }),
       );
-      expect(await own(answers.closed)).toEqual(
-        ok({ state: 'closed', reason: 'difference-overdue', closesAt: null }),
-      );
-      expect(await own(answers.silent)).toEqual(
-        ok({ state: 'closed', reason: 'no-answer', closesAt: null }),
-      );
+      expect(await own(answers.late)).toEqual(ok({ ...warning, settleBy: NOW, overdue: true }));
+      expect(await own(answers.neverSettled)).toEqual(ok({ ...closed, reason: 'not-settled' }));
+      expect(await own(answers.silent)).toEqual(ok({ ...closed, reason: 'no-answer' }));
       expect(gate.reads).toEqual(Object.values(answers).map((id) => [id]));
     });
 
-    it('is open while the switch is off, and unavailable when the read fails', async () => {
-      const seller = approve();
-      gate.fail = true;
-      expect(await own(seller)).toEqual({ ok: false, error: { code: 'sellers.unavailable' } });
+    it('says that the date closes the store, and closes it then, where the Market says so', async () => {
+      gate.closesForDifference = true;
+      const deadline = NOW.add({ hours: 48 });
+      const inTime = approve(differsUntil(deadline));
+      const late = approve(differsUntil(NOW));
+      expect(await own(inTime)).toEqual(
+        ok({ state: 'warning', reason: null, settleBy: deadline, overdue: false, closes: true }),
+      );
+      expect(await own(late)).toMatchObject({
+        value: { state: 'closed', reason: 'difference-overdue' },
+      });
+      await sweep();
+      expect(told()).toEqual([late]);
       gate.on = false;
-      expect(await own(seller)).toEqual(ok({ state: 'open', reason: null, closesAt: null }));
+      expect(await own(late)).toMatchObject({ value: { state: 'warning', closes: false } });
+    });
+
+    it('closes nobody while the switch is off, but still warns about a difference', async () => {
+      gate.on = false;
+      gate.topicFails = true;
+      expect(await own(approve())).toEqual(ok(OPEN));
+      const difference = { since: NOW, deadline: NOW };
+      const facts = { registered: false, standing: { settled: null, difference } };
+      expect(await own(approve(facts))).toEqual(
+        ok({ state: 'warning', reason: null, settleBy: NOW, overdue: true, closes: false }),
+      );
+    });
+
+    it('is unavailable when the read fails', async () => {
+      gate.fail = true;
+      expect(await own(approve())).toEqual({ ok: false, error: { code: 'sellers.unavailable' } });
     });
 
     it('refuses an admin, who has no shop', async () => {
@@ -261,6 +297,9 @@ describe.each(['AU', 'ZZ'] as const)('the buying gate in %s', (code) => {
     gate.topicOpen = true;
     gate.on = false;
     expect(await readiness.execute(admin, {})).toMatchObject({ value: { enforced: false } });
-    expect(asked).toEqual([false, true]);
+    expect(asked).toEqual([
+      { unregisteredMaySell: false, differenceCloses: false },
+      { unregisteredMaySell: true, differenceCloses: false },
+    ]);
   });
 });

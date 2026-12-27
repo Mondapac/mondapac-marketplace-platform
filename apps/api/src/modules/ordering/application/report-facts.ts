@@ -4,6 +4,7 @@ import type {
   ReportAmount,
   SellerOrderReportFacts,
 } from '../contracts/ordering-reporting.facade';
+import { platformShareOf } from '../domain/discounts';
 import { readyByOf, type OrderState, type SellerOrder } from '../domain/order';
 import type { Refund } from '../domain/refund';
 
@@ -72,6 +73,7 @@ export function sellerOrderReportFacts(
           line.taxInclusive,
         ),
         taxRateBps: line.taxAmount === null ? null : line.taxRateBps,
+        platformDiscount: line.discountPlatformShare,
       })),
     shipping: reportAmount(
       sellerOrder.shipping - sellerOrder.shippingDiscount,
@@ -99,16 +101,17 @@ export function sellerOrderReportFacts(
  */
 export function refundReportFacts(refund: Refund, order: OrderState): RefundReportFacts | null {
   if (refund.state !== 'succeeded' || refund.settledAt === null) return null;
-  const offerOf = new Map(order.lines.map((line) => [line.id, line.offerId] as const));
+  const orderLines = new Map(order.lines.map((line) => [line.id, line] as const));
   const lines = [];
   for (const line of refund.lines) {
-    const offerId = offerOf.get(line.orderLineId);
-    if (offerId === undefined) continue;
+    const orderLine = orderLines.get(line.orderLineId);
+    if (orderLine === undefined) continue;
     lines.push({
-      offerId,
+      offerId: orderLine.offerId,
       quantity: line.quantity,
       goods: { amount: line.gross, tax: line.tax },
       taxRateBps: line.taxRateBps,
+      platformDiscount: platformShareOf(orderLine, line.unitsBefore, line.quantity),
     });
   }
   return {

@@ -1,5 +1,5 @@
 import { Temporal } from '@mondapac/shared-kernel';
-import { buyingClosedReason, buyingClosesAt, type BuyingGateFacts } from './buying-gate';
+import { buyingClosedReason, registerDifferenceOf, type BuyingGateFacts } from './buying-gate';
 
 const NOW = Temporal.Instant.from('2026-12-26T10:00:00Z');
 const settled = { at: NOW.subtract({ hours: 100 }), by: 'register' } as const;
@@ -12,6 +12,11 @@ const facts = (
   standing: BuyingGateFacts['standing'] = { settled, difference: null },
 ): BuyingGateFacts => ({ registered, standing });
 
+const rules = (unregisteredMaySell: boolean, differenceCloses = false) => ({
+  unregisteredMaySell,
+  differenceCloses,
+});
+
 describe('buyingClosedReason (ADR-0073 decision 3.1)', () => {
   it.each([
     ['a settled registered seller', facts(true), false, null],
@@ -19,8 +24,8 @@ describe('buyingClosedReason (ADR-0073 decision 3.1)', () => {
     ['no standing', facts(true, null), true, 'not-settled'],
     ['only "not checked"', facts(true, { settled: null, difference: null }), true, 'not-settled'],
     [
-      'a first check that differs, inside its deadline',
-      facts(true, { settled: null, difference: differsUntil(NOW.add({ hours: 1 })) }),
+      'an answer that differs and was never settled',
+      facts(true, { settled: null, difference: differsUntil(NOW) }),
       true,
       'not-settled',
     ],
@@ -33,21 +38,43 @@ describe('buyingClosedReason (ADR-0073 decision 3.1)', () => {
       'not-settled',
     ],
   ] as const)('%s', (_name, given, topicOpen, reason) => {
-    expect(buyingClosedReason(given, NOW, topicOpen)).toBe(reason);
+    expect(buyingClosedReason(given, NOW, rules(topicOpen))).toBe(reason);
   });
 
-  it('closes at the stored deadline, not a millisecond before', () => {
-    const later = facts(true, { settled, difference: differsUntil(NOW.add({ milliseconds: 1 })) });
-    const now = facts(true, { settled, difference: differsUntil(NOW) });
-    expect(buyingClosedReason(later, NOW, false)).toBeNull();
-    expect(buyingClosedReason(now, NOW, false)).toBe('difference-overdue');
+  it('never closes a settled seller for a later difference, however old, where it only warns', () => {
+    const difference = differsUntil(NOW.subtract({ hours: 24 * 365 }));
+    expect(buyingClosedReason(facts(true, { settled, difference }), NOW, rules(false))).toBeNull();
+    expect(buyingClosedReason(facts(false, { settled, difference }), NOW, rules(true))).toBeNull();
+    // Whether sellers without registration may sell is another question.
+    expect(buyingClosedReason(facts(false, { settled, difference }), NOW, rules(false))).toBe(
+      'not-registered',
+    );
   });
 
-  it('names the deadline only of a seller that was settled before', () => {
-    const difference = differsUntil(NOW.add({ hours: 5 }));
-    expect(buyingClosesAt(facts(true, { settled, difference }))).toEqual(difference.deadline);
-    expect(buyingClosesAt(facts(true, { settled: null, difference }))).toBeNull();
-    expect(buyingClosesAt(facts(true))).toBeNull();
-    expect(buyingClosesAt(null)).toBeNull();
+  it('closes at the stored deadline where the Market says so, not a millisecond before', () => {
+    const at = (deadline: Temporal.Instant) =>
+      buyingClosedReason(
+        facts(true, { settled, difference: differsUntil(deadline) }),
+        NOW,
+        rules(true, true),
+      );
+    expect(at(NOW.add({ milliseconds: 1 }))).toBeNull();
+    expect(at(NOW)).toBe('difference-overdue');
+  });
+});
+
+describe('registerDifferenceOf (ADR-0073 decision 3.8)', () => {
+  it('names the stored deadline and says when it has passed', () => {
+    const at = (deadline: Temporal.Instant) =>
+      registerDifferenceOf(facts(true, { settled, difference: differsUntil(deadline) }), NOW);
+    const later = NOW.add({ milliseconds: 1 });
+    expect(at(later)).toEqual({ settleBy: later, overdue: false });
+    expect(at(NOW)).toEqual({ settleBy: NOW, overdue: true });
+  });
+
+  it('is nothing without a difference', () => {
+    for (const none of [null, facts(true), facts(true, null)]) {
+      expect(registerDifferenceOf(none, NOW)).toBeNull();
+    }
   });
 });

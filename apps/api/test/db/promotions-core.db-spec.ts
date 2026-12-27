@@ -79,6 +79,7 @@ import {
 } from '../support/test-config';
 import { createPersistence, marketOf, type Persistence } from './persistence-support';
 import { promotionsCoreOwnerTestDatabaseUrl, promotionsCoreTestDatabaseUrl } from './test-database';
+import { FakeTaxTopics } from '../support/fake-tax-topics';
 
 // Promotions as the application role in both Market fixtures: the tables' own guards (the unique
 // keys, the CHECKs, never-deleted rows, column-level grants, no key to another schema) and the use
@@ -134,7 +135,7 @@ describe.each(TEST_MARKETS)('promotions in market %s (database)', (code) => {
   const mk = market.marketId;
   const config = markets.get(market.marketId);
   const rules = config.promotions!;
-  const policy = new ConfigPromotionsPolicy(markets);
+  const policy = new ConfigPromotionsPolicy(markets, new FakeTaxTopics());
   const currency = policy.settings(market)!.currency;
   const clock = new FixedClock(Temporal.Instant.from('2026-10-25T10:00:00Z'));
   const ids = new UuidV7IdGenerator(clock);
@@ -199,6 +200,7 @@ describe.each(TEST_MARKETS)('promotions in market %s (database)', (code) => {
       priceHistory: new FakePriceHistory(),
       wasPriceRules: new FakeWasPriceRules(),
       sellerCommission: new FakeSellerCommission(),
+      generalCommission: { rateBps: () => Promise.resolve(1500) },
       sellerCatalogue: new FakeSellerCatalogue(),
       productNames: new FakeProductNames(),
       ...phase3Fakes(),

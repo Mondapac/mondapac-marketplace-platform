@@ -13,7 +13,7 @@ sources:
 
 Some numbers are not ours to choose: a law or the tax adviser sets them. They stand together on one page. You change a number here, choose the day it starts, and the platform uses it from that day on.
 
-- <i class="i-layout"></i> **Where:** in the menu of the admin panel, open **Settings**, then **Rules** under **Money & tax**.
+- <i class="i-layout"></i> **Where:** in the menu of the admin panel, open **Settings**, then **Rules** under **Law & tax**.
 - <i class="i-users"></i> **Who can use it:** Platform Administrators. Every change needs a reason and a two-step code. A role with **Law and tax rules: view** can read the page.
 
 ## The rules
@@ -28,7 +28,7 @@ Some numbers are not ours to choose: a law or the tax adviser sets them. They st
 | **Notice before points get worse** | How many days before a worse points program starts, buyers are told | Yes, when a program is published |
 | **Notice before a plan gets worse** | How many days after you publish it a worse membership plan of buyers or sellers may start | Yes, when a plan is published. Nothing tells the members automatically yet, so tell them yourself |
 
-**Starting value** means that nobody has changed the rule yet. Tax rates are on the page **Tax rates**, under **Money & tax**. Commission is not a rule of law, so it is not here.
+**Starting value** means that nobody has changed the rule yet. Tax rates are on the page **Tax rates**, under **Law & tax**. Commission is not a rule of law, so it is not here.
 
 ## Change a rule
 

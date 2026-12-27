@@ -98,6 +98,7 @@ describe.each([['AU'], ['ZZ']] as const)('rate versions in market %s', (code) =>
   let refusal: StepUpRefusal | null;
   let deps: TaxDependencies;
   let taxControls: FakeTaxControls;
+  let usual: number | null;
 
   beforeEach(() => {
     clock = new FixedClock(T0);
@@ -106,6 +107,7 @@ describe.each([['AU'], ['ZZ']] as const)('rate versions in market %s', (code) =>
     codes = [];
     refusal = null;
     taxControls = new FakeTaxControls();
+    usual = 1450;
     const stepUp: StepUpProofConsumer = {
       consume: (_c, actionKey, subject) => {
         if (refusal !== null) return Promise.resolve(err(refusal));
@@ -123,6 +125,7 @@ describe.each([['AU'], ['ZZ']] as const)('rate versions in market %s', (code) =>
       adminNames: { namesOf: () => Promise.resolve(new Map([[ADMIN, 'Sara']])) },
       stepUp,
       secondAdmin: taxControls,
+      usualCommission: { rateBps: () => Promise.resolve(usual) },
       audit: {
         record: (_c, entry) => {
           if (!ACTIONS.has(entry.action)) throw new Error(`unknown action ${entry.action}`);
@@ -179,7 +182,7 @@ describe.each([['AU'], ['ZZ']] as const)('rate versions in market %s', (code) =>
       timeZone: config.timezone,
       currency: config.defaultCurrency,
       pricesIncludeTax: config.pricesIncludeTax,
-      usualCommissionBps: config.commissionPayouts!.defaultRateBps,
+      usualCommissionBps: 1450,
       categories: config.catalog!.taxCategories.map(({ code, labelKey }) => ({ code, labelKey })),
       builtIn: {
         categoryRatesBps: config.tax!.categoryRatesBps,
@@ -190,6 +193,11 @@ describe.each([['AU'], ['ZZ']] as const)('rate versions in market %s', (code) =>
       inForceId: null,
       versions: [],
     });
+  });
+
+  it('leaves the usual commission empty when it cannot be read', async () => {
+    usual = null;
+    expect((await list()).usualCommissionBps).toBeNull();
   });
 
   it('prepares a draft that charges nothing, and audits its rates without its name', async () => {

@@ -37,6 +37,7 @@ import { SavePlanDraft } from '../use-cases/save-plan-draft.use-case';
 import { SeedSellerPlans } from '../use-cases/seed-seller-plans.use-case';
 import { PlanPublishReverter, ProgramStatusReverter } from './plan-reverters';
 import type { PublishingDependencies } from './publishing-dependencies';
+import { FakeTaxTopics } from '../../../../../test/support/fake-tax-topics';
 
 // Publishing plans (build PR 0.4) in both Market fixtures, with the stores in memory: what is
 // refused before the two-step code is spent, the schedule's start and return, the notice, the
@@ -103,7 +104,7 @@ describe.each([['AU'], ['ZZ']] as const)('publishing plans in market %s', (code)
       notice: { days: () => Promise.resolve(noticeDays) },
       members,
       purchases: new PurchaseLedger(),
-      marketFacts: new ConfigMarketFacts(markets),
+      marketFacts: new ConfigMarketFacts(markets, new FakeTaxTopics()),
       sellers: { storeNames: () => Promise.resolve(new Map()) },
       audit: {
         record: (_context: CallContext, entry: AuditEntry) => {

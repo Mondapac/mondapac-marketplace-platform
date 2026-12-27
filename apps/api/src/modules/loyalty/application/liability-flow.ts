@@ -70,6 +70,8 @@ export async function viewLiability(
   const settings = deps.policy.program(market);
   if (settings === null) return err({ code: 'loyalty.unavailable' });
   const { currency, timeZone } = settings;
+  // Before the unit: `tax` opens one of its own. A fault shows the program as not open.
+  const taxConfirmed = await deps.policy.taxConfirmed(context).catch(() => false);
   return deps.unitOfWork.run<LiabilityReport, MembersFailure>(
     market,
     async () => {
@@ -83,7 +85,7 @@ export async function viewLiability(
         months.push({ month: day.toString(), moved });
       }
       return ok({
-        open: settings.enabled && settings.taxConfirmed,
+        open: settings.enabled && taxConfirmed,
         currency,
         ...(await liabilityAt(deps, market, currency, at)),
         months,

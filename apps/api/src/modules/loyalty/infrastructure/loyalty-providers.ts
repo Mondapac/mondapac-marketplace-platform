@@ -19,6 +19,10 @@ import { PROGRAM_PEERS } from '../application/ports/program-peers';
 import { PROGRAM_REPOSITORY } from '../application/ports/program.repository';
 import { REDEMPTION_REPOSITORY } from '../application/ports/redemption.repository';
 import { REWARD_MAKERS } from '../application/ports/reward-makers';
+import {
+  ADVISER_TOPICS_FACADE,
+  type AdviserTopicsFacade,
+} from '../../tax/contracts/adviser-topics.contract';
 import { ConfigLoyaltyPolicy } from './config-loyalty-policy';
 import { LateBoundBuyerPast } from './late-bound-buyer-past';
 import { LateBoundBuyerPlans } from './late-bound-buyer-plans';
@@ -52,8 +56,9 @@ export const loyaltyInfrastructure: readonly FactoryProvider[] = [
   },
   {
     provide: PROGRAM_POLICY,
-    inject: [MarketRegistry],
-    useFactory: (markets: MarketRegistry) => new ConfigLoyaltyPolicy(markets),
+    inject: [MarketRegistry, ADVISER_TOPICS_FACADE],
+    useFactory: (markets: MarketRegistry, tax: AdviserTopicsFacade) =>
+      new ConfigLoyaltyPolicy(markets, tax),
   },
   {
     provide: REDEMPTION_REPOSITORY,

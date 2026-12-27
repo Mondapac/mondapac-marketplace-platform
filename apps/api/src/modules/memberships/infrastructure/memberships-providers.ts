@@ -44,6 +44,10 @@ import { SETTINGS_FACADE, type SettingsFacade } from '../../settings';
 import { FacadeNoticePeriod } from './facade-notice-period';
 import { PURCHASE_FACTS, type PurchaseFacts } from '../application/ports/purchase-facts';
 import { SELLER_DIRECTORY, type SellerDirectory } from '../application/ports/seller-directory';
+import {
+  ADVISER_TOPICS_FACADE,
+  type AdviserTopicsFacade,
+} from '../../tax/contracts/adviser-topics.contract';
 import { ConfigMarketFacts } from './config-market-facts';
 import { LateBoundBuyerDirectory } from './late-bound-buyer-directory';
 import { PrismaMemberListReader } from './prisma-member-list.reader';
@@ -98,8 +102,9 @@ export const membershipsProviders: readonly FactoryProvider[] = [
   },
   {
     provide: MARKET_FACTS,
-    inject: [MarketRegistry],
-    useFactory: (markets: MarketRegistry): MarketFacts => new ConfigMarketFacts(markets),
+    inject: [MarketRegistry, ADVISER_TOPICS_FACADE],
+    useFactory: (markets: MarketRegistry, tax: AdviserTopicsFacade): MarketFacts =>
+      new ConfigMarketFacts(markets, tax),
   },
   {
     provide: SELLER_DIRECTORY,

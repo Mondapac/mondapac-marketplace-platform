@@ -4,9 +4,9 @@ import { formatInstant } from '../catalog/format.ts';
 import type { BuyingNoticeView } from './types.ts';
 
 /**
- * Why buyers cannot buy from the store, or until when they can, and what settles it (ADR-0073
- * decision 3.7). An admin records the evidence, so the way out is an email with a document. Buyers
- * are never told the reason.
+ * Why buyers cannot buy from the store, or that the business register contradicts its GST status,
+ * which stops nothing or closes the store on a date (ADR-0073 decisions 3.7 and 3.8), and what settles it. An admin records the
+ * evidence, so the way out is an email with a document. Buyers are never told the reason.
  */
 export function BuyingNoticeBanner({
   notice,
@@ -22,17 +22,32 @@ export function BuyingNoticeBanner({
   const t = useTranslations('buying');
   const locale = useLocale();
   const date =
-    notice.state === 'closing' ? formatInstant(notice.closesAt, locale, zone ?? undefined) : '';
+    notice.state === 'warning' ? formatInstant(notice.settleBy, locale, zone ?? undefined) : '';
   const todo =
-    notice.state === 'closed' && notice.reason === 'not-registered' ? 'registered' : notice.state;
+    notice.state === 'warning'
+      ? 'warning'
+      : notice.reason === 'not-registered'
+        ? 'registered'
+        : notice.reason === 'difference-overdue'
+          ? 'warning'
+          : 'send';
+  const title =
+    notice.state === 'closed'
+      ? t('closed.title')
+      : t(notice.overdue ? 'warning.title-late' : 'warning.title', { date });
   return (
-    <Banner
-      tone={notice.state === 'closed' ? 'critical' : 'attention'}
-      title={notice.state === 'closed' ? t('closed.title') : t('closing.title', { date })}
-    >
+    <Banner tone={notice.state === 'closed' ? 'critical' : 'attention'} title={title}>
       <div className="mt-1 flex flex-col gap-2">
         <p className="m-0">
-          {notice.state === 'closed' ? t(`closed.${notice.reason}`) : t('closing.body', { date })}
+          {notice.state === 'closed'
+            ? t(`closed.${notice.reason}`)
+            : t(
+                notice.closes
+                  ? 'warning.body-closes'
+                  : notice.overdue
+                    ? 'warning.body-late'
+                    : 'warning.body',
+              )}
         </p>
         <p className="m-0">{t(`todo.${todo}`)}</p>
         {notice.state === 'closed' ? <p className="m-0">{t('still')}</p> : null}

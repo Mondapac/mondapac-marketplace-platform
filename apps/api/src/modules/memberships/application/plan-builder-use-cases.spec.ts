@@ -26,6 +26,7 @@ import { SavePlanDraft } from './use-cases/save-plan-draft.use-case';
 import { SeedSellerPlans } from './use-cases/seed-seller-plans.use-case';
 import { ViewPlanLibrary } from './use-cases/view-plan-library.use-case';
 import { ViewProgram } from './use-cases/view-program.use-case';
+import { FakeTaxTopics } from '../../../../test/support/fake-tax-topics';
 
 // The admin side of the plan builder (ADR-0063) in both Market fixtures: a new program is off, a new
 // plan starts with a draft (empty or a copy), a draft is saved at the revision the admin saw, and
@@ -77,7 +78,7 @@ describe.each([['AU'], ['ZZ']] as const)('the plan builder in market %s', (code)
       planBuilder: builder,
       members: new InMemoryMembers(),
       purchases: new PurchaseLedger(),
-      marketFacts: new ConfigMarketFacts(markets),
+      marketFacts: new ConfigMarketFacts(markets, new FakeTaxTopics()),
       sellers: { storeNames: () => Promise.resolve(new Map()) },
       audit: {
         record: (_context: CallContext, entry: AuditEntry) => {

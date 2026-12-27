@@ -1,4 +1,6 @@
 import { auditField, defineAuditAction } from '@mondapac/shared-kernel';
+import { ADVISER_TOPICS } from './adviser-topic';
+import { ADVISER_VERDICTS } from './adviser-answer';
 import { MAX_CATEGORY_RATES } from './rate-version';
 
 // The audited actions of the tax rates, registered at boot with
@@ -89,6 +91,77 @@ export const TaxRateVersionCancelled = defineAuditAction({
   },
 });
 
+/** The audit target types of the tax adviser's answers and of their letters. */
+export const TAX_ADVISER_ANSWER_TARGET = 'tax.adviser-answer';
+export const TAX_ADVISER_LETTER_TARGET = 'tax.adviser-letter';
+
+/** Never the adviser's name or number, the text of the answer or of a reason. */
+const ANSWER = {
+  topic: auditField.enumOf(ADVISER_TOPICS),
+  verdict: auditField.enumOf(ADVISER_VERDICTS),
+  letterId: auditField.optional(auditField.id()),
+  version: auditField.integer(),
+};
+/** The topic around the change: whether it is open, and by which answer. */
+const TOPIC = {
+  topicOpen: auditField.boolean(),
+  inForceAnswerId: auditField.optional(auditField.id()),
+};
+const LETTER = {
+  fileType: auditField.enumOf(['pdf', 'jpeg'] as const),
+  byteSize: auditField.integer(),
+};
+
+/** An admin prepared an answer of the tax adviser. No topic changes by it. */
+export const TaxAdviserAnswerCreated = defineAuditAction({
+  action: 'tax.adviser-answer.create',
+  targetType: TAX_ADVISER_ANSWER_TARGET,
+  actors: ['authenticated'],
+  after: ANSWER,
+});
+
+/** An admin discarded a prepared answer. */
+export const TaxAdviserAnswerDiscarded = defineAuditAction({
+  action: 'tax.adviser-answer.discard',
+  targetType: TAX_ADVISER_ANSWER_TARGET,
+  actors: ['authenticated'],
+  before: ANSWER,
+});
+
+/** An admin recorded a prepared answer: the topic opens, stays open or closes by its verdict. */
+export const TaxAdviserAnswerRecorded = defineAuditAction({
+  action: 'tax.adviser-answer.record',
+  targetType: TAX_ADVISER_ANSWER_TARGET,
+  actors: ['authenticated'],
+  before: TOPIC,
+  after: { ...ANSWER, ...TOPIC, ...APPROVED },
+});
+
+/** An admin withdrew a recorded answer: the topic closes. */
+export const TaxAdviserAnswerWithdrawn = defineAuditAction({
+  action: 'tax.adviser-answer.withdraw',
+  targetType: TAX_ADVISER_ANSWER_TARGET,
+  actors: ['authenticated'],
+  before: { ...ANSWER, ...TOPIC },
+  after: { version: auditField.integer(), ...TOPIC, ...APPROVED },
+});
+
+/** An admin uploaded a letter of the adviser; an answer may name it. */
+export const TaxAdviserLetterUploaded = defineAuditAction({
+  action: 'tax.adviser-letter.upload',
+  targetType: TAX_ADVISER_LETTER_TARGET,
+  actors: ['authenticated'],
+  after: LETTER,
+});
+
+/** An admin downloaded a letter; written before the bytes are sent. */
+export const TaxAdviserLetterDownloaded = defineAuditAction({
+  action: 'tax.adviser-letter.download',
+  targetType: TAX_ADVISER_LETTER_TARGET,
+  actors: ['authenticated'],
+  after: LETTER,
+});
+
 // The tax strategies of the release before (until December 2026). Nothing records these any more; the
 // definitions stay so that the rows written then can still be read.
 
@@ -144,6 +217,12 @@ export const TAX_AUDIT_ACTIONS = [
   TaxRateVersionDiscarded,
   TaxRateVersionScheduled,
   TaxRateVersionCancelled,
+  TaxAdviserAnswerCreated,
+  TaxAdviserAnswerDiscarded,
+  TaxAdviserAnswerRecorded,
+  TaxAdviserAnswerWithdrawn,
+  TaxAdviserLetterUploaded,
+  TaxAdviserLetterDownloaded,
   TaxStrategyCreated,
   TaxStrategyUpdated,
   TaxStrategyDeleted,

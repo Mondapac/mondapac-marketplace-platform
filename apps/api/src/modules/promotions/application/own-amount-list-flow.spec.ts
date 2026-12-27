@@ -42,6 +42,7 @@ import { CountOwnAmounts } from './use-cases/count-own-amounts.use-case';
 import { ExportOwnAmounts } from './use-cases/export-own-amounts.use-case';
 import { ListOwnAmounts } from './use-cases/list-own-amounts.use-case';
 import { SetPromotionsStatus } from './use-cases/set-promotions-status.use-case';
+import { FakeTaxTopics } from '../../../../test/support/fake-tax-topics';
 
 // "Free delivery by area" and "by seller" in memory on both Market fixtures: the tabs, the search,
 // the filters and the file read the same rows, and a bulk change is one version, all or nothing.
@@ -66,7 +67,7 @@ const area = (code: string, en: string, region: string | null, deliveryEnabled =
 
 describe.each([['AU'], ['ZZ']] as const)('own free-delivery amounts in market %s', (code) => {
   const market = testMarketContext(code, 'default');
-  const policy = new ConfigPromotionsPolicy(markets);
+  const policy = new ConfigPromotionsPolicy(markets, new FakeTaxTopics());
   const { currency, freeShippingThresholdMinor: base } = policy.settings(market)!;
   const gate = createUseCaseGate(markets, {
     check: (): Promise<AccessDecision> => Promise.resolve({ allowed: true }),
@@ -131,6 +132,7 @@ describe.each([['AU'], ['ZZ']] as const)('own free-delivery amounts in market %s
       priceHistory: new FakePriceHistory(),
       wasPriceRules: new FakeWasPriceRules(),
       sellerCommission: new FakeSellerCommission(),
+      generalCommission: { rateBps: () => Promise.resolve(1500) },
       sellerCatalogue: new FakeSellerCatalogue(),
       productNames: new FakeProductNames(),
       ...phase3Fakes(),

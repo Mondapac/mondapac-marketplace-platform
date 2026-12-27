@@ -93,6 +93,7 @@ import {
   TEST_MARKETS,
 } from '../support/test-config';
 import { createPersistence, marketOf, type Persistence } from './persistence-support';
+import { FakeTaxTopics } from '../support/fake-tax-topics';
 
 // Marketing phase 2, PR 2.3: a gift with purchase from the seller's form to the order. The real
 // checkout (its summary and Pay) asks the real promotions facade on the real stores; only the cart,
@@ -107,7 +108,9 @@ describe.each(TEST_MARKETS)('a gift with purchase at checkout in market %s (db)'
   const clock = new FixedClock(T0);
   const ids = new UuidV7IdGenerator(clock);
   const gate = createUseCaseGate(markets, { check: () => Promise.resolve({ allowed: true }) });
-  const policy: PromotionsPolicy = withGifts(new ConfigPromotionsPolicy(markets));
+  const policy: PromotionsPolicy = withGifts(
+    new ConfigPromotionsPolicy(markets, new FakeTaxTopics()),
+  );
   const as = (
     population: 'admin' | 'seller' | 'customer',
     sellerId: Id<'Seller'> | null = null,
@@ -148,6 +151,7 @@ describe.each(TEST_MARKETS)('a gift with purchase at checkout in market %s (db)'
       priceHistory: new FakePriceHistory(),
       wasPriceRules: new FakeWasPriceRules(),
       sellerCommission: new FakeSellerCommission(),
+      generalCommission: { rateBps: () => Promise.resolve(1500) },
       sellerCatalogue: new FakeSellerCatalogue(),
       productNames: new FakeProductNames(),
       ...phase3Fakes(),

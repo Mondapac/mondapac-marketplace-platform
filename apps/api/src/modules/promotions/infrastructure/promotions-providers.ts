@@ -3,7 +3,12 @@ import { APP_CONFIG } from '../../../platform/config/config.module';
 import type { AppConfig } from '../../../platform/config/app-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import { CATALOG_FACADE, type CatalogFacade } from '../../catalog';
-import { COMMISSION_PAYOUTS_FACADE, type CommissionPayoutsFacade } from '../../commission-payouts';
+import {
+  COMMISSION_PAYOUTS_FACADE,
+  COMMISSION_PAYOUTS_GENERAL_RATE_FACADE,
+  type CommissionPayoutsFacade,
+  type CommissionPayoutsGeneralRateFacade,
+} from '../../commission-payouts';
 import {
   CUSTOMERS_CHECKOUT_FACADE,
   CUSTOMERS_READ_FACADE,
@@ -107,6 +112,10 @@ import { FacadePublicStores } from './facade-public-stores';
 import { FacadeSellerNames } from './facade-seller-names';
 import { SELLER_CATALOGUE, type SellerCatalogue } from '../application/ports/seller-catalogue';
 import { GOODS_GROUPS, type GoodsGroups } from '../application/ports/goods-groups';
+import {
+  GENERAL_COMMISSION,
+  type GeneralCommission,
+} from '../application/ports/general-commission';
 import { SELLER_COMMISSION, type SellerCommission } from '../application/ports/seller-commission';
 import {
   FIRST_ORDER_SETTINGS_REPOSITORY,
@@ -116,6 +125,10 @@ import {
   type FreeShippingModeRepository,
   type ShippingThresholdRepository,
 } from '../application/ports/settings.repository';
+import {
+  ADVISER_TOPICS_FACADE,
+  type AdviserTopicsFacade,
+} from '../../tax/contracts/adviser-topics.contract';
 import { ConfigPromotionsPolicy } from './config-promotions-policy';
 import { FacadeWalletCredit } from './facade-wallet-credit';
 import {
@@ -250,8 +263,9 @@ export const promotionsProviders: readonly FactoryProvider[] = [
   },
   {
     provide: PROMOTIONS_POLICY,
-    inject: [MarketRegistry],
-    useFactory: (markets: MarketRegistry): PromotionsPolicy => new ConfigPromotionsPolicy(markets),
+    inject: [MarketRegistry, ADVISER_TOPICS_FACADE],
+    useFactory: (markets: MarketRegistry, tax: AdviserTopicsFacade): PromotionsPolicy =>
+      new ConfigPromotionsPolicy(markets, tax),
   },
   {
     provide: BATCH_CODE_REPOSITORY,
@@ -370,6 +384,16 @@ export const promotionsProviders: readonly FactoryProvider[] = [
       catalog: CatalogFacade,
       tax: TaxFacade,
     ): SellerCommission => new FacadeSellerCommission(payouts, catalog, tax),
+  },
+  {
+    provide: GENERAL_COMMISSION,
+    inject: [COMMISSION_PAYOUTS_GENERAL_RATE_FACADE],
+    useFactory: (commission: CommissionPayoutsGeneralRateFacade): GeneralCommission => ({
+      rateBps: async (context) => {
+        const read = await commission.generalRateBps(context);
+        return read.ok ? read.value : null;
+      },
+    }),
   },
   {
     provide: SELLER_CATALOGUE,

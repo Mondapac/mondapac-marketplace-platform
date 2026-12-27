@@ -60,6 +60,8 @@ export interface FormOptions {
   readonly currency: string;
   readonly timeZone: string;
   readonly testModeOnly: boolean;
+  /** The types that wait for the tax adviser; missing from an API of the release before. */
+  readonly testModeTypes?: readonly string[];
   /** Whether the Market has gifts with purchase. */
   readonly gifts: boolean;
   readonly stepUpAboveMinor: string;
@@ -68,6 +70,9 @@ export interface FormOptions {
   readonly returningDays: number | null;
   readonly batchCodes: { readonly maxPerBatch: number; readonly maxPerPromotion: number } | null;
 }
+/** Whether a promotion of `type` can only be a test: its topic of the tax adviser is closed. */
+export const isTestOnly = (options: FormOptions, type: string): boolean =>
+  options.testModeTypes?.includes(type) ?? options.testModeOnly;
 export const FORM_OPTIONS_PATH = 'promotions/admin/form-options';
 export const PREVIEW_PATH = 'promotions/admin/preview-quote';
 export const PROMOTIONS_WRITE_PATH = 'promotions/admin/promotions';
@@ -199,7 +204,7 @@ export function emptyForm(type: FormType, options: FormOptions, now: string): Pr
     usesPerCustomer: type === 'BATCH_CODE' ? '' : '1',
     combinable: true,
     split: '50',
-    testMode: options.testModeOnly,
+    testMode: isTestOnly(options, type),
     startsAt: instantToLocal(now, options.timeZone),
     endsAt: '',
     hours: NO_WEEKLY_HOURS,
@@ -266,7 +271,7 @@ export function formOf(saved: PromotionDetail, options: FormOptions): PromotionF
     usesPerCustomer: count(saved.maxUsesPerCustomer),
     combinable: saved.combinable,
     split: percentOf(saved.platformSplitBps),
-    testMode: saved.testMode || options.testModeOnly,
+    testMode: saved.testMode || isTestOnly(options, saved.type),
     startsAt: instantToLocal(saved.startsAt, zone),
     endsAt: saved.endsAt === null ? '' : instantToLocal(saved.endsAt, zone),
     hours: weeklyHoursForm(saved.hours),
