@@ -2,7 +2,12 @@ import { LoadError, PageHeader } from '@mondapac/ui';
 import { getTranslations } from 'next-intl/server';
 import { headers } from 'next/headers';
 import { DisputesList } from '../../../src/disputes/disputes-list.tsx';
-import { isView, type View } from '../../../src/disputes/list/disputes-list-types.ts';
+import {
+  DUE_PRESETS,
+  isView,
+  type DuePreset,
+  type View,
+} from '../../../src/disputes/list/disputes-list-types.ts';
 import { VIEW_PERMISSION } from '../../../src/disputes/types.ts';
 import { ORDER_VIEW_PERMISSION } from '../../../src/sales/order-name.tsx';
 import { toId } from '../../../src/sales/search-route.ts';
@@ -26,7 +31,7 @@ const one = (value: string | readonly string[] | undefined): string | undefined 
 
 /**
  * Disputes (list 23): the Market's dispute cases as a super list. A link may open a view
- * (`?view=`) and one seller's cases (`?sellerId=`, a UUID v7); the page reads the Market's List
+ * (`?view=`), a deadline (`?due=`, the values of the Evidence due filter) and one seller's cases (`?sellerId=`, a UUID v7); the page reads the Market's List
  * paging setting and hands the list its zone, and the list reads its own rows.
  */
 export default async function DisputesPage({
@@ -34,6 +39,7 @@ export default async function DisputesPage({
 }: {
   readonly searchParams: Promise<{
     readonly view?: string | readonly string[];
+    readonly due?: string | readonly string[];
     readonly sellerId?: string | readonly string[];
   }>;
 }) {
@@ -66,6 +72,7 @@ export default async function DisputesPage({
   const query = await searchParams;
   const asked = one(query.view);
   const view: View = isView(asked) ? asked : START_VIEW;
+  const due: DuePreset | null = DUE_PRESETS.find((preset) => preset === one(query.due)) ?? null;
   const seller = one(query.sellerId);
   // The API takes UUID v7 ids only; any other text is dropped rather than sent and refused.
   const sellerId = seller === undefined ? null : toId(seller);
@@ -82,9 +89,10 @@ export default async function DisputesPage({
       <PageHeader title={title} className="mb-2" />
       <div className="flex flex-col gap-4">
         <DisputesList
-          // A link to another view or seller is a fresh list.
-          key={`${view}:${sellerId ?? ''}`}
+          // A link to another view, deadline or seller is a fresh list.
+          key={`${view}:${due ?? ''}:${sellerId ?? ''}`}
           initialView={view}
+          initialDue={due}
           sellerId={sellerId}
           canSeeOrders={session.permissionKeys.includes(ORDER_VIEW_PERMISSION)}
           paging={paging}

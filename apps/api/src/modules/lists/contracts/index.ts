@@ -25,6 +25,7 @@ export {
   type ClosedListPayload,
   type ClosedListPayloadOptions,
 } from './closed-list-payload';
+export { SELLER_LIST_ERASER, type SellerListEraser } from './seller-list-eraser';
 export {
   COLUMN_PREFERENCE_STORE,
   MAX_PREFERRED_COLUMNS,

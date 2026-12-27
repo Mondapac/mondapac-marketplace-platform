@@ -196,6 +196,18 @@ describe('seller accounts over HTTP (integration)', () => {
       expect(response.body).toEqual({ statusCode: 503, code: 'access.unavailable' });
     });
 
+    it('takes no page language in a password reset: only the mails of customers have one', async () => {
+      await boot();
+      const refused = await post('password-reset-email', code, {
+        email: 'shop@example.com',
+        language: 'fa',
+      });
+      expect(refused.status).toBe(400);
+      expect(refused.body).toMatchObject({
+        details: { fields: [{ path: 'language', code: 'unknown-field' }] },
+      });
+    });
+
     it('signs up, confirms into a browser-session cookie, reads the session and status, signs out', async () => {
       await boot();
 
