@@ -36,7 +36,7 @@ export const ISSUER_REQUESTS_PERMISSION = 'certification.issuer.view';
 
 /**
  * The keys that open a work-queue read for the badges: one per queue behind a badge (the Inbox
- * items, and Shipments under Sales).
+ * items, Shipments under Fulfilment, and the Accounting items).
  */
 export const INBOX_QUEUE_KEYS = [
   'sellers.seller.view',
@@ -45,9 +45,12 @@ export const INBOX_QUEUE_KEYS = [
   'pricing.price-hold.view',
   'ordering.order.view',
   'commission-payouts.settlement.view',
+  'commission-payouts.payout.view',
+  'commission-payouts.dispute.view',
+  'wallet.credit.view',
 ] as const;
 
-/** The `badgeSource` of each Inbox menu item that has a counter (nav.ts). */
+/** The `badgeSource` of each menu item that has a counter (nav.ts): Inbox, Sales and Accounting. */
 export const INBOX_BADGE_SOURCES = [
   'work-queue',
   'inbox-seller-requests',
@@ -58,7 +61,10 @@ export const INBOX_BADGE_SOURCES = [
   'inbox-diet-reviews',
   'shipments',
   'orders',
+  'payouts',
   'held-money',
+  'disputes',
+  'store-credit',
 ] as const;
 
 /** The work-queue keys behind each badge; a badge adds up its keys. */
@@ -67,7 +73,11 @@ const QUEUES: Readonly<Record<string, readonly string[]>> = {
   'inbox-certificates': ['certification.seller-certificates'],
   'inbox-review-queue': ['catalog.pending-revisions', 'catalog.pending-offers'],
   'inbox-price-holds': ['pricing.price-holds'],
+  // Accounting: each page's own work, from the same read.
+  payouts: ['commission-payouts.payouts-to-approve'],
   'held-money': ['commission-payouts.payout-holds'],
+  disputes: ['commission-payouts.disputes-due'],
+  'store-credit': ['wallet.credit-requests'],
 };
 
 export interface InboxBadge {

@@ -102,6 +102,7 @@ import { DISPUTE_SOURCE, ORDER_PAYMENT_LOOKUP } from './application/ports/disput
 import { DISPUTE_REPOSITORY } from './application/ports/dispute.repository';
 import { ADMIN_NAMES } from './application/ports/admin-names';
 import { ORDER_LABELS } from './application/ports/order-labels';
+import { PROVIDER_MODE } from './application/ports/provider-mode';
 import { LateBoundOrderLabels } from './infrastructure/late-bound-order-labels';
 import type { HeldMoneyDependencies } from './application/held-money-flow';
 import { HELD_MONEY_READER } from './application/ports/held-money.reader';
@@ -270,6 +271,7 @@ const DISPUTE_PORTS: readonly [keyof DisputeDependencies, InjectionToken][] = [
   ['sellerNames', SELLER_NAMES],
   ['orderLabels', ORDER_LABELS],
   ['adminNames', ADMIN_NAMES],
+  ['providerMode', PROVIDER_MODE],
   ['policy', COMMISSION_POLICY],
   ['access', SELLER_PAYOUT_ACCESS],
   ['outbox', OUTBOX_WRITER],

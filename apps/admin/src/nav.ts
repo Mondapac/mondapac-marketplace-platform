@@ -361,6 +361,8 @@ export const adminNav: NavConfig = {
       href: '/payouts',
       group: 'accounting',
       anyOf: ['commission-payouts.payout.view'],
+      // Payouts waiting for approval (work queue).
+      badgeSource: 'payouts',
     },
     {
       // Accounting PR 2.2: what stops money on its way to a seller.
@@ -388,6 +390,8 @@ export const adminNav: NavConfig = {
       href: '/disputes',
       group: 'accounting',
       anyOf: ['commission-payouts.dispute.view'],
+      // Disputes with a reply due within 24 hours, or past due (work queue).
+      badgeSource: 'disputes',
     },
     {
       id: 'store-credit',
@@ -396,6 +400,8 @@ export const adminNav: NavConfig = {
       href: '/store-credit',
       group: 'accounting',
       anyOf: ['wallet.credit.view'],
+      // Credit requests waiting for a second admin (work queue).
+      badgeSource: 'store-credit',
     },
     {
       id: 'membership-programs',

@@ -76,7 +76,7 @@ for (const scheme of ['light', 'dark']) {
           { 'approve-blocked': '00000101', 'approve-parts': '00000106' }[name] ?? '00000100';
         await page.getByRole('button', { name: new RegExp(`^Actions for payout ${ref}`) }).click();
         await page.getByRole('menuitem', { name: 'Approve…' }).click();
-        await page.getByRole('dialog').getByText('Payout account', { exact: true }).waitFor();
+        await page.getByRole('dialog').getByText('Seller account', { exact: true }).waitFor();
         if (name === 'approve-parts') {
           await page.getByLabel('What did you check?').selectOption('order-checked');
           await page.getByLabel(`Type ${ref} to confirm`).fill(ref);

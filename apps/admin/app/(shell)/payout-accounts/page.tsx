@@ -2,6 +2,7 @@ import { LoadError, PageHeader } from '@mondapac/ui';
 import { getTranslations } from 'next-intl/server';
 import { headers } from 'next/headers';
 import { AccountsList } from '../../../src/payments/accounts-list.tsx';
+import { isView, type View } from '../../../src/payments/list/accounts-list-types.ts';
 import { VIEW_PERMISSION, accountsAccess } from '../../../src/payments/types.ts';
 import { AdminShell } from '../../../src/server/admin-shell.tsx';
 import { panelHostFor } from '../../../src/server/bff.ts';
@@ -16,10 +17,15 @@ export async function generateMetadata() {
 }
 
 /**
- * Seller accounts (list 22): the connected payout accounts as a super list. The page reads the
- * Market's List paging setting and hands the list its zone; the list reads its own rows.
+ * Seller accounts (list 22): the sellers' Stripe accounts as a super list. A link may open a view
+ * (`?status=restricted`). The page reads the Market's List paging setting and hands the list its
+ * zone; the list reads its own rows.
  */
-export default async function PayoutAccountsPage() {
+export default async function PayoutAccountsPage({
+  searchParams,
+}: {
+  readonly searchParams: Promise<{ readonly status?: string | readonly string[] }>;
+}) {
   const gate = await requireSession();
   const t = await getTranslations();
   const title = t('payments.accounts.title');
@@ -45,6 +51,8 @@ export default async function PayoutAccountsPage() {
       </AdminShell>
     );
   }
+  const { status } = await searchParams;
+  const view: View = isView(status) ? status : 'all';
   // List paging (settings): page numbers only when the Market says so; a value that cannot be
   // read means Previous and next.
   const [mode, host] = await Promise.all([
@@ -57,6 +65,9 @@ export default async function PayoutAccountsPage() {
     <AdminShell session={session} activeId="payout-accounts" title={title}>
       <PageHeader title={title} className="mb-2" />
       <AccountsList
+        // A link to another view is a fresh list.
+        key={view}
+        initialView={view}
         paging={paging}
         accountId={session.accountId}
         marketId={marketId}

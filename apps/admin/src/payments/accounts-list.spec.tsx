@@ -98,7 +98,7 @@ const lastParams = () => {
 
 const NO_ACCESS = { followUp: false, sellers: false, payouts: false, heldMoney: false };
 
-function mount(paging: 'pages' | 'prev-next' = 'pages', access = NO_ACCESS) {
+function mount(paging: 'pages' | 'prev-next' = 'pages', view?: 'restricted', access = NO_ACCESS) {
   return render(
     <NextIntlClientProvider locale="en-AU" messages={messages}>
       <AccountsList
@@ -108,6 +108,7 @@ function mount(paging: 'pages' | 'prev-next' = 'pages', access = NO_ACCESS) {
         zone={BRISBANE}
         csrfToken="csrf-1"
         access={access}
+        {...(view === undefined ? {} : { initialView: view })}
       />
     </NextIntlClientProvider>,
   );
@@ -148,6 +149,16 @@ describe('Seller accounts list: page numbers', () => {
     expect(screen.getByText('1–1 of 143 accounts')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Restricted (3)' }));
     await waitFor(() => expect(lastParams()['status']).toBe('restricted'));
+  });
+
+  it('opens on the view of a link', async () => {
+    serve(() => pageOf([row({ status: 'restricted' })], { total: 3 }));
+    mount('pages', 'restricted');
+    await storeLink();
+    expect(new URL(`http://x/${listUrls()[0]!}`).searchParams.get('status')).toBe('restricted');
+    expect(
+      screen.getByRole('button', { name: 'Restricted (3)' }).getAttribute('aria-pressed'),
+    ).toBe('true');
   });
 
   it('shows status, readiness, details due and the optional columns', async () => {
@@ -697,13 +708,13 @@ describe('Seller accounts list: check, remind and links', () => {
     ['rejected', { status: 'rejected', requirementsDue: 1 }, ['Check now']],
   ])('offers what helps: %s', async (_name, over, actions) => {
     serve(() => pageOf([row(over)]));
-    mount('pages', ALL);
+    mount('pages', undefined, ALL);
     expect(await menu()).toEqual(['Open', ...actions, ...LINKS]);
   });
 
   it('opens the held money of the seller', async () => {
     serve(() => pageOf([row()]));
-    mount('pages', ALL);
+    mount('pages', undefined, ALL);
     await menu();
     fireEvent.click(screen.getByRole('menuitem', { name: 'Open held money' }));
     expect(push).toHaveBeenCalledWith(`/held-money?sellerId=${SELLER}`);
