@@ -1,4 +1,5 @@
-import type { MarketId } from '@mondapac/shared-kernel';
+import type { MarketId, Temporal } from '@mondapac/shared-kernel';
+import type { MarketConfig } from '../market-config/market-config';
 
 /**
  * What a test of a connection found:
@@ -11,7 +12,10 @@ export const CONNECTION_CHECK_OUTCOMES = ['working', 'refused', 'no-answer'] as 
 export type ConnectionCheckOutcome = (typeof CONNECTION_CHECK_OUTCOMES)[number];
 
 export interface ConnectionRequest {
-  /** An address that is a constant of the probe's file; only its query may hold a value. */
+  /**
+   * An address on a host that is a constant of the probe's file or of the Market's file. A value goes
+   * only into its query or one encoded part of its path.
+   */
   readonly url: string;
   readonly method?: 'GET' | 'POST';
   readonly headers?: Readonly<Record<string, string>>;
@@ -23,6 +27,12 @@ export type ConnectionAsk = (
   request: ConnectionRequest,
 ) => Promise<{ readonly status: number; readonly text: string } | null>;
 
+/** What a probe may need besides the values: the Market's settings and the time of a signature. */
+export interface ConnectionProbeContext {
+  readonly market: MarketConfig;
+  readonly now: Temporal.Instant;
+}
+
 /**
  * How a service is tested: one harmless request that needs the values, at a fixed address, and what
  * its answer means. It never creates, books or pays anything, and never returns or logs a value.
@@ -31,4 +41,5 @@ export type ConnectionProbe = (
   values: Readonly<Record<string, string>>,
   ask: ConnectionAsk,
   marketId: MarketId,
+  context: ConnectionProbeContext,
 ) => Promise<ConnectionCheckOutcome>;

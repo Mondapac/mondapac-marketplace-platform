@@ -116,6 +116,7 @@ const CONNECTION_TABLES = [
   'service_connection_values',
   'service_connection_history',
   'service_connection_checks',
+  'service_connection_events',
 ];
 const CONNECTION_FOLDER = 'platform/persistence/connections/';
 const SERVICE_AREA_FOLDER = 'platform/persistence/service-areas/';

@@ -596,7 +596,7 @@ describe('AdminNotifications connection notice', () => {
     mount();
     fireEvent.click(await screen.findByRole('button', { name: 'Notifications, 1 unread' }));
     const row = (await screen.findByText(name)).closest('li')!;
-    expect(row.textContent).toContain(`The key of ${name} was replaced`);
+    expect(row.textContent).toContain(`A key of ${name} was replaced`);
     expect(row.querySelector('a')?.getAttribute('href')).toBe(`/settings/connections/${service}`);
   });
 });

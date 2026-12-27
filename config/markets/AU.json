@@ -873,6 +873,7 @@
     },
     "fleetFallbackAbsorbCapMinor": 1000,
     "realTimeCarrier": {
+      "enabled": false,
       "carrier": "mondapac-drive",
       "displayName": "Mondapac Drive",
       "baseUrl": "https://drive-api.mondapac.test",

@@ -36,13 +36,25 @@ export function connectionStatus({ source, reason, check, accountConfirmed }: Co
   return check === null || check.outcome === 'no-answer' ? 'not-checked' : check.outcome;
 }
 
-/** The status of a connection, with where its key comes from when that is the server. */
+/** Whether the service signs its messages and none came yet with the saved secret. */
+export const waitsForEvent = ({ source, fields }: Connection): boolean =>
+  source === 'panel' &&
+  fields.some(({ webhook, set, firstEventAt }) => webhook && set && !firstEventAt);
+
+/**
+ * The status of a connection, with where its key comes from when that is the server, and whether its
+ * first event is still to come: only an event shows that the webhook secret is right.
+ */
 export function ConnectionStatus({ connection }: { readonly connection: Connection }) {
   const t = useTranslations('connections');
+  const keys = connection.fields.length;
   const status = connectionStatus(connection);
   return (
     <span className="inline-flex flex-wrap gap-2 max-lg:justify-end">
-      <Badge tone={TONES[status]}>{t(`status.${status}`)}</Badge>
+      <Badge tone={TONES[status]}>{t(`status.${status}`, { keys })}</Badge>
+      {waitsForEvent(connection) ? (
+        <Badge tone="neutral">{t('status.waiting-for-event')}</Badge>
+      ) : null}
       {connection.source === 'server' ? <Badge tone="neutral">{t('from-server')}</Badge> : null}
     </span>
   );
@@ -52,8 +64,12 @@ export function ConnectionStatus({ connection }: { readonly connection: Connecti
 export function useLastCheck(): (connection: Connection, name: string) => string {
   const t = useTranslations('connections');
   const instant = useInstant();
-  return ({ check, tested }, name) =>
+  return ({ check, fields, tested }, name) =>
     check === null
       ? t(tested ? 'check.never' : 'check.no-test')
-      : t(`check.${check.outcome}`, { at: instant(check.checkedAt), service: name });
+      : t(`check.${check.outcome}`, {
+          at: instant(check.checkedAt),
+          service: name,
+          keys: fields.length,
+        });
 }

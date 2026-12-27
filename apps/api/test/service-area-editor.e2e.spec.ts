@@ -292,7 +292,8 @@ describe('admin service area editor over HTTP (ADR-0060 phase 3)', () => {
         regions: expect.arrayContaining([d.region]) as unknown[],
         fleets: ['mondapac_drive'],
         fleetOptions: expect.arrayContaining([
-          { code: 'mondapac_drive', name: expect.any(String) as string, enabled: true },
+          // Every courier starts switched off in Australia.
+          { code: 'mondapac_drive', name: expect.any(String) as string, enabled: code !== 'AU' },
         ]) as unknown[],
       });
       expect(

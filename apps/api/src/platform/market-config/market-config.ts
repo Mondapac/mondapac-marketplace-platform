@@ -2009,6 +2009,8 @@ const shippingSchema = z.strictObject({
     .optional(),
   realTimeCarrier: z
     .strictObject({
+      /** The Market switch; saving the carrier's keys never moves it. */
+      enabled: z.boolean(),
       carrier: z.enum(['mondapac-drive']),
       displayName: z
         .string()

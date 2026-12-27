@@ -681,3 +681,21 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
   the wrong form is not sent to a stranger for its test.
 - Roll-back: the release before reads the environment for these services. Take a removed or leaked key out of it first.
 - The pilot's `file` driver keeps only the Anthropic test key; the other two are high risk and need `kms`.
+
+### The couriers and the double webhook secret (PR 6, 2026-12-27)
+
+- **Services:** `mondapac-drive`, `uber-direct`, `zoom2u`, `doordash-drive`, `auspost`. One set for each Market, all high risk:
+  the `file` driver of a pilot refuses them (409 `settings.connection-high-risk`, and `blockedBy` says it before).
+  `shipping` reads them through `courier-keys.ts` at each use; the hosts and the DoorDash token are in `platform/couriers`, shared
+  with the probes. A client that caches a token keeps it by the `revision` of the keys, so a change drops it.
+- **All couriers are off by default.** The switch is in the Market file (`enabled`; Mondapac Drive has one too since this PR).
+  Saving keys starts nothing: `connection-switches.spec` and `courier-keys.spec` prove it. A switch in the panel is the next PR.
+- **Tests of the keys** ask for a record that does not exist. "Not found" would also be the answer of a service that does not look at the key,
+  so the same question with a wrong key must be refused, else the outcome is `no-answer`.
+- **A field with `webhook: true`** counts for 24 hours more after a replace, a restore or the first save (ADR-0080 decision 6.4).
+  Read it only through `CONNECTIONS.signedWith`; the comparison is the adapter's (constant time). Not read yet or not
+  readable: the webhook answers 503, so the courier sends the event again.
+- `platform.service_connection_events` holds the time of the first event of each saved secret, none of the server's own. Each
+  process writes it in its next round (15 s), at most once; a write that fails is tried again. The first one written stays:
+  another process may have seen an earlier one, and a process that stops before its round loses the one it saw.
+- **Words:** `useConnectionWords` gives each text the number of fields as `keys`, so one text says "key" or "keys".

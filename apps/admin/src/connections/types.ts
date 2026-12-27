@@ -30,6 +30,14 @@ export interface ConnectionField {
   readonly value: string | null;
   /** A first save may leave it blank: the service then uses its standard value. */
   readonly optional: boolean;
+  /** False: the values in use have none for it; only the server's own set may lack one. */
+  readonly set: boolean;
+  /** The service signs its events with it. */
+  readonly webhook: boolean;
+  /** When the first event signed with the saved value came; null while none has. */
+  readonly firstEventAt: string | null;
+  /** Until when events signed with the secret before it count too; null: they don't. */
+  readonly overlapUntil: string | null;
 }
 
 export interface Connection {

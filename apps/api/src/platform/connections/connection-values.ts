@@ -22,6 +22,11 @@ export class ConnectionValues {
     return value;
   }
 
+  /** Whether there is a value for the field; only the server's own set may lack one. */
+  has(field: string): boolean {
+    return this.#values.has(field);
+  }
+
   toJSON(): string {
     return REDACTED;
   }

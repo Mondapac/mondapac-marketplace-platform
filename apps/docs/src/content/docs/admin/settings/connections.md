@@ -1,6 +1,6 @@
 ---
 title: Keys of outside services
-description: Add, test, replace or remove the keys of outside services, such as Google and Facebook sign-in, ABN Lookup or Claude.
+description: Add, test, replace or remove the keys of outside services, such as Google and Facebook sign-in, Claude and the couriers.
 reviewed: 2026-12-27
 covers:
   - admin:/settings/connections
@@ -13,6 +13,7 @@ sources:
   - apps/api/src/platform/connections/services/mapbox-maps.ts
   - apps/api/src/platform/connections/services/mapbox-search.ts
   - apps/api/src/platform/connections/services/ai-routes.ts
+  - apps/api/src/platform/connections/services/couriers.spec.ts
 ---
 
 Some features ask an outside service for information. The service gives us a key, so that it knows who asks. On this page you save that key yourself. No developer and no restart is needed.
@@ -32,6 +33,21 @@ Some features ask an outside service for information. The service gives us a key
 | **Claude on Amazon Bedrock** | Lets AI features use Claude on Amazon's servers in Sydney | In Mondapac's AWS account |
 | **Claude at Anthropic** | The same, straight from Anthropic, with invented text only. You see it on test servers, never on the live site | In Mondapac's Anthropic account |
 | **Mondapac Intelligence** | Lets AI features use Mondapac's own model | From the team that runs the model |
+| **Mondapac Drive** | Books drivers of Mondapac Drive and follows their deliveries | The API key of our merchant account and the webhook secret, both in Mondapac Drive |
+| **Uber Direct** | Books Uber couriers and follows their deliveries | Uber Direct, **Management**, **Developer**: customer ID, client ID and client secret. The webhook signing key is shown when you add a webhook there |
+| **Zoom2u** | Books Zoom2u couriers and follows their deliveries | Zoom2u gives an API key with a business account |
+| **DoorDash Drive** | Books DoorDash couriers and follows their deliveries | DoorDash Developer Portal, **Credentials**: create an access key and copy its three values. The signing secret is shown once |
+| **Australia Post** | Books parcels and follows them | Australia Post sends the API key and password after you register for its shipping API. The account number is that of our business account |
+
+A service shows only in the countries that use it.
+
+:::note
+**Every courier is off by default.** You can save its keys before that; no order goes to it. Today a developer switches a courier on for a country.
+:::
+
+:::note
+The keys of couriers can book real deliveries. You can't save them from this page on a trial installation on one computer, and the page says so before you type anything. There a developer sets them on the server.
+:::
 
 ## Add a key
 
@@ -80,6 +96,8 @@ Google and Facebook sign-in have their switches in **Settings**, **Buyer sign-in
 
 The other way round works too: a service can be on without a key. Then it does nothing until you add one, and it starts when the key is saved.
 
+For a courier the column **On or off** shows whether a developer switched it on; **Delivery fleets** in **Settings** shows the same.
+
 ## The tokens of Mapbox maps
 
 Mapbox maps has two tokens, one for the buyer site and one for this panel. A browser needs them to draw a map, so anyone who can open the map can see its token. Two things keep them safe:
@@ -117,13 +135,31 @@ Without a token, buyers can't search or move the pin under **Deliver to**, and i
 | **Not checked** | The key was never tested, or the service did not answer. **Last check** says which. It also shows for a moment after the server starts |
 | **Account not confirmed** | An AI key is saved and waits for you. It is not used yet |
 | **Not used here** | This server may not use the service. You can only remove the key |
+| **Waiting for first message** | No signed message has come yet, so we don't know if the webhook secret is right. See the next part |
 | **Key can't be read** | The server cannot open the saved key, so the service is not used |
 
 **From server** beside a status means that a developer set the key on the server. A key you save here takes its place.
 
 **Test connection** asks the service again with the key in use. It changes nothing.
 
+## Couriers that send us messages
+
+Mondapac Drive and Uber Direct send us a message when a delivery moves. They sign it with the **webhook secret**, so that nobody else can write to us in their name. A test cannot check this secret. That is why the page says **Waiting for first message** until the first signed message comes, and then shows its time. A secret that a developer set on the server has no such status.
+
+Give the courier this address. Ask a developer for the start of it (the address of our API). **AU** is the country:
+
+| Courier | Address |
+| --- | --- |
+| Mondapac Drive | `/shipping/carriers/mondapac-drive/webhook/AU` |
+| Uber Direct | `/shipping/carriers/uber-direct/webhook/AU` |
+
+When you replace the webhook secret, **the old one still counts for 24 hours**. So no message is lost while you change it at the courier too. The page shows until when. If you replace it twice in one day, only the last two count. If you replace another key and leave the secret blank, nothing changes for the secret.
+
+The same is true for **Restore**: the secret you leave still counts for 24 hours. The old one stops at once when you select **Remove keys**. So if a secret leaked, do not replace it: select **Remove keys**, **A key leaked**, and then add new ones.
+
 ## Replace a key
+
+A service with several keys says **Replace keys**, **Remove keys** and so on. Leave a field blank to keep its saved value.
 
 Select **Replace key**, paste the new one and select **Test and save**. The key in use works until the new one is saved. If it is an AI key, confirm the account of the new one. The previous key is kept for 24 hours. In that time you can go back to it with **Restore**. An AI key that you restore may need its account confirmed again.
 
@@ -139,7 +175,7 @@ Select **Replace key**, paste the new one and select **Test and save**. The key 
 
 You removed a key and learn later that it leaked? Select **Delete now** beside the previous key. A key that a developer set on the server cannot be deleted here: the panel stops using it, and a developer deletes it.
 
-Without a key the service does nothing, also when the switch is on. For ABN Lookup this means that reviewers check each ABN by hand. For Google and Facebook the button disappears from the site, and buyers log in with their email. The Mapbox maps are drawn without streets. Without Mapbox address search people type the whole address, and **Deliver to** has no search and no streets.
+Without a key the service does nothing, also when the switch is on. For ABN Lookup this means that reviewers check each ABN by hand. For Google and Facebook the button disappears from the site, and buyers log in with their email. The Mapbox maps are drawn without streets. Without Mapbox address search people type the whole address, and **Deliver to** has no search and no streets. Without the keys of a courier no order goes to it, and deliveries on their way are no longer updated.
 
 If a key leaked, also cancel it at the service. For **Mondapac Intelligence**, ask the team that runs the model to cancel it. Deleting it here does not stop somebody else from using it.
 
@@ -164,4 +200,7 @@ On Monday you register with ABN Lookup and get a GUID that ends in **89cd**. You
 | "Someone changed this first" | Another admin saved a change while your page was open | Look at what is saved now, then try again |
 | "Too many tests" | There is a limit for tests in one hour | Wait for the time the message names |
 | "This server keeps test keys only. Save this key on the live site." | A test computer keeps test keys only. The keys of Claude on Amazon Bedrock and Mondapac Intelligence are for the live site | Save it on the live site |
+| "You can't save the Uber Direct keys from this page" | It is a trial installation, and these keys can book real deliveries | Ask a developer to set them on the server |
+| "This value is, or was just before, another key of this service" | The new webhook secret equals another key of this courier, or the reverse | Make a new secret at the courier |
+| The page keeps saying **Waiting for first message** | No delivery moved yet, or the courier has another secret or address | Compare the secret and the address at the courier, or send a test message there |
 | "This server isn't set up to keep keys yet" | The encryption key of the server is missing | Ask a developer to set it |

@@ -26,6 +26,8 @@ import { connectionsOf, type Connection, type ConnectionChange } from './types.t
 const call = vi.mocked(callApi);
 const GUID = '0a1b2c3d-1111-2222-3333-0123456741c7';
 const BASE = 'settings/admin/connections';
+/** What a field has when the service signs no events with it. */
+const PLAIN = { set: true, webhook: false, firstEventAt: null, overlapUntil: null };
 const EMPTY: Connection = {
   service: 'abn-lookup',
   scope: 'market',
@@ -34,7 +36,7 @@ const EMPTY: Connection = {
   reason: 'not-set',
   accountConfirmed: null,
   needsAccount: false,
-  fields: [{ code: 'guid', kind: 'secret', hint: null, value: null, optional: false }],
+  fields: [{ code: 'guid', kind: 'secret', hint: null, value: null, optional: false, ...PLAIN }],
   lastAction: null,
   updatedAt: null,
   updatedBy: null,
@@ -53,7 +55,7 @@ const SAVED: Connection = {
   version: 2,
   source: 'panel',
   reason: null,
-  fields: [{ code: 'guid', kind: 'secret', hint: '41c7', value: null, optional: false }],
+  fields: [{ code: 'guid', kind: 'secret', hint: '41c7', value: null, optional: false, ...PLAIN }],
   lastAction: 'replaced',
   updatedAt: '2026-12-27T09:12:00Z',
   updatedBy: 'Ada Admin',
@@ -141,8 +143,9 @@ describe('the list', () => {
           expect.arrayContaining(['switch', 'switch-page', 'on-without-key']),
         );
       }
-      // The notice in the bell; ICU select keys take no dash.
-      expect(JSON.stringify(messages)).toContain(`${service.code.replaceAll('-', '_')} {<strong>`);
+      expect(messages.notifications.kind['connection-changed']).toContain(
+        ` ${service.code.replaceAll('-', '_')} {<strong>`,
+      );
     }
     expect(connectionsOf({ services: [EMPTY, { ...EMPTY, service: 'new-one' }] })).toEqual([EMPTY]);
     expect(connectionsOf({})).toBeNull();
@@ -179,8 +182,8 @@ describe('a service with values that are no secret', () => {
   const MAPS: Connection = {
     ...EMPTY,
     fields: [
-      { code: 'guid', kind: 'public', hint: null, value: null, optional: false },
-      { code: 'style', kind: 'public', hint: null, value: null, optional: true },
+      { code: 'guid', kind: 'public', hint: null, value: null, optional: false, ...PLAIN },
+      { code: 'style', kind: 'public', hint: null, value: null, optional: true, ...PLAIN },
     ],
   };
 
@@ -190,7 +193,9 @@ describe('a service with values that are no secret', () => {
     try {
       mount({
         ...SAVED,
-        fields: [{ code: 'guid', kind: 'public', hint: 'gets', value: TOKEN, optional: false }],
+        fields: [
+          { code: 'guid', kind: 'public', hint: 'gets', value: TOKEN, optional: false, ...PLAIN },
+        ],
       });
       expect(screen.getByText(TOKEN)).toBeTruthy();
       press('Copy Authentication GUID');
@@ -209,7 +214,13 @@ describe('a service with values that are no secret', () => {
       'panel-light-style',
       'panel-dark-style',
     ];
-    const field = (code: string) => ({ code, kind: 'public' as const, hint: null, value: null });
+    const field = (code: string) => ({
+      code,
+      kind: 'public' as const,
+      hint: null,
+      value: null,
+      ...PLAIN,
+    });
     const maps: Connection = {
       ...EMPTY,
       service: 'mapbox-maps',
@@ -243,9 +254,9 @@ describe('a service with values that are no secret', () => {
       restorableUntil: SAVED.restorableUntil,
       restorableHints: { 'site-token': '8d02', 'panel-token': '9e13' },
     });
-    expect(screen.getByText('Previous key')).toBeTruthy();
+    expect(screen.getByText('Previous keys')).toBeTruthy();
     press('Restore');
-    expect(screen.getByText('The previous key is used again. We test it first.')).toBeTruthy();
+    expect(screen.getByText('The previous keys are used again. We test them first.')).toBeTruthy();
     both.unmount();
     // Once it was taken away here, the server's tokens no longer count.
     mount({ ...maps, reason: 'removed', lastAction: 'removed', version: 2 });
@@ -563,6 +574,107 @@ describe('a service with a key', () => {
         .getByRole('link', { name: /^Cancel the key at ABN Lookup ?\(opens in a new tab\)$/ })
         .getAttribute('href'),
     ).toMatch(/^https:\/\/abr\.business\.gov\.au\//);
+  });
+
+  describe('of a courier that signs its events', () => {
+    const secret = { kind: 'secret', value: null, optional: false, set: true } as const;
+    const DRIVE: Connection = {
+      ...SAVED,
+      service: 'mondapac-drive',
+      fields: [
+        { ...secret, code: 'api-key', hint: 'a1b2', ...PLAIN },
+        { ...secret, code: 'webhook-secret', hint: 'c3d4', ...PLAIN, webhook: true },
+      ],
+      restorableHints: null,
+      restorableUntil: null,
+    };
+    const [apiKey, hook] = DRIVE.fields as [
+      Connection['fields'][number],
+      Connection['fields'][number],
+    ];
+
+    it('says that no event came yet, and until when the old secret counts', () => {
+      mount({ ...DRIVE, fields: [apiKey, { ...hook, overlapUntil: '2026-12-28T09:12:00Z' }] });
+      expect(screen.getByText('Working')).toBeTruthy();
+      expect(screen.getByText('Waiting for first message')).toBeTruthy();
+      expect(
+        screen.getByText(
+          /^No message from Mondapac Drive has used this secret .* also works until 28 Dec 2026/,
+        ),
+      ).toBeTruthy();
+      press('Replace keys');
+      expect(
+        within(screen.getByRole('dialog')).getByText(
+          /^If you change the webhook secret, the old one still works for 24 hours/,
+        ),
+      ).toBeTruthy();
+    });
+
+    it('speaks of keys, and names none by four characters that may be of another', () => {
+      mount({
+        ...DRIVE,
+        restorableUntil: '2026-12-28T09:12:00Z',
+        restorableHints: { 'api-key': 'a1b2', 'webhook-secret': 'zz99' },
+      });
+      expect(screen.getByText('Previous keys')).toBeTruthy();
+      press('Restore');
+      const dialog = screen.getByRole('dialog', {
+        name: 'Restore the previous Mondapac Drive keys?',
+      });
+      expect(
+        within(dialog).getByText('The previous keys are used again. We test them first.'),
+      ).toBeTruthy();
+      expect(
+        within(dialog).getByText(/^The webhook secret in use now still works for 24 hours/),
+      ).toBeTruthy();
+    });
+
+    it('says when the first one came', () => {
+      const came = { ...hook, firstEventAt: '2026-12-27T10:00:00Z' };
+      mount({ ...DRIVE, fields: [apiKey, came] });
+      expect(screen.queryByText('Waiting for first message')).toBeNull();
+      expect(screen.getByText(/^First message: 27 Dec 2026/)).toBeTruthy();
+    });
+
+    it('waits for no event with a secret the server does not have', () => {
+      mount({ ...DRIVE, source: 'server', fields: [apiKey, { ...hook, hint: null, set: false }] });
+      expect(screen.getByText('Not set')).toBeTruthy();
+      expect(screen.queryByText('Waiting for first message')).toBeNull();
+    });
+
+    it('says before anything is typed that a pilot keeps no key of a courier', () => {
+      mount({
+        ...EMPTY,
+        service: 'mondapac-drive',
+        fields: DRIVE.fields.map((field) => ({ ...field, set: false, hint: null })),
+        blockedBy: 'settings.connection-high-risk',
+      });
+      expect(
+        screen.getByText(
+          /can't save the Mondapac Drive keys .* because they can book real deliveries/,
+        ),
+      ).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Test and save' })).toBeNull();
+    });
+
+    it('names the field whose value counts for another one', async () => {
+      answers(
+        DRIVE,
+        refused('validation.failed', 422, {
+          fields: [{ path: 'values.webhook-secret', code: 'counts-already' }],
+        }),
+      );
+      mount(DRIVE);
+      press('Replace keys');
+      const dialog = screen.getByRole('dialog');
+      fireEvent.change(within(dialog).getByLabelText('New webhook secret'), {
+        target: { value: 'canary-hook' },
+      });
+      press('Test and save', dialog);
+      expect(
+        await within(dialog).findByText(/was just before, another key of this service/),
+      ).toBeTruthy();
+    });
   });
 });
 

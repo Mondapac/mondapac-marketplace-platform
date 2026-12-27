@@ -72,6 +72,28 @@ export function ConnectionProblemBanner({
   );
 }
 
+/** That a changed webhook secret goes on for a day, and what to do instead when it leaked. */
+function WebhookNote({
+  connection,
+  text,
+}: {
+  readonly connection: Connection;
+  readonly text: 'replace.webhook' | 'restore.webhook';
+}) {
+  const t = useTranslations('connections');
+  const words = `service.${connection.service}`;
+  const field = connection.fields.find(({ webhook, set }) => webhook && set);
+  if (field === undefined) return null;
+  return (
+    <p className="m-0">
+      {t(text, {
+        field: t(`${words}.field.${field.code}.inline`),
+        service: t(`${words}.name`),
+      })}
+    </p>
+  );
+}
+
 /** Enters a new set for a service that has one; the old key works until the new one is saved. */
 export function ReplaceDialog({
   connection,
@@ -83,6 +105,7 @@ export function ReplaceDialog({
   readonly onClose: () => void;
 }) {
   const t = useTranslations('connections');
+  const keys = connection.fields.length;
   const words = `service.${connection.service}`;
   const several = connection.fields.length > 1;
   const errorText = useFieldErrorText(connection);
@@ -91,7 +114,7 @@ export function ReplaceDialog({
     <Dialog
       open
       size="form"
-      title={t('replace.title', { service: t(`${words}.name`) })}
+      title={t('replace.title', { keys, service: t(`${words}.name`) })}
       onClose={() => {
         if (!form.pending) onClose();
       }}
@@ -128,11 +151,13 @@ export function ReplaceDialog({
               : connection.source === 'panel'
                 ? 'replace.body'
                 : 'replace.server',
+            { keys },
           )}
         </p>
         {connection.needsAccount && !waitsForAccount(connection) ? (
           <p className="m-0">{t('replace.account')}</p>
         ) : null}
+        <WebhookNote connection={connection} text="replace.webhook" />
         <ConnectionProblemBanner
           problem={form.problem}
           goOnLabel={t('save-unchecked')}
@@ -196,7 +221,7 @@ function useConnectionCommand(
   onOutdated: () => void,
 ) {
   const guarded = useGuardedCall();
-  const problemOf = useConnectionProblem(connection.service);
+  const problemOf = useConnectionProblem(connection);
   const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState<ConnectionProblem | null>(null);
   async function send(command: Command, acceptUnchecked = false) {
@@ -280,6 +305,7 @@ export function RestoreDialog({
   onOutdated,
 }: CommandDialogProps) {
   const t = useTranslations('connections');
+  const keys = connection.fields.length;
   const name = t(`service.${connection.service}.name`);
   const { send, pending, problem } = useConnectionCommand(
     connection,
@@ -287,7 +313,7 @@ export function RestoreDialog({
     async () => {
       const now = await onDone();
       const waits = now !== null && waitsForAccount(now);
-      toast.success(t(waits ? 'restore.done-account' : 'restore.done'));
+      toast.success(t(waits ? 'restore.done-account' : 'restore.done', { keys }));
     },
     onOutdated,
   );
@@ -303,7 +329,7 @@ export function RestoreDialog({
   return (
     <Dialog
       open
-      title={t('restore.title', { service: name })}
+      title={t('restore.title', { keys, service: name })}
       onClose={() => {
         if (!pending) onClose();
       }}
@@ -317,7 +343,7 @@ export function RestoreDialog({
             loadingLabel={t(connection.tested ? 'testing' : 'saving')}
             onClick={() => restore()}
           >
-            {t('restore.confirm')}
+            {t('restore.confirm', { keys })}
           </Button>
         </>
       }
@@ -328,11 +354,12 @@ export function RestoreDialog({
             ? t('restore.body', { before, now })
             : before !== null
               ? t('restore.body-removed', { before })
-              : t('restore.body-plain')}
-          {connection.tested ? ` ${t('restore.test-first')}` : null}
+              : t('restore.body-plain', { keys })}
+          {connection.tested ? ` ${t('restore.test-first', { keys })}` : null}
         </p>
         <PinnedFieldWarning connection={connection} pinned={pinned} disabled={pending} />
         {connection.needsAccount ? <p className="m-0">{t('restore.account')}</p> : null}
+        <WebhookNote connection={connection} text="restore.webhook" />
         <ConnectionProblemBanner
           problem={problem}
           goOnLabel={t('restore.unchecked')}
@@ -435,6 +462,7 @@ export function RemoveDialog({
   onOutdated,
 }: CommandDialogProps) {
   const t = useTranslations('connections');
+  const keys = connection.fields.length;
   // Only the previous key is left: all there is to say is that it leaked.
   const onlyPrevious = connection.source === 'none' && !holdsUnusedKey(connection);
   // A key of the server was never in the panel, so there is nothing here to bring back or delete.
@@ -451,6 +479,7 @@ export function RemoveDialog({
       await onDone();
       toast.success(
         t(how === 'leaked' && fromServer ? 'remove.done-leaked-server' : `remove.done-${how}`, {
+          keys,
           own,
         }),
       );
@@ -461,14 +490,14 @@ export function RemoveDialog({
     <ConfirmAction
       open
       level={2}
-      title={t(onlyPrevious ? 'remove.previous-title' : 'remove.title', { service: name })}
+      title={t(onlyPrevious ? 'remove.previous-title' : 'remove.title', { keys, service: name })}
       rowName={name}
       body={
         <div className="flex flex-col gap-3">
           {notUsedHere ? null : (
             <p className="m-0">
               {onlyPrevious
-                ? t('remove.previous-body', { service: name, own })
+                ? t('remove.previous-body', { keys, service: name, own })
                 : t(`service.${connection.service}.without`)}
             </p>
           )}
@@ -482,19 +511,21 @@ export function RemoveDialog({
               options={[
                 {
                   value: 'remove',
-                  label: t('remove.plain'),
+                  label: t('remove.plain', { keys }),
                   help: t(
                     fromServer
                       ? 'remove.plain-server'
                       : notUsedHere
                         ? 'remove.plain-unused'
                         : 'remove.plain-help',
+                    { keys },
                   ),
                 },
                 {
                   value: 'leaked',
-                  label: t('remove.leaked'),
+                  label: t('remove.leaked', { keys }),
                   help: t(fromServer ? 'remove.leaked-server' : 'remove.leaked-help', {
+                    keys,
                     service: name,
                     own,
                   }),
@@ -506,7 +537,7 @@ export function RemoveDialog({
         </div>
       }
       stepUpNote={t('code-next')}
-      confirmLabel={t(onlyPrevious ? 'remove.previous-confirm' : 'remove.confirm')}
+      confirmLabel={t(onlyPrevious ? 'remove.previous-confirm' : 'remove.confirm', { keys })}
       cancelLabel={t('cancel')}
       pending={pending}
       error={problem?.text ?? null}

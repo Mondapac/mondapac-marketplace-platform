@@ -1521,12 +1521,16 @@ export function loadAppConfig(env: Record<string, string | undefined>): AppConfi
     ...uberSecrets.issues,
     ...uberWebhook.issues,
   );
-  // The client secret goes out with every call; the webhook secret proves Uber's events.
-  for (const [market, secret] of Object.entries(uberWebhook.values)) {
-    if (uberSecrets.values[market] === secret) {
-      issues.push(
-        `UBER_DIRECT_WEBHOOK_SECRET: ${market} must differ from UBER_DIRECT_CLIENT_SECRET`,
-      );
+  // The others go out with calls to Uber; the webhook secret proves Uber's events.
+  for (const [variable, values] of [
+    ['UBER_DIRECT_CLIENT_SECRET', uberSecrets.values],
+    ['UBER_DIRECT_CLIENT_ID', uberClients.values],
+    ['UBER_DIRECT_CUSTOMER_ID', uberCustomers.values],
+  ] as [string, Readonly<Record<string, string>>][]) {
+    for (const [market, secret] of Object.entries(uberWebhook.values)) {
+      if (values[market] === secret) {
+        issues.push(`UBER_DIRECT_WEBHOOK_SECRET: ${market} must differ from ${variable}`);
+      }
     }
   }
   const zoom2uKeys = parsed.success

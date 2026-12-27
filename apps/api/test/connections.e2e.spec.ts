@@ -28,6 +28,7 @@ import { CONNECTION_SERVICES } from '../src/platform/connections/services';
 import { ABN_LOOKUP_CONNECTION } from '../src/platform/connections/services/abn-lookup';
 import { MarketRegistry } from '../src/platform/market-config/market-registry';
 import { HostedMarketContexts } from '../src/platform/languages/hosted-market-contexts';
+import { MONDAPAC_DRIVE_CONNECTION } from '../src/platform/connections/services/mondapac-drive';
 import { PLATFORM_TENANT_ID } from '../src/platform/market-context/tenant';
 import { UNIT_OF_WORK, type UnitOfWork } from '../src/platform/unit-of-work/unit-of-work';
 import { fakeHashOf, IdentityFakes } from './support/identity-fakes';
@@ -132,12 +133,15 @@ describe.each(TEST_MARKETS)('connections over HTTP in market %s', (code) => {
           .useValue(current(() => clock))
           .overrideProvider(UNIT_OF_WORK)
           .useValue(rollingBack)
-          // ABN Lookup belongs to AU; here it stands for any service, in both Markets.
+          // ABN Lookup belongs to AU; here it stands for any service, in both Markets. A courier's
+          // keys are high risk, which this server's key file may not hold.
           .overrideProvider(ConnectionCatalogue)
           .useValue(
             new ConnectionCatalogue(
               CONNECTION_SERVICES.map((service) =>
-                service === ABN_LOOKUP_CONNECTION ? { ...service, usedIn: () => true } : service,
+                service === ABN_LOOKUP_CONNECTION || service === MONDAPAC_DRIVE_CONNECTION
+                  ? { ...service, usedIn: () => true }
+                  : service,
               ),
             ),
           )
@@ -278,6 +282,10 @@ describe.each(TEST_MARKETS)('connections over HTTP in market %s', (code) => {
         { service: 'claude-bedrock', source: 'none', reason: 'not-set' },
         { service: 'claude-anthropic', source: 'none', reason: 'not-set' },
         { service: 'mondapac-intelligence', source: 'none', reason: 'not-set' },
+        {
+          ...{ service: 'mondapac-drive', source: 'none' },
+          blockedBy: 'settings.connection-high-risk',
+        },
       ],
     });
     // A test of the key in use, a refused key, and a service that is down.
@@ -325,6 +333,19 @@ describe.each(TEST_MARKETS)('connections over HTTP in market %s', (code) => {
       // Nest tells the caller of an unknown route its own address; that one must only stay out of the log.
       if (at.startsWith('/abn-lookup/')) answers.pop();
     }
+    // A courier's keys are refused here, and stay out of every record like the others.
+    const courier = {
+      'api-key': `${WRONG}-courier-key`,
+      'webhook-secret': `${WRONG}-courier-hook`,
+    };
+    const refused = await call('post', '/mondapac-drive/drafts', headers, {
+      values: courier,
+      expectedVersion: 0,
+    });
+    expect([refused.status, refused.body]).toMatchObject([
+      409,
+      { code: 'settings.connection-high-risk' },
+    ]);
     // The hourly clean-up, with a draft to erase.
     const drafts = { values: { guid: FIRST }, expectedVersion: 5 };
     expect((await call('post', '/abn-lookup/drafts', headers, drafts)).status).toBe(201);
